@@ -12,7 +12,7 @@
   // §L56 falsifier switch: DXF_NO_SCHED_SILL_ONLY=1 (env / page global) = a window schedule entry without a height is malformed, as before
   function noKind() { return (typeof process === 'object' && process.env && process.env.DXF_NO_KIND === '1') || (typeof self !== 'undefined' && !!self.DXF_NO_KIND); }   // §L58 falsifier switch
   function noSillOnly() { return (typeof process === 'object' && process.env && process.env.DXF_NO_SCHED_SILL_ONLY === '1') || (typeof self !== 'undefined' && !!self.DXF_NO_SCHED_SILL_ONLY); }
-  var SINGLE = ['SET', 'VIEW', 'NAME', 'UNITS', 'LEVEL', 'FACE', 'HAXIS', 'REGION', 'ROOF', 'PITCH', 'HEADFRAME', 'CUT', 'SCOPE', 'FRAME', 'WALLMIN', 'PLANE', 'SHEETNO', 'STAIR', 'GABLEWINDOW'], MULTI = ['GRIDX', 'GRIDY', 'GRIDH', 'GRIDA', 'Z', 'EXCLUDE', 'OPENING', 'LABEL', 'SCHEDULE', 'TAG', 'ALLOWANCE', 'WALLTOP', 'LAYER', 'BODYZ', 'SIZE', 'DEFAULT', 'ACCEPT', 'FIXTURE', 'KIND'];
+  var SINGLE = ['SET', 'VIEW', 'NAME', 'UNITS', 'LEVEL', 'FACE', 'HAXIS', 'REGION', 'ROOF', 'PITCH', 'HEADFRAME', 'CUT', 'SCOPE', 'FRAME', 'WALLMIN', 'PLANE', 'SHEETNO', 'STAIR', 'GABLEWINDOW'], MULTI = ['GRIDX', 'GRIDY', 'GRIDH', 'GRIDA', 'Z', 'EXCLUDE', 'OPENING', 'LABEL', 'SCHEDULE', 'TAG', 'ALLOWANCE', 'WALLTOP', 'LAYER', 'BODYZ', 'SIZE', 'DEFAULT', 'ACCEPT', 'FIXTURE', 'KIND', 'LANDING'];
   var NEED = { DRAWING: ['SET', 'VIEW', 'UNITS'], PLAN: ['SET', 'VIEW', 'LEVEL', 'UNITS'], ELEV: ['SET', 'VIEW', 'FACE', 'HAXIS', 'UNITS'], ROOF: ['SET', 'VIEW', 'LEVEL', 'UNITS', 'ROOF'], SECTION: ['SET', 'VIEW', 'UNITS', 'HAXIS', 'CUT'] };   // ROOF view: lane spec L2.3 D1; SECTION: L1.4 F5
 
   // bim-ootb lane spec L4.2: @LAYER=<name>,<type> - the rule types the reader of each view accepts (+ dims / grid: qualify settings, 'ignore' for the readers)
@@ -148,6 +148,12 @@
         var ap = val.split(','), aw = (ap[1] || '').trim(), ad = (ap[2] || '').trim(), ar = ap.slice(3).join(',').trim(), ac0 = (ap[0] || '').trim();
         if (!ac0 || !aw || !/^\d{4}-\d{2}-\d{2}$/.test(ad) || !ar) { errors.push(err('MARK:malformed', '@ACCEPT needs <code>,<who>,<YYYY-MM-DD>,<reason>: ' + val, { handle: m.handle })); return; }
         (d.accept = d.accept || []).push({ code: ac0, who: aw, date: ad, reason: ar, by: by, handle: m.handle });
+      } else if (key === 'LANDING') {                                                        // SPEC_SHEETS §10.22 (G8.3): a half landing's z range (m, absolute), AT a point inside its A-FLOR-STRS-OVHD outline
+        var lp = val.split(','), ln = lp.map(Number);
+        if (lp.length !== 2 || lp.some(function (t) { return t.trim() === ''; }) || ln.some(function (q) { return !isFinite(q); }) || !(ln[0] < ln[1])) { errors.push(err('MARK:malformed', '@LANDING needs <z0 m>,<z1 m> with z0 < z1: ' + val, { handle: m.handle })); return; }
+        d.landings = d.landings || []; var lAt = d.landings.find(function (q) { return q.x === m.x && q.y === m.y; });
+        if (lAt && (lAt.z0 !== ln[0] || lAt.z1 !== ln[1])) { errors.push(err('MARK:conflict', '@LANDING at (' + m.x + ',' + m.y + ') has two ranges', { handle: m.handle })); return; }
+        if (!lAt) d.landings.push({ z0: ln[0], z1: ln[1], x: m.x, y: m.y, by: by });
       } else if (key === 'BODYZ') {                                                          // bim-ootb lane L7.14: the z range (m) the USER states for a body kind no elevation shows: @BODYZ=<kind>,<z0>,<z1>
         var bp = val.split(','), bk = (bp[0] || '').trim(), bn = bp.slice(1).map(Number);
         if (LAYER_TYPES.BODY.indexOf(bk) < 0 || bp.length !== 3 || bp.slice(1).some(function (t, i) { return t.trim() === '' || !isFinite(bn[i]); }) || !(bn[0] < bn[1])) { errors.push(err('MARK:malformed', '@BODYZ needs <' + LAYER_TYPES.BODY.join('|') + '>,<z0 m>,<z1 m> with z0 < z1: ' + val, { handle: m.handle })); return; }
@@ -249,6 +255,7 @@
     d.walltop.sort(function (p, q) { return p.level - q.level; });
     d.walltop_walls.sort(function (p, q) { return parseInt(p.wall, 16) - parseInt(q.wall, 16); });
     if (d.layers) d.layers.sort(function (p, q) { return p.layer < q.layer ? -1 : p.layer > q.layer ? 1 : 0; });   // present only when the sheet states @LAYER
+    if (d.landings) d.landings.sort(function (p, q) { return p.x - q.x || p.y - q.y; });
     if (d.stairs && d.stairs.length > 1) { delete d.stair; delete d.by.STAIR; d.stairs.sort(function (p, q) { return p.x - q.x || p.y - q.y; }); }   // §10.14: no single stair
     return { desc: d, errors: errors };
   }
