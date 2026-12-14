@@ -492,7 +492,7 @@
       if (SO) { var nso = dWin.filter(function (o) { return o.params.sill_source === 'schedule'; }).length; if (nso) { SO.n += nso; SO.sheets[st.sheet] = nso; console.log('§DXF-SCHED-SILL ' + st.sheet + ' windows=' + nso + ' sill=schedule height=window.height ' + SO.win + ' (' + SO.df.source('window.height') + ')'); } }
       // §L55 item 5: a lower storey's walls stop synth.slab.thickness under the next @LEVEL (the slab above sits on them); the top storey's run wall.height
       if (PO && ST[si + 1]) PO.used['synth.slab.thickness'] = 1;
-      ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
+      ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, marked: st.sh.desc.walltop_walls || [], defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
       var dh = E.applyDoorHeights(ops, elevs.map(function (e) { return { face: e.face, doors: e.doors }; }), CFG, doorOpts(st.before, st.kindEv));
       ops = dh.ops; st.doorRep = dh.report; if (PO && dh.report.dflt) PO.used['door.height'] = 1;
       if (SO && dh.report.switched_dflt) { SO.used['door.height'] = 1; SO.usedAt['door.height'] = st.sheet; }   // §L58 a switched door: door.height yellow
