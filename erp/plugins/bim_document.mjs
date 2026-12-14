@@ -32,8 +32,12 @@ export const FOLD_CLASS = P_FOLD_CLASS;   // the door reads the process row of t
 const P_OPEN = 9541001, P_OPEN_CLASS = 'org.kernel.bim.process.BIMDocumentOpen', VCOL0 = 9541251, VFLD0 = 9541451, T_TASK = 584, T_PHASE = 576, TAB_TASK = 490, TAB_PHASE = 478;
 export const TABLE = 'BIM_Document';
 
-// the four issue states, as a firm prints them in a title block (§BIMDOC-3); the codes are the framework's own (DR/IP/CO/RE) so the FSM and the status machinery are the common ones
-export const STATES = [['DR', 'Draft'], ['IP', 'Issued for review'], ['CO', 'Issued for construction'], ['RE', 'Superseded']];
+// the four issue states (§BIMDOC-3); the codes are the framework's own (DR/IP/CO/RE) so the FSM and the status machinery are the common ones. STORED values never change (twin rule).
+// DISPLAY = the ISO 19650 CDE state + the UK suitability code (bim-ootb prompts/SPEC_COORDINATION.md §C5; W-BIMDOC-ISO): states from UK BIM Framework Guidance Part C ed. 1 (2020) Fig. 2
+//   (= ISO 19650-1 Fig. 10: Work in progress / Shared / Published / Archive), codes from its Table 2 (= ISO 19650-2 UK NA Table NA.1). "An" carries a stage n this table does not record,
+//   so the name says "A" without inventing n. The firm's title-block word stays in the Description.
+export const STATES = [['DR', 'Work in progress (S0)', 'Draft'], ['IP', 'Shared - S3 Suitable for review and comment', 'Issued for review'],
+  ['CO', 'Published - A Authorized and accepted', 'Issued for construction'], ['RE', 'Archive (superseded)', 'Superseded']];
 export const DISCIPLINES = [['ARC', 'Architecture'], ['STR', 'Structure'], ['MEP', 'Mechanical, Electrical and Plumbing'], ['ELE', 'Electrical'], ['FPR', 'Fire Protection'], ['CIV', 'Civil']];
 // file kind -> the app that opens it. The mapping is DATA: the Description of each AD_Ref_List row of 'BIM File Kind' names the app page (relative to the app root); a kind with no description opens nowhere.
 //   The Viewer takes IFC only; the Modeller takes IFC, DB and DXF (BIMDOC_OPEN_FILE_STORE.md §3). A row removed from the dictionary stops the action (§BIMDOC-OPEN REFUSED).
@@ -41,7 +45,7 @@ export const FILE_KINDS = [['DXF', 'DXF drawing', 'modeller/modeller.html'], ['I
 // the family flags of ad_docfsm.DOC_FAMILY: prepare/complete only; every other arm is not offered (allow), the labels are the firm's words for the same codes
 export const FAMILY = { name: 'BIM_Document', reActivate: false, rc: false, ra: false, vo: {},
   allow: { DR: ['PR', 'CO'], IN: ['PR'], IP: ['CO'], CO: [], RE: [] },
-  labels: { status: { DR: 'Draft', IP: 'Issued for review', IN: 'Invalid', CO: 'Issued for construction', RE: 'Superseded' }, action: { PR: 'Issue for review', CO: 'Issue for construction' } } };
+  labels: { status: Object.assign({ IN: 'Invalid' }, Object.fromEntries(STATES.map((s) => [s[0], s[1]]))), action: { PR: 'Issue for review', CO: 'Issue for construction' } } };
 
 // ── columns: [name, label, ref, refValue, len, mandatory, default, flags, showOwn, showPrj, gridOwn, gridPrj] ; flags: K key, P parent link, R read-only field, I identifier, B toolbar button
 //   gridOwn/gridPrj = AD_Field.SeqNoGrid on the own tab / the Project sub-tab (0 = IsDisplayedGrid N), as legacy's dictionary carries it (§BIMDOC-ADPASS step 2, FB2)
@@ -78,7 +82,7 @@ const colId = (n) => COL0 + COLS.findIndex((c) => c.n === n);
 const NUMERIC_REFS = { 11: 1, 12: 1, 13: 1, 18: 1, 19: 1, 29: 1, 30: 1 };
 const lc = (s) => s.toLowerCase();
 
-const refRows = [[R_STATUS, 'BIM Document Status', 'The four states a firm prints in a title block (framework codes DR/IP/CO/RE)'], [R_DISC, 'BIM Discipline', 'Discipline of a deliverable'], [R_KIND, 'BIM File Kind', 'Kind of the file a deliverable carries']]
+const refRows = [[R_STATUS, 'BIM Document Status', 'The four ISO 19650 CDE states with the UK suitability code (framework codes DR/IP/CO/RE, SPEC_COORDINATION §C5)'], [R_DISC, 'BIM Discipline', 'Discipline of a deliverable'], [R_KIND, 'BIM File Kind', 'Kind of the file a deliverable carries']]
   .map((r) => Object.assign({ ad_reference_id: r[0], name: r[1], description: r[2], validationtype: 'L', isorderbyvalue: 'N' }, STD));
 const lists = []; let li = LIST0;
 [[R_STATUS, STATES], [R_DISC, DISCIPLINES], [R_KIND, FILE_KINDS]].forEach(([rid, vs]) => vs.forEach(([v, n, d]) => lists.push(Object.assign({ ad_ref_list_id: li++, ad_reference_id: rid, value: v, name: n, description: d || null }, STD))));

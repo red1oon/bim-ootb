@@ -450,16 +450,19 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const stateLog = [];
   {
     const fail = [];
+    // the chip names are the dictionary's (AD_Ref_List 'BIM Document Status', SPEC_COORDINATION §C5: ISO 19650 names), read from the plugin, never typed here
+    const NAME = Object.fromEntries((await import(path.join(REPO, 'erp', 'plugins', 'bim_document.mjs'))).STATES.map((x) => [x[0], x[1]]));
+    const has = (c, code) => (c || '').indexOf(NAME[code]) >= 0;
     await openDoc('A-101/1'); let bar = await barActs(), c0 = await chip(); stateLog.push('DR bar=' + bar + ' chip=' + c0);
-    if (JSON.stringify(bar.slice().sort()) !== JSON.stringify(['CO', 'PR'])) fail.push('Draft bar ' + JSON.stringify(bar)); if (!/Draft/.test(c0 || '')) fail.push('Draft chip ' + c0);
+    if (JSON.stringify(bar.slice().sort()) !== JSON.stringify(['CO', 'PR'])) fail.push('Draft bar ' + JSON.stringify(bar)); if (!has(c0, 'DR')) fail.push('Draft chip ' + c0);
     let r = await act('A-101/1', 'PR'); let st = await status('A-101/1'); stateLog.push('after PR docstatus=' + (st && st.docstatus));
     if (!st || st.docstatus !== 'IP') fail.push('after Issue-for-review docstatus=' + (st && st.docstatus));
     await openDoc('A-101/1'); bar = await barActs(); c0 = await chip(); stateLog.push('IP bar=' + bar + ' chip=' + c0);
-    if (JSON.stringify(bar) !== JSON.stringify(['CO'])) fail.push('Issued-for-review bar ' + JSON.stringify(bar)); if (!/Issued for review/.test(c0 || '')) fail.push('IP chip ' + c0);
+    if (JSON.stringify(bar) !== JSON.stringify(['CO'])) fail.push('Issued-for-review bar ' + JSON.stringify(bar)); if (!has(c0, 'IP')) fail.push('IP chip ' + c0);
     r = await act('A-101/1', 'CO'); st = await status('A-101/1'); stateLog.push('after CO docstatus=' + (st && st.docstatus) + ' processed=' + (st && st.processed));
     if (!st || st.docstatus !== 'CO' || st.processed !== 'Y') fail.push('after Issue-for-construction ' + JSON.stringify(st));
     await openDoc('A-101/1'); bar = await barActs(); c0 = await chip(); stateLog.push('CO bar=' + bar + ' chip=' + c0);
-    if (bar.length !== 0) fail.push('Issued-for-construction bar not empty ' + JSON.stringify(bar)); if (!/Issued for construction/.test(c0 || '')) fail.push('CO chip ' + c0);
+    if (bar.length !== 0) fail.push('Issued-for-construction bar not empty ' + JSON.stringify(bar)); if (!has(c0, 'CO')) fail.push('CO chip ' + c0);
     // A-102: only to Issued for review
     r = await act('A-102/1', 'PR'); st = await status('A-102/1'); if (!st || st.docstatus !== 'IP') fail.push('A-102 docstatus=' + (st && st.docstatus));
     say('§W-BIMDOC-STATES ' + JSON.stringify(stateLog));
@@ -479,7 +482,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
     if (!a101 || a101.docstatus !== 'CO') fail.push('an unrelated deliverable changed: A-101 ' + (a101 && a101.docstatus));
     if (sup.length !== 1) fail.push('§BIMDOC-SUPERSEDE lines=' + sup.length);
     say('§W-BIMDOC-SUPERSEDE rev1=' + JSON.stringify(s1b) + ' rev2=' + JSON.stringify(s2) + ' line=' + (sup[0] || 'none'));
-    await openDoc('A-201/1'); const bar = await barActs(), c1 = await chip(); if (bar.length) fail.push('Superseded bar not empty ' + bar); if (!/Superseded/.test(c1 || '')) fail.push('Superseded chip ' + c1);
+    await openDoc('A-201/1'); const bar = await barActs(), c1 = await chip(); if (bar.length) fail.push('Superseded bar not empty ' + bar); const reName = (await import(path.join(REPO, 'erp', 'plugins', 'bim_document.mjs'))).STATES.find((x) => x[0] === 'RE')[1]; if ((c1 || '').indexOf(reName) < 0) fail.push('Superseded chip ' + c1);
     verdict('C-1 supersede', fail.length ? 'FAIL' : 'PASS', fail.length ? fail.join(' ; ') : 'rev 2 completed -> rev 1 Superseded (RE), Reversal_ID=' + ID['A-201/2'] + ', A-101 untouched, chip "' + c1 + '"');
     // R-1 (UI): the Superseded row's bar offered nothing (above) - the refusal needs no click. R-2: an OLDER revision completed after a newer one is issued
     const dup = ['A-201', 1, 'Duplex section AA (stale copy)', 'STR', 'IFC', 12, 'Sections'];
