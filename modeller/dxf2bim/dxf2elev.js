@@ -253,8 +253,8 @@
       else if (opts.defaultDoor && !(sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number')) { rep.dflt = (rep.dflt || 0) + 1; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: opts.defaultDoor, pending_elevation: false, height_source: 'default' }) })); }   // §L55 a plan-only set: door.height, yellow
       else if (P.height_fallback !== null && P.height_fallback !== undefined) { rep.config++; out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: P.height_fallback, pending_elevation: false, height_source: 'config' }) })); }
       else if (sched && P.label !== undefined && sched[P.label] && sched[P.label].class === 'door' && typeof sched[P.label].height === 'number') {   // L2.6 C: the door schedule via the door's tag/label
-        rep.schedule = (rep.schedule || 0) + 1; var hf = typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0;   // L2.7 (2): opening = schedule leaf + the head frame the drawings do not draw (caller's CASING)
-        out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: r6(sched[P.label].height + hf), leaf_height: sched[P.label].height, head_frame: hf, pending_elevation: false, height_source: 'schedule', schedule_label: P.label }) }));
+        var SE = sched[P.label]; rep.schedule = (rep.schedule || 0) + 1; var hf = typeof SE.frame === 'number' ? SE.frame : typeof opts.schedule_head_frame === 'number' ? opts.schedule_head_frame : 0;   // L2.7 (2): opening = schedule leaf + the head frame the drawings do not draw (caller's CASING); SPEC_SHEETS §10.36: the entry's own frame first
+        out.push(Object.assign({}, o, { params: Object.assign({}, P, { height: r6(SE.height + hf), leaf_height: SE.height, head_frame: hf, pending_elevation: false, height_source: 'schedule', schedule_label: P.label }, typeof SE.sill === 'number' ? { sill: SE.sill } : {}) }));   // §10.36: the door stands on the entry's sill
       }
       else { rep.none++; out.push(gapOp(o, 'GAP:no_elevation_height')); }
     });
