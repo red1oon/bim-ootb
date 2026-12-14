@@ -12,9 +12,9 @@
   const GRID_READABLE_MAX = 40, GRID_SUPPORT_MIN = 3;   // §L1.11
   const GRID_MERGE_TOL = 0.010, GRID_MIN_WALL_LEN = 1.0, EXT_FACE_TOL = 0.010, BEAR_OVERLAP = 0.50, FACE_PT_TOL = 0.010, PT_MERGE = 0.001;
   const LEAF_MIRROR_TOL = 0.001, VERTICAL_TOL = 1e-6, SINGLE_SWING = ['SINGLE_SWING_LEFT', 'SINGLE_SWING_RIGHT'], CUT_OFFSET = 1.2;
-  const SCALE = 100, DIM_T3 = 10, DIM_T2 = 18, DIM_T1 = 26, GRID_END = 33, BUBBLE_C = 37, BUBBLE_R = 4.0;
+  let SCALE = 100; const DIM_T3 = 10, DIM_T2 = 18, DIM_T1 = 26, GRID_END = 33, BUBBLE_C = 37, BUBBLE_R = 4.0;
   const TXT_DIM = 2.5, TXT_BUBBLE = 3.5, TXT_NOTE = 2.0, TXT_TITLE = 5.0, TXT_LEVEL = 2.5, ELEV_GRID_END = 12, ELEV_BUBBLE_C = 16, ELEV_DIM_CHAIN = 10, ELEV_DIM_OVERALL = 18;
-  const BUBBLE_MIN_SPACING = 840, GRID_STAGGER = 900;   // §L1.10 mm model: lines closer than 1.05 x bubble diameter get staggered bubbles; tier t extends line + bubble outward by t x GRID_STAGGER
+  let BUBBLE_MIN_SPACING = 840, GRID_STAGGER = 900;   // §L1.10 mm model (at 1:100; = 8.4 / 9 mm paper x SCALE, prompts/SPEC_SHEETS.md §3.1): lines closer than 1.05 x bubble diameter get staggered bubbles; tier t extends line + bubble outward by t x GRID_STAGGER
   const DIM_NARROW = 4.5, LEVEL_EXT = 6, ROMAN_SKIP = ['I', 'O'];
   const WALLS = ['IfcWall', 'IfcWallStandardCase'], OPENINGS = ['IfcDoor', 'IfcWindow'];
   const PLAN_CUT_CLASSES = WALLS.concat(OPENINGS, ['IfcColumn', 'IfcStair', 'IfcStairFlight']);
@@ -667,13 +667,13 @@
   }
   function turnNorth(n, deg) { if (!n || !n.stated || !deg) return n; const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return Object.assign({}, n, { x: c * n.x - s * n.y, y: s * n.x + c * n.y }); }
   function northMark(doc, n, E, log) {   // a north arrow at the lower right, level with the sheet title (no circle, no lone N: both read as a grid bubble / label); or the words "north not stated"
-    if (n === undefined) return; const cx = E[1] - 1500, cy = E[2] - (BUBBLE_C + 14) * SCALE + 500, R = 800;
+    if (n === undefined) return; const cx = E[1] - 15 * SCALE, cy = E[2] - (BUBBLE_C + 14) * SCALE + 5 * SCALE, R = 8 * SCALE;   // paper mm x SCALE (SPEC_SHEETS §3.1)
     if (!n.stated) { doc.text('A-ANNO-NOTE', n.why.toUpperCase(), [cx, cy], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' }); log.add('§NORTH ' + n.why); return; }
     const L = Math.hypot(n.x, n.y) || 1, ux = n.x / L, uy = n.y / L, px = -uy, py = ux, tip = [cx + ux * R * 1.1, cy + uy * R * 1.1], back = [cx - ux * R * 0.8, cy - uy * R * 0.8];
     doc.line('A-ANNO-TTLB', back, tip);   // no circle: the importer reads a circle + a text as a grid bubble, and an 'N' bubble beside a grid line gave grid_label_conflict / grid_label_order
     doc.lwpoly('A-ANNO-TTLB', [tip, [cx + ux * R * 0.35 + px * R * 0.3, cy + uy * R * 0.35 + py * R * 0.3], [cx + ux * R * 0.35 - px * R * 0.3, cy + uy * R * 0.35 - py * R * 0.3]], true);
     // no lone 'N' text either: the importer reads a one-letter text near a grid line as that grid line's label (grid_label_conflict); the caption says what the arrow is
-    doc.text('A-ANNO-NOTE', `N = TRUE NORTH (${n.source})`, [cx, cy - R - 450], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
+    doc.text('A-ANNO-NOTE', `N = TRUE NORTH (${n.source})`, [cx, cy - R - 4.5 * SCALE], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
     log.add(`§NORTH stated source=${n.source} model_north_from_true=${fx(n.angle, 4)} sheet_arrow=(${fx(ux, 5)},${fx(uy, 5)})`);
   }
   // §F7 stairs: tread outlines and the up direction, READ from the stair's own mesh (no tread count is assumed): the horizontal up-facing faces at each distinct height are the treads and landings of
@@ -706,7 +706,7 @@
     R.steps.forEach(st => st.edges.forEach(g => doc.line('A-FLOR-STRS', [g[0], g[1]], [g[2], g[3]], tag(e.guid))));
     if (R.path.length >= 2) {
       const pth = R.path; doc.lwpoly('A-FLOR-STRS', pth, false, tag(e.guid));
-      const a = pth[pth.length - 2], b = pth[pth.length - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, h = 250;
+      const a = pth[pth.length - 2], b = pth[pth.length - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, h = 2.5 * SCALE;
       doc.lwpoly('A-FLOR-STRS', [b, [b[0] - ux * 2 * h + uy * h, b[1] - uy * 2 * h - ux * h], [b[0] - ux * 2 * h - uy * h, b[1] - uy * 2 * h + ux * h]], true, tag(e.guid));
       doc.text('A-FLOR-STRS', 'UP', [pth[0][0], pth[0][1]], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER', guid: e.guid });
     }
@@ -715,10 +715,10 @@
   // §F7 scale bar (opt-in: opts.scaleBar === true): a 5 m bar in five 1 m segments (alternate segments filled), labelled 0 and 5 m, at the lower left level with the sheet title; drawn at the sheet's own
   // scale (1:SCALE, sheet units = model mm), so it is a derivation, not a value.
   function scaleBarMark(doc, E) {
-    const x0 = E[0] + 1500, y0 = E[2] - (BUBBLE_C + 14) * SCALE + 300, seg = 1000, h = 200;
+    const x0 = E[0] + 15 * SCALE, y0 = E[2] - (BUBBLE_C + 14) * SCALE + 3 * SCALE, seg = 1000, h = 2 * SCALE;   // seg = 1 m of model: the bar IS the scale
     doc.line('A-ANNO-TTLB', [x0, y0], [x0 + 5 * seg, y0]);
     for (let i = 0; i < 5; i++) { const a = x0 + i * seg, r = [[a, y0], [a + seg, y0], [a + seg, y0 + h], [a, y0 + h]]; doc.lwpoly('A-ANNO-TTLB', r, true); if (i % 2 === 0) doc.hatch('A-ANNO-TTLB', 7, r); }
-    doc.text('A-ANNO-TTLB', '0', [x0, y0 - 350], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' }); doc.text('A-ANNO-TTLB', '5 m', [x0 + 5 * seg, y0 - 350], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
+    doc.text('A-ANNO-TTLB', '0', [x0, y0 - 3.5 * SCALE], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' }); doc.text('A-ANNO-TTLB', '5 m', [x0 + 5 * seg, y0 - 3.5 * SCALE], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
   }
   // one leaf: the open line from the hinge along +Y and the arc from the closed direction to +Y (the same drawing as a single swing)
   function drawLeaf(doc, d, L, layer) {
@@ -1276,10 +1276,20 @@
 
   // q(sql) -> array of row objects (Node-schema model DB). prefix names the files: <prefix>_<VIEW>_std.dxf
   // opts (optional, §L6): { scopes: [{name, rect:[x0,y0,x1,y1] mm}] } or { suggest: true, budget } -> each plan storey is written as a KEY sheet + one sheet per scope that owns elements
+  // §SPEC_SHEETS 3.1: the ISO 5455 §5.1 reduction scales (and full size); opts.scale picks one, default 100 (= the output before the option, byte for byte)
+  const ISO_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  function setScale(s) { SCALE = s; BUBBLE_MIN_SPACING = 84 * s / 10; GRID_STAGGER = 9 * s; }
   function writeStdSet(q, prefix, opts) {
     opts = opts || {};
+    const sc = opts.scale === undefined || opts.scale === null ? 100 : Number(opts.scale);
+    if (ISO_SCALES.indexOf(sc) < 0) throw new Error('§GAP:scale_not_iso scale=' + opts.scale + ' (ISO 5455 §5.1: ' + ISO_SCALES.map(v => '1:' + v).join(' ') + '); nothing written');
+    setScale(sc);
+    try { return writeStdSetAt(q, prefix, opts, sc); } finally { setScale(100); }
+  }
+  function writeStdSetAt(q, prefix, opts, sc) {
     const log = new Log(), files = {}, whole = {}, scoped = {};
     log.add(`§ENTRY std2d db=model prefix=${prefix}`);
+    if (sc !== 100) log.add(`§SCALE 1:${sc} (ISO 5455 §5.1; annotation = paper mm x ${sc})`);
     const model = loadModel(q, log); Object.defineProperty(model, '_log', { value: log, enumerable: false });   // §D50 planStoreys states an absorbed storey once
     if (opts.premodel) opts.premodel(model);
     let wing = null;
@@ -1503,5 +1513,5 @@
     log.add(`§SUMMARY wing=${name} views=${Object.keys(files).length} grid_x=${pyList(grid.x.map(g => g[0]))} grid_y=${pyList(grid.y.map(g => g[0]))} gaps=${log.gaps.length}`);
     return { files, log: log.lines, gaps: log.gaps, grid, model, wing: { name, angle, ox, oy, framed: wl.length, unframed: fr.unframed, total: fr.total } };
   }
-  return { primaryClusters, drawableReport, ELEV_FACES, ELEV_HP: ELEV_FACES, columnAxis, writeStdSet, writeWingSet, wingAngles, dropCollinear, elementAngle, rotateModel, frameModel, wingDominant, loadModel, deriveGrid, resolveHosts, planStoreys, LAYERS, PLAN_CUT_CLASSES, SLAB_EDGE, slabEdge, slabsAt };
+  return { ISO_SCALES, primaryClusters, drawableReport, ELEV_FACES, ELEV_HP: ELEV_FACES, columnAxis, writeStdSet, writeWingSet, wingAngles, dropCollinear, elementAngle, rotateModel, frameModel, wingDominant, loadModel, deriveGrid, resolveHosts, planStoreys, LAYERS, PLAN_CUT_CLASSES, SLAB_EDGE, slabEdge, slabsAt };
 });

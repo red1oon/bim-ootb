@@ -192,8 +192,10 @@
       h += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">Draw <select id="dxfexp-wing" style="' + sel + '"><option value="">the whole building</option>' + (B.wings || []).map(function (w) { return '<option value="' + w.deg + '"' + (B.wing && B.wing.angle === w.deg ? ' selected' : '') + '>wing at ' + w.deg + '\u00b0 (' + w.n + ' walls)</option>'; }).join('') + '</select></div>';
       h += '<div style="color:#5b6473;font-size:10.5px">' + (B.R.wing ? 'Wing at ' + B.R.wing.angle + '\u00b0: ' + B.R.wing.framed + ' of ' + B.R.wing.total + ' framed elements drawn straight; the rest is left out and counted, never snapped. Every sheet carries @FRAME so the importer turns the wing back into place.' : 'The walls of this building are not on X/Y. Pick a wing to draw it straight in its own frame.') + '</div></div>';
     }
+    if (r.drawable) h += sheetHtml(B);   // prompts/SPEC_SHEETS.md §3.2: N views at ISO scales on one ISO sheet
     h += tbl;   // the sheets section first (the decision), the model facts below
     var p = show(h); bindX(p);
+    if (r.drawable) bindSheet(p, B, function () { renderReport(B, file, extras); });
     var redo = function (fn, label) { var t0 = performance.now(); try { fn(); } catch (e) { console.error(TAG + ' ' + (e && e.stack || e)); } TM.last = { label: label || 'Update', ms: performance.now() - t0 }; renderReport(B, file, extras); };
     p.querySelector('#dxfexp-suggest').onclick = function () { B.budget = Number(p.querySelector('#dxfexp-budget').value) || window.Std2dScopes.BUDGET; renderBusy('Suggesting a split'); setTimeout(function () { redo(function () { suggestScopes(B, B.budget); }, 'Suggest a split + redraw'); }, 20); };
     var wsel = p.querySelector('#dxfexp-wing'); if (wsel) wsel.onchange = function () { var v = wsel.value; redo(function () { setWing(B, v === '' ? null : Number(v)); }, v === '' ? 'Whole building + redraw' : 'Wing ' + v + ' + redraw'); };
@@ -218,6 +220,65 @@
     };
   }
 
+  // ── prompts/SPEC_SHEETS.md §3.2 the SHEET: views of this set at ISO 5455 scales on one ISO 5457 sheet (lazy: sheet_compose.js + our DXF reader on first use) ──
+  var SHEET_SCRIPTS = ['../viewer/dxf_sheet_view.js', 'sheet_compose.js'], _sheetLoaded = null, SHEET_SCALES = [10, 20, 50, 100, 200, 500];
+  function loadSheet() {
+    if (_sheetLoaded) return _sheetLoaded;
+    _sheetLoaded = Promise.all(SHEET_SCRIPTS.map(function (src) {
+      if (src === '../viewer/dxf_sheet_view.js' && window.DxfSheetView) return null;
+      return new Promise(function (res, rej) { var s = document.createElement('script'); s.async = false; s.src = new URL(src + '?v=' + V, _base).href; s.onload = res; s.onerror = function () { rej(new Error('load failed ' + src)); }; document.head.appendChild(s); });
+    })).then(function () { console.log('§SHEET modules loaded'); return true; }).catch(function (e) { _sheetLoaded = null; console.error('§SHEET ' + e.message); throw e; });
+    return _sheetLoaded;
+  }
+  function sheetViewIds(B) { var pre = B.prefix + '_'; return Object.keys(B.R.files).filter(function (n) { return n.indexOf('__') < 0 && n.indexOf(pre) === 0; }).map(function (n) { return n.slice(pre.length).replace(/_std\.dxf$/, ''); }); }
+  function sheetState(B) {
+    if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; }); }
+    return B.sheet;
+  }
+  function sheetHtml(B) {
+    var st = sheetState(B), sel = 'background:#14161c;color:#c7cdd8;border:1px solid #2c303a;border-radius:6px;padding:2px 4px;font-size:11px', btn = 'background:#23262e;color:#c7cdd8;border:1px solid #2c303a;border-radius:6px;padding:3px 7px;cursor:pointer;font-size:11px', yl = '#facc15';
+    var h = '<div id="dxfexp-sheet" style="margin-top:12px;padding-top:10px;border-top:1px solid #2c303a"><div style="color:#8b94a5;letter-spacing:.12em;font-size:10px;margin-bottom:6px">SHEET (ISO 5457 PAPER, ISO 5455 SCALES)</div>';
+    Object.keys(st.views).forEach(function (id) { var v = st.views[id];
+      h += '<div style="display:flex;gap:6px;align-items:center;padding:2px 0"><label style="min-width:150px"><input type="checkbox" data-sv="' + esc(id) + '"' + (v.on ? ' checked' : '') + '> ' + esc(id.replace(/_/g, ' ')) + '</label>' +
+        '<select data-ss="' + esc(id) + '" style="' + sel + '">' + SHEET_SCALES.map(function (k) { return '<option value="' + k + '"' + (k === v.scale ? ' selected' : '') + '>1:' + k + '</option>'; }).join('') + '</select></div>'; });
+    h += '<div style="display:flex;gap:6px;align-items:center;margin:6px 0">Paper <select id="dxfexp-paper" style="' + sel + '"><option value="">Auto (smallest that fits)</option>' + ['A4', 'A3', 'A2', 'A1', 'A0'].map(function (k) { return '<option' + (st.paper === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
+      ' <button id="dxfexp-compose" style="' + btn + '">Compose sheet</button></div>';
+    var o = st.out;
+    if (o && !o.ok) h += '<div style="color:#f59e0b">' + esc(o.log.filter(function (l) { return /§SHEET_FIT/.test(l); }).join(' ')) + ' : pick a larger paper or smaller scales.</div>';
+    if (o && o.ok) {
+      h += '<div style="color:#5b6473;font-size:10.5px;margin:2px 0 4px">' + esc(o.paper + ' ' + o.mm[0] + ' x ' + o.mm[1] + ' mm, main scale 1:' + o.mainScale + '. A view row = where the view\'s model point (0,0) sits on paper (mm from the lower-left corner); yellow = placed by the automatic first fit.') + '</div>';
+      o.views.forEach(function (v) { var c = v.row.by === 'auto' ? yl : '#e5e7eb';
+        h += '<div style="display:flex;gap:6px;align-items:center;padding:2px 0"><span style="min-width:150px;color:' + c + '">' + esc(v.id.replace(/_/g, ' ')) + ' 1:' + v.scale + '</span>x <input data-rx="' + esc(v.id) + '" type="number" step="1" value="' + v.row.x.toFixed(1) + '" style="width:70px;' + sel + '"> y <input data-ry="' + esc(v.id) + '" type="number" step="1" value="' + v.row.y.toFixed(1) + '" style="width:70px;' + sel + '"></div>'; });
+      o.log.filter(function (l) { return /refused/.test(l); }).forEach(function (l) { h += '<div style="color:#f59e0b;font-size:10.5px">' + esc(l) + '</div>'; });
+      h += '<div style="display:flex;gap:6px;margin-top:6px"><button id="dxfexp-place" style="' + btn + '">Apply view rows</button><button id="dxfexp-auto" style="' + btn + '">Auto layout</button><button id="dxfexp-sheetdxf" style="background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 9px;cursor:pointer;font-size:11px">Download sheet DXF</button></div>';
+    }
+    return h + '</div>';
+  }
+  function composeSheet(B) {
+    var st = sheetState(B), sets = {}, views = [];
+    Object.keys(st.views).forEach(function (id) { var v = st.views[id]; if (!v.on) return;
+      var R = v.scale === 100 && !B.wing ? B.R : (sets[v.scale] = sets[v.scale] || window.Std2d.writeStdSet(B.q, B.prefix, { scale: v.scale }));
+      var t = R.files[B.prefix + '_' + id + '_std.dxf']; if (t) views.push({ id: id, scale: v.scale, text: t }); });
+    var rows = {}; Object.keys(st.rows).forEach(function (id) { if (st.views[id] && st.views[id].on) rows[id] = st.rows[id]; });
+    st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows }); st.out.log.forEach(function (l) { console.log(l); });
+    return st.out;
+  }
+  function bindSheet(p, B, redraw) {
+    var st = sheetState(B), go = function (fn) { loadSheet().then(function () { fn(); composeSheet(B); redraw(); }).catch(function (e) { console.error('§SHEET ' + (e && e.stack || e)); }); };
+    p.querySelectorAll('#dxfexp-sheet [data-sv]').forEach(function (el) { el.onchange = function () { st.views[el.getAttribute('data-sv')].on = el.checked; }; });
+    p.querySelectorAll('#dxfexp-sheet [data-ss]').forEach(function (el) { el.onchange = function () { st.views[el.getAttribute('data-ss')].scale = Number(el.value); }; });
+    var pp = p.querySelector('#dxfexp-paper'); if (pp) pp.onchange = function () { st.paper = pp.value; };
+    var c = p.querySelector('#dxfexp-compose'); if (c) c.onclick = function () { go(function () { }); };
+    var pl = p.querySelector('#dxfexp-place'); if (pl) pl.onclick = function () { go(function () {
+      p.querySelectorAll('#dxfexp-sheet [data-rx]').forEach(function (el) { var id = el.getAttribute('data-rx'), y = p.querySelector('#dxfexp-sheet [data-ry="' + id + '"]'), old = st.out && st.out.views.filter(function (v) { return v.id === id; })[0];
+        if (old && (Math.abs(Number(el.value) - old.row.x) > 0.05 || Math.abs(Number(y.value) - old.row.y) > 0.05)) st.rows[id] = { x: Number(el.value), y: Number(y.value) }; }); }); };
+    var au = p.querySelector('#dxfexp-auto'); if (au) au.onclick = function () { go(function () { st.rows = {}; }); };
+    var dd = p.querySelector('#dxfexp-sheetdxf'); if (dd) dd.onclick = function () {
+      var text = window.SheetCompose.toDxf(st.out), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/dxf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.dxf';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + text.length);
+    };
+  }
+
   async function run(file, extras) {
     if (!file) file = window.__lastIfcFile || null;
     if (!file) {   // no IFC opened in this session: pick one (no fallback download of anything else)
@@ -232,5 +293,5 @@
     }
     catch (e) { console.error(TAG + ' ' + (e && e.stack || e)); var p = show(headHtml() + '<div style="color:#f59e0b">Could not read this file: ' + esc(e && e.message || e) + '</div>'); bindX(p); return null; }
   }
-  window.DxfExportUI = { timer: TM, run: run, build: build, make: make, suggestScopes: suggestScopes, splitScope: splitScope, mergeScope: mergeScope, rebuild: rebuild, setWing: setWing, zip: zip, crc32: crc32, loadScripts: loadScripts, close: close };
+  window.DxfExportUI = { timer: TM, run: run, build: build, make: make, suggestScopes: suggestScopes, splitScope: splitScope, mergeScope: mergeScope, rebuild: rebuild, setWing: setWing, loadSheet: loadSheet, composeSheet: composeSheet, zip: zip, crc32: crc32, loadScripts: loadScripts, close: close };
 })();

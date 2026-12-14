@@ -95,7 +95,7 @@
   "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "https://cdn.jsdelivr.net/npm/rtree-sql.js@1.7.0/dist/sql-wasm.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "import_own.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["common/import_key.js","viewer/import_db_builder.js"],"notDeps":[],"owner":""},
-  "modeller/dxf_export_ui.js": {"load":"lazy","lazyGroup":"viewer/wing_2d.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md","phone":false,"phoneGroup":"grid2d"},
+  "modeller/dxf_export_ui.js": {"load":"lazy","lazyGroup":"viewer/wing_2d.js","precache":false,"deps":[],"uses":["viewer/dxf_sheet_view.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md","phone":false,"phoneGroup":"grid2d"},
   "modeller/lod/lod_ifc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_LOD_UPGRADE_PILL.md","prompts/LOD400_DEFAULT_RULES_SCOPE.md","prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md"],"phone":false,"phoneGroup":"export"},
   "modeller/lod/lod_reader.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md","phone":false,"phoneGroup":"export"},
   "modeller/real_geometry.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},

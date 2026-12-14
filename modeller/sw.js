@@ -221,6 +221,7 @@ const PRECACHE_ASSETS = [
   'lod/rules/gusset_defaults.json',
   'lod/rules/beambar_defaults.json',
   'dxf_export_ui.js',   // §DXF-EXPORT (lane L5): Export ▸ 2D drawings (DXF)
+  'sheet_compose.js',
   'viewer_db_export.js',   // §D43: Export ▸ Viewer database (.db)
   'dxf2bim/ifc_extract_core.js',
   'dxf2bim/std2d.js', 'dxf2bim/std2d_scopes.js', 'dxf2bim/std2d_geom.js', 'dxf2bim/std2d_dxf.js', 'dxf2bim/std2d_marks.js', 'dxf2bim/polygon-clipping.js', 'dxf2bim/ifc_extract_core.js',

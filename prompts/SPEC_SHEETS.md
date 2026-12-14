@@ -251,3 +251,17 @@ W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = 
 - Editable annotation (moving a dimension or a tag on the sheet): not in scope (only whole views move).
 
 ## §10 RESULTS (appended per item, newest last)
+
+### §10.1 RESULT item 1 (2026-12-14) — views at ISO scales on one sheet
+- Built: `std2d` `opts.scale` (ISO 5455 list, refuses others; 1:100 output byte-identical, checked on all 8 Duplex views); oracle `std2d.py --scale` +
+  `witness_std2d_set.js` `STD2D_SCALE` (BIMCompiler #1923). `modeller/sheet_compose.js` (layout, frame, title block skeleton, sheet DXF in paper mm);
+  the SHEET section of Export ▸ 2D drawings (`dxf_export_ui.js`, lazy). Auto first fit = highest-then-left free spot (a shelf packer failed: A1 held
+  the 4 views only with the right column filled under FRONT).
+- W-SHEET-GRADE (Duplex, A1, plans 1:50 + FRONT / SECTION 1:100): **main 0/6 → branch 6/6** (G1 PAPER 841x594 frame 20/10; G2 SCALE 30 grid pairs
+  worst 0.00000 mm, our reader + ezdxf; G3 35 bubbles r = 4.0000; G4 no overlap; G5 FRONT row moves 57 entities exactly, 0 others, title-block row refused;
+  G6 our reader = ezdxf on 32 layers / 996 entities). Log `modeller/tests/logs/witness_sheet_grade.log`.
+- W-E2E-SHEET (browser, real clicks): **main 0/1 (no SHEET section) → branch 5/0** (E1 lazy, E2 compose, E3 typed row by=user, E4 downloaded DXF ==
+  node compose byte for byte).
+- W-STD2D-SET (G7): the difference list on master (pre-existing JS-only rules) is identical at 1:100 and 1:50. W-L5-ROUNDTRIP 7/0 unchanged.
+- Found, not chased: std2d's left-side T1/T2 dimension texts overlap on the Duplex plans (`17600` over `2143`) at any scale (the offsets are paper
+  mm); the plan view's extent includes a long `SLAB EDGE` note (240 mm at 2 mm text), which widens every plan view on a sheet.
