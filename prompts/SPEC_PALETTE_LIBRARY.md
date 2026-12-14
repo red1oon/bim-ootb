@@ -112,6 +112,30 @@ publishes an API (terms not read). Each provider = one decision record: terms re
 **Witness W-PALETTE-LINKOUT:** the "Find on…" URLs are built from the entry kind and size only (no user data), open in a new tab, and the page makes 0
 requests to the provider itself (the user's tab does).
 
+### §4a L3a REFINED 2026-12-14 — "Find on…", what the providers' own terms allow (spec before the build; owner 2026-12-14: "pursue more easy targets")
+**Read 2026-12-14 (each site's terms page, cited):**
+- **NBS Source** — governed by the Hubexo / NBS *Website Terms and Conditions* (https://www.thenbs.com/legal/website-terms-and-conditions, names
+  https://source.thenbs.com): *"You may link to our home page, provided you do so in a way that is fair and legal … Our sites must not be framed on any
+  other site, nor may you create a link to any part of our sites other than the home page."* ⇒ **the home page only** (https://source.thenbs.com/);
+  its category pages (doors `…/category/bim/doors-windows-and-hatches/doors/ttbMzLaXfLrUgshcVzi3Yu`, windows `…/windows-and-glazing/bG89sxAQGhHeyr3oFcDNgV`,
+  indexed) are NOT linked: their terms say so.
+- **BIMobject** — *Terms of service* (https://business.bimobject.com/terms-of-service-eula): no clause on links TO bimobject.com; §4.7(a) forbids
+  accessing the Services *"by any means other than through the interfaces of Bim.com"* — a link the user opens IS their interface, and we fetch
+  nothing. Doors → https://www.bimobject.com/en/categories/doors/interior-doors (a category page, indexed 2026-12-14); windows and wall types → the
+  home page https://www.bimobject.com/en (no windows category URL could be confirmed: not guessed).
+- **BIM&CO** — no page of theirs could be confirmed (search returned none): not listed until one is (said).
+**Rule:** Palette ▸ **Find on…**: a kind (door / window / wall type) and an optional size typed by the user (w × h, mm) make the query text
+`"<kind> <w> × <h> mm"` — nothing else (no model name, no GlobalId, no user data). A provider button opens that provider's page above in a NEW tab
+(`window.open(url, '_blank', 'noopener')`), and puts the query text on the user's clipboard to paste into the provider's own search box (no
+provider takes a query in its link: NBS forbids deep links, BIMobject's search URL could not be confirmed). The Modeller fetches nothing from any
+provider. Offline: the row is hidden. A file downloaded there comes back through §3 ("Add types from a file…").
+**Witness W-PALETTE-LINKOUT** (`modeller/tests/witness_palette_linkout.js`; issue: *"the palette holds only the open model's types: there is no way
+from it to the free libraries"*): F1 the row exists in the Palette panel (RED on main: none); F2 door + "900 x 2100" + NBS → one `window.open` of
+exactly `https://source.thenbs.com/` with `_blank` + `noopener`, the query `door 900 × 2100 mm` (§PALETTE-FIND line); F3 door + BIMobject → the
+interior-doors category, window + BIMobject → the home page; F4 the page made 0 requests to any provider host (puppeteer request log); F5 the query
+holds only kind and size (a typed `x' OR 1` or a model name is refused: size must match `<n> x <n>`); F6 offline (network emulated off) → the row is
+hidden, back online → shown.
+
 ## §5 L4 — fitness badge and data sheet per entry (compliance help)
 
 **Badge = measured, never claimed.** Per entry, computed when it enters the store and shown as chips in the panel:

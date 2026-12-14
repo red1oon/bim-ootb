@@ -95,9 +95,11 @@ async function resident(name, src) {
   const opBox = ({ st, p }) => { if (!p.opening_box && !p.centre) return null; if (p.opening_box) { const ob = p.opening_box, s = ob.s, c = ob.band, isX = ob.axis === 'x'; const al = ob.along || s; return { cx: isX ? (s[0] + s[1]) / 2 : (c[0] + c[1]) / 2, cy: isX ? (c[0] + c[1]) / 2 : (s[0] + s[1]) / 2, w: al[1] - al[0], z0: st.level, z1: st.level + p.height }; }   // a door's width = its body along the wall, frame included (opening_box.along), as the IfcDoor's own box
     return { cx: p.centre[0], cy: p.centre[1], w: p.width, z0: st.level + (p.sill || 0), z1: st.level + (p.sill || 0) + p.height }; };
   for (const [cls, kind] of [['IfcDoor', 'door'], ['IfcWindow', 'window']]) {
-    const O = model.els.filter(e => e.cls === cls), noPos = ops.filter(o => o.p.kind === kind && !opBox(o)), mine = ops.filter(o => o.p.kind === kind && opBox(o)).map(o => Object.assign(opBox(o), { o })), taken = new Set(), dd = []; let m = 0, dev = 0, yellow = 0;
+    const O = model.els.filter(e => e.cls === cls), noPos = ops.filter(o => o.p.kind === kind && !opBox(o)), mine = ops.filter(o => o.p.kind === kind && opBox(o)).map(o => Object.assign(opBox(o), { o })), taken = new Set(), dd = [], oo = []; let m = 0, dev = 0, yellow = 0;
+    const cuts = Object.values(cutOf).sort((a, b) => a - b), cutsNone = e => kind === 'door' && !cuts.some(z => e.z0 < z && z < e.z1);   // SPEC_SHEETS §10.26: a door no plan's cut plane crosses is on no plan (std2d §L1.5 P1)
     O.forEach(e => { const ob = { x0: e.x0, x1: e.x1, y0: e.y0, y1: e.y1, z0: e.z0, z1: e.z1 }, cx = (ob.x0 + ob.x1) / 2, cy = (ob.y0 + ob.y1) / 2, w = Math.max(ob.x1 - ob.x0, ob.y1 - ob.y0);
       const zc = (ob.z0 + ob.z1) / 2, c = mine.map((b, i) => ({ b, i, d: Math.hypot(b.cx - cx, b.cy - cy), dz: Math.abs((b.z0 + b.z1) / 2 - zc) })).filter(x => !taken.has(x.i)).sort((a, b) => (a.d + a.dz) - (b.d + b.dz))[0];   // nearest in 3D: windows stack above one another
+      if ((!c || c.d > Math.max(TOL_PLAN, 0.6 * w)) && cutsNone(e)) { oo.push(`${e.guid} (${e.storey}, ${f3(w)} m wide at ${f3(cx)},${f3(cy)}, z ${f3(e.z0)}..${f3(e.z1)}): no plan's cut plane crosses it (plan cuts at ${cuts.map(f3).join(', ')}; std2d §L1.5 P1 cuts an element only where minZ < cut_z < maxZ; §PLAN_CUT)`); return; }
       if (!c || c.d > Math.max(TOL_PLAN, 0.6 * w)) { dd.push(`${e.guid} (${e.storey}, ${f3(w)} m wide at ${f3(cx)},${f3(cy)}): MISSING${!planNames.has(e.storey) ? (kind === 'window' && /roof/i.test(e.storey) ? ' (drawn on the ROOF plan as A-GLAZ, no roof window re-imported at it)' : ` (storey '${e.storey}' has no plan in the set)`) : ''}`); return; }
       taken.add(c.i); const b = c.b, dw = Math.abs(b.w - w), d0 = Math.abs(b.z0 - ob.z0), d1 = Math.abs(b.z1 - ob.z1); dev = Math.max(dev, c.d, dw);
       const hs = c.b.o.p.height_source || (c.b.o.p.from_elevation ? 'elevation' : null); if (hs && !/elevation|tag|schedule/.test(hs)) yellow++;
@@ -105,7 +107,7 @@ async function resident(name, src) {
       if (bad.length) dd.push(`${e.guid} (${e.storey}): ${bad.join(', ')}`); else m++; });
     mine.forEach((b, i) => { if (!taken.has(i)) dd.push(`re-imported ${kind} ${b.o.p.handle} at ${f3(b.cx)},${f3(b.cy)} matches no original`); });
     noPos.forEach(o => dd.push(`re-imported ${kind} ${o.p.handle} has no position (no opening_box / centre)`));
-    row(kind + 's', { orig: O.length, n: O.length, back: mine.length, matched: m, dev, yellow, diffs: dd });
+    row(kind + 's', { orig: `${O.length} (${O.length - oo.length} on the set)`, n: O.length - oo.length, out: oo, back: mine.length, matched: m, dev, yellow, diffs: dd });
   }
   // SLABS: each original slab vs the re-imported slab bodies (plan overlap + top within tolerance)
   const roofKids = new Set(q("SELECT child_guid c FROM rel_aggregates WHERE parent_guid IN (SELECT guid FROM elements_meta WHERE ifc_class = 'IfcRoof')").map(r => r.c));
