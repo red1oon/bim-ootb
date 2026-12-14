@@ -5,12 +5,13 @@
  * THE ISSUE THIS PROVES OR DISPROVES: bridgeOpenings bridged the whole distance between the two nearest wall pieces of an opening's strip, so a wall missing next to a door became a lintel the length
  * of the missing wall (Clinic: 6 bridges of 7.1 to 31.5 m over 1-2 openings; the Duplex control with a wall piece removed: 11.6 m).
  *   B1 LIMIT    — no bridge is longer than opening.gap_max unless ONE drawn opening states that gap (§L40 R3, the bridge carries gap_stated_by); the openings of a longer gap are GAP:opening_gap_unbounded with the gap length.
- *   B2 SAME     — a set with no gap over the limit converts byte-identical to BASE (guid, class, vertices) for every element but the slabs (those are §D51's, W-SLAB-ESTIMATE).
+ *   B2 SAME     — a set with no gap over the limit loses or changes NO non-slab element of BASE (guid, class, vertices); an element BASE does not have is listed by guid / class /
+ *                 handle and passes only when the change names it as intended (B2_ALLOW = a JSON file of guids; SPEC_SHEETS §10.29). Slabs are §D51's (W-SLAB-ESTIMATE).
  *   B3 FALSIFIER — the Duplex Level 1 with wall piece FB (and its window) removed: no bridge longer than the limit, the door beside it listed.
  * Usage: NODE_PATH=<dir with better-sqlite3> BASE=<old modeller dir> node modeller/tests/witness_dxf_bridge_long.js <Node model .db> [<more .db>]
  */
 'use strict';
-const path = require('path'), crypto = require('crypto'), M = path.join(__dirname, '..'), D = path.join(M, 'dxf2bim') + '/';
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), M = path.join(__dirname, '..'), D = path.join(M, 'dxf2bim') + '/';
 const S = require(D + 'std2d.js'), Mk = require(D + 'std2d_marks.js'), MK = require(D + 'dxf2marks.js'), B = require(D + 'dxf2bim.js'), SHC = require(D + 'dxf2shell_config.js'), SC = require(D + 'std2d_scopes.js'), SH = require(D + 'dxf2shell.js');
 const DxfParser = require(path.join(M, 'lib/dxf-parser.js')), I = require(path.join(M, 'dxf2bim_import.js'));
 const Database = require(path.join(process.env.HOME, 'bim-compiler/node_modules/better-sqlite3'));
@@ -27,7 +28,12 @@ dbs.forEach(db => {
   let b0 = null; if (BASE) { const ob = BASE.convert(BASE.readSheets(files), {}); b0 = []; ob.ST.forEach(st => (st.bridge.infill || []).forEach(b => { if (b.params.length > GMAX + 1e-6) b0.push(b.params.length); })); }
   check('B1[' + name + ']', 'no bridge longer than gap_max; a longer gap\'s openings are listed with its length', !long.length && (b0 === null || listed.length >= b0.length), `long=${long.length} listed=${listed.length} base_long=${b0 === null ? '-' : b0.length + ' ' + JSON.stringify(b0.map(v => +v.toFixed(2)))}`);
   if (BASE && b0 && !b0.length) { const ob = BASE.convert(BASE.readSheets(files), {}); const k = e => [e.guid, e.class, e.vertices], nb = a => JSON.stringify(a.filter(e => e.class !== 'IfcSlab').map(k));   // slabs: §D51's own business (W-SLAB-ESTIMATE)
-    check('B2[' + name + ']', 'no gap over the limit: every non-slab element byte-identical to BASE', nb(o.els) === nb(ob.els), `els=${o.els.length} base=${ob.els.length}`); }
+    // SPEC_SHEETS §10.29 (G8 item 7): the claim was "every non-slab element byte-identical to BASE", red by design on a change that ADDS elements (the §10.19 door headers).
+    // Restated: nothing of BASE lost or changed; each addition named (guid class handle) and allowed only by name (B2_ALLOW, the change's own list), anything else still FAILS
+    const mine = new Map(o.els.filter(e => e.class !== 'IfcSlab').map(e => [e.guid, e])), lost = ob.els.filter(e => e.class !== 'IfcSlab' && (!mine.has(e.guid) || JSON.stringify(k(mine.get(e.guid))) !== JSON.stringify(k(e))));
+    const baseG = new Set(ob.els.map(e => e.guid)), allow = new Set(process.env.B2_ALLOW ? JSON.parse(fs.readFileSync(process.env.B2_ALLOW, 'utf8')) : []), added = [...mine.values()].filter(e => !baseG.has(e.guid)), unnamed = added.filter(e => !allow.has(e.guid));
+    added.forEach(e => say(`  §B2_ADDED ${name} guid=${e.guid} class=${e.class} handle=${e.handle} ${allow.has(e.guid) ? 'named (B2_ALLOW)' : 'NOT NAMED'}`));
+    check('B2[' + name + ']', 'no gap over the limit: a non-slab element of BASE lost or changed, or an element added that the change does not name', !lost.length && !unnamed.length, `els=${o.els.length} base=${ob.els.length} lost_or_changed=${lost.length}${lost.length ? ' first=' + lost[0].guid : ''} added=${added.length} unnamed=${unnamed.length}`); }
   if (name === 'DXARC') { const st = o.ST[0], cut = st.after.filter(x => !(x.op_type === 'DXF_WALL' && x.params.handle === 'FB') && !(x.op_type === 'DXF_OPENING' && x.params.host_handle === 'FB'));
     const br = SH.bridgeOpenings(cut, SHC.CFG, { level: st.level, hashHex }), lg = br.infill.filter(b => b.params.length > GMAX + 1e-6 && !b.params.gap_stated_by), un = br.gaps.filter(g => g.code === 'GAP:opening_gap_unbounded' && g.gap > GMAX);
     check('B3[DXARC]', 'the Level 1 wall piece FB removed: no bridge over the limit, the door beside it listed', lg.length === 0 && un.length >= 1, `long=${lg.length} listed=${un.map(g => g.handle + ':' + g.gap).join(',')}`); }
