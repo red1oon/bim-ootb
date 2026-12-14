@@ -96,7 +96,7 @@
       v.items.forEach(d => {
         const o = Object.assign({}, d, { view: v.id });
         if (d.a) { o.a = T(d.a); o.b = T(d.b); } if (d.pts) o.pts = d.pts.map(T); if (d.o) { o.o = T(d.o); o.r = d.r / s; } if (d.p) { o.p = T(d.p); o.h = d.h / s; }
-        list.push(o);
+        list.push(iden(o));
       });
       log.push(`§SHEET_VIEW id=${v.id} scale=1:${s} box=${f2(v.box.x0)},${f2(v.box.y0)},${f2(v.box.x1)},${f2(v.box.y1)} anchor=${f2(v.row.x)},${f2(v.row.y)} by=${v.row.by} items=${v.items.length} title="${v.title || '-'}"`);
     });
@@ -104,7 +104,10 @@
     frame.concat(tb.items).forEach(d => list.push(d));
     log.unshift(`§SHEET paper=${paper} by=${paperBy} mm=${S.W}x${S.H} views=${views.length} main_scale=1:${main.scale} (ISO 5455 §4.2: ${main.id})`);
     tb.log.forEach(l => log.push(l));
-    return { ok: true, paper, mm: [S.W, S.H], space: S, views: views.map(v => ({ id: v.id, scale: v.scale, row: v.row, box: v.box, model: v.model, title: v.title })), mainScale: main.scale, list, fields: tb.fields, log };
+    const lg = LINE_GROUPS[opts.lineGroup] ? Number(opts.lineGroup) : 0.5, un = [...new Set(list.filter(d => d.k !== 'text' && d.k !== 'fill' && !CLASS[d.layer]).map(d => d.layer))];
+    log.push(`§SHEET_LW group=${lg} by=${LINE_GROUPS[opts.lineGroup] ? 'user' : 'default'} narrow=${LINE_GROUPS[lg][0]} wide=${LINE_GROUPS[lg][1]} extra=${LINE_GROUPS[lg][2]} symbols=${LINE_GROUPS[lg][3]} frame=0.7 (ISO 128-23 Table 2, ISO 5457 §4.2)`);
+    un.forEach(l => log.push(`§SHEET_LW unclassified layer=${l} (no ISO 128 class: SPEC_SHEETS §6 must class it)`));
+    return { ok: true, paper, mm: [S.W, S.H], space: S, views: views.map(v => ({ id: v.id, scale: v.scale, row: v.row, box: v.box, model: v.model, title: v.title })), mainScale: main.scale, list, fields: tb.fields, lineGroup: LINE_GROUPS[opts.lineGroup] ? Number(opts.lineGroup) : 0.5, log };
   }
 
   function frameItems(S, paper) {
@@ -154,17 +157,33 @@
     return { items, log, fields: F };
   }
 
-  // the pen of a drawn shape on the sheet (DXF + PDF): width in paper mm and the dash pattern. Width = the layer's DXF lineweight (the writer's own, std2d LAYERS)
-  // until SPEC_SHEETS §6 classes it; dash = the DXF LTYPE pattern (std2d_dxf.js: DASHED 12.7/-6.35, CENTER 31.75/-6.35/6.35/-6.35) x the sheet's $LTSCALE 0.5 (Doc scale 1)
+  // ── SPEC_SHEETS §6 the ISO 128 line classes. ISO 128-23:1999 Table 1 gives each std2d layer its line type; Table 2 the widths of ONE line group
+  // (narrow : wide : extra-wide = 1 : 2 : 4, plus the width for graphical symbols); ISO 128-2:2020 §5.1 the width series. Default group 0.5 (YELLOW): its
+  // wide line 0.5 mm is the cut-wall weight the writer already states (A-WALL-FULL 0.50). FRAME = ISO 5457 §4.2 0.7 mm whatever the group.
+  const LINE_GROUPS = { 0.25: [0.13, 0.25, 0.5, 0.18], 0.35: [0.18, 0.35, 0.7, 0.25], 0.5: [0.25, 0.5, 1, 0.35], 0.7: [0.35, 0.7, 1.4, 0.5], 1: [0.5, 1, 2, 0.7] };   // [narrow, wide, extra-wide, symbols]
+  const ISO_WIDTHS = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2];
+  const CLASS = {   // layer -> [class, ISO 128-23 Table 1 item]
+    'A-WALL-FULL': ['CUT', '01.2.1'], 'A-WALL-PRTN': ['CUT', '01.2.1'], 'A-WALL-CURT': ['CUT', '01.2.1'], 'A-COLS': ['CUT', '01.2.1'], 'S-COLS': ['CUT', '01.2.1'], 'S-SLAB': ['CUT', '01.2.1'], 'A-SECT': ['CUT', '01.2.1'],
+    'A-WALL': ['SEEN', '01.1.11'], 'A-ROOF': ['SEEN', '01.1.11'], 'A-FLOR-OTLN': ['SEEN', '01.1.11'], 'A-DOOR': ['SEEN', '01.1.12'], 'A-GLAZ': ['SEEN', '01.1.12'], 'A-GLAZ-SILL': ['SEEN', '01.1.12'], 'A-FLOR-STRS': ['SEEN', '01.1.4'],
+    'A-GLAZ-OVHD': ['HIDDEN', '02.1.3'], 'A-DOOR-OVHD': ['HIDDEN', '02.1.3'], 'A-ANNO-DIMS': ['DIM', '01.1.7/01.1.8'], 'A-GRID': ['GRID', '01.1.5'],
+    'A-GRID-IDEN': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-LEVL': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-TTLB': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-NOTE': ['SEEN', '01.1.9'],
+    'A-WALL-PATT': ['HATCH', '01.1.2'], 'SHEET-FRAME': ['FRAME', 'ISO 5457 §4.2'], 'SHEET-TTLB': ['TB', 'narrow (ISO 7200 states none)'], 'SHEET-TTLB-YELLOW': ['TB', 'narrow (ISO 7200 states none)'] };
+  function widthOf(cls, group) { const g = LINE_GROUPS[group] || LINE_GROUPS[0.5]; return cls === 'CUT' ? g[1] : cls === 'SYMBOL' ? g[3] : cls === 'FRAME' ? 0.7 : g[0]; }
+  // the pen of a drawn shape on the sheet (DXF + PDF): ISO 128 width of its class and the dash pattern = the DXF LTYPE pattern (std2d_dxf.js: DASHED 12.7/-6.35,
+  // CENTER 31.75/-6.35/6.35/-6.35) x the sheet's $LTSCALE 0.5 (Doc scale 1). A layer with no class keeps the narrow width and is reported (cls null).
   const LT_PAT = { DASHED: [12.7, 6.35], CENTER: [31.75, 6.35, 6.35, 6.35] }, LTSCALE = 0.5;
-  function penOf(d) {
-    const layers = Object.assign({}, (STD && STD.LAYERS) || {}, SHEET_LAYERS), L = layers[d.layer], lt = String(d.lt || (L && L[2]) || 'Continuous').toUpperCase(), pat = LT_PAT[lt];
-    return { w: L ? L[1] / 100 : 0.25, dash: pat ? pat.map(v => v * LTSCALE) : null, layer: d.layer };
+  function penOf(d, group) {
+    const layers = Object.assign({}, (STD && STD.LAYERS) || {}, SHEET_LAYERS), L = layers[d.layer], lt = String(d.lt || (L && L[2]) || 'Continuous').toUpperCase(), pat = LT_PAT[lt], c = CLASS[d.layer];
+    return { w: widthOf(c ? c[0] : null, group), dash: pat ? pat.map(v => v * LTSCALE) : null, layer: d.layer, cls: c ? c[0] : null, iso: c ? c[1] : null };
   }
+  // the grid bubbles and their labels are graphical symbols (ISO 128-23 §5), not grid lines: on the sheet they take the NCS layer A-GRID-IDEN
+  function iden(d) { return d.layer === 'A-GRID' && (d.k === 'circle' || d.k === 'text') ? Object.assign(d, { layer: 'A-GRID-IDEN' }) : d; }
 
-  // the sheet DXF: one drawing in paper mm, std2d's writer, layers = std2d's + the sheet's (weights: the writer's own until SPEC_SHEETS §6)
+  // the sheet DXF: one drawing in paper mm, std2d's writer; layers = std2d's + the sheet's, each with the ISO 128 width of its class in the sheet's line group
   function toDxf(sheet) {
-    const layers = Object.assign({}, (STD && STD.LAYERS) || {}, SHEET_LAYERS), doc = new DXF.Doc({ layers, scale: 1, dim: { txt: 2.5, asz: 1.2 } });
+    const base = Object.assign({}, (STD && STD.LAYERS) || {}, SHEET_LAYERS, { 'A-GRID-IDEN': [1, 25, 'Continuous'] }), layers = {};
+    Object.keys(base).forEach(n => { const c = CLASS[n]; layers[n] = [base[n][0], Math.round(widthOf(c ? c[0] : null, sheet.lineGroup) * 100), base[n][2]]; });
+    const doc = new DXF.Doc({ layers, scale: 1, dim: { txt: 2.5, asz: 1.2 } });
     sheet.list.forEach(d => {
       const o = { linetype: d.lt && layers[d.layer] && d.lt !== layers[d.layer][2] ? d.lt : undefined, guid: d.guid || undefined };
       if (d.k === 'line') doc.line(d.layer, d.a, d.b, o);
@@ -177,5 +196,5 @@
     return doc.toString();
   }
 
-  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, TB_FIELDS, penOf };
+  return { PAPERS, PAPER_ORDER, ISO_SCALES, BORDER_LEFT, BORDER, FRAME_W, TB_W, TB_H, GAP, PAD, readView, autoFit, compose, toDxf, space, rowToBox, titleFields, TB_FIELDS, penOf, widthOf, LINE_GROUPS, ISO_WIDTHS, CLASS };
 });
