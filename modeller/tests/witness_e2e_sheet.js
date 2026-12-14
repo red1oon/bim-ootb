@@ -7,6 +7,7 @@
  *   E2 COMPOSE  — real clicks: plan 1 at 1:50 (select), Compose → the §SHEET line names the paper and 1:50; every view row is listed.
  *   E3 PLACE    — a typed view row (x + 25) → "Apply view rows" → the §SHEET_VIEW line of that view says by=user at the typed x.
  *   E4 PARITY   — the downloaded sheet DXF == SheetCompose.toDxf of the same views / scales / rows in node, byte for byte.
+ *   E5 REGISTER — (SPEC_SHEETS §11.4) the register file input: the row whose sha256 is the opened file's fills the drawing number, and the DXF carries it.
  * usage: NODE_PATH=~/bim-compiler/node_modules flock /tmp/claude-1000/browser.lock node modeller/tests/witness_e2e_sheet.js
  */
 'use strict';
@@ -54,4 +55,15 @@ runE2E('W-E2E-SHEET', async (t) => {
   const sh = SC.compose(views, { paper: pp, rows: rowsAll, project: pgOut ? pgOut.project : null }), want = sh.ok ? SC.toDxf(sh) : null;
   if (process.env.E4_DUMP) { fs.writeFileSync(process.env.E4_DUMP + '.page', txt || ''); fs.writeFileSync(process.env.E4_DUMP + '.node', want || ''); }
   t.assert('E4 PARITY (downloaded sheet DXF == node compose, byte for byte)', !!txt && txt === want, `page=${txt ? txt.length : 'none'} node=${want ? want.length : 'none'} paper=${sh.paper}`);
+  // E5 REGISTER (SPEC_SHEETS §11.4): the real file input takes the project's register (the ERP Export Register shape); the row of the opened file (its sha256) fills the block
+  const sha = require('crypto').createHash('sha256').update(fs.readFileSync(IFC)).digest('hex'), regPath = path.join(require('os').tmpdir(), 'w_e2e_sheet_register.json');
+  fs.writeFileSync(regPath, JSON.stringify([{ no: 'A-201', rev: 2, status: 'CO', discipline: 'ARC', filekind: 'IFC', sha256: sha, name: 'Duplex model' }, { no: 'S-100', rev: 1, status: 'IP', discipline: 'STR', filekind: 'DXF', sha256: 'ab'.repeat(32), name: 'Foundation plan' }]));
+  const n5 = t.slog.length, inp = await t.pg.$('#dxfexp-reg'); await inp.uploadFile(regPath);
+  await t.pg.waitForFunction(() => /A-201/.test((document.querySelector('#dxfexp-sheet') || {}).textContent || '') || [...document.querySelectorAll('#dxfexp-sheet [data-tb="number"]')].some(e => e.value === 'A-201'), { timeout: 30000 }).catch(() => {});
+  const rl = t.slog.slice(n5).filter(l => /§SHEET_TB_REGISTER/.test(l)), num = await t.pg.evaluate(() => { const e = document.querySelector('#dxfexp-sheet [data-tb="number"]'); return e ? e.value : null; });
+  const panel5 = await t.pg.evaluate(() => { const e = document.querySelector('#dxfexp-sheet'); return e ? e.textContent.replace(/\s+/g, ' ').slice(-500) : 'no #dxfexp-sheet'; });
+  if (!(await t.pg.$('#dxfexp-sheetdxf'))) t.assert('E5 REGISTER (a loaded register row of this file fills the drawing number; the downloaded DXF carries it)', false, 'no sheet after the register: ' + rl.join(' | ').slice(0, 200) + ' panel=' + panel5);
+  await t.pg.evaluate(() => { window.__dl = null; }); await t.pg.click('#dxfexp-sheetdxf'); await t.sleep(800);
+  const txt5 = await t.pg.evaluate(async () => window.__dl ? await window.__dl.text() : null);
+  t.assert('E5 REGISTER (a loaded register row of this file fills the drawing number; the downloaded DXF carries it)', rl.some(l => /matched=A-201\/2 by=sha256/.test(l)) && num === 'A-201' && !!txt5 && /\nA-201\n/.test(txt5), rl.join(' | ').slice(0, 300) + ' input=' + num + ' dxf_has=' + (txt5 ? /\nA-201\n/.test(txt5) : 'none'));
 });

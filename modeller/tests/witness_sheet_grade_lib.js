@@ -97,4 +97,29 @@ function dimTextArm(c) {
   ok(id, 'a printed dimension value overlaps another one (font boxes, every view, 1:50 / 1:100 / 1:200, and the composed sheet)', !bad && !so.length, `values=${n} ${per.join(' ')} sheet=${so.length}`);
 }
 
-module.exports = { moveArm, dimTextArm, noteFitArm };
+// ── SPEC_SHEETS §11.4: T3 REGISTER — the title block from the BIM Document register (read only). The register is written in the shape the ERP's own
+// Export Register writes ({no, rev, status, discipline, filekind, sha256, name}); the state names come from the plugin's own STATES export.
+async function registerArm(c) {
+  const { SC, V, project, ifc, say, ok, ROOT } = c, id = 'T3 REGISTER', DSV = require(path.join(ROOT, 'viewer/dxf_sheet_view.js')), crypto = require('crypto');
+  const { STATES } = await import(path.join(ROOT, 'erp/plugins/bim_document.mjs'));
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(ifc)).digest('hex'), other = sha.slice(0, -1) + (sha.slice(-1) === '0' ? '1' : '0');
+  const reg = h => [{ no: 'A-201', rev: 1, status: 'RE', discipline: 'ARC', filekind: 'IFC', sha256: h, name: 'Duplex model' }, { no: 'A-201', rev: 2, status: 'CO', discipline: 'ARC', filekind: 'IFC', sha256: h, name: 'Duplex model' },
+    { no: 'S-100', rev: 3, status: 'IP', discipline: 'STR', filekind: 'DXF', sha256: 'ab'.repeat(32), name: 'Foundation plan' }];
+  const tb = text => { const T = DSV.parse(text).ents.filter(e => e.type === 'TEXT' && /^SHEET-TTLB/.test(e.layer)).map(e => ({ s: (e.g.find(x => x[0] === '1') || [])[1], x: +(e.g.find(x => x[0] === '10') || [])[1], y: +(e.g.find(x => x[0] === '20') || [])[1], h: +(e.g.find(x => x[0] === '40') || [])[1], yl: e.layer === 'SHEET-TTLB-YELLOW' }));
+    const L = new Set(SC.TB_FIELDS.map(f => f[1])), lab = T.filter(t => L.has(t.s) && Math.abs(t.h - 1.8) < 1e-9), out = {};
+    lab.forEach(l => { const v = T.find(w => !lab.includes(w) && Math.abs(w.x - l.x) < 1e-6 && l.y - w.y > 2 && l.y - w.y < 5); out[l.s] = v ? { value: v.s, yellow: v.yl } : null; }); return out; };
+  const F = k => SC.TB_FIELDS.find(f => f[0] === k)[1], run = h => { const sh = SC.compose(V, { paper: null, project, register: { rows: reg(h), sha256: [sha], states: STATES } }); return { sh, t: tb(SC.toDxf(sh)), line: sh.log.find(l => /§SHEET_TB_REGISTER/.test(l)) || '(no §SHEET_TB_REGISTER line)' }; };
+  const A = run(sha), B = run(other), yl = t => Object.values(t).filter(v => v && v.yellow).length, co = STATES.find(s => s[0] === 'CO')[1];
+  say('  §T3 ' + A.line); say('  §T3 control ' + B.line);
+  const bad = [];
+  if (!A.t[F('number')] || A.t[F('number')].value !== 'A-201' || A.t[F('number')].yellow) bad.push('number ' + JSON.stringify(A.t[F('number')]));
+  if (!A.t[F('revision')] || A.t[F('revision')].value !== '2') bad.push('revision ' + JSON.stringify(A.t[F('revision')]));
+  if (!A.t[F('status')] || A.t[F('status')].value !== co) bad.push('status ' + JSON.stringify(A.t[F('status')]) + ' want ' + co);
+  ['date', 'approval', 'owner'].forEach(k => { const v = A.t[F(k)]; if (!v || !v.yellow || !/\?$/.test(v.value)) bad.push(k + ' filled: ' + JSON.stringify(v)); });
+  if (yl(A.t) !== 3) bad.push('yellow=' + yl(A.t) + ' want 3');
+  if (yl(B.t) !== 5 || (B.t[F('number')] && !B.t[F('number')].yellow)) bad.push('control (another sha) filled the block: yellow=' + yl(B.t) + ' number=' + JSON.stringify(B.t[F('number')]));
+  ok(id, 'a register value does not reach the title block, reaches it for the wrong file, or an unstated field is filled', !bad.length,
+    `number=${JSON.stringify(A.t[F('number')])} revision=${JSON.stringify(A.t[F('revision')])} status=${JSON.stringify(A.t[F('status')])} yellow=${yl(A.t)} control_yellow=${yl(B.t)} ${bad.join('; ')}`);
+}
+
+module.exports = { moveArm, dimTextArm, noteFitArm, registerArm };
