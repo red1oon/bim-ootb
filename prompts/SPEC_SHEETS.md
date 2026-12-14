@@ -273,3 +273,14 @@ W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-SHEET-FRAME, W-STD2D-SET (difference list = 
   its own field's label (`Project Name` in SampleHouse's IfcProject.LongName) counts as not stated.
 - W-SHEET-GRADE T1/T2: item-1 base 6/8 → 8/8 (Duplex: project `Duplex Apartment` = IFCPROJECT LongName read from the IFC text, creator = IFCPERSON
   GivenName, legal owner / number / date / approval / revision YELLOW `?`; typed number + date reach the DXF, yellow 5 → 3).
+
+### §10.3 RESULT item 3 (2026-12-14) — the vector PDF
+- Built: `modeller/sheet_pdf.js` (pure; PDFKit + font bytes injected), "Download sheet PDF" in the SHEET section (PDFKit and Liberation Sans fetched
+  from `../common/pdfwriter/` on the first PDF; `common/pdfwriter/` and `erp/overlay/ninja/` untouched). Text = TEXT (size = height / capHeight 0.688),
+  CENTER / DASHED as dash arrays (pattern x 0.5 = the sheet DXF's $LTSCALE). Also: a view's box now includes its texts' extent (a level text stood
+  past the frame), a long title-block value shrinks to its cell (≥ 1.8 mm).
+- The witness sheet is now paper **Auto**: plans 1:50 + FRONT / SECTION 1:100 need **A0** once the texts' extent counts (the std2d plan carries a
+  240 mm `SLAB EDGE` note at 1:50); G1 also checks that no smaller ISO paper holds them.
+- W-SHEET-GRADE P1-P6, read with `modeller/pdf2dxf/pdf_reader.js` (the PDF2BIM lane's reader) and poppler: item-2 base 8/13 → 13/13 (P1 page
+  3370.39 x 2383.94 pt = A0 in pdf.js and pdfinfo; P2 15 grid pairs worst 0.00000 mm; P3 158 texts / 264 words in both readers, 0 off place, 13
+  title-block values; P5 1874 DXF segments all on a PDF segment with their pen width; P6 `common/pdfwriter` + `erp/overlay/ninja` unchanged).
