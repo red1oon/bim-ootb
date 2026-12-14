@@ -20,7 +20,7 @@
   const BORDER_LEFT = 20, BORDER = 10, FRAME_W = 0.7;   // ISO 5457 §4.2 (filing margin 20 mm incl. the frame; others 10 mm; frame 0.7 mm)
   const TB_W = 180, TB_ROW = 7, TB_ROWS = 8, TB_H = TB_ROW * TB_ROWS;   // ISO 7200 §6: total width 180 mm (the row height and count are this layout's, stated)
   const GAP = 10, PAD = 5;   // between views / around a view's drawn box (mm paper): layout spacing, stated
-  const SHEET_LAYERS = { 'SHEET-FRAME': [7, 70, 'Continuous'], 'SHEET-TTLB': [7, 25, 'Continuous'], 'SHEET-TTLB-YELLOW': [2, 25, 'Continuous'] };   // YELLOW = a title-block value the model does not state (SPEC_SHEETS §4)
+  const SHEET_LAYERS = { 'SHEET-FRAME': [7, 70, 'Continuous'], 'SHEET-TTLB': [7, 25, 'Continuous'], 'SHEET-TTLB-YELLOW': [2, 25, 'Continuous'], 'SHEET-GRID': [7, 35, 'Continuous'] };   // SHEET-GRID: ISO 5457 §4.4 grid reference system (SPEC_SHEETS §11.3)   // YELLOW = a title-block value the model does not state (SPEC_SHEETS §4)
   const ISO_SCALES = (STD && STD.ISO_SCALES) || [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
   const f2 = v => Number(v).toFixed(2);
@@ -51,10 +51,19 @@
   }
   function paperBox(v) { const b = v.model; return { w: (b.x1 - b.x0) / v.scale + 2 * PAD, h: (b.y1 - b.y0) / v.scale + 2 * PAD }; }
   function rowToBox(v, row) { const b = v.model; return { x0: row.x + b.x0 / v.scale - PAD, y0: row.y + b.y0 / v.scale - PAD, x1: row.x + b.x1 / v.scale + PAD, y1: row.y + b.y1 / v.scale + PAD }; }
-  function space(paper) { const P = PAPERS[paper]; return { W: P[0], H: P[1], x0: BORDER_LEFT, y0: BORDER, x1: P[0] - BORDER, y1: P[1] - BORDER, tb: { x0: P[0] - BORDER - TB_W, y0: BORDER, x1: P[0] - BORDER, y1: BORDER + TB_H } }; }
+  // ISO 5457 §4.3 / §4.4 (SPEC_SHEETS §11.3): the grid reference border 5 mm outside the frame (Figure 4); the centring marks reach 10 mm into the drawing space
+  const GRID_OUT = 5, MARK_IN = 10, GRID_FIELD = 50, GRID_TXT = 3.5, FIELDS = { A0: [24, 16], A1: [16, 12], A2: [12, 8], A3: [8, 6], A4: [6, 4] };   // Table 2: long x short side
+  function space(paper) {
+    const P = PAPERS[paper], S = { W: P[0], H: P[1], x0: BORDER_LEFT, y0: BORDER, x1: P[0] - BORDER, y1: P[1] - BORDER, tb: { x0: P[0] - BORDER - TB_W, y0: BORDER, x1: P[0] - BORDER, y1: BORDER + TB_H } }, h = FRAME_W / 2;
+    S.marks = [{ x0: S.W / 2 - h, x1: S.W / 2 + h, y0: S.y1 - MARK_IN, y1: S.y1 }, { x0: S.W / 2 - h, x1: S.W / 2 + h, y0: S.y0, y1: S.y0 + MARK_IN },   // the marks' parts inside the drawing space: obstacles, like the title block
+      { x0: S.x0, x1: S.x0 + MARK_IN, y0: S.H / 2 - h, y1: S.H / 2 + h }, { x0: S.x1 - MARK_IN, x1: S.x1, y0: S.H / 2 - h, y1: S.H / 2 + h }];
+    return S;
+  }
   const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const inside = (a, S) => a.x0 >= S.x0 - 1e-9 && a.y0 >= S.y0 - 1e-9 && a.x1 <= S.x1 + 1e-9 && a.y1 <= S.y1 + 1e-9;
-  function boxOk(box, S, others) { return inside(box, S) && !overlap(box, S.tb) && !others.some(o => overlap(box, o)); }
+  // §11.3: a centring mark may not run under a view's DRAWING (its box less PAD); the PAD margin may touch it
+  const inner = b => ({ x0: b.x0 + PAD, y0: b.y0 + PAD, x1: b.x1 - PAD, y1: b.y1 - PAD });
+  function boxOk(box, S, others) { return inside(box, S) && !overlap(box, S.tb) && !(S.marks || []).some(m => overlap(inner(box), m)) && !others.some(o => overlap(box, o)); }
 
   // auto first fit (YELLOW): each view in set order takes the highest, then left-most free spot; candidate spots = the drawing space's top-left
   // corner and the corners next to / below the views already placed (GAP apart); never over the title block. Rows only for views without a user row.
@@ -62,7 +71,7 @@
     const S = space(paper), rows = {}, taken = Object.keys(fixed || {}).map(id => rowToBox(views.find(v => v.id === id), fixed[id]));
     for (const v of views) {
       if (fixed && fixed[v.id]) continue;
-      const pb = paperBox(v), xs = [S.x0 + GAP / 2].concat(taken.map(b => b.x1 + GAP)), tops = [S.y1 - GAP / 2].concat(taken.map(b => b.y0 - GAP));
+      const pb = paperBox(v), xs = [S.x0 + GAP / 2].concat(taken.map(b => b.x1 + GAP), S.marks.map(m => m.x1 + GAP / 2)), tops = [S.y1 - GAP / 2].concat(taken.map(b => b.y0 - GAP), S.marks.map(m => m.y0 - GAP / 2));   // §11.3: spots past a centring mark too
       const cand = []; tops.forEach(t => xs.forEach(x => cand.push({ x0: x, y0: t - pb.h, x1: x + pb.w, y1: t })));
       cand.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0);
       const box = cand.find(c => boxOk(c, S, taken)); if (!box) return null;
@@ -86,7 +95,7 @@
     for (const v of views) {
       let r = rows[v.id], box = rowToBox(v, r);
       if (r.by === 'user' && !boxOk(box, S, placed)) {
-        log.push(`§SHEET_ROW refused view=${v.id} x=${f2(r.x)} y=${f2(r.y)} (outside the drawing space, on the title block or on another view)`);
+        log.push(`§SHEET_ROW refused view=${v.id} x=${f2(r.x)} y=${f2(r.y)} (outside the drawing space, on the title block, on a centring mark or on another view)`);
         const alt = autoFit(views, paper, Object.fromEntries(views.filter(w => w !== v && rows[w.id]).map(w => [w.id, rows[w.id]])));
         if (!alt) { log.push(`§SHEET_FIT none view=${v.id}`); return { ok: false, log, views }; }
         r = rows[v.id] = alt[v.id]; box = rowToBox(v, r);
@@ -105,7 +114,8 @@
       });
       log.push(`§SHEET_VIEW id=${v.id} scale=1:${s} box=${f2(v.box.x0)},${f2(v.box.y0)},${f2(v.box.x1)},${f2(v.box.y1)} anchor=${f2(v.row.x)},${f2(v.row.y)} by=${v.row.by} items=${v.items.length} title="${v.title || '-'}"`);
     });
-    const tb = titleBlock(S, paper, views, main, opts), frame = frameItems(S, paper);
+    const tb = titleBlock(S, paper, views, main, opts), frame = frameItems(S, paper), gi = frame.filter(d => d.layer === 'SHEET-GRID');
+    log.push(`§SHEET_GRID paper=${paper} fields=${(FIELDS[paper] || []).join('x')} sides=${S.H > S.W ? 2 : 4} lines=${gi.filter(d => d.k === 'line').length} labels=${gi.filter(d => d.k === 'text').length} marks=${frame.filter(d => d.cls === 'mark').length} (ISO 5457 §4.3/§4.4, Table 2)`);
     frame.concat(tb.items).forEach(d => list.push(d));
     log.unshift(`§SHEET paper=${paper} by=${paperBy} mm=${S.W}x${S.H} views=${views.length} main_scale=1:${main.scale} (ISO 5455 §4.2: ${main.id})`);
     tb.log.forEach(l => log.push(l));
@@ -117,8 +127,29 @@
 
   function frameItems(S, paper) {
     const L = 'SHEET-FRAME', R = (x0, y0, x1, y1) => ({ k: 'poly', layer: L, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed: true, lt: 'Continuous', cls: 'frame' });
-    return [Object.assign(R(0, 0, S.W, S.H), { trim: true }), R(S.x0, S.y0, S.x1, S.y1),
-      { k: 'text', layer: L, p: [S.W - BORDER - 8, BORDER / 2], h: 3.5, s: paper, rot: 0, mid: true }];   // ISO 5457 §3: the size designation in the bottom border, right corner
+    const out = [Object.assign(R(0, 0, S.W, S.H), { trim: true }), R(S.x0, S.y0, S.x1, S.y1),
+      { k: 'text', layer: L, p: [S.W - BORDER - 8, (BORDER - GRID_OUT) / 2], h: 3.5, s: paper, rot: 0, mid: true }];   // ISO 5457 §3: the size designation in the bottom border, right corner (between the trimmed edge and the grid reference border, §11.3)
+    return out.concat(gridItems(S, paper));
+  }
+  // ISO 5457 §4.3 centring marks + §4.4 grid reference system (SPEC_SHEETS §11.3): fields of 50 mm from the axes of symmetry, the corner fields take the rest;
+  // numerals left to right top and bottom, letters (no I, O) top down left and right; A4 (portrait) only top and right; labels 3.5 mm upright; lines 0.35 mm.
+  function gridItems(S, paper) {
+    const G = 'SHEET-GRID', F = FIELDS[paper] || [0, 0], portrait = S.H > S.W, nH = portrait ? F[1] : F[0], nV = portrait ? F[0] : F[1], LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ', o = GRID_OUT;
+    const items = [{ k: 'poly', layer: G, pts: [[S.x0 - o, S.y0 - o], [S.x1 + o, S.y0 - o], [S.x1 + o, S.y1 + o], [S.x0 - o, S.y1 + o]], closed: true, lt: 'Continuous', cls: 'grid' }];
+    const cuts = (ax, n) => { const c = []; for (let k = 1; k < n / 2; k++) c.push(ax - GRID_FIELD * k, ax + GRID_FIELD * k); return c.sort((a, b) => a - b); };
+    const xs = cuts(S.W / 2, nH), ys = cuts(S.H / 2, nV), xe = [S.x0].concat(xs.filter(v => v < S.W / 2), [S.W / 2], xs.filter(v => v > S.W / 2), [S.x1]), ye = [S.y0].concat(ys.filter(v => v < S.H / 2), [S.H / 2], ys.filter(v => v > S.H / 2), [S.y1]);
+    const tx = (s, x, y) => items.push({ k: 'text', layer: G, p: [x, y], h: GRID_TXT, s, rot: 0, mid: true });
+    const sides = [['top', true], ['right', false]].concat(portrait ? [] : [['bottom', true], ['left', false]]);
+    sides.forEach(([side, horiz]) => {
+      const a = side === 'top' ? S.y1 : side === 'bottom' ? S.y0 : side === 'left' ? S.x0 : S.x1, b = a + (side === 'top' || side === 'right' ? o : -o), mid = (a + b) / 2;
+      (horiz ? xs : ys).forEach(v => items.push(horiz ? { k: 'line', layer: G, a: [v, a], b: [v, b], lt: 'Continuous' } : { k: 'line', layer: G, a: [a, v], b: [b, v], lt: 'Continuous' }));
+      if (horiz) xe.slice(1).forEach((v, i) => tx(String(i + 1), (xe[i] + v) / 2, mid));
+      else ye.slice(1).forEach((v, i) => tx(LET[ye.length - 2 - i], mid, (ye[i] + v) / 2));
+    });
+    const m = MARK_IN;   // the four centring marks: from the grid reference border to 10 mm inside the frame, 0.7 mm (SHEET-FRAME)
+    [[[S.W / 2, S.y1 + o], [S.W / 2, S.y1 - m]], [[S.W / 2, S.y0 - o], [S.W / 2, S.y0 + m]], [[S.x0 - o, S.H / 2], [S.x0 + m, S.H / 2]], [[S.x1 + o, S.H / 2], [S.x1 - m, S.H / 2]]]
+      .forEach(([p, q]) => items.push({ k: 'line', layer: 'SHEET-FRAME', a: p, b: q, lt: 'Continuous', cls: 'mark' }));
+    return items;
   }
   // ── SPEC_SHEETS §4: the ISO 7200 fields, each with its value AND its source (model | derived | user | yellow). Nothing is invented: a field the model does not
   // state is a YELLOW placeholder ending in '?' until the user fills it. A model value equal to its own field's label ('Project Name' in IfcProject.LongName,
@@ -172,8 +203,8 @@
     'A-WALL': ['SEEN', '01.1.11'], 'A-ROOF': ['SEEN', '01.1.11'], 'A-FLOR-OTLN': ['SEEN', '01.1.11'], 'A-FLOR-LEVL': ['SEEN', '01.1.11'], 'S-FNDN': ['HIDDEN', '02.1.3'], 'A-DOOR': ['SEEN', '01.1.12'], 'A-GLAZ': ['SEEN', '01.1.12'], 'A-GLAZ-SILL': ['SEEN', '01.1.12'], 'A-FLOR-STRS': ['SEEN', '01.1.4'],
     'A-GLAZ-OVHD': ['HIDDEN', '02.1.3'], 'A-DOOR-OVHD': ['HIDDEN', '02.1.3'], 'A-FLOR-STRS-OVHD': ['HIDDEN', '02.1.3'], 'A-ANNO-DIMS': ['DIM', '01.1.7/01.1.8'], 'A-GRID': ['GRID', '01.1.5'],
     'A-GRID-IDEN': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-LEVL': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-TTLB': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-NOTE': ['SEEN', '01.1.9'],
-    'A-WALL-PATT': ['HATCH', '01.1.2'], 'SHEET-FRAME': ['FRAME', 'ISO 5457 §4.2'], 'SHEET-TTLB': ['TB', 'narrow (ISO 7200 states none)'], 'SHEET-TTLB-YELLOW': ['TB', 'narrow (ISO 7200 states none)'] };
-  function widthOf(cls, group) { const g = LINE_GROUPS[group] || LINE_GROUPS[0.5]; return cls === 'CUT' ? g[1] : cls === 'SYMBOL' ? g[3] : cls === 'FRAME' ? 0.7 : g[0]; }
+    'A-WALL-PATT': ['HATCH', '01.1.2'], 'SHEET-FRAME': ['FRAME', 'ISO 5457 §4.2'], 'SHEET-GRID': ['GRIDREF', 'ISO 5457 §4.4'], 'SHEET-TTLB': ['TB', 'narrow (ISO 7200 states none)'], 'SHEET-TTLB-YELLOW': ['TB', 'narrow (ISO 7200 states none)'] };
+  function widthOf(cls, group) { const g = LINE_GROUPS[group] || LINE_GROUPS[0.5]; return cls === 'CUT' ? g[1] : cls === 'SYMBOL' ? g[3] : cls === 'FRAME' ? 0.7 : cls === 'GRIDREF' ? 0.35 : g[0]; }
   // the pen of a drawn shape on the sheet (DXF + PDF): ISO 128 width of its class and the dash pattern = the DXF LTYPE pattern (std2d_dxf.js: DASHED 12.7/-6.35,
   // CENTER 31.75/-6.35/6.35/-6.35) x the sheet's $LTSCALE 0.5 (Doc scale 1). A layer with no class keeps the narrow width and is reported (cls null).
   const LT_PAT = { DASHED: [12.7, 6.35], CENTER: [31.75, 6.35, 6.35, 6.35] }, LTSCALE = 0.5;

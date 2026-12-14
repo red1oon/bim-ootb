@@ -1059,3 +1059,54 @@ W-SHEET-GRADE all arms, W-E2E-SHEET, W-E2E-SHEET-REGEN, W-E2E-DXF-EXPORT, W-L5-R
   picking A1 gets `§SHEET_FIT none` as before. Carried: §11.2b if the owner wants the 4-view witness sheet on A1 (e.g. SECTION at 1:200 or below the plans).
 - Kept: W-L5-ROUNDTRIP all PASS; W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main (Duplex all PASS; Clinic walls 989/1012, doors 243/250); browser
   W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0, W-E2E-DXF-EXPORT 14/0.
+
+### §11.3 SPEC — ISO 5457 centring marks (§4.3) and the grid reference system (§4.4)
+**Source read (2026-12-14):** IS 10711:2001 ("identical with ISO 5457:1999"), law.resource.org `is.10711.2001.pdf`, pages 8-9 OCR'd locally
+(tesseract) and Figures 4 / 5 looked at for the geometry. Quoted:
+- §4.3: "four centring marks **shall** be provided. These marks are placed at the ends of the two axes of symmetry of the trimmed sheet with a symmetry
+  tolerance of 1 mm. The form of the centring marks may be chosen freely. It is recommended to indicate them by continuous lines of 0,7 mm width,
+  starting at the grid reference border and extending 10 mm beyond the drawing frame (see figure 5)."
+- §4.4: "The sheets **shall** be divided into fields … The individual fields should be referenced from the top downwards with capital letters (I and O
+  shall not be used) and from left to right with numerals figuring on both sides of the sheet. For the size A4, they are located only at the top and the
+  right side. The size of letters and characters is 3,5 mm. The length of the fields is 50 mm, starting at the axes of symmetry of the trimmed size
+  (centring marks). The number of fields depends on the size (see table 2). The differences resulting from the division are added to the fields at the
+  corners. The letters and numerals shall be placed in the grid reference border, and are to be written in vertical characters according to ISO 3098-1.
+  The grid reference system lines shall be executed with continuous lines of 0,35 mm width."
+- Table 2 fields (long side x short side): A0 24 x 16, A1 16 x 12, A2 12 x 8, A3 8 x 6, A4 6 x 4.
+- Figure 4: the grid reference border (key 3) is a line **5 mm outside the frame** (on the left 15 mm from the trimmed edge, the frame at 20).
+**Rule (sheet_compose.js `frameItems`, sheet only; the per-view std2d set is untouched, so W-STD2D-SET is not concerned):**
+1. Grid reference border: a closed rectangle 5 mm outside the frame, layer `SHEET-GRID`, 0.35 mm (class GRIDREF = ISO 5457 §4.4, any line group).
+2. Field division lines across the 5 mm strip (border line to frame) at axis ± 50 k (k = 1 … n/2 - 1, n from Table 2 for that edge); the corner fields
+   take the rest (§4.4 "added to the fields at the corners"). No division line at the axis itself: the centring mark is there.
+3. Labels: 3.5 mm, upright (rotation 0), centred in each field's span inside the frame corners and in the middle of the strip; numerals 1 … n left to
+   right on the top and bottom strips, letters A … (I, O skipped) top downwards on the left and right strips; A4: top and right only.
+4. Centring marks: 4 lines on `SHEET-FRAME` (0.7 mm) at x = W / 2 and y = H / 2 exactly (tolerance 0), from the grid reference border to 10 mm inside the
+   frame (15 mm long).
+5. The marks reach 10 mm into the drawing space: the layout keeps each out of every view's DRAWING (the view box less its 5 mm PAD; the PAD margin may
+   touch a mark): an auto row avoids it, a user row that puts a mark under a drawing is refused (`§SHEET_ROW refused`). (Measured: treating the whole
+   box with its PAD as the obstacle left the round trip's three 1:50 plans with no A0 layout at all, `§SHEET_FIT none`.)
+6. The size designation (ISO 5457 §3, "bottom border at the right corner") moves from y = 5 (on the new grid reference border line) to the middle of
+   the 5 mm band between the trimmed edge and that line (y = 2.5), so it crosses no line and no numeral.
+Log: `§SHEET_GRID paper= fields=<long>x<short> sides=<4|2> lines= labels= marks=4 (ISO 5457 §4.3/§4.4, Table 2)`.
+**Witness (W-SHEET-GRADE arms, read back from the sheet DXF by our reader; widths from the layer table and on the PDF by P5):**
+- `C1 CENTRING` (issue: a "shall" of ISO 5457 §4.3 is not drawn, or not on the axes): on every paper A4 … A0 (FRONT at 1:200 composed on each, and the
+  witness sheet), 4 SHEET-FRAME lines at |x - W/2| ≤ 1 / |y - H/2| ≤ 1 mm, each from the grid reference border to 10 mm past the frame, 0.7 mm; no
+  view's drawing (box less PAD) crosses a mark on the witness sheet.
+- `C2 GRID-REF` (issue: the §4.4 fields are missing or wrong): per paper, the border rectangle 5 mm outside the frame; the number of fields per edge =
+  Table 2 (A4: labels on top and right only); every interior field 50 mm ± 0.01 measured from the axis; labels 3.5 mm, the letter sequence without I / O
+  top down, numerals left to right; SHEET-GRID width 0.35.
+INCONCLUSIVE when a paper cannot be composed. Main: RED (no marks, no grid). Regressions: W-SHEET-GRADE all arms (G1 frame, G4 layout, P3 words, P5 lines),
+W-E2E-SHEET, W-E2E-SHEET-REGEN.
+
+### §11.3a RESULT (2026-12-14)
+- Built (sheet_compose.js): `gridItems` — the grid reference border 5 mm outside the frame, the Table 2 field divisions 50 mm from the axes (corner
+  fields take the rest), numerals / letters (no I, O) 3.5 mm upright, A4 top + right only, layer SHEET-GRID class GRIDREF 0.35 mm; the four centring
+  marks on SHEET-FRAME 0.7 mm from the grid reference border to 10 mm inside the frame; the marks kept out of every view's drawing (auto rows avoid,
+  user rows refused); the size designation at y = 2.5. `§SHEET_GRID paper=A0 fields=24x16 sides=4 lines=72 labels=80 marks=4`.
+- W-SHEET-GRADE **main C1 + C2 FAIL on every paper A4 … A0 (marks=0, grid_lines=0, labels=0) → PASS** (A4 6 + 4 fields on top / right; A3 8 x 6, A2 12 x 8,
+  A1 16 x 12, A0 24 x 16 on four edges; every interior field 50.00 mm; widths read from the sheet DXF's layer table 0.7 / 0.35). Whole witness 24/24:
+  P3 reads all 244 sheet texts (the 80 grid labels among them) as words in pdf.js and poppler, P5 finds all 1986 DXF segments on the PDF with their pens,
+  L1 widths {0.25, 0.35, 0.5, 0.7}. The witness sheet's layout is main's (no view moved).
+- Found while building: treating a view's whole box (with its 5 mm PAD) as the marks' obstacle left W-ROUNDTRIP-CLOSED's three 1:50 round-trip plans
+  with no A0 layout (`§SHEET_FIT none`); the rule is the view's drawing (box less PAD), §11.3 rule 5.
+- Kept: W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main; browser W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. std2d untouched (W-STD2D-SET not concerned).
