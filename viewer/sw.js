@@ -1162,6 +1162,7 @@ const PRECACHE_ASSETS = [
   '../common/bcf_read.js',
   '../common/bcf_write.js',
   'bcf_import.js',
+  'clash_versions.js',
   'cpe_walk.js',
   'cpe_xr.js',
   'lib/mp4_mux.js',   // §MAXQ_MP4 — hand-rolled mp4 muxer; missing => MaxQ silently falls back to webm

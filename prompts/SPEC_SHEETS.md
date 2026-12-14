@@ -425,6 +425,26 @@ have no plan (by the std2d rules, drawn only in the section).
   storey, one entity); W-IFC-EXPORT-SEED 7/0; W-E2E-ANCHOR-SAVE-ROUNDTRIP 6/0; W-INSERT-NO-BOX 5/0; W-IFC-VALID PASS; W-E2E-EXPORT-DB 4/2 = main 4/2 (E1 menu
   rows, E4: pre-existing); W-IFC-SPATIAL times out at `?ifc=demo` on main and branch alike (pre-existing).
 
+### §10.8 RESULT G3 (2026-12-14) — wall identity in W-ROUNDTRIP-CLOSED (the party walls were never thinner)
+- Built: the witness's wall identity (§ROUND-TRIP-CLOSING G3): a re-imported piece is a wall's when it overlaps the wall along its axis and in z and its cross
+  extent lies within the wall's own cross range (± 6.25 mm). No writer or reader change: measured, both were right (original solid width 0.436 at the 3 stations
+  of `…FKRH` and `…FKau`, the re-imported piece 0.436; the 0.114 was 2 x 0.057 of the furring walls `…q4j_U` / `…q4jDb` inside the party wall's end-flange box;
+  piece `AB` = the original's own 0.6 mm jamb, mesh cut at z 4.0 `4.7700 5.5314 6.2934 6.2940`).
+- Arm **RT Duplex walls**: main `ea09aa8bf` **FAIL 34/36, max dev 0.114, 3 differences** → branch **PASS 36/36, max dev 0.000, 0 differences** (21 OUT-OF-SET,
+  unchanged, G5). Clinic walls (already FAIL): 953 → 952 matched, 56 → 60 differences: the stricter identity now names 3 re-imported pieces WIDER than the wall they
+  stand on (e.g. `9BA` 0.340 m across vs 0.267) that the box rule had hidden; listed in the log, left for G8.
+### §10.9 RESULT G2 (2026-12-14) — slab tops: the porch slab per piece, the finishes named
+- Built (writer, `std2d.js` §D75): a drawn slab piece states the top / thickness of the LARGEST slab of its group that lies in it (plan area, then guid: the group's
+  own rule, per piece); `§SLAB_PIECE_LEVEL` names a piece that differs from its group (Duplex Level 1: the two 150 mm slabs on grade, top 0.013 / 0.150, drawn on
+  `A-FLOR-LEVL` as a level change, std2d's existing rule). `§SLAB_FINISH storey= guid= thick= top=` for every slab of the storey's window left off the plan as
+  thinner than `SLAB_MIN_THICK` 0.05 m (Duplex: 14 finishes, 13 / 19 mm). The same `§SLAB_FINISH` line in the oracle `std2d.py` (BIMCompiler PR, Python
+  reference). `sheet_compose.js` CLASS: `A-FLOR-LEVL` = SEEN 01.1.11 (a slab outline in view, as `A-FLOR-OTLN`; W-SHEET-GRADE L4 refused an unclassed layer).
+- Witness: a slab the writer names `§SLAB_FINISH` is OUT-OF-SET with that rule. Arm **RT Duplex slabs**: main **FAIL 4/20, 16 differences** → branch **PASS 6/6,
+  0 differences, 14 OUT-OF-SET** (the finishes, by name). Clinic slabs unchanged (FAIL 0/3: three 2.6–3.0 m² slabs at 2.109, G8).
+- Regressions (node): W-SHEET-GRADE 20/20 PASS (19/19 + the L4 class); W-L5-ROUNDTRIP 7 PASS / 0 FAIL (= main); second lap PASS (546 unchanged, the moved wall's 2
+  entities 10.00 mm). W-STD2D-SET on Duplex: the difference list = main's + `§SLAB_PIECE_LEVEL py=0 js=2` (inside the JS-only §D70/§D75 slab edge, like
+  `§SLAB_EDGE` / `§SLAB_LEVELS` already); `§SLAB_FINISH` py=14 js=14 equal.
+
 ### §10.10 STATUS after G7 + G3 + G2 (2026-12-14) — W-ROUNDTRIP-CLOSED is NOT green yet: 2 Duplex classes stay red, named
 Run of the three branches together (`witness_roundtrip_closed.js`, `§RESULT judged=16 fails=6 inconclusive=2 FAIL`; main: fails=8):
 | Duplex class | original | re-imported | matched | max dev | OUT-OF-SET | YELLOW | verdict |

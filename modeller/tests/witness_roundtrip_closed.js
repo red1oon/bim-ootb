@@ -6,6 +6,7 @@
 // nearest within tolerance; the drawing carries no GUID identity). Every difference is named; a class the architectural set does not draw is OUT-OF-SET with its
 // reason; a value the importer fills from a default is YELLOW with the importer's own source. Then the SECOND LAP: the re-imported model, written to IFC by our own
 // writer (dxf2ifc.js) and extracted again, has one wall moved 0.5 m, the sheet is regenerated with the kept rows, and the moved line must be the only change.
+// Wall identity (§ROUND-TRIP-CLOSING G3): a re-imported piece belongs to an original wall it overlaps along the axis and in z whose cross range holds it (± plan tolerance).
 // Tolerance (from the drawing): a line is as precise as its own width: HALF the ISO 128 narrow line (group 0.5: 0.25 mm) on paper x the view's scale:
 //   plan values (axes, thickness, opening position / width) 0.125 mm x 50 = 6.25 mm; heights (sills, heads, levels, slab and roof tops) 0.125 mm x 100 = 12.5 mm.
 // PDF lap: the PDF2BIM lane reads only the house types it has rules for (pdf2dxf/types/*) and is paused: that arm is INCONCLUSIVE with that reason.
@@ -65,7 +66,10 @@ async function resident(name, src) {
   W0.forEach(w => { const ax = (w.x1 - w.x0) >= (w.y1 - w.y0) ? 'x' : 'y', cr = ax === 'x' ? 'y' : 'x', t = w[cr + '1'] - w[cr + '0'], L = w[ax + '1'] - w[ax + '0'], tag = `${w.guid} (${w.storey}, ${ax}-wall ${f3(L)} x ${f3(t)} m)`;
     if (!drawn.has(w.guid)) { const why = !planNames.has(w.storey) ? `storey '${w.storey}' has no wall plan in the set (std2d: §STOREY / roof storey; it is drawn only where the SECTION cuts it)` : `not cut by its plan's cut plane (std2d §PLAN_CUT; the wall spans z ${f3(w.z0)}..${f3(w.z1)})`; wOut.push(`${tag}: ${why}`); return; }
     wIn++;
-    const ps = pieces.filter(p => Math.min(p.x1, w.x1) - Math.max(p.x0, w.x0) > TOL_PLAN && Math.min(p.y1, w.y1) - Math.max(p.y0, w.y0) > TOL_PLAN && Math.min(p.z1, w.z1) - Math.max(p.z0, w.z0) > TOL_H);
+    // SPEC_SHEETS §ROUND-TRIP-CLOSING G3: a piece is THIS wall's when it overlaps the wall along its axis and in z, and its cross extent lies within the wall's own cross
+    // range (± the plan tolerance). Until 2026-12-14 every piece overlapping the box counted: a furring wall standing inside a party wall's end-flange box was summed into
+    // the party wall's thickness (0.436 + 2 x 0.057), and a 0.6 mm jamb the original has (door opening 0.6 mm short of the wall end) was "a piece with no original".
+    const ps = pieces.filter(p => Math.min(p[ax + '1'], w[ax + '1']) - Math.max(p[ax + '0'], w[ax + '0']) > 0 && p[cr + '0'] >= w[cr + '0'] - TOL_PLAN && p[cr + '1'] <= w[cr + '1'] + TOL_PLAN && Math.min(p.z1, w.z1) - Math.max(p.z0, w.z0) > TOL_H);
     if (!ps.length) { wd.push(`${tag}: MISSING, no re-imported piece`); return; }
     ps.forEach(p => used.add(p.i));
     const iv = ps.map(p => [Math.max(p[ax + '0'], w[ax + '0']), Math.min(p[ax + '1'], w[ax + '1'])]).sort((a, b) => a[0] - b[0]); let end = null, gap = 0; iv.forEach(([a, b]) => { if (end !== null && a > end + TOL_PLAN) gap = Math.max(gap, a - end); end = end === null ? b : Math.max(end, b); });
@@ -99,14 +103,17 @@ async function resident(name, src) {
   }
   // SLABS: each original slab vs the re-imported slab bodies (plan overlap + top within tolerance)
   const roofKids = new Set(q("SELECT child_guid c FROM rel_aggregates WHERE parent_guid IN (SELECT guid FROM elements_meta WHERE ifc_class = 'IfcRoof')").map(r => r.c));
-  const S0 = model.els.filter(e => e.cls === 'IfcSlab' && !roofKids.has(e.guid)),   // a slab that is a part of an IfcRoof is compared under roofs
+  // §ROUND-TRIP-CLOSING G2: a slab the writer reports as a finish (§SLAB_FINISH: thinner than its SLAB_MIN_THICK, not drawn on the plan) is OUT-OF-SET with that rule
+  const finish = {}; R100.log.forEach(l => { const m = /^§SLAB_FINISH storey='([^']*)' guid=(\S+) thick=([\d.-]+)/.exec(l); if (m) finish[m[2]] = m[3]; });
+  const S0all = model.els.filter(e => e.cls === 'IfcSlab' && !roofKids.has(e.guid)), S0 = S0all.filter(e => !(e.guid in finish)),   // a slab that is a part of an IfcRoof is compared under roofs
+  sOut = S0all.filter(e => e.guid in finish).map(e => `${e.guid} (${e.storey}, ${f3((e.x1 - e.x0) * (e.y1 - e.y0))} m2, ${finish[e.guid]} m thick, top ${f3(e.z1)}): a floor finish thinner than std2d SLAB_MIN_THICK 0.05 m, not drawn on the plan (std2d §D70 §SLAB_FINISH; the section draws its band where it cuts it, no plan outline)`),
  slabsBack = out.els.filter(e => e.class === 'IfcSlab').map(e => bboxOf(e.vertices)), sd = []; let sm = 0, sdev = 0;
   S0.forEach(e => { const hit = slabsBack.map(b => ({ b, ov: Math.max(0, Math.min(b.x1, e.x1) - Math.max(b.x0, e.x0)) * Math.max(0, Math.min(b.y1, e.y1) - Math.max(b.y0, e.y0)), dz: Math.abs(b.z1 - e.z1) })).filter(x => x.ov > 0).sort((a, b) => a.dz - b.dz)[0];
     const area = (e.x1 - e.x0) * (e.y1 - e.y0);
     if (!hit) sd.push(`${e.guid} (${e.storey}, ${f3(e.x1 - e.x0)} x ${f3(e.y1 - e.y0)} m, top ${f3(e.z1)}): MISSING, no re-imported slab over it`);
     else if (hit.dz > TOL_H) sd.push(`${e.guid} (${e.storey}, ${f3(area)} m2, top ${f3(e.z1)}): nearest re-imported slab top ${f3(hit.b.z1)}`);
     else { sm++; sdev = Math.max(sdev, hit.dz); } });
-  row('slabs', { orig: S0.length, n: S0.length, back: `${slabsBack.length} bodies`, matched: sm, dev: sdev, diffs: sd });
+  row('slabs', { orig: `${S0all.length} (${S0.length} on the set)`, n: S0.length, out: sOut, back: `${slabsBack.length} bodies`, matched: sm, dev: sdev, diffs: sd });
   const roofG = q("SELECT guid FROM elements_meta WHERE ifc_class = 'IfcRoof'").map(r => r.guid), kids = roofG.length ? q('SELECT child_guid c FROM rel_aggregates WHERE parent_guid IN (' + roofG.map(g => "'" + g + "'").join(',') + ')').map(r => r.c) : [];
   const RF = roofG.map(g => { const ks = [g].concat(kids).filter(k => bb[k]); if (!ks.length) return null; const B = ks.map(k => bb[k]); return { guid: g, z1: Math.max(...B.map(b => b.z1)), parts: ks.length }; }).filter(Boolean), rfBack = out.els.filter(e => e.class === 'IfcRoof'), rTop = out.roofZ ? out.roofZ.top : null, rd = [];
   RF.forEach(e => { if (rTop === null || Math.abs(rTop - e.z1) > TOL_H) rd.push(`${e.guid} top ${f3(e.z1)} vs re-imported ${f3(rTop)}`); });
