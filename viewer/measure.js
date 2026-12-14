@@ -526,7 +526,7 @@ function setupMeasure(A) {
     b.style.left = ((g && g.offsetWidth ? g.offsetLeft + g.offsetWidth : 150) + 8) + 'px';
   };
 
-  // Fly to a specific clash by index — extracted for pointerup (mobile) and click (desktop)
+  // Fly to a specific clash by index — extracted for pointerup (mobile) and click (desktop). The LIST part (index, row); the pair view is A._flyToClashPair.
   A._flyToClash = function(idx) {
     var c = (A._currentClashes || [])[idx];
     if (!c) return;
@@ -540,18 +540,32 @@ function setupMeasure(A) {
       var rowEl = A._clashListDiv.querySelector('[data-clash-idx="' + idx + '"]');
       if (rowEl) rowEl.style.background = 'rgba(79,195,247,0.25)';
     }
-    // Fly to pair — get positions from DB
-    var posRows = A.dbQuery(
-      "SELECT t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM element_transforms t WHERE t.guid IN (?, ?)",
-      [c[0], c[1]]
-    );
-    if (posRows.length < 2) return;
-    var pA = A.ifc2three(posRows[0][0], posRows[0][1], posRows[0][2]);
-    var pB = A.ifc2three(posRows[1][0], posRows[1][1], posRows[1][2]);
-    var mid = new THREE.Vector3().addVectors(
-      new THREE.Vector3(pA.x, pA.y, pA.z),
-      new THREE.Vector3(pB.x, pB.y, pB.z)
-    ).multiplyScalar(0.5);
+    A._flyToClashPair(c, { from: 'list' });
+  };
+
+  // The ONE pair view (bim-ootb prompts/SPEC_COORDINATION.md §C2.1 — Witness: W-CLASH-DIFF D5/D6): tint both elements (overlays from the DB geometry — the scene is
+  // batched, there is no per-element mesh to find), outline them, fly the camera to frame them. c = [guidA, guidB, clsA, clsB, discA, discB, nameA, nameB, overlap].
+  // Callers: the clash list (_flyToClash, from='list') and the version-diff panel (clash_versions.js, from='diff-<kind>'). Go there / Reply read the LIST's current
+  // clash, so they show for from='list' only. An element absent in this version is said in the status line; the present one is still framed.
+  A._flyToClashPair = function(c, opts) {
+    var from = (opts && opts.from) || 'list', got = {};
+    A.dbQuery("SELECT t.guid, t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM element_transforms t WHERE t.guid IN (?, ?)", [c[0], c[1]])
+      .forEach(function(r) { got[r[0]] = r.slice(1); });
+    var present = [c[0], c[1]].filter(function(g) { return !!got[g]; }), missing = [c[0], c[1]].filter(function(g) { return !got[g]; });
+    var posRows = present.map(function(g) { return got[g]; });
+    if (missing.length && A.status) A.status.textContent = present.length ? 'Clash pair: ' + missing.join(', ') + ' is not in this version; showing ' + present[0]
+      : 'Clash pair: neither ' + c[0] + ' nor ' + c[1] + ' is in this version';
+    if (!present.length) { console.log('§CLASH_PAIR_VIEW from=' + from + ' a=' + c[0] + ' b=' + c[1] + ' present=0/2 missing=' + missing.join(',') + ' sel= overlap=0 target=none span=0'); return; }
+    // the union box of the present elements (IFC frame): the frame when the two do not overlap
+    var u = { x0: Infinity, y0: Infinity, z0: Infinity, x1: -Infinity, y1: -Infinity, z1: -Infinity };
+    posRows.forEach(function(r) {
+      u.x0 = Math.min(u.x0, r[0] - (r[3] || 0) / 2); u.x1 = Math.max(u.x1, r[0] + (r[3] || 0) / 2);
+      u.y0 = Math.min(u.y0, r[1] - (r[4] || 0) / 2); u.y1 = Math.max(u.y1, r[1] + (r[4] || 0) / 2);
+      u.z0 = Math.min(u.z0, r[2] - (r[5] || 0) / 2); u.z1 = Math.max(u.z1, r[2] + (r[5] || 0) / 2);
+    });
+    var uSpan = Math.max(u.x1 - u.x0, u.y1 - u.y0, u.z1 - u.z0);
+    var uc = A.ifc2three((u.x0 + u.x1) / 2, (u.y0 + u.y1) / 2, (u.z0 + u.z1) / 2);
+    var mid = new THREE.Vector3(uc.x, uc.y, uc.z);
 
     // Remove previous clash highlights
     if (A._clashHighlights) {
@@ -559,9 +573,10 @@ function setupMeasure(A) {
     }
     A._clashHighlights = [];
 
-    // Overlap zone (A._clashOverlapBox: the ONE owner, shared with A._clashPoint -> Go there)
-    var rA = posRows[0], rB = posRows[1];
-    var ob = A._clashOverlapBox(rA, rB);
+    // Overlap zone (A._clashOverlapBox: the ONE owner, shared with A._clashPoint -> Go there); one element present = no overlap
+    var ob = posRows.length === 2 ? A._clashOverlapBox(posRows[0], posRows[1]) : { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, ok: false };
+    var hashRows = A.dbQuery("SELECT i.guid, i.geometry_hash, m.discipline FROM element_instances i JOIN elements_meta m ON i.guid = m.guid WHERE i.guid IN (?, ?)", [c[0], c[1]]);
+    var meshColors = [0xff2222, 0x2266ff];  // §S277c: red A + blue B (was orange)
     var oxMin = ob.x0, oxMax = ob.x1, oyMin = ob.y0, oyMax = ob.y1, ozMin = ob.z0, ozMax = ob.z1;
 
     if (oxMin < oxMax && oyMin < oyMax && ozMin < ozMax) {
@@ -585,8 +600,6 @@ function setupMeasure(A) {
         new THREE.Plane(new THREE.Vector3( 0, 0,-1),  tZmax)
       ];
 
-      var hashRows = A.dbQuery("SELECT i.guid, i.geometry_hash, m.discipline FROM element_instances i JOIN elements_meta m ON i.guid = m.guid WHERE i.guid IN (?, ?)", [c[0], c[1]]);
-      var meshColors = [0xff2222, 0x2266ff];  // §S277c: red A + blue B (was orange)
       hashRows.forEach(function(hr, hi) {
         var disc = hr[2] || '';
         var discColor = (A.DISC_COLORS && A.DISC_COLORS[disc]) || meshColors[hi];
@@ -613,6 +626,18 @@ function setupMeasure(A) {
       if (A.renderer) A.renderer.localClippingEnabled = true;
       var sx = tXmax - tXmin, sy = tYmax - tYmin, sz = tZmax - tZmin;
       console.log('§CLASH_VIZ overlap=' + sx.toFixed(2) + 'x' + sy.toFixed(2) + 'x' + sz.toFixed(2) + 'm meshes=' + hashRows.length);
+    } else {
+      // no overlap (moved apart, a clearance clash, one element gone): the whole elements, tinted red A / blue B, drawn through
+      var seen = {};
+      hashRows.forEach(function(hr) {
+        if (seen[hr[0]]) return; seen[hr[0]] = true;
+        var hi = hr[0] === c[0] ? 0 : 1;
+        var m = A._elementOverlay(hr[0], new THREE.MeshBasicMaterial({ color: meshColors[hi], transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+        if (!m) return;
+        m.renderOrder = 998 + hi;
+        A.measureGroup.add(m);
+        A._clashHighlights.push(m);
+      });
     }
 
     // Fly camera to overlap centre
@@ -622,7 +647,7 @@ function setupMeasure(A) {
       var oCenter = A.ifc2three((oxMin+oxMax)/2, (oyMin+oyMax)/2, (ozMin+ozMax)/2);
       mid.set(oCenter.x, oCenter.y, oCenter.z);
     }
-    var dist = Math.max(overlapMax * 3, 2);
+    var dist = (oxMin < oxMax && oyMin < oyMax && ozMin < ozMax) ? Math.max(overlapMax * 3, 2) : Math.max(uSpan * 1.6, 2);   // no overlap: back off from the union's largest side
     if (A.controls && A.controls.target) {
       var endTarget, endPos;
       // Deep-link override: fly to exact saved camera position
@@ -657,8 +682,11 @@ function setupMeasure(A) {
     if (A.setOutline && A._clashHighlights && A._clashHighlights.length) {
       A.setOutline(A._clashHighlights.filter(function(m) { return m.isMesh; }), 0xffffff);
     }
-    A._goThereButton(true);
-    A._replyButton(true);
+    A._goThereButton(from === 'list');
+    A._replyButton(from === 'list');
+    var selG = []; (A._clashHighlights || []).forEach(function(m) { var g = m.userData && m.userData.guid; if (g && selG.indexOf(g) < 0) selG.push(g); });
+    console.log('§CLASH_PAIR_VIEW from=' + from + ' a=' + c[0] + ' b=' + c[1] + ' present=' + present.length + '/2 missing=' + (missing.join(',') || 'none') + ' sel=' + selG.join(',') +
+      ' overlap=' + ((oxMin < oxMax && oyMin < oyMax && ozMin < ozMax) ? 1 : 0) + ' target=' + mid.x.toFixed(2) + ',' + mid.y.toFixed(2) + ',' + mid.z.toFixed(2) + ' span=' + uSpan.toFixed(2));
     console.log('§CLASH_DETAIL guidA=' + c[0] + ' guidB=' + c[1] + ' overlap=' + ((typeof c[8] === 'number') ? c[8].toFixed(3) : '?') + 'm');
     // HISTORY_SESSION_EVENTS.md A1 — inspecting a clash is a real detail action → one read-only Z dot
     // (look-restore on scrub; never a kernel mutation). Stays page-local (Z), never crowds W.

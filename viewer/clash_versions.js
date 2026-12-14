@@ -4,7 +4,7 @@
 // Implementing bim-ootb prompts/SPEC_COORDINATION.md §C2 — Witness: W-CLASH-DIFF (viewer/tests/witness_clash_diff.js). Loaded on demand (APP.lazy('clashver')): by the open of a model
 // that has a stored run of another version (main.js), or by "Re-run clashes" in the clash panel; never at boot otherwise.
 // Owners reused, none re-implemented: rules = measure.js A._loadClashRules (clash_rules.json) · broad phase = measure.js A._queryClashesPairAll (the R-tree, one walk per rule) ·
-// narrow phase = clash_narrow.js A.clashNarrow.qualifyRows (triangle-exact) · zoom = diff.js A.zoomToGuids · BCF = common/bcf_write.js (window.BcfWrite).
+// narrow phase = clash_narrow.js A.clashNarrow.qualifyRows (triangle-exact) · row click = measure.js A._flyToClashPair (the clash list's own pair view, §C2.1) · BCF = common/bcf_write.js (window.BcfWrite).
 // A run = every rule of clash_rules.json over the whole model. An OPEN clash = a broad-phase pair whose narrow verdict is CLASH. UNKNOWN (geometry not resident) is kept and counted apart,
 // never called NEW or RESOLVED on its own. Model = project_metadata.building_name (else the opened name); version = SHA-256 of the clash-relevant rows (element_transforms + geometry hash).
 // Runs persist in IndexedDB bim_ootb_clash_runs/runs, one per (model, version).
@@ -112,11 +112,17 @@ function setupClashVersions(A) {
       '<div style="color:#9ab;margin:4px 0">' + res.model + ' · ' + res.from.slice(0, 8) + ' → ' + res.to.slice(0, 8) + (res.rulesChanged ? ' · rules changed' : '') + '</div>' +
       '<div id="cd-counts"><span style="color:#e57373">NEW ' + d.new.length + '</span> · <span style="color:#81c784">RESOLVED ' + d.resolved.length + '</span> · STILL OPEN ' + d.still.length + (d.unknown.length ? ' · unjudged ' + d.unknown.length : '') + '</div>' +
       '<div style="margin-top:6px;color:#e57373">NEW</div>' + d.new.map(function (k) { return row('new', k); }).join('') +
-      '<div style="margin-top:6px;color:#81c784">RESOLVED</div>' + d.resolved.map(function (k) { return row('resolved', k); }).join('');
+      '<div style="margin-top:6px;color:#81c784">RESOLVED</div>' + d.resolved.map(function (k) { return row('resolved', k); }).join('') +
+      '<details style="margin-top:6px"><summary style="cursor:pointer">STILL OPEN ' + d.still.length + '</summary>' + d.still.map(function (k) { return row('still', k); }).join('') + '</details>';
     panel.style.display = 'block';
     panel.querySelector('#cd-close').onclick = function () { panel.style.display = 'none'; };
     panel.querySelector('#cd-bcf').onclick = function () { var b = A.clashDiffBcf(res); if (!b) return; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' })); a.download = res.model + '_clash_changes.bcfzip'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
-    Array.prototype.forEach.call(panel.querySelectorAll('.cd-pair'), function (el) { el.onclick = function () { if (A.zoomToGuids) A.zoomToGuids([el.dataset.a, el.dataset.b]); }; });
+    // a row = the clash list's own pair view (tint both, frame both; an element gone from this version is said in the status line) — SPEC_COORDINATION §C2.1
+    Array.prototype.forEach.call(panel.querySelectorAll('.cd-pair'), function (el) { el.onclick = function () {
+      var kind = el.dataset.kind, pk = key(el.dataset.a, el.dataset.b), p = (kind === 'resolved' ? res.prev : res.cur).pairs[pk] || {};
+      Array.prototype.forEach.call(panel.querySelectorAll('.cd-pair'), function (o) { o.style.background = o === el ? 'rgba(79,195,247,0.25)' : ''; });
+      A._flyToClashPair([el.dataset.a, el.dataset.b, null, null, p.discA, p.discB, null, null, p.overlap], { from: 'diff-' + kind });
+    }; });
   }
   console.log('§CLASH_VERSIONS_MODULE loaded');
 }

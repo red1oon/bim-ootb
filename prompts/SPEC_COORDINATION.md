@@ -174,6 +174,45 @@ absent). Controls: v2 = v1 (no change) → new=0 resolved=0 (a classifier that c
   W-BCF-ROUNDTRIP (their claims do not depend on which Duplex is loaded, but their "Duplex" is the live one): not chased here.
 - Cost measured on Duplex: a whole run 1.0-1.3 s (528 box rows); whole-model time on larger residents not measured in this lane.
 
+### C2.1 — a row click in "Clashes since the last version" frames the pair (2026-12-15 SPEC, follow-up)
+**The issue (found by a film take, not by W-CLASH-DIFF):** clicking a NEW / RESOLVED row of `#clash-diff-panel` does not move the camera; the page logs
+`§ZOOM_SET_MISS n=2` and nothing else. The C2 build wired the rows to `diff.js` `A.zoomToGuids`, which looks for a `THREE.Mesh` whose `userData.guid` is the GlobalId;
+the Viewer draws elements in shared InstancedMesh batches (S232), so no such mesh exists and the lookup finds 0 of 2. STILL OPEN pairs are not listed at all, so they
+cannot be clicked. W-CLASH-DIFF never clicked a row (scope-blind on this path).
+**Rule:**
+- The clash list's own pair view is the ONE owner: `measure.js` `A._flyToClash(idx)` keeps its list part (row index, row highlight, Go there / Reply) and hands the
+  pair to **`A._flyToClashPair(c, opts)`**, which tints both elements (`A._elementOverlay` from the DB geometry, the existing red/blue overlap clip when the boxes
+  overlap), outlines them and flies the camera. The diff panel calls `A._flyToClashPair` with the stored pair; no second zoom implementation. `diff.js`
+  `A.zoomToGuids` is no longer used by the panel.
+- **No overlap** (a RESOLVED pair whose elements moved apart, or a clearance clash): both elements are still tinted (whole element, no clip) and the camera frames the
+  UNION box of the present elements (target = its centre, distance from its largest side), so both lie in view. With an overlap the flight is unchanged.
+- **An element absent in this version** (deleted: RESOLVED "including a pair whose element is gone"): the present one is tinted and framed, and the status line says
+  which GlobalId is not in this version; none present → the status line says so and the camera does not move. Never silent (the old `posRows.length < 2 → return`
+  was silent for the deep-link and Issues callers too).
+- The panel lists STILL OPEN pairs as well (a collapsed `<details>`, so a long list does not push NEW / RESOLVED away); every row class is clickable.
+- Go there / Reply stay tied to the clash LIST (they read `A._currentClashes[A._currentClashViewIdx]`); a diff-panel view hides them rather than show a stale clash.
+- Log `§CLASH_PAIR_VIEW from=<list|diff-new|diff-resolved|diff-still> a= b= present=<n>/2 missing=<guids|none> sel=<tinted guids> overlap=<0|1> target=x,y,z
+  span=<m>` once per view (the selection = the GlobalIds of the tinted overlays, `A._clashHighlights`).
+### Witness — W-CLASH-DIFF arm D5/D6 (same file, same log)
+v2 additionally DELETES an element D with exactly one open clash D|E in v1 (rows in elements_meta / element_transforms / element_instances / task_elements), so
+RESOLVED = {A|B, D|E}. After D4, click (DOM `click()` on `.cd-pair`) one row of each class, wait for the flight, read on the page: the tinted GlobalIds, the camera
+target, the NDC of each present element's centre. **D5.<kind>** (new, resolved = A|B moved 200 m, still): the tinted set equals the pair, the camera target lies in the
+pair's union box (computed by the witness from the v2 file's rows, mapped by `A.ifc2three`), and both centres project inside the view (|x|,|y| ≤ 1, -1 < z < 1).
+**D6** (resolved D|E, D deleted): the status line names D as not in this version, the tinted set = {E}, E's centre in view. RED on main: no row moves the camera
+(`§ZOOM_SET_MISS`), STILL OPEN has no row. W-BCF-ROUNDTRIP and the clash witnesses stay green.
+### C2.1 RESULT 2026-12-15 (W-CLASH-DIFF, log `viewer/tests/logs/w_clash_diff.log`)
+- **Cause (§ line of the witness):** on the X|Y pair, plain meshes carrying the GlobalId = 0, InstancedMesh batches = 31: `zoomToGuids` finds 0 of 2 → `§ZOOM_SET_MISS n=2`.
+  Not a GlobalId-vs-fid key mismatch in the data: the GlobalIds are right, the lookup is in the wrong place (per-element meshes do not exist in the batched scene).
+- **main (RED):** `VERDICT FAIL pass=6 fail=4` — D5.new / D5.resolved / D6: `sel=[]`, target stays 0,0,0 (outside the union box), `§ZOOM_SET_MISS n=2`; D5.still: no row.
+- **branch:** `VERDICT PASS pass=10 fail=0`. D5.new target 4.12,-0.90,0.99 in the box, overlap flight; D5.resolved (A moved 200 m) overlap=0, target 97.85,-0.75,-5.03,
+  span 204.36 m, both centres in view (NDC ±0.19/±0.31); D5.still target 0.18,-0.44,0.42; D6 status "Clash pair: <D> is not in this version; showing <E>", sel = {E}, E centred.
+- **Found while building (harness):** a headless frame can stall for seconds (measured: no frame between 1.6 s and 4.8 s of a 2 s flight), so the arm waits for the
+  camera to reach the target its own `§CLASH_PAIR_VIEW` states before reading; the claim is still judged against the witness's box from the v2 file.
+- **Kept green (branch):** W-BCF-ROUNDTRIP PASS 12/0 · W-CLASH-COUNT-AGREE 27 of 27 · W-NL-CLASHLIST PASS 12/0 (it walks `_flyToClash`) · W-CLASH-OPEN-REQUEST PASS 18/0 ·
+  W-MOBILE-CLASH-SHEET PASS. W-GO-THERE FAIL 3 of 32 (P1 227/245, P3b, P5): the SAME three on untouched main, run back to back: older and not from this change, not chased here.
+  W-CLASH-BOXONLY-HIDE: INCONCLUSIVE (Civil Works model, "frame got detached" while loading in software GL, before any clash code runs).
+- **Not chased, stated:** `diff.js` `A.zoomToGuids` has the same blind spot for its other caller, `rule_checklist.js` (Sanity/Egress row multi-select) — not measured here.
+
 ---
 
 ## C3 — Check a user's IDS file in the app (2026-12-14 SPEC)

@@ -1582,7 +1582,7 @@ async function initViewer() {
   _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=7d7b2dd6', 'bcf_import.js?v=9c9ef894'],
     init: function() { window.setupBcfImport(APP); }, ready: function() { return !!(APP.importBcfBytes && window.BcfRead && window.InvoiceXml && window.AdAttachment); } };
   // prompts/SPEC_COORDINATION.md §C2: the clash matrix re-run on a new version of a model (NEW / RESOLVED / STILL OPEN); loaded by the open of a model with a stored run of another version, or by "Re-run clashes"
-  _LAZY.clashver = { src: ['clash_versions.js?v=545f73eb'], init: function() { window.setupClashVersions(APP); }, ready: function() { return !!APP.clashVersionRerun; } };
+  _LAZY.clashver = { src: ['clash_versions.js?v=04424ff3'], init: function() { window.setupClashVersions(APP); }, ready: function() { return !!APP.clashVersionRerun; } };
   _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
   APP.lazy = function(name) {
