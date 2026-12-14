@@ -155,9 +155,11 @@
   function renderBusy(msg) { var p = show(headHtml() + '<div style="padding:6px 2px">' + esc(msg) + '...</div>' + tmListHtml()); bindX(p); tmTick(); }
 
   function renderReport(B, file, extras) {
+    window.__dxfexpLastB = B;   // the set on screen (witnesses read it; nothing else does)
     var r = B.report, h = headHtml() + '<div style="margin:0 2px 8px;color:' + (r.drawable ? '#4ade80' : '#f59e0b') + '">' + (r.drawable ? 'Drawable: the standard set was written from the model.' : 'Not drawable as a standard set: ' + esc(r.reasons.join('; ')) + '.') + '</div>';
     h += '<div style="display:flex;gap:8px;margin:0 0 10px;justify-content:flex-end">';
     h += '<button id="dxfexp-add" title="A federated set\'s structural IFC: its columns give the building grid" style="background:#23262e;color:#c7cdd8;border:1px solid #2c303a;border-radius:8px;padding:6px 10px;cursor:pointer">Add structure IFC (columns)</button>';
+    if (window.Bonsai && window.Bonsai.ifc && window.Bonsai.ifc.exportModel) h += '<button id="dxfexp-cur" title="Draw from the model as it is now in the Modeller (your edits), through its own IFC build, instead of the file you opened" style="background:#23262e;color:#c7cdd8;border:1px solid #2c303a;border-radius:8px;padding:6px 10px;cursor:pointer">Redraw from the current model</button>';
     h += '<button id="dxfexp-log" style="background:#23262e;color:#c7cdd8;border:1px solid #2c303a;border-radius:8px;padding:6px 10px;cursor:pointer">Copy log</button>';
     if (B.marked) h += '<button id="dxfexp-dl" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">Download .zip (' + Object.keys(B.marked).length + ' sheets)</button>';
     h += '</div>';
@@ -207,6 +209,7 @@
         redo(function () { if (act === 'mg') mergeScope(B, i, Number(v)); else splitScope(B, i, act === 'sx' ? 'x' : 'y', v); }, act === 'mg' ? 'Merge wings + redraw' : 'Split wing + redraw');
       };
     });
+    var cur = p.querySelector('#dxfexp-cur'); if (cur) cur.onclick = function () { runCurrent(); };
     p.querySelector('#dxfexp-log').onclick = function () { var t = B.R.log.concat(B.markLog).join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t); console.log(TAG + ' log lines=' + t.split('\n').length); };
     p.querySelector('#dxfexp-add').onclick = async function () {
       var f = await new Promise(function (res) { var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ifc'; inp.onchange = function () { res(inp.files && inp.files[0] || null); }; inp.click(); });
@@ -242,8 +245,15 @@
     return _pdfLoaded;
   }
   function sheetViewIds(B) { var pre = B.prefix + '_'; return Object.keys(B.R.files).filter(function (n) { return n.indexOf('__') < 0 && n.indexOf(pre) === 0; }).map(function (n) { return n.slice(pre.length).replace(/_std\.dxf$/, ''); }); }
+  var SHEET_KEY = 'm-sheet:';
+  function saveSheet(B) { var st = B.sheet; try { localStorage.setItem(SHEET_KEY + B.prefix, JSON.stringify({ paper: st.paper, lineGroup: st.lineGroup, views: st.views, rows: st.rows, fields: st.fields })); } catch (e) { console.warn('§SHEET_KEPT not saved ' + e.message); } }
+  // a downloaded sheet's layout is the sheet's: every view's row becomes a kept row (re-fit only on "Auto layout")
+  function keepRows(B) { var st = B.sheet; if (st.out && st.out.ok) st.out.views.forEach(function (v) { st.rows[v.id] = { x: v.row.x, y: v.row.y }; }); saveSheet(B); }
   function sheetState(B) {
-    if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, fields: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; }); }
+    if (!B.sheet) { B.sheet = { paper: '', views: {}, rows: {}, fields: {}, out: null }; sheetViewIds(B).forEach(function (id) { B.sheet.views[id] = { on: /^FLOOR_/.test(id), scale: 100 }; });
+      // SPEC_SHEETS §7: the sheet of this model as last composed (paper, line group, views + scales, kept rows, title fields) comes back, so a re-export after an edit keeps the layout
+      try { var kept = JSON.parse(localStorage.getItem(SHEET_KEY + B.prefix) || 'null'); if (kept) { ['paper', 'lineGroup', 'rows', 'fields'].forEach(function (k) { if (kept[k] !== undefined) B.sheet[k] = kept[k]; });
+        Object.keys(kept.views || {}).forEach(function (id) { if (B.sheet.views[id]) B.sheet.views[id] = kept.views[id]; }); console.log('§SHEET_KEPT model=' + B.prefix + ' rows=' + Object.keys(B.sheet.rows).length + ' fields=' + Object.keys(B.sheet.fields).length); } } catch (e) { console.warn('§SHEET_KEPT unreadable ' + e.message); } }
     return B.sheet;
   }
   function sheetHtml(B) {
@@ -279,6 +289,7 @@
       var t = R.files[B.prefix + '_' + id + '_std.dxf']; if (t) views.push({ id: id, scale: v.scale, text: t }); });
     var rows = {}; Object.keys(st.rows).forEach(function (id) { if (st.views[id] && st.views[id].on) rows[id] = st.rows[id]; });
     st.out = window.SheetCompose.compose(views, { paper: st.paper || null, rows: rows, project: B.project || null, fields: st.fields, lineGroup: st.lineGroup || 0.5 }); st.out.log.forEach(function (l) { console.log(l); });
+    saveSheet(B);
     return st.out;
   }
   function bindSheet(p, B, redraw) {
@@ -294,17 +305,25 @@
         if (old && (Math.abs(Number(el.value) - old.row.x) > 0.05 || Math.abs(Number(y.value) - old.row.y) > 0.05)) st.rows[id] = { x: Number(el.value), y: Number(y.value) }; }); }); };
     var au = p.querySelector('#dxfexp-auto'); if (au) au.onclick = function () { go(function () { st.rows = {}; }); };
     var dd = p.querySelector('#dxfexp-sheetdxf'); if (dd) dd.onclick = function () {
-      var text = window.SheetCompose.toDxf(st.out), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/dxf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.dxf';
+      keepRows(B); var text = window.SheetCompose.toDxf(st.out), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/dxf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.dxf';
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + text.length);
     };
     var dp = p.querySelector('#dxfexp-sheetpdf'); if (dp) dp.onclick = function () {
-      loadPdf().then(function (font) { return window.SheetPdf.render(st.out, { PDFDocument: window.PDFDocument, font: font, penOf: function (d) { return window.SheetCompose.penOf(d, st.out.lineGroup); }, date: new Date(), title: B.prefix + ' ' + st.out.paper, log: function (l) { console.log(l); } }); })
+      keepRows(B); loadPdf().then(function (font) { return window.SheetPdf.render(st.out, { PDFDocument: window.PDFDocument, font: font, penOf: function (d) { return window.SheetCompose.penOf(d, st.out.lineGroup); }, date: new Date(), title: B.prefix + ' ' + st.out.paper, log: function (l) { console.log(l); } }); })
         .then(function (bytes) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = B.prefix + '_SHEET_' + st.out.paper + '.pdf';
           document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); console.log('§SHEET downloaded ' + a.download + ' bytes=' + bytes.length); })
         .catch(function (e) { console.error('§SHEET_PDF ' + (e && e.stack || e)); });
     };
   }
 
+  // SPEC_SHEETS §7: the export reads the IFC the user OPENED; a Modeller edit lives in the Modeller's model. This draws from the CURRENT model through the Modeller's own
+  // IFC build (the Export ▸ IFC writer, no download), named after the opened file so the kept sheet of that model (m-sheet:<prefix>) applies.
+  async function runCurrent() {
+    if (!(window.Bonsai && window.Bonsai.ifc && window.Bonsai.ifc.exportModel)) { console.warn(TAG + ' current model: no IFC writer on this page'); return null; }
+    var r = await window.Bonsai.ifc.exportModel({ download: false }), base = ((window.__lastIfcFile && window.__lastIfcFile.name) || 'MODEL.ifc').replace(/\.ifc$/i, '');
+    console.log(TAG + ' current model ifc bytes=' + r.bytes.length + ' walls=' + r.walls + ' openings=' + r.openings + ' seeded=' + r.seeded);
+    return run(new File([r.bytes], base + '_current.ifc'));
+  }
   async function run(file, extras) {
     if (!file) file = window.__lastIfcFile || null;
     if (!file) {   // no IFC opened in this session: pick one (no fallback download of anything else)
@@ -319,5 +338,5 @@
     }
     catch (e) { console.error(TAG + ' ' + (e && e.stack || e)); var p = show(headHtml() + '<div style="color:#f59e0b">Could not read this file: ' + esc(e && e.message || e) + '</div>'); bindX(p); return null; }
   }
-  window.DxfExportUI = { timer: TM, run: run, build: build, make: make, suggestScopes: suggestScopes, splitScope: splitScope, mergeScope: mergeScope, rebuild: rebuild, setWing: setWing, loadSheet: loadSheet, composeSheet: composeSheet, zip: zip, crc32: crc32, loadScripts: loadScripts, close: close };
+  window.DxfExportUI = { timer: TM, run: run, build: build, make: make, suggestScopes: suggestScopes, splitScope: splitScope, mergeScope: mergeScope, rebuild: rebuild, setWing: setWing, runCurrent: runCurrent, loadSheet: loadSheet, composeSheet: composeSheet, zip: zip, crc32: crc32, loadScripts: loadScripts, close: close };
 })();
