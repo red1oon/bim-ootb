@@ -23,6 +23,7 @@
 //   D2 CHAINS      (§6) a running dimension string does not add up to its span, or a face-run string does not reach the overall
 //   R1 MOVE        (§7) one interior wall moved +0.5 m in the model: on the re-composed sheet (same rows) its entities move exactly 500 / scale mm and NOTHING else changes (DXF entity by entity, PDF segment multiset)
 //   O1 DIM-TEXT    (§11.1) a printed dimension value overlaps another one (font boxes; every std2d view at 1:50 / 1:100 / 1:200, and the composed sheet)
+//   N1 NOTE-FIT    (§11.2) a general note widens its view (its printed box leaves the view's drawing), or a plan box is wider than its drawing
 //   P6 ERP         (§5) the one PDF writer or the ERP report engine changed (common/pdfwriter, erp/overlay/ninja differ from origin/main)
 // Model: IFC/Duplex_ARC.ifc (public) through the browser extractor path (as W-L5-ROUNDTRIP). Sheet: paper Auto (smallest ISO size that holds them), both plans 1:50, FRONT + SECTION 1:100.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_sheet_grade.js [ifc]
@@ -159,6 +160,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   await pdfArms({ sheet, dxf, tmp, V, SC, grid, axesOf, spac, s3 });
   await require('./witness_sheet_grade_lib.js').moveArm({ sdb, SQL, S, SC, sheet, prefix, PLAN, project, say, ok, na, M, ROOT });
   require('./witness_sheet_grade_lib.js').dimTextArm({ q, S, sheet, prefix, say, ok, na, ROOT });
+  require('./witness_sheet_grade_lib.js').noteFitArm({ sheet, SC, say, ok, na, ROOT });
   finish();
 })().catch(e => { console.error('FATAL', e); fails++; say('§FATAL ' + (e && e.stack || e)); finish(); });
 function f2(v) { return Number(v).toFixed(2); }

@@ -47,6 +47,33 @@ async function moveArm(c) {
   db1.close();
 }
 
+// ── SPEC_SHEETS §11.2: N1 NOTE-FIT — a general note widens its view, so the sheet needs a larger paper than its drawings. A note's printed box = PDFKit
+// widthOfString (Liberation Sans, height / cap 0.688) x its height; it must lie inside the x-range of its own view's non-text items; and the auto paper
+// of the 4-view witness sheet must be A1 (the size class measured after the fix).
+function noteFitArm(c) {
+  const { sheet, say, ok, na, ROOT } = c, id = 'N1 NOTE-FIT';
+  let PD = require(path.join(ROOT, 'common/pdfwriter/pdfkit.standalone.js')); if (PD.default) PD = PD.default;
+  const pdoc = new PD({ autoFirstPage: false }); pdoc.registerFont('LS', fs.readFileSync(path.join(ROOT, 'common/pdfwriter/fonts/LiberationSans-Regular.ttf'))); pdoc.font('LS');
+  const MM = 72 / 25.4, wid = (s, h) => { pdoc.fontSize(h / 0.688 * MM); return pdoc.widthOfString(String(s)) / MM; };
+  const over = [], seen = []; let notes = 0;
+  sheet.views.forEach(v => { const own = sheet.list.filter(d => d.view === v.id), g = own.filter(d => d.k !== 'text'), xs = [];
+    g.forEach(d => (d.a ? [d.a, d.b] : d.pts ? d.pts : d.o ? [[d.o[0] - (d.r || 0)], [d.o[0] + (d.r || 0)]] : []).forEach(p => xs.push(p[0])));
+    if (!xs.length) return; const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    own.filter(d => d.k === 'text' && d.layer === 'A-ANNO-NOTE').forEach(d => { notes++; const w = wid(d.s, d.h), a = d.p[0] - (d.mid ? w / 2 : 0), b = a + w;
+      seen.push(`${v.id}:"${String(d.s).slice(0, 24)}" ${a.toFixed(1)}..${b.toFixed(1)} in ${x0.toFixed(1)}..${x1.toFixed(1)}`);
+      if (a < x0 - 1e-6 || b > x1 + 1e-6) over.push(`${v.id} "${String(d.s).slice(0, 24)}…" left_over=${(x0 - a).toFixed(1)} right_over=${(b - x1).toFixed(1)} mm`); }); });
+  seen.forEach(l => say('  §N1 ' + l));
+  if (!notes) { na(id, 'VACUOUS: no view on the sheet carries a note'); return; }
+  // the plan views' boxes = their drawing + 2 x PAD (5 mm): a note adds nothing to a view's width
+  const wide = sheet.views.filter(v => /^FLOOR_/.test(v.id)).map(v => { const xs = []; sheet.list.filter(d => d.view === v.id && d.k !== 'text').forEach(d => (d.a ? [d.a, d.b] : d.pts ? d.pts : d.o ? [[d.o[0] - (d.r || 0)], [d.o[0] + (d.r || 0)]] : []).forEach(p => xs.push(p[0])));
+    return { id: v.id, extra: (v.box.x1 - v.box.x0) - (Math.max(...xs) - Math.min(...xs)) - 10 }; }).filter(w => w.extra > 0.05);
+  // the size class, with its cause: the next ISO size down, the column right of the two 1:50 plans (auto fit places them top-left, GAP apart) vs the widest other view
+  const SC = c.SC, order = SC.PAPER_ORDER, i = order.indexOf(sheet.paper), down = i > 0 ? order[i - 1] : null, plans = sheet.views.filter(v => /^FLOOR_/.test(v.id)), rest = sheet.views.filter(v => !/^FLOOR_/.test(v.id));
+  if (down && plans.length && rest.length) { const W = SC.PAPERS[down][0] - 10, right = Math.max(...plans.map(v => v.box.x1)) + 10, need = Math.max(...rest.map(v => v.box.x1 - v.box.x0)), who = rest.find(v => v.box.x1 - v.box.x0 === need).id;
+    say(`  §N1_SIZE paper=${sheet.paper} next_down=${down} its_column_right_of_the_plans=${(W - right).toFixed(1)} mm widest_other_view=${who} ${need.toFixed(1)} mm short=${(need - (W - right)).toFixed(1)} mm`); }
+  ok(id, 'a general note widens its view, so the sheet needs a larger paper than its drawings (note box outside its view\'s drawing, or a plan box wider than its drawing)', !over.length && !wide.length,
+    `notes=${notes} outside=${over.length} [${over.slice(0, 4).join('; ')}] plan_boxes_wider_than_drawing=[${wide.map(w => w.id + ' +' + w.extra.toFixed(1) + ' mm')}] paper=${sheet.paper}`);
+}
 // ── SPEC_SHEETS §11.1: O1 DIM-TEXT — a printed dimension value overlaps another one. Boxes from the font the sheet PDF prints (PDFKit widthOfString,
 // Liberation Sans at height / cap 0.688; cap height tall), turned by the text's rotation; NOT the writer's own 0.9 x height estimate. Judged on every
 // std2d view at 1:50, 1:100, 1:200 (paper = model / scale) and on the composed sheet's list.
@@ -70,4 +97,4 @@ function dimTextArm(c) {
   ok(id, 'a printed dimension value overlaps another one (font boxes, every view, 1:50 / 1:100 / 1:200, and the composed sheet)', !bad && !so.length, `values=${n} ${per.join(' ')} sheet=${so.length}`);
 }
 
-module.exports = { moveArm, dimTextArm };
+module.exports = { moveArm, dimTextArm, noteFitArm };
