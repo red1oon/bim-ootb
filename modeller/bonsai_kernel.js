@@ -101,7 +101,9 @@
         if (o.op_type === 'GEOM_CUT' && moved.has(String(o.id))) continue;
         out.push(o);
         if (!this._isSplit(o)) continue;
-        for (const c of (par(o).split.cuts || [])) { const k = cuts.get(String(c)); if (!k) continue; const P = Object.assign({}, par(k), { parent: o.id }); out.push(Object.assign({}, k, { parent: o.id, parameters: P, splitOf: par(o).split.of })); }
+        // the worker keys a cut by its op_hash (+ its host's suffix): the moved cut cuts a NEW solid, so its key names the piece's row too (never the
+        // shape it left in the cache when it cut the wall before the split)
+        for (const c of (par(o).split.cuts || [])) { const k = cuts.get(String(c)); if (!k) continue; const P = Object.assign({}, par(k), { parent: o.id }); out.push(Object.assign({}, k, { parent: o.id, parameters: P, splitOf: par(o).split.of, op_hash: (k.op_hash || ('nohash:' + k.id)) + '@split:' + (o.op_hash || o.id) })); }
       }
       return out;
     },
