@@ -235,6 +235,60 @@ round-tripped model).
 Output: one table per resident `class | original | re-imported | matched | max dev | OUT-OF-SET | YELLOW | differences`. RED / INCONCLUSIVE
 on main (the comparison does not exist).
 
+## §ROUND-TRIP-CLOSING (item 7) — closing the gaps W-ROUNDTRIP-CLOSED names (2026-12-14, owner: "we winning only that 2D3D roundtrip, the rest keeps the gap honestly")
+
+Goal: W-ROUNDTRIP-CLOSED green on Duplex: every in-set class matched within §ROUND-TRIP-CLOSED's tolerance, every out-of-set item named with a
+cited reason; the second lap still PASS; Clinic as far as it honestly goes. One witness arm per gap, RED on main first, one PR per gap. A value
+the drawing does not carry is never faked: YELLOW by evidence → method → convention, or OUT-OF-SET with the rule that keeps it off the sheet.
+Diagnosis numbers below are from the §RT_DIFF lines of `witness_roundtrip_closed.log` on main `ea09aa8bf` and scratch probes of the same loop.
+
+- **G7 the opened building's IFC has no storeys** (§10.5: 0 IfcBuildingStorey, "Redraw from the current model" refused). Rule: `bonsai_ifc.js`
+  writes one IfcBuildingStorey per storey the OPEN model declares (`storey_elevation` of `window.__dwBuf`: the local-IFC open writes it, a
+  resident gets it from its §LEVELS patch section, SPEC_LEVELS_JOINS §1.5) with the model's own GlobalId, Name, placement z and Elevation; a seed
+  element is contained in the storey its source row names (`elements_meta.storey`); a name given two heights, or an element whose storey is not
+  declared ('Unknown'), stays in the building. A GEOM_LEVEL row made from a model storey (`source.guid`) is that storey (one entity). "Redraw
+  from the current model" draws the Modeller's model PLUS the opened building's non-ARC rest (footings, beams, roof container: §M3B-CARRY, the
+  rows Export ▸ Viewer database already carries), else a footed building is drawn under another grid regime. Arm: W-E2E-SHEET-REGEN **M0
+  STOREYS** (IfcOpenShell reads the file: storeys = the declared ones, per-storey containment = the open model's count); M1 / M2 then judge.
+- **G6 the round-tripped grid differs** (x 5 / y 2 vs x 3 / y 4). Measured: the original grid is NOT decided by load-bearing psets: Duplex has
+  footings, so std2d derives it under the footing regime (R4a: a grid-storey wall bearing on a foundation wall, + exterior walls); the source's
+  own `LoadBearing` is FALSE on the party walls that carry grid line 2 (x 4.400). The re-imported model has no footings and no foundation walls
+  (G5), so std2d falls to the no-footing regime (LB2 continuity) and finds other lines. Carrying the psets alone would NOT give the same grid
+  (it would drop x 4.400). Rule: the same facts make the same grid — the foundation storey's walls and footings must come back (G5); then the
+  grid re-derives under the same regime. Arm: W-ROUNDTRIP-CLOSED **RT Duplex lap-2 grid** (the round-tripped model's grid = the original's,
+  labels and positions within the plan tolerance). Depends on G5.
+- **G3 two party walls "0.114 m thinner"** — measured: neither the writer nor the reader is wrong. The party wall `…FKRH` is I-shaped in plan
+  (0.550 at its ends, 0.436 between): the original mesh cut gives 0.436 at all three stations, and the re-imported piece is 0.436. The 0.114 is
+  2 × 0.057: the two 152 mm furring walls (`…q4j_U`, `…q4jDb`) stand inside the party wall's END-FLANGE box, and the witness counted their
+  pieces as the party wall's (it clipped every piece overlapping the box). Likewise the "1 mm sliver piece AB with no original" IS in the
+  original: wall `…KpZw` ends at x 6.2940 and its door opening at 6.2934 (mesh cut at z 4.0: 4.7700 5.5314 6.2934 6.2940), a 0.6 mm jamb the
+  re-import keeps. Rule (witness): a re-imported piece belongs to the original wall it overlaps most (plan overlap area × z overlap); a piece
+  inside an original wall's box (± plan tolerance) belongs to it. Arm: **RT Duplex walls** (thickness / extra-piece rows).
+- **G2 16 slabs come back at the level.** Measured: 14 are floor FINISHES (IfcSlab "Finish Floor – Ceramic Tile" 13 mm / "– Wood" 19 mm,
+  thickness < std2d `SLAB_MIN_THICK` 0.05 m): the plan does not draw them (std2d §D70 window), the section draws their band where it cuts them
+  (`§SECT_CUT … S-SLAB z=(3100,3119)`), which gives no plan outline. 2 are the 150 mm exterior slabs on grade (top 0.013) drawn as their own plan
+  pieces, but every piece carries its level GROUP's top and thickness (std2d §D75: the largest slab of the group, 0.000 / 0.127).
+  Rules: (writer) §D75 per piece: a drawn piece carries the top and thickness of the largest slab of its group that lies in it (a piece holding
+  only the porch slab says 0.013 / 0.150); the writer logs `§SLAB_FINISH guid= thick=` for every slab it leaves off the plan as a finish.
+  (witness) a slab std2d logs as `§SLAB_FINISH` is OUT-OF-SET with that rule. Arm: **RT Duplex slabs**. The §D70 / §D75 slab edge is a JS-only
+  rule (not in std2d.py; W-STD2D-SET lists it as such): the per-piece change stays in that rule.
+- **G4 the two roof-storey windows** are skylights (`M_Skylight 1180 x 1170`) hosted by the roof, drawn on the ROOF plan (`§SKYLIGHT`, A-GLAZ);
+  the reader's roof plan accepts the glazing layer and makes nothing. Rule: the roof plan's A-GLAZ rectangles become window openings in the roof,
+  plan box from the drawing, sill = the roof top the sheet states (`@ROOF`); the height only where the sheet states it (a roof-plan
+  `@SCHEDULE`/`@TAG` the writer derives from the model's window), else YELLOW. Arm: **RT Duplex windows**.
+- **G5 21 walls out of set.** 11 on storeys with no wall plan: T/FDN 7 (foundation walls) and Roof 4 (parapets 6.000–6.609). Rule (writer, both
+  std2d versions): the foundation storey gets a plan (cut at its storey + 1.2 m like every plan) when it has walls the cut plane meets; footings
+  are drawn on it (seen, below the cut) so the reader can restore the foundation regime (G6). Parapets 0.609 m high are below any 1.2 m cut
+  plane: they stay OUT-OF-SET by the cut-height rule unless the roof plan draws them. 10 thin walls above their plan's cut plane: OUT-OF-SET
+  (std2d §PLAN_CUT, the convention that a plan shows what the cut plane meets), unchanged. Arm: **RT Duplex walls** OUT-OF-SET count + reasons.
+- **G1 stairs** (Duplex 0/2, Clinic 0/6): drawn on the plans (A-FLOR-STRS outline + treads) and in no importer path for a std2d set. Rule: the
+  reader's existing stair reader (`dxf2stair.js`, @STAIR=<risers>,<rise>,<going>) is fed by a writer marking derived from the model's stair
+  (risers, rise, going from the IfcStairFlight). Arm: **RT stairs**.
+- **G8 Clinic** (after Duplex): its DB is `~/.cache/dxf2bim/db/CLINIC2.db` (not in the repo, built by the lane's extractor from the public
+  Clinic IFC); absent → INCONCLUSIVE with the path. Diagnose the run gaps and the 216 / 254 doors only after Duplex is green.
+- **G9 PDF lap**: stays INCONCLUSIVE (the PDF2BIM reader holds house-type rules only; a generic std2d-sheet rule would be a new reader, the lane
+  is paused). Not chased.
+
 ## §8 Witness W-SHEET-GRADE — the whole list and how it is run
 
 `NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_sheet_grade.js [IFC]` (default `IFC/Duplex_ARC.ifc`); writes
@@ -355,3 +409,44 @@ IfcSpace x269. PDF lap: INCONCLUSIVE (the PDF2BIM reader has rules for its own h
 **Not chased (reading side, paused lane; the writer draws them):** stairs are not re-imported; roof-plan glazing makes no opening; slab tops are
 put at the storey level; party-wall cavities lose a leaf; Clinic's missing doors and run gaps. **Writer side:** foundation and roof-storey walls
 have no plan (by the std2d rules, drawn only in the section).
+
+### §10.7 RESULT G7 (2026-12-14) — the opened building's IFC carries its storeys; "Redraw from the current model" draws it
+- Built: `bonsai_ifc.js` §RT-STOREYS (one IfcBuildingStorey per storey `storey_elevation` of the open model declares, its own GlobalId / Name / z / Elevation; each
+  seed contained in the storey `elements_meta.storey` names; 'Unknown' / undeclared / a name with two heights → the building; a GEOM_LEVEL made from a model
+  storey is that storey; written only when the open model's own elements are in the export). `dxf_export_ui.js` runCurrent: the Modeller's model + the opened
+  building's non-ARC rest (`Bonsai.carryRest`, the §M3B-CARRY rows of Export ▸ Viewer database: Duplex 7 footings, 8 beams, 4 members, the roof, 2 stairs).
+  Log: `§IFC §RT-STOREYS declared=4 written=4 viaLevel=0 contained=128 notDeclared=68`.
+- W-E2E-SHEET-REGEN (browser, Duplex): main `ea09aa8bf` **3 PASS / 1 FAIL** (M0 FAIL: IfcOpenShell reads 0 storeys; M1 INCONCLUSIVE, refused) → branch **5 PASS / 0
+  FAIL**: M0 4/4 storeys = the declared (T/FDN −1.25, Level 1 0, Level 2 3.1, Roof 6.0), contained T/FDN 7 / Level 1 46 / Level 2 69 / Roof 6 = the open
+  model's counts; M1 drawable 8 views; M2 SAME-MODEL: same views, grid (x 3 / y 4) and storeys as the opened IFC. Without the carried rest M2 read x 5 / y 6
+  and a T/FDN plan (no footings → the no-footing grid regime): measured, then fixed by the carry.
+- Regressions, branch vs main (browser, alone): W-EXPORT-ROUNDTRIP PASS 14 / GAP 47 → **PASS 20 / GAP 41** (C3a storeys Duplex 0/4 → 4/4, SampleHouse 0/2 → 2/2;
+  C3b contained 0/146 → 128/146: the 18 left are the non-ARC elements the Modeller does not seed); W-LEVELS **35/0** (L8: the GEOM_LEVEL "Level 2" is the model's
+  storey, one entity); W-IFC-EXPORT-SEED 7/0; W-E2E-ANCHOR-SAVE-ROUNDTRIP 6/0; W-INSERT-NO-BOX 5/0; W-IFC-VALID PASS; W-E2E-EXPORT-DB 4/2 = main 4/2 (E1 menu
+  rows, E4: pre-existing); W-IFC-SPATIAL times out at `?ifc=demo` on main and branch alike (pre-existing).
+
+### §10.10 STATUS after G7 + G3 + G2 (2026-12-14) — W-ROUNDTRIP-CLOSED is NOT green yet: 2 Duplex classes stay red, named
+Run of the three branches together (`witness_roundtrip_closed.js`, `§RESULT judged=16 fails=6 inconclusive=2 FAIL`; main: fails=8):
+| Duplex class | original | re-imported | matched | max dev | OUT-OF-SET | YELLOW | verdict |
+|---|---|---|---|---|---|---|---|
+| walls | 57 (36 on the set) | 120 pieces | 36 | 0.000 | 21 | 0 | **PASS** (was FAIL, G3) |
+| doors | 14 | 14 | 14 | 0.000 | 0 | 0 | PASS |
+| windows | 24 | 22 | 22 | 0.000 | 0 | 0 | **FAIL**: the 2 roof skylights (G4 ⛔) |
+| slabs | 20 (6 on the set) | 6 | 6 | 0.000 | 14 | 0 | **PASS** (was FAIL, G2) |
+| roofs / grid lines / levels | 1 / 7 / 2 | 1 / 7 / 2 | all | 0.000 | 0 | 0 | PASS |
+| stairs | 2 | 0 | 0 | – | 0 | 0 | **FAIL** (G1 ⛔) |
+Second lap PASS (546 unchanged, the moved wall's 2 entities 10.00 mm); its grid still differs (x 5 / y 2 vs x 3 / y 4: G5 + G6 ⛔). PDF lap INCONCLUSIVE (G9).
+Clinic (`~/.cache/dxf2bim/db/CLINIC2.db`, the lane's own extract of the public Clinic IFC; absent → INCONCLUSIVE): walls 952/1004 FAIL (60), doors 216/254 FAIL
+(54), windows 58/58 PASS, slabs 0/3 FAIL, roofs VACUOUS, grid 52/52 PASS, levels 3/3 PASS, stairs 0/6 FAIL — G8 not started (Duplex first).
+OUT-OF-SET Duplex, each with the writer's own rule: walls 21 = 7 on T/FDN + 4 Roof parapets (no wall plan; the parapets 6.000–6.609 lie under any 1.2 m cut plane)
++ 10 thin walls above their plan's cut plane (std2d §PLAN_CUT); slabs 14 floor finishes (§SLAB_FINISH, < SLAB_MIN_THICK 0.05 m); classes std2d never reads
+(IfcBeam 8, IfcCovering 13, IfcFurnishingElement 61, IfcRailing 4, IfcSpace 21).
+**⛔ not closed in this pass (each needs a reader feature of the PAUSED lane, or a writer rule in both std2d versions):**
+- **G1 stairs**: the reader builds ONE IfcStairFlight per plan from a SINGLE `@STAIR` mark (§L43); the Duplex Level 1 plan draws two stairs and the writer
+  writes no `@STAIR`. Needs: a per-stair mark (risers / rise / going from the IfcStairFlight) and a reader that builds one flight per outline.
+- **G4 skylights**: the roof plan's A-GLAZ rectangles are read as nothing; the DXF_OPENING path is wall-hosted (dxf2mesh cuts walls). Needs a roof-hosted opening
+  (roof body cut + window body) and a roof-plan size marking for the height (else YELLOW).
+- **G5 + G6 (together)**: the grid differs because the re-imported model has no footings and no foundation walls (std2d's footing regime R4a decides Duplex's
+  grid; the source's own LoadBearing is FALSE on the party walls that carry line 2, so carrying psets would NOT give the same grid). A foundation plan alone
+  would make it worse (T/FDN walls without footings → LB2 continuity picks more lines). Needs: std2d (JS + std2d.py) draws the foundation storey's plan with
+  its footings (seen, below the cut) + a marking of the footing depth, and the reader makes IfcFooting from it; then the same facts re-derive the same grid.

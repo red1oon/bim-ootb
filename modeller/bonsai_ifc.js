@@ -183,9 +183,41 @@
           localPl(bldPl, +L.z), null, null, enumOf('IfcElementCompositionEnum', 'ELEMENT'), len(+L.elevation));
         api.WriteLine(mID, e); storeys.set('§L:' + L.key, { e, elev: +L.z, products: [], level: L });
       });
+      // §RT-STOREYS (prompts/SPEC_SHEETS.md §ROUND-TRIP-CLOSING gap 7 — Witness: W-E2E-SHEET-REGEN M0): the OPENED building's own storeys. Its
+      // seed rows carry no storey, so until 2026-12-14 the file of an opened building had none (Duplex: 0 IfcBuildingStorey) and could not be drawn
+      // storey by storey. Each storey the open model DECLARES (storey_elevation: the local-IFC open writes it, a resident gets it from its
+      // §LEVELS patch section, SPEC_LEVELS_JOINS §1.5) leaves as one IfcBuildingStorey with the model's own GlobalId, Name, ObjectPlacement z
+      // and Elevation; a seed element is contained in the storey its source row names (elements_meta.storey). A name the model gives two
+      // different heights, a storey with no height, an element whose storey is not declared ('Unknown'): the building, as before — never guessed.
+      // A GEOM_LEVEL row made from a model storey (source.guid) IS that storey: one entity, not two.
+      const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL) return null; let d = null;
+        try { d = new window.SQL.Database(new Uint8Array(buf));
+          const rows = (q) => { const r = d.exec(q); return r.length ? r[0].values : []; }, has = (t) => rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0;
+          if (!has('storey_elevation') || !has('elements_meta')) return null;
+          const list = rows('SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL AND name IS NOT NULL ORDER BY placement_z_m, guid').map(v => ({ guid: String(v[0]), name: String(v[1]), elevation: v[2] == null ? +v[3] : +v[2], z: +v[3] }));
+          const zOf = {}; list.forEach(m => { zOf[m.name] = (m.name in zOf && Math.abs(zOf[m.name] - m.z) > 1e-9) ? null : m.z; });
+          const byName = {}; list.forEach(m => { if (zOf[m.name] !== null && !(m.name in byName)) byName[m.name] = m; });
+          const of = {}; if (list.length) rows('SELECT guid, storey FROM elements_meta WHERE storey IS NOT NULL').forEach(v => { if (byName[v[1]]) of[v[0]] = v[1]; });
+          return { list: list.filter(m => byName[m.name] === m), byName, of, ambiguous: Object.keys(zOf).filter(n => zOf[n] === null) };
+        } catch (e) { console.log(TAG + ' §RT-STOREYS model storeys not read: ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
+      const _msStat = { written: 0, contained: 0, notDeclared: 0, viaLevel: 0 };
+      // the open model's storeys are written only when its own elements are in this export (a stale __dwBuf after New / a DXF convert writes none)
+      const _seedGuidOf = (op) => { if (!op || op.op_type !== 'GEOM_INSERT') return null; if (op.carried) return op.carried.guid;
+        const gbf = (typeof window !== 'undefined' && window.__arcGuidByFid) || {}, fbg = (typeof window !== 'undefined' && window.__arcFidByGuid) || {};
+        const fid = op.outputGuid != null && fbg[op.outputGuid] != null ? fbg[op.outputGuid] : op.id; return gbf[op.id] != null ? gbf[op.id] : (gbf[fid] != null ? gbf[fid] : null); };
+      const _msUsed = !!_ms && ops.some(o => { const g = _seedGuidOf(o); return g != null && _ms.of[g] != null; });
+      if (_ms && !_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=0 (none of the open model\'s elements is in this export)');
+      if (_msUsed) _ms.list.forEach(m => {
+        const lv = _lvT ? [...storeys.values()].find(s => s.level && s.level.source && s.level.source.guid === m.guid) : null;
+        if (lv) { storeys.set('§M:' + m.name, lv); _msStat.viaLevel++; return; }
+        const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, m.guid), null, label(m.name), null, null,
+          localPl(bldPl, m.z), null, null, enumOf('IfcElementCompositionEnum', 'ELEMENT'), len(m.elevation));
+        api.WriteLine(mID, e); storeys.set('§M:' + m.name, { e, elev: m.z, products: [] }); _msStat.written++;
+      });
       const storeyFor = (op) => {
         const P = op && op.parameters;
         if (_lvT && P && P.level != null && storeys.has('§L:' + P.level)) { const st = storeys.get('§L:' + P.level); _lvStat.contained++; _lvStat.by[st.level.name] = (_lvStat.by[st.level.name] || 0) + 1; return st; }
+        if (_msUsed && (!P || P.storey == null)) { const g = _seedGuidOf(op); if (g != null) { const n = _ms.of[g]; if (n != null && storeys.has('§M:' + n)) { _msStat.contained++; return storeys.get('§M:' + n); } _msStat.notDeclared++; } }
         if (!P || P.storey == null || P.storey_elev == null || !isFinite(+P.storey_elev)) return null;
         if (!storeys.has(P.storey)) {
           const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, spatialGid(10 + storeys.size), null, label(String(P.storey)), null, null,
@@ -652,13 +684,14 @@
         api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELFILLSELEMENT, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, new T.Handle(opening.expressID), new T.Handle(f.expressID))); fillsRels++; });
       if (pendingFills.length) console.log(TAG + ' §IFC-FILLS cuts_naming_a_fill=' + pendingFills.length + ' fills_written=' + fillsRels + ' voids_of_inserted_bodies=' + voidsOfInserts);
       rel(T.IFCRELAGGREGATES, site, [building]);
-      const stList = [...storeys.values()].sort((a, b) => a.elev - b.elev);
+      const stList = [...new Set(storeys.values())].sort((a, b) => a.elev - b.elev);
       if (stList.length || spaces.length) rel(T.IFCRELAGGREGATES, building, stList.map(s => s.e).concat(spaces));   // §ROOM: rooms decompose the building with its storeys (one relation)
       for (const st of stList) if (st.products.length) rel(T.IFCRELCONTAINEDINSPATIALSTRUCTURE, st.products, st.e);
       if (buildingProducts.length) rel(T.IFCRELCONTAINEDINSPATIALSTRUCTURE, buildingProducts, building);
       Object.keys(matProducts).sort().forEach(name => { const mat = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(name), null, null); api.WriteLine(mID, mat); rel(T.IFCRELASSOCIATESMATERIAL, matProducts[name], mat); });
       if (Object.keys(matProducts).length) console.log(TAG + ' §IFC-MATERIAL ' + JSON.stringify(Object.keys(matProducts).sort().map(n => [n, matProducts[n].length])));
       if (_lvT) console.log(TAG + ' §LEVEL-IFC storeys=' + LGm.levels(ops).length + ' contained=' + _lvStat.contained + ' byLevel=' + JSON.stringify(_lvStat.by) + ' ' + JSON.stringify(LGm.levels(ops).map(L => [L.name, L.z, L.elevation])));
+      if (_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=' + _msStat.written + ' viaLevel=' + _msStat.viaLevel + ' contained=' + _msStat.contained + ' notDeclared=' + _msStat.notDeclared + ' ambiguousNames=' + JSON.stringify(_ms.ambiguous) + ' ' + JSON.stringify(_ms.list.map(m => [m.name, m.z, m.elevation])));
       console.log(TAG + ' §IFC-SPATIAL storeys=' + stList.length + ' ' + JSON.stringify(stList.map(s => [s.e.Name && s.e.Name.value, s.elev, s.products.length])) +
         ' inBuilding=' + buildingProducts.length + ' contexts=1');
       let bytes = window.Dxf2Ifc ? window.Dxf2Ifc.fixHeader(api.SaveModel(mID)) : api.SaveModel(mID);

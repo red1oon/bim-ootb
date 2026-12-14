@@ -320,8 +320,13 @@
   // IFC build (the Export ▸ IFC writer, no download), named after the opened file so the kept sheet of that model (m-sheet:<prefix>) applies.
   async function runCurrent() {
     if (!(window.Bonsai && window.Bonsai.ifc && window.Bonsai.ifc.exportModel)) { console.warn(TAG + ' current model: no IFC writer on this page'); return null; }
-    var r = await window.Bonsai.ifc.exportModel({ download: false }), base = ((window.__lastIfcFile && window.__lastIfcFile.name) || 'MODEL.ifc').replace(/\.ifc$/i, '');
-    console.log(TAG + ' current model ifc bytes=' + r.bytes.length + ' walls=' + r.walls + ' openings=' + r.openings + ' seeded=' + r.seeded);
+    // SPEC_SHEETS §ROUND-TRIP-CLOSING gap 7: the current model = the Modeller's edited ARC substrate + the opened building's rest (footings, beams, the roof, any other
+    // discipline: §M3B-CARRY, the same rows Export ▸ Viewer database carries); without the rest a footed building is drawn under another grid regime (std2d R4a needs the footings)
+    var carry = window.Bonsai.carryRest ? await window.Bonsai.carryRest() : null, r;
+    try { r = carry ? await window.Bonsai.ifc.build({ carried: carry }) : await window.Bonsai.ifc.exportModel({ download: false }); }
+    finally { if (carry) carry.release(); }
+    var base = ((window.__lastIfcFile && window.__lastIfcFile.name) || 'MODEL.ifc').replace(/\.ifc$/i, '');
+    console.log(TAG + ' current model ifc bytes=' + r.bytes.length + ' walls=' + r.walls + ' openings=' + r.openings + ' seeded=' + r.seeded + ' carried=' + (carry ? carry.stats.rows + ' ' + JSON.stringify(carry.stats.byClass) : 'none'));
     // measured 2026-12-14 (SPEC_SHEETS §10.5): the Modeller's IFC of an OPENED building carries no IfcBuildingStorey for its own elements (ModellerGuide: "Not in the
     // file yet ... their storey structure"), and the standard set is drawn per storey: say so instead of failing inside the writer
     var txt = new TextDecoder('latin1').decode(r.bytes), storeys = (txt.match(/IFCBUILDINGSTOREY\(/g) || []).length;

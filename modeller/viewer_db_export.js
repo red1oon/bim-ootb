@@ -96,6 +96,7 @@
     return rows.length;
   }
   window.Bonsai = window.Bonsai || {};
+  window.Bonsai.carryRest = carryRest;   // SPEC_SHEETS §ROUND-TRIP-CLOSING gap 7: "Redraw from the current model" (dxf_export_ui.js runCurrent) carries the same rest
   window.Bonsai.exportViewerDb = async function (opts) {
     var O = window.Bonsai.oplog;
     if (!O || !O.db || O.length === 0) { console.log(TAG + ' nothing to export (author or convert something first)'); return null; }
