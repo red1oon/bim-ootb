@@ -628,3 +628,22 @@ VACUOUS (INCONCLUSIVE). Still FAIL, each residual named from the log (no fix att
 - **slabs 0/3**: the three are the stair half-landings (`IfcSlab`, storey Unknown, top 2.109 = 12 × 175.77 mm, the landing the 12-riser flights reach);
   the set draws no plan at 2.109, so no slab is re-imported there. Candidate rule (not decided): landings belong with the stair (the §STAIR_FLIGHT
   footprint of a landing slab), or OUT-OF-SET by a named writer rule.
+
+### §10.19 SPEC + RESULT G8.1 — the Clinic doors that came back with no position (2026-12-14)
+Probe (`§RT_DIFF … re-imported door <h> has no position`): 16 Clinic doors WERE re-imported, but without `opening_box` (dxf2bim.js: the box is set only
+when exactly ONE wall line holds the closed leaf). Measured per door (temporary probe, not shipped):
+- **12 doors: two candidate lines** — a door at a corner, a curtain-wall band beside the wall, a furring piece. In every case exactly one candidate's gap
+  equals the door's width (e.g. `B83 gaps=y:1.83,y:21.43 width=1.83`, `B93 gaps=y:8.12,x:0.915 width=0.915`).
+  Rule: the opening is the line whose gap the closed leaf spans (|gap − width| ≤ snap tol); one such → that box; else none, as before.
+  Log `§DXF-DOOR-BOX door= candidates= gaps= width= fit=`.
+- **6 doors: no single band holds both jambs: a LAYERED wall** (e.g. `BBD`: a 89 mm leaf + a 35 mm lining drawn as two pieces on one side, one 124 mm
+  piece on the other). Rule (only when the equal-band rule found nothing): the jambs are the pieces whose band holds the hinge line, one ending at the
+  closed leaf's start and one starting at its end, gap = width (snap tol); the box spans both jambs' layers (the whole wall) and the frame lines as the
+  equal-band rule (`along`). The opening bridge (dxf2shell.js bridgeOpenings) takes such a `layered` box: its jambs = the thickest pieces inside the box's
+  band ending at / starting from the gap; the void and its infill take the whole band. Log `§DXF-DOOR-BOX door= layered wall: …`.
+Results, W-ROUNDTRIP-CLOSED main → branch: **Clinic doors 216/254 → 229/254** (doors with no position 16 → 0); **Clinic walls 953 → 963/1012**
+(the "≈0.9 m gap in the run" walls 15 → 4); Duplex unchanged (every row PASS). Remaining door diffs (25) and walls (50) are named in §10.20.
+Kept: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0; the door witnesses as on main (doors 11/0, door_dflt_row 4/0, insert_opening 5/0, opening_slide 11/0,
+route_pattern_bridge 10/0); W-DOOR-ELEV (BASE = main, 5 residents) all PASS, importer blocking 359 → 347 on Clinic, 184 → 182 on one other resident, never
+higher; W-BRIDGE-LONG B1 PASS on all, its B2 "every non-slab element byte-identical to BASE" now differs on Clinic (+12) and two other residents (+2 each):
+these are the new door infills (headers over the doors that now bridge), the intended change.
