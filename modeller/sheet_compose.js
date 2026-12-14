@@ -170,7 +170,7 @@
   const CLASS = {   // layer -> [class, ISO 128-23 Table 1 item]
     'A-WALL-FULL': ['CUT', '01.2.1'], 'A-WALL-PRTN': ['CUT', '01.2.1'], 'A-WALL-CURT': ['CUT', '01.2.1'], 'A-COLS': ['CUT', '01.2.1'], 'S-COLS': ['CUT', '01.2.1'], 'S-SLAB': ['CUT', '01.2.1'], 'A-SECT': ['CUT', '01.2.1'],
     'A-WALL': ['SEEN', '01.1.11'], 'A-ROOF': ['SEEN', '01.1.11'], 'A-FLOR-OTLN': ['SEEN', '01.1.11'], 'A-FLOR-LEVL': ['SEEN', '01.1.11'], 'S-FNDN': ['HIDDEN', '02.1.3'], 'A-DOOR': ['SEEN', '01.1.12'], 'A-GLAZ': ['SEEN', '01.1.12'], 'A-GLAZ-SILL': ['SEEN', '01.1.12'], 'A-FLOR-STRS': ['SEEN', '01.1.4'],
-    'A-GLAZ-OVHD': ['HIDDEN', '02.1.3'], 'A-DOOR-OVHD': ['HIDDEN', '02.1.3'], 'A-ANNO-DIMS': ['DIM', '01.1.7/01.1.8'], 'A-GRID': ['GRID', '01.1.5'],
+    'A-GLAZ-OVHD': ['HIDDEN', '02.1.3'], 'A-DOOR-OVHD': ['HIDDEN', '02.1.3'], 'A-FLOR-STRS-OVHD': ['HIDDEN', '02.1.3'], 'A-ANNO-DIMS': ['DIM', '01.1.7/01.1.8'], 'A-GRID': ['GRID', '01.1.5'],
     'A-GRID-IDEN': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-LEVL': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-TTLB': ['SYMBOL', '§5 graphical symbols'], 'A-ANNO-NOTE': ['SEEN', '01.1.9'],
     'A-WALL-PATT': ['HATCH', '01.1.2'], 'SHEET-FRAME': ['FRAME', 'ISO 5457 §4.2'], 'SHEET-TTLB': ['TB', 'narrow (ISO 7200 states none)'], 'SHEET-TTLB-YELLOW': ['TB', 'narrow (ISO 7200 states none)'] };
   function widthOf(cls, group) { const g = LINE_GROUPS[group] || LINE_GROUPS[0.5]; return cls === 'CUT' ? g[1] : cls === 'SYMBOL' ? g[3] : cls === 'FRAME' ? 0.7 : g[0]; }

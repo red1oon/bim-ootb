@@ -58,8 +58,14 @@
         if (key === 'LEVEL' || key === 'ROOF' || key === 'PITCH') { var n = Number(val); if (!isFinite(n)) { errors.push(err('MARK:malformed', '@' + key + ' not a number: ' + val, { handle: m.handle })); return; } val = n; }   // ROOF: BASIC_SHAPES_SPEC §5.3
         if (key === 'STAIR') {   // lane spec L43: @STAIR=<risers>,<rise mm>,<going mm>
           var sv = val.split(',').map(function (q) { return q.trim(); }), sn = sv.map(Number);
-          if (sv.length !== 3 || sn.some(function (q) { return !isFinite(q); }) || !(Number.isInteger(sn[0]) && sn[0] >= 2) || !(sn[1] > 0) || !(sn[2] > 0)) { errors.push(err('MARK:malformed', '@STAIR needs <risers (integer >= 2)>,<rise mm>,<going mm>: ' + val, { handle: m.handle })); return; }
-          val = { risers: sn[0], rise_mm: sn[1], going_mm: sn[2] };
+          if ((sv.length !== 3 && sv.length !== 5) || sv.some(function (q) { return q === ''; }) || sn.some(function (q) { return !isFinite(q); }) || !(Number.isInteger(sn[0]) && sn[0] >= 2) || !(sn[1] > 0) || !(sn[2] > 0) || (sv.length === 5 && !(sn[4] > sn[3]))) { errors.push(err('MARK:malformed', '@STAIR needs <risers (integer >= 2)>,<rise mm>,<going mm>[,<flight base m>,<flight top m>]: ' + val, { handle: m.handle })); return; }
+          val = { risers: sn[0], rise_mm: sn[1], going_mm: sn[2] }; if (sv.length === 5) { val.z0 = sn[3]; val.z1 = sn[4]; }   // SPEC_SHEETS §10.14: the flight's own z range (absolute, as @BODYZ)
+          // SPEC_SHEETS §10.14 (G1): every @STAIR is also listed WITH its position (desc.stairs); two at one point with different values conflict. One mark on the
+          // sheet = desc.stair as before (§L43); marks at different points = one flight each (desc.stair unset in finish below: there is no single stair).
+          d.stairs = d.stairs || []; var sAt = d.stairs.find(function (q) { return q.x === m.x && q.y === m.y; });
+          if (sAt && (sAt.risers !== val.risers || sAt.rise_mm !== val.rise_mm || sAt.going_mm !== val.going_mm || sAt.z0 !== val.z0 || sAt.z1 !== val.z1)) { errors.push(err('MARK:conflict', '@STAIR at (' + m.x + ',' + m.y + ') has two values', { handle: m.handle })); return; }
+          if (!sAt) d.stairs.push(Object.assign({}, val, { x: m.x, y: m.y, by: by }));
+          if ('stair' in d) return;
         }
         if (key === 'GABLEWINDOW') {   // lane spec L50: @GABLEWINDOW=default | <width m>,<height m>,<top below ridge m>
           if (val.trim().toLowerCase() === 'default') val = { dflt: true };
@@ -243,6 +249,7 @@
     d.walltop.sort(function (p, q) { return p.level - q.level; });
     d.walltop_walls.sort(function (p, q) { return parseInt(p.wall, 16) - parseInt(q.wall, 16); });
     if (d.layers) d.layers.sort(function (p, q) { return p.layer < q.layer ? -1 : p.layer > q.layer ? 1 : 0; });   // present only when the sheet states @LAYER
+    if (d.stairs && d.stairs.length > 1) { delete d.stair; delete d.by.STAIR; d.stairs.sort(function (p, q) { return p.x - q.x || p.y - q.y; }); }   // §10.14: no single stair
     return { desc: d, errors: errors };
   }
 

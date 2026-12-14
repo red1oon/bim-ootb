@@ -4,7 +4,9 @@
 // Implementing DXF2BIM_MODELLER_LANE.md §L43 — Witness: W-L43 (modeller/tests/witness_dxf_stair.js), scan set S5 (witness_dxf_scan_set.js)
 // build(entities, K, stair, z0, z1, opts) -> { body: {vertices, faces} | null, treads, gaps, info }
 //   entities: the plan's DXF entities (only layer A-FLOR-STRS is read); K: sheet units -> m; stair: {risers, rise_mm, going_mm} (the @STAIR mark);
-//   z0 / z1: this storey's level and the next one's (m); opts.polygonClipping (node: require, page: window.polygonClipping), opts.sagitta (m).
+//   z0 / z1: this storey's level and the next one's (m); opts.polygonClipping (node: require, page: window.polygonClipping), opts.sagitta (m);
+//   opts.fill (SPEC_SHEETS §10.14): the first and last treads reach the walk line's ends (a positioned flight's walk line spans its footprint);
+//   opts.top (m, with fill): the flight's stated top; above its last tread it is the top riser, built in the walk line's end margin (from the last tread's top).
 // Pure: no DOM, no THREE. Treads are cut from (outline - holes) between the walk line's normals, one going apart, the run centred on the line.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./polygon-clipping.js'));
@@ -83,9 +85,12 @@
     if (Lw + 1e-6 < need) { gaps.push({ code: 'GAP:stair_walk_short', walk_m: r6(Lw), need_m: r6(need), reason: 'the walk line is shorter than (risers - 1) x going' }); return { body: null, treads: 0, gaps: gaps }; }
     var s0 = (Lw - need) / 2, rise = (z1 - z0) / n, D = Math.hypot(outer.r.reduce(function (m, p) { return Math.max(m, p[0]); }, -1e9) - outer.r.reduce(function (m, p) { return Math.min(m, p[0]); }, 1e9),
       outer.r.reduce(function (m, p) { return Math.max(m, p[1]); }, -1e9) - outer.r.reduce(function (m, p) { return Math.min(m, p[1]); }, 1e9)) * 2;
-    var V = [], F = [], treads = [];
-    for (var k = 0; k < n - 1; k++) {
-      var sa = s0 + k * g, sb = sa + g, pts = [at(W, cum, sa)];
+    var V = [], F = [], treads = [], topRiser = !!(opts.fill && typeof opts.top === 'number' && opts.top > z0 + (n - 1) * rise + 1e-6 && Lw - (s0 + need) > 1e-6);   // §10.14: the flight's stated top above its last tread = its top riser, in the walk line's end margin
+    for (var k = 0; k < n - 1 + (topRiser ? 1 : 0); k++) {
+      var isRiser = topRiser && k === n - 1;
+      var sa = s0 + k * g, sb = isRiser ? Lw : sa + g;
+      if (opts.fill) { if (k === 0) sa = 0; if (k === n - 2 && !topRiser) sb = Lw; }   // SPEC_SHEETS §10.14: a positioned flight's walk line runs edge to edge of its footprint; the end treads reach it
+      var pts = [at(W, cum, sa)];
       for (var j = 1; j < W.length - 1; j++) if (cum[j] > sa + 1e-9 && cum[j] < sb - 1e-9) pts.push({ x: W[j].x, y: W[j].y, tx: 0, ty: 0, rho: W[j].rho, c: W[j].c, mid: true });
       pts.push(at(W, cum, sb));
       // the cut polygon: each station's normal, out to D on the convex side, on the concave side of a turn no further than its centre
@@ -102,12 +107,12 @@
       var mid = at(W, cum, (sa + sb) / 2), piece = null;
       (inter || []).forEach(function (poly) { if (!piece && inRing([mid.x, mid.y], poly[0]) && !poly.slice(1).some(function (h) { return inRing([mid.x, mid.y], h); })) piece = poly; });
       if (!piece) { gaps.push({ code: 'GAP:stair_tread_empty', tread: k + 1, reason: 'the cut between stations ' + r6(sa) + '..' + r6(sb) + ' m holds no region at the walk line' }); return { body: null, treads: 0, gaps: gaps }; }
-      var ring = piece[0].slice(0, -1), zt = z0 + (k + 1) * rise, pm = prism(ring, zt - rise, zt);
+      var ring = piece[0].slice(0, -1), zt = isRiser ? opts.top : z0 + (k + 1) * rise, pm = prism(ring, isRiser ? z0 + (n - 1) * rise : zt - rise, zt);
       if (!pm) { gaps.push({ code: 'GAP:stair_tread_empty', tread: k + 1, reason: 'the tread piece makes no body' }); return { body: null, treads: 0, gaps: gaps }; }
       var o = V.length; pm.vertices.forEach(function (v) { V.push(v); }); pm.faces.forEach(function (f) { F.push([f[0] + o, f[1] + o, f[2] + o]); });
-      treads.push({ k: k + 1, area: r6(Math.abs(ringArea(ring))), top: r6(zt), holes: piece.length - 1 });
+      treads.push(Object.assign({ k: k + 1, area: r6(Math.abs(ringArea(ring))), top: r6(zt), holes: piece.length - 1 }, isRiser ? { riser: true } : {}));
     }
-    return { body: { vertices: V, faces: F }, treads: treads.length, tread_list: treads, gaps: gaps,
+    return { body: { vertices: V, faces: F }, treads: treads.filter(function (t) { return !t.riser; }).length, top_riser: topRiser, tread_list: treads, gaps: gaps,
       info: { risers: n, rise_label_mm: stair.rise_mm, rise_model_mm: r6(rise * 1000), going_mm: stair.going_mm, walk_m: r6(Lw), start_m: r6(s0), outline_handle: outer.h, holes: holes.length, turns: W.some(function (p) { return isFinite(p.rho); }) } };
   }
   // §L44 the stair's drawn outline (the largest closed ring on A-FLOR-STRS), metres; null without one. One owner: the stairwell uses it.

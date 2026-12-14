@@ -534,3 +534,46 @@ ONE flight per plan from a SINGLE `@STAIR` (the largest closed ring = outline, e
 - Reader: the ONE opening path (`DXF_OPENING`, dxf2mesh cut) takes a host-kind parameter `roof`: the roof body is cut and the window body placed;
   no second opener.
 - Witness: windows row matches the two skylights (centre, width, sill, head); RED on main.
+
+### §10.14 SPEC G1 as built (2026-12-14, refines §10.13 with what the Duplex mesh measures)
+Measured first (Duplex, both flights `IfcStairFlight`, mesh z 0.000..3.050, Level 2 at 3.100): the up-facing faces come in PAIRS per step: a tread
+(250 mm deep) and, 50 mm under its nosing, the 12.5 mm top of the riser board (`z 0.144` under the tread at `0.194`, …); the highest up-face (z 3.050,
+12.5 mm deep) is the top riser board's top, 50 mm under Level 2 (its floor finish). The model's own Revit pset says 16 risers × 193.75 mm, going 250
+(native, not cited; the mesh rule below gives the same numbers, which is the check). §10.13's "rise = its z span / risers" would give 190.625: not used.
+- **§STAIR_FLIGHT (writer, std2d.js AND std2d.py, the same line):** per IfcStair / IfcStairFlight whose mesh base lies on the plan's storey (storey
+  elev − 2 mm ≤ z0 < the next storey's elev). Steps = the up-facing faces grouped by height (mm); a step is SEEN when its area centroid lies in no
+  up-face of a higher step (the riser tops under each tread are hidden; plan rule: what is seen from above). rise = the median spacing of consecutive
+  seen heights; risers = round(flight z span / rise); going = the median plan distance between consecutive seen-step centroids. Footprint = the union
+  of the up-face projections (its outer ring); walk line = the seen-step centroids, collinear vertices dropped, both ends extended along the line to
+  the footprint's edge. Both on `A-FLOR-STRS-OVHD` (DASHED; sheet_compose HIDDEN 02.1.3; dxf2shell_config STD plan ignore). Log:
+  `§STAIR_FLIGHT guid= storey= risers= rise_mm= going_mm= seen= box=(x0,y0)-(x1,y1) walk_m=`. Duplex: 16 / 193.75 / 250, seen 16, walk 3.773 m.
+- **Mark (std2d_marks.js):** one `@STAIR=<risers>,<rise mm>,<going mm>,<flight base m>,<flight top m>` per §STAIR_FLIGHT AT the walk line's start
+  point (FROM_SOURCE_MODEL; the z range absolute, as `@BODYZ`). Measured before adding the z range: with the 3-value mark the reader's flight ends at its
+  last tread (n−1 risers × rise = 2.906 on Duplex) while the original's mesh top is its top riser board (3.050), and on Clinic the flights that start
+  on the half landing (z 2.059) were built from the storey level: the flight's own z range is a model fact the plan alone does not carry.
+- **dxf2marks.js:** `@STAIR` takes 3 values (§L43) or 5 (+ the flight's base and top, top > base). It stays SINGLE-valued for `desc.stair` when one
+  mark is on the sheet (§L43 unchanged); every mark is also listed with its position in `desc.stairs`; two marks at one point with different values
+  = `MARK:conflict`; marks at different points no longer conflict and `desc.stair` is then unset (there is no single stair).
+- **Reader (dxf2bim_import.js §L43):** a plan with positioned marks (`desc.stairs`) that draws `A-FLOR-STRS-OVHD` builds ONE IfcStairFlight per mark
+  from its own subset: the OVHD ring holding the mark (on its edge counts: the walk line starts on the footprint's edge) + the OVHD open polyline
+  starting within the plan tolerance (6.25 mm) of the mark, relayered to `A-FLOR-STRS` for `Dxf2Stair.build` (one builder). The flight rises from
+  the mark's base by risers × the marked rise (no z range on the mark: this storey to the next, as §L43). `opts.fill`: the walk line runs edge to edge
+  of the footprint (the writer's rule), so the first tread reaches the walk line's start; `opts.top` (the marked top): when it lies above the last
+  tread, the walk line's end margin is the top riser, built from the last tread's top up to it (Duplex: the 11 mm strip past the last tread, 2.906
+  → 3.050, the original's own top riser board); otherwise the last tread reaches the end. The §L44 stairwell is not taken from a positioned plan
+  (the writer's slab edge, §D70.1, already draws the slab's openings). Log `§DXF-STAIR … mark=(x,y) z=… top_riser=…` per flight.
+- **Witness row per flight:** plan box (each side ≤ 6.25 mm) and z range (base and top ≤ 12.5 mm) vs the original flight, one to one, nearest
+  centre (`§RT_STAIR` per flight). Tread heights are not compared (the drawing states risers × rise; Clinic's upper flights take their treads from
+  the flight's base, which on a landing is the riser board's foot: named here, not witnessed).
+
+### §10.15 RESULT G1 stairs (2026-12-14)
+W-ROUNDTRIP-CLOSED, main `ee3f170e7` → branch: **RT Duplex stairs FAIL 0/2 (re-imported 0) → PASS 2/2** (`§RT_STAIR` plan_box_dev 0.000, base 0.000 vs
+0.000, top 3.050 vs 3.050, both flights); **RT Clinic stairs FAIL 0/6 → PASS 6/6** (dev 0.000: the 3 lower flights z 0..2.059, the 3 upper 2.059..4.520).
+`§RESULT judged=18 fails=6 → 4` (Duplex windows = G4; Clinic walls / doors / slabs = G8). Every other Duplex row unchanged; second lap PASS (735
+unchanged, the moved wall 10.00 mm), lap-2 grid PASS. Writer: `§STAIR_FLIGHT … risers=16 rise_mm=193.75 going_mm=250.00 seen=16 box=(467.00,-9747.50)-
+(1381.40,-5975.10) … walk_m=3.772 z=0.000..3.050` (= the model's own Revit pset 16 × 193.75 / 250). Reader: `§DXF-STAIR … z=0..3.05 treads=15
+top_riser=true`.
+Kept green: W-SHEET-GRADE 20/20 (G6 READERS layers 34 → 35, entities +4: the two footprints and walk lines); W-L5-ROUNDTRIP 7/0; W-L43
+(`witness_dxf_stair.js`) all PASS as on main; W-F7 stairs (`witness_dxf_stairs.js`) S2–S5 PASS as on main; scan set S1 PASS (S2/S3 SKIP, private);
+browser W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-STD2D-SET (BIMCompiler, DXARC.db, bim-ootb's std2d.js against std2d.py):
+the difference list equals main's at 1:100 and at 1:50 (`§STAIR_FLIGHT` JS = Python line for line; no layer difference for `A-FLOR-STRS-OVHD`).
