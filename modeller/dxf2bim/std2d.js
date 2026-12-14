@@ -67,6 +67,7 @@
     const fills = q('SELECT opening_guid o, host_guid h, filling_guid f FROM rel_fills_host');
     const hosts = {}, openingOf = {};
     fills.filter(r => r.f).sort((a, b) => (a.f < b.f ? -1 : 1)).forEach(r => { hosts[r.f] = r.h; if (r.o) openingOf[r.f] = r.o; });
+    const voidHost = {}; fills.filter(r => r.o && !r.f && r.h).forEach(r => { voidHost[r.o] = r.h; });   // SPEC_SHEETS §10.24: an empty opening's host (no filling)
     const bbox = new Set(q('SELECT guid FROM element_world_bbox').map(r => r.guid));
     const wallGuids = new Set(q("SELECT guid FROM elements_meta WHERE ifc_class IN ('IfcWall','IfcWallStandardCase')").map(r => r.guid));
     const voided = new Set(fills.filter(r => r.h && !bbox.has(r.h) && wallGuids.has(r.h)).map(r => r.h));   // §L1.7 V1
@@ -132,7 +133,7 @@
     if (dop) { dop.forEach(r => { doorOps[r.guid] = { op: r.op, source: r.source, x: r.x ? JSON.parse(r.x) : null, y: r.y ? JSON.parse(r.y) : null, z: r.z ? JSON.parse(r.z) : null, w: r.w, h: r.h }; }); log.add(`§DOOR_OPS table=door_operation db=model rows=${dop.length}`); }
     else log.add('§DOOR_OPS none (no door_operation table): every door keeps GAP:door_hinge');
     const byGuid = {}; els.forEach(e => { byGuid[e.guid] = e; }); curtains.forEach(c => { byGuid[c.guid] = c; });
-    return { rules: { l117: promote('l117'), l118: promote('l118'), l119: promote('l119'), l121: promote('l121') }, els, walls, storeys, foundation: fnd, grid_storey: gridStorey, roofs, roof_top: roofTop, hosts, opening_of: openingOf, psets, voided_hosts: voided, curtains, by_guid: byGuid, door_ops: doorOps };
+    return { rules: { l117: promote('l117'), l118: promote('l118'), l119: promote('l119'), l121: promote('l121') }, els, walls, storeys, foundation: fnd, grid_storey: gridStorey, roofs, roof_top: roofTop, hosts, opening_of: openingOf, void_host: voidHost, psets, voided_hosts: voided, curtains, by_guid: byGuid, door_ops: doorOps };
   }
 
   // ───────────────────────── geometry helpers ─────────────────────────
@@ -1024,6 +1025,17 @@
         flights.push(e);
       });
       stairLandings(doc, model, flights, storey, log); }
+    { const wallG = new Set(model.walls.map(w => w.guid)), vh = model.void_host || {};   // §OPENING_EMPTY (SPEC_SHEETS §10.24, G8.4; std2d.py writes the same line): an opening with no filling in a wall, crossed by the cut
+      const wallPolys = []; cut.filter(c => WALLS.indexOf(c.cls) >= 0).map(c => c.guid).concat(Object.keys(curt).sort()).forEach(g => (polys[g] || []).forEach(pts => wallPolys.push([g, pts])));   // walls + curtain bands (A-WALL-CURT)
+      const drawnAt = (px, py) => {   // SPEC_SHEETS §10.34: the wall contour the plan draws through a point (even-odd), else null
+        for (const [g, pts] of wallPolys) { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } if (ins) return g; }
+        return null; };
+      model.els.filter(e => e.cls === 'IfcOpeningElement' && wallG.has(vh[e.guid]) && e.z0 < cutZ && cutZ < e.z1).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+        const cx = (mm(e.x0) + mm(e.x1)) / 2, cy = (mm(e.y0) + mm(e.y1)) / 2, through = drawnAt(cx, cy);
+        if (through !== null) { log.add(`§OPENING_EMPTY_CLOSED guid=${e.guid} storey='${storey.name}' at=(${fx(cx, 2)},${fx(cy, 2)}) wall=${through}`); return; }   // §10.34: the plan draws a wall through it (no gap): not marked
+        const hw = model.by_guid[vh[e.guid]], ax = (e.x1 - e.x0) >= (e.y1 - e.y0) ? 'x' : 'y';   // §10.34: a gap IN the host's run has a host jamb on both sides (host beyond the opening by > 2 mm at each end)
+        if (!hw || !(hw[ax + '0'] < e[ax + '0'] - 0.002 && hw[ax + '1'] > e[ax + '1'] + 0.002)) { log.add(`§OPENING_EMPTY_END guid=${e.guid} storey='${storey.name}' host=${vh[e.guid]} (the opening reaches its host's end: no host jamb on one side)`); return; }
+        log.add(`§OPENING_EMPTY guid=${e.guid} storey='${storey.name}' box=(${fx(mm(e.x0), 2)},${fx(mm(e.y0), 2)})-(${fx(mm(e.x1), 2)},${fx(mm(e.y1), 2)}) width=${fx(Math.max(e.x1 - e.x0, e.y1 - e.y0), 3)} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`); }); }
     // §D70.1 the slab edge: the floor outline with its real openings (no plank joints), from the slabs at this level; the columns and walls this plan draws fill the holes they stand in
     const se = slabEdge(model, storey, [].concat(...cut.filter(c => WALLS.indexOf(c.cls) >= 0 || c.cls === 'IfcColumn').map(c => (polys[c.guid] || []).map(pl => closeRing(pl.map(q => [q[0] / 1000, q[1] / 1000]))))), log);
     if (se) se.pieces.forEach((p, i) => { const L = se.levels[i], lv = { elevation: mm(L.top), thickness: mm(L.thick) };   // §D75 the piece's own top level and thickness (DXF groups 38 / 39)

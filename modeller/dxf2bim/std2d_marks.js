@@ -62,13 +62,19 @@
           const lv = Number(m[4]) + ',' + Number(m[5]);
           marks.push({ text: '@LANDING=' + lv, x: Number(at[1]), y: Number(at[2]) }); say('  LANDING=' + lv + ' at (' + at[1] + ',' + at[2] + ')  [FROM_SOURCE_MODEL: the slab ' + m[1] + ', §STAIR_LANDING]');
         });
+        R.log.forEach(l => {   // §OPENING_EMPTY (SPEC_SHEETS §10.24, G8.4): one positioned @VOID per empty opening the plan cuts, at its box centre, FROM the model
+          const m = /^§OPENING_EMPTY guid=(\S+) storey='([^']*)' box=\(([-\d.]+),([-\d.]+)\)-\(([-\d.]+),([-\d.]+)\) width=([\d.]+) z=([-\d.]+)\.\.([-\d.]+)/.exec(l); if (!m || m[2] !== st.name) return;
+          const x = Number(((Number(m[3]) + Number(m[5])) / 2).toFixed(2)), y = Number(((Number(m[4]) + Number(m[6])) / 2).toFixed(2)), v = Number(m[7]) + ',' + Number(m[8]) + ',' + Number(m[9]);
+          marks.push({ text: '@VOID=' + v, x, y }); say('  VOID=' + v + ' at (' + x + ',' + y + ')  [FROM_SOURCE_MODEL: the opening ' + m[1] + ', §OPENING_EMPTY]');
+        });
         if (st.foundation) {   // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the footings' depth, FROM the model; one range per sheet (@BODYZ is one per kind), else said and not marked
           const ft = M.els.filter(e => e.cls === 'IfcFooting' && e.storey === st.name), z0s = Array.from(new Set(ft.map(e => r3(e.z0)))), z1s = Array.from(new Set(ft.map(e => r3(e.z1))));
           if (ft.length && z0s.length === 1 && z1s.length === 1) { marks.push({ text: '@BODYZ=footing,' + z0s[0] + ',' + z1s[0] }); say('  BODYZ=footing,' + z0s[0] + ',' + z1s[0] + '  [FROM_SOURCE_MODEL: ' + ft.length + ' footings]'); }
           else if (ft.length) say('  §MARK_GAP footings at ' + z0s.length + ' bottoms / ' + z1s.length + ' tops: one @BODYZ per sheet cannot state them, not marked');
         }
         planWallMin(txt, marks, deps, say);
-        planWallTop(M, st, lv3, txt, marks, deps, say);
+        const pc = R.log.map(l => /^§PLAN_CUT view=(\S+) cut_z=([-\d.]+)/.exec(l)).find(m => m && m[1] === view);   // SPEC_SHEETS §10.31: the plan's own cut plane
+        planWallTop(M, st, lv3, txt, marks, deps, say, pc ? Number(pc[2]) : r3(st.elev + 1.2));
         planDoors(M, st, marks, say, txt, deps);
         if (opts.windowSchedule !== false) planWindows(M, st, marks, say, R.log);   // §F8 D24 (opts.windowSchedule=false: test hook, W-WIN-SCHED S4)
         grid.x.forEach(g => { marks.push({ text: '@GRIDX=' + g[0], x: mm3(g[1]), y: 0 }); });
@@ -108,7 +114,7 @@
     marks.push({ text: '@WALLMIN=' + t }); say('  WALLMIN=' + t + '  [FROM_SOURCE_MODEL: thinnest drawn wall piece >= 10 mm; ' + ts.length + ' piece(s) below the ' + cfg0.wall.min_thickness + ' m default]');
   }
   // L2.5 W1 + L2.6 A: wall tops from the model, per wall where the storey rule does not hold
-  function planWallTop(M, st, lv3, txt, marks, deps, say) {
+  function planWallTop(M, st, lv3, txt, marks, deps, say, planCut) {
     const sw = M.walls.filter(w => w.storey === st.name);
     if (!sw.length) return;
     const W = sw.map(w => ({ id: w.guid, a: r6(w.x0), b: r6(w.y0), c: r6(w.x1), d: r6(w.y1), z0: r6(w.z0), top: r6(w.z1) })).sort((p, q) => (p.id < q.id ? -1 : 1));
@@ -118,11 +124,15 @@
     const wm = marks.find(m => /^@WALLMIN=/.test(m.text)), cfgEff = wm ? Object.assign({}, deps.SHC.CFG, { wall: Object.assign({}, deps.SHC.CFG.wall, { min_thickness: Number(wm.text.slice(9)) }) }) : deps.SHC.CFG;   // the plan is read with its own @WALLMIN
     const pieces = deps.B.run(txt, deps.SHC.STD.MAP_PLAN, cfgEff, { DxfParser: deps.DxfParser, hashHex: deps.hashHex, library: [] }).ops.filter(o => o.op_type === 'DXF_WALL' && o.params.rect);
     const inW = (r, w) => r[0] >= w.a - 0.002 && r[1] >= w.b - 0.002 && r[2] <= w.c + 0.002 && r[3] <= w.d + 0.002;
-    const res = [];
+    const res = [], cutW = M.walls.filter(c => c.z0 < planCut && planCut < c.z1);
     W.filter(w => !ext(w)).forEach(w => {
       const above = SL.filter(q => q.z0 > lv3 + ELEV_TOL && Math.min(q.c, w.c) - Math.max(q.a, w.a) > 1e-9 && Math.min(q.d, w.d) - Math.max(q.b, w.b) > 1e-9);
       const u = above.length ? Math.min(...above.map(q => q.z0)) : null, c = u !== null && Math.abs(w.top - u) <= ELEV_TOL;
-      const hs = Array.from(new Set(pieces.filter(o => inW(o.params.rect, w)).map(o => o.params.handle)));
+      // SPEC_SHEETS §10.31: a wall the plan's cut plane does not cross is not drawn on it (std2d §L1.5 P1), so it owns no drawn piece; a wall standing above the
+      // cut over a cut partition (the Clinic's 2j55…HL7, z 6.761..9.176, over 3MOO…N7 z 4.57..6.642) made the partition's piece "match walls with different tops"
+      // unless it stands ON a wall the cut crosses that holds the same piece (z0 = that wall's top: one wall split in height, the piece is the stack; JKR2 85.8 / 87.8)
+      const onStack = o => cutW.some(c => Math.abs(c.z1 - w.z0) <= ELEV_TOL && inW(o.params.rect, { a: c.x0, b: c.y0, c: c.x1, d: c.y1 }));
+      const hs = Array.from(new Set(pieces.filter(o => inW(o.params.rect, w) && ((w.z0 < planCut && planCut < w.top) || onStack(o))).map(o => o.params.handle)));
       res.push({ w, c, hs });
     });
     const onPlan = res.filter(x => x.hs.length);
@@ -142,7 +152,7 @@
     });
     // §3d F6 D7: the plan also DRAWS the walls the cut plane crosses that carry another storey label (CUT_OFFSET 1.2 m as in std2d.js); a drawn piece no labelled wall of this storey covers states the top (and base) of the unique such wall, FROM the model; a piece already covered, or matching walls with different tops, is left exactly as before
     const cutZ = st.elev + 1.2, own = new Set(sw.map(w => w.guid)), covered = new Set(); res.forEach(x => x.hs.forEach(h => covered.add(h)));
-    pieces.forEach(o => { if (W.some(w => inW(o.params.rect, w))) covered.add(o.params.handle); });
+    pieces.forEach(o => { if (W.some(w => (w.z0 < planCut && planCut < w.top) && inW(o.params.rect, w))) covered.add(o.params.handle); });   // §10.31: only a wall the cut draws covers a piece
     const X = M.walls.filter(w => !own.has(w.guid) && w.z0 < cutZ && cutZ < w.z1).map(w => ({ a: r6(w.x0), b: r6(w.y0), c: r6(w.x1), d: r6(w.y1), z0: r6(w.z0), top: r6(w.z1) }));
     const EX = X.concat(W).reduce((e, w) => [Math.min(e[0], w.a), Math.min(e[1], w.b), Math.max(e[2], w.c), Math.max(e[3], w.d)], [Infinity, Infinity, -Infinity, -Infinity]), extX = w => Math.abs(w.a - EX[0]) <= EXT_FACE_TOL || Math.abs(w.b - EX[1]) <= EXT_FACE_TOL || Math.abs(w.c - EX[2]) <= EXT_FACE_TOL || Math.abs(w.d - EX[3]) <= EXT_FACE_TOL;
     const perX = {};
