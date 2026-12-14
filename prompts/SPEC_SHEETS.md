@@ -981,3 +981,28 @@ row and every Duplex row PASS. Modeller sw v437 live. Residuals, each with its m
   one). Next: the plan writer's outline of a non-rectangular wall vs the reader's rect piece (a reader rule, the `polygon_footprint` path).
 - **Walls, not probed (2):** `0ayGa9…xNk` (Roof - Main parapet, gap 7.916 m; only `§COLLINEAR_DROP` names it) and `3LbNSB…BEp` (gap 1.000 m; its empty opening
   `3eM8…sfL` is marked). Piece `500` (no original wall): §10.32.
+
+## §11 Sheet polish (2026-12-14, carry list of BIMCompiler MODELLER_MASTER "▶ STATE 2026-12-14": items 11.1-11.6, one PR each)
+
+### §11.2 SPEC — the SLAB EDGE note widens every plan view (the 4-view witness sheet needs A0)
+**Measured on main `e79e51f5b`** (Duplex set; a text's extent as the composer counts it, 0.8 x height per character): the plan's drawing (every
+entity but text) is 258.0 mm wide at 1:50 and 170.0 mm at 1:100; the one-line note `SLAB EDGE (A-FLOR-OTLN): JOINTS UNDER 50 MM CLOSED, …` (153
+characters, 2 mm text, 248.9 mm printed in Liberation Sans) starts at the building's left face E[0] (41 mm in from the drawing's left) and runs
+27.8 mm (1:50) / 115.8 mm (1:100) past the drawing's right edge, on FLOOR_LEVEL_1 and FLOOR_LEVEL_2. The composer counts the text's extent (§10.3),
+so each plan view's box is that much wider and the witness sheet (plans 1:50, FRONT + SECTION 1:100) needs **A0** (`§SHEET paper=A0 by=auto`).
+**Why it sits outside:** the note is written as ONE TEXT entity whatever the plan's width (std2d.js, the `§D70.1` note after `planRooms`). The other
+texts past the drawing are the level labels of the elevations / section (A-ANNO-LEVL, written to the right of their datum line by design): not touched.
+**Rule (std2d.js only: the note is JS-only, it is on W-STD2D-SET's difference list as "one A-ANNO-NOTE per plan", §0):** the note's words are wrapped
+into lines no wider than the plan's own drawing right of E[0] — from E[0] to the right grid bubbles' outer edge (`max(E[1], grid x) + (BUBBLE_C +
+BUBBLE_R) x scale`) — each line's width estimated as R7 estimates a value (characters x 0.9 x TXT_NOTE; Liberation Sans averages 0.813 on this note,
+the composer 0.8, so a line the writer passes prints inside the drawing). The first line stays where the note is today; the next ones go down at
+the pitch this writer already uses for its two-line room labels (1.4 x TXT_NOTE, `planRooms`). A STATED METHOD (no cited standard fixes a general
+note's line length). No writer § line of its own (a new JS-only family would grow W-STD2D-SET's list, §0): the witness's `§N1` lines print every
+note line's extent against its view's drawing.
+W-STD2D-SET: the same difference families; the JS-only `TEXT:A-ANNO-NOTE` count of a plan becomes its line count (no new layer, no new family).
+**Witness (W-SHEET-GRADE arm `N1 NOTE-FIT`, issue: a general note widens its view, so the sheet needs a larger paper than its drawings):** on the
+witness sheet every A-ANNO-NOTE text's printed box (PDFKit width, as O1) lies inside the x-range of its own view's non-text items, and every plan
+view's box is its drawing + 2 x PAD wide (the note adds nothing). The 4-view sheet's **size class is asserted as measured after the fix, with its
+cause**: the auto paper and, for the next size down, the column the auto fit leaves right of the two 1:50 plans against the view that must go there
+(`§N1_SIZE`). INCONCLUSIVE when no view carries a note. Main: RED (note overrun 31.9 mm right of each 1:50 plan, printed width). Regressions:
+W-SHEET-GRADE all arms, W-E2E-SHEET, W-E2E-SHEET-REGEN, W-E2E-DXF-EXPORT, W-L5-ROUNDTRIP, W-ROUNDTRIP-CLOSED, W-STD2D-SET as above.

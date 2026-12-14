@@ -637,6 +637,14 @@
     }
   }
   const tag = guid => ({ guid });
+  // SPEC_SHEETS §11.2: a general note wrapped at word boundaries into lines no wider than `room` (model mm; a line's width estimated as R7 estimates a value:
+  // characters x 0.9 x TXT_NOTE); the first line where the note always stood, the next ones down at the room labels' pitch (1.4 x TXT_NOTE). STATED METHOD.
+  function noteLines(doc, s, at, room) {
+    const per = Math.max(1, Math.floor(room / (0.9 * TXT_NOTE * SCALE))), lines = [];
+    String(s).split(' ').forEach(w => { const l = lines[lines.length - 1]; if (l !== undefined && (l + ' ' + w).length <= per) lines[lines.length - 1] = l + ' ' + w; else lines.push(w); });
+    lines.forEach((l, i) => doc.text('A-ANNO-NOTE', l, [at[0], at[1] - i * 1.4 * TXT_NOTE * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' }));
+    return lines.length;   // no § line of its own: a new JS-only log family would grow W-STD2D-SET's difference list (§0); W-SHEET-GRADE §N1 prints every line's extent
+  }
 
   // §L1.14 C1: per curtain wall the union of its parts' sections at the cut plane is ONE band when thin (<= CURTAIN_MAX_THICK) and at least twice as long; else GAP:curtainwall_not_a_run.
   // Cached per cut plane (the log is written once, by the first call).
@@ -1125,7 +1133,7 @@
     northMark(doc, model.north, E, log); if (model.scaleBar === true) scaleBarMark(doc, E);
     planRooms(doc, model, storey, E, log);   // §F7 D22
     if (se && se.pieces.length) { const o = Object.assign({}, SLAB_EDGE, model.slabEdge || {});   // §D70.1 the drafted edge states its two values on the sheet (a general note), as the yellow doors do
-      doc.text('A-ANNO-NOTE', `SLAB EDGE (A-FLOR-OTLN): JOINTS UNDER ${fx(o.joint_close * 1000, 0)} MM CLOSED, OPENINGS UNDER ${fx(o.void_min_area, 4)} M2 AND HOLES A COLUMN OR WALL FILLS NOT SHOWN (DEFAULTS, element_defaults.json)`, [E[0], E[2] - (BUBBLE_C + 32) * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' }); }
+      noteLines(doc, `SLAB EDGE (A-FLOR-OTLN): JOINTS UNDER ${fx(o.joint_close * 1000, 0)} MM CLOSED, OPENINGS UNDER ${fx(o.void_min_area, 4)} M2 AND HOLES A COLUMN OR WALL FILLS NOT SHOWN (DEFAULTS, element_defaults.json)`, [E[0], E[2] - (BUBBLE_C + 32) * SCALE], Math.max(E[1], ...grid.x.map(g => mm(g[1]))) + (BUBBLE_C + BUBBLE_R) * SCALE - E[0]); }
     if (dflt.length) {   // §F7 D18: the yellow band states itself on the sheet (the basis), and the set carries @DEFAULT=door.operation_standard (marks)
       const sd = doorStandard(model); model.doorDefaults = (model.doorDefaults || []).concat(dflt);
       doc.text('A-ANNO-NOTE', `YELLOW = DEFAULT: ${dflt.length} DOOR(S) THE MODEL GIVES NO OPERATION FOR, DRAWN FROM THIS BUILDING'S STANDARD (${sd.left} LEFT / ${sd.right} RIGHT OF ${sd.n} STATED; SINGLE LEAVES ${fx(sd.minW * 1000, 0)}-${fx(sd.maxW * 1000, 0)} MM)`, [E[0], E[2] - (BUBBLE_C + 20) * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' });
