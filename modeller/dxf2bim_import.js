@@ -741,8 +741,18 @@
       var sd = st.sh.desc && st.sh.desc.stair; st.stairGaps = [];
       if (positioned(st)) {   // SPEC_SHEETS §10.14 (G1): one flight per positioned @STAIR, each from its own subset of A-FLOR-STRS-OVHD (the ring holding the mark + the walk line starting at it)
         var k_ = st.sh.factor, ov = (st.sh.dxf.entities || []).filter(function (e) { return e.layer === OVHD_STRS && (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.vertices && e.vertices.length >= 2; }), up_ = ST[si + 1];
+        // SPEC_SHEETS §10.22 (G8.3): each @LANDING = the smallest closed OVHD ring holding it strictly -> one IfcSlab, z from the mark; such a ring is never a flight's
+        // (an upper flight's mark stands on the edge it shares with its landing)
+        var lRings = new Set(), ringPts = function (e) { return e.vertices.map(function (v) { return [v.x, v.y]; }); };
+        (st.sh.desc.landings || []).forEach(function (lm) {
+          var lr = ov.filter(function (e) { return e.shape && inPoly([lm.x, lm.y], ringPts(e), -1); }).map(function (e) { var p = ringPts(e), a = 0; for (var i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); return { e: e, a: Math.abs(a / 2) }; }).sort(function (a, b) { return a.a - b.a; })[0];
+          if (!lr) { st.stairGaps.push({ code: 'GAP:landing_outline', reason: 'no closed ' + OVHD_STRS + ' ring holds the @LANDING mark at (' + lm.x + ',' + lm.y + ')' }); console.log('§DXF-LANDING storey=' + st.name + ' mark=(' + lm.x + ',' + lm.y + ') none (GAP:landing_outline)'); return; }
+          lRings.add(lr.e); var lring = ringPts(lr.e).map(function (q) { return [r6(q[0] * k_), r6(q[1] * k_)]; }), lp = S.prismPoly(lring, [], lm.z0, lm.z1);
+          console.log('§DXF-LANDING storey=' + st.name + ' mark=(' + lm.x + ',' + lm.y + ') ring=' + lr.e.handle + ' z=' + lm.z0 + '..' + lm.z1 + ' area_m2=' + r6(lr.a * k_ * k_) + ' (@LANDING, §10.22)');
+          if (lp) els.push(_trace('dxf2bim_import:landing', { guid: hashHex('landing|' + st.name + '|' + J(lring) + '|' + lm.z0).slice(0, 32), class: 'IfcSlab', ifc: { PredefinedType: 'LANDING' }, handle: lr.e.handle, layer: OVHD_STRS, piece: 0, vertices: lp.vertices, faces: lp.faces, storey: st.name, sheet: st.sheet }));
+        });
         st.sh.desc.stairs.forEach(function (mk) {
-          var ring = ov.filter(function (e) { return e.shape && inPoly([mk.x, mk.y], e.vertices.map(function (v) { return [v.x, v.y]; }), STAIR_AT / k_); })[0];
+          var ring = ov.filter(function (e) { return e.shape && !lRings.has(e) && inPoly([mk.x, mk.y], e.vertices.map(function (v) { return [v.x, v.y]; }), STAIR_AT / k_); })[0];
           var walk = ov.filter(function (e) { return !e.shape && Math.hypot(e.vertices[0].x - mk.x, e.vertices[0].y - mk.y) * k_ <= STAIR_AT; });
           var sub = (ring ? [ring] : []).concat(walk).map(function (e) { return Object.assign({}, e, { layer: 'A-FLOR-STRS' }); });
           var zr = typeof mk.z0 === 'number', b0 = zr ? mk.z0 : st.level, b1 = zr ? mk.z0 + mk.risers * mk.rise_mm / 1000 : (up_ ? up_.level : st.level);   // the flight's stated z range, else this storey to the next (§L43)

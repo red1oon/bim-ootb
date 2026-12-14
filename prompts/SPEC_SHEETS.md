@@ -682,3 +682,107 @@ main, W-DOOR-ELEV PASS on 5 residents, Clinic blocking 347 → 341, height gaps 
   - (a) the writer draws each landing with its stair (on `A-FLOR-STRS-OVHD`, the slab whose top lies in a §STAIR_FLIGHT's z range and touches its
     footprint) with a positioned `@BODYZ=landing,z0,z1`, and the reader makes the IfcSlab;
   - (b) OUT-OF-SET by a stated method + a YELLOW `@DEFAULT` marking, as §10.12. No published drafting rule was checked for (b).
+
+### §10.22 SPEC G8.3 — the stair half-landings (Clinic slabs 0/3), route (a) decided by the coordinator (2026-12-14)
+Measured (CLINIC2.db): the three `IfcSlab` of storey `Unknown` are 50 mm plates, z 2.059..2.109, each touching two flights edge to edge (e.g. `0ZGcf…`
+y 54.834..55.984 against `1Qj_…` y 51.182..54.834, z 2.059..4.520, and `33Cz…` z 0..2.059). No plan's §D70 slab window (storey elev −0.5 / +0.3 m) holds
+a top of 2.109, so no plan draws them, and the importer makes no slab there. `@BODYZ` is one range per kind per sheet and its kinds are the body-layer
+kinds (W-KINDS: dxf2prep BODY_KINDS = dxf2marks LAYER_TYPES.BODY, each with a builder); a landing is not a typed layer, so route (a) uses a positioned
+mark of its own, as `@STAIR` is (§10.14).
+- **§STAIR_LANDING (writer, std2d.js AND std2d.py, the same line):** on the plan that draws the flights (§STAIR_FLIGHT), every `IfcSlab` that no plan's
+  slab window takes (its top outside [elev − SLAB_TOP_BELOW, elev + SLAB_TOP_ABOVE] of every storey), that is not part of a roof, whose top lies in a
+  flight's z range (z0 < top ≤ z1 + 2 mm) and whose plan box touches that flight's box (gap ≤ 2 mm on both axes): drawn as its footprint (the union of its
+  face projections, the outer ring, collinear vertices dropped, as the flight's) on `A-FLOR-STRS-OVHD` (closed), once per plan. Log
+  `§STAIR_LANDING guid= storey= flight= box=(x0,y0)-(x1,y1) at=(x,y) z=z0..z1`; `at` = the box centre when it lies inside the ring, else `none`.
+- **Mark (std2d_marks.js, FROM_SOURCE_MODEL):** one `@LANDING=<z0 m>,<z1 m>` per §STAIR_LANDING AT its `at` point; `at=none` → `§MARK_GAP`, not marked.
+- **dxf2marks.js:** `@LANDING` is a positioned MULTI key: `desc.landings = [{z0, z1, x, y, by}]`; two values / z0 ≥ z1 → `MARK:malformed`; two marks at one
+  point with different ranges → `MARK:conflict`.
+- **Reader (dxf2bim_import.js, the §10.14 positioned stair path):** for each `@LANDING` on a plan, the smallest closed `A-FLOR-STRS-OVHD` ring that holds the
+  mark strictly → ONE `IfcSlab` (prism of the ring, z0..z1 from the mark); none → `GAP:landing_outline`. A ring that holds a landing mark is never a flight's
+  ring (an upper flight's mark stands on the edge it shares with its landing). Log `§DXF-LANDING storey= mark=(x,y) ring= z= area_m2=`.
+- **Witness:** the existing slabs row (plan overlap + top within 12.5 mm). RED on main: Clinic slabs 0/3. Duplex has no landing (its flights reach
+  Level 2's slab window): unchanged.
+- **Measured while building:** Clinic has no `IfcRoof`, so R11's roof (the highest `IfcSlab`) IS the three landings (`§VIEW ROOF storey='ROOF' elev=2.0592`);
+  the landing rule therefore does not exclude R11's fallback roof. The landing's top must lie strictly inside the flight's z range (z0 < top < z1 − 2 mm): a
+  slab at a flight's top is the floor it reaches. The ROOF view at 2.059 is R11's reading, not changed here (roofs row VACUOUS: no IfcRoof); named for item 6.
+
+### §10.23 RESULT G8.3 landings (2026-12-14)
+W-ROUNDTRIP-CLOSED main `969dc8999` → branch: **RT Clinic slabs FAIL 0/3 → PASS 3/3** (dev 0.000; re-imported bodies 1 → 4). Writer:
+`§STAIR_LANDING guid=0ZGcf… storey='First Floor' flight=1Qj_… box=(-38110.00,54834.44)-(-35790.00,55984.44) at=(-36950.00,55409.44) z=2.059..2.109` (and
+`04RQ…`, `1Yhb…`); reader `§DXF-LANDING storey=Level 1 mark=(-36950,55409.44) ring=B68 z=2.059..2.109 area_m2=2.668` (×3). `§RESULT judged=18 fails=3 → 2`
+(Clinic walls / doors). Clinic stairs 6/6 and every Duplex row unchanged (all PASS).
+Kept: W-SHEET-GRADE 20/20, W-L5-ROUNDTRIP 7/0, W-L43 7/0, W-F7 stairs PASS on Clinic, W-KINDS PASS (no body kind added), W-HEADFRAME 5/0, browser
+W-E2E-DXF-EXPORT 14/0, W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0. W-STD2D-SET (BIMCompiler, std2d.py `stair_landings`): the difference list equals main's on
+DXARC.db and CLINIC2.db at 1:100 and 1:50 (`§STAIR_LANDING` 3 = 3 lines JS = Python, no A-FLOR-STRS-OVHD layer difference).
+
+### §10.24 SPEC G8.4 — empty openings (the Clinic walls "gap in the run" with no door or window in it) (2026-12-14)
+Measured (CLINIC2.db, `rel_fills_host` rows with no filling): 99 `IfcOpeningElement` with no filling; those the plans' cut planes cross are drawn as
+gaps (the wall mesh is cut there) and nothing in the set states their sill or head, so the reader leaves the gap open full height (e.g. `2j55…N2p`,
+0.914 m, z 0..2.134 in `3Egy…bq6o` whose top is 4.468: 2.334 m of wall above it is lost). Some are door-height (sill 0), some window-like (z 1.0..2.0,
+0.36..1.722), some full height of their wall.
+- **§OPENING_EMPTY (writer, std2d.js AND std2d.py, the same line):** on a plan, every `IfcOpeningElement` that no filling's row names (`opening_of`) and
+  that the plan's cut plane crosses (z0 < cut_z < z1). Log `§OPENING_EMPTY guid= storey= box=(x0,y0)-(x1,y1) width= z=z0..z1` (box mm, width = the
+  longer plan side, m). Nothing is drawn: the gap is already the wall's cut.
+- **Mark (std2d_marks.js, FROM_SOURCE_MODEL):** one `@VOID=<width m>,<z0 m>,<z1 m>` per §OPENING_EMPTY AT the box centre.
+- **dxf2marks.js:** `@VOID` is a positioned MULTI key: `desc.voids = [{width, z0, z1, x, y, handle, by}]`; three numbers, width > 0, z0 < z1, else
+  `MARK:malformed`; two at one point with different values → `MARK:conflict`.
+- **Reader (dxf2bim_import.js, after the wall bases, before the first bridge):** per `@VOID`, the gap it stands in: on each axis, the wall pieces whose
+  band holds the mark (± snap tol), the nearest ending before it (A) and starting after it (B), both of one band, and no piece holding the mark; of the
+  two axes the shorter gap. Gap length ≠ the mark's width (± snap tol) → `GAP:void_gap_mismatch`; no gap → `GAP:void_no_gap`. Else ONE
+  `DXF_OPENING {kind:'void', handle, bbox (the gap × the band), centre, width, sill = z0 − level, height = z1 − z0, height_source:'void_mark'}`.
+  Log `§DXF-VOID storey= mark=(x,y) gap= sill= h= (A,B)`.
+- **Bridge (dxf2shell.js bridgeOpenings):** a `void` op is bridged as a window is (its bbox, sill, height): the header above it and the wall below it
+  are infill; it has no filling (placeFills, bindTypes and the witness's door / window rows take only `door` / `window`).
+- **Witness:** the walls row. RED on main: the Clinic walls whose diff is a gap at an empty opening.
+- **As built (branch `feat/rt-voids`, NOT merged):** the reader takes the gap per BAND (a wall crossing the gap is not a jamb) and the gap must lie within
+  the opening's own extent (mark ± width/2); a gap under half the width = `GAP:void_gap_mismatch`. A `void` op needs no fill (the Node fills-stopped path
+  and placeFills skip it). The writer marks only openings hosted by a WALL (`void_host`: Duplex's 8 empty openings are in furniture).
+
+### §10.25 STATUS G8.4 (2026-12-14) — built on a branch, NOT merged: W-DOOR-ELEV D5 would go red
+Measured on `feat/rt-voids` (bim-ootb) + `feat/std2d-voids` (BIMCompiler std2d.py, same `§OPENING_EMPTY` line): **Clinic walls 963 → 972/1012** (diffs
+50 → 41; 38 voids bridged, `§DXF-VOID … gap= sill= h=`), Duplex all PASS, Duplex blocking 36 = 36. But **Clinic blocking 341 → 355** (W-DOOR-ELEV D5
+"blocking does not rise" FAILS), named:
+- 7 `GAP:void_no_gap`: the plan draws NO gap at the mark (a wall piece of the mark's band runs through it, e.g. `7FD` −31.486..−20.495 × 28.553..28.703
+  at mark (−25990.5, 28628.2)): the opening is not cut out of the wall's plan contour. Next: the writer emits `§OPENING_EMPTY` only where its host's
+  cut contour is open at the box centre (both writers), so a void the plan does not show is not marked.
+- 6 `GAP:opening_outside_wall` on Roof - Main: the parapet voids z 10.317..12.117 stand above the RE-IMPORTED parapet top 10.601 (original 12.650):
+  item 6's parapet-top defect, not the void rule. Fix item 6 first, then these bridge.
+- Not touched by voids: the 4 cubicle partitions (gap 0.865, the 250 mm door sill = item 3), the 2 full-height layered openings (5.13 m, z 0..3.0 in a
+  4.468 m wall), the parapets (item 6).
+Merge only when D5 holds (blocking ≤ main) with every other row as §10.23.
+
+### §10.26 SPEC + RESULT G8.5 — the 4 `TOF Footing` doors (item 5) (2026-12-14)
+Probe (CLINIC2.db + the writer's log): the four are chain-link fence gates, `M_Curtain Wall Dbl Chain Link`, z −1.000..0.962: two are curtain-wall door
+parts (`1I_Rp…aqf`, `…aqj`, storey Unknown, `§STOREY_BY_Z … -> 'TOF Footing' (curtain-wall door part)`) and two coincident `IfcDoor` on storey
+`TOF Footing` (`2NHD…StT`, `3eIX…uxf`, the same boxes; the writer logs `GAP:opening_no_host` for them). The plans cut at 1.200 / 5.770 / 10.450
+(`§PLAN_CUT`); the whole body lies below the lowest cut, so the plan's cut rule (std2d §L1.5 P1: an element is cut where minZ < cut_z < maxZ) does not
+draw them, and `TOF Footing` has no plan (no wall the 1.2 m rule cuts, §STOREY). The drawing is right by its rule: nothing to fix on the sheet.
+Rule (witness): a DOOR that matched nothing and that no plan's cut plane crosses is `OUT-OF-SET` with that reason (cut heights printed), not MISSING.
+A door the cut crosses and that is missing stays a difference.
+Result: **Clinic doors 229/254 (25 diffs) → 229/250 on the set (21 diffs, 4 OUT-OF-SET)**; Duplex doors 14/14 (no door outside the cuts).
+
+### §10.27 MEASURED item 4 — double doors 1.830 vs 1.982 (2026-12-14, not built)
+The model's own type names state the leaf: `1830 x 2134mm Exterior` (5 doors) and `1730 x 2134mm` (`1qc5…VC`); their IfcDoor boxes are 1.982 and 1.882 =
+leaf + 2 × 0.076. So **the IFC box includes the frame** (76 mm a side = the STD config `casing` 0.076 = the sheet's `@HEADFRAME`). The reader's width
+here is the leaves (no frame line touches only that door), the witness compares it with the box: leaf vs frame. Like for like (next builder): when the
+reader's box has no frame span (`opening_box.along` absent), compare the leaf span with the original box minus 2 × the frame the set states
+(`@HEADFRAME`), and say so in the row; the tolerance stays 6.25 mm. Not built in this pass (context).
+
+### §10.28 STATUS after G8.3 + G8.5 (2026-12-14, for the next builder)
+W-ROUNDTRIP-CLOSED `§RESULT judged=18 fails=2` (Clinic walls 963/1012, doors 229/250 on the set); Clinic slabs 3/3, stairs 6/6, windows 58/58, grid 52/52,
+levels 3/3; Duplex every row PASS. Open, in the coordinator's order:
+- **Item 2 voids**: §10.24-10.25, branches `feat/rt-voids` (bim-ootb) + `feat/std2d-voids` (BIMCompiler), walls 963 → 972, held back by W-DOOR-ELEV D5
+  (Clinic blocking 341 → 355: 7 marks where the plan draws no gap, 6 parapet voids above the re-imported parapet top).
+- **Item 3 door sill**: not started (13 doors: 6 curtain-wall 50 mm, 7 cubicle 250 mm; also the 4 cubicle partition walls' 0.865 m gap).
+- **Item 4**: measured (§10.27), not built.
+- **Item 6**: parapet top 10.601 vs 12.650 (also blocks 6 voids), 2 MISSING (`2d8H…NxT` 0.344 m, `3MOO…N7` 4.944 m, Second Floor), piece `500`
+  (Level 1, z 2.210..4.468 over the 1.73 m door `1qc5…`): not probed.
+- **Item 7 W-BRIDGE-LONG B2**: restated, §10.29.
+### §10.29 SPEC + RESULT item 7 — W-BRIDGE-LONG B2 restated (2026-12-14)
+B2 said "every non-slab element byte-identical to BASE": any change that ADDS elements on purpose (the §10.19 door headers: Clinic +12, two residents +2)
+is red by design, and stays red against every older BASE. Restated: (a) no non-slab element of BASE is lost or changed (guid, class, vertices), and
+(b) every element BASE does not have is printed `§B2_ADDED <db> guid= class= handle= named|NOT NAMED` and passes only when the change names it by guid
+in `B2_ALLOW` (a JSON file the change ships with its PR); anything else still FAILS. Result vs BASE = origin/main `f7217fd73`: **B2[CLINIC2] PASS**
+(1775 = 1775, lost_or_changed 0, added 0), **B2[DXARC] PASS** (143, 0, 0); B1 PASS on both. B3[DXARC] FAILS on main with main's own witness
+(`long=0 listed=`, unchanged here, not this item). Not run: a falsifier with a real addition (the §10.24 branch's marks are unknown to main's reader,
+so BASE refuses that set); the next change that adds elements is its first run.

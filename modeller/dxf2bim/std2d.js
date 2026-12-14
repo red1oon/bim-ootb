@@ -728,6 +728,26 @@
   // SEEN when its area centroid lies in no up-face of a higher step (a riser board's top under its tread is hidden). rise = median spacing of the seen heights, risers =
   // round(z span / rise), going = median plan distance between consecutive seen centroids. Footprint = the union of the up-face projections (outer ring); walk line = the
   // seen centroids (collinear vertices dropped), both ends extended along the line to the footprint's edge. Returns { ring, walk, risers, rise, going, seen } (mm) or null.
+  // §STAIR_LANDING (SPEC_SHEETS §10.22, G8.3; std2d.py writes the same line): a slab no plan's §D70 window takes (a half landing between storeys) is drawn with the
+  // flight it serves: its top strictly inside the flight's z range (z0 < top < z1 - 2 mm: a slab at the flight's top is the floor it reaches) and its plan box touching
+  // the flight's (gap <= 2 mm). R11's fallback roof (the highest IfcSlab when there is no IfcRoof) is not excluded: on Clinic it IS the landings (§10.22). Footprint = the
+  // union of its face projections (outer ring), as the flight's. at = the box centre when inside the ring (the reader's @LANDING mark point), else none.
+  function stairLandings(doc, model, flights, storey, log) {
+    if (!flights.length) return;
+    const T = 0.002, inWin = e => model.storeys.some(s => s.elev !== null && s.elev !== undefined && e.z1 >= s.elev - SLAB_TOP_BELOW && e.z1 <= s.elev + SLAB_TOP_ABOVE);
+    const touch = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1) <= T && Math.max(a.y0 - b.y1, b.y0 - a.y1) <= T;
+    model.els.filter(e => e.cls === 'IfcSlab' && e.v.length && e.f.length && !inWin(e)).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+      const fl = flights.filter(f => f.z0 < e.z1 && e.z1 < f.z1 - T && touch(e, f)).sort((a, b) => (a.guid < b.guid ? -1 : 1))[0]; if (!fl) return;
+      const proj = []; for (let t = 0; t + 2 < e.f.length; t += 3) { const P = [e.f[t], e.f[t + 1], e.f[t + 2]].map(i => [mm(e.v[i * 3] + e.c[0]), mm(e.v[i * 3 + 1] + e.c[1])]);
+        if (Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[0][0])) > 1e-9) proj.push([[P[0], P[1], P[2], P[0]]]); }
+      let U = []; try { U = proj.length ? PC.union(...proj) : []; } catch (x) { U = []; }
+      const big = U.map(pg => pg[0]).sort((a, b) => Math.abs(shoelace(b)) - Math.abs(shoelace(a)))[0]; if (!big) { log.add(`§STAIR_LANDING guid=${e.guid} storey='${storey.name}' flight=${fl.guid} none (no plan footprint in its mesh)`); return; }
+      const ring = dropCollinear(big.slice(0, -1)), xs = ring.map(p => p[0]), ys = ring.map(p => p[1]), bx = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], c = [(bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2];
+      let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > c[1]) !== (b[1] > c[1]) && c[0] < (b[0] - a[0]) * (c[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; }
+      doc.lwpoly('A-FLOR-STRS-OVHD', ring, true, tag(e.guid));
+      log.add(`§STAIR_LANDING guid=${e.guid} storey='${storey.name}' flight=${fl.guid} box=(${fx(bx[0], 2)},${fx(bx[1], 2)})-(${fx(bx[2], 2)},${fx(bx[3], 2)}) at=${inside ? `(${fx(c[0], 2)},${fx(c[1], 2)})` : 'none'} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`);
+    });
+  }
   function stairFlight(e) {
     const V = e.v, F = e.f, byZ = new Map(), tris = [], proj = [];
     for (let t = 0; t + 2 < F.length; t += 3) {
@@ -995,13 +1015,15 @@
       else doc.lwpoly(c.cls === 'IfcDoor' ? 'A-DOOR' : 'A-GLAZ', pts, true, tag(c.guid));
     }
     if (model.stairSymbol !== false) cut.filter(c => c.cls === 'IfcStair' || c.cls === 'IfcStairFlight').forEach(c => stairMark(doc, c, storey.elev, cutZ, log));   // §F7: treads + up arrow from the mesh
-    { const up = model.storeys.filter(s => s.elev > storey.elev + 0.002).map(s => s.elev).sort((a, b) => a - b)[0], top = up === undefined ? Infinity : up;   // §STAIR_FLIGHT (SPEC_SHEETS §10.14): the whole flight starting on this storey
+    { const up = model.storeys.filter(s => s.elev > storey.elev + 0.002).map(s => s.elev).sort((a, b) => a - b)[0], top = up === undefined ? Infinity : up, flights = [];   // §STAIR_FLIGHT (SPEC_SHEETS §10.14): the whole flight starting on this storey
       model.els.filter(e => (e.cls === 'IfcStair' || e.cls === 'IfcStairFlight') && e.v.length && e.f.length && e.z0 >= storey.elev - 0.002 && e.z0 < top).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
         const f = stairFlight(e); if (!f) { log.add(`§STAIR_FLIGHT guid=${e.guid} storey='${storey.name}' none (no seen steps in its mesh)`); return; }
         doc.lwpoly('A-FLOR-STRS-OVHD', f.ring, true, tag(e.guid)); doc.lwpoly('A-FLOR-STRS-OVHD', f.walk, false, tag(e.guid));
         const xs = f.ring.map(p => p[0]), ys = f.ring.map(p => p[1]); let wl = 0; for (let i = 1; i < f.walk.length; i++) wl += Math.hypot(f.walk[i][0] - f.walk[i - 1][0], f.walk[i][1] - f.walk[i - 1][1]);
         log.add(`§STAIR_FLIGHT guid=${e.guid} storey='${storey.name}' risers=${f.risers} rise_mm=${fx(f.rise, 2)} going_mm=${fx(f.going, 2)} seen=${f.seen} box=(${fx(Math.min(...xs), 2)},${fx(Math.min(...ys), 2)})-(${fx(Math.max(...xs), 2)},${fx(Math.max(...ys), 2)}) start=(${fx(f.walk[0][0], 2)},${fx(f.walk[0][1], 2)}) walk_m=${fx(wl / 1000, 3)} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`);
-      }); }
+        flights.push(e);
+      });
+      stairLandings(doc, model, flights, storey, log); }
     // §D70.1 the slab edge: the floor outline with its real openings (no plank joints), from the slabs at this level; the columns and walls this plan draws fill the holes they stand in
     const se = slabEdge(model, storey, [].concat(...cut.filter(c => WALLS.indexOf(c.cls) >= 0 || c.cls === 'IfcColumn').map(c => (polys[c.guid] || []).map(pl => closeRing(pl.map(q => [q[0] / 1000, q[1] / 1000]))))), log);
     if (se) se.pieces.forEach((p, i) => { const L = se.levels[i], lv = { elevation: mm(L.top), thickness: mm(L.thick) };   // §D75 the piece's own top level and thickness (DXF groups 38 / 39)

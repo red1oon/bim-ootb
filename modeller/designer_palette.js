@@ -251,15 +251,46 @@
     });
     _ui.list.innerHTML = h;
   }
+  // ── §4a L3a "Find on…" (prompts/SPEC_PALETTE_LIBRARY.md §4a — Witness: W-PALETTE-LINKOUT): the providers' OWN pages, opened in a new tab by the user;
+  // the query (kind + a typed size, nothing else) goes on the user's clipboard for the provider's own search box. Nothing is fetched by the Modeller.
+  // Each URL is the one the provider's terms allow (§4a: NBS — home page only; BIMobject — a category page where one was confirmed, else home).
+  var FIND = [
+    { key: 'nbs', label: 'NBS Source', url: function () { return 'https://source.thenbs.com/'; } },
+    { key: 'bimobject', label: 'BIMobject', url: function (kind) { return kind === 'door' ? 'https://www.bimobject.com/en/categories/doors/interior-doors' : 'https://www.bimobject.com/en'; } }
+  ];
+  var FIND_KINDS = { door: 'door', window: 'window', wall: 'wall type' };
+  // the query: kind + an optional "w x h" (mm) — anything else is refused (never a model name, a GlobalId or other text)
+  function findQuery(kind, size) {
+    if (!FIND_KINDS[kind]) return { ok: false, reason: 'kind', why: 'pick door, window or wall type' };
+    var s = String(size || '').trim(); if (!s) return { ok: true, q: FIND_KINDS[kind] };
+    var m = /^(\d{2,5})\s*[x×*]\s*(\d{2,5})$/i.exec(s); if (!m) return { ok: false, reason: 'size', why: 'size as w x h in mm, e.g. 900 x 2100 (nothing else is sent)' };
+    return { ok: true, q: FIND_KINDS[kind] + ' ' + (+m[1]) + ' × ' + (+m[2]) + ' mm' };
+  }
+  function findOn(provider, kind, size) {
+    var P = FIND.filter(function (f) { return f.key === provider; })[0], Q = findQuery(kind, size);
+    if (!P || !Q.ok) { console.log(TAG + '-FIND-REFUSE reason=' + (P ? Q.reason : 'provider') + ' — ' + (P ? Q.why : 'no such provider') + ' (nothing opened)'); if (_ctx && _ctx.setStat) _ctx.setStat('Find on: ' + (P ? Q.why : 'no such provider')); return { ok: false, reason: P ? Q.reason : 'provider' }; }
+    var url = P.url(kind);
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(Q.q).catch(function () {}); } catch (e) { /* the query is also on the status line */ }
+    window.open(url, '_blank', 'noopener');
+    console.log(TAG + '-FIND provider=' + P.key + ' kind=' + kind + ' url=' + url + ' query="' + Q.q + '" (a new tab; the query is on your clipboard for their search box; nothing fetched here)');
+    if (_ctx && _ctx.setStat) _ctx.setStat('Find on ' + P.label + ': opened in a new tab — paste "' + Q.q + '" into its search; download an .ifc there, then Add types from a file');
+    return { ok: true, url: url, q: Q.q };
+  }
+  function findPaint() { if (_ui && _ui.find) _ui.find.style.display = navigator.onLine === false ? 'none' : 'flex'; }
   // the panel sits LEFT of the toolbar's right-edge pill column (right:70px, the Open / Export menus' own rule) and below its top row (top:64px), so it
   // never covers a toolbar button (measured 2026-12-13: at right:12px it lay over the rail's column and took the clicks meant for the Wall tool's mode pill)
   function mkUi() {
     if (_ui) return _ui;
     var p = document.createElement('div'); p.id = 'palette-panel';
     p.style.cssText = 'position:fixed;right:70px;top:64px;width:290px;max-height:calc(100vh - 160px);overflow:auto;background:#1e2430;color:#e6e9ef;border:1px solid #3a4456;border-radius:8px;padding:8px 10px;font:12px system-ui,sans-serif;z-index:41;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)';
-    p.innerHTML = '<div style="display:flex;align-items:center;gap:6px"><b style="flex:1">Palette</b><button id="pal-add" title="Add the types the open model states (its wall types and layer sets, door and window types with their real meshes) to your palette">Add this model\'s types</button></div><div id="pal-list"></div>';
+    p.innerHTML = '<div style="display:flex;align-items:center;gap:6px"><b style="flex:1">Palette</b><button id="pal-add" title="Add the types the open model states (its wall types and layer sets, door and window types with their real meshes) to your palette">Add this model\'s types</button></div>' +
+      '<div id="pal-find" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:6px" title="Find on… opens a free library\'s own page in a new tab (you sign in and download there with your own account); the kind and size you type go on your clipboard for its search box. Nothing is fetched or shared by the Modeller.">' +
+      '<span style="opacity:.8">Find on…</span><select id="pal-find-kind"><option value="door">door</option><option value="window">window</option><option value="wall">wall type</option></select>' +
+      '<input id="pal-find-size" placeholder="900 x 2100" size="9" title="optional size, w x h in mm">' + FIND.map(function (f) { return '<button class="pal-find-go" data-p="' + f.key + '">' + f.label + '</button>'; }).join('') + '</div><div id="pal-list"></div>';
     document.body.appendChild(p);
-    _ui = { panel: p, add: p.querySelector('#pal-add'), list: p.querySelector('#pal-list') };
+    _ui = { panel: p, add: p.querySelector('#pal-add'), list: p.querySelector('#pal-list'), find: p.querySelector('#pal-find') };
+    _ui.find.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('.pal-find-go'); if (!b) return; findOn(b.getAttribute('data-p'), p.querySelector('#pal-find-kind').value, p.querySelector('#pal-find-size').value); });
+    window.addEventListener('online', findPaint); window.addEventListener('offline', findPaint); findPaint();
     _ui.add.onclick = async function () { var r = await addModelTypes(); if (_ctx && _ctx.setStat) _ctx.setStat(r.ok ? 'Palette: ' + r.entries + ' type(s) from ' + (window.__dwName || 'this model') + ' (' + r.fresh + ' new)' : 'Palette: ' + r.why); };
     _ui.list.addEventListener('click', function (ev) {
       var row = ev.target.closest && ev.target.closest('.pal-row'); if (!row) return; var e = get(row.getAttribute('data-key')); if (!e) return;
@@ -293,7 +324,7 @@
   var API = {
     TAG: TAG, keyOf: keyOf, layersOf: layersOf, commonHeight: commonHeight, drawnEntries: drawnEntries, componentTypes: componentTypes, typeRow: typeRow, occToDrawn: occToDrawn, TYPE_TO: TYPE_TO,
     ready: ready, cached: cached, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
-    placeAt: placeAt, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle,
+    placeAt: placeAt, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle, FIND: FIND, findQuery: findQuery, findOn: findOn,
     get placing() { return placing; }, get open() { return !!(_ui && _ui.panel.style.display !== 'none'); },
     _clearStore: function () { return tx('readwrite', function (s) { s.clear(); return null; }).then(function () { _cache = null; _readyP = null; return ready(); }); }
   };
