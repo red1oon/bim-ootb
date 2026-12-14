@@ -186,12 +186,21 @@
     const ops = M.door_ops, all = M.els.filter(e => e.cls === 'IfcDoor'), here = all.filter(x => x.storey === st.name);
     if (!Object.keys(ops).length) { say('  §MARK_GAP SCHEDULE/TAG not written: no door_operation in the model'); return; }
     // §3d F6 D5: one type name can carry several sizes (HHS: one family, 3-5 sizes); the label then carries the size ("<type> [WxH]") so every door keeps its OWN stated size; a type with one size keeps the plain label
-    const szOf = x => ops[x.guid] && ops[x.guid].w != null ? (ops[x.guid].w * 1000).toFixed(1) + 'x' + (ops[x.guid].h * 1000).toFixed(1) : null;
+    // SPEC_SHEETS §10.36 (item 3): a door off its floor (sill = box z0 - the storey's elevation) or whose own frame (box height - OverallHeight) is not the head frame the
+    // reader adds (CASING; the writer states no @HEADFRAME) carries both in its size key and its entry (",<sill>,<frame>" mm); every other door keeps its 4-value entry and key
+    const elevOf = {}; (M.storeys || []).forEach(y => { elevOf[y.name] = y.elev; });   // each door's OWN storey (the type's sizes are counted over every storey)
+    const own = x => { const o = ops[x.guid], ev = elevOf[x.storey]; if (!o || o.h == null || !Number.isFinite(x.z0) || !Number.isFinite(x.z1) || !Number.isFinite(ev)) return null; const s = (x.z0 - ev) * 1000, f = (x.z1 - x.z0 - o.h) * 1000;
+      const t1 = v => { const r = Math.round(v * 10) / 10; return (r === 0 ? 0 : r).toFixed(1); };   // no "-0.0": one size, one key
+      if (s < -2) return null;   // a door whose box reaches BELOW its floor: the plan's storey holds no wall under its floor to cut; its entry stays as before (stated below)
+      return Math.abs(s) > 2 || Math.abs(f - deps.SHC.CASING * 1000) > 2 ? { s: t1(s), f: t1(f) } : null; };
+    here.forEach(x => { const o = ops[x.guid], ev = elevOf[x.storey]; if (o && o.h != null && Number.isFinite(x.z0) && Number.isFinite(ev) && (x.z0 - ev) * 1000 < -2) say('  §MARK_GAP SCHEDULE door ' + x.guid + ': its box starts ' + ((ev - x.z0) * 1000).toFixed(1) + ' mm below its floor, no sill / frame stated (SPEC_SHEETS §10.36)'); });
+    const szOf = x => { if (!(ops[x.guid] && ops[x.guid].w != null)) return null; const sf = own(x); return (ops[x.guid].w * 1000).toFixed(1) + 'x' + (ops[x.guid].h * 1000).toFixed(1) + (sf ? ' S' + sf.s + ' F' + sf.f : ''); };
     const sizesOfType = {}; all.forEach(x => { (sizesOfType[x.etype] = sizesOfType[x.etype] || new Set()).add(szOf(x)); });
     const labelOf = x => { const sz = szOf(x), ss = sizesOfType[x.etype]; if (sz === null || ss.has(null) || /[,\[\]]/.test(x.etype)) return null; return ss.size === 1 ? x.etype : x.etype + ' [' + sz + ']'; };
     const labels = Array.from(new Set(here.map(labelOf).filter(l => l !== null))).sort();
     here.filter(x => labelOf(x) === null).forEach(x => say('  SCHEDULE ' + x.etype + ': REFUSED for one door (size not stated or type name has , [ ])'));
-    labels.forEach(l => { const x = here.find(d => labelOf(d) === l), [w, h] = szOf(x).split('x').map(Number); marks.push({ text: '@SCHEDULE=' + l + ',door,' + w + ',' + h }); say('  SCHEDULE=' + l + ',door,' + w + ',' + h); });
+    labels.forEach(l => { const x = here.find(d => labelOf(d) === l), m = /^([\d.]+)x([\d.]+)(?: S(-?[\d.]+) F(-?[\d.]+))?$/.exec(szOf(x)), v = [m[1], m[2]].concat(m[3] !== undefined ? [m[3], m[4]] : []).map(Number).join(',');
+      marks.push({ text: '@SCHEDULE=' + l + ',door,' + v }); say('  SCHEDULE=' + l + ',door,' + v + (m[3] !== undefined ? '  [FROM_SOURCE_MODEL §10.36: door ' + x.guid + ' sill ' + m[3] + ' frame ' + m[4] + ' mm]' : '')); });
     // §L1.25: two door labels at one plan point would be two different @TAG texts at one point (a marking conflict the reader refuses): that point is not tagged
     const at = x => [Number(((x.x0 + x.x1) / 2 * 1000).toFixed(3)), Number(((x.y0 + x.y1) / 2 * 1000).toFixed(3))], ptTypes = {};
     here.forEach(x => { const k = at(x).join(','); (ptTypes[k] = ptTypes[k] || new Set()).add(labelOf(x)); });
