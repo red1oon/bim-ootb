@@ -65,7 +65,7 @@ async function resident(name, src) {
   model.walls.forEach(w => { if (Object.values(cutOf).some(z => w.z0 < z && z < w.z1)) drawn.add(w.guid); });   // a wall a plan's cut plane crosses is drawn on it (std2d writePlan's own rule; the foundation plan logs no §WALL)
   const elevOf = {}; model.storeys.forEach(x => { elevOf[x.name] = x.elev; }); const cutZ = w => w.storey in cutByStorey ? cutByStorey[w.storey] : (w.storey in elevOf && elevOf[w.storey] !== null) ? elevOf[w.storey] + 1.2 : null;   // the plan's logged cut, else std2d CUT_OFFSET 1.2 m
   const W0 = model.walls.filter(w => w.cls !== 'IfcCurtainWall'), pieces = out.els.filter(e => e.class === 'IfcWall').map((e, i) => Object.assign(bboxOf(e.vertices), { i, h: e.handle, storey: e.storey }));
-  const used = new Set(), wd = [], wOut = []; let wMatch = 0, wDev = 0, wIn = 0;
+  const used = new Set(), wd = [], wOut = [], wBad = []; let wMatch = 0, wDev = 0, wIn = 0;
   W0.forEach(w => { const ax = (w.x1 - w.x0) >= (w.y1 - w.y0) ? 'x' : 'y', cr = ax === 'x' ? 'y' : 'x', t = w[cr + '1'] - w[cr + '0'], L = w[ax + '1'] - w[ax + '0'], tag = `${w.guid} (${w.storey}, ${ax}-wall ${f3(L)} x ${f3(t)} m)`;
     if (!drawn.has(w.guid)) { const why = !planNames.has(w.storey) ? `storey '${w.storey}' has no wall plan in the set (std2d: §STOREY / roof storey; it is drawn only where the SECTION cuts it)` : `not cut by its plan's cut plane (std2d §PLAN_CUT; the wall spans z ${f3(w.z0)}..${f3(w.z1)})`; wOut.push(`${tag}: ${why}`); return; }
     wIn++;
@@ -80,13 +80,31 @@ async function resident(name, src) {
       const solid = [0.25, 0.5, 0.75].some(f => [0.05, 0.25, 0.5, 0.75, 0.95].some(h => (solidWidth(w, ax, g0 + f * (g1 - g0), w.z0 + h * (w.z1 - w.z0)) || 0) > 1e-6));
       if (solid) gap = Math.max(gap, a - end); else say(`§RT_OWN_GAP ${name} ${w.guid} gap=${f3(g0)}..${f3(g1)} (the original's mesh is not solid there at any of 3 stations x 5 heights)`); } end = end === null ? b : Math.max(end, b); });
     // thickness: the original's solid width across its axis (mesh cut at the plan's cut height, or mid-height) vs the re-imported pieces' widths at the SAME stations
-    const zc = (w.z0 < (cutZ(w) || -1e9) && (cutZ(w) || 1e9) < w.z1) ? cutZ(w) : (w.z0 + w.z1) / 2, st3 = [0.25, 0.5, 0.75].map(f => w[ax + '0'] + f * L);
-    let tt = null; st3.forEach(sv => { const o = solidWidth(w, ax, sv, zc); if (o === null) return; const at = ps.filter(p => p[ax + '0'] <= sv && sv <= p[ax + '1'] && p.z0 <= zc && zc <= p.z1).map(p => [Math.max(p[cr + '0'], w[cr + '0']), Math.min(p[cr + '1'], w[cr + '1'])]).sort((a, b) => a[0] - b[0]);
+    const zc0 = (w.z0 < (cutZ(w) || -1e9) && (cutZ(w) || 1e9) < w.z1) ? cutZ(w) : (w.z0 + w.z1) / 2, st3 = [0.25, 0.5, 0.75].map(f => w[ax + '0'] + f * L);
+    // SPEC_SHEETS §10.38: at a station where the cut meets no solid of the original (an opening under the cut), the middle of the longest band between two of its mesh's vertex levels where it is solid (never near an opening's edge); both models at that SAME station and height
+    const zMids = ww => { const zs = []; for (let i = 2; i < ww.v.length; i += 3) zs.push(Math.round((ww.v[i] + ww.c[2]) * 1e4) / 1e4); const u = [...new Set(zs)].sort((a, b) => a - b), m = []; for (let i = 0; i + 1 < u.length; i++) m.push([u[i + 1] - u[i], (u[i] + u[i + 1]) / 2]); return m.sort((a, b) => b[0] - a[0]).map(x => x[1]); };
+    let tt = null, moved = []; st3.forEach(sv => { let zc = zc0, o = solidWidth(w, ax, sv, zc); if (o === null) { const alt = zMids(w).find(z => solidWidth(w, ax, sv, z) !== null); if (alt === undefined) return; zc = alt; o = solidWidth(w, ax, sv, zc); moved.push(`${f3(sv)}@${f3(zc)}`); }
+      const at = ps.filter(p => p[ax + '0'] <= sv && sv <= p[ax + '1'] && p.z0 <= zc && zc <= p.z1).map(p => [Math.max(p[cr + '0'], w[cr + '0']), Math.min(p[cr + '1'], w[cr + '1'])]).sort((a, b) => a[0] - b[0]);
       let sum = 0, e = -1e9; at.forEach(([a, b]) => { if (b > e) { sum += b - Math.max(a, e); e = b; } }); tt = Math.max(tt || 0, Math.abs(sum - o)); });
+    if (moved.length) say(`§RT_THICK_AT ${name} ${w.guid} cut z ${f3(zc0)} meets no solid of the original at station(s) ${moved.map(m => m.split('@')[0]).join(',')} (an opening): measured at ${moved.join(', ')} (station@z), both models`);
     const e0 = Math.abs(iv[0][0] - w[ax + '0']), e1 = Math.abs(end - w[ax + '1']), zb = Math.max(w.z0, Math.min(...ps.map(p => p.z0))) - w.z0, zt = w.z1 - Math.min(w.z1, Math.max(...ps.map(p => p.z1)));
     const dev = Math.max(e0, e1, tt || 0); wDev = Math.max(wDev, dev);
     const bad = [e0 > TOL_PLAN && `starts ${f3(e0)} m late`, e1 > TOL_PLAN && `ends ${f3(e1)} m early`, gap > TOL_PLAN && `gap ${f3(gap)} m in the run`, tt !== null && tt > TOL_PLAN && `thickness off ${f3(tt)} m`, tt === null && `thickness not measurable (the cut misses its mesh)`, zb > TOL_H && `base ${f3(w.z0 + zb)} vs ${f3(w.z0)}`, zt > TOL_H && `top ${f3(w.z1 - zt)} vs ${f3(w.z1)}`].filter(Boolean);
-    if (bad.length) wd.push(`${tag}: ${bad.join(', ')}`); else wMatch++; });
+    if (bad.length) { wd.push(`${tag}: ${bad.join(', ')}`); wBad.push({ w, bad }); } else wMatch++; });
+  // SPEC_SHEETS §10.38: each wall difference with its WRITER's own reason, from the plan writer's § log (nothing re-derived): the extent the plan draws
+  // (§GRID_DRAWN_WALL drawn= vs bbox=, D25), the empty openings it hosts that are not marked (§OPENING_EMPTY_END: no host jamb on one side; §OPENING_EMPTY_CLOSED:
+  // the plan draws a wall through it), a wall drawn on another storey's plan (§PLAN_CUT other-storey walls)
+  const pl = R50.log, hostOf = {}; q('SELECT opening_guid o, host_guid h FROM rel_fills_host').forEach(r => { hostOf[r.o] = r.h; });
+  const drawnBox = {}, endOf = {}, closedOf = {}, otherSt = new Set();
+  pl.forEach(l => { let m = /^§GRID_DRAWN_WALL guid=(\S+) cut_z=\S+ bbox=(\S+) drawn=(\S+)/.exec(l); if (m && m[2] !== m[3]) drawnBox[m[1]] = `the plan draws ${m[3]} of its box ${m[2]} (§GRID_DRAWN_WALL, D25)`;
+    m = /^§OPENING_EMPTY_END guid=(\S+) .*host=(\S+)/.exec(l); if (m) (endOf[m[2]] = endOf[m[2]] || new Set()).add(m[1]);
+    m = /^§OPENING_EMPTY_CLOSED guid=(\S+) .*wall=(\S+)/.exec(l); if (m && hostOf[m[1]]) (closedOf[hostOf[m[1]]] = closedOf[hostOf[m[1]]] || new Set()).add(`${m[1]} (the plan draws ${m[2]} through it)`);
+    m = /^§PLAN_CUT view=\S+ .*other-storey walls=\d+: (.*)\)$/.exec(l); if (m) m[1].split(' ').forEach(t => otherSt.add(t.split('@')[0])); });
+  const unreasoned = [];
+  wBad.forEach(({ w, bad }) => { const why = [drawnBox[w.guid], endOf[w.guid] && `empty opening(s) not marked, no host jamb on one side: ${[...endOf[w.guid]].join(' ')} (§OPENING_EMPTY_END)`,
+    closedOf[w.guid] && `empty opening(s) not marked: ${[...closedOf[w.guid]].join(' ')} (§OPENING_EMPTY_CLOSED)`, otherSt.has(w.guid) && `drawn on another storey's plan (§PLAN_CUT other-storey)`].filter(Boolean);
+    if (why.length) say(`§RT_REASON ${name} ${w.guid}: ${bad.join(', ')} <- ${why.join('; ')}`); else unreasoned.push(w.guid); });
+  if (wBad.length) say(`§RT_REASONED ${name} walls: ${wBad.length - unreasoned.length} of ${wBad.length} differences carry a writer-log reason; not by the writer's log: ${unreasoned.join(' ') || '-'}`);
   const extra = pieces.filter(p => !used.has(p.i));
   // §10.12: a plan whose cut height is the writer's YELLOW default (@DEFAULT=plan.foundation_cut, the stated method): its storey's walls are in the set by that default
   const yCut = new Set(); files.forEach(f => { if (/@DEFAULT=plan\.foundation_cut,/.test(f.text)) R100.views.plan.forEach(v => { if (f.name.indexOf('_' + v.view + '_std') > 0) yCut.add(v.storey.name); }); });
