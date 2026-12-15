@@ -492,6 +492,8 @@ async function extractToDb(ctx) {
           _bboxX: null, _bboxY: null, _bboxZ: null,
           // §IMPORT_SPACES part 2 (prompts/IMPORT_KEEPS_IFCSPACE.md): what `name` above merges, kept apart for the room record.
           // §L66 (prompts/DXF2BIM_MODELLER_LANE.md): the occurrence's own PredefinedType when it states one (not NOTDEFINED / USERDEFINED) -> element_predefined_type, an extracted fact.
+          // §RVT-ROUNDTRIP-B B6.1 (bim-compiler prompts/MODELLER_MASTER.md): the occurrence's Tag (a Revit export / the .rvt reader put the ElementId there) -> element_source_id
+          _tag: (el.Tag && el.Tag.value != null && String(el.Tag.value) !== '') ? String(el.Tag.value) : null,
           _pdt: (el.PredefinedType && el.PredefinedType.value && !/^(NOTDEFINED|USERDEFINED)$/.test(String(el.PredefinedType.value))) ? String(el.PredefinedType.value) : null,
           _room: ifcClass === 'IfcSpace' ? { name: el.Name ? el.Name.value : null, longName: el.LongName ? el.LongName.value : null, objectType: el.ObjectType ? el.ObjectType.value : null, predefinedType: el.PredefinedType ? el.PredefinedType.value : null } : null,
         });
@@ -1244,6 +1246,13 @@ async function extractToDb(ctx) {
     for (const e of pdtEls) { pdStmt.run(e.guid, e._pdt); const k = e.ifcClass + ':' + e._pdt; byT[k] = (byT[k] || 0) + 1; }
     log(`§ELEMENT_PREDEFINED rows=${pdtEls.length} byType=${JSON.stringify(byT)}`);
   } else log('§ELEMENT_PREDEFINED rows=0 (no occurrence states a PredefinedType; no table)');
+  const tagEls = elements.filter(e => e._tag);   // §RVT-ROUNDTRIP-B B6.1: only when the file states some Tag (no table otherwise: other DBs are unchanged)
+  if (tagEls.length) {
+    db.exec(`CREATE TABLE IF NOT EXISTS element_source_id (guid TEXT PRIMARY KEY, tag TEXT NOT NULL)`);
+    const tgStmt = db.prepare('INSERT OR REPLACE INTO element_source_id VALUES (?,?)');
+    for (const e of tagEls) tgStmt.run(e.guid, e._tag);
+    log(`§ELEMENT_SOURCE_ID rows=${tagEls.length} of ${elements.length}`);
+  } else log(`§ELEMENT_SOURCE_ID rows=0 of ${elements.length} (no occurrence states a Tag; no table)`);
   if (dxf2bimRows.length) {   // §L26: only for files that carry the evidence set (Dxf2Bim_Evidence, or the older Pset_Dxf2Bim) (the table does not exist otherwise: other DBs are unchanged)
     db.exec(`CREATE TABLE element_dxf2bim (guid TEXT, name TEXT, value TEXT, PRIMARY KEY (guid, name))`);
     const dxStmt = db.prepare('INSERT OR IGNORE INTO element_dxf2bim VALUES (?,?,?)'), gOf = new Map(elements.map(e => [e.expressID, e.guid]));
