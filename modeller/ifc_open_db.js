@@ -13,7 +13,7 @@
   'use strict';
   var DROP = ['IfcSpace', 'IfcOpeningElement'];
   // the extractor's tables keyed by an ELEMENT guid (elements_meta last: the others are matched against it)
-  var ELEMENT_TABLES = ['element_transforms', 'element_instances', 'element_world_bbox', 'element_pset_common', 'element_pset_native', 'element_type', 'door_operation', 'element_dxf2bim', 'elements_meta'];
+  var ELEMENT_TABLES = ['element_transforms', 'element_instances', 'element_world_bbox', 'element_pset_common', 'element_pset_native', 'element_type', 'door_operation', 'element_dxf2bim', 'element_source_id', 'elements_meta'];
   function has(db, t) { try { return db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0; } catch (e) { return false; } }
   function one(db, sql) { var r = db.exec(sql); return r.length ? r[0].values[0][0] : 0; }
   // residentRule(db, drop): in place on a sql.js Database the extractor wrote. drop defaults to DROP (a witness passes [] as its falsifier).
