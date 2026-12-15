@@ -12,6 +12,9 @@
 //   D4 SUM      — two moves of one wall are one op, value = the sum; expect = its bbox centre + the recorded offset.
 //   D5 LISTED   — the door's GEOM_PARAM, an element with no Tag and a reader-only element are in not_applied_here with their reasons.
 //   D6 SHAPE    — RvtDelta.validate(delta) = [] ; D7 BOX — a box body is refused (INCONCLUSIVE when the file carries no RvtElementRecordGeometry).
+//   D8 UNDONE   — an undone move (the row stays, `undone`=1) is not written.   D9 SEEDS — the open's seed GEOM_INSERT rows are counted, never listed.
+//   D10 SHAPES  — raw kernel_ops rows (parameters = JSON string), _geomOps rows (parameters = object) and pre-commit ops (params) give the SAME ops.
+//   D11 FRAME   — frame.refs: >= 3, none edited, none reader-only, none a box body.   (B6 CORRECTNESS REVIEW: the v1 witness fed only the pre-commit shape.)
 //   RED-A       — without element_source_id (the extractor before B6.1) ops = 0, all listed `no_element_id`.  RED-B — a forged GlobalId fails D2's check.
 // Usage: node modeller/tests/witness_rvtdelta_make.js > log 2>&1
 'use strict';
@@ -59,8 +62,8 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
   const pool = els.filter(g => kept.has(g) && g !== W && g !== D && !fills.some(r => r[1] === g));
   const X = pool[0], NT = pool[1], RO = pool[2];   // X deleted · NT loses its Tag (an element the file gives no Tag) · RO = reader-only
   db.run('DELETE FROM element_source_id WHERE guid=?', [NT]);
-  let n = 0;
-  const ops = [
+  let n = els.length;   // the seed rows take ids 1..N (the bridge), as the open writes them
+  const edits = [
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(W), dx: 1.0, dy: 0, dz: 0 } },
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(D), dx: 1.0, dy: 0, dz: 0, induced: 'hosted-by' } },
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(W), dx: 0.5, dy: 0.25, dz: 0 } },
@@ -68,8 +71,14 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
     { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(D), path: 'w', value: 1.0 } },
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(NT), dx: 0, dy: 1, dz: 0 } },
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(RO), dx: 0, dy: 1, dz: 0 } },
+    { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(W), dx: 9, dy: 9, dz: 9 }, undone: 1 },   // undone: must not count
   ];
-  const res = RvtDelta.build({ db, ops, guidByFid, readerOnly: { [RO]: 'same_elementid_same_class' }, source: { kind: 'ifc', file: 'witness' }, made: { app: 'W-RVTDELTA-MAKE' } });
+  const seeds = els.map(g => ({ id: fid.get(g), op_type: 'GEOM_INSERT', params: { outputGuid: g } }));
+  const raw = seeds.concat(edits).map(o => ({ id: o.id, op_type: o.op_type, parameters: JSON.stringify(o.params), undone: o.undone ? 1 : 0 }));   // kernel_ops rows
+  const live = raw.filter(o => !o.undone).map(o => ({ id: o.id, op_type: o.op_type, parameters: JSON.parse(o.parameters), parent: JSON.parse(o.parameters).parent }));   // _geomOps()
+  const ops = raw;
+  const RO_MAP = { [RO]: 'same_elementid_same_class' }, SRC = { kind: 'ifc', file: 'witness', document_guid: '00000000-0000-0000-0000-000000000000', document_increments: 0 };
+  const res = RvtDelta.build({ db, ops, guidByFid, readerOnly: RO_MAP, source: SRC, made: { app: 'W-RVTDELTA-MAKE' } });
   say(res.line);
   const d = res.delta, pairs = new Set((rows(db, 'SELECT guid, tag FROM element_source_id') || []).map(r => r[1] + '|' + r[0]));
   const pairOk = dd => dd.ops.every(o => pairs.has(String(o.target.element_id) + '|' + o.target.global_id));
@@ -91,6 +100,14 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
   if (!boxed.length) check('D7 BOX', 'a box body is never a target', null, 'no RvtElementRecordGeometry in this file (not a .rvt reader IFC)');
   else { const r = RvtDelta.target(db, boxed[0][0], null); check('D7 BOX', 'a box body is never a target', !r.target && /^box_body:/.test(r.reason), `${boxed.length} box bodies; first → ${r.reason || 'TARGETED'}`); }
 
+  check('D8 UNDONE', 'an undone move is not written', res.stats.undone_skipped === 1 && mv.length === 1 && mv[0].value.dx === 1.5, `undone_skipped=${res.stats.undone_skipped} wall dx=${mv.length ? mv[0].value.dx : '-'}`);
+  check('D9 SEEDS', "the open's seed rows are the model, not edits", res.stats.seed_rows === els.length && !d.not_applied_here.some(x => x.op === 'GEOM_INSERT'), `seed_rows=${res.stats.seed_rows} of ${els.length} listed_inserts=${d.not_applied_here.filter(x => x.op === 'GEOM_INSERT').length}`);
+  const key = dd => JSON.stringify(dd.ops) + JSON.stringify(dd.not_applied_here.map(x => [x.global_id, x.reason]));
+  const rLive = RvtDelta.build({ db, ops: live, guidByFid, readerOnly: RO_MAP, source: SRC }), rPre = RvtDelta.build({ db, ops: seeds.concat(edits.filter(o => !o.undone)), guidByFid, readerOnly: RO_MAP, source: SRC });
+  check('D10 SHAPES', 'raw rows, _geomOps rows and pre-commit ops give the same file', key(rLive.delta) === key(d) && key(rPre.delta) === key(d), `live=${key(rLive.delta) === key(d)} precommit=${key(rPre.delta) === key(d)}`);
+  const refs = d.frame.refs, editedG = new Set([W, X, NT, RO, D]);
+  const badRef = refs.filter(r => editedG.has(r.global_id) || !RvtDelta.target(db, r.global_id, RO_MAP).target);
+  check('D11 FRAME', 'frame refs: >= 3, none edited / reader-only / boxed', refs.length >= 3 && badRef.length === 0, `refs=${refs.length} bad=${badRef.length}`);
   // RED-A: the extractor as it was (no element_source_id)
   const db2 = new SQL.Database(db.export()); db2.run('DROP TABLE element_source_id');
   const r2 = RvtDelta.build({ db: db2, ops, guidByFid });
