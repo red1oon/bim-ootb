@@ -1618,6 +1618,12 @@ async function setupScene(A) {
   // so say so out loud rather than hiding it behind a merge prompt.
   A._openIfcFiles = async function(files) {
     if (!A.importMultiIFC) { console.log('§OPEN_IFC_FAIL reason=no_importMultiIFC'); if (A.status) A.status.textContent = 'IFC import unavailable'; return; }
+    // §RVT-VAULT-HELPER (trial flag on): an IFC over 100 MB gets the Vault dialog; over 900 MB the browser no longer imports a PARTIAL model.
+    // A file converted from a .rvt (_fromRvt) already passed its own gate.
+    if (A.rvtOpenOn && Array.prototype.some.call(files, function(f) { return !f._fromRvt && f.size > 100 * 1048576; })) {
+      var gate = (await A._loadRvtOpen()) && A._vaultGateIfc ? await A._vaultGateIfc(files) : 'browser';
+      if (gate !== 'browser') { console.log('§OPEN_IFC_VAULT choice=' + gate); if (A.status) A.status.textContent = gate === 'cancel' ? 'Cancelled.' : ''; return; }
+    }
     var big = [];
     for (var i = 0; i < files.length; i++) if (files[i].size > 900 * 1048576) big.push(files[i].name + '=' + (files[i].size / 1048576).toFixed(0) + 'MB');
     if (big.length) {
@@ -1647,14 +1653,19 @@ async function setupScene(A) {
   // conversion live in rvt_open.js, fetched only when a .rvt is picked; here only the switch, the route, and the YELLOW line that has
   // to survive the reload opening a model does (rvt_open.js keeps it in sessionStorage; shown once, within 15 min).
   A.rvtOpenOn = new URLSearchParams(location.search).get('rvt') === '1';
-  A._openRvtFiles = function(files) {
-    var stub = A._openRvtFiles;
-    return new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=e97d2192';
-      sc.onload = function() { resolve(A._openRvtFiles !== stub ? A._openRvtFiles(files) : undefined); };
-      sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; resolve(); };
+  A._loadRvtOpen = function() {
+    if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
+    A._rvtOpenLoaded = new Promise(function(resolve) {
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=8e9ae190';
+      sc.onload = function() { resolve(true); };
+      sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);
     });
+    return A._rvtOpenLoaded;
+  };
+  A._openRvtFiles = function(files) {
+    var stub = A._openRvtFiles;
+    return A._loadRvtOpen().then(function(ok) { return ok && A._openRvtFiles !== stub ? A._openRvtFiles(files) : undefined; });
   };
   A._rvtRefuseOff = function(f) {
     console.log('§RVT_OPEN_REFUSE reason=flag_off name=' + f.name + ' bytes=' + f.size);

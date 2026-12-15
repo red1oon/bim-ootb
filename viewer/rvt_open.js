@@ -4,8 +4,9 @@
 // WHAT:  a TRIAL, off unless the page was opened with ?rvt=1 (scene.js loads this file only then, only when a .rvt is picked).
 //        The .rvt is converted to IFC4 text in a Worker (rvt_worker.js, the vendored clean-room reader lib/rvt-0.29.0) and the text is
 //        handed, as a File, to the EXISTING import route A._openIfcFiles — no second import path.
-//        - Refuses a file above RVT_MAX_BYTES: the largest size the in-tab measurement (§RVT-WASM-MEM) read within its memory budget.
-//          It never opens part of a model.
+//        - Size tiers (§RVT-VAULT-HELPER): ≤ 100 MB in the tab; above, the Vault dialog (A._vaultDialog) recommends the local instrument
+//          rvt-vault (127.0.0.1:47800) and offers the tab only up to RVT_MAX_BYTES, the largest size §RVT-WASM-MEM read within budget.
+//          A helper already running takes any .rvt over 100 MB with no dialog. It never opens part of a model.
 //        - YELLOW: after the model opens, one line names every class in the file that the W-RVT-BRIDGE measurement did not pass
 //          (lib/rvt-0.29.0/rvt_bridge_classes.json) and why. The whole model is YELLOW in any case: the line says so first. Opening reloads the page (?db=…), so
 //          the line is kept in sessionStorage and shown by A._rvtShowPendingYellow after the reload.
@@ -17,8 +18,14 @@
   // to 2.2 GB (the largest file that passed, 167,362,560 bytes); a 1.1 GB file failed at the wasm32 4 GB ceiling. The gate is that largest
   // measured pass, not an extrapolation: a bigger file may work, it was not measured.
   var RVT_MAX_BYTES = 167362560;
+  // §RVT-VAULT-HELPER size tiers (owner 2026-12-15: "Be practical set is 100Mb since it's faster and do for IFC file import too"):
+  // ≤ 100 MB the browser, no dialog (the long tail of DIY projects needs no install); above it the Vault dialog recommends the local
+  // instrument (rvt-vault, tools/rvt-vault/) and still offers the browser up to the browser limit; above that limit, no browser option.
+  var PRACTICAL = 100 * 1048576, IFC_LIMIT = 900 * 1048576, HELPER = 'http://127.0.0.1:47800';
+  var LIMIT_LINE = 'Definitely cannot hide in vault. Install local instrument.';   // the owner's words, verbatim
   var KEY = 'rvt_yellow_pending';
   var say = function (t) { if (A.status) A.status.textContent = t; };
+  var mb = function (n) { return Math.round(n / 1048576); };
 
   function yellowLine(hist, table) {
     var bad = [];
@@ -28,20 +35,93 @@
     });
     return { bad: bad };
   }
+  function histOf(text) { var h = {}, re = /^#\d+\s*=\s*(IFC[A-Z0-9]+)\(/gm, m; while ((m = re.exec(text))) h[m[1]] = (h[m[1]] || 0) + 1; return h; }
 
-  A._openRvtFiles = async function (files) {
-    var f = files[0];
-    if (files.length > 1) console.log('§RVT_OPEN_NOTE only the first file is read, ' + files.length + ' were picked');
-    console.log('§RVT_OPEN_START name=' + f.name + ' bytes=' + f.size);
-    if (!RVT_MAX_BYTES || f.size > RVT_MAX_BYTES) {
-      console.log('§RVT_OPEN_REFUSE reason=size bytes=' + f.size + ' max=' + RVT_MAX_BYTES);
-      say('This Revit file is too large to read in a browser tab (' + Math.round(f.size / 1048576) + ' MB; the limit is ' +
-          Math.round(RVT_MAX_BYTES / 1048576) + ' MB). Export it to IFC from Revit and open the IFC.');
-      return;
-    }
+  // the helper answers /v1/hello in 300 ms or it is not there
+  A._vaultHello = async function () {
+    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 300);
+    try { var r = await fetch(HELPER + '/v1/hello', { signal: ac.signal }); return r.ok ? await r.json() : null; }
+    catch (e) { return null; } finally { clearTimeout(t); }
+  };
+
+  // The Vault dialog. kind 'rvt' | 'ifc'; resolves 'helper' (the instrument answered), 'browser' or 'cancel'.
+  A._vaultDialog = function (f, kind, limit) {
+    var over = f.size > limit, rvt = kind === 'rvt';
+    console.log('§VAULT_PANEL shown kind=' + kind + ' file_mb=' + mb(f.size) + ' tier=' + (over ? 'above_browser_limit' : 'large') + ' limit_mb=' + mb(limit));
+    return new Promise(function (resolve) {
+      var bg = document.createElement('div');
+      bg.id = 'vault-dialog';
+      bg.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font:14px/1.45 system-ui,sans-serif';
+      var box = document.createElement('div');
+      box.style.cssText = 'max-width:520px;background:#1d2228;color:#e8e8e8;border:1px solid #444;border-radius:8px;padding:18px 20px;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+      var p = function (t, css) { var d = document.createElement('div'); d.textContent = t; if (css) d.style.cssText = css; box.appendChild(d); return d; };
+      p('Open the vault', 'font-size:17px;font-weight:600;margin-bottom:8px');
+      p('This ' + (rvt ? 'Revit' : 'IFC') + ' file is ' + mb(f.size) + ' MB. Files over 100 MB open much faster with the local instrument: a small program that runs only on this computer. Nothing is uploaded anywhere.');
+      if (over) p(LIMIT_LINE, 'margin-top:8px;font-weight:600;color:#ffd75e');
+      if (!rvt) p('The local instrument reads Revit files today; large IFC files come next.', 'margin-top:6px;color:#aaa;font-size:13px');
+      var wait = p('', 'margin-top:8px;color:#9fd3ff;font-size:13px');
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:14px'; box.appendChild(row);
+      var btn = function (id, t, primary) {
+        var b = document.createElement('button'); b.id = id; b.textContent = t;
+        b.style.cssText = 'padding:7px 14px;border-radius:6px;cursor:pointer;border:1px solid ' + (primary ? '#3b82f6;background:#2563eb;color:#fff;font-weight:600' : 'rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#ddd');
+        row.appendChild(b); return b;
+      };
+      var timer = null, done = function (v) { if (timer) clearInterval(timer); bg.remove(); console.log('§VAULT_PANEL choice=' + v + ' kind=' + kind); resolve(v); };
+      btn('vault-cancel', 'Cancel').onclick = function () { done('cancel'); };
+      if (!over) btn('vault-browser', 'Continue in browser').onclick = function () { done('browser'); };
+      if (rvt) btn('vault-install', 'Install local instrument', true).onclick = function () {
+        wait.textContent = 'Download rvt-vault for this computer and run it (instructions open in a new tab). This window carries on by itself when it starts.';
+        window.open('https://github.com/red1oon/bim-ootb/tree/main/tools/rvt-vault#readme', '_blank', 'noopener');
+        console.log('§VAULT_PANEL install_clicked kind=' + kind);
+        var tries = 0;
+        if (!timer) timer = setInterval(async function () {
+          tries++;
+          var h = await A._vaultHello();
+          if (h) { console.log('§VAULT_PANEL helper_found after_s=' + tries * 2 + ' version=' + h.version); done('helper'); }
+          else wait.textContent = 'Waiting for the local instrument… (' + tries * 2 + ' s)';
+        }, 2000);
+      };
+      bg.appendChild(box); document.body.appendChild(bg);
+    });
+  };
+
+  // .ifc over 100 MB (called from scene.js A._openIfcFiles, trial flag on): 'browser' lets the existing import go on
+  A._vaultGateIfc = async function (files) {
+    var big = Array.prototype.reduce.call(files, function (a, f) { return f.size > a.size ? f : a; }, files[0]);
+    if (big.size <= PRACTICAL) return 'browser';
+    return A._vaultDialog(big, 'ifc', IFC_LIMIT);
+  };
+
+  async function finish(f, ifcText, hist, how) {
+    var entities = 0, types = 0;
+    for (var k in hist) { entities += hist[k]; types++; }
+    var table = (await fetch('lib/rvt-0.29.0/rvt_bridge_classes.json').then(function (r) { return r.json(); }).catch(function () { return { classes: {} }; })).classes || {};
+    var elements = 0;
+    for (var k2 in hist) if (table[k2]) elements += hist[k2];
+    console.log('§RVT_OPEN_CONVERT via=' + how.via + ' secs=' + how.secs.toFixed(1) + (how.wasm_mb != null ? ' wasm_mb=' + how.wasm_mb : '') + ' ifc_bytes=' + ifcText.length +
+      ' entities=' + entities + ' types=' + types + ' measured_class_elements=' + elements + (how.extra || ''));
+    var y = yellowLine(hist, table);
+    var text = 'Opened from a Revit file by a third-party reader (YELLOW: check before relying on it).' +
+      (y.bad.length ? ' Not yet reliable here: ' + y.bad.join('; ') + '.' : ' Every class in this file passed our check against Revit\'s own IFC export.');
+    console.log('§RVT_OPEN_YELLOW classes=' + y.bad.length + (y.bad.length ? ' [' + y.bad.join(' | ') + ']' : ''));
+    var stem = f.name.replace(/\.rvt$/i, '');
+    try { sessionStorage.setItem(KEY, JSON.stringify({ stem: stem, text: text, t: Date.now() })); } catch (e) { /* private mode: the line is still logged */ }
+    var ifcFile = new File([ifcText], stem + '.ifc', { type: 'application/x-step' });
+    ifcFile._fromRvt = true;   // scene.js: its own size gate already ran
+    // Opening a model either reloads the page (?db=…: the banner shows after the reload) or merges into the scene already open
+    // (no reload: show it here). beforeunload fires when a navigation starts, so 3 s with no beforeunload = no reload.
+    var leaving = false, onLeave = function () { leaving = true; };
+    window.addEventListener('beforeunload', onLeave);
+    await A._openIfcFiles([ifcFile]);
+    setTimeout(function () {
+      window.removeEventListener('beforeunload', onLeave);
+      if (!leaving) A._rvtShowPendingYellow('in_place');
+    }, 3000);
+  }
+
+  async function viaTab(f) {
     say('Reading the Revit file in this tab (nothing is uploaded)…');
     var bytes = await f.arrayBuffer();
-    var tableP = fetch('lib/rvt-0.29.0/rvt_bridge_classes.json').then(function (r) { return r.json(); }).catch(function () { return { classes: {} }; });
     var res = await new Promise(function (resolve) {
       var w = new Worker('rvt_worker.js?v=75cdafb6', { type: 'module' });
       w.onmessage = function (e) { w.terminate(); resolve(e.data); };
@@ -53,28 +133,30 @@
       say('Could not read this Revit file: ' + res.error);
       return;
     }
-    var entities = 0, types = 0;
-    for (var k in res.hist) { entities += res.hist[k]; types++; }
-    var table = (await tableP).classes || {};
-    var elements = 0;
-    for (var k2 in res.hist) if (table[k2]) elements += res.hist[k2];
-    console.log('§RVT_OPEN_CONVERT secs=' + res.secs.toFixed(1) + ' wasm_mb=' + res.wasm_mb + ' ifc_bytes=' + res.ifc.length +
-      ' entities=' + entities + ' types=' + types + ' measured_class_elements=' + elements + ' revit=' + res.revit + ' reader_warnings=' + res.warnings);
-    var y = yellowLine(res.hist, table);
-    var text = 'Opened from a Revit file by a third-party reader (YELLOW: check before relying on it).' +
-      (y.bad.length ? ' Not yet reliable here: ' + y.bad.join('; ') + '.' : ' Every class in this file passed our check against Revit\'s own IFC export.');
-    console.log('§RVT_OPEN_YELLOW classes=' + y.bad.length + (y.bad.length ? ' [' + y.bad.join(' | ') + ']' : ''));
-    var stem = f.name.replace(/\.rvt$/i, '');
-    try { sessionStorage.setItem(KEY, JSON.stringify({ stem: stem, text: text, t: Date.now() })); } catch (e) { /* private mode: the line is still logged */ }
-    var ifcFile = new File([res.ifc], stem + '.ifc', { type: 'application/x-step' });
-    // Opening a model either reloads the page (?db=…: the banner shows after the reload) or merges into the scene already open
-    // (no reload: show it here). beforeunload fires when a navigation starts, so 3 s with no beforeunload = no reload.
-    var leaving = false, onLeave = function () { leaving = true; };
-    window.addEventListener('beforeunload', onLeave);
-    await A._openIfcFiles([ifcFile]);
-    setTimeout(function () {
-      window.removeEventListener('beforeunload', onLeave);
-      if (!leaving) A._rvtShowPendingYellow('in_place');
-    }, 3000);
+    await finish(f, res.ifc, res.hist, { via: 'tab', secs: res.secs, wasm_mb: res.wasm_mb, extra: ' revit=' + res.revit + ' reader_warnings=' + res.warnings });
+  }
+
+  async function viaHelper(f) {
+    say('The local instrument is reading the Revit file on this computer…');
+    var t0 = performance.now(), r;
+    try { r = await fetch(HELPER + '/v1/convert', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } }); }
+    catch (e) { console.log('§RVT_OPEN_FAIL reason=helper_unreachable error=' + JSON.stringify(String(e))); say('The local instrument stopped answering.'); return; }
+    var text = await r.text();
+    if (!r.ok) { console.log('§RVT_OPEN_FAIL reason=helper status=' + r.status + ' error=' + JSON.stringify(text.slice(0, 300))); say('The local instrument could not read this file: ' + text.slice(0, 200)); return; }
+    await finish(f, text, histOf(text), { via: 'helper', secs: (performance.now() - t0) / 1000, extra: ' helper_diag="' + (r.headers.get('X-Rvt-Diagnostics') || '') + '"' });
+  }
+
+  A._openRvtFiles = async function (files) {
+    var f = files[0];
+    if (files.length > 1) console.log('§RVT_OPEN_NOTE only the first file is read, ' + files.length + ' were picked');
+    console.log('§RVT_OPEN_START name=' + f.name + ' bytes=' + f.size);
+    if (f.size <= PRACTICAL) { console.log('§RVT_OPEN_ROUTE via=tab reason=small'); return viaTab(f); }
+    var h = await A._vaultHello();
+    if (h) { console.log('§RVT_OPEN_ROUTE via=helper reason=running version=' + h.version); return viaHelper(f); }
+    var choice = await A._vaultDialog(f, 'rvt', RVT_MAX_BYTES);
+    if (choice === 'helper') { console.log('§RVT_OPEN_ROUTE via=helper reason=installed'); return viaHelper(f); }
+    if (choice === 'browser' && f.size <= RVT_MAX_BYTES) { console.log('§RVT_OPEN_ROUTE via=tab reason=user_chose'); return viaTab(f); }
+    console.log('§RVT_OPEN_REFUSE reason=' + (f.size > RVT_MAX_BYTES ? 'size' : 'cancel') + ' bytes=' + f.size + ' max=' + RVT_MAX_BYTES);
+    say(f.size > RVT_MAX_BYTES ? 'This Revit file is over the browser limit (' + mb(RVT_MAX_BYTES) + ' MB). ' + LIMIT_LINE : 'Cancelled.');
   };
 })();

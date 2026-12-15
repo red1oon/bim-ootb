@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# rvt-vault — the local instrument that opens the vault (bim-compiler prompts/MODELLER_MASTER.md §RVT-VAULT-HELPER).
+# Its reader is pinned to the commit W-RVT-BRIDGE measured (rvt-rs v0.29.0, Apache-2.0).
+[package]
+name = "rvt-vault"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+rvt = { git = "https://github.com/DrunkOnJava/rvt-rs", rev = "4980cbefe7a3bc7ed8bae4dd03c7e6aef3cf3a99" }
+
+[profile.release]
+strip = true
+
+# Not part of any outer workspace.
+[workspace]

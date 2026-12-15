@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: MIT
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MODELLER_MASTER.md §RVT-VAULT-HELPER (Witness: W-RVT-VAULT). Read the § log after every run.
+// ISSUE: a browser tab cannot read a big .rvt (wasm32 stops at 4 GB: a 1.1 GB file failed, §RVT-WASM-MEM); the same reader on the machine
+//        reads it (104 s, 7.4 GB). The owner allowed ONE install for this case only ("the panel to open the vault").
+// WHAT:  a local instrument the user runs on their own machine. It listens on 127.0.0.1:47800 ONLY and answers exactly two requests:
+//          GET  /v1/hello    -> {"name","version","reader"}
+//          POST /v1/convert  -> body = the .rvt bytes the user picked in the page; answer = IFC4 text (the reader's `rvt-ifc` build, scaffold mode)
+//        It never reads a path from a request, never writes a file, keeps nothing after answering. A request whose Origin is not the
+//        Viewer's own (GitHub Pages, localhost, or one given with --allow-origin) is refused before its body is read.
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use rvt::RevitFile;
+use rvt::ifc::step_writer::{StepOptions, write_step_to};
+use rvt::ifc::{ExportOptions, ExportQualityMode, run_export_with_limits};
+use rvt::reader::OpenLimits;
+
+const PORT: u16 = 47800;
+const MAX_BODY: u64 = 4 << 30;
+const READER: &str = "rvt-rs 0.29.0 @ 4980cbe";
+
+fn allowed(origin: &str, extra: &[String]) -> bool {
+    origin == "https://red1oon.github.io"
+        || origin == "http://localhost"
+        || origin.starts_with("http://localhost:")
+        || origin == "http://127.0.0.1"
+        || origin.starts_with("http://127.0.0.1:")
+        || extra.iter().any(|e| e == origin)
+}
+
+fn respond(s: &mut TcpStream, code: &str, origin: Option<&str>, ctype: &str, extra: &str, body: &[u8]) {
+    let mut h = format!("HTTP/1.1 {code}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n", body.len());
+    if let Some(o) = origin {
+        h.push_str(&format!(
+            "Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
+             Access-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\n\
+             Access-Control-Expose-Headers: X-Rvt-Diagnostics\r\n"
+        ));
+    }
+    h.push_str(extra);
+    h.push_str("\r\n");
+    let _ = s.write_all(h.as_bytes());
+    let _ = s.write_all(body);
+}
+
+fn convert(bytes: Vec<u8>) -> Result<(String, String), String> {
+    let mut rf = RevitFile::open_bytes_with_limits(bytes, OpenLimits::default()).map_err(|e| e.to_string())?;
+    let options = ExportOptions::default().with_mode(ExportQualityMode::Scaffold);
+    let run = run_export_with_limits(&mut rf, &options, rvt::walker::WalkerLimits::default()).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    write_step_to(&run.model, &StepOptions::default(), &mut out).map_err(|e| e.to_string())?;
+    let diag = format!(
+        "warnings={} partial={}",
+        run.diagnostics.warnings.len(),
+        run.diagnostics.is_partial()
+    );
+    String::from_utf8(out).map(|t| (t, diag)).map_err(|e| e.to_string())
+}
+
+fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>) {
+    let mut r = BufReader::new(match s.try_clone() { Ok(c) => c, Err(_) => return });
+    let mut line = String::new();
+    if r.read_line(&mut line).is_err() { return; }
+    let mut parts = line.split_whitespace();
+    let (method, path) = (parts.next().unwrap_or("").to_string(), parts.next().unwrap_or("").to_string());
+    let (mut origin, mut len) = (None::<String>, 0u64);
+    loop {
+        let mut h = String::new();
+        if r.read_line(&mut h).is_err() || h == "\r\n" || h.is_empty() { break; }
+        let lower = h.to_ascii_lowercase();
+        if let Some(v) = lower.strip_prefix("origin:") { origin = Some(h[h.len() - v.len()..].trim().to_string()); }
+        if let Some(v) = lower.strip_prefix("content-length:") { len = v.trim().parse().unwrap_or(0); }
+    }
+    let ok_origin = origin.as_deref().filter(|o| allowed(o, extra));
+    if ok_origin.is_none() {
+        println!("§VAULT_REFUSE origin={} method={method} path={path}", origin.as_deref().unwrap_or("-"));
+        return respond(&mut s, "403 Forbidden", None, "text/plain", "", b"origin not allowed");
+    }
+    match (method.as_str(), path.as_str()) {
+        ("OPTIONS", _) => respond(&mut s, "204 No Content", ok_origin, "text/plain", "", b""),
+        ("GET", "/v1/hello") => {
+            let b = format!("{{\"name\":\"rvt-vault\",\"version\":\"{}\",\"reader\":\"{READER}\"}}", env!("CARGO_PKG_VERSION"));
+            respond(&mut s, "200 OK", ok_origin, "application/json", "", b.as_bytes())
+        }
+        ("POST", "/v1/convert") => {
+            if len == 0 || len > MAX_BODY {
+                return respond(&mut s, "413 Payload Too Large", ok_origin, "text/plain", "", b"body missing or over 4 GiB");
+            }
+            let _one = busy.lock().unwrap_or_else(|p| p.into_inner());   // one conversion at a time: memory
+            let t0 = Instant::now();
+            let mut bytes = vec![0u8; len as usize];
+            if r.read_exact(&mut bytes).is_err() { return; }
+            match convert(bytes) {
+                Ok((ifc, diag)) => {
+                    let ents = ifc.lines().filter(|l| l.starts_with('#')).count();
+                    println!("§VAULT_CONVERT bytes={len} secs={:.1} ifc_bytes={} entities={ents} {diag}", t0.elapsed().as_secs_f64(), ifc.len());
+                    respond(&mut s, "200 OK", ok_origin, "application/x-step", &format!("X-Rvt-Diagnostics: {diag}\r\n"), ifc.as_bytes())
+                }
+                Err(e) => {
+                    println!("§VAULT_FAIL bytes={len} secs={:.1} error={e:?}", t0.elapsed().as_secs_f64());
+                    respond(&mut s, "422 Unprocessable Entity", ok_origin, "text/plain", "", e.as_bytes())
+                }
+            }
+        }
+        _ => respond(&mut s, "404 Not Found", ok_origin, "text/plain", "", b"not found"),
+    }
+}
+
+fn main() {
+    let mut extra = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "--allow-origin" { if let Some(o) = args.next() { extra.push(o); } }
+        else if a == "--version" { println!("rvt-vault {} ({READER})", env!("CARGO_PKG_VERSION")); return; }
+    }
+    let l = match TcpListener::bind(("127.0.0.1", PORT)) {
+        Ok(l) => l,
+        Err(e) => { println!("§VAULT_PORT_BUSY port={PORT} error={e}"); std::process::exit(2); }
+    };
+    println!("§VAULT_LISTEN port={PORT} reader={READER} extra_origins={}", extra.len());
+    let extra = Arc::new(extra);
+    let busy = Arc::new(Mutex::new(()));
+    for s in l.incoming().flatten() {
+        let (e, b) = (extra.clone(), busy.clone());
+        std::thread::spawn(move || handle(s, &e, &b));
+    }
+}
