@@ -1643,6 +1643,43 @@ async function setupScene(A) {
     await A._openDbBytes(out.buildingName + '.db', new Uint8Array(bytes));
   };
 
+  // bim-compiler prompts/MODELLER_MASTER.md §RVT-OPEN-VIEWER (W-RVT-OPEN): "Open .rvt" TRIAL, OFF unless ?rvt=1. The reader and the
+  // conversion live in rvt_open.js, fetched only when a .rvt is picked; here only the switch, the route, and the YELLOW line that has
+  // to survive the reload opening a model does (rvt_open.js keeps it in sessionStorage; shown once, within 15 min).
+  A.rvtOpenOn = new URLSearchParams(location.search).get('rvt') === '1';
+  A._openRvtFiles = function(files) {
+    var stub = A._openRvtFiles;
+    return new Promise(function(resolve) {
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=e97d2192';
+      sc.onload = function() { resolve(A._openRvtFiles !== stub ? A._openRvtFiles(files) : undefined); };
+      sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; resolve(); };
+      document.head.appendChild(sc);
+    });
+  };
+  A._rvtRefuseOff = function(f) {
+    console.log('§RVT_OPEN_REFUSE reason=flag_off name=' + f.name + ' bytes=' + f.size);
+    if (A.status) A.status.textContent = 'Revit (.rvt) files cannot be opened here yet. Export an IFC from Revit and open that.';
+  };
+  A._rvtShowPendingYellow = function(where) {
+    var raw = null, p = null;
+    try { raw = sessionStorage.getItem('rvt_yellow_pending'); sessionStorage.removeItem('rvt_yellow_pending'); } catch (e) { return; }
+    if (!raw) return;
+    try { p = JSON.parse(raw); } catch (e) { p = null; }
+    if (!p || !(Date.now() - p.t < 15 * 60000)) { console.log('§RVT_OPEN_YELLOW_STALE'); return; }
+    var el = document.getElementById('rvt-yellow') || document.createElement('div');
+    el.id = 'rvt-yellow';
+    el.style.cssText = 'position:fixed;left:12px;bottom:12px;max-width:min(720px,90vw);z-index:9000;background:#fff3b0;color:#3a3000;' +
+      'border:1px solid #d9b300;border-radius:6px;padding:8px 32px 8px 10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)';
+    el.textContent = p.text;
+    var x = document.createElement('button'); x.textContent = '×'; x.title = 'Close';
+    x.style.cssText = 'position:absolute;right:6px;top:4px;border:0;background:none;font-size:16px;cursor:pointer;color:#3a3000';
+    x.onclick = function() { el.remove(); };
+    el.appendChild(x);
+    document.body.appendChild(el);
+    console.log('§RVT_OPEN_YELLOW_SHOWN where=' + (where || 'after_reload') + ' stem=' + p.stem + ' chars=' + p.text.length);
+  };
+  if (new URLSearchParams(location.search).get('db')) setTimeout(function() { A._rvtShowPendingYellow('after_reload'); }, 0);
+
   // bim-compiler prompts/FILM_UAT_GUIDE.md §5.18 L4: opening a file reloads the Viewer at ?db=…; the iDempiere sign-in context it was opened with (erp, erpUser, erpClient,
   // erpRole, erpOrg, erpWarehouse: config.js LEGACY_ERP_CTX, never the password) is carried across, else › ERP asks for ids nobody knows (measured: the window came up empty).
   A._erpParams = function() {
@@ -1656,11 +1693,13 @@ async function setupScene(A) {
     if (window.showOpenFilePicker) {
       try {
         var picks = await window.showOpenFilePicker({ multiple: true,
-          types: [{ description: 'Building database or IFC', accept: { 'application/x-sqlite3': ['.db', '.sqlite'], 'application/x-step': ['.ifc'] } }] });
+          types: [{ description: 'Building database or IFC', accept: Object.assign({ 'application/x-sqlite3': ['.db', '.sqlite'], 'application/x-step': ['.ifc'] },
+            A.rvtOpenOn ? { 'application/octet-stream': ['.rvt'] } : {}) }] });
         var fsaFiles = [];
         for (var pi = 0; pi < picks.length; pi++) fsaFiles.push(await picks[pi].getFile());
         console.log('§OPEN_PICK mode=fsa n=' + fsaFiles.length + ' name=' + fsaFiles[0].name + ' bytes=' + fsaFiles[0].size);
         if (/\.ifc$/i.test(fsaFiles[0].name)) { await A._openIfcFiles(fsaFiles); return; }
+        if (/\.rvt$/i.test(fsaFiles[0].name)) { if (A.rvtOpenOn) await A._openRvtFiles(fsaFiles); else A._rvtRefuseOff(fsaFiles[0]); return; }
         // §BUG 2026-08-29: selecting a meta.db + geo.db pair together used to silently drop everything
         // past fsaFiles[0] — picker return order isn't guaranteed alphabetical-by-role, so "geo.db"
         // (no elements_meta at all) could load ALONE while meta.db (the actual data) was discarded.
@@ -1679,13 +1718,14 @@ async function setupScene(A) {
         return;
       } catch (e) { if (e.name === 'AbortError') { console.log('§OPEN_CANCEL user'); return; } /* fall through */ }
     }
-    var input = document.createElement('input'); input.type = 'file'; input.accept = '.db,.sqlite,.ifc';
+    var input = document.createElement('input'); input.type = 'file'; input.accept = '.db,.sqlite,.ifc' + (A.rvtOpenOn ? ',.rvt' : '');
     input.multiple = true; input.style.display = 'none';
     input.addEventListener('change', async function(){
       if (!input.files.length) return;
       var file = input.files[0];
       console.log('§OPEN_PICK mode=input n=' + input.files.length + ' name=' + file.name + ' bytes=' + file.size);
       if (/\.ifc$/i.test(file.name)) { await A._openIfcFiles(input.files); }
+      else if (/\.rvt$/i.test(file.name)) { if (A.rvtOpenOn) await A._openRvtFiles(input.files); else A._rvtRefuseOff(file); }
       else {
         var files2 = Array.prototype.slice.call(input.files);
         var metaFile2 = files2.filter(function(f) { return /_meta\.db$/i.test(f.name); })[0];

@@ -1,0 +1,277 @@
+{
+ "source": "W-RVT-BRIDGE, bim-compiler prompts/MODELLER_MASTER.md \u00a7RVT-BRIDGE RESULT (set 1: 7 disciplines, clean pair; anonymous totals)",
+ "reader": "rvt-rs 0.29.0 @ 4980cbe",
+ "measured": "2026-12-15",
+ "classes": {
+  "IFCAIRTERMINAL": {
+   "ifc": "IfcAirTerminal",
+   "verdict": "NO-GO",
+   "why": [
+    "storey differs from Revit's export"
+   ],
+   "matched": 26,
+   "oracle": 26
+  },
+  "IFCALARM": {
+   "ifc": "IfcAlarm",
+   "verdict": "GO",
+   "why": [],
+   "matched": 8,
+   "oracle": 8
+  },
+  "IFCBEAM": {
+   "ifc": "IfcBeam",
+   "verdict": "NO-GO",
+   "why": [
+    "type names not read",
+    "shape is approximate"
+   ],
+   "matched": 189,
+   "oracle": 189
+  },
+  "IFCBUILDINGELEMENTPROXY": {
+   "ifc": "IfcBuildingElementProxy",
+   "verdict": "NO-GO",
+   "why": [
+    "some type names differ",
+    "storey differs from Revit's export"
+   ],
+   "matched": 1769,
+   "oracle": 1798
+  },
+  "IFCCABLECARRIERFITTING": {
+   "ifc": "IfcCableCarrierFitting",
+   "verdict": "NO-GO",
+   "why": [
+    "some missing (in our test: 951 of 1127 found)",
+    "type names not read",
+    "shape is approximate"
+   ],
+   "matched": 951,
+   "oracle": 1127
+  },
+  "IFCCABLECARRIERSEGMENT": {
+   "ifc": "IfcCableCarrierSegment",
+   "verdict": "NO-GO",
+   "why": [
+    "some missing (in our test: 1216 of 1468 found)",
+    "type names not read"
+   ],
+   "matched": 1216,
+   "oracle": 1468
+  },
+  "IFCCOLUMN": {
+   "ifc": "IfcColumn",
+   "verdict": "GO",
+   "why": [],
+   "matched": 244,
+   "oracle": 244
+  },
+  "IFCCONTROLLER": {
+   "ifc": "IfcController",
+   "verdict": "NO-GO",
+   "why": [
+    "written as another class"
+   ],
+   "matched": 1,
+   "oracle": 1
+  },
+  "IFCCOVERING": {
+   "ifc": "IfcCovering",
+   "verdict": "NO-GO",
+   "why": [
+    "some missing (in our test: 27 of 35 found)"
+   ],
+   "matched": 27,
+   "oracle": 35
+  },
+  "IFCCURTAINWALL": {
+   "ifc": "IfcCurtainWall",
+   "verdict": "GO",
+   "why": [],
+   "matched": 7,
+   "oracle": 7
+  },
+  "IFCDOOR": {
+   "ifc": "IfcDoor",
+   "verdict": "PARTIAL",
+   "why": [
+    "shape is approximate"
+   ],
+   "matched": 65,
+   "oracle": 65
+  },
+  "IFCDUCTFITTING": {
+   "ifc": "IfcDuctFitting",
+   "verdict": "GO",
+   "why": [],
+   "matched": 180,
+   "oracle": 180
+  },
+  "IFCDUCTSEGMENT": {
+   "ifc": "IfcDuctSegment",
+   "verdict": "NO-GO",
+   "why": [
+    "some missing (in our test: 112 of 148 found)"
+   ],
+   "matched": 112,
+   "oracle": 148
+  },
+  "IFCELEMENTASSEMBLY": {
+   "ifc": "IfcElementAssembly",
+   "verdict": "NO-GO",
+   "why": [
+    "not read by the reader"
+   ],
+   "matched": 0,
+   "oracle": 39
+  },
+  "IFCFLOWTERMINAL": {
+   "ifc": "IfcFlowTerminal",
+   "verdict": "NO-GO",
+   "why": [
+    "storey differs from Revit's export",
+    "shape is approximate"
+   ],
+   "matched": 293,
+   "oracle": 293
+  },
+  "IFCFURNITURE": {
+   "ifc": "IfcFurniture",
+   "verdict": "NO-GO",
+   "why": [
+    "storey differs from Revit's export"
+   ],
+   "matched": 132,
+   "oracle": 132
+  },
+  "IFCGRID": {
+   "ifc": "IfcGrid",
+   "verdict": "NO-GO",
+   "why": [
+    "not read by the reader"
+   ],
+   "matched": 0,
+   "oracle": 7
+  },
+  "IFCLIGHTFIXTURE": {
+   "ifc": "IfcLightFixture",
+   "verdict": "PARTIAL",
+   "why": [
+    "shape is approximate"
+   ],
+   "matched": 189,
+   "oracle": 189
+  },
+  "IFCMEMBER": {
+   "ifc": "IfcMember",
+   "verdict": "NO-GO",
+   "why": [
+    "written as another class",
+    "type names not read",
+    "shape is approximate"
+   ],
+   "matched": 575,
+   "oracle": 575
+  },
+  "IFCPIPEFITTING": {
+   "ifc": "IfcPipeFitting",
+   "verdict": "PARTIAL",
+   "why": [
+    "shape is approximate"
+   ],
+   "matched": 1148,
+   "oracle": 1148
+  },
+  "IFCPIPESEGMENT": {
+   "ifc": "IfcPipeSegment",
+   "verdict": "NO-GO",
+   "why": [
+    "some missing (in our test: 999 of 1066 found)"
+   ],
+   "matched": 999,
+   "oracle": 1066
+  },
+  "IFCPLATE": {
+   "ifc": "IfcPlate",
+   "verdict": "GO",
+   "why": [],
+   "matched": 120,
+   "oracle": 120
+  },
+  "IFCRAILING": {
+   "ifc": "IfcRailing",
+   "verdict": "GO",
+   "why": [],
+   "matched": 2,
+   "oracle": 2
+  },
+  "IFCROOF": {
+   "ifc": "IfcRoof",
+   "verdict": "NO-GO",
+   "why": [
+    "some type names differ"
+   ],
+   "matched": 9,
+   "oracle": 9
+  },
+  "IFCSHADINGDEVICE": {
+   "ifc": "IfcShadingDevice",
+   "verdict": "NO-GO",
+   "why": [
+    "written as another class",
+    "storey differs from Revit's export"
+   ],
+   "matched": 50,
+   "oracle": 50
+  },
+  "IFCSLAB": {
+   "ifc": "IfcSlab",
+   "verdict": "GO",
+   "why": [],
+   "matched": 414,
+   "oracle": 417
+  },
+  "IFCSTAIR": {
+   "ifc": "IfcStair",
+   "verdict": "GO",
+   "why": [],
+   "matched": 4,
+   "oracle": 4
+  },
+  "IFCSTAIRFLIGHT": {
+   "ifc": "IfcStairFlight",
+   "verdict": "PARTIAL",
+   "why": [
+    "shape is approximate"
+   ],
+   "matched": 8,
+   "oracle": 8
+  },
+  "IFCVALVE": {
+   "ifc": "IfcValve",
+   "verdict": "NO-GO",
+   "why": [
+    "not read by the reader"
+   ],
+   "matched": 0,
+   "oracle": 58
+  },
+  "IFCWALL": {
+   "ifc": "IfcWall",
+   "verdict": "PARTIAL",
+   "why": [
+    "shape is approximate"
+   ],
+   "matched": 509,
+   "oracle": 509
+  },
+  "IFCWINDOW": {
+   "ifc": "IfcWindow",
+   "verdict": "GO",
+   "why": [],
+   "matched": 83,
+   "oracle": 83
+  }
+ }
+}
