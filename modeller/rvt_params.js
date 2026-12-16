@@ -52,7 +52,7 @@
     console.log('§RVT_OPEN_START app=modeller name=' + file.name + ' bytes=' + file.size);
     if (file.size > RVT_MAX_BYTES) { console.log('§RVT_OPEN_REFUSE app=modeller reason=size bytes=' + file.size + ' max=' + RVT_MAX_BYTES); say('This Revit file is over the browser limit (' + Math.round(RVT_MAX_BYTES / 1048576) + ' MB): open it in the Viewer with the local instrument.'); return null; }
     if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=494432ec');
-    say('Reading the Revit file in this tab (nothing is uploaded)…');
+    say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
     var t0 = performance.now(), buf = await file.arrayBuffer(), sha = hex(await crypto.subtle.digest('SHA-256', buf));
     var r = await window.RvtSavedParams.convertInTab(file, '../viewer/');
     if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }

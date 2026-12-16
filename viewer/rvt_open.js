@@ -103,7 +103,7 @@
     console.log('§RVT_OPEN_CONVERT via=' + how.via + ' secs=' + how.secs.toFixed(1) + (how.wasm_mb != null ? ' wasm_mb=' + how.wasm_mb : '') + ' ifc_bytes=' + ifcText.length +
       ' entities=' + entities + ' types=' + types + ' measured_class_elements=' + elements + (how.extra || ''));
     var y = yellowLine(hist, table);
-    var text = 'Opened from a Revit file by a third-party reader (YELLOW: check before relying on it).' +
+    var text = 'Revit file (trial): opened by a third-party reader (YELLOW: check before relying on it). IFC stays the standard route.' +
       (y.bad.length ? ' Not yet reliable here: ' + y.bad.join('; ') + '.' : ' Every class in this file passed our check against Revit\'s own IFC export.');
     console.log('§RVT_OPEN_YELLOW classes=' + y.bad.length + (y.bad.length ? ' [' + y.bad.join(' | ') + ']' : ''));
     var stem = f.name.replace(/\.rvt$/i, '');
@@ -122,7 +122,7 @@
   }
 
   async function viaTab(f) {
-    say('Reading the Revit file in this tab (nothing is uploaded)…');
+    say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
     var bytes = await f.arrayBuffer();
     var res = await new Promise(function (resolve) {
       var w = new Worker('rvt_worker.js?v=7be02d0c', { type: 'module' });
