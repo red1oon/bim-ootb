@@ -355,10 +355,34 @@
     function _q(sql, args) { try { return A.dbQuery(sql, args || []) || []; } catch (e) { return []; } }
 
     // the model, from the open building. Everything the pure function asks for is read here, once per call.
+    // G8g2 (bim-compiler MODELLER_MASTER §RVT-TOUR FIXES): a building opened from an IFC / .rvt has no storey_walkable_raster (an offline build), so the room graph found no door
+    // to the outside (exits=0) and "walk there" had no entrance. Built here ONCE per building by the SAME builder the offline script uses (common/storey_raster_build.js), only when the
+    // table is absent / empty AND the building keeps its rooms in ifc_spaces; in memory only (A.db), never written to the file. Cost logged per the PERF BUDGET: ms, heap, vertices read.
+    function _heapMB() { try { return Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) { return -1; } }
+    function _ensureRaster() {
+      try {
+        if (A._rasterDb === A.db) return;   // once per opened db
+        A._rasterDb = A.db;
+        var have = _q("SELECT name FROM sqlite_master WHERE name='storey_walkable_raster'").length ? _q('SELECT COUNT(*) FROM storey_walkable_raster')[0][0] : 0;
+        if (have > 0 || !_q('SELECT 1 FROM ifc_spaces LIMIT 1').length) return;
+        var RG = window.RoomGraph, SB = window.StoreyRasterBuild, RealG = window.RealGeometry;
+        if (!RG || !SB || !RealG) { console.log('§GO_THERE_RASTER skipped: modules not loaded'); return; }
+        var t0 = performance.now(), h0 = _heapMB(), none = function () {};
+        var graph = RG.buildGraph(A.dbQuery, { log: none });
+        var gi = RealG.buildGeometryIndex(A.db, A.libDb || A.db), verts = 0;
+        Object.keys(gi.resolved || {}).forEach(function (h) { var g = gi.resolved[h]; if (g && g.positions) verts += g.positions.length / 3; });
+        var built = SB.buildAll(A.dbQuery, gi, graph, none), bytes = 0;
+        A.db.run('CREATE TABLE IF NOT EXISTS storey_walkable_raster (storey TEXT PRIMARY KEY, res REAL, x0 REAL, y0 REAL, cols INTEGER, rows INTEGER, bits BLOB)');
+        built.forEach(function (e) { A.db.run(SB.rasterToSql(e.raster)); bytes += e.raster.bits.length; });
+        if (A._invalidateRoomGraph) A._invalidateRoomGraph();
+        console.log('§GO_THERE_RASTER built storeys=' + built.length + ' bytes=' + bytes + ' verts_read=' + Math.round(verts) + ' ms=' + Math.round(performance.now() - t0) + ' heapMB_before=' + h0 + ' heapMB_after=' + _heapMB());
+      } catch (e) { console.log('§GO_THERE_RASTER_ERR ' + (e && e.message)); }
+    }
     async function _roomsReady() {
       var note = '';
       try {
         await A.loadNavigate();
+        _ensureRaster();
         if (A.ensureRooms) { var er = await A.ensureRooms({}); note = 'ensureRooms=' + (er && er.status) + (er && er.rooms != null ? ' rooms=' + er.rooms : ''); }
       } catch (e) { note = 'rooms unavailable: ' + (e && e.message); }
       var g = null; try { g = A.getRoomGraph ? A.getRoomGraph() : null; } catch (e2) { g = null; }

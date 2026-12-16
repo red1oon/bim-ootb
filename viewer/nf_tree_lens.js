@@ -757,6 +757,7 @@
     // FLY_TOUR_CORRIDOR_GRAPH.md §S2 — the Fly tour shares THIS cache (one graph per building,
     // never two). Read-only alias; invalidation stays in ensureRooms/needle above.
     A.getRoomGraph = _roomGraphFor;
+    A._invalidateRoomGraph = function () { _pathGraphCache = null; _pathGraphBld = null; };   // G8g2: go_there.js built a storey raster after the graph was cached
 
     // §CORRIDOR-TYPE-LABEL (2026-07-14, user ask): Type-grouped room tree DISPLAY-only override —
     // a room whose centroid sits on a real, door+wall-verified hallway backbone
