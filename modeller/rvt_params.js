@@ -135,7 +135,7 @@
     var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
     // §RVT-PARITY step 2: the control table (modeller/rvt_write_capability.json) decides which ops may be written; this menu only asks it
     if (!window.RvtCapability) await loadScript('rvt_capability.js?v=73078f66');
-    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=2d802c37')).json(); } catch (e) { window.__rvtCapTable = null; } }
+    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=7e60ef4c')).json(); } catch (e) { window.__rvtCapTable = null; } }
     if (!window.__rvtCapTable) return fin('no_capability_table', 'The write-back control table did not load: nothing is written without it.');
     var capTable = window.__rvtCapTable, capDecide = function (q) { return window.RvtCapability.decide(capTable, q); };
     var b = window.RvtDelta.build({ db: db, ops: O._geomOps(), guidByFid: window.__arcGuidByFid || {}, source: src, made: { app: 'BIM OOTB Modeller', at: new Date().toISOString() }, engine: 'rvtio', capability: capDecide });
