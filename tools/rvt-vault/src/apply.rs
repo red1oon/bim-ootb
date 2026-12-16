@@ -27,17 +27,27 @@ fn private_dir() -> std::io::Result<PathBuf> {
 }
 
 struct Run { ok: bool, verdict: String, reason: String }
+fn good(v: &str) -> bool { v == "PASS" || v == "SELF" }
 
 // one RvtIO edit-parameters run through the wrapper; reason = RvtIO's first error line (or the wrapper's verdict)
+// engine: "direct:<RvtIO.Cli>" (the release: RvtIO bundled beside the instrument, self-contained) or a path to rvtio_nonet.sh (the lane's traced
+// wrapper). §RVT-ROUNDTRIP-TOUR T-G1: what the instrument itself enforces on the RvtIO child, every platform: no .NET diagnostics IPC socket
+// (DOTNET_EnableDiagnostics=0), no telemetry, its own temp folder as the working directory; the verdict is then SELF (self-enforced, not traced);
+// the traced proof that the child opens no socket is the Linux witness (W-RVT-RELEASE, strace), Windows enforcement is row G1b.
 fn rvtio(nonet: &str, dir: &Path, src: &str, out: &str, edits: &str) -> Run {
-    let r = Command::new("bash").arg(nonet).args(["edit-parameters", src, out, edits])
-        .env("RVTIO_NONET_LOG", dir.join("nonet.trace")).current_dir(dir).output();
+    let direct = nonet.strip_prefix("direct:");
+    let r = match direct {
+        Some(exe) => Command::new(exe).args(["edit-parameters", src, out, edits]).env("DOTNET_EnableDiagnostics", "0")
+            .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1").env("DOTNET_NOLOGO", "1").current_dir(dir).output(),
+        None => Command::new("bash").arg(nonet).args(["edit-parameters", src, out, edits])
+            .env("RVTIO_NONET_LOG", dir.join("nonet.trace")).current_dir(dir).output(),
+    };
     let o = match r { Ok(o) => o, Err(e) => return Run { ok: false, verdict: "NOT_RUN".into(), reason: format!("wrapper did not start: {e}") } };
     let text = format!("{}\n{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
-    let verdict = text.lines().find(|l| l.starts_with("§RVTIO_NONET")).and_then(|l| l.split("verdict=").nth(1)).map(|v| v.split_whitespace().next().unwrap_or("").to_string())
+    let verdict = if direct.is_some() { "SELF".to_string() } else { text.lines().find(|l| l.starts_with("§RVTIO_NONET")).and_then(|l| l.split("verdict=").nth(1)).map(|v| v.split_whitespace().next().unwrap_or("").to_string())
         .or_else(|| text.lines().find(|l| l.starts_with("§RVTIO_PIN")).and_then(|l| l.split("verdict=").nth(1)).map(|v| format!("PIN_{}", v.trim())))
-        .unwrap_or_else(|| "NONE".into());
-    let ok = o.status.success() && verdict == "PASS" && dir.join(out).exists();
+        .unwrap_or_else(|| "NONE".into()) };
+    let ok = o.status.success() && good(&verdict) && dir.join(out).exists();
     let mut reason = text.lines().find(|l| l.to_ascii_lowercase().contains("error") || l.contains("refused")).unwrap_or("").trim().to_string();
     if reason.to_ascii_lowercase().contains("cloud") { reason = format!("cloud-model — save a standalone local copy in Revit first (RvtIO: {reason})"); }
     if !ok && reason.is_empty() { reason = format!("rvtio exit={:?} verdict={verdict}", o.status.code()); }
@@ -73,7 +83,7 @@ pub fn apply(body: &[u8], nonet: Option<&str>) -> (&'static str, Value, Vec<u8>)
         return finish("409 Conflict", result, res, Vec::new());
     }
     let Some(nonet) = nonet else {
-        for r in res.iter_mut() { r["reason"] = json!("no_rvtio: the instrument was started without --rvtio-nonet"); }
+        for r in res.iter_mut() { r["reason"] = json!("no_rvtio: RvtIO is not beside the instrument (rvtio/RvtIO.Cli) and no --rvtio / --rvtio-nonet was given"); }
         return finish("503 Service Unavailable", result, res, Vec::new());
     };
     // the edits RvtIO takes; anything else stays as RvtIO cannot write it
@@ -94,16 +104,16 @@ pub fn apply(body: &[u8], nonet: Option<&str>) -> (&'static str, Value, Vec<u8>)
         result["nonet"] = json!(all.verdict);
         let mut cur = String::from("src.rvt");
         if all.ok { for (i, _) in &edits { res[*i]["status"] = json!("applied"); } cur = "out.rvt".into(); }
-        else if all.verdict != "PASS" || all.reason.contains("cloud-model") {
+        else if !good(&all.verdict) || all.reason.contains("cloud-model") {
             // the contract failed, or the whole file is refused: no per-op retry
-            for (i, _) in &edits { res[*i]["reason"] = json!(if all.verdict != "PASS" { format!("nonet_{}: {}", all.verdict, all.reason) } else { all.reason.clone() }); }
+            for (i, _) in &edits { res[*i]["reason"] = json!(if !good(&all.verdict) { format!("nonet_{}: {}", all.verdict, all.reason) } else { all.reason.clone() }); }
         } else {
             // RvtIO refused the batch: each op alone, chained, so every op carries RvtIO's own reason
             for (k, (i, e)) in edits.iter().enumerate() {
                 let (ej, oj) = (format!("e{k}.json"), format!("o{k}.rvt"));
                 if std::fs::write(dir.join(&ej), Value::Array(vec![e.clone()]).to_string()).is_err() { res[*i]["reason"] = json!("temp write"); continue; }
                 let one = rvtio(nonet, &dir, &cur, &oj, &ej);
-                if one.verdict != "PASS" { result["nonet"] = json!(one.verdict.clone()); }
+                if !good(&one.verdict) { result["nonet"] = json!(one.verdict.clone()); }
                 if one.ok { res[*i]["status"] = json!("applied"); cur = oj; } else { res[*i]["reason"] = json!(one.reason); }
             }
         }
