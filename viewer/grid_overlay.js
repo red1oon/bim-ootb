@@ -65,7 +65,7 @@ function setupGridOverlay(APP) {
 
     // §GRID_STOREY door-aware ranking — Bug #1 fix.
     // Sub-grade element clusters (foundations, piles) pass elementCount≥5 but have no doors.
-    // Habitable storeys always have doors. Rank by door count (desc) then by floorZ (asc).
+    // Habitable storeys always have doors. Keep the storeys that have a door, lowest floorZ first (G8a).
     var storeyDoorCounts = {};
     try {
       var dr = A.db.exec(
@@ -82,12 +82,11 @@ function setupGridOverlay(APP) {
 
     var hasDoorData = Object.keys(storeyDoorCounts).length > 0;
     if (hasDoorData) {
-      significant = significant.slice().sort(function(a, b) {
-        var da = storeyDoorCounts[a.name] || 0;
-        var db2 = storeyDoorCounts[b.name] || 0;
-        if (da !== db2) return db2 - da; // more doors first
-        return a.floorZ - b.floorZ;      // then lower floor first
-      });
+      // G8a (bim-compiler MODELLER_MASTER §RVT-TOUR AUDIT): "GF" is the LOWEST storey that has a door, "L1" the next one. The old rule (most doors first) put
+      // 'Level 4' first on a 15-storey .rvt building and 'Level 2' first on Duplex. Storeys with no door (foundations, piles, roofs) stay out, as Bug #1 wanted.
+      var doored = significant.filter(function(s) { return (storeyDoorCounts[s.name] || 0) > 0; });
+      if (doored.length) significant = doored;
+      significant = significant.slice().sort(function(a, b) { return a.floorZ - b.floorZ; });   // lowest floor first
       log('§GRID_STOREY door-aware sort storeyDoors=' + JSON.stringify(storeyDoorCounts));
     }
 
