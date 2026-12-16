@@ -51,6 +51,20 @@
      "verdict": "GREEN",
      "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H2 (the file written for the Revit open test; its sha256 is reproduced on every run)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md \u00a7RVT-PARITY",
+     "date": "2026-12-16",
+     "file_sha256": "67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557",
+     "source_sha256": "c805df445d613b408e37337765572021265e3f5dfdc7d1fa53b22ba1600b8014",
+     "expect": {
+      "element_id": 20898,
+      "param": "ALL_MODEL_MARK",
+      "value": "W-01",
+      "original": "93"
+     }
     }
    ],
    "note": "Window Mark: written by RvtIO and re-read by rvt-rs on a Revit 2024 file. Not yet opened in Revit.",

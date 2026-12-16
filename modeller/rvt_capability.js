@@ -109,5 +109,58 @@
     return out;
   }
 
-  return { decide: decide, validate: validate, coverage: coverage, evidenceGaps: evidenceGaps, parity: parity, find: find, KEYS: KEYS };
+
+  // ── §RVT-PARITY step 3: Revit feedback as DATA. A person opens a file we wrote and answers the checklist; that answer is ONE record and moves the rows that cite
+  // the file, nothing else. Record: { format:'bimootb.rvtfeedback', version:1, file_sha256, reporter (a role, never a name), date, revit_release (the reporter's Revit),
+  // opened_ok, dialog_kind: none|upgrade|warning|repair|error, dialog_text, mark_seen, audit_messages, saveas_ok, notes }.
+  var DIALOGS = ['none', 'upgrade', 'warning', 'repair', 'error'];
+  function feedbackErrors(r) {
+    var e = [];
+    if (!r || typeof r !== 'object') return ['record is not an object'];
+    if (r.format !== 'bimootb.rvtfeedback' || r.version !== 1) e.push('schema: format must be bimootb.rvtfeedback, version 1');
+    if (!/^[0-9a-f]{64}$/.test(String(r.file_sha256 || ''))) e.push('schema: file_sha256 must be 64 lowercase hex');
+    if (!/^20\d\d-\d\d-\d\d$/.test(String(r.date || ''))) e.push('schema: date must be YYYY-MM-DD');
+    if (!/^20\d\d$/.test(String(r.revit_release || ''))) e.push('schema: revit_release (the reporter\'s Revit) must be a year');
+    if (!r.reporter || typeof r.reporter !== 'string') e.push('schema: reporter (a role, not a name) is required');
+    if (typeof r.opened_ok !== 'boolean') e.push('schema: opened_ok must be true or false');
+    if (DIALOGS.indexOf(r.dialog_kind) < 0) e.push('schema: dialog_kind must be one of ' + DIALOGS.join('|'));
+    if (e.length) return e;
+    var txt = String(r.dialog_text || '').trim();
+    if (r.opened_ok && r.dialog_kind === 'error') e.push('contradictory: opened_ok=true with dialog_kind=error');
+    if (!r.opened_ok && r.dialog_kind === 'none') e.push('contradictory: opened_ok=false with dialog_kind=none (say what Revit showed)');
+    if (r.dialog_kind === 'none' && txt) e.push('contradictory: dialog_kind=none but dialog_text is not empty');
+    if (r.dialog_kind !== 'none' && !txt) e.push('incomplete: dialog_kind=' + r.dialog_kind + ' needs the dialog text');
+    if (r.opened_ok && (r.mark_seen == null || r.mark_seen === '')) e.push('incomplete: opened_ok=true needs mark_seen (checklist step 2)');
+    return e;
+  }
+  // applyFeedback(table, record, { id }) → { ok, reason, errors, table, changes }. Never mutates `table`. Moves ONLY the cells whose evidence cites record.file_sha256.
+  function applyFeedback(t, r, opts) {
+    var out = { ok: false, reason: null, errors: [], table: t, changes: [] }, id = (opts && opts.id) || null;
+    var errs = feedbackErrors(r);
+    if (errs.length) { out.reason = errs[0].split(':')[0]; out.errors = errs; return out; }
+    var hit = [];
+    (t.cells || []).forEach(function (c, i) { (c.evidence || []).forEach(function (x) { if (x && x.file_sha256 === r.file_sha256) hit.push({ i: i, ev: x }); }); });
+    if (!hit.length) { out.reason = 'unknown_file'; out.errors = ['no cell cites file_sha256 ' + r.file_sha256.slice(0, 12) + ': feedback can only move rows whose written file the table knows']; return out; }
+    if (id && (t.cells || []).some(function (c) { return (c.evidence || []).some(function (x) { return x && x.feedback_id === id; }); })) {
+      out.reason = 'already_applied'; out.errors = ['this feedback record (id ' + id.slice(0, 12) + ') is already in the table']; return out;
+    }
+    var nt = JSON.parse(JSON.stringify(t)), seen = {};
+    for (var k = 0; k < hit.length; k++) {
+      var h = hit[k]; if (seen[h.i]) continue; seen[h.i] = 1;
+      var cell = nt.cells[h.i], from = cell.status;
+      if (idx(t, from) < idx(t, 'two_reader_proven') && from !== 'revit_refused') { out.reason = 'cell_not_proven'; out.errors = ['cell ' + h.i + ' is "' + from + '": a person opening a file cannot lift a cell the two readers have not proven']; return out; }
+      var want = h.ev.expect && h.ev.expect.value != null ? String(h.ev.expect.value) : null;
+      var clean = r.opened_ok && (r.dialog_kind === 'none' || r.dialog_kind === 'upgrade') && !String(r.audit_messages || '').trim() && r.saveas_ok !== false && (want == null || String(r.mark_seen) === want);
+      var why = clean ? 'opened in Revit ' + r.revit_release + ' with no warning' + (r.dialog_kind === 'upgrade' ? ' (upgrade prompt only)' : '') :
+        !r.opened_ok ? 'Revit refused to open it' : r.dialog_kind === 'warning' || r.dialog_kind === 'repair' ? 'opened with a ' + r.dialog_kind :
+        String(r.audit_messages || '').trim() ? 'audit reported problems' : r.saveas_ok === false ? 'Save As failed' : 'opened, but the value seen (' + r.mark_seen + ') is not the value written (' + want + ')';
+      cell.status = clean ? 'revit_opened' : 'revit_refused';
+      cell.evidence.push({ witness: 'a person opened it in Revit ' + r.revit_release + ' (' + r.reporter + ')', verdict: clean ? 'OPENED' : 'REFUSED', ref: 'feedback ' + r.date + (id ? ' ' + id.slice(0, 12) : ''), date: r.date,
+        feedback_id: id, file_sha256: r.file_sha256, opened_in: r.revit_release, why: why, dialog_kind: r.dialog_kind, dialog_text: String(r.dialog_text || ''), audit_messages: String(r.audit_messages || ''), saveas_ok: r.saveas_ok == null ? null : r.saveas_ok, notes: String(r.notes || '') });
+      out.changes.push({ cell: h.i, op_kind: cell.op_kind, element_class: field(cell, 'element_class'), param: field(cell, 'param'), from: from, to: cell.status, why: why });
+    }
+    out.ok = true; out.table = nt; return out;
+  }
+
+  return { applyFeedback: applyFeedback, feedbackErrors: feedbackErrors, decide: decide, validate: validate, coverage: coverage, evidenceGaps: evidenceGaps, parity: parity, find: find, KEYS: KEYS };
 });
