@@ -93,7 +93,10 @@
       for (var ti = 0; ti < tables.length && !result; ti++) {
         try {
           if (!hasTable(dbs[di], tables[ti])) continue;
-          var r = dbs[di].exec("SELECT vertices, faces, vertex_count, face_count FROM " +
+          // G8b (bim-compiler MODELLER_MASTER §RVT-TOUR AUDIT): the counts are DERIVED from the blobs (12 bytes a vertex, 12 a face). The shipped
+          // component_geometries has no vertex_count / face_count columns (Duplex, HHS, every IFC-opened building), so the old four-column SELECT threw,
+          // was swallowed, and every elevation drew 0 edges.
+          var r = dbs[di].exec("SELECT vertices, faces FROM " +
                                tables[ti] + " WHERE geometry_hash = '" + escaped + "' LIMIT 1");
           if (r && r.length > 0 && r[0].values.length > 0) result = r;
         } catch (e) { /* ignore */ }
@@ -104,10 +107,9 @@
     var row = result[0].values[0];
     var vertBlob = row[0];
     var faceBlob = row[1];
-    var vertCount = row[2];
-    var faceCount = row[3];
-
     if (!vertBlob || !faceBlob) return null;
+    var vertCount = Math.floor((vertBlob.byteLength !== undefined ? vertBlob.byteLength : vertBlob.length) / 12);
+    var faceCount = Math.floor((faceBlob.byteLength !== undefined ? faceBlob.byteLength : faceBlob.length) / 12);
 
     var verts, faces;
     // Handle Uint8Array blobs → typed arrays (copy to aligned buffer for safety)
