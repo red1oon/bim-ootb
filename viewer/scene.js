@@ -1657,7 +1657,7 @@ async function setupScene(A) {
   A._loadRvtOpen = function() {
     if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
     A._rvtOpenLoaded = new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=a4913cfc';
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=9efc1e74';
       sc.onload = function() { resolve(true); };
       sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);
@@ -1720,7 +1720,7 @@ async function setupScene(A) {
     if (window.showOpenFilePicker) {
       try {
         var picks = await window.showOpenFilePicker({ multiple: true,
-          types: [{ description: 'Building database or IFC', accept: Object.assign({ 'application/x-sqlite3': ['.db', '.sqlite'], 'application/x-step': ['.ifc'] },
+          types: [{ description: 'Building database or IFC' + (A.rvtOpenOn ? ', or a Revit file (trial)' : ''), accept: Object.assign({ 'application/x-sqlite3': ['.db', '.sqlite'], 'application/x-step': ['.ifc'] },
             A.rvtOpenOn ? { 'application/octet-stream': ['.rvt'] } : {}) }] });
         var fsaFiles = [];
         for (var pi = 0; pi < picks.length; pi++) fsaFiles.push(await picks[pi].getFile());
