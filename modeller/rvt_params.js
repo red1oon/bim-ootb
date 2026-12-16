@@ -130,10 +130,15 @@
     window.__rvtHandback = out;
     var fin = function (reason, text) { out.reason = reason; console.log('§RVT_HANDBACK refused reason=' + reason); say(text); showRows([], text); return out; };
     if (!source) return fin('no_rvt_source', 'Open a Revit .rvt first: Save back writes into the file you opened.');
-    if (!window.RvtDelta) await loadScript('rvt_delta.js?v=a5708ab5');
+    if (!window.RvtDelta) await loadScript('rvt_delta.js?v=d7b189aa');
     var db = await window.OpenBuildingDb.get(), O = window.Bonsai.oplog;
     var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
-    var b = window.RvtDelta.build({ db: db, ops: O._geomOps(), guidByFid: window.__arcGuidByFid || {}, source: src, made: { app: 'BIM OOTB Modeller', at: new Date().toISOString() }, engine: 'rvtio' });
+    // §RVT-PARITY step 2: the control table (modeller/rvt_write_capability.json) decides which ops may be written; this menu only asks it
+    if (!window.RvtCapability) await loadScript('rvt_capability.js?v=2293d66d');
+    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=3e68e4a0')).json(); } catch (e) { window.__rvtCapTable = null; } }
+    if (!window.__rvtCapTable) return fin('no_capability_table', 'The write-back control table did not load: nothing is written without it.');
+    var capTable = window.__rvtCapTable, capDecide = function (q) { return window.RvtCapability.decide(capTable, q); };
+    var b = window.RvtDelta.build({ db: db, ops: O._geomOps(), guidByFid: window.__arcGuidByFid || {}, source: src, made: { app: 'BIM OOTB Modeller', at: new Date().toISOString() }, engine: 'rvtio', capability: capDecide });
     console.log(b.line);
     var d = b.delta;
     var na = d.not_applied_here.map(function (x) { return { what: x.op + (x.global_id ? ' on ' + x.global_id.slice(0, 8) : ''), status: 'not applied', reason: x.reason }; });

@@ -6,7 +6,7 @@
 // (ElementId = the IFC Tag kept in element_source_id, GlobalId); an element without that pair, a reader-only element or a box body is never a
 // target, it goes to `not_applied_here` with its reason. v1 kinds: move, delete, set_param (§RVT-ROUNDTRIP-TOUR T-G4: a GEOM_PARAM row whose path is
 // 'rvt.<RvtIO built-in name>', text only). Everything else is listed, never guessed. Log tag §RVTDELTA.
-// engine 'rvtio' (the local write route, RvtIO writes parameters only): move / delete go to not_applied_here as `rvtio_unsupported`.
+// engine 'rvtio' (the local write route): what it may write is the CONTROL TABLE's call (§RVT-PARITY step 2, o.capability); a refused op lands in not_applied_here with the table's reason (capability:<status>).
 // Input ops = the LIVE op-log: rows of `Bonsai.oplog._geomOps()` ({id, op_type, parameters}) or raw kernel_ops rows (parameters as a JSON string,
 // `undone` flag): an undone row is skipped, and a GEOM_INSERT whose id is a seed of the open (in guidByFid) is the opened model, not an edit (B6 review).
 (function (root, factory) {
@@ -56,6 +56,7 @@
     return p || {};
   }
   var r6 = function (v) { return Math.round(v * 1e6) / 1e6; };
+  function releaseOf(v) { var m = /20\d\d/.exec(String(v == null ? '' : v)); return m ? m[0] : null; }   // 'Autodesk Revit 2024 …' / 2024 → '2024'; unknown → null (the table says release_unknown)
   // build({ db, ops: [{ id, op_type, params }], guidByFid, source, made, readerOnly: { guid: kind } }) → { delta, stats, line }
   function build(o) {
     var db = o.db, g = o.guidByFid || {}, ops = [], na = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [],
@@ -115,12 +116,17 @@
       ops.push({ kind: 'set_param', target: q.target, param: { name: q.name, id: RVT_PARAMS[q.name] }, value: { kind: 'text', text: q.value }, expect: { text: q.expect },
         provenance: { source: 'rvt_saved_parameter', expect_from: 'the reader\'s savedParameters at open (pset RvtSavedParameters)', user_action: 'modeller:GEOM_PARAM', op_ids: q.from } });
     });
-    if (o.engine === 'rvtio') {   // T-G4 / decision 5: RvtIO writes parameters only; the add-in route keeps them as ops
-      ops = ops.filter(function (x) {
-        if (x.kind === 'set_param') return true;
-        na.push({ op: x.kind, op_id: (x.provenance.op_ids || [null])[0], global_id: x.target.global_id, reason: 'rvtio_unsupported' }); stats.not_applied.rvtio_unsupported = (stats.not_applied.rvtio_unsupported || 0) + 1; return false;
-      });
-    }
+    // §RVT-PARITY step 2 (bim-compiler prompts/RVT_LANE.md): WHAT may be written is the control table's call, not this file's. o.capability(q) → { apply, reason, note }
+    // is injected by the caller (modeller/rvt_params.js hands it RvtCapability.decide over modeller/rvt_write_capability.json); absent = no gate (the change-file
+    // writer on its own, e.g. the add-in route's witnesses). An op the table does not let through is listed under not_applied_here with the table's reason + note.
+    if (o.capability) ops = ops.filter(function (x) {
+      var q = { op_kind: x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'delete' ? 'GEOM_DELETE' : 'GEOM_PARAM', element_class: x.target.class,
+        param: x.param ? x.param.name : null, revit_release: releaseOf((o.source || {}).revit), engine: o.engine || null };
+      var d = o.capability(q);
+      if (d.apply) return true;
+      na.push({ op: x.kind, op_id: (x.provenance.op_ids || [null])[0], global_id: x.target.global_id, reason: d.reason, note: d.note || '' });
+      stats.not_applied[d.reason] = (stats.not_applied[d.reason] || 0) + 1; return false;
+    });
     ops.forEach(function (x) { stats[x.kind]++; });
     // frame_refs (B2b): unedited elements with an ElementId and a mesh body, in GlobalId order, so the add-in fits its own frame (median shift)
     var refs = [];

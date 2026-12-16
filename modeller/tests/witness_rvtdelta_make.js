@@ -16,7 +16,8 @@
 //   D10 SHAPES  — raw kernel_ops rows (parameters = JSON string), _geomOps rows (parameters = object) and pre-commit ops (params) give the SAME ops.
 //   D11 FRAME   — frame.refs: >= 3, none edited, none reader-only, none a box body.   (B6 CORRECTNESS REVIEW: the v1 witness fed only the pre-commit shape.)
 //   §RVT-ROUNDTRIP-TOUR T-G4 (set_param, the RvtIO hand-back): D12 SETPARAM — two Mark rows on one element = ONE set_param, the latest text, expect kept,
-//   param id = RvtIO's built-in id;  D13 ENGINE — engine 'rvtio': the move / delete land in not_applied_here `rvtio_unsupported`, set_param stays;
+//   param id = RvtIO's built-in id;  D13 ENGINE — with a control table (§RVT-PARITY step 2) the move / delete land in not_applied_here `capability:engine_refuses`, set_param stays;
+//   D16 FEEDBACK-IS-DATA — the SAME code + ops, one table row set to revit_refused → the set_param is listed `capability:revit_refused`;  D17 NO-GATE — no table, no gate (the writer on its own);
 //   D14 UNSUPPORTED — rvt.FOO is listed `param_not_supported`;  D15 NOOP — a Mark set back to its expect writes nothing;
 //   RED-C — validate() rejects a set_param without param.id (D6 can say WRONG for the new kind).
 //   RED-A       — without element_source_id (the extractor before B6.1) ops = 0, all listed `no_element_id`.  RED-B — a forged GlobalId fails D2's check.
@@ -24,7 +25,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..'), NM = path.join(process.env.HOME, 'bim-compiler', 'node_modules');
-const RvtDelta = require(path.join(ROOT, 'modeller', 'rvt_delta.js'));
+const RvtDelta = require(path.join(ROOT, 'modeller', 'rvt_delta.js')), Cap = require(path.join(ROOT, 'modeller', 'rvt_capability.js'));
 const FILE = process.env.RVTDELTA_IFC || path.join(ROOT, 'IFC', 'Duplex_ARC.ifc');
 let fail = 0, inconclusive = 0;
 const say = s => console.log(s);
@@ -127,10 +128,21 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
   const spY = d.ops.filter(o => o.kind === 'set_param' && o.target.global_id === Y);
   check('D12 SETPARAM', 'two Mark rows on one element = one set_param with the latest text and the reader\'s expect', spY.length === 1 && spY[0].value.text === 'W-01' && spY[0].expect.text === 'E0' && spY[0].param.id === -1001203 && spY[0].param.name === 'ALL_MODEL_MARK' && spY[0].provenance.op_ids.length === 2 && pairs.has(String(spY[0].target.element_id) + '|' + Y),
     `ops=${spY.length} ${spY.length ? JSON.stringify({ param: spY[0].param, value: spY[0].value, expect: spY[0].expect, op_ids: spY[0].provenance.op_ids }) : '-'}`);
-  const rI = RvtDelta.build({ db, ops, guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvtio' }); say(rI.line);
-  const unsup = rI.delta.not_applied_here.filter(x => x.reason === 'rvtio_unsupported');
-  check('D13 ENGINE', 'on the RvtIO route move / delete are listed rvtio_unsupported, set_param stays', rI.delta.ops.length === 1 && rI.delta.ops[0].kind === 'set_param' && unsup.length === 2 && unsup.some(x => x.op === 'move' && x.global_id === W) && unsup.some(x => x.op === 'delete' && x.global_id === X) && RvtDelta.validate(rI.delta).length === 0,
-    `ops=${JSON.stringify(rI.delta.ops.map(o => o.kind))} rvtio_unsupported=${JSON.stringify(unsup.map(x => x.op))}`);
+  // §RVT-PARITY step 2: a purpose-built policy table (this witness judges how the builder OBEYS a table, not what the shipped table says: that is W-RVT-CAPABILITY)
+  const row = (op, st, extra) => Object.assign({ op_kind: op, engine: 'rvtio', status: st, evidence: [{ ref: 'test', verdict: st === 'two_reader_proven' ? 'GREEN' : 'REFUSED' }], note: 'test row ' + op + ' ' + st }, extra || {});
+  const TBL = (markStatus) => ({ schema_version: 1, min_status_to_apply: 'two_reader_proven', status_ladder: ['untested', 'engine_refuses', 'two_reader_proven', 'revit_opened'], side_statuses: ['revit_refused'],
+    engine_pins: {}, registry_sources: [], non_edit_kinds: [], cells: [row('GEOM_PARAM', markStatus, { param: 'ALL_MODEL_MARK' }), row('GEOM_MOVE', 'engine_refuses'), row('GEOM_DELETE', 'engine_refuses')] });
+  const gate = t => q => Cap.decide(t, q);
+  const rI = RvtDelta.build({ db, ops, guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvtio', capability: gate(TBL('two_reader_proven')) }); say(rI.line);
+  const unsup = rI.delta.not_applied_here.filter(x => x.reason === 'capability:engine_refuses');
+  check('D13 ENGINE', 'with the table, move / delete are listed capability:engine_refuses (with the row\'s note), set_param stays', rI.delta.ops.length === 1 && rI.delta.ops[0].kind === 'set_param' && unsup.length === 2 && unsup.some(x => x.op === 'move' && x.global_id === W && /test row GEOM_MOVE/.test(x.note)) && unsup.some(x => x.op === 'delete' && x.global_id === X),
+    `ops=${JSON.stringify(rI.delta.ops.map(o => o.kind))} capability:engine_refuses=${JSON.stringify(unsup.map(x => x.op))}`);
+  const rF = RvtDelta.build({ db, ops, guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvtio', capability: gate(TBL('revit_refused')) });
+  const refd = rF.delta.not_applied_here.filter(x => x.reason === 'capability:revit_refused');
+  check('D16 FEEDBACK-IS-DATA', 'the same builder and ops, ONE table row moved to revit_refused → the set_param is no longer written, and says why', rF.delta.ops.length === 0 && refd.length === 1 && refd[0].op === 'set_param',
+    `ops=${rF.delta.ops.length} revit_refused=${JSON.stringify(refd.map(x => x.op))}`);
+  const rN = RvtDelta.build({ db, ops, guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvtio' });
+  check('D17 NO-GATE', 'no table, no gate: the change-file writer on its own keeps move / delete / set_param (the add-in route\'s witnesses stay valid)', rN.delta.ops.length === rI.delta.ops.length + 2 && !rN.delta.not_applied_here.some(x => /^capability:/.test(x.reason)), `ops=${rN.delta.ops.length} gated_ops=${rI.delta.ops.length}`);
   check('D14 UNSUPPORTED', 'a parameter RvtIO is not asked to write is listed, never sent', why(Y) !== undefined && d.not_applied_here.some(x => x.global_id === Y && x.reason === 'param_not_supported:FOO'), d.not_applied_here.filter(x => x.global_id === Y).map(x => x.reason).join(','));
   check('D15 NOOP', 'a Mark set back to the value Revit has writes nothing', !d.ops.some(o => o.target.global_id === Z) && res.stats.set_param_noop === 1, `ops_on_Z=${d.ops.filter(o => o.target.global_id === Z).length} set_param_noop=${res.stats.set_param_noop}`);
   const badSp = JSON.parse(JSON.stringify(d)), iSp = badSp.ops.findIndex(o => o.kind === 'set_param'); if (iSp >= 0) delete badSp.ops[iSp].param.id;

@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v452", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v453", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/bcf_write.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
@@ -91,8 +91,10 @@
   "modeller/roof_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/routewalker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/real_placement_resolver.js"],"notDeps":[],"owner":""},
   "modeller/rules_editor.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/settings_editor.js","common/walk_rules.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/MODELLER_RULES_EDITOR.md"},
+  "modeller/rvt_capability.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_LANE.md"},
   "modeller/rvt_delta.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
-  "modeller/rvt_params.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":false,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/open_building_db.js","modeller/rvt_delta.js","viewer/rvt_saved_params.js"],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
+  "modeller/rvt_params.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":false,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/open_building_db.js","modeller/rvt_capability.js","modeller/rvt_delta.js","viewer/rvt_saved_params.js"],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
+  "modeller/rvt_write_capability.json": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/schedule_panel.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/designer_param.js"],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/sdg_cascade.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -294,7 +296,9 @@
   ],
   "modeller/rvt_params.js": [
    {"kind":"lazy","as":"../viewer/rvt_saved_params.js"},
-   {"kind":"lazy","as":"rvt_delta.js"}
+   {"kind":"lazy","as":"rvt_delta.js"},
+   {"kind":"lazy","as":"rvt_capability.js"},
+   {"kind":"lazy","as":"rvt_write_capability.json"}
   ],
   "modeller/str_walker_outliner.js": [
    {"kind":"lazy","as":"ifc_open_worker.js"}
