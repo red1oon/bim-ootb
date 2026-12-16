@@ -1649,14 +1649,15 @@ async function setupScene(A) {
     await A._openDbBytes(out.buildingName + '.db', new Uint8Array(bytes));
   };
 
-  // bim-compiler prompts/MODELLER_MASTER.md §RVT-OPEN-VIEWER (W-RVT-OPEN): "Open .rvt" TRIAL, OFF unless ?rvt=1. The reader and the
+  // bim-compiler prompts/MODELLER_MASTER.md §RVT-OPEN-VIEWER (W-RVT-OPEN): "Open .rvt". ON since §RVT-ROUNDTRIP-TOUR T-G2 (2026-12-16); kill switch:
+  // ?rvt=0, or localStorage rvt_off=1 (the owner's switch with no deploy). The reader and the
   // conversion live in rvt_open.js, fetched only when a .rvt is picked; here only the switch, the route, and the YELLOW line that has
   // to survive the reload opening a model does (rvt_open.js keeps it in sessionStorage; shown once, within 15 min).
-  A.rvtOpenOn = new URLSearchParams(location.search).get('rvt') === '1';
+  A.rvtOpenOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();
   A._loadRvtOpen = function() {
     if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
     A._rvtOpenLoaded = new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=48ba9215';
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=a4913cfc';
       sc.onload = function() { resolve(true); };
       sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);

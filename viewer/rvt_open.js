@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MODELLER_MASTER.md §RVT-OPEN-VIEWER (Witness: W-RVT-OPEN). Read the § log after every run.
 // ISSUE: a Revit user holds a .rvt, not an IFC, and the Viewer's Open door could not read it at all.
-// WHAT:  a TRIAL, off unless the page was opened with ?rvt=1 (scene.js loads this file only then, only when a .rvt is picked).
+// WHAT:  ON since §RVT-ROUNDTRIP-TOUR T-G2 (kill switch ?rvt=0 / localStorage rvt_off=1); scene.js loads this file only when a .rvt is picked.
 //        The .rvt is converted to IFC4 text in a Worker (rvt_worker.js, the vendored clean-room reader lib/rvt-0.29.0) and the text is
 //        handed, as a File, to the EXISTING import route A._openIfcFiles — no second import path.
 //        - Size tiers (§RVT-VAULT-HELPER): ≤ 100 MB in the tab; above, the Vault dialog (A._vaultDialog) recommends the local instrument
@@ -70,7 +70,9 @@
       btn('vault-cancel', 'Cancel').onclick = function () { done('cancel'); };
       if (!over) btn('vault-browser', 'Continue in browser').onclick = function () { done('browser'); };
       if (rvt) btn('vault-install', 'Install local instrument', true).onclick = function () {
-        wait.textContent = 'Download rvt-vault for this computer and run it (instructions open in a new tab). This window carries on by itself when it starts.';
+        // §RVT-ROUNDTRIP-TOUR T-G2, measured (Chrome 147, live https origin): the page reaches 127.0.0.1 only after the browser's "apps and services on
+        // this device" (loopback) permission is allowed; denied → "Permission was denied … loopback address space". The instrument needs no other header.
+        wait.textContent = 'Download rvt-vault for this computer and run it (the page opens in a new tab). If the browser asks to let this site reach apps on this computer, choose Allow. This window carries on by itself when it starts.';
         window.open('https://github.com/red1oon/bim-ootb/releases?q=rvt-vault&expanded=true', '_blank', 'noopener');   // §RVT-ROUNDTRIP-TOUR T-G1: the instrument's releases (archives + SHA256SUMS)
         console.log('§VAULT_PANEL install_clicked kind=' + kind);
         var tries = 0;

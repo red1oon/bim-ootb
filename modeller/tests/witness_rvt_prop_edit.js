@@ -5,7 +5,7 @@
 // Read the log after EVERY run; exit 0 is not evidence.
 // ISSUE IT EXPOSES: a Revit user could not change a text parameter (Mark) of an element opened from a .rvt, so nothing could be handed back;
 // and an edit that lived only in the page (not the signed op-log), moved geometry, or vanished on reload would make the hand-back lie.
-// Chain (headless Chromium, software GL): Modeller ?rvt=1 → the REAL open (window.__openRvt = the Open panel's .rvt route) of the PUBLIC
+// Chain (headless Chromium, software GL): Modeller (no flag: on since T-G2) → the REAL open (window.__openRvt = the Open panel's .rvt route) of the PUBLIC
 // fixture (RVT_FILE, default ~/.cache/rvt_bridge/public/magnetar/2024_Core_Interior.rvt) → select the window by its GlobalId (the Outliner /
 // help seam) → the Properties panel's Revit block → type W-01, click Set (the real button) → reload → reopen → the shipped undo.
 //   P1 READ    — §RVT_SAVED_PARAMS mark>0 and the DB holds window 20898's Mark as the reader read it ("93", measured with rvt-elements).
@@ -37,7 +37,7 @@ const check = (id, issue, ok, d) => { if (ok === null) { inconclusive++; say('IN
   const pg = await br.newPage(); const logs = [];
   pg.on('console', m => { const t = m.text(); if (/§RVT|§IFC-OPEN-X|§ARC|SEED/.test(t)) logs.push(t); });
   pg.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
-  const url = `http://127.0.0.1:${port}/modeller/modeller.html?rvt=1`;
+  const url = `http://127.0.0.1:${port}/modeller/modeller.html`;
   async function openFixture() {
     await pg.waitForFunction(() => window.__sceneReady && window.__openRvt, { timeout: 60000 });
     if (RED) await pg.evaluate(() => { window.Bonsai.oplog.commit = async () => ({ id: null, verify: 'stubbed' }); });

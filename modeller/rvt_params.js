@@ -3,7 +3,7 @@
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G3 (Witness: W-RVT-PROP-EDIT). Read the § log after every run.
 // ISSUE: a Revit user who opens a .rvt in the Modeller had no way to change a text parameter (Mark / Comments) of an element, so nothing
 //        could ever be handed back to Revit (RVT_LANE REDEMPTION GATE G3).
-// WHAT:  (1) open(file): the Modeller's "Open .rvt" (behind ?rvt=1): the Viewer's own worker converts it (viewer/rvt_saved_params.js
+// WHAT:  (1) open(file): the Modeller's "Open .rvt" (on since T-G2; kill switch ?rvt=0): the Viewer's own worker converts it (viewer/rvt_saved_params.js
 //        convertInTab: the same vendored reader, the reader's saved Mark / Comments ride in the IFC as the pset RvtSavedParameters) and the IFC
 //        goes to the EXISTING openIfcFile; the .rvt is kept in memory (source.sha256 + the bytes) for "Save back to Revit".
 //        (2) the Properties panel gains a "Revit" block for an element with an ElementId: Mark / Comments, current = the latest active
