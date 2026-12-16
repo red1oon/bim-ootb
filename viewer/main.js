@@ -216,6 +216,9 @@ async function initViewer() {
         // BEFORE door_real_position.js (soft dependency, but load order avoids the first-call lazy-
         // require race that file's own header explains).
         '../modeller/real_geometry.js?v=d0fc48a7',
+        // G8g2 (bim-compiler MODELLER_MASTER §RVT-TOUR FIXES): the per-storey walkable raster BUILDER (the one the offline script also uses); go_there.js runs it once for a
+        // building opened from an IFC / .rvt, which has no storey_walkable_raster, so "walk there" finds an entrance door. After storey_raster.js + real_geometry.js.
+        '../common/storey_raster_build.js?v=a2b1ee73',
         // door_real_position.js resolves a door's real world-AABB centre (yaw-only), feeding
         // room_graph.js's new opts.doorRealXY above — kept OUT of room_graph.js itself so that file
         // stays DB/file I/O-free (dual-mode node+browser, see its own header).
@@ -244,7 +247,7 @@ async function initViewer() {
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
-        'nf_tree_lens.js?v=11fd1c2e',
+        'nf_tree_lens.js?v=fa66a33f',
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=06f2939e',
         'nf_room.js?v=c6887043',
@@ -1560,7 +1563,7 @@ async function initViewer() {
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
-    gothere: { src: ['go_there.js?v=f434e40f'],
+    gothere: { src: ['go_there.js?v=1dcf5fd3'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=f87029f9'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
