@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// SPDX-License-Identifier: MIT
+// # ⚠ DO NOT REMOVE — W-RVT-CAPABILITY. SCOPE: bim-compiler prompts/RVT_LANE.md §RVT-PARITY §2 + §6 step 1. Read the log after EVERY run; exit 0 is not evidence.
+// ISSUE IT EXPOSES: "write-back works" was claimed from one window's Mark while the Modeller logs ~39 kinds of edit. This witness judges the CONTROL TABLE
+//   (modeller/rvt_write_capability.json) that every consumer will obey: is it well-formed, does it cover EVERY edit kind the Modeller can commit (the denominator),
+//   does every claim above `untested` carry GREEN evidence that resolves to a real section, and does a change of Revit's verdict move ONLY a row (no code).
+//   K1 SCHEMA · K2 REGISTRY (the denominator was really read) · K3 COVERAGE (a kind with no row = a hole) · K4 EVIDENCE · K5 DECIDE · K6 FEEDBACK-IS-DATA
+//   R1-R5 RED controls: the same checks run on deliberately broken tables and MUST say WRONG (a witness that cannot fail is not a witness).
+// Data level only. Every result line says revit=not_opened: nothing here proves Revit accepts a file (RVT_LANE §RVT-PARITY §3).
+// usage: node modeller/tests/witness_rvt_capability.js > log 2>&1      (env BIMC_DIR = bim-compiler checkout, default ~/bim-compiler: resolves the evidence refs)
+'use strict';
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const ROOT = path.join(__dirname, '..', '..');
+const Cap = require(path.join(ROOT, 'modeller', 'rvt_capability.js'));
+const TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, 'modeller', 'rvt_write_capability.json'), 'utf8'));
+const BIMC = process.env.BIMC_DIR || path.join(process.env.HOME || '', 'bim-compiler');
+let fail = 0, inconclusive = 0, judged = 0;
+const say = s => console.log(s);
+const clone = o => JSON.parse(JSON.stringify(o));
+// check(id, issue, ok, detail): ok true = PASS, false = FAIL, null = INCONCLUSIVE (nothing was judged)
+const check = (id, issue, ok, d) => { if (ok === null) { inconclusive++; say('INCONCLUSIVE ' + id + ' | ' + issue + ' | ' + d); return; } judged++; if (!ok) fail++; say((ok ? 'PASS ' : 'FAIL ') + id + ' | ' + issue + ' | ' + d); };
+
+// ---- the denominator: every edit kind the Modeller can commit, read from the three places that name them (never a hand list)
+function registry() {
+  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const h = rd('modeller/modeller_history.js'), k = rd('modeller/bonsai_kernel.js');
+  const A = [...((/var OP_TYPES = \{([\s\S]*?)\};/.exec(h) || [])[1] || '').matchAll(/'([A-Z0-9_]+)'\s*:/g)].map(m => m[1]);
+  const W = [...((/_WORKER_OPS:\s*new Set\(\[([\s\S]*?)\]\)/.exec(k) || [])[1] || '').matchAll(/'([A-Z0-9_]+)'/g)].map(m => m[1]);
+  const C = [...k.matchAll(/^\s*case '([A-Z0-9_]+)':/gm)].map(m => m[1]);
+  const ok = s => /^(GEOM|STR|MEP|DISC)_[A-Z0-9_]+$/.test(s);
+  const nonEdit = new Set(TABLE.non_edit_kinds || []);
+  const named = new Set([...A, ...W, ...C]), extra = new Set();
+  fs.readdirSync(path.join(ROOT, 'modeller')).filter(f => /\.js$/.test(f)).forEach(f => {
+    for (const m of rd('modeller/' + f).matchAll(/'((?:GEOM|STR|MEP|DISC)_[A-Z0-9_]+)'/g)) if (!named.has(m[1]) && !nonEdit.has(m[1])) extra.add(m[1]);
+  });
+  // the denominator = the three registries PLUS every kind-like literal found in modeller/*.js (a kind that is committed somewhere but listed nowhere is still an edit kind)
+  const kinds = [...new Set([...A, ...W, ...C, ...extra].filter(ok))].filter(s => !nonEdit.has(s));
+  return { kinds, sources: { history: A.length, worker: W.length, fold_cases: C.length }, extra: [...extra].sort() };
+}
+// ---- evidence refs 'prompts/<FILE>.md §SECTION' must resolve in the bim-compiler checkout (or its origin/master); null = could not check
+const _txt = {};
+function resolve(file, sec) {
+  if (!(file in _txt)) {
+    let t = null;
+    try { t = fs.readFileSync(path.join(BIMC, file), 'utf8'); } catch (e) { }
+    if (t == null || t.indexOf(sec) < 0) { try { const g = cp.execFileSync('git', ['-C', BIMC, 'show', 'origin/master:' + file], { encoding: 'utf8', maxBuffer: 1 << 28 }); if (g) t = g; } catch (e) { } }
+    _txt[file] = t;
+  }
+  return _txt[file] == null ? null : _txt[file].indexOf(sec) >= 0;
+}
+
+const R = registry();
+say(`§RVT_CAP_REGISTRY edit_kinds=${R.kinds.length} history=${R.sources.history} worker=${R.sources.worker} fold_cases=${R.sources.fold_cases} cells=${TABLE.cells.length} min_status_to_apply=${TABLE.min_status_to_apply} revit=not_opened`);
+say(`§RVT_CAP_SCAN found_by_literal_scan_only=${R.extra.length} ${R.extra.join(',')}   (in the denominator; named by none of the three registries: a registry gap to close)`);
+
+// K1
+const verr = Cap.validate(TABLE);
+check('K1', 'the table is well-formed (header, ladder, statuses, a note on every row)', verr.length === 0, verr.length ? verr.slice(0, 3).join(' ; ') : 'errors=0');
+// K2
+check('K2', 'the denominator was really read (a moved registry must not turn K3 into a vacuous 0 holes)', R.kinds.length >= 25 ? true : null,
+  `edit_kinds=${R.kinds.length} (need >= 25; below that the sources moved: fix registry(), do not trust K3)`);
+// K3
+const cov = Cap.coverage(TABLE, R.kinds);
+check('K3', 'every edit kind the Modeller can commit has a row (a kind without one is a hole, never a pass)', R.kinds.length >= 25 ? cov.holes.length === 0 : null,
+  `covered=${cov.covered}/${cov.total} holes=${cov.holes.join(',') || 'none'}`);
+// K4
+const gaps = Cap.evidenceGaps(TABLE, resolve);
+const gapsReal = gaps.slice();
+check('K4', 'every claim above `untested` carries GREEN evidence whose § resolves in prompts/', gapsReal.length === 0 ? (gaps.unresolved > 0 ? null : true) : false,
+  `gaps=${gapsReal.length}${gapsReal.length ? ' : ' + gapsReal.slice(0, 2).join(' ; ') : ''} unresolved_refs=${gaps.unresolved} BIMC=${BIMC}`);
+// K5
+const D = (q, t) => Cap.decide(t || TABLE, q);
+const win = { op_kind: 'GEOM_PARAM', element_class: 'IfcWindow', param: 'ALL_MODEL_MARK', revit_release: '2024', engine: 'rvtio' };
+const cases = [
+  ['window Mark, release 2024, rvtio → apply', D(win).apply === true && D(win).status === 'two_reader_proven'],
+  ['same, release 2025 (never proven for Mark there) → not applied', D(Object.assign({}, win, { revit_release: '2025' })).apply === false],
+  ['door Mark → engine_refuses, not applied', (d => d.apply === false && d.status === 'engine_refuses')(D({ op_kind: 'GEOM_PARAM', element_class: 'IfcDoor', param: 'ALL_MODEL_MARK', engine: 'rvtio' }))],
+  ['wall height → engine_refuses', (d => d.apply === false && d.status === 'engine_refuses')(D({ op_kind: 'GEOM_PARAM', element_class: 'IfcWallStandardCase', param: 'WALL_USER_HEIGHT_PARAM', engine: 'rvtio' }))],
+  ['move through rvtio → engine_refuses (rvtio_unsupported)', (d => d.apply === false && d.reason === 'capability:engine_refuses')(D({ op_kind: 'GEOM_MOVE', engine: 'rvtio' }))],
+  ['move through another engine → untested, not applied', (d => d.apply === false && d.status === 'untested')(D({ op_kind: 'GEOM_MOVE', engine: 'record_writer' }))],
+  ['a kind the table never heard of → hole, not applied', (d => d.apply === false && d.hole === true)(D({ op_kind: 'GEOM_NEVER_HEARD_OF' }))],
+  ['release not yet read → the answer says so, the row still answers', (d => d.unknown_keys === true)(D(Object.assign({}, win, { revit_release: null })))],
+];
+check('K5', 'decide() answers the measured cells, the refusals and the holes as recorded', cases.every(c => c[1]), cases.map(c => (c[1] ? 'ok' : 'WRONG:' + c[0])).join(' | '));
+// K6 feedback is data: the SAME module, a different table, a different answer
+const t1 = clone(TABLE); t1.cells.find(c => c.element_class === 'IfcWindow' && c.param === 'ALL_MODEL_MARK').status = 'revit_refused';
+const t2 = clone(TABLE); t2.min_status_to_apply = 'revit_opened';
+const t3 = clone(t2); t3.cells.find(c => c.element_class === 'IfcWindow' && c.param === 'ALL_MODEL_MARK').status = 'revit_opened';
+const f6 = [D(win, t1).apply === false && D(win, t1).reason === 'capability:revit_refused', D(win, t2).apply === false, D(win, t3).apply === true];
+check('K6', 'Revit\'s verdict moves ONE row / ONE header value and nothing else (refused → blocked; threshold raised → blocked; opened + raised → applies)', f6.every(Boolean),
+  `revit_refused_blocks=${f6[0]} threshold_raised_blocks=${f6[1]} opened_row_applies=${f6[2]}`);
+// parity line: the X of N this lane reports (engine rvtio; best cell per kind)
+const P = Cap.parity(TABLE, R.kinds, { engine: 'rvtio' });
+say(`§RVT_PARITY engine=rvtio kinds_with_an_applicable_cell=${P.apply}/${P.total} by_status=${JSON.stringify(P.by_status)} revit=not_opened`);
+check('K7', 'the parity count is arithmetic-consistent (every kind lands in exactly one status bucket)', Object.values(P.by_status).reduce((a, b) => a + b, 0) === P.total, `buckets_sum=${Object.values(P.by_status).reduce((a, b) => a + b, 0)} total=${P.total}`);
+
+// ---- RED controls: each broken table must be caught by the check it targets
+const red = (id, issue, caught) => check(id, 'RED: ' + issue, caught === null ? null : caught, caught === null ? 'could not run' : (caught ? 'the check said WRONG as it must' : 'the check said CLEAN on a broken table: the witness cannot fail'));
+{ const b = clone(TABLE); b.cells = b.cells.filter(c => c.op_kind !== 'GEOM_ROTATE'); red('R1', 'a registry kind loses its row → K3 must report a hole', Cap.coverage(b, R.kinds).holes.indexOf('GEOM_ROTATE') >= 0); }
+{ const b = clone(TABLE); b.cells.find(c => c.status === 'two_reader_proven').evidence = []; red('R2', 'a proven row with no evidence → K4 must flag it', Cap.evidenceGaps(b, resolve).length >= 1); }
+{ const b = clone(TABLE); b.cells.find(c => c.status === 'two_reader_proven').status = 'two_reader_provn'; red('R3', 'a mistyped status → K1 must flag it', Cap.validate(b).length >= 1); }
+{ const b = clone(TABLE); b.cells.find(c => c.status === 'two_reader_proven').evidence[0].verdict = 'REFUSED'; red('R4', 'a proven row citing a REFUSED verdict → K4 must flag it', Cap.evidenceGaps(b, resolve).length >= 1); }
+{ const b = clone(TABLE); b.cells.find(c => c.status === 'two_reader_proven').evidence[0].ref = 'prompts/MODELLER_MASTER.md §NO-SUCH-SECTION-EVER';
+  const g = Cap.evidenceGaps(b, resolve); red('R5', 'a proven row whose § does not exist → K4 must flag it', resolve('prompts/MODELLER_MASTER.md', '§RVT-WRITE-NUMERIC') === null ? null : g.length >= 1); }
+
+const verdict = fail > 0 ? 'FAIL' : (inconclusive > 0 ? 'INCONCLUSIVE' : 'PASS');
+say(`§W_RVT_CAPABILITY_VERDICT judged=${judged} fail=${fail} inconclusive=${inconclusive} edit_kinds=${R.kinds.length} revit=not_opened verdict=${verdict}`);
+process.exitCode = fail > 0 ? 1 : (inconclusive > 0 ? 2 : 0);
