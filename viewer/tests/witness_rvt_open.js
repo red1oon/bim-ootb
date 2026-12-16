@@ -2,8 +2,8 @@
 // W-RVT-OPEN — bim-compiler prompts/MODELLER_MASTER.md §RVT-OPEN-VIEWER (Part 2). Read the § log after every run; the exit code is not evidence.
 //
 // THE ISSUES THIS TEST EXPOSES (each phase can fail on its own):
-//   A  the trial flag is real: WITHOUT ?rvt=1 a picked .rvt is refused (§RVT_OPEN_REFUSE reason=flag_off), never fed to the DB route.
-//   B  the size gate is real: WITH ?rvt=1 a file above the measured gate is refused (reason=size), never half-read. (Skipped = INCONCLUSIVE
+//   A  the kill switch is real (§RVT-ROUNDTRIP-TOUR T-G2: ON by default since 2026-12-16): WITH ?rvt=0 a picked .rvt is refused (§RVT_OPEN_REFUSE reason=flag_off), never fed to the DB route.
+//   B  the size gate is real: with no flag a file above the measured gate is refused (reason=size), never half-read. (Skipped = INCONCLUSIVE
 //      unless RVT_BIG is given.)
 //   C  the trial reads a real .rvt end to end through the EXISTING import route: the in-tab conversion writes exactly what the native reader
 //      writes (entity histogram total == NATIVE_IFC's), the existing importer finishes (§MULTI_IMPORT_DONE elements>0), the page reloads
@@ -53,7 +53,7 @@ async function phase(name, flag, file, until, timeoutMs) {
   const timer = setInterval(() => { peak = Math.max(peak, rendererRss(pid)); }, 250);
   page.on('console', m => { const t = m.text(); if (t.includes('§')) lines.push(t); });
   page.on('filechooser', fc => fc.setFiles(file).catch(e => lines.push('§W_RVT_OPEN_SETFILES_FAIL ' + String(e.message).slice(0, 200))));
-  await page.goto(`http://127.0.0.1:${PORT}/viewer/viewer.html${flag ? '?rvt=1' : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`http://127.0.0.1:${PORT}/viewer/viewer.html${flag ? '' : '?rvt=0'}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.APP && typeof window.APP.openModelDb === 'function', null, { timeout: 120e3 });
   await page.evaluate(() => { window.APP.openModelDb(); });
   const t0 = Date.now();
@@ -93,7 +93,7 @@ let PORT;
   const a = await phase('A', false, SMALL, l => l.some(x => /§RVT_OPEN_REFUSE|§OPEN_DB|§OPEN_IFC/.test(x)), 30e3);
   const aRef = a.lines.find(x => x.includes('§RVT_OPEN_REFUSE reason=flag_off'));
   log(`§W_RVT_OPEN_A flag_off refused=${!!aRef} db_route_taken=${a.lines.some(x => /§OPEN_DB|§OPEN_IFC/.test(x))}`);
-  judged.push('A'); if (!aRef || a.lines.some(x => /§OPEN_DB|§OPEN_IFC/.test(x))) fails.push('A: a .rvt without ?rvt=1 was not refused');
+  judged.push('A'); if (!aRef || a.lines.some(x => /§OPEN_DB|§OPEN_IFC/.test(x))) fails.push('A: a .rvt with the kill switch ?rvt=0 was not refused');
 
   // B — size gate
   if (BIG) {

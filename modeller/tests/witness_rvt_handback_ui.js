@@ -5,7 +5,7 @@
 // Read the log after EVERY run; exit 0 is not evidence. Data level only (rows, bytes, hashes): never a screenshot.
 // ISSUE IT EXPOSES: "Save back to Revit" must tell the user, per edit, what was written and what was not (and why), and hand back the very
 // file the instrument wrote; an edit silently dropped (a move RvtIO cannot write) or a file swapped in the page would make the hand-back lie.
-// Chain (headless Chromium, software GL): local instrument (VAULT_BIN --port <free> --rvtio-nonet RVTIO_NONET) · Modeller ?rvt=1 opens the
+// Chain (headless Chromium, software GL): local instrument (VAULT_BIN --port <free> --rvtio-nonet RVTIO_NONET) · Modeller (no flag) opens the
 // PUBLIC fixture → Mark of window 20898 = W-01 (the Properties panel's Set button) → a wall moved 0.5 m (the real move path, __commitMove) →
 // the Export menu row "Save back to Revit…" (#b-export, .me-row[data-key=rvt]) → the result panel + the two downloads (saved by the browser to OUTDIR).
 //   H1 ROWS   — result rows = [applied: mark of element 20898 = "W-01"] + [YELLOW not applied: move, rvtio_unsupported]; the panel's DOM rows agree.
@@ -39,7 +39,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
   pg.on('console', m => { const t = m.text(); if (/§RVT|§RVTDELTA|§EXPORT-MENU|PAGEERROR/.test(t)) logs.push(t); });
   pg.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
   const cdp = await pg.target().createCDPSession(); await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT });
-  const url = `http://127.0.0.1:${port}/modeller/modeller.html?rvt=1`;
+  const url = `http://127.0.0.1:${port}/modeller/modeller.html`;
   const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   try {
     await pg.goto(url, { waitUntil: 'load', timeout: 120000 }); await pg.evaluate(() => { try { localStorage.clear(); } catch (e) { } }); await pg.goto(url, { waitUntil: 'load', timeout: 120000 });

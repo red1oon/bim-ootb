@@ -29,7 +29,7 @@ async function reopen(name, file, gid) {
   const page = await ctx.newPage(), lines = [];
   page.on('console', m => { const t = m.text(); if (t.includes('§')) lines.push(t); });
   page.on('filechooser', fc => fc.setFiles(file).catch(e => lines.push('§W_RVT_REOPEN_SETFILES_FAIL ' + String(e.message).slice(0, 200))));
-  await page.goto(`http://127.0.0.1:${PORT}/viewer/viewer.html?rvt=1`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`http://127.0.0.1:${PORT}/viewer/viewer.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.APP && typeof window.APP.openModelDb === 'function', null, { timeout: 120e3 });
   const base = await page.evaluate(() => { try { return APP.db ? APP.db.exec("SELECT COUNT(*) FROM element_psets WHERE pset='RvtSavedParameters'")[0].values[0][0] : 'no_db'; } catch (e) { return 'no_table'; } });
   await page.evaluate(() => { window.APP.openModelDb(); });
