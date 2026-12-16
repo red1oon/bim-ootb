@@ -1,0 +1,555 @@
+{
+ "schema_version": 1,
+ "min_status_to_apply": "two_reader_proven",
+ "status_ladder": [
+  "untested",
+  "engine_refuses",
+  "two_reader_proven",
+  "revit_opened"
+ ],
+ "side_statuses": [
+  "revit_refused"
+ ],
+ "engine_pins": {
+  "rvtio": "14db78c",
+  "rvt-rs": "v0.29.0@4980cbe"
+ },
+ "registry_sources": [
+  {
+   "file": "modeller/modeller_history.js",
+   "symbol": "OP_TYPES"
+  },
+  {
+   "file": "modeller/bonsai_kernel.js",
+   "symbol": "_WORKER_OPS"
+  },
+  {
+   "file": "modeller/bonsai_kernel.js",
+   "symbol": "fold: case 'X'"
+  }
+ ],
+ "non_edit_kinds": [
+  "BUILDING_OPEN"
+ ],
+ "cells": [
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWindow",
+   "param": "ALL_MODEL_MARK",
+   "revit_release": "2024",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G5",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-WRITE-NUM (five checks on a window Mark, public file)",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "Window Mark: written by RvtIO and re-read by rvt-rs on a Revit 2024 file. Not yet opened in Revit.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWindow",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2025",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-WRITE-NUM (window Comments, an architecture file saved by Revit 2025)",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "Window Comments: written by RvtIO and re-read by rvt-rs on a Revit 2025 file. Not yet opened in Revit.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2025",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-WRITE-NUM (wall Comments, a structure file saved by Revit 2025)",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "Wall Comments: written by RvtIO and re-read by rvt-rs on a Revit 2025 file; RvtIO still refuses a wall saved in many increments, per file. Not yet opened in Revit.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcDoor",
+   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcFurniture|IfcFurnishingElement",
+   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcBuildingElementProxy",
+   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "WALL_USER_HEIGHT_PARAM",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "wall height sweep: 0 of 110 accepted",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO accepted 0 of 110 wall height / offset edits (\"no verified layout\"): not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "WALL_BASE_OFFSET",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "wall height sweep: 0 of 110 accepted",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO accepted 0 of 110 wall height / offset edits (\"no verified layout\"): not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "WALL_TOP_OFFSET",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "wall height sweep: 0 of 110 accepted",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO accepted 0 of 110 wall height / offset edits (\"no verified layout\"): not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "ref": "RvtIO docs/writing.md @14db78c: write scope is parameters only; no general move, delete or insert",
+     "verdict": "REFUSED",
+     "witness": "RvtIO documented scope",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G6",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO has no move / delete / insert: listed as not applied (rvtio_unsupported).",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "ref": "RvtIO docs/writing.md @14db78c: write scope is parameters only; no general move, delete or insert",
+     "verdict": "REFUSED",
+     "witness": "RvtIO documented scope",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G6",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO has no move / delete / insert: listed as not applied (rvtio_unsupported).",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_INSERT",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "ref": "RvtIO docs/writing.md @14db78c: write scope is parameters only; no general move, delete or insert",
+     "verdict": "REFUSED",
+     "witness": "RvtIO documented scope",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G6",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO has no move / delete / insert: listed as not applied (rvtio_unsupported).",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_EXTRUDE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_EXTRUDE_POLY",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SWEEP",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CUT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_FILLET",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_GRID_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ROTATE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SCALE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_INSERT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_OPENING",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_WALK_EDIT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "DISC_WALK",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CUT_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CUT_RESIZE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "MEP_REROUTE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LINK",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_UNLINK",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_WALL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SLAB",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ROOF",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_TYPE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_TYPE_OVERRIDE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_RETYPE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LEVEL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LEVEL_SET",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_JOIN",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_MIRROR",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SHELL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_OFFSET",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_FILLET_VARIABLE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CHAMFER_DIST_ANGLE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_DRAFT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ARRAY",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LOFT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_REVOLVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ROOM_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_REANCHOR",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_RESPAN",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_SIGNAL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  }
+ ]
+}
