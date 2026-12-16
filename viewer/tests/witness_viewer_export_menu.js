@@ -48,7 +48,7 @@ const results = []; const ck = (id, ok, msg) => { results.push({ id, ok }); log(
     page.on('console', (m) => { const t = m.text(); if (/§(VIEWER_EXPORT|SAVE_|EXPORT_IFC|BCF|ISSUE_SAVED|KBD_ROUTE|LOAD_FAIL|TM_EXPORT|TM_P6)|\[S229\]|\[S205\]/.test(t)) { lines.push(t); log('  [con] ' + t.slice(0, 220)); } });
     page.on('pageerror', (e) => { errs.push(e.message); log('  [pageerror] ' + e.message.slice(0, 200)); });
     await page.evaluateOnNewDocument(() => { try { delete window.showSaveFilePicker; } catch (e) { } window.showSaveFilePicker = undefined; });   // the native Save-As picker cannot be driven headless: the download fallback of the same function runs
-    await page.goto('http://127.0.0.1:' + port + '/viewer/viewer.html?db=/buildings/warehouse_gardenworld.db', { waitUntil: 'domcontentloaded', timeout: 180000 });
+    await page.goto('http://127.0.0.1:' + port + '/viewer/viewer.html?db=/buildings/' + (process.env.EXPORT_MENU_DB || 'warehouse_gardenworld.db'), { waitUntil: 'domcontentloaded', timeout: 180000 });
     let ready = false; for (let i = 0; i < 240 && !ready; i++) { await sl(500); try { ready = await page.evaluate(() => !!(window.APP && APP.db && APP.streaming === false && APP.openExportMenu && document.getElementById('pill-save'))); } catch (e) { } }
     if (!ready) return inconclusive('page never became ready (APP.db + A.openExportMenu + #pill-save)');
     await sl(1500);
@@ -203,7 +203,7 @@ const results = []; const ck = (id, ok, msg) => { results.push({ id, ok }); log(
     const bldNm = building;
     const urlOk = boqUrls.length === 1 && /[?&]export=5d(&|$)/.test(boqUrls[0]) && /[?&]db=/.test(boqUrls[0]);
     const nameRe = /^BIM_OOTB_.+_5D_BOQ_\d{4}-\d\d-\d\d\.xlsx$/;
-    const lineName = ((boqLines.find((l) => /file=/.test(l)) || '').match(/file=(\S+)/) || [])[1] || '';
+    const lineName = ((boqLines.find((l) => /file=/.test(l)) || '').match(/file=(.+?\.xlsx)/) || [])[1] || ''   // G8f: a building name may hold spaces ("X - S");
     ck('E8', !!(costRow && !costRow.disabled && a8 === 1 && urlOk && fx && fx.buf.slice(0, 2).toString() === 'PK' && nameRe.test(fx.f) && lineName === fx.f && boqLines.length === 1),
       '5D cost: menu line x' + a8 + ', new tab url=' + JSON.stringify(boqUrls[0] ? boqUrls[0].replace(/&v=\d+/, '&v=…') : null) + ', ' + JSON.stringify(boqLines) + ', file=' + (fx ? fx.f + ' ' + fx.buf.length + 'B magic=' + JSON.stringify(fx.buf.slice(0, 2).toString()) : 'NONE'));
     // non-impact control: the SAME page without export=5d writes no file and logs no auto export
