@@ -315,13 +315,25 @@
       hasRoomGuid = cols.some(function (c) { return c[1] === 'room_guid'; });
     } catch (eCols) { /* hasRoomGuid stays false */ }
 
-    var spaceRows = [];
+    var spaceRows = [], spaceErr = false;
     try {
       spaceRows = dbQuery('SELECT s.guid, s.name, s.object_type, s.predefined_type, s.center_x, s.center_y, ' +
         's.size_x, s.size_y, p.name, s.center_z' + (hasRoomGuid ? ', s.room_guid' : ', NULL') +
         ' FROM spatial_structure s LEFT JOIN spatial_structure p ON p.guid = s.parent_guid' +
         " WHERE s.type='IfcSpace' AND s.center_x IS NOT NULL AND s.size_x IS NOT NULL") || [];
-    } catch (eSp) { log('§ROOM_GRAPH_SPACE_ERR ' + eSp.message); return { nodes: [], edges: [], nodesByGuid: {} }; }
+    } catch (eSp) { log('§ROOM_GRAPH_SPACE_ERR ' + eSp.message); spaceRows = []; spaceErr = true; }   // the ifc_spaces read below gets its turn; if it finds nothing either, the old answer (an empty graph) stands
+    // G8g (bim-compiler MODELLER_MASTER §RVT-TOUR AUDIT): a building opened from an IFC or a .rvt has NO spatial_structure (the Viewer's import keeps its rooms in
+    // ifc_spaces, never in spatial_structure: import_db_builder.js §IMPORT_SPACES); the same room rows are read from there, READ ONLY. A DB with spatial_structure rows is unchanged.
+    var spacesFrom = 'spatial_structure';
+    if (!spaceRows.length) {
+      try {
+        spaceRows = dbQuery('SELECT guid, name, object_type, predefined_type, center_x, center_y, size_x, size_y, storey, center_z, NULL FROM ifc_spaces' +
+          ' WHERE center_x IS NOT NULL AND size_x IS NOT NULL AND size_x > 0 AND size_y > 0') || [];
+        if (spaceRows.length) spacesFrom = 'ifc_spaces';
+      } catch (eIs) { spaceRows = []; }   // no such table: not an IFC-opened building
+    }
+    if (spaceErr && !spaceRows.length) return { nodes: [], edges: [], nodesByGuid: {} };
+    log('§ROOM_GRAPH_SPACES from=' + spacesFrom + ' rows=' + spaceRows.length);
 
     spaceRows.forEach(function (r) {
       var lg = r[10] || r[0]; // logical room guid: room_guid, falling back to this row's own guid (§MULTI-RECT)
