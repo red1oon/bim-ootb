@@ -371,6 +371,7 @@
       // each room's own height range, from the model's IfcSpace rows (centre_z -/+ size_z/2; a multi-rect room: the union)
       var zr = {}, zrows = _q("SELECT COALESCE(room_guid, guid), center_z, size_z FROM spatial_structure WHERE type = 'IfcSpace' AND size_z IS NOT NULL AND center_z IS NOT NULL");
       if (!zrows.length) zrows = _q("SELECT guid, center_z, size_z FROM spatial_structure WHERE type = 'IfcSpace' AND size_z IS NOT NULL AND center_z IS NOT NULL");
+      if (!zrows.length) zrows = _q("SELECT guid, center_z, size_z FROM ifc_spaces WHERE size_z IS NOT NULL AND center_z IS NOT NULL");   // G8g: an IFC- / .rvt-opened building keeps its rooms in ifc_spaces
       zrows.forEach(function (r) { var a = r[1] - r[2] / 2, b = r[1] + r[2] / 2, o = zr[r[0]]; zr[r[0]] = o ? [Math.min(o[0], a), Math.max(o[1], b)] : [a, b]; });
       rooms = rooms.map(function (n) { var z = zr[n.guid]; return z ? Object.assign({}, n, { z0: z[0], z1: z[1] }) : n; });
       var doorCache = {};
@@ -394,6 +395,7 @@
       function roomName(rg) {
         if (/^RM_/.test(rg)) return null;   // a compiled room: the compiler's numbering, not a model name
         var r = _q('SELECT name, object_type FROM spatial_structure WHERE guid = ?', [rg])[0];
+        if (!r) r = _q('SELECT name, object_type FROM ifc_spaces WHERE guid = ?', [rg])[0];   // G8g
         if (!r) { var n = nodes[rg]; return n && n.name && n.name !== rg && !/^≈/.test(n.name) ? { number: n.name, kind: null } : null; }
         var kind = _s(r[1]); if (/^COMPILED$/i.test(kind)) return null;
         return { number: _s(r[0]) || null, kind: kind || null };
@@ -615,7 +617,8 @@
     //   The scan FIXES the point (the walk camera at the scanned element, eye height on its storey: NL rule 6), nothing is posted; the voice says where (QR SIGNPOST rule 5).
     function _known(id) {
       var r = A.dbQuery("SELECT m.element_name, m.storey, t.center_x, t.center_y, t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.guid = ?", [id]);
-      if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, (SELECT p.name FROM spatial_structure p WHERE p.guid = s.parent_guid), s.center_x, s.center_y, s.center_z FROM spatial_structure s WHERE s.guid = ? AND s.type = 'IfcSpace'", [id]); } catch (e) { r = null; }   // Item 4a: a ROOM (HHS keeps its rooms in spatial_structure, not elements_meta)
+      if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, (SELECT p.name FROM spatial_structure p WHERE p.guid = s.parent_guid), s.center_x, s.center_y, s.center_z FROM spatial_structure s WHERE s.guid = ? AND s.type = 'IfcSpace'", [id]); } catch (e) { r = null; }
+        if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, s.storey, s.center_x, s.center_y, s.center_z FROM ifc_spaces s WHERE s.guid = ?", [id]); } catch (e2) { r = null; } }   // G8g: the IFC-opened building's rooms   // Item 4a: a ROOM (HHS keeps its rooms in spatial_structure, not elements_meta)
         if (r && r.length) r[0][0] = fill(_msg('ui_gothere_room'), { name: _cleanRoom(r[0][0]) || id }); }
       if (!r || !r.length || !_num(r[0][2]) || !_num(r[0][3])) return null;
       return { name: _s(r[0][0]).replace(/\s*\[.*\]\s*$/, '').replace(/:\d+$/, ''), storey: r[0][1], x: r[0][2], y: r[0][3], z: _num(r[0][4]) ? r[0][4] : 0 };
