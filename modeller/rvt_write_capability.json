@@ -38,24 +38,24 @@
    "param": "ALL_MODEL_MARK",
    "revit_release": "2024",
    "engine": "rvtio",
-   "status": "two_reader_proven",
+   "status": "revit_opened",
    "evidence": [
     {
      "witness": "W-RVT-APPLY",
      "verdict": "GREEN",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G5",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G5",
      "date": "2026-12-16"
     },
     {
      "witness": "W-RVT-WRITE-NUM (five checks on a window Mark, public file)",
      "verdict": "GREEN",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     },
     {
      "witness": "W-RVT-HANDBACK-UI H2 (the file written for the Revit open test; its sha256 is reproduced on every run)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md \u00a7RVT-PARITY",
+     "ref": "prompts/RVT_LANE.md §RVT-PARITY",
      "date": "2026-12-16",
      "file_sha256": "67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557",
      "source_sha256": "c805df445d613b408e37337765572021265e3f5dfdc7d1fa53b22ba1600b8014",
@@ -65,9 +65,24 @@
       "value": "W-01",
       "original": "93"
      }
+    },
+    {
+     "witness": "a person opened it in Revit 2026 (owner)",
+     "verdict": "OPENED",
+     "ref": "feedback 2026-12-17 419b0a005e7b",
+     "date": "2026-12-17",
+     "feedback_id": "419b0a005e7bb8888465f8b7082badf3086e2beaf1f11f1de6bb4aa930309e20",
+     "file_sha256": "67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557",
+     "opened_in": "2026",
+     "why": "opened in Revit 2026 with no warning (upgrade prompt only)",
+     "dialog_kind": "upgrade",
+     "dialog_text": "Your model is being upgraded",
+     "audit_messages": "",
+     "saveas_ok": true,
+     "notes": "Public MIT sample, edited without Revit (window 20898 Mark 93 -> W-01). Revit 2026 trial (unregistered) opened it; journal journal.0037 shows the 2024->2026 upgrade and no error / corrupt / repair / audit line. Save As ok (sha256 6d807124171f7791bbcdf9271298cc13601190f747b43a77f0eee23d7495188f). mark_seen was read from Revit's re-saved file by our reader (rvt-rs), not by eye: element 20898, parameter -1001203, value W-01. No Audit pass was run (audit_messages empty = not run). Re-save: 1056/1056 element ids kept, 0 class / parameter / typed differences vs the edited file."
     }
    ],
-   "note": "Window Mark: written by RvtIO and re-read by rvt-rs on a Revit 2024 file. Not yet opened in Revit.",
+   "note": "Window Mark: written by RvtIO and re-read by rvt-rs on a Revit 2024 file. Opened and re-saved by Revit 2026 (owner feedback 2026-12-17); Mark W-01 read back from Revit's re-saved file.",
    "since": "2026-12-16"
   },
   {
@@ -81,7 +96,7 @@
     {
      "witness": "W-RVT-WRITE-NUM (window Comments, an architecture file saved by Revit 2025)",
      "verdict": "GREEN",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -99,7 +114,7 @@
     {
      "witness": "W-RVT-WRITE-NUM (wall Comments, a structure file saved by Revit 2025)",
      "verdict": "GREEN",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -116,7 +131,7 @@
     {
      "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -133,7 +148,7 @@
     {
      "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -150,7 +165,7 @@
     {
      "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -167,7 +182,7 @@
     {
      "witness": "wall height sweep: 0 of 110 accepted",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -184,7 +199,7 @@
     {
      "witness": "wall height sweep: 0 of 110 accepted",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -201,7 +216,7 @@
     {
      "witness": "wall height sweep: 0 of 110 accepted",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-WRITE-NUMERIC",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
      "date": "2026-12-16"
     }
    ],
@@ -222,7 +237,7 @@
     {
      "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G6",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G6",
      "date": "2026-12-16"
     }
    ],
@@ -243,7 +258,7 @@
     {
      "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G6",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G6",
      "date": "2026-12-16"
     }
    ],
@@ -264,7 +279,7 @@
     {
      "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
      "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md \u00a7RVT-ROUNDTRIP-TOUR T-G6",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G6",
      "date": "2026-12-16"
     }
    ],

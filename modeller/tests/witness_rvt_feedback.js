@@ -14,7 +14,10 @@
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 const Cap = require(path.join(ROOT, 'modeller', 'rvt_capability.js'));
-const TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, 'modeller', 'rvt_write_capability.json'), 'utf8'));
+const LIVE = JSON.parse(fs.readFileSync(path.join(ROOT, 'modeller', 'rvt_write_capability.json'), 'utf8'));
+// BASELINE (decision 9: a feedback record is data, applying one must not break this witness): every case below starts from the table with the person-feedback verdicts taken back out.
+const baseline = t => { const b = JSON.parse(JSON.stringify(t)); for (const c of b.cells) { if (!(c.evidence || []).some(e => e.feedback_id)) continue; c.evidence = c.evidence.filter(e => !e.feedback_id); if (c.status === 'revit_opened' || c.status === 'revit_refused') c.status = 'two_reader_proven'; } return b; };
+const TABLE = baseline(LIVE);
 const SHA = '67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557';
 let fail = 0, inconclusive = 0, judged = 0;
 const say = s => console.log(s), J = o => JSON.stringify(o), clone = o => JSON.parse(J(o));
@@ -27,7 +30,7 @@ const ID = c => c.repeat(64).slice(0, 64);
 const diffCells = (a, b) => a.cells.map((c, i) => J(c) === J(b.cells[i]) ? null : i).filter(i => i !== null);
 
 const winIdx = TABLE.cells.findIndex(c => (c.evidence || []).some(x => x.file_sha256 === SHA));
-say(`§RVT_FEEDBACK_INPUT cells=${TABLE.cells.length} cell_citing_the_written_file=${winIdx} revit=not_opened (synthetic answers; no person has opened a file yet)`);
+say(`§RVT_FEEDBACK_INPUT cells=${TABLE.cells.length} cell_citing_the_written_file=${winIdx} revit=synthetic_answers_on_a_baseline_table (live table feedback_cells=${LIVE.cells.filter(c => (c.evidence || []).some(e => e.feedback_id)).length})`);
 check('F0 SETUP', 'exactly one cell cites the written test file (sha256), so a record about it can move one row', TABLE.cells.filter(c => (c.evidence || []).some(x => x.file_sha256 === SHA)).length === 1, `cell=${winIdx}`);
 
 // F1
@@ -35,7 +38,7 @@ const o1 = Cap.applyFeedback(TABLE, rec(), { id: ID('a') });
 check('F1 CLEAN', 'a clean open moves the one cited cell to revit_opened, nothing else, keeps the answer in evidence, and the consumer then applies at min=revit_opened',
   o1.ok && J(diffCells(TABLE, o1.table)) === J([winIdx]) && o1.table.cells[winIdx].status === 'revit_opened' && /OPENED/.test(o1.table.cells[winIdx].evidence.slice(-1)[0].verdict) && atMin(o1.table, 'revit_opened').apply === true && atMin(TABLE, 'revit_opened').apply === false,
   `ok=${o1.ok} moved=${J(diffCells(TABLE, o1.table))} status=${o1.table.cells[winIdx].status} applies_at_revit_opened=${atMin(o1.table, 'revit_opened').apply} before=${atMin(TABLE, 'revit_opened').apply}`);
-check('F1b SOURCE-UNTOUCHED', 'applyFeedback never mutates the table it was given', J(TABLE) === J(JSON.parse(fs.readFileSync(path.join(ROOT, 'modeller', 'rvt_write_capability.json'), 'utf8'))), 'input table equals the file');
+check('F1b SOURCE-UNTOUCHED', 'applyFeedback never mutates the table it was given', J(TABLE) === J(baseline(JSON.parse(fs.readFileSync(path.join(ROOT, 'modeller', 'rvt_write_capability.json'), 'utf8')))), 'input table equals the file');
 // F2
 for (const k of ['warning', 'repair']) {
   const o = Cap.applyFeedback(TABLE, rec({ dialog_kind: k, dialog_text: 'Revit found problems and offered to ' + k }), { id: ID(k === 'warning' ? 'b' : 'c') });
@@ -79,5 +82,5 @@ red('R7', 'no reporter role → schema', { reporter: '' }, 'schema');
 
 fs.rmSync(tmp, { recursive: true, force: true });
 const verdict = fail > 0 ? 'FAIL' : (inconclusive > 0 ? 'INCONCLUSIVE' : 'PASS');
-say(`§W_RVT_FEEDBACK_VERDICT judged=${judged} fail=${fail} inconclusive=${inconclusive} revit=not_opened (synthetic answers) verdict=${verdict}`);
+say(`§W_RVT_FEEDBACK_VERDICT judged=${judged} fail=${fail} inconclusive=${inconclusive} revit=synthetic_answers_on_a_baseline_table verdict=${verdict}`);
 process.exitCode = fail > 0 ? 1 : (inconclusive > 0 ? 2 : 0);
