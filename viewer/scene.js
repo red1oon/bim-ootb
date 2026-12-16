@@ -1656,7 +1656,7 @@ async function setupScene(A) {
   A._loadRvtOpen = function() {
     if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
     A._rvtOpenLoaded = new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=8e9ae190';
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=25d0069c';
       sc.onload = function() { resolve(true); };
       sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);
@@ -1690,6 +1690,21 @@ async function setupScene(A) {
     console.log('§RVT_OPEN_YELLOW_SHOWN where=' + (where || 'after_reload') + ' stem=' + p.stem + ' chars=' + p.text.length);
   };
   if (new URLSearchParams(location.search).get('db')) setTimeout(function() { A._rvtShowPendingYellow('after_reload'); }, 0);
+  // §RVT-ROUNDTRIP-TOUR T-G7 (bim-compiler MODELLER_MASTER — W-RVT-REOPEN): a building opened from a .rvt keeps the reader's Mark / Comments
+  // (element_psets, pset RvtSavedParameters); the info panel shows them for the picked element. Any other building: no table rows, nothing shown.
+  A._rvtInfo = function(guid) {
+    var old = document.getElementById('info-rvt'); if (old) old.remove();
+    var rows = [];
+    try { rows = A.dbQuery("SELECT name, value FROM element_psets WHERE guid = ? AND pset = 'RvtSavedParameters' ORDER BY name", [guid]); } catch (e) { return null; }
+    if (!rows.length) return null;
+    var box = document.createElement('div'); box.id = 'info-rvt'; box.style.cssText = 'margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,.12)';
+    box.innerHTML = '<div style="font-size:10px;letter-spacing:.12em;opacity:.65">REVIT (read from the .rvt)</div>' + rows.map(function(r) {
+      return '<div data-rvt-info="' + String(r[0]).replace(/"/g, '') + '"><span style="opacity:.7">' + String(r[0]).replace(/</g, '&lt;') + ':</span> <b>' + String(r[1]).replace(/</g, '&lt;') + '</b></div>'; }).join('');
+    var P = document.getElementById('info-panel'); if (P) P.appendChild(box);
+    var out = {}; rows.forEach(function(r) { out[r[0]] = r[1]; });
+    console.log('§RVT_INFO guid=' + String(guid).slice(0, 12) + ' ' + rows.map(function(r) { return r[0] + '=' + JSON.stringify(r[1]); }).join(' '));
+    return out;
+  };
 
   // bim-compiler prompts/FILM_UAT_GUIDE.md §5.18 L4: opening a file reloads the Viewer at ?db=…; the iDempiere sign-in context it was opened with (erp, erpUser, erpClient,
   // erpRole, erpOrg, erpWarehouse: config.js LEGACY_ERP_CTX, never the password) is carried across, else › ERP asks for ids nobody knows (measured: the window came up empty).

@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G3 (Witness: W-RVT-PROP-EDIT). Read the § log after every run.
+// ISSUE: a Revit user who opens a .rvt in the Modeller had no way to change a text parameter (Mark / Comments) of an element, so nothing
+//        could ever be handed back to Revit (RVT_LANE REDEMPTION GATE G3).
+// WHAT:  (1) open(file): the Modeller's "Open .rvt" (behind ?rvt=1): the Viewer's own worker converts it (viewer/rvt_saved_params.js
+//        convertInTab: the same vendored reader, the reader's saved Mark / Comments ride in the IFC as the pset RvtSavedParameters) and the IFC
+//        goes to the EXISTING openIfcFile; the .rvt is kept in memory (source.sha256 + the bytes) for "Save back to Revit".
+//        (2) the Properties panel gains a "Revit" block for an element with an ElementId: Mark / Comments, current = the latest active
+//        `rvt.*` GEOM_PARAM row, else the reader's value. Set = ONE existing GEOM_PARAM row {parent, path:'rvt.<RvtIO built-in name>', value,
+//        expect: the reader's value} (decision 3: no new op kind; the fold drops GEOM_PARAM rows; Ctrl+Z undoes it). Log tag §RVT_PARAM.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RvtParams = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var PARAMS = { Mark: 'ALL_MODEL_MARK', Comments: 'ALL_MODEL_INSTANCE_COMMENTS' }, PSET = 'RvtSavedParameters';
+  var RVT_MAX_BYTES = 167362560;   // §RVT-WASM-MEM: the largest file the tab read within budget (the Viewer's gate, the same reader)
+  function par(o) { var P = o && (o.parameters != null ? o.parameters : o.params); if (typeof P === 'string') { try { P = JSON.parse(P); } catch (e) { P = null; } } return P || {}; }
+  // current(fid, ops, reader) → { Mark: {value, source:'edit'|'reader'|'none', row}, Comments: … } — pure; ops = the live op-log (undone rows skipped)
+  function current(fid, ops, reader) {
+    var out = {};
+    Object.keys(PARAMS).forEach(function (label) {
+      var path = 'rvt.' + PARAMS[label], v = { value: reader && reader[label] != null ? reader[label] : null, source: reader && reader[label] != null ? 'reader' : 'none', row: null };
+      (ops || []).forEach(function (o) {
+        if (o.undone || o.op_type !== 'GEOM_PARAM') return;
+        var p = par(o); if (String(p.parent) !== String(fid) || p.path !== path) return;
+        v = { value: p.value, source: 'edit', row: o.id };
+      });
+      out[label] = v;
+    });
+    return out;
+  }
+  // plan(fid, label, value, ops, info) → { row } | { refuse, why } — pure; info = { tag (ElementId) , reader {Mark,Comments} }
+  function plan(fid, label, value, ops, info) {
+    if (!PARAMS[label]) return { refuse: 'param_not_supported', why: label + ' is not a Revit text parameter we hand back (Mark, Comments)' };
+    if (!info || !/^-?\d+$/.test(String(info.tag || ''))) return { refuse: 'no_element_id', why: 'this element has no Revit ElementId: it cannot be handed back' };
+    value = String(value == null ? '' : value);
+    var cur = current(fid, ops, info.reader)[label];
+    if (String(cur.value == null ? '' : cur.value) === value) return { refuse: 'unchanged', why: label + ' is already "' + value + '"' };
+    var expect = info.reader && info.reader[label] != null ? info.reader[label] : null;
+    return { row: { op_type: 'GEOM_PARAM', parameters: { parent: fid, path: 'rvt.' + PARAMS[label], value: value, expect: expect } } };
+  }
+
+  // ---- browser only below ----
+  var source = null;   // { name, stem, sha256, bytes (ArrayBuffer), meta, size } of the .rvt last opened here
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); }; document.head.appendChild(s); }); }
+  async function open(file, ui) {
+    ui = ui || {};
+    var say = function (t) { if (ui.setStat) ui.setStat(t); };
+    console.log('§RVT_OPEN_START app=modeller name=' + file.name + ' bytes=' + file.size);
+    if (file.size > RVT_MAX_BYTES) { console.log('§RVT_OPEN_REFUSE app=modeller reason=size bytes=' + file.size + ' max=' + RVT_MAX_BYTES); say('This Revit file is over the browser limit (' + Math.round(RVT_MAX_BYTES / 1048576) + ' MB): open it in the Viewer with the local instrument.'); return null; }
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=494432ec');
+    say('Reading the Revit file in this tab (nothing is uploaded)…');
+    var t0 = performance.now(), buf = await file.arrayBuffer(), sha = hex(await crypto.subtle.digest('SHA-256', buf));
+    var r = await window.RvtSavedParams.convertInTab(file, '../viewer/');
+    if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }
+    var stem = file.name.replace(/\.rvt$/i, '');
+    source = { name: file.name, stem: stem, sha256: sha, bytes: buf, meta: r.meta || {}, size: file.size, byTag: r.byTag || {} };
+    window.__rvtSource = source;
+    console.log('§RVT_OPEN_CONVERT app=modeller via=tab secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' sha256=' + sha.slice(0, 12) +
+      ' document_guid=' + (source.meta.document_guid ? 'yes' : 'MISSING') + ' cloud=' + !!source.meta.single_user_cloud_model);
+    var ifcFile = new File([r.ifc], stem + '.ifc', { type: 'application/x-step' });
+    if (ui.openIfc) ui.openIfc(ifcFile);
+    return source;
+  }
+  async function infoOf(guid) {   // { tag, reader } from the open DB (element_source_id + the RvtSavedParameters pset the open kept)
+    var db = window.OpenBuildingDb && await window.OpenBuildingDb.get(); if (!db || !guid) return null;
+    var q = function (sql, a) { try { var st = db.prepare(sql); st.bind(a); var o = []; while (st.step()) o.push(st.get()); st.free(); return o; } catch (e) { return []; } };
+    var t = q('SELECT tag FROM element_source_id WHERE guid=?', [guid]), reader = {};
+    q('SELECT name, value FROM element_pset_native WHERE guid=? AND pset=?', [guid, PSET]).forEach(function (r) { reader[r[0]] = r[1]; });
+    return { tag: t.length ? String(t[0][0]) : null, reader: reader };
+  }
+  function ops() { var O = window.Bonsai && window.Bonsai.oplog; return O && O._geomOps ? O._geomOps().filter(function (o) { return !o.undone; }) : []; }
+  async function set(fid, guid, label, value, ui) {
+    ui = ui || {};
+    var info = await infoOf(guid), p = plan(fid, label, value, ops(), info);
+    if (p.refuse) { console.log('§RVT_PARAM_REFUSE reason=' + p.refuse + ' fid=' + fid + ' label=' + label + ' (nothing committed)'); if (ui.setStat) ui.setStat('⛔ ' + p.why); return { ok: false, reason: p.refuse }; }
+    var res = await window.Bonsai.oplog.commit(p.row, {});
+    if (!res || res.id == null) { console.log('§RVT_PARAM_REFUSE reason=commit_failed fid=' + fid + ' label=' + label + ' verify=' + (res && res.verify)); if (ui.setStat) ui.setStat('⛔ the edit was not recorded'); return { ok: false, reason: 'commit_failed' }; }
+    console.log('§RVT_PARAM_SET row=' + res.id + ' fid=' + fid + ' element_id=' + info.tag + ' path=' + p.row.parameters.path + ' value=' + JSON.stringify(p.row.parameters.value) + ' expect=' + JSON.stringify(p.row.parameters.expect) + ' verify=' + res.verify);
+    if (ui.syncHistory) ui.syncHistory();
+    if (ui.setStat) ui.setStat(label + ' of Revit element ' + info.tag + ' → "' + p.row.parameters.value + '" (one signed row, Ctrl+Z undoes it; File ▸ Save back to Revit writes it)');
+    return { ok: true, row: res.id };
+  }
+  // render(fid, guid, ui): the "Revit" block appended to #pp-panel (called after the Properties panel drew the part)
+  async function render(fid, guid, ui) {
+    var P = document.getElementById('pp-panel'); if (!P || !guid) return null;
+    var info = await infoOf(guid); if (!info || !info.tag) return null;
+    var cur = current(fid, ops(), info.reader), old = document.getElementById('pp-rvt'); if (old) old.remove();
+    var box = document.createElement('div'); box.id = 'pp-rvt';
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    box.innerHTML = '<div class="pp-g">Revit (element ' + esc(info.tag) + ')</div>' + Object.keys(PARAMS).map(function (l) {
+      return '<div class="pp-r" data-rvt-param="' + l + '"><span>' + l + '</span><b><input class="pp-rsel" data-rvt-input="' + l + '" value="' + esc(cur[l].value) + '" style="width:110px"> <button data-rvt-set="' + l + '" class="pp-rsel">Set</button> <span class="dm-src' + (cur[l].source === 'edit' ? ' user">you' : '">' + (cur[l].source === 'reader' ? 'Revit' : '—')) + '</span></b></div>';
+    }).join('');
+    P.appendChild(box);
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-rvt-set]'), function (b) {
+      b.onclick = function () { var l = b.getAttribute('data-rvt-set'); set(fid, guid, l, box.querySelector('[data-rvt-input="' + l + '"]').value, ui).then(function () { render(fid, guid, ui); }); };
+    });
+    console.log('§RVT_PARAM_PANEL fid=' + fid + ' element_id=' + info.tag + ' ' + Object.keys(PARAMS).map(function (l) { return l + '=' + JSON.stringify(cur[l].value) + '(' + cur[l].source + ')'; }).join(' '));
+    return cur;
+  }
+  // ── §RVT-ROUNDTRIP-TOUR T-G6 (Witness: W-RVT-HANDBACK-UI): "Save back to Revit…" — the change file (RvtDelta, engine rvtio) + the kept .rvt
+  // bytes → the local instrument's POST /v1/apply → one result row per op (applied / YELLOW refused + reason) and one YELLOW row per
+  // not_applied_here entry → downloads <stem>.edited.rvt + <stem>.rvtdelta.result.json. Oracle for the witness: window.__rvtHandback.
+  var READER = 'rvt-rs 0.29.0 @ 4980cbe';
+  function vaultUrl() { return 'http://127.0.0.1:' + (window.__rvtVaultPort || 47800); }   // the port is fixed (47800); the hook is the witness's only
+  async function hello() {
+    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 600);
+    try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); }
+  }
+  function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 5000); }
+  function showRows(rows, head) {
+    var old = document.getElementById('rvt-handback'); if (old) old.remove();
+    var d = document.createElement('div'); d.id = 'rvt-handback';
+    d.style.cssText = 'position:fixed;bottom:74px;right:330px;z-index:42;width:380px;max-height:50vh;overflow:auto;padding:10px 12px;background:rgba(20,22,30,0.96);border:1px solid #2c303a;border-radius:12px;color:#c7cdd8;font:12px system-ui,sans-serif';
+    var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    d.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.14em;color:#5b6473;margin-bottom:6px"><span>SAVE BACK TO REVIT</span><button id="rvt-handback-x" style="background:none;border:0;color:#8a93a0;cursor:pointer">×</button></div>' +
+      '<div style="margin-bottom:6px">' + esc(head) + '</div>' + rows.map(function (r) {
+        var y = r.status !== 'applied';
+        return '<div class="rvt-hb-row" data-status="' + esc(r.status) + '" style="padding:3px 6px;margin:2px 0;border-radius:6px;' + (y ? 'background:rgba(245,217,10,.16)' : 'background:rgba(70,185,85,.14)') + '">' +
+          '<b>' + esc(r.what) + '</b> — ' + esc(r.status === 'applied' ? 'written into the .rvt' : r.status + ': ' + r.reason) + '</div>';
+      }).join('');
+    document.body.appendChild(d); d.querySelector('#rvt-handback-x').onclick = function () { d.remove(); };
+  }
+  async function saveBack(ui) {
+    ui = ui || {};
+    var say = function (t) { if (ui.setStat) ui.setStat(t); }, out = { rows: [], reason: null };
+    window.__rvtHandback = out;
+    var fin = function (reason, text) { out.reason = reason; console.log('§RVT_HANDBACK refused reason=' + reason); say(text); showRows([], text); return out; };
+    if (!source) return fin('no_rvt_source', 'Open a Revit .rvt first: Save back writes into the file you opened.');
+    if (!window.RvtDelta) await loadScript('rvt_delta.js?v=a5708ab5');
+    var db = await window.OpenBuildingDb.get(), O = window.Bonsai.oplog;
+    var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
+    var b = window.RvtDelta.build({ db: db, ops: O._geomOps(), guidByFid: window.__arcGuidByFid || {}, source: src, made: { app: 'BIM OOTB Modeller', at: new Date().toISOString() }, engine: 'rvtio' });
+    console.log(b.line);
+    var d = b.delta;
+    var na = d.not_applied_here.map(function (x) { return { what: x.op + (x.global_id ? ' on ' + x.global_id.slice(0, 8) : ''), status: 'not applied', reason: x.reason }; });
+    if (!d.ops.length) { out.rows = na; console.log('§RVT_HANDBACK ops=0 applied=0 yellow=' + na.length + ' bytes=0'); say('Nothing to write back: no Mark / Comments edit.'); showRows(na, 'Nothing to write back into the .rvt.'); return out; }
+    var h = await hello();
+    if (!h) return fin('no_instrument', 'Start the local instrument (rvt-vault) on this computer, then Save back again: it writes the .rvt here, nothing is uploaded.');
+    say('The local instrument is writing ' + d.ops.length + ' change' + (d.ops.length > 1 ? 's' : '') + ' into a copy of ' + source.name + '…');
+    var j = new TextEncoder().encode(JSON.stringify(d)), pre = new Uint8Array(4); new DataView(pre.buffer).setUint32(0, j.length);
+    var t0 = performance.now(), resp, raw;
+    try { resp = await fetch(vaultUrl() + '/v1/apply', { method: 'POST', body: new Blob([pre, j, source.bytes]), headers: { 'Content-Type': 'application/octet-stream' } }); raw = new Uint8Array(await resp.arrayBuffer()); }
+    catch (e) { return fin('instrument_unreachable', 'The local instrument stopped answering.'); }
+    var n = raw.length >= 4 ? new DataView(raw.buffer).getUint32(0) : 0, res = null;
+    try { res = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))); } catch (e) { return fin('bad_answer', 'The local instrument answered ' + resp.status + ' with no result.'); }
+    var bytes = raw.subarray(4 + n);
+    out.rows = (res.ops || []).map(function (r) { var o = d.ops[r.i] || {}; return { what: (o.param ? o.param.name.replace(/^ALL_MODEL_(INSTANCE_)?/, '').toLowerCase() : r.kind) + ' of element ' + r.element_id + ' = "' + (r.value == null ? '' : r.value) + '"', status: r.status, reason: r.reason || '' }; }).concat(na);
+    out.result = res; out.output_sha256 = res.output_sha256 || null; out.downloaded = [];
+    if (bytes.length) {
+      out.download_sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
+      download(new Blob([bytes], { type: 'application/octet-stream' }), source.stem + '.edited.rvt'); out.downloaded.push(source.stem + '.edited.rvt');
+    }
+    download(new Blob([JSON.stringify(res, null, 1)], { type: 'application/json' }), source.stem + '.rvtdelta.result.json'); out.downloaded.push(source.stem + '.rvtdelta.result.json');
+    var applied = out.rows.filter(function (r) { return r.status === 'applied'; }).length;
+    console.log('§RVT_HANDBACK ops=' + d.ops.length + ' applied=' + applied + ' yellow=' + (out.rows.length - applied) + ' bytes=' + bytes.length + ' sha256=' + (out.download_sha256 || '-').slice(0, 12) + ' code=' + resp.status + ' nonet=' + res.nonet + ' secs=' + ((performance.now() - t0) / 1000).toFixed(1));
+    var head = applied ? applied + ' change' + (applied > 1 ? 's' : '') + ' written into ' + source.stem + '.edited.rvt (saved to your downloads). Open it in Revit, or reopen it here.' : 'Nothing was written: see why below.';
+    say(head); showRows(out.rows, head);
+    return out;
+  }
+  return { PARAMS: PARAMS, PSET: PSET, current: current, plan: plan, open: open, set: set, render: render, infoOf: infoOf, saveBack: saveBack, source: function () { return source; } };
+});

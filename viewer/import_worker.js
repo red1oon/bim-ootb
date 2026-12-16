@@ -1060,7 +1060,10 @@ self.onmessage = async function(e) {
     // One pass over IfcRelDefinesByProperties; property lines cached per pset; only non-empty single values kept.
     var psets = [];
     var _psDisc = discFromFilename(filename);
-    if (_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) {
+    // §RVT-ROUNDTRIP-TOUR T-G7 (bim-compiler MODELLER_MASTER — W-RVT-REOPEN): a file converted from a .rvt names the pset RvtSavedParameters in its
+    // header (viewer/rvt_saved_params.js): then this same pass runs and keeps ONLY that pset (the reader's Mark / Comments); any other file is unchanged.
+    var _psRvt = /FILE_DESCRIPTION\([^;]*RvtSavedParameters/.test(new TextDecoder('latin1').decode(data.subarray(0, 4096)));
+    if ((_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) || _psRvt) {
       var _psT0 = Date.now(), _psRels = 0, _psSets = 0, _guidOfId = {}, _psCache = {};
       renderableElements.forEach(function (e) { _guidOfId[e.expressID] = e.guid; });
       try {
@@ -1077,7 +1080,8 @@ self.onmessage = async function(e) {
             if (_ps && _ps.HasProperties) {
               _psSets++;
               var _psName = (_ps.Name && _ps.Name.value) || '';
-              _ps.HasProperties.forEach(function (h) {
+              var _psSkip = _psRvt && !(_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) && _psName !== 'RvtSavedParameters';   // a .rvt-converted file: that pset only
+              if (!_psSkip) _ps.HasProperties.forEach(function (h) {
                 var _pr = ifcApi.GetLine(modelID, h.value != null ? h.value : h);
                 var _v = _pr && _pr.NominalValue && _pr.NominalValue.value;
                 if (_v == null) return;
@@ -1091,6 +1095,7 @@ self.onmessage = async function(e) {
           for (var _oi = 0; _oi < _objs.length; _oi++) for (var _vi = 0; _vi < _vals.length; _vi++) psets.push([_objs[_oi], _vals[_vi][0], _vals[_vi][1], _vals[_vi][2]]);
         }
       } catch (psErr) { console.warn('§CIVIL_PSETS_ERR ' + psErr.message); }
+      if (_psRvt) console.log('§RVT_PSETS file=' + filename + ' kept=' + psets.length + ' (pset RvtSavedParameters only)');
       console.log('§CIVIL_PSETS file=' + filename + ' disc=' + _psDisc + ' rels=' + _psRels + ' psets=' + _psSets +
         ' values=' + psets.length + ' ms=' + (Date.now() - _psT0) + (psets.length ? '' : ' VACUOUS — no non-empty property values'));
     }

@@ -420,6 +420,8 @@ name = "rvt-vault"
 version = "0.1.0"
 dependencies = [
  "rvt",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
