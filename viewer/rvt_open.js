@@ -123,7 +123,7 @@
     say('Reading the Revit file in this tab (nothing is uploaded)…');
     var bytes = await f.arrayBuffer();
     var res = await new Promise(function (resolve) {
-      var w = new Worker('rvt_worker.js?v=75cdafb6', { type: 'module' });
+      var w = new Worker('rvt_worker.js?v=7be02d0c', { type: 'module' });
       w.onmessage = function (e) { w.terminate(); resolve(e.data); };
       w.onerror = function (e) { w.terminate(); resolve({ ok: false, error: e.message || 'worker failed to start' }); };
       w.postMessage({ bytes: bytes }, [bytes]);
@@ -133,7 +133,13 @@
       say('Could not read this Revit file: ' + res.error);
       return;
     }
-    await finish(f, res.ifc, res.hist, { via: 'tab', secs: res.secs, wasm_mb: res.wasm_mb, extra: ' revit=' + res.revit + ' reader_warnings=' + res.warnings });
+    // §RVT-ROUNDTRIP-TOUR T-G7 (W-RVT-REOPEN): the reader's saved Mark / Comments ride in the IFC (pset RvtSavedParameters), read in a worker of its own
+    var ifc = res.ifc;
+    try {
+      if (!window.RvtSavedParams) await new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=494432ec'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      ifc = (await window.RvtSavedParams.withParams(f, res.ifc, '')).text;
+    } catch (e) { console.log('§RVT_SAVED_PARAMS verdict=FAIL error=' + JSON.stringify(String(e && e.message || e))); }
+    await finish(f, ifc, res.hist, { via: 'tab', secs: res.secs, wasm_mb: res.wasm_mb, extra: ' revit=' + res.revit + ' reader_warnings=' + res.warnings });
   }
 
   async function viaHelper(f) {
@@ -143,6 +149,7 @@
     catch (e) { console.log('§RVT_OPEN_FAIL reason=helper_unreachable error=' + JSON.stringify(String(e))); say('The local instrument stopped answering.'); return; }
     var text = await r.text();
     if (!r.ok) { console.log('§RVT_OPEN_FAIL reason=helper status=' + r.status + ' error=' + JSON.stringify(text.slice(0, 300))); say('The local instrument could not read this file: ' + text.slice(0, 200)); return; }
+    console.log('§RVT_SAVED_PARAMS skipped reason=helper_route (the instrument converts; the tab does not reopen a file over its size tier)');
     await finish(f, text, histOf(text), { via: 'helper', secs: (performance.now() - t0) / 1000, extra: ' helper_diag="' + (r.headers.get('X-Rvt-Diagnostics') || '') + '"' });
   }
 

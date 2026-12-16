@@ -1427,6 +1427,13 @@ function setSelectionIds(ids, primary) {
     if (p && p.ifcClass) window.Connect.publish('selection', p);
   }
 }
+// §RVT-ROUNDTRIP-TOUR T-G3 (bim-compiler prompts/MODELLER_MASTER.md — Witness: W-RVT-PROP-EDIT): .rvt open + the Revit block of the Properties
+// panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
+const _rvtOn = new URLSearchParams(location.search).get('rvt') === '1';
+let _rvtLoad = null;
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=f61fe834'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
+window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
 let _ppTok = 0;
 // §2.1 SIBLING: the model's own name of a placed component (elements_meta.element_name of its source element; a copy follows copyOf), read once from the opened DB
@@ -1454,7 +1461,7 @@ function _propsPanel() {
     // U7: a part of an OPENED building (no 'dxf-' body): its facts come from the building's DB (OpenBuildingDb, the one reader); shown "reading…" until they arrive
     if (g && !/^dxf-/.test(g) && window.OpenBuildingDb && window.__dwBuf) {
       window.PropsPanel.update(ids, sel, Object.assign({ pending: true }, ctx));
-      window.OpenBuildingDb.partFor(g).then(r => { if (tok === _ppTok) window.PropsPanel.update(ids, sel, Object.assign({ part: r.part }, ctx)); })
+      window.OpenBuildingDb.partFor(g).then(r => { if (tok === _ppTok) { window.PropsPanel.update(ids, sel, Object.assign({ part: r.part }, ctx)); if (_rvtOn && window.__rvtSource) _rvtLib().then(R => { if (tok === _ppTok) R.render(sel, g, { setStat, syncHistory }); }); } })
         .catch(e => console.warn('§PROPS building fail ' + (e && e.message || e)));
       return;
     }
@@ -4489,6 +4496,8 @@ async function doDbExport() {
     { key: 'ifc', icon: '⬇', label: 'IFC (IFC4)', sub: 'geometry translation via web-ifc', run: doIfcExport },
     { key: 'load', icon: '⚖', label: 'Load Summary…', sub: 'own weight by part and per footing, for the structural engineer (opens a report)', run: doLoadSummary },
     { key: 'regrep', icon: '§', label: 'Regulatory Report…', sub: 'facts of the model for a submission: checks, loads, bill, assumptions (a page to attach)', run: doRegReport },
+    // §RVT-ROUNDTRIP-TOUR T-G6 (bim-compiler MODELLER_MASTER — W-RVT-HANDBACK-UI): behind ?rvt=1; it refuses with a reason when no .rvt was opened
+    ...(_rvtOn ? [{ key: 'rvt', icon: 'R', label: 'Save back to Revit…', sub: 'your Mark / Comments edits written into a copy of the .rvt you opened, by the local instrument (nothing uploaded)', run: () => _rvtLib().then(R => R.saveBack({ setStat })) }] : []),
     { key: 'analytical', icon: '∑', label: 'Analytical model (STAAD)…', sub: 'from the converted set (via its IFC) or any .ifc: nodes, members, sections, supports, self-weight as a .std — a starting model, not a design', run: doAnalytical },
     { key: 'ids', icon: '✓', label: 'Check against IDS…', sub: 'a client\'s IDS 1.0 file vs the opened model: pass / fail / not checked per requirement', run: () => doIdsCheck() },
     { key: 'bcf', icon: '⚑', label: 'BCF issue (.bcfzip)', sub: 'current view + selection', run: doBcfExport },
@@ -6975,14 +6984,16 @@ window.__ensureDiscWalker = async function () {
     close();
   }
   function pickLocal() {
+    // §RVT-ROUNDTRIP-TOUR (bim-compiler MODELLER_MASTER, W-RVT-PROP-EDIT): "Open .rvt" is a trial behind ?rvt=1 (the Viewer's switch; G2 flips both)
     if (!fileInp) {
-      fileInp = document.createElement('input'); fileInp.type = 'file'; fileInp.accept = '.db,.sqlite,.ifc';
+      fileInp = document.createElement('input'); fileInp.type = 'file'; fileInp.accept = '.db,.sqlite,.ifc' + (_rvtOn ? ',.rvt' : '');
       fileInp.style.display = 'none'; fileInp.id = 'm-open-file';
       fileInp.onchange = function () {
         var f = fileInp.files && fileInp.files[0];
         if (f) {
           console.log('§MODELLER-OPEN chooser pick local=' + f.name);
-          if (/\.ifc$/i.test(f.name)) { SW._openIfcFile(f); } else { SW._openStrDb(f); }
+          if (/\.rvt$/i.test(f.name) && _rvtOn) { _openRvt(f); }   // §RVT-ROUNDTRIP-TOUR T-G3: behind ?rvt=1, the Viewer's reader, then the SAME openIfcFile
+          else if (/\.ifc$/i.test(f.name)) { SW._openIfcFile(f); } else { SW._openStrDb(f); }
           ensureOutlinerOpen();
         }
         fileInp.value = '';

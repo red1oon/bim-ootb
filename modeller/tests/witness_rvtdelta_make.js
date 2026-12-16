@@ -15,6 +15,10 @@
 //   D8 UNDONE   — an undone move (the row stays, `undone`=1) is not written.   D9 SEEDS — the open's seed GEOM_INSERT rows are counted, never listed.
 //   D10 SHAPES  — raw kernel_ops rows (parameters = JSON string), _geomOps rows (parameters = object) and pre-commit ops (params) give the SAME ops.
 //   D11 FRAME   — frame.refs: >= 3, none edited, none reader-only, none a box body.   (B6 CORRECTNESS REVIEW: the v1 witness fed only the pre-commit shape.)
+//   §RVT-ROUNDTRIP-TOUR T-G4 (set_param, the RvtIO hand-back): D12 SETPARAM — two Mark rows on one element = ONE set_param, the latest text, expect kept,
+//   param id = RvtIO's built-in id;  D13 ENGINE — engine 'rvtio': the move / delete land in not_applied_here `rvtio_unsupported`, set_param stays;
+//   D14 UNSUPPORTED — rvt.FOO is listed `param_not_supported`;  D15 NOOP — a Mark set back to its expect writes nothing;
+//   RED-C — validate() rejects a set_param without param.id (D6 can say WRONG for the new kind).
 //   RED-A       — without element_source_id (the extractor before B6.1) ops = 0, all listed `no_element_id`.  RED-B — a forged GlobalId fails D2's check.
 // Usage: node modeller/tests/witness_rvtdelta_make.js > log 2>&1
 'use strict';
@@ -60,7 +64,7 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
   if (!pair) { check('SESSION', 'a wall with a hosted door/window to script on', null, 'none in this file'); say(`§W_RVTDELTA_VERDICT INCONCLUSIVE fail=${fail}`); return; }
   const [W, D] = pair;
   const pool = els.filter(g => kept.has(g) && g !== W && g !== D && !fills.some(r => r[1] === g));
-  const X = pool[0], NT = pool[1], RO = pool[2];   // X deleted · NT loses its Tag (an element the file gives no Tag) · RO = reader-only
+  const X = pool[0], NT = pool[1], RO = pool[2], Y = pool[3], Z = pool[4];   // Y: two Mark edits + an unsupported path · Z: Mark set back to what Revit has   // X deleted · NT loses its Tag (an element the file gives no Tag) · RO = reader-only
   db.run('DELETE FROM element_source_id WHERE guid=?', [NT]);
   let n = els.length;   // the seed rows take ids 1..N (the bridge), as the open writes them
   const edits = [
@@ -72,6 +76,10 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(NT), dx: 0, dy: 1, dz: 0 } },
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(RO), dx: 0, dy: 1, dz: 0 } },
     { id: ++n, op_type: 'GEOM_MOVE', params: { parent: fid.get(W), dx: 9, dy: 9, dz: 9 }, undone: 1 },   // undone: must not count
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(Y), path: 'rvt.ALL_MODEL_MARK', value: 'A-1', expect: 'E0' } },
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(Y), path: 'rvt.ALL_MODEL_MARK', value: 'W-01', expect: 'E0' } },
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(Y), path: 'rvt.FOO', value: 'x' } },
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(Z), path: 'rvt.ALL_MODEL_MARK', value: 'Z9', expect: 'Z9' } },
   ];
   const seeds = els.map(g => ({ id: fid.get(g), op_type: 'GEOM_INSERT', params: { outputGuid: g } }));
   const raw = seeds.concat(edits).map(o => ({ id: o.id, op_type: o.op_type, parameters: JSON.stringify(o.params), undone: o.undone ? 1 : 0 }));   // kernel_ops rows
@@ -102,12 +110,32 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
 
   check('D8 UNDONE', 'an undone move is not written', res.stats.undone_skipped === 1 && mv.length === 1 && mv[0].value.dx === 1.5, `undone_skipped=${res.stats.undone_skipped} wall dx=${mv.length ? mv[0].value.dx : '-'}`);
   check('D9 SEEDS', "the open's seed rows are the model, not edits", res.stats.seed_rows === els.length && !d.not_applied_here.some(x => x.op === 'GEOM_INSERT'), `seed_rows=${res.stats.seed_rows} of ${els.length} listed_inserts=${d.not_applied_here.filter(x => x.op === 'GEOM_INSERT').length}`);
+  // D9b (W-RVT-HANDBACK-UI H1 found it on the live Modeller: 294 open-time inserts outside the bridge were listed as edits): an insert whose outputGuid is an
+  // element of the opened model is the model (anchor or seed), counted; an insert with a NEW outputGuid (a user's placed part) is still listed
+  const anc = { id: 900001, op_type: 'GEOM_INSERT', parameters: JSON.stringify({ outputGuid: X, anchorOnly: true }), undone: 0 }, usr = { id: 900002, op_type: 'GEOM_INSERT', parameters: JSON.stringify({ outputGuid: 'user-new-guid' }), undone: 0 };
+  const der = { id: 900003, op_type: 'GEOM_INSERT', parameters: JSON.stringify({ ifc_class: 'IfcColumn', provenance: 'derived:grid', bbox: [0, 1, 0, 1, 0, 1] }), undone: 0 };   // the Modeller's derived grid column (294 of them on the public .rvt)
+  const r9 = RvtDelta.build({ db, ops: raw.concat([anc, usr, der]), guidByFid, readerOnly: RO_MAP, source: SRC });
+  check('D9b SEEDS-BY-GUID', 'an open-time insert outside the bridge (anchor, derived grid column) is not an edit; a new part is still listed', r9.stats.seed_rows_by_guid === 1 && r9.stats.anchor_rows === 1 && r9.stats.derived_rows === 1 && r9.delta.not_applied_here.filter(x => x.op === 'GEOM_INSERT').length === 1,
+    `seed_rows_by_guid=${r9.stats.seed_rows_by_guid} anchor_rows=${r9.stats.anchor_rows} derived_rows=${r9.stats.derived_rows} listed_inserts=${r9.delta.not_applied_here.filter(x => x.op === 'GEOM_INSERT').length}`);
   const key = dd => JSON.stringify(dd.ops) + JSON.stringify(dd.not_applied_here.map(x => [x.global_id, x.reason]));
   const rLive = RvtDelta.build({ db, ops: live, guidByFid, readerOnly: RO_MAP, source: SRC }), rPre = RvtDelta.build({ db, ops: seeds.concat(edits.filter(o => !o.undone)), guidByFid, readerOnly: RO_MAP, source: SRC });
   check('D10 SHAPES', 'raw rows, _geomOps rows and pre-commit ops give the same file', key(rLive.delta) === key(d) && key(rPre.delta) === key(d), `live=${key(rLive.delta) === key(d)} precommit=${key(rPre.delta) === key(d)}`);
   const refs = d.frame.refs, editedG = new Set([W, X, NT, RO, D]);
   const badRef = refs.filter(r => editedG.has(r.global_id) || !RvtDelta.target(db, r.global_id, RO_MAP).target);
   check('D11 FRAME', 'frame refs: >= 3, none edited / reader-only / boxed', refs.length >= 3 && badRef.length === 0, `refs=${refs.length} bad=${badRef.length}`);
+  // §RVT-ROUNDTRIP-TOUR T-G4
+  const spY = d.ops.filter(o => o.kind === 'set_param' && o.target.global_id === Y);
+  check('D12 SETPARAM', 'two Mark rows on one element = one set_param with the latest text and the reader\'s expect', spY.length === 1 && spY[0].value.text === 'W-01' && spY[0].expect.text === 'E0' && spY[0].param.id === -1001203 && spY[0].param.name === 'ALL_MODEL_MARK' && spY[0].provenance.op_ids.length === 2 && pairs.has(String(spY[0].target.element_id) + '|' + Y),
+    `ops=${spY.length} ${spY.length ? JSON.stringify({ param: spY[0].param, value: spY[0].value, expect: spY[0].expect, op_ids: spY[0].provenance.op_ids }) : '-'}`);
+  const rI = RvtDelta.build({ db, ops, guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvtio' }); say(rI.line);
+  const unsup = rI.delta.not_applied_here.filter(x => x.reason === 'rvtio_unsupported');
+  check('D13 ENGINE', 'on the RvtIO route move / delete are listed rvtio_unsupported, set_param stays', rI.delta.ops.length === 1 && rI.delta.ops[0].kind === 'set_param' && unsup.length === 2 && unsup.some(x => x.op === 'move' && x.global_id === W) && unsup.some(x => x.op === 'delete' && x.global_id === X) && RvtDelta.validate(rI.delta).length === 0,
+    `ops=${JSON.stringify(rI.delta.ops.map(o => o.kind))} rvtio_unsupported=${JSON.stringify(unsup.map(x => x.op))}`);
+  check('D14 UNSUPPORTED', 'a parameter RvtIO is not asked to write is listed, never sent', why(Y) !== undefined && d.not_applied_here.some(x => x.global_id === Y && x.reason === 'param_not_supported:FOO'), d.not_applied_here.filter(x => x.global_id === Y).map(x => x.reason).join(','));
+  check('D15 NOOP', 'a Mark set back to the value Revit has writes nothing', !d.ops.some(o => o.target.global_id === Z) && res.stats.set_param_noop === 1, `ops_on_Z=${d.ops.filter(o => o.target.global_id === Z).length} set_param_noop=${res.stats.set_param_noop}`);
+  const badSp = JSON.parse(JSON.stringify(d)), iSp = badSp.ops.findIndex(o => o.kind === 'set_param'); if (iSp >= 0) delete badSp.ops[iSp].param.id;
+  const vBad = RvtDelta.validate(badSp);
+  check('RED-C', 'validate() rejects a set_param without its parameter id', iSp >= 0 && vBad.indexOf('ops[' + iSp + '].param') >= 0, 'errors=' + vBad.join(','));
   // RED-A: the extractor as it was (no element_source_id)
   const db2 = new SQL.Database(db.export()); db2.run('DROP TABLE element_source_id');
   const r2 = RvtDelta.build({ db: db2, ops, guidByFid });
