@@ -8,7 +8,7 @@
 // Chain (headless Chromium, software GL): local instrument (VAULT_BIN --port <free> --rvtio-nonet RVTIO_NONET) · Modeller (no flag) opens the
 // PUBLIC fixture → Mark of window 20898 = W-01 (the Properties panel's Set button) → a wall moved 0.5 m (the real move path, __commitMove) →
 // the Export menu row "Save back to Revit…" (#b-export, .me-row[data-key=rvt]) → the result panel + the two downloads (saved by the browser to OUTDIR).
-//   H1 ROWS   — result rows = [applied: mark of element 20898 = "W-01"] + [YELLOW not applied: move, rvtio_unsupported]; the panel's DOM rows agree.
+//   H1 ROWS   — result rows = [applied: mark of element 20898 = "W-01"] + [YELLOW not applied: move, capability:engine_refuses (the control table's reason)]; the panel's DOM rows agree.
 //   H2 BYTES  — the downloaded <stem>.edited.rvt's SHA-256 (read from disk) = the instrument's output_sha256; the result file is downloaded too.
 //   RED       — instrument stopped → §RVT_HANDBACK refused reason=no_instrument and NO new download (proves H1/H2 can fail).
 // usage: OUTDIR=<dir> VAULT_BIN=<rvt-vault> RVTIO_NONET=<rvtio_nonet.sh> node modeller/tests/witness_rvt_handback_ui.js > log 2>&1
@@ -70,12 +70,18 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     say('§W_RVT_HANDBACK rows ' + JSON.stringify(hb.rows) + ' dom=' + r1.dom.length);
     const ap = (hb.rows || []).filter(r => r.status === 'applied'), ye = (hb.rows || []).filter(r => r.status !== 'applied');
     check('H1 ROWS', 'one row per edit: the Mark written, the move YELLOW with its reason; the panel shows the same rows',
-      ap.length === 1 && /element 20898 = "W-01"/.test(ap[0].what) && ye.length === 1 && ye[0].reason === 'rvtio_unsupported' && /^move/.test(ye[0].what) && r1.dom.length === 2 && r1.dom.filter(d => d.status === 'applied').length === 1,
+      ap.length === 1 && /element 20898 = "W-01"/.test(ap[0].what) && ye.length === 1 && ye[0].reason === 'capability:engine_refuses' && /^move/.test(ye[0].what) && r1.dom.length === 2 && r1.dom.filter(d => d.status === 'applied').length === 1,
       `applied=${JSON.stringify(ap)} yellow=${JSON.stringify(ye)} dom=${JSON.stringify(r1.dom.map(d => d.status))}`);
     const ed = path.join(OUT, '2024_Core_Interior.edited.rvt'), rj = path.join(OUT, '2024_Core_Interior.rvtdelta.result.json');
     const onDisk = fs.existsSync(ed) ? sha(ed) : null;
     check('H2 BYTES', 'the downloaded file is the very file the instrument wrote (sha256 on disk = output_sha256), result file downloaded',
       !!onDisk && onDisk === hb.output_sha256 && hb.download_sha256 === onDisk && fs.existsSync(rj), `on_disk=${onDisk && onDisk.slice(0, 12)} output_sha256=${(hb.output_sha256 || '').slice(0, 12)} result_json=${fs.existsSync(rj)}`);
+    // RED (§RVT-PARITY step 2): the control table cannot load → nothing is written, the instrument (still running here) is never asked, the reason says so
+    await pg.evaluate(() => { window.__origFetch = window.fetch; window.__rvtCapTable = null; window.fetch = (u, ...a) => /rvt_write_capability\.json/.test(String(u)) ? Promise.reject(new Error('blocked by the witness')) : window.__origFetch(u, ...a); });
+    const beforeT = fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).length;
+    const rT = await saveBack(), afterT = fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).length;
+    await pg.evaluate(() => { window.fetch = window.__origFetch; });
+    check('RED NO-TABLE', 'with the control table unreadable nothing is written and the reason says so (no table, no write)', rT.hb && rT.hb.reason === 'no_capability_table' && afterT === beforeT, `reason=${rT.hb && rT.hb.reason} files ${beforeT}->${afterT}`);
     // RED: instrument stopped
     vault.kill(); await new Promise(r => setTimeout(r, 800));
     const before = fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).length;
