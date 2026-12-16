@@ -6,7 +6,7 @@
 //          GET  /v1/hello    -> {"name","version","reader"}
 //          POST /v1/convert  -> body = the .rvt bytes the user picked in the page; answer = IFC4 text (the reader's `rvt-ifc` build, scaffold mode)
 //          POST /v1/apply    -> §RVT-ROUNDTRIP-TOUR T-G5 (src/apply.rs): change file + the .rvt bytes -> RvtIO writes the set_param ops into a copy
-//                               (through the no-network contract given by --rvtio-nonet <wrapper>) -> result JSON + the edited bytes
+//                               (RvtIO bundled in rvtio/ beside it, or --rvtio <exe>, or the traced --rvtio-nonet <wrapper>) -> result + bytes
 //        It never reads a path from a request and keeps nothing after answering; /v1/apply alone writes, into a private temp folder it
 //        removes before answering. A request whose Origin is not the Viewer's own (GitHub Pages, localhost, or one given with --allow-origin)
 //        is refused before its body is read.
@@ -134,6 +134,7 @@ fn main() {
     while let Some(a) = args.next() {
         if a == "--allow-origin" { if let Some(o) = args.next() { extra.push(o); } }
         else if a == "--rvtio-nonet" { nonet = args.next(); }
+        else if a == "--rvtio" { nonet = args.next().map(|p| format!("direct:{p}")); }
         else if a == "--port" { if let Some(p) = args.next().and_then(|p| p.parse().ok()) { port = p; } }   // witnesses only: the page always calls 47800
         else if a == "--version" { println!("rvt-vault {} ({READER})", env!("CARGO_PKG_VERSION")); return; }
     }
@@ -141,7 +142,15 @@ fn main() {
         Ok(l) => l,
         Err(e) => { println!("§VAULT_PORT_BUSY port={port} error={e}"); std::process::exit(2); }
     };
-    println!("§VAULT_LISTEN port={port} reader={READER} extra_origins={} apply={}", extra.len(), if nonet.is_some() { "rvtio-nonet" } else { "off" });
+    // §RVT-ROUNDTRIP-TOUR T-G1: the release carries RvtIO self-contained in rvtio/ beside this program; found there, it is used directly
+    if nonet.is_none() {
+        let exe = if cfg!(windows) { "RvtIO.Cli.exe" } else { "RvtIO.Cli" };
+        if let Some(p) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("rvtio").join(exe))).filter(|p| p.is_file()) {
+            nonet = Some(format!("direct:{}", p.display()));
+        }
+    }
+    let mode = match nonet.as_deref() { Some(n) if n.starts_with("direct:") => "rvtio-bundled", Some(_) => "rvtio-nonet", None => "off" };
+    println!("§VAULT_LISTEN port={port} reader={READER} extra_origins={} apply={mode}", extra.len());
     let nonet = Arc::new(nonet);
     let extra = Arc::new(extra);
     let busy = Arc::new(Mutex::new(()));

@@ -18,7 +18,10 @@ Viewer ever asks for, and only for large Revit files.
 
 **Run it**
 
-1. Get `rvt-vault` for your system (prebuilt files will be listed on the releases page; until then, build it: below).
+1. Get `rvt-vault` for your system from the releases page (https://github.com/red1oon/bim-ootb/releases?q=rvt-vault):
+   `…-windows-x64.zip`, `…-macos-arm64.tar.gz` or `…-linux-x64.tar.gz`. Check it against `SHA256SUMS` on the same page
+   (`sha256sum -c SHA256SUMS --ignore-missing`, or `certutil -hashfile <file> SHA256` on Windows). Unpack it anywhere: the
+   folder holds `rvt-vault`, `rvtio/` (the writer, with its own .NET inside: nothing else to install) and `LICENSES/`.
 2. Run it. It prints `§VAULT_LISTEN port=47800` and waits. Leave it running.
 3. In the Viewer, pick the Revit file again, or press **Install local instrument** in the Vault window: the window
    notices the instrument within two seconds and carries on by itself.
@@ -29,10 +32,11 @@ the instrument.
 **Build it yourself** (Rust 1.88 or newer): `cargo build --release` in this folder; the program is
 `target/release/rvt-vault`.
 
-**Save back needs RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `14db78c`, .NET 8) and the no-network
-wrapper that runs it: start the instrument with `--rvtio-nonet <path to rvtio_nonet.sh>` (bim-compiler
-`scripts/rvt_bridge/rvtio_nonet.sh`: it refuses an unpinned RvtIO and any run that opens a socket). Without it, Save back
-answers `no_rvtio` and writes nothing. Linux / macOS today; the Windows form of that wrapper is a later step.
+**Save back uses RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `14db78c`). The release carries it
+self-contained in `rvtio/` beside the program, and the instrument finds it there. It runs RvtIO with .NET's diagnostics
+channel and telemetry switched off, in a private temporary folder; the instrument itself listens on 127.0.0.1 only and
+connects nowhere. (Developers building from source: `--rvtio <path to RvtIO.Cli>`, or the lane's traced wrapper
+`--rvtio-nonet <rvtio_nonet.sh>`.) Without RvtIO, Save back answers `no_rvtio` and writes nothing.
 
 **The reader inside** is rvt-rs 0.29.0 (commit `4980cbe`), Apache-2.0, a clean-room Revit reader by its own authors
 (https://github.com/DrunkOnJava/rvt-rs). What it reads well and what it does not was measured against Revit's own IFC

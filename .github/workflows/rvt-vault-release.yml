@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MIT
+# ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G1 (RVT_LANE REDEMPTION GATE G1). Witness: W-RVT-RELEASE.
+# ISSUE: the local instrument (tools/rvt-vault) existed only as source: a Revit user could not install it, and Save back needs RvtIO (.NET)
+#        that a user does not have. WHAT: on a tag rvt-vault-v*, build the instrument for Linux / macOS / Windows and publish RvtIO
+#        SELF-CONTAINED beside it (pinned commit, its licences), archive each platform, SHA-256 every archive, and publish a PRE-release
+#        (the owner promotes it). Nothing is uploaded from a developer machine. A release made with GITHUB_TOKEN starts no other workflow.
+name: rvt-vault-release
+on:
+  push:
+    tags: ['rvt-vault-v*']
+permissions:
+  contents: read
+env:
+  RVTIO_REPO: IOExtend/RvtIO
+  RVTIO_SHA: 14db78c024f45a62e5e6e41e7cf9b592e586948d   # the pin every lane witness ran on; moving it = RVT_LANE's update rule first
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  plat: linux-x64,   rid: linux-x64, exe: '',     arc: tar.gz }
+          - { os: macos-latest,   plat: macos-arm64, rid: osx-arm64, exe: '',     arc: tar.gz }
+          - { os: windows-latest, plat: windows-x64, rid: win-x64,   exe: '.exe', arc: zip }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/checkout@v4
+        with: { repository: '${{ env.RVTIO_REPO }}', ref: '${{ env.RVTIO_SHA }}', path: rvtio-src, lfs: false }
+      - name: Pin check (RvtIO)
+        run: |
+          got=$(git -C rvtio-src rev-parse HEAD); echo "§RVT_RELEASE_PIN rvtio=$got want=$RVTIO_SHA"
+          [ "$got" = "$RVTIO_SHA" ]
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: rvtio-src/global.json }
+      - name: Build the instrument (cargo --locked)
+        working-directory: tools/rvt-vault
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo build --release --locked
+          ls -la target/release/
+      - name: Publish RvtIO self-contained
+        run: |
+          DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet publish rvtio-src/src/RvtIO.Cli/RvtIO.Cli.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -o out/rvtio
+          ls out/rvtio | head -50
+          test -f out/rvtio/RvtIO.Cli${{ matrix.exe }}
+      - name: Assemble the archive
+        run: |
+          V="${GITHUB_REF_NAME#rvt-vault-v}"; N="rvt-vault-$V-${{ matrix.plat }}"; D="out/$N"
+          mkdir -p "$D/LICENSES"
+          cp tools/rvt-vault/target/release/rvt-vault${{ matrix.exe }} "$D/"
+          cp -R out/rvtio "$D/rvtio"
+          cp tools/rvt-vault/README.md "$D/README.md"
+          cp LICENSE "$D/LICENSES/bim-ootb-MIT.txt"
+          cp viewer/lib/rvt-0.29.0/LICENSE "$D/LICENSES/rvt-rs-LICENSE.txt"; cp viewer/lib/rvt-0.29.0/NOTICE "$D/LICENSES/rvt-rs-NOTICE.txt"
+          cp rvtio-src/LICENSE "$D/LICENSES/RvtIO-LICENSE.txt"; cp rvtio-src/THIRD-PARTY-NOTICES.md "$D/LICENSES/RvtIO-THIRD-PARTY-NOTICES.md"
+          cat > "$D/NOTICE.md" <<EOF
+          # rvt-vault $V (${{ matrix.plat }}) — what is inside
+          | component | version | source | licence |
+          |---|---|---|---|
+          | rvt-vault (the local instrument) | $V | https://github.com/${{ github.repository }}/tree/$GITHUB_SHA/tools/rvt-vault | MIT (LICENSES/bim-ootb-MIT.txt) |
+          | rvt-rs (the reader, compiled in) | 0.29.0 @ 4980cbe | https://github.com/DrunkOnJava/rvt-rs | Apache-2.0 (LICENSES/rvt-rs-LICENSE.txt, NOTICE) |
+          | RvtIO.Cli (the writer, rvtio/, self-contained .NET 8) | $RVTIO_SHA | https://github.com/$RVTIO_REPO | MIT (LICENSES/RvtIO-LICENSE.txt) |
+          | RvtIO's components (OpenMcdf MPL-2.0, SharpZipLib, BouncyCastle, IOScene, NwcIO) and the .NET runtime | see file | see file | LICENSES/RvtIO-THIRD-PARTY-NOTICES.md |
+          Autodesk and Revit are trademarks of Autodesk, Inc. None of these projects is affiliated with Autodesk.
+          Built by GitHub Actions run $GITHUB_RUN_ID from commit $GITHUB_SHA.
+          EOF
+          sed -i.bak 's/^          //' "$D/NOTICE.md" && rm -f "$D/NOTICE.md.bak"
+          cd out
+          if [ "${{ matrix.arc }}" = zip ]; then 7z a -tzip "$N.zip" "$N" > /dev/null; else tar czf "$N.tar.gz" "$N"; fi
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with: { name: 'rvt-vault-${{ matrix.plat }}', path: 'out/rvt-vault-*.${{ matrix.arc }}', if-no-files-found: error }
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: SHA-256 + pre-release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd dist && sha256sum rvt-vault-* > SHA256SUMS && cat SHA256SUMS
+          { echo "Local instrument for opening and saving back Revit .rvt files (bim-compiler MODELLER_MASTER §RVT-ROUNDTRIP-TOUR T-G1)."
+            echo "PRE-RELEASE: the owner promotes it. RvtIO is bundled self-contained in rvtio/ (pinned $RVTIO_SHA); licences in LICENSES/."
+            echo; echo '```'; cat SHA256SUMS; echo '```'; } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --prerelease --latest=false --title "rvt-vault ${GITHUB_REF_NAME#rvt-vault-v} (pre-release)" --notes-file notes.md rvt-vault-* SHA256SUMS

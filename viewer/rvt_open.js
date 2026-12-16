@@ -71,7 +71,7 @@
       if (!over) btn('vault-browser', 'Continue in browser').onclick = function () { done('browser'); };
       if (rvt) btn('vault-install', 'Install local instrument', true).onclick = function () {
         wait.textContent = 'Download rvt-vault for this computer and run it (instructions open in a new tab). This window carries on by itself when it starts.';
-        window.open('https://github.com/red1oon/bim-ootb/tree/main/tools/rvt-vault#readme', '_blank', 'noopener');
+        window.open('https://github.com/red1oon/bim-ootb/releases?q=rvt-vault&expanded=true', '_blank', 'noopener');   // §RVT-ROUNDTRIP-TOUR T-G1: the instrument's releases (archives + SHA256SUMS)
         console.log('§VAULT_PANEL install_clicked kind=' + kind);
         var tries = 0;
         if (!timer) timer = setInterval(async function () {
