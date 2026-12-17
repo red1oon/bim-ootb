@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Command">
+    <Name>BIM OOTB Apply Change File</Name>
+    <Assembly>RvtDelta.Revit.dll</Assembly>
+    <FullClassName>RvtDelta.Revit.ApplyChangeFile</FullClassName>
+    <ClientId>8c1f6a52-2b0e-4d57-9c0a-6f3e1d9b7a41</ClientId>
+    <VendorId>BIMOOTB</VendorId>
+    <VendorDescription>BIM OOTB (MIT)</VendorDescription>
+  </AddIn>
+</RevitAddIns>

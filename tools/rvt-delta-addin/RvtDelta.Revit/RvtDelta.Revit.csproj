@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- §RVT-ROUNDTRIP-B B8: the thin Revit adapter. Build ONLY on a machine with Revit installed (Revit 2025+ = net8.0-windows).
+       No package references. Pass the Revit folder: dotnet build -p:RevitDir="C:\Program Files\Autodesk\Revit 2026" -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RevitDir Condition="'$(RevitDir)' == ''">C:\Program Files\Autodesk\Revit 2026</RevitDir>
+    <AssemblyName>RvtDelta.Revit</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="RevitAPI"><HintPath>$(RevitDir)\RevitAPI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RevitAPIUI"><HintPath>$(RevitDir)\RevitAPIUI.dll</HintPath><Private>false</Private></Reference>
+    <ProjectReference Include="..\RvtDelta.Core\RvtDelta.Core.csproj" />
+  </ItemGroup>
+</Project>
