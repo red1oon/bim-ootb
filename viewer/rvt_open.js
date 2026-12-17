@@ -155,8 +155,19 @@
     await finish(f, text, histOf(text), { via: 'helper', secs: (performance.now() - t0) / 1000, extra: ' helper_diag="' + (r.headers.get('X-Rvt-Diagnostics') || '') + '"' });
   }
 
+  // §RVT-AFFIRM (bim-compiler prompts/RVT_AFFIRMATION_BOX.md, W-RVT-AFFIRM): a licensed-user affirmation, once per browser storage, BEFORE any .rvt byte is read. Fails closed: no module = no read.
+  A._rvtAffirm = function (ctx) {
+    return new Promise(function (res) {
+      var go = function () { window.RvtAffirm.ensure(ctx).then(function (r) { res(!!(r && r.ok)); }); };
+      if (window.RvtAffirm) return go();
+      var sc = document.createElement('script'); sc.src = '../common/rvt_affirm.js?v=d699f1a4'; sc.onload = go;
+      sc.onerror = function () { console.warn('§RVT_AFFIRM state=load_fail ctx=' + ctx); res(false); };
+      document.head.appendChild(sc);
+    });
+  };
   A._openRvtFiles = async function (files) {
     var f = files[0];
+    if (!(await A._rvtAffirm('viewer-open'))) { console.log('§RVT_OPEN_REFUSE reason=affirm_declined name=' + f.name); say('Cancelled: the Revit file was not read.'); return; }
     if (files.length > 1) console.log('§RVT_OPEN_NOTE only the first file is read, ' + files.length + ' were picked');
     console.log('§RVT_OPEN_START name=' + f.name + ' bytes=' + f.size);
     if (f.size <= PRACTICAL) { console.log('§RVT_OPEN_ROUTE via=tab reason=small'); return viaTab(f); }

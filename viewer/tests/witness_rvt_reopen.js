@@ -26,6 +26,7 @@ async function reopen(name, file, gid) {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--use-angle=swiftshader'] });
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { delete window.showOpenFilePicker; } catch (e) { /* input fallback */ } });
+  await ctx.addInitScript(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, require('../../common/rvt_affirm.js').TEXT_HASH);   // §RVT-AFFIRM: these witnesses test the open, not the box (W-RVT-AFFIRM does)
   const page = await ctx.newPage(), lines = [];
   page.on('console', m => { const t = m.text(); if (t.includes('§')) lines.push(t); });
   page.on('filechooser', fc => fc.setFiles(file).catch(e => lines.push('§W_RVT_REOPEN_SETFILES_FAIL ' + String(e.message).slice(0, 200))));

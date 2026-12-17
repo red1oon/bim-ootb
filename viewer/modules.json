@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v2026", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v2027", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review; 2026-12-15 (§RVT-OPEN-VIEWER, bim-compiler MODELLER_MASTER.md): + viewer/rvt_open.js -> viewer/main.js (reads APP at load; lazy, fetched only from the Open door after boot) and viewer/rvt_worker.js -> viewer/lib/rvt-0.29.0/rvt.js (module import inside a Worker, no page order)","on":"2026-12-15","tool":"eb0facff5d5ddccd94e0c24fcdbd84757791093da94c3f82bf4710edf73a3bb1"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -25,6 +25,7 @@
   "common/pill_builder.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/config.js","viewer/input_registry.js"],"notDeps":[],"owner":""},
   "common/room_graph.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/Modeller/DISC_Walker/VIEWER_FIND_PANEL_ROOM_ACCURACY.md","prompts/Modeller/DISC_Walker/OCCUPANT_PATHFINDER.md"]},
   "common/room_habitability.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "common/rvt_affirm.js": {"load":"lazy","lazyGroup":"viewer/rvt_open.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_AFFIRMATION_BOX.md"},
   "common/settings_editor.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/list_builder.js"],"notDeps":[],"owner":""},
   "common/storey_footprint.js": {"load":"lazy","lazyGroup":"viewer/main.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/EXIT_DETECTION.md"},
   "common/storey_raster.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/Modeller/DISC_Walker/PATH_LEGAL_SEGMENTS.md"},
@@ -597,7 +598,8 @@
   ],
   "viewer/rvt_open.js": [
    {"kind":"lazy","as":"rvt_worker.js"},
-   {"kind":"lazy","as":"rvt_saved_params.js"}
+   {"kind":"lazy","as":"rvt_saved_params.js"},
+   {"kind":"lazy","as":"../common/rvt_affirm.js"}
   ],
   "viewer/rvt_saved_params.js": [
    {"kind":"lazy","as":"rvt_worker.js"}

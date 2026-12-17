@@ -35,6 +35,7 @@ const check = (id, issue, ok, d) => { if (ok === null) { inconclusive++; say('IN
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const port = server.address().port;
   const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await br.newPage(); const logs = [];
+  await pg.evaluateOnNewDocument(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, require('../../common/rvt_affirm.js').TEXT_HASH);   // §RVT-AFFIRM: this witness tests the open / hand-back, not the box (W-RVT-AFFIRM does)
   pg.on('console', m => { const t = m.text(); if (/§RVT|§IFC-OPEN-X|§ARC|SEED/.test(t)) logs.push(t); });
   pg.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
   const url = `http://127.0.0.1:${port}/modeller/modeller.html`;
