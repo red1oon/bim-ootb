@@ -1,5 +1,5 @@
 {
- "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v456", "depsDeclared": true,
+ "app": "modeller", "schema": 1, "sw": "modeller/sw.js", "cacheVersion": "v457", "depsDeclared": true,
  "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message)","on":"2026-12-11","tool":"4c9ce133df796683acc367655cea3ea10d9ada87fc28a2456ed5de02dc345765"},
  "modules": {
   "common/bcf_write.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
@@ -23,6 +23,7 @@
   "common/ids_check.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
   "common/lib/sql-wasm.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/lib/web-ifc-api-iife.js": {"load":"lazy","lazyGroup":"modeller/bonsai_ifc.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "common/rvt_affirm.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_AFFIRMATION_BOX.md"},
   "common/settings_editor.js": {"load":"lazy","lazyGroup":"modeller/rules_editor.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "common/walk_rules.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/SEAM_IDENTITY_AUDIT.md","prompts/FIND_PANEL_PLANT_ROOM_GATE_FIX.md"]},
   "common/whole_history.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["viewer/locale_loader.js"],"notDeps":[],"owner":""},
@@ -295,6 +296,7 @@
    {"kind":"lazy","as":"../common/settings_editor.js"}
   ],
   "modeller/rvt_params.js": [
+   {"kind":"lazy","as":"../common/rvt_affirm.js"},
    {"kind":"lazy","as":"../viewer/rvt_saved_params.js"},
    {"kind":"lazy","as":"rvt_delta.js"},
    {"kind":"lazy","as":"rvt_capability.js"},

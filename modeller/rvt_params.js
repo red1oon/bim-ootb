@@ -46,7 +46,18 @@
   var source = null;   // { name, stem, sha256, bytes (ArrayBuffer), meta, size } of the .rvt last opened here
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); }; document.head.appendChild(s); }); }
+  // §RVT-AFFIRM (bim-compiler prompts/RVT_AFFIRMATION_BOX.md, W-RVT-AFFIRM): the licensed-user affirmation, once per browser storage, before any .rvt byte is read or written. Fails closed.
+  function affirm(ctx) {
+    return new Promise(function (res) {
+      var go = function () { window.RvtAffirm.ensure(ctx).then(function (r) { res(!!(r && r.ok)); }); };
+      if (window.RvtAffirm) return go();
+      var sc = document.createElement('script'); sc.src = '../common/rvt_affirm.js?v=d699f1a4'; sc.onload = go;
+      sc.onerror = function () { console.warn('§RVT_AFFIRM state=load_fail ctx=' + ctx); res(false); };
+      document.head.appendChild(sc);
+    });
+  }
   async function open(file, ui) {
+    if (!(await affirm('modeller-open'))) { console.log('§RVT_OPEN_REFUSE app=modeller reason=affirm_declined'); if (ui && ui.setStat) ui.setStat('Cancelled: the Revit file was not read.'); return; }
     ui = ui || {};
     var say = function (t) { if (ui.setStat) ui.setStat(t); };
     console.log('§RVT_OPEN_START app=modeller name=' + file.name + ' bytes=' + file.size);
@@ -128,6 +139,7 @@
     ui = ui || {};
     var say = function (t) { if (ui.setStat) ui.setStat(t); }, out = { rows: [], reason: null };
     window.__rvtHandback = out;
+    if (!(await affirm('modeller-saveback'))) { out.reason = 'affirm_declined'; console.log('§RVT_HANDBACK refused reason=affirm_declined'); say('Cancelled: nothing was written.'); return out; }
     var fin = function (reason, text) { out.reason = reason; console.log('§RVT_HANDBACK refused reason=' + reason); say(text); showRows([], text); return out; };
     if (!source) return fin('no_rvt_source', 'Open a Revit .rvt first: Save back writes into the file you opened.');
     if (!window.RvtDelta) await loadScript('rvt_delta.js?v=d7b189aa');

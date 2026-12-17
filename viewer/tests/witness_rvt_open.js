@@ -48,6 +48,7 @@ async function phase(name, flag, file, until, timeoutMs) {
   if (!pid) console.log('§W_RVT_OPEN_NOTE no browser pid found: peak RSS INCONCLUSIVE');
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { delete window.showOpenFilePicker; } catch (e) { /* input fallback then */ } });
+  await ctx.addInitScript(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, require('../../common/rvt_affirm.js').TEXT_HASH);   // §RVT-AFFIRM: these witnesses test the open, not the box (W-RVT-AFFIRM does)
   const page = await ctx.newPage();
   const lines = []; let peak = 0;
   const timer = setInterval(() => { peak = Math.max(peak, rendererRss(pid)); }, 250);

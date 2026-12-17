@@ -55,6 +55,7 @@ async function open(name, file, opts) {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--use-angle=swiftshader', tag] });
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { delete window.showOpenFilePicker; } catch (e) { /* input fallback */ } window.open = function () { console.log('§W_VAULT_WINDOW_OPEN'); return null; }; });
+  await ctx.addInitScript(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, require('../../common/rvt_affirm.js').TEXT_HASH);   // §RVT-AFFIRM: these witnesses test the open, not the box (W-RVT-AFFIRM does)
   const page = await ctx.newPage(); const lines = []; let peak = 0, hpeak = 0;
   const timer = setInterval(() => { peak = Math.max(peak, tabRss(tag)); if (helper) hpeak = Math.max(hpeak, rss(helper.pid)); }, 300);
   page.on('console', m => { const t = m.text(); if (t.includes('§')) lines.push(t); });
