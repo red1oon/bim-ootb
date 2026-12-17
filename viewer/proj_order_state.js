@@ -168,9 +168,13 @@
     if (fallback) guids.forEach(function (g) { if (seen[g]) return; var fb = fallback(g); if (fb) add(g, fb.disc, fb.cls, fb.storey, fb.dims); });   // a DB without element_transforms: the op-log record
     var rows = [];
     Object.keys(agg).forEach(function (k) {
-      var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty;
-      if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : 'EA'; qty = a.cnt; }
-      rows.push({ disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) });
+      var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty, unpriced = false;
+      var cp = (env.civilPricing || global.civilPricing) ? (env.civilPricing || global.civilPricing)(a.disc) : null;   // §CIVIL_RATES: same rule as nf_highlight_cost.js _selectionPriced
+      if (cp) { rt = null; unit = cp.unit; rate = cp.rate; unpriced = cp.unpriced; }
+      if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : (cp ? cp.unit : 'EA'); qty = a.cnt; }
+      var row = { disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) };
+      if (unpriced) row.unpriced = true;
+      rows.push(row);
     });
     return { elements: n, rows: rows };
   }
