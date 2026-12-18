@@ -7,8 +7,15 @@
 // file the instrument wrote; an edit silently dropped (a move RvtIO cannot write) or a file swapped in the page would make the hand-back lie.
 // Chain (headless Chromium, software GL): local instrument (VAULT_BIN --port <free> --rvtio-nonet RVTIO_NONET) · Modeller (no flag) opens the
 // PUBLIC fixture → Mark of window 20898 = W-01 (the Properties panel's Set button) → a wall moved 0.5 m (the real move path, __commitMove) →
+// §RVT-ONE-APPLY (bim-ootb prompts/RVT_LANE.md): wall 20847 (hosts nothing) moved (-0.18288, 0.39624, 0) m (= -0.6, 1.3, 0 ft) → door 20810's Type row set to
+// type 17331 → door 20813 deleted (the real Delete path, __deleteSelected: the Modeller's Delete is soft, the seed row is undone) →
+// (columns of this file are NOT Modeller features — measured, §W_RVT_HANDBACK features_by_class — so column move / delete are proven at /v1/apply level, W-RVT-APPLY G1 / G3)
 // the Export menu row "Save back to Revit…" (#b-export, .me-row[data-key=rvt]) → the result panel + the two downloads (saved by the browser to OUTDIR).
-//   H1 ROWS   — result rows = [applied: mark of element 20898 = "W-01"] + [YELLOW not applied: move, capability:engine_refuses (the control table's reason)]; the panel's DOM rows agree.
+//   H1 ROWS   — four kinds sent through ONE apply: applied = mark of 20898, move of wall 20847, type of 20810; YELLOW = the move of wall 20897 (the WRITER's reason
+//               hosts_others: its window would stay behind) and the delete of door 20813 (the TABLE's reason capability:untested: delete is proven on columns only);
+//               the panel's DOM rows agree.
+//   H3 REOPEN — the downloaded .edited.rvt passes the format gate (W-RVT-FORMAT-GATE: pages, header, chain, RvtIO save-as --check, readers) and rvt-rs reads
+//               it: door 20810's type = 17331, door 20813 still there (its delete was not written). Needs BIMC_DIR (bim-compiler scripts); INCONCLUSIVE without it.
 //   H2 BYTES  — the downloaded <stem>.edited.rvt's SHA-256 (read from disk) = the instrument's output_sha256; the result file is downloaded too.
 //   RED       — instrument stopped → §RVT_HANDBACK refused reason=no_instrument and NO new download (proves H1/H2 can fail).
 // usage: OUTDIR=<dir> VAULT_BIN=<rvt-vault> RVTIO_NONET=<rvtio_nonet.sh> node modeller/tests/witness_rvt_handback_ui.js > log 2>&1
@@ -18,6 +25,7 @@ const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modu
 const ROOT = path.join(__dirname, '..', '..'), RVT = process.env.RVT_FILE || path.join(process.env.HOME, '.cache/rvt_bridge/public/magnetar/2024_Core_Interior.rvt');
 const NEWV = 'W-01', crypto = require('crypto'), cp = require('child_process'), net = require('net');
 const OUT = process.env.OUTDIR || path.join(process.env.HOME, '.cache/rvt_bridge/runs/rt/g6'), VAULT = process.env.VAULT_BIN || path.join(process.env.HOME, '.cache/rvt_bridge/vault-target-rt/release/rvt-vault'), NONET = process.env.RVTIO_NONET || path.join(process.env.HOME, 'bim-compiler/scripts/rvt_bridge/rvtio_nonet.sh');
+const RVTMOVE = process.env.RVTMOVE_BIN || path.join(process.env.HOME, '.cache/rvt_bridge/rvtmove-bin4/rvtmove');   // §RVT-ONE-APPLY: the move / retype / delete container writer
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css' };
 const server = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]);
@@ -32,7 +40,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
   if (!fs.existsSync(RVT) || !fs.existsSync(VAULT) || !fs.existsSync(NONET)) { say(`§W_RVT_HANDBACK_VERDICT INCONCLUSIVE reason=missing rvt=${fs.existsSync(RVT)} vault=${fs.existsSync(VAULT)} nonet=${fs.existsSync(NONET)}`); process.exitCode = 2; return; }
   fs.mkdirSync(OUT, { recursive: true }); fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).forEach(f => fs.unlinkSync(path.join(OUT, f)));
   const vport = await freePort(), vlog = fs.openSync(path.join(OUT, 'vault.log'), 'w');
-  const vault = cp.spawn(VAULT, ['--port', String(vport), '--rvtio-nonet', NONET], { stdio: ['ignore', vlog, vlog] });
+  const vault = cp.spawn(VAULT, ['--port', String(vport), '--rvtio-nonet', NONET].concat(fs.existsSync(RVTMOVE) ? ['--rvtmove', RVTMOVE] : []), { stdio: ['ignore', vlog, vlog] });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const port = server.address().port;
   const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await br.newPage(); const logs = [];
@@ -49,14 +57,28 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     await pg.waitForFunction(() => window.__rvtSource && window.__arcFidByGuid && Object.keys(window.__arcFidByGuid).length > 0, { timeout: 180000 });
     await new Promise(r => setTimeout(r, 1500));
     const ids = await pg.evaluate(async () => { const db = await window.OpenBuildingDb.get(), q = s => (db.exec(s)[0] || { values: [] }).values;
-      return { win: (q("SELECT s.guid FROM element_source_id s JOIN elements_meta m ON m.guid=s.guid WHERE s.tag='20898' AND m.ifc_class='IfcWindow'")[0] || [])[0], wall: (q("SELECT s.guid FROM element_source_id s JOIN elements_meta m ON m.guid=s.guid WHERE s.tag='20897'")[0] || [])[0] }; });
+      const one = (t, c) => (q("SELECT s.guid FROM element_source_id s JOIN elements_meta m ON m.guid=s.guid WHERE s.tag='" + t + "'" + (c ? " AND m.ifc_class='" + c + "'" : ''))[0] || [])[0];
+      return { win: one('20898', 'IfcWindow'), wall: one('20897'), col: one('20847'), door: one('20810', 'IfcDoor'), del: one('20813', 'IfcDoor') }; });
+    const feats = await pg.evaluate(async () => { const db = await window.OpenBuildingDb.get(), c = {}; Object.keys(window.__arcFidByGuid || {}).forEach(g => { const r = db.exec("SELECT ifc_class FROM elements_meta WHERE guid='" + g.replace(/'/g, "''") + "'"); const k = r.length ? r[0].values[0][0] : '?'; c[k] = (c[k] || 0) + 1; }); return c; });
+    say('§W_RVT_HANDBACK features_by_class ' + JSON.stringify(feats));
     say('§W_RVT_HANDBACK ids ' + JSON.stringify(ids));
     await pg.evaluate(g => window.Bonsai.selectByGuid(g), ids.win); await pg.waitForSelector('#pp-rvt [data-rvt-param="Mark"]', { timeout: 20000 });
     await pg.evaluate(v => { document.querySelector('#pp-rvt [data-rvt-input="Mark"]').value = v; document.querySelector('#pp-rvt [data-rvt-set="Mark"]').click(); }, NEWV);
     await new Promise(r => setTimeout(r, 2500));
     await pg.evaluate(g => window.Bonsai.selectByGuid(g), ids.wall); await new Promise(r => setTimeout(r, 800));
     await pg.evaluate(() => window.__commitMove(0.5, 0, 0)); await new Promise(r => setTimeout(r, 2500));
-    const live = await pg.evaluate(() => window.Bonsai.oplog._geomOps().filter(o => ['GEOM_PARAM', 'GEOM_MOVE'].includes(o.op_type)).map(o => o.op_type));
+    // §RVT-ONE-APPLY: a column move, a door retype (the Type row), a column delete — the same user paths
+    const sel = async g => { await pg.evaluate(x => window.Bonsai.selectByGuid(x), g); await new Promise(r => setTimeout(r, 800)); const l = await pg.evaluate(() => window.__lastGuidSelect || null); say('§W_RVT_HANDBACK select ' + JSON.stringify(l)); return l; };
+    await sel(ids.col);
+    await pg.evaluate(() => window.__commitMove(-0.18288, 0.39624, 0)); await new Promise(r => setTimeout(r, 2500));
+    await sel(ids.door);
+    let typeRow = true; try { await pg.waitForSelector('#pp-rvt [data-rvt-param="Type"] select', { timeout: 20000 }); } catch (e) { typeRow = false; }
+    const opts = typeRow ? await pg.evaluate(() => Array.from(document.querySelectorAll('#pp-rvt [data-rvt-param="Type"] option')).map(o => o.value)) : [];
+    say('§W_RVT_HANDBACK type_row=' + typeRow + ' options=' + JSON.stringify(opts));
+    if (typeRow) { await pg.evaluate(() => { const s = document.querySelector('#pp-rvt [data-rvt-param="Type"] select'); s.value = '17331'; document.querySelector('#pp-rvt [data-rvt-settype]').click(); }); await new Promise(r => setTimeout(r, 2500)); }
+    await sel(ids.del);
+    await pg.evaluate(() => window.__deleteSelected()); await new Promise(r => setTimeout(r, 2500));
+    const live = await pg.evaluate(() => window.Bonsai.oplog._rowsGet().all.filter(r => ['GEOM_PARAM', 'GEOM_MOVE', 'GEOM_DELETE'].includes(r.op.op_type) || (r.undone && r.op.op_type === 'GEOM_INSERT')).map(r => r.op.op_type + (r.undone ? ':undone' : '')));
     say('§W_RVT_HANDBACK edits ' + JSON.stringify(live));
     const saveBack = async () => {
       await pg.evaluate(p => { window.__rvtVaultPort = p; window.__rvtHandback = null; }, vport);
@@ -70,13 +92,26 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     const r1 = await saveBack(), hb = r1.hb || {};
     say('§W_RVT_HANDBACK rows ' + JSON.stringify(hb.rows) + ' dom=' + r1.dom.length);
     const ap = (hb.rows || []).filter(r => r.status === 'applied'), ye = (hb.rows || []).filter(r => r.status !== 'applied');
-    check('H1 ROWS', 'one row per edit: the Mark written, the move YELLOW with its reason; the panel shows the same rows',
-      ap.length === 1 && /element 20898 = "W-01"/.test(ap[0].what) && ye.length === 1 && ye[0].reason === 'capability:engine_refuses' && /^move/.test(ye[0].what) && r1.dom.length === 2 && r1.dom.filter(d => d.status === 'applied').length === 1,
-      `applied=${JSON.stringify(ap)} yellow=${JSON.stringify(ye)} dom=${JSON.stringify(r1.dom.map(d => d.status))}`);
+    const has = re => ap.some(r => re.test(r.what)), yel = (re, why) => ye.some(r => re.test(r.what) && why.test(r.reason));
+    check('H1 ROWS', 'four kinds through ONE apply: Mark, wall move, door type written; the hosting wall\'s move YELLOW with the writer\'s reason, the door delete YELLOW with the table\'s; the panel shows the same rows',
+      ap.length === 3 && has(/element 20898 = "W-01"/) && has(/^move of element 20847 by \(-0\.183, 0\.396, 0\.000\) m/) && has(/^type of element 20810 → .*2 Hour/) &&
+      ye.length === 2 && yel(/^move of element 20897/, /^hosts_others:/) && yel(/^delete/, /^capability:untested$/) && r1.dom.length === 5 && r1.dom.filter(d => d.status === 'applied').length === 3,
+      `applied=${JSON.stringify(ap.map(r => r.what))} yellow=${JSON.stringify(ye)} dom=${JSON.stringify(r1.dom.map(d => d.status))}`);
     const ed = path.join(OUT, '2024_Core_Interior.edited.rvt'), rj = path.join(OUT, '2024_Core_Interior.rvtdelta.result.json');
     const onDisk = fs.existsSync(ed) ? sha(ed) : null;
     check('H2 BYTES', 'the downloaded file is the very file the instrument wrote (sha256 on disk = output_sha256), result file downloaded',
       !!onDisk && onDisk === hb.output_sha256 && hb.download_sha256 === onDisk && fs.existsSync(rj), `on_disk=${onDisk && onDisk.slice(0, 12)} output_sha256=${(hb.output_sha256 || '').slice(0, 12)} result_json=${fs.existsSync(rj)}`);
+    // H3 REOPEN (W-RVT-REOPEN-style): the handed-back file is whole and carries the edits
+    const BIMC = process.env.BIMC_DIR || path.join(process.env.HOME, 'bim-compiler'), GATE = path.join(BIMC, 'scripts/rvt_bridge/w_rvt_format_gate.py');
+    if (onDisk && fs.existsSync(GATE)) {
+      const g = cp.spawnSync('python3', ['-I', GATE, ed, path.join(OUT, 'gate')], { encoding: 'utf8', maxBuffer: 1 << 26 });
+      const gv = ((g.stdout || '').match(/§RVT_GATE_VERDICT (\w+)/g) || []).pop() || '';
+      const el = cp.spawnSync(path.join(process.env.RVT_BIN || path.join(process.env.HOME, '.cache/rvt_bridge/src/rvt-rs/target/release'), 'rvt-elements'), [ed], { encoding: 'utf8', maxBuffer: 1 << 28 });
+      let E = []; try { E = JSON.parse(el.stdout); E = E.elements || E; } catch (e) { }
+      const door = E.find(e => e.id === 20810), tp = door && (door.parameters || []).find(p => p.parameter_id === -1002050);
+      check('H3 REOPEN', 'the downloaded .edited.rvt passes the format gate (incl. RvtIO save-as --check) and rvt-rs reads the edits back (door 20810 type 17331; door 20813 kept: its delete was not written)',
+        / PASS$/.test(gv) && E.length > 0 && E.some(e => e.id === 20813) && !!tp && tp.value === 17331, `${gv} elements=${E.length} door_20813_kept=${E.some(e => e.id === 20813)} door_type=${tp && tp.value}`);
+    } else check('H3 REOPEN', 'the downloaded file is whole', null, 'no file on disk or no bim-compiler gate (BIMC_DIR)');
     // RED (§RVT-PARITY step 2): the control table cannot load → nothing is written, the instrument (still running here) is never asked, the reason says so
     await pg.evaluate(() => { window.__origFetch = window.fetch; window.__rvtCapTable = null; window.fetch = (u, ...a) => /rvt_write_capability\.json/.test(String(u)) ? Promise.reject(new Error('blocked by the witness')) : window.__origFetch(u, ...a); });
     const beforeT = fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).length;
@@ -95,7 +130,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     check('RED NO-INSTRUMENT', 'with the instrument stopped nothing is written and the reason says so', r2.hb && r2.hb.reason === 'no_instrument' && after === before, `reason=${r2.hb && r2.hb.reason} files ${before}->${after}`);
   } catch (e) { say('§W_RVT_HANDBACK_ERROR ' + (e && e.message)); fail++; }
   try { vault.kill(); } catch (e) { }
-  logs.filter(l => /§RVT_(HANDBACK|PARAM_SET|OPEN_CONVERT)|§RVTDELTA|PAGEERROR/.test(l)).slice(0, 20).forEach(l => say('  log: ' + l.slice(0, 300)));
+  logs.filter(l => /§RVT_(HANDBACK|PARAM_SET|OPEN_CONVERT|TYPE)|§RVTDELTA|PAGEERROR/.test(l)).slice(0, 24).forEach(l => say('  log: ' + l.slice(0, 300)));
   fs.readFileSync(path.join(OUT, 'vault.log'), 'utf8').split('\n').filter(l => /^§VAULT/.test(l)).forEach(l => say('  vault: ' + l));
   say(`§W_RVT_HANDBACK_VERDICT ${fail ? 'FAIL' : (inconclusive ? 'INCONCLUSIVE' : 'PASS')} fail=${fail} inconclusive=${inconclusive}`);
   process.exitCode = fail ? 1 : 0;

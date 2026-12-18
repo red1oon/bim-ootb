@@ -10,7 +10,10 @@
 //          POST /v1/identity -> LargeRVT §4b: the bytes' SHA-256 + the file identity (no conversion)
 //          GET  /v1/progress -> §RVT-PROGRESS (src/progress.rs): the running job's phase, the reader's stage, bytes received, seconds
 //          POST /v1/apply    -> §RVT-ROUNDTRIP-TOUR T-G5 (src/apply.rs): change file + the .rvt bytes -> RvtIO writes the set_param ops into a copy
-//                               (RvtIO bundled in rvtio/ beside it, or --rvtio <exe>, or the traced --rvtio-nonet <wrapper>) -> result + bytes
+//                               (RvtIO bundled in rvtio/ beside it, or --rvtio <exe>, or the traced --rvtio-nonet <wrapper>) -> result + bytes;
+//                               §RVT-ONE-APPLY (bim-ootb prompts/RVT_LANE.md): move / retype / delete planned in src/geom.rs, written by rvtmove
+//                               (rvtio/rvtmove beside RvtIO.Cli, or --rvtmove <exe>) through RvtIO's public RvtWriter.Rewrite
+//        CLI (witnesses only, the SAME apply()): rvt-vault --apply-file DELTA.json SRC.rvt OUT.rvt RESULT.json [--rvtio-nonet W | --rvtio X] [--rvtmove Y]
 //        It never reads a path from a request and keeps nothing after answering; /v1/apply alone writes, into a private temp folder it
 //        removes before answering. A request whose Origin is not the Viewer's own (GitHub Pages, localhost, or one given with --allow-origin)
 //        is refused before its body is read.
@@ -20,6 +23,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 mod apply;
+mod geom;
 mod twin;
 mod progress;
 
@@ -70,7 +74,7 @@ fn convert(bytes: Vec<u8>) -> Result<(String, String), String> {
     String::from_utf8(out).map(|t| (t, diag)).map_err(|e| e.to_string())
 }
 
-fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&str>) {
+fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&str>, rvtmove: Option<&str>) {
     let mut r = BufReader::new(match s.try_clone() { Ok(c) => c, Err(_) => return });
     let mut line = String::new();
     if r.read_line(&mut line).is_err() { return; }
@@ -92,7 +96,7 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
     match (method.as_str(), path.as_str()) {
         ("OPTIONS", _) => respond(&mut s, "204 No Content", ok_origin, "text/plain", "", b""),
         ("GET", "/v1/hello") => {
-            let b = format!("{{\"name\":\"rvt-vault\",\"version\":\"{}\",\"reader\":\"{READER}\"}}", env!("CARGO_PKG_VERSION"));
+            let b = format!("{{\"name\":\"rvt-vault\",\"version\":\"{}\",\"reader\":\"{READER}\",\"apply_kinds\":[\"set_param\",\"move\",\"retype\",\"delete\"]}}", env!("CARGO_PKG_VERSION"));
             respond(&mut s, "200 OK", ok_origin, "application/json", "", b.as_bytes())
         }
         ("POST", "/v1/convert") => {
@@ -165,7 +169,7 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
             progress::begin("apply", len);
             let Some(body) = progress::read_body(&mut r, len) else { progress::end(); return; };
             progress::phase("rvtio-writing");
-            let (code, result, bytes) = apply::apply(&body, nonet);
+            let (code, result, bytes) = apply::apply(&body, nonet, rvtmove);
             progress::phase("sending");
             let j = result.to_string();
             let mut out = Vec::with_capacity(4 + j.len() + bytes.len());
@@ -183,18 +187,18 @@ fn main() {
     let mut extra = Vec::new();
     let mut nonet: Option<String> = None;
     let mut port = PORT;
+    let mut rvtmove: Option<String> = None;
+    let mut apply_file: Option<Vec<String>> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--allow-origin" { if let Some(o) = args.next() { extra.push(o); } }
         else if a == "--rvtio-nonet" { nonet = args.next(); }
         else if a == "--rvtio" { nonet = args.next().map(|p| format!("direct:{p}")); }
         else if a == "--port" { if let Some(p) = args.next().and_then(|p| p.parse().ok()) { port = p; } }   // witnesses only: the page always calls 47800
+        else if a == "--rvtmove" { rvtmove = args.next(); }
+        else if a == "--apply-file" { apply_file = Some((0..4).filter_map(|_| args.next()).collect()); }
         else if a == "--version" { println!("rvt-vault {} ({READER})", env!("CARGO_PKG_VERSION")); return; }
     }
-    let l = match TcpListener::bind(("127.0.0.1", port)) {
-        Ok(l) => l,
-        Err(e) => { println!("§VAULT_PORT_BUSY port={port} error={e}"); std::process::exit(2); }
-    };
     // §RVT-ROUNDTRIP-TOUR T-G1: the release carries RvtIO self-contained in rvtio/ beside this program; found there, it is used directly
     if nonet.is_none() {
         let exe = if cfg!(windows) { "RvtIO.Cli.exe" } else { "RvtIO.Cli" };
@@ -202,13 +206,29 @@ fn main() {
             nonet = Some(format!("direct:{}", p.display()));
         }
     }
+    if let Some(f) = apply_file {   // §RVT-ONE-APPLY: the witnesses' door to the SAME apply() (no HTTP, no port)
+        if f.len() != 4 { println!("usage: rvt-vault --apply-file DELTA.json SRC.rvt OUT.rvt RESULT.json"); std::process::exit(2); }
+        let (d, r) = (std::fs::read(&f[0]), std::fs::read(&f[1]));
+        let (Ok(d), Ok(r)) = (d, r) else { println!("§VAULT_APPLY_FILE error=unreadable_input"); std::process::exit(2) };
+        let mut body = (d.len() as u32).to_be_bytes().to_vec(); body.extend_from_slice(&d); body.extend_from_slice(&r);
+        let (code, result, bytes) = apply::apply(&body, nonet.as_deref(), rvtmove.as_deref());
+        if !bytes.is_empty() { if std::fs::write(&f[2], &bytes).is_err() { println!("§VAULT_APPLY_FILE error=output_write"); std::process::exit(2); } }
+        let _ = std::fs::write(&f[3], serde_json::to_string_pretty(&result).unwrap_or_default());
+        println!("§VAULT_APPLY_FILE code={code} out_bytes={} output_sha256={}", bytes.len(), result["output_sha256"].as_str().unwrap_or("-"));
+        std::process::exit(if code.starts_with("200") { 0 } else { 1 });
+    }
+    let l = match TcpListener::bind(("127.0.0.1", port)) {
+        Ok(l) => l,
+        Err(e) => { println!("§VAULT_PORT_BUSY port={port} error={e}"); std::process::exit(2); }
+    };
     let mode = match nonet.as_deref() { Some(n) if n.starts_with("direct:") => "rvtio-bundled", Some(_) => "rvtio-nonet", None => "off" };
     println!("§VAULT_LISTEN port={port} reader={READER} extra_origins={} apply={mode}", extra.len());
     let nonet = Arc::new(nonet);
+    let rvtmove = Arc::new(rvtmove);
     let extra = Arc::new(extra);
     let busy = Arc::new(Mutex::new(()));
     for s in l.incoming().flatten() {
-        let (e, b, n) = (extra.clone(), busy.clone(), nonet.clone());
-        std::thread::spawn(move || handle(s, &e, &b, n.as_deref()));
+        let (e, b, n, m) = (extra.clone(), busy.clone(), nonet.clone(), rvtmove.clone());
+        std::thread::spawn(move || handle(s, &e, &b, n.as_deref(), m.as_deref()));
     }
 }
