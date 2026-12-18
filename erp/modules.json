@@ -1,6 +1,6 @@
 {
- "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1242", "depsDeclared": true,
- "depsReview": {"by":"owner","on":"2026-11-29","tool":"44d4c8d9c81f57205cec12ba6f619f83d5c7b5334845eca0bd6770af26068299"},
+ "app": "erp", "schema": 1, "sw": "erp/sw.js", "cacheVersion": "v1244", "depsDeclared": true,
+ "depsReview": {"by":"owner","on":"2026-11-29","tool":"8868004ace14cc20d792f35bb422dec1fb49cc47bfac11f06790a8ab7284a228"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
   "capex/dash.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["capex/adapters.js","capex/tiles.js"],"uses":["capex/pa_tiles.js","erp/ad_callout.js","erp/goal_engine.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -285,6 +285,7 @@
   "erp/processes/RecurringRun.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js","erp/model_layer.js","erp/model_trade.js"],"uses":["erp/processes/Recurring.js"],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
   "erp/processes/ReplenishReportProduction.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/erp_engine.js","erp/model_asi.js","erp/model_ctor.js","erp/model_layer.js","erp/model_order.js","erp/model_trade.js"],"notDeps":[],"owner":"prompts/ERP_FRIENDLY_OPS_LENS.md"},
   "erp/processes/RoleAccessUpdate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_master.js"],"notDeps":[],"owner":"prompts/MIGRATE_INSTALL_TENANT.md"},
+  "erp/processes/RollUpCosts.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":[],"notDeps":[],"owner":"bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-ROLLUP"},
   "erp/processes/SalesOrderRateInquiryProcess.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_trade.js"],"notDeps":[],"owner":""},
   "erp/processes/YearCreatePeriods.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_trade.js"],"notDeps":[],"owner":""},
   "erp/processes/support_docgen.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_ctor.js","erp/model_invoice.js","erp/model_layer.js","erp/model_order.js","erp/model_trade.js"],"notDeps":[],"owner":""},
@@ -684,6 +685,7 @@
    {"kind":"tag","as":"processes/ProjectGenOrder.js"},
    {"kind":"tag","as":"processes/ProjectGenPO.js"},
    {"kind":"tag","as":"processes/ProjectIssue.js"},
+   {"kind":"tag","as":"processes/RollUpCosts.js"},
    {"kind":"tag","as":"processes/ProjectSetType.js"},
    {"kind":"tag","as":"processes/ProjectPhaseGenOrder.js"},
    {"kind":"tag","as":"processes/SalesOrderRateInquiryProcess.js"},
@@ -1084,6 +1086,7 @@
   "processes/ProjectGenOrder.js",
   "processes/ProjectGenPO.js",
   "processes/ProjectIssue.js",
+  "processes/RollUpCosts.js",
   "processes/ProjectSetType.js",
   "processes/ProjectPhaseGenOrder.js",
   "processes/SalesOrderRateInquiryProcess.js",
