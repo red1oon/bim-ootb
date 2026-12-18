@@ -158,10 +158,13 @@ export function create(ctx) {
     for (const pl of lines) {
       if (!isValidFromTo(pl.validfrom, pl.validto, start)) continue;       // log.fine("BOM Line skiped")
       // new MPPOrderBOMLine(PP_Product_BOMline, PP_Order_ID, PP_Order_BOM_ID, M_Warehouse_ID) :73-102 - NOTE: `line` is NOT copied; beforeSave assigns MAX+10
-      const l = { pp_order_bom_id: hrow.pp_order_bom_id, pp_order_id: rec.pp_order_id, m_warehouse_id: rec.m_warehouse_id, m_changenotice_id: pl.m_changenotice_id, description: pl.description, help: pl.help,
-        assay: pl.assay, qtybatch: pl.qtybatch, qtybom: pl.qtybom, isqtypercentage: pl.isqtypercentage, componenttype: pl.componenttype, c_uom_id: pl.c_uom_id, forecast: pl.forecast,
-        iscritical: pl.iscritical, issuemethod: pl.issuemethod, leadtimeoffset: pl.leadtimeoffset, m_attributesetinstance_id: pl.m_attributesetinstance_id, m_product_id: pl.m_product_id,
-        scrap: pl.scrap, validfrom: pl.validfrom, validto: pl.validto, backflushgroup: pl.backflushgroup, ad_org_id: rec.ad_org_id };
+      // the copy goes through the Java GETTERS: a null BigDecimal answers Env.ZERO (X_*.getQtyBatch etc.), a null boolean false, a null int 0 - so PP_Order_BOMLine.QtyBatch / QtyBOM
+      //   (NOT NULL) hold when the product BOM line left them empty (legacy measured, W-LIBERO-BUNDLE L3n); an id getter of 0 is set back as no value (set_Value(null) for id < 1)
+      const bd0 = (v) => (v == null ? 0 : v), yn = (v) => (v === 'Y' ? 'Y' : 'N'), int0 = (v) => (v == null ? 0 : v), id0 = (v) => (v == null || Number(v) < 1 ? null : v);
+      const l = { pp_order_bom_id: hrow.pp_order_bom_id, pp_order_id: rec.pp_order_id, m_warehouse_id: rec.m_warehouse_id, m_changenotice_id: id0(pl.m_changenotice_id), description: pl.description, help: pl.help,
+        assay: bd0(pl.assay), qtybatch: bd0(pl.qtybatch), qtybom: bd0(pl.qtybom), isqtypercentage: yn(pl.isqtypercentage), componenttype: pl.componenttype, c_uom_id: pl.c_uom_id, forecast: bd0(pl.forecast),
+        iscritical: yn(pl.iscritical), issuemethod: pl.issuemethod, leadtimeoffset: int0(pl.leadtimeoffset), m_attributesetinstance_id: int0(pl.m_attributesetinstance_id), m_product_id: pl.m_product_id,
+        scrap: bd0(pl.scrap), validfrom: pl.validfrom, validto: pl.validto, backflushgroup: pl.backflushgroup, ad_org_id: rec.ad_org_id };
       try { setQtyPlusScrap(trx, l, parentQty); } catch (e) { return e.message; }
       l.qtyrequiered = l.qtyrequiered == null ? null : num(l.qtyrequiered);
       const ob = ML.newRecord(trx, 'pp_order_bomline', l);
