@@ -707,7 +707,7 @@
         var org = line.ad_org_id, asiId = line.m_attributesetinstance_id || 0; if (level === 'C') { org = 0; asiId = 0; } else if (level === 'O') asiId = 0; else if (level === 'B') org = 0;
         var ce = M.getMaterialCostElement(trx, as, docMethod), cd0 = ce ? M.getInventory(trx, as, p.m_product_id, asiId, line.id, ce.m_costelement_id) : null;
         var info = ce ? M.getCostInfo(trx, org, p.m_product_id, as.m_costtype_id, as.c_acctschema_id, ce.m_costelement_id, asiId, ctx.dateAcct, cd0) : null;      // MCost.getCostInfo(product, asi, as, org, ce, dateAcct, cd) :251-258
-        if (!info) { F.err = 'Doc_Inventory Cost Adjustment: no cost info for ' + p.name + ' (legacy NullPointerException) - named'; return false; }
+        if (!info) info = { currentqty: 0 };                                                                                                                 // MCost.getCostInfo(product, ..) wrapper :1470-1483: no row -> new MCost(product, asi, as, org, ce), CurrentQty 0 (never null; the old 'NullPointerException' note read the inner :1542 overload)
         adjustmentDiff = line.amtSource; costs = line.amtSource.multiply(D(info.currentqty));                                                                   // :259-261
       } else if (!rev) {                                                                                                                                     // :281-340
         if (batch && !nz(line.m_attributesetinstance_id)) {                                                                                                  // :284-306 batch-lot without ASI: the MA rows' cost
