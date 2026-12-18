@@ -78,6 +78,10 @@ witness/
 IFC/KUL/*
 !IFC/KUL/README.md
 
+# The owner's local Revit / Navisworks files to open in the apps (private, never git/LFS; RVT/README.md).
+RVT/*
+!RVT/README.md
+
 # §PAGES-SERVES-THE-BRANCH 2026-09-04 — the two shipped agent downloads are TRACKED AGAIN, and the
 # reason is measured, not preference. GitHub Pages for this repo is build_type "legacy", source
 # {branch: main, path: /} — it publishes the TRACKED FILES ON MAIN, not the Actions artifact. So
