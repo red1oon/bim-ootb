@@ -93,3 +93,43 @@ Run: `for t in witness_libero_bundle witness_libero_cost witness_libero_backflus
 **Film:** raw take and EN/ZH/TH narrations exist (`~/Videos/mfg_intro_raw_work`, `~/Videos/mfg_intro_narr_work`; Mandarin also at the OCI dev bucket `films/Mfg_intro_zh_narrated.mp4`); they show the OLD two-row case and the four-document issue/receipt; owner said NO re-take. The recorder `erp/tests/film_mfg_intro.js` now drives the form (DRY run proven: 48/48 clicks, 0 page errors).
 **NEXT, in order:** (a) core-table hooks (C_Order, M_Requisition, M_Forecast, DD_Order, M_Movement, M_Product from MFG_Validator / MPPMRP.C_Order*; extend `triggers`); (b) milestone nodes (`closeActivities` auto-report) and subcontracting (`createPO`); (c) Method Change variance + rate variances for activity collectors; (d) the first real lens op per `ERP_FRIENDLY_OPS_LENS.md` §8-9 (planned-components display before Save), after getting the clean Odoo completion in `scripts/odoo_observe/mo_flow.js` (use Produce All on an untouched confirmed MO; typing into the produce quantity is reset by the form); (e) core gap found: the twin accepts a stock move into a locator that does not exist (legacy FK would refuse) - ERP-depth lane.
 **Housekeeping done:** Odoo containers stopped; `/tmp/wt-mfg-next` left in place (clean, pushed; a process still had it as cwd, so not pruned; if it is gone, recreate: `git -C ~/bim-ootb fetch origin && git -C ~/bim-ootb worktree add /tmp/wt-mfg-next origin/feat/libero-backflush`).
+
+## 15. LIBERO SEEN FROM THE CIVIL WORKS SEQUEL (2026-12-18/19) - READ THIS FIRST in the next Mfg session
+Source lane: bim-compiler `prompts/FILM_CIVILWORKS_ERP_LIBERO.md` §12.4 (Libero setup in detail), §12.7 (parity with Libero), §12.8 (GAP REGISTER, full rows + evidence).
+**Scope change (owner 2026-12-18, supersedes §1 "Mfg outside parity scope / do NOT install anything in the legacy pilot"):** *"as done in parity, achieve between
+kernel and idempiere with Libero plugin"* + *"take note if Libero has gaps ... and our Kernel version is to be pristine that we interested to develop fully"*.
+So: the oracle is now the RUNNING pilot WITH Libero installed (not only the Java read verbatim). Where legacy Libero works, the kernel equals it; where Libero
+has a gap, the kernel does the complete thing and the parity case reports `LIBERO-GAP <id>` (never MATCH, never DIFF). Core (non-Libero) stays under the plain twin law.
+**Pilot state:** Libero bundle **411 ACTIVE** on `~/idempiere-pilot` (iDempiere 13), built by javac from `pshepetko/org.idempiere.mfg` @ `340e536` (the iD13 commit =
+`b2adfea0` minus package moves; clone `~/.cache/libero_src/`, jar `~/.cache/libero_src/build/org.idempiere.mfg_12.0.0.202612182040.jar`, original jar beside it);
+2Packs 1.0.0-1.0.2 in, 31 processes on org.libero. Oracle bundle (410) gained op `packin`; op `makedoc` (rolled back) is the probe for model saves.
+
+### 15.1 Libero GAP REGISTER (state 2026-12-19; evidence in §12.8 of the film lane)
+| Id | Libero (legacy) | Kernel | State / Libero patch? |
+|---|---|---|---|
+| LG1 | PP_Order completion refused "Doc Class invalid" | completes | **CLOSED: pilot-setup gap** (no bundle installed), not Libero; with bundle 411 a PP_Order completes CO |
+| LG2 | Doc_PPOrder / Doc_DDOrder `loadDocumentDetails` returns STATUS_Posted as p_Error → nothing posted | posts | open; **Libero patch candidate** |
+| LG3 | resource leases: overlapping bookings allowed | refuses double booking (opt-in) | kernel-only feature |
+| LG4 | `MPPMRP` static C_Order_ID leaks into DD MRP rows (:635-652) | no leak | done in kernel; **Libero patch candidate** |
+| LG5 | `§LIBERO-DOUBLE-EXPLODE` | explodes once (owner, §13) | done in kernel; **Libero patch candidate** |
+| LG6 | host refusal in AFTER_SAVE does not roll back | rolls back | open (a KERNEL host item, not Libero) |
+| LG7 | CRP `getAvailableDate`: S_ResourceUnAvailable never moves the date | moves it | kernel keeps legacy today → fix; **Libero patch candidate** |
+| LG8 | unported on OUR side (closeIt, CC reverse/void, receipt scrap posting, explodePhantom, MO product change, deleteMRP requisitions, createWFActivity, DD processes, lot/serial in newAsi) | to port | open, one slice each |
+| LG9 | shipped demo orders 8000/8001 are 2008 data | SOURCE is the oracle | decided 2026-10 |
+| LG10 | **stock install cannot save a PP_Order**: Libero writes `PP_Order_Node.SetupTimeRequired/DurationRequired`, core 13 spells `...Requiered`; its 2Pack renames only one and PackIn skips EntityType D/EE rows | kernel maps the setter to core's column | **Libero DEFECT, confirmed; patch PROVEN on the pilot** (`~/.cache/libero_src/build/LG10_core_column_names.patch`, 2 constants) → upstream PR candidate |
+| LG11 | PackIn with Override Dictionary on 2Pack_1.0.0 aborts: a window Help translation > varchar(2000) (`CommonTranslationHandler.java:191`) | n/a (kernel loads dictionary by SQL) | **Libero packaging defect** → patch candidate (truncate/split the translation in the 2Pack) |
+
+### 15.2 NOT Libero: core twin gaps found while setting Libero up (fixed on the kernel side, twin law)
+- **#4102 (merged) RollUpCosts** port ("Rollup BOM Cost", core) — the recipe → unit cost step. **#4103 (merged)** case P: legacy keeps full scale.
+- **#4104 (merged)** `M_PriceList_Create` base 'P' = product cost (legacy ignores AddAmt/Discount on P).
+- **#4105 (merged)** a **resource makes its own product** (MResource/MResourceType save hooks; Libero reads `MProduct.forS_Resource_ID`). MProduct.beforeSave:
+  only the IsStocked reset ported, the rest logged `NP-4`.
+- **#4106 (open, auto-merge)** routing + planning saves: MWorkflow.validate/afterSave, MWFNode, MWFNodeNext, MPPProductPlanning; and the ctor defaults of the
+  `org/compiere/wf` + `org/eevolution/model` classes (bim-compiler `scripts/gen_initial_defaults.js` scanned only compiere/model → a new AD_Workflow was refused).
+**Legacy facts measured (makedoc on the pilot):** a routing is IsValid only with a start node; Manufacturing routing → AD_Table_ID null; saving a routing grants the
+role access; **AD_WF_Node.Duration is an INTEGER** in DurationUnit; Product Planning Min > Max refused, empty Order_Policy → LFL.
+
+### 15.3 NEXT (Mfg, as the sequel needs it; one legacy case per feature on the pilot)
+(1) confirm #4106; (2) sequel builder S9: plant/labour as S_Resources, pile-rig routing (Mobilisation = SetupTime, driving 4 h per pile), Product Planning →
+MO → MRP → receipt/issue → cost collector, each with a legacy case, a gap reported as `LIBERO-GAP`; (3) **owner decision: send LG10 (+ LG11, LG2, LG4, LG5, LG7)
+upstream as Libero patches** (pshepetko/org.idempiere.mfg) — LG10 is ready (2-line patch, proven); the others need a pilot test each.
