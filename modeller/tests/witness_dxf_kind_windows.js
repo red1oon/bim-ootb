@@ -24,8 +24,10 @@ const blk = r => JSON.stringify(((r.verdict || {}).blocking || []).reduce((o, x)
 const r6 = v => Math.round(v * 1e6) / 1e6;
 
 const A = run(), it = items(A), wins = it.filter(i => i.kind === 'window').map(i => i.handle).sort((a, b) => a - b), base = blk(A);
-ok('W0 not vacuous: one kind_inferred row = the garage door 70 + the four inferred EG windows 32 / 33 / 36 / 56, each read as a window; 0 ambiguous / unmatched',
-  adv(A, 'GAP:kind_inferred').length === 1 && it.some(i => i.handle === 70 && i.kind === 'door') && JSON.stringify(wins) === '[32,33,36,56]' && it.filter(i => i.kind === 'window').every(i => i.read_as === 'window') &&
+// the garage door is the ONE door in the row, not a fixed handle (bim-ootb #3916 renumbered it 70 -> 72; nightly 2026-12-12, same class as #3963)
+const gdi = it.filter(i => i.kind === 'door'), GD = gdi.length === 1 ? gdi[0].handle : null;
+ok('W0 not vacuous: one kind_inferred row = the one garage door +  the four inferred EG windows 32 / 33 / 36 / 56, each read as a window; 0 ambiguous / unmatched',
+  adv(A, 'GAP:kind_inferred').length === 1 && GD !== null && JSON.stringify(wins) === '[32,33,36,56]' && it.filter(i => i.kind === 'window').every(i => i.read_as === 'window') &&
   !adv(A, 'GAP:kind_ambiguous').length && !adv(A, 'GAP:kind_unmatched').length, 'items=' + JSON.stringify(it.map(i => i.handle + ':' + i.kind + '/' + i.read_as)));
 const k36 = it.find(i => i.handle === 36), w36 = byH(A, 36), k56c = it.find(i => i.handle === 56);
 if (!k36 || !k56c) { console.log('§INCONCLUSIVE W1 / W2: the sample states no inferred kind at window 36 / 56 (W0), nothing to switch'); console.log('§RESULT judged=' + judged + ' fails=' + fails + ' FAIL'); process.exit(1); }
@@ -37,6 +39,6 @@ const k56 = it.find(i => i.handle === 56), C = run(t => addAt(t, '@KIND=window',
 ok('W2 @KIND=window (stated) at the side light 56: kept a window, nothing rebuilt, the row keeps 4 items', !!w56 && w56.params.kind === 'window' && !w56.params.kind_rebuilt && w56.params.kind_source === 'stated' && items(C).length === 4,
   w56 ? w56.params.kind + ' source=' + w56.params.kind_source + ' rebuilt=' + !!w56.params.kind_rebuilt + ' items=' + items(C).length : 'missing');
 const nW = (T0['plan_eg.dxf'].match(WIN_RE) || []).length, D = run(t => t.replace(WIN_RE, '\n'));
-ok('W3 falsifier: the sheet without the writer\'s ' + nW + ' window markings (the §82.2 (c) sheet) -> the row holds the garage door only', nW === 4 && items(D).length === 1 && items(D)[0].handle === 70, 'markings=' + nW + ' items=' + items(D).length);
+ok('W3 falsifier: the sheet without the writer\'s ' + nW + ' window markings (the §82.2 (c) sheet) -> the row holds the garage door only', nW === 4 && items(D).length === 1 && items(D)[0].handle === GD, 'markings=' + nW + ' items=' + items(D).length);
 console.log('§RESULT judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'PASS'));
 process.exit(fails ? 1 : 0);

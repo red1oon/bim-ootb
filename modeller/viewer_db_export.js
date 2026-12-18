@@ -10,7 +10,10 @@
   function loadCore() {
     if (window.IfcExtractCore) return Promise.resolve(true);
     if (_core) return _core;
-    _core = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL('dxf2bim/ifc_extract_core.js?v=f58b77c8', _base).href; s.onload = res; s.onerror = function () { _core = null; rej(new Error('load failed dxf2bim/ifc_extract_core.js')); }; document.head.appendChild(s); });
+    // §ONE-FRAME: the extractor takes the site facts (true_north_*, site_*) from common/georef_frame.js, a global it finds only when loaded BEFORE it (dxf_export_ui, reg_report_ui and the open worker all do);
+    // without it the export said "§GEOREF unavailable" and wrote 4 project_metadata rows where the Node extractor on the same IFC writes 10 (nightly 2026-12-12, W-VIEWERDB V1b).
+    var one = function (u, fail) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL(u, _base).href; s.onload = res; s.onerror = function () { _core = null; rej(new Error(fail)); }; document.head.appendChild(s); }); };
+    _core = (window.GeorefFrame ? Promise.resolve() : one('../common/georef_frame.js', 'load failed common/georef_frame.js')).then(function () { return one('dxf2bim/ifc_extract_core.js?v=f58b77c8', 'load failed dxf2bim/ifc_extract_core.js'); });
     return _core;
   }
   function nameOf() {   // the drawing set's own @SET when a DXF set was converted (a person typed it), else the open model's name
