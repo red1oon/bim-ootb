@@ -122,6 +122,42 @@ INSERT INTO rule_space_alias(alias,space_type_id,building_class,provenance) VALU
 ('KIND','BEDROOM','residential','printed-room-words:de:whole-label'),
 ('ARBEITEN','OFFICE','residential','printed-room-words:de:whole-label');
 -- END §DE-ROOM-WORDS
+-- BEGIN §MS-ROOM-WORDS
+-- Malay school room words (bim-ootb prompts/DISC_WALK_SPACE_TYPE_WORDS.md §10, owner 2026-12-19). Hand-kept block: the generator above preserves it.
+DELETE FROM rule_space_alias WHERE provenance LIKE 'room-words:ms%';
+INSERT INTO rule_space_alias(alias,space_type_id,building_class,provenance) VALUES
+('BENGKEL','CLASSROOM','residential','room-words:ms:nearest-type'),
+('RESOS','CLASSROOM','residential','room-words:ms:nearest-type'),
+('MASAKAN','KITCHEN','residential','room-words:ms'),
+('PENYEDIAAN','KITCHEN','residential','room-words:ms'),
+('JUALAN','CANTEEN','residential','room-words:ms'),
+('PEKERJA','STAFFROOM','residential','room-words:ms'),
+('PENGETUA','OFFICE','residential','room-words:ms'),
+('PENOLONG_KANAN','OFFICE','residential','room-words:ms'),
+('PENTADBIRAN','OFFICE','residential','room-words:ms'),
+('BOSS','OFFICE','residential','room-words:ms'),
+('PENGURUSAN_SUKAN','OFFICE','residential','room-words:ms'),
+('PENDIDIKAN_JASMANI','OFFICE','residential','room-words:ms:nearest-type'),
+('MESYUARAT','OFFICE','residential','room-words:ms:nearest-type'),
+('CETAK','OFFICE','residential','room-words:ms:nearest-type'),
+('KEDAI','OFFICE','residential','room-words:ms:nearest-type'),
+('SETOR','STORAGE','residential','room-words:ms'),
+('ALAT_TULIS','STORAGE','residential','room-words:ms'),
+('ALAT_BANTU_MENGAJAR','STORAGE','residential','room-words:ms'),
+('BILIK_FAIL','STORAGE','residential','room-words:ms'),
+('JANITOR','STORAGE','residential','room-words:ms'),
+('PENGUMPULAN','STORAGE','residential','room-words:ms'),
+('PERSALINAN','BATHROOM','residential','room-words:ms:nearest-type'),
+('ER','UTILITY','residential','room-words:ms'),
+('ELV','UTILITY','residential','room-words:ms'),
+('PABX','UTILITY','residential','room-words:ms'),
+('M_E','MECHANICAL','residential','room-words:ms'),
+('TETAMU','LOBBY','residential','room-words:ms'),
+('MENUNGGU','LOBBY','residential','room-words:ms'),
+('SURAU','ASSEMBLY_HALL','residential','room-words:ms:nearest-type'),
+('PERHIMPUNAN','ASSEMBLY_HALL','residential','room-words:ms'),
+('GELANGGANG','ASSEMBLY_HALL','residential','room-words:ms:nearest-type');
+-- END §MS-ROOM-WORDS
 -- BEGIN §L66 DRAWN-COUNTS (bim-ootb prompts/DXF2BIM_MODELLER_LANE.md §L66): a schedule device and the drawn IFC (class, PredefinedType) that IS that device.
 -- The walker counts a drawn element of a mapped pair, inside the room, as already placed (disc_walker placeSchedule §SCHED-DRAWN). The pairs are the IFC4
 -- IfcSanitaryTerminalTypeEnum meanings of the schedule's own device words; FLOOR_TRAP (an IfcWasteTerminal) has no drawn kind here and stays placed. Idempotent.
