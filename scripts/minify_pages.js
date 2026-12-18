@@ -56,17 +56,28 @@ function gz(buf) { return zlib.gzipSync(buf, { level: 9 }).length; }
     const src = fs.readFileSync(f);
     let res;
     try {
+      // §PAYLOAD-MIN-IMPORT-META (2026-12-18, found live: the .rvt reader's module worker failed with "Invalid URL"):
+      // import.meta does not exist in es2018, so esbuild SILENTLY replaces it with `const import_meta={}` (0 warnings),
+      // which turns new URL(x, import.meta.url) into new URL(x, undefined). A file that uses import.meta is a module
+      // the browser already runs as ES2020+, so it keeps es2020; every other file keeps es2018 (no behaviour change).
+      const usesImportMeta = src.includes('import.meta');
       res = await esbuild.transform(src, {
         loader: 'js',
         minifyWhitespace: true,
         minifySyntax: true,
         minifyIdentifiers: false,   // ← cross-file globals: NEVER mangle names
         legalComments: 'none',
-        target: 'es2018',
+        target: usesImportMeta ? 'es2020' : 'es2018',
       });
     } catch (e) {
       // A parse failure must NOT corrupt the deploy — keep the original file, log it.
       console.log(`§PAYLOAD-MIN SKIP ${path.relative(ROOT, f)} (transform error: ${e.message.split('\n')[0]})`);
+      skipped++;
+      continue;
+    }
+    // Guard: an output that still holds the empty import.meta stand-in would ship a broken module: keep the original.
+    if (/\bimport_meta\s*=\s*\{\}/.test(res.code)) {
+      console.log(`§PAYLOAD-MIN SKIP ${path.relative(ROOT, f)} (import_meta stub in the output — original kept)`);
       skipped++;
       continue;
     }
