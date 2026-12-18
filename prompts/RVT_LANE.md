@@ -99,7 +99,7 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 | 4D / 5D | no construction schedule or cost in 16 files → no ".rvt" rung (4D_MODEL_INTEGRITY §Q.69); 4D .rvt work is managed here (decision 2) | MODELLER_MASTER §RVT-4D5D-CENSUS |
 | Films | Part VII "Inside Man" v1, Part VIII "Redemption" v1, REVIT REUSE v4 (accepted) | FILM_REVIT_LONG_MARCH, FILM_REVIT_REUSE |
 **Next, ordered (offline unless marked):**
-1. ~~§RVT-BIG-TWIN~~ **DONE 2026-12-18** (W-RVT-BIG-TWIN PASS 10 / 0). **Next: R2 convert once** (`prompts/LargeRVT.md` §4b, key = SHA-256), then the Modeller tab peak (3.0–3.4 GB vs the Viewer's 1.4 GB on the same file).
+1. ~~§RVT-BIG-TWIN~~ **DONE 2026-12-18** (W-RVT-BIG-TWIN PASS 10 / 0). **R2 convert once DONE** (W-RVT-CACHE PASS 5 / 0: the 1.1 GB file reopens in 34 s, was 229 s). Next: the Modeller tab peak (3.0–3.4 GB vs the Viewer's 1.4 GB on the same file); the 400 MB import guard (LargeRVT §4b); R3 (the long element-record recovery step). NWD: `prompts/NWD_PRIOR_ART.md` (prior art only, nothing decided).
 2. **OWNER / Windows:** the one POC visit (tuple-written columns: does the box follow Location?) → control-table rows from its result (data only).
 3. One change-file vocabulary for set_param / move / delete / retype and ONE apply path (RvtIO for parameters, the tuple writer for move, our delete), the control table deciding; then the Modeller save-back for all four (decision 10, next 1-2).
 4. Device story: a phone edit = a signed change file over the data relay, applied on the licensed desktop; more phone read layers (levels, rooms, schedules, marks) (decision 10, next 3-4).
