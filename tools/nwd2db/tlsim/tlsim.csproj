@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- W-RVT-TIMELINER harness: calls NwcIO's public API only (pinned 421d248, no fork). Build: NWCIO_BIN=<NwcIO bin net10.0> dotnet build -c Release -o OUT -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup><Reference Include="NwcIO"><HintPath>$(NWCIO_BIN)/NwcIO.dll</HintPath></Reference></ItemGroup>
+</Project>
