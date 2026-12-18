@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: MIT
+// # ⚠ DO NOT REMOVE — SPEC: bim-ootb prompts/RVT_LANE.md §RVT-ONE-APPLY (Witnesses: W-RVT-APPLY, W-RVT-HANDBACK-UI). Read the § log after every run.
+// ISSUE: the move / delete / retype writers that Revit accepted at file level (visit 3) lived as Python sandbox scripts (bim-compiler
+//        scripts/rvt_bridge/w_rvt_move_learn.py --tuples, w_rvt_delete.py, w_rvt_retype.py); a Revit user has no Python, so the Modeller's
+//        Save back could never write them.
+// WHAT:  the PLANNING of those three writers, ported line for line to Rust over the same pinned reader (rvt-rs 0.29.0 @ 4980cbe, compiled in):
+//        which bytes of which framed record change. The CONTAINER write (deflate, Adler-32, page seals, verify-after-write) stays with
+//        RvtIO's public RvtWriter.Rewrite through `rvtmove` (tools/rvt-vault/rvtmove, .NET, beside RvtIO.Cli). One implementation: the Python
+//        scripts now call this one (rvt-vault --apply-file) and keep only their judge checks. Golden: the move of column 20391 by (6, 1.5, 0.5) ft
+//        on Revit's re-save of the public sample reproduces the POC bundle's file byte for byte (sha256 6691c2b9…).
+// Credits: rvt-rs (Apache-2.0, DrunkOnJava) reads the file; RvtIO (MIT, IOExtend / mahach666) writes the container and traces the channels.
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
+use std::sync::Arc;
+
+use rvt::RevitFile;
+use rvt::reader::OpenLimits;
+
+pub const MARGIN: f64 = 20.0;   // W-RVT-MOVE-TUPLES: feet around the element's box in which a z-level triple counts as one of its solid's vertices
+pub const ZSTACK: f64 = 5.0;    // the same corner at another height inside the element's band (+/- ft)
+const TOL: f64 = 1e-9;
+pub const TYPE_PARAM: i64 = -1002050;   // ELEM_TYPE_PARAM
+pub const HOST_PARAM: i64 = -1002108;   // HOST_ID_PARAM
+
+fn u32le(b: &[u8], p: usize) -> u32 { u32::from_le_bytes(b[p..p + 4].try_into().unwrap()) }
+fn u64le(b: &[u8], p: usize) -> u64 { u64::from_le_bytes(b[p..p + 8].try_into().unwrap()) }
+fn f64le(b: &[u8], p: usize) -> f64 { f64::from_le_bytes(b[p..p + 8].try_into().unwrap()) }
+fn put_f64(b: &mut [u8], p: usize, v: f64) { b[p..p + 8].copy_from_slice(&v.to_le_bytes()); }
+
+pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64> }
+/// One opened file: its inflated partitions (sorted the way rvt-dump's files sort: "Partitions_N.decomp"), its elements, the bbox marker.
+pub struct Doc {
+    pub parts: Vec<(String, u32, Arc<rvt::compression::InflatedStream>)>,
+    pub els: Vec<El>,
+    pub mk: Option<[u8; 8]>,
+    pub elemtable: Option<Vec<u8>>,
+}
+
+fn param_i64(v: &Value) -> Option<i64> { v.as_i64().or_else(|| v.as_u64().map(|x| x as i64)).or_else(|| v.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64)) }
+
+// rvt-dump's decompress() for a non-partition stream: page checksums stripped, a gzip member at the usual prefix offsets, else every member in order
+fn decompress(name: &str, stored: &[u8]) -> Option<Vec<u8>> {
+    use rvt::compression as c;
+    let prepared = c::prepare_stream_for_inflate(name, stored);
+    let data = prepared.as_ref();
+    for off in [0usize, 4, 8, 16] {
+        if c::has_gzip_magic(data, off) { if let Ok(out) = c::inflate_at(data, off) { return Some(out); } }
+    }
+    let chunks = c::inflate_all_chunks(data);
+    if chunks.is_empty() { None } else { Some(chunks.concat()) }
+}
+
+pub fn open(path: &Path, want_elemtable: bool) -> Result<Doc, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("read: {e}"))?;
+    let mut rf = RevitFile::open_bytes_with_limits(bytes, OpenLimits::default()).map_err(|e| e.to_string())?;
+    let control = rvt::control::WalkerControl::new();
+    let elements: Vec<rvt::walker::DecodedElement> = rvt::walker::iter_elements_with_control(&mut rf, rvt::walker::PRODUCTION_ELEMENT_MIN_SCORE, rvt::walker::WalkerLimits::default(), &control)
+        .map_err(|e| e.to_string())?.collect();
+    let saved = rvt::elements::parameters::saved_parameters_lossy(&mut rf, &elements).value;
+    let mut parts = Vec::new();
+    let mut names: Vec<(String, String, u32)> = rf.stream_names().into_iter().filter_map(|n| {
+        let k: u32 = n.strip_prefix("Partitions/")?.parse().ok()?;
+        Some((format!("Partitions_{k}.decomp"), n, k))
+    }).collect();
+    names.sort();
+    for (stem, name, k) in names {
+        let inf = rf.inflated_partition(&name).map_err(|e| e.to_string())?;
+        if inf.chunk_count() > 0 { parts.push((stem, k, inf)); }
+    }
+    // mk = the bbox marker of the first element whose record the reader located (w_rvt_move.py / w_rvt_move_learn.py: the same rule)
+    let mut mk = None;
+    for e in &elements {
+        let (s, en) = (e.byte_range.start, e.byte_range.end);
+        if let Some(st) = e.provenance.source_stream.as_deref() {
+            if en > s {
+                if let Some((_, _, b)) = parts.iter().find(|(stem, _, _)| *stem == format!("{}.decomp", st.replace('/', "_"))) {
+                    let b = b.bytes();
+                    if s + 0x58 <= b.len() { let mut m = [0u8; 8]; m.copy_from_slice(&b[s + 0x50..s + 0x58]); mk = Some(m); }
+                }
+                break;
+            }
+        }
+    }
+    let els = elements.iter().filter_map(|e| {
+        let id = e.id? as u64;
+        let ps: Vec<Value> = rvt::elements::parameters::parameter_entries_from_decoded(e).iter().map(|p| p.to_json_value()).chain(saved.entries_for(e)).collect();
+        let type_id = ps.iter().find(|p| p["parameter_id"].as_i64() == Some(TYPE_PARAM)).and_then(|p| param_i64(&p["value"]));
+        let host = ps.iter().find(|p| p["parameter_id"].as_i64() == Some(HOST_PARAM)).and_then(|p| param_i64(&p["value"]));
+        Some(El { id, class: e.class.clone(), type_id, host })
+    }).collect();
+    let elemtable = if want_elemtable { rf.read_stream("Global/ElemTable").ok().and_then(|raw| decompress("Global/ElemTable", &raw)) } else { None };
+    Ok(Doc { parts, els, mk, elemtable })
+}
+
+/// w_rvt_move.frames(): (channel, position, body size) of the framed items of ONE owner in an inflated partition.
+/// 102/103-style items [owner u64][extra u32][size u32][body][size u32]; 101-style [owner][size][body][size].
+pub fn frames(buf: &[u8], owner: u64) -> Vec<(u32, usize, usize)> {
+    let key = owner.to_le_bytes();
+    let mut out = Vec::new();
+    for p in memchr::memmem::find_iter(buf, &key) {
+        if p + 16 <= buf.len() {
+            let size = u32le(buf, p + 12) as usize;
+            if size > 8 && size < 4_000_000 && p + 16 + size + 4 <= buf.len() && u32le(buf, p + 16 + size) as usize == size { out.push((102, p, size)); }
+            let size1 = u32le(buf, p + 8) as usize;
+            if size1 > 0x70 && size1 < 4_000_000 && p + 12 + size1 + 4 <= buf.len() && u32le(buf, p + 12 + size1) as usize == size1 { out.push((101, p, size1)); }
+        }
+    }
+    out
+}
+
+fn round9(x: f64) -> f64 { format!("{x:.9}").parse().unwrap_or(x) }   // Python round(x, 9): both round the exact binary value
+
+/// W-RVT-MOVE-TUPLES find_tuples(): (offset, has_z) of every placement copy in a record body. A copy is consecutive doubles (x, y[, z]) where x is
+/// one of the element's own box x references and y one of its y references (min / max / centre, so corners count), PLUS solid vertices (z on a box
+/// z level, x / y within MARGIN of the box) PLUS the stacked pass (an already detected (x, y) at another height inside the band +/- ZSTACK).
+pub fn find_tuples(body: &[u8], bb: &[f64; 6]) -> BTreeSet<(usize, bool)> {
+    let r = [[bb[0], bb[1], bb[2]], [bb[3], bb[4], bb[5]], [(bb[0] + bb[3]) / 2.0, (bb[1] + bb[4]) / 2.0, (bb[2] + bb[5]) / 2.0]];
+    let mut out: BTreeSet<(usize, bool)> = BTreeSet::new();
+    let view = |ph: usize| -> Vec<f64> { let n = (body.len() - ph.min(body.len())) / 8; (0..n).map(|i| f64le(body, ph + 8 * i)).collect() };
+    for ph in 0..8 {
+        if body.len() < ph { continue; }
+        let v = view(ph);
+        if v.len() < 3 { continue; }
+        let m = v.len() - 2;
+        for i in 0..m {
+            for kx in 0..3 {
+                if !((v[i] - r[kx][0]).abs() < TOL) { continue; }
+                for ky in 0..3 {
+                    if (v[i + 1] - r[ky][1]).abs() < TOL {
+                        let hz = (0..3).any(|kz| (v[i + 2] - r[kz][2]).abs() < TOL);
+                        out.insert((ph + 8 * i, hz));
+                    }
+                }
+            }
+        }
+        let (cx, cy) = (r[2][0], r[2][1]);
+        let (hx, hy) = ((bb[3] - bb[0]) / 2.0 + MARGIN, (bb[4] - bb[1]) / 2.0 + MARGIN);
+        for i in 0..m {
+            let near = (v[i] - cx).abs() <= hx && (v[i + 1] - cy).abs() <= hy;
+            if near && (0..3).any(|kz| (v[i + 2] - r[kz][2]).abs() < TOL) { out.insert((ph + 8 * i, true)); }
+        }
+    }
+    if ZSTACK > 0.0 && !out.is_empty() {
+        let anchors: BTreeSet<(u64, u64)> = out.iter().filter(|(o, _)| o + 16 <= body.len())
+            .map(|(o, _)| (round9(f64le(body, *o)).to_bits(), round9(f64le(body, o + 8)).to_bits())).collect();
+        let anchors: Vec<(f64, f64)> = anchors.into_iter().map(|(a, b)| (f64::from_bits(a), f64::from_bits(b))).collect();
+        let mut add = Vec::new();
+        for ph in 0..8 {
+            if body.len() < ph { continue; }
+            let v = view(ph);
+            if v.len() < 3 { continue; }
+            for i in 0..v.len() - 2 {
+                let zin = v[i + 2] >= bb[2] - ZSTACK && v[i + 2] <= bb[5] + ZSTACK;
+                if !zin { continue; }
+                if anchors.iter().any(|(ax, ay)| (v[i] - ax).abs() < TOL && (v[i + 1] - ay).abs() < TOL) { add.push((ph + 8 * i, true)); }
+            }
+        }
+        out.extend(add);
+    }
+    out
+}
+
+pub struct Edit { pub partition: u32, pub channel: Option<u32>, pub owner: u64, pub size: usize, pub body: Vec<u8> }
+pub struct Plan { pub edits: Vec<Edit>, pub streams: Vec<(String, Vec<u8>)>, pub detail: Value, pub guesses: Vec<u32> }
+
+fn header_of(doc: &Doc, eid: u64) -> Option<(usize, usize, usize, [f64; 6])> {   // (part index, pos, size, bbox) of the owner's chain record: the LAST match, as the Python dict keeps
+    let mk = doc.mk?;
+    let mut hit = None;
+    for (pi, (_, _, b)) in doc.parts.iter().enumerate() {
+        let b = b.bytes();
+        for (ch, p, s) in frames(b, eid) {
+            if ch == 101 && p + 0x88 <= b.len() && b[p + 0x50..p + 0x58] == mk {
+                let mut bb = [0f64; 6];
+                for (k, x) in bb.iter_mut().enumerate() { *x = f64le(b, p + 0x58 + 8 * k); }
+                hit = Some((pi, p, s, bb));
+            }
+        }
+    }
+    hit
+}
+fn records_of(doc: &Doc, eid: u64) -> Vec<(usize, usize, usize)> {   // (part index, pos, size) of the owner's 102/103-style records over 200 bytes, sorted (size, name, pos)
+    let mut recs = Vec::new();
+    for (pi, (_, _, b)) in doc.parts.iter().enumerate() {
+        for (ch, p, s) in frames(b.bytes(), eid) { if ch == 102 && s > 200 { recs.push((pi, p, s)); } }
+    }
+    recs.sort_by(|a, b| (a.2, &doc.parts[a.0].0, a.1).cmp(&(b.2, &doc.parts[b.0].0, b.1)));
+    recs
+}
+/// The element's header-box centre in feet (the move's sanity check against expect.location_m).
+pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> { header_of(doc, eid).map(|(_, _, _, b)| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0]) }
+
+/// w_rvt_move_learn.py --tuples: move ONE element by d (feet): every placement copy of every record of the owner + the header box cache.
+pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
+    // the writer moves ONE element: an element that hosts others (a wall with its doors / windows) would leave them behind, so it is refused, never half-moved
+    let hosted = doc.els.iter().filter(|e| e.id != eid && e.host == Some(eid as i64)).count();
+    if hosted > 0 { return Err(format!("hosts_others:{hosted} (its hosted doors / windows would stay where they are: the writer moves one element)")); }
+    let Some((hp, hpos, hsize, bb)) = header_of(doc, eid) else { return Err("records_not_found".into()) };
+    let tr = records_of(doc, eid);
+    if tr.is_empty() { return Err("records_not_found".into()); }
+    let mut per_rec: Vec<Vec<(usize, usize)>> = Vec::new();
+    let mut cnt = [0usize; 3];
+    for &(pi, p, s) in &tr {
+        let b = doc.parts[pi].2.bytes();
+        let body = &b[p + 16..p + 16 + s];
+        let mut items: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for (off, hz) in find_tuples(body, &bb) {
+            items.entry(off).or_default().insert(0);
+            items.entry(off + 8).or_default().insert(1);
+            if hz { items.entry(off + 16).or_default().insert(2); }
+        }
+        let bad = items.values().filter(|ax| ax.len() > 1 && ax.iter().map(|a| d[*a].to_bits()).collect::<BTreeSet<_>>().len() > 1).count();
+        if bad > 0 { return Err(format!("ambiguous_offset: {bad} offsets claimed by two axes with different shifts")); }
+        let l: Vec<(usize, usize)> = items.iter().map(|(o, ax)| (*o, *ax.iter().next().unwrap())).collect();
+        for (_, a) in &l { cnt[*a] += 1; }
+        per_rec.push(l);
+    }
+    let miss: Vec<&str> = (0..3).filter(|&a| d[a] != 0.0 && cnt[a] == 0).map(|a| ["x", "y", "z"][a]).collect();
+    if !miss.is_empty() { return Err(format!("no_{}_coordinate_copies (position on that axis is not an absolute copy in the body: host-relative or parametric)", miss.join("_"))); }
+    let part = doc.parts[tr[0].0].1;
+    if tr.iter().any(|r| doc.parts[r.0].1 != part) { return Err("records_in_different_partitions".into()); }
+    // header box cache (channel 101): body = item[12..]; the box sits at item 0x58
+    let hb = doc.parts[hp].2.bytes();
+    let mut body101 = hb[hpos + 12..hpos + 12 + hsize].to_vec();
+    for k in 0..6 { put_f64(&mut body101, 0x58 - 12 + 8 * k, bb[k] + d[k % 3]); }
+    let mut edits = vec![Edit { partition: part, channel: Some(101), owner: eid, size: hsize, body: body101 }];
+    for (k, &(pi, p, s)) in tr.iter().enumerate() {
+        let b = doc.parts[pi].2.bytes();
+        let mut bd = b[p + 16..p + 16 + s].to_vec();
+        for &(off, ax) in &per_rec[k] { let v = f64le(&bd, off); put_f64(&mut bd, off, v + d[ax]); }
+        edits.push(Edit { partition: part, channel: None, owner: eid, size: s, body: bd });
+    }
+    let detail = json!({ "records": tr.len(), "offsets_per_record": per_rec.iter().map(|l| l.len()).collect::<Vec<_>>(), "copies_xyz": cnt, "d_ft": d });
+    Ok(Plan { edits, streams: vec![], detail, guesses: vec![103, 102] })
+}
+
+/// w_rvt_retype.py: the type id of an instance sits in the body of its records; every 8-byte occurrence of the old id is replaced.
+pub fn plan_retype(doc: &Doc, eid: u64, newt: i64, expect: Option<i64>) -> Result<Plan, String> {
+    let Some(t) = doc.els.iter().find(|e| e.id == eid) else { return Err("element_or_type_not_read".into()) };
+    let Some(oldt) = t.type_id else { return Err("element_or_type_not_read".into()) };
+    if let Some(x) = expect { if x != oldt { return Err(format!("expect_mismatch:type (the file holds type {oldt}, the change file expected {x})")); } }
+    if newt == oldt { return Err("unchanged: the element already has that type".into()); }
+    let same: BTreeSet<i64> = doc.els.iter().filter(|e| e.class == t.class).filter_map(|e| e.type_id).collect();
+    if !same.contains(&newt) { return Err("new_type_is_not_a_type_of_that_class (a type id no element of that class uses would dangle; no creation)".into()); }
+    let key = (oldt as u64).to_le_bytes();
+    let (mut edits, mut tot) = (Vec::new(), 0usize);
+    let mut frs = Vec::new();
+    for (pi, (_, _, b)) in doc.parts.iter().enumerate() { for (ch, p, s) in frames(b.bytes(), eid) { if ch == 102 && s > 200 { frs.push((pi, p, s)); } } }
+    for (pi, p, s) in frs {
+        let b = doc.parts[pi].2.bytes();
+        let mut bd = b[p + 16..p + 16 + s].to_vec();
+        let hits: Vec<usize> = (0..bd.len().saturating_sub(8)).filter(|&q| bd[q..q + 8] == key).collect();
+        if hits.is_empty() { continue; }
+        tot += hits.len();
+        for q in hits { bd[q..q + 8].copy_from_slice(&(newt as u64).to_le_bytes()); }
+        edits.push(Edit { partition: doc.parts[pi].1, channel: None, owner: eid, size: s, body: bd });
+    }
+    if edits.is_empty() { return Err("old_type_id_not_found_in_the_body".into()); }
+    let detail = json!({ "class": t.class, "old_type": oldt, "new_type": newt, "records_holding_the_old_type_id": edits.len(), "occurrences": tot });
+    Ok(Plan { edits, streams: vec![], detail, guesses: vec![102, 103] })
+}
+
+/// w_rvt_delete.py: drop the element's row from Global/ElemTable ([u16 class][u32 count][count x 40-byte rows, u64 id at row + 20][tail]).
+pub fn plan_delete(doc: &Doc, eid: u64) -> Result<Plan, String> {
+    let Some(d) = doc.elemtable.as_ref() else { return Err("elemtable_unread".into()) };
+    if d.len() < 6 { return Err("elemtable_layout".into()); }
+    let cnt = u32le(d, 2) as usize;
+    const RL: usize = 40;
+    if 6 + cnt * RL > d.len() { return Err("elemtable_layout".into()); }
+    let ids: Vec<u64> = (0..cnt).map(|k| u64le(d, 6 + k * RL + 20)).collect();
+    if ids.windows(2).any(|w| w[0] >= w[1]) { return Err("elemtable_layout (rows not strictly increasing)".into()); }
+    let Some(k) = ids.iter().position(|&i| i == eid) else { return Err("not_in_elemtable".into()) };
+    let deps = doc.els.iter().filter(|e| e.id != eid && e.host == Some(eid as i64)).count();
+    if deps > 0 { return Err(format!("hosted_by_target:{deps} (they would dangle; delete them first or choose a leaf element)")); }
+    let mut nd = Vec::with_capacity(d.len() - RL);
+    nd.extend_from_slice(&d[..6 + k * RL]);
+    nd.extend_from_slice(&d[6 + (k + 1) * RL..]);
+    nd[2..6].copy_from_slice(&((cnt - 1) as u32).to_le_bytes());
+    let detail = json!({ "elemtable_rows": cnt, "row": k, "tail_bytes": d.len() - 6 - cnt * RL });
+    Ok(Plan { edits: vec![], streams: vec![("Global/ElemTable".into(), nd)], detail, guesses: vec![] })
+}
+
+/// Tag (Revit ElementId) -> GlobalIds of the rooted entities that carry it in the reader's IFC (the same rule as twin::tag_ids).
+pub fn tag_gids(ifc: &str) -> HashMap<u64, Vec<String>> {
+    let mut m: HashMap<u64, Vec<String>> = HashMap::new();
+    for line in ifc.lines() {
+        let l = line.trim_end();
+        let Some(rest) = l.strip_prefix('#') else { continue };
+        let Some(eq) = rest.find('=') else { continue };
+        let body = rest[eq + 1..].trim_start();
+        let Some(body) = body.strip_prefix("IFC") else { continue };
+        let Some(p) = body.find('(') else { continue };
+        let Some(inner) = body[p + 1..].strip_suffix(");") else { continue };
+        if inner.len() < 25 || !inner.starts_with('\'') || &inner[23..25] != "'," { continue; }
+        let gid = &inner[1..23];
+        let a = crate::twin::args(&inner[25..]);
+        if a.len() >= 7 {
+            let t = a[6];
+            if t.len() >= 3 && t.starts_with('\'') && t.ends_with('\'') {
+                if let Ok(v) = t[1..t.len() - 1].parse::<u64>() { m.entry(v).or_default().push(gid.to_string()); }
+            }
+        }
+    }
+    m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // frames(): a 102-style item and a 101-style item of one owner are found, a stray id is not
+    #[test]
+    fn frames_rule() {
+        let mut b = vec![0u8; 8];
+        let body102 = vec![7u8; 20];
+        b.extend_from_slice(&42u64.to_le_bytes()); b.extend_from_slice(&0u32.to_le_bytes()); b.extend_from_slice(&(20u32).to_le_bytes()); b.extend_from_slice(&body102); b.extend_from_slice(&(20u32).to_le_bytes());
+        b.extend_from_slice(&42u64.to_le_bytes()); b.extend_from_slice(&[1, 2, 3]);
+        let f = frames(&b, 42);
+        assert_eq!(f, vec![(102, 8, 20)]);
+    }
+    // find_tuples(): (x, y, z) at the box centre is a copy with z; a lone x is not
+    #[test]
+    fn tuples_rule() {
+        let bb = [0.0, 0.0, 0.0, 2.0, 4.0, 6.0];
+        let mut body = Vec::new();
+        for v in [9.0f64, 1.0, 2.0, 3.0, 1.0, 9.0, 9.0] { body.extend_from_slice(&v.to_le_bytes()); }
+        let t = find_tuples(&body, &bb);
+        assert!(t.contains(&(8, true)));
+        assert!(!t.iter().any(|(o, _)| *o == 32));
+    }
+}

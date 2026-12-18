@@ -20,6 +20,9 @@
 //   D16 FEEDBACK-IS-DATA — the SAME code + ops, one table row set to revit_refused → the set_param is listed `capability:revit_refused`;  D17 NO-GATE — no table, no gate (the writer on its own);
 //   D14 UNSUPPORTED — rvt.FOO is listed `param_not_supported`;  D15 NOOP — a Mark set back to its expect writes nothing;
 //   RED-C — validate() rejects a set_param without param.id (D6 can say WRONG for the new kind).
+//   §RVT-ONE-APPLY (bim-ootb prompts/RVT_LANE.md): D18 RETYPE — rvt.ELEM_TYPE_PARAM rows → ONE retype op (latest type id, reader's expect), a type set back writes nothing;
+//   D19 ENGINE-PER-KIND — engine 'rvt-vault' asks the table rvtio for set_param, rvt-vault for move / delete / retype;  RED-D — validate() rejects a retype without value.type_id;
+//   D20 SEED-DELETE — the Modeller's soft Delete (the opened element's seed row undone) = one delete op.
 //   RED-A       — without element_source_id (the extractor before B6.1) ops = 0, all listed `no_element_id`.  RED-B — a forged GlobalId fails D2's check.
 // Usage: node modeller/tests/witness_rvtdelta_make.js > log 2>&1
 'use strict';
@@ -148,6 +151,36 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
   const badSp = JSON.parse(JSON.stringify(d)), iSp = badSp.ops.findIndex(o => o.kind === 'set_param'); if (iSp >= 0) delete badSp.ops[iSp].param.id;
   const vBad = RvtDelta.validate(badSp);
   check('RED-C', 'validate() rejects a set_param without its parameter id', iSp >= 0 && vBad.indexOf('ops[' + iSp + '].param') >= 0, 'errors=' + vBad.join(','));
+  // §RVT-ONE-APPLY (bim-ootb prompts/RVT_LANE.md): retype in the vocabulary (v2) + the engine asked per kind
+  const T1 = pool[5], T2 = pool[6];
+  const rtRows = [
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(T1), path: 'rvt.ELEM_TYPE_PARAM', value: '501', expect: '500', name: 'Fam:B', expectName: 'Fam:A' } },
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(T1), path: 'rvt.ELEM_TYPE_PARAM', value: '502', expect: '500', name: 'Fam:C', expectName: 'Fam:A' } },
+    { id: ++n, op_type: 'GEOM_PARAM', params: { parent: fid.get(T2), path: 'rvt.ELEM_TYPE_PARAM', value: '700', expect: '700', name: 'Fam:Z', expectName: 'Fam:Z' } },
+  ];
+  const opsR = raw.concat(rtRows.map(o => ({ id: o.id, op_type: o.op_type, parameters: JSON.stringify(o.params), undone: 0 })));
+  const rR = RvtDelta.build({ db, ops: opsR, guidByFid, readerOnly: RO_MAP, source: SRC }); say(rR.line);
+  const rt1 = rR.delta.ops.filter(o => o.kind === 'retype' && o.target.global_id === T1), rt2 = rR.delta.ops.filter(o => o.kind === 'retype' && o.target.global_id === T2);
+  check('D18 RETYPE', 'two type rows on one element = ONE retype op (the latest type id, expect = the reader\'s type); a type set back to the reader\'s writes nothing; validate = [] on v2',
+    T1 && T2 && rt1.length === 1 && rt1[0].value.kind === 'type_id' && rt1[0].value.type_id === 502 && rt1[0].value.name === 'Fam:C' && rt1[0].expect.type_id === 500 && rt1[0].provenance.op_ids.length === 2 && pairs.has(String(rt1[0].target.element_id) + '|' + T1) &&
+    rt2.length === 0 && rR.stats.retype_noop === 1 && rR.delta.version === 2 && RvtDelta.validate(rR.delta).length === 0,
+    `retype ops=${rt1.length} ${rt1.length ? JSON.stringify({ value: rt1[0].value, expect: rt1[0].expect, op_ids: rt1[0].provenance.op_ids }) : '-'} noop=${rR.stats.retype_noop} version=${rR.delta.version} validate=${JSON.stringify(RvtDelta.validate(rR.delta))}`);
+  const asked = [];
+  const rE = RvtDelta.build({ db, ops: opsR, guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvt-vault', capability: q => { asked.push(q.op_kind + ':' + q.engine); return { apply: true, reason: '' }; } });
+  const byKind = k => [...new Set(asked.filter(a => a.startsWith(k + ':')))];
+  check('D19 ENGINE-PER-KIND', 'with engine rvt-vault the table is asked rvtio for set_param and rvt-vault for move / delete / retype (who writes each kind)',
+    JSON.stringify(byKind('GEOM_PARAM')) === '["GEOM_PARAM:rvtio"]' && JSON.stringify(byKind('GEOM_MOVE')) === '["GEOM_MOVE:rvt-vault"]' && JSON.stringify(byKind('GEOM_DELETE')) === '["GEOM_DELETE:rvt-vault"]' && JSON.stringify(byKind('GEOM_RETYPE')) === '["GEOM_RETYPE:rvt-vault"]' && rE.stats.retype === 1,
+    `asked=${JSON.stringify([...new Set(asked)])} retype=${rE.stats.retype}`);
+  const badRt = JSON.parse(JSON.stringify(rR.delta)), iRt = badRt.ops.findIndex(o => o.kind === 'retype'); if (iRt >= 0) delete badRt.ops[iRt].value.type_id;
+  const vRt = RvtDelta.validate(badRt), v1Rt = RvtDelta.validate(Object.assign({}, rR.delta, { version: 1 }));
+  check('RED-D', 'validate() rejects a retype without value.type_id, and a retype inside a v1 file (D18 can say WRONG)', iRt >= 0 && vRt.indexOf('ops[' + iRt + '].value') >= 0 && v1Rt.indexOf('ops[' + iRt + '].kind') >= 0, 'errors=' + vRt.join(',') + ' v1=' + v1Rt.join(','));
+  // D20 SEED-DELETE (§RVT-ONE-APPLY, measured on the live Modeller): the Modeller's Delete is soft — the opened element's seed row is undone, no GEOM_DELETE row
+  const SD = pool[7], rawSD = raw.map(o => o.id === fid.get(SD) ? Object.assign({}, o, { undone: 1 }) : o);
+  const rS = RvtDelta.build({ db, ops: rawSD, guidByFid, readerOnly: RO_MAP, source: SRC }), dS = rS.delta.ops.filter(o => o.kind === 'delete' && o.target.global_id === SD);
+  const rS0 = RvtDelta.build({ db, ops: raw.map(o => o.id === fid.get(RO) ? Object.assign({}, o, { undone: 1 }) : o), guidByFid, readerOnly: RO_MAP, source: SRC });
+  check('D20 SEED-DELETE', 'an undone seed row of the opened model = ONE delete op of that element (target pair, expect exists); a reader-only element deleted this way is listed, not written',
+    !!SD && dS.length === 1 && rS.stats.delete_by_seed === 1 && pairs.has(String(dS[0].target.element_id) + '|' + SD) && rS0.stats.delete_by_seed === 0 && rS0.delta.not_applied_here.some(x => x.global_id === RO && /^reader_only:/.test(x.reason)),
+    `delete ops on it=${dS.length} delete_by_seed=${rS.stats.delete_by_seed} reader_only_listed=${rS0.delta.not_applied_here.some(x => x.global_id === RO && /^reader_only:/.test(x.reason))}`);
   // RED-A: the extractor as it was (no element_source_id)
   const db2 = new SQL.Database(db.export()); db2.run('DROP TABLE element_source_id');
   const r2 = RvtDelta.build({ db: db2, ops, guidByFid });

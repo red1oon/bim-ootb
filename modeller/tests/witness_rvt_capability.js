@@ -44,12 +44,14 @@ function registry() {
   const kinds = [...new Set([...A, ...W, ...C, ...extra].filter(ok))].filter(s => !nonEdit.has(s));
   return { kinds, sources: { history: A.length, worker: W.length, fold_cases: C.length }, extra: [...extra].sort() };
 }
-// ---- evidence refs 'prompts/<FILE>.md §SECTION' must resolve in the bim-compiler checkout (or its origin/master); null = could not check
+// ---- evidence refs 'prompts/<FILE>.md §SECTION' must resolve in bim-ootb's own prompts/ or the bim-compiler checkout (or its origin/master); null = could not check
 const _txt = {};
 function resolve(file, sec) {
   if (!(file in _txt)) {
     let t = null;
-    try { t = fs.readFileSync(path.join(BIMC, file), 'utf8'); } catch (e) { }
+    // the RVT lane's MASTER copy moved to bim-ootb prompts/ (RVT_LANE.md, 2026-12-18): a ref is looked up here first, then in bim-compiler
+    try { const own = fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8'); if (own.indexOf(sec) >= 0) t = own; } catch (e) { }
+    if (t == null) try { t = fs.readFileSync(path.join(BIMC, file), 'utf8'); } catch (e) { }
     if (t == null || t.indexOf(sec) < 0) { try { const g = cp.execFileSync('git', ['-C', BIMC, 'show', 'origin/master:' + file], { encoding: 'utf8', maxBuffer: 1 << 28 }); if (g) t = g; } catch (e) { } }
     _txt[file] = t;
   }
@@ -99,6 +101,9 @@ check('K6', 'Revit\'s verdict moves ONE row / ONE header value and nothing else 
 // parity line: the X of N this lane reports (engine rvtio; best cell per kind)
 const P = Cap.parity(LIVE, R.kinds, { engine: 'rvtio' });
 say(`§RVT_PARITY engine=rvtio kinds_with_an_applicable_cell=${P.apply}/${P.total} by_status=${JSON.stringify(P.by_status)} revit=${REVIT}`);
+// §RVT-ONE-APPLY (bim-ootb prompts/RVT_LANE.md): the instrument's one apply path = set_param by RvtIO + move / retype / delete by rvt-vault: a kind counts when either engine's best cell applies
+{ const PV = Cap.parity(LIVE, R.kinds, { engine: 'rvt-vault' }), one = R.kinds.filter(k => ['two_reader_proven', 'revit_opened'].indexOf(P.kinds[k]) >= 0 || ['two_reader_proven', 'revit_opened'].indexOf(PV.kinds[k]) >= 0);
+  say(`§RVT_PARITY engine=rvt-vault+rvtio kinds_with_an_applicable_cell=${one.length}/${R.kinds.length} kinds=${one.join(',')} revit=${REVIT}`); }
 check('K7', 'the parity count is arithmetic-consistent (every kind lands in exactly one status bucket)', Object.values(P.by_status).reduce((a, b) => a + b, 0) === P.total, `buckets_sum=${Object.values(P.by_status).reduce((a, b) => a + b, 0)} total=${P.total}`);
 
 // ---- RED controls: each broken table must be caught by the check it targets

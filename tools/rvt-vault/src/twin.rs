@@ -22,7 +22,7 @@ use rvt::research::native_element_parameters;
 const KEEP: [i64; 2] = [-1001203, -1010106];
 
 // split a STEP argument list at depth 0, quotes respected (rvt_saved_params.js args)
-fn args(rest: &str) -> Vec<&str> {
+pub(crate) fn args(rest: &str) -> Vec<&str> {
     let (mut out, mut d, mut q, mut start) = (Vec::new(), 0i32, false, 0usize);
     for (i, c) in rest.char_indices() {
         if q { if c == '\'' { q = false; } continue; }

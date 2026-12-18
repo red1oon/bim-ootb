@@ -40,7 +40,7 @@
   // the helper answers /v1/hello in 300 ms or it is not there
   A._vaultHello = async function () {
     var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 300);
-    try { var r = await fetch(HELPER + '/v1/hello', { signal: ac.signal }); return r.ok ? await r.json() : null; }
+    try { var r = await fetch(HELPER + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; }   // no-store: never a service-worker copy of the instrument's answer (same defect as the Modeller's, 2026-12-18)
     catch (e) { return null; } finally { clearTimeout(t); }
   };
 

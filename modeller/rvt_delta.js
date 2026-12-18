@@ -5,7 +5,10 @@
 // add-in applies (B1). Pure: reads the building DB + the op-log, writes nothing. EXACT-ID-ONLY (B2 / B2a): an op names its element by the pair
 // (ElementId = the IFC Tag kept in element_source_id, GlobalId); an element without that pair, a reader-only element or a box body is never a
 // target, it goes to `not_applied_here` with its reason. v1 kinds: move, delete, set_param (§RVT-ROUNDTRIP-TOUR T-G4: a GEOM_PARAM row whose path is
-// 'rvt.<RvtIO built-in name>', text only). Everything else is listed, never guessed. Log tag §RVTDELTA.
+// 'rvt.<RvtIO built-in name>', text only). v2 (bim-ootb prompts/RVT_LANE.md §RVT-ONE-APPLY) adds retype: ONE GEOM_PARAM row {path:'rvt.ELEM_TYPE_PARAM',
+// value:<type ElementId>, expect:<the type the reader read>} → {kind:'retype', value:{kind:'type_id', type_id, name}, expect:{type_id, name}} (a type that
+// already exists in the file; no creation). Everything else is listed, never guessed. Log tag §RVTDELTA.
+// engine 'rvt-vault' (§RVT-ONE-APPLY, the instrument's one apply path): the table is asked with engine 'rvtio' for set_param and 'rvt-vault' for move / delete / retype.
 // engine 'rvtio' (the local write route): what it may write is the CONTROL TABLE's call (§RVT-PARITY step 2, o.capability); a refused op lands in not_applied_here with the table's reason (capability:<status>).
 // Input ops = the LIVE op-log: rows of `Bonsai.oplog._geomOps()` ({id, op_type, parameters}) or raw kernel_ops rows (parameters as a JSON string,
 // `undone` flag): an undone row is skipped, and a GEOM_INSERT whose id is a seed of the open (in guidByFid) is the opened model, not an edit (B6 review).
@@ -14,7 +17,7 @@
   else root.RvtDelta = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var FORMAT = 'bimootb.rvtdelta', VERSION = 1;
+  var FORMAT = 'bimootb.rvtdelta', VERSION = 2, TYPE_PARAM = 'ELEM_TYPE_PARAM';
   // §RVT-ROUNDTRIP-TOUR T-G4: the text parameters RvtIO writes, by its built-in name (ids = Revit's BuiltInParameter, as RvtIO's edit-parameters takes them)
   var RVT_PARAMS = { ALL_MODEL_MARK: -1001203, ALL_MODEL_INSTANCE_COMMENTS: -1010106 };
   var HOSTED_RIDER = 'hosted-by', SANITY_M = 0.1, FRAME_REFS = 50;   // B2b: the exact guard is the file version; the location check is a sanity check   // Revit moves hosted elements with their host itself: writing the rider would move it twice
@@ -59,12 +62,22 @@
   function releaseOf(v) { var m = /20\d\d/.exec(String(v == null ? '' : v)); return m ? m[0] : null; }   // 'Autodesk Revit 2024 …' / 2024 → '2024'; unknown → null (the table says release_unknown)
   // build({ db, ops: [{ id, op_type, params }], guidByFid, source, made, readerOnly: { guid: kind } }) → { delta, stats, line }
   function build(o) {
-    var db = o.db, g = o.guidByFid || {}, ops = [], na = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [],
-      stats = { move: 0, delete: 0, set_param: 0, set_param_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
+    var db = o.db, g = o.guidByFid || {}, ops = [], na = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [], retypes = {}, rorder = [],
+      stats = { move: 0, delete: 0, delete_by_seed: 0, set_param: 0, set_param_noop: 0, retype: 0, retype_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
     function skip(op, reason, guid) { na.push({ op: op.op_type, op_id: op.id == null ? null : op.id, global_id: guid || null, reason: reason }); stats.not_applied[reason.split(':')[0]] = (stats.not_applied[reason.split(':')[0]] || 0) + 1; }
     (o.ops || []).forEach(function (op) {
-      if (op.undone) { stats.undone_skipped++; return; }
       var p = paramsOf(op), t = op.op_type;
+      // §RVT-ONE-APPLY (measured on the live Modeller, W-RVT-HANDBACK-UI 2026-12-18): the Modeller's Delete is SOFT — it marks the element's creating row (the open's
+      // seed GEOM_INSERT) and its children undone, it writes no GEOM_DELETE row. So an undone seed of the opened model IS a delete of that element.
+      if (op.undone && t === 'GEOM_INSERT' && op.id != null && g[op.id] != null) {
+        var gs = g[op.id], rs = target(db, gs, o.readerOnly); edited[gs] = true;
+        if (!rs.target) return skip({ op_type: 'GEOM_DELETE', id: op.id }, rs.reason, gs);
+        if (deleted[gs]) return;
+        deleted[gs] = true; stats.delete_by_seed++;
+        ops.push({ kind: 'delete', target: rs.target, expect: { exists: true, location_m: centre(db, gs) }, provenance: { source: 'rvt_element_record', user_action: 'modeller:delete (the seed row of the opened element is undone)', op_ids: [op.id] } });
+        return;
+      }
+      if (op.undone) { stats.undone_skipped++; return; }
       if (t === 'GEOM_INSERT' && op.id != null && g[op.id] != null) { stats.seed_rows++; return; }
       // §RVT-ROUNDTRIP-TOUR (W-RVT-HANDBACK-UI H1, measured on the live Modeller): the open also writes inserts the bridge does not map (the
       // invisible void anchors, params.anchorOnly, and other seeds); an insert whose outputGuid IS an element of the opened model is that model, not an edit
@@ -90,6 +103,13 @@
           deleted[gd] = true;
           ops.push({ kind: 'delete', target: rd.target, expect: { exists: true, location_m: centre(db, gd) }, provenance: { source: 'rvt_element_record', user_action: 'modeller:GEOM_DELETE', op_ids: [op.id == null ? null : op.id] } });
         });
+      } else if (t === 'GEOM_PARAM' && p.path === 'rvt.' + TYPE_PARAM) {   // §RVT-ONE-APPLY: a Revit retype, latest active row per element wins
+        var gt = g[p.parent], rt = target(db, gt, o.readerOnly);
+        if (!rt.target) return skip(op, rt.reason, gt);
+        if (!retypes[gt]) { retypes[gt] = { target: rt.target, from: [] }; rorder.push(gt); }
+        var num = function (v) { return v == null || v === '' || !/^-?\d+$/.test(String(v)) ? null : Number(v); };
+        retypes[gt].value = num(p.value); retypes[gt].expect = num(p.expect); retypes[gt].name = p.name == null ? null : String(p.name); retypes[gt].expectName = p.expectName == null ? null : String(p.expectName);
+        retypes[gt].from.push(op.id == null ? null : op.id);
       } else if (t === 'GEOM_PARAM' && /^rvt\./.test(String(p.path || ''))) {   // T-G4: latest active row per (element, parameter) wins
         var gp = g[p.parent], name = String(p.path).slice(4), rp = target(db, gp, o.readerOnly);
         if (!RVT_PARAMS.hasOwnProperty(name)) return skip(op, 'param_not_supported:' + name, gp);
@@ -116,12 +136,21 @@
       ops.push({ kind: 'set_param', target: q.target, param: { name: q.name, id: RVT_PARAMS[q.name] }, value: { kind: 'text', text: q.value }, expect: { text: q.expect },
         provenance: { source: 'rvt_saved_parameter', expect_from: 'the reader\'s savedParameters at open (pset RvtSavedParameters)', user_action: 'modeller:GEOM_PARAM', op_ids: q.from } });
     });
+    rorder.forEach(function (gt) {
+      var q = retypes[gt];
+      if (deleted[gt]) return;   // retyped, then deleted: the delete stands alone
+      if (q.value == null) return skip({ op_type: 'GEOM_PARAM', id: q.from[q.from.length - 1] }, 'retype_value_not_a_type_id', gt);
+      if (q.expect != null && q.value === q.expect) { stats.retype_noop++; return; }   // set back to the type Revit has: nothing to write
+      ops.push({ kind: 'retype', target: q.target, value: { kind: 'type_id', type_id: q.value, name: q.name }, expect: { type_id: q.expect, name: q.expectName },
+        provenance: { source: 'rvt_type', expect_from: 'the reader\'s IFC at open (IfcRelDefinesByType: the type object\'s Tag = the Revit type ElementId)', user_action: 'modeller:GEOM_PARAM rvt.' + TYPE_PARAM, op_ids: q.from } });
+    });
     // §RVT-PARITY step 2 (bim-compiler prompts/RVT_LANE.md): WHAT may be written is the control table's call, not this file's. o.capability(q) → { apply, reason, note }
     // is injected by the caller (modeller/rvt_params.js hands it RvtCapability.decide over modeller/rvt_write_capability.json); absent = no gate (the change-file
     // writer on its own, e.g. the add-in route's witnesses). An op the table does not let through is listed under not_applied_here with the table's reason + note.
     if (o.capability) ops = ops.filter(function (x) {
-      var q = { op_kind: x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'delete' ? 'GEOM_DELETE' : 'GEOM_PARAM', element_class: x.target.class,
-        param: x.param ? x.param.name : null, revit_release: releaseOf((o.source || {}).revit), engine: o.engine || null };
+      var eng = o.engine === 'rvt-vault' ? (x.kind === 'set_param' ? 'rvtio' : 'rvt-vault') : (o.engine || null);   // §RVT-ONE-APPLY: who writes this kind
+      var q = { op_kind: x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'delete' ? 'GEOM_DELETE' : x.kind === 'retype' ? 'GEOM_RETYPE' : 'GEOM_PARAM', element_class: x.target.class,
+        param: x.param ? x.param.name : null, revit_release: releaseOf((o.source || {}).revit), engine: eng };
       var d = o.capability(q);
       if (d.apply) return true;
       na.push({ op: x.kind, op_id: (x.provenance.op_ids || [null])[0], global_id: x.target.global_id, reason: d.reason, note: d.note || '' });
@@ -142,18 +171,19 @@
     stats.frame_refs = refs.length;
     var src = o.source || {};
     var delta = { format: FORMAT, version: VERSION, source: src, made: o.made || {}, frame: { fit: 'median_shift', refs: refs }, ops: ops, not_applied_here: na };
-    var line = '§RVTDELTA ops=' + ops.length + ' move=' + stats.move + ' delete=' + stats.delete + ' set_param=' + stats.set_param + ' set_param_noop=' + stats.set_param_noop + ' engine=' + (o.engine || 'addin') + ' not_applied=' + na.length + ' ' + JSON.stringify(stats.not_applied) + ' hosted_rider_skipped=' + stats.hosted_rider_skipped + ' undone_skipped=' + stats.undone_skipped + ' seed_rows=' + stats.seed_rows + ' seed_rows_by_guid=' + stats.seed_rows_by_guid + ' anchor_rows=' + stats.anchor_rows + ' derived_rows=' + stats.derived_rows + ' frame_refs=' + refs.length + ' document_version=' + (src.document_guid ? 'yes' : 'MISSING');
+    var line = '§RVTDELTA ops=' + ops.length + ' move=' + stats.move + ' delete=' + stats.delete + ' set_param=' + stats.set_param + ' set_param_noop=' + stats.set_param_noop + ' retype=' + stats.retype + ' retype_noop=' + stats.retype_noop + ' delete_by_seed=' + stats.delete_by_seed + ' engine=' + (o.engine || 'addin') + ' not_applied=' + na.length + ' ' + JSON.stringify(stats.not_applied) + ' hosted_rider_skipped=' + stats.hosted_rider_skipped + ' undone_skipped=' + stats.undone_skipped + ' seed_rows=' + stats.seed_rows + ' seed_rows_by_guid=' + stats.seed_rows_by_guid + ' anchor_rows=' + stats.anchor_rows + ' derived_rows=' + stats.derived_rows + ' frame_refs=' + refs.length + ' document_version=' + (src.document_guid ? 'yes' : 'MISSING');
     return { delta: delta, stats: stats, line: line };
   }
   // validate(delta) → [] when the file has the B1 shape; else the list of what is wrong (the witness's schema check: no dependency needed)
   function validate(d) {
     var e = [];
-    if (!d || d.format !== FORMAT) e.push('format'); if (!d || d.version !== VERSION) e.push('version');
+    if (!d || d.format !== FORMAT) e.push('format'); if (!d || (d.version !== VERSION && d.version !== 1)) e.push('version');   // a v1 file (no retype) stays readable
     if (!d || !Array.isArray(d.ops)) { e.push('ops'); return e; }
     if (!Array.isArray(d.not_applied_here)) e.push('not_applied_here');
     if (!d.frame || !Array.isArray(d.frame.refs)) e.push('frame.refs');
     d.ops.forEach(function (x, i) {
-      if (['move', 'delete', 'set_param'].indexOf(x.kind) < 0) e.push('ops[' + i + '].kind');
+      if (['move', 'delete', 'set_param', 'retype'].indexOf(x.kind) < 0 || (x.kind === 'retype' && d.version === 1)) e.push('ops[' + i + '].kind');
+      if (x.kind === 'retype' && !(x.value && x.value.kind === 'type_id' && Number.isInteger(x.value.type_id) && x.expect && (x.expect.type_id === null || Number.isInteger(x.expect.type_id)))) e.push('ops[' + i + '].value');
       if (x.kind === 'set_param' && !(x.param && Number.isInteger(x.param.id) && typeof x.param.name === 'string' && x.value && x.value.kind === 'text' && typeof x.value.text === 'string')) e.push('ops[' + i + '].param');
       var t = x.target || {};
       if (!Number.isInteger(t.element_id)) e.push('ops[' + i + '].target.element_id');
@@ -164,5 +194,5 @@
     });
     return e;
   }
-  return { FORMAT: FORMAT, VERSION: VERSION, RVT_PARAMS: RVT_PARAMS, HOSTED_RIDER: HOSTED_RIDER, SANITY_M: SANITY_M, build: build, validate: validate, target: target, paramsOf: paramsOf };
+  return { FORMAT: FORMAT, VERSION: VERSION, TYPE_PARAM: TYPE_PARAM, RVT_PARAMS: RVT_PARAMS, HOSTED_RIDER: HOSTED_RIDER, SANITY_M: SANITY_M, build: build, validate: validate, target: target, paramsOf: paramsOf };
 });

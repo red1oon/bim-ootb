@@ -46,6 +46,12 @@ jobs:
           DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet publish rvtio-src/src/RvtIO.Cli/RvtIO.Cli.csproj -c Release -f net8.0 -r ${{ matrix.rid }} --self-contained true -o out/rvtio
           ls out/rvtio | head -50
           test -f out/rvtio/RvtIO.Cli${{ matrix.exe }}
+      - name: Publish rvtmove beside RvtIO (the container writer for move / retype / delete, bim-ootb prompts/RVT_LANE.md §RVT-ONE-APPLY)
+        run: |
+          DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet publish tools/rvt-vault/rvtmove/rvtmove.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:RVTIO_PROJECT=$PWD/rvtio-src/src/RvtIO/RvtIO.csproj -o out/rvtmove
+          test -f out/rvtmove/rvtmove${{ matrix.exe }}
+          cp -n out/rvtmove/* out/rvtio/ 2>/dev/null || true   # the same .NET runtime files as RvtIO's publish are kept; rvtmove's own files are added
+          test -f out/rvtio/rvtmove${{ matrix.exe }}
       - name: Assemble the archive
         run: |
           V="${GITHUB_REF_NAME#rvt-vault-v}"; N="rvt-vault-$V-${{ matrix.plat }}"; D="out/$N"
@@ -63,6 +69,7 @@ jobs:
           | rvt-vault (the local instrument) | $V | https://github.com/${{ github.repository }}/tree/$GITHUB_SHA/tools/rvt-vault | MIT (LICENSES/bim-ootb-MIT.txt) |
           | rvt-rs (the reader, compiled in) | 0.29.0 @ 4980cbe | https://github.com/DrunkOnJava/rvt-rs | Apache-2.0 (LICENSES/rvt-rs-LICENSE.txt, NOTICE) |
           | RvtIO.Cli (the writer, rvtio/, self-contained .NET 8) | $RVTIO_SHA | https://github.com/$RVTIO_REPO | MIT (LICENSES/RvtIO-LICENSE.txt) |
+          | rvtmove (rvtio/rvtmove: calls RvtIO's public RvtWriter.Rewrite for move / retype / delete) | $V | https://github.com/${{ github.repository }}/tree/$GITHUB_SHA/tools/rvt-vault/rvtmove | MIT (LICENSES/bim-ootb-MIT.txt) |
           | RvtIO's components (OpenMcdf MPL-2.0, SharpZipLib, BouncyCastle, IOScene, NwcIO) and the .NET runtime | see file | see file | LICENSES/RvtIO-THIRD-PARTY-NOTICES.md |
           Autodesk and Revit are trademarks of Autodesk, Inc. None of these projects is affiliated with Autodesk.
           Built by GitHub Actions run $GITHUB_RUN_ID from commit $GITHUB_SHA.

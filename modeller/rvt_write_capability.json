@@ -330,6 +330,130 @@
   },
   {
    "op_kind": "GEOM_MOVE",
+   "element_class": "IfcColumn",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G1 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, every planned coordinate copy = old + d, header box = old + d, RvtIO --inspect box moved by d, 0 other elements changed)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-APPLY G0 GOLDEN (the shipped move of column 20391 by (6, 1.5, 0.5) ft on Revit 2026's re-save of the sample = the POC bundle file byte for byte)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "6691c2b98cbc174bb813c0e28088237a692f9156d82a649b864c8916e57a55d3"
+    },
+    {
+     "witness": "W-RVT-MOVE-LEARN --tuples through the shipped writer (L3-L7 PASS, RED = the unedited file judged FAILS L4)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "e5070cae837ca46a8d1da55f0bdb617bfaef5bc44995e2a73d3b764af31835b3"
+    }
+   ],
+   "note": "Column move (the tuple writer: every placement copy of every record + the header box), planned in the instrument, written by RvtIO's public writer; reopened by rvt-rs and RvtIO on a Revit 2024 file. Revit itself took a column's Location from the body copies at file level (visit 3, older writer); whether its box follows with this writer is the one POC visit's question (decision 11: a formality).",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G1b (POST /v1/apply on the PUBLIC sample, wall 20847 moved (-0.6, 1.3, 0) ft; the judge reopens with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, all 19 + 19 + 19 placement copies and the header box = old + d, RvtIO --inspect box moved by d, 0 other elements changed)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-MOVE-LEARN --tuples through the shipped writer, wall 20847 (L3-L7 PASS)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "5cadc192dd8fe139bbc293ce91e9af2e17f820593b5115e5d8a8e056b5a43c97"
+    }
+   ],
+   "note": "Wall move for a wall that hosts NOTHING (the writer refuses a wall with doors / windows: they would stay behind, reason hosts_others). Revit took a wall move written at file level with its box following (visit 3, wall 20847, the group-learning writer); this writer patches the same element's copies.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_RETYPE",
+   "element_class": "IfcDoor",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G2 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, rvt-rs ELEM_TYPE_PARAM = the new type AND RvtIO TypeId = the new type, 0 other elements changed)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-RETYPE through the shipped writer (T2-T5 PASS, RED = the unedited file reads the old type)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "6a4ee479006e1098c5e65e012d0238af45b40c702525d1ff7fc91af050005dc1"
+    }
+   ],
+   "note": "Door retype to a type the file already has (no creation): the type id in the instance's records, read back by BOTH readers. Revit took a door retype written this way at file level (visit 3, door 20810).",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "element_class": "IfcColumn",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G3 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, rvt-rs: the id gone, count - 1, others unchanged; RvtIO: its ElemTable one row shorter)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-DELETE through the shipped writer (D2-D6 PASS, RED = the unedited file still holds the element)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "ada00598da7e1d9537327cfaa216182bfded8b396e6570c7c8b20e2169a85577"
+    }
+   ],
+   "note": "Delete = the element's row removed from Global/ElemTable, referrers left (as Revit opened it at file level, visit 3); refused when other elements are hosted by it. Columns only: other classes are not measured.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "engine": "rvt-vault",
+   "status": "untested",
+   "note": "The instrument's move is proven on columns and on walls that host nothing; other classes are not measured: listed, not written.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_RETYPE",
+   "engine": "rvt-vault",
+   "status": "untested",
+   "note": "The instrument's retype is proven on doors only; other classes are not measured: listed, not written.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "engine": "rvt-vault",
+   "status": "untested",
+   "note": "The instrument's delete is proven on columns only (a leaf element); other classes are not measured: listed, not written.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
    "status": "untested",
    "evidence": [],
    "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
