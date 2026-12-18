@@ -356,7 +356,7 @@
      "file_sha256": "e5070cae837ca46a8d1da55f0bdb617bfaef5bc44995e2a73d3b764af31835b3"
     }
    ],
-   "note": "Column move (the tuple writer: every placement copy of every record + the header box), planned in the instrument, written by RvtIO's public writer; reopened by rvt-rs and RvtIO on a Revit 2024 file. Revit itself took a column's Location from the body copies at file level (visit 3, older writer); whether its box follows with this writer is the one POC visit's question (decision 11: a formality).",
+   "note": "Column move (the tuple writer: every placement copy of every record + the header box), planned in the instrument, written by RvtIO's public writer; reopened by rvt-rs and RvtIO on a Revit 2024 file. Revit itself took a column's Location from the body copies at file level (visit 3, older writer); whether its box follows with this writer is not asked (decision 11 withdrew the visit).",
    "since": "2026-12-18"
   },
   {
