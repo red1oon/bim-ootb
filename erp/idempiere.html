@@ -54,9 +54,11 @@
   }
   /* Glass-bubble client logo (our "kernel within a kernel" mark) — NOT the trademarked iDempiere logo.
      The image carries its own light surface, so it fills the rounded chip edge-to-edge (no white box on the bar). */
-  #idmp-logo { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px;
+  #idmp-logo { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px;
     border-radius:6px; overflow:hidden; background:#eef0f2; box-shadow:0 0 0 1px rgba(255,255,255,0.25) inset; }
-  #idmp-logo img { width:100%; height:100%; object-fit:cover; display:block; }
+  /* W-THEME-LOGO: the logo keeps its proportions (an installation's wordmark is not cropped to a square); a wide one gets a margin inside the chip */
+  #idmp-logo img { height:100%; width:auto; max-width:220px; object-fit:contain; display:block; }
+  #idmp-logo.wide { padding:0 8px; } #idmp-logo.wide img { height:30px; }
   #idmp-title { font-size:15px; font-weight:600; letter-spacing:.2px; }
   #idmp-search {
     flex:1; max-width:360px; height:28px; border:none; border-radius:14px; padding:0 12px;
@@ -391,9 +393,10 @@
     background:#fff; border-radius:10px; width:384px; max-width:92vw; padding:26px 28px;
     box-shadow:0 14px 44px rgba(0,0,0,0.4); max-height:92vh; overflow:auto;
   }
-  .idmp-login-mark { width:52px; height:52px; border-radius:11px; overflow:hidden; background:#eef0f2;
+  .idmp-login-mark { min-width:52px; height:52px; width:max-content; border-radius:11px; overflow:hidden; background:#eef0f2;
     box-shadow:0 0 0 1px rgba(0,0,0,0.06) inset; display:flex; align-items:center; justify-content:center; margin:0 auto 10px; }
-  .idmp-login-mark img { width:100%; height:100%; object-fit:cover; display:block; }
+  .idmp-login-mark img { height:100%; width:auto; max-width:300px; object-fit:contain; display:block; }
+  .idmp-login-mark.wide { padding:0 12px; } .idmp-login-mark.wide img { height:42px; }
   .idmp-login-title { text-align:center; font-size:18px; font-weight:700; }
   .idmp-login-sub { text-align:center; font-size:11.5px; color:var(--idmp-muted); margin:5px 0 16px; }
   /* SYSTEM_ADMIN_LANE §6 — login info panel (version + credential hints + System Monitor link) */
@@ -490,7 +493,7 @@
 <!-- Login / Role·Client·Org selection (docs §3b) — folded from AD_User/AD_Role/AD_Org; SELECTION, not auth -->
 <div id="idmp-login" style="display:none">
   <div class="idmp-login-card">
-    <div class="idmp-login-mark"><img src="logo_glass.png?v=2" alt="" width="52" height="52"></div>
+    <div class="idmp-login-mark"><img src="theme/default/images/login-logo.png" alt=""></div>
     <div class="idmp-login-lang"><span data-i18n="login.language">Language</span><select id="idmp-login-lang" aria-label="Language"></select></div>
     <div class="idmp-login-title" data-i18n="login.title">Kernel-ERP — Sign In</div>
     <div class="idmp-login-sub" data-i18n-html="login.sub">Offline demo · identity &amp; context <b>selection</b> (no password) — folded from <b>ad_seed.db</b></div>
@@ -542,7 +545,7 @@
 
 <div id="idmp-header">
   <button id="idmp-burger" class="hbtns" title="Menu" data-i18n-title="hdr.menu">&#9776;</button>
-  <span id="idmp-logo"><img src="logo_glass.png?v=2" alt="" width="36" height="36"></span>
+  <span id="idmp-logo"><img src="theme/default/images/header-logo.png" alt=""></span>
   <span id="idmp-title">Kernel-ERP</span>
   <input id="idmp-search" type="search" placeholder="Search menu&hellip;" data-i18n-ph="hdr.search" autocomplete="off">
   <span class="spacer"></span>
@@ -1243,6 +1246,31 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (!seedParam) idbPut(window.ERP_SEED_KEY, buf);   // cache only the real seed, never a ?seed= override
     }
     window.__idmpDb = db;
+    // W-THEME-LOGO (erp/tests/witness_theme_logo.js; legacy ThemeManager.getSmallLogo/getLargeLogo, ThemeManager.java:56-71, ITheme.java:43-44): the header and
+    //   sign-in logos come from the theme images folder (theme/default/images/header-logo.png, login-logo.png) unless AD_SysConfig names one — ZK_LOGO_SMALL,
+    //   else WEBUI_LOGOURL (header), ZK_LOGO_LARGE (sign-in) — read at SYSTEM level like MSysConfig.getValue(Name, def) = (.., 0, 0). A key whose image does not
+    //   load (legacy data carries WEBUI_LOGOURL=/images/AD10030.png, the stock logo the twin does not ship) falls back to the theme default. ZK_THEME not ported.
+    window.IdmpTheme = window.IdmpTheme || (function () {
+      var PREFIX = 'theme/', THEME = 'default', SMALL_DEF = PREFIX + THEME + '/images/header-logo.png', LARGE_DEF = PREFIX + THEME + '/images/login-logo.png';
+      function sys0(d, name) { try { var r = d.exec("SELECT value FROM ad_sysconfig WHERE name=? AND ad_client_id=0 AND ad_org_id=0 AND isactive='Y'", [name]); var v = r.length && r[0].values.length ? r[0].values[0][0] : null; return (v == null || String(v).trim() === '') ? null : String(v).trim(); } catch (e) { return null; } }   // no table yet (the public seed) = no key
+      function url(v) { return v.charAt(0) === '/' ? v.slice(1) : v; }   // a legacy context path (/images/x.png) resolves inside this app's folder
+      function small(d) { var a = sys0(d, 'ZK_LOGO_SMALL'); if (a) return { url: url(a), src: 'sysconfig:ZK_LOGO_SMALL' }; var b = sys0(d, 'WEBUI_LOGOURL'); if (b) return { url: url(b), src: 'sysconfig:WEBUI_LOGOURL' }; return { url: SMALL_DEF, src: 'theme' }; }
+      function large(d) { var a = sys0(d, 'ZK_LOGO_LARGE'); return a ? { url: url(a), src: 'sysconfig:ZK_LOGO_LARGE' } : { url: LARGE_DEF, src: 'theme' }; }
+      function put(img, box, pick, def, which) {
+        if (!img) return;
+        img.onload = function () { if (box) box.classList.toggle('wide', img.naturalWidth > img.naturalHeight * 1.3); };
+        img.onerror = function () { if (img.getAttribute('src') !== def) { console.log('§THEME_LOGO_FALLBACK ' + which + ' url=' + pick.url + ' (' + pick.src + ') did not load -> ' + def); img.onerror = null; img.setAttribute('src', def); } };
+        img.setAttribute('src', pick.url);
+      }
+      function apply(d) {
+        d = d || window.__idmpDb; var s = small(d), l = large(d), t = document.getElementById('idmp-title');
+        put(document.querySelector('#idmp-logo img'), document.getElementById('idmp-logo'), s, SMALL_DEF, 'small');
+        put(document.querySelector('.idmp-login-mark img'), document.querySelector('.idmp-login-mark'), l, LARGE_DEF, 'large');
+        if (t) t.style.display = s.src === 'theme' ? '' : 'none';   // an installation's own logo stands alone, as the legacy header shows it
+        console.log('§THEME_LOGO small=' + s.url + ' (' + s.src + ') large=' + l.url + ' (' + l.src + ')');
+      }
+      return { apply: apply, smallLogo: small, largeLogo: large };
+    })();
     // FS-15 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2m) — the ad_seed.db SELF-HEAL patch: patches/<seedFile>.sql
     //   (viewer/scene.js A._applyPendingPatch convention: same directory as the db, applied on EVERY load — cache hit or
     //   fresh — idempotent statements only, best-effort: a 404 or a failing statement never blocks the boot). Statements run
@@ -1341,6 +1369,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var cl = SES.listClients(db).filter(function (c) { return String(c.id) === clientParam || (c.name || '').toLowerCase().indexOf(String(clientParam).toLowerCase()) >= 0; })[0];
       if (cl) { _loginClient = cl; console.log('§IDEMPIERE login-client-preselect ' + cl.name + '(' + cl.id + ')'); }
     }
+    try { if (window.IdmpTheme) window.IdmpTheme.apply(db); } catch (e) { console.log('§THEME_LOGO err=' + e.message); }   // W-THEME-LOGO: once, after the patches/overlays (they may carry the keys), before any sign-in screen
     var _loginFallback = function () { if (_loginClient) { $('idmp-login').style.display = 'flex'; loginStep1(); _syncPillStage(); } else showLogin('user'); };
     if (loginParam && _tryAutoLogin(loginParam)) { /* auto-login bypasses the picker */ }
     else if (_isDeepLink() && window.__crud && typeof window.__crud.withSidecar === 'function' && typeof window.__crud.deviceLogin === 'function') {
