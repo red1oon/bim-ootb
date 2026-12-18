@@ -345,6 +345,7 @@
                  afterNew: [function (trx, r) { return r.result != null ? saveRequestUpdate(trx, r, 'new-with-result (MRequest.afterSave :826-832)') : null; }] },
     r_requestupdate: { before: function (trx, r) { if (r.confidentialtypeentry == null) r.confidentialtypeentry = 'A'; return null; } },        // MRequestUpdate.beforeSave :122-127
     m_product: {
+      before: productBefore,                                                                // MProduct.beforeSave (partial port, §CP-MRESOURCE: the IsStocked reset; NP-4 names the rest)
       afterDelete: [function (trx, r) { return deleteTree(trx, 'm_product', r, 'PR'); }],   // MProduct.afterDelete :956-962
       afterNew: [   // MProduct.afterSave :866-905: accounting + tree for a new product, update_Tree, then MCost.create (new, or category changed)
         function (trx, r) { insertAccounting(trx, 'm_product', r, 'm_product_acct', 'm_product_category_acct', { m_product_category_id: r.m_product_category_id }); },
@@ -365,6 +366,9 @@
     ad_user: { init: { isfullbpaccess: 'Y', notificationtype: 'X' }, before: userBefore },                                                                                                                // MUser.setInitialDefaults :372-375 (NOTIFICATIONTYPE_None)
     m_product_po: { init: { iscurrentvendor: 'Y' } },                                                                                                                                 // MProductPO.setInitialDefaults :89-91
     m_pricelist: { init: { enforcepricelimit: 'N', isdefault: 'N', issopricelist: 'N', istaxincluded: 'N', priceprecision: 2 } },                                                   // MPriceList.setInitialDefaults :243-249
+    // MResource / MResourceType save hooks (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-MRESOURCE): a resource makes its own Resource product - W-MRESOURCE
+    s_resource: { before: resourceBefore, afterNew: [resourceAfterSave], afterChange: [resourceAfterSave], beforeDelete: resourceBeforeDelete },   // MResource.beforeSave :206-226 / afterSave :228-239 / beforeDelete :241-253
+    s_resourcetype: { before: resourceTypeBefore, afterChange: [resourceTypeAfterChange] },                                                    // MResourceType.beforeSave :128-146 / afterSave :148-170 (not new)
   };
 
 
@@ -535,6 +539,88 @@
     return '@AD_Window_ID@ #' + (n.window || 0) + ' -  @AD_Process_ID@ #' + (n.process || 0) + ' -  @AD_Form_ID@ #' + (n.form || 0) + ' -  @AD_Workflow_ID@ #0 -  @DocAction@ #' + (n.docaction || 0) + ' -  @AD_InfoWindow_ID@ #' + (n.info || 0);
   }
 
+  // MProduct.beforeSave - PORTED: "Reset IsStocked to false if not Item product type". NOT PORTED (logged NP-4 when its trigger fires, never silent):
+  //   verifyStorage/removeStorageRecords/verifyBOM on deactivate / un-stock / Item->non-Item, the SaveUomError refusal on a UOM change with inventory or cost,
+  //   and the M_AttributeSetInstance reset/delete on an attribute-set change.
+  function productBefore(trx, r, isNew, old) {
+    if (!isNew && old && ((changed(old, r, 'isactive') && r.isactive === 'N') || (changed(old, r, 'isstocked') && r.isstocked === 'N') || (changed(old, r, 'producttype') && old.producttype === 'I')))
+      trx.say('§MASTER-NOT-PORTED NP-4 MProduct.beforeSave verifyStorage/removeStorageRecords/verifyBOM product=' + r.m_product_id);
+    if (!isNew && old && changed(old, r, 'c_uom_id')) trx.say('§MASTER-NOT-PORTED NP-4 MProduct.beforeSave SaveUomError (hasInventoryOrCost) product=' + r.m_product_id);
+    if (!isNew && old && (changed(old, r, 'm_attributeset_id') || changed(old, r, 'm_attributesetinstance_id'))) trx.say('§MASTER-NOT-PORTED NP-4 MProduct.beforeSave ASI reset/delete product=' + r.m_product_id);
+    if (r.producttype != null && r.producttype !== 'I') r.isstocked = 'N';   // an omitted ProductType becomes the DB DEFAULT 'I' at the insert (legacy has it set by then)
+    return null;
+  }
+  // ── MResource / MResourceType (§CP-MRESOURCE) ──
+  // MProduct.setResource(MResource) :548-583 / setResource(MResourceType) :591-616: the changes that make the product follow its resource / type (empty = unchanged)
+  function productFromResource(p, res) {
+    var ch = {};
+    if (p.producttype !== 'R') ch.producttype = 'R';
+    if (res.s_resource_id != null && !same(res.s_resource_id, p.s_resource_id)) ch.s_resource_id = res.s_resource_id;                    // a new resource has no id yet in beforeSave (0 == 0: no change)
+    if ((res.isactive || 'Y') !== (p.isactive || 'Y')) ch.isactive = res.isactive || 'Y';
+    if (!same(res.value, p.value)) ch.value = res.value;
+    if (!same(res.name, p.name)) ch.name = res.name;
+    if ((res.description == null && p.description != null) || (res.description != null && res.description !== p.description)) ch.description = res.description == null ? null : res.description;
+    return ch;
+  }
+  function productFromResourceType(p, rt) {
+    var ch = {};
+    if (p.producttype !== 'R') ch.producttype = 'R';
+    if (Number(rt.c_uom_id || 0) !== Number(p.c_uom_id || 0)) ch.c_uom_id = rt.c_uom_id;
+    if (Number(rt.m_product_category_id || 0) !== Number(p.m_product_category_id || 0)) ch.m_product_category_id = rt.m_product_category_id;
+    if (Number(rt.c_taxcategory_id || 0) !== Number(p.c_taxcategory_id || 0)) ch.c_taxcategory_id = rt.c_taxcategory_id;
+    return ch;
+  }
+  function resourceProduct(trx, resId) { return resId == null ? null : trx.find('m_product', { s_resource_id: resId }, ['m_product_id'])[0] || null; }   // MProduct.forS_Resource_ID :173-203
+  // MResource.beforeSave :206-226 - a new resource: Value from Name when empty, then `new MProduct(this, getResourceType()).saveEx()` (its own hooks run: accounting, tree, M_Cost)
+  function resourceBefore(trx, r, isNew) {
+    if (isNew) {
+      if (r.value == null || String(r.value).length === 0) r.value = r.name;
+      var rt = trx.get('s_resourcetype', r.s_resourcetype_id) || {};
+      var f = { ad_client_id: r.ad_client_id, ad_org_id: r.ad_org_id, producttype: 'R' };                                                   // MProduct(MResource, MResourceType) :301-307
+      Object.assign(f, productFromResource({ producttype: 'R', isactive: 'Y' }, r), productFromResourceType({ producttype: 'R' }, rt));
+      var po = ML.newRecord(trx, 'm_product', f);
+      if (!po.save()) return po.error || 'SaveError m_product';                                                                            // saveEx throws -> the resource is not saved
+      (trx._resourceProducts = trx._resourceProducts || []).push(po.id());                                                                  // MResource.m_product (the cache afterSave reads)
+    }
+    if (r.ismanufacturingresource === 'Y' && r.manufacturingresourcetype === 'PT' && !(Number(r.planninghorizon || 0) > 0)) return '@PlanningHorizon@ <= @0@ !';   // :220-224
+    return null;
+  }
+  // MResource.afterSave :228-239 - getProduct() (the one beforeSave made, else forS_Resource_ID); setResource(this) and save when it changed
+  function resourceAfterSave(trx, r) {
+    var p = null, mine = trx._resourceProducts || [];
+    for (var i = 0; i < mine.length && !p; i++) { var c = trx.get('m_product', mine[i]); if (c && (c.s_resource_id == null || Number(c.s_resource_id) === 0) && same(c.value, r.value)) { p = c; mine.splice(i, 1); } }
+    if (!p) p = resourceProduct(trx, r.s_resource_id);
+    if (!p) return null;
+    var ch = productFromResource(p, r);
+    if (Object.keys(ch).length) { var sv = ML.save(trx, 'm_product', p, ch); if (!sv.ok) return sv.error || 'SaveError m_product'; }
+    return null;
+  }
+  // MResource.beforeDelete :241-253 - the product goes with it (reference removed first, MProduct.beforeDelete refuses a linked resource product)
+  function resourceBeforeDelete(trx, r) {
+    var p = resourceProduct(trx, r.s_resource_id);
+    if (p) { var d = ML.remove(trx, 'm_product', Object.assign({}, p, { s_resource_id: 0 })); if (d && d.ok === false) return d.error || 'DeleteError m_product'; }
+    return null;
+  }
+  // MResourceType.beforeSave :128-146
+  function resourceTypeBefore(trx, r) {
+    if (r.istimeslot === 'Y') {
+      if (r.timeslotstart == null) return 'FillMandatory TimeSlotStart';                                                                   // FillMandatoryException(COLUMNNAME_TimeSlotStart)
+      if (r.timeslotend == null) return 'FillMandatory TimeSlotEnd';
+      if (String(r.timeslotstart) >= String(r.timeslotend)) return '@TimeSlotStart@ > @TimeSlotEnd@';
+    }
+    return null;
+  }
+  // MResourceType.afterSave :148-170 (not new): every product of its resources follows the type
+  function resourceTypeAfterChange(trx, rt) {
+    var res = trx.find('s_resource', { s_resourcetype_id: rt.s_resourcetype_id }, ['s_resource_id']);
+    for (var i = 0; i < res.length; i++) {
+      trx.find('m_product', { s_resource_id: res[i].s_resource_id }, ['m_product_id']).forEach(function (p) {
+        var ch = productFromResourceType(p, rt); if (Object.keys(ch).length) ML.saveEx(trx, 'm_product', p, ch);
+      });
+    }
+    return null;
+  }
+
   function install(registry) {
     Object.keys(registry).forEach(function (table) {
       var spec = registry[table], impl = {};
@@ -545,6 +631,7 @@
         for (var i = 0; i < steps.length; i++) { var e = steps[i](trx, row, old); if (typeof e === 'string') return e; }
         return null;
       };
+      if (spec.beforeDelete) impl.beforeDelete = function (trx, row) { return spec.beforeDelete(trx, row) || null; };   // PO.delete -> beforeDelete (model_layer _remove :539)
       if (spec.afterDelete) impl.afterDelete = function (trx, row) {
         for (var j = 0; j < spec.afterDelete.length; j++) { var e = spec.afterDelete[j](trx, row); if (typeof e === 'string') return e; }
         return null;
