@@ -173,5 +173,34 @@
       ' release_read=' + j.release_read + ' secs=' + secs.toFixed(1) + ' cloud=' + !!m.single_user_cloud_model + ' workshared=' + !!m.workshared + ' sha256=' + String(j.source_sha256 || '').slice(0, 12) + (j.asked ? '' : ' VACUOUS — no ElementId in the IFC'));
     return { ok: true, ifc: inj.text, meta: m, byTag: pk.byTag, sha256: j.source_sha256 || null, asked: j.asked, via: 'helper', secs: secs, diag: j.diag };
   }
-  return { PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
+  // ── LargeRVT §4b R2 "convert once" (Witness: W-RVT-CACHE): the reader's OUTPUT kept by the file's SHA-256 in ONE store both apps share.
+  // cached(file, opts) → { ok, ifc, meta, byTag, sha256, via:'cache'|…, secs, hit } ; opts = { url (instrument, or null), onText, convert: () => r }
+  // convert() is the caller's own conversion (tab or instrument); on a miss its result is kept (IFC ≤ 400 MB). A hit never runs the reader.
+  var CDB = 'bimootb_rvt_convert_v1', CST = 'out', KEEP_MAX = 400 * 1048576;
+  function cdb() { return new Promise(function (res, rej) { var q = indexedDB.open(CDB, 1); q.onupgradeneeded = function () { q.result.createObjectStore(CST); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }
+  function cget(k) { return cdb().then(function (d) { return new Promise(function (res) { var q = d.transaction(CST).objectStore(CST).get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }).catch(function () { return null; }); }
+  function cput(k, v) { return cdb().then(function (d) { return new Promise(function (res) { var t = d.transaction(CST, 'readwrite'); t.objectStore(CST).put(v, k); t.oncomplete = function () { res(true); }; t.onerror = function () { res(false); }; }); }).catch(function () { return false; }); }
+  function hexOf(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  async function shaOf(file, url) {
+    if (url) { var r = await fetch(url + '/v1/identity', { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }); if (r.ok) return (await r.json()).source_sha256; return null; }
+    return hexOf(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+  }
+  async function cached(file, opts) {
+    opts = opts || {}; var now = function () { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }, t0 = now();
+    if (opts.onText) opts.onText('Revit file (' + Math.round(file.size / 1048576) + ' MB): checking whether it was opened before…');
+    var sha = opts.sha || null; if (!sha) { try { sha = await shaOf(file, opts.url); } catch (e) { sha = null; } }
+    var hashSecs = (now() - t0) / 1000, hit = sha ? await cget(sha) : null;
+    if (hit && hit.ifc) {
+      console.log('§RVT_CACHE hit sha=' + sha.slice(0, 12) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' ifc_bytes=' + hit.ifc.length + ' (the reader is not run)');
+      return { ok: true, ifc: hit.ifc, meta: hit.meta, byTag: hit.byTag || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000, hit: true };
+    }
+    var r = await opts.convert();
+    if (!r || !r.ok) return r;
+    r.sha256 = r.sha256 || sha;
+    if (!sha) console.log('§RVT_CACHE skip reason=no_sha');
+    else if (r.ifc.length > KEEP_MAX) console.log('§RVT_CACHE skip reason=too_large ifc_bytes=' + r.ifc.length + ' max=' + KEEP_MAX);
+    else { var ok = await cput(sha, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
+    r.hit = false; return r;
+  }
+  return { cached: cached, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
 });

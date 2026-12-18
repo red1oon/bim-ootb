@@ -7,6 +7,7 @@
 //          POST /v1/convert  -> body = the .rvt bytes the user picked in the page; answer = IFC4 text (the reader's `rvt-ifc` build, scaffold mode)
 //          POST /v1/convert-twin -> bim-compiler prompts/RVT_LANE.md §RVT-BIG-TWIN (src/twin.rs): the same IFC + the file's identity, its
 //                               SHA-256 and the saved Mark / Comments of its ElementIds, so the page's SQLite twin is whole at any size
+//          POST /v1/identity -> LargeRVT §4b: the bytes' SHA-256 + the file identity (no conversion)
 //          GET  /v1/progress -> §RVT-PROGRESS (src/progress.rs): the running job's phase, the reader's stage, bytes received, seconds
 //          POST /v1/apply    -> §RVT-ROUNDTRIP-TOUR T-G5 (src/apply.rs): change file + the .rvt bytes -> RvtIO writes the set_param ops into a copy
 //                               (RvtIO bundled in rvtio/ beside it, or --rvtio <exe>, or the traced --rvtio-nonet <wrapper>) -> result + bytes
@@ -141,6 +142,20 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
                     respond(&mut s, "422 Unprocessable Entity", ok_origin, "text/plain", "", e.as_bytes())
                 }
             }
+        }
+        ("POST", "/v1/identity") => {   // LargeRVT §4b (R2): the file's SHA-256 + identity, so the page can find its converted copy without converting
+            if len == 0 || len > MAX_BODY { return respond(&mut s, "413 Payload Too Large", ok_origin, "text/plain", "", b"body missing or over 4 GiB"); }
+            let _one = busy.lock().unwrap_or_else(|p| p.into_inner());
+            let t0 = Instant::now();
+            progress::begin("identity", len);
+            let Some(bytes) = progress::read_body(&mut r, len) else { progress::end(); return; };
+            progress::phase("hashing");
+            let sha = apply::hex(&bytes);
+            let md = rvt::metadata::read_metadata_from(std::io::Cursor::new(&bytes[..])).ok();
+            let j = serde_json::json!({ "source_sha256": sha, "meta": md.map(|m| serde_json::json!({ "revit": m.revit_version, "document_guid": m.document_guid, "document_increments": m.document_increments, "workshared": m.workshared, "single_user_cloud_model": m.single_user_cloud_model })) });
+            println!("§VAULT_IDENTITY bytes={len} secs={:.1} sha256={}", t0.elapsed().as_secs_f64(), &sha[..12]);
+            progress::end();
+            respond(&mut s, "200 OK", ok_origin, "application/json", "", j.to_string().as_bytes())
         }
         ("POST", "/v1/apply") => {
             if len < 4 || len > MAX_BODY {
