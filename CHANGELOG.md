@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.3](https://github.com/red1oon/bim-ootb/compare/v1.99.2...v1.99.3) (2026-12-18)
+
+
+### 🐛 Fixes
+
+* **find→erp:** civil disciplines price by CIVIL_RATES, not the building proxy rate (W-CIVIL-FIND-ERP 9 FAIL → PASS) ([#4068](https://github.com/red1oon/bim-ootb/issues/4068)) ([a1b440f](https://github.com/red1oon/bim-ootb/commit/a1b440fa1bcf7da7b8f089181eda852bf20b55e3))
+
 ## [1.99.2](https://github.com/red1oon/bim-ootb/compare/v1.99.1...v1.99.2) (2026-12-14)
 
 
