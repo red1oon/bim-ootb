@@ -285,7 +285,7 @@
   "erp/processes/RecurringRun.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js","erp/model_layer.js","erp/model_trade.js"],"uses":["erp/processes/Recurring.js"],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
   "erp/processes/ReplenishReportProduction.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/erp_engine.js","erp/model_asi.js","erp/model_ctor.js","erp/model_layer.js","erp/model_order.js","erp/model_trade.js"],"notDeps":[],"owner":"prompts/ERP_FRIENDLY_OPS_LENS.md"},
   "erp/processes/RoleAccessUpdate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_master.js"],"notDeps":[],"owner":"prompts/MIGRATE_INSTALL_TENANT.md"},
-  "erp/processes/RollUpCosts.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":[],"notDeps":[],"owner":"bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-ROLLUP"},
+  "erp/processes/RollUpCosts.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
   "erp/processes/SalesOrderRateInquiryProcess.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_trade.js"],"notDeps":[],"owner":""},
   "erp/processes/YearCreatePeriods.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_trade.js"],"notDeps":[],"owner":""},
   "erp/processes/support_docgen.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_process.js"],"uses":["erp/model_ctor.js","erp/model_invoice.js","erp/model_layer.js","erp/model_order.js","erp/model_trade.js"],"notDeps":[],"owner":""},
