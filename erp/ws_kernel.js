@@ -51,6 +51,7 @@ function build(db) {
   if (!A.Env.hasEdge()) A.Env.setEdge({ nowMs: () => H.nowMs(), uuid: () => H.uuid(), perfMs: () => H.perfMs() });
   ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(function (m) { require('./callouts/' + m + '.js'); });
   require('./db_export_safe.js').registerCoreUdfs(db, A);   // §EXPORTSAFE: re-bound after every db.export()
+  A.bind(function (sql, params) { return q(sql, params); });   // §CP-WSKERNEL-PRICING (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md): the pricing runtime reads this kernel's DB, as the page binds it (crud_overlay.js:444); unbound, MOrder.explodeBOM -> setPrice crashed headless - W-WSK-PRICING
   const ML = require('./model_layer.js');
   H.processes();   // node: every port in processes/; a browser page: the ones its shell loaded
   ['model_trade', 'model_ctor', 'model_cost', 'model_match', 'model_order', 'model_invoice', 'model_post', 'model_master', 'model_bankstatement', 'model_requisition', 'model_banktransfer', 'model_depositbatch', 'model_inoutconfirm', 'model_project'].forEach(function (m) { require('./' + m + '.js'); });
