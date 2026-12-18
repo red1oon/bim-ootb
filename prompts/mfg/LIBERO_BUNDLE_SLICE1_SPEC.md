@@ -75,3 +75,14 @@ Measured after: 1 Parent Product row, 2 component lines (7070.71 kg, 100 bags), 
 copied the raw values, so a product BOM line saved without QtyBatch made the order fail (`PP_Order_BOMLine.QtyBatch` is NOT NULL). **Measured on the pilot** (Libero bundle 411,
 BOM 50004 line 50011 nulled, makedoc rolled back, restored): the order saves with qtybatch / assay / forecast "0.0"; ASI 0 on both lines (the 2008 seed holds null: a declared
 source-vs-seed delta, LG9). Witness: W-LIBERO-BUNDLE **L3n** (fails on main with the NOT NULL error, passes with the fix); L3 declares the measured ASI delta.
+
+## FIX 2026-12-19 — the WHOLE legacy Libero menu, not a hand list (twin L&F defect, found by the Civil Works sequel recorder, bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §13)
+**Measured:** legacy iDempiere 13 with Libero installed (pilot, bundle 411) shows **88** menu rows under Manufacturing Management (53014 and its subtree in tree 10: 18 folders, 70
+leaves), **all active**; the reference DB holds the same 88 (EE01, shipped inactive). The twin seed holds 0 of them (the tree nodes are all there: 88/88), and the bundle staged a
+HAND LIST of 7 (53014 > 53052 > 53053 > 53055, 53074 > 53082, 53059). So 81 legacy entries were missing — among them Manufacturing Resource (53018 → window 53004), Manufacturing
+Workflows (53020 → 53005) and Product Planning Data (53032 → 53007), the windows the sequel shows.
+**Fix:** `MENU` = the 88 rows extracted from the reference DB (`erp/tools/extract_libero_menu.js`, the twin's 25 AD_Menu columns, ordered by id), staged active at START (as before).
+Named, not faked: a leaf whose target the slim seed lacks is NOT staged and is printed at start as `§LIBERO-MENU-SKIPPED` — measured 10: 9 Workflow leaves (AD_Workflow 50000-50010,
+the Manufacturing setup guides) and window 53012. 78 staged. The hand list is deleted (−7 rows, +the generated block).
+**Witness W-LIBERO-BUNDLE L1m:** after START every extracted row whose target exists is active and reachable (each leaf's folder chain active up to 53014); the three film windows open
+their window id; count = 78 of the 88 legacy rows, 10 skipped by name. Break `LIBERO_BREAK=handmenu` (the 7-row list) → L1m FAIL.

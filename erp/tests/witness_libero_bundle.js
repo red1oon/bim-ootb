@@ -4,7 +4,7 @@
 // ⚠ DO NOT REMOVE — W-LIBERO-BUNDLE (spec prompts/mfg/LIBERO_BUNDLE_SLICE1_SPEC.md). READ THE LOG after every run: verdict = §LIBERO-VERDICT; the exit code alone is not evidence.
 // THE ISSUE it proves/disproves: the Libero Manufacturing layer as a LAZY bundle (a) contributes no CODE while STARTING (only its 2Pack menu rows, so the trigger is reachable), (b) wakes on its first consumer, (c) when active makes ModelLayer.save of a pp_order write the child rows the Java
 //   writes (pp_order_bom, pp_order_bomline, pp_mrp) through Trx, (d) when stopped leaves the base byte-identical with the data kept.  Oracle: the Libero Java (cites in libero_pporder.mjs) + the 2008 seed rows WHERE they agree;
-//   every divergence between source and seed is printed as §LIBERO-SEED-DELTA and must be one of the declared three. Breaks (MUST exit 1): LIBERO_BREAK=uom|bomuse|eager|nostop|mrpfinish|mrpdelete|cycles|explodetwice
+//   every divergence between source and seed is printed as §LIBERO-SEED-DELTA and must be one of the declared three. Breaks (MUST exit 1): LIBERO_BREAK=handmenu|uom|bomuse|eager|nostop|mrpfinish|mrpdelete|cycles|explodetwice
 'use strict';
 var fs = require('fs'), path = require('path');
 if (!global.window) global.window = {};
@@ -71,6 +71,7 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   check('L0b base carries no EE01 menu rows (upstream ships them disabled) and no pp_order hooks', base.menu === 0 && !ML.MODEL.pp_order && !(MV.REGISTRY.pp_order && MV.REGISTRY.pp_order.AFTER_NEW), { menu: base.menu });
 
   // L1 install + START lazily
+  if (BREAK === 'handmenu') { var M0 = (await import(URL)).manifest; M0.dictionary[0].rows = M0.dictionary[0].rows.filter(function (r) { return [53014, 53052, 53053, 53055, 53074, 53082, 53059].indexOf(Number(r.ad_menu_id)) >= 0; }); }   // the old 7-row hand list
   mute(); await reg.installBundle(URL); var st = await reg.startBundle('org.idempiere.mfg'); if (BREAK === 'eager') await reg.need({ activateId: 'org.idempiere.mfg' }); unmute();
   var d1 = dump(), g1 = reg.get('org.idempiere.mfg');
   _log('§LIBERO-L1 after START: state=' + g1.state + ' policy=' + g1.activation + ' hash=' + d1.h + ' (baseline ' + base.h + ') hasPending(window 53009)=' + reg.hasPending({ window: 53009 }) + ' hasPending(table pp_order)=' + reg.hasPending({ table: 'pp_order' }));
@@ -78,6 +79,21 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   var act1 = {}; q("SELECT ad_menu_id AS id FROM ad_menu WHERE isactive='Y' AND ad_menu_id IN (53014,53052,53053,53055,53074,53082)").forEach(function (r) { act1[r.id] = 1; });
   _log('§LIBERO-L1b STARTING: code registries identical to baseline=' + codeSame + ' | menu rows staged at START (2Pack part)=' + dj.menu.length + ' so the lazy window trigger is reachable before any code ran');
   check('L1 started LAZY: STARTING, NO code contributed (models/validators/doc classes == baseline), the 6 menu rows staged (the trigger is reachable), pending on window 53009 and table pp_order', g1.state === 'STARTING' && codeSame && dj.menu.length === 6 && Object.keys(act1).length === 6 && reg.hasPending({ window: 53009 }) && reg.hasPending({ table: 'PP_Order' }) && (BREAK !== 'eager'), { state: g1.state, codeSame: codeSame, menu: dj.menu.length });
+
+  // L1m (FIX 2026-12-19, SLICE1 spec "the WHOLE legacy Libero menu"): legacy with Libero shows the 88 rows of Manufacturing Management (53014 + subtree, tree 10), all active (pilot,
+  //   measured). Judged from the SEED's own tree (independent of the bundle's list): every subtree row is active after START except the leaves the bundle names as skipped (their
+  //   target absent from the seed), and every active leaf reaches 53014 through active folders; the sequel's three windows open their window.
+  var sub = [53014], seen = { 53014: 1 }; for (var si = 0; si < sub.length; si++) q('SELECT node_id AS n FROM ad_treenodemm WHERE ad_tree_id=10 AND parent_id=?', [sub[si]]).forEach(function (r) { if (!seen[r.n]) { seen[r.n] = 1; sub.push(Number(r.n)); } });
+  var SKIPM = ((await import(URL)).MENU_SKIPPED || []).map(function (x) { return Number(x.ad_menu_id); });
+  var actM = {}; q("SELECT ad_menu_id AS id, issummary AS s, action AS a, ad_window_id AS w FROM ad_menu WHERE isactive='Y' AND ad_menu_id IN (" + sub.join(',') + ')').forEach(function (r) { actM[r.id] = r; });
+  var parM = {}; q('SELECT node_id AS n, parent_id AS p FROM ad_treenodemm WHERE ad_tree_id=10 AND node_id IN (' + sub.join(',') + ')').forEach(function (r) { parM[r.n] = Number(r.p); });
+  var unreach = Object.keys(actM).filter(function (id) { var c = Number(id), g = 0; while (c !== 53014 && g++ < 12) { c = parM[c]; if (!actM[c]) return true; } return c !== 53014; });
+  var missing = sub.filter(function (id) { return !actM[id] && SKIPM.indexOf(id) < 0; });
+  var skipOk = SKIPM.every(function (id) { return sub.indexOf(id) >= 0 && !actM[id]; });
+  var films = [[53018, 53004], [53020, 53005], [53032, 53007]].map(function (x) { return x[0] + '->' + (actM[x[0]] && actM[x[0]].a === 'W' && Number(actM[x[0]].w) === x[1] ? x[1] : 'absent'); });
+  _log('§LIBERO-L1m subtree=' + sub.length + ' active=' + Object.keys(actM).length + ' skipped(named)=' + SKIPM.length + ' missing=' + JSON.stringify(missing.slice(0, 12)) + ' unreachable=' + JSON.stringify(unreach) + ' films=' + films.join(','));
+  check('L1m the WHOLE legacy Libero menu is staged at START: 88 subtree rows = 78 active + 10 named skips, every active leaf reachable, Manufacturing Resource / Workflows / Product Planning Data open their windows',
+    sub.length === 88 && Object.keys(actM).length === 78 && SKIPM.length === 10 && skipOk && !missing.length && !unreach.length && films.every(function (f) { return !/absent/.test(f); }), { sub: sub.length, act: Object.keys(actM).length, missing: missing.length, unreach: unreach });
 
   // L2 DEMAND: the window opens
   mute(); var act = await reg.need({ window: 53009 }); unmute();
