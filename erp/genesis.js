@@ -113,6 +113,7 @@
     // ── G1 IDENTITY ─────────────────────────────────────────────────────────────────────────────────────────
     var clientId = id.next(), orgId = id.next();
     var roleAdminId = id.next(), roleUserId = id.next(), userId = id.next();
+    var adminUserOp = null;
     var locOrgId = id.next();                                                 // FS-12: MSetup.java:1286-1292 org location
     group('G1 identity', [
       create('ad_client', { ad_client_id: clientId, name: clientName, value: clientName }),
@@ -124,7 +125,7 @@
       // (§CRUD-GATE … reason=wrong-accesslevel on M_PriceList update, measured).
       create('ad_role', { ad_role_id: roleAdminId, ad_client_id: clientId, name: clientName + ' Admin', userlevel: ' CO' }),
       create('ad_role', { ad_role_id: roleUserId, ad_client_id: clientId, name: clientName + ' User', userlevel: '  O' }),
-      create('ad_user', { ad_user_id: userId, ad_client_id: clientId, name: adminUser }),
+      adminUserOp = create('ad_user', { ad_user_id: userId, ad_client_id: clientId, name: adminUser }),   // c_bpartner_id set by G8 (MSetup.java:1410 UPDATE AD_User SET C_BPartner_ID)
       create('ad_user_roles', { ad_user_id: userId, ad_role_id: roleAdminId, ad_client_id: clientId }),
       // FS-12: MSetup.java:1286-1292 — an MLocation(country, region, city) and UPDATE AD_OrgInfo SET C_Location_ID (Tax.get's bill-from).
       // The row's table is AD_OrgInfo (MOrgInfo); it was emitted as 'ad_org_info', which no resident schema carries, so
@@ -410,12 +411,27 @@
       ad_tree_salesregion_id: treeIds.SR, ad_tree_product_id: treeIds.PR, ad_tree_campaign_id: treeIds.MC, ad_tree_activity_id: treeIds.AY,
       c_acctschema1_id: asId, c_calendar_id: calId, c_bpartnercashtrx_id: bpId, m_productfreight_id: prodId }));
     group('G7 client info + trees', g7);
+    // ── G8 SALES REP for the client admin (bim-compiler prompts/MIGRATE_INSTALL_TENANT.md §SALESREP-SPEC — Witness: W-GENESIS-SALESREP) ──
+    //   MSetup.java:1388-1413: MBPartner(AD_Org 0, Value=Name=AD_User_Name, setBPGroup(bpg), IsEmployee, IsSalesRep) + MLocation(country, region, city) + MBPartnerLocation(bp),
+    //   then UPDATE AD_User SET C_BPartner_ID. MBPartner.afterSave :989-990 insert_Accounting C_BP_Customer_Acct / C_BP_Vendor_Acct (from the group; poFill copies the schema
+    //   default's Account columns, as for the Standard partner). Without it the admin is no Sales Rep: AD_Reference 286 (R_Request / C_Order SalesRep) offers nobody and a Request
+    //   cannot be saved (SalesRep_ID NOT NULL in legacy). Ids are taken AFTER G7's, so no earlier id moves.
+    var bpSrId = id.next(), locSrId = id.next(), bpLocSrId = id.next();
+    group('G8 sales rep (admin)', [
+      create('c_bpartner', { c_bpartner_id: bpSrId, ad_client_id: clientId, ad_org_id: 0, c_bp_group_id: bpGroupId, value: adminUser, name: adminUser, isemployee: 'Y', issalesrep: 'Y', issummary: 'N' }),
+      create('c_location', { c_location_id: locSrId, ad_client_id: clientId, c_country_id: countryId, c_region_id: regionId, city: city }),
+      create('c_bpartner_location', { c_bpartner_location_id: bpLocSrId, c_bpartner_id: bpSrId, c_location_id: locSrId, ad_client_id: clientId,
+        name: '.', isbillto: 'Y', isshipto: 'Y', ispayfrom: 'Y', isremitto: 'Y' }),
+      create('c_bp_customer_acct', { c_bpartner_id: bpSrId, c_acctschema_id: asId, ad_client_id: clientId, c_receivable_acct: vcByColumn['c_receivable_acct'] }),
+      create('c_bp_vendor_acct', { c_bpartner_id: bpSrId, c_acctschema_id: asId, ad_client_id: clientId })
+    ]);
+    adminUserOp.row.c_bpartner_id = bpSrId;
     sealGroups();
 
     return {
       input: { clientName: clientName, currencyId: ccyId, currencyPrecision: ccyPrec, currencyIso: ccyIso, adminUser: adminUser, dateAcct: dateAcct, countryId: countryId },
       groups: groups, tip: parent, trees: treeIds,
-      refs: { clientId: clientId, orgId: orgId, roleAdminId: roleAdminId, userId: userId,
+      refs: { clientId: clientId, orgId: orgId, roleAdminId: roleAdminId, userId: userId, salesRepBpartnerId: bpSrId,
               acctSchemaId: asId, bpartnerId: bpId, productId: prodId, priceListId: plId, priceListVersionId: plvId, bpLocationId: bpLocId,
               taxId: taxId, taxCategoryId: taxCatId, paymentTermId: payTermId, doctypeAriId: dtAriId, doctypes: doctypes, warehouseId: whId, periodId: periodId,
               ev: evByValue, vc: vcByColumn }
