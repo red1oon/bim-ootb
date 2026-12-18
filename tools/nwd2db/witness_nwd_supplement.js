@@ -10,6 +10,7 @@
 //                 within that railing's z range +/- 0.30 m.
 //   S3 MERGE    — headless Viewer: the .rvt DB, then the supplement merged through _mergeDbIntoScene: elements = rvt + written, every GlobalId once.
 //   RED-1       — one top rail's ElementId removed from the live-id list → that element is refused (written - 1, refused + 1).
+//   S1b NO-ROOMS — a Room / Space / Area of the NWC is never written as an element (RED: --include-spaces writes it).
 //   RED-2       — a build against an EMPTY .rvt DB writes elements the real .rvt DB already has → the no-duplicate check must FAIL on it.
 // usage: NWC_SCENE= RVT_DB= LIVE_IDS= OUT= node tools/nwd2db/witness_nwd_supplement.js > log 2>&1   (private inputs by env path; counts only)
 'use strict';
@@ -21,7 +22,7 @@ let fail = 0, inconclusive = 0, judged = 0;
 const say = s => console.log(s);
 const check = (id, issue, ok, d) => { if (ok === null) { inconclusive++; say('INCONCLUSIVE ' + id + ' | ' + issue + ' | ' + d); return; } judged++; if (!ok) fail++; say((ok ? 'PASS ' : 'FAIL ') + id + ' | ' + issue + ' | ' + d); };
 const tmp = n => path.join(os.tmpdir(), 'w_nwd_supp_' + process.pid + '_' + n);
-const build = (out, rvt, live) => { const r = cp.spawnSync(process.execPath, ['--max-old-space-size=8000', path.join(__dirname, 'nwd2db.js'), SCENE, out, '--rvt-db', rvt, '--supplement', '--live-ids', live], { encoding: 'utf8', maxBuffer: 1 << 26 }); return (r.stdout || '') + (r.stderr || ''); };
+const build = (out, rvt, live, extra) => { const r = cp.spawnSync(process.execPath, ['--max-old-space-size=8000', path.join(__dirname, 'nwd2db.js'), SCENE, out, '--rvt-db', rvt, '--supplement', '--live-ids', live].concat(extra || []), { encoding: 'utf8', maxBuffer: 1 << 26 }); return (r.stdout || '') + (r.stderr || ''); };
 const supLine = t => { const m = /§NWD_R2_SUPPLEMENT written=(\d+) already_in_rvt=(\d+) refused_not_in_current_elemtable=(\d+)/.exec(t); return m ? { written: +m[1], already: +m[2], refused: +m[3] } : null; };
 (async () => {
   if (![SCENE, RVT_DB, LIVE, OUT].every(p => p && fs.existsSync(p) || p === OUT)) { say('§W_NWD_SUPP_VERDICT INCONCLUSIVE reason=missing_inputs'); process.exitCode = 2; return; }
@@ -34,11 +35,19 @@ const supLine = t => { const m = /§NWD_R2_SUPPLEMENT written=(\d+) already_in_r
   const up = id => { let e = E.get(id); while (e) { if (e.IfcGuid) return e; e = e.ParentId == null ? null : E.get(e.ParentId); } return null; };
   const eidOf = e => { for (const pid of e.PropertySetIds || []) { const p = PS.get(pid); if (p && p.Name === 'Element') for (const x of p.Properties) if (x.Name === 'Id') return String(x.Value && x.Value.Text != null ? x.Value.Text : x.Value); } return null; };
   const meshed = new Map(); for (const i of S.Instances) { const g = G.get(i.GeometryId); if (g && !g.Topology && (g.Indices || []).length >= 3) { const e = up(i.ElementId); if (e) meshed.set(e.IfcGuid, e); } }
-  const want = new Map(); for (const [g, e] of meshed) if (!rvtG.has(g) && live.has(eidOf(e) || '')) want.set(g, e.Category);
+  const SPACES = new Set(['Rooms', 'Spaces', 'Areas']), rvtSp = new Set(q(Rd, 'SELECT guid FROM ifc_spaces').map(r => r[0]));
+  const want = new Map(), spaceG = []; for (const [g, e] of meshed) { if (rvtG.has(g) || rvtSp.has(g) || !live.has(eidOf(e) || '')) continue; if (SPACES.has(e.Category)) { spaceG.push(g); continue; } want.set(g, e.Category); }
   const got = q(D, 'SELECT guid, material_rgba FROM elements_meta'), byCat = {}; [...want.values()].forEach(c => { byCat[c] = (byCat[c] || 0) + 1; });
   const prov = new Set(q(D, "SELECT guid FROM element_psets WHERE pset='Provenance' AND name='source' AND value='navisworks_cache'").map(r => r[0]));
   check('S1 COUNT', 'written = the meshed NWC elements the .rvt DB lacks whose ElementId is live; every row YELLOW with its provenance',
     got.length === want.size && got.every(([g, c]) => want.has(g) && /^0\.961,0\.851,0\.039/.test(c || '') && prov.has(g)), `written=${got.length} expected=${want.size} by_category=${JSON.stringify(byCat)} top_rails=${byCat['Top Rails'] || 0}`);
+  // S1b — a Room / Space / Area is never written as an element (the Viewer keeps them in ifc_spaces); RED: --include-spaces must write it
+  const gotG = new Set(got.map(r => r[0])), redS = tmp('rs.db'); build(redS, RVT_DB, LIVE, ['--include-spaces']);
+  const redG = new Set(q(new SQL.Database(fs.readFileSync(redS)), 'SELECT guid FROM elements_meta').map(r => r[0]));
+  check('S1b NO-ROOMS', 'a Room in the NWC is not written as an element (and the RED build with --include-spaces does write it, so the check can fail)',
+    spaceG.length ? spaceG.every(g => !gotG.has(g)) && spaceG.every(g => redG.has(g)) : null, `nwc_rooms_absent_from_rvt=${spaceG.length} written=${spaceG.filter(g => gotG.has(g)).length} red_written=${spaceG.filter(g => redG.has(g)).length}`);
+  const cls = q(D, "SELECT m.ifc_class, COUNT(*) FROM elements_meta m JOIN element_psets p ON p.guid=m.guid WHERE p.pset='NwcElement' AND p.name='Category' AND p.value='Top Rails' GROUP BY m.ifc_class");
+  say('§W_NWD_SUPP_CLASS top_rails ' + JSON.stringify(cls));
   // S2 — top rails on railings
   const box = (db, where, args) => new Map(q(db, 'SELECT t.guid, center_x, center_y, center_z, bbox_x, bbox_y, bbox_z FROM element_transforms t JOIN elements_meta m ON m.guid=t.guid ' + where, args).map(([g, x, y, z, a, b, c]) => [g, [x - a / 2, y - b / 2, z - c / 2, x + a / 2, y + b / 2, z + c / 2]]));
   const rails = [...box(Rd, "WHERE m.ifc_class='IfcRailing'").values()], tops = box(D, "JOIN element_psets p ON p.guid=m.guid WHERE p.pset='NwcElement' AND p.name='Category' AND p.value='Top Rails'");
@@ -81,7 +90,7 @@ const supLine = t => { const m = /§NWD_R2_SUPPLEMENT written=(\d+) already_in_r
     } catch (e) { check('S3 MERGE', 'the Viewer merges the supplement', false, 'error ' + String(e && e.message).slice(0, 200)); }
     await br.close(); server.close();
   }
-  ['live.txt', 'r1.db', 'r2.db', 'empty.db'].forEach(n => { try { fs.unlinkSync(tmp(n)); } catch (e) { } });
+  ['live.txt', 'r1.db', 'r2.db', 'empty.db', 'rs.db'].forEach(n => { try { fs.unlinkSync(tmp(n)); } catch (e) { } });
   say(`§W_NWD_SUPP_VERDICT ${fail ? 'FAIL' : inconclusive ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} judged=${judged} fail=${fail} inconclusive=${inconclusive}`);
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { say('§W_NWD_SUPP_ERROR ' + (e && e.stack || e)); process.exitCode = 2; });
