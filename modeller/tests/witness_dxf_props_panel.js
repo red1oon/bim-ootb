@@ -79,8 +79,8 @@ async function page(R, mo) {
     await pg.click('#dxf-convert'); await pg.waitForFunction('window.DxfImportUI.state.last && window.DxfImportUI.state.last.nInserts > 0', { timeout: 180000 }); await new Promise(r => setTimeout(r, 1500));
     const hiddenAtStart = await pg.evaluate(() => { const p = document.getElementById('pp-panel'); return !p || p.style.display === 'none'; });
     const read = () => pg.evaluate(() => { const p = document.getElementById('pp-panel'); if (!p || p.style.display === 'none') return { shown: false };
-      const kv = {}; p.querySelectorAll('.pp-r').forEach(r => { kv[r.getAttribute('data-pp-key')] = r.querySelector('b').textContent; }); const b = p.getBoundingClientRect();
-      return { shown: true, kv, note: !!p.querySelector('[data-pp-note]'), groups: p.querySelectorAll('[data-pp-group]').length, box: [b.left, b.top, b.right, b.bottom].map(Math.round) }; });
+      const kv = {}; p.querySelectorAll('.pp-r:not([data-pp-param])').forEach(r => { kv[r.getAttribute('data-pp-key')] = r.querySelector('b').textContent; }); /* the 'Dimensions' group (§PARAM, SPEC_DESIGNER_PARITY §3, bim-ootb #3970) is the dimension editor's rows, owned by W-PARAM-EDIT; this witness judges the EVIDENCE groups (nightly 2026-12-14: P4/P6/P7 counted it) */ const b = p.getBoundingClientRect();
+      return { shown: true, kv, note: !!p.querySelector('[data-pp-note]'), groups: p.querySelectorAll('[data-pp-group]:not([data-pp-group="Dimensions"])').length, box: [b.left, b.top, b.right, b.bottom].map(Math.round) }; });
     const fidOf = cls => pg.evaluate(c => { const U = window.DxfImportUI.state, fb = U.last.fidByGuid; const e = U.gate.R.els.find(x => x['class'] === c && fb['dxf-' + x.guid] != null); return e ? fb['dxf-' + e.guid] : null; }, cls);
     const fF = await fidOf('IfcFooting'), fB = await fidOf('IfcBeam');
     await pg.evaluate(f => window.Bonsai.select(f), fF); const a = await read();
@@ -145,10 +145,13 @@ async function opened() {
   const shown = (pg, guid, src) => pg.evaluate(async (g, src) => { const fid = window.__arcFidByGuid[g]; if (fid == null) return { fid: null }; window.Bonsai.select(fid);
       for (let i = 0; i < 600; i++) { const p = document.getElementById('pp-panel'), s = p && p.querySelector('[data-pp-source]'); if (s && s.getAttribute('data-pp-source') === src) break; await new Promise(r => setTimeout(r, 200)); }
       const p = document.getElementById('pp-panel'), kv = {}, rows = []; let grp = null;
-      p.querySelectorAll('.pp-g, .pp-r').forEach(e => { if (e.classList.contains('pp-g')) grp = e.textContent.replace(/ \(.*\)$/, ''); else { const k = e.getAttribute('data-pp-key'), v = e.querySelector('b').textContent; if (grp) rows.push([grp, k, v]); else kv[k] = v; } });
+      p.querySelectorAll('.pp-g, .pp-r').forEach(e => { if (e.hasAttribute('data-pp-param') || e.getAttribute('data-pp-group') === 'Dimensions') return; if (e.classList.contains('pp-g')) grp = e.textContent.replace(/ \(.*\)$/, ''); else { const k = e.getAttribute('data-pp-key'), v = e.querySelector('b').textContent; if (grp) rows.push([grp, k, v]); else kv[k] = v; } });
       const s = p.querySelector('[data-pp-source]'); return { fid, src: s && s.getAttribute('data-pp-source'), kv, rows }; }, guid, src);
   try {
     const pa = await openWith(DXARC), a = await shown(pa, gA, 'building');
+    // the panel also lists groups that are not the file's psets ('Dimensions' §PARAM #3970, 'How it resizes' later): P6/P7 judge the rows of the oracle's OWN pset groups, each by name and value; a missing or a changed pset row still fails
+    const onlyPsets = (rows, O) => { const names = new Set(O.psets.map(r => r.pset)); return rows.filter(r => names.has(r[0])); };
+    a.rows = onlyPsets(a.rows, oA);
     const wantA = JSON.stringify(oA.psets.map(r => [r.pset, r.name, String(r.value)]));
     console.log('  P6 page fid=' + a.fid + ' src=' + a.src + ' class=' + a.kv['IFC class'] + ' rows=' + a.rows.length + ' (oracle ' + oA.psets.length + ')');
     ok('P6 an opened .db: the wall\'s class / name / material and its ' + oA.psets.length + ' Pset_*Common rows = the file\'s rows for guid ' + gA,
@@ -156,7 +159,7 @@ async function opened() {
     await pa.close();
     const pb = await openWith(IFCF), b = await shown(pb, gB, 'building');
     const other = await pb.evaluate(g => Object.keys(window.__arcFidByGuid).find(k => k !== g && !/^dxf-/.test(k)), gB), b2 = await shown(pb, other, 'building');
-    const nExt = ext.filter(l => /^§PROPS_IFC_EXTRACT /.test(l)).length, wantB = JSON.stringify(oB.psets.map(r => [r.pset, r.name, String(r.value)]));
+    b.rows = onlyPsets(b.rows, oB); const nExt = ext.filter(l => /^§PROPS_IFC_EXTRACT /.test(l)).length, wantB = JSON.stringify(oB.psets.map(r => [r.pset, r.name, String(r.value)]));
     console.log('  P7 page fid=' + b.fid + ' src=' + b.src + ' rows=' + b.rows.length + ' (oracle ' + oB.psets.length + '); second pick src=' + b2.src + '; §PROPS_IFC_EXTRACT lines ' + nExt);
     ok('P7 a raw .ifc opened: the wall\'s ' + oB.psets.length + ' Pset rows = the extractor\'s rows for guid ' + gB + ', read from the opened building\'s DB (P-X: the open is the shared extractor); the file is not read again (' + nExt + ' extract); page errors ' + errs.length,
       b.fid != null && b.src === 'building' && JSON.stringify(b.rows) === wantB && oB.psets.length > 0 && b2.src === 'building' && nExt === 0 && errs.length === 0, '');

@@ -20,10 +20,12 @@ let fails = 0, judged = 0; const ok = (id, c, m) => { judged++; console.log((c ?
 const dxfs = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => /\.dxf$/i.test(f)).sort().map(f => path.join(d, f)) : [];
 // pair-wise entity split (a coordinate value "0" never splits an entity)
 const ents = t => { const L = t.split(/\r?\n/), E = [[]]; for (let i = 0; i + 1 < L.length; i += 2) { if (L[i].trim() === '0') E.push([]); E[E.length - 1].push(L[i], L[i + 1]); } return E; };
-const strip = (src, dst) => { fs.mkdirSync(dst, { recursive: true }); let n = 0; dxfs(src).forEach(f => { const keep = ents(fs.readFileSync(f, 'utf8')).filter(e => { let lay = null, txt = null;
+// The CLI-marked set now carries TWO non-zero @Z per elevation (the height and 0.6096 = 2 ft; re-marked 2026-12-10, nightly 2026-12-12 read "stripped 10 second @Z"): either closes the gate's "two heights",
+// so every non-zero @Z is removed (as before) and the claim counts SHEETS that lost a height, not marks: five sheets, five PR-Z-DIM rows.
+const strip = (src, dst) => { fs.mkdirSync(dst, { recursive: true }); let n = 0, sheets = 0; dxfs(src).forEach(f => { let dropped = 0; const keep = ents(fs.readFileSync(f, 'utf8')).filter(e => { let lay = null, txt = null;
   for (let i = 0; i < e.length; i += 2) { if (e[i].trim() === '8') lay = e[i + 1]; if (e[i].trim() === '1') txt = e[i + 1]; }
-  const m = /^@Z=(\S+)/.exec(txt || ''), drop = lay === 'DXF2BIM-MARK' && m && Number(m[1]) !== 0; if (drop) n++; return !drop; });
-  fs.writeFileSync(path.join(dst, path.basename(f)), keep.flat().join('\n') + '\n'); }); return n; };
+  const m = /^@Z=(\S+)/.exec(txt || ''), drop = lay === 'DXF2BIM-MARK' && m && Number(m[1]) !== 0; if (drop) { n++; dropped++; } return !drop; });
+  if (dropped) sheets++; fs.writeFileSync(path.join(dst, path.basename(f)), keep.flat().join('\n') + '\n'); }); return { marks: n, sheets }; };
 const run = (files, out, env) => { const r = cp.spawnSync('node', [CLI, '--sheets', ...files, '--out', out, '--accept-suggestions'], { encoding: 'utf8', env: Object.assign({}, process.env, env || {}), maxBuffer: 1 << 28 });
   const log = (r.stdout || '') + (r.stderr || ''), res = /§CLI result ok=(\w+) bodies=(\d+)/.exec(log);
   const bodies = fs.existsSync(path.join(out, 'bodies.json')) ? JSON.parse(fs.readFileSync(path.join(out, 'bodies.json'), 'utf8')) : [];
@@ -34,9 +36,9 @@ const run = (files, out, env) => { const r = cp.spawnSync('node', [CLI, '--sheet
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zdim-'));
   try {
     const A = run(marked, path.join(tmp, 'A'));
-    const nStrip = strip(MARKED, path.join(tmp, 'strip')), SF = dxfs(path.join(tmp, 'strip'));
+    const stp = strip(MARKED, path.join(tmp, 'strip')), nStrip = stp.sheets, SF = dxfs(path.join(tmp, 'strip'));
     const B = run(SF, path.join(tmp, 'B'));
-    console.log('§ZDIM control ok=' + A.ok + ' bodies=' + A.n + ' | stripped ' + nStrip + ' second @Z -> ok=' + B.ok + ' bodies=' + B.n + ' rows=' + B.zdim.length);
+    console.log('§ZDIM control ok=' + A.ok + ' bodies=' + A.n + ' | stripped ' + stp.marks + ' non-zero @Z off ' + nStrip + ' sheets -> ok=' + B.ok + ' bodies=' + B.n + ' rows=' + B.zdim.length);
     B.zdim.forEach(l => console.log('  ' + l.trim().slice(0, 160)));
     // Z1
     const byG = {}; A.bodies.forEach(b => { byG[b.guid] = b; }); let worst = 0, missing = [], cls = [];

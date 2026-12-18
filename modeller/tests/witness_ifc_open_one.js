@@ -224,6 +224,8 @@ async function page(c, O, R) {
       const p = document.getElementById('pp-panel'), rows = []; let grp = null;
       p.querySelectorAll('.pp-g, .pp-r').forEach(e => { if (e.classList.contains('pp-g')) grp = e.textContent.replace(/ \(.*\)$/, ''); else if (grp) rows.push([grp, e.getAttribute('data-pp-key'), e.querySelector('b').textContent]); });
       const s = p.querySelector('[data-pp-source]'); return { fid, src: s && s.getAttribute('data-pp-source'), rows }; }, fid);
+    // the panel also lists groups that are not the file's psets ('Dimensions' §PARAM #3970, 'How it resizes' later); the wall's rows are judged in the oracle's OWN pset groups, each by name and value (nightly 2026-12-14)
+    { const names = new Set(oW.psets.map(r => r.pset)); if (pr.rows) pr.rows = pr.rows.filter(r => names.has(r[0])); }
     const want = JSON.stringify(oW.psets.map(r => [r.pset, r.name, String(r.value)])), nExt = logs.filter(l => /§PROPS_IFC_EXTRACT/.test(l)).length;
     say(`  §O5 panel wall ${gW} fid=${pr.fid} src=${pr.src} rows=${JSON.stringify(pr.rows)} oracle=${want} §PROPS_IFC_EXTRACT=${nExt}`);
     check('O5', 'THE PAGE the raw Duplex .ifc opened: one §IFC-OPEN-X, kept = the oracle, the seed commits the oracle\'s ARC rows (= the resident\'s), hardfail 0; the wall\'s Pset rows from the building DB, no second read; 0 page errors',
