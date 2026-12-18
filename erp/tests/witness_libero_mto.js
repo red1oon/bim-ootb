@@ -82,7 +82,10 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
     { co: co.msg, mo: mo });
   if (!mo) { _log('§LMTO-VERDICT FAIL (no MO)'); process.exit(1); }
   var bl = q('SELECT m_product_id AS p, qtyrequiered AS q FROM pp_order_bomline WHERE pp_order_id=?', [mo.pp_order_id]);
-  check('M2 the MO exploded its BOM (MPPOrder.afterSave): ' + bl.length + ' component lines', bl.length >= 2, bl);
+  // M2 values MEASURED on legacy (pilot iDempiere 13 + Libero bundle 411, the same Standard Order through oracle makedoc rolled back, 2026-12-19; bim-compiler
+  //   prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.5 (e3)): product 50008 QtyRequired 707.07, product 50014 QtyRequired 10
+  var b8 = bl.filter(function (r) { return Number(r.p) === 50008; })[0], b14 = bl.filter(function (r) { return Number(r.p) === 50014; })[0];
+  check('M2 the MO exploded its BOM (MPPOrder.afterSave): 2 component lines, QtyRequired as legacy measured: 50008 -> 707.07, 50014 -> 10', bl.length === 2 && !!b8 && Number(b8.q) === 707.07 && !!b14 && Number(b14.q) === 10, bl);
   // hand: Packing node 50092 (resource 50006, type Work Center: date slot, no time slot); 6 s; day 2026-10-20 ends at its 00:00 (the first day ends at the promise) -> 0 ms -> the previous day: start 23:59:53
   var sm = one("SELECT * FROM pp_mrp WHERE c_orderline_id=? AND ordertype='SOO'", [olId]);
   _log('§LMTO-M3 SO MRP row ' + JSON.stringify(sm && { o: sm.pp_order_id, s: sm.docstatus, st: sm.datestartschedule, fi: sm.datefinishschedule, res: sm.s_resource_id }));

@@ -104,7 +104,7 @@
     // above, the local instrument when it answers (any size: it reads natively); else the tab up to the browser limit; above it, refuse.
     var t0 = performance.now(), r, via = 'tab', sha, bytes;
     var helper = file.size > PRACTICAL ? await hello() : null;
-    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=588de1e7');
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=c939447b');
     if (helper) {
       via = 'helper';
       console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size);
@@ -118,7 +118,7 @@
       console.log('§RVT_OPEN_ROUTE app=modeller via=tab reason=' + (file.size > PRACTICAL ? 'no_helper' : 'small') + ' bytes=' + file.size);
       say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
       bytes = await file.arrayBuffer(); sha = hex(await crypto.subtle.digest('SHA-256', bytes));
-      r = await window.RvtSavedParams.cached(file, { sha: sha, onText: say, convert: function () { return window.RvtSavedParams.convertInTab(file, '../viewer/'); } });   // LargeRVT §4b R2: convert once
+      r = await window.RvtSavedParams.cached(file, { sha: sha, onText: say, convert: function () { return window.RvtSavedParams.convertInTab(file, '../viewer/', say); } });   // LargeRVT §4b R2: convert once
       if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }
     }
     var stem = file.name.replace(/\.rvt$/i, '');
