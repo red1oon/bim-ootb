@@ -124,25 +124,14 @@
   async function viaTab(f) {
     await savedParamsLib();
     // LargeRVT §4b R2 (W-RVT-CACHE): convert once — the same file (SHA-256) opens from the kept reader output, the reader is not run
+    // LargeRVT §4g: the ONE tab route of both apps (rvt_saved_params.js convertInTab: worker + progress bar + Mark / Comments); this file's own copy is gone
     var r = await window.RvtSavedParams.cached(f, { onText: say, convert: async function () {
-      say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
-      var bytes = await f.arrayBuffer();
-      var res = await new Promise(function (resolve) {
-        var w = new Worker('rvt_worker.js?v=7be02d0c', { type: 'module' });
-        w.onmessage = function (e) { w.terminate(); resolve(e.data); };
-        w.onerror = function (e) { w.terminate(); resolve({ ok: false, error: e.message || 'worker failed to start' }); };
-        w.postMessage({ bytes: bytes }, [bytes]);
-      });
+      var res = await window.RvtSavedParams.convertInTab(f, '', say);
       if (!res.ok) {
         console.log('§RVT_OPEN_FAIL reason=reader wasm_mb=' + res.wasm_mb + ' secs=' + (res.secs || 0).toFixed(1) + ' error=' + JSON.stringify(res.error));
         say('Could not read this Revit file: ' + res.error);
-        return res;
       }
-      // §RVT-ROUNDTRIP-TOUR T-G7 (W-RVT-REOPEN): the reader's saved Mark / Comments ride in the IFC (pset RvtSavedParameters), read in a worker of its own
-      var ifc = res.ifc, p = null;
-      try { p = await window.RvtSavedParams.withParams(f, res.ifc, ''); ifc = p.text; }
-      catch (e) { console.log('§RVT_SAVED_PARAMS verdict=FAIL error=' + JSON.stringify(String(e && e.message || e))); }
-      return { ok: true, ifc: ifc, hist: res.hist, meta: p && p.meta, byTag: p && p.byTag, secs: res.secs, wasm_mb: res.wasm_mb, revit: res.revit, warnings: res.warnings };
+      return res;
     } });
     if (!r || !r.ok) return;
     await finish(f, r.ifc, r.hist || histOf(r.ifc), { via: r.hit ? 'tab+cache' : 'tab', secs: r.secs, wasm_mb: r.wasm_mb, extra: r.hit ? ' cache=hit' : ' revit=' + r.revit + ' reader_warnings=' + r.warnings });
@@ -150,7 +139,7 @@
 
 
   // the ONE load site of rvt_saved_params.js in this file (the tab route's params read and the instrument route share it)
-  function savedParamsLib() { return window.RvtSavedParams ? Promise.resolve() : new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=588de1e7'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+  function savedParamsLib() { return window.RvtSavedParams ? Promise.resolve() : new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=c939447b'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
   async function viaHelper(f) {
     say('The local instrument is reading the Revit file on this computer…');
     // §RVT-BIG-TWIN: the shared route (rvt_saved_params.js viaHelper): IFC + Mark / Comments + the file's identity in one open
