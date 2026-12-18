@@ -124,7 +124,25 @@ async function fresh(mutate) {
     var txt = JSON.stringify(r4);
     check('X', 'nodoctype', 'exception text', /Failed to find cost adjustment document type/.test(txt) && E3.caDocs().length === 0 && near(E3.cost(50000).f, 0), txt.slice(0, 300));
   });
-  ['R1', 'O', 'R2', 'S', 'X'].forEach(verdict);
+  // ── P: precision - MEASURED on legacy (pilot iDempiere 13, AD_PInstance 1011653, M_Inventory 1010315, 2026-12-18; bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.5 (c)).
+  //   Leaves at 7 decimals, Assembly Back Leg 50000 at 7.8/11.1: legacy sums in SQL (RollUpCosts.java:279 SUM(QtyBOM*CurrentCostPrice)) and keeps the FULL scale in the
+  //   primary schema - M_Cost.CurrentCostPrice 7.851817, not rounded to the costing precision 4. Cost detail = the delta: schema 101 0.051817, schema 200000 (EUR) 0.044.
+  //   A port that rounds the new cost to the costing precision turns this red.
+  var E4 = await fresh(function (db) {
+    [[50016, '3.1234567', 4], [50002, '0.1234567', 0.2], [50003, '0.0012345', 0.003], [50000, 7.8, 11.1]].forEach(function (v) {
+      db.run('UPDATE m_cost SET currentcostprice=?, futurecostprice=? WHERE m_product_id=? AND m_costelement_id=100 AND c_acctschema_id=101', [v[1], v[2], v[0]]);
+    });
+  });
+  var r5 = E4.run({ M_Product_ID: 50000, M_CostElement_ID: 100 });
+  guard('P', 'current', 'legacy: current 7.8 -> 7.851817 at full scale (2x3.1234567 + 8x0.1234567 + 500x0.0012345), line 10 current 7.8 new 7.851817', function () {
+    var d = E4.caDocs(), ls = d.length ? E4.caLines(d[0].m_inventory_id) : [], c = E4.cost(50000);
+    check('P', 'current', 'full-scale current', r5.ok && d.length === 1 && d[0].docstatus === 'CO' && ls.length === 1 && Number(ls[0].line) === 10 && near(ls[0].currentcostprice, 7.8) && near(ls[0].newcostprice, 7.851817) && near(c.c, 7.851817), { c: c, ls: ls });
+  });
+  guard('P', 'costdetail', 'legacy cost details = the delta: schema 101 amt 0.051817 · schema 200000 amt 0.044, qty 0', function () {
+    var d = E4.caDocs(), rows = d.length ? E4.k.q('SELECT c_acctschema_id AS s, amt AS a, qty AS q FROM m_costdetail WHERE m_inventoryline_id IN (SELECT m_inventoryline_id FROM m_inventoryline WHERE m_inventory_id=?) ORDER BY c_acctschema_id', [d[0].m_inventory_id]) : [];
+    check('P', 'costdetail', 'deltas as legacy', rows.length === 2 && Number(rows[0].s) === 101 && near(rows[0].a, 0.051817) && Number(rows[1].s) === 200000 && near(rows[1].a, 0.044) && near(rows[0].q, 0) && near(rows[1].q, 0), rows);
+  });
+  ['R1', 'O', 'R2', 'S', 'X', 'P'].forEach(verdict);
   var v = !ALL.judged ? 'INCONCLUSIVE' : ALL.failed ? 'FAIL' : 'PASS';
   say('§ROLLUPW-VERDICT ' + v + ' judged=' + ALL.judged + ' failed=' + ALL.failed + ' break=' + (BREAK || 'none'));
   process.exit(v === 'PASS' ? 0 : 1);
