@@ -486,3 +486,18 @@ is passed); `loadSqlite(SQL, url, { client })` / `fromSqlite(db, { client })` th
 **Witness (node, pure):** a two-tenant store built from rows (tenant 11 USD with 2 projects, tenant 17 MYR with 1; System currencies at client 0):
 (1) client=17 -> projects = 1 (17's), currencies still readable (client 0 rows kept), `fx.acct` = 17's MYR schema, the MYR tile status `acct`;
 (2) client=11 -> 2 projects, USD; (3) no client -> 3 projects, `fx.client` null (NO_ACCT) = the defect reproduced; BREAK=noscope ignores `client` -> (1) FAILs.
+
+## §SYSTEM-DEFS (2026-12-18) — the CAPEX tile definitions live at System, so every tenant has its dashboard; spec, then `capex/tests/witness_capex_system_defs.js`
+**Issue (follows §LOGIN-CLIENT; owner chose "System level, all tenants"):** the 49 CAPEX `PA_MeasureCalc` rows (the tile definitions, bound by fixed UUs in
+`pa_tiles.js BIND`) were written as GardenWorld rows (client 11) by the CAPEX migration scripts. With Source A scoped to the login's client, any other
+tenant (the film's Civil Works, client 17) reads none of them: every tile says "CAPEX PA rows not installed on this source". A per-tenant copy is impossible
+with fixed UUs (2Pack refuses another tenant's UU, `pipo_packin.js:176`).
+**Legacy:** `AD_Table.AccessLevel` of PA_MeasureCalc = 6 (System+Client): a System row is legal and readable by every client (stock iDempiere already ships its
+measure calcs at client 0). A calc's SQL is restricted to the login at run time (`MMeasureCalc.addRestrictions -> MRole.addAccessSQL`, cited in CAPEX-R0); the
+twin's equivalent is Source A's (0, client) scope (§LOGIN-CLIENT): `pa_tiles` evaluates over the scoped rows.
+**Rule:** one new legacy migration script `202612181700_CAPEX-SYSTEM-DEFINITIONS.sql`: `UPDATE PA_MeasureCalc SET AD_Client_ID=0, AD_Org_ID=0` for the CAPEX
+calcs (UU prefix `5a0c3e1e-0b7d-4c1e-9f3a-cafe`, AD_Client_ID=11). PA_Measure / PA_Goal stay per client (user data, the Home goals). Released to the twin as
+plugin pack 1.0.9 (`capex/plugin/capex_2pack_source.mjs` PACKS, `node erp/tools/gen_2pack.js`), legacy applies it by SyncDB.
+**Witness (node):** the twin kernel DB (`erp/tests/dd_common.js` boot) + every CAPEX script in name order + a second tenant (17, MYR schema, 1 project):
+before the new script, client 17 -> PA errors "not installed" (the defect); after it, client 17 -> PA judged > 0, 0 errors, Total Projects = 1; client 11
+-> its own project count, unchanged. BREAK=skip leaves the new script out -> FAIL.
