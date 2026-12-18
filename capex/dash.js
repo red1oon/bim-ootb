@@ -13,6 +13,7 @@
   // §5.79: a record link on the legacy source opens the server the rows were READ from: the read job writes its base into the snapshot (meta.base). An explicit CAPEX_CFG.legacyUi wins; no base in the file = the default above.
   function legacyUi() { var m = S.sources && S.sources.legacy && S.sources.legacy.meta, x = window.CAPEX_CFG && window.CAPEX_CFG.legacyUi; return x || (m && m.base ? String(m.base).replace(/\/+$/, '') + '/webui/index.zul' : CFG.legacyUi); }
   if (Q.get('db')) CFG.erpDb = Q.get('db');
+  if (Q.get('client')) CFG.client = Q.get('client');   // §LOGIN-CLIENT: the login's client (Source A reads (0, client), fx reads its accounting schema)
   if (Q.get('snapshot')) CFG.legacySnapshot = Q.get('snapshot');
   if (Q.get('buildings')) CFG.buildingsBase = Q.get('buildings');
   var TODAY = Q.get('today') || new Date().toISOString().slice(0, 10);
@@ -419,7 +420,7 @@
       await loadScript(CFG.sqlJs);
       var SQL = await initSqlJs({ locateFile: function () { return CFG.sqlWasm; } });
       S.SQL = SQL;   // §5.66: the page DB of pa_tiles.js
-      S.sources.sqlite = await AD.loadSqlite(SQL, CFG.erpDb);
+      S.sources.sqlite = await AD.loadSqlite(SQL, CFG.erpDb, { client: CFG.client });
       var d = S.sources.sqlite; log('§DASH_SOURCE sqlite url=' + CFG.erpDb + ' projects=' + d.projects.length + ' phases=' + d.phases.length + ' tasks=' + d.tasks.length + ' lines=' + d.lines.length + ' unavailable=[' + d.unavailable.join(',') + ']');
     } catch (e) { log('§DASH_SOURCE sqlite FAIL ' + e.message); }
     try { S.sources.legacy = await AD.loadSnapshot(CFG.legacySnapshot); log('§DASH_SOURCE legacy snapshot projects=' + S.sources.legacy.projects.length + ' unavailable=[' + S.sources.legacy.unavailable.join(',') + ']'); log('§DASH_LEGACY_UI ' + legacyUi() + ' from=' + (window.CAPEX_CFG && window.CAPEX_CFG.legacyUi ? 'config' : (S.sources.legacy.meta && S.sources.legacy.meta.base ? 'snapshot meta.base' : 'default'))); }
