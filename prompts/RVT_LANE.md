@@ -99,7 +99,7 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 | 4D / 5D | no construction schedule or cost in 16 files → no ".rvt" rung (4D_MODEL_INTEGRITY §Q.69); 4D .rvt work is managed here (decision 2) | MODELLER_MASTER §RVT-4D5D-CENSUS |
 | Films | Part VII "Inside Man" v1, Part VIII "Redemption" v1, REVIT REUSE v4 (accepted) | FILM_REVIT_LONG_MARCH, FILM_REVIT_REUSE |
 **Next, ordered (offline unless marked):**
-1. **§RVT-BIG-TWIN** (below): 1 GB+ files in the Modeller through the instrument, with the SQLite twin whole (parameters, identity, SHA-256); witness W-RVT-BIG-TWIN.
+1. ~~§RVT-BIG-TWIN~~ **DONE 2026-12-18** (W-RVT-BIG-TWIN PASS 10 / 0). **Next: R2 convert once** (`prompts/LargeRVT.md` §4b, key = SHA-256), then the Modeller tab peak (3.0–3.4 GB vs the Viewer's 1.4 GB on the same file).
 2. **OWNER / Windows:** the one POC visit (tuple-written columns: does the box follow Location?) → control-table rows from its result (data only).
 3. One change-file vocabulary for set_param / move / delete / retype and ONE apply path (RvtIO for parameters, the tuple writer for move, our delete), the control table deciding; then the Modeller save-back for all four (decision 10, next 1-2).
 4. Device story: a phone edit = a signed change file over the data relay, applied on the licensed desktop; more phone read layers (levels, rooms, schedules, marks) (decision 10, next 3-4).
@@ -131,6 +131,8 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 | B5 | edit one Mark (one `GEOM_PARAM` row, `expect` = the DB value) -> Save back -> change file element_id = the DB tag; the instrument's per-op answer is logged; source file SHA-256 before = after | — |
 | B6 | cost lines: tab peak RSS, instrument peak RSS, seconds for open and for Save back, opened DB size in MB (PERF BUDGET) | — |
 Owner rules that apply: the only 1 GB+ file on this machine is in the team's set 2 (cloud / workshared, decision 7): its write is EXPECTED to be refused by RvtIO, which is the honest end of the chain for it; no cloud is touched; counts only.
+
+### RESULT §RVT-BIG-TWIN 2026-12-18 — W-RVT-BIG-TWIN PASS 10 / 0 (B1-B6 + P1 progress); the numbers and their reading are in `prompts/LargeRVT.md` §2 item 6 (not copied here). Built: instrument 0.3.0 (`/v1/convert-twin`, `/v1/progress`), `rvt_saved_params.js` `viaHelper` + `watch`, Modeller instrument route. Next: R2 (convert once, key = SHA-256), spec in LargeRVT §4b.
 
 ## ▶ REDEMPTION GATE (owner 2026-12-16: "Fix gaps for that whole process to happen first") — the film Part VIII "Redemption" waits on all of these
 Spec of the film: FILM_REVIT_LONG_MARCH §PART VIII "REDEMPTION". The chain, on the PUBLIC file only (`2024_Core_Interior.rvt`, magnetar-io MIT),

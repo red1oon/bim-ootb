@@ -12,7 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
 use rvt::ifc::step_writer::{StepOptions, write_step_to};
-use rvt::ifc::{ExportOptions, ExportQualityMode, run_export_with_limits};
+use rvt::ifc::{ExportOptions, ExportQualityMode, run_export_with_limits_and_control};
+use rvt::control::WalkerControl;
 use rvt::reader::OpenLimits;
 use rvt::research::native_document::NATIVE_RELEASES;
 use rvt::research::native_element_parameters;
@@ -64,16 +65,21 @@ pub fn tag_ids(ifc: &str) -> BTreeSet<u64> {
 }
 
 pub fn convert_twin(bytes: Vec<u8>) -> Result<(Value, String), String> {
+    crate::progress::phase("hashing");
     let sha = crate::apply::hex(&bytes);
+    crate::progress::phase("reading");
     let md = rvt::metadata::read_metadata_from(std::io::Cursor::new(&bytes[..])).map_err(|e| e.to_string())?;
     let mut rf = RevitFile::open_bytes_with_limits(bytes, OpenLimits::default()).map_err(|e| e.to_string())?;
     let options = ExportOptions::default().with_mode(ExportQualityMode::Scaffold);
-    let run = run_export_with_limits(&mut rf, &options, rvt::walker::WalkerLimits::default()).map_err(|e| e.to_string())?;
+    let control = WalkerControl::new().with_progress(|e| crate::progress::stage(e.stage.as_str(), e.done, e.total));
+    let run = run_export_with_limits_and_control(&mut rf, &options, rvt::walker::WalkerLimits::default(), &control).map_err(|e| e.to_string())?;
+    crate::progress::phase("writing-ifc");
     let mut out = Vec::new();
     write_step_to(&run.model, &StepOptions::default(), &mut out).map_err(|e| e.to_string())?;
     let diag = format!("warnings={} partial={}", run.diagnostics.warnings.len(), run.diagnostics.is_partial());
     drop(run);
     let ifc = String::from_utf8(out).map_err(|e| e.to_string())?;
+    crate::progress::phase("revit-parameters");
     let ids = tag_ids(&ifc);
     let release = rf.layout_release().map_err(|e| e.to_string())?;
     let release_read = NATIVE_RELEASES.contains(&release);

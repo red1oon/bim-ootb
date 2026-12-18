@@ -7,6 +7,7 @@
 //          POST /v1/convert  -> body = the .rvt bytes the user picked in the page; answer = IFC4 text (the reader's `rvt-ifc` build, scaffold mode)
 //          POST /v1/convert-twin -> bim-compiler prompts/RVT_LANE.md §RVT-BIG-TWIN (src/twin.rs): the same IFC + the file's identity, its
 //                               SHA-256 and the saved Mark / Comments of its ElementIds, so the page's SQLite twin is whole at any size
+//          GET  /v1/progress -> §RVT-PROGRESS (src/progress.rs): the running job's phase, the reader's stage, bytes received, seconds
 //          POST /v1/apply    -> §RVT-ROUNDTRIP-TOUR T-G5 (src/apply.rs): change file + the .rvt bytes -> RvtIO writes the set_param ops into a copy
 //                               (RvtIO bundled in rvtio/ beside it, or --rvtio <exe>, or the traced --rvtio-nonet <wrapper>) -> result + bytes
 //        It never reads a path from a request and keeps nothing after answering; /v1/apply alone writes, into a private temp folder it
@@ -19,6 +20,7 @@ use std::time::Instant;
 
 mod apply;
 mod twin;
+mod progress;
 
 use rvt::RevitFile;
 use rvt::ifc::step_writer::{StepOptions, write_step_to};
@@ -118,9 +120,11 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
             }
             let _one = busy.lock().unwrap_or_else(|p| p.into_inner());
             let t0 = Instant::now();
-            let mut bytes = vec![0u8; len as usize];
-            if r.read_exact(&mut bytes).is_err() { return; }
-            match twin::convert_twin(bytes) {
+            progress::begin("twin", len);
+            let Some(bytes) = progress::read_body(&mut r, len) else { progress::end(); return; };
+            let res = twin::convert_twin(bytes);
+            progress::phase("sending");
+            match res {
                 Ok((j, ifc)) => {
                     let m = &j["meta"];
                     println!("§VAULT_TWIN bytes={len} secs={:.1} ifc_bytes={} asked={} mark={} comments={} release_read={} sha256={} workshared={} cloud={} {}",
@@ -129,9 +133,10 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
                     let js = j.to_string();
                     let mut out = Vec::with_capacity(4 + js.len() + ifc.len());
                     out.extend_from_slice(&(js.len() as u32).to_be_bytes()); out.extend_from_slice(js.as_bytes()); out.extend_from_slice(ifc.as_bytes());
-                    respond(&mut s, "200 OK", ok_origin, "application/octet-stream", "", &out)
+                    respond(&mut s, "200 OK", ok_origin, "application/octet-stream", "", &out); progress::end();
                 }
                 Err(e) => {
+                    progress::end();
                     println!("§VAULT_FAIL route=twin bytes={len} secs={:.1} error={e:?}", t0.elapsed().as_secs_f64());
                     respond(&mut s, "422 Unprocessable Entity", ok_origin, "text/plain", "", e.as_bytes())
                 }
@@ -142,13 +147,18 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
                 return respond(&mut s, "413 Payload Too Large", ok_origin, "text/plain", "", b"body missing or over 4 GiB");
             }
             let _one = busy.lock().unwrap_or_else(|p| p.into_inner());
-            let mut body = vec![0u8; len as usize];
-            if r.read_exact(&mut body).is_err() { return; }
+            progress::begin("apply", len);
+            let Some(body) = progress::read_body(&mut r, len) else { progress::end(); return; };
+            progress::phase("rvtio-writing");
             let (code, result, bytes) = apply::apply(&body, nonet);
+            progress::phase("sending");
             let j = result.to_string();
             let mut out = Vec::with_capacity(4 + j.len() + bytes.len());
             out.extend_from_slice(&(j.len() as u32).to_be_bytes()); out.extend_from_slice(j.as_bytes()); out.extend_from_slice(&bytes);
-            respond(&mut s, code, ok_origin, "application/octet-stream", "", &out)
+            respond(&mut s, code, ok_origin, "application/octet-stream", "", &out); progress::end();
+        }
+        ("GET", "/v1/progress") => {   // §RVT-PROGRESS: what the one running job is doing; never takes the job lock, reads no body
+            respond(&mut s, "200 OK", ok_origin, "application/json", "", progress::json().as_bytes())
         }
         _ => respond(&mut s, "404 Not Found", ok_origin, "text/plain", "", b"not found"),
     }
