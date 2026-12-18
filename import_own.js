@@ -352,7 +352,7 @@ async function handleImportFile(file) {
   progressBar.parentElement.style.display = 'block'; progressBar.style.width = '0%'; progressBar.style.background = '#0277bd';
   if (file.size > 200 * 1024 * 1024) status.textContent = 'Very large (' + sizeMB + 'MB) — may take a few minutes';
   const arrayBuffer = await file.arrayBuffer();
-  var workerFile = (fmt.route === 'ifc') ? 'viewer/import_worker.js?v=2f2c5277' : 'viewer/mesh_import_worker.js?v=25d1d31f';
+  var workerFile = (fmt.route === 'ifc') ? 'viewer/import_worker.js?v=0532cbc4' : 'viewer/mesh_import_worker.js?v=25d1d31f';
   var workerMsg = (fmt.route === 'ifc') ? { arrayBuffer, filename: file.name } : { arrayBuffer, filename: file.name, ext: fmt.ext };
   if (fmt.route === 'ifc') {
     try { workerMsg.wasmBytes = await _getWebIfcWasm(); }
@@ -524,7 +524,7 @@ function _parseOwnIFC(file, onProgress, forceGeorefOffset) {
     var workerMsg = { arrayBuffer: await file.arrayBuffer(), filename: file.name, forceGeorefOffset: forceGeorefOffset || null };
     try { workerMsg.wasmBytes = await _getWebIfcWasm(); }
     catch (engineErr) { reject(engineErr); return; }
-    var worker = _createWorker('viewer/import_worker.js?v=2f2c5277');
+    var worker = _createWorker('viewer/import_worker.js?v=0532cbc4');
     worker.onmessage = function (e) {
       var msg = e.data;
       if (msg.type === 'progress') { if (onProgress) onProgress(msg.pct, msg.phase); return; }
@@ -583,7 +583,8 @@ function _applySiteIdentityCorrection(fileResults, sessionGeorefOffset) {
         applied[2] - e.loc[2] + canonical[2] - sessOff[2],
       ];
       e.fr.result.transforms.forEach(function (t) { t.cx += shift[0]; t.cy += shift[1]; t.cz += shift[2]; });
-      (e.fr.result.spaces || []).forEach(function (r) { if (r.cx != null) { r.cx += shift[0]; r.cy += shift[1]; r.cz += shift[2]; } });   // §IMPORT_SPACES
+      (e.fr.result.spaces || []).forEach(function (r) { if (r.cx != null) { r.cx += shift[0]; r.cy += shift[1]; r.cz += shift[2]; }
+        if (r.outline) { var _o = JSON.parse(r.outline); _o.z0 += shift[2]; _o.z1 += shift[2]; _o.loops.forEach(function (L) { L.forEach(function (p) { p[0] += shift[0]; p[1] += shift[1]; }); }); r.outline = JSON.stringify(_o); } });   // §ROOM-OUTLINE: the outline moves with its box   // §IMPORT_SPACES
       console.log('§SITE_IDENTITY_AUTOFIX ' + e.fr.name + ' site guid=' + guid + ' own=(' + e.loc.join(',') +
         ') vs sibling-consensus=(' + canonical.join(',') + ') corrected shift=(' +
         shift.map(function (v) { return v.toFixed(2); }).join(',') + ')');

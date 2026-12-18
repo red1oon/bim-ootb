@@ -93,8 +93,8 @@
 <link rel="preload" as="script" href="export_menu.js?v=11f45aa3" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="whatif.js?v=cc6ce268" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="whatif_panel.js?v=5f20011f" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="import_db_builder.js?v=3ab79df6" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="import.js?v=fa622e51" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="import_db_builder.js?v=05fd75de" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="import.js?v=1c97b20e" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_dims.js?v=1909aacc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_config.js?v=0115fc75" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_views.js?v=b0183657" media="(min-device-width: 1024px)">
@@ -1013,8 +1013,8 @@ var _DESK = [
   ['excel.js?v=5262ce12', '../common/bcf_write.js?v=413ca62b', 'bcf_export.js?v=dfcc10c2'],
   ['../modeller/lod/lod_reader.js?v=1deebe60', '../modeller/lod/lod_ifc.js?v=fe98c608', 'ifc_export_shared.js?v=867f3dee', 'export_menu.js?v=11f45aa3'],
   ['whatif.js?v=cc6ce268', 'whatif_panel.js?v=5f20011f'],
-  ['import_db_builder.js?v=3ab79df6'],
-  ['import.js?v=fa622e51'],
+  ['import_db_builder.js?v=05fd75de'],
+  ['import.js?v=1c97b20e'],
   ['grid_dims.js?v=1909aacc', 'grid_config.js?v=0115fc75', 'grid_views.js?v=b0183657', 'grid_door_arcs.js?v=9e1d6600', 'section_cut.js?v=0cc9e579', 'elevation.js?v=c409ae11', 'grid_contours.js?v=f9be77cd', 'grid_dim_chains.js?v=1b38a638'],
   ['grid_state.js?v=9ac5f011'],
   ['grid_kinematics.js?v=f6c0129b', 'grid_recompose.js?v=9f4518dd'],
@@ -1070,7 +1070,7 @@ function _desk(i) {
 <script>_desk(4)</script>
 <script src="surface_r10.js?v=0dced81c" onerror="console.warn('§LOAD_FAIL surface_r10.js — §SURFACE_R10 opening split disabled')"></script>
 <script src="dup_shell.js?v=b89ae7b9" onerror="console.warn('§LOAD_FAIL dup_shell.js')"></script>
-<script src="streaming.js?v=ecec8b80" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
+<script src="streaming.js?v=78dc2abb" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
 <script src="panels.js?v=895e17e9" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
@@ -1083,6 +1083,7 @@ function _desk(i) {
 <script src="cpe_escape_route.js?v=13088569" onerror="console.warn('§LOAD_FAIL cpe_escape_route.js — escape route reveal disabled')"></script>
 <script>_desk(8)</script>
 <script src="../common/storey_raster.js?v=9addae90" onerror="console.warn('§LOAD_FAIL storey_raster.js — flythru areas disabled')"></script>
+<script src="../common/room_outline.js?v=2be0da3c" onerror="console.warn('§LOAD_FAIL room_outline.js — rooms keep their box only')"></script>
 <script>_desk(9)</script>
 <script src="sun_path.js?v=508943d8" onerror="console.warn('§LOAD_FAIL sun_path.js — sun position + angle of attack disabled')"></script>
 <script>_desk(10)</script>
@@ -1288,7 +1289,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=803f9851"></script>
+<script src="main.js?v=d0f40283"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

@@ -238,18 +238,19 @@ function buildImportDBs(SQL, data) {
   }
 
   // §IMPORT_SPACES (prompts/IMPORT_KEEPS_IFCSPACE.md): what the file states about its rooms, kept as a record beside the model.
-  // NEVER spatial_structure or rel_contained_in_space: those belong to the Find panel room injection, and a row there would switch its needle off.
+  // The builder never writes spatial_structure or rel_contained_in_space (W0). Since §ROOM-OUTLINE (2026-12-18, REAL ROOMS WIN) the LOAD makes the
+  // record real rooms of the in-memory DB (common/room_outline.js materialise, streaming.js), which keeps the room injection off by its own rule.
   if (data.spaces && data.spaces.length) {
-    db.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)');
-    var stmtSp = db.prepare('INSERT OR IGNORE INTO ifc_spaces VALUES (?,?,?,?,?,?, ?,?,?, ?,?,?)');
-    data.spaces.forEach(function (r) { stmtSp.run([r.guid, r.name, r.longName, r.storey, r.objectType, r.predefinedType, r.cx, r.cy, r.cz, r.sx, r.sy, r.sz]); });
+    db.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL, outline_json TEXT)');   // outline_json: §ROOM-OUTLINE (IMPORT_KEEPS_IFCSPACE.md), NULL = box only
+    var stmtSp = db.prepare('INSERT OR IGNORE INTO ifc_spaces VALUES (?,?,?,?,?,?, ?,?,?, ?,?,?, ?)');
+    data.spaces.forEach(function (r) { stmtSp.run([r.guid, r.name, r.longName, r.storey, r.objectType, r.predefinedType, r.cx, r.cy, r.cz, r.sx, r.sy, r.sz, r.outline || null]); });
     stmtSp.free();
     // Same table as the shared extractor (ifc_extract_core.js), read by the Modeller's open_building_db.js. Rooms only here.
     db.run('CREATE TABLE IF NOT EXISTS element_pset_common (guid TEXT, pset TEXT, name TEXT, value TEXT, source TEXT, PRIMARY KEY (guid, pset, name))');
     var stmtSpp = db.prepare("INSERT OR IGNORE INTO element_pset_common VALUES (?,?,?,?,'occurrence')");
     (data.spaceProps || []).forEach(function (r) { stmtSpp.run(r); });
     stmtSpp.free();
-    console.log('§IMPORT_SPACES_DB spaces=' + data.spaces.length + ' props=' + (data.spaceProps || []).length);
+    console.log('§IMPORT_SPACES_DB spaces=' + data.spaces.length + ' outlines=' + data.spaces.filter(function (r) { return r.outline; }).length + ' props=' + (data.spaceProps || []).length);
   }
 
   db.run('COMMIT');

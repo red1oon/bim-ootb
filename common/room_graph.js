@@ -97,6 +97,20 @@
   // rooms). buildGraph() below uses it to TAG utility room nodes; _buildAdjacency() applies a
   // routing-cost penalty (NOT removal) to any edge touching one — see UTILITY_EDGE_PENALTY.
   var RoomHabitability = (typeof module !== 'undefined' && module.exports) ? require('./room_habitability.js') : ROOT.RoomHabitability;
+  // §ROOM-OUTLINE (bim-ootb prompts/IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE, 2026-12-18): a room the file states with a real
+  // footprint (ifc_spaces.outline_json) is judged by that footprint — the ONE point-in-room of common/room_outline.js — not by its
+  // bounding box. A room without one keeps exactly the old rect answers. Dual-mode like the modules above.
+  var RoomOutline = (typeof module !== 'undefined' && module.exports) ? require('./room_outline.js') : ROOT.RoomOutline;
+  // distance from a point to a room: its outline when it has one, else its nearest rect (the old answer, unchanged)
+  function _roomDist(g, x, y) {
+    if (g.outline && RoomOutline) return RoomOutline.dist(g.outline, x, y);
+    var best = Infinity, rs = g.rects || [];
+    for (var i = 0; i < rs.length; i++) {
+      var r = rs[i], dx = Math.max(0, Math.max(r.x0 - x, x - r.x1)), dy = Math.max(0, Math.max(r.y0 - y, y - r.y1));
+      best = Math.min(best, Math.hypot(dx, dy));
+    }
+    return best;
+  }
 
   // Ported verbatim from scripts/compile_rooms.py — see file header. Not a new number.
   var DOOR_BUFFER_SLACK = 0.20;
@@ -354,6 +368,16 @@
       g.cx = g._sumx / g._n; g.cy = g._sumy / g._n; g.cz = g._sumz / g._n;
       delete g._sumx; delete g._sumy; delete g._sumz; delete g._n;
     });
+    // §ROOM-OUTLINE: attach the file's footprint (a one-rect room whose guid the record outlines); the node's point — where a
+    // route starts and ends — moves to a point INSIDE the footprint (a box centre can lie outside an L-shaped room)
+    var _outl = RoomOutline ? RoomOutline.outlinesOf(dbQuery) : {}, _nOutl = 0, _nMoved = 0;
+    order.forEach(function (lg) {
+      var g = nodes[lg], o = _outl[lg];
+      if (!o || g.rects.length !== 1) return;
+      g.outline = o; _nOutl++;
+      if (!RoomOutline.contains(o, g.cx, g.cy)) { var ip = RoomOutline.interiorPoint(o); if (ip) { g.cx = ip.x; g.cy = ip.y; _nMoved++; } }
+    });
+    if (_nOutl) log('§ROOM_GRAPH_OUTLINES rooms=' + order.length + ' outlined=' + _nOutl + ' pointMovedInside=' + _nMoved);
     var roomOrder = order.slice(); // §API-COMPAT: exposed graph.nodes stays room-only (see file header)
 
     // §STOREY-Z: derive each storey's z from its own rooms' average center_z (robust even where an
@@ -412,6 +436,7 @@
           var overlapsRealRoom = roomOrder.some(function (lg) {
             var g = nodes[lg];
             if (g.storey !== b.storey) return false;
+            if (g.outline && RoomOutline) return RoomOutline.rectOverlap(g.outline, rc) > 0.5;   // §ROOM-OUTLINE: the real footprint, not its box
             return g.rects.some(function (r) { return rectOverlapArea(r, rc) > 0.5; });
           });
           if (overlapsRealRoom) { corridorRoomsSkippedOverlap++; return; } // a real compiled room already occupies (part of) this space — don't shadow it
@@ -614,8 +639,7 @@
       roomOrder.forEach(function (lg) {
         var g = nodes[lg];
         if (g.storey !== storey) return; // per-storey, same discipline as compile_rooms.py storey_doors()
-        var best = Infinity;
-        for (var i = 0; i < g.rects.length; i++) best = Math.min(best, rectDist(g.rects[i], dx, dy));
+        var best = _roomDist(g, dx, dy);   // §ROOM-OUTLINE (rects when the room has no outline: the old loop)
         if (best <= buf) cands.push({ lg: lg, dist: best });
       });
       cands.sort(function (p, q) { return p.dist - q.dist; });
@@ -914,7 +938,7 @@
     roomOrder.forEach(function (lg) {
       var g = nodes[lg];
       if (!roomRectsByStorey[g.storey]) roomRectsByStorey[g.storey] = [];
-      g.rects.forEach(function (rc) { roomRectsByStorey[g.storey].push(rc); });
+      g.rects.forEach(function (rc) { roomRectsByStorey[g.storey].push(g.outline ? { x0: rc.x0, x1: rc.x1, y0: rc.y0, y1: rc.y1, outline: g.outline } : rc); });   // §ROOM-OUTLINE: the walkable test reads the footprint
     });
 
     // ── E4: exit detection, REVIVED correctly (EXIT_DETECTION.md, 2026-09-11) ──
@@ -974,8 +998,7 @@
       roomOrder.forEach(function (lg) {
         var g = nodes[lg];
         if (g.storey !== storey) return;
-        var best = Infinity;
-        for (var i = 0; i < g.rects.length; i++) best = Math.min(best, rectDist(g.rects[i], dx, dy));
+        var best = _roomDist(g, dx, dy);   // §ROOM-OUTLINE (rects when the room has no outline: the old loop)
         if (best <= buf && best < nearestRoomDist) { nearestRoomDist = best; nearestRoom = lg; }
       });
       if (nearestRoom) {
@@ -1068,7 +1091,9 @@
         var mg = nodes[mlg];
         pts.forEach(function (p) {
           var d;
-          if (mg.rects && mg.rects.length) {
+          if (mg.outline && RoomOutline) {
+            d = RoomOutline.dist(mg.outline, p.cx, p.cy);   // §ROOM-OUTLINE
+          } else if (mg.rects && mg.rects.length) {
             d = Infinity;
             for (var ri = 0; ri < mg.rects.length; ri++) {
               var rc = mg.rects[ri];
@@ -1438,7 +1463,7 @@
       var CORRIDOR_RECT_SLACK = 0.3; // §CORRIDOR-RECT-SLACK, unchanged — see _pointWalkable's comment
       var infl = function (list, pad) {
         return (list || []).map(function (r) {
-          return { x0: r.x0 - pad, x1: r.x1 + pad, y0: r.y0 - pad, y1: r.y1 + pad };
+          return r.outline ? { x0: r.x0 - pad, x1: r.x1 + pad, y0: r.y0 - pad, y1: r.y1 + pad, outline: r.outline, pad: pad } : { x0: r.x0 - pad, x1: r.x1 + pad, y0: r.y0 - pad, y1: r.y1 + pad };
         });
       };
       var all = infl(graph.roomRectsByStorey && graph.roomRectsByStorey[storey], DOOR_BUFFER_SLACK)
@@ -1466,7 +1491,7 @@
     if (!list) return false;
     for (var i = 0; i < list.length; i++) {
       var q = list[i];
-      if (px >= q.x0 && px <= q.x1 && py >= q.y0 && py <= q.y1) return true;
+      if (px >= q.x0 && px <= q.x1 && py >= q.y0 && py <= q.y1 && (!q.outline || !RoomOutline || RoomOutline.dist(q.outline, px, py) <= q.pad)) return true;   // §ROOM-OUTLINE
     }
     return false;
   }
