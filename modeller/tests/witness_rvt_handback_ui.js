@@ -84,7 +84,12 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     await pg.evaluate(() => { window.fetch = window.__origFetch; });
     check('RED NO-TABLE', 'with the control table unreadable nothing is written and the reason says so (no table, no write)', rT.hb && rT.hb.reason === 'no_capability_table' && afterT === beforeT, `reason=${rT.hb && rT.hb.reason} files ${beforeT}->${afterT}`);
     // RED: instrument stopped
-    vault.kill(); await new Promise(r => setTimeout(r, 800));
+    // wait for the instrument's port to CLOSE, not a fixed 800 ms (that flaked 1 of 3 runs, 2026-12-18; RVT_LANE next 8)
+    vault.kill();
+    const refused = () => new Promise(r => { const c = net.connect(vport, '127.0.0.1'); c.on('connect', () => { c.destroy(); r(false); }); c.on('error', () => r(true)); });
+    let closedAfter = -1;
+    for (let t = 0; t < 100; t++) { if (await refused()) { closedAfter = t * 100; break; } await new Promise(r => setTimeout(r, 100)); }
+    say(`§W_RVT_HANDBACK_PORT_CLOSED ms=${closedAfter}`);
     const before = fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).length;
     const r2 = await saveBack(), after = fs.readdirSync(OUT).filter(f => /\.(rvt|json)$/.test(f)).length;
     check('RED NO-INSTRUMENT', 'with the instrument stopped nothing is written and the reason says so', r2.hb && r2.hb.reason === 'no_instrument' && after === before, `reason=${r2.hb && r2.hb.reason} files ${before}->${after}`);
