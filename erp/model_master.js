@@ -369,6 +369,11 @@
     // MResource / MResourceType save hooks (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-MRESOURCE): a resource makes its own Resource product - W-MRESOURCE
     s_resource: { before: resourceBefore, afterNew: [resourceAfterSave], afterChange: [resourceAfterSave], beforeDelete: resourceBeforeDelete },   // MResource.beforeSave :206-226 / afterSave :228-239 / beforeDelete :241-253
     s_resourcetype: { before: resourceTypeBefore, afterChange: [resourceTypeAfterChange] },                                                    // MResourceType.beforeSave :128-146 / afterSave :148-170 (not new)
+    // routing + planning save hooks (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-WORKFLOW-SAVE) - W-WFSAVE
+    ad_workflow: { before: workflowBefore, afterNew: [workflowAfterNew], afterChange: [workflowAfterChange] },   // MWorkflow.beforeSave (validate) / afterSave
+    ad_wf_node: { before: wfNodeBefore },                                                                        // MWFNode.beforeSave
+    ad_wf_nodenext: { before: wfNodeNextBefore },                                                                // MWFNodeNext.beforeSave
+    pp_product_planning: { before: productPlanningBefore },                                                      // MPPProductPlanning.beforeSave :190-215
   };
 
 
@@ -618,6 +623,56 @@
         var ch = productFromResourceType(p, rt); if (Object.keys(ch).length) ML.saveEx(trx, 'm_product', p, ch);
       });
     }
+    return null;
+  }
+
+  // ── MWorkflow / MWFNode / MWFNodeNext / MPPProductPlanning (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-WORKFLOW-SAVE) - W-WFSAVE ──
+  // MWorkflow.beforeSave -> validate() :640-664: IsValid = a start node (+ DocValueLogic for a Document Value workflow); a Manufacturing workflow has no AD_Table
+  function workflowBefore(trx, r) {
+    var valid = Number(r.ad_wf_node_id || 0) !== 0 && !(r.workflowtype === 'V' && (r.docvaluelogic == null || String(r.docvaluelogic).length === 0));
+    if (r.workflowtype === 'M') r.ad_table_id = null;                                                    // setAD_Table_ID(0)
+    r.isvalid = valid ? 'Y' : 'N';
+    return null;
+  }
+  // MWorkflow.afterSave :702-740 - new: the nodes in order are saved (a new row has none) and MWorkflowAccess(this, AD_Role_ID of the session) is saved
+  function workflowAfterNew(trx, r) {
+    var role = trx.env && trx.env.role;
+    if (role == null) return null;
+    if (trx.find('ad_workflow_access', { ad_workflow_id: r.ad_workflow_id, ad_role_id: role }).length) return null;
+    ML.newRecord(trx, 'ad_workflow_access', { ad_client_id: r.ad_client_id, ad_org_id: 0, ad_workflow_id: r.ad_workflow_id, ad_role_id: role, isreadwrite: 'Y', isactive: 'Y' }).saveEx();   // MWorkflowAccess(MWorkflow, int) :82-90
+    return null;
+  }
+  // not new: IsActive / Name / Description changed -> the AD_Menu entries of the workflow follow
+  function workflowAfterChange(trx, r, old) {
+    if (!(changed(old, r, 'isactive') || changed(old, r, 'name') || changed(old, r, 'description'))) return null;
+    trx.find('ad_menu', { ad_workflow_id: r.ad_workflow_id }).forEach(function (m) { ML.saveEx(trx, 'ad_menu', m, { isactive: r.isactive, name: r.name, description: r.description == null ? null : r.description }); });
+    return null;
+  }
+  // MWFNode.beforeSave - the column each Action needs (log.saveError("FillMandatory", Msg.getElement(..)))
+  var WFNODE_NEEDS = { P: 'AD_Process_ID', R: 'AD_Process_ID', T: 'AD_Task_ID', D: 'DocAction', M: 'R_MailText_ID', F: 'AD_Workflow_ID', C: 'AD_Column_ID', X: 'AD_Form_ID', W: 'AD_Window_ID', I: 'AD_InfoWindow_ID' };
+  function wfNodeBefore(trx, r) {
+    var a = r.action, need = WFNODE_NEEDS[a];
+    if (a === 'V') {
+      if (r.attributevalue == null) return '@FillMandatory@ @AttributeValue@';
+      if (Number(r.ad_column_id || 0) > 0) trx.say('§MASTER-NOT-PORTED NP-6 MWFNode.beforeSave secure/advanced column access check node=' + r.ad_wf_node_id);
+    } else if (need) {
+      var v = r[need.toLowerCase()];
+      if (need === 'DocAction' ? (v == null || String(v).length === 0) : Number(v || 0) === 0) return '@FillMandatory@ @' + need + '@';   // legacy shows "Fill mandatory fields: <element>"
+    }
+    return null;
+  }
+  // MWFNodeNext.beforeSave: SeqNo 0 -> COALESCE(MAX(SeqNo),0)+10 of the node
+  function wfNodeNextBefore(trx, r) {
+    if (Number(r.seqno || 0) === 0) { var mx = 0; trx.find('ad_wf_nodenext', { ad_wf_node_id: r.ad_wf_node_id }).forEach(function (x) { mx = Math.max(mx, Number(x.seqno || 0)); }); r.seqno = mx + 10; }
+    return null;
+  }
+  // MPPProductPlanning.beforeSave :190-215
+  function productPlanningBefore(trx, r) {
+    if (r.order_policy == null) r.order_policy = 'LFL';                                                  // ORDER_POLICY_Lot_For_Lot
+    var mn = Number(r.order_min || 0), mx = Number(r.order_max || 0);
+    if (mn > 0 && mx > 0 && mn > mx) return '@Order_Min@ > @Order_Max@';                               // legacy shows "Minimum Order Qty > Maximum Order Qty"
+    if (r.order_policy === 'POQ' && !(Number(r.order_period || 0) > 0)) return '@Order_Period@ <= 0';
+    if (r.order_policy === 'FOQ' && !(Number(r.order_qty || 0) > 0)) return '@Order_Qty@ <= 0';
     return null;
   }
 
