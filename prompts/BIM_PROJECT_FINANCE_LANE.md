@@ -211,3 +211,30 @@ Rule: (1) `proj_fold.js` — class `IfcBuildingElementProxy` WITH a discipline f
 desc "N ea · discipline ROAD"); every other class unchanged. (2) `navigate_find.js _selectionPriced` — a discipline in `rates.js CIVIL_RATES`
 (the owner `boq_charts.html` already uses) prices from it; `rate:null` (no cited SoR) → qty carried, price 0, row `unpriced`, desc flag "rate not set". No second rate table.
 Witness: 5 lines, qty = DB counts, price per CIVIL_RATES (log both); RED control = origin/main gives 1 lumped line; fleet (SampleHouse, Hospital) lines/amounts identical.
+
+## §KIND_PROPERTY (2026-12-18) — Find lists a type's KINDS from its own property; spec, then `viewer/tests/witness_find_kind_property.js` + `witness_civil_find_erp_push.js` leg 6
+Defect (measured on the Civil Works model, bim-compiler `prompts/FILM_CIVILWORKS_ERP_LIBERO.md` item 2 b6): Find › Discipline › Geotechnical (9,145)
+lists ONE type row "Building Element Proxy (9145)". The piles (7,575), soil nails (1,338), horizontal drains (228) and walls (4) differ only by a
+PROPERTY (`element_psets` name `15_Name`); Find reads no property, so the user cannot select the piles and › ERP cannot push 7,575.
+Rule (one generic owner, NO property name typed in code — `cpe_road_panels.js` hardcodes `15_Name`, this must not): `FindKindProperty.pick(q, { col, val, ifc, bld })`
+in `viewer/find_kind_property.js`. For the group = elements_meta rows with `col = val AND ifc_class = ifc` (and `building = bld` when the tree is scoped; n distinct guids), the KIND property is the
+`(pset, name)` of `element_psets` that (1) EVERY element of the group carries (distinct guids == n), (2) has 2..50 distinct values (1 value names the
+project, not a kind; more than 50 is a measurement, not a kind), (3) among those, the MOST distinct values; tie → lowest `pset`, then `name`.
+None → `null` and the tree is exactly as before. No `element_psets` table → `null` (every shipped building DB today: measured 0 of 15 have it).
+UI (`nf_isolate_drill.js` type row): when `pick` returns a property, the type row's expand lists one row per VALUE (label = the value, count), largest
+first; tap = the same group select a type tap makes (`_drillSelect`, type = parent, label "PILE EMBANKMENT @ Geotechnical") AND the selection bar shows
+(label · n elements), so the cost and › ERP act on exactly that set; the value row's own expand → its items (the existing item list). Logs
+`§FIND_KIND col= val= ifc= prop="<pset>/<name>" values=<k> rows=[v:n,...]` once per expand, `§FIND_KIND none ...` when no property qualifies.
+Measured on the Civil Works model before code: the rule picks `15_Name` (4 values) over `01_Component_Name` (2) for GEOTECH proxies, and fires on NO
+other (discipline, class) group of that model.
+Witness: (node, real model) pick = 15_Name, rows PILE EMBANKMENT 7575 / SOIL NAILING 1338 / HORIZONTAL DRAIN 228 / REINFORCED CONCRETE WALL 4, sum = 9145;
+every other group of the model → null; a DB without the table → null; FALSIFIERS: a copy where one pile loses its 15_Name → the rule must not pick
+15_Name (coverage), a copy where all 15_Name values are equal → not picked (1 value). (browser, real model) tap the PILE EMBANKMENT row → bar
+"PILE EMBANKMENT @ Geotechnical · 7575 elements", › ERP → one Project Order line qty 7575 (Geotech, rate per CIVIL_RATES, "rate not set").
+**DONE (witness) 2026-12-18:** node `§W-FIND-KIND PASS (judged=14)` on the real Civil Works model (survey 17 groups, fired 1: GEOTECH proxies →
+`15_Name`, rows PILE EMBANKMENT 7575 / SOIL NAILING 1338 / HORIZONTAL DRAIN 228 / REINFORCED CONCRETE WALL 4; F1 coverage → `01_Component_Name`,
+F2 one value → `01_Component_Name`, F3 no table → none); `BREAK=hardcode` (a typed property name) → `FAIL (fails=4)`. Browser
+`LEG=kind node tests/witness_civil_find_erp_push.js` → `§W-CIVIL-FIND-ERP PASS`: 4 kind rows, piles row 7575, bar "PILE EMBANKMENT @ GEOTECH ·
+7575 elements", `§FIND_COST ... elements=7575`, › ERP one line "Geotech (BIM)" qty 7575 price 0 "rate not set", 0 pageerrors. The leg cannot pass on
+a tree without this rule (no `data-find-kind` row exists there). Also: `cpe_road_panels.js` logs `§ROAD_PANELS_CARD` (each card's rows, once at
+plan time) so a film that cuts to a card voices its numbers from the log.
