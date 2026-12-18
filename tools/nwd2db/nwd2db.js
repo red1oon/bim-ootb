@@ -70,11 +70,18 @@ async function main() {
   for (const ins of S.Instances) { const o = owner(ins.ElementId); if (o == null) { orphan++; continue; } (inst.get(o) || inst.set(o, []).get(o)).push(ins); }
   const facts = e => { const f = {}; for (const pid of e.PropertySetIds || []) { const p = PS.get(pid); if (!p || p.Name !== 'Element') continue; for (const q of p.Properties) f[q.Name] = txt(q.Value); } return f; };
   // ifc_class rule (§NWD-R2): the .rvt DB's class for the same GlobalId, else the category's majority class among matched pairs, else the IFC catch-all
-  const rvtClass = new Map();
-  if (rvtPath) { const R = new SQL.Database(fs.readFileSync(rvtPath)); const r = R.exec('SELECT guid, ifc_class FROM elements_meta'); (r[0] ? r[0].values : []).forEach(v => rvtClass.set(v[0], v[1])); R.close(); }
+  const rvtClass = new Map(), rvtSpaces = new Set();
+  if (rvtPath) { const R = new SQL.Database(fs.readFileSync(rvtPath)); const r = R.exec('SELECT guid, ifc_class FROM elements_meta'); (r[0] ? r[0].values : []).forEach(v => rvtClass.set(v[0], v[1]));
+    try { const sp = R.exec('SELECT guid FROM ifc_spaces'); (sp[0] ? sp[0].values : []).forEach(v => rvtSpaces.add(v[0])); } catch (e) { } R.close(); }
+  // Revit keeps rooms / spaces / areas as SPACES (the Viewer: ifc_spaces), never as building elements: a supplement never writes them as elements
+  const SPACE_CATEGORIES = new Set(['Rooms', 'Spaces', 'Areas']), keepSpaces = a.includes('--include-spaces');   // --include-spaces = W-NWD-SUPPLEMENT's RED only
+  // Revit's category tree: a railing's top rail / handrail is a sub-category of Railings (Revit: OST_RailingTopRail, OST_RailingHandRail under OST_StairsRailing),
+  // so with no matched pair of its own it takes the Railings category's class
+  const PARENT_CATEGORY = { 'Top Rails': 'Railings', 'Handrails': 'Railings' };
   const tally = new Map();
   for (const id of inst.keys()) { const e = E.get(id), c = rvtClass.get(e.IfcGuid); if (!c) continue; const t = tally.get(e.Category) || tally.set(e.Category, new Map()).get(e.Category); t.set(c, (t.get(c) || 0) + 1); }
   const byCat = new Map([...tally].map(([cat, t]) => [cat, [...t].sort((x, y) => y[1] - x[1])[0][0]]));
+  for (const [c, pc] of Object.entries(PARENT_CATEGORY)) if (!byCat.has(c) && byCat.has(pc)) byCat.set(c, byCat.get(pc));
   const why = { same_guid: 0, category_majority: 0, proxy: 0 };
   const elements = [], transforms = [], geometries = [], psets = [];
   let tris = 0, verts = 0, noGeom = 0;
@@ -93,7 +100,8 @@ async function main() {
     }
     if (P.length < 9 || I.length < 3) { noGeom++; continue; }
     if (supp) {   // (after the mesh test: an element with no triangles is counted as not drawable, whatever its ids)   // the overlay: only what the .rvt DB lacks, and only if the element still exists in the current .rvt
-      if (rvtClass.has(e.IfcGuid)) { sup.already_in_rvt++; continue; }
+      if (rvtClass.has(e.IfcGuid) || rvtSpaces.has(e.IfcGuid)) { sup.already_in_rvt++; continue; }
+      if (!keepSpaces && SPACE_CATEGORIES.has(e.Category)) { sup.space_not_element = (sup.space_not_element || 0) + 1; continue; }
       if (!f.Id) { sup.no_element_id++; continue; }
       if (!live.has(String(f.Id))) { sup.not_in_current_elemtable++; continue; }
     }
@@ -120,7 +128,7 @@ async function main() {
   const db = new SQL.Database(fs.readFileSync(outPath)), cnt = t => db.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0];
   say(`§NWD_R2_SCENE elements_nodes=${S.Elements.length} with_ifcguid=${S.Elements.filter(e => e.IfcGuid).length} instances=${S.Instances.length} unique_geometries=${S.Geometries.length} orphan_instances=${orphan} source_unit=${model.SourceLengthUnit || '?'} application=${model.Application || '?'}`);
   say(`§NWD_R2_CLASS_RULE rvt_db=${rvtPath ? 'given' : 'none'} same_guid=${why.same_guid} category_majority=${why.category_majority} proxy=${why.proxy} categories_mapped=${byCat.size}`);
-  if (supp) say(`§NWD_R2_SUPPLEMENT written=${sup.written} already_in_rvt=${sup.already_in_rvt} refused_not_in_current_elemtable=${sup.not_in_current_elemtable} refused_no_element_id=${sup.no_element_id} live_ids=${live.size} by_category=${JSON.stringify(sup.by_category)} lines_not_drawable=${noGeom}`);
+  if (supp) say(`§NWD_R2_SUPPLEMENT written=${sup.written} already_in_rvt=${sup.already_in_rvt} refused_not_in_current_elemtable=${sup.not_in_current_elemtable} refused_no_element_id=${sup.no_element_id} spaces_not_elements=${sup.space_not_element || 0} include_spaces=${keepSpaces} live_ids=${live.size} by_category=${JSON.stringify(sup.by_category)} lines_not_drawable=${noGeom}`);
   say(`§NWD_R2_DB elements_meta=${cnt('elements_meta')} element_transforms=${cnt('element_transforms')} element_instances=${cnt('element_instances')} component_geometries=${cnt('component_geometries')} element_psets=${cnt('element_psets')} elements_with_ifcguid_but_no_mesh=${noGeom} verts=${verts} tris=${tris} scramble=${scramble} mb=${(fs.statSync(outPath).size / 1048576).toFixed(1)} secs=${((Date.now() - t0) / 1000).toFixed(1)}`);
 }
 main().catch(e => { say('§NWD_R2_ERROR ' + (e && e.stack || e)); process.exit(1); });
