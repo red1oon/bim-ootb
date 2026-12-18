@@ -249,7 +249,7 @@ async function initViewer() {
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=fa66a33f',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=06f2939e',
+        'nf_highlight_cost.js?v=37c151d1',
         'nf_room.js?v=c6887043',
         'nf_trees.js?v=353e9f5e',
         'nf_isolate_drill.js?v=ae0f3411',
