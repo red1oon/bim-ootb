@@ -10,6 +10,7 @@
 //        re-centred, FNV-hashed and normal-averaged the way viewer/import_worker.js does; ifc_class from the .rvt DB (same GlobalId, else the
 //        category's majority class among matched pairs, else IfcBuildingElementProxy); discipline = import_worker.js's own classifyDisc.
 // usage: node tools/nwd2db/nwd2db.js SCENE.json OUT.db [--rvt-db RVT.db] [--scramble]    (--scramble = W-NWD-R2's RED: every GlobalId replaced)
+//        SUPPLEMENT (§NWD-R2 SUPPLEMENT): ... --rvt-db RVT.db --supplement --live-ids IDS.txt → ONLY the elements the .rvt DB lacks, live in the current ElemTable, YELLOW + provenance
 // No network. Counts only on stdout (private models: never a name, path or value in a committed log).
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -52,9 +53,12 @@ const txt = v => v == null ? null : (typeof v === 'object' ? (v.Text != null ? v
 
 async function main() {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
-  const [scenePath, outPath] = a.filter((x, i) => !x.startsWith('--') && !(i > 0 && a[i - 1] === '--rvt-db'));
+  const [scenePath, outPath] = a.filter((x, i) => !x.startsWith('--') && !(i > 0 && (a[i - 1] === '--rvt-db' || a[i - 1] === '--live-ids')));
   if (!scenePath || !outPath) { say('usage: nwd2db.js SCENE.json OUT.db [--rvt-db RVT.db] [--scramble]'); process.exit(2); }
-  const scramble = a.includes('--scramble'), rvtPath = opt('--rvt-db'), t0 = Date.now();
+  const scramble = a.includes('--scramble'), rvtPath = opt('--rvt-db'), t0 = Date.now(), supp = a.includes('--supplement'), liveP = opt('--live-ids');
+  if (supp && (!rvtPath || !liveP)) { say('§NWD_R2_VERDICT REFUSED reason=supplement_needs_--rvt-db_and_--live-ids'); process.exit(2); }
+  const live = supp ? new Set(fs.readFileSync(liveP, 'utf8').split('\n').filter(Boolean)) : null, sup = { already_in_rvt: 0, not_in_current_elemtable: 0, no_element_id: 0, written: 0, by_category: {} };
+  const YELLOW = '0.961,0.851,0.039,1.000';   // the lane's YELLOW (rgba(245,217,10)): recovered, unconfirmed
   const SQL = await require(path.join(NM, 'sql.js'))(), V = loadViewer();
   const S = JSON.parse(fs.readFileSync(scenePath, 'utf8'));
   if (S.Kind !== 'ioscene') { say('§NWD_R2_VERDICT REFUSED reason=not_an_ioscene_json'); process.exit(2); }
@@ -88,6 +92,11 @@ async function main() {
       if (!rgba && MAT.get(ins.MaterialId)) { const c = MAT.get(ins.MaterialId).Color; if (c && !(c[0] > 0.99 && c[1] > 0.99 && c[2] > 0.99)) rgba = c.map(x => (+x).toFixed(3)).join(','); }
     }
     if (P.length < 9 || I.length < 3) { noGeom++; continue; }
+    if (supp) {   // (after the mesh test: an element with no triangles is counted as not drawable, whatever its ids)   // the overlay: only what the .rvt DB lacks, and only if the element still exists in the current .rvt
+      if (rvtClass.has(e.IfcGuid)) { sup.already_in_rvt++; continue; }
+      if (!f.Id) { sup.no_element_id++; continue; }
+      if (!live.has(String(f.Id))) { sup.not_in_current_elemtable++; continue; }
+    }
     const n = P.length / 3; let cx = 0, cy = 0, cz = 0;
     for (let k = 0; k < n; k++) { cx += P[k * 3]; cy += P[k * 3 + 1]; cz += P[k * 3 + 2]; }
     cx /= n; cy /= n; cz /= n;
@@ -96,7 +105,8 @@ async function main() {
     why[via]++;
     const idx = new Int32Array(I), hash = fnv(pos, idx), guid = scramble ? scr(e.IfcGuid) : e.IfcGuid;
     const lvl = e.LevelId != null && LV.get(e.LevelId) ? LV.get(e.LevelId).Name : 'Unknown';
-    elements.push({ guid, ifcClass: cls, name: f.Name || e.Name, storey: lvl, discipline: V.classifyDisc(cls, null, f.Name || e.Name), material: rgba || '' });
+    elements.push({ guid, ifcClass: cls, name: f.Name || e.Name, storey: lvl, discipline: V.classifyDisc(cls, null, f.Name || e.Name), material: supp ? YELLOW : (rgba || '') });
+    if (supp) { sup.written++; sup.by_category[e.Category] = (sup.by_category[e.Category] || 0) + 1; [['source', 'navisworks_cache'], ['saved_at', ((S.Models || [])[0] || {}).CreatedAt || ''], ['reason', 'not_read_by_the_rvt_reader']].forEach(([k, v]) => psets.push([guid, 'Provenance', k, String(v)])); }
     transforms.push({ guid, cx, cy, cz, rx: 0, ry: 0, rz: 0, bx: mx[0] - mn[0], by: mx[1] - mn[1], bz: mx[2] - mn[2] });
     geometries.push({ guid, geomHash: hash, vertices: pos.buffer, indices: idx.buffer, normals: normalsOf(pos, idx, n).buffer });
     [['ElementId', f.Id], ['Category', e.Category || f.Category], ['CategoryId', f['Category Id']], ['Type', f.Type || e.TypeName], ['Family', f.Family], ['Level', lvl], ['NwcSourceId', e.SourceId]]
@@ -110,6 +120,7 @@ async function main() {
   const db = new SQL.Database(fs.readFileSync(outPath)), cnt = t => db.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0];
   say(`§NWD_R2_SCENE elements_nodes=${S.Elements.length} with_ifcguid=${S.Elements.filter(e => e.IfcGuid).length} instances=${S.Instances.length} unique_geometries=${S.Geometries.length} orphan_instances=${orphan} source_unit=${model.SourceLengthUnit || '?'} application=${model.Application || '?'}`);
   say(`§NWD_R2_CLASS_RULE rvt_db=${rvtPath ? 'given' : 'none'} same_guid=${why.same_guid} category_majority=${why.category_majority} proxy=${why.proxy} categories_mapped=${byCat.size}`);
+  if (supp) say(`§NWD_R2_SUPPLEMENT written=${sup.written} already_in_rvt=${sup.already_in_rvt} refused_not_in_current_elemtable=${sup.not_in_current_elemtable} refused_no_element_id=${sup.no_element_id} live_ids=${live.size} by_category=${JSON.stringify(sup.by_category)} lines_not_drawable=${noGeom}`);
   say(`§NWD_R2_DB elements_meta=${cnt('elements_meta')} element_transforms=${cnt('element_transforms')} element_instances=${cnt('element_instances')} component_geometries=${cnt('component_geometries')} element_psets=${cnt('element_psets')} elements_with_ifcguid_but_no_mesh=${noGeom} verts=${verts} tris=${tris} scramble=${scramble} mb=${(fs.statSync(outPath).size / 1048576).toFixed(1)} secs=${((Date.now() - t0) / 1000).toFixed(1)}`);
 }
 main().catch(e => { say('§NWD_R2_ERROR ' + (e && e.stack || e)); process.exit(1); });
