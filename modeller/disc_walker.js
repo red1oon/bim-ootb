@@ -602,6 +602,7 @@
   // §SCHED-SOURCE §3.9: a federated building carries the same room once per discipline model. One physical room is served once. Same box = plan corners and floor within SPACE_SAME_M;
   // a copy that can be typed is kept over one that cannot. A building whose rooms are all different keeps its list untouched, in order.
   var SPACE_SAME_M = 0.25;
+  var ROOM_ONLY_SHARE = 0.5;   // §ROOM-ONLY (DISC_WALK_SCHEDULE_SOURCE.md §7): "most rooms known" = at least half of the spaces served
   function _oneRoomPerBox(disc, all) {
     if (all.length < 2) return all;
     var keep = [], same = function (a, b) { return Math.abs(a.x0 - b.x0) <= SPACE_SAME_M && Math.abs(a.x1 - b.x1) <= SPACE_SAME_M && Math.abs(a.y0 - b.y0) <= SPACE_SAME_M && Math.abs(a.y1 - b.y1) <= SPACE_SAME_M && Math.abs(a.z0 - b.z0) <= SPACE_SAME_M; };
@@ -3322,6 +3323,18 @@
       // byte-identical to before (this branch is unreachable there).
       // §SCHED-SOURCE §3.4/§3.5: a source that served nothing is today's measured walk; one that served part keeps the bands for the rest, never twice in a room.
       var srcNone = ps.fromSource && !ps.placements.length, srcPart = ps.fromSource && ps.placements.length > 0 && ps.spacesUsed < ps.spaces;
+      // §ROOM-ONLY (prompts/DISC_WALK_SCHEDULE_SOURCE.md §7, owner 2026-12-19 "normal room only MEP walking"): when the source serves at least
+      // ROOM_ONLY_SHARE of the building's spaces, the rooms are known: the schedule alone, no measured bands for the rest (they are another
+      // building's per-storey density). The unserved spaces are listed, nothing is placed in them. Below the share: rule 5 as before.
+      if (srcPart) {
+        var roShare = (typeof globalThis !== 'undefined' && typeof globalThis.__dwRoomOnlyShare === 'number') ? globalThis.__dwRoomOnlyShare : ROOM_ONLY_SHARE;   // the witness's RED sets it above 1
+        var roKnown = ps.spaces - ((ps.spaceTypes && ps.spaceTypes.none) || 0);   // spaces the walker typed (a room it knows), with or without a row for this discipline
+        if (roKnown >= roShare * ps.spaces) {
+          console.log(TAG + ' §DW-ROOM-ONLY disc=' + disc + ' known=' + roKnown + ' served=' + ps.spacesUsed + ' spaces=' + ps.spaces + ' share=' + (roKnown / ps.spaces).toFixed(2) +
+            ' unserved=' + JSON.stringify((ps.skippedSpaces || []).slice(0, 12)) + ' (no measured bands: the rooms are known)');
+          srcPart = false;
+        }
+      }
       var pm = (ps.noRules || !ps.spaces || srcNone || srcPart) ? placeMeasured(disc, bdb, opts) : null;
       if (srcPart && (pm.noRules || !pm.placements.length)) {
         console.log(TAG + ' §DW-SCHED-MIXED disc=' + disc + ' scheduled=' + ps.placements.length + ' measuredKept=0 measuredDropped=0 (' + (pm.noRules || 'no band placements') + ')');
