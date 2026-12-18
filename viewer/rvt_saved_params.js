@@ -118,5 +118,60 @@
     var p = await withParams(file, r.ifc, base);
     return { ok: true, ifc: p.text, hist: r.hist, secs: r.secs, wasm_mb: r.wasm_mb, revit: r.revit, warnings: r.warnings, meta: p.meta, byTag: p.byTag };
   }
-  return { PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab };
+  // §RVT-BIG-TWIN (bim-ootb prompts/RVT_LANE.md, Witness: W-RVT-BIG-TWIN): the local instrument's ONE-open route for a file the tab cannot read.
+  // POST /v1/convert-twin → 4-byte length + {elements, release_read, asked, meta, source_sha256, counts, diag} + the IFC text; the values go in
+  // through the SAME pick + inject as the tab route (no second injector). An older instrument (404) falls back to /v1/convert, IFC only.
+  // viaHelper(file, url) → { ok, ifc, hist, meta, byTag, sha256, secs, asked, via } | { ok:false, error }
+  // §RVT-PROGRESS (prompts/LargeRVT.md §4c, owner 2026-12-18 "Do show status message of ops progress"): while an instrument job runs, ask
+  // GET /v1/progress once a second and put its REAL phase / reader stage / upload share / seconds into the status line (no invented percentage:
+  // the reader's partition scan reports only its start and end). One §RVT_PROGRESS line per change of phase or stage. Returns stop().
+  var STEP = { receiving: 'sending the file to the local instrument', hashing: 'checking the file', reading: 'reading the Revit file', 'writing-ifc': 'writing the model',
+    'revit-parameters': 'reading the Revit parameters (Mark, Comments)', sending: 'handing the result to this page', 'rvtio-writing': 'writing your changes into a copy' };
+  var STAGE = { 'schema-parse': 'reading the file layout', 'candidate-scan': 'finding the elements', 'element-decode': 'decoding the elements', 'partition-scan': 'scanning the stored partitions',
+    'saved-graphics': 'reading saved geometry', 'saved-meshes': 'reading saved meshes', 'partition-recovery': 'recovering element records (the long step)' };
+  function watch(url, label, onText) {
+    var last = '', stop = false, n = 0, bad = 0;
+    var tick = async function () {
+      if (stop) return;
+      var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 2000);   // a stuck poll must never stop the loop
+      try {
+        var p = await (await fetch(url + '/v1/progress', { signal: ac.signal, cache: 'no-store' })).json();
+        if (p.kind !== 'idle') {
+          var what = p.phase === 'receiving' && p.length ? STEP.receiving + ' ' + Math.floor(100 * p.received / p.length) + ' %' : (p.phase === 'reading' && STAGE[p.stage]) ? STAGE[p.stage] + (p.total ? ' ' + p.done + ' of ' + p.total : '') : (STEP[p.phase] || p.phase);
+          var key = p.phase + '/' + p.stage; n++;
+          if (key !== last) { console.log('§RVT_PROGRESS kind=' + p.kind + ' phase=' + p.phase + ' stage=' + (p.stage || '-') + ' secs=' + p.secs + ' polls=' + n); last = key; }
+          if (onText) onText(label + ': ' + what + ' · ' + Math.round(p.secs) + ' s');
+        }
+      } catch (e) { bad++; if (bad === 1 || bad % 30 === 0) console.log('§RVT_PROGRESS_POLL fail=' + bad + ' error=' + String(e && e.name || e)); }
+      clearTimeout(to);
+      if (!stop) setTimeout(tick, 1000);
+    };
+    setTimeout(tick, 400);
+    return function () { stop = true; };
+  }
+  async function viaHelper(file, url, onText) {
+    var stopWatch = watch(url, 'Revit file (' + Math.round(file.size / 1048576) + ' MB)', onText);
+    try { return await viaHelper1(file, url); } finally { stopWatch(); }
+  }
+  async function viaHelper1(file, url) {
+    var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now()), r;
+    try { r = await fetch(url + '/v1/convert-twin', { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }); }
+    catch (e) { return { ok: false, error: 'helper_unreachable: ' + String(e && e.message || e) }; }
+    if (r.status === 404) {
+      console.log('§RVT_SAVED_PARAMS skipped reason=old_instrument (no /v1/convert-twin: IFC only, no Mark / Comments, no identity)');
+      var r2 = await fetch(url + '/v1/convert', { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }), t2 = await r2.text();
+      return r2.ok ? { ok: true, ifc: t2, meta: null, byTag: {}, sha256: null, via: 'helper_old', secs: ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0) / 1000 } : { ok: false, error: 'status ' + r2.status + ': ' + t2.slice(0, 200) };
+    }
+    var raw = new Uint8Array(await r.arrayBuffer());
+    if (!r.ok) return { ok: false, error: 'status ' + r.status + ': ' + new TextDecoder().decode(raw.subarray(0, 300)) };
+    var n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0), j = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n)));
+    var ifc = new TextDecoder().decode(raw.subarray(4 + n)); raw = null;
+    var pk = pick({ elements: j.elements, release_read: j.release_read }), inj = inject(ifc, pk.byTag), c = { Mark: 0, Comments: 0 };
+    Object.keys(pk.byTag).forEach(function (k) { if (pk.byTag[k].Mark != null) c.Mark++; if (pk.byTag[k].Comments != null) c.Comments++; });
+    var secs = ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0) / 1000, m = j.meta || {};
+    console.log('§RVT_SAVED_PARAMS via=helper asked=' + j.asked + ' mark=' + c.Mark + ' comments=' + c.Comments + ' injected_elements=' + inj.elements + ' values=' + inj.values +
+      ' release_read=' + j.release_read + ' secs=' + secs.toFixed(1) + ' cloud=' + !!m.single_user_cloud_model + ' workshared=' + !!m.workshared + ' sha256=' + String(j.source_sha256 || '').slice(0, 12) + (j.asked ? '' : ' VACUOUS — no ElementId in the IFC'));
+    return { ok: true, ifc: inj.text, meta: m, byTag: pk.byTag, sha256: j.source_sha256 || null, asked: j.asked, via: 'helper', secs: secs, diag: j.diag };
+  }
+  return { PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
 });

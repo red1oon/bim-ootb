@@ -138,21 +138,21 @@
     // §RVT-ROUNDTRIP-TOUR T-G7 (W-RVT-REOPEN): the reader's saved Mark / Comments ride in the IFC (pset RvtSavedParameters), read in a worker of its own
     var ifc = res.ifc;
     try {
-      if (!window.RvtSavedParams) await new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=494432ec'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      await savedParamsLib();
       ifc = (await window.RvtSavedParams.withParams(f, res.ifc, '')).text;
     } catch (e) { console.log('§RVT_SAVED_PARAMS verdict=FAIL error=' + JSON.stringify(String(e && e.message || e))); }
     await finish(f, ifc, res.hist, { via: 'tab', secs: res.secs, wasm_mb: res.wasm_mb, extra: ' revit=' + res.revit + ' reader_warnings=' + res.warnings });
   }
 
+  // the ONE load site of rvt_saved_params.js in this file (the tab route's params read and the instrument route share it)
+  function savedParamsLib() { return window.RvtSavedParams ? Promise.resolve() : new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=aa5ca9b6'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
   async function viaHelper(f) {
     say('The local instrument is reading the Revit file on this computer…');
-    var t0 = performance.now(), r;
-    try { r = await fetch(HELPER + '/v1/convert', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } }); }
-    catch (e) { console.log('§RVT_OPEN_FAIL reason=helper_unreachable error=' + JSON.stringify(String(e))); say('The local instrument stopped answering.'); return; }
-    var text = await r.text();
-    if (!r.ok) { console.log('§RVT_OPEN_FAIL reason=helper status=' + r.status + ' error=' + JSON.stringify(text.slice(0, 300))); say('The local instrument could not read this file: ' + text.slice(0, 200)); return; }
-    console.log('§RVT_SAVED_PARAMS skipped reason=helper_route (the instrument converts; the tab does not reopen a file over its size tier)');
-    await finish(f, text, histOf(text), { via: 'helper', secs: (performance.now() - t0) / 1000, extra: ' helper_diag="' + (r.headers.get('X-Rvt-Diagnostics') || '') + '"' });
+    // §RVT-BIG-TWIN: the shared route (rvt_saved_params.js viaHelper): IFC + Mark / Comments + the file's identity in one open
+    await savedParamsLib();
+    var r = await window.RvtSavedParams.viaHelper(f, HELPER, say);
+    if (!r.ok) { console.log('§RVT_OPEN_FAIL reason=helper error=' + JSON.stringify(r.error)); say('The local instrument could not read this file: ' + String(r.error).slice(0, 200)); return; }
+    await finish(f, r.ifc, histOf(r.ifc), { via: r.via, secs: r.secs, extra: ' helper_diag="' + (r.diag || '') + '"' + (r.sha256 ? ' sha256=' + r.sha256.slice(0, 12) : '') });
   }
 
   // §RVT-AFFIRM (bim-compiler prompts/RVT_AFFIRMATION_BOX.md, W-RVT-AFFIRM): a licensed-user affirmation, once per browser storage, BEFORE any .rvt byte is read. Fails closed: no module = no read.
