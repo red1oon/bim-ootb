@@ -123,11 +123,15 @@
     });
     return best ? { guid: best.guid, m: round05(bd) } : null;
   }
+  // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md): the ONE point-in-room (common/room_outline.js) — a room's real footprint when the
+  // room graph gave it one (room.outline), its rects otherwise (the old answer). Inline rect fallback when the module is absent.
+  function _RO() { return (typeof module !== 'undefined' && module.exports) ? require('../common/room_outline.js') : (root && root.RoomOutline); }
   function holds(room, x, y) {
+    var RO = _RO(); if (RO) return RO.roomContains(room, x, y);
     for (var i = 0; i < (room.rects || []).length; i++) { var r = room.rects[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true; }
     return false;
   }
-  function area(room) { return (room.rects || []).reduce(function (s, r) { return s + (r.x1 - r.x0) * (r.y1 - r.y0); }, 0); }
+  function area(room) { var RO = _RO(); if (RO) return RO.roomArea(room); return (room.rects || []).reduce(function (s, r) { return s + (r.x1 - r.x0) * (r.y1 - r.y0); }, 0); }
   function distToBox(p, b) {
     var dx = Math.max(b.x0 - p.x, 0, p.x - b.x1), dy = Math.max(b.y0 - p.y, 0, p.y - b.y1), dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
     return Math.sqrt(dx * dx + dy * dy + dz * dz);

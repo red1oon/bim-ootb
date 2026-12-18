@@ -460,7 +460,26 @@
         else if (total === compiled) state = 'recompute';
         else state = 'none'; // real extraction present
       } catch (e) { state = 'zero'; /* table missing */ }
-      if (state === 'none') return { status: 'present', real: true };
+      if (state === 'none') {
+        // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE, owner 2026-12-18: REAL ROOMS WIN). The real rows here may be the file's
+        // own rooms (ifc_spaces, made real at load by RoomOutline.materialise). Then the walker still runs ONCE per opened DB, but only to FILL
+        // GAPS: materialise() drops every compiled room that covers a real room by > 0.5 m², the rest stay RM_ (drawn faint, §SYNTHETIC-HONESTY).
+        // In memory only; a DB with real rows from an offline extraction (no record) is untouched, exactly as before.
+        var gapOk = false;
+        try { gapOk = !!(window.RoomOutline && A.dbQuery("SELECT COUNT(*) FROM ifc_spaces WHERE size_x > 0")[0][0] > 0 &&
+          A.dbQuery("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace' AND guid LIKE 'RM\\_%' ESCAPE '\\'")[0][0] === 0); } catch (eG) { gapOk = false; }
+        if (!gapOk || A._gapFillDb === A.db) return { status: 'present', real: true };
+        A._gapFillDb = A.db;
+        try {
+          await _ensureRoomWalkerLoaded();
+          var _gw = window.RoomWalker.walk(A.db, { write: true });
+          var _gm = window.RoomOutline.materialise(A.db, function (m) { console.log('[NEEDLE] ' + m); });
+          console.log('[NEEDLE] §NEEDLE_GAP_FILL compiled=' + (_gw && _gw.roomsWritten) + ' droppedOverReal=' + _gm.injectedDropped + ' keptInGaps=' + _gm.injectedKept + ' real=' + _gm.real);
+          _pathGraphCache = null; _pathGraphBld = null; _corridorLabelsCache = null; _corridorLabelsBld = null;
+          NF._roomVolCache = null; NF._roomVolCacheBld = null;
+          return { status: _gm.injectedKept ? 'injected' : 'present', real: true, source: 'walker-gapfill', rooms: _gm.real + _gm.injectedKept };
+        } catch (eGF) { console.warn('[NEEDLE] §NEEDLE_GAP_FILL_ERR ' + (eGF && eGF.message)); return { status: 'present', real: true }; }
+      }
       if (state === 'recompute' && !opts.force) {
         // §PATCH-FRAME-GUARD (boot half, 2026-07-17): the loader's self-heal applies
         // patches/<dbFile>.sql on EVERY load — a wrong-building patch (see the needle-side guard

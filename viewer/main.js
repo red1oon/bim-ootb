@@ -209,7 +209,7 @@ async function initViewer() {
         // rooms are tagged too (the door-exempt display default missed them); exclude CORRIDOR_ROOM nodes.
         // v8 (ROOM_GRAPH_REAL_AABB.md §4 item 3, 2026-09-18): buildGraph() gains an OPTIONAL
         // opts.doorRealXY — no behaviour change unless a caller passes one (see below).
-        '../common/room_graph.js?v=a40d3787',
+        '../common/room_graph.js?v=537ec531',
         // ROOM_GRAPH_REAL_AABB.md §4 item 3 — real_geometry.js is the SAME module cross_edges.js
         // (modeller) already uses; the Viewer never loaded it before this. Pure DB read, no THREE/DOM
         // dep (see its own header) — safe alongside room_graph.js's lazy-load discipline. Must load
@@ -247,10 +247,10 @@ async function initViewer() {
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
-        'nf_tree_lens.js?v=fa66a33f',
+        'nf_tree_lens.js?v=35f87733',
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=37c151d1',
-        'nf_room.js?v=c6887043',
+        'nf_room.js?v=e0b3d05f',
         'nf_trees.js?v=b6657b5d',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=988eeaf0',
@@ -1564,7 +1564,7 @@ async function initViewer() {
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
-    gothere: { src: ['go_there.js?v=1dcf5fd3'],
+    gothere: { src: ['go_there.js?v=b89d1155'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=f87029f9'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },

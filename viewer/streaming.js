@@ -4287,6 +4287,7 @@ function setupStreaming(A) {
       }
       A.db = new SQL.Database(new Uint8Array(metaBuf));
       if (A.composeGhostsFromAggregates) A.composeGhostsFromAggregates(A.db);
+      if (window.RoomOutline) { try { window.RoomOutline.materialise(A.db); } catch (eRR) { console.warn('§ROOM_RECORD_ERR ' + eRR.message); } }   // §ROOM-OUTLINE: the file's rooms are real rooms (IMPORT_KEEPS_IFCSPACE.md)
       // §SQLJS_CLOSE: on a (hypothetical) re-entry a previous split-load's separate geo instance
       // would be orphaned by this alias — close it first. Never closes the live meta (!== A.db).
       if (A.libDb && A.libDb !== A.db && typeof A.libDb.close === 'function') { try { A.libDb.close(); } catch (e) {} }
@@ -4493,6 +4494,7 @@ function setupStreaming(A) {
       console.log('§DB_LOAD_STEP opened');
       if (A.composeGhostsFromAggregates) A.composeGhostsFromAggregates(A.db);
       console.log('§DB_LOAD_STEP ghosts composed');
+      if (window.RoomOutline) { try { window.RoomOutline.materialise(A.db); } catch (eRR) { console.warn('§ROOM_RECORD_ERR ' + eRR.message); } }   // §ROOM-OUTLINE: the file's rooms are real rooms; injected rooms never cover them (IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE)
       // §TM_SPLITMODE_PERSIST_KEY — whole-db path: A.db's content IS A.DB_URL's bytes, set
       // explicitly (not left unset) so this field is never stale from a prior split-mode load.
       A._dbPersistUrl = A.DB_URL;

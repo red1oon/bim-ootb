@@ -26,6 +26,7 @@ try {
 }
 console.log('[S220] §WORKER_LOADED web-ifc IIFE loaded, WebIFC=' + typeof WebIFC);
 try { importScripts('ifc_declared_storeys.js'); } catch (eDS) { console.warn('§IFC_STOREYS_FAIL load ' + eDS.message); }   // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC)
+try { importScripts('../common/room_outline.js'); } catch (eRO) { console.warn('§IMPORT_SPACES room_outline.js failed to load ' + eRO.message + ' (rooms keep their box only)'); }   // §ROOM-OUTLINE
 try { importScripts('../common/georef_frame.js'); } catch (eGF) { console.warn('§GEOREF unavailable route=import: georef_frame.js failed to load ' + eGF.message); }   // §ONE-FRAME: the rebase rule + site facts, shared with the Modeller open route (required: the import refuses to run without it rather than silently skip the rebase)
 try { importScripts('../common/ifc_grid_read.js'); } catch (eGR) { console.warn('§IFC-GRID unavailable route=import: reader failed to load ' + eGR.message); }   // prompts/DISC_WALK_DRAWN_MAINS.md §4.2a
 try { importScripts('ifc_surface_names.js'); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL load ' + eSN.message); }   // §IFC_SURFACE_NAMES
@@ -997,7 +998,7 @@ self.onmessage = async function(e) {
     // (still excluded from PRODUCT_TYPES above). Same frame as `transforms`, same table shape as the offline extractor.
     var spaces = [], spaceProps = [];
     (function () { try {   // own scope: this file reuses short var names across one long function
-      var _spT0 = Date.now(), _spIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSPACE), _spParent = {}, _spGuid = {}, _spBox = 0;
+      var _spT0 = Date.now(), _spIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSPACE), _spParent = {}, _spGuid = {}, _spBox = 0, _spOl = 0, _spOlRefused = 0;
       var _idOf = function (o) { return o && o.value != null ? o.value : o; };
       var _txt = function (o) { return o && o.value != null ? String(o.value) : null; };
       if (_spIds.size() > 0) {
@@ -1010,21 +1011,30 @@ self.onmessage = async function(e) {
             predefinedType: _txt(_sp.PredefinedType), storey: _spParent[_spId] || null, cx: null, cy: null, cz: null, sx: null, sy: null, sz: null };
           try {
             var _fm = ifcApi.GetFlatMesh(modelID, _spId), _mn = [Infinity, Infinity, Infinity], _mx = [-Infinity, -Infinity, -Infinity], _gn = _fm.geometries.size();
+            var _olP = [], _olI = [];   // §ROOM-OUTLINE: the same world vertices (minus georefOffset) + the triangles, for the footprint
             for (var _gi = 0; _gi < _gn; _gi++) {
               var _ge = _fm.geometries.get(_gi), _md = ifcApi.GetGeometry(modelID, _ge.geometryExpressID), _vs = _md.GetVertexDataSize();
               if (_vs) {
-                var _vv = ifcApi.GetVertexArray(_md.GetVertexData(), _vs), _tm = _ge.flatTransformation;
+                var _vv = ifcApi.GetVertexArray(_md.GetVertexData(), _vs), _tm = _ge.flatTransformation, _vb = _olP.length / 3;
                 for (var _vi = 0; _vi + 5 < _vv.length; _vi += 6) {
                   var _lx = _vv[_vi], _ly = _vv[_vi + 1], _lz = _vv[_vi + 2];
                   var _w = [_tm[0]*_lx + _tm[4]*_ly + _tm[8]*_lz + _tm[12], -(_tm[2]*_lx + _tm[6]*_ly + _tm[10]*_lz + _tm[14]), _tm[1]*_lx + _tm[5]*_ly + _tm[9]*_lz + _tm[13]];
                   for (var _a = 0; _a < 3; _a++) { if (_w[_a] < _mn[_a]) _mn[_a] = _w[_a]; if (_w[_a] > _mx[_a]) _mx[_a] = _w[_a]; }
+                  _olP.push(_w[0] - georefOffset[0], _w[1] - georefOffset[1], _w[2] - georefOffset[2]);
                 }
+                try { var _ix = ifcApi.GetIndexArray(_md.GetIndexData(), _md.GetIndexDataSize()); for (var _ii = 0; _ii < _ix.length; _ii++) _olI.push(_ix[_ii] + _vb); } catch (eIx) { /* no triangles: box only */ }
               }
               if (_md.delete) _md.delete();
             }
             if (_mn[0] !== Infinity) {
               _row.cx = (_mn[0] + _mx[0]) / 2 - georefOffset[0]; _row.cy = (_mn[1] + _mx[1]) / 2 - georefOffset[1]; _row.cz = (_mn[2] + _mx[2]) / 2 - georefOffset[2];
               _row.sx = _mx[0] - _mn[0]; _row.sy = _mx[1] - _mn[1]; _row.sz = _mx[2] - _mn[2]; _spBox++;
+              // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE): the footprint the file states, from these same triangles
+              if (self.RoomOutline) {
+                var _ol = self.RoomOutline.fromTriangles(_olP, _olI);
+                if (_ol && self.RoomOutline.matchesBox(_ol, _row.cx, _row.cy, _row.sx, _row.sy)) { _row.outline = JSON.stringify(_ol); _spOl++; }
+                else _spOlRefused++;
+              }
             }
           } catch (eSpMesh) { /* a space with no usable shape keeps a NULL box, as the extractor does */ }
           spaces.push(_row);
@@ -1049,7 +1059,7 @@ self.onmessage = async function(e) {
           } catch (ePr) { /* skip */ }
         }
       }
-      console.log('§IMPORT_SPACES file=' + filename + ' spaces=' + spaces.length + ' withBox=' + _spBox + ' props=' + spaceProps.length + ' ms=' + (Date.now() - _spT0) + (spaces.length ? '' : ' VACUOUS — no IfcSpace in this file'));
+      console.log('§IMPORT_SPACES file=' + filename + ' spaces=' + spaces.length + ' withBox=' + _spBox + ' outlines=' + _spOl + ' boxOnly=' + (spaces.length - _spOl) + (self.RoomOutline ? '' : ' (common/room_outline.js not loaded: no outlines)') + (_spOlRefused ? ' outlineRefused=' + _spOlRefused : '') + ' props=' + spaceProps.length + ' ms=' + (Date.now() - _spT0) + (spaces.length ? '' : ' VACUOUS — no IfcSpace in this file'));
     } catch (spErr) { console.warn('§IMPORT_SPACES_ERR ' + spErr.message); } })();
 
     // §CIVIL_PSETS (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md §S P-1 / §E.2): property labels for CIVIL
