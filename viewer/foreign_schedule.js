@@ -547,9 +547,48 @@
     return { bound: bound, perActivity: perActivity, unresolved: unresolved };
   }
 
+  // ── Navisworks Timeliner exchange XML (bim-ootb prompts/RVT_LANE.md §RVT-TIMELINER; Witness: W-RVT-TIMELINER) ────────────
+  // ADOPT Timeliner's data model as an exchange: <exchange><tasks><task id name type progress><planned start end/>
+  // <attachedNodes><node id/></attachedNodes><tasks>…children…</tasks></task></tasks></exchange> (the shape NwcIO 0.21.0
+  // NwcTimeLinerXmlSerializer reads and writes). toTimelinerXML(tasks, opts): tasks = [{id, name, start, end, elements:[{guid, start, end}]}]
+  // (start / end = epoch ms or ISO); our task = a PARENT task (its window), each element = a CHILD task with its own played window and its
+  // scene node attached through opts.nodeOf(guid) (the .nwc's node id). An element with no node is COUNTED, never invented (§TIMELINER_WRITE_LOSSY).
+  // NOT written (the exchange has no field for them): dependencies, resources, crews, productivity.
+  function _iso(t) { var d = typeof t === 'number' ? new Date(t) : new Date(String(t)); return isNaN(d.getTime()) ? null : d.toISOString(); }
+  function toTimelinerXML(tasks, opts) {
+    opts = opts || {};
+    var nodeOf = opts.nodeOf || function () { return null; }, x = [], lossy = 0, kids = 0;
+    x.push('<?xml version="1.0" encoding="utf-8"?>');
+    x.push('<exchange xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://download.autodesk.com/us/navisworks/schemas/nw-timeliner-12.0.xsd" name="' + _xmlEsc(opts.name || 'BIM OOTB 4D') + '">');
+    x.push('  <tasks>');
+    (tasks || []).forEach(function (t) {
+      x.push('    <task id="' + _xmlEsc(t.id) + '" name="' + _xmlEsc(t.name || t.id) + '" type="Construct" progress="0.000">');
+      x.push('      <planned start="' + _iso(t.start) + '" end="' + _iso(t.end) + '" />');
+      var ch = (t.elements || []).map(function (e) { var n = nodeOf(e.guid); if (n == null) { lossy++; return null; } kids++;
+        return '        <task id="' + _xmlEsc(t.id + '/' + e.guid) + '" name="' + _xmlEsc(e.guid) + '" type="Construct" progress="0.000"><planned start="' + _iso(e.start) + '" end="' + _iso(e.end) + '" /><attachedNodes><node id="' + n + '" /></attachedNodes></task>'; }).filter(Boolean);
+      if (ch.length) { x.push('      <tasks>'); x = x.concat(ch); x.push('      </tasks>'); }
+      x.push('    </task>');
+    });
+    x.push('  </tasks>');
+    x.push('</exchange>');
+    console.log('§TIMELINER_WRITE tasks=' + (tasks || []).length + ' element_tasks=' + kids + ' lossy_no_node=' + lossy + ' not_written=dependencies,resources,crews,productivity');
+    return x.join('\n') + '\n';
+  }
+  // parseTimelinerXML(text) → [{id, name, type, start, end, nodes:[ids], children:[…]}] — the reader the writer must satisfy (regex scan, no DOM, node + browser)
+  function parseTimelinerXML(text) {
+    var root = { children: [] }, stack = [root], re = /<(\/?)(task|planned|node)\b([^>]*?)(\/?)>/g, m, a = function (s, k) { var r = new RegExp('\\b' + k + '="([^"]*)"').exec(s); return r ? r[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : null; };
+    while ((m = re.exec(String(text)))) {
+      var cur = stack[stack.length - 1];
+      if (m[2] === 'task') { if (m[1]) { stack.pop(); continue; } var t = { id: a(m[3], 'id'), name: a(m[3], 'name'), type: a(m[3], 'type'), start: null, end: null, nodes: [], children: [] }; cur.children.push(t); if (!m[4]) stack.push(t); }
+      else if (m[2] === 'planned' && !m[1]) { cur.start = a(m[3], 'start'); cur.end = a(m[3], 'end'); }
+      else if (m[2] === 'node' && !m[1]) { var n = a(m[3], 'id'); if (n != null) cur.nodes.push(Number(n)); }
+    }
+    return root.children;
+  }
+
   var API = { parseXER: parseXER, parsePMXML: parsePMXML, parseMSPDI: parseMSPDI, parseForeign: parseForeign,
     toScheduleData: toScheduleData, adoptIntoDb: adoptIntoDb, parseBindToken: parseBindToken, autoBind: autoBind,
-    toPMXML: toPMXML, toXER: toXER };
+    toPMXML: toPMXML, toXER: toXER, toTimelinerXML: toTimelinerXML, parseTimelinerXML: parseTimelinerXML };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else (global || globalThis).ForeignSchedule = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
