@@ -72,6 +72,8 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 9. **SEPARATION OF CONCERN (owner 2026-12-16, verbatim):** *"Separation of concern so that feedback only impact a control/config pattern."* Meaning:
    what Revit says about a write (opened / refused / warned) changes ONE DATA TABLE (§RVT-PARITY, the capability table), never engine or UI code.
 
+**PRIOR ART (2026-12-18): who else builds on rvt-rs / RvtIO, and where we stand = `prompts/RVT_PRIOR_ART.md` (rvt-ballet is ahead on first open; R3 boxes-first moves up).**
+
 **LARGE FILES (> 160 MB, the 1 GB+ models): the compact consolidated spec + roadmap R1-R6 = `prompts/LargeRVT.md` (2026-12-18).**
 
 **FIELD SET v0 (2026-12-17): which fields go back into the .rvt, their validation ladder and the IFC-overlay route for rooms / doors = `prompts/RVT_FIELDSET.md`.**
