@@ -1557,6 +1557,16 @@ async function setupScene(A) {
     } else {
       console.log('§MERGE_SKIP reason=no_building_open — replace path');
     }
+    // §IMPORT_DB_TOO_LARGE_FOR_IDB (LargeRVT.md §4d): the same limit as the URL path's §CACHE_WRITE_HANG_GATE —
+    // a put() this large froze the renderer (726 MB); never attempt it, say so instead of wedging the tab.
+    if (A._CACHE_MAX_BLOB_BYTES == null) A._CACHE_MAX_BLOB_BYTES = 400 * 1024 * 1024;
+    if (bytes.byteLength > A._CACHE_MAX_BLOB_BYTES) {
+      var mb = (bytes.byteLength / 1024 / 1024).toFixed(1), maxMb = (A._CACHE_MAX_BLOB_BYTES / 1024 / 1024).toFixed(0);
+      console.warn('§IMPORT_DB_TOO_LARGE_FOR_IDB file=' + fileName + ' size=' + mb + 'MB max=' + maxMb + 'MB — not written, not opened');
+      if (A.status) A.status.textContent = 'This model\'s database is ' + mb + ' MB, more than the browser can keep (' + maxMb +
+        ' MB). Opening it needs the store on your machine, which is planned but not built yet.';
+      return;
+    }
     var key = fileName.replace(/\.(db|sqlite)$/i, '') + '.db';
     var dbUrl = window.ImportKey.importUrl(key, 'monolith');   // SEAM-W3A: ImportKey owns the shape (== import://key/v0)
     var cacheDb = await A.openCacheDB();
