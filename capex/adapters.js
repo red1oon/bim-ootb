@@ -27,21 +27,30 @@
   var ENTITIES = Object.keys(COLS), OPTIONAL = ['rates', 'convtypes', 'acctschemas', 'clientinfo', 'bimdocs', 'orders', 'issues', 'receipts', 'vinvoices', 'payments', 'pacalc'];   // OPTIONAL: an entity a server may legitimately lack (a plugin's table): unavailable there is the honest state, not a defect
 
   // ── Source A ──
+  // §LOGIN-CLIENT (prompts/CAPEX_DASHBOARD.md): meta.client = the login's client -> every table with AD_Client_ID is read for (0, client), as legacy's WS reads
+  //   are the login role's (Source B, meta.client = cfg.login.ClientID). No client = every row (a one-tenant store is unchanged).
   function fromSqlite(db, meta) {
     var out = { source: 'sqlite', unavailable: [], meta: meta || {} };
+    var cl = (out.meta.client != null && out.meta.client !== '') ? Number(out.meta.client) : null;
     ENTITIES.forEach(function (e) {
       var spec = COLS[e], info = db.exec('PRAGMA table_info("' + spec.table + '")');
       if (!info.length) { out[e] = []; out.unavailable.push(e); return; }
       var have = {}; info[0].values.forEach(function (r) { have[String(r[1]).toLowerCase()] = r[1]; });
       var pick = spec.cols.filter(function (c) { return have[c.toLowerCase()]; });
-      var res = db.exec('SELECT ' + pick.map(function (c) { return '"' + have[c.toLowerCase()] + '"'; }).join(',') + ' FROM "' + spec.table + '"');
+      var scope = (cl != null && isFinite(cl) && have.ad_client_id) ? ' WHERE "' + have.ad_client_id + '" IN (0,' + cl + ')' : '';
+      var res = db.exec('SELECT ' + pick.map(function (c) { return '"' + have[c.toLowerCase()] + '"'; }).join(',') + ' FROM "' + spec.table + '"' + scope);
       out[e] = res.length ? res[0].values.map(function (v) { var o = {}; pick.forEach(function (c, i) { o[c] = v[i]; }); return o; }) : [];
     });
+    if (typeof console !== 'undefined' && console.log) {
+      var multi = 0; try { var ci = db.exec('SELECT COUNT(DISTINCT AD_Client_ID) FROM AD_ClientInfo WHERE AD_Client_ID>0'); multi = ci.length ? ci[0].values[0][0] : 0; } catch (e) {}
+      console.log(cl != null ? '§DASH_SCOPE client=' + cl + ' rows: projects=' + (out.projects || []).length + ' phases=' + (out.phases || []).length + ' lines=' + (out.lines || []).length
+        : (multi > 1 ? '§DASH_SCOPE all-clients (no login client: not what legacy shows) tenants=' + multi : '§DASH_SCOPE all-clients tenants=' + multi));
+    }
     return out;
   }
-  async function loadSqlite(SQL, url) {
+  async function loadSqlite(SQL, url, opts) {
     var buf = await (await fetch(url)).arrayBuffer();
-    return fromSqlite(new SQL.Database(new Uint8Array(buf)), { url: url });
+    return fromSqlite(new SQL.Database(new Uint8Array(buf)), { url: url, client: opts && opts.client != null ? opts.client : undefined });
   }
 
   // ── Source B ──
