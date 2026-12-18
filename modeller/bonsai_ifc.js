@@ -493,7 +493,7 @@
             const gp = mesh.geometry.attributes.position, vv = []; for (let i = 0; i < gp.count; i++) vv.push([gp.getX(i), gp.getY(i), gp.getZ(i)]);
             pdx = window.Dxf2Ifc.openingAttrs(ent, window.Dxf2Ifc.bboxOf(vv), { api, T, mID, enumOf }, tp && tp.PredefinedType);
           }
-          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id)), op.carried ? op.carried.guid : gn++, pdx, tp && tp.type_name, srcPl);
+          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : gn++, pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
           if (_sg) productByGuid.set(_sg, prodE);
           if (srcRep && _src.openingsOf(_sg).length) _srcHosts.push([prodE, _sg]);
           if (tp) seedTyped++;
