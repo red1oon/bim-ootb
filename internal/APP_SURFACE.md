@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4224 |
+| files scanned | 4225 |
 | distinct fields | 2153 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1811 |
 | read but never written (phantom) | 224 |
