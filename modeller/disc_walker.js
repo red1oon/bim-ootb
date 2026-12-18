@@ -415,6 +415,7 @@
     if (_wordIndexOf) _wordIndexOf.set(db, ix);
     return ix;
   }
+  var _spaceTypePluralOff = false;   // the witness's RED control (dwSpaceTypePluralOff)
   function _spaceTypeByWords(db, label) {
     var words = String(label).normalize('NFC').toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w && !/^\d+$/.test(w); });
     if (!words.length) return null;
@@ -423,6 +424,9 @@
       var specific = [], generic = null;
       for (var i = words.length - k; i >= 0; i--) {
         var run = words.slice(i, i + k).join('_'), t = ix.to[run];
+        // §PLURAL (prompts/DISC_WALK_SPACE_TYPE_WORDS.md §11): a run that is not a row is tried once without ONE trailing S ("TOILETS" -> the TOILET row;
+        // never "SS", never a run of 3 letters or fewer). Only a row decides: the singular must itself be a type or an alias.
+        if (!t && !_spaceTypePluralOff && run.length > 3 && /[^S]S$/.test(run) && ix.to[run.slice(0, -1)]) { run = run.slice(0, -1); t = ix.to[run]; }
         if (!t) continue;
         if (ix.tail[run]) { if (!generic) generic = t; } else if (specific.indexOf(t) < 0) specific.push(t);
       }
@@ -3536,7 +3540,7 @@
     spacesOf: spacesOf, placeSchedule: placeSchedule, dwSetRoomTypeConfig: dwSetRoomTypeConfig,
     _spaceTypeFor: _spaceTypeFor, ROOM_TYPE_MEASURED_DISCS: ROOM_TYPE_MEASURED_DISCS,
     dwScheduleSource: dwScheduleSource, dwScheduleSourceFile: dwScheduleSourceFile,
-    _setSpaceTypeWordOff: function (v) { _spaceTypeWordOff = !!v; }, _spaceTypeLastHow: function () { return _spaceTypeHow; },
+    _setSpaceTypeWordOff: function (v) { _spaceTypeWordOff = !!v; }, _setSpaceTypePluralOff: function (v) { _spaceTypePluralOff = !!v; }, _spaceTypeLastHow: function () { return _spaceTypeHow; },
     _shimForDisc: _shimForDisc, _shimForFixture: _shimForFixture, _loadRuleShims: _loadRuleShims,
     _trueMidpoint: _trueMidpoint,
     realBox: realBox,
