@@ -909,19 +909,21 @@
     // §RP-SHAPE L4: storey/disc → type → INDIVIDUAL ITEM. Lazy children for a Type leaf.
     // Tap an item → light just that item's real shape (cyan), keep the WHOLE TYPE solid, rest 0.2.
     // (The user's literal "Level1 > Fixture > item" spec.) Mirrors Phase → task → element.
-    function _typeItemChildren(container, col, val, ifc) {
+    // §KIND_PROPERTY: `only` (optional) = the guids of one KIND row under the type (its items, the kind = parent); `level` its depth (default 2)
+    function _typeItemChildren(container, col, val, ifc, only, level) {
       var guids = [];
-      try {
+      if (only) guids = only.slice();
+      else try {
         A.dbQuery("SELECT guid FROM elements_meta WHERE " + col + " = ? AND ifc_class = ?", [val, ifc])
           .forEach(function(r) { guids.push(r[0]); });
       } catch (e) { console.warn('[RP-TB] §TYPE_ITEMS_ERR', e.message); }
-      var typeSet = new Set(guids);   // whole type = the item's PARENT (solid)
+      var typeSet = new Set(guids);   // whole type (or kind) = the item's PARENT (solid)
       // grandparent = the whole storey/disc → rendered 0.2; building beyond = hidden.
       var storeySet = new Set();
       try { A.dbQuery("SELECT guid FROM elements_meta WHERE " + col + " = ?", [val]).forEach(function(r) { storeySet.add(r[0]); }); } catch (e) {}
       var capped = guids.length > _PHASE_ELEM_CAP;
       guids.slice(0, _PHASE_ELEM_CAP).forEach(function(g) {
-        container.appendChild(NF._treeNode(_elLabel(g), '', 2, {
+        container.appendChild(NF._treeNode(_elLabel(g), '', level || 2, {
           // §DEPTH item: item solid+shine · type=parent solid · storey=grandparent 0.2 · building hidden
           onTap: function() { _drillSelect(new Set([g]), _elLabel(g), 'ITEM_SELECT', { isItem: true, parentSet: typeSet, grandSet: storeySet }); }
         }));

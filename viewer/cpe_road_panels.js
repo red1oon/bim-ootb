@@ -130,6 +130,11 @@ function setupCpeRoadPanels(A) {
     console.log('§ROAD_PANELS slots=' + slots.length + ' window=[' + w0.toFixed(4) + ',' + w1.toFixed(4) + '] (' + ((w1 - w0) * filmSec).toFixed(1) +
       's build-up drive) cardSec=' + PANEL_SEC + ' busyMedian=' + median.toFixed(3) + ' kinds=[' + slots.map(function (s) { return s.card.kind; }).join(',') +
       '] at=[' + slots.map(function (s) { return (s.t0 * filmSec).toFixed(1) + 's'; }).join(',') + '] routeLenM=' + ch.len.toFixed(0));
+    // what each card SAYS, once at plan time: a film that cuts to a card voices its numbers from this line, never from the picture
+    slots.forEach(function (s, i) {
+      console.log('§ROAD_PANELS_CARD i=' + i + ' kind=' + s.card.kind + ' at=' + (s.t0 * filmSec).toFixed(2) + 's-' + (s.t1 * filmSec).toFixed(2) + 's ch=' + s.chLo + '-' + s.chHi +
+        ' title="' + s.card.title + '" rows=[' + (s.card.rows || []).map(function (r) { return r.label + ':' + r.value; }).join(' | ') + ']');
+    });
     return _rp;
   }
 
