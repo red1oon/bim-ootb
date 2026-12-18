@@ -158,6 +158,30 @@ INSERT INTO rule_space_alias(alias,space_type_id,building_class,provenance) VALU
 ('PERHIMPUNAN','ASSEMBLY_HALL','residential','room-words:ms'),
 ('GELANGGANG','ASSEMBLY_HALL','residential','room-words:ms:nearest-type');
 -- END §MS-ROOM-WORDS
+-- BEGIN §EN-ROOM-WORDS
+-- English non-residential room words (bim-ootb prompts/DISC_WALK_SPACE_TYPE_WORDS.md §11, owner 2026-12-19). Hand-kept block: the generator above preserves it.
+DELETE FROM rule_space_alias WHERE provenance LIKE 'room-words:en%';
+INSERT INTO rule_space_alias(alias,space_type_id,building_class,provenance) VALUES
+('PRAYER','ASSEMBLY_HALL','residential','room-words:en:nearest-type'),
+('ABLUTION','TOILET_BLOCK','residential','room-words:en:nearest-type'),
+('COURTYARD','VERANDAH','residential','room-words:en:nearest-type'),
+('VESTIBULE','LOBBY','residential','room-words:en'),
+('ENTRANCE','LOBBY','residential','room-words:en'),
+('CIRCULATION','CORRIDOR','residential','room-words:en'),
+('ELEC','UTILITY','residential','room-words:en'),
+('ELECTRICAL','UTILITY','residential','room-words:en'),
+('SERVICE','UTILITY','residential','room-words:en'),
+('MTR','UTILITY','residential','room-words:en'),
+('ONU','UTILITY','residential','room-words:en'),
+('SUBSTATION','TNB_ROOM','residential','room-words:en'),
+('WATER_TANK','TANK_ROOM','residential','room-words:en'),
+('PUMP','PUMP_ROOM','residential','room-words:en'),
+('SECURITY','OFFICE','residential','room-words:en:nearest-type'),
+('WASTE','STORAGE','residential','room-words:en:nearest-type'),
+('BOH','STORAGE','residential','room-words:en:nearest-type'),
+('DONATION','LOBBY','residential','room-words:en:nearest-type'),
+('STUDIO','OPEN_PLAN','residential','room-words:en:nearest-type');
+-- END §EN-ROOM-WORDS
 -- BEGIN §L66 DRAWN-COUNTS (bim-ootb prompts/DXF2BIM_MODELLER_LANE.md §L66): a schedule device and the drawn IFC (class, PredefinedType) that IS that device.
 -- The walker counts a drawn element of a mapped pair, inside the room, as already placed (disc_walker placeSchedule §SCHED-DRAWN). The pairs are the IFC4
 -- IfcSanitaryTerminalTypeEnum meanings of the schedule's own device words; FLOOR_TRAP (an IfcWasteTerminal) has no drawn kind here and stays placed. Idempotent.
