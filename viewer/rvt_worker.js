@@ -29,13 +29,23 @@ self.onmessage = async function (e) {
   try {
     wasm = await init({ module_or_path: new URL('./lib/rvt-0.29.0/rvt_bg.wasm', import.meta.url) });
     if (e.data.op === 'params') return await params(e, t0, mb);
-    var r = rvt.openRvtBytesWithDiagnosticsMode(new Uint8Array(e.data.bytes), 'scaffold');
+    // LargeRVT §4g (W-RVT-PROGRESS-BAR): the reader's own progress events (stage, done, total) go to the page; limits null = the
+    // defaults, measured to give the same IFC as openRvtBytesWithDiagnosticsMode (only the time stamps differ, as between any two runs).
+    // At most 4 messages a second, plus every change of stage. RVT_PROGRESS_BREAK (the witness's RED control) sends none.
+    var lastStage = null, lastAt = 0, sent = 0;
+    var progress = e.data.noProgress ? null : function (stage, done, total) {
+      var now = performance.now();
+      if (stage === lastStage && now - lastAt < 250 && !(total && done === total)) return;
+      lastStage = stage; lastAt = now; sent++;
+      self.postMessage({ op: 'progress', stage: String(stage), done: done == null ? null : +done, total: total == null ? null : +total, secs: (now - t0) / 1000 });
+    };
+    var r = rvt.openRvtBytesWithDiagnosticsModeAndOpenLimits(new Uint8Array(e.data.bytes), 'scaffold', null, progress);
     var ifc = rvt.modelToIfcStep(r.model);
     var hist = {}, re = /^#\d+\s*=\s*(IFC[A-Z0-9]+)\(/gm, m;
     while ((m = re.exec(ifc))) hist[m[1]] = (hist[m[1]] || 0) + 1;
     var d = r.diagnostics || {};
     self.postMessage({ ok: true, ifc: ifc, hist: hist, wasm_mb: mb(), secs: (performance.now() - t0) / 1000,
-      revit: d.input && d.input.revit_version, warnings: (d.warnings || []).length });
+      revit: d.input && d.input.revit_version, warnings: (d.warnings || []).length, progress_sent: sent });
   } catch (err) {
     self.postMessage({ ok: false, error: String(err && err.message || err).slice(0, 400), wasm_mb: mb(), secs: (performance.now() - t0) / 1000 });
   }

@@ -90,10 +90,14 @@
   // marked(firstBytesText) → true when the header names the pset (the Viewer import keeps only that pset then)
   function marked(head) { return /FILE_DESCRIPTION\([^;]*RvtSavedParameters/.test(head); }
   // ── browser half: the two workers of viewer/rvt_worker.js (base = the URL of the viewer folder, e.g. '' in the Viewer, '../viewer/' in the Modeller)
-  function work(base, msg, transfer) {
+  // onProgress (LargeRVT §4g): the conversion worker's {op:'progress'} messages; they never end the worker, the final answer does
+  function work(base, msg, transfer, onProgress) {
     return new Promise(function (resolve) {
-      var w = new Worker(base + 'rvt_worker.js?v=7be02d0c', { type: 'module' });
-      w.onmessage = function (e) { w.terminate(); resolve(e.data); };
+      var w = new Worker(base + 'rvt_worker.js?v=bc13afdb', { type: 'module' });
+      w.onmessage = function (e) {
+        if (e.data && e.data.op === 'progress') { if (onProgress) { try { onProgress(e.data); } catch (er) { /* a display fault never stops the read */ } } return; }
+        w.terminate(); resolve(e.data);
+      };
       w.onerror = function (e) { w.terminate(); resolve({ ok: false, error: e.message || 'worker failed to start' }); };
       w.postMessage(msg, transfer);
     });
@@ -112,11 +116,56 @@
     return { text: inj.text, byTag: pk.byTag, meta: r.meta, line: line };
   }
   // convertInTab(file, base) → the conversion worker, then withParams: { ok, ifc, hist, meta, byTag, secs } (the Modeller's .rvt open)
-  async function convertInTab(file, base) {
-    var bytes = await file.arrayBuffer(), r = await work(base, { bytes: bytes }, [bytes]);
-    if (!r.ok) return r;
+  // LargeRVT §4g (W-RVT-PROGRESS-BAR): the ONE tab route of both apps (the Viewer's own copy was folded in here). onText = the app's status line.
+  async function convertInTab(file, base, onText) {
+    var label = 'Revit file (' + Math.round(file.size / 1048576) + ' MB), read in this tab, nothing is uploaded', lastStage = null, nStage = 0;
+    var show = function (t, frac) { bar(t, frac); if (onText) onText(t); };
+    show(label + ': starting the reader', null);
+    var brk = typeof self !== 'undefined' && !!self.__rvtProgressBreak;   // the witness's RED control: the worker sends no progress
+    var bytes = await file.arrayBuffer(), r = await work(base, { bytes: bytes, noProgress: brk }, [bytes], function (p) {
+      var counted = p.total != null && p.total > 1;
+      if (p.stage !== lastStage) { nStage++; console.log('§RVT_PROGRESS kind=tab stage=' + p.stage + ' done=' + p.done + ' total=' + p.total + ' secs=' + p.secs.toFixed(1)); lastStage = p.stage; }
+      show(label + ': ' + (STAGE[p.stage] || p.stage) + (counted ? ' ' + p.done + ' of ' + p.total : '') + ' · ' + Math.round(p.secs) + ' s', counted ? p.done / p.total : null);
+    });
+    if (!r.ok) { bar(null, false); return r; }
+    show(label + ': ' + STEP['revit-parameters'], null);
     var p = await withParams(file, r.ifc, base);
+    bar(null, false);
+    console.log('§RVT_PROGRESS kind=tab stage=done stages=' + nStage + ' sent=' + (r.progress_sent || 0) + ' secs=' + (r.secs || 0).toFixed(1));
     return { ok: true, ifc: p.text, hist: r.hist, secs: r.secs, wasm_mb: r.wasm_mb, revit: r.revit, warnings: r.warnings, meta: p.meta, byTag: p.byTag };
+  }
+  // bar(text, fraction): ONE progress bar for every .rvt read (tab and instrument, Viewer and Modeller). fraction 0..1 = the reader's own
+  // done / total; null = the step gives no count, so the bar runs as a moving stripe (no number invented); false = hide (one summary line).
+  var BAR = null, barStats = { updates: 0, texts: {} };
+  function bar(text, frac) {
+    if (typeof document === 'undefined') return;
+    if (frac === false) {
+      if (BAR && BAR.box.style.display !== 'none') {
+        BAR.box.style.display = 'none';
+        console.log('§RVT_PROGRESS_BAR updates=' + barStats.updates + ' texts=' + Object.keys(barStats.texts).length + ' hidden=1');
+      }
+      barStats = { updates: 0, texts: {} };
+      return;
+    }
+    if (!BAR) {
+      var st = document.createElement('style');
+      st.textContent = '@keyframes rvtStripe{0%{margin-left:-30%}100%{margin-left:100%}}';
+      document.head.appendChild(st);
+      var box = document.createElement('div'); box.id = 'rvt-progress';
+      box.setAttribute('role', 'progressbar');
+      box.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:9400;width:min(560px,92vw);background:#1d2228;color:#e8e8e8;' +
+        'border:1px solid #444;border-radius:8px;padding:10px 14px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:none';
+      var tx = document.createElement('div'); tx.className = 'rvt-progress-text'; tx.style.cssText = 'margin-bottom:7px';
+      var tr = document.createElement('div'); tr.style.cssText = 'height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden';
+      var fl = document.createElement('div'); fl.className = 'rvt-progress-fill'; fl.style.cssText = 'height:100%;background:#3b82f6;border-radius:3px;width:0';
+      tr.appendChild(fl); box.appendChild(tx); box.appendChild(tr); document.body.appendChild(box);
+      BAR = { box: box, text: tx, fill: fl };
+    }
+    BAR.box.style.display = 'block';
+    BAR.text.textContent = text;
+    if (frac == null) { BAR.fill.style.width = '30%'; BAR.fill.style.animation = 'rvtStripe 1.4s linear infinite'; BAR.box.removeAttribute('aria-valuenow'); }
+    else { var pc = Math.max(0, Math.min(100, Math.round(100 * frac))); BAR.fill.style.animation = 'none'; BAR.fill.style.marginLeft = '0'; BAR.fill.style.width = pc + '%'; BAR.box.setAttribute('aria-valuenow', String(pc)); }
+    barStats.updates++; barStats.texts[text.replace(/ · \d+ s$/, '')] = 1;
   }
   // §RVT-BIG-TWIN (bim-ootb prompts/RVT_LANE.md, Witness: W-RVT-BIG-TWIN): the local instrument's ONE-open route for a file the tab cannot read.
   // POST /v1/convert-twin → 4-byte length + {elements, release_read, asked, meta, source_sha256, counts, diag} + the IFC text; the values go in
@@ -136,11 +185,13 @@
       var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 2000);   // a stuck poll must never stop the loop
       try {
         var p = await (await fetch(url + '/v1/progress', { signal: ac.signal, cache: 'no-store' })).json();
+        if (stop) { clearTimeout(to); return; }   // a poll that returns after the job ended must not redraw the bar
         if (p.kind !== 'idle') {
           var what = p.phase === 'receiving' && p.length ? STEP.receiving + ' ' + Math.floor(100 * p.received / p.length) + ' %' : (p.phase === 'reading' && STAGE[p.stage]) ? STAGE[p.stage] + (p.total ? ' ' + p.done + ' of ' + p.total : '') : (STEP[p.phase] || p.phase);
           var key = p.phase + '/' + p.stage; n++;
           if (key !== last) { console.log('§RVT_PROGRESS kind=' + p.kind + ' phase=' + p.phase + ' stage=' + (p.stage || '-') + ' secs=' + p.secs + ' polls=' + n); last = key; }
           if (onText) onText(label + ': ' + what + ' · ' + Math.round(p.secs) + ' s');
+          bar(label + ': ' + what + ' · ' + Math.round(p.secs) + ' s', p.phase === 'receiving' && p.length ? p.received / p.length : (p.phase === 'reading' && p.total > 1 ? p.done / p.total : null));   // LargeRVT §4g
         }
       } catch (e) { bad++; if (bad === 1 || bad % 30 === 0) console.log('§RVT_PROGRESS_POLL fail=' + bad + ' error=' + String(e && e.name || e)); }
       clearTimeout(to);
@@ -151,7 +202,7 @@
   }
   async function viaHelper(file, url, onText) {
     var stopWatch = watch(url, 'Revit file (' + Math.round(file.size / 1048576) + ' MB)', onText);
-    try { return await viaHelper1(file, url); } finally { stopWatch(); }
+    try { return await viaHelper1(file, url); } finally { stopWatch(); bar(null, false); }
   }
   async function viaHelper1(file, url) {
     var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now()), r;
@@ -202,5 +253,5 @@
     else { var ok = await cput(sha, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
     r.hit = false; return r;
   }
-  return { cached: cached, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
+  return { cached: cached, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
 });
