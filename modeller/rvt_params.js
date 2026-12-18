@@ -16,6 +16,7 @@
   'use strict';
   var PARAMS = { Mark: 'ALL_MODEL_MARK', Comments: 'ALL_MODEL_INSTANCE_COMMENTS' }, PSET = 'RvtSavedParameters';
   var RVT_MAX_BYTES = 167362560;   // §RVT-WASM-MEM: the largest file the tab read within budget (the Viewer's gate, the same reader)
+  var PRACTICAL = 100 * 1048576, LIMIT_LINE = 'Definitely cannot hide in vault. Install local instrument.';   // §RVT-VAULT-HELPER tiers (the owner's words, verbatim)
   function par(o) { var P = o && (o.parameters != null ? o.parameters : o.params); if (typeof P === 'string') { try { P = JSON.parse(P); } catch (e) { P = null; } } return P || {}; }
   // current(fid, ops, reader) → { Mark: {value, source:'edit'|'reader'|'none', row}, Comments: … } — pure; ops = the live op-log (undone rows skipped)
   function current(fid, ops, reader) {
@@ -61,16 +62,31 @@
     ui = ui || {};
     var say = function (t) { if (ui.setStat) ui.setStat(t); };
     console.log('§RVT_OPEN_START app=modeller name=' + file.name + ' bytes=' + file.size);
-    if (file.size > RVT_MAX_BYTES) { console.log('§RVT_OPEN_REFUSE app=modeller reason=size bytes=' + file.size + ' max=' + RVT_MAX_BYTES); say('This Revit file is over the browser limit (' + Math.round(RVT_MAX_BYTES / 1048576) + ' MB): open it in the Viewer with the local instrument.'); return null; }
-    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=494432ec');
-    say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
-    var t0 = performance.now(), buf = await file.arrayBuffer(), sha = hex(await crypto.subtle.digest('SHA-256', buf));
-    var r = await window.RvtSavedParams.convertInTab(file, '../viewer/');
-    if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }
+    // §RVT-BIG-TWIN (bim-ootb prompts/RVT_LANE.md + prompts/LargeRVT.md R1, Witness: W-RVT-BIG-TWIN): the Viewer's size tiers. <= 100 MB the tab;
+    // above, the local instrument when it answers (any size: it reads natively); else the tab up to the browser limit; above it, refuse.
+    var t0 = performance.now(), r, via = 'tab', sha, bytes;
+    var helper = file.size > PRACTICAL ? await hello() : null;
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=aa5ca9b6');
+    if (helper) {
+      via = 'helper';
+      console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size);
+      say('The local instrument is reading the Revit file on this computer (nothing is uploaded)…');
+      r = await window.RvtSavedParams.viaHelper(file, vaultUrl(), say);
+      if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=helper error=' + JSON.stringify(r.error)); say('The local instrument could not read this Revit file: ' + String(r.error).slice(0, 200)); return null; }
+      bytes = file;   // the picked File: disk-backed, never copied into the tab; Save back streams it to the instrument
+      sha = r.sha256 || hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));   // only an old instrument gives no SHA-256
+    } else {
+      if (file.size > RVT_MAX_BYTES) { console.log('§RVT_OPEN_REFUSE app=modeller reason=size bytes=' + file.size + ' max=' + RVT_MAX_BYTES + ' helper=absent'); say('This Revit file is over the browser limit (' + Math.round(RVT_MAX_BYTES / 1048576) + ' MB). ' + LIMIT_LINE); return null; }
+      console.log('§RVT_OPEN_ROUTE app=modeller via=tab reason=' + (file.size > PRACTICAL ? 'no_helper' : 'small') + ' bytes=' + file.size);
+      say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
+      bytes = await file.arrayBuffer(); sha = hex(await crypto.subtle.digest('SHA-256', bytes));
+      r = await window.RvtSavedParams.convertInTab(file, '../viewer/');
+      if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }
+    }
     var stem = file.name.replace(/\.rvt$/i, '');
-    source = { name: file.name, stem: stem, sha256: sha, bytes: buf, meta: r.meta || {}, size: file.size, byTag: r.byTag || {} };
+    source = { name: file.name, stem: stem, sha256: sha, bytes: bytes, meta: r.meta || {}, size: file.size, byTag: r.byTag || {}, via: via };
     window.__rvtSource = source;
-    console.log('§RVT_OPEN_CONVERT app=modeller via=tab secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' sha256=' + sha.slice(0, 12) +
+    console.log('§RVT_OPEN_CONVERT app=modeller via=' + via + ' secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' sha256=' + sha.slice(0, 12) +
       ' document_guid=' + (source.meta.document_guid ? 'yes' : 'MISSING') + ' cloud=' + !!source.meta.single_user_cloud_model);
     var ifcFile = new File([r.ifc], stem + '.ifc', { type: 'application/x-step' });
     if (ui.openIfc) ui.openIfc(ifcFile);
@@ -160,8 +176,10 @@
     say('The local instrument is writing ' + d.ops.length + ' change' + (d.ops.length > 1 ? 's' : '') + ' into a copy of ' + source.name + '…');
     var j = new TextEncoder().encode(JSON.stringify(d)), pre = new Uint8Array(4); new DataView(pre.buffer).setUint32(0, j.length);
     var t0 = performance.now(), resp, raw;
+    var stopWatch = window.RvtSavedParams && window.RvtSavedParams.watch ? window.RvtSavedParams.watch(vaultUrl(), 'Save back (' + Math.round(source.size / 1048576) + ' MB)', say) : function () { };   // §RVT-PROGRESS
     try { resp = await fetch(vaultUrl() + '/v1/apply', { method: 'POST', body: new Blob([pre, j, source.bytes]), headers: { 'Content-Type': 'application/octet-stream' } }); raw = new Uint8Array(await resp.arrayBuffer()); }
-    catch (e) { return fin('instrument_unreachable', 'The local instrument stopped answering.'); }
+    catch (e) { stopWatch(); return fin('instrument_unreachable', 'The local instrument stopped answering.'); }
+    stopWatch();
     var n = raw.length >= 4 ? new DataView(raw.buffer).getUint32(0) : 0, res = null;
     try { res = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))); } catch (e) { return fin('bad_answer', 'The local instrument answered ' + resp.status + ' with no result.'); }
     var bytes = raw.subarray(4 + n);
