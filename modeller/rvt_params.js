@@ -66,12 +66,12 @@
     // above, the local instrument when it answers (any size: it reads natively); else the tab up to the browser limit; above it, refuse.
     var t0 = performance.now(), r, via = 'tab', sha, bytes;
     var helper = file.size > PRACTICAL ? await hello() : null;
-    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=aa5ca9b6');
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=588de1e7');
     if (helper) {
       via = 'helper';
       console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size);
       say('The local instrument is reading the Revit file on this computer (nothing is uploaded)…');
-      r = await window.RvtSavedParams.viaHelper(file, vaultUrl(), say);
+      r = await window.RvtSavedParams.cached(file, { url: vaultUrl(), onText: say, convert: function () { return window.RvtSavedParams.viaHelper(file, vaultUrl(), say); } });   // LargeRVT §4b R2: convert once
       if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=helper error=' + JSON.stringify(r.error)); say('The local instrument could not read this Revit file: ' + String(r.error).slice(0, 200)); return null; }
       bytes = file;   // the picked File: disk-backed, never copied into the tab; Save back streams it to the instrument
       sha = r.sha256 || hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));   // only an old instrument gives no SHA-256
@@ -80,10 +80,11 @@
       console.log('§RVT_OPEN_ROUTE app=modeller via=tab reason=' + (file.size > PRACTICAL ? 'no_helper' : 'small') + ' bytes=' + file.size);
       say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
       bytes = await file.arrayBuffer(); sha = hex(await crypto.subtle.digest('SHA-256', bytes));
-      r = await window.RvtSavedParams.convertInTab(file, '../viewer/');
+      r = await window.RvtSavedParams.cached(file, { sha: sha, onText: say, convert: function () { return window.RvtSavedParams.convertInTab(file, '../viewer/'); } });   // LargeRVT §4b R2: convert once
       if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }
     }
     var stem = file.name.replace(/\.rvt$/i, '');
+    if (r.hit) via += '+cache';
     source = { name: file.name, stem: stem, sha256: sha, bytes: bytes, meta: r.meta || {}, size: file.size, byTag: r.byTag || {}, via: via };
     window.__rvtSource = source;
     console.log('§RVT_OPEN_CONVERT app=modeller via=' + via + ' secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' sha256=' + sha.slice(0, 12) +
