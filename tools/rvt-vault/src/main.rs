@@ -5,6 +5,8 @@
 // WHAT:  a local instrument the user runs on their own machine. It listens on 127.0.0.1:47800 ONLY and answers exactly two requests:
 //          GET  /v1/hello    -> {"name","version","reader"}
 //          POST /v1/convert  -> body = the .rvt bytes the user picked in the page; answer = IFC4 text (the reader's `rvt-ifc` build, scaffold mode)
+//          POST /v1/convert-twin -> bim-compiler prompts/RVT_LANE.md §RVT-BIG-TWIN (src/twin.rs): the same IFC + the file's identity, its
+//                               SHA-256 and the saved Mark / Comments of its ElementIds, so the page's SQLite twin is whole at any size
 //          POST /v1/apply    -> §RVT-ROUNDTRIP-TOUR T-G5 (src/apply.rs): change file + the .rvt bytes -> RvtIO writes the set_param ops into a copy
 //                               (RvtIO bundled in rvtio/ beside it, or --rvtio <exe>, or the traced --rvtio-nonet <wrapper>) -> result + bytes
 //        It never reads a path from a request and keeps nothing after answering; /v1/apply alone writes, into a private temp folder it
@@ -16,6 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 mod apply;
+mod twin;
 
 use rvt::RevitFile;
 use rvt::ifc::step_writer::{StepOptions, write_step_to};
@@ -105,6 +108,31 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
                 }
                 Err(e) => {
                     println!("§VAULT_FAIL bytes={len} secs={:.1} error={e:?}", t0.elapsed().as_secs_f64());
+                    respond(&mut s, "422 Unprocessable Entity", ok_origin, "text/plain", "", e.as_bytes())
+                }
+            }
+        }
+        ("POST", "/v1/convert-twin") => {
+            if len == 0 || len > MAX_BODY {
+                return respond(&mut s, "413 Payload Too Large", ok_origin, "text/plain", "", b"body missing or over 4 GiB");
+            }
+            let _one = busy.lock().unwrap_or_else(|p| p.into_inner());
+            let t0 = Instant::now();
+            let mut bytes = vec![0u8; len as usize];
+            if r.read_exact(&mut bytes).is_err() { return; }
+            match twin::convert_twin(bytes) {
+                Ok((j, ifc)) => {
+                    let m = &j["meta"];
+                    println!("§VAULT_TWIN bytes={len} secs={:.1} ifc_bytes={} asked={} mark={} comments={} release_read={} sha256={} workshared={} cloud={} {}",
+                        t0.elapsed().as_secs_f64(), ifc.len(), j["asked"], j["counts"]["mark"], j["counts"]["comments"], j["release_read"],
+                        j["source_sha256"].as_str().unwrap_or("").get(..12).unwrap_or(""), m["workshared"], m["single_user_cloud_model"], j["diag"].as_str().unwrap_or(""));
+                    let js = j.to_string();
+                    let mut out = Vec::with_capacity(4 + js.len() + ifc.len());
+                    out.extend_from_slice(&(js.len() as u32).to_be_bytes()); out.extend_from_slice(js.as_bytes()); out.extend_from_slice(ifc.as_bytes());
+                    respond(&mut s, "200 OK", ok_origin, "application/octet-stream", "", &out)
+                }
+                Err(e) => {
+                    println!("§VAULT_FAIL route=twin bytes={len} secs={:.1} error={e:?}", t0.elapsed().as_secs_f64());
                     respond(&mut s, "422 Unprocessable Entity", ok_origin, "text/plain", "", e.as_bytes())
                 }
             }
