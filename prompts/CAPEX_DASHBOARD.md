@@ -471,3 +471,18 @@ Not asked of the owner: the Kernel `NO_CONV_RATE` note and the English-bound UAT
 **Spec.** `UAT_RATE_PACK=<id>` pins that pack in BOTH V pages (T and P) before the Viewer loads, by writing localStorage `bim_5d_pack` (the key Settings' select writes, `viewer/panels.js _rate5dBody`, read first by `rates.js initRateTemplate`). Unset = behaviour unchanged. V prints `§UATCH <T|P> rate pack: asked=… active=… (CUR)` and, when set, one more check per page: the active pack equals the one asked for and the cost line starts with that pack's currency (a pack that silently did not load FAILS). `UAT_CHAIN_BREAK=1` still makes M, C, D and V fail. The Dry Run (`instruments/B.js`) passes it, taken from the guide's own note; the tester's real Settings select is driven as a person in the Dry Run's Viewer sessions (not here: this witness is the script route, `B:ACT`).
 **Falsifier / run both ways:** without the variable the V line carries the US figure and no pack check; with `UAT_RATE_PACK=pwd2024_bd` both V lines read `BDT 15,342,507.97 (USD 127,854) — total building cost`; with a pack id that does not exist the pack check FAILS. Results are in the RESULT below.
 **RESULT (2026-11-25, read from the logs).** `UAT_RATE_PACK=pwd2024_bd`: `§UATCH T rate pack: asked=pwd2024_bd active=pwd2024_bd (BDT)`, same for P, T and P total cost `BDT 15,342,507.97 (USD 127,854) — total building cost`, `§UATCH_VERDICT PASS judged=8 fails=0` (6 + the two pack checks). No variable: `USD 361,437.82 (RM 1,390,145)`, `PASS judged=6 fails=0` (as before). `UAT_RATE_PACK=nope_pack`: `active=hardcoded_cidb2024 ($)`, both pack checks FAIL, `§UATCH_VERDICT FAIL judged=8 fails=3` (the third is V's equal-cost check: no cost line). Lines +9/-1 in the witness; nothing deleted (an added option).
+
+## §LOGIN-CLIENT (2026-12-18) — Source A runs for the login's client, as legacy does; spec, then `capex/tests/witness_dash_client.js`
+**Issue (found making the Civil Works film; owner chose "Fix twin, CW only"):** Source A (`adapters.js fromSqlite`) read EVERY tenant's rows. On a store
+with two tenants (the film DB: GardenWorld-style demo 15 projects + Civil Works 1) the dashboard summed both tenants' projects, and `tiles.js fx()` could not
+name the login's accounting currency (two AD_ClientInfo rows -> `fx.client=null` -> every money tile reads NO_ACCT "the accounting currency of this client is
+not readable"). Legacy (Source B) logs in as ONE client (`adapters.js:65 meta.client = login ClientID`) and its WS reads are the role's: that client's rows
+plus System's (client 0).
+**Rule:** the page takes the login's client as `?client=<AD_Client_ID>` (what a caller that knows the session passes, the way Source B's `cfg.login.ClientID`
+is passed); `loadSqlite(SQL, url, { client })` / `fromSqlite(db, { client })` then read every entity whose table has `AD_Client_ID` with
+`AD_Client_ID IN (0, client)` and set `meta.client` (so `fx()` picks that client's accounting schema, as for legacy). No `client` = today's behaviour
+(a single-tenant store is unchanged); a multi-tenant store without it logs `§DASH_SCOPE all-clients (no login client: not what legacy shows)`.
+§-log: `§DASH_SCOPE client=<id> rows: projects=<n> ...` once per load.
+**Witness (node, pure):** a two-tenant store built from rows (tenant 11 USD with 2 projects, tenant 17 MYR with 1; System currencies at client 0):
+(1) client=17 -> projects = 1 (17's), currencies still readable (client 0 rows kept), `fx.acct` = 17's MYR schema, the MYR tile status `acct`;
+(2) client=11 -> 2 projects, USD; (3) no client -> 3 projects, `fx.client` null (NO_ACCT) = the defect reproduced; BREAK=noscope ignores `client` -> (1) FAILs.
