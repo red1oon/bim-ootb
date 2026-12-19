@@ -225,14 +225,9 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'stat
                     // the contract failed, or the whole file is refused: no per-op retry
                     for (i, _) in &edits { res[*i]["reason"] = json!(if !good(&all.verdict) { format!("nonet_{}: {}", all.verdict, all.reason) } else { all.reason.clone() }); }
                 } else {
-                    // RvtIO refused the batch: each op alone, chained, so every op carries RvtIO's own reason
-                    for (k, (i, e)) in edits.iter().enumerate() {
-                        let (ej, oj) = (format!("e{k}.json"), format!("o{k}.rvt"));
-                        if std::fs::write(dir.join(&ej), Value::Array(vec![e.clone()]).to_string()).is_err() { res[*i]["reason"] = json!("temp write"); continue; }
-                        let one = rvtio(nonet, &dir, &cur, &oj, &ej);
-                        if !good(&one.verdict) { result["nonet"] = json!(one.verdict.clone()); }
-                        if one.ok { res[*i]["status"] = json!("applied"); cur = oj; } else { res[*i]["reason"] = json!(one.reason); }
-                    }
+                    // RvtIO writes a batch all or nothing (owner 2026-12-19: "IF it already one all or nothing, then use that. POC needs not production ready"):
+                    // a refused batch = every parameter op refused with RvtIO's own reason; no op-by-op retry (one full RvtIO pass per op)
+                    for (i, _) in &edits { res[*i]["reason"] = json!(format!("batch_refused (RvtIO writes all or nothing): {}", all.reason)); }
                 }
             }
         }
