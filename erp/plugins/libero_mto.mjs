@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // libero_mto.mjs - Make-to-Order / Make-to-Kit (bim-ootb prompts/mfg/LIBERO_MTO_SPEC.md; Witness: W-LIBERO-MTO). Verbatim ports from pshepetko/org.idempiere.mfg @ b2adfea0:
 //   MPPMRP.createMOMakeTo :85-316 + createMO :330-381, DefaultRoutingServiceImpl.calculateDuration(mrp, wf, plant, qty, demandStart) :274-342 + calculateMillisFor(AD_WF_Node) :376-398 +
-//   createResourceAssign(mrp, ctx, BigDecimal, node, Timestamp, BigDecimal) :469-541 + getDurationBaseSec(String) :707-724, CRP.scheduleBackward :437-536 + getAvailableDurationMillis :345-355,
+//   createResourceAssign(mrp, ctx, BigDecimal, node, Timestamp, BigDecimal) :469-541 + getDurationBaseSec(String) :707-724, CRP.scheduleBackward :437-536 + scheduleForward :357-428 + getAvailableDurationMillis :345-355, createResourceAssign(.., Timestamp, Timestamp) :544-611,
 //   CRPReasoner.isAvailable(r) :187-191 / getAvailableDate(r, d, backward) :200-271, MFG_Validator.updateMPPOrder :376-445 + MPPOrder.updateMakeToKit :1709-1812.
 //   Core (iDempiere org.adempiere.base): MPPProductPlanning.find :157-172 / getPlantForWarehouse :179-188, MWorkflow.getWorkflowSearchKey :946-952, MResourceType getDayStart/getDayEnd :211-237 /
 //   isDayAvailable :304-332 / isAvailable :356-364, TimeUtil.getDayBorder :673-710.
@@ -58,6 +58,21 @@ export function create(ctx) {
     } while (remaining > 0);
     return start;
   }
+  // ── CRP.scheduleForward :357-428 (the mirror of scheduleBackward: the first day starts at the given start, later days at the slot start) ──
+  function scheduleForward(trx, startT, nodeMillis, r) {
+    const rt = rtOf(trx, r), maxIt = sysInt(trx, 'CRP.MaxIterationsNo', 1000);
+    let end = null, cur = startT, remaining = nodeMillis, it = 0;
+    do {
+      const keep = hms(cur); cur = setHms(availableDate(rt, cur, false), keep);
+      let dayStart = rtDayStart(rt, cur); if (it === 0 && cur > dayStart) dayStart = cur;
+      const dayEnd = rtDayEnd(rt, cur), avail = dayEnd - dayStart;
+      if (avail < 0) throw new Error('@TimeSlotStart@ > @TimeSlotEnd@ (' + ts(dayEnd) + ' > ' + ts(dayStart) + ')');
+      if (avail >= remaining) { end = dayStart + remaining; remaining = 0; break; }
+      cur = addDays(dayBorder(cur, null, false), 1); remaining -= avail;
+      if (++it > maxIt) throw new Error('Maximum number of iterations exceeded (' + maxIt + ') - Date:' + ts(cur) + ', RemainingMillis:' + remaining);
+    } while (remaining > 0);
+    return end;
+  }
   function sysInt(trx, name, dflt) { const r = trx.find('ad_sysconfig', { name }).filter((x) => active(x) && (Number(x.ad_client_id || 0) === 0 || Number(x.ad_client_id) === Number(trx.env.client)))
     .sort((a, b) => Number(b.ad_client_id || 0) - Number(a.ad_client_id || 0))[0]; const v = r ? parseInt(r.value, 10) : NaN; return isNaN(v) ? dflt : v; }
   // ── DefaultRoutingServiceImpl ──
@@ -93,6 +108,25 @@ export function create(ctx) {
     const po = found ? ML.po(trx, 's_resourceassignment', found) : ML.newRecord(trx, 's_resourceassignment', { isconfirmed: 'N' });
     Object.keys(f).forEach((k) => po.set(k, f[k])); if (!po.save()) throw new Error(po.error || 'S_ResourceAssignment save failed');
     trx.say('§LIBERO-MTO resource-assign ' + name + ' resource=' + node.s_resource_id + ' ' + f.assigndatefrom + ' .. ' + f.assigndateto + ' qty=' + f.qty);
+    return po.row;
+  }
+  // DefaultRoutingServiceImpl.createResourceAssign(mrp, ctx, durationRealMinutes, AD_WF_Node, start, finish) :544-611 - the overload CRP calls: the name carries BOTH document numbers when
+  //   both exist, an assignment of the same resource whose name starts "MRP:<id>" is re-used (prefix match as upstream: MRP:12 also finds MRP:123), dates are the given start/finish.
+  function createResourceAssignRange(trx, mrp, durationRealMinutes, wfNode, startT, finishT) {
+    const prefix = 'MRP:' + mrp.pp_mrp_id, so = idSet(mrp.c_order_id) ? trx.get('c_order', mrp.c_order_id) : null, mo = idSet(mrp.pp_order_id) ? trx.get('pp_order', mrp.pp_order_id) : null;
+    const soNo = so && so.documentno != null ? so.documentno : null, moNo = mo && mo.documentno != null ? mo.documentno : null;
+    const name = prefix + (moNo != null && soNo != null ? ' MO:' + moNo + ' Order:' + soNo : soNo != null ? ' Order:' + soNo : moNo != null ? ' MO:' + moNo : '');
+    const mine = trx.find('s_resourceassignment', { s_resource_id: wfNode.s_resource_id }).sort((x, y) => Number(x.s_resourceassignment_id) - Number(y.s_resourceassignment_id));
+    const found = mine.filter((x) => x.name === name)[0] || mine.filter((x) => String(x.name || '').indexOf(prefix) === 0)[0] || null;
+    const res = trx.get('s_resource', wfNode.s_resource_id), rt = res ? rtOf(trx, res) : null, uom = rt ? trx.get('c_uom', rt.c_uom_id) : null, sym = uom ? String(uom.uomsymbol || '').trim() : '';
+    const ol = idSet(mrp.c_orderline_id) ? trx.get('c_orderline', mrp.c_orderline_id) : null, olp = ol && idSet(ol.m_product_id) ? trx.get('m_product', ol.m_product_id) : null, mp = trx.get('m_product', mrp.m_product_id);
+    const desc = olp && dec(ol.qtyordered).signum() !== 0 ? olp.name + ' ' + dec(ol.qtyordered).toString() : (mp ? mp.name : '') + ' ' + dec(mrp.qty).toString();
+    const base = DUR[sym] || 0; if (!base) throw new Error('@NotSupported@ @C_UOM_ID@ - ' + sym);
+    const qty = dec(durationRealMinutes).multiply(dec(60)).divide(dec(base), 8, 'UP');
+    const f = { ad_org_id: mrp.ad_org_id, name, assigndatefrom: ts(startT), assigndateto: ts(finishT), s_resource_id: wfNode.s_resource_id, description: desc, qty: num(qty) };
+    const po = found ? ML.po(trx, 's_resourceassignment', found) : ML.newRecord(trx, 's_resourceassignment', { isconfirmed: 'N' });
+    Object.keys(f).forEach((k) => po.set(k, f[k])); if (!po.save()) throw new Error(po.error || 'S_ResourceAssignment save failed');
+    trx.say('§LCRP assign ' + name + ' resource=' + wfNode.s_resource_id + ' ' + f.assigndatefrom + ' .. ' + f.assigndateto + ' qty=' + qty.toString() + (found ? ' (re-used ' + found.s_resourceassignment_id + ')' : ''));
     return po.row;
   }
   function calculateDuration(trx, mrp, wf, plant, qty, demandStart) {                  // :274-342
@@ -219,7 +253,7 @@ export function create(ctx) {
     const o = trx.get('pp_order', order.pp_order_id);
     cost.createReceipt(trx, o, today, o.qtydelivered, qtyShipment, o.qtyscrap, o.qtyreject, loc ? loc.m_locator_id : 0, o.m_attributesetinstance_id);
   }
-  return { createMOMakeTo, createMO, calculateDuration, scheduleBackward, updateMPPOrder, plantForWarehouse, planningFind };
+  return { createMOMakeTo, createMO, calculateDuration, scheduleBackward, scheduleForward, createResourceAssignRange, millisFor, rtOf, rtAvailable, DUR, ms, ts, updateMPPOrder, plantForWarehouse, planningFind };
 }
 
 export async function activate(ctx) { ctx.libero = Object.assign(ctx.libero || {}, { mto: create(ctx) }); }
