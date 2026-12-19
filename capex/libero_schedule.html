@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Libero Schedule</title>
+<link rel="stylesheet" href="dash.css">
+<style>table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}th{color:var(--mut);font-weight:600}.num{text-align:right}.nodata{color:var(--mut);font-style:italic}</style>
+</head><body>
+<main style="padding:20px;max-width:1200px;margin:auto">
+  <p><a href="index.html">&larr; Dashboard</a></p>
+  <h1 id="title">Libero Schedule</h1>
+  <table id="proj"><tbody></tbody></table>
+  <h2>Schedule</h2>
+  <div id="gantt" style="overflow-x:auto"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+    <div><h2>S-curve (orders completed)</h2><svg id="scurve" viewBox="0 0 520 220" width="100%"></svg></div>
+    <div><h2>Phase duration (days)</h2><svg id="phases" viewBox="0 0 520 220" width="100%"></svg></div>
+  </div>
+  <h2>Bill of Quantities (project lines)</h2>
+  <table id="cost"><thead><tr><th>Product</th><th class="num">Quantity</th><th class="num">Price</th><th class="num">Planned amount</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+  <p id="note" class="sub"></p>
+</main>
+<script src="../erp/sqljs/sql-wasm.js"></script>
+<script>
+// Libero Schedule — opened from the dashboard for one project. Reads the ERP database given by ?db=, for ?client= and ?project= (c_project_id).
+// Schedule = the project's Libero works orders (pp_order with c_project_id). BOQ = the project's lines (c_projectline). A missing record prints "No Mfg record".
+(function () {
+  var P = new URLSearchParams(location.search), NS = 'http://www.w3.org/2000/svg';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var fmt = function (n) { return Math.round(Number(n)).toLocaleString('en-US'); };
+  var el = function (t, a, parent) { var e = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (parent) parent.appendChild(e); return e; };
+  var PH = ['#2f5bea', '#1f9d55', '#e8a317', '#8e44ad', '#d35400', '#16a085', '#7f8c8d'];
+  var rows = function (db, sql, params) { var r = db.exec(sql, params); return r.length ? r[0].values.map(function (v) { return r[0].columns.reduce(function (o, c, i) { o[c] = v[i]; return o; }, {}); }) : []; };
+  var noRec = function (where) { return '<span class="nodata">No Mfg record' + (where ? ' — ' + where : '') + '</span>'; };
+  if (!P.get('db') || !P.get('project')) { document.getElementById('note').innerHTML = noRec('no project opened'); return; }
+  Promise.all([initSqlJs({ locateFile: function () { return '../erp/sqljs/sql-wasm.wasm'; } }), fetch(P.get('db')).then(function (r) { if (!r.ok) throw new Error('db ' + r.status); return r.arrayBuffer(); })])
+    .then(function (x) {
+      var db = new x[0].Database(new Uint8Array(x[1])), cl = P.get('client') || '17', pj = P.get('project');
+      var pr = rows(db, 'SELECT Value, Name, PlannedAmt FROM c_project WHERE AD_Client_ID=? AND C_Project_ID=?', [cl, pj])[0];
+      document.querySelector('#proj tbody').innerHTML = pr ? '<tr><th>Project</th><td>' + esc(pr.Value) + ' — ' + esc(pr.Name) + '</td><th>Planned</th><td class="num">' + fmt(pr.PlannedAmt || 0) + '</td></tr>' : '<tr><td>' + noRec('project ' + pj) + '</td></tr>';
+      var ords = rows(db, "SELECT o.documentno, m.value AS v, o.qtyordered AS q, o.datestartschedule AS ds, o.datefinishschedule AS df FROM pp_order o JOIN m_product m ON m.m_product_id=o.m_product_id WHERE o.ad_client_id=? AND o.c_project_id=? AND o.docstatus='CO' ORDER BY o.datestartschedule", [cl, pj]);
+      if (!ords.length) { document.getElementById('gantt').innerHTML = noRec('no works orders for this project'); }
+      else {
+        var tasks = ords.map(function (o) { return { name: o.documentno + ' ' + o.v, phase: o.v, start: String(o.ds).slice(0, 10), finish: String(o.df).slice(0, 10) }; });
+        var t0 = Date.parse(tasks[0].start + 'T00:00:00Z');
+        tasks.forEach(function (t) { t.s0 = Math.round((Date.parse(t.start + 'T00:00:00Z') - t0) / 86400000); t.f0 = Math.round((Date.parse(t.finish + 'T00:00:00Z') - t0) / 86400000); t.dur = Math.max(1, t.f0 - t.s0); });
+        renderGantt(tasks); renderS(tasks); renderPhases(tasks);
+      }
+      var lines = rows(db, "SELECT m.value AS v, l.plannedqty AS q, l.plannedprice AS p, l.plannedamt AS a FROM c_projectline l JOIN m_product m ON m.m_product_id=l.m_product_id WHERE l.ad_client_id=? AND l.c_project_id=? ORDER BY l.line", [cl, pj]);
+      if (!lines.length) document.querySelector('#cost tbody').innerHTML = '<tr><td colspan="4">' + noRec('no project lines') + '</td></tr>';
+      else { var tot = 0; document.querySelector('#cost tbody').innerHTML = lines.map(function (r) { tot += Number(r.a); return '<tr><td>' + esc(r.v) + '</td><td class="num">' + fmt(r.q) + '</td><td class="num">' + fmt(r.p) + '</td><td class="num">' + fmt(r.a) + '</td></tr>'; }).join('');
+        document.querySelector('#cost tfoot').innerHTML = '<tr><th colspan="3">Total</th><th class="num">' + fmt(tot) + '</th></tr>'; }
+      document.getElementById('note').textContent = 'Read from the ERP database for this project. Dates and quantities are the stored values.';
+    })
+    .catch(function (e) { document.getElementById('note').innerHTML = noRec(e.message); });
+  function renderGantt(tasks) {
+    var t1 = Math.max.apply(null, tasks.map(function (t) { return t.f0; })), W = 1100, LW = 260, rowH = 14, H = tasks.length * rowH + 30, sc = (W - LW - 10) / Math.max(1, t1);
+    var host = document.getElementById('gantt'); host.innerHTML = ''; var svg = el('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H }, host);
+    tasks.forEach(function (t, i) { var y = 20 + i * rowH; el('text', { x: 4, y: y + 10, 'font-size': 10 }, svg).textContent = t.name;
+      el('rect', { x: LW + t.s0 * sc, y: y, width: Math.max(2, t.dur * sc), height: rowH - 3, fill: PH[0] }, svg); });
+  }
+  function renderS(tasks) {
+    var svg = document.getElementById('scurve'), ends = tasks.map(function (t) { return t.f0; }).sort(function (a, b) { return a - b; }), n = ends.length, d1 = ends[n - 1] || 1, W = 520, H = 220, pad = 30;
+    var pts = ends.map(function (d, i) { return [pad + d / Math.max(1, d1) * (W - pad - 10), H - 20 - (i + 1) / n * (H - 40)]; });
+    el('polyline', { points: pts.map(function (p) { return p.join(','); }).join(' '), fill: 'none', stroke: PH[0], 'stroke-width': 2 }, svg);
+    el('line', { x1: pad, y1: H - 20, x2: W - 10, y2: H - 20, stroke: '#ccc' }, svg);
+  }
+  function renderPhases(tasks) {
+    var by = {}; tasks.forEach(function (t) { by[t.phase] = (by[t.phase] || 0) + t.dur; });
+    var svg = document.getElementById('phases'), keys = Object.keys(by), mx = Math.max.apply(null, keys.map(function (k) { return by[k]; })), bw = 480 / Math.max(1, keys.length);
+    keys.forEach(function (k, i) { var h = by[k] / Math.max(1, mx) * 170, x = 30 + i * bw; el('rect', { x: x + 6, y: 190 - h, width: bw - 12, height: h, fill: PH[i % PH.length] }, svg); el('text', { x: x + 6, y: 205, 'font-size': 10 }, svg).textContent = k; });
+  }
+})();
+</script>
+</body></html>

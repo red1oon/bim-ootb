@@ -294,7 +294,7 @@
   function orgName(id) { var o = (data().orgs || []).filter(function (r) { return String(r.AD_Org_ID) === String(id); })[0]; return o ? o.Name : 'Org #' + id; }
   function amt(p, k) { return p[k] == null ? '<span class="nodata">—</span>' : (+p[k]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   // §4D5D standard feature: the second launch beside BIM. A project gets a 4D/5D button when CFG.fourD5D names its schedule, quantity and rates files.
-  function fiveLink(p) { var f = CFG.fourD5D && CFG.fourD5D[p.Value]; return f ? '<a class="bim fd" href="' + esc('4d5d.html?sched=' + encodeURIComponent(f.sched) + '&qty=' + encodeURIComponent(f.qty) + '&rates=' + encodeURIComponent(f.rates)) + '">4D/5D</a>' : ''; }
+  function fiveLink(p) { var f = CFG.fourD5D && CFG.fourD5D[p.Value] && CFG.fourD5D[p.Value].db ? CFG.fourD5D[p.Value] : null; return f ? '<a class="bim fd" href="' + esc('libero_schedule.html?db=' + encodeURIComponent(f.db) + '&client=' + encodeURIComponent(f.client) + '&project=' + encodeURIComponent(f.project)) + '">Libero Schedule</a>' : ''; }
   function bimLink(p) { var b = S.bim[p.Value]; var bim = b ? '<a class="bim" href="' + esc(CFG.viewerUrl + '?db=' + encodeURIComponent(b) + '&record=' + p.C_Project_ID) + '">BIM</a>' : ''; return bim + fiveLink(p); }
   function projects() {
     projectsTable(['Value', 'Name', 'Org', 'Currency', 'Planned', 'Actual', 'Committed', 'Phase', 'BIM'], function (p) {
