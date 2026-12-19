@@ -38,4 +38,13 @@ node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").s
 - Viewer / Modeller: a bookmark with this URL, then bind the page's database yourself (`Q = Query.on(APP.db)`):
   `javascript:(function(){var s=document.createElement('script');s.src='/devtools/code-facts/query_page.js?'+Date.now();document.head.appendChild(s)})()`
 
-Witnesses: `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
+**As windows in the ERP (localhost, System Administrator role):**
+```
+node scripts/gen_code_dict.js --bundle        # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
+```
+then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`. Two windows appear in the menu:
+*CF_Table* (each table, its readers and writers; Zoom on a row's module) and *CF_Module* (each file, its functions, the tables it touches;
+Zoom on a table). Stop the bundle in the Plugins pill and the windows and their rows are gone. There is no window code: the bundle is a Ninja
+model (`erp/ninja_stage.js` stages it) plus rows.
+
+Witnesses: `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).

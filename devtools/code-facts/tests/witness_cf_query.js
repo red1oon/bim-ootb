@@ -40,7 +40,9 @@ const str = v => JSON.stringify(v);
   const hand = (db, sql, params) => { const r = db.exec(sql, params || []); return r[0] ? r[0].values.map(v => Object.fromEntries(r[0].columns.map((c, i) => [c, v[i]]))) : []; };
   const one = (db, sql, params) => { const r = hand(db, sql, params); return r.length ? Object.values(r[0])[0] : null; };
 
-  const TA = 'CF_TableAccess_ID,CF_App_ID,CF_Module_ID,Module,FunctionName,FunctionLine,TableName,Mode,File,Line,DbHandle,Certainty,Why,SqlText';
+  // the column list POInfo would hold: read from the table itself, in table order (the clause structure around it is the Java's, written here by hand)
+  const colsOf = (db, t) => hand(db, `SELECT name FROM pragma_table_info('${t}')`).map(r => r.name);
+  const TA = colsOf(cf, 'CF_TableAccess').join(','), MO = colsOf(cf, 'CF_Module').join(','), FN = colsOf(cf, 'CF_Function');
   const aFile = one(cf, "SELECT File FROM CF_Module ORDER BY File LIMIT 1");
   // a real inactive and a real active record of one ERP table: brackets round the where clause decide the answer
   let inact = null;
@@ -58,9 +60,9 @@ const str = v => JSON.stringify(v);
       [() => new C('CF_TableAccess', 'TableName=? AND Mode=?').setOrderBy('File, Line').getSQL(), `SELECT ${TA} FROM CF_TableAccess WHERE (TableName=? AND Mode=?) ORDER BY File, Line`]);
     add('list no where', () => new C('CF_App').list(), () => hand(cf, 'SELECT * FROM CF_App'), [() => new C('CF_App').getSQL(), 'SELECT CF_App_ID,Name FROM CF_App']);
     add('table name case-insensitive, stored name used', () => new C('cf_app', null).list(), () => hand(cf, 'SELECT * FROM CF_App'), [() => new C('cf_app', '  ').getSQL(), 'SELECT CF_App_ID,Name FROM CF_App']);
-    add('setOrderBy cuts a leading ORDER BY', () => new C('CF_Module', 'InManifest=?').setParameters('N').setOrderBy('order by File DESC').list(),
-      () => hand(cf, "SELECT * FROM CF_Module WHERE InManifest='N' ORDER BY File DESC"),
-      [() => new C('CF_Module', 'InManifest=?').setOrderBy('order by File DESC').getSQL(), 'SELECT CF_Module_ID,CF_App_ID,File,InManifest,LoadMode,Owner,DepsCount FROM CF_Module WHERE (InManifest=?) ORDER BY  File DESC']);
+    add('setOrderBy cuts a leading ORDER BY', () => new C('CF_Module', 'IsInManifest=?').setParameters('N').setOrderBy('order by File DESC').list(),
+      () => hand(cf, "SELECT * FROM CF_Module WHERE IsInManifest='N' ORDER BY File DESC"),
+      [() => new C('CF_Module', 'IsInManifest=?').setOrderBy('order by File DESC').getSQL(), `SELECT ${MO} FROM CF_Module WHERE (IsInManifest=?) ORDER BY  File DESC`]);
     add('setParameters(array)', () => new C('CF_TableAccess', 'TableName=? AND Mode=?').setParameters(['tasks', 'R']).setOrderBy('CF_TableAccess_ID').list(),
       () => hand(cf, "SELECT * FROM CF_TableAccess WHERE TableName='tasks' AND Mode='R' ORDER BY CF_TableAccess_ID"));
     add('first', () => new C('CF_TableAccess', 'Mode=?').setParameters('W').setOrderBy('File, Line, TableName').first(),
@@ -73,21 +75,21 @@ const str = v => JSON.stringify(v);
     add('count', () => new C('CF_TableAccess', 'Mode=?').setParameters('W').count(), () => one(cf, "SELECT COUNT(*) FROM CF_TableAccess WHERE Mode='W'"),
       [() => new C('CF_TableAccess', 'Mode=?')._buildSQL('SELECT COUNT(*) FROM CF_TableAccess', false), 'SELECT COUNT(*) FROM CF_TableAccess WHERE (Mode=?)']);
     add('count ignores the order by', () => new C('CF_TableAccess', 'Mode=?').setParameters('R').setOrderBy('File').count(), () => one(cf, "SELECT COUNT(*) FROM CF_TableAccess WHERE Mode='R'"));
-    add('sum', () => new C('CF_Module', 'InManifest=?').setParameters('Y').sum('DepsCount'), () => one(cf, "SELECT SUM(DepsCount) FROM CF_Module WHERE InManifest='Y'"));
+    add('sum', () => new C('CF_Module', 'IsInManifest=?').setParameters('Y').sum('DepsCount'), () => one(cf, "SELECT SUM(DepsCount) FROM CF_Module WHERE IsInManifest='Y'"));
     add('aggregate MAX', () => new C('CF_TableAccess', 'TableName=?').setParameters('tasks').aggregate('Line', 'MAX'), () => one(cf, "SELECT MAX(Line) FROM CF_TableAccess WHERE TableName='tasks'"));
     add('aggregate on no row = 0', () => new C('CF_TableAccess', 'TableName=?').setParameters('no_such').aggregate('Line', 'MAX'), () => 0);
     add('match true', () => new C('CF_TableAccess', 'TableName=?').setParameters('tasks').match(), () => true,
       [() => new C('CF_TableAccess', 'TableName=?')._buildSQL('SELECT 1 FROM CF_TableAccess', false), 'SELECT 1 FROM CF_TableAccess WHERE (TableName=?)']);
     add('match false', () => new C('CF_TableAccess', 'TableName=?').setParameters('no_such').match(), () => false);
     add('setPage(5, 2)', () => new C('CF_Function').setOrderBy('CF_Function_ID').setPage(5, 2).list(), () => hand(cf, 'SELECT * FROM CF_Function ORDER BY CF_Function_ID LIMIT 5 OFFSET 10'),
-      [() => new C('CF_Function').setOrderBy('CF_Function_ID').setPage(5, 2).getSQL(), 'SELECT CF_Function_ID,CF_Module_ID,Name,Line FROM CF_Function ORDER BY CF_Function_ID LIMIT 5 OFFSET 10']);
+      [() => new C('CF_Function').setOrderBy('CF_Function_ID').setPage(5, 2).getSQL(), `SELECT ${FN.join(',')} FROM CF_Function ORDER BY CF_Function_ID LIMIT 5 OFFSET 10`]);
     add('setSelectColumns', () => new C('CF_TableAccess', 'TableName=?').setParameters('tasks').setSelectColumns('Module', 'Line').setOrderBy('Module, Line').list(),
       () => hand(cf, "SELECT Module, Line FROM CF_TableAccess WHERE TableName='tasks' ORDER BY Module, Line"),
       [() => new C('CF_TableAccess', 'TableName=?').setSelectColumns('Module', 'Line').getSQL(), 'SELECT Module,Line FROM CF_TableAccess WHERE (TableName=?)']);
-    add('addJoinClause (columns fully qualified)', () => new C('CF_Function', 'CF_Module.InManifest=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters('N').setOrderBy('CF_Function.CF_Function_ID').list(),
-      () => hand(cf, "SELECT f.* FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID=f.CF_Module_ID WHERE m.InManifest='N' ORDER BY f.CF_Function_ID"),
-      [() => new C('CF_Function', 'CF_Module.InManifest=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').getSQL(),
-        'SELECT CF_Function.CF_Function_ID AS CF_Function_ID,CF_Function.CF_Module_ID AS CF_Module_ID,CF_Function.Name AS Name,CF_Function.Line AS Line FROM CF_Function JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID WHERE (CF_Module.InManifest=?)']);
+    add('addJoinClause (columns fully qualified)', () => new C('CF_Function', 'CF_Module.IsInManifest=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters('N').setOrderBy('CF_Function.CF_Function_ID').list(),
+      () => hand(cf, "SELECT f.* FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID=f.CF_Module_ID WHERE m.IsInManifest='N' ORDER BY f.CF_Function_ID"),
+      [() => new C('CF_Function', 'CF_Module.IsInManifest=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').getSQL(),
+        `SELECT ${FN.map(c => 'CF_Function.' + c + ' AS ' + c).join(',')} FROM CF_Function JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID WHERE (CF_Module.IsInManifest=?)`]);
     add("a ';' inside a quoted value is a value", () => new C('CF_Module', "File=';'").count(), () => 0);
     if (B) {
       add('building: count by class', () => new B('elements_meta', 'ifc_class=?').setParameters('IfcFlowSegment').count(), () => one(bld, "SELECT COUNT(*) FROM elements_meta WHERE ifc_class='IfcFlowSegment'"));
