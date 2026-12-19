@@ -91,6 +91,22 @@ jobs:
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
 
+      # W-TABLE-CONTRACT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G3 + owner decision G-4, 2026-12-19): viewer/questions.json lists,
+      # per SQLite table, the viewer files allowed to write it (extracted from the code, then frozen). A viewer file that starts writing a table it
+      # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in viewer/questions.json
+      # (or run: node scripts/gen_code_dict.js --declare, which adds and never removes) and say in the PR why the new writer is needed.
+      # Viewer only for now. Needs no building database. Exit 0 alone is not a pass: it must print verdict=PASS.
+      - name: Viewer table writers are declared (W-TABLE-CONTRACT)
+        run: |
+          set -u; mkdir -p logs; rc=0
+          node scripts/tests/witness_table_contract.js --app viewer < /dev/null > logs/ci_table_contract.log 2>&1 || rc=$?
+          grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' logs/ci_table_contract.log || true
+          v=$(grep -E '^§TABLE_CONTRACT app=viewer' logs/ci_table_contract.log | tail -1 || true)
+          echo "$v"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            echo "::error::A viewer file writes a table it is not declared for. Add the line printed above to viewer/questions.json (Developer Guide 4.4)."; tail -5 logs/ci_table_contract.log; exit 1
+          fi
+
       # W-MANIFEST-ROUNDTRIP (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, B0; #3195): one manifest per app (viewer, erp, modeller)
       # is built from the pages, lazy lists and service workers, and every one of those files must regenerate from it byte-identical.
       # A hand edit in a spelling the generator cannot write (a script tag with an extra attribute, a non-literal precache entry) fails here,
