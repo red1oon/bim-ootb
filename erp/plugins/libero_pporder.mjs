@@ -13,7 +13,7 @@ export const DEFERRED = [
   'MPPMRP.deleteMRP: voiding draft Requisitions and MResourceAssignment cleanup (no requisition/resource-assignment port yet)'
 ];
 // the three constants the SEED-vs-SOURCE decision rests on (spec "DECISION RECORDED"); LIBERO_BREAK flips them to prove the witness sees them.
-export const SOURCE = { ferryStatic: false, voidNodes: true, voidGuard: true, closeVariances: true, closeActivities: true, explodeOnce: true, uomPrecision: true, bomUseCopied: true, mrpFinishFromOrder: true, mrpDelete: true, cyclesRounded: true, orderStock: 'reservation' };
+export const SOURCE = { ferryStatic: false, voidNodes: true, voidGuard: true, closeVariances: true, closeActivities: true, explodeOnce: true, uomPrecision: true, bomUseCopied: true, mrpFinishFromOrder: true, mrpDelete: true, voidDeletesMrp: true, cyclesRounded: true, orderStock: 'reservation' };
 
 export function create(ctx) {
   const ML = ctx.docAction;                                  // the ModelLayer facade (D, N, registerModel inherited)
@@ -330,6 +330,10 @@ export function create(ctx) {
   }
   const validator = (table, fn) => (c, info) => {
     const trx = c && c.trx; if (!trx || !info || !info.record) return null;
+    // MFG_Validator.doHandleEvent :168-172 comes FIRST: a Voided document (DocAction po: the order; a BOM line has no doc) or an inactive record -> MPPMRP.deleteMRP(po), never the sync.
+    //   Measured on the pilot 2026-12-19 (CO then VO of a GardenWorld order): the BOM-line demand rows are gone, ONE supply row stays, detached (PP_Order_ID NULL), In Progress, Qty 0,
+    //   "** Voided Ordered Quantity : (100)" - the Qty-0 save inside voidIt had copied the order's description onto every row, so the delete of :580-582 finds the demand rows.
+    if (SOURCE.voidDeletesMrp && ((table === 'pp_order' && info.record.docstatus === 'VO') || info.record.isactive === 'N')) return table === 'pp_order' ? mrpDeleteOrder(trx, info.record) : mrpDeleteBomLine(trx, info.record);
     const isNew = !info.recordOld; if (!isChanged(table, info.record, info.recordOld, isNew)) return null;
     return fn(trx, info.record);
   };
