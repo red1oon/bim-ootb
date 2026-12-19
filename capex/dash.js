@@ -294,7 +294,11 @@
   function orgName(id) { var o = (data().orgs || []).filter(function (r) { return String(r.AD_Org_ID) === String(id); })[0]; return o ? o.Name : 'Org #' + id; }
   function amt(p, k) { return p[k] == null ? '<span class="nodata">—</span>' : (+p[k]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   // Standard feature, beside BIM on every project row: opens Libero Schedule for this project, reading the same database and client the dashboard reads (CFG.erpDb, CFG.client).
-  function fiveLink(p) { return '<a class="bim fd" href="' + esc('libero_schedule.html?db=' + encodeURIComponent(CFG.erpDb) + '&client=' + encodeURIComponent(CFG.client || '') + '&project=' + encodeURIComponent(p.C_Project_ID)) + '">Libero Schedule</a>'; }
+  function fiveLink(p) { var m = (CFG.libero || {})[p.Value], db = m ? m.db : CFG.erpDb, cl = m ? m.client : CFG.client, pj = m ? m.project : p.C_Project_ID;
+    return '<a class="bim fd" href="' + esc('libero_schedule.html?db=' + encodeURIComponent(db) + '&client=' + encodeURIComponent(cl || '') + '&project=' + encodeURIComponent(pj)) + '">Libero Schedule</a>'; }
+  // Where a project's Libero works and BOQ live, when that is not the dashboard's own database: the Libero database for the project (dashboard config).
+  // Civil Works BOQ: its Libero works orders and project order are in the planning database (project CW-SEQ, client 17).
+  CFG.libero = CFG.libero || { 'Civil Works BOQ': { db: 'sample/cw_plan.db', client: '17', project: '1000001' } };
   function bimLink(p) { var b = S.bim[p.Value]; var bim = b ? '<a class="bim" href="' + esc(CFG.viewerUrl + '?db=' + encodeURIComponent(b) + '&record=' + p.C_Project_ID) + '">BIM</a>' : ''; return bim + fiveLink(p); }
   function projects() {
     projectsTable(['Value', 'Name', 'Org', 'Currency', 'Planned', 'Actual', 'Committed', 'Phase', 'BIM'], function (p) {
