@@ -8,7 +8,8 @@
 //   UNION the 'STK' safety-stock rows) is evaluated here over trx.find, with the UNION's de-duplication.
 export const MRP_CLASS = 'org.libero.process.MRP';
 export const CRP_CLASS = 'org.libero.process.CRP';   // "Calculate Capacity Plan" (AD_Process 53020), process/CRP.java; verdict lines §LCRP
-export const SOURCE = { crpForwardUpstream: false, loadSum: true, poq: true };   // poq=false (LMRP_BREAK=lfl): Period Order Quantity planned as Lot-for-Lot (witness R2 must go red)   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red); loadSum=false (LCRP_BREAK=load) counts one node a day instead of all (D1 must go red)
+export const SOURCE = { crpForwardUpstream: false, loadSum: true, poq: true, lg25: true };   // lg25=false (LMRP_BREAK=lg25, and every legacy comparison) = upstream's unfinished dating: a planned order start = finish = its due day, a component due on its parent's PROMISE day
+//   // poq=false (LMRP_BREAK=lfl): Period Order Quantity planned as Lot-for-Lot (witness R2 must go red)   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red); loadSum=false (LCRP_BREAK=load) counts one node a day instead of all (D1 must go red)
 export const DEFERRED = [
   'DRP: createDDOrder :898-1044 + DRP-001/010/020/030/060 notes - a run with IsRequiredDRP=Y is REFUSED, nothing written',
   'commitEx :312/:320/:328/:342/:1043/:1100/:1173/:1235 - a no-op in the one-Trx host (§PROC-UNPORTED, as ImportGLJournal (d)); differs only when a later org/warehouse throws after an earlier one committed',
@@ -40,6 +41,9 @@ export function create(ctx) {
     const push = (r, ismps) => { const k = [r.pp_mrp_id, r.m_product_id, r.qty, r.datepromised, r.ordertype, ismps].join('|'); if (!seen[k]) { seen[k] = 1; out.push(r); } };
     trx.find('pp_mrp', { ad_client_id: st.client, ad_org_id: org, m_warehouse_id: wh, typemrp: 'D' }).forEach((m) => {
       if (dec(m.qty).signum() === 0) return;
+      // LG25: a works order needs its components the day it STARTS. Upstream plans them for the order's promise day (MPPMRP.setPP_Order :670-697 copies DatePromised; runMRP :398-399 reads
+      //   DateStartSchedule and never uses it). The stored row is left as legacy writes it; the plan reads the start.
+      if (SOURCE.lg25 && m.ordertype === 'MOP' && idSet(m.pp_order_bomline_id) && m.datestartschedule != null) m = Object.assign({}, m, { datepromised: m.datestartschedule });
       const p = prod(m.m_product_id); if (!p) return;
       if (Number(p.lowlevel || 0) !== level || cmp(m.datepromised, st.horizon) > 0) return;
       const pl = plans(m.m_product_id); (pl.length ? pl : [{ ismps: null }]).forEach((x) => push(m, x.ismps));   // LEFT JOIN: one row per planning row (UNION keeps distinct IsMPS)
@@ -196,7 +200,19 @@ export function create(ctx) {
     if (!idSet(pp.pp_product_bom_id) || !idSet(pp.ad_workflow_id)) throw new Error('@FillMandatory@ @PP_Product_BOM_ID@, @AD_Workflow_ID@ ( @M_Product_ID@=' + product.value + ')');
     const bom = trx.get('pp_product_bom', pp.pp_product_bom_id), dt = bom && bom.bomtype === 'M' ? st.docMF : st.docMO;   // BOMTYPE_Maintenance -> the maintenance doc type :1118-1129
     // description: order.addDescription :1130 on the new order's "" (setDescription("") in the ctor) -> " | MO generated from MRP" (GW1 legacy row)
-    const duration = 0;   // :1141-1142 the lead-time call is commented out upstream ("TODO red1-- phepetko commented")
+    // :1141-1142 upstream: `int duration = 0;//MPPMRP.getDurationDays(null, QtyPlanned, m_product_planning)` - the call is commented out, and could not have run (it hands the routing
+    //   service a null MRP row and a null date). LG25: the kernel computes what that call was for - MPPMRP.getDurationDays :1324-1359 / getDurationMinutes :1370-1400: the planning row's
+    //   DeliveryTime_Promised (days) when set or the product is purchased, else the routing's duration for this quantity walked back from the due day, plus TransfertTime; whole days, up.
+    let duration = 0;
+    if (SOURCE.lg25) {
+      let mins = dec(pp.deliverytime_promised).multiply(D(1440));
+      if (mins.signum() === 0 && product.ispurchased !== 'Y') {
+        if (!idSet(pp.s_resource_id) || !MTO()) throw new Error('Cannot calculate leadtime for ' + product.value);
+        mins = D(MTO().routingMinutes(trx, trx.get('ad_workflow', pp.ad_workflow_id), trx.get('s_resource', pp.s_resource_id), qty, ts(demandDate)));
+      }
+      duration = Number(mins.add(dec(pp.transferttime).multiply(D(1440))).divide(D(1440), 0, 'UP').toString());
+      trx.say('§LMRP-LEAD product=' + product.value + ' qty=' + qty.toString() + ' due=' + ts(demandDate).slice(0, 10) + ' lead days=' + duration + ' start=' + addDays(demandDate, -duration).slice(0, 10));
+    }
     const f = { ad_client_id: st.client, ad_org_id: org, line: 10, c_doctypetarget_id: dt, c_doctype_id: dt, description: ' | MO generated from MRP', s_resource_id: pp.s_resource_id, m_warehouse_id: pp.m_warehouse_id,
       m_product_id: pp.m_product_id, pp_product_bom_id: pp.pp_product_bom_id, ad_workflow_id: pp.ad_workflow_id, planner_id: pp.planner_id, m_attributesetinstance_id: 0, dateordered: st.today,
       datepromised: ts(demandDate), datestartschedule: addDays(demandDate, -duration), datefinishschedule: ts(demandDate), qtyentered: N(qty), qtyordered: N(qty), c_uom_id: product.c_uom_id, yield: 0,

@@ -44,6 +44,7 @@ function check(n, ok, info) { judged++; if (!ok) fails++; _log('  §LCRP ' + n +
   const host = { engineVersion: '1.0.0', db: { query: k.q, run: (sql, p) => db.run(sql, p || []) }, ops: { append: () => 0 }, modelval: MV, callout: AC, process: AP, postTokens: {}, docAction: ML, docClass: DP, docFsm: FSM, import: (u) => import(u) };
   const reg = PR.create(host); await reg.installBundle('file://' + path.join(ERP, 'plugins', 'libero_manufacturing.mjs'));
   if (BREAK !== 'off') { await reg.startBundle('org.idempiere.mfg'); await reg.need({ table: 'pp_order' }); }
+  (await import('file://' + path.join(ERP, 'plugins', 'libero_mrp.mjs'))).SOURCE.lg25 = false;   // the orders CRP is judged on are LEGACY's material plan (start = finish = due): every expected value below was measured on that; the kernel's own dating (LG25) has its witness, witness_libero_mrp_leadtime.js
   if (BREAK === 'load') (await import('file://' + path.join(ERP, 'plugins', 'libero_mrp.mjs'))).SOURCE.loadSum = false;
   if (BREAK === 'fwd') (await import('file://' + path.join(ERP, 'plugins', 'libero_mrp.mjs'))).SOURCE.crpForwardUpstream = true;
   _log('§LCRP-LOAD seed + patches + bundle ' + (BREAK === 'off' ? 'NOT started' : 'started') + ', break=' + (BREAK || 'none'));
