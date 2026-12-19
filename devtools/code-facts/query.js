@@ -5,7 +5,8 @@
 // ISSUE: the code dictionary (and any SQLite file of the apps) could be asked only in raw SQL; the owner thinks in iDempiere's Query class.
 // WHAT:  a READ-ONLY port of org.compiere.model.Query (iDempiere, org.adempiere.base/src/org/compiere/model/Query.java; buildSQL :842).
 //        One file, no dependency, no require: it loads in node (module.exports) and in a page (globalThis.CodeFactsQuery). Dev-side only:
-//        named by no page, loader, sw.js or manifest. The database handle (a sql.js Database) stands where the Java has ctx / trxName.
+//        named by no page, sw.js or manifest (on localhost the Developer Tools process and query_page.js load it late: G1b). The database handle
+//        (a sql.js Database, or the plugin host's {query(sql, params)}) stands where the Java has ctx / trxName.
 // USE:   const Query = require('./query.js');  new Query(db, 'CF_TableAccess', 'TableName=? AND Mode=?').setParameters('tasks', 'W').setOrderBy('File').list()
 //        const Q = Query.on(db);               new Q('CF_TableAccess', 'TableName=?').setParameters('tasks').count()
 (function (root, factory) {
@@ -26,6 +27,7 @@
   function rows(db, sql, params, max) {
     var need = (scrub(sql).match(/\?/g) || []).length;
     if (need !== params.length) throw new Error('Query: the statement has ' + need + ' parameter(s), ' + params.length + ' given. SQL = ' + sql);
+    if (typeof db.prepare !== 'function') { var all = db.query(sql, params) || []; return max ? all.slice(0, max) : all; }   // the plugin host's read-only {query} handle
     var st = db.prepare(sql), out = [];
     try { st.bind(params); while (st.step()) { out.push(st.getAsObject()); if (max && out.length >= max) break; } } finally { st.free(); }
     return out;
@@ -38,7 +40,7 @@
    */
   function Query(db, tableName, whereClause) {
     if (!(this instanceof Query)) return new Query(db, tableName, whereClause);
-    if (!db || typeof db.prepare !== 'function') throw new Error('Query: the first argument is the database (a sql.js Database). Use Query.on(db) to bind one.');
+    if (!db || (typeof db.prepare !== 'function' && typeof db.query !== 'function')) throw new Error('Query: the first argument is the database (a sql.js Database, or a handle with query(sql, params)). Use Query.on(db) to bind one.');
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(tableName))) throw new Error('Query: not a table name: ' + tableName);
     noSemicolon('where clause', whereClause);
     this.db = db;
@@ -135,7 +137,7 @@
   /** A constructor bound to one database: new (Query.on(db))('T', 'where'), the Java's call shape without the handle. */
   Query.on = function (db) {
     function Bound(tableName, whereClause) { return new Query(db, tableName, whereClause); }
-    Bound.prototype = Query.prototype; Bound.db = db;
+    Bound.prototype = Query.prototype; Bound.db = db; Bound.on = Query.on;
     return Bound;
   };
   Query.NOT_PORTED = NOT_PORTED.slice();

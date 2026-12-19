@@ -169,6 +169,11 @@ const str = v => JSON.stringify(v);
   const bare = inBare(src), bj = bare ? judge(bare) : null;
   const q6 = !!bare && typeof bare.on === 'function' && str(bj.rows.map(r => [r.id, r.same_rows, r.same_sql, r.n])) === str(real.rows.map(r => [r.id, r.same_rows, r.same_sql, r.n])) && bj.thr.every(t => t.ok);
   say(`  ${q6 ? 'PASS' : 'FAIL'} Q6 one file, two hosts: bare context defines the class=${!!bare}, cases there=${bj ? bj.rows.length : 0}, same verdict per case=${q6}`);
+  // Q9 (G1b) the plugin host's read-only {query(sql, params)} handle gives the same answers as the sql.js handle
+  const viaQuery = db => ({ query: (sql, p) => { const st = db.prepare(sql), o = []; try { st.bind(p || []); for (;;) { if (!st.step()) break; o.push(st.getAsObject()); } } finally { st.free(); } return o; } });
+  const hj = judge({ on: db => Query.on(viaQuery(db)) }).rows;
+  const q9 = hj.length === real.rows.length && hj.every(r => r.same_rows && r.same_sql);
+  say(`  ${q9 ? 'PASS' : 'FAIL'} Q9 the {query} handle: cases=${hj.length} same=${hj.filter(r => r.same_rows && r.same_sql).length}`);
   const sabotage = [
     ['where brackets removed', "where += '(' + this.whereClause + ')';", 'where += this.whereClause;', j => j.rows.some(r => !r.same_sql) && (!inact || j.rows.some(r => !r.same_rows))],
     ['firstOnly no longer throws', 'if (r.length > 1) throw new Error(MORE_THAN_ONE); return r.length ? r[0] : null; }', 'return r.length ? r[0] : null; }', j => j.thr.some(t => !t.ok && /firstOnly/.test(t.id))],
@@ -213,10 +218,10 @@ const str = v => JSON.stringify(v);
   say(`  ${q8 ? 'PASS' : 'FAIL'} Q8 dev-side only: pages/sw/manifests naming it=${namers.length} of ${tracked.length} read, the file itself requires nothing`);
 
   const R = real.rows, inconclusive = !bld || !erp || !inact;
-  const pass = w.fail === 0 && throwsOk && q4 && q5 && q6 && red === redN && cliOk === 7 && q8;
+  const pass = w.fail === 0 && throwsOk && q4 && q5 && q6 && q9 && red === redN && cliOk === 7 && q8;
   const verdict = inconclusive ? 'INCONCLUSIVE' : pass ? 'PASS' : 'FAIL';
   say(`§CF_QUERY cases=${R.length} same_rows=${R.filter(r => r.same_rows).length}/${R.length} same_sql=${R.filter(r => r.has_sql && r.same_sql).length}/${R.filter(r => r.has_sql).length} throws=${real.thr.filter(t => t.ok).length}/${real.thr.length}` +
-    ` readonly=${q4 ? 'Y' : 'N'} not_ported=${np}/${Query.NOT_PORTED.length} hosts=${q6 ? 2 : 1}/2 cli=${cliOk}/7 dev_only=${q8 ? 'Y' : 'N'} red=${red}/${redN} dbs=dictionary${bld ? '+building' : ''}${erp && inact ? '+erp(' + inact.t + ')' : ''} verdict=${verdict}` +
+    ` readonly=${q4 ? 'Y' : 'N'} not_ported=${np}/${Query.NOT_PORTED.length} hosts=${q6 ? 2 : 1}/2 handles=${q9 ? 2 : 1}/2 cli=${cliOk}/7 dev_only=${q8 ? 'Y' : 'N'} red=${red}/${redN} dbs=dictionary${bld ? '+building' : ''}${erp && inact ? '+erp(' + inact.t + ')' : ''} verdict=${verdict}` +
     (inconclusive ? ` (missing: ${!bld ? 'building DB ' : ''}${!erp ? 'ad_seed.db ' : ''}${erp && !inact ? 'an inactive ERP record' : ''})` : ''));
   const logArg = process.argv.indexOf('--log'); if (logArg > 0) fs.writeFileSync(process.argv[logArg + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
