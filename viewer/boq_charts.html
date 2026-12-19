@@ -73,6 +73,8 @@
      (the single existing "which schedule is active" verb — not a fourth copy of it). -->
 <script src="schedule_author.js?v=e99c5572"></script>
 <script src="schedule_read_4d.js?v=3a7e603b"></script>
+<script src="foreign_schedule.js?v=62197556"></script>
+<script src="plan_view.js?v=7027c7f3"></script>
 <script src="export_5d.js?v=06576dec"></script>
 <script src="export_4d.js?v=297d2694"></script>
 <script src="mesh_volume.js?v=e60f9378"></script>
@@ -1005,6 +1007,15 @@ function buildScheduleFromOps(ops) {
 }
 
 async function init() {
+  // §PLAN_VIEW (plan_view.js): ?plan=<id> = a plan handed over by the ERP with NO model behind it. It is drawn from its own dated, costed, linked tasks; the element-driven
+  // path below (QTO, rates by class, exports) does not run, and its buttons are hidden because they have nothing to export.
+  if (params.get('plan')) {
+    document.querySelectorAll('.toolbar button').forEach(function (b) { var oc = b.getAttribute('onclick') || ''; if (/save5D|save4D|carbon6d|openMepReport/.test(oc)) b.style.display = 'none'; });
+    var _c6 = document.getElementById('carbon6d'); if (_c6) _c6.style.display = 'none';   // embodied carbon is worked out from model elements: nothing to show for a plan
+    const SQLp = await initSqlJs({ locateFile: f => (f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f });
+    await window.PlanView.boot(params.get('plan'), SQLp);
+    return;
+  }
   // §1.2: Load rate template from JSON before any cost calculation
   if (typeof initRateTemplate === 'function') {
     await initRateTemplate();
