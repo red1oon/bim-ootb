@@ -8,7 +8,7 @@
 //   UNION the 'STK' safety-stock rows) is evaluated here over trx.find, with the UNION's de-duplication.
 export const MRP_CLASS = 'org.libero.process.MRP';
 export const CRP_CLASS = 'org.libero.process.CRP';   // "Calculate Capacity Plan" (AD_Process 53020), process/CRP.java; verdict lines §LCRP
-export const SOURCE = { crpForwardUpstream: false };   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red)
+export const SOURCE = { crpForwardUpstream: false, loadSum: true };   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red); loadSum=false (LCRP_BREAK=load) counts one node a day instead of all (D1 must go red)
 export const DEFERRED = [
   'DRP: createDDOrder :898-1044 + DRP-001/010/020/030/060 notes - a run with IsRequiredDRP=Y is REFUSED, nothing written',
   'commitEx :312/:320/:328/:342/:1043/:1100/:1173/:1235 - a no-op in the one-Trx host (§PROC-UNPORTED, as ImportGLJournal (d)); differs only when a later org/warehouse throws after an earlier one committed',
@@ -354,7 +354,39 @@ export function create(ctx) {
     trx.say('§LCRP-RUN plant=' + plant + ' type=' + p.type + ' ' + msg);
     return { ok: true, msg, logs: st.logs };
   }
-  return { doIt, rvDemand, crpDoIt };
+  // ════ Resource Load data — form/crp/CRPDatasetFactory.java generate :81-113 + calculateLoad :116-136 (spec §Resource Load data). One row a day from start up to (not including) end:
+  //   capacity = getMaxRange :260-265 = DailyCapacity x (PercentUtilization / 100, 2 dp) at 2 dp, on an available day (resource type day + no S_ResourceUnAvailable), else 0;
+  //   load = the WALL TIME, inside the day's borders, of every PP_Order_Node of the resource running that day (CRPReasoner.getSQLDayRestriction :65-102, 4 cases; no IsActive / DocStatus
+  //   filter upstream), millis -> minutes (2 dp HALF_UP) -> the resource type's UOM by the core MUOMConversion.convert (its rounding to the UOM precision). Data only: no chart here. ════
+  function resourceLoad(trx, resourceId, start, end) {
+    const M = MTO(), r = trx.get('s_resource', resourceId); if (!M || !r || start == null || end == null) return [];
+    const RT = (ctx.callout && ctx.callout.RUNTIME) || (globalThis.AdCallout && globalThis.AdCallout.RUNTIME); if (!RT) throw new Error('resourceLoad: the callout runtime (MUOMConversion) is not loaded');
+    const rt = M.rtOf(trx, r), client = Number(r.ad_client_id), jctx = ctx.callout && ctx.callout.sessionContext ? ctx.callout.sessionContext(trx.env) : {}, minuteUom = RT.M.MUOM.getMinute_UOM_ID(jctx);
+    const cap = dec(r.dailycapacity).multiply(dec(r.percentutilization).divide(HUNDRED, 2, 'HALF_UP')).setScale(2, 'HALF_UP');
+    const d10 = (v) => String(v).slice(0, 10), mineCl = (x) => Number(x.ad_client_id) === client;
+    const unav = trx.find('s_resourceunavailable', { s_resource_id: resourceId }).filter(mineCl);          // MResourceUnAvailable.isUnAvailable :48-58 (TRUNC of both dates)
+    const nodes = trx.find('pp_order_node', { s_resource_id: resourceId }).filter((n) => mineCl(n) && n.datestartschedule != null && n.datefinishschedule != null);
+    const rows = []; let t = M.ms(start); const endT = M.ms(end);
+    while (endT > t) {
+      const day = d10(M.ts(t)), available = M.rtDayAvailable(rt, t) && !unav.some((u) => d10(u.datefrom) <= day && d10(u.dateto) >= day);
+      let millis = 0, n = 0;
+      if (available) {
+        const ds = M.rtDayStart(rt, t), de = M.rtDayEnd(rt, t);
+        for (const nd of nodes) {
+          const s = M.ms(nd.datestartschedule), f = M.ms(nd.datefinishschedule);
+          const runs = (s <= ds && f >= ds && f <= de) || (s >= ds && s <= de && f >= ds && f <= de) || (s >= ds && s <= de && f >= de) || (s <= ds && f >= de);
+          if (!runs) continue; if (!SOURCE.loadSum && n > 0) continue;
+          millis += Math.min(de, f) - Math.max(ds, s); n++;                               // getDayBorders :152-168 / calculateMillisForDay :170-174
+        }
+      }
+      const minutes = dec(millis).divide(dec(60000), 2, 'HALF_UP'), load = available ? RT.M.MUOMConversion.convert(jctx, minuteUom, Number(rt.c_uom_id), RT.toBD(minutes.toString())) : null;
+      rows.push({ date: day, available, capacity: available ? cap.toString() : '0', load: load == null ? '0' : load.toString(), nodes: n });
+      t = M.ms(addDays(M.ts(t), 1));                                                      // TimeUtil.addDays: the next DAY at 00:00
+    }
+    trx.say && trx.say('§LCRP-LOAD resource=' + r.value + ' ' + d10(start) + ' .. ' + d10(end) + ' days=' + rows.length + ' capacity=' + cap.toString() + ' peak=' + rows.reduce((m, x) => Math.max(m, Number(x.load)), 0) + ' overloaded=' + rows.filter((x) => Number(x.load) > Number(x.capacity)).length);
+    return rows;
+  }
+  return { doIt, rvDemand, crpDoIt, resourceLoad };
 }
 
 // hot chunk contract (plugin_registry): the process class is defined while the bundle is ACTIVE; the scope facade undoes it on stop.
