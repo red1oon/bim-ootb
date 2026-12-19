@@ -374,6 +374,7 @@
     ad_wf_node: { before: wfNodeBefore },                                                                        // MWFNode.beforeSave
     ad_wf_nodenext: { before: wfNodeNextBefore },                                                                // MWFNodeNext.beforeSave
     pp_product_planning: { before: productPlanningBefore },                                                      // MPPProductPlanning.beforeSave :190-215
+    pp_product_bomline: { before: bomLineBefore, afterNew: [bomLineAfterSave], afterChange: [bomLineAfterSave] },   // MPPProductBOMLine.beforeSave :224-243 / afterSave :245-294 (LowLevel + parent IsVerified; LIBERO_MRP_SPEC L1)
   };
 
 
@@ -673,6 +674,48 @@
     if (mn > 0 && mx > 0 && mn > mx) return '@Order_Min@ > @Order_Max@';                               // legacy shows "Minimum Order Qty > Maximum Order Qty"
     if (r.order_policy === 'POQ' && !(Number(r.order_period || 0) > 0)) return '@Order_Period@ <= 0';
     if (r.order_policy === 'FOQ' && !(Number(r.order_qty || 0) > 0)) return '@Order_Qty@ <= 0';
+    return null;
+  }
+
+  // ── MPPProductBOMLine (org.adempiere.base/src/org/eevolution/model/MPPProductBOMLine.java; iD13 jar afterSave checked by javap = the same calls) ──
+  //   bim-ootb prompts/mfg/LIBERO_MRP_SPEC.md "Prerequisite - Low Level" (claim L1): MRP walks M_Product.LowLevel, which legacy keeps HERE.
+  function bomLineQty(r) { return r.isqtypercentage === 'Y' ? Number(r.qtybatch || 0) / 100 : Number(r.qtybom || 0); }   // getQty(false) :343-370 (scrap excluded)
+  function bomLineBefore(trx, r) {
+    if (r.componenttype === 'CP' && bomLineQty(r) >= 0) return '@Qty@ > 0';                                   // :227-231 co-product qty must be negative
+    if (!(Number(r.line) > 0)) {                                                                               // :233-240 Line# = MAX(Line)+10 of the BOM
+      var ls = trx.find('pp_product_bomline', { pp_product_bom_id: r.pp_product_bom_id });
+      r.line = ls.reduce(function (m, l) { return Math.max(m, Number(l.line) || 0); }, 0) + 10;
+    }
+    return null;
+  }
+  function bomDefault(trx, productId) {   // MPPProductBOM.getDefault :155-185: BOMUse A, BOMType A, active, this client; org>0: AD_Org_ID IN (0,org) ORDER BY AD_Org_ID DESC; else exactly one
+    var org = Number(trx.env.org) || 0;
+    var list = trx.find('pp_product_bom', { m_product_id: productId }).filter(function (b) {
+      return b.bomuse === 'A' && b.bomtype === 'A' && b.isactive !== 'N' && same(b.ad_client_id, trx.env.client) && (!(org > 0) || Number(b.ad_org_id || 0) === 0 || Number(b.ad_org_id) === org); });
+    if (org > 0) list.sort(function (a, b) { return Number(b.ad_org_id || 0) - Number(a.ad_org_id || 0); });
+    return list.length && (org > 0 || list.length === 1) ? list[0] : null;
+  }
+  function bomLineAfterSave(trx, r, old) {
+    var isNew = !old, bom = trx.get('pp_product_bom', r.pp_product_bom_id); if (!bom) return null;
+    var parent = trx.get('m_product', bom.m_product_id), comp = trx.get('m_product', r.m_product_id);
+    var lowlevel = parent && Number(parent.lowlevel) > 0 ? Number(parent.lowlevel) + 1 : 1;                    // getLowLevel :179-187
+    if (comp && lowlevel > Number(comp.lowlevel || 0)) {                                                       // :251-258
+      var was = Number(comp.lowlevel || 0), sv = ML.save(trx, 'm_product', comp, { lowlevel: lowlevel }); if (!sv.ok) return sv.error || 'SaveError m_product';
+      trx.say('§BOMLINE-LOWLEVEL product=' + comp.m_product_id + ' ' + was + '->' + lowlevel + ' (parent ' + bom.m_product_id + ' level ' + Number(parent && parent.lowlevel || 0) + ')');
+    }
+    parent = trx.get('m_product', bom.m_product_id);
+    if (parent && parent.isverified === 'Y') {                                                                 // :260-292 reset IsVerified of the parent
+      var def = bomDefault(trx, parent.m_product_id);
+      if (def && same(def.pp_product_bom_id, bom.pp_product_bom_id)) {
+        var active = r.isactive !== 'N';
+        if (isNew || changed(old, r, 'm_product_id') || (changed(old, r, 'isactive') && active)) {
+          var s1 = ML.save(trx, 'm_product', parent, { isverified: 'N' }); if (!s1.ok) return s1.error || 'SaveError m_product';
+        } else if (changed(old, r, 'isactive') && !active) {
+          var others = trx.find('pp_product_bomline', { pp_product_bom_id: bom.pp_product_bom_id }).filter(function (l) { return !same(l.pp_product_bomline_id, r.pp_product_bomline_id) && l.isactive !== 'N'; });
+          if (!others.length) { var s2 = ML.save(trx, 'm_product', parent, { isverified: 'N' }); if (!s2.ok) return s2.error || 'SaveError m_product'; }
+        }
+      }
+    }
     return null;
   }
 
