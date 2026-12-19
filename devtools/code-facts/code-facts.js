@@ -59,15 +59,15 @@ async function askQuery(expr) {
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   if (!expr) { process.stderr.write('code-facts q needs a Query expression\n' + help('q')); return 1; }
   const own = !opt('--db'), file = own ? P.cache('bim_code_facts', 'code_facts.db') : path.resolve(opt('--db'));
-  if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node scripts/gen_code_dict.js\n' : '\n')); return 1; }
+  if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node devtools/code-facts/code-facts.js dict   (it runs scripts/gen_code_dict.js)\n' : '\n')); return 1; }
   const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file));
   if (own) {
     let head = ''; try { head = cp.execFileSync('git', ['-C', S.ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
     let made = ''; try { made = db.exec("SELECT Value FROM CF_Meta WHERE Name='head'")[0].values[0][0]; } catch (e) { /* not a code dictionary */ }
-    if (head && made && head !== made) process.stderr.write('code-facts q: stale: the dictionary was generated at ' + made.slice(0, 9) + ', this tree is at ' + head.slice(0, 9) + '. Run: node scripts/gen_code_dict.js\n');
+    if (head && made && head !== made) process.stderr.write('code-facts q: stale: the dictionary was generated at ' + made.slice(0, 9) + ', this tree is at ' + head.slice(0, 9) + '. Run: node devtools/code-facts/code-facts.js dict\n');
   }
   let v;
-  try { v = new Function('Query', '"use strict"; return (' + expr + ');')(Query.on(db)); }
+  try { v = SAVED.run(expr, Query.on(db)); }
   catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
   db.close();
   if (argv.includes('--json')) { process.stdout.write(JSON.stringify(v, null, 1) + '\n'); return 0; }
@@ -82,21 +82,16 @@ async function askQuery(expr) {
   return 0;
 }
 
-// saved questions (PART G, G6): the repo's starter list + a person's own (~/.config/code-facts/queries.json, same shape; the person's name wins)
-function savedList() {
-  const fs = require('fs'), os = require('os'), files = [path.join(__dirname, 'queries.json'), path.join(os.homedir(), '.config', 'code-facts', 'queries.json')], by = new Map();
-  files.forEach((f, i) => { let j; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (i === 0) throw new Error('cannot read ' + f + ': ' + e.message); return; }
-    (j.queries || []).forEach(q => { if (q && q.name && q.query) by.set(q.name, Object.assign({ from: i === 0 ? 'repo' : 'yours' }, q)); }); });
-  return [...by.values()];
-}
+// saved questions (PART G, G6): ONE implementation with the VS Code add-on (saved.js)
+const SAVED = require(path.join(__dirname, 'saved.js')), savedList = () => SAVED.list();
 async function savedQuery(name, args) {
   let list; try { list = savedList(); } catch (e) { process.stderr.write('code-facts q: ' + e.message + '\n'); return 1; }
   if (!name) { const w = Math.max(...list.map(q => q.name.length)); process.stdout.write('saved questions (code-facts q @<name> [arguments]):\n' + list.map(q => '  @' + q.name.padEnd(w) + '   ' + q.what + '   e.g. code-facts q ' + (q.example || '@' + q.name) + (q.from === 'yours' ? '   (yours)' : '')).join('\n') + '\nyour own: ~/.config/code-facts/queries.json (same shape as devtools/code-facts/queries.json)\n'); return 0; }
   const q = list.find(x => x.name === name);
   if (!q) { process.stderr.write('code-facts q: no saved question "@' + name + '". They are: ' + list.map(x => '@' + x.name).join(' ') + '\n'); return 1; }
-  const need = Math.max(0, ...(q.query.match(/\$(\d)/g) || []).map(m => +m.slice(1)));
+  const need = SAVED.arity(q);
   if (args.length < need) { process.stderr.write('code-facts q @' + name + ' needs ' + need + ' argument(s), ' + args.length + ' given. e.g. code-facts q ' + (q.example || '@' + name) + '\n'); return 1; }
-  return askQuery(q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(args[+d - 1]))));   // an argument is a quoted string, never code
+  return askQuery(SAVED.expand(q, args));   // an argument is a quoted string, never code
 }
 
 if (require.main === module) (async () => {

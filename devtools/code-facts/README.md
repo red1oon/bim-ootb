@@ -53,6 +53,11 @@ node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").s
 - Viewer / Modeller: a bookmark with this URL, then bind the page's database yourself (`Q = Query.on(APP.db)`):
   `javascript:(function(){var s=document.createElement('script');s.src='/devtools/code-facts/query_page.js?'+Date.now();document.head.appendChild(s)})()`
 
+**In VS Code (the Code Facts add-on):** point at a table name inside SQL: the hover says which apps use it, how many places write and read it, and links
+the first writers; **Shift+F12** (Find All References) lists every reading and writing place. From the command palette: *Code Facts: Ask a saved question*
+(the same list as `q @`, Enter on a row opens the place), *Code Facts: Who touches this table*, *Code Facts: Build the Code Dictionary*. It reads the same
+generated file as the terminal, through the same `query.js`; nothing is written. Reinstall the add-on after a pull: `node devtools/vscode/pack.js --install`.
+
 **As windows in the ERP (localhost, System Administrator role):**
 ```
 node devtools/code-facts/code-facts.js dict --bundle   # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
