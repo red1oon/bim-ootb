@@ -20,7 +20,7 @@
   var FORMAT = 'bimootb.rvtdelta', VERSION = 2, TYPE_PARAM = 'ELEM_TYPE_PARAM';
   // §RVT-ROUNDTRIP-TOUR T-G4: the text parameters RvtIO writes, by its built-in name (ids = Revit's BuiltInParameter, as RvtIO's edit-parameters takes them)
   var RVT_PARAMS = { ALL_MODEL_MARK: -1001203, ALL_MODEL_INSTANCE_COMMENTS: -1010106 };
-  var HOSTED_RIDER = 'hosted-by', SANITY_M = 0.1, FRAME_REFS = 50, INSERT_STOREY_M = 1.5, INSERT_CANDIDATES = 24;   // §RVT-CREATE-INSERT: the instrument's own storey tolerance; 24 nearest proposals (1 in 3 fixtures was a usable template on the measured file)   // B2b: the exact guard is the file version; the location check is a sanity check   // Revit moves hosted elements with their host itself: writing the rider would move it twice
+  var HOSTED_RIDER = 'hosted-by', SANITY_M = 0.1, FRAME_REFS = 50, INSERT_STOREY_M = 1.5, INSERT_CANDIDATES = 24, ROOM_PLAN_M = 0.05, ROOM_Z_M = 0.3;   // §RVT-CREATE-INSERT: the instrument's own storey tolerance; 24 nearest proposals (1 in 3 fixtures was a usable template on the measured file)   // B2b: the exact guard is the file version; the location check is a sanity check   // Revit moves hosted elements with their host itself: writing the rider would move it twice
   function rows(db, sql, args) {
     try { var st = db.prepare(sql); if (args) st.bind(args); var out = []; while (st.step()) out.push(st.get()); st.free(); return out; } catch (e) { return null; }
   }
@@ -61,6 +61,55 @@
   var r6 = function (v) { return Math.round(v * 1e6) / 1e6; };
   function releaseOf(v) { var m = /20\d\d/.exec(String(v == null ? '' : v)); return m ? m[0] : null; }   // 'Autodesk Revit 2024 …' / 2024 → '2024'; unknown → null (the table says release_unknown)
   // build({ db, ops: [{ id, op_type, params }], guidByFid, source, made, readerOnly: { guid: kind } }) → { delta, stats, line }
+  // sameKind(db, dw, o) → { elements:[possible templates {target, name, family, c:[x,y,z]}], present:[every element of the kind, template or not], family:bool, reason } — THE definition of "an element of a walked device's kind"
+  // (§RVT-CREATE-INSERT: the candidates of an insert; §RVT-WALK-UNFINISHED: what makes a room already fitted). Each line is a table the model carries:
+  //  class  — the walked class itself; a walk hands a terminal over as the generic IfcFlowTerminal (its rules' class), so for that class the
+  //           elements are the file's *Terminal classes whose STORED discipline (elements_meta.discipline, the extractor's DISC_MAP) is the walk's;
+  //  family — when the model names families (the .rvt reader's pset Other / Family), the walked device's own word (FLOOR_TRAP → "floor trap") must be
+  //           in the family name; no such family = reason `insert_no_family_like`, never some other fixture.
+  // dw = { ifc, disc, device, name } (a walked row's _dw). o.cache = an object kept across calls; o.deleted / o.readerOnly as build() has them.
+  function sameKind(db, dw, o) {
+    o = o || {}; var cache = o.cache || {}, cls = String(dw.ifc), disc = String(dw.disc || '');
+    if (cache.__hasDisc == null) cache.__hasDisc = (rows(db, 'PRAGMA table_info(elements_meta)') || []).some(function (r) { return r[1] === 'discipline'; });
+    var generic = cls === 'IfcFlowTerminal' && cache.__hasDisc && disc, key = generic ? cls + '|' + disc : cls;
+    if (!cache[key]) {
+      cache[key] = [];
+      var sql = 'SELECT m.guid, m.element_name, b.minX, b.maxX, b.minY, b.maxY, b.minZ, b.maxZ FROM elements_meta m JOIN element_source_id s ON s.guid = m.guid JOIN element_world_bbox b ON b.guid = m.guid WHERE ' +
+        (generic ? "(m.ifc_class = ? OR (m.ifc_class LIKE 'Ifc%Terminal' AND m.discipline = ?))" : 'm.ifc_class = ?') + ' ORDER BY m.guid';
+      (has(db, 'element_source_id') && has(db, 'element_world_bbox') ? rows(db, sql, generic ? [cls, disc] : [cls]) || [] : []).forEach(function (r) {
+        if (o.deleted && o.deleted[r[0]]) return;
+        var tg = target(db, r[0], o.readerOnly), fam = pset(db, r[0], 'Other', 'Family');
+        // every element of the kind is kept (a fixture the writer cannot copy, e.g. a box body, still FITS its room); `target` is set only on a possible template
+        cache[key].push({ target: tg.target || null, name: String(r[1] || '').toLowerCase(), family: fam == null ? null : String(fam).toLowerCase(), c: [(r[2] + r[3]) / 2, (r[4] + r[5]) / 2, (r[6] + r[7]) / 2] });
+      });
+    }
+    var every = cache[key], word = String(dw.device || dw.name || '').replace(/_/g, ' ').trim().toLowerCase(), fam = every.some(function (c) { return c.family != null; });
+    if (fam) every = word ? every.filter(function (c) { return c.family != null && c.family.indexOf(word) >= 0; }) : [];
+    var all = every.filter(function (c) { return c.target; });   // the possible templates
+    var reason = all.length ? null : (fam && !every.length ? 'insert_no_family_like:' + (dw.device || dw.name || '?') : 'insert_no_template:' + cls);
+    return { elements: all, present: every, family: fam, reason: reason };
+  }
+  // §RVT-WALK-UNFINISHED (bim-ootb prompts/RVT_LANE.md, owner decision 15): of a walk's placements on a model that already holds the discipline, keep only those
+  // whose ROOM holds no element of the placement's kind (sameKind above). In the room = the element's box centre inside the room's own box
+  // (rooms[guid] = [x0, x1, y0, y1, z0, z1] from the walker's own room source, DiscWalker.spacesOf, when the caller gives it; else element_world_bbox
+  // of placement.spaceGuid; ROOM_PLAN_M in plan, ROOM_Z_M in height). A room with no box, or a kind with no element in the file, cannot
+  // be called fitted: the placement is kept and counted. placements = the walker's own rows ({x, y, z, spaceGuid, ifc_class, disc, device, element_name}).
+  function unfinished(db, placements, rooms) {
+    var cache = {}, room = {}, keep = [], st = { placements: (placements || []).length, kept: 0, dropped_fitted_room: 0, unknown_room: 0, no_such_kind: 0 }, fitted = {}, open = {};
+    (placements || []).forEach(function (p) {
+      var k = sameKind(db, { ifc: p.ifc_class, disc: p.disc, device: p.device, name: p.element_name }, { cache: cache }), g = p.spaceGuid;
+      if (!k.present.length) { st.no_such_kind++; keep.push(p); return; }
+      if (g && room[g] === undefined && rooms) room[g] = rooms[g] || null;
+      if (g && room[g] === undefined) { var r = has(db, 'element_world_bbox') ? rows(db, 'SELECT minX, maxX, minY, maxY, minZ, maxZ FROM element_world_bbox WHERE guid=?', [g]) : null; room[g] = r && r.length ? r[0] : null; }
+      var b = g ? room[g] : null;
+      if (!b) { st.unknown_room++; keep.push(p); return; }
+      var hit = k.present.some(function (e) { return e.c[0] >= b[0] - ROOM_PLAN_M && e.c[0] <= b[1] + ROOM_PLAN_M && e.c[1] >= b[2] - ROOM_PLAN_M && e.c[1] <= b[3] + ROOM_PLAN_M && e.c[2] >= b[4] - ROOM_Z_M && e.c[2] <= b[5] + ROOM_Z_M; });
+      if (hit) { st.dropped_fitted_room++; fitted[g] = 1; } else { keep.push(p); open[g] = 1; }
+    });
+    st.kept = keep.length; st.rooms_fitted = Object.keys(fitted).length; st.rooms_unfinished = Object.keys(open).length;
+    st.line = '§DW-UNFINISHED placements=' + st.placements + ' kept=' + st.kept + ' dropped_fitted_room=' + st.dropped_fitted_room + ' unknown_room=' + st.unknown_room + ' no_such_kind=' + st.no_such_kind + ' rooms_fitted=' + st.rooms_fitted + ' rooms_unfinished=' + st.rooms_unfinished;
+    return { keep: keep, stats: st };
+  }
   function build(o) {
     var db = o.db, g = o.guidByFid || {}, ops = [], na = [], walked = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [], retypes = {}, rorder = [],
       stats = { insert: 0, insert_candidates: 0, move: 0, delete: 0, delete_by_seed: 0, set_param: 0, set_param_noop: 0, retype: 0, retype_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
@@ -156,24 +205,11 @@
     //           candidates are the file's *Terminal classes whose STORED discipline (elements_meta.discipline, the extractor's DISC_MAP) is the walk's;
     //  family — when the model names families (the .rvt reader's pset Other / Family), the walked device's own word (FLOOR_TRAP → "floor trap") must be
     //           in the family name; no such family = the device is listed `insert_no_family_like`, never written as some other fixture.
-    var candOf = {}, hasDisc = (rows(db, 'PRAGMA table_info(elements_meta)') || []).some(function (r) { return r[1] === 'discipline'; });
+    var kindCache = {};
     walked.forEach(function (w) {
-      var dw = w.p._dw, cls = String(dw.ifc), disc = String(dw.disc || ''), pl = w.p.placement, pt = [pl.x, pl.y, typeof dw.cz === 'number' ? dw.cz : pl.z];
-      var generic = cls === 'IfcFlowTerminal' && hasDisc && disc, key = generic ? cls + '|' + disc : cls;
-      if (!candOf[key]) {
-        candOf[key] = [];
-        var sql = 'SELECT m.guid, m.element_name, b.minX, b.maxX, b.minY, b.maxY, b.minZ, b.maxZ FROM elements_meta m JOIN element_source_id s ON s.guid = m.guid JOIN element_world_bbox b ON b.guid = m.guid WHERE ' +
-          (generic ? "(m.ifc_class = ? OR (m.ifc_class LIKE 'Ifc%Terminal' AND m.discipline = ?))" : 'm.ifc_class = ?') + ' ORDER BY m.guid';
-        (has(db, 'element_source_id') && has(db, 'element_world_bbox') ? rows(db, sql, generic ? [cls, disc] : [cls]) || [] : []).forEach(function (r) {
-          if (deleted[r[0]]) return;
-          var tg = target(db, r[0], o.readerOnly), fam = pset(db, r[0], 'Other', 'Family');
-          if (tg.target) candOf[key].push({ target: tg.target, name: String(r[1] || '').toLowerCase(), family: fam == null ? null : String(fam).toLowerCase(), c: [(r[2] + r[3]) / 2, (r[4] + r[5]) / 2, (r[6] + r[7]) / 2] });
-        });
-      }
-      var all = candOf[key], want = String(dw.name || '').toLowerCase(), word = String(dw.device || dw.name || '').replace(/_/g, ' ').trim().toLowerCase();
-      if (!all.length) return skip(w.op, 'insert_no_template:' + cls, null);
-      var famKnown = all.some(function (c) { return c.family != null; }), famHit = false;
-      if (famKnown) { all = word ? all.filter(function (c) { return c.family != null && c.family.indexOf(word) >= 0; }) : []; famHit = true; if (!all.length) return skip(w.op, 'insert_no_family_like:' + (dw.device || dw.name || '?'), null); }
+      var dw = w.p._dw, cls = String(dw.ifc), pl = w.p.placement, pt = [pl.x, pl.y, typeof dw.cz === 'number' ? dw.cz : pl.z];
+      var k = sameKind(db, dw, { deleted: deleted, readerOnly: o.readerOnly, cache: kindCache }), all = k.elements, want = String(dw.name || '').toLowerCase(), famHit = k.family;
+      if (k.reason) return skip(w.op, k.reason, null);
       var cs = all.map(function (c) { return { c: c, d: [pt[0] - c.c[0], pt[1] - c.c[1], pt[2] - c.c[2]], nm: famHit || (want && c.name === want) ? 0 : 1 }; })
         .filter(function (x) { return Math.abs(x.d[2]) <= INSERT_STOREY_M; })
         .sort(function (a, b) { return a.nm - b.nm || (a.d[0] * a.d[0] + a.d[1] * a.d[1]) - (b.d[0] * b.d[0] + b.d[1] * b.d[1]) || (a.c.target.global_id < b.c.target.global_id ? -1 : 1); })
@@ -236,5 +272,5 @@
     });
     return e;
   }
-  return { FORMAT: FORMAT, VERSION: VERSION, TYPE_PARAM: TYPE_PARAM, RVT_PARAMS: RVT_PARAMS, HOSTED_RIDER: HOSTED_RIDER, SANITY_M: SANITY_M, build: build, validate: validate, target: target, paramsOf: paramsOf };
+  return { FORMAT: FORMAT, VERSION: VERSION, TYPE_PARAM: TYPE_PARAM, RVT_PARAMS: RVT_PARAMS, HOSTED_RIDER: HOSTED_RIDER, SANITY_M: SANITY_M, build: build, validate: validate, target: target, paramsOf: paramsOf, sameKind: sameKind, unfinished: unfinished };
 });
