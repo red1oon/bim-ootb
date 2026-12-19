@@ -23,7 +23,7 @@
   Promise.all([P.get('sched') ? get(P.get('sched')) : null, P.get('qty') ? get(P.get('qty')) : null, P.get('rates') ? get(P.get('rates')) : null])
     .then(function (d) {
       var s4 = AS.json4D(d[0]), s5 = AS.json5D(d[1]), rates = d[2] || {};
-      document.getElementById('src').textContent = 'Source: ' + (d[0] && d[0].building || '-') + ' · schedule ' + (d[0] && d[0].schema || '-') + ' · quantities ' + (d[1] && d[1].schema || '-') + ' · no building geometry';
+      document.getElementById('src').textContent = 'Schedule and cost from the ERP planning run · no building geometry';
       if (s4) {
         document.querySelector('#tasks tbody').innerHTML = s4.tasks.map(function (t) {
           return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.phase) + '</td><td>' + esc(t.startDate) + '</td><td>' + esc(t.finishDate) + '</td><td class="num">' + esc(t.duration) + '</td><td class="num">' + fmt(t.qty) + '</td></tr>';
