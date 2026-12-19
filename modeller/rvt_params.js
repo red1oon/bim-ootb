@@ -217,6 +217,7 @@
     if (r.kind === 'move') { var v = o.value || {}; return 'move of element ' + id + ' by (' + [v.dx, v.dy, v.dz].map(function (x) { return (+x || 0).toFixed(3); }).join(', ') + ') m'; }
     if (r.kind === 'retype') return 'type of element ' + id + ' → ' + ((o.value && o.value.name) || r.value);
     if (r.kind === 'delete') return 'delete element ' + id;
+    if (r.kind === 'insert') return 'new ' + (((o.provenance || {}).device) || ((o.target || {}).class) || 'element') + (r.detail && r.detail.new_element_id ? ' = element ' + r.detail.new_element_id + ' (a copy of element ' + r.detail.template + ')' : ' (a copy of an element like ' + id + ')');   // §RVT-CREATE-INSERT
     return r.kind + ' of element ' + id;
   }
   async function saveBack(ui) {
@@ -226,12 +227,12 @@
     if (!(await affirm('modeller-saveback'))) { out.reason = 'affirm_declined'; console.log('§RVT_HANDBACK refused reason=affirm_declined'); say('Cancelled: nothing was written.'); return out; }
     var fin = function (reason, text) { out.reason = reason; console.log('§RVT_HANDBACK refused reason=' + reason); say(text); showRows([], text); return out; };
     if (!source) return fin('no_rvt_source', 'Open a Revit .rvt first: Save back writes into the file you opened.');
-    if (!window.RvtDelta) await loadScript('rvt_delta.js?v=f44bb85d');
+    if (!window.RvtDelta) await loadScript('rvt_delta.js?v=38901bdf');
     var db = await window.OpenBuildingDb.get(), O = window.Bonsai.oplog;
     var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
     // §RVT-PARITY step 2: the control table (modeller/rvt_write_capability.json) decides which ops may be written; this menu only asks it
     if (!window.RvtCapability) await loadScript('rvt_capability.js?v=73078f66');
-    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=7b3d4e5a')).json(); } catch (e) { window.__rvtCapTable = null; } }
+    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=b2294188')).json(); } catch (e) { window.__rvtCapTable = null; } }
     if (!window.__rvtCapTable) return fin('no_capability_table', 'The write-back control table did not load: nothing is written without it.');
     var capTable = window.__rvtCapTable, capDecide = function (q) { return window.RvtCapability.decide(capTable, q); };
     // ALL rows, the undone ones flagged: the Modeller's Delete is soft (the opened element's seed row is undone), so the change file needs them (§RVT-ONE-APPLY)

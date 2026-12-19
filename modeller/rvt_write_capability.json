@@ -475,6 +475,29 @@
   },
   {
    "op_kind": "GEOM_INSERT",
+   "element_class": "IfcSanitaryTerminal",
+   "revit_release": "2025",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-CREATE-INSERT (bim-compiler scripts/rvt_bridge/w_rvt_create_insert.py: insert ops through rvt-vault --apply-file on a COPY of a Revit 2025 team file, counts only: every op applied or refused by name, rvt-rs + N with each new element displaced from its template by the planned vector within 1e-6 ft, RvtIO's scene transform the same within 1e-3 m with the template's rotation, 0 other elements changed, format gate incl. RvtIO save-as --check; RED: a template another record names and a point on another storey are refused by name)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-CREATE-INSERT",
+     "date": "2026-12-19"
+    },
+    {
+     "witness": "W-RVT-CREATE-REFS (bim-compiler scripts/rvt_bridge/w_rvt_create_refs.py: the new ids sit in exactly the Global/Latest id sets their template sits in, no other record names them, RvtIO's element count + N; RED: a clone left out of those sets is rejected; the rule measured on 39 Revit-saved files: 67,116 instances of 326 tracked categories, 0 top-level instances missing from their set)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE.md §RVT-CREATE-REFS",
+     "date": "2026-12-19"
+    }
+   ],
+   "note": "A walked plumbing fixture written as a COPY of an existing fixture of the same family in the file (Revit creates the family; this adds an instance of it): only a template no other record names, top-level, listed in the file's own category sets; the copy keeps its template's level, mounting height and rotation and is moved in plan. Written into a copy of the .rvt, never the original. Reopened by rvt-rs and RvtIO; Revit itself has not opened such a file (decision 11).",
+   "since": "2026-12-19"
+  },
+  {
+   "op_kind": "GEOM_INSERT",
    "status": "untested",
    "evidence": [],
    "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",

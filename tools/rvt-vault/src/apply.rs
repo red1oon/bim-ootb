@@ -61,14 +61,19 @@ fn rvtio(nonet: &str, dir: &Path, src: &str, out: &str, edits: &str) -> Run {
 }
 
 // one run of a .NET tool beside RvtIO (rvtmove, or RvtIO.Cli coverage for the channel trace) under the same contract as rvtio():
-// tool = "rvtio" (RvtIO.Cli) or "rvtmove". Returns (ok exit, verdict, stdout+stderr).
+// tool = "rvtio" (RvtIO.Cli), "rvtmove" or "rvtclone" (for rvtclone the second argument is ITS path: --rvtclone, or RvtIO.RootProbe beside RvtIO.Cli). Returns (ok exit, verdict, stdout+stderr).
 fn tool(nonet: &str, rvtmove: Option<&str>, which: &str, dir: &Path, args: &[&str], tag: &str) -> (bool, String, String) {
     let direct = nonet.strip_prefix("direct:");
     let exe: Option<String> = match which {
         "rvtmove" => rvtmove.map(|s| s.to_string()).or_else(|| direct.and_then(|e| Path::new(e).parent().map(|d| d.join(if cfg!(windows) { "rvtmove.exe" } else { "rvtmove" }).display().to_string()))),
         _ => direct.map(|s| s.to_string()),
     };
+    let exe = if which == "rvtclone" { rvtmove.map(|s| s.to_string()).or_else(|| direct.and_then(|e| Path::new(e).parent().map(|d| d.join(if cfg!(windows) { "RvtIO.RootProbe.exe" } else { "RvtIO.RootProbe" }).display().to_string()))) } else { exe };
     let r = match (direct, which) {
+        (None, "rvtclone") => {
+            let Some(exe) = exe else { return (false, "NOT_RUN".into(), "no --rvtclone given".into()) };
+            Command::new("bash").arg(nonet).args(args).env("RVTIO_BIN", exe).env("RVTIO_NONET_LOG", dir.join(format!("{tag}.trace"))).current_dir(dir).output()
+        }
         (Some(_), _) => {
             let Some(exe) = exe else { return (false, "NOT_RUN".into(), "no rvtmove beside RvtIO".into()) };
             Command::new(exe).args(args).env("DOTNET_EnableDiagnostics", "0").env("DOTNET_CLI_TELEMETRY_OPTOUT", "1").env("DOTNET_NOLOGO", "1").current_dir(dir).output()
@@ -163,7 +168,7 @@ fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str,
 }
 
 // apply(body, nonet, rvtmove) -> (http status, result json, edited bytes)
-pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'static str, Value, Vec<u8>) {
+pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: Option<&str>) -> (&'static str, Value, Vec<u8>) {
     let t0 = Instant::now();
     let bad = |code: &'static str, why: &str| (code, json!({"format": "bimootb.rvtdelta.result", "version": 2, "error": why}), Vec::new());
     if body.len() < 4 { return bad("400 Bad Request", "body shorter than its length prefix"); }
@@ -176,8 +181,8 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'stat
     let want = delta["source"]["sha256"].as_str().unwrap_or("");
     let ops = delta["ops"].as_array().cloned().unwrap_or_default();
     let mut res: Vec<Value> = ops.iter().enumerate().map(|(i, o)| json!({"i": i, "kind": o["kind"], "element_id": o["target"]["element_id"], "param": o["param"]["name"],
-        "value": if o["kind"] == "set_param" { o["value"]["text"].clone() } else if o["kind"] == "retype" { o["value"]["type_id"].clone() } else if o["kind"] == "move" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else { Value::Null },
-        "status": "refused", "reason": "", "writer": match o["kind"].as_str() { Some("set_param") => "rvtio", Some("move") => "rvt-vault/tuple", Some("retype") => "rvt-vault/type", Some("delete") => "rvt-vault/elemtable", _ => "-" }})).collect();
+        "value": if o["kind"] == "set_param" { o["value"]["text"].clone() } else if o["kind"] == "retype" { o["value"]["type_id"].clone() } else if o["kind"] == "move" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else if o["kind"] == "insert" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else { Value::Null },
+        "status": "refused", "reason": "", "writer": match o["kind"].as_str() { Some("set_param") => "rvtio", Some("move") => "rvt-vault/tuple", Some("retype") => "rvt-vault/type", Some("delete") => "rvt-vault/elemtable", Some("insert") => "rvt-vault/clone", _ => "-" }})).collect();
     let mut result = json!({"format": "bimootb.rvtdelta.result", "version": 2, "engine": "rvt-vault", "source_sha256": src_sha, "output_sha256": null,
         "nonet": null, "not_applied_here": delta["not_applied_here"]});
     let finish = |code: &'static str, mut result: Value, res: Vec<Value>, bytes: Vec<u8>| {
@@ -200,16 +205,18 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'stat
     // the edits RvtIO takes; the geometry kinds go to src/geom.rs; anything else is refused by name
     let mut edits: Vec<(usize, Value)> = Vec::new();
     let mut geo: Vec<usize> = Vec::new();
+    let mut ins: Vec<usize> = Vec::new();   // §RVT-CREATE-INSERT
     for (i, o) in ops.iter().enumerate() {
         let (eid, pid, txt) = (o["target"]["element_id"].as_i64(), o["param"]["id"].as_i64(), o["value"]["text"].as_str());
         match o["kind"].as_str() {
             Some("set_param") if eid.is_some() && pid.is_some() && txt.is_some() => edits.push((i, json!({"elementId": eid, "parameterId": pid, "value": txt}))),
             Some("move") | Some("retype") | Some("delete") => geo.push(i),
+            Some("insert") => ins.push(i),
             _ => { res[i]["reason"] = json!("unsupported_kind"); }
         }
     }
     geo.sort_by_key(|&i| match ops[i]["kind"].as_str() { Some("move") => 0, Some("retype") => 1, _ => 2 });
-    if edits.is_empty() && geo.is_empty() { return finish("200 OK", result, res, Vec::new()); }
+    if edits.is_empty() && geo.is_empty() && ins.is_empty() { return finish("200 OK", result, res, Vec::new()); }
     let dir = match private_dir() { Ok(d) => d, Err(e) => { for r in res.iter_mut() { r["reason"] = json!(format!("temp folder: {e}")); } return finish("500 Internal Server Error", result, res, Vec::new()); } };
     let mut out_bytes = Vec::new();
     let mut cur = String::from("src.rvt");
@@ -218,7 +225,7 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'stat
         if !edits.is_empty() {
             if let Err(e) = std::fs::write(dir.join("edits.json"), Value::Array(edits.iter().map(|e| e.1.clone()).collect()).to_string()) { for (i, _) in &edits { res[*i]["reason"] = json!(format!("temp write: {e}")); } }
             else {
-                let all = rvtio(nonet, &dir, "src.rvt", "out.rvt", "edits.json");
+                let all = rvtio(nonet, &dir, &cur, "out.rvt", "edits.json");
                 result["nonet"] = json!(all.verdict);
                 if all.ok { for (i, _) in &edits { res[*i]["status"] = json!("applied"); } cur = "out.rvt".into(); }
                 else if !good(&all.verdict) || all.reason.contains("cloud-model") {
@@ -231,9 +238,9 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'stat
                 }
             }
         }
-        if !geo.is_empty() {
-            // §RVT-ONE-APPLY guards for the geometry kinds, read from the SOURCE: decision 7 (no write into a workshared / cloud-flagged model),
-            // then the GlobalId cross-check against the reader's own IFC of the source (the export /v1/convert answers)
+        // §RVT-ONE-APPLY guards for the geometry kinds and for insert, read from the SOURCE: decision 7 (no write into a workshared / cloud-flagged
+        // model), then the GlobalId cross-check against the reader's own IFC of the source (the export /v1/convert answers)
+        let (gate, gids) = if geo.is_empty() && ins.is_empty() { (None, None) } else {
             let md = rvt::metadata::read_metadata_from(std::io::Cursor::new(rvt)).ok();
             let shared = md.as_ref().map(|m| m.workshared == Some(true) || m.single_user_cloud_model == Some(true));
             let gate: Option<String> = match shared {
@@ -242,16 +249,119 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>) -> (&'stat
                 Some(false) => None,
             };
             let gids = if gate.is_none() { crate::convert(rvt.to_vec()).ok().map(|(ifc, _)| crate::geom::tag_gids(&ifc)) } else { None };
-            for (k, &i) in geo.iter().enumerate() {
-                if let Some(g) = &gate { res[i]["reason"] = json!(g); continue; }
-                let o = &ops[i];
-                let (eid, gid) = (o["target"]["element_id"].as_u64(), o["target"]["global_id"].as_str().unwrap_or(""));
-                let ok_gid = match (&gids, eid) { (Some(m), Some(e)) => m.get(&e).map(|v| v.iter().any(|x| x == gid)), _ => None };
-                match ok_gid {
-                    None if gids.is_none() => { res[i]["reason"] = json!("global_id_unchecked: the reader could not export the source to check the GlobalId"); continue; }
-                    None | Some(false) => { res[i]["reason"] = json!(format!("global_id_mismatch: element {} does not carry GlobalId {gid} in the reader's IFC of this file", eid.map(|e| e.to_string()).unwrap_or("-".into()))); continue; }
-                    Some(true) => {}
+            (gate, gids)
+        };
+        let gid_ok = |o: &Value| -> Result<(), String> {
+            if let Some(g) = &gate { return Err(g.clone()); }
+            let (eid, gid) = (o["target"]["element_id"].as_u64(), o["target"]["global_id"].as_str().unwrap_or(""));
+            match (&gids, eid) {
+                (None, _) => Err("global_id_unchecked: the reader could not export the source to check the GlobalId".into()),
+                (Some(m), Some(e)) if m.get(&e).map(|v| v.iter().any(|x| x == gid)) == Some(true) => Ok(()),
+                _ => Err(format!("global_id_mismatch: element {} does not carry GlobalId {gid} in the reader's IFC of this file", eid.map(|e| e.to_string()).unwrap_or("-".into()))),
+            }
+        };
+        // §RVT-CREATE-INSERT (bim-ootb prompts/RVT_LANE.md): inserts FIRST (they name the source's own ids). One reader pass; per template ONE rvtclone
+        // call that writes all its clones already at their places (the move plan is made on the template: a clone is its byte copy). Plan only
+        // (dz = 0): the clone keeps its template's mounting height, level and rotation; a target on another storey is refused.
+        if !ins.is_empty() {
+            let ti = Instant::now();
+            // candidates per op: the page's proposals in its order ({element_id, global_id, class, dx, dy, dz} = the vector from THAT candidate's
+            // centre to the asked point, metres); without `candidates` the op's own target + value is the only one. ONE rvtclone --check pass over
+            // the source says which candidates may be a template (R1 + R2 preconditions); an op takes its first usable candidate.
+            let cands = |o: &Value| -> Vec<Value> { match o["candidates"].as_array() { Some(a) if !a.is_empty() => a.clone(),
+                _ => vec![json!({"element_id": o["target"]["element_id"], "global_id": o["target"]["global_id"], "dx": o["value"]["dx"], "dy": o["value"]["dy"], "dz": o["value"]["dz"]})] } };
+            let mut all: Vec<u64> = Vec::new();
+            for &i in &ins { for c in cands(&ops[i]) { if let Some(e) = c["element_id"].as_u64() { if !all.contains(&e) { all.push(e); } } } }
+            let mut usable: HashMap<u64, String> = HashMap::new();   // id -> "" (usable) | the reason
+            let mut check_fail: Option<String> = gate.clone().or_else(|| if gids.is_none() { Some("global_id_unchecked: the reader could not export the source to check the GlobalId".into()) } else { None });
+            if check_fail.is_none() && !all.is_empty() {
+                let list = all.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(",");
+                let (ok, v, text) = tool(nonet, rvtclone, "rvtclone", &dir, &["--check", &list, &dir.join(&cur).display().to_string()], "check");
+                if v == "NOT_RUN" { check_fail = Some("no_rvtclone: the element-adding writer (rvtclone) is not beside the instrument and no --rvtclone was given".into()); }
+                else if !good(&v) { result["nonet"] = json!(v.clone()); check_fail = Some(format!("nonet_{v}: the template check")); }
+                else if !ok { check_fail = Some(text.lines().find(|l| l.contains("§RVTCLONE check refused")).unwrap_or("rvtclone --check gave no answer").trim().to_string()); }
+                else { for l in text.lines().filter(|l| l.starts_with("§RVTCLONE check id=")) {
+                    let f = |k: &str| l.split(k).nth(1).map(|x| x.trim()).unwrap_or("");
+                    if let Ok(id) = f("id=").split_whitespace().next().unwrap_or("").parse::<u64>() { usable.insert(id, if f("usable=").starts_with('1') { String::new() } else { f("reason=").to_string() }); }
+                } }
+                println!("§VAULT_INSERT_CHECK candidates={} usable={} {}", all.len(), usable.values().filter(|r| r.is_empty()).count(), check_fail.clone().unwrap_or_default());
+            }
+            let mut groups: Vec<(u64, Vec<usize>)> = Vec::new();
+            let mut vec_of: HashMap<usize, [f64; 3]> = HashMap::new();   // op -> its vector (metres) from the chosen template
+            for &i in &ins {
+                if let Some(e) = &check_fail { res[i]["reason"] = json!(e); continue; }
+                let cs = cands(&ops[i]);
+                let mut why = String::from("no_template_id"); let mut tried = 0usize; let mut pick = None;
+                for c in &cs {
+                    let Some(e) = c["element_id"].as_u64() else { continue }; tried += 1;
+                    let gid = c["global_id"].as_str().unwrap_or("");
+                    let g_ok = gids.as_ref().and_then(|m| m.get(&e)).map(|v| v.iter().any(|x| x == gid)) == Some(true);
+                    if !g_ok { why = format!("global_id_mismatch: element {e} does not carry GlobalId {gid} in the reader's IFC of this file"); continue; }
+                    match usable.get(&e) { Some(r) if r.is_empty() => {}, Some(r) => { why = r.clone(); continue; }, None => { why = "template_unchecked".into(); continue; } }
+                    let (Some(dx), Some(dy), Some(dz)) = (c["dx"].as_f64(), c["dy"].as_f64(), c["dz"].as_f64()) else { why = "value (dx, dy, dz)".into(); continue };
+                    if dz.abs() > 1.5 { why = format!("insert_other_storey: the asked point is {dz:.2} m above / below the template (the clone keeps its template's level)"); continue; }
+                    pick = Some((e, [dx, dy, dz])); break;
                 }
+                match pick {
+                    Some((t, d)) => { vec_of.insert(i, d); res[i]["candidates_tried"] = json!(tried); match groups.iter_mut().find(|g| g.0 == t) { Some(g) => g.1.push(i), None => groups.push((t, vec![i])) } }
+                    None => { res[i]["reason"] = json!(if cs.len() > 1 { format!("{why} (the last of {} candidates)", cs.len()) } else { why }); }
+                }
+            }
+            let mut written = 0usize;
+            if !groups.is_empty() {
+                match crate::geom::open(&dir.join(&cur), false) {
+                    Err(e) => { for (_, v) in &groups { for &i in v { res[i]["reason"] = json!(format!("reader: {e}")); } } }
+                    Ok(doc) => {
+                        for (gk, (tpl, idx)) in groups.iter().enumerate() {
+                            let mut clones: Vec<Value> = Vec::new();
+                            let mut kept: Vec<(usize, [f64; 3])> = Vec::new();
+                            for &i in idx {
+                                let Some(v) = vec_of.get(&i) else { continue };
+                                let d = [v[0] / 0.3048, v[1] / 0.3048, 0.0];   // plan only: the clone keeps its template's height
+                                match crate::geom::plan_move(&doc, *tpl, d) {
+                                    Err(e) => { res[i]["reason"] = json!(format!("plan: {e}")); }
+                                    Ok(plan) => {
+                                        let mut files = Vec::new(); let mut bad = None;
+                                        for (j, e) in plan.edits.iter().enumerate() {
+                                            let f = dir.join(format!("ins{gk}_{}_{j}.bin", clones.len()));
+                                            if let Err(e) = std::fs::write(&f, &e.body) { bad = Some(format!("temp write: {e}")); break; }
+                                            files.push(json!(f.display().to_string()));
+                                        }
+                                        if let Some(b) = bad { res[i]["reason"] = json!(b); continue; }
+                                        clones.push(json!({"bodies": files})); kept.push((i, d));
+                                    }
+                                }
+                            }
+                            if clones.is_empty() { continue; }
+                            let spec = dir.join(format!("ins{gk}.json"));
+                            if let Err(e) = std::fs::write(&spec, json!({"clones": clones}).to_string()) { for (i, _) in &kept { res[*i]["reason"] = json!(format!("temp write: {e}")); } continue; }
+                            let out = format!("i{gk}.rvt");
+                            let (src_p, out_p, spec_p) = (dir.join(&cur).display().to_string(), dir.join(&out).display().to_string(), spec.display().to_string());
+                            let (ok, v, text) = tool(nonet, rvtclone, "rvtclone", &dir, &[&src_p, &out_p, &tpl.to_string(), "--spec", &spec_p], &format!("clone{gk}"));
+                            let line = |tag: &str| text.lines().find(|l| l.contains(tag)).unwrap_or("").trim().to_string();
+                            if result["nonet"].is_null() || !good(&v) { result["nonet"] = json!(v); }
+                            let first = text.lines().find(|l| l.contains("§RVTCLONE clone k=0 ")).and_then(|l| l.split("new_id=").nth(1)).and_then(|x| x.split_whitespace().next()).and_then(|x| x.parse::<u64>().ok());
+                            println!("§VAULT_INSERT_TRY template={tpl} clones={} rc_ok={ok} nonet={v} {} | {}", kept.len(), line("§RVTCLONE r1"), line("§RVTCLONE r2 latest_rewalk"));
+                            if ok && dir.join(&out).exists() && first.is_some() {
+                                for (k, (i, d)) in kept.iter().enumerate() {
+                                    res[*i]["status"] = json!("applied");
+                                    res[*i]["detail"] = json!({"new_element_id": first.unwrap() + k as u64, "template": tpl, "d_ft": d, "plan_only": true});
+                                }
+                                written += kept.len(); cur = out;
+                            } else {
+                                let why = line("§RVTCLONE refused"); let why = if !good(&v) { format!("nonet_{v}") } else if why.is_empty() { "rvtclone gave no answer".to_string() } else { why.replace("§RVTCLONE refused ", "") };
+                                for (i, _) in &kept { res[*i]["reason"] = json!(why.clone()); }
+                            }
+                        }
+                    }
+                }
+            }
+            println!("§VAULT_INSERT ops={} templates={} applied={written} refused={} secs={:.1}", ins.len(), groups.len(), ins.len() - written, ti.elapsed().as_secs_f64());
+        }
+        if !geo.is_empty() {
+            for (k, &i) in geo.iter().enumerate() {
+                let o = &ops[i];
+                if let Err(e) = gid_ok(o) { res[i]["reason"] = json!(e); continue; }
                 let out = format!("g{k}.rvt");
                 let mut verdict = String::new();
                 match geom_op(nonet, rvtmove, &dir, &cur, &out, k, o, &mut verdict) {

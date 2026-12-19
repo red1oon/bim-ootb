@@ -23,6 +23,7 @@
 //   §RVT-ONE-APPLY (bim-ootb prompts/RVT_LANE.md): D18 RETYPE — rvt.ELEM_TYPE_PARAM rows → ONE retype op (latest type id, reader's expect), a type set back writes nothing;
 //   D19 ENGINE-PER-KIND — engine 'rvt-vault' asks the table rvtio for set_param, rvt-vault for move / delete / retype;  RED-D — validate() rejects a retype without value.type_id;
 //   D20 SEED-DELETE — the Modeller's soft Delete (the opened element's seed row undone) = one delete op.
+//   §RVT-CREATE-INSERT (bim-ootb prompts/RVT_LANE.md): D21 WALKED-INSERT — a walked device (_dw + placement) = one insert op with candidate templates;  D22 INSERT-GATED — the table decides;  RED-E — validate() rejects an insert without candidates.
 //   RED-A       — without element_source_id (the extractor before B6.1) ops = 0, all listed `no_element_id`.  RED-B — a forged GlobalId fails D2's check.
 // Usage: node modeller/tests/witness_rvtdelta_make.js > log 2>&1
 'use strict';
@@ -181,6 +182,42 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
   check('D20 SEED-DELETE', 'an undone seed row of the opened model = ONE delete op of that element (target pair, expect exists); a reader-only element deleted this way is listed, not written',
     !!SD && dS.length === 1 && rS.stats.delete_by_seed === 1 && pairs.has(String(dS[0].target.element_id) + '|' + SD) && rS0.stats.delete_by_seed === 0 && rS0.delta.not_applied_here.some(x => x.global_id === RO && /^reader_only:/.test(x.reason)),
     `delete ops on it=${dS.length} delete_by_seed=${rS.stats.delete_by_seed} reader_only_listed=${rS0.delta.not_applied_here.some(x => x.global_id === RO && /^reader_only:/.test(x.reason))}`);
+  // §RVT-CREATE-INSERT (bim-ootb prompts/RVT_LANE.md): D21 WALKED-INSERT — a walked device (a non-seed GEOM_INSERT carrying _dw + placement) = ONE insert op:
+  // candidates are (ElementId, GlobalId) pairs of the SAME class, on the point's storey, nearest first, each with the vector from its own box centre.
+  const wcls = rows(db, "SELECT m.ifc_class, COUNT(*) FROM elements_meta m JOIN element_source_id s ON s.guid=m.guid JOIN element_world_bbox b ON b.guid=m.guid GROUP BY 1 HAVING COUNT(*) >= 3 ORDER BY 2 DESC, 1")[0];
+  const wEl = wcls ? rows(db, "SELECT m.guid, (b.minX+b.maxX)/2, (b.minY+b.maxY)/2, (b.minZ+b.maxZ)/2 FROM elements_meta m JOIN element_source_id s ON s.guid=m.guid JOIN element_world_bbox b ON b.guid=m.guid WHERE m.ifc_class='" + wcls[0] + "' ORDER BY m.guid") : [];
+  if (!wcls) check('D21 WALKED-INSERT', 'a class with >= 3 tagged elements to walk beside', null, 'none in this file');
+  else {
+    const c0 = wEl[0], PT = { x: c0[1] + 0.7, y: c0[2] - 0.4, cz: c0[3] };
+    const wk = (id, cls, pt, extra) => ({ id, op_type: 'GEOM_INSERT', parameters: JSON.stringify(Object.assign({ bbox: [-0.1, 0.1, -0.1, 0.1, -0.1, 0.1], placement: { x: pt.x, y: pt.y, z: pt.cz - 0.1, rot: 0 }, _dw: { disc: 'PLB', ifc: cls, name: 'witness device', cz: pt.cz } }, extra || {})), undone: 0 });
+    const W = [wk(900001, wcls[0], PT), wk(900002, 'IfcNoSuchClassHere', PT), wk(900003, wcls[0], { x: PT.x, y: PT.y, cz: PT.cz + 50 }), Object.assign(wk(900004, wcls[0], PT), { undone: 1 })];
+    const rW = RvtDelta.build({ db, ops: raw.concat(W), guidByFid, readerOnly: RO_MAP, source: SRC }), iw = rW.delta.ops.filter(o => o.kind === 'insert'), w0 = iw[0] || { candidates: [] };
+    const cen = new Map(wEl.map(r => [r[0], [r[1], r[2], r[3]]])), d2 = c => c.dx * c.dx + c.dy * c.dy;
+    const vecOk = w0.candidates.every(c => { const q = cen.get(c.global_id); return q && Math.abs(PT.x - q[0] - c.dx) < 1e-5 && Math.abs(PT.y - q[1] - c.dy) < 1e-5 && Math.abs(PT.cz - q[2] - c.dz) < 1e-5 && Math.abs(c.dz) <= 1.5 && pairs.has(String(c.element_id) + '|' + c.global_id); });
+    const sorted = w0.candidates.every((c, i) => i === 0 || d2(w0.candidates[i - 1]) <= d2(c) + 1e-9);
+    const naW = rW.delta.not_applied_here.filter(x => /^insert_/.test(x.reason)).map(x => x.reason).sort();
+    check('D21 WALKED-INSERT', 'a walked device = ONE insert op: candidates are pairs of the opened model of the walked class, on the storey, nearest first, vector = point - the candidate\'s box centre; a class the file does not hold and a point on another storey are listed, an undone walk row is not written',
+      iw.length === 1 && w0.candidates.length >= 1 && w0.candidates.length <= 24 && vecOk && sorted && w0.target.global_id === w0.candidates[0].global_id && w0.provenance.op_ids[0] === 900001 && naW.length === 2 && naW[0] === 'insert_no_template:IfcNoSuchClassHere' && naW[1] === 'insert_no_template_on_storey:' + wcls[0] && RvtDelta.validate(rW.delta).length === 0,
+      `class=${wcls[0]} inserts=${iw.length} candidates=${w0.candidates.length} vectors_ok=${vecOk} nearest_first=${sorted} listed=${JSON.stringify(naW)} validate=${RvtDelta.validate(rW.delta).length} | ${rW.line.split(' engine=')[0].split('delete_by_seed=')[1]}`);
+    // D22 INSERT-GATED: with the control table the insert is asked as GEOM_INSERT / rvt-vault and listed with the table's own status (no row lets it through = it is not written)
+    const askedW = [], rG = RvtDelta.build({ db, ops: raw.concat(W), guidByFid, readerOnly: RO_MAP, source: SRC, engine: 'rvt-vault', capability: q => { askedW.push(q.op_kind + ':' + q.engine + ':' + q.element_class); return q.op_kind === 'GEOM_INSERT' ? { apply: false, reason: 'capability:untested', note: 'n' } : { apply: true }; } });
+    check('D22 INSERT-GATED', 'the table is asked GEOM_INSERT / rvt-vault / the class; a status below the bar lists the insert, never writes it',
+      askedW.indexOf('GEOM_INSERT:rvt-vault:' + wcls[0]) >= 0 && rG.delta.ops.every(o => o.kind !== 'insert') && rG.delta.not_applied_here.some(x => x.op === 'insert' && x.reason === 'capability:untested'), `asked=${askedW.filter(a => /^GEOM_INSERT/.test(a)).length} insert_ops=${rG.delta.ops.filter(o => o.kind === 'insert').length}`);
+    // D23 TERMINAL + FAMILY: a walk hands a terminal over as the generic IfcFlowTerminal → the file's *Terminal classes of the walk's stored discipline; with family
+    // names in the model the device's own word must be in the family name (a SINK is never written as some other fixture)
+    const db3 = new SQL.Database(db.export()), tg = wEl.slice(0, 6).map(r => r[0]);
+    try { db3.run('ALTER TABLE elements_meta ADD COLUMN discipline TEXT'); } catch (e) { /* the column is already there */ }
+    db3.run('CREATE TABLE IF NOT EXISTS element_pset_native (guid TEXT, pset TEXT, name TEXT, value TEXT)');
+    tg.forEach((gq, i) => { db3.run("UPDATE elements_meta SET ifc_class='IfcSanitaryTerminal', discipline='PLB' WHERE guid=?", [gq]); db3.run("INSERT INTO element_pset_native (guid,pset,name,value) VALUES (?,?,?,?)", [gq, 'Other', 'Family', i < 3 ? 'Kitchen Sink Type A' : 'Wall Urinal']); });
+    const wk2 = (id, disc, dev) => ({ id, op_type: 'GEOM_INSERT', undone: 0, parameters: JSON.stringify({ placement: { x: PT.x, y: PT.y, z: PT.cz - 0.1, rot: 0 }, _dw: { disc, ifc: 'IfcFlowTerminal', name: dev, device: dev, cz: PT.cz } }) });
+    const rT = RvtDelta.build({ db: db3, ops: raw.concat([wk2(900011, 'PLB', 'SINK'), wk2(900012, 'PLB', 'FLOOR_TRAP'), wk2(900013, 'ELEC', 'SINK')]), guidByFid, readerOnly: RO_MAP, source: SRC });
+    const iT = rT.delta.ops.filter(o => o.kind === 'insert'), sinks = new Set(tg.slice(0, 3)), naT = rT.delta.not_applied_here.filter(x => /^insert_/.test(x.reason)).map(x => x.reason).sort();
+    check('D23 TERMINAL+FAMILY', 'a walked generic terminal finds the file\'s *Terminal elements of ITS discipline only; with family names known the device word must be in the family name: SINK → the sink family only, FLOOR_TRAP (no such family) and another discipline are listed',
+      iT.length === 1 && iT[0].provenance.op_ids[0] === 900011 && iT[0].candidates.length >= 1 && iT[0].candidates.every(c => sinks.has(c.global_id)) && iT[0].provenance.name_matched === true && naT.length === 2 && naT[0] === 'insert_no_family_like:FLOOR_TRAP' && naT[1] === 'insert_no_template:IfcFlowTerminal',
+      `inserts=${iT.length} candidates=${iT[0] ? iT[0].candidates.length : 0} all_sink_family=${iT[0] ? iT[0].candidates.every(c => sinks.has(c.global_id)) : false} listed=${JSON.stringify(naT)}`);
+    const badI = JSON.parse(JSON.stringify(rW.delta)), bi = badI.ops.findIndex(o => o.kind === 'insert'); delete badI.ops[bi].candidates;
+    check('RED-E', 'validate() rejects an insert without candidates (D21 can say WRONG)', RvtDelta.validate(badI).indexOf('ops[' + bi + '].candidates') >= 0, 'errors=' + RvtDelta.validate(badI).join(','));
+  }
   // RED-A: the extractor as it was (no element_source_id)
   const db2 = new SQL.Database(db.export()); db2.run('DROP TABLE element_source_id');
   const r2 = RvtDelta.build({ db: db2, ops, guidByFid });
