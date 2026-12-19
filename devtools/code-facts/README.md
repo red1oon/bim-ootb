@@ -68,6 +68,12 @@ built at login). Two windows are then in the menu of every automatic role:
 Zoom on a table). Stop the bundle in the Plugins pill and the windows and their rows are gone. There is no window code: the bundle is a Ninja
 model (`erp/ninja_stage.js` stages it) plus rows.
 
+**The middle, too (G8).** Beside the tables, the dictionary holds what the in-memory code hangs on: the shared object's fields (`CF_Field`, `CF_FieldAccess`, from
+`scripts/gen_app_surface.js`: the viewer's `APP` / `A.x`), the `§` tags the code prints (`CF_Tag`, `CF_TagSite`), and the modules it uses (`CF_Global`, `CF_GlobalUse`: the
+published globals the modeller and the ERP are built on, such as `Bonsai`, `ModelTrade`, `ScheduleGate`). Two views join them: `CF_Touch` (everything a function touches:
+What = table / field / tag / module) and `CF_FunctionKind` (one row per function: writes data, reads data, sets shared state, reads shared state, calls other modules, prints only).
+Saved questions: `q @touches <file> <function>` · `q @kinds <file>` · `q @field-writers <field>` · `q @who-prints <§TAG>` · `q @uses-of <Module>`.
+
 A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
 
 **The writers contract** (`viewer/questions.json`, `modeller/questions.json`, `erp/questions.json`): per table an app writes, the files allowed to write it, extracted once and frozen.
