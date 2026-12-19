@@ -28,7 +28,7 @@ const say = l => { lines.push(l); _log(l); };
 (async () => {
   const seedFile = [path.join(ERP, 'ad_seed.db'), paths.home('bim-ootb', 'erp', 'ad_seed.db')].find(p => fs.existsSync(p) && fs.statSync(p).size > 100e3);
   if (!seedFile) { say('§CODE_DICT_WINDOW verdict=INCONCLUSIVE (no erp/ad_seed.db on this machine)'); process.exit(1); }
-  const res = await gen.build({ root: ROOT, app: 'viewer' }), T = gen.tablesOf(res);
+  const res = await gen.buildAll({ root: ROOT }), T = gen.tablesOf(res);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codedict-win-')), bundleFile = path.join(tmp, 'code_dictionary.bundle.mjs');
   const wrote = gen.writeBundle(res, bundleFile);
   say(`§CODE_DICT_WINDOW_BUNDLE tables=${wrote.tables} rows=${wrote.rows} bytes=${wrote.bytes}`);
@@ -124,6 +124,13 @@ const say = l => { lines.push(l); _log(l); };
   const w5 = tid != null && winW === genW && genW > 0;
   say(`  ${w5 ? 'PASS' : 'FAIL'} W5 writers of ${tname}: in the window's table=${winW}, the generator's rows=${genW}`);
 
+  // W8 one dictionary for the apps: a table touched by several apps is ONE record and its Access tab holds every app's rows
+  const shared = T.CF_Table.filter(t => t.Apps.indexOf(',') > 0), pick = shared.find(t => t.Name === 'elements_meta') || shared[0];
+  const once = pick ? Number(A.one('SELECT COUNT(*) FROM CF_Table WHERE Name=?', [pick.Name])) : 0;
+  const appsSeen = pick ? A.rows('SELECT DISTINCT m.App AS a FROM CF_TableAccess x JOIN CF_Module m ON m.CF_Module_ID=x.CF_Module_ID WHERE x.CF_Table_ID=? ORDER BY 1', [pick.CF_Table_ID]).map(r => r.a).join(', ') : '';
+  const w8 = res.apps.length < 2 ? true : (!!pick && once === 1 && appsSeen === pick.Apps);
+  say(`  ${w8 ? 'PASS' : 'FAIL'} W8 apps=${res.apps.join('+')} tables touched by more than one app=${shared.length}; ${pick ? pick.Name : '-'}: records=${once}, apps in its Access tab=[${appsSeen}] want=[${pick ? pick.Apps : ''}]`);
+
   // W6 Stop leaves nothing active and no row; Start again gives the same
   const countAll = w => MODEL.tables.map(t => { try { return Number(w.one('SELECT COUNT(*) FROM ' + t.name)); } catch (e) { return -1; } });
   const before = countAll(A);
@@ -156,9 +163,9 @@ const say = l => { lines.push(l); _log(l); };
   say(`  ${caughtSwap ? 'PASS' : 'FAIL'} red: one access row moved to another table's key is seen by W3 (parents off=${RB.parents.filter(p => p.rows !== p.want).length})`); if (caughtSwap) red++;
 
   const w1 = R.windows.filter(x => x.active && x.menu >= 1).length, w2 = R.tabs.filter(x => x.ok).length, w3 = R.parents.filter(p => p.rows === p.want && p.own).length, w4 = R.fk.filter(f => f.ok).length;
-  const pass = w1 === masters.length && masters.length > 0 && w2 === R.tabs.length && R.tabs.length === MODEL.tables.length && wit.fail === 0 && totals.every(t => t.seen === t.all) && w4 === R.fk.length && R.fk.length >= 2 && w5 && stopOk && restartOk && w7 && red === redN;
+  const pass = w1 === masters.length && masters.length > 0 && w2 === R.tabs.length && R.tabs.length === MODEL.tables.length && wit.fail === 0 && totals.every(t => t.seen === t.all) && w4 === R.fk.length && R.fk.length >= 2 && w5 && w8 && stopOk && restartOk && w7 && red === redN;
   const verdict = !R.parents.length ? 'INCONCLUSIVE' : pass ? 'PASS' : 'FAIL';
-  say(`§CODE_DICT_WINDOW windows=${w1}/${masters.length} tabs=${w2}/${MODEL.tables.length} parents=${w3}/${R.parents.length} rows=${totals.reduce((n, t) => n + t.seen, 0)}/${totals.reduce((n, t) => n + t.all, 0)} fk=${w4}/${R.fk.length} same_as_terminal=${w5 ? 'Y' : 'N'} stop=${stopOk ? 'Y' : 'N'} restart=${restartOk ? 'Y' : 'N'} refused=${w7 ? 'Y' : 'N'} red=${red}/${redN} verdict=${verdict}`);
+  say(`§CODE_DICT_WINDOW windows=${w1}/${masters.length} tabs=${w2}/${MODEL.tables.length} parents=${w3}/${R.parents.length} rows=${totals.reduce((n, t) => n + t.seen, 0)}/${totals.reduce((n, t) => n + t.all, 0)} fk=${w4}/${R.fk.length} same_as_terminal=${w5 ? 'Y' : 'N'} apps=${res.apps.length} one_table_many_apps=${w8 ? 'Y' : 'N'} stop=${stopOk ? 'Y' : 'N'} restart=${restartOk ? 'Y' : 'N'} refused=${w7 ? 'Y' : 'N'} red=${red}/${redN} verdict=${verdict}`);
   const logArg = process.argv.indexOf('--log'); if (logArg > 0) fs.writeFileSync(process.argv[logArg + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.log = _log; console.error(e); process.exit(1); });
