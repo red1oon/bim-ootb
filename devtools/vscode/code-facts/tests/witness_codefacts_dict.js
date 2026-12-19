@@ -64,9 +64,24 @@ const lines = [], say = l => { lines.push(l); console.log(l); };
   const bad = await reg.commandFns['codeFacts.askSaved']('no-such-question', [], false);
   let d4 = false; try { d4 = a1.ok && JSON.stringify(a1.rows) === JSON.stringify(JSON.parse(c1.stdout)) && a1.rows.length > 0 && a2.ok && JSON.stringify(a2.rows) === JSON.stringify(JSON.parse(c2.stdout)) && a3.ok && a3.rows.length === rows[0].wantW + rows[0].wantR && opened && !bad.ok; } catch (e) { /* not JSON */ }
   say(`  ${d4 ? 'PASS' : 'FAIL'} D4 commands: @writers ${t0} = the terminal's rows (${a1.rows ? a1.rows.length : '?'}) · @shared = the terminal's (${a2.rows ? a2.rows.length : '?'}) · who touches = ${a3.rows ? a3.rows.length : '?'} · a pick opens the place=${opened} · unknown name refused=${!bad.ok}`);
-  const cmds = ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'], pkg = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8')).contributes.commands.map(c => c.command);
+  // D6 (G9b) the outline of the function under the cursor = the terminal's @outline rows; a pick opens the place; a line in no function is refused
+  const of = hand("SELECT s.File, s.FunctionName, s.FunctionLine, f.EndLine, MIN(s.Line) at, (SELECT COUNT(*) FROM CF_Step y WHERE y.File = s.File AND y.FunctionName = s.FunctionName AND y.FunctionLine = s.FunctionLine) n FROM CF_Step s JOIN CF_Module m ON m.Name = s.File JOIN CF_Function f ON f.CF_Module_ID = m.CF_Module_ID AND f.Name = s.FunctionName AND f.Line = s.FunctionLine WHERE s.Touches <> '' AND s.Depth >= 2 AND s.Kind = 'call' AND s.FunctionName NOT IN (SELECT FunctionName FROM CF_Step x WHERE x.File = s.File GROUP BY FunctionName HAVING COUNT(DISTINCT FunctionLine) > 1) GROUP BY s.File, s.FunctionName, s.FunctionLine ORDER BY s.File LIMIT 1")[0];
+  let d6 = false, d6txt = 'no function with a touched step at depth 2: not judged';
+  if (of) { const inner = of.at;   // the line of a touched call step two levels deep: the cursor is well inside the function
+    const o1 = await reg.commandFns['codeFacts.outlineHere'](of.File, inner, false), co = cli(['@outline', of.File, of.FunctionName, '--limit', '100000']);
+    let sameRows = false; try { sameRows = JSON.stringify((o1.rows || []).map(r => [r.Line, r.Step, r.Calls, r.Touches])) === JSON.stringify(JSON.parse(co.stdout).map(r => [r.Line, r.Step, r.Calls, r.Touches])); } catch (e) { /* not JSON */ }
+    reg.pickAnswer = items => items[items.length - 1]; const b6 = reg.shown.length, p6 = (reg.picks || []).length; await reg.commandFns['codeFacts.outlineHere'](of.File, inner);
+    const lastPick = (reg.picks || [])[(reg.picks || []).length - 1], opened6 = reg.shown.length === b6 + 1 && (reg.picks || []).length === p6 + 1 && /^outline of /.test(lastPick.o.title) && (o => String((o && (o.fsPath || o.path)) || o || ''))(reg.opened[reg.opened.length - 1]).split(path.sep).join('/').endsWith(of.File) && lastPick.items.length === of.n && lastPick.items[lastPick.items.length - 1].row.Line >= of.FunctionLine; reg.pickAnswer = null;
+    // red: the first line of the file that lies in no named function
+    const spans = hand('SELECT f.Line a, f.EndLine b FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID = f.CF_Module_ID WHERE m.Name = ?', [of.File]), total = fs.readFileSync(path.join(ROOT, of.File), 'utf8').split('\n').length;
+    let free = 0; for (let n = 1; n <= total; n++) if (!spans.some(x => x.a <= n && n <= x.b)) { free = n; break; }
+    const nw = reg.warnings.length, r6 = free ? await reg.commandFns['codeFacts.outlineHere'](of.File, free, false) : null, refused = !!r6 && !r6.ok && r6.why === 'no function' && reg.warnings.length === nw + 1;
+    d6 = !!o1.ok && o1.fn.Name === of.FunctionName && o1.rows.length === of.n && sameRows && opened6 && refused;
+    d6txt = `outline at ${of.File}:${inner} = function ${o1.fn ? o1.fn.Name : '?'} (${(o1.rows || []).length} steps, the table has ${of.n}) · same rows as the terminal's @outline=${sameRows} · a pick opens the file=${opened6} · line ${free} (in no named function) refused with a message=${refused}`; }
+  say(`  ${d6 ? 'PASS' : 'FAIL'} D6 ${d6txt}`);
+  const cmds = ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.outlineHere', 'codeFacts.dictBuild'], pkg = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8')).contributes.commands.map(c => c.command);
   const d4b = cmds.every(c => reg.commands.includes(c) && pkg.includes(c));
-  say(`  ${d4b ? 'PASS' : 'FAIL'} D4 the three commands are registered and listed in package.json`);
+  say(`  ${d4b ? 'PASS' : 'FAIL'} D4 the four commands are registered and listed in package.json`);
 
   // D5 no dictionary: said, not thrown; a stale head is said in the hover
   process.env.CODE_FACTS_DICT = path.join(tmp, 'nowhere.db'); const none = await api.reloadDict(), nb = reg.warnings.length, r5 = await reg.commandFns['codeFacts.askSaved']('shared', [], false);
@@ -77,8 +92,8 @@ const lines = [], say = l => { lines.push(l); console.log(l); };
   say(`  ${d5a && d5b ? 'PASS' : 'FAIL'} D5 no dictionary: the command warns how to build and no hover appears=${d5a} · a dictionary of another commit says so in the hover=${d5b}`);
 
   context.subscriptions.forEach(d => { try { d.dispose(); } catch (e) { /* stub */ } }); restore && restore(); db.close();
-  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && d2 && d4 && d4b && d5a && d5b) ? 'PASS' : 'FAIL';
-  say(`§CODEFACTS_DICT tables=${rows.length} hover_same=${rows.filter(x => x.hovers === 1 && x.w === x.wantW && x.r === x.wantR).length}/${rows.length} refs=${rows.reduce((n, x) => n + x.refs, 0)} landed=${rows.reduce((n, x) => n + x.landed, 0)} not_sql=${d2 ? 'Y' : 'N'} commands=${d4 && d4b ? 'Y' : 'N'} missing_and_stale=${d5a && d5b ? 'Y' : 'N'} verdict=${verdict}`);
+  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && d2 && d4 && d4b && d5a && d5b && d6) ? 'PASS' : 'FAIL';
+  say(`§CODEFACTS_DICT tables=${rows.length} hover_same=${rows.filter(x => x.hovers === 1 && x.w === x.wantW && x.r === x.wantR).length}/${rows.length} refs=${rows.reduce((n, x) => n + x.refs, 0)} landed=${rows.reduce((n, x) => n + x.landed, 0)} not_sql=${d2 ? 'Y' : 'N'} commands=${d4 && d4b ? 'Y' : 'N'} outline_here=${d6 ? 'Y' : 'N'} missing_and_stale=${d5a && d5b ? 'Y' : 'N'} verdict=${verdict}`);
   const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
