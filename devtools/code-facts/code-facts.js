@@ -32,19 +32,23 @@ const VERBS = [
 const EXTRA = [
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
-  ['q', 'ask a SQLite file the iDempiere Query way (default: the code dictionary; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
+  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
+  ['dict', 'build the Code Dictionary: every SQL statement of the three apps as tables (about 10 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract)', 'code-facts dict'],
+  ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
+// the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
     const e = EXTRA.find(x => x[0] === verb); if (e) return 'code-facts ' + e[0] + ': ' + e[1] + '\n';
     return null;
   }
-  const rows = VERBS.map(v => [v[0], v[3], v[4]]).concat(EXTRA);
+  const rows = VERBS.map(v => [v[0], v[3], v[4]]).concat(EXTRA), byName = {}; rows.forEach(r => { byName[r[0]] = r; });
   const w0 = Math.max(...rows.map(r => r[0].length)), w1 = Math.max(...rows.map(r => r[1].length));
   return 'code-facts: facts about this codebase from its own indexes (the same answers as Code Facts and the code-facts server).\n' +
-    rows.map(r => '  ' + r[0].padEnd(w0) + '   ' + r[1].padEnd(w1) + '   e.g. ' + r[2]).join('\n') + '\n' +
+    GROUPS.map(g => g[0] + '\n' + g[1].filter(n => byName[n]).map(n => byName[n]).map(r => '  ' + r[0].padEnd(w0) + '   ' + r[1].padEnd(w1) + '   e.g. ' + r[2]).join('\n')).join('\n') + '\n' +
     'help <verb> for one verb · read-only except bump · --root <bim-ootb> --compiler-root <bim-compiler>\n';
 }
 const run = (file, args) => { const r = cp.spawnSync(process.execPath, [file, ...args], { cwd: S.ROOT, stdio: 'inherit' }); return r.status == null ? 1 : r.status; };
@@ -78,6 +82,23 @@ async function askQuery(expr) {
   return 0;
 }
 
+// saved questions (PART G, G6): the repo's starter list + a person's own (~/.config/code-facts/queries.json, same shape; the person's name wins)
+function savedList() {
+  const fs = require('fs'), os = require('os'), files = [path.join(__dirname, 'queries.json'), path.join(os.homedir(), '.config', 'code-facts', 'queries.json')], by = new Map();
+  files.forEach((f, i) => { let j; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (i === 0) throw new Error('cannot read ' + f + ': ' + e.message); return; }
+    (j.queries || []).forEach(q => { if (q && q.name && q.query) by.set(q.name, Object.assign({ from: i === 0 ? 'repo' : 'yours' }, q)); }); });
+  return [...by.values()];
+}
+async function savedQuery(name, args) {
+  let list; try { list = savedList(); } catch (e) { process.stderr.write('code-facts q: ' + e.message + '\n'); return 1; }
+  if (!name) { const w = Math.max(...list.map(q => q.name.length)); process.stdout.write('saved questions (code-facts q @<name> [arguments]):\n' + list.map(q => '  @' + q.name.padEnd(w) + '   ' + q.what + '   e.g. code-facts q ' + (q.example || '@' + q.name) + (q.from === 'yours' ? '   (yours)' : '')).join('\n') + '\nyour own: ~/.config/code-facts/queries.json (same shape as devtools/code-facts/queries.json)\n'); return 0; }
+  const q = list.find(x => x.name === name);
+  if (!q) { process.stderr.write('code-facts q: no saved question "@' + name + '". They are: ' + list.map(x => '@' + x.name).join(' ') + '\n'); return 1; }
+  const need = Math.max(0, ...(q.query.match(/\$(\d)/g) || []).map(m => +m.slice(1)));
+  if (args.length < need) { process.stderr.write('code-facts q @' + name + ' needs ' + need + ' argument(s), ' + args.length + ' given. e.g. code-facts q ' + (q.example || '@' + name) + '\n'); return 1; }
+  return askQuery(q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(args[+d - 1]))));   // an argument is a quoted string, never code
+}
+
 if (require.main === module) (async () => {
   const [verb, ...rest] = pos;
   if (!verb || verb === 'help') { const t = help(rest[0]); if (t == null) { process.stderr.write(help()); process.exit(1); } process.stdout.write(t); return; }
@@ -94,7 +115,9 @@ if (require.main === module) (async () => {
     if (hook) { process.stderr.write(r.text + '\n'); process.exit(2); }
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
   }
-  if (verb === 'q') { process.exitCode = await askQuery(rest.filter(x => !/^--/.test(x))[0]); return; }
+  if (verb === 'q') { const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1])); process.exitCode = /^@/.test(a[0] || '') ? await savedQuery(a[0].slice(1), a.slice(1)) : await askQuery(a[0]); return; }
+  if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
+  if (verb === 'contract') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
   if (verb === 'bump') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'bump.js'), argv.slice(argv.indexOf('bump') + 1)); return; }
   const v = VERBS.find(x => x[0] === verb);
   if (!v) { process.stderr.write('code-facts: unknown verb "' + verb + '"\n' + help()); process.exit(1); }
@@ -105,4 +128,4 @@ if (require.main === module) (async () => {
   process.stdout.write(String(await tool(v[1]).run(a)) + '\n');
 })().catch(e => { process.stderr.write('code-facts: ' + (e && e.message) + '\n'); process.exit(1); });
 
-module.exports = { VERBS, EXTRA };
+module.exports = { VERBS, EXTRA, GROUPS };

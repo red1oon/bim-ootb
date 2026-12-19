@@ -11,7 +11,20 @@ node devtools/code-facts/code-facts.js tag §BUMP
 node devtools/code-facts/code-facts.js session last         # Claude Code token use beside what the session added to what users load
 ```
 
-The verbs (`where`, `uses`, `tag`, `loaded`, `cost`, `last`, `context`, `check`, `pure`, `bump`, `session`) give the same answers as the extension's hovers and commands: both run the same code
+The verbs come in four groups (`code-facts help` prints them the same way):
+
+| Job | Verbs |
+|---|---|
+| Ask the code | `where` `uses` `tag` `loaded` `last` `context` · `q` (a Query, or a saved question `q @writers <table>`) · `dict` (build the Code Dictionary) |
+| Ship safely | `cost` `check` `pure` `bump` · `contract` (the writers contract) |
+| Look at data | `story` `doctor` |
+| This session | `session` |
+
+**How the names relate.** *Code Facts* is this tool, in two forms: the VS Code add-on and the `code-facts` terminal command. The *Code Dictionary* is one of its
+data sets: the SQL of the three apps as tables (`dict` builds it, `q` asks it, `contract` guards it). *Developer Tools (VS Code)* is the small ERP process that
+brings Code Facts into a running page on localhost. The *SQL Doctor* (`doctor`, `story`) looks at business DATA, not at code.
+
+The first verbs (`where`, `uses`, `tag`, `loaded`, `cost`, `last`, `context`, `check`, `pure`, `bump`, `session`) give the same answers as the extension's hovers and commands: both run the same code
 (W-CODEFACTS-CLI checks each verb against the optional facts server). It is read-only except `bump`, which is `scripts/bump.js` itself and writes only with `--write`.
 
 **A shorter way to type it** (optional; the repo adds no alias and puts nothing on your PATH): from inside this folder, `node code-facts.js where camera`; or add `alias code-facts='node devtools/code-facts/code-facts.js'` to your shell.
@@ -23,7 +36,9 @@ Plain node, no npm, no network module, named by no page, loader or `sw.js`. Spec
 The codebase as tables, asked the iDempiere way. Generated, never stored; nothing here reaches a user.
 
 ```
-node scripts/gen_code_dict.js                 # 10 s: viewer + modeller + erp into ~/.cache/bim_code_facts/code_facts.db (CF_App, CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable); --app viewer for one
+node devtools/code-facts/code-facts.js dict    # 10 s: viewer + modeller + erp into ~/.cache/bim_code_facts/code_facts.db (CF_App, CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable); --app viewer for one
+node devtools/code-facts/code-facts.js q @     # the saved questions; e.g. q @writers element_transforms · q @tables-of viewer/scene.js · q @shared
+                                               # your own: ~/.config/code-facts/queries.json (same shape as queries.json here; your name wins)
 node devtools/code-facts/code-facts.js q 'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").setOrderBy("Module, Line").list()'
 node devtools/code-facts/code-facts.js q 'new Query("elements_meta","ifc_class=?").setParameters("IfcDoor").count()' --db buildings/Duplex_extracted.db
 node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").setParameters("Sales%").setOnlyActiveRecords(true).getSQL()' --db erp/ad_seed.db
@@ -40,7 +55,7 @@ node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").s
 
 **As windows in the ERP (localhost, System Administrator role):**
 ```
-node scripts/gen_code_dict.js --bundle        # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
+node devtools/code-facts/code-facts.js dict --bundle   # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
 ```
 then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`, and reload the page (a role's menu is
 built at login). Two windows are then in the menu of every automatic role:
@@ -51,7 +66,7 @@ model (`erp/ninja_stage.js` stages it) plus rows.
 A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
 
 **The writers contract** (`viewer/questions.json`, `modeller/questions.json`, `erp/questions.json`): per table an app writes, the files allowed to write it, extracted once and frozen.
-`node scripts/tests/witness_table_contract.js` fails when a file not on a table's line starts writing it, or a new table has no line, and prints
-the line to add. `node scripts/gen_code_dict.js --declare` adds what is missing and never removes.
+`node devtools/code-facts/code-facts.js contract` fails when a file not on a table's line starts writing it, or a new table has no line, and prints
+the line to add. `code-facts dict --declare` adds what is missing and never removes.
 
 Witnesses: `scripts/tests/witness_table_contract.js`, `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
