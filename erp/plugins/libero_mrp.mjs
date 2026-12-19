@@ -7,6 +7,8 @@
 //   trx.q reads committed rows only; trx.find sees the run's own rows. So the view (seed patches/ad_seed.db.sql: pp_mrp JOIN m_product LEFT JOIN pp_product_planning WHERE qty<>0,
 //   UNION the 'STK' safety-stock rows) is evaluated here over trx.find, with the UNION's de-duplication.
 export const MRP_CLASS = 'org.libero.process.MRP';
+export const CRP_CLASS = 'org.libero.process.CRP';   // "Calculate Capacity Plan" (AD_Process 53020), process/CRP.java; verdict lines §LCRP
+export const SOURCE = { crpForwardUpstream: false };   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red)
 export const DEFERRED = [
   'DRP: createDDOrder :898-1044 + DRP-001/010/020/030/060 notes - a run with IsRequiredDRP=Y is REFUSED, nothing written',
   'commitEx :312/:320/:328/:342/:1043/:1100/:1173/:1235 - a no-op in the one-Trx host (§PROC-UNPORTED, as ImportGLJournal (d)); differs only when a later org/warehouse throws after an earlier one committed',
@@ -27,6 +29,7 @@ export function create(ctx) {
   }
   const cmp = (a, b) => (ts(a) < ts(b) ? -1 : ts(a) > ts(b) ? 1 : 0);
   const MTO = () => (ctx.libero && ctx.libero.mto) || null;
+  const active = (r) => r.isactive == null || r.isactive === '' || r.isactive === 'Y';
 
   // ── RV_PP_MRP over the trx (see header) ──
   function rvDemand(trx, st, org, wh, level) {
@@ -289,7 +292,69 @@ export function create(ctx) {
     msg += '<br>MRP process finished  at ' + fmt(today);
     return { ok: true, msg };
   }
-  return { doIt, rvDemand };
+  // ════ CRP — "Calculate Capacity Plan" (process/CRP.java; spec §CRP). INFINITE capacity: each order is scheduled alone against its resources' calendar. ════
+  //   The schedulers, the node duration and the assignment are the MTO chunk's (one implementation); the order-node walk is the cost chunk's nodesInOrder (MPPOrderWorkflow.getNodesInOrder :311-344).
+  function crpOrder(trx, order, type, st) {                                              // runCRP(MPPOrder) :148-309
+    const M = MTO(); st.total++;
+    const owf = trx.find('pp_order_workflow', { pp_order_id: order.pp_order_id })[0] || null;
+    if (!owf) { st.logs.push('WARNING: No workflow found - ' + order.documentno); trx.say('§LCRP order=' + order.documentno + ' no order workflow'); return; }   // :152-157
+    const client = Number(order.ad_client_id), mine = trx.find('pp_mrp', { pp_order_id: order.pp_order_id }).filter((m) => Number(m.ad_client_id) === client);
+    const only = (rows, what) => { if (rows.length > 1) throw new Error('QueryMoreThanOneRecordsFound: PP_MRP ' + what + ' of PP_Order ' + order.documentno); return rows[0] || null; };   // Query.firstOnly
+    let mrp = only(mine.filter((m) => m.ordertype === 'SOO'), 'SOO');                    // :163-175
+    if (!mrp) mrp = only(mine.filter((m) => m.ordertype === 'MOP' && m.typemrp === 'S'), 'MOP supply');
+    if (!mrp) { st.skipped++; trx.say('§LCRP order=' + order.documentno + ' no MRP row - skipped'); return; }
+    st.processed++;
+    const nodes = ctx.libero.cost.nodesInOrder(trx, order), byId = {}; nodes.forEach((n) => { byId[Number(n.pp_order_node_id)] = n; });
+    const isCl = (x) => Number(x.ad_client_id || 0) === 0 || Number(x.ad_client_id) === client;
+    const next = (id) => { if (!byId[id]) return 0; const t = trx.find('pp_order_nodenext', { pp_order_node_id: id }).filter((x) => active(x) && isCl(x))   // getNext :392-408 (MPPOrderNode.getNodeNexts :239-257 order)
+      .sort((a, b) => Number(a.seqno) - Number(b.seqno) || Number(a.pp_order_node_id) - Number(b.pp_order_node_id) || Number(a.pp_order_nodenext_id) - Number(b.pp_order_nodenext_id))[0]; return t ? Number(t.pp_order_next_id) : 0; };
+    const prev = (id) => { const i = nodes.findIndex((n) => Number(n.pp_order_node_id) === id); return i > 0 ? Number(nodes[i - 1].pp_order_node_id) : 0; };   // getPrevious :435-448
+    const base = M.DUR[owf.durationunit] || 0, fwd = type === 'F', bwd = type === 'B';
+    if (!fwd && !bwd) throw new Error('Unknown scheduling method - ' + type);              // :292-295 (upstream reaches it after the walk branches; nothing was written before it)
+    let date = M.ms(fwd ? order.datestartschedule : order.datefinishschedule);
+    let nodeId = fwd ? Number(owf.pp_order_node_id || 0) : (nodes.length ? Number(nodes[nodes.length - 1].pp_order_node_id) : 0), node = null; const visited = {};
+    while (nodeId !== 0) {
+      node = byId[nodeId] ? trx.get('pp_order_node', nodeId) : null;
+      if (!node) throw new Error('CRP: PP_Order_Node ' + nodeId + ' of ' + order.documentno + ' is not an active node of its workflow');   // upstream: NullPointerException on owf.getNode
+      if (visited[nodeId]) throw new Error('Cyclic transition found' + (bwd ? ' - ' : '') + ' ' + node.name); visited[nodeId] = 1;
+      const r = idSet(node.s_resource_id) ? trx.get('s_resource', node.s_resource_id) : null;
+      if (!r) { nodeId = fwd ? next(nodeId) : prev(nodeId); continue; }                   // :207-211 / :259-263 a node without a resource is passed over
+      if (!M.rtAvailable(M.rtOf(trx, r))) throw new Error('@ResourceNotInSlotDay@ ' + r.name);
+      const nodeMillis = M.millisFor(node, owf, base, dec(node.qtyrequiered).subtract(dec(node.qtydelivered)));   // calculateMillisFor(MPPOrderNode, base) :348-374, qty = getQtyToDeliver
+      const other = fwd ? M.scheduleForward(trx, date, nodeMillis, r) : M.scheduleBackward(trx, date, nodeMillis, r), from = fwd ? date : other, to = fwd ? other : date;
+      const po = ML.po(trx, 'pp_order_node', node); po.set('datestartschedule', M.ts(from)).set('datefinishschedule', M.ts(to)); if (!po.save()) throw new Error(po.error || 'PP_Order_Node save failed');
+      // the assignment duration in minutes = nodeMillis / 1000 / 60 (:278, integer division). Upstream's FORWARD branch multiplies instead (:226 `nodeMillis * 1000 * 60`): a Libero gap (LG23),
+      //   the kernel writes the same hours in both directions; SOURCE.crpForwardUpstream reproduces the legacy value (measured: 6,000,000 h for a 6 s node)
+      const minutes = fwd && SOURCE.crpForwardUpstream ? nodeMillis * 1000 * 60 : Math.trunc(nodeMillis / 1000 / 60);
+      const wfNode = trx.get('ad_wf_node', node.ad_wf_node_id); if (!wfNode) throw new Error('CRP: PP_Order_Node ' + node.value + ' has no AD_WF_Node');
+      M.createResourceAssignRange(trx, mrp, minutes, wfNode, from, to);
+      trx.say('§LCRP node order=' + order.documentno + ' node=' + node.value + ' resource=' + node.s_resource_id + ' millis=' + nodeMillis + ' ' + M.ts(from) + ' .. ' + M.ts(to) + ' type=' + type);
+      // the walk continues from the node's STORED date (:230 / :282 read it back off the saved PO): legacy writes a timestamp to the second, so the sub-second part of a day border
+      //   (23:59:59.999) is lost between nodes - measured on GWC: Fertilizer node 10 starts 16:29:58, not :59
+      node = trx.get('pp_order_node', nodeId); date = M.ms(M.ts(other)); nodeId = fwd ? next(nodeId) : prev(nodeId);
+    }
+    const op = ML.po(trx, 'pp_order', trx.get('pp_order', order.pp_order_id));
+    if (node && fwd && node.datefinishschedule != null) op.set('datefinishschedule', node.datefinishschedule);   // :233-237 the LAST node walked, also one passed over for no resource
+    if (node && bwd && node.datestartschedule != null) op.set('datestartschedule', node.datestartschedule);     // :285-289
+    if (!op.save()) throw new Error(op.error || 'PP_Order save failed');
+    const o2 = trx.get('pp_order', order.pp_order_id);
+    for (const m of trx.find('pp_mrp', { pp_order_id: order.pp_order_id })) {            // :299-307 the order's Draft / In Progress SOO + MOP rows follow its dates
+      if (Number(m.ad_client_id) !== client || (m.docstatus !== 'DR' && m.docstatus !== 'IP') || (m.ordertype !== 'SOO' && m.ordertype !== 'MOP')) continue;
+      const mp = ML.po(trx, 'pp_mrp', trx.get('pp_mrp', m.pp_mrp_id)); mp.set('datestartschedule', o2.datestartschedule).set('datefinishschedule', o2.datefinishschedule); if (!mp.save()) throw new Error(mp.error || 'PP_MRP save failed');
+    }
+    trx.say('§LCRP order=' + o2.documentno + ' type=' + type + ' start=' + o2.datestartschedule + ' finish=' + o2.datefinishschedule);
+  }
+  function crpDoIt(trx, p) {                                                             // runCRP :111-146 over CRPReasoner.getPPOrdersNotCompletedQuery :105-132
+    if (!MTO() || !ctx.libero.cost) return { ok: false, msg: 'CRP needs the Libero MTO + cost chunks' };
+    const client = Number(trx.env.client), plant = Number(p.plant || 0), st = { total: 0, processed: 0, skipped: 0, logs: [] };
+    const orders = trx.find('pp_order', { ad_client_id: client }).filter((o) => active(o) && ['VO', 'RE', 'CL'].indexOf(o.docstatus) < 0 && (!(plant > 0) || Number(o.s_resource_id) === plant))
+      .sort((a, b) => cmp(a.datepromised, b.datepromised) || Number(a.pp_order_id) - Number(b.pp_order_id));
+    for (const o of orders) crpOrder(trx, o, p.type, st);
+    const msg = 'Total Orders: ' + st.total + ' Processed: ' + st.processed + ' Skip: ' + st.skipped;
+    trx.say('§LCRP-RUN plant=' + plant + ' type=' + p.type + ' ' + msg);
+    return { ok: true, msg, logs: st.logs };
+  }
+  return { doIt, rvDemand, crpDoIt };
 }
 
 // hot chunk contract (plugin_registry): the process class is defined while the bundle is ACTIVE; the scope facade undoes it on stop.
@@ -310,6 +375,16 @@ export async function activate(ctx) {
     };
     MRP.prototype.doIt = function () { const r = M.doIt(this.get_TrxName(), this.p); if (!r.ok) throw new Error(r.msg); return r.msg; };
     return MRP;
+  });
+  ctx.process.defineProcess(CRP_CLASS, function (SvrProcess) {
+    function CRP() { SvrProcess.call(this); this.p = { plant: 0, type: null }; }
+    CRP.prototype = Object.create(SvrProcess.prototype);
+    CRP.prototype.prepare = function () {   // :83-101
+      const pa = this.getParameter();
+      for (let i = 0; i < pa.length; i++) { const n = pa[i].getParameterName(), v = pa[i].getParameter(); if (n === 'S_Resource_ID') this.p.plant = Number(v || 0); else if (n === 'ScheduleType') this.p.type = v; }
+    };
+    CRP.prototype.doIt = function () { const r = M.crpDoIt(this.get_TrxName(), this.p); if (!r.ok) throw new Error(r.msg); const self = this; (r.logs || []).forEach((l) => self.addLog(l)); return r.msg; };
+    return CRP;
   });
 }
 export async function deactivate() {}
