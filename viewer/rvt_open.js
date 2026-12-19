@@ -143,6 +143,7 @@
 
 
   // the ONE load site of rvt_saved_params.js in this file (the tab route's params read and the instrument route share it)
+  A._rvtSavedParamsLib = function () { return savedParamsLib(); };   // §RVT-FILM-V2 F3: the Viewer's save borrows the bar through this one load site
   function savedParamsLib() { return window.RvtSavedParams ? Promise.resolve() : new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=b7a05ab9'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
   async function viaHelper(f) {
     say('The local instrument is reading the Revit file on this computer…');

@@ -1055,9 +1055,10 @@ async function setupScene(A) {
     // §RVT-FILM-V2 F3 (owner 2026-12-20: "can give progress bar during Save"): the ONE bar of the .rvt reads (rvt_saved_params.js bar), four real steps,
     // each painted BEFORE its blocking work (the export is synchronous: a bar set and not yielded to would never be seen). No percentage is invented: step k of 4.
     var _bar = function() {}, _barN = 0;
-    try { if (!window.RvtSavedParams) await new Promise(function(ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=b7a05ab9'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    try { if (!window.RvtSavedParams) { await A._loadRvtOpen(); if (A._rvtSavedParamsLib) await A._rvtSavedParamsLib(); }   // the bar lives in rvt_saved_params.js; its ONE load site stays rvt_open.js
+      if (!window.RvtSavedParams) throw new Error('rvt_saved_params.js not loaded');
       _bar = function(t, k) { _barN++; window.RvtSavedParams.bar(t === null ? null : 'Saving ' + (handle ? handle.name : name) + ': ' + t + ' · step ' + k + ' of 4', t === null ? false : k / 4);
-        return new Promise(function(r) { requestAnimationFrame(function() { setTimeout(r, 30); }); }); };
+        return new Promise(function(r) { var d = 0, f = function() { if (!d) { d = 1; r(); } }; requestAnimationFrame(function() { setTimeout(f, 30); }); setTimeout(f, 300); }); };   // a paint when the tab can paint; NEVER wait on one (a hidden tab gets no animation frame: the save must not hang on its bar)
     } catch (eBar) { console.warn('§SAVE_BAR unavailable ' + (eBar && eBar.message || eBar)); }
     await _bar('packing the light', 1);
     // §LIGHT_FIELD_DB S5: pack + gzip the light field first (async, ~1-2 s on Hospital); _exportBuildingDb writes it synchronously
@@ -1682,7 +1683,7 @@ async function setupScene(A) {
   A._loadRvtOpen = function() {
     if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
     A._rvtOpenLoaded = new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=a93c6dab';
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=6ab0d653';
       sc.onload = function() { resolve(true); };
       sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);
