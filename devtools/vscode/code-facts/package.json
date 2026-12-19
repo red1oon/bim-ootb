@@ -66,6 +66,18 @@
       {
         "command": "codeFacts.shipDeploy",
         "title": "Code Facts: Deploy main now (GitHub Pages, with your gh login on this machine)"
+      },
+      {
+        "command": "codeFacts.askSaved",
+        "title": "Code Facts: Ask a saved question (who writes a table, what a file touches \u2026)"
+      },
+      {
+        "command": "codeFacts.whoTouchesTable",
+        "title": "Code Facts: Who touches this table (every reading and writing place)"
+      },
+      {
+        "command": "codeFacts.dictBuild",
+        "title": "Code Facts: Build the Code Dictionary (about 10 seconds)"
       }
     ],
     "configuration": {
@@ -78,8 +90,12 @@
         },
         "bimDevtools.extraLogDirs": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["~/.cache/bim4d"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "~/.cache/bim4d"
+          ],
           "description": "Folders outside the repo whose saved logs are also read for \"values beside the code\" (read-only, sub-folders included). A log counts only if it carries a \u00a7LOG_STAMP line. Empty list = only the checkout's own logs/."
         },
         "bimDevtools.costBaseRef": {
@@ -89,8 +105,14 @@
         },
         "bimDevtools.heapPages": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["viewer/viewer.html", "erp/idempiere.html", "modeller/modeller.html"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "viewer/viewer.html",
+            "erp/idempiere.html",
+            "modeller/modeller.html"
+          ],
           "description": "The pages \"Memory of the three pages\" boots headless (no building beyond each page's own default sample) and compares against the cost base ref."
         },
         "bimDevtools.liveSite": {

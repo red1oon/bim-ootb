@@ -626,8 +626,76 @@ function activate(context) {
     }
   }));
 
+  // ── PART G, G7 (W-CODEFACTS-DICT): the Code Dictionary where the code is read. On a table name inside SQL: a hover (who writes it, who reads it) and
+  //    Find All References (every reading and writing place). Commands: ask a saved question, who touches this table, build the dictionary. The dictionary is the SAME
+  //    generated file the terminal asks (`code-facts dict` / `q`), read through the same Query class and the same saved questions: lib/code_dict.js. Read-only.
+  const codeDict = require('./lib/code_dict');
+  let dictState = null, dictLoading = null, dictRoot = null;
+  function dictLoad(force) {
+    const sourceRoot = findSourceRoot(context);
+    if (!sourceRoot) return Promise.resolve(null);
+    if (dictLoading && !force && dictRoot === sourceRoot) return dictLoading;
+    dictRoot = sourceRoot;
+    dictLoading = codeDict.open(sourceRoot).then(st => { if (dictState && dictState.ok && dictState.close) { try { dictState.close(); } catch (e) { /* already closed */ } } dictState = st; return st; }, e => { dictState = { ok: false, file: codeDict.dictFile(), why: String(e && e.message) }; return dictState; });
+    return dictLoading;
+  }
+  dictLoad(false);
+  const dictTableAt = (document, position) => (dictState && dictState.ok ? codeDict.tableAt(dictState, document.lineAt(position.line).text, position.character) : null);
+  context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
+    provideHover(document, position) { const t = dictTableAt(document, position); return t ? new vscode.Hover(new vscode.MarkdownString(codeDict.hover(dictState, t, link))) : null; }
+  }));
+  context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
+    provideReferences(document, position) { const t = dictTableAt(document, position); if (!t) return null;
+      return codeDict.references(dictState, t.Name).map(x => new vscode.Location(vscode.Uri.file(x.abs), new vscode.Position(x.line - 1, x.column))); }
+  }));
+  // rows that name a file and a line become a pick list (Enter opens the place); anything else is printed in the Code Facts output
+  async function dictShow(title, rows, value) {
+    if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
+    out.appendLine(title + ': ' + rows.length + ' row(s)');
+    if (!rows.length || rows[0].File == null || rows[0].Line == null) { rows.forEach(r => out.appendLine('  ' + Object.keys(r).map(k => k + '=' + r[k]).join('  '))); out.show(true); return; }
+    const items = rows.map(r => ({ label: r.File + ':' + r.Line, description: Object.keys(r).filter(k => k !== 'File' && k !== 'Line').map(k => String(r[k])).join(' · '), row: r }));
+    const pick = await vscode.window.showQuickPick(items, { title: title + ' · ' + rows.length + ' place(s)', placeHolder: 'Enter opens the place', matchOnDescription: true });
+    if (pick) { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(dictState.root, pick.row.File))); const ed = await vscode.window.showTextDocument(doc);
+      if (ed && vscode.Selection) { const p = new vscode.Position(pick.row.Line - 1, 0); ed.selection = new vscode.Selection(p, p); if (ed.revealRange) ed.revealRange(new vscode.Range(p, p), vscode.TextEditorRevealType ? vscode.TextEditorRevealType.InCenter : undefined); } }
+  }
+  const dictReady = async () => { const st = await dictLoad(false); if (!st) return null; if (!st.ok) { vscode.window.showWarningMessage('Code Facts: ' + codeDict.missingText(st)); return null; } return st; };
+  const wordUnderCursor = () => { const ed = vscode.window.activeTextEditor; if (!ed || !ed.document) return ''; const t = dictTableAt(ed.document, ed.selection.active); return t ? t.Name : ''; };
+  // askSaved(name?, args?, show?) -> { ok, rows | value } ; with no name it asks (a pick list of the saved questions, then one box per argument)
+  async function askSaved(name, args, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const S = require(path.join(st.root, 'devtools', 'code-facts', 'saved.js')); let list; try { list = S.list(); } catch (e) { vscode.window.showWarningMessage('Code Facts: ' + e.message); return { ok: false, why: e.message }; }
+    if (!name) { const p = await vscode.window.showQuickPick(list.map(q => ({ label: '@' + q.name, description: q.what, q })), { title: 'Code Facts: ask a saved question', placeHolder: 'the same list as: code-facts q @' }); if (!p) return { ok: false, why: 'cancelled' }; name = p.q.name; }
+    const q = list.find(x => x.name === name); if (!q) return { ok: false, why: 'no saved question "@' + name + '"' };
+    args = (args || []).slice();
+    for (let i = args.length; i < S.arity(q); i++) { const v = await vscode.window.showInputBox({ title: '@' + q.name + ': ' + q.what, prompt: 'argument ' + (i + 1) + ' (e.g. ' + String(q.example || '').split(/\s+/)[i + 1] + ')', value: i === 0 ? wordUnderCursor() : '' }); if (v == null) return { ok: false, why: 'cancelled' }; args.push(v); }
+    const r = codeDict.ask(st, name, args);
+    if (!r.ok) { vscode.window.showWarningMessage('Code Facts: ' + r.why); return r; }
+    if (show !== false) await dictShow('@' + name + (args.length ? ' ' + args.join(' ') : ''), r.rows, r.value);
+    return r;
+  }
+  async function whoTouchesTable(table, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    table = table || wordUnderCursor() || await vscode.window.showInputBox({ title: 'Code Facts: who touches this table', prompt: 'a table name (e.g. element_transforms)' });
+    if (!table) return { ok: false, why: 'cancelled' };
+    if (!st.tables.has(String(table).toLowerCase())) { vscode.window.showWarningMessage('Code Facts: "' + table + '" is not a table of the Code Dictionary'); return { ok: false, why: 'not a table' }; }
+    const rows = codeDict.access(st, table); if (show !== false) await dictShow('who touches ' + table, rows); return { ok: true, rows };
+  }
+  // the build is the terminal's own (scripts/gen_code_dict.js), as a child process; then the add-on reads the new file
+  function dictBuild() {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) return Promise.resolve({ ok: false });
+    out.appendLine('Code Dictionary: building (node scripts/gen_code_dict.js) …'); out.show(true);
+    return new Promise(res => { const ch = cp.spawn(process.execPath, [path.join(sourceRoot, 'scripts', 'gen_code_dict.js')], { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let buf = '';
+      ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { buf += d; });
+      ch.on('close', code => { buf.split('\n').filter(l => /^§CODE_DICT( app=|_OUT)/.test(l)).forEach(l => out.appendLine('  ' + l.slice(0, 300))); dictLoad(true).then(st => { out.appendLine('Code Dictionary: ' + (code === 0 && st && st.ok ? 'built · ' + st.tables.size + ' tables' : 'NOT built (exit ' + code + ')')); res({ ok: code === 0 && !!(st && st.ok), tables: st && st.ok ? st.tables.size : 0 }); }); });
+      ch.on('error', e => { out.appendLine('Code Dictionary: could not start node: ' + e.message); res({ ok: false }); }); });
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
+
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
+    askSaved, whoTouchesTable, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

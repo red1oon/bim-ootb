@@ -32,7 +32,7 @@ const committedFile = api.indexFile();
 const isJs = r => r.sel && r.sel.language === 'javascript';
 const nDef = reg.definition.filter(isJs).length, nHover = reg.hover.filter(isJs).length;
 check('activate() registered 2 definition providers for javascript (n=' + nDef + '; APP field + F-19 catalog, §F.28)', nDef === 2 && reg.definition.length === 2);
-check('activate() registered 3 hover providers for javascript (n=' + nHover + '; APP field + F-19 catalog + §TAG, §F.28)', nHover === 3 && reg.hover.length === 3);
+check('activate() registered 4 hover providers for javascript (n=' + nHover + '; APP field + F-19 catalog + §TAG, §F.28 + the Code Dictionary table hover, PART G G7)', nHover === 4 && reg.hover.length === 4);
 
 // Call the providers the way VS Code does. The sample lines are assembled from pieces so this file adds no
 // field to the real index (scripts/gen_app_surface.js reads string literals too).
@@ -94,8 +94,8 @@ check('made-up ' + SEC + 'TAG → hover says "no spec found" (never silent)', h5
   const flagged = reg.diags['code-facts-bump'].m.has(some) && reg.diags['code-facts-bump'].m.get(some).length === 1;
   check('on save the warning is set exactly when the lib\'s rule says so (flagged=' + flagged + ')', flagged === !!Sh.needsBump(ROOT, 'viewer/scene.js', 'origin/main'));
 }
-check('1 reference provider registered for javascript (Find All References)', (reg.refs || []).length === 1 && reg.refs[0].sel.language === 'javascript');
-check('commands registered: ' + reg.commands.join(', '), reg.commands.length === 12 && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine') && reg.saves === 5 /* +1 F-19 catalog warnings, §F.28; +1 core-purity warnings, §F.35 */);
+check('2 reference providers registered for javascript (Find All References: a shared-object field, §F.19; a Code Dictionary table, PART G G7)', (reg.refs || []).length === 2 && reg.refs.every(r => r.sel.language === 'javascript'));
+check('commands registered: ' + reg.commands.join(', '), reg.commands.length === 15 && ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'].every(c => reg.commands.includes(c)) /* PART G G7 */ && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine') && reg.saves === 5 /* +1 F-19 catalog warnings, §F.28; +1 core-purity warnings, §F.35 */);
 // Run and ship (§F.12c): the side-bar list and the Check step, through the registered wiring, on this real checkout
 {
   const items = reg.tree ? reg.tree.p.getChildren().map(s => reg.tree.p.getTreeItem(s)) : [];
