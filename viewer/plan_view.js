@@ -165,9 +165,15 @@
     return idbOpen().then(function (d) { if (!d) throw new Error('the plan could not be handed over (no browser storage)'); return new Promise(function (res, rej) {
       var tx = d.transaction('plans', 'readwrite'); tx.objectStore('plans').put(payload, id); tx.oncomplete = function () { res('indexedDB'); }; tx.onerror = function () { rej(tx.error); }; }); });
   }
+  // the viewer's ONE schedule writer is a lazy module (tm_gantt_edit.js loads it the same way): fetched on the first plan, never at page load
+  var LAZY = ['foreign_schedule.js?v=62197556'];
+  function needWriter() {
+    if (global.ForeignSchedule) return Promise.resolve();
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = LAZY[0]; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('foreign_schedule.js did not load')); }; document.head.appendChild(s); });
+  }
   function boot(id, SQL, els) {
     els = els || {}; var info = els.info || document.getElementById('info'), root = els.root || document.getElementById('charts');
-    return load(id).then(function (hit) {
+    return needWriter().then(function () { return load(id); }).then(function (hit) {
       if (!hit || !hit.payload || !hit.payload.schedule) { log('§PLAN_VIEW none reason=plan_not_found id=' + id); if (info) info.textContent = 'This plan is not on this device. Open it again from the ERP (Master Schedule 4D/5D).'; return null; }
       var db = new SQL.Database(); global.ForeignSchedule.adoptIntoDb(db, hit.payload.schedule);
       var model = build(db); if (!model) { if (info) info.textContent = 'The plan holds no dated task.'; return null; }

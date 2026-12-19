@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v2045", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v2046", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review; 2026-12-15 (§RVT-OPEN-VIEWER, bim-compiler MODELLER_MASTER.md): + viewer/rvt_open.js -> viewer/main.js (reads APP at load; lazy, fetched only from the Open door after boot) and viewer/rvt_worker.js -> viewer/lib/rvt-0.29.0/rvt.js (module import inside a Worker, no page order); 2026-12-18 (§ROOM-OUTLINE, prompts/IMPORT_KEEPS_IFCSPACE.md): + viewer/import_worker.js -> common/room_outline.js (importScripts at the worker's top beside georef_frame.js, inside a Worker, no page order; the page loads room_outline.js as a boot tag, read only at DB load and by lazy modules)","on":"2026-12-18","tool":"e0d7d30a2ffae777297a16d327601c515bf64964b5616f9a620f8648c6e612f3"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -393,7 +393,7 @@
  },
  "inline": {
   "index.html#inline1": {"deps":[],"uses":["common/about_diy.js","common/pill_builder.js","common/whole_history.js","import_own.js","viewer/db_resolve.js","viewer/locale_loader.js"],"notDeps":[]},
-  "viewer/boq_charts.html#inline0": {"deps":["viewer/rates.js"],"uses":["viewer/analysis_sidecar.js","viewer/db_resolve.js","viewer/earthworks_volume.js","viewer/export_5d.js","viewer/locale_loader.js","viewer/main.js","viewer/provisional_totals.js","viewer/schedule_author.js","viewer/schedule_read_4d.js"],"notDeps":[]},
+  "viewer/boq_charts.html#inline0": {"deps":["viewer/rates.js"],"uses":["viewer/analysis_sidecar.js","viewer/db_resolve.js","viewer/earthworks_volume.js","viewer/export_5d.js","viewer/locale_loader.js","viewer/main.js","viewer/plan_view.js","viewer/provisional_totals.js","viewer/schedule_author.js","viewer/schedule_read_4d.js"],"notDeps":[]},
   "viewer/clash_report.html#inline0": {"deps":["viewer/locale_loader.js"],"uses":["viewer/db_resolve.js"],"notDeps":[]},
   "viewer/mep_report.html#inline0": {"deps":[],"uses":["viewer/analysis_sidecar.js","viewer/locale_loader.js","viewer/provisional_totals.js","viewer/rates.js"],"notDeps":[]},
   "viewer/model_check_report.html#inline0": {"deps":["viewer/earthworks_volume.js","viewer/road_check.js"],"uses":[],"notDeps":[]},
@@ -439,7 +439,6 @@
    {"kind":"tag","as":"analysis_sidecar.js"},
    {"kind":"tag","as":"schedule_author.js"},
    {"kind":"tag","as":"schedule_read_4d.js"},
-   {"kind":"tag","as":"foreign_schedule.js"},
    {"kind":"tag","as":"plan_view.js"},
    {"kind":"tag","as":"export_5d.js"},
    {"kind":"tag","as":"export_4d.js"},
@@ -593,6 +592,9 @@
   ],
   "viewer/nf_tree_lens.js": [
    {"kind":"lazy","as":"lib/room_walker.js"}
+  ],
+  "viewer/plan_view.js": [
+   {"kind":"lazy","as":"foreign_schedule.js"}
   ],
   "viewer/road_report.js": [
    {"kind":"lazy","as":"std_values.json"},
