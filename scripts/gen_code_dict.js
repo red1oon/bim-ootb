@@ -1,0 +1,351 @@
+#!/usr/bin/env node
+// scripts/gen_code_dict.js — the Code Dictionary generator, slice G0 (table read / write map).
+// Spec: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G (G0). Issue: bim-ootb #4147.
+// Dev-side only: named by no page, loader or sw.js; writes one generated file (code_facts.db), never committed.
+//
+// What it does: parses every JS file of an app (espree), takes each string / template / '+' chain that is a SQL
+// statement, names its tables and mode with a small tokenizer, then lets SQLite itself answer the same question
+// (EXPLAIN on a reference schema: OpenRead / OpenWrite root pages). Certainty per access row:
+//   EXACT   = SQLite prepared the statement and agrees with the tokenizer
+//   DYNAMIC = the table name is built at run time (kept with its file:line, never guessed)
+//   PARTIAL = as EXACT, but a run-time fragment (${…} that is not a value) was left out to prepare it: it may add tables
+//   UNKNOWN = tokenizer only: SQLite could not prepare it (table not in the reference schema, or a run-time fragment)
+//   DIFF    = both answered and they differ (listed in the log; the witness fails on these)
+'use strict';
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const paths = require('../witness_kit/paths.js');
+
+const MARK = '\u0001';                       // stands for a run-time part (${…} or a non-literal '+' operand)
+const KW = new Set(('select from where join inner left right full outer cross natural on using as and or not null is in like glob between ' +
+  'group by order having limit offset union all except intersect values set into insert update delete create table index view trigger ' +
+  'if exists temp temporary virtual unique primary key default check references case when then else end distinct with recursive ' +
+  'replace abort fail ignore rollback indexed returning window over partition asc desc collate').split(' '));
+
+const START = new RegExp('^\\s*(?:' + [
+  'SELECT\\b', 'INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO\\b', 'REPLACE\\s+INTO\\b', 'UPDATE\\s+(?:OR\\s+\\w+\\s+)?\\S+\\s+SET\\b', 'DELETE\\s+FROM\\b',
+  'CREATE\\s+(?:TEMP(?:ORARY)?\\s+)?(?:UNIQUE\\s+)?(?:VIRTUAL\\s+)?(?:TABLE|INDEX|VIEW|TRIGGER)\\b', 'DROP\\s+(?:TABLE|INDEX|VIEW|TRIGGER)\\b',
+  'ALTER\\s+TABLE\\b', 'WITH\\s+(?:RECURSIVE\\s+)?\\w+(?:\\s*\\([^)]*\\))?\\s+AS\\s*\\('
+].join('|') + ')', 'i');
+const CONTROL = /^\s*(?:PRAGMA|BEGIN|COMMIT|ROLLBACK|VACUUM|SAVEPOINT|RELEASE|ATTACH|DETACH|ANALYZE|REINDEX)\b/;   // upper case only: prose says "Begin"
+
+// ── SQL text helpers ──────────────────────────────────────────────────────────────────────────────────────────────
+/** Blank out '…' strings and comments so a table name inside a value is never read as a table. Length is kept. */
+function scrub(sql) {
+  let out = '', i = 0;
+  while (i < sql.length) {
+    const c = sql[i], d = sql[i + 1];
+    if (c === "'") { let j = i + 1; while (j < sql.length) { if (sql[j] === "'" && sql[j + 1] === "'") j += 2; else if (sql[j] === "'") break; else j++; }
+      out += "'" + ' '.repeat(Math.max(0, j - i - 1)) + (j < sql.length ? "'" : ''); i = j + 1; continue; }
+    if (c === '-' && d === '-') { let j = sql.indexOf('\n', i); if (j < 0) j = sql.length; out += ' '.repeat(j - i); i = j; continue; }
+    if (c === '/' && d === '*') { let j = sql.indexOf('*/', i + 2); j = j < 0 ? sql.length : j + 2; out += ' '.repeat(j - i); i = j; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+/** Split a literal holding several statements on top-level ';'. */
+function splitStatements(sql) {
+  const s = scrub(sql), parts = []; let from = 0, depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '(') depth++; else if (s[i] === ')') depth--;
+    else if (s[i] === ';' && depth <= 0) { parts.push(sql.slice(from, i)); from = i + 1; }
+  }
+  parts.push(sql.slice(from));
+  // a trigger body holds ';' inside BEGIN … END: glue such pieces back
+  const out = [];
+  for (const p of parts) {
+    if (out.length && /^\s*CREATE\s+(?:TEMP\w*\s+)?TRIGGER\b/i.test(out[out.length - 1]) && !/\bEND\s*$/i.test(scrub(out[out.length - 1]))) out[out.length - 1] += ';' + p;
+    else out.push(p);
+  }
+  return out.filter(p => p.trim());
+}
+const IDENT = '(?:"[^"]+"|`[^`]+`|\\[[^\\]]+\\]|[A-Za-z_' + MARK + '][\\w$' + MARK + ']*)';
+const QNAME = IDENT + '(?:\\s*\\.\\s*' + IDENT + ')?';
+function bare(q) { const last = q.split('.').pop().trim(); return last.replace(/^["`\[]|["`\]]$/g, ''); }
+
+/**
+ * The tokenizer's answer for ONE statement.
+ * @returns {{kind:string, acc:{table:string,mode:'R'|'W'|'DDL',dynamic:boolean}[]}}
+ */
+function tokenize(stmt) {
+  const s = scrub(stmt), acc = [], seen = new Set();
+  const add = (q, mode) => {
+    const t = bare(q); if (!t) return;
+    const dynamic = t.includes(MARK), name = dynamic ? t.split(MARK).join('${}') : t.toLowerCase();
+    const k = mode + '|' + name; if (seen.has(k)) return; seen.add(k); acc.push({ table: name, mode, dynamic });
+  };
+  const ctes = new Set(); let m;
+  const cteRe = new RegExp('(?:\\bWITH\\s+(?:RECURSIVE\\s+)?|,\\s*)(' + IDENT + ')\\s*(?:\\([^)]*\\)\\s*)?AS\\s*(?:NOT\\s+MATERIALIZED\\s*|MATERIALIZED\\s*)?\\(', 'gi');
+  if (/^\s*WITH\b/i.test(s)) while ((m = cteRe.exec(s))) ctes.add(bare(m[1]).toLowerCase());
+
+  let kind = (s.match(/^\s*(\w+)/) || [, '?'])[1].toUpperCase(), body = s;
+  const head = (re, mode) => { const r = s.match(re); if (r) { add(r[1], mode); return true; } return false; };
+  if (kind === 'CREATE' || kind === 'DROP' || kind === 'ALTER') {
+    if (head(new RegExp('^\\s*CREATE\\s+(?:TEMP\\w*\\s+)?(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?' + QNAME + '\\s+ON\\s+(' + QNAME + ')', 'i'), 'DDL')) body = '';
+    else if (/^\s*CREATE\s+(?:TEMP\w*\s+)?TRIGGER\b/i.test(s)) { head(new RegExp('\\bON\\s+(' + QNAME + ')', 'i'), 'DDL'); body = ''; }   // body not walked: honest limit
+    else if (head(new RegExp('^\\s*CREATE\\s+(?:TEMP\\w*\\s+)?(?:VIRTUAL\\s+)?(?:TABLE|VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(' + QNAME + ')', 'i'), 'DDL')) {
+      const as = s.search(/\bAS\s+(?:SELECT|WITH)\b/i); body = as >= 0 ? s.slice(as) : '';
+    } else if (head(new RegExp('^\\s*DROP\\s+(?:TABLE|VIEW)\\s+(?:IF\\s+EXISTS\\s+)?(' + QNAME + ')', 'i'), 'DDL')) body = '';
+    else if (head(new RegExp('^\\s*ALTER\\s+TABLE\\s+(' + QNAME + ')', 'i'), 'DDL')) body = '';
+    else body = '';                                                    // DROP INDEX / TRIGGER: names no table
+    kind = 'DDL';
+  } else {
+    const w = s.match(new RegExp('\\b(?:INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO|REPLACE\\s+INTO)\\s+(' + QNAME + ')', 'i'))
+      || s.match(new RegExp('\\bUPDATE\\s+(?:OR\\s+\\w+\\s+)?(' + QNAME + ')\\s+SET\\b', 'i'))
+      || s.match(new RegExp('\\bDELETE\\s+FROM\\s+(' + QNAME + ')', 'i'));
+    if (w) { add(w[1], 'W'); kind = /DELETE/i.test(w[0]) ? 'DELETE' : /UPDATE/i.test(w[0]) ? 'UPDATE' : 'INSERT'; body = s.replace(w[0], ' '.repeat(w[0].length)); }
+    else kind = 'SELECT';
+  }
+  // readers: FROM a [alias] (, b [alias])*  and  JOIN c
+  const fromRe = new RegExp('\\b(FROM|JOIN)\\s+(' + QNAME + ')(\\s*\\()?', 'gi');
+  while ((m = fromRe.exec(body))) {
+    if (m[3]) continue;                                                // table-valued function: json_each(…), pragma_table_info(…)
+    const first = bare(m[2]).toLowerCase();
+    if (!ctes.has(first) && !KW.has(first)) add(m[2], 'R');
+    if (m[1].toUpperCase() !== 'FROM') continue;
+    let rest = body.slice(fromRe.lastIndex), r;                        // comma list
+    const more = new RegExp('^\\s*(?:(?:AS\\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|CROSS|NATURAL|ON|GROUP|ORDER|LIMIT|UNION|EXCEPT|INTERSECT|USING|INDEXED|NOT|SET|RETURNING|WINDOW|HAVING|FULL|OUTER)\\b)' + IDENT + ')?\\s*,\\s*(' + QNAME + ')(\\s*\\()?', 'i');
+    while ((r = rest.match(more))) { if (!r[2]) { const n = bare(r[1]).toLowerCase(); if (!ctes.has(n) && !KW.has(n)) add(r[1], 'R'); } rest = rest.slice(r[0].length); }
+  }
+  return { kind, acc };
+}
+
+// ── SQLite's own answer ───────────────────────────────────────────────────────────────────────────────────────────
+function rootMap(db) {
+  const map = new Map(), kinds = new Map();
+  for (const sch of ['main.sqlite_master', 'temp.sqlite_master']) {
+    let r; try { r = db.exec('SELECT type, name, tbl_name, rootpage FROM ' + sch); } catch (e) { continue; }
+    const dbi = sch.startsWith('temp') ? 1 : 0;
+    if (r[0]) for (const [type, name, tbl, root] of r[0].values) {
+      kinds.set(String(name).toLowerCase(), type);
+      if (root) map.set(dbi + ':' + root, String(tbl).toLowerCase());
+    }
+    map.set(dbi + ':1', 'sqlite_master');
+  }
+  return { map, kinds };
+}
+/** @returns {{ok:true,R:Set<string>,W:Set<string>,vtab:boolean}|{ok:false,reason:string,detail:string}} */
+function askSqlite(db, roots, stmt, fill) {
+  const sql = stmt.split(MARK).join(fill == null ? '?' : fill);
+  let r;
+  try { r = db.exec('EXPLAIN ' + sql); }
+  catch (e) {
+    const msg = String(e && e.message || e);
+    if (/already exists|duplicate column name/.test(msg)) return { ok: true, R: new Set(), W: new Set(), vtab: false };   // a CREATE of a table the schema holds: it parsed
+    const reason = /no such table/.test(msg) ? 'no_table' : /no such column|has no column/.test(msg) ? 'no_column' : /no such module/.test(msg) ? 'no_module'
+      : /syntax error|incomplete input|unrecognized token/.test(msg) ? 'syntax' : /ambiguous column/.test(msg) ? 'ambiguous_column' : /values for \d+ columns|columns but \d+ values/.test(msg) ? 'column_count' : 'other';
+    return { ok: false, reason, detail: msg.slice(0, 160) };
+  }
+  const R = new Set(), W = new Set(); let vtab = false;
+  if (r[0]) for (const row of r[0].values) {
+    const op = row[1];
+    if (op === 'OpenRead' || op === 'OpenWrite') { const t = roots.map.get(row[4] + ':' + row[3]); if (t) (op === 'OpenRead' ? R : W).add(t); else (op === 'OpenRead' ? R : W).add('?root' + row[3]); }
+    else if (op === 'Clear') { const t = roots.map.get(row[3] + ':' + row[2]); if (t) W.add(t); }   // DELETE with no WHERE: the table is cleared, not opened
+    else if (op === 'VOpen' || op === 'VUpdate') vtab = true;
+  }
+  W.delete('sqlite_sequence'); R.delete('sqlite_sequence');             // SQLite's own AUTOINCREMENT bookkeeping, not the code's table
+  return { ok: true, R, W, vtab };
+}
+
+// ── JS side: find the SQL units and their enclosing function ──────────────────────────────────────────────────────
+function listFiles(root, app) {
+  let files;
+  try { files = cp.execFileSync('git', ['-C', root, 'ls-files', app], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); }
+  catch (e) { files = null; }
+  if (!files || !files.length) {                                       // not a git tree (a witness's planted copy): walk the folder
+    files = []; const walk = d => { for (const n of fs.readdirSync(path.join(root, d))) { const rel = d + '/' + n, st = fs.statSync(path.join(root, rel)); if (st.isDirectory()) walk(rel); else files.push(rel); } };
+    if (fs.existsSync(path.join(root, app))) walk(app);
+  }
+  return files.filter(f => /\.(?:js|mjs)$/.test(f) && !/(?:^|\/)(?:tests|lib|node_modules|locales)\//.test(f)).sort();
+}
+function fnName(node, parent) {
+  if (node.id && node.id.name) return node.id.name;
+  if (!parent) return null;
+  const txt = n => !n ? null : n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' ? (txt(n.object) + '.' + (n.computed ? '[]' : txt(n.property))) : n.type === 'ThisExpression' ? 'this' : n.type === 'Literal' ? String(n.value) : null;
+  if (parent.type === 'VariableDeclarator') return txt(parent.id);
+  if (parent.type === 'AssignmentExpression') return txt(parent.left);
+  if (parent.type === 'Property' || parent.type === 'MethodDefinition' || parent.type === 'PropertyDefinition') return txt(parent.key);
+  return null;
+}
+/** One file → { functions:[{name,line}], units:[{text,line,fn,fnLine,call}], parseError } */
+function scanFile(espree, src) {
+  let ast;
+  const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
+  try { ast = espree.parse(src, opt('script')); } catch (e1) { try { ast = espree.parse(src, opt('module')); } catch (e2) { return { functions: [], units: [], parseError: String(e2.message).slice(0, 120) }; } }
+  const functions = [], units = [], eaten = new Set();
+  const leafText = n => n.type === 'Literal' ? (typeof n.value === 'string' ? n.value : MARK)
+    : n.type === 'TemplateLiteral' ? n.quasis.map(q => q.value.cooked == null ? q.value.raw : q.value.cooked).join(MARK) : MARK;
+  const flat = n => (n.type === 'BinaryExpression' && n.operator === '+') ? flat(n.left).concat(flat(n.right)) : [n];
+  const callee = n => !n ? '' : n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' ? callee(n.object) + '.' + (n.property.name || '[]') : n.type === 'ThisExpression' ? 'this' : '';
+  (function walk(node, parent, fn, call) {
+    if (!node || typeof node.type !== 'string') return;
+    if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type)) {
+      const name = fnName(node, parent);
+      if (name) { fn = { name, line: node.loc.start.line }; functions.push(fn); }
+    }
+    if (node.type === 'CallExpression') call = callee(node.callee);
+    let text = null;
+    if (!eaten.has(node)) {
+      if (node.type === 'BinaryExpression' && node.operator === '+' && !(parent && parent.type === 'BinaryExpression' && parent.operator === '+')) {
+        const leaves = flat(node);
+        if (leaves[0].type === 'Literal' && typeof leaves[0].value === 'string' || leaves[0].type === 'TemplateLiteral') { text = leaves.map(leafText).join(''); if (START.test(text) || CONTROL.test(text)) leaves.forEach(l => eaten.add(l)); else text = null; }
+      } else if ((node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateLiteral') text = leafText(node);
+    }
+    if (text != null && (START.test(text) || CONTROL.test(text))) units.push({ text, line: node.loc.start.line, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, call: call || '' });
+    for (const k of Object.keys(node)) {
+      if (k === 'loc' || k === 'range' || k === 'parent') continue;
+      const v = node[k];
+      if (Array.isArray(v)) v.forEach(c => c && typeof c.type === 'string' && walk(c, node, fn, call));
+      else if (v && typeof v.type === 'string') walk(v, node, fn, call);
+    }
+  })(ast, null, null, '');
+  return { functions, units, parseError: null };
+}
+
+// ── the generator ─────────────────────────────────────────────────────────────────────────────────────────────────
+function defaultRefs(root) {
+  const out = [], seen = new Set();
+  for (const dir of [path.join(root, 'buildings'), paths.home('bim-ootb', 'buildings')]) {   // a worktree holds few building DBs (most are gitignored): the shared checkout's are read too
+    if (fs.existsSync(dir)) for (const n of fs.readdirSync(dir).sort()) {
+      if (!/\.db$/.test(n) || seen.has(n)) continue; const p = path.join(dir, n), sz = fs.statSync(p).size;
+      if (sz > 100e3 && sz < 40e6) { out.push(p); seen.add(n); }
+    }
+  }
+  for (const p of [path.join(root, 'erp', 'ad_seed.db'), paths.home('bim-ootb', 'erp', 'ad_seed.db')]) if (fs.existsSync(p) && fs.statSync(p).size > 100e3) { out.push(p); break; }
+  return out;
+}
+
+/**
+ * Build the dictionary rows for one app.
+ * @param {{root:string, app:string, refs?:string[], log?:(l:string)=>void}} o
+ * @returns {Promise<object>} { modules, tables, functions, access, units, stats, refs }
+ */
+async function build(o) {
+  const root = path.resolve(o.root), app = o.app, log = o.log || (() => {});
+  const espree = require(paths.nodeModule('espree'));
+  const SQL = await require(paths.nodeModule('sql.js'))();
+  const refs = o.refs || defaultRefs(root);
+  // Reference schemas. [0] = the union of every reference DB (first definition of a table wins). Real DBs differ in their columns
+  // (an older building lacks a newer column), so each building DB is also kept as its own schema, with the ERP seed beside it.
+  // A statement is judged on the first schema that prepares it.
+  const tableSrc = new Map(), schemaOf = f => { const d = new SQL.Database(fs.readFileSync(f)); const r = d.exec("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 ELSE 2 END"); d.close(); return r[0] ? r[0].values : []; };
+  const perFile = refs.map(f => ({ f, rows: schemaOf(f) }));
+  const load = (db, rows, src) => { let n = 0; for (const [type, name, sql] of rows) { try { db.exec(sql); n++; if (src && (type === 'table' || type === 'view')) tableSrc.set(String(name).toLowerCase(), src); } catch (e) { /* already there, or a module sql.js lacks */ } } return n; };
+  const ref = new SQL.Database(), schemas = [{ name: 'union', db: ref }];
+  for (const { f, rows } of perFile) log(`§CODE_DICT_REF file=${path.basename(f)} objects=${rows.length} added_to_union=${load(ref, rows, 'db:' + path.basename(f))}`);
+  const erpRows = perFile.filter(x => /ad_seed\.db$/.test(x.f)).flatMap(x => x.rows);
+  for (const { f, rows } of perFile) if (!/ad_seed\.db$/.test(f)) { const d = new SQL.Database(); load(d, rows); load(d, erpRows); schemas.push({ name: path.basename(f), db: d }); }
+  let manifest = {}; try { manifest = JSON.parse(fs.readFileSync(path.join(root, app, 'modules.json'), 'utf8')).modules || {}; } catch (e) { /* an app with no manifest yet */ }
+  const files = listFiles(root, app), scanned = [], parseErrors = [];
+  for (const f of files) { const s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8')); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
+  // 2. the code's own static DDL joins every reference schema (a table or column the app creates itself is real too)
+  for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) for (const st of splitStatements(u.text)) if (/^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)) {
+    const t = tokenize(st).acc.find(a => a.mode === 'DDL');
+    schemas.forEach((sc, i) => { try { sc.db.exec(st); if (i === 0 && t && /^\s*CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)/i.test(st) && !tableSrc.has(t.table)) tableSrc.set(t.table, 'code:' + s.file + ':' + u.line); } catch (e) { /* exists already or unsupported module */ } });
+  }
+  for (const sc of schemas) sc.roots = rootMap(sc.db);
+  const roots = schemas[0].roots;
+  /** First schema that prepares the statement; '?' for a run-time part first, then nothing, then 1 (a fragment, not a value). */
+  const ask = st => {
+    const fills = st.includes(MARK) ? ['?', '', '1'] : ['?']; let firstErr = null;
+    for (const fill of fills) for (const sc of schemas) { const r = askSqlite(sc.db, sc.roots, st, fill); if (r.ok) return Object.assign(r, { fill, schema: sc.name, kinds: sc.roots.kinds }); if (!firstErr) firstErr = r; }
+    return firstErr;
+  };
+  const access = [], functions = [], unitRows = [], diffs = [];
+  const stats = { files: files.length, parse_errors: parseErrors.length, literals: 0, statements: 0, control: 0, not_sql: 0, static: 0, exact: 0, partial: 0, diff: 0, dynamic: 0, unknown: 0, unknown_by: {} };
+  for (const s of scanned) {
+    for (const fn of s.functions) functions.push({ file: s.file, name: fn.name, line: fn.line });
+    for (const u of s.units) {
+      if (CONTROL.test(u.text) && !START.test(u.text)) { stats.control++; continue; }
+      const stmts = splitStatements(u.text), rowsOfUnit = [];
+      for (const st of stmts) {
+        if (CONTROL.test(st) && !START.test(st)) continue;
+        if (!START.test(st)) continue;
+        const tk = tokenize(st), hasMark = st.includes(MARK), dynTable = tk.acc.some(a => a.dynamic);
+        const sq = dynTable ? { ok: false, reason: 'dynamic_table', detail: '' } : ask(st);
+        // prose that only looks like SQL ("Select a wall from the list"): static text, SQLite calls it a syntax error, and it names no known table
+        if (!sq.ok && sq.reason === 'syntax' && !hasMark && !tk.acc.some(a => roots.kinds.has(a.table))) { rowsOfUnit.push(null); continue; }
+        let certainty, why = '', detail = '';
+        if (dynTable) certainty = 'DYNAMIC';
+        else if (!sq.ok) { certainty = 'UNKNOWN'; why = sq.reason; detail = sq.detail; }
+        else if (tk.kind === 'DDL') certainty = sq.fill === '?' ? 'EXACT' : 'PARTIAL';                // DDL: SQLite prepared it; EXPLAIN names only sqlite_master, so the tokenizer names the table
+        else {
+          const tW = new Set(tk.acc.filter(a => a.mode === 'W').map(a => a.table)), tR = new Set(tk.acc.filter(a => a.mode === 'R').map(a => a.table));
+          // a view is opened by SQLite as its base tables: expand nothing, compare on the names SQLite reports unless the tokenizer named a view
+          const kinds = sq.kinds, views = [...tR].filter(t => kinds.get(t) === 'view');
+          const sR = new Set([...sq.R].filter(t => !sq.W.has(t))), cR = new Set([...tR].filter(t => !tW.has(t) && kinds.get(t) !== 'view'));
+          const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+          const readsOk = views.length || sq.vtab ? [...cR].every(x => sR.has(x)) : same(sR, cR);
+          const writesOk = sq.vtab ? [...sq.W].every(x => tW.has(x)) : same(sq.W, tW);
+          certainty = !(readsOk && writesOk) ? 'DIFF' : sq.fill === '?' ? 'EXACT' : 'PARTIAL';   // PARTIAL: confirmed with a run-time fragment left out; it may add tables
+          if (certainty === 'DIFF') { why = `tokenizer W=[${[...tW]}] R=[${[...cR]}] sqlite W=[${[...sq.W]}] R=[${[...sR]}]`; diffs.push(`${s.file}:${u.line} ${why} :: ${st.replace(/\s+/g, ' ').trim().slice(0, 140)}`); }
+        }
+        rowsOfUnit.push(certainty);
+        stats.statements++;
+        if (certainty === 'EXACT') stats.exact++; else if (certainty === 'PARTIAL') stats.partial++; else if (certainty === 'DIFF') stats.diff++; else if (certainty === 'DYNAMIC') stats.dynamic++;
+        else { stats.unknown++; stats.unknown_by[why] = (stats.unknown_by[why] || 0) + 1; }
+        if (certainty === 'EXACT' || certainty === 'PARTIAL' || certainty === 'DIFF') stats.static++;
+        const sqlText = st.split(MARK).join('${}').replace(/\s+/g, ' ').trim();
+        for (const a of tk.acc) access.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, table: a.table, mode: a.mode, handle: u.call, certainty, why, detail, sql: sqlText });
+        if (!tk.acc.length) access.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, table: '(none)', mode: 'R', handle: u.call, certainty, why, sql: sqlText });
+      }
+      if (rowsOfUnit.length && rowsOfUnit.every(r => r === null)) stats.not_sql++; else if (rowsOfUnit.length) { stats.literals++; unitRows.push({ file: s.file, line: u.line }); }
+    }
+  }
+  const tables = [];
+  const used = new Set(access.filter(a => a.certainty !== 'DYNAMIC' && a.table !== '(none)').map(a => a.table));
+  for (const t of [...used].sort()) {
+    let cols = ''; try { const r = ref.exec(`SELECT group_concat(name, ', ') FROM pragma_table_info('${t.replace(/'/g, "''")}')`); cols = (r[0] && r[0].values[0][0]) || ''; } catch (e) { /* not in the reference schema */ }
+    tables.push({ name: t, source: tableSrc.get(t) || (t === 'sqlite_master' || t === 'sqlite_schema' ? 'sqlite' : 'not in the reference schema'), kind: roots.kinds.get(t) || '', columns: cols });
+  }
+  const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
+  schemas.forEach(sc => sc.db.close());
+  return { app, root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors };
+}
+
+/** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
+async function writeDb(res, outFile) {
+  const SQL = await require(paths.nodeModule('sql.js'))();
+  const db = new SQL.Database();
+  db.exec(`CREATE TABLE CF_Meta (Name TEXT PRIMARY KEY, Value TEXT);
+    CREATE TABLE CF_App (CF_App_ID INTEGER PRIMARY KEY, Name TEXT UNIQUE);
+    CREATE TABLE CF_Module (CF_Module_ID INTEGER PRIMARY KEY, CF_App_ID INTEGER, File TEXT UNIQUE, InManifest TEXT, LoadMode TEXT, Owner TEXT, DepsCount INTEGER);
+    CREATE TABLE CF_Table (CF_Table_ID INTEGER PRIMARY KEY, CF_App_ID INTEGER, TableName TEXT, Source TEXT, Kind TEXT, Columns TEXT);
+    CREATE TABLE CF_Function (CF_Function_ID INTEGER PRIMARY KEY, CF_Module_ID INTEGER, Name TEXT, Line INTEGER);
+    CREATE TABLE CF_TableAccess (CF_TableAccess_ID INTEGER PRIMARY KEY, CF_App_ID INTEGER, CF_Module_ID INTEGER, Module TEXT, FunctionName TEXT, FunctionLine INTEGER,
+      TableName TEXT, Mode TEXT, File TEXT, Line INTEGER, DbHandle TEXT, Certainty TEXT, Why TEXT, SqlText TEXT);
+    CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode);`);
+  db.run('INSERT INTO CF_App VALUES (1, ?)', [res.app]);
+  let head = ''; try { head = cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
+  for (const [k, v] of [['root', res.root], ['head', head], ['generated', new Date().toISOString()], ['stats', JSON.stringify(res.stats)], ['refs', res.refs.map(r => path.basename(r)).join(', ')]]) db.run('INSERT INTO CF_Meta VALUES (?, ?)', [k, v]);
+  const modId = new Map(); let i = 0;
+  db.exec('BEGIN');
+  for (const m of res.modules) { modId.set(m.file, ++i); db.run('INSERT INTO CF_Module VALUES (?, 1, ?, ?, ?, ?, ?)', [i, m.file, m.inManifest, m.load, m.owner, m.deps]); }
+  for (const t of res.tables) db.run('INSERT INTO CF_Table (CF_App_ID, TableName, Source, Kind, Columns) VALUES (1, ?, ?, ?, ?)', [t.name, t.source, t.kind, t.columns]);
+  for (const f of res.functions) db.run('INSERT INTO CF_Function (CF_Module_ID, Name, Line) VALUES (?, ?, ?)', [modId.get(f.file), f.name, f.line]);
+  for (const a of res.access) db.run('INSERT INTO CF_TableAccess (CF_App_ID, CF_Module_ID, Module, FunctionName, FunctionLine, TableName, Mode, File, Line, DbHandle, Certainty, Why, SqlText) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [modId.get(a.file), path.basename(a.file), a.fn, a.fnLine, a.table, a.mode, a.file, a.line, a.handle, a.certainty, a.why, a.sql]);
+  db.exec('COMMIT');
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, Buffer.from(db.export())); db.close();
+}
+
+function statLine(res) {
+  const s = res.stats, tablesN = res.tables.length;
+  return `§CODE_DICT app=${res.app} files=${s.files} parse_errors=${s.parse_errors} literals=${s.literals} statements=${s.statements} static=${s.static} judged_by_sqlite=${s.static} same_as_sqlite=${s.exact + s.partial}/${s.static} (exact=${s.exact} partial=${s.partial})` +
+    ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
+}
+
+module.exports = { build, writeDb, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+
+if (require.main === module) (async () => {
+  const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
+  const app = arg('--app') || 'viewer', root = arg('--root') || paths.ootb();
+  const out = arg('--out') || paths.cache('bim_code_facts', 'code_facts.db');
+  const res = await build({ root, app, log: l => console.log(l) });
+  for (const p of res.parseErrors) console.log('§CODE_DICT_PARSE_ERROR ' + p);
+  for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
+  for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
+  await writeDb(res, out);
+  console.log(statLine(res));
+  console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
+})().catch(e => { console.error(e); process.exit(1); });
