@@ -220,6 +220,7 @@
     if (r.kind === 'insert') return 'new ' + (((o.provenance || {}).device) || ((o.target || {}).class) || 'element') + (r.detail && r.detail.new_element_id ? ' = element ' + r.detail.new_element_id + ' (a copy of element ' + r.detail.template + ')' : ' (a copy of an element like ' + id + ')');   // §RVT-CREATE-INSERT
     return r.kind + ' of element ' + id;
   }
+  async function needDelta() { if (!window.RvtDelta) await loadScript('rvt_delta.js?v=bf29c113'); }   // the ONE lazy site of rvt_delta.js (Save back + the walk filter)
   async function saveBack(ui) {
     ui = ui || {};
     var say = function (t) { if (ui.setStat) ui.setStat(t); }, out = { rows: [], reason: null };
@@ -227,7 +228,7 @@
     if (!(await affirm('modeller-saveback'))) { out.reason = 'affirm_declined'; console.log('§RVT_HANDBACK refused reason=affirm_declined'); say('Cancelled: nothing was written.'); return out; }
     var fin = function (reason, text) { out.reason = reason; console.log('§RVT_HANDBACK refused reason=' + reason); say(text); showRows([], text); return out; };
     if (!source) return fin('no_rvt_source', 'Open a Revit .rvt first: Save back writes into the file you opened.');
-    if (!window.RvtDelta) await loadScript('rvt_delta.js?v=38901bdf');
+    await needDelta();
     var db = await window.OpenBuildingDb.get(), O = window.Bonsai.oplog;
     var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
     // §RVT-PARITY step 2: the control table (modeller/rvt_write_capability.json) decides which ops may be written; this menu only asks it
@@ -268,5 +269,14 @@
     say(head); showRows(out.rows, head);
     return out;
   }
-  return { PARAMS: PARAMS, PSET: PSET, TYPE_PATH: TYPE_PATH, current: current, plan: plan, typesOf: typesOf, typeCurrent: typeCurrent, planType: planType, open: open, set: set, setType: setType, render: render, infoOf: infoOf, saveBack: saveBack, source: function () { return source; } };
+  // §RVT-WALK-UNFINISHED (bim-ootb prompts/RVT_LANE.md, owner decision 15): the walk of a discipline the .rvt-opened model already holds keeps only the placements
+  // whose room holds no element of their kind. The rule itself is RvtDelta.unfinished (one definition with Save back's template rule); this only loads it.
+  async function walkFilter(placements) {
+    if (!source) return null;
+    await needDelta();
+    var db = await window.OpenBuildingDb.get(), rooms = {};   // the room boxes = the walker's own room source (the ONE owner: DiscWalker.spacesOf)
+    ((window.DiscWalker && window.DiscWalker.spacesOf && window.DiscWalker.spacesOf(db)) || []).forEach(function (r) { rooms[r.guid] = [r.x0, r.x1, r.y0, r.y1, r.z0, r.z1]; });
+    return window.RvtDelta.unfinished(db, placements, rooms);
+  }
+  return { walkFilter: walkFilter, PARAMS: PARAMS, PSET: PSET, TYPE_PATH: TYPE_PATH, current: current, plan: plan, typesOf: typesOf, typeCurrent: typeCurrent, planType: planType, open: open, set: set, setType: setType, render: render, infoOf: infoOf, saveBack: saveBack, source: function () { return source; } };
 });

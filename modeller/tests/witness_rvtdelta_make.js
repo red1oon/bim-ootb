@@ -24,6 +24,7 @@
 //   D19 ENGINE-PER-KIND — engine 'rvt-vault' asks the table rvtio for set_param, rvt-vault for move / delete / retype;  RED-D — validate() rejects a retype without value.type_id;
 //   D20 SEED-DELETE — the Modeller's soft Delete (the opened element's seed row undone) = one delete op.
 //   §RVT-CREATE-INSERT (bim-ootb prompts/RVT_LANE.md): D21 WALKED-INSERT — a walked device (_dw + placement) = one insert op with candidate templates;  D22 INSERT-GATED — the table decides;  RED-E — validate() rejects an insert without candidates.
+//   §RVT-WALK-UNFINISHED: D24 UNFINISHED — a walk of a held discipline keeps only placements whose room holds no element of their kind (with its RED).
 //   RED-A       — without element_source_id (the extractor before B6.1) ops = 0, all listed `no_element_id`.  RED-B — a forged GlobalId fails D2's check.
 // Usage: node modeller/tests/witness_rvtdelta_make.js > log 2>&1
 'use strict';
@@ -215,6 +216,19 @@ function stepTags(buf) {   // GlobalId -> Tag straight from the STEP text: an If
     check('D23 TERMINAL+FAMILY', 'a walked generic terminal finds the file\'s *Terminal elements of ITS discipline only; with family names known the device word must be in the family name: SINK → the sink family only, FLOOR_TRAP (no such family) and another discipline are listed',
       iT.length === 1 && iT[0].provenance.op_ids[0] === 900011 && iT[0].candidates.length >= 1 && iT[0].candidates.every(c => sinks.has(c.global_id)) && iT[0].provenance.name_matched === true && naT.length === 2 && naT[0] === 'insert_no_family_like:FLOOR_TRAP' && naT[1] === 'insert_no_template:IfcFlowTerminal',
       `inserts=${iT.length} candidates=${iT[0] ? iT[0].candidates.length : 0} all_sink_family=${iT[0] ? iT[0].candidates.every(c => sinks.has(c.global_id)) : false} listed=${JSON.stringify(naT)}`);
+    // D24 UNFINISHED (§RVT-WALK-UNFINISHED, owner decision 15): a placement is dropped when its ROOM already holds an element of its kind; kept in an empty room,
+    // in a room with no box, and when the file holds no element of that kind. RED: the same element moved out of the room → the placement is kept.
+    const sinkAt = rows(db3, "SELECT (minX+maxX)/2, (minY+maxY)/2, (minZ+maxZ)/2 FROM element_world_bbox WHERE guid='" + tg[0] + "'")[0];
+    db3.run("INSERT INTO element_world_bbox (guid,minX,maxX,minY,maxY,minZ,maxZ) VALUES ('ROOM_FITTED',?,?,?,?,?,?)", [sinkAt[0] - 1, sinkAt[0] + 1, sinkAt[1] - 1, sinkAt[1] + 1, sinkAt[2] - 1, sinkAt[2] + 2]);
+    db3.run("INSERT INTO element_world_bbox (guid,minX,maxX,minY,maxY,minZ,maxZ) VALUES ('ROOM_EMPTY',?,?,?,?,?,?)", [sinkAt[0] + 5000, sinkAt[0] + 5002, sinkAt[1], sinkAt[1] + 2, sinkAt[2] - 1, sinkAt[2] + 2]);
+    const pl = (room, dev, disc) => ({ x: 0, y: 0, z: 0, spaceGuid: room, ifc_class: 'IfcFlowTerminal', disc: disc || 'PLB', device: dev, element_name: dev });
+    const PLS = [pl('ROOM_FITTED', 'SINK'), pl('ROOM_FITTED', 'FLOOR_TRAP'), pl('ROOM_EMPTY', 'SINK'), pl('ROOM_NO_BOX', 'SINK'), pl('ROOM_FITTED', 'SINK', 'ELEC')];
+    const uf = RvtDelta.unfinished(db3, PLS), dbR = new SQL.Database(db3.export());
+    dbR.run("UPDATE element_world_bbox SET minX=minX+9000, maxX=maxX+9000 WHERE guid='ROOM_FITTED'");
+    const ufR = RvtDelta.unfinished(dbR, PLS);
+    check('D24 UNFINISHED', 'a walk of a held discipline keeps only placements whose room holds no element of their kind: the SINK in the room with a sink-family element is dropped; an empty room, a room with no box and a kind the file does not hold are kept and counted; RED: the room moved off the element keeps the SINK',
+      uf.keep.length === 4 && uf.keep.indexOf(PLS[0]) < 0 && uf.stats.dropped_fitted_room === 1 && uf.stats.unknown_room === 1 && uf.stats.no_such_kind === 2 && uf.stats.rooms_fitted === 1 && ufR.keep.length === 5 && ufR.stats.dropped_fitted_room === 0,
+      uf.stats.line + ' | RED ' + ufR.stats.line.split('placements=')[1]);
     const badI = JSON.parse(JSON.stringify(rW.delta)), bi = badI.ops.findIndex(o => o.kind === 'insert'); delete badI.ops[bi].candidates;
     check('RED-E', 'validate() rejects an insert without candidates (D21 can say WRONG)', RvtDelta.validate(badI).indexOf('ops[' + bi + '].candidates') >= 0, 'errors=' + RvtDelta.validate(badI).join(','));
   }

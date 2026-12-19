@@ -14,6 +14,7 @@
 //   U3 BYTES    — the downloaded file's SHA-256 = the instrument's output_sha256.
 //   U4 REOPEN   — in the reopened model each applied row's new ElementId is an element of the walked discipline's terminal classes at its walked point in plan
 //                 (<= 0.01 m, both models' own frames) and that class count grew by exactly the applied rows.
+//   U1b UNFINISHED ROOMS (§RVT-WALK-UNFINISHED, owner decision 15) — on a .rvt-opened model the outliner offers the row for a HELD discipline and its walk fills only rooms with none of that kind.
 //   WALK_FORCE=1 — when the outliner has no walk row for the discipline (the model already holds it), call the row's handler window.discWalk directly; U1 is then INCONCLUSIVE by design.
 // usage: RVT_FILE=<file.rvt> OUTDIR=<dir> VAULT_BIN=<rvt-vault> RVTIO_NONET=<rvtio_nonet.sh> RVTCLONE_BIN=<RvtIO.RootProbe> [WALK_DISC=PLB] node modeller/tests/witness_rvt_walk_saveback_ui.js > log 2>&1
 // Counts only on stdout (a team file's ids and names stay in OUTDIR).
@@ -47,7 +48,7 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
   const openPage = async fixture => {
     const pg = await br.newPage(), logs = [];
     await pg.evaluateOnNewDocument(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, AFF);
-    pg.on('console', m => { const t = m.text(); if (/§RVT|§RVTDELTA|PAGEERROR/.test(t)) logs.push(t); }); pg.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
+    pg.on('console', m => { const t = m.text(); if (/§RVT|§RVTDELTA|§DW-UNFINISHED|PAGEERROR/.test(t)) logs.push(t); }); pg.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
     const cdp = await pg.target().createCDPSession(); await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT });
     await pg.goto(url, { waitUntil: 'load', timeout: 120000 }); await pg.evaluate(() => { try { localStorage.clear(); } catch (e) { } }); await pg.evaluateOnNewDocument(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, AFF);
     await pg.goto(url, { waitUntil: 'load', timeout: 120000 });
@@ -85,6 +86,23 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
     say(`${TAG} walk row=${rowOk} walked_rows=${W.length} by_device=${JSON.stringify(byDev)}`);
     if (!W.length) { check('U1 WALKED', 'the walk committed rows carrying _dw', null, `row=${rowOk} rows=0 (nothing judged)`); say(`${TAG}_VERDICT INCONCLUSIVE fail=${fail} inconclusive=${inconclusive}`); return; }
     check('U1 WALKED', 'the walk committed walked rows to the op-log (through the outliner\'s row; forced = the row\'s handler called directly, the model already holds the discipline)', forced ? null : true, `rows=${W.length} forced=${forced}`);
+    // U1b (§RVT-WALK-UNFINISHED): re-derived here from the model's own tables, not from the filter's log: the room box(es) holding each walked point, and whether an
+    // element of the walk's discipline terminals whose family name holds the device word has its box centre in that room
+    const u1b = await pg.evaluate(async (disc) => { const db = await window.OpenBuildingDb.get(), q = (s, a) => { try { const st = db.prepare(s); if (a) st.bind(a); const o = []; while (st.step()) o.push(st.get()); st.free(); return o; } catch (e) { return []; } };
+      let rooms = q("SELECT center_x-size_x/2, center_x+size_x/2, center_y-size_y/2, center_y+size_y/2, center_z-size_z/2, center_z+size_z/2 FROM ifc_spaces WHERE size_x > 0.1 AND size_y > 0.1");   // the rooms the file states
+      if (!rooms.length) rooms = q("SELECT b.minX,b.maxX,b.minY,b.maxY,b.minZ,b.maxZ FROM elements_meta m JOIN element_world_bbox b ON b.guid=m.guid WHERE m.ifc_class='IfcSpace'");
+      const el = q("SELECT (b.minX+b.maxX)/2,(b.minY+b.maxY)/2,(b.minZ+b.maxZ)/2, lower(coalesce((SELECT value FROM element_pset_native p WHERE p.guid=m.guid AND p.pset='Other' AND p.name='Family'),'')) FROM elements_meta m JOIN element_world_bbox b ON b.guid=m.guid WHERE m.ifc_class LIKE 'Ifc%Terminal' AND m.discipline=?", [disc]);
+      let judged = 0, bad = 0, noRoom = 0, noKind = 0;
+      window.Bonsai.oplog._geomOps().filter(o => o.parameters && o.parameters._dw && o.parameters._dw.disc === disc && o.parameters._dw.ifc && !o.undone).forEach(o => {
+        const P = o.parameters, pt = [P.placement.x, P.placement.y, P._dw.cz], word = String(P._dw.device || P._dw.name || '').replace(/_/g, ' ').toLowerCase();
+        const kind = el.filter(e => word && e[3].indexOf(word) >= 0); if (!kind.length) { noKind++; return; }
+        const rs = rooms.filter(r => pt[0] >= r[0] && pt[0] <= r[1] && pt[1] >= r[2] && pt[1] <= r[3] && pt[2] >= r[4] - 0.3 && pt[2] <= r[5] + 0.3); if (!rs.length) { noRoom++; return; }
+        judged++;
+        // the walker placed it for ONE room; boxes of neighbouring rooms can overlap the point, so it is a violation only when EVERY room box holding the point is fitted
+        if (rs.every(r => kind.some(e => e[0] >= r[0] - 0.05 && e[0] <= r[1] + 0.05 && e[1] >= r[2] - 0.05 && e[1] <= r[3] + 0.05 && e[2] >= r[4] - 0.3 && e[2] <= r[5] + 0.3))) bad++; });
+      return { judged, bad, noRoom, noKind, rooms: rooms.length }; }, DISC);
+    if (!forced) check('U1b UNFINISHED ROOMS', 'no walked row sits in a room that already held an element of its kind (room boxes and family names read from the model here)', u1b.judged === 0 ? null : u1b.bad === 0, `judged=${u1b.judged} in_a_fitted_room=${u1b.bad} no_room_box_at_point=${u1b.noRoom} kind_not_in_file=${u1b.noKind} rooms=${u1b.rooms}`);
+    A.logs.filter(l => /§DW-UNFINISHED/.test(l)).forEach(l => say('  ' + l));
     const saveBack = async vport => {
       await pg.evaluate(p => { window.__rvtVaultPort = p; window.__rvtHandback = null; const o = document.getElementById('rvt-handback'); if (o) o.remove(); }, vport);
       await pg.evaluate(() => { const p = document.getElementById('m-export-panel'); if (!p || p.style.display === 'none') document.getElementById('b-export').click(); });

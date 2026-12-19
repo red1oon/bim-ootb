@@ -1431,7 +1431,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=c4106a9c'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=ee9edd26'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
@@ -5296,6 +5296,18 @@ async function _discWalkOneBody(disc, ctx, opts) {
       console.log('§DISC-WALK ' + disc + ' REFUSE ' + (w.reason || 'no placements') + ' (honest, 0 fabricated)');
       return { refused: true, reason: w.reason || 'no placements', placed: 0 };
     }
+    // §RVT-WALK-UNFINISHED (prompts/RVT_LANE.md, owner decision 15): on a model opened from a .rvt, the walk of a discipline the model already HOLDS fills only
+    // the rooms holding no element of that kind (RvtDelta.unfinished, one definition with Save back's template rule). The runs the walker routed between the
+    // FULL set of fixtures are not drawn for a partial fill (no route was measured for it): said in the log.
+    if (window.__rvtSource && window._dwPresence && window._dwPresence(window.DiscWalker.disciplines()).building[disc]) {
+      var _uf = null; try { _uf = await (await _rvtLib()).walkFilter(w.placements); } catch (e) { console.warn('§DW-UNFINISHED filter failed, nothing walked: ' + (e && e.message)); return { refused: true, reason: 'unfinished-room test failed', placed: 0 }; }
+      if (_uf) {
+        var _runs = (w.chainSegs && w.chainSegs.length) || 0;
+        console.log(_uf.stats.line.replace('§DW-UNFINISHED ', '§DW-UNFINISHED disc=' + disc + ' ') + ' runs_not_drawn=' + _runs);
+        w.placements = _uf.keep; w.chainSegs = []; w.chains = []; w.placed = _uf.keep.filter(function (p) { return !p.provisional; }).length; w.provisional = _uf.keep.length - w.placed;
+        if (!_uf.keep.length) { setStat(disc + ' — nothing to fill: every scheduled room already holds one'); return { refused: true, reason: 'every scheduled room already holds one', placed: 0 }; }
+      }
+    }
     // §3c CONNECTOR ENRICH: stamp each walked fixture with its projected FIXTURE→SERVICE hookup
     // (rule_connector in the *_rules.db — no caller percept). Mutates placements in place so the
     // connector rides through every _redrawAllDiscWalks; the hookup EDGE is drawn in _renderDiscWalk.
@@ -6832,8 +6844,13 @@ function _registerDiscRoster() {
         if (!ds.length) return roots;
         // disciplines already rendered as REAL nodes anywhere in the current tree (n.disc is tagged by
         // bom_tree_outliner.js's treeNodes() for every disc-kind node) — don't duplicate those here.
-        var absent = window._dwPresence(ds, roots).absent;   // §WALKALL-PRESENT (M-4): the ONE owner of "which disciplines are absent"
-        if (!absent.length) return roots;
+        var _pr = window._dwPresence(ds, roots), absent = _pr.absent;   // §WALKALL-PRESENT (M-4): the ONE owner of "which disciplines are absent"
+        // §RVT-WALK-UNFINISHED (owner decision 15): on a model opened from a .rvt, a HELD service discipline is walkable too; its walk fills only the rooms that have none
+        var held = window.__rvtSource ? ds.filter(function (d) { return _pr.building[d] && d !== 'STR' && d !== 'roof' && d !== 'ARC'; }) : [];
+        var heldNode = held.length ? { id: 'dw-held', label: 'In the model — fill the rooms that have none', kind: 'group', children: held.map(function (d) {
+          var L = (window.__dwWalks && window.__dwWalks[d]) || [];
+          return { id: 'dw-' + d, label: d, kind: 'disc', disc: d, sub: L.length ? (L.length + ' placed ▶') : '▶ walk the unfinished rooms' }; }) } : null;
+        if (!absent.length) return heldNode ? roots.concat([heldNode]) : roots;
         var rf = (window.DiscWalker && window.DiscWalker.loadedFile && window.DiscWalker.loadedFile()) || 'terminal_rules.db';
         // §DISCWALK-ALL: one synthetic "Walk ALL" row — disc:'__ALL__' is not a real discipline code
         // (DiscWalker.disciplines() never returns it) — onWalk below special-cases it.
@@ -6847,7 +6864,7 @@ function _registerDiscRoster() {
           var L = (window.__dwWalks && window.__dwWalks[d]) || [], pv = L.filter(function (p) { return p.provisional; }).length, n = L.length - pv;   // §11
           return { id: 'dw-' + d, label: d, kind: 'disc', disc: d, sub: L.length ? (n + ' placed' + (pv ? ' · ' + pv + ' provisional' : '') + ' ▶') : '▶ walk' };
         })) };
-        return roots.concat([rosterNode]);
+        return roots.concat(heldNode ? [rosterNode, heldNode] : [rosterNode]);
       } catch (e) { console.warn('§DISC-WALK roster merge failed', e && e.message); return roots; }
     };
     bomCat.onWalk = function (disc) {
