@@ -7,7 +7,7 @@
     subtitle: 'Single view of all projects · Plan · Monitor · Control · Deliver',
     brand: 'PMO', brandSub: 'Project Management Office',
     erpDb: '../erp/ad_seed.db', sqlJs: '../erp/sqljs/sql-wasm.js', sqlWasm: '../erp/sqljs/sql-wasm.wasm',
-    legacySnapshot: 'legacy_snapshot.json', buildingsBase: '../buildings/', viewerUrl: '../viewer/viewer.html', fourD5D: {}, erpUrl: '../erp/idempiere.html', legacyUi: 'http://localhost:8088/webui/index.zul'
+    legacySnapshot: 'legacy_snapshot.json', buildingsBase: '../buildings/', viewerUrl: '../viewer/viewer.html', erpUrl: '../erp/idempiere.html', legacyUi: 'http://localhost:8088/webui/index.zul'
   }, window.CAPEX_CFG || {});
   var Q = new URLSearchParams(location.search);
   // §5.79: a record link on the legacy source opens the server the rows were READ from: the read job writes its base into the snapshot (meta.base). An explicit CAPEX_CFG.legacyUi wins; no base in the file = the default above.
@@ -293,8 +293,8 @@
   function passes(p) { var f = filters(); return passesBase(p) && (!f.project || p.Value === f.project); }
   function orgName(id) { var o = (data().orgs || []).filter(function (r) { return String(r.AD_Org_ID) === String(id); })[0]; return o ? o.Name : 'Org #' + id; }
   function amt(p, k) { return p[k] == null ? '<span class="nodata">—</span>' : (+p[k]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  // §4D5D standard feature: the second launch beside BIM. A project gets a 4D/5D button when CFG.fourD5D names its schedule, quantity and rates files.
-  function fiveLink(p) { var f = CFG.fourD5D && CFG.fourD5D[p.Value] && CFG.fourD5D[p.Value].db ? CFG.fourD5D[p.Value] : null; return f ? '<a class="bim fd" href="' + esc('libero_schedule.html?db=' + encodeURIComponent(f.db) + '&client=' + encodeURIComponent(f.client) + '&project=' + encodeURIComponent(f.project)) + '">Libero Schedule</a>' : ''; }
+  // Standard feature, beside BIM on every project row: opens Libero Schedule for this project, reading the same database and client the dashboard reads (CFG.erpDb, CFG.client).
+  function fiveLink(p) { return '<a class="bim fd" href="' + esc('libero_schedule.html?db=' + encodeURIComponent(CFG.erpDb) + '&client=' + encodeURIComponent(CFG.client || '') + '&project=' + encodeURIComponent(p.C_Project_ID)) + '">Libero Schedule</a>'; }
   function bimLink(p) { var b = S.bim[p.Value]; var bim = b ? '<a class="bim" href="' + esc(CFG.viewerUrl + '?db=' + encodeURIComponent(b) + '&record=' + p.C_Project_ID) + '">BIM</a>' : ''; return bim + fiveLink(p); }
   function projects() {
     projectsTable(['Value', 'Name', 'Org', 'Currency', 'Planned', 'Actual', 'Committed', 'Phase', 'BIM'], function (p) {
