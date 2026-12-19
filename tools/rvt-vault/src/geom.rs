@@ -187,6 +187,26 @@ fn records_of(doc: &Doc, eid: u64) -> Vec<(usize, usize, usize)> {   // (part in
     recs.sort_by(|a, b| (a.2, &doc.parts[a.0].0, a.1).cmp(&(b.2, &doc.parts[b.0].0, b.1)));
     recs
 }
+/// §RVT-MOVE-ORIGIN: the byte offset of the origin (x) of the FIRST instance transform in `body`, by rvt-rs's own rule (RE-87,
+/// `partition_instance_transforms::instance_transform`): nine f64 at any offset within 0x1000 bytes, each |v| <= 1 + 1e-9, rows orthonormal,
+/// det 1 (tolerance 1e-9), then three finite f64 = the origin in feet. None when the record holds none (a wall, a floor).
+pub const SYSTEM_CLASSES: [&str; 9] = ["Wall", "Floor", "Roof", "Ceiling", "BuildingPad", "Room", "Material", "Level", "Grid"];
+pub fn instance_origin_at(body: &[u8]) -> Option<usize> {
+    const WINDOW: usize = 0x1000; const TOL: f64 = 1e-9;
+    let end = body.len().min(WINDOW);
+    (0..end.saturating_sub(96)).find_map(|at| {
+        let mut r = [[0.0f64; 3]; 3];
+        for i in 0..9 { let v = f64le(body, at + 8 * i); if !(v.is_finite() && v.abs() <= 1.0 + TOL) { return None; } r[i / 3][i % 3] = v; }
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        for i in 0..3 { for j in 0..3 { if (dot(r[i], r[j]) - if i == j { 1.0 } else { 0.0 }).abs() > TOL { return None; } } }
+        let [a, b, c] = r;
+        let det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        if (det - 1.0).abs() > TOL { return None; }
+        if at + 96 > body.len() || !(0..3).all(|k| f64le(body, at + 72 + 8 * k).is_finite()) { return None; }
+        Some(at + 72)
+    })
+}
+
 /// The element's header-box centre in feet (the move's sanity check against expect.location_m).
 pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> { header_of(doc, eid).map(|(_, _, _, b)| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0]) }
 
@@ -200,6 +220,9 @@ pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
     if tr.is_empty() { return Err("records_not_found".into()); }
     let mut per_rec: Vec<Vec<(usize, usize)>> = Vec::new();
     let mut cnt = [0usize; 3];
+    let mut origin_added = 0usize;
+    // family instances only: a system element (a wall, a floor ...) can hold nine numbers that form a rotation without being placed by them (RE-87: 5 walls on Snowdon Towers)
+    let inst = doc.els.iter().find(|e| e.id == eid).map(|e| !SYSTEM_CLASSES.contains(&e.class.as_str())).unwrap_or(false);
     for &(pi, p, s) in &tr {
         let b = doc.parts[pi].2.bytes();
         let body = &b[p + 16..p + 16 + s];
@@ -209,6 +232,11 @@ pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
             items.entry(off + 8).or_default().insert(1);
             if hz { items.entry(off + 16).or_default().insert(2); }
         }
+        // §RVT-MOVE-ORIGIN (bim-ootb prompts/RVT_LANE.md, Witness: W-RVT-MOVE-ORIGIN): a family instance's placement = 9 f64 rotation + 3 f64 origin
+        // (rvt-rs research/partition_instance_transforms.rs, RE-87: the first such run within 0x1000 bytes); its origin is no box corner, so add it here
+        if inst { if let Some(o) = instance_origin_at(body) {
+            for a in 0..3 { if !items.contains_key(&(o + 8 * a)) { items.entry(o + 8 * a).or_default().insert(a); origin_added += 1; } }
+        } }
         let bad = items.values().filter(|ax| ax.len() > 1 && ax.iter().map(|a| d[*a].to_bits()).collect::<BTreeSet<_>>().len() > 1).count();
         if bad > 0 { return Err(format!("ambiguous_offset: {bad} offsets claimed by two axes with different shifts")); }
         let l: Vec<(usize, usize)> = items.iter().map(|(o, ax)| (*o, *ax.iter().next().unwrap())).collect();
@@ -230,7 +258,7 @@ pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
         for &(off, ax) in &per_rec[k] { let v = f64le(&bd, off); put_f64(&mut bd, off, v + d[ax]); }
         edits.push(Edit { partition: part, channel: None, owner: eid, size: s, body: bd });
     }
-    let detail = json!({ "records": tr.len(), "offsets_per_record": per_rec.iter().map(|l| l.len()).collect::<Vec<_>>(), "copies_xyz": cnt, "d_ft": d });
+    let detail = json!({ "records": tr.len(), "offsets_per_record": per_rec.iter().map(|l| l.len()).collect::<Vec<_>>(), "copies_xyz": cnt, "origin_copies": origin_added, "d_ft": d });
     Ok(Plan { edits, streams: vec![], detail, guesses: vec![103, 102] })
 }
 
