@@ -20,7 +20,7 @@
   var FORMAT = 'bimootb.rvtdelta', VERSION = 2, TYPE_PARAM = 'ELEM_TYPE_PARAM';
   // §RVT-ROUNDTRIP-TOUR T-G4: the text parameters RvtIO writes, by its built-in name (ids = Revit's BuiltInParameter, as RvtIO's edit-parameters takes them)
   var RVT_PARAMS = { ALL_MODEL_MARK: -1001203, ALL_MODEL_INSTANCE_COMMENTS: -1010106 };
-  var HOSTED_RIDER = 'hosted-by', SANITY_M = 0.1, FRAME_REFS = 50;   // B2b: the exact guard is the file version; the location check is a sanity check   // Revit moves hosted elements with their host itself: writing the rider would move it twice
+  var HOSTED_RIDER = 'hosted-by', SANITY_M = 0.1, FRAME_REFS = 50, INSERT_STOREY_M = 1.5, INSERT_CANDIDATES = 24;   // §RVT-CREATE-INSERT: the instrument's own storey tolerance; 24 nearest proposals (1 in 3 fixtures was a usable template on the measured file)   // B2b: the exact guard is the file version; the location check is a sanity check   // Revit moves hosted elements with their host itself: writing the rider would move it twice
   function rows(db, sql, args) {
     try { var st = db.prepare(sql); if (args) st.bind(args); var out = []; while (st.step()) out.push(st.get()); st.free(); return out; } catch (e) { return null; }
   }
@@ -62,8 +62,8 @@
   function releaseOf(v) { var m = /20\d\d/.exec(String(v == null ? '' : v)); return m ? m[0] : null; }   // 'Autodesk Revit 2024 …' / 2024 → '2024'; unknown → null (the table says release_unknown)
   // build({ db, ops: [{ id, op_type, params }], guidByFid, source, made, readerOnly: { guid: kind } }) → { delta, stats, line }
   function build(o) {
-    var db = o.db, g = o.guidByFid || {}, ops = [], na = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [], retypes = {}, rorder = [],
-      stats = { move: 0, delete: 0, delete_by_seed: 0, set_param: 0, set_param_noop: 0, retype: 0, retype_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
+    var db = o.db, g = o.guidByFid || {}, ops = [], na = [], walked = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [], retypes = {}, rorder = [],
+      stats = { insert: 0, insert_candidates: 0, move: 0, delete: 0, delete_by_seed: 0, set_param: 0, set_param_noop: 0, retype: 0, retype_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
     function skip(op, reason, guid) { na.push({ op: op.op_type, op_id: op.id == null ? null : op.id, global_id: guid || null, reason: reason }); stats.not_applied[reason.split(':')[0]] = (stats.not_applied[reason.split(':')[0]] || 0) + 1; }
     (o.ops || []).forEach(function (op) {
       var p = paramsOf(op), t = op.op_type;
@@ -117,6 +117,8 @@
         var k = gp + '|' + name;
         if (!params[k]) { params[k] = { target: rp.target, name: name, from: [] }; porder.push(k); }
         params[k].value = p.value == null ? '' : String(p.value); params[k].expect = p.expect == null ? null : String(p.expect); params[k].from.push(op.id == null ? null : op.id);
+      } else if (t === 'GEOM_INSERT' && p._dw && p._dw.ifc && p.placement && typeof p.placement.x === 'number' && typeof p.placement.y === 'number') {
+        walked.push({ op: op, p: p });   // §RVT-CREATE-INSERT: a walked device (modeller.html _commitDiscWalk) → an `insert` op below
       } else {
         skip(op, 'v1_kind_not_mapped:' + t, g[p.parent] || null);
       }
@@ -144,12 +146,51 @@
       ops.push({ kind: 'retype', target: q.target, value: { kind: 'type_id', type_id: q.value, name: q.name }, expect: { type_id: q.expect, name: q.expectName },
         provenance: { source: 'rvt_type', expect_from: 'the reader\'s IFC at open (IfcRelDefinesByType: the type object\'s Tag = the Revit type ElementId)', user_action: 'modeller:GEOM_PARAM rvt.' + TYPE_PARAM, op_ids: q.from } });
     });
+    // §RVT-CREATE-INSERT (bim-ootb prompts/RVT_LANE.md): a walked device becomes ONE `insert` op = a clone of an EXISTING instance of the same class in
+    // the opened file ("Revit creates, we maintain": a family the file does not hold is never invented). The page proposes candidates, the instrument
+    // decides (its rules R1 / R2 need the file's bytes): same IFC class, on the walked point's storey (|dz| <= INSERT_STOREY_M), the walk's own device name
+    // first, then nearest in plan; each candidate carries the vector from ITS box centre to the walked point (frame-free, as a move is). The clone keeps
+    // its template's height, level and rotation (the instrument writes plan only).
+    // Which elements may stand as a template (each line is a table the model already carries, nothing guessed):
+    //  class  — the walked class itself; a walk hands a terminal over as the generic IfcFlowTerminal (its rules' class), so for that class the
+    //           candidates are the file's *Terminal classes whose STORED discipline (elements_meta.discipline, the extractor's DISC_MAP) is the walk's;
+    //  family — when the model names families (the .rvt reader's pset Other / Family), the walked device's own word (FLOOR_TRAP → "floor trap") must be
+    //           in the family name; no such family = the device is listed `insert_no_family_like`, never written as some other fixture.
+    var candOf = {}, hasDisc = (rows(db, 'PRAGMA table_info(elements_meta)') || []).some(function (r) { return r[1] === 'discipline'; });
+    walked.forEach(function (w) {
+      var dw = w.p._dw, cls = String(dw.ifc), disc = String(dw.disc || ''), pl = w.p.placement, pt = [pl.x, pl.y, typeof dw.cz === 'number' ? dw.cz : pl.z];
+      var generic = cls === 'IfcFlowTerminal' && hasDisc && disc, key = generic ? cls + '|' + disc : cls;
+      if (!candOf[key]) {
+        candOf[key] = [];
+        var sql = 'SELECT m.guid, m.element_name, b.minX, b.maxX, b.minY, b.maxY, b.minZ, b.maxZ FROM elements_meta m JOIN element_source_id s ON s.guid = m.guid JOIN element_world_bbox b ON b.guid = m.guid WHERE ' +
+          (generic ? "(m.ifc_class = ? OR (m.ifc_class LIKE 'Ifc%Terminal' AND m.discipline = ?))" : 'm.ifc_class = ?') + ' ORDER BY m.guid';
+        (has(db, 'element_source_id') && has(db, 'element_world_bbox') ? rows(db, sql, generic ? [cls, disc] : [cls]) || [] : []).forEach(function (r) {
+          if (deleted[r[0]]) return;
+          var tg = target(db, r[0], o.readerOnly), fam = pset(db, r[0], 'Other', 'Family');
+          if (tg.target) candOf[key].push({ target: tg.target, name: String(r[1] || '').toLowerCase(), family: fam == null ? null : String(fam).toLowerCase(), c: [(r[2] + r[3]) / 2, (r[4] + r[5]) / 2, (r[6] + r[7]) / 2] });
+        });
+      }
+      var all = candOf[key], want = String(dw.name || '').toLowerCase(), word = String(dw.device || dw.name || '').replace(/_/g, ' ').trim().toLowerCase();
+      if (!all.length) return skip(w.op, 'insert_no_template:' + cls, null);
+      var famKnown = all.some(function (c) { return c.family != null; }), famHit = false;
+      if (famKnown) { all = word ? all.filter(function (c) { return c.family != null && c.family.indexOf(word) >= 0; }) : []; famHit = true; if (!all.length) return skip(w.op, 'insert_no_family_like:' + (dw.device || dw.name || '?'), null); }
+      var cs = all.map(function (c) { return { c: c, d: [pt[0] - c.c[0], pt[1] - c.c[1], pt[2] - c.c[2]], nm: famHit || (want && c.name === want) ? 0 : 1 }; })
+        .filter(function (x) { return Math.abs(x.d[2]) <= INSERT_STOREY_M; })
+        .sort(function (a, b) { return a.nm - b.nm || (a.d[0] * a.d[0] + a.d[1] * a.d[1]) - (b.d[0] * b.d[0] + b.d[1] * b.d[1]) || (a.c.target.global_id < b.c.target.global_id ? -1 : 1); })
+        .slice(0, INSERT_CANDIDATES);
+      if (!cs.length) return skip(w.op, 'insert_no_template_on_storey:' + cls, null);
+      stats.insert_candidates += cs.length;
+      ops.push({ kind: 'insert', target: cs[0].c.target,
+        candidates: cs.map(function (x) { return { element_id: x.c.target.element_id, global_id: x.c.target.global_id, class: x.c.target.class, dx: r6(x.d[0]), dy: r6(x.d[1]), dz: r6(x.d[2]) }; }),
+        value: { kind: 'vector_m', dx: r6(cs[0].d[0]), dy: r6(cs[0].d[1]), dz: r6(cs[0].d[2]) }, expect: {},
+        provenance: { source: 'modeller_walk', user_action: 'modeller:DISC_WALK', op_ids: [w.op.id == null ? null : w.op.id], device: dw.name || dw.device || null, disc: dw.disc || null, name_matched: cs[0].nm === 0 } });
+    });
     // §RVT-PARITY step 2 (bim-compiler prompts/RVT_LANE.md): WHAT may be written is the control table's call, not this file's. o.capability(q) → { apply, reason, note }
     // is injected by the caller (modeller/rvt_params.js hands it RvtCapability.decide over modeller/rvt_write_capability.json); absent = no gate (the change-file
     // writer on its own, e.g. the add-in route's witnesses). An op the table does not let through is listed under not_applied_here with the table's reason + note.
     if (o.capability) ops = ops.filter(function (x) {
       var eng = o.engine === 'rvt-vault' ? (x.kind === 'set_param' ? 'rvtio' : 'rvt-vault') : (o.engine || null);   // §RVT-ONE-APPLY: who writes this kind
-      var q = { op_kind: x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'delete' ? 'GEOM_DELETE' : x.kind === 'retype' ? 'GEOM_RETYPE' : 'GEOM_PARAM', element_class: x.target.class,
+      var q = { op_kind: x.kind === 'insert' ? 'GEOM_INSERT' : x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'delete' ? 'GEOM_DELETE' : x.kind === 'retype' ? 'GEOM_RETYPE' : 'GEOM_PARAM', element_class: x.target.class,
         param: x.param ? x.param.name : null, revit_release: releaseOf((o.source || {}).revit), engine: eng };
       var d = o.capability(q);
       if (d.apply) return true;
@@ -171,7 +212,7 @@
     stats.frame_refs = refs.length;
     var src = o.source || {};
     var delta = { format: FORMAT, version: VERSION, source: src, made: o.made || {}, frame: { fit: 'median_shift', refs: refs }, ops: ops, not_applied_here: na };
-    var line = '§RVTDELTA ops=' + ops.length + ' move=' + stats.move + ' delete=' + stats.delete + ' set_param=' + stats.set_param + ' set_param_noop=' + stats.set_param_noop + ' retype=' + stats.retype + ' retype_noop=' + stats.retype_noop + ' delete_by_seed=' + stats.delete_by_seed + ' engine=' + (o.engine || 'addin') + ' not_applied=' + na.length + ' ' + JSON.stringify(stats.not_applied) + ' hosted_rider_skipped=' + stats.hosted_rider_skipped + ' undone_skipped=' + stats.undone_skipped + ' seed_rows=' + stats.seed_rows + ' seed_rows_by_guid=' + stats.seed_rows_by_guid + ' anchor_rows=' + stats.anchor_rows + ' derived_rows=' + stats.derived_rows + ' frame_refs=' + refs.length + ' document_version=' + (src.document_guid ? 'yes' : 'MISSING');
+    var line = '§RVTDELTA ops=' + ops.length + ' move=' + stats.move + ' delete=' + stats.delete + ' set_param=' + stats.set_param + ' set_param_noop=' + stats.set_param_noop + ' retype=' + stats.retype + ' retype_noop=' + stats.retype_noop + ' delete_by_seed=' + stats.delete_by_seed + ' insert=' + stats.insert + ' insert_candidates=' + stats.insert_candidates + ' engine=' + (o.engine || 'addin') + ' not_applied=' + na.length + ' ' + JSON.stringify(stats.not_applied) + ' hosted_rider_skipped=' + stats.hosted_rider_skipped + ' undone_skipped=' + stats.undone_skipped + ' seed_rows=' + stats.seed_rows + ' seed_rows_by_guid=' + stats.seed_rows_by_guid + ' anchor_rows=' + stats.anchor_rows + ' derived_rows=' + stats.derived_rows + ' frame_refs=' + refs.length + ' document_version=' + (src.document_guid ? 'yes' : 'MISSING');
     return { delta: delta, stats: stats, line: line };
   }
   // validate(delta) → [] when the file has the B1 shape; else the list of what is wrong (the witness's schema check: no dependency needed)
@@ -182,7 +223,7 @@
     if (!Array.isArray(d.not_applied_here)) e.push('not_applied_here');
     if (!d.frame || !Array.isArray(d.frame.refs)) e.push('frame.refs');
     d.ops.forEach(function (x, i) {
-      if (['move', 'delete', 'set_param', 'retype'].indexOf(x.kind) < 0 || (x.kind === 'retype' && d.version === 1)) e.push('ops[' + i + '].kind');
+      if (['move', 'delete', 'set_param', 'retype', 'insert'].indexOf(x.kind) < 0 || (x.kind === 'retype' && d.version === 1)) e.push('ops[' + i + '].kind');
       if (x.kind === 'retype' && !(x.value && x.value.kind === 'type_id' && Number.isInteger(x.value.type_id) && x.expect && (x.expect.type_id === null || Number.isInteger(x.expect.type_id)))) e.push('ops[' + i + '].value');
       if (x.kind === 'set_param' && !(x.param && Number.isInteger(x.param.id) && typeof x.param.name === 'string' && x.value && x.value.kind === 'text' && typeof x.value.text === 'string')) e.push('ops[' + i + '].param');
       var t = x.target || {};
@@ -190,6 +231,7 @@
       if (typeof t.global_id !== 'string' || t.global_id.length !== 22) e.push('ops[' + i + '].target.global_id');
       if (!x.expect) e.push('ops[' + i + '].expect');
       if (!x.provenance || !x.provenance.source) e.push('ops[' + i + '].provenance');
+      if (x.kind === 'insert' && !(Array.isArray(x.candidates) && x.candidates.length && x.candidates.every(function (c) { return Number.isInteger(c.element_id) && typeof c.global_id === 'string' && ['dx', 'dy', 'dz'].every(function (k) { return typeof c[k] === 'number'; }); }))) e.push('ops[' + i + '].candidates');
       if (x.kind === 'move' && !(x.value && ['dx', 'dy', 'dz'].every(function (k) { return typeof x.value[k] === 'number'; }))) e.push('ops[' + i + '].value');
     });
     return e;
