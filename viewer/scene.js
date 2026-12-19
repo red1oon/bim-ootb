@@ -1051,6 +1051,7 @@ async function setupScene(A) {
         console.warn('§SAVE_PICKER_FAIL ' + e.name + ': ' + e.message + ' -> download fallback');
       }
     }
+    var _saveT0 = performance.now();   // W-RVT-MERGE-SAVEDB-REOPEN: the film shows the seconds this line records
     // §LIGHT_FIELD_DB S5: pack + gzip the light field first (async, ~1-2 s on Hospital); _exportBuildingDb writes it synchronously
     if (window.LightZones && window.LightZones.dbPack) { try { await window.LightZones.dbPack(A); } catch (eLF) { console.warn('§LIGHT_FIELD_DB pack failed: ' + eLF.message); } }
     if (A.ensureLibDb) await A.ensureLibDb('save');   // §GEO_DB: the save folds the geometry tables in
@@ -1063,7 +1064,7 @@ async function setupScene(A) {
       try {
         var w = await handle.createWritable(); await w.write(blob); await w.close();
         if (A.status) A.status.textContent = 'Saved ' + handle.name;
-        console.log('§SAVE_DONE mode=fsa name=' + handle.name + ' bytes=' + bytes.byteLength);
+        console.log('§SAVE_DONE mode=fsa name=' + handle.name + ' bytes=' + bytes.byteLength + ' ms=' + Math.round(performance.now() - _saveT0));
         return;
       } catch (e) { console.warn('§SAVE_WRITE_FAIL ' + e.name + ': ' + e.message + ' -> download fallback'); }
     }
@@ -1071,7 +1072,7 @@ async function setupScene(A) {
     var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
     if (A.status) A.status.textContent = 'Saved ' + name + ' (download)';
-    console.log('§SAVE_DONE mode=download name=' + name + ' bytes=' + bytes.byteLength);
+    console.log('§SAVE_DONE mode=download name=' + name + ' bytes=' + bytes.byteLength + ' ms=' + Math.round(performance.now() - _saveT0));
   };
 
   // ── §SCENE_MERGE — the merge-or-replace prompt ────────────────────────────────────────────────
@@ -1548,6 +1549,7 @@ async function setupScene(A) {
   // §SCENE_MERGE: a building already open → ASK (merge into this scene / replace). Replace is
   // today's path, byte-for-byte: stash bytes in the cache store, navigate with ?db=import://…
   A._openDbBytes = async function(fileName, bytes) {
+    var _openT0 = Date.now();
     var open = Object.keys(A.buildingCentres || {});
     if (A.db && open.length) {
       var target = (A.activeBuilding && A.buildingCentres[A.activeBuilding]) ? A.activeBuilding : open[0];
@@ -1576,6 +1578,7 @@ async function setupScene(A) {
       tx.objectStore(A.CACHE_STORE).put(bytes, dbUrl);
       tx.oncomplete = resolve; tx.onerror = resolve;
     });
+    try { sessionStorage.setItem('bim_open_db_t0', JSON.stringify({ t: _openT0, key: key })); } catch (e) {}   // read by streaming.js §DB_REOPEN
     console.log('§OPEN_DB cached key=' + key + ' bytes=' + bytes.byteLength + ' → navigate');
     location.assign('viewer.html?db=' + encodeURIComponent(dbUrl) + '&lib=' + encodeURIComponent(dbUrl) + '&ghost=1' + A._erpParams());
   };

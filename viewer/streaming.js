@@ -2516,6 +2516,7 @@ function setupStreaming(A) {
           A._bboxCleared = false;
         }
         A.streaming = false;
+        try { var _o = sessionStorage.getItem('bim_open_db_t0'); if (_o) { sessionStorage.removeItem('bim_open_db_t0'); var _j = JSON.parse(_o); console.log('§DB_REOPEN secs=' + ((Date.now() - _j.t) / 1000).toFixed(1) + ' elements=' + (A.db ? A.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] : '?')); } } catch (e) {}   // W-RVT-MERGE-SAVEDB-REOPEN: Open… on a .db → ready, one line
         if (A._triSrcTally) A._triSrcTally();   // §CPE_MATERIAL_KEY rollup — shipped §-log evidence
         if (A._surfTally) A._surfTally();       // §SURFACE_RULES rollup (only when ?surf=rules)
         if (A._r10Report) A._r10Report();       // §SURFACE_R10 rollup (§SURFACE_OPENING_SINGLE_STYLE / _SPLIT / _PATHS / _SHADOW)

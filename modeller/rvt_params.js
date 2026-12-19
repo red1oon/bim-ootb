@@ -194,8 +194,12 @@
   var READER = 'rvt-rs 0.29.0 @ 4980cbe';
   function vaultUrl() { return 'http://127.0.0.1:' + (window.__rvtVaultPort || 47800); }   // the port is fixed (47800); the hook is the witness's only
   async function hello() {
-    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 600);
-    try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); }   // no-store: the Modeller's service worker answers a plain GET cache-first, so a stopped instrument looked alive (W-RVT-HANDBACK-UI RED NO-INSTRUMENT, 2026-12-18)
+    // a page busy drawing a big scene answers a fetch late (LargeRVT §4i / §4j: the Viewer's reach took 4.7 s with three models and gave up at 0.3 s). An ABSENT instrument refuses at once, so only a TIMEOUT is retried: once, with a long wait.
+    for (var i = 0; i < 2; i++) {
+      var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, i ? 10000 : 600);
+      try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { if (!(e && e.name === 'AbortError')) return null; } finally { clearTimeout(t); }   // no-store: the Modeller's service worker answers a plain GET c
+    }
+    return null;
   }
   function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 5000); }
   function showRows(rows, head) {
