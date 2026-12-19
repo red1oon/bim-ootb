@@ -8,7 +8,7 @@
 //   UNION the 'STK' safety-stock rows) is evaluated here over trx.find, with the UNION's de-duplication.
 export const MRP_CLASS = 'org.libero.process.MRP';
 export const CRP_CLASS = 'org.libero.process.CRP';   // "Calculate Capacity Plan" (AD_Process 53020), process/CRP.java; verdict lines §LCRP
-export const SOURCE = { crpForwardUpstream: false, loadSum: true };   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red); loadSum=false (LCRP_BREAK=load) counts one node a day instead of all (D1 must go red)
+export const SOURCE = { crpForwardUpstream: false, loadSum: true, poq: true };   // poq=false (LMRP_BREAK=lfl): Period Order Quantity planned as Lot-for-Lot (witness R2 must go red)   // LG23 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8): upstream's Forward writes the assignment Qty x1000x60 too large; the kernel writes the node's hours. LCRP_BREAK=fwd turns the upstream value on (witness C2b must go red); loadSum=false (LCRP_BREAK=load) counts one node a day instead of all (D1 must go red)
 export const DEFERRED = [
   'DRP: createDDOrder :898-1044 + DRP-001/010/020/030/060 notes - a run with IsRequiredDRP=Y is REFUSED, nothing written',
   'commitEx :312/:320/:328/:342/:1043/:1100/:1173/:1235 - a no-op in the one-Trx host (§PROC-UNPORTED, as ImportGLJournal (d)); differs only when a later org/warehouse throws after an earlier one committed',
@@ -28,6 +28,7 @@ export function create(ctx) {
     const d = new Date(String(v).slice(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n || 0)); return d.toISOString().slice(0, 10) + ' 00:00:00';
   }
   const cmp = (a, b) => (ts(a) < ts(b) ? -1 : ts(a) > ts(b) ? 1 : 0);
+  const jts = (v) => (v == null ? 'null' : ts(v).length === 10 ? ts(v) + ' 00:00:00.0' : ts(v) + '.0');   // java.sql.Timestamp.toString() of a whole second, as legacy concatenates it into a note (measured GWR: "Date Promised: 2026-12-16 00:00:00.0")
   const MTO = () => (ctx.libero && ctx.libero.mto) || null;
   const active = (r) => r.isactive == null || r.isactive === '' || r.isactive === 'Y';
 
@@ -67,7 +68,7 @@ export function create(ctx) {
     if (documentNo != null && String(documentNo).trim() !== '') text += ' ' + tr(trx, 'DocumentNo') + ':' + documentNo;
     text += ' ' + tr(trx, 'QtyPlan') + ':' + bdStr(qty);
     if (comment != null && String(comment).trim() !== '') text += ' ' + comment;
-    const f = { ad_client_id: st.client, ad_org_id: org, ad_message_id: m.id, ad_user_id: st.pp ? st.pp.planner_id || 0 : 0, ad_table_id: st.mrpTableId, record_id: mrpId || 0,
+    const f = { ad_client_id: st.client, ad_org_id: org, ad_message_id: m.id, ad_user_id: st.pp && Number(st.pp.planner_id) > 0 ? st.pp.planner_id : null,   /* X_AD_Note.setAD_User_ID: < 1 -> NULL (measured GWR MRP-120) */ ad_table_id: st.mrpTableId, record_id: mrpId || 0,
       reference: product ? product.value + ' ' + product.name : '', textmsg: text, processed: 'N' };
     const r = ML.save(trx, 'ad_note', null, ML.newPO(trx, 'ad_note', f)); if (!r.ok) throw new Error('SaveError ad_note: ' + r.error);
     st.countMsg++; trx.say('§LMRP-NOTE ' + code + ' rec=' + (mrpId || 0) + ' ref=' + f.reference + ' | ' + text.replace(/\s+/g, ' ').slice(0, 160));
@@ -119,7 +120,7 @@ export function create(ctx) {
     for (const m of sup) {
       if (released(m)) st.sched = st.sched.add(dec(m.qty));
       if (demandDate != null) {
-        const short = net.negate().signum() > 0, c1 = () => tr(trx, 'DateStartSchedule') + ':' + ts(m.datestartschedule) + ' ' + tr(trx, 'DatePromised') + ':' + ts(demandDate), c2 = () => tr(trx, 'DatePromised') + ':' + ts(m.datepromised);
+        const short = net.negate().signum() > 0, c1 = () => tr(trx, 'DateStartSchedule') + ':' + jts(m.datestartschedule) + ' ' + tr(trx, 'DatePromised') + ':' + jts(demandDate), c2 = () => tr(trx, 'DatePromised') + ':' + jts(m.datepromised);
         const mn = (code, c) => note(trx, st, code, m.ad_org_id, m.pp_mrp_id, product, docNo(m), m.qty, c);
         if (released(m) && short && m.datestartschedule != null && cmp(m.datestartschedule, demandDate) < 0) mn('MRP-030', c1());
         if (released(m) && short && m.datestartschedule != null && cmp(m.datestartschedule, demandDate) > 0) mn('MRP-040', c1());
@@ -130,7 +131,7 @@ export function create(ctx) {
         net = net.add(dec(m.qty));
         if (net.signum() >= 0) return net;
       } else {
-        if (released(m) && st.sched.signum() > 0) note(trx, st, 'MRP-050', m.ad_org_id, m.pp_mrp_id, product, docNo(m), m.qty, tr(trx, 'DatePromised') + ':' + ts(m.datepromised));
+        if (released(m) && st.sched.signum() > 0) note(trx, st, 'MRP-050', m.ad_org_id, m.pp_mrp_id, product, docNo(m), m.qty, tr(trx, 'DatePromised') + ':' + jts(m.datepromised));
         ML.saveEx(trx, 'pp_mrp', m, { isavailable: 'N' });
         net = net.add(dec(m.qty));
       }
@@ -157,7 +158,7 @@ export function create(ctx) {
     if (planned.compareTo(mx) > 0 && mx.signum() > 0) note(trx, st, 'MRP-090', org, mrpId, product, null, planned, tr(trx, 'Order_Max') + ':' + bdStr(pp.order_max));
     st.onHand = planned.add(net);
     if (st.timeFence != null && cmp(demandDate, st.timeFence) < 0)
-      note(trx, st, 'MRP-100', org, mrpId, product, null, planned, tr(trx, 'TimeFence') + ':' + bdStr(pp.timefence) + '-' + (msgText(trx, 'Date').text) + ':' + st.timeFence + ' ' + tr(trx, 'DatePromised') + ':' + ts(demandDate));
+      note(trx, st, 'MRP-100', org, mrpId, product, null, planned, tr(trx, 'TimeFence') + ':' + bdStr(pp.timefence) + '-' + (msgText(trx, 'Date').text) + ':' + jts(st.timeFence) + ' ' + tr(trx, 'DatePromised') + ':' + jts(demandDate));
     if (pp.iscreateplan === 'N' && planned.signum() > 0) { note(trx, st, 'MRP-020', org, mrpId, product, null, planned, null); return; }
     if (planned.signum() > 0) {
       let loops = 1;
@@ -223,7 +224,7 @@ export function create(ctx) {
     const maxLow = (trx.q('SELECT MAX(lowlevel) AS m FROM m_product WHERE ad_client_id=? AND lowlevel IS NOT NULL', [st.client])[0] || {}).m;   // getMaxLowLevel :1308-1316 (+1)
     const lowlevel = Number(Math.max(Number(maxLow || 0), ...trx.find('m_product', { ad_client_id: st.client }).map((p) => Number(p.lowlevel || 0)))) + 1;
     trx.say('§LMRP-LEVELS low level=' + lowlevel + ' org=' + org + ' wh=' + wh + ' plant=' + res);
-    const isPOQ = () => st.pp && st.pp.order_policy === 'POQ', isLFL = () => st.pp && st.pp.order_policy === 'LFL';
+    const isPOQ = () => SOURCE.poq && st.pp && st.pp.order_policy === 'POQ', isLFL = () => st.pp && (st.pp.order_policy === 'LFL' || (!SOURCE.poq && st.pp.order_policy === 'POQ'));
     for (let level = 0; level <= lowlevel; level++) {
       const rows = rvDemand(trx, st, org, wh, level);
       trx.say('§LMRP-LEVEL ' + level + ' demand rows=' + rows.length);
@@ -250,7 +251,7 @@ export function create(ctx) {
         } else if (poqDSS == null) { st.promisedFrom = dp; st.promisedTo = addDays(dp, daysPOQ < 0 ? 0 : daysPOQ); poqDSS = dp; }
         if (cmp(dp, st.today) < 0) {   // MRP-150 Past Due Demand
           const dn = (trx.q('SELECT documentno(?) AS d', [r.pp_mrp_id])[0] || {}).d;
-          note(trx, st, 'MRP-150', org, r.pp_mrp_id, product, dn, qty, tr(trx, 'DatePromised') + ': ' + dp);
+          note(trx, st, 'MRP-150', org, r.pp_mrp_id, product, dn, qty, tr(trx, 'DatePromised') + ': ' + jts(dp));
         }
         beforeId = r.pp_mrp_id;
         if (isPOQ()) { if (st.promisedTo != null && cmp(dp, st.promisedTo) <= 0) { st.gross = st.gross.add(qty); continue; } }
