@@ -146,6 +146,20 @@ export function create(ctx) {
     }
     return duration;
   }
+  // The routing's wall-clock duration for a quantity, walked back from a due date over the resources' calendars - calculateDuration :274-342 WITHOUT its writes (no resource assignment,
+  //   no MRP row re-dated): what MPPMRP.getDurationMinutes :1370-1400 asks of the routing service for a PLANNED order, which has no MRP row yet (LG25, prompts/mfg/LIBERO_MRP_SPEC.md).
+  function routingMinutes(trx, wf, plant, qty, demandStart) {
+    if (!plant) return 0;
+    let duration = 0, counter = ms(demandStart); const seen = {};
+    for (const node of nodesOrdered(trx, wf).reverse()) {
+      if (seen[node.ad_wf_node_id]) throw new Error('Cyclic transition found ' + node.name); seen[node.ad_wf_node_id] = 1;
+      const r = node.s_resource_id ? trx.get('s_resource', node.s_resource_id) : null; if (!r) continue;
+      if (!rtAvailable(rtOf(trx, r))) throw new Error('@ResourceNotInSlotDay@');
+      const dateStart = scheduleBackward(trx, counter, millisFor(node, wf, DUR[wf.durationunit] || 0, qty), r);
+      duration += Math.trunc((counter - dateStart) / 1000 / 60); counter = dateStart;
+    }
+    return duration;
+  }
   // ── core planning ──
   function plantForWarehouse(trx, whId) {                                                // MPPProductPlanning.getPlantForWarehouse :179-188 (MIN, no client filter upstream)
     const ids = trx.find('s_resource', { ismanufacturingresource: 'Y', manufacturingresourcetype: 'PT', m_warehouse_id: whId }).map((r) => Number(r.s_resource_id)); return ids.length ? Math.min(...ids) : 0;
@@ -253,7 +267,7 @@ export function create(ctx) {
     const o = trx.get('pp_order', order.pp_order_id);
     cost.createReceipt(trx, o, today, o.qtydelivered, qtyShipment, o.qtyscrap, o.qtyreject, loc ? loc.m_locator_id : 0, o.m_attributesetinstance_id);
   }
-  return { createMOMakeTo, createMO, calculateDuration, scheduleBackward, scheduleForward, createResourceAssignRange, millisFor, rtOf, rtAvailable, rtDayAvailable, rtDayStart, rtDayEnd, DUR, ms, ts, updateMPPOrder, plantForWarehouse, planningFind };
+  return { createMOMakeTo, createMO, calculateDuration, routingMinutes, scheduleBackward, scheduleForward, createResourceAssignRange, millisFor, rtOf, rtAvailable, rtDayAvailable, rtDayStart, rtDayEnd, DUR, ms, ts, updateMPPOrder, plantForWarehouse, planningFind };
 }
 
 export async function activate(ctx) { ctx.libero = Object.assign(ctx.libero || {}, { mto: create(ctx) }); }
