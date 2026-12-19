@@ -28,6 +28,10 @@ const P_VO = 9541004, P_VO_CLASS = 'org.kernel.bim.process.BIMDocumentVariationO
 export const VO_CLASS = P_VO_CLASS;
 const P_CLAIM = 9541005, P_CLAIM_CLASS = 'org.kernel.bim.process.BIMDocumentProgressClaim';   // §PROGRESS-CLAIM (CLI_ERP_IVR.md §29.4, P7): the phases marked complete and not yet billed -> an AP invoice DRAFT + the preview of its accounting
 export const CLAIM_CLASS = P_CLAIM_CLASS;
+// §PLAN-4D5D (bim-ootb prompts/mfg/LIBERO_MRP_SPEC.md §PLAN-VIEW; owner 2026-12-19: "The Dashboard can have a 4D5D button too that leads to the BIM Viewer 4D5D HTML page. Thus it also copies to
+//   the 4D and rates JSONs"): the plan of a plant (material + capacity plan) handed to the Viewer's 4D/5D page. Rows only: an AD_Process, its Plant parameter, a menu leaf, a Home gadget.
+const P_PLAN = 9541006, P_PLAN_CLASS = 'org.kernel.bim.process.MasterSchedule4D5D', MENU_PLAN = 9541002, DASH_PLAN = 9541001, PLAN_PARA = 9541017;
+export const PLAN_CLASS = P_PLAN_CLASS, PLAN_PROCESS = P_PLAN;
 export const FOLD_CLASS = P_FOLD_CLASS;   // the door reads the process row of this class (erp_cli orderState): the name of the process is the dictionary's, not typed twice   // §FOLD-FROM-BIM (bim-compiler prompts/CLI_ERP_IVR.md §29.6 P3b): a building's priced selection becomes its ERP Project Order
 const P_OPEN = 9541001, P_OPEN_CLASS = 'org.kernel.bim.process.BIMDocumentOpen', VCOL0 = 9541251, VFLD0 = 9541451, T_TASK = 584, T_PHASE = 576, TAB_TASK = 490, TAB_PHASE = 478;
 export const TABLE = 'BIM_Document';
@@ -164,6 +168,17 @@ const procVo = Object.assign({}, procOpen, { ad_process_id: P_VO, value: 'BIM_Do
 const procClaim = Object.assign({}, procOpen, { ad_process_id: P_CLAIM, value: 'BIM_Document_Progress_Claim', name: 'Progress Claim', description: 'Bill the phases of a Project that are complete and not yet billed',
   help: 'Run on a Project: each phase marked complete (IsComplete=Y) that no progress claim has billed yet becomes one line of ONE draft AP invoice (viewer/proj_claim.js progressClaim: LineNetAmt = the phase\'s planned amount, the project\'s InvoicedAmt moves, so earned-value AC and CPI become computable); the answer carries the preview of the invoice\'s accounting (Dr cost / WIP, Cr accounts payable) which does NOT write Fact_Acct: posting stays the accountant\'s DocAction. A phase already billed is never billed twice. The class has no claim logic of its own.',
   classname: P_CLAIM_CLASS, ad_process_uu: 'bimdoc-process-' + P_CLAIM });
+const procPlan = Object.assign({}, procOpen, { ad_process_id: P_PLAN, value: 'BIM_Master_Schedule_4D5D', name: 'Master Schedule 4D/5D', description: 'Open the plan of a plant (works orders and planned purchases) in the 4D/5D page',
+  help: 'Run after Calculate Material Plan and Calculate Capacity Plan. The plant\'s works orders and planned purchases become one dated, costed, linked schedule (erp/plugins/libero_mrp.mjs masterSchedule: nothing is rescheduled or repriced), with the rates and the schedule template the plan implies; the Viewer\'s 4D/5D page opens on it. No model is needed: a task gains its place in 3D once its item is mapped to a model element.',
+  classname: P_PLAN_CLASS, ad_process_uu: 'bimdoc-process-' + P_PLAN });
+// the Plant parameter = the one Calculate Material Plan asks (AD_Process_Para 53132: Table Direct S_Resource_ID, validation 52002 = manufacturing plants)
+const PLAN_PARA_ROW = Object.assign({ ad_process_para_id: PLAN_PARA, ad_process_id: P_PLAN, name: 'Plant', columnname: 'S_Resource_ID', seqno: 10, ad_reference_id: 19, ad_val_rule_id: 52002, ismandatory: 'Y', fieldlength: 22,
+  iscentrallymaintained: 'N', isrange: 'N', description: 'The plant whose plan is shown' }, STD);
+const menuPlan = Object.assign({ ad_menu_id: MENU_PLAN, name: 'Master Schedule 4D/5D', description: 'The plan of a plant in the 4D/5D page', issummary: 'N', issotrx: 'Y', isreadonly: 'N', action: 'P', ad_process_id: P_PLAN, iscentrallymaintained: 'Y', ad_menu_uu: 'bimdoc-menu-' + MENU_PLAN }, STD);
+const nodePlan = { ad_tree_id: 10, node_id: MENU_PLAN, parent_id: 160, seqno: 5, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100 };
+// the Home gadget: a PA_DashboardContent row that names the process - the Home draws its button from the process's menu leaf (overlay/home.js plainComponents, DashboardController.java:792-798)
+const dashPlan = { pa_dashboardcontent_id: DASH_PLAN, ad_client_id: 0, ad_org_id: 0, isactive: 'Y', created: NOW, createdby: 100, updated: NOW, updatedby: 100, name: '4D/5D', description: 'The plan of a plant in the 4D/5D page',
+  line: 9, columnno: 0, iscollapsible: 'Y', isshowindashboard: 'Y', isembedreportcontent: 'N', iscollapsedbydefault: 'N', isshowinlogin: 'Y', isshowtitle: 'Y', ismaximizable: 'N', ad_process_id: P_PLAN, pa_dashboardcontent_uu: 'bimdoc-dash-' + DASH_PLAN };
 // [id, name, columnname, seq, ref, mandatory, length]
 const FOLD_PARA = [[9541011, 'Building', 'Building', 10, 10, 'Y', 60], [9541012, 'Selection', 'Selection', 20, 10, 'N', 255]]
   .map((r) => Object.assign({ ad_process_para_id: r[0], ad_process_id: P_FOLD, name: r[1], columnname: r[2], seqno: r[3], ad_reference_id: r[4], ad_val_rule_id: null, ismandatory: r[5], fieldlength: r[6],
@@ -182,15 +197,16 @@ export const manifest = {
     { table: 'ad_reference', idCol: 'ad_reference_id', rows: refRows },
     { table: 'ad_ref_list', idCol: 'ad_ref_list_id', rows: lists },
     { table: 'ad_ref_table', idCol: 'ad_ref_table_uu', rows: [refTable] },
-    { table: 'ad_process', idCol: 'ad_process_id', rows: [procOpen, procExport, procFold, procVo, procClaim] },
-    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: FOLD_PARA.concat(VO_PARA) },
+    { table: 'ad_process', idCol: 'ad_process_id', rows: [procOpen, procExport, procFold, procVo, procClaim, procPlan] },
+    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: FOLD_PARA.concat(VO_PARA, [PLAN_PARA_ROW]) },
     { table: 'ad_table', idCol: 'ad_table_id', rows: [table] },
     { table: 'ad_column', idCol: 'ad_column_id', rows: columns.concat(vcolumns, tcolumns) },
     { table: 'ad_window', idCol: 'ad_window_id', rows: [window_] },
     { table: 'ad_tab', idCol: 'ad_tab_id', rows: [tabOwn, tabPrj, tabPrj1] },
     { table: 'ad_field', idCol: 'ad_field_id', rows: fieldRows(TAB_OWN, FLD_OWN0, true).concat(fieldRows(TAB_PRJ, FLD_PRJ0, false), fieldRowsPrj1(), vfields, tfields) },
-    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu] },
-    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node] }
+    { table: 'ad_menu', idCol: 'ad_menu_id', rows: [menu, menuPlan] },
+    { table: 'ad_treenodemm', idCol: 'node_id', rows: [node, nodePlan] },
+    { table: 'pa_dashboardcontent', idCol: 'pa_dashboardcontent_id', rows: [dashPlan] }
   ]
 };
 
@@ -349,6 +365,34 @@ export async function activate(ctx) {
     };
     return BIMDocumentOpen;
   }, { harm: 'writes' });   // promote rewrites the attachment row and fills the file store
+  // §PLAN-4D5D: "Master Schedule 4D/5D" (AD_Process P_PLAN). NO schedule logic here: the plan is read by the Manufacturing module's own functions (libero_mrp.mjs masterSchedule /
+  //   ratesPack / planTemplate, loaded as a library - read only, they work on whatever PP_Order / PP_MRP rows the plant has); the three JSON objects are stored under one key the
+  //   Viewer's 4D/5D page reads (viewer/plan_view.js: localStorage 'erp_plan:<id>', IndexedDB when it does not fit) and the page is opened on it, the way Open in Modeller / Viewer opens an app.
+  let planLib = null;
+  try { const mto = (await import('./libero_mto.mjs')).create({ docAction: ctx.docAction }); planLib = (await import('./libero_mrp.mjs')).create({ docAction: ctx.docAction, libero: { mto }, callout: ctx.callout }); }
+  catch (e) { console.log('§PLAN-4D5D library not loaded: ' + (e && e.message)); }
+  if (ctx.process && ctx.process.defineProcess) ctx.process.defineProcess(P_PLAN_CLASS, function (SvrProcess) {
+    function MasterSchedule4D5D() { SvrProcess.call(this); this.plant = 0; }
+    MasterSchedule4D5D.prototype = Object.create(SvrProcess.prototype);
+    MasterSchedule4D5D.prototype.prepare = function () { const para = this.getParameter(); for (let i = 0; i < para.length; i++) if (para[i].getParameterName() === 'S_Resource_ID' && para[i].getParameter() != null) this.plant = Number(para[i].getParameter()); };
+    MasterSchedule4D5D.prototype.doIt = function () {
+      const trx = this.get_TrxName();
+      if (!planLib) throw new Error('Master Schedule 4D/5D: the Manufacturing module is not on this system (its material plan is the source)');
+      if (!this.plant) throw new Error('Master Schedule 4D/5D: choose the Plant');
+      const schedule = planLib.masterSchedule(trx, this.plant);
+      if (!schedule || !schedule._meta.leafCount) throw new Error('Master Schedule 4D/5D: this plant has no works order and no planned purchase. Run Calculate Material Plan first');
+      const payload = { schedule, rates: planLib.ratesPack(trx, this.plant), template: planLib.planTemplate(trx, this.plant), savedAt: (trx.env && trx.env.now) || null }, id = schedule.schedules[0].id;
+      const url = new URL('../viewer/boq_charts.html?plan=' + encodeURIComponent(id), globalThis.location.href).href, text = JSON.stringify(payload);
+      const m = schedule._meta, say = (where) => console.log('§PLAN-4D5D plant=' + this.plant + ' schedule=' + id + ' tasks=' + m.leafCount + ' links=' + m.links + ' uncosted=' + m.uncosted + ' bytes=' + text.length + ' stored=' + where + ' url=' + url);
+      let where = null; try { globalThis.localStorage.setItem('erp_plan:' + id, text); where = 'localStorage'; } catch (e) { where = null; }
+      if (where) { say(where); globalThis.open(url, '_blank'); }
+      else new Promise((res, rej) => { const r = globalThis.indexedDB.open('erp_plan', 1); r.onupgradeneeded = () => r.result.createObjectStore('plans'); r.onerror = () => rej(r.error);
+        r.onsuccess = () => { const tx = r.result.transaction('plans', 'readwrite'); tx.objectStore('plans').put(payload, id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }; })
+        .then(() => { say('indexedDB'); globalThis.open(url, '_blank'); }).catch((e) => console.log('§PLAN-4D5D REFUSED plant=' + this.plant + ' reason=no-browser-storage ' + (e && e.message)));
+      return 'Opening ' + schedule.schedules[0].name + ': ' + m.leafCount + ' tasks, ' + m.links + ' links';
+    };
+    return MasterSchedule4D5D;
+  }, { harm: 'read' });
   // the register export (§REGISTER-EXPORT): read only; the file goes back through IProcessUI.download (AdProcess.download)
   if (ctx.process && ctx.process.defineProcess) ctx.process.defineProcess(P_EXPORT_CLASS, function (SvrProcess) {
     function BIMDocumentRegisterExport() { SvrProcess.call(this); }
