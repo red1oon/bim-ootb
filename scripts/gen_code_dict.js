@@ -400,13 +400,52 @@ export async function deactivate(ctx) { const r = engine().rollbackModel(ctx.db,
   return { tables: model.tables.length, rows: Object.values(data).reduce((n, a) => n + a.length, 0), bytes: Buffer.byteLength(src) };
 }
 
+// ── the writers contract (PART G, G3): extract first, then freeze ──────────────────────────────────────────────────
+/** table -> sorted writer files (mode W or DDL, by the tokenizer); run-time table names are returned apart, never judged. */
+function writersOf(res) {
+  const by = new Map(), dynamic = [];
+  for (const a of res.access) {
+    if (a.mode === 'R' || a.table === '(none)') continue;
+    if (a.certainty === 'DYNAMIC') { dynamic.push(a.file + ':' + a.line + ' ' + a.table); continue; }
+    if (!by.has(a.table)) by.set(a.table, new Set()); by.get(a.table).add(a.file);
+  }
+  return { writers: new Map([...by].sort((x, y) => x[0] < y[0] ? -1 : 1).map(([t, f]) => [t, [...f].sort()])), dynamic: [...new Set(dynamic)].sort() };
+}
+const questionOf = table => 'writes ' + table;
+function readQuestions(root, app) {
+  const f = path.join(root, app, 'questions.json');
+  if (!fs.existsSync(f)) return { file: f, doc: { app, schema: 1, questions: [] }, exists: false };
+  return { file: f, doc: JSON.parse(fs.readFileSync(f, 'utf8')), exists: true };
+}
+/** The declared writers: table -> owners[] (only the "writes <table>" questions; the file may hold other questions later, Part D). */
+function declaredWriters(doc) {
+  const m = new Map();
+  for (const q of doc.questions || []) { const r = /^writes (\S+)$/.exec(String(q.question || '')); if (r) m.set(r[1], (q.owners || []).slice()); }
+  return m;
+}
+/** --declare: ADD what the map holds and the file does not; never remove a line or an owner (a person removes). One question per line. */
+function declare(res) {
+  const { file, doc } = readQuestions(res.root, res.app), have = declaredWriters(doc), { writers } = writersOf(res); let addedQ = 0, addedO = 0;
+  for (const [t, files] of writers) {
+    let q = (doc.questions || (doc.questions = [])).find(x => x.question === questionOf(t));
+    if (!q) { q = { question: questionOf(t), owners: [] }; doc.questions.push(q); addedQ++; }
+    for (const f of files) if (!q.owners.includes(f)) { q.owners.push(f); addedO++; }
+    q.owners.sort();
+  }
+  doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
+  const head = { app: doc.app || res.app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
+  const text = '{\n' + Object.entries(head).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + ',\n "questions": [\n' + doc.questions.map(q => '  ' + JSON.stringify(q)).join(',\n') + '\n ]\n}\n';
+  fs.writeFileSync(file, text);
+  return { file, questions: doc.questions.length, addedQ, addedO, had: have.size };
+}
+
 function statLine(res) {
   const s = res.stats, tablesN = res.tables.length;
   return `§CODE_DICT app=${res.app} files=${s.files} parse_errors=${s.parse_errors} literals=${s.literals} statements=${s.statements} static=${s.static} judged_by_sqlite=${s.static} same_as_sqlite=${s.exact + s.partial}/${s.static} (exact=${s.exact} partial=${s.partial})` +
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
 }
 
-module.exports = { build, writeDb, writeBundle, bundleParts, tablesOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { build, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
@@ -419,6 +458,7 @@ if (require.main === module) (async () => {
   await writeDb(res, out);
   console.log(statLine(res));
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
+  if (process.argv.includes('--declare')) { const d = declare(res); console.log(`§CODE_DICT_DECLARE file=${d.file} questions=${d.questions} added_questions=${d.addedQ} added_owners=${d.addedO} had=${d.had}`); }
   if (process.argv.includes('--bundle')) {
     const b = arg('--bundle'), file = b && !/^--/.test(b) ? path.resolve(b) : path.join(root, 'devtools', 'code-facts', 'code_dictionary.bundle.mjs'), w = writeBundle(res, file);
     console.log(`§CODE_DICT_BUNDLE_OUT file=${file} tables=${w.tables} rows=${w.rows} bytes=${w.bytes} · install: Plugins pill > Install > http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`);
