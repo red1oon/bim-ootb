@@ -653,7 +653,9 @@ function activate(context) {
     if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
     out.appendLine(title + ': ' + rows.length + ' row(s)');
     if (!rows.length || rows[0].File == null || rows[0].Line == null) { rows.forEach(r => out.appendLine('  ' + Object.keys(r).map(k => k + '=' + r[k]).join('  '))); out.show(true); return; }
-    const items = rows.map(r => ({ label: r.File + ':' + r.Line, description: Object.keys(r).filter(k => k !== 'File' && k !== 'Line').map(k => String(r[k])).join(' · '), row: r }));
+    const items = rows.map(r => r.Step != null   // an outline row: the step is what is read, its line and what it calls / touches stand beside it
+      ? { label: r.Step, description: [':' + r.Line, r.Calls, r.Touches].filter(Boolean).join(' · '), row: r }
+      : { label: r.File + ':' + r.Line, description: Object.keys(r).filter(k => k !== 'File' && k !== 'Line').map(k => String(r[k])).join(' · '), row: r });
     const pick = await vscode.window.showQuickPick(items, { title: title + ' · ' + rows.length + ' place(s)', placeHolder: 'Enter opens the place', matchOnDescription: true });
     if (pick) { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(dictState.root, pick.row.File))); const ed = await vscode.window.showTextDocument(doc);
       if (ed && vscode.Selection) { const p = new vscode.Position(pick.row.Line - 1, 0); ed.selection = new vscode.Selection(p, p); if (ed.revealRange) ed.revealRange(new vscode.Range(p, p), vscode.TextEditorRevealType ? vscode.TextEditorRevealType.InCenter : undefined); } }
@@ -689,13 +691,26 @@ function activate(context) {
       ch.on('close', code => { buf.split('\n').filter(l => /^§CODE_DICT( app=|_OUT)/.test(l)).forEach(l => out.appendLine('  ' + l.slice(0, 300))); dictLoad(true).then(st => { out.appendLine('Code Dictionary: ' + (code === 0 && st && st.ok ? 'built · ' + st.tables.size + ' tables' : 'NOT built (exit ' + code + ')')); res({ ok: code === 0 && !!(st && st.ok), tables: st && st.ok ? st.tables.size : 0 }); }); });
       ch.on('error', e => { out.appendLine('Code Dictionary: could not start node: ' + e.message); res({ ok: false }); }); });
   }
+  // G9b: the outline of the function the cursor is in (the terminal's `q @outline`, with nothing to type). outlineHere(file?, line?, show?) -> { ok, fn, rows }
+  async function outlineHere(file, line, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp is not in it)'); return { ok: false, why: 'no function' }; }
+    const rows = codeDict.outline(st, file, fn);
+    if (!rows.length) { vscode.window.showInformationMessage('Code Facts: ' + fn.Name + ' has no step to list (arithmetic only, or an empty body)'); return { ok: true, fn, rows }; }
+    if (show !== false) await dictShow('outline of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);
+    return { ok: true, fn, rows };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.outlineHere', outlineHere));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    askSaved, whoTouchesTable, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    askSaved, whoTouchesTable, outlineHere, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
