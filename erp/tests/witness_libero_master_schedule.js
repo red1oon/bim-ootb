@@ -6,7 +6,8 @@
 //   plant, the dates the ERP documents' own, nothing recomputed, no model element and no dependency invented - and do the viewer's OWN readers (ScheduleAuthor.activeSchedule,
 //   ScheduleRead4D.readTasks) read it back? Fixture = the GWR legacy case's rows (as W-LIBERO-MRP-PLAN); the plan is written by the ported Calculate Material Plan, not by this file.
 //   M0 the population is real (the run wrote planned purchases), else INCONCLUSIVE.   M1 one task per document.   M2 every date copied.   M3 the viewer's readers see the same tasks.
-//   M4 task_elements and task_sequences stay empty.   M5 the rate pack's materials = the planned purchases' items at their current vendor's price.
+//   M4 task_elements stays empty; every link is a recipe line fed by a supply that is there when the order starts.   M6 a purchase task's cost = its requisition line, read back by the
+//   viewer reader.   M5 the rate pack's materials = the planned purchases' items at their current vendor's price.
 // Breaks (MUST exit 1): LMS_BREAK=drop (one task withheld before the viewer's writer stores it) · LMS_BREAK=off (the bundle not started: nothing planned).
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -66,8 +67,9 @@ function FIXTURE(db, TODAY) {   // labelled fixture = the GWR request's fixtureS
   const e = k.env(S), trx = new ML.Trx(k.q, e), MS = MRPc.masterSchedule(trx, 50000), RP = MRPc.ratesPack(trx, 50000);
   (trx.log || []).filter((l) => /§LMS/.test(l)).forEach((l) => _log('    ' + String(l).slice(0, 220)));
   const d10 = (v) => (v == null ? null : String(v).slice(0, 10)), want = {};
-  k.q("SELECT documentno AS no, datestartschedule AS ds, datefinishschedule AS df FROM pp_order WHERE ad_client_id=11 AND s_resource_id=50000 AND docstatus NOT IN ('VO','CL')").forEach((o) => { want['MO:' + o.no] = [d10(o.ds), d10(o.df)]; });
-  k.q("SELECT r.documentno AS no, m.datestartschedule AS ds, m.datefinishschedule AS df FROM pp_mrp m JOIN m_requisition r ON r.m_requisition_id=m.m_requisition_id WHERE m.ad_client_id=11 AND m.s_resource_id=50000 AND m.ordertype='POR' AND m.typemrp='S'").forEach((b) => { want['PR:' + b.no] = [d10(b.ds), d10(b.df)]; });
+  const sDay = (v) => { if (v == null) return null; const t = Date.parse(String(v).slice(0, 19).replace(' ', 'T') + 'Z'), nx = Math.ceil(t / 86400000) * 86400000; return nx !== t && nx - t <= 60000 ? new Date(nx).toISOString().slice(0, 10) : d10(v); };   // a start in the last minute of a day = the next day (spec)
+  k.q("SELECT documentno AS no, datestartschedule AS ds, datefinishschedule AS df FROM pp_order WHERE ad_client_id=11 AND s_resource_id=50000 AND docstatus NOT IN ('VO','CL')").forEach((o) => { want['MO:' + o.no] = [sDay(o.ds), d10(o.df)]; });
+  k.q("SELECT r.documentno AS no, m.datestartschedule AS ds, m.datefinishschedule AS df FROM pp_mrp m JOIN m_requisition r ON r.m_requisition_id=m.m_requisition_id WHERE m.ad_client_id=11 AND m.s_resource_id=50000 AND m.ordertype='POR' AND m.typemrp='S'").forEach((b) => { want['PR:' + b.no] = [sDay(b.ds), d10(b.df)]; });
   const ids = Object.keys(want), leaves = MS.tasks.filter((t) => !t.isSummary), dated = ids.filter((id) => want[id][0] && want[id][1]);
   const VW = path.join(ERP, '..', 'viewer'), FS4 = require(path.join(VW, 'foreign_schedule.js')), SA4 = require(path.join(VW, 'schedule_author.js')), RD4 = require(path.join(VW, 'schedule_read_4d.js'));
   if (BREAK === 'drop') MS.tasks.splice(MS.tasks.findIndex((t) => !t.isSummary && t.scheduleStart), 1);
@@ -79,7 +81,14 @@ function FIXTURE(db, TODAY) {   // labelled fixture = the GWR request's fixtureS
   check('M2 every date is the ERP document own date', off.length === 0, { copied: leaves.length - off.length, of: leaves.length, firstOff: off[0] ? [off[0].id, off[0].scheduleStart, want[off[0].id]] : null });
   const badRead = dated.filter((id) => !got[id] || got[id][0] !== want[id][0] || got[id][1] !== want[id][1]);
   check('M3 the viewer readers see the same dated tasks', !!active && active.id === MS.schedules[0].id && read.length === dated.length && badRead.length === 0, { active: active && [active.id, active.taskCount], read: read.length, dated: dated.length, missing: badRead.slice(0, 2) });
-  check('M4 no model element, no dependency invented', cnt('task_elements') === 0 && cnt('task_sequences') === 0 && MS.taskSequences.length === 0, { elements: cnt('task_elements'), sequences: cnt('task_sequences') });
+  const bomPairs = new Set(k.q("SELECT o.documentno AS no, b.m_product_id AS c FROM pp_order_bomline b JOIN pp_order o ON o.pp_order_id=b.pp_order_id WHERE o.ad_client_id=11").map((x) => 'MO:' + x.no + '|' + x.c));
+  const prodOfTask = {}; k.q("SELECT documentno AS no, m_product_id AS p FROM pp_order WHERE ad_client_id=11").forEach((o) => { prodOfTask['MO:' + o.no] = o.p; });
+  k.q("SELECT r.documentno AS no, m.m_product_id AS p FROM pp_mrp m JOIN m_requisition r ON r.m_requisition_id=m.m_requisition_id WHERE m.ad_client_id=11 AND m.ordertype='POR'").forEach((b) => { prodOfTask['PR:' + b.no] = b.p; });
+  const badLink = MS.taskSequences.filter((q) => !bomPairs.has(q.succId + '|' + prodOfTask[q.predId]) || q.type !== 'FS');
+  check('M4 no model element; every link is a recipe line of the order it feeds', cnt('task_elements') === 0 && cnt('task_sequences') === MS.taskSequences.length && badLink.length === 0, { elements: cnt('task_elements'), links: MS.taskSequences.length, notARecipeLine: badLink.length, unfedLines: MS._meta.unfedLines });
+  const lineCost = {}; k.q("SELECT r.documentno AS no, l.qty AS q, l.priceactual AS pr FROM m_requisition r JOIN m_requisitionline l ON l.m_requisition_id=r.m_requisition_id WHERE r.ad_client_id=11 AND r.ad_org_id=50001").forEach((x) => { lineCost['PR:' + x.no] = Math.round(Number(x.q) * Number(x.pr) * 100) / 100; });
+  const buyC = MS.taskCosts.filter((c) => c.source === 'purchase'), readC = {}; read.forEach((t) => { readC[t.taskId] = t.planCost; });
+  check('M6 a purchase task cost = its requisition line, and the viewer reader returns it', buyC.length === nBuy && buyC.every((c) => Math.abs(c.cost - lineCost[c.taskId]) < 0.006 && (BREAK === 'drop' || Math.abs(readC[c.taskId] - c.cost) < 0.006)), { purchases: buyC.map((c) => [c.taskId, c.qty, c.uom, c.cost, c.currency]) });
   const po = k.q("SELECT p.value AS v, po.pricepo AS pr FROM m_product p JOIN m_product_po po ON po.m_product_id=p.m_product_id AND po.iscurrentvendor='Y' AND po.isactive='Y' WHERE p.m_product_id IN (SELECT m_product_id FROM pp_mrp WHERE ad_client_id=11 AND s_resource_id=50000 AND ordertype='POR' AND typemrp='S')");
   const mk = Object.keys(RP.materials).sort();
   check('M5 rate pack materials = the planned purchases items at the current vendor price', mk.length > 0 && same(mk, [...new Set(po.map((x) => x.v))].sort()) && po.every((x) => RP.materials[x.v] && Number(RP.materials[x.v].rate) === Number(x.pr)), { materials: mk.map((v) => [v, RP.materials[v].rate]), currency: RP.meta.currency });
