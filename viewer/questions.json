@@ -48,6 +48,7 @@
   {"question":"writes storey_walkable_raster","owners":["viewer/go_there.js"]},
   {"question":"writes task_baseline","owners":["viewer/schedule_author.js"]},
   {"question":"writes task_bind_selectors","owners":["viewer/foreign_schedule.js"]},
+  {"question":"writes task_cost","owners":["viewer/foreign_schedule.js"]},
   {"question":"writes task_elements","owners":["viewer/foreign_schedule.js","viewer/import_db_builder.js","viewer/schedule_author.js"]},
   {"question":"writes task_sequences","owners":["viewer/foreign_schedule.js","viewer/import_db_builder.js","viewer/schedule_author.js","viewer/schedule_author_ui.js","viewer/tm_gantt_edit.js"]},
   {"question":"writes tasks","owners":["viewer/foreign_schedule.js","viewer/import_db_builder.js","viewer/schedule_author.js","viewer/schedule_author_ui.js","viewer/tm_gantt_edit.js"]}
