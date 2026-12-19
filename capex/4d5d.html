@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>4D / 5D schedule and cost</title>
+<link rel="stylesheet" href="dash.css">
+<style>table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}th{color:var(--mut);font-weight:600}.num{text-align:right}</style>
+</head><body>
+<main style="padding:20px;max-width:1100px;margin:auto">
+  <p><a href="index.html">&larr; Dashboard</a></p>
+  <h1 id="title">4D / 5D schedule and cost</h1>
+  <p id="src" class="sub"></p>
+  <h2>Schedule (4D)</h2><table id="tasks"><thead><tr><th>Task</th><th>Phase</th><th>Start</th><th>Finish</th><th class="num">Days</th><th class="num">Qty</th></tr></thead><tbody></tbody></table>
+  <h2>Cost (5D)</h2><table id="cost"><thead><tr><th>Material</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Cost (BDT)</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+  <p id="note" class="sub"></p>
+</main>
+<script src="../viewer/analysis_sidecar.js"></script>
+<script>
+// §4D5D lens — the page takes its inputs from URL parameters: ?sched=<4d.v1.json>&qty=<5d.v1.json>&rates=<rates.json>. No building database.
+// Schedule and cost come from the files; the page computes no dates or prices of its own.
+(function () {
+  var P = new URLSearchParams(location.search), AS = window.AnalysisSidecar;
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var get = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }); };
+  var fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  Promise.all([P.get('sched') ? get(P.get('sched')) : null, P.get('qty') ? get(P.get('qty')) : null, P.get('rates') ? get(P.get('rates')) : null])
+    .then(function (d) {
+      var s4 = AS.json4D(d[0]), s5 = AS.json5D(d[1]), rates = d[2] || {};
+      document.getElementById('src').textContent = 'Source: ' + (d[0] && d[0].building || '-') + ' · schedule ' + (d[0] && d[0].schema || '-') + ' · quantities ' + (d[1] && d[1].schema || '-') + ' · no building geometry';
+      if (s4) {
+        document.querySelector('#tasks tbody').innerHTML = s4.tasks.map(function (t) {
+          return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.phase) + '</td><td>' + esc(t.startDate) + '</td><td>' + esc(t.finishDate) + '</td><td class="num">' + esc(t.duration) + '</td><td class="num">' + fmt(t.qty) + '</td></tr>';
+        }).join('');
+        console.log('§4D5D_TASKS n=' + s4.tasks.length + ' source=' + s4.source);
+      }
+      if (s5) {
+        var priced = AS.apply5DRates(s5, rates, 'BDT'), tot = 0;
+        document.querySelector('#cost tbody').innerHTML = priced.map(function (r) { tot += r.cost;
+          return '<tr><td>' + esc(r.cls) + '</td><td class="num">' + fmt(r.count) + '</td><td class="num">' + fmt(r.rate) + '</td><td class="num">' + fmt(r.cost) + '</td></tr>'; }).join('');
+        document.querySelector('#cost tfoot').innerHTML = '<tr><th colspan="3">Total</th><th class="num">' + fmt(tot) + '</th></tr>';
+        console.log('§4D5D_COST rows=' + priced.length + ' total=' + tot);
+      }
+      document.getElementById('note').textContent = 'Plan figures from the ERP planning run. Rates are the public-rate purchase prices in the file.';
+    })
+    .catch(function (e) { document.getElementById('note').textContent = 'No schedule or cost loaded: ' + e.message; console.log('§4D5D_ERROR ' + e.message); });
+})();
+</script>
+</body></html>

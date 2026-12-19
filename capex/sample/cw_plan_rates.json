@@ -1,0 +1,22 @@
+{
+ "MAT-CEMENT": {
+  "rate": 560,
+  "unit": "EA",
+  "desc": "MAT-CEMENT"
+ },
+ "MAT-CHIPS": {
+  "rate": 7433.74,
+  "unit": "EA",
+  "desc": "MAT-CHIPS"
+ },
+ "MAT-ROD": {
+  "rate": 87,
+  "unit": "EA",
+  "desc": "MAT-ROD"
+ },
+ "MAT-SAND": {
+  "rate": 1147.73,
+  "unit": "EA",
+  "desc": "MAT-SAND"
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "building": "civil_works_sequel",
+ "schema": "5d.v1",
+ "basis": "purchase_qty",
+ "rows": [
+  {
+   "disc": "CIV",
+   "cls": "MAT-CEMENT",
+   "count": 83118.15,
+   "length_m": 0,
+   "area_m2": 0,
+   "vol_m3": 0
+  },
+  {
+   "disc": "CIV",
+   "cls": "MAT-CHIPS",
+   "count": 11544.203,
+   "length_m": 0,
+   "area_m2": 0,
+   "vol_m3": 0
+  },
+  {
+   "disc": "CIV",
+   "cls": "MAT-ROD",
+   "count": 1083990.75,
+   "length_m": 0,
+   "area_m2": 0,
+   "vol_m3": 0
+  },
+  {
+   "disc": "CIV",
+   "cls": "MAT-SAND",
+   "count": 5772.101,
+   "length_m": 0,
+   "area_m2": 0,
+   "vol_m3": 0
+  }
+ ]
+}
