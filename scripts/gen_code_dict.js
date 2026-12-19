@@ -166,7 +166,85 @@ function fnName(node, parent) {
   if (parent.type === 'Property' || parent.type === 'MethodDefinition' || parent.type === 'PropertyDefinition') return txt(parent.key);
   return null;
 }
-/** One file → { functions:[{name,line}], units:[{text,line,fn,fnLine,call}], parseError } */
+// ── G9 the function outline ────────────────────────────────────────────────────────────────────────────────────────
+const FN_NODE = /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/;
+/**
+ * The steps of ONE named function, in source order (PART G, G9). A step is a statement: a condition, a loop, a try, a return, a plain
+ * statement that calls something. An unnamed function written inside a statement is a `callback` step whose body follows one level deeper
+ * (its touches belong to this function, as in G8); a NAMED one is not entered: it has its own outline.
+ * @returns {{kind:string,text:string,line:number,end:number,a:number,b:number,depth:number,calls:string[],plain?:boolean}[]}
+ */
+function outlineOf(fnNode, src) {
+  const steps = [];
+  const clip = (a, b) => { const t = src.slice(a, b).replace(/\s+/g, ' ').trim(); return t.length > 110 ? t.slice(0, 109) + '…' : t; };
+  const nm = n => !n ? '' : n.type === 'Identifier' ? n.name : n.type === 'ThisExpression' ? 'this' : n.type === 'Super' ? 'super'
+    : n.type === 'MemberExpression' ? nm(n.object) + (n.computed ? '[]' : '.' + (n.property.name || '')) : n.type === 'CallExpression' ? nm(n.callee) + '()' : n.type === 'NewExpression' ? 'new ' + nm(n.callee) : n.type === 'ChainExpression' ? nm(n.expression) : n.type === 'AwaitExpression' ? nm(n.argument) : '';
+  /** What an expression (or a whole plain statement) holds itself: the names it calls and the functions written in it (not entered). */
+  const scan = roots => { const calls = [], fns = [];
+    (function w(n, parent) { if (!n || typeof n.type !== 'string') return;
+      if (FN_NODE.test(n.type)) { fns.push({ node: n, name: fnName(n, parent) }); return; }
+      if (n.type === 'CallExpression' || n.type === 'NewExpression') calls.push([n.callee.range[1], nm(n)]);
+      for (const k of Object.keys(n)) { if (k === 'loc' || k === 'range') continue; const v = n[k];
+        if (Array.isArray(v)) v.forEach(c => c && typeof c.type === 'string' && w(c, n)); else if (v && typeof v.type === 'string') w(v, n); }
+    })({ type: 'Roots', items: roots.filter(Boolean) }, null);
+    const seen = new Set(), names = []; calls.sort((x, y) => x[0] - y[0]).forEach(c => { const t = c[1].replace(/\(\)$/, ''); if (t && !seen.has(t)) { seen.add(t); names.push(t); } });
+    return { calls: names, fns: fns.sort((x, y) => x.node.range[0] - y.node.range[0]) }; };
+  const push = (kind, node, a, b, depth, calls, extra) => { const st = Object.assign({ kind, text: clip(a, b), line: node.loc.start.line, end: node.loc.end.line, a: node.range[0], b: node.range[1], depth, calls: calls || [] }, extra || {}); steps.push(st); return st; };
+  const body = (fn, depth) => { if (fn.body.type === 'BlockStatement') fn.body.body.forEach(x => stmt(x, depth)); else plain(fn.body, depth, 'return'); };
+  /** The unnamed functions of a step: each a `callback` row, its body one level deeper. */
+  const callbacks = (fns, depth) => fns.forEach(f => { if (f.name) return; push('callback', f.node, f.node.range[0], f.node.body.range[0], depth, []); body(f.node, depth + 1); });
+  /** A plain statement or expression: `call` when it calls, `defines` when it only writes named functions, else a candidate kept only if a touch lands on it. */
+  function plain(node, depth, kind) {
+    const sc = scan([node]), cut = sc.fns.length ? sc.fns[0].node.body.range[0] : node.range[1];
+    const k = kind || (sc.calls.length || sc.fns.some(f => !f.name) ? 'call' : sc.fns.length ? 'defines' : 'set');
+    push(k, node, node.range[0], cut, depth, sc.calls, k === 'set' ? { plain: true } : null);
+    if (kind === 'return' && node.type !== 'ReturnStatement' && !sc.calls.length && !sc.fns.length) steps[steps.length - 1].plain = true;   // an arrow's bare expression body
+    callbacks(sc.fns, depth + 1);
+  }
+  function head(kind, node, a, b, depth, exprs) { const sc = scan(exprs); push(kind, node, a, b, depth, sc.calls); callbacks(sc.fns, depth + 1); }
+  function stmt(n, depth, elseIf) {
+    if (!n) return;
+    switch (n.type) {
+      case 'BlockStatement': n.body.forEach(x => stmt(x, depth)); return;
+      case 'EmptyStatement': case 'BreakStatement': case 'ContinueStatement': case 'DebuggerStatement': return;
+      case 'LabeledStatement': stmt(n.body, depth); return;
+      case 'IfStatement':
+        head(elseIf ? 'else if' : 'if', n, n.range[0], n.consequent.range[0], depth, [n.test]); stmt(n.consequent, depth + 1);
+        if (n.alternate) { if (n.alternate.type === 'IfStatement') stmt(n.alternate, depth, true); else { steps.push({ kind: 'else', text: 'else', line: n.alternate.loc.start.line, end: n.alternate.loc.end.line, a: n.alternate.range[0], b: n.alternate.range[1], depth, calls: [] }); stmt(n.alternate, depth + 1); } }
+        return;
+      case 'ForStatement': head('loop', n, n.range[0], n.body.range[0], depth, [n.init, n.test, n.update]); stmt(n.body, depth + 1); return;
+      case 'ForInStatement': case 'ForOfStatement': head('loop', n, n.range[0], n.body.range[0], depth, [n.left, n.right]); stmt(n.body, depth + 1); return;
+      case 'WhileStatement': head('loop', n, n.range[0], n.body.range[0], depth, [n.test]); stmt(n.body, depth + 1); return;
+      case 'DoWhileStatement': head('loop', n, n.body.range[1], n.range[1], depth, [n.test]); stmt(n.body, depth + 1); return;
+      case 'SwitchStatement': { const open = src.indexOf('{', n.discriminant.range[1]); head('switch', n, n.range[0], open < 0 ? n.discriminant.range[1] : open, depth, [n.discriminant]);
+        n.cases.forEach(c => { head('case', c, c.range[0], c.consequent.length ? c.consequent[0].range[0] : c.range[1], depth + 1, [c.test]); c.consequent.forEach(x => stmt(x, depth + 2)); }); return; }
+      case 'TryStatement':
+        push('try', n, n.range[0], n.block.range[0], depth, []); stmt(n.block, depth + 1);
+        if (n.handler) { push('catch', n.handler, n.handler.range[0], n.handler.body.range[0], depth, []); stmt(n.handler.body, depth + 1); }
+        if (n.finalizer) { steps.push({ kind: 'finally', text: 'finally', line: n.finalizer.loc.start.line, end: n.finalizer.loc.end.line, a: n.finalizer.range[0], b: n.finalizer.range[1], depth, calls: [] }); stmt(n.finalizer, depth + 1); }
+        return;
+      case 'ReturnStatement': plain(n, depth, 'return'); return;
+      case 'ThrowStatement': plain(n, depth, 'throw'); return;
+      case 'FunctionDeclaration': push('defines', n, n.range[0], n.body.range[0], depth, []); return;
+      default: plain(n, depth, null);
+    }
+  }
+  body(fnNode, 0);
+  return steps;
+}
+/** Put every touch of a function on ONE of its steps (the smallest step that holds it; by position when known, else by line), drop the plain statements nothing landed on. */
+function placeTouches(steps, touches) {
+  const unplaced = [];
+  for (const t of touches) { let best = null;
+    for (const st of steps) { const inside = t.pos != null ? (st.a <= t.pos && t.pos < st.b) : (st.line <= t.line && t.line <= st.end); if (!inside) continue;
+      if (!best || (t.pos != null ? (st.b - st.a) <= (best.b - best.a) : (st.end - st.line) <= (best.end - best.line))) best = st; }
+    if (!best) { unplaced.push(t); continue; }
+    (best.touches = best.touches || []).includes(t.label) || best.touches.push(t.label); }
+  return { steps: steps.filter(st => !st.plain || (st.touches && st.touches.length)), unplaced };
+}
+const touchLabel = (what, name, mode) => what === 'tag' ? 'P ' + name : what === 'module' ? mode + ' ' + name : mode + ' ' + what + ' ' + name;
+
+/** One file → { functions:[{name,line,end,steps}], units:[{text,line,pos,fn,fnLine,call}], parseError } */
 function scanFile(espree, src, TAG_RE) {
   let ast;
   const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
@@ -181,7 +259,7 @@ function scanFile(espree, src, TAG_RE) {
     if (!node || typeof node.type !== 'string') return;
     if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type)) {
       const name = fnName(node, parent);
-      if (name) { fn = { name, line: node.loc.start.line, end: node.loc.end.line }; functions.push(fn); }
+      if (name) { fn = { name, line: node.loc.start.line, end: node.loc.end.line, steps: outlineOf(node, src) }; functions.push(fn); }
       (node.params || []).forEach(p => { if (p.type === 'Identifier') locals.add(p.name); }); if (node.id && node.id.name) locals.add(node.id.name);
     }
     if (node.type === 'CallExpression') call = callee(node.callee);
@@ -199,17 +277,17 @@ function scanFile(espree, src, TAG_RE) {
     // a use of `Name.member` (kept when Name could be a global or is an alias seen so far; resolved against the published names after every file is read)
     if (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.property.type === 'Identifier' && (BIG.test(node.object.name) || aliases[node.object.name])) {
       const mode = parent && parent.type === 'CallExpression' && parent.callee === node ? 'C' : parent && ((parent.type === 'AssignmentExpression' && parent.left === node) || parent.type === 'UpdateExpression') ? 'W' : 'R';
-      members.push({ o: node.object.name, m: node.property.name, line: node.loc.start.line, mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 });
+      members.push({ o: node.object.name, m: node.property.name, line: node.loc.start.line, pos: node.range[0], mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 });
     }
     // the same through the root object: `global.ModelLayer.completeIt(…)`, `window.NAME.member`
     if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.object.type === 'MemberExpression' && !node.object.computed && node.object.object.type === 'Identifier' && ROOTS[node.object.object.name] && node.object.property.type === 'Identifier' && BIG.test(node.object.property.name)) {
       const mode = parent && parent.type === 'CallExpression' && parent.callee === node ? 'C' : parent && ((parent.type === 'AssignmentExpression' && parent.left === node) || parent.type === 'UpdateExpression') ? 'W' : 'R';
-      members.push({ o: node.object.property.name, m: node.property.name, line: node.loc.start.line, mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, viaRoot: true });
+      members.push({ o: node.object.property.name, m: node.property.name, line: node.loc.start.line, pos: node.range[0], mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, viaRoot: true });
     }
     // a § tag inside a string or template (the grammar is Code Facts' own TAG_RE)
     if (TAG_RE && ((node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateElement')) {
       const t = node.type === 'Literal' ? node.value : (node.value.cooked == null ? node.value.raw : node.value.cooked); if (t.indexOf('§') >= 0) { TAG_RE.lastIndex = 0; let m; const seen = {};
-        while ((m = TAG_RE.exec(t))) { if (seen[m[0]]) continue; seen[m[0]] = 1; tags.push({ tag: m[0], line: node.loc.start.line + (node.type === 'TemplateElement' ? (node.value.raw.slice(0, Math.max(0, node.value.raw.indexOf(m[0]))).match(/\n/g) || []).length : 0),   /* real line breaks only: a quoted string sits on one source line, and a template's \n escape is not a line break (the raw text is counted) */ fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 }); } }
+        while ((m = TAG_RE.exec(t))) { if (seen[m[0]]) continue; seen[m[0]] = 1; tags.push({ tag: m[0], pos: node.range[0], line: node.loc.start.line + (node.type === 'TemplateElement' ? (node.value.raw.slice(0, Math.max(0, node.value.raw.indexOf(m[0]))).match(/\n/g) || []).length : 0),   /* real line breaks only: a quoted string sits on one source line, and a template's \n escape is not a line break (the raw text is counted) */ fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 }); } }
     }
     let text = null;
     if (!eaten.has(node)) {
@@ -218,7 +296,7 @@ function scanFile(espree, src, TAG_RE) {
         if (leaves[0].type === 'Literal' && typeof leaves[0].value === 'string' || leaves[0].type === 'TemplateLiteral') { text = leaves.map(leafText).join(''); if (START.test(text) || CONTROL.test(text)) leaves.forEach(l => eaten.add(l)); else text = null; }
       } else if ((node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateLiteral') text = leafText(node);
     }
-    if (text != null && (START.test(text) || CONTROL.test(text))) units.push({ text, line: node.loc.start.line, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, call: call || '' });
+    if (text != null && (START.test(text) || CONTROL.test(text))) units.push({ text, line: node.loc.start.line, pos: node.range[0], fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, call: call || '' });
     for (const k of Object.keys(node)) {
       if (k === 'loc' || k === 'range' || k === 'parent') continue;
       const v = node[k];
@@ -293,9 +371,9 @@ async function build(o) {
       if (al) { target = al.name && publishers.has(al.name) ? al.name : null; if (!target && al.req) { const rel = path.posix.normalize(path.posix.join(path.posix.dirname(s.file), al.req)), hit = [rel, rel + '.js', rel + '.mjs'].find(x => pubOf.has(x) && pubOf.get(x).length); if (hit) target = pubOf.get(hit)[0]; } }
       else if (publishers.has(u.o) && (u.viaRoot || !s.locals.has(u.o))) target = u.o;
       if (!target || mine.has(target)) continue;                         // not a global, or the file's own module
-      globalUses.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, global: target, member: u.m, mode: u.mode, via: al ? u.o : '' }); } }
+      globalUses.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, global: target, member: u.m, mode: u.mode, via: al ? u.o : '' }); } }
   // (2) § tags printed by the code
-  const tagSites = []; for (const s of scanned) for (const t of s.tags) tagSites.push({ file: s.file, line: t.line, fn: t.fn, fnLine: t.fnLine, tag: t.tag });
+  const tagSites = []; for (const s of scanned) for (const t of s.tags) tagSites.push({ file: s.file, line: t.line, pos: t.pos, fn: t.fn, fnLine: t.fnLine, tag: t.tag });
   // (3) the shared object's fields: the sites of scripts/gen_app_surface.js itself (ONE implementation, the index Code Facts' where / uses read), kept for this app's files
   const inApp = new Map(scanned.map(s => [s.file, s])), fnAt = (file, line) => { const s = inApp.get(file); let best = null; if (s) for (const f of s.functions) if (f.line <= line && line <= f.end && (!best || f.line >= best.line)) best = f; return best || { name: '(top level)', line: 0 }; };
   const fieldAccess = [], surf = appSurface(root);
@@ -330,7 +408,7 @@ async function build(o) {
   const stateStats = { fields: new Set(fieldAccess.map(a => a.field)).size, field_sites: fieldAccess.length, tags: new Set(tagSites.map(a => a.tag)).size, tag_sites: tagSites.length, globals: publishers.size, global_uses: globalUses.length, surface: surf.note };
   const stats = { files: files.length, parse_errors: parseErrors.length, literals: 0, statements: 0, control: 0, not_sql: 0, app_functions: 0, static: 0, exact: 0, partial: 0, diff: 0, dynamic: 0, unknown: 0, unknown_by: {} };
   for (const s of scanned) {
-    for (const fn of s.functions) functions.push({ file: s.file, name: fn.name, line: fn.line, end: fn.end });
+    for (const fn of s.functions) functions.push({ file: s.file, name: fn.name, line: fn.line, end: fn.end, steps: fn.steps });
     for (const u of s.units) {
       if (CONTROL.test(u.text) && !START.test(u.text)) { stats.control++; continue; }
       const stmts = splitStatements(u.text), rowsOfUnit = [];
@@ -362,13 +440,25 @@ async function build(o) {
         else { stats.unknown++; stats.unknown_by[why] = (stats.unknown_by[why] || 0) + 1; }
         if (certainty === 'EXACT' || certainty === 'PARTIAL' || certainty === 'DIFF') stats.static++;
         const sqlText = st.split(MARK).join('${}').replace(/\s+/g, ' ').trim();
-        for (const a of tk.acc) access.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, table: a.table, mode: a.mode, handle: u.call, certainty, why, detail, sql: sqlText });
+        for (const a of tk.acc) access.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, table: a.table, mode: a.mode, handle: u.call, certainty, why, detail, sql: sqlText });
         if (!tk.acc.length) access.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, table: '(none)', mode: 'R', handle: u.call, certainty, why, sql: sqlText });
       }
       if (rowsOfUnit.length && rowsOfUnit.every(r => r === null)) stats.not_sql++; else if (rowsOfUnit.length) { stats.literals++; unitRows.push({ file: s.file, line: u.line }); }
     }
   }
   stats.app_functions = stubbed.size;
+  // G9 the outline: every touch of a named function goes on one of its steps; a touch no step holds is listed, never dropped
+  const touchBy = new Map(), addTouch = (a, what, name, mode) => { const k = a.file + '|' + a.fn + '|' + a.fnLine; if (!touchBy.has(k)) touchBy.set(k, []); touchBy.get(k).push({ line: a.line, pos: a.pos, label: touchLabel(what, name, mode) }); };
+  for (const a of access) if (a.table !== '(none)') addTouch(a, 'table', a.table, a.mode);
+  for (const a of fieldAccess) addTouch(a, 'field', a.field, a.mode);
+  for (const a of tagSites) addTouch(a, 'tag', a.tag, 'P');
+  for (const a of globalUses) addTouch(a, 'module', a.global + '.' + a.member, a.mode);
+  const steps = [], unplaced = [], outlineStats = { functions: functions.length, outlined: 0, empty: 0, steps: 0, touches: 0, own_line: 0, unplaced: 0, untouched_outlined: 0 };
+  for (const f of functions) { const tl = touchBy.get(f.file + '|' + f.name + '|' + f.line) || [], r = placeTouches(f.steps || [], tl); delete f.steps;
+    outlineStats.touches += tl.length; r.unplaced.forEach(t => { if (t.pos == null && t.line === f.line) outlineStats.own_line++; else { outlineStats.unplaced++; unplaced.push(`${f.file}:${t.line} ${f.name} ${t.label}`); } });   // own_line: a line-only field site on the function's own first line (`A.f = function …`): the definition, not a step
+    if (r.steps.length) { outlineStats.outlined++; if (!tl.length) outlineStats.untouched_outlined++; } else outlineStats.empty++;
+    r.steps.forEach((st, i) => steps.push({ file: f.file, fn: f.name, fnLine: f.line, seq: i + 1, depth: st.depth, line: st.line, end: st.end, kind: st.kind, text: st.text, calls: st.calls.join(', '), touches: (st.touches || []).join('; ') })); }
+  outlineStats.steps = steps.length;
   const tables = [];
   const used = new Set(access.filter(a => a.certainty !== 'DYNAMIC' && a.table !== '(none)').map(a => a.table));
   for (const t of [...used].sort()) {
@@ -378,7 +468,7 @@ async function build(o) {
   const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
   schemas.forEach(sc => sc.db.close());
   return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
-    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats };
+    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats };
 }
 
 const APPS = ['viewer', 'modeller', 'erp'];
@@ -395,7 +485,8 @@ async function buildAll(o) {
   const cat = k => parts.flatMap(p => p[k]);
   return { app: apps.join('+'), apps, parts, root: parts[0].root, refs: [...new Set(cat('refs'))], modules: cat('modules'), tables: [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort(),
-    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'),
+    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'),
+    outlineStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.outlineStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),
     stateStats: (() => { const fa = cat('fieldAccess'), ts = cat('tagSites'), gu = cat('globalUses'), gn = new Set(parts.flatMap(p => p.globals.map(g => g.name))); return { fields: new Set(fa.map(a => a.field)).size, field_sites: fa.length, tags: new Set(ts.map(a => a.tag)).size, tag_sites: ts.length, globals: gn.size, global_uses: gu.length, surface: parts[0].stateStats.surface }; })() };
 }
@@ -412,7 +503,7 @@ function tablesOf(res) {
   for (const a of res.access) if (!names.has(a.table)) names.set(a.table, { name: a.table, source: a.table === '(none)' ? 'a statement that names no table' : 'the name is built at run time', kind: a.table === '(none)' ? 'none' : 'run-time name', columns: '' });
   const count = (t, mode) => new Set(res.access.filter(a => a.table === t && (mode === 'W' ? a.mode !== 'R' : a.mode === 'R')).map(a => a.file + ':' + a.line)).size;
   const CF_Table = [...names.values()].sort((a, b) => a.name < b.name ? -1 : 1).map((t, i) => { tabId.set(t.name, i + 1); return { CF_Table_ID: i + 1, Name: t.name, TableName: t.name, Apps: [...new Set(res.access.filter(a => a.table === t.name).map(a => a.file.split('/')[0]))].sort().join(', '), Source: t.source, Kind: t.kind, Columns: t.columns, Readers: count(t.name, 'R'), Writers: count(t.name, 'W') }; });
-  const CF_Function = res.functions.map((f, i) => { fnId.set(f.file + '|' + f.name + '|' + f.line, i + 1); return { CF_Function_ID: i + 1, CF_Module_ID: modId.get(f.file), Name: f.name, Line: f.line }; });
+  const CF_Function = res.functions.map((f, i) => { fnId.set(f.file + '|' + f.name + '|' + f.line, i + 1); return { CF_Function_ID: i + 1, CF_Module_ID: modId.get(f.file), Name: f.name, Line: f.line, EndLine: f.end }; });
   const CF_TableAccess = res.access.map((a, i) => ({ CF_TableAccess_ID: i + 1, CF_App_ID: appId(a.file), CF_Table_ID: tabId.get(a.table), CF_Module_ID: modId.get(a.file), CF_Function_ID: fnId.get(a.file + '|' + a.fn + '|' + a.fnLine) || null,
     Name: path.basename(a.file) + ':' + a.line + ' ' + a.mode, Module: path.basename(a.file), FunctionName: a.fn, FunctionLine: a.fnLine, TableName: a.table, Mode: a.mode, File: a.file, Line: a.line, DbHandle: a.handle, Certainty: a.certainty, Why: a.why, SqlText: a.sql }));
   const mt = new Map();
@@ -429,11 +520,14 @@ function tablesOf(res) {
   const usesBy = new Map(group(gu, 'global'));
   const CF_Global = (res.globals || []).slice().sort((x, y) => x.name < y.name ? -1 : 1).map((g, i) => { globId.set(g.name, i + 1); const u = usesBy.get(g.name) || []; return { CF_Global_ID: i + 1, Name: g.name, PublishedBy: g.files.join(', '), Publishers: g.files.length, Apps: appsOf(u), Uses: u.length }; });
   const CF_GlobalUse = gu.map((a, i) => ({ CF_GlobalUse_ID: i + 1, CF_Global_ID: globId.get(a.global), CF_Module_ID: modId.get(a.file), Name: base(a) + ' ' + a.mode, GlobalName: a.global, Member: a.member, Mode: a.mode, Via: a.via, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine }));
-  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse };
+  // G9 the outline: a function's steps in order. Step = the row as read (depth shown with marks, since a terminal table collapses spaces)
+  const CF_Step = (res.steps || []).map((a, i) => ({ CF_Step_ID: i + 1, CF_Function_ID: fnId.get(a.file + '|' + a.fn + '|' + a.fnLine) || null, CF_Module_ID: modId.get(a.file), Name: a.kind + ' ' + a.line,
+    File: a.file, FunctionName: a.fn, FunctionLine: a.fnLine, Seq: a.seq, Depth: a.depth, Line: a.line, EndLine: a.end, Kind: a.kind, Step: '· '.repeat(a.depth) + (a.kind === 'else if' ? 'else ' : '') + a.text, Calls: a.calls, Touches: a.touches }));
+  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step };
 }
-const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites|Uses|Publishers)$/;
+const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth)$/;
 // the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
-const EMPTY_COLS = { CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
+const EMPTY_COLS = { CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
@@ -450,7 +544,7 @@ async function writeDb(res, outFile) {
     for (const r of rows) st.run(cols.map(c => r[c] == null ? null : r[c]));
     st.free();
   }
-  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); CREATE INDEX CF_FieldAccess_Field ON CF_FieldAccess (FieldName, Mode); CREATE INDEX CF_GlobalUse_Global ON CF_GlobalUse (GlobalName); CREATE INDEX CF_TagSite_Tag ON CF_TagSite (TagName);');
+  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); CREATE INDEX CF_FieldAccess_Field ON CF_FieldAccess (FieldName, Mode); CREATE INDEX CF_GlobalUse_Global ON CF_GlobalUse (GlobalName); CREATE INDEX CF_TagSite_Tag ON CF_TagSite (TagName); CREATE INDEX CF_Step_Fn ON CF_Step (File, FunctionName, Seq);');
   // ONE view over every kind of thing a function touches (G8): What = table | field | tag | module
   const app = "substr(File, 1, instr(File, '/') - 1)";
   db.exec(`CREATE VIEW CF_Touch AS
@@ -566,26 +660,28 @@ function declare(res, app) {
 }
 
 function stateLine(res) { const t = res.stateStats || {}; return `§CODE_DICT_STATE app=${res.app} fields=${t.fields} field_sites=${t.field_sites} tags=${t.tags} tag_sites=${t.tag_sites} globals=${t.globals} global_uses=${t.global_uses}`; }
+function outlineLine(res) { const t = res.outlineStats || {}; return `§CODE_DICT_OUTLINE app=${res.app} functions=${t.functions} outlined=${t.outlined} empty=${t.empty} steps=${t.steps} touches=${t.touches} placed=${t.touches - t.own_line - t.unplaced} own_line=${t.own_line} unplaced=${t.unplaced} untouched_outlined=${t.untouched_outlined}`; }
 function statLine(res) {
   const s = res.stats, tablesN = res.tables.length;
   return `§CODE_DICT app=${res.app} files=${s.files} parse_errors=${s.parse_errors} literals=${s.literals} statements=${s.statements} static=${s.static} judged_by_sqlite=${s.static} same_as_sqlite=${s.exact + s.partial}/${s.static} (exact=${s.exact} partial=${s.partial})` +
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
 }
 
-module.exports = { build, buildAll, APPS, appSurface, stateLine, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { build, buildAll, APPS, appSurface, stateLine, outlineLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
   const apps = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), root = arg('--root') || paths.ootb();
   const out = arg('--out') || paths.cache('bim_code_facts', 'code_facts.db');
   const res = await buildAll({ root, apps, log: l => console.log(l) });
-  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); }
+  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); }
   if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
   for (const p of res.parseErrors) console.log('§CODE_DICT_PARSE_ERROR ' + p);
   for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
   for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
   await writeDb(res, out);
-  console.log(statLine(res)); console.log(stateLine(res));
+  console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res));
+  for (const u of (res.unplaced || []).slice(0, 40)) console.log('§CODE_DICT_OUTLINE_UNPLACED ' + u);
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
   if (process.argv.includes('--declare')) for (const a of res.apps) { const d = declare(res, a); console.log(`§CODE_DICT_DECLARE file=${d.file} questions=${d.questions} added_questions=${d.addedQ} added_owners=${d.addedO} had=${d.had}`); }
   if (process.argv.includes('--bundle')) {

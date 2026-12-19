@@ -76,8 +76,12 @@
         "title": "Code Facts: Who touches this table (every reading and writing place)"
       },
       {
+        "command": "codeFacts.outlineHere",
+        "title": "Code Facts: Outline of the function under the cursor (its steps in order, what each touches)"
+      },
+      {
         "command": "codeFacts.dictBuild",
-        "title": "Code Facts: Build the Code Dictionary (about 10 seconds)"
+        "title": "Code Facts: Build the Code Dictionary (about half a minute)"
       }
     ],
     "configuration": {

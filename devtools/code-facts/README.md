@@ -74,6 +74,13 @@ published globals the modeller and the ERP are built on, such as `Bonsai`, `Mode
 What = table / field / tag / module) and `CF_FunctionKind` (one row per function: writes data, reads data, sets shared state, reads shared state, calls other modules, prints only).
 Saved questions: `q @touches <file> <function>` · `q @kinds <file>` · `q @field-writers <field>` · `q @who-prints <§TAG>` · `q @uses-of <Module>`.
 
+**The steps inside a function (G9).** `CF_Step` holds every named function's statements in order: `if` / `else if` / `else`, `loop`, `switch` / `case`, `try` / `catch` / `finally`,
+`return` / `throw`, `call` (a statement that calls something), `set` (a statement a touch sits on), `callback` (an unnamed function written inside a statement; its body follows one
+level deeper) and `defines` (a named inner function: it has its own outline). Each row is the real source text (cut at 110 characters), the names it calls, and the touches of that
+step. This is the view for a function that touches nothing outside itself. Ask: `q @outline <file> <function>` (`·` marks the depth) · `q @steps-of-kind <file> <kind>`.
+In VS Code: **Code Facts: Outline of the function under the cursor** (Enter on a step jumps to its line).
+Limits: a step is a statement, so a condition inside an expression (`a && b()`, `x ? y : z`) is in the text, not its own row; top-level code has no outline; calls are names as written.
+
 A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
 
 **The writers contract** (`viewer/questions.json`, `modeller/questions.json`, `erp/questions.json`): per table an app writes, the files allowed to write it, extracted once and frozen.
