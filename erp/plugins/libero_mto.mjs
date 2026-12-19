@@ -253,7 +253,7 @@ export function create(ctx) {
     const o = trx.get('pp_order', order.pp_order_id);
     cost.createReceipt(trx, o, today, o.qtydelivered, qtyShipment, o.qtyscrap, o.qtyreject, loc ? loc.m_locator_id : 0, o.m_attributesetinstance_id);
   }
-  return { createMOMakeTo, createMO, calculateDuration, scheduleBackward, scheduleForward, createResourceAssignRange, millisFor, rtOf, rtAvailable, DUR, ms, ts, updateMPPOrder, plantForWarehouse, planningFind };
+  return { createMOMakeTo, createMO, calculateDuration, scheduleBackward, scheduleForward, createResourceAssignRange, millisFor, rtOf, rtAvailable, rtDayAvailable, rtDayStart, rtDayEnd, DUR, ms, ts, updateMPPOrder, plantForWarehouse, planningFind };
 }
 
 export async function activate(ctx) { ctx.libero = Object.assign(ctx.libero || {}, { mto: create(ctx) }); }

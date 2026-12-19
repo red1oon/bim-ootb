@@ -15,7 +15,11 @@
 //      where backward divides) = Libero gap LG23: the kernel does the correct thing (gap register rule). LCRP_BREAK=fwd turns the upstream value on and MUST go red.
 //   C3 the result text = legacy's "Total Orders: 4 Processed: 4 Skip: 0".
 //   C4 an unknown ScheduleType fails the run and writes nothing.
-// Breaks (MUST exit 1): LCRP_BREAK=fwd (the upstream forward value, above) · LCRP_BREAK=off (the bundle not started: no process -> every claim red or INCONCLUSIVE).
+//   D1 Resource Load data (CRPDatasetFactory; hand values from the source - a form dataset, no legacy process to run): per day capacity = DailyCapacity x utilisation (8.00) on an
+//      available day, load = the wall time of EVERY node of the resource running that day, in the resource type's UOM. After Backward: Packing Line on Sat 2008-08-16 carries both
+//      seed orders all day = 48.00 h against 8.00 (overload seen, not prevented: CRP is infinite-capacity); Sunday = 0 / 0; Mixed Area 2026-05-28 = 7.50 h (from 16:29:58), next day 24.00.
+//      Exposes: the load is node wall time summed over orders. LCRP_BREAK=load (one node a day) MUST go red.
+// Breaks (MUST exit 1): LCRP_BREAK=fwd (the upstream forward value, above) · LCRP_BREAK=load · LCRP_BREAK=off (the bundle not started: no process -> every claim red or INCONCLUSIVE).
 'use strict';
 const fs = require('fs'), path = require('path');
 if (!global.window) global.window = {}; if (!global.crypto || !global.crypto.subtle) global.crypto = require('crypto').webcrypto;
@@ -40,6 +44,7 @@ function check(n, ok, info) { judged++; if (!ok) fails++; _log('  §LCRP ' + n +
   const host = { engineVersion: '1.0.0', db: { query: k.q, run: (sql, p) => db.run(sql, p || []) }, ops: { append: () => 0 }, modelval: MV, callout: AC, process: AP, postTokens: {}, docAction: ML, docClass: DP, docFsm: FSM, import: (u) => import(u) };
   const reg = PR.create(host); await reg.installBundle('file://' + path.join(ERP, 'plugins', 'libero_manufacturing.mjs'));
   if (BREAK !== 'off') { await reg.startBundle('org.idempiere.mfg'); await reg.need({ table: 'pp_order' }); }
+  if (BREAK === 'load') (await import('file://' + path.join(ERP, 'plugins', 'libero_mrp.mjs'))).SOURCE.loadSum = false;
   if (BREAK === 'fwd') (await import('file://' + path.join(ERP, 'plugins', 'libero_mrp.mjs'))).SOURCE.crpForwardUpstream = true;
   _log('§LCRP-LOAD seed + patches + bundle ' + (BREAK === 'off' ? 'NOT started' : 'started') + ', break=' + (BREAK || 'none'));
   const S = { clientId: 11, orgId: 50001, userId: 100, roleId: 102, warehouseId: 50002, actor: 'witness:libero-crp' };
@@ -79,6 +84,18 @@ function check(n, ok, info) { judged++; if (!ok) fails++; _log('  §LCRP ' + n +
   const mrpFollow = (s) => Object.keys(s.o).every((d) => (s.m[d] || []).length > 0 && (s.m[d] || []).every((x) => x === s.o[d].join(' .. ')));
   check('C1d the orders\' Draft MOP rows carry the order dates', mrpFollow(b), { rows: Object.keys(b.m).map((d) => d + ':' + b.m[d].length), sample: (b.m['80001'] || [])[0] });
   check('C3 result text (Backward)', rb.summary === 'Total Orders: 4 Processed: 4 Skip: 0', { summary: rb.summary });
+  // ── D1 load data, on the state Backward left ──
+  // the data function is read-only: built here from the two chunk modules over the same model layer (the form that will show it is a later slice)
+  const MTOc = (await import('file://' + path.join(ERP, 'plugins', 'libero_mto.mjs'))).create({ docAction: ML }), MRPc = (await import('file://' + path.join(ERP, 'plugins', 'libero_mrp.mjs'))).create({ docAction: ML, libero: { mto: MTOc }, callout: AC });
+  const loadOf = (res, a, z) => { const e = k.env(S); e.date = TODAY; e.now = NOW; const trx = new ML.Trx(k.q, e); let rows = null; try { rows = MRPc.resourceLoad(trx, res, a, z); } catch (ex) { _log('    §LCRP-LOAD error ' + (ex && ex.message)); } (trx.log || []).filter((l) => /§LCRP-LOAD/.test(l)).forEach((l) => _log('    ' + l)); return rows; };
+  const pk = loadOf(50006, '2008-08-15 00:00:00', '2008-08-18 00:00:00'), mx = loadOf(50007, '2026-05-27 00:00:00', '2026-06-01 00:00:00');
+  if (!pk || !mx) check('D1 load data function reachable', false, { reason: 'resourceLoad threw - see §LCRP-LOAD error' });
+  else {
+    const row = (rows, d) => rows.filter((x) => x.date === d).map((x) => [x.available, Number(x.capacity), Number(x.load), x.nodes])[0];
+    check('D1 two orders on one line the same day: load = sum of node wall time, overload seen', same(row(pk, '2008-08-16'), [true, 8, 48, 2]) && same(row(pk, '2008-08-15'), [true, 8, 0, 0]) && pk.length === 3, { rows: pk });
+    check('D1b a day the resource type does not work: capacity 0, load 0', same(row(pk, '2008-08-17'), [false, 0, 0, 0]) && same(row(mx, '2026-05-31'), [false, 0, 0, 0]), { sun2008: row(pk, '2008-08-17'), sun2026: row(mx, '2026-05-31') });
+    check('D1c a node starting mid-day loads only its part; a full day = 24.00 h against 8.00', same(row(mx, '2026-05-27'), [true, 8, 0, 0]) && same(row(mx, '2026-05-28'), [true, 8, 7.5, 1]) && same(row(mx, '2026-05-29'), [true, 8, 24, 1]) && mx.length === 5, { rows: mx });
+  }
   // ── Forward, on the state Backward left ──
   const rf = run(53020, { S_Resource_ID: 50000, ScheduleType: 'F' }), f = snap();
   const LF = { o: { 8000: ['2008-08-16 00:00:00', '2008-08-16 00:00:00'], 8001: ['2008-08-16 00:00:00', '2008-08-16 00:00:00'], 80000: ['2027-01-16 23:59:53', '2027-01-16 23:59:59'], 80001: ['2026-05-28 16:29:58', '2027-01-16 23:59:58'] },
