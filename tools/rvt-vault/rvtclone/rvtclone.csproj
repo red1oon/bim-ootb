@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- §RVT-CREATE-COPY P1 (bim-ootb prompts/RVT_LANE.md): rvtclone. AssemblyName = RvtIO.RootProbe, the friend assembly RvtIO itself names (src/RvtIO/RvtIO.csproj:30): it compiles against RvtIO internals as they are at the pin; no fork, no patch, no reflection. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>RvtIO.RootProbe</AssemblyName>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RvtIoBin Condition="'$(RVTIO_BIN)' != ''">$(RVTIO_BIN)</RvtIoBin>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RVTIO_PROJECT)' == ''">
+    <Reference Include="RvtIO"><HintPath>$(RvtIoBin)/RvtIO.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(RVTIO_PROJECT)' != ''">
+    <ProjectReference Include="$(RVTIO_PROJECT)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="OpenMcdf" Version="3.4.0" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />
+  </ItemGroup>
+</Project>
