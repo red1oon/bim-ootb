@@ -104,7 +104,7 @@
     // above, the local instrument when it answers (any size: it reads natively); else the tab up to the browser limit; above it, refuse.
     var t0 = performance.now(), r, via = 'tab', sha, bytes;
     var helper = file.size > PRACTICAL ? await hello() : null;
-    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=c939447b');
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=b7a05ab9');
     if (helper) {
       via = 'helper';
       console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size);

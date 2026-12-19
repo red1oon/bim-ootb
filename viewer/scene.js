@@ -1052,22 +1052,34 @@ async function setupScene(A) {
       }
     }
     var _saveT0 = performance.now();   // W-RVT-MERGE-SAVEDB-REOPEN: the film shows the seconds this line records
+    // §RVT-FILM-V2 F3 (owner 2026-12-20: "can give progress bar during Save"): the ONE bar of the .rvt reads (rvt_saved_params.js bar), four real steps,
+    // each painted BEFORE its blocking work (the export is synchronous: a bar set and not yielded to would never be seen). No percentage is invented: step k of 4.
+    var _bar = function() {}, _barN = 0;
+    try { if (!window.RvtSavedParams) await new Promise(function(ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=b7a05ab9'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      _bar = function(t, k) { _barN++; window.RvtSavedParams.bar(t === null ? null : 'Saving ' + (handle ? handle.name : name) + ': ' + t + ' · step ' + k + ' of 4', t === null ? false : k / 4);
+        return new Promise(function(r) { requestAnimationFrame(function() { setTimeout(r, 30); }); }); };
+    } catch (eBar) { console.warn('§SAVE_BAR unavailable ' + (eBar && eBar.message || eBar)); }
+    await _bar('packing the light', 1);
     // §LIGHT_FIELD_DB S5: pack + gzip the light field first (async, ~1-2 s on Hospital); _exportBuildingDb writes it synchronously
     if (window.LightZones && window.LightZones.dbPack) { try { await window.LightZones.dbPack(A); } catch (eLF) { console.warn('§LIGHT_FIELD_DB pack failed: ' + eLF.message); } }
     if (A.ensureLibDb) await A.ensureLibDb('save');   // §GEO_DB: the save folds the geometry tables in
+    await _bar('gathering the model (the long step)', 2);
     try { bytes = A._exportBuildingDb(); }
-    catch (e) { if (A.status) A.status.textContent = 'Save failed: ' + e.message; console.log('§SAVE_ERR ' + e.message); return; }
-    if (!bytes) { console.log('§SAVE_SKIP export null'); return; }
+    catch (e) { _bar(null); if (A.status) A.status.textContent = 'Save failed: ' + e.message; console.log('§SAVE_ERR ' + e.message); return; }
+    if (!bytes) { _bar(null); console.log('§SAVE_SKIP export null'); return; }
+    await _bar('writing ' + Math.round(bytes.byteLength / 1048576) + ' MB to the file', 3);
     var blob = new Blob([bytes], { type: 'application/x-sqlite3' });
     // Native Save As… (Chromium FSA) — the traditional desktop dialog. Fallback = download.
     if (handle) {
       try {
         var w = await handle.createWritable(); await w.write(blob); await w.close();
+        await _bar('done', 4); _bar(null); console.log('§SAVE_BAR steps=' + _barN);
         if (A.status) A.status.textContent = 'Saved ' + handle.name;
         console.log('§SAVE_DONE mode=fsa name=' + handle.name + ' bytes=' + bytes.byteLength + ' ms=' + Math.round(performance.now() - _saveT0));
         return;
       } catch (e) { console.warn('§SAVE_WRITE_FAIL ' + e.name + ': ' + e.message + ' -> download fallback'); }
     }
+    await _bar('done', 4); _bar(null); console.log('§SAVE_BAR steps=' + _barN);
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
@@ -1670,7 +1682,7 @@ async function setupScene(A) {
   A._loadRvtOpen = function() {
     if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
     A._rvtOpenLoaded = new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=620d57af';
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=a93c6dab';
       sc.onload = function() { resolve(true); };
       sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);

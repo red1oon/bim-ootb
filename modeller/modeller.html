@@ -613,7 +613,20 @@ function fitView() {
   if (frameBox(box, VIEWS[_viewIdx].dir)) setStat((typeof selectedMesh !== 'undefined' && selectedMesh) ? 'framed selection' : 'framed all'); else setStat('nothing to frame');
 }
 bFit.onclick = () => fitView();
-window.Bonsai.frameSelection = fitView;   // §THREADS jump-to-view (modeller_history.js restoreView): frame the selection, camera only
+window.Bonsai.frameSelection = fitView;
+// §OPEN-FIT (bim-ootb prompts/RVT_LANE.md §RVT-FILM-V2 F4, owner 2026-12-20: "too near to canvas on first load"): an Open never framed the model, so a big
+// building opened with the camera of the empty scene, inside it. Now the seed's end frames ALL once, unless the user already moved the camera during the open.
+let _openCam = null;
+window.Bonsai.openCamMark = () => { _openCam = camera.position.clone(); };
+window.Bonsai.frameAllOnOpen = (key) => {
+  const box = _authoredBox(), moved = !!(_openCam && camera.position.distanceTo(_openCam) > 1e-6); _openCam = null;
+  if (!box) { console.log('§OPEN-FIT INCONCLUSIVE building=' + key + ' (nothing drawn to frame)'); return false; }
+  if (moved) { console.log('§OPEN-FIT skipped building=' + key + ' (the camera was moved during the open: left where the user put it)'); return false; }
+  const s = box.getSize(new THREE.Vector3()); frameBox(box, VIEWS[_viewIdx].dir);
+  const d = camera.position.distanceTo(controls.target), r = Math.max(s.x, s.y, s.z, 0.5) * 0.5;
+  console.log('§OPEN-FIT building=' + key + ' size=' + s.x.toFixed(1) + 'x' + s.y.toFixed(1) + 'x' + s.z.toFixed(1) + ' radius=' + r.toFixed(1) + ' camera_dist=' + d.toFixed(1) + ' dist_over_radius=' + (d / r).toFixed(2));
+  return true;
+};   // §THREADS jump-to-view (modeller_history.js restoreView): frame the selection, camera only
 bView.onclick = () => {
   _viewIdx = (_viewIdx + 1) % VIEWS.length; const v = VIEWS[_viewIdx]; bView.querySelector('span').textContent = v.name;
   frameBox(_authoredBox() || new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(4, 3, 3)), v.dir); setStat('view: ' + v.name);
@@ -1431,7 +1444,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=d70ad0ce'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=dece3656'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
