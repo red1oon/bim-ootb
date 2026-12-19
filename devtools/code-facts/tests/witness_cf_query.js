@@ -213,6 +213,36 @@ const str = v => JSON.stringify(v);
   const cliOk = [m1, m2, m3, m4, m5, m6, m7].filter(Boolean).length;
   say(`  ${cliOk === 7 ? 'PASS' : 'FAIL'} Q7 code-facts q: missing DB names the generator=${m1} · --json rows = the class=${m2} · table with the count line=${m3} · stale said=${m4} (head stored=${hasHead}) · --db building=${m5txt} · error exits 1=${m6} · in help=${m7}`);
 
+  // ── the cockpit (PART G, G6): Q10 the two verbs, Q11 the grouped help, Q12 the saved questions, Q13 a person's own list ──
+  const cfx = args => cp.spawnSync(process.execPath, [CLI, ...args, '--root', ROOT], { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+  const lastLine = (txt, re) => txt.split('\n').filter(l => re.test(l)).pop() || '';
+  const dv = cfx(['dict', '--app', 'viewer']), dOwn = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_code_dict.js'), '--app', 'viewer', '--out', path.join(tmp, 'own.db')], { encoding: 'utf8', env, maxBuffer: 64 << 20 });   // the same HOME as the verb: the reference schemas found depend on it
+  const cv = cfx(['contract', '--app', 'viewer']), cOwn = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'tests', 'witness_table_contract.js'), '--app', 'viewer'], { encoding: 'utf8', env, maxBuffer: 64 << 20 });
+  const q10 = dv.status === 0 && lastLine(dv.stdout, /^§CODE_DICT app=viewer /) !== '' && lastLine(dv.stdout, /^§CODE_DICT app=viewer /) === lastLine(dOwn.stdout, /^§CODE_DICT app=viewer /) && fs.existsSync(path.join(dictAt, 'code_facts.db')) &&
+    cv.status === cOwn.status && lastLine(cv.stdout, /^§TABLE_CONTRACT app=viewer/) !== '' && lastLine(cv.stdout, /^§TABLE_CONTRACT app=viewer/) === lastLine(cOwn.stdout, /^§TABLE_CONTRACT app=viewer/);
+  say(`  ${q10 ? 'PASS' : 'FAIL'} Q10 verbs: dict prints the generator's own total line and writes the dictionary; contract prints the witness's own verdict line (exit ${cv.status} = ${cOwn.status})`);
+  const CFM = require(CLI), allVerbs = CFM.VERBS.map(v => v[0]).concat(CFM.EXTRA.map(e => e[0])), grouped = CFM.GROUPS.flatMap(g => g[1]);
+  const hl = helpTxt.split('\n'), heads = CFM.GROUPS.map(g => g[0]), headAt = heads.map(h => hl.indexOf(h)), under = h => { const a = hl.indexOf(h); let n = 0; for (let i = a + 1; i < hl.length && /^  \S/.test(hl[i]); i++) n++; return n; };
+  const q11 = allVerbs.every(v => grouped.filter(g => g === v).length === 1) && grouped.every(g => allVerbs.includes(g)) && headAt.every(i => i > 0) && heads.every((h, i) => under(h) === CFM.GROUPS[i][1].length) && CFM.GROUPS.length === 4;
+  say(`  ${q11 ? 'PASS' : 'FAIL'} Q11 help: verbs=${allVerbs.length}, each under exactly one of ${heads.length} headings (${heads.map(h => h + '=' + under(h)).join(', ')})`);
+  // the dictionary the CLI asks is now the one `dict --app viewer` wrote under this run's HOME
+  const SQ = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'queries.json'), 'utf8')).queries, dz = new SQL.Database(fs.readFileSync(path.join(dictAt, 'code_facts.db'))), Z = Query.on(dz);
+  const full = (q, a) => new Function('Query', '"use strict"; return (' + q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(a[+d - 1]))) + ');')(Z);
+  let sqOk = 0, sqRows = 0; const sqBad = [];
+  for (const q of SQ) { const a = String(q.example).split(/\s+/).slice(1), r = cfx(['q', '@' + q.name, ...a, '--json']); let got = null; try { got = JSON.parse(r.stdout); } catch (e) { /* not JSON */ }
+    const want = full(q, a); if (r.status === 0 && str(got) === str(want)) { sqOk++; sqRows += Array.isArray(want) ? want.length : 1; } else sqBad.push(q.name + ' exit=' + r.status + ' ' + String(r.stderr).slice(0, 80)); }
+  const lst = cfx(['q', '@']), listed = SQ.every(q => new RegExp('^  @' + q.name + '\\s', 'm').test(lst.stdout));
+  const unk = cfx(['q', '@no-such-question']), miss = cfx(['q', '@writers']);
+  const evil = cfx(['q', '@writers', 'tasks"; DROP TABLE CF_Table; --', '--json']), stillThere = cfx(['q', 'new Query("CF_Table").count()']);
+  const q12 = sqOk === SQ.length && SQ.length >= 6 && sqRows > 20 && listed && unk.status === 1 && /no saved question/.test(unk.stderr) && miss.status === 1 && /needs 1 argument/.test(miss.stderr) && evil.status === 0 && evil.stdout.trim() === '[]' && +stillThere.stdout.trim() > 0;
+  say(`  ${q12 ? 'PASS' : 'FAIL'} Q12 saved questions: ${sqOk}/${SQ.length} give the rows of their Query written out (${sqRows} rows) · listed=${listed} · unknown name exit=${unk.status} · missing argument exit=${miss.status} · a quote and a ';' in an argument stay a value (rows=${evil.stdout.trim()}, tables left=${stillThere.stdout.trim()})${sqBad.length ? ' · bad: ' + sqBad.join(' | ') : ''}`);
+  fs.mkdirSync(path.join(home, '.config', 'code-facts'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.config', 'code-facts', 'queries.json'), JSON.stringify({ queries: [{ name: 'apps', what: 'the apps in the dictionary', query: 'new Query("CF_App").setOrderBy("Name").list()' }, { name: 'writers', what: 'mine: how many writers', query: 'new Query("CF_TableAccess","TableName=? AND Mode<>?").setParameters($1,"R").count()' }] }));
+  const mine = cfx(['q', '@apps', '--json']), over = cfx(['q', '@writers', 'tasks']), lst2 = cfx(['q', '@']);
+  let q13 = false; try { q13 = mine.status === 0 && str(JSON.parse(mine.stdout)) === str(new Z('CF_App').setOrderBy('Name').list()) && +over.stdout.trim() === new Z('CF_TableAccess', 'TableName=? AND Mode<>?').setParameters('tasks', 'R').count() && /@apps .*\(yours\)/.test(lst2.stdout) && /@writers .*\(yours\)/.test(lst2.stdout); } catch (e) { /* not JSON */ }
+  say(`  ${q13 ? 'PASS' : 'FAIL'} Q13 a person's own ~/.config/code-facts/queries.json adds @apps and overrides @writers (both marked "yours" in the list)`);
+  dz.close();
+
   // Q8 dev-side only
   const tracked = cp.execFileSync('git', ['-C', ROOT, 'ls-files', '*.html', '*sw.js', '*modules.json'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(Boolean);
   const namers = tracked.filter(f => fs.existsSync(path.join(ROOT, f)) && fs.readFileSync(path.join(ROOT, f), 'utf8').includes('code-facts/query'));
@@ -220,10 +250,10 @@ const str = v => JSON.stringify(v);
   say(`  ${q8 ? 'PASS' : 'FAIL'} Q8 dev-side only: pages/sw/manifests naming it=${namers.length} of ${tracked.length} read, the file itself requires nothing`);
 
   const R = real.rows, inconclusive = !bld || !erp || !inact;
-  const pass = w.fail === 0 && throwsOk && q4 && q5 && q6 && q9 && red === redN && cliOk === 7 && q8;
+  const pass = w.fail === 0 && throwsOk && q4 && q5 && q6 && q9 && q10 && q11 && q12 && q13 && red === redN && cliOk === 7 && q8;
   const verdict = inconclusive ? 'INCONCLUSIVE' : pass ? 'PASS' : 'FAIL';
   say(`§CF_QUERY cases=${R.length} same_rows=${R.filter(r => r.same_rows).length}/${R.length} same_sql=${R.filter(r => r.has_sql && r.same_sql).length}/${R.filter(r => r.has_sql).length} throws=${real.thr.filter(t => t.ok).length}/${real.thr.length}` +
-    ` readonly=${q4 ? 'Y' : 'N'} not_ported=${np}/${Query.NOT_PORTED.length} hosts=${q6 ? 2 : 1}/2 handles=${q9 ? 2 : 1}/2 cli=${cliOk}/7 dev_only=${q8 ? 'Y' : 'N'} red=${red}/${redN} dbs=dictionary${bld ? '+building' : ''}${erp && inact ? '+erp(' + inact.t + ')' : ''} verdict=${verdict}` +
+    ` readonly=${q4 ? 'Y' : 'N'} not_ported=${np}/${Query.NOT_PORTED.length} hosts=${q6 ? 2 : 1}/2 handles=${q9 ? 2 : 1}/2 cli=${cliOk}/7 cockpit=${[q10, q11, q12, q13].filter(Boolean).length}/4 dev_only=${q8 ? 'Y' : 'N'} red=${red}/${redN} dbs=dictionary${bld ? '+building' : ''}${erp && inact ? '+erp(' + inact.t + ')' : ''} verdict=${verdict}` +
     (inconclusive ? ` (missing: ${!bld ? 'building DB ' : ''}${!erp ? 'ad_seed.db ' : ''}${erp && !inact ? 'an inactive ERP record' : ''})` : ''));
   const logArg = process.argv.indexOf('--log'); if (logArg > 0) fs.writeFileSync(process.argv[logArg + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);

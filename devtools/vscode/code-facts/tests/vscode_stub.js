@@ -25,7 +25,8 @@ function install(ROOT) {
       onDidSaveTextDocument(fn) { reg.saves++; reg.saveFns = (reg.saveFns || []).concat([fn]); reg.onSave = d => reg.saveFns.forEach(f => f(d)); return { dispose() {} }; }
     },
     commands: { registerCommand(id, fn) { reg.commands.push(id); reg.commandFns[id] = fn; return { dispose() {} }; } },
-    window: { showInformationMessage(m) { reg.infos.push(m); return Promise.resolve(undefined); }, showTextDocument(d) { reg.shown.push(d); return Promise.resolve(undefined); }, showWarningMessage(m) { reg.warnings.push(m); return Promise.resolve(undefined); }, activeTextEditor: undefined,
+    window: { showQuickPick(items, o) { reg.picks = (reg.picks || []).concat([{ items, o }]); return Promise.resolve(reg.pickAnswer ? reg.pickAnswer(items, o) : undefined); }, showInputBox(o) { reg.inputs = (reg.inputs || []).concat([o]); return Promise.resolve(reg.inputAnswer ? reg.inputAnswer(o) : undefined); },
+      showInformationMessage(m) { reg.infos.push(m); return Promise.resolve(undefined); }, showTextDocument(d) { reg.shown.push(d); return Promise.resolve(undefined); }, showWarningMessage(m) { reg.warnings.push(m); return Promise.resolve(undefined); }, activeTextEditor: undefined,
       createOutputChannel() { reg.channels = (reg.channels || 0) + 1; return { appendLine(s) { reg.lines.push(String(s)); }, show() {}, dispose() {} }; },
       createStatusBarItem() { reg.status = { show() { this.shown = true; }, hide() { this.shown = false; }, dispose() {} }; (reg.statusItems = reg.statusItems || []).push(reg.status); return reg.status; },
       onDidChangeActiveTextEditor(fn) { reg.onEditor = fn; return { dispose() {} }; },
