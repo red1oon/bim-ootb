@@ -321,7 +321,7 @@ export function create(ctx) {
   }
   function mrpDeleteOrder(trx, o) {
     const w = { pp_order_id: o.pp_order_id, ad_client_id: o.ad_client_id };
-    let set = trx.find('pp_mrp', w).filter((m) => m.ordertype === 'SOP');
+    let set = trx.find('pp_mrp', w).filter((m) => m.ordertype === 'SOO');   // MPPMRP.ORDERTYPE_SalesOrder = "SOO" (:521-523): a Make-to-Order order's SALES row is detached, its own supply row then goes with the deletes below
     if (!set.length) set = trx.find('pp_mrp', w).filter((m) => m.ordertype === 'MOP' && m.typemrp === 'S');   // "MO created manually"
     set.forEach((m) => { trx.update('pp_mrp', m, { pp_order_id: null }); });                                       // mrp.setPP_Order_ID(0): the supply row is KEPT, detached
     trx.find('pp_mrp', w).filter((m) => m.docstatus === 'DR' || m.docstatus === 'VO').forEach((m) => trx.del('pp_mrp', m));
