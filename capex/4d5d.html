@@ -3,43 +3,75 @@
 <link rel="stylesheet" href="dash.css">
 <style>table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}th{color:var(--mut);font-weight:600}.num{text-align:right}</style>
 </head><body>
-<main style="padding:20px;max-width:1100px;margin:auto">
+<main style="padding:20px;max-width:1200px;margin:auto">
   <p><a href="index.html">&larr; Dashboard</a></p>
-  <h1 id="title">4D / 5D schedule and cost</h1>
+  <h1>4D / 5D</h1>
   <p id="src" class="sub"></p>
-  <h2>Schedule (4D)</h2><table id="tasks"><thead><tr><th>Task</th><th>Phase</th><th>Start</th><th>Finish</th><th class="num">Days</th><th class="num">Qty</th></tr></thead><tbody></tbody></table>
-  <h2>Cost (5D)</h2><table id="cost"><thead><tr><th>Material</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Cost (BDT)</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+  <h2>4D — Gantt Timeline</h2>
+  <div id="gantt" style="overflow-x:auto"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+    <div><h2>S-curve (tasks finished)</h2><svg id="scurve" viewBox="0 0 520 220" width="100%"></svg></div>
+    <div><h2>Phase duration (days)</h2><svg id="phases" viewBox="0 0 520 220" width="100%"></svg></div>
+  </div>
+  <h2>5D — Bill of Quantities</h2>
+  <table id="cost"><thead><tr><th>Material</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Cost (BDT)</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
   <p id="note" class="sub"></p>
 </main>
 <script src="../viewer/analysis_sidecar.js"></script>
 <script>
-// §4D5D lens — the page takes its inputs from URL parameters: ?sched=<4d.v1.json>&qty=<5d.v1.json>&rates=<rates.json>. No building database.
-// Schedule and cost come from the files; the page computes no dates or prices of its own.
+// §4D5D lens — the original 4D/5D shape (Gantt on top, curves, then the 5D BOQ). Inputs by URL: ?sched=<4d.v1.json>&qty=<5d.v1.json>&rates=<rates.json>.
+// Dates and prices come from the files; the page computes none of its own. Charts that need building geometry or resources are not shown.
 (function () {
-  var P = new URLSearchParams(location.search), AS = window.AnalysisSidecar;
+  var P = new URLSearchParams(location.search), AS = window.AnalysisSidecar, NS = 'http://www.w3.org/2000/svg';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var get = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }); };
   var fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  var el = function (t, a, parent) { var e = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (parent) parent.appendChild(e); return e; };
+  var PH = ['#2f5bea', '#1f9d55', '#e8a317', '#8e44ad', '#d35400', '#16a085', '#7f8c8d'];
   Promise.all([P.get('sched') ? get(P.get('sched')) : null, P.get('qty') ? get(P.get('qty')) : null, P.get('rates') ? get(P.get('rates')) : null])
     .then(function (d) {
       var s4 = AS.json4D(d[0]), s5 = AS.json5D(d[1]), rates = d[2] || {};
       document.getElementById('src').textContent = 'Schedule and cost from the ERP planning run · no building geometry';
-      if (s4) {
-        document.querySelector('#tasks tbody').innerHTML = s4.tasks.map(function (t) {
-          return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.phase) + '</td><td>' + esc(t.startDate) + '</td><td>' + esc(t.finishDate) + '</td><td class="num">' + esc(t.duration) + '</td><td class="num">' + fmt(t.qty) + '</td></tr>';
-        }).join('');
-        console.log('§4D5D_TASKS n=' + s4.tasks.length + ' source=' + s4.source);
-      }
-      if (s5) {
-        var priced = AS.apply5DRates(s5, rates, 'BDT'), tot = 0;
-        document.querySelector('#cost tbody').innerHTML = priced.map(function (r) { tot += r.cost;
-          return '<tr><td>' + esc(r.cls) + '</td><td class="num">' + fmt(r.count) + '</td><td class="num">' + fmt(r.rate) + '</td><td class="num">' + fmt(r.cost) + '</td></tr>'; }).join('');
-        document.querySelector('#cost tfoot').innerHTML = '<tr><th colspan="3">Total</th><th class="num">' + fmt(tot) + '</th></tr>';
-        console.log('§4D5D_COST rows=' + priced.length + ' total=' + tot);
-      }
-      document.getElementById('note').textContent = 'Plan figures from the ERP planning run. Rates are the public-rate purchase prices in the file.';
+      if (s4) renderGantt(s4.tasks), renderS(s4.tasks), renderPhases(s4.tasks);
+      if (s5) renderBOQ(s5, rates);
+      document.getElementById('note').textContent = 'Plan figures from the ERP planning run. Rates are the purchase prices in the file.';
     })
-    .catch(function (e) { document.getElementById('note').textContent = 'No schedule or cost loaded: ' + e.message; console.log('§4D5D_ERROR ' + e.message); });
+    .catch(function (e) { document.getElementById('note').textContent = 'No schedule or cost loaded: ' + e.message; });
+  function renderGantt(tasks) {
+    var t0 = Math.min.apply(null, tasks.map(function (t) { return t.startDay; })), t1 = Math.max.apply(null, tasks.map(function (t) { return t.finishDay; }));
+    var W = 1100, LW = 260, rowH = 14, H = tasks.length * rowH + 30, sc = (W - LW - 10) / Math.max(1, t1 - t0);
+    var host = document.getElementById('gantt'); host.innerHTML = '';
+    var svg = el('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H }, host);
+    tasks.forEach(function (t, i) {
+      var y = 20 + i * rowH, x = LW + (t.startDay - t0) * sc, w = Math.max(2, (t.finishDay - t.startDay) * sc);
+      el('text', { x: 4, y: y + 10, 'font-size': 10, fill: '#1c2433' }, svg).textContent = t.name;
+      el('rect', { x: x, y: y, width: w, height: rowH - 3, fill: PH[Math.max(0, Object.keys(phaseIdx(tasks)).indexOf(t.phase)) % PH.length] }, svg);
+    });
+  }
+  function phaseIdx(tasks) { var o = {}; tasks.forEach(function (t) { if (!(t.phase in o)) o[t.phase] = Object.keys(o).length; }); return o; }
+  function renderS(tasks) {
+    var svg = document.getElementById('scurve'); svg.innerHTML = '';
+    var days = tasks.map(function (t) { return t.finishDay; }).sort(function (a, b) { return a - b; }), n = days.length, d0 = days[0], d1 = days[n - 1], W = 520, H = 220, pad = 30;
+    var pts = days.map(function (d, i) { return [pad + (d - d0) / Math.max(1, d1 - d0) * (W - pad - 10), H - 20 - (i + 1) / n * (H - 40)]; });
+    el('line', { x1: pad, y1: H - 20, x2: W - 10, y2: H - 20, stroke: '#ccc' }, svg); el('line', { x1: pad, y1: 10, x2: pad, y2: H - 20, stroke: '#ccc' }, svg);
+    el('polyline', { points: pts.map(function (p) { return p.join(','); }).join(' '), fill: 'none', stroke: '#2f5bea', 'stroke-width': 2 }, svg);
+    el('text', { x: pad, y: H - 4, 'font-size': 10 }, svg).textContent = 'day ' + d0 + ' to day ' + d1;
+  }
+  function renderPhases(tasks) {
+    var svg = document.getElementById('phases'); svg.innerHTML = '';
+    var by = {}; tasks.forEach(function (t) { by[t.phase] = Math.max(by[t.phase] || 0, t.finishDay) - Math.min.apply(null, tasks.filter(function (x) { return x.phase === t.phase; }).map(function (x) { return x.startDay; })); });
+    var keys = Object.keys(by), mx = Math.max.apply(null, keys.map(function (k) { return by[k]; })), bw = 480 / Math.max(1, keys.length);
+    keys.forEach(function (k, i) { var h = by[k] / Math.max(1, mx) * 170, x = 30 + i * bw;
+      el('rect', { x: x + 6, y: 190 - h, width: bw - 12, height: h, fill: PH[i % PH.length] }, svg);
+      el('text', { x: x + 6, y: 205, 'font-size': 10 }, svg).textContent = k;
+      el('text', { x: x + 6, y: 186 - h, 'font-size': 10 }, svg).textContent = by[k]; });
+  }
+  function renderBOQ(s5, rates) {
+    var priced = AS.apply5DRates(s5, rates, 'BDT'), tot = 0;
+    document.querySelector('#cost tbody').innerHTML = priced.map(function (r) { tot += r.cost;
+      return '<tr><td>' + esc(r.cls) + '</td><td class="num">' + fmt(r.count) + '</td><td class="num">' + fmt(r.rate) + '</td><td class="num">' + fmt(r.cost) + '</td></tr>'; }).join('');
+    document.querySelector('#cost tfoot').innerHTML = '<tr><th colspan="3">Total</th><th class="num">' + fmt(tot) + '</th></tr>';
+  }
 })();
 </script>
 </body></html>
