@@ -490,6 +490,14 @@
     }); tk.free();
     var sq = db.prepare('INSERT OR IGNORE INTO task_sequences VALUES (?,?,?,?)');
     data.taskSequences.forEach(function (q) { sq.run([q.predId, q.succId, q.type, q.lag]); }); sq.free();
+    // §PLAN_COST — a programme that arrives WITH its own cost per task (the ERP plan: erp/plugins/libero_mrp.mjs masterSchedule) keeps it in task_cost. A task with no model
+    // element cannot be costed from elements (ScheduleAuthor.foldCost), so its cost is the one it came with. Absent taskCosts = no table, nothing changes (P6 imports).
+    if (data.taskCosts && data.taskCosts.length) {
+      db.run('CREATE TABLE IF NOT EXISTS task_cost (task_id TEXT PRIMARY KEY, qty REAL, uom TEXT, cost REAL, currency TEXT, source TEXT)');
+      var tc = db.prepare('INSERT OR REPLACE INTO task_cost (task_id,qty,uom,cost,currency,source) VALUES (?,?,?,?,?,?)');
+      data.taskCosts.forEach(function (c) { tc.run([c.taskId, c.qty, c.uom, c.cost, c.currency, c.source]); }); tc.free();
+      console.log('§PLAN_COST stored=' + data.taskCosts.length + ' total=' + data.taskCosts.reduce(function (a, c) { return a + (c.cost || 0); }, 0).toFixed(2));
+    }
     var cl = db.prepare('INSERT INTO calendars VALUES (?,?,?)');
     data.calendars.forEach(function (c) { cl.run([c.name, c.recurrenceType, c.raw]); }); cl.free();
     var nSel = 0;
