@@ -17,7 +17,7 @@ const ROOT = paths.ootb(), lines = [], say = l => { lines.push(l); console.log(l
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png' };
 (async () => {
   let PW; try { PW = require(paths.nodeModule('playwright')); } catch (e) { say('§CODE_DICT_WINDOW_LIVE verdict=INCONCLUSIVE (no playwright: ' + e.message + ')'); process.exit(1); }
-  const res = await gen.build({ root: ROOT, app: 'viewer' }), T = gen.tablesOf(res);
+  const res = await gen.buildAll({ root: ROOT }), T = gen.tablesOf(res);
   const bundle = path.join(ROOT, 'devtools', 'code-facts', 'code_dictionary.bundle.mjs'); gen.writeBundle(res, bundle);
   const srv = http.createServer((req, rs) => { const p = decodeURIComponent(req.url.split('?')[0]), f = path.join(ROOT, p); if (!f.startsWith(ROOT)) { rs.writeHead(403); rs.end(); return; }
     fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); rs.end(); return; } rs.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); rs.end(b); }); });

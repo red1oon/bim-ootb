@@ -23,7 +23,17 @@ const gen = require('../gen_code_dict.js');
 
 const lines = [];
 const say = l => { lines.push(l); console.log(l); };
-const APP = 'viewer', ROOT = paths.ootb();
+const APP = (i => i > 0 ? process.argv[i + 1] : 'viewer')(process.argv.indexOf('--app')), ROOT = paths.ootb();
+// With no --app: one child run per app, one verdict line per app and one total (X of N apps).
+if (!process.argv.includes('--app')) {
+  const cpw = require('child_process'), apps = gen.APPS, out = [];
+  for (const a of apps) { const r = cpw.spawnSync(process.execPath, [__filename, '--app', a], { encoding: 'utf8', maxBuffer: 64 << 20 }); process.stdout.write(r.stdout); const v = (r.stdout.match(/verdict=(\w+)/g) || []).pop() || 'verdict=FAIL'; out.push([a, v.slice(8)]); }
+  const pass = out.filter(x => x[1] === 'PASS').length, total = out.length && pass === out.length ? 'PASS' : out.some(x => x[1] === 'FAIL') || !out.length ? 'FAIL' : 'INCONCLUSIVE';
+  const all = '§CODE_DICT_W_ALL apps=' + pass + '/' + out.length + ' ' + out.map(x => x[0] + '=' + x[1]).join(' ') + ' verdict=' + total;
+  console.log(all); const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], all + '\n');
+  process.exit(total === 'PASS' ? 0 : 1);
+}
+
 
 const PLANT = `// zz_planted.js: written by witness_code_dict.js into a COPY tree, never into the repo
 // DELETE FROM elements_meta
@@ -40,7 +50,7 @@ function plantedTrigger(db) {
 `;
 
 (async () => {
-  const refs = gen.defaultRefs(ROOT);
+  const refs = gen.defaultRefs(ROOT, APP);
   if (!refs.length) { say('§CODE_DICT_W app=' + APP + ' refs=0 verdict=INCONCLUSIVE (no reference schema: no building DB between 100 kB and 40 MB found)'); process.exit(1); }
   const res = await gen.build({ root: ROOT, app: APP, refs, log: say });
   say(gen.statLine(res));

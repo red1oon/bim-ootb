@@ -20,6 +20,16 @@ const { Witness } = require('../../witness_kit/contract');
 const gen = require('../gen_code_dict.js');
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 const APP = arg('--app') || 'viewer', ROOT = paths.ootb(), lines = [], say = l => { lines.push(l); console.log(l); };
+// With no --app: one child run per app, one verdict line per app and one total (X of N apps).
+if (!process.argv.includes('--app')) {
+  const cpw = require('child_process'), apps = gen.APPS.filter(a => fs.existsSync(path.join(ROOT, a, 'questions.json'))), out = [];
+  for (const a of apps) { const r = cpw.spawnSync(process.execPath, [__filename, '--app', a], { encoding: 'utf8', maxBuffer: 64 << 20 }); process.stdout.write(r.stdout); const v = (r.stdout.match(/verdict=(\w+)/g) || []).pop() || 'verdict=FAIL'; out.push([a, v.slice(8)]); }
+  const pass = out.filter(x => x[1] === 'PASS').length, total = out.length && pass === out.length ? 'PASS' : out.some(x => x[1] === 'FAIL') || !out.length ? 'FAIL' : 'INCONCLUSIVE';
+  const all = '§TABLE_CONTRACT_ALL apps=' + pass + '/' + out.length + ' ' + out.map(x => x[0] + '=' + x[1]).join(' ') + ' verdict=' + total;
+  console.log(all); const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], all + '\n');
+  process.exit(total === 'PASS' ? 0 : 1);
+}
+
 
 /** Judge one extraction against one declaration. */
 function judge(res, declared) {
@@ -37,7 +47,7 @@ const key = j => JSON.stringify(j.pairs.map(p => p.table + '|' + p.file).sort())
 (async () => {
   const q = gen.readQuestions(ROOT, APP);
   if (!q.exists) { say(`§TABLE_CONTRACT app=${APP} verdict=INCONCLUSIVE (no ${APP}/questions.json: nothing is declared yet; node scripts/gen_code_dict.js --app ${APP} --declare)`); process.exit(1); }
-  const declared = gen.declaredWriters(q.doc), refs = gen.defaultRefs(ROOT);
+  const declared = gen.declaredWriters(q.doc), refs = gen.defaultRefs(ROOT, APP);
   const bare = await gen.build({ root: ROOT, app: APP, refs: [] }), J = judge(bare, declared);
   for (const p of J.pairs.filter(x => !x.declared)) say(`  UNDECLARED writer: ${p.file} writes ${p.table}. To allow it, add "${p.file}" to the owners of {"question":"${gen.questionOf(p.table)}"} in ${APP}/questions.json`);
   for (const t of J.newTables) say(`  NEW TABLE with no declared writer: ${t}. Add {"question":"${gen.questionOf(t)}","owners":[…]} to ${APP}/questions.json`);

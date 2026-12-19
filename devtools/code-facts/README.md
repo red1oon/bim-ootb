@@ -23,7 +23,7 @@ Plain node, no npm, no network module, named by no page, loader or `sw.js`. Spec
 The codebase as tables, asked the iDempiere way. Generated, never stored; nothing here reaches a user.
 
 ```
-node scripts/gen_code_dict.js                 # 5 s: writes ~/.cache/bim_code_facts/code_facts.db (CF_Module, CF_Table, CF_Function, CF_TableAccess)
+node scripts/gen_code_dict.js                 # 10 s: viewer + modeller + erp into ~/.cache/bim_code_facts/code_facts.db (CF_App, CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable); --app viewer for one
 node devtools/code-facts/code-facts.js q 'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").setOrderBy("Module, Line").list()'
 node devtools/code-facts/code-facts.js q 'new Query("elements_meta","ifc_class=?").setParameters("IfcDoor").count()' --db buildings/Duplex_extracted.db
 node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").setParameters("Sales%").setOnlyActiveRecords(true).getSQL()' --db erp/ad_seed.db
@@ -47,7 +47,9 @@ then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/
 Zoom on a table). Stop the bundle in the Plugins pill and the windows and their rows are gone. There is no window code: the bundle is a Ninja
 model (`erp/ninja_stage.js` stages it) plus rows.
 
-**The writers contract** (`viewer/questions.json`): per table the viewer writes, the files allowed to write it, extracted once and frozen.
+A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
+
+**The writers contract** (`viewer/questions.json`, `modeller/questions.json`, `erp/questions.json`): per table an app writes, the files allowed to write it, extracted once and frozen.
 `node scripts/tests/witness_table_contract.js` fails when a file not on a table's line starts writing it, or a new table has no line, and prints
 the line to add. `node scripts/gen_code_dict.js --declare` adds what is missing and never removes.
 

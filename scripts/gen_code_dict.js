@@ -119,7 +119,7 @@ function rootMap(db) {
       kinds.set(String(name).toLowerCase(), type);
       if (root) map.set(dbi + ':' + root, String(tbl).toLowerCase());
     }
-    map.set(dbi + ':1', 'sqlite_master');
+    map.set(dbi + ':1', dbi ? 'sqlite_temp_master' : 'sqlite_master');
   }
   return { map, kinds };
 }
@@ -131,7 +131,7 @@ function askSqlite(db, roots, stmt, fill) {
   catch (e) {
     const msg = String(e && e.message || e);
     if (/already exists|duplicate column name/.test(msg)) return { ok: true, R: new Set(), W: new Set(), vtab: false };   // a CREATE of a table the schema holds: it parsed
-    const reason = /no such table/.test(msg) ? 'no_table' : /no such column|has no column/.test(msg) ? 'no_column' : /no such module/.test(msg) ? 'no_module'
+    const reason = /no such function/.test(msg) ? 'no_function' : /no such table/.test(msg) ? 'no_table' : /no such column|has no column/.test(msg) ? 'no_column' : /no such module/.test(msg) ? 'no_module'
       : /syntax error|incomplete input|unrecognized token/.test(msg) ? 'syntax' : /ambiguous column/.test(msg) ? 'ambiguous_column' : /values for \d+ columns|columns but \d+ values/.test(msg) ? 'column_count' : 'other';
     return { ok: false, reason, detail: msg.slice(0, 160) };
   }
@@ -202,9 +202,9 @@ function scanFile(espree, src) {
 }
 
 // ── the generator ─────────────────────────────────────────────────────────────────────────────────────────────────
-function defaultRefs(root) {
-  const out = [], seen = new Set();
-  for (const dir of [path.join(root, 'buildings'), paths.home('bim-ootb', 'buildings')]) {   // a worktree holds few building DBs (most are gitignored): the shared checkout's are read too
+function defaultRefs(root, app) {
+  const out = [], seen = new Set(), own = app && app !== 'erp' ? [path.join(root, app), paths.home('bim-ootb', app)] : [];   // an app's own small DBs (the modeller's rules and library files)
+  for (const dir of [path.join(root, 'buildings'), paths.home('bim-ootb', 'buildings')].concat(own)) {   // a worktree holds few building DBs (most are gitignored): the shared checkout's are read too
     if (fs.existsSync(dir)) for (const n of fs.readdirSync(dir).sort()) {
       if (!/\.db$/.test(n) || seen.has(n)) continue; const p = path.join(dir, n), sz = fs.statSync(p).size;
       if (sz > 100e3 && sz < 40e6) { out.push(p); seen.add(n); }
@@ -223,7 +223,7 @@ async function build(o) {
   const root = path.resolve(o.root), app = o.app, log = o.log || (() => {});
   const espree = require(paths.nodeModule('espree'));
   const SQL = await require(paths.nodeModule('sql.js'))();
-  const refs = o.refs || defaultRefs(root);
+  const refs = o.refs || defaultRefs(root, app);
   // Reference schemas. [0] = the union of every reference DB (first definition of a table wins). Real DBs differ in their columns
   // (an older building lacks a newer column), so each building DB is also kept as its own schema, with the ERP seed beside it.
   // A statement is judged on the first schema that prepares it.
@@ -245,13 +245,25 @@ async function build(o) {
   for (const sc of schemas) sc.roots = rootMap(sc.db);
   const roots = schemas[0].roots;
   /** First schema that prepares the statement; '?' for a run-time part first, then nothing, then 1 (a fragment, not a value). */
-  const ask = st => {
+  const ask1 = st => {
     const fills = st.includes(MARK) ? ['?', '', '1'] : ['?']; let firstErr = null;
     for (const fill of fills) for (const sc of schemas) { const r = askSqlite(sc.db, sc.roots, st, fill); if (r.ok) return Object.assign(r, { fill, schema: sc.name, kinds: sc.roots.kinds }); if (!firstErr) firstErr = r; }
     return firstErr;
   };
+  // A statement that calls an SQL function the app registers at run time (invoiceOpen(…), to_char(…)) cannot be prepared here: give the
+  // reference schemas a stand-in of that name (every arity up to 8; it is never run, EXPLAIN only) and ask again, so its tables are still confirmed.
+  const stubbed = new Set();
+  const ask = st => {
+    for (let n = 0; n < 8; n++) {
+      const r = ask1(st), m = !r.ok && r.reason === 'no_function' && /no such function: (\w+)/.exec(r.detail);
+      if (!m || stubbed.has(m[1].toLowerCase())) return r;
+      stubbed.add(m[1].toLowerCase());
+      for (const sc of schemas) for (let k = 0; k <= 8; k++) { try { sc.db.create_function(m[1], new Function(...Array.from({ length: k }, (_, x) => 'a' + x), 'return null')); } catch (e) { /* this build refuses the arity */ } }
+    }
+    return ask1(st);
+  };
   const access = [], functions = [], unitRows = [], diffs = [];
-  const stats = { files: files.length, parse_errors: parseErrors.length, literals: 0, statements: 0, control: 0, not_sql: 0, static: 0, exact: 0, partial: 0, diff: 0, dynamic: 0, unknown: 0, unknown_by: {} };
+  const stats = { files: files.length, parse_errors: parseErrors.length, literals: 0, statements: 0, control: 0, not_sql: 0, app_functions: 0, static: 0, exact: 0, partial: 0, diff: 0, dynamic: 0, unknown: 0, unknown_by: {} };
   for (const s of scanned) {
     for (const fn of s.functions) functions.push({ file: s.file, name: fn.name, line: fn.line });
     for (const u of s.units) {
@@ -291,15 +303,32 @@ async function build(o) {
       if (rowsOfUnit.length && rowsOfUnit.every(r => r === null)) stats.not_sql++; else if (rowsOfUnit.length) { stats.literals++; unitRows.push({ file: s.file, line: u.line }); }
     }
   }
+  stats.app_functions = stubbed.size;
   const tables = [];
   const used = new Set(access.filter(a => a.certainty !== 'DYNAMIC' && a.table !== '(none)').map(a => a.table));
   for (const t of [...used].sort()) {
     let cols = ''; try { const r = ref.exec(`SELECT group_concat(name, ', ') FROM pragma_table_info('${t.replace(/'/g, "''")}')`); cols = (r[0] && r[0].values[0][0]) || ''; } catch (e) { /* not in the reference schema */ }
     tables.push({ name: t, source: tableSrc.get(t) || (t === 'sqlite_master' || t === 'sqlite_schema' ? 'sqlite' : 'not in the reference schema'), kind: roots.kinds.get(t) || '', columns: cols });
   }
-  const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
+  const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
   schemas.forEach(sc => sc.db.close());
-  return { app, root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors };
+  return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort() };
+}
+
+const APPS = ['viewer', 'modeller', 'erp'];
+/** Several apps as ONE dictionary: a table is one row whatever app touches it; a module keeps its app. */
+async function buildAll(o) {
+  const apps = o.apps || APPS, parts = [];
+  for (const app of apps) parts.push(await build({ root: o.root, app, refs: o.refs, log: o.log }));
+  if (parts.length === 1) return parts[0];
+  const tables = new Map(), stats = { unknown_by: {} };
+  for (const p of parts) {
+    for (const t of p.tables) { const had = tables.get(t.name); if (!had || (had.source === 'not in the reference schema' && t.source !== had.source)) tables.set(t.name, t); }
+    for (const [k, v] of Object.entries(p.stats)) { if (k === 'unknown_by') for (const [w, n] of Object.entries(v)) stats.unknown_by[w] = (stats.unknown_by[w] || 0) + n; else stats[k] = (stats[k] || 0) + v; }
+  }
+  const cat = k => parts.flatMap(p => p[k]);
+  return { app: apps.join('+'), apps, parts, root: parts[0].root, refs: [...new Set(cat('refs'))], modules: cat('modules'), tables: [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1),
+    functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort() };
 }
 
 /**
@@ -308,19 +337,19 @@ async function build(o) {
  * @returns {{CF_App:object[], CF_Module:object[], CF_Table:object[], CF_Function:object[], CF_TableAccess:object[], CF_ModuleTable:object[]}}
  */
 function tablesOf(res) {
-  const modId = new Map(), tabId = new Map(), fnId = new Map();
-  const CF_Module = res.modules.map((m, i) => { modId.set(m.file, i + 1); return { CF_Module_ID: i + 1, CF_App_ID: 1, Name: m.file, File: m.file, IsInManifest: m.inManifest, LoadMode: m.load, Owner: m.owner, DepsCount: m.deps }; });
+  const modId = new Map(), tabId = new Map(), fnId = new Map(), apps = res.apps || [res.app], appId = f => apps.indexOf(f.split('/')[0]) + 1;
+  const CF_Module = res.modules.map((m, i) => { modId.set(m.file, i + 1); return { CF_Module_ID: i + 1, CF_App_ID: appId(m.file), Name: m.file, App: m.file.split('/')[0], File: m.file, IsInManifest: m.inManifest, LoadMode: m.load, Owner: m.owner, DepsCount: m.deps }; });
   const names = new Map(res.tables.map(t => [t.name, t]));
   for (const a of res.access) if (!names.has(a.table)) names.set(a.table, { name: a.table, source: a.table === '(none)' ? 'a statement that names no table' : 'the name is built at run time', kind: a.table === '(none)' ? 'none' : 'run-time name', columns: '' });
   const count = (t, mode) => new Set(res.access.filter(a => a.table === t && (mode === 'W' ? a.mode !== 'R' : a.mode === 'R')).map(a => a.file + ':' + a.line)).size;
-  const CF_Table = [...names.values()].sort((a, b) => a.name < b.name ? -1 : 1).map((t, i) => { tabId.set(t.name, i + 1); return { CF_Table_ID: i + 1, CF_App_ID: 1, Name: t.name, TableName: t.name, Source: t.source, Kind: t.kind, Columns: t.columns, Readers: count(t.name, 'R'), Writers: count(t.name, 'W') }; });
+  const CF_Table = [...names.values()].sort((a, b) => a.name < b.name ? -1 : 1).map((t, i) => { tabId.set(t.name, i + 1); return { CF_Table_ID: i + 1, Name: t.name, TableName: t.name, Apps: [...new Set(res.access.filter(a => a.table === t.name).map(a => a.file.split('/')[0]))].sort().join(', '), Source: t.source, Kind: t.kind, Columns: t.columns, Readers: count(t.name, 'R'), Writers: count(t.name, 'W') }; });
   const CF_Function = res.functions.map((f, i) => { fnId.set(f.file + '|' + f.name + '|' + f.line, i + 1); return { CF_Function_ID: i + 1, CF_Module_ID: modId.get(f.file), Name: f.name, Line: f.line }; });
-  const CF_TableAccess = res.access.map((a, i) => ({ CF_TableAccess_ID: i + 1, CF_App_ID: 1, CF_Table_ID: tabId.get(a.table), CF_Module_ID: modId.get(a.file), CF_Function_ID: fnId.get(a.file + '|' + a.fn + '|' + a.fnLine) || null,
+  const CF_TableAccess = res.access.map((a, i) => ({ CF_TableAccess_ID: i + 1, CF_App_ID: appId(a.file), CF_Table_ID: tabId.get(a.table), CF_Module_ID: modId.get(a.file), CF_Function_ID: fnId.get(a.file + '|' + a.fn + '|' + a.fnLine) || null,
     Name: path.basename(a.file) + ':' + a.line + ' ' + a.mode, Module: path.basename(a.file), FunctionName: a.fn, FunctionLine: a.fnLine, TableName: a.table, Mode: a.mode, File: a.file, Line: a.line, DbHandle: a.handle, Certainty: a.certainty, Why: a.why, SqlText: a.sql }));
   const mt = new Map();
   for (const a of res.access) { const k = a.file + '|' + a.table + '|' + a.mode, r = mt.get(k) || { file: a.file, table: a.table, mode: a.mode, sites: new Set() }; r.sites.add(a.line); mt.set(k, r); }
   const CF_ModuleTable = [...mt.values()].map((r, i) => ({ CF_ModuleTable_ID: i + 1, CF_Module_ID: modId.get(r.file), CF_Table_ID: tabId.get(r.table), Name: r.table + ' ' + r.mode, Mode: r.mode, Sites: r.sites.size }));
-  return { CF_App: [{ CF_App_ID: 1, Name: res.app }], CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable };
+  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable };
 }
 const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites)$/;
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
@@ -347,9 +376,9 @@ async function writeDb(res, outFile) {
 // The window (PART G, G2): the same tables as a Ninja model. 2_RO_ModelMaker rows -> NinjaModel.parseSheet, so the model is what a workbook
 // with these rows gives. [table, master, ColumnSet in the Ninja grammar]
 const SHEET = [
-  ['CF_Table', '', 'Name,S#Source,S#Kind,T#Columns,Q#Readers,Q#Writers'],
+  ['CF_Table', '', 'Name,S#Apps,S#Source,S#Kind,T#Columns,Q#Readers,Q#Writers'],
   ['CF_TableAccess', 'CF_Table', 'Name,S#CF_Module_ID,S#FunctionName,Q#Line,S#Mode,S#Certainty,S#Why,T#SqlText,S#File,S#DbHandle'],
-  ['CF_Module', '', 'Name,Y#IsInManifest,S#LoadMode,S#Owner,Q#DepsCount'],
+  ['CF_Module', '', 'Name,S#App,Y#IsInManifest,S#LoadMode,S#Owner,Q#DepsCount'],
   ['CF_Function', 'CF_Module', 'Name,Q#Line'],
   ['CF_ModuleTable', 'CF_Module', 'Name,S#CF_Table_ID,S#Mode,Q#Sites'],
 ];
@@ -402,9 +431,10 @@ export async function deactivate(ctx) { const r = engine().rollbackModel(ctx.db,
 
 // ── the writers contract (PART G, G3): extract first, then freeze ──────────────────────────────────────────────────
 /** table -> sorted writer files (mode W or DDL, by the tokenizer); run-time table names are returned apart, never judged. */
-function writersOf(res) {
+function writersOf(res, app) {
   const by = new Map(), dynamic = [];
   for (const a of res.access) {
+    if (app && a.file.split('/')[0] !== app) continue;
     if (a.mode === 'R' || a.table === '(none)') continue;
     if (a.certainty === 'DYNAMIC') { dynamic.push(a.file + ':' + a.line + ' ' + a.table); continue; }
     if (!by.has(a.table)) by.set(a.table, new Set()); by.get(a.table).add(a.file);
@@ -424,8 +454,9 @@ function declaredWriters(doc) {
   return m;
 }
 /** --declare: ADD what the map holds and the file does not; never remove a line or an owner (a person removes). One question per line. */
-function declare(res) {
-  const { file, doc } = readQuestions(res.root, res.app), have = declaredWriters(doc), { writers } = writersOf(res); let addedQ = 0, addedO = 0;
+function declare(res, app) {
+  app = app || res.app;
+  const { file, doc } = readQuestions(res.root, app), have = declaredWriters(doc), { writers } = writersOf(res, app); let addedQ = 0, addedO = 0;
   for (const [t, files] of writers) {
     let q = (doc.questions || (doc.questions = [])).find(x => x.question === questionOf(t));
     if (!q) { q = { question: questionOf(t), owners: [] }; doc.questions.push(q); addedQ++; }
@@ -433,7 +464,7 @@ function declare(res) {
     q.owners.sort();
   }
   doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
-  const head = { app: doc.app || res.app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
+  const head = { app: doc.app || app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
   const text = '{\n' + Object.entries(head).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + ',\n "questions": [\n' + doc.questions.map(q => '  ' + JSON.stringify(q)).join(',\n') + '\n ]\n}\n';
   fs.writeFileSync(file, text);
   return { file, questions: doc.questions.length, addedQ, addedO, had: have.size };
@@ -442,23 +473,25 @@ function declare(res) {
 function statLine(res) {
   const s = res.stats, tablesN = res.tables.length;
   return `§CODE_DICT app=${res.app} files=${s.files} parse_errors=${s.parse_errors} literals=${s.literals} statements=${s.statements} static=${s.static} judged_by_sqlite=${s.static} same_as_sqlite=${s.exact + s.partial}/${s.static} (exact=${s.exact} partial=${s.partial})` +
-    ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
+    ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
 }
 
-module.exports = { build, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { build, buildAll, APPS, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
-  const app = arg('--app') || 'viewer', root = arg('--root') || paths.ootb();
+  const apps = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), root = arg('--root') || paths.ootb();
   const out = arg('--out') || paths.cache('bim_code_facts', 'code_facts.db');
-  const res = await build({ root, app, log: l => console.log(l) });
+  const res = await buildAll({ root, apps, log: l => console.log(l) });
+  if (res.parts) for (const p of res.parts) console.log(statLine(p));
+  if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
   for (const p of res.parseErrors) console.log('§CODE_DICT_PARSE_ERROR ' + p);
   for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
   for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
   await writeDb(res, out);
   console.log(statLine(res));
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
-  if (process.argv.includes('--declare')) { const d = declare(res); console.log(`§CODE_DICT_DECLARE file=${d.file} questions=${d.questions} added_questions=${d.addedQ} added_owners=${d.addedO} had=${d.had}`); }
+  if (process.argv.includes('--declare')) for (const a of res.apps) { const d = declare(res, a); console.log(`§CODE_DICT_DECLARE file=${d.file} questions=${d.questions} added_questions=${d.addedQ} added_owners=${d.addedO} had=${d.had}`); }
   if (process.argv.includes('--bundle')) {
     const b = arg('--bundle'), file = b && !/^--/.test(b) ? path.resolve(b) : path.join(root, 'devtools', 'code-facts', 'code_dictionary.bundle.mjs'), w = writeBundle(res, file);
     console.log(`§CODE_DICT_BUNDLE_OUT file=${file} tables=${w.tables} rows=${w.rows} bytes=${w.bytes} · install: Plugins pill > Install > http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`);
