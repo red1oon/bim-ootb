@@ -155,7 +155,7 @@ function listFiles(root, app) {
     files = []; const walk = d => { for (const n of fs.readdirSync(path.join(root, d))) { const rel = d + '/' + n, st = fs.statSync(path.join(root, rel)); if (st.isDirectory()) walk(rel); else files.push(rel); } };
     if (fs.existsSync(path.join(root, app))) walk(app);
   }
-  return files.filter(f => /\.(?:js|mjs)$/.test(f) && !/(?:^|\/)(?:tests|lib|node_modules|locales)\//.test(f)).sort();
+  return files.filter(f => /\.(?:js|mjs)$/.test(f) && !/(?:^|\/)(?:tests|lib|node_modules|locales|sqljs|vendor)\//.test(f) && !/\.min\.js$/.test(f)).sort();   // bundled libraries (sqljs/, *.min.js) are not our code: the same rule as scripts/gen_global_types.js NOT_PROD
 }
 function fnName(node, parent) {
   if (node.id && node.id.name) return node.id.name;
@@ -167,11 +167,12 @@ function fnName(node, parent) {
   return null;
 }
 /** One file → { functions:[{name,line}], units:[{text,line,fn,fnLine,call}], parseError } */
-function scanFile(espree, src) {
+function scanFile(espree, src, TAG_RE) {
   let ast;
   const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
-  try { ast = espree.parse(src, opt('script')); } catch (e1) { try { ast = espree.parse(src, opt('module')); } catch (e2) { return { functions: [], units: [], parseError: String(e2.message).slice(0, 120) }; } }
-  const functions = [], units = [], eaten = new Set();
+  try { ast = espree.parse(src, opt('script')); } catch (e1) { try { ast = espree.parse(src, opt('module')); } catch (e2) { return { functions: [], units: [], tags: [], members: [], published: [], aliases: {}, locals: new Set(), parseError: String(e2.message).slice(0, 120) }; } }
+  const functions = [], units = [], eaten = new Set(), tags = [], members = [], pubs = new Set(), rootPubs = new Set(), aliases = {}, locals = new Set(); let hasExports = false;
+  const ROOTS = { root: 1, window: 1, g: 1, self: 1, global: 1, globalThis: 1 }, BIG = /^[A-Z][A-Za-z0-9_$]{2,}$/;
   const leafText = n => n.type === 'Literal' ? (typeof n.value === 'string' ? n.value : MARK)
     : n.type === 'TemplateLiteral' ? n.quasis.map(q => q.value.cooked == null ? q.value.raw : q.value.cooked).join(MARK) : MARK;
   const flat = n => (n.type === 'BinaryExpression' && n.operator === '+') ? flat(n.left).concat(flat(n.right)) : [n];
@@ -180,9 +181,36 @@ function scanFile(espree, src) {
     if (!node || typeof node.type !== 'string') return;
     if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type)) {
       const name = fnName(node, parent);
-      if (name) { fn = { name, line: node.loc.start.line }; functions.push(fn); }
+      if (name) { fn = { name, line: node.loc.start.line, end: node.loc.end.line }; functions.push(fn); }
+      (node.params || []).forEach(p => { if (p.type === 'Identifier') locals.add(p.name); }); if (node.id && node.id.name) locals.add(node.id.name);
     }
     if (node.type === 'CallExpression') call = callee(node.callee);
+    // G8: what a file PUBLISHES as a browser global (scripts/gen_global_types.js :68-72: `module.exports = NAME`, or `<root|window|…>.NAME =` in a file that has a module.exports)
+    if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.object.type === 'Identifier') {
+      const o = node.left.object.name, pn = node.left.property.name;
+      if (o === 'module' && pn === 'exports') { hasExports = true; if (node.right.type === 'Identifier' && BIG.test(node.right.name)) pubs.add(node.right.name); }
+      else if (ROOTS[o] && BIG.test(pn || '')) rootPubs.add(pn);
+    }
+    // a local that stands for a global: `var ML = … global.ModelLayer …` or `… require('./model_layer.js') …`; any other declared name is a plain local (it shadows a global of that name)
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+      const init = node.init ? src.slice(node.init.range[0], Math.min(node.init.range[1], node.init.range[0] + 400)) : '', g = /\b(?:global|window|root|self|globalThis|g)\.([A-Z][A-Za-z0-9_$]{2,})\b/.exec(init), rq = /\brequire\(\s*['"](\.[^'"]+)['"]\s*\)/.exec(init);
+      if (g || rq) aliases[node.id.name] = { name: g ? g[1] : null, req: rq ? rq[1] : null }; else locals.add(node.id.name);
+    }
+    // a use of `Name.member` (kept when Name could be a global or is an alias seen so far; resolved against the published names after every file is read)
+    if (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.property.type === 'Identifier' && (BIG.test(node.object.name) || aliases[node.object.name])) {
+      const mode = parent && parent.type === 'CallExpression' && parent.callee === node ? 'C' : parent && ((parent.type === 'AssignmentExpression' && parent.left === node) || parent.type === 'UpdateExpression') ? 'W' : 'R';
+      members.push({ o: node.object.name, m: node.property.name, line: node.loc.start.line, mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 });
+    }
+    // the same through the root object: `global.ModelLayer.completeIt(…)`, `window.NAME.member`
+    if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.object.type === 'MemberExpression' && !node.object.computed && node.object.object.type === 'Identifier' && ROOTS[node.object.object.name] && node.object.property.type === 'Identifier' && BIG.test(node.object.property.name)) {
+      const mode = parent && parent.type === 'CallExpression' && parent.callee === node ? 'C' : parent && ((parent.type === 'AssignmentExpression' && parent.left === node) || parent.type === 'UpdateExpression') ? 'W' : 'R';
+      members.push({ o: node.object.property.name, m: node.property.name, line: node.loc.start.line, mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, viaRoot: true });
+    }
+    // a § tag inside a string or template (the grammar is Code Facts' own TAG_RE)
+    if (TAG_RE && ((node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateElement')) {
+      const t = node.type === 'Literal' ? node.value : (node.value.cooked == null ? node.value.raw : node.value.cooked); if (t.indexOf('§') >= 0) { TAG_RE.lastIndex = 0; let m; const seen = {};
+        while ((m = TAG_RE.exec(t))) { if (seen[m[0]]) continue; seen[m[0]] = 1; tags.push({ tag: m[0], line: node.loc.start.line + (node.type === 'TemplateElement' ? (node.value.raw.slice(0, Math.max(0, node.value.raw.indexOf(m[0]))).match(/\n/g) || []).length : 0),   /* real line breaks only: a quoted string sits on one source line, and a template's \n escape is not a line break (the raw text is counted) */ fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 }); } }
+    }
     let text = null;
     if (!eaten.has(node)) {
       if (node.type === 'BinaryExpression' && node.operator === '+' && !(parent && parent.type === 'BinaryExpression' && parent.operator === '+')) {
@@ -198,7 +226,23 @@ function scanFile(espree, src) {
       else if (v && typeof v.type === 'string') walk(v, node, fn, call);
     }
   })(ast, null, null, '');
-  return { functions, units, parseError: null };
+  // `module.exports = API` with an API that is local to a wrapper function is not a browser global (gen_global_types.js :72): the exported name must be declared at the file's top level
+  const top = new Set(); for (const st of ast.body) { if (st.type === 'FunctionDeclaration' && st.id) top.add(st.id.name); if (st.type === 'VariableDeclaration') st.declarations.forEach(d => d.id.type === 'Identifier' && top.add(d.id.name)); }
+  const published = [...pubs].filter(n => top.has(n)).concat(hasExports ? [...rootPubs].filter(n => !(pubs.has(n) && top.has(n))) : []);
+  return { functions, units, tags, members, published, aliases, locals, parseError: null };
+}
+
+// The shared object's field sites, from scripts/gen_app_surface.js run privately (APPSURF_SITES=1, its own APPSURF_ROOT / APPSURF_OUT): one run per root, reused for every app.
+const _surface = new Map();
+function appSurface(root) {
+  if (_surface.has(root)) return _surface.get(root);
+  let out = { fields: {}, note: 'not run' };
+  const script = [path.join(root, 'scripts', 'gen_app_surface.js'), path.join(__dirname, 'gen_app_surface.js')].find(f => fs.existsSync(f));
+  if (script) { const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfsurf-'));
+    const r = cp.spawnSync(process.execPath, [script], { encoding: 'utf8', env: Object.assign({}, process.env, { APPSURF_SITES: '1', APPSURF_OUT: tmp, APPSURF_ROOT: root }), maxBuffer: 64 << 20 });
+    try { out = { fields: JSON.parse(fs.readFileSync(path.join(tmp, 'APP_SITES.json'), 'utf8')).fields || {}, note: ((r.stdout || '').split('\n').filter(l => /^§APP_SURFACE/.test(l)).pop() || '').slice(0, 120) }; } catch (e) { out = { fields: {}, note: 'gen_app_surface gave no sites: ' + String(e.message).slice(0, 80) }; }
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* temp */ } }
+  _surface.set(root, out); return out;
 }
 
 // ── the generator ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -236,7 +280,27 @@ async function build(o) {
   for (const { f, rows } of perFile) if (!/ad_seed\.db$/.test(f)) { const d = new SQL.Database(); load(d, rows); load(d, erpRows); schemas.push({ name: path.basename(f), db: d }); }
   let manifest = {}; try { manifest = JSON.parse(fs.readFileSync(path.join(root, app, 'modules.json'), 'utf8')).modules || {}; } catch (e) { /* an app with no manifest yet */ }
   const files = listFiles(root, app), scanned = [], parseErrors = [];
-  for (const f of files) { const s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8')); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
+  let TAG_RE = null; try { TAG_RE = require(path.join(root, 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE; } catch (e) { try { TAG_RE = require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE; } catch (e2) { /* no tag grammar: no tag rows */ } }
+  for (const f of files) { const s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), TAG_RE); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
+  // G8 the middle. (1) module globals: who publishes a name (this app's files and common/), who uses `Name.member` from ANOTHER file
+  const publishers = new Map(), pubOf = new Map();
+  const notePub = (file, names) => { pubOf.set(file, names); names.forEach(n => { if (!publishers.has(n)) publishers.set(n, []); publishers.get(n).push(file); }); };
+  scanned.forEach(s => notePub(s.file, s.published));
+  if (app !== 'common') for (const f of listFiles(root, 'common')) { try { notePub(f, scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), null).published); } catch (e) { /* unreadable: not a publisher */ } }
+  const globalUses = [];
+  for (const s of scanned) { const mine = new Set(pubOf.get(s.file) || []);
+    for (const u of s.members) { const al = s.aliases[u.o]; let target = null;
+      if (al) { target = al.name && publishers.has(al.name) ? al.name : null; if (!target && al.req) { const rel = path.posix.normalize(path.posix.join(path.posix.dirname(s.file), al.req)), hit = [rel, rel + '.js', rel + '.mjs'].find(x => pubOf.has(x) && pubOf.get(x).length); if (hit) target = pubOf.get(hit)[0]; } }
+      else if (publishers.has(u.o) && (u.viaRoot || !s.locals.has(u.o))) target = u.o;
+      if (!target || mine.has(target)) continue;                         // not a global, or the file's own module
+      globalUses.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, global: target, member: u.m, mode: u.mode, via: al ? u.o : '' }); } }
+  // (2) § tags printed by the code
+  const tagSites = []; for (const s of scanned) for (const t of s.tags) tagSites.push({ file: s.file, line: t.line, fn: t.fn, fnLine: t.fnLine, tag: t.tag });
+  // (3) the shared object's fields: the sites of scripts/gen_app_surface.js itself (ONE implementation, the index Code Facts' where / uses read), kept for this app's files
+  const inApp = new Map(scanned.map(s => [s.file, s])), fnAt = (file, line) => { const s = inApp.get(file); let best = null; if (s) for (const f of s.functions) if (f.line <= line && line <= f.end && (!best || f.line >= best.line)) best = f; return best || { name: '(top level)', line: 0 }; };
+  const fieldAccess = [], surf = appSurface(root);
+  for (const name of Object.keys(surf.fields)) { const e = surf.fields[name], noWriter = !(e.w || []).length;
+    for (const [mode, arr] of [['W', e.w || []], ['R', e.r || []]]) for (const x of arr) { if (!inApp.has(x[0])) continue; const f = fnAt(x[0], x[1]); fieldAccess.push({ file: x[0], line: x[1], fn: f.name, fnLine: f.line, field: name, mode, noWriter }); } }
   // 2. the code's own static DDL joins every reference schema (a table or column the app creates itself is real too)
   for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) for (const st of splitStatements(u.text)) if (/^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)) {
     const t = tokenize(st).acc.find(a => a.mode === 'DDL');
@@ -263,9 +327,10 @@ async function build(o) {
     return ask1(st);
   };
   const access = [], functions = [], unitRows = [], diffs = [];
+  const stateStats = { fields: new Set(fieldAccess.map(a => a.field)).size, field_sites: fieldAccess.length, tags: new Set(tagSites.map(a => a.tag)).size, tag_sites: tagSites.length, globals: publishers.size, global_uses: globalUses.length, surface: surf.note };
   const stats = { files: files.length, parse_errors: parseErrors.length, literals: 0, statements: 0, control: 0, not_sql: 0, app_functions: 0, static: 0, exact: 0, partial: 0, diff: 0, dynamic: 0, unknown: 0, unknown_by: {} };
   for (const s of scanned) {
-    for (const fn of s.functions) functions.push({ file: s.file, name: fn.name, line: fn.line });
+    for (const fn of s.functions) functions.push({ file: s.file, name: fn.name, line: fn.line, end: fn.end });
     for (const u of s.units) {
       if (CONTROL.test(u.text) && !START.test(u.text)) { stats.control++; continue; }
       const stmts = splitStatements(u.text), rowsOfUnit = [];
@@ -312,7 +377,8 @@ async function build(o) {
   }
   const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
   schemas.forEach(sc => sc.db.close());
-  return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort() };
+  return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
+    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats };
 }
 
 const APPS = ['viewer', 'modeller', 'erp'];
@@ -328,7 +394,10 @@ async function buildAll(o) {
   }
   const cat = k => parts.flatMap(p => p[k]);
   return { app: apps.join('+'), apps, parts, root: parts[0].root, refs: [...new Set(cat('refs'))], modules: cat('modules'), tables: [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1),
-    functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort() };
+    functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort(),
+    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'),
+    globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),
+    stateStats: (() => { const fa = cat('fieldAccess'), ts = cat('tagSites'), gu = cat('globalUses'), gn = new Set(parts.flatMap(p => p.globals.map(g => g.name))); return { fields: new Set(fa.map(a => a.field)).size, field_sites: fa.length, tags: new Set(ts.map(a => a.tag)).size, tag_sites: ts.length, globals: gn.size, global_uses: gu.length, surface: parts[0].stateStats.surface }; })() };
 }
 
 /**
@@ -349,9 +418,22 @@ function tablesOf(res) {
   const mt = new Map();
   for (const a of res.access) { const k = a.file + '|' + a.table + '|' + a.mode, r = mt.get(k) || { file: a.file, table: a.table, mode: a.mode, sites: new Set() }; r.sites.add(a.line); mt.set(k, r); }
   const CF_ModuleTable = [...mt.values()].map((r, i) => ({ CF_ModuleTable_ID: i + 1, CF_Module_ID: modId.get(r.file), CF_Table_ID: tabId.get(r.table), Name: r.table + ' ' + r.mode, Mode: r.mode, Sites: r.sites.size }));
-  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable };
+  // G8 the middle: the shared object's fields, the § tags, the module globals
+  const appOf = f => f.split('/')[0], appsOf = arr => [...new Set(arr.map(a => appOf(a.file)))].sort().join(', '), base = a => path.basename(a.file) + ':' + a.line;
+  const fa = res.fieldAccess || [], ts = res.tagSites || [], gu = res.globalUses || [], fieldId = new Map(), tagId = new Map(), globId = new Map();
+  const group = (arr, key) => { const m = new Map(); for (const a of arr) { if (!m.has(a[key])) m.set(a[key], []); m.get(a[key]).push(a); } return [...m].sort((x, y) => x[0] < y[0] ? -1 : 1); };
+  const CF_Field = group(fa, 'field').map(([name, rows], i) => { fieldId.set(name, i + 1); return { CF_Field_ID: i + 1, Name: name, Apps: appsOf(rows), Kind: rows[0].noWriter ? 'read, no writer found' : 'field', Writers: rows.filter(r => r.mode === 'W').length, Readers: rows.filter(r => r.mode === 'R').length }; });
+  const CF_FieldAccess = fa.map((a, i) => ({ CF_FieldAccess_ID: i + 1, CF_Field_ID: fieldId.get(a.field), CF_Module_ID: modId.get(a.file), Name: base(a) + ' ' + a.mode, FieldName: a.field, Mode: a.mode, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine }));
+  const CF_Tag = group(ts, 'tag').map(([name, rows], i) => { tagId.set(name, i + 1); return { CF_Tag_ID: i + 1, Name: name, Apps: appsOf(rows), Sites: rows.length }; });
+  const CF_TagSite = ts.map((a, i) => ({ CF_TagSite_ID: i + 1, CF_Tag_ID: tagId.get(a.tag), CF_Module_ID: modId.get(a.file), Name: base(a), TagName: a.tag, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine }));
+  const usesBy = new Map(group(gu, 'global'));
+  const CF_Global = (res.globals || []).slice().sort((x, y) => x.name < y.name ? -1 : 1).map((g, i) => { globId.set(g.name, i + 1); const u = usesBy.get(g.name) || []; return { CF_Global_ID: i + 1, Name: g.name, PublishedBy: g.files.join(', '), Publishers: g.files.length, Apps: appsOf(u), Uses: u.length }; });
+  const CF_GlobalUse = gu.map((a, i) => ({ CF_GlobalUse_ID: i + 1, CF_Global_ID: globId.get(a.global), CF_Module_ID: modId.get(a.file), Name: base(a) + ' ' + a.mode, GlobalName: a.global, Member: a.member, Mode: a.mode, Via: a.via, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine }));
+  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse };
 }
-const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites)$/;
+const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites|Uses|Publishers)$/;
+// the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
+const EMPTY_COLS = { CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
@@ -362,13 +444,26 @@ async function writeDb(res, outFile) {
   for (const [k, v] of [['root', res.root], ['head', headOf(res)], ['generated', new Date().toISOString()], ['stats', JSON.stringify(res.stats)], ['refs', res.refs.map(r => path.basename(r)).join(', ')]]) db.run('INSERT INTO CF_Meta VALUES (?, ?)', [k, v]);
   db.exec('BEGIN');
   for (const [name, rows] of Object.entries(T)) {
-    const cols = Object.keys(rows[0] || { [name + '_ID']: 0, Name: '' });
+    const cols = rows[0] ? Object.keys(rows[0]) : (EMPTY_COLS[name] || [name + '_ID', 'Name']);
     db.exec(`CREATE TABLE ${name} (${cols.map(c => c + (c === name + '_ID' ? ' INTEGER PRIMARY KEY' : NUMERIC.test(c) ? ' INTEGER' : ' TEXT')).join(', ')})`);
     const st = db.prepare(`INSERT INTO ${name} VALUES (${cols.map(() => '?').join(',')})`);
     for (const r of rows) st.run(cols.map(c => r[c] == null ? null : r[c]));
     st.free();
   }
-  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); COMMIT');
+  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); CREATE INDEX CF_FieldAccess_Field ON CF_FieldAccess (FieldName, Mode); CREATE INDEX CF_GlobalUse_Global ON CF_GlobalUse (GlobalName); CREATE INDEX CF_TagSite_Tag ON CF_TagSite (TagName);');
+  // ONE view over every kind of thing a function touches (G8): What = table | field | tag | module
+  const app = "substr(File, 1, instr(File, '/') - 1)";
+  db.exec(`CREATE VIEW CF_Touch AS
+    SELECT 'table' AS What, TableName AS Name, Mode, File, Line, FunctionName, FunctionLine, ${app} AS App FROM CF_TableAccess WHERE TableName <> '(none)'
+    UNION ALL SELECT 'field', FieldName, Mode, File, Line, FunctionName, FunctionLine, ${app} FROM CF_FieldAccess
+    UNION ALL SELECT 'tag', TagName, 'P', File, Line, FunctionName, FunctionLine, ${app} FROM CF_TagSite
+    UNION ALL SELECT 'module', GlobalName || '.' || Member, Mode, File, Line, FunctionName, FunctionLine, ${app} FROM CF_GlobalUse;
+    CREATE VIEW CF_FunctionKind AS SELECT File, FunctionName, FunctionLine, App,
+      SUM(What = 'table' AND Mode <> 'R') AS WritesTables, SUM(What = 'table' AND Mode = 'R') AS ReadsTables, SUM(What = 'field' AND Mode = 'W') AS SetsFields, SUM(What = 'field' AND Mode = 'R') AS ReadsFields,
+      SUM(What = 'tag') AS Tags, SUM(What = 'module') AS Modules,
+      CASE WHEN SUM(What = 'table' AND Mode <> 'R') > 0 THEN 'writes data' WHEN SUM(What = 'table') > 0 THEN 'reads data' WHEN SUM(What = 'field' AND Mode = 'W') > 0 THEN 'sets shared state'
+           WHEN SUM(What = 'field') > 0 THEN 'reads shared state' WHEN SUM(What = 'module') > 0 THEN 'calls other modules' ELSE 'prints only' END AS Kind
+      FROM CF_Touch WHERE FunctionName <> '(top level)' GROUP BY File, FunctionName, FunctionLine; COMMIT`);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, Buffer.from(db.export())); db.close();
 }
@@ -470,26 +565,27 @@ function declare(res, app) {
   return { file, questions: doc.questions.length, addedQ, addedO, had: have.size };
 }
 
+function stateLine(res) { const t = res.stateStats || {}; return `§CODE_DICT_STATE app=${res.app} fields=${t.fields} field_sites=${t.field_sites} tags=${t.tags} tag_sites=${t.tag_sites} globals=${t.globals} global_uses=${t.global_uses}`; }
 function statLine(res) {
   const s = res.stats, tablesN = res.tables.length;
   return `§CODE_DICT app=${res.app} files=${s.files} parse_errors=${s.parse_errors} literals=${s.literals} statements=${s.statements} static=${s.static} judged_by_sqlite=${s.static} same_as_sqlite=${s.exact + s.partial}/${s.static} (exact=${s.exact} partial=${s.partial})` +
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
 }
 
-module.exports = { build, buildAll, APPS, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { build, buildAll, APPS, appSurface, stateLine, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
   const apps = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), root = arg('--root') || paths.ootb();
   const out = arg('--out') || paths.cache('bim_code_facts', 'code_facts.db');
   const res = await buildAll({ root, apps, log: l => console.log(l) });
-  if (res.parts) for (const p of res.parts) console.log(statLine(p));
+  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); }
   if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
   for (const p of res.parseErrors) console.log('§CODE_DICT_PARSE_ERROR ' + p);
   for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
   for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
   await writeDb(res, out);
-  console.log(statLine(res));
+  console.log(statLine(res)); console.log(stateLine(res));
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
   if (process.argv.includes('--declare')) for (const a of res.apps) { const d = declare(res, a); console.log(`§CODE_DICT_DECLARE file=${d.file} questions=${d.questions} added_questions=${d.addedQ} added_owners=${d.addedO} had=${d.had}`); }
   if (process.argv.includes('--bundle')) {
