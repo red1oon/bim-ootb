@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -32,6 +32,7 @@ const VERBS = [
 const EXTRA = [
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
+  ['q', 'ask a SQLite file the iDempiere Query way (default: the code dictionary; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 function help(verb) {
@@ -47,6 +48,35 @@ function help(verb) {
     'help <verb> for one verb · read-only except bump · --root <bim-ootb> --compiler-root <bim-compiler>\n';
 }
 const run = (file, args) => { const r = cp.spawnSync(process.execPath, [file, ...args], { cwd: S.ROOT, stdio: 'inherit' }); return r.status == null ? 1 : r.status; };
+
+// `q` (PART G, G1): the person's own Query expression, evaluated with Query bound to one SQLite file. Read-only: query.js builds SELECTs only.
+async function askQuery(expr) {
+  const fs = require('fs'), P = require(path.join(S.ROOT, 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js'));
+  const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+  if (!expr) { process.stderr.write('code-facts q needs a Query expression\n' + help('q')); return 1; }
+  const own = !opt('--db'), file = own ? P.cache('bim_code_facts', 'code_facts.db') : path.resolve(opt('--db'));
+  if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node scripts/gen_code_dict.js\n' : '\n')); return 1; }
+  const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file));
+  if (own) {
+    let head = ''; try { head = cp.execFileSync('git', ['-C', S.ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
+    let made = ''; try { made = db.exec("SELECT Value FROM CF_Meta WHERE Name='head'")[0].values[0][0]; } catch (e) { /* not a code dictionary */ }
+    if (head && made && head !== made) process.stderr.write('code-facts q: stale: the dictionary was generated at ' + made.slice(0, 9) + ', this tree is at ' + head.slice(0, 9) + '. Run: node scripts/gen_code_dict.js\n');
+  }
+  let v;
+  try { v = new Function('Query', '"use strict"; return (' + expr + ');')(Query.on(db)); }
+  catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
+  db.close();
+  if (argv.includes('--json')) { process.stdout.write(JSON.stringify(v, null, 1) + '\n'); return 0; }
+  const list = Array.isArray(v) ? v : (v && typeof v === 'object') ? [v] : null;
+  if (!list) { process.stdout.write(String(v) + '\n'); return 0; }
+  const lim = Math.max(1, +opt('--limit') || 50), shown = list.slice(0, lim), cols = shown.length ? Object.keys(shown[0]) : [];
+  const cell = x => { const t = x == null ? '' : String(x).replace(/\s+/g, ' '); return t.length > 60 ? t.slice(0, 59) + '…' : t; };
+  const w = cols.map(c => Math.max(c.length, ...shown.map(r => cell(r[c]).length)));
+  const line = a => a.map((t, i) => t.padEnd(w[i])).join('  ').trimEnd();
+  if (cols.length) process.stdout.write(line(cols) + '\n' + shown.map(r => line(cols.map(c => cell(r[c])))).join('\n') + '\n');
+  process.stdout.write(list.length + ' row(s)' + (list.length > shown.length ? ', ' + (list.length - shown.length) + ' more not shown (--limit ' + list.length + ', or --json)' : '') + '\n');
+  return 0;
+}
 
 if (require.main === module) (async () => {
   const [verb, ...rest] = pos;
@@ -64,6 +94,7 @@ if (require.main === module) (async () => {
     if (hook) { process.stderr.write(r.text + '\n'); process.exit(2); }
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
   }
+  if (verb === 'q') { process.exitCode = await askQuery(rest.filter(x => !/^--/.test(x))[0]); return; }
   if (verb === 'bump') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'bump.js'), argv.slice(argv.indexOf('bump') + 1)); return; }
   const v = VERBS.find(x => x[0] === verb);
   if (!v) { process.stderr.write('code-facts: unknown verb "' + verb + '"\n' + help()); process.exit(1); }
