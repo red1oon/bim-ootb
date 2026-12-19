@@ -47,4 +47,8 @@ then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/
 Zoom on a table). Stop the bundle in the Plugins pill and the windows and their rows are gone. There is no window code: the bundle is a Ninja
 model (`erp/ninja_stage.js` stages it) plus rows.
 
-Witnesses: `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
+**The writers contract** (`viewer/questions.json`): per table the viewer writes, the files allowed to write it, extracted once and frozen.
+`node scripts/tests/witness_table_contract.js` fails when a file not on a table's line starts writing it, or a new table has no line, and prints
+the line to add. `node scripts/gen_code_dict.js --declare` adds what is missing and never removes.
+
+Witnesses: `scripts/tests/witness_table_contract.js`, `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
