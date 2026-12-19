@@ -63,6 +63,7 @@ const SAMPLER = () => { window.__surf = { bars: {}, status: {}, n: 0 }; setInter
     say(`${TAG} save line="${sdone.replace(/name=\S+/, 'name=…')}" wall_s=${saveWall.toFixed(1)} file_mb=${(dbBytes / 1048576).toFixed(1)} progress_surface=${JSON.stringify(s1)}`);
     check('S1 SAVE', 'the Viewer\'s own save wrote the merged scene: a §SAVE_DONE line with ms, and the file on disk = its bytes', dl ? (!!sdone && ms > 0 && dbBytes === sbytes) : null, `ms=${ms} bytes=${sbytes} on_disk=${dbBytes} mb=${(dbBytes / 1048576).toFixed(1)}`);
     // S5 (§RVT-FILM-V2 F3): the save shows the bar. Judged on the bar's own lines (the export blocks the page, so a sampler cannot see it): §SAVE_BAR steps=4 and the bar's hide line with >= 4 updates.
+    await sleep(2500);   // the bar's own hide line comes 1.5 s after the last step
     const sbar = lines.slice(L1).find(l => /§SAVE_BAR steps=/.test(l)) || '', hid = lines.slice(L1).find(l => /§RVT_PROGRESS_BAR updates=/.test(l)) || '';
     check('S5 SAVE BAR', 'the save puts the progress bar on screen for each of its steps (was: a status line only)', dl ? (/steps=4/.test(sbar) && +((/updates=(\d+)/.exec(hid) || [])[1] || 0) >= 4) : null, `${sbar} | ${hid}`);
     await ctx.close(); }
@@ -80,7 +81,7 @@ const SAMPLER = () => { window.__surf = { bars: {}, status: {}, n: 0 }; setInter
     check('S2 REOPEN', 'a fresh page opened the saved file to ready (a §DB_REOPEN line with secs; no size refusal)', big ? false : R.ok ? !!rl : false, `ok=${R.ok} wall_s=${R.secs.toFixed(1)} ${rl}${big ? ' REFUSED ' + big.slice(0, 120) : ''}`);
     // S6 (§RVT-FILM-V2 F1): the line the film reads must be about what is DRAWN. Before: it fired at the first building with the table's row count (9,129 said, 2,987 drawn).
     const g = k => +((new RegExp(k + '=(\\d+)').exec(rl) || [])[1] || NaN), bl = /buildings=(\d+)\/(\d+)/.exec(rl) || [];
-    check('S6 REOPEN DRAWN', 'the §DB_REOPEN line fires when every building is drawn: verdict=COMPLETE, drawn = with_mesh, no placeholder box left, buildings n/n', R.ok && rl ? (/verdict=COMPLETE/.test(rl) && g('drawn') >= g('with_mesh') && g('placeholder_boxes_left') === 0 && bl[1] === bl[2] && +bl[1] > 0) : false, rl || 'no line');
+    check('S6 REOPEN DRAWN', 'the §DB_REOPEN line fires when every building is drawn: verdict=COMPLETE, drawn = asked (the rows each stream queued; not_asked = duplicates hidden on purpose), no placeholder box left, buildings n/n', R.ok && rl ? (/verdict=COMPLETE/.test(rl) && g('asked') > 0 && g('drawn') >= g('asked') && g('placeholder_boxes_left') === 0 && bl[1] === bl[2] && +bl[1] > 0) : false, rl || 'no line');
     // S7 (§RVT-FILM-V2 F2): garbage in is said. One §GEOM_BOX_SHAPES line per building, each with a judged population (INCONCLUSIVE / VACUOUS lines do not count).
     const bx = R.lines.filter(l => /§GEOM_BOX_SHAPES bld=/.test(l)), nb = R.c ? R.c.buildings : 0;
     bx.forEach((l, i) => say(`${TAG} box_shapes file=${i + 1} ${l.replace(/.*§GEOM_BOX_SHAPES bld=.*? elements=/, 'elements=').slice(0, 260)}`));

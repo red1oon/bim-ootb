@@ -616,6 +616,9 @@ bFit.onclick = () => fitView();
 window.Bonsai.frameSelection = fitView;
 // §OPEN-FIT (bim-ootb prompts/RVT_LANE.md §RVT-FILM-V2 F4, owner 2026-12-20: "too near to canvas on first load"): an Open never framed the model, so a big
 // building opened with the camera of the empty scene, inside it. Now the seed's end frames ALL once, unless the user already moved the camera during the open.
+// §FRAME-BOX (door verb, §RVT-FILM-V2 F5): frame a given box (scene coordinates) from the current view direction: "go to this room". One line says where the camera went.
+window.Bonsai.frameBox = (min, max) => { const box = new THREE.Box3(new THREE.Vector3(min[0], min[1], min[2]), new THREE.Vector3(max[0], max[1], max[2])); if (box.isEmpty()) { console.log('§FRAME-BOX refused (empty box)'); return false; }
+  frameBox(box, VIEWS[_viewIdx].dir); const s = box.getSize(new THREE.Vector3()); console.log('§FRAME-BOX size=' + s.x.toFixed(1) + 'x' + s.y.toFixed(1) + 'x' + s.z.toFixed(1) + ' camera_dist=' + camera.position.distanceTo(controls.target).toFixed(1)); return true; };
 let _openCam = null;
 window.Bonsai.openCamMark = () => { _openCam = camera.position.clone(); };
 window.Bonsai.frameAllOnOpen = (key) => {

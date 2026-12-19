@@ -1546,6 +1546,7 @@ function setupStreaming(A) {
   A._dbReopenLine = function() {
     var o = null; try { o = sessionStorage.getItem('bim_open_db_t0'); } catch (e) {}
     if (!o) return;
+    A._reopenQueued = (A._reopenQueued || 0) + (A.streamQueue ? A.streamQueue.length : 0);   // what each building's stream was ASKED to draw (the table's rows minus the duplicates hidden on purpose, §DUP_SHELL)
     var names = Object.keys(A.buildingCentres || {}), left = names.filter(function(n) { return !(A.buildingsRendered && A.buildingsRendered.has(n)); });
     if (A.activeBuilding && left.indexOf(A.activeBuilding) >= 0) left.splice(left.indexOf(A.activeBuilding), 1);   // the caller adds it just below
     var queued = (A._mergePending || []).length;
@@ -1554,8 +1555,9 @@ function setupStreaming(A) {
     var j = JSON.parse(o), rows = A.db ? A.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] : 0;
     var geo = 0; try { geo = A.db.exec('SELECT COUNT(*) FROM element_instances')[0].values[0][0]; } catch (e) { geo = rows; }
     var drawn = Object.keys(A.guidMap || {}).length + Object.keys(A._mergedIndex || {}).length, boxes = (A._bboxPlaceholders || []).length;
-    var verdict = !geo ? 'INCONCLUSIVE(no element with a mesh)' : (left.length || boxes) ? 'PARTIAL' : drawn < geo ? 'PARTIAL' : 'COMPLETE';
-    console.log('§DB_REOPEN secs=' + ((Date.now() - j.t) / 1000).toFixed(1) + ' elements=' + rows + ' with_mesh=' + geo + ' drawn=' + drawn + ' placeholder_boxes_left=' + boxes +
+    var asked = A._reopenQueued; A._reopenQueued = 0;
+    var verdict = !asked ? 'INCONCLUSIVE(nothing was queued to draw)' : (left.length || boxes) ? 'PARTIAL' : drawn < asked ? 'PARTIAL' : 'COMPLETE';
+    console.log('§DB_REOPEN secs=' + ((Date.now() - j.t) / 1000).toFixed(1) + ' elements=' + rows + ' with_mesh=' + geo + ' asked=' + asked + ' not_asked=' + (geo - asked) + ' drawn=' + drawn + ' placeholder_boxes_left=' + boxes +
       ' buildings=' + (names.length - left.length) + '/' + names.length + ' verdict=' + verdict);
   };
   // §RVT-FILM-V2 F2: garbage in is SAID. How many of this building's element meshes are a plain box (12 triangles or fewer)? A model whose

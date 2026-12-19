@@ -1073,13 +1073,13 @@ async function setupScene(A) {
     if (handle) {
       try {
         var w = await handle.createWritable(); await w.write(blob); await w.close();
-        await _bar('done', 4); _bar(null); console.log('§SAVE_BAR steps=' + _barN);
+        await _bar('done', 4); setTimeout(function() { _bar(null); }, 1500); console.log('§SAVE_BAR steps=' + _barN);   // the last step stays readable for a moment
         if (A.status) A.status.textContent = 'Saved ' + handle.name;
         console.log('§SAVE_DONE mode=fsa name=' + handle.name + ' bytes=' + bytes.byteLength + ' ms=' + Math.round(performance.now() - _saveT0));
         return;
       } catch (e) { console.warn('§SAVE_WRITE_FAIL ' + e.name + ': ' + e.message + ' -> download fallback'); }
     }
-    await _bar('done', 4); _bar(null); console.log('§SAVE_BAR steps=' + _barN);
+    await _bar('done', 4); setTimeout(function() { _bar(null); }, 1500); console.log('§SAVE_BAR steps=' + _barN);   // the last step stays readable for a moment
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
