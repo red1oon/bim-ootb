@@ -34,8 +34,8 @@ function tableAt(st, lineText, ch) {
     return (inString(lineText, m.index) || SQLISH.test(lineText)) ? Object.assign({ word: m[0], start: m.index }, t) : null; } }
   return null;
 }
-/** Every reading and writing place of a table, writers first. */
-function access(st, name) { return new st.Query('CF_TableAccess', 'TableName=? AND Certainty<>?').setParameters(String(name).toLowerCase(), 'DYNAMIC').setSelectColumns('File', 'Line', 'FunctionName', 'Mode', 'Certainty').setOrderBy("CASE Mode WHEN 'R' THEN 1 ELSE 0 END, File, Line").list(); }
+/** Every reading and writing place of a table, writers first: every row that names it, as the CF_Table window counts them (a statement that also holds a run-time name still names this table). */
+function access(st, name) { return new st.Query('CF_TableAccess', 'TableName=?').setParameters(String(name).toLowerCase()).setSelectColumns('File', 'Line', 'FunctionName', 'Mode', 'Certainty').setOrderBy("CASE Mode WHEN 'R' THEN 1 ELSE 0 END, File, Line").list(); }
 /** The hover text (markdown). link(abs, line) makes a file link. */
 function hover(st, t, link) {
   const rows = access(st, t.Name), w = rows.filter(r => r.Mode !== 'R'), r = rows.filter(x => x.Mode === 'R'), MAX = 8;
