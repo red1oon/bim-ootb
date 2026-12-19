@@ -420,7 +420,7 @@ export async function activate(ctx) {
   if (h !== null && !LOCAL.test(h)) throw new Error('Code Dictionary is a developer aid: it installs only on a page served from localhost (this page: ' + h + '). Nothing was staged.');
   const counts = engine().stageModels(ctx.db, MODEL, 0); let rows = 0;
   for (const t of MODEL.tables) rows += ctx.dict.insert(t.name, t.name + '_ID', DATA[t.name]) || 0;
-  console.log('§CODE_DICT_BUNDLE staged app=' + META.app + ' head=' + String(META.head).slice(0, 9) + ' tables=' + counts.tables + ' windows=' + counts.windows + ' tabs=' + counts.tabs + ' fields=' + counts.fields + ' rows=' + rows);
+  console.log('§CODE_DICT_BUNDLE staged app=' + META.app + ' head=' + String(META.head).slice(0, 9) + ' tables=' + counts.tables + ' windows=' + counts.windows + ' tabs=' + counts.tabs + ' fields=' + counts.fields + ' rows=' + rows + ' grid_fields=' + (counts.gridFields || 0) + ' window_access=' + (counts.windowAccess || 0));
   return counts;
 }
 export async function deactivate(ctx) { const r = engine().rollbackModel(ctx.db, MODEL); console.log('§CODE_DICT_BUNDLE rolled back'); return r; }

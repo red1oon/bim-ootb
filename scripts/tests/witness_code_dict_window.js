@@ -35,7 +35,7 @@ const say = l => { lines.push(l); _log(l); };
 
   const SQL = await require(paths.nodeModule('sql.js'))();
   const PR = require(path.join(ERP, 'plugin_registry.js')), NB = require(path.join(ERP, 'ninja_bundle.js'));
-  const ADParser = require(path.join(ERP, 'ad_parser.js')), GT = require(path.join(ERP, 'ad_gridtab.js'));
+  const ADParser = require(path.join(ERP, 'ad_parser.js')), GT = require(path.join(ERP, 'ad_gridtab.js')), SES = require(path.join(ERP, 'idmp_session.js'));
   global.NinjaStage = require(path.join(ERP, 'ninja_stage.js'));
   const seed = new Uint8Array(fs.readFileSync(seedFile));
   const quiet = fn => { const seen = []; console.log = function () { seen.push(Array.prototype.join.call(arguments, ' ')); }; console.info = console.log; return Promise.resolve().then(fn).finally(() => { console.log = _log; }).then(v => ({ v, seen })); };
@@ -64,16 +64,24 @@ const say = l => { lines.push(l); _log(l); };
       const win = w.one("SELECT AD_Window_ID FROM AD_Table WHERE TableName=? AND IsActive='Y'", [m.name]);
       const winOk = win != null && w.one("SELECT IsActive FROM AD_Window WHERE AD_Window_ID=?", [win]) === 'Y';
       const menu = win == null ? 0 : Number(w.one("SELECT COUNT(*) FROM AD_Menu WHERE IsActive='Y' AND AD_Window_ID=?", [win]));
-      out.windows.push({ table: m.name, window: win, active: winOk, menu });
+      // what a ROLE sees, not what the menu table holds (bim-ootb #4162): the window is in the role's window set (idmp_session.js accessibleWindows, the set the
+      // page's menu and its ?window= link are scoped by), for the client admin role 102 and for System Administrator 0
+      const roleSees = [102, 0].map(r => { try { return !!SES.accessibleWindows(w.db, r)[win]; } catch (e) { return false; } });
+      out.windows.push({ table: m.name, window: win, active: winOk, menu, roleSees });
       if (!winOk) continue;
       const tabs = ADParser.getTabs(w.db, win), mi = tabs.findIndex(t => t.tableName === m.name);
       const mAll = w.rows('SELECT * FROM ' + m.name + ' ORDER BY ' + m.name + '_ID');
-      out.tabs.push({ table: m.name, master: '', inWindow: mi >= 0, level: mi >= 0 ? Number(tabs[mi].tabLevel || 0) : -1, link: '', rows: mAll.length, want: T[m.name].length, ok: mi >= 0 && mAll.length === T[m.name].length });
+      // the grid a person gets (ad_gridtab.js gridFields = GridView.setupFields): it must hold the model's own columns, Name among them, and none of the key / UU / Created* / Updated* columns
+      const gridOf = i => { const g = i >= 0 ? GT.gridFields(tabs[i].fields, {}) : null; return g ? g.map(f => f.columnName) : null; };
+      const gridOk = (g, t) => !!g && g.includes('Name') && !g.some(c => c === t + '_ID' || c === t + '_UU' || /^(Created|Updated)/.test(c)) && MODEL.tables.find(x => x.name === t).columns.filter(c => !c.isStandard).every(c => g.includes(c.name));
+      const mg = gridOf(mi);
+      out.tabs.push({ table: m.name, master: '', inWindow: mi >= 0, level: mi >= 0 ? Number(tabs[mi].tabLevel || 0) : -1, link: '', rows: mAll.length, want: T[m.name].length, grid: mg, ok: mi >= 0 && mAll.length === T[m.name].length && gridOk(mg, m.name) });
       for (const d of details.filter(x => x.master === m.name)) {
         const di = tabs.findIndex(t => t.tableName === d.name), key = m.name + '_ID';
         const tm = di >= 0 ? GT.open(w.db, tabs, di) : null;
-        out.tabs.push({ table: d.name, master: m.name, inWindow: di >= 0, level: tm ? tm.tabLevel : -1, link: tm ? (tm.linkColumn || '') : '', rows: -1, want: T[d.name].length,
-          ok: !!tm && tm.isDetail && tm.tabLevel === 1 && tm.parentIndex === mi && String(tm.linkColumn).toLowerCase() === key.toLowerCase() });
+        const dg = gridOf(di);
+        out.tabs.push({ table: d.name, master: m.name, inWindow: di >= 0, level: tm ? tm.tabLevel : -1, link: tm ? (tm.linkColumn || '') : '', rows: -1, want: T[d.name].length, grid: dg,
+          ok: !!tm && tm.isDetail && tm.tabLevel === 1 && tm.parentIndex === mi && String(tm.linkColumn).toLowerCase() === key.toLowerCase() && gridOk(dg, d.name) });
         if (!tm) continue;
         // W3: what the user sees on each master record, asked the way the generic layer asks
         const wantBy = new Map(); for (const r of T[d.name]) wantBy.set(r[key], (wantBy.get(r[key]) || 0) + 1);
@@ -101,8 +109,8 @@ const say = l => { lines.push(l); _log(l); };
   const A = world(), st = await start(A, bundleFile);
   say('§CODE_DICT_WINDOW_START state=' + (st.v && st.v.state) + ' log=' + st.seen.filter(l => /§CODE_DICT_BUNDLE/.test(l)).join('|'));
   const R = read(A);
-  for (const x of R.windows) say(`  ${x.active && x.menu >= 1 ? 'PASS' : 'FAIL'} W1 window of ${x.table}: AD_Window_ID=${x.window} active=${x.active} menu_leaves=${x.menu}`);
-  for (const x of R.tabs) say(`  ${x.ok ? 'PASS' : 'FAIL'} W2 tab ${x.table}${x.master ? ' under ' + x.master + ': level=' + x.level + ' link=' + x.link : ': the master tab, rows=' + x.rows + ' want=' + x.want}`);
+  for (const x of R.windows) say(`  ${x.active && x.menu >= 1 && x.roleSees.every(Boolean) ? 'PASS' : 'FAIL'} W1 window of ${x.table}: AD_Window_ID=${x.window} active=${x.active} menu_leaves=${x.menu} in the window set of role 102 / role 0=${x.roleSees.join(' / ')}`);
+  for (const x of R.tabs) say(`  ${x.ok ? 'PASS' : 'FAIL'} W2 tab ${x.table}${x.master ? ' under ' + x.master + ': level=' + x.level + ' link=' + x.link : ': the master tab, rows=' + x.rows + ' want=' + x.want} grid=[${(x.grid || ['NONE']).join(',')}]`);
   const badParents = R.parents.filter(p => p.rows !== p.want || !p.own);
   for (const p of badParents.slice(0, 8)) say(`  parent ${p.tab}#${p.parent} rows=${p.rows} want=${p.want} own=${p.own} where=${p.where}`);
   const totals = details.map(d => ({ tab: d.name, seen: R.parents.filter(p => p.tab === d.name).reduce((n, p) => n + p.rows, 0), all: T[d.name].length }));
@@ -151,9 +159,14 @@ const say = l => { lines.push(l); _log(l); };
   const h1 = await onHost(bundleFile), w7 = refusedJudge(h1);
   say(`  ${w7 ? 'PASS' : 'FAIL'} W7 on dev.example: refused=${!!h1.err} staged tables=${h1.staged} (${String(h1.err).slice(0, 80)})`);
   const guard = "if (h !== null && !LOCAL.test(h)) throw", noGuard = path.join(tmp, 'noguard.bundle.mjs');
-  let red = wit.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0; const redN = 3;
+  let red = wit.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0; const redN = 4;
   if (src.split(guard).length === 2) { fs.writeFileSync(noGuard, src.replace(guard, 'if (false) throw')); const h2 = await onHost(noGuard), caught = !refusedJudge(h2) && h2.staged === masters.length; say(`  ${caught ? 'PASS' : 'FAIL'} red: guard removed, the bundle stages on dev.example (staged=${h2.staged}) and the refused judge fails`); if (caught) red++; }
   else say('  FAIL red: the guard line to remove was not found');
+  // red (bim-ootb #4162): a world staged the OLD way (the grid flags and the access rows taken out again) must fail W1 and W2: the judge reads what a role sees
+  const O = world(); await start(O, bundleFile);
+  O.db.run("DELETE FROM AD_Window_Access WHERE AD_Window_ID IN (SELECT AD_Window_ID FROM AD_Table WHERE TableName IN ('CF_Table','CF_Module'))"); O.db.run('UPDATE AD_Field SET IsDisplayedGrid=NULL, SeqNoGrid=NULL WHERE AD_Tab_ID IN (SELECT tb.AD_Tab_ID FROM AD_Tab tb JOIN AD_Table b ON b.AD_Table_ID=tb.AD_Table_ID WHERE b.TableName LIKE \'CF\\_%\' ESCAPE \'\\\')');
+  const RO = read(O), caughtOld = RO.windows.every(x => !x.roleSees.some(Boolean)) && RO.tabs.every(x => !x.ok);
+  say(`  ${caughtOld ? 'PASS' : 'FAIL'} red: staged the old way (no access rows, no grid flags): no role sees a window (${RO.windows.map(x => x.roleSees.join('/')).join(' ')}) and no tab has a grid (${RO.tabs.filter(x => !x.ok).length}/${RO.tabs.length} fail)`); if (caughtOld) red++;
   // red: detail rows carrying another parent's key must fail W3
   const swapped = path.join(tmp, 'swapped.bundle.mjs'), dataLine = src.split('\n').find(l => l.startsWith('export const DATA = '));
   const D = JSON.parse(dataLine.slice('export const DATA = '.length, -1)); const acc = D.CF_TableAccess, a0 = acc[0].CF_Table_ID, other = acc.find(r => r.CF_Table_ID !== a0).CF_Table_ID;
@@ -162,7 +175,7 @@ const say = l => { lines.push(l); _log(l); };
   const B = world(); await start(B, swapped); const RB = read(B), caughtSwap = RB.parents.some(p => p.rows !== p.want);
   say(`  ${caughtSwap ? 'PASS' : 'FAIL'} red: one access row moved to another table's key is seen by W3 (parents off=${RB.parents.filter(p => p.rows !== p.want).length})`); if (caughtSwap) red++;
 
-  const w1 = R.windows.filter(x => x.active && x.menu >= 1).length, w2 = R.tabs.filter(x => x.ok).length, w3 = R.parents.filter(p => p.rows === p.want && p.own).length, w4 = R.fk.filter(f => f.ok).length;
+  const w1 = R.windows.filter(x => x.active && x.menu >= 1 && x.roleSees.every(Boolean)).length, w2 = R.tabs.filter(x => x.ok).length, w3 = R.parents.filter(p => p.rows === p.want && p.own).length, w4 = R.fk.filter(f => f.ok).length;
   const pass = w1 === masters.length && masters.length > 0 && w2 === R.tabs.length && R.tabs.length === MODEL.tables.length && wit.fail === 0 && totals.every(t => t.seen === t.all) && w4 === R.fk.length && R.fk.length >= 2 && w5 && w8 && stopOk && restartOk && w7 && red === redN;
   const verdict = !R.parents.length ? 'INCONCLUSIVE' : pass ? 'PASS' : 'FAIL';
   say(`§CODE_DICT_WINDOW windows=${w1}/${masters.length} tabs=${w2}/${MODEL.tables.length} parents=${w3}/${R.parents.length} rows=${totals.reduce((n, t) => n + t.seen, 0)}/${totals.reduce((n, t) => n + t.all, 0)} fk=${w4}/${R.fk.length} same_as_terminal=${w5 ? 'Y' : 'N'} apps=${res.apps.length} one_table_many_apps=${w8 ? 'Y' : 'N'} stop=${stopOk ? 'Y' : 'N'} restart=${restartOk ? 'Y' : 'N'} refused=${w7 ? 'Y' : 'N'} red=${red}/${redN} verdict=${verdict}`);
