@@ -42,7 +42,8 @@ node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").s
 ```
 node scripts/gen_code_dict.js --bundle        # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
 ```
-then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`. Two windows appear in the menu:
+then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`, and reload the page (a role's menu is
+built at login). Two windows are then in the menu of every automatic role:
 *CF_Table* (each table, its readers and writers; Zoom on a row's module) and *CF_Module* (each file, its functions, the tables it touches;
 Zoom on a table). Stop the bundle in the Plugins pill and the windows and their rows are gone. There is no window code: the bundle is a Ninja
 model (`erp/ninja_stage.js` stages it) plus rows.

@@ -105,6 +105,44 @@
     if (tb.length && tb[0].values.length) { out.tab = Number(tb[0].values[0][0]); out.lvl = Number(tb[0].values[0][1]) || 0; }
     return out;
   }
+  // §NINJA-GRID (bim-ootb #4162): the grid's columns of a staged tab. Legacy "Create Fields" (TabCreateFields.java :147-197) leaves IsDisplayedGrid at its
+  // dictionary default 'Y', except: the key column and the <Table>_UU column (:147-150), AD_Org_ID on a client / system level table (:166-173), AD_Client_ID unless
+  // the table's level is All or System+Client (:174-179); the Created* / Updated* columns get no field there at all (:99), so here they stay out of the grid;
+  // a field shown in the grid takes the next SeqNoGrid, in steps of 10 (:121-123, :196-199), in the order Create Fields reads the columns (:107-117). The stage wrote
+  // neither column, so the generic grid (ad_gridtab.js gridFields, GridView.setupFields) showed a staged window with NO columns. Only a field whose
+  // IsDisplayedGrid is still NULL is set: a value a person chose (Customize, or an edited field) is never overwritten, and a re-stage heals windows staged before this.
+  function gridFlags(db, tabId) {
+    var r = db.exec('SELECT f.AD_Field_ID, c.ColumnName, c.IsKey, f.IsDisplayedGrid, b.TableName, b.AccessLevel, c.IsParent, c.AD_Column_ID FROM AD_Field f JOIN AD_Column c ON c.AD_Column_ID=f.AD_Column_ID ' +
+      'JOIN AD_Tab t ON t.AD_Tab_ID=f.AD_Tab_ID JOIN AD_Table b ON b.AD_Table_ID=t.AD_Table_ID WHERE f.AD_Tab_ID=' + tabId);
+    if (!r.length) return 0;
+    // the order "Create Fields" reads the columns in (:107-117): client, org, the parent link, Value, Name, Description, Help, the rest by column id, IsActive last
+    var rank = function (v) { var c = String(v[1]); return c === 'AD_Client_ID' ? -100 : c === 'AD_Org_ID' ? -90 : v[6] === 'Y' ? -85 : c === 'Value' ? -80 : c === 'Name' ? -70 : c === 'Description' ? -60 : c === 'Help' ? -50 : c === 'IsActive' ? 1000000000 : Number(v[7]); };
+    var rows = r[0].values.slice().sort(function (a, b) { return rank(a) - rank(b) || Number(a[7]) - Number(b[7]); });
+    var seq = Number(val(db, 'SELECT COALESCE(MAX(SeqNoGrid),0) FROM AD_Field WHERE AD_Tab_ID=' + tabId)) || 0, n = 0;
+    rows.forEach(function (v) {
+      if (v[3] != null && v[3] !== '') return;
+      var col = String(v[1]), lvl = v[5] == null ? '' : String(v[5]);
+      var hide = v[2] === 'Y' || col.toUpperCase() === (String(v[4]) + '_UU').toUpperCase() || /^(Created|Updated)/.test(col) ||   // :99 no field at all for the Created* / Updated* columns
+        (col === 'AD_Org_ID' && (lvl === '2' || lvl === '4' || lvl === '6')) || (col === 'AD_Client_ID' && !(lvl === '7' || lvl === '6'));
+      if (hide) db.run("UPDATE AD_Field SET IsDisplayedGrid='N' WHERE AD_Field_ID=" + v[0]);
+      else { seq += 10; db.run("UPDATE AD_Field SET IsDisplayedGrid='Y', SeqNoGrid=" + seq + ' WHERE AD_Field_ID=' + v[0]); }
+      n++;
+    });
+    return n;
+  }
+  // §NINJA-ACCESS (bim-ootb #4162): who may open a staged window. Legacy MWindow.afterSave (MWindow.java :238-246) gives a NEW window one AD_Window_Access row
+  // per automatic role (MRole.getOf "IsManual='N'"; MWindowAccess takes the role's client and org, read-write). The stage writes the window by SQL, so it does
+  // the same here. Also for a staged window that holds NO access row at all (staged before this: nobody could open it). A window that has any row is left as it is.
+  function windowAccess(db, windowId) {
+    if (Number(val(db, 'SELECT COUNT(*) FROM AD_Window_Access WHERE AD_Window_ID=' + windowId)) > 0) return 0;
+    var r = db.exec("SELECT AD_Role_ID, AD_Client_ID, AD_Org_ID FROM AD_Role WHERE IsManual='N' ORDER BY AD_Role_ID"), n = 0;
+    (r.length ? r[0].values : []).forEach(function (v) {
+      db.run("INSERT INTO AD_Window_Access (AD_Window_ID, AD_Role_ID, AD_Client_ID, AD_Org_ID, IsActive, Created, CreatedBy, Updated, UpdatedBy, IsReadWrite, AD_Window_Access_UU)" +
+        ' VALUES (' + windowId + ',' + Number(v[0]) + ',' + Number(v[1]) + ',' + Number(v[2]) + ",'Y',datetime('now'),100,datetime('now'),100,'Y','ninja-wa-" + windowId + '-' + Number(v[0]) + "')");
+      n++;
+    });
+    return n;
+  }
   function stageModels(db, model, ts) {
     ts = ts != null ? ts : 0;
     var bundleName = model.bundleName || 'Ninja';
@@ -335,6 +373,15 @@
         }
       } else { counts.skipped++; }
       if (!isDetail) db.run('UPDATE AD_TreeNodeMM SET Parent_ID=' + summaryMenuId + ' WHERE AD_Tree_ID=' + NINJA_TREE_ID + ' AND Node_ID=' + menuId);   // a re-stage moves the leaf under its bundle's own node
+    });
+    // §NINJA-GRID + §NINJA-ACCESS: every tab of the model gets its grid columns; every window that holds one of them can be opened by the automatic roles
+    var seenWin = {};
+    tables.forEach(function (t) {
+      var tr = db.exec("SELECT tb.AD_Tab_ID, tb.AD_Window_ID FROM AD_Tab tb JOIN AD_Table b ON b.AD_Table_ID=tb.AD_Table_ID WHERE b.TableName='" + q(t.name) + "' AND tb.IsActive='Y' AND tb.AD_Tab_ID>=" + tabBase);
+      (tr.length ? tr[0].values : []).forEach(function (v) {
+        counts.gridFields = (counts.gridFields || 0) + gridFlags(db, Number(v[0]));
+        if (v[1] != null && Number(v[1]) >= wBase && !seenWin[v[1]]) { seenWin[v[1]] = 1; counts.windowAccess = (counts.windowAccess || 0) + windowAccess(db, Number(v[1])); }
+      });
     });
     emptyNodesOff(db);
 

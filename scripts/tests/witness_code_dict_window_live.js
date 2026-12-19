@@ -5,8 +5,9 @@
 //
 // ISSUE THIS PROVES OR DISPROVES: "it stages in a node harness but not in the page a person uses" (a 3.5 MB module import, the page's own
 // registry and role gate, the page's live database). Judged by numbers read from the page: the registry's state, row counts of the page's
-// database against the generator's rows, the active windows and their menu leaves. NOT judged here (said plainly): the grid drawn in the DOM;
-// the rows a tab selects are judged by W-CODE-DICT-WINDOW through the same generic GridTab layer the page uses.
+// database against the generator's rows, the active windows and their menu leaves. The grid IS judged in the DOM since bim-ootb #4162: after a reload, as the client
+// admin role, each window's menu leaf is in the tree, it opens with its columns and rows that carry text, and its first detail tab shows rows. Which rows belong to
+// which parent is judged by W-CODE-DICT-WINDOW through the same generic GridTab layer the page uses.
 // RED CONTROL: before the install the same reads must say "not there" (0 active windows, no CF table), so the judge is not reading leftovers.
 // INCONCLUSIVE, never PASS: no browser on this machine. One headless Chromium, --disable-gpu.
 // PROVES: scripts/gen_code_dict.js G2
@@ -45,9 +46,29 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
     const heap = await pg.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1));
     say('§CODE_DICT_WINDOW_LIVE_AFTER ' + JSON.stringify(after) + ' want_counts=' + JSON.stringify(want) + ' install_ms=' + ms + ' heap_mb=' + heap + ' log=' + staged + (errs.length ? ' page_errors=' + errs.slice(0, 3).join(' | ') : ''));
     if (after.state !== 'ACTIVE') say('  [page] ' + logs.filter(l => /PLUGIN|ROLE|CODE_DICT|Ninja|NINJA|rror/.test(l)).slice(-8).map(l => l.slice(0, 300)).join('\n  [page] ') + '\n  [errs] ' + errs.join(' | ') + '\n  [toast] ' + (await pg.evaluate(() => (document.querySelector('.pe-toast, #pe-toast, .toast') || {}).textContent || '')));
-    const ok = after.state === 'ACTIVE' && JSON.stringify(after.counts) === JSON.stringify(want) && after.windows === 2 && after.menus >= 2 && after.writers === genW && genW > 0 && !!staged;
+    // ── what the USER sees (bim-ootb #4162): reload, log in as the client admin, the leaf is in the role's menu tree, the window opens with columns and rows ──
+    const menuIds = await pg.evaluate(() => window.__idmpDb.exec("SELECT m.AD_Menu_ID, t.TableName FROM AD_Menu m JOIN AD_Table t ON t.AD_Window_ID=m.AD_Window_ID WHERE t.TableName IN ('CF_Table','CF_Module') AND m.IsActive='Y' ORDER BY 2")[0].values);
+    await pg.goto(base + '/erp/idempiere.html?login=GardenAdmin', { waitUntil: 'load' });
+    await pg.waitForFunction(() => window.__idmpDb && window.__crud && window.PluginEngine && document.querySelectorAll('#idmp-tree .idmp-row.leaf[data-menu-id]').length > 50, null, { timeout: 180000 }); await pg.waitForTimeout(4000);
+    const seen = { leaves: 0, wins: [] };
+    for (const [mid, table] of menuIds) {
+      const leaf = await pg.evaluate(m => { const e = document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + m + '"]'); if (!e) return false; e.scrollIntoView(); e.click(); return true; }, mid);
+      if (!leaf) { seen.wins.push({ table, leaf: false }); continue; } seen.leaves++;
+      await pg.waitForTimeout(2500); await require('../../erp/tests/legacy_open.js').showAllRows(pg, { history: false });
+      const grid = () => pg.evaluate(() => ({ cols: [...document.querySelectorAll('#idmp-content .idmp-grid thead th[data-ad-col]')].filter(th => th.style.display !== 'none').map(th => th.getAttribute('data-ad-col')), rows: document.querySelectorAll('#idmp-content .idmp-grid tbody tr').length,
+        text: [...document.querySelectorAll('#idmp-content .idmp-grid tbody tr')].slice(0, 200).map(r => r.textContent.trim()).filter(Boolean).length, tabs: [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].map(e => e.getAttribute('title')) }));
+      const m = await grid();
+      const dbRows = await pg.evaluate(t => window.__idmpDb.exec('SELECT COUNT(*) FROM ' + t)[0].values[0][0], table);
+      await pg.evaluate(() => { const t = document.querySelectorAll('#idmp-tabstrip .idmp-adtab')[1]; if (t) t.click(); }); await pg.waitForTimeout(2500);
+      const d = await grid();
+      seen.wins.push({ table, leaf: true, cols: m.cols, rows: m.rows, text: m.text, dbRows, tabs: m.tabs.length, dCols: d.cols, dRows: d.rows, dText: d.text });
+    }
+    for (const x of seen.wins) say('  §CODE_DICT_WINDOW_LIVE_SEEN ' + JSON.stringify(x));
+    const expectTabs = { CF_Table: 2, CF_Module: 3 };
+    const seenOk = seen.wins.length === 2 && seen.wins.every(x => x.leaf && x.cols.includes('Name') && x.rows > 0 && x.text === x.rows && x.tabs === expectTabs[x.table] && x.dCols.includes('Name') && x.dRows > 0 && x.dText === x.dRows);
+    const ok = seenOk && after.state === 'ACTIVE' && JSON.stringify(after.counts) === JSON.stringify(want) && after.windows === 2 && after.menus >= 2 && after.writers === genW && genW > 0 && !!staged;
     verdict = !red ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL';
-    say(`§CODE_DICT_WINDOW_LIVE host=127.0.0.1 state=${after.state} rows=${after.counts.reduce((a, b) => a + (+b || 0), 0)}/${want.reduce((a, b) => a + b, 0)} windows=${after.windows}/2 menu_leaves=${after.menus} writers_same_as_terminal=${after.writers === genW ? 'Y' : 'N'} install_ms=${ms} heap_mb=${heap} red=${red ? '1/1' : '0/1'} verdict=${verdict}`);
+    say(`§CODE_DICT_WINDOW_LIVE host=127.0.0.1 state=${after.state} rows=${after.counts.reduce((a, b) => a + (+b || 0), 0)}/${want.reduce((a, b) => a + b, 0)} windows=${after.windows}/2 menu_leaves=${after.menus} writers_same_as_terminal=${after.writers === genW ? 'Y' : 'N'} install_ms=${ms} heap_mb=${heap} seen_by_role_102=${seenOk ? 'Y' : 'N'} (menu leaves in the tree=${seen.leaves}/2; each window: grid columns, rows with text, its detail tab) red=${red ? '1/1' : '0/1'} verdict=${verdict}`);
   } catch (e) { say('§CODE_DICT_WINDOW_LIVE crash=' + String(e && e.message).slice(0, 300) + ' verdict=FAIL'); }
   await br.close(); srv.close();
   const logArg = process.argv.indexOf('--log'); if (logArg > 0) fs.writeFileSync(process.argv[logArg + 1], lines.join('\n') + '\n');
