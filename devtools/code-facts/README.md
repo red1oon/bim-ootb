@@ -17,3 +17,38 @@ The verbs (`where`, `uses`, `tag`, `loaded`, `cost`, `last`, `context`, `check`,
 **A shorter way to type it** (optional; the repo adds no alias and puts nothing on your PATH): from inside this folder, `node code-facts.js where camera`; or add `alias code-facts='node devtools/code-facts/code-facts.js'` to your shell.
 
 Plain node, no npm, no network module, named by no page, loader or `sw.js`. Spec: bim-compiler `prompts/CODE_ARCHITECTURE_DESIGN.md` §F.36, §F.37, §F.40.
+
+## The Code Dictionary and `Query` (PART G of the spec)
+
+The codebase as tables, asked the iDempiere way. Generated, never stored; nothing here reaches a user.
+
+```
+node scripts/gen_code_dict.js                 # 5 s: writes ~/.cache/bim_code_facts/code_facts.db (CF_Module, CF_Table, CF_Function, CF_TableAccess)
+node devtools/code-facts/code-facts.js q 'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").setOrderBy("Module, Line").list()'
+node devtools/code-facts/code-facts.js q 'new Query("elements_meta","ifc_class=?").setParameters("IfcDoor").count()' --db buildings/Duplex_extracted.db
+node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").setParameters("Sales%").setOnlyActiveRecords(true).getSQL()' --db erp/ad_seed.db
+```
+
+`query.js` is a read-only port of `org.compiere.model.Query`: the database stands where the Java has `ctx` / `trxName`. `Mode` is `R`, `W` or `DDL`;
+`Certainty` says how sure a row is (`EXACT` = SQLite itself confirmed it, `PARTIAL`, `DYNAMIC` = the table name is built at run time, `UNKNOWN`).
+
+**In a running page, on localhost only:**
+- ERP: System Admin > General Rules > *Developer Tools (VS Code)*, tick *Load Query into the console*. Then in the browser console:
+  `new Query("C_Order", "DocStatus=?").setParameters("CO").count()` asks the page's live database.
+- Viewer / Modeller: a bookmark with this URL, then bind the page's database yourself (`Q = Query.on(APP.db)`):
+  `javascript:(function(){var s=document.createElement('script');s.src='/devtools/code-facts/query_page.js?'+Date.now();document.head.appendChild(s)})()`
+
+**As windows in the ERP (localhost, System Administrator role):**
+```
+node scripts/gen_code_dict.js --bundle        # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
+```
+then Plugins pill > Install, paste `http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`. Two windows appear in the menu:
+*CF_Table* (each table, its readers and writers; Zoom on a row's module) and *CF_Module* (each file, its functions, the tables it touches;
+Zoom on a table). Stop the bundle in the Plugins pill and the windows and their rows are gone. There is no window code: the bundle is a Ninja
+model (`erp/ninja_stage.js` stages it) plus rows.
+
+**The writers contract** (`viewer/questions.json`): per table the viewer writes, the files allowed to write it, extracted once and frozen.
+`node scripts/tests/witness_table_contract.js` fails when a file not on a table's line starts writing it, or a new table has no line, and prints
+the line to add. `node scripts/gen_code_dict.js --declare` adds what is missing and never removes.
+
+Witnesses: `scripts/tests/witness_table_contract.js`, `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
