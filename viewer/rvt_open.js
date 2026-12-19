@@ -38,11 +38,15 @@
   function histOf(text) { var h = {}, re = /^#\d+\s*=\s*(IFC[A-Z0-9]+)\(/gm, m; while ((m = re.exec(text))) h[m[1]] = (h[m[1]] || 0) + 1; return h; }
 
   // the helper answers /v1/hello in 300 ms or it is not there
-  A._vaultHello = async function () {
-    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 300);
+  // LargeRVT §4i (W-RVT-MERGE-OPEN, measured 2026-12-19): right after a merge the tab is busy (the BVH build), the 300 ms abort fired before the answer was
+  // read, and a RUNNING instrument was taken for absent (the Vault dialog shown on the third file). Measured reach from a tab holding 1, 2, 3 merged models under software GL: 8 ms, 1.1 s, 5.6 s. One retry with a 10 s wait; an absent instrument
+  // refuses the connection at once, so the retry costs nothing when there is none.
+  A._vaultHello = async function () { return (await vaultHelloOnce(300)) || (await vaultHelloOnce(10000)); };
+  async function vaultHelloOnce(ms) {
+    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, ms);
     try { var r = await fetch(HELPER + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; }   // no-store: never a service-worker copy of the instrument's answer (same defect as the Modeller's, 2026-12-18)
     catch (e) { return null; } finally { clearTimeout(t); }
-  };
+  }
 
   // The Vault dialog. kind 'rvt' | 'ifc'; resolves 'helper' (the instrument answered), 'browser' or 'cancel'.
   A._vaultDialog = function (f, kind, limit) {
