@@ -185,10 +185,21 @@
     return { tasks: default4D.tasks, source: default4D.source, overridden: false };
   }
 
+  // ── §SEP schedule and rates as JSON (owner 2026-12-19: 4D schedule and 5D rates need no geometry) ──
+  // A 4d.v1 file becomes the captured-schedule source of compute4D; a 5d.v1 file replaces get5D's DB read. Pure: no DB, no OPFS.
+  function json4D(doc) {
+    if (!doc || doc.schema !== '4d.v1' || !Array.isArray(doc.tasks) || !doc.tasks.length) return null;
+    return { source: 'json_4d', tasks: doc.tasks };
+  }
+  function json5D(doc) {
+    if (!doc || doc.schema !== '5d.v1' || !Array.isArray(doc.rows)) return null;
+    return { building: doc.building, schema: '5d.v1', basis: doc.basis || 'purchase_qty', rows: doc.rows };
+  }
   var API = {
     sidecarRead: sidecarRead, sidecarWrite: sidecarWrite,
     compute5D: compute5D, get5D: get5D, apply5DRates: apply5DRates,
-    compute4D: compute4D, get4D: get4D, resolve4D: resolve4D
+    compute4D: compute4D, get4D: get4D, resolve4D: resolve4D,
+    json4D: json4D, json5D: json5D
   };
   if (typeof window !== 'undefined') window.AnalysisSidecar = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
