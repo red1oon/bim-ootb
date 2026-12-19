@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/gen_code_dict.js — the Code Dictionary generator, slice G0 (table read / write map).
 // Spec: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G (G0). Issue: bim-ootb #4147.
-// Dev-side only: named by no page, loader or sw.js; writes one generated file (code_facts.db), never committed.
+// Dev-side only: named by no page, loader or sw.js; writes generated files only (code_facts.db; with --bundle the window's bundle), never committed.
 //
 // What it does: parses every JS file of an app (espree), takes each string / template / '+' chain that is a SQL
 // statement, names its tables and mode with a small tokenizer, then lets SQLite itself answer the same question
@@ -302,31 +302,102 @@ async function build(o) {
   return { app, root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors };
 }
 
+/**
+ * The dictionary as plain tables: one shape for the terminal file (writeDb) and for the window (writeBundle).
+ * Every table has <Table>_ID and Name; a detail carries its master's key (the Ninja / iDempiere parent link).
+ * @returns {{CF_App:object[], CF_Module:object[], CF_Table:object[], CF_Function:object[], CF_TableAccess:object[], CF_ModuleTable:object[]}}
+ */
+function tablesOf(res) {
+  const modId = new Map(), tabId = new Map(), fnId = new Map();
+  const CF_Module = res.modules.map((m, i) => { modId.set(m.file, i + 1); return { CF_Module_ID: i + 1, CF_App_ID: 1, Name: m.file, File: m.file, IsInManifest: m.inManifest, LoadMode: m.load, Owner: m.owner, DepsCount: m.deps }; });
+  const names = new Map(res.tables.map(t => [t.name, t]));
+  for (const a of res.access) if (!names.has(a.table)) names.set(a.table, { name: a.table, source: a.table === '(none)' ? 'a statement that names no table' : 'the name is built at run time', kind: a.table === '(none)' ? 'none' : 'run-time name', columns: '' });
+  const count = (t, mode) => new Set(res.access.filter(a => a.table === t && (mode === 'W' ? a.mode !== 'R' : a.mode === 'R')).map(a => a.file + ':' + a.line)).size;
+  const CF_Table = [...names.values()].sort((a, b) => a.name < b.name ? -1 : 1).map((t, i) => { tabId.set(t.name, i + 1); return { CF_Table_ID: i + 1, CF_App_ID: 1, Name: t.name, TableName: t.name, Source: t.source, Kind: t.kind, Columns: t.columns, Readers: count(t.name, 'R'), Writers: count(t.name, 'W') }; });
+  const CF_Function = res.functions.map((f, i) => { fnId.set(f.file + '|' + f.name + '|' + f.line, i + 1); return { CF_Function_ID: i + 1, CF_Module_ID: modId.get(f.file), Name: f.name, Line: f.line }; });
+  const CF_TableAccess = res.access.map((a, i) => ({ CF_TableAccess_ID: i + 1, CF_App_ID: 1, CF_Table_ID: tabId.get(a.table), CF_Module_ID: modId.get(a.file), CF_Function_ID: fnId.get(a.file + '|' + a.fn + '|' + a.fnLine) || null,
+    Name: path.basename(a.file) + ':' + a.line + ' ' + a.mode, Module: path.basename(a.file), FunctionName: a.fn, FunctionLine: a.fnLine, TableName: a.table, Mode: a.mode, File: a.file, Line: a.line, DbHandle: a.handle, Certainty: a.certainty, Why: a.why, SqlText: a.sql }));
+  const mt = new Map();
+  for (const a of res.access) { const k = a.file + '|' + a.table + '|' + a.mode, r = mt.get(k) || { file: a.file, table: a.table, mode: a.mode, sites: new Set() }; r.sites.add(a.line); mt.set(k, r); }
+  const CF_ModuleTable = [...mt.values()].map((r, i) => ({ CF_ModuleTable_ID: i + 1, CF_Module_ID: modId.get(r.file), CF_Table_ID: tabId.get(r.table), Name: r.table + ' ' + r.mode, Mode: r.mode, Sites: r.sites.size }));
+  return { CF_App: [{ CF_App_ID: 1, Name: res.app }], CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable };
+}
+const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites)$/;
+function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
+
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
 async function writeDb(res, outFile) {
   const SQL = await require(paths.nodeModule('sql.js'))();
-  const db = new SQL.Database();
-  db.exec(`CREATE TABLE CF_Meta (Name TEXT PRIMARY KEY, Value TEXT);
-    CREATE TABLE CF_App (CF_App_ID INTEGER PRIMARY KEY, Name TEXT UNIQUE);
-    CREATE TABLE CF_Module (CF_Module_ID INTEGER PRIMARY KEY, CF_App_ID INTEGER, File TEXT UNIQUE, InManifest TEXT, LoadMode TEXT, Owner TEXT, DepsCount INTEGER);
-    CREATE TABLE CF_Table (CF_Table_ID INTEGER PRIMARY KEY, CF_App_ID INTEGER, TableName TEXT, Source TEXT, Kind TEXT, Columns TEXT);
-    CREATE TABLE CF_Function (CF_Function_ID INTEGER PRIMARY KEY, CF_Module_ID INTEGER, Name TEXT, Line INTEGER);
-    CREATE TABLE CF_TableAccess (CF_TableAccess_ID INTEGER PRIMARY KEY, CF_App_ID INTEGER, CF_Module_ID INTEGER, Module TEXT, FunctionName TEXT, FunctionLine INTEGER,
-      TableName TEXT, Mode TEXT, File TEXT, Line INTEGER, DbHandle TEXT, Certainty TEXT, Why TEXT, SqlText TEXT);
-    CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode);`);
-  db.run('INSERT INTO CF_App VALUES (1, ?)', [res.app]);
-  let head = ''; try { head = cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
-  for (const [k, v] of [['root', res.root], ['head', head], ['generated', new Date().toISOString()], ['stats', JSON.stringify(res.stats)], ['refs', res.refs.map(r => path.basename(r)).join(', ')]]) db.run('INSERT INTO CF_Meta VALUES (?, ?)', [k, v]);
-  const modId = new Map(); let i = 0;
+  const db = new SQL.Database(), T = tablesOf(res);
+  db.exec('CREATE TABLE CF_Meta (Name TEXT PRIMARY KEY, Value TEXT)');
+  for (const [k, v] of [['root', res.root], ['head', headOf(res)], ['generated', new Date().toISOString()], ['stats', JSON.stringify(res.stats)], ['refs', res.refs.map(r => path.basename(r)).join(', ')]]) db.run('INSERT INTO CF_Meta VALUES (?, ?)', [k, v]);
   db.exec('BEGIN');
-  for (const m of res.modules) { modId.set(m.file, ++i); db.run('INSERT INTO CF_Module VALUES (?, 1, ?, ?, ?, ?, ?)', [i, m.file, m.inManifest, m.load, m.owner, m.deps]); }
-  for (const t of res.tables) db.run('INSERT INTO CF_Table (CF_App_ID, TableName, Source, Kind, Columns) VALUES (1, ?, ?, ?, ?)', [t.name, t.source, t.kind, t.columns]);
-  for (const f of res.functions) db.run('INSERT INTO CF_Function (CF_Module_ID, Name, Line) VALUES (?, ?, ?)', [modId.get(f.file), f.name, f.line]);
-  for (const a of res.access) db.run('INSERT INTO CF_TableAccess (CF_App_ID, CF_Module_ID, Module, FunctionName, FunctionLine, TableName, Mode, File, Line, DbHandle, Certainty, Why, SqlText) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [modId.get(a.file), path.basename(a.file), a.fn, a.fnLine, a.table, a.mode, a.file, a.line, a.handle, a.certainty, a.why, a.sql]);
-  db.exec('COMMIT');
+  for (const [name, rows] of Object.entries(T)) {
+    const cols = Object.keys(rows[0] || { [name + '_ID']: 0, Name: '' });
+    db.exec(`CREATE TABLE ${name} (${cols.map(c => c + (c === name + '_ID' ? ' INTEGER PRIMARY KEY' : NUMERIC.test(c) ? ' INTEGER' : ' TEXT')).join(', ')})`);
+    const st = db.prepare(`INSERT INTO ${name} VALUES (${cols.map(() => '?').join(',')})`);
+    for (const r of rows) st.run(cols.map(c => r[c] == null ? null : r[c]));
+    st.free();
+  }
+  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); COMMIT');
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, Buffer.from(db.export())); db.close();
+}
+
+// The window (PART G, G2): the same tables as a Ninja model. 2_RO_ModelMaker rows -> NinjaModel.parseSheet, so the model is what a workbook
+// with these rows gives. [table, master, ColumnSet in the Ninja grammar]
+const SHEET = [
+  ['CF_Table', '', 'Name,S#Source,S#Kind,T#Columns,Q#Readers,Q#Writers'],
+  ['CF_TableAccess', 'CF_Table', 'Name,S#CF_Module_ID,S#FunctionName,Q#Line,S#Mode,S#Certainty,S#Why,T#SqlText,S#File,S#DbHandle'],
+  ['CF_Module', '', 'Name,Y#IsInManifest,S#LoadMode,S#Owner,Q#DepsCount'],
+  ['CF_Function', 'CF_Module', 'Name,Q#Line'],
+  ['CF_ModuleTable', 'CF_Module', 'Name,S#CF_Table_ID,S#Mode,Q#Sites'],
+];
+/** The Ninja model and the rows per staged table (the model's own columns only, plus the standard columns' values). */
+function bundleParts(res) {
+  const NM = require(path.join(__dirname, '..', 'erp', 'ninja_model.js')), T = tablesOf(res), stamp = '2026-01-01 00:00:00';
+  const rows = [['RO_ModelHeader_ID', 'SeqNo', 'WorkflowStructure', 'KanbanBoard', 'Master', 'Name', 'Help', 'ColumnSet']].concat(SHEET.map((r, i) => ['CodeDictionary', String(i + 1), 'N', 'N', r[1], r[0], '', r[2]]));
+  const parsed = NM.parseSheet(rows, { header: [['Name', 'Version'], ['CodeDictionary', '1.0.0']] }), model = parsed.model || parsed;
+  if ((parsed.warnings || []).length) throw new Error('gen_code_dict: the Ninja grammar warned: ' + parsed.warnings.join('; '));
+  const data = {};
+  for (const t of model.tables) data[t.name] = T[t.name].map(r => {
+    const o = {};
+    for (const c of t.columns) {
+      if (c.name === t.name + '_UU') o[c.name] = 'cf-' + t.name.toLowerCase() + '-' + r[t.name + '_ID'];
+      else if (c.name === 'AD_Client_ID' || c.name === 'AD_Org_ID') o[c.name] = 0;
+      else if (c.name === 'IsActive') o[c.name] = 'Y';
+      else if (c.name === 'Created' || c.name === 'Updated') o[c.name] = stamp;
+      else if (c.name === 'CreatedBy' || c.name === 'UpdatedBy') o[c.name] = 100;
+      else o[c.name] = r[c.name] == null ? null : r[c.name];
+    }
+    return o;
+  });
+  return { model, data };
+}
+/** Write the generated bundle the Plugin Engine installs by URL (never committed, never precached). */
+function writeBundle(res, outFile) {
+  const { model, data } = bundleParts(res), s = res.stats;
+  const src = `// GENERATED by scripts/gen_code_dict.js --bundle. Do not edit, do not commit. Spec: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G2.
+// The Code Dictionary as a Ninja model + its rows. Install it on localhost from the Plugins pill by this file's URL. It changes no code:
+// NinjaStage (the engine's own apply leg) stages the windows, ctx.dict.insert adds the rows and takes them out again at Stop.
+export const META = ${JSON.stringify({ app: res.app, head: headOf(res), statements: s.statements, judged_by_sqlite: s.static, dynamic: s.dynamic, unknown: s.unknown })};
+export const MODEL = ${JSON.stringify(model)};
+export const DATA = ${JSON.stringify(data)};
+const LOCAL = /^(localhost|127\\.0\\.0\\.1|\\[::1\\]|::1)$/;
+export const manifest = { id: 'org.codefacts.dictionary', name: 'Code Dictionary (' + META.app + ')', version: '1.0.0', engineVersion: '>=0.9.0', requires: {}, contributions: { ad: { tables: MODEL.tables.length } } };
+function engine() { const NS = globalThis.NinjaStage; if (!NS || typeof NS.stageModels !== 'function') throw new Error('Code Dictionary: the Ninja engine (NinjaStage) is not loaded on this page'); return NS; }
+export async function activate(ctx) {
+  const h = (typeof location !== 'undefined' && location.hostname) || null;
+  if (h !== null && !LOCAL.test(h)) throw new Error('Code Dictionary is a developer aid: it installs only on a page served from localhost (this page: ' + h + '). Nothing was staged.');
+  const counts = engine().stageModels(ctx.db, MODEL, 0); let rows = 0;
+  for (const t of MODEL.tables) rows += ctx.dict.insert(t.name, t.name + '_ID', DATA[t.name]) || 0;
+  console.log('§CODE_DICT_BUNDLE staged app=' + META.app + ' head=' + String(META.head).slice(0, 9) + ' tables=' + counts.tables + ' windows=' + counts.windows + ' tabs=' + counts.tabs + ' fields=' + counts.fields + ' rows=' + rows);
+  return counts;
+}
+export async function deactivate(ctx) { const r = engine().rollbackModel(ctx.db, MODEL); console.log('§CODE_DICT_BUNDLE rolled back'); return r; }
+`;
+  fs.mkdirSync(path.dirname(outFile), { recursive: true }); fs.writeFileSync(outFile, src);
+  return { tables: model.tables.length, rows: Object.values(data).reduce((n, a) => n + a.length, 0), bytes: Buffer.byteLength(src) };
 }
 
 function statLine(res) {
@@ -335,7 +406,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length}`;
 }
 
-module.exports = { build, writeDb, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { build, writeDb, writeBundle, bundleParts, tablesOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
@@ -348,4 +419,8 @@ if (require.main === module) (async () => {
   await writeDb(res, out);
   console.log(statLine(res));
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
+  if (process.argv.includes('--bundle')) {
+    const b = arg('--bundle'), file = b && !/^--/.test(b) ? path.resolve(b) : path.join(root, 'devtools', 'code-facts', 'code_dictionary.bundle.mjs'), w = writeBundle(res, file);
+    console.log(`§CODE_DICT_BUNDLE_OUT file=${file} tables=${w.tables} rows=${w.rows} bytes=${w.bytes} · install: Plugins pill > Install > http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`);
+  }
 })().catch(e => { console.error(e); process.exit(1); });
