@@ -162,6 +162,13 @@ if (require.main === module) (async () => {
       process.stdout.write(a.ok ? '§RATCHET_ACCEPT name=' + a.name + ' value=' + a.value + ' why=' + JSON.stringify(argv[wi + 1]) + ' (commit the baseline file: the reason is a line of the PR)\n' : 'code-facts ratchet --accept: ' + a.why + '\n'); process.exitCode = a.ok ? 0 : 1; return;
     }
     const r = argv.includes('--gate') ? await RT.gate(o) : RT.run(o);
+    if (argv.includes('--scorecard')) {   // JASAD J3: every line of the baseline file, Scalable or Sustainable, with how it is measured and whether CI gates it
+      const rows = RT.scorecard(r, RT.load(o.file)); let head = ''; try { head = require('child_process').execFileSync('git', ['-C', S.ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* no git */ }
+      if (argv.includes('--md')) process.stdout.write(RT.scorecardMd(rows, head, new Date().toISOString().slice(0, 10)));
+      else printTable(rows.map(x => Object.assign({}, x, { How: String(x.How).slice(0, 60), AtCommit: String(x.AtCommit).slice(0, 40), Verdict: x.Verdict + (x.Why ? ': ' + String(x.Why).slice(0, 60) : '') })), ['Metric', 'Kind', 'Baseline', 'AtCommit', 'How', 'Gated', 'Now', 'Verdict']);
+      process.stdout.write('§RATCHET_SCORECARD rows=' + rows.length + ' ratchets=' + RT.load(o.file).ratchets.length + ' scalable=' + rows.filter(x => x.Kind === 'Scalable').length + ' sustainable=' + rows.filter(x => x.Kind === 'Sustainable').length + ' gated=' + rows.filter(x => x.Gated === 'yes').length + ' not_measured=' + rows.filter(x => x.Now === 'NOT MEASURED').length + ' zero_for_unmeasured=' + rows.filter(x => x.Verdict === 'NOT MEASURED' && x.Now === 0).length + '\n');
+      process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+    }
     if (argv.includes('--gate')) {
       printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
       for (const x of r.rows.filter(y => y.Verdict === 'WORSE')) {

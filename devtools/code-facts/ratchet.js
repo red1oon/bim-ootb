@@ -120,5 +120,21 @@ function serialize(doc) { return '{\n "note": ' + JSON.stringify(doc.note || '')
 const line = s => `§RATCHET ratchets=${s.ratchets} measured=${s.measured} not_measured=${s.not_measured} same=${s.same} better=${s.better} worse=${s.worse} failed=${s.failed} no_baseline=${s.no_baseline} verdict=${s.worse || s.failed ? 'FAIL' : !s.measured || s.no_baseline ? 'INCONCLUSIVE' : 'PASS'}`;   // a number with no baseline judged nothing
 
 // The SUSTAIN numbers live in devtools/code-facts/sustain.js (JASAD J1, one implementation; `code-facts sustain <name> --value` is their `how`).
+/** J3 the scorecard: ONE row per line of the baseline file. Kind: Scalable = how large a model / page the code carries (scale_*, f2_*, boot weight);
+ *  Sustainable = how well the code can be kept up and read (the rest: read coverage, writers, witnesses, sustain_*). A number never measured is
+ *  shown NOT MEASURED, never 0. -> [{ Metric, Kind, Baseline, AtCommit, How, Gated, Now, Verdict }] */
+function scorecard(res, doc) {
+  const by = new Map(res.rows.map(x => [x.Name, x]));
+  return doc.ratchets.map(r => { const x = by.get(r.name) || {}, b = x.Baseline != null ? x.Baseline : r.value;
+    return { Metric: r.name, Kind: /^(scale_|f2_|viewer_boot_)/.test(r.name) ? 'Scalable' : 'Sustainable', Baseline: b == null ? 'none yet' : b, AtCommit: r.measured_at || '-',
+      How: r.how, Gated: r.gate ? 'yes' : 'no', Now: x.Now == null ? 'NOT MEASURED' : x.Now, Verdict: x.Verdict || '-', Why: x.Why || '' }; });
+}
+const mdCell = v => String(v).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+function scorecardMd(rows, head, date) {
+  return '**Scorecard** (`code-facts ratchet --scorecard --md`, ' + date + ', commit `' + String(head).slice(0, 9) + '`): ' + rows.length + ' numbers, ' +
+    rows.filter(r => r.Gated === 'yes').length + ' gated in CI, ' + rows.filter(r => r.Now === 'NOT MEASURED').length + ' not measured.\n\n' +
+    '| Metric | Scalable or Sustainable | Baseline | At commit | How it is measured | Gated in CI | Now | Verdict |\n|---|---|---|---|---|---|---|---|\n' +
+    rows.map(r => '| `' + r.Metric + '` | ' + r.Kind + ' | ' + mdCell(r.Baseline) + ' | ' + mdCell(r.AtCommit) + ' | `' + mdCell(r.How) + '` | ' + r.Gated + ' | ' + mdCell(r.Now) + ' | ' + mdCell(r.Verdict + (r.Why ? ': ' + r.Why : '')) + ' |').join('\n') + '\n';
+}
 const gateLine = s => '§RATCHET_GATE' + line(s).slice('§RATCHET'.length);
-module.exports = { run, gate, write, accept, whereOf, judge, load, serialize, baselineOf, line, gateLine, FILE };
+module.exports = { scorecard, scorecardMd, run, gate, write, accept, whereOf, judge, load, serialize, baselineOf, line, gateLine, FILE };
