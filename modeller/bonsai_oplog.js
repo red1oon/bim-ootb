@@ -251,8 +251,23 @@
         }
       });
     },
+    // §2026-10-06 FINDING (BIMCompiler prompts/MODELLER_MASTER.md; bim-ootb #4217 — Witness: W-MODELLER-PERSIST): the saved log lives in localStorage + IndexedDB,
+    // which a browser may evict (Safari ~7 days) unless asked to keep it. Ask ONCE per page, on the first autosave, through the ONE existing implementation
+    // (common/file_store.js persist(), logged §FILESTORE-PERSIST), loaded here on first use so the page open pays nothing. Never a second persist() call of our own.
+    _persistAsked: false,
+    _askPersist() {
+      if (this._persistAsked) return;
+      this._persistAsked = true;
+      const ask = () => { try { window.FileStore.persist(); } catch (e) { console.warn(TAG + ' persist not asked: ' + e); } };
+      if (window.FileStore) return ask();
+      if (typeof document === 'undefined') return;
+      const s = document.createElement('script'); s.src = new URL('../common/file_store.js?v=0610e492', _base).href;
+      s.onload = ask; s.onerror = () => console.warn(TAG + ' LOAD_FAIL file_store.js (persistent storage not asked)');
+      document.head.appendChild(s);
+    },
     _save() {
       if (!this.db) return;
+      this._askPersist();
       let bytes;
       try { bytes = this.db.export(); } catch (e) { console.error(TAG + ' autosave FAILED — could not export db ' + e); return; }
       if (this._useIdbOnly) { this._saveIdbFallback(bytes); return; }   // sticky: don't re-run the doomed setItem
