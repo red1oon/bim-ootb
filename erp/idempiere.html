@@ -3141,7 +3141,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _ob = AdGridTab.orderByOf(orderBy || '', _sf, false, (tab.tabLevel || 0) > 0);
       orderBy = (/^Created( DESC)?$/.test(_ob) && !_colExists(tab.tableName, 'Created')) ? orderBy : _ob;
     }
-    _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin };
+    _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin, tabOrderBy: gq.orderBy || null };
     // §GT-TIPREAD: a tab whose WHERE reads ANOTHER table (a subquery in its WhereClause) is read over the tip as a VIEW tab is (§VIEW-TIP): its subquery must see the rows this session wrote and has
     //   not synced, as legacy's one database does (GridTable.createSelectSql). A WHERE with no subquery reads exactly as before.
     var _tipRead = _tableIsView(tab.tableName) || _whereReadsTables(where);
@@ -4020,6 +4020,14 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
           console.log('§GT-ADMIT table=' + tn + ' created=' + created.length + ' admitted=' + adm.rows.length + ' rejected=' + adm.rejected.length + ' where=' + _curQ.where.slice(0, 160) +
             ' firstRejected={' + (lc0 ? lc0 + ':' + recVal(r0, lc0) + ',' : '') + 'client:' + recVal(r0, 'AD_Client_ID') + ',org:' + recVal(r0, 'AD_Org_ID') + '}'); }
         created = created.filter(function (p) { return okSet[String(p)]; });
+      }
+      // §UDP-ORDER-TIP — the tab's own OrderByClause orders EVERY row of the tab, the session's rows included: legacy has one database and its requery sorts them all
+      //   (GridTab.getOrderByClause :1760-1789 goes into GridTable.createSelectSql). The fold appended the session's rows after the stored ones, so a tab ordered by a date showed
+      //   the rows a process had just written at the bottom, out of order. Only an explicit AD_Tab.OrderByClause is applied here (the default "Created" order is unchanged).
+      if (created.length && _curQ && _curQ.tabOrderBy && recs === _records && window.AdGridTab && AdGridTab.sortRows) {
+        var _sot = AdGridTab.sortRows(rows, _curQ.tabOrderBy, window.AdFind ? AdFind.collate : null);
+        if (_sot.applied) rows = _sot.rows;
+        console.log('§UDP-ORDER-TIP table=' + tn + ' orderBy=' + _curQ.tabOrderBy + ' rows=' + rows.length + ' created=' + created.length + ' applied=' + _sot.applied + (_sot.reason ? ' (' + _sot.reason + ')' : ''));
       }
       var nStatus = _applyDocTip(tab, rows, sdb, br);          // a created-then-processed row reads its signed CO
       if (created.length || hidden.length || updated.length || nStatus || rows.length !== recs.length) {
