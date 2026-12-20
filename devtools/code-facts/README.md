@@ -89,11 +89,16 @@ In VS Code: **Code Facts: Who calls the function under the cursor**.
 About one call in four gets a row. The rest are not followed and are counted by reason in the build's `§CODE_DICT_CALLS` line: a method of an object (`list.push`, `Math.abs`),
 a parameter or local variable that holds a function, a built-in, a computed or chained callee. No row means "not proven", never "nobody calls it".
 
-**The touch panel (G12, slice S1).** In VS Code: **Code Facts: Show what this function touches**. A side panel, table-first: the `@touches` rows of the function the cursor is in, then a
+**The touch panel (G12).** In VS Code: **Code Facts: Show what this function touches**. A side panel, table-first: the `@touches` rows of the function the cursor is in, then a
 light model of a building (one tile per element class of the Duplex sample, read from the DB by `scripts/gen_light_model.js` into `light_model.gen.json`), then its steps. A tile lights
 when a touched table concerns it: orange = writes, blue = reads, with the effect (`moves`, `shapes`, `identifies`, `relates`, `schedules` …). What a table means is the hand-kept
 `light_model.json` (presentation, like `questions.json`); a table with no line there, a shared-object field, a § line and a module call are listed under "Not on the picture", never dropped.
-It follows the cursor, a click on a row or step opens its line, and nothing is run: it shows what the code WOULD touch. ERP tables wait for their own picture (slice S2).
+It follows the cursor, a click on a row or step opens its line, and nothing is run: it shows what the code WOULD touch. 
+**The ERP picture (slice S2).** Below the building: the documents of the trade cycle, in order (requisition → order → shipment / receipt → invoice → matching → payment → inventory →
+posting → costing), and groups beside it (master data, accounting setup, request, the dictionary, who may, the op log). An ERP table lights the document its WINDOW belongs to, with
+the window's name on the tile. Table → window is the dictionary's own (`scripts/gen_erp_model.js` reads `erp/ad_seed.db` into `erp_model.gen.json`: the Zoom window of `AD_Table`, and
+its purchase-side window; else the tabs that hold the table). Window → document is the hand-kept `"erp"` part of `light_model.json`. A table whose window is in no document is another
+module's (manufacturing, projects …): listed under "Not on the picture" with its window, not drawn. After the dictionary changes: `node scripts/gen_erp_model.js`.
 
 A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
 

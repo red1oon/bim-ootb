@@ -196,5 +196,184 @@
    "effect": "rules",
    "on": "drawing"
   }
+ },
+ "erp": {
+  "note": "The ERP picture (G12 slice S2). A table is placed on its WINDOW by the dictionary (devtools/code-facts/erp_model.gen.json: the Zoom window of AD_Table, or the tabs that hold it). Kept by hand here is only which windows make which DOCUMENT of the trade cycle (\"documents\", in the order of the cycle) and which stand beside it (\"beside\"). A window named in neither is another module: its tables are listed under \"not on the picture\". \"tables\" places a table that has NO window in the dictionary on a document or a group by its id. Checked by witness_codefacts_panel.js: every window is an active AD window, none is named twice.",
+  "documents": [
+   {
+    "id": "requisition",
+    "title": "Requisition",
+    "windows": [
+     "Requisition"
+    ]
+   },
+   {
+    "id": "order",
+    "title": "Order",
+    "windows": [
+     "Sales Order",
+     "Purchase Order"
+    ]
+   },
+   {
+    "id": "shipment",
+    "title": "Shipment / Receipt",
+    "windows": [
+     "Shipment (Customer)",
+     "Material Receipt",
+     "Customer Return",
+     "Return to Vendor"
+    ]
+   },
+   {
+    "id": "invoice",
+    "title": "Invoice",
+    "windows": [
+     "Sales Invoice and Credit/Debit Note",
+     "Purchase Invoice and Credit/Debit Note"
+    ]
+   },
+   {
+    "id": "matching",
+    "title": "Matching",
+    "windows": [
+     "Matched Purchase Orders",
+     "Matched Invoices"
+    ]
+   },
+   {
+    "id": "payment",
+    "title": "Payment",
+    "windows": [
+     "Payment and Receipt",
+     "View Allocation",
+     "Bank/Cash Statement"
+    ]
+   },
+   {
+    "id": "inventory",
+    "title": "Inventory",
+    "windows": [
+     "Physical Inventory",
+     "Inventory Move",
+     "Inventory Decrease/Increase"
+    ]
+   },
+   {
+    "id": "posting",
+    "title": "Posting",
+    "windows": [
+     "Accounting Fact Details",
+     "GL Journal",
+     "GL Journal Batch"
+    ]
+   },
+   {
+    "id": "costing",
+    "title": "Costing",
+    "windows": [
+     "Product Costs",
+     "Cost Element",
+     "Cost Type",
+     "Cost Adjustment"
+    ]
+   }
+  ],
+  "beside": [
+   {
+    "id": "master data",
+    "title": "master data",
+    "windows": [
+     "Business Partner",
+     "Business Partner Group",
+     "Product",
+     "Product Category",
+     "Price List",
+     "Price List Schema",
+     "Discount Schema",
+     "Warehouse and Locators",
+     "Unit of Measure",
+     "Tax Rate",
+     "Tax Category",
+     "Payment Term",
+     "Charge",
+     "Bank/Cash",
+     "Currency",
+     "Currency Rate",
+     "Location",
+     "Country Region and City",
+     "Document Type",
+     "Document Sequence",
+     "Shipper"
+    ]
+   },
+   {
+    "id": "accounting setup",
+    "title": "accounting setup",
+    "windows": [
+     "Accounting Schema",
+     "Account Element (Chart of Accounts)",
+     "Account Combination",
+     "Calendar Year and Period",
+     "GL Category"
+    ]
+   },
+   {
+    "id": "request",
+    "title": "request",
+    "windows": [
+     "Request (all)",
+     "Request",
+     "Request Status",
+     "Request Type",
+     "Request Resolution",
+     "Request Standard Response"
+    ]
+   },
+   {
+    "id": "the dictionary",
+    "title": "the dictionary",
+    "windows": [
+     "Table and Column",
+     "Window, Tab and Field",
+     "Reference",
+     "Element",
+     "Validation Rules",
+     "Menu",
+     "Report and Process",
+     "Form",
+     "Info Window",
+     "Print Format",
+     "Tree",
+     "Workflow",
+     "Workflow Process",
+     "Workflow Activities (all)",
+     "Model Validator",
+     "Preference",
+     "Attachment"
+    ]
+   },
+   {
+    "id": "who may",
+    "title": "who may",
+    "windows": [
+     "Role",
+     "Role Data Access",
+     "User",
+     "Tenant",
+     "Organization"
+    ]
+   },
+   {
+    "id": "the op log",
+    "title": "the op log",
+    "windows": []
+   }
+  ],
+  "tables": {
+   "kernel_ops": "the op log",
+   "m_storageonhand": "inventory",
+   "m_storagereservation": "inventory"
+  }
  }
 }

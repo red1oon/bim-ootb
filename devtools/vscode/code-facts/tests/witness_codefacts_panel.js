@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 //
-// # ⚠ DO NOT REMOVE — WITNESS W-CODEFACTS-PANEL (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slice S1; bim-ootb #4188).
+// # ⚠ DO NOT REMOVE — WITNESS W-CODEFACTS-PANEL (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slices S1 + S2; bim-ootb #4188, #4191).
 // Read the log after every run: exit code is not evidence. Verdict line: §CODEFACTS_PANEL … verdict=PASS|FAIL|INCONCLUSIVE.
 // ISSUE THIS PROVES OR DISPROVES: "the picture says something the rows do not". A developer who reads a function on the touch panel must see exactly the rows
 //   `code-facts q @touches` gives; a shape may light ONLY because of one of those rows; a row that cannot be drawn must be listed, never dropped; a function that
 //   touches nothing must say so instead of looking broken; and the panel must follow the cursor to the function it is really in.
-// PROVES: devtools/vscode/code-facts/lib/touch_panel.js, devtools/vscode/code-facts/extension.js G12, scripts/gen_light_model.js, devtools/code-facts/light_model.json
+//   S2: an ERP table lights a document of the trade cycle ONLY through a window the dictionary (erp/ad_seed.db, read here by hand SQL) gives that table; a table of another module is listed, not drawn.
+// PROVES: devtools/vscode/code-facts/lib/touch_panel.js, devtools/vscode/code-facts/extension.js G12, scripts/gen_light_model.js, scripts/gen_erp_model.js, devtools/code-facts/light_model.json
 // POPULATION: a sample of named functions of the three apps taken from the dictionary generated in this run (every 150th function that has a touch row, and a set that has none).
 // Independent sides: the terminal (`code-facts q @touches … --json`, a spawned process); hand SQL on the generated file; the Duplex sample DB read by hand SQL;
 //   the panel object as extension.js really posts it to the (stubbed) webview. The stub is not VS Code: it proves the values and the wiring, not how the page is drawn.
-// RED CONTROLS: the contract's row sabotage; a light_model line for a table that does not exist must be caught; a cursor on top-level code must post "no function", not the last function.
+// RED CONTROLS: a window in the hand list that the dictionary does not hold must be caught; the contract's row sabotage; a light_model line for a table that does not exist must be caught; a cursor on top-level code must post "no function", not the last function.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..'), EXT = path.resolve(__dirname, '..');
 const paths = require(path.join(ROOT, 'witness_kit', 'paths.js')), { Witness } = require(path.join(ROOT, 'witness_kit', 'contract')), gen = require(path.join(ROOT, 'scripts', 'gen_code_dict.js'));
-const LM = require(path.join(ROOT, 'scripts', 'gen_light_model.js')), TP = require(path.join(EXT, 'lib', 'touch_panel.js'));
+const LM = require(path.join(ROOT, 'scripts', 'gen_light_model.js')), EM = require(path.join(ROOT, 'scripts', 'gen_erp_model.js')), TP = require(path.join(EXT, 'lib', 'touch_panel.js'));
 const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cfpanel-')), dict = path.join(tmp, 'code_facts.db');
@@ -29,8 +30,24 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
   const model = TP.load(ROOT), classes = new Set(model.classes.map(c => c.ifc_class));
   const cli = a => cp.spawnSync(process.execPath, [path.join(ROOT, 'devtools', 'code-facts', 'code-facts.js'), 'q', ...a, '--db', dict, '--json', '--root', ROOT], { encoding: 'utf8', maxBuffer: 64 << 20 });
 
-  // the population: functions with touch rows (every 150th, name unique in its file so the saved question means one function), from all three apps
-  const cand = hand("SELECT t.File, t.FunctionName, t.FunctionLine, f.EndLine FROM (SELECT DISTINCT File, FunctionName, FunctionLine FROM CF_Touch WHERE FunctionName <> '(top level)') t JOIN CF_Module m ON m.Name = t.File JOIN CF_Function f ON f.CF_Module_ID = m.CF_Module_ID AND f.Name = t.FunctionName AND f.Line = t.FunctionLine WHERE f.EndLine > f.Line AND (SELECT COUNT(*) FROM CF_Function g WHERE g.CF_Module_ID = f.CF_Module_ID AND g.Name = f.Name) = 1 ORDER BY t.File, t.FunctionLine").filter((x, i) => i % 150 === 0);
+  // S2's independent side: the dictionary itself (erp/ad_seed.db), asked by hand SQL written apart from the generator's: table → Zoom windows, table → windows by tab
+  const seedFile = [path.join(ROOT, EM.SEED), paths.home('bim-ootb', EM.SEED)].find(f => fs.existsSync(f) && fs.statSync(f).size > 100e3), seed = seedFile ? new SQL.Database(fs.readFileSync(seedFile)) : null;
+  const seedQ = (sql, p) => { const r = seed.exec(sql, p || []); return r[0] ? r[0].values : []; };
+  const dictWindows = t => { if (!seed) return null;
+    const z = seedQ("SELECT (SELECT name FROM ad_window WHERE ad_window_id = t.ad_window_id AND isactive = 'Y'), (SELECT name FROM ad_window WHERE ad_window_id = t.po_window_id AND isactive = 'Y') FROM ad_table t WHERE lower(t.tablename) = ? AND t.isactive = 'Y'", [t])[0];
+    if (z && z[0]) return new Set(z.filter(Boolean));
+    return new Set(seedQ("SELECT name FROM ad_window WHERE isactive = 'Y' AND ad_window_id IN (SELECT ad_window_id FROM ad_tab WHERE isactive = 'Y' AND ad_table_id IN (SELECT ad_table_id FROM ad_table WHERE lower(tablename) = ? AND isactive = 'Y'))", [t]).map(v => v[0])); };
+  const E = model.erp, erpShape = new Map(E.documents.map(g => ['doc:' + g.id, g]).concat(E.beside.map(g => ['beside:' + g.id, g])));
+  // an ERP light stands when: its shape is declared; every window it names is a window of that shape AND a window the dictionary gives every table it stands on; with no window, the table is placed by hand and has none in the dictionary
+  const erpLitOk = l => { const g = erpShape.get(l.shape); if (!g || !seed) return false;
+    return l.because.every(b => { const dw = dictWindows(b.Name); return l.windows.length ? l.windows.every(w => g.windows.includes(w) && dw.has(w)) : dw.size === 0 && E.placed[b.Name] === g.id; }); };
+  // red for the ERP light itself: Posting lit through a window that is not the fact table's, and through a window of another document, must both be refused
+  const redErp = !!seed && erpLitOk({ shape: 'doc:posting', windows: ['Accounting Fact Details'], because: [{ Name: 'fact_acct' }] }) && !erpLitOk({ shape: 'doc:posting', windows: ['GL Journal'], because: [{ Name: 'fact_acct' }] }) && !erpLitOk({ shape: 'doc:posting', windows: ['Sales Order'], because: [{ Name: 'c_order' }] });
+  // the population: functions with touch rows (every 150th, name unique in its file so the saved question means one function), from all three apps; and every 25th function that touches an ERP table
+  const pool = hand("SELECT t.File, t.FunctionName, t.FunctionLine, f.EndLine FROM (SELECT DISTINCT File, FunctionName, FunctionLine FROM CF_Touch WHERE FunctionName <> '(top level)') t JOIN CF_Module m ON m.Name = t.File JOIN CF_Function f ON f.CF_Module_ID = m.CF_Module_ID AND f.Name = t.FunctionName AND f.Line = t.FunctionLine WHERE f.EndLine > f.Line AND (SELECT COUNT(*) FROM CF_Function g WHERE g.CF_Module_ID = f.CF_Module_ID AND g.Name = f.Name) = 1 ORDER BY t.File, t.FunctionLine");
+  const erpFn = new Set(hand("SELECT DISTINCT a.File || '|' || a.FunctionName k FROM CF_TableAccess a JOIN CF_Table t ON t.Name = a.TableName WHERE t.Source = 'db:ad_seed.db'").map(x => x.k));
+  const cand = pool.filter((x, i) => i % 150 === 0), inCand = new Set(cand.map(c => c.File + '|' + c.FunctionLine));
+  pool.filter(x => erpFn.has(x.File + '|' + x.FunctionName)).filter((x, i) => i % 25 === 0).forEach(x => { if (!inCand.has(x.File + '|' + x.FunctionLine)) cand.push(x); });
   const rows = [];
   for (const c of cand) {
     // the innermost function at the function's own first line must be that function (a one-line inner function on the same line would steal the cursor)
@@ -39,13 +56,13 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
     const okFn = !!o.ok && o.fn.Name === c.FunctionName && o.fn.Line === c.FunctionLine;
     const rowsSame = okFn && !!term && JSON.stringify(o.rows) === JSON.stringify(term);
     const key = r => r.Line + '|' + r.Name + '|' + r.Mode, have = new Set((o.rows || []).map(key));
-    const litBacked = (o.lit || []).every(l => l.because.length > 0 && l.because.every(b => have.has(key(b))) && (classes.has(l.shape) || /^chip:/.test(l.shape)) && model.effects[l.effect] != null);
+    const litBacked = (o.lit || []).every(l => l.because.length > 0 && l.because.every(b => have.has(key(b))) && (erpShape.has(l.shape) || /^(doc|beside):/.test(l.shape) ? erpLitOk(l) : (classes.has(l.shape) || /^chip:/.test(l.shape)) && model.effects[l.effect] != null));
     const drawn = new Set(); (o.lit || []).forEach(l => l.because.forEach(b => drawn.add(key(b)))); const off = new Set((o.notOnPicture || []).map(n => key(n.row)));
     const nothingDropped = (o.rows || []).every(r => drawn.has(key(r)) || off.has(key(r))) && [...drawn].every(k => !off.has(k));
     // T9 what the page DRAWS for this object (the page's own render function, run here: no browser): the tiles lit = the shapes of `lit`, the rows = the rows
     const R = TP.render(o, model), count = (t, re) => (t.match(re) || []).length, litShapes = new Set((o.lit || []).map(l => l.shape));
-    const drawnOk = count(R.shapes + R.chips, /class="shape lit /g) === litShapes.size && count(R.shapes, /class="shape/g) === model.classes.length && count(R.rows, /<tr class="row" data-i=/g) === (o.rows || []).length && count(R.off, /<tr class="row off"/g) === (o.notOnPicture || []).length && count(R.steps, /class="step row"/g) === (o.steps || []).length;
-    rows.push({ file: c.File, fn: c.FunctionName, app: c.File.split('/')[0], drawnOk, n: (o.rows || []).length, lit: (o.lit || []).length, off: (o.notOnPicture || []).length, okFn, rowsSame, litBacked, nothingDropped, steps: (o.steps || []).length });
+    const drawnOk = count(R.shapes + R.chips + R.docs + R.echips, /class="shape lit /g) === litShapes.size && count(R.shapes, /class="shape/g) === model.classes.length && count(R.docs, /class="shape/g) === E.documents.length && count(R.rows, /<tr class="row" data-i=/g) === (o.rows || []).length && count(R.off, /<tr class="row off"/g) === (o.notOnPicture || []).length && count(R.steps, /class="step row"/g) === (o.steps || []).length;
+    rows.push({ file: c.File, fn: c.FunctionName, app: c.File.split('/')[0], drawnOk, n: (o.rows || []).length, lit: (o.lit || []).length, erpLit: (o.lit || []).filter(l => erpShape.has(l.shape)).length, docLit: (o.lit || []).filter(l => /^doc:/.test(l.shape)).length, off: (o.notOnPicture || []).length, okFn, rowsSame, litBacked, nothingDropped, steps: (o.steps || []).length });
   }
   for (const r of rows.filter(x => !x.okFn || !x.rowsSame || !x.litBacked || !x.nothingDropped).slice(0, 6)) say('  off: ' + JSON.stringify(r));
   const Row = { type: 'object', required: ['file', 'fn', 'n', 'okFn', 'rowsSame', 'litBacked', 'nothingDropped'], properties: { file: { type: 'string', pattern: '^(viewer|modeller|erp)/' }, fn: { type: 'string', minLength: 1 }, n: { type: 'integer', minimum: 1 } } };
@@ -53,10 +70,10 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
     .population(() => rows).schema(Row)
     .invariant('the panel answers for the function the line is in', rs => rs.every(r => r.okFn))
     .invariant('T1 the panel\'s rows = the terminal\'s `q @touches` rows', rs => rs.every(r => r.rowsSame))
-    .invariant('T2 every lit shape names rows of that function, a shape of the model and a declared effect', rs => rs.every(r => r.litBacked))
+    .invariant('T2 every lit shape names rows of that function, a shape of the model and a declared effect; an ERP document lights only through a window the dictionary gives the table', rs => rs.every(r => r.litBacked))
     .invariant('T3 every row is drawn or listed "not on the picture", never both, never neither', rs => rs.every(r => r.nothingDropped))
     .invariant('T9 the page draws it so: as many lit tiles as lit shapes, every class tile present, as many rows, off-rows and steps as the object holds', rs => rs.every(r => r.drawnOk))
-    .invariant('the sample holds all three apps and at least one function that lights a shape', rs => ['viewer', 'modeller', 'erp'].every(a => rs.some(r => r.app === a)) && rs.some(r => r.lit > 0))
+    .invariant('the sample holds all three apps and at least one function that lights a shape', rs => ['viewer', 'modeller', 'erp'].every(a => rs.some(r => r.app === a)) && rs.some(r => r.lit > r.erpLit) && rs.some(r => r.docLit > 0))
     .redControl(rs => { rs[0].rowsSame = false; return rs; }).run(say);
 
   // T4 the shapes = the classes of the sample DB (hand SQL), and the committed file is what the DB gives
@@ -72,7 +89,26 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
   const own = bim.filter(t => t.Source !== 'db:ad_seed.db'), mapped = own.filter(t => model.tables[t.Name]), sites = a => a.reduce((n, t) => n + t.n, 0);
   const planted = Object.assign({}, model.tables, { zz_no_such_table: { effect: 'moves', on: 'elements' } }), redEntry = Object.keys(planted).filter(t => !known.has(t)).length === badEntries.filter(([t]) => !known.has(t)).length + 1;
   const t5 = badEntries.length === 0 && mapped.length >= 20 && redEntry;
-  say(`  ${t5 ? 'PASS' : 'FAIL'} T5 light_model.json: ${entries.length} lines, ${badEntries.length} name a table or effect that does not exist${badEntries.length ? ' (' + badEntries.map(b => b[0]).slice(0, 5).join(', ') + ')' : ''} · coverage: ${mapped.length} of ${own.length} BIM tables the viewer and the modeller touch (${sites(mapped)} of ${sites(own)} touching places); ${bim.length - own.length} more are ERP tables (slice S2) · red: a planted line for a table that does not exist is caught=${redEntry}`);
+  say(`  ${t5 ? 'PASS' : 'FAIL'} T5 light_model.json: ${entries.length} lines, ${badEntries.length} name a table or effect that does not exist${badEntries.length ? ' (' + badEntries.map(b => b[0]).slice(0, 5).join(', ') + ')' : ''} · coverage: ${mapped.length} of ${own.length} BIM tables the viewer and the modeller touch (${sites(mapped)} of ${sites(own)} touching places); ${bim.length - own.length} more are ERP tables (the trade cycle, T11) · red: a planted line for a table that does not exist is caught=${redEntry}`);
+
+  // T10 the ERP model file is what the dictionary gives (the generator re-run), and a hand-SQL read of the dictionary agrees table by table
+  const liveE = await EM.read(ROOT); let t10 = null, t10txt = EM.SEED + ' is not on this machine: the ERP picture is not judged against the dictionary (INCONCLUSIVE)';
+  if (liveE && seed) { const names = Object.keys(E.zoom).concat(Object.keys(E.byTab)), differ = names.filter(t => { const a = [...dictWindows(t)].sort().join('|'), b = (E.zoom[t] || E.byTab[t]).slice().sort().join('|'); return a !== b; });
+    t10 = fs.readFileSync(EM.OUT(ROOT), 'utf8') === EM.text(liveE) && names.length > 100 && differ.length === 0;
+    t10txt = `erp_model.gen.json is what ${EM.SEED} gives (${Object.keys(E.zoom).length} tables by their Zoom window, ${Object.keys(E.byTab).length} by a tab, ${E.windows} windows); hand SQL on the dictionary disagrees on ${differ.length} of ${names.length} tables${differ.length ? ' (' + differ.slice(0, 5).join(', ') + ')' : ''}`; }
+  say(`  ${t10 === null ? 'INCONCLUSIVE' : t10 ? 'PASS' : 'FAIL'} T10 ${t10txt}`);
+
+  // T11 the hand list of the trade cycle: every window is an active AD window (red: a planted one is caught), none is named twice, a hand-placed table has no window in the dictionary; coverage X of N ERP tables the code touches
+  let t11 = null, redWin = false, erpMapped = [], erpAll = [], t11txt = 'no dictionary on this machine (INCONCLUSIVE)';
+  if (seed) { const active = new Set(seedQ("SELECT name FROM ad_window WHERE isactive = 'Y'").map(v => v[0])), named = E.documents.concat(E.beside).flatMap(g => g.windows);
+    const badWin = w => w.filter(x => !active.has(x)), twice = named.filter((w, i) => named.indexOf(w) !== i);
+    const badPlaced = Object.entries(E.placed).filter(([t, id]) => !known.has(t) || !E.ids.has(id) || dictWindows(t).size > 0).map(x => x[0]);
+    redWin = badWin(named.concat('Zz No Such Window')).length === badWin(named).length + 1;
+    erpAll = hand("SELECT t.Name, (SELECT COUNT(*) FROM CF_TableAccess a WHERE a.TableName = t.Name) n FROM CF_Table t WHERE t.Source = 'db:ad_seed.db' AND t.Kind NOT IN ('run-time name', 'none')");
+    const at = t => TP.placeErp(E, t.Name); erpMapped = erpAll.filter(t => at(t).shapes.length); const other = erpAll.filter(t => /another module/.test(at(t).why)), none = erpAll.filter(t => /on no window/.test(at(t).why));
+    t11 = badWin(named).length === 0 && twice.length === 0 && badPlaced.length === 0 && redWin && erpMapped.length + other.length + none.length === erpAll.length && erpMapped.length >= 50;
+    t11txt = `light_model.json "erp": ${E.documents.length} documents and ${E.beside.length} groups name ${named.length} windows, ${badWin(named).length} not an active window of the dictionary, ${twice.length} named twice, ${badPlaced.length} hand-placed tables wrong${badPlaced.length ? ' (' + badPlaced.join(', ') + ')' : ''} · coverage: ${erpMapped.length} of ${erpAll.length} ERP tables the code touches (${sites(erpMapped)} of ${sites(erpAll)} touching places); ${other.length} are another module's (${sites(other)} places), ${none.length} stand on no window (${sites(none)} places): each listed "not on the picture" · red: a planted window the dictionary does not hold is caught=${redWin}; a document lit through a window that is not the table's is refused=${redErp}`; }
+  say(`  ${t11 === null ? 'INCONCLUSIVE' : t11 ? 'PASS' : 'FAIL'} T11 ${t11txt}`);
 
   // T6 a function that touches nothing: said, nothing lit, its steps offered
   const quiet = hand("SELECT m.Name File, f.Name fn, f.Line, f.EndLine FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID = f.CF_Module_ID WHERE f.EndLine > f.Line + 3 AND NOT EXISTS (SELECT 1 FROM CF_Touch t WHERE t.File = m.Name AND t.FunctionName = f.Name) AND EXISTS (SELECT 1 FROM CF_Step s WHERE s.File = m.Name AND s.FunctionName = f.Name AND s.FunctionLine = f.Line) AND (SELECT COUNT(*) FROM CF_Function g WHERE g.CF_Module_ID = f.CF_Module_ID AND g.Line <= f.Line AND g.EndLine >= f.Line) = 1 ORDER BY m.Name, f.Line").filter((x, i) => i % 400 === 0).slice(0, 25);
@@ -100,13 +136,13 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
   // the page's script is the lib's own text: it parses, and it carries the SAME render function the witness ran
   let parses = false; try { new Function('acquireVsCodeApi', 'document', 'window', TP.pageScript(model)); parses = true; } catch (e) { say('  page script does not parse: ' + e.message); }
   const sameRender = page.includes(TP.render.toString()) && page.includes(TP.pageScript(model));
-  const t8 = parses && sameRender && !!page && !/https?:\/\//.test(page) && /default-src 'none'/.test(page) && /script-src 'nonce-[0-9a-f]{32}'/.test(page) && model.classes.every(c => page.includes(c.ifc_class)) && pkg.includes('codeFacts.touchPanel') && reg.commands.includes('codeFacts.touchPanel') && view.opts.enableScripts === true && Array.isArray(view.opts.localResourceRoots) && view.opts.localResourceRoots.length === 0;
-  say(`  ${t8 ? 'PASS' : 'FAIL'} T8 the page names no http(s) URL, forbids every source but its own nonce, may load no file, holds the ${model.classes.length} shapes; its script parses and carries the very render function T9 ran (${parses && sameRender}); the command is registered and listed`);
+  const t8 = parses && sameRender && !!page && !/https?:\/\//.test(page) && /default-src 'none'/.test(page) && /script-src 'nonce-[0-9a-f]{32}'/.test(page) && model.classes.every(c => page.includes(c.ifc_class)) && E.documents.every(d => page.includes(JSON.stringify(d.title).replace(/</g, '\\u003c'))) && page.includes('id="docs"') && pkg.includes('codeFacts.touchPanel') && reg.commands.includes('codeFacts.touchPanel') && view.opts.enableScripts === true && Array.isArray(view.opts.localResourceRoots) && view.opts.localResourceRoots.length === 0;
+  say(`  ${t8 ? 'PASS' : 'FAIL'} T8 the page names no http(s) URL, forbids every source but its own nonce, may load no file, holds the ${model.classes.length} shapes and the ${E.documents.length} documents; its script parses and carries the very render function T9 ran (${parses && sameRender}); the command is registered and listed`);
 
-  context.subscriptions.forEach(d => { try { d.dispose(); } catch (e) { /* stub */ } }); restore && restore(); db.close();
-  const red = (w.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0) + (redEntry ? 1 : 0) + (t7 ? 1 : 0);
-  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && t4 !== false && t5 && t6 && t7 && t8) ? (t4 === null ? 'INCONCLUSIVE' : 'PASS') : 'FAIL';
-  say(`§CODEFACTS_PANEL functions=${rows.length} rows_same=${rows.filter(r => r.rowsSame).length}/${rows.length} lit=${rows.reduce((n, r) => n + r.lit, 0)} lit_backed=${rows.filter(r => r.litBacked).length}/${rows.length} drawn_same=${rows.filter(r => r.drawnOk).length}/${rows.length} not_on_picture=${rows.reduce((n, r) => n + r.off, 0)} mapped=${mapped.length}/${own.length} shapes=${model.classes.length} empty_said=${quietOk}/${quiet.length} follows_cursor=${t7 ? 'Y' : 'N'} red=${red}/3 verdict=${verdict}`);
+  context.subscriptions.forEach(d => { try { d.dispose(); } catch (e) { /* stub */ } }); restore && restore(); db.close(); if (seed) seed.close();
+  const red = (w.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0) + (redEntry ? 1 : 0) + (t7 ? 1 : 0) + (redWin ? 1 : 0) + (redErp ? 1 : 0);
+  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && (redErp || !seed) && t4 !== false && t10 !== false && t11 !== false && t5 && t6 && t7 && t8) ? (t4 === null || t10 === null || t11 === null ? 'INCONCLUSIVE' : 'PASS') : 'FAIL';
+  say(`§CODEFACTS_PANEL functions=${rows.length} rows_same=${rows.filter(r => r.rowsSame).length}/${rows.length} lit=${rows.reduce((n, r) => n + r.lit, 0)} lit_backed=${rows.filter(r => r.litBacked).length}/${rows.length} drawn_same=${rows.filter(r => r.drawnOk).length}/${rows.length} not_on_picture=${rows.reduce((n, r) => n + r.off, 0)} mapped=${mapped.length}/${own.length} shapes=${model.classes.length} erp_lit=${rows.reduce((n, r) => n + r.erpLit, 0)} erp_mapped=${erpMapped.length}/${erpAll.length} docs=${E.documents.length} empty_said=${quietOk}/${quiet.length} follows_cursor=${t7 ? 'Y' : 'N'} red=${red}/5 verdict=${verdict}`);
   const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
