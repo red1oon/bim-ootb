@@ -90,6 +90,46 @@ can only be read through it. That is the insight the whole lane stands on, and i
 - We never take Autodesk's programs apart, and never use its SDK outside a user's own Revit.
 - The team's Revit files are private. They live in `RVT/` (not committed). Only counts ever appear in a commit, guide or film.
 
+## How the format was opened, and why an attempt without this method fails
+
+From rvt-rs's own `CLEANROOM.md`, `NOTICE` and `docs/format.md` (read 2026-12-20). Kept here because the same method applies to the
+next closed format we meet (Navisworks is one), and because an earlier attempt of ours, before these projects existed, did not get
+through.
+
+**The fact everything rests on:** the file explains itself. `Formats/Latest` lists every class, every field and each field's type.
+What kinds of things exist never had to be guessed; only how each field is laid out in bytes.
+
+**The method, using public things only:**
+1. **Start from the published parts.** The container is Microsoft's compound-file format and the streams are gzip; both are public.
+2. **Know the one trap.** Revit leaves the closing check bytes off its gzip streams, so every ordinary tool refuses them. It looks
+   like encryption and is not.
+3. **Compare the same thing across many releases.** Sample files saved by eleven Revit releases: bytes that never change are
+   structure, bytes that change are version detail.
+4. **Count.** A class's number appears in the data about 340 times more often than noise would put it there (rvt-rs `docs/format.md`):
+   that showed the dictionary indexes the records.
+5. **Cross-check names against a public list:** the names Autodesk's publicly shipped `RevitAPI.dll` exports (its name list, never
+   its code).
+6. **Let Revit be the judge.** Revit's own IFC export of the same file says what is right, element by element. A decoder is accepted
+   only when it matches that, on files anyone can fetch.
+7. **Write down the source of every finding,** so an outsider can check the chain; a finding from a forbidden source is removed.
+
+**Allowed:** the bytes of files you are entitled to hold · the DLL's exported names · earlier published research, cited · the IFC
+standard · Autodesk's open-source IFC exporter, read and never copied. **Forbidden:** Autodesk's SDK source beyond its documented API ·
+disassembling its programs · the Open Design Alliance's commercial code · leaked documents · anything under an NDA.
+
+**Why trying harder is not enough (the lesson for our own sessions):**
+- **Without a judge, a guess cannot be told from a wrong guess,** and a model will produce confident guesses. No oracle, no progress.
+- **One file shows nothing.** The structure appears only when the same thing is compared across releases.
+- **It is hundreds of small measured steps, kept.** rvt-rs's findings are numbered into the hundreds, and even its author was misled
+  for a time (an early scan read only the first 64 KB of the dictionary and concluded a class was missing). A session that keeps
+  nothing restarts from zero; a prompt file with dated, measured results does not.
+- **The public map is recent.** The findings that make reading possible date from April 2026. Before that the public state was the
+  file's label only (release, creator, preview), in published work since at least 2014 (Apache Tika's metadata extractor and others,
+  `CLEANROOM.md`).
+- **So the order for the next format is:** a corpus across versions → a judge (the vendor's own export) → the published parts first →
+  one measured finding at a time, each with its source → refuse what is not proven. That is this lane's own rule set, and it is why
+  the lane file records counts and verdicts, not opinions.
+
 ## A study path (about a week of evenings)
 
 Do each step with the source open; write the answer down before moving on.
