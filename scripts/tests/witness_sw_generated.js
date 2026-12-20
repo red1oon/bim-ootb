@@ -14,7 +14,8 @@
 //                         its own filter, the outside files read by RUNNING the worker in a vm, node crypto); a changed precache file changes it, a changed
 //                         tests/ file of the app and a file outside that the worker does not name do not.
 //   G3 tests_reading      the node-only tests that read a sw.js pass on the generated files (each by its own verdict line, never its exit code alone).
-//   G4 deploy_step        plain text of the workflow files: deploy-pages.yml writes sw.js after the zip build and before the version stamp and the minify step;
+//   G4 deploy_step        plain text of the workflow files: deploy-pages.yml writes sw.js BEFORE the agent-zip rebuild (#4246: the runner's zlib writes other zip bytes than
+//                         the commit, so a version taken after it cannot be reproduced from the commit), before the version stamp and before the minify step;
 //                         ci.yml writes it before the first test that reads it (fast-checks) and before the browser tests (e2e); dev.js writes it; .gitignore
 //                         holds the three sw.js and git tracks none of them.
 //   G5 live_fetch         (only with --live [--ref REF], after a merge) each app's sw.js from the live site: generated apps = the generator's output at REF, run in a vm
@@ -136,11 +137,11 @@ function judgeText(app, src, text, version) {
   // ---- G4: the steps, read as plain text
   const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), dep = rd('.github/workflows/deploy-pages.yml'), ci = rd('.github/workflows/ci.yml'), gi = rd('.gitignore').split('\n');
   const at = (t, s) => t.indexOf(s), GENL = 'node scripts/gen_manifest.js --sw';
-  const dOk = at(dep, GENL) > at(dep, 'node erp/tools/build_agent_zips.js') && at(dep, 'node erp/tools/build_agent_zips.js') > 0 && at(dep, GENL) < at(dep, `grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js`) && at(dep, GENL) < at(dep, 'node scripts/minify_pages.js');
+  const dOk = at(dep, GENL) > 0 && at(dep, GENL) < at(dep, 'node erp/tools/build_agent_zips.js') && at(dep, GENL) < at(dep, `grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js`) && at(dep, GENL) < at(dep, 'node scripts/minify_pages.js');
   const fast = ci.slice(0, at(ci, '  live-json-editor:')), e2e = ci.slice(at(ci, '  e2e-tests:'));
   const cOk = at(fast, GENL) > 0 && at(fast, GENL) < at(fast, 'node tests/audit_sw_precache.js') && at(e2e, GENL) > 0 && at(e2e, GENL) < at(e2e, 'npx playwright test');
   const devOk = /'gen_manifest\.js'\), '--sw'\]/.test(rd('scripts/dev.js')), giOk = GEN.every(a => gi.includes(a + '/sw.js'));
-  claim('G4', dOk && cOk && devOk && giOk, `deploy_writes_after_zips_before_stamp_and_minify=${dOk ? 'Y' : 'N'} ci_fast_before_first_reader=${at(fast, GENL) > 0 && at(fast, GENL) < at(fast, 'node tests/audit_sw_precache.js') ? 'Y' : 'N'} ci_e2e_before_playwright=${at(e2e, GENL) > 0 && at(e2e, GENL) < at(e2e, 'npx playwright test') ? 'Y' : 'N'} dev_js=${devOk ? 'Y' : 'N'} gitignore=${giOk ? 'Y' : 'N'}`);
+  claim('G4', dOk && cOk && devOk && giOk, `deploy_writes_before_zips_stamp_and_minify=${dOk ? 'Y' : 'N'} ci_fast_before_first_reader=${at(fast, GENL) > 0 && at(fast, GENL) < at(fast, 'node tests/audit_sw_precache.js') ? 'Y' : 'N'} ci_e2e_before_playwright=${at(e2e, GENL) > 0 && at(e2e, GENL) < at(e2e, 'npx playwright test') ? 'Y' : 'N'} dev_js=${devOk ? 'Y' : 'N'} gitignore=${giOk ? 'Y' : 'N'}`);
 
   // ---- G5: the live site (after a merge)
   let live = 'NOT-RUN';
