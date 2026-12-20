@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--accept', '--why']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -33,12 +33,14 @@ const EXTRA = [
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
-  ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract)', 'code-facts dict'],
+  ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
+  ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
+  ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['impact', 'ratchet', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -58,7 +60,7 @@ async function askQuery(expr) {
   const fs = require('fs'), P = require(path.join(S.ROOT, 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js'));
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   if (!expr) { process.stderr.write('code-facts q needs a Query expression\n' + help('q')); return 1; }
-  const own = !opt('--db'), file = own ? P.cache('bim_code_facts', 'code_facts.db') : path.resolve(opt('--db'));
+  const own = !opt('--db'), file = own ? require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile() : path.resolve(opt('--db'));   // B1: the same file `dict` writes ($CODE_FACTS_DICT, else the shared one)
   if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node devtools/code-facts/code-facts.js dict   (it runs scripts/gen_code_dict.js)\n' : '\n')); return 1; }
   const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file));
   if (own) {
@@ -70,16 +72,49 @@ async function askQuery(expr) {
   try { v = SAVED.run(expr, Query.on(db)); }
   catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
   db.close();
+  if (!argv.includes('--json') && Array.isArray(v) && v.length && v[0] && v[0].WitnessFile != null && v[0].LastVerdict === undefined) { const IM = require(path.join(__dirname, 'impact.js')); v = v.map(r => Object.assign({}, r, { LastVerdict: IM.lastVerdict(r.WitnessFile) })); }   // A1: a witness's last verdict is read live, never stored; only in the printed table: --json stays the Query's own rows
   if (argv.includes('--json')) { process.stdout.write(JSON.stringify(v, null, 1) + '\n'); return 0; }
   const list = Array.isArray(v) ? v : (v && typeof v === 'object') ? [v] : null;
   if (!list) { process.stdout.write(String(v) + '\n'); return 0; }
-  const lim = Math.max(1, +opt('--limit') || 50), shown = list.slice(0, lim), cols = shown.length ? Object.keys(shown[0]) : [];
+  printTable(list);
+  return 0;
+}
+/** Rows as a terminal table (the first row's columns, or `cols`); --limit N rows, 50 by default. */
+function printTable(list, cols) {
+  const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+  const lim = Math.max(1, +opt('--limit') || 50), shown = list.slice(0, lim); cols = cols || (shown.length ? Object.keys(shown[0]) : []);
   const cell = x => { const t = x == null ? '' : String(x).replace(/\s+/g, ' '); return t.length > 60 ? t.slice(0, 59) + '…' : t; };
   const w = cols.map(c => Math.max(c.length, ...shown.map(r => cell(r[c]).length)));
   const line = a => a.map((t, i) => t.padEnd(w[i])).join('  ').trimEnd();
   if (cols.length) process.stdout.write(line(cols) + '\n' + shown.map(r => line(cols.map(c => cell(r[c])))).join('\n') + '\n');
   process.stdout.write(list.length + ' row(s)' + (list.length > shown.length ? ', ' + (list.length - shown.length) + ' more not shown (--limit ' + list.length + ', or --json)' : '') + '\n');
-  return 0;
+}
+
+// `impact` (JASAD A2 / A3): the where-used chain, from devtools/code-facts/impact.js (ONE lib with the VS Code add-on)
+async function impactVerb(args) {
+  const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), IM = require(path.join(__dirname, 'impact.js')), Query = require(path.join(__dirname, 'query.js'));
+  const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+  const file = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  if (!fs.existsSync(file)) { process.stderr.write('code-facts impact: no Code Dictionary at ' + file + '. Run: node devtools/code-facts/code-facts.js dict\n'); return 1; }
+  const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file)), Q = Query.on(db);
+  try {
+    if (argv.includes('--changed')) {
+      const r = IM.changed(Q, { root: S.ROOT, base: opt('--base') || 'origin/main', all: argv.includes('--all') });
+      if (!r.ok) { process.stderr.write('code-facts impact --changed: ' + r.why + '\n'); return 1; }
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ functions: r.functions, rows: r.rows, stats: r.stats }, null, 1) + '\n'); return 0; }
+      if (!r.functions.length) process.stdout.write('No named function of the Code Dictionary holds a changed line (against ' + r.base + '): nothing to list.\n');
+      else { process.stdout.write(r.functions.length + ' changed function(s): ' + r.functions.map(f => f.file + ' ' + f.Name).slice(0, 12).join(' · ') + (r.functions.length > 12 ? ' …' : '') + '\n'); printTable(r.rows, ['Witness', 'Strength', 'Because', 'LastVerdict', 'InFastTier']); }
+      process.stdout.write(IM.changedLine(r.stats) + '\n'); return 0;
+    }
+    if (args.length < 2) { process.stderr.write('code-facts impact needs <file> <function> (or --changed)\n' + help('impact')); return 1; }
+    const r = IM.impact(Q, { file: args[0], fn: args[1], line: opt('--line'), all: argv.includes('--all') });
+    if (!r.ok) { process.stderr.write('code-facts impact: ' + r.why + '\n'); return 1; }
+    if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r.rows, null, 1) + '\n'); return 0; }
+    if (r.quiet) process.stdout.write(r.quiet + '\n');
+    printTable(r.rows, IM.COLS);
+    const s = r.stats; process.stdout.write(`§IMPACT file=${args[0]} function=${r.fn.Name} line=${r.fn.Line} writes=${s.writes} readers=${s.readers} summarised=${s.summarised} callers=${s.callers} proves=${s.proves} names=${s.names}\n`);
+    return 0;
+  } finally { db.close(); }
 }
 
 // saved questions (PART G, G6): ONE implementation with the VS Code add-on (saved.js)
@@ -111,6 +146,29 @@ if (require.main === module) (async () => {
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
   }
   if (verb === 'q') { const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1])); process.exitCode = /^@/.test(a[0] || '') ? await savedQuery(a[0].slice(1), a.slice(1)) : await askQuery(a[0]); return; }
+  if (verb === 'ratchet') {   // JASAD C1: devtools/code-facts/ratchet.js (ONE lib); --file <ratchets.json> for another baseline file (the witness's planted one)
+    const RT = require(path.join(__dirname, 'ratchet.js')), fi = argv.indexOf('--file'), bi = argv.indexOf('--base'), o = { root: S.ROOT, file: fi >= 0 ? path.resolve(argv[fi + 1]) : undefined, base: bi >= 0 ? argv[bi + 1] : 'origin/main' };
+    const ai = argv.indexOf('--accept'), wi = argv.indexOf('--why');
+    if (ai >= 0) {   // C2: accept a worse value, with its reason, as a reviewed line of the baseline file
+      if (wi < 0 || !String(argv[wi + 1] || '').trim()) { process.stderr.write('code-facts ratchet --accept ' + (argv[ai + 1] || '<name>') + ': refused: an acceptance needs its reason, --why "<what changed and why the tools may read less>"\n'); process.exitCode = 1; return; }
+      const doc = RT.load(o.file), one = doc.ratchets.find(x => x.name === argv[ai + 1]); if (!one) { process.stderr.write('code-facts ratchet: no ratchet named ' + argv[ai + 1] + '\n'); process.exitCode = 1; return; }
+      const r0 = RT.run(Object.assign({}, o, { only: one.name })), a = RT.accept(o, r0, one.name, argv[wi + 1]);
+      process.stdout.write(a.ok ? '§RATCHET_ACCEPT name=' + a.name + ' value=' + a.value + ' why=' + JSON.stringify(argv[wi + 1]) + ' (commit the baseline file: the reason is a line of the PR)\n' : 'code-facts ratchet --accept: ' + a.why + '\n'); process.exitCode = a.ok ? 0 : 1; return;
+    }
+    const r = argv.includes('--gate') ? await RT.gate(o) : RT.run(o);
+    if (argv.includes('--gate')) {
+      printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
+      for (const x of r.rows.filter(y => y.Verdict === 'WORSE')) {
+        process.stdout.write('\n' + x.Name + ' got WORSE (' + x.Baseline + ' -> ' + x.Now + '). Where, new against ' + o.base + ':\n'); printTable((x.Where || []).length ? x.Where : [{ File: '', Line: '', Function: '', What: 'no new row on a changed line names it (the count moved elsewhere: compare with ' + o.base + ')' }], ['File', 'Line', 'Function', 'What']);
+        process.stdout.write('Two ways out: write it in a shape the dictionary reads (see how the app already does it: code-facts q @writers <table>), or accept it: code-facts ratchet --accept ' + x.Name + ' --why "<reason>" (the reason becomes a line of this PR).\n');
+      }
+      process.stdout.write(RT.gateLine(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+    }
+    if (argv.includes('--json')) process.stdout.write(JSON.stringify(r.rows, null, 1) + '\n'); else printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
+    if (argv.includes('--write')) { const moved = RT.write(o, r); process.stdout.write('§RATCHET_WRITE moved=' + moved.length + (moved.length ? ' (' + moved.join(', ') + ')' : '') + ' (a WORSE value is never written)\n'); }
+    process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+  }
+  if (verb === 'impact') { process.exitCode = await impactVerb(rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))); return; }
   if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
   if (verb === 'contract') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
   if (verb === 'bump') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'bump.js'), argv.slice(argv.indexOf('bump') + 1)); return; }

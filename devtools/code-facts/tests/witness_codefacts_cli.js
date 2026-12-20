@@ -8,7 +8,8 @@
 // INDEPENDENT SIDE: the facts server SPAWNED and asked over stdio JSON-RPC (initialize, tools/list, tools/call) — the protocol path an AI client
 //   uses — never the module code-facts.js requires.
 // RED CONTROLS (must be detected): an unknown verb exits 1 with the help on stderr; a tool name added to the server's list but not to the help
-//   is reported as missing (judged on a copy of the help text with one row removed).
+//   is reported as missing (judged on a copy of the help text with one row removed); B1: a dict run that writes the default path changes a (fake home's)
+//   shared file and the mtime+bytes judge sees it.
 // INCONCLUSIVE: the server answers no tools/list, or 0 verbs were judged.
 // Command: node devtools/code-facts/tests/witness_codefacts_cli.js   (~1 min: `check` runs the pre-ship checks)
 'use strict';
@@ -57,15 +58,34 @@ const cf = args => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROO
   const named = pages.filter(f => fs.readFileSync(path.join(ROOT, f), 'utf8').includes('devtools/code-facts')).length;
   const net = /require\(\s*['"](node:)?(http|https|net|tls|dgram|http2)['"]/.test(fs.readFileSync(CF_FILE, 'utf8'));
   say(`  §CODEFACTS_CLI_ISOLATION pages_naming_it=${named} network_require=${net ? 'Y' : 'N'}`);
+  // B1 (bim-compiler prompts/JASAD_ROADMAP.md B1): `dict` honours a private output path. ISSUE: run from a /tmp/wt-* worktree with CODE_FACTS_DICT set it still wrote
+  //   ~/.cache/bim_code_facts/code_facts.db, the ONE dictionary every VS Code window of the owner reads. Judged on the file's mtime AND bytes (sha256), before and after.
+  const os = require('os'), crypto = require('crypto'), tmpB = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-cli-b1-'));
+  const stamp = f => fs.existsSync(f) ? fs.statSync(f).mtimeMs + ':' + crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16) : 'absent';
+  const cfEnv = (args, env) => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, env: Object.assign({}, process.env, env) });
+  const isDict = f => { try { const b = fs.readFileSync(f); return b.length > 1e5 && b.slice(0, 15).toString() === 'SQLite format 3'; } catch (e) { return false; } };
+  const unset = { CODE_FACTS_DICT: '' }, shared = path.join(os.homedir(), '.cache', 'bim_code_facts', 'code_facts.db'), privA = path.join(tmpB, 'env.db'), privB = path.join(tmpB, 'out.db');
+  const s0 = stamp(shared), rA = cfEnv(['dict', '--app', 'viewer'], { CODE_FACTS_DICT: privA }), s1 = stamp(shared);
+  const rB = cfEnv(['dict', '--app', 'viewer', '--out', privB], unset), s2 = stamp(shared);
+  const qA = cfEnv(['q', '@functions-of', 'viewer/scene.js', '--limit', '1'], { CODE_FACTS_DICT: privA }), qRows = +((/^(\d+) row\(s\)/m.exec(qA.stdout) || [])[1] || 0);
+  const b1env = rA.status === 0 && s1 === s0 && isDict(privA) && new RegExp('^§CODE_DICT_OUT file=' + privA.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' ', 'm').test(rA.stdout);
+  const b1out = rB.status === 0 && s2 === s0 && isDict(privB) && rB.stdout.includes('§CODE_DICT_OUT file=' + privB + ' ');
+  const b1q = qA.status === 0 && qRows > 0;
+  say(`  §CODEFACTS_CLI_DICT_OUT env=${b1env ? 'Y' : 'N'} out_flag=${b1out ? 'Y' : 'N'} q_reads_it=${b1q ? 'Y' : 'N'} (${qRows} rows) shared_unchanged=${s1 === s0 && s2 === s0 ? 'Y' : 'N'} (${s0 === 'absent' ? 'no shared file on this machine' : 'mtime+sha ' + s0.split(':')[1]})`);
+  // red: a run that writes the default path (what the old code did with CODE_FACTS_DICT set) is caught by the same mtime+bytes judge, on a FAKE home's shared file
+  const fakeHome = path.join(tmpB, 'home'), fakeShared = path.join(fakeHome, '.cache', 'bim_code_facts', 'code_facts.db'); fs.mkdirSync(path.dirname(fakeShared), { recursive: true }); fs.writeFileSync(fakeShared, 'placeholder');
+  const f0 = stamp(fakeShared), rR = cfEnv(['dict', '--app', 'viewer'], { HOME: fakeHome, CODE_FACTS_DICT: '' }), f1 = stamp(fakeShared), red3 = rR.status === 0 && f1 !== f0 && isDict(fakeShared);
+  say(`  §CODEFACTS_CLI_DICT_OUT_RED default_path_writer_detected=${red3 ? 'Y' : 'N'} (fake shared file ${f0 === f1 ? 'unchanged' : 'changed'})`);
+  try { fs.rmSync(tmpB, { recursive: true, force: true }); } catch (e) { /* temp */ }
   // red controls
   const u = cf(['no_such_verb']), red1 = u.status === 1 && /unknown verb "no_such_verb"/.test(u.stderr) && /code-facts: facts about/.test(u.stderr);
   const cut = helpRows.filter(r => r !== VERBS[0][0]), red2 = names.filter(n => !VERBS.filter(v => cut.includes(v[0])).map(v => v[1]).includes(n)).includes(VERBS[0][1]);
   say(`  §CODEFACTS_CLI_RED unknown_verb detected=${red1 ? 'Y' : 'N'} · help_row_removed detected=${red2 ? 'Y' : 'N'}`);
   if (!same && !calls.length) inconclusive.push('0 verbs judged');
-  if (!red1 || !red2) inconclusive.push('a red control was not detected');
-  const pass = same === calls.length && helpOk && pureOk && !named && !net;
+  if (!red1 || !red2 || !red3) inconclusive.push('a red control was not detected');
+  const pass = same === calls.length && helpOk && pureOk && !named && !net && b1env && b1out && b1q;
   const verdict = inconclusive.length ? 'INCONCLUSIVE' : pass ? 'PASS' : 'FAIL';
   inconclusive.forEach(x => say('  §CODEFACTS_CLI_INCONCLUSIVE ' + x));
-  say(`§CODEFACTS_CLI verbs=${calls.length} same=${same}/${calls.length} help_rows=${helpRows.length} pure=${pureOk ? 'Y' : 'N'} isolated=${!named && !net ? 'Y' : 'N'} red=${[red1, red2].filter(Boolean).length}/2 verdict=${verdict}`);
+  say(`§CODEFACTS_CLI verbs=${calls.length} same=${same}/${calls.length} help_rows=${helpRows.length} pure=${pureOk ? 'Y' : 'N'} isolated=${!named && !net ? 'Y' : 'N'} dict_private=${b1env && b1out && b1q ? 'Y' : 'N'} red=${[red1, red2, red3].filter(Boolean).length}/3 verdict=${verdict}`);
   process.exit(verdict === 'PASS' ? 0 : 1);
 })();

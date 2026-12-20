@@ -111,3 +111,36 @@ A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared 
 the line to add. `code-facts dict --declare` adds what is missing and never removes.
 
 Witnesses: `scripts/tests/witness_table_contract.js`, `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
+
+## The JASAD rule: how code is written here (people and AI sessions alike)
+
+JASAD ("JS in AD") is this code described in a dictionary: its tables, who writes them, the shared object's fields, each function's
+steps and calls. The dictionary can only describe code written in shapes it reads. So new code is written THROUGH it. An AI session
+follows these lines as it follows any project rule; a person follows them for the same reason.
+
+**1. Look before you change.**
+```
+node devtools/code-facts/code-facts.js context <file>              # what the indexes say about the file
+node devtools/code-facts/code-facts.js impact <file> <function>    # what you must re-check if you change it
+```
+
+**2. Check before you push.**
+```
+node devtools/code-facts/code-facts.js impact --changed            # the witnesses your change should run: run them
+node devtools/code-facts/code-facts.js contract                    # every table writer is declared
+```
+A new writer of a table needs its line in `<app>/questions.json` (`node scripts/gen_code_dict.js --app <app> --declare` adds it). CI fails without it.
+
+**3. Write in the shapes the dictionary reads.** Copy how the app already does it (`code-facts q @writers <table>` shows the
+statements in use). Without a rule for it in the dictionary, added in the same pull request and said in its text:
+- no new name for the shared object (`A` / `APP`), no use of it the index cannot tie;
+- no new database handle name;
+- no SQL assembled at run time where a literal works;
+- no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
+
+**4. Start new things from a row** *(`new` and `pattern` land with the roadmap; until then do it by hand and keep the declaration line)*:
+`code-facts new` (a writer, a shared field, a witness, a saved question) · `code-facts pattern <table>` (the app's own statement
+shape) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
+`--accept <name> --why "<reason>"`).
+
+The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letter I) and the Developer Guide §4.

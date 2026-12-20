@@ -84,6 +84,10 @@
         "title": "Code Facts: Who calls the function under the cursor"
       },
       {
+        "command": "codeFacts.impactHere",
+        "title": "Code Facts: Impact of the function under the cursor"
+      },
+      {
         "command": "codeFacts.touchPanel",
         "title": "Code Facts: Show what this function touches (rows and a light model; follows the cursor)"
       },
