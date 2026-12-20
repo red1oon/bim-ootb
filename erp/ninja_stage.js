@@ -272,7 +272,7 @@
         db.run("UPDATE AD_Menu SET IsActive='N' WHERE AD_Menu_ID=" + menuId);
       } else if (ensure(db, 'AD_Window', 'AD_Window_ID', windowId)) {
         db.run("INSERT INTO AD_Window (AD_Window_ID, Name, Description, WindowType, IsActive)" +
-          " VALUES (" + windowId + ",'" + q(t.name.replace(/_/g, ' ')) + "'," +
+          " VALUES (" + windowId + ",'" + q(t.windowName || t.name.replace(/_/g, ' ')) + "'," +
           "'Ninja: " + q(t.name) + "','M','Y')");
         counts.windows++;
       } else { counts.skipped++; }
@@ -286,15 +286,20 @@
         counts.tables++;
       } else { counts.skipped++; }
       if (!E) db.run('UPDATE AD_Table SET AD_Window_ID=' + windowId + ' WHERE AD_Table_ID=' + tableId);   // re-stage corrects the shape
+      // a model table that is a VIEW of something else (t.isView, ninja_model IsView): AD_Table.IsView, which makes every tab on it read-only
+      // (GridTab.java:155, erp/ad_gridtab.js); a reused dictionary table keeps its own
+      if (!E && t.isView) db.run("UPDATE AD_Table SET IsView='Y' WHERE AD_Table_ID=" + tableId);
+      if (!isDetail && !A && t.windowName) { db.run("UPDATE AD_Window SET Name='" + q(t.windowName) + "' WHERE AD_Window_ID=" + windowId); db.run("UPDATE AD_Menu SET Name='" + q(t.windowName) + "' WHERE AD_Menu_ID=" + menuId); }
 
       // AD_Tab
       if (ensure(db, 'AD_Tab', 'AD_Tab_ID', tabId)) {
         db.run("INSERT INTO AD_Tab (AD_Tab_ID, AD_Window_ID, Name, AD_Table_ID, TabLevel, SeqNo, IsActive)" +
-          " VALUES (" + tabId + "," + windowId + ",'" + q(t.name.replace(/_/g, ' ')) + "'," +
+          " VALUES (" + tabId + "," + windowId + ",'" + q(t.tabName || t.name.replace(/_/g, ' ')) + "'," +
           tableId + "," + tabLevel + "," + tabSeq + ",'Y')");
         counts.tabs++;
       } else { counts.skipped++; }
       db.run('UPDATE AD_Tab SET AD_Window_ID=' + windowId + ', TabLevel=' + tabLevel + ', SeqNo=' + tabSeq + ' WHERE AD_Tab_ID=' + tabId);
+      if (t.tabName) db.run("UPDATE AD_Tab SET Name='" + q(t.tabName) + "' WHERE AD_Tab_ID=" + tabId);
 
       // AD_Columns + AD_Fields
       // a reused table's other columns get a field too, first, in their own order (legacy createTabFields: every column of the table, by AD_Column_ID)
@@ -363,7 +368,7 @@
       if (isDetail) { /* §GT-NINJA no menu leaf */ }
       else if (ensure(db, 'AD_Menu', 'AD_Menu_ID', menuId)) {
         db.run("INSERT INTO AD_Menu (AD_Menu_ID, Name, Description, IsSummary, Action, AD_Window_ID, IsActive)" +
-          " VALUES (" + menuId + ",'" + q(t.name.replace(/_/g, ' ')) + "'," +
+          " VALUES (" + menuId + ",'" + q(t.windowName || t.name.replace(/_/g, ' ')) + "'," +
           "'Ninja: " + q(t.name) + "','N','W'," + windowId + ",'Y')");
         counts.menus++;
         if (isMissing(db, 'AD_TreeNodeMM',
