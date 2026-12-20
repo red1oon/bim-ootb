@@ -103,13 +103,18 @@
     // §RVT-BIG-TWIN (bim-ootb prompts/RVT_LANE.md + prompts/LargeRVT.md R1, Witness: W-RVT-BIG-TWIN): the Viewer's size tiers. <= 100 MB the tab;
     // above, the local instrument when it answers (any size: it reads natively); else the tab up to the browser limit; above it, refuse.
     var t0 = performance.now(), r, via = 'tab', sha, bytes;
-    var helper = file.size > PRACTICAL ? await hello() : null;
-    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=b7a05ab9');
+    // LargeRVT §4k fix 1 (W-RVT-LOADTIME): a running instrument takes the file at any size; a file ≤ 100 MB asks only when asking cannot raise the browser's
+    // loopback-permission prompt for someone who never installed it (probeSmall: the same rule as the Viewer's A._vaultProbeSmall)
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=9c009836');
+    var why = file.size > PRACTICAL ? 'large' : await window.RvtSavedParams.probeSmall();
+    var helper = why ? await hello() : null;
+    if (!helper && file.size <= PRACTICAL) console.log('§RVT_OPEN_ROUTE_PROBE app=modeller probe=' + (why || 'skipped') + ' helper=' + (why ? 'absent' : 'not_asked'));
+    var stamp = window.RvtSavedParams.codeStamp([new URL(WORKER, location.href).href, 'dxf2bim/native_maps.json']);   // §4k fix 2: the open worker + its importScripts + the maps it fetches
     if (helper) {
       via = 'helper';
-      console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size);
+      console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size + ' probe=' + why);
       say('The local instrument is reading the Revit file on this computer (nothing is uploaded)…');
-      r = await window.RvtSavedParams.cached(file, { url: vaultUrl(), onText: say, convert: function () { return window.RvtSavedParams.viaHelper(file, vaultUrl(), say); } });   // LargeRVT §4b R2: convert once
+      r = await window.RvtSavedParams.cached(file, { app: 'modeller', stamp: stamp, url: vaultUrl(), onText: say, convert: function () { return window.RvtSavedParams.viaHelper(file, vaultUrl(), say); } });   // LargeRVT §4b R2: convert once
       if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=helper error=' + JSON.stringify(r.error)); say('The local instrument could not read this Revit file: ' + String(r.error).slice(0, 200)); return null; }
       bytes = file;   // the picked File: disk-backed, never copied into the tab; Save back streams it to the instrument
       sha = r.sha256 || hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));   // only an old instrument gives no SHA-256
@@ -117,20 +122,29 @@
       if (file.size > RVT_MAX_BYTES) { console.log('§RVT_OPEN_REFUSE app=modeller reason=size bytes=' + file.size + ' max=' + RVT_MAX_BYTES + ' helper=absent'); say('This Revit file is over the browser limit (' + Math.round(RVT_MAX_BYTES / 1048576) + ' MB). ' + LIMIT_LINE); return null; }
       console.log('§RVT_OPEN_ROUTE app=modeller via=tab reason=' + (file.size > PRACTICAL ? 'no_helper' : 'small') + ' bytes=' + file.size);
       say('Reading the Revit file (trial) in this tab (nothing is uploaded)…');
-      bytes = await file.arrayBuffer(); sha = hex(await crypto.subtle.digest('SHA-256', bytes));
-      r = await window.RvtSavedParams.cached(file, { sha: sha, onText: say, convert: function () { return window.RvtSavedParams.convertInTab(file, '../viewer/', say); } });   // LargeRVT §4b R2: convert once
+      var th = performance.now(); bytes = await file.arrayBuffer(); sha = hex(await crypto.subtle.digest('SHA-256', bytes)); window.RvtSavedParams.phase('modeller', 'hash', (performance.now() - th) / 1000, ' by=tab');
+      r = await window.RvtSavedParams.cached(file, { app: 'modeller', stamp: stamp, sha: sha, onText: say, convert: function () { return window.RvtSavedParams.convertInTab(file, '../viewer/', say); } });   // LargeRVT §4b R2: convert once
       if (!r.ok) { console.log('§RVT_OPEN_FAIL app=modeller reason=reader error=' + JSON.stringify(r.error)); say('Could not read this Revit file: ' + r.error); return null; }
     }
     var stem = file.name.replace(/\.rvt$/i, '');
-    if (r.hit) via += '+cache';
-    var types = typesOf(r.ifc);   // §RVT-ONE-APPLY: the Revit types the reader's IFC carries (Type row + the retype's expect)
+    if (r.hit) via += r.built ? '+built' : '+cache';
+    var types = r.built ? (r.built.types || { typeOf: {}, name: {}, cls: {}, byCls: {}, rels: 0 }) : typesOf(r.ifc);   // §RVT-ONE-APPLY: the Revit types the reader's IFC carries (Type row + the retype's expect); a built hit kept them
     source = { name: file.name, stem: stem, sha256: sha, bytes: bytes, meta: r.meta || {}, size: file.size, byTag: r.byTag || {}, via: via, types: types };
     console.log('§RVT_TYPES rels=' + types.rels + ' typed_elements=' + Object.keys(types.typeOf).length + ' types=' + Object.keys(types.name).length + ' classes=' + Object.keys(types.byCls).length);
     window.__rvtSource = source;
-    console.log('§RVT_OPEN_CONVERT app=modeller via=' + via + ' secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' sha256=' + sha.slice(0, 12) +
+    console.log('§RVT_OPEN_CONVERT app=modeller via=' + via + ' secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + (r.built ? 'not_read' : r.ifc.length) + ' sha256=' + sha.slice(0, 12) +
       ' document_guid=' + (source.meta.document_guid ? 'yes' : 'MISSING') + ' cloud=' + !!source.meta.single_user_cloud_model);
-    var ifcFile = new File([r.ifc], stem + '.ifc', { type: 'application/x-step' });
-    if (ui.openIfc) ui.openIfc(ifcFile);
+    // the IFC as a File: the kept Blob when there is one (no copy of the text into the page), else the text the reader gave
+    var ifcFile = r.ifcBlob ? new File([r.ifcBlob], stem + '.ifc', { type: 'application/x-step' }) : r.ifc != null ? new File([r.ifc], stem + '.ifc', { type: 'application/x-step' }) : null;
+    var RS = window.RvtSavedParams, t1 = performance.now();
+    // LargeRVT §4k: fix 2 = a built hit hands the worker's kept DB to the same open (the worker is skipped); fix 3 = the open worker skips §SRC-SHAPE (built on the first export instead)
+    var o = r.built ? { name: stem, prebuilt: new Uint8Array(await r.built.db.arrayBuffer()), lazySourceShape: true }
+      : { name: stem, noSourceShape: true, lazySourceShape: true, onBuilt: function (db) {
+        RS.phase('modeller', 'ifc_import', (performance.now() - t1) / 1000);
+        RS.keepBuilt(sha, 'modeller', r.stamp, { db: db, name: stem, types: types, byTag: r.byTag || {}, meta_rvt: r.meta || null });   // not awaited: the open does not wait for the write
+      } };
+    o.onReady = function () { RS.phase('modeller', 'ready', (performance.now() - t0) / 1000, ' via=' + via); };
+    if (ui.openIfc) ui.openIfc(ifcFile, o);
     return source;
   }
   async function infoOf(guid) {   // { tag, reader } from the open DB (element_source_id + the RvtSavedParameters pset the open kept)
@@ -192,6 +206,7 @@
   // bytes → the local instrument's POST /v1/apply → one result row per op (applied / YELLOW refused + reason) and one YELLOW row per
   // not_applied_here entry → downloads <stem>.edited.rvt + <stem>.rvtdelta.result.json. Oracle for the witness: window.__rvtHandback.
   var READER = 'rvt-rs 0.29.0 @ 4980cbe';
+  var WORKER = 'ifc_open_worker.js';   // WORKER: the open worker str_walker_outliner.js runs (its code stamp, §4k)
   function vaultUrl() { return 'http://127.0.0.1:' + (window.__rvtVaultPort || 47800); }   // the port is fixed (47800); the hook is the witness's only
   async function hello() {
     // a page busy drawing a big scene answers a fetch late (LargeRVT §4i / §4j: the Viewer's reach took 4.7 s with three models and gave up at 0.3 s). An ABSENT instrument refuses at once, so only a TIMEOUT is retried: once, with a long wait.
@@ -201,7 +216,7 @@
     for (var i = 0; i < 2; i++) {
       if (i) console.log('§RVT_HELLO_WAIT (no answer read in 0.6 s: the page is busy or the instrument slow; waiting for the answer itself, a refusal would end this at once)');
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, i ? 180000 : 600);
-      try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { if (!(e && e.name === 'AbortError')) { console.log('§RVT_HELLO_FAIL error=' + String(e && e.name || e) + ' (not a timeout: the instrument is not there)'); return null; } } finally { clearTimeout(t); }   // no-store: the Modeller's service worker answers a plain GET from its cache otherwise
+      try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); var h = r.ok ? await r.json() : null; if (h && window.RvtSavedParams) window.RvtSavedParams.sawInstrument(); return h; } catch (e) { if (!(e && e.name === 'AbortError')) { console.log('§RVT_HELLO_FAIL error=' + String(e && e.name || e) + ' (not a timeout: the instrument is not there)'); return null; } } finally { clearTimeout(t); }   // no-store: the Modeller's service worker answers a plain GET from its cache otherwise · §4k: an answer is remembered (sawInstrument), so a small file may ask next time
     }
     return null;
   }

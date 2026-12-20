@@ -45,7 +45,7 @@ async function runApp(app, port) {
     } else window.__wOpen = window.__openRvt(f);
   }, app);
   const samples = [], t0 = Date.now();
-  const doneLine = () => lines.find(l => /§RVT_PROGRESS kind=tab stage=done|§RVT_OPEN_FAIL|§RVT_CACHE hit/.test(l));
+  const doneLine = () => lines.find(l => /§RVT_PROGRESS kind=tab stage=done|§RVT_OPEN_FAIL|§RVT_CACHE (built=)?hit/.test(l));
   while (Date.now() - t0 < 600e3 && !doneLine()) {
     const s = await page.evaluate(() => {
       const b = document.getElementById('rvt-progress'); if (!b || b.style.display === 'none') return null;
@@ -74,7 +74,7 @@ async function runApp(app, port) {
   for (const app of ['viewer', 'modeller']) {
     const r = await runApp(app, port), fails = [];
     r.lines.filter(l => /§RVT_PROGRESS|§RVT_OPEN_(FAIL|ROUTE|CONVERT)|§RVT_CACHE/.test(l)).forEach(l => console.log('  [' + app + '] ' + l.slice(0, 300)));
-    if (r.lines.some(l => l.includes('§RVT_CACHE hit'))) { console.log(`§W_RVT_PROGRESS_BAR_${app.toUpperCase()} verdict=INCONCLUSIVE reason=cache_hit (the reader did not run)`); verdicts.push('INCONCLUSIVE'); continue; }
+    if (r.lines.some(l => /§RVT_CACHE (built=)?hit/.test(l))) { console.log(`§W_RVT_PROGRESS_BAR_${app.toUpperCase()} verdict=INCONCLUSIVE reason=cache_hit (the reader did not run)`); verdicts.push('INCONCLUSIVE'); continue; }
     const texts = [...new Set(r.samples.map(s => s.text.replace(/ · \d+ s$/, '')))];
     const longStep = r.samples.filter(s => /recovering element records/.test(s.text) && /\d+ of \d+/.test(s.text));
     const widths = longStep.map(s => parseInt(s.w, 10)).filter(n => !isNaN(n));

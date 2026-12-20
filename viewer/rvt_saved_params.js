@@ -238,22 +238,86 @@
     if (url) { var r = await fetch(url + '/v1/identity', { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }); if (r.ok) return (await r.json()).source_sha256; return null; }
     return hexOf(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
   }
+  // LargeRVT §4k fix 2 (W-RVT-LOADTIME): what each app BUILT from the reader's output, in the SAME store: key '<sha>#built:<app>' (app = 'viewer' | 'modeller').
+  // A record carries `stamp` = codeStamp() of the importer that built it; a different stamp is never served (code_changed). The DB bytes ride as Blobs (no copy into the
+  // page until they are opened). The reader's own record (key = sha) keeps the IFC as a Blob (v:2); an older record holding the IFC as a string is read as a miss.
+  function heapMb() { try { return (typeof performance !== 'undefined' && performance.memory) ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null; } catch (e) { return null; } }
+  function phase(app, what, secs, extra) { console.log('§RVT_LOADTIME app=' + app + ' phase=' + what + ' secs=' + (+secs).toFixed(1) + ' heap_mb=' + heapMb() + (extra || '')); }
+  // codeStamp(urls) → the first 16 hex of SHA-256 over the text of each url + every same-origin file it importScripts (a worker's own deps), in order; null when any fetch fails
+  async function codeStamp(urls) {
+    try {
+      var seen = {}, parts = [], queue = urls.map(function (u) { return new URL(u, location.href).href; });
+      while (queue.length) {
+        var u = queue.shift(), key = u.split('?')[0]; if (seen[key]) continue; seen[key] = 1;
+        var r = await fetch(u); if (!r.ok) return null;
+        var t = await r.text(); parts.push(key.replace(location.origin, '') + '\n' + t);
+        var re = /importScripts\(([^)]*)\)/g, m;
+        while ((m = re.exec(t))) (m[1].match(/'[^']+'/g) || []).forEach(function (q) { var v = new URL(q.slice(1, -1), u); if (v.origin === location.origin) queue.push(v.href); });
+      }
+      return hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('\n\u0000')))).slice(0, 16) + '/' + parts.length;
+    } catch (e) { return null; }
+  }
+  // LargeRVT §4k fix 1: may a file ≤ 100 MB ask the local instrument first? Only when asking cannot raise the browser's loopback-permission prompt for someone who
+  // never installed it. probeRule is pure (the witness runs it in Node); probeSmall() reads the page's own facts. Both apps call this one rule.
+  var SEEN = 'bimootb_rvt_vault_seen';
+  function probeRule(hostname, seen, granted) {
+    if (/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(String(hostname || ''))) return 'loopback_page';
+    if (seen) return 'seen_before';
+    if (granted) return 'permission_granted';
+    return null;
+  }
+  async function probeSmall() {
+    var seen = false, granted = false;
+    try { seen = localStorage.getItem(SEEN) === '1'; } catch (e) { /* private mode */ }
+    if (!seen) { var names = ['loopback-network', 'local-network-access', 'local-network'];
+      for (var i = 0; i < names.length && !granted; i++) { try { var q = await navigator.permissions.query({ name: names[i] }); granted = !!(q && q.state === 'granted'); } catch (e) { /* this browser does not know the name */ } } }
+    return probeRule(location.hostname, seen, granted);
+  }
+  function sawInstrument() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* private mode */ } }   // called by each app's hello() when the instrument answered
+  function builtKey(sha, app) { return sha + '#built:' + app; }
+  // keepBuilt(sha, app, stamp, rec): rec.db | rec.meta + rec.geo = Uint8Array (the DB the app built; rec.meta_rvt = the file identity); kept when every DB is ≤ 400 MB (the browser-storage line of §4d)
+  async function keepBuilt(sha, app, stamp, rec) {
+    if (!sha || !stamp) { console.log('§RVT_CACHE built=skip app=' + app + ' reason=' + (!sha ? 'no_sha' : 'no_stamp')); return false; }
+    var sizes = ['db', 'meta', 'geo'].filter(function (k) { return rec[k]; }).map(function (k) { return rec[k].byteLength; }), big = Math.max.apply(null, sizes.concat([0]));
+    if (big > KEEP_MAX) { console.log('§RVT_CACHE built=skip app=' + app + ' reason=too_large db_bytes=' + big + ' max=' + KEEP_MAX); return false; }
+    var t0 = Date.now(), v = { v: 1, stamp: stamp, at: new Date().toISOString() };
+    Object.keys(rec).forEach(function (k) { v[k] = (k === 'db' || k === 'meta' || k === 'geo') && rec[k] ? new Blob([rec[k]]) : rec[k]; });
+    var ok = await cput(builtKey(sha, app), v);
+    console.log('§RVT_CACHE built=kept app=' + app + ' sha=' + sha.slice(0, 12) + ' ok=' + ok + ' db_bytes=' + sizes.join('+') + ' stamp=' + stamp + ' secs=' + ((Date.now() - t0) / 1000).toFixed(1));
+    return ok;
+  }
   async function cached(file, opts) {
-    opts = opts || {}; var now = function () { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }, t0 = now();
+    opts = opts || {}; var now = function () { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }, t0 = now(), app = opts.app || 'page';
     if (opts.onText) opts.onText('Revit file (' + Math.round(file.size / 1048576) + ' MB): checking whether it was opened before…');
     var sha = opts.sha || null; if (!sha) { try { sha = await shaOf(file, opts.url); } catch (e) { sha = null; } }
-    var hashSecs = (now() - t0) / 1000, hit = sha ? await cget(sha) : null;
-    if (hit && hit.ifc) {
-      console.log('§RVT_CACHE hit sha=' + sha.slice(0, 12) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' ifc_bytes=' + hit.ifc.length + ' (the reader is not run)');
-      return { ok: true, ifc: hit.ifc, meta: hit.meta, byTag: hit.byTag || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000, hit: true };
+    var hashSecs = (now() - t0) / 1000;
+    if (!opts.sha) phase(app, 'hash', hashSecs, ' by=' + (opts.url ? 'instrument' : 'tab'));   // a caller that hashed logs its own
+    var stamp = opts.stamp ? await opts.stamp : null;
+    if (sha && opts.app) {   // LargeRVT §4k fix 2: the built model first
+      var b = await cget(builtKey(sha, app));
+      if (b && b.stamp && b.stamp === stamp) {
+        var main = await cget(sha);
+        console.log('§RVT_CACHE built=hit app=' + app + ' sha=' + sha.slice(0, 12) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' db_bytes=' +
+          ['db', 'meta', 'geo'].filter(function (k) { return b[k]; }).map(function (k) { return b[k].size; }).join('+') + ' stamp=' + stamp + ' (the reader and the IFC import are not run)');
+        return { ok: true, hit: true, built: b, ifcBlob: main && main.ifc instanceof Blob ? main.ifc : null, meta: b.meta_rvt || (main && main.meta) || null, byTag: b.byTag || (main && main.byTag) || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000 };
+      }
+      console.log('§RVT_CACHE built=miss app=' + app + ' sha=' + sha.slice(0, 12) + ' reason=' + (!b ? 'none' : !stamp ? 'no_stamp' : 'code_changed') + (b && b.stamp ? ' kept_stamp=' + b.stamp : '') + ' stamp=' + stamp);
     }
-    var r = await opts.convert();
+    var hit = sha ? await cget(sha) : null;
+    if (hit && hit.ifc instanceof Blob) {
+      var ifc = await hit.ifc.text();
+      console.log('§RVT_CACHE hit sha=' + sha.slice(0, 12) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' ifc_bytes=' + ifc.length + ' (the reader is not run)');
+      return { ok: true, ifc: ifc, ifcBlob: hit.ifc, meta: hit.meta, byTag: hit.byTag || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000, hit: true, stamp: stamp };
+    }
+    if (hit) console.log('§RVT_CACHE old_format sha=' + sha.slice(0, 12) + ' (the IFC was kept as text by an older page: converted again, kept as a Blob)');
+    var tc = now(), r = await opts.convert();
     if (!r || !r.ok) return r;
-    r.sha256 = r.sha256 || sha;
+    phase(app, 'convert', (now() - tc) / 1000, ' via=' + (r.via || (opts.url ? 'helper' : 'tab')));
+    r.sha256 = r.sha256 || sha; r.stamp = stamp;
     if (!sha) console.log('§RVT_CACHE skip reason=no_sha');
     else if (r.ifc.length > KEEP_MAX) console.log('§RVT_CACHE skip reason=too_large ifc_bytes=' + r.ifc.length + ' max=' + KEEP_MAX);
-    else { var ok = await cput(sha, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
+    else { r.ifcBlob = new Blob([r.ifc]); var ok = await cput(sha, { v: 2, ifc: r.ifcBlob, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
     r.hit = false; return r;
   }
-  return { cached: cached, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
+  return { cached: cached, keepBuilt: keepBuilt, codeStamp: codeStamp, probeRule: probeRule, probeSmall: probeSmall, sawInstrument: sawInstrument, phase: phase, heapMb: heapMb, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
 });

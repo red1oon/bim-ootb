@@ -1642,7 +1642,7 @@ async function setupScene(A) {
   // flow. §SM-5 named the ceiling and it is measured, not theoretical: a single ~1GB+ source file
   // silently imports PARTIAL against the wasm32 4GB budget (IFC_LARGE_PRIVATE_STRESS_TEST §KUL009),
   // so say so out loud rather than hiding it behind a merge prompt.
-  A._openIfcFiles = async function(files) {
+  A._openIfcFiles = async function(files, opts) {   // opts.onBuilt(out) (LargeRVT §4k fix 2, rvt_open.js): awaited with the import's DB before it is opened
     if (!A.importMultiIFC) { console.log('§OPEN_IFC_FAIL reason=no_importMultiIFC'); if (A.status) A.status.textContent = 'IFC import unavailable'; return; }
     // §RVT-VAULT-HELPER (trial flag on): an IFC over 100 MB gets the Vault dialog; over 900 MB the browser no longer imports a PARTIAL model.
     // A file converted from a .rvt (_fromRvt) already passed its own gate.
@@ -1659,6 +1659,7 @@ async function setupScene(A) {
     console.log('§OPEN_IFC files=' + files.length + ' names=' + Array.prototype.map.call(files, function(f){ return f.name; }).join(','));
     var out = await A.importMultiIFC(files);
     if (!out || !out.record) { console.log('§OPEN_IFC_FAIL reason=no_record_returned'); return; }
+    if (opts && opts.onBuilt) { try { await opts.onBuilt(out); } catch (eB) { console.warn('§OPEN_IFC_ONBUILT_FAIL ' + (eB && eB.message)); } }
     // §BUG 2026-08-29: a split-mode result (large building, e.g. LTU_AHouse 8-file merge) carries
     // metaDb+geoDb as SEPARATE blobs — this used to take metaDb alone (`extractedDb || metaDb`) and
     // silently drop geoDb, opening a metadata-only DB with zero mesh geometry. Route split results
@@ -1683,7 +1684,7 @@ async function setupScene(A) {
   A._loadRvtOpen = function() {
     if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
     A._rvtOpenLoaded = new Promise(function(resolve) {
-      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=6ab0d653';
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=4908aa40';
       sc.onload = function() { resolve(true); };
       sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
       document.head.appendChild(sc);

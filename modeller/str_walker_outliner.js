@@ -275,16 +275,18 @@
   // before the switch: every element the retired import-worker path and this one both keep has the same mesh hash, centre and bbox (9 files, 0 m), and
   // the opened DB now holds the facts (element_pset_common, element_type, spatial_structure …) a resident's does. The output lands in the table schema
   // _openBuffer already reads, so nothing below changes: same walker-init, same BOM-tab seed, same cross-edge derive as any resident/.db open.
-  function openIfcFile(file) {
+  // opts (LargeRVT §4k, from modeller/rvt_params.js open; an IFC picked by the user passes none, so its open is exactly as before):
+  //   name = the stem · prebuilt = the DB bytes this worker produced on an earlier open of the same file (convert-once cache, code stamp checked): the worker is skipped ·
+  //   noSourceShape = the worker skips §SRC-SHAPE (fix 3) · lazySourceShape = register the one lazy §SRC-SHAPE job for THIS open (first Bonsai.ifc.build() runs it) ·
+  //   onBuilt(bytes) = the worker's raw DB, before anything opens it (the cache keeps it) · onReady() = the ARC seed settled
+  function openIfcFile(file, opts) {
+    opts = opts || {};
     window.__lastIfcFile = file;   // §L5: Export ▸ 2D drawings (DXF) / Analytical model re-read the user's own IFC with the same extractor (they need the openings + spaces)
-    console.log(TAG + ' §IFC-OPEN start file=' + file.name + ' size=' + (file.size / 1048576).toFixed(1) + 'MB');
-    var name = file.name.replace(/\.ifc$/i, '');
-    file.arrayBuffer().then(function (arrayBuffer) {
-      var worker = new Worker(new URL('ifc_open_worker.js?v=e928aba1', location.href).href);
-      worker.onmessage = function (e) {
-        var msg = e.data; worker.terminate();
+    var name = opts.name || file.name.replace(/\.ifc$/i, '');
+    var handle = function (msg) {
         (msg.logs || []).forEach(function (l) { console.log(TAG + ' ' + l); });   // the extractor's own § lines + §IFC-OPEN-X
         if (msg.type !== 'done') { console.warn(TAG + ' §IFC-OPEN-ERROR ' + msg.message); return; }
+        if (opts.onBuilt) { try { opts.onBuilt(msg.bytes); } catch (eB) { console.warn(TAG + ' §IFC-OPEN onBuilt failed ' + (eB && eB.message)); } }
         try {
           // §IFC-OPEN-KEY-FIX (2026-07-04, found by witness_e2e_walk_ifcopen.js's cross-building diag):
           // without this, an IFC-opened building never forks its own op-log instance (unlike a .db
@@ -307,6 +309,7 @@
           // split-geo-db fetch) is skipped — geoBuf=null, same as every non-Terminal .db resident already.
           var openIt = function () {
             var ok = _openBuffer(msg.bytes, name);
+            if (ok && opts.lazySourceShape) _lazySourceShape(file, name);   // LargeRVT §4k fix 3: tied to THIS open's __dwBuf
             if (ok && O) { _replayEdits(); _seedArcEditable(O, name, null); }
             else if (window.__arcSeedDone) window.__arcSeedDone('ifc-open-not-seeded');
           };
@@ -315,13 +318,49 @@
           window.__dwGeoBuf = null; window.__dwGeoNone = true;
           console.log(TAG + ' §M1-IFC-GEONONE building=' + name + ' dwGeoBuf=null dwGeoNone=true (no _geo.db for an IFC open; the walk does not wait for one)');
           _seedPending(name);
+          if (opts.onReady && window.__arcSeedReady) window.__arcSeedReady.then(function () { try { opts.onReady(); } catch (eR) { /* a log hook never stops the open */ } });
           if (O && O.setModelKey) O.setModelKey('mo_ifc_' + name).then(openIt);
           else openIt();
         } catch (err) { console.warn(TAG + ' §IFC-OPEN-BUILD-FAIL ' + (err && err.message)); }
-      };
-      worker.onerror = function (err) { console.warn(TAG + ' §IFC-OPEN-WORKER-ERROR ' + err.message); worker.terminate(); };
-      worker.postMessage({ bytes: arrayBuffer, name: name }, [arrayBuffer]);
-    }).catch(function (err) { console.warn(TAG + ' §IFC-OPEN-FAIL ' + (err && err.message)); });
+    };
+    if (opts.prebuilt) {
+      console.log(TAG + ' §IFC-OPEN start built=kept name=' + name + ' db_bytes=' + opts.prebuilt.byteLength + ' (LargeRVT §4k: the DB this open built before; the IFC import is not run)');
+      handle({ type: 'done', bytes: opts.prebuilt, logs: [] });
+      return;
+    }
+    console.log(TAG + ' §IFC-OPEN start file=' + file.name + ' size=' + (file.size / 1048576).toFixed(1) + 'MB' + (opts.noSourceShape ? ' sourceShape=lazy' : ''));
+    file.arrayBuffer().then(function (arrayBuffer) { return _runOpenWorker(arrayBuffer, name, { noSourceShape: !!opts.noSourceShape }); }).then(function (msg) { if (msg) handle(msg); })
+      .catch(function (err) { console.warn(TAG + ' §IFC-OPEN-FAIL ' + (err && err.message)); });
+  }
+  // _runOpenWorker(arrayBuffer, name, wopts) → Promise<msg | null>: the P-X open worker (ifc_open_worker.js), one run. wopts.noSourceShape = LargeRVT §4k fix 3.
+  function _runOpenWorker(arrayBuffer, name, wopts) {
+    return new Promise(function (resolve) {
+      var worker = new Worker(new URL('ifc_open_worker.js?v=02257a3f', location.href).href);
+      worker.onmessage = function (e) { worker.terminate(); resolve(e.data); };
+      worker.onerror = function (err) { console.warn(TAG + ' §IFC-OPEN-WORKER-ERROR ' + err.message); worker.terminate(); resolve(null); };
+      worker.postMessage({ bytes: arrayBuffer, name: name, noSourceShape: !!(wopts && wopts.noSourceShape) }, [arrayBuffer]);
+    });
+  }
+  // LargeRVT §4k fix 3 (W-RVT-LOADTIME T5): a model opened from a .rvt skips §SRC-SHAPE at open (45 s of the 64 MB school file's open). Its only consumer is
+  // Bonsai.ifc.build() (bonsai_ifc.js, via SourceShape.load): the first build() awaits run(), which runs the SAME worker WITH §SRC-SHAPE on the same IFC once and keeps its
+  // DB as the source-shape store. Tied to the __dwBuf of the open that registered it: any later open (another file, a resident, a .db) leaves the job unused.
+  function _lazySourceShape(file, name) {
+    var job = { forBuf: window.__dwBuf, buf: null, p: null };
+    job.run = function () {
+      if (job.p) return job.p;
+      if (!file) { console.log(TAG + ' §SRC-SHAPE lazy unavailable reason=no_ifc_text (the IFC was over the 400 MB store line: the export keeps triangles)'); return (job.p = Promise.resolve(null)); }
+      var t0 = Date.now();
+      job.p = file.arrayBuffer().then(function (ab) { return _runOpenWorker(ab, name, {}); }).then(function (msg) {
+        (msg && msg.logs || []).forEach(function (l) { if (/§SRC-SHAPE/.test(l)) console.log(TAG + ' ' + l); });
+        if (!msg || msg.type !== 'done') { console.log(TAG + ' §SRC-SHAPE lazy failed ' + (msg && msg.message)); return null; }
+        job.buf = msg.bytes;
+        console.log(TAG + ' §SRC-SHAPE lazy built ms=' + (Date.now() - t0) + ' db_bytes=' + msg.bytes.byteLength + ' (once, on the first export of this .rvt-opened model)');
+        return job.buf;
+      });
+      return job.p;
+    };
+    window.__srcShapeLazy = job;
+    console.log(TAG + ' §SRC-SHAPE lazy registered building=' + name + ' ifc=' + (file ? (file.size / 1048576).toFixed(1) + 'MB' : 'none'));
   }
 
   // §IDB-RACE-FIX (2026-07-08, W-IDB-RACE): a resident with a `geoDb` field fires TWO near-simultaneous
@@ -1191,7 +1230,7 @@
       console.log(TAG + ' registered — STR Walker category + grid-drag re-walk (the wedge); Open re-homed to the pill rail');
     },
     onClear: onClear,
-    _openStrDb: openStrDb, _openIfcFile: openIfcFile, _category: category,
+    _openStrDb: openStrDb, _openIfcFile: openIfcFile, _runOpenWorker: _runOpenWorker, _category: category,
     _openResident: openResident, _openBuffer: _openBuffer, _residents: RESIDENTS, _modellerBase: _modellerBase, _fetchGeoDb: _fetchGeoDb,
     _reinitStrWalkWithGeo: _reinitStrWalkWithGeo,   // §ROW7-TRUE-CENTRE — witness hook (W-ROW7-TRUE-CENTRE browser leg)
     _composeGhosts: composeGhostsFromAggregates     // W-E2E-VOID-ANCHOR G6 same-run control (read-only use on a copy)

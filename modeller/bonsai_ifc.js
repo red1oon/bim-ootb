@@ -101,6 +101,9 @@
     // Build an IFC4 model from the op-log GEOM features; returns { bytes, walls, openings, rels }.
     // opts.carried (§M3B-CARRY, viewer_db_export.js): { ops: [{id,op_type,parameters,outputGuid,carried:{guid,name}}], skipDerivedClasses: Set } — the opened building's authored non-ARC bodies, folded for this export only.
     async build(opts) {
+      // LargeRVT §4k fix 3 (W-RVT-LOADTIME T5): a model opened from a .rvt skipped §SRC-SHAPE at open; its first build runs it once (str_walker_outliner.js _lazySourceShape)
+      const _lz = typeof window !== 'undefined' ? window.__srcShapeLazy : null;
+      if (_lz && _lz.forBuf && _lz.forBuf === window.__dwBuf) await _lz.run();
       const carried = (opts && opts.carried) || null;
       _reserved = carried && carried.ops.length ? new Set(carried.ops.map(o => o.carried.guid)) : null;
       try { return await this._build(carried); } finally { _reserved = null; }
@@ -156,8 +159,9 @@
       // (kept at open by the P-X route), at its own placement; its openings go with it (the source Body is the unvoided shape). Everything else keeps the triangles below.
       // A building opened from a .db / a resident holds no source shapes: _src is null and this export is what it was.
       const _SS = typeof window !== 'undefined' ? window.SourceShape : null, _srcT0 = Date.now();
-      const _src = (() => { if (!_SS || !window.__dwBuf || !window.SQL) return null; let d = null;
-        try { d = new window.SQL.Database(new Uint8Array(window.__dwBuf)); return _SS.load(d); } catch (e) { console.log(TAG + ' §IFC-SRC-SHAPE load failed ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
+      const _lzs = window.__srcShapeLazy, _srcBuf = _lzs && _lzs.buf && _lzs.forBuf === window.__dwBuf ? _lzs.buf : window.__dwBuf;   // §4k fix 3: the lazily built store of THIS model, else the open DB itself
+      const _src = (() => { if (!_SS || !_srcBuf || !window.SQL) return null; let d = null;
+        try { d = new window.SQL.Database(new Uint8Array(_srcBuf)); return _SS.load(d); } catch (e) { console.log(TAG + ' §IFC-SRC-SHAPE load failed ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
       const _srcW = _src ? _SS.writer(api, mID, T, () => ctx, _src) : null, srcStat = { shaped: 0, edited: 0, bboxMoved: 0, forced: 0, noRow: 0, failed: 0, openings: 0, openingNoRow: 0, fills: 0 };
       // the source's angle unit (copied verbatim) replaces RADIAN when this export carries source shapes: the export writes no angle of its own, the copied arcs/revolves are in it
       let _srcAngle = null; if (_srcW && _src.angleUnit != null) { try { _srcAngle = _srcW.unit(_src.angleUnit); } catch (e) { _srcAngle = null; console.log(TAG + ' §IFC-SRC-SHAPE angle unit not copied: ' + e.message + ' (RADIAN stated; arcs trimmed by angle may be wrong)'); } }

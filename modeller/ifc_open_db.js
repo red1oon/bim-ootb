@@ -42,7 +42,7 @@
   // → { georefOffset, georef, db (sql.js Database, the building DB), total, kept, dropped, meshesDropped, psetRows, ms, line }
   async function open(ctx) {
     var t0 = Date.now(), log = ctx.log || function () {}, db = new ctx.SQL.Database();
-    // §EXPORT-SHAPE (prompts/MODELLER_EXPORT_ROUNDTRIP.md "C10 BUILD SPEC"): keep each element's SOURCE Body for export (source_shape.js). ctx.noSourceShape = a witness's falsifier only.
+    // §EXPORT-SHAPE (prompts/MODELLER_EXPORT_ROUNDTRIP.md "C10 BUILD SPEC"): keep each element's SOURCE Body for export (source_shape.js). ctx.noSourceShape = a witness's falsifier, and a .rvt open (prompts/LargeRVT.md §4k fix 3: built on the model's first export instead).
     var SS = ctx.SourceShape || (typeof self !== 'undefined' ? self.SourceShape : null) || (typeof require === 'function' ? (function () { try { return require('./source_shape.js'); } catch (e) { return null; } })() : null), cap = null;
     if (!SS) log('§SRC-SHAPE unavailable (source_shape.js not loaded): the export keeps triangles');
     var onModel = SS && !ctx.noSourceShape ? function (m) { cap = SS.capture(m); } : null;

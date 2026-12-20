@@ -2,7 +2,7 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // ifc_open_worker.js — the Modeller's raw-IFC open, off the main thread (as the retired import-worker path was): hosts the shared extractor
-// (dxf2bim/ifc_extract_core.js) + the residents' rule (ifc_open_db.js). Input { bytes: ArrayBuffer, name: file stem }.
+// (dxf2bim/ifc_extract_core.js) + the residents' rule (ifc_open_db.js). Input { bytes: ArrayBuffer, name: file stem, noSourceShape (LargeRVT §4k fix 3: skip §SRC-SHAPE) }.
 // Output { type: 'done', bytes: Uint8Array (the building DB), logs, kept, total, ms } or { type: 'error', message, logs }. The extractor's own § lines pass through in logs.
 importScripts('../common/lib/web-ifc-api-iife.js', '../common/lib/sql-wasm.js', 'dxf2bim/ifc_extract_core.js', 'ifc_open_db.js');
 try { importScripts('source_shape.js'); } catch (eS) { console.warn('§SRC-SHAPE unavailable: source_shape.js failed to load ' + eS.message); }   // §EXPORT-SHAPE: the export keeps the source shape of an opened element
@@ -16,7 +16,8 @@ self.onmessage = async function (e) {
     var SQL = await self.initSqlJs({ locateFile: function (f) { return new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, base).href; } });
     var nativeMaps = null;   // §12b: the unit / meaning data rows for the authoring tool's own property sets; absent = no untyped value gets an SI value
     try { var rm = await fetch(new URL('dxf2bim/native_maps.json', base).href); if (rm.ok) nativeMaps = await rm.json(); else logs.push('§PSET_NATIVE maps unavailable (' + rm.status + ')'); } catch (eM) { logs.push('§PSET_NATIVE maps unavailable ' + eM.message); }
-    var out = await self.IfcOpenDb.open({ nativeMaps: nativeMaps, WebIFC: self.WebIFC, ifcApi: api, SQL: SQL, Core: self.IfcExtractCore, bytes: new Uint8Array(d.bytes), name: d.name, forceGeorefOffset: d.forceGeorefOffset || null,
+    var out = await self.IfcOpenDb.open({ nativeMaps: nativeMaps, WebIFC: self.WebIFC, ifcApi: api, SQL: SQL, Core: self.IfcExtractCore, bytes: new Uint8Array(d.bytes), name: d.name, forceGeorefOffset: d.forceGeorefOffset || null, noSourceShape: !!d.noSourceShape,   // noSourceShape: LargeRVT §4k fix 3 (a .rvt open; built on its first export)
+     
       log: function (l) { l = String(l); if (/^§(SUMMARY|PSET_COMMON|PSET_NATIVE|GEOM_EMPTY|REL_FILLS_HOST|IFC-OPEN-X|GEOREF|SRC-SHAPE)|\[S220\] §GEOREF|FAIL/.test(l)) logs.push(l); } });
     var bytes = out.db.export(); out.db.close();
     self.postMessage({ type: 'done', bytes: bytes, logs: logs, georefOffset: out.georefOffset, total: out.total, kept: out.kept, ms: out.ms }, [bytes.buffer]);

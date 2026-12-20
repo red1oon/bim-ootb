@@ -49,7 +49,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
         mark20898: ((q("SELECT p.value FROM element_pset_native p JOIN element_source_id s ON s.guid=p.guid WHERE s.tag='20898' AND p.pset='RvtSavedParameters' AND p.name='Mark'")[0]) || [null])[0],
         meta: window.__rvtSource.meta, via: window.__rvtSource.via }; });
     const L = logs.slice();
-    return Object.assign(db, { secs: (Date.now() - t0) / 1000, hit: L.some(t => /§RVT_CACHE hit/.test(t)), miss: L.some(t => /§RVT_CACHE miss .*kept=true/.test(t)), readerRan: L.some(t => /§RVT_SAVED_PARAMS (asked|via=helper)/.test(t)) });
+    return Object.assign(db, { secs: (Date.now() - t0) / 1000, hit: L.some(t => /§RVT_CACHE (built=)?hit/.test(t))   /* LargeRVT §4k: a hit now opens the built model (built=hit) */, miss: L.some(t => /§RVT_CACHE miss .*kept=true/.test(t)), readerRan: L.some(t => /§RVT_SAVED_PARAMS (asked|via=helper)/.test(t)) });
   };
   const clearStore = () => pg.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('bimootb_rvt_convert_v1'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
   try {
