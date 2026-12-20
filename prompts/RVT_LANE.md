@@ -12,6 +12,8 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 
 **MASTER COPY (moved 2026-12-18, owner: "move the prompt to bim-ootb/prompts as was used to be for updated copies"):** this file in bim-ootb `prompts/` is the one to edit; bim-compiler `prompts/RVT_LANE.md` is a pointer. Paths: `scripts/rvt_bridge/…`, `docs/…` and the other `prompts/*.md` named below are in **bim-compiler** unless marked; `modeller/…`, `viewer/…`, `common/…`, `tools/rvt-vault/…` are in **bim-ootb**. History: `prompts/archive/RVT_LANE_resume_history_2026-12-15_to_17.md` (here).
 
+**Upstream rvt-rs #2373 (GFlipControl): on every resume run `gh issue view 2373 -R DrunkOnJava/rvt-rs --comments`; when fixed upstream, move the pin and drop our patch (`tools/rvt-readers/patches/`, §RVT-FLIP-SHIP).**
+
 ## ⚖ OWNER DECISIONS (2026-12-16, verbatim; they rank above every item below)
 > *"If rvtio is active use it instead since it's on machine and can work efficiently without maintaining a fork. The 4D lane work on this is
 > also managed by this rvt lane until the questions raised and objective tied to them settled. It be backward compatible with IFC only source
@@ -1184,3 +1186,31 @@ A second open of the same file hits the cache for the convert step only; the 121
 - **Next (owner decision on shipping):** carry the one-line patch in OUR build of the pinned reader (the instrument `tools/rvt-vault` and the
   tab's `lib/rvt-0.29.0` wasm) with W-RVT-FLIP-DOORS as its witness; raise the 5 budget refusals' limit; then the curved-surface work or the
   Revit-IFC shape borrow by ElementId for what stays. Upstream report = owner's call (the file itself is private).
+
+#### §RVT-FLIP-SHIP SPEC (2026-12-21; owner: "Yes" to shipping the one-line fix in both readers; witness W-RVT-FLIP-DOORS, `viewer/tests/witness_rvt_flip_doors.js`)
+**Issue it proves or disproves:** the reader refuses a door's whole saved mesh when its graphics hold a `GFlipControl`, so the door stays a box (§RVT-STANDIN-CAUSE). Is the one-line fix in BOTH places we run the reader, is it right, and does it break nothing?
+- **The change:** `| "GFlipControl"` added to the arm that already skips `GBiFlipControl` (`src/research/native_graphics_traversal.rs`, 4980cbe lines 532-536). Carried as `tools/rvt-readers/patches/rvt-rs-0001-gflipcontrol.patch` on the unchanged pin (no fork); upstream #2373; drop it when upstream fixes it.
+- **How it is applied (reproducible from the repo alone):** `tools/rvt-readers/patch_rvt_rs.sh` makes `tools/rvt-readers/src/rvt-rs-patched` (pin + patch). Instrument: `tools/rvt-vault/Cargo.toml` `[patch."https://github.com/DrunkOnJava/rvt-rs"]` → that directory (lock: the git `source` line of `rvt` goes), release workflow runs the script first. Tab: `tools/rvt-readers/build_wasm.sh` → `viewer/lib/rvt-0.29.0/{rvt.js,rvt_bg.wasm}`; hash recorded in `patches/rvt_bg.wasm.sha256`; `viewer/sw.js` CACHE_VERSION bumped (a .wasm is cache-first, keyed without its query).
+- **Claims (each a `§W_RVT_FLIP_DOORS_*` line; private inputs by env, counts only, INCONCLUSIVE / exit 2 without them):**
+  - **F1** instrument on the architecture file: doors within 5 cm of Revit's own IFC (sorted local extents, by ElementId) ≥ 75 of 80, and `GFlipControl` saved-mesh refusals = 0 (`rvt-ifc --diagnostics`, the same patched tree).
+  - **F2** tab's wasm: (a) the vendored `rvt_bg.wasm` holds the bare literal `GFlipControl` once (the pinned build: 0) and matches the recorded hash; (b) the page's real .rvt open path (`witness_rvt_open.js`, headless, swiftshader) on a public sample writes the same IFC entities as the patched native reader; (c) the architecture file (1.15 GB) cannot be read in the tab (wasm32 4 GB, LargeRVT §2), so its tab run is logged, not the proof. No public or sample file we hold carries a `GFlipControl` refusal (28 Autodesk samples + 13 team files up to 185 MB surveyed with the pinned `rvt-ifc`, 0), so a door-size check in the tab itself is not possible.
+  - **F3 (RED)** the unpatched pinned instrument must FAIL F1 (doors < 75 and `GFlipControl` refusals > 0).
+  - **F4** no regression: whole-IFC entity histogram and `BodySource` histogram identical patched vs pinned for the structure and plumbing files and the two public samples; on the architecture file the product count is unchanged and `saved_graphics_mesh` bodies rise.
+- **Memory:** every run on a file over 500 MB inside `systemd-run --user --scope -p MemoryMax=14G -p MemorySwapMax=0`; RvtIO never on the big file.
+
+#### §RVT-FLIP-SHIP RESULT (2026-12-21; W-RVT-FLIP-DOORS `verdict=PASS judged=F1,F3,F4_arch,F4_struct,F4_plumb,F4_sample0,F4_sample1,F2a,F2b`; log outside the repo, counts only)
+Shipped in both readers, branch `fix/rvt-gflipcontrol`. Instrument binaries made with `cargo build --offline --release` from `tools/rvt-vault` after `patch_rvt_rs.sh` (patched, `~/.cache/rvt_bridge/vault-target`) and from the unchanged `origin/main` source (control, `vault-target-pin`); the wasm by `build_wasm.sh`.
+| Claim | Measured | Verdict |
+|---|---|---|
+| F1 doors within 5 cm of Revit's IFC (architecture file, through the instrument's `/v1/convert`, 80 judged, by ElementId) | **76 / 80** (median difference 0.000 m, p90 0.000, max 0.747 m; triangles median 68, Revit's 76); `GFlipControl` refusals **0** (`rvt-ifc --diagnostics`, same tree) | PASS (need ≥ 75) |
+| F3 RED, the pinned instrument | **7 / 80** (median 1.238 m, p90 1.600); `GFlipControl` refusals **69** | RED as expected |
+| F4 architecture file | building elements **2,249 = 2,249**; products 2,034 = 2,034; `saved_graphics_mesh` bodies **1,514 → 1,583**; reader refusals 193 → 124; bounding-box bodies 117 → 84 | PASS |
+| F4 structure file (221,138 IFC entities), plumbing file (171,038), public samples (66,719; 1,605) | entity histogram and `BodySource` histogram **identical** patched vs pinned, all four | PASS |
+| F2a the tab's wasm | bare literal `GFlipControl` in the vendored `rvt_bg.wasm`: **1** (pinned wasm: **0**); sha256 equals `patches/rvt_bg.wasm.sha256` | PASS |
+| F2b the page's real open path (`witness_rvt_open.js`, headless, swiftshader) on a public sample | tab IFC entities **66,719 = 66,719** patched native | EQUAL |
+| F2c architecture file in the tab's reader (Node, same wasm) | traps `unreachable` (wasm32 ceiling, LargeRVT §2) | logged, not the proof |
+- **What F2 does NOT prove:** a door-size check inside the tab. No Autodesk sample (28 projects, 2023-2026) and no team file up to 185 MB carries a `GFlipControl` refusal (pinned `rvt-ifc` over all of them: 0), and the one file that does is 1.1 GB, over the tab's ceiling. The tab's proof is the patch literal in the shipped wasm + the same Rust source as F1 + parity with the patched native reader on a public sample.
+- **Sizes:** wasm 13,897,955 → 13,897,816 bytes (`rvt.js` identical). The wasm embeds its build path, so a rebuild in another checkout differs by a few bytes: the record is of the shipped file.
+- **Lock:** `tools/rvt-vault/Cargo.lock` loses only the git `source` line of `rvt` (the `[patch]` path replaces it); `cargo build --locked` passes only after `patch_rvt_rs.sh`.
+- **Not done (named):** the 5 saved-mesh refusals of the field-value budget (`--saved-mesh-graph-values`), curved surfaces, the Revit-IFC shape borrow for what stays (113 stand-ins at the lane's count; 84 bounding-box bodies by the diagnostics' own count). `modeller/sw.js` is not bumped: the Modeller opens a .rvt through `viewer/rvt_worker.js`, a path outside `modeller/sw.js`'s scope.
+
