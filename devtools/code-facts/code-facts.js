@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -40,11 +40,12 @@ const EXTRA = [
   ['scale', 'the SCALE numbers, HARVESTED from saved bake / witness logs (runs nothing): heap per million vertices, the largest model loaded, geometry released off screen; a table of each building found (heap peak, log, code stamp, STALE when older than 60 days). scale <name> --value prints one number, or NOT MEASURED and why', 'code-facts scale'],
   ['new', 'start something new from a row: new writer --file <f> --table <t> --function <fn> (a skeleton + its owner line in <app>/questions.json) · new field --file <f> --name <n> --holds <what> (A.<n> = null in the file\'s setup function; refused when the object holds it) · new witness --for <file> (the New-witness stub + its PROVES: line) · new question --name <n> --query \'new Query(…)…\' (your own queries.json). A dry run unless --write; never overwrites; prints the witness to run', 'code-facts new writer --file viewer/x.js --table tasks --function saveTask'],
   ['complete', 'what the editor would offer at a place: complete <file> <line> <col> (1-based): tables / columns inside SQL, the shared object\'s fields, § tags, a module\'s members, each from the Code Dictionary; nothing in a comment or a plain string (--json)', 'code-facts complete viewer/grid_drag.js 682 40'],
+  ['drill', 'something to practise on: ONE function of the Code Dictionary (2 to 8 touch rows, one a write) and five questions about it; the same --seed N gives the same function, no seed = today\'s (one a day); --app viewer|modeller|erp; then drill --answer prints the rows of @touches, @outline (counted) and @callers. Reads only', 'code-facts drill'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'dict']], ['Ship safely', ['impact', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -201,6 +202,31 @@ if (require.main === module) (async () => {
     printTable(out.map(r => ({ Name: r.name, Value: r.value == null ? 'NOT MEASURED' : r.value, 'Top rows': r.value == null ? r.why : r.rows.slice(0, 2).map(x => x.what).join(' · ').slice(0, 160) })), ['Name', 'Value', 'Top rows']);
     for (const r of out) process.stdout.write('§SUSTAIN name=' + r.name + ' value=' + (r.value == null ? 'NOT_MEASURED' : r.value) + ' rows=' + r.rows.length + (r.window ? ' window=' + r.window : '') + '\n');
     return;
+  }
+  if (verb === 'drill') {   // JASAD H4: devtools/code-facts/drill.js (ONE lib); the last pick is kept in ~/.cache/bim_code_facts/drill_last.json for --answer
+    const fs = require('fs'), os = require('os'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), DR = require(path.join(__dirname, 'drill.js'));
+    const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const last = path.join(os.homedir(), '.cache', 'bim_code_facts', 'drill_last.json');
+    if (!fs.existsSync(dfile)) { process.stderr.write('code-facts drill: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
+    const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile)), Q = Query.on(db);
+    try {
+      let p;
+      if (argv.includes('--answer') && opt('--seed') == null) { try { p = JSON.parse(fs.readFileSync(last, 'utf8')); } catch (e) { process.stderr.write('code-facts drill --answer: no drill set yet (' + last + '): run code-facts drill first, or give --seed N\n'); process.exitCode = 1; return; } }
+      else p = DR.pick({ Q, seed: opt('--seed'), app: opt('--app') });
+      if (p.why) { process.stderr.write('code-facts drill: ' + p.why + '\n'); process.exitCode = 1; return; }
+      if (!argv.includes('--answer')) {
+        fs.mkdirSync(path.dirname(last), { recursive: true }); fs.writeFileSync(last, JSON.stringify({ seed: p.seed, app: opt('--app') || null, file: p.file, fn: p.fn, line: p.line }) + '\n');
+        process.stdout.write('Today\'s function: ' + p.file + '  ' + p.fn + '  (line ' + p.line + ')\n\n' + DR.QUESTIONS.map((q, i) => '  ' + (i + 1) + '. ' + q).join('\n') +
+          '\n\nFind each answer with the tools, then check: code-facts drill --answer\n');
+        process.stdout.write('§DRILL seed=' + p.seed + ' app=' + (opt('--app') || 'all') + ' file=' + p.file + ' function=' + p.fn + ' line=' + p.line + ' candidates=' + p.candidates + '\n'); return;
+      }
+      const a = DR.answer({ Q, file: p.file, fn: p.fn, line: p.line });
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(Object.assign({ file: p.file, function: p.fn, line: p.line }, a), null, 1) + '\n'); return; }
+      process.stdout.write(p.file + '  ' + p.fn + '\n\n1-3. What it touches (@touches ' + p.file + ' ' + p.fn + '): tables W / R, fields W\n'); printTable(a.touches, ['Line', 'What', 'Name', 'Mode']);
+      process.stdout.write('\n4. Steps: ' + a.steps + '   (@outline ' + p.file + ' ' + p.fn + ')\n\n5. Who calls it (@callers ' + p.fn + ', the rows that land in this file):\n');
+      if (a.callers.length) printTable(a.callers, ['File', 'Line', 'FunctionName', 'How', 'Certainty']); else process.stdout.write('  no call the dictionary followed lands here (a handler, a value passed on, or a call it cannot follow)\n');
+      process.stdout.write('§DRILL_ANSWER seed=' + p.seed + ' file=' + p.file + ' function=' + p.fn + ' touches=' + a.touches.length + ' steps=' + a.steps + ' callers=' + a.callers.length + '\n');
+    } finally { db.close(); } return;
   }
   if (verb === 'complete') {   // JASAD I1: devtools/code-facts/complete.js (ONE lib with the add-on's completion provider)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), CP = require(path.join(__dirname, 'complete.js'));
