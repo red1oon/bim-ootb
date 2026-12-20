@@ -56,7 +56,7 @@ const qf = path.join(tmp, 'queries.json');
   // field: the index lists it with that file as its write site; an existing name is refused with its owner
   const f = NW.make({ root: tree, kind: 'field', file: 'viewer/zz_mod.js', name: 'zzNew', holds: 'the planted value', write: true });
   const md = surface(), row = md.split('\n').find(l => /`APP\.zzNew`/.test(l) && /zz_mod\.js:\d+/.test(l)), indexHas = !f.refused && !!row;
-  say(`  ${indexHas ? 'PASS' : 'FAIL'} new field --write: gen_app_surface lists A.zzNew with viewer/zz_mod.js as its write site: ${row ? row.trim().slice(0, 120) : 'no row'} · ${f.refused || f.line}`);
+  say(`  ${indexHas ? 'PASS' : 'FAIL'} new field --write: gen_app_surface lists the planted field zzNew with viewer/zz_mod.js as its write site: ${row ? row.trim().slice(0, 120) : 'no row'} · ${f.refused || f.line}`);
   const f2 = NW.make({ root: tree, kind: 'field', file: 'viewer/zz_mod.js', name: 'zzOld', holds: 'x' }), fRef = !!f2.refused && /owner is viewer\/zz_mod\.js:\d+/.test(f2.refused);
   say(`  ${fRef ? 'PASS' : 'FAIL'} new field on a name the object holds refuses and names its owner: ${f2.refused}`);
   rows.push({ kind: 'field', wrote: f.wrote.length, ok: indexHas && fRef });
