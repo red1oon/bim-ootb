@@ -7,7 +7,7 @@
 //   run through the generic process engine) -> the stored hand-over -> the page's own loader path (ForeignSchedule.adoptIntoDb + PlanView.build).
 //   P0 the population is real (the plan has purchases), else INCONCLUSIVE.   P1 the dictionary rows: process + Plant parameter + menu leaf + a Home gadget the Home selects as kind "process".
 //   P2 the process stores schedule + rates + template under erp_plan:<id> and opens viewer/boq_charts.html?plan=<id>.   P3 what the page builds = what the ERP holds (count, cost total, links).
-//   P4 a plant with no plan is refused in plain words, nothing stored, nothing opened.
+//   P4 a plant with no plan is refused in plain words, nothing stored, nothing opened.   P5 the tab is opened before the plan is stored; a blocked tab is said, with the address.
 // Breaks (MUST exit 1): P4D_BREAK=nostore (the hand-over is withheld: the page finds no plan) · P4D_BREAK=off (the Manufacturing bundle not started: nothing planned).
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -72,8 +72,9 @@ function FIXTURE(db, TODAY) {   // labelled fixture = the GWR request's fixtureS
   check('P1 dictionary: process + Plant parameter + menu leaf + Home gadget of kind process', !!proc && proc.classname === BD.PLAN_CLASS && para.length === 1 && para[0].c === 'S_Resource_ID' && para[0].m === 'Y' && !!menu && menu.a === 'P' && !!gad && mine.length === 1 && mine[0].kind === 'process',
     { process: proc && proc.name, para, menu, gadget: gad, homeSelects: mine.map((g) => [g.id, g.kind, g.name]) });
   // the browser things the process touches, as plain stand-ins: a key/value store, the page address, the opener
-  const store = new Map(), opened = []; globalThis.localStorage = { setItem: (a, b) => { if (BREAK !== 'nostore') store.set(a, b); }, getItem: (a) => (store.has(a) ? store.get(a) : null) };
-  globalThis.location = { href: 'http://localhost/erp/idempiere.html' }; globalThis.open = (u) => { opened.push(u); };
+  const store = new Map(), opened = []; const events = []; let blockTab = false;
+  globalThis.localStorage = { setItem: (a, b) => { events.push('store'); if (BREAK !== 'nostore') store.set(a, b); }, getItem: (a) => (store.has(a) ? store.get(a) : null), removeItem: (a) => { store.delete(a); } };
+  globalThis.location = { href: 'http://localhost/erp/idempiere.html' }; globalThis.open = (u) => { events.push('open'); if (blockTab) return null; opened.push(u); return {}; };
   const r2 = run(PID, { S_Resource_ID: 50000 });
   const key = [...store.keys()][0] || null, pay = key ? JSON.parse(store.get(key)) : null, id = pay ? pay.schedule.schedules[0].id : 'ERP_PLAN_Fertilizer Plant';
   check('P2 the process stores schedule + rates + template and opens the 4D/5D page on it', r2.ok && (BREAK === 'nostore' || (!!pay && key === 'erp_plan:' + id && !!pay.rates && !!pay.template && pay.schedule._meta.leafCount > 0)) && opened.length === 1 && opened[0] === 'http://localhost/viewer/boq_charts.html?plan=' + encodeURIComponent(id),
@@ -87,8 +88,13 @@ function FIXTURE(db, TODAY) {   // labelled fixture = the GWR request's fixtureS
   const buyCost = model ? Math.round(model.tasks.filter((t) => t.source === 'purchase').reduce((a, t) => a + (t.cost || 0), 0) * 100) / 100 : null;
   check('P3 the page builds the same plan: tasks = the ERP documents, purchase cost = the requisition lines, curve sums to the total', !!model && model.taskCount === docs && buyCost === erpCost && model.curve.length > 0 && Math.abs(model.curve[model.curve.length - 1].cum - model.total) < 0.02 && model.linkCount === pay.schedule._meta.links,
     model ? { tasks: [model.taskCount, docs], purchaseCost: [buyCost, erpCost], total: model.total, curveEnd: model.curve[model.curve.length - 1].cum, links: model.linkCount, span: [model.start, model.finish] } : { model: null, found: !!hit });
+  // P5 (THE ISSUE: measured while recording - the plan of a 368-task job took longer to work out than a browser lets a click open a tab, and the page never opened, silently):
+  //   the tab is asked for BEFORE the plan is stored, and a browser that refuses it is told to the user in the result, with the address.
+  blockTab = true; const nOpen = opened.length, r5 = run(PID, { S_Resource_ID: 50000 }); blockTab = false;
+  check('P5 the tab is opened before the plan is stored; a blocked tab is said in plain words with the address', events.indexOf('open') >= 0 && events.indexOf('open') < events.indexOf('store') && r5.ok && opened.length === nOpen && /did not let the 4D\/5D page open/.test(String(r5.summary)) && String(r5.summary).indexOf('viewer/boq_charts.html?plan=') > 0 && store.has(key),
+    { order: events.slice(0, 2), blockedSummary: String(r5.summary).slice(0, 150) });
   const before = store.size, r3 = run(PID, { S_Resource_ID: 50005 });   // another plant (Furniture Plant): no works order, no planned purchase
-  check('P4 a resource with no plan is refused in plain words; nothing stored, nothing opened', !r3.ok && /no works order and no planned purchase/.test(String(r3.summary)) && store.size === before && opened.length === 1, { summary: r3.summary });
+  check('P4 a resource with no plan is refused in plain words; nothing stored, nothing opened', !r3.ok && /no works order and no planned purchase/.test(String(r3.summary)) && store.size === before && opened.length === 1, { summary: r3.summary });   // 1 = P2's tab only: P5's was blocked, P4 opens none
   const verdict = judged === 0 ? 'INCONCLUSIVE' : (fails ? 'FAIL' : 'PASS');
   _log('§P4D-VERDICT ' + verdict + ' judged=' + judged + ' fails=' + fails + ' break=' + (BREAK || 'none'));
   process.exit(verdict === 'PASS' ? 0 : 1);

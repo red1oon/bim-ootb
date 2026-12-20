@@ -124,3 +124,8 @@ THE ISSUE: upstream dates a planned order start = finish = its due day and plans
 - **Kernel:** the Libero bundle stages the missing parameter (AD_Process_Para 9532701 `DeleteMRP`, Yes-No, mandatory, default Y, first on the panel). The class is unchanged. A run on the panel's defaults = the first plan again.
 - **Witness:** W-LIBERO-MRP-PLAN claim `LG27`; break `LMRP_BREAK=nodefault` (the default withheld, i.e. legacy's menu run) leaves the plan doubled and FAILS.
 
+### PLAN-VIEW, part 2 — the tab opens first (found 2026-12-20 on the film take)
+- **Measured:** on the recorded take (screen capture running, 368 tasks) the plan took longer to work out than a browser keeps a click "live"; `window.open` afterwards was blocked and the page never opened, with no word to the user. The dry run, on an idle machine, had opened it.
+- **Now:** the process checks cheaply that the plant has something to show, opens the tab at once, then works the plan out and stores it; the page waits for the plan up to a minute ("Waiting for the plan from the ERP…", `§PLAN_VIEW_WAIT`). A browser that still refuses the tab is told to the user in the process result, with the address. A stale plan under the same key is removed before the tab opens.
+- **Witness:** W-PLAN-4D5D `P5` (open before store; a blocked tab is said with the address).
+

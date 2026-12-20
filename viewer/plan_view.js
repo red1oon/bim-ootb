@@ -173,7 +173,12 @@
   }
   function boot(id, SQL, els) {
     els = els || {}; var info = els.info || document.getElementById('info'), root = els.root || document.getElementById('charts');
-    return needWriter().then(function () { return load(id); }).then(function (hit) {
+    // the ERP opens this page FIRST (inside the click, so the browser lets the tab open) and stores the plan a moment later: wait for it, saying so, before giving up
+    var WAIT_MS = (els.waitMs != null ? els.waitMs : 60000), t0 = Date.now(), tries = 0;
+    function waitLoad() { tries++; return load(id).then(function (hit) { if ((hit && hit.payload && hit.payload.schedule) || Date.now() - t0 >= WAIT_MS) return hit;
+      if (info) info.textContent = 'Waiting for the plan from the ERP\u2026'; return new Promise(function (r) { setTimeout(r, 500); }).then(waitLoad); }); }
+    return needWriter().then(waitLoad).then(function (hit) {
+      log('§PLAN_VIEW_WAIT id=' + id + ' tries=' + tries + ' ms=' + (Date.now() - t0) + ' found=' + !!(hit && hit.payload && hit.payload.schedule));
       if (!hit || !hit.payload || !hit.payload.schedule) { log('§PLAN_VIEW none reason=plan_not_found id=' + id); if (info) info.textContent = 'This plan is not on this device. Open it again from the ERP (Master Schedule 4D/5D).'; return null; }
       var db = new SQL.Database(); global.ForeignSchedule.adoptIntoDb(db, hit.payload.schedule);
       var model = build(db); if (!model) { if (info) info.textContent = 'The plan holds no dated task.'; return null; }
