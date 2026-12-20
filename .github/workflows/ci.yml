@@ -1,5 +1,9 @@
 name: CI
-on: push
+on:
+  push:
+  # The scheduled Main watch starts this on main when the head has no run of it (a merge by the CI bot, i.e. by GITHUB_TOKEN, starts none):
+  # scripts/ci/main_heal.sh, bim-ootb #4222. A dispatch at main behaves as a push to main: every `if:` / ref use below is "ref == main".
+  workflow_dispatch:
 
 permissions:
   contents: write
