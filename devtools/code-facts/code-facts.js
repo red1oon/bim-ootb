@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -42,11 +42,12 @@ const EXTRA = [
   ['complete', 'what the editor would offer at a place: complete <file> <line> <col> (1-based): tables / columns inside SQL, the shared object\'s fields, § tags, a module\'s members, each from the Code Dictionary; nothing in a comment or a plain string (--json)', 'code-facts complete viewer/grid_drag.js 682 40'],
   ['advise', 'what CI would say about one file, before the push: advise <file>: undeclared-writer (a table written by a file not on its line in <app>/questions.json: CI fails it; --fix adds the file to that line), unknown-table / unknown-column (SQLite on the reference databases), run-time-sql (a table name built from literals: write it in the SQL), new-field (the first write anywhere of a field: declare its owner), untied (a use of the shared object the index cannot tie). Rows Line | Col | Rule | Severity | Message | Fix; --rules all (or a,b) turns on the rules that are off by default; --json', 'code-facts advise viewer/grid_drag.js'],
   ['drill', 'something to practise on: ONE function of the Code Dictionary (2 to 8 touch rows, one a write) and five questions about it; the same --seed N gives the same function, no seed = today\'s (one a day); --app viewer|modeller|erp; then drill --answer prints the rows of @touches, @outline (counted) and @callers. Reads only', 'code-facts drill'],
+  ['pattern', 'how this app already reads or writes a table, to copy: pattern <table> --mode R|W [--file <file> | --app <app>]: the statements of the app on that table grouped by their shape (literals and parameters as ?), most used first, with the handle your file uses most and the example each shape was copied from; --insert <rank> prints the text to insert (a comment naming the example, then the statement); a table the app never reads / writes: "no example in this app", nothing invented (--json)', 'code-facts pattern tasks --mode W --file viewer/schedule_author.js'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'advise', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -259,6 +260,23 @@ if (require.main === module) (async () => {
       if (r.rows.length) printTable(r.rows, AD.COLS); else process.stdout.write('nothing to say: ' + r.why + '\n');
       const off = AD.RULES.filter(x => !rules.includes(x.name)).map(x => x.name); if (off.length) process.stdout.write('off: ' + off.join(', ') + ' (--rules all turns them on)\n');
       process.stdout.write(AD.line(file, r.stats) + '\n');
+    } finally { db.close(); } return;
+  }
+  if (verb === 'pattern') {   // JASAD I3: devtools/code-facts/pattern.js (ONE lib with the add-on's Code Facts: Insert a read / write of a table…)
+    const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), PT = require(path.join(__dirname, 'pattern.js'));
+    const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, table = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], mode = String(opt('--mode') || '').toUpperCase();
+    if (!table || !/^[RW]$/.test(mode)) { process.stderr.write('code-facts pattern needs <table> --mode R|W\n' + help('pattern')); process.exitCode = 1; return; }
+    const dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    if (!fs.existsSync(dfile)) { process.stderr.write('code-facts pattern: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
+    const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile)), t0 = Date.now();
+    try {
+      const r = PT.pattern({ app: opt('--app'), file: opt('--file'), table, mode, Q: Query.on(db) });
+      if (opt('--insert') != null) { const row = r.rows.find(x => x.Rank === +opt('--insert')); if (!row) { process.stderr.write('code-facts pattern: ' + (r.why || 'no shape ranked ' + opt('--insert') + ' (there are ' + r.rows.length + ')') + '\n'); process.exitCode = 1; return; }
+        process.stdout.write(PT.insertText(row, Object.assign({ shapes: r.rows.length }, r))); return; }
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n'); return; }
+      if (r.rows.length) { printTable(r.rows, PT.COLS); if (r.note) process.stdout.write('note: ' + r.note + '\n'); process.stdout.write('handle from: ' + r.handleFrom + ' · insert one: code-facts pattern ' + table + ' --mode ' + mode + (opt('--file') ? ' --file ' + opt('--file') : ' --app ' + r.app) + ' --insert <Rank>\n'); }
+      else process.stdout.write(r.why + '\n');
+      process.stdout.write(PT.line(r, Date.now() - t0) + '\n');
     } finally { db.close(); } return;
   }
   if (verb === 'new') {   // JASAD E1: devtools/code-facts/new.js (ONE lib with the add-on's Code Facts: New …)

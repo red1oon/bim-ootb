@@ -179,4 +179,4 @@ function fix(o) {
   return { file: app + '/questions.json', abs: q.file, text, lines: done.map(d => d.line), added: done.filter(d => d.added).length, wrote: !!o.write };
 }
 const line = (file, st) => `§ADVISE file=${file} rows=${st.rows || 0} warning=${st.warning || 0} information=${st.information || 0} hint=${st.hint || 0} rules_on=${st.rules_on || 0} ms=${st.ms || 0}`;
-module.exports = { advise, rulesOf, knownTables, fileFacts, fix, RULES, rulesOn, nearest, literalPieces, line, COLS: ['Line', 'Col', 'Rule', 'Severity', 'Message', 'Fix'] };
+module.exports = { advise, rulesOf, knownTables, otherDdl, fileFacts, fix, RULES, rulesOn, nearest, literalPieces, line, COLS: ['Line', 'Col', 'Rule', 'Severity', 'Message', 'Fix'] };

@@ -718,6 +718,27 @@ function activate(context) {
       return acts;
     }
   }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }));
+  // JASAD I3: Code Facts: Insert a read / write of a table… (the terminal's `code-facts pattern`, the SAME lib devtools/code-facts/pattern.js): pick the table,
+  //   Read or Write, a ranked shape; it inserts TEXT at the cursor (a comment naming the example, the statement on the handle with ? parameters). It
+  //   never writes a file. insertPattern(table?, mode?, rank?) -> { ok, rows, text }
+  async function insertPattern(table, mode, rank) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const PT = require(path.join(st.root, 'devtools', 'code-facts', 'pattern.js')), ed = vscode.window.activeTextEditor;
+    const file = ed && ed.document && ed.document.uri && ed.document.uri.fsPath ? path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/') : '';
+    if (!/^(?:viewer|modeller|erp)\//.test(file)) { vscode.window.showWarningMessage('Code Facts: open a file of viewer / modeller / erp first (the pattern is copied from that app)'); return { ok: false, why: 'not an app file' }; }
+    if (!table) { const app = file.split('/')[0], ts = new st.Query('CF_Table', 'Apps LIKE ? AND Kind NOT IN (?, ?)').setParameters('%' + app + '%', 'run-time name', 'none').setSelectColumns('Name', 'Readers', 'Writers').setOrderBy('Readers + Writers DESC, Name').list();
+      const p = await vscode.window.showQuickPick(ts.map(t => ({ label: t.Name, description: t.Writers + ' writers, ' + t.Readers + ' readers' })), { title: 'Code Facts: insert a read / write of a table', placeHolder: 'the tables of ' + app }); if (!p) return { ok: false, why: 'cancelled' }; table = p.label; }
+    if (!mode) { const p = await vscode.window.showQuickPick([{ label: 'Read', m: 'R' }, { label: 'Write', m: 'W' }], { title: 'Code Facts: ' + table }); if (!p) return { ok: false, why: 'cancelled' }; mode = p.m; }
+    const r = PT.pattern({ file, table, mode, Q: st.Query });
+    if (!r.rows.length) { vscode.window.showInformationMessage('Code Facts: ' + r.why); return { ok: true, rows: [], why: r.why }; }
+    let row = rank != null ? r.rows.find(x => x.Rank === rank) : null;
+    if (!row) { const p = await vscode.window.showQuickPick(r.rows.map(x => ({ label: x.Rank + '. ' + x.SqlText, description: 'used ' + x.Uses + ' · ' + (x.Handle || 'no handle') + ' · ' + x.ExampleFile + ':' + x.ExampleLine, x })), { title: 'Code Facts: how ' + r.app + ' ' + (mode === 'W' ? 'writes ' : 'reads ') + table + ' (most used first)', matchOnDescription: true }); if (!p) return { ok: false, why: 'cancelled' }; row = p.x; }
+    const at = ed.selection.active, indent = (/^\s*/.exec(ed.document.lineAt(at.line).text) || [''])[0], text = PT.insertText(row, Object.assign({ shapes: r.rows.length, indent }, r));
+    await ed.edit(b => b.insert(at, text));
+    out.appendLine('§CODEFACTS_PATTERN ' + PT.line(r) + ' inserted=rank ' + row.Rank + (mode === 'W' ? ' (a write: Code Facts shows undeclared-writer on save until the file is on its table\'s line)' : ''));
+    return { ok: true, rows: r.rows, text };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.insertPattern', insertPattern));
   // rows that name a file and a line become a pick list (Enter opens the place); anything else is printed in the Code Facts output
   async function dictShow(title, rows, value) {
     if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
@@ -864,7 +885,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    completeAt, adviseNow, adviseFix, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

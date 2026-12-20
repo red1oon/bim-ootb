@@ -104,6 +104,10 @@
         "title": "Code Facts: Put this file on its table's line in questions.json"
       },
       {
+        "command": "codeFacts.insertPattern",
+        "title": "Code Facts: Insert a read / write of a table… (copied from how this app already does it)"
+      },
+      {
         "command": "codeFacts.dictBuild",
         "title": "Code Facts: Build the Code Dictionary (about half a minute)"
       }
