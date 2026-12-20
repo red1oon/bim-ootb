@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 //
-// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slice S1 (decisions P-1 to P-7). Witness: tests/witness_codefacts_panel.js (W-CODEFACTS-PANEL).
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slices S1 + S2 (decisions P-1 to P-7). Witness: tests/witness_codefacts_panel.js (W-CODEFACTS-PANEL).
 // ISSUE: the dictionary answers in rows; a developer new to the code cannot SEE what a function concerns.
 // WHAT:  for the function that holds a line: its `@touches` rows (the SAME saved question the terminal asks), its outline, and which shapes of a light model those rows light
 //        (one element of each class of the Duplex sample; what a table means is devtools/code-facts/light_model.json). It shows what the code WOULD touch: nothing is run.
+//        S2: an ERP table lights the DOCUMENT of the trade cycle its window belongs to. Table → window is the dictionary's (erp_model.gen.json: the Zoom window of AD_Table,
+//        else the tabs that hold it); window → document is the hand-kept list (light_model.json "erp"). A window in no document = another module: listed, not drawn.
 //        build() returns ONE plain object; the webview only draws it. No network, no 3D, named by no page / sw.js. Read the witness log after every run.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -12,7 +14,22 @@ const codeDict = require('./code_dict');
 function load(root) {
   const dir = path.join(root, 'devtools', 'code-facts'), read = n => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'));
   const gen = read('light_model.gen.json'), hand = read('light_model.json');
-  return { source: gen.source, elements: gen.elements, classes: gen.classes, effects: hand.effects, tables: hand.tables };
+  const eg = read('erp_model.gen.json'), eh = hand.erp, groupOf = new Map();
+  for (const g of eh.documents) for (const w of g.windows) groupOf.set(w, 'doc:' + g.id);
+  for (const g of eh.beside) for (const w of g.windows) groupOf.set(w, 'beside:' + g.id);
+  const ids = new Map(eh.documents.map(g => [g.id, 'doc:' + g.id]).concat(eh.beside.map(g => [g.id, 'beside:' + g.id])));
+  return { source: gen.source, elements: gen.elements, classes: gen.classes, effects: hand.effects, tables: hand.tables,
+    erp: { source: eg.source, windows: eg.windows, documents: eh.documents, beside: eh.beside, zoom: eg.zoom, byTab: eg.byTab, placed: eh.tables, groupOf, ids } };
+}
+/**
+ * Where one ERP table stands on the trade cycle: its windows from the dictionary, each window's document from the hand list.
+ * @returns {{shapes:{shape:string, windows:string[]}[], why:string}} no shape = not on the picture, `why` says the reason
+ */
+function placeErp(E, table) {
+  const wins = E.zoom[table] || E.byTab[table];
+  if (!wins) { const id = E.placed[table] && E.ids.get(E.placed[table]); return id ? { shapes: [{ shape: id, windows: [] }], why: '' } : { shapes: [], why: 'an ERP table on no window of the dictionary' }; }
+  const by = new Map(); for (const w of wins) { const g = E.groupOf.get(w); if (g) by.set(g, (by.get(g) || []).concat(w)); }
+  return by.size ? { shapes: [...by].map(([shape, windows]) => ({ shape, windows })), why: '' } : { shapes: [], why: 'an ERP table of another module (window ' + wins.slice(0, 3).join(', ') + (wins.length > 3 ? ' …' : '') + '): not on the trade cycle' };
 }
 const label = r => (r.What === 'tag' ? 'P ' + r.Name : r.What === 'module' ? r.Mode + ' ' + r.Name : r.Mode + ' ' + r.What + ' ' + r.Name);
 /**
@@ -28,9 +45,14 @@ function build(st, model, file, line) {
   const erp = new Set(new st.Query('CF_Table', 'Source=?').setParameters('db:ad_seed.db').setSelectColumns('Name').list().map(t => t.Name));
   for (const r of rows) {
     if (r.What !== 'table') { notOnPicture.push({ row: r, why: r.What === 'field' ? 'a field of the shared object: not drawn in this slice' : r.What === 'tag' ? 'a § line it prints' : 'a call into another module' }); continue; }
-    const e = model.tables[r.Name];
-    if (!e) { notOnPicture.push({ row: r, why: erp.has(r.Name) ? 'an ERP table: it belongs on the ERP picture (slice S2)' : 'no line for this table in devtools/code-facts/light_model.json' }); continue; }
-    const mode = r.Mode === 'R' ? 'reads' : 'writes', shapes = e.on === 'elements' ? model.classes.map(c => c.ifc_class) : Array.isArray(e.on) ? e.on : ['chip:' + e.on];
+    const e = model.tables[r.Name], mode = r.Mode === 'R' ? 'reads' : 'writes';
+    if (!e && erp.has(r.Name)) {
+      const at = placeErp(model.erp, r.Name); if (!at.shapes.length) { notOnPicture.push({ row: r, why: at.why }); continue; }
+      for (const a of at.shapes) { const eff = a.windows.join(' + ') || r.Name, k = a.shape + '|' + eff + '|' + mode; if (!seen.has(k)) { seen.set(k, { shape: a.shape, effect: eff, mode, windows: a.windows, because: [] }); lit.push(seen.get(k)); } seen.get(k).because.push({ Line: r.Line, Name: r.Name, Mode: r.Mode }); }
+      continue;
+    }
+    if (!e) { notOnPicture.push({ row: r, why: 'no line for this table in devtools/code-facts/light_model.json' }); continue; }
+    const shapes = e.on === 'elements' ? model.classes.map(c => c.ifc_class) : Array.isArray(e.on) ? e.on : ['chip:' + e.on];
     for (const s of shapes) { const k = s + '|' + e.effect + '|' + mode; if (!seen.has(k)) { seen.set(k, { shape: s, effect: e.effect, mode, because: [] }); lit.push(seen.get(k)); } seen.get(k).because.push({ Line: r.Line, Name: r.Name, Mode: r.Mode }); }
   }
   const empty = rows.length === 0;
@@ -40,14 +62,14 @@ function build(st, model, file, line) {
 /**
  * The panel's markup for one object, as strings (no DOM): the page puts each string into its place, the witness counts what is in them. ONE implementation:
  * the page carries this very function's text. It must stay self-contained (no outer name but its two arguments).
- * @returns {{head:string, msg:string, rows:string, chips:string, shapes:string, off:string, steps:string}}
+ * @returns {{head:string, msg:string, rows:string, chips:string, shapes:string, docs:string, echips:string, off:string, steps:string}}
  */
 function render(o, M) {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var rows = o.rows || [], lit = o.lit || [];
   var tile = function (id, title, sub) {
     var mine = lit.filter(function (l) { return l.shape === id; }), modes = mine.map(function (l) { return l.mode; }).filter(function (m, i, a) { return a.indexOf(m) === i; });
-    var tip = mine.map(function (l) { return l.mode + ' ' + l.effect + ' (' + (M.effects[l.effect] || '') + ') because of ' + l.because.map(function (b) { return b.Name + ' line ' + b.Line; }).join(', '); }).join('\n');
+    var tip = mine.map(function (l) { return l.mode + ' ' + l.effect + (M.effects[l.effect] ? ' (' + M.effects[l.effect] + ')' : '') + ' because of ' + l.because.map(function (b) { return b.Name + ' line ' + b.Line; }).join(', '); }).join('\n');
     return '<div class="shape' + (mine.length ? ' lit ' + modes.join(' ') : '') + '" data-shape="' + esc(id) + '" title="' + esc(tip) + '"><b>' + esc(title) + '</b><span class="muted">' + esc(sub) + '</span><div class="eff">' +
       mine.map(function (l) { return esc(l.mode + ': ' + l.effect); }).join('<br>') + '</div></div>';
   };
@@ -57,6 +79,8 @@ function render(o, M) {
     msg: esc(o.message || ''),
     rows: rows.length ? '<tr><th>Line</th><th>What</th><th>Name</th><th>Mode</th></tr>' + rows.map(function (r, i) { return '<tr class="row" data-i="' + i + '" data-line="' + r.Line + '"><td>' + r.Line + '</td><td>' + esc(r.What) + '</td><td>' + esc(r.Name) + '</td><td>' + esc(r.Mode) + '</td></tr>'; }).join('') : '',
     chips: chips.map(function (c) { return tile(c, c.slice(5), 'beside the building'); }).join(''),
+    docs: M.erp.documents.map(function (d) { return tile('doc:' + d.id, d.title, d.windows.length + (d.windows.length === 1 ? ' window' : ' windows')); }).join('<span class="arrow">\u2192</span>'),
+    echips: M.erp.beside.filter(function (b) { return lit.some(function (l) { return l.shape === 'beside:' + b.id; }); }).map(function (b) { return tile('beside:' + b.id, b.title, 'beside the cycle'); }).join(''),
     shapes: M.classes.map(function (c) { return tile(c.ifc_class, c.ifc_class.replace(/^Ifc/, ''), c.discipline + ' · ' + c.count + ' in the sample'); }).join(''),
     off: (o.notOnPicture || []).map(function (n) { return '<tr class="row off" data-line="' + n.row.Line + '"><td>' + n.row.Line + '</td><td>' + esc(n.row.What) + '</td><td>' + esc(n.row.Name) + '</td><td class="muted">' + esc(n.why) + '</td></tr>'; }).join(''),
     steps: (o.steps || []).map(function (s) { return '<div class="step row" data-line="' + s.Line + '">' + ('     ' + s.Line).slice(-5) + '  ' + esc(s.Step) + (s.Touches ? '   <span class="muted">' + esc(s.Touches) + '</span>' : '') + '</div>'; }).join('')
@@ -64,13 +88,14 @@ function render(o, M) {
 }
 /** The page's own script (also what the witness parses): the render function above, and the glue that puts its strings in place and reports clicks. */
 function pageScript(model) {
-  const data = JSON.stringify({ classes: model.classes, effects: model.effects, source: model.source, elements: model.elements }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ classes: model.classes, effects: model.effects, source: model.source, elements: model.elements, erp: { documents: model.erp.documents, beside: model.erp.beside.map(b => ({ id: b.id, title: b.title })), windows: model.erp.windows } }).replace(/</g, '\\u003c');
   return `const M=${data}, vs=acquireVsCodeApi(), $=i=>document.getElementById(i);
 const render=${render.toString()};
+$('esrc').textContent='(the documents of the trade cycle; a table stands on the window the dictionary gives it, of '+M.erp.windows+' windows; nothing is run)';
 $('src').textContent='(one of each class of '+M.source.replace(/^.*\\//,'')+', '+M.elements+' elements; nothing is run)';
 function draw(o){
   const r=render(o,M), rows=o.rows||[], lit=o.lit||[];
-  $('head').innerHTML=r.head; $('msg').innerHTML=r.msg; $('rows').innerHTML=r.rows; $('chips').innerHTML=r.chips; $('shapes').innerHTML=r.shapes; $('off').innerHTML=r.off; $('steps').innerHTML=r.steps;
+  $('head').innerHTML=r.head; $('msg').innerHTML=r.msg; $('rows').innerHTML=r.rows; $('chips').innerHTML=r.chips; $('shapes').innerHTML=r.shapes; $('docs').innerHTML=r.docs; $('echips').innerHTML=r.echips; $('off').innerHTML=r.off; $('steps').innerHTML=r.steps;
   document.querySelectorAll('[data-line]').forEach(el=>el.addEventListener('click',()=>{ vs.postMessage({open:{file:o.file,line:+el.dataset.line}});
     document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); document.querySelectorAll('.focus').forEach(x=>x.classList.remove('focus'));
     const row=el.dataset.i!=null?rows[+el.dataset.i]:null; if(row) lit.filter(l=>l.because.some(b=>b.Line===row.Line&&b.Name===row.Name)).forEach(l=>{const t=document.querySelector('[data-shape="'+l.shape+'"]'); if(t)t.classList.add('focus');}); }));
@@ -89,7 +114,7 @@ h3{margin:10px 0 4px;font-size:12px} .muted{opacity:.7} table{border-collapse:co
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0} .shape{border:1px solid rgba(128,128,128,.5);border-radius:4px;padding:4px 6px;min-width:118px;opacity:.45}
 .shape b{display:block} .shape.lit{opacity:1;border-width:2px} .shape.reads{border-color:#4a9be8;background:rgba(74,155,232,.14)} .shape.writes{border-color:#e0843a;background:rgba(224,132,58,.18)}
 .shape.focus{outline:2px solid var(--vscode-focusBorder,#fff)} .eff{font-size:11px} .step{font-family:var(--vscode-editor-font-family,monospace);white-space:pre}
-.legend span{margin-right:12px} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.arrow{align-self:center;opacity:.6} .legend span{margin-right:12px} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
 </style></head><body>
 <div id="head" class="muted">Put the cursor inside a function.</div>
 <div id="msg"></div>
@@ -97,10 +122,12 @@ h3{margin:10px 0 4px;font-size:12px} .muted{opacity:.7} table{border-collapse:co
 <h3>On the building <span class="muted" id="src"></span></h3>
 <div class="legend muted"><span><i class="sw" style="background:#e0843a"></i>writes</span><span><i class="sw" style="background:#4a9be8"></i>reads</span></div>
 <div id="chips" class="grid"></div><div id="shapes" class="grid"></div>
+<h3>On the trade cycle <span class="muted" id="esrc"></span></h3>
+<div id="docs" class="grid"></div><div id="echips" class="grid"></div>
 <h3>Not on the picture</h3><table id="off"></table>
 <h3>Its steps</h3><div id="steps"></div>
 <script nonce="${nonce}">
 ${pageScript(model)}
 </script></body></html>`;
 }
-module.exports = { load, build, render, pageScript, html, label };
+module.exports = { load, build, render, pageScript, html, label, placeErp };
