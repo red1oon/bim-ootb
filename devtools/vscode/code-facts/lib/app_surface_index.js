@@ -94,15 +94,19 @@ function loadSurface(root, indexFile) {
 /**
  * The APP field under the cursor, or null. The word must be the property of a member expression whose object is
  * `APP` (also `window.APP`), or `A` / `app` in a document that binds that name (R5/R6).
+ * `tied(field)` (optional, G13): true when the generator's own site list names this line for the field. The generator judges
+ * the name per declaration by the parse (its R13), so it ties files the text gate here cannot (`var A = _A();` in each
+ * function). It only ever ADDS: when it does not say yes, the text gate decides as before.
  * @returns {{field: string, start: number, end: number, spelling: string} | null}
  */
-function fieldAt(lineText, character, docText) {
+function fieldAt(lineText, character, docText, tied) {
   const re = /(?<![\w$.])(?:window\.)?(APP|A|app)\s*\.\s*([A-Za-z_$][\w$]*)/g;
   let m;
   while ((m = re.exec(lineText))) {
     const end = m.index + m[0].length;
     const start = end - m[2].length;
     if (character < start || character > end) continue;
+    if (m[1] !== 'APP' && tied && tied(m[2]) === true) return { field: m[2], start, end, spelling: m[1] };
     if (m[1] === 'A' && !BINDS_A.test(docText || '')) return null;
     if (m[1] === 'app' && !BINDS_app.test(docText || '')) return null;
     return { field: m[2], start, end, spelling: m[1] };

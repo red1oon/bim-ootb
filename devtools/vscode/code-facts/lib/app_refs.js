@@ -53,4 +53,12 @@ function references(root, sites, field) {
   return { known: true, writes, reads, dropped };
 }
 
-module.exports = { SITES_NAME, loadSites, references };
+/** Is this file:line one of the generator's sites of the field? → its certainty ('EXACT' | 'PROBABLE' | 'TEXT'; true for a v1 file), or null. */
+function siteAt(sites, rel, line, field) {
+  const f = sites && Object.prototype.hasOwnProperty.call(sites.fields, field) ? sites.fields[field] : null;
+  if (!f) return null;
+  const w = f.w.find(x => x[0] === rel && x[1] === line); if (w) return w[3] || true;
+  const r = f.r.find(x => x[0] === rel && x[1] === line); return r ? r[2] || true : null;
+}
+
+module.exports = { SITES_NAME, loadSites, references, siteAt };
