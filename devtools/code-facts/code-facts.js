@@ -32,7 +32,7 @@ const VERBS = [
 const EXTRA = [
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
-  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
+  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract)', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
@@ -59,9 +59,11 @@ async function askQuery(expr) {
   const fs = require('fs'), P = require(path.join(S.ROOT, 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js'));
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   if (!expr) { process.stderr.write('code-facts q needs a Query expression\n' + help('q')); return 1; }
-  const own = !opt('--db'), file = own ? P.cache('bim_code_facts', 'code_facts.db') : path.resolve(opt('--db'));
+  // F2: --db starter = an in-memory database built from devtools/code-facts/starter/duplex_meta.sql (the Duplex sample's elements_meta), for a checkout with no building DB
+  const starter = opt('--db') === 'starter';
+  const own = !opt('--db'), file = own ? P.cache('bim_code_facts', 'code_facts.db') : starter ? path.join(__dirname, 'starter', 'duplex_meta.sql') : path.resolve(opt('--db'));
   if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node devtools/code-facts/code-facts.js dict   (it runs scripts/gen_code_dict.js)\n' : '\n')); return 1; }
-  const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file));
+  const SQL = await require(P.nodeModule('sql.js'))(), db = starter ? await require(path.join(__dirname, 'starter', 'make_starter.js')).open() : new SQL.Database(fs.readFileSync(file));
   if (own) {
     let head = ''; try { head = cp.execFileSync('git', ['-C', S.ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
     let made = ''; try { made = db.exec("SELECT Value FROM CF_Meta WHERE Name='head'")[0].values[0][0]; } catch (e) { /* not a code dictionary */ }
