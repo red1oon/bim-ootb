@@ -2,7 +2,7 @@
 // Code Facts — "what will this cost if deployed", first version (static bytes only).
 // Spec: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.12a · issue #2943. Pure node, no `vscode` import.
 //
-// For every top-level folder that has a service worker (sw.js):
+// For every top-level folder that has a service worker (sw.js, or its committed source sw.src.js: J6-L3):
 //   offline-cache bytes = the files named by string literals in its PRECACHE_ASSETS
 //   start-up bytes      = the local files loaded by <script src> in the .html pages that list names
 //                         (all of the app's pages together: one user opens one page, so this is the upper bound)
@@ -49,7 +49,7 @@ function measure(root, reader) {
   if (!ts) return { apps: {}, parser: false };
   const apps = {};
   for (const dir of reader.dirs()) {
-    const sw = reader.read(dir + '/sw.js');
+    const swSrc = reader.read(dir + '/sw.src.js'), sw = swSrc !== null ? swSrc : reader.read(dir + '/sw.js');   // J6-L3 (#4243): the committed source of a generated sw.js holds the same list
     if (sw === null) continue;
     const list = J.stringArray(ts, sw, 'PRECACHE_ASSETS');
     if (!list) continue;

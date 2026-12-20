@@ -56,6 +56,7 @@ function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (SKIP.some(s => p.includes(s))) continue;
+    if (e.name === 'sw.js' && fs.existsSync(path.join(dir, 'sw.src.js'))) continue;   // J6-L3 (#4243): a generated worker (gitignored) is its sw.src.js, which is read
     if (e.isDirectory()) {
       // R10: a sub-folder that is itself a git checkout (an agent worktree under .claude/worktrees/, a nested clone)
       // is a COPY of this tree, not this tree. Indexing it made 1,082 rows cite the copy as the write site (#2930).

@@ -4,6 +4,7 @@
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.42 (owner 2026-12-03: "a singular script to do all this ... launch VSC if it is not launched"). Witness: scripts/tests/witness_dev_start.js (W-DEV-START).
 //   READ THE OUTPUT: the exit code is not evidence; every step prints a §DEV_* line and the last is §DEV ... verdict=.
 // ONE command to start working on this tree:   node scripts/dev.js [--install] [--port N] [--no-code] [--dry-run]
+//   D1b the service workers <app>/sw.js, written from <app>/sw.src.js (J6-L3: not in git)
 //   D1 scripts/setup.js (deps, tools, Code Facts; --install = your NORMAL VS Code profile, the only profile touch)  D2 the hover indexes of THIS tree (erp + modeller)
 //   D2b the Code Dictionary when missing or stale (JASAD D2; $CODE_FACTS_DICT for a file of your own)
 //   D3 a server for THIS tree on the port (default 8000): started detached when the port is free, left alone when it already serves THIS tree, named + not taken over when it serves another
@@ -38,6 +39,10 @@ const getJson = (port, p) => new Promise(res => { const q = http.get({ host: '12
   const s = cp.spawnSync(process.execPath, sa, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
   const sv = (s.stdout.match(/§SETUP steps=\d+ ok=\d+ gaps=\d+ verdict=\w+/) || ['NO §SETUP VERDICT'])[0];
   say('§DEV_SETUP ' + sv); if (!/verdict=(PASS|DRY)/.test(sv)) gap('D1', 'setup.js did not pass: ' + sv, 'run node scripts/setup.js and read its §SETUP_GAP lines');
+  // D1b the service workers (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): <app>/sw.js is not in git; it is written from <app>/sw.src.js, CACHE_VERSION derived from the files
+  if (DRY) say('§DEV_SW would run node scripts/gen_manifest.js --sw (writes viewer/sw.js, erp/sw.js, modeller/sw.js)');
+  else { const g = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_manifest.js'), '--sw'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }), v = (g.stdout.match(/§MANIFEST_SW_DONE .*/) || ['NO §MANIFEST_SW_DONE'])[0];
+    say('§DEV_SW ' + v); if (g.status !== 0) gap('D1b', 'the service workers were not written: ' + String(g.stdout + g.stderr).trim().slice(-160), 'run node scripts/gen_manifest.js --sw and read its §MANIFEST_FAIL lines'); }
   // D2 indexes (this tree; they hold this tree's absolute path, so they are git-ignored and per machine)
   const idx = path.join(ROOT, 'devtools', 'hover', 'erp_index.json'), tidx = path.join(ROOT, 'devtools', 'hover', 'trace_index.json');
   if (DRY) say(`§DEV_INDEX would write ${path.relative(ROOT, idx)} and ${path.relative(ROOT, tidx)} (present=${fs.existsSync(idx) && fs.existsSync(tidx)})`);

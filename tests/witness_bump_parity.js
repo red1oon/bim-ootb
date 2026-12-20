@@ -34,7 +34,8 @@ const ERP = 'erp/' + em[1], NON = 'viewer/' + vm[1];
 // B3-OUT (#3379): bump.js's regex path is deleted, so the temp copy holds the two apps' modules.json and every file their `order` names (the manifest writes them all):
 //   the same targets and assertions now run on the manifest path.
 const MANI = ['erp', 'viewer'].flatMap(a => { const m = JSON.parse(rd(a + '/modules.json')); return [a + '/modules.json', m.sw, ...Object.keys(m.order)]; });
-const FILES = [...new Set(['erp/idempiere.html', 'erp/sw.js', ERP, 'viewer/viewer.html', 'viewer/sw.js', NON, ...MANI])];
+// J6-L3 (bim-ootb #4243): the committed worker is <app>/sw.src.js (m.sw, in MANI); the served sw.js is generated and never written by a press, so it is not in the copy.
+const FILES = [...new Set(['erp/idempiere.html', ERP, 'viewer/viewer.html', NON, ...MANI])];
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'witness_bump_parity_'));
 const root = path.join(tmp, 'root'), home = path.join(tmp, 'home'), stubDir = path.join(tmp, 'stub');
@@ -59,7 +60,7 @@ const run = (args, env = {}, extra = {}) => {
 };
 const par = out => (out.split('\n').find(l => l.startsWith('§BUMP_PARITY ')) || '');
 const field = (out, k) => (new RegExp(k + '=(\\S+)').exec(par(out)) || [])[1];
-const bumped = () => rd2('erp/idempiere.html') !== orig['erp/idempiere.html'] && rd2('erp/sw.js') !== orig['erp/sw.js'];
+const bumped = () => rd2('erp/idempiere.html') !== orig['erp/idempiere.html'];   // J6-L3: a press writes the page's code; CACHE_VERSION is derived, not written
 const rd2 = f => fs.readFileSync(path.join(root, f), 'utf8');
 const pageHas = v => rd2('erp/idempiere.html').includes(`${em[1]}?v=${v}"`);
 let fails = 0, judged = 0;
@@ -83,12 +84,12 @@ try {
   const r1c = run([ERP, '--write']);
   check('P1c-witness-id-before-word', r1c.code === 3 && /new=\[SPLIT:FAIL\]/.test(par(r1c.out)) && snap() === JSON.stringify(FILES.map(f => orig[f])), `exit=${r1c.code} ${par(r1c.out).replace('§BUMP_PARITY ', '')}`);
 
-  // P2 — only the known non-passing set (plus NOT-RUN / PASS-with-INCONCLUSIVE): PASS, written (page ?v=+1, sw +1)
+  // P2 — only the known non-passing set (plus NOT-RUN / PASS-with-INCONCLUSIVE): PASS, written (the page ?v= code; J6-L3: no CACHE_VERSION step, it is derived)
   restore(); setLines([...KNOWN_FAILS, ...OTHERS]);
   const r2 = run([ERP, '--write']);
-  const swv = s => +(/CACHE_VERSION\s*=\s*'v(\d+)'/.exec(s) || [])[1];
-  check('P2-known-fails-pass', r2.code === 0 && field(r2.out, 'verdict') === 'PASS' && field(r2.out, 'verdicts') === '7' && /known=\[DD:FAIL,CTX:FAIL,DDS:HARNESS-FAIL\]/.test(par(r2.out)) && pageHas(V1) && swv(rd2('erp/sw.js')) === swv(orig['erp/sw.js']) + 1,
-    `exit=${r2.code} ?v=${V}->${V1} written=${pageHas(V1)} sw v${swv(orig['erp/sw.js'])}->v${swv(rd2('erp/sw.js'))} ${par(r2.out).replace('§BUMP_PARITY ', '')}`);
+  const swv = s => (/CACHE_VERSION\s*=\s*'([^']+)'/.exec(s) || [])[1];   // J6-L3: the source's literal stays the slot
+  check('P2-known-fails-pass', r2.code === 0 && field(r2.out, 'verdict') === 'PASS' && field(r2.out, 'verdicts') === '7' && /known=\[DD:FAIL,CTX:FAIL,DDS:HARNESS-FAIL\]/.test(par(r2.out)) && pageHas(V1) && swv(rd2('erp/sw.src.js')) === 'v0' && rd2('erp/sw.src.js') === orig['erp/sw.src.js'],
+    `exit=${r2.code} ?v=${V}->${V1} written=${pageHas(V1)} sw_source ${swv(orig['erp/sw.src.js'])}->${swv(rd2('erp/sw.src.js'))} (unchanged: J6-L3) ${par(r2.out).replace('§BUMP_PARITY ', '')}`);
 
   // P3 — warn (env overrides config block): written, the line says WARN
   restore(); setLines([...KNOWN_FAILS, '§ATTACH_VERDICT FAIL doc=7']);
@@ -134,7 +135,7 @@ try {
   const r8b = run([ERP, '--write']);
   const n8 = runs();
   for (const f of FILES) fs.writeFileSync(path.join(root, f), orig[f]);
-  fs.appendFileSync(path.join(root, 'erp/sw.js'), '\n// tree changed\n');
+  fs.appendFileSync(path.join(root, 'erp/sw.src.js'), '\n// tree changed\n');
   const r8c = run([ERP, '--write']);
   check('P8-same-tree-cached', r8a.code === 0 && field(r8a.out, 'cached') === 'N' && r8b.code === 0 && field(r8b.out, 'cached') === 'Y' && field(r8b.out, 'verdict') === 'PASS' && n8 === 1 && field(r8c.out, 'cached') === 'N' && runs() === 2,
     `first cached=${field(r8a.out, 'cached')} second cached=${field(r8b.out, 'cached')} bridge_runs_after_2nd=${n8} (want 1) changed_tree cached=${field(r8c.out, 'cached')} runs=${runs()} (want 2)`);

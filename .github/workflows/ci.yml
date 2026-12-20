@@ -22,6 +22,14 @@ jobs:
       - name: Install lint deps
         run: npm ci
 
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): <app>/sw.js is not in git; it is written from <app>/sw.src.js exactly as the deploy job writes it,
+      # before any test below reads it. The §MANIFEST_SW_DONE line must say verdict=PASS (exit 0 alone is not a pass).
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+
       - name: JS syntax check
         run: find viewer modeller -name '*.js' ! -path '*/lib/*' -exec node --check {} +
 
@@ -284,6 +292,15 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         working-directory: tests
         run: ./setup-test-data.sh
+
+      # J6-L3: the pages register <app>/sw.js, which is written, not committed (as in the deploy job and fast-checks)
+      - name: Write the service workers (sw.js) from sw.src.js
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          set -eu
+          npm ci
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
 
       - name: DB integrity audit
         if: steps.scope.outputs.docs_only != 'true'

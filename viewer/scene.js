@@ -3470,17 +3470,19 @@ async function setupScene(A) {
     }
 
     localVerPromise.then(function(localVersionStr) {
-      var localVer = parseInt(localVersionStr.replace('v', ''));
+      // J6-L3 (bim-ootb #4243): CACHE_VERSION is 'v' + 8 hex derived from the files the worker serves (it was a counted number), so it is never compared as a number:
+      // the same string = up to date, any other = an update.
+      var localVer = String(localVersionStr || 'v0');
       return fetch('sw.js', { cache: 'no-store' })
         .then(function(r) { return r.text(); })
         .then(function(text) {
-          var match = text.match(/CACHE_VERSION\s*=\s*['"]v(\d+)['"]/);
+          var match = text.match(/CACHE_VERSION\s*=\s*['"](v[0-9a-z]+)['"]/);
           if (!match) throw new Error('Cannot read remote version');
-          var remoteVer = parseInt(match[1]);
+          var remoteVer = match[1];
           ov.setProgress(30);
 
-        if (remoteVer <= localVer) {
-          ov.setText('You are up to date (v' + localVer + ')');
+        if (remoteVer === localVer) {
+          ov.setText('You are up to date (' + localVer + ')');
           ov.setProgress(100);
           setTimeout(function() { ov.close(); }, 2000);
           return;
@@ -3522,15 +3524,15 @@ async function setupScene(A) {
         for (var i = 0; i < commits.length; i++) {
           var msg = commits[i].commit.message.split('\n')[0]; // first line only
           changes.push(msg);
-          // Stop at the commit that bumped to our installed version
-          if (msg.indexOf('v' + localVer) !== -1) break;
+          // Stop at a commit that names our installed version (old numbered versions only; a derived one is named by no commit)
+          if (msg.indexOf(localVer) !== -1) break;
         }
         console.log('§PWA_UPDATE changelog=' + changes.length + ' items');
 
         // Render changelog
         var statusEl = document.getElementById('pwa-status');
-        statusEl.innerHTML = '<div style="color:#4fc3f7;font-weight:700;margin-bottom:8px">Update Available: v' +
-          localVer + ' \u2192 v' + remoteVer + '</div>' +
+        statusEl.innerHTML = '<div style="color:#4fc3f7;font-weight:700;margin-bottom:8px">Update Available: ' +
+          localVer + ' \u2192 ' + remoteVer + '</div>' +
           '<div style="text-align:left;max-height:180px;overflow-y:auto;margin-bottom:12px">' +
           changes.map(function(c) {
             return '<div style="font-size:12px;color:#ccc;padding:3px 0;border-bottom:1px solid #222">\u2022 ' +
@@ -3547,7 +3549,7 @@ async function setupScene(A) {
         );
 
         document.getElementById('pwa-update-ok').addEventListener('click', function() {
-          console.log('§PWA_UPDATE confirmed v' + remoteVer);
+          console.log('§PWA_UPDATE confirmed ' + remoteVer);
           _applyUpdate(ov);
         });
         document.getElementById('pwa-update-cancel').addEventListener('click', function() {

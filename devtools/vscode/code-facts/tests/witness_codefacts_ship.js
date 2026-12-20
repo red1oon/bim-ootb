@@ -55,8 +55,12 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const bOk = check('(b) a precached file changed without a bump stops at the bump step, naming the app',
     !cb.ok && cb.stoppedAt === 'bump' && cb.lines.some(l => /SHIP_BUMP app=app verdict=FAIL precached_files_changed=1 cache_version=v1 \(unchanged\) first=app\/a\.js/.test(l)));
 
+  // the one-file rule (decision F-6) on an app whose sw.js is COMMITTED (this fixture): the edited cached file needs a bump; after the bump it does not
+  const nC = S.needsBump(TMP, 'app/a.js', 'HEAD');
   // RED CONTROL: the same change WITH a bump
   w('app/sw.js', sw('v2'));
+  const nC2 = S.needsBump(TMP, 'app/a.js', 'HEAD');
+  const committedOk = check('one file, committed sw.js: an edited cached file needs a bump naming the app and version (' + JSON.stringify(nC) + '), and not after the bump', !!nC && nC.app === 'app' && nC.version === 'v1' && nC.sw === 'app/sw.js' && nC2 === null);
   const cc = S.check(TMP, 'HEAD'); show(cc);
   const bumpedOk = check('red control: the same change with CACHE_VERSION bumped v1->v2 passes', cc.ok && cc.lines.some(l => /cache_version=v1->v2/.test(l)));
 
@@ -67,7 +71,8 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const g2 = a => cp.spawnSync('git', a, { cwd: FX, encoding: 'utf8' });
   g2(['init', '-q']);
   w2('scripts/lib/find_ts.js', fs.readFileSync(path.join(ROOT, 'scripts', 'lib', 'find_ts.js'), 'utf8'));
-  w2('viewer/sw.js', "const CACHE_VERSION = 'v7';\nconst PRECACHE_ASSETS = [\n  'page.html',\n  'a.js',\n];\n");
+  // J6-L3 (bim-ootb #4243): this fixture app has the repo's own shape: the worker is committed as viewer/sw.src.js (CACHE_VERSION = the slot 'v0'), sw.js is generated
+  w2('viewer/sw.src.js', "const CACHE_VERSION = 'v0';\nconst PRECACHE_ASSETS = [\n  'page.html',\n  'a.js',\n];\n");
   w2('viewer/page.html', '<script src="a.js?v=3"></script>\n'); w2('viewer/a.js', 'var a = 1;\n'); w2('viewer/loose.js', 'var loose = 1;\n');
   g2(['add', '-A']); g2(['-c', 'user.name=w', '-c', 'user.email=w@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'files']);
   // B3-OUT (#3379): bump.js's regex path is deleted, so this fixture app is the viewer with a modules.json written by the repo's own --init (it was `app/`, no list: the regex path)
@@ -77,18 +82,20 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const n0 = S.needsBump(FX, 'viewer/a.js', 'HEAD');
   w2('viewer/a.js', 'var a = 2;\n'); w2('viewer/loose.js', 'var loose = 2;\n');
   const n1 = S.needsBump(FX, 'viewer/a.js', 'HEAD'), nLoose = S.needsBump(FX, 'viewer/loose.js', 'HEAD');
-  const needOk = check('one file: an edited cached file needs a bump, and the app and version are named (' + JSON.stringify(n1) + ')', !!n1 && n1.app === 'viewer' && n1.version === 'v7' && n1.sw === 'viewer/sw.js');
+  const needOk = check('one file, GENERATED sw.js (J6-L3): an edited cached file needs NO bump, its CACHE_VERSION is derived (' + JSON.stringify(n1) + ')', n1 === null && committedOk);
   const needRedOk = check('red controls: the same file BEFORE the edit, and an edited file no cache list names, are not flagged', n0 === null && nLoose === null);
-  const before = read2('viewer/sw.js') + read2('viewer/page.html');
+  const dvFX = () => ((cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_manifest.js'), '--sw', '--print', '--root', FX], { encoding: 'utf8' }).stdout || '').match(/§MANIFEST_SW app=viewer .*\bversion=(v[0-9a-f]{8})/) || [])[1] || null;
+  const before = read2('viewer/sw.src.js') + read2('viewer/page.html'), dv0 = dvFX();
   const dry = S.bump(FX, 'viewer/a.js', false, process.execPath, ROOT); dry.lines.forEach(l => console.log('    ' + l.slice(0, 200)));
-  const dryOk = check('the dry run (the repo\'s own scripts/bump.js) names both edits and writes nothing', dry.ok && dry.lines.some(l => /BUMP sw=viewer\/sw\.js CACHE_VERSION v7->v8/.test(l)) && dry.lines.some(l => /ref=a\.js v=[0-9a-f]{8}->[0-9a-f]{8} /.test(l)) &&
-    read2('viewer/sw.js') + read2('viewer/page.html') === before && /mode=dry exit=0 verdict=PASS/.test(dry.lines[dry.lines.length - 1]));
+  const dryOk = check('the dry run (the repo\'s own scripts/bump.js) names the page edit, no CACHE_VERSION (J6-L3), and writes nothing', dry.ok && !dry.lines.some(l => /CACHE_VERSION/.test(l)) && dry.lines.some(l => /ref=a\.js v=[0-9a-f]{8}->[0-9a-f]{8} /.test(l)) &&
+    read2('viewer/sw.src.js') + read2('viewer/page.html') === before && /mode=dry exit=0 verdict=PASS/.test(dry.lines[dry.lines.length - 1]));
   const wr = S.bump(FX, 'viewer/a.js', true, process.execPath, ROOT);
   const n2 = S.needsBump(FX, 'viewer/a.js', 'HEAD'), c2 = S.check(FX, 'HEAD');
   // B4-HASH (#3397): the page's code is the first 8 hex of the SHA-256 of the edited file (moved from "?v= 3 -> 4"; same fixture, same press)
   const code = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(FX, 'viewer/a.js'))).digest('hex').slice(0, 8);
-  const appliedOk = check('the applied bump raises CACHE_VERSION to v8 and the page\'s ?v= to the file\'s code; after it the file is no longer flagged and Check passes',
-    wr.ok && /CACHE_VERSION = 'v8'/.test(read2('viewer/sw.js')) && read2('viewer/page.html').includes('a.js?v=' + code + '"') && n2 === null && c2.ok);
+  const dv1 = dvFX();
+  const appliedOk = check('the applied bump writes the page\'s ?v= = the file\'s code, leaves sw.src.js as it was, and the DERIVED version moves (' + dv0 + ' -> ' + dv1 + '); Check passes',
+    wr.ok && /CACHE_VERSION = 'v0'/.test(read2('viewer/sw.src.js')) && read2('viewer/page.html').includes('a.js?v=' + code + '"') && !!dv0 && !!dv1 && dv0 !== dv1 && n2 === null && c2.ok);
   const noScript = S.bump(FX, 'viewer/a.js', false, process.execPath);
   check('a repo without scripts/bump.js → INCONCLUSIVE, nothing run', !noScript.ok && /verdict=INCONCLUSIVE/.test(noScript.lines[0]));
   fs.rmSync(FX, { recursive: true, force: true });
@@ -113,7 +120,7 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   // this real repo: what Run local and Check say now (compared with the commit it stands on, so a clean tree passes)
   const run = S.runLocalLines(ROOT); run.forEach(l => console.log('    ' + l));
   const realRun = check('real repo: Run local lists each app with its disk version and local URL (' + run.filter(l => l.startsWith(SEC + 'SHIP_RUN app=')).length + ')',
-    run.filter(l => /SHIP_RUN app=\S+ disk_version=v\d+ url=http:\/\/localhost:8000\/\S+\.html/.test(l)).length >= 3);
+    run.filter(l => /SHIP_RUN app=\S+ disk_version=v[0-9a-z]+ url=http:\/\/localhost:8000\/\S+\.html/.test(l)).length >= 3);
   const rc = S.check(ROOT, 'HEAD'); show(rc);
   const dirtyJs = cp.spawnSync('git', ['status', '--porcelain', '--', '*.js'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(Boolean).length;
   const realCheck = check('real repo: Check runs the real precache audit and passes on this tree (' + dirtyJs + ' JS files differ from HEAD)', rc.ok && rc.lines.some(l => /SHIP_AUDIT verdict=PASS/.test(l)));

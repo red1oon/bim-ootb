@@ -103,11 +103,13 @@ ck('nothing reclaims the corner when it ends — red1: "IF it ends, then just ce
 // ── 5. THE SERVICE WORKER VERSION MOVED WITH THE MODULES ─────────────────────────────────────
 // Not a draw defect, but the same class of silent failure: a reused bake profile renders the OLD
 // modules and looks perfectly normal doing it. Four commits of viewer changes shipped on v1207.
+// J6-L3 (bim-ootb #4243): the version is no longer counted by hand: viewer/sw.js is generated and its CACHE_VERSION derived from the files it serves, so it moves with
+//   every module change by construction. Judged: the served worker carries exactly the version the writer derives from this tree (a stale or hand-typed one fails).
 {
   const sw = __readSrc(path.join(ROOT, 'viewer/sw.js'), 'utf8');
-  const m = /const CACHE_VERSION = 'v(\d+)'/.exec(sw);
-  ck('CACHE_VERSION has moved past v1207, which carried four commits of viewer module changes',
-     !!m && +m[1] > 1207, m ? 'v' + m[1] : 'not found');
+  const m = /const CACHE_VERSION = '(v[0-9a-f]{8})'/.exec(sw), g = require(path.join(ROOT, 'scripts', 'lib', 'manifest_source.js')).swGenerate(ROOT, 'viewer');
+  ck('CACHE_VERSION is the one derived from the files the worker serves (it moves with every module change)',
+     !!m && m[1] === g.version, m ? m[1] + ' derived=' + g.version : 'not found');
 }
 
 console.log('§OVERLAY_LIFETIME ' + (fail ? 'FAIL' : 'PASS') + ' pass=' + pass + ' fail=' + fail);

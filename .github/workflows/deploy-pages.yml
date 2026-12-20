@@ -26,20 +26,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # need tags so we can resolve the latest semver release for the Release row
-      # Stamp the provenance the System Monitor Release row reads (prompts/RESUME_SYSMON_RELEASE_LINK.md §FIX A.2).
-      # version = the latest SEMVER release (vX.Y.Z, cut by release-please — the curated "what's new" the row links).
-      # build   = this deploy's sw CACHE_VERSION (vNNN — the precise bits on THIS device, cache-bust id).
-      # Generated into the artifact only (never committed); NOT precached, so it's always the freshly-deployed value.
-      - name: Stamp erp/version.json (Release-row provenance)
-        run: |
-          BUILD=$(grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js | head -1 | sed "s/.*'\([^']*\)'.*/\1/")
-          REL=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
-          VERSION="${REL:-$BUILD}"                                   # fall back to the build if no semver release yet
-          SHA=$(git rev-parse --short HEAD)
-          PR=$(git log -1 --pretty=%s | grep -oE '\(#[0-9]+\)' | tail -n 1 | tr -d '(#)' || true)   # the LAST number = the PR: a subject with an issue and a PR number gave two lines here and broke the JSON
-          DATE=$(date -u +%Y-%m-%d)
-          printf '{"version":"%s","build":"%s","sha":"%s","pr":%s,"date":"%s"}\n' "$VERSION" "$BUILD" "$SHA" "${PR:-null}" "$DATE" > erp/version.json
-          echo "§SYSMON-RELEASE stamped erp/version.json: $(cat erp/version.json)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # The build tools: esbuild for the minify step; `npm i` also installs package.json's own tree, whose espree the service-worker writer below reads JS with.
+      - name: Install the build tools
+        run: npm i --no-save esbuild@0.23.0
       # Rebuild the two SHIPPED AGENT BUNDLES (prompts/AGENT_QUEUE.md §AGENT-ZIPS-BUILT / §PZ.3).
       # ⚠ TWO PUBLISHERS, LAST ONE WINS (measured 2026-11-13 and 2026-11-14; the older note here said this artifact
       # reaches nobody: that was no longer true). While Pages for this repo is build_type "legacy"
@@ -55,18 +47,37 @@ jobs:
       # (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.13).
       - name: Build the shipped agent zips from their source directories
         run: node erp/tools/build_agent_zips.js
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): viewer/, erp/ and modeller/sw.js are NOT in git. They are written here from <app>/sw.src.js,
+      # with CACHE_VERSION = 'v' + 8 hex of the SHA-256 of the files each worker serves (so it changes exactly when one of them does), BEFORE the stamp below reads
+      # erp/sw.js and before the minify step. A missing or unparsable worker stops the deploy: a broken sw.js would break the offline app for every user.
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+          for a in viewer erp modeller; do test -s "$a/sw.js"; node --check "$a/sw.js"; grep -oE "CACHE_VERSION = 'v[0-9a-f]{8}'" "$a/sw.js"; done
 
+      # Stamp the provenance the System Monitor Release row reads (prompts/RESUME_SYSMON_RELEASE_LINK.md §FIX A.2).
+      # version = the latest SEMVER release (vX.Y.Z, cut by release-please — the curated "what's new" the row links).
+      # build   = this deploy's sw CACHE_VERSION ('v' + 8 hex, derived from the files since J6-L3 — the precise bits on THIS device, cache-bust id).
+      # Generated into the artifact only (never committed); NOT precached, so it's always the freshly-deployed value.
+      - name: Stamp erp/version.json (Release-row provenance)
+        run: |
+          BUILD=$(grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js | head -1 | sed "s/.*'\([^']*\)'.*/\1/")
+          REL=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          VERSION="${REL:-$BUILD}"                                   # fall back to the build if no semver release yet
+          SHA=$(git rev-parse --short HEAD)
+          PR=$(git log -1 --pretty=%s | grep -oE '\(#[0-9]+\)' | tail -n 1 | tr -d '(#)' || true)   # the LAST number = the PR: a subject with an issue and a PR number gave two lines here and broke the JSON
+          DATE=$(date -u +%Y-%m-%d)
+          printf '{"version":"%s","build":"%s","sha":"%s","pr":%s,"date":"%s"}\n' "$VERSION" "$BUILD" "$SHA" "${PR:-null}" "$DATE" > erp/version.json
+          echo "§SYSMON-RELEASE stamped erp/version.json: $(cat erp/version.json)"
       # Minify OUR OWN JS in the ephemeral checkout only (prompts/UI_PAYLOAD_PERF.md Win #1).
       # The repo source in git is NEVER changed — readable-source ethos preserved; only the
       # uploaded Pages artifact is minified. Whitespace+syntax only (no identifier mangling),
       # so cross-file window.* globals stay intact. Measured: gz ~1167KB → ~737KB (−36.9%).
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+      # (esbuild is installed by "Install the build tools" above.)
       - name: Minify own JS into the Pages artifact
-        run: |
-          npm i --no-save esbuild@0.23.0
-          node scripts/minify_pages.js .
+        run: node scripts/minify_pages.js .
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4297 |
+| files scanned | 4311 |
 | distinct fields | 2114 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1859 |
 | read but never written (phantom) | 137 |
@@ -1088,7 +1088,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._refreshGroundBtns` | `viewer/panels.js:2056` *(as `A.`)* | 1 | 5 |
 | `APP._registerBatchSlot` | `viewer/streaming.js:3216` *(as `A.`)* | 1 | 4 |
 | `APP._registerInstanceSlot` | `viewer/streaming.js:3292` *(as `A.`)* | 1 | 3 |
-| `APP._registerPanel` | `viewer/scene.js:3691` *(as `A.`)* | 1 | 1 |
+| `APP._registerPanel` | `viewer/scene.js:3693` *(as `A.`)* | 1 | 1 |
 | `APP._renderClashList` | `viewer/measure.js:751` *(as `A.`)* | 1 | 6 |
 | `APP._renderIssueList` | `viewer/issues.js:95` *(as `A.`)* | 1 | 11 |
 | `APP._renderPass` | `viewer/fx_composer.js:199` *(as `A.`)* | 1 | 1 |
@@ -1515,7 +1515,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.canvas` | `viewer/scene.js:10` *(as `A.`)* | 1 | 89 |
 | `APP.caps` | `viewer/config.js:24` *(as `A.`)* | 1 | 4 |
 | `APP.chainage` | `viewer/chainage_grid.js:519` *(as `A.`)* | 1 | 35 |
-| `APP.checkUpdate` | `viewer/scene.js:3615` *(as `A.`)* | 1 | 1 |
+| `APP.checkUpdate` | `viewer/scene.js:3617` *(as `A.`)* | 1 | 1 |
 | `APP.cinemaBandFlow` | `viewer/fx_cpe_reveal_bands.js:737` *(as `A.`)* | 1 | 10 |
 | `APP.cinemaBandWaypoints` | `viewer/fx_cpe_reveal_bands.js:664` *(as `A.`)* | 1 | 2 |
 | `APP.cinemaFan` | `viewer/fx_cinema_orbit.js:310` *(as `A.`)* | 1 | 5 |
@@ -2066,7 +2066,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.setSectionAxis` | `viewer/tools.js:532` *(as `A.`)* | 1 | 7 |
 | `APP.setWalkAnchor` | `viewer/walk.js:87` *(as `A.`)* | 1 | 23 |
 | `APP.shard` | `viewer/main.js:1615` | 1 | 8 |
-| `APP.shareProject` | `viewer/scene.js:3616` *(as `A.`)* | 1 | 1 |
+| `APP.shareProject` | `viewer/scene.js:3618` *(as `A.`)* | 1 | 1 |
 | `APP.shareSitePhoto` | `viewer/sitecam.js:483` *(as `A.`)* | 3 | 7 |
 | `APP.shareUrl` | `viewer/share.js:294` *(as `A.`)* | 1 | 5 |
 | `APP.sheets` | `viewer/panels.js:375` *(as `A.`)* | 1 | 41 |
@@ -2112,7 +2112,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.startMaxQ` | — *phantom* | 0 | 2 |
 | `APP.startMaxQualityOrbit` | `viewer/maxq_start.js:2707` | 1 | 86 |
 | `APP.startNavigation` | `viewer/navigate_engine.js:473` *(as `A.`)* | 1 | 7 |
-| `APP.startOfflineDownload` | `viewer/scene.js:3617` *(as `A.`)* | 1 | 3 |
+| `APP.startOfflineDownload` | `viewer/scene.js:3619` *(as `A.`)* | 1 | 3 |
 | `APP.startStepDetection` | `viewer/walk.js:417` *(as `A.`)* | 1 | 1 |
 | `APP.startStillRefine` | `viewer/fx_still_refine.js:927` *(as `A.`)* | 1 | 58 |
 | `APP.startStillSSGIPhase` | `viewer/effects_gi_poc.js:542` *(as `A.`)* | 1 | 3 |

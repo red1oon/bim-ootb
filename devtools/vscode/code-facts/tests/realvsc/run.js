@@ -187,11 +187,10 @@ else lensOk = check('CodeLens from VS Code\'s own provider call: line ' + (lens 
 let bumpOk = true;
 if (!bumpClean) console.log('  NOTE  ' + bumpRel + ' is not clean against HEAD and origin/main here: the bump warning is not judged');
 else {
-  const dry = x.bumpDry || [];
-  bumpOk = check('one-click bump: no warning before the edit (' + x.bumpBefore + '); after an edit and save, 1 warning naming the app and its sw.js; 2 quick fixes (' + (x.bumpActions || []).map(a => a.write ? 'write' : 'dry').join(', ') + '); the dry run names CACHE_VERSION and writes nothing; warning gone once the edit is taken back (' + x.bumpRestored + ')',
-    x.bumpBefore === 0 && x.bumpAfter === 1 && /offline cache and was edited, but \S+\/sw\.js is still v\d+/.test(x.bumpMessage || '') &&
-    (x.bumpActions || []).length === 2 && x.bumpActions[0].write === true && x.bumpActions[1].write === false &&
-    dry.some(l => /BUMP sw=\S+ CACHE_VERSION v\d+->v\d+/.test(l)) && /mode=dry exit=0 verdict=PASS/.test(dry[dry.length - 1] || '') && x.bumpRestored === 0 &&
+  // J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): this repo's sw.js is GENERATED and its CACHE_VERSION derived from the files, so an edited cached file needs no
+  //   bump and the editor must NOT warn. (The rule itself, on an app with a committed sw.js, is judged by witness_codefacts_ship.js on a fixture: "one file, committed sw.js".)
+  bumpOk = check('one-click bump (J6-L3): no warning before the edit (' + x.bumpBefore + '), none after an edit and save (' + x.bumpAfter + ': sw.js is generated), none after the restore (' + x.bumpRestored + '); nothing written',
+    x.bumpBefore === 0 && x.bumpAfter === 0 && x.bumpRestored === 0 &&
     cp.spawnSync('git', ['status', '--porcelain', '--', '*/sw.js', '*.html'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() === '');
 }
 

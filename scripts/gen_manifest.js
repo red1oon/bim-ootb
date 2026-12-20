@@ -14,6 +14,8 @@
 // EXIT:  0 every owned file regenerates byte-identical · 1 a file differs / a list is not plain literals / schema / unstable
 // B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): in a source app (a modules.json) every `?v=` is the first 8 hex of the SHA-256 of the file it names,
 //        written by --write / scripts/bump.js and REFUSED when stale by --check ("<file> changed but <page>:<line> still says ?v=<old>; run: node scripts/bump.js <file> --write"). modules.json holds no `v`.
+// J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): the committed worker is <app>/sw.src.js (modules.json `sw`), its CACHE_VERSION literal the slot 'v0'. --sw WRITES the served
+//        <app>/sw.js (gitignored) with CACHE_VERSION derived from the files (scripts/lib/manifest_source.js swGenerate); the deploy job, CI and scripts/dev.js run it. --check reports it (§MANIFEST_SW).
 // Read the log after every run: the §MANIFEST_* lines are the result, the exit code is not.
 // Witness: scripts/tests/witness_manifest_roundtrip.js (W-MANIFEST-ROUNDTRIP).
 'use strict';
@@ -26,7 +28,7 @@ const APPS = ['viewer', 'erp', 'modeller'];   // a folder with a tracked sw.js t
 // B3-OUT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B3-OUT BUILD SPEC", decision B3-Q3, owner 2026-11-21): a file that holds `?v=` sites, belongs to
 //   no app and is never written. archive/gallery.html is an old copy of the landing page: counted by the witness (C22), never owned, never bumped (C23).
 const FROZEN = ['archive/gallery.html'];
-const SKIP_JS = /(^|\/)(lib|node_modules|tests?)\/|\.min\.js$|witness|(^|\/)sw\.js$/;
+const SKIP_JS = /(^|\/)(lib|node_modules|tests?)\/|\.min\.js$|witness|(^|\/)sw(\.src)?\.js$/;   // J6-L3: sw.src.js is the worker's committed source
 const SITE = { type: 'object', required: ['in', 'at', 'kind', 'as', 'v'], additionalProperties: false, properties: {
   in: { type: 'string', minLength: 1 }, at: { type: 'integer', minimum: 0 }, kind: { enum: ['tag', 'asset', 'inline', 'lazy', 'desk', 'hint'] },
   as: { type: 'string', minLength: 1 }, v: { type: ['string', 'null'] }, onerror: { type: 'string' }, q: { enum: ['"', '`'] }, keep: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2 } } };
@@ -128,8 +130,8 @@ function buildApp(root, app, opts) {
     loaders.push(f);
     perFile.push({ file: f, src, base: P.dirname(f), loader: true, sites });
   }
-  // the service worker
-  const swFile = app + '/sw.js', swSrc = read(swFile), swf = swFrame(swFile, swSrc, notes), sw = swf.sw, pre = swf.pre;
+  // the service worker: J6-L3 (bim-ootb #4243) its committed source <app>/sw.src.js (modules.json `sw`); the served sw.js is generated from it (--sw) and never read here
+  const swFile = MS.hasSource(root, app) ? JSON.parse(read(MS.sourceFile(app))).sw : (exists(app + '/sw.src.js') ? app + '/sw.src.js' : app + '/sw.js'), swSrc = read(swFile), swf = swFrame(swFile, swSrc, notes), sw = swf.sw, pre = swf.pre;
   frames.set(swFile, { src: swSrc, slots: swf.slots });
   const precached = new Set(pre.map(e => P.normalize(P.join(app, e.as.split('?')[0]))));
 
@@ -278,6 +280,12 @@ function check(root) {
       { const c = sc.info.coded, k = sc.info.kept; if (c) lines.push(`§MANIFEST_CODES app=${app} coded_sites=${[...c.values()].reduce((n, x) => n + x, 0)} modules_coded=${c.size} stale=${sc.info.stale} kept: pinned=${k.pin} other_site=${k.external} self=${k.self} not_on_disk=${k.missing} (a code = the first 8 hex of the file's SHA-256; stale = a site whose file changed since the last press)`); }
       lines.push(`§MANIFEST_SOURCE app=${app} file=${MS.sourceFile(app)} files=${sc.info.files} identical=${sc.info.identical}/${sc.info.files} deps_declared=${a.order.judged} order_errors=${a.order.errors.length} unreviewed=${rv ? rv.unreviewed.length : '-'} review_sha=${sc.info.shaOk ? 'same' : 'CHANGED'} hand_deps=${sc.info.hand} unrecorded_uses=${rv ? rv.unrecordedUses.length : '-'} owner_gap=${(sc.info.ownerGap || []).length} witness_gap=${(sc.info.witGap || []).length}`);
     }
+    if (MS.hasSource(root, app)) {   // J6-L3: the served worker is generated; two runs must give the same bytes, and the file on disk (gitignored) is reported, never judged
+      const g1 = MS.swGenerate(root, app), g2 = MS.swGenerate(root, app), disk = (() => { try { return fs.readFileSync(path.join(root, MS.swServed(app)), 'utf8'); } catch (e) { return null; } })();
+      g1.fails.forEach(f => fails.push(f));
+      if (!g1.fails.length && (g1.text !== g2.text || g1.version !== g2.version)) fails.push(app + ': two runs of the service-worker generator gave different bytes');
+      lines.push(`§MANIFEST_SW app=${app} source=${g1.src} served=${MS.swServed(app)} version=${g1.version} keys=${g1.keys.length} outside=${g1.outside.length} on_disk=${disk == null ? 'missing' : disk === g1.text ? 'fresh' : 'stale'}` + (disk === g1.text ? '' : ' (run: node scripts/gen_manifest.js --sw)'));
+    }
     apps.push(a);
   }
   const sites = tot.tag + tot.asset + tot.inline + tot.lazy + tot.desk + tot.hint;
@@ -293,6 +301,21 @@ module.exports = { APPS, FROZEN, SCHEMA, buildApp, readSites, sitePlaces, swFram
 if (require.main === module) {
   const argv = process.argv.slice(2), opt = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
   const root = path.resolve(opt('--root') || path.join(__dirname, '..'));
+  if (argv.includes('--sw')) {
+    // J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): write <app>/sw.js of every source app (or the apps named) from <app>/sw.src.js, CACHE_VERSION derived.
+    //   --ref REF: the files at that commit (read from git, no checkout); --print: write nothing, print the versions. sw.js is gitignored: the deploy job, CI and dev.js run this.
+    const ref = opt('--ref'), print = argv.includes('--print'), named = argv.filter(x => APPS.includes(x)), apps = (named.length ? named : APPS).filter(a => MS.hasSource(root, a));
+    const io = ref ? MS.gitIo(root, ref) : MS.fsIo(root); let bad = 0, n = 0;
+    for (const app of apps) {
+      const g = MS.swGenerate(root, app, io);
+      g.fails.forEach(f => { bad++; console.log('§MANIFEST_FAIL ' + f); }); if (g.fails.length) continue;
+      const p = path.join(root, g.file), cur = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null, write = !print && !ref && cur !== g.text;
+      if (write) { fs.writeFileSync(p, g.text); n++; }
+      console.log(`§MANIFEST_SW app=${app} source=${g.src} served=${g.file} version=${g.version} keys=${g.keys.length} outside=${g.outside.length}${ref ? ' ref=' + io.sha.slice(0, 12) : ''} ${print || ref ? 'written=N (print)' : write ? 'written=Y' : 'written=N (same bytes)'}`);
+    }
+    console.log(`§MANIFEST_SW_DONE apps=${apps.length} written=${n} fails=${bad} verdict=${bad ? 'FAIL' : apps.length ? 'PASS' : 'INCONCLUSIVE'}`);
+    process.exit(bad || !apps.length ? 1 : 0);
+  }
   if (opt('--witnesses')) {
     // B-3 REVISED (#3326; bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §B-3R SPEC): a module's tests are worked out when asked, never stored.
     const f = opt('--witnesses').replace(/^\.\//, ''), apps = opt('--app') ? [opt('--app')] : APPS.filter(a => MS.hasSource(root, a));
@@ -336,7 +359,6 @@ if (require.main === module) {
       MS.refresh(root, app, m, lines);
     }
     const w = MS.write(root, app, { manifest: m, raise: !opt('--init') });   // B4-HASH: a code that changed in the app's own folder steps CACHE_VERSION once (nothing changed: nothing raised); --init is the one-time switch of an app with no list yet: it keeps the version
-    if (w.cacheVersion) lines.push(`§MANIFEST_CACHE_VERSION app=${app} ${w.cacheVersion.from}->${w.cacheVersion.to} (the code of ${w.changes.filter(c => c.inApp).length} site(s) in ${path.posix.dirname(m.sw)}/ changed)`);
     w.fails.forEach(f => console.log('§MANIFEST_FAIL ' + f)); lines.concat(w.lines).forEach(l => console.log(l));
     if (w.fails.length) { console.log('§MANIFEST_WRITE written=0 (nothing written: fix the lines above)'); process.exit(1); }
     let n = 0;
@@ -344,7 +366,7 @@ if (require.main === module) {
     console.log(`§MANIFEST_WRITE app=${app} files=${w.out.size} written=${n}`);
     process.exit(0);
   }
-  if (!argv.includes('--check')) { console.error('usage: node scripts/gen_manifest.js --check [--root DIR] [--out FILE] | --write <app> | --witnesses <file> [--app A] | --adopt <app> <file…> [--not-deps a>b,…] [--as-uses a>b,…] [--by WHO --on DATE] | --init <app> [--not-deps a>b,…] [--as-uses a>b,…] [--by WHO --on DATE]'); process.exit(1); }
+  if (!argv.includes('--check')) { console.error('usage: node scripts/gen_manifest.js --check [--root DIR] [--out FILE] | --sw [app…] [--ref REF] [--print] | --write <app> | --witnesses <file> [--app A] | --adopt <app> <file…> [--not-deps a>b,…] [--as-uses a>b,…] [--by WHO --on DATE] | --init <app> [--not-deps a>b,…] [--as-uses a>b,…] [--by WHO --on DATE]'); process.exit(1); }
   const r = check(root);
   r.fails.forEach(f => console.log('§MANIFEST_FAIL ' + f));
   r.lines.forEach(l => console.log(l));

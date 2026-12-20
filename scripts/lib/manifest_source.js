@@ -232,7 +232,8 @@ function write(root, app, o) {
   for (const f of plan.keys()) render(f, []);
   if (fails.length) return res;
   for (const [f, t] of rendered) out.set(f, t);
-  if (o.raise && changes.some(c => c.inApp)) { const n = +m.cacheVersion.slice(1); res.cacheVersion = { from: m.cacheVersion, to: 'v' + (n + 1) }; m.cacheVersion = res.cacheVersion.to; }
+  // J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): CACHE_VERSION is never stepped here any more. m.sw is the committed SOURCE of the worker (<app>/sw.src.js),
+  //   whose CACHE_VERSION literal is the slot SW_SLOT; the served <app>/sw.js is written by swGenerate() below with a version derived from the files. `raise` is accepted and ignored.
   // the service worker
   let src = read(m.sw), sf = G.swFrame(m.sw, src);
   if (!sf.sw.parsed || !sf.sw.cacheVersion) { fails.push(m.sw + ': cannot read PRECACHE_ASSETS / CACHE_VERSION'); return res; }
@@ -246,6 +247,96 @@ function write(root, app, o) {
   for (const sl of sf.slots) { text += src.slice(pos, sl.start) + (sl.sw === 'cv' ? "'" + m.cacheVersion + "'" : "'" + m.precacheOrder[sl.i] + "'"); pos = sl.end; }
   out.set(m.sw, text + src.slice(pos));
   out.set(sourceFile(app), serialize(m));
+  return res;
+}
+
+// ---- J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): <app>/sw.js is WRITTEN, never committed -------------------------------------------------
+// Before: half of all commits touched a sw.js, because every change to a cached file stepped CACHE_VERSION by hand, and parallel branches collided on that line.
+// Now the committed file is <app>/sw.src.js (modules.json `sw`), whose CACHE_VERSION literal is SW_SLOT; swGenerate() writes <app>/sw.js from it, the deploy job,
+// CI and scripts/dev.js run it (node scripts/gen_manifest.js --sw), and sw.js is gitignored. CACHE_VERSION = 'v' + the first 8 hex of the SHA-256 of a list of
+// "<file> <code>" lines, one per file the worker can serve from its cache, so it changes exactly when one of them does and nobody raises it by hand:
+//   - every file of the app's folder (git ls-files), except tests/ and test/ folders, *.md, *.db (a .db never passes the worker) and sw.js itself;
+//   - every file OUTSIDE the folder that a string literal of the worker names ('../modeller/lib/pdfjs/pdf.min.js' in erp's LOCAL_LIBS), read with the parser;
+//   - the worker's own source.
+// This is wider than "the precache list with its codes" (the spec's words) on purpose: a worker also caches files at run time (cache-first for lib/, .json, .wasm),
+// which a hand raise covered before; with no hand raise left, every such file must move the version itself.
+const SW_SLOT = 'v0';                            // the CACHE_VERSION literal of a sw.src.js: a slot, never a version a user sees
+const swServed = app => app + '/sw.js';          // the file the browser registers and fetches
+const SW_KEY_SKIP = /(^|\/)tests?\/|\.md$|\.db$/;
+/** The tree as files: the working tree (git ls-files + the bytes on disk). */
+function fsIo(root) {
+  return { list: prefix => require('./tracked_files.js').trackedFiles(root, prefix),
+    read: f => { try { return fs.readFileSync(path.join(root, f)); } catch (e) { return null; } } };
+}
+/** The tree as files at a commit, read from git without a checkout (one `git cat-file --batch` for all files). */
+function gitIo(root, ref) {
+  const cp = require('child_process'), sha = cp.execFileSync('git', ['-C', root, 'rev-parse', '--verify', ref + '^{commit}'], { encoding: 'utf8' }).trim(), cache = new Map();
+  const io = { sha,
+    list: prefix => cp.execFileSync('git', ['-C', root, 'ls-tree', '-r', '--name-only', sha, '--', prefix || '.'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean),
+    prefetch: files => {
+      const want = [...new Set(files)].filter(f => !cache.has(f)); if (!want.length) return;
+      const out = cp.spawnSync('git', ['-C', root, 'cat-file', '--batch'], { input: want.map(f => sha + ':' + f).join('\n') + '\n', maxBuffer: 1 << 30 }).stdout;
+      let pos = 0;
+      for (const f of want) {
+        const nl = out.indexOf(10, pos), head = out.slice(pos, nl).toString('utf8'); pos = nl + 1;
+        if (/ missing$/.test(head)) { cache.set(f, null); continue; }
+        const size = +head.split(' ')[2]; cache.set(f, out.slice(pos, pos + size)); pos += size + 1;
+      }
+    },
+    read: f => { if (!cache.has(f)) io.prefetch([f]); return cache.get(f); } };
+  return io;
+}
+/** A module file's bytes for the readers (owner, deps candidates): the served sw.js is read from its committed source, so a check gives the same answer with or without a generated sw.js. */
+function moduleFile(root, f) {
+  const m = /^([^/]+)\/sw\.js$/.exec(f);
+  return m && fs.existsSync(path.join(root, m[1], 'sw.src.js')) ? m[1] + '/sw.src.js' : f;
+}
+/** The string literals of a worker that name a file outside its folder, resolved (parser; comments are not read). */
+function swOutsideNames(app, src) {
+  const R = require('./page_refs.js'), ast = R.parseJs(src), out = new Set();
+  const walk = n => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Literal' && typeof n.value === 'string' && n.value.startsWith('../')) {
+      const t = P.normalize(P.join(app, n.value.split(/[?#]/)[0]));
+      if (!t.startsWith(app + '/') && !t.startsWith('..')) out.add(t);
+    }
+    for (const k of Object.keys(n)) if (k !== 'range' && k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
+  };
+  if (ast) walk(ast);
+  return [...out].sort();
+}
+/**
+ * Write one app's service worker: <app>/sw.src.js with its precache slots filled from modules.json precacheOrder and CACHE_VERSION derived (see above).
+ * Nothing is written to disk here.
+ * @param {string} root @param {string} app
+ * @param {{read:(f:string)=>Buffer|null, list:(prefix:string)=>string[], prefetch?:(files:string[])=>void}} [io] - fsIo(root) (default) or gitIo(root, ref)
+ * @returns {{file:string, src:string, text:string, version:string, keys:string[], outside:string[], fails:string[]}}
+ *   keys = the "<file> <code>" lines the version is the hash of (sorted); outside = the files outside the folder among them.
+ */
+function swGenerate(root, app, io) {
+  io = io || fsIo(root);
+  const res = { file: swServed(app), src: null, text: null, version: null, keys: [], outside: [], fails: [] };
+  const mb = io.read(sourceFile(app)); if (!mb) { res.fails.push(sourceFile(app) + ': not found'); return res; }
+  let m; try { m = JSON.parse(mb.toString('utf8')); } catch (e) { res.fails.push(sourceFile(app) + ': not JSON'); return res; }
+  res.src = m.sw;
+  if (m.sw === swServed(app)) { res.fails.push(`${sourceFile(app)}: "sw" names ${m.sw}, the served file; it must name the committed source ${app}/sw.src.js (J6-L3)`); return res; }
+  const sb = io.read(m.sw); if (!sb) { res.fails.push(m.sw + ': not found'); return res; }
+  const src = sb.toString('utf8'), sf = GM().swFrame(m.sw, src);
+  if (!sf.sw.parsed || !sf.sw.cacheVersion) { res.fails.push(m.sw + ': cannot read PRECACHE_ASSETS / CACHE_VERSION'); return res; }
+  if (sf.sw.cacheVersion.value !== SW_SLOT) { res.fails.push(`${m.sw}: CACHE_VERSION must be the slot '${SW_SLOT}' (the version is derived when sw.js is written; never typed)`); return res; }
+  if (sf.pre.length !== m.precacheOrder.length) { res.fails.push(`${m.sw}: ${sf.pre.length} PRECACHE_ASSETS entries for ${m.precacheOrder.length} in precacheOrder; run: node scripts/gen_manifest.js --write ${app}`); return res; }
+  const own = io.list(app + '/').filter(f => !SW_KEY_SKIP.test(f) && f !== swServed(app) && f !== m.sw);
+  const outside = swOutsideNames(app, src);
+  if (io.prefetch) io.prefetch(own.concat(outside));
+  const line = f => { const b = io.read(f); return b ? f + ' ' + hash8(b) : null; };
+  const keys = own.map(line).filter(Boolean).concat(outside.map(line).filter(Boolean), [m.sw + ' ' + hash8(sb)]).sort();
+  res.outside = outside.filter(f => io.read(f) != null);
+  res.keys = keys;
+  res.version = 'v' + crypto.createHash('sha256').update(keys.join('\n')).digest('hex').slice(0, 8);
+  let text = '', pos = 0;
+  for (const sl of sf.slots) { text += src.slice(pos, sl.start) + (sl.sw === 'cv' ? "'" + res.version + "'" : "'" + m.precacheOrder[sl.i] + "'"); pos = sl.end; }
+  res.text = text + src.slice(pos);
   return res;
 }
 
@@ -287,8 +378,8 @@ const recOf = (m, from) => m.modules[from] || m.inline[from] || null;
 
 /** --write's refresh of the extracted fields: owner, and the call-time / import edges into `uses`. */
 function refresh(root, app, m, lines) {
-  const files = Object.keys(m.modules).filter(f => /\.m?js$/.test(f) && fs.existsSync(path.join(root, f)));
-  for (const f of Object.keys(m.modules)) m.modules[f].owner = files.includes(f) ? ownerOf(fs.readFileSync(path.join(root, f), 'utf8')) : '';
+  const files = Object.keys(m.modules).filter(f => /\.m?js$/.test(f) && fs.existsSync(path.join(root, moduleFile(root, f))));   // J6-L3: sw.js is read from its source
+  for (const f of Object.keys(m.modules)) m.modules[f].owner = files.includes(f) ? ownerOf(fs.readFileSync(path.join(root, moduleFile(root, f)), 'utf8')) : '';
   const rv = review(root, app, m); let added = 0;
   for (const e of rv.unrecordedUses) { const rec = recOf(m, e.from) || (m.inline[e.from] = { deps: [], uses: [], notDeps: [] }); rec.uses = [...new Set([...rec.uses, e.to])].sort(); added++; }
   lines.push(`§MANIFEST_REFRESH app=${app} owner_gap=${Object.values(m.modules).filter(x => x.owner === '').length} uses_added=${added} unreviewed_forcing=${rv.unreviewed.length}`);
@@ -378,7 +469,7 @@ function check(root, app, o) {
     hand.forEach(x => lines.push('§DEPS_HAND ' + x)); info.hand = hand.length;
     const files = Object.keys(m.modules), wit = witnessesOf(root, app, files); let ownerBad = 0;
     for (const f of files) {
-      const want = /\.m?js$/.test(f) && fs.existsSync(path.join(root, f)) ? ownerOf(read(f)) : '';
+      const want = /\.m?js$/.test(f) && fs.existsSync(path.join(root, moduleFile(root, f))) ? ownerOf(read(moduleFile(root, f))) : '';   // J6-L3: sw.js is read from its source
       if (JSON.stringify(want) !== JSON.stringify(m.modules[f].owner)) { ownerBad++; lines.push(`§MANIFEST_C15_MISS module=${f} field=owner manifest=${JSON.stringify(m.modules[f].owner)} extractor=${JSON.stringify(want)}`); }
     }
     info.ownerBad = ownerBad;
@@ -536,4 +627,4 @@ function adopt(root, app, files, o) {
   return { m, fails, lines, texts };
 }
 
-module.exports = { adopt, SCHEMA, PHONE_GROUPS, sourceFile, hasSource, serialize, expand, targetOf, hash8, EXTERNAL, align, write, check, order, init, refresh, review, ownerOf, witnessesOf, FORCING, BEGIN_TAGS, END_TAGS, BEGIN_PRE, END_PRE };
+module.exports = { SW_SLOT, swServed, swGenerate, swOutsideNames, fsIo, gitIo, moduleFile, adopt, SCHEMA, PHONE_GROUPS, sourceFile, hasSource, serialize, expand, targetOf, hash8, EXTERNAL, align, write, check, order, init, refresh, review, ownerOf, witnessesOf, FORCING, BEGIN_TAGS, END_TAGS, BEGIN_PRE, END_PRE };
