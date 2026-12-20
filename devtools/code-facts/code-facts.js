@@ -71,7 +71,7 @@ async function askQuery(expr) {
   try { v = SAVED.run(expr, Query.on(db)); }
   catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
   db.close();
-  if (Array.isArray(v) && v.length && v[0] && v[0].WitnessFile != null && v[0].LastVerdict === undefined) { const IM = require(path.join(__dirname, 'impact.js')); v = v.map(r => Object.assign({}, r, { LastVerdict: IM.lastVerdict(r.WitnessFile) })); }   // A1: a witness's last verdict is read live, never stored
+  if (!argv.includes('--json') && Array.isArray(v) && v.length && v[0] && v[0].WitnessFile != null && v[0].LastVerdict === undefined) { const IM = require(path.join(__dirname, 'impact.js')); v = v.map(r => Object.assign({}, r, { LastVerdict: IM.lastVerdict(r.WitnessFile) })); }   // A1: a witness's last verdict is read live, never stored; only in the printed table: --json stays the Query's own rows
   if (argv.includes('--json')) { process.stdout.write(JSON.stringify(v, null, 1) + '\n'); return 0; }
   const list = Array.isArray(v) ? v : (v && typeof v === 'object') ? [v] : null;
   if (!list) { process.stdout.write(String(v) + '\n'); return 0; }
