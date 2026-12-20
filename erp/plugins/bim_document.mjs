@@ -368,6 +368,8 @@ export async function activate(ctx) {
   // §PLAN-4D5D: "Master Schedule 4D/5D" (AD_Process P_PLAN). NO schedule logic here: the plan is read by the Manufacturing module's own functions (libero_mrp.mjs masterSchedule /
   //   ratesPack / planTemplate, loaded as a library - read only, they work on whatever PP_Order / PP_MRP rows the plant has); the three JSON objects are stored under one key the
   //   Viewer's 4D/5D page reads (viewer/plan_view.js: localStorage 'erp_plan:<id>', IndexedDB when it does not fit) and the page is opened on it, the way Open in Modeller / Viewer opens an app.
+  // the ERP's own header logo, as this installation shows it now (theme file or the client's logo): the 4D/5D page shows the same one over a plan (owner 2026-12-20)
+  const erpLogo = () => { try { const im = globalThis.document && globalThis.document.querySelector('#idmp-logo img'); return im && im.src ? String(im.src) : null; } catch (e) { return null; } };
   let planLib = null;
   try { const mto = (await import('./libero_mto.mjs')).create({ docAction: ctx.docAction }); planLib = (await import('./libero_mrp.mjs')).create({ docAction: ctx.docAction, libero: { mto }, callout: ctx.callout }); }
   catch (e) { console.log('§PLAN-4D5D library not loaded: ' + (e && e.message)); }
@@ -389,7 +391,7 @@ export async function activate(ctx) {
       try { globalThis.localStorage.removeItem('erp_plan:' + id); } catch (e) { /* no stale plan is shown while the new one is worked out */ }
       const tab = globalThis.open(url, '_blank'), blocked = !tab;
       const schedule = planLib.masterSchedule(trx, this.plant);
-      const payload = { schedule, rates: planLib.ratesPack(trx, this.plant), template: planLib.planTemplate(trx, this.plant), savedAt: (trx.env && trx.env.now) || null }, text = JSON.stringify(payload);
+      const payload = { schedule, rates: planLib.ratesPack(trx, this.plant), template: planLib.planTemplate(trx, this.plant), savedAt: (trx.env && trx.env.now) || null, logo: erpLogo() }, text = JSON.stringify(payload);
       const m = schedule._meta, say = (where) => console.log('§PLAN-4D5D plant=' + this.plant + ' schedule=' + id + ' tasks=' + m.leafCount + ' links=' + m.links + ' uncosted=' + m.uncosted + ' bytes=' + text.length + ' stored=' + where + ' tab=' + (blocked ? 'BLOCKED' : 'opened-first') + ' url=' + url);
       let where = null; try { globalThis.localStorage.setItem('erp_plan:' + id, text); where = 'localStorage'; } catch (e) { where = null; }
       if (where) say(where);

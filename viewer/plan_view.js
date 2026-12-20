@@ -171,6 +171,15 @@
     if (global.ForeignSchedule) return Promise.resolve();
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = LAZY[0]; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('foreign_schedule.js did not load')); }; document.head.appendChild(s); });
   }
+  var BRAND = 'ERP-OOTB';
+  function brand(logo) {
+    var h1 = document.querySelector('h1'), n = 0;
+    if (h1) { for (var c = h1.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /BIM OOTB/.test(c.nodeValue)) { c.nodeValue = c.nodeValue.replace('BIM OOTB', BRAND); n++; }
+      if (logo && !document.getElementById('plan-logo')) { var im = document.createElement('img'); im.id = 'plan-logo'; im.alt = ''; im.src = logo; im.style.cssText = 'height:34px;width:auto;vertical-align:middle;margin-right:12px;background:#fff;border-radius:4px;padding:2px 6px';
+        im.onerror = function () { im.remove(); log('§PLAN_VIEW_BRAND logo did not load: ' + logo); }; h1.insertBefore(im, h1.firstChild); } }
+    if (/BIM OOTB/.test(document.title)) document.title = document.title.replace('BIM OOTB', BRAND); else if (document.title.indexOf(BRAND) < 0) document.title = BRAND + ' \u2014 4D/5D';
+    log('§PLAN_VIEW_BRAND title="' + document.title + '" heading="' + (h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : '') + '" logo=' + (logo || 'none') + ' headingTextNodesChanged=' + n);
+  }
   function boot(id, SQL, els) {
     els = els || {}; var info = els.info || document.getElementById('info'), root = els.root || document.getElementById('charts');
     // the ERP opens this page FIRST (inside the click, so the browser lets the tab open) and stores the plan a moment later: wait for it, saying so, before giving up
@@ -184,6 +193,9 @@
       var model = build(db); if (!model) { if (info) info.textContent = 'The plan holds no dated task.'; return null; }
       log('§PLAN_VIEW_BOOT id=' + id + ' from=' + hit.from + ' savedAt=' + (hit.payload.savedAt || '-') + ' has rates=' + !!hit.payload.rates + ' template=' + !!hit.payload.template);
       if (info) info.textContent = model.name + ' \u00b7 ' + model.taskCount + ' tasks \u00b7 ' + money(model.total, model.currency);
+      // a plan comes from the ERP: the page says so (owner 2026-12-20: the title reads ERP-OOTB, not BIM OOTB, and the ERP's own logo shows). The logo is the address the ERP's
+      //   header logo had when the plan was handed over (payload.logo) - whatever that installation shows; no name or picture is fixed here.
+      brand(hit.payload.logo);
       render(root, model, hit.payload); global.__planView = { model: model, db: db, payload: hit.payload };
       return model;
     });

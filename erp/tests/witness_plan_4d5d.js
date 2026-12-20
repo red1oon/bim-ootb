@@ -74,11 +74,11 @@ function FIXTURE(db, TODAY) {   // labelled fixture = the GWR request's fixtureS
   // the browser things the process touches, as plain stand-ins: a key/value store, the page address, the opener
   const store = new Map(), opened = []; const events = []; let blockTab = false;
   globalThis.localStorage = { setItem: (a, b) => { events.push('store'); if (BREAK !== 'nostore') store.set(a, b); }, getItem: (a) => (store.has(a) ? store.get(a) : null), removeItem: (a) => { store.delete(a); } };
-  globalThis.location = { href: 'http://localhost/erp/idempiere.html' }; globalThis.open = (u) => { events.push('open'); if (blockTab) return null; opened.push(u); return {}; };
+  globalThis.location = { href: 'http://localhost/erp/idempiere.html' }; globalThis.document = { querySelector: (q) => (q === '#idmp-logo img' ? { src: 'http://localhost/erp/theme/default/images/header-logo.png' } : null) }; globalThis.open = (u) => { events.push('open'); if (blockTab) return null; opened.push(u); return {}; };
   const r2 = run(PID, { S_Resource_ID: 50000 });
   const key = [...store.keys()][0] || null, pay = key ? JSON.parse(store.get(key)) : null, id = pay ? pay.schedule.schedules[0].id : 'ERP_PLAN_Fertilizer Plant';
-  check('P2 the process stores schedule + rates + template and opens the 4D/5D page on it', r2.ok && (BREAK === 'nostore' || (!!pay && key === 'erp_plan:' + id && !!pay.rates && !!pay.template && pay.schedule._meta.leafCount > 0)) && opened.length === 1 && opened[0] === 'http://localhost/viewer/boq_charts.html?plan=' + encodeURIComponent(id),
-    { summary: r2.summary, key, opened, leaf: pay && pay.schedule._meta.leafCount, bytes: key ? store.get(key).length : 0 });
+  check('P2 the process stores schedule + rates + template and opens the 4D/5D page on it', r2.ok && (BREAK === 'nostore' || (!!pay && key === 'erp_plan:' + id && !!pay.rates && !!pay.template && pay.schedule._meta.leafCount > 0 && pay.logo === 'http://localhost/erp/theme/default/images/header-logo.png')) && opened.length === 1 && opened[0] === 'http://localhost/viewer/boq_charts.html?plan=' + encodeURIComponent(id),
+    { summary: r2.summary, key, opened, leaf: pay && pay.schedule._meta.leafCount, logo: pay && pay.logo, bytes: key ? store.get(key).length : 0 });
   // the page's own path (viewer/plan_view.js boot = load -> adoptIntoDb -> build), run here on the stored text
   const VW = path.join(ERP, '..', 'viewer'), FS4 = require(path.join(VW, 'foreign_schedule.js')), SA4 = require(path.join(VW, 'schedule_author.js')), RD4 = require(path.join(VW, 'schedule_read_4d.js')), PV = require(path.join(VW, 'plan_view.js'));
   const hit = await PV.load(id); let model = null;
