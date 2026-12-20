@@ -113,6 +113,24 @@ jobs:
           if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
           echo "§TABLE_CONTRACT_CI apps=3 verdict=PASS"
 
+      # W-RATCHET-GATE (bim-compiler prompts/JASAD_ROADMAP.md C2, owner 2026-12-20: "I am worried they may drift apart"): the numbers that say how much
+      # of the code the Code Dictionary can READ (phantom / untied uses of the shared object, files that do not parse, SQL whose table is built at
+      # run time, database handle names, ambiguous calls, functions with an outline, undeclared writers) may not get worse. A red prints the new rows
+      # (File | Line | Function | What) and the two ways out: write it in a shape the dictionary reads, or accept it with its reason:
+      #   node devtools/code-facts/code-facts.js ratchet --accept <name> --why "<reason>"   (the reason becomes a line of devtools/code-facts/ratchets.json)
+      # Exit 0 alone is not a pass: the §RATCHET_GATE line must say verdict=PASS.
+      - name: The dictionary reads no less (W-RATCHET-GATE)
+        run: |
+          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
+          git fetch --no-tags --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || true
+          node devtools/code-facts/code-facts.js ratchet --gate --base origin/main < /dev/null > logs/ci_ratchet_gate.log 2>&1 || rc=$?
+          v=$(grep -E '^§RATCHET_GATE ' logs/ci_ratchet_gate.log | tail -1 || true)
+          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            cat logs/ci_ratchet_gate.log | tail -60
+            echo "::error::The code dictionary reads less after this change: see the rows above, and the two ways out under them."; exit 1
+          fi
+
       # W-MANIFEST-ROUNDTRIP (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, B0; #3195): one manifest per app (viewer, erp, modeller)
       # is built from the pages, lazy lists and service workers, and every one of those files must regenerate from it byte-identical.
       # A hand edit in a spelling the generator cannot write (a script tag with an extra attribute, a non-literal precache entry) fails here,
