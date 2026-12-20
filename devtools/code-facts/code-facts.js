@@ -36,6 +36,8 @@ const EXTRA = [
   ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
   ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
+  ['sustain', 'the SUSTAIN numbers (how hard the code is to keep up), from the tree and 90 days of git: own files over 2,000 lines, the longest, vendored libraries in two versions, bytes of identical vendored copies, file pairs that always change together, files per commit (p90), the share of commits touching a sw.js. sustain <name> --value prints one number (a ratchet\'s how); --json the rows', 'code-facts sustain'],
+  ['scale', 'the SCALE numbers, HARVESTED from saved bake / witness logs (runs nothing): heap per million vertices, the largest model loaded, geometry released off screen; a table of each building found (heap peak, log, code stamp, STALE when older than 60 days). scale <name> --value prints one number, or NOT MEASURED and why', 'code-facts scale'],
   ['new', 'start something new from a row: new writer --file <f> --table <t> --function <fn> (a skeleton + its owner line in <app>/questions.json) · new field --file <f> --name <n> --holds <what> (A.<n> = null in the file\'s setup function; refused when the object holds it) · new witness --for <file> (the New-witness stub + its PROVES: line) · new question --name <n> --query \'new Query(…)…\' (your own queries.json). A dry run unless --write; never overwrites; prints the witness to run', 'code-facts new writer --file viewer/x.js --table tasks --function saveTask'],
   ['complete', 'what the editor would offer at a place: complete <file> <line> <col> (1-based): tables / columns inside SQL, the shared object\'s fields, § tags, a module\'s members, each from the Code Dictionary; nothing in a comment or a plain string (--json)', 'code-facts complete viewer/grid_drag.js 682 40'],
   ['drill', 'something to practise on: ONE function of the Code Dictionary (2 to 8 touch rows, one a write) and five questions about it; the same --seed N gives the same function, no seed = today\'s (one a day); --app viewer|modeller|erp; then drill --answer prints the rows of @touches, @outline (counted) and @callers. Reads only', 'code-facts drill'],
@@ -43,7 +45,7 @@ const EXTRA = [
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'ratchet', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -161,6 +163,13 @@ if (require.main === module) (async () => {
       process.stdout.write(a.ok ? '§RATCHET_ACCEPT name=' + a.name + ' value=' + a.value + ' why=' + JSON.stringify(argv[wi + 1]) + ' (commit the baseline file: the reason is a line of the PR)\n' : 'code-facts ratchet --accept: ' + a.why + '\n'); process.exitCode = a.ok ? 0 : 1; return;
     }
     const r = argv.includes('--gate') ? await RT.gate(o) : RT.run(o);
+    if (argv.includes('--scorecard')) {   // JASAD J3: every line of the baseline file, Scalable or Sustainable, with how it is measured and whether CI gates it
+      const rows = RT.scorecard(r, RT.load(o.file)); let head = ''; try { head = require('child_process').execFileSync('git', ['-C', S.ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* no git */ }
+      if (argv.includes('--md')) process.stdout.write(RT.scorecardMd(rows, head, new Date().toISOString().slice(0, 10)));
+      else printTable(rows.map(x => Object.assign({}, x, { How: String(x.How).slice(0, 60), AtCommit: String(x.AtCommit).slice(0, 40), Verdict: x.Verdict + (x.Why ? ': ' + String(x.Why).slice(0, 60) : '') })), ['Metric', 'Kind', 'Baseline', 'AtCommit', 'How', 'Gated', 'Now', 'Verdict']);
+      process.stdout.write('§RATCHET_SCORECARD rows=' + rows.length + ' ratchets=' + RT.load(o.file).ratchets.length + ' scalable=' + rows.filter(x => x.Kind === 'Scalable').length + ' sustainable=' + rows.filter(x => x.Kind === 'Sustainable').length + ' gated=' + rows.filter(x => x.Gated === 'yes').length + ' not_measured=' + rows.filter(x => x.Now === 'NOT MEASURED').length + ' zero_for_unmeasured=' + rows.filter(x => x.Verdict === 'NOT MEASURED' && x.Now === 0).length + '\n');
+      process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+    }
     if (argv.includes('--gate')) {
       printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
       for (const x of r.rows.filter(y => y.Verdict === 'WORSE')) {
@@ -172,6 +181,27 @@ if (require.main === module) (async () => {
     if (argv.includes('--json')) process.stdout.write(JSON.stringify(r.rows, null, 1) + '\n'); else printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
     if (argv.includes('--write')) { const moved = RT.write(o, r); process.stdout.write('§RATCHET_WRITE moved=' + moved.length + (moved.length ? ' (' + moved.join(', ') + ')' : '') + ' (a WORSE value is never written)\n'); }
     process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+  }
+  if (verb === 'scale') {   // JASAD J2: devtools/code-facts/scale.js (ONE lib, a harvester of saved logs)
+    const SC = require(path.join(__dirname, 'scale.js')), want = rest.filter(x => !/^--/.test(x))[0];
+    if (want && !SC.NUMBERS[want]) { process.stderr.write('code-facts scale: no number named ' + want + ' (' + Object.keys(SC.NUMBERS).join(', ') + ')\n'); process.exitCode = 1; return; }
+    if (argv.includes('--value')) { const r = SC.NUMBERS[want || 'heap_gb_per_million_vertices'](); if (r.value == null) { process.stdout.write('NOT MEASURED: ' + r.why + '\n'); return; } process.stdout.write(r.value + '\n'); return; }
+    const h = SC.harvest(), nums = Object.entries(SC.NUMBERS).map(([n, f]) => Object.assign({ name: n }, f()));
+    if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ harvest: h, numbers: nums }, null, 1) + '\n'); return; }
+    printTable(h.rows.map(r => ({ Building: r.Building, Vertices: r.Vertices == null ? 'not logged' : r.Vertices, HeapPeakGB: r.HeapPeakBytes == null ? '-' : (r.HeapPeakBytes / 1e9).toFixed(2), LoggedAt: r.LoggedAt, CodeStamp: r.CodeStamp, Stale: r.Stale ? 'STALE' : '', Log: r.Log })), ['Building', 'Vertices', 'HeapPeakGB', 'LoggedAt', 'CodeStamp', 'Stale', 'Log']);
+    for (const r of nums) process.stdout.write('§SCALE name=' + r.name + ' value=' + (r.value == null ? 'NOT_MEASURED' : r.value) + (r.value == null ? ' why="' + r.why + '"' : '') + '\n');
+    process.stdout.write('§SCALE_HARVEST logs=' + h.logs + ' buildings=' + h.rows.length + ' with_both=' + h.rows.filter(r => r.Vertices != null && r.HeapPeakBytes != null).length + ' stale=' + h.rows.filter(r => r.Stale).length + '\n');
+    return;
+  }
+  if (verb === 'sustain') {   // JASAD J1: devtools/code-facts/sustain.js (ONE lib; ratchets.json's sustain_* lines run `sustain <name> --value`)
+    const SU = require(path.join(__dirname, 'sustain.js')), want = rest.filter(x => !/^--/.test(x))[0], names = want ? [want] : Object.keys(SU.NUMBERS);
+    if (want && !SU.NUMBERS[want]) { process.stderr.write('code-facts sustain: no number named ' + want + ' (' + Object.keys(SU.NUMBERS).join(', ') + ')\n'); process.exitCode = 1; return; }
+    const out = names.map(n => Object.assign({ name: n }, SU.NUMBERS[n](S.ROOT)));
+    if (argv.includes('--value')) { const r = out[0]; if (r.value == null) { process.stderr.write('NOT MEASURED: ' + r.why + '\n'); process.exitCode = 1; return; } process.stdout.write(r.value + '\n'); return; }
+    if (argv.includes('--json')) { process.stdout.write(JSON.stringify(out, null, 1) + '\n'); return; }
+    printTable(out.map(r => ({ Name: r.name, Value: r.value == null ? 'NOT MEASURED' : r.value, 'Top rows': r.value == null ? r.why : r.rows.slice(0, 2).map(x => x.what).join(' · ').slice(0, 160) })), ['Name', 'Value', 'Top rows']);
+    for (const r of out) process.stdout.write('§SUSTAIN name=' + r.name + ' value=' + (r.value == null ? 'NOT_MEASURED' : r.value) + ' rows=' + r.rows.length + (r.window ? ' window=' + r.window : '') + '\n');
+    return;
   }
   if (verb === 'drill') {   // JASAD H4: devtools/code-facts/drill.js (ONE lib); the last pick is kept in ~/.cache/bim_code_facts/drill_last.json for --answer
     const fs = require('fs'), os = require('os'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), DR = require(path.join(__dirname, 'drill.js'));

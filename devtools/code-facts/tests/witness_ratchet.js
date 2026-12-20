@@ -33,8 +33,8 @@ const w = Witness('RATCHET').population(() => pop).schema(Row)
   .invariant('the number = the same command\'s output read again with the ratchet\'s regex here', rs => rs.every(r => r.now === r.again))
   .invariant('every measured ratchet has a baseline, and none is WORSE on this tree', rs => rs.every(r => r.baseline != null && r.verdict !== 'WORSE' && r.verdict !== 'NO BASELINE'))
   .redControl(rs => { rs[0].verdict = 'FAIL'; return rs; }).run(say);
-const manual = res.rows.filter(r => r.Verdict === 'NOT MEASURED'), manualOk = manual.every(r => r.Now == null && r.Baseline == null);
-say(`  ${manualOk ? 'PASS' : 'FAIL'} ${manual.length} manual ratchet(s) reported NOT MEASURED with no value guessed: ${manual.map(r => r.Name).join(', ')}`);
+const manual = res.rows.filter(r => r.Verdict === 'NOT MEASURED'), manualOk = manual.every(r => r.Now == null);   // J2: a NOT MEASURED line may keep an earlier baseline (the benchmark doc's), never a guessed Now
+say(`  ${manualOk ? 'PASS' : 'FAIL'} ${manual.length} manual ratchet(s) reported NOT MEASURED with no Now value guessed: ${manual.map(r => r.Name).join(', ')}`);
 
 // planted baselines: every case known
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cfratchet-')), pf = path.join(tmp, 'ratchets.json'), side = path.join(tmp, 'side.json');
@@ -69,9 +69,14 @@ say(`  ${red3 ? 'PASS' : 'FAIL'} red: a command that prints no number is FAIL (n
 let pOk = 0; for (const [label, ok] of checks) { say((ok ? '  PASS ' : '  FAIL ') + 'planted: ' + label); if (ok) pOk++; }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* temp */ }
 
-const red = (w.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0) + (red1 ? 1 : 0) + (red2 ? 1 : 0) + (red3 ? 1 : 0);
-const verdict = !st.measured ? 'INCONCLUSIVE' : (w.fail === 0 && manualOk && pOk === checks.length && red === 4) ? 'PASS' : 'FAIL';
+// J3 the scorecard: one row per line of the baseline file, every NOT MEASURED shown as such. RED: a scorecard that prints 0 for a never-measured number.
+const card = RT.scorecard(res, doc), cardOk = card.length === doc.ratchets.length && card.filter(r => r.Verdict === 'NOT MEASURED').every(r => r.Now === 'NOT MEASURED') && card.every(r => r.Kind === 'Scalable' || r.Kind === 'Sustainable');
+const zeroCard = card.map(r => r.Verdict === 'NOT MEASURED' ? Object.assign({}, r, { Now: 0 }) : r), red4 = !(zeroCard.filter(r => r.Verdict === 'NOT MEASURED').every(r => r.Now === 'NOT MEASURED'));
+say(`  ${cardOk ? 'PASS' : 'FAIL'} J3 scorecard: rows=${card.length} ratchets=${doc.ratchets.length} not_measured shown as such=${card.filter(r => r.Now === 'NOT MEASURED').length} (scalable=${card.filter(r => r.Kind === 'Scalable').length} sustainable=${card.filter(r => r.Kind === 'Sustainable').length})`);
+say(`  ${red4 ? 'PASS' : 'FAIL'} J3 red: a scorecard printing 0 for a never-measured number is refused`);
+const red = (w.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0) + (red1 ? 1 : 0) + (red2 ? 1 : 0) + (red3 ? 1 : 0) + (red4 ? 1 : 0);
+const verdict = !st.measured ? 'INCONCLUSIVE' : (w.fail === 0 && manualOk && cardOk && pOk === checks.length && red === 5) ? 'PASS' : 'FAIL';
 say(RT.line(st));
-say(`§RATCHET_W ratchets=${st.ratchets} measured=${st.measured} not_measured=${st.not_measured} same=${st.same} better=${st.better} worse=${st.worse} planted=${pOk}/${checks.length} red=${red}/4 verdict=${verdict}`);
+say(`§RATCHET_W ratchets=${st.ratchets} measured=${st.measured} not_measured=${st.not_measured} same=${st.same} better=${st.better} worse=${st.worse} planted=${pOk}/${checks.length} scorecard_rows=${card.length} red=${red}/5 verdict=${verdict}`);
 const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], lines.join('\n') + '\n');
 process.exit(verdict === 'PASS' ? 0 : 1);
