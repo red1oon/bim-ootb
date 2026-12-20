@@ -34,7 +34,7 @@ Viewer ever asks for, and only for large Revit files.
 Your browser may ask once whether this site may reach devices on your computer: allow it, or the page cannot talk to
 the instrument.
 
-**Build it yourself** (Rust 1.88 or newer): `cargo build --release` in this folder; the program is
+**Build it yourself** (Rust 1.88 or newer): first `bash ../rvt-readers/patch_rvt_rs.sh` (makes the pinned reader plus our one-line patch, see `../rvt-readers/README-RVT.md` "Patched reader"), then `cargo build --release` in this folder; the program is
 `target/release/rvt-vault`.
 
 **Save back uses RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `14db78c`). The release carries it
@@ -43,7 +43,7 @@ channel and telemetry switched off, in a private temporary folder; the instrumen
 connects nowhere. (Developers building from source: `--rvtio <path to RvtIO.Cli>`, or the lane's traced wrapper
 `--rvtio-nonet <rvtio_nonet.sh>`; `--rvtmove <path>` for the move / type / delete writer built from `rvtmove/`.) Without RvtIO, Save back answers `no_rvtio` and writes nothing.
 
-**The reader inside** is rvt-rs 0.29.0 (commit `4980cbe`), Apache-2.0, a clean-room Revit reader by its own authors
+**The reader inside** is rvt-rs 0.29.0 (commit `4980cbe`, plus one one-line patch of ours, `GFlipControl`, upstream #2373), Apache-2.0, a clean-room Revit reader by its own authors
 (https://github.com/DrunkOnJava/rvt-rs). What it reads well and what it does not was measured against Revit's own IFC
 export: bim-compiler `prompts/MODELLER_MASTER.md` §RVT-BRIDGE RESULT. The Viewer shows that as a yellow line after
 opening.

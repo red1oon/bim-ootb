@@ -16,7 +16,8 @@ function install(ROOT) {
       createDiagnosticCollection(name) { reg.diags = reg.diags || {}; reg.diag = reg.diags[name] = { name, m: new Map(), set(u, d) { this.m.set(u.fsPath, d); }, delete(u) { this.m.delete(u.fsPath); }, dispose() {} }; return reg.diag; },
       registerCodeActionsProvider(sel, p, meta) { reg.actions = (reg.actions || []).concat([{ sel, p, meta }]); return { dispose() {} }; },
       registerReferenceProvider(sel, p) { reg.refs = (reg.refs || []).concat([{ sel, p }]); return { dispose() {} }; },
-      registerCodeLensProvider(sel, p) { reg.lens = (reg.lens || []).concat([{ sel, p }]); return { dispose() {} }; }
+      registerCodeLensProvider(sel, p) { reg.lens = (reg.lens || []).concat([{ sel, p }]); return { dispose() {} }; },
+      registerCompletionItemProvider(sel, p, ...triggers) { reg.completion = (reg.completion || []).concat([{ sel, p, triggers }]); return { dispose() {} }; }
     },
     workspace: {
       openTextDocument(x) { reg.opened.push(x); return Promise.resolve({ uri: { fsPath: typeof x === 'string' ? x : '' } }); },
