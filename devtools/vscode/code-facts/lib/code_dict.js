@@ -57,4 +57,10 @@ function ask(st, name, args) {
   const expr = S.expand(q, args); try { const v = S.run(expr, st.Query); return Array.isArray(v) ? { ok: true, rows: v, expr } : { ok: true, value: v, expr }; } catch (e) { return { ok: false, why: e.message, expr }; }
 }
 const missingText = st => 'The Code Dictionary is not built yet (' + st.file + (st.why && st.why !== 'missing' ? ': ' + st.why : '') + '). Run ' + BUILD + ' (about 10 seconds), or in a terminal: node devtools/code-facts/code-facts.js dict';
-module.exports = { open, tableAt, access, hover, references, ask, inString, dictFile, missingText, BUILD };
+/** G9b: the innermost named function of a file that holds a line (1-based), or null. { Name, Line, EndLine } */
+function functionAt(st, file, line) { return new st.Query('CF_Function', 'CF_Module.Name=? AND CF_Function.Line<=? AND CF_Function.EndLine>=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters(file, line, line).setSelectColumns('Name', 'Line', 'EndLine').setOrderBy('CF_Function.Line DESC, CF_Function.EndLine').list()[0] || null; }
+/** G9b: the steps of one function (the rows of the saved question @outline, with File so a pick can open the place; two functions of one name in a file are told apart by their line). */
+function outline(st, file, fn) { return new st.Query('CF_Step', 'File=? AND FunctionName=? AND FunctionLine=?').setParameters(file, fn.Name, fn.Line).setSelectColumns('File', 'Line', 'Step', 'Calls', 'Touches').setOrderBy('Seq').list(); }
+/** G10: every call that lands on one function (the rows of @callers, narrowed to this function's own file and line). */
+function callers(st, file, fn) { return new st.Query('CF_Call', 'TargetFile=? AND TargetFunction=? AND TargetLine=?').setParameters(file, fn.Name, fn.Line).setSelectColumns('File', 'Line', 'FunctionName', 'Callee', 'How', 'Certainty').setOrderBy('File, Line').list(); }
+module.exports = { open, tableAt, access, hover, references, ask, functionAt, outline, callers, inString, dictFile, missingText, BUILD };

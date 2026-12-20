@@ -407,10 +407,14 @@ export function create(ctx) {
   //   no date is computed here: a works order's dates are its own DateStartSchedule / DateFinishSchedule (what the capacity plan wrote), a purchase's are its PP_MRP supply row's
   //   (order-by = DateStartSchedule, arrival = DateFinishSchedule, what the material plan wrote). Shape = viewer/foreign_schedule.js toScheduleData, so the ONE writer the viewer already
   //   has (ForeignSchedule.adoptIntoDb) stores it and the viewer's own readers (ScheduleAuthor.activeSchedule, ScheduleRead4D.readTasks) read it. task_elements stays EMPTY: a BoQ line has
-  //   no model element until it is mapped to one. taskSequences stays EMPTY: Libero keeps no link between a planned order and the order that needs it (no pegging) - none is invented. ════
+  //   no model element until it is mapped to one. ════
   function masterSchedule(trx, plantId) {
     const plant = trx.get('s_resource', plantId); if (!plant) return null;
     const client = Number(plant.ad_client_id), d10 = (v) => (v == null ? null : String(v).slice(0, 10)), mine = (x) => Number(x.ad_client_id) === client;
+    // The capacity plan schedules BACKWARD and sets each level one second before the level above (a week that works Monday starts at 23:59:57 the night before). Two readings follow,
+    //   both within one minute: a start inside the last minute of a day is the NEXT day's start (the day the work begins); a supply feeds an order when it is there by that start.
+    const MIN = 60000, DAY = 86400000, ms = (v) => Date.parse(String(v).slice(0, 19).replace(' ', 'T') + 'Z');
+    const startDay = (v) => { if (v == null) return null; const t = ms(v), nx = Math.ceil(t / DAY) * DAY; return nx !== t && nx - t <= MIN ? new Date(nx).toISOString().slice(0, 10) : d10(v); };
     const dayN = (s) => Math.round(Date.parse(s + 'T00:00:00Z') / 86400000), sid = 'ERP_PLAN_' + plant.value, tasks = [], seen = {}, uomOf = {};
     const prodOf = (id) => { const pr = trx.get('m_product', id) || {}; if (!(id in uomOf)) { const u = trx.get('c_uom', pr.c_uom_id) || {}; uomOf[id] = String(u.uomsymbol || u.name || '').trim(); } return pr; };
     const summary = (kind, pr) => { const id = 'W:' + kind + ':' + pr.value; if (!seen[id]) { seen[id] = 1;
@@ -418,18 +422,44 @@ export function create(ctx) {
         earlyStart: null, earlyFinish: null, lateStart: null, lateFinish: null, freeFloat: null, totalFloat: null, isCritical: null, status: null }); } return id; };
     const leaf = (id, parent, name, s, f, status) => tasks.push({ id, scheduleId: sid, wbsParent: parent, name, bindSelector: null, predefinedType: null, isSummary: 0, scheduleStart: s, scheduleFinish: f,
       scheduleDuration: s && f ? 'P' + (dayN(f) - dayN(s)) + 'D' : null, earlyStart: null, earlyFinish: null, lateStart: null, lateFinish: null, freeFloat: null, totalFloat: null, isCritical: null, status });
+    // cost of a task = its OWN cost, so the tasks add up to the plan's cost with nothing counted twice: a works order = its routing steps' required time x the work centre's standard
+    //   rate (what Activity Control books; the materials it uses are the cost of the tasks that make or buy them); a purchase = the requisition line's Qty x PriceActual.
+    //   A step whose routing time unit is not the work centre's own unit is NOT converted here: the task's cost stays null and is counted (no guessed conversion).
+    const costs = [], cur = (trx.get('c_currency', (trx.find('c_acctschema', {}).filter(mine)[0] || {}).c_currency_id) || {}).iso_code || null;
+    const resEl = trx.find('m_costelement', {}).filter((e) => mine(e) && e.costelementtype === 'R' && e.isactive !== 'N').map((e) => Number(e.m_costelement_id)), rateOf = {};
+    const rate = (rid) => { if (!(rid in rateOf)) { const r = trx.get('s_resource', rid), rt = r && trx.get('s_resourcetype', r.s_resourcetype_id), u = rt && trx.get('c_uom', rt.c_uom_id), pr = r && trx.find('m_product', { s_resource_id: rid }).filter(mine)[0];
+      const c = pr && trx.find('m_cost', { m_product_id: pr.m_product_id }).filter((x) => resEl.indexOf(Number(x.m_costelement_id)) >= 0)[0]; rateOf[rid] = c ? { price: dec(c.currentcostprice), unit: String((u && u.uomsymbol) || '').trim() } : null; } return rateOf[rid]; };
+    let noCost = 0;
+    const orderCost = (o) => { const wf = trx.find('pp_order_workflow', { pp_order_id: o.pp_order_id })[0] || {}, nodes = trx.find('pp_order_node', { pp_order_id: o.pp_order_id }); let sum = dec(0);
+      for (const n of nodes) { const t = dec(n.durationrequiered || 0).add(dec(n.setuptimerequiered || 0)); if (t.signum() === 0) continue; const r = n.s_resource_id != null ? rate(n.s_resource_id) : null;
+        if (!r || r.unit !== String(wf.durationunit || '').trim()) return null; sum = sum.add(t.multiply(r.price)); }
+      return Number(sum.setScale(2, 'HALF_UP').toString()); };
     const orders = trx.find('pp_order', { s_resource_id: plantId }).filter((o) => mine(o) && o.docstatus !== 'VO' && o.docstatus !== 'CL').sort((x, y) => String(x.datestartschedule).localeCompare(String(y.datestartschedule)) || Number(x.pp_order_id) - Number(y.pp_order_id));
     for (const o of orders) { const pr = prodOf(o.m_product_id);
-      leaf('MO:' + o.documentno, summary('MAKE', pr), pr.name + ' ' + Number(o.qtyordered) + ' ' + uomOf[o.m_product_id] + ' (' + o.documentno + ')', d10(o.datestartschedule), d10(o.datefinishschedule), o.docstatus); }
+      leaf('MO:' + o.documentno, summary('MAKE', pr), pr.name + ' ' + Number(o.qtyordered) + ' ' + uomOf[o.m_product_id] + ' (' + o.documentno + ')', startDay(o.datestartschedule), d10(o.datefinishschedule), o.docstatus);
+      const c = orderCost(o); if (c == null) noCost++; costs.push({ taskId: 'MO:' + o.documentno, qty: Number(o.qtyordered), uom: uomOf[o.m_product_id], cost: c, currency: cur, source: 'routing' }); }
     const buys = trx.find('pp_mrp', { s_resource_id: plantId }).filter((m) => mine(m) && m.ordertype === 'POR' && m.typemrp === 'S' && m.m_requisition_id != null).sort((x, y) => String(x.datestartschedule).localeCompare(String(y.datestartschedule)) || Number(x.pp_mrp_id) - Number(y.pp_mrp_id));
     for (const m of buys) { const pr = prodOf(m.m_product_id), rq = trx.get('m_requisition', m.m_requisition_id) || {};
-      leaf('PR:' + rq.documentno, summary('BUY', pr), pr.name + ' ' + Number(m.qty) + ' ' + uomOf[m.m_product_id] + ' (' + rq.documentno + ')', d10(m.datestartschedule), d10(m.datefinishschedule), m.docstatus); }
+      leaf('PR:' + rq.documentno, summary('BUY', pr), pr.name + ' ' + Number(m.qty) + ' ' + uomOf[m.m_product_id] + ' (' + rq.documentno + ')', startDay(m.datestartschedule), d10(m.datefinishschedule), m.docstatus);
+      const ln = trx.find('m_requisitionline', { m_requisition_id: m.m_requisition_id }).filter((l) => Number(l.m_product_id) === Number(m.m_product_id));
+      const c = ln.reduce((a, l) => a.add(dec(l.qty).multiply(dec(l.priceactual || 0))), dec(0));
+      costs.push({ taskId: 'PR:' + rq.documentno, qty: Number(m.qty), uom: uomOf[m.m_product_id], cost: Number(c.setScale(2, 'HALF_UP').toString()), currency: cur, source: 'purchase' }); }
+    // links, INFERRED from the recipes (owner 2026-12-20): Libero stores no order-to-order link, but each works order carries its recipe lines (PP_Order_BOMLine), and the plan dates
+    //   every supply for the day it is needed. So the task that feeds a line = the latest supply of that component (works order or purchase) that is there when the
+    //   consuming order starts. Finish-to-Start, no lag. A line with no such supply gets no link and is counted.
+    const supply = {}, put = (pid, id, f) => { if (f) (supply[pid] = supply[pid] || []).push({ id, f }); };
+    orders.forEach((o) => put(o.m_product_id, 'MO:' + o.documentno, o.datefinishschedule == null ? null : ms(o.datefinishschedule)));
+    buys.forEach((m) => put(m.m_product_id, 'PR:' + (trx.get('m_requisition', m.m_requisition_id) || {}).documentno, m.datefinishschedule == null ? null : ms(m.datefinishschedule)));
+    const taskSequences = []; let unfed = 0;
+    for (const o of orders) { if (o.datestartschedule == null) continue; const st = ms(o.datestartschedule) + MIN;
+      for (const bl of trx.find('pp_order_bomline', { pp_order_id: o.pp_order_id })) { const c = (supply[bl.m_product_id] || []).filter((x) => x.f <= st).sort((x, y) => y.f - x.f)[0];
+        if (c) taskSequences.push({ predId: c.id, succId: 'MO:' + o.documentno, type: 'FS', lag: 0 }); else unfed++; } }
     const M = MTO(), rt = M ? M.rtOf(trx, plant) : null, DAYS = ['onmonday', 'ontuesday', 'onwednesday', 'onthursday', 'onfriday', 'onsaturday', 'onsunday'];
     const calendars = rt ? [{ name: rt.name, recurrenceType: null, raw: JSON.stringify(DAYS.reduce((a, d) => { a[d] = rt[d]; return a; }, {})) }] : [];
     const nSum = tasks.filter((t) => t.isSummary).length;
-    trx.say && trx.say('§LMS plant=' + plant.value + ' schedule=' + sid + ' works orders=' + orders.length + ' purchases=' + buys.length + ' summaries=' + nSum + ' sequences=0 (no pegging upstream) elements=0');
-    return { schedules: [{ id: sid, name: 'Master schedule: ' + plant.name, status: 'Planned', created: null }], tasks, taskSequences: [], taskElements: [], calendars,
-      _meta: { hoursPerDay: null, summaryCount: nSum, leafCount: tasks.length - nSum, worksOrders: orders.length, purchases: buys.length } };
+    trx.say && trx.say('§LMS plant=' + plant.value + ' schedule=' + sid + ' works orders=' + orders.length + ' purchases=' + buys.length + ' summaries=' + nSum + ' links=' + taskSequences.length + ' (inferred from the recipes; lines with no supply in the plan=' + unfed + ') costed=' + costs.filter((c) => c.cost != null).length + '/' + costs.length + ' total=' + costs.reduce((a, c) => a + (c.cost || 0), 0).toFixed(2) + ' ' + cur + ' elements=0');
+    return { schedules: [{ id: sid, name: 'Master schedule: ' + plant.name, status: 'Planned', created: null }], tasks, taskSequences, taskCosts: costs, taskElements: [], calendars,
+      _meta: { hoursPerDay: null, summaryCount: nSum, leafCount: tasks.length - nSum, worksOrders: orders.length, purchases: buys.length, links: taskSequences.length, unfedLines: unfed, uncosted: noCost, currency: cur } };
   }
   // The rates of the same plan, in the viewer's rate-pack file shape (viewer/rates/*.json: meta / materials / labor / equipment ...). COPIED from the ERP: a material = a purchased item
   //   of the plan at its current vendor's PricePO; a labor row = a work centre of the plant at its product's standard cost (cost element type Resource). The keys are the ERP's own search
@@ -452,7 +482,33 @@ export function create(ctx) {
     return { meta: { name: cl.name + ' ERP plan rates', region: '', currency: cur.iso_code || '', currency2: '', exchange_rate: 1, source: 'ERP: current vendor PricePO (materials), standard cost of the work centre (labor); plant ' + plant.value,
       keyed_by: 'ERP search key (not an IFC class)' }, materials, labor, equipment: {}, equipment_allocation: {}, sequence: {}, work_packages: [] };
   }
-  return { doIt, rvDemand, crpDoIt, resourceLoad, masterSchedule, ratesPack };
+  // The schedule TEMPLATE the plan implies, in the viewer's 4D template file shape (viewer/rates/4D_template*.json: meta / calendar / phases / dependencies). INFERRED from what the
+  //   plan's own orders carry, nothing else: a phase = a made item (its order of work = the recipe depth, deepest first), its trades = the work centres of its routing, its rate =
+  //   the routing step (units a cycle, time a cycle, setup); a dependency = a recipe line (component before parent); a purchase = a bought item with its vendor lead time.
+  function planTemplate(trx, plantId) {
+    const plant = trx.get('s_resource', plantId); if (!plant) return null;
+    const client = Number(plant.ad_client_id), mine = (x) => Number(x.ad_client_id) === client, d10 = (v) => (v == null ? null : String(v).slice(0, 10));
+    const orders = trx.find('pp_order', { s_resource_id: plantId }).filter((o) => mine(o) && o.docstatus !== 'VO' && o.docstatus !== 'CL'), made = {}, edges = {}, bought = {};
+    for (const o of orders) { const pr = trx.get('m_product', o.m_product_id); if (!pr) continue;
+      const ph = made[pr.value] = made[pr.value] || { id: pr.value, name: pr.name, low_level: Number(pr.lowlevel) || 0, trades: [], steps: {}, orders: 0, first_start: null }; ph.orders++;
+      const st = d10(o.datestartschedule); if (st && (!ph.first_start || st < ph.first_start)) ph.first_start = st;
+      const wf = trx.find('pp_order_workflow', { pp_order_id: o.pp_order_id })[0] || {};
+      for (const n of trx.find('pp_order_node', { pp_order_id: o.pp_order_id })) { const r = n.s_resource_id != null ? trx.get('s_resource', n.s_resource_id) : null; if (r && ph.trades.indexOf(r.value) < 0) ph.trades.push(r.value);
+        if (!ph.steps[n.name]) ph.steps[n.name] = { step: n.name, work_centre: r ? r.value : null, units_per_cycle: Number(n.unitscycles) || null, time_per_cycle: Number(n.duration) || 0, setup: Number(n.setuptime) || 0, time_unit: wf.durationunit || null }; }
+      for (const bl of trx.find('pp_order_bomline', { pp_order_id: o.pp_order_id })) { const c = trx.get('m_product', bl.m_product_id); if (c) edges[c.value + '>' + pr.value] = { pred: c.value, succ: pr.value, type: 'FS', lag_days: 0, _why: 'recipe line: ' + c.name + ' goes into ' + pr.name }; } }
+    trx.find('pp_mrp', { s_resource_id: plantId }).filter((m) => mine(m) && m.ordertype === 'POR' && m.typemrp === 'S').forEach((m) => { const pr = trx.get('m_product', m.m_product_id); if (!pr || bought[pr.value]) return;
+      const po = trx.find('m_product_po', { m_product_id: pr.m_product_id }).filter((x) => x.iscurrentvendor === 'Y' && x.isactive !== 'N')[0], pl = trx.find('pp_product_planning', { m_product_id: pr.m_product_id }).filter(mine)[0] || {};
+      bought[pr.value] = { id: pr.value, name: pr.name, lead_days: po ? Number(po.deliverytime_promised) : null, order_policy: pl.order_policy || null, order_period_days: pl.order_period != null ? Number(pl.order_period) : null }; });
+    const list = Object.keys(made).map((v) => made[v]), deep = list.reduce((m, p) => Math.max(m, p.low_level), 0);
+    const phases = list.sort((a, b) => b.low_level - a.low_level || (a.id < b.id ? -1 : 1)).map((p) => ({ id: p.id, name: p.name, sequence: deep - p.low_level + 1, trades: p.trades, steps: Object.keys(p.steps).map((k) => p.steps[k]), orders: p.orders, first_start: p.first_start }));
+    const M = MTO(), rt = M ? M.rtOf(trx, plant) : null, DAYS = ['onmonday', 'ontuesday', 'onwednesday', 'onthursday', 'onfriday', 'onsaturday', 'onsunday'], on = rt ? DAYS.filter((d) => rt[d] === 'Y') : [];
+    trx.say && trx.say('§LMS-TEMPLATE plant=' + plant.value + ' phases=' + JSON.stringify(phases.map((p) => [p.sequence, p.id, p.trades])) + ' dependencies=' + Object.keys(edges).length + ' purchases=' + Object.keys(bought).length + ' days a week=' + on.length);
+    return { meta: { id: '4d_template_erp_' + plant.value, name: plant.name + ': programme template inferred from the ERP plan', version: '1', what: 'Phase skeleton read off the plan: recipes give the order of work, routings the rate of work, vendors the lead times.',
+        inferred_from: 'PP_Order (+ BOM lines, routing steps) and PP_MRP of plant ' + plant.value + '; keyed by ERP search key, not IFC class' },
+      calendar: { days_per_week: on.length, working_days: on.map((d) => d.slice(2)), project_start: phases.reduce((m, p) => (p.first_start && (!m || p.first_start < m) ? p.first_start : m), null) },
+      phases, purchases: Object.keys(bought).sort().map((v) => bought[v]), dependencies: { within_level: Object.keys(edges).sort().map((k) => edges[k]) } };
+  }
+  return { doIt, rvDemand, crpDoIt, resourceLoad, masterSchedule, ratesPack, planTemplate };
 }
 
 // hot chunk contract (plugin_registry): the process class is defined while the bundle is ACTIVE; the scope facade undoes it on stop.

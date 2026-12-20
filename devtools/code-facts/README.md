@@ -74,6 +74,36 @@ published globals the modeller and the ERP are built on, such as `Bonsai`, `Mode
 What = table / field / tag / module) and `CF_FunctionKind` (one row per function: writes data, reads data, sets shared state, reads shared state, calls other modules, prints only).
 Saved questions: `q @touches <file> <function>` · `q @kinds <file>` · `q @field-writers <field>` · `q @who-prints <§TAG>` · `q @uses-of <Module>`.
 
+**The steps inside a function (G9).** `CF_Step` holds every named function's statements in order: `if` / `else if` / `else`, `loop`, `switch` / `case`, `try` / `catch` / `finally`,
+`return` / `throw`, `call` (a statement that calls something), `set` (a statement a touch sits on), `callback` (an unnamed function written inside a statement; its body follows one
+level deeper) and `defines` (a named inner function: it has its own outline). Each row is the real source text (cut at 110 characters), the names it calls, and the touches of that
+step. This is the view for a function that touches nothing outside itself. Ask: `q @outline <file> <function>` (`·` marks the depth) · `q @steps-of-kind <file> <kind>`.
+In VS Code: **Code Facts: Outline of the function under the cursor** (Enter on a step jumps to its line).
+Limits: a step is a statement, so a condition inside an expression (`a && b()`, `x ? y : z`) is in the text, not its own row; top-level code has no outline; calls are names as written.
+
+**Where a call lands (G10).** `CF_Call` has one row per call whose target the text proves: the caller (`File`, `Line`, `FunctionName`), the name as written (`Callee`) and the function it
+reaches (`TargetFile`, `TargetFunction`, `TargetLine`). `How` says by which rule: `same file` (a function visible from the call by scope), `module` (`Name.member()` of a published global),
+`shared object` (`A.x()` where `A.x` is set to a function), `this` (`this.m()`, matched by name) or `global function` (a top-level function of another file of the app).
+`Certainty`: `EXACT`, `PROBABLE` (`this`, `global function`), `AMBIGUOUS` (2 to 4 candidates, one row each). Ask: `q @callers <function>` · `q @calls-of <file> <function>`.
+In VS Code: **Code Facts: Who calls the function under the cursor**.
+About one call in four gets a row. The rest are not followed and are counted by reason in the build's `§CODE_DICT_CALLS` line: a method of an object (`list.push`, `Math.abs`),
+a parameter or local variable that holds a function, a built-in, a computed or chained callee. No row means "not proven", never "nobody calls it".
+
+**The touch panel (G12).** In VS Code: **Code Facts: Show what this function touches**. A side panel, table-first: the `@touches` rows of the function the cursor is in, then a
+light model of a building (one tile per element class of the Duplex sample, read from the DB by `scripts/gen_light_model.js` into `light_model.gen.json`), then its steps. A tile lights
+when a touched table concerns it: orange = writes, blue = reads, with the effect (`moves`, `shapes`, `identifies`, `relates`, `schedules` …). What a table means is the hand-kept
+`light_model.json` (presentation, like `questions.json`); a table with no line there, a shared-object field, a § line and a module call are listed under "Not on the picture", never dropped.
+It follows the cursor, a click on a row or step opens its line, and nothing is run: it shows what the code WOULD touch. 
+**Only the classes the SQL names (slice S3).** When a statement tests the class itself (`ifc_class = 'IfcDoor'`, `ifc_class IN ('IfcWall', 'IfcSlab')`), only those tiles light, marked
+"named in the SQL". The rule reads the text only and errs to the wide side: a `NOT`, a `CASE`, a `UNION`, an outer join, a class being `SET`, an `OR` with another test, or a part built
+at run time keeps the whole building lit. A named class the sample does not hold (the Duplex has no column) is said in the tile's hint, or under "Not on the picture" when none is held.
+
+**The ERP picture (slice S2).** Below the building: the documents of the trade cycle, in order (requisition → order → shipment / receipt → invoice → matching → payment → inventory →
+posting → costing), and groups beside it (master data, accounting setup, request, the dictionary, who may, the op log). An ERP table lights the document its WINDOW belongs to, with
+the window's name on the tile. Table → window is the dictionary's own (`scripts/gen_erp_model.js` reads `erp/ad_seed.db` into `erp_model.gen.json`: the Zoom window of `AD_Table`, and
+its purchase-side window; else the tabs that hold the table). Window → document is the hand-kept `"erp"` part of `light_model.json`. A table whose window is in no document is another
+module's (manufacturing, projects …): listed under "Not on the picture" with its window, not drawn. After the dictionary changes: `node scripts/gen_erp_model.js`.
+
 A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
 
 **The writers contract** (`viewer/questions.json`, `modeller/questions.json`, `erp/questions.json`): per table an app writes, the files allowed to write it, extracted once and frozen.

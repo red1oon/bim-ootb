@@ -653,7 +653,9 @@ function activate(context) {
     if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
     out.appendLine(title + ': ' + rows.length + ' row(s)');
     if (!rows.length || rows[0].File == null || rows[0].Line == null) { rows.forEach(r => out.appendLine('  ' + Object.keys(r).map(k => k + '=' + r[k]).join('  '))); out.show(true); return; }
-    const items = rows.map(r => ({ label: r.File + ':' + r.Line, description: Object.keys(r).filter(k => k !== 'File' && k !== 'Line').map(k => String(r[k])).join(' · '), row: r }));
+    const items = rows.map(r => r.Step != null   // an outline row: the step is what is read, its line and what it calls / touches stand beside it
+      ? { label: r.Step, description: [':' + r.Line, r.Calls, r.Touches].filter(Boolean).join(' · '), row: r }
+      : { label: r.File + ':' + r.Line, description: Object.keys(r).filter(k => k !== 'File' && k !== 'Line').map(k => String(r[k])).join(' · '), row: r });
     const pick = await vscode.window.showQuickPick(items, { title: title + ' · ' + rows.length + ' place(s)', placeHolder: 'Enter opens the place', matchOnDescription: true });
     if (pick) { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(dictState.root, pick.row.File))); const ed = await vscode.window.showTextDocument(doc);
       if (ed && vscode.Selection) { const p = new vscode.Position(pick.row.Line - 1, 0); ed.selection = new vscode.Selection(p, p); if (ed.revealRange) ed.revealRange(new vscode.Range(p, p), vscode.TextEditorRevealType ? vscode.TextEditorRevealType.InCenter : undefined); } }
@@ -689,13 +691,75 @@ function activate(context) {
       ch.on('close', code => { buf.split('\n').filter(l => /^§CODE_DICT( app=|_OUT)/.test(l)).forEach(l => out.appendLine('  ' + l.slice(0, 300))); dictLoad(true).then(st => { out.appendLine('Code Dictionary: ' + (code === 0 && st && st.ok ? 'built · ' + st.tables.size + ' tables' : 'NOT built (exit ' + code + ')')); res({ ok: code === 0 && !!(st && st.ok), tables: st && st.ok ? st.tables.size : 0 }); }); });
       ch.on('error', e => { out.appendLine('Code Dictionary: could not start node: ' + e.message); res({ ok: false }); }); });
   }
+  // G9b: the outline of the function the cursor is in (the terminal's `q @outline`, with nothing to type). outlineHere(file?, line?, show?) -> { ok, fn, rows }
+  async function outlineHere(file, line, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp is not in it)'); return { ok: false, why: 'no function' }; }
+    const rows = codeDict.outline(st, file, fn);
+    if (!rows.length) { vscode.window.showInformationMessage('Code Facts: ' + fn.Name + ' has no step to list (arithmetic only, or an empty body)'); return { ok: true, fn, rows }; }
+    if (show !== false) await dictShow('outline of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);
+    return { ok: true, fn, rows };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.outlineHere', outlineHere));
+  // G10: who calls the function the cursor is in (the terminal's `q @callers`, narrowed to this very function). callersHere(file?, line?, show?) -> { ok, fn, rows }
+  async function callersHere(file, line, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows'); return { ok: false, why: 'no function' }; }
+    const rows = codeDict.callers(st, file, fn);
+    if (!rows.length) { vscode.window.showInformationMessage('Code Facts: no call to ' + fn.Name + ' that the text proves (it may be handed over as a value, called as a method of an object, or wired to an event)'); return { ok: true, fn, rows }; }
+    if (show !== false) await dictShow('who calls ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);
+    return { ok: true, fn, rows };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.callersHere', callersHere));
+  // ── PART G, G12 S1 (W-CODEFACTS-PANEL): the touch panel. For the function the cursor is in: its @touches rows, its outline, and which shapes of a light model those rows light.
+  //    Table-first; it shows what the code WOULD touch (nothing is run). lib/touch_panel.js builds the one object; the webview only draws it. It follows the cursor once opened.
+  const touchPanelLib = require('./lib/touch_panel');
+  let touchView = null, touchTimer = null, touchLast = null;
+  const relOf = (st, doc) => path.relative(st.root, doc.uri.fsPath).split(path.sep).join('/');
+  // touchAt(file, line) -> the panel's object for that place (no window needed: the witness and the panel share it)
+  async function touchAt(file, line) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary', file, line };
+    let model; try { model = touchPanelLib.load(st.root); } catch (e) { return { ok: false, why: 'no light model', file, line, message: 'devtools/code-facts/light_model*.json could not be read: ' + e.message }; }
+    return touchPanelLib.build(st, model, file, line);
+  }
+  async function touchPost(file, line) { const o = await touchAt(file, line); touchLast = o; if (touchView) touchView.webview.postMessage({ touch: o }); return o; }
+  async function touchPanel(file, line) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null && ed && ed.document) { file = relOf(st, ed.document); line = ed.selection.active.line + 1; }
+    if (!touchView) {
+      let model; try { model = touchPanelLib.load(st.root); } catch (e) { vscode.window.showWarningMessage('Code Facts: the light model could not be read: ' + e.message); return { ok: false, why: 'no light model' }; }
+      touchView = vscode.window.createWebviewPanel('codeFactsTouch', 'Code Facts: what it touches', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, { enableScripts: true, localResourceRoots: [] });
+      touchView.webview.html = touchPanelLib.html(model, require('crypto').randomBytes(16).toString('hex'));
+      touchView.onDidDispose(() => { touchView = null; });
+      touchView.webview.onDidReceiveMessage(async m => {
+        if (m && m.ready && touchLast) touchView.webview.postMessage({ touch: touchLast });
+        if (m && m.open && m.open.file) { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(dictState.root, m.open.file))); const e2 = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preserveFocus: false });
+          if (e2 && vscode.Selection) { const p = new vscode.Position(Math.max(0, m.open.line - 1), 0); e2.selection = new vscode.Selection(p, p); if (e2.revealRange) e2.revealRange(new vscode.Range(p, p), vscode.TextEditorRevealType ? vscode.TextEditorRevealType.InCenter : undefined); } } });
+    }
+    if (file == null) return { ok: true, opened: true };
+    return touchPost(file, line);
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.touchPanel', touchPanel));
+  if (vscode.window.onDidChangeTextEditorSelection) context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection(ev => {
+    if (!touchView || !dictState || !dictState.ok || !ev || !ev.textEditor || !ev.textEditor.document || !ev.textEditor.document.uri || !ev.textEditor.document.uri.fsPath) return;
+    const file = relOf(dictState, ev.textEditor.document), line = (ev.selections && ev.selections[0] ? ev.selections[0].active.line : ev.textEditor.selection.active.line) + 1;
+    if (file.startsWith('..')) return;
+    clearTimeout(touchTimer); touchTimer = setTimeout(() => { touchPost(file, line).catch(() => {}); }, 150);   // the cursor moves often: one answer after it rests
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    askSaved, whoTouchesTable, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    askSaved, whoTouchesTable, outlineHere, callersHere, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
