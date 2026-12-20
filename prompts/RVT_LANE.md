@@ -1094,3 +1094,41 @@ looked at; R20 is one command. None blocks the film (R14).
 **F7 + F8 (Modeller, take C2):** `§TAKE_C2_OVERALL_VERDICT PASS after=25 before=0 after_again=25 xray=true`, `§TAKE_C2_SPOT_VERDICT PASS`. X-ray edges on all glass: 3,679,154 vertices / 9.9 s / heap 2.36 GB; shell only (≥ 1.5 m): 942,668 vertices of 3,581 meshes (4,231 small skipped) / 2.2 s. Save back 11 written, reopened 399 → 410.
 **Takes:** C1 needed four attempts: two lost the 3D context on software GL (GPU watchdog during a 10-21 s X-ray frame; the restore froze the page and the save never landed), two timed out loading the first page while other sessions loaded the machine. `--disable-gpu-watchdog` on the takes' browser fixed the first (recording only).
 **Not yet:** the Modeller's existing X-ray witness (W-XRAY-SC-LIVE / DUPLEX) FAILS on restore (`matchedPreXrayState=0/3341`) with the SAME numbers on unchanged main: pre-existing, not this change, not chased here. W-BOOT-WEIGHT was raised by the measured amount (above).
+
+## §RVT-BLOCKS-AND-LOADTIME — the crash, the blocks' anatomy, the school's 227 s open (2026-12-20 night; logs outside the repo, counts only here)
+**The crash (22:14).** Not a code fault: `systemd-oomd` killed the whole terminal when RvtIO's IFC export of the Jebel architecture
+.rvt (1.15 GB) took that terminal to 26.8 GB. Rerun in its own scope (`systemd-run --user --scope -p MemoryMax=20G`) it aborted at
+15.7 GB, 96 s in (exit 134); the session lived. **Rule from now: any reader run on a file over ~500 MB goes in its own capped scope.**
+RvtIO cannot read the architecture file on this 31 GB machine, so "rvt-rs or RvtIO?" is answered by rvt-rs alone below.
+
+**Owner's statement (2026-12-20):** *"Revit has blocks, whereas its IFC of the Jebel model is proper meshes."*
+**The blocks' anatomy (W-RVT-BODY-SOURCE probe, rvt-rs 4980cbe, its own `BodySource` tag per element, architecture file):**
+| reader body source | elements | drawn as one block |
+|---|---|---|
+| saved_graphics_mesh | 1,514 | 0 |
+| partition_element_record_bbox (saved graphics did not decode whole) | 162 | 108 (sanitary 36, doors 33, proxies 16, furniture 15) |
+| partition_family_instance_turned_box | 73 | 73 (doors 40, furniture 14, proxies 9, lights 7) |
+| partition_wall_centreline / join_trimmed | 222 | 222: straight walls ARE boxes (not a defect) |
+| other (stairs, roof, arcs, layered walls, pipe) | 134 | 1 |
+So the real stand-ins are **182**, 73 of them the 80 doors, drawn 1.46 m thick (the swing envelope). Not a limits issue: the reader with the
+instrument's default limits and with `--large-model` writes the same IFC to the byte (77,840,279). Plumbing file: 1 block of 2,993.
+Revit's own IFC export draws those same elements as meshes (doors: 4 of 81 boxes, ~1,328 triangles each). The earlier match by Revit
+element id found 827 of the 898 box-shaped elements in Revit's IFC with their real shape.
+
+**Owner's statement (2026-12-20):** *"the loading times are too slow because I opened the Revit version of the school model. It was very fast."*
+**The school open, measured (take C2 log + page log, 64 MB .rvt, 8,704 elements), picked → on screen = 227 s:**
+| step | s | where |
+|---|---|---|
+| .rvt → IFC text in the tab (wasm reader) | 90 | `viewer/rvt_open.js` viaTab; native reader on the same file = **17 s** (0.85 GB) |
+| re-reading that 348 MB IFC text | 121 | `§IFC-OPEN-X ms=82259` + `§SRC-SHAPE ms=45275` (keeps 580 MB of source lines for an IFC Save) |
+| scene, rooms, outliner | 16 | |
+Files ≤ 100 MB always take the tab, even with the instrument running (`_openRvtFiles`: `f.size <= PRACTICAL` returns before `_vaultHello`).
+A second open of the same file hits the cache for the convert step only; the 121 s re-read still runs.
+
+**Fix order (spec; each gets its witness before it is called done):**
+1. **Instrument first when it is running, any size** (probe 300 ms before the size tier; the ≤ 100 MB no-dialog rule is kept when it is
+   not running). Expected 90 → ~17 s. Witness: §RVT_OPEN_ROUTE via=helper reason=running on the school, secs logged.
+2. **No text round trip for a .rvt:** the cached open should cache the built model DB, not the IFC text, so a reopen skips the 121 s.
+3. **§SRC-SHAPE lazy for .rvt-opened models** (their save path is the .rvt save-back): build the source-line table only on IFC Save.
+4. **Blocks:** when the project's Revit IFC is at hand, take the 182 stand-ins' shapes from it by Revit element id (YELLOW, provenance
+   tagged); otherwise keep the v3 stand-in filter. Upstream rvt-rs only once we are sure (owner rule: nothing upstream until sure).
