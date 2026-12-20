@@ -10,6 +10,7 @@
 //   query       ← M/GridTab.java:671-734 (query: WhereClause AND detail link, 2=3 when no link / empty value)
 //                 + M/GridTable.java:415-440 (@ctx@ → Env.parseContextForSql; unresolved → 1 = 2)
 //   orderBy     ← M/GridTab.java:1760-1789 (Env.parseContext on OrderByClause)
+//   isReadOnly  ← M/GridTab.java:155 (AD_Tab.IsReadOnly || AD_Table.IsView; GridTabVO.java:150-151): a tab on a VIEW is read-only
 //   canInsert   ← M/GridTab.java:1517-1560 (isReadOnly incl. m_parentNeedSave, isInsertRecord) + dataNew :1151-1165
 //   admit       ← the GridTable SELECT is the ONLY row source in iDempiere: a row the op-log adds must pass the SAME where.
 // Determinism: read-only SQL over the given db, no Date/random.
@@ -54,7 +55,8 @@
       meta = _rows(db, 'SELECT t.AD_Column_ID AS lc, t.Parent_Column_ID AS pc, t.IsInsertRecord AS ins, ' +
         '(SELECT ColumnName FROM AD_Column WHERE AD_Column_ID=t.AD_Column_ID) AS lcName, ' +
         '(SELECT ColumnName FROM AD_Column WHERE AD_Column_ID=t.Parent_Column_ID) AS pcName, ' +
-        '(SELECT IsDeleteable FROM AD_Table WHERE AD_Table_ID=t.AD_Table_ID) AS del ' +
+        '(SELECT IsDeleteable FROM AD_Table WHERE AD_Table_ID=t.AD_Table_ID) AS del, ' +
+        '(SELECT IsView FROM AD_Table WHERE AD_Table_ID=t.AD_Table_ID) AS vw ' +
         'FROM AD_Tab t WHERE t.AD_Tab_ID=?', [tab.id])[0] || {};
     } catch (e) { meta = {}; degraded.push('AD_Tab:' + (e && e.message)); }
     var parents = parentColumns(db, tab.tableName, degraded);
@@ -63,7 +65,8 @@
       tableName: tab.tableName, keyColumn: keyColumn(tab),
       parents: parents, degraded: degraded,
       whereClause: tab.whereClause || '', orderByClause: tab.orderByClause || '',
-      isReadOnly: !!tab.isReadOnly, isSingleRow: !!tab.isSingleRow,
+      // GridTab.java:155 m_mTable.setReadOnly(m_vo.IsReadOnly || m_vo.IsView); GridTabVO.java:150-151 reads AD_Table.IsView
+      isReadOnly: !!tab.isReadOnly || String(meta.vw || '') === 'Y', isView: String(meta.vw || '') === 'Y', isSingleRow: !!tab.isSingleRow,
       isInsertRecord: meta.ins == null ? true : String(meta.ins) !== 'N',     // GridTabVO default IsInsertRecord=true (:123-139)
       parentColumn: meta.pcName || '',                                        // AD_Tab.Parent_Column_ID (GridTab.java:1320)
       isDeleteable: meta.del == null ? true : String(meta.del) !== 'N',       // AD_Table.IsDeleteable (GridTab.isDeleteRecord)

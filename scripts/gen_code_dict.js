@@ -631,30 +631,32 @@ async function writeDb(res, outFile) {
 
 // The window (PART G, G2): the same tables as a Ninja model. 2_RO_ModelMaker rows -> NinjaModel.parseSheet, so the model is what a workbook
 // with these rows gives. [table, master, ColumnSet in the Ninja grammar]
+// The Code Dictionary windows (bim-compiler prompts/JASAD_ROADMAP.md D1): [table, master, columns, window name, tab name]. Every CF_ table is a VIEW of
+// the code (AD_Table.IsView = Y), so the one generic grid shows it read-only (GridTab.java:155); a typed-over row would change only the ERP copy.
+// A function's STEPS are not a tab (measured 2026-12-21: 231,998 rows, 85 MB of a 120 MB bundle): read them with `code-facts q @outline` or the add-on.
+// Calls and Fields hang under the FILE, each row naming its function: 1,005 calls and 57 field uses are top-level code, in no function's tab.
 const SHEET = [
-  ['CF_Table', '', 'Name,S#Apps,S#Source,S#Kind,T#Columns,Q#Readers,Q#Writers'],
-  ['CF_TableAccess', 'CF_Table', 'Name,S#CF_Module_ID,S#FunctionName,Q#Line,S#Mode,S#Certainty,S#Why,T#SqlText,S#File,S#DbHandle'],
-  ['CF_Module', '', 'Name,S#App,Y#IsInManifest,S#LoadMode,S#Owner,Q#DepsCount'],
-  ['CF_Function', 'CF_Module', 'Name,Q#Line'],
-  ['CF_ModuleTable', 'CF_Module', 'Name,S#CF_Table_ID,S#Mode,Q#Sites'],
+  ['CF_Table', '', 'Name,S#Apps,S#Source,S#Kind,T#Columns,Q#Readers,Q#Writers', 'Code: Tables', 'Table'],
+  ['CF_TableAccess', 'CF_Table', 'Name,S#CF_Module_ID,S#FunctionName,Q#Line,S#Mode,S#Certainty,S#Why,T#SqlText,S#File,S#DbHandle', '', 'Read and written at'],
+  ['CF_Module', '', 'Name,S#App,Y#IsInManifest,S#LoadMode,S#Owner,Q#DepsCount', 'Code: Files', 'File'],
+  ['CF_ModuleTable', 'CF_Module', 'Name,S#CF_Table_ID,S#Mode,Q#Sites', '', 'Tables it touches'],
+  ['CF_Function', 'CF_Module', 'Name,Q#Line,Q#EndLine', '', 'Functions'],
+  ['CF_Call', 'CF_Module', 'Name,S#FunctionName,Q#Line,S#Callee,S#How,L#Certainty=EXACT/PROBABLE/AMBIGUOUS,S#TargetFile,S#TargetFunction,Q#TargetLine', '', 'Calls'],
+  ['CF_FieldAccess', 'CF_Module', 'Name,S#FunctionName,S#FieldName,S#Mode,Q#Line,L#Certainty=EXACT/PROBABLE/TEXT', '', 'Fields it uses'],
 ];
 /** The Ninja model and the rows per staged table (the model's own columns only, plus the standard columns' values). */
+const STD = new Set(['AD_Client_ID', 'AD_Org_ID', 'IsActive', 'Created', 'CreatedBy', 'Updated', 'UpdatedBy']);
+/** A row of the bundle with its standard columns put back (the same function is written into the bundle; witnesses call this one). */
+function fill(table, r) { return Object.assign({ AD_Client_ID: 0, AD_Org_ID: 0, IsActive: 'Y', Created: '2026-01-01 00:00:00', CreatedBy: 100, Updated: '2026-01-01 00:00:00', UpdatedBy: 100, [table + '_UU']: 'cf-' + table.toLowerCase() + '-' + r[table + '_ID'] }, r); }
 function bundleParts(res) {
-  const NM = require(path.join(__dirname, '..', 'erp', 'ninja_model.js')), T = tablesOf(res), stamp = '2026-01-01 00:00:00';
-  const rows = [['RO_ModelHeader_ID', 'SeqNo', 'WorkflowStructure', 'KanbanBoard', 'Master', 'Name', 'Help', 'ColumnSet']].concat(SHEET.map((r, i) => ['CodeDictionary', String(i + 1), 'N', 'N', r[1], r[0], '', r[2]]));
+  const NM = require(path.join(__dirname, '..', 'erp', 'ninja_model.js')), T = tablesOf(res);
+  const rows = [['RO_ModelHeader_ID', 'SeqNo', 'WorkflowStructure', 'KanbanBoard', 'Master', 'Name', 'Help', 'ColumnSet', 'IsView', 'WindowName', 'TabName']].concat(SHEET.map((r, i) => ['CodeDictionary', String(i + 1), 'N', 'N', r[1], r[0], '', r[2], 'Y', r[3], r[4]]));
   const parsed = NM.parseSheet(rows, { header: [['Name', 'Version'], ['CodeDictionary', '1.0.0']] }), model = parsed.model || parsed;
   if ((parsed.warnings || []).length) throw new Error('gen_code_dict: the Ninja grammar warned: ' + parsed.warnings.join('; '));
   const data = {};
   for (const t of model.tables) data[t.name] = T[t.name].map(r => {
     const o = {};
-    for (const c of t.columns) {
-      if (c.name === t.name + '_UU') o[c.name] = 'cf-' + t.name.toLowerCase() + '-' + r[t.name + '_ID'];
-      else if (c.name === 'AD_Client_ID' || c.name === 'AD_Org_ID') o[c.name] = 0;
-      else if (c.name === 'IsActive') o[c.name] = 'Y';
-      else if (c.name === 'Created' || c.name === 'Updated') o[c.name] = stamp;
-      else if (c.name === 'CreatedBy' || c.name === 'UpdatedBy') o[c.name] = 100;
-      else o[c.name] = r[c.name] == null ? null : r[c.name];
-    }
+    for (const c of t.columns) if (!STD.has(c.name) && c.name !== t.name + '_UU') o[c.name] = r[c.name] == null ? null : r[c.name];   // the standard columns: filled at install (fill() in the bundle)
     return o;
   });
   return { model, data };
@@ -669,13 +671,14 @@ export const META = ${JSON.stringify({ app: res.app, head: headOf(res), statemen
 export const MODEL = ${JSON.stringify(model)};
 export const DATA = ${JSON.stringify(data)};
 const LOCAL = /^(localhost|127\\.0\\.0\\.1|\\[::1\\]|::1)$/;
+${fill.toString()}
 export const manifest = { id: 'org.codefacts.dictionary', name: 'Code Dictionary (' + META.app + ')', version: '1.0.0', engineVersion: '>=0.9.0', requires: {}, contributions: { ad: { tables: MODEL.tables.length } } };
 function engine() { const NS = globalThis.NinjaStage; if (!NS || typeof NS.stageModels !== 'function') throw new Error('Code Dictionary: the Ninja engine (NinjaStage) is not loaded on this page'); return NS; }
 export async function activate(ctx) {
   const h = (typeof location !== 'undefined' && location.hostname) || null;
   if (h !== null && !LOCAL.test(h)) throw new Error('Code Dictionary is a developer aid: it installs only on a page served from localhost (this page: ' + h + '). Nothing was staged.');
   const counts = engine().stageModels(ctx.db, MODEL, 0); let rows = 0;
-  for (const t of MODEL.tables) rows += ctx.dict.insert(t.name, t.name + '_ID', DATA[t.name]) || 0;
+  for (const t of MODEL.tables) rows += ctx.dict.insert(t.name, t.name + '_ID', DATA[t.name].map(r => fill(t.name, r))) || 0;
   console.log('§CODE_DICT_BUNDLE staged app=' + META.app + ' head=' + String(META.head).slice(0, 9) + ' tables=' + counts.tables + ' windows=' + counts.windows + ' tabs=' + counts.tabs + ' fields=' + counts.fields + ' rows=' + rows + ' grid_fields=' + (counts.gridFields || 0) + ' window_access=' + (counts.windowAccess || 0));
   return counts;
 }
@@ -741,7 +744,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape)
 }
 
-module.exports = { questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };

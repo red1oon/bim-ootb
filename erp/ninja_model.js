@@ -205,7 +205,7 @@
 
   // ── parseRomo(rows, opts) — 2_RO_ModelMaker format ─────────────────────────────────────────────
   // rows: array-of-arrays; row[0] = header; rows[1..] = data
-  // Header cols: RO_ModelHeader_ID, SeqNo, WorkflowStructure, KanbanBoard, Master, Name, Help, ColumnSet
+  // Header cols: RO_ModelHeader_ID, SeqNo, WorkflowStructure, KanbanBoard, Master, Name, Help, ColumnSet [, IsView, WindowName, TabName]
   function parseRomo(rows, opts, warnings) {
     if (!rows || rows.length < 2) return [];
     var hdr = (rows[0] || []).map(function (v) { return String(v || '').trim().toLowerCase(); });
@@ -221,6 +221,11 @@
     var getMaster  = col('master');
     var getName    = col('name');
     var getColSet  = col('columnset');
+    // optional, AD data a model may carry (bim-compiler prompts/JASAD_ROADMAP.md D1): IsView = AD_Table.IsView (GridTab.java:155 makes a tab on a
+    // view read-only), WindowName / TabName = AD_Window.Name / AD_Tab.Name in plain words (absent: the table name, as before)
+    var getIsView  = col('isview');
+    var getWinName = col('windowname');
+    var getTabName = col('tabname');
 
     var bundleName = opts.bundleName || '';
     var tables = [];
@@ -238,7 +243,11 @@
       var kanban   = getKanban(row).toUpperCase() === 'Y';
       var colDefs  = getColSet(row).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 
-      tables.push(buildTable(tableName, master, workflow, kanban, colDefs, warnings));
+      var tb = buildTable(tableName, master, workflow, kanban, colDefs, warnings);
+      if (getIsView(row).toUpperCase() === 'Y') tb.isView = true;
+      if (getWinName(row)) tb.windowName = getWinName(row);
+      if (getTabName(row)) tb.tabName = getTabName(row);
+      tables.push(tb);
     }
 
     return { bundleName: bundleName, tables: tables };
