@@ -32,15 +32,20 @@ function judge(r, base, now) {
 }
 /** Run every ratchet. A `how` shared by several ratchets runs once. -> { rows:[{Name, Baseline, Now, Verdict, What, How, Where, Seconds}], stats } */
 function run(o) {
-  const root = o.root, doc = load(o.file), cache = new Map(), rows = [];
-  for (const r of doc.ratchets || []) {
+  const root = o.root, doc = load(o.file), cache = new Map(), rows = [], dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfratchet-run-'));
+  const env = Object.assign({}, process.env, o.env || {}, { RATCHET_DIR: dir });   // C2: ONE private folder per run: one dictionary build, one surface index, shared by the ratchets that read them
+  try { const res = runIn(o, root, doc, cache, rows, dir, env); res.dir = dir; res.outs = cache; return res; } finally { if (!o.keepDir) try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* temp */ } }
+}
+function runIn(o, root, doc, cache, rows, dir, env) {
+  for (const r of (doc.ratchets || []).filter(x => (!o.gate || x.gate) && (!o.only || x.name === o.only))) {
     const b = baselineOf(root, r), row = { Name: r.name, Baseline: b.value, Now: null, Verdict: '', What: r.what, How: r.how, Where: b.where, Seconds: 0 };
     if (/^manual:/.test(r.how || '')) { row.Verdict = 'NOT MEASURED'; rows.push(row); continue; }
     let out = cache.get(r.how);
-    if (!out) { const t0 = Date.now(), p = cp.spawnSync('sh', ['-c', r.how], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: Object.assign({}, process.env, o.env || {}) });
+    if (!out) { const t0 = Date.now(), p = cp.spawnSync('sh', ['-c', r.how], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env });
       out = { text: String(p.stdout || '') + '\n' + String(p.stderr || ''), status: p.status, seconds: Math.round((Date.now() - t0) / 100) / 10 }; cache.set(r.how, out); row.Seconds = out.seconds; }
     const re = new RegExp(r.read, 'gm'), nums = []; let m; while ((m = re.exec(out.text))) { if (m[1] != null && /^-?\d+(\.\d+)?$/.test(m[1])) nums.push(+m[1]); if (m[0] === '') re.lastIndex++; }
     if (!nums.length || (!r.sum && nums.length > 1 && new Set(nums).size > 1)) { row.Verdict = 'FAIL'; row.Why = !nums.length ? 'the command printed no number for ' + r.read + ' (exit ' + out.status + ')' : 'the command printed ' + nums.length + ' different numbers (set "sum": true, or a narrower read)'; rows.push(row); continue; }
+    if (r.ratio) { const m2 = [...out.text.matchAll(new RegExp(r.read, 'gm'))].pop(); nums.splice(0, nums.length, m2 && +m2[1] ? Math.round(10000 * +m2[2] / +m2[1]) / 100 : NaN); if (!isFinite(nums[0])) { row.Verdict = 'FAIL'; row.Why = 'the ratio needs two numbers'; rows.push(row); continue; } }   // a share in percent: 100 * group 2 / group 1
     row.Now = r.sum ? nums.reduce((a, x) => a + x, 0) : nums[nums.length - 1];
     row.Verdict = b.value == null ? 'NO BASELINE' : judge(r, +b.value, row.Now);
     rows.push(row);
@@ -48,6 +53,51 @@ function run(o) {
   const n = v => rows.filter(x => x.Verdict === v).length;
   const stats = { ratchets: rows.length, measured: rows.filter(x => x.Now != null).length, not_measured: n('NOT MEASURED'), same: n('SAME'), better: n('BETTER'), worse: n('WORSE'), failed: n('FAIL'), no_baseline: n('NO BASELINE') };
   return { rows, stats, doc };
+}
+/**
+ * C2 WHERE: for a WORSE gated ratchet, the rows that are new against the base: the dictionary rows (or index rows) on lines the tree changed
+ * (git diff <base>, the same reader as `impact --changed`). -> [{File, Line, Function, What}]
+ */
+function whereOf(o, r, dir, out, SQL) {
+  const base = o.base || 'origin/main'; let lines = new Map(); try { lines = require(path.join(__dirname, 'impact.js')).changedLines(o.root, base); } catch (e) { return [{ File: '', Line: null, Function: '', What: 'git diff against ' + base + ' failed: the new rows cannot be named' }]; }
+  const onChanged = (f, l) => (lines.get(f) || []).some(([a, b]) => a <= l && l <= b), text = out ? out.text : '';
+  const W = r.where, rows = [];
+  if (W === 'parse_errors') for (const l of text.split('\n')) { const m = /^§CODE_DICT_PARSE_ERROR (\S+): (.*)/.exec(l); if (m && lines.has(m[1])) rows.push({ File: m[1], Line: null, Function: '', What: 'does not parse: ' + m[2] }); }
+  if (W === 'undeclared') for (const l of text.split('\n')) { const m = /UNDECLARED writer: (\S+) writes (\S+)/.exec(l); if (m) rows.push({ File: m[1], Line: null, Function: '', What: 'writes ' + m[2] + ', not on its line in questions.json' }); }
+  if (W === 'phantom' || W === 'untied') { let idx = null; try { idx = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'app_surface_index.js')).parseSurface(fs.readFileSync(path.join(dir, 'APP_SURFACE.md'), 'utf8')); } catch (e) { /* no index */ }
+    if (idx) for (const f of idx.fields.values()) { const at = W === 'untied' ? f.untied : f.phantom ? f.firstRead : null; if (at && onChanged(at.file, at.line)) rows.push({ File: at.file, Line: at.line, Function: '', What: (W === 'untied' ? 'a use of the shared object the index cannot tie: ' : 'read, set nowhere: ') + f.name }); } }
+  if (['dynamic', 'handles', 'ambiguous', 'outline'].includes(W)) {
+    let db = null; try { db = SQL ? new SQL.Database(fs.readFileSync(path.join(dir, 'code_facts.db'))) : null; } catch (e) { db = null; }
+    const all = (q, p) => { const x = db.exec(q, p || [])[0]; return x ? x.values.map(v => Object.fromEntries(x.columns.map((c, i) => [c, v[i]]))) : []; };
+    if (!db) rows.push({ File: '', Line: null, Function: '', What: 'the dictionary of this run could not be read: the new rows cannot be named' });
+    else {
+      if (W === 'dynamic') all("SELECT File, Line, FunctionName, SqlText FROM CF_TableAccess WHERE Certainty='DYNAMIC' ORDER BY File, Line").filter(x => onChanged(x.File, x.Line)).forEach(x => rows.push({ File: x.File, Line: x.Line, Function: x.FunctionName, What: 'a table name built at run time: ' + String(x.SqlText).slice(0, 80) }));
+      if (W === 'handles') { const by = new Map(); all("SELECT DbHandle, File, Line, FunctionName FROM CF_TableAccess WHERE DbHandle <> '' ORDER BY File, Line").forEach(x => { (by.get(x.DbHandle) || by.set(x.DbHandle, []).get(x.DbHandle)).push(x); });
+        for (const [h, xs] of by) if (xs.every(x => onChanged(x.File, x.Line))) rows.push({ File: xs[0].File, Line: xs[0].Line, Function: xs[0].FunctionName, What: 'a new database handle name: ' + h }); }
+      if (W === 'ambiguous') all("SELECT File, Line, FunctionName, Callee FROM CF_Call WHERE Certainty='AMBIGUOUS' ORDER BY File, Line").filter(x => onChanged(x.File, x.Line)).forEach(x => rows.push({ File: x.File, Line: x.Line, Function: x.FunctionName, What: 'a call that lands on more than one function: ' + x.Callee }));
+      if (W === 'outline') all('SELECT m.Name AS File, f.Name, f.Line FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID = f.CF_Module_ID WHERE NOT EXISTS (SELECT 1 FROM CF_Step s WHERE s.File = m.Name AND s.FunctionName = f.Name AND s.FunctionLine = f.Line)').filter(x => onChanged(x.File, x.Line)).forEach(x => rows.push({ File: x.File, Line: x.Line, Function: x.Name, What: 'a function with no outline' }));
+      db.close();
+    }
+  }
+  return rows;
+}
+/** C2 the gate: only the `gate: true` ratchets, ONE private dictionary build, and for each WORSE the rows that are new against the base. */
+async function gate(o) {
+  const res = run(Object.assign({}, o, { gate: true, keepDir: true }));
+  try {
+    if (res.rows.some(x => x.Verdict === 'WORSE')) { const SQL = await require(require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')).nodeModule('sql.js'))();
+      for (const row of res.rows) if (row.Verdict === 'WORSE') { const r = res.doc.ratchets.find(x => x.name === row.Name); row.Where = whereOf(o, r, res.dir, res.outs.get(r.how), SQL); } }
+    return res;
+  } finally { try { fs.rmSync(res.dir, { recursive: true, force: true }); } catch (e) { /* temp */ } }
+}
+/** C2 --accept <name> --why "<reason>": the baseline takes today's value AND keeps the reason and the commit on that line (a reviewed line of the PR's diff). */
+function accept(o, res, name, why) {
+  if (!why || !String(why).trim()) return { ok: false, why: 'an acceptance needs its reason: --why "<what changed and why the tools may read less>"' };
+  const row = res.rows.find(x => x.Name === name); if (!row || row.Now == null) return { ok: false, why: 'no measured ratchet named ' + name };
+  const file = o.file || FILE, doc = load(file), r = doc.ratchets.find(x => x.name === name); let head = ''; try { head = cp.execFileSync('git', ['-C', o.root, 'rev-parse', '--short=9', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
+  if (r.baseline) { const [f, k] = String(r.baseline).split('#'), p = path.join(o.root, f), j = JSON.parse(fs.readFileSync(p, 'utf8')); j[k] = row.Now; fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n'); } else r.value = row.Now;
+  r.why = String(why).trim(); r.accepted_at = head; r.measured_at = head; fs.writeFileSync(file, serialize(doc));
+  return { ok: true, name, value: row.Now };
 }
 /** --write: a BETTER value goes into its baseline (ratchets.json, or the file it points at), with the commit it was measured on. Never a worse one. */
 function write(o, res) {
@@ -67,4 +117,5 @@ function write(o, res) {
 function serialize(doc) { return '{\n "note": ' + JSON.stringify(doc.note || '') + ',\n "ratchets": [\n' + (doc.ratchets || []).map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]\n}\n'; }
 const line = s => `§RATCHET ratchets=${s.ratchets} measured=${s.measured} not_measured=${s.not_measured} same=${s.same} better=${s.better} worse=${s.worse} failed=${s.failed} no_baseline=${s.no_baseline} verdict=${s.worse || s.failed ? 'FAIL' : !s.measured || s.no_baseline ? 'INCONCLUSIVE' : 'PASS'}`;   // a number with no baseline judged nothing
 
-module.exports = { run, write, judge, load, serialize, baselineOf, line, FILE };
+const gateLine = s => '§RATCHET_GATE' + line(s).slice('§RATCHET'.length);
+module.exports = { run, gate, write, accept, whereOf, judge, load, serialize, baselineOf, line, gateLine, FILE };
