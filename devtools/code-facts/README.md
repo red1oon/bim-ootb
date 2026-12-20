@@ -140,8 +140,8 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no SQL assembled at run time where a literal works;
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
-**4. Start new things from a row** *(`new` and `pattern` land with the roadmap; until then do it by hand and keep the declaration line)*:
-`code-facts new` (a writer, a shared field, a witness, a saved question) · `code-facts pattern <table>` (the app's own statement
+**4. Start new things from a row** *(`pattern` lands with the roadmap, letter I; until then copy the app's own statement by hand and keep the declaration line)*:
+`code-facts new` (a writer, a shared field, a witness, a saved question; a dry run unless `--write`) · `code-facts pattern <table>` (the app's own statement
 shape) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
 `--accept <name> --why "<reason>"`).
 

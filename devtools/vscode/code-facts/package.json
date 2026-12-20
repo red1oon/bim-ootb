@@ -88,6 +88,10 @@
         "title": "Code Facts: Impact of the function under the cursor"
       },
       {
+        "command": "codeFacts.newThing",
+        "title": "Code Facts: New …"
+      },
+      {
         "command": "codeFacts.touchPanel",
         "title": "Code Facts: Show what this function touches (rows and a light model; follows the cursor)"
       },
