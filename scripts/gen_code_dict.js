@@ -327,13 +327,13 @@ function scanFile(espree, src, TAG_RE) {
 
 // The shared object's field sites, from scripts/gen_app_surface.js run privately (APPSURF_SITES=1, its own APPSURF_ROOT / APPSURF_OUT): one run per root, reused for every app.
 const _surface = new Map();
-function appSurface(root) {
+function appSurface(root, env) {   // env: extra variables for the run (JASAD I2: APPSURF_KNOWN, the field names the rest of the tree already ties)
   if (_surface.has(root)) return _surface.get(root);
-  let out = { fields: {}, note: 'not run' };
+  let out = { fields: {}, untied: {}, note: 'not run' };
   const script = [path.join(root, 'scripts', 'gen_app_surface.js'), path.join(__dirname, 'gen_app_surface.js')].find(f => fs.existsSync(f));
   if (script) { const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfsurf-'));
-    const r = cp.spawnSync(process.execPath, [script], { encoding: 'utf8', env: Object.assign({}, process.env, { APPSURF_SITES: '1', APPSURF_OUT: tmp, APPSURF_ROOT: root }), maxBuffer: 64 << 20 });
-    try { out = { fields: JSON.parse(fs.readFileSync(path.join(tmp, 'APP_SITES.json'), 'utf8')).fields || {}, note: ((r.stdout || '').split('\n').filter(l => /^§APP_SURFACE/.test(l)).pop() || '').slice(0, 120) }; } catch (e) { out = { fields: {}, note: 'gen_app_surface gave no sites: ' + String(e.message).slice(0, 80) }; }
+    const r = cp.spawnSync(process.execPath, [script], { encoding: 'utf8', env: Object.assign({}, process.env, env || {}, { APPSURF_SITES: '1', APPSURF_OUT: tmp, APPSURF_ROOT: root }), maxBuffer: 64 << 20 });
+    try { const j = JSON.parse(fs.readFileSync(path.join(tmp, 'APP_SITES.json'), 'utf8')); out = { fields: j.fields || {}, untied: j.untied || {}, note: ((r.stdout || '').split('\n').filter(l => /^§APP_SURFACE/.test(l)).pop() || '').slice(0, 120) }; } catch (e) { out = { fields: {}, untied: {}, note: 'gen_app_surface gave no sites: ' + String(e.message).slice(0, 80) }; }
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* temp */ } }
   _surface.set(root, out); return out;
 }
@@ -353,7 +353,7 @@ function defaultRefs(root, app) {
 
 /**
  * Build the dictionary rows for one app.
- * @param {{root:string, app:string, refs?:string[], log?:(l:string)=>void}} o
+ * @param {{root:string, app:string, refs?:string[], log?:(l:string)=>void, surfaceEnv?:object, ddl?:{file:string,line:number,text:string}[]}} o
  * @returns {Promise<object>} { modules, tables, functions, access, units, stats, refs }
  */
 async function build(o) {
@@ -392,13 +392,16 @@ async function build(o) {
   const tagSites = []; for (const s of scanned) for (const t of s.tags) tagSites.push({ file: s.file, line: t.line, pos: t.pos, fn: t.fn, fnLine: t.fnLine, tag: t.tag });
   // (3) the shared object's fields: the sites of scripts/gen_app_surface.js itself (ONE implementation, the index Code Facts' where / uses read), kept for this app's files
   const inApp = new Map(scanned.map(s => [s.file, s])), fnAt = (file, line, pos) => { const s = inApp.get(file); let best = null; if (s) for (const f of s.functions) if ((pos != null ? f.a <= pos && pos < f.b : f.line <= line && line <= f.end) && (!best || f.line >= best.line)) best = f; return best || { name: '(top level)', line: 0 }; };   // G13: by the site's offset when the surface gives one, so `A.f = function …` belongs to the function that CONTAINS the assignment
-  const fieldAccess = [], surf = appSurface(root);
+  const fieldAccess = [], surf = appSurface(root, o.surfaceEnv);
   for (const name of Object.keys(surf.fields)) { const e = surf.fields[name], noWriter = !(e.w || []).length;
     for (const [mode, arr] of [['W', e.w || []], ['R', e.r || []]]) for (const x of arr) { if (!inApp.has(x[0])) continue; const cert = mode === 'W' ? x[3] : x[2], pos = mode === 'W' ? x[4] : x[3], f = fnAt(x[0], x[1], pos); fieldAccess.push({ file: x[0], line: x[1], pos: pos == null ? undefined : pos, fn: f.name, fnLine: f.line, field: name, mode, noWriter, certainty: cert || 'TEXT' }); } }
   // 2. the code's own static DDL joins every reference schema (a table or column the app creates itself is real too)
-  for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) for (const st of splitStatements(u.text)) if (/^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)) {
+  //    o.ddl (JASAD I2, a one-file run): the static DDL the REST of the tree runs, [{file, line, text}] from the dictionary, taken in the same file order
+  const ddlUnits = []; for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) ddlUnits.push({ file: s.file, line: u.line, text: u.text });
+  if (o.ddl) { ddlUnits.push(...o.ddl); ddlUnits.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line); }
+  for (const u of ddlUnits) for (const st of splitStatements(u.text)) if (/^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)) {
     const t = tokenize(st).acc.find(a => a.mode === 'DDL');
-    schemas.forEach((sc, i) => { try { sc.db.exec(st); if (i === 0 && t && /^\s*CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)/i.test(st) && !tableSrc.has(t.table)) tableSrc.set(t.table, 'code:' + s.file + ':' + u.line); } catch (e) { /* exists already or unsupported module */ } });
+    schemas.forEach((sc, i) => { try { sc.db.exec(st); if (i === 0 && t && /^\s*CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)/i.test(st) && !tableSrc.has(t.table)) tableSrc.set(t.table, 'code:' + u.file + ':' + u.line); } catch (e) { /* exists already or unsupported module */ } });
   }
   for (const sc of schemas) sc.roots = rootMap(sc.db);
   const roots = schemas[0].roots;
@@ -712,6 +715,27 @@ function declaredWriters(doc) {
   for (const q of doc.questions || []) { const r = /^writes (\S+)$/.exec(String(q.question || '')); if (r) m.set(r[1], (q.owners || []).slice()); }
   return m;
 }
+/** Put a file on a table's "writes <table>" line (the line is made when missing; owners stay sorted). The ONE edit --declare, `code-facts new writer`
+ *  (JASAD E1) and the I2 quick fix (`code-facts advise --fix`) make. -> { line, isNew, added } */
+function addOwner(doc, table, file) {
+  const qs = doc.questions || (doc.questions = []); let line = qs.find(x => x.question === questionOf(table)), isNew = false, added = false;
+  if (!line) { line = { question: questionOf(table), owners: [] }; qs.push(line); isNew = true; }
+  if (!line.owners.includes(file)) { line.owners.push(file); added = true; }
+  line.owners.sort();
+  return { line, isNew, added };
+}
+/** The writers contract's judgement of one extraction against one declaration (W-TABLE-CONTRACT; JASAD I2's `undeclared-writer` calls the SAME function).
+ *  -> { pairs: [{table, file, declared}], newTables, stale, dynamic, tables } */
+function judgeWriters(res, declared, app) {
+  const { writers, dynamic } = writersOf(res, app), pairs = [], newTables = [], stale = [];
+  for (const [t, files] of writers) {
+    const own = declared.get(t);
+    if (!own) newTables.push(t);
+    for (const f of files) pairs.push({ table: t, file: f, declared: !!own && own.includes(f) });
+  }
+  for (const [t, own] of declared) for (const f of own) if (!(writers.get(t) || []).includes(f)) stale.push(t + ' <- ' + f);
+  return { pairs, newTables, stale, dynamic, tables: writers.size };
+}
 /** The ONE way <app>/questions.json is written (one question per line, sorted): --declare and `code-facts new writer` (JASAD E1). */
 function questionsText(doc, app) {
   doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
@@ -723,12 +747,7 @@ function questionsText(doc, app) {
 function declare(res, app) {
   app = app || res.app;
   const { file, doc } = readQuestions(res.root, app), have = declaredWriters(doc), { writers } = writersOf(res, app); let addedQ = 0, addedO = 0;
-  for (const [t, files] of writers) {
-    let q = (doc.questions || (doc.questions = [])).find(x => x.question === questionOf(t));
-    if (!q) { q = { question: questionOf(t), owners: [] }; doc.questions.push(q); addedQ++; }
-    for (const f of files) if (!q.owners.includes(f)) { q.owners.push(f); addedO++; }
-    q.owners.sort();
-  }
+  for (const [t, files] of writers) for (const f of files) { const a = addOwner(doc, t, f); if (a.isNew) addedQ++; if (a.added) addedO++; }
   const text = questionsText(doc, app);
   fs.writeFileSync(file, text);
   return { file, questions: doc.questions.length, addedQ, addedO, had: have.size };
@@ -744,7 +763,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape)
 }
 
-module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };

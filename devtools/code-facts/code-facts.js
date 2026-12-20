@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -40,12 +40,13 @@ const EXTRA = [
   ['scale', 'the SCALE numbers, HARVESTED from saved bake / witness logs (runs nothing): heap per million vertices, the largest model loaded, geometry released off screen; a table of each building found (heap peak, log, code stamp, STALE when older than 60 days). scale <name> --value prints one number, or NOT MEASURED and why', 'code-facts scale'],
   ['new', 'start something new from a row: new writer --file <f> --table <t> --function <fn> (a skeleton + its owner line in <app>/questions.json) · new field --file <f> --name <n> --holds <what> (A.<n> = null in the file\'s setup function; refused when the object holds it) · new witness --for <file> (the New-witness stub + its PROVES: line) · new question --name <n> --query \'new Query(…)…\' (your own queries.json). A dry run unless --write; never overwrites; prints the witness to run', 'code-facts new writer --file viewer/x.js --table tasks --function saveTask'],
   ['complete', 'what the editor would offer at a place: complete <file> <line> <col> (1-based): tables / columns inside SQL, the shared object\'s fields, § tags, a module\'s members, each from the Code Dictionary; nothing in a comment or a plain string (--json)', 'code-facts complete viewer/grid_drag.js 682 40'],
+  ['advise', 'what CI would say about one file, before the push: advise <file>: undeclared-writer (a table written by a file not on its line in <app>/questions.json: CI fails it; --fix adds the file to that line), unknown-table / unknown-column (SQLite on the reference databases), run-time-sql (a table name built from literals: write it in the SQL), new-field (the first write anywhere of a field: declare its owner), untied (a use of the shared object the index cannot tie). Rows Line | Col | Rule | Severity | Message | Fix; --rules all (or a,b) turns on the rules that are off by default; --json', 'code-facts advise viewer/grid_drag.js'],
   ['drill', 'something to practise on: ONE function of the Code Dictionary (2 to 8 touch rows, one a write) and five questions about it; the same --seed N gives the same function, no seed = today\'s (one a day); --app viewer|modeller|erp; then drill --answer prints the rows of @touches, @outline (counted) and @callers. Reads only', 'code-facts drill'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'advise', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -239,6 +240,25 @@ if (require.main === module) (async () => {
       if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n'); return; }
       if (r.rows.length) printTable(r.rows, ['Label', 'Kind', 'Detail', 'From']); else process.stdout.write('nothing offered: ' + r.why + '\n');
       process.stdout.write('§COMPLETE file=' + file + ' line=' + line + ' col=' + col + ' where=' + JSON.stringify(r.where) + ' rows=' + r.rows.length + '\n');
+    } finally { db.close(); } return;
+  }
+  if (verb === 'advise') {   // JASAD I2: devtools/code-facts/advise.js (ONE lib with the add-on's diagnostic collection code-facts-advise)
+    const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), AD = require(path.join(__dirname, 'advise.js'));
+    const file = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(), ri = argv.indexOf('--rules');
+    if (!file) { process.stderr.write('code-facts advise needs <file>\n' + help('advise')); process.exitCode = 1; return; }
+    if (!fs.existsSync(path.join(S.ROOT, file))) { process.stderr.write('code-facts advise: no file ' + file + ' in ' + S.ROOT + '\n'); process.exitCode = 1; return; }
+    if (!fs.existsSync(dfile)) { process.stderr.write('code-facts advise: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
+    const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile));
+    try {
+      const rules = AD.rulesOn(ri >= 0 ? argv[ri + 1] : null), r = await AD.advise({ root: S.ROOT, file, text: fs.readFileSync(path.join(S.ROOT, file), 'utf8'), Q: Query.on(db), rules });
+      if (argv.includes('--fix')) { const t = [...new Set(r.rows.filter(x => x.Rule === 'undeclared-writer').map(x => x.Table))];
+        if (t.length) { const fx = AD.fix({ root: S.ROOT, file, table: t, write: true }); process.stdout.write('§ADVISE_FIX file=' + fx.file + ' tables=' + t.join(',') + ' added=' + fx.added + ' (commit it; say in the PR why the new writer is needed)\n'); }
+        else process.stdout.write('§ADVISE_FIX nothing to fix: no undeclared-writer row\n');
+        return; }
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: r.rows, why: r.why, stats: r.stats, rules }, null, 1) + '\n'); return; }
+      if (r.rows.length) printTable(r.rows, AD.COLS); else process.stdout.write('nothing to say: ' + r.why + '\n');
+      const off = AD.RULES.filter(x => !rules.includes(x.name)).map(x => x.name); if (off.length) process.stdout.write('off: ' + off.join(', ') + ' (--rules all turns them on)\n');
+      process.stdout.write(AD.line(file, r.stats) + '\n');
     } finally { db.close(); } return;
   }
   if (verb === 'new') {   // JASAD E1: devtools/code-facts/new.js (ONE lib with the add-on's Code Facts: New …)

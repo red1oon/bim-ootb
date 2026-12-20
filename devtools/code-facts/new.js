@@ -56,9 +56,7 @@ function make(o) {
       if (!NAME.test(o.function || '')) return refuse('--function must be a plain function name');
       if (functionNames(ast).has(o.function)) return refuse(file + ' already has a function named ' + o.function + ' (nothing is overwritten)');
       const G = lib('scripts', 'gen_code_dict.js'), q = G.readQuestions(root, app), doc = q.doc; doc.questions = doc.questions || [];
-      let line = doc.questions.find(x => x.question === G.questionOf(o.table));
-      const isNew = !line; if (!line) { line = { question: G.questionOf(o.table), owners: [] }; doc.questions.push(line); }
-      if (!line.owners.includes(file)) { line.owners.push(file); line.owners.sort(); }
+      const { line, isNew } = G.addOwner(doc, o.table, file);   // the ONE edit of a "writes <table>" line (gen_code_dict.js)
       r.declared = app + '/questions.json "' + line.question + '"' + (isNew ? ' (a new line)' : '');
       const end = bodyEnd(ast, src), I = end ? end.indent : '';
       const text = [I + '// ' + o.function + ': writes ' + o.table + ' (declared in ' + app + '/questions.json by `code-facts new writer`). A skeleton: name the columns, then run its witness.',

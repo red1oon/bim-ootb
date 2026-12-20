@@ -96,6 +96,14 @@
         "title": "Code Facts: Show what this function touches (rows and a light model; follows the cursor)"
       },
       {
+        "command": "codeFacts.adviseFile",
+        "title": "Code Facts: Advise this file (what CI would say, before the push)"
+      },
+      {
+        "command": "codeFacts.adviseFix",
+        "title": "Code Facts: Put this file on its table's line in questions.json"
+      },
+      {
         "command": "codeFacts.dictBuild",
         "title": "Code Facts: Build the Code Dictionary (about half a minute)"
       }
@@ -107,7 +115,13 @@
           "type": "string",
           "enum": ["on", "hints-off", "off"],
           "default": "on",
-          "description": "JASAD letter I: completions from the Code Dictionary (and later the hints). off = none."
+          "description": "JASAD letter I: completions from the Code Dictionary and, on save, what CI would say (code-facts advise). hints-off = no grey hints; off = none."
+        },
+        "codeFacts.adviseRules": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Rules of code-facts advise that are off by default (too loud: they fire on more than 3 % of files) to turn on, e.g. [\"unknown-table\"], or [\"all\"]."
         },
         "bimDevtools.compilerRoot": {
           "type": "string",
