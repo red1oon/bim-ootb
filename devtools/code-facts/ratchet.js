@@ -117,39 +117,6 @@ function write(o, res) {
 function serialize(doc) { return '{\n "note": ' + JSON.stringify(doc.note || '') + ',\n "ratchets": [\n' + (doc.ratchets || []).map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]\n}\n'; }
 const line = s => `§RATCHET ratchets=${s.ratchets} measured=${s.measured} not_measured=${s.not_measured} same=${s.same} better=${s.better} worse=${s.worse} failed=${s.failed} no_baseline=${s.no_baseline} verdict=${s.worse || s.failed ? 'FAIL' : !s.measured || s.no_baseline ? 'INCONCLUSIVE' : 'PASS'}`;   // a number with no baseline judged nothing
 
-// ── SUSTAIN numbers nothing else prints (SCALE_SUSTAIN_RATCHETS.md §ASSESSMENT group 3; owner 2026-12-20): small, static, read from the tree and git ──
-const APP_JS = f => /^(viewer|modeller|erp|common)\//.test(f) && /\.m?js$/.test(f) && !/(?:^|\/)(?:tests|lib|node_modules|locales|sqljs|vendor)\//.test(f) && !/\.min\.js$/.test(f);   // the dictionary's own rule (gen_code_dict listFiles)
-const tracked = root => cp.execFileSync('git', ['-C', root, 'ls-files'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean);
-const MEASURES = {
-  /** libraries vendored in more than one version: the copies of one vendored file name whose own header names different versions (bytes when the header names none) */
-  vendored_versions(root) {
-    const by = new Map(); for (const f of tracked(root)) { if (!/\.(?:m?js|wasm)$/.test(f) || !(/(?:^|\/)(?:lib|vendor|sqljs)\//.test(f) || /\.min\.js$/.test(f))) continue; (by.get(path.basename(f)) || by.set(path.basename(f), []).get(path.basename(f))).push(f); }
-    const out = [];
-    for (const [name, files] of by) { if (files.length < 2) continue;
-      const ver = files.map(f => { let h = ''; try { const b = fs.readFileSync(path.join(root, f)); h = /\.wasm$/.test(f) ? '' : b.slice(0, 4000).toString('utf8'); const m = /REVISION\s*=\s*['"](\d+)['"]/.exec(h) || /^\s*\/\*[!*]?\s*[\w.@\/-]+\s+v(\d+\.\d+\.\d+)\b/.exec(h) || /@version\s+v?(\d+\.\d+(?:\.\d+)?)/.exec(h); return m ? 'v' + m[1] + ' sha:' + require('crypto').createHash('sha1').update(b).digest('hex').slice(0, 8) : 'sha:' + require('crypto').createHash('sha1').update(b).digest('hex').slice(0, 8); } catch (e) { return '?'; } });
-      if (new Set(ver).size > 1) out.push({ what: name + ': ' + files.map((f, i) => f + ' ' + ver[i]).join(' · ') }); }
-    return { value: out.length, rows: out };
-  },
-  /** app files over 2,000 lines (the task's step 2A names no number: 2,000 is this lane's choice, said in the line) */
-  files_over_2000(root) { const out = []; for (const f of tracked(root).filter(APP_JS)) { let n = 0; try { n = fs.readFileSync(path.join(root, f), 'utf8').split('\n').length; } catch (e) { continue; } if (n > 2000) out.push({ what: f + ' ' + n + ' lines', n }); }
-    out.sort((a, b) => b.n - a.n); return { value: out.length, rows: out }; },
-  /** app file pairs changed together in more than half of either file's commits over 90 days (files with at least 3 commits in the window) */
-  cochanged_pairs(root) {
-    const log = cp.execFileSync('git', ['-C', root, 'log', '--since=90.days', '--name-only', '--format=@@%H', '--no-merges'], { encoding: 'utf8', maxBuffer: 1 << 28 });
-    const APP = f => APP_JS(f) && !/\/sw\.js$/.test(f);   // sw.js is the cache list every deploy bumps (the conflict magnet), not a design coupling
-    const commits = log.split('@@').map(c => c.split('\n').slice(1).filter(APP)).filter(c => c.length > 1 && c.length <= 50);   // a commit of more than 50 app files is a sweep, not a change of a pair
-    const n = new Map(), co = new Map(); for (const c of commits) { const u = [...new Set(c)].sort(); u.forEach(f => n.set(f, (n.get(f) || 0) + 1)); for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) { const k = u[i] + '|' + u[j]; co.set(k, (co.get(k) || 0) + 1); } }
-    for (const c of log.split('@@').map(c => c.split('\n').slice(1).filter(APP))) if (c.length === 1) n.set(c[0], (n.get(c[0]) || 0) + 1);
-    const out = []; for (const [k, c] of co) { const [a, b] = k.split('|'), na = n.get(a), nb = n.get(b); if (na < 3 || nb < 3) continue; if (c > na / 2 || c > nb / 2) out.push({ what: a + ' + ' + b + ': together ' + c + ' times (' + a.split('/').pop() + ' ' + na + ', ' + b.split('/').pop() + ' ' + nb + ' commits)', c }); }
-    out.sort((x, y) => y.c - x.c); return { value: out.length, rows: out };
-  },
-};
+// The SUSTAIN numbers live in devtools/code-facts/sustain.js (JASAD J1, one implementation; `code-facts sustain <name> --value` is their `how`).
 const gateLine = s => '§RATCHET_GATE' + line(s).slice('§RATCHET'.length);
-module.exports = { MEASURES, run, gate, write, accept, whereOf, judge, load, serialize, baselineOf, line, gateLine, FILE };
-
-// node devtools/code-facts/ratchet.js --measure <name> [--root DIR]: one SUSTAIN number, its rows (the first 5) and its § line (a ratchet's `how`)
-if (require.main === module) {
-  const a = process.argv, i = a.indexOf('--measure'), ri = a.indexOf('--root'), root = ri > 0 ? path.resolve(a[ri + 1]) : path.join(__dirname, '..', '..'), m = i > 0 ? MEASURES[a[i + 1]] : null;
-  if (!m) { process.stderr.write('usage: node devtools/code-facts/ratchet.js --measure ' + Object.keys(MEASURES).join('|') + '\n'); process.exit(1); }
-  const r = m(root); r.rows.slice(0, 5).forEach(x => console.log('  ' + x.what)); console.log('§RATCHET_MEASURE name=' + a[i + 1] + ' value=' + r.value + ' rows=' + r.rows.length);
-}
+module.exports = { run, gate, write, accept, whereOf, judge, load, serialize, baselineOf, line, gateLine, FILE };

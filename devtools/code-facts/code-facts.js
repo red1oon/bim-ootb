@@ -36,13 +36,14 @@ const EXTRA = [
   ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
   ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
+  ['sustain', 'the SUSTAIN numbers (how hard the code is to keep up), from the tree and 90 days of git: own files over 2,000 lines, the longest, vendored libraries in two versions, bytes of identical vendored copies, file pairs that always change together, files per commit (p90), the share of commits touching a sw.js. sustain <name> --value prints one number (a ratchet\'s how); --json the rows', 'code-facts sustain'],
   ['new', 'start something new from a row: new writer --file <f> --table <t> --function <fn> (a skeleton + its owner line in <app>/questions.json) · new field --file <f> --name <n> --holds <what> (A.<n> = null in the file\'s setup function; refused when the object holds it) · new witness --for <file> (the New-witness stub + its PROVES: line) · new question --name <n> --query \'new Query(…)…\' (your own queries.json). A dry run unless --write; never overwrites; prints the witness to run', 'code-facts new writer --file viewer/x.js --table tasks --function saveTask'],
   ['complete', 'what the editor would offer at a place: complete <file> <line> <col> (1-based): tables / columns inside SQL, the shared object\'s fields, § tags, a module\'s members, each from the Code Dictionary; nothing in a comment or a plain string (--json)', 'code-facts complete viewer/grid_drag.js 682 40'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'dict']], ['Ship safely', ['impact', 'ratchet', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'dict']], ['Ship safely', ['impact', 'ratchet', 'sustain', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -171,6 +172,16 @@ if (require.main === module) (async () => {
     if (argv.includes('--json')) process.stdout.write(JSON.stringify(r.rows, null, 1) + '\n'); else printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
     if (argv.includes('--write')) { const moved = RT.write(o, r); process.stdout.write('§RATCHET_WRITE moved=' + moved.length + (moved.length ? ' (' + moved.join(', ') + ')' : '') + ' (a WORSE value is never written)\n'); }
     process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+  }
+  if (verb === 'sustain') {   // JASAD J1: devtools/code-facts/sustain.js (ONE lib; ratchets.json's sustain_* lines run `sustain <name> --value`)
+    const SU = require(path.join(__dirname, 'sustain.js')), want = rest.filter(x => !/^--/.test(x))[0], names = want ? [want] : Object.keys(SU.NUMBERS);
+    if (want && !SU.NUMBERS[want]) { process.stderr.write('code-facts sustain: no number named ' + want + ' (' + Object.keys(SU.NUMBERS).join(', ') + ')\n'); process.exitCode = 1; return; }
+    const out = names.map(n => Object.assign({ name: n }, SU.NUMBERS[n](S.ROOT)));
+    if (argv.includes('--value')) { const r = out[0]; if (r.value == null) { process.stderr.write('NOT MEASURED: ' + r.why + '\n'); process.exitCode = 1; return; } process.stdout.write(r.value + '\n'); return; }
+    if (argv.includes('--json')) { process.stdout.write(JSON.stringify(out, null, 1) + '\n'); return; }
+    printTable(out.map(r => ({ Name: r.name, Value: r.value == null ? 'NOT MEASURED' : r.value, 'Top rows': r.value == null ? r.why : r.rows.slice(0, 2).map(x => x.what).join(' · ').slice(0, 160) })), ['Name', 'Value', 'Top rows']);
+    for (const r of out) process.stdout.write('§SUSTAIN name=' + r.name + ' value=' + (r.value == null ? 'NOT_MEASURED' : r.value) + ' rows=' + r.rows.length + (r.window ? ' window=' + r.window : '') + '\n');
+    return;
   }
   if (verb === 'complete') {   // JASAD I1: devtools/code-facts/complete.js (ONE lib with the add-on's completion provider)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), CP = require(path.join(__dirname, 'complete.js'));
