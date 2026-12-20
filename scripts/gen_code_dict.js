@@ -709,6 +709,13 @@ function declaredWriters(doc) {
   for (const q of doc.questions || []) { const r = /^writes (\S+)$/.exec(String(q.question || '')); if (r) m.set(r[1], (q.owners || []).slice()); }
   return m;
 }
+/** The ONE way <app>/questions.json is written (one question per line, sorted): --declare and `code-facts new writer` (JASAD E1). */
+function questionsText(doc, app) {
+  doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
+  const head = { app: doc.app || app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
+  const text = '{\n' + Object.entries(head).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + ',\n "questions": [\n' + doc.questions.map(q => '  ' + JSON.stringify(q)).join(',\n') + '\n ]\n}\n';
+  return text;
+}
 /** --declare: ADD what the map holds and the file does not; never remove a line or an owner (a person removes). One question per line. */
 function declare(res, app) {
   app = app || res.app;
@@ -719,9 +726,7 @@ function declare(res, app) {
     for (const f of files) if (!q.owners.includes(f)) { q.owners.push(f); addedO++; }
     q.owners.sort();
   }
-  doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
-  const head = { app: doc.app || app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
-  const text = '{\n' + Object.entries(head).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + ',\n "questions": [\n' + doc.questions.map(q => '  ' + JSON.stringify(q)).join(',\n') + '\n ]\n}\n';
+  const text = questionsText(doc, app);
   fs.writeFileSync(file, text);
   return { file, questions: doc.questions.length, addedQ, addedO, had: have.size };
 }
@@ -736,7 +741,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape)
 }
 
-module.exports = { build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
