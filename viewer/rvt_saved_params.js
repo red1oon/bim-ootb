@@ -180,6 +180,7 @@
     'saved-graphics': 'reading saved geometry', 'saved-meshes': 'reading saved meshes', 'partition-recovery': 'recovering element records (the long step)' };
   function watch(url, label, onText) {
     var last = '', stop = false, n = 0, bad = 0;
+    var t0w = Date.now(), quiet = 0, own = function () { var sec = Math.round((Date.now() - t0w) / 1000), t = label + ': working · ' + sec + ' s'; if (!quiet++) console.log('§RVT_PROGRESS kind=page phase=working (the instrument reports no phase for this job: the page counts its own seconds)'); if (onText) onText(t); bar(t, null); };   // §RVT-FILM-V2 F3: a Save back never runs without the bar
     var tick = async function () {
       if (stop) return;
       var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 2000);   // a stuck poll must never stop the loop
@@ -193,7 +194,8 @@
           if (onText) onText(label + ': ' + what + ' · ' + Math.round(p.secs) + ' s');
           bar(label + ': ' + what + ' · ' + Math.round(p.secs) + ' s', p.phase === 'receiving' && p.length ? p.received / p.length : (p.phase === 'reading' && p.total > 1 ? p.done / p.total : null));   // LargeRVT §4g
         }
-      } catch (e) { bad++; if (bad === 1 || bad % 30 === 0) console.log('§RVT_PROGRESS_POLL fail=' + bad + ' error=' + String(e && e.name || e)); }
+        else own();
+      } catch (e) { bad++; if (bad === 1 || bad % 30 === 0) console.log('§RVT_PROGRESS_POLL fail=' + bad + ' error=' + String(e && e.name || e));  if (!stop) own(); }
       clearTimeout(to);
       if (!stop) setTimeout(tick, 1000);
     };
