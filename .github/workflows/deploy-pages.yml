@@ -32,6 +32,19 @@ jobs:
       # The build tools: esbuild for the minify step; `npm i` also installs package.json's own tree, whose espree the service-worker writer below reads JS with.
       - name: Install the build tools
         run: npm i --no-save esbuild@0.23.0
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): viewer/, erp/ and modeller/sw.js are NOT in git. They are written here from <app>/sw.src.js,
+      # with CACHE_VERSION = 'v' + 8 hex of the SHA-256 of the files each worker serves (so it changes exactly when one of them does), BEFORE the stamp below reads
+      # erp/sw.js and before the minify step. A missing or unparsable worker stops the deploy: a broken sw.js would break the offline app for every user.
+      # It runs BEFORE the agent zips are rebuilt (bim-ootb #4246): the runner's zlib writes other bytes than the committed zips (same files inside), and a version
+      # taken after the rebuild could not be reproduced from the commit (the erp version of the first deploy, ac2d6156, was). The zips' sources are files of erp/,
+      # so a change to an agent still moves the version.
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+          for a in viewer erp modeller; do test -s "$a/sw.js"; node --check "$a/sw.js"; grep -oE "CACHE_VERSION = 'v[0-9a-f]{8}'" "$a/sw.js"; done
+
       # Rebuild the two SHIPPED AGENT BUNDLES (prompts/AGENT_QUEUE.md §AGENT-ZIPS-BUILT / §PZ.3).
       # ⚠ TWO PUBLISHERS, LAST ONE WINS (measured 2026-11-13 and 2026-11-14; the older note here said this artifact
       # reaches nobody: that was no longer true). While Pages for this repo is build_type "legacy"
@@ -47,16 +60,6 @@ jobs:
       # (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.13).
       - name: Build the shipped agent zips from their source directories
         run: node erp/tools/build_agent_zips.js
-      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): viewer/, erp/ and modeller/sw.js are NOT in git. They are written here from <app>/sw.src.js,
-      # with CACHE_VERSION = 'v' + 8 hex of the SHA-256 of the files each worker serves (so it changes exactly when one of them does), BEFORE the stamp below reads
-      # erp/sw.js and before the minify step. A missing or unparsable worker stops the deploy: a broken sw.js would break the offline app for every user.
-      - name: Write the service workers (sw.js) from sw.src.js
-        run: |
-          set -eu
-          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
-          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
-          for a in viewer erp modeller; do test -s "$a/sw.js"; node --check "$a/sw.js"; grep -oE "CACHE_VERSION = 'v[0-9a-f]{8}'" "$a/sw.js"; done
-
       # Stamp the provenance the System Monitor Release row reads (prompts/RESUME_SYSMON_RELEASE_LINK.md §FIX A.2).
       # version = the latest SEMVER release (vX.Y.Z, cut by release-please — the curated "what's new" the row links).
       # build   = this deploy's sw CACHE_VERSION ('v' + 8 hex, derived from the files since J6-L3 — the precise bits on THIS device, cache-bust id).
