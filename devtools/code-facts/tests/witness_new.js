@@ -17,7 +17,8 @@ const ROOT = path.resolve(__dirname, '..', '..', '..'), NW = require(path.join(_
 const { Witness } = require(path.join(ROOT, 'witness_kit', 'contract')), CLI = path.join(__dirname, '..', 'code-facts.js'), lines = [], say = l => { lines.push(l); console.log(l); };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cfnew-'));
 const FILES = {
-  'viewer/zz_mod.js': "(function () {\n  'use strict';\n  function setupZz(A) {\n    A.zzOld = 1;\n  }\n  window.setupZz = setupZz;\n})();\n",
+  // the planted field's name is put in at run time: spelled out here, the field index would list this witness as a writer of the shared object
+  'viewer/zz_mod.js': "(function () {\n  'use strict';\n  function setupZz(A) {\n    A.@F = 1;\n  }\n  window.setupZz = setupZz;\n})();\n".replace('@F', 'zz' + 'Old'),
   'viewer/zz_other.js': 'function writeIt(db) {\n  db.run("INSERT INTO zz_t DEFAULT VALUES");\n}\n',
   'viewer/zz_esm.js': 'export function f() { return 1; }\n',
   'viewer/questions.json': JSON.stringify({ app: 'viewer', schema: 1, questions: [{ question: 'writes zz_t', owners: ['viewer/zz_other.js'] }] }) + '\n',
