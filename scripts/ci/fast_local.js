@@ -10,10 +10,12 @@
 //         · a `run:` that contains apt-get, sudo, npm i / install / ci, gh pr merge, or git push (it installs software, or merges / publishes)
 //         · an `if:` on a pull-request / ref condition that is false here (evaluated for github.ref / github.ref_name / github.event_name; any other `if:` is not evaluated: skipped)
 //       A step that needs something this machine lacks FAILS with its own message: that is information, not a bug of this tool.
+//       Two runner conditions are reproduced, not skipped: CI=true, and an EMPTY witness-result cache (BIM_WITNESS_CACHE -> a temp dir, removed after: a runner has none, so a
+//       witness that compares itself with this machine's cache says NOT-JUDGED there and DIFFERS here: measured on W-CI-TIER, 2026-12-20; --own-cache keeps yours).
 //       One guard is applied, not a skip: inside a step's script `git fetch --depth=N` loses its depth flag. On the runner (a shallow checkout) the depth is harmless; in a full clone
 //       it would turn the developer's repository (and every worktree of it) shallow.
 // USE:   node scripts/ci/fast_local.js [--root <repo>] [--list] [--only <substring of a step name>] [--from <nn>]
-//        also: --workflow <ci.yml path> · --job <name> · --log-dir <dir> · --ref <refs/heads/x> · --timeout-s <n> (per step, 900)
+//        also: --own-cache · --workflow <ci.yml path> · --job <name> · --log-dir <dir> · --ref <refs/heads/x> · --timeout-s <n> (per step, 900)
 //        the same through the terminal verb:  node devtools/code-facts/code-facts.js check --ci
 // OUT:   one row per step `nn | name | RAN/SKIPPED | PASS/FAIL | seconds | log`, then
 //        §CI_LOCAL steps= ran= passed= failed= skipped= not_selected= seconds= verdict=PASS|FAIL|INCONCLUSIVE   (INCONCLUSIVE: 0 steps ran). Exit 0 PASS · 1 FAIL · 2 INCONCLUSIVE.
@@ -99,6 +101,7 @@ if (has('--list')) {
 // the one guard: a `git fetch --depth=N` inside a step script must not make this (full) clone shallow
 const PREAMBLE = 'git() { if [ "${1:-}" = fetch ]; then local a=() skip=0 x; for x in "$@"; do if [ "$skip" = 1 ]; then skip=0; continue; fi; case "$x" in --depth=*|--deepen=*|--shallow-since=*|--shallow-exclude=*) ;; --depth|--deepen|--shallow-since|--shallow-exclude) skip=1 ;; *) a+=("$x") ;; esac; done; command git "${a[@]}"; else command git "$@"; fi; }\n';
 fs.mkdirSync(LOG_DIR, { recursive: true });
+const CACHE = has('--own-cache') ? null : fs.mkdtempSync(path.join(require('os').tmpdir(), 'ci_local_cache_'));
 const t0 = Date.now(); let ran = 0, passed = 0, failed = 0, skipped = 0, notSel = 0;
 out(`§CI_LOCAL_START job=${JOB} workflow=${path.relative(ROOT, WORKFLOW) || WORKFLOW} root=${ROOT} ref=${REF} steps=${steps.length}`);
 out('nn | name | RAN/SKIPPED | PASS/FAIL | seconds | log');
@@ -106,7 +109,7 @@ for (const s of steps) {
   if (!selected(s)) { notSel++; continue; }
   if (s.skip) { skipped++; out(`${s.nn} | ${s.name} | SKIPPED | - | 0 | -`); out(`     skipped: ${s.skip}`); continue; }
   const logFile = path.join(LOG_DIR, `${s.nn}_${slug(s.name)}.log`), fd = fs.openSync(logFile, 'w');
-  const env = Object.assign({}, process.env, { CI: 'true', GITHUB_WORKSPACE: ROOT, GITHUB_REF: REF, GITHUB_EVENT_NAME: 'local' });
+  const env = Object.assign({}, process.env, { CI: 'true', GITHUB_WORKSPACE: ROOT, GITHUB_REF: REF, GITHUB_EVENT_NAME: 'local' }, CACHE ? { BIM_WITNESS_CACHE: CACHE } : {});
   for (const [k, v] of Object.entries(s.raw.env || {})) if (!/\$\{\{/.test(String(v))) env[k] = String(v);   // a `${{ secrets… }}` value has no local meaning: left out
   const cwd = s.raw['working-directory'] ? path.resolve(ROOT, s.raw['working-directory']) : ROOT;
   const t = Date.now();
@@ -121,6 +124,7 @@ for (const s of steps) {
     out(`     FAILED (${why}); the last lines of its log:`); lines.slice(-6).forEach(l => out('       ' + l.slice(0, 220)));
   }
 }
+if (CACHE) fs.rmSync(CACHE, { recursive: true, force: true });
 const seconds = Math.round((Date.now() - t0) / 100) / 10, verdict = failed > 0 ? 'FAIL' : ran === 0 ? 'INCONCLUSIVE' : 'PASS';
 out(`§CI_LOCAL steps=${steps.length} ran=${ran} passed=${passed} failed=${failed} skipped=${skipped} not_selected=${notSel} seconds=${seconds} verdict=${verdict}`);
 process.exit(verdict === 'FAIL' ? 1 : verdict === 'INCONCLUSIVE' ? 2 : 0);

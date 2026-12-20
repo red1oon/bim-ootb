@@ -109,7 +109,17 @@ const depthGuard = Rg.rc === 0 && shallowAfterTool === 'false' && shallowUnguard
 say(`  through the tool: exit ${Rg.rc}, clone shallow=${shallowAfterTool}; the same fetch run bare (red control): shallow=${shallowUnguarded}`);
 if (!depthGuard) bad('the depth guard: through the tool shallow=' + shallowAfterTool + ', bare shallow=' + shallowUnguarded + ' (the bare case must be true, or the guard proves nothing)');
 
+// ---- (g) a step runs with an EMPTY witness-result cache, as a runner does (and --own-cache keeps this machine's) -----------------
+say('== (g) steps run with CI=true and an empty witness cache; --own-cache does not');
+const probe = n => planted('      - name: planted cache probe\n        run: |\n          echo "ci=$CI cache=${BIM_WITNESS_CACHE:-unset} entries=$(ls -A "${BIM_WITNESS_CACHE:-/nonexistent}" 2>/dev/null | wc -l)" > ' + sentinel(n));
+const Rg1 = tool(['--workflow', probe('c1'), '--only', 'planted cache probe', '--log-dir', path.join(tmp, 'h_logs')]), got1 = fs.existsSync(sentinel('c1')) ? fs.readFileSync(sentinel('c1'), 'utf8').trim() : '';
+const Rg2 = tool(['--workflow', probe('c2'), '--only', 'planted cache probe', '--own-cache', '--log-dir', path.join(tmp, 'h_logs')]), got2 = fs.existsSync(sentinel('c2')) ? fs.readFileSync(sentinel('c2'), 'utf8').trim() : '';
+const m1 = /^ci=true cache=(\S+) entries=0$/.exec(got1), cacheEmpty = Rg1.rc === 0 && !!m1 && /ci_local_cache_/.test(m1[1]) && !fs.existsSync(m1[1]);
+say(`  default:   "${got1}" (dir removed after: ${m1 ? !fs.existsSync(m1[1]) : '?'})\n  --own-cache: "${got2}"`);
+if (!cacheEmpty) bad('the step did not run with CI=true and an empty temp witness cache');
+redN++; if (Rg2.rc === 0 && got2 && !/ci_local_cache_/.test(got2)) { red++; say('  red control: --own-cache leaves the machine\'s own cache in place (the empty cache is the tool\'s doing, not an accident)'); } else bad('red control: --own-cache did not keep the own cache: "' + got2 + '"');
+
 fs.rmSync(tmp, { recursive: true, force: true });
 const verdict = fails ? 'FAIL' : (inconclusive || red !== redN || !listed.length) ? 'INCONCLUSIVE' : 'PASS';
-say(`§CI_LOCAL_W steps_in_yml=${ymlNames.length} steps_listed=${listed.length} same_names=${sameNames ? 'Y' : 'N'} skipped_by_rule=${skippedByRule}+${skippedPlanted}planted planted_fail_caught=${plantedFailCaught ? 'Y' : 'N'} new_step_seen=${newStepSeen ? 'Y' : 'N'} if_rule=${ifRule ? 'Y' : 'N'} list_quiet=${listQuiet ? 'Y' : 'N'} depth_guard=${depthGuard ? 'Y' : 'N'} red=${red}/${redN} failed=${fails} verdict=${verdict}`);
+say(`§CI_LOCAL_W steps_in_yml=${ymlNames.length} steps_listed=${listed.length} same_names=${sameNames ? 'Y' : 'N'} skipped_by_rule=${skippedByRule}+${skippedPlanted}planted planted_fail_caught=${plantedFailCaught ? 'Y' : 'N'} new_step_seen=${newStepSeen ? 'Y' : 'N'} if_rule=${ifRule ? 'Y' : 'N'} list_quiet=${listQuiet ? 'Y' : 'N'} depth_guard=${depthGuard ? 'Y' : 'N'} empty_cache=${cacheEmpty ? 'Y' : 'N'} red=${red}/${redN} failed=${fails} verdict=${verdict}`);
 process.exit(verdict === 'PASS' ? 0 : 1);
