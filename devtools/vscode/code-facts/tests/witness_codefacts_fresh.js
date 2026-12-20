@@ -46,6 +46,7 @@ const moduleSrc = ['function setup' + 'Probe(' + 'A) {', '  A' + '.' + FIELD + '
   fs.mkdirSync(path.join(FIX, 'viewer'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, R.GENERATOR), path.join(FIX, R.GENERATOR));
   fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', 'js_scan.js'), path.join(FIX, 'scripts', 'lib', 'js_scan.js'));
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', 'shared_object_binding.js'), path.join(FIX, 'scripts', 'lib', 'shared_object_binding.js'));   // G13: the generator's binding rule
   const mod = path.join(FIX, 'viewer', 'probe.js');
   fs.writeFileSync(mod, moduleSrc.join('\n'));
   // A nested checkout (an agent worktree) holding an OLDER copy of the same module, sorted before viewer/ (#2930).

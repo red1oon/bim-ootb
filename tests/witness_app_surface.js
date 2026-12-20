@@ -149,6 +149,90 @@ ok('R5d', /`APP\.lateField` \| `viewer\/late\.js:6`/.test(r5d), 'a write in a fi
 ok('R5d-RED', !/notShared/.test(r5d), 'a late `A = other;` (not the shared object) still adds nothing to the index');
 ok('R5d-real', /`APP\.onSectionOff` \| `viewer\/grid_scissors\.js:\d+`/.test(idx), 'APP.onSectionOff (real tree) resolves to its grid_scissors.js write site');
 
+// ── G13 (R13): the binding is judged per DECLARATION by the parse, not per file ─────────────────────────────────────────
+// ISSUE: "the per-file text gate misses a file that binds inside each function, and indexes an unrelated local `A` in a
+//        file that also binds the object". Spec: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G "G13 BUILD SPEC".
+const sitesRun = (root, extraEnv) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appsurf-'));
+  const line = execFileSync('node', [path.join(ROOT, 'scripts/gen_app_surface.js')],
+    { encoding: 'utf8', env: { ...process.env, APPSURF_ROOT: root, APPSURF_OUT: dir, APPSURF_SITES: '1', ...extraEnv } }).trim();
+  const data = JSON.parse(fs.readFileSync(path.join(dir, 'APP_SITES.json'), 'utf8'));
+  fs.rmSync(dir, { recursive: true, force: true });
+  const set = new Map();
+  for (const f of Object.keys(data.fields)) {
+    for (const x of data.fields[f].w) set.set(x[0] + ':' + x[1] + ':' + f + ':W', x[3]);
+    for (const x of data.fields[f].r) set.set(x[0] + ':' + x[1] + ':' + f + ':R', x[2]);
+  }
+  const num = k => { const m = new RegExp('\\b' + k + '=(\\d+)').exec(line); return m ? Number(m[1]) : NaN; };
+  return { line, data, set, num };
+};
+const oldRun = sitesRun(ROOT, { APPSURF_TEXT_GATE: '1' }), newRun = sitesRun(ROOT, {});
+const parseOn = / binding=parse /.test(newRun.line + ' ');
+if (!parseOn) {
+  console.log('§APP_SURFACE_W INCONCLUSIVE B1-B5 — the parser was not found on this machine (' + newRun.line + '): nothing of G13 was judged');
+  fail++;
+} else {
+  // B1 — nothing the text gate indexed is lost silently: it is still indexed, or it is listed with the line its name is declared on.
+  const leftKeys = new Set(newRun.data.left.map(x => x[0] + ':' + x[1] + ':' + x[3]));
+  const gone = [...oldRun.set.keys()].filter(k => !newRun.set.has(k));
+  const unexplained = gone.filter(k => !leftKeys.has(k.replace(/:[WR]$/, '')));
+  const noDecl = newRun.data.left.filter(x => !(x[4] > 0)).length;
+  const reasons = {}; for (const x of newRun.data.left) reasons[x[5]] = (reasons[x[5]] || 0) + 1;
+  unexplained.slice(0, 8).forEach(k => console.log('  left the index with no reason: ' + k));
+  ok('B1', oldRun.set.size > 10000 && unexplained.length === 0 && noDecl === 0,
+    `of ${oldRun.set.size} sites the text gate indexed, ${oldRun.set.size - gone.length} are still indexed and ${gone.length} left the index, each listed with its declaration line (unexplained ${unexplained.length}, no line ${noDecl}) · ${JSON.stringify(reasons)}`);
+
+  // B2 — the files G11 left untied gain their sites (the parse's own numbers; the text gate gave none).
+  const perFile = run => { const m = {}; for (const k of run.set.keys()) { if (!/:R$/.test(k)) continue; const f = k.split(':')[0]; m[f] = (m[f] || 0) + 1; } return m; };
+  const oF = perFile(oldRun), nF = perFile(newRun);
+  const SIX = ['viewer/universal_history.js', 'viewer/find_ask.js', 'viewer/find_talk.js', 'viewer/find_erp_push.js', 'modeller/dxf_import_ui.js', 'viewer/find_ask_grammar.js'];
+  ok('B2', SIX.every(f => !(oF[f] > 0) && nF[f] > 0),
+    'files with no site under the text gate now have theirs: ' + SIX.map(f => path.basename(f) + ' ' + (oF[f] || 0) + '→' + (nF[f] || 0)).join(' · '));
+
+  // B3 / B4 — a planted tree, exact. One file holds every form; the text gate ties the whole file (it sees `= window.APP`).
+  const plant = (extraEnv) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appsurf-'));
+    fs.mkdirSync(path.join(dir, 'viewer'));
+    fs.writeFileSync(path.join(dir, 'viewer/mixed.js'), [
+      'function one() { var A = window.A; A.pExact = 1; }',                          // 1 EXACT (the spec's form)
+      'function oneB() { var A = window.APP; A.pExactB = 1; }',                      // 2 EXACT
+      'function two() { var A = {}; A.pLocal = 1; }',                                // 3 not the object
+      'function three(A, n) { A.pShared = 2; A.pParam = 1; }',                       // 4 PROBABLE (a parameter, by name; pShared is known)
+      'function four(A, B) { A.pMathX = B.pMathX; A.pMathY = 1; }',                  // 5 by name only, no known field: not indexed
+      'function _get() { return window.A || window.APP; }',                          // 6
+      'function five() { var A = _get(); A.pViaCall = 1; }',                         // 7 EXACT (every return is the object)
+      'function six(other) { var A = null; A = APP; A = other; A.pBoth = 1; }',      // 8 given both: not tied
+      'var H = {}; function setupH(app) { H = app; } function seven() { H.x = 1; }', // 9 (not named A: never a site)
+      'function eight(app) { var A = {}; A = app; A.pHolder = 1; }',                 // 10 EXACT (a holder, then the object)
+      'function nine() { var A = D.A; A.pShared = 3; }',                             // 11 PROBABLE (a member named A)
+      'function ten() { var A = TMS.A(); A.pShared = 4; }',                          // 12 PROBABLE (an accessor named A)
+      'var z = APP.pShared;',                                                        // 13
+    ].join('\n') + '\n');
+    const r = sitesRun(dir, extraEnv);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return r;
+  };
+  const pl = plant({}), plText = plant({ APPSURF_TEXT_GATE: '1' });
+  const c = (r, line, field) => r.set.get('viewer/mixed.js:' + line + ':' + field + ':W');
+  const b3 = c(pl, 1, 'pExact') === 'EXACT' && c(pl, 2, 'pExactB') === 'EXACT' && c(pl, 3, 'pLocal') === undefined && c(pl, 4, 'pParam') === 'PROBABLE'
+    && c(pl, 5, 'pMathX') === undefined && c(pl, 5, 'pMathY') === undefined && c(pl, 7, 'pViaCall') === 'EXACT' && c(pl, 10, 'pHolder') === 'EXACT'
+    && c(pl, 11, 'pShared') === 'PROBABLE' && c(pl, 12, 'pShared') === 'PROBABLE';
+  ok('B3', b3, 'planted: `var A = window.A` EXACT · `var A = {}` not indexed · a parameter `A` PROBABLE · a parameter `A` whose fields are not the object\'s not indexed · `var A = _get()` EXACT · a holder then the object EXACT · `D.A` and `TMS.A()` PROBABLE (' + pl.line + ')');
+  ok('B3-RED', c(plText, 3, 'pLocal') !== undefined && c(plText, 5, 'pMathY') !== undefined,
+    'falsifier APPSURF_TEXT_GATE=1: the per-file gate DOES index the unrelated `var A = {}` and the math parameter (the defect this closes) -> caught');
+  ok('B4', c(pl, 8, 'pBoth') === undefined && pl.data.left.some(x => x[1] === 8 && x[3] === 'pBoth' && x[4] === 8),
+    'a name given both the object and something else is not tied, and is listed as left with its declaration line');
+  ok('B3-left', pl.data.left.some(x => x[1] === 3 && x[3] === 'pLocal') && pl.data.left.some(x => x[1] === 5 && /by name only/.test(x[5])),
+    'the planted sites the text gate indexed and the parse does not are in the left list, each with its reason');
+
+  // B5 — on the real tree the untied count goes down and the phantom count does not go up.
+  ok('B5', newRun.num('untied') < oldRun.num('untied') && newRun.num('phantom') <= oldRun.num('phantom'),
+    `real tree: untied ${oldRun.num('untied')}→${newRun.num('untied')} · phantom ${oldRun.num('phantom')}→${newRun.num('phantom')} · fields ${oldRun.num('fields')}→${newRun.num('fields')} · sites ${oldRun.set.size}→${newRun.set.size} (exact=${newRun.num('exact')} probable=${newRun.num('probable')} text=${newRun.num('text')})`);
+  // B6 — the committed index is the parse's (a tree whose index was written by the text gate would be stale).
+  ok('B6', / binding=parse /.test(out + ' ') && newRun.num('fields') === Number((/distinct fields \| (\d+)/.exec(idx) || [])[1]),
+    'internal/APP_SURFACE.md was written by the parse and holds the same field count as the sites run');
+}
+
 console.log(`§APP_SURFACE_W ${out.trim()}`);
 console.log(`§APP_SURFACE_W ${fail ? 'FAILED ' + fail : 'ALL PASS'}`);
 process.exit(fail ? 1 : 0);

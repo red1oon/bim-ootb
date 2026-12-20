@@ -262,7 +262,7 @@ function scanFile(espree, src, TAG_RE) {
     if (!node || typeof node.type !== 'string') return;
     if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(node.type)) {
       const name = fnName(node, parent);
-      if (name) { fn = { name, line: node.loc.start.line, end: node.loc.end.line, steps: outlineOf(node, src) }; functions.push(fn); nodeFn.set(node, fn); }
+      if (name) { fn = { name, line: node.loc.start.line, end: node.loc.end.line, a: node.range[0], b: node.range[1], steps: outlineOf(node, src) }; functions.push(fn); nodeFn.set(node, fn); }
       if (node.type === 'FunctionDeclaration' && node.id) scope.fnDecls.set(node.id.name, node);
       scope = { names: new Set(), fnDecls: new Map(), parent: scope }; (node.params || []).forEach(p => patNames(p, scope.names));
       if (node.type === 'FunctionExpression' && node.id) scope.fnDecls.set(node.id.name, node);
@@ -391,10 +391,10 @@ async function build(o) {
   // (2) § tags printed by the code
   const tagSites = []; for (const s of scanned) for (const t of s.tags) tagSites.push({ file: s.file, line: t.line, pos: t.pos, fn: t.fn, fnLine: t.fnLine, tag: t.tag });
   // (3) the shared object's fields: the sites of scripts/gen_app_surface.js itself (ONE implementation, the index Code Facts' where / uses read), kept for this app's files
-  const inApp = new Map(scanned.map(s => [s.file, s])), fnAt = (file, line) => { const s = inApp.get(file); let best = null; if (s) for (const f of s.functions) if (f.line <= line && line <= f.end && (!best || f.line >= best.line)) best = f; return best || { name: '(top level)', line: 0 }; };
+  const inApp = new Map(scanned.map(s => [s.file, s])), fnAt = (file, line, pos) => { const s = inApp.get(file); let best = null; if (s) for (const f of s.functions) if ((pos != null ? f.a <= pos && pos < f.b : f.line <= line && line <= f.end) && (!best || f.line >= best.line)) best = f; return best || { name: '(top level)', line: 0 }; };   // G13: by the site's offset when the surface gives one, so `A.f = function …` belongs to the function that CONTAINS the assignment
   const fieldAccess = [], surf = appSurface(root);
   for (const name of Object.keys(surf.fields)) { const e = surf.fields[name], noWriter = !(e.w || []).length;
-    for (const [mode, arr] of [['W', e.w || []], ['R', e.r || []]]) for (const x of arr) { if (!inApp.has(x[0])) continue; const f = fnAt(x[0], x[1]); fieldAccess.push({ file: x[0], line: x[1], fn: f.name, fnLine: f.line, field: name, mode, noWriter }); } }
+    for (const [mode, arr] of [['W', e.w || []], ['R', e.r || []]]) for (const x of arr) { if (!inApp.has(x[0])) continue; const cert = mode === 'W' ? x[3] : x[2], pos = mode === 'W' ? x[4] : x[3], f = fnAt(x[0], x[1], pos); fieldAccess.push({ file: x[0], line: x[1], pos: pos == null ? undefined : pos, fn: f.name, fnLine: f.line, field: name, mode, noWriter, certainty: cert || 'TEXT' }); } }
   // 2. the code's own static DDL joins every reference schema (a table or column the app creates itself is real too)
   for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) for (const st of splitStatements(u.text)) if (/^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)) {
     const t = tokenize(st).acc.find(a => a.mode === 'DDL');
@@ -556,7 +556,7 @@ function tablesOf(res) {
   const fa = res.fieldAccess || [], ts = res.tagSites || [], gu = res.globalUses || [], fieldId = new Map(), tagId = new Map(), globId = new Map();
   const group = (arr, key) => { const m = new Map(); for (const a of arr) { if (!m.has(a[key])) m.set(a[key], []); m.get(a[key]).push(a); } return [...m].sort((x, y) => x[0] < y[0] ? -1 : 1); };
   const CF_Field = group(fa, 'field').map(([name, rows], i) => { fieldId.set(name, i + 1); return { CF_Field_ID: i + 1, Name: name, Apps: appsOf(rows), Kind: rows[0].noWriter ? 'read, no writer found' : 'field', Writers: rows.filter(r => r.mode === 'W').length, Readers: rows.filter(r => r.mode === 'R').length }; });
-  const CF_FieldAccess = fa.map((a, i) => ({ CF_FieldAccess_ID: i + 1, CF_Field_ID: fieldId.get(a.field), CF_Module_ID: modId.get(a.file), Name: base(a) + ' ' + a.mode, FieldName: a.field, Mode: a.mode, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine }));
+  const CF_FieldAccess = fa.map((a, i) => ({ CF_FieldAccess_ID: i + 1, CF_Field_ID: fieldId.get(a.field), CF_Module_ID: modId.get(a.file), Name: base(a) + ' ' + a.mode, FieldName: a.field, Mode: a.mode, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine, Certainty: a.certainty || 'TEXT' }));
   const CF_Tag = group(ts, 'tag').map(([name, rows], i) => { tagId.set(name, i + 1); return { CF_Tag_ID: i + 1, Name: name, Apps: appsOf(rows), Sites: rows.length }; });
   const CF_TagSite = ts.map((a, i) => ({ CF_TagSite_ID: i + 1, CF_Tag_ID: tagId.get(a.tag), CF_Module_ID: modId.get(a.file), Name: base(a), TagName: a.tag, File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine }));
   const usesBy = new Map(group(gu, 'global'));
@@ -572,7 +572,7 @@ function tablesOf(res) {
 }
 const NUMERIC = /(_ID|Line|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth)$/;
 // the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
-const EMPTY_COLS = { CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
+const EMPTY_COLS = { CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
