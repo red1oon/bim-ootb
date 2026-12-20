@@ -91,21 +91,27 @@ jobs:
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
 
-      # W-TABLE-CONTRACT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G3 + owner decision G-4, 2026-12-19): viewer/questions.json lists,
-      # per SQLite table, the viewer files allowed to write it (extracted from the code, then frozen). A viewer file that starts writing a table it
-      # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in viewer/questions.json
-      # (or run: node scripts/gen_code_dict.js --declare, which adds and never removes) and say in the PR why the new writer is needed.
-      # Viewer only for now. Needs no building database. Exit 0 alone is not a pass: it must print verdict=PASS.
-      - name: Viewer table writers are declared (W-TABLE-CONTRACT)
+      # W-TABLE-CONTRACT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G3 + owner decision G-4, 2026-12-19; JASAD_ROADMAP.md B2): <app>/questions.json lists,
+      # per SQLite table, the files of that app allowed to write it (extracted from the code, then frozen). A file that starts writing a table it
+      # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in <app>/questions.json
+      # (or run: node scripts/gen_code_dict.js --app <app> --declare, which adds and never removes) and say in the PR why the new writer is needed.
+      # Viewer, modeller and ERP (B2). Needs no building database. Exit 0 alone is not a pass: each app's line must print verdict=PASS.
+      - name: Table writers are declared, viewer + modeller + erp (W-TABLE-CONTRACT)
         run: |
-          set -u; mkdir -p logs; rc=0
-          node scripts/tests/witness_table_contract.js --app viewer < /dev/null > logs/ci_table_contract.log 2>&1 || rc=$?
-          grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' logs/ci_table_contract.log || true
-          v=$(grep -E '^§TABLE_CONTRACT app=viewer' logs/ci_table_contract.log | tail -1 || true)
-          echo "$v"
-          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
-            echo "::error::A viewer file writes a table it is not declared for. Add the line printed above to viewer/questions.json (Developer Guide 4.4)."; tail -5 logs/ci_table_contract.log; exit 1
-          fi
+          set -u; mkdir -p logs; failed=""
+          for app in viewer modeller erp; do
+            rc=0; t0=$(date +%s)
+            node scripts/tests/witness_table_contract.js --app "$app" < /dev/null > "logs/ci_table_contract_$app.log" 2>&1 || rc=$?
+            grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' "logs/ci_table_contract_$app.log" || true
+            v=$(grep -E "^§TABLE_CONTRACT app=$app" "logs/ci_table_contract_$app.log" | tail -1 || true)
+            echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+            if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+              failed="$failed $app"
+              echo "::error::A $app file writes a table it is not declared for. Add the line printed above to $app/questions.json (Developer Guide 4.4)."; tail -5 "logs/ci_table_contract_$app.log"
+            fi
+          done
+          if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
+          echo "§TABLE_CONTRACT_CI apps=3 verdict=PASS"
 
       # W-MANIFEST-ROUNDTRIP (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, B0; #3195): one manifest per app (viewer, erp, modeller)
       # is built from the pages, lazy lists and service workers, and every one of those files must regenerate from it byte-identical.
@@ -205,11 +211,22 @@ jobs:
         run: mkdir -p "$HOME/bim-compiler" && cd "$HOME/bim-compiler" && npm init -y >/dev/null && npm i puppeteer@22.15.0 >/dev/null 2>&1 && ls node_modules/puppeteer/package.json
       - name: Live JSON editing reaches pricing and the 4D template (W-JSON-4D5D-LIVE)
         run: |
-          set -u; mkdir -p logs; rc=0
-          node viewer/tests/witness_json_4d5d_live.js < /dev/null > logs/ci_json_live.log 2>&1 || rc=$?
-          grep -aE '§PASS|§FAIL|§LIVE_GL|§LIVE_WAIT|§W-JSON' logs/ci_json_live.log || tail -30 logs/ci_json_live.log
-          v=$(grep -aE '^§W-JSON-4D5D-LIVE ' logs/ci_json_live.log | tail -1 || true)
-          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q ' PASS '; then exit 1; fi
+          # One run of the witness; its verdict line must say PASS (exit 0 alone is not a pass).
+          # On a FAIL the WHOLE log is printed: the witness's own diagnosis of a timed-out wait (the page errors, the failed
+          # requests, the page's last console lines) is indented text that a grep for the § lines alone threw away.
+          # The 'ready' wait has timed out on this runner on changes that touch no viewer file and passed on a re-run
+          # (2026-12-20, three times). So a FAIL is tried ONCE more, and said aloud: a pass on the second try is a
+          # warning on the run, with the first try's full log above it, never a silent green.
+          set -u; mkdir -p logs
+          try() { rc=0; node viewer/tests/witness_json_4d5d_live.js < /dev/null > "logs/ci_json_live.$1.log" 2>&1 || rc=$?
+            v=$(grep -aE '^§W-JSON-4D5D-LIVE ' "logs/ci_json_live.$1.log" | tail -1 || true)
+            if [ "$rc" -eq 0 ] && printf '%s' "$v" | grep -q ' PASS '; then
+              grep -aE '§PASS|§FAIL|§LIVE_GL|§LIVE_WAIT|§W-JSON' "logs/ci_json_live.$1.log"; return 0; fi
+            echo "---- try $1 FAILED (rc=$rc): the whole log ----"; cat "logs/ci_json_live.$1.log"; return 1; }
+          if try 1; then exit 0; fi
+          echo "§LIVE_RETRY first_try=FAIL trying_once_more"
+          if try 2; then echo "::warning title=W-JSON-4D5D-LIVE passed only on the second try::The first try's full log is in this step, above the line §LIVE_RETRY."; echo "§LIVE_RETRY second_try=PASS verdict=FLAKY"; exit 0; fi
+          echo "§LIVE_RETRY second_try=FAIL verdict=FAIL"; exit 1
 
   e2e-tests:
     # pinned: ubuntu-latest is rolling to 26.04, where `playwright install chromium` fails
