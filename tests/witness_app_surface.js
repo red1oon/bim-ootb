@@ -130,6 +130,25 @@ ok('R11-RED', /`APP\.trulyDead` \| `viewer\/reader\.js:1`/.test(r11.t) && !/`APP
 ok('R5c-real', /`APP\.focusElement` \| `viewer\/nf_panel_search\.js:\d+`/.test(idx),
    'APP.focusElement (real tree) resolves to its nf_panel_search.js write site');
 
+// R5d — ISSUE (#4179): "a file that binds the shared object LATE (`var A = null;` … `A = APP;` inside init) is in no index".
+//       Real case: viewer/grid_drag.js (`var A = null; … function init(APP, state) { A = APP;`), whose `A.db` reads gave no site.
+//       Temp tree: a late binder (its write must be indexed) and a file whose `A` is assigned something that is NOT the
+//       shared object (`A = other;`: its write must NOT be indexed: the red control for the widened gate).
+const r5d = (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appsurf-'));
+  fs.mkdirSync(path.join(dir, 'viewer'));
+  fs.writeFileSync(path.join(dir, 'viewer/late.js'), 'var A = null;\nfunction init(APP, state) {\n  A = APP;\n}\nfunction go() {\n  A.lateField = 1;\n}\n');
+  fs.writeFileSync(path.join(dir, 'viewer/other.js'), 'var A = null;\nfunction init(other) {\n  A = other;\n}\nfunction go() {\n  A.notShared = 1;\n}\n');
+  execFileSync('node', [path.join(ROOT, 'scripts/gen_app_surface.js')],
+    { encoding: 'utf8', env: { ...process.env, APPSURF_ROOT: dir, APPSURF_OUT: dir } });
+  const t = fs.readFileSync(path.join(dir, 'APP_SURFACE.md'), 'utf8');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return t;
+})();
+ok('R5d', /`APP\.lateField` \| `viewer\/late\.js:6`/.test(r5d), 'a write in a file that binds late (`var A = null;` … `A = APP;`) is indexed (late.js:6)');
+ok('R5d-RED', !/notShared/.test(r5d), 'a late `A = other;` (not the shared object) still adds nothing to the index');
+ok('R5d-real', /`APP\.onSectionOff` \| `viewer\/grid_scissors\.js:\d+`/.test(idx), 'APP.onSectionOff (real tree) resolves to its grid_scissors.js write site');
+
 console.log(`§APP_SURFACE_W ${out.trim()}`);
 console.log(`§APP_SURFACE_W ${fail ? 'FAILED ' + fail : 'ALL PASS'}`);
 process.exit(fail ? 1 : 0);

@@ -17,6 +17,8 @@
 //   R4 counts in the header                  → recomputed each run, never hand-edited
 //   R5 bare `A.x` counts ONLY in a file that binds A to APP (setupX(A) / = window.APP)
 //   R5b `var A = APP;` inside `function setupX(APP)` is a binding too (viewer/grid_overlay.js; #2961: its writes showed as PHANTOM)
+//   R5d a file that binds LATE: `var A = null;` at the top and `A = APP;` (or `A = app;`) inside its init is bound too
+//       (viewer/grid_drag.js, grid_scissors.js, wh_walk.js, cpe_freeze_perf.js: their sites were in no index).
 //   R5c the parts of a split file bind it as a later parameter: `function* __split_x(NF, A, …)`, and navigate_*.js as
 //       `function init(A, nav)`. Both are bindings (#2974: 138 of 281 "phantoms" had a writer in such a file).
 //   R11 a phantom that DOES have a same-named write through a local `A.`/`app.` the gate could not tie to the object is
@@ -61,7 +63,7 @@ function walk(dir, out) {
 // `A` counts as the god object ONLY in a file that actually binds it to APP —
 // a `setupX(A)`/`(A)` module entry, an explicit `= window.APP`, or a declared `var A = APP` (R5b). Without this
 // gate, any unrelated local named `A` pollutes the index (R5).
-const BINDS_A = /function\s+setup\w*\s*\(\s*A\s*[,)]|\(\s*A\s*\)\s*(?:=>|\{)|\bA\s*=\s*window\.APP\b|\b(?:var|let|const)\s+A\s*=\s*APP\b|function\s*\*?\s*(?:__split_\w+|init)\s*\((?:\s*\w+\s*,)*\s*A\s*[,)]/;
+const BINDS_A = /function\s+setup\w*\s*\(\s*A\s*[,)]|\(\s*A\s*\)\s*(?:=>|\{)|\bA\s*=\s*window\.APP\b|\b(?:var|let|const)\s+A\s*=\s*APP\b|function\s*\*?\s*(?:__split_\w+|init)\s*\((?:\s*\w+\s*,)*\s*A\s*[,)]|(?<![\w.$])A\s*=\s*(?:APP|app)\s*;/;
 const BINDS_app = /function\s+\w*\s*\(\s*app\s*[,)]|\bapp\s*=\s*window\.APP\b|\bvar\s+app\s*=\s*(?:window\.)?APP\b/;
 const W_APP = /(?<![\w.])window\.APP\.([A-Za-z_]\w*)\s*=(?!=)|(?<![\w.])APP\.([A-Za-z_]\w*)\s*=(?!=)/g;
 const W_A   = /(?<![\w.])A\.([A-Za-z_]\w*)\s*=(?!=)/g;
