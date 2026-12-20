@@ -57,14 +57,18 @@ function complete(o) {
   if (o.stale !== false) { const st = staleFor(Q, o.root, file); if (st) { out.why = st; out.stale = true; return out; } }
   if (pl.kind === 'string') {
     const before = pl.before, whole = o.text.slice(pl.token.range[0] + 1, pl.token.range[1] - 1);
-    if (/^§/.test(before)) {   // a § tag: the ones this file prints first, then the app's
-      const partial = before.slice(1), mine = new Q('CF_TagSite', 'File=?').setParameters(file).setSelectColumns('TagName').list().map(r => r.TagName);
+    const tm = /§([A-Z0-9_-]*)$/.exec(before);   // a § tag anywhere in a string (the dictionary's tag-site rule): the ones this file prints first, then the app's
+    if (tm) {
+      const partial = tm[1], mine = new Q('CF_TagSite', 'File=?').setParameters(file).setSelectColumns('TagName').list().map(r => r.TagName);
       const appTags = new Q('CF_Tag', 'Apps LIKE ?').setParameters('%' + app + '%').setSelectColumns('Name', 'Sites').setOrderBy('Sites DESC, Name').list();
       const seen = new Set(); for (const t of [...new Set(mine)].map(n => ({ Name: n, mine: true })).concat(appTags)) { if (seen.has(t.Name) || !t.Name.slice(1).startsWith(partial)) continue; seen.add(t.Name);
         out.rows.push({ Label: t.Name, Kind: 'tag', Detail: t.mine ? 'printed in this file' : 'printed in ' + app + ' (' + t.Sites + ' places)', Insert: t.Name.slice(1), From: 'CF_TagSite / CF_Tag' }); }
       return out;
     }
-    if (!G().START.test(whole) && !G().START.test(before)) { out.why = 'a string that is not SQL: nothing is offered'; out.where = 'plain string'; return out; }
+    // SQL = the extractor's START, with the first keyword in UPPER case (measured 2026-12-21: 1,390 of the code's SQL strings start so; the one
+    // that does not is the prose "Select design to open:"); the same choice as the extractor's CONTROL list: prose says "Select", SQL says SELECT
+    const isSql = x => G().START.test(x) && /^\s*[A-Z]+\b/.test(x);
+    if (!isSql(whole) && !isSql(before)) { out.why = 'a string that is not SQL: nothing is offered'; out.where = 'plain string'; return out; }
     out.where = 'sql';
     const m = SQLKW.exec(before);
     if (m) {   // a table name: this app's tables, most used first
