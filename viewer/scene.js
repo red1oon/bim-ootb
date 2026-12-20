@@ -1714,7 +1714,21 @@ async function setupScene(A) {
     x.onclick = function() { el.remove(); };
     el.appendChild(x);
     document.body.appendChild(el);
+    if (A._standinNotes) A._rvtYellowStandins();
     console.log('§RVT_OPEN_YELLOW_SHOWN where=' + (where || 'after_reload') + ' stem=' + p.stem + ' chars=' + p.text.length);
+  };
+  // §RVT-FILM-V3 F6 (prompts/RVT_LANE.md): stand-in boxes are SAID on the card (they are not drawn: viewer/standin_box.js). Streaming knows them only
+  // after the card was written, so the note is kept per building and added whenever the card is on screen (now, or when it appears later).
+  A._rvtYellowStandins = function(bld, list) {
+    if (bld && list) (A._standinNotes || (A._standinNotes = {}))[bld] = list;
+    var el = document.getElementById('rvt-yellow'), notes = A._standinNotes || {}, keys = Object.keys(notes).filter(function(k) { return notes[k].length; });
+    if (!el || !keys.length) return;
+    var n = 0, names = [];
+    keys.forEach(function(k) { n += notes[k].length; notes[k].forEach(function(s) { if (names.indexOf(s.name) < 0) names.push(s.name); }); });
+    var sp = el.querySelector('.rvt-standins') || el.insertBefore(document.createElement('span'), el.querySelector('button'));
+    sp.className = 'rvt-standins';
+    sp.textContent = ' ' + n + ' element' + (n === 1 ? ' has' : 's have') + ' no shape in this file and ' + (n === 1 ? 'is' : 'are') + ' not drawn (their boxes would hide the model): ' + names.slice(0, 6).join(', ') + (names.length > 6 ? ', …' : '') + '.';
+    console.log('§RVT_YELLOW_STANDINS buildings=' + keys.length + ' standins=' + n + ' chars=' + sp.textContent.length);
   };
   if (new URLSearchParams(location.search).get('db')) setTimeout(function() { A._rvtShowPendingYellow('after_reload'); }, 0);
   // §RVT-ROUNDTRIP-TOUR T-G7 (bim-compiler MODELLER_MASTER — W-RVT-REOPEN): a building opened from a .rvt keeps the reader's Mark / Comments
