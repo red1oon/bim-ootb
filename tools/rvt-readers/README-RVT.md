@@ -130,6 +130,13 @@ disassembling its programs · the Open Design Alliance's commercial code · leak
   one measured finding at a time, each with its source → refuse what is not proven. That is this lane's own rule set, and it is why
   the lane file records counts and verdicts, not opinions.
 
+**What the same method says about our own layer (reviewed 2026-12-20; rows R15 to R21 in `prompts/RVT_LANE.md` §RVT-REVIEW).** The readers
+are honest about what they leave out; our code around them must pass that on. Three things it does not do yet: the reader's own report of
+a partial read is logged on the instrument path but acted on nowhere (no warning on the card, no gate), so a thinned model can open looking
+normal; the instrument does not check the Revit release before a write, though the index layout differs before and after 2024; and no
+check of this lane runs in CI. Until those are closed, trust a count only with its diagnostics beside it, and a write only on a release
+the capability table marks proven.
+
 ## A study path (about a week of evenings)
 
 Do each step with the source open; write the answer down before moving on.
