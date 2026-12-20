@@ -9,8 +9,10 @@
 //        CACHE_VERSION and whether the file is precached").
 // WHAT:  B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): NO number is raised any more. Every `?v=` a list writes (page tags, a loader's
 //        `'<path>?v=CODE'` lazy-list literals, inline page literals) is the first 8 hex of the SHA-256 of the file it names, as the file stands now; a loader's own code follows its children's
-//        (children first). The press writes ALL stale codes of every app that lists a file given (so it cannot miss a page) and adds 1 to that app's CACHE_VERSION once, when the code of a
-//        site in a file of the app's own folder changed (B3-OUT rule 5: no service worker serves a file outside it); nothing changed, nothing written, nothing raised.
+//        (children first). The press writes ALL stale codes of every app that lists a file given (so it cannot miss a page); nothing changed, nothing written.
+//        J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): the press NO LONGER touches CACHE_VERSION. The committed worker is <app>/sw.src.js (its CACHE_VERSION is a slot);
+//        the served <app>/sw.js is generated (node scripts/gen_manifest.js --sw) with a version derived from the files, so it moves by itself. --write refreshes a LOCAL sw.js that is
+//        already there (gitignored, so a localhost tab gets the new file); it never creates one.
 //        A not-precached file gets a NOTE (normal for lazy modules), never an edit to PRECACHE_ASSETS. A file no modules.json lists with a coded site exits 2.
 //        `archive/gallery.html` is FROZEN (gen_manifest.js). `--check` of gen_manifest.js refuses a code that is not its file's (CI's net for a forgotten press).
 //        DRY RUN by default — prints what it would change, and one §BUMP_CODE line per target. --write applies. Touches nothing else.
@@ -57,7 +59,7 @@ const rel = p => path.relative(ROOT, p).split(path.sep).join('/');
 
 // B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC" §4-§5; bim-ootb #3397): the press has NO arithmetic left. Every list owner (modules.json) writes
 //   every `?v=` it holds as the first 8 hex of the SHA-256 of the target file's bytes (children first: a loader's bytes hold its children's codes), and steps the app's CACHE_VERSION
-//   by one when the code of a site in a file of the app's own folder changed. The press writes ALL stale codes of the apps that list a target (so it cannot miss a page); a target
+//   by one when the code of a site in a file of the app's own folder changed [J6-L3: no more; the version is derived when sw.js is written]. The press writes ALL stale codes of the apps that list a target (so it cannot miss a page); a target
 //   no list gives a coded site to exits 2 as before. Command lines, exit codes, the parity gate and the touch gate are as before.
 const MS = require('./lib/manifest_source.js');
 const RESULTS = require(path.join(__dirname, '..', 'witness_kit', 'results.js'));   // E-2: the touch gate's runs are recorded too
@@ -101,7 +103,6 @@ for (const app of Object.keys(SRC)) {
     const k = x.kind === 'inline' ? 'inline' : x.in.endsWith('.html') ? 'page' : 'loader';
     console.log(`§BUMP ${k}=${x.in} ref=${x.as} v=${x.from == null ? '-' : x.from}->${x.to}${k === 'loader' ? ' (lazy load list)' : k === 'inline' ? ' (inline page script, B1-Q2)' : ''} (manifest ${MS.sourceFile(app)})`);
   }
-  if (S.w.cacheVersion) console.log(`§BUMP sw=${S.m.sw} CACHE_VERSION ${S.w.cacheVersion.from}->${S.w.cacheVersion.to} (for: ${[...new Set(S.w.changes.filter(c => c.inApp).map(c => c.in))].join(', ')}) (manifest ${MS.sourceFile(app)})`);
   for (const [f, t] of S.w.out) if (t !== text(f)) edits.set(f, t);
   const pre = new Set(S.m.precacheOrder.map(e => path.posix.normalize(path.posix.join(app, e.split('?')[0]))));
   for (const x of want) if (S.m.modules[x] && !pre.has(x) && x.startsWith(S.dir + '/')) console.log(`§BUMP_NOTE not_precached file=${x} sw=${S.m.sw} — normal for a lazy module; add it to precacheOrder in ${MS.sourceFile(app)} only if it must work offline`);
@@ -300,5 +301,12 @@ if (WRITE || CHECK) touchGate();
 if (CHECK) { console.log(`§BUMP_CHECK verdict=PASS key=${treeKey().slice(0, 12)} targets=${want.size} (nothing written; --write on the same tree reuses this result)`); process.exit(0); }
 
 if (WRITE) for (const [f, t] of edits) fs.writeFileSync(path.join(ROOT, f), t);
-console.log(`§BUMP_DONE targets=${want.size} pages=${[...edits.keys()].filter(f => f.endsWith('.html')).length} loaders=${[...edits.keys()].filter(f => f.endsWith('.js') && !/(^|\/)sw\.js$/.test(f)).length} sw=${Object.values(SRC).filter(S => S.w.cacheVersion).length} mode=${WRITE ? 'write' : 'dry-run'} written=${WRITE ? edits.size : 0}`);
+// J6-L3: a local served worker that is already there is rewritten from the tree as it now stands (a localhost tab then fetches the changed files); one that is not there is not created
+let swLocal = 0;
+if (WRITE && edits.size) for (const app of Object.keys(SRC)) {
+  const p = path.join(ROOT, MS.swServed(app)); if (!fs.existsSync(p)) continue;
+  const g = MS.swGenerate(ROOT, app); if (g.fails.length) { g.fails.forEach(f => console.log('§BUMP_NOTE sw_not_written ' + f)); continue; }
+  if (fs.readFileSync(p, 'utf8') !== g.text) { fs.writeFileSync(p, g.text); swLocal++; console.log(`§BUMP sw=${MS.swServed(app)} local CACHE_VERSION ${g.version} (derived, J6-L3; the file is gitignored)`); }
+}
+console.log(`§BUMP_DONE targets=${want.size} pages=${[...edits.keys()].filter(f => f.endsWith('.html')).length} loaders=${[...edits.keys()].filter(f => f.endsWith('.js') && !/(^|\/)sw(\.src)?\.js$/.test(f)).length} sw=0 sw_local=${swLocal} mode=${WRITE ? 'write' : 'dry-run'} written=${WRITE ? edits.size : 0}`);
 if (!WRITE) console.log('dry run — nothing written. Add --write to apply, then run: node tests/audit_sw_precache.js');

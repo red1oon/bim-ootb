@@ -115,3 +115,8 @@ assets/presenter/
 
 # .rvt / .nwc readers source: fetched at pinned commits by tools/rvt-readers/fetch.sh (prompts/RVT_LANE.md §RVT-READERS-SOURCE), never committed
 tools/rvt-readers/src/
+
+# J6-L3 (bim-ootb #4243): the service workers are WRITTEN from <app>/sw.src.js (node scripts/gen_manifest.js --sw), never committed
+viewer/sw.js
+erp/sw.js
+modeller/sw.js

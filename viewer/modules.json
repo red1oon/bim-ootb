@@ -1,5 +1,5 @@
 {
- "app": "viewer", "schema": 1, "sw": "viewer/sw.js", "cacheVersion": "v2051", "depsDeclared": true,
+ "app": "viewer", "schema": 1, "sw": "viewer/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
  "depsReview": {"by":"coordinator, delegated by the owner 2026-12-09 (\"Rest you advice\"): the 39 erp/ modules' deps == erp/modules.json's reviewed deps (checked one by one); inout_confirm.js + site_progress.js unchanged since the owner's 2026-11-20 review; 2026-12-15 (§RVT-OPEN-VIEWER, bim-compiler MODELLER_MASTER.md): + viewer/rvt_open.js -> viewer/main.js (reads APP at load; lazy, fetched only from the Open door after boot) and viewer/rvt_worker.js -> viewer/lib/rvt-0.29.0/rvt.js (module import inside a Worker, no page order); 2026-12-18 (§ROOM-OUTLINE, prompts/IMPORT_KEEPS_IFCSPACE.md): + viewer/import_worker.js -> common/room_outline.js (importScripts at the worker's top beside georef_frame.js, inside a Worker, no page order; the page loads room_outline.js as a boot tag, read only at DB load and by lazy modules)","on":"2026-12-18","tool":"e0d7d30a2ffae777297a16d327601c515bf64964b5616f9a620f8648c6e612f3"},
  "modules": {
   "//gc.zgo.at/count.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},

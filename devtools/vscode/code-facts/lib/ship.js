@@ -20,19 +20,35 @@ function git(root, args) {
   return { status: r.status, out: (r.stdout || '').replace(/\s+$/, '') };
 }
 
-/** Each app: { app, version, page }. `reader` is a deploy_cost reader (working tree or a git ref). */
+/**
+ * J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): an app whose worker is committed as <app>/sw.src.js has a GENERATED sw.js, whose CACHE_VERSION
+ * is derived from the files. Its version is asked of the repo's own writer (scripts/gen_manifest.js --sw --print [--ref]), never re-implemented here.
+ * @returns {Map<string,string>} app -> version (empty when the repo has no such script or it fails)
+ */
+const _derived = new Map();
+function derivedVersions(root, ref, nodeBin) {
+  const key = root + '|' + (ref || ''); if (_derived.has(key)) return _derived.get(key);
+  const out = new Map(), script = path.join(root, 'scripts', 'gen_manifest.js');
+  if (fs.existsSync(script)) {
+    const r = cp.spawnSync(nodeBin || process.execPath, [script, '--sw', '--print'].concat(ref ? ['--ref', ref] : []), { cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }), timeout: 120000, maxBuffer: 1 << 26 });
+    for (const l of (r.stdout || '').split('\n')) { const m = /^§MANIFEST_SW app=(\S+) .*\bversion=(v[0-9a-z]+)/.exec(l); if (m) out.set(m[1], m[2]); }
+  }
+  _derived.set(key, out); return out;
+}
+/** Each app: { app, version, page, generated }. `reader` is a deploy_cost reader (working tree or a git ref). generated = the worker is <app>/sw.src.js (J6-L3); its version is derived (null if it cannot be asked). */
 function apps(root, reader) {
   const ts = J.loadTs(root);
   if (!ts) return null;
   const out = [];
   for (const dir of reader.dirs()) {
-    const sw = reader.read(dir + '/sw.js');
+    const src = reader.read(dir + '/sw.src.js'), sw = src !== null ? src : reader.read(dir + '/sw.js');
     if (sw === null) continue;
-    const version = J.stringConst(ts, sw, 'CACHE_VERSION');
+    let version = J.stringConst(ts, sw, 'CACHE_VERSION');
     if (version === null) continue;
+    if (src !== null) version = derivedVersions(root, reader.label === 'working tree' ? null : reader.label).get(dir) || null;
     const list = J.stringArray(ts, sw, 'PRECACHE_ASSETS');
     const page = list ? list.items.find(i => i.endsWith('.html')) : null;
-    out.push({ app: dir, version, page: page ? path.posix.normalize(path.posix.join(dir, page)) : null });
+    out.push({ app: dir, version, page: page ? path.posix.normalize(path.posix.join(dir, page)) : null, generated: src !== null });
   }
   return out;
 }
@@ -82,6 +98,7 @@ function check(root, base, nodeBin) {
   const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref));
   for (const a of vNow) {
     const before = vWas.find(x => x.app === a.app);
+    if (a.generated) { lines.push(SEC + 'SHIP_BUMP app=' + a.app + ' verdict=PASS reason="sw.js is generated, CACHE_VERSION derived from the files (J6-L3): nothing to raise" cache_version=' + a.version); continue; }
     if (!before) { lines.push(SEC + 'SHIP_BUMP app=' + a.app + ' verdict=PASS reason="new app"'); continue; }
     const files = Array.from(now.apps[a.app].precache.keys());
     const touched = files.filter(f => !was.apps[a.app].precache.has(f) || git(root, ['diff', '--quiet', ref, '--', f]).status !== 0);
@@ -101,7 +118,7 @@ function check(root, base, nodeBin) {
  * @param {object} [now] - a deploy_cost.measure() of the working tree the caller already has
  * @returns {{app: string, version: string, sw: string} | null} null = no bump needed, or it cannot be told (no parser, no base ref)
  */
-function needsBump(root, rel, base, now) {
+function needsBump(root, rel, base, now) {   // J6-L3: never for an app whose sw.js is generated
   const ref = base || 'origin/main';
   if (git(root, ['rev-parse', '--verify', '--quiet', ref + '^{commit}']).status !== 0) return null;
   const m = now || D.measure(root, D.fsReader(root));
@@ -113,6 +130,7 @@ function needsBump(root, rel, base, now) {
   const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref));
   for (const a of served) {
     const cur = vNow.find(x => x.app === a), before = vWas.find(x => x.app === a);
+    if (cur && cur.generated) continue;   // J6-L3: a generated sw.js moves its version by itself
     if (cur && before && cur.version === before.version) return { app: a, version: cur.version, sw: a + '/sw.js' };
   }
   return null;
@@ -164,7 +182,7 @@ async function fetchBack(root, opts) {
   for (const a of main) {
     const r = await get(site + '/' + a.app + '/sw.js?codefacts=' + Date.now());
     const live = r.status === 200 ? J.stringConst(ts, r.text, 'CACHE_VERSION') : null;
-    const match = live === a.version;
+    const match = live !== null && live === a.version;   // J6-L3: a generated app's main version is what the repo's writer derives at the ref (null = could not be asked: not a match)
     if (!match) ok = false;
     lines.push(SEC + 'SHIP_FETCH app=' + a.app + ' http=' + r.status + ' live=' + live + ' main=' + a.version + ' match=' + (match ? 'Y' : 'N'));
   }

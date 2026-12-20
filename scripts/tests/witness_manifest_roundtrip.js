@@ -65,6 +65,11 @@ const fs = require('fs'), path = require('path'), cp = require('child_process'),
 const ROOT = path.join(__dirname, '..', '..'), say = s => process.stdout.write(s + '\n');
 const G = require(path.join(ROOT, 'scripts', 'gen_manifest.js')), R = require(path.join(ROOT, 'scripts', 'lib', 'page_refs.js'));
 const clone = o => JSON.parse(JSON.stringify(o));
+// J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): the committed worker is <app>/sw.src.js, its CACHE_VERSION literal is the slot (MS.SW_SLOT) and a press never moves it;
+//   the served sw.js is generated, its version derived from the files. The claims that judged "one CACHE_VERSION step" (C17, C19, C24, C29) now judge: the literal stays the slot AND the derived
+//   version moves exactly when the old rule stepped (and stays when it did not). litOf = the literal in a text; dvOf = the derived version of a tree (its own generator run, the tree's files).
+const litOf = t => (/const CACHE_VERSION\s*=\s*'([^']+)'/.exec(t || '') || [])[1] || null;
+const dvOf = (t, app) => { const MS_ = require(path.join(ROOT, 'scripts', 'lib', 'manifest_source.js')), g = MS_.swGenerate(t, app, MS_.fsIo(t)); return g.fails.length ? 'FAIL:' + g.fails[0] : g.version; };
 const SKIP_C7 = process.argv.includes('--skip-c7'), SKIP_C9 = process.argv.includes('--skip-c9');
 const MS = require(path.join(ROOT, 'scripts', 'lib', 'manifest_source.js'));
 const SRC_APPS = G.APPS.filter(a => MS.hasSource(ROOT, a)), NCLAIMS0 = 7 + 8 * SRC_APPS.length - (SKIP_C7 ? 1 : 0) - (SKIP_C9 ? SRC_APPS.length : 0);   // C1-C7, and C8-C15 once per source app
@@ -233,10 +238,11 @@ for (const app of SRC_APPS) {
     if (!sha) inconclusive.push('C9: no commit adds ' + MS.sourceFile(app));
     else {
       let ok = true, judged = 0; const norm = t => t.split('\n').map(l => /const CACHE_VERSION\s*=/.test(l) ? '<CACHE_VERSION>' : l);
-      for (const f of [...Object.keys(m.order), m.sw]) {
+      let swAt = m.sw; try { swAt = JSON.parse(git(['show', sha + ':' + MS.sourceFile(app)])).sw; } catch (e) { /* said below as a file it cannot read */ }   // J6-L3: the worker as the switch commit named it (then <app>/sw.js)
+      for (const f of [...Object.keys(m.order), swAt]) {
         let before, after; try { before = git(['show', sha + '^:' + f]); after = git(['show', sha + ':' + f]); } catch (e) { inconclusive.push('C9: cannot read ' + f + ' at ' + sha.slice(0, 12) + ' or its parent'); ok = false; continue; }
         judged++;
-        const kept = norm(after).filter(l => !/§MANIFEST:(BEGIN|END)\b/.test(l) && !(f === m.sw && /^\/\/ v\d+ \(\d{4}-\d\d-\d\d\) B1\b/.test(l)));
+        const kept = norm(after).filter(l => !/§MANIFEST:(BEGIN|END)\b/.test(l) && !(f === swAt && /^\/\/ v\d+ \(\d{4}-\d\d-\d\d\) B1\b/.test(l)));
         if (kept.join('\n') !== norm(before).join('\n')) { ok = false; say('  §MANIFEST_C9_MISS file=' + f + ' the switch commit changed more than its marker lines and CACHE_VERSION'); }
       }
       claim('C9', ok && judged > 0, `app=${app} switch=${sha.slice(0, 12)} files=${judged} (each = its parent, but for the marker lines and the one CACHE_VERSION step)`);
@@ -386,23 +392,24 @@ for (const app of SRC_APPS) {
     const get = (t, f) => fs.readFileSync(path.join(t, f), 'utf8');
     if (!targets.length) { inconclusive.push('C17: ' + app + ' has no module with 2+ sites that is a file on disk'); claim('C17', false, 'judged nothing'); }
     else {
-      const before = new Map(owned.map(f => [f, get(tB, f)])), ro = regexSites(new Map(owned.map(f => [f, rd(f)])), owned, targets, m.sw), rb = bump(tB, [...targets, '--write']);
+      const before = new Map(owned.map(f => [f, get(tB, f)])), ro = regexSites(new Map(owned.map(f => [f, rd(f)])), owned, targets, m.sw), dv0 = dvOf(tB, app), rb = bump(tB, [...targets, '--write']), dv1 = dvOf(tB, app);
       const gotL = (rb.stdout.match(/^§BUMP (?:page|loader)=(\S+) ref=(\S+) v=/mg) || []).map(l => { const x = /^§BUMP \w+=(\S+) ref=(\S+) v=/.exec(l); return x[1] + '|' + x[2]; }).sort(), inl = (rb.stdout.match(/^§BUMP inline=/mg) || []).length;   // the regexes read attributes and loader literals; a loader's page may also hold it in an inline literal (counted, not compared)
-      const sw = get(tB, m.sw), cv0 = +/CACHE_VERSION = 'v(\d+)'/.exec(before.get(m.sw))[1], cv1 = +/CACHE_VERSION = 'v(\d+)'/.exec(sw)[1], moved = owned.filter(f => f !== m.sw && get(tB, f) !== before.get(f)).length;
-      const same = JSON.stringify(gotL) === JSON.stringify(ro.hits), swOk = ro.swStep ? cv1 === cv0 + 1 : cv1 === cv0;
+      const sw = get(tB, m.sw), cv0 = litOf(before.get(m.sw)), cv1 = litOf(sw), moved = owned.filter(f => f !== m.sw && get(tB, f) !== before.get(f)).length;
+      const same = JSON.stringify(gotL) === JSON.stringify(ro.hits), swOk = cv0 === MS.SW_SLOT && cv1 === MS.SW_SLOT && /^v[0-9a-f]{8}$/.test(dv0) && (ro.swStep ? dv1 !== dv0 : dv1 === dv0);
       if (!same) { say('  §MANIFEST_C17_MISS only_in_press=' + gotL.filter(x => !ro.hits.includes(x)).slice(0, 5).join(',') + ' only_in_regex=' + ro.hits.filter(x => !gotL.includes(x)).slice(0, 5).join(',')); }
-      claim('C17', rb.status === 0 && same && swOk && moved > 1 && ro.hits.length > targets.length, `app=${app} modules_pressed=${targets.length} (${targets.map(f => path.basename(f)).join(',')}) exit=${rb.status} sites_written=${gotL.length} (+${inl} inline literal(s)) regex_sites=${ro.hits.length} same_sites=${same ? 'Y' : 'N'} files_changed=${moved} CACHE_VERSION v${cv0}->v${cv1} (regex says ${ro.swStep ? 'one step' : 'none'})`);
+      claim('C17', rb.status === 0 && same && swOk && moved > 1 && ro.hits.length > targets.length, `app=${app} modules_pressed=${targets.length} (${targets.map(f => path.basename(f)).join(',')}) exit=${rb.status} sites_written=${gotL.length} (+${inl} inline literal(s)) regex_sites=${ro.hits.length} same_sites=${same ? 'Y' : 'N'} files_changed=${moved} sw_source_literal=${cv0}->${cv1} derived_version=${dv0}->${dv1} (regex says ${ro.swStep ? 'one step' : 'none'})`);
     }
-    // C19 — the deploy stamp's own pattern still reads the version from the sw.js the generator wrote
-    if (app === 'erp') { const yml = rd('.github/workflows/deploy-pages.yml'), has = yml.includes(`grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js`), mm = JSON.parse(get(tB, MS.sourceFile(app)));
-      const hit = /CACHE_VERSION = '([^']+)'/.exec(get(tB, m.sw));
+    // C19 — the deploy stamp's own pattern reads the version from the sw.js the generator writes (J6-L3: the derived one, and the generator runs before the stamp in deploy-pages.yml)
+    if (app === 'erp') { const yml = rd('.github/workflows/deploy-pages.yml'), has = yml.includes(`grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js`), gen = yml.indexOf('node scripts/gen_manifest.js --sw'), stamp = yml.indexOf(`grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js`);
+      const g = MS.swGenerate(tB, app, MS.fsIo(tB)), hit = /CACHE_VERSION = '([^']+)'/.exec(g.text || '');
       if (!has) inconclusive.push('C19: deploy-pages.yml no longer holds the stamp pattern this claim quotes');
-      claim('C19', has && hit && hit[1] === mm.cacheVersion && (!targets.length || mm.cacheVersion !== m.cacheVersion), `app=${app} stamp_reads=${hit ? hit[1] : '-'} manifest=${mm.cacheVersion} before_the_bump=${m.cacheVersion}`); }
+      claim('C19', has && gen >= 0 && gen < stamp && hit && hit[1] === g.version && g.version !== MS.SW_SLOT, `app=${app} stamp_reads=${hit ? hit[1] : '-'} generated=${g.version} generator_before_stamp=${gen >= 0 && gen < stamp ? 'Y' : 'N'}`); }
     // C18 — the pinned literals never move: named as a target (exit 2: no coded site), and on a branch that changed sw.js (--changed)
     if (!pins.length || !chg) { inconclusive.push('C18: ' + app + ' has no pinned site, or no module to change'); claim('C18', false, 'judged nothing'); }
     else {
       const lit = t => pins.map(p => { const s = G.readSites(p.f, get(t, p.f))[p.at]; return p.f + ':' + s.as + '?v=' + s.v; }).join(' '), before = lit(tB);
-      const db = bump(tB, [m.sw]), errB = /^§BUMP_ERR not_loaded_by_any_page_or_loader/m.test(db.stdout);
+      { const g = MS.swGenerate(tB, app, MS.fsIo(tB)); if (g.text) put(tB, MS.swServed(app), g.text); }   // J6-L3: the served worker is generated; a temp tree gets it the way a checkout does
+      const db = bump(tB, [MS.swServed(app)]), errB = /^§BUMP_ERR not_loaded_by_any_page_or_loader/m.test(db.stdout);
       const git = (args, extra) => cp.execFileSync('git', args, { cwd: tB, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: Object.assign({}, process.env, { GIT_AUTHOR_NAME: 'w', GIT_AUTHOR_EMAIL: 'w@w', GIT_COMMITTER_NAME: 'w', GIT_COMMITTER_EMAIL: 'w@w' }, extra || {}) }).trim();
       git(['init', '-q']); git(['add', '-A']); const c = git(['commit-tree', git(['write-tree']), '-m', 'base']); git(['update-ref', 'HEAD', c]); git(['update-ref', 'refs/remotes/origin/main', c]);
       fs.appendFileSync(path.join(tB, m.sw), '// changed on this branch\n'); fs.appendFileSync(path.join(tB, chg), '// changed on this branch\n');
@@ -410,8 +417,8 @@ for (const app of SRC_APPS) {
       claim('C18', db.status === 2 && errB && ch.status === 0 && files === chg && swLines === 0 && after === before, `app=${app} pinned=${pins.length} named_as_target: manifest_exit=${db.status} · --changed (sw.js + ${path.basename(chg)} changed): exit=${ch.status} bumpable=${files || '-'} sw_lines=${swLines} literals ${before === after ? 'unchanged' : 'MOVED'} (${after})`);
       // R20: without `pin` the same target is written like any file: its code replaces the register literal's number
       { const mm = JSON.parse(get(tB, MS.sourceFile(app))); Object.values(mm.order).forEach(l => l.forEach(s => { delete s.pin; })); put(tB, MS.sourceFile(app), MS.serialize(mm));
-        const o = bump(tB, [m.sw]).stdout, n = (o.match(/^§BUMP inline=\S+ ref=sw\.js v=\S+->\S+/mg) || []).length;
-        redSay('R20', n === pins.length, `"pin" removed from ${pins.length} register literal(s) of ${app}, then bump ${m.sw}: ${n} would be written`); }
+        const o = bump(tB, [MS.swServed(app)]).stdout, n = (o.match(/^§BUMP inline=\S+ ref=sw\.js v=\S+->\S+/mg) || []).length;
+        redSay('R20', n === pins.length, `"pin" removed from ${pins.length} register literal(s) of ${app}, then bump ${MS.swServed(app)}: ${n} would be written`); }
     }
   } finally { for (const t of [tB, home]) fs.rmSync(t, { recursive: true, force: true }); }
   // C20 + R21 (the spec's R18) — the order holds on EVERY page where both ends are tags, judged against the pages' own bytes (the tag positions page_refs reads), not against the manifest's `order`.
@@ -528,13 +535,15 @@ NCLAIMS += 4 + 6;   // C22-C25 and (B4-HASH) C26-C31
       redSay('R26', c2.includes('zz_gallery.html'), `a copy of the gallery at the root (its paths resolve), adopted into a temp list, then the same bump --write: zz_gallery.html ${c2.includes('zz_gallery.html') ? 'EDITED' : 'untouched'} (so C23's "untouched" can fail)`); }
     // C24: bump import_own.js (changed): exactly index.html (one tag: its code) and no modules.json, no sw.js; and a changed module with sites inside the app still steps CACHE_VERSION once
     //   (B4-HASH: modules.json holds no `v` any more, so a press writes it only when CACHE_VERSION steps; was: "index.html,viewer/modules.json" with the tag +1)
-    { const t = mini('viewer'); touchIn(t, 'import_own.js'); const before = snapOf(t), r = bumpIn(t, ['import_own.js', '--write']), after = snapOf(t), ch = changedSet(before, after);
+    { const t = mini('viewer'); touchIn(t, 'import_own.js'); const dvB = dvOf(t, 'viewer'), before = snapOf(t), r = bumpIn(t, ['import_own.js', '--write']), after = snapOf(t), ch = changedSet(before, after);
       const d = (before.get('index.html') || '').split('\n').map((l, i) => [l, (after.get('index.html') || '').split('\n')[i]]).filter(([a, b]) => a !== b);
       const v0 = /import_own\.js\?v=([0-9a-f]+)/.exec(before.get('index.html'))[1], code = sha8(Buffer.from(after.get('import_own.js'))), oneTag = d.length === 1 && d[0][1] === d[0][0].replace('import_own.js?v=' + v0, 'import_own.js?v=' + code);
-      const sw = ch.filter(f => /(^|\/)sw\.js$/.test(f)), cv = (b, a) => [+/CACHE_VERSION\s*=\s*'v(\d+)'/.exec(b.get('viewer/sw.js'))[1], +/CACHE_VERSION\s*=\s*'v(\d+)'/.exec(a.get('viewer/sw.js'))[1]];
-      const t2 = mini('viewer', ['viewer/locale_loader.js']); touchIn(t2, 'viewer/locale_loader.js'); const b2 = snapOf(t2), r2 = bumpIn(t2, ['viewer/locale_loader.js', '--write']), a2 = snapOf(t2), [c0, c1] = cv(b2, a2);
-      claim('C24', r.status === 0 && ch.join(',') === 'index.html' && oneTag && !sw.length && r2.status === 0 && c1 === c0 + 1 && changedSet(b2, a2).includes('index.html'),
-        `bump import_own.js --write: exit=${r.status} files_changed=${ch.join(',')} index_lines=${d.length} tag_v=${v0}->${code}:${oneTag} sw_changed=${sw.length} · bump viewer/locale_loader.js: CACHE_VERSION v${c0}->v${c1} index.html_changed=${changedSet(b2, a2).includes('index.html') ? 'Y' : 'N'}`); }
+      const sw = ch.filter(f => /(^|\/)sw(\.src)?\.js$/.test(f));
+      // J6-L3: the root loader's press moves nothing of the viewer's worker (the derived version is of the viewer folder); a changed module inside the folder moves the derived version once, the source literal never
+      const dvA = dvOf(t, 'viewer');
+      const t2 = mini('viewer', ['viewer/locale_loader.js']); touchIn(t2, 'viewer/locale_loader.js'); const d0 = dvOf(t2, 'viewer'), b2 = snapOf(t2), r2 = bumpIn(t2, ['viewer/locale_loader.js', '--write']), a2 = snapOf(t2), d1 = dvOf(t2, 'viewer'), c1 = litOf(a2.get('viewer/sw.src.js'));
+      claim('C24', r.status === 0 && ch.join(',') === 'index.html' && oneTag && !sw.length && dvA === dvB && r2.status === 0 && /^v[0-9a-f]{8}$/.test(d0) && d1 !== d0 && c1 === MS.SW_SLOT && changedSet(b2, a2).includes('index.html'),
+        `bump import_own.js --write: exit=${r.status} files_changed=${ch.join(',')} index_lines=${d.length} tag_v=${v0}->${code}:${oneTag} sw_changed=${sw.length} viewer_derived=${dvB}->${dvA} · bump viewer/locale_loader.js: derived_version ${d0}->${d1} sw_source_literal=${c1} index.html_changed=${changedSet(b2, a2).includes('index.html') ? 'Y' : 'N'}`); }
     // C25: a page no list names is never edited; R22: the same page, adopted, is
     { const page = '<html><body>\n<script src="viewer/rates.js?v=3"></script>\n</body></html>\n', t = mini('viewer', ['viewer/rates.js']); put(t, 'zz_root.html', page); touchIn(t, 'viewer/rates.js');
       const before = snapOf(t), r = bumpIn(t, ['viewer/rates.js', '--write']), after = snapOf(t), lines = (r.stdout.match(/^§BUMP (?:page|loader)=/mg) || []).length;
@@ -594,13 +603,13 @@ NCLAIMS += 4 + 6;   // C22-C25 and (B4-HASH) C26-C31
         } finally { fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(tmp0, { recursive: true, force: true }); }
       }
       // C29 NO-CHANGE-NO-RAISE: two presses in a row: the first writes (and steps CACHE_VERSION once), the second writes 0 bytes and steps nothing
-      const cvOf = sn => +/CACHE_VERSION\s*=\s*'v(\d+)'/.exec(sn.get('viewer/sw.js'))[1];
+      const cvOf = sn => litOf(sn.get('viewer/sw.src.js'));   // J6-L3: the source literal (the slot); the derived version is dvOf(tree)
       if (!leaf) { inconclusive.push('C29: no leaf module'); claim('C29', false, 'judged nothing'); }
       else {
         const t = mini('viewer', [leaf.t]); touchIn(t, leaf.t);
-        const s0 = snapOf(t), p1 = bumpIn(t, [leaf.t, '--write']), s1 = snapOf(t), p2 = bumpIn(t, [leaf.t, '--write']), s2 = snapOf(t), again = changedSet(s1, s2);
-        claim('C29', p1.status === 0 && p2.status === 0 && changedSet(s0, s1).length > 1 && cvOf(s1) === cvOf(s0) + 1 && !again.length && cvOf(s2) === cvOf(s1) && /written=0/.test(p2.stdout),
-          `press 1: files_changed=${changedSet(s0, s1).length} CACHE_VERSION v${cvOf(s0)}->v${cvOf(s1)} · press 2: files_changed=${again.length} CACHE_VERSION v${cvOf(s1)}->v${cvOf(s2)} written=${(/written=(\d+)/.exec(p2.stdout) || [])[1]}`);
+        const d0 = dvOf(t, 'viewer'), s0 = snapOf(t), p1 = bumpIn(t, [leaf.t, '--write']), s1 = snapOf(t), d1 = dvOf(t, 'viewer'), p2 = bumpIn(t, [leaf.t, '--write']), s2 = snapOf(t), d2 = dvOf(t, 'viewer'), again = changedSet(s1, s2);
+        claim('C29', p1.status === 0 && p2.status === 0 && changedSet(s0, s1).length > 1 && [cvOf(s0), cvOf(s1), cvOf(s2)].every(x => x === MS.SW_SLOT) && /^v[0-9a-f]{8}$/.test(d0) && d1 !== d0 && !again.length && d2 === d1 && /written=0/.test(p2.stdout),
+          `press 1: files_changed=${changedSet(s0, s1).length} derived_version ${d0}->${d1} · press 2: files_changed=${again.length} derived_version ${d1}->${d2} sw_source_literal=${cvOf(s2)} written=${(/written=(\d+)/.exec(p2.stdout) || [])[1]}`);
       }
       // C30 LOADER-CHAIN: a lazy child of a loader changed: the loader's literal for it, the loader's own code, and the page's tag of the loader all follow (codes recomputed here from the bytes in the temp tree)
       const pair = pop.find(x => x.app === 'viewer' && x.kind === 'lazy' && !x.f.endsWith('.html') && !ownT.has(x.t) && pop.some(y => y.t === x.f && y.kind === 'tag' && y.f.endsWith('.html')));

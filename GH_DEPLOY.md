@@ -34,7 +34,7 @@ Fresh PAT: https://github.com/settings/tokens/new?scopes=repo
 2. Copy changed files to bim-ootb/viewer/ (viewer.html for HTML, *.js for JS)
    NOTE: The viewer HTML is viewer/viewer.html, NOT viewer/index.html
    (sandbox/index.html redirects old bookmarks → viewer/viewer.html)
-3. Bump viewer/sw.js CACHE_VERSION (e.g. v483 -> v484)
+3. node scripts/bump.js --changed --write   (the pages' ?v= codes; CACHE_VERSION is NOT bumped by hand any more, see §Cache busting)
 4. (Optional) stage to OCI bim-ootb-dev first to test in the cloud — see §Staging below
 5. git add <changed files> && git commit
 6. git push to a feature branch (auth required — see §Authentication) → open PR (main is protected)
@@ -44,11 +44,14 @@ Fresh PAT: https://github.com/settings/tokens/new?scopes=repo
 
 ### Cache busting
 
-The service worker (`viewer/sw.js`) caches all assets. On every deploy:
-- Bump `CACHE_VERSION` in `viewer/sw.js`
-- Old caches are purged on service worker activate
+The service worker caches all assets. Since J6-L3 (bim-ootb #4243) `viewer/sw.js`, `erp/sw.js` and `modeller/sw.js` are NOT in git:
+- the committed file is `<app>/sw.src.js` (edit that one); its `CACHE_VERSION` literal is the slot `'v0'`;
+- `node scripts/gen_manifest.js --sw` writes `<app>/sw.js` with `CACHE_VERSION` = `'v'` + 8 hex of the SHA-256 of the files the worker
+  serves, so it changes exactly when one of them does. The deploy job (`deploy-pages.yml`), CI and `node scripts/dev.js` run it;
+  a fresh worktree runs it once before serving the apps or running a test that reads `sw.js`;
+- old caches are purged on service worker activate.
 
-No `?v=N` query strings needed -- the service worker handles freshness.
+The pages' `?v=` codes (the first 8 hex of each file's SHA-256) are still written by `node scripts/bump.js`.
 
 ### File map
 
@@ -57,7 +60,7 @@ No `?v=N` query strings needed -- the service worker handles freshness.
 | `index.html` | Landing page (gallery + IFC import) |
 | `viewer/viewer.html` | 3D viewer |
 | `viewer/*.js` | All JS modules (~80 files) |
-| `viewer/sw.js` | Service worker |
+| `viewer/sw.src.js` | Service worker source (`viewer/sw.js` is generated from it: `node scripts/gen_manifest.js --sw`) |
 | `viewer/lib/` | Three.js, sql-wasm, web-ifc |
 | `viewer/locales/` | 18 language packs |
 | `viewer/rates/` | 17 country rate templates |
@@ -135,5 +138,5 @@ oci os object put --bucket-name bim-ootb-dev \
   --content-type <type> --force
 ```
 
-Bump `viewer/sw.js` CACHE_VERSION so the service worker purges stale assets. New JS files must be
-added to BOTH `viewer/viewer.html` (script tag, before its dependents) and `sw.js` PRECACHE_ASSETS.
+Run `node scripts/gen_manifest.js --sw` before the upload so `viewer/sw.js` carries the derived CACHE_VERSION (it purges stale assets). New JS files
+are added to `viewer/modules.json` (tag and `precacheOrder`), then `node scripts/gen_manifest.js --write viewer` writes `viewer/viewer.html` and `viewer/sw.src.js`.
