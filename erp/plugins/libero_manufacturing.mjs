@@ -2132,6 +2132,15 @@ const DASH_MEASURE = [Object.assign({ pa_measure_id: 53201, ad_client_id: 11, na
 const DASH_GOAL = [Object.assign({ pa_goal_id: 53201, ad_client_id: 11, seqno: 5, name: 'Manufacturing Output', description: 'Quantity on live manufacturing orders', ad_role_id: 102, pa_colorschema_id: 100, issummary: 'N',
   pa_measure_id: 53201, relativeweight: 1, measuretarget: 20000, measurescope: 0, measuredisplay: 5, measureactual: 0, goalperformance: 0, charttype: 'BC' }, STD)];
 
+// LG27 (bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.8; the kernel-is-pristine rule): Calculate Material Plan reads a parameter DeleteMRP (MRP.java:132-134), and only its
+//   branch marks the released supply available again (the UPDATE at MRP.java:341 sits inside deleteMRP()). Legacy's dictionary carries NO such parameter (pilot measured 2026-12-20:
+//   AD_Process 53016 has Org, Plant, Warehouse, Required DRP, Version), so from the menu the flag is always off: released works orders and purchase orders are never netted and every
+//   demand is planned again (measured on legacy: case GWR R5b). The kernel stages the missing parameter, default Yes: a run from the menu deletes the old plan and nets what is released.
+const LG27_PARA = [Object.assign({ ad_process_para_id: 9532701, ad_client_id: 0, name: 'Delete MRP', description: 'Delete the previous plan (planned orders, draft requisitions, notices) and net the released supply again',
+  help: 'Yes: the plan is worked out afresh and what is already released (works orders, purchase orders) is counted. No: the previous plan is kept and every demand is planned again.',
+  ad_process_id: 53016, seqno: 5, ad_reference_id: 20, columnname: 'DeleteMRP', iscentrallymaintained: 'N', fieldlength: 1, ismandatory: 'Y', isrange: 'N', defaultvalue: 'Y', entitytype: 'EE01',
+  ad_process_para_uu: 'libero-lg27-deletemrp-9532701', isencrypted: 'N', isautocomplete: 'N', daterangeoption: 'D', isshownegatebutton: 'N' }, STD)];
+
 // §18/§22 (bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md): Order Receipt & Issue attached to the Manufacturing Order window THE AD WAY - rows, not code: an AD_Process whose AD_Form_ID is the
 //   Libero form (53007) and an AD_ToolBarButton on the Manufacturing Order header tab (53054) that runs it. They ship as this bundle's own 2Pack (libero_2pack/2Pack_1.0.3.zip, the legacy
 //   PackOut.xml schema), applied by Pack In at Start after Libero's upstream 1.0.0-1.0.2; the role access comes from MProcess.afterSave (every IsManual='N' role), as in legacy. Rows stay on Stop.
@@ -2161,7 +2170,8 @@ export const manifest = {
   // twin-only staging (the slim twin seed lacks these rows; legacy carries the EE01 menu inactive): refcounted, removed on Stop
   dictionary: [{ table: 'ad_menu', idCol: 'ad_menu_id', rows: MENU.map((r) => Object.assign({}, r, { isactive: 'Y' })) },
     { table: 'pa_documentstatus', idCol: 'pa_documentstatus_id', rows: DASH_STATUS }, { table: 'pa_measurecalc', idCol: 'pa_measurecalc_id', rows: DASH_CALC },
-    { table: 'pa_measure', idCol: 'pa_measure_id', rows: DASH_MEASURE }, { table: 'pa_goal', idCol: 'pa_goal_id', rows: DASH_GOAL }],
+    { table: 'pa_measure', idCol: 'pa_measure_id', rows: DASH_MEASURE }, { table: 'pa_goal', idCol: 'pa_goal_id', rows: DASH_GOAL },
+    { table: 'ad_process_para', idCol: 'ad_process_para_id', rows: LG27_PARA }],
   chunks: { hot: ['./libero_pporder.mjs', './libero_cost.mjs', './libero_callouts.mjs', './libero_mto.mjs', './libero_dd.mjs', './libero_mrp.mjs'] },   // libero_mrp: Calculate Material Plan (prompts/mfg/LIBERO_MRP_SPEC.md)
   budget: { kb: 14, note: 'slice 1: model classes + MRP validators; the cost side adds ~8k Java lines' }
 };
