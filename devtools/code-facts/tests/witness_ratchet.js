@@ -22,9 +22,11 @@ for (const r of res.rows) say(`  §RATCHET_ROW ${r.Name} baseline=${r.Baseline} 
 // the independent read: run each distinct command again and take the number with the ratchet's own regex, here
 const doc = RT.load(), outs = new Map(), again = [];
 for (const r of doc.ratchets) { if (/^manual:/.test(r.how)) continue;
-  if (!outs.has(r.how)) { const p = cp.spawnSync('sh', ['-c', r.how], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }); outs.set(r.how, String(p.stdout || '') + '\n' + String(p.stderr || '')); }
-  const ms = [...outs.get(r.how).matchAll(new RegExp(r.read, 'gm'))].map(m => +m[1]); again.push({ name: r.name, n: ms.length, v: r.sum ? ms.reduce((a, x) => a + x, 0) : ms[ms.length - 1] }); }
+  if (!outs.has(r.how)) { const p = cp.spawnSync('sh', ['-c', r.how], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env: Object.assign({}, process.env, { RATCHET_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'cfratchet-again-')) }) }); outs.set(r.how, String(p.stdout || '') + '\n' + String(p.stderr || '')); }
+  const mm = [...outs.get(r.how).matchAll(new RegExp(r.read, 'gm'))], ms = mm.map(m => +m[1]), lastM = mm[mm.length - 1];
+  again.push({ name: r.name, n: ms.length, v: r.ratio ? (lastM ? Math.round(10000 * +lastM[2] / +lastM[1]) / 100 : NaN) : r.sum ? ms.reduce((a, x) => a + x, 0) : ms[ms.length - 1] }); }
 const pop = res.rows.filter(r => r.Verdict !== 'NOT MEASURED').map(r => { const a = again.find(x => x.name === r.Name) || {}; return { name: r.Name, now: r.Now, verdict: r.Verdict, again: a.v, prints: a.n || 0, baseline: r.Baseline }; });
+for (const r of pop) if (r.verdict === 'FAIL' || typeof r.now !== 'number' || !r.prints || r.now !== r.again) say(`  §RATCHET_ODD ${r.name} now=${r.now} again=${r.again} prints=${r.prints} verdict=${r.verdict}`);
 const Row = { type: 'object', required: ['name', 'verdict'], properties: { name: { type: 'string', minLength: 3 } } };
 const w = Witness('RATCHET').population(() => pop).schema(Row)
   .invariant('every `how` ran and yielded a number (none FAIL, none read as 0 from nothing)', rs => rs.every(r => r.verdict !== 'FAIL' && typeof r.now === 'number' && r.prints > 0))
