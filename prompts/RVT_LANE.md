@@ -1161,3 +1161,26 @@ A second open of the same file hits the cache for the convert step only; the 121
 - **Open owner question:** decoding the native TimeLiner block ourselves = our own reader of an Autodesk stream; decision 6 says formats
   are read through THIRD-PARTY clean-room readers. Options: (a) our own decoder, counts-first, on this owned file; (b) wait for / ask
   NwcIO upstream (owner rule: nothing upstream until sure; the file itself is private and cannot be shared).
+
+### §RVT-STANDIN-CAUSE — do the Jebel .rvt and its IFC differ? (owner 2026-12-20: *"our interest is in if Jebel rvt and IFC has diff resulting in blocks showing up for rvt. Our loading rule is not to fallback to blocks."*)
+**No difference in the model; the blocks are our reader's refusals.** Probes (scratchpad, counts only): W-RVT-STANDIN-VS-IFC, W-RVT-FLIP-DOORS.
+- **Same elements:** of the 182 stand-ins, 174 are in Revit's IFC under the same Revit ElementId (172 with the same type name), and Revit's
+  IFC gives every one of the 174 a real body (153 meshes, 21 solids). One rigid frame (Kabsch over 2,028 id-matched pairs, 28.30° about Z):
+  stand-in placement residual median 0.12 m (101 / 174 within 0.25 m; our block is placed at its box / record origin, Revit's at the
+  family insertion point). 8 stand-ins have no IFC counterpart (6 proxies, 1 member, 1 roof).
+- **The shapes ARE in the .rvt:** the reader's diagnostics (`rvt-ifc --diagnostics`, `exported.saved_mesh_refusals`, 193) say saved graphics
+  exist for all but 8 and were REFUSED: 69 `unsupported reachable graphics class GFlipControl`, ~81 curved surfaces (HermiteSurf,
+  GNurbSpline profiles), 16 trims / UV loops not closing, 5 `native field value budget exceeded` (the `--saved-mesh-graph-values` limit,
+  NOT raised by `--large-model`), 9 drawn by parts, 8 no saved mesh.
+- **GFlipControl = the one-way flip grip of a door / window** (a view grip, no surface). rvt-rs 4980cbe already skips `GBiFlipControl` for
+  that reason (`src/research/native_graphics_traversal.rs:532-536`, its RE-303 / RE-397) but not `GFlipControl`; upstream HEAD d27d5210
+  (4 commits later) neither. **One-line local test** (scratch build, pin untouched: `| "GFlipControl"` added to that arm): saved-graphics
+  bodies 1,514 → 1,583, stand-in blocks **182 → 113**, doors **73 → 4**, refusals 193 → 124, elements 2,249 = 2,249. **Door sizes vs Revit's
+  own IFC by ElementId (80 judged): within 5 cm 7 → 76, median difference 1.238 m → 0.000 m**, triangles median 12 → 68 (Revit 76).
+- **Left after it (113):** sanitary 39, furniture 29, proxies 25, lights 10, members 3 …: curved-surface tessellation (HermiteSurf / NURBS) in
+  the reader, the 5 budget refusals (a limit we can raise), 16 trims.
+- **Loading rule (owner): never fall back to blocks.** The v3 stand-in filter (`viewer/standin_box.js`) already does not draw them; the
+  work is to give them their real shape, not a box.
+- **Next (owner decision on shipping):** carry the one-line patch in OUR build of the pinned reader (the instrument `tools/rvt-vault` and the
+  tab's `lib/rvt-0.29.0` wasm) with W-RVT-FLIP-DOORS as its witness; raise the 5 budget refusals' limit; then the curved-surface work or the
+  Revit-IFC shape borrow by ElementId for what stays. Upstream report = owner's call (the file itself is private).
