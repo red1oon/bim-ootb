@@ -704,13 +704,26 @@ function activate(context) {
     return { ok: true, fn, rows };
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.outlineHere', outlineHere));
+  // G10: who calls the function the cursor is in (the terminal's `q @callers`, narrowed to this very function). callersHere(file?, line?, show?) -> { ok, fn, rows }
+  async function callersHere(file, line, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows'); return { ok: false, why: 'no function' }; }
+    const rows = codeDict.callers(st, file, fn);
+    if (!rows.length) { vscode.window.showInformationMessage('Code Facts: no call to ' + fn.Name + ' that the text proves (it may be handed over as a value, called as a method of an object, or wired to an event)'); return { ok: true, fn, rows }; }
+    if (show !== false) await dictShow('who calls ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);
+    return { ok: true, fn, rows };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.callersHere', callersHere));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    askSaved, whoTouchesTable, outlineHere, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    askSaved, whoTouchesTable, outlineHere, callersHere, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

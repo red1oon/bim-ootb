@@ -61,4 +61,6 @@ const missingText = st => 'The Code Dictionary is not built yet (' + st.file + (
 function functionAt(st, file, line) { return new st.Query('CF_Function', 'CF_Module.Name=? AND CF_Function.Line<=? AND CF_Function.EndLine>=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters(file, line, line).setSelectColumns('Name', 'Line', 'EndLine').setOrderBy('CF_Function.Line DESC, CF_Function.EndLine').list()[0] || null; }
 /** G9b: the steps of one function (the rows of the saved question @outline, with File so a pick can open the place; two functions of one name in a file are told apart by their line). */
 function outline(st, file, fn) { return new st.Query('CF_Step', 'File=? AND FunctionName=? AND FunctionLine=?').setParameters(file, fn.Name, fn.Line).setSelectColumns('File', 'Line', 'Step', 'Calls', 'Touches').setOrderBy('Seq').list(); }
-module.exports = { open, tableAt, access, hover, references, ask, functionAt, outline, inString, dictFile, missingText, BUILD };
+/** G10: every call that lands on one function (the rows of @callers, narrowed to this function's own file and line). */
+function callers(st, file, fn) { return new st.Query('CF_Call', 'TargetFile=? AND TargetFunction=? AND TargetLine=?').setParameters(file, fn.Name, fn.Line).setSelectColumns('File', 'Line', 'FunctionName', 'Callee', 'How', 'Certainty').setOrderBy('File, Line').list(); }
+module.exports = { open, tableAt, access, hover, references, ask, functionAt, outline, callers, inString, dictFile, missingText, BUILD };
