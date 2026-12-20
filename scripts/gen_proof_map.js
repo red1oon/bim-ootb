@@ -18,23 +18,33 @@ function changedSince(root, head, files) {
   try { const out = cp.execFileSync('git', ['diff', '--name-only', head, 'HEAD', '--', ...files], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); return out.split('\n').filter(Boolean).length > 0; }
   catch (e) { return null; }   // the run's commit is not in this clone: unknown, said as such
 }
+const WITNESS_FILE = /(^|\/)tests?\/[^/]*witness[^/]*\.(js|mjs)$/;
 /**
- * @returns {{rows:object[], bad:object[], summary:object}}
+ * Every `PROVES:` line of the tree's witnesses (the ONE reader: the proof map and the Code Dictionary's CF_WitnessProof, JASAD A1).
+ * @returns {{tests:string[], proves:Map<string,{witness:string,rules:string[]}[]>, bad:{witness:string,file:string}[], lines:number, perWitness:Map<string,number>}}
  */
-function build(root, app) {
-  const m = JSON.parse(fs.readFileSync(path.join(root, app, 'modules.json'), 'utf8'));
-  const tests = trackedFiles(root).filter(f => /(^|\/)tests?\/[^/]*witness[^/]*\.(js|mjs)$/.test(f));
-  const proves = new Map(), bad = []; let lines = 0;
+function provesIndex(root) {
+  const tests = trackedFiles(root).filter(f => WITNESS_FILE.test(f));
+  const proves = new Map(), bad = [], perWitness = new Map(); let lines = 0;
   for (const t of tests) {
     let src; try { src = fs.readFileSync(path.join(root, t), 'utf8'); } catch (e) { continue; }
     for (const p of provesOf(src)) {
-      lines++;
+      lines++; perWitness.set(t, (perWitness.get(t) || 0) + 1);
       if (!fs.existsSync(path.join(root, p.file))) { bad.push({ witness: t, file: p.file }); continue; }
       (proves.get(p.file) || proves.set(p.file, []).get(p.file)).push({ witness: t, rules: p.rules });
     }
   }
+  return { tests, proves, bad, lines, perWitness };
+}
+/**
+ * @param {{runs?:boolean}} [o] runs:false = skip the last-run lookup (verdicts, stale): the rows alone
+ * @returns {{rows:object[], bad:object[], summary:object}}
+ */
+function build(root, app, o) {
+  const m = JSON.parse(fs.readFileSync(path.join(root, app, 'modules.json'), 'utf8'));
+  const { proves, bad, lines } = provesIndex(root);
   const named = require('./lib/manifest_source.js').witnessesOf(root, app, Object.keys(m.modules));
-  const run = (mod, w) => { const r = RES.last(w); if (!r) return { verdict: 'no run recorded' }; const st = changedSince(root, r.head, [mod, w]); return { verdict: r.verdict, from_exit: r.from_exit, at: r.at, seconds: r.seconds, stale: st }; };
+  const run = (mod, w) => { if (o && o.runs === false) return {}; const r = RES.last(w); if (!r) return { verdict: 'no run recorded' }; const st = changedSince(root, r.head, [mod, w]); return { verdict: r.verdict, from_exit: r.from_exit, at: r.at, seconds: r.seconds, stale: st }; };
   const rows = Object.keys(m.modules).sort().filter(f => /\.m?js$/.test(f) && !/(^|\/)lib\//.test(f)).map(f => {
     const pr = (proves.get(f) || []).map(x => Object.assign({ witness: x.witness, rules: x.rules }, run(f, x.witness)));
     const nm = (named.get(f) || []).filter(w => !pr.some(x => x.witness === w)).map(w => Object.assign({ witness: w }, run(f, w)));
@@ -47,7 +57,7 @@ function build(root, app) {
   return { rows, bad, summary };
 }
 const show = x => x.witness + ' [' + x.verdict + (x.stale ? ', stale' : '') + (x.from_exit ? ', from exit code' : '') + ']';
-module.exports = { build };
+module.exports = { build, provesIndex, WITNESS_FILE };
 
 if (require.main === module) {
   const argv = process.argv.slice(2), opt = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
