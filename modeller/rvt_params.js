@@ -104,7 +104,7 @@
     // above, the local instrument when it answers (any size: it reads natively); else the tab up to the browser limit; above it, refuse.
     var t0 = performance.now(), r, via = 'tab', sha, bytes;
     var helper = file.size > PRACTICAL ? await hello() : null;
-    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=c939447b');
+    if (!window.RvtSavedParams) await loadScript('../viewer/rvt_saved_params.js?v=b7a05ab9');
     if (helper) {
       via = 'helper';
       console.log('§RVT_OPEN_ROUTE app=modeller via=helper reason=running version=' + helper.version + ' bytes=' + file.size);
@@ -195,9 +195,13 @@
   function vaultUrl() { return 'http://127.0.0.1:' + (window.__rvtVaultPort || 47800); }   // the port is fixed (47800); the hook is the witness's only
   async function hello() {
     // a page busy drawing a big scene answers a fetch late (LargeRVT §4i / §4j: the Viewer's reach took 4.7 s with three models and gave up at 0.3 s). An ABSENT instrument refuses at once, so only a TIMEOUT is retried: once, with a long wait.
+    // §RVT-FILM-V2 (takes 2026-12-20, measured twice): on a busy page the abort timer and the instrument's answer wait in the same queue and the timer runs first, so a LISTENING instrument
+    // was called absent after 7 tries of 10 s. A short timeout cannot tell "busy" from "absent" here; an absent instrument REFUSES the connection at once. So: one quick try, then ONE
+    // try with a 3-minute cap whose only job is to end a hung socket; the wait is said in the log.
     for (var i = 0; i < 2; i++) {
-      var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, i ? 10000 : 600);
-      try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { if (!(e && e.name === 'AbortError')) return null; } finally { clearTimeout(t); }   // no-store: the Modeller's service worker answers a plain GET c
+      if (i) console.log('§RVT_HELLO_WAIT (no answer read in 0.6 s: the page is busy or the instrument slow; waiting for the answer itself, a refusal would end this at once)');
+      var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, i ? 180000 : 600);
+      try { var r = await fetch(vaultUrl() + '/v1/hello', { signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { if (!(e && e.name === 'AbortError')) { console.log('§RVT_HELLO_FAIL error=' + String(e && e.name || e) + ' (not a timeout: the instrument is not there)'); return null; } } finally { clearTimeout(t); }   // no-store: the Modeller's service worker answers a plain GET from its cache otherwise
     }
     return null;
   }

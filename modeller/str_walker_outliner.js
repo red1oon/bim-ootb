@@ -673,7 +673,8 @@
   // so a Walk clicked early (Duplex 4.4 s, Terminal 24 s window measured) never signs its rows before the seed's.
   function _seedPending(key) {
     var done; window.__arcSeedReady = new Promise(function (r) { done = r; });
-    window.__arcSeedDone = function (why) { if (done) { console.log(TAG + ' §WALK-AFTER-SEED seed settled building=' + key + ' (' + why + ')'); done(why); done = null; } };
+    try { if (window.Bonsai && window.Bonsai.openCamMark) window.Bonsai.openCamMark(); } catch (e) { }   // §OPEN-FIT
+    window.__arcSeedDone = function (why) { if (done) { console.log(TAG + ' §WALK-AFTER-SEED seed settled building=' + key + ' (' + why + ')'); done(why); done = null; try { if (window.Bonsai && window.Bonsai.frameAllOnOpen) window.Bonsai.frameAllOnOpen(key); } catch (e) { console.warn('§OPEN-FIT failed ' + (e && e.message)); } } };
   }
   function _forkEditable(res) {
     window.__dwGeoNone = false;   // §M1-IFC-GEONONE: a resident DOES fetch a _geo.db; clear a flag left by an earlier IFC / disk open in this tab so its walk waits for the fetch

@@ -1539,6 +1539,45 @@ function setupStreaming(A) {
 
   // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) — shipped §-log rollup at stream-complete, over the REAL stream queue through
   // the REAL owners (element-level, not material-level). VACUOUS / NO-OP printed, never a bare 0 (PRIMAL LAW 4).
+  // §RVT-FILM-V2 F1 (bim-ootb prompts/RVT_LANE.md): `§DB_REOPEN` is the line a film / witness reads as "the saved database is back on screen".
+  // It used to fire at the FIRST building's stream end with elements = the table's row count: on a 3-building DB it said elements=9129 while
+  // 2,987 had a real mesh and the rest were placeholder boxes or not drawn at all (film take 2026-12-20). Now it fires once, only when every
+  // building of the scene has streamed, and prints what is DRAWN beside what the table holds; drawn < elements = PARTIAL, never a bare number.
+  A._dbReopenLine = function() {
+    var o = null; try { o = sessionStorage.getItem('bim_open_db_t0'); } catch (e) {}
+    if (!o) return;
+    A._reopenQueued = (A._reopenQueued || 0) + (A.streamQueue ? A.streamQueue.length : 0);   // what each building's stream was ASKED to draw (the table's rows minus the duplicates hidden on purpose, §DUP_SHELL)
+    var names = Object.keys(A.buildingCentres || {}), left = names.filter(function(n) { return !(A.buildingsRendered && A.buildingsRendered.has(n)); });
+    if (A.activeBuilding && left.indexOf(A.activeBuilding) >= 0) left.splice(left.indexOf(A.activeBuilding), 1);   // the caller adds it just below
+    var queued = (A._mergePending || []).length;
+    if (left.length && queued) { console.log('§REOPEN_WAIT buildings_left=' + left.length + ' queued=' + queued + ' (the line waits for the whole scene)'); return; }
+    try { sessionStorage.removeItem('bim_open_db_t0'); } catch (e) {}
+    var j = JSON.parse(o), rows = A.db ? A.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] : 0;
+    var geo = 0; try { geo = A.db.exec('SELECT COUNT(*) FROM element_instances')[0].values[0][0]; } catch (e) { geo = rows; }
+    var drawn = Object.keys(A.guidMap || {}).length + Object.keys(A._mergedIndex || {}).length, boxes = (A._bboxPlaceholders || []).length;
+    var asked = A._reopenQueued; A._reopenQueued = 0;
+    var verdict = !asked ? 'INCONCLUSIVE(nothing was queued to draw)' : (left.length || boxes) ? 'PARTIAL' : drawn < asked ? 'PARTIAL' : 'COMPLETE';
+    console.log('§DB_REOPEN secs=' + ((Date.now() - j.t) / 1000).toFixed(1) + ' elements=' + rows + ' with_mesh=' + geo + ' asked=' + asked + ' not_asked=' + (geo - asked) + ' drawn=' + drawn + ' placeholder_boxes_left=' + boxes +
+      ' buildings=' + (names.length - left.length) + '/' + names.length + ' verdict=' + verdict);
+  };
+  // §RVT-FILM-V2 F2: garbage in is SAID. How many of this building's element meshes are a plain box (12 triangles or fewer)? A model whose
+  // reader wrote boxes streams, clears its placeholders and passes every count witness while the canvas is blocks. Read from blob LENGTHS only
+  // (uint32 index triples: 144 bytes = 12 triangles; agreed 1113 / 1113 with an 8-corner test on the measured file), no mesh is loaded.
+  A._boxShapeRollup = function(bld) {
+    var db = A.libDb || A.db; if (!db || !A.db || !bld) return null;
+    var has = function(d, t) { try { return !!d.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'")[0]; } catch (e) { return false; } };
+    if (!has(db, 'component_geometries') || !has(A.db, 'element_instances')) { console.log('§GEOM_BOX_SHAPES INCONCLUSIVE bld=' + bld + ' (no per-element geometry table to read)'); return null; }
+    var box = {}; var st = db.prepare('SELECT geometry_hash FROM component_geometries WHERE length(faces) <= 144');
+    while (st.step()) box[st.get()[0]] = 1; st.free();
+    var by = {}, n = 0, b = 0; st = A.db.prepare('SELECT m.ifc_class, i.geometry_hash FROM elements_meta m JOIN element_instances i ON i.guid = m.guid WHERE m.building = ?'); st.bind([bld]);
+    while (st.step()) { var r = st.get(), c = by[r[0]] || (by[r[0]] = [0, 0]); c[1]++; n++; if (box[r[1]]) { c[0]++; b++; } } st.free();
+    if (!n) { console.log('§GEOM_BOX_SHAPES VACUOUS bld=' + bld + ' rows=0 — nothing judged'); return null; }
+    var top = Object.keys(by).filter(function(k) { return by[k][0] > 0; }).sort(function(x, y) { return by[y][0] - by[x][0]; }).slice(0, 8).map(function(k) { return k + ':' + by[k][0] + '/' + by[k][1]; });
+    var pct = 100 * b / n;
+    console.log('§GEOM_BOX_SHAPES bld=' + bld + ' elements=' + n + ' box_shaped=' + b + ' pct=' + pct.toFixed(1) + ' byClass(box/all)=' + top.join(' ') + (pct >= 25 ? ' BLOCKY — a quarter or more of this model arrived as boxes (the source gave no finer shape)' : ''));
+    (A._boxShapes || (A._boxShapes = {}))[bld] = { elements: n, box: b, pct: pct, byClass: by };
+    return A._boxShapes[bld];
+  };
   A._colourTruthRollup = function() {
     var q = A.streamQueue || [], bld = A.activeBuilding || '?';
     if (!q.length) { console.log('§PLACEHOLDER_COLOUR VACUOUS bld=' + bld + ' rows=0 — nothing judged'); console.log('§PORCELAIN VACUOUS bld=' + bld + ' rows=0'); return null; }
@@ -2516,7 +2555,8 @@ function setupStreaming(A) {
           A._bboxCleared = false;
         }
         A.streaming = false;
-        try { var _o = sessionStorage.getItem('bim_open_db_t0'); if (_o) { sessionStorage.removeItem('bim_open_db_t0'); var _j = JSON.parse(_o); console.log('§DB_REOPEN secs=' + ((Date.now() - _j.t) / 1000).toFixed(1) + ' elements=' + (A.db ? A.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] : '?')); } } catch (e) {}   // W-RVT-MERGE-SAVEDB-REOPEN: Open… on a .db → ready, one line
+        try { if (A._dbReopenLine) A._dbReopenLine(); } catch (e) {}   // W-RVT-MERGE-SAVEDB-REOPEN: Open… on a .db → the WHOLE scene drawn, one line (prompts/RVT_LANE.md §RVT-FILM-V2 F1)
+        try { if (A._boxShapeRollup) A._boxShapeRollup(A.activeBuilding); } catch (e) { console.warn('§GEOM_BOX_SHAPES_ERR ' + (e && e.message || e)); }   // §RVT-FILM-V2 F2
         if (A._triSrcTally) A._triSrcTally();   // §CPE_MATERIAL_KEY rollup — shipped §-log evidence
         if (A._surfTally) A._surfTally();       // §SURFACE_RULES rollup (only when ?surf=rules)
         if (A._r10Report) A._r10Report();       // §SURFACE_R10 rollup (§SURFACE_OPENING_SINGLE_STYLE / _SPLIT / _PATHS / _SHADOW)
