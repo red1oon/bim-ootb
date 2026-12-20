@@ -65,6 +65,6 @@ function write(o, res) {
 }
 /** One ratchet per line, so a diff of the baseline is one line per number. */
 function serialize(doc) { return '{\n "note": ' + JSON.stringify(doc.note || '') + ',\n "ratchets": [\n' + (doc.ratchets || []).map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]\n}\n'; }
-const line = s => `§RATCHET ratchets=${s.ratchets} measured=${s.measured} not_measured=${s.not_measured} same=${s.same} better=${s.better} worse=${s.worse} failed=${s.failed} no_baseline=${s.no_baseline} verdict=${s.worse || s.failed ? 'FAIL' : !s.measured ? 'INCONCLUSIVE' : 'PASS'}`;
+const line = s => `§RATCHET ratchets=${s.ratchets} measured=${s.measured} not_measured=${s.not_measured} same=${s.same} better=${s.better} worse=${s.worse} failed=${s.failed} no_baseline=${s.no_baseline} verdict=${s.worse || s.failed ? 'FAIL' : !s.measured || s.no_baseline ? 'INCONCLUSIVE' : 'PASS'}`;   // a number with no baseline judged nothing
 
 module.exports = { run, write, judge, load, serialize, baselineOf, line, FILE };

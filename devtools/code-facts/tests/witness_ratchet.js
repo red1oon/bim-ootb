@@ -56,7 +56,7 @@ const checks = [['SAME / BETTER (down) / BETTER (up) / a pointed baseline BETTER
 const t0 = sha(pf); r1 = runP(); const moved = RT.write({ root: '/', file: pf }, r1), after = RT.load(pf).ratchets, sideAfter = JSON.parse(fs.readFileSync(side, 'utf8'));
 checks.push(['--write moves exactly the BETTER values in (down_better 6->5, up_better 4->5, the pointed file 100->90), the SAME ones stay', moved.sort().join(',') === 'down_better,pointed_better,up_better' && after.find(x => x.name === 'down_better').value === 5 && after.find(x => x.name === 'up_better').value === 5 && sideAfter.zz_bytes === 90 && after.find(x => x.name === 'down_same').value === 5 && sha(pf) !== t0]);
 // red 1: a baseline one LOWER than now on a down ratchet is WORSE, and the verb exits 1 with its line
-writePlanted([P('down_worse', 'echo "§ZZ n=5"', 4, 'down')]); const vr = verb([]), red1 = vr.status === 1 && /\bdown_worse\b.*\bWORSE\b/.test(vr.stdout) && /^§RATCHET .*\bworse=1\b.*verdict=FAIL/m.test(vr.stdout);
+fs.writeFileSync(pf, RT.serialize({ note: 'planted', ratchets: [plantedDoc[0], P('down_worse', 'echo "§ZZ n=5"', 4, 'down')] })); const vr = verb([]), red1 = vr.status === 1 && /\bdown_worse\b.*\bWORSE\b/.test(vr.stdout) && /^§RATCHET .*\bworse=1\b.*verdict=FAIL/m.test(vr.stdout);
 say(`  ${red1 ? 'PASS' : 'FAIL'} red: a baseline one lower than now on a "down" ratchet is WORSE, exit ${vr.status}: ${(vr.stdout.split('\n').find(l => /^§RATCHET /.test(l)) || '-')}`);
 // red 2: --write on that WORSE value changes no byte of the baseline (and of the pointed file)
 const b0 = sha(pf), s0 = sha(side), vw = verb(['--write']), red2 = sha(pf) === b0 && sha(side) === s0 && vw.status === 1;
