@@ -379,17 +379,25 @@ export async function activate(ctx) {
       const trx = this.get_TrxName();
       if (!planLib) throw new Error('Master Schedule 4D/5D: the Manufacturing module is not on this system (its material plan is the source)');
       if (!this.plant) throw new Error('Master Schedule 4D/5D: choose the Plant');
+      // The new tab is opened FIRST, while the click still counts as the user's (a browser blocks a tab opened seconds later: measured, the plan of a 368-task job took longer than that
+      //   on a loaded machine and the page never opened). The page waits for the plan (viewer/plan_view.js boot). A cheap look first, so a plant with nothing to show opens nothing.
+      const plantRow = trx.get('s_resource', this.plant);
+      if (!plantRow) throw new Error('Master Schedule 4D/5D: the Plant is not on file');
+      const any = trx.find('pp_order', { s_resource_id: this.plant }).some((o) => o.docstatus !== 'VO' && o.docstatus !== 'CL') || trx.find('pp_mrp', { s_resource_id: this.plant }).some((m) => m.ordertype === 'POR' && m.typemrp === 'S');
+      if (!any) throw new Error('Master Schedule 4D/5D: this plant has no works order and no planned purchase. Run Calculate Material Plan first');
+      const id = 'ERP_PLAN_' + plantRow.value, url = new URL('../viewer/boq_charts.html?plan=' + encodeURIComponent(id), globalThis.location.href).href;
+      try { globalThis.localStorage.removeItem('erp_plan:' + id); } catch (e) { /* no stale plan is shown while the new one is worked out */ }
+      const tab = globalThis.open(url, '_blank'), blocked = !tab;
       const schedule = planLib.masterSchedule(trx, this.plant);
-      if (!schedule || !schedule._meta.leafCount) throw new Error('Master Schedule 4D/5D: this plant has no works order and no planned purchase. Run Calculate Material Plan first');
-      const payload = { schedule, rates: planLib.ratesPack(trx, this.plant), template: planLib.planTemplate(trx, this.plant), savedAt: (trx.env && trx.env.now) || null }, id = schedule.schedules[0].id;
-      const url = new URL('../viewer/boq_charts.html?plan=' + encodeURIComponent(id), globalThis.location.href).href, text = JSON.stringify(payload);
-      const m = schedule._meta, say = (where) => console.log('§PLAN-4D5D plant=' + this.plant + ' schedule=' + id + ' tasks=' + m.leafCount + ' links=' + m.links + ' uncosted=' + m.uncosted + ' bytes=' + text.length + ' stored=' + where + ' url=' + url);
+      const payload = { schedule, rates: planLib.ratesPack(trx, this.plant), template: planLib.planTemplate(trx, this.plant), savedAt: (trx.env && trx.env.now) || null }, text = JSON.stringify(payload);
+      const m = schedule._meta, say = (where) => console.log('§PLAN-4D5D plant=' + this.plant + ' schedule=' + id + ' tasks=' + m.leafCount + ' links=' + m.links + ' uncosted=' + m.uncosted + ' bytes=' + text.length + ' stored=' + where + ' tab=' + (blocked ? 'BLOCKED' : 'opened-first') + ' url=' + url);
       let where = null; try { globalThis.localStorage.setItem('erp_plan:' + id, text); where = 'localStorage'; } catch (e) { where = null; }
-      if (where) { say(where); globalThis.open(url, '_blank'); }
+      if (where) say(where);
       else new Promise((res, rej) => { const r = globalThis.indexedDB.open('erp_plan', 1); r.onupgradeneeded = () => r.result.createObjectStore('plans'); r.onerror = () => rej(r.error);
         r.onsuccess = () => { const tx = r.result.transaction('plans', 'readwrite'); tx.objectStore('plans').put(payload, id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }; })
-        .then(() => { say('indexedDB'); globalThis.open(url, '_blank'); }).catch((e) => console.log('§PLAN-4D5D REFUSED plant=' + this.plant + ' reason=no-browser-storage ' + (e && e.message)));
-      return 'Opening ' + schedule.schedules[0].name + ': ' + m.leafCount + ' tasks, ' + m.links + ' links';
+        .then(() => say('indexedDB')).catch((e) => console.log('§PLAN-4D5D REFUSED plant=' + this.plant + ' reason=no-browser-storage ' + (e && e.message)));
+      return blocked ? 'The plan is ready (' + m.leafCount + ' tasks), but the browser did not let the 4D/5D page open in a new tab. Allow pop-ups for this site and run again, or open: ' + url
+        : 'Opening ' + schedule.schedules[0].name + ': ' + m.leafCount + ' tasks, ' + m.links + ' links';
     };
     return MasterSchedule4D5D;
   }, { harm: 'read' });
