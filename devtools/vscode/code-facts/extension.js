@@ -724,6 +724,21 @@ function activate(context) {
     return { ok: true, fn, rows };
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.callersHere', callersHere));
+  // JASAD A2: the impact of the function the cursor is in (the terminal's `code-facts impact <file> <function>`, from the SAME lib devtools/code-facts/impact.js).
+  //   impactHere(file?, line?, show?, all?) -> { ok, fn, rows, quiet }
+  async function impactHere(file, line, show, all) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows'); return { ok: false, why: 'no function' }; }
+    const r = require(path.join(st.root, 'devtools', 'code-facts', 'impact.js')).impact(st.Query, { file, fn: fn.Name, line: fn.Line, all: !!all });
+    if (!r.ok) { vscode.window.showWarningMessage('Code Facts: ' + r.why); return r; }
+    if (r.quiet) vscode.window.showInformationMessage('Code Facts: ' + r.quiet);
+    if (show !== false) await dictShow('impact of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', r.rows.map(x => Object.assign({}, x, x.Kind === 'proved by' ? { File: x.Name, Line: 1, Name: x.File } : { File: x.File || file, Line: x.Line || (x.File ? 1 : fn.Line) })));   // Enter opens the place: a witness opens at its first line
+    return { ok: true, fn, rows: r.rows, quiet: r.quiet };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.impactHere', impactHere));
   // ── PART G, G12 S1 (W-CODEFACTS-PANEL): the touch panel. For the function the cursor is in: its @touches rows, its outline, and which shapes of a light model those rows light.
   //    Table-first; it shows what the code WOULD touch (nothing is run). lib/touch_panel.js builds the one object; the webview only draws it. It follows the cursor once opened.
   const touchPanelLib = require('./lib/touch_panel');
@@ -766,7 +781,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    askSaved, whoTouchesTable, outlineHere, callersHere, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
