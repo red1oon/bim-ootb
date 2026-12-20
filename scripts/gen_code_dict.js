@@ -741,7 +741,9 @@ module.exports = { build, buildAll, proofRows, witnessLine, APPS, appSurface, st
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
   const apps = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), root = arg('--root') || paths.ootb();
-  const out = arg('--out') || paths.cache('bim_code_facts', 'code_facts.db');
+  // JASAD B1: the file the add-on and `code-facts q` read (lib/code_dict.js dictFile(): $CODE_FACTS_DICT, else ~/.cache/bim_code_facts/code_facts.db), or --out. A worktree build with
+  // CODE_FACTS_DICT set never replaces the ONE shared dictionary every VS Code window reads.
+  const out = path.resolve(arg('--out') || require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile());
   const res = await buildAll({ root, apps, log: l => console.log(l) });
   if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); console.log(callsLine(p)); }
   if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
