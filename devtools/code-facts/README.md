@@ -81,6 +81,14 @@ step. This is the view for a function that touches nothing outside itself. Ask: 
 In VS Code: **Code Facts: Outline of the function under the cursor** (Enter on a step jumps to its line).
 Limits: a step is a statement, so a condition inside an expression (`a && b()`, `x ? y : z`) is in the text, not its own row; top-level code has no outline; calls are names as written.
 
+**Where a call lands (G10).** `CF_Call` has one row per call whose target the text proves: the caller (`File`, `Line`, `FunctionName`), the name as written (`Callee`) and the function it
+reaches (`TargetFile`, `TargetFunction`, `TargetLine`). `How` says by which rule: `same file` (a function visible from the call by scope), `module` (`Name.member()` of a published global),
+`shared object` (`A.x()` where `A.x` is set to a function), `this` (`this.m()`, matched by name) or `global function` (a top-level function of another file of the app).
+`Certainty`: `EXACT`, `PROBABLE` (`this`, `global function`), `AMBIGUOUS` (2 to 4 candidates, one row each). Ask: `q @callers <function>` · `q @calls-of <file> <function>`.
+In VS Code: **Code Facts: Who calls the function under the cursor**.
+About one call in four gets a row. The rest are not followed and are counted by reason in the build's `§CODE_DICT_CALLS` line: a method of an object (`list.push`, `Math.abs`),
+a parameter or local variable that holds a function, a built-in, a computed or chained callee. No row means "not proven", never "nobody calls it".
+
 A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared by the viewer and the ERP shows both apps' readers and writers.
 
 **The writers contract** (`viewer/questions.json`, `modeller/questions.json`, `erp/questions.json`): per table an app writes, the files allowed to write it, extracted once and frozen.

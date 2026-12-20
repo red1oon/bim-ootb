@@ -79,9 +79,21 @@ const lines = [], say = l => { lines.push(l); console.log(l); };
     d6 = !!o1.ok && o1.fn.Name === of.FunctionName && o1.rows.length === of.n && sameRows && opened6 && refused;
     d6txt = `outline at ${of.File}:${inner} = function ${o1.fn ? o1.fn.Name : '?'} (${(o1.rows || []).length} steps, the table has ${of.n}) · same rows as the terminal's @outline=${sameRows} · a pick opens the file=${opened6} · line ${free} (in no named function) refused with a message=${refused}`; }
   say(`  ${d6 ? 'PASS' : 'FAIL'} D6 ${d6txt}`);
-  const cmds = ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.outlineHere', 'codeFacts.dictBuild'], pkg = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8')).contributes.commands.map(c => c.command);
+  // D7 (G10) who calls the function under the cursor = the CF_Call rows that land on that very function; a pick opens the calling file; a function nobody provably calls is said, not invented
+  const tf = hand("SELECT c.TargetFile, c.TargetFunction, c.TargetLine, f.EndLine, COUNT(*) n FROM CF_Call c JOIN CF_Module m ON m.Name = c.TargetFile JOIN CF_Function f ON f.CF_Module_ID = m.CF_Module_ID AND f.Name = c.TargetFunction AND f.Line = c.TargetLine WHERE c.Certainty = 'EXACT' AND f.EndLine > f.Line + 2 GROUP BY c.TargetFile, c.TargetFunction, c.TargetLine HAVING COUNT(DISTINCT c.File) >= 2 ORDER BY n DESC, c.TargetFile LIMIT 1")[0];
+  let d7 = false, d7txt = 'no function called from two files: not judged';
+  if (tf) { const c1 = await reg.commandFns['codeFacts.callersHere'](tf.TargetFile, tf.TargetLine, false), want = hand('SELECT File, Line, FunctionName, Callee, How, Certainty FROM CF_Call WHERE TargetFile=? AND TargetFunction=? AND TargetLine=? ORDER BY File, Line', [tf.TargetFile, tf.TargetFunction, tf.TargetLine]);
+    const sameRows = JSON.stringify(c1.rows || []) === JSON.stringify(want);
+    reg.pickAnswer = items => items[0]; const b7 = reg.opened.length; await reg.commandFns['codeFacts.callersHere'](tf.TargetFile, tf.TargetLine);
+    const lp = reg.picks[reg.picks.length - 1], opened7 = reg.opened.length === b7 + 1 && /^who calls /.test(lp.o.title) && (o => String((o && (o.fsPath || o.path)) || o || ''))(reg.opened[reg.opened.length - 1]).split(path.sep).join('/').endsWith(want[0].File); reg.pickAnswer = null;
+    const lone = hand("SELECT m.Name File, f.Line FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID = f.CF_Module_ID WHERE f.EndLine = f.Line AND NOT EXISTS (SELECT 1 FROM CF_Call c WHERE c.TargetFile = m.Name AND c.TargetLine = f.Line) AND NOT EXISTS (SELECT 1 FROM CF_Function g WHERE g.CF_Module_ID = f.CF_Module_ID AND g.CF_Function_ID <> f.CF_Function_ID AND g.Line <= f.Line AND g.EndLine >= f.Line AND g.Line = f.Line) ORDER BY m.Name, f.Line LIMIT 1")[0];
+    const ni = reg.infos.length, c0 = lone ? await reg.commandFns['codeFacts.callersHere'](lone.File, lone.Line, false) : null, none7 = !!c0 && c0.ok && c0.rows.length === 0 && reg.infos.length === ni + 1;
+    d7 = !!c1.ok && c1.fn.Name === tf.TargetFunction && sameRows && want.length === tf.n && opened7 && none7;
+    d7txt = `who calls ${tf.TargetFunction} (${tf.TargetFile}:${tf.TargetLine}) = ${(c1.rows || []).length} rows, the same as hand SQL (${want.length})=${sameRows} · a pick opens the calling file=${opened7} · a function with no proven caller (${lone ? lone.File + ':' + lone.Line : '-'}) is said so, with no row=${none7}`; }
+  say(`  ${d7 ? 'PASS' : 'FAIL'} D7 ${d7txt}`);
+  const cmds = ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.outlineHere', 'codeFacts.callersHere', 'codeFacts.dictBuild'], pkg = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8')).contributes.commands.map(c => c.command);
   const d4b = cmds.every(c => reg.commands.includes(c) && pkg.includes(c));
-  say(`  ${d4b ? 'PASS' : 'FAIL'} D4 the four commands are registered and listed in package.json`);
+  say(`  ${d4b ? 'PASS' : 'FAIL'} D4 the five commands are registered and listed in package.json`);
 
   // D5 no dictionary: said, not thrown; a stale head is said in the hover
   process.env.CODE_FACTS_DICT = path.join(tmp, 'nowhere.db'); const none = await api.reloadDict(), nb = reg.warnings.length, r5 = await reg.commandFns['codeFacts.askSaved']('shared', [], false);
@@ -92,8 +104,8 @@ const lines = [], say = l => { lines.push(l); console.log(l); };
   say(`  ${d5a && d5b ? 'PASS' : 'FAIL'} D5 no dictionary: the command warns how to build and no hover appears=${d5a} · a dictionary of another commit says so in the hover=${d5b}`);
 
   context.subscriptions.forEach(d => { try { d.dispose(); } catch (e) { /* stub */ } }); restore && restore(); db.close();
-  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && d2 && d4 && d4b && d5a && d5b && d6) ? 'PASS' : 'FAIL';
-  say(`§CODEFACTS_DICT tables=${rows.length} hover_same=${rows.filter(x => x.hovers === 1 && x.w === x.wantW && x.r === x.wantR).length}/${rows.length} refs=${rows.reduce((n, x) => n + x.refs, 0)} landed=${rows.reduce((n, x) => n + x.landed, 0)} not_sql=${d2 ? 'Y' : 'N'} commands=${d4 && d4b ? 'Y' : 'N'} outline_here=${d6 ? 'Y' : 'N'} missing_and_stale=${d5a && d5b ? 'Y' : 'N'} verdict=${verdict}`);
+  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && d2 && d4 && d4b && d5a && d5b && d6 && d7) ? 'PASS' : 'FAIL';
+  say(`§CODEFACTS_DICT tables=${rows.length} hover_same=${rows.filter(x => x.hovers === 1 && x.w === x.wantW && x.r === x.wantR).length}/${rows.length} refs=${rows.reduce((n, x) => n + x.refs, 0)} landed=${rows.reduce((n, x) => n + x.landed, 0)} not_sql=${d2 ? 'Y' : 'N'} commands=${d4 && d4b ? 'Y' : 'N'} outline_here=${d6 ? 'Y' : 'N'} callers_here=${d7 ? 'Y' : 'N'} missing_and_stale=${d5a && d5b ? 'Y' : 'N'} verdict=${verdict}`);
   const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
