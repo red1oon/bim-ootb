@@ -35,12 +35,13 @@ const EXTRA = [
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
+  ['ratchet', 'the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
   ['new', 'start something new from a row: new writer --file <f> --table <t> --function <fn> (a skeleton + its owner line in <app>/questions.json) · new field --file <f> --name <n> --holds <what> (A.<n> = null in the file\'s setup function; refused when the object holds it) · new witness --for <file> (the New-witness stub + its PROVES: line) · new question --name <n> --query \'new Query(…)…\' (your own queries.json). A dry run unless --write; never overwrites; prints the witness to run', 'code-facts new writer --file viewer/x.js --table tasks --function saveTask'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['impact', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['impact', 'ratchet', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -146,6 +147,12 @@ if (require.main === module) (async () => {
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
   }
   if (verb === 'q') { const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1])); process.exitCode = /^@/.test(a[0] || '') ? await savedQuery(a[0].slice(1), a.slice(1)) : await askQuery(a[0]); return; }
+  if (verb === 'ratchet') {   // JASAD C1: devtools/code-facts/ratchet.js (ONE lib); --file <ratchets.json> for another baseline file (the witness's planted one)
+    const RT = require(path.join(__dirname, 'ratchet.js')), fi = argv.indexOf('--file'), o = { root: S.ROOT, file: fi >= 0 ? path.resolve(argv[fi + 1]) : undefined }, r = RT.run(o);
+    if (argv.includes('--json')) process.stdout.write(JSON.stringify(r.rows, null, 1) + '\n'); else printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
+    if (argv.includes('--write')) { const moved = RT.write(o, r); process.stdout.write('§RATCHET_WRITE moved=' + moved.length + (moved.length ? ' (' + moved.join(', ') + ')' : '') + ' (a WORSE value is never written)\n'); }
+    process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+  }
   if (verb === 'new') {   // JASAD E1: devtools/code-facts/new.js (ONE lib with the add-on's Code Facts: New …)
     const NW = require(path.join(__dirname, 'new.js')), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
     const r = NW.make({ root: S.ROOT, compiler: S.COMPILER, kind: rest[0], write: argv.includes('--write'), file: opt('--file'), table: opt('--table'), function: opt('--function'), name: opt('--name'), holds: opt('--holds'), for: opt('--for'), query: opt('--query'), what: opt('--what') });
