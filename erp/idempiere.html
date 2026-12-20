@@ -5669,7 +5669,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var chip = el('span', 'ok-chip', absent ? 'Not available' : (res.ok ? 'OK' : 'Failed'));
     pane.appendChild(chip);
     // the spine's OWN message — the absent-handler text is ProcessUtil's, the honest card never reworded to "success".
-    pane.appendChild(el('div', 'msg', res.message || ''));
+    // legacy shows the summary as HTML (ProcessDialog.java:384-389: the summary is appended into the message's HTML content), so a process that writes "<br>" between its lines
+    //   (Libero's Calculate Material Plan) reads as lines. Here ONLY "<br>" becomes a line break; everything else stays text (no markup of a process is run as HTML).
+    var msgEl = el('div', 'msg'); String(res.message || '').split(/<br\s*\/?>/i).forEach(function (part, i) { if (i) msgEl.appendChild(document.createElement('br')); msgEl.appendChild(document.createTextNode(part)); });
+    pane.appendChild(msgEl);
     var r = res.result;
     if (!absent && r && r.logs && r.logs.length) pane.appendChild(_procLogs(r.logs, proc, r.object));   // §D10.16: the run's process-log lines, ONE generic render (no per-process branch)
     if (!absent && r && r.lines) {
