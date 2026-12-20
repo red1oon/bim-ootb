@@ -36,11 +36,12 @@ const EXTRA = [
   ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
   ['ratchet', 'the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
+  ['complete', 'what the editor would offer at a place: complete <file> <line> <col> (1-based): tables / columns inside SQL, the shared object\'s fields, § tags, a module\'s members, each from the Code Dictionary; nothing in a comment or a plain string (--json)', 'code-facts complete viewer/grid_drag.js 682 40'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['impact', 'ratchet', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'dict']], ['Ship safely', ['impact', 'ratchet', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -151,6 +152,19 @@ if (require.main === module) (async () => {
     if (argv.includes('--json')) process.stdout.write(JSON.stringify(r.rows, null, 1) + '\n'); else printTable(r.rows.map(x => ({ Name: x.Name, Baseline: x.Baseline, Now: x.Now, Verdict: x.Verdict + (x.Why ? ': ' + x.Why : '') })), ['Name', 'Baseline', 'Now', 'Verdict']);
     if (argv.includes('--write')) { const moved = RT.write(o, r); process.stdout.write('§RATCHET_WRITE moved=' + moved.length + (moved.length ? ' (' + moved.join(', ') + ')' : '') + ' (a WORSE value is never written)\n'); }
     process.stdout.write(RT.line(r.stats) + '\n'); process.exitCode = r.stats.worse || r.stats.failed ? 1 : 0; return;
+  }
+  if (verb === 'complete') {   // JASAD I1: devtools/code-facts/complete.js (ONE lib with the add-on's completion provider)
+    const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), CP = require(path.join(__dirname, 'complete.js'));
+    const a = rest.filter(x => !/^--/.test(x)), file = a[0], line = +a[1], col = +a[2], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    if (!file || !line || !col) { process.stderr.write('code-facts complete needs <file> <line> <col> (1-based)\n'); process.exitCode = 1; return; }
+    if (!fs.existsSync(dfile)) { process.stderr.write('code-facts complete: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
+    const text = fs.readFileSync(path.join(S.ROOT, file), 'utf8'), L = text.split('\n'); let off = 0; for (let i = 0; i < line - 1; i++) off += L[i].length + 1; off += col - 1;
+    const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile));
+    try { const r = CP.complete({ root: S.ROOT, file, text, offset: off, Q: Query.on(db) });
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n'); return; }
+      if (r.rows.length) printTable(r.rows, ['Label', 'Kind', 'Detail', 'From']); else process.stdout.write('nothing offered: ' + r.why + '\n');
+      process.stdout.write('§COMPLETE file=' + file + ' line=' + line + ' col=' + col + ' where=' + JSON.stringify(r.where) + ' rows=' + r.rows.length + '\n');
+    } finally { db.close(); } return;
   }
   if (verb === 'impact') { process.exitCode = await impactVerb(rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))); return; }
   if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }

@@ -655,6 +655,21 @@ function activate(context) {
     provideReferences(document, position) { const t = dictTableAt(document, position); if (!t) return null;
       return codeDict.references(dictState, t.Name).map(x => new vscode.Location(vscode.Uri.file(x.abs), new vscode.Position(x.line - 1, x.column))); }
   }));
+  // JASAD I1: completions from the dictionary (devtools/code-facts/complete.js, the SAME lib as `code-facts complete`): tables / columns in SQL, the shared
+  //   object's fields, § tags, a module's members. Only where the tokenizer says the cursor stands in such a place; nothing in a comment or a plain string.
+  //   codeFacts.assist = off turns it off. completeAt(document, position) -> the lib's result (the witness calls it).
+  const completeAt = (document, position) => { if (!dictState || !dictState.ok) return { rows: [], why: 'no dictionary' };
+    const file = path.relative(dictState.root, document.uri.fsPath).split(path.sep).join('/'); if (file.startsWith('..')) return { rows: [], why: 'not in this folder' };
+    const text = document.getText(), L = text.split('\n'); let off = 0; for (let i = 0; i < position.line; i++) off += L[i].length + 1; off += position.character;
+    return require(path.join(dictState.root, 'devtools', 'code-facts', 'complete.js')).complete({ root: dictState.root, file, text, offset: off, Q: dictState.Query }); };
+  if (vscode.languages.registerCompletionItemProvider) context.subscriptions.push(vscode.languages.registerCompletionItemProvider(JS, {
+    provideCompletionItems(document, position) {
+      const mode = vscode.workspace.getConfiguration ? String(vscode.workspace.getConfiguration('codeFacts').get('assist') || 'on') : 'on'; if (mode === 'off') return [];
+      const r = completeAt(document, position), KIND = { table: 'Struct', column: 'Field', field: 'Property', tag: 'Constant', member: 'Method' };
+      return r.rows.map((x, i) => { const it = vscode.CompletionItem ? new vscode.CompletionItem(x.Label, vscode.CompletionItemKind ? vscode.CompletionItemKind[KIND[x.Kind]] : undefined) : { label: x.Label };
+        it.detail = x.Detail + ' · Code Dictionary'; it.insertText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
+    }
+  }, '.', ' ', '§'));
   // rows that name a file and a line become a pick list (Enter opens the place); anything else is printed in the Code Facts output
   async function dictShow(title, rows, value) {
     if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
@@ -781,7 +796,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    completeAt, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

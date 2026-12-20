@@ -99,6 +99,12 @@
     "configuration": {
       "title": "BIM DevTools",
       "properties": {
+        "codeFacts.assist": {
+          "type": "string",
+          "enum": ["on", "hints-off", "off"],
+          "default": "on",
+          "description": "JASAD letter I: completions from the Code Dictionary (and later the hints). off = none."
+        },
         "bimDevtools.compilerRoot": {
           "type": "string",
           "default": "",
