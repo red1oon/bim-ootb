@@ -494,6 +494,12 @@ function setupStreaming(A) {
         if (!g.length || !g[0][0]) return null;
         var b = g[0][0]; return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
       }, nearest);
+      // §RVT_STANDIN_BOXES (bim-ootb prompts/RVT_LANE.md §RVT-FILM-V3 F6): a box standing in for a shape the source lacks (>= 10 % of the building inside it) is not drawn. Display only.
+      if (window.StandinBox) { try {
+        var _boxH = {}; [A.db, A.libDb].forEach(function (d) { if (!d) return; try { var q = d.exec('SELECT geometry_hash FROM component_geometries WHERE length(faces) <= 144'); if (q.length) q[0].values.forEach(function (v) { _boxH[v[0]] = 1; }); } catch (e) { } });
+        rows = window.StandinBox.filterRows(rows, function (h) { return !!_boxH[h]; }, nearest);
+        var _sl = window.StandinBox.byBuilding && window.StandinBox.byBuilding[nearest]; if (_sl && _sl.standins.length && A._rvtYellowStandins) A._rvtYellowStandins(nearest, _sl.standins);
+      } catch (e) { console.warn('§RVT_STANDIN_BOXES_ERR ' + (e && e.message || e)); } }
       if (!rows.length) {
         console.log(`[S192] §DS_EMPTY bld=${nearest} — no streamable elements`);
         return;
