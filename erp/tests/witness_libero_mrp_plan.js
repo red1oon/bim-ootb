@@ -13,7 +13,7 @@
 //      legacy here today (no silent invention of an accumulation rule); the claim pins the measured behaviour so a change is seen.
 //   R5 the run again with DeleteMRP=Y -> the same 5 requisitions and 6 notes, not doubled; again with DeleteMRP=N -> 11 requisitions: every plan repeated (supply was consumed, IsAvailable
 //      stays N) AND UltraGlue now gets a requisition of 40 at price 0 (its purchase order was consumed by the earlier run). Legacy behaviour, asserted as measured.
-// Breaks (MUST exit 1): LMRP_BREAK=lfl · LMRP_BREAK=off (the bundle not started) · LMRP_BREAK=nodefault (LG27: the parameter default withheld, as legacy's menu run).
+// Breaks (MUST exit 1): LMRP_BREAK=lfl · LMRP_BREAK=off (the bundle not started) · LMRP_BREAK=nodefault (LG28: the parameter default withheld, as legacy's menu run).
 'use strict';
 const fs = require('fs'), path = require('path');
 if (!global.window) global.window = {}; if (!global.crypto || !global.crypto.subtle) global.crypto = require('crypto').webcrypto;
@@ -83,13 +83,13 @@ function FIXTURE(db, TODAY) {   // labelled fixture = the GWR request's fixtureS
   check('R5a DeleteMRP=Y again: the same documents and notes, not doubled', r2.ok && same(q2, q1) && same(n2.map((x) => x.replace(/ \d+ /, ' ')), n1.map((x) => x.replace(/ \d+ /, ' '))), { reqs: q2.length, notes: n2.length });
   const r3 = run(53016, Object.assign({}, P, { DeleteMRP: 'N' })), q3 = reqs(), n3 = notes();
   check('R5b DeleteMRP=N again: every plan repeated + UltraGlue 40 at price 0 (its PO was consumed): 11 requisitions, 11 notes', r3.ok && q3.length === 11 && n3.length === 11 && same(of(q3, 50003), ['50003 40 2027-01-28 0 DR']) && of(q3, 50012).length === 4 && /MR=6, Notice=5/.test(String(r3.summary)), { reqs: q3.length, notes: n3.length, ultraGlue: of(q3, 50003), summary: String(r3.summary).split('<br>')[1] });
-  // LG27 (kernel-is-pristine; THE ISSUE: from the MENU legacy cannot set DeleteMRP - its dictionary has no such parameter - so released supply is never netted, R5b above). The kernel's
+  // LG28 (kernel-is-pristine; THE ISSUE: from the MENU legacy cannot set DeleteMRP - its dictionary has no such parameter - so released supply is never netted, R5b above). The kernel's
   //   dictionary carries the parameter, default Yes; a run with ONLY what the parameter panel sends by default (the dictionary defaults) nets the released purchase order (R4d) again
   //   and returns the first plan, not a doubled one. LMRP_BREAK=nodefault (the default withheld) MUST leave the plan doubled.
   const lg = k.q("SELECT columnname AS c, defaultvalue AS d, ad_reference_id AS r, ismandatory AS m FROM ad_process_para WHERE ad_process_id=53016 AND isactive='Y' AND columnname='DeleteMRP'");
   const dflt = {}; k.q("SELECT columnname AS c, defaultvalue AS d FROM ad_process_para WHERE ad_process_id=53016 AND isactive='Y' AND defaultvalue IS NOT NULL").forEach((x) => { if (BREAK !== 'nodefault') dflt[x.c] = x.d; });
   const r4 = run(53016, Object.assign({}, dflt, { AD_Org_ID: 50001, S_Resource_ID: 50000, M_Warehouse_ID: 50002 })), q4 = reqs();
-  check('LG27 the menu run: DeleteMRP is a dictionary parameter (default Y), and a run on the defaults returns the first plan (released PO netted, nothing doubled)', lg.length === 1 && lg[0].d === 'Y' && Number(lg[0].r) === 20 && r4.ok && same(q4, q1) && of(q4, 50003).length === 0, { para: lg, sent: dflt, reqs: q4.length, first: q1.length });
+  check('LG28 the menu run: DeleteMRP is a dictionary parameter (default Y), and a run on the defaults returns the first plan (released PO netted, nothing doubled)', lg.length === 1 && lg[0].d === 'Y' && Number(lg[0].r) === 20 && r4.ok && same(q4, q1) && of(q4, 50003).length === 0, { para: lg, sent: dflt, reqs: q4.length, first: q1.length });
   const verdict = judged === 0 ? 'INCONCLUSIVE' : (fails ? 'FAIL' : 'PASS');
   _log('§LMRPP-VERDICT ' + verdict + ' judged=' + judged + ' fails=' + fails + ' break=' + (BREAK || 'none'));
   process.exit(verdict === 'PASS' ? 0 : 1);
