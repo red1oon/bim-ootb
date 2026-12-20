@@ -242,7 +242,7 @@
 <script src="../common/lib/sql-wasm.js?v=d2cb6865" onerror="console.warn('§OPLOG LOAD_FAIL sql-wasm.js')"></script>
 <script src="kernel_ops.js?v=59151d2b" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=922b0e32" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=c09da0b2" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -656,7 +656,7 @@ async function author(op, color) {
     audioCue('author');
   } catch (e) { setStat('FAIL ' + (e && e.message || e)); console.warn('§BONSAI author fail ' + e); }
 }
-bClear.onclick = () => { const g = window.Bonsai.group && window.Bonsai.group(); if (g) { while (g.children.length) g.remove(g.children[0]); } window.Bonsai.oplog.clear(); selectedId = null; selectedMesh = null; selectedIds = new Set(); window.Bonsai._selSet = selectedIds; if (typeof bCut !== 'undefined') bCut.disabled = true; if (typeof syncHistory === 'function') syncHistory(); _xrayOn = false; if (typeof paintXray === 'function') paintXray(); if (window.STRWalkerOutliner && window.STRWalkerOutliner.onClear) window.STRWalkerOutliner.onClear(); if (window.BOMTreeOutliner && window.BOMTreeOutliner.onClear) window.BOMTreeOutliner.onClear(); if (typeof _clearAllDiscWalks === 'function') _clearAllDiscWalks(); setStat('cleared'); };
+bClear.onclick = () => { const g = window.Bonsai.group && window.Bonsai.group(); if (g) { while (g.children.length) g.remove(g.children[0]); } window.Bonsai.oplog.clear(); selectedId = null; selectedMesh = null; selectedIds = new Set(); window.Bonsai._selSet = selectedIds; if (typeof bCut !== 'undefined') bCut.disabled = true; if (typeof syncHistory === 'function') syncHistory(); _xrayOn = false; if (typeof _xrayEdgesClear === 'function') _xrayEdgesClear(); if (typeof paintXray === 'function') paintXray(); if (window.STRWalkerOutliner && window.STRWalkerOutliner.onClear) window.STRWalkerOutliner.onClear(); if (window.BOMTreeOutliner && window.BOMTreeOutliner.onClear) window.BOMTreeOutliner.onClear(); if (typeof _clearAllDiscWalks === 'function') _clearAllDiscWalks(); setStat('cleared'); };
 
 // ── X-RAY REVEAL (step D) ───────────────────────────────────────────────────────────────────────
 // Mirror of the Viewer's ghostglass.js glass→glow doctrine (opacity 0.06 glass; emissive glow + depthTest off so
@@ -705,11 +705,50 @@ function _xrayMeasureStackDepth(structureMeshes) {
   }
   return maxHits;
 }
+// §RVT-FILM-V3 F8 (bim-ootb prompts/RVT_LANE.md): X-ray keeps the structure's EDGES. Depth-adaptive glass goes as faint as 0.015 on a deep
+// building, so a close-up showed fixtures floating with no room around them (owner 2026-12-20: "not giving the room context"). One merged
+// LineSegments of the visible glass meshes' feature edges (30 degrees, world space), faint, never written to depth; removed on X-ray off,
+// rebuilt on every X-ray on (a re-fold re-applies X-ray through §XRAY-REFOLD). Its cost is logged (PERF BUDGET: verts + heap).
+let _xrayEdgeObj = null;
+function _xrayEdgesClear() {
+  if (!_xrayEdgeObj) return;
+  if (_xrayEdgeObj.parent) _xrayEdgeObj.parent.remove(_xrayEdgeObj);
+  _xrayEdgeObj.geometry.dispose(); _xrayEdgeObj.material.dispose(); _xrayEdgeObj = null;
+}
+function _xrayEdges(g, meshes) {
+  _xrayEdgesClear();
+  // Only the SHELL: a mesh 1.5 m or longer on its longest side (walls, slabs, roofs, beams, doors: what outlines a room). Small parts (chairs, fittings)
+  // carried most of the cost for no context: the first school take drew 3,679,154 edge vertices of 7,812 meshes, 9.9 s, heap 2.36 GB.
+  const t0 = performance.now(), parts = [], tmp = new THREE.Matrix4(), MIN_SHELL_M = 1.5; let n = 0, used = 0, small = 0;
+  meshes.forEach(mesh => {
+    const geo = mesh.geometry; if (!mesh.visible || !geo || !geo.attributes || !geo.attributes.position) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bs = geo.boundingBox.getSize(new THREE.Vector3()), sc = mesh.getWorldScale ? mesh.getWorldScale(new THREE.Vector3()) : { x: 1, y: 1, z: 1 };
+    if (Math.max(bs.x * Math.abs(sc.x), bs.y * Math.abs(sc.y), bs.z * Math.abs(sc.z)) < MIN_SHELL_M) { small++; return; }
+    let eg = geo.userData && geo.userData._xrayEdges;
+    if (!eg) { const e = new THREE.EdgesGeometry(geo, 30); eg = e.attributes.position.array; e.dispose(); geo.userData = geo.userData || {}; geo.userData._xrayEdges = eg; }
+    if (!eg.length) return;
+    mesh.updateWorldMatrix(true, false); used++;
+    if (mesh.isInstancedMesh) { for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, tmp); parts.push([eg, new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, tmp)]); n += eg.length; } }
+    else { parts.push([eg, mesh.matrixWorld.clone()]); n += eg.length; }
+  });
+  if (!n) { console.log('§MODELLER xray_edges meshes=0 skipped_small=' + small + ' verts=0 VACUOUS — no visible shell mesh with an edge'); return 0; }
+  const pos = new Float32Array(n), v = new THREE.Vector3(); let o = 0;
+  parts.forEach(([eg, M]) => { for (let i = 0; i < eg.length; i += 3) { v.set(eg[i], eg[i + 1], eg[i + 2]).applyMatrix4(M); pos[o++] = v.x; pos[o++] = v.y; pos[o++] = v.z; } });
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const line = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xb8c8d8, transparent: true, opacity: 0.45, depthWrite: false }));
+  line.userData.xrayEdges = true; line.renderOrder = 1; line.matrixAutoUpdate = false; line.frustumCulled = false;
+  let root = g; while (root.parent) root = root.parent; root.add(line); _xrayEdgeObj = line;
+  const mem = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(0) : 'n/a';
+  console.log('§MODELLER xray_edges meshes=' + used + ' skipped_small=' + small + ' verts=' + (n / 3) + ' ms=' + (performance.now() - t0).toFixed(0) + ' heap_mb=' + mem);
+  return n / 3;
+}
 async function xrayReveal(on) {
   const g = window.Bonsai.group && window.Bonsai.group();
   if (!g) return { on: false, glass: 0, glow: 0 };
   if (!on) {
     _xrayOn = false;
+    _xrayEdgesClear();
     await window.Bonsai.oplog.scrubTo(window.Bonsai.oplog.length);   // re-fold the signed log = authoritative restore
     // §DW-DEDUP-RENDER: scrubTo's re-fold rebuilds every individual mesh FRESH from the op-log (default
     // material, not deduped) — without this, a disc-walked fixture's individual fold-copy would come back
@@ -766,9 +805,10 @@ async function xrayReveal(on) {
     mat.depthTest = false; mat.depthWrite = false; mat.needsUpdate = true; mesh.renderOrder = 999;
     glow++;
   });
+  let edgeVerts = 0; try { edgeVerts = _xrayEdges(g, structureMeshes); } catch (e) { console.warn('§MODELLER xray_edges_ERR ' + (e && e.message || e)); }
   _xrayOn = true;
   if (window.A && A.requestRender) A.requestRender();
-  console.log('§MODELLER xray on glass=' + glass + ' glow=' + glow + ' stackDepth=' + stackDepth + ' glassOpacity=' + glassOpacity.toFixed(4));
+  console.log('§MODELLER xray on glass=' + glass + ' glow=' + glow + ' edges_verts=' + edgeVerts + ' stackDepth=' + stackDepth + ' glassOpacity=' + glassOpacity.toFixed(4));
   return { on: true, glass: glass, glow: glow, stackDepth: stackDepth, glassOpacity: glassOpacity };
 }
 window.__xrayReveal = xrayReveal;

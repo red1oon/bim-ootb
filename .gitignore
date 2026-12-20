@@ -112,3 +112,6 @@ devtools/code-facts/code_dictionary.bundle.mjs
 
 # the owner's presenter clips (bim-compiler prompts/FILM_NARRATION.md §PRESENTER-OVERLAY): kept here for film builds, NEVER committed
 assets/presenter/
+
+# .rvt / .nwc readers source: fetched at pinned commits by tools/rvt-readers/fetch.sh (prompts/RVT_LANE.md §RVT-READERS-SOURCE), never committed
+tools/rvt-readers/src/
