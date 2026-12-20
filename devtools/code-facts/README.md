@@ -94,6 +94,10 @@ light model of a building (one tile per element class of the Duplex sample, read
 when a touched table concerns it: orange = writes, blue = reads, with the effect (`moves`, `shapes`, `identifies`, `relates`, `schedules` …). What a table means is the hand-kept
 `light_model.json` (presentation, like `questions.json`); a table with no line there, a shared-object field, a § line and a module call are listed under "Not on the picture", never dropped.
 It follows the cursor, a click on a row or step opens its line, and nothing is run: it shows what the code WOULD touch. 
+**Only the classes the SQL names (slice S3).** When a statement tests the class itself (`ifc_class = 'IfcDoor'`, `ifc_class IN ('IfcWall', 'IfcSlab')`), only those tiles light, marked
+"named in the SQL". The rule reads the text only and errs to the wide side: a `NOT`, a `CASE`, a `UNION`, an outer join, a class being `SET`, an `OR` with another test, or a part built
+at run time keeps the whole building lit. A named class the sample does not hold (the Duplex has no column) is said in the tile's hint, or under "Not on the picture" when none is held.
+
 **The ERP picture (slice S2).** Below the building: the documents of the trade cycle, in order (requisition → order → shipment / receipt → invoice → matching → payment → inventory →
 posting → costing), and groups beside it (master data, accounting setup, request, the dictionary, who may, the op log). An ERP table lights the document its WINDOW belongs to, with
 the window's name on the tile. Table → window is the dictionary's own (`scripts/gen_erp_model.js` reads `erp/ad_seed.db` into `erp_model.gen.json`: the Zoom window of `AD_Table`, and

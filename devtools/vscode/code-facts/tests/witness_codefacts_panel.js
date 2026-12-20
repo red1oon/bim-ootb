@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 //
-// # ⚠ DO NOT REMOVE — WITNESS W-CODEFACTS-PANEL (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slices S1 + S2; bim-ootb #4188, #4191).
+// # ⚠ DO NOT REMOVE — WITNESS W-CODEFACTS-PANEL (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slices S1 to S3; bim-ootb #4188, #4191, #4193).
 // Read the log after every run: exit code is not evidence. Verdict line: §CODEFACTS_PANEL … verdict=PASS|FAIL|INCONCLUSIVE.
 // ISSUE THIS PROVES OR DISPROVES: "the picture says something the rows do not". A developer who reads a function on the touch panel must see exactly the rows
 //   `code-facts q @touches` gives; a shape may light ONLY because of one of those rows; a row that cannot be drawn must be listed, never dropped; a function that
 //   touches nothing must say so instead of looking broken; and the panel must follow the cursor to the function it is really in.
 //   S2: an ERP table lights a document of the trade cycle ONLY through a window the dictionary (erp/ad_seed.db, read here by hand SQL) gives that table; a table of another module is listed, not drawn.
+//   S3: a light narrowed to the classes the SQL names shows ONLY classes that stand in that statement's text; a statement the text does not prove narrow lights every shape.
 // PROVES: devtools/vscode/code-facts/lib/touch_panel.js, devtools/vscode/code-facts/extension.js G12, scripts/gen_light_model.js, scripts/gen_erp_model.js, devtools/code-facts/light_model.json
 // POPULATION: a sample of named functions of the three apps taken from the dictionary generated in this run (every 150th function that has a touch row, and a set that has none).
 // Independent sides: the terminal (`code-facts q @touches … --json`, a spawned process); hand SQL on the generated file; the Duplex sample DB read by hand SQL;
@@ -47,6 +48,8 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
   const pool = hand("SELECT t.File, t.FunctionName, t.FunctionLine, f.EndLine FROM (SELECT DISTINCT File, FunctionName, FunctionLine FROM CF_Touch WHERE FunctionName <> '(top level)') t JOIN CF_Module m ON m.Name = t.File JOIN CF_Function f ON f.CF_Module_ID = m.CF_Module_ID AND f.Name = t.FunctionName AND f.Line = t.FunctionLine WHERE f.EndLine > f.Line AND (SELECT COUNT(*) FROM CF_Function g WHERE g.CF_Module_ID = f.CF_Module_ID AND g.Name = f.Name) = 1 ORDER BY t.File, t.FunctionLine");
   const erpFn = new Set(hand("SELECT DISTINCT a.File || '|' || a.FunctionName k FROM CF_TableAccess a JOIN CF_Table t ON t.Name = a.TableName WHERE t.Source = 'db:ad_seed.db'").map(x => x.k));
   const cand = pool.filter((x, i) => i % 150 === 0), inCand = new Set(cand.map(c => c.File + '|' + c.FunctionLine));
+  const clsFn = new Set(hand("SELECT DISTINCT File || '|' || FunctionName k FROM CF_TableAccess WHERE SqlText LIKE '%''Ifc%'").map(x => x.k));
+  pool.filter(x => clsFn.has(x.File + '|' + x.FunctionName)).filter((x, i) => i % 10 === 0).forEach(x => { if (!inCand.has(x.File + '|' + x.FunctionLine)) { cand.push(x); inCand.add(x.File + '|' + x.FunctionLine); } });
   pool.filter(x => erpFn.has(x.File + '|' + x.FunctionName)).filter((x, i) => i % 25 === 0).forEach(x => { if (!inCand.has(x.File + '|' + x.FunctionLine)) cand.push(x); });
   const rows = [];
   for (const c of cand) {
@@ -56,13 +59,15 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
     const okFn = !!o.ok && o.fn.Name === c.FunctionName && o.fn.Line === c.FunctionLine;
     const rowsSame = okFn && !!term && JSON.stringify(o.rows) === JSON.stringify(term);
     const key = r => r.Line + '|' + r.Name + '|' + r.Mode, have = new Set((o.rows || []).map(key));
-    const litBacked = (o.lit || []).every(l => l.because.length > 0 && l.because.every(b => have.has(key(b))) && (erpShape.has(l.shape) || /^(doc|beside):/.test(l.shape) ? erpLitOk(l) : (classes.has(l.shape) || /^chip:/.test(l.shape)) && model.effects[l.effect] != null));
+    // S3 on the panel's own object: a light marked `named` shows a class that stands, between quotes, in a statement of one of its rows (plain read of the dictionary's SqlText)
+    const namedOk = (o.lit || []).filter(l => l.named).every(l => l.because.every(b => hand('SELECT SqlText FROM CF_TableAccess WHERE File = ? AND Line = ? AND TableName = ?', [c.File, b.Line, b.Name]).some(a => a.SqlText.includes("'" + l.shape + "'"))));
+    const litBacked = namedOk && (o.lit || []).every(l => l.because.length > 0 && l.because.every(b => have.has(key(b))) && (erpShape.has(l.shape) || /^(doc|beside):/.test(l.shape) ? erpLitOk(l) : (classes.has(l.shape) || /^chip:/.test(l.shape)) && model.effects[l.effect] != null));
     const drawn = new Set(); (o.lit || []).forEach(l => l.because.forEach(b => drawn.add(key(b)))); const off = new Set((o.notOnPicture || []).map(n => key(n.row)));
     const nothingDropped = (o.rows || []).every(r => drawn.has(key(r)) || off.has(key(r))) && [...drawn].every(k => !off.has(k));
     // T9 what the page DRAWS for this object (the page's own render function, run here: no browser): the tiles lit = the shapes of `lit`, the rows = the rows
     const R = TP.render(o, model), count = (t, re) => (t.match(re) || []).length, litShapes = new Set((o.lit || []).map(l => l.shape));
     const drawnOk = count(R.shapes + R.chips + R.docs + R.echips, /class="shape lit /g) === litShapes.size && count(R.shapes, /class="shape/g) === model.classes.length && count(R.docs, /class="shape/g) === E.documents.length && count(R.rows, /<tr class="row" data-i=/g) === (o.rows || []).length && count(R.off, /<tr class="row off"/g) === (o.notOnPicture || []).length && count(R.steps, /class="step row"/g) === (o.steps || []).length;
-    rows.push({ file: c.File, fn: c.FunctionName, app: c.File.split('/')[0], drawnOk, n: (o.rows || []).length, lit: (o.lit || []).length, erpLit: (o.lit || []).filter(l => erpShape.has(l.shape)).length, docLit: (o.lit || []).filter(l => /^doc:/.test(l.shape)).length, off: (o.notOnPicture || []).length, okFn, rowsSame, litBacked, nothingDropped, steps: (o.steps || []).length });
+    rows.push({ file: c.File, fn: c.FunctionName, app: c.File.split('/')[0], drawnOk, n: (o.rows || []).length, lit: (o.lit || []).length, erpLit: (o.lit || []).filter(l => erpShape.has(l.shape)).length, docLit: (o.lit || []).filter(l => /^doc:/.test(l.shape)).length, namedLit: (o.lit || []).filter(l => l.named).length, off: (o.notOnPicture || []).length, okFn, rowsSame, litBacked, nothingDropped, steps: (o.steps || []).length });
   }
   for (const r of rows.filter(x => !x.okFn || !x.rowsSame || !x.litBacked || !x.nothingDropped).slice(0, 6)) say('  off: ' + JSON.stringify(r));
   const Row = { type: 'object', required: ['file', 'fn', 'n', 'okFn', 'rowsSame', 'litBacked', 'nothingDropped'], properties: { file: { type: 'string', pattern: '^(viewer|modeller|erp)/' }, fn: { type: 'string', minLength: 1 }, n: { type: 'integer', minimum: 1 } } };
@@ -73,7 +78,7 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
     .invariant('T2 every lit shape names rows of that function, a shape of the model and a declared effect; an ERP document lights only through a window the dictionary gives the table', rs => rs.every(r => r.litBacked))
     .invariant('T3 every row is drawn or listed "not on the picture", never both, never neither', rs => rs.every(r => r.nothingDropped))
     .invariant('T9 the page draws it so: as many lit tiles as lit shapes, every class tile present, as many rows, off-rows and steps as the object holds', rs => rs.every(r => r.drawnOk))
-    .invariant('the sample holds all three apps and at least one function that lights a shape', rs => ['viewer', 'modeller', 'erp'].every(a => rs.some(r => r.app === a)) && rs.some(r => r.lit > r.erpLit) && rs.some(r => r.docLit > 0))
+    .invariant('the sample holds all three apps and at least one function that lights a shape', rs => ['viewer', 'modeller', 'erp'].every(a => rs.some(r => r.app === a)) && rs.some(r => r.lit > r.erpLit) && rs.some(r => r.docLit > 0) && rs.some(r => r.namedLit > 0))
     .redControl(rs => { rs[0].rowsSame = false; return rs; }).run(say);
 
   // T4 the shapes = the classes of the sample DB (hand SQL), and the committed file is what the DB gives
@@ -110,6 +115,22 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
     t11txt = `light_model.json "erp": ${E.documents.length} documents and ${E.beside.length} groups name ${named.length} windows, ${badWin(named).length} not an active window of the dictionary, ${twice.length} named twice, ${badPlaced.length} hand-placed tables wrong${badPlaced.length ? ' (' + badPlaced.join(', ') + ')' : ''} · coverage: ${erpMapped.length} of ${erpAll.length} ERP tables the code touches (${sites(erpMapped)} of ${sites(erpAll)} touching places); ${other.length} are another module's (${sites(other)} places), ${none.length} stand on no window (${sites(none)} places): each listed "not on the picture" · red: a planted window the dictionary does not hold is caught=${redWin}; a document lit through a window that is not the table's is refused=${redErp}`; }
   say(`  ${t11 === null ? 'INCONCLUSIVE' : t11 ? 'PASS' : 'FAIL'} T11 ${t11txt}`);
 
+  // T12 the class refinement, over EVERY table-access row of the dictionary whose statement holds a class literal on a table of the building picture.
+  //     The judge is a plain read of the text, written apart from the rule: narrowed → the named classes are exactly the quoted Ifc words of the statement; not narrowed → nothing is claimed.
+  const litRows = hand("SELECT File, Line, TableName, Mode, SqlText FROM CF_TableAccess WHERE SqlText LIKE '%''Ifc%'").filter(a => { const e = model.tables[a.TableName]; return e && (e.on === 'elements' || Array.isArray(e.on)); });
+  const quoted = t => [...new Set((t.match(/'Ifc[A-Za-z0-9]+'/g) || []).map(x => x.slice(1, -1)))].sort().join(',');
+  let nNarrow = 0, nWhole = 0, badNarrow = []; const whyWhole = {};
+  for (const a of litRows) { const c = TP.classesNamed(a.SqlText);
+    if (c.narrow) { nNarrow++; if (c.classes.join(',') !== quoted(a.SqlText) || / NOT | CASE | UNION |ifc_class\s*(!=|<>)/i.test(' ' + a.SqlText.replace(/IS\s+NOT\s+NULL/gi, '') + ' ')) badNarrow.push(a.File + ':' + a.Line); }
+    else { nWhole++; whyWhole[c.why] = (whyWhole[c.why] || 0) + 1; } }
+  const P = [["SELECT 1 FROM elements_meta WHERE ifc_class='IfcDoor'", 'IfcDoor'], ["SELECT 1 FROM elements_meta m WHERE m.ifc_class IN ('IfcWall', 'IfcSlab') AND x=1", 'IfcSlab,IfcWall'], ["WHERE (ifc_class='IfcDoor' OR ifc_class = 'IfcWindow') AND s=?", 'IfcDoor,IfcWindow'], ["WHERE ifc_class='IfcDoor' AND storey=${}", 'IfcDoor'],
+    ["WHERE ifc_class NOT IN ('IfcSpace')", null], ["WHERE ifc_class != 'IfcSpace'", null], ["WHERE guid NOT IN (SELECT guid FROM elements_meta WHERE ifc_class='IfcSpace')", null], ["SELECT SUM(CASE WHEN ifc_class='IfcDoor' THEN 1 END) FROM elements_meta", null], ["SELECT 1 WHERE ifc_class='IfcDoor' UNION SELECT 2", null],
+    ["WHERE ifc_class='IfcDoor' OR storey=?", null], ["FROM a LEFT JOIN elements_meta m ON m.guid=a.guid AND m.ifc_class='IfcDoor'", null], ["UPDATE elements_meta SET ifc_class='IfcDoor' WHERE guid=?", null], ["WHERE ifc_class='IfcDoor' ${}", null], ["WHERE type='IfcSpace'", null]];
+  const plantedOk = P.filter(([q, want]) => { const c = TP.classesNamed(q); return want === null ? !c.narrow : c.narrow && c.classes.join(',') === want; }).length;
+  const redNot = !TP.classesNamed(P[4][0]).narrow && !TP.classesNamed(P[6][0]).narrow && quoted(P[4][0]) === 'IfcSpace';   // a rule that only collected the quoted words would have narrowed these two to IfcSpace
+  const t12 = !litRows.length ? null : badNarrow.length === 0 && plantedOk === P.length && redNot && nNarrow > 0;
+  say(`  ${t12 === null ? 'INCONCLUSIVE' : t12 ? 'PASS' : 'FAIL'} T12 the class refinement: ${litRows.length} statements name a class on a table of the building picture; ${nNarrow} are narrowed to the classes named (${badNarrow.length} of them wrongly${badNarrow.length ? ': ' + badNarrow.slice(0, 5).join(', ') : ''}), ${nWhole} keep the whole building (${Object.entries(whyWhole).sort((x, y) => y[1] - x[1]).map(([k, n]) => k + ' ' + n).join(' · ')}) · planted statements exact ${plantedOk}/${P.length} · red: a NOT IN and a NOT IN (sub-select) are not narrowed=${redNot}`);
+
   // T6 a function that touches nothing: said, nothing lit, its steps offered
   const quiet = hand("SELECT m.Name File, f.Name fn, f.Line, f.EndLine FROM CF_Function f JOIN CF_Module m ON m.CF_Module_ID = f.CF_Module_ID WHERE f.EndLine > f.Line + 3 AND NOT EXISTS (SELECT 1 FROM CF_Touch t WHERE t.File = m.Name AND t.FunctionName = f.Name) AND EXISTS (SELECT 1 FROM CF_Step s WHERE s.File = m.Name AND s.FunctionName = f.Name AND s.FunctionLine = f.Line) AND (SELECT COUNT(*) FROM CF_Function g WHERE g.CF_Module_ID = f.CF_Module_ID AND g.Line <= f.Line AND g.EndLine >= f.Line) = 1 ORDER BY m.Name, f.Line").filter((x, i) => i % 400 === 0).slice(0, 25);
   let quietOk = 0; for (const q of quiet) { const o = await api.touchAt(q.File, q.Line); if (o.ok && o.fn.Name === q.fn && o.empty && o.rows.length === 0 && o.lit.length === 0 && /touches no table/.test(o.message) && o.steps.length > 0) quietOk++; }
@@ -140,9 +161,9 @@ const lines = [], say = l => { lines.push(l); console.log(l); }, sleep = ms => n
   say(`  ${t8 ? 'PASS' : 'FAIL'} T8 the page names no http(s) URL, forbids every source but its own nonce, may load no file, holds the ${model.classes.length} shapes and the ${E.documents.length} documents; its script parses and carries the very render function T9 ran (${parses && sameRender}); the command is registered and listed`);
 
   context.subscriptions.forEach(d => { try { d.dispose(); } catch (e) { /* stub */ } }); restore && restore(); db.close(); if (seed) seed.close();
-  const red = (w.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0) + (redEntry ? 1 : 0) + (t7 ? 1 : 0) + (redWin ? 1 : 0) + (redErp ? 1 : 0);
-  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && (redErp || !seed) && t4 !== false && t10 !== false && t11 !== false && t5 && t6 && t7 && t8) ? (t4 === null || t10 === null || t11 === null ? 'INCONCLUSIVE' : 'PASS') : 'FAIL';
-  say(`§CODEFACTS_PANEL functions=${rows.length} rows_same=${rows.filter(r => r.rowsSame).length}/${rows.length} lit=${rows.reduce((n, r) => n + r.lit, 0)} lit_backed=${rows.filter(r => r.litBacked).length}/${rows.length} drawn_same=${rows.filter(r => r.drawnOk).length}/${rows.length} not_on_picture=${rows.reduce((n, r) => n + r.off, 0)} mapped=${mapped.length}/${own.length} shapes=${model.classes.length} erp_lit=${rows.reduce((n, r) => n + r.erpLit, 0)} erp_mapped=${erpMapped.length}/${erpAll.length} docs=${E.documents.length} empty_said=${quietOk}/${quiet.length} follows_cursor=${t7 ? 'Y' : 'N'} red=${red}/5 verdict=${verdict}`);
+  const red = (w.lines.some(l => /PASS redControl-detected/.test(l)) ? 1 : 0) + (redEntry ? 1 : 0) + (t7 ? 1 : 0) + (redWin ? 1 : 0) + (redErp ? 1 : 0) + (redNot ? 1 : 0);
+  const verdict = !rows.length ? 'INCONCLUSIVE' : (w.fail === 0 && (redErp || !seed) && t4 !== false && t10 !== false && t11 !== false && t12 !== false && t5 && t6 && t7 && t8) ? (t4 === null || t10 === null || t11 === null || t12 === null ? 'INCONCLUSIVE' : 'PASS') : 'FAIL';
+  say(`§CODEFACTS_PANEL functions=${rows.length} rows_same=${rows.filter(r => r.rowsSame).length}/${rows.length} lit=${rows.reduce((n, r) => n + r.lit, 0)} lit_backed=${rows.filter(r => r.litBacked).length}/${rows.length} drawn_same=${rows.filter(r => r.drawnOk).length}/${rows.length} not_on_picture=${rows.reduce((n, r) => n + r.off, 0)} mapped=${mapped.length}/${own.length} shapes=${model.classes.length} erp_lit=${rows.reduce((n, r) => n + r.erpLit, 0)} erp_mapped=${erpMapped.length}/${erpAll.length} docs=${E.documents.length} class_named=${nNarrow}/${litRows.length} named_lit=${rows.reduce((n, r) => n + r.namedLit, 0)} empty_said=${quietOk}/${quiet.length} follows_cursor=${t7 ? 'Y' : 'N'} red=${red}/6 verdict=${verdict}`);
   const li = process.argv.indexOf('--log'); if (li > 0) fs.writeFileSync(process.argv[li + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

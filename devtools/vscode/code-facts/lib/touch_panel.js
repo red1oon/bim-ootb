@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slices S1 + S2 (decisions P-1 to P-7). Witness: tests/witness_codefacts_panel.js (W-CODEFACTS-PANEL).
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slices S1 to S3 (decisions P-1 to P-7). Witness: tests/witness_codefacts_panel.js (W-CODEFACTS-PANEL).
 // ISSUE: the dictionary answers in rows; a developer new to the code cannot SEE what a function concerns.
 // WHAT:  for the function that holds a line: its `@touches` rows (the SAME saved question the terminal asks), its outline, and which shapes of a light model those rows light
 //        (one element of each class of the Duplex sample; what a table means is devtools/code-facts/light_model.json). It shows what the code WOULD touch: nothing is run.
@@ -33,6 +33,28 @@ function placeErp(E, table) {
 }
 const label = r => (r.What === 'tag' ? 'P ' + r.Name : r.What === 'module' ? r.Mode + ' ' + r.Name : r.Mode + ' ' + r.What + ' ' + r.Name);
 /**
+ * S3: the element classes one SQL statement names, when its text proves the statement concerns ONLY those. By the text alone, so it errs to the wide side:
+ * every class literal must stand in a positive `ifc_class = 'X'` / `ifc_class IN ('X', …)`; a CASE, a UNION / EXCEPT / INTERSECT, any NOT, an outer join,
+ * a class being SET, or an OR that joins anything but two such class tests means "not narrowed" (every shape lights, as before).
+ * @returns {{narrow:boolean, classes:string[], why:string}}
+ */
+function classesNamed(sql) {
+  const text = String(sql || ''), lits = text.match(/'Ifc[A-Za-z0-9]+'/g) || [];
+  if (!lits.length) return { narrow: false, classes: [], why: 'no class named' };
+  if (/\bCASE\b/i.test(text)) return { narrow: false, classes: [], why: 'a CASE' };
+  if (/\bUNION\b/i.test(text)) return { narrow: false, classes: [], why: 'a UNION' };
+  if (/\b(EXCEPT|INTERSECT)\b/i.test(text)) return { narrow: false, classes: [], why: 'an EXCEPT or INTERSECT' };
+  if (/ifc_class\s*(!=|<>)/i.test(text) || /\bNOT\b/i.test(text.replace(/\bIS\s+NOT\s+NULL\b/gi, ''))) return { narrow: false, classes: [], why: 'a negative test' };
+  if (/\b(LEFT|RIGHT|FULL|OUTER)\b\s+(OUTER\s+)?JOIN\b/i.test(text)) return { narrow: false, classes: [], why: 'an outer join' };
+  if (/\$\{\}/.test(text.replace(/(=|<|>|,|\(|\bLIMIT|\bOFFSET|\bLIKE)\s*'?\$\{\}/gi, '$1 0'))) return { narrow: false, classes: [], why: 'a part of the statement is built at run time' };
+  const set = /\bSET\b([\s\S]*?)(\bWHERE\b|$)/i.exec(text); if (set && /'Ifc[A-Za-z0-9]+'/.test(set[1])) return { narrow: false, classes: [], why: 'the class is being set, not tested' };
+  const TEST = /(?:\b\w+\.)?\bifc_class\s*(?:=\s*'Ifc[A-Za-z0-9]+'|IN\s*\(\s*'Ifc[A-Za-z0-9]+'(?:\s*,\s*'Ifc[A-Za-z0-9]+')*\s*\))/gi;
+  const found = []; const rest = text.replace(TEST, m => { (m.match(/'Ifc[A-Za-z0-9]+'/g) || []).forEach(c => found.push(c.slice(1, -1))); return ' \u00a7 '; });
+  if (/'Ifc[A-Za-z0-9]+'/.test(rest)) return { narrow: false, classes: [], why: 'a class named outside a plain class test' };
+  if (/\bOR\b/i.test(rest.replace(/\u00a7\s*\)*\s*\bOR\b\s*\(*\s*(?=\u00a7)/gi, ''))) return { narrow: false, classes: [], why: 'an OR with another test' };
+  return { narrow: true, classes: [...new Set(found)].sort(), why: '' };
+}
+/**
  * Everything the panel shows for one place in the code.
  * @returns {{ok:boolean, why?:string, file:string, line:number, fn?:object, rows?:object[], steps?:object[], lit?:object[], notOnPicture?:object[], empty?:boolean, message?:string}}
  */
@@ -52,8 +74,14 @@ function build(st, model, file, line) {
       continue;
     }
     if (!e) { notOnPicture.push({ row: r, why: 'no line for this table in devtools/code-facts/light_model.json' }); continue; }
-    const shapes = e.on === 'elements' ? model.classes.map(c => c.ifc_class) : Array.isArray(e.on) ? e.on : ['chip:' + e.on];
-    for (const s of shapes) { const k = s + '|' + e.effect + '|' + mode; if (!seen.has(k)) { seen.set(k, { shape: s, effect: e.effect, mode, because: [] }); lit.push(seen.get(k)); } seen.get(k).because.push({ Line: r.Line, Name: r.Name, Mode: r.Mode }); }
+    let shapes = e.on === 'elements' ? model.classes.map(c => c.ifc_class) : Array.isArray(e.on) ? e.on : ['chip:' + e.on], named = false, absent = [];
+    if (e.on === 'elements' || Array.isArray(e.on)) {   // S3: the statement(s) of this row name their classes
+      const sqls = new st.Query('CF_TableAccess', 'File=? AND Line=? AND TableName=?').setParameters(file, r.Line, r.Name).setSelectColumns('SqlText', 'Mode').list().filter(a => (a.Mode === 'R') === (r.Mode === 'R')).map(a => classesNamed(a.SqlText));
+      if (sqls.length && sqls.every(c => c.narrow)) { const want = new Set([].concat(...sqls.map(c => c.classes))); named = true; absent = [...want].filter(c => !shapes.includes(c)).sort(); shapes = shapes.filter(c => want.has(c));
+        if (!shapes.length) { notOnPicture.push({ row: r, why: 'its SQL names only classes the sample building does not hold (' + absent.join(', ') + ')' }); continue; } }
+    }
+    for (const s of shapes) { const k = s + '|' + e.effect + '|' + mode + '|' + named; if (!seen.has(k)) { seen.set(k, { shape: s, effect: e.effect, mode, named, absent: [], because: [] }); lit.push(seen.get(k)); }
+      const l = seen.get(k); l.because.push({ Line: r.Line, Name: r.Name, Mode: r.Mode }); absent.forEach(c => { if (!l.absent.includes(c)) l.absent.push(c); }); }
   }
   const empty = rows.length === 0;
   return { ok: true, file, line, fn, rows, steps, lit, notOnPicture, empty,
@@ -69,9 +97,9 @@ function render(o, M) {
   var rows = o.rows || [], lit = o.lit || [];
   var tile = function (id, title, sub) {
     var mine = lit.filter(function (l) { return l.shape === id; }), modes = mine.map(function (l) { return l.mode; }).filter(function (m, i, a) { return a.indexOf(m) === i; });
-    var tip = mine.map(function (l) { return l.mode + ' ' + l.effect + (M.effects[l.effect] ? ' (' + M.effects[l.effect] + ')' : '') + ' because of ' + l.because.map(function (b) { return b.Name + ' line ' + b.Line; }).join(', '); }).join('\n');
+    var tip = mine.map(function (l) { return l.mode + ' ' + l.effect + (M.effects[l.effect] ? ' (' + M.effects[l.effect] + ')' : '') + ' because of ' + l.because.map(function (b) { return b.Name + ' line ' + b.Line; }).join(', ') + (l.named ? ' · the SQL names this class' + (l.absent && l.absent.length ? ' (and ' + l.absent.join(', ') + ', not in the sample)' : '') : ''); }).join('\n');
     return '<div class="shape' + (mine.length ? ' lit ' + modes.join(' ') : '') + '" data-shape="' + esc(id) + '" title="' + esc(tip) + '"><b>' + esc(title) + '</b><span class="muted">' + esc(sub) + '</span><div class="eff">' +
-      mine.map(function (l) { return esc(l.mode + ': ' + l.effect); }).join('<br>') + '</div></div>';
+      mine.map(function (l) { return esc(l.mode + ': ' + l.effect + (l.named ? ' (named in the SQL)' : '')); }).join('<br>') + '</div></div>';
   };
   var chips = lit.filter(function (l) { return l.shape.indexOf('chip:') === 0; }).map(function (l) { return l.shape; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
   return {
@@ -130,4 +158,4 @@ h3{margin:10px 0 4px;font-size:12px} .muted{opacity:.7} table{border-collapse:co
 ${pageScript(model)}
 </script></body></html>`;
 }
-module.exports = { load, build, render, pageScript, html, label, placeErp };
+module.exports = { load, build, render, pageScript, html, label, placeErp, classesNamed };
