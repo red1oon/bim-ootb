@@ -205,11 +205,22 @@ jobs:
         run: mkdir -p "$HOME/bim-compiler" && cd "$HOME/bim-compiler" && npm init -y >/dev/null && npm i puppeteer@22.15.0 >/dev/null 2>&1 && ls node_modules/puppeteer/package.json
       - name: Live JSON editing reaches pricing and the 4D template (W-JSON-4D5D-LIVE)
         run: |
-          set -u; mkdir -p logs; rc=0
-          node viewer/tests/witness_json_4d5d_live.js < /dev/null > logs/ci_json_live.log 2>&1 || rc=$?
-          grep -aE '§PASS|§FAIL|§LIVE_GL|§LIVE_WAIT|§W-JSON' logs/ci_json_live.log || tail -30 logs/ci_json_live.log
-          v=$(grep -aE '^§W-JSON-4D5D-LIVE ' logs/ci_json_live.log | tail -1 || true)
-          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q ' PASS '; then exit 1; fi
+          # One run of the witness; its verdict line must say PASS (exit 0 alone is not a pass).
+          # On a FAIL the WHOLE log is printed: the witness's own diagnosis of a timed-out wait (the page errors, the failed
+          # requests, the page's last console lines) is indented text that a grep for the § lines alone threw away.
+          # The 'ready' wait has timed out on this runner on changes that touch no viewer file and passed on a re-run
+          # (2026-12-20, three times). So a FAIL is tried ONCE more, and said aloud: a pass on the second try is a
+          # warning on the run, with the first try's full log above it, never a silent green.
+          set -u; mkdir -p logs
+          try() { rc=0; node viewer/tests/witness_json_4d5d_live.js < /dev/null > "logs/ci_json_live.$1.log" 2>&1 || rc=$?
+            v=$(grep -aE '^§W-JSON-4D5D-LIVE ' "logs/ci_json_live.$1.log" | tail -1 || true)
+            if [ "$rc" -eq 0 ] && printf '%s' "$v" | grep -q ' PASS '; then
+              grep -aE '§PASS|§FAIL|§LIVE_GL|§LIVE_WAIT|§W-JSON' "logs/ci_json_live.$1.log"; return 0; fi
+            echo "---- try $1 FAILED (rc=$rc): the whole log ----"; cat "logs/ci_json_live.$1.log"; return 1; }
+          if try 1; then exit 0; fi
+          echo "§LIVE_RETRY first_try=FAIL trying_once_more"
+          if try 2; then echo "::warning title=W-JSON-4D5D-LIVE passed only on the second try::The first try's full log is in this step, above the line §LIVE_RETRY."; echo "§LIVE_RETRY second_try=PASS verdict=FLAKY"; exit 0; fi
+          echo "§LIVE_RETRY second_try=FAIL verdict=FAIL"; exit 1
 
   e2e-tests:
     # pinned: ubuntu-latest is rolling to 26.04, where `playwright install chromium` fails
