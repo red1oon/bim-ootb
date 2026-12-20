@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -35,11 +35,12 @@ const EXTRA = [
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['dict', 'build the Code Dictionary: the three apps as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract)', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your uncommitted change should run, a list: it runs nothing). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
+  ['new', 'start something new from a row: new writer --file <f> --table <t> --function <fn> (a skeleton + its owner line in <app>/questions.json) · new field --file <f> --name <n> --holds <what> (A.<n> = null in the file\'s setup function; refused when the object holds it) · new witness --for <file> (the New-witness stub + its PROVES: line) · new question --name <n> --query \'new Query(…)…\' (your own queries.json). A dry run unless --write; never overwrites; prints the witness to run', 'code-facts new writer --file viewer/x.js --table tasks --function saveTask'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['impact', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'dict']], ['Ship safely', ['impact', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -145,6 +146,15 @@ if (require.main === module) (async () => {
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
   }
   if (verb === 'q') { const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1])); process.exitCode = /^@/.test(a[0] || '') ? await savedQuery(a[0].slice(1), a.slice(1)) : await askQuery(a[0]); return; }
+  if (verb === 'new') {   // JASAD E1: devtools/code-facts/new.js (ONE lib with the add-on's Code Facts: New …)
+    const NW = require(path.join(__dirname, 'new.js')), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+    const r = NW.make({ root: S.ROOT, compiler: S.COMPILER, kind: rest[0], write: argv.includes('--write'), file: opt('--file'), table: opt('--table'), function: opt('--function'), name: opt('--name'), holds: opt('--holds'), for: opt('--for'), query: opt('--query'), what: opt('--what') });
+    if (r.refused) process.stderr.write('code-facts new: ' + r.refused + '\n');
+    for (const e of r.edits) process.stdout.write((r.write ? 'wrote ' : 'would write ') + e.file + ':\n' + (e.show || '') + '\n');
+    if (r.printed) process.stdout.write(r.printed + '\n');
+    if (r.witness && !r.refused) process.stdout.write('then run: ' + r.witness + (r.write ? '' : '   (this was a dry run: add --write)') + '\n');
+    process.stdout.write(r.line + '\n'); process.exitCode = r.refused ? 1 : 0; return;
+  }
   if (verb === 'impact') { process.exitCode = await impactVerb(rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))); return; }
   if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
   if (verb === 'contract') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }

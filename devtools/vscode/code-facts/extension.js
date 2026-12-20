@@ -739,6 +739,26 @@ function activate(context) {
     return { ok: true, fn, rows: r.rows, quiet: r.quiet };
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.impactHere', impactHere));
+  // JASAD E1: Code Facts: New … (the terminal's `code-facts new`, the SAME lib devtools/code-facts/new.js). newThing(kind?, cols?, write?) -> the lib's result.
+  //   With no kind it asks: a pick list of the kinds, one box per column (the open file pre-filled), then "Write it" or "Dry run".
+  async function newThing(kind, cols, write) {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) return { refused: 'no bim-ootb folder' };
+    const NW = require(path.join(sourceRoot, 'devtools', 'code-facts', 'new.js')), ed = vscode.window.activeTextEditor;
+    const here = ed && ed.document && ed.document.uri && ed.document.uri.fsPath ? path.relative(sourceRoot, ed.document.uri.fsPath).split(path.sep).join('/') : '';
+    const ASK = { writer: ['file', 'table', 'function'], field: ['file', 'name', 'holds'], witness: ['for'], question: ['name', 'query', 'what'] };
+    if (!kind) { const p = await vscode.window.showQuickPick(NW.KINDS.map(k => ({ label: k, description: ASK[k].map(c => '--' + c).join(' ') })), { title: 'Code Facts: New …', placeHolder: 'what to start' }); if (!p) return { refused: 'cancelled' }; kind = p.label; }
+    cols = Object.assign({}, cols || {});
+    for (const c of ASK[kind] || []) if (cols[c] == null) { const v = await vscode.window.showInputBox({ title: 'Code Facts: new ' + kind, prompt: '--' + c, value: (c === 'file' || c === 'for') ? here : '' }); if (v == null) return { refused: 'cancelled' }; cols[c] = v; }
+    if (write == null) { const p = await vscode.window.showQuickPick([{ label: 'Write it', w: true }, { label: 'Dry run (show what it would write)', w: false }], { title: 'Code Facts: new ' + kind }); if (!p) return { refused: 'cancelled' }; write = p.w; }
+    const r = NW.make(Object.assign({ root: sourceRoot, kind, write: !!write }, cols));
+    if (r.refused) vscode.window.showWarningMessage('Code Facts: new ' + kind + ': ' + r.refused);
+    r.edits.forEach(e => out.appendLine((r.write ? 'wrote ' : 'would write ') + e.file + ':\n' + (e.show || '')));
+    if (r.printed) out.appendLine(r.printed);
+    if (r.witness && !r.refused) out.appendLine('then run: ' + r.witness);
+    out.appendLine(r.line); out.show(true);
+    return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.newThing', newThing));
   // ── PART G, G12 S1 (W-CODEFACTS-PANEL): the touch panel. For the function the cursor is in: its @touches rows, its outline, and which shapes of a light model those rows light.
   //    Table-first; it shows what the code WOULD touch (nothing is run). lib/touch_panel.js builds the one object; the webview only draws it. It follows the cursor once opened.
   const touchPanelLib = require('./lib/touch_panel');
@@ -781,7 +801,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
