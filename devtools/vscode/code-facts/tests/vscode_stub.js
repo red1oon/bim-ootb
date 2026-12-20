@@ -43,6 +43,7 @@ function install(ROOT) {
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     CodeAction: function (title, kind) { this.title = title; this.kind = kind; },
     CodeActionKind: { QuickFix: 'quickfix' },
+    WorkspaceEdit: function () { this.edits = []; this.replace = (uri, range, text) => { this.edits.push({ uri, range, text }); }; },
     Range: function (a, b, c, d) { this.start = { line: a, character: b }; this.end = { line: c, character: d }; },
     Selection: function (a, b) { this.active = a; },
     ViewColumn: { One: 1, Beside: -2 },

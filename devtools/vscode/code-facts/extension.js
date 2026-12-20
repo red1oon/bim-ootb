@@ -670,6 +670,54 @@ function activate(context) {
         it.detail = x.Detail + ' · Code Dictionary'; it.insertText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
     }
   }, '.', ' ', '§'));
+  // JASAD I2: warnings as you type, refreshed on SAVE (not on every key): the rules CI will apply, before the push. ONE lib, devtools/code-facts/advise.js,
+  //   run as the terminal's own verb (`code-facts advise <file> --json`) in a child process, so a save never waits on the extractor. One collection,
+  //   code-facts-advise; its quick fixes: put this file on the table's line in <app>/questions.json (the lib's fix), a nearest table / column name,
+  //   or Code Facts: New field. codeFacts.assist = off: nothing; hints-off: no Hint rows; codeFacts.adviseRules turns on a rule that is off by default.
+  const adviseDiag = vscode.languages.createDiagnosticCollection('code-facts-advise'), adviseRows = new Map();
+  context.subscriptions.push(adviseDiag);
+  const SEV = { Warning: 'Warning', Information: 'Information', Hint: 'Hint' };
+  function adviseNow(document) {
+    const sourceRoot = findSourceRoot(context);
+    if (!sourceRoot || !document || !document.uri || document.uri.scheme === 'untitled' || !/\.m?js$/.test(document.uri.fsPath || '') || !document.uri.fsPath.startsWith(sourceRoot + path.sep)) return Promise.resolve(null);
+    const rel = path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/'), cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null;
+    const mode = String((cfg && cfg.get('assist')) || 'on'), extra = (cfg && cfg.get('adviseRules')) || [];
+    if (mode === 'off' || !/^(?:viewer|modeller|erp)\//.test(rel)) { adviseDiag.delete(document.uri); adviseRows.delete(document.uri.fsPath); return Promise.resolve(null); }
+    const args = [path.join(sourceRoot, 'devtools', 'code-facts', 'code-facts.js'), 'advise', rel, '--json', '--root', sourceRoot].concat(Array.isArray(extra) && extra.length ? ['--rules', extra.join(',')] : []);
+    return new Promise(res => { const ch = cp.spawn(process.execPath, args, { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let buf = '', err = '';
+      ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { err += d; });
+      ch.on('error', e => { out.appendLine('§CODEFACTS_ADVISE ' + rel + ' could not start node: ' + e.message); res(null); });
+      ch.on('close', code => { let j = null; try { j = JSON.parse(buf); } catch (e) { /* not JSON */ }
+        if (!j) { out.appendLine('§CODEFACTS_ADVISE ' + rel + ' gave no rows (exit ' + code + '): ' + String(err).split('\n')[0]); res(null); return; }   // a save handler never throws
+        const rows = j.rows.filter(r => mode !== 'hints-off' || r.Severity !== 'Hint'); adviseRows.set(document.uri.fsPath, rows);
+        if (!rows.length) adviseDiag.delete(document.uri);
+        else adviseDiag.set(document.uri, rows.map(r => { const d = new vscode.Diagnostic(new vscode.Range(r.Line - 1, r.Col - 1, r.Line - 1, Math.max(r.Col, (r.EndCol || r.Col + 1) - 1)), r.Message + (r.Fix ? ' · Fix: ' + r.Fix : ''), vscode.DiagnosticSeverity[SEV[r.Severity]]);
+          d.source = 'Code Facts'; d.code = 'code-facts.advise.' + r.Rule; return d; }));
+        out.appendLine('§CODEFACTS_ADVISE file=' + rel + ' rows=' + rows.length + ' why=' + JSON.stringify(j.why || '')); res(rows); }); });
+  }
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(doc => { adviseNow(doc); }));
+  async function adviseFix(rel, table) {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) return null;
+    const r = require(path.join(sourceRoot, 'devtools', 'code-facts', 'advise.js')).fix({ root: sourceRoot, file: rel, table, write: true });
+    out.appendLine('§CODEFACTS_ADVISE_FIX file=' + r.file + ' table=' + table + ' added=' + r.added); vscode.window.showInformationMessage('Code Facts: ' + rel + ' is now on "writes ' + table + '" in ' + r.file + ' (commit it; say in the PR why the new writer is needed)');
+    return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFix', adviseFix));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFile', () => { const ed = vscode.window.activeTextEditor; return ed && ed.document ? adviseNow(ed.document) : null; }));
+  context.subscriptions.push(vscode.languages.registerCodeActionsProvider(JS, {
+    provideCodeActions(document, range, ctx) {
+      const acts = [], sourceRoot = findSourceRoot(context), rel = sourceRoot ? path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/') : '';
+      // the row is found again by rule and place: VS Code hands the code-action provider COPIES of the diagnostics (an own property does not survive)
+      const mine = adviseRows.get(document.uri.fsPath) || [], rowOf = d => mine.find(r => 'code-facts.advise.' + r.Rule === String(d.code) && r.Line - 1 === d.range.start.line && r.Col - 1 === d.range.start.character);
+      for (const d of ((ctx && ctx.diagnostics) || []).filter(x => String(x.code || '').startsWith('code-facts.advise.') && rowOf(x))) {
+        const r = rowOf(d), act = (title, preferred) => { const a = new vscode.CodeAction(title, vscode.CodeActionKind.QuickFix); a.diagnostics = [d]; a.isPreferred = !!preferred; acts.push(a); return a; };
+        if (r.Rule === 'undeclared-writer') act('Put ' + rel + ' on "writes ' + r.Table + '" in ' + rel.split('/')[0] + '/questions.json', true).command = { command: 'codeFacts.adviseFix', title: 'add the writer', arguments: [rel, r.Table] };
+        else if ((r.Rule === 'unknown-table' || r.Rule === 'unknown-column') && vscode.WorkspaceEdit) for (const n of r.Nearest || []) { const a = act('Change to ' + n), e = new vscode.WorkspaceEdit(); e.replace(document.uri, d.range, n); a.edit = e; }
+        else if (r.Rule === 'new-field') act('Declare the owner of ' + r.Name + ' (Code Facts: New field)').command = { command: 'codeFacts.newThing', title: 'new field', arguments: ['field', { file: rel, name: r.Name }] };
+      }
+      return acts;
+    }
+  }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }));
   // rows that name a file and a line become a pick list (Enter opens the place); anything else is printed in the Code Facts output
   async function dictShow(title, rows, value) {
     if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
@@ -816,7 +864,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    completeAt, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    completeAt, adviseNow, adviseFix, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

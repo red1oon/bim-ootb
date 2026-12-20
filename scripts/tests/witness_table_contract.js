@@ -31,17 +31,8 @@ if (!process.argv.includes('--app')) {
 }
 
 
-/** Judge one extraction against one declaration. */
-function judge(res, declared) {
-  const { writers, dynamic } = gen.writersOf(res), pairs = [], newTables = [], stale = [];
-  for (const [t, files] of writers) {
-    const own = declared.get(t);
-    if (!own) newTables.push(t);
-    for (const f of files) pairs.push({ table: t, file: f, declared: !!own && own.includes(f) });
-  }
-  for (const [t, own] of declared) for (const f of own) if (!(writers.get(t) || []).includes(f)) stale.push(t + ' <- ' + f);
-  return { pairs, newTables, stale, dynamic, tables: writers.size };
-}
+/** Judge one extraction against one declaration: gen_code_dict.js judgeWriters (ONE function; JASAD I2's `undeclared-writer` rule calls it too). */
+const judge = (res, declared) => gen.judgeWriters(res, declared);
 const key = j => JSON.stringify(j.pairs.map(p => p.table + '|' + p.file).sort());
 
 (async () => {

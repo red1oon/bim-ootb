@@ -130,6 +130,7 @@ the list cannot drift; the browser job cannot be run locally). A few minutes und
 node devtools/code-facts/code-facts.js check --ci                  # CI's fast checks, here: §CI_LOCAL ... verdict=PASS before you push
 node devtools/code-facts/code-facts.js impact --changed            # the witnesses your change should run: run them
 node devtools/code-facts/code-facts.js contract                    # every table writer is declared
+node devtools/code-facts/code-facts.js advise <file>               # what CI would say about this file (the add-on shows it on save); --fix declares a new writer
 ```
 A new writer of a table needs its line in `<app>/questions.json` (`node scripts/gen_code_dict.js --app <app> --declare` adds it). CI fails without it.
 

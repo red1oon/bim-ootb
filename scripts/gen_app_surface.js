@@ -141,7 +141,10 @@ for (const f of files) {
 }
 // R13: a PROBABLE declaration is tied by its NAME only (`mount(A, …)`, `D.A`), so it must also look like the object: it is kept
 // when at least half of the distinct fields used through it are fields a certain site names; else its sites are not indexed.
-const certain = new Set([...writes.keys(), ...reads.keys()]);
+// APPSURF_KNOWN (JASAD I2, a one-file run of the editor's `code-facts advise`): a file of field names, one per line, that the REST of the tree already
+// names at a certain site, so a one-file tree judges a PROBABLE declaration as the whole tree does. Unset (every other run): nothing is added.
+const known = process.env.APPSURF_KNOWN ? fs.readFileSync(process.env.APPSURF_KNOWN, 'utf8').split('\n').map(x => x.trim()).filter(Boolean) : [];
+const certain = new Set([...writes.keys(), ...reads.keys(), ...known]);
 let probDecls = 0, probDropped = 0;
 for (const d of held.values()) {
   const fields = [...new Set(d.sites.map(x => x.field))], known = fields.filter(n => certain.has(n)).length;
@@ -154,7 +157,7 @@ for (const d of held.values()) {
 }
 function place(x, cert) {
   if (cert) { tally[cert]++; add(reads, x.field, { rel: x.rel, line: x.line, cert, pos: x.pos }); }
-  if (x.w) { if (cert) add(writes, x.field, { rel: x.rel, line: x.line, as: x.as, cert, pos: x.pos }); else add(untied, x.field, { rel: x.rel, line: x.line, as: x.as }); }
+  if (x.w) { if (cert) add(writes, x.field, { rel: x.rel, line: x.line, as: x.as, cert, pos: x.pos }); else add(untied, x.field, { rel: x.rel, line: x.line, as: x.as, pos: x.pos }); }
 }
 
 const isProd = r => !/test|witness|probe|spike|poc/i.test(r.rel);
@@ -213,7 +216,9 @@ if (process.env.APPSURF_SITES === '1' && process.env.APPSURF_OUT) {
   for (const n of names) {
     sites[n] = { w: (writes.get(n) || []).map(x => [x.rel, x.line, x.as, x.cert, x.pos]), r: (reads.get(n) || []).map(x => [x.rel, x.line, x.cert, x.pos]) };
   }
-  // v2 (R13): each site also carries its certainty and its offset in the file; `left` = what the per-file gate indexed and the parse does not
-  fs.writeFileSync(path.join(OUT_DIR, 'APP_SITES.json'), JSON.stringify({ v: 2, binding: lib ? 'parse' : 'text', fields: sites, left }));
+  // v2 (R13): each site also carries its certainty and its offset in the file; `left` = what the per-file gate indexed and the parse does not;
+  // `untied` (R11, JASAD I2): every write the gate could not tie, by field: [rel, line, as, pos]
+  const untiedSites = {}; for (const [n, arr] of untied) untiedSites[n] = arr.map(x => [x.rel, x.line, x.as, x.pos]);
+  fs.writeFileSync(path.join(OUT_DIR, 'APP_SITES.json'), JSON.stringify({ v: 2, binding: lib ? 'parse' : 'text', fields: sites, left, untied: untiedSites }));
 }
 console.log(`§APP_SURFACE files=${files.length} fields=${names.length} alias_only=${aliasOnly.length} phantom=${phantom.length} untied=${suspect.length} binding=${lib ? 'parse' : 'text'} parsed=${parsedFiles} unparsed=${unparsed} exact=${tally.EXACT} probable=${tally.PROBABLE} text=${tally.TEXT} probable_decls=${probDecls} probable_dropped=${probDropped} left=${left.length}`);
