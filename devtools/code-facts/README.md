@@ -124,8 +124,10 @@ node devtools/code-facts/code-facts.js context <file>              # what the in
 node devtools/code-facts/code-facts.js impact <file> <function>    # what you must re-check if you change it
 ```
 
-**2. Check before you push.**
+**2. Check before you push.** Run `code-facts check --ci`: it runs CI's own fast checks (the steps of the `fast-checks` job, read from `.github/workflows/ci.yml` itself, so
+the list cannot drift; the browser job cannot be run locally). A few minutes under `nice`; each step's output is in `logs/ci_local/`; `--list` shows the steps and what it skips, `--only <name>` / `--from <nn>` narrow it.
 ```
+node devtools/code-facts/code-facts.js check --ci                  # CI's fast checks, here: §CI_LOCAL ... verdict=PASS before you push
 node devtools/code-facts/code-facts.js impact --changed            # the witnesses your change should run: run them
 node devtools/code-facts/code-facts.js contract                    # every table writer is declared
 ```
@@ -138,9 +140,9 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no SQL assembled at run time where a literal works;
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
-**4. Start new things from a row** *(lands with the roadmap; until then do it by hand and keep the declaration line)*:
+**4. Start new things from a row** *(`new` and `pattern` land with the roadmap; until then do it by hand and keep the declaration line)*:
 `code-facts new` (a writer, a shared field, a witness, a saved question) · `code-facts pattern <table>` (the app's own statement
-shape) · `code-facts ratchet --gate` (the dictionary must not read less after your change; a worse number is accepted only with
+shape) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
 `--accept <name> --why "<reason>"`).
 
 The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letter I) and the Developer Guide §4.
