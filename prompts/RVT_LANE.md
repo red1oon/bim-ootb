@@ -1132,3 +1132,32 @@ A second open of the same file hits the cache for the convert step only; the 121
 3. **§SRC-SHAPE lazy for .rvt-opened models** (their save path is the .rvt save-back): build the source-line table only on IFC Save.
 4. **Blocks:** when the project's Revit IFC is at hand, take the 182 stand-ins' shapes from it by Revit element id (YELLOW, provenance
    tagged); otherwise keep the v3 stand-in filter. Upstream rvt-rs only once we are sure (owner rule: nothing upstream until sure).
+
+### §RVT-BLOCKS-AND-LOADTIME — follow-up the same night (owner: *"yesterday … it was fast, matter of seconds for the school"*, *"It must be something the way you run it vs my manual way"*)
+- **The film rig is not the owner's way (code read, bim-compiler `scripts/film_jebel_rvt/lib.js:33-38`, `run_takes.sh:8`):** every take starts a
+  NEW browser profile (`rm -rf take$k`) so the convert-once cache is always empty, draws with software GL (swiftshader, on purpose: the
+  owner's VRAM rule), and records with ffmpeg at the same time. The 227 s of the first section is that rig.
+- **Without the rig (W-RVT-CACHE `modeller/tests/witness_rvt_cache.js`, school file, headless, profile kept, no instrument; C1 PASS):**
+  Modeller first open **176.5 s** (convert 71.1 s), second open **114.2 s** with a cache hit (reader not run, 1.2 s). So a WARM open of the
+  school in the Modeller still takes ~2 minutes: the IFC-text re-read (fix 2 of the first section) is the cost, rig or not.
+- **Not yet measured:** the same open through the Viewer's door, and a DB reopen of a saved school DB (the merged Jebel DB reopens in
+  16.4 s, `§DB_REOPEN`). One of those is the likely "seconds" path; which one the owner used is not on disk.
+
+### §NWD-R3 — the owner's coordination .nwd (2026-12-20, ~/Downloads, private; counts only)
+**Owner:** *"a NWD file that might be with Timeliner from Revit for training our reader to extract to our BIM 4D"*; *"Could it be a Revit export into NWD?"*
+- **Reader:** NwcIO v0.21.0 (our pin) refuses it (`LcOpNwdLogicalHierarchy … class 32`). **v0.22.0** (2026-12-19, built beside the pin at
+  `~/.cache/rvt_bridge/src/NwcIO-0.22.0` = bf51cf9; UPDATE RULE checked: 1,146 added lines, 0 network / process / native calls, no package or
+  licence change) reads the hierarchy, then refuses one geometry fragment (`fragment 1093326: bounding box differs from the record's`,
+  `ModelGraphReader.cs:605`); with `--no-meshes --no-transforms` it reads the file whole. Every run 0 sockets. The pin is NOT moved yet.
+- **Yes, a Revit export:** 140,599 Revit Element IDs, LcRevit* solid / instance / composite records throughout, 21,890 Revit link
+  instances, 102 scene identities (a federation of ~100 Revit-exported parts), plus DWG-loader layers. 125,182 GUIDs, 143 partitions.
+- **It holds the coordination layer the earlier files lacked** (container catalog): `LcTlTimelinerElement` **130,755 bytes** +
+  `LcTlSimulateDurationElement` / `LcTlSimulateTimeElement`, `LcOpClashElement` 52,873 bytes, `LcOpSavedViewsElement` 37,844,
+  `LcOpSelectionSetsElement` 74,175.
+- **NwcIO's "Document does not contain a TimeLiner schedule" is SCOPE-BLIND:** its classifier knows a TimeLiner stream only by its own
+  layout (tag 100 + 106 or a CSV header, `StreamClassifier.cs:175`), so Navisworks' native TimeLiner block stays `Unknown`. Any census
+  that reads `timeliner_tasks` from NwcIO's JSON reports 0 here wrongly (W-NWD-R1's census line has the same blind spot).
+- **Cost note:** the property-tree JSON of this 169 MB file is 11.8 GB; never `json.load` it (stream it).
+- **Open owner question:** decoding the native TimeLiner block ourselves = our own reader of an Autodesk stream; decision 6 says formats
+  are read through THIRD-PARTY clean-room readers. Options: (a) our own decoder, counts-first, on this owned file; (b) wait for / ask
+  NwcIO upstream (owner rule: nothing upstream until sure; the file itself is private and cannot be shared).
