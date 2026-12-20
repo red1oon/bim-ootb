@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MIT
+//
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G12 slice S1 (decisions P-1 to P-7). Witness: tests/witness_codefacts_panel.js (W-CODEFACTS-PANEL).
+// ISSUE: the dictionary answers in rows; a developer new to the code cannot SEE what a function concerns.
+// WHAT:  for the function that holds a line: its `@touches` rows (the SAME saved question the terminal asks), its outline, and which shapes of a light model those rows light
+//        (one element of each class of the Duplex sample; what a table means is devtools/code-facts/light_model.json). It shows what the code WOULD touch: nothing is run.
+//        build() returns ONE plain object; the webview only draws it. No network, no 3D, named by no page / sw.js. Read the witness log after every run.
+'use strict';
+const fs = require('fs'), path = require('path');
+const codeDict = require('./code_dict');
+/** The light model: the sample's classes (generated from the DB) and what each table means (kept by hand). */
+function load(root) {
+  const dir = path.join(root, 'devtools', 'code-facts'), read = n => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'));
+  const gen = read('light_model.gen.json'), hand = read('light_model.json');
+  return { source: gen.source, elements: gen.elements, classes: gen.classes, effects: hand.effects, tables: hand.tables };
+}
+const label = r => (r.What === 'tag' ? 'P ' + r.Name : r.What === 'module' ? r.Mode + ' ' + r.Name : r.Mode + ' ' + r.What + ' ' + r.Name);
+/**
+ * Everything the panel shows for one place in the code.
+ * @returns {{ok:boolean, why?:string, file:string, line:number, fn?:object, rows?:object[], steps?:object[], lit?:object[], notOnPicture?:object[], empty?:boolean, message?:string}}
+ */
+function build(st, model, file, line) {
+  const fn = codeDict.functionAt(st, file, line);
+  if (!fn) return { ok: false, why: 'no function', file, line, message: 'Line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code, or a file outside viewer / modeller / erp).' };
+  const asked = codeDict.ask(st, 'touches', [file, fn.Name]);   // ONE implementation: the saved question `code-facts q @touches <file> <function>`
+  if (!asked.ok) return { ok: false, why: asked.why, file, line, fn, message: asked.why };
+  const rows = asked.rows, steps = codeDict.outline(st, file, fn), lit = [], notOnPicture = [], seen = new Map();
+  const erp = new Set(new st.Query('CF_Table', 'Source=?').setParameters('db:ad_seed.db').setSelectColumns('Name').list().map(t => t.Name));
+  for (const r of rows) {
+    if (r.What !== 'table') { notOnPicture.push({ row: r, why: r.What === 'field' ? 'a field of the shared object: not drawn in this slice' : r.What === 'tag' ? 'a § line it prints' : 'a call into another module' }); continue; }
+    const e = model.tables[r.Name];
+    if (!e) { notOnPicture.push({ row: r, why: erp.has(r.Name) ? 'an ERP table: it belongs on the ERP picture (slice S2)' : 'no line for this table in devtools/code-facts/light_model.json' }); continue; }
+    const mode = r.Mode === 'R' ? 'reads' : 'writes', shapes = e.on === 'elements' ? model.classes.map(c => c.ifc_class) : Array.isArray(e.on) ? e.on : ['chip:' + e.on];
+    for (const s of shapes) { const k = s + '|' + e.effect + '|' + mode; if (!seen.has(k)) { seen.set(k, { shape: s, effect: e.effect, mode, because: [] }); lit.push(seen.get(k)); } seen.get(k).because.push({ Line: r.Line, Name: r.Name, Mode: r.Mode }); }
+  }
+  const empty = rows.length === 0;
+  return { ok: true, file, line, fn, rows, steps, lit, notOnPicture, empty,
+    message: empty ? fn.Name + ' touches no table, shared field, § line or other module: it computes or draws with what it is handed. Read its steps below.' : '' };
+}
+/**
+ * The panel's markup for one object, as strings (no DOM): the page puts each string into its place, the witness counts what is in them. ONE implementation:
+ * the page carries this very function's text. It must stay self-contained (no outer name but its two arguments).
+ * @returns {{head:string, msg:string, rows:string, chips:string, shapes:string, off:string, steps:string}}
+ */
+function render(o, M) {
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var rows = o.rows || [], lit = o.lit || [];
+  var tile = function (id, title, sub) {
+    var mine = lit.filter(function (l) { return l.shape === id; }), modes = mine.map(function (l) { return l.mode; }).filter(function (m, i, a) { return a.indexOf(m) === i; });
+    var tip = mine.map(function (l) { return l.mode + ' ' + l.effect + ' (' + (M.effects[l.effect] || '') + ') because of ' + l.because.map(function (b) { return b.Name + ' line ' + b.Line; }).join(', '); }).join('\n');
+    return '<div class="shape' + (mine.length ? ' lit ' + modes.join(' ') : '') + '" data-shape="' + esc(id) + '" title="' + esc(tip) + '"><b>' + esc(title) + '</b><span class="muted">' + esc(sub) + '</span><div class="eff">' +
+      mine.map(function (l) { return esc(l.mode + ': ' + l.effect); }).join('<br>') + '</div></div>';
+  };
+  var chips = lit.filter(function (l) { return l.shape.indexOf('chip:') === 0; }).map(function (l) { return l.shape; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+  return {
+    head: esc(o.fn ? o.fn.Name + '  ·  ' + o.file + ':' + o.fn.Line : o.file + ':' + o.line),
+    msg: esc(o.message || ''),
+    rows: rows.length ? '<tr><th>Line</th><th>What</th><th>Name</th><th>Mode</th></tr>' + rows.map(function (r, i) { return '<tr class="row" data-i="' + i + '" data-line="' + r.Line + '"><td>' + r.Line + '</td><td>' + esc(r.What) + '</td><td>' + esc(r.Name) + '</td><td>' + esc(r.Mode) + '</td></tr>'; }).join('') : '',
+    chips: chips.map(function (c) { return tile(c, c.slice(5), 'beside the building'); }).join(''),
+    shapes: M.classes.map(function (c) { return tile(c.ifc_class, c.ifc_class.replace(/^Ifc/, ''), c.discipline + ' · ' + c.count + ' in the sample'); }).join(''),
+    off: (o.notOnPicture || []).map(function (n) { return '<tr class="row off" data-line="' + n.row.Line + '"><td>' + n.row.Line + '</td><td>' + esc(n.row.What) + '</td><td>' + esc(n.row.Name) + '</td><td class="muted">' + esc(n.why) + '</td></tr>'; }).join(''),
+    steps: (o.steps || []).map(function (s) { return '<div class="step row" data-line="' + s.Line + '">' + ('     ' + s.Line).slice(-5) + '  ' + esc(s.Step) + (s.Touches ? '   <span class="muted">' + esc(s.Touches) + '</span>' : '') + '</div>'; }).join('')
+  };
+}
+/** The page's own script (also what the witness parses): the render function above, and the glue that puts its strings in place and reports clicks. */
+function pageScript(model) {
+  const data = JSON.stringify({ classes: model.classes, effects: model.effects, source: model.source, elements: model.elements }).replace(/</g, '\\u003c');
+  return `const M=${data}, vs=acquireVsCodeApi(), $=i=>document.getElementById(i);
+const render=${render.toString()};
+$('src').textContent='(one of each class of '+M.source.replace(/^.*\\//,'')+', '+M.elements+' elements; nothing is run)';
+function draw(o){
+  const r=render(o,M), rows=o.rows||[], lit=o.lit||[];
+  $('head').innerHTML=r.head; $('msg').innerHTML=r.msg; $('rows').innerHTML=r.rows; $('chips').innerHTML=r.chips; $('shapes').innerHTML=r.shapes; $('off').innerHTML=r.off; $('steps').innerHTML=r.steps;
+  document.querySelectorAll('[data-line]').forEach(el=>el.addEventListener('click',()=>{ vs.postMessage({open:{file:o.file,line:+el.dataset.line}});
+    document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); document.querySelectorAll('.focus').forEach(x=>x.classList.remove('focus'));
+    const row=el.dataset.i!=null?rows[+el.dataset.i]:null; if(row) lit.filter(l=>l.because.some(b=>b.Line===row.Line&&b.Name===row.Name)).forEach(l=>{const t=document.querySelector('[data-shape="'+l.shape+'"]'); if(t)t.classList.add('focus');}); }));
+}
+window.addEventListener('message',e=>{ if(e.data&&e.data.touch) draw(e.data.touch); });
+vs.postMessage({ready:true});`;
+}
+/** The panel's page: fixed markup and one inline script. No URL, no network (the CSP forbids every source but this page's own nonce). */
+function html(model, nonce) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>
+body{font-family:var(--vscode-font-family,sans-serif);font-size:12px;color:var(--vscode-foreground,#ccc);padding:8px}
+h3{margin:10px 0 4px;font-size:12px} .muted{opacity:.7} table{border-collapse:collapse;width:100%} td,th{text-align:left;padding:2px 6px;border-bottom:1px solid rgba(128,128,128,.25);white-space:nowrap}
+.row{cursor:pointer} .row:hover{background:rgba(128,128,128,.18)} .sel{background:rgba(90,150,250,.25)}
+.grid{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0} .shape{border:1px solid rgba(128,128,128,.5);border-radius:4px;padding:4px 6px;min-width:118px;opacity:.45}
+.shape b{display:block} .shape.lit{opacity:1;border-width:2px} .shape.reads{border-color:#4a9be8;background:rgba(74,155,232,.14)} .shape.writes{border-color:#e0843a;background:rgba(224,132,58,.18)}
+.shape.focus{outline:2px solid var(--vscode-focusBorder,#fff)} .eff{font-size:11px} .step{font-family:var(--vscode-editor-font-family,monospace);white-space:pre}
+.legend span{margin-right:12px} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+</style></head><body>
+<div id="head" class="muted">Put the cursor inside a function.</div>
+<div id="msg"></div>
+<h3>What it touches</h3><table id="rows"></table>
+<h3>On the building <span class="muted" id="src"></span></h3>
+<div class="legend muted"><span><i class="sw" style="background:#e0843a"></i>writes</span><span><i class="sw" style="background:#4a9be8"></i>reads</span></div>
+<div id="chips" class="grid"></div><div id="shapes" class="grid"></div>
+<h3>Not on the picture</h3><table id="off"></table>
+<h3>Its steps</h3><div id="steps"></div>
+<script nonce="${nonce}">
+${pageScript(model)}
+</script></body></html>`;
+}
+module.exports = { load, build, render, pageScript, html, label };

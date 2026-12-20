@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4272 |
+| files scanned | 4278 |
 | distinct fields | 2160 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1821 |
 | read but never written (phantom) | 221 |
@@ -599,8 +599,8 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | — *phantom* | 0 | 6 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:5941` | 1 | 1 |
-| `APP._createMovementType` | `erp/idempiere.html:5949` | 1 | 1 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:5944` | 1 | 1 |
+| `APP._createMovementType` | `erp/idempiere.html:5952` | 1 | 1 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -1516,7 +1516,7 @@ local `A.`/`app.` it could not tie. Probably NOT dead: read that line before tru
 | `APP._whGate` | `viewer/panels.js:2848` *(as `A.`)* | 1 | 13 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 9 |
 | `APP._whiteBg` | `viewer/tools.js:1206` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6242` | 1 | 1 |
+| `APP._winCtx` | `erp/idempiere.html:6245` | 1 | 1 |
 | `APP._windBuckets` | `viewer/streaming.js:1613` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1613` *(as `A.`)* | 1 | 4 |

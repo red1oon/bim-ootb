@@ -1,0 +1,200 @@
+{
+ "note": "What a table MEANS on the light model of the Code Facts touch panel (CODE_ARCHITECTURE_DESIGN.md PART G, G12, P-7). Kept by hand, like questions.json: it is presentation, not data. \"on\": \"elements\" = every element shape; a list = those classes only; any other word = a chip beside the building (storeys, grid, schedule, history, project, database, rules, drawing). A table with no line here is shown under \"not on the picture\". Checked by devtools/vscode/code-facts/tests/witness_codefacts_panel.js: every line must name a table of the Code Dictionary.",
+ "effects": {
+  "identifies": "says what the element is: class, name, storey, discipline, material and colour",
+  "moves": "its position, rotation, size or bounds",
+  "shapes": "its geometry: the mesh it is drawn with",
+  "properties": "its property sets, type and material layers",
+  "relates": "how elements belong together: in a space, in a host, as parts",
+  "schedules": "the 4D schedule: tasks, their order and the elements they build",
+  "costs": "quantities and cost",
+  "records": "the history of edits",
+  "settings": "project settings, saved views and caches",
+  "rules": "placement rules and what was read from drawings",
+  "asks the schema": "asks the database which tables and columns exist"
+ },
+ "tables": {
+  "elements_meta": {
+   "effect": "identifies",
+   "on": "elements"
+  },
+  "element_source_id": {
+   "effect": "identifies",
+   "on": "elements"
+  },
+  "element_transforms": {
+   "effect": "moves",
+   "on": "elements"
+  },
+  "element_world_bbox": {
+   "effect": "moves",
+   "on": "elements"
+  },
+  "elements_rtree": {
+   "effect": "moves",
+   "on": "elements"
+  },
+  "element_instances": {
+   "effect": "shapes",
+   "on": "elements"
+  },
+  "component_geometries": {
+   "effect": "shapes",
+   "on": "elements"
+  },
+  "component_definitions": {
+   "effect": "shapes",
+   "on": "elements"
+  },
+  "element_psets": {
+   "effect": "properties",
+   "on": "elements"
+  },
+  "element_pset_common": {
+   "effect": "properties",
+   "on": "elements"
+  },
+  "element_type": {
+   "effect": "properties",
+   "on": "elements"
+  },
+  "element_type_def": {
+   "effect": "properties",
+   "on": "elements"
+  },
+  "material_layers": {
+   "effect": "properties",
+   "on": "elements"
+  },
+  "rel_contained_in_space": {
+   "effect": "relates",
+   "on": "elements"
+  },
+  "rel_fills_host": {
+   "effect": "relates",
+   "on": "elements"
+  },
+  "rel_aggregates": {
+   "effect": "relates",
+   "on": "elements"
+  },
+  "element_parts": {
+   "effect": "relates",
+   "on": "elements"
+  },
+  "ifc_spaces": {
+   "effect": "identifies",
+   "on": [
+    "IfcSpace"
+   ]
+  },
+  "spatial_structure": {
+   "effect": "relates",
+   "on": "storeys"
+  },
+  "storey_elevation": {
+   "effect": "moves",
+   "on": "storeys"
+  },
+  "storey_walkable_raster": {
+   "effect": "shapes",
+   "on": "storeys"
+  },
+  "ifc_grid_axis": {
+   "effect": "moves",
+   "on": "grid"
+  },
+  "tasks": {
+   "effect": "schedules",
+   "on": "schedule"
+  },
+  "task_sequences": {
+   "effect": "schedules",
+   "on": "schedule"
+  },
+  "schedules": {
+   "effect": "schedules",
+   "on": "schedule"
+  },
+  "calendars": {
+   "effect": "schedules",
+   "on": "schedule"
+  },
+  "task_baseline": {
+   "effect": "schedules",
+   "on": "schedule"
+  },
+  "task_elements": {
+   "effect": "schedules",
+   "on": "elements"
+  },
+  "qto_cache": {
+   "effect": "costs",
+   "on": "elements"
+  },
+  "kernel_ops": {
+   "effect": "records",
+   "on": "history"
+  },
+  "upgrade_changes": {
+   "effect": "records",
+   "on": "history"
+  },
+  "project_metadata": {
+   "effect": "settings",
+   "on": "project"
+  },
+  "saved_sections": {
+   "effect": "settings",
+   "on": "project"
+  },
+  "light_field_cache": {
+   "effect": "settings",
+   "on": "project"
+  },
+  "documents": {
+   "effect": "settings",
+   "on": "project"
+  },
+  "sqlite_master": {
+   "effect": "asks the schema",
+   "on": "database"
+  },
+  "rule_placement": {
+   "effect": "rules",
+   "on": "rules"
+  },
+  "ad_placement_offset": {
+   "effect": "rules",
+   "on": "rules"
+  },
+  "ad_mep_anchor": {
+   "effect": "rules",
+   "on": "rules"
+  },
+  "ad_space_type_mep_bom": {
+   "effect": "rules",
+   "on": "rules"
+  },
+  "drawn_route_sheet": {
+   "effect": "rules",
+   "on": "drawing"
+  },
+  "drawn_sheet_meta": {
+   "effect": "rules",
+   "on": "drawing"
+  },
+  "drawn_equipment": {
+   "effect": "rules",
+   "on": "drawing"
+  },
+  "drawn_height_rule": {
+   "effect": "rules",
+   "on": "drawing"
+  },
+  "drawn_route": {
+   "effect": "rules",
+   "on": "drawing"
+  }
+ }
+}
