@@ -141,9 +141,9 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no SQL assembled at run time where a literal works;
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
-**4. Start new things from a row** *(`pattern` lands with the roadmap, letter I; until then copy the app's own statement by hand and keep the declaration line)*:
-`code-facts new` (a writer, a shared field, a witness, a saved question; a dry run unless `--write`) · `code-facts pattern <table>` (the app's own statement
-shape) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
+**4. Start new things from a row:**
+`code-facts new` (a writer, a shared field, a witness, a saved question; a dry run unless `--write`) · `code-facts pattern <table> --mode R|W` (the app's own statement
+shapes, most used first; `--insert 1` prints one to paste, and the add-on's *Code Facts: Insert a read / write of a table…* puts it at the cursor) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
 `--accept <name> --why "<reason>"`).
 
 The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letter I) and the Developer Guide §4.
