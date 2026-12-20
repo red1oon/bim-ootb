@@ -25,7 +25,7 @@ const VERBS = [
   ['cost', 'cost_if_deployed', 'base', 'what a deploy of your changes would cost users', 'code-facts cost origin/main'],
   ['last', 'last_logged_value', 'file', 'the last logged § values of a file', 'code-facts last viewer/scene.js'],
   ['context', 'context_for_file', 'file', 'everything the indexes say about one file', 'code-facts context viewer/cost_panel.js'],
-  ['check', 'ship_check', 'base', 'the pre-ship checks, stop at the first failure', 'code-facts check'],
+  ['check', 'ship_check', 'base', 'the pre-ship checks, stop at the first failure; --ci = CI\'s own fast checks, run here (scripts/ci/fast_local.js reads them from .github/workflows/ci.yml; --list, --only <name>, --from <nn>)', 'code-facts check --ci'],
   ['story', 'doctor_story', 'journal', 'a record\'s transactions from a kernel journal file: who, when, before -> after (read-only, no database)', 'code-facts story journal.jsonl --record c_invoice:100001'],
   ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
@@ -171,6 +171,10 @@ if (require.main === module) (async () => {
   if (verb === 'impact') { process.exitCode = await impactVerb(rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))); return; }
   if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
   if (verb === 'contract') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
+  if (verb === 'check' && argv.includes('--ci')) {   // JASAD K2 (bim-ootb #4222): ONE implementation, scripts/ci/fast_local.js; this only forwards (the check without --ci is unchanged)
+    const fwd = argv.slice(argv.indexOf('check') + 1).filter((x, i, all) => x !== '--ci' && x !== '--root' && all[i - 1] !== '--root' && x !== '--compiler-root' && all[i - 1] !== '--compiler-root');
+    process.exitCode = run(path.join(S.ROOT, 'scripts', 'ci', 'fast_local.js'), ['--root', S.ROOT, ...fwd]); return;
+  }
   if (verb === 'bump') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'bump.js'), argv.slice(argv.indexOf('bump') + 1)); return; }
   const v = VERBS.find(x => x[0] === verb);
   if (!v) { process.stderr.write('code-facts: unknown verb "' + verb + '"\n' + help()); process.exit(1); }
