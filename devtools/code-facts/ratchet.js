@@ -44,6 +44,8 @@ function runIn(o, root, doc, cache, rows, dir, env) {
     if (!out) { const t0 = Date.now(), p = cp.spawnSync('sh', ['-c', r.how], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env });
       out = { text: String(p.stdout || '') + '\n' + String(p.stderr || ''), status: p.status, seconds: Math.round((Date.now() - t0) / 100) / 10 }; cache.set(r.how, out); row.Seconds = out.seconds; }
     const re = new RegExp(r.read, 'gm'), nums = []; let m; while ((m = re.exec(out.text))) { if (m[1] != null && /^-?\d+(\.\d+)?$/.test(m[1])) nums.push(+m[1]); if (m[0] === '') re.lastIndex++; }
+    // a command that says it measured nothing (`NOT MEASURED: <why>`, e.g. code-facts scale on a machine with no saved bake log) is NOT MEASURED, never a 0 and never a FAIL
+    const nm = !nums.length && /^NOT MEASURED: (.*)$/m.exec(out.text); if (nm) { row.Verdict = 'NOT MEASURED'; row.Why = nm[1]; rows.push(row); continue; }
     if (!nums.length || (!r.sum && nums.length > 1 && new Set(nums).size > 1)) { row.Verdict = 'FAIL'; row.Why = !nums.length ? 'the command printed no number for ' + r.read + ' (exit ' + out.status + ')' : 'the command printed ' + nums.length + ' different numbers (set "sum": true, or a narrower read)'; rows.push(row); continue; }
     if (r.ratio) { const m2 = [...out.text.matchAll(new RegExp(r.read, 'gm'))].pop(); nums.splice(0, nums.length, m2 && +m2[1] ? Math.round(10000 * +m2[2] / +m2[1]) / 100 : NaN); if (!isFinite(nums[0])) { row.Verdict = 'FAIL'; row.Why = 'the ratio needs two numbers'; rows.push(row); continue; } }   // a share in percent: 100 * group 2 / group 1
     row.Now = r.sum ? nums.reduce((a, x) => a + x, 0) : nums[nums.length - 1];
