@@ -106,6 +106,16 @@ check('the bare one-letter spelling counts only in a file that binds it (R5)',
 check('the lowercase spelling counts only in a file that binds it (R6)',
   (S.fieldAt('app' + DOT + 'tm = 1;', 5, 'var ap' + 'p = window.' + G + ';') || {}).field === 'tm'
   && S.fieldAt('app' + DOT + 'tm = 1;', 5, 'const ap' + 'p = express();') === null);
+// G13: the generator ties a name per declaration (its R13); its site list only ADDS to the text gate here
+const unbound = 'function go() { var A' + ' = _A(); }';
+check('a file the text gate cannot tie: the field counts when the generator\'s site list names the line, and not otherwise (red)',
+  (S.fieldAt('  A' + DOT + 'camera = 1;', 6, unbound, f => f === 'camera') || {}).field === 'camera'
+  && S.fieldAt('  A' + DOT + 'camera = 1;', 6, unbound, () => false) === null && S.fieldAt('  A' + DOT + 'camera = 1;', 6, unbound) === null);
+const REFS = require('../lib/app_refs');
+const fake = { fields: { camera: { w: [['viewer/x.js', 3, 'A', 'EXACT', 40]], r: [['viewer/x.js', 9, 'PROBABLE', 90]] } } };
+check('siteAt: a write site gives its certainty, a read site its own, another line nothing',
+  REFS.siteAt(fake, 'viewer/x.js', 3, 'camera') === 'EXACT' && REFS.siteAt(fake, 'viewer/x.js', 9, 'camera') === 'PROBABLE'
+  && REFS.siteAt(fake, 'viewer/x.js', 4, 'camera') === null && REFS.siteAt(fake, 'viewer/x.js', 3, 'nope') === null && REFS.siteAt(null, 'viewer/x.js', 3, 'camera') === null);
 const gen = fs.readFileSync(path.join(ROOT, 'scripts', 'gen_app_surface.js'), 'utf8');
 check('the two binding gates are the generator\'s own, verbatim',
   gen.includes('const BINDS_A = ' + S.BINDS_A + ';') && gen.includes('const BINDS_app = ' + S.BINDS_app + ';'));

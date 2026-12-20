@@ -84,8 +84,15 @@ function activate(context) {
     return fields;
   }
   const firstRefresh = refreshFields();
+  // G13: the generator's site list ties a name per declaration; ask it for this line (it only adds to the text gate)
+  function tiedHere(document, position) {
+    const index = getFields(), sourceRoot = findSourceRoot(context);
+    if (!index || !sourceRoot) return undefined;
+    const sites = appRefs.loadSites(index.file), rel = path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/');
+    return field => !!appRefs.siteAt(sites, rel, position.line + 1, field);
+  }
   function fieldUnderCursor(document, position) {
-    const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText());
+    const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText(), tiedHere(document, position));
     if (!hit) return null;
     const index = getFields();
     const res = index ? surface.resolve(index, hit.field) : null;
@@ -105,7 +112,7 @@ function activate(context) {
   // recorded, under any of its spellings (§F.19). Sites come with Code Facts' fresh index copy; until that exists there are none.
   context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
     provideReferences(document, position, ctx) {
-      const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText());
+      const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText(), tiedHere(document, position));
       const index = hit ? getFields() : null;
       const sourceRoot = findSourceRoot(context);
       if (!hit || !index || !sourceRoot) return null;
