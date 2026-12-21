@@ -94,6 +94,8 @@ In VS Code: **Code Facts: Who calls the function under the cursor**.
 About one call in four gets a row. The rest are not followed and are counted by reason in the build's `§CODE_DICT_CALLS` line: a method of an object (`list.push`, `Math.abs`),
 a parameter or local variable that holds a function, a built-in, a computed or chained callee. No row means "not proven", never "nobody calls it".
 
+**A property-set NAME (JASAD L1).** A name such as `RvtElementRecordGeometry` is data inside `element_psets`, not a table or a column, so the table questions cannot follow it. `CF_DataName` lists the places where such a name stands as a literal in a data role (SQL `pset = '…'`, a JS filter, an `IFCPROPERTYSET` literal) as `WRITE`, `READ`, `KEEP`, `DROP` or `TEST`. Ask: `q @pset-flow <name>`: source, import (`KEEP`, or `DROP` with the line of the filter that does not list it), readers, and `UNREAD` when nothing reads it. A name built at run time and a helper call such as `pset(db, guid, name)` are not followed; JS filter rows are `PARTIAL` (the sense is read from where the comparison stands).
+
 **The touch panel (G12).** In VS Code: **Code Facts: Show what this function touches**. A side panel, table-first: the `@touches` rows of the function the cursor is in, then a
 light model of a building (one tile per element class of the Duplex sample, read from the DB by `scripts/gen_light_model.js` into `light_model.gen.json`), then its steps. A tile lights
 when a touched table concerns it: orange = writes, blue = reads, with the effect (`moves`, `shapes`, `identifies`, `relates`, `schedules` …). What a table means is the hand-kept
