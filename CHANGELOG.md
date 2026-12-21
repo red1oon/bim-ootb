@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.4](https://github.com/red1oon/bim-ootb/compare/v1.99.3...v1.99.4) (2026-12-21)
+
+
+### 📝 Documentation
+
+* **code-facts:** the JASAD rule, how code is written here (people and AI sessions) ([#4213](https://github.com/red1oon/bim-ootb/issues/4213)) ([b4cfc19](https://github.com/red1oon/bim-ootb/commit/b4cfc195b531d66ccb9cf1da77cc3acb0b4b0aec))
+
 ## [1.99.3](https://github.com/red1oon/bim-ootb/compare/v1.99.2...v1.99.3) (2026-12-18)
 
 
