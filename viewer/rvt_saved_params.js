@@ -93,7 +93,7 @@
   // onProgress (LargeRVT §4g): the conversion worker's {op:'progress'} messages; they never end the worker, the final answer does
   function work(base, msg, transfer, onProgress) {
     return new Promise(function (resolve) {
-      var w = new Worker(base + 'rvt_worker.js?v=bc13afdb', { type: 'module' });
+      var w = new Worker(base + 'rvt_worker.js?v=17f93804', { type: 'module' });
       w.onmessage = function (e) {
         if (e.data && e.data.op === 'progress') { if (onProgress) { try { onProgress(e.data); } catch (er) { /* a display fault never stops the read */ } } return; }
         w.terminate(); resolve(e.data);
@@ -117,12 +117,14 @@
   }
   // convertInTab(file, base) → the conversion worker, then withParams: { ok, ifc, hist, meta, byTag, secs } (the Modeller's .rvt open)
   // LargeRVT §4g (W-RVT-PROGRESS-BAR): the ONE tab route of both apps (the Viewer's own copy was folded in here). onText = the app's status line.
-  async function convertInTab(file, base, onText) {
+  // §RVT-HYBRID (bim-ootb prompts/RVT_LANE.md, W-RVT-HYBRID): opts.hybrid = the slim IFC + the reader's own meshes (directMeshes, directTags);
+  // only a caller whose IFC open takes directMeshes may ask for it (else the slim IFC's stand-in bodies would be drawn).
+  async function convertInTab(file, base, onText, opts) {
     var label = 'Revit file (' + Math.round(file.size / 1048576) + ' MB), read in this tab, nothing is uploaded', lastStage = null, nStage = 0;
     var show = function (t, frac) { bar(t, frac); if (onText) onText(t); };
     show(label + ': starting the reader', null);
     var brk = typeof self !== 'undefined' && !!self.__rvtProgressBreak;   // the witness's RED control: the worker sends no progress
-    var bytes = await file.arrayBuffer(), r = await work(base, { bytes: bytes, noProgress: brk }, [bytes], function (p) {
+    var bytes = await file.arrayBuffer(), r = await work(base, { bytes: bytes, noProgress: brk, hybrid: !!(opts && opts.hybrid) }, [bytes], function (p) {
       var counted = p.total != null && p.total > 1;
       if (p.stage !== lastStage) { nStage++; console.log('§RVT_PROGRESS kind=tab stage=' + p.stage + ' done=' + p.done + ' total=' + p.total + ' secs=' + p.secs.toFixed(1)); lastStage = p.stage; }
       show(label + ': ' + (STAGE[p.stage] || p.stage) + (counted ? ' ' + p.done + ' of ' + p.total : '') + ' · ' + Math.round(p.secs) + ' s', counted ? p.done / p.total : null);
@@ -132,7 +134,14 @@
     var p = await withParams(file, r.ifc, base);
     bar(null, false);
     console.log('§RVT_PROGRESS kind=tab stage=done stages=' + nStage + ' sent=' + (r.progress_sent || 0) + ' secs=' + (r.secs || 0).toFixed(1));
-    return { ok: true, ifc: p.text, hist: r.hist, secs: r.secs, wasm_mb: r.wasm_mb, revit: r.revit, warnings: r.warnings, meta: p.meta, byTag: p.byTag };
+    return { ok: true, ifc: p.text, hist: r.hist, secs: r.secs, wasm_mb: r.wasm_mb, revit: r.revit, warnings: r.warnings, meta: p.meta, byTag: p.byTag,
+      directMeshes: r.directMeshes || null, directTags: r.directTags || null, hybrid: r.hybrid || null, secs_ifc_leg: r.secs_ifc_leg };
+  }
+  // the kill switch of §RVT-HYBRID: ?rvthybrid=0 or localStorage rvt_hybrid_off=1 = today's full-IFC path (the witness's RED control)
+  function hybridOn() {
+    try { if (new URLSearchParams(location.search).get('rvthybrid') === '0') return false; } catch (e) { /* no location: on */ }
+    try { if (localStorage.getItem('rvt_hybrid_off') === '1') return false; } catch (e) { /* private mode: on */ }
+    return true;
   }
   // bar(text, fraction): ONE progress bar for every .rvt read (tab and instrument, Viewer and Modeller). fraction 0..1 = the reader's own
   // done / total; null = the step gives no count, so the bar runs as a moving stripe (no number invented); false = hide (one summary line).
@@ -242,18 +251,21 @@
     opts = opts || {}; var now = function () { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }, t0 = now();
     if (opts.onText) opts.onText('Revit file (' + Math.round(file.size / 1048576) + ' MB): checking whether it was opened before…');
     var sha = opts.sha || null; if (!sha) { try { sha = await shaOf(file, opts.url); } catch (e) { sha = null; } }
-    var hashSecs = (now() - t0) / 1000, hit = sha ? await cget(sha) : null;
-    if (hit && hit.ifc) {
+    // §RVT-HYBRID: the hybrid entry (slim IFC + its meshes) is kept apart, so a slim IFC is never opened without its meshes
+    var key = sha && opts.hybrid ? sha + ':hybrid' : sha;
+    var hashSecs = (now() - t0) / 1000, hit = key ? await cget(key) : null;
+    if (hit && hit.ifc && (!opts.hybrid || hit.directMeshes)) {
       console.log('§RVT_CACHE hit sha=' + sha.slice(0, 12) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' ifc_bytes=' + hit.ifc.length + ' (the reader is not run)');
-      return { ok: true, ifc: hit.ifc, meta: hit.meta, byTag: hit.byTag || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000, hit: true };
+      return { ok: true, ifc: hit.ifc, meta: hit.meta, byTag: hit.byTag || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000, hit: true, directMeshes: hit.directMeshes || null, directTags: hit.directTags || null };
     }
     var r = await opts.convert();
     if (!r || !r.ok) return r;
     r.sha256 = r.sha256 || sha;
+    var meshBytes = 0; if (r.directMeshes) for (var mk in r.directMeshes) meshBytes += r.directMeshes[mk].positions.byteLength + r.directMeshes[mk].indices.byteLength;
     if (!sha) console.log('§RVT_CACHE skip reason=no_sha');
-    else if (r.ifc.length > KEEP_MAX) console.log('§RVT_CACHE skip reason=too_large ifc_bytes=' + r.ifc.length + ' max=' + KEEP_MAX);
-    else { var ok = await cput(sha, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
+    else if (r.ifc.length + meshBytes > KEEP_MAX) console.log('§RVT_CACHE skip reason=too_large ifc_bytes=' + r.ifc.length + ' mesh_bytes=' + meshBytes + ' max=' + KEEP_MAX);
+    else { var ok = await cput(key, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, directMeshes: r.directMeshes || null, directTags: r.directTags || null, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + (opts.hybrid ? ' entry=hybrid' : '') + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' mesh_bytes=' + meshBytes); }
     r.hit = false; return r;
   }
-  return { cached: cached, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
+  return { cached: cached, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, hybridOn: hybridOn, viaHelper: viaHelper, watch: watch };
 });

@@ -10,7 +10,8 @@
  */
 // import_worker.js — Web Worker: parse IFC via web-ifc, extract to sql.js DBs
 // Runs off main thread to avoid UI freeze.
-// Input:  postMessage({ arrayBuffer, filename })
+// Input:  postMessage({ arrayBuffer, filename, directMeshes? })   directMeshes: §RVT-HYBRID (bim-ootb prompts/RVT_LANE.md), a .rvt's own
+//         triangles {Tag: {o, positions, indices}} + directTags (the Tags the slim IFC carries no saved mesh for); see the geometry loop
 // Output: postMessage({ type: 'progress', pct, phase }) or { type: 'done', extracted, library, meta }
 
 // §S284c: Local-first — load web-ifc from same-origin lib/ so the service worker
@@ -417,6 +418,8 @@ self.onmessage = async function(e) {
     // Collect all elements
     const elements = [];
     const elementIds = new Set();
+    // §RVT-HYBRID (bim-ootb prompts/RVT_LANE.md §RVT-HYBRID SPEC, W-RVT-HYBRID): a .rvt opened through the slim IFC hands its saved meshes here.
+    var _hy = e.data.directMeshes ? { dm: e.data.directMeshes, tags: new Set(e.data.directTags || Object.keys(e.data.directMeshes)), tagOf: {}, used: 0, missing: 0, refused: [], webifc: 0, verts: 0, tris: 0, t0: Date.now(), usedTags: new Set(), noHardFail: !!e.data.hybridNoHardFail } : null;
     for (const typeId of validTypes) {
       const ids = ifcApi.GetLineIDsWithType(modelID, typeId);
       for (let i = 0; i < ids.size(); i++) {
@@ -431,6 +434,7 @@ self.onmessage = async function(e) {
           var _repId = el.Representation ? (el.Representation.value || el.Representation) : null;
           var _icmCol = _repId && _prodDefColour[_repId] ? _prodDefColour[_repId] : null;
           if (_icmCol) _colorMap[id] = _icmCol;
+          if (_hy && el.Tag && el.Tag.value != null) _hy.tagOf[id] = String(el.Tag.value);   // §RVT-HYBRID: the reader's ElementId
           elements.push({
             expressID: id,
             guid: el.GlobalId ? el.GlobalId.value : 'GUID_' + id,
@@ -499,11 +503,22 @@ self.onmessage = async function(e) {
     for (const el of elements) {
       if (_SKIP_GEOM[el.ifcClass]) { _skipCount++; geomDone++; continue; }
       try {
-        const flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID);
+        // §RVT-HYBRID: an element whose Tag has a direct mesh takes ITS vertices instead of web-ifc's; the slim IFC's own body of it (a
+        // stand-in) gives only what it gives today besides vertices: colour and surface-name parts. Everything after the vertices is unchanged.
+        var _tag = _hy ? _hy.tagOf[el.expressID] : null, _dm = _tag != null ? _hy.dm[_tag] : null, _dmParts = _dm ? [] : null;
+        // HARD FAIL (owner 2026-12-21): its saved mesh was taken out of the IFC and no direct mesh came: the slim body is a stand-in box with an
+        // honest-looking label. It is REFUSED through the ONE rule (standin_box.js readerRefused: SavedMeshRefusal 'partial: hybrid_no_direct_mesh'):
+        // kept in the DB, Find and counts, never drawn. hybridNoHardFail = the witness's test-only switch (W-RVT-HYBRID Z3) to show the defect it guards.
+        if (_hy && !_dm && _tag != null && _hy.tags.has(_tag)) {
+          if (_hy.noHardFail) _hy.missing++;
+          else { _hy.refused.push(el.guid); console.error('§RVT_HYBRID_REFUSED tag=' + _tag + ' class=' + el.ifcClass + ' (no direct mesh for a saved mesh taken out of the IFC: not drawn)'); }
+        }
+        var flatMesh = null;
+        try { flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID); } catch (eFM) { if (!_dm) throw eFM; }
         // Try all geometries in flatMesh, merge vertices
         var allVerts = [], allIdx = [], vertOffset = 0;
         var bestColor = null;
-        var geoCount = flatMesh.geometries.size();
+        var geoCount = flatMesh ? flatMesh.geometries.size() : 0;
         for (let gi = 0; gi < geoCount; gi++) {
           var geo = flatMesh.geometries.get(gi);
           var meshData = ifcApi.GetGeometry(modelID, geo.geometryExpressID);
@@ -513,6 +528,12 @@ self.onmessage = async function(e) {
           var verts = ifcApi.GetVertexArray(meshData.GetVertexData(), vSize);
           var idx = ifcApi.GetIndexArray(meshData.GetIndexData(), iSize);
           // Extract IfcBoundingBox dimensions (8 verts + 36 indices) before skipping
+          if (_dm) {   // §RVT-HYBRID: the stand-in's style only, never its vertices or its box
+            if (verts.length / 6 === 8 && idx.length === 36 && geoCount > 1) continue;
+            _dmParts.push(geo);
+            if (!bestColor && geo.color && geo.color.x !== undefined) bestColor = geo.color;
+            continue;
+          }
           if (verts.length / 6 === 8 && idx.length === 36) {
             // Extract bbox extents from the 8 box vertices
             var bxs = [], bys = [], bzs = [];
@@ -542,6 +563,13 @@ self.onmessage = async function(e) {
           vertOffset += vc;
           if (!bestColor && geo.color && geo.color.x !== undefined) bestColor = geo.color;
         }
+        if (_dm) {
+          var _dP = _dm.positions, _dF = _dm.indices, _o = _dm.o;
+          for (var dv = 0; dv < _dP.length; dv += 3) allVerts.push(_o[0] + _dP[dv], _o[1] + _dP[dv + 1], _o[2] + _dP[dv + 2]);
+          for (var df = 0; df < _dF.length; df++) allIdx.push(_dF[df]);
+          if (_sn) _dmParts.forEach(function (g) { IfcSurfaceNames.addPart(_sn, el.expressID, g.geometryExpressID, g.color, _dmParts.length === 1 ? _dF.length / 3 : 0); });   // §IFC_SURFACE_NAMES: the triangles are the direct mesh's
+          _hy.used++; _hy.usedTags.add(_tag); _hy.verts += _dP.length / 3; _hy.tris += _dF.length / 3;
+        } else if (_hy) _hy.webifc++;
         // S252: If geo.color was white/missing, use material association colour map
         if ((!bestColor || (bestColor.x > 0.95 && bestColor.y > 0.95 && bestColor.z > 0.95)) && _colorMap[el.expressID]) {
           bestColor = _colorMap[el.expressID];
@@ -667,6 +695,13 @@ self.onmessage = async function(e) {
     const skipped = elements.length - geometries.length;
     if (_sn) { try { for (const el of elements) { var _r = IfcSurfaceNames.resolve(_sn, el.expressID); el.matName = _r.matName; el.surfParts = _r.parts; } console.log(IfcSurfaceNames.statsLine(_sn, elements)); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL resolve ' + eSN.message); } }
     if (_skipCount) console.log('[S220] §GEOM_FAST_SKIP classes=' + Object.keys(_SKIP_GEOM).join(',') + ' count=' + _skipCount + ' (no GetFlatMesh call — saves OOM cycles)');
+    if (_hy) {
+      var _unclaimed = 0; for (var _k in _hy.dm) if (!_hy.usedTags.has(_k)) _unclaimed++;
+      var _heap = (typeof performance !== 'undefined' && performance.memory) ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
+      (_hy.refused.length || _hy.missing ? console.error : console.log)('§RVT_HYBRID leg=import direct_meshes=' + Object.keys(_hy.dm).length + ' stripped=' + _hy.tags.size + ' used=' + _hy.used + ' missing=' + _hy.missing + ' refused=' + _hy.refused.length + ' unclaimed=' + _unclaimed +
+        ' web_ifc_elements=' + _hy.webifc + ' ifc_mb=' + (data.byteLength / 1048576).toFixed(1) + ' direct_verts=' + _hy.verts + ' direct_tris=' + _hy.tris +
+        ' secs_geometry=' + ((Date.now() - _hy.t0) / 1000).toFixed(1) + ' heap_mb=' + _heap + ' verdict=' + (_hy.missing || _hy.refused.length ? 'FAIL' : (_hy.used ? 'PASS' : 'INCONCLUSIVE')) + (_hy.noHardFail ? ' hard_fail=OFF(test only)' : ''));
+    }
     console.log('[S220] §GEOM_SUMMARY elements=' + elements.length + ' renderable=' + renderableElements.length + ' ghosts=' + ghosts.length + ' materials=' + matCount);
 
     post('progress', 92, 'Building database — almost done...');
@@ -1112,6 +1147,13 @@ self.onmessage = async function(e) {
         ' values=' + psets.length + ' ms=' + (Date.now() - _psT0) + (psets.length ? '' : ' VACUOUS — no non-empty property values'));
     }
 
+    // §RVT-HYBRID hard fail: a refused element's SavedMeshRefusal names why, so the ONE refusal rule (standin_box.js) refuses it in both apps
+    if (_hy && _hy.refused.length) {
+      var _rfSet = new Set(_hy.refused);
+      psets = psets.filter(function (r) { return !(_rfSet.has(r[0]) && r[1] === 'RvtElementRecordGeometry' && r[2] === 'SavedMeshRefusal'); });
+      _hy.refused.forEach(function (g) { psets.push([g, 'RvtElementRecordGeometry', 'SavedMeshRefusal', 'partial: hybrid_no_direct_mesh']); });
+      console.error('§RVT_HYBRID_REFUSED summary refused=' + _hy.refused.length + ' (pset SavedMeshRefusal = partial: hybrid_no_direct_mesh; the §RVT-REFUSE-STANDIN rule refuses them, the red card counts them)');
+    }
     // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC): the file's own storey elevations, by its own unit, in the geometry frame.
     var _declaredStoreys = [];
     try {

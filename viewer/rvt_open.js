@@ -98,7 +98,7 @@
     return A._vaultDialog(big, 'ifc', IFC_LIMIT);
   };
 
-  async function finish(f, ifcText, hist, how) {
+  async function finish(f, ifcText, hist, how, direct) {
     var entities = 0, types = 0;
     for (var k in hist) { entities += hist[k]; types++; }
     var table = (await fetch('lib/rvt-0.29.0/rvt_bridge_classes.json').then(function (r) { return r.json(); }).catch(function () { return { classes: {} }; })).classes || {};
@@ -114,6 +114,12 @@
     try { sessionStorage.setItem(KEY, JSON.stringify({ stem: stem, text: text, t: Date.now() })); } catch (e) { /* private mode: the line is still logged */ }
     var ifcFile = new File([ifcText], stem + '.ifc', { type: 'application/x-step' });
     ifcFile._fromRvt = true;   // scene.js: its own size gate already ran
+    // §RVT-HYBRID (bim-ootb prompts/RVT_LANE.md, W-RVT-HYBRID): the reader's own meshes ride on the File to the SAME import (import.js puts them
+    // on the import worker's message); the IFC text is the slim one. No meshes = today's full IFC.
+    if (direct && direct.directMeshes) { ifcFile._rvtDirectMeshes = direct.directMeshes; ifcFile._rvtDirectTags = direct.directTags || null; }
+    console.log('§RVT_HYBRID leg=page on=' + !!(direct && direct.on) + ' direct_meshes=' + (direct && direct.directMeshes ? Object.keys(direct.directMeshes).length : 0) + ' ifc_mb=' + (ifcText.length / 1048576).toFixed(1) +
+      (direct && direct.hybrid ? ' secs_glb=' + direct.hybrid.secs_glb.toFixed(1) + ' secs_mesh=' + direct.hybrid.secs_mesh.toFixed(1) + ' secs_ifc=' + direct.hybrid.secs_ifc.toFixed(1) : '') +
+      (direct && direct.secs_ifc_leg != null ? ' secs_ifc_leg=' + direct.secs_ifc_leg.toFixed(1) : ''));
     // Opening a model either reloads the page (?db=…: the banner shows after the reload) or merges into the scene already open
     // (no reload: show it here). beforeunload fires when a navigation starts, so 3 s with no beforeunload = no reload.
     var leaving = false, onLeave = function () { leaving = true; };
@@ -129,8 +135,9 @@
     await savedParamsLib();
     // LargeRVT §4b R2 (W-RVT-CACHE): convert once — the same file (SHA-256) opens from the kept reader output, the reader is not run
     // LargeRVT §4g: the ONE tab route of both apps (rvt_saved_params.js convertInTab: worker + progress bar + Mark / Comments); this file's own copy is gone
-    var r = await window.RvtSavedParams.cached(f, { onText: say, convert: async function () {
-      var res = await window.RvtSavedParams.convertInTab(f, '', say);
+    var hyOn = window.RvtSavedParams.hybridOn();   // §RVT-HYBRID kill switch: ?rvthybrid=0 / localStorage rvt_hybrid_off=1
+    var r = await window.RvtSavedParams.cached(f, { onText: say, hybrid: hyOn, convert: async function () {
+      var res = await window.RvtSavedParams.convertInTab(f, '', say, { hybrid: hyOn });
       if (!res.ok) {
         console.log('§RVT_OPEN_FAIL reason=reader wasm_mb=' + res.wasm_mb + ' secs=' + (res.secs || 0).toFixed(1) + ' error=' + JSON.stringify(res.error));
         say('Could not read this Revit file: ' + res.error);
@@ -138,13 +145,14 @@
       return res;
     } });
     if (!r || !r.ok) return;
-    await finish(f, r.ifc, r.hist || histOf(r.ifc), { via: r.hit ? 'tab+cache' : 'tab', secs: r.secs, wasm_mb: r.wasm_mb, extra: r.hit ? ' cache=hit' : ' revit=' + r.revit + ' reader_warnings=' + r.warnings });
+    await finish(f, r.ifc, r.hist || histOf(r.ifc), { via: r.hit ? 'tab+cache' : 'tab', secs: r.secs, wasm_mb: r.wasm_mb, extra: r.hit ? ' cache=hit' : ' revit=' + r.revit + ' reader_warnings=' + r.warnings },
+      { on: hyOn, directMeshes: r.directMeshes, directTags: r.directTags, hybrid: r.hybrid, secs_ifc_leg: r.secs_ifc_leg });
   }
 
 
   // the ONE load site of rvt_saved_params.js in this file (the tab route's params read and the instrument route share it)
   A._rvtSavedParamsLib = function () { return savedParamsLib(); };   // §RVT-FILM-V2 F3: the Viewer's save borrows the bar through this one load site
-  function savedParamsLib() { return window.RvtSavedParams ? Promise.resolve() : new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=b7a05ab9'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+  function savedParamsLib() { return window.RvtSavedParams ? Promise.resolve() : new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'rvt_saved_params.js?v=24f17141'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
   async function viaHelper(f) {
     say('The local instrument is reading the Revit file on this computer…');
     // §RVT-BIG-TWIN: the shared route (rvt_saved_params.js viaHelper): IFC + Mark / Comments + the file's identity in one open

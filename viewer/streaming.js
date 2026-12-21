@@ -508,8 +508,8 @@ function setupStreaming(A) {
           _rc = A._rvtRefusedCache = { db: A.db, n: _rq.length, rf: _rq.length ? window.StandinBox.refusedFromPsets(_rq) : null };
         }
         if (_rc.rf) {
-          var _rf = _rc.rf, _n0 = rows.length, _byC = {}, _byR = {};
-          rows = rows.filter(function (r) { var x = _rf.refused[r[0]]; if (!x) return true; _byC[r[11]] = (_byC[r[11]] || 0) + 1; _byR[x.reason] = (_byR[x.reason] || 0) + 1; return false; });
+          var _rf = _rc.rf, _n0 = rows.length, _rr = window.StandinBox.refuseRows(rows, _rf, nearest), _byC = _rr.byClass, _byR = _rr.byReason;   // one error line per refused element (H3)
+          rows = _rr.rows;
           var _nr = _n0 - rows.length, _top = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 6).map(function (k) { return k + '=' + o[k]; }).join(' | '); };
           (A._refusedStandins || (A._refusedStandins = {}))[nearest] = { n: _nr, byClass: _byC };
           (_nr ? console.error : console.log)('§RVT_REFUSED_STANDIN bld=' + nearest + ' rows=' + _n0 + ' refused=' + _nr + ' drawn=' + rows.length + ' outside_rule=' + _rf.outside +

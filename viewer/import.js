@@ -166,7 +166,7 @@ function setupImport(A) {
     console.log('[S220] §IMPORT_START file=' + file.name + ' size=' + sizeMB + 'MB');
 
     return new Promise((resolve, reject) => {
-      const workerUrl = new URL('import_worker.js?v=699e902f', location.href).href;
+      const workerUrl = new URL('import_worker.js?v=9596879b', location.href).href;
       const worker = new Worker(workerUrl);
 
       worker.onmessage = async function(e) {
@@ -409,7 +409,7 @@ function setupImport(A) {
   function _parseOneIFC(file, onProgress, forceGeorefOffset) {
     return new Promise(function(resolve, reject) {
       file.arrayBuffer().then(function(arrayBuffer) {
-        var worker = new Worker(new URL('import_worker.js?v=699e902f', location.href).href);
+        var worker = new Worker(new URL('import_worker.js?v=9596879b', location.href).href);
         worker.onmessage = function(e) {
           var msg = e.data;
           if (msg.type === 'progress') {
@@ -432,8 +432,11 @@ function setupImport(A) {
         };
         // §S284d: transfer the wasm bytes so the worker never fetches the binary itself.
         _getWebIfcWasmBytes().then(function(wasmBytes){
+          // §RVT-HYBRID (bim-ootb prompts/RVT_LANE.md): a .rvt's own meshes (rvt_open.js) ride on the SAME message, buffers transferred
+          var dm = file._rvtDirectMeshes || null, tr = [arrayBuffer];
+          if (dm) for (var tg in dm) tr.push(dm[tg].positions.buffer, dm[tg].indices.buffer);
           worker.postMessage({ arrayBuffer: arrayBuffer, filename: file.name, wasmBytes: wasmBytes,
-            forceGeorefOffset: forceGeorefOffset || null }, [arrayBuffer]);
+            forceGeorefOffset: forceGeorefOffset || null, directMeshes: dm, directTags: file._rvtDirectTags || null }, tr);
         }).catch(function(engineErr){ worker.terminate(); reject(engineErr); });
       });
     });

@@ -1,0 +1,8 @@
+{
+  "note": "W-RVT-HYBRID H2 (prompts/RVT_LANE.md §RVT-HYBRID SPEC): the reader's own refusals (§RVT-REFUSE-STANDIN: box body + SavedMeshRefusal 'partial…') per .rvt, keyed by the file's SHA-256 (12 hex), counts only. A rise = FAIL; a fall: lower it in the same commit. Read by viewer/tests/witness_rvt_hybrid.mjs and by the manual: lines of devtools/code-facts/ratchets.json (one baseline).",
+  "measured": "2026-12-21",
+  "refused_c805df445d61": 0,
+  "refused_ebf7250d3e9d": 215,
+  "refused_6aa216239f40": 1,
+  "refused_514beaadb1a0": 37
+}

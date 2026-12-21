@@ -40,6 +40,9 @@
     console.log('§RVT_STANDIN_BOXES bld=' + (label || '?') + ' elements=' + rows.length + ' box_shaped_judged=' + r.judged + ' standins=' + r.standins.length +
       ' top=[' + r.standins.slice(0, 8).map(function (s) { return s.cls + ':' + s.name.slice(0, 28) + ':' + (100 * s.share).toFixed(1) + '%'; }).join(' | ') + ']' +
       ' max_share_left=' + (100 * r.maxShareLeft).toFixed(1) + '% ms=' + r.ms + (r.judged ? '' : ' (no box-shaped element: nothing to judge)'));
+    // H3 (owner 2026-12-21, RVT_LANE.md §RVT-HYBRID): no quiet drop: every not-drawn element gets its own error line, once per building
+    var seen = (root.StandinBox._loggedBoxes || (root.StandinBox._loggedBoxes = {}))[label || '?'] || (root.StandinBox._loggedBoxes[label || '?'] = {});
+    r.standins.forEach(function (s) { if (seen[s.guid]) return; seen[s.guid] = 1; console.error('§RVT_STANDIN_BOXES_EL bld=' + (label || '?') + ' guid=' + s.guid + ' class=' + s.cls + ' share=' + (100 * s.share).toFixed(1) + '% (not drawn)'); });
     root.StandinBox.last = { bld: label, standins: r.standins, maxShareLeft: r.maxShareLeft, judged: r.judged };
     (root.StandinBox.byBuilding || (root.StandinBox.byBuilding = {}))[label || '?'] = root.StandinBox.last;
     return r.standins.length ? rows.filter(function (row) { return !drop[row[0]]; }) : rows;
@@ -48,7 +51,11 @@
   // saved mesh it could not read (SavedMeshRefusal "partial: <reason>"): that box is a fallback presented as the element, so it is REFUSED
   // (not drawn, said loudly), the IFC-era §GEOM-HARDFAIL rule. no_saved_mesh / not_a_candidate / no refusal = outside this rule (counted).
   var BOX_SOURCES = ['partition_element_record_bbox', 'partition_family_instance_turned_box', 'partition_beam_box_along_axis'];
+  // §RVT-HYBRID hard fail (RVT_LANE.md §RVT-HYBRID SPEC): 'partial: hybrid_no_direct_mesh' = the import took the saved mesh out of the IFC and got
+  // no direct mesh for it: whatever BodySource says, the body in the DB is the slim IFC's stand-in, refused the same way.
+  var HYBRID_REFUSAL = /^partial: hybrid_no_direct_mesh\b/;
   function readerRefused(bodySource, refusal) {
+    if (HYBRID_REFUSAL.test(String(refusal || ''))) return true;
     return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0 && /^partial\b/.test(String(refusal || ''));
   }
   function isReaderBox(bodySource) { return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0; }
@@ -63,7 +70,20 @@
     });
     return { refused: refused, outside: outside };
   }
-  root.StandinBox = { find: find, filterRows: filterRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE,
+  // §RVT-REFUSE-STANDIN at draw time (moved here from streaming.js, so the witness runs the SAME code): rows of the stream query (0 guid, 11 ifc_class)
+  // minus the refused ones (rf = refusedFromPsets). H3: every refused element gets ONE error line per building (Tag-free: GlobalId + class + reason),
+  // however many stream passes run. -> { rows, refused, logged, byClass, byReason }
+  function refuseRows(rows, rf, label) {
+    var kept = [], byC = {}, byR = {}, refused = 0, logged = 0, key = label || '?';
+    var seen = (root.StandinBox._loggedRefused || (root.StandinBox._loggedRefused = {}))[key] || (root.StandinBox._loggedRefused[key] = {});
+    rows.forEach(function (r) {
+      var x = rf.refused[r[0]]; if (!x) { kept.push(r); return; }
+      refused++; byC[r[11]] = (byC[r[11]] || 0) + 1; byR[x.reason] = (byR[x.reason] || 0) + 1;
+      if (!seen[r[0]]) { seen[r[0]] = 1; logged++; console.error('§RVT_REFUSED_STANDIN_EL bld=' + key + ' guid=' + r[0] + ' class=' + r[11] + " reason='" + x.reason + "' (not drawn)"); }
+    });
+    return { rows: kept, refused: refused, logged: logged, byClass: byC, byReason: byR };
+  }
+  root.StandinBox = { find: find, filterRows: filterRows, refuseRows: refuseRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE,
     BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.StandinBox;
 })(typeof window !== 'undefined' ? window : globalThis);
