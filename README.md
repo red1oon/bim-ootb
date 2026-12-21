@@ -208,6 +208,12 @@ python3 -m http.server 8000
 cd tests && npm install && npx playwright test
 ```
 
+**Where the pieces come from.** This repo is the whole app: `index.html` (landing), `viewer/`, `modeller/`, `erp/` and `common/` are served as they are, with no build or assembly step; only the service workers (`*/sw.js`) are generated at deploy time (`node scripts/gen_manifest.js --sw`). The landing page's `<script>` tags are generated from `viewer/modules.json` by `scripts/gen_manifest.js`. Building databases are not in git (see Deploy above). If you copy the site elsewhere, no file has to be fetched from another repo.
+
+**Visitor counter.** The landing page loads a GoatCounter beacon **only on the project's own site (`red1oon.github.io`)**; on localhost, a self-hosted copy or any other host nothing is loaded and nothing is sent. The self-host installer (About box → self-host) also removes the beacon and the Live Stats link from the copy it unpacks (`scripts/selfhost_strip_beacon.py`; proven by `tests/witness_selfhost_no_beacon.js`). On the project's own site `?ignore-me` keeps your device out of the count.
+
+**Tests and the server port.** The Playwright suite starts its own static server on port 8080 and refuses to run if something already holds that port (it no longer silently reuses it), so stop any dev server on 8080 first.
+
 ## Writing standard for reports
 
 Anything written for management or a client holds to the standard of the [discussion paper](https://red1oon.github.io/bim-ootb/reports/software_tco_cfo_paper.html) ([source](reports/software_tco_cfo_paper.html)):

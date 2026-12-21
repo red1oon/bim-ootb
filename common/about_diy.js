@@ -242,6 +242,8 @@
   // old script's `full.zip` + `BIMCompiler-full/deploy/dev` 404'd and copied nothing. We own the generator
   // here (single source); the module never defers to a host page's copy, so the fix lands everywhere.
   // GitHub archive of branch `main` extracts to `bim-ootb-main/`; the repo's own README.md ships inside it.
+  // A GitHub archive cannot be filtered, so the installer runs scripts/selfhost_strip_beacon.py right after unpacking: the copy carries NO GoatCounter code
+  // (BIMCompiler#98; W-SELFHOST-NO-BEACON).
   var REPO_ZIP = 'https://github.com/red1oon/bim-ootb/archive/refs/heads/main.zip';
   function _downloadInstaller() {
     var isWin = navigator.platform.indexOf('Win') > -1, script, filename, mime;
@@ -253,6 +255,7 @@
         'curl -sL -o app.zip "' + REPO_ZIP + '"',
         'powershell -Command "Expand-Archive -Path app.zip -DestinationPath . -Force"', 'del app.zip',
         'cd bim-ootb-main',
+        'python scripts\\selfhost_strip_beacon.py',
         'echo Serving BIM + ERP at http://localhost:8080  (see README.md)',
         'start http://localhost:8080', 'python -m http.server 8080'
       ].join('\r\n');
@@ -264,9 +267,11 @@
         'echo "Downloading BIM/ERP OOTB..."',
         'curl -sL -o app.zip "' + REPO_ZIP + '"',
         'unzip -qo app.zip && rm app.zip && cd bim-ootb-main',
+        'python3 scripts/selfhost_strip_beacon.py',
         'echo "Serving BIM + ERP at http://localhost:8080  (see README.md)"',
         'if [[ "$OSTYPE" == "darwin"* ]]; then open http://localhost:8080 &',
-        'elif command -v xdg-open &>/dev/null; then xdg-open http://localhost:8080 &; fi',
+        'elif command -v xdg-open &>/dev/null; then xdg-open http://localhost:8080 >/dev/null 2>&1 &',
+        'fi',
         'python3 -m http.server 8080'
       ].join('\n');
     }

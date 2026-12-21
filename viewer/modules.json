@@ -117,7 +117,6 @@
   "viewer/bom_engine/bom_tree.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["viewer/bom_engine/bom_node.js"],"uses":[],"notDeps":[],"owner":""},
   "viewer/bom_extract.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["viewer/grid_dims.js"],"notDeps":[],"owner":""},
   "viewer/bom_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "viewer/bonsai_kernel.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/build_fresh.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/ALTC_FOUNDATION.md","phone":false,"phoneGroup":"film"},
   "viewer/carbon_6d.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/EU_COMPLIANCE_STATEMENTS.md"},
   "viewer/carbon_map.json": {"load":"lazy","lazyGroup":"viewer/carbon_report.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -419,13 +418,12 @@
    {"kind":"tag","as":"common/about_diy.js"},
    {"kind":"tag","as":"common/i18n/lang_choice.js"},
    {"kind":"tag","as":"viewer/locale_loader.js"},
-   {"kind":"tag","as":"viewer/bonsai_kernel.js"},
    {"kind":"tag","as":"viewer/vertex_weld.js"},
    {"kind":"tag","as":"viewer/import_db_builder.js"},
    {"kind":"tag","as":"common/import_key.js"},
    {"kind":"tag","as":"import_own.js"},
    {"kind":"tag","as":"viewer/db_resolve.js"},
-   {"kind":"tag","as":"//gc.zgo.at/count.js","keep":[" data-goatcounter=\"https://red1oon.goatcounter.com/count\"\n        async src=","></script>"]}
+   {"kind":"tag","as":"//gc.zgo.at/count.js","keep":[" type=\"text/plain\" data-goatcounter=\"https://red1oon.goatcounter.com/count\"\n        async src=","></script>"]}
   ],
   "viewer/boq_charts.html": [
    {"kind":"tag","as":"../common/lib/sql-wasm.js"},

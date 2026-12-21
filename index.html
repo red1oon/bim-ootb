@@ -156,7 +156,7 @@
   <div id="portal-vortex"></div>
   <div id="portal-stage"></div>
   <div class="por-hint intertitle" data-trl="landing_choose_door">choose your door</div>
-  <a class="por-stats" href="https://red1oon.goatcounter.com" target="_blank" rel="noopener" data-trl-title="landing_stats_title" title="Site traffic stats (GoatCounter)">📊 <span data-trl="landing_live_stats">Live Stats</span></a>
+  <a class="por-stats" href="https://red1oon.goatcounter.com" target="_blank" rel="noopener" data-trl-title="landing_stats_title" title="Site traffic stats (GoatCounter)">📊 <span data-trl="landing_live_stats">Live Stats</span></a> <!-- §BEACON-LINE -->
 </div>
 
 <!-- desktop background (rail + hub open over this) -->
@@ -175,11 +175,11 @@
 <script src="erp/icons.js?v=62c0ebcc"></script>
 <script src="common/pill_builder.js?v=0f7995d8"></script>
 <script src="common/whole_history.js?v=61725eb1"></script>
-<script src="common/about_diy.js?v=8a736d7e"></script>
+<script src="common/about_diy.js?v=d56737e5"></script>
 <script>window.__TRL_INPLACE = true; /* S226 §R2c — flag picker switches language in place */</script>
 <script src="common/i18n/lang_choice.js?v=593c6e40"></script><script src="viewer/locale_loader.js?v=aa9e070a"></script>
-<!-- Bonsai BIM modeller host: window.Bonsai (preload streams occt-wasm bytes — does NOT spin the worker). -->
-<script src="viewer/bonsai_kernel.js"></script>
+<!-- Bonsai host (window.Bonsai) is NOT loaded on the landing page: viewer/bonsai_kernel.js moved to modeller/ in #550 and this tag was a 404 on the
+     live site ever since (bim-ootb#1700); the preload below is guarded by `window.Bonsai &&`, so it was already inert. Modeller loads it itself. -->
 <!-- Drop-own-IFC: real landing import pipeline (buildImportDBs) + the verbatim-extracted handler/helpers. -->
 <script src="viewer/vertex_weld.js?v=148f8e32"></script>
 <script src="viewer/import_db_builder.js?v=05fd75de"></script>
@@ -659,12 +659,22 @@ async function clearCache(){
 })();
 </script>
 
-<!-- GoatCounter traffic analytics — count landing visits (the ?ignore-me flag opts a device out).
-     Same counter the bottom-left Live Stats link reports from; carried over from the old gallery footer. -->
+<!-- §BEACON:BEGIN -->
+<!-- GoatCounter traffic analytics — counts landing visits on the owner's OWN deployment only (red1oon.github.io).
+     Every other host (localhost, a self-hosted copy, any fork or mirror) loads nothing and sends nothing: this page is what the
+     self-host download packages, and a copy must not report to the owner's counter. (Suggested by @chertsa in BIMCompiler#98.)
+     The tag below is INERT (type="text/plain": a browser never fetches it); the script after it turns it into a real one on the owner's host only.
+     The ?ignore-me flag opts a device out; the bottom-left Live Stats link reports from the same counter. -->
 <script>if(new URLSearchParams(location.search).has('ignore-me'))localStorage.setItem('goatcounter-ignore','t')</script>
 <!-- §MANIFEST:BEGIN viewer tags (script tags here are written by scripts/gen_manifest.js from viewer/modules.json; comments are yours) -->
-<script data-goatcounter="https://red1oon.goatcounter.com/count"
+<script type="text/plain" data-goatcounter="https://red1oon.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 <!-- §MANIFEST:END viewer tags -->
+<script>(function(){
+  if(location.hostname!=='red1oon.github.io')return;
+  var t=document.querySelector('script[data-goatcounter]');if(!t)return;
+  var s=document.createElement('script');s.async=true;s.dataset.goatcounter=t.dataset.goatcounter;s.src=t.getAttribute('src');document.head.appendChild(s);
+})();</script>
+<!-- §BEACON:END -->
 </body>
 </html>
