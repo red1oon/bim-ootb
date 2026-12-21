@@ -37,9 +37,11 @@ const acc = i => { const a = J.accessors[i], bv = J.bufferViews[a.bufferView], o
 const mul = (P, Q) => { const R = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) R[j * 4 + i] += P[k * 4 + i] * Q[j * 4 + k]; return R; };
 const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const walk = (ni, PM) => { const nd = J.nodes[ni], M = nd.matrix ? mul(PM, nd.matrix) : PM;
-  if (nd.mesh != null) { const mm = /-(\d{3,9})$/.exec(nd.name || '') || /(\d{3,9})/.exec(nd.name || ''); const id = mm && mm[1];
+  if (nd.mesh != null) { const ent = nd.extras && r.model.entities[nd.extras.entityIndex]; const id = ent && ent.type_guid && /^\d+$/.test(ent.type_guid) ? ent.type_guid : null;   // the reader's own ElementId (the IFC Tag)
     if (id) { const o = B[id] || (B[id] = { tris: 0, lo: [1e18, 1e18, 1e18], hi: [-1e18, -1e18, -1e18], type: nd.extras && nd.extras.ifcType });
-      for (const p of J.meshes[nd.mesh].primitives) { const pos = acc(p.attributes.POSITION); o.tris += p.indices != null ? J.accessors[p.indices].count / 3 : pos.length / 9;
+      for (const p of J.meshes[nd.mesh].primitives) { const pos = acc(p.attributes.POSITION); let nt = p.indices != null ? J.accessors[p.indices].count / 3 : pos.length / 9;
+        if (p.indices != null && nt % 2 === 0) { const ix = acc(p.indices), h = nt / 2 * 3; let rev = true; for (let k = 0; k < h && rev; k += 3) rev = ix[h + k] === ix[k] && ix[h + k + 1] === ix[k + 2] && ix[h + k + 2] === ix[k + 1]; if (rev) { nt /= 2; o.dedup = (o.dedup || 0) + 1; } }   // body_geometry two_sided(): the second half is the first wound the other way
+        o.tris += nt;
         for (let k = 0; k < pos.length; k += 3) { const x = pos[k], y = pos[k + 1], z = pos[k + 2], w = [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]]; for (let a = 0; a < 3; a++) { o.lo[a] = Math.min(o.lo[a], w[a]); o.hi[a] = Math.max(o.hi[a], w[a]); } } } } }
   (nd.children || []).forEach(c => walk(c, M)); };
 (J.scenes[J.scene || 0].nodes).forEach(n => walk(n, I4));
@@ -54,5 +56,6 @@ for (const k of both) { if (A[k].tris === B[k].tris) triEq++;
 const onlyA = Object.keys(A).filter(k => !B[k]).length, onlyB = Object.keys(B).filter(k => !A[k]).length;
 console.log(`§SANDBOX_DIRECT file=${process.argv[3] || 'f'} open_ms=${tOpen} | TODAY ifc_text_ms=${tIfcText} ifc_mb=${ifcMB} webifc_ms=${tWebIfc} webifc_errors=${wiErr} elements=${Object.keys(A).length} | DIRECT glb_ms=${tGlb} parse_ms=${tParse} glb_mb=${(glb.length / 1048576).toFixed(1)} elements=${Object.keys(B).length}`);
 console.log(`§SANDBOX_COMPARE in_both=${both.length} only_today=${onlyA} only_direct=${onlyB} unit_scale=${S.toFixed(4)} same_triangles=${triEq}/${both.length} same_extents_1mm=${boxEq}/${both.length} worst_extent_diff_m=${worst.toFixed(4)} triangles_today=${both.reduce((s, k) => s + A[k].tris, 0)} triangles_direct=${both.reduce((s, k) => s + B[k].tris, 0)} rss_mb=${mem()}`);
-const diffT = both.filter(k => A[k].tris !== B[k].tris).slice(0, 5).map(k => `${B[k].type}:${A[k].tris}vs${B[k].tris}`); console.log('§SANDBOX_TRI_DIFF_SAMPLE ' + diffT.join(' | '));
+const byC = {}; both.forEach(k => { const t = B[k].type, c = byC[t] || (byC[t] = { n: 0, same: 0, fewer: 0, more: 0 }); c.n++; if (A[k].tris === B[k].tris) c.same++; else if (B[k].tris < A[k].tris) c.fewer++; else c.more++; });
+console.log('§SANDBOX_TRI_BY_CLASS (after removing the reversed copy) ' + Object.entries(byC).sort((a, b) => (b[1].n - b[1].same) - (a[1].n - a[1].same)).map(([t, c]) => `${t} n=${c.n} same=${c.same} direct_fewer=${c.fewer} direct_more=${c.more}`).join(' | '));
 const oa = Object.keys(B).filter(k => !A[k]).map(k => B[k].type); const cnt = {}; oa.forEach(x => cnt[x] = (cnt[x] || 0) + 1); console.log('§SANDBOX_ONLY_DIRECT_TYPES ' + JSON.stringify(cnt).slice(0, 300));
