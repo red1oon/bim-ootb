@@ -1338,4 +1338,9 @@ The reader draws a hosting wall as the shared unit cube OR one box per material 
 |---|---|---|---|---|---|---|
 | public sample | 41 | **41** | 41 (worst 1.1e-7) | 41 / 41 | 41 | 0 |
 | school | 144 | **75** | 75 (worst 8.1e-7) | 74 / 75 (one 1 % off: to look at) | 75 | 66 opening not through a layer's whole thickness, 3 a part not a box |
-Next: why 66 openings stop short of a layer (read their v-ranges against the layers'), the one 1 % area wall, then D1 + D3.
+**Update (same evening), both found and fixed, measured:** (1) the 66 "not through the thickness" were MY assumption: the reader's extrusion of a wall may run along either axis (a team wall: "width" 0.33 ft = its thickness, "depth" 209 ft = its length): the cut now goes through the box's THIN horizontal side, either u or v (unit test both ways = 86.000000). (2) The area gaps: tiled window rows whose rectangles miss each other by ~0.6 mm in the data (−15.382 vs −15.380 ft): the cut kept 0.6 mm wall slivers, web-ifc's booleans close them; decided (a detail, owner 2026-12-08 rule): edges closer than **1 mm are one edge** (`SNAP`, stated in the module; unit test: two windows 0.6 mm apart → one opening, volume exactly 80). web-ifc's own cut of one such wall is not watertight (6 open edges).
+| file | hosting walls | cut | same volume | same area | same extents (1 mm) | fall back |
+|---|---|---|---|---|---|---|
+| public sample | 41 | **41** | 41 (worst 1.1e-7) | 41 | 41 | 0 |
+| school | 144 | **141** | 141 (worst 5.6e-6) | **141** (worst 2.0e-6) | 141 | 3 (a part not a box) |
+Next: D1 (drop the reversed copy, proven exact) and D3 (the direct importer, same DB rows as today's IFC import).

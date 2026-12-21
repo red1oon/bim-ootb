@@ -21,14 +21,14 @@ const A = {};
 api.StreamAllMeshes(mid, f => {
   let ln; try { ln = api.GetLine(mid, f.expressID); } catch (e) { return; }
   let id = ln && ln.Tag && ln.Tag.value; if (!id || !/^\d+$/.test(String(id))) { const mm = /:(\d{3,9})$/.exec((ln && ln.Name && ln.Name.value) || ''); id = mm && mm[1]; }
-  if (!id) return; let tris = 0, g_area = 0, g_vol = 0; const lo = [1e18, 1e18, 1e18], hi = [-1e18, -1e18, -1e18]; const n = f.geometries.size();
+  if (!id) return; let tris = 0, g_area = 0, g_vol = 0; const g_keep = []; const lo = [1e18, 1e18, 1e18], hi = [-1e18, -1e18, -1e18]; const n = f.geometries.size();
   for (let i = 0; i < n; i++) { const g = f.geometries.get(i), md = api.GetGeometry(mid, g.geometryExpressID), v = api.GetVertexArray(md.GetVertexData(), md.GetVertexDataSize()), ix = api.GetIndexArray(md.GetIndexData(), md.GetIndexDataSize());
     if (v.length / 6 === 8 && ix.length === 36 && n > 1) { md.delete && md.delete(); continue; }
     tris += ix.length / 3; const M = g.flatTransformation; const W = [];
     for (let k = 0; k < v.length; k += 6) { const x = v[k], y = v[k + 1], z = v[k + 2], w = [M[0] * x + M[4] * y + M[8] * z + M[12], -(M[2] * x + M[6] * y + M[10] * z + M[14]), M[1] * x + M[5] * y + M[9] * z + M[13]]; W.push(w); for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], w[a]); hi[a] = Math.max(hi[a], w[a]); } }
-    for (let k = 0; k < ix.length; k += 3) { const r = av(W[ix[k]], W[ix[k + 1]], W[ix[k + 2]]); g_area += r[0]; g_vol += r[1]; }
+    for (let k = 0; k < ix.length; k += 3) { const r = av(W[ix[k]], W[ix[k + 1]], W[ix[k + 2]]); g_area += r[0]; g_vol += r[1]; if (ln.constructor && /WALL/i.test(ln.constructor.name || '')) g_keep.push([W[ix[k]], W[ix[k + 1]], W[ix[k + 2]]]); }
     md.delete && md.delete(); }
-  const o = A[id] || (A[id] = { tris: 0, area: 0, vol: 0, lo: [1e18, 1e18, 1e18], hi: [-1e18, -1e18, -1e18] }); o.tris += tris; o.area += g_area; o.vol += g_vol; for (let a = 0; a < 3; a++) { o.lo[a] = Math.min(o.lo[a], lo[a]); o.hi[a] = Math.max(o.hi[a], hi[a]); }
+  const o = A[id] || (A[id] = { tris: 0, area: 0, vol: 0, keep: [], lo: [1e18, 1e18, 1e18], hi: [-1e18, -1e18, -1e18] }); o.tris += tris; o.area += g_area; o.vol += g_vol; o.keep.push(...g_keep); for (let a = 0; a < 3; a++) { o.lo[a] = Math.min(o.lo[a], lo[a]); o.hi[a] = Math.max(o.hi[a], hi[a]); }
 });
 console.error = oe; console.log = ol; const tWebIfc = Date.now() - t; const memA = mem();
 // (b) DIRECT: the reader's own GLB
@@ -65,7 +65,17 @@ for (const [ei, w] of Object.entries(perWall)) { cutStat.walls++; if (w.refused)
   for (const pt of w.parts) { pt.W.forEach(q => { for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], q[a]); hi[a] = Math.max(hi[a], q[a]); } }); for (let k = 0; k < pt.F.length; k += 3) { const q = av(pt.W[pt.F[k]], pt.W[pt.F[k + 1]], pt.W[pt.F[k + 2]]); ar += q[0]; vo += q[1]; } }
   const T = A[w.ent.type_guid]; if (!T) continue; cutStat.judged++; if (vo < 0) cutStat.neg++;
   const dv = Math.abs(Math.abs(vo) - Math.abs(T.vol)) / Math.max(1e-9, Math.abs(T.vol)); cutStat.worstVol = Math.max(cutStat.worstVol, dv); if (dv <= 1e-3) cutStat.volOk++;
-  if (w.parts.length === 1) { cutStat.areaJudged++; const da = Math.abs(ar - T.area) / Math.max(1e-9, T.area); cutStat.worstArea = Math.max(cutStat.worstArea, da); if (da <= 1e-3) cutStat.areaOk++; }
+  if (w.parts.length === 1) { cutStat.areaJudged++; const da = Math.abs(ar - T.area) / Math.max(1e-9, T.area); cutStat.worstArea = Math.max(cutStat.worstArea, da); if (da <= 1e-3) cutStat.areaOk++;
+    else { // who is right? ours watertight (every edge in exactly 2 triangles) and web-ifc's duplicate faces (same 3 corners twice)
+      const key = p => p.map(x => x.toFixed(5)).join(','), edges = new Map(), pt = w.parts[0];
+      for (let k = 0; k < pt.F.length; k += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const e = [key(pt.W[pt.F[k + a]]), key(pt.W[pt.F[k + b]])].sort().join('|'); edges.set(e, (edges.get(e) || 0) + 1); }
+      const open = [...edges.values()].filter(c => c !== 2).length, seen = new Set(); let dupA = 0, dupN = 0;
+      for (const t of T.keep) { const k = t.map(key).sort().join('|'); if (seen.has(k)) { dupN++; dupA += av(t[0], t[1], t[2])[0]; } seen.add(k); }
+      const te = new Map(); for (const t of T.keep) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const e = [key(t[a]), key(t[b])].sort().join('|'); te.set(e, (te.get(e) || 0) + 1); }
+      const tOpen = [...te.values()].filter(c => c !== 2).length;
+      const hs = HB.holes[ei].map(o => [o.u0, o.u1, o.v0, o.v1, o.w0, o.w1].map(x => +x.toFixed(3))), ex = w.ent.extrusion;
+      console.log(`§SANDBOX_CUT_AREA_AUDIT2 today_edges_not_in_two_triangles=${tOpen} wall_ext_ft=${[ex.width_feet, ex.depth_feet, ex.height_feet].map(x => +x.toFixed(3))} holes_uvw_ft=${JSON.stringify(hs)}`);
+      console.log(`§SANDBOX_CUT_AREA_AUDIT ours_area=${ar.toFixed(4)} ours_edges_not_in_two_triangles=${open} today_area=${T.area.toFixed(4)} today_duplicate_faces=${dupN} their_area=${dupA.toFixed(4)} today_minus_duplicates=${(T.area - dupA).toFixed(4)} volume_ours=${Math.abs(vo).toFixed(4)} volume_today=${Math.abs(T.vol).toFixed(4)}`); } }
   const de = Math.max(...[0, 1, 2].map(a => Math.abs((T.hi[a] - T.lo[a]) - [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]][a]))); if (de <= 0.001) cutStat.extOk++; }
 const tParse = Date.now() - t - tGlb;
 // compare per ElementId (units: detect the scale from the median extent ratio, report it)
