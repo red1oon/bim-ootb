@@ -1090,9 +1090,11 @@ self.onmessage = async function(e) {
             if (_ps && _ps.HasProperties) {
               _psSets++;
               var _psName = (_ps.Name && _ps.Name.value) || '';
-              var _psSkip = _psRvt && !(_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) && _psName !== 'RvtSavedParameters';   // a .rvt-converted file: that pset only
+              var _psSkip = _psRvt && !(_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) && _psName !== 'RvtSavedParameters' && _psName !== 'RvtElementRecordGeometry';   // a .rvt-converted file: those psets only
+              var _psOnly = _psRvt && _psName === 'RvtElementRecordGeometry' ? ['BodySource', 'SavedMeshRefusal'] : null;   // §RVT-REFUSE-STANDIN: the reader's own body tags, two names only
               if (!_psSkip) _ps.HasProperties.forEach(function (h) {
                 var _pr = ifcApi.GetLine(modelID, h.value != null ? h.value : h);
+                if (_psOnly && _psOnly.indexOf((_pr && _pr.Name && _pr.Name.value) || '') < 0) return;
                 var _v = _pr && _pr.NominalValue && _pr.NominalValue.value;
                 if (_v == null) return;
                 _v = String(_v).trim();
@@ -1105,7 +1107,7 @@ self.onmessage = async function(e) {
           for (var _oi = 0; _oi < _objs.length; _oi++) for (var _vi = 0; _vi < _vals.length; _vi++) psets.push([_objs[_oi], _vals[_vi][0], _vals[_vi][1], _vals[_vi][2]]);
         }
       } catch (psErr) { console.warn('§CIVIL_PSETS_ERR ' + psErr.message); }
-      if (_psRvt) console.log('§RVT_PSETS file=' + filename + ' kept=' + psets.length + ' (pset RvtSavedParameters only)');
+      if (_psRvt) console.log('§RVT_PSETS file=' + filename + ' kept=' + psets.length + ' (pset RvtSavedParameters + RvtElementRecordGeometry BodySource/SavedMeshRefusal)');
       console.log('§CIVIL_PSETS file=' + filename + ' disc=' + _psDisc + ' rels=' + _psRels + ' psets=' + _psSets +
         ' values=' + psets.length + ' ms=' + (Date.now() - _psT0) + (psets.length ? '' : ' VACUOUS — no non-empty property values'));
     }

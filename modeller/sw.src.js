@@ -111,6 +111,7 @@ const PRECACHE_ASSETS = [
   'bom_tree_outliner.js',
   'cross_edges.js',
   'arc_editable.js',
+  '../viewer/standin_box.js',
   'sdg_cascade.js',
   'sdg_gate.js',
   'proj_order_ui.js',   // §S9 ERP Project Order panel (lazy-loads the Viewer-side ERP owners on first click)

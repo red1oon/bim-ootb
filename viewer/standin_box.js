@@ -44,6 +44,26 @@
     (root.StandinBox.byBuilding || (root.StandinBox.byBuilding = {}))[label || '?'] = root.StandinBox.last;
     return r.standins.length ? rows.filter(function (row) { return !drop[row[0]]; }) : rows;
   }
-  root.StandinBox = { find: find, filterRows: filterRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE };
+  // §RVT-REFUSE-STANDIN (prompts/RVT_LANE.md): the ONE rule both apps use. The reader wrote a box (one of BOX_SOURCES) where the .rvt HOLDS a
+  // saved mesh it could not read (SavedMeshRefusal "partial: <reason>"): that box is a fallback presented as the element, so it is REFUSED
+  // (not drawn, said loudly), the IFC-era §GEOM-HARDFAIL rule. no_saved_mesh / not_a_candidate / no refusal = outside this rule (counted).
+  var BOX_SOURCES = ['partition_element_record_bbox', 'partition_family_instance_turned_box', 'partition_beam_box_along_axis'];
+  function readerRefused(bodySource, refusal) {
+    return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0 && /^partial\b/.test(String(refusal || ''));
+  }
+  function isReaderBox(bodySource) { return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0; }
+  // rows of [guid, name, value] (pset RvtElementRecordGeometry) -> { refused: {guid: {reason}}, outside: n }
+  function refusedFromPsets(psetRows) {
+    var by = {}, refused = {}, outside = 0;
+    psetRows.forEach(function (r) { (by[r[0]] || (by[r[0]] = {}))[r[1]] = r[2]; });
+    Object.keys(by).forEach(function (g) {
+      var b = by[g].BodySource, f = by[g].SavedMeshRefusal;
+      if (readerRefused(b, f)) refused[g] = { reason: String(f).replace(/\d{2,}/g, '#').slice(0, 90) };
+      else if (isReaderBox(b)) outside++;
+    });
+    return { refused: refused, outside: outside };
+  }
+  root.StandinBox = { find: find, filterRows: filterRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE,
+    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.StandinBox;
 })(typeof window !== 'undefined' ? window : globalThis);

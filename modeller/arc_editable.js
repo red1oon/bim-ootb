@@ -263,6 +263,18 @@
   //   with the building key). AUDIT-FIRST: this NEVER touches op params/order/count — witness W-GEOMAP-WIRE W1
   //   proves ops byte-identical with/without it. Results land in the returned `geomap` block + §GEOMAP-VALIDATE
   //   logs only. Absent (every pre-existing caller + pure-node witnesses) ⇒ zero new code paths run.
+  // §RVT-REFUSE-STANDIN (bim-ootb prompts/RVT_LANE.md): the elements of a .rvt-opened model whose reader body is a box standing in for a
+  // saved mesh the file HOLDS but the reader could not read. The rule is ONE (viewer/standin_box.js StandinBox.refusedFromPsets, loaded by
+  // both apps); this reads the rows from element_pset_native. No table / no rows (any IFC-only building) -> null: zero new code paths.
+  function _readerRefusedMap(db) {
+    var rows;
+    try { var q = db.exec("SELECT guid, name, value FROM element_pset_native WHERE pset = 'RvtElementRecordGeometry' AND name IN ('BodySource','SavedMeshRefusal')"); rows = q.length ? q[0].values : []; }
+    catch (e) { return null; }
+    if (!rows.length) return null;
+    var SB = (typeof window !== 'undefined' && window.StandinBox) || (typeof globalThis !== 'undefined' && globalThis.StandinBox);
+    if (!SB || !SB.refusedFromPsets) { console.error(TAG + ' §RVT-REFUSE-STANDIN gate=missing (viewer/standin_box.js not loaded) rows=' + rows.length + ' — reader boxes cannot be judged'); return null; }
+    return SB.refusedFromPsets(rows);
+  }
   function buildSeedOps(db, geoDb, opts) {
     opts = opts || {};
     var gm = opts.classify && typeof opts.classify.validate === 'function' ? opts.classify : null;
@@ -301,6 +313,7 @@
     // (a meta-only seed renders honest raw boxes and already logs that degradation loudly upstream).
     var layerGate = geomIdx.table ? _layerGate(db, geoDb || db) : { armed: false, multiLayer: {}, layeredHashes: {}, nMulti: 0, nHashes: 0 };
     var layerRefused = 0;
+    var readerRef = geomIdx.table ? _readerRefusedMap(db) : null, readerRefused = 0, readerByClass = {};   // §RVT-REFUSE-STANDIN
     var anchorOps = [];   // §ANCHOR — collected SEPARATELY, appended AFTER the normal ops (see below)
     var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0, slideLayerRefused = 0;   // §SLIDE-SEED (ARC walls only)
     if (r.length) r[0].values.forEach(function (v) {
@@ -352,6 +365,12 @@
           hardfail++;
           console.error(TAG + ' §GEOM-HARDFAIL guid=' + guid + ' class=' + cls + ' no real geometry — skipped, not rendered');
           skipped.push({ guid: guid, ifc_class: cls, reason: 'no-real-geometry' }); return;
+        }
+        // §RVT-REFUSE-STANDIN: the reader drew a box where the .rvt holds a mesh it could not read — refuse, mirror §GEOM-HARDFAIL.
+        if (readerRef && readerRef.refused[guid]) {
+          readerRefused++; hardfail++; readerByClass[cls] = (readerByClass[cls] || 0) + 1;
+          console.error(TAG + ' §RVT-REFUSE-STANDIN guid=' + guid + ' class=' + cls + " reason='" + readerRef.refused[guid].reason + "' — the file holds this mesh, the reader wrote a box: skipped, not rendered");
+          skipped.push({ guid: guid, ifc_class: cls, reason: 'reader-refused-mesh' }); return;
         }
         // §LAYER-GATE refusal (Modeller half of §LOD400-ENVELOPE-GATE): the source authored this
         // element as N material layers, but its resolved mesh carries NO per-layer slab index —
@@ -505,11 +524,14 @@
     if (layerGate.armed) _log(TAG + ' §LAYER-GATE armed multiLayer=' + layerGate.nMulti +
       ' layeredHashes=' + layerGate.nHashes + ' refused=' + layerRefused +
       ' (authored multi-layer elements must resolve per-layer slabs — §LOD400-ENVELOPE)');
+    // §RVT-REFUSE-STANDIN honesty line — printed whenever the model carries the reader's body tags (a .rvt-opened model)
+    if (readerRef) (readerRefused ? console.error : _log)(TAG + ' §RVT-REFUSE-STANDIN building=' + (opts.building || '?') + ' refused=' + readerRefused + ' outside_rule=' + readerRef.outside +
+      (readerRefused ? ' FAIL the file holds these meshes, the reader could not read them: nothing seeded as a box. by_class=' + JSON.stringify(readerByClass) : ' (none refused)'));
     var aggParts = rest ? null : _aggregatePartsDrawn(db, ops, skipped, opts.building);   // §AGG-PARTS-DRAWN (M-2, measure only)
     return { ops: ops, skipped: skipped, aggParts: aggParts, discipline: hasDisc ? 'ARC' : 'fallback', matched: matched, unmatched: unmatched, tilted: tilted, colorN: colorN,
       geomAssets: geomAssets, realResolved: realResolved, hardfail: hardfail, noSubstrate: noSubstrate, geomTable: geomIdx.table, geomap: gmAudit,
       partsView: partsView, anchorN: anchorOps.length, layerGate: layerGate.armed ? { multiLayer: layerGate.nMulti, layeredHashes: layerGate.nHashes } : null,
-      layerRefused: layerRefused,
+      layerRefused: layerRefused, readerRefused: readerRefused,
       slide: { hosts: slideHostN, hostGuids: slideSeeded, openings: slide.openings, tableHosts: Object.keys(slide.hosts).length, layerRefused: slideLayerRefused,
         layeredHosts: Object.keys(slideSeeded).filter(function (g) { return !!(slide.hosts[g].layers && slide.hosts[g].layers.length); }).length } };   // §SLIDE-SEED
   }

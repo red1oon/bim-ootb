@@ -130,6 +130,7 @@
   "viewer/rates.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":["viewer/locale_loader.js","viewer/schedule_author.js"],"notDeps":[],"owner":""},
   "viewer/rvt_saved_params.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
   "viewer/schedule_author.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":["viewer/rates.js"],"notDeps":[],"owner":""},
+  "viewer/standin_box.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_LANE.md"},
   "viewer/vo_fold.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/vo_seal.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"}
  },
@@ -218,6 +219,7 @@
    {"kind":"tag","as":"bom_tree_outliner.js","onerror":"console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"},
    {"kind":"tag","as":"cross_edges.js","onerror":"console.warn('§XEDGE LOAD_FAIL cross_edges.js')"},
    {"kind":"tag","as":"real_geometry.js","onerror":"console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"},
+   {"kind":"tag","as":"../viewer/standin_box.js","onerror":"console.warn('§LOAD_FAIL standin_box.js')"},
    {"kind":"tag","as":"arc_editable.js","onerror":"console.warn('§ARC LOAD_FAIL arc_editable.js')"},
    {"kind":"tag","as":"sdg_cascade.js","onerror":"console.warn('§SDG LOAD_FAIL sdg_cascade.js')"},
    {"kind":"tag","as":"clipboard.js","onerror":"console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"},
@@ -348,6 +350,7 @@
   "bom_tree_outliner.js",
   "cross_edges.js",
   "arc_editable.js",
+  "../viewer/standin_box.js",
   "sdg_cascade.js",
   "sdg_gate.js",
   "proj_order_ui.js",
