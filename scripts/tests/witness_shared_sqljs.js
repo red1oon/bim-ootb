@@ -19,7 +19,7 @@
 //   S4 double_download_bytes: viewer+ERP and modeller+ERP, counted as above, on origin/main's merge base (before) and on this tree (after): before > 0, after = 0.
 //   S5 the ERP's database opens in node with the shared file: common/lib/sql-wasm.js + .wasm open erp/ad_seed.db and read ad_table.
 // RED: R1 a page still naming erp/sqljs/ (erp/period_close_ui.js as it was) is caught by S1 · R2 the load lists of the base tree give the 681,075 bytes
-//   (the counter can say "twice") · R3 a planted copy with one byte changed is refused by S2's comparison.
+//   (the counter can say "twice"; the base = the parent of the commit that added this witness, so it holds on main too, bim-ootb #4252) · R3 a planted copy with one byte changed is refused by S2's comparison.
 // Command: node scripts/tests/witness_shared_sqljs.js
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), vm = require('vm');
@@ -66,7 +66,9 @@ function doubleBytes(T, a, b) {
 
 (() => {
   const T = tree(null);
-  let base = ''; try { base = git(['merge-base', 'HEAD', 'origin/main']).trim(); } catch (e) { base = ''; }
+  // "before" = the tree just before the switch: the parent of the commit that added this witness (on main), else, on the branch that adds it, the merge base with origin/main
+  let base = '';
+  try { const add = git(['log', '--diff-filter=A', '--format=%H', '--', 'scripts/tests/witness_shared_sqljs.js']).trim().split('\n').filter(Boolean).pop(); base = add ? git(['rev-parse', add + '^']).trim() : git(['merge-base', 'HEAD', 'origin/main']).trim(); } catch (e) { base = ''; }
   // ---- S1: the population names the shared path
   const DIRS = ['erp/', 'nl/', 'reports/nl_', 'capex/', 'common/comm/'];
   const judgeS1 = TT => {
