@@ -54,7 +54,7 @@ module.exports = defineConfig({
   webServer: {
     command: `python3 -m http.server 8080 --directory "${DEPLOY_ROOT}"`,
     port: 8080,
-    reuseExistingServer: true,
+    reuseExistingServer: false,   // bim-compiler#96: reuse silently tested whatever server already held the port; now a bound 8080 fails loudly
     timeout: 10000,
   },
 });

@@ -1857,8 +1857,7 @@ async function exportProjectIFC(projectKey, flyout) {
 }
 </script>
 <script>if(new URLSearchParams(location.search).has('ignore-me'))localStorage.setItem('goatcounter-ignore','t')</script>
-<script data-goatcounter="https://red1oon.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
+<script>if(location.hostname==='red1oon.github.io'){var gc=document.createElement('script');gc.dataset.goatcounter='https://red1oon.goatcounter.com/count';gc.async=true;gc.src='//gc.zgo.at/count.js';document.head.appendChild(gc);}</script>
 <!-- About dialog -->
 <div id="about-dialog" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);justify-content:center;align-items:center" onclick="if(event.target===this)this.classList.remove('active')">
   <div style="background:rgba(10,10,30,0.97);border-radius:14px;padding:28px 32px;border:1px solid rgba(79,195,247,0.3);font-family:'Segoe UI',sans-serif;color:#e0e0e0;max-width:380px;width:90%;max-height:85vh;overflow-y:auto;text-align:center">
@@ -2308,7 +2307,8 @@ function downloadDIYScript() {
       'echo "  Starting server on http://localhost:8080"',
       'echo ""',
       'if [[ "$OSTYPE" == "darwin"* ]]; then open http://localhost:8080 &',
-      'elif command -v xdg-open &>/dev/null; then xdg-open http://localhost:8080 &; fi',
+      'elif command -v xdg-open &>/dev/null; then xdg-open http://localhost:8080 >/dev/null 2>&1 &',
+      'fi',
       'python3 -m http.server 8080',
     ].join('\n');
   }
