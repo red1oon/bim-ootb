@@ -299,7 +299,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
-<script src="arc_editable.js?v=bf17fa1b" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
+<script src="../viewer/standin_box.js?v=a2baff61" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
+<script src="arc_editable.js?v=72a51e84" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=b9a31803" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
 <script src="clipboard.js?v=8d95817b" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>

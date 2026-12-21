@@ -1714,7 +1714,7 @@ async function setupScene(A) {
     x.onclick = function() { el.remove(); };
     el.appendChild(x);
     document.body.appendChild(el);
-    if (A._standinNotes) A._rvtYellowStandins();
+    if (A._standinNotes || A._refusedStandins) A._rvtYellowStandins();
     console.log('§RVT_OPEN_YELLOW_SHOWN where=' + (where || 'after_reload') + ' stem=' + p.stem + ' chars=' + p.text.length);
   };
   // §RVT-FILM-V3 F6 (prompts/RVT_LANE.md): stand-in boxes are SAID on the card (they are not drawn: viewer/standin_box.js). Streaming knows them only
@@ -1722,6 +1722,14 @@ async function setupScene(A) {
   A._rvtYellowStandins = function(bld, list) {
     if (bld && list) (A._standinNotes || (A._standinNotes = {}))[bld] = list;
     var el = document.getElementById('rvt-yellow'), notes = A._standinNotes || {}, keys = Object.keys(notes).filter(function(k) { return notes[k].length; });
+    // §RVT-REFUSE-STANDIN: the refused stand-ins are said in RED on the same card (a fault, not a note)
+    var rf = A._refusedStandins || {}, rn = 0; Object.keys(rf).forEach(function(k) { rn += rf[k].n; });
+    if (el && rn) {
+      var rs = el.querySelector('.rvt-refused') || el.insertBefore(document.createElement('span'), el.querySelector('button'));
+      rs.className = 'rvt-refused'; rs.style.color = '#ff5a5a'; rs.style.fontWeight = '600';
+      rs.textContent = ' ' + rn + ' element' + (rn === 1 ? ' is' : 's are') + ' NOT drawn: the file holds ' + (rn === 1 ? 'its' : 'their') + ' shape but the reader could not read it (a fault to fix, see the console).';
+      console.log('§RVT_REFUSED_STANDIN_CARD refused=' + rn + ' chars=' + rs.textContent.length);
+    }
     if (!el || !keys.length) return;
     var n = 0, names = [];
     keys.forEach(function(k) { n += notes[k].length; notes[k].forEach(function(s) { if (names.indexOf(s.name) < 0) names.push(s.name); }); });

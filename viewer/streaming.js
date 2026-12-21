@@ -500,6 +500,23 @@ function setupStreaming(A) {
         rows = window.StandinBox.filterRows(rows, function (h) { return !!_boxH[h]; }, nearest);
         var _sl = window.StandinBox.byBuilding && window.StandinBox.byBuilding[nearest]; if (_sl && _sl.standins.length && A._rvtYellowStandins) A._rvtYellowStandins(nearest, _sl.standins);
       } catch (e) { console.warn('§RVT_STANDIN_BOXES_ERR ' + (e && e.message || e)); } }
+      // §RVT-REFUSE-STANDIN (bim-ootb prompts/RVT_LANE.md): the file holds this element's mesh but the reader could not read it and wrote a box:
+      // REFUSED, not drawn, said loudly (the IFC-era §GEOM-HARDFAIL rule). Only a .rvt-converted building has these rows; any other: no query result, no change.
+      if (window.StandinBox && window.StandinBox.refusedFromPsets) { try {
+        var _rc = A._rvtRefusedCache; if (!_rc || _rc.db !== A.db) {   // one query per opened DB, not per stream pass
+          var _rq = []; try { _rq = A.dbQuery("SELECT guid, name, value FROM element_psets WHERE pset = 'RvtElementRecordGeometry'") || []; } catch (e) { _rq = []; }   // no element_psets table (IFC-only resident): nothing to judge
+          _rc = A._rvtRefusedCache = { db: A.db, n: _rq.length, rf: _rq.length ? window.StandinBox.refusedFromPsets(_rq) : null };
+        }
+        if (_rc.rf) {
+          var _rf = _rc.rf, _n0 = rows.length, _byC = {}, _byR = {};
+          rows = rows.filter(function (r) { var x = _rf.refused[r[0]]; if (!x) return true; _byC[r[11]] = (_byC[r[11]] || 0) + 1; _byR[x.reason] = (_byR[x.reason] || 0) + 1; return false; });
+          var _nr = _n0 - rows.length, _top = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 6).map(function (k) { return k + '=' + o[k]; }).join(' | '); };
+          (A._refusedStandins || (A._refusedStandins = {}))[nearest] = { n: _nr, byClass: _byC };
+          (_nr ? console.error : console.log)('§RVT_REFUSED_STANDIN bld=' + nearest + ' rows=' + _n0 + ' refused=' + _nr + ' drawn=' + rows.length + ' outside_rule=' + _rf.outside +
+            (_nr ? ' FAIL the file holds these meshes, the reader could not read them: not drawn, a fault to fix. by_class=[' + _top(_byC) + '] by_reason=[' + _top(_byR) + ']' : ' (none refused)'));
+          if (_nr && A._rvtYellowStandins) A._rvtYellowStandins();
+        }
+      } catch (e) { console.error('§RVT_REFUSED_STANDIN_ERR ' + (e && e.message || e)); } }
       if (!rows.length) {
         console.log(`[S192] §DS_EMPTY bld=${nearest} — no streamable elements`);
         return;
