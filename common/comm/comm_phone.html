@@ -46,7 +46,7 @@
 
 <section id="s-log" class="hide"><h2>Post office</h2><button id="b-visit">Visit the post office</button><button class="sec" id="b-reset">Start over</button><div id="delivery" class="mut"></div><pre id="log"></pre></section>
 
-<script src="../../erp/sqljs/sql-wasm.js"></script>
+<script src="../lib/sql-wasm.js"></script>
 <script src="../../erp/kernel_ops.js"></script>
 <script src="../../erp/crud_core.js"></script>
 <script src="../../erp/ad_access.js"></script>
@@ -240,7 +240,7 @@
 
   (async function boot() {
     buttons(false);
-    SQL = await initSqlJs({ locateFile: function (f) { return '../../erp/sqljs/' + f; } });
+    SQL = await initSqlJs({ locateFile: function (f) { return '../lib/' + f; } });
     adDb = new SQL.Database(); adDb.exec(new TextDecoder().decode(await fetchWithProgress('access_seed.sql')));   // 154 KB of the rows canUpdate reads (§SEED-EQ: same verdicts as ad_seed.db)
     $('new-org').innerHTML = shim(adDb).prepare('SELECT ad_org_id AS id, name FROM ad_org WHERE ad_client_id=11 ORDER BY ad_org_id').all()
       .map(function (o) { return '<option value="' + o.id + '">' + o.name + ' (' + o.id + ')</option>'; }).join('');

@@ -29,7 +29,7 @@
     if (typeof global.initSqlJs === 'function') { cb(true); return; }
     try {
       var sc = global.document.createElement('script');
-      sc.src = 'sqljs/sql-wasm.js';
+      sc.src = '../common/lib/sql-wasm.js';   // J6-L2b (bim-ootb #4250): the ONE shared copy, byte-identical to erp/sqljs/ (kept in the repo, so old links still answer)
       sc.onload = function () { cb(typeof global.initSqlJs === 'function'); };
       sc.onerror = function () { cb(false); };
       (global.document.head || global.document.documentElement).appendChild(sc);
@@ -46,9 +46,9 @@
   function _freshDb() {
     // FS-17 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2o): a page that already initialised sql.js (idempiere.html
     // exposes window.SQL = its FTS5 build) gives the throwaway db from THAT build — pairing its initSqlJs glue with the
-    // plain sqljs/sql-wasm.wasm would mix two builds. No window.SQL (glassbowl) → the old lazy path, unchanged.
+    // plain common/lib/sql-wasm.wasm would mix two builds. No window.SQL (glassbowl) → the old lazy path, unchanged.
     if (global.SQL && typeof global.SQL.Database === 'function') return Promise.resolve(new global.SQL.Database());
-    if (!_sqlP) _sqlP = global.initSqlJs({ locateFile: function (f) { return 'sqljs/' + f; } });
+    if (!_sqlP) _sqlP = global.initSqlJs({ locateFile: function (f) { return '../common/lib/' + f; } });
     return _sqlP.then(function (SQL) { return new SQL.Database(); });
   }
 

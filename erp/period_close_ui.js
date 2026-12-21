@@ -25,7 +25,7 @@
     if (typeof global.initSqlJs === 'function') { cb(true); return; }
     try {
       var sc = global.document.createElement('script');
-      sc.src = 'sqljs/sql-wasm.js';
+      sc.src = '../common/lib/sql-wasm.js';   // J6-L2b (bim-ootb #4250): the ONE shared copy, byte-identical to erp/sqljs/ (kept in the repo, so old links still answer)
       sc.onload = function () { cb(typeof global.initSqlJs === 'function'); };
       sc.onerror = function () { cb(false); };
       (global.document.head || global.document.documentElement).appendChild(sc);
