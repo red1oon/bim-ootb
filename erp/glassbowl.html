@@ -572,7 +572,7 @@ function applyChain(ch){curChain=ch;rebuildLit();buildStrip();draw();}
 function setTrace(on){if(on)focusId=null;traceMode=on;document.getElementById("strip").classList.toggle("open",on);var rw=document.getElementById("recwrap");if(rw)rw.classList.toggle("open",on);var rp=document.getElementById("recpick");if(rp)rp.classList.toggle("open",on);if(!on)qrClose();var _tb=document.getElementById("traceBtn");if(_tb)_tb.classList.toggle("active",on);if(on){if(!curChain.length&&LIN)curChain=LIN.chain;rebuildLit();buildStrip();traceJive();}draw();if(on)ensureXcheck();}
 window.gbTrace=function(){setTrace(!traceMode);};window.gbTraceOn=function(){return traceMode;};  /* §GB-PILLS trace handler (was loose traceBtn) */
 // load the sql.js bundle ONCE, retain it (GDB) for the xcheck AND the record search.
-function withBundle(cb){if(GDB){cb(GDB);return;}try{var sc=document.createElement("script");sc.src="sqljs/sql-wasm.js";sc.onload=function(){if(!window.initSqlJs){xcDone("skip=no-initSqlJs");return;}window.initSqlJs({locateFile:function(f){return "sqljs/"+f;}}).then(function(SQL){return fetch("glassbowl_data.db").then(function(r){return r.arrayBuffer();}).then(function(buf){GDB=new SQL.Database(new Uint8Array(buf));cb(GDB);});}).catch(function(e){xcDone("error="+e.message);});};sc.onerror=function(){xcDone("skip=no-sqljs-asset");};document.head.appendChild(sc);}catch(e){xcDone("error="+e.message);}}
+function withBundle(cb){if(GDB){cb(GDB);return;}try{var sc=document.createElement("script");sc.src="../common/lib/sql-wasm.js";sc.onload=function(){if(!window.initSqlJs){xcDone("skip=no-initSqlJs");return;}window.initSqlJs({locateFile:function(f){return "../common/lib/"+f;}}).then(function(SQL){return fetch("glassbowl_data.db").then(function(r){return r.arrayBuffer();}).then(function(buf){GDB=new SQL.Database(new Uint8Array(buf));cb(GDB);});}).catch(function(e){xcDone("error="+e.message);});};sc.onerror=function(){xcDone("skip=no-sqljs-asset");};document.head.appendChild(sc);}catch(e){xcDone("error="+e.message);}}
 // walk the bundle for ANY seed order, using the declarative LIN.steps (dep=seed|prior table) — extract.
 function walkBundle(db,seed){var got={},chain=[];LIN.steps.forEach(function(s){var pid=s.dep==="seed"?seed:(got[s.dep]?got[s.dep].id:null),row=null;if(pid!=null){var res=db.exec(s.base+pid+s.order);if(res.length&&res[0].values.length){var cols=res[0].columns,v=res[0].values[0],o={};cols.forEach(function(c,i){o[c]=v[i];});row=o;}}if(row){got[s.table]=row;chain.push({table:s.table,friendly:s.friendly,id:row.id,documentno:row.documentno==null?null:row.documentno,amount:row.amount==null?null:row.amount});}else chain.push({table:s.table,friendly:s.friendly,id:null,documentno:null,amount:null});});return chain;}
 function xcDone(msg){console.log("\u00a7LIFECYCLE-XCHECK "+msg);window.__xchecked=true;}
@@ -882,15 +882,15 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <script src="tip_fold.js?v=f020abc1"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=0986eb94"></script>
-<script src="ledger_core.js?v=b7e05be4"></script>
+<script src="ledger_core.js?v=e5a62841"></script>
 <script src="crud_overlay.js?v=ef9cf901"></script>
 <!-- Period-close in-app (§INTEG-WIRE) — fold the live sidecar op-log → ONE signed checkpoint = balance b/f; bootstrap from it on load. -->
 <script src="erp_period_close.js?v=ddc91c3c"></script>
 <script src="erp_pq_seal.js?v=b8468a7b"></script>
-<script src="period_close_ui.js?v=1e5df44a"></script>
+<script src="period_close_ui.js?v=6388d886"></script>
 <!-- Disposable-host persistence (§INTEG-WIRE-B) — back the books up to a SIGNED snapshot the user owns; restore on a fresh device (replay → recompute tip == signed tip). -->
 <script src="erp_replica_client.js?v=097cd582"></script>
-<script src="erp_persist_ui.js?v=528c0b05"></script>
+<script src="erp_persist_ui.js?v=91aa4034"></script>
 <!-- Report (read face of the op-log) — peer overlay; the ring's ▤ verb folds a Receipt from the bundle. PURE READ. (CRUD_P_R_REPORT.md R1) -->
 <script src="report_overlay.js?v=4f6df81e"></script>
 <!-- §INTEG-WIRE — mount the period-close control into the info panel (the op-log's natural home: compact → checkpoint). -->

@@ -320,30 +320,8 @@ test.describe('S250 §7 — Ortho Aspect Ratio', () => {
 
 // ─── §8 — Contributed IFC Upload ───
 
-test.describe('S250 §8 — Contributed Upload', () => {
-
-  test('20.22 T_S250_22: Import card has Share button @fast', async ({ page }) => {
-    await openViewer(page);
-    const hasContribute = await page.evaluate(() => {
-      return typeof (window.APP || {}).contributeBuilding === 'function';
-    });
-    console.log('§S250_22 contributeBuilding function = ' + hasContribute);
-    expect(hasContribute).toBe(true);
-  });
-
-  test('20.23 T_S250_23: contributeBuilding uploads with meta JSON @fast', async ({ page }) => {
-    await openViewer(page);
-    const check = await page.evaluate(() => {
-      var A = window.APP;
-      if (!A || !A.contributeBuilding) return false;
-      var src = A.contributeBuilding.toString();
-      return src.includes('meta.json') && src.includes('timezone') &&
-             src.includes('disciplines') && src.includes('elementCount');
-    });
-    console.log('§S250_23 meta JSON includes required fields = ' + check);
-    expect(check).toBe(true);
-  });
-});
+// 20.22 / 20.23 removed 2026-12-21 (BIMCompiler#99): they asserted APP.contributeBuilding from contribute.js, a file nothing loads —
+// the unified Share sheet (share.js, contributeToOOTB) replaced it, so both could never pass.
 
 // ─── §10 — BBox Selection Correlation Fix ───
 

@@ -169,8 +169,12 @@ function align(src, have, want, insertable, lines, file, entry) {
  * B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC" §1-§4): every site whose target is a file in the repo gets that file's code,
  *   the first 8 hex of the SHA-256 of its bytes. A loader's bytes hold its children's codes, so codes are computed children first (a cycle is refused, naming it).
  *   Not coded, kept exactly as the file has it: a pinned site (the service-worker register line), another site's address, a file that is not on disk, and a file's reference to itself.
- *   With `raise`, the app's CACHE_VERSION goes up by one when the code of a site in a file of the app's own folder changed (B3-OUT rule 5: no service worker serves a
- *   file outside it; the cache is keyed WITHOUT the query, so the new version is what makes a user's browser fetch the file again); nothing changed, nothing raised.
+ *   [Before J6-L3: with `raise`, the app's CACHE_VERSION went up by one when the code of a site in a file of the app's own folder changed (B3-OUT rule 5: no service worker
+ *   serves a file outside it). J6-L3: no raise; swGenerate() derives the version.]
+ *   B3-OUT rule 5, EXTENDED for common/lib/ (J6-L2b, bim-ootb #4250): a worker may precache and serve the ONE shared copy of a library under common/lib/ (the ERP's
+ *   '../common/lib/sql-wasm.{js,wasm}', the viewer's and modeller's web-ifc / planegcs / sql-wasm), so a user of two apps downloads it once, not once per app folder.
+ *   It is safe because the version of every worker is derived from the files it names, common/lib/ ones included (swOutsideNames): a changed shared library moves the
+ *   version of each app whose worker lists it, which is what the rule protected. Any other file outside the app folder stays the app's own business (rule 5 as before).
  * @param {string} root @param {string} app
  * @param {{manifest?:object, texts?:Map<string,string>, raise?:boolean}} [o] - an in-memory manifest / file texts to use instead of the disk
  * @returns {{out:Map<string,string>, lines:string[], fails:string[], changes:object[], coded:Map<string,number>, kept:object, cacheVersion:{from:string,to:string}|null}}

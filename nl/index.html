@@ -243,7 +243,7 @@ body.sheet.sheet-pill #talkPill { display: flex; position: fixed; inset: 4px; al
   }
   let SQLp = null;
   function sqlJs() {
-    if (!SQLp) SQLp = new Promise((res, rej) => { const s = document.createElement('script'); s.src = '../viewer/lib/sql-wasm.js'; s.onload = () => initSqlJs({ locateFile: f => '../viewer/lib/' + f }).then(res, rej); s.onerror = () => rej(new Error('sql-wasm.js not loaded')); document.head.appendChild(s); });
+    if (!SQLp) SQLp = new Promise((res, rej) => { const s = document.createElement('script'); s.src = '../common/lib/sql-wasm.js'; s.onload = () => initSqlJs({ locateFile: f => '../common/lib/' + f }).then(res, rej); s.onerror = () => rej(new Error('sql-wasm.js not loaded')); document.head.appendChild(s); });
     return SQLp;
   }
   const nameOf = u => decodeURIComponent(String(u).split(/[\\/]/).pop().split('?')[0]).replace(/(_extracted|_meta)?\.(db|sqlite3?)$/i, '').replace(/_/g, ' ');

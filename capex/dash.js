@@ -6,7 +6,7 @@
     title: 'CAPEX Project Management — Executive Dashboard',
     subtitle: 'Single view of all projects · Plan · Monitor · Control · Deliver',
     brand: 'PMO', brandSub: 'Project Management Office',
-    erpDb: '../erp/ad_seed.db', sqlJs: '../erp/sqljs/sql-wasm.js', sqlWasm: '../erp/sqljs/sql-wasm.wasm',
+    erpDb: '../erp/ad_seed.db', sqlJs: '../common/lib/sql-wasm.js', sqlWasm: '../common/lib/sql-wasm.wasm',   // J6-L2b: the shared copy
     legacySnapshot: 'legacy_snapshot.json', buildingsBase: '../buildings/', viewerUrl: '../viewer/viewer.html', erpUrl: '../erp/idempiere.html', legacyUi: 'http://localhost:8088/webui/index.zul'
   }, window.CAPEX_CFG || {});
   var Q = new URLSearchParams(location.search);
