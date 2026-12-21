@@ -54,13 +54,13 @@ svg { display: block; }
 </header>
 <div id="trail"></div>
 <div id="wrap"><svg id="svg"></svg></div>
-<script src="../viewer/lib/sql-wasm.js"></script>
+<script src="../common/lib/sql-wasm.js"></script>
 <script src="../viewer/decoder.js"></script>
 <script>
 (async function () {
   'use strict';
   const D = window.BimDecoder, $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
-  const SQL = await initSqlJs({ locateFile: f => '../viewer/lib/' + f });
+  const SQL = await initSqlJs({ locateFile: f => '../common/lib/' + f });
   const res = await fetch('../buildings/HHS_Office_Federated_extracted.db'), total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
   for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length; $('status').textContent = 'Loading the building… ' + (total ? Math.round(100 * got / total) + '%' : ''); }
   const buf = new Uint8Array(got); { let o = 0; parts.forEach(p => { buf.set(p, o); o += p.length; }); }

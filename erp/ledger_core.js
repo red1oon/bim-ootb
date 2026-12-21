@@ -10,7 +10,7 @@
 //   env.kernel()    the KernelOps instance this ledger seals with. The ERP page passes its one KernelOps; the VIEWER passes KernelOps.create() (a SECOND instance with the device signer on it),
 //                   so the viewer's own building op-log (the global KernelOps, no signer) is never touched.
 //   env.withBundle  cb(db) with the BASE database (the ERP: the dictionary bundle; the viewer: its Project-Order store)
-//   env.initSql     () -> Promise<SQL> (default: global.initSqlJs with the ERP's sqljs/ locateFile)
+//   env.initSql     () -> Promise<SQL> (default: global.initSqlJs with the shared ../common/lib/ locateFile (J6-L2b))
 //   env.signer()    ErpSigner (peers / verify), env.ledgerFile() LedgerFile, both optional
 //   env.hooks       { toast(msg), bimStoreSync(rows), relayPush(rows)->Promise, deliverCommitted(rows, db)->Promise }: the commit fan-out, injected; absent = no fan-out
 (function (root) {
@@ -439,7 +439,7 @@
       SIDE_CBS.push(cb);
       if (SIDE_PENDING) return;
       var K = kernel();
-      var initSql = env.initSql || (typeof global.initSqlJs === 'function' ? function () { return global.initSqlJs({ locateFile: function (f) { return 'sqljs/' + f; } }); } : null);
+      var initSql = env.initSql || (typeof global.initSqlJs === 'function' ? function () { return global.initSqlJs({ locateFile: function (f) { return '../common/lib/' + f; } }); } : null);
       if (!initSql || !K) { _flushSideCbs(null); return; }
       SIDE_PENDING = true;
       initSql().then(function (SQL) {

@@ -498,6 +498,8 @@ const PRECACHE_ASSETS = [
   'theme/default/images/login-logo.png',
   'doublebubble.jpg',     // big/main brand mark (login card · header · System Monitor) — NEUTRAL, not iDempiere's logo
   'favicon.png',          // tab/favicon (small bubble) — replaces the browser's default globe
+  '../common/lib/sql-wasm.js',
+  '../common/lib/sql-wasm.wasm',
   // §MANIFEST:END precache
 ];
 

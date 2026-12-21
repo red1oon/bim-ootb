@@ -1293,6 +1293,8 @@
   "theme/default/images/header-logo.png",
   "theme/default/images/login-logo.png",
   "doublebubble.jpg",
-  "favicon.png"
+  "favicon.png",
+  "../common/lib/sql-wasm.js",
+  "../common/lib/sql-wasm.wasm"
  ]
 }

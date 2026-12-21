@@ -720,7 +720,7 @@
     for (var i = 0; i < 600 && !(global.__crud && global.__idmpDb && global.KernelOps && global.CrudCore && global.initSqlJs && global.AdAccess && global.CommStore && document.getElementById('idmp-status')); i++) await new Promise(function (r) { setTimeout(r, 100); });
     if (!(global.__crud && global.CommStore && global.__idmpDb)) { log('🔴 §TEAM_BOOT prerequisites missing'); _resolveReady(false); return; }
     if (global.TeamVersions) await global.TeamVersions.ready;      // §16.33: signed upcaster sets are verified and loaded BEFORE the first fold
-    SQL = await global.initSqlJs({ locateFile: function (f) { return 'sqljs/' + f; } });
+    SQL = await global.initSqlJs({ locateFile: function (f) { return '../common/lib/' + f; } });   // J6-L2b (bim-ootb #4250): the ONE shared copy, byte-identical to erp/sqljs/ (kept in the repo, so old links still answer)
     dev = await kvGet('device'); cfg = (await kvGet('cfg')) || {};
     // CL8 (encryption): an older device object gets its ECDH key from the comm layer's own helper, and the SAME object is written back so the
     // phone page and this page keep ONE identity. Absent helper (pre-CL8 comm layer) = no-op.
