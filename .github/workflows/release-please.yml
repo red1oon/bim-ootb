@@ -23,7 +23,25 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v4
+      - id: release
+        uses: googleapis/release-please-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           # config = release-please-config.json + .release-please-manifest.json (repo root, manifest mode)
+      # J6-G3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-G3, bim-ootb #4248): the release just cut carries the Code Facts add-on as an install file,
+      # code-facts-<version>.vsix (the version is devtools/vscode/code-facts/package.json's). Here, in the job that cut it: a release made with
+      # GITHUB_TOKEN starts no `release: published` workflow (curate-release.yml has never run on one; v1.99.3 has no assets).
+      # Install: download it from the release, then  code --install-extension code-facts-<version>.vsix
+      - if: ${{ steps.release.outputs.release_created }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.tag_name }}
+      - if: ${{ steps.release.outputs.release_created }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Attach the Code Facts add-on (.vsix) to the release
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node devtools/vscode/pack.js --attach "${{ steps.release.outputs.tag_name }}" < /dev/null

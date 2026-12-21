@@ -8,8 +8,11 @@
 // Why not a symlink into ~/.vscode/extensions: VS Code ignores a folder that its extensions.json does not list
 // (measured, VS Code 1.146.0). Why not `vsce`: it is an npm package; this file needs only node.
 // A .vsix is a zip with the extension under extension/, a manifest and a content-types file. tests/ are left out.
-// Usage: node devtools/vscode/pack.js [<extension folder>] [--out <dir>] [--install]
+// Usage: node devtools/vscode/pack.js [<extension folder>] [--out <dir>] [--install] [--attach <release tag>]
 //   --install  also runs `code --install-extension` (the developer's own VS Code). Never run by a witness on a real profile.
+//   --attach   J6-G3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-G3; bim-ootb #4248): also uploads the packed file to that GitHub release with `gh release upload --clobber`.
+//              The release workflows (release-please.yml, auto-publish-release.yml) run it right after they cut a release, so every release carries
+//              code-facts-<version>.vsix (the version is the add-on's package.json). Witness: devtools/vscode/tests/witness_vsix_release.js (W-VSIX-RELEASE).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -74,9 +77,10 @@ function pack(extDir, outDir) {
 module.exports = { pack, zip, crc32 };
 if (require.main === module) {
   const a = process.argv.slice(2);
-  const oi = a.indexOf('--out');
+  const oi = a.indexOf('--out'), ai = a.indexOf('--attach');
   const outDir = oi >= 0 ? path.resolve(a[oi + 1]) : path.join(__dirname, 'dist');
-  const extDir = path.resolve(a.find((x, i) => !x.startsWith('--') && (oi < 0 || i !== oi + 1)) || path.join(__dirname, 'code-facts'));
+  const extDir = path.resolve(a.find((x, i) => !x.startsWith('--') && (oi < 0 || i !== oi + 1) && (ai < 0 || i !== ai + 1)) || path.join(__dirname, 'code-facts'));
+  if (ai >= 0 && (!a[ai + 1] || a[ai + 1].startsWith('--'))) { console.log('§CODEFACTS_PACK_ATTACH verdict=FAIL reason="--attach needs a release tag" (nothing packed)'); process.exit(1); }
   const r = pack(extDir, outDir);
   console.log('§CODEFACTS_PACK id=' + r.id + ' version=' + r.version + ' files=' + r.files.length + ' bytes=' + r.bytes + ' source=' + r.sourceHash.slice(0, 12) + ' file=' + r.file);
   if (a.includes('--install')) {
@@ -84,4 +88,9 @@ if (require.main === module) {
     console.log('§CODEFACTS_PACK_INSTALL exit=' + i.status + (i.status === 0 ? '  → reload VS Code (Developer: Reload Window)' : '  → is `code` on your PATH? Otherwise: Extensions view ▸ … ▸ Install from VSIX'));
     process.exitCode = i.status || 0;
   } else console.log('install:  code --install-extension ' + path.relative(process.cwd(), r.file) + '      (or: Extensions view ▸ … ▸ Install from VSIX)');
+  if (ai >= 0) {   // J6-G3: the release's own copy of the add-on
+    const tag = a[ai + 1], u = cp.spawnSync('gh', ['release', 'upload', tag, r.file, '--clobber'], { stdio: 'inherit' });
+    console.log('§CODEFACTS_PACK_ATTACH tag=' + tag + ' file=' + path.relative(process.cwd(), r.file) + ' bytes=' + r.bytes + ' version=' + r.version + ' exit=' + u.status + ' verdict=' + (u.status === 0 ? 'PASS' : 'FAIL'));
+    if (u.status !== 0) process.exitCode = u.status || 1;
+  }
 }

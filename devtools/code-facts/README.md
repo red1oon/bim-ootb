@@ -58,6 +58,11 @@ the first writers; **Shift+F12** (Find All References) lists every reading and w
 (the same list as `q @`, Enter on a row opens the place), *Code Facts: Who touches this table*, *Code Facts: Build the Code Dictionary*. It reads the same
 generated file as the terminal, through the same `query.js`; nothing is written. Reinstall the add-on after a pull: `node devtools/vscode/pack.js --install`.
 
+**Install the add-on without packing it yourself:** every GitHub release of this repo carries it as an install file. Download `code-facts-<version>.vsix`
+from the latest release (the repo's *Releases* page, *Assets*), then run `code --install-extension code-facts-<version>.vsix` (or in VS Code:
+Extensions view ▸ … ▸ *Install from VSIX*), and *Developer: Reload Window*. The release workflows attach it when they cut a release
+(`node devtools/vscode/pack.js --attach <tag>`; the version is `devtools/vscode/code-facts/package.json`'s).
+
 **As windows in the ERP (localhost, System Administrator role):**
 ```
 node devtools/code-facts/code-facts.js dict --bundle   # also writes devtools/code-facts/code_dictionary.bundle.mjs (generated, git-ignored)
