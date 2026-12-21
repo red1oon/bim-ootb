@@ -129,6 +129,12 @@ self.onmessage = async function(e) {
   // Stash them so locateFile mints the Blob URL in-worker — emscripten never fetches the wasm
   // itself, which is what aborted offline imports ("both async and sync fetching ... failed").
   if (e.data.wasmBytes) self._WEBIFC_WASM_BYTES = e.data.wasmBytes;
+  // §RVT-IMPORT-WELD (prompts/RVT_IMPORT_WELD.md): leanMesh is set by import.js only for a file converted from a .rvt; an .ifc never loads this
+  var _lean = null;
+  if (e.data.leanMesh) {
+    try { importScripts('vertex_weld.js', 'rvt_mesh_lean.js'); _lean = { t: 0, touched: 0, guarded: 0, failed: 0, v0: 0, v1: 0, t0: 0, t1: 0, h0: new Set(), h1: new Set(), memo: new Map() }; }
+    catch (eL) { console.warn('§RVT_WELD_FAIL load ' + eL.message + ' (the mesh stays as read)'); }
+  }
   try {
     // Phase 1: Initialize web-ifc (10%)
     post('progress', 5, 'Starting IFC parser...');
@@ -501,7 +507,7 @@ self.onmessage = async function(e) {
       try {
         const flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID);
         // Try all geometries in flatMesh, merge vertices
-        var allVerts = [], allIdx = [], vertOffset = 0;
+        var allVerts = [], allIdx = [], vertOffset = 0, partEnds = [];
         var bestColor = null;
         var geoCount = flatMesh.geometries.size();
         for (let gi = 0; gi < geoCount; gi++) {
@@ -539,7 +545,7 @@ self.onmessage = async function(e) {
           for (var ii = 0; ii < idx.length; ii++) {
             allIdx.push(idx[ii] + vertOffset);
           }
-          vertOffset += vc;
+          vertOffset += vc; partEnds.push(allIdx.length);
           if (!bestColor && geo.color && geo.color.x !== undefined) bestColor = geo.color;
         }
         // S252: If geo.color was white/missing, use material association colour map
@@ -565,18 +571,12 @@ self.onmessage = async function(e) {
           }
           // Content-hash geometry for dedup: identical shapes share one BLOB
           var idxBuf = new Int32Array(allIdx).buffer;
-          var hashSrc = new Uint8Array(positions.byteLength + idxBuf.byteLength);
-          hashSrc.set(new Uint8Array(positions.buffer), 0);
-          hashSrc.set(new Uint8Array(idxBuf), positions.byteLength);
-          var h = 0x811c9dc5;
-          for (var hi = 0; hi < hashSrc.length; hi++) {
-            h ^= hashSrc[hi]; h = Math.imul(h, 0x01000193);
+          var geomHash = _geomHash(positions, idxBuf);
+          var fullPos = positions, fullCount = vertCount;   // the box below is always taken from the mesh as read
+          if (_lean) {
+            var _lr = _leanMesh(_lean, positions, idxBuf, partEnds, geomHash);
+            if (_lr) { positions = _lr.positions; idxBuf = _lr.idxBuf; geomHash = _lr.hash; vertCount = positions.length / 3; }
           }
-          var h2 = 0x6c62272e;
-          for (var hi = hashSrc.length - 1; hi >= 0; hi--) {
-            h2 ^= hashSrc[hi]; h2 = Math.imul(h2, 0x01000193);
-          }
-          var geomHash = (h >>> 0).toString(16).padStart(8,'0') + (h2 >>> 0).toString(16).padStart(8,'0');
           // Compute vertex normals (area-weighted, same algorithm as Three.js)
           var normals = new Float32Array(positions.length);
           var idxArr = new Int32Array(idxBuf);
@@ -615,8 +615,8 @@ self.onmessage = async function(e) {
           if (!el._bboxX) {
             var _mnx = Infinity, _mny = Infinity, _mnz = Infinity;
             var _mxx = -Infinity, _mxy = -Infinity, _mxz = -Infinity;
-            for (var vi2 = 0; vi2 < vertCount; vi2++) {
-              var _px = positions[vi2*3], _py = positions[vi2*3+1], _pz = positions[vi2*3+2];
+            for (var vi2 = 0; vi2 < fullCount; vi2++) {
+              var _px = fullPos[vi2*3], _py = fullPos[vi2*3+1], _pz = fullPos[vi2*3+2];
               if (_px < _mnx) _mnx = _px; if (_px > _mxx) _mxx = _px;
               if (_py < _mny) _mny = _py; if (_py > _mxy) _mxy = _py;
               if (_pz < _mnz) _mnz = _pz; if (_pz > _mxz) _mxz = _pz;
@@ -624,8 +624,8 @@ self.onmessage = async function(e) {
             el._bboxX = _mxx - _mnx;
             el._bboxY = _mxy - _mny;
             el._bboxZ = _mxz - _mnz;
-            if (vertCount > 125570) {
-              console.log('§BBOX_BIGMESH guid=' + el.guid + ' verts=' + vertCount +
+            if (fullCount > 125570) {
+              console.log('§BBOX_BIGMESH guid=' + el.guid + ' verts=' + fullCount +
                 ' bbox=' + el._bboxX.toFixed(2) + 'x' + el._bboxY.toFixed(2) + 'x' + el._bboxZ.toFixed(2) +
                 ' (over the 125,570 apply-limit that used to §GEOM_SKIP this element)');
             }
@@ -650,6 +650,13 @@ self.onmessage = async function(e) {
         const pct = 50 + Math.floor((geomDone / geomTotal) * 40);
         post('progress', pct, 'Building 3D shapes — ' + geomDone + ' of ' + geomTotal + ' done...');
       }
+    }
+
+    if (_lean) {
+      var _hp = (typeof performance !== 'undefined' && performance.memory) ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a';
+      console.log('§RVT_WELD elements=' + geometries.length + ' touched=' + _lean.touched + ' verts=' + _lean.v0 + '->' + _lean.v1 + ' tris=' + _lean.t0 + '->' + _lean.t1 +
+        ' hashes=' + _lean.h0.size + '->' + _lean.h1.size + ' weld_only=' + _lean.guarded + ' failed=' + _lean.failed + ' secs=' + (_lean.t / 1000).toFixed(2) + ' heap_mb=' + _hp +
+        (!geometries.length ? ' INCONCLUSIVE(no mesh)' : _lean.touched ? '' : ' NO-OP'));
     }
 
     // Ghost admission: elements without geometry are BOM containers (IfcCurtainWall, IfcStair).
@@ -1187,6 +1194,32 @@ self.onmessage = async function(e) {
     self.postMessage({ type: 'error', message: err.message || String(err) });
   }
 };
+
+// Content hash of one mesh (two 32-bit FNV-1a passes, forward and backward): the key of component_geometries
+function _geomHash(positions, idxBuf) {
+  var hashSrc = new Uint8Array(positions.byteLength + idxBuf.byteLength);
+  hashSrc.set(new Uint8Array(positions.buffer), 0);
+  hashSrc.set(new Uint8Array(idxBuf), positions.byteLength);
+  var h = 0x811c9dc5, h2 = 0x6c62272e, i;
+  for (i = 0; i < hashSrc.length; i++) { h ^= hashSrc[i]; h = Math.imul(h, 0x01000193); }
+  for (i = hashSrc.length - 1; i >= 0; i--) { h2 ^= hashSrc[i]; h2 = Math.imul(h2, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+// §RVT-IMPORT-WELD: one element's lean mesh (a repeated shape is worked out once), or null = keep it as read. S = the pass's counters.
+function _leanMesh(S, positions, idxBuf, ends, hash) {
+  var t0 = performance.now(), key = hash + ':' + ends.join(','), r = S.memo.get(key);
+  if (r === undefined) {
+    try { r = self.RvtMeshLean.lean(positions, new Int32Array(idxBuf), ends); if (r) r.hash = _geomHash(r.positions, r.indices.buffer); }
+    catch (e) { r = null; S.failed++; console.warn('§RVT_WELD_FAIL mesh ' + e.message); }
+    S.memo.set(key, r);
+  }
+  S.v0 += positions.length / 3; S.t0 += idxBuf.byteLength / 12; S.h0.add(hash);
+  S.v1 += (r ? r.positions : positions).length / 3; S.t1 += (r ? r.indices.buffer : idxBuf).byteLength / 12; S.h1.add(r ? r.hash : hash);
+  if (r) { S.touched++; if (r.guarded) S.guarded++; }
+  S.t += performance.now() - t0;
+  return r && { positions: r.positions.slice(), idxBuf: r.indices.buffer.slice(0), hash: r.hash };   // copies: each element's buffers are transferred on their own
+}
 
 function post(type, pct, phase) {
   self.postMessage({ type: type, pct: pct, phase: phase });

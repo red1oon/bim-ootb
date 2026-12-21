@@ -166,7 +166,7 @@ function setupImport(A) {
     console.log('[S220] §IMPORT_START file=' + file.name + ' size=' + sizeMB + 'MB');
 
     return new Promise((resolve, reject) => {
-      const workerUrl = new URL('import_worker.js?v=699e902f', location.href).href;
+      const workerUrl = new URL('import_worker.js?v=7d91ff8e', location.href).href;
       const worker = new Worker(workerUrl);
 
       worker.onmessage = async function(e) {
@@ -405,11 +405,19 @@ function setupImport(A) {
     }
   };
 
+  // §RVT-IMPORT-WELD (prompts/RVT_IMPORT_WELD.md, W-RVT-WELD): a file converted from a .rvt (rvt_open.js marks it) gets the lean mesh; an .ifc never does.
+  // Kill switch: ?rvtweld=0 or localStorage rvt_weld_off=1.
+  function _leanMeshFor(file) {
+    if (!file._fromRvt) return false;
+    var off = false; try { off = localStorage.getItem('rvt_weld_off') === '1'; } catch (e) { }
+    return !off && new URLSearchParams(location.search).get('rvtweld') !== '0';
+  }
+
   // Parse one IFC file via worker — returns promise with raw data
   function _parseOneIFC(file, onProgress, forceGeorefOffset) {
     return new Promise(function(resolve, reject) {
       file.arrayBuffer().then(function(arrayBuffer) {
-        var worker = new Worker(new URL('import_worker.js?v=699e902f', location.href).href);
+        var worker = new Worker(new URL('import_worker.js?v=7d91ff8e', location.href).href);
         worker.onmessage = function(e) {
           var msg = e.data;
           if (msg.type === 'progress') {
@@ -432,8 +440,9 @@ function setupImport(A) {
         };
         // §S284d: transfer the wasm bytes so the worker never fetches the binary itself.
         _getWebIfcWasmBytes().then(function(wasmBytes){
-          worker.postMessage({ arrayBuffer: arrayBuffer, filename: file.name, wasmBytes: wasmBytes,
-            forceGeorefOffset: forceGeorefOffset || null }, [arrayBuffer]);
+          var msg = { arrayBuffer: arrayBuffer, filename: file.name, wasmBytes: wasmBytes, forceGeorefOffset: forceGeorefOffset || null };
+          if (_leanMeshFor(file)) msg.leanMesh = true;
+          worker.postMessage(msg, [arrayBuffer]);
         }).catch(function(engineErr){ worker.terminate(); reject(engineErr); });
       });
     });
