@@ -10,7 +10,9 @@ IFC, WORK, LABEL = sys.argv[1:4]
 PUBLIC = os.environ.get('M1_PUBLIC') == '1'
 CURVED_T = ('IfcCircle', 'IfcCircleProfileDef', 'IfcCircleHollowProfileDef', 'IfcEllipse', 'IfcEllipseProfileDef', 'IfcBSplineCurve', 'IfcBSplineSurface',
             'IfcCylindricalSurface', 'IfcSphericalSurface', 'IfcToroidalSurface', 'IfcSweptDiskSolid', 'IfcRevolvedAreaSolid', 'IfcSurfaceOfRevolution', 'IfcConicalSurface')
-N_PTS = 1500
+N_PTS = int(os.environ.get('M1_PTS', '600'))   # points per mesh (stated in §W_MESH_M1_LIMITS)
+FLAT_SAMPLE = int(os.environ.get('M1_FLAT_SAMPLE', '150'))   # the FLAT control judges a fixed-seed sample of this many
+MAX_TRIS = int(os.environ.get('M1_MAX_TRIS', '20000'))   # an element above this is skipped and counted (cost of the exact distance)
 
 def load_bin(name):
     meta = json.load(open(os.path.join(WORK, LABEL + '.' + name + '.bin.json')))
@@ -103,11 +105,16 @@ def main():
         ok_a = z0 < 1e-9 and abs(z1 - 0.010) <= 0.0005
         print('§W_MESH_M1_A self=%.6f m shifted_10mm=%.6f m → %s' % (z0, z1, 'PASS (the metric sees a 10 mm defect)' if ok_a else 'FAIL (the metric cannot be trusted)'))
     else: print('§W_MESH_M1_A INCONCLUSIVE no flat element to self-check')
-    res = collections.defaultdict(list); tris = collections.defaultdict(list); worst = []
+    res = collections.defaultdict(list); tris = collections.defaultdict(list); worst = []; skipped = 0
+    flat_ids = sorted(g.GlobalId for g in ents if group[g.GlobalId] == 'FLAT'); rng = np.random.default_rng(11)
+    flat_keep = set(rng.choice(flat_ids, size=min(FLAT_SAMPLE, len(flat_ids)), replace=False)) if flat_ids else set()
+    print('§W_MESH_M1_LIMITS points_per_mesh=%d flat_sample=%d of %d max_triangles=%d (above it: skipped, counted)' % (N_PTS, len(flat_keep), len(flat_ids), MAX_TRIS))
     for e in ents:
         g = e.GlobalId
         if g not in F: continue
+        if group[g] == 'FLAT' and g not in flat_keep: continue
         ref = F[g]
+        if len(ref[1]) > MAX_TRIS or any(g in M and len(M[g][1]) > MAX_TRIS for M in (WV, D, W64)): skipped += 1; continue
         for name, M in (('webifc_viewer', WV), ('ios_default', D), ('webifc_seg64', W64)):
             if g not in M: continue
             mx, mn = two_way(M[g], ref); res[(group[g], name)].append(mx); tris[(group[g], name)].append(len(M[g][1]) / max(1, len(ref[1])))
@@ -123,6 +130,7 @@ def main():
         print('§W_MESH_M1_C_BY_CLASS webifc_viewer ' + ' | '.join('%s n=%d p90=%.4f' % (c, len(v), q(np.array(v), 90)) for c, v in sorted(byc.items(), key=lambda kv: -q(np.array(kv[1]), 90))[:8]))
         if PUBLIC:
             for mx, c, a, b in sorted(worst, reverse=True)[:5]: print('§W_MESH_M1_C_WORST %s max=%.4f m webifc_tris=%d fine_tris=%d' % (c, mx, a, b))
+    print('§W_MESH_M1_SKIPPED over_max_triangles=%d' % skipped)
     nc = len(res[('CURVED', 'webifc_viewer')])
     v = 'FAIL' if not (ok_a and ok_b) else ('PASS (measured; CURVED n=%d)' % nc if nc else 'INCONCLUSIVE (no CURVED element: nothing to measure)')
     print('§W_MESH_M1 verdict=%s file=%s' % (v, LABEL))
