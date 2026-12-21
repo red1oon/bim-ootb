@@ -15,6 +15,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const paths = require('../witness_kit/paths.js');
 const DN = require('./lib/data_names.js');   // JASAD L1: property-set / property names in data roles (CF_DataName)
+const DictSave = require('../common/dict_save.js');   // JASAD G2a: the ONE save engine; its sqlOf() is the text of a DictSave call (no second builder here)
 
 const MARK = '\u0001';                       // stands for a run-time part (${…} or a non-literal '+' operand)
 const KW = new Set(('select from where join inner left right full outer cross natural on using as and or not null is in like glob between ' +
@@ -246,6 +247,15 @@ function placeTouches(steps, touches) {
 const touchLabel = (what, name, mode) => what === 'tag' ? 'P ' + name : what === 'module' ? mode + ' ' + name : mode + ' ' + what + ' ' + name;
 
 /** One file → { functions:[{name,line,end,steps}], units:[{text,line,pos,fn,fnLine,call}], parseError } */
+/** JASAD G2a: the statement a `DictSave.<verb>(db, table, row)` call runs, as the engine itself writes it. A table or a row that is not a
+ *  literal is a run-time part (MARK), exactly as a `${…}` in a hand-written statement. */
+function dictSaveText(verb, tableArg, rowArg) {
+  const T = 'zz_table_at_run_time', C = 'zz_columns_at_run_time';
+  const table = tableArg && tableArg.type === 'Literal' && typeof tableArg.value === 'string' && DictSave.NAME.test(tableArg.value) ? tableArg.value : T;
+  const lit = rowArg && rowArg.type === 'ObjectExpression' && rowArg.properties.length && rowArg.properties.every(p => p.type === 'Property' && !p.computed && (p.key.type === 'Identifier' || (p.key.type === 'Literal' && typeof p.key.value === 'string' && DictSave.NAME.test(p.key.value))));
+  const cols = verb === 'clear' ? [] : lit ? rowArg.properties.map(p => p.key.type === 'Identifier' ? p.key.name : p.key.value) : [C];
+  return DictSave.sqlOf(verb, table, cols).split(T).join(MARK).split(C).join(MARK);
+}
 function scanFile(espree, src, TAG_RE) {
   let ast;
   const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
@@ -278,6 +288,9 @@ function scanFile(espree, src, TAG_RE) {
       if (c.type === 'Identifier') rec = { k: 'bare', name: c.name, line: c.loc.start.line };
       else if (c.type === 'MemberExpression' && !c.computed && c.property.type === 'Identifier') { if (c.object.type === 'ThisExpression') rec = { k: 'this', name: c.property.name, line: c.property.loc.start.line }; else if (c.object.type === 'Identifier') rec = { k: 'member', obj: c.object.name, name: c.property.name, line: c.property.loc.start.line }; }
       calls.push(Object.assign(rec, { pos: node.range[0], fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, scope })); }
+    // JASAD G2a: a save through the ONE engine is a statement too; its text is the engine's own, and it is judged like any other
+    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.object.type === 'Identifier' && node.callee.object.name === 'DictSave' && node.callee.property.type === 'Identifier' && DictSave.VERBS.includes(node.callee.property.name))
+      units.push({ text: dictSaveText(node.callee.property.name, node.arguments[1], node.arguments[2]), line: node.loc.start.line, pos: node.range[0], fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, call: 'DictSave.' + node.callee.property.name });
     // G8: what a file PUBLISHES as a browser global (scripts/gen_global_types.js :68-72: `module.exports = NAME`, or `<root|window|…>.NAME =` in a file that has a module.exports)
     if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.object.type === 'Identifier') {
       const o = node.left.object.name, pn = node.left.property.name;

@@ -19,6 +19,7 @@
   "CostPanel": "readonly",
   "CpmSchedule": "readonly",
   "DB_URL": "readonly",
+  "DictSave": "readonly",
   "DISC_COLORS": "readonly",
   "DimChains": "readonly",
   "DocCanvas": "readonly",

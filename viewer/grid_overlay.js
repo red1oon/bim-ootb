@@ -794,16 +794,15 @@ function setupGridOverlay(APP) {
     if (lsRows) {
       savedSections = lsRows;
       try {
-        A.db.run('DELETE FROM saved_sections');
+        DictSave.clear(A.db, 'saved_sections');
         for (var k = 0; k < lsRows.length; k++) {
           var s = lsRows[k];
-          A.db.run(
-            'INSERT OR REPLACE INTO saved_sections (id,name,cut_value,plane_normal,detected_grids,timestamp,view_state) VALUES(?,?,?,?,?,?,?)',
-            [s.id, s.name, s.cut_value, s.plane_normal,
-             (s.dwells && s.dwells.length) ? JSON.stringify(s.dwells) : null,
-             s.timestamp || '',
-             s.view_state ? JSON.stringify(s.view_state) : null]
-          );
+          DictSave.replace(A.db, 'saved_sections', {
+            id: s.id, name: s.name, cut_value: s.cut_value, plane_normal: s.plane_normal,
+            detected_grids: (s.dwells && s.dwells.length) ? JSON.stringify(s.dwells) : null,
+            timestamp: s.timestamp || '',
+            view_state: s.view_state ? JSON.stringify(s.view_state) : null
+          });
         }
       } catch (e) { log('§SAVE_SECTION reconcile error: ' + e.message); }
       log('§SAVE_SECTION loaded=' + savedSections.length + ' src=localStorage');
@@ -844,10 +843,8 @@ function setupGridOverlay(APP) {
     var vs = viewStateOverride || captureViewState();
     var vsJson = JSON.stringify(vs);
     try {
-      A.db.run(
-        'INSERT INTO saved_sections (name,cut_value,plane_normal,detected_grids,timestamp,view_state) VALUES(?,?,?,?,?,?)',
-        [name, cutVal, normal, dwellJson, ts, vsJson]
-      );
+      DictSave.insert(A.db, 'saved_sections',
+        { name: name, cut_value: cutVal, plane_normal: normal, detected_grids: dwellJson, timestamp: ts, view_state: vsJson });
       // Get the ID of what we just inserted
       try {
         var lastId = A.db.exec('SELECT last_insert_rowid()');
@@ -871,7 +868,7 @@ function setupGridOverlay(APP) {
   function deleteSavedSection(id) {
     if (!A.db) return;
     try {
-      A.db.run('DELETE FROM saved_sections WHERE id=?', [id]);
+      DictSave.remove(A.db, 'saved_sections', { id: id });
       // Clear localStorage backup so zombie re-import doesn't bring it back
       try { localStorage.removeItem(lsKey()); } catch (e) { /* no-op */ }
       loadSavedSections();
@@ -1174,10 +1171,8 @@ function setupGridOverlay(APP) {
     var ts = new Date().toISOString().slice(0, 10);
     var gfCutVal = gfZ - (A.modelOffset ? A.modelOffset.z : 0);
     try {
-      A.db.run(
-        'INSERT INTO saved_sections (name,cut_value,plane_normal,timestamp,view_state) VALUES(?,?,?,?,?)',
-        ['GF', gfCutVal, '[0,-1,0]', ts, JSON.stringify(gfState)]
-      );
+      DictSave.insert(A.db, 'saved_sections',
+        { name: 'GF', cut_value: gfCutVal, plane_normal: '[0,-1,0]', timestamp: ts, view_state: JSON.stringify(gfState) });
     } catch (e) { log('§VIEW_CARD auto GF error: ' + e.message); }
 
     // L1 card — only if building has >1 significant storey
@@ -1191,10 +1186,8 @@ function setupGridOverlay(APP) {
       };
       var l1CutVal = l1Z - (A.modelOffset ? A.modelOffset.z : 0);
       try {
-        A.db.run(
-          'INSERT INTO saved_sections (name,cut_value,plane_normal,timestamp,view_state) VALUES(?,?,?,?,?)',
-          ['L1', l1CutVal, '[0,-1,0]', ts, JSON.stringify(l1State)]
-        );
+        DictSave.insert(A.db, 'saved_sections',
+          { name: 'L1', cut_value: l1CutVal, plane_normal: '[0,-1,0]', timestamp: ts, view_state: JSON.stringify(l1State) });
       } catch (e) { log('§VIEW_CARD auto L1 error: ' + e.message); }
     }
 
