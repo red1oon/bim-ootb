@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const paths = require('../witness_kit/paths.js');
+const DN = require('./lib/data_names.js');   // JASAD L1: property-set / property names in data roles (CF_DataName)
 
 const MARK = '\u0001';                       // stands for a run-time part (${…} or a non-literal '+' operand)
 const KW = new Set(('select from where join inner left right full outer cross natural on using as and or not null is in like glob between ' +
@@ -322,7 +323,7 @@ function scanFile(espree, src, TAG_RE) {
   const top = new Set(); for (const st of ast.body) { if (st.type === 'FunctionDeclaration' && st.id) top.add(st.id.name); if (st.type === 'VariableDeclaration') st.declarations.forEach(d => d.id.type === 'Identifier' && top.add(d.id.name)); }
   const published = [...pubs].filter(n => top.has(n)).concat(hasExports ? [...rootPubs].filter(n => !(pubs.has(n) && top.has(n))) : []);
   const topFns = ast.body.filter(st => st.type === 'FunctionDeclaration' && nodeFn.has(st)).map(st => nodeFn.get(st));   // a classic script's top-level functions are globals
-  return { functions, units, tags, members, published, aliases, locals, calls, nodeFn, topFns, parseError: null };
+  return { functions, units, tags, members, published, aliases, locals, calls, nodeFn, topFns, dataNames: DN.collect(ast), parseError: null };
 }
 
 // The shared object's field sites, from scripts/gen_app_surface.js run privately (APPSURF_SITES=1, its own APPSURF_ROOT / APPSURF_OUT): one run per root, reused for every app.
@@ -372,6 +373,7 @@ async function build(o) {
   const erpRows = perFile.filter(x => /ad_seed\.db$/.test(x.f)).flatMap(x => x.rows);
   for (const { f, rows } of perFile) if (!/ad_seed\.db$/.test(f)) { const d = new SQL.Database(); load(d, rows); load(d, erpRows); schemas.push({ name: path.basename(f), db: d }); }
   let manifest = {}; try { manifest = JSON.parse(fs.readFileSync(path.join(root, app, 'modules.json'), 'utf8')).modules || {}; } catch (e) { /* an app with no manifest yet */ }
+  const dnMs0 = DN.ms();
   const files = listFiles(root, app), scanned = [], parseErrors = [];
   let TAG_RE = null; try { TAG_RE = require(path.join(root, 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE; } catch (e) { try { TAG_RE = require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE; } catch (e2) { /* no tag grammar: no tag rows */ } }
   for (const f of files) { const s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), TAG_RE); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
@@ -423,7 +425,7 @@ async function build(o) {
     }
     return ask1(st);
   };
-  const access = [], functions = [], unitRows = [], diffs = [];
+  const access = [], functions = [], unitRows = [], diffs = [], dataNames = [];
   const stateStats = { fields: new Set(fieldAccess.map(a => a.field)).size, field_sites: fieldAccess.length, tags: new Set(tagSites.map(a => a.tag)).size, tag_sites: tagSites.length, globals: publishers.size, global_uses: globalUses.length, surface: surf.note };
   const stats = { files: files.length, parse_errors: parseErrors.length, literals: 0, statements: 0, control: 0, not_sql: 0, app_functions: 0, static: 0, exact: 0, partial: 0, diff: 0, dynamic: 0, unknown: 0, unknown_by: {} };
   for (const s of scanned) {
@@ -460,12 +462,14 @@ async function build(o) {
         if (certainty === 'EXACT' || certainty === 'PARTIAL' || certainty === 'DIFF') stats.static++;
         const sqlText = st.split(MARK).join('${}').replace(/\s+/g, ' ').trim();
         for (const a of tk.acc) access.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, table: a.table, mode: a.mode, handle: u.call, certainty, why, detail, sql: sqlText });
+        for (const d of DN.sql(st, tk.acc)) dataNames.push(Object.assign(d, { file: s.file, line: u.line, pos: u.pos, stmt: u.line, fn: u.fn, fnLine: u.fnLine }));   // JASAD L1: the pset / property names this statement tests or writes
         if (!tk.acc.length) access.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, table: '(none)', mode: 'R', handle: u.call, certainty, why, sql: sqlText });
       }
       if (rowsOfUnit.length && rowsOfUnit.every(r => r === null)) stats.not_sql++; else if (rowsOfUnit.length) { stats.literals++; unitRows.push({ file: s.file, line: u.line }); }
     }
   }
   stats.app_functions = stubbed.size;
+  for (const s of scanned) for (const d of s.dataNames || []) { const f = fnAt(s.file, d.line, d.pos); dataNames.push(Object.assign(d, { file: s.file, fn: f ? f.name : '(top level)', fnLine: f ? f.line : 0 })); }
   // G10 where a call lands. Only what the text and the rows above prove; everything else is counted by reason, never guessed.
   const callRows = [], callStats = { calls: 0, resolved: 0, rows: 0, same_file: 0, module: 0, shared: 0, this_: 0, global_fn: 0, ambiguous: 0, un_local: 0, un_method: 0, un_unknown: 0, un_other: 0, un_too_many: 0, un_no_target: 0 };
   { const fnsOf = new Map(scanned.map(s => [s.file, s.functions]).concat(commonScans.map(c => [c.file, c.functions]))), topIdx = new Map();
@@ -513,7 +517,7 @@ async function build(o) {
   const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
   schemas.forEach(sc => sc.db.close());
   return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
-    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats };
+    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
 }
 
 // JASAD A1: which witness proves which file. The SAME readers the proof map uses (scripts/gen_proof_map.js provesIndex = witness_kit/proves.js
@@ -547,7 +551,7 @@ async function buildAll(o) {
   const cat = k => parts.flatMap(p => p[k]);
   return { app: apps.join('+'), apps, parts, root: parts[0].root, refs: [...new Set(cat('refs'))], modules: cat('modules'), tables: [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort(),
-    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
+    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), dataNames: cat('dataNames'), dataMs: parts.reduce((m, p) => m + (p.dataMs || 0), 0), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     outlineStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.outlineStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),
     witnesses: proof.witnesses, proofs: proof.proofs, witnessStats: proof.witnessStats, badProofs: proof.badProofs,
@@ -593,11 +597,13 @@ function tablesOf(res) {
   const witId = new Map(), CF_Witness = (res.witnesses || []).map((w, i) => { witId.set(w.file, i + 1); return { CF_Witness_ID: i + 1, Name: w.file, App: w.app, ProvesLines: w.provesLines, InFastTier: w.inFast }; });
   const CF_WitnessProof = (res.proofs || []).map((x, i) => ({ CF_WitnessProof_ID: i + 1, CF_Witness_ID: witId.get(x.witness) || null, CF_Module_ID: modId.get(x.file) || null, Name: path.basename(x.witness) + ' ' + x.strength + ' ' + x.file,
     WitnessFile: x.witness, File: x.file, Rules: x.rules, Strength: x.strength }));
-  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof };
+  // JASAD L1: a property-set / property NAME in a data role (WRITE | READ | KEEP | DROP | TEST); Gate = 1: a KEEP that lists everything that passes at its Stmt (the others of that Kind are dropped there)
+  const CF_DataName = (res.dataNames || []).slice().sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((a, i) => ({ CF_DataName_ID: i + 1, CF_Module_ID: modId.get(a.file), Name: a.name, Kind: a.kind, Of: a.of || '', File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine, Role: a.role, Certainty: a.cert, Form: a.form, Gate: a.gate ? 1 : 0, Stmt: a.stmt || a.line, TableName: a.table || '' }));
+  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName };
 }
-const NUMERIC = /(_ID|Line|Lines|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth)$/;
+const NUMERIC = /(_ID|Line|Lines|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth|Gate|Stmt)$/;
 // the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
-const EMPTY_COLS = { CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
+const EMPTY_COLS = { CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
@@ -614,7 +620,7 @@ async function writeDb(res, outFile) {
     for (const r of rows) st.run(cols.map(c => r[c] == null ? null : r[c]));
     st.free();
   }
-  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); CREATE INDEX CF_FieldAccess_Field ON CF_FieldAccess (FieldName, Mode); CREATE INDEX CF_GlobalUse_Global ON CF_GlobalUse (GlobalName); CREATE INDEX CF_TagSite_Tag ON CF_TagSite (TagName); CREATE INDEX CF_Step_Fn ON CF_Step (File, FunctionName, Seq); CREATE INDEX CF_Call_Target ON CF_Call (TargetFunction, TargetFile); CREATE INDEX CF_Call_Caller ON CF_Call (File, FunctionName); CREATE INDEX CF_WitnessProof_File ON CF_WitnessProof (File, Strength); CREATE INDEX CF_WitnessProof_Witness ON CF_WitnessProof (WitnessFile);');
+  db.exec('CREATE INDEX CF_TableAccess_Table ON CF_TableAccess (TableName, Mode); CREATE INDEX CF_FieldAccess_Field ON CF_FieldAccess (FieldName, Mode); CREATE INDEX CF_GlobalUse_Global ON CF_GlobalUse (GlobalName); CREATE INDEX CF_TagSite_Tag ON CF_TagSite (TagName); CREATE INDEX CF_Step_Fn ON CF_Step (File, FunctionName, Seq); CREATE INDEX CF_Call_Target ON CF_Call (TargetFunction, TargetFile); CREATE INDEX CF_Call_Caller ON CF_Call (File, FunctionName); CREATE INDEX CF_WitnessProof_File ON CF_WitnessProof (File, Strength); CREATE INDEX CF_WitnessProof_Witness ON CF_WitnessProof (WitnessFile); CREATE INDEX CF_DataName_Name ON CF_DataName (Name, Role); CREATE INDEX CF_DataName_Gate ON CF_DataName (Gate, Kind);');
   // ONE view over every kind of thing a function touches (G8): What = table | field | tag | module
   const app = "substr(File, 1, instr(File, '/') - 1)";
   db.exec(`CREATE VIEW CF_Touch AS
@@ -756,6 +762,7 @@ function declare(res, app) {
 function stateLine(res) { const t = res.stateStats || {}; return `§CODE_DICT_STATE app=${res.app} fields=${t.fields} field_sites=${t.field_sites} tags=${t.tags} tag_sites=${t.tag_sites} globals=${t.globals} global_uses=${t.global_uses}`; }
 function outlineLine(res) { const t = res.outlineStats || {}; return `§CODE_DICT_OUTLINE app=${res.app} functions=${t.functions} outlined=${t.outlined} empty=${t.empty} steps=${t.steps} touches=${t.touches} placed=${t.touches - t.own_line - t.unplaced} own_line=${t.own_line} unplaced=${t.unplaced} untouched_outlined=${t.untouched_outlined}`; }
 function callsLine(res) { const t = res.callStats || {}; return `§CODE_DICT_CALLS app=${res.app} calls=${t.calls} resolved=${t.resolved} rows=${t.rows} (same_file=${t.same_file} module=${t.module} shared_object=${t.shared} this=${t.this_} global_function=${t.global_fn}; ambiguous=${t.ambiguous}) not_followed=${t.calls - t.resolved} (a_local_or_parameter=${t.un_local} method_on_an_object=${t.un_method} built_in_or_unknown_name=${t.un_unknown} computed_or_chained=${t.un_other} no_function_of_that_name=${t.un_no_target} more_than_4_candidates=${t.un_too_many})`; }
+function dataLine(res) { const d = res.dataNames || [], by = r => d.filter(x => x.role === r).length; return `§CODE_DICT_DATANAME app=${res.app} rows=${d.length} names=${new Set(d.map(x => x.name)).size} psets=${new Set(d.filter(x => x.kind === 'pset').map(x => x.name)).size} props=${new Set(d.filter(x => x.kind === 'prop').map(x => x.name)).size} write=${by('WRITE')} read=${by('READ')} keep=${by('KEEP')} drop=${by('DROP')} test=${by('TEST')} gates=${d.filter(x => x.gate).length} exact=${d.filter(x => x.cert === 'EXACT').length} partial=${d.filter(x => x.cert === 'PARTIAL').length} ms=${Math.round(res.dataMs || 0)}`; }
 function witnessLine(res) { const t = res.witnessStats || {}; return `§CODE_DICT_WITNESS app=${res.app} witnesses=${t.witnesses} with_proves=${t.with_proves} proves_lines=${t.proves_lines} proofs=${t.proofs} proves=${t.proves} names=${t.names} bad_path=${t.bad_path}`; }
 function statLine(res) {
   const s = res.stats, tablesN = res.tables.length;
@@ -763,7 +770,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape)
 }
 
-module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
@@ -772,13 +779,13 @@ if (require.main === module) (async () => {
   // CODE_FACTS_DICT set never replaces the ONE shared dictionary every VS Code window reads.
   const out = path.resolve(arg('--out') || require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile());
   const res = await buildAll({ root, apps, log: l => console.log(l) });
-  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); console.log(callsLine(p)); }
+  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); console.log(callsLine(p)); console.log(dataLine(p)); }
   if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
   for (const p of res.parseErrors) console.log('§CODE_DICT_PARSE_ERROR ' + p);
   for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
   for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
   await writeDb(res, out);
-  console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(witnessLine(res));
+  console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(dataLine(res)); console.log(witnessLine(res));
   for (const b of res.badProofs || []) console.log(`§CODE_DICT_WITNESS_BAD witness=${b.witness} names=${b.file} (no such file)`);
   for (const u of (res.unplaced || []).slice(0, 40)) console.log('§CODE_DICT_OUTLINE_UNPLACED ' + u);
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
