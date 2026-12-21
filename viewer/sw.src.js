@@ -1239,6 +1239,7 @@ const PRECACHE_ASSETS = [
   'import_worker.js',
   '../common/georef_frame.js',   // §ONE-FRAME (importScripts'd by import_worker.js)
   '../common/room_outline.js',
+  '../common/dict_save.js',
   '../common/file_store.js',   // §FILESTORE-OPEN: loaded on ?open=store: only (BIMDOC_OPEN_FILE_STORE.md)
   '../common/ifc_grid_read.js',   // §IFC-GRID (importScripts'd by import_worker.js)
   'ifc_surface_names.js',   // §IFC_SURFACE_NAMES (importScripts'd by import_worker.js)
