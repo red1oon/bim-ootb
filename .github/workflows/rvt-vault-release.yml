@@ -35,7 +35,7 @@ jobs:
           [ "$got" = "$RVTIO_SHA" ]
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: rvtio-src/global.json }
-      - name: The pinned reader plus our one patch (tools/rvt-readers/patches; prompts/RVT_LANE.md §RVT-FLIP-SHIP)
+      - name: The pinned reader plus our patches (tools/rvt-readers/patches; prompts/RVT_LANE.md §RVT-FLIP-SHIP, §RVT-BLOCKS-1)
         run: |
           bash tools/rvt-readers/patch_rvt_rs.sh | tee patch.log
           grep -q 'verdict=PASS' patch.log

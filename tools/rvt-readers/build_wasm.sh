@@ -11,4 +11,6 @@ D=$HERE/src/rvt-rs-patched
 (cd "$D" && cargo build --release --locked -p rvt-wasm --target wasm32-unknown-unknown)
 T=$(mktemp -d); wasm-bindgen --target web --out-name rvt --out-dir "$T" "$D/target/wasm32-unknown-unknown/release/rvt_wasm.wasm"
 mkdir -p "$OUT"; cp "$T/rvt.js" "$T/rvt_bg.wasm" "$OUT/"
-echo "§RVT_WASM out=$OUT wasm_bytes=$(stat -c %s "$OUT/rvt_bg.wasm") wasm_sha256=$(sha256sum "$OUT/rvt_bg.wasm" | cut -c1-16) js_sha256=$(sha256sum "$OUT/rvt.js" | cut -c1-16)"
+PSET=$(cat "$HERE"/patches/rvt-rs-*.patch | sha256sum | cut -c1-16)   # the patch set this wasm was built from (W-RVT-BLOCKS F2a checks it)
+[ "$OUT" = "$ROOT/viewer/lib/rvt-0.29.0" ] && echo "$(sha256sum "$OUT/rvt_bg.wasm" | cut -d" " -f1)  rvt_bg.wasm patches=$PSET" > "$HERE/patches/rvt_bg.wasm.sha256"
+echo "§RVT_WASM out=$OUT patches=$PSET wasm_bytes=$(stat -c %s "$OUT/rvt_bg.wasm") wasm_sha256=$(sha256sum "$OUT/rvt_bg.wasm" | cut -c1-16) js_sha256=$(sha256sum "$OUT/rvt.js" | cut -c1-16)"

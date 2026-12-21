@@ -17,9 +17,10 @@ sha2 = "=0.11.3"
 # §RVT-ONE-APPLY (src/geom.rs frames()): the reader's own substring search, already in the lock
 memchr = "=2.8.4"
 
-# §RVT-FLIP-SHIP (bim-ootb prompts/RVT_LANE.md): the pinned reader + ONE patch (tools/rvt-readers/patches/rvt-rs-0001-gflipcontrol.patch,
-# upstream DrunkOnJava/rvt-rs #2373; drop both when upstream fixes it). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
-# (the pin from git, the patch applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
+# §RVT-FLIP-SHIP + §RVT-BLOCKS-1 (bim-ootb prompts/RVT_LANE.md): the pinned reader + our patches, in order (tools/rvt-readers/patches/:
+# 0001 GFlipControl, upstream DrunkOnJava/rvt-rs #2373; 0002 the saved-mesh graph-value budget; 0003 unscaled flagged instances + GText;
+# drop each when upstream fixes it). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
+# (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
 [patch."https://github.com/DrunkOnJava/rvt-rs"]
 rvt = { path = "../rvt-readers/src/rvt-rs-patched" }
 

@@ -26,28 +26,30 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 | **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
-(rvt-rs carries one patch of ours: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
+(rvt-rs carries three small patches of ours: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
 
-## Patched reader: the one change we carry on rvt-rs (2026-12-21)
+## Patched reader: the changes we carry on rvt-rs (2026-12-21)
 
-We pin rvt-rs and do not fork it, but our builds of it carry ONE one-line patch, `patches/rvt-rs-0001-gflipcontrol.patch`
-(`GFlipControl`, a door / window's one-way flip grip, is skipped like the `GBiFlipControl` the reader already skips; reported as
-DrunkOnJava/rvt-rs#2373, **drop the patch when upstream fixes it**). Without it the reader refuses an element's whole saved mesh and
-the element stays a box (on the Jebel architecture file: stand-in blocks 182 → 113, doors drawn as a box 73 → 4). Spec, numbers and the
-witness: `prompts/RVT_LANE.md` §RVT-FLIP-SHIP, W-RVT-FLIP-DOORS (`viewer/tests/witness_rvt_flip_doors.js`).
+We pin rvt-rs and do not fork it, but our builds of it carry three small patches, applied in order (**drop each when upstream fixes it**).
+Without them the reader refuses an element's whole saved mesh and the element stays a box.
+| patch | what | measured | spec + witness |
+|---|---|---|---|
+| `rvt-rs-0001-gflipcontrol.patch` | `GFlipControl` (a door / window's one-way flip grip) skipped like `GBiFlipControl`; upstream DrunkOnJava/rvt-rs#2373 | Jebel architecture file: stand-in blocks 182 → 113, doors drawn as a box 73 → 4 | §RVT-FLIP-SHIP, W-RVT-FLIP-DOORS |
+| `rvt-rs-0002-saved-mesh-graph-values.patch` | the field values read from one saved-graphics graph: default 1,000,000 → 8,000,000 (a ceiling, not an allocation) | same file: budget refusals 5 → 0, both newly drawn within 5 cm of Revit's own IFC | §RVT-BLOCKS-1, W-RVT-BLOCKS |
+| `rvt-rs-0003-unscaled-instance-gtext.patch` | a flagged `GInstance` whose matrix is a pure rotation is drawn on 2023+ files (the pin already does this for older files); `GText` (annotation text, no surface in the file's own class dictionary) skipped | school file: 169 newly drawn, 169 / 169 within 5 cm of the Autodesk .nwc | §RVT-BLOCKS-1, W-RVT-BLOCKS |
 
 Every build that compiles rvt-rs goes through the patched tree, which one script makes from the pin:
 ```
-bash tools/rvt-readers/patch_rvt_rs.sh        # fetch.sh rvt-rs, then src/rvt-rs-patched = the pin + the patch (idempotent)
+bash tools/rvt-readers/patch_rvt_rs.sh        # fetch.sh rvt-rs, then src/rvt-rs-patched = the pin + the patches (idempotent)
 ```
 | Build | How the patch reaches it |
 |---|---|
 | the local instrument `tools/rvt-vault` | `Cargo.toml` `[patch."https://github.com/DrunkOnJava/rvt-rs"]` points at `src/rvt-rs-patched`; run `patch_rvt_rs.sh` BEFORE `cargo build` (without it cargo stops: an unpatched build never passes silently). The release workflow runs it too. |
-| the tab's wasm `viewer/lib/rvt-0.29.0/` | `bash tools/rvt-readers/build_wasm.sh` (patch, `cargo build --locked -p rvt-wasm --target wasm32-unknown-unknown`, `wasm-bindgen 0.2.118`); then record the new hash in `patches/rvt_bg.wasm.sha256` and bump `CACHE_VERSION` in `viewer/sw.js` (a .wasm is cache-first). |
+| the tab's wasm `viewer/lib/rvt-0.29.0/` | `bash tools/rvt-readers/build_wasm.sh` (patch, `cargo build --locked -p rvt-wasm --target wasm32-unknown-unknown`, `wasm-bindgen 0.2.118`); it records the new hash AND the patch set it was built from in `patches/rvt_bg.wasm.sha256` (W-RVT-BLOCKS F2a refuses a wasm not rebuilt from today's patches); the served `viewer/sw.js` cache version is derived from the files since #4243, so no hand bump. |
 | the reader's own command line `rvt-ifc` (probes, witnesses) | `cd src/rvt-rs-patched && cargo build --release --locked --bin rvt-ifc` |
 
-To move the pin or drop the patch: edit `fetch.sh` (pin), delete the patch file and the `[patch]` block of `tools/rvt-vault/Cargo.toml`
-(then `cargo update -p rvt` rewrites the lock), rebuild the wasm, re-run W-RVT-FLIP-DOORS (F3 then needs the unpatched build to pass on its own).
+To move the pin or drop a patch: edit `fetch.sh` (pin), delete the patch file (all of them: also the `[patch]` block of `tools/rvt-vault/Cargo.toml`
+then `cargo update -p rvt` rewrites the lock), rebuild the wasm, re-run W-RVT-FLIP-DOORS and W-RVT-BLOCKS (their F3 then needs the unpatched build to pass on its own).
 
 ## The picture to hold in your head
 

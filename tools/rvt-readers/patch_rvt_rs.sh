@@ -1,5 +1,5 @@
 #!/bin/bash
-# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (4980cbefe7a3) + patches/rvt-rs-0001-gflipcontrol.patch.
+# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (4980cbefe7a3) + patches/rvt-rs-*.patch (0001 GFlipControl, 0002 graph-value budget, 0003 unscaled instances + GText), in order.
 # Every build that compiles rvt-rs uses THIS directory: the local instrument (tools/rvt-vault/Cargo.toml [patch]) and the tab's wasm
 # (tools/rvt-readers/build_wasm.sh). Spec: prompts/RVT_LANE.md §RVT-FLIP-SHIP. Read the § line; the exit code is not evidence.
 # usage: bash tools/rvt-readers/patch_rvt_rs.sh      (runs fetch.sh rvt-rs first; idempotent; src/ is gitignored)
