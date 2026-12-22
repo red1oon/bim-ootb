@@ -59,23 +59,25 @@
       { x0: S.x0, x1: S.x0 + MARK_IN, y0: S.H / 2 - h, y1: S.H / 2 + h }, { x0: S.x1 - MARK_IN, x1: S.x1, y0: S.H / 2 - h, y1: S.H / 2 + h }];
     return S;
   }
-  const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-  const inside = (a, S) => a.x0 >= S.x0 - 1e-9 && a.y0 >= S.y0 - 1e-9 && a.x1 <= S.x1 + 1e-9 && a.y1 <= S.y1 + 1e-9;
+  const TOUCH = 1e-6, overlap = (a, b) => a.x0 < b.x1 - TOUCH && b.x0 < a.x1 - TOUCH && a.y0 < b.y1 - TOUCH && b.y0 < a.y1 - TOUCH;   // §11.2b: boxes may touch
+  const inside = (a, S) => a.x0 >= S.x0 - TOUCH && a.y0 >= S.y0 - TOUCH && a.x1 <= S.x1 + TOUCH && a.y1 <= S.y1 + TOUCH;
   // §11.3: a centring mark may not run under a view's DRAWING (its box less PAD); the PAD margin may touch it
   const inner = b => ({ x0: b.x0 + PAD, y0: b.y0 + PAD, x1: b.x1 - PAD, y1: b.y1 - PAD });
   function boxOk(box, S, others) { return inside(box, S) && !overlap(box, S.tb) && !(S.marks || []).some(m => overlap(inner(box), m)) && !others.some(o => overlap(box, o)); }
 
   // auto first fit (YELLOW): each view in set order takes the highest, then left-most free spot; candidate spots = the drawing space's top-left
   // corner and the corners next to / below the views already placed (GAP apart); never over the title block. Rows only for views without a user row.
-  function autoFit(views, paper, fixed) {
+  // §11.2b (witness W-SHEET-GRADE N2): no spot at GAP apart → the same fit with the boxes touching (the drawings stay 2 x PAD apart); rows carry the gap used.
+  function autoFit(views, paper, fixed) { return fitAt(views, paper, fixed, GAP) || fitAt(views, paper, fixed, 0); }
+  function fitAt(views, paper, fixed, gap) {
     const S = space(paper), rows = {}, taken = Object.keys(fixed || {}).map(id => rowToBox(views.find(v => v.id === id), fixed[id]));
     for (const v of views) {
       if (fixed && fixed[v.id]) continue;
-      const pb = paperBox(v), xs = [S.x0 + GAP / 2].concat(taken.map(b => b.x1 + GAP), S.marks.map(m => m.x1 + GAP / 2)), tops = [S.y1 - GAP / 2].concat(taken.map(b => b.y0 - GAP), S.marks.map(m => m.y0 - GAP / 2));   // §11.3: spots past a centring mark too
+      const pb = paperBox(v), xs = [S.x0 + GAP / 2].concat(taken.map(b => b.x1 + gap), S.marks.map(m => m.x1 + GAP / 2)), tops = [S.y1 - GAP / 2].concat(taken.map(b => b.y0 - gap), S.marks.map(m => m.y0 - GAP / 2));   // §11.3: spots past a centring mark too
       const cand = []; tops.forEach(t => xs.forEach(x => cand.push({ x0: x, y0: t - pb.h, x1: x + pb.w, y1: t })));
       cand.sort((a, b) => b.y1 - a.y1 || a.x0 - b.x0);
       const box = cand.find(c => boxOk(c, S, taken)); if (!box) return null;
-      rows[v.id] = { x: box.x0 + PAD - v.model.x0 / v.scale, y: box.y0 + PAD - v.model.y0 / v.scale, by: 'auto' }; taken.push(box);
+      rows[v.id] = { x: box.x0 + PAD - v.model.x0 / v.scale, y: box.y0 + PAD - v.model.y0 / v.scale, by: 'auto', gap }; taken.push(box);
     }
     return rows;
   }
@@ -104,6 +106,7 @@
       }
       placed.push(box); v.row = r; v.box = box;
     }
+    if (views.some(v => v.row.gap === 0)) log.push(`§SHEET_GAP gap=0 paper=${paper} views=${views.filter(v => v.row.gap === 0).map(v => v.id).join(',')} (no spot ${GAP} mm apart: the view boxes touch, the drawings stay ${2 * PAD} mm apart; auto = YELLOW, the user can move them)`);
     // ISO 5455 §4.2: the main scale (title block) = the scale of the view with the largest paper area
     const main = views.slice().sort((a, b) => (b.box.x1 - b.box.x0) * (b.box.y1 - b.box.y0) - (a.box.x1 - a.box.x0) * (a.box.y1 - a.box.y0))[0];
     const list = [];

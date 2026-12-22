@@ -127,7 +127,7 @@
       const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF';
       const _ownOps = ops, _xfFids = _ownOps.filter(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
       let _XF = {}, _CUTAT = {}, _xfWhy = null;
-      if (_ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();
+      if (window.__dwBuf || _ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();   // level_geom.js too: an opened building's storeys (§RT-STOREYS)
       if (_ownOps.some(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_CUT') && window.Bonsai.queryFeatures) {
         try { const q = await window.Bonsai.queryFeatures(_xfFids.filter(f => _ownOps.some(o => o.id === f && o.op_type !== 'GEOM_INSERT')), { xf: true }, _ownOps); _XF = q.xf || {}; _CUTAT = q.cutAt || {}; }
         catch (e) { _xfWhy = String((e && e.message) || e); console.warn(TAG + ' §WALL-XF query failed (' + _xfWhy + ') — solids and openings are written at their rows\' raw coordinates'); }
@@ -180,7 +180,7 @@
       // moved by the user's edits (level_geom.js, the one owner). A row that records a level is contained in that storey; others as before.
       const LGm = window.LevelGeom, _lvT = LGm && ops.some(o => o.op_type === 'GEOM_LEVEL') ? LGm.timeline(ops) : null, _lvStat = { contained: 0, by: {} };
       if (_lvT) LGm.levels(ops).forEach(L => {
-        const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, spatialGid(10 + storeys.size), null, label(L.name), null, null,
+        const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, L.source && L.source.guid ? api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, L.source.guid) : spatialGid(10 + storeys.size), null, label(L.name), null, null,   // §1.9: a storey of the opened model stays that storey
           localPl(bldPl, +L.z), null, null, enumOf('IfcElementCompositionEnum', 'ELEMENT'), len(+L.elevation));
         api.WriteLine(mID, e); storeys.set('§L:' + L.key, { e, elev: +L.z, products: [], level: L });
       });
@@ -191,15 +191,9 @@
       // and Elevation; a seed element is contained in the storey its source row names (elements_meta.storey). A name the model gives two
       // different heights, a storey with no height, an element whose storey is not declared ('Unknown'): the building, as before — never guessed.
       // A GEOM_LEVEL row made from a model storey (source.guid) IS that storey: one entity, not two.
-      const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL) return null; let d = null;
+      const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL || !LGm) return null; let d = null;
         try { d = new window.SQL.Database(new Uint8Array(buf));
-          const rows = (q) => { const r = d.exec(q); return r.length ? r[0].values : []; }, has = (t) => rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0;
-          if (!has('storey_elevation') || !has('elements_meta')) return null;
-          const list = rows('SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL AND name IS NOT NULL ORDER BY placement_z_m, guid').map(v => ({ guid: String(v[0]), name: String(v[1]), elevation: v[2] == null ? +v[3] : +v[2], z: +v[3] }));
-          const zOf = {}; list.forEach(m => { zOf[m.name] = (m.name in zOf && Math.abs(zOf[m.name] - m.z) > 1e-9) ? null : m.z; });
-          const byName = {}; list.forEach(m => { if (zOf[m.name] !== null && !(m.name in byName)) byName[m.name] = m; });
-          const of = {}; if (list.length) rows('SELECT guid, storey FROM elements_meta WHERE storey IS NOT NULL').forEach(v => { if (byName[v[1]]) of[v[0]] = v[1]; });
-          return { list: list.filter(m => byName[m.name] === m), byName, of, ambiguous: Object.keys(zOf).filter(n => zOf[n] === null) };
+          const M = LGm.modelStoreys(d); return M.list.length ? Object.assign(M, { list: M.list.filter(m => M.byName[m.name] === m) }) : null;   // level_geom.js, the one reader
         } catch (e) { console.log(TAG + ' §RT-STOREYS model storeys not read: ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
       const _msStat = { written: 0, contained: 0, notDeclared: 0, viaLevel: 0 };
       // the open model's storeys are written only when its own elements are in this export (a stale __dwBuf after New / a DXF convert writes none)
