@@ -312,7 +312,36 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   ['setInt', 'setString', 'setBigDecimal', 'setTimestamp', 'setObject', 'setBoolean'].forEach(function (m) {
     PStmt.prototype[m] = function (i, v) { this.params[i - 1] = v; };
   });
-  PStmt.prototype.executeQuery = function () { return new RS(this.db.query(this.sql, this.params)); };
+  // java.sql.ResultSet.getXxx(int) = the n-th column of the SELECT list, whatever its label; getXxx(String) = the FIRST column with that label. A row here is an object keyed by column
+  //   name, so a list that repeats a name (Tax.getProduct :498-507: five C_Location_ID) would collapse into one key and every later position would read another column.
+  //   positionalSql gives each repeated output name of the top-level list its own key (Name, "Name:1", "Name:2" … in list order) — one key per column, in SELECT order.
+  //   A list with * or without a repeat is returned unchanged. (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-k.1 — Witness: W-RS-POSITIONAL)
+  function positionalSql(sql) {
+    if (typeof sql !== 'string' || (typeof process !== 'undefined' && process.env && process.env.RS_POS_BREAK === '1')) return sql;
+    var m = /^\s*SELECT\s+(?:DISTINCT\s+)?/i.exec(sql); if (!m) return sql;
+    var start = m[0].length, depth = 0, quote = null, items = [], from = -1, last = start, i, c;
+    for (i = start; i < sql.length; i++) {
+      c = sql.charAt(i);
+      if (quote) { if (c === quote) quote = null; continue; }
+      if (c === "'" || c === '"') { quote = c; continue; }
+      if (c === '(') depth++; else if (c === ')') depth--;
+      else if (c === ',' && depth === 0) { items.push([last, i]); last = i + 1; }
+      else if (depth === 0 && (c === 'F' || c === 'f') && /^FROM\b/i.test(sql.slice(i, i + 5)) && /\s/.test(sql.charAt(i - 1))) { from = i; break; }
+    }
+    if (from < 0) return sql;
+    items.push([last, from]);
+    var seen = {}, out = '', changed = false;
+    for (i = 0; i < items.length; i++) {
+      var text = sql.slice(items[i][0], items[i][1]), as = /\bAS\s+"?([A-Za-z_]\w*)"?\s*$/i.exec(text), bare = as ? null : /^\s*(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*$/.exec(text);
+      if (/^\s*(?:[A-Za-z_]\w*\.)?\*\s*$/.test(text)) return sql;                    // a star: the list is not known here
+      var name = as ? as[1] : (bare ? bare[1] : null), key = name == null ? null : name.toLowerCase();
+      if (key != null && seen[key] != null && bare) { text = text.replace(/\s*$/, '') + ' AS "' + name + ':' + (seen[key]++) + '" '; changed = true; }
+      else if (key != null && seen[key] == null) seen[key] = 1;
+      out += (i ? ',' : '') + text;
+    }
+    return changed ? sql.slice(0, start) + out + sql.slice(from) : sql;
+  }
+  PStmt.prototype.executeQuery = function () { return new RS(this.db.query(positionalSql(this.sql), this.params)); };
   PStmt.prototype.close = function () {};
   // ── convertSql: the dictionary's Oracle/PG-isms, rewritten for SQLite. Mechanism = legacy Convert_PostgreSQL.java:100-175 + ConvertMap_PostgreSQL.java:71 (SYSDATE),
   //    :76 (getDate()), :100 (\sFROM\s+DUAL\b removed); FETCH FIRST / EXTRACT / date +- n are PG-native in legacy, so SQLite needs the rewrite (bim-compiler prompts/ERP_DEPTH_FILM.md §FN-CENSUS 3c;
@@ -1076,7 +1105,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
 
   var API = { BigDecimal: BD, RoundingMode: RM, Timestamp: Timestamp, TimeUtil: TimeUtil, DisplayType: DT, Env: Env, Ctx: Ctx,
     Msg: Msg, typed: typed, stored: stored, toBD: toBD, isEmpty: isEmpty, AdempiereException: AdempiereException,
-    CalloutEngine: CalloutEngine, GridTab: GridTab, GridField: GridField, RUNTIME: RUNTIME, convertSql: convertSql, bind: bind, openTab: openTab,
+    CalloutEngine: CalloutEngine, GridTab: GridTab, GridField: GridField, RUNTIME: RUNTIME, convertSql: convertSql, positionalSql: positionalSql, bind: bind, openTab: openTab,
     fieldsFor: fieldsFor, loginContext: loginContext, sessionContext: sessionContext, resetSession: resetSession, defineCallout: defineCallout, defineColumnCallout: defineColumnCallout,
     findColumnCallouts: findColumnCallouts, COLUMN_CALLOUTS: COLUMN_CALLOUTS, getCallout: getCallout, hasCallout: hasCallout, CLASSES: CLASSES,
     coverageScan: coverageScan, registerHandler: registerHandler, unregisterHandler: unregisterHandler, removeOwner: removeOwner, describe: describe, hasHandler: hasHandler, REGISTRY: LEGACY,
