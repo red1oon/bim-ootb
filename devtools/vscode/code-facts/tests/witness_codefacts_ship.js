@@ -117,6 +117,27 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const noStampOk = check('versions match but the live site carries no deploy stamp → INCONCLUSIVE, never PASS', !fNoStamp.ok && fNoStamp.verdict === 'INCONCLUSIVE');
   fs.rmSync(TMP, { recursive: true, force: true });
 
+  // O6 (bim-compiler prompts/JASAD_ROADMAP.md): a GENERATED worker (sw.src.js in git, sw.js written at deploy). Check must write it first with the repo's own
+  // writer, and stop at "sw" when that writer does not say PASS. Its own fixture, with a stand-in writer whose answer the case sets.
+  const GEN = fs.mkdtempSync(path.join(os.tmpdir(), 'code-facts-ship-gen-'));
+  const wGen = (rel, txt) => { fs.mkdirSync(path.dirname(path.join(GEN, rel)), { recursive: true }); fs.writeFileSync(path.join(GEN, rel), txt); };
+  const gitGen = a => cp.spawnSync('git', a, { cwd: GEN, encoding: 'utf8' });
+  const standIn = says => "const fs = require('fs');\nif (process.argv.includes('--sw')) { " + (says === 'PASS' ? "fs.copyFileSync('gen/sw.src.js', 'gen/sw.js'); " : '') + (says ? "console.log('" + SEC + "MANIFEST_SW_DONE apps=1 written=" + (says === 'PASS' ? 1 : 0) + " fails=" + (says === 'PASS' ? 0 : 1) + " verdict=" + says + "');" : '') + " }\n";
+  wGen('scripts/lib/find_ts.js', fs.readFileSync(path.join(ROOT, 'scripts', 'lib', 'find_ts.js'), 'utf8'));
+  wGen('gen/sw.src.js', sw('v1')); wGen('gen/page.html', '<script src="a.js"></script>\n'); wGen('gen/a.js', 'var a = 1;\n'); wGen('.gitignore', 'gen/sw.js\n');
+  wGen('scripts/gen_manifest.js', standIn('PASS'));
+  gitGen(['init', '-q']); gitGen(['add', '-A']); gitGen(['-c', 'user.name=w', '-c', 'user.email=w@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'base']);
+  const genOk = S.check(GEN, 'HEAD'); show(genOk);
+  const swWritten = check('O6 a generated worker: Check writes it first (' + SEC + 'SHIP_SW verdict=PASS written=1) and the file is there afterwards',
+    genOk.lines.some(l => /SHIP_SW verdict=PASS apps=1 written=1 fails=0$/.test(l)) && fs.existsSync(path.join(GEN, 'gen', 'sw.js')) && genOk.stoppedAt !== 'sw');
+  fs.rmSync(path.join(GEN, 'gen', 'sw.js')); wGen('scripts/gen_manifest.js', standIn('FAIL'));
+  const genBad = S.check(GEN, 'HEAD'); show(genBad);
+  wGen('scripts/gen_manifest.js', standIn(''));
+  const genMute = S.check(GEN, 'HEAD'); show(genMute);
+  const swRed = check('O6 red: a writer that says FAIL, and one that says nothing, each stop Check at "sw"; the audit and bump steps are not run',
+    [genBad, genMute].every(r => !r.ok && r.stoppedAt === 'sw' && !r.lines.some(l => /SHIP_AUDIT|SHIP_BUMP/.test(l)) && r.lines.some(l => /SHIP_SW verdict=FAIL/.test(l))));
+  fs.rmSync(GEN, { recursive: true, force: true });
+
   // this real repo: what Run local and Check say now (compared with the commit it stands on, so a clean tree passes)
   const run = S.runLocalLines(ROOT); run.forEach(l => console.log('    ' + l));
   const realRun = check('real repo: Run local lists each app with its disk version and local URL (' + run.filter(l => l.startsWith(SEC + 'SHIP_RUN app=')).length + ')',
@@ -133,6 +154,6 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   }
   const yn = x => (x ? 'Y' : 'N');
   summary({ syntax_stops: yn(aOk), bump_stops: yn(bOk), old_live_fails: yn(cOk), wrong_sha_fails: yn(dOk), red_clean: yn(cleanOk), red_bumped: yn(bumpedOk), one_file_needs: yn(needOk), one_file_red: yn(needRedOk), dry_writes_nothing: yn(dryOk), applied: yn(appliedOk), red_live_match: yn(goodOk), no_stamp_inconclusive: yn(noStampOk),
-    real_run: yn(realRun), real_check: yn(realCheck), real_live: live }, fail === 0 ? 'PASS' : 'FAIL');
+    sw_written: yn(swWritten), sw_red: yn(swRed), real_run: yn(realRun), real_check: yn(realCheck), real_live: live }, fail === 0 ? 'PASS' : 'FAIL');
   if (fail) process.exitCode = 1;
 })().catch(e => { console.log('  FAIL witness crashed: ' + (e && e.stack)); summary({ crashed: 'Y' }, 'FAIL'); process.exitCode = 1; });
