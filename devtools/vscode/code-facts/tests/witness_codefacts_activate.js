@@ -21,6 +21,21 @@ const { reg, restore } = require('./vscode_stub').install(ROOT);   // the shared
 
 let fail = 0;
 function check(label, cond) { console.log('  ' + (cond ? 'PASS ' : 'FAIL ') + label); if (!cond) fail++; }
+// O6: how many times the add-on's source calls <name>( as a statement of activate() itself ("direct": it runs at activation), and inside a nested function
+// ("late": it runs on a later event). Read with the parser, apart from the stub's own counter; null when no parser is installed (then nothing is judged).
+function callSites(name) {
+  let espree; try { espree = require(require(path.join(ROOT, 'witness_kit', 'paths.js')).nodeModule('espree')); } catch (e) { return null; }
+  const ast = espree.parse(fs.readFileSync(path.join(EXT, 'extension.js'), 'utf8'), { ecmaVersion: 'latest', sourceType: 'script' });
+  const act = ast.body.find(n => n.type === 'FunctionDeclaration' && n.id.name === 'activate'), out = { direct: 0, late: 0 };
+  (function walk(n, depth) {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === name) depth ? out.late++ : out.direct++;
+    const d = /Function/.test(n.type) && n !== act ? depth + 1 : depth;
+    for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(c => walk(c, d)); else if (v && typeof v.type === 'string') walk(v, d); }
+  })(act, 0);
+  return out;
+}
+let inconclusive = 0;
 
 const ext = require(path.join(EXT, 'extension.js'));
 const os = require('os');
@@ -79,15 +94,19 @@ const h5 = hovers(doc(l5), at(l5, 'ZZ_NOT'));
 check('made-up ' + SEC + 'TAG → hover says "no spec found" (never silent)', h5.length === 1 && /no spec found/.test(h5[0].contents.value));
 // One-click bump (F-6): the provider offers its two actions for Code Facts' own warning only, each bound to the registered command
 {
-  const ap = (reg.actions || [])[0];
+  const offers = a => { try { return a.p.provideCodeActions({ uri: { scheme: 'file', fsPath: path.join(ROOT, 'viewer', 'scene.js') } }, null, { diagnostics: [{ code: 'code-facts.bump' }] }) || []; } catch (e) { return []; } };
+  const ap = (reg.actions || []).find(a => offers(a).length);   // found by what it answers, not by its position
+  const actSites = callSites('registerCodeActionsProvider');
   const some = path.join(ROOT, 'viewer', 'scene.js');
   const adoc = { uri: { scheme: 'file', fsPath: some } };
   const mine = ap ? ap.p.provideCodeActions(adoc, null, { diagnostics: [{ code: 'code-facts.bump' }] }) : [];
   const other = ap ? ap.p.provideCodeActions(adoc, null, { diagnostics: [{ code: 'no-undef' }] }) : ['x'];
   check('quick fix: 2 actions for Code Facts\'s own warning (' + mine.map(a => a.title.slice(0, 28)).join(' | ') + '), write then dry run, both bound to codeFacts.bumpThisFile with the file',
-    !!reg.diags['code-facts-bump'] && reg.diags['code-facts-bump'].name === 'code-facts-bump' && (reg.actions || []).length === 1 && mine.length === 2 && mine.every(a => a.command.command === 'codeFacts.bumpThisFile' && a.command.arguments[0] === 'viewer/scene.js') &&
+    !!reg.diags['code-facts-bump'] && reg.diags['code-facts-bump'].name === 'code-facts-bump' && mine.length === 2 && mine.every(a => a.command.command === 'codeFacts.bumpThisFile' && a.command.arguments[0] === 'viewer/scene.js') &&
     mine[0].command.arguments[1] === true && mine[1].command.arguments[1] === false && mine[0].isPreferred === true);
   check('red control: another tool\'s warning gets no Code Facts action', other.length === 0);
+  if (!actSites) { inconclusive++; console.log('  INCONCLUSIVE code-action providers: no parser installed, the count was not judged'); }
+  else check('code-action providers: the stub saw ' + (reg.actions || []).length + ', the source registers ' + actSites.direct + ' at activation (' + actSites.late + ' later)', (reg.actions || []).length === actSites.direct && actSites.direct >= 1);
   // on this checkout as it is, saving a file must not raise the warning unless the rule says so: compare with the lib's own answer
   const Sh = require(path.join(EXT, 'lib', 'ship.js'));
   reg.onSave(adoc);
@@ -95,7 +114,10 @@ check('made-up ' + SEC + 'TAG → hover says "no spec found" (never silent)', h5
   check('on save the warning is set exactly when the lib\'s rule says so (flagged=' + flagged + ')', flagged === !!Sh.needsBump(ROOT, 'viewer/scene.js', 'origin/main'));
 }
 check('2 reference providers registered for javascript (Find All References: a shared-object field, §F.19; a Code Dictionary table, PART G G7)', (reg.refs || []).length === 2 && reg.refs.every(r => r.sel.language === 'javascript'));
-check('commands registered: ' + reg.commands.join(', '), require('../package.json').contributes.commands.every(c => reg.commands.includes(c.command)) /* every command the add-on declares is registered (was a fixed count of 15, stale since PART G) */ && ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'].every(c => reg.commands.includes(c)) /* PART G G7 */ && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine') && reg.saves === 5 /* +1 F-19 catalog warnings, §F.28; +1 core-purity warnings, §F.35 */);
+check('commands registered: ' + reg.commands.join(', '), require('../package.json').contributes.commands.every(c => reg.commands.includes(c.command)) /* every command the add-on declares is registered (was a fixed count of 15, stale since PART G) */ && ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'].every(c => reg.commands.includes(c)) /* PART G G7 */ && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine'));
+{ const sv = callSites('onDidSaveTextDocument');   // was a fixed count of 5, stale since letter I
+  if (!sv) { inconclusive++; console.log('  INCONCLUSIVE save listeners: no parser installed, the count was not judged'); }
+  else check('save listeners: the stub saw ' + reg.saves + ', the source registers ' + sv.direct + ' at activation (' + sv.late + ' later, on an event)', reg.saves === sv.direct && sv.direct >= 1); }
 // Run and ship (§F.12c): the side-bar list and the Check step, through the registered wiring, on this real checkout
 {
   const items = reg.tree ? reg.tree.p.getChildren().map(s => reg.tree.p.getTreeItem(s)) : [];
@@ -118,20 +140,25 @@ check('1 CodeLens provider registered for javascript', (reg.lens || []).length =
   const cp2 = require('child_process');
   const fileClean = cp2.spawnSync('git', ['diff', '--quiet', 'HEAD', '--', pr.file], { cwd: ROOT }).status === 0;
   fs.mkdirSync(logsDir, { recursive: true });
-  fs.writeFileSync(probe, SEC + 'HOSTED_BEFORE_HOST hostedTotal=7 (no stamp)' + '\n');
+  const V = 'hostedTotal=' + (9e12 + Date.now());   // O6: a value no real log can hold (the old probe value, 7, also matched a real stamped 725)
+  fs.writeFileSync(probe, SEC + 'HOSTED_BEFORE_HOST ' + V + ' (no stamp)' + '\n');
   const hoverUnstamped = tagHover();
-  const unstamped = reg.lens[0].p.provideCodeLenses(lensDoc).filter(c => /hostedTotal=7/.test(c.command.title)).length;
-  fs.writeFileSync(probe, require(path.join(ROOT, 'scripts', 'log_stamp.js')).stampLine(ROOT, 'activate witness') + '\n' + SEC + 'HOSTED_BEFORE_HOST hostedTotal=7 matched=7' + '\n');
+  const unstamped = reg.lens[0].p.provideCodeLenses(lensDoc).filter(c => c.command.title.includes(V)).length;
+  fs.writeFileSync(probe, require(path.join(ROOT, 'scripts', 'log_stamp.js')).stampLine(ROOT, 'activate witness') + '\n' + SEC + 'HOSTED_BEFORE_HOST ' + V + ' matched=7' + '\n');
   const fut = new Date(Date.now() + 5000); fs.utimesSync(probe, fut, fut);          // a new mtime, so the cached scan is dropped
-  const got = reg.lens[0].p.provideCodeLenses(lensDoc).filter(c => /hostedTotal=7 matched=7/.test(c.command.title));
+  const got = reg.lens[0].p.provideCodeLenses(lensDoc).filter(c => c.command.title.includes(V + ' matched=7'));
   const hoverStamped = tagHover();
   fs.rmSync(probe);
   check('red control: an unstamped log gives no lens (n=' + unstamped + ')', unstamped === 0);
   // §F.15 step 2: the hover on the printing line names the reason, or carries the provable value
-  check('red control: with only an unstamped log the tag hover names a reason and quotes no value (' + ((/last value[^\n]*/.exec(hoverUnstamped) || [''])[0]) + ')',
-    /last value not shown: (no stamped log found|tag not in any stamped log)/.test(hoverUnstamped) && !/hostedTotal=7/.test(hoverUnstamped));
+  // the hard half: the unstamped probe's own value is never quoted. The other half (the hover names a reason) can be judged only when no OTHER stamped log
+  // holds this tag: a real one may (the 4D cache does, after a run at this commit), and then the hover rightly shows that log's value.
+  const otherLog = /last value: `/.test(hoverUnstamped) && !hoverUnstamped.includes(V);
+  check('red control: with only an unstamped probe log the tag hover never quotes its value (other_stamped_log=' + (otherLog ? 'Y' : 'N') + ')', !hoverUnstamped.includes(V));
+  if (otherLog) { inconclusive++; console.log('  INCONCLUSIVE the hover names a reason when no stamped log holds the tag: another stamped log holds it here (' + ((/last value[^\n]*/.exec(hoverUnstamped) || [''])[0]).slice(0, 110) + ')'); }
+  else check('red control: with only an unstamped log the tag hover names a reason (' + ((/last value[^\n]*/.exec(hoverUnstamped) || [''])[0]) + ')', /last value not shown: (no stamped log found|tag not in any stamped log)/.test(hoverUnstamped));
   if (fileClean) check('with a stamped log at this commit the tag hover carries the value, its log and commit (' + ((/last value[^\n]*/.exec(hoverStamped) || [''])[0]).slice(0, 90) + ')',
-    /last value: `.*hostedTotal=7 matched=7` — codefacts_activate_lens_probe\.log:2 @ [0-9a-f]{7}/.test(hoverStamped));
+    new RegExp('last value: `.*' + V + ' matched=7` — codefacts_activate_lens_probe\\.log:2 @ [0-9a-f]{7}').test(hoverStamped));
   // #2980: that line comes right after the tag's name, before the spec places (it must not sit under the fold)
   if (fileClean) check('the last-value line is the first thing under the tag name, before the list of spec places',
     /^\*\*[^\n]+\*\*\n\nlast value: /.test(hoverStamped) && hoverStamped.indexOf('last value') < hoverStamped.indexOf('printed by:'));
@@ -173,6 +200,6 @@ api.whenFresh().then(async r => {
   fs.rmSync(STORE, { recursive: true, force: true });
   restore();
   console.log('§CODEFACTS_ACTIVATE definition=' + nDef + ' hover=' + nHover + ' commands=' + reg.commands.length
-    + ' fresh=' + (fresh ? 'Y' : 'N') + ' checks_failed=' + fail + ' verdict=' + (fail === 0 ? 'PASS' : 'FAIL'));
+    + ' fresh=' + (fresh ? 'Y' : 'N') + ' checks_failed=' + fail + ' inconclusive=' + inconclusive + ' verdict=' + (fail === 0 ? (inconclusive ? 'PASS-WITH-INCONCLUSIVE' : 'PASS') : 'FAIL'));
   if (fail) process.exitCode = 1;
 });

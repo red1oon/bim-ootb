@@ -83,7 +83,15 @@ function check(root, base, nodeBin) {
   }
   if (bad) return fail('syntax', SEC + 'SHIP_SYNTAX files=' + changed.length + ' verdict=FAIL file=' + bad.f + ' error=' + JSON.stringify(bad.msg.slice(0, 200)));
   lines.push(SEC + 'SHIP_SYNTAX files=' + changed.length + ' verdict=PASS vs=' + ref);
-  // 2. the repo's own precache audit
+  // 2. the repo's own precache audit. J6-L3: <app>/sw.js is written at deploy from sw.src.js and is not in git, so on a fresh checkout the audit has nothing to
+  //    read; write the workers first with the repo's own writer, as CI and the deploy do (bim-compiler prompts/JASAD_ROADMAP.md O6).
+  const generated = D.fsReader(root).dirs().filter(d => fs.existsSync(path.join(root, d, 'sw.src.js'))), writer = path.join(root, 'scripts', 'gen_manifest.js');
+  if (generated.length && fs.existsSync(writer)) {
+    const w = cp.spawnSync(nodeBin || process.execPath, [writer, '--sw'], { cwd: root, encoding: 'utf8', env, timeout: 120000, maxBuffer: 1 << 26 });
+    const done = ((w.stdout || '').split('\n').find(l => l.startsWith(SEC + 'MANIFEST_SW_DONE')) || '').trim();
+    if (!/ verdict=PASS$/.test(done)) return fail('sw', SEC + 'SHIP_SW verdict=FAIL exit=' + w.status + ' ' + (done || 'the writer printed no ' + SEC + 'MANIFEST_SW_DONE line'));
+    lines.push(SEC + 'SHIP_SW verdict=PASS ' + done.slice((SEC + 'MANIFEST_SW_DONE ').length).replace(/ verdict=PASS$/, ''));
+  }
   const audit = path.join(root, 'tests', 'audit_sw_precache.js');
   if (!fs.existsSync(audit)) lines.push(SEC + 'SHIP_AUDIT verdict=SKIPPED reason="tests/audit_sw_precache.js not in this repo"');
   else {
