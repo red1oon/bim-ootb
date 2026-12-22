@@ -231,6 +231,44 @@ if (!parseOn) {
   // B6 — the committed index is the parse's (a tree whose index was written by the text gate would be stale).
   ok('B6', / binding=parse /.test(out + ' ') && newRun.num('fields') === Number((/distinct fields \| (\d+)/.exec(idx) || [])[1]),
     'internal/APP_SURFACE.md was written by the parse and holds the same field count as the sites run');
+
+  // ── O7 (R14): the object under ANOTHER local name is a site too ─────────────────────────────────────────────────────────
+  // ISSUE: "a read written `a.x` after `var a = window.APP`, or `A().x`, is in no index: the comb calls a field the films read dead, and
+  //        `code-facts broken` does not list that reader when the writer goes". Spec: bim-compiler prompts/JASAD_ROADMAP.md letter O, "O7"; bim-ootb #4294.
+  const plantC = (extraEnv) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appsurf-'));
+    fs.mkdirSync(path.join(dir, 'viewer'));
+    fs.writeFileSync(path.join(dir, 'viewer/alias.js'), [
+      'function one() { var a = window.APP; a.cWrite = 1; return a.cRead; }',                 // 1 EXACT, a write and a read
+      'function G() { return window.APP || window.A; }',                                      // 2
+      'function two() { return G().cCall; }',                                                 // 3 EXACT (every return of G is the object)
+      'var H = {}; function setupH(app) { H = app; } function three() { H.cHolder = 1; }',    // 4 EXACT (a holder, then the object)
+      'function four(first) { var p = first.A; return p.cPoint; }',                           // 5 by name only, under another name: NOT a site
+      'function five(o) { var b = window.APP; b = o; return b.cBoth; }',                      // 6 given the object and something else: NOT a site
+      'function six() { var c = window.APP; /* c.cComment */ return c; }',                    // 7 named in a comment only: NOT a site
+      'function seven(q) { return q.cParam; } seven(window.APP);',                            // 8 a parameter: not followed
+      'var z = APP.cRead;',                                                                   // 9
+    ].join('\n') + '\n');
+    const r = sitesRun(dir, extraEnv);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return r;
+  };
+  const pc = plantC({}), pcOff = plantC({ APPSURF_NO_ALIAS: '1' }), k = (r, line, field, m) => r.set.get('viewer/alias.js:' + line + ':' + field + ':' + m), asOf = (r, field) => ((r.data.fields[field] || { w: [] }).w[0] || [])[2];
+  const c1 = k(pc, 1, 'cWrite', 'W') === 'EXACT' && k(pc, 1, 'cRead', 'R') === 'EXACT' && k(pc, 3, 'cCall', 'R') === 'EXACT' && k(pc, 4, 'cHolder', 'W') === 'EXACT' && asOf(pc, 'cWrite') === 'a' && asOf(pc, 'cHolder') === 'H'
+    && !pc.data.fields.cPoint && !pc.data.fields.cBoth && !pc.data.fields.cComment && !pc.data.fields.cParam && pc.num('alias') === 4;
+  ok('C1', c1, 'planted: `var a = window.APP` a write and a read EXACT · `G().f` EXACT · a holder then the object EXACT · `p = first.A`, a name given two things, a comment and a parameter are NOT sites (' + pc.line + ')');
+  ok('C1-RED', k(pcOff, 1, 'cWrite', 'W') === undefined && k(pcOff, 3, 'cCall', 'R') === undefined && k(pcOff, 4, 'cHolder', 'W') === undefined && pcOff.num('alias') === 0 && k(pcOff, 9, 'cRead', 'R') === 'EXACT',
+    'falsifier APPSURF_NO_ALIAS=1: none of the planted sites is indexed (the defect this closes); the plain `APP.cRead` still is -> caught');
+  // C2 / C3 — the real tree: nothing the index held is lost, and the film files gain their readers.
+  const offRun = sitesRun(ROOT, { APPSURF_NO_ALIAS: '1' }), lostC = [...offRun.set.keys()].filter(key => !newRun.set.has(key));
+  ok('C2', offRun.set.size > 10000 && lostC.length === 0 && newRun.num('alias') > 0 && offRun.num('alias') === 0,
+    `real tree: every one of the ${offRun.set.size} sites of the index without the rule is in the index with it (lost ${lostC.length}); sites ${offRun.set.size}→${newRun.set.size} · alias=${newRun.num('alias')} · fields ${offRun.num('fields')}→${newRun.num('fields')} · phantom ${offRun.num('phantom')}→${newRun.num('phantom')}`);
+  const readsIn = (r, file) => [...r.set.keys()].filter(key => /:R$/.test(key) && key.startsWith(file + ':')).length, FILM = 'viewer/cinema_path_editor.js';
+  const readOnlyNow = Object.keys(newRun.data.fields).filter(n => offRun.data.fields[n] && offRun.data.fields[n].w.length && newRun.data.fields[n].r.length > offRun.data.fields[n].r.length && offRun.data.fields[n].r.every(x => offRun.data.fields[n].w.some(w => w[0] === x[0] && w[4] === x[3])));
+  ok('C3', readsIn(newRun, FILM) > readsIn(offRun, FILM) && readOnlyNow.length > 0,
+    `real tree: ${FILM} read sites ${readsIn(offRun, FILM)}→${readsIn(newRun, FILM)}; ${readOnlyNow.length} field(s) whose only "reads" were their own writes have a reader now (${readOnlyNow.slice(0, 4).join(', ')}…)`);
+  ok('C4', /\*\(as `(?!A\.|app\.|APP\.)[\w$]+(?:\(\))?\.`\)\*/.test(idx) && new RegExp(' alias=' + newRun.num('alias') + ' ').test(out + ' '),
+    'internal/APP_SURFACE.md was written with the rule: it shows a field written through another local name, and the run that wrote it counted the same alias sites');
 }
 
 console.log(`§APP_SURFACE_W ${out.trim()}`);

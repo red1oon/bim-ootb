@@ -14,6 +14,10 @@
 //                     that is not an entry form · a free `A` the file never assigns
 //          NO       — given anything else, or given both, or never given a value. Its sites are not the object's.
 //        at() also returns `decl`, one identity per declaration, so the caller can judge a PROBABLE declaration as a whole.
+// O7 (bim-compiler prompts/JASAD_ROADMAP.md letter O, "O7"; bim-ootb #4294): aliasSites() lists every member site `X.f` reached through a LOCAL NAME of
+//        the object other than A / APP / app, EXACT only: (L) X is a name whose declaration is judged EXACT by the rule above (`var a = window.APP`,
+//        `var A2 = A`); (C) X is a call with no argument of a same-file function whose every return is EXACT (`A().f`). A PROBABLE under another
+//        name is never listed (measured: `A2 = first.A` is a point of a beam), nor is a parameter (its callers may be in another file).
 // Dev-side only; no network; nothing here reaches the browser. Read the §-log of the generator after every run.
 'use strict';
 const path = require('path');
@@ -30,6 +34,7 @@ function load() {
 
 const ROOTS = { window: 1, globalThis: 1, self: 1, global: 1, root: 1 };
 const SHARED = { A: 1, APP: 1 };
+const NAMED = { A: 1, APP: 1, app: 1 };   // the three spellings rules R1 to R13 index themselves; aliasSites() leaves them alone
 const FN = /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/;
 const EXACT = 'EXACT', PROBABLE = 'PROBABLE', NO = 'NO', NEUTRAL = 'NEUTRAL';
 
@@ -199,7 +204,28 @@ function analyseBlock(lib, src, sourceType, pool) {
     const cert = judgeGlobal(name), p = pool.names.get(name);
     return { cert, line: p ? p.line : 0, decl: p || pool.free[name] || (pool.free[name] = { free: name }) };
   }
-  return { at };
+  /** O7: the member sites through a local name of the object (see the header): [{ pos, as, field, w }], pos = where the name (or the call) starts. */
+  function aliasSites() {
+    const out = [];
+    (function walk(n) {
+      if (!n || typeof n.type !== 'string') return;
+      if (n.type === 'MemberExpression' && !n.computed && n.property.type === 'Identifier') {
+        const o = n.object; let as = null;
+        if (o.type === 'Identifier' && !NAMED[o.name]) {
+          const v = resolveRef(refOf.get(o));
+          if ((v && !isGlobalVar(v) ? judgeVar(v) : judgeGlobal(o.name)) === EXACT) as = o.name;
+        } else if (o.type === 'CallExpression' && !o.arguments.length && o.callee.type === 'Identifier' && judgeExpr(o) === EXACT) as = o.callee.name + '()';
+        if (as) { const p = parent.get(n); out.push({ pos: o.range[0], as, field: n.property.name, w: !!p && p.type === 'AssignmentExpression' && p.left === n && p.operator === '=' }); }
+      }
+      for (const k of Object.keys(n)) {
+        if (k === 'loc' || k === 'range' || k === 'parent') continue;
+        const c = n[k];
+        if (Array.isArray(c)) c.forEach(walk); else if (c && typeof c.type === 'string') walk(c);
+      }
+    })(ast);
+    return out;
+  }
+  return { at, aliasSites };
 }
 
 /** The <script> blocks of a page that hold code: [{ start, text, type }]. */
@@ -215,15 +241,16 @@ function scriptBlocks(html) {
 }
 
 /**
- * Analyse a file. @returns {{ at(offset, name): null | {cert, line}, parsed: boolean }}
+ * Analyse a file. @returns {{ at(offset, name): null | {cert, line}, aliasSites(): [{pos, as, field, w}], parsed: boolean }}   (pos = an offset in the FILE)
  *   at() = null where no name of the code starts at that offset (a string, a comment, a block that does not parse):
  *   the caller falls back to its text gate there and says so.
  */
 function analyse(lib, src, isHtml) {
   const pool = { names: new Map(), free: {} };
-  if (!isHtml) { const b = analyseBlock(lib, src, null, pool); return { parsed: !!b, at: (o, n) => (b ? b.at(o, n) : null) }; }
+  if (!isHtml) { const b = analyseBlock(lib, src, null, pool); return { parsed: !!b, at: (o, n) => (b ? b.at(o, n) : null), aliasSites: () => (b ? b.aliasSites() : []) }; }
   const blocks = scriptBlocks(src).map(s => ({ start: s.start, end: s.start + s.text.length, a: analyseBlock(lib, s.text, s.type, pool) }));
-  return { parsed: blocks.some(b => b.a), at: (o, n) => { const b = blocks.find(x => o >= x.start && o < x.end); return b && b.a ? b.a.at(o - b.start, n) : null; } };
+  return { parsed: blocks.some(b => b.a), at: (o, n) => { const b = blocks.find(x => o >= x.start && o < x.end); return b && b.a ? b.a.at(o - b.start, n) : null; },
+    aliasSites: () => blocks.flatMap(b => (b.a ? b.a.aliasSites().map(x => Object.assign(x, { pos: x.pos + b.start })) : [])) };
 }
 
 module.exports = { load, analyse, scriptBlocks, EXACT, PROBABLE, NO };
