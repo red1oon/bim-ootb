@@ -96,6 +96,14 @@
         "title": "Code Facts: Show what this function touches (rows and a light model; follows the cursor)"
       },
       {
+        "command": "codeFacts.whatBroke",
+        "title": "Code Facts: What did my change break? (each line that reads a field nothing sets now, in the Problems list)"
+      },
+      {
+        "command": "codeFacts.unreadHere",
+        "title": "Code Facts: Fields this file sets that no app code reads"
+      },
+      {
         "command": "codeFacts.adviseFile",
         "title": "Code Facts: Advise this file (what CI would say, before the push)"
       },
@@ -115,6 +123,11 @@
     "configuration": {
       "title": "BIM DevTools",
       "properties": {
+        "codeFacts.brokenBase": {
+          "type": "string",
+          "default": "HEAD",
+          "description": "What \"What did my change break?\" compares the working tree with: HEAD (your last commit) or a ref such as origin/main."
+        },
         "codeFacts.assist": {
           "type": "string",
           "enum": ["on", "hints-off", "off"],

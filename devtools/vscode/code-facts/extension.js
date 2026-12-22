@@ -703,6 +703,42 @@ function activate(context) {
     return r;
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFix', adviseFix));
+  // JASAD O4 (bim-compiler prompts/JASAD_ROADMAP.md letter O; bim-ootb #4272): "What did my change break?", as a Java editor lists compile errors. ONE lib,
+  //   devtools/code-facts/fields.js, run as the terminal's own verb (`code-facts broken --json`) in a child process; each row lands in the Problems list
+  //   at its line (collection code-facts-broken: Error for app code, Warning for a test). A second command marks, in the open file, the fields that are
+  //   set and read by no app code (collection code-facts-unread, Hints). Both are asked for by hand: a run reads the whole tree (about 15 s).
+  const brokenDiag = vscode.languages.createDiagnosticCollection('code-facts-broken'), unreadDiag = vscode.languages.createDiagnosticCollection('code-facts-unread');
+  context.subscriptions.push(brokenDiag, unreadDiag);
+  const runVerb = (sourceRoot, args) => new Promise(res => { const ch = cp.spawn(process.execPath, [path.join(sourceRoot, 'devtools', 'code-facts', 'code-facts.js')].concat(args, ['--json', '--root', sourceRoot]), { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) });
+    let buf = '', err = ''; ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { err += d; }); ch.on('error', e => res({ err: e.message }));
+    ch.on('close', () => { try { res({ j: JSON.parse(buf) }); } catch (e) { res({ err: String(err || buf).trim().split('\n').pop() || 'no answer' }); } }); });
+  const lineOf = (n, message, sev, code) => { const d = new vscode.Diagnostic(new vscode.Range(n - 1, 0, n - 1, 999), message, vscode.DiagnosticSeverity[sev]); d.source = 'Code Facts'; d.code = code; return d; };
+  async function whatBroke() {
+    const sourceRoot = findSourceRoot(context);
+    if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, base = String((cfg && cfg.get('brokenBase')) || 'HEAD');
+    const r = await runVerb(sourceRoot, ['broken', '--base', base]);
+    if (!r.j) { out.appendLine('§CODEFACTS_BROKEN gave no rows: ' + r.err); vscode.window.showInformationMessage('Code Facts: the check did not run: ' + r.err); return null; }
+    brokenDiag.clear();
+    const by = new Map(); for (const x of r.j.rows) (by.get(x.File) || by.set(x.File, []).get(x.File)).push(x);
+    for (const [f, xs] of by) brokenDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), xs.map(x => lineOf(x.Line, x.Message, x.Where === 'app' ? 'Error' : 'Warning', 'code-facts.broken.' + x.Kind)));
+    out.appendLine(r.j.line);
+    const st = r.j.stats; vscode.window.showInformationMessage('Code Facts: ' + (st.verdict === 'CLEAN' ? 'nothing broken: no line reads a field your change left without a setter' : st.read_sites + ' line(s) read a field nothing sets now (' + st.app + ' in app code, ' + st.tests + ' in tests): see the Problems list'));
+    return r.j;
+  }
+  async function unreadHere() {
+    const sourceRoot = findSourceRoot(context), ed = vscode.window.activeTextEditor, file = ed && ed.document && ed.document.uri && ed.document.uri.fsPath;
+    if (!sourceRoot || !file || !file.startsWith(sourceRoot + path.sep)) { vscode.window.showInformationMessage('Code Facts: open a file of the bim-ootb folder first'); return null; }
+    const rel = path.relative(sourceRoot, file).split(path.sep).join('/'), r = await runVerb(sourceRoot, ['unread', rel]);
+    if (!r.j) { out.appendLine('§CODEFACTS_UNREAD ' + rel + ' gave no rows: ' + r.err); return null; }
+    const mine = r.j.rows.filter(x => x.File === rel);
+    if (mine.length) unreadDiag.set(ed.document.uri, mine.map(x => lineOf(x.Line, 'APP.' + x.Field + ' is set here; no app code reads it' + (x.TestReads ? ' (read by ' + x.TestFiles + ')' : ''), 'Hint', 'code-facts.unread'))); else unreadDiag.delete(ed.document.uri);
+    out.appendLine('§CODEFACTS_UNREAD file=' + rel + ' set_never_read=' + mine.length);
+    vscode.window.showInformationMessage('Code Facts: ' + (mine.length ? mine.length + ' field(s) of this file are set and read by no app code: see the Problems list' : 'every field this file sets is read somewhere'));
+    return mine;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whatBroke', whatBroke));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.unreadHere', unreadHere));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFile', () => { const ed = vscode.window.activeTextEditor; return ed && ed.document ? adviseNow(ed.document) : null; }));
   context.subscriptions.push(vscode.languages.registerCodeActionsProvider(JS, {
     provideCodeActions(document, range, ctx) {

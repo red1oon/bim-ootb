@@ -42,7 +42,7 @@ const names = Array.from(index.fields.keys()).sort();
 const defName = names.find(n => S.resolve(index, n).kind === 'definition');
 const phName = names.find(n => index.fields.get(n).phantom);
 const G = 'AP' + 'P', DOT = '.';
-function doc(line) { return { lineAt() { return { text: line }; }, getText() { return line; } }; }
+function doc(line) { return { uri: { fsPath: path.join(ROOT, 'viewer', 'zz_activate_probe.js'), scheme: 'file' }, lineAt() { return { text: line }; }, getText() { return line; } }; }   // a real document always has a uri (G13 reads it)
 const at = (line, word) => ({ line: 0, character: line.indexOf(word) + 1 });
 const hovers = (d, pos) => reg.hover.map(h => h.p.provideHover(d, pos)).filter(Boolean);
 const define = (d, pos) => reg.definition[0].p.provideDefinition(d, pos);
@@ -95,7 +95,7 @@ check('made-up ' + SEC + 'TAG → hover says "no spec found" (never silent)', h5
   check('on save the warning is set exactly when the lib\'s rule says so (flagged=' + flagged + ')', flagged === !!Sh.needsBump(ROOT, 'viewer/scene.js', 'origin/main'));
 }
 check('2 reference providers registered for javascript (Find All References: a shared-object field, §F.19; a Code Dictionary table, PART G G7)', (reg.refs || []).length === 2 && reg.refs.every(r => r.sel.language === 'javascript'));
-check('commands registered: ' + reg.commands.join(', '), reg.commands.length === 15 && ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'].every(c => reg.commands.includes(c)) /* PART G G7 */ && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine') && reg.saves === 5 /* +1 F-19 catalog warnings, §F.28; +1 core-purity warnings, §F.35 */);
+check('commands registered: ' + reg.commands.join(', '), require('../package.json').contributes.commands.every(c => reg.commands.includes(c.command)) /* every command the add-on declares is registered (was a fixed count of 15, stale since PART G) */ && ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'].every(c => reg.commands.includes(c)) /* PART G G7 */ && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine') && reg.saves === 5 /* +1 F-19 catalog warnings, §F.28; +1 core-purity warnings, §F.35 */);
 // Run and ship (§F.12c): the side-bar list and the Check step, through the registered wiring, on this real checkout
 {
   const items = reg.tree ? reg.tree.p.getChildren().map(s => reg.tree.p.getTreeItem(s)) : [];

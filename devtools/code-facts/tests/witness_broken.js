@@ -39,7 +39,7 @@ const CASES = [
   { name: 'a function and its only call are removed together', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.draw = function () { return @.count; };\n'), at('')), 'viewer/b.js': f['viewer/b.js'].replace(at(' @.draw();'), at(' void 0;')) }), verdict: 'CLEAN', rows: [], gone: 1 }
 ];
 
-(function main() {
+(async function main() {
   fs.mkdirSync(tree); put(BASE); git('init', '-q'); git('add', '-A'); git('-c', 'user.name=w', '-c', 'user.email=w@w', 'commit', '-q', '-m', 'base');
   const rows = CASES.map(c => {
     const files = c.edit(BASE); put(files);
@@ -72,6 +72,21 @@ const CASES = [
   const nOf = t => { const m = /§COMB set_never_read=(\d+)/.exec(t); return m ? Number(m[1]) : -1; }, whole = nOf(cli([])), narrowed = nOf(cli(['viewer/b.js'])), cliOk = whole === 1 && narrowed === 0;
   say('  cli unread --reasons: whole_tree=' + whole + ' under_viewer/b.js=' + narrowed);
 
+  // (O4) the add-on's level: the REGISTERED commands, through the editor stub, on the planted tree (it gets the marker file and a link to the tools)
+  put(BASE); fs.mkdirSync(path.join(tree, 'internal'), { recursive: true }); fs.writeFileSync(path.join(tree, 'internal', 'APP_SURFACE.md'), ''); fs.symlinkSync(path.join(ROOT, 'devtools'), path.join(tree, 'devtools'));
+  const stub = require(path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'tests', 'vscode_stub.js')).install(tree), EXT = path.join(ROOT, 'devtools', 'vscode', 'code-facts');
+  require(path.join(EXT, 'extension.js')).activate({ subscriptions: [], extensionPath: EXT, storageUri: { fsPath: path.join(tmp, 'store') } });
+  const shownOf = name => [...stub.reg.diags[name].m.entries()].flatMap(([f, ds]) => ds.map(d => path.relative(tree, f).split(path.sep).join('/') + ':' + (d.range.start.line + 1) + ':' + d.severity)).sort();
+  const press = id => stub.reg.commandFns[id]();
+  put(CASES[1].edit(BASE)); const libLines = F.broken({ root: tree, base: 'HEAD' }).rows.map(x => x.File + ':' + x.Line + ':0').sort();   // 0 = Error
+  await press('codeFacts.whatBroke'); const shown = shownOf('code-facts-broken');
+  put(CASES[2].edit(BASE)); await press('codeFacts.whatBroke'); const shownTest = shownOf('code-facts-broken');                      // a read in a test: a Warning (1)
+  put(BASE); await press('codeFacts.whatBroke'); const shownAfter = shownOf('code-facts-broken');                                    // put back: the list is empty again
+  stub.vscodeStub.window.activeTextEditor = { document: { uri: stub.vscodeStub.Uri.file(path.join(tree, 'viewer', 'a.js')) } };
+  await press('codeFacts.unreadHere'); const hints = shownOf('code-facts-unread');                                                   // the planted never-read field, a Hint (3)
+  const addonOk = libLines.length === 2 && shown.join(' ') === libLines.join(' ') && shownTest.join(' ') === 'viewer/tests/t.js:2:1' && shownAfter.length === 0 && hints.join(' ') === 'viewer/a.js:3:3';
+  say('  add-on ' + JSON.stringify({ lib: libLines, problems: shown, test_only: shownTest, after_put_back: shownAfter, unread_hints: hints, commands: ['codeFacts.whatBroke', 'codeFacts.unreadHere'].filter(c => stub.reg.commands.includes(c)).length }));
+
   // (2) the real tree: one real field, its writers taken away in memory
   const real = F.sitesOf(ROOT), pick = Object.keys(real).sort().find(n => { const f = F.facts(real[n]); return f.w.length === 1 && real[n].w.length === 1 && f.app.length >= 2; });
   let realOk = false, realRow = null;
@@ -94,14 +109,15 @@ const CASES = [
     .invariant('on the real tree a field with its writer gone reports exactly its own read sites', () => realOk)
     .invariant('the comb gives each planted field its class, cuts only the plain values, and the cut is CLEAN', () => combOk)
     .invariant('the terminal verb combs only under the path it is given', () => cliOk)
+    .invariant('the add-on command shows the lib\'s lines in the Problems list, a test read as a warning, and nothing once the change is put back', () => addonOk)
     .invariant('a cut of a field somebody reads is BROKEN (the check sees a wrong cut)', () => redCut)
     .invariant('the same index on both sides reports nothing (the verdict comes from the difference)', () => blind)
     .redControl(rs => { rs[1].same_lines = false; return rs; })
     .run(say);
-  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk;
+  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk;
   say('§BROKEN_W cases=' + rows.length + ' same_lines=' + rows.filter(r => r.same_lines).length + '/' + rows.length + ' verdicts=' + rows.filter(r => r.verdict === r.want_verdict).length + '/' + rows.length +
-    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
+    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
     ' verdict=' + (!pick ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exitCode = !pick ? 2 : ok ? 0 : 1;
-})();
+})().catch(e => { console.log('§BROKEN_W verdict=FAIL threw: ' + e.message); process.exitCode = 1; });
