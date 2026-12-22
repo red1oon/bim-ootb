@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-# ⚠ DO NOT REMOVE — W-RVT-PIN-MOVE. SPEC: bim-ootb prompts/RVT_LANE.md §RVT-PIN-AC16C88. Read the § log after EVERY run; exit 0 is not evidence.
+# ⚠ DO NOT REMOVE — W-RVT-PIN-MOVE. SPEC: bim-ootb prompts/RVT_LANE.md §RVT-PIN-AC16C88, §RVT-PIN-C696CD4, §RVT-PIN-10A3C6AE. Read the § log after EVERY run; exit 0 is not evidence.
 # ISSUE IT EXPOSES: moving the pinned .rvt reader to a newer upstream commit brings every upstream change since the old pin, not only the
 #   one we wanted. Does the NEW reader write the same model as the OLD one on our files, and is every body that changed a body that got
 #   closer to AUTODESK'S OWN geometry of it (a number, never a look)? A wrong answer shows as an element that appears or vanishes, a changed
@@ -11,6 +11,17 @@
 #       (§RVT-PIN-C696CD4: an upstream commit may newly export a class, or stop writing a body Revit does not write): NEW side only = BETTER if
 #       Revit's own IFC (or the Autodesk-written .nwc) has a body under that ElementId, FAIL if it has none; OLD side only = FAIL if Revit has a
 #       body under that id, BETTER if it has none; no Autodesk reference for the file = counted, the verdict says PARTIAL
+#       (§RVT-PIN-10A3C6AE, two cases the key class + ElementId cannot judge, each with its own rule:)
+#       a CLASS CHANGE under one ElementId is ONE element, judged by the class Revit's file gives that ElementId: the NEW class = BETTER, the
+#       OLD class = FAIL, neither or no Revit file = counted, PARTIAL; its body must be the same text, else it is counted (class_change_other_body).
+#       An element with NO ElementId (a storey's grid: Revit makes its GlobalId up at export) is judged by its GlobalId where Revit's file has
+#       it, else per class by COUNT: no more of that class on the new side than Revit's file holds = backed, more = FAIL; a class whose count
+#       falls below Revit's = FAIL. The grids' axes are printed (ours, Revit's): a measurement.
+#       An .nwc is of an EARLIER save and holds only what its view drew: an ElementId above its largest one is newer than the .nwc, which
+#       cannot speak of it = counted, PARTIAL (found on the school: 143 new valves, every id above the .nwc's largest, and the .nwc holds none
+#       of the 827 pipes and fittings the old reader already wrote). An id it could have held and does not have stays a FAIL.
+#       PM2_RED: the same judge with the two sides swapped (the move undone) must report an element NOT backed, on the first file where an
+#       element was backed (the judge can fail on these).
 #   PM3 bodies: the IFCs with their write-time stamps blanked are identical, or the changed bodies are listed by class; each changed body
 #       with a Revit IFC given is judged against Revit's own body: closer or equal = better; one further = FAIL;
 #       a changed body with no Revit IFC to judge it = counted, the verdict says PARTIAL; an opening is judged against the one Revit's same door fills.
@@ -18,7 +29,9 @@
 #       with its own voids cut out (IfcRelVoidsElement): Revit writes a wall uncut and its cut as an opening, a reader may write the cut inside the
 #       body; body against body would compare cut with uncut. And volume is summed about the body's own centre: a Revit IFC sits at map
 #       coordinates (millions of metres), where a sum about the origin loses the millimetres. With the file's frame (PIN_FRAME, {R,t}: Revit =
-#       R x + t; checked on unchanged bodies first, PM3_FRAME) the measure is the worst distance between the two net surfaces, both ways (mm);
+#       R x + t; checked on unchanged bodies first, PM3_FRAME: printed for every file with a frame and a Revit IFC, also when no body
+#       changed; unchanged walls where the file has walls, else unchanged bodies of any class) the measure is the worst distance between the
+#       two net surfaces, both ways (mm);
 #       without one, net volume. Nothing left of a body on our side before AND after = SAME. The uncut body further from Revit's while the net
 #       one is not = counted on the PM3 line (uncut_body_further), never hidden.
 #       Two stated rules, each printed on its line: (i) we write the same voids before and after, fewer than Revit, and the net body reads
@@ -130,20 +143,67 @@ BUDGET = 'native field value budget exceeded'
 budget = lambda reasons: sum(v for k, v in reasons.items() if BUDGET in k)
 
 
-def body_tags(path):
-    """The Revit ElementIds (IFC Tag) that carry a body in an IFC, whatever the class (streamed)."""
-    fh = open(path, 'rb'); mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ); out = set(); pos = mm.find(b'DATA;') + 5
-    pat = re.compile(rb"^#\d+=(IFC[A-Z0-9]+)\('[0-9A-Za-z_$]{22}',#\d+,")
+CLS = lambda c: c[:-12] if c.endswith('STANDARDCASE') else c          # IFC2x3 IfcWallStandardCase is IFC4's IfcWall
+
+
+def reference(path):
+    """Autodesk's own IFC of a file (streamed): tags = the Revit ElementIds (IFC Tag) that carry a body, whatever the class; cls = the classes
+    under each; guids = the GlobalId of every product with a body; noid = per class, the bodies that carry no ElementId; axes = IfcGridAxis."""
+    fh = open(path, 'rb'); mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ); pos = mm.find(b'DATA;') + 5
+    ref = dict(tags=set(), cls={}, guids=set(), noid=collections.Counter(), axes=0)
+    pat = re.compile(rb"^#\d+=(IFC[A-Z0-9]+)\('([0-9A-Za-z_$]{22})',#\d+,")
     while True:
         nl = mm.find(b'\n', pos)
         if nl < 0: break
         if mm[pos:pos + 1] == b'#' and nl - pos < 4000:
+            eq = mm.find(b'=', pos, pos + 16)
+            if mm[eq + 1:eq + 13] == b'IFCGRIDAXIS(': ref['axes'] += 1
             m = pat.match(mm[pos:nl + 1])
             if m and not m.group(1).startswith(b'IFCREL'):
                 A = attrs(mm[pos:nl].rstrip(b';\r '))
-                if len(A) > 7 and A[6][:1] == b'#' and A[7][:1] == b"'" and A[7].strip(b"'").isdigit(): out.add(A[7].strip(b"'").decode())
+                if len(A) > 6 and A[6][:1] == b'#' and (A[5][:1] == b'#' or A[5] == b'$'):
+                    c = CLS(m.group(1).decode()); ref['guids'].add(m.group(2).decode())
+                    if len(A) > 7 and A[7][:1] == b"'" and A[7].strip(b"'").isdigit():
+                        t = A[7].strip(b"'").decode(); ref['tags'].add(t); ref['cls'].setdefault(t, set()).add(c)
+                    else: ref['noid'][c] += 1
         pos = nl + 1
-    return out
+    return ref
+
+
+def one_sided(bo, bn, ref):
+    """PM2's judge. bo, bn = bodies() of the old and the new side; ref = reference() of Autodesk's file, {'tags': set} from an .nwc, or None.
+    A reference with 'newest' (an .nwc: its largest ElementId) cannot speak of a newer id: no reference.
+    Returns (backed, not_backed, no_reference, counts): three Counters keyed 'side:CLASS' or 'class:OLD>NEW', and a dict of counts."""
+    good, bad, noref = collections.Counter(), collections.Counter(), collections.Counter()
+    new, old = set(bn) - set(bo), set(bo) - set(bn); sp = lambda k: k.split(':', 1)
+    by = lambda keys: {t: sorted(c for c, t2 in map(sp, keys) if t2 == t) for t in {sp(k)[1] for k in keys if sp(k)[1].isdigit()}}
+    tn, to = by(new), by(old); moved = set(tn) & set(to); other_body = 0
+    for t in sorted(moved):                                                    # a class change under one ElementId = one element
+        co, cn = '|'.join(to[t]), '|'.join(tn[t]); lab = 'class:%s>%s' % (co, cn); rc = (ref or {}).get('cls', {}).get(t)
+        other_body += sorted(d for c in to[t] for d in bo[c + ':' + t]) != sorted(d for c in tn[t] for d in bn[c + ':' + t])
+        if not rc: noref[lab] += 1
+        elif {CLS(c) for c in tn[t]} <= rc: good[lab] += 1
+        elif {CLS(c) for c in to[t]} & rc: bad[lab] += 1
+        else: noref[lab] += 1
+    for sd, keys in (('new', new), ('old', old)):
+        for k in keys:
+            c, t = sp(k)
+            if not t.isdigit() or t in moved: continue
+            if ref is None: noref[sd + ':' + c] += 1
+            elif ref.get('newest') and int(t) > ref['newest']: noref[sd + ':' + c + '(id above the .nwc\'s largest)'] += 1
+            elif (t in ref['tags']) == (sd == 'new'): good[sd + ':' + c] += 1  # new side only and Autodesk has a body, or old side only and Autodesk has none
+            else: bad[sd + ':' + c] += 1
+    cnt = lambda b, c: sum(1 for k in b if sp(k)[0] == c and not sp(k)[1].isdigit())
+    for c in sorted({sp(k)[0] for k in new | old if not sp(k)[1].isdigit()}):    # no ElementId: by GlobalId where Autodesk's file has it, else by count
+        nk = [sp(k)[1] for k in new if sp(k)[0] == c and not sp(k)[1].isdigit()]; ok = [sp(k)[1] for k in old if sp(k)[0] == c and not sp(k)[1].isdigit()]
+        if ref is None or 'noid' not in ref:
+            noref['new:' + c] += len(nk); noref['old:' + c] += len(ok); continue
+        o, n, r = cnt(bo, c), cnt(bn, c), ref['noid'][CLS(c)]
+        if nk: (good if all(g in ref['guids'] for g in nk) or n <= r else bad)['new:%s(no ElementId: ours %d, Autodesk %d)' % (c, n, r)] += len(nk)
+        if ok: (bad if n < o and n < r else good)['old:%s(no ElementId: before %d, now %d, Autodesk %d)' % (c, o, n, r)] += len(ok)
+    for d in (good, bad, noref):
+        for k in [k for k in d if not d[k]]: del d[k]
+    return good, bad, noref, dict(new=len(new), old=len(old), class_changed=len(moved), class_change_other_body=other_body)
 
 
 _IDX = {}
@@ -327,34 +387,36 @@ def main():
         o, n = results[lab]; A, B = norm(open(o['ifc'], 'rb').read()), norm(open(n['ifc'], 'rb').read()); ident = A == B; del A, B
         bo, bn = bodies(o['ifc']), bodies(n['ifc']); only = sorted(set(bo) ^ set(bn)); ch = sorted(k for k in bo if k in bn and bo[k] != bn[k])
         judged.append('PM2_' + lab)
-        ref = body_tags(revit[lab]) if lab in revit else (set(nwc[lab]) if lab in nwc else None); by = 'revit' if lab in revit else ('nwc' if lab in nwc else 'none')
-        side = {'new': sorted(set(bn) - set(bo)), 'old': sorted(set(bo) - set(bn))}; bad = collections.Counter(); good = collections.Counter(); noref = collections.Counter()
-        for sd, keys in side.items():
-            for k in keys:
-                c, tag = k.split(':')
-                if ref is None or not tag.isdigit(): noref[sd + ':' + c] += 1
-                elif (tag in ref) == (sd == 'new'): good[sd + ':' + c] += 1      # new side only and Autodesk has a body, or old side only and Autodesk has none
-                else: bad[sd + ':' + c] += 1
+        ref = reference(revit[lab]) if lab in revit else ({'tags': set(nwc[lab]), 'newest': max(int(t) for t in nwc[lab])} if lab in nwc else None); by = 'revit' if lab in revit else ('nwc' if lab in nwc else 'none')
+        good, bad, noref, n2 = one_sided(bo, bn, ref)
         pm2 = bool(bo) and not bad
-        log('§W_RVT_PIN_MOVE_PM2 file=%s elements old=%d new=%d new_side_only=%d old_side_only=%d judged_by=%s backed=%s not_backed=%s no_reference=%s → %s' % (
-            lab, len(bo), len(bn), len(side['new']), len(side['old']), by, dict(good), dict(bad), dict(noref), 'PASS' if pm2 else 'FAIL'))
+        log('§W_RVT_PIN_MOVE_PM2 file=%s elements old=%d new=%d new_side_only=%d old_side_only=%d of_them_class_changed=%d (another body: %d) judged_by=%s backed=%s not_backed=%s no_reference=%s → %s' % (
+            lab, len(bo), len(bn), n2['new'], n2['old'], n2['class_changed'], n2['class_change_other_body'], by, dict(good), dict(bad), dict(noref), 'PASS' if pm2 else 'FAIL'))
         if not pm2: fails.append('PM2_' + lab)
         if noref: partial.append('PM2 %s: %d on one side only with no Autodesk reference' % (lab, sum(noref.values())))
+        if n2['class_change_other_body']: partial.append('PM2 %s: %d class changes with another body, not judged' % (lab, n2['class_change_other_body']))
+        if any('IFCGRID' in k for k in list(good) + list(bad) + list(noref)):
+            log('   §PM2_GRID_AXES file=%s ours old=%d new=%d revit=%s (a measurement)' % (lab, open(o['ifc'], 'rb').read().count(b'=IFCGRIDAXIS('), open(n['ifc'], 'rb').read().count(b'=IFCGRIDAXIS('), ref['axes'] if ref and 'axes' in ref else '-'))
+        if 'PM2_RED' not in judged and good and ref is not None:                    # RED: the move undone must be refused by the same judge
+            rb = one_sided(bn, bo, ref)[1]; okr = sum(rb.values()) > 0; judged.append('PM2_RED')
+            log('§W_RVT_PIN_MOVE_PM2_RED file=%s the two sides swapped (the move undone): not_backed=%s → %s' % (lab, dict(rb), 'RED AS EXPECTED (the judge refuses the reverse)' if okr else 'FAIL (the judge cannot refuse)'))
+            if not okr: fails.append('PM2_RED')
         cls = collections.Counter(k.split(':')[0] for k in ch); total_changed += len(ch); judged.append('PM3_' + lab)
         log('§W_RVT_PIN_MOVE_PM3 file=%s identical_but_for_write_stamps=%s bodies_compared=%d changed=%d by_class=%s' % (lab, ident, len(bo), len(ch), dict(cls)))
         if ident and ch: fails.append('PM3_' + lab + '_self_contradiction')
         tally = collections.Counter(); backs = {}
-        if ch and lab in frames and lab in revit:                                           # PM3_FRAME: is the frame right? Unchanged bodies must already sit on Revit's
+        if lab in frames and lab in revit:                                                  # PM3_FRAME: is the frame right? Unchanged bodies must already sit on Revit's
             import numpy as np
             Rm, tv = np.array(frames[lab]['R']), np.array(frames[lab]['t']); bk = lambda v: (v - tv) @ Rm; d = os.path.join(WORK, 'pm3'); os.makedirs(d, exist_ok=True); gs = []
-            for k in sorted(x for x in bo if x in bn and bo[x] == bn[x] and x.startswith('IFCWALL:') and x.split(':')[1].isdigit())[::7][:40]:
+            unch = sorted(x for x in bo if x in bn and bo[x] == bn[x] and x.split(':')[1].isdigit() and not x.startswith('IFCOPENINGELEMENT:')); wl = [x for x in unch if x.startswith('IFCWALL:')]
+            for k in (wl[::7][:40] if wl else unch[::max(1, len(unch) // 40)][:40]):
                 try:
                     v, txt, unc, (M, U, nv) = judge_net(lab, k, {'old': o['ifc'], 'new': n['ifc'], 'revit': revit[lab]}, d, bk)
                     if U['revit'] is not None and U['new'] is not None: gs.append(1000 * gap(U['revit'], U['new']))
                 except Exception: pass
             med = float(np.median(gs)) if gs else None; okf = med is not None and med <= 50.0
-            log('§W_RVT_PIN_MOVE_PM3_FRAME file=%s unchanged_walls_measured=%d median_gap_mm=%s within_5mm=%d → %s' % (
-                lab, len(gs), '-' if med is None else '%.1f' % med, sum(1 for x in gs if x <= 5.0), 'frame holds: distances judged' if okf else 'NO FRAME (net volume judges instead)'))
+            log('§W_RVT_PIN_MOVE_PM3_FRAME file=%s unchanged_%s_measured=%d median_gap_mm=%s within_5mm=%d → %s' % (
+                lab, 'walls' if wl else 'bodies_of_any_class', len(gs), '-' if med is None else '%.1f' % med, sum(1 for x in gs if x <= 5.0), 'frame holds: distances judged' if okf else 'NO FRAME (net volume judges instead)'))
             if okf: backs[lab] = bk
         for k in ch:
             c, tag = k.split(':'); r = revit.get(lab)
@@ -445,17 +507,17 @@ def main():
     if red and os.path.exists(red):
         rr = (json.load(open(red)).get('exported') or {}).get('saved_mesh_refusals') or {}; redn = budget(dict(rr))
     log('§W_RVT_PIN_MOVE_PM6_RED limit_refusals_in_a_run_that_hit_the_limit=%s → %s' % (redn, 'RED AS EXPECTED (the count can be above 0)' if redn else 'NO CONTROL (PM6 cannot be judged)'))
-    p6 = []
+    p6 = []; gate = int((re.search(r'RVT_MAX_BYTES = (\d+);', open(os.path.join(ROOT, 'viewer/rvt_open.js'), encoding='utf-8').read()) or [0, 0])[1])
     for lab, rvt in files:
         if lab not in done: continue
-        n = results[lab][1]
+        n = results[lab][1]; sz = ' file_bytes=%d viewers_gate_bytes=%d (%s)' % (os.path.getsize(rvt), gate, 'over the gate: the Viewer hands it to the instrument today' if os.path.getsize(rvt) > gate else 'the tab opens it')
         if n['rss_mb'] == '?' or n['rss_mb'] > 4096:
             log('§W_RVT_PIN_MOVE_PM6 file=%s SKIPPED native_peak_mb=%s (over the 4 GiB a tab holds: read by the 64-bit instrument, limit 8,000,000)' % (lab, n['rss_mb'])); continue
         CAP = cap(rvt); t = run(NEW, rvt, os.path.join(WORK, lab + '_new_tab_limit'), ['--saved-mesh-graph-values', '1000000'])
         if not t['ok']:
             log('§W_RVT_PIN_MOVE_PM6 file=%s INCONCLUSIVE the limited run wrote no IFC' % lab); partial.append('PM6_' + lab); continue
         d, l = budget(n['reasons']), budget(t['reasons']); same = norm(open(t['ifc'], 'rb').read()) == norm(open(n['ifc'], 'rb').read()); ok6 = d == 0 and l == 0 and same; p6.append(ok6)
-        log('§W_RVT_PIN_MOVE_PM6 file=%s native_peak_mb=%s limit_refusals default=%d at_1000000=%d ifc_equal_but_for_stamps=%s → %s' % (lab, n['rss_mb'], d, l, same, 'PASS' if ok6 else 'FAIL'))
+        log('§W_RVT_PIN_MOVE_PM6 file=%s native_peak_mb=%s limit_refusals default=%d at_1000000=%d ifc_equal_but_for_stamps=%s%s → %s' % (lab, n['rss_mb'], d, l, same, sz, 'PASS' if ok6 else 'FAIL'))
     if not redn or not p6: partial.append('PM6 not judged')
     else:
         judged.append('PM6')
