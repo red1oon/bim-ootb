@@ -913,7 +913,6 @@
         if (verdict === 'OK' || verdict === 'INCONCLUSIVE') console.log(line); else console.warn(line);
         carryPrev = { first: fp, last: G.fpLast || fp, camKey: camKey };
         R.carry = { verdict: verdict, fp: fp.hash, prevLast: prev ? prev.last.hash : null, maskClear: fp.clearPct, gpuErrors: errN };
-        A._stillCarryLast = R.carry;
         if (verdict === 'FAIL' || verdict === 'STALE') { release('§GI_CARRY ' + verdict); throw new Error('bounce pass unreliable — ' + verdict + ': ' + why + '. The app\'s own still is kept; the bounce renderer was released and rebuilds on the next press'); }
       }
 

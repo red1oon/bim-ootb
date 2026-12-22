@@ -435,6 +435,23 @@ value with `WallGeom.validate` for walls only — add `RoofGeom.checkSlab` / `ch
 and a W-CLASSED-OPS C7 (a typed `pitch=40` on the hip roof: 1 row, ridge z = base + tan40°·b/2, the export's IfcRoof follows).
 **Open:** non-convex roofs (straight skeleton), arc segments in a slab boundary, types (§4), a storey / work level other than z = 0.
 
+### §2c OFFSET OF SLABS AND ROOFS, NON-CONVEX ROOFS (SPEC ONLY 2026-12-22, nothing built; MODELLER_MASTER sweep row 14)
+**Issue:** `o=0.5` moves a wall but does nothing for a floor, ceiling or roof; an L or U outline is refused `roof-footprint-not-convex`, so the user must split it.
+**A. Offset (`o=` with ONE drawn slab or roof selected).** Every edge of its outline moves out by d (d < 0: in), its corners are the crossings of the moved neighbours: the
+construction `roof_geom.js roof()` uses for the overhang, taken out as one function `offsetRing(ring, d)`.
+- Row: `GEOM_PARAM {parent, path: 'outline', value: d}`, d = the total distance from the DRAWN outline (latest row wins, as every §3 path), so `o=0.5` typed twice is `value-unchanged`.
+  The drawn boundary row is never rewritten. One Ctrl+Z. Touch set: the element.
+- Read by `slab()` / `roof()` from the effective parameters, so the fold, the schedule's area and the IFC writer agree. A roof's `overhang` is added after it.
+- Refusals: `outline-collapses` (an edge turns round or the ring crosses itself), `opening-outside` (a hole would leave the slab), `value-out-of-range`, `value-unchanged`.
+**B. Non-convex pitched roof.** The top surface is the roof of a straight skeleton: each slope edge's plane rises at the one pitch, edges move in at one speed, a gable edge stands still.
+For a convex outline that is today's `min` formula, and its faces must come out identical.
+- One pure function `skeleton(ring, still) → [{edge, poly}]` (edge and split events, vertices from one pool) replaces the half-plane clipping: one owner, not a second path.
+- First step: gables only on edges whose two corners are convex; a gable beside a reflex corner is refused `roof-gable-at-reflex`. Holes in the outline: refused.
+**Witness W-ROOF-SKELETON (node):** C1 100 random convex outlines: faces = today's (≤ 1e-9) · C2 L, U, T and a random 12-corner rectilinear outline: the regions tile the outline (Σ areas,
+no overlap), every region's plane contains its edge, neighbours agree on their common line, no local minimum inside (a roof drains) · C3 volume = area · D · C4 the solid sews closed (occt) and the
+IFC file reads back at that volume · C5 the refusals. **W-OUTLINE-OFFSET:** areas by the formula A + P·d + d²·Σ tan(turn / 2); undo, reopen, export; the refusals.
+**RED:** main: `o=` answers `not-a-straight-wall`; an L outline `roof-footprint-not-convex`. **Out of scope:** two pitches in one roof, dormers, an offset of one edge alone.
+
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
 
 **User-visible.** Select a drawn wall, slab or roof. The Properties panel shows each editable value with its SOURCE: row,

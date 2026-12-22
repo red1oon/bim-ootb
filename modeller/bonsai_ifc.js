@@ -127,7 +127,7 @@
       const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF';
       const _ownOps = ops, _xfFids = _ownOps.filter(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
       let _XF = {}, _CUTAT = {}, _xfWhy = null;
-      if (_ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();
+      if (window.__dwBuf || _ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();   // level_geom.js too: an opened building's storeys (§RT-STOREYS)
       if (_ownOps.some(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_CUT') && window.Bonsai.queryFeatures) {
         try { const q = await window.Bonsai.queryFeatures(_xfFids.filter(f => _ownOps.some(o => o.id === f && o.op_type !== 'GEOM_INSERT')), { xf: true }, _ownOps); _XF = q.xf || {}; _CUTAT = q.cutAt || {}; }
         catch (e) { _xfWhy = String((e && e.message) || e); console.warn(TAG + ' §WALL-XF query failed (' + _xfWhy + ') — solids and openings are written at their rows\' raw coordinates'); }
@@ -180,7 +180,7 @@
       // moved by the user's edits (level_geom.js, the one owner). A row that records a level is contained in that storey; others as before.
       const LGm = window.LevelGeom, _lvT = LGm && ops.some(o => o.op_type === 'GEOM_LEVEL') ? LGm.timeline(ops) : null, _lvStat = { contained: 0, by: {} };
       if (_lvT) LGm.levels(ops).forEach(L => {
-        const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, spatialGid(10 + storeys.size), null, label(L.name), null, null,
+        const e = api.CreateIfcEntity(mID, T.IFCBUILDINGSTOREY, L.source && L.source.guid ? api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, L.source.guid) : spatialGid(10 + storeys.size), null, label(L.name), null, null,   // §1.9: a storey of the opened model stays that storey
           localPl(bldPl, +L.z), null, null, enumOf('IfcElementCompositionEnum', 'ELEMENT'), len(+L.elevation));
         api.WriteLine(mID, e); storeys.set('§L:' + L.key, { e, elev: +L.z, products: [], level: L });
       });
@@ -191,15 +191,9 @@
       // and Elevation; a seed element is contained in the storey its source row names (elements_meta.storey). A name the model gives two
       // different heights, a storey with no height, an element whose storey is not declared ('Unknown'): the building, as before — never guessed.
       // A GEOM_LEVEL row made from a model storey (source.guid) IS that storey: one entity, not two.
-      const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL) return null; let d = null;
+      const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL || !LGm) return null; let d = null;
         try { d = new window.SQL.Database(new Uint8Array(buf));
-          const rows = (q) => { const r = d.exec(q); return r.length ? r[0].values : []; }, has = (t) => rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0;
-          if (!has('storey_elevation') || !has('elements_meta')) return null;
-          const list = rows('SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL AND name IS NOT NULL ORDER BY placement_z_m, guid').map(v => ({ guid: String(v[0]), name: String(v[1]), elevation: v[2] == null ? +v[3] : +v[2], z: +v[3] }));
-          const zOf = {}; list.forEach(m => { zOf[m.name] = (m.name in zOf && Math.abs(zOf[m.name] - m.z) > 1e-9) ? null : m.z; });
-          const byName = {}; list.forEach(m => { if (zOf[m.name] !== null && !(m.name in byName)) byName[m.name] = m; });
-          const of = {}; if (list.length) rows('SELECT guid, storey FROM elements_meta WHERE storey IS NOT NULL').forEach(v => { if (byName[v[1]]) of[v[0]] = v[1]; });
-          return { list: list.filter(m => byName[m.name] === m), byName, of, ambiguous: Object.keys(zOf).filter(n => zOf[n] === null) };
+          const M = LGm.modelStoreys(d); return M.list.length ? Object.assign(M, { list: M.list.filter(m => M.byName[m.name] === m) }) : null;   // level_geom.js, the one reader
         } catch (e) { console.log(TAG + ' §RT-STOREYS model storeys not read: ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
       const _msStat = { written: 0, contained: 0, notDeclared: 0, viaLevel: 0 };
       // the open model's storeys are written only when its own elements are in this export (a stale __dwBuf after New / a DXF convert writes none)
@@ -283,18 +277,24 @@
         if (_flip(x)) wallStat.mirrored = (wallStat.mirrored || 0) + 1;
         if (fp.kind === 'line') {
           axisCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2(flipPt(x, fp.frame.A)), pt2(flipPt(x, fp.frame.B))]);
-          const cp = flipRing(x, fp.ring).map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); wallStat.line++;
+          wallStat.line++;
         } else {
-          const f = fp.frame, at = (r, a) => flipPt(x, [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)]), am = (f.a0 + f.a1) / 2;
+          const f = fp.frame, at = (r, a) => flipPt(x, [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)]);
           const circ = api.CreateIfcEntity(mID, T.IFCCIRCLE, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, pt2(flipPt(x, f.c)), null), plm(f.r));
           // §3b.1: a mirrored arc runs clockwise from the same (flipped) trims — SenseAgreement false
           axisCurve = api.CreateIfcEntity(mID, T.IFCTRIMMEDCURVE, circ, [pt2(at(f.r, f.a0))], [pt2(at(f.r, f.a1))], api.CreateIfcType(mID, T.IFCBOOLEAN, !_flip(x)), enumOf('IfcTrimmingPreference', 'CARTESIAN'));
-          // the band as a real curve: outer arc (start, mid, end) → line → inner arc back → line (IfcArcIndex takes 3 points ON the arc)
-          const pts = [at(f.ro, f.a0), at(f.ro, am), at(f.ro, f.a1), at(f.ri, f.a1), at(f.ri, am), at(f.ri, f.a0)];
-          const pl = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST2D, pts.map(p => [len(p[0]), len(p[1])]), null);
-          profCurve = api.CreateIfcEntity(mID, T.IFCINDEXEDPOLYCURVE, pl, null, api.CreateIfcType(mID, T.IFCBOOLEAN, false));
-          polyPatch.push({ curve: profCurve, segs: '(IFCARCINDEX((1,2,3)),IFCLINEINDEX((3,4)),IFCARCINDEX((4,5,6)),IFCLINEINDEX((6,1)))' });
           wallStat.arc++;
+        }
+        // the band's boundary = the segments the fold builds its solid from (§2c: capped ends, arc or straight walls alike): straight all round → a
+        // polyline, else a real curve (IfcArcIndex takes 3 points ON the arc: start, mid, end)
+        const bp = [], bi = [];
+        fp.segs.forEach(g => { if (g.l) { bp.push([g.l[0], g.l[1]]); bi.push(1); return; } const A = g.a, pa = a => [A[0] + A[2] * Math.cos(a), A[1] + A[2] * Math.sin(a)]; bp.push(pa(g.rev ? A[4] : A[3]), pa((A[3] + A[4]) / 2)); bi.push(2); });
+        if (bi.every(k => k === 1)) { const cp = flipRing(x, bp).map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); }
+        else {
+          const pl = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST2D, bp.map(p => flipPt(x, p)).map(p => [len(p[0]), len(p[1])]), null);
+          profCurve = api.CreateIfcEntity(mID, T.IFCINDEXEDPOLYCURVE, pl, null, api.CreateIfcType(mID, T.IFCBOOLEAN, false));
+          let at = 1; const nx = k => (k > bp.length ? 1 : k);
+          polyPatch.push({ curve: profCurve, segs: '(' + bi.map(k => { const q = k === 2 ? 'IFCARCINDEX((' + at + ',' + (at + 1) + ',' + nx(at + 2) + '))' : 'IFCLINEINDEX((' + at + ',' + nx(at + 1) + '))'; at += k; return q; }).join(',') + ')' });
         }
         const axisRep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Axis'), label('Curve2D'), [axisCurve]);
         const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Wall'), profCurve);
@@ -545,7 +545,7 @@
           const _cmOv = _cutMoves ? _cutMoves.byCut[String(op.id)] : null;
           // §PARAM-THROUGH: a through-host hole in an edited wall is the void the fold subtracted (its extent = the wall's current thickness)
           const _tv = op.carried ? null : (_CUTAT[String(op.id)] || {}).void;
-          const { c1, c2 } = _tv || (_cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void);
+          const { c1, c2, yaw } = _tv || (_cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void);
           const dx = Math.abs(c2[0] - c1[0]), dy = Math.abs(c2[1] - c1[1]), dz = Math.abs(c2[2] - c1[2]);
           const cx = (c1[0] + c2[0]) / 2, cy = (c1[1] + c2[1]) / 2, z0 = Math.min(c1[2], c2[2]);
           const rectPlace = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(0), len(0)]), null);
@@ -554,7 +554,9 @@
           // §WALL-XF: a host moved / rotated AFTER its cut carries the hole with it in the fold; the opening's placement is that same motion
           const _at = op.carried ? null : _CUTAT[String(op.id)], _hx = _at ? _XF[String(_at.parent)] : null;
           let _opl = null;
-          if (_at && _hx) { if (_hx.nonRigid || _at.nonRigid) xfStat.openingsNonRigid++; else { const M = xfBoxProper(xfCompose(_hx, _at), cy); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
+          // §8b (SPEC_DAGEVU_SLIDE.md): a turned void = its straight box placed by the turn about its own centre (composed as F ∘ A⁻¹ with A the turn back)
+          const _trn = yaw ? { c: Math.cos(yaw), s: -Math.sin(yaw), tx: cx - Math.cos(yaw) * cx - Math.sin(yaw) * cy, ty: cy + Math.sin(yaw) * cx - Math.cos(yaw) * cy, tz: 0 } : null, _id = { c: 1, s: 0, tx: 0, ty: 0, tz: 0 };
+          if ((_at && _hx) || _trn) { if (_hx && (_hx.nonRigid || _at.nonRigid)) xfStat.openingsNonRigid++; else { let M = _at && _hx ? xfCompose(_hx, _at) : _id; if (_trn) M = xfCompose(M, _trn); M = xfBoxProper(M, cy); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
           const opening = _opl ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [voidSolid]), T.IFCOPENINGELEMENT, 'Opening ' + op.id, gn++, [null, null], null, _opl)
             : product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : gn++, [null, null]);
           if (op.carried) { carriedCuts++; if (!(wallByFeature.get(op.parent) || productByFeature.get(op.parent))) carriedCutNoHost++; }

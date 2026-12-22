@@ -148,6 +148,8 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no SQL assembled at run time where a literal works;
 - a plain row save in the Viewer goes through `DictSave` (`common/dict_save.js`: insert, replace, insertIgnore, update, remove, clear, and `prepare` for a loop), not a hand-written
   statement; before you move an old one, freeze it (`node scripts/dict_save_freeze.js <file>:<line>`), or W-DICT-SAVE fails (the ratchet `hand_written_row_saves` may only fall);
+- a new field of the shared object is plain-named and has a reader: `code-facts broken` after a change lists every line that reads a field nothing sets any more (as an editor lists compile
+  errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits);
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
 **4. Start new things from a row:**
@@ -155,4 +157,4 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 shapes, most used first; `--insert 1` prints one to paste, and the add-on's *Code Facts: Insert a read / write of a table…* puts it at the cursor) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
 `--accept <name> --why "<reason>"`).
 
-The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letter I) and the Developer Guide §4.
+The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letters I and O), the JASAD Developer Guide (how to use) and the JASAD Technical Guide (how it works).

@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: MIT
+//
+// # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/JASAD_ROADMAP.md letter O, O1. Witness W-BROKEN of devtools/code-facts/fields.js.
+//   Read the log after every run: exit code is not evidence. Verdict line: §BROKEN_W … verdict=PASS|FAIL|INCONCLUSIVE. Issue: bim-ootb #4268.
+// PROVES: devtools/code-facts/fields.js [a field that lost its writer is reported at each line that reads it; a field nobody reads goes clean]
+// ISSUE it proves or disproves: removing the line that sets a shared-object field said nothing about the lines that still read it.
+// HOW:   (1) a planted tree in a temp git repo, one change per case, each judged by `broken` against the commit; the reader lines it reports are
+//        checked against an INDEPENDENT side, a plain text search of the planted files. (2) the REAL tree: a real field's writers taken away in
+//        memory must report exactly that field's own read sites, counted from the index's raw sites. (3) red controls: the same index on both
+//        sides must see nothing (the verdict comes from the difference), and the kit's own sabotage.
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+const ROOT = path.join(__dirname, '..', '..', '..');
+const { Witness } = require(path.join(ROOT, 'witness_kit', 'contract'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w_broken_'));
+process.env.CODE_FACTS_CACHE = path.join(tmp, 'cache');   // the witness keeps its base indexes to itself
+const F = require('../fields.js');
+const say = s => console.log(s);
+
+// '@' stands for the shared object's local name in every planted string: spelled out, the index would take these strings for real fields (W-CODEFACTS-APPDEF)
+const at = o => typeof o === 'string' ? o.replace(/@/g, 'A') : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, at(v)]));
+const BASE = at({
+  'viewer/a.js': 'function setupA(@) {\n  @.count = 1;\n  @.spare = 2;\n  @.draw = function () { return @.count; };\n}\n',
+  'viewer/b.js': 'function setupB(@) {\n  if (@.count > 0) @.draw();\n}\n',
+  'viewer/tests/t.js': 'function setupT(@) {\n  console.log(@.spare);\n}\n'
+});
+const tree = path.join(tmp, 'tree');
+const put = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree, f)), { recursive: true }); fs.writeFileSync(path.join(tree, f), text); } };
+const git = (...a) => cp.execFileSync('git', ['-C', tree, ...a], { encoding: 'utf8' });
+/** The independent side: every line of the planted files that names A.<field>, but for the line that sets it. */
+const textSearch = (files, field) => Object.entries(files).flatMap(([f, text]) => text.split('\n').map((l, i) => [f, i + 1, l])
+  .filter(x => new RegExp('\\bA\\.' + field + '\\b(?!\\s*=[^=])').test(x[2])).map(x => x[0] + ':' + x[1])).sort();
+
+const CASES = [
+  { name: 'nothing changed', edit: f => f, verdict: 'CLEAN', rows: [] },
+  { name: 'the line that sets a read field is removed', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.count = 1;\n'), at('')) }), verdict: 'BROKEN', field: 'count', kind: 'lost-writer', was: 'viewer/a.js:2' },
+  { name: 'a field only a test reads is removed', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.spare = 2;\n'), at('')) }), verdict: 'TESTS-ONLY', field: 'spare', kind: 'lost-writer', was: 'viewer/a.js:3' },
+  { name: 'a new read of a name nothing sets', edit: f => Object.assign({}, f, { 'viewer/b.js': f['viewer/b.js'].replace(at('@.draw();'), at('@.draw(@.cuont);')) }), verdict: 'BROKEN', field: 'cuont', kind: 'no-writer', was: '' },
+  { name: 'a function and its only call are removed together', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.draw = function () { return @.count; };\n'), at('')), 'viewer/b.js': f['viewer/b.js'].replace(at(' @.draw();'), at(' void 0;')) }), verdict: 'CLEAN', rows: [], gone: 1 }
+];
+
+(function main() {
+  fs.mkdirSync(tree); put(BASE); git('init', '-q'); git('add', '-A'); git('-c', 'user.name=w', '-c', 'user.email=w@w', 'commit', '-q', '-m', 'base');
+  const rows = CASES.map(c => {
+    const files = c.edit(BASE); put(files);
+    const r = F.broken({ root: tree, base: 'HEAD' }), got = r.rows.map(x => x.File + ':' + x.Line).sort(), want = c.rows || textSearch(files, c.field);
+    put(BASE);
+    const row = { case: c.name, verdict: r.stats.verdict, want_verdict: c.verdict, reported: got.join(' '), text_search: want.join(' '), same_lines: got.join(' ') === want.join(' '),
+      kind_ok: r.rows.every(x => x.Field === c.field && x.Kind === c.kind && x.WasSetAt === c.was), gone_ok: c.gone == null || r.stats.gone === c.gone, line: F.brokenLine(r) };
+    say('  case ' + JSON.stringify(row)); return row;
+  });
+  // the planted tree's own never-read list: `spare` (read by the test only), and nothing else
+  const u = F.unread({ root: tree }), unreadOk = u.rows.length === 1 && u.rows[0].Field === 'spare' && u.rows[0].TestReads === 1;
+  say('  unread ' + JSON.stringify(u.rows));
+
+  // the comb on a planted tree of its own: one field per class, then the cut is written and judged by `broken`
+  const C = require('../comb.js'), tree2 = path.join(tmp, 'tree2'), put2 = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree2, f)), { recursive: true }); fs.writeFileSync(path.join(tree2, f), text); } };
+  const COMB = at({ 'viewer/c.js': 'function setupC(@) {\n  @.plain = 1;\n  @.kept = 2; @.plainTwo = [1, 2];\n  @.fromCall = make();\n  @.fn = function () { return 1; };\n  @.quoted = 3;\n  @.tested = 4;\n  if (x) @.body = 5;\n  use(@.kept);\n}\n',
+    'viewer/d.js': 'var names = [\'quoted\'];\n', 'viewer/fx_e.js': 'function setupE(@) {\n  @.inFence = 1;\n}\n', 'viewer/tests/t.js': 'function setupT(@) {\n  console.log(@.tested);\n}\n' });
+  const WANT = { plain: 'CUT', plainTwo: 'CUT', fromCall: 'the value comes from a call', fn: 'a function nobody calls', quoted: 'named elsewhere in this repo', tested: 'read by a test', body: 'the write is the whole body of an if or a loop', inFence: 'fenced' };
+  fs.mkdirSync(tree2); put2(COMB); cp.execFileSync('git', ['-C', tree2, 'init', '-q']); cp.execFileSync('git', ['-C', tree2, 'add', '-A']); cp.execFileSync('git', ['-C', tree2, '-c', 'user.name=w', '-c', 'user.email=w@w', 'commit', '-q', '-m', 'base']);
+  const dry = C.comb({ root: tree2 }), classOf = Object.fromEntries(dry.rows.map(r => [r.Field, r.Class])), classesOk = Object.keys(WANT).every(k => classOf[k] === WANT[k]) && dry.rows.length === Object.keys(WANT).length;
+  const wet = C.comb({ root: tree2, write: true }), after = fs.readFileSync(path.join(tree2, 'viewer/c.js'), 'utf8');
+  const textOk = after === at(COMB['viewer/c.js'].replace(/A\./g, '@.')).replace(at('  @.plain = 1;\n'), '').replace(at(' @.plainTwo = [1, 2];'), ''), bc = F.broken({ root: tree2, base: 'HEAD' });
+  const combOk = classesOk && textOk && wet.stats.written === 1 && bc.stats.verdict === 'CLEAN' && bc.stats.gone === 2 && bc.stats.lost_writer === 0;
+  say('  comb ' + JSON.stringify({ classes: classOf, classes_ok: classesOk, text_ok: textOk, line: C.line(wet.stats), after_cut: F.brokenLine(bc) }));
+  // red: a cut that takes a READ field (the rule "nobody reads it" left out) is caught by `broken`
+  put2(Object.assign({}, COMB, { 'viewer/c.js': at(COMB['viewer/c.js'].replace(/A\./g, '@.')).replace(at('  @.kept = 2;'), ' ') })); const redCut = F.broken({ root: tree2, base: 'HEAD' }).stats.verdict === 'BROKEN';
+
+  // the terminal verb: a path after the flag narrows the comb (a flag that swallowed the path would comb the whole tree)
+  put(BASE); const cli = a => String(cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'code-facts.js'), 'unread', '--reasons'].concat(a, ['--root', tree]), { encoding: 'utf8', input: '' }).stdout);
+  const nOf = t => { const m = /§COMB set_never_read=(\d+)/.exec(t); return m ? Number(m[1]) : -1; }, whole = nOf(cli([])), narrowed = nOf(cli(['viewer/b.js'])), cliOk = whole === 1 && narrowed === 0;
+  say('  cli unread --reasons: whole_tree=' + whole + ' under_viewer/b.js=' + narrowed);
+
+  // (2) the real tree: one real field, its writers taken away in memory
+  const real = F.sitesOf(ROOT), pick = Object.keys(real).sort().find(n => { const f = F.facts(real[n]); return f.w.length === 1 && real[n].w.length === 1 && f.app.length >= 2; });
+  let realOk = false, realRow = null;
+  if (pick) {
+    const cut = Object.assign({}, real, { [pick]: { w: [], r: real[pick].r.filter(x => !(x[0] === real[pick].w[0][0] && x[3] === real[pick].w[0][4])) } }), j = F.judge(real, cut);
+    const raw = real[pick].r.filter(x => !(x[0] === real[pick].w[0][0] && x[3] === real[pick].w[0][4])).length;   // counted from the raw sites, not through facts()
+    realOk = j.stats.lost_writer === 1 && j.rows.length === raw && j.rows.every(x => x.Field === pick) && j.stats.verdict === 'BROKEN';
+    realRow = { field: pick, read_sites_raw: raw, reported: j.rows.length, verdict: j.stats.verdict };
+  }
+  say('  real ' + JSON.stringify(realRow) + ' fields=' + Object.keys(real).length);
+  // (3) red: the same index on both sides sees nothing, though a writer is gone from both
+  const blind = F.judge(real, real).rows.length === 0;
+
+  const T = { type: 'boolean', const: true };
+  const res = Witness('BROKEN')
+    .population(() => rows)
+    .schema({ type: 'object', required: ['case', 'same_lines', 'kind_ok', 'gone_ok'], properties: { same_lines: T, kind_ok: T, gone_ok: T } })
+    .invariant('each case gives its verdict', rs => rs.every(r => r.verdict === r.want_verdict))
+    .invariant('the never-read list of the planted tree is the one planted field', () => unreadOk)
+    .invariant('on the real tree a field with its writer gone reports exactly its own read sites', () => realOk)
+    .invariant('the comb gives each planted field its class, cuts only the plain values, and the cut is CLEAN', () => combOk)
+    .invariant('the terminal verb combs only under the path it is given', () => cliOk)
+    .invariant('a cut of a field somebody reads is BROKEN (the check sees a wrong cut)', () => redCut)
+    .invariant('the same index on both sides reports nothing (the verdict comes from the difference)', () => blind)
+    .redControl(rs => { rs[1].same_lines = false; return rs; })
+    .run(say);
+  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk;
+  say('§BROKEN_W cases=' + rows.length + ' same_lines=' + rows.filter(r => r.same_lines).length + '/' + rows.length + ' verdicts=' + rows.filter(r => r.verdict === r.want_verdict).length + '/' + rows.length +
+    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
+    ' verdict=' + (!pick ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  process.exitCode = !pick ? 2 : ok ? 0 : 1;
+})();

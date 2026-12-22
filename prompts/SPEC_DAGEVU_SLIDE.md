@@ -273,3 +273,34 @@ everything there is triangles before and after.
   CI audits input_registry / script_tags / sw_precache / spec_paths PASS. `witness_modeller_pill_verbs.js` needs `playwright` (not installed) — not run.
 - **Not built (named in the spec):** sliding the copy afterwards (no rel_fills_host edge for a copy), a hover ghost, a flip/R for the
   +90° default, REPLACE. Not verified: the copy after a page reload (re-fold from the persisted op-log).
+
+## §8b INSERT INTO A CURVED WALL (spec 2026-12-22, before the build; MODELLER_MASTER sweep row 11)
+**Issue:** Copy into wall (and a palette door) refuses an arc wall, `target-curved`: the opening box could only lie along x or y.
+**Rule (Revit's: a straight door stands on the wall's location line, square to the radius at the pick; its opening is one straight box):**
+- **The void may be turned:** `void {c1, c2, yaw}`: the box c1..c2 is turned by `yaw` (radians) about its own plan centre. No `yaw` = every row before this,
+  byte for byte. Its local x runs along the wall, y through it. `cut_move.js` (shift, resize, overlap), the worker and the IFC writer read it.
+- **Place:** the pick gives the radius; the door's centre stands where it stood against its own wall's centre plane, now against the arc's; its yaw is the
+  tangent's, taken in (−90°, 90°] from the source (the straight planner's own default at 0° and 90°). Height and sill as §8.
+- **Depth:** the box runs from the inner face at the opening's edges, √(ri² − x²), to the outer face, 1 cm past both. `void.band {ri, ro, out, x}` keeps what
+  it was cut against, so a thickness or justify edit re-cuts it through the new band (`designer_param.js`, as `through: 'host'` does for a straight wall).
+- **The wall's place** (moved, turned, mirrored) comes from §WALL-JOINS' `place`, one owner; its usable range from its faces with their joins (§2c).
+- **Refusals** (0 rows): `off-wall` (an edge runs past an end), `curve-too-tight` (the straight opening's own centre line leaves the wall within its width: √(rm² + x²) − rm
+  > t/2, or x ≥ ri), `overlaps-opening` / `overlaps-filling` (turned boxes compared as they lie), `off-height`; `target-curved` goes.
+- **A mirrored curved wall** carries its door by the tangent at the door, not by the host's longest edge.
+**Out of scope, said:** sliding the door along the arc (Item drag refuses the host, as today: Move the pair, or undo and place again); w= / h= of a door in a curved
+wall (refused `family-oblique`); straight walls at an oblique angle (`target-oblique` stays); a curved door leaf.
+**Witness W-INSERT-CURVED** (`modeller/tests/witness_insert_curved.js`, node, `node_page.js`; REAL Duplex, its narrowest door / window with its own opening;
+arc walls drawn beside the building; the real planner and the page's own `insOpenAt`). Lines `§INSERT-CURVED <claim> …`
+- **C1** one gesture of 3 rows; the wall loses exactly the box ∩ band (volume by formula ≤ 1e-6 rel) · **C2** the hole is open: rays through it along the radius,
+  over the opening's width and height, hit no wall; rays 3 cm outside it do · **C3** the door stands in it: centre on the radius of the pick at the arc's centre line
+  ± the source's own offset, thin axis on the radius, same mesh and height · **C4** move the wall: door and hole follow; undo; reopen; chain verified
+- **C5** thickness 0.3 → 0.5: still open, volume by formula · **C6** a second door 2 m along: both; on the first: `overlaps-opening`; at an end `off-wall`; r 0.6: `curve-too-tight`
+- **C7** a mirrored wall and a turned wall take a door; a wall with a door mirrored carries it · **C8** IFC read back: the wall's net volume and the door's place
+- **C9** a straight wall's plan is main's, byte for byte (W-INSERT-OPENING 5 / 0 unchanged).
+**RED:** the same witness on main: C1 `target-curved`.
+
+### §8b RESULT 2026-12-22 — BUILT
+- W-INSERT-CURVED (node) `pass=15 fail=0 inconclusive=0 verdict=PASS`; RED on main `fb5a95bf5`: `FAIL C1 … refused target-curved` (window and door) `verdict=FAIL`.
+- Duplex's narrowest window and door into an arc wall r 6, t 0.3 at 57°: the wall loses 0.49532304 / 0.46482814 m³ = the formula; 77 rays through the hole blocked 0, 14 beside it open 0; centre on r = 6.000000.
+- Thickness 0.3 → 0.5 re-cuts it (18.024017 m³ = the formula); a wall moved, turned, mirrored keeps door and hole together; IFC read back: net volumes within 4.7e-5, windows in place.
+- C9: W-INSERT-OPENING 5 / 0, W-CUT-MOVE 26 / 0, W-CLIPBOARD, W-DAGEVU-SLIDE, W-SLIDE-REAL-WALL, W-FAMILY-FLEX as before. W-WALL-DRAW (browser, not run) loses its `target-curved` arm.

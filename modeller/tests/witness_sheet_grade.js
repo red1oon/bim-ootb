@@ -24,6 +24,7 @@
 //   R1 MOVE        (§7) one interior wall moved +0.5 m in the model: on the re-composed sheet (same rows) its entities move exactly 500 / scale mm and NOTHING else changes (DXF entity by entity, PDF segment multiset)
 //   O1 DIM-TEXT    (§11.1) a printed dimension value overlaps another one (font boxes; every std2d view at 1:50 / 1:100 / 1:200, and the composed sheet)
 //   N1 NOTE-FIT    (§11.2) a general note widens its view (its printed box leaves the view's drawing), or a plan box is wider than its drawing
+//   N2 FOUR-VIEWS-A1 (§11.2b) this witness's 4 views need A0; N2b BELOW: a view with no room beside the plans is not placed below them
 //   C1 CENTRING    (§11.3) an ISO 5457 §4.3 centring mark is missing / off its axis / not 0.7 mm / under a view (every paper A4 … A0)
 //   C2 GRID-REF    (§11.3) the ISO 5457 §4.4 grid reference system is missing or wrong (Table 2 fields, 50 mm from the axes, labels, 0.35 mm)
 //   T3 REGISTER    (§11.4) a BIM Document register value (number / revision / status) does not reach the title block, or reaches it for another file
@@ -116,7 +117,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   if (!bub.length) na('G3 ANNOTATION', 'VACUOUS: no grid bubble'); else ok('G3 ANNOTATION', 'annotation sized for another scale (a bubble radius != 4.0 mm)', !bubBad.length, `bubbles=${bub.length}${EZ ? '+' + bubEz.length + ' ezdxf' : ''} radii=${[...new Set(bub.map(r => r.toFixed(4)))].join(',')} off=${bubBad.length}`);
 
   // G4 LAYOUT
-  const sp = sheet.space, ov = []; sheet.views.forEach((a, i) => sheet.views.slice(i + 1).forEach(b => { if (a.box.x0 < b.box.x1 && b.box.x0 < a.box.x1 && a.box.y0 < b.box.y1 && b.box.y0 < a.box.y1) ov.push(a.id + '/' + b.id); }));
+  const sp = sheet.space, ov = []; sheet.views.forEach((a, i) => sheet.views.slice(i + 1).forEach(b => { if (a.box.x0 < b.box.x1 - 1e-6 && b.box.x0 < a.box.x1 - 1e-6 && a.box.y0 < b.box.y1 - 1e-6 && b.box.y0 < a.box.y1 - 1e-6) ov.push(a.id + '/' + b.id); }));
   const out = sheet.views.filter(v => v.box.x0 < sp.x0 || v.box.y0 < sp.y0 || v.box.x1 > sp.x1 || v.box.y1 > sp.y1).map(v => v.id);
   const onTb = sheet.views.filter(v => v.box.x0 < sp.tb.x1 && sp.tb.x0 < v.box.x1 && v.box.y0 < sp.tb.y1 && sp.tb.y0 < v.box.y1).map(v => v.id);
   // the drawn entities of each view really lie inside its box (read back)
@@ -164,6 +165,7 @@ const tryReq = p => { try { return require(p); } catch (e) { return null; } };
   await require('./witness_sheet_grade_lib.js').moveArm({ sdb, SQL, S, SC, sheet, prefix, PLAN, project, say, ok, na, M, ROOT });
   require('./witness_sheet_grade_lib.js').dimTextArm({ q, S, sheet, prefix, say, ok, na, ROOT });
   require('./witness_sheet_grade_lib.js').noteFitArm({ sheet, SC, say, ok, na, ROOT });
+  require('./witness_sheet_grade_lib.js').fourViewsArm({ V, SC, at, prefix, project, say, ok, na, ROOT });
   require('./witness_sheet_grade_lib.js').gridArm({ SC, sheet, front200: at(200).files[`${prefix}_FRONT_std.dxf`], say, ok, na, ROOT });
   await require('./witness_sheet_grade_lib.js').registerArm({ SC, V, project, ifc, say, ok, na, ROOT });
   finish();

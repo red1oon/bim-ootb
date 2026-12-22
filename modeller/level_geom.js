@@ -4,6 +4,7 @@
 //   GEOM_LEVEL {name, z, elevation, source}            a definition row (draws nothing); its key = its row id. z = the level's height in the
 //                                                       model's frame (the work plane); elevation = the IfcBuildingStorey.Elevation to write.
 //   GEOM_LEVEL_SET {parent: key, path: 'z'|'name', value}  the edit: latest active row per (key, path) wins; one Enter = one row.
+//     + opened: [fid…] (§1.9 — Witness: W-OPENED-LEVEL) on a height edit of a storey of the OPENED model: its opened elements, resolved at commit.
 //   element rows record `level: key` (GEOM_WALL / GEOM_SLAB / GEOM_ROOF; a GEOM_INSERT copied into a drawn wall takes its host's) and a wall
 //   may record `top: {level: key, offset}`. `base.z` stays the ABSOLUTE height at draw time; the base offset = base.z − z(level at the row).
 // THE FOLD RULE (spec §1.3): a level height change is a TRANSLATION of what stands on it. bonsai_kernel.js _rideExpand (the one expansion the
@@ -50,7 +51,7 @@
         if (P.path === 'name') { L.name = String(P.value); continue; }
         if (P.path === 'z' && isFinite(+P.value)) {
           var dz = +P.value - L.z; L.z = +P.value;
-          if (dz) moveAt.set(String(o.id), { key: L.key, dz: dz, bound: (bound.get(L.key) || []).slice() });
+          if (dz) moveAt.set(String(o.id), { key: L.key, dz: dz, bound: (bound.get(L.key) || []).concat(P.opened || []) });
         }
         continue;
       }
@@ -92,26 +93,51 @@
     if (o.op_type === 'GEOM_LEVEL') return { moved: [], top: [] };
     var P = par(o), T = timeline(ops), key = k(P.parent);
     if (P.path !== 'z' || key == null) return { moved: [], top: [] };
-    return { moved: (T.bound.get(key) || []).slice(), top: (T.topBound.get(key) || []).slice() };
+    return { moved: (T.bound.get(key) || []).concat(P.opened || []), top: (T.topBound.get(key) || []).slice() };
   }
   // ── the pure checks of spec §1.4 (the scene-reading ones — opening-above-top — are the caller's, through designer_param.js check) ──
   function refuse(reason, why, extra) { return Object.assign({ ok: false, reason: reason, why: why }, extra || {}); }
-  function checkName(ops, name, exceptKey) {
+  function checkName(ops, name, exceptKey, extraNames) {
     var n = String(name == null ? '' : name).trim(); if (!n) return refuse('no-name', 'a level needs a name');
     var clash = levels(ops).filter(function (L) { return L.key !== k(exceptKey) && L.name.toLowerCase() === n.toLowerCase(); })[0];
-    return clash ? refuse('name-taken', 'level "' + clash.name + '" (#' + clash.key + ') already has that name') : null;
+    if (clash) return refuse('name-taken', 'level "' + clash.name + '" (#' + clash.key + ') already has that name');
+    return (extraNames || []).some(function (x) { return String(x).toLowerCase() === n.toLowerCase(); }) ? refuse('name-taken', 'the model already has a storey named "' + n + '"') : null;
   }
   function checkNew(ops, name, z, extraNames) {
-    var c = checkName(ops, name); if (c) return c;
-    if ((extraNames || []).some(function (x) { return String(x).toLowerCase() === String(name).trim().toLowerCase(); })) return refuse('name-taken', 'the model already has a storey named "' + String(name).trim() + '"');
+    var c = checkName(ops, name, null, extraNames); if (c) return c;
     if (z === '' || z == null || !isFinite(+z)) return refuse('value-out-of-range', 'the height must be a number (typed ' + z + ')');
     return null;
   }
-  // checkSet(ops, key, path, value) → null | refusal. Every top-bound wall the edit changes keeps a height > 0 (the whole edit refused, named).
-  function checkSet(ops, key, path, value) {
+  // §1.9: modelStoreys(db) — the ONE reader of an opened building's own storeys (the Level list, the level edit and the IFC writer ask it):
+  //   list: every storey with a height, lowest first [{guid, name, elevation, z}] · byName: name → storey, only a name with ONE height ·
+  //   of: element guid → storey name (elements_meta.storey, only a name in byName) · ambiguous: the names given two heights (never guessed).
+  function modelStoreys(db) {
+    var rows = function (q) { var r = db.exec(q); return r.length ? r[0].values : []; }, has = function (t) { return rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0; };
+    var out = { list: [], byName: {}, of: {}, ambiguous: [] }, zOf = {};
+    if (!has('storey_elevation')) return out;
+    out.list = rows('SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL ORDER BY placement_z_m, guid')
+      .map(function (v) { return { guid: String(v[0]), name: v[1] == null ? '' : String(v[1]), elevation: v[2] == null ? +v[3] : +v[2], z: +v[3] }; });
+    out.list.forEach(function (m) { if (m.name) zOf[m.name] = (m.name in zOf && !(Math.abs(zOf[m.name] - m.z) <= 1e-9)) ? NaN : m.z; });
+    out.list.forEach(function (m) { if (m.name && !isNaN(zOf[m.name]) && !(m.name in out.byName)) out.byName[m.name] = m; });
+    out.ambiguous = Object.keys(zOf).filter(function (n) { return isNaN(zOf[n]); });
+    if (out.list.length && has('elements_meta')) rows('SELECT guid, storey FROM elements_meta WHERE storey IS NOT NULL').forEach(function (v) { if (out.byName[v[1]]) out.of[v[0]] = v[1]; });
+    return out;
+  }
+  // openedOn(ops, guidByFid, of, name, hostOf) → {opened: the active opened elements of that storey a level edit moves, held: those that stay with a
+  //   host that does not move}. A hosted element follows its host (§1.9); one that records its own level is bound already (never moved twice).
+  function openedOn(ops, guidByFid, of, name, hostOf) {
+    var set = new Set(), held = [], again = true;
+    (ops || []).forEach(function (o) { if (o.op_type === 'GEOM_INSERT' && guidByFid[o.id] != null && of[guidByFid[o.id]] === name && par(o).level == null) set.add(o.id); });
+    while (again) { again = false; set.forEach(function (f) { var h = hostOf ? hostOf(f) : null; if (h != null && !set.has(num(h))) { set.delete(f); held.push(f); again = true; } }); }
+    return { opened: Array.from(set), held: held };
+  }
+  // checkSet(ops, key, path, value, opt) → {ok:true, …} | refusal. Every top-bound wall the edit changes keeps a height > 0 (the whole edit refused,
+  //   named). opt.opened = the opened elements that move (a storey of the opened model needs them, else refused) · opt.extraNames = names taken.
+  function checkSet(ops, key, path, value, opt) {
+    opt = opt || {};
     var L = level(ops, key); if (!L) return refuse('no-target', 'level #' + key + ' is not an active level of this model');
-    if (L.source && L.source.model) return refuse('level-from-model', 'level "' + L.name + '" is a storey of the opened model ' + L.source.model + ': its own elements are not bound to it, so they would not follow — add a level of your own to move (owner question SPEC_LEVELS_JOINS §5 Q1)');
-    if (path === 'name') { if (String(value).trim() === L.name) return refuse('value-unchanged', 'the level is already named "' + L.name + '"'); return checkName(ops, value, key); }
+    if (path === 'z' && L.source && L.source.model && !opt.opened) return refuse('model-not-open', 'level "' + L.name + '" is a storey of the model ' + L.source.model + ', which is not open here: its own elements cannot be found, so they would not follow');
+    if (path === 'name') { if (String(value).trim() === L.name) return refuse('value-unchanged', 'the level is already named "' + L.name + '"'); return checkName(ops, value, key, opt.extraNames) || { ok: true, level: L, heights: {}, walls: [] }; }
     if (path !== 'z') return refuse('path-not-editable', '"' + path + '" is not editable on a level (z= its height, name= its name)');
     if (value === '' || value == null || !isFinite(+value)) return refuse('value-out-of-range', 'the height must be a number (typed ' + value + ')');
     if (Math.abs(+value - L.z) < 1e-12) return refuse('value-unchanged', 'level "' + L.name + '" is already at ' + L.z);
@@ -126,5 +152,5 @@
     return { ok: true, level: L, heights: heights, walls: walls };
   }
   return { TAG: TAG, BOUND: BOUND, isLevelRow: isLevelRow, hasLevelRows: hasLevelRows, timeline: timeline, levels: levels, level: level, zFinal: zFinal,
-    topHeight: topHeight, touchOf: touchOf, checkName: checkName, checkNew: checkNew, checkSet: checkSet };
+    topHeight: topHeight, touchOf: touchOf, checkName: checkName, checkNew: checkNew, checkSet: checkSet, modelStoreys: modelStoreys, openedOn: openedOn };
 });

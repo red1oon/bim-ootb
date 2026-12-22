@@ -295,13 +295,12 @@
     _ui.list.addEventListener('click', function (ev) {
       var row = ev.target.closest && ev.target.closest('.pal-row'); if (!row) return; var e = get(row.getAttribute('data-key')); if (!e) return;
       console.log(TAG + ' pick entry=' + e.key + ' cls=' + e.cls + ' "' + e.name + '"' + (e.greyed ? ' greyed=' + e.greyed : ''));
-      if (e.cls === 'IfcWallType') { stopPlacing(true); if (_ctx && _ctx.useWallType) _ctx.useWallType(e.key); return; }
+      if (DRAWN[e.cls]) { stopPlacing(true); if (_ctx && _ctx.useDrawnType) _ctx.useDrawnType(e.key, e.cls); return; }
       if (COMP[e.cls]) { if (placing && placing.key === e.key) stopPlacing(); else if (e.greyed) { if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — ' + e.why); } else startPlacing(e.key); return; }
-      if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — drawing a ' + (LABEL[e.cls] || e.cls).replace(/s$/, '').toLowerCase() + ' with a type is not built yet (the Slab / Roof tools take a typed thickness)');
     });
     return _ui;
   }
-  // toggle(on, ctx): ctx (first call) = { canvas, pickAt(x, y) → {fid, point}, nextOpId(), setStat, syncHistory, applyCursor, useWallType(key), btn }
+  // toggle(on, ctx): ctx (first call) = { canvas, pickAt(x, y) → {fid, point}, nextOpId(), setStat, syncHistory, applyCursor, useDrawnType(key, cls), btn }
   function toggle(on, ctx) {
     if (ctx) {
       var first = !_ctx; _ctx = Object.assign(_ctx || {}, ctx);

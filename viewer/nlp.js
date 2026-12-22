@@ -1050,7 +1050,7 @@ function setupNlp(A) {
     _nlApply('hide');
     console.log('[NLP2026] §NL_SHEET close voice_stopped=' + stopped);
   }
-  A.openNlTalk = openNlTalk; A.closeNlTalk = closeNlTalk;
+  A.openNlTalk = openNlTalk;
 
   // Expose for main.js
   window.toggleNlp = toggleBar;

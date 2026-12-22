@@ -119,7 +119,7 @@ jobs:
             echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
             if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
               failed="$failed $app"
-              echo "::error::A $app file writes a table it is not declared for. Add the line printed above to $app/questions.json (Developer Guide 4.4)."; tail -5 "logs/ci_table_contract_$app.log"
+              echo "::error::A $app file writes a table it is not declared for. Add the line printed above to $app/questions.json (JASAD Technical Guide 5)."; tail -5 "logs/ci_table_contract_$app.log"
             fi
           done
           if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi

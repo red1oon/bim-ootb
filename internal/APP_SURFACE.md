@@ -9,9 +9,9 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4322 |
-| distinct fields | 2115 |
-| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1861 |
+| files scanned | 4332 |
+| distinct fields | 2097 |
+| written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1843 |
 | read but never written (phantom) | 136 |
 | — of those, read from production code | 106 |
 | — of those, with an untied write: NOT proven dead (R11) | 0 |
@@ -52,7 +52,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._egressRulesSource` | `viewer/rule_checklist.js:910` | **yes** |
 | `APP._envCache` | `tests/specs/20-s250-polish.spec.js:294` | no |
 | `APP._fieldTrace` | `viewer/light_zones.js:1098` | **yes** |
-| `APP._filmBounceOff` | `viewer/gi_still.js:1405` | **yes** |
+| `APP._filmBounceOff` | `viewer/gi_still.js:1404` | **yes** |
 | `APP._filmExpOff` | `viewer/fx_photo_staging.js:654` | **yes** |
 | `APP._filmInheritOff` | `viewer/fx_photo_staging.js:613` | **yes** |
 | `APP._filmParityOff` | `viewer/fx_photo_staging.js:62` | **yes** |
@@ -94,10 +94,10 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._stillIr` | `viewer/sourced_light.js:657` | **yes** |
 | `APP._stillIrColour` | `viewer/sourced_light.js:661` | **yes** |
 | `APP._stillIrc` | `viewer/light_zones.js:148` | **yes** |
-| `APP._stillLampCapNearest` | `viewer/tools.js:2673` | **yes** |
+| `APP._stillLampCapNearest` | `viewer/tools.js:2672` | **yes** |
 | `APP._stillLampData` | `viewer/sourced_light.js:557` | **yes** |
 | `APP._stillLampEn` | `viewer/sourced_light.js:786` | **yes** |
-| `APP._stillLampShadow` | `viewer/tools.js:2537` | **yes** |
+| `APP._stillLampShadow` | `viewer/tools.js:2536` | **yes** |
 | `APP._stillMeterMode` | `viewer/fx_photo_staging.js:665` | **yes** |
 | `APP._stillObjContact` | `viewer/sourced_light.js:327` | **yes** |
 | `APP._stillPortalSort` | `viewer/sky_portal.js:154` | **yes** |
@@ -198,7 +198,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.METAL_PBR_CLASSES` | `viewer/streaming.js:807` *(as `A.`)* | 1 | 4 |
 | `APP.Msg` | — *phantom* | 0 | 7 |
 | `APP.NF` | — *phantom* | 0 | 7 |
-| `APP.NIGHT_LIGHT_INTENSITY_BASE` | `viewer/tools.js:1703` *(as `A.`)* | 1 | 5 |
+| `APP.NIGHT_LIGHT_INTENSITY_BASE` | `viewer/tools.js:1702` *(as `A.`)* | 1 | 5 |
 | `APP.PAN_SPEED` | `viewer/config.js:107` *(as `A.`)* | 1 | 2 |
 | `APP.PHASE_MAP` | `viewer/config.js:98` *(as `A.`)* | 1 | 4 |
 | `APP.PORCELAIN_PBR` | `viewer/streaming.js:791` *(as `A.`)* | 1 | 6 |
@@ -242,13 +242,13 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._applyGroundTexture` | `viewer/tools.js:294` *(as `A.`)* | 1 | 7 |
 | `APP._applyLightFieldPatch` | `viewer/tests/fixtures/oracle_patch_chain_pre_A1.js:3` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP._applyMainPatch` | `viewer/tests/fixtures/oracle_patch_chain_pre_A1.js:44` *(as `A.`)* *(probable)* | 1 | 2 |
-| `APP._applyNightGlowToMatCache` | `viewer/tools.js:1732` *(as `A.`)* | 1 | 4 |
+| `APP._applyNightGlowToMatCache` | `viewer/tools.js:1731` *(as `A.`)* | 1 | 4 |
 | `APP._applyPendingPatch` | `viewer/scene.js:2256` *(as `A.`)* | 2 | 7 |
 | `APP._applyQtoPatch` | `viewer/tests/fixtures/oracle_patch_chain_pre_A1.js:22` *(as `A.`)* *(probable)* | 1 | 2 |
 | `APP._applyViewFilter` | — *phantom* | 0 | 4 |
 | `APP._archGroundZ` | `viewer/city.js:274` *(as `A.`)* | 1 | 3 |
 | `APP._areaBackups` | `viewer/measure.js:1166` *(as `A.`)* | 2 | 5 |
-| `APP._areaCache` | `viewer/measure.js:1384` *(as `A.`)* | 1 | 4 |
+| `APP._areaCache` | `viewer/measure.js:1383` *(as `A.`)* | 1 | 4 |
 | `APP._askBands` | `viewer/find_talk.js:686` *(as `A.`)* *(probable)* | 1 | 1 |
 | `APP._askTalk` | `viewer/find_ask.js:549` *(as `A.`)* *(probable)* | 1 | 4 |
 | `APP._bakeCameraPoseAt` | `viewer/maxq_start.js:432` *(as `A.`)* | 1 | 7 |
@@ -343,61 +343,57 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._cinemaOrbitActive` | — *phantom* | 0 | 3 |
 | `APP._cinemaPathEdit` | `viewer/fx_cinema_orbit.js:73` *(as `A.`)* | 24 | 64 |
 | `APP._cityAutoLoad` | `viewer/city.js:580` *(as `A.`)* | 1 | 4 |
-| `APP._cityBlastDominant` | `viewer/city.js:948` *(as `A.`)* | 1 | 2 |
-| `APP._cityBlastDominantFrac` | `viewer/city.js:948` *(as `A.`)* | 1 | 2 |
-| `APP._cityBlastNearest` | `viewer/city.js:947` *(as `A.`)* | 1 | 1 |
-| `APP._cityBlastNearestDist` | `viewer/city.js:947` *(as `A.`)* | 1 | 1 |
-| `APP._cityBlowFarARC` | `viewer/city.js:874` *(as `A.`)* | 1 | 2 |
+| `APP._cityBlastDominant` | `viewer/city.js:946` *(as `A.`)* | 1 | 2 |
+| `APP._cityBlastDominantFrac` | `viewer/city.js:946` *(as `A.`)* | 1 | 2 |
+| `APP._cityBlowFarARC` | `viewer/city.js:873` *(as `A.`)* | 1 | 2 |
 | `APP._cityBuildingAABB` | `viewer/city.js:436` *(as `A.`)* | 1 | 5 |
 | `APP._cityBuildingBytes` | `viewer/city.js:84` *(as `A.`)* | 2 | 9 |
 | `APP._cityBuildingElems` | `viewer/city.js:88` *(as `A.`)* | 2 | 11 |
 | `APP._cityCounted` | `viewer/city.js:556` *(as `A.`)* | 2 | 2 |
 | `APP._cityDiscGate` | `viewer/city.js:581` *(as `A.`)* | 1 | 3 |
-| `APP._cityDoneElements` | `viewer/city.js:556` *(as `A.`)* | 2 | 2 |
 | `APP._cityElemBudget` | `viewer/city.js:87` *(as `A.`)* | 1 | 3 |
 | `APP._cityEvictNonVisible` | `viewer/city.js:235` *(as `A.`)* | 1 | 2 |
 | `APP._cityEvictToBudget` | `viewer/city.js:213` *(as `A.`)* | 1 | 2 |
 | `APP._cityEvictVictims` | `viewer/city.js:145` *(as `A.`)* | 1 | 4 |
 | `APP._cityFacadeTotal` | `viewer/city.js:557` *(as `A.`)* | 1 | 5 |
-| `APP._cityFocus` | `viewer/city.js:597` *(as `A.`)* | 2 | 7 |
-| `APP._cityFocusSneak` | `viewer/city.js:885` *(as `A.`)* | 1 | 3 |
-| `APP._cityFollowHooked` | `viewer/city.js:587` *(as `A.`)* | 1 | 2 |
+| `APP._cityFocus` | `viewer/city.js:596` *(as `A.`)* | 2 | 7 |
+| `APP._cityFocusSneak` | `viewer/city.js:884` *(as `A.`)* | 1 | 3 |
+| `APP._cityFollowHooked` | `viewer/city.js:586` *(as `A.`)* | 1 | 2 |
 | `APP._cityGeoBytes` | `viewer/city.js:90` *(as `A.`)* | 1 | 2 |
 | `APP._cityHidden` | `viewer/city.js:16` *(as `A.`)* | 4 | 16 |
 | `APP._cityHideBuildingBboxes` | `viewer/city.js:17` *(as `A.`)* | 1 | 3 |
 | `APP._cityLogMem` | `viewer/city.js:54` *(as `A.`)* | 1 | 3 |
 | `APP._cityMemBudgetMB` | `viewer/city.js:86` *(as `A.`)* | 2 | 7 |
 | `APP._cityMiss` | `viewer/city.js:240` *(as `A.`)* | 2 | 9 |
-| `APP._cityNearestFirst` | `viewer/city.js:898` *(as `A.`)* | 1 | 1 |
+| `APP._cityNearestFirst` | `viewer/city.js:897` *(as `A.`)* | 1 | 1 |
 | `APP._cityObjBytes` | `viewer/city.js:96` *(as `A.`)* | 1 | 2 |
-| `APP._cityOrderBlastHits` | `viewer/city.js:855` *(as `A.`)* | 1 | 2 |
-| `APP._cityPendingQueue` | `viewer/city.js:604` *(as `A.`)* | 5 | 12 |
-| `APP._cityPreStreamIds` | `viewer/city.js:768` *(as `A.`)* | 2 | 3 |
-| `APP._cityRayBlast` | `viewer/city.js:920` *(as `A.`)* | 1 | 2 |
-| `APP._cityRayBlastCols` | `viewer/city.js:853` *(as `A.`)* | 1 | 2 |
-| `APP._cityRayBlastRows` | `viewer/city.js:854` *(as `A.`)* | 1 | 2 |
+| `APP._cityOrderBlastHits` | `viewer/city.js:854` *(as `A.`)* | 1 | 2 |
+| `APP._cityPendingQueue` | `viewer/city.js:603` *(as `A.`)* | 5 | 12 |
+| `APP._cityPreStreamIds` | `viewer/city.js:767` *(as `A.`)* | 2 | 3 |
+| `APP._cityRayBlast` | `viewer/city.js:919` *(as `A.`)* | 1 | 2 |
+| `APP._cityRayBlastCols` | `viewer/city.js:852` *(as `A.`)* | 1 | 2 |
+| `APP._cityRayBlastRows` | `viewer/city.js:853` *(as `A.`)* | 1 | 2 |
 | `APP._cityResidentBytes` | `viewer/city.js:105` *(as `A.`)* | 1 | 9 |
 | `APP._cityResidentElems` | `viewer/city.js:106` *(as `A.`)* | 1 | 6 |
 | `APP._cityResidentOrder` | `viewer/city.js:85` *(as `A.`)* | 2 | 16 |
 | `APP._cityRestoreBboxes` | `viewer/city.js:43` *(as `A.`)* | 1 | 2 |
 | `APP._cityRestoreBuildingBboxes` | `viewer/city.js:65` *(as `A.`)* | 1 | 1 |
 | `APP._citySQL` | `viewer/streaming.js:4210` *(as `A.`)* | 1 | 5 |
-| `APP._citySmallFirst` | `viewer/city.js:867` *(as `A.`)* | 1 | 3 |
-| `APP._citySmallThreshold` | `viewer/city.js:584` *(as `A.`)* | 1 | 3 |
+| `APP._citySmallFirst` | `viewer/city.js:866` *(as `A.`)* | 1 | 3 |
+| `APP._citySmallThreshold` | `viewer/city.js:583` *(as `A.`)* | 1 | 3 |
 | `APP._citySneak` | `viewer/city.js:582` *(as `A.`)* | 3 | 19 |
-| `APP._citySneakEnabled` | `viewer/city.js:583` *(as `A.`)* | 1 | 1 |
-| `APP._citySneakNext` | `viewer/city.js:966` *(as `A.`)* | 1 | 1 |
-| `APP._cityStreamNext` | `viewer/city.js:975` *(as `A.`)* | 1 | 6 |
-| `APP._cityStreamRows` | `viewer/city.js:957` *(as `A.`)* | 1 | 3 |
+| `APP._citySneakNext` | `viewer/city.js:964` *(as `A.`)* | 1 | 1 |
+| `APP._cityStreamNext` | `viewer/city.js:973` *(as `A.`)* | 1 | 6 |
+| `APP._cityStreamRows` | `viewer/city.js:955` *(as `A.`)* | 1 | 3 |
 | `APP._cityTagAndBudget` | `viewer/city.js:111` *(as `A.`)* | 1 | 3 |
 | `APP._civilFastStats` | `viewer/civil_sections.js:110` *(as `A.`)* | 1 | 1 |
 | `APP._civilFilmOvC` | `viewer/fx_cinema_orbit.js:246` *(as `A.`)* | 2 | 4 |
 | `APP._civilFilmOvDb` | `viewer/fx_cinema_orbit.js:246` *(as `A.`)* | 1 | 2 |
-| `APP._civilGlowDotTex` | `viewer/tools.js:2107` *(as `A.`)* | 1 | 3 |
-| `APP._civilGlowPts` | `viewer/tools.js:2089` *(as `A.`)* | 2 | 12 |
-| `APP._civilGlowSync` | `viewer/tools.js:2124` *(as `A.`)* | 1 | 9 |
+| `APP._civilGlowDotTex` | `viewer/tools.js:2106` *(as `A.`)* | 1 | 3 |
+| `APP._civilGlowPts` | `viewer/tools.js:2088` *(as `A.`)* | 2 | 12 |
+| `APP._civilGlowSync` | `viewer/tools.js:2123` *(as `A.`)* | 1 | 9 |
 | `APP._civilLabels` | `viewer/tour.js:827` *(as `A.`)* | 2 | 12 |
-| `APP._civilLampGlow` | `viewer/tools.js:2088` *(as `A.`)* | 1 | 3 |
+| `APP._civilLampGlow` | `viewer/tools.js:2087` *(as `A.`)* | 1 | 3 |
 | `APP._civilLens` | `viewer/civil_sections.js:679` *(as `A.`)* | 1 | 8 |
 | `APP._civilLensWheel` | `viewer/civil_sections.js:525` *(as `A.`)* | 1 | 2 |
 | `APP._civilLive` | `viewer/civil_sections.js:660` *(as `A.`)* | 1 | 13 |
@@ -414,8 +410,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._civilSectionPoll` | `viewer/civil_sections.js:680` *(as `A.`)* | 1 | 1 |
 | `APP._civilStd` | `viewer/chainage_grid.js:269` *(as `A.`)* | 3 | 7 |
 | `APP._clashBackups` | `viewer/measure.js:400` *(as `A.`)* | 2 | 3 |
-| `APP._clashBboxCloud` | `viewer/measure.js:1712` *(as `A.`)* | 2 | 8 |
-| `APP._clashBboxMap` | `viewer/measure.js:1764` *(as `A.`)* | 1 | 6 |
+| `APP._clashBboxCloud` | `viewer/measure.js:1711` *(as `A.`)* | 2 | 8 |
+| `APP._clashBboxMap` | `viewer/measure.js:1763` *(as `A.`)* | 1 | 6 |
 | `APP._clashClickSeq` | `viewer/clash_matrix.js:299` *(as `A.`)* | 1 | 4 |
 | `APP._clashDiff` | `viewer/clash_versions.js:67` *(as `A.`)* | 2 | 5 |
 | `APP._clashDiscCache` | `viewer/clash_matrix.js:13` *(as `A.`)* | 4 | 10 |
@@ -436,9 +432,9 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._clashListDiv` | `viewer/measure.js:846` *(as `A.`)* | 5 | 109 |
 | `APP._clashListNav` | `viewer/scene.js:3017` *(as `A.`)* | 1 | 4 |
 | `APP._clashListPending` | `viewer/clash_matrix.js:298` *(as `A.`)* | 4 | 12 |
-| `APP._clashLodUpdateFreq` | `viewer/measure.js:1713` *(as `A.`)* | 1 | 2 |
+| `APP._clashLodUpdateFreq` | `viewer/measure.js:1712` *(as `A.`)* | 1 | 2 |
 | `APP._clashMatrixDiv` | `viewer/clash_matrix.js:251` *(as `A.`)* | 7 | 69 |
-| `APP._clashModeActive` | `viewer/measure.js:1711` *(as `A.`)* | 3 | 11 |
+| `APP._clashModeActive` | `viewer/measure.js:1710` *(as `A.`)* | 3 | 11 |
 | `APP._clashOverlapBox` | `viewer/measure.js:466` *(as `A.`)* | 1 | 3 |
 | `APP._clashPair` | `viewer/measure.js:423` *(as `A.`)* | 1 | 5 |
 | `APP._clashPairBoxTotal` | `viewer/measure.js:373` *(as `A.`)* | 2 | 9 |
@@ -446,8 +442,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._clashPairKey` | `viewer/measure.js:462` *(as `A.`)* | 2 | 15 |
 | `APP._clashPairOffset` | `viewer/clash_matrix.js:294` *(as `A.`)* | 7 | 8 |
 | `APP._clashPoint` | `viewer/measure.js:477` *(as `A.`)* | 1 | 8 |
-| `APP._clashProxMeshes` | `viewer/measure.js:1716` *(as `A.`)* | 4 | 8 |
-| `APP._clashProxSet` | `viewer/measure.js:1715` *(as `A.`)* | 3 | 7 |
+| `APP._clashProxMeshes` | `viewer/measure.js:1715` *(as `A.`)* | 4 | 8 |
+| `APP._clashProxSet` | `viewer/measure.js:1714` *(as `A.`)* | 3 | 7 |
 | `APP._clashRevealActive` | `viewer/measure.js:399` *(as `A.`)* | 7 | 19 |
 | `APP._clashRtreeBuilding` | `viewer/measure.js:47` *(as `A.`)* | 3 | 4 |
 | `APP._clashRtreeError` | `viewer/measure.js:52` *(as `A.`)* | 2 | 6 |
@@ -480,7 +476,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._connectApplying` | `viewer/main.js:89` | 2 | 3 |
 | `APP._consolidateBatched` | `viewer/streaming.js:4106` *(as `A.`)* | 1 | 3 |
 | `APP._consolidateOpaqueOnly` | `viewer/maxq_start.js:147` *(as `A.`)* | 1 | 2 |
-| `APP._costOdometerFinalFired` | `viewer/cpe_resource_panel.js:233` *(as `A.`)* | 2 | 3 |
+| `APP._costOdometerFinalFired` | `viewer/cpe_resource_panel.js:232` *(as `A.`)* | 2 | 3 |
 | `APP._costOdometerOn` | `viewer/maxq_start.js:981` *(as `A.`)* | 1 | 3 |
 | `APP._countClashesAsync` | `viewer/measure.js:363` *(as `A.`)* | 1 | 4 |
 | `APP._countClashesRtree` | `viewer/clash_matrix.js:15` *(as `A.`)* | 1 | 9 |
@@ -505,7 +501,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._csvExportInProgress` | `viewer/clash_report.js:9` *(as `A.`)* | 5 | 6 |
 | `APP._currentClashPairLabel` | `viewer/clash_matrix.js:321` *(as `A.`)* | 3 | 17 |
 | `APP._currentClashRules` | `viewer/issues.js:199` *(as `A.`)* | 6 | 19 |
-| `APP._currentClashStorey` | `viewer/measure.js:1605` *(as `A.`)* | 2 | 9 |
+| `APP._currentClashStorey` | `viewer/measure.js:1604` *(as `A.`)* | 2 | 9 |
 | `APP._currentClashViewIdx` | `viewer/measure.js:533` *(as `A.`)* | 2 | 37 |
 | `APP._currentClashes` | `viewer/clash_matrix.js:320` *(as `A.`)* | 11 | 78 |
 | `APP._dbPersistUrl` | `viewer/streaming.js:4365` *(as `A.`)* | 2 | 15 |
@@ -549,7 +545,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._emberEnabled` | `viewer/fx_still_refine.js:750` *(as `A.`)* | 1 | 2 |
 | `APP._ensureClashIndexes` | `viewer/measure.js:87` *(as `A.`)* | 1 | 7 |
 | `APP._ensureRoomsInflight` | `viewer/nf_tree_lens.js:446` *(as `A.`)* | 2 | 8 |
-| `APP._enterClashMode` | `viewer/measure.js:1720` *(as `A.`)* | 1 | 2 |
+| `APP._enterClashMode` | `viewer/measure.js:1719` *(as `A.`)* | 1 | 2 |
 | `APP._entourageVariant` | `viewer/streaming.js:667` *(as `A.`)* | 1 | 5 |
 | `APP._envCache` | — *phantom* | 0 | 2 |
 | `APP._envMap` | `viewer/fx_photo_staging.js:159` *(as `A.`)* | 4 | 31 |
@@ -565,7 +561,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._evictOldest` | `viewer/scene.js:694` *(as `A.`)* | 1 | 3 |
 | `APP._ewInfer` | `viewer/earthworks_overlay.js:148` *(as `A.`)* | 1 | 1 |
 | `APP._ewRowSets` | `viewer/earthworks_overlay.js:193` *(as `A.`)* | 1 | 1 |
-| `APP._exitClashMode` | `viewer/measure.js:1811` *(as `A.`)* | 1 | 8 |
+| `APP._exitClashMode` | `viewer/measure.js:1810` *(as `A.`)* | 1 | 8 |
 | `APP._exportBuildingDb` | `viewer/scene.js:997` *(as `A.`)* | 2 | 20 |
 | `APP._exportCSVBackground` | `viewer/clash_report.js:392` *(as `A.`)* | 1 | 1 |
 | `APP._exportClashReport` | `viewer/clash_report.js:16` *(as `A.`)* | 1 | 4 |
@@ -588,7 +584,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._filmGeomWhole` | `viewer/maxq_start.js:1580` *(as `A.`)* | 1 | 2 |
 | `APP._filmGeomWhyLast` | `viewer/maxq_start.js:1581` *(as `A.`)* | 1 | 2 |
 | `APP._filmInheritOff` | — *phantom* | 0 | 1 |
-| `APP._filmLampDataN` | `viewer/tools.js:2855` *(as `A.`)* | 1 | 2 |
+| `APP._filmLampDataN` | `viewer/tools.js:2854` *(as `A.`)* | 1 | 2 |
 | `APP._filmLayers` | `viewer/cpe_drawn_services.js:45` *(as `A.`)* | 1 | 3 |
 | `APP._filmLogCompact` | `viewer/maxq_start.js:59` *(as `A.`)* | 1 | 3 |
 | `APP._filmMirrorOn` | `viewer/fx_photo_staging.js:630` *(as `A.`)* | 1 | 2 |
@@ -606,8 +602,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._fixFaceU` | `viewer/tools.js:1465` *(as `A.`)* | 1 | 6 |
 | `APP._fixtureEmissiveCount` | `viewer/fx_still_refine.js:925` *(as `A.`)* | 1 | 1 |
 | `APP._fixtureFaceApply` | `viewer/tools.js:1525` *(as `A.`)* | 1 | 3 |
-| `APP._fixtureFaceLast` | `viewer/tools.js:1645` *(as `A.`)* | 1 | 1 |
-| `APP._fixtureFaceRestore` | `viewer/tools.js:1648` *(as `A.`)* | 1 | 3 |
+| `APP._fixtureFaceRestore` | `viewer/tools.js:1647` *(as `A.`)* | 1 | 3 |
 | `APP._flushBboxBatched` | `viewer/streaming.js:3932` *(as `A.`)* | 1 | 2 |
 | `APP._flushDue` | `viewer/streaming.js:2891` *(as `A.`)* | 3 | 5 |
 | `APP._flushInstanced` | `viewer/streaming.js:3317` *(as `A.`)* | 1 | 3 |
@@ -717,7 +712,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._hbaTenancySpec` | `viewer/hba_lens.js:298` *(as `A.`)* | 2 | 19 |
 | `APP._hereDoc` | `viewer/whats_here.js:39` *(as `A.`)* | 1 | 3 |
 | `APP._hereTalk` | `viewer/find_talk.js:860` *(as `A.`)* *(probable)* | 1 | 3 |
-| `APP._highlightMesh` | `viewer/measure.js:1435` *(as `A.`)* | 1 | 2 |
+| `APP._highlightMesh` | `viewer/measure.js:1434` *(as `A.`)* | 1 | 2 |
 | `APP._historyOpened` | `viewer/streaming.js:2714` *(as `A.`)* | 1 | 4 |
 | `APP._hoverNameState` | `viewer/hover_name.js:221` *(as `A.`)* | 1 | 4 |
 | `APP._hq` | `viewer/issues.js:406` *(as `A.`)* | 1 | 18 |
@@ -736,7 +731,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._ilPastStick` | `viewer/maxq_start.js:1524` *(as `A.`)* | 1 | 2 |
 | `APP._ilPastTopout` | `viewer/maxq_start.js:1554` *(as `A.`)* | 1 | 1 |
 | `APP._ilWitnessKey` | `viewer/maxq_start.js:2194` *(as `A.`)* | 2 | 3 |
-| `APP._imHeurLast` | `viewer/tools.js:2817` *(as `A.`)* | 1 | 2 |
+| `APP._imHeurLast` | `viewer/tools.js:2816` *(as `A.`)* | 1 | 2 |
 | `APP._inLoadPathComposite` | `viewer/maxq_capture_stitch.js:528` *(as `A.`)* | 2 | 2 |
 | `APP._indoorBeatsAtWarned` | `viewer/maxq_start.js:1688` *(as `A.`)* | 1 | 2 |
 | `APP._indoorBeatsWarned` | `viewer/maxq_capture_stitch.js:220` *(as `A.`)* | 1 | 2 |
@@ -762,30 +757,29 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._isWhiteMat` | `viewer/tools.js:719` *(as `A.`)* | 1 | 1 |
 | `APP._issueBackToList` | `viewer/issues.js:262` *(as `A.`)* | 1 | 3 |
 | `APP._jsonRegistry` | `viewer/panels.js:2668` *(as `A.`)* | 1 | 2 |
-| `APP._lampCapFarM` | `viewer/tools.js:2613` *(as `A.`)* | 4 | 9 |
-| `APP._lampCapLast` | `viewer/tools.js:2697` *(as `A.`)* | 1 | 2 |
-| `APP._lampCapListLogged` | `viewer/tools.js:2689` *(as `A.`)* | 1 | 2 |
-| `APP._lampChurnPrev` | `viewer/tools.js:2935` *(as `A.`)* | 1 | 2 |
+| `APP._lampCapFarM` | `viewer/tools.js:2612` *(as `A.`)* | 4 | 9 |
+| `APP._lampCapLast` | `viewer/tools.js:2696` *(as `A.`)* | 1 | 2 |
+| `APP._lampCapListLogged` | `viewer/tools.js:2688` *(as `A.`)* | 1 | 2 |
+| `APP._lampChurnPrev` | `viewer/tools.js:2934` *(as `A.`)* | 1 | 2 |
 | `APP._lampData` | `viewer/sourced_light.js:982` *(as `A.`)* | 4 | 29 |
-| `APP._lampDataKey` | `viewer/tools.js:2852` *(as `A.`)* | 1 | 2 |
-| `APP._lampDataLastLine` | `viewer/tools.js:2858` *(as `A.`)* | 1 | 2 |
+| `APP._lampDataKey` | `viewer/tools.js:2851` *(as `A.`)* | 1 | 2 |
+| `APP._lampDataLastLine` | `viewer/tools.js:2857` *(as `A.`)* | 1 | 2 |
 | `APP._lampDataOn` | `viewer/fx_photo_staging.js:275` *(as `A.`)* | 5 | 25 |
 | `APP._lampDataUsed` | `viewer/fx_photo_staging.js:811` *(as `A.`)* | 2 | 4 |
-| `APP._lampShadowClear` | `viewer/tools.js:2530` *(as `A.`)* | 1 | 5 |
-| `APP._lampShadowKey` | `viewer/tools.js:2529` *(as `A.`)* | 3 | 4 |
-| `APP._lampShadowLast` | `viewer/tools.js:2569` *(as `A.`)* | 1 | 2 |
-| `APP._lampShadowLights` | `viewer/tools.js:2528` *(as `A.`)* | 2 | 9 |
-| `APP._lampShadowPick` | `viewer/tools.js:2536` *(as `A.`)* | 1 | 2 |
+| `APP._lampShadowClear` | `viewer/tools.js:2529` *(as `A.`)* | 1 | 5 |
+| `APP._lampShadowKey` | `viewer/tools.js:2528` *(as `A.`)* | 3 | 4 |
+| `APP._lampShadowLast` | `viewer/tools.js:2568` *(as `A.`)* | 1 | 2 |
+| `APP._lampShadowLights` | `viewer/tools.js:2527` *(as `A.`)* | 2 | 9 |
+| `APP._lampShadowPick` | `viewer/tools.js:2535` *(as `A.`)* | 1 | 2 |
 | `APP._lampShapeMetrics` | `viewer/tools.js:1427` *(as `A.`)* | 1 | 1 |
-| `APP._lampZonePick` | `viewer/tools.js:2501` *(as `A.`)* | 1 | 2 |
-| `APP._lampZoneTable` | `viewer/tools.js:2431` *(as `A.`)* | 1 | 3 |
-| `APP._lampZoneTableCache` | `viewer/tools.js:2447` *(as `A.`)* | 1 | 2 |
-| `APP._lampZoneView` | `viewer/tools.js:2460` *(as `A.`)* | 1 | 2 |
+| `APP._lampZonePick` | `viewer/tools.js:2500` *(as `A.`)* | 1 | 2 |
+| `APP._lampZoneTable` | `viewer/tools.js:2430` *(as `A.`)* | 1 | 3 |
+| `APP._lampZoneTableCache` | `viewer/tools.js:2446` *(as `A.`)* | 1 | 2 |
+| `APP._lampZoneView` | `viewer/tools.js:2459` *(as `A.`)* | 1 | 2 |
 | `APP._lampsSum` | `viewer/maxq_start.js:57` *(as `A.`)* | 3 | 5 |
-| `APP._lastClashLodUpdate` | `viewer/measure.js:1714` *(as `A.`)* | 2 | 3 |
+| `APP._lastClashLodUpdate` | `viewer/measure.js:1713` *(as `A.`)* | 2 | 3 |
 | `APP._lastFlushIdx` | `viewer/streaming.js:450` *(as `A.`)* | 4 | 7 |
 | `APP._lastGoodFrameBlob` | `viewer/maxq_start.js:2376` *(as `A.`)* | 1 | 3 |
-| `APP._lastMeasureItem` | `viewer/measure.js:1376` *(as `A.`)* | 1 | 1 |
 | `APP._lastMeasureTap` | `viewer/picking.js:178` *(as `A.`)* | 2 | 4 |
 | `APP._lastPickCenter` | `viewer/picking.js:235` *(as `A.`)* | 4 | 4 |
 | `APP._lastPickGuid` | `viewer/picking.js:235` *(as `A.`)* | 5 | 7 |
@@ -801,7 +795,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._loadClashStatuses` | `viewer/measure.js:443` *(as `A.`)* | 1 | 2 |
 | `APP._loadGroundConfig` | `viewer/tools.js:190` *(as `A.`)* | 1 | 3 |
 | `APP._loadNavigateRaw` | `viewer/main.js:161` | 1 | 2 |
-| `APP._loadNightFixtures` | `viewer/tools.js:1798` *(as `A.`)* | 1 | 3 |
+| `APP._loadNightFixtures` | `viewer/tools.js:1797` *(as `A.`)* | 1 | 3 |
 | `APP._loadPathAllElseObjects` | `viewer/lp_geom_pick.js:536` *(as `A.`)* | 1 | 1 |
 | `APP._loadPathArmFrameThisFrame` | `viewer/lp_apply_restore.js:108` *(as `A.`)* | 2 | 3 |
 | `APP._loadPathArmFrameTn` | `viewer/lp_build.js:166` *(as `A.`)* | 2 | 2 |
@@ -944,9 +938,9 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._mergedIndex` | `viewer/streaming.js:2995` *(as `A.`)* | 2 | 11 |
 | `APP._mergedMeta` | `viewer/streaming.js:2994` *(as `A.`)* | 2 | 53 |
 | `APP._mergedRayStats` | `viewer/streaming.js:2998` *(as `A.`)* | 2 | 7 |
-| `APP._meshArea` | `viewer/measure.js:1385` *(as `A.`)* | 1 | 4 |
+| `APP._meshArea` | `viewer/measure.js:1384` *(as `A.`)* | 1 | 4 |
 | `APP._meshSlimLoadLogged` | `viewer/streaming.js:2814` *(as `A.`)* | 1 | 2 |
-| `APP._meshVolume` | `viewer/measure.js:1426` *(as `A.`)* | 1 | 1 |
+| `APP._meshVolume` | `viewer/measure.js:1425` *(as `A.`)* | 1 | 1 |
 | `APP._metaGen` | `viewer/city.js:164` *(as `A.`)* | 5 | 27 |
 | `APP._metalPbrLogged` | `viewer/streaming.js:2004` *(as `A.`)* | 1 | 2 |
 | `APP._metalPbrOff` | `viewer/streaming.js:872` *(as `A.`)* | 1 | 8 |
@@ -962,20 +956,20 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._navLoadedBy` | `viewer/fx_cinema_orbit.js:375` *(as `A.`)* | 3 | 8 |
 | `APP._navigateLoaded` | `viewer/main.js:156` | 3 | 47 |
 | `APP._navigatePromise` | `viewer/main.js:163` | 1 | 4 |
-| `APP._nightBakePool` | `viewer/tools.js:2584` *(as `A.`)* | 2 | 31 |
-| `APP._nightBakeSlotByPos` | `viewer/tools.js:2585` *(as `A.`)* | 2 | 4 |
-| `APP._nightControlsListener` | `viewer/tools.js:2266` *(as `A.`)* | 2 | 6 |
+| `APP._nightBakePool` | `viewer/tools.js:2583` *(as `A.`)* | 2 | 31 |
+| `APP._nightBakeSlotByPos` | `viewer/tools.js:2584` *(as `A.`)* | 2 | 4 |
+| `APP._nightControlsListener` | `viewer/tools.js:2265` *(as `A.`)* | 2 | 6 |
 | `APP._nightFixtureList` | — *phantom* | 0 | 1 |
-| `APP._nightFixturePositions` | `viewer/tools.js:1801` *(as `A.`)* | 3 | 5 |
-| `APP._nightFixtureSource` | `viewer/tools.js:2079` *(as `A.`)* | 1 | 4 |
-| `APP._nightFixtureWorldPositions` | `viewer/tools.js:2350` *(as `A.`)* | 1 | 27 |
+| `APP._nightFixturePositions` | `viewer/tools.js:1800` *(as `A.`)* | 3 | 5 |
+| `APP._nightFixtureSource` | `viewer/tools.js:2078` *(as `A.`)* | 1 | 4 |
+| `APP._nightFixtureWorldPositions` | `viewer/tools.js:2349` *(as `A.`)* | 1 | 27 |
 | `APP._nightFixtures` | `viewer/tools.js:1234` *(as `A.`)* | 2 | 25 |
-| `APP._nightGlowClasses` | `viewer/tools.js:2180` *(as `A.`)* | 1 | 5 |
-| `APP._nightGlowMatKeys` | `viewer/tools.js:2178` *(as `A.`)* | 2 | 7 |
-| `APP._nightGlowMats` | `viewer/tools.js:2177` *(as `A.`)* | 2 | 33 |
-| `APP._nightGlowMatsDimmed` | `viewer/tools.js:2288` *(as `A.`)* | 2 | 4 |
-| `APP._nightLightByPos` | `viewer/tools.js:2319` *(as `A.`)* | 2 | 27 |
-| `APP._nightLightDecayDefault` | `viewer/tools.js:1719` *(as `A.`)* | 1 | 2 |
+| `APP._nightGlowClasses` | `viewer/tools.js:2179` *(as `A.`)* | 1 | 5 |
+| `APP._nightGlowMatKeys` | `viewer/tools.js:2177` *(as `A.`)* | 2 | 7 |
+| `APP._nightGlowMats` | `viewer/tools.js:2176` *(as `A.`)* | 2 | 33 |
+| `APP._nightGlowMatsDimmed` | `viewer/tools.js:2287` *(as `A.`)* | 2 | 4 |
+| `APP._nightLightByPos` | `viewer/tools.js:2318` *(as `A.`)* | 2 | 27 |
+| `APP._nightLightDecayDefault` | `viewer/tools.js:1718` *(as `A.`)* | 1 | 2 |
 | `APP._nightLights` | `viewer/tools.js:1233` *(as `A.`)* | 5 | 40 |
 | `APP._nightMaxLights` | `viewer/fx_still_refine.js:686` *(as `A.`)* | 4 | 13 |
 | `APP._nightMaxLightsNav` | `viewer/tools.js:1254` *(as `A.`)* | 1 | 4 |
@@ -988,13 +982,13 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._nightPLScale` | `viewer/fx_photo_staging.js:237` *(as `A.`)* | 9 | 30 |
 | `APP._nightPLScaleStaged` | `viewer/fx_photo_staging.js:238` *(as `A.`)* | 5 | 14 |
 | `APP._nightPLScaleStill` | `viewer/tools.js:1271` *(as `A.`)* | 1 | 4 |
-| `APP._nightPadLights` | `viewer/tools.js:2998` *(as `A.`)* | 1 | 7 |
+| `APP._nightPadLights` | `viewer/tools.js:2997` *(as `A.`)* | 1 | 7 |
 | `APP._nightSaved` | `viewer/tools.js:1235` *(as `A.`)* | 2 | 29 |
 | `APP._nightStars` | `viewer/tm_render.js:1296` *(as `app.`)* *(probable)* | 3 | 14 |
 | `APP._nightStillBoost` | `viewer/tools.js:1259` *(as `A.`)* | 1 | 5 |
-| `APP._nightSyncPads` | `viewer/tools.js:2999` *(as `A.`)* | 1 | 4 |
-| `APP._nightUpdateLights` | `viewer/tools.js:2576` *(as `A.`)* | 2 | 20 |
-| `APP._nightWindowGlowClasses` | `viewer/tools.js:2215` *(as `A.`)* | 1 | 2 |
+| `APP._nightSyncPads` | `viewer/tools.js:2998` *(as `A.`)* | 1 | 4 |
+| `APP._nightUpdateLights` | `viewer/tools.js:2575` *(as `A.`)* | 2 | 20 |
+| `APP._nightWindowGlowClasses` | `viewer/tools.js:2214` *(as `A.`)* | 1 | 2 |
 | `APP._nlpDiscMap` | `viewer/nlp.js:909` *(as `A.`)* | 1 | 2 |
 | `APP._nlpExecute` | `viewer/nlp.js:761` *(as `A.`)* | 1 | 28 |
 | `APP._normalsComputed` | `viewer/scene.js:2534` *(as `A.`)* | 2 | 5 |
@@ -1079,7 +1073,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._r10State` | `viewer/streaming.js:1150` *(as `A.`)* | 3 | 9 |
 | `APP._rangeDb` | — *phantom* | 0 | 8 |
 | `APP._rasterDb` | `viewer/go_there.js:369` *(as `A.`)* | 1 | 2 |
-| `APP._rayAABB` | `viewer/city.js:909` *(as `A.`)* | 1 | 2 |
+| `APP._rayAABB` | `viewer/city.js:908` *(as `A.`)* | 1 | 2 |
 | `APP._reassertPhotoSparkles` | `viewer/fx_still_refine.js:717` *(as `A.`)* | 1 | 1 |
 | `APP._recolorMesh` | `viewer/tools.js:736` *(as `A.`)* | 1 | 8 |
 | `APP._redrawMarkup` | `viewer/sitecam.js:359` *(as `A.`)* | 1 | 4 |
@@ -1099,24 +1093,19 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._replyButton` | `viewer/measure.js:509` *(as `A.`)* | 1 | 5 |
 | `APP._reportPairCounts` | `viewer/clash_report.js:11` *(as `A.`)* | 3 | 3 |
 | `APP._resDrawErrLogged` | `viewer/maxq_capture_stitch.js:468` *(as `A.`)* | 1 | 2 |
-| `APP._resHoldFrames` | `viewer/cpe_resource_panel.js:410` *(as `A.`)* | 2 | 7 |
-| `APP._resHoldLogged` | `viewer/cpe_resource_panel.js:405` *(as `A.`)* | 2 | 3 |
-| `APP._resPanelClRows` | `viewer/cpe_resource_panel.js:922` *(as `A.`)* | 2 | 2 |
+| `APP._resHoldFrames` | `viewer/cpe_resource_panel.js:405` *(as `A.`)* | 2 | 7 |
+| `APP._resHoldLogged` | `viewer/cpe_resource_panel.js:400` *(as `A.`)* | 2 | 3 |
+| `APP._resPanelClRows` | `viewer/cpe_resource_panel.js:917` *(as `A.`)* | 2 | 2 |
 | `APP._resPanelFrames` | `viewer/maxq_capture_stitch.js:464` *(as `A.`)* | 2 | 5 |
 | `APP._resPanelOps` | `viewer/cpe_resource_panel.js:56` *(as `A.`)* | 1 | 3 |
 | `APP._resPanelProjectEnd` | `viewer/cpe_resource_panel.js:56` *(as `A.`)* | 1 | 3 |
 | `APP._resPanelProjectStart` | `viewer/cpe_resource_panel.js:56` *(as `A.`)* | 1 | 4 |
-| `APP._resPanelRowFontPx` | `viewer/cpe_resource_panel.js:1514` *(as `A.`)* | 1 | 1 |
-| `APP._resPanelShownRows` | `viewer/cpe_resource_panel.js:922` *(as `A.`)* | 2 | 2 |
+| `APP._resPanelRowFontPx` | `viewer/cpe_resource_panel.js:1509` *(as `A.`)* | 1 | 1 |
+| `APP._resPanelShownRows` | `viewer/cpe_resource_panel.js:917` *(as `A.`)* | 2 | 2 |
 | `APP._resWhyLogged` | `viewer/cpe_resource_panel.js:86` *(as `A.`)* | 1 | 2 |
 | `APP._resetAllVisibility` | — *phantom* | 0 | 2 |
 | `APP._resetMeshRegistries` | `viewer/streaming.js:2984` *(as `A.`)* | 1 | 4 |
-| `APP._resourcePanelBox` | `viewer/cpe_resource_panel.js:337` *(as `A.`)* | 1 | 1 |
-| `APP._resourcePanelCostLedgerRowsData` | `viewer/cpe_resource_panel.js:272` *(as `A.`)* | 1 | 1 |
-| `APP._resourcePanelFit` | `viewer/cpe_resource_panel.js:334` *(as `A.`)* | 1 | 1 |
-| `APP._resourcePanelPieCostLedgerRows` | `viewer/cpe_resource_panel.js:333` *(as `A.`)* | 1 | 1 |
-| `APP._resourcePanelResetMaxRowsCache` | `viewer/cpe_resource_panel.js:142` *(as `A.`)* | 1 | 1 |
-| `APP._resourcePanelScanMaxRows` | `viewer/cpe_resource_panel.js:141` *(as `A.`)* | 1 | 1 |
+| `APP._resourcePanelResetMaxRowsCache` | `viewer/cpe_resource_panel.js:141` *(as `A.`)* | 1 | 1 |
 | `APP._restoreIsolation` | `viewer/picking.js:42` *(as `A.`)* | 1 | 1 |
 | `APP._restoreStaffageInstances` | `viewer/fx_props_staffage.js:1284` *(as `A.`)* | 1 | 2 |
 | `APP._restoreSunglass` | `viewer/tools.js:714` *(as `A.`)* | 1 | 2 |
@@ -1128,8 +1117,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._roadPanelsWarned` | `viewer/maxq_capture_stitch.js:524` *(as `A.`)* | 1 | 2 |
 | `APP._roadReport` | `viewer/road_report.js:171` *(as `A.`)* | 1 | 4 |
 | `APP._roadReportText` | `viewer/road_report.js:209` *(as `A.`)* | 1 | 2 |
-| `APP._roadStdResult` | `viewer/road_standards.js:136` *(as `A.`)* | 1 | 1 |
-| `APP._roadStdStd` | `viewer/road_standards.js:136` *(as `A.`)* | 1 | 1 |
 | `APP._roleFilterIdx` | `viewer/panels.js:1119` *(as `A.`)* | 2 | 13 |
 | `APP._roleFilterLabel` | `viewer/panels.js:1132` *(as `A.`)* | 1 | 3 |
 | `APP._roomCycle` | `viewer/scene.js:2822` *(as `A.`)* | 1 | 1 |
@@ -1198,7 +1185,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._siteStore` | `viewer/mission_processor.js:126` *(as `A.`)* | 1 | 5 |
 | `APP._siteTaskRows` | `viewer/mission_processor.js:93` *(as `A.`)* | 1 | 2 |
 | `APP._sky` | `viewer/scene.js:272` *(as `A.`)* | 1 | 86 |
-| `APP._skyPortalLast` | `viewer/sky_portal.js:147` *(as `A.`)* | 2 | 2 |
 | `APP._slForcePZ` | `viewer/tests/witness_sourced_crosswall.js:41` *(as `A.`)* | 2 | 5 |
 | `APP._slLastOrder` | `viewer/sourced_light.js:898` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP._slabBeatAtWarned` | `viewer/maxq_start.js:1671` *(as `A.`)* | 1 | 2 |
@@ -1237,13 +1223,12 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._stillCamInsideNow` | `viewer/fx_photo_staging.js:329` *(as `A.`)* | 4 | 9 |
 | `APP._stillCamSrc` | `viewer/fx_sun_shadow.js:1759` *(as `A.`)* | 2 | 8 |
 | `APP._stillCapCentre` | — *phantom* | 0 | 1 |
-| `APP._stillCarryLast` | `viewer/gi_still.js:916` *(as `A.`)* | 1 | 1 |
 | `APP._stillCascadeExtraUnits` | `viewer/fx_sun_shadow.js:821` *(as `A.`)* | 2 | 3 |
 | `APP._stillContact` | — *phantom* | 0 | 1 |
 | `APP._stillCove` | `viewer/sourced_light.js:1312` | 1 | 2 |
 | `APP._stillCullOff` | `viewer/tests/witness_still_shadow_fit.js:48` *(as `A.`)* | 1 | 1 |
 | `APP._stillExpMul` | — *phantom* | 0 | 2 |
-| `APP._stillFaultGiLast` | `viewer/gi_still.js:1010` *(as `A.`)* | 1 | 2 |
+| `APP._stillFaultGiLast` | `viewer/gi_still.js:1009` *(as `A.`)* | 1 | 2 |
 | `APP._stillFaultLast` | `viewer/still_fault.js:187` *(as `A.`)* | 1 | 2 |
 | `APP._stillFixFace` | `viewer/tools.js:1529` | 1 | 2 |
 | `APP._stillFixNonLum` | — *phantom* | 0 | 1 |
@@ -1308,9 +1293,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._stillSrgbFix` | — *phantom* | 0 | 2 |
 | `APP._stillStageMsLast` | `viewer/fx_photo_staging.js:532` *(as `A.`)* | 1 | 3 |
 | `APP._stillTorch` | — *phantom* | 0 | 1 |
-| `APP._stillUnlitPts` | `viewer/still_fault.js:187` *(as `A.`)* | 1 | 1 |
 | `APP._stillWindowGlowOff` | `viewer/fx_photo_staging.js:332` *(as `A.`)* | 5 | 10 |
-| `APP._stillWindowPull` | `viewer/gi_still.js:1093` | 1 | 2 |
+| `APP._stillWindowPull` | `viewer/gi_still.js:1092` | 1 | 2 |
 | `APP._stillZoneEye` | `viewer/sourced_light.js:1418` | 1 | 2 |
 | `APP._stopSpot` | `viewer/whats_here.js:85` *(as `A.`)* | 1 | 2 |
 | `APP._stopWorkRelease` | `viewer/whats_here.js:69` *(as `A.`)* | 1 | 1 |
@@ -1384,7 +1368,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._triplanarTexCache` | `viewer/streaming.js:2202` *(as `A.`)* | 1 | 5 |
 | `APP._updateCamLight` | `viewer/fx_composer.js:454` *(as `A.`)* | 1 | 3 |
 | `APP._updateCamTorch` | `viewer/fx_composer.js:466` *(as `A.`)* | 1 | 4 |
-| `APP._updateClashLOD` | `viewer/measure.js:1849` *(as `A.`)* | 1 | 3 |
+| `APP._updateClashLOD` | `viewer/measure.js:1848` *(as `A.`)* | 1 | 3 |
 | `APP._updateFacadeFacing` | — *phantom* | 0 | 2 |
 | `APP._updateFogDensity` | `viewer/scene.js:147` *(as `A.`)* | 1 | 9 |
 | `APP._upsertTaskRow` | `viewer/mission_processor.js:488` *(as `A.`)* | 1 | 2 |
@@ -1416,7 +1400,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._walkThere` | `viewer/go_there.js:485` *(as `A.`)* | 2 | 66 |
 | `APP._walkThereArrived` | `viewer/find_talk.js:862` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP._walkThereStep` | `viewer/find_talk.js:858` *(as `A.`)* *(probable)* | 1 | 3 |
-| `APP._walkTrace` | `viewer/walk.js:563` *(as `A.`)* | 1 | 1 |
 | `APP._walkUnlocked` | `viewer/walk.js:78` *(as `A.`)* | 5 | 7 |
 | `APP._walkXrayAuto` | `viewer/walk.js:126` *(as `A.`)* | 3 | 5 |
 | `APP._walkXrayUserChanged` | `viewer/tools.js:455` *(as `A.`)* | 2 | 4 |
@@ -1439,8 +1422,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._worldBoxDlodRestored` | `viewer/lp_geom_pick.js:86` *(as `A.`)* | 1 | 2 |
 | `APP._xlsxRequested` | `viewer/excel.js:13` *(as `A.`)* | 1 | 2 |
 | `APP.a` | — *phantom* | 0 | 1 |
-| `APP.activeBuilding` | `viewer/city.js:793` *(as `A.`)* | 9 | 504 |
-| `APP.activeBuildingTotal` | `viewer/city.js:794` *(as `A.`)* | 9 | 20 |
+| `APP.activeBuilding` | `viewer/city.js:792` *(as `A.`)* | 9 | 504 |
+| `APP.activeBuildingTotal` | `viewer/city.js:793` *(as `A.`)* | 9 | 20 |
 | `APP.activeGuidFilter` | `viewer/panels.js:1163` *(as `A.`)* | 1 | 32 |
 | `APP.activeStoreyFilter` | `viewer/main.js:1293` | 4 | 30 |
 | `APP.actor` | `erp/idempiere.html:1667` | 4 | 74 |
@@ -1448,7 +1431,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.addQRBorder` | `viewer/helpers.js:412` *(as `A.`)* | 1 | 2 |
 | `APP.added` | — *phantom* | 0 | 4 |
 | `APP.advanceNavStep` | `viewer/navigate_engine.js:266` *(as `A.`)* | 1 | 6 |
-| `APP.advanceWalkStep` | `viewer/walk.js:565` *(as `A.`)* | 1 | 16 |
+| `APP.advanceWalkStep` | `viewer/walk.js:564` *(as `A.`)* | 1 | 16 |
 | `APP.allBuildingCards` | `viewer/panels.js:1216` *(as `A.`)* | 2 | 5 |
 | `APP.allRoomVolumes` | `viewer/nf_room.js:554` *(as `A.`)* | 1 | 18 |
 | `APP.ambient` | `viewer/scene.js:214` *(as `A.`)* | 1 | 62 |
@@ -1476,12 +1459,12 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.b` | — *phantom* | 0 | 1 |
 | `APP.bcfRestoreIssue` | `viewer/bcf_import.js:122` *(as `A.`)* | 1 | 2 |
 | `APP.bearingDirectionThree` | `viewer/sun_path.js:207` *(as `A.`)* | 1 | 6 |
-| `APP.bigStatsAt` | `viewer/cpe_resource_panel.js:744` *(as `A.`)* | 1 | 3 |
-| `APP.bigStatsAtSpan` | `viewer/cpe_resource_panel.js:732` *(as `A.`)* | 1 | 3 |
-| `APP.bigStatsBoxRect` | `viewer/cpe_resource_panel.js:895` *(as `A.`)* | 1 | 3 |
-| `APP.bigStatsBuild` | `viewer/cpe_resource_panel.js:478` *(as `A.`)* | 1 | 10 |
-| `APP.bigStatsCompositeOntoCanvas` | `viewer/cpe_resource_panel.js:899` *(as `A.`)* | 1 | 8 |
-| `APP.bigStatsLastBox` | `viewer/cpe_resource_panel.js:900` *(as `A.`)* | 5 | 13 |
+| `APP.bigStatsAt` | `viewer/cpe_resource_panel.js:739` *(as `A.`)* | 1 | 3 |
+| `APP.bigStatsAtSpan` | `viewer/cpe_resource_panel.js:727` *(as `A.`)* | 1 | 3 |
+| `APP.bigStatsBoxRect` | `viewer/cpe_resource_panel.js:890` *(as `A.`)* | 1 | 3 |
+| `APP.bigStatsBuild` | `viewer/cpe_resource_panel.js:473` *(as `A.`)* | 1 | 10 |
+| `APP.bigStatsCompositeOntoCanvas` | `viewer/cpe_resource_panel.js:894` *(as `A.`)* | 1 | 8 |
+| `APP.bigStatsLastBox` | `viewer/cpe_resource_panel.js:895` *(as `A.`)* | 5 | 13 |
 | `APP.blobToGeometry` | `viewer/scene.js:2482` *(as `A.`)* | 1 | 11 |
 | `APP.buildDoorPath` | `viewer/tour.js:2375` *(as `A.`)* | 1 | 2 |
 | `APP.buildGrid` | `viewer/navigate_grid.js:529` *(as `A.`)* | 1 | 2 |
@@ -1496,8 +1479,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.buildTour` | `viewer/tour.js:948` *(as `A.`)* | 1 | 2 |
 | `APP.buildWalkGraphPath` | `viewer/tour.js:2164` *(as `A.`)* | 1 | 2 |
 | `APP.buildingCentres` | `viewer/scene.js:476` *(as `A.`)* | 1 | 108 |
-| `APP.buildingMeasureCard` | `viewer/cpe_resource_panel.js:700` *(as `A.`)* | 1 | 2 |
-| `APP.buildingMeasureCards` | `viewer/cpe_resource_panel.js:634` *(as `A.`)* | 1 | 3 |
+| `APP.buildingMeasureCard` | `viewer/cpe_resource_panel.js:695` *(as `A.`)* | 1 | 2 |
+| `APP.buildingMeasureCards` | `viewer/cpe_resource_panel.js:629` *(as `A.`)* | 1 | 3 |
 | `APP.buildingName` | — *phantom* | 0 | 5 |
 | `APP.buildingsRendered` | `viewer/scene.js:485` *(as `A.`)* | 1 | 143 |
 | `APP.buildupCursorAt` | `viewer/maxq_start.js:2713` | 1 | 31 |
@@ -1532,9 +1515,9 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.cinemaSeedStick` | `viewer/fx_cpe_reveal_bands.js:935` *(as `A.`)* | 1 | 3 |
 | `APP.cityArchetypes` | `viewer/city.js:10` *(as `A.`)* | 1 | 5 |
 | `APP.cityBuildingDbs` | `viewer/city.js:11` *(as `A.`)* | 3 | 16 |
-| `APP.cityClear` | `viewer/city.js:811` *(as `A.`)* | 1 | 1 |
+| `APP.cityClear` | `viewer/city.js:810` *(as `A.`)* | 1 | 1 |
 | `APP.cityDb` | `viewer/city.js:8` *(as `A.`)* | 2 | 13 |
-| `APP.cityLoadBuilding` | `viewer/city.js:646` *(as `A.`)* | 1 | 5 |
+| `APP.cityLoadBuilding` | `viewer/city.js:645` *(as `A.`)* | 1 | 5 |
 | `APP.citySQL` | `viewer/city.js:9` *(as `A.`)* | 2 | 9 |
 | `APP.civilCastZ` | `viewer/civil_sections.js:128` *(as `A.`)* | 1 | 3 |
 | `APP.civilChainLabel` | `viewer/chainage_grid.js:498` *(as `A.`)* | 1 | 11 |
@@ -1587,7 +1570,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:159` *(as `A.`)* | 2 | 12 |
 | `APP.closeGoThereRoute` | `viewer/go_there.js:544` *(as `A.`)* | 1 | 15 |
-| `APP.closeNlTalk` | `viewer/nlp.js:1053` *(as `A.`)* | 1 | 1 |
 | `APP.closeSiteCamera` | `viewer/sitecam.js:179` *(as `A.`)* | 1 | 13 |
 | `APP.closeSitePreview` | `viewer/sitecam.js:450` *(as `A.`)* | 1 | 10 |
 | `APP.closeSunglass` | — *phantom* | 0 | 1 |
@@ -1598,11 +1580,11 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.constructionNeed` | `viewer/mission_processor.js:698` *(as `A.`)* | 1 | 2 |
 | `APP.controls` | `viewer/scene.js:188` *(as `A.`)* | 2 | 814 |
 | `APP.costBasis` | `viewer/nf_highlight_cost.js:502` *(as `A.`)* | 2 | 8 |
-| `APP.costOdometerAt` | `viewer/cpe_resource_panel.js:169` *(as `A.`)* | 1 | 2 |
-| `APP.costOdometerTick` | `viewer/cpe_resource_panel.js:205` *(as `A.`)* | 1 | 3 |
+| `APP.costOdometerAt` | `viewer/cpe_resource_panel.js:168` *(as `A.`)* | 1 | 2 |
+| `APP.costOdometerTick` | `viewer/cpe_resource_panel.js:204` *(as `A.`)* | 1 | 3 |
 | `APP.costText` | `viewer/nf_highlight_cost.js:507` *(as `A.`)* | 1 | 3 |
 | `APP.cpeArchFadeApplyVisual` | `viewer/fx_cpe_reveal_bands.js:523` *(as `A.`)* | 1 | 7 |
-| `APP.cpePanelPlate` | `viewer/cpe_resource_panel.js:826` *(as `A.`)* | 1 | 4 |
+| `APP.cpePanelPlate` | `viewer/cpe_resource_panel.js:821` *(as `A.`)* | 1 | 4 |
 | `APP.cpeRevealApplyVisual` | `viewer/fx_cpe_reveal_bands.js:549` *(as `A.`)* | 1 | 9 |
 | `APP.cpeRevealCaptionAt` | `viewer/fx_cpe_reveal_bands.js:458` *(as `A.`)* | 1 | 8 |
 | `APP.cpeRevealDiscLabel` | `viewer/fx_cpe_reveal_bands.js:421` *(as `A.`)* | 1 | 14 |
@@ -1625,7 +1607,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 1 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 1 |
-| `APP.db` | `viewer/city.js:717` *(as `A.`)* | 14 | 1120 |
+| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1120 |
 | `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 1 | 835 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:130` *(as `A.`)* | 1 | 11 |
 | `APP.deleteImported` | `viewer/import.js:599` *(as `A.`)* | 1 | 4 |
@@ -1718,7 +1700,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.findCategories` | `viewer/nf_isolate_drill.js:188` *(as `A.`)* | 1 | 11 |
 | `APP.findCategoryTap` | `viewer/nf_isolate_drill.js:182` *(as `A.`)* | 1 | 5 |
 | `APP.findMainEntrance` | `viewer/nf_panel_search.js:868` *(as `A.`)* | 1 | 2 |
-| `APP.findMeshByGuid` | `viewer/walk.js:685` *(as `A.`)* | 1 | 3 |
+| `APP.findMeshByGuid` | `viewer/walk.js:684` *(as `A.`)* | 1 | 3 |
 | `APP.findNearestDoorPosition` | `viewer/walk.js:257` *(as `A.`)* | 1 | 2 |
 | `APP.findNearestWalkable` | `viewer/navigate_grid.js:533` *(as `A.`)* | 1 | 1 |
 | `APP.findScope` | `viewer/nf_panel_search.js:874` *(as `A.`)* | 1 | 7 |
@@ -1733,7 +1715,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.flyTargetIdx` | `viewer/picking.js:74` *(as `A.`)* | 3 | 6 |
 | `APP.flyTargets` | `viewer/picking.js:73` *(as `A.`)* | 2 | 17 |
 | `APP.flyTick` | `viewer/tour.js:403` *(as `A.`)* | 1 | 2 |
-| `APP.flyTo` | `viewer/city.js:616` *(as `A.`)* | 2 | 8 |
+| `APP.flyTo` | `viewer/city.js:615` *(as `A.`)* | 2 | 8 |
 | `APP.flyTransitionStart` | `viewer/picking.js:76` *(as `A.`)* | 2 | 3 |
 | `APP.flyTransitioning` | `viewer/picking.js:75` *(as `A.`)* | 4 | 5 |
 | `APP.flyoutBeatsBuild` | `viewer/cpe_flyout_beats.js:59` *(as `A.`)* | 1 | 5 |
@@ -1815,11 +1797,11 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.ground` | `viewer/scene.js:465` *(as `A.`)* | 1 | 176 |
 | `APP.groundIfcZ` | `viewer/tools.js:156` *(as `A.`)* | 1 | 12 |
 | `APP.guidForHit` | `viewer/hover_name.js:72` *(as `A.`)* | 1 | 4 |
-| `APP.guidMap` | `viewer/city.js:827` *(as `A.`)* | 6 | 477 |
+| `APP.guidMap` | `viewer/city.js:826` *(as `A.`)* | 6 | 477 |
 | `APP.handleMeasureClick` | `viewer/measure.js:1191` *(as `A.`)* | 1 | 2 |
-| `APP.handleMeasureDblClick` | `viewer/measure.js:1456` *(as `A.`)* | 1 | 4 |
-| `APP.handleMeasureRightClick` | `viewer/measure.js:1479` *(as `A.`)* | 1 | 4 |
-| `APP.handleWallXray` | `viewer/walk.js:582` *(as `A.`)* | 1 | 2 |
+| `APP.handleMeasureDblClick` | `viewer/measure.js:1455` *(as `A.`)* | 1 | 4 |
+| `APP.handleMeasureRightClick` | `viewer/measure.js:1478` *(as `A.`)* | 1 | 4 |
+| `APP.handleWallXray` | `viewer/walk.js:581` *(as `A.`)* | 1 | 2 |
 | `APP.hear` | — *phantom* | 0 | 4 |
 | `APP.hemi` | `viewer/scene.js:224` *(as `A.`)* | 1 | 87 |
 | `APP.hereAnchor` | `viewer/go_there.js:686` *(as `A.`)* | 1 | 5 |
@@ -1830,7 +1812,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.hideRoadworksPanel` | `viewer/earthworks_overlay.js:190` *(as `A.`)* | 1 | 2 |
 | `APP.highlightElement` | `viewer/nf_panel_search.js:867` *(as `A.`)* | 1 | 5 |
 | `APP.hoverGuidAt` | `viewer/hover_name.js:124` *(as `A.`)* | 1 | 3 |
-| `APP.hoverHighlight` | `viewer/tools.js:3011` *(as `A.`)* | 3 | 8 |
+| `APP.hoverHighlight` | `viewer/tools.js:3010` *(as `A.`)* | 3 | 8 |
 | `APP.hudCue` | `viewer/hud_cue.js:187` *(as `A.`)* | 1 | 31 |
 | `APP.hudCueOff` | `viewer/hud_cue.js:196` *(as `A.`)* | 1 | 1 |
 | `APP.hudCueReset` | `viewer/hud_cue.js:188` *(as `A.`)* | 1 | 4 |
@@ -1872,7 +1854,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.ledgerTickerDispose` | `viewer/cpe_ledger_ticker.js:285` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerRowText` | `viewer/cpe_ledger_ticker.js:263` *(as `A.`)* | 1 | 4 |
 | `APP.length` | — *phantom* | 0 | 10 |
-| `APP.libDb` | `viewer/city.js:718` *(as `A.`)* | 14 | 99 |
+| `APP.libDb` | `viewer/city.js:717` *(as `A.`)* | 14 | 99 |
 | `APP.lightTheme` | `viewer/tools.js:668` *(as `A.`)* | 2 | 20 |
 | `APP.linearBeatBuild` | `viewer/cpe_linear_beat.js:47` *(as `A.`)* | 1 | 8 |
 | `APP.linearBeatCompositeOntoCanvas` | `viewer/cpe_linear_beat.js:171` *(as `A.`)* | 1 | 4 |
@@ -1923,11 +1905,11 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.navJumpToEnd` | `viewer/navigate_engine.js:213` *(as `A.`)* | 1 | 4 |
 | `APP.nearestNode` | `viewer/navigate_grid.js:538` *(as `A.`)* | 1 | 1 |
 | `APP.needGeoDb` | `viewer/streaming.js:3146` *(as `A.`)* | 1 | 3 |
-| `APP.nightFixtureColor` | `viewer/tools.js:1655` *(as `A.`)* | 1 | 6 |
+| `APP.nightFixtureColor` | `viewer/tools.js:1654` *(as `A.`)* | 1 | 6 |
 | `APP.nightFixtureShape` | `viewer/tools.js:1434` *(as `A.`)* | 1 | 5 |
 | `APP.nightIsExitSign` | `viewer/tools.js:1319` *(as `A.`)* | 1 | 3 |
 | `APP.nightLightColor` | `viewer/tools.js:1323` *(as `A.`)* | 1 | 5 |
-| `APP.nightLightIntensityMult` | `viewer/tools.js:1693` *(as `A.`)* | 1 | 2 |
+| `APP.nightLightIntensityMult` | `viewer/tools.js:1692` *(as `A.`)* | 1 | 2 |
 | `APP.nlpMissExport` | `viewer/nlp.js:267` *(as `A.`)* | 1 | 1 |
 | `APP.nlpMissLog` | `viewer/nlp.js:266` *(as `A.`)* | 1 | 2 |
 | `APP.nlpUseLog` | `viewer/find_ask.js:460` *(as `A.`)* *(probable)* | 1 | 1 |
@@ -1998,12 +1980,12 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.resetCinemaGhostLens` | `viewer/nf_panel_search.js:170` *(as `A.`)* | 1 | 7 |
 | `APP.resetToStart` | `viewer/navigate_engine.js:476` *(as `A.`)* | 1 | 1 |
 | `APP.resourcePanelAt` | `viewer/cpe_resource_panel.js:50` *(as `A.`)* | 1 | 8 |
-| `APP.resourcePanelCompositeOntoCanvas` | `viewer/cpe_resource_panel.js:1347` *(as `A.`)* | 1 | 5 |
-| `APP.resourcePanelFrozenAt` | `viewer/cpe_resource_panel.js:434` *(as `A.`)* | 1 | 3 |
-| `APP.resourcePanelHoldAt` | `viewer/cpe_resource_panel.js:378` *(as `A.`)* | 1 | 3 |
-| `APP.resourcePanelLastBox` | `viewer/cpe_resource_panel.js:1394` *(as `A.`)* | 2 | 7 |
-| `APP.resourcePanelLightDir` | `viewer/cpe_resource_panel.js:451` *(as `A.`)* | 2 | 4 |
-| `APP.restoreWallXray` | `viewer/walk.js:689` *(as `A.`)* | 1 | 3 |
+| `APP.resourcePanelCompositeOntoCanvas` | `viewer/cpe_resource_panel.js:1342` *(as `A.`)* | 1 | 5 |
+| `APP.resourcePanelFrozenAt` | `viewer/cpe_resource_panel.js:429` *(as `A.`)* | 1 | 3 |
+| `APP.resourcePanelHoldAt` | `viewer/cpe_resource_panel.js:373` *(as `A.`)* | 1 | 3 |
+| `APP.resourcePanelLastBox` | `viewer/cpe_resource_panel.js:1389` *(as `A.`)* | 2 | 7 |
+| `APP.resourcePanelLightDir` | `viewer/cpe_resource_panel.js:446` *(as `A.`)* | 2 | 4 |
+| `APP.restoreWallXray` | `viewer/walk.js:688` *(as `A.`)* | 1 | 3 |
 | `APP.roadPanelsBuild` | `viewer/cpe_road_panels.js:82` *(as `A.`)* | 1 | 4 |
 | `APP.roadPanelsCardOf` | `viewer/cpe_road_panels.js:287` *(as `A.`)* | 1 | 9 |
 | `APP.roadPanelsCompositeOntoCanvas` | `viewer/cpe_road_panels.js:257` *(as `A.`)* | 1 | 7 |
@@ -2142,11 +2124,11 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.storeyRevealVisualAt` | `viewer/cpe_storey_reveal.js:633` *(as `A.`)* | 1 | 7 |
 | `APP.storeyTakeoff` | `viewer/mission_processor.js:703` *(as `A.`)* | 1 | 2 |
 | `APP.streamBuilding` | `viewer/streaming.js:361` *(as `A.`)* | 1 | 52 |
-| `APP.streamIdx` | `viewer/city.js:791` *(as `A.`)* | 10 | 66 |
-| `APP.streamQueue` | `viewer/city.js:782` *(as `A.`)* | 12 | 94 |
+| `APP.streamIdx` | `viewer/city.js:790` *(as `A.`)* | 10 | 66 |
+| `APP.streamQueue` | `viewer/city.js:781` *(as `A.`)* | 12 | 94 |
 | `APP.streamTick` | `viewer/streaming.js:2917` *(as `A.`)* | 1 | 2 |
-| `APP.streamedCount` | `viewer/city.js:825` *(as `A.`)* | 5 | 56 |
-| `APP.streaming` | `viewer/city.js:792` *(as `A.`)* | 15 | 307 |
+| `APP.streamedCount` | `viewer/city.js:824` *(as `A.`)* | 5 | 56 |
+| `APP.streaming` | `viewer/city.js:791` *(as `A.`)* | 15 | 307 |
 | `APP.sun` | `viewer/scene.js:220` *(as `A.`)* | 1 | 351 |
 | `APP.sunClockBoxSize` | `viewer/cpe_sun_compass.js:740` *(as `A.`)* | 1 | 2 |
 | `APP.sunClockCompositeOntoCanvas` | `viewer/cpe_sun_compass.js:746` *(as `A.`)* | 1 | 5 |
@@ -2169,7 +2151,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.t` | — *phantom* | 0 | 1 |
 | `APP.tagLitNow` | `viewer/tag_lit.js:48` *(as `A.`)* | 1 | 3 |
 | `APP.tagLitTick` | `viewer/tag_lit.js:48` *(as `A.`)* | 1 | 4 |
-| `APP.tailPanelAt` | `viewer/cpe_resource_panel.js:881` *(as `A.`)* | 1 | 4 |
+| `APP.tailPanelAt` | `viewer/cpe_resource_panel.js:876` *(as `A.`)* | 1 | 4 |
 | `APP.takeSitePhoto` | `viewer/sitecam.js:467` *(as `A.`)* | 1 | 2 |
 | `APP.talkAskYesNo` | `viewer/find_talk.js:854` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP.talkClearYesNo` | `viewer/find_talk.js:855` *(as `A.`)* *(probable)* | 1 | 3 |
@@ -2183,7 +2165,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.toCell` | `viewer/navigate_grid.js:530` *(as `A.`)* | 1 | 3 |
 | `APP.toast` | — *phantom* | 0 | 2 |
 | `APP.toggleBackground` | `viewer/tools.js:1208` *(as `A.`)* | 1 | 2 |
-| `APP.toggleClashMode` | `viewer/measure.js:1977` *(as `A.`)* | 1 | 1 |
+| `APP.toggleClashMode` | `viewer/measure.js:1976` *(as `A.`)* | 1 | 1 |
 | `APP.toggleDisc` | `viewer/panels.js:1055` *(as `A.`)* | 1 | 2 |
 | `APP.toggleEarthworksPanel` | `viewer/earthworks_overlay.js:184` *(as `A.`)* | 2 | 4 |
 | `APP.toggleFlyAround` | `viewer/tour.js:8` *(as `A.`)* | 1 | 10 |
@@ -2193,7 +2175,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.toggleHoverName` | `viewer/hover_name.js:198` *(as `A.`)* | 1 | 14 |
 | `APP.toggleIssues` | `viewer/issues.js:268` *(as `A.`)* | 1 | 14 |
 | `APP.toggleMeasure` | `viewer/measure.js:1117` *(as `A.`)* | 1 | 8 |
-| `APP.toggleNightMode` | `viewer/tools.js:2132` *(as `A.`)* | 1 | 22 |
+| `APP.toggleNightMode` | `viewer/tools.js:2131` *(as `A.`)* | 1 | 22 |
 | `APP.toggleNlp` | `viewer/nlp.js:993` *(as `A.`)* | 1 | 9 |
 | `APP.togglePanel` | `viewer/panels.js:808` *(as `A.`)* | 1 | 2 |
 | `APP.togglePopulate` | `viewer/fx_props_staffage.js:1624` *(as `A.`)* | 1 | 18 |
@@ -2223,7 +2205,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.updateHUD` | `viewer/panels.js:1255` *(as `A.`)* | 1 | 7 |
 | `APP.updateHash` | `viewer/streaming.js:4823` *(as `A.`)* | 1 | 2 |
 | `APP.updateLighting` | `viewer/tools.js:1016` *(as `A.`)* | 1 | 2 |
-| `APP.updateMeasureLabels` | `viewer/measure.js:1679` *(as `A.`)* | 1 | 2 |
+| `APP.updateMeasureLabels` | `viewer/measure.js:1678` *(as `A.`)* | 1 | 2 |
 | `APP.updateSectionPlane` | `viewer/tools.js:595` *(as `A.`)* | 1 | 7 |
 | `APP.updateSky` | `viewer/scene.js:277` *(as `A.`)* | 1 | 24 |
 | `APP.verifyRequest` | `viewer/mission_processor.js:471` *(as `A.`)* | 1 | 5 |
