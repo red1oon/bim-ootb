@@ -4,6 +4,7 @@ Read the log after every run: an exit code is not evidence. PRIVACY: counts and 
 `~/.cache/rvt_bridge/runs/board/` (`NOTE.txt`, private).
 
 # ▶ RESUME HERE (2026-12-22 close)
+**▶ THE TRUE TWINS ARE IN (2026-12-22 night): read "STEP 4 — RESULT" first. All seven Jebel models scored against Revit's own export of the same saves: 12,649 of 14,286 right. The reference question below ("not proven to be the same save") is settled for the total and for groups 5, 8, 11, 14; open only for the 5 ids of group 15.**
 | step | state | verdict line |
 |---|---|---|
 | 1 the board | DONE | `§BOARD verdict=PASS parity=FAIL real_within=1830 of 2177 with a body on a side (of 2224 in both)` |
@@ -220,6 +221,57 @@ Private copy: `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; private run folder
   by class, never waved through. This is a measurement: the pin itself moves by its own witnesses (W-RVT-PIN-MOVE and the three others), not by this line.
 - **Added to the board's cells (said before the first twin run was read):** `unjudged` = Revit's file holds a Body for the element and the mesher here (IfcOpenShell) returns none. No reference, so it is neither
   right nor wrong by shape; it has its own column and its own group, and is left out of "with a body on a side".
+
+## STEP 4 — RESULT (2026-12-22 night): the true twins of all seven Jebel models — `§TWIN_SUM models=7 elements=14286 right=12649 (88.5%)`
+Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.frame.log`, `<model>.board.log`, `<model>.groups.log`, `A.same_save.log`, `A.twin_vs_copy.log`, `sum7.log`, `S_h.cmp.log`, `A_h.cmp.log`; scripts
+`dump.sh`, `frame.py`, `one.sh`, `score.sh`, `sum.py`, `missing.py`, `twin_vs_copy.py`, `same_save.py`, `read.sh`). Reader = the product reader, pin `c696cd4d` + patch 0004. Judge = Revit 2026.1's own IFC4 Reference View.
+| claim | measured | verdict |
+|---|---|---|
+| T0 the copy from the stick | 117 of 117 files have the SHA-256 written on Windows; the four `.rvt` taken from the stick's zip (Electrical, ELV, Mechanical, Signage) have the hashes of the Windows table | PASS |
+| T1 frame, all seven models | turn 0.000000 to 0.000122 degrees, shift 0.000 to 0.020 mm: **no frame at all**, the twins sit in the reader's own coordinates. Fitted on 8 to 3,895 real bodies per model | PASS |
+| T1 same save, header | `NumberOfSaves: 1671` in the Architecture twin = the `.rvt`'s own count (the later copy said 22) | PASS |
+| T1 same save, ids | **FAIL as worded**: the twin has the SAME 5 ids above our largest id that the later copy had. They are not an edit made after our save. Either Revit makes them when it upgrades 2025 to 2026 in memory, or the `.rvt` holds them and the reader's element table does not show them. Not settled: a Revit 2025 export (no upgrade; 2025 is installed on that machine) would say which | FAIL |
+| T2 RED controls, seven boards | self 0 mm, shifted 100 mm = off, filled hole = hidden, the fast distance = the kept judge's: every board | PASS |
+
+**One line per model** (elements = one per ElementId, in either file; right = a real body within 50 mm of Revit's, no hidden hole, the same class):
+| model | elements | right | not right | drawn as a box | only Revit has it: with a body / without | only we have it |
+|---|---|---|---|---|---|---|
+| Architecture | 2,299 | 1,908 | 391 | 103 | 21 / 34 | 14 |
+| Structure (twin = the export of the Revit 2026 re-save) | 4,043 | 3,904 | 139 | 36 | 0 / 4 | 14 |
+| Plumbing | 3,240 | 2,992 | 248 | 1 | 189 / 58 | 0 |
+| Electrical | 1,595 | 1,419 | 176 | 67 | 95 / 14 | 0 |
+| ELV | 242 | 95 | 147 | 14 | 112 / 21 | 0 |
+| Mechanical | 2,746 | 2,321 | 425 | 18 | 231 / 176 | 0 |
+| Signage | 121 | 10 | 111 | 111 | 0 / 0 | 0 |
+| **seven models** | **14,286** | **12,649** | **1,637** | **350** | **648 / 307** | **28** |
+
+**What the seven boards say, largest first** (`§TWIN_SUM_GROUP`, `§TWIN_MISSING`):
+1. **648 elements Revit exports WITH a body are not in ours at all. It is a list of categories, not a shape problem** (the reader exports the categories it knows): Duct Accessories 152, Pipe Insulations 110,
+   Security Devices 85, Pipe Accessories 79, Cable Trays 50, Flex Ducts 42, Communication Devices 37, Mechanical Control Devices 37, Cable Tray Fittings 25, Electrical Fixtures 20, then Architecture's 6 ceilings and 5
+   curtain wall parts. 307 more have no body in Revit's file either (lines only): not a shape to draw.
+2. **350 drawn as a box**: 238 refused without a Hermite surface (111 of them are the Signage model: 111 of its 121 elements), 115 with one (patch 0005 below), the rest small.
+3. Walls 103 and slabs 18 (holes, ends, cuts), the 97 glazed roofs (fix measured in STEP 3, not shipped), 22 with no saved shape.
+- When an element IS read and has a saved shape, it is right: Plumbing 2,992 of 2,993, Mechanical 2,321 of 2,339, Structure 3,913 of 4,020 real bodies within 50 mm.
+
+**T3 Architecture, the later copy against the true twin** (the same output of ours scored twice; `A.twin_vs_copy.log`): right 1,910 of 2,270 on the copy, **1,908 of 2,299 on the twin**. The copy was a fair judge of the total, and wrong in the detail:
+- Revit's corners to our triangles, median: 0.88 mm on the copy, **0.00 mm on the twin**. The 0.88 mm was the reference and its fitted frame, never the reader.
+- Old group 5 (right shape, another class, 17): **16 are right on the twin**. The class difference was the later copy. 1 stays.
+- Old group 8 (another size, 10): 7 right on the twin, 3 stay; 7 other elements newly read another size (roofs). Old group 11 (not in Revit's file, 7): 4 right, 3 stay. Old group 14 (5 spaces): 3 are in the twin with another outline, 2 not in it.
+- Old group 15 (5 curtain wall parts not in ours): still not in ours; see T1 ids.
+- Walls 61 -> 76: the twin writes 183 openings (the copy 133), so 18 more walls show a hole or cut we do not write, 3 fewer for other reasons.
+- 29 more elements in the twin than in the copy, all "only Revit has it".
+- Groups 2 (97 roofs), 3 (63 Hermite), 4 (42 other refused): unchanged, element for element. They were reader faults and stay so.
+
+**Patch 0005 (Hermite shapes, local branch `feat/rvt-hermite-shapes`) judged on the true twins** (`A_h.cmp.log`, `S_h.cmp.log`; this replaces the re-judge that stopped at 30 of 47):
+| model | bodies changed | cell | Revit's corners to our triangles, worst | our corners to Revit's, worst | worse | changed outside the group | right |
+|---|---|---|---|---|---|---|---|
+| Architecture | 47 (23 terminals, 20 furniture, 4 doors) | 47 box -> real, within | 1.49 mm | 1.59 mm | 0 | 0 | 1,908 -> 1,955 of 2,299 |
+| Structure | 36 beams | 28 box -> real, 8 hidden -> within | 0.15 mm | 1.84 mm | 0 | 0 | 3,904 -> 3,940 of 4,043 |
+
+`§BOARD_COMPARE verdict=PASS` on both. Triangles of the 47: ours 810,628, Revit's 3,254,203. The patch's FAIL stands where it was: 4 school shapes (no twin for the school).
+
+**T5 the 12 public Revit 2026 samples, read** (`§TWIN_SAMPLE_READ files=12 read=12 elements=39944 boxes=488 PASS`): the reader opens every one (2.8 to 28.7 s, peak 0.3 to 1.2 GB), all twelve Revit 2026 files, never seen here before.
+Boards of the samples and T6 (the next pin): below, as they finish.
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
