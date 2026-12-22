@@ -234,8 +234,8 @@
 <!-- Bonsai kernel host (classic global window.Bonsai) — author() spawns the worker lazily. -->
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
-<script src="cut_move.js?v=4ab16113" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=1bdedbeb" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="cut_move.js?v=ed0f5d8e" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
+<script src="bonsai_kernel.js?v=e6e7ae02" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -271,13 +271,13 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=2ca05c7b" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=41bcbda1" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=7f289538" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=862e1640" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=a7d2c94f" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
@@ -348,7 +348,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=61585c58" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=9e32513f" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=1ff6b592" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1168,7 +1168,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=affb48a8'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=8080cd7c'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1214,12 +1214,14 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=f3c88719'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=6feda89d'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z] }; },
-  useWallType: async (key) => { const W = await _wallTool(); if (!(W.active && W.tool === 'wall')) await _drawTool('wall', 'Wall')(); await W.usePaletteType(key); } });
+  // §P1 (SPEC_PALETTE_LIBRARY.md §6a): a drawn type opens its own tool: wall, slab (floor / ceiling), roof
+  useDrawnType: async (key, cls) => { const T = { IfcWallType: 'wall', IfcSlabType: 'slab', IfcCoveringType: 'slab', IfcRoofType: 'roof' }[cls], W = await _wallTool(); if (!(W.active && W.tool === T)) await _drawTool(T, T[0].toUpperCase() + T.slice(1))();
+    if (T === 'slab' && W._typeCls() !== cls) W.cycleKind(cls === 'IfcCoveringType' ? 'ceiling' : 'floor'); await W.usePaletteType(key); } });
 bPalette.onclick = async () => {
   let P; try { P = await window.Bonsai.paletteLib(); } catch (e) { setStat('Palette did not load: ' + e.message); return; }
   if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);
@@ -1601,20 +1603,22 @@ async function offsetWall(fid, raw, opt) {
 window.__offsetWall = offsetWall;
 // §3 TRIM / EXTEND TO CORNER (prompts/SPEC_LEVELS_JOINS.md §3 — Witness: W-EDIT-TOOLS): J with two straight drawn walls selected writes ONE GEOM_JOIN {a, b}:
 // the fold joins their ends nearest the crossing of their axes as an L (wall_geom.js deriveJoins: each is trimmed or extended to the corner). One Ctrl+Z.
-async function cornerJoin() {
+// §3c TRIM / EXTEND TO A T (— Witness: W-JOINS-CURVED E1–E6): Shift+J: the FIRST selected wall is the reference, the second is brought to its near face:
+// GEOM_JOIN {a: the trimmed wall, b: the reference, kind: 'T'}.
+async function cornerJoin(T) {
   const ids = Array.from(selectedIds), O = window.Bonsai.oplog;
   const refuse = (reason, why) => { console.log('§CORNER-REFUSE reason=' + reason + ' ids=' + ids.join(',') + ' — ' + why + ' (nothing committed)'); setStat('corner refused: ' + why); toast('⛔ ' + why, 'error'); return { ok: false, reason }; };
-  if (ids.length !== 2) return refuse('not-two-walls', 'select exactly two drawn walls (shift-click the second), then J');
+  if (ids.length !== 2) return refuse('not-two-walls', 'select exactly two drawn walls (shift-click the second), then J for a corner or Shift+J to bring the second to the first');
   const ops = O._geomOps(), rows = ids.map(f => ops.find(o => o.id === f));
   if (!rows.every(o => o && o.op_type === 'GEOM_WALL')) return refuse('not-two-walls', 'both must be drawn walls');
-  if (rows.some(o => !(o.parameters.axis && o.parameters.axis.line))) return refuse('arc-wall', 'an arc wall takes no corner');
   await window.Bonsai.wallGeom(); if (window.Bonsai._needLibs) await window.Bonsai._needLibs(ops);
-  const J = window.Bonsai.wallJoins(ops.concat([{ id: Number.MAX_SAFE_INTEGER, op_type: 'GEOM_JOIN', parameters: { a: ids[0], b: ids[1] } }]));
-  const pair = J && J.pairs.some(p => (p[0] === ids[0] && p[1] === ids[1]) || (p[0] === ids[1] && p[1] === ids[0]));
-  if (!pair) { const n = J && J.notes.filter(x => x.indexOf(ids[0]) >= 0 || x.indexOf(ids[1]) >= 0).pop(); return refuse(n && /parallel/.test(n) ? 'parallel' : 'corner-leaves-no-wall', n || 'the two walls do not make a corner'); }
-  const t0 = performance.now(), r = await O.commit({ op_type: 'GEOM_JOIN', parameters: { a: ids[0], b: ids[1] } });
-  console.log('§CORNER commit a=' + ids[0] + ' b=' + ids[1] + ' row=' + r.id + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + r.verify);
-  syncHistory(); audioCue('commit'); setStat('corner #' + ids[0] + ' / #' + ids[1] + ': trimmed / extended to meet (Ctrl+Z undoes it)');
+  const row = T ? { a: ids[1], b: ids[0], kind: 'T' } : { a: ids[0], b: ids[1] };
+  const J = window.Bonsai.wallJoins(ops.concat([{ id: Number.MAX_SAFE_INTEGER, op_type: 'GEOM_JOIN', parameters: row }]));
+  const pair = J && J.pairs.some(p => p[2] === (T ? 'T' : 'L') && ((p[0] === row.a && p[1] === row.b) || (!T && p[0] === row.b && p[1] === row.a)));
+  if (!pair) { const n = J && J.notes.filter(x => x.indexOf(ids[0]) >= 0 || x.indexOf(ids[1]) >= 0).pop(); return refuse(n && /parallel/.test(n) ? 'parallel' : n && /t-outside-host/i.test(n) ? 't-outside-host' : 'corner-leaves-no-wall', n || 'the two walls do not make a corner'); }
+  const t0 = performance.now(), r = await O.commit({ op_type: 'GEOM_JOIN', parameters: row });
+  console.log('§CORNER commit a=' + row.a + ' b=' + row.b + (T ? ' kind=T' : '') + ' row=' + r.id + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + r.verify);
+  syncHistory(); audioCue('commit'); setStat(T ? 'wall #' + row.a + ' trimmed / extended to wall #' + row.b + ' (Ctrl+Z undoes it)' : 'corner #' + ids[0] + ' / #' + ids[1] + ': trimmed / extended to meet (Ctrl+Z undoes it)');
   return { ok: true, row: r.id };
 }
 window.__cornerJoin = cornerJoin;
@@ -1654,7 +1658,9 @@ function _mirrorRider(fid, hostFid, L, ops, net) {
   const lcx = (x0 + x1) / 2, lcy = (y0 + y1) / 2, wc = [c0 * lcx - s0 * lcy, s0 * lcx + c0 * lcy];
   const hp = hm.geometry.attributes.position, hv = []; hm.updateMatrixWorld(true); for (let i = 0; i < hp.count; i++) { v.fromBufferAttribute(hp, i).applyMatrix4(hm.matrixWorld); hv.push([v.x, v.y]); }
   const H = window.WallGeom.planHull(hv); let best = null; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!best || l > best.l) best = { l, a, b }; }
-  const psi = Math.atan2(best.b[1] - best.a[1], best.b[0] - best.a[0]), th = Math.atan2(L[1][1] - L[0][1], L[1][0] - L[0][0]);
+  // §8b (SPEC_DAGEVU_SLIDE.md): a curved host's direction is its tangent at the part, not its longest edge
+  const hr = ops.find(x => x.id === hostFid), ha = hr && hr.op_type === 'GEOM_WALL' && hr.parameters.axis && hr.parameters.axis.arc, hJ = ha ? window.Bonsai.wallJoins(ops) : null, hC = hJ && hJ.place[hostFid] ? window.WallGeom.mapPt(hJ.place[hostFid], [ha.cx, ha.cy]) : null;
+  const psi = hC ? Math.atan2(wc[1] - hC[1], wc[0] - hC[0]) + Math.PI / 2 : Math.atan2(best.b[1] - best.a[1], best.b[0] - best.a[0]), th = Math.atan2(L[1][1] - L[0][1], L[1][0] - L[0][0]);
   const ux = Math.cos(th), uy = Math.sin(th), k = (wc[0] - L[0][0]) * ux + (wc[1] - L[0][1]) * uy, Rc = [2 * (L[0][0] + k * ux) - wc[0], 2 * (L[0][1] + k * uy) - wc[1]];
   let drot = ((2 * th - 2 * psi) * 180 / Math.PI + 180) % 360; if (drot > 180) drot -= 360; if (drot <= -180) drot += 360;
   return { fid, host: hostFid, dx: Rc[0] - wc[0], dy: Rc[1] - wc[1], drot: Math.abs(drot) < 1e-9 ? 0 : drot };
@@ -4357,7 +4363,7 @@ window.addEventListener('keydown', (e) => {
     if (selectedId != null || moving) { e.preventDefault(); bMove.onclick(); }
   }
   // §3 (SPEC_LEVELS_JOINS.md): J = Trim / Extend the two selected drawn walls to a corner
-  if ((e.key === 'j' || e.key === 'J') && !e.ctrlKey && !e.metaKey && !e.altKey && !sketching && !routing && !edgePicking && !gridMoving && !inserting && !moving && selectedIds.size) { e.preventDefault(); cornerJoin(); }
+  if ((e.key === 'j' || e.key === 'J') && !e.ctrlKey && !e.metaKey && !e.altKey && !sketching && !routing && !edgePicking && !gridMoving && !inserting && !moving && selectedIds.size) { e.preventDefault(); cornerJoin(e.shiftKey); }
   // §V8 (RESUME_MODELLER_POLISH3.md §V8 — Witness: W-E2E-RSARM): T arms the rotate ring ("turn"), S arms the
   // scale cubes — Move-gizmo sub-mode arming only; R stays Insert (decided 2026-07-03). Ctrl/Meta/Alt skipped
   // so Ctrl+S stays the browser's save and no chord ever arms by accident.

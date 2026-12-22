@@ -111,7 +111,7 @@ of the wall's solid). So `bonsai_kernel.js _rideExpand` — the one expansion bo
 | `no-name` / `name-taken` | a new level or a rename without a name, or with the name of another level of this model |
 | `value-out-of-range` | a height that is not a finite number |
 | `value-unchanged` | the level already has that height / name |
-| `level-from-model` | an edit of a level that came from the opened model: its opened elements are the source's and are not bound to it (⛔ Q1) |
+| `model-not-open` / `storey-ambiguous` | a height edit of an opened model's storey whose elements cannot be found (§1.9; until 2026-12-22 every such edit was refused `level-from-model`) |
 | `top-not-above-base` | a wall drawn "up to" a level at or below its base, or a level edit that would make a top-bound wall's height ≤ 0 (the whole edit refused, the wall named) |
 | `opening-above-top` | a level edit that would bring a top-bound wall's top below the top of a hole or door in it (the §3 rule, through the level) |
 | `level-bound` | a `GEOM_PARAM z=` (base.z) on an element that records a level, or `h=` on a top-bound wall: change the level (or its top binding) instead |
@@ -164,7 +164,7 @@ is never written, and nothing follows a level"*). Real Open, real toolbar, real 
 - Logs: `~/.cache/author_feas/levels/`.
 
 ### §1.8 Out of scope, said
-- Level edits on model storeys (refused, ⛔ Q1); levels in the Viewer; plan views per level (the Modeller has one 3D view); a level datum line
+- Level edits on model storeys: built later, §1.9; levels in the Viewer; plan views per level (the Modeller has one 3D view); a level datum line
   drawn in the scene; the grid's own plane (`bonsai_grid.js` z stays its own: the clicks land on the level plane, the grid lines are only snapped
   in plan); Revit's "Story" vs "non-story" levels; levels for inserts that are not in a drawn wall (they record none).
 
@@ -220,7 +220,51 @@ in their storey, none in the building, world z = screen ≤ 1.9e-7; a fresh page
 | W-LEVELS Duplex / Hospital (after each merge) | 35/0 · 6/0 | |
 `npx eslint viewer modeller`: 0 errors, 1 warning (= main). `gen_manifest.js --check`: PASS.
 
+### §1.9 OPENED-STOREY LEVEL MOVE (spec 2026-12-22, before the build; decided 2026-12-14, §5 Q1; MODELLER_MASTER sweep row 16)
+**Issue:** a level edit on a storey of the OPENED model is refused `level-from-model`, so the storeys a user really has cannot be moved.
+**Decision (Revit is the oracle: a level move carries what is hosted on it):** the edit TRANSLATES that storey's opened elements (rigid meshes), one
+row, one undo; stretching an opened element to a top level stays refused.
+- **Row:** `GEOM_LEVEL_SET {parent, path:'z', value, opened:[fid…]}`: the opened elements that move are resolved at commit and signed in the row (as
+  `GEOM_ROOM_MOVE` signs its members), so a replay needs no building file. A storey with no level row yet gets its `GEOM_LEVEL` row in the SAME gesture,
+  before the edit (the definition §1.2 already writes on first use): one edit row, one Ctrl+Z.
+- **Which elements:** the active inserts of the open model whose `elements_meta.storey` names the storey, through ONE reader, `LevelGeom.modelStoreys(db)`
+  (the rule the IFC writer had for itself: a name with two heights is ambiguous and never guessed). The Level list and the IFC writer read it too.
+  An element that records a level of its own (`level:`) moves by that level, never twice.
+- **A hosted element follows its HOST** (detail decided here): an opened door / window whose host does not move stays in its hole, though its own storey
+  moves; a rider of a moved host moves with it whatever its storey (the ride closure §1.3 already uses). Counted `heldByHost=`.
+- **Fold:** no new rule. `LevelGeom.timeline().moveAt` lists `opened` beside the bound elements, `touchOf` too; `_rideExpand` is untouched.
+- **Rename** (`name=`) of an opened storey: allowed (one row; nothing moves).
+- **Refusals:** `level-from-model` goes. New: `model-not-open` (the storey belongs to a model this page does not have open: its elements cannot be found) and
+  `storey-ambiguous` (the model gives that name two heights). Before writing, a top-bound DRAWN wall is still checked as in §1.4.
+- **History:** the node is labelled by the edit, not by the level row written with it.
+**Out of scope, said:** walls of the storey below are not stretched to the new height (the gap is real and stays visible); an element pasted into an
+opened storey without a level is not bound to it; `viewer/edit_delta.js` reads `GEOM_MOVE` rows only, so a level move (like a
+room move) is not in its report; `rvt_delta.js` lists it as not applied (`v1_kind_not_mapped`).
+**Witness W-OPENED-LEVEL** (`modeller/tests/witness_opened_level.js`, node: the real page modules, occt worker and three.js through
+`modeller/tests/node_page.js`; Duplex, Level 2, 3.1 → 3.6; N from the database): each claim with its line `§OPENED-LEVEL <claim> …`
+- **O1 ONE GESTURE** the edit writes 1 `GEOM_LEVEL_SET` (+ the storey's `GEOM_LEVEL`) in one gid. `§LEVEL commit … opened=N heldByHost=h`.
+- **O2 MOVED** every drawn element of the storey, and every rider of one, moved by +0.500 m in z and 0 in plan, its size unchanged (translated, never
+  stretched); every other element moved 0. Holes: the opened wall's cut solid moved with its hole (same volume).
+- **O3 UNDO / REDO** one undo returns every box to the start, exactly; one redo moves them again.
+- **O4 REOPEN** saved, reloaded from the saved bytes: same boxes; the chain verifies.
+- **O5 SECOND EDIT** the now-written level edited back to 3.1 = one row, all boxes back (≤ 1e-5 m).
+- **O6 DRAWN + OPENED** a wall drawn on the storey moves with it, once.
+- **O7 INCREMENTAL = FULL** the scene after the incremental fold equals a full replay.
+- **O8 REFUSALS** z=abc, the same z, and a storey whose model is not open: named, 0 rows; `h=` on an opened wall stays refused.
+- **O9 IFC** the exported file has the storey at the new elevation, and its elements' placements moved with it (read back by web-ifc).
+- **O10 COST** heap / vertices: no geometry is added (`verts` equal before and after). Hospital's largest storey: the edit's ms, logged, not asserted.
+**RED control:** the same witness with `MODELLER_SRC=<main's modeller>` must say FAIL (`level-from-model`, 0 rows).
+
 ---
+
+### §1.9 RESULT 2026-12-22 — BUILT
+- W-OPENED-LEVEL (node) `pass=12 fail=0 inconclusive=0 verdict=PASS`; RED control on main `fb5a95bf5`: `FAIL O1 … reason=level-from-model rows=` `verdict=FAIL`.
+- Duplex Level 2, 3.1 → 3.6: 69 elements name the storey, 67 move, 2 openings stay with their Level 1 host; 129 others move 0; 10 cut walls keep their 24
+  holes; the IFC file matches the screen 197/197 (worst 3.9e-7 m). Commit 212 ms (first edit) / 174 ms. Hospital Level 3: 1,035 elements, 1,990 ms (the first
+  edit is a full replay: `relations-changed`), 0 vertices added, row 5.2 kB.
+- Found and fixed in the same lines: a level RENAME threw (`checkSet` answered null for "fine", its caller read `.reason` of it), so `name=` never worked;
+  a storey with a level row lost the model's own GlobalId in the exported file. One storey reader now (`LevelGeom.modelStoreys`): the IFC writer's and the
+  tool's own copies are deleted.
 
 ## §2 WALL JOINS — size M · order 2 (spec refined before the build, after §1 merges)
 **Issue (measured, SPEC_DESIGNER_PARITY §1 RESULT J0):** two walls of different gestures overlapping at a corner make Save RED
@@ -254,7 +298,7 @@ blocks (`RED clash`); a moved wall opens its corner (stored `join.dir` points at
 - **Byte-for-byte when nothing changed:** a wall whose derived caps equal its stored chain join (≤1e-9) is sent as before (no `_jc`, no key change),
   so every existing drawn chain folds, exports and caches exactly as on main.
 - **Which walls:** straight drawn walls whose transforms are pure translations (their moves, derived rides, level edits — read off the same
-  `_rideExpand` the fold applies). A rotated / grid-moved / room-moved wall keeps its stored join (said); arc walls join nothing (as §1).
+  `_rideExpand` the fold applies). A rotated / grid-moved / room-moved wall keeps its stored join (said); arc walls join nothing (as §1). *(Turned and arc walls join since §2c.)*
 - **Readers, one derivation:** the fold (`_kernelOps`: the wall goes with `_jc`, keyed `:p…j<digest>` like §PARAM), the IFC writer (Body = the
   joined footprint; the Axis stays the row's), the copy-into-wall planner (usable length), the Save gate (`_gateRel`: two JOINED walls meet by
   construction — expected contact, like a door in its wall; walls that merely overlap stay judged).
@@ -316,6 +360,58 @@ other way round, and a room move opens a separate-gesture corner"*), Duplex open
 - **P4** a one-gesture rectangle mirrored (Shift+M) → Pick walls (floor) → its ring = the mirrored inner rectangle (area equal, box ≤1e-6).
   INCONCLUSIVE where the page has no mirror.
 - **P5** incremental = cold full replay after P1.
+
+### §2c JOINS OF TURNED AND ARC WALLS, THREE-WAY CORNERS (spec 2026-12-22, before the build; MODELLER_MASTER sweep row 12)
+**Issue:** `deriveJoins` serves straight walls that were only moved: a wall turned with Rotate keeps its old cap, an arc wall joins nothing, and at a corner
+of three walls the third keeps a butt end inside the other two. Each leaves a gap or an overlap (Save RED).
+**Rule — the same owner, the same topology ("as drawn", op order; L before T; the nearest), three widenings:**
+1. **Turned walls.** A wall's place now carries its `GEOM_ROTATE` rows. The fold turns a solid about the centre of its plan box, so the pivot is computed
+   the same way (`wall_geom.js planBox` of the row's own footprint, its STORED ends) and sent with the row (`P._pv`): a derived cap that lengthens the wall
+   never shifts its pivot. A wall under no derived join is folded byte for byte as before. A grid SCALE still takes a wall out.
+2. **Arc walls.** The axis is the circle; the crossing X is the one nearest the ends. **L:** the cap is the straight line through the two crossings of the
+   walls' faces (outer with outer, inner with inner): both walls end on ONE line, so nothing overlaps and nothing is open. For two straight walls the
+   shipped bisector cap stays (byte for byte). **T:** the end is cut on the host's near face; on an arc host that face is a circle, so the end is that arc.
+   Tangent continuation (|sin| < 1e-3 at X) takes no join, as for collinear straight walls: butt ends already share a plane.
+3. **Three (or more) walls at one corner.** An end that finds an L already made at that place joins the CORNER. Its walls are sorted by their direction
+   around the corner point X; neighbouring walls meet at Q = the crossing of their facing faces; each wall ends on the two lines Q–X–Q'. The wedges
+   tile the corner whatever the thicknesses. Two walls keep the shipped mitre.
+- **Broken** as before (butt, named in `notes=`): a face crossing farther than 4 x the thicker wall from X (`too-sharp`), a cap that leaves no wall,
+  heights apart. **Moves, undo, delete, reopen:** nothing stored; every fold derives again.
+- **Export:** the wall's profile is written from the same boundary (`footprint().segs`) for straight and arc walls alike; the arc's own hand-made
+  six-point list is deleted.
+**Out of scope, said:** Pick walls over an arc or a three-way corner (refused as before).
+**Witness W-JOINS-CURVED** (`modeller/tests/witness_joins_curved.js`, node, `node_page.js`; exact B-rep volumes from the worker's fold,
+`Bonsai.queryFeatures`): "no overlap" = Σ volumes − union ≤ 1e-6 rel; "no gap" = the corner's points (sampled on a 5 mm grid inside the corner region the
+two faces bound, analytic) all inside a wall. Lines `§JOINS-CURVED <claim> …`
+- **D1** line + arc L · **D2** arc + arc L · **D3** a line's end on an arc host, inside and outside (T) · **D4** an arc's end on a straight host (T)
+- **D5** a wall turned 30° whose end lies at another's end: L closes; the wall's own position is where main puts it (box equal ≤ 1e-6)
+- **D6** three walls at one corner at 0 / 90 / 180°, 0 / 120 / 240°, 0 / 90 / 225°; unequal thickness; four walls
+- **D7** move one wall: the corner follows; undo: every box as before; reopen: same volumes; delete one of three: the other two are a plain L again
+- **D8** export read back by web-ifc: each wall's volume = the B-rep's (≤ 1e-3 rel, the reader's arc facets) · **D9** a plain straight log (moved L, moved T,
+  closed rectangle) gives main's caps exactly (compared with `WALL_GEOM_BASE`, main's file).
+**RED:** the same witness on main's modules: D1 to D6 FAIL.
+
+### §2c RESULT 2026-12-22 — BUILT
+- W-JOINS-CURVED (node) `pass=29 fail=0 inconclusive=0 verdict=PASS`; RED on main `fb5a95bf5`: `pass=5 fail=22 inconclusive=1 verdict=FAIL` (three walls 0 / 90 / 180: overlap 8.3e-3 of the volume; a T on an
+  arc host: 9.5e-3; the moved corner: 742 open points).
+- Overlap ≤ 1e-15 of the volume on every corner; 0 open and 0 surplus points of about 6,000 to 9,000 judged each; the T on an arc host equals its formula to 1e-6 m³.
+- D9: 2,000 random straight logs (moves, mirrors): 1,655 with no corner of three give main's caps and pairs (≤ 1e-9); 345 hold a corner of three (new).
+- The screen draws an arc wall in coarse facets (the tessellator's default), so the arc arms judge the boundary the solid is built from; the solid itself is exact. Not changed here.
+- Not run: the browser witnesses W-WALL-JOINS, W-PICK-JOINED, W-EDIT-TOOLS, W-MIRROR, W-SPLIT.
+
+### §3c TRIM / EXTEND TO A T (spec 2026-12-22, before the build; sweep row 13)
+**Issue:** J makes an L only: a wall that stops short of another, or runs past it, cannot be brought to that wall's face.
+**Rule:** Shift+J with two drawn walls selected: the FIRST selected is the reference, the second is trimmed or extended to its near face (Revit's Trim /
+Extend Single Element: pick the boundary, then the element). ONE `GEOM_JOIN {a, b, kind: 'T'}` row: a = the trimmed wall, b = the reference; one Ctrl+Z.
+A row without `kind` is an L, as before. `deriveJoins` takes the end of a nearest the reference's axis as a T from that row on (replacing what that end had).
+Which side is kept: the side of a's longer part, as the wall stood at that row. Arc and turned walls take it too (§2c); J on an arc wall now makes its L.
+**Refusals** (`§CORNER-REFUSE`, nothing committed): `not-two-walls`, `parallel` (the axes never meet), `t-outside-host` (the crossing is off the reference
+wall), `corner-leaves-no-wall`.
+**Witness:** W-JOINS-CURVED arms **E1** extend (gap 0.7 m → the end on the face, union = Σ, length by formula) · **E2** trim (0.5 m past → cut back) · **E3**
+the reference moved: the trimmed wall follows · **E4** undo / redo / reopen · **E5** refusals, 0 rows · **E6** an arc reference. RED on main: no `kind`, an L.
+
+**RESULT 2026-12-22 — BUILT:** E1 to E7 PASS in the same run (E1: 0.7 m short → end at y = 0.150000, the face; E3: the reference moved −0.4 m → −0.250000). The key press itself
+(Shift+J) is page wiring: `cornerJoin` was run from the page's own source, the key was not pressed in a browser.
 
 ## §3 EDIT TOOLS ON DRAWN ELEMENTS — size S–M · order 3 (step 0 first)
 - **Step 0 (measure, log the table):** for GEOM_WALL / GEOM_SLAB / GEOM_ROOF, each of move, rotate, mirror, offset (copy at a distance),
@@ -482,6 +578,6 @@ W-DELETE-HOST, W-RELOAD-FOLD, W-E2E-INSERT-OPENING, W-CLIPBOARD, W-BOOT-WEIGHT) 
 `npx eslint viewer modeller` clean; `gen_manifest.js --check` exit 0.
 
 ## §5 Owner questions (⛔ — only what code and conventions cannot answer)
-1. ⛔ **Should a level edit on an OPENED model's storey move that storey's own opened elements?** They are meshes: they can translate but
+1. ✅ ANSWERED 2026-12-14 (yes, translate; never stretch), built §1.9: **Should a level edit on an OPENED model's storey move that storey's own opened elements?** They are meshes: they can translate but
    cannot stretch to a top level, so a Revit-like result is only partly possible. Until answered, an edit of a model storey is refused
    `level-from-model` (typed levels edit fully).

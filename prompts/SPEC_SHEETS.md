@@ -1060,6 +1060,28 @@ W-SHEET-GRADE all arms, W-E2E-SHEET, W-E2E-SHEET-REGEN, W-E2E-DXF-EXPORT, W-L5-R
 - Kept: W-L5-ROUNDTRIP all PASS; W-ROUNDTRIP-CLOSED `judged=18 fails=2` = main (Duplex all PASS; Clinic walls 989/1012, doors 243/250); browser
   W-E2E-SHEET 5/0, W-E2E-SHEET-REGEN 5/0, W-E2E-DXF-EXPORT 14/0.
 
+### §11.2b SPEC — the 4-view sheet on A1 (2026-12-22, before the build; MODELLER_MASTER sweep row 18)
+**Issue:** both plans at 1:50 + FRONT + SECTION at 1:100 need A0: on A1 the first fit finds no spot for the SECTION.
+**The named default ("place a view that does not fit beside the plans BELOW them", YELLOW, the user can move it), measured first:** the first fit already
+tries the spots below every placed view, so the default is in place wherever there is room (arm N2 proves it on the same model). On THIS sheet there is no
+room below: A1's drawing space is 574 mm high, the plans' boxes are 541.3 and 479.8 mm, the SECTION's is 125.1 mm (479.8 + 125.1 > 574, whatever the
+order). So the default alone cannot give the A1 sheet; what is 18.3 mm short is the row of boxes, and 20 mm of that row is spare air:
+two neighbours are GAP 10 + PAD 5 + PAD 5 = 20 mm apart (drawing to drawing), and ISO 5457 / 128 state no distance between views.
+**Rule (decided here, one line):** when the first fit finds no spot at GAP 10, the same first fit runs once more on the same paper with GAP 0: the boxes
+may touch, the drawings stay 2 x PAD = 10 mm apart. Scales are the user's and are never changed. Still `by=auto` (YELLOW), still first beside, then below.
+The log says it: `§SHEET_GAP gap=0 (drawings 10 mm apart) …`. Auto paper = the smallest that fits either way. Touching boxes are not overlapping ones
+(tolerance 1e-6 mm: a kept row is read back from its numbers).
+**Witness (W-SHEET-GRADE, new arms; Duplex):** `N2 FOUR-VIEWS-A1`: the sheet with paper A1 AND with paper Auto is A1, 4 views at their scales, no overlap,
+all inside, none on the title block, the smallest distance between two drawings >= 10 mm, and the same rows given back as kept (user) rows are accepted
+unchanged · `N2b BELOW`: three plans 1:100 + SECTION 1:50 on A1: no room beside, the SECTION lies below a plan, gap 10. `§N1_SIZE` (which stated why A0)
+goes. **RED:** main says `§SHEET_FIT none paper=A1`. Out of scope: rotating a view, changing a scale to fit.
+
+### §11.2b RESULT 2026-12-22 — BUILT
+- `sheet_compose.js` autoFit = the first fit at GAP 10, else the same fit at GAP 0 on that paper. Duplex, plans 1:50 + FRONT + SECTION 1:100: auto paper
+  **A0 → A1**; the SECTION goes below the FRONT, right of the plans; nearest two drawings 10.00 mm (FRONT / SECTION); kept rows accepted unchanged.
+- W-SHEET-GRADE `judged=27 fails=0 inconclusive=0 PASS` (was 25/25); RED on main: `§FAIL N2 FOUR-VIEWS-A1 … paper=A1 ok=false auto=A0`.
+- N2b: the named default (below the plans) holds where there is room: 3 plans 1:100 + SECTION 1:50 on A1, 236 mm beside, 490 mm needed, placed below.
+
 ### §11.3 SPEC — ISO 5457 centring marks (§4.3) and the grid reference system (§4.4)
 **Source read (2026-12-14):** IS 10711:2001 ("identical with ISO 5457:1999"), law.resource.org `is.10711.2001.pdf`, pages 8-9 OCR'd locally
 (tesseract) and Figures 4 / 5 looked at for the geometry. Quoted:

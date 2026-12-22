@@ -43,7 +43,7 @@
     if (opType === 'GEOM_TYPE_OVERRIDE') return 'Edit type #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §TYPE
     if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
     if (opType === 'GEOM_LEVEL') return 'New level ' + (p.name || '') + ' (z ' + p.z + ')';   // §LEVEL (a model storey's row comes with its first element: that labels the node)
-    if (opType === 'GEOM_JOIN') return 'Corner #' + p.a + ' / #' + p.b;   // §3 Trim/Extend to corner
+    if (opType === 'GEOM_JOIN') return (p.kind === 'T' ? 'Trim / extend #' + p.a + ' to #' : 'Corner #' + p.a + ' / #') + p.b;   // §3 Trim/Extend to corner
     if (opType === 'GEOM_MIRROR') return 'Mirror ' + (p.members || []).length + ' element' + ((p.members || []).length === 1 ? '' : 's') + ((p.riders || []).length ? ' + ' + p.riders.length + ' hosted' : '');   // §3b.1 Mirror
     if (opType === 'GEOM_LEVEL_SET') return 'Level #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §LEVEL
     if (opType === 'GEOM_TYPE') return 'New type ' + (p.name || '');   // §TYPE (written after its first walls: alone only if ever committed by itself)
@@ -318,7 +318,7 @@
       try {
         // one node for the WHOLE gesture — label off its first op, gid carries the group for restore's
         // undo()/redo() (which already treats a gesture-grp gid as one atomic LIFO step, §P8).
-        var first = (opsArray && opsArray[0]) || {};
+        var first = (opsArray || []).find(function (o) { return o.op_type !== 'GEOM_LEVEL'; }) || (opsArray && opsArray[0]) || {};   // a storey's level row never labels the edit it came with (SPEC_LEVELS_JOINS.md §1.9)
         var meta = _gestureMeta; _gestureMeta = null;      // §THREADS step 2: a scoped revert tags its own node
         _push(first.op_type || 'GEOM_MOVE', first.params, { gid: r && r.gid, opId: r && r.id, ids: (r && r.ids) || null,
           opsum: _summarize(opsArray, r && r.ids), scoped: meta && meta.scoped, revertOf: meta && meta.revertOf, label: meta && meta.label });

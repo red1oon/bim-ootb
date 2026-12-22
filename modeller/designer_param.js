@@ -145,6 +145,7 @@
   // §FAMILY: the world box of an opening tied to a flexed filling (slide.fillingFid) — null when nothing changes or the yaw is oblique
   function familyVoid(P, ops) {
     var s = P.slide; if (!s || s.fillingFid == null || !P.void || !P.void.c1 || !P.void.c2) return null;
+    if (P.void.yaw != null) return null;   // §8b: refused at the edit (family-oblique)
     var fam = familyOf(s.fillingFid, ops); if (!fam) return null;
     var door = rowOf(s.fillingFid, ops); if (!door) return null;
     var yaw = yawOf(door, ops), q = Math.round(yaw / 90); if (Math.abs(yaw - q * 90) > 1e-6) return null;
@@ -277,6 +278,10 @@
       var P = par(o);
       if (P.void && P.void.through === 'host' && shaped(I, P.parent)) {
         var host = rowOf(P.parent, ops); if (!host || host.op_type !== 'GEOM_WALL') return o;
+        if (P.void.band) {   // §8b (SPEC_DAGEVU_SLIDE.md): a curved wall: the turned box re-cut through the band as it is now
+          var hp = effectiveOf(host, ops).params, rr = window.WallGeom.radii(+hp.axis.arc.r, +hp.thickness, hp.justify), bv = window.CutMove.bandVoid(P.void, rr.ri, rr.ro);
+          return bv ? Object.assign({}, o, { parameters: Object.assign({}, P, { void: bv }) }) : o;
+        }
         var k = thinAxis(host, ops, o.id);
         if (k == null) { console.warn(TAG + '-THROUGH cut=' + o.id + ' host=' + P.parent + ' oblique at the cut: its box is kept (no thin axis)'); return o; }
         return Object.assign({}, o, { parameters: Object.assign({}, P, { void: Object.assign({}, P.void, { k: k }) }) });
@@ -435,6 +440,15 @@
         if (worst) return refuse('filling-outside-host', 'filling #' + worst.f + ' would stick ' + worst.p.toFixed(3) + ' m out of the wall (was ' + worst.was.toFixed(3) + ' m): the wall is too thin for it');
       }
     }
+    if (thick && WG && next.axis && next.axis.arc && cuts.length) {   // §8b: the same two rules on a curved wall: the holes still go through, no filling sticks out further
+      var r0 = WG.radii(+e.params.axis.arc.r, +e.params.thickness, e.params.justify), r1 = WG.radii(+next.axis.arc.r, +next.thickness, next.justify), J = B.wallJoins ? B.wallJoins(ops) : null, pl = J && J.place[fid], bad2 = null;
+      if (cuts.some(function (c) { var b = par(c).void.band; return b && !(r1.ri > b.x); })) return refuse('thickness-fixed-cut', '#' + fid + ' would have an inner radius smaller than half of an opening in it');
+      if (pl) { var cc = WG.mapPt(pl, [e.params.axis.arc.cx, e.params.axis.arc.cy]);
+        fills.forEach(function (f) { var m = B.meshFor(+f) || B.meshFor(f), bx = aabb(m); if (!bx) return; var u = [(bx[0] + bx[3]) / 2 - cc[0], (bx[1] + bx[4]) / 2 - cc[1]], l = Math.hypot(u[0], u[1]) || 1, pa = m.geometry.attributes.position, lo = Infinity, h4 = -Infinity;
+          for (var i = 0; i < pa.count; i++) { var q = ((pa.getX(i) - cc[0]) * u[0] + (pa.getY(i) - cc[1]) * u[1]) / l; if (q < lo) lo = q; if (q > h4) h4 = q; }
+          var pr = function (r) { return Math.max(0, r.ri - lo) + Math.max(0, h4 - r.ro); }; if (pr(r1) > pr(r0) + 1e-6 && (!bad2 || pr(r1) > bad2.p)) bad2 = { f: f, p: pr(r1), was: pr(r0) }; }); }
+      if (bad2) return refuse('filling-outside-host', 'filling #' + bad2.f + ' would stick ' + bad2.p.toFixed(3) + ' m out of the wall (was ' + bad2.was.toFixed(3) + ' m): the wall is too thin for it');
+    }
     return { ok: true, cur: cur, next: next, eff: e, path: path, value: value, cuts: cuts.length, fillings: fills.size };
   }
 
@@ -545,6 +559,7 @@
     var P = par(o); if (P.placement && (P.placement.rotX || P.placement.rotY)) return refuse('family-oblique', '#' + fid + ' is tilted: its opening is a world box and cannot follow');
     var yaw = yawOf(o, ops), q = Math.round(yaw / 90); if (Math.abs(yaw - q * 90) > 1e-6) return refuse('family-oblique', '#' + fid + ' turns ' + fmt(yaw) + '°: its opening is a world box and follows only at multiples of 90°');
     var cuts = ops.filter(function (c) { if (c.op_type !== 'GEOM_CUT') return false; var C = par(c); return C.slide && String(C.slide.fillingFid) === String(fid); });
+    if (cuts.some(function (c) { return par(c).void && par(c).void.yaw != null; })) return refuse('family-oblique', '#' + fid + ' stands in a curved wall: its turned opening does not follow a size edit');
     var host = null; try { host = B.relations && B.relations.hostOf ? B.relations.hostOf(fid) : null; } catch (e) { host = null; }
     if (!cuts.length && host != null) return refuse('family-opening-baked', '#' + fid + ' fills #' + host + ' through an opening baked into that host (no opening row): the hole would stay behind');
     var resized = cuts.filter(function (c) { return ops.some(function (r) { return r.op_type === 'GEOM_CUT_RESIZE' && String(par(r).cutId) === String(c.id); }); });

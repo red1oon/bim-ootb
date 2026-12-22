@@ -20,7 +20,7 @@
 <!-- §MANIFEST:BEGIN viewer hints (written by scripts/gen_manifest.js from viewer/modules.json; comments are yours) -->
 <link rel="preload" as="script" href="sky_occlusion.js?v=b355147f" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="light_zones.js?v=82a122d6" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="still_fault.js?v=0b869cb7" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="still_fault.js?v=b4ff7ecc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="contact_floor.js?v=8222bfb2" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="sourced_light.js?v=45566d9e" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="shadow_cascade.js?v=65f5248f" media="(min-device-width: 1024px)">
@@ -43,14 +43,14 @@
 <link rel="preload" as="script" href="maxq_start.js?v=dcc42a3a" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cinema_maxq.js?v=fc2f4525" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="glass_fresnel.js?v=a4effd9c" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="sky_portal.js?v=cd992ad4" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="sky_portal.js?v=d3d4ee98" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_room_title.js?v=da778eec" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_day_counter.js?v=bd3831b4" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_path_overview.js?v=9543115e" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="cpe_resource_panel.js?v=1dcf8a89" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="cpe_resource_panel.js?v=61cb524d" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_storey_reveal.js?v=bf540a26" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpe_freeze_perf.js?v=5ffc431e" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="road_standards.js?v=7b1fd10c" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="road_standards.js?v=e178d0fc" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="speed_zones.js?v=67fb22fe" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="chainage_grid.js?v=518c6936" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="road_report.js?v=ab858e81" media="(min-device-width: 1024px)">
@@ -135,7 +135,7 @@
 <link rel="preload" as="script" href="schedule_inject.js?v=dc14d395" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_sync.js?v=cdc8090c" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_author_ui.js?v=fd0e2d74" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="gi_still.js?v=f693e7a0" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="gi_still.js?v=433ea97e" media="(min-device-width: 1024px)">
 <!-- §MANIFEST:END viewer hints -->
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -996,13 +996,13 @@ html.bim-embedded, html.bim-embedded body { background: #0b0b0b; }
 //        <link rel=preload media=…> per file (the hints block, generated; WO-33), so the browser's preload scanner sees them at once, as it did when the tags were static; no code writes a hint.
 // A flagged file's callers stay guarded (typeof X === 'function'), never stubbed. §DESK_GATE is printed once, after the last run: phone= runs= files= written=.
 var _DESK = [
-  ['sky_occlusion.js?v=b355147f', 'light_zones.js?v=82a122d6', 'still_fault.js?v=0b869cb7'],
+  ['sky_occlusion.js?v=b355147f', 'light_zones.js?v=82a122d6', 'still_fault.js?v=b4ff7ecc'],
   ['contact_floor.js?v=8222bfb2', 'sourced_light.js?v=45566d9e', 'shadow_cascade.js?v=65f5248f'],
   ['fx_props_staffage.js?v=f02a5476', 'fx_sun_shadow.js?v=18d2d6c6', 'fx_photo_staging.js?v=6c30e366', 'fx_still_refine.js?v=b2685ed1', 'fx_cpe_reveal_bands.js?v=bd100a73', 'fx_cinema_path_plan.js?v=c472dfdf', 'fx_cinema_orbit.js?v=5612fd42'],
   ['effects_gi_poc.js?v=29a31b60', 'lib/mp4_mux.js?v=99c4a47b', 'cpe_walk.js?v=e6cd8841', 'cpe_xr.js?v=62e16ae6', 'maxq_buildup_ghost.js?v=4e675b96', 'maxq_infra.js?v=33c617ce', 'maxq_hud_layers.js?v=8ad7b7bb', 'maxq_capture_stitch.js?v=e72b3032', 'build_fresh.js?v=3e61e0f8', 'maxq_start.js?v=dcc42a3a', 'cinema_maxq.js?v=fc2f4525'],
-  ['glass_fresnel.js?v=a4effd9c', 'sky_portal.js?v=cd992ad4'],
-  ['cpe_room_title.js?v=da778eec', 'cpe_day_counter.js?v=bd3831b4', 'cpe_path_overview.js?v=9543115e', 'cpe_resource_panel.js?v=1dcf8a89', 'cpe_storey_reveal.js?v=bf540a26', 'cpe_freeze_perf.js?v=5ffc431e'],
-  ['road_standards.js?v=7b1fd10c', 'speed_zones.js?v=67fb22fe', 'chainage_grid.js?v=518c6936', 'road_report.js?v=ab858e81', 'earthworks_overlay.js?v=03f17c9a', 'road_check.js?v=def15134', 'earthworks_volume.js?v=93cf6db6', 'cpe_road_panels.js?v=40a17e1f', 'lp_chain.js?v=7e356fe4', 'lp_geom_pick.js?v=baacaec7', 'lp_build.js?v=f86606af', 'lp_backdrop_diag.js?v=9a3c45e4', 'lp_apply_restore.js?v=65b1e513', 'lp_hud.js?v=f405b7bc', 'cpe_load_path.js?v=efdcee18'],
+  ['glass_fresnel.js?v=a4effd9c', 'sky_portal.js?v=d3d4ee98'],
+  ['cpe_room_title.js?v=da778eec', 'cpe_day_counter.js?v=bd3831b4', 'cpe_path_overview.js?v=9543115e', 'cpe_resource_panel.js?v=61cb524d', 'cpe_storey_reveal.js?v=bf540a26', 'cpe_freeze_perf.js?v=5ffc431e'],
+  ['road_standards.js?v=e178d0fc', 'speed_zones.js?v=67fb22fe', 'chainage_grid.js?v=518c6936', 'road_report.js?v=ab858e81', 'earthworks_overlay.js?v=03f17c9a', 'road_check.js?v=def15134', 'earthworks_volume.js?v=93cf6db6', 'cpe_road_panels.js?v=40a17e1f', 'lp_chain.js?v=7e356fe4', 'lp_geom_pick.js?v=baacaec7', 'lp_build.js?v=f86606af', 'lp_backdrop_diag.js?v=9a3c45e4', 'lp_apply_restore.js?v=65b1e513', 'lp_hud.js?v=f405b7bc', 'cpe_load_path.js?v=efdcee18'],
   ['civil_sections.js?v=aefa6f39', 'wing_2d.js?v=4d68f15f', 'cpe_ledger_ticker.js?v=460ecc18'],
   ['cpe_flythru_dims.js?v=44f0ff9d'],
   ['../common/flythru_maths.js?v=c4ae8e9f', 'cpe_flythru_cues.js?v=1eaa4486', 'cpe_flythru_datum.js?v=977b6253'],
@@ -1027,7 +1027,7 @@ var _DESK = [
   ['schedule_read_4d.js?v=3a7e603b'],
   ['info_4d_panel.js?v=ce5e49f4'],
   ['schedule_inject.js?v=dc14d395', 'schedule_sync.js?v=cdc8090c', 'schedule_author_ui.js?v=fd0e2d74'],
-  ['gi_still.js?v=f693e7a0']
+  ['gi_still.js?v=433ea97e']
 ];
 var _deskWritten = 0;
 function _deskPhone() { var c = window._caps; return !!(c && c.phone); }
@@ -1075,7 +1075,7 @@ function _desk(i) {
 <script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
 <script src="panels.js?v=895e17e9" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
-<script src="tools.js?v=ec3d73c6" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
+<script src="tools.js?v=f36f243f" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
 <script src="picking.js?v=a9762725" onerror="console.warn('§LOAD_FAIL picking.js')"></script>
 <script src="hover_name.js?v=9e09462a" onerror="console.warn('§LOAD_FAIL hover_name.js — hover-name disabled')"></script>
 <script>_desk(5)</script>
@@ -1115,18 +1115,18 @@ function _desk(i) {
      never at parse time, so load order relative to those tags doesn't matter; placed here for
      readability, right after the evaluators/panel it rides on. -->
 <script src="../common/drag.js?v=20a68351" onerror="console.warn('§LOAD_FAIL drag.js')"></script>
-<script src="measure.js?v=3ab6a62b" onerror="console.warn('§LOAD_FAIL measure.js')"></script>
+<script src="measure.js?v=31e6bdbf" onerror="console.warn('§LOAD_FAIL measure.js')"></script>
 <script src="sitecam.js?v=b79da4cd" onerror="console.warn('§LOAD_FAIL sitecam.js')"></script>
 <script src="share.js?v=49f59838" onerror="console.warn('§LOAD_FAIL share.js')"></script>
 <script src="issues.js?v=a3b61ecb" onerror="console.warn('§LOAD_FAIL issues.js')"></script>
 <script>_desk(14)</script>
 <!-- IFC export (prompts/VIEWER_IFC_EXPORT_BY_DISCIPLINE.md (b)): the Modeller's proven writer + reader (modeller/lod, UMD, no DOM) and the adapter that feeds them the open building -->
 <script>_desk(15)</script>
-<script src="walk.js?v=dc1e76f1" onerror="console.warn('§LOAD_FAIL walk.js')"></script>
+<script src="walk.js?v=18cc4320" onerror="console.warn('§LOAD_FAIL walk.js')"></script>
 <!-- SPATIAL_PICKING_SPEC §S-2..§S-5 — the warehouse pick walk (wh_route.js + wh_walk.js) is the lazy row `warehouse` of main.js (prompts/NLP_GUIDED_CATEGORIES.md "SHARD"):
      loaded on the pill's tap, a pick mission or the Menu's yes; boot keeps only its data gate (viewer/panels.js §WH_GATE). -->
 <!-- navigate.js lazy-loaded on demand by main.js A.loadNavigate() -->
-<script src="city.js?v=7754dab3"></script>
+<script src="city.js?v=a4e82013"></script>
 <script src="rates.js?v=97d0c79f"></script>
 <!-- BIM→Project Order (TASK C): BigDecimal must precede proj_fold (it reads global.BigDecimal at load) -->
 <script src="../erp/bigdecimal.js?v=5a328efd"></script>
@@ -1151,7 +1151,7 @@ function _desk(i) {
 <script>/* bim-compiler prompts/RATES_SOURCE_OF_TRUTH.md §6: the Viewer prices from the rate pack from the start (one load per page; the Time Machine awaits it) */ if (typeof initRateTemplate === 'function') initRateTemplate();</script>
 <script src="decoder.js?v=761d1d34"></script>
 <script src="mesh_volume.js?v=e60f9378"></script>
-<script src="nlp.js?v=ef8aa8fa"></script>
+<script src="nlp.js?v=4a061c06"></script>
 <script src="semantic_enrichment.js?v=cb1def31"></script>
 <script src="scene_to_db.js?v=4740a7ce"></script>
 <script src="vertex_weld.js?v=148f8e32"></script>

@@ -133,7 +133,6 @@
       var loader = (typeof window.loadJsonWithOverrides === 'function') ? window.loadJsonWithOverrides('std_values.json?v=b7233355', 'json_std_values') : fetch('std_values.json?v=b7233355').then(function (r) { return r.json(); });
       return loader.then(function (std) {
         var res = checkSigns(objQuery, std, { log: console.log });
-        A._roadStdResult = res; A._roadStdStd = std;
         var old = document.getElementById(PANEL); if (old) old.remove();
         var body = document.createElement('div'); body.style.cssText = 'font-size:12px;color:#ccc;max-height:60vh;overflow-y:auto';
         var bt = res.vacuous ? { html: '<div style="color:#888;padding:6px 0">Nothing to judge (' + esc(res.reason) + ').</div>', tree: {} } : buildTree(res, std);
