@@ -289,6 +289,9 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
   an element Revit's twin has; none invented, none lost.
 - **Architecture reads FAIL on the plain head, and the cause is ours to keep, not upstream's fault:** all 28 worse elements are walls where our pin writes a door hole with patch 0004 and the plain head writes it
   its own way (28 of 28 have an opening on both sides). The head was built without 0004 on purpose (a control). So the pin move must carry 0004, and W-RVT-DOOR-HOLES decides it, as at the last move.
+- **The move itself is BUILT (2026-12-23, local branch `fix/rvt-pin-10a3c6ae`, `RVT_LANE.md` §RVT-PIN-10A3C6AE on that branch), and the product reader it makes (pin `10a3c6ae` + patch 0004) was scored on the seven
+  twins (`moved.out`, `sum7_moved.log`): right 12,649 -> **13,125 of 14,286 (91.9 %)**, Architecture 1,908 -> 1,911 with 0 elements worse (the 28 walls hold with 0004), the six others as the plain head. From here "ours" on
+  the boards = that reader's outputs (`<model>_m.json`).**
 - **Still missing after the move, 153 with a body:** Security Devices 85, Mechanical Control Devices 37, Electrical Fixtures 20, then Architecture's 6 ceilings and 5 curtain wall parts. These three device
   categories are the next thing to report upstream, each with its count against Revit's own export (the way upstream itself admits a category: a census scored against Revit's Tag set).
 - **Boxes do not move with the pin** (350 -> 369: the 18 newly read ELV devices and 1 insulation come in as boxes). By the reader's own refusal text on the seven models: a NURBS spline profile 138 (Signage 81,
