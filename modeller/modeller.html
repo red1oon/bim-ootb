@@ -1491,7 +1491,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=b41649b6'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=abdb1f9b'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge

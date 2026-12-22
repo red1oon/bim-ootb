@@ -39,34 +39,7 @@ def claim(name, ok):
     return 'PASS' if ok else 'FAIL'
 
 
-def sample(v, f, n, seed):
-    a = 0.5 * np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1); r = np.random.default_rng(seed); k = r.choice(len(f), size=n, p=a / a.sum()); s, t = np.sqrt(r.random(n)), r.random(n)
-    return (1 - s)[:, None] * v[f[k, 0]] + (s * (1 - t))[:, None] * v[f[k, 1]] + (s * t)[:, None] * v[f[k, 2]]
-
-
-def dist(P, v, f):
-    """Distance of each point to the nearest triangle: the plane foot where it falls inside, else the nearest of the three sides."""
-    A, B, C = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; n = np.cross(B - A, C - A); L = np.linalg.norm(n, axis=1); k = L > 1e-14; A, B, C, n = A[k], B[k], C[k], n[k] / L[k][:, None]
-    out = np.empty(len(P)); step = max(1, int(1e6 // max(1, len(A))))
-
-    def side(p, a, b):
-        d = b - a; t = np.clip(((p - a) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-300), 0, 1); return np.linalg.norm(p - (a + t[..., None] * d), axis=-1)
-    for s in range(0, len(P), step):
-        p = P[s:s + step][:, None, :]; h = ((p - A) * n).sum(-1); q = p - h[..., None] * n; ins = np.ones(h.shape, bool)
-        for a, b in ((A, B), (B, C), (C, A)): ins &= (np.cross(b - a, q - a) * n).sum(-1) >= 0
-        out[s:s + step] = np.where(ins, np.abs(h), np.minimum(np.minimum(side(p, A, B), side(p, B, C)), side(p, C, A))).min(1)
-    return out
-
-
-def gap(ref, m):
-    """Furthest corner or fixed point of either body from the other's surface; the reference's points are the same for every body judged against it."""
-    o = ref[0].mean(0); a, b = ref[0] - o, m[0] - o; u = lambda v: np.unique(np.round(v, 5), axis=0)
-    return float(max(dist(np.vstack([u(a), sample(a, ref[1], 400, 1)]), b, m[1]).max(), dist(np.vstack([u(b), sample(b, m[1], 400, 2)]), a, ref[1]).max()))
-
-
-def volume(m):
-    if m is None: return 0.0
-    v = m[0] - m[0].mean(0); f = m[1]; return abs(float(np.einsum('ij,ij->i', v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum())) / 6
+sample, dist, gap, volume = PM.sample, PM.dist, PM.gap, PM.volume        # one implementation: witness_rvt_pin_move.py
 
 
 def holes(f):

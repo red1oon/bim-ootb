@@ -22,20 +22,17 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 
 | Library | Language | Licence | Pinned at | What we use it for |
 |---|---|---|---|---|
-| **rvt-rs** (Griffin Long) | Rust | Apache-2.0 | `ac16c88a95ad` (v0.29.0 + 15 commits) | READ: in the browser tab (compiled to WebAssembly, `viewer/lib/rvt-0.29.0/`) and in the local instrument |
+| **rvt-rs** (Griffin Long) | Rust | Apache-2.0 | `c696cd4d0b31` (v0.29.0 + 37 commits) | READ: in the browser tab (compiled to WebAssembly, `viewer/lib/rvt-0.29.0/`) and in the local instrument |
 | **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
-(rvt-rs carries three small patches of ours: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
+(rvt-rs carries one small patch of ours: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
 
-## Patched reader: the changes we carry on rvt-rs (2026-12-21)
+## Patched reader: the change we carry on rvt-rs (2026-12-22)
 
-We pin rvt-rs and do not fork it, but our builds of it carry three small patches, applied in order (**drop each when upstream fixes it**). An earlier one, `rvt-rs-0001-gflipcontrol.patch` (`GFlipControl`, a door / window's one-way flip grip, skipped like `GBiFlipControl`), was DROPPED 2026-12-22: upstream merged the same line (DrunkOnJava/rvt-rs #2373 → #2379, commit `ac16c88a`, our measurements credited), and the pin moved to that commit (§RVT-PIN-AC16C88).
-Without them the reader refuses an element's whole saved mesh and the element stays a box.
+We pin rvt-rs and do not fork it, but our builds of it carry one small patch (**dropped when upstream fixes it**). Three earlier ones are upstream now and no longer carried: `rvt-rs-0002-saved-mesh-graph-values.patch` (the field values read from one saved-graphics graph, 1,000,000 → 8,000,000) and `rvt-rs-0003-unscaled-instance-gtext.patch` (a flagged `GInstance` whose matrix is a pure rotation is drawn on 2023+ files; `GText` skipped) were DROPPED 2026-12-22: upstream merged both under our name (DrunkOnJava/rvt-rs #2410, commit `c696cd4d`), and the pin moved to that commit (§RVT-PIN-C696CD4). Upstream keeps 1,000,000 for a 32-bit build, which is the browser tab's; no file the tab can hold needed more (W-RVT-PIN-MOVE PM6). Before them, `rvt-rs-0001-gflipcontrol.patch` (`GFlipControl`, a door / window's one-way flip grip, skipped like `GBiFlipControl`), was DROPPED 2026-12-22: upstream merged the same line (DrunkOnJava/rvt-rs #2373 → #2379, commit `ac16c88a`, our measurements credited), and the pin moved to that commit (§RVT-PIN-AC16C88).
 | patch | what | measured | spec + witness |
 |---|---|---|---|
-| `rvt-rs-0002-saved-mesh-graph-values.patch` | the field values read from one saved-graphics graph: default 1,000,000 → 8,000,000 (a ceiling, not an allocation) | same file: budget refusals 5 → 0, both newly drawn within 5 cm of Revit's own IFC | §RVT-BLOCKS-1, W-RVT-BLOCKS |
-| `rvt-rs-0003-unscaled-instance-gtext.patch` | a flagged `GInstance` whose matrix is a pure rotation is drawn on 2023+ files (the pin already does this for older files); `GText` (annotation text, no surface in the file's own class dictionary) skipped | school file: 169 newly drawn, 169 / 169 within 5 cm of the Autodesk .nwc | §RVT-BLOCKS-1, W-RVT-BLOCKS |
 | `rvt-rs-0004-door-hole-symbol-outline.patch` | a door's hole is the outline its symbol cuts, also where the door's box (its leaf drawn open) reaches over 0.5 ft past it; without it the wall is cut as wide as the box | architecture file, against Revit's own IFC: 42 of 52 door holes were cut too wide, 0 now; worst edge, median of 41: 816.5 → 0.85 mm; no wall further from Revit | `prompts/RVT_DOOR_HOLES.md` §RVT-DOOR-HOLES, W-RVT-DOOR-HOLES |
 
 Every build that compiles rvt-rs goes through the patched tree, which one script makes from the pin:
