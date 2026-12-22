@@ -1168,7 +1168,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=bf4e4fa5'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=8080cd7c'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1214,12 +1214,14 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=f3c88719'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=6feda89d'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z] }; },
-  useWallType: async (key) => { const W = await _wallTool(); if (!(W.active && W.tool === 'wall')) await _drawTool('wall', 'Wall')(); await W.usePaletteType(key); } });
+  // §P1 (SPEC_PALETTE_LIBRARY.md §6a): a drawn type opens its own tool: wall, slab (floor / ceiling), roof
+  useDrawnType: async (key, cls) => { const T = { IfcWallType: 'wall', IfcSlabType: 'slab', IfcCoveringType: 'slab', IfcRoofType: 'roof' }[cls], W = await _wallTool(); if (!(W.active && W.tool === T)) await _drawTool(T, T[0].toUpperCase() + T.slice(1))();
+    if (T === 'slab' && W._typeCls() !== cls) W.cycleKind(cls === 'IfcCoveringType' ? 'ceiling' : 'floor'); await W.usePaletteType(key); } });
 bPalette.onclick = async () => {
   let P; try { P = await window.Bonsai.paletteLib(); } catch (e) { setStat('Palette did not load: ' + e.message); return; }
   if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);

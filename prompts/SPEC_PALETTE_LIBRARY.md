@@ -170,7 +170,7 @@ one-type export; SQL Σ layers; vertex count); a deliberately broken fixture ent
 
 | step | kind | already extracted (§0.5) | the tool that takes it | size [E] | witness |
 |---|---|---|---|---|---|
-| P1 | slab / roof / covering types into the Slab and Roof tools | slab 29+, covering 50+, roof (Duplex) | Slab / Roof (today: typed thickness) | S–M | W-CLASSED-OPS + a palette arm |
+| P1 ✅ §6a | slab / roof / covering types into the Slab and Roof tools | slab 29+, covering 50+, roof (Duplex) | Slab / Roof | S–M | W-SLAB-TYPE |
 | P2 | windows placed from the palette (same path as doors; witness it) | window 17 (Hospital), 4 (Garage) | palette placing | S | W-PALETTE window arm |
 | P3 | product doors / windows (frame-box opening, YELLOW) | — (from §3 files) | palette placing | M | W-PALETTE-IMPORT |
 | P4 | furniture and fixtures placed on a surface | furniture 71 (Clinic), 25 (Duplex), 12 (Hospital) | Item Drag surface rules (wall / floor / ceiling) | M | new W-PALETTE-FURNITURE |
@@ -178,6 +178,28 @@ one-type export; SQL Σ layers; vertex count); a deliberately broken fixture ent
 | P6 | MEP types feeding the walkers (the user's own terminals, fittings and sizes; rules stay per building class, Walker Doctrine) | sanitary 13, appliance 1, pipe segment 1 (resident ARC); a user's MEP file via §3 | disc_walker seats the palette mesh where it refuses today ("no real mesh") | M–L | W-DISC-WALK arm |
 | P7 | curtain walls, railings, stairs (parametric) | curtain wall 7 (Hospital), railing 4 | a new parametric tool each | L | new |
 Plates / members / proxies (thousands of rows) are NOT palette kinds: they are parts of assemblies; listed, not placeable.
+
+### §6a P1 — SLAB, COVERING AND ROOF TYPES INTO THEIR TOOLS (spec 2026-12-22, before the build; MODELLER_MASTER sweep row 24)
+**Measured on main `f904b89cd`:** the Palette lists slab, covering and roof types; a click on one says "drawing a slab type with a type is not built yet"
+(`designer_palette.js` list handler). The Slab / Roof tools read a typed thickness only and never write `typeRef`. The model half exists: `designer_param.js`
+`INHERIT` gives a `GEOM_SLAB` / `GEOM_ROOF` row its type's thickness and layers, "Edit type" and the IFC writer take them.
+**Rule — the Wall tool's own type list serves all three tools, one mechanism:**
+- The type list (`#dim-wall-type`) shows for Slab (not Room) and Roof with the types of the class being drawn: floor, flat roof → `IfcSlabType`; ceiling → `IfcCoveringType`;
+  roof → `IfcRoofType`: this model's types, the palette's unused ones, "+ new type…". With a type chosen the thickness field hides.
+- The row is written with `typeRef` and no thickness; a palette or new type is written in the same gesture, after its element (one Ctrl+Z). Pitch, overhang and heights stay
+  typed: they are the instance's.
+- A click on a slab / covering / roof entry in the Palette opens the Slab tool (Floor / Ceiling) or the Roof tool with that type.
+**Witness W-SLAB-TYPE** (`modeller/tests/witness_slab_type.js`, node, `node_page.js`; the tool's fields stood in by plain objects, its own functions run; types from
+the open Clinic / Duplex / HHS model's layer sets through `DesignerPalette.drawnEntries`): **S1** a floor by a palette slab type: 2 rows, 1 gid, `typeRef`, no
+thickness on the row; solid thickness = Σ layers from the database · **S2** a second floor of it writes no second type · **S3** a ceiling takes a covering type, a floor is not
+offered one · **S4** a roof by a new roof type: volume = area × t / cos(pitch) · **S5** Edit type moves both floors, one row; undo; reopen · **S6** refusals: a palette type
+without layers and no typed thickness `no-thickness`, 0 rows; a room is offered no type · **S7** IFC: one IfcSlabType with its layer set, related to both floors. **RED:** main writes no `typeRef`.
+
+### §6a RESULT 2026-12-22 — BUILT
+- W-SLAB-TYPE (node, Duplex) `pass=8 fail=0 inconclusive=0 verdict=PASS`; RED on main: `FAIL S1 … ok=false reason=no-thickness rows=` `verdict=FAIL`.
+- Floor by "Floor:127mm Slab on Grade": 20 m² x 0.127 = 2.540000 m³, a second floor writes no second type; Edit type moves both (4.5400 / 1.3620), undo and reopen restore them; ceiling by a covering type
+  2.500 to 2.557 m; a roof by a typed type = area x t / cos(pitch); the IFC file holds one IfcSlabType with its layer set and both floors.
+- Not run in a browser: the fields' show / hide and the click on a Palette entry (page wiring), and the browser witnesses W-PALETTE, W-CLASSED-OPS, W-TYPE-EDIT.
 
 ## §7 Order (proposed; owner orders)
 
