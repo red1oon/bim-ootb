@@ -3,6 +3,10 @@ Scope: why the extruded bodies (slabs, standard walls) the .rvt reader writes si
 Curved (Hermite) shapes are another lane: not here. Counts and millimetres only in this file; ids, names and paths are in
 `~/.cache/rvt_bridge/runs/extruded/NOTE.txt`. Read the log after every run: an exit code is not evidence.
 
+**⚠ METHOD WARNING (measured 2026-12-22): the structure .rvt and Revit's structure IFC are DIFFERENT SAVES.** 56 of 131 slabs and walls carry another type name (architecture: 0 of
+431), and footings read from Revit's own mesh stand 1.1 m off. A gap on that pair is not a reader fault by itself. Judge parity on the architecture pair; on the structure
+file compare a body only with the .rvt's own saved mesh.
+
 Fixed for every step below:
 - Reader output judged = kept output of the current pin (`runs/pinmove_ac16c88/arch/new.ifc`). The reader is NOT run on the architecture file.
 - Reference = Revit's own IFC of the same model. Join = Revit ElementId (the IFC Tag); all products of one id are one body.
@@ -130,3 +134,23 @@ Of the 88 walls, 63 have a matching mesh volume and no opening (what the fix sho
 ## Not measured
 - Either fix on the architecture file (reader runs barred there); both together on a file with doors. NEXT = one capped run of the debug reader on it, then `dump.py` + `judge.py`.
 - Body cost: fix 2 replaces 12-triangle prisms with saved meshes (structure: +125,272 triangles for 42 walls, IFC 33.8 → 38.3 MB).
+
+
+# ROUND 2 (2026-12-22): both fixes on the architecture file, then the walls and slabs left
+
+## R2-A — SPEC: fixes 1 and 2 measured by a real reader run
+**Issue it proves or disproves:** "fix 1 and fix 2 bring the off walls within 50 mm on the architecture file and make no wall worse".
+- One capped run of the debug reader under the shared lock; the E0 judge, same ids, same points. Limits as before; "worse" = largest gap grows by more than 1 mm.
+- `§R2_HOLES`: of the 42 refused door outlines, how many are now cut at the outline's width, and their edges against Revit's holes (this says whether the reader placed them).
+- `§R2_WALLS`: before / after counts; walls worse; walls newly off; bodies changed in any other class. PASS = off count falls, 0 worse, 0 newly off, no other class changed
+  except the doors' holes. Nothing changed = INCONCLUSIVE.
+
+## R2-A — RESULT (one run: 131 s, 8.6 GB; logs `arch_fix/new.log`, `a1.log`, `r2_a1.log`, `r2_holes.log`)
+| claim | before | after | verdict |
+|---|---|---|---|
+| the 42 refused door outlines are cut at the outline | 0 | **42 of 42**; edges within 1.1 mm of Revit on the 41 with a twin; no other hole changed | PASS (fix 1) |
+| standard walls off (298) | 78 + 2 without a body | **10** | better |
+| other walls off (33) | 30 | **8** | better |
+| slabs off (102) | 5 | 5 | not addressed |
+| other classes changed (2,245 bodies compared) | | none: 85 walls, 42 holes | PASS |
+| no wall worse | | **3 worse, all 3 newly off** (146 mm, 96 mm, and one wall that is all door) | **FAIL** |
