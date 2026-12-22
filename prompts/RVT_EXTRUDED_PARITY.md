@@ -3,6 +3,9 @@ Scope: why the extruded bodies (slabs, standard walls) the .rvt reader writes si
 Curved (Hermite) shapes are another lane: not here. Counts and millimetres only in this file; ids, names and paths are in
 `~/.cache/rvt_bridge/runs/extruded/NOTE.txt`. Read the log after every run: an exit code is not evidence.
 
+**STATE 2026-12-22, end of round 2 (architecture, debug reader, fixes 1 + 3 + 4 measured by a reader run): slabs off 5 → 1 of 102, standard walls 78 + 2 without a body → 2 of 298,
+other walls 30 → 1 of 33. The 4 left are named under R2-D; none is a prism or placement fault. Product code unchanged, nothing pushed.**
+
 **⚠ METHOD WARNING (measured 2026-12-22): the structure .rvt and Revit's structure IFC are DIFFERENT SAVES.** 56 of 131 slabs and walls carry another type name (architecture: 0 of
 431), and footings read from Revit's own mesh stand 1.1 m off. A gap on that pair is not a reader fault by itself. Judge parity on the architecture pair; on the structure
 file compare a body only with the .rvt's own saved mesh.
@@ -170,7 +173,7 @@ Of the 88 walls, 63 have a matching mesh volume and no opening (what the fix sho
   largest gap to Revit with the opening cut ≤ 50 mm in both. RED: a prism wall with its opening not subtracted must read off.
 - `§R2C_REFUSED`: walls and slabs still off whose mesh was not usable, with the reader's own reason.
 
-## R2-B — RESULT: the walls that got worse are right in our file (logs `slots.log`, `who.log`, `r2_arch3.log`)
+## R2-B — RESULT: the walls that got worse are right in our file (logs `slot_inside.log`, `who.log`, `r2_arch3.log`)
 | claim | measured | verdict |
 |---|---|---|
 | structure, 41 changed walls: plan and top within 5 mm of Revit | prism 10, **mesh 35** | PASS |
@@ -197,3 +200,54 @@ out on 2 of 331 walls is not known.
 | walls within 50 mm in IfcOpenShell and in web-ifc | 14 of 14 in both, largest 1.1 mm | PASS |
 | RED: the pin's prisms of those 14 with the opening not cut | 14 of 14 off | PASS |
 | the 15th, a slab | 138 mm in both, also with its openings not cut: its own cause, below | not the second cut |
+
+## R2-D — SPEC: the 8 left (3 walls whose mesh is refused, 1 slab in two pieces, and the 4 named)
+**Issue it proves or disproves:** "the 3 walls keep their prism because one ring of a flat face stays open by a gap far smaller than anything visible, and the two-piece slab
+because its id is on two of our elements".
+- `§RING_OPEN` (debug print): for each refused wall, the gaps of the ring, in the plane's own units. Claim: one gap per wall, under the limit the reader already uses for a
+  coordinated join (`COORDINATED_LIMIT` 3.75e-4 ft = 0.114 mm) and over the one it joins freely (`RING_TOUCHING` 1e-5 ft = 0.003 mm).
+- Fix 4: on a PLANE with straight edges only, each longer than the limit, join gaps under `COORDINATED_LIMIT`. Curved faces untouched (another lane).
+- Fix 5: a slab id on N of our pieces whose mesh falls into N separate parts: each part goes to the nearest piece. Any other number = left as is.
+- `§R2D`: the E0 / R2 judge against the pin and against fix 1 + 3: off falls, none worse than fix 1 + 3; every other body that changes is listed by class, and each that Revit's
+  IFC also has is judged too (a mesh that was refused now drawn must not be further from Revit than its box was).
+
+## R2-D — RESULT (one run; logs `arch5/new.log`, `r2_arch5.log`, `ring_gaps.log`, `twice5.log`, `test_lib_all.log`, `last.log`)
+**Smoking gun 4: a flat face's outline open by a tenth of a millimetre costs the whole wall.** `src/research/native_saved_mesh.rs:1925` refuses the ring, the element is marked
+partial, and the wall keeps its prism.
+| claim | measured | verdict |
+|---|---|---|
+| the 3 refused walls have ONE open gap each | 0.007, 0.041 and 0.111 mm; the reader joins freely under 0.003 mm, and under 0.114 mm only where a second face confirms it | PASS |
+| upstream's switches for this (three, none of them for Hermite shapes) help | 0 of 3 walls; the refusal table is unchanged | no |
+| fix 4 (flat face, straight edges, each longer than 0.114 mm): the 3 walls are drawn | 3 of 3, all within 50 mm | PASS |
+
+**The two-piece slab:** its id is on two of our elements and the reader skips a shared id (`src/ifc/saved_meshes.rs`, "A Tag carried by several entities"). Its mesh has two parts;
+fix 5 gives each piece its own. Within 50 mm.
+
+| architecture, off by more than 50 mm | pin | fixes 1 + 2 | 1 + 3 | **1 + 3 + 4 (5 is inside `fix_3.patch`)** |
+|---|---|---|---|---|
+| standard walls (298) | 78 + 2 without a body | 10 | 3 | **2** |
+| other walls (33) | 30 | 8 | 3 | **1** |
+| slabs (102) | 5 | 5 | 2 | **1** |
+
+Against fixes 1 + 3: 5 bodies moved, 0 worse. Against the pin: 111 now within 50 mm, 2 worse (the two of R2-B). Changed classes: 102 walls, 14 slabs, 42 door holes, no other of 2,245
+bodies. web-ifc gives the same 4 off as IfcOpenShell. The reader's 345 unit tests pass. By the letter of the R2-A rule ("0 worse") the verdict stays **FAIL**, on those two walls only.
+
+### The 4 left
+| body | gap | cause | on our side? |
+|---|---|---|---|
+| 2 standard walls | 146, 96 mm | Revit's IFC leaves the wall uncut where neighbours butt in, so both fill one place; the .rvt's mesh is cut (R2-B) | no |
+| 1 slab | 138 mm | one shaft opening of eight stands 8 m elsewhere in Revit's IFC. The .rvt's own shaft record and its slab mesh agree with each other, a control shaft agrees in both files | no: the two files disagree |
+| 1 other wall (a family placed as a wall) | 84 mm | Revit's IFC has a notch 158 mm high where a ceiling meets it (0.013 m³); the .rvt's mesh and the instance's record hold no such cut | not found where the cut is stored |
+
+### Structure file (another save, so its own mesh is the reference)
+| claim | measured | verdict |
+|---|---|---|
+| walls and slabs drawn that differ from their own mesh volume, of those that have one | walls 0 of 55; slabs 6 of 18, all 6 within 50 mm of Revit | walls PASS, slabs not explained |
+| against Revit's IFC | standard walls off 52 → 38, other walls 17 → 16, slabs 34 → 26; 6 worse: the 5 of R2-B and 1 slab whose mesh has a cut Revit's IFC lacks | INCONCLUSIVE (reference) |
+| other classes | 1 beam now drawn from its mesh: 450 → 250 mm from Revit | better |
+| walls and slabs whose mesh is still refused | 10 (9 open rings, 1 edge that disagrees) | not looked into |
+
+## Before any of this goes into the product
+- The patches carry debug prints (`eprintln!`, `RVT_DBG_*`) to be taken out.
+- Fix 4 widens a join upstream chose not to widen; it needs their reading, or stays ours.
+- Not measured: a file with doors and walls other than this one; whether door holes keep their quantities; the page itself.
