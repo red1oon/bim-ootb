@@ -521,10 +521,10 @@ function setupHelpers(A) {
       '&tgt=' + tgt.x.toFixed(2) + ',' + tgt.y.toFixed(2) + ',' + tgt.z.toFixed(2);
     if (opts.guid) deepLink += '&guid=' + opts.guid;
 
-    A.db.run('INSERT INTO issue_snags (guid, ifc_x, ifc_y, ifc_z, cam_x, cam_y, cam_z, tgt_x, tgt_y, tgt_z, label, deep_link, clash_pair) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [opts.guid || null, opts.ifc_x || 0, opts.ifc_y || 0, opts.ifc_z || 0,
-       cam.x, cam.y, cam.z, tgt.x, tgt.y, tgt.z,
-       opts.label || '', deepLink, opts.clashPair || null]);
+    DictSave.insert(A.db, 'issue_snags', {
+      guid: opts.guid || null, ifc_x: opts.ifc_x || 0, ifc_y: opts.ifc_y || 0, ifc_z: opts.ifc_z || 0,
+      cam_x: cam.x, cam_y: cam.y, cam_z: cam.z, tgt_x: tgt.x, tgt_y: tgt.y, tgt_z: tgt.z,
+      label: opts.label || '', deep_link: deepLink, clash_pair: opts.clashPair || null });
 
     A._renderSnagStamps();
     A.showQRShare(deepLink, opts.label);

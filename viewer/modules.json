@@ -901,7 +901,7 @@
    {"kind":"tag","as":"cpe_escape_route.js","onerror":"console.warn('§LOAD_FAIL cpe_escape_route.js — escape route reveal disabled')"},
    {"kind":"tag","as":"../common/storey_raster.js","onerror":"console.warn('§LOAD_FAIL storey_raster.js — flythru areas disabled')"},
    {"kind":"tag","as":"../common/room_outline.js","onerror":"console.warn('§LOAD_FAIL room_outline.js — rooms keep their box only')"},
-   {"kind":"tag","as":"../common/dict_save.js","onerror":"console.warn('§LOAD_FAIL dict_save.js — saved views are not stored')"},
+   {"kind":"tag","as":"../common/dict_save.js","onerror":"console.warn('§LOAD_FAIL dict_save.js — saves through it are not stored')"},
    {"kind":"tag","as":"sun_path.js","onerror":"console.warn('§LOAD_FAIL sun_path.js — sun position + angle of attack disabled')"},
    {"kind":"tag","as":"tour.js","onerror":"console.warn('§LOAD_FAIL tour.js')"},
    {"kind":"tag","as":"clash_report.js","onerror":"console.warn('§LOAD_FAIL clash_report.js')"},

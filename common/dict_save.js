@@ -13,6 +13,10 @@
  *     DictSave.replace(db, 'saved_sections', { id: i, name: n })           INSERT OR REPLACE
  *     DictSave.remove(db, 'saved_sections', { id: i })                     DELETE … WHERE id=?   (every key, joined by AND)
  *     DictSave.clear(db, 'saved_sections')                                 DELETE every row (its own verb: an empty where never empties a table)
+ *     DictSave.update(db, 'saved_sections', { name: n }, { id: i })        UPDATE … SET name=? WHERE id=?   (JASAD G2b; both need a column)
+ *     DictSave.insertIgnore(db, 'saved_sections', { id: i, name: n })      INSERT OR IGNORE
+ *     DictSave.prepare(db, 'insert', 'saved_sections', ['name'])           the database's own prepared statement of a verb, for a loop:
+ *                                                                          the caller runs it with values in column order, and frees it
  * Names are plain identifiers, written unquoted (a quoted unknown name can turn into a string in SQLite); values are always bound.
  * Pure + dual-mode: no DOM, no state, no fetch. Browser: window.DictSave; worker: self.DictSave; node: module.exports.
  */
@@ -20,34 +24,41 @@
   'use strict';
   var ROOT = (typeof window !== 'undefined') ? window : (typeof self !== 'undefined' ? self : {});
   var NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-  var VERBS = ['insert', 'replace', 'remove', 'clear'];
+  var VERBS = ['insert', 'replace', 'remove', 'clear', 'update', 'insertIgnore'];
+  var INTO = { insert: 'INSERT INTO ', replace: 'INSERT OR REPLACE INTO ', insertIgnore: 'INSERT OR IGNORE INTO ' };
 
   function plain(n, what) {
     if (typeof n !== 'string' || !NAME.test(n)) throw new Error('DictSave: not a plain ' + what + ' name: ' + String(n));
     return n;
   }
 
-  /** The SQL text of one save: the ONE builder (the run and the Code Dictionary both call it). cols = the row's column names, in order. */
-  function sqlOf(verb, table, cols) {
+  /** The SQL text of one save: the ONE builder (the run and the Code Dictionary both call it). cols = the row's column names, in order;
+   *  where = the where's column names (update only: its cols are the SET). */
+  function sqlOf(verb, table, cols, where) {
     plain(table, 'table');
-    cols = cols || [];
-    for (var i = 0; i < cols.length; i++) plain(cols[i], 'column');
-    var marks = cols.map(function () { return '?'; }).join(',');
-    if (verb === 'insert' || verb === 'replace') {
+    cols = cols || []; where = where || [];
+    cols.concat(where).forEach(function (c) { plain(c, 'column'); });
+    var eq = function (c) { return c + '=?'; };
+    if (INTO.hasOwnProperty(verb)) {
       if (!cols.length) throw new Error('DictSave.' + verb + ': the row has no column (' + table + ')');
-      return (verb === 'replace' ? 'INSERT OR REPLACE INTO ' : 'INSERT INTO ') + table + ' (' + cols.join(',') + ') VALUES (' + marks + ')';
+      return INTO[verb] + table + ' (' + cols.join(',') + ') VALUES (' + cols.map(function () { return '?'; }).join(',') + ')';
     }
     if (verb === 'remove') {
       if (!cols.length) throw new Error('DictSave.remove: the where has no column (' + table + '); to delete every row say clear');
-      return 'DELETE FROM ' + table + ' WHERE ' + cols.map(function (c) { return c + '=?'; }).join(' AND ');
+      return 'DELETE FROM ' + table + ' WHERE ' + cols.map(eq).join(' AND ');
+    }
+    if (verb === 'update') {
+      if (!cols.length || !where.length) throw new Error('DictSave.update: the ' + (cols.length ? 'where' : 'set') + ' has no column (' + table + ')');
+      return 'UPDATE ' + table + ' SET ' + cols.map(eq).join(',') + ' WHERE ' + where.map(eq).join(' AND ');
     }
     if (verb === 'clear') return 'DELETE FROM ' + table;
     throw new Error('DictSave: no such verb: ' + String(verb));
   }
 
-  function run(verb, db, table, row) {
-    var cols = row ? Object.keys(row) : [], sql = sqlOf(verb, table, cols);
-    if (cols.length) db.run(sql, cols.map(function (c) { return row[c]; })); else db.run(sql);
+  function run(verb, db, table, row, where) {
+    var cols = Object.keys(row || {}), keys = Object.keys(where || {}), sql = sqlOf(verb, table, cols, keys);
+    var values = cols.map(function (c) { return row[c]; }).concat(keys.map(function (k) { return where[k]; }));
+    if (values.length) db.run(sql, values); else db.run(sql);
   }
 
   var API = {
@@ -55,7 +66,10 @@
     insert: function (db, table, row) { run('insert', db, table, row); },
     replace: function (db, table, row) { run('replace', db, table, row); },
     remove: function (db, table, where) { run('remove', db, table, where); },
-    clear: function (db, table) { run('clear', db, table, null); }
+    clear: function (db, table) { run('clear', db, table, null); },
+    update: function (db, table, set, where) { run('update', db, table, set, where); },
+    insertIgnore: function (db, table, row) { run('insertIgnore', db, table, row); },
+    prepare: function (db, verb, table, cols, where) { return db.prepare(sqlOf(verb, table, cols, where)); }   // where: an update's only
   };
   ROOT.DictSave = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
