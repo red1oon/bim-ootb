@@ -378,6 +378,16 @@ Debug reader = upstream `10a3c6ae` + the diff of draft PR #2101, nothing else (`
 - **Next for this family, in order:** (1) ~~the point count~~ (done, see the line above; what remains of it is the face grid): read Revit's polyline off the Design Transfer View for one sign letter, our spline's cut for the same edge, and state the rule that gives Revit's count
   (then the 14 times goes); (2) #2101 + patch 0005 together on Architecture, one capped run, the same board; (3) the 24 Signage elements at `shared edge surface samples disagree`.
 
+## STEP 6 — SPEC: patch 0005 (Hermite shapes) judged on the PUBLIC samples, held-out (2026-12-23, written before the run)
+Patch 0005's standing FAIL is 4 school shapes that newly draw 24 to 54 m from their Navisworks box, and the school has no Revit IFC. Upstream keeps its own Hermite reader off because three railings it checked
+"weren't Revit's bodies". Both doubts are about whether a Hermite shape, once drawn, is Revit's shape. The public samples can answer it in the open: on our pin they hold **70 boxes refused for a Hermite surface**
+(Snowdon Towers Facades 28, Snowdon Towers Architectural 32, Golden Nugget architecture 8, Golden Nugget services 1, Japanese structure 1), each with Revit 2026's own export of the same file.
+- **Issue it proves or disproves:** "a Hermite shape the patch draws is Revit's shape, on models it was never tried on". Nothing is tuned on these files.
+- **Run:** the debug reader of STEP 5 (`10a3c6ae` + #2101's diff + patch 0005) on those five samples; `variant.sh <sample> b n` (against the plain head, both read the direct way).
+- `§TWIN_VARIANT` per sample: Hermite boxes before, how many leave the box, how many of those are within 50 mm of Revit's own body, the worst gap, and every one that is NOT within, counted by cell.
+  PASS = at least one draws and every one that draws is within 50 mm, 0 elements worse, no body outside the boxes changes. One drawn shape off Revit's = FAIL, and that shape is the next thing to look at
+  (it would be the school's fault seen on a public file, where anyone can repeat it). Nothing drawn = INCONCLUSIVE.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
