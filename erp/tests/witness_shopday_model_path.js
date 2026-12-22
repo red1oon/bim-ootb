@@ -94,6 +94,20 @@ function eq(key, rule, got, want) { return { key: key, rule: rule, ok: JSON.stri
   var r4 = orderHdr({ m_pricelist_id: 0, issotrx: 'N', c_doctypetarget_id: 126 }), o4 = r4.ok ? lastOrder() : null;
   verdict('MP-PRICELIST-NEG-CONTROL', [eq('purchase_unaffected', 'NEG-CONTROL the PURCHASE order still defaults (after the fresh-client flip every list is IsSOPriceList=N; IsDefault DESC picks 101 Standard)', [r4.ok, o4 && Number(o4.m_pricelist_id)], [true, 101])]);
 
+  // the completed sales order the two shipments deliver: a sales shipment line must name its order line (MInOutLine.beforeSave:648-655). Made while period control is
+  // still automatic; the price list is named because the fresh-client flip above left the client no SO list.
+  var so = (function () {
+    var h = orderHdr({ m_pricelist_id: 101, c_currency_id: 100, istaxincluded: 'N' }); if (!h.ok) return { err: 'order header refused: ' + (h.error || h.msg) };
+    var oid = lastOrder().c_order_id;
+    var l = run({ table: 'c_orderline', timing: 'SAVE', changes: ML.newPO(new ML.Trx(q, env()), 'c_orderline', { c_order_id: oid, ad_org_id: 11, m_product_id: 137, qtyentered: 2, qtyordered: 2,
+      c_tax_id: 104, priceentered: 0, priceactual: 0, pricelist: 0, qtydelivered: 0, qtyinvoiced: 0, qtyreserved: 0, line: 0, isdescription: 'N', processed: 'N' }) });
+    if (!l.ok) return { err: 'order line refused: ' + (l.error || l.msg) };
+    var c = run({ table: 'c_order', timing: 'DOCACTION', id: oid, action: 'CO' }), st = one('SELECT docstatus FROM c_order WHERE c_order_id=?', [oid]).docstatus;
+    if (!c.ok || st !== 'CO') return { err: 'order complete refused: ' + c.msg + ' status=' + st };
+    return { id: oid, line: one('SELECT c_orderline_id AS id FROM c_orderline WHERE c_order_id=?', [oid]).id };
+  })();
+  log('§MP-FIXTURE sales order for the shipments ' + (so.err ? 'NOT MADE: ' + so.err : 'c_order_id=' + so.id + ' c_orderline_id=' + so.line + ' qty=2 status=CO'));
+
   // ── MP-PERIOD ── (explicit period control: AutoPeriodControl=N so C_PeriodControl decides, as MSetup'd clients do after the user closes a period)
   db.run("UPDATE c_acctschema SET autoperiodcontrol='N' WHERE ad_client_id=11");
   var per = one("SELECT c_period_id AS id FROM c_period WHERE ad_client_id=11 AND periodtype='S' AND date(startdate)<=date(?) AND date(enddate)>=date(?) ORDER BY c_period_id LIMIT 1", [TODAY, TODAY]);
@@ -110,11 +124,12 @@ function eq(key, rule, got, want) { return { key: key, rule: rule, ok: JSON.stri
     return { id: id, ok: c.ok, msg: c.msg, status: one('SELECT docstatus FROM c_payment WHERE c_payment_id=?', [id]).docstatus };
   }
   function shipment() {
-    var h = run({ table: 'm_inout', timing: 'SAVE', changes: ML.newPO(new ML.Trx(q, env()), 'm_inout', { ad_org_id: 11, c_doctype_id: 120, issotrx: 'Y', movementtype: 'C-', c_bpartner_id: 112, c_bpartner_location_id: 108, m_warehouse_id: 103,
+    if (so.err) return { err: so.err };
+    var h = run({ table: 'm_inout', timing: 'SAVE', changes: ML.newPO(new ML.Trx(q, env()), 'm_inout', { ad_org_id: 11, c_doctype_id: 120, issotrx: 'Y', movementtype: 'C-', c_bpartner_id: 112, c_bpartner_location_id: 108, m_warehouse_id: 103, c_order_id: so.id,
       movementdate: DAY, dateacct: DAY, docstatus: 'DR', docaction: 'CO', processed: 'N', isapproved: 'N', posted: 'N', isprinted: 'N', isintransit: 'N', isdropship: 'N', deliveryrule: 'A', deliveryviarule: 'P', priorityrule: '5', freightcostrule: 'I', sendemail: 'N' }) });
     if (!h.ok) return { err: 'shipment header refused: ' + (h.error || h.msg) };
     var id = one('SELECT MAX(m_inout_id) AS id FROM m_inout').id;
-    var l = run({ table: 'm_inoutline', timing: 'SAVE', changes: ML.newPO(new ML.Trx(q, env()), 'm_inoutline', { m_inout_id: id, ad_org_id: 11, m_product_id: 137, m_locator_id: locator, movementqty: 1, qtyentered: 1, line: 10, processed: 'N', isdescription: 'N', isinvoiced: 'N' }) });
+    var l = run({ table: 'm_inoutline', timing: 'SAVE', changes: ML.newPO(new ML.Trx(q, env()), 'm_inoutline', { m_inout_id: id, ad_org_id: 11, c_orderline_id: so.line, m_product_id: 137, m_locator_id: locator, movementqty: 1, qtyentered: 1, line: 10, processed: 'N', isdescription: 'N', isinvoiced: 'N' }) });
     if (!l.ok) return { err: 'shipment line refused: ' + (l.error || l.msg) };
     var c = run({ table: 'm_inout', timing: 'DOCACTION', id: id, action: 'CO' });
     return { id: id, ok: c.ok, msg: c.msg, status: one('SELECT docstatus FROM m_inout WHERE m_inout_id=?', [id]).docstatus };
