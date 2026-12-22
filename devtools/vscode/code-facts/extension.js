@@ -731,7 +731,7 @@ function activate(context) {
     if (!sourceRoot || !file || !file.startsWith(sourceRoot + path.sep)) { vscode.window.showInformationMessage('Code Facts: open a file of the bim-ootb folder first'); return null; }
     const rel = path.relative(sourceRoot, file).split(path.sep).join('/'), r = await runVerb(sourceRoot, ['unread', rel]);
     if (!r.j) { out.appendLine('§CODEFACTS_UNREAD ' + rel + ' gave no rows: ' + r.err); return null; }
-    const mine = r.j.rows.filter(x => x.File === rel);
+    const mine = r.j.rows.filter(x => x.File === rel && !x.Kept);   // O5: a field kept with `// KEEP: <why>` is not a hint
     if (mine.length) unreadDiag.set(ed.document.uri, mine.map(x => lineOf(x.Line, 'APP.' + x.Field + ' is set here; no app code reads it' + (x.TestReads ? ' (read by ' + x.TestFiles + ')' : ''), 'Hint', 'code-facts.unread'))); else unreadDiag.delete(ed.document.uri);
     out.appendLine('§CODEFACTS_UNREAD file=' + rel + ' set_never_read=' + mine.length);
     vscode.window.showInformationMessage('Code Facts: ' + (mine.length ? mine.length + ' field(s) of this file are set and read by no app code: see the Problems list' : 'every field this file sets is read somewhere'));

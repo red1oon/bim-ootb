@@ -67,6 +67,20 @@ const CASES = [
   // red: a cut that takes a READ field (the rule "nobody reads it" left out) is caught by `broken`
   put2(Object.assign({}, COMB, { 'viewer/c.js': at(COMB['viewer/c.js'].replace(/A\./g, '@.')).replace(at('  @.kept = 2;'), ' ') })); const redCut = F.broken({ root: tree2, base: 'HEAD' }).stats.verdict === 'BROKEN';
 
+  // O5 + O1b (bim-ootb #4279), a planted tree of its own: the KEEP mark, and a function defined in two files of one app
+  const tree3 = path.join(tmp, 'tree3'), put3 = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree3, f)), { recursive: true }); fs.writeFileSync(path.join(tree3, f), text); } };
+  const MARK = '   // KEEP: read from the console when a bake stalls', KEEP = at({ 'viewer/k.js': 'function setupK(@) {\n  @.probe = 1;' + MARK + '\n  @.empty = 2;   // KEEP:\n  // KEEP: a note about the next line is not a mark of it\n  @.above = 3;\n  @.inString = \'// KEEP: not a comment\';\n  @.fnKept = function () { return 1; };   // KEEP: a hook the film script calls\n}\n',
+    'viewer/m.js': 'function setupM(@) {\n  @.twice = function () { return 1; };\n  @.once = function () { return 1; };\n}\n', 'viewer/n.js': 'function setupN(@) {\n  @.twice = function () { return 2; };\n  @.once = 5;\n  use(@.twice, @.once);\n}\n' });
+  const WANT3 = { probe: 'kept', empty: 'KEEP with no reason', above: 'CUT', inString: 'CUT', fnKept: 'kept' };
+  fs.mkdirSync(tree3); put3(KEEP); cp.execFileSync('git', ['-C', tree3, 'init', '-q']); cp.execFileSync('git', ['-C', tree3, 'add', '-A']); cp.execFileSync('git', ['-C', tree3, '-c', 'user.name=w', '-c', 'user.email=w@w', 'commit', '-q', '-m', 'base']);
+  const k1 = C.comb({ root: tree3 }), class3 = Object.fromEntries(k1.rows.map(r => [r.Field, r.Class])), why3 = (k1.rows.find(r => r.Field === 'probe') || {}).Detail;
+  const twice = C.definedTwice(tree3, F.sitesOf(tree3)), twiceOk = twice.length === 1 && twice[0].Field === 'twice' && twice[0].App === 'viewer' && twice[0].Files.length === 2;
+  const uline = String(cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'code-facts.js'), 'unread', '--root', tree3], { encoding: 'utf8', input: '' }).stdout).split('\n').find(l => /^§UNREAD /.test(l)) || '';
+  C.comb({ root: tree3, write: true }); const kAfter = fs.readFileSync(path.join(tree3, 'viewer/k.js'), 'utf8'), kText = /\.probe = 1;/.test(kAfter) && /\.fnKept = function/.test(kAfter) && /\.empty = 2;/.test(kAfter) && !/\.above = 3;/.test(kAfter) && !/\.inString = /.test(kAfter);
+  put3({ 'viewer/k.js': KEEP['viewer/k.js'].replace(MARK, '') }); const keepRed = MARK.length > 0 && C.comb({ root: tree3 }).rows.some(r => r.Field === 'probe' && r.Class === 'CUT');   // red: without the mark the same field is CUT
+  const keepOk = Object.keys(WANT3).every(k => class3[k] === WANT3[k]) && k1.rows.length === Object.keys(WANT3).length && why3 === 'read from the console when a bake stalls' && kText && / kept=2 unexplained=3 defined_twice=1(?: |$)/.test(uline);
+  say('  keep ' + JSON.stringify({ classes: class3, reason: why3, kept_lines_stay: kText, without_the_mark_cut: keepRed, defined_twice: twice, unread_line: uline }));
+
   // the terminal verb: a path after the flag narrows the comb (a flag that swallowed the path would comb the whole tree)
   put(BASE); const cli = a => String(cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'code-facts.js'), 'unread', '--reasons'].concat(a, ['--root', tree]), { encoding: 'utf8', input: '' }).stdout);
   const nOf = t => { const m = /§COMB set_never_read=(\d+)/.exec(t); return m ? Number(m[1]) : -1; }, whole = nOf(cli([])), narrowed = nOf(cli(['viewer/b.js'])), cliOk = whole === 1 && narrowed === 0;
@@ -109,14 +123,16 @@ const CASES = [
     .invariant('on the real tree a field with its writer gone reports exactly its own read sites', () => realOk)
     .invariant('the comb gives each planted field its class, cuts only the plain values, and the cut is CLEAN', () => combOk)
     .invariant('the terminal verb combs only under the path it is given', () => cliOk)
+    .invariant('a field with // KEEP: <why> on its write is kept with the reason and never cut; no reason, another line, or a string do not keep; without the mark it is CUT', () => keepOk && keepRed)
+    .invariant('a function defined in two files of one app is counted once; one defined once is not', () => twiceOk)
     .invariant('the add-on command shows the lib\'s lines in the Problems list, a test read as a warning, and nothing once the change is put back', () => addonOk)
     .invariant('a cut of a field somebody reads is BROKEN (the check sees a wrong cut)', () => redCut)
     .invariant('the same index on both sides reports nothing (the verdict comes from the difference)', () => blind)
     .redControl(rs => { rs[1].same_lines = false; return rs; })
     .run(say);
-  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk;
+  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk;
   say('§BROKEN_W cases=' + rows.length + ' same_lines=' + rows.filter(r => r.same_lines).length + '/' + rows.length + ' verdicts=' + rows.filter(r => r.verdict === r.want_verdict).length + '/' + rows.length +
-    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
+    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
     ' verdict=' + (!pick ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exitCode = !pick ? 2 : ok ? 0 : 1;

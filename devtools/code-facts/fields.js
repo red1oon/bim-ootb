@@ -86,11 +86,26 @@ function unreadOf(fields, under) {
   return rows.sort((p, q) => (p.File < q.File ? -1 : p.File > q.File ? 1 : p.Line - q.Line));
 }
 
+/** O5 (bim-compiler JASAD_ROADMAP.md letter O; bim-ootb #4279): the `// KEEP: <why>` marks. A LINE comment on the line of a write of the field (read by the parser:
+ *  a `//` inside a string is not a comment). One marked write keeps the field. Sets on each row Kept = the reason ('' = none) and KeepEmpty = a mark with no reason. */
+function markKept(root, fields, rows) {
+  const marks = new Map(), of = f => {
+    if (!marks.has(f)) { const m = new Map(); let text = ''; try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { text = ''; }
+      if (/\/\/\s*KEEP:/.test(text)) { const E = require(require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')).nodeModule('espree')); let cs = [];
+        for (const sourceType of ['script', 'module']) { try { cs = E.parse(text, { ecmaVersion: 'latest', sourceType, comment: true, loc: true }).comments; break; } catch (e) { cs = []; } }
+        for (const c of cs) { const k = c.type === 'Line' ? /^\s*KEEP:(.*)$/.exec(c.value) : null; if (k) m.set(c.loc.start.line, k[1].trim()); } }
+      marks.set(f, m); }
+    return marks.get(f); };
+  for (const r of rows) { r.Kept = ''; r.KeepEmpty = false;
+    for (const w of fields[r.Field].w || []) { if (!isProd(w[0]) || !/\.m?js$/.test(w[0])) continue; const why = of(w[0]).get(w[1]); if (why == null) continue; if (why) { r.Kept = why; r.KeepEmpty = false; break; } r.KeepEmpty = true; } }
+  return rows;
+}
+
 function broken(o) {
   const t0 = Date.now(), root = path.resolve(o.root), base = baseSites(root, o.base || 'HEAD'), after = o.after || sitesOf(root), j = judge(base.fields, after);
   return Object.assign(j, { base: base.sha, cached: base.cached, seconds: Math.round((Date.now() - t0) / 100) / 10 });
 }
-function unread(o) { const fields = o.fields || sitesOf(path.resolve(o.root)); return { rows: unreadOf(fields, o.under), fields: Object.keys(fields).length }; }
+function unread(o) { const root = path.resolve(o.root), fields = o.fields || sitesOf(root); return { rows: markKept(root, fields, unreadOf(fields, o.under)), fields: Object.keys(fields).length, all: fields }; }
 
 const brokenLine = r => '§BROKEN base=' + r.base.slice(0, 9) + ' fields=' + r.stats.fields_before + '->' + r.stats.fields_after + ' gone=' + r.stats.gone + ' lost_writer=' + r.stats.lost_writer +
   ' new_no_writer=' + r.stats.new_no_writer + ' read_sites=' + r.stats.read_sites + ' (app=' + r.stats.app + ' tests=' + r.stats.tests + ') set_never_read=' + r.stats.unread_before + '->' + r.stats.unread_after +
@@ -99,4 +114,4 @@ const brokenLine = r => '§BROKEN base=' + r.base.slice(0, 9) + ' fields=' + r.s
 const say = r => r.File + ':' + r.Line + ': ' + (r.Where === 'app' ? 'error' : 'warning (a test)') + ': APP.' + r.Field + ' is read here; ' +
   (r.Kind === 'lost-writer' ? 'nothing sets it now (it was set at ' + r.WasSetAt + ')' : 'no file sets a field of that name');
 
-module.exports = { sitesOf, baseSites, facts, judge, unreadOf, broken, unread, brokenLine, say, isProd };
+module.exports = { sitesOf, baseSites, facts, judge, unreadOf, markKept, broken, unread, brokenLine, say, isProd };

@@ -152,7 +152,7 @@ statements in use). Without a rule for it in the dictionary, added in the same p
   (`node scripts/dict_save_freeze.js <file>:<line>`; one that stays hand-written beside a moved one is listed with `--stays "<reason>"`); a moved save changed on purpose is
   `--new … --changed`, a deleted one `--drop <file>` (the ratchet `hand_written_row_saves` may only fall);
 - a new field of the shared object is plain-named and has a reader: `code-facts broken` after a change lists every line that reads a field nothing sets any more (as an editor lists compile
-  errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits); in the editor: **Code Facts: What did my change break?** puts the same rows in the Problems list, and **Code Facts: Fields this file sets that no app code reads** marks them in the open file);
+  errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits; a field set on purpose for nobody in the code, such as a console probe, carries `// KEEP: <why>` on the line of its write and is then listed as kept, never cut; `unread --twice` lists the functions defined in two files of one app); in the editor: **Code Facts: What did my change break?** puts the same rows in the Problems list, and **Code Facts: Fields this file sets that no app code reads** marks them in the open file);
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
 **4. Start new things from a row:**
