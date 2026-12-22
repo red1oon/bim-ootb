@@ -430,6 +430,15 @@ Debug reader = `10a3c6ae` + #2101's diff + patch 0005; against the plain head, b
   on Snowdon Towers Architectural 43 boxes are `face regions need subdivision` and 127 have no saved mesh.
 - **Cost, again the face grid:** the 16 on Snowdon Towers Architectural are 87,544 triangles against Revit's 2,896; the 2 on Facades 93,503 against 3,362; the 3 railings of Golden Nugget 733,806 against Revit's 900,048 (there Revit is the heavier one).
 
+## STEP 7 — SPEC: the room rule (2026-12-23, written before the run; owner: *"So thus we just corrected our figures and it improved?"*)
+The hand check of T6 showed the board's referee is wrong for rooms: Revit's IFC export writes a room as its plan outline pushed straight up, while Revit's own Volume parameter for the room (exported as a property) is the
+room it computes. Until now only the written finding was corrected; the figures still count such rooms as wrong.
+- **Rule:** an `IfcSpace` in both files, same class, with a body on our side, is RIGHT when it is within 50 mm of Revit's IFC body (as before) OR when our body's volume is within 0.1 % of Revit's Volume parameter for that
+  room. A room with no Volume parameter in Revit's file (an area, an unplaced room) is judged by the IFC body alone, as before. The parameter is read in the file's own volume unit and turned into cubic metres by the unit the file states.
+- **Issue it proves or disproves:** "the rooms counted not right are mostly right by Revit's own measure". `§ROOM_RULE` per model: rooms in both, right by the IFC body, right by the parameter only, still not right by either, and the
+  model's right count before and after. RED: a room whose body is scaled by 1.01 in height must NOT pass the parameter test. No room with a parameter = INCONCLUSIVE for that model.
+- **Scope:** a figure correction only. No reader code changes. Applied to the product reader's outputs (Jebel: `<model>_m`; samples: the head's `<sample>_n`).
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
