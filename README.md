@@ -198,6 +198,8 @@ See [GH_DEPLOY.md](GH_DEPLOY.md) for details.
 
 ## Development
 
+**Changing the code, with or without an AI:** read [JASAD.md](JASAD.md) first. It says why this project describes its own JavaScript as tables, and links to the developer guide, the technical guide and the course.
+
 ```bash
 # Local dev server
 cd bim-ootb
