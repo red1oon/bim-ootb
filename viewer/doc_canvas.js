@@ -2029,13 +2029,11 @@ function openDesign(A, designKey) {
       // Replay kernel_ops into DB
       if (A.db && design.kernelOps && design.kernelOps.length) {
         try {
-          A.db.run('DELETE FROM kernel_ops');
+          DictSave.clear(A.db, 'kernel_ops');
           for (var i = 0; i < design.kernelOps.length; i++) {
             var op = design.kernelOps[i];
-            A.db.run(
-              'INSERT INTO kernel_ops (id, timestamp, op_type, parameters, input_guids, output_guid, undone) VALUES (?,?,?,?,?,?,?)',
-              [op.id, op.timestamp, op.op_type, op.parameters, op.input_guids, op.output_guid, op.undone]
-            );
+            DictSave.insert(A.db, 'kernel_ops', { id: op.id, timestamp: op.timestamp, op_type: op.op_type, parameters: op.parameters,
+              input_guids: op.input_guids, output_guid: op.output_guid, undone: op.undone });
           }
         } catch(e) { /* kernel_ops replay optional */ }
       }

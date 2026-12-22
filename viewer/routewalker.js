@@ -1235,11 +1235,7 @@ function _rwGuid(prefix) {
 
 function _rwInsertElement(db, guid, ifcClass, name, building, storey, disc, rgba, cx, cy, cz, bx, by, bz) {
   try {
-    db.run(
-      "INSERT OR IGNORE INTO elements_meta (guid, ifc_class, element_name, building, storey, discipline, material_rgba) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [guid, ifcClass, name, building, storey, disc, rgba]
-    );
+    DictSave.insertIgnore(db, 'elements_meta', { guid: guid, ifc_class: ifcClass, element_name: name, building: building, storey: storey, discipline: disc, material_rgba: rgba });
     db.run(
       "INSERT OR IGNORE INTO element_transforms (guid, center_x, center_y, center_z, " +
       "rotation_x, rotation_y, rotation_z, bbox_x, bbox_y, bbox_z) " +

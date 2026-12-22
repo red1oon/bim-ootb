@@ -1673,8 +1673,7 @@ function setupGridOverlay(APP) {
             for (var ci = 0; ci < p.cascade.length; ci++) {
               var cm = p.cascade[ci];
               try {
-                A.db.run('UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?',
-                         [cm.newX, cm.newY, cm.guid]);
+                DictSave.update(A.db, 'element_transforms', { center_x: cm.newX, center_y: cm.newY }, { guid: cm.guid });
               } catch (e) { /* element may not exist after re-extract */ }
             }
             log('§KERNEL_REPLAY_CASCADE op=' + op.id + ' elements=' + p.cascade.length);

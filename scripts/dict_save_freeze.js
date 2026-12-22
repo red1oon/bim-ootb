@@ -7,7 +7,8 @@
 //   via "run"     = db.run('<sql>', [a, b])            the values are the array literal of the call
 //   via "prepare" = st = db.prepare('<sql>') … st.run([a, b])   the values are the array literal of the ONE run of that statement
 // A site that cannot be paired by parse (values in a variable, a spread, two runs, a value written inside the SQL) is refused with its reason: do not move it.
-// Usage: node scripts/dict_save_freeze.js [--rev <commit>] [--dry] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD)
+// Usage: node scripts/dict_save_freeze.js [--rev <commit>] [--dry] [--stays "<reason>"] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD)
+//   --stays: the row save(s) on that line are NOT moved: one row each { file, line, commit, fn, table, sql, why } in the file's `stays` list (what is left, and why).
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const paths = require('../witness_kit/paths.js'), gen = require('./gen_code_dict.js');
@@ -48,17 +49,25 @@ function runOf(src, call, parent, scope) {
   return args ? { args } : { why: `${st}.run(…) is not given one array literal` };
 }
 const VERB = [[/^INSERT\s+OR\s+REPLACE\b/i, 'replace'], [/^INSERT\s+OR\s+IGNORE\b/i, 'insertIgnore'], [/^INSERT\b/i, 'insert'], [/^UPDATE\b/i, 'update'], [/^DELETE\b.*\bWHERE\b/i, 'remove'], [/^DELETE\b/i, 'clear']];
+/** The db.run / db.prepare calls of a literal statement on one line. */
+function hitsOn(src, line) {
+  const hits = [];
+  each(parse(src), (n, parent, fn, scope) => { if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && /^(?:run|prepare)$/.test(n.callee.property.name) && n.arguments[0] && (n.arguments[0].loc.start.line === line || n.loc.start.line === line) && textOf(n.arguments[0]) != null) hits.push({ n, parent, fn, scope, sql: flat(textOf(n.arguments[0])) }); });
+  return hits;
+}
+const writes = sql => gen.tokenize(sql).acc.find(a => a.mode === 'W').table;
+/** The row saves of one line that stay hand-written. */
+const stayRows = (src, file, line, commit, why) => hitsOn(src, line).filter(h => gen.isRowSave(h.sql)).map(h => ({ file, line, commit, fn: h.fn, table: writes(h.sql), sql: h.sql, why }));
 /** One hand-written site -> { row } or { why }. */
 function freezeSite(src, file, line, commit) {
-  let hit = null; const ast = parse(src);
-  each(ast, (n, parent, fn, scope) => { if (!hit && n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && /^(?:run|prepare)$/.test(n.callee.property.name) && n.arguments[0] && (n.arguments[0].loc.start.line === line || n.loc.start.line === line) && textOf(n.arguments[0]) != null) hit = { n, parent, fn, scope }; });
+  const hit = hitsOn(src, line)[0];
   if (!hit) return { why: 'no db.run / db.prepare of a literal statement on this line' };
-  const sql = flat(textOf(hit.n.arguments[0]));
+  const sql = hit.sql;
   if (!gen.isRowSave(sql)) return { why: 'not a plain row save (a value or a condition is written in the SQL): ' + sql.slice(0, 120) };
   const via = hit.n.callee.property.name, r = via === 'prepare' ? runOf(src, hit.n, hit.parent, hit.scope) : hit.n.arguments.length < 2 ? { args: [] } : { args: valuesOf(src, hit.n.arguments[1]) };
   if (!r.args) return { why: r.why || 'the values are not an array literal at the call' };
   const marks = (sql.match(/\?/g) || []).length; if (marks !== r.args.length) return { why: `${marks} ? but ${r.args.length} values` };
-  return { row: { file, line, commit, fn: hit.fn, table: gen.tokenize(sql).acc.find(a => a.mode === 'W').table, verb: VERB.find(v => v[0].test(sql))[1], via, sql, args: r.args } };
+  return { row: { file, line, commit, fn: hit.fn, table: writes(sql), verb: VERB.find(v => v[0].test(sql))[1], via, sql, args: r.args } };
 }
 /** Every DictSave call of a source text, in order: { verb, via, fn, line, table, cols, where, args } (args = the source text of each value; null = not readable). */
 function engineCalls(src) {
@@ -73,23 +82,24 @@ function engineCalls(src) {
   });
   return out;
 }
-const serialize = d => '{\n "note": ' + JSON.stringify(d.note) + ',\n "sites": [\n' + d.sites.map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]\n}\n';
+const serialize = d => '{\n "note": ' + JSON.stringify(d.note) + ',\n "sites": [\n' + d.sites.map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]' + (d.stays && d.stays.length ? ',\n "stays": [\n' + d.stays.map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]' : '') + '\n}\n';
 const NOTE = 'Hand-written saves as they stood before they moved to common/dict_save.js. Written by scripts/dict_save_freeze.js (a parse), one row per moved site, never edited by hand; W-DICT-SAVE proves each against the tree.';
 module.exports = { FILE, freezeSite, engineCalls, flat };
 
 if (require.main === module) {
-  const ROOT = path.resolve(__dirname, '..'), argv = process.argv.slice(2), at = argv.indexOf('--rev'), rev = at >= 0 ? argv.splice(at, 2)[1] : null, dry = argv.includes('--dry');
+  const ROOT = path.resolve(__dirname, '..'), argv = process.argv.slice(2), at = argv.indexOf('--rev'), rev = at >= 0 ? argv.splice(at, 2)[1] : null, dry = argv.includes('--dry'), sa = argv.indexOf('--stays'), stays = sa >= 0 ? argv.splice(sa, 2)[1] : null;
   const git = (...a) => cp.execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 }), commit = git('rev-parse', '--short=9', rev || 'HEAD').trim();
-  const out = path.join(ROOT, FILE), doc = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : { note: NOTE, sites: [] }; let frozen = 0, refused = 0;
+  const out = path.join(ROOT, FILE), doc = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : { note: NOTE, sites: [] }; doc.stays = doc.stays || []; let frozen = 0, refused = 0;
   for (const s of argv.filter(x => x !== '--dry')) {
     const m = /^(.+):(\d+)$/.exec(s); if (!m) { console.log('  REFUSED ' + s + ': not <file>:<line>'); refused++; continue; }
-    const src = rev ? git('show', rev + ':' + m[1]) : fs.readFileSync(path.join(ROOT, m[1]), 'utf8'), r = freezeSite(src, m[1], +m[2], commit);
-    const had = doc.sites.some(x => x.file === m[1] && x.line === +m[2] && x.commit === commit);
+    const src = rev ? git('show', rev + ':' + m[1]) : fs.readFileSync(path.join(ROOT, m[1]), 'utf8'), kept = stays ? stayRows(src, m[1], +m[2], commit, stays) : [], r = !stays ? freezeSite(src, m[1], +m[2], commit) : kept.length ? {} : { why: 'no plain row save on this line' };
+    const had = (stays ? doc.stays : doc.sites).some(x => x.file === m[1] && x.line === +m[2] && x.commit === commit);
     if (r.why || had) { console.log(`  REFUSED ${s}: ${r.why || 'already frozen'}`); refused++; continue; }
     if (!rev && git('status', '--porcelain', '--', m[1]).trim()) { console.log(`  REFUSED ${s}: the file has uncommitted edits, so the row could not be checked against ${commit}`); refused++; continue; }
+    if (stays) { doc.stays.push(...kept); frozen += kept.length; console.log(`  STAYS ${s} x${kept.length}: ${stays}`); continue; }
     console.log(`  FROZEN ${s} [${r.row.fn}] ${r.row.verb} via ${r.row.via} :: ${r.row.sql} <- ${r.row.args.length} value(s)`); doc.sites.push(r.row); frozen++;
   }
   if (!dry && frozen) fs.writeFileSync(out, serialize(doc));
-  console.log(`§DICT_SAVE_FREEZE commit=${commit} frozen=${frozen} refused=${refused} sites_in_file=${doc.sites.length} wrote=${!dry && frozen ? FILE : 'nothing'} verdict=${!frozen && !refused ? 'INCONCLUSIVE' : refused ? 'REFUSED' : 'OK'}`);
+  console.log(`§DICT_SAVE_FREEZE commit=${commit} frozen=${frozen} refused=${refused} sites_in_file=${doc.sites.length} stays_in_file=${doc.stays.length} wrote=${!dry && frozen ? FILE : 'nothing'} verdict=${!frozen && !refused ? 'INCONCLUSIVE' : refused ? 'REFUSED' : 'OK'}`);
   process.exit(refused || !frozen ? 1 : 0);
 }
