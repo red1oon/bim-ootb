@@ -275,6 +275,9 @@ async function extractToDb(ctx) {
   const ifcPath = ctx.sourceName;
   // §ONE-FRAME (prompts/MODELLER_ONE_FRAME.md §2): the rebase rule + site facts are common/georef_frame.js, the module the Viewer import also calls. Passed in, or the global, or (node) required.
   const GF = ctx.GeorefFrame || (typeof GeorefFrame !== 'undefined' ? GeorefFrame : null) || (typeof require === 'function' ? (() => { try { return require('../../common/georef_frame.js'); } catch (e) { return null; } })() : null);
+  // §DICT_SAVE (JASAD G2b B3b, bim-ootb #4293): the one save engine (common/dict_save.js), taken at CALL time: the Modeller page tags it at boot, the IFC-open worker imports it, node requires it.
+  const DictSave = (typeof globalThis !== 'undefined' && globalThis.DictSave) || (typeof require === 'function' ? (() => { try { return require('../../common/dict_save.js'); } catch (e) { return null; } })() : null);
+  if (!DictSave) throw new Error('ifc_extract_core: the save engine is not loaded (common/dict_save.js)');
   log(`§EXTRACT_START ifc=${ifcPath}`);
   const ifcData = ctx.ifcData;
   log(`§IFC_SIZE ${(ifcData.byteLength / 1024 / 1024).toFixed(1)}MB`);
@@ -1131,7 +1134,7 @@ async function extractToDb(ctx) {
   db.exec(`CREATE TABLE door_operation (guid TEXT PRIMARY KEY, operation_type TEXT, source TEXT, x_axis TEXT, y_axis TEXT, z_axis TEXT, origin TEXT, overall_width REAL, overall_height REAL)`);
 
   // Insert metadata
-  const metaStmt = db.prepare('INSERT INTO project_metadata VALUES (?,?)');
+  const metaStmt = DictSave.prepare(db, 'insert', 'project_metadata', ['key', 'value']);
   metaStmt.run('project_name', projectName);
   metaStmt.run('import_date', new Date().toISOString());
   metaStmt.run('building_name', buildingName);
@@ -1140,7 +1143,7 @@ async function extractToDb(ctx) {
   if (GF) for (const [k, v] of GF.metadataRows(georefOffset, georef, autoScale)) metaStmt.run(k, v);   // §ONE-FRAME: georef_offset_* (only when shifted, as the import) + the site facts (always; '' when the file states none)
 
   // Insert elements
-  const elStmt = db.prepare('INSERT OR IGNORE INTO elements_meta VALUES (?,?,?,?,?,?,?,?)');
+  const elStmt = DictSave.prepare(db, 'insertIgnore', 'elements_meta', ['guid', 'ifc_class', 'element_name', 'storey', 'discipline', 'material_name', 'material_rgba', 'building']);
   for (const el of elements) {
     elStmt.run(el.guid, el.ifcClass, el.name, el.storey, el.discipline, elementMaterialName[el.expressID] || null, el.material || null, buildingName);
   }
@@ -1148,7 +1151,7 @@ async function extractToDb(ctx) {
   // Insert spatial structure — §S18: real IfcBuilding + IfcBuildingStorey rows with EXTRACTED
   // Elevation + real IfcRelAggregates-derived building parentage (storeyParentBuildingGuid, built
   // above; null when the source IFC genuinely has no such relationship — never a guess/fallback).
-  const ssStmt = db.prepare('INSERT OR IGNORE INTO spatial_structure (guid,type,name,parent_guid,object_type,predefined_type,elevation) VALUES (?,?,?,?,?,?,?)');
+  const ssStmt = DictSave.prepare(db, 'insertIgnore', 'spatial_structure', ['guid', 'type', 'name', 'parent_guid', 'object_type', 'predefined_type', 'elevation']);
   for (const bid in buildingMap) {
     const b = buildingMap[bid];
     if (b.guid) ssStmt.run(b.guid, 'IfcBuilding', b.name, null, null, null, null);
@@ -1158,7 +1161,7 @@ async function extractToDb(ctx) {
     if (!g) continue;
     ssStmt.run(g, 'IfcBuildingStorey', storeyMap[sid], storeyParentBuildingGuid[sid] || null, null, null, storeyElevation[sid]);
   }
-  const raStmt = db.prepare('INSERT OR IGNORE INTO rel_aggregates (parent_guid, child_guid) VALUES (?,?)');
+  const raStmt = DictSave.prepare(db, 'insertIgnore', 'rel_aggregates', ['parent_guid', 'child_guid']);
   let raSpatial = 0;
   for (const sid in storeyParentBuildingGuid) {
     const g = storeyGuid[sid];
@@ -1170,14 +1173,14 @@ async function extractToDb(ctx) {
     log(`§REL_AGGREGATES rows=${uniq + raSpatial} elementLevel=${aggRows.length} spatial=${raSpatial} parentClasses=${JSON.stringify(pc)}`); }
 
   // Insert transforms
-  const trStmt = db.prepare('INSERT OR IGNORE INTO element_transforms VALUES (?,?,?,?,?,?,?,?,?,?)');
+  const trStmt = DictSave.prepare(db, 'insertIgnore', 'element_transforms', ['guid', 'center_x', 'center_y', 'center_z', 'rotation_x', 'rotation_y', 'rotation_z', 'bbox_x', 'bbox_y', 'bbox_z']);
   for (const t of transforms) {
     trStmt.run(t.guid, t.cx, t.cy, t.cz, t.rx, t.ry, t.rz, t.bx, t.by, t.bz);
   }
 
   // Insert instances + geometry BLOBs (deduped)
-  const instStmt = db.prepare('INSERT OR IGNORE INTO element_instances VALUES (?,?)');
-  const geoStmt = db.prepare('INSERT OR IGNORE INTO component_geometries VALUES (?,?,?,?)');
+  const instStmt = DictSave.prepare(db, 'insertIgnore', 'element_instances', ['guid', 'geometry_hash']);
+  const geoStmt = DictSave.prepare(db, 'insertIgnore', 'component_geometries', ['geometry_hash', 'vertices', 'faces', 'building']);
   const seenHashes = new Set();
   for (const g of geometries) {
     instStmt.run(g.guid, g.geomHash);
@@ -1188,26 +1191,26 @@ async function extractToDb(ctx) {
   }
 
   // Insert 4D data
-  const schedStmt = db.prepare('INSERT OR IGNORE INTO schedules VALUES (?,?,?,?)');
+  const schedStmt = DictSave.prepare(db, 'insertIgnore', 'schedules', ['schedule_id', 'name', 'status', 'created_date']);
   for (const s of schedules) schedStmt.run(s.id, s.name, s.status, s.created);
 
-  const taskStmt = db.prepare('INSERT OR IGNORE INTO tasks VALUES (?,?,?,?,?,?,?)');
+  const taskStmt = DictSave.prepare(db, 'insertIgnore', 'tasks', ['task_id', 'schedule_id', 'name', 'start_date', 'finish_date', 'duration_days', 'status']);
   for (const t of tasks) taskStmt.run(t.id, schedules[0]?.id || null, t.name, t.start, t.finish, t.duration, t.status);
 
-  const seqStmt = db.prepare('INSERT OR IGNORE INTO task_sequences VALUES (?,?,?,?)');
+  const seqStmt = DictSave.prepare(db, 'insertIgnore', 'task_sequences', ['predecessor_id', 'successor_id', 'sequence_type', 'lag_days']);
   for (const s of taskSequences) seqStmt.run(s.predId, s.succId, s.type, s.lag);
 
-  const teStmt = db.prepare('INSERT OR IGNORE INTO task_elements VALUES (?,?)');
+  const teStmt = DictSave.prepare(db, 'insertIgnore', 'task_elements', ['task_id', 'guid']);
   for (const te of taskElements) teStmt.run(te.taskId, te.guid);
 
-  const doStmt = db.prepare('INSERT OR IGNORE INTO door_operation VALUES (?,?,?,?,?,?,?,?,?)');
+  const doStmt = DictSave.prepare(db, 'insertIgnore', 'door_operation', ['guid', 'operation_type', 'source', 'x_axis', 'y_axis', 'z_axis', 'origin', 'overall_width', 'overall_height']);
   for (const r of doorOps) doStmt.run(r.guid, r.op, r.source, r.x, r.y, r.z, r.o, r.w, r.h);
 
   // §L1.6 P0: new tables, written after every pre-existing table so their outputs are unchanged
   db.exec(`CREATE TABLE element_world_bbox (guid TEXT PRIMARY KEY, minX REAL, maxX REAL, minY REAL, maxY REAL, minZ REAL, maxZ REAL)`);
   db.exec(`CREATE TABLE rel_fills_host (opening_guid TEXT PRIMARY KEY, host_guid TEXT, filling_guid TEXT, host_class TEXT, filling_class TEXT, provenance TEXT DEFAULT 'ifc:recovered')`);
   db.exec(`CREATE TABLE storey_elevation (guid TEXT PRIMARY KEY, name TEXT, elevation_attr_m REAL, placement_z_m REAL)`);
-  const seStmt = db.prepare('INSERT OR IGNORE INTO storey_elevation VALUES (?,?,?,?)');
+  const seStmt = DictSave.prepare(db, 'insertIgnore', 'storey_elevation', ['guid', 'name', 'elevation_attr_m', 'placement_z_m']);
   for (const r of storeyElevRows) seStmt.run(r.guid, r.name, r.attr, r.z);
   log(`§STOREY_ELEVATION ` + storeyElevRows.map(r => `${JSON.stringify(r.name)}:attr=${r.attr == null ? null : r.attr.toFixed(4)},z=${r.z == null ? null : r.z.toFixed(4)}`).join(' '));
   if (gridRes) {   // no IfcGrid in the file = no table (an empty table would change a file that states no grid)
@@ -1224,41 +1227,41 @@ async function extractToDb(ctx) {
   const rfStmt = db.prepare("INSERT OR IGNORE INTO rel_fills_host VALUES (?,?,?,?,?,'ifc:recovered')");
   for (const r of relFills) rfStmt.run(r.opening, r.host, r.filling, r.hostClass, r.fillingClass);
   db.exec(`CREATE TABLE element_parts (parent_guid TEXT, child_guid TEXT, parent_class TEXT, child_class TEXT, PRIMARY KEY (parent_guid, child_guid))`);
-  const epStmt = db.prepare('INSERT OR IGNORE INTO element_parts VALUES (?,?,?,?)');
+  const epStmt = DictSave.prepare(db, 'insertIgnore', 'element_parts', ['parent_guid', 'child_guid', 'parent_class', 'child_class']);
   for (const r of partRows) epStmt.run(r.parent, r.child, r.parentClass, r.childClass);
   db.exec(`CREATE TABLE element_type (guid TEXT PRIMARY KEY, type_name TEXT, source TEXT, type_guid TEXT, layer_set_name TEXT)`);
-  const etStmt = db.prepare('INSERT OR IGNORE INTO element_type VALUES (?,?,?,?,?)');
+  const etStmt = DictSave.prepare(db, 'insertIgnore', 'element_type', ['guid', 'type_name', 'source', 'type_guid', 'layer_set_name']);
   for (const r of typeRows) etStmt.run(r.guid, r.name, r.source, r.type_guid, r.layer_set_name);
   if (types && types.defs.length) {   // §TYPE-DEF: additive, only when the file states types (other DBs unchanged but for element_type.type_guid)
     db.exec(TYPE_DEF_DDL);
-    const tdStmt = db.prepare('INSERT OR IGNORE INTO element_type_def VALUES (?,?,?,?,?,?,?)');
+    const tdStmt = DictSave.prepare(db, 'insertIgnore', 'element_type_def', ['type_guid', 'type_class', 'occurrence_class', 'name', 'predefined_type', 'layer_set_name', 'source']);
     for (const d of types.defs) tdStmt.run(d.type_guid, d.type_class, d.occurrence_class, d.name, d.predefined_type, d.layer_set_name, 'ifc:IfcRelDefinesByType');
   }
   if (types && types.layers.length) {   // §TYPE-DEF: the residents' patch schema (patches/*_ARC.db.sql), so every reader reads ONE shape
     db.exec(MATERIAL_LAYERS_DDL);
-    const mlStmt = db.prepare('INSERT OR IGNORE INTO material_layers VALUES (?,?,?,?,?)');
+    const mlStmt = DictSave.prepare(db, 'insertIgnore', 'material_layers', ['layer_set_name', 'sequence', 'material_name', 'thickness_m', 'is_ventilated']);
     for (const r of types.layers) mlStmt.run(r.layer_set_name, r.sequence, r.material_name, r.thickness_m, r.is_ventilated);
   }
   const pdtEls = elements.filter(e => e._pdt);   // §L66: the table viewer/shim_bonds.js + tools/ifc_predefined_type_patch.py already read; only when the file states some
   if (pdtEls.length) {
     db.exec(`CREATE TABLE IF NOT EXISTS element_predefined_type (guid TEXT PRIMARY KEY, predefined_type TEXT NOT NULL)`);
-    const pdStmt = db.prepare('INSERT OR REPLACE INTO element_predefined_type VALUES (?,?)'), byT = {};
+    const pdStmt = DictSave.prepare(db, 'replace', 'element_predefined_type', ['guid', 'predefined_type']), byT = {};
     for (const e of pdtEls) { pdStmt.run(e.guid, e._pdt); const k = e.ifcClass + ':' + e._pdt; byT[k] = (byT[k] || 0) + 1; }
     log(`§ELEMENT_PREDEFINED rows=${pdtEls.length} byType=${JSON.stringify(byT)}`);
   } else log('§ELEMENT_PREDEFINED rows=0 (no occurrence states a PredefinedType; no table)');
   const tagEls = elements.filter(e => e._tag);   // §RVT-ROUNDTRIP-B B6.1: only when the file states some Tag (no table otherwise: other DBs are unchanged)
   if (tagEls.length) {
     db.exec(`CREATE TABLE IF NOT EXISTS element_source_id (guid TEXT PRIMARY KEY, tag TEXT NOT NULL)`);
-    const tgStmt = db.prepare('INSERT OR REPLACE INTO element_source_id VALUES (?,?)');
+    const tgStmt = DictSave.prepare(db, 'replace', 'element_source_id', ['guid', 'tag']);
     for (const e of tagEls) tgStmt.run(e.guid, e._tag);
     log(`§ELEMENT_SOURCE_ID rows=${tagEls.length} of ${elements.length}`);
   } else log(`§ELEMENT_SOURCE_ID rows=0 of ${elements.length} (no occurrence states a Tag; no table)`);
   if (dxf2bimRows.length) {   // §L26: only for files that carry the evidence set (Dxf2Bim_Evidence, or the older Pset_Dxf2Bim) (the table does not exist otherwise: other DBs are unchanged)
     db.exec(`CREATE TABLE element_dxf2bim (guid TEXT, name TEXT, value TEXT, PRIMARY KEY (guid, name))`);
-    const dxStmt = db.prepare('INSERT OR IGNORE INTO element_dxf2bim VALUES (?,?,?)'), gOf = new Map(elements.map(e => [e.expressID, e.guid]));
+    const dxStmt = DictSave.prepare(db, 'insertIgnore', 'element_dxf2bim', ['guid', 'name', 'value']), gOf = new Map(elements.map(e => [e.expressID, e.guid]));
     for (const r of dxf2bimRows) if (gOf.has(r.expressID)) dxStmt.run(gOf.get(r.expressID), r.name, r.value);
   }
-  const psStmt = db.prepare('INSERT OR IGNORE INTO element_pset_common VALUES (?,?,?,?,?)');
+  const psStmt = DictSave.prepare(db, 'insertIgnore', 'element_pset_common', ['guid', 'pset', 'name', 'value', 'source']);
   for (const r of psetRows) psStmt.run(r.guid, r.pset, r.name, r.value, r.source);
   log(`§WORLD_BBOX rows=${worldBbox.length}`);
   // §IMPORT_SPACES part 2 (prompts/IMPORT_KEEPS_IFCSPACE.md): the rooms the file states, the same record the browser import writes. Additive, after every existing
@@ -1266,17 +1269,17 @@ async function extractToDb(ctx) {
   const roomEls = elements.filter(e => e._room);
   if (roomEls.length) {
     db.exec(`CREATE TABLE ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)`);
-    const roomStmt = db.prepare('INSERT OR IGNORE INTO ifc_spaces (guid,name,long_name,storey,object_type,predefined_type) VALUES (?,?,?,?,?,?)');
+    const roomStmt = DictSave.prepare(db, 'insertIgnore', 'ifc_spaces', ['guid', 'name', 'long_name', 'storey', 'object_type', 'predefined_type']);
     for (const e of roomEls) roomStmt.run(e.guid, e._room.name, e._room.longName, e.storey, e._room.objectType, e._room.predefinedType);
     // The box is the room's true world bounds (§WORLD_BBOX). element_transforms carries a placement origin here, not a box centre (measured on Duplex: up to 3.1 m off).
-    const roomBox = db.prepare('UPDATE ifc_spaces SET center_x=?, center_y=?, center_z=?, size_x=?, size_y=?, size_z=? WHERE guid=?');
+    const roomBox = DictSave.prepare(db, 'update', 'ifc_spaces', ['center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z'], ['guid']);
     const roomGuid = new Set(roomEls.map(e => e.guid));
     for (const w of worldBbox) if (roomGuid.has(w.guid)) roomBox.run((w.b[0] + w.b[1]) / 2, (w.b[2] + w.b[3]) / 2, (w.b[4] + w.b[5]) / 2, w.b[1] - w.b[0], w.b[3] - w.b[2], w.b[5] - w.b[4], w.guid);
     log(`§OPEN_SPACES rows=${roomEls.length}`);
   }
   if (nativeRows.length) {   // §12b: only when the file carries such sets (other DBs are unchanged); additive, after every existing table
     db.exec(`CREATE TABLE element_pset_native (guid TEXT, pset TEXT, name TEXT, value TEXT, value_si REAL, unit TEXT, source TEXT, PRIMARY KEY (guid, pset, name))`);
-    const nvStmt = db.prepare('INSERT OR IGNORE INTO element_pset_native VALUES (?,?,?,?,?,?,?)');
+    const nvStmt = DictSave.prepare(db, 'insertIgnore', 'element_pset_native', ['guid', 'pset', 'name', 'value', 'value_si', 'unit', 'source']);
     let bytes = 0, si = 0, unk = 0; const sets = new Set(), els = new Set();
     for (const r of nativeRows) { nvStmt.run(r.guid, r.pset, r.name, r.value, r.value_si, r.unit, r.source); bytes += r.guid.length + r.pset.length + r.name.length + r.value.length + 8; sets.add(r.pset); els.add(r.guid); if (r.value_si != null) si++; else if (r.numeric) unk++; }
     log(`§PSET_NATIVE rows=${nativeRows.length} psets=${sets.size} elements=${els.size} si=${si} unitUnknown=${unk} bytes=${bytes} unitMapRows=${((ctx.nativeMaps && ctx.nativeMaps.unit_map) || []).length}`);

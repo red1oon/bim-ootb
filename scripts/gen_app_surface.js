@@ -39,6 +39,9 @@
 //       and is counted (`left=`). Where no name of the code stands at the site (a string, a block that does not parse) the
 //       file's text gate R5 / R6 still decides, as TEXT. APPSURF_TEXT_GATE=1 restores the per-file gate everywhere (falsifier).
 //       A PROBABLE write counts as a writer: a live field must never be called dead (R11).
+//   R14 (O7, bim-ootb #4294) the object under ANOTHER local name is a site too, when the parse is certain: `var a = window.APP; a.x`, `var A2 = A`,
+//       `function A() { return window.APP } … A().x` (scripts/lib/shared_object_binding.js aliasSites(), EXACT only). Each is indexed with `as` = the
+//       name as written. A by-name-only tie under another name is NOT added. APPSURF_NO_ALIAS=1 gives the index without this rule (falsifier).
 // NON-INVENT: every line number is a real match; nothing is inferred or carried over.
 // Run: node scripts/gen_app_surface.js   (writes internal/APP_SURFACE.md, prints the counts)
 'use strict';
@@ -93,6 +96,8 @@ const left = [];                                   // sites the per-file gate in
 const tally = { EXACT: 0, PROBABLE: 0, TEXT: 0 }, held = new Map();   // held: PROBABLE declarations, judged after the last file
 let parsedFiles = 0, unparsed = 0;
 const HAS_LOCAL = /(?<![\w.])(?:A|app)\.[A-Za-z_]/;
+const NO_ALIAS = process.env.APPSURF_NO_ALIAS === '1', HAS_OBJECT = /(?<![\w$])(?:APP|A|app)(?![\w$])/;   // R14: a file that names the object at all may hold another local name of it
+let aliasSites = 0;
 
 const files = walk(ROOT, []);
 for (const f of files) {
@@ -108,7 +113,7 @@ for (const f of files) {
     : scan(raw).code;
   const gate = { A: BINDS_A.test(src), app: BINDS_app.test(src) };   // R5 / R6: the per-file text gate
   let an = null;
-  if (lib && HAS_LOCAL.test(src)) { an = binding.analyse(lib, raw, /\.html$/.test(f)); if (an.parsed) parsedFiles++; else unparsed++; }
+  if (lib && (HAS_LOCAL.test(src) || (!NO_ALIAS && HAS_OBJECT.test(src)))) { an = binding.analyse(lib, raw, /\.html$/.test(f)); if (an.parsed) parsedFiles++; else unparsed++; }
   // R13: is the name at this offset the shared object? → 'EXACT' | 'TEXT' (indexed now), a PROBABLE declaration (held until
   // every file is read), or null (not indexed)
   const judge = (name, pos, line, field) => {
@@ -139,6 +144,11 @@ for (const f of files) {
     }
     off += ln.length + 1;
   });
+  if (an && an.parsed && !NO_ALIAS) {   // R14: the sites through another local name of the object
+    const starts = [0]; for (let i = raw.indexOf('\n'); i >= 0; i = raw.indexOf('\n', i + 1)) starts.push(i + 1);
+    const lineAt = pos => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= pos) lo = mid; else hi = mid - 1; } return lo + 1; };
+    for (const x of an.aliasSites()) { place({ rel, line: lineAt(x.pos), as: x.as, pos: x.pos, field: x.field, w: x.w }, 'EXACT'); aliasSites++; }
+  }
 }
 // R13: a PROBABLE declaration is tied by its NAME only (`mount(A, …)`, `D.A`), so it must also look like the object: it is kept
 // when at least half of the distinct fields used through it are fields a certain site names; else its sites are not indexed.
@@ -222,4 +232,4 @@ if (process.env.APPSURF_SITES === '1' && process.env.APPSURF_OUT) {
   const untiedSites = {}; for (const [n, arr] of untied) untiedSites[n] = arr.map(x => [x.rel, x.line, x.as, x.pos]);
   fs.writeFileSync(path.join(OUT_DIR, 'APP_SITES.json'), JSON.stringify({ v: 2, binding: lib ? 'parse' : 'text', fields: sites, left, untied: untiedSites }));
 }
-console.log(`§APP_SURFACE files=${files.length} fields=${names.length} alias_only=${aliasOnly.length} phantom=${phantom.length} untied=${suspect.length} binding=${lib ? 'parse' : 'text'} parsed=${parsedFiles} unparsed=${unparsed} exact=${tally.EXACT} probable=${tally.PROBABLE} text=${tally.TEXT} probable_decls=${probDecls} probable_dropped=${probDropped} left=${left.length}`);
+console.log(`§APP_SURFACE files=${files.length} fields=${names.length} alias_only=${aliasOnly.length} phantom=${phantom.length} untied=${suspect.length} binding=${lib ? 'parse' : 'text'} parsed=${parsedFiles} unparsed=${unparsed} alias=${aliasSites} exact=${tally.EXACT} probable=${tally.PROBABLE} text=${tally.TEXT} probable_decls=${probDecls} probable_dropped=${probDropped} left=${left.length}`);

@@ -48,7 +48,7 @@ function parseSurface(text) {
     const name = nameOf(r[0]);
     if (!name) continue;
     const site = SITE_RE.exec(r[1]);
-    const as = /\(as `(A|app)\.`\)/.exec(r[1]);
+    const as = /\(as `([\w$]+(?:\(\))?)\.`\)/.exec(r[1]);   // A / app, or (O7) another local name of the object as written: `A2`, `a`, `A()`
     fields.set(name, {
       name, phantom: !site, file: site ? site[1] : null, line: site ? Number(site[2]) : null,
       as: as ? as[1] : 'APP', writes: Number(r[2]), reads: Number(r[3]), firstRead: null

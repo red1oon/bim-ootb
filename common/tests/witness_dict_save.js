@@ -51,12 +51,14 @@ function schemaOf(SQL, access, file, table, seed) {
   const d = new SQL.Database(), ran = use.filter(s => { try { d.run(s); return true; } catch (e) { if (/^ALTER/i.test(s) && /duplicate column name/.test(e.message)) return false; throw e; } }), info = d.exec(`PRAGMA table_info(${table})`)[0].values.map(r => ({ name: r[1], type: String(r[2]).toUpperCase(), notNull: !!r[3], pk: !!r[5] })); d.close();
   return { ddl: ran, info, from };
 }
-/** B: the OLD pairing against the call's (name → source text of its value), role by role; verb, function and form (run / prepare) too. */
+/** B: the OLD pairing against the call's (name → source text of its value), role by role; verb, function and form (run / prepare) too. A prepared statement (G2b B3b):
+ *  EVERY run pairs the same, and the runs give their values in the same form (one array literal, or one by one: the handle of the IFC extractor binds an array as ONE value). */
 function bindingSame(o, c, all) {
   if (!c || !c.args) return false;
   const pairs = (n, args) => n.cols.map((x, i) => 'set ' + x + ' <- ' + args[i]).concat(n.where.map((x, i) => 'where ' + x + ' <- ' + args[n.cols.length + i])).join(' | ');
   const on = oldNames(o.sql, all);
-  return c.verb === o.verb && c.via === o.via && c.fn === o.fn && o.args.length === c.args.length && on.cols.length + on.where.length === o.args.length && pairs(on, o.args) === pairs(c, c.args);
+  const runsOf = x => [x.args].concat(x.more || []), ro = runsOf(o), rc = runsOf(c);
+  return c.verb === o.verb && c.via === o.via && c.fn === o.fn && !!o.each === !!c.each && ro.length === rc.length && on.cols.length + on.where.length === o.args.length && ro.every((a, i) => a.length === rc[i].length && pairs(on, a) === pairs(c, rc[i]));
 }
 /** The engine's text is the OLD text but for spaces and the column list an old insert left out. */
 function textSame(o, c, all) {
@@ -99,6 +101,12 @@ function sameRows(SQL, schema, o, c, engine) {
 function lateFor(html, dir, callers) {
   const tags = [...html.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"/g)].map(m => path.posix.join(dir, m[1])), at = tags.indexOf('common/dict_save.js');
   return at < 0 ? ['(no engine tag)'] : tags.slice(0, at).filter(t => callers.has(t));
+}
+/** Why the IFC-open worker would run a file without the engine ('' = it would not): the engine is imported before the first file that takes it off the global object WHEN IT LOADS
+ *  (loadTime), and is among the imports at all when a file the worker imports calls it (G2b B3b: the IFC extractor reads it at call time). */
+function workerLate(src, loadTime, calling) {
+  const im = [...src.matchAll(/importScripts\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(x => path.posix.join('modeller', x[1]))), at = im.indexOf('common/dict_save.js'), first = im.findIndex(x => loadTime.has(x)), any = im.find(x => calling.has(x));
+  return first >= 0 && (at < 0 || at > first) ? `imports ${im[first]} without the engine before it` : any && at < 0 ? `imports ${any}, which calls the engine, and never the engine` : '';
 }
 const pairUp = freeze.pairUp;   // ONE pairing, the freeze script's: `new` rows by their column names, then the moved rows in order
 /** The three judges on a list of sites. */
@@ -156,7 +164,7 @@ const provedNew = r => r.runs && r.dict_exact;
   // each app's page loads the engine before the first file that takes it off the global object WHEN IT LOADS (window.DictSave …; a bare DictSave is read at call time), its worker stores it for offline use, and the Modeller's IFC-open worker imports it before the file that calls it
   const callers = new Set([...calls.keys()].filter(f => /\b(?:window|self|global|root)\.DictSave\b/.test(read(f)))), PAGES = [['viewer', 'viewer/viewer.html', 'viewer/sw.src.js'], ['modeller', 'modeller/modeller.html', 'modeller/sw.src.js']];
   const notLoaded = PAGES.filter(([app, page, sw]) => { const late = lateFor(read(page), app, callers), kept = read(sw).includes("'../common/dict_save.js'"); if (late.length || !kept) say(`  FAIL ${page}: ${late.length ? 'the engine is not before ' + late.join(', ') : 'the engine is not in ' + sw}`); return late.length || !kept; }).map(p => p[0]);
-  { const im = [...read('modeller/ifc_open_worker.js').matchAll(/importScripts\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(x => path.posix.join('modeller', x[1]))), at = im.indexOf('common/dict_save.js'), first = im.findIndex(x => callers.has(x)); if (first >= 0 && (at < 0 || at > first)) { say(`  FAIL modeller/ifc_open_worker.js imports ${im[first]} without the engine before it`); notLoaded.push('ifc_open_worker'); } }
+  const WORKER = 'modeller/ifc_open_worker.js', calling = new Set(calls.keys()), wl = workerLate(read(WORKER), callers, calling); if (wl) { say(`  FAIL ${WORKER} ${wl}`); notLoaded.push('ifc_open_worker'); }
   const loaded = !notLoaded.length;
   const T = { type: 'boolean', const: true };
   const w = !rows.length ? { fail: 0, lines: [] } : Witness('DICT_SAVE')
@@ -179,7 +187,9 @@ const provedNew = r => r.runs && r.dict_exact;
     ["function b(db, n, i, m) { db.run('UPDATE zz_fix SET note = ? WHERE id = ? AND name = ?', [n, i, m]); }", "function b(db, n, i, m) { DictSave.update(db, 'zz_fix', { note: n }, { id: i, name: m }); }"],
     ["function c(db, r) { db.run('INSERT OR IGNORE INTO zz_fix (id, name) VALUES (?, ?)', [r.id, r.name]); }", "function c(db, r) { DictSave.insertIgnore(db, 'zz_fix', { id: r.id, name: r.name }); }"],
     ["function d(db, rs) { var st = db.prepare('INSERT OR IGNORE INTO zz_fix VALUES (?,?,?,?)'); rs.forEach(function (r) { st.run([r.i, r.n, r.q, null]); }); st.free(); }", "function d(db, rs) { var st = DictSave.prepare(db, 'insertIgnore', 'zz_fix', ['id', 'name', 'qty', 'note']); rs.forEach(function (r) { st.run([r.i, r.n, r.q, null]); }); st.free(); }"],
-    ["function e(db, rs) { var st = db.prepare('UPDATE zz_fix SET name=?, qty=? WHERE id=?'); rs.forEach(function (r) { st.run([r.n, r.q, r.i]); }); st.free(); }", "function e(db, rs) { var st = DictSave.prepare(db, 'update', 'zz_fix', ['name', 'qty'], ['id']); rs.forEach(function (r) { st.run([r.n, r.q, r.i]); }); st.free(); }"]];
+    ["function e(db, rs) { var st = db.prepare('UPDATE zz_fix SET name=?, qty=? WHERE id=?'); rs.forEach(function (r) { st.run([r.n, r.q, r.i]); }); st.free(); }", "function e(db, rs) { var st = DictSave.prepare(db, 'update', 'zz_fix', ['name', 'qty'], ['id']); rs.forEach(function (r) { st.run([r.n, r.q, r.i]); }); st.free(); }"],
+    ["function f(db, rs) { var st = db.prepare('INSERT OR IGNORE INTO zz_fix VALUES (?,?,?,?)'); rs.forEach(function (r) { st.run(r.i, r.n, r.q, null); }); }", "function f(db, rs) { var st = DictSave.prepare(db, 'insertIgnore', 'zz_fix', ['id', 'name', 'qty', 'note']); rs.forEach(function (r) { st.run(r.i, r.n, r.q, null); }); }"],
+    ["function g(db, a, rs) { var st = db.prepare('INSERT INTO zz_fix (id, name) VALUES (?, ?)'); st.run(a.i, a.n); rs.forEach(function (r) { st.run(r.i, r.n); }); }", "function g(db, a, rs) { var st = DictSave.prepare(db, 'insert', 'zz_fix', ['id', 'name']); st.run(a.i, a.n); rs.forEach(function (r) { st.run(r.i, r.n); }); }"]];
   put('zz_fix.js', DDL + FIX.map(f => f[1]).join('\n') + '\n');
   // saves written new (no old statement): n1 and n3 are sound, n2 leaves out a column the table requires
   const NDDL = "function ddl(db) { db.run('CREATE TABLE IF NOT EXISTS zz_new (id INTEGER PRIMARY KEY, name TEXT NOT NULL, qty REAL)'); }\n", NSRC = NDDL + ["function n1(db, r) { DictSave.insert(db, 'zz_new', { name: r.n, qty: r.q }); }", "function n2(db, r) { DictSave.insert(db, 'zz_new', { qty: r.q }); }", "function n3(db, r) { DictSave.update(db, 'zz_new', { qty: r.q }, { id: r.i }); }"].join('\n') + '\n';
@@ -221,6 +231,11 @@ const provedNew = r => r.runs && r.dict_exact;
   { const two = "function f(db, a) { db.run('DELETE FROM zz_fix WHERE id=?', [a]); db.run('DELETE FROM zz_fix WHERE name=?', [a]); }", at = n => freeze.freezeSite(two, 'viewer/zz.js', 1, 'fixture', n), a = at(), b = at(2);
     P(/id=/.test(a.row.sql) && !('nth' in a.row) && /name=/.test(b.row.sql) && b.row.nth === 2 && /no 3\. /.test(at(3).why || ''), 'the second save of a line is frozen by its number, the first row is unchanged, a third that is not there is REFUSED'); }
 
+  { const fr = body => freeze.freezeSite("function z(db, a, b, v) { var st = db.prepare('INSERT INTO zz_fix (id, name) VALUES (?, ?)'); " + body + ' }', 'viewer/zz.js', 1, 'fixture'), F = fixFrozen[5].row, G = fixFrozen[6].row, D4 = fixFrozen[3].row;
+    const why = [fr('st.run(v);'), fr('st.run(a, ...v);'), fr('st.run([a, b]); st.run(a, b);'), fr('st.run(a, b);\nst.run(a, b, v);')].map(x => x.why || 'NOT REFUSED');
+    P(F && F.each === true && !('more' in F) && G && G.each === true && G.more.length === 1 && G.args.join() === 'a.i,a.n' && G.more[0].join() === 'r.i,r.n' && D4 && !('each' in D4) && !('more' in D4), `a statement run one by one is frozen with each: true, one run from two places keeps both runs (args ${G && G.args.join()} · more ${G && JSON.stringify(G.more)}), and a row of the old form is written as before`);
+    P(/not given one array literal, or two or more plain values/.test(why[0]) && /not given one array literal, or two or more plain values/.test(why[1]) && /two forms/.test(why[2]) && /2 \? but 3 values at the run on line 2/.test(why[3]), `a single value that is not an array literal, a spread, runs of two forms and a run that does not give as many values as the statement has ? are REFUSED (${why.map(x => x.slice(0, 48)).join(' · ')})`); }
+
   P(newFixOk, `a save written new is proved by its run and the dictionary (2 of 2 sound ones); one that leaves out a NOT NULL column is read EXACT but never changes the table: not proved (${JSON.stringify(nfix.map(r => [r.fn, r.runs, r.dict_exact, r.changed]))})`);
   { const NSRC2 = NSRC.replace('{ name: r.n, qty: r.q }', '{ name: r.n }'), p2 = pairUp([], new Map([[NF, freeze.engineCalls(NSRC2)]]), nDoc.new), again = decl(nDoc, NSRC2, null, 2);
     P(NSRC2 !== NSRC && p2.gone.length === 1 && p2.unfrozen.length === 1 && again.rows && again.pruned === 1 && again.doc.new.length === 3, `a new save whose columns changed leaves its row without a call and the call without a row (gone=${p2.gone.length} no_row=${p2.unfrozen.length}); --new again replaces the row (pruned=${again.pruned})`); }
@@ -249,6 +264,13 @@ const provedNew = r => r.runs && r.dict_exact;
   R(swapped !== pilot && pilotSites.length > 0 && sp.filter(r => r.binding_same).length === pilotSites.length - 1, `two values swapped at one site fail that site's pairing (${sp.filter(r => r.binding_same).length} of ${pilotSites.length} left)`);
   const lc = SITES.find(o => o.table === 'scene_state'), lcCall = lc && pair.calls.get(lc), swapNames = lcCall && Object.assign({}, lcCall, { cols: [lcCall.cols[1], lcCall.cols[0], ...lcCall.cols.slice(2)] });
   const bad4 = lc ? judge(SQL, [lc], { calls: new Map([[lc, swapNames]]) }, access, DictSave, seed)[0] : null; R(bad4 && !bad4.same_rows && !bad4.binding_same, 'two names swapped in the column list given to an old insert that had none fail both its rows and its pairing');
+  { const eng = DDL + FIX.map(x => x[1]).join('\n') + '\n', judgeAs = text => { const src = eng.replace(text[0], text[1]); return src === eng ? null : judge(SQL, fixSites, pairUp(fixSites, new Map([['viewer/zz_fix.js', freeze.engineCalls(src)]])), pl.access, DictSave, seed); };
+    const second = judgeAs(['rs.forEach(function (r) { st.run(r.i, r.n); }); }', 'rs.forEach(function (r) { st.run(r.n, r.i); }); }']), form = judgeAs(['st.run(r.i, r.n, r.q, null); }); }', 'st.run([r.i, r.n, r.q, null]); }); }']);
+    R(second && !second[6].binding_same && second.filter(r => r.binding_same).length === FIX.length - 1 && fix[6].binding_same, 'two values swapped at the SECOND run of a statement run from two places fail its pairing (a judge of the first run only would pass it)');
+    R(form && !form[5].binding_same && form.filter(r => r.binding_same).length === FIX.length - 1 && fix[5].binding_same, 'a move that turns run(a, b) into run([a, b]) fails its pairing (the form is part of the save)'); }
+  { const W = "importScripts('lib.js', 'dxf2bim/core.js');\ntry { importScripts('../common/dict_save.js', 'shape.js'); } catch (e) {}\n", L = new Set(['modeller/shape.js']), C = new Set(['modeller/dxf2bim/core.js', 'modeller/shape.js']);
+    const ok = workerLate(W, L, C), noEngine = workerLate(W.replace("'../common/dict_save.js', ", ''), new Set(), C), late = workerLate(W.replace("'../common/dict_save.js', 'shape.js'", "'shape.js', '../common/dict_save.js'"), L, C);
+    R(ok === '' && /calls the engine, and never the engine/.test(noEngine) && /without the engine before it/.test(late), `a worker that imports a file calling the engine and not the engine, or the engine after a load-time reader, is named (${noEngine}; ${late})`); }
   put('grid_overlay.js', pilot.replace(/\bDictSave\./g, 'DictSaveX.'));
   const lost = await gen.build({ root: tmp, app: 'viewer', refs: [] }), gone = lost.access.filter(a => a.table === PILOT && a.mode === 'W' && a.file === PILOT_FILE).length === 0;
   const contractBlind = !gen.judgeWriters(lost, declared, 'viewer').stale.includes(PILOT + ' <- ' + PILOT_FILE);   // the contract counts the table's CREATE as a write: it alone would not see the saves go

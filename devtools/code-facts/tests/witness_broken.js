@@ -20,7 +20,8 @@ const say = s => console.log(s);
 // '@' stands for the shared object's local name in every planted string: spelled out, the index would take these strings for real fields (W-CODEFACTS-APPDEF)
 const at = o => typeof o === 'string' ? o.replace(/@/g, 'A') : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, at(v)]));
 const BASE = at({
-  'viewer/a.js': 'function setupA(@) {\n  @.count = 1;\n  @.spare = 2;\n  @.draw = function () { return @.count; };\n}\n',
+  'viewer/a.js': 'function setupA(@) {\n  @.count = 1;\n  @.spare = 2;\n  @.draw = function () { return @.count; };\n  @.viaLocal = 3;\n}\n',
+  'viewer/c.js': 'function useC() { var q = window.' + 'APP; return q.viaLocal; }\n',   // O7 (bim-ootb #4294): the object under another local name
   'viewer/b.js': 'function setupB(@) {\n  if (@.count > 0) @.draw();\n}\n',
   'viewer/tests/t.js': 'function setupT(@) {\n  console.log(@.spare);\n}\n'
 });
@@ -36,7 +37,8 @@ const CASES = [
   { name: 'the line that sets a read field is removed', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.count = 1;\n'), at('')) }), verdict: 'BROKEN', field: 'count', kind: 'lost-writer', was: 'viewer/a.js:2' },
   { name: 'a field only a test reads is removed', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.spare = 2;\n'), at('')) }), verdict: 'TESTS-ONLY', field: 'spare', kind: 'lost-writer', was: 'viewer/a.js:3' },
   { name: 'a new read of a name nothing sets', edit: f => Object.assign({}, f, { 'viewer/b.js': f['viewer/b.js'].replace(at('@.draw();'), at('@.draw(@.cuont);')) }), verdict: 'BROKEN', field: 'cuont', kind: 'no-writer', was: '' },
-  { name: 'a function and its only call are removed together', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.draw = function () { return @.count; };\n'), at('')), 'viewer/b.js': f['viewer/b.js'].replace(at(' @.draw();'), at(' void 0;')) }), verdict: 'CLEAN', rows: [], gone: 1 }
+  { name: 'a function and its only call are removed together', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.draw = function () { return @.count; };\n'), at('')), 'viewer/b.js': f['viewer/b.js'].replace(at(' @.draw();'), at(' void 0;')) }), verdict: 'CLEAN', rows: [], gone: 1 },
+  { name: 'the writer of a field read only through another local name of the object is removed', edit: f => Object.assign({}, f, { 'viewer/a.js': f['viewer/a.js'].replace(at('  @.viaLocal = 3;\n'), at('')) }), verdict: 'BROKEN', field: 'viaLocal', kind: 'lost-writer', was: 'viewer/a.js:5', rows: ['viewer/c.js:1'] }
 ];
 
 (async function main() {
@@ -52,6 +54,12 @@ const CASES = [
   // the planted tree's own never-read list: `spare` (read by the test only), and nothing else
   const u = F.unread({ root: tree }), unreadOk = u.rows.length === 1 && u.rows[0].Field === 'spare' && u.rows[0].TestReads === 1;
   say('  unread ' + JSON.stringify(u.rows));
+  // O7 red: the index without the alias rule (APPSURF_NO_ALIAS=1) does not see the reader through `q.`: the field is called never read, and its lost writer reports nothing
+  process.env.APPSURF_NO_ALIAS = '1';
+  const uOff = F.unread({ root: tree }), aliasCase = CASES[CASES.length - 1]; put(aliasCase.edit(BASE)); const bOff = F.broken({ root: tree, base: 'HEAD' }); put(BASE);
+  delete process.env.APPSURF_NO_ALIAS;
+  const aliasRed = uOff.rows.some(x => x.Field === 'viaLocal') && !u.rows.some(x => x.Field === 'viaLocal') && bOff.rows.length === 0;
+  say('  alias red: without the rule, never-read=' + JSON.stringify(uOff.rows.map(x => x.Field)) + ' and the lost writer reports ' + bOff.rows.length + ' row(s)');
 
   // the comb on a planted tree of its own: one field per class, then the cut is written and judged by `broken`
   const C = require('../comb.js'), tree2 = path.join(tmp, 'tree2'), put2 = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree2, f)), { recursive: true }); fs.writeFileSync(path.join(tree2, f), text); } };
@@ -128,11 +136,12 @@ const CASES = [
     .invariant('the add-on command shows the lib\'s lines in the Problems list, a test read as a warning, and nothing once the change is put back', () => addonOk)
     .invariant('a cut of a field somebody reads is BROKEN (the check sees a wrong cut)', () => redCut)
     .invariant('the same index on both sides reports nothing (the verdict comes from the difference)', () => blind)
+    .invariant('a reader through another local name of the object is seen; without the alias rule it is not (the field reads as never read, its lost writer as nothing)', () => aliasRed)
     .redControl(rs => { rs[1].same_lines = false; return rs; })
     .run(say);
-  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk;
+  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk && aliasRed;
   say('§BROKEN_W cases=' + rows.length + ' same_lines=' + rows.filter(r => r.same_lines).length + '/' + rows.length + ' verdicts=' + rows.filter(r => r.verdict === r.want_verdict).length + '/' + rows.length +
-    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
+    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' alias_reader_red=' + (aliasRed ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
     ' verdict=' + (!pick ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exitCode = !pick ? 2 : ok ? 0 : 1;
