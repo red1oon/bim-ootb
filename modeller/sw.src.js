@@ -95,6 +95,7 @@ const PRECACHE_ASSETS = [
   'open_building_db.js',   // U7 the one reader of the open building's DB (Properties panel, edit deltas, project order)
   'ifc_open_worker.js',
   'dxf2bim/native_maps.json',
+  '../common/dict_save.js',
   '../common/file_store.js',   // §FILESTORE-OPEN: loaded on ?open=store: only (BIMDOC_OPEN_FILE_STORE.md)
   'patches/duplex_rules.db.sql',     // §BAND-MIX (bim-compiler MODELLER_MASTER.md): the mesh mix of the residential band rows + their 26 device meshes (1.9 MB text, 326 KB gzipped)
   'patches/terminal_rules.db.sql',   // §12 (DISC_WALK_BAND_NO_HOST.md): borrowed-band source floors, self-heal rules patch

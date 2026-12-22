@@ -16,6 +16,7 @@
   var BD = (typeof module !== 'undefined' && module.exports)
     ? require('../erp/bigdecimal.js')
     : (global.BigDecimal);
+  var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   var HALF_UP = BD.RoundingMode.HALF_UP;
   // §EXACT_LOOKUP_BLINDSPOT P2 — resolved LAZILY (called only inside foldProjectOrder, never at
   // module-load time): viewer.html loads proj_fold.js (:868) BEFORE schedule_author.js (:932), so
@@ -71,17 +72,16 @@ function _scalar(db, sql, params) {
     var Z = function () { return { i: BigInt(0), sc: 0 }; }, P = { pa: Z(), pq: Z(), pm: Z(), ca: Z(), cq: Z(), ia: Z(), iq: Z() }, PH = {}, TK = {};
     q('SELECT c_projectline_id, plannedqty, plannedprice, committedamt, committedqty, invoicedamt, invoicedqty, c_projectphase_id, c_projecttask_id, isactive FROM C_ProjectLine WHERE c_project_id=?', [projId]).forEach(function (r) {
       var amt = _decMul(_dec(r[1]), _dec(r[2])), margin = { i: BigInt(0), sc: 0 };
-      db.run('UPDATE C_ProjectLine SET plannedamt=?, plannedmarginamt=? WHERE c_projectline_id=?', [_decStr(amt), _decStr(margin), r[0]]);
+      DictSave.update(db, 'C_ProjectLine', { plannedamt: _decStr(amt), plannedmarginamt: _decStr(margin) }, { c_projectline_id: r[0] });
       if (r[9] !== 'Y') return;
       P.pa = _decAdd(P.pa, amt); P.pq = _decAdd(P.pq, _dec(r[1])); P.pm = _decAdd(P.pm, margin); P.ca = _decAdd(P.ca, _dec(r[3])); P.cq = _decAdd(P.cq, _dec(r[4])); P.ia = _decAdd(P.ia, _dec(r[5])); P.iq = _decAdd(P.iq, _dec(r[6]));
       if (r[7] != null) { var h = PH[r[7]] = PH[r[7]] || { a: Z(), c: Z() }; h.a = _decAdd(h.a, amt); h.c = _decAdd(h.c, _dec(r[3])); }
       if (r[8] != null) { var k = TK[r[8]] = TK[r[8]] || { a: Z(), c: Z() }; k.a = _decAdd(k.a, amt); k.c = _decAdd(k.c, _dec(r[3])); }
     });
-    db.run('UPDATE C_Project SET PlannedAmt=?, PlannedQty=?, PlannedMarginAmt=?, CommittedAmt=?, CommittedQty=?, InvoicedAmt=?, InvoicedQty=? WHERE C_Project_ID=?',
-      [_decStr(P.pa), _decStr(P.pq), _decStr(P.pm), _decStr(P.ca), _decStr(P.cq), _decStr(P.ia), _decStr(P.iq), projId]);
+    DictSave.update(db, 'C_Project', { PlannedAmt: _decStr(P.pa), PlannedQty: _decStr(P.pq), PlannedMarginAmt: _decStr(P.pm), CommittedAmt: _decStr(P.ca), CommittedQty: _decStr(P.cq), InvoicedAmt: _decStr(P.ia), InvoicedQty: _decStr(P.iq) }, { C_Project_ID: projId });
     q('SELECT C_ProjectPhase_ID FROM C_ProjectPhase WHERE C_Project_ID=?', [projId]).forEach(function (r) { var h = PH[r[0]] || { a: Z(), c: Z() };   // a phase whose lines carry no phase: legacy updates only phases that HAVE lines
-      if (PH[r[0]]) db.run('UPDATE C_ProjectPhase SET PlannedAmt=?, CommittedAmt=? WHERE C_ProjectPhase_ID=?', [_decStr(h.a), _decStr(h.c), r[0]]);
-      q('SELECT C_ProjectTask_ID FROM C_ProjectTask WHERE C_ProjectPhase_ID=?', [r[0]]).forEach(function (t) { var k = TK[t[0]]; if (k) db.run('UPDATE C_ProjectTask SET PlannedAmt=?, CommittedAmt=? WHERE C_ProjectTask_ID=?', [_decStr(k.a), _decStr(k.c), t[0]]); });
+      if (PH[r[0]]) DictSave.update(db, 'C_ProjectPhase', { PlannedAmt: _decStr(h.a), CommittedAmt: _decStr(h.c) }, { C_ProjectPhase_ID: r[0] });
+      q('SELECT C_ProjectTask_ID FROM C_ProjectTask WHERE C_ProjectPhase_ID=?', [r[0]]).forEach(function (t) { var k = TK[t[0]]; if (k) DictSave.update(db, 'C_ProjectTask', { PlannedAmt: _decStr(k.a), CommittedAmt: _decStr(k.c) }, { C_ProjectTask_ID: t[0] }); });
     });
     return { plannedAmt: _decStr(P.pa), plannedQty: _decStr(P.pq) };
   }
@@ -252,17 +252,17 @@ function _scalar(db, sql, params) {
             id('C_ProjectPhase', 'C_ProjectPhase_ID'); id('C_ProjectTask', 'C_ProjectTask_ID'); id('C_ProjectLine', 'c_projectline_id');
             var cnt = function (sql) { return Number(_scalar(db, sql, [projId]) || 0); };
             var rep = { lines: cnt("SELECT COUNT(*) FROM C_ProjectLine WHERE C_Project_ID=?"), tasks: cnt("SELECT COUNT(*) FROM C_ProjectTask WHERE C_ProjectPhase_ID IN (SELECT C_ProjectPhase_ID FROM C_ProjectPhase WHERE C_Project_ID=?)"), phases: cnt("SELECT COUNT(*) FROM C_ProjectPhase WHERE C_Project_ID=?"), order: 0 };
-            db.run("DELETE FROM C_ProjectLine WHERE C_Project_ID=?", [projId]);
+            DictSave.remove(db, 'C_ProjectLine', { C_Project_ID: projId });
             db.run("DELETE FROM C_ProjectTask WHERE C_ProjectPhase_ID IN (SELECT C_ProjectPhase_ID FROM C_ProjectPhase WHERE C_Project_ID=?)", [projId]);
-            db.run("DELETE FROM C_ProjectPhase WHERE C_Project_ID=?", [projId]);
+            DictSave.remove(db, 'C_ProjectPhase', { C_Project_ID: projId });
             var po = _scalar(db, "SELECT C_Order_ID FROM C_Order WHERE Description=? AND DocStatus='DR'", ['BIM PO: ' + building]);
-            if (po != null) { db.run("DELETE FROM C_OrderLine WHERE C_Order_ID=?", [po]); db.run("DELETE FROM C_Order WHERE C_Order_ID=?", [po]); rep.order = 1; }
+            if (po != null) { DictSave.remove(db, 'C_OrderLine', { C_Order_ID: po }); DictSave.remove(db, 'C_Order', { C_Order_ID: po }); rep.order = 1; }
             else if (_scalar(db, "SELECT C_Order_ID FROM C_Order WHERE Description=?", ['BIM PO: ' + building]) != null) notes.push('VERSION_PO_KEPT the purchase order is no longer a draft: it is not replaced');
             db.run("UPDATE C_Project SET Description=?,PlannedAmt=0,PlannedQty=0 WHERE C_Project_ID=?", [VPFX + tag, projId]);
             version.state = 'replaced'; version.replaced = rep;
           }
         }
-      } else if (cur == null || String(cur) === '') { db.run("UPDATE C_Project SET Description=? WHERE C_Project_ID=?", [VPFX + tag, projId]); version.state = 'adopted'; }
+      } else if (cur == null || String(cur) === '') { DictSave.update(db, 'C_Project', { Description: VPFX + tag }, { C_Project_ID: projId }); version.state = 'adopted'; }
       else { version.state = 'untagged'; notes.push('VERSION_UNTAGGED project=' + building + ' has its own description: no tag stored, no replacement (find-or-create as before)'); }
     }
     if (version.state === 'refused') {   // actuals exist: the old order stands whole; folding the new model beside it would mix two models
@@ -324,7 +324,7 @@ function _scalar(db, sql, params) {
           [phId, projId, CL, OG, now, U, now, U, ph, P.seqno, sDate, eDate, _uu()]);
         created.phases++;
       } else {
-        db.run("UPDATE C_ProjectPhase SET SeqNo=?,StartDate=?,EndDate=? WHERE C_ProjectPhase_ID=?", [P.seqno, sDate, eDate, phId]);
+        DictSave.update(db, 'C_ProjectPhase', { SeqNo: P.seqno, StartDate: sDate, EndDate: eDate }, { C_ProjectPhase_ID: phId });
       }
       seqLog.push({ phase: ph, seqno: P.seqno, start: sDate ? sDate.slice(0, 10) : null, end: eDate ? eDate.slice(0, 10) : null });
 
@@ -416,15 +416,14 @@ function _scalar(db, sql, params) {
              qtyStr, rateStr, amtStr, prodId, catId, phId, lnTask, _uu()]);
           created.lines++;
         } else {
-          db.run("UPDATE C_ProjectLine SET plannedqty=?,plannedprice=?,plannedamt=?,c_projectphase_id=?,c_projecttask_id=? WHERE c_projectline_id=?",
-            [qtyStr, rateStr, amtStr, phId, lnTask, lnId]);
+          DictSave.update(db, 'C_ProjectLine', { plannedqty: qtyStr, plannedprice: rateStr, plannedamt: amtStr, c_projectphase_id: phId, c_projecttask_id: lnTask }, { c_projectline_id: lnId });
         }
         lineNo += 10;
         projQty += cnt;
       });
 
       // roll up phase amount
-      db.run("UPDATE C_ProjectPhase SET PlannedAmt=? WHERE C_ProjectPhase_ID=?", [phAmt.toString(), phId]);
+      DictSave.update(db, 'C_ProjectPhase', { PlannedAmt: phAmt.toString() }, { C_ProjectPhase_ID: phId });
       projAmt = projAmt.add(phAmt);
     });
 
@@ -496,7 +495,7 @@ function _scalar(db, sql, params) {
           [phId, projId, CL, OG, now, U, now, U, nm, seq, s, e, amt, _uu()]);
         created.phases++;
       } else {
-        db.run("UPDATE C_ProjectPhase SET SeqNo=?,StartDate=?,EndDate=?,PlannedAmt=? WHERE C_ProjectPhase_ID=?", [seq, s, e, amt, phId]);
+        DictSave.update(db, 'C_ProjectPhase', { SeqNo: seq, StartDate: s, EndDate: e, PlannedAmt: amt }, { C_ProjectPhase_ID: phId });
         created.updated++;
       }
     });

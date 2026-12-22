@@ -146,7 +146,7 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no new name for the shared object (`A` / `APP`), no use of it the index cannot tie;
 - no new database handle name;
 - no SQL assembled at run time where a literal works;
-- a plain row save in the Viewer goes through `DictSave` (`common/dict_save.js`: insert, replace, insertIgnore, update, remove, clear, and `prepare` for a loop), not a hand-written
+- a plain row save in the Viewer or the Modeller goes through `DictSave` (`common/dict_save.js`: insert, replace, insertIgnore, update, remove, clear, and `prepare` for a loop), not a hand-written
   statement; every `DictSave` call has a row in `common/tests/dict_save_sites.json`, or W-DICT-SAVE fails, in CI too, and prints the command: a save you write new is declared with
   `node scripts/dict_save_freeze.js --new <file>:<line>` (refused when it replaced a hand-written save: that is a move); before you move an old one, freeze it
   (`node scripts/dict_save_freeze.js <file>:<line>`; one that stays hand-written beside a moved one is listed with `--stays "<reason>"`); a moved save changed on purpose is
