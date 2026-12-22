@@ -318,6 +318,13 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
 
 - **The held-out models miss the same things Jebel misses** (`§TWIN_MISSING`, the four with the most): pipe insulations 768, pipe accessories 347, structural rebar 169, structural connections 122, cable trays and
   their fittings 104, duct accessories 49, plumbing equipment 35. Upstream's head names insulation, accessories, cable trays and rebar among its 25 commits: T6 on the samples is the next count to take.
+- **T6 on the held-out, taken (`samples_head.out`, `§TWIN_SAMPLE_NEXT_PIN_SUM`; the plain upstream head against our pin, both read the direct way):** the twelve samples go **36,535 -> 38,064 right of 42,056
+  (86.9 -> 90.5 %)**; 1,633 elements newly read, **every one in Revit's twin**; missing with a body 1,834 -> 279. Largest: Golden Nugget services 5,369 -> 6,359 (739 pipe insulations, 187 valves), Snowdon Towers
+  Plumbing 6,243 -> 6,404 of 6,404, the Japanese services sample 4,615 -> 4,727, Golden Nugget architecture 2,098 -> 2,230 (143 reinforcing bars).
+- **42 elements read WORSE on the head, in two classes, both worth knowing before the pin moves:** (a) 11 walls, every one with a door or window opening: the plain head has no patch 0004, the same cause as
+  Architecture's 28 (the move carries 0004); (b) **31 rooms on two samples (Snowdon Towers Architectural 19, Golden Nugget architecture 12): their body changed from the record's box to the saved mesh
+  (upstream's "a room under a ceiling that steps or slopes has its real shape", one of the 25 commits), and 21 of them went from within 50 mm of Revit's own room to off it.** Jebel's 94 rooms do not move. Not
+  looked into further: it is a public, repeatable case (Autodesk's own samples and Revit's own export) and belongs in a report upstream once the owner has read it.
 - One sample (Golden Nugget, architecture and engineering) has 951 products with NO ElementId in Revit's file (steel fasteners, plates): they cannot be joined to anything and are counted apart as not-elements
   (`§BOARD_ADDS_UP`), a rule added to the board for it.
 - Held-out lands where Jebel does (86.9 % on twelve public models against 88.5 % on Jebel's seven): the board's figure is not a property of one project.
