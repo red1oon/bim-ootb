@@ -1,0 +1,132 @@
+# ⚠ DO NOT REMOVE — RVT EXTRUDED PARITY
+Scope: why the extruded bodies (slabs, standard walls) the .rvt reader writes sit off the bodies in Revit's own IFC export of the same model.
+Curved (Hermite) shapes are another lane: not here. Counts and millimetres only in this file; ids, names and paths are in
+`~/.cache/rvt_bridge/runs/extruded/NOTE.txt`. Read the log after every run: an exit code is not evidence.
+
+Fixed for every step below:
+- Reader output judged = kept output of the current pin (`runs/pinmove_ac16c88/arch/new.ifc`). The reader is NOT run on the architecture file.
+- Reference = Revit's own IFC of the same model. Join = Revit ElementId (the IFC Tag); all products of one id are one body.
+- Frame = the ONE model frame (`runs/trimtol/frame.json`). No per-element alignment.
+- Measure = 400 area-weighted points on each mesh, exact distance to the other mesh's nearest triangle, both ways, uncapped; the element's figure is the largest.
+- "Off" = largest gap over 50 mm.
+
+## E0 — SPEC: the starting count on the current pin
+**Issue it proves or disproves:** "46 of 71 slabs and 30 of 35 standard walls are metres off" was measured on the old pin, through web-ifc, keeping only the
+first product of an id. Is it still true on the current pin, with one mesher (IfcOpenShell) for both sides and all products of an id?
+- **E0a RED control** (`§EXTRUDED_RED`): a body against itself = 0 (< 0.001 mm); shifted 10 mm across its largest face = 10 mm ± 0.5. Else the run is FAIL.
+- **E0b count** (`§EXTRUDED_COUNT`): per Revit class (slab, standard wall, wall), judged / off / over 1 m. Nothing judged = INCONCLUSIVE.
+- **E0c groups** (`§EXTRUDED_GROUP`): the off elements by our body source and class. Largest group is worked first.
+- Verdict E0 = PASS when RED holds and judged > 0 (it is a measurement: PASS says the count can be trusted, not that parity holds). Parity verdict = PASS only at 0 off.
+
+## E1 — SPEC: what the off walls share
+**Issue it proves or disproves:** "the off walls are extrusions placed or sized wrong". If so, their two extents differ in length, thickness or height; if the
+extents agree, the gap is material inside the outline (an opening or a cut one side lacks).
+- `§EXTRUDED_WALL` per off wall: extents of both bodies along our wall's own length, thickness and height axes (our extrusion's axes, one frame), end differences in mm.
+- `§EXTRUDED_WALLGROUP`: counts by cause word: `opening` (extents within 50 mm on all six sides, volume differs), `length`, `top`, `base`, `thick`, split by body source.
+- INCONCLUSIVE when no off wall is judged.
+
+## SG2 — SPEC: the door holes
+**Issue it proves or disproves:** "a door's hole in our walls is the door's record box (open leaf included) because the reader throws away the outline it read from the
+door's symbol when the box reaches more than 0.5 ft past it" (`rvt-rs src/ifc/mod.rs` `filler_type_cut`, `WINDOW_TRIM_MAX_FEET`).
+- `§SG2_RULE` per filled hole: was the symbol's outline read (our IFC writes `Qto_OpeningElementBaseQuantities` only then), how far does the hole reach past Revit's on
+  each side. The claim needs: every hole with a side over 152.4 mm is wrong, every hole without one is right. One exception = FAIL.
+- `§SG2_AFTER` (no reader run is allowed on the architecture file): the kept IFC with each refused hole redrawn at the outline's own width, placed by OUR door's own frame
+  mesh (never by Revit's hole), measured by the E0 judge. RED: holes moved 100 mm sideways must raise the count again.
+
+## SG3 — SPEC: the ends 500 mm short, the holes nothing fills, the joined ends
+**Issue it proves or disproves:** "the walls still off after SG2 share a few causes". Three candidates, each judged alone on the SG2 copy:
+- `§SG3_PLANE`: walls whose one end is 500 mm ± 2 short: do all those ends lie on one plane of the building, and does anything in OUR file stand on the plane Revit's ends
+  reach? One plane in ours and one in Revit's, with walls of unrelated types on it = something moved between the two saves, not a reader fault. Scattered ends = a reader fault.
+- `§SG3_HOLES`: cut Revit's own unfilled holes into our walls: how many walls come within 50 mm. That number is the group's size (a measurement of the cause, not a fix).
+- `§SG3_ENDS`: ends off by one joined wall's thickness or half of it: counted by which of the two it equals.
+
+### SG3, corrected by the data before it was built
+The first SG3 guess ("something moved between the two saves") was tested against the .rvt itself and is FALSE: see the result. The spec that replaces it:
+
+**Issue it proves or disproves:** "for the walls still off, the reader has ALREADY read Revit's own finished mesh of the wall (it takes the wall's `NetVolume` from it)
+and still draws its own prism" (`rvt-rs src/ifc/saved_meshes.rs`, `attach_impl`: walls feed quantities only; beams and columns whose body disagrees switch to the mesh).
+- `§SG3_VOLUME` per wall, no reader run: our IFC's `NetVolume` against Revit's body volume and against our drawn body's volume (0.5 %).
+  Claim holds when, on the off walls that have a `NetVolume`, it equals Revit's; RED = on the walls within 50 mm it equals BOTH.
+- `§SG3_FIX` (debug copy; reader run on the structure file only): a wall whose saved mesh decoded whole, with nothing hosted in it, and whose drawn prism differs from the
+  mesh (volume over 0.1 %, or a prism corner over 5 mm from every mesh vertex) is drawn from the mesh. Before / after against Revit's structure IFC, by the E0 judge.
+  PASS = fewer walls off, none newly off, no other element's body changed. A wall that hosts an opening is left alone (the hole would be cut twice) and counted.
+
+# RESULTS 2026-12-22 (reader pin `ac16c88a` + our patches 0002, 0003; file:line are in that tree)
+
+**State of parity: FAIL.** Three smoking guns proven. Two few-line fixes stand in the debug reader (`fix_1.patch`, `fix_2.patch`), neither measured on the
+architecture file by a reader run. No product code changed, nothing pushed.
+
+## E0 — RESULT: the starting count (log `e0.log`)
+| claim | measured | verdict |
+|---|---|---|
+| E0a RED | itself 0.000 mm; shifted 10 mm reads 10.000 mm | PASS |
+| E0b slabs | 102 judged, **5 off**, 0 over 1 m, median 5.9 mm | parity FAIL |
+| E0b standard walls | 298: 296 judged, **78 off**, 17 over 1 m, median 0.8 mm; **2 have no body left** (their hole eats the wall) | parity FAIL |
+| E0b other walls (Revit `IfcWall`) | 33 judged, **30 off**, 6 over 1 m | parity FAIL |
+
+"30 of 35 standard walls" counted only bodies of more than 12 triangles; over all standard walls the old file said 77 of 296.
+
+## SG1 — the slabs were the old measure's fault, not the reader's (log `sg1.log`)
+Revit writes 41 of these slab ids as several products; the old comparison kept one product per id and measured our whole slab against one part of Revit's.
+| claim | measured | verdict |
+|---|---|---|
+| old off slabs that are within 50 mm once all parts of the id are compared | 39 of 44 | PASS |
+| those 39 are all multi-part in Revit | 39 of 39 | PASS |
+| RED: compare only one part again | 41 of 41 multi-part slabs read off, median 27 mm from the old figures | PASS |
+
+Nothing to fix in the reader. **The slab line of the route comparison (46 of 71) is withdrawn.** Walls are not touched by this (0 of 77 standard walls changed).
+
+## SG2 — a door's hole is cut as wide as its open leaf (logs `sg2_sim.log`, `sim2.log`, `judge_sim2red.log`, `test1_green.log`, `test1_red.log`, `test_ifc_all.log`)
+The reader reads the outline the door's symbol cuts, then refuses it when the door's record box reaches more than 0.5 ft (152 mm) past it, and cuts the box
+instead (`src/ifc/mod.rs:2305` the limit, `:2347` the test, in `filler_type_cut`). The box holds the leaf drawn open, 500-1,040 mm past the opening.
+| claim | measured | verdict |
+|---|---|---|
+| holes in walls filled by a door; outline read; refused by the limit | 52; 48; **42** | measured |
+| refused = wrong against Revit, not refused = right | 48 of 48 holes that have a Revit twin (41 wrong, 7 right) | PASS |
+| outline width at our own door mesh's middle = Revit's hole | edges within 1.1 mm on 41 of 41 | PASS |
+| holes redrawn that way in a copy of the kept IFC (a simulation, no reader run) | standard walls **78 off + 2 without a body → 63**; other walls **30 → 27** | PASS |
+| RED: the same holes 100 mm sideways | 81 and 30 off | PASS |
+
+Of the 90 walls then off, 2 are 1-2 mm slivers of walls that are all door, made by the redraw's 1 mm; **88 are real**.
+**Fix 1 (`fix_1.patch`):** where the opening IS the symbol's own outline, the 0.5 ft limit does not apply (it still must lie in the box).
+Unit test with a real door's sizes (0.90 m opening, 1.65 m box): passes with the fix, fails with the limit put back; the reader's 123 `ifc` unit tests pass with both fixes.
+Not measured: the fixed reader on any file with such doors. The structure and plumbing files have no doors. The fix also needs the reader to have placed the outline
+(the instance's transform), which the kept output does not show for these 42 doors.
+
+## SG3 — the reader has Revit's finished wall and draws its own prism (logs `sg3_vol_arch.log`, `sg3_plane.log`, `sg3_eligible.log`, `s0.log`, `s1.log`, `sg3_fix.log`)
+Every wall's saved mesh is decoded for its quantities (`src/ifc/saved_meshes.rs:595`, `:823`), then dropped unless the wall is a bare box (`:911`). Beams and columns whose
+body disagrees with their mesh already switch to it (`:826` onward); walls do not. So wrong ends, missing recesses and missing cuts stay.
+| claim | measured on the architecture model, after SG2 | verdict |
+|---|---|---|
+| the .rvt's own mesh volume = Revit's body volume on the off walls | **73 of 73** that have one (71 real walls + the 2 slivers); 17 have none | PASS |
+| same on walls within 50 mm, and = ours | 238 and 232 of 240 | PASS |
+| the 12 walls whose end is 500 mm short | mesh = Revit 12 of 12, mesh = ours 0 of 12 | reader fault |
+
+My first explanation of those 12 (all on two planes, so "the model was edited between the .rvt and the IFC") is **withdrawn**: the .rvt's own mesh has Revit's length.
+
+**Fix 2 (`fix_2.patch`):** a wall with a whole mesh, no opening of ours in it, and a prism that differs from the mesh is drawn from the mesh.
+Of the 88 walls, 63 have a matching mesh volume and no opening (what the fix should reach; **not run on the architecture file**), 8 have it but hold an opening
+(the hole would be cut twice), 17 have no mesh volume.
+
+### Fix 2 on the structure file (the one run, 17 s, 1.8 GB)
+**The structure .rvt and Revit's structure IFC are NOT the same save**, so that IFC is a weak reference: 56 of 131 slabs and walls have another type name
+(architecture: 0 of 431), and footings read from Revit's own mesh stand 1.1 m off. So the first two rows count most.
+| claim | before | after | verdict |
+|---|---|---|---|
+| walls whose body volume is not their own saved mesh's (of 55 with a volume) | 32 | **0** | PASS |
+| other bodies changed (4,037 compared) | | 42 changed, all walls | PASS |
+| standard walls off Revit's IFC (60 judged) | 52 | 38 | better |
+| other walls off Revit's IFC (18 judged) | 17 | 16 | better |
+| none newly off | | **1 newly off** (100 mm: the mesh has a recess Revit's IFC lacks) | **FAIL** |
+
+41 of the changed walls are judged: 28 closer, 5 further, 16 now within 50 mm. The 5 further and the 1 newly off fit "another save"; that is not proven per wall.
+**Fix 2 is therefore not cleared** until it is run on the architecture file, where both sides agree.
+
+## Left, as counts (architecture)
+- 17 walls with no mesh volume in our output: cause not found (fix 2 may reach the 15 without an opening; not measured).
+- 8 walls with a door hole plus another difference: cause known (SG3), fix 2 leaves them out on purpose.
+- 5 slabs, 141-300 mm: ours is larger. 1 is Revit's slab before its neighbours' cuts (0 mm when uncut, `slab_uncut.log`); 4 not explained.
+
+## Not measured
+- Either fix on the architecture file (reader runs barred there); both together on a file with doors. NEXT = one capped run of the debug reader on it, then `dump.py` + `judge.py`.
+- Body cost: fix 2 replaces 12-triangle prisms with saved meshes (structure: +125,272 triangles for 42 walls, IFC 33.8 → 38.3 MB).
