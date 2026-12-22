@@ -9,6 +9,9 @@
 // (C) dict_exact: the dictionary built from the tree reads the call EXACT.
 // PROVES: common/dict_save.js, scripts/gen_code_dict.js, scripts/dict_save_freeze.js, viewer/grid_overlay.js, viewer/helpers.js, viewer/scene.js, viewer/blue_fold.js, viewer/doc_canvas.js, viewer/find_erp_push.js, viewer/grid_drag.js, viewer/grid_recompose.js, viewer/routewalker.js, viewer/vertex_weld.js, viewer/wizard_classify.js, viewer/wizard_storeys.js
 //
+// A SAVE WRITTEN NEW (G2b B2b, bim-ootb #4278) has no old statement: its row is in the list's `new` (scripts/dict_save_freeze.js --new) and is judged by `runs` (the
+// engine against THIS witness's own hand-written text for the verb, handSql below, on the table's schema; a step must change the table) and `dict_exact`.
+// Every engine call has a row, moved or new; no row is without its call (gone=0). Each FAIL line prints the command that cures it.
 // POPULATION: N = the rows of common/tests/dict_save_sites.json (each written by scripts/dict_save_freeze.js from the tree BEFORE its move, and re-read here from
 // that commit when it is in the clone). A second N = every engine call the tree holds outside tests: a call with no frozen row FAILS (nothing moves unproved).
 // A hand-written row save left beside a moved one (same file, same table) FAILS unless the file's `stays` list names it with its reason.
@@ -23,7 +26,8 @@ const { Witness } = require('../../witness_kit/contract');
 const gen = require('../../scripts/gen_code_dict.js'), freeze = require('../../scripts/dict_save_freeze.js');
 const DictSave = require('../dict_save.js');
 const ROOT = paths.ootb(), PILOT = 'saved_sections', PILOT_FILE = 'viewer/grid_overlay.js', arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
-const LIST = JSON.parse(fs.readFileSync(arg('--sites') || path.join(ROOT, freeze.FILE), 'utf8')), SITES = LIST.sites, STAYS = LIST.stays || [], SEED = 'erp/ad_seed.db';
+const LIST = JSON.parse(fs.readFileSync(arg('--sites') || path.join(ROOT, freeze.FILE), 'utf8')), SITES = LIST.sites, NEW = LIST.new || [], STAYS = LIST.stays || [], SEED = 'erp/ad_seed.db';
+const FREEZE = 'node scripts/dict_save_freeze.js';
 const lines = [], say = l => { lines.push(l); console.log(l); };
 const handleOf = c => 'DictSave.' + (c.via === 'prepare' ? 'prepare' : c.verb), engineRow = a => /^DictSave\./.test(a.handle);
 
@@ -90,13 +94,7 @@ function sameRows(SQL, schema, o, c, engine) {
   [sa, sb].forEach(x => x && x.free()); a.close(); b.close();
   return { ok, steps: steps.length, changed };
 }
-/** Pair each frozen row with its call in the tree: the n-th of the same file, function, table and verb. -> { calls: Map row → call, unfrozen: calls with no row } */
-function pairUp(sites, callsByFile) {
-  const key = (f, x) => [f, x.fn, String(x.table).toLowerCase(), x.verb].join('|'), pool = new Map(), out = new Map();
-  for (const [f, calls] of callsByFile) for (const c of calls) { const k = key(f, c); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(Object.assign({ file: f }, c)); }
-  for (const o of sites) { const p = pool.get(key(o.file, o)); if (p && p.length) out.set(o, p.shift()); }
-  return { calls: out, unfrozen: [...pool.values()].flat() };
-}
+const pairUp = freeze.pairUp;   // ONE pairing, the freeze script's: `new` rows by their column names, then the moved rows in order
 /** The three judges on a list of sites. */
 function judge(SQL, sites, pair, access, engine, seed) {
   return sites.map((o, i) => { const c = pair.calls.get(o), schema = schemaOf(SQL, access, o.file, o.table, seed), all = schema ? schema.info.map(x => x.name) : [], A = c && schema ? sameRows(SQL, schema, o, c, engine) : { ok: false, steps: 0, changed: 0 };
@@ -104,6 +102,19 @@ function judge(SQL, sites, pair, access, engine, seed) {
     return { site: i + 1, at: o.file + ':' + (c ? c.line : '?'), fn: o.fn, table: o.table, verb: o.verb, via: o.via, schema: schema ? schema.from : null, steps: A.steps, changed: A.changed, same_rows: A.ok && A.changed > 0, binding_same: !!schema && bindingSame(o, c, all), text_same: !!c && !!schema && textSame(o, c, all), dict_exact: !!row && row.certainty === 'EXACT' }; });
 }
 const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact;
+/** The hand-written statement a new save stands for: this witness's own text, written apart from the engine's sqlOf. */
+function handSql(o) {
+  const marks = o.cols.map(() => '?').join(', '), eq = n => n.map(c => c + ' = ?'), into = { insert: 'INSERT INTO', replace: 'INSERT OR REPLACE INTO', insertIgnore: 'INSERT OR IGNORE INTO' }[o.verb];
+  return into ? `${into} ${o.table} (${o.cols.join(', ')}) VALUES (${marks})` : o.verb === 'update' ? `UPDATE ${o.table} SET ${eq(o.cols).join(', ')} WHERE ${eq(o.where).join(' AND ')}`
+    : o.verb === 'remove' ? `DELETE FROM ${o.table} WHERE ${eq(o.cols).join(' AND ')}` : `DELETE FROM ${o.table}`;
+}
+/** The two judges of a save written new: it runs as its hand-written text does and changes the table; the dictionary reads the call EXACT. */
+function judgeNew(SQL, news, pair, access, engine, seed) {
+  return news.map((o, i) => { const c = pair.calls.get(o), schema = schemaOf(SQL, access, o.file, o.table, seed), A = c && schema ? sameRows(SQL, schema, { table: o.table, verb: o.verb, via: o.via, sql: handSql(o) }, c, engine) : { ok: false, steps: 0, changed: 0 };
+    const row = c && access.find(a => a.file === o.file && a.line === c.line && a.mode === 'W' && a.handle === handleOf(c) && a.table === o.table);
+    return { new: i + 1, at: o.file + ':' + (c ? c.line : '?'), fn: o.fn, table: o.table, verb: o.verb, via: o.via, schema: schema ? schema.from : null, steps: A.steps, changed: A.changed, runs: A.ok && A.changed > 0, dict_exact: !!row && row.certainty === 'EXACT' }; });
+}
+const provedNew = r => r.runs && r.dict_exact;
 
 (async () => {
   const SQL = await require(paths.nodeModule('sql.js'))(), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -118,7 +129,7 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   // every engine call of the tree outside tests (common/ too), and the dictionary of each app that has one
   const calls = new Map(), apps = new Set(['viewer']);
   for (const app of [...gen.APPS, 'common']) for (const f of gen.listFiles(ROOT, app)) { if (f === 'common/dict_save.js') continue; const s = read(f); if (!/\bDictSave\s*\./.test(s)) continue; const cs = freeze.engineCalls(s); if (cs.length) { calls.set(f, cs); if (app !== 'common') apps.add(app); } }
-  const total = [...calls.values()].flat().length, pair = pairUp(SITES, calls), access = [], contract = { undeclared: 0, lost: 0 };
+  const total = [...calls.values()].flat().length, pair = pairUp(SITES, calls, NEW), access = [], contract = { undeclared: 0, lost: 0 };
   let declared = null;
   for (const app of apps) {   // one reference schema, the tracked ERP seed; the rest is the tables' own CREATE / ALTER in the files
     const res = await gen.build({ root: ROOT, app, refs: [path.join(ROOT, SEED)] }), dec = gen.declaredWriters(gen.readQuestions(ROOT, app).doc), J = gen.judgeWriters(res, dec, app); access.push(...res.access); if (app === 'viewer') declared = dec;
@@ -127,11 +138,14 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   const inDict = access.filter(a => engineRow(a)).length, moved = new Set(SITES.map(o => o.file + '|' + o.table));
   for (const m of moved) { const [f, t] = m.split('|'); if (!access.some(a => a.file === f && a.table === t && a.mode === 'W')) contract.lost++; }
   const stayKey = x => [x.file, x.table, freeze.flat(x.sql)].join('|'), stays = new Set(STAYS.map(stayKey)), inTree = new Set(access.filter(a => gen.isHandRowSave(a)).map(stayKey)), staysInTree = STAYS.filter(x => inTree.has(stayKey(x))).length;
+  STAYS.filter(x => !inTree.has(stayKey(x))).forEach(x => say(`  FAIL a \`stays\` row whose hand-written statement is gone from the tree: ${x.file} [${x.fn}] ${x.table} (row of line ${x.line}). It was moved or deleted: ${FREEZE} --drop ${x.file}`));
   const handLeft = access.filter(a => moved.has(a.file + '|' + a.table) && gen.isHandRowSave(a) && !stays.has(stayKey(a))); handLeft.forEach(a => say(`  FAIL a hand-written row save is left beside a moved one: ${a.file}:${a.line} ${a.sql}`));
-  pair.unfrozen.forEach(c => say(`  FAIL an engine call with no frozen row: ${c.file}:${c.line} [${c.fn}] ${c.verb} ${c.table}`));
+  pair.unfrozen.forEach(c => say(`  FAIL an engine call with no row: ${c.file}:${c.line} [${c.fn}] ${c.verb} ${c.table}. Written new: ${FREEZE} --new ${c.file}:${c.line} · moved from a hand-written save: freeze that statement first, ${FREEZE} --rev <base commit> ${c.file}:<its line there>`));
+  pair.gone.forEach(o => say(`  FAIL a row with no call in the tree: ${o.file} [${o.fn}] ${o.verb} ${o.table} (row of line ${o.line}, ${o.commit}). The save was deleted, or its function, table or verb changed: ${FREEZE} --drop ${o.file}` + (NEW.includes(o) ? ` · its columns changed: ${FREEZE} --new ${o.file}:<the call's line> (it replaces this row)` : '')));
 
-  const rows = judge(SQL, SITES, pair, access, DictSave, seed);
-  for (const r of rows) say('  site ' + JSON.stringify(r));
+  const rows = judge(SQL, SITES.filter(o => pair.calls.has(o)), pair, access, DictSave, seed), newRows = judgeNew(SQL, NEW.filter(o => pair.calls.has(o)), pair, access, DictSave, seed);
+  for (const r of rows) say(proved(r) ? '  site ' + JSON.stringify(r) : '  FAIL site ' + JSON.stringify(r) + ` (the call no longer saves what its old statement saved. Changed on purpose after the move: ${FREEZE} --new ${r.at} --changed)`);
+  for (const r of newRows) say(`  ${provedNew(r) ? 'new ' : 'FAIL new '}` + JSON.stringify(r) + (provedNew(r) ? '' : r.dict_exact ? ' (it does not run as a hand-written save of these columns would, or never changes the table: a column the table requires is left out?)' : ' (the dictionary does not read the call EXACT: a table or column the schema does not have?)'));
 
   // the page loads the engine
   const loaded = /<script src="\.\.\/common\/dict_save\.js\?v=[0-9a-f]+"/.test(read('viewer/viewer.html')) && read('viewer/sw.src.js').includes("'../common/dict_save.js'");
@@ -139,8 +153,9 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   const w = !rows.length ? { fail: 0, lines: [] } : Witness('DICT_SAVE')
     .population(() => rows)
     .schema({ type: 'object', required: ['site', 'verb', 'steps', 'changed', 'same_rows', 'binding_same', 'text_same', 'dict_exact'], properties: { steps: { type: 'integer', minimum: 1 }, changed: { type: 'integer', minimum: 1 }, same_rows: T, binding_same: T, text_same: T, dict_exact: T } })
-    .invariant('every engine call of the tree has its frozen row, and the dictionary reads every call', () => pair.unfrozen.length === 0 && total === SITES.length && inDict === total)
-    .invariant('no hand-written row save is left beside a moved one, but for the listed ones', () => handLeft.length === 0)
+    .invariant('every engine call of the tree has its row (moved or new), no row is without its call, and the dictionary reads every call', () => pair.unfrozen.length === 0 && pair.gone.length === 0 && total === SITES.length + NEW.length && inDict === total)
+    .invariant('every save written new runs on its table and is read EXACT', () => newRows.every(provedNew))
+    .invariant('no hand-written row save is left beside a moved one, but for the listed ones, and every listed one is still in the tree', () => handLeft.length === 0 && staysInTree === STAYS.length)
     .invariant('the writers are still named and declared', () => contract.undeclared === 0 && contract.lost === 0)
     .invariant('the page loads the engine', () => loaded)
     .redControl(rs => { rs[0].binding_same = false; return rs; })
@@ -157,6 +172,9 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
     ["function d(db, rs) { var st = db.prepare('INSERT OR IGNORE INTO zz_fix VALUES (?,?,?,?)'); rs.forEach(function (r) { st.run([r.i, r.n, r.q, null]); }); st.free(); }", "function d(db, rs) { var st = DictSave.prepare(db, 'insertIgnore', 'zz_fix', ['id', 'name', 'qty', 'note']); rs.forEach(function (r) { st.run([r.i, r.n, r.q, null]); }); st.free(); }"],
     ["function e(db, rs) { var st = db.prepare('UPDATE zz_fix SET name=?, qty=? WHERE id=?'); rs.forEach(function (r) { st.run([r.n, r.q, r.i]); }); st.free(); }", "function e(db, rs) { var st = DictSave.prepare(db, 'update', 'zz_fix', ['name', 'qty'], ['id']); rs.forEach(function (r) { st.run([r.n, r.q, r.i]); }); st.free(); }"]];
   put('zz_fix.js', DDL + FIX.map(f => f[1]).join('\n') + '\n');
+  // saves written new (no old statement): n1 and n3 are sound, n2 leaves out a column the table requires
+  const NDDL = "function ddl(db) { db.run('CREATE TABLE IF NOT EXISTS zz_new (id INTEGER PRIMARY KEY, name TEXT NOT NULL, qty REAL)'); }\n", NSRC = NDDL + ["function n1(db, r) { DictSave.insert(db, 'zz_new', { name: r.n, qty: r.q }); }", "function n2(db, r) { DictSave.insert(db, 'zz_new', { qty: r.q }); }", "function n3(db, r) { DictSave.update(db, 'zz_new', { qty: r.q }, { id: r.i }); }"].join('\n') + '\n';
+  put('zz_new.js', NSRC);
   put('grid_overlay.js', pilot);
   put('zz_typo.js', "function typo(db) { DictSave.insert(db, 'saved_sections', { nmae: 'x' }); }\n");
   put('zz_typo2.js', "function t1(db, i) { DictSave.update(db, 'saved_sections', { name: 'x' }, { idd: i }); }\nfunction t2(db) { var s = DictSave.prepare(db, 'insert', 'saved_sections', ['nmae']); s.run(['x']); s.free(); }\n");
@@ -168,6 +186,10 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   const oldFix = DDL + FIX.map(f => f[0]).join('\n') + '\n', fixFrozen = FIX.map((f, i) => freeze.freezeSite(oldFix, 'viewer/zz_fix.js', i + 2, 'fixture')), fixSites = fixFrozen.map(x => x.row).filter(Boolean), fixPair = pairUp(fixSites, new Map([['viewer/zz_fix.js', freeze.engineCalls(DDL + FIX.map(f => f[1]).join('\n') + '\n')]]));
   const fix = judge(SQL, fixSites, fixPair, pl.access, DictSave, seed); fix.forEach(r => say('  fixture ' + JSON.stringify(r)));
   const fixOk = fix.filter(proved).length, verbsProved = new Set(rows.concat(fix).filter(proved).map(r => r.verb));
+  const NF = 'viewer/zz_new.js', decl = (doc, src, base, line, ch) => freeze.declareNew(doc, src, base, NF, line, 'fixture', ch), none = { sites: [], new: [] };
+  const nDoc = [2, 3, 4].reduce((d, l) => decl(d, NSRC, null, l).doc || d, none), nPair = pairUp([], new Map([[NF, freeze.engineCalls(NSRC)]]), nDoc.new), nfix = judgeNew(SQL, nDoc.new, nPair, pl.access, DictSave, seed);
+  nfix.forEach(r => say('  fixture-new ' + JSON.stringify(r)));
+  const newFixOk = nfix.length === 3 && provedNew(nfix[0]) && provedNew(nfix[2]) && nfix[1].dict_exact && !nfix[1].runs;
 
   const planted = [], P = (ok, l) => { planted.push(!!ok); say(`  ${ok ? 'PASS' : 'FAIL'} planted: ${l}`); };
   P(of('zz_typo.js').length === 1 && of('zz_typo.js')[0].certainty === 'UNKNOWN' && of('zz_typo.js')[0].why === 'no_column', `a column the table does not have is UNKNOWN no_column at dictionary build (${JSON.stringify(of('zz_typo.js').map(a => [a.certainty, a.why]))})`);
@@ -176,13 +198,25 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   P(of('zz_runtime_row.js').length === 1 && of('zz_runtime_row.js')[0].table === PILOT && of('zz_runtime_row.js')[0].mode === 'W' && of('zz_runtime_row.js')[0].certainty !== 'EXACT', `a row that is not a literal keeps the table and the writer, not EXACT (${JSON.stringify(of('zz_runtime_row.js').map(a => [a.table, a.mode, a.certainty, a.why]))})`);
   P(of('zz_runtime_prep.js').length === 2 && of('zz_runtime_prep.js').every(a => a.table === PILOT && a.mode === 'W' && a.certainty !== 'EXACT'), `a prepare whose columns or verb are known only at run time keeps the table and the writer, not EXACT (${JSON.stringify(of('zz_runtime_prep.js').map(a => [a.table, a.mode, a.certainty]))})`);
   P(of('zz_runtime_table.js').length === 1 && of('zz_runtime_table.js')[0].certainty === 'DYNAMIC', 'a table name at run time is DYNAMIC');
-  P(pairUp(SITES, new Map([...calls, ['viewer/zz_writer.js', freeze.engineCalls("function sneak(db) { DictSave.insert(db, 'saved_sections', { name: 'x' }); }")]])).unfrozen.length === pair.unfrozen.length + 1, 'an engine call with no frozen row is counted');
+  P(pairUp(SITES, new Map([...calls, ['viewer/zz_writer.js', freeze.engineCalls("function sneak(db) { DictSave.insert(db, 'saved_sections', { name: 'x' }); }")]]), NEW).unfrozen.length === pair.unfrozen.length + 1, 'an engine call with no row is counted');
   { let ran = 0; const spy = { run: () => { ran++; }, prepare: () => { ran++; } }, bad = [() => DictSave.update(spy, 't', {}, { id: 1 }), () => DictSave.update(spy, 't', { a: 1 }, {}), () => DictSave.update(spy, 't', { a: 1 }), () => DictSave.insertIgnore(spy, 't', {}), () => DictSave.remove(spy, 't', {}), () => DictSave.insert(spy, 't', { 'a b': 1 }), () => DictSave.prepare(spy, 'upsert', 't', ['a']), () => DictSave.prepare(spy, 'insert', 't x', ['a'])];
     const named = bad.filter(f => { try { f(); return false; } catch (e) { return /^DictSave/.test(e.message); } }).length; P(named === bad.length && ran === 0, `an empty set / where / row, a bad name and an unknown verb are named errors before any SQL (${named}/${bad.length}, SQL run ${ran}x)`); }
 
   { const D = (file, line, sql) => ({ table: 'zz_s', mode: 'DDL', file, line, sql }), one = 'CREATE TABLE zz_s (id INTEGER, a TEXT)', two = 'CREATE TABLE zz_s (id INTEGER, b TEXT)', seedZ = new Map([['zz_s', two]]), src = rows => { const s = schemaOf(SQL, rows, 'viewer/w.js', 'zz_s', seedZ); return s ? s.from + ' ' + s.info[1].name : 'none'; };
     const got = [src([D('viewer/w.js', 1, one), D('viewer/x.js', 1, two)]), src([D('viewer/x.js', 1, one)]), src([D('viewer/x.js', 1, one), D('viewer/y.js', 1, two)]), src([D('modeller/x.js', 1, one)])];
     P(got.join(' | ') === 'same file a | viewer/x.js:1 a | none | ' + SEED + ' b', `the schema is the file's own CREATE, else the app's one CREATE (two that differ = none), else the ERP seed (${got.join(' | ')})`); }
+
+  P(newFixOk, `a save written new is proved by its run and the dictionary (2 of 2 sound ones); one that leaves out a NOT NULL column is read EXACT but never changes the table: not proved (${JSON.stringify(nfix.map(r => [r.fn, r.runs, r.dict_exact, r.changed]))})`);
+  { const NSRC2 = NSRC.replace('{ name: r.n, qty: r.q }', '{ name: r.n }'), p2 = pairUp([], new Map([[NF, freeze.engineCalls(NSRC2)]]), nDoc.new), again = decl(nDoc, NSRC2, null, 2);
+    P(NSRC2 !== NSRC && p2.gone.length === 1 && p2.unfrozen.length === 1 && again.rows && again.pruned === 1 && again.doc.new.length === 3, `a new save whose columns changed leaves its row without a call and the call without a row (gone=${p2.gone.length} no_row=${p2.unfrozen.length}); --new again replaces the row (pruned=${again.pruned})`); }
+  { const base = NDDL + "function n1(db, r) { db.run('INSERT INTO zz_new (name, qty) VALUES (?, ?)', [r.n, r.q]); }\n", mv = decl(none, NSRC, base, 2), other = decl(none, NSRC, base, 4);
+    P(/^a move, not a new save/.test(mv.why || '') && other.rows && other.rows.length === 1, `--new on a call that replaced a hand-written save of the base is REFUSED as a move; another function's new save in the same file is taken (${(mv.why || 'NOT REFUSED').slice(0, 60)}…)`); }
+  { const eng = DDL + FIX.map(f => f[1]).join('\n') + '\n', doc = { sites: fixSites.slice(), new: [] }, at = l => freeze.declareNew(doc, eng, null, 'viewer/zz_fix.js', l, 'fixture', false), ch = freeze.declareNew(doc, eng, null, 'viewer/zz_fix.js', 2, 'fixture', true);
+    P(/frozen row/.test(at(2).why || '') && ch.retired === 1 && ch.doc.sites.length === fixSites.length - 1 && ch.doc.new.length === 1 && /^no DictSave call/.test(at(1).why || '') && /^already declared/.test(freeze.declareNew(ch.doc, eng, null, 'viewer/zz_fix.js', 2, 'fixture', true).why || ''), 'a call with a frozen row is REFUSED as new; --changed drops the frozen row and keeps the call as a new save; a line with no call, and a call declared twice, are REFUSED'); }
+  { const less = NSRC.split('\n').filter(l => !/^function n3/.test(l)).join('\n'), d = freeze.dropGone(nDoc, less, NF), all = freeze.dropGone(nDoc, null, NF), keep = freeze.dropGone(nDoc, NSRC, NF);
+    P(d.dropped.length === 1 && d.dropped[0].fn === 'n3' && d.doc.new.length === 2 && all.dropped.length === 3 && keep.dropped.length === 0, `--drop removes the row of a deleted save and no other (${d.dropped.length} of 3; a deleted file: ${all.dropped.length}; nothing deleted: ${keep.dropped.length})`);
+    const hand = "function h(db, r) { db.run('INSERT INTO zz_new (name, qty) VALUES (?, ?)', [r.n, r.q]); }\n", st = sql => ({ file: NF, line: 1, commit: 'fixture', fn: 'h', table: 'zz_new', sql, why: 'fixture' }), sd = freeze.dropGone({ sites: [], new: [], stays: [st('INSERT INTO zz_new (name, qty) VALUES (?, ?)'), st('DELETE FROM zz_new WHERE id=?')] }, hand, NF);
+    P(sd.dropped.length === 1 && /^DELETE/.test(sd.dropped[0].sql) && sd.doc.stays.length === 1, `--drop removes a \`stays\` row whose hand-written statement is gone (moved or deleted) and keeps the one still in the file (${sd.dropped.length} of 2)`); }
 
   const red = [], R = (ok, l) => { red.push(!!ok); say(`  ${ok ? 'PASS' : 'FAIL'} red: ${l}`); };
   const without = (o, k) => { const r = Object.assign({}, o); delete r[k]; return r; }, last = o => Object.keys(o)[Object.keys(o).length - 1];
@@ -191,6 +225,7 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   const dropCol = Object.assign({}, DictSave, { prepare: (db, v, t, cols, wh) => DictSave.prepare(db, v, t, cols.slice(0, -1), wh) });
   const pilotRows = r => r.table === PILOT && /^(?:insert|replace)$/.test(r.verb), bad1 = judge(SQL, SITES, pair, access, dropLast, seed).filter(pilotRows);
   R(bad1.length > 0 && bad1.every(r => !r.same_rows), `an engine that drops the last column gives different rows (${bad1.filter(r => !r.same_rows).length} of ${bad1.length} pilot inserts caught)`);
+  const badN = judgeNew(SQL, nDoc.new, nPair, pl.access, dropLast, seed)[0]; R(badN && !badN.runs && nfix[0].runs, 'an engine that drops the last column fails a new save\'s run against the hand-written text');
   const bad2 = judge(SQL, fixSites, fixPair, pl.access, dropSet, seed)[0]; R(bad2 && !bad2.same_rows && fix[0].same_rows, 'an engine that drops one SET column of an update gives different rows');
   const prep = rows.filter(r => r.via === 'prepare'), bad3 = judge(SQL, SITES, pair, access, dropCol, seed).filter(r => r.via === 'prepare');
   R(prep.length > 0 && bad3.every(r => !r.same_rows), `a prepared statement with a column missing gives different rows (${bad3.filter(r => !r.same_rows).length} of ${prep.length} prepared sites caught)`);
@@ -208,8 +243,9 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
 
   const N = SITES.length, n = k => rows.filter(r => r[k]).length, all = a => a.length > 0 && a.every(Boolean);
   const verdict = !N || !total || rows.every(r => !r.changed) ? 'INCONCLUSIVE'
-    : w.fail === 0 && rows.every(proved) && all(planted) && all(red) && fixOk === FIX.length && verbsProved.size === DictSave.VERBS.length && refrozen === reachable ? 'PASS' : 'FAIL';
+    : w.fail === 0 && rows.length === N && rows.every(proved) && newRows.length === NEW.length && newRows.every(provedNew) && !pair.gone.length && !pair.unfrozen.length && staysInTree === STAYS.length && all(planted) && all(red) && fixOk === FIX.length && newFixOk && verbsProved.size === DictSave.VERBS.length && refrozen === reachable ? 'PASS' : 'FAIL';
   say(`§DICT_SAVE_W sites=${N} files=${new Set(SITES.map(o => o.file)).size} tables=${new Set(SITES.map(o => o.table)).size} moved_proved=${rows.filter(proved).length}/${N} same_rows=${n('same_rows')}/${N} binding_same=${n('binding_same')}/${N} text_same=${n('text_same')}/${N} dict_exact=${n('dict_exact')}/${N}` +
+    ` new=${NEW.length} new_proved=${newRows.filter(provedNew).length}/${NEW.length}${NEW.length ? '' : '(none in the tree: judged on fixtures only)'} new_fixtures=${newFixOk ? 3 : 0}/3 gone=${pair.gone.length}` +
     ` steps=${rows.reduce((x, r) => x + r.steps, 0)} calls_with_row=${total - pair.unfrozen.length}/${total} calls_in_dictionary=${inDict}/${total} frozen_same_as_commit=${refrozen}/${reachable}${reachable < N ? `(${N - reachable} not in this clone)` : ''} hand_writes_left=${handLeft.length} stays=${STAYS.length} stays_in_tree=${staysInTree}` +
     ` contract=${contract.undeclared || contract.lost ? 'FAIL' : 'PASS'}(undeclared=${contract.undeclared} lost=${contract.lost}) page_loads_engine=${loaded ? 'Y' : 'N'} fixtures=${fixOk}/${FIX.length} verbs_proved=${verbsProved.size}/${DictSave.VERBS.length} engine_bytes=${fs.statSync(path.join(ROOT, 'common/dict_save.js')).size} planted=${planted.filter(Boolean).length}/${planted.length} red=${red.filter(Boolean).length}/${red.length} verdict=${verdict}`);
   if (arg('--log')) fs.writeFileSync(arg('--log'), lines.join('\n') + '\n');

@@ -125,6 +125,24 @@ jobs:
           if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
           echo "§TABLE_CONTRACT_CI apps=3 verdict=PASS"
 
+      # W-DICT-SAVE (bim-compiler prompts/JASAD_ROADMAP.md G2a, G2b and "B2b"; bim-ootb #4278): every call of the one save engine (common/dict_save.js) has a row in
+      # common/tests/dict_save_sites.json and is proved: a save MOVED from hand-written SQL against its old statement (same rows, same pairing, read EXACT by the
+      # dictionary), a save WRITTEN NEW by its run on the table's own schema. THE FIX IS ONE COMMAND, printed on the FAIL line:
+      #   a save written new:            node scripts/dict_save_freeze.js --new <file>:<line>
+      #   a moved save changed on purpose: the same with --changed          a save deleted: node scripts/dict_save_freeze.js --drop <file>
+      # Its own step, not the fast tier: it builds the dictionary (about 30 s; the tier's limit is 10 s). Exit 0 alone is not a pass: the line must say verdict=PASS.
+      - name: Saves through the dictionary save are proved (W-DICT-SAVE)
+        run: |
+          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
+          node common/tests/witness_dict_save.js --log logs/ci_dict_save.log < /dev/null > logs/ci_dict_save_run.log 2>&1 || rc=$?
+          grep -E '^  FAIL ' logs/ci_dict_save.log || true
+          v=$(grep -E '^§DICT_SAVE_W ' logs/ci_dict_save.log | tail -1 || true)
+          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            echo "::error::A save through DictSave has no row, or is not proved. Run the command on the FAIL line above (JASAD Developer Guide 5)."; tail -5 logs/ci_dict_save_run.log
+            exit 1
+          fi
+
       # W-RATCHET-GATE (bim-compiler prompts/JASAD_ROADMAP.md C2, owner 2026-12-20: "I am worried they may drift apart"): the numbers that say how much
       # of the code the Code Dictionary can READ (phantom / untied uses of the shared object, files that do not parse, SQL whose table is built at
       # run time, database handle names, ambiguous calls, functions with an outline, undeclared writers) may not get worse. A red prints the new rows

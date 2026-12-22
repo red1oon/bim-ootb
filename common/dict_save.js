@@ -20,9 +20,8 @@
  * Names are plain identifiers, written unquoted (a quoted unknown name can turn into a string in SQLite); values are always bound.
  * Pure + dual-mode: no DOM, no state, no fetch. Browser: window.DictSave; worker: self.DictSave; node: module.exports.
  */
-(function () {
+(function (ROOT) {   // ROOT = the global object, handed in: the shape the load-order tool (scripts/gen_deps_candidates.js) reads a publish from
   'use strict';
-  var ROOT = (typeof window !== 'undefined') ? window : (typeof self !== 'undefined' ? self : {});
   var NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
   var VERBS = ['insert', 'replace', 'remove', 'clear', 'update', 'insertIgnore'];
   var INTO = { insert: 'INSERT INTO ', replace: 'INSERT OR REPLACE INTO ', insertIgnore: 'INSERT OR IGNORE INTO ' };
@@ -73,4 +72,4 @@
   };
   ROOT.DictSave = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
-})();
+})((typeof window !== 'undefined') ? window : (typeof self !== 'undefined' ? self : {}));
