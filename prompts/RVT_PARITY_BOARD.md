@@ -195,7 +195,7 @@ claim true for the largest text left (`disconnected UV boundary`, 11)?
 **Issue:** "after the two gaps are joined, the 10 of group 4 are held back only by one flat-face edge whose end point leaves the plane by less than the 0.12 mm the reader's own switch allows".
 PASS = the 10 are drawn within 50 mm and nothing gets worse; the refusal text after the run says which it is; the same text as before = DISPROVEN.
 
-## STEP 4 — SPEC: the TRUE twin (2026-12-23, written before any run; the twins trip is back on the USB)
+## STEP 4 — SPEC: the TRUE twin (2026-12-22 night, written before any run; the twins trip is back on the USB; the stick's files are stamped 12-23 by the Windows clock)
 **Issue it proves or disproves:** "the board's reference was a later copy (22 saves against 1,671), so groups 5, 8, 11, 14 and 15 may be faults of the reference and not of the reader; and only ONE of Jebel's seven models
 has ever been scored". The trip brought Revit 2026's own IFC4 Reference View and Design Transfer View of all seven Jebel `.rvt` (every hash equal to the files read here) and of 12 public Revit 2026 samples.
 Private copy: `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; private run folder `~/.cache/rvt_bridge/runs/board_twin/` (`NOTE.txt`). The JUDGE is the Reference View (Autodesk's own triangles).
@@ -209,6 +209,12 @@ Private copy: `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; private run folder
 - **T4 the other six Jebel models**: one board each, ours = the product reader at pin `c696cd4d` + patch 0004 (kept outputs for Plumbing and Structure; one capped run each for Electrical, ELV, Mechanical and Signage,
   never read here). Structure is judged against the export of the Revit 2026 RE-SAVE (the original froze the automatic export three times), said so on its line. One line per model: `X of N right`, then the sum of seven.
   The frame of each model is fitted as in T1, never assumed.
+- **T5 held-out, PUBLIC: Autodesk's own 12 sample models of Revit 2026** (Snowdon Towers x7, Golden Nugget x2, the Japanese set x3; the `.rvt` bytes came back on the stick, equal to the installed originals). Added
+  2026-12-22 night, before any run on them. Issue: "the reader has only been scored on Revit 2025 team files; nobody knows what it does on Revit 2026 files, nor on models nobody here has seen". First the cheap
+  half: one capped reader run each, `§TWIN_SAMPLE_READ` = read or refused, elements written, boxes kept. Then a board each as machine time allows, smallest first. Their counts may be published (public models).
+  Nothing is tuned on them: a fix is proven on Jebel and only COUNTED here.
+- **Added to the board's cells (said before the first twin run was read):** `unjudged` = Revit's file holds a Body for the element and the mesher here (IfcOpenShell) returns none. No reference, so it is neither
+  right nor wrong by shape; it has its own column and its own group, and is left out of "with a body on a side".
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
