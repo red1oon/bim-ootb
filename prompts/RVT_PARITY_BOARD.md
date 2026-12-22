@@ -439,6 +439,22 @@ room it computes. Until now only the written finding was corrected; the figures 
   model's right count before and after. RED: a room whose body is scaled by 1.01 in height must NOT pass the parameter test. No room with a parameter = INCONCLUSIVE for that model.
 - **Scope:** a figure correction only. No reader code changes. Applied to the product reader's outputs (Jebel: `<model>_m`; samples: the head's `<sample>_n`).
 
+## STEP 7 — RESULT (2026-12-23): the room rule applied — two samples gain 56 rooms, Jebel does not move (`room_rule.log`, `room_rule.py`)
+| model | rooms in both | with a Volume parameter in Revit's file | right by the IFC body | right by the parameter only | still not right | model right, before -> after | verdict |
+|---|---|---|---|---|---|---|---|
+| Snowdon Towers Architectural | 199 | 99 | 154 | **40** | 5 (none has a parameter) | 5,452 -> **5,492** of 6,299 | PASS |
+| Golden Nugget, architecture and engineering | 86 | 86 | 70 | **16** | 0 | 2,230 -> **2,246** of 2,995 | PASS |
+| Jebel Architecture | 94 (65 rooms, 29 areas) | **0** | 79 | 0 | 15 | 1,911 -> 1,911 of 2,299 | INCONCLUSIVE |
+| Japanese sample, architecture | 193 (113 rooms, 80 areas) | **0** | 0 | 0 | 193 | 4,391 -> 4,391 of 5,981 | INCONCLUSIVE |
+| Snowdon Towers Structural | 7 | 0 | 2 | 0 | 5 | 1,237 -> 1,237 | INCONCLUSIVE |
+
+RED: a body 1 % taller passes the parameter test on 0 rooms. The eight other samples hold no room.
+- **The twelve samples on the head: 38,064 -> 38,120 right of 42,056 (90.5 -> 90.6 %).** All 86 rooms of Golden Nugget are right; on Snowdon Towers 194 of 199.
+- **Jebel's figure does not change, and the rule cannot judge it:** its file carries no Volume parameter on any room (Revit writes one only where the project computes room volumes), and the same holds for the Japanese
+  sample. There the IFC body stays the only referee, with the weakness the hand check showed: a room that stands inside a taller extruded IFC body would read "off" while being right. Jebel's 15 rooms and the Japanese
+  sample's 193 that are not right are therefore NOT proven reader faults; 10 of Jebel's 15 are drawn from the record's box (`§BOARD_GROUP` spaces), which is a different thing and still open.
+- From here the samples' boards are read with this rule (`room_rule.py` after `one.sh`); it is a second pass over the board's rows, the board's own cells are unchanged.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
