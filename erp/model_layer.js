@@ -117,9 +117,9 @@
     var idc = this.idCol(table), p = this._p(table), e = p[String(id)];
     if (e) return e.deleted ? null : e.row;
     if (isNewId(id) || id == null) return null;
-    var r = this.q('SELECT * FROM ' + table + ' WHERE ' + idc + '=?', [id])[0];
-    return r || null;
+    return this._storedRow(table, idc, id);
   };
+  Trx.prototype._storedRow = function (table, idc, id) { var r = this.q('SELECT * FROM ' + table + ' WHERE ' + idc + '=?', [id])[0]; return r || null; };   // the row as the database holds it (no overlay of this Trx)
   // committed(table, id) — is the row visible to a reader OUTSIDE this transaction (legacy: a statement run with a null trxName, e.g. Doc_AllocationHdr.getCashAcct :796 DB.getSQLValue(null, ...))?
   //   Not when this Trx created it, not when the host says it is not committed yet (env.uncommitted: a row made earlier in the host's open composite transaction, ws_kernel.js), else when it is stored.
   //   (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.4. A row CHANGED in the transaction answers true: the outside reader sees its old values - callers that read a changed column outside are not ported.)
@@ -128,7 +128,7 @@
     if (isNewId(id) || id == null) return false;
     var e = this._p(table)[String(id)]; if (e && e.isNew) return false;
     if (typeof this.env.uncommitted === 'function' && this.env.uncommitted(table, id)) return false;
-    return e ? true : this.get(table, id) != null;   // changed or deleted here: its stored row is still what the outside reader sees
+    return e ? true : this._storedRow(table, this.idCol(table), id) != null;   // changed or deleted here: its stored row is still what the outside reader sees
   };
   // find(table, where{col:val}, orderBy[], opts) — base rows (host reader) overlaid with this Trx's pending writes.
   //   opts.exclude {col:val}: rows whose col is NULL or <> val (SQL `col IS NULL OR col<>?`); opts.ids [key,...]: only those keys. Both are pushed into the base SELECT (HS3: a caller that filtered
