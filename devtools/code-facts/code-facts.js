@@ -161,6 +161,7 @@ if (require.main === module) (async () => {
     const F = require(path.join(__dirname, 'fields.js')), bi = argv.indexOf('--base'), li = argv.indexOf('--limit'), lim = li >= 0 ? Number(argv[li + 1]) : 50;
     if (verb === 'broken') {
       const r = F.broken({ root: S.ROOT, base: bi >= 0 ? argv[bi + 1] : 'HEAD' });
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: r.rows.map(x => Object.assign({ Message: F.say(x).replace(/^[^ ]+ (?:error|warning \(a test\)): /, '') }, x)), stats: r.stats, base: r.base, line: F.brokenLine(r) }) + '\n'); process.exitCode = r.stats.verdict === 'BROKEN' ? 1 : 0; return; }   // O4: the add-on's Problems list reads this
       r.rows.slice(0, lim).forEach(x => process.stdout.write(F.say(x) + '\n'));
       if (r.rows.length > lim) process.stdout.write('… ' + (r.rows.length - lim) + ' more (--limit N)\n');
       process.stdout.write(F.brokenLine(r) + '\n'); process.exitCode = r.stats.verdict === 'BROKEN' ? 1 : 0; return;
@@ -173,6 +174,7 @@ if (require.main === module) (async () => {
       process.stdout.write(C.line(r.stats) + '\n' + (r.stats.written ? 'Now run: code-facts broken   (it must say lost_writer=0), then the witnesses of the changed files.\n' : '')); process.exitCode = r.stats.refused.length ? 1 : 0; return;
     }
     const u = F.unread({ root: S.ROOT, under });
+    if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: u.rows, fields: u.fields }) + '\n'); return; }
     u.rows.slice(0, lim).forEach(x => process.stdout.write(x.File + ':' + x.Line + ': APP.' + x.Field + ' is set here' + (x.Writes > 1 ? ' (and ' + (x.Writes - 1) + ' more)' : '') + '; no app code reads it' + (x.TestReads ? '; read by ' + x.TestFiles : '') + '\n'));
     if (u.rows.length > lim) process.stdout.write('… ' + (u.rows.length - lim) + ' more (--limit N)\n');
     process.stdout.write('§UNREAD fields=' + u.fields + ' set_never_read=' + u.rows.length + ' of_those_read_by_a_test=' + u.rows.filter(x => x.TestReads).length + (under ? ' under=' + under : '') + '\n'); return;
