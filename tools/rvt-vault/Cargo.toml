@@ -18,7 +18,7 @@ sha2 = "=0.11.3"
 memchr = "=2.8.4"
 
 # §RVT-BLOCKS-1 + §RVT-PIN-AC16C88 (bim-ootb prompts/RVT_LANE.md): the pinned reader + our patches, in order (tools/rvt-readers/patches/:
-# 0002 the saved-mesh graph-value budget; 0003 unscaled flagged instances + GText; drop each when upstream fixes it. 0001 GFlipControl
+# 0002 the saved-mesh graph-value budget; 0003 unscaled flagged instances + GText; 0004 door holes, prompts/RVT_DOOR_HOLES.md; drop each when upstream fixes it. 0001 GFlipControl
 # was dropped at this pin: upstream merged it, DrunkOnJava/rvt-rs #2373 / #2379). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
 # (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
 [patch."https://github.com/DrunkOnJava/rvt-rs"]
