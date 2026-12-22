@@ -117,7 +117,7 @@
   Fact.prototype.sourceBalance = function () { var b = Z; this.lines.forEach(function (l) { b = b.add(D(l.amtsourcedr == null ? 0 : l.amtsourcedr)).subtract(D(l.amtsourcecr == null ? 0 : l.amtsourcecr)); }); return b; };
   Fact.prototype.sourceBalanced = function () {
     if (!this.lines.length || this.multiCurrency) return true;
-    var seen = {}, n = 0; this.lines.forEach(function (l) { if (nz(l.c_currency_id) > 0 && !seen[l.c_currency_id]) { seen[l.c_currency_id] = 1; n++; } });
+    var seen = {}, n = 0; this.lines.forEach(function (l) { if (ML.idSet(l.c_currency_id) && !seen[l.c_currency_id]) { seen[l.c_currency_id] = 1; n++; } });
     return n > 1 || this.sourceBalance().signum() === 0;
   };
   Fact.prototype.balanceSource = function (ctx) {

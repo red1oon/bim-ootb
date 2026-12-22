@@ -46,12 +46,9 @@ def dump_rows(t, pk, where):
     cur.execute('select %s from %s where %s order by %s' % (', '.join('"%s"' % c for c in mc), t, where, pk))
     for r in cur.fetchall():
         out.append('INSERT INTO %s (%s) SELECT %s WHERE NOT EXISTS (SELECT 1 FROM %s WHERE %s=%s);' % (t, ', '.join('"%s"' % c for c in mc), ', '.join(lit(v) for v in r), t, pk, lit(r[mc.index(pk)])))
-# every GardenWorld manufacturing routing (WorkflowType M), not only 50017 the two legacy orders use: MRP plans planned MOs on the planning rows' routings
-#   (bim-ootb prompts/mfg/LIBERO_MRP_SPEC.md GW1: the twin lacked 50016 'Fertilizer', so its planned MO failed 'Routing not found' where legacy made it). + their transitions.
-MFG_WF = "SELECT ad_workflow_id FROM ad_workflow WHERE ad_client_id=11 AND workflowtype='M'"
-dump_rows('ad_workflow', 'ad_workflow_id', 'ad_workflow_id IN (' + MFG_WF + ')')
-dump_rows('ad_wf_node', 'ad_wf_node_id', 'ad_workflow_id IN (' + MFG_WF + ')')
-dump_rows('ad_wf_nodenext', 'ad_wf_nodenext_id', 'ad_wf_node_id IN (SELECT ad_wf_node_id FROM ad_wf_node WHERE ad_workflow_id IN (' + MFG_WF + '))')
+# GardenWorld's other manufacturing routings (50015, 50016, 50018 + their nodes) are NOT in this patch: its text is hashed into the Team BASE. They are the boot overlay erp/ad_mfg_routing_overlay.js.
+dump_rows('ad_workflow', 'ad_workflow_id', 'ad_workflow_id=50017')
+dump_rows('ad_wf_node', 'ad_wf_node_id', 'ad_workflow_id=50017')
 dump_rows('pp_order_workflow', 'pp_order_workflow_id', 'pp_order_id in (50000,50001)')
 dump_rows('pp_order_node', 'pp_order_node_id', 'pp_order_id in (50000,50001)')
 out.append('CREATE TABLE IF NOT EXISTS ad_ddl_default (tablename TEXT, columnname TEXT, defaultvalue TEXT);')

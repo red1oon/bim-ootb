@@ -140,7 +140,7 @@
     };
     RollUpCosts.prototype.createCostingDoc = function (product) {                                                                                // :345-361
       var trx = this.get_TrxName(), A = X.A;
-      var org = nz(product.ad_org_id) && Number(product.ad_org_id) > 0 ? Number(product.ad_org_id) : A.Env.getAD_Org_ID(this.getCtx());
+      var org = ML().idSet(product.ad_org_id) ? Number(product.ad_org_id) : A.Env.getAD_Org_ID(this.getCtx());
       var have = this.inventoryDocs[org];
       if (have) return have;
       var ce = trx.get('m_costelement', this.costelement_id) || {};
