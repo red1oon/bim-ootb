@@ -24,7 +24,7 @@
 // Typed length + angle (#dim-wall-len / #dim-wall-ang, Enter): the next point at that distance and direction (degrees from +x) from the last one.
 // One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js / roof_geom.js own every number; a refusal is logged §WALL-REFUSE /
 // §SLAB-REFUSE / §ROOF-REFUSE and nothing is written.
-// §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT), the Wall tool only: #dim-wall-type picks what the walls are drawn WITH:
+// §TYPE (prompts/SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT): #dim-wall-type picks what is drawn WITH (walls, and since SPEC_PALETTE_LIBRARY.md §6a slabs, ceilings and roofs):
 //   "no type"   the typed t and h go on each row (as before);
 //   a type      each row carries `typeRef` and no thickness (the type's, Σ layers when it has layers); the height is the type's default — a row
 //               states h only when the type has none — so an "Edit type" later moves every wall that follows it;
@@ -58,17 +58,17 @@
       if (anchor && anchor.parentNode === bar) { anchor.insertAdjacentElement('afterend', mode); mode.insertAdjacentElement('afterend', kind); } else { bar.appendChild(mode); bar.appendChild(kind); }
       const t = inp('dim-wall-t', 't m', 'Wall thickness (m): typed, there is no wall type yet');
       const h = inp('dim-wall-h', 'h m', 'Wall height (m): typed');
-      const st = inp('dim-slab-t', 't m', 'Slab thickness (m): typed, there is no slab type yet');
+      const st = inp('dim-slab-t', 't m', 'Slab thickness (m): typed, or from a type');
       const so = inp('dim-slab-off', 'h↑ m', 'Ceiling / flat roof: height of its underside above the level (m)');
       const rt = inp('dim-roof-t', 't m', 'Roof thickness (m), measured square to the slope');
       const rp = inp('dim-roof-pitch', '∠ pitch°', 'Roof pitch (degrees, 0 < pitch ≤ 75)'); rp.step = '1';
       const ro = inp('dim-roof-oh', 'over m', 'Roof overhang beyond the outline (m; empty = none)');
       const rz = inp('dim-roof-z', 'eaves m', 'Height of the roof top at the outline above the level (m; empty = at the level)');
       // §TYPE: what the walls are drawn with (a type of this model, a new type, or none) — the Wall tool only
-      const ty = document.createElement('select'); ty.id = 'dim-wall-type'; ty.title = 'Draw with a wall type (every wall of a type follows an Edit type), a new type, or no type (the typed t and h)';
+      const ty = document.createElement('select'); ty.id = 'dim-wall-type'; ty.title = 'Draw with a type of this model or the palette (everything of a type follows an Edit type), a new type, or no type (the typed values)';
       ty.style.cssText = css.replace('width:58px', 'width:118px'); ty.style.display = 'none'; row.appendChild(ty);
       const txt = (id, ph, title, w) => { const e = document.createElement('input'); e.id = id; e.type = 'text'; e.placeholder = ph; e.title = title; e.style.cssText = css.replace('width:58px', 'width:' + w + 'px'); e.style.display = 'none'; row.appendChild(e); return e; };
-      const tname = txt('dim-wall-tname', 'type name', 'Name of the new wall type', 90);
+      const tname = txt('dim-wall-tname', 'type name', 'Name of the new type', 90);
       const tlay = txt('dim-wall-layers', 'layers 0.1,0.05', 'Its layers, outside to inside (m): 0.1, 0.05, 0.1 or brick:0.1, insulation:0.05 — empty = one thickness (t)', 110);
       ty.addEventListener('change', () => { this._paintType(); console.log(TAG + ' type=' + (ty.value || 'none')); });
       // §LEVEL: the active level (the work plane), a new level's name + height, the chosen level's edit, and a wall's top
@@ -114,27 +114,29 @@
       C.dimLabelShow(txt, new C.THREE.Vector3(p[0], p[1], this._planeZ()));
     },
     _paintMode() { const u = this._ui; if (!u) return; u.mode.querySelector('span').textContent = LABEL[this.mode]; u.kind.querySelector('span').textContent = KLABEL[this.kind]; },
-    // §TYPE: the type list (this model's wall types, from the one owner) and which fields the choice needs (the Wall tool only)
-    _types() { const DP = window.DesignerParam; return DP ? DP.typesFor('GEOM_WALL') : []; },
+    // §TYPE: the type list (this model's types, from the one owner) and which fields the choice needs. §P1 (SPEC_PALETTE_LIBRARY.md §6a — Witness: W-SLAB-TYPE):
+    // one list for the three tools, holding the class being drawn (null = it takes no type: a room)
+    _typeCls() { return this.tool === 'wall' ? 'IfcWallType' : this.tool === 'roof' ? 'IfcRoofType' : { floor: 'IfcSlabType', flatroof: 'IfcSlabType', ceiling: 'IfcCoveringType' }[this.kind] || null; },
+    _types() { const DP = window.DesignerParam, c = this._typeCls(); return DP && c ? DP.typesFor({ wall: 'GEOM_WALL', slab: 'GEOM_SLAB', roof: 'GEOM_ROOF' }[this.tool]).filter(T => T.cls === c) : []; },
     _fillTypes() {
       const u = this._ui; if (!u) return; const cur = u.ty.value, L = this._types();
-      // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette's wall types not yet used in this model (value 'pal:<key>'; the first wall drawn with one writes its GEOM_TYPE)
+      // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette's types not yet used in this model (value 'pal:<key>'; the first element drawn with one writes its GEOM_TYPE)
       const PL = this._palTypes();
-      u.ty.innerHTML = '<option value="">no type (t, h)</option>' + L.map(T => '<option value="' + T.key + '">' + String(T.name).replace(/[<&"]/g, '') + ' · ' + (+T.thickness).toFixed(3) + (T.layers ? ' (' + T.layers.length + ' layers)' : '') + '</option>').join('') +
+      u.ty.innerHTML = '<option value="">no type (' + (this.tool === 'wall' ? 't, h' : 't') + ')</option>' + L.map(T => '<option value="' + T.key + '">' + String(T.name).replace(/[<&"]/g, '') + ' · ' + (+T.thickness).toFixed(3) + (T.layers ? ' (' + T.layers.length + ' layers)' : '') + '</option>').join('') +
         PL.map(e => '<option value="pal:' + e.key + '">◆ ' + String(e.name).replace(/[<&"]/g, '') + ' · ' + (e.params.thickness ? (+e.params.thickness).toFixed(3) + ' (' + e.params.layers.length + ' layers)' : 'type t') + ' · palette</option>').join('') + '<option value="new">+ new type…</option>';
       u.ty.value = Array.from(u.ty.options).some(o => o.value === cur) ? cur : '';
       this._paintType();
     },
     _paintType() {
-      const u = this._ui; if (!u || !this.active || this.tool !== 'wall') return; const v = u.ty.value, E = this._palEntry(v), T = v && v !== 'new' && !E ? this._types().find(x => String(x.key) === v) : null;
+      const u = this._ui; if (!u || !this.active) return; const v = u.ty.value, wall = this.tool === 'wall', E = this._palEntry(v), T = v && v !== 'new' && !E ? this._types().find(x => String(x.key) === v) : null;
       u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
-      u.t.style.display = T || (E && E.params.thickness > 0) ? 'none' : '';
-      u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) || (u.top && u.top.value) ? 'none' : '';   // §LEVEL: a wall up to a level takes no h
+      u[{ wall: 't', slab: 'st', roof: 'rt' }[this.tool]].style.display = T || (E && E.params.thickness > 0) ? 'none' : '';
+      if (wall) u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) || (u.top && u.top.value) ? 'none' : '';   // §LEVEL: a wall up to a level takes no h
     },
-    // §PALETTE: the palette's wall entries this model has not used yet (a used one is a model type above), and one entry by its option value
-    _palTypes() { const P = window.DesignerPalette; if (!P || !window.DesignerParam) return []; return P.cached('IfcWallType').filter(e => P.modelTypeOf(e.key) == null); },
+    // §PALETTE: the palette's entries of the class being drawn that this model has not used yet (a used one is a model type above), and one entry by its option value
+    _palTypes() { const P = window.DesignerPalette; if (!P || !window.DesignerParam) return []; const c = this._typeCls(); return c ? P.cached(c).filter(e => P.modelTypeOf(e.key) == null) : []; },
     _palEntry(v) { return v && String(v).indexOf('pal:') === 0 && window.DesignerPalette ? window.DesignerPalette.get(String(v).slice(4)) : null; },
-    // the Palette panel's "draw with this wall type": the Wall tool on, that type chosen (the model's own type row once it has been used)
+    // the Palette panel's "draw with this type": its tool on (the page), that type chosen (the model's own type row once it has been used)
     async usePaletteType(key) {
       const P = window.DesignerPalette; if (!P) return false;
       if (window.Bonsai && window.Bonsai.paramLib) await window.Bonsai.paramLib();
@@ -143,7 +145,7 @@
       if (!this._ui || !Array.from(this._ui.ty.options).some(o => o.value === want)) { console.log(TAG + ' palette type ' + key + ' not offered'); return false; }
       this._ui.ty.value = want; this._paintType();
       console.log(TAG + ' type=' + want + ' (from the palette)');
-      this._say('wall: drawing with ' + (P.get(key) || {}).name + ' — ' + this._hint());
+      this._say(this.tool + ': drawing with ' + (P.get(key) || {}).name + ' — ' + this._hint());
       return true;
     },
     cycleMode(m) {
@@ -157,8 +159,8 @@
     },
     cycleKind(k) {   // §SLAB: Floor → Ceiling → Flat roof → Room (the class is a field of the one GEOM_SLAB row type)
       this.kind = k && KINDS.includes(k) ? k : KINDS[(KINDS.indexOf(this.kind) + 1) % KINDS.length];
-      if (this._ui && this._ui.st) { const room = this.kind === 'room'; this._ui.st.placeholder = room ? 'h m' : 't m'; this._ui.st.title = room ? 'Room height (m): typed, or with Pick walls the lowest picked wall\'s height' : 'Slab thickness (m): typed, there is no slab type yet'; }
-      this.pts = []; this.edges = null; this._preview(); this._paintMode(); this._show();
+      if (this._ui && this._ui.st) { const room = this.kind === 'room'; this._ui.st.placeholder = room ? 'h m' : 't m'; this._ui.st.title = room ? 'Room height (m): typed, or with Pick walls the lowest picked wall\'s height' : 'Slab thickness (m): typed, or from a type'; }
+      this.pts = []; this.edges = null; this._preview(); this._paintMode(); this._show(); if (this._ui) this._fillTypes();   // §P1: a ceiling takes covering types, a floor slab types
       console.log('§SLAB kind=' + this.kind);
       this._say('slab: ' + KLABEL[this.kind] + ' — ' + this._hint());
       return this.kind;
@@ -172,11 +174,11 @@
     _show() {   // the typed fields of the active tool only
       const u = this._ui, on = this.active, T = this.tool;
       const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && T === 'wall', st: on && T === 'slab', so: on && T === 'slab' && this.kind !== 'floor' && this.kind !== 'room',
-        rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on, ang: on, ty: on && T === 'wall', tname: false, tlay: false,
+        rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on, ang: on, ty: on && !!this._typeCls(), tname: false, tlay: false,
         lv: on, lname: false, lz: false, lset: false, top: on && T === 'wall' };
       Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
       if (on) this._paintLevel();
-      if (on && T === 'wall') this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
+      if (on && this._typeCls()) this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
     },
 
     // toggle(on, ctx, tool): ctx (first call) = { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, clearSelection, applyCursor, btn, btns }.
@@ -187,14 +189,14 @@
       tool = TAGS[tool] ? tool : this.tool;
       if (on == null && this.active && tool !== this.tool) on = true;
       else on = on == null ? !this.active : !!on;
-      if (tool !== this.tool) { this._modeOf[this.tool] = this.mode; this.tool = tool; this.mode = this._modeOf[tool]; }
+      if (tool !== this.tool) { this._modeOf[this.tool] = this.mode; this.tool = tool; this.mode = this._modeOf[tool]; this._ui.ty.value = ''; }   // a wall type is not a slab type
       this.active = on;
       const B = this.ctx.btns || { wall: this.ctx.btn };
       Object.keys(B).forEach(k => { if (B[k]) B[k].classList.toggle('on', this.active && k === this.tool); });
       this.pts = []; this.edges = null; this._preview(); this._show();
       this._lastSnap = null; if (this.active && this.WG && this.WG.planHull) this._snapIndex(); else if (this.ctx.clearSnapMarker) this.ctx.clearSnapMarker();   // §1b WALL-SNAP
-      // §PALETTE: the type list also shows the palette's wall types (designer_palette.js comes with the tool: one designer group, first use)
-      if (this.active && this.tool === 'wall' && window.Bonsai && window.Bonsai.paramLib) Promise.all([window.Bonsai.paramLib(), window.Bonsai.paletteLib ? window.Bonsai.paletteLib().then(P => P.ready()) : null])
+      // §PALETTE: the type list also shows the palette's types (designer_palette.js comes with the tool: one designer group, first use)
+      if (this.active && window.Bonsai && window.Bonsai.paramLib) Promise.all([window.Bonsai.paramLib(), window.Bonsai.paletteLib ? window.Bonsai.paletteLib().then(P => P.ready()) : null])
         .then(() => this._fillTypes()).catch(e => console.warn(TAG + ' types not loaded: ' + (e && e.message || e)));
       if (this.active) { this._fillLevels(); if (this.ctx.clearSelection) this.ctx.clearSelection(); this._paintMode(); this._say(this.tool + ': ' + LABEL[this.mode] + ' — ' + this._hint() + ' (type the values first)'); }
       else this._say(this.tool + ' tool off');
@@ -211,10 +213,14 @@
     },
     _opts0() {
       const u = this._ui, t = parseFloat(u.t.value), h = parseFloat(u.h.value), o = { thickness: t > 0 ? t : undefined, height: h > 0 ? h : undefined, justify: 'centre', baseZ: this._planeZ() };
-      const v = u.ty ? u.ty.value : '', DP = window.DesignerParam;
+      return this._typeOpts(o);
+    },
+    // o {thickness, height} (typed) + the chosen type's values: {typeKey | newType (its row, written with the element) | typeErr}
+    _typeOpts(o) {
+      const u = this._ui, cls = this._typeCls(), v = cls && u.ty ? u.ty.value : '', DP = window.DesignerParam;
       if (!v || !DP) return o;
       const E = this._palEntry(v);
-      if (E) {   // §PALETTE: a palette wall type, first use in this model → its GEOM_TYPE row, written with these walls (one gesture)
+      if (E) {   // §PALETTE: a palette type, first use in this model → its GEOM_TYPE row, written with what is drawn (one gesture)
         const mk = window.DesignerPalette.modelTypeOf(E.key);
         if (mk != null) { const T = DP.typeEffective(mk); return Object.assign(o, { thickness: T.params.thickness, height: T.params.height > 0 ? T.params.height : o.height, typeKey: T.key, typeHasHeight: T.params.height > 0, typeName: T.name }); }
         const n = window.DesignerPalette.typeRow(E, { thickness: o.thickness, height: o.height });
@@ -222,7 +228,7 @@
         return Object.assign(o, { thickness: n.row.params.layers ? DP.sumLayers(n.row.params.layers) : n.row.params.thickness, height: n.row.params.height > 0 ? n.row.params.height : o.height, newType: n.row });
       }
       if (v === 'new') {
-        const L = DP.parseLayers(u.tlay.value), n = DP.newTypeRow({ cls: 'IfcWallType', name: u.tname.value, layers: L, thickness: o.thickness, height: o.height });
+        const L = DP.parseLayers(u.tlay.value), n = DP.newTypeRow({ cls, name: u.tname.value, layers: L, thickness: o.thickness, height: o.height });
         if (!n.ok) return Object.assign(o, { typeErr: n });
         return Object.assign(o, { thickness: n.row.params.layers ? DP.sumLayers(n.row.params.layers) : n.row.params.thickness, newType: n.row });
       }
@@ -491,6 +497,12 @@
       if (!c.ok) return this._refuse(c.reason, c.why);
       return this._commit(c.rows, closed ? 'closed' : 'open', o);
     },
+    // a type row written with its first element(s): said, and chosen in the list for the next one
+    _typeWritten(o, got, typeAt, n) {
+      console.log('§TYPE new key=' + got + ' name=' + JSON.stringify(o.newType.name) + ' cls=' + o.newType.cls + ' params=' + JSON.stringify(o.newType.params) + ' ' + (this.tool === 'wall' ? 'walls=' : 'elements=') + n + ' (written with ' + (this.tool === 'wall' ? 'its walls' : 'its element') + ', one gesture)' + (got !== typeAt ? ' §TYPE-ID-MISMATCH expected=' + typeAt : ''));
+      if (o.newType.source && o.newType.source.palette) console.log('§PALETTE-USE entry=' + o.newType.source.palette + ' name=' + JSON.stringify(o.newType.name) + ' from=' + o.newType.source.model + ' type=#' + got + ' thickness=' + (o.newType.params.layers ? window.DesignerParam.sumLayers(o.newType.params.layers) : o.newType.params.thickness) + ' height=' + (o.newType.params.height || 'typed') + ' walls=' + n + ' (first use: the type row written with its walls)');
+      if (this._ui) { this._fillTypes(); this._ui.ty.value = String(got); this._ui.tname.value = ''; this._ui.tlay.value = ''; this._paintType(); }
+    },
     async _commit(rows, kind, o) {
       const O = window.Bonsai.oplog, t0 = performance.now();
       o = o || {};
@@ -506,12 +518,8 @@
       const r = await O.commitGesture(ops);
       this._levelWritten(lk, r);
       const ms = performance.now() - t0;
-      if (o.newType) {
-        const got = r.ids[rows.length];   // the type row follows the walls (a model storey's level row may come after it)
-        console.log('§TYPE new key=' + got + ' name=' + JSON.stringify(o.newType.name) + ' cls=' + o.newType.cls + ' params=' + JSON.stringify(o.newType.params) + ' walls=' + rows.length + ' (written with its walls, one gesture)' + (got !== typeAt ? ' §TYPE-ID-MISMATCH expected=' + typeAt : ''));
-        if (o.newType.source && o.newType.source.palette) console.log('§PALETTE-USE entry=' + o.newType.source.palette + ' name=' + JSON.stringify(o.newType.name) + ' from=' + o.newType.source.model + ' type=#' + got + ' thickness=' + (o.newType.params.layers ? window.DesignerParam.sumLayers(o.newType.params.layers) : o.newType.params.thickness) + ' height=' + (o.newType.params.height || 'typed') + ' walls=' + rows.length + ' (first use: the type row written with its walls)');
-        if (this._ui) { this._fillTypes(); this._ui.ty.value = String(got); this._ui.tname.value = ''; this._ui.tlay.value = ''; this._paintType(); }
-      } else if (key != null) console.log('§TYPE walls key=' + key + ' n=' + rows.length + ' (typeRef, no thickness on the row' + (o.typeHasHeight ? ', no height' : '') + ')');
+      if (o.newType) this._typeWritten(o, r.ids[rows.length], typeAt, rows.length);   // the type row follows the walls (a model storey's level row may come after it)
+      else if (key != null) console.log('§TYPE walls key=' + key + ' n=' + rows.length + ' (typeRef, no thickness on the row' + (o.typeHasHeight ? ', no height' : '') + ')');
       rows = wrows.map((P, i) => Object.assign({}, P, { thickness: rows[i].thickness, height: rows[i].height }));   // the joins below read the drawn values
       // §WALL-JOIN: a chain's corners close exactly only at one thickness (wall_geom.js joinNotch) — a notch is said, never hidden
       for (let i = 0; i + 1 < rows.length; i++) { const j = this.WG.joinNotch(rows[i], rows[i + 1]); if (!j.closes) console.log(TAG + '-JOIN notch fid=' + r.ids[i] + ',' + r.ids[i + 1] + ' dt=' + j.dt.toFixed(4)); }
@@ -526,14 +534,15 @@
     },
 
     // ── §SLAB / §ROOF (SPEC_DESIGNER_PARITY.md §2) ──
-    _slabVals() {
+    _slabVals() {   // the typed fields, the thickness from the chosen type when there is one (§P1)
       const u = this._ui;
-      if (this.tool === 'slab') return { thickness: this._num(u.st), offset: this._num(u.so) };
-      return { thickness: this._num(u.rt), pitchDeg: this._num(u.rp), overhang: this._num(u.ro), eaves: this._num(u.rz) };
+      if (this.tool === 'slab') return this._typeOpts({ thickness: this._num(u.st), offset: this._num(u.so) });
+      return this._typeOpts({ thickness: this._num(u.rt), pitchDeg: this._num(u.rp), overhang: this._num(u.ro), eaves: this._num(u.rz) });
     },
     addCorner(x, y, typed) {   // a corner of a slab / roof boundary (Outline, Rectangle)
       const v = this._slabVals();
-      if (!(v.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', this.tool === 'slab' && this.kind === 'room' ? 'type the room height first (or use Pick walls: the walls give it)' : 'type a thickness first (there is no ' + this.tool + ' type yet)'); }
+      if (v.typeErr) { this.pts = []; this._preview(); return this._refuse(v.typeErr.reason, v.typeErr.why); }
+      if (!(v.thickness > 0)) { this.pts = []; this._preview(); return this._refuse('no-thickness', this.tool === 'slab' && this.kind === 'room' ? 'type the room height first (or use Pick walls: the walls give it)' : 'type a thickness first, or pick a type'); }
       this.pts.push([x, y]); this._preview();
       const n = this.pts.length, TOL = this.WG.SNAP_TOL;
       if (this.mode === 'rect' && n === 2) {
@@ -574,7 +583,7 @@
       return this._boundary(r.ring, 'pick', { walls: r.ids, side }, hs.length === r.ids.length ? Math.min.apply(null, hs) : null);
     },
     _boundary(ring, how, from, wallH) {   // a closed boundary: a slab commits; a roof is checked, then waits for its edge marks
-      const v = this._slabVals();
+      const v = this._slabVals(); if (v.typeErr) return this._refuse(v.typeErr.reason, v.typeErr.why);
       if (this.tool === 'slab') {
         let t = v.thickness;
         if (this.kind === 'room' && !(t > 0) && wallH > 0) { t = wallH; console.log('§SLAB room height from walls h=' + wallH + ' (the lowest of ' + (from && from.walls ? from.walls.length : 0) + ' picked walls)'); }
@@ -583,7 +592,7 @@
         if (from) P.boundaryFrom = from;
         const bad = this.RG.checkSlab(P);
         if (bad) return this._refuse(bad.reason, bad.why);
-        return this._commitDrawn('GEOM_SLAB', P, how);
+        return this._commitDrawn('GEOM_SLAB', P, how, v);
       }
       const P = this._roofRow(this.RG.ccw(ring), [], from);
       const bad = this.RG.checkRoof(P);
@@ -617,21 +626,26 @@
     },
     _commitRoof() {
       const E = this.edges; this.edges = null; this._preview();
+      const v = this._slabVals(); if (v.typeErr) return this._refuse(v.typeErr.reason, v.typeErr.why);
       const P = this._roofRow(E.ring, Array.from(E.gable), E.from), bad = this.RG.checkRoof(P);
       if (bad) return this._refuse(bad.reason, bad.why);
-      return this._commitDrawn('GEOM_ROOF', P, E.how);
+      return this._commitDrawn('GEOM_ROOF', P, E.how, v);
     },
-    async _commitDrawn(opType, P, how) {
-      const O = window.Bonsai.oplog, t0 = performance.now();
-      const o = {}, lo = this._levelOpts(o); if (lo) return this._refuse(lo.reason, lo.why);   // §LEVEL: the floor / roof records the active level
-      const lk = this._levelKeys(o, this._pendingLevels(o).length ? await this._nextId(1) : null), ops = [{ op_type: opType, params: this._leveled([P], lk)[0] }];
+    async _commitDrawn(opType, P, how, o) {
+      const O = window.Bonsai.oplog, t0 = performance.now(); o = o || {};
+      const lo = this._levelOpts(o); if (lo) return this._refuse(lo.reason, lo.why);   // §LEVEL: the floor / roof records the active level
+      // §P1: the type's row after the element, then the level rows; keys predicted as in _commit
+      let nx = o.newType || this._pendingLevels(o).length ? await this._nextId(1) : null; const typeAt = o.newType ? nx++ : null, key = typeAt != null ? typeAt : o.typeKey != null ? (isNaN(+o.typeKey) ? o.typeKey : +o.typeKey) : null;
+      const lk = this._levelKeys(o, nx), ops = [{ op_type: opType, params: this._leveled(this._typed([P], o, key), lk)[0] }];
+      if (o.newType) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: typeAt }, o.newType) });
       lk.rows.forEach(R => ops.push(R));
       const r = await O.commitGesture(ops);
+      if (o.newType) this._typeWritten(o, r.ids[1], typeAt, 1);
       this._levelWritten(lk, r); this._fillLevels();
       const ms = performance.now() - t0;
       const what = opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
       console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).slice(0, 1).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type +
-        (lk.base != null ? ' level=' + lk.base + ' z=' + P.base.z : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
+        (key != null ? ' typeRef=' + key : '') + (lk.base != null ? ' level=' + lk.base + ' z=' + P.base.z : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
       this._say('placed ' + (opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');

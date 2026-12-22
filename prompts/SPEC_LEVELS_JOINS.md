@@ -238,8 +238,8 @@ row, one undo; stretching an opened element to a top level stays refused.
   `storey-ambiguous` (the model gives that name two heights). Before writing, a top-bound DRAWN wall is still checked as in §1.4.
 - **History:** the node is labelled by the edit, not by the level row written with it.
 **Out of scope, said:** walls of the storey below are not stretched to the new height (the gap is real and stays visible); an element pasted into an
-opened storey without a level is not bound to it; `viewer/edit_delta.js` and `rvt_delta.js` read `GEOM_MOVE` rows only, so a level move (like a room move)
-is not in their reports.
+opened storey without a level is not bound to it; `viewer/edit_delta.js` reads `GEOM_MOVE` rows only, so a level move (like a
+room move) is not in its report; `rvt_delta.js` lists it as not applied (`v1_kind_not_mapped`).
 **Witness W-OPENED-LEVEL** (`modeller/tests/witness_opened_level.js`, node: the real page modules, occt worker and three.js through
 `modeller/tests/node_page.js`; Duplex, Level 2, 3.1 → 3.6; N from the database): each claim with its line `§OPENED-LEVEL <claim> …`
 - **O1 ONE GESTURE** the edit writes 1 `GEOM_LEVEL_SET` (+ the storey's `GEOM_LEVEL`) in one gid. `§LEVEL commit … opened=N heldByHost=h`.
