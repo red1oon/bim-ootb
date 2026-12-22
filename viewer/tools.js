@@ -1642,7 +1642,6 @@ function setupTools(A) {
       ' (Phi = 4 pi I luxPer: the omni point source the shader lights with, audit #40; L = Phi/(pi A); emissive = L/luxPer = 4I/A)';
     if (!R.fixtures) line = '§FIXTURE_FACE VACUOUS ' + line.slice('§FIXTURE_FACE '.length);
     console.log(line);
-    A._fixtureFaceLast = R;
     return R;
   };
   A._fixtureFaceRestore = function() {

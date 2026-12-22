@@ -1373,7 +1373,6 @@ function setupMeasure(A) {
     A.status.textContent = label;
     var out = { guid: guid, ifcClass: cls, length: length, width: width, height: height, planA: planA, planB: planB, area: area,
       vertices: pos.count, ownAxes: !!(A.minAreaRect && rect.ux !== undefined) };
-    A._lastMeasureItem = out;
     console.log('§MEASURE_ITEM guid=' + guid + ' class=' + cls + ' L=' + length.toFixed(3) + ' W=' + width.toFixed(3) +
       ' H=' + height.toFixed(3) + ' area=' + area.toFixed(3) + ' verts=' + out.vertices + ' batch=' + !!(hit.object.isBatchedMesh || hit.object.isInstancedMesh));
     if (A.markDirty) A.markDirty();

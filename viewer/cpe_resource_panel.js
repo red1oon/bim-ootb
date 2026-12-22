@@ -138,7 +138,6 @@ function setupCpeResourcePanel(A) {
   }
   // Exposed for a direct node dry run (no THREE/DOM/Chrome needed — a plain {rows:[...]} stub for
   // A.resourcePanelAt is enough), and so a fresh bake/test can force a re-scan.
-  A._resourcePanelScanMaxRows = _scanMaxResourceRows;
   A._resourcePanelResetMaxRowsCache = function () { _maxResourceRows = null; };
 
   // ══ §129.5 COST ODOMETER (MEP_CLASH_REVEAL_MOVIE.md §129.5) ═══════════════════════════════════
@@ -269,7 +268,6 @@ function setupCpeResourcePanel(A) {
     }
     return rows;
   }
-  A._resourcePanelCostLedgerRowsData = _costLedgerRowsData;
   // Draws INSIDE the caller's own already-translated/clipped panel space (called right after
   // `_drawList`, before that block's own `ctx.restore()`) — local coordinates match `_drawList`'s own
   // convention (`lx`, not `B.x+lx`); registration converts back to ABSOLUTE coordinates (`B.x+lx`),
@@ -330,11 +328,8 @@ function setupCpeResourcePanel(A) {
   // Exposed for a direct node dry run of the row-fit chain (full -> short, shortened by design, no
   // ellipsis), same convention cpe_load_path.js uses for its own pure layout functions (A._loadPathLadderLayout
   // etc.) — no THREE.js/DOM needed, only a ctx with measureText/fillText.
-  A._resourcePanelPieCostLedgerRows = _pieCostLedgerRows;
-  A._resourcePanelFit = _fit;
   // §129.7 item 4 — exposed so a dry run can drive the REAL box-growth formula (never a re-typed
   // copy of it) against A._costOdometerOn/A._pieLedgerOn.
-  A._resourcePanelBox = _box;
 
   // ══ §CPE_PIE_HOLD (2026-08-30, user ruling) ══════════════════════════════════════════════════
   // User: "make the pie part not to disappear but hold when there is silent info."
