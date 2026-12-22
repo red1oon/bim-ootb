@@ -147,7 +147,10 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no new database handle name;
 - no SQL assembled at run time where a literal works;
 - a plain row save in the Viewer goes through `DictSave` (`common/dict_save.js`: insert, replace, insertIgnore, update, remove, clear, and `prepare` for a loop), not a hand-written
-  statement; before you move an old one, freeze it (`node scripts/dict_save_freeze.js <file>:<line>`; one that stays hand-written beside a moved one is listed with `--stays "<reason>"`), or W-DICT-SAVE fails, in CI too (the ratchet `hand_written_row_saves` may only fall);
+  statement; every `DictSave` call has a row in `common/tests/dict_save_sites.json`, or W-DICT-SAVE fails, in CI too, and prints the command: a save you write new is declared with
+  `node scripts/dict_save_freeze.js --new <file>:<line>` (refused when it replaced a hand-written save: that is a move); before you move an old one, freeze it
+  (`node scripts/dict_save_freeze.js <file>:<line>`; one that stays hand-written beside a moved one is listed with `--stays "<reason>"`); a moved save changed on purpose is
+  `--new … --changed`, a deleted one `--drop <file>` (the ratchet `hand_written_row_saves` may only fall);
 - a new field of the shared object is plain-named and has a reader: `code-facts broken` after a change lists every line that reads a field nothing sets any more (as an editor lists compile
   errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits; a field set on purpose for nobody in the code, such as a console probe, carries `// KEEP: <why>` on the line of its write and is then listed as kept, never cut; `unread --twice` lists the functions defined in two files of one app); in the editor: **Code Facts: What did my change break?** puts the same rows in the Problems list, and **Code Facts: Fields this file sets that no app code reads** marks them in the open file);
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
