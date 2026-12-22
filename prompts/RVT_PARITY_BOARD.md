@@ -455,6 +455,26 @@ RED: a body 1 % taller passes the parameter test on 0 rooms. The eight other sam
   sample's 193 that are not right are therefore NOT proven reader faults; 10 of Jebel's 15 are drawn from the record's box (`§BOARD_GROUP` spaces), which is a different thing and still open.
 - From here the samples' boards are read with this rule (`room_rule.py` after `one.sh`); it is a second pass over the board's rows, the board's own cells are unchanged.
 
+## STEP 8 — the same scrutiny turned on our own claims (2026-12-23; owner: *"Has our previous upstream messaging need changing with such scrutiny?"*). Spec and result in one block: the check was a re-read of kept data, no reader run.
+**Issue:** "the rooms showed that 'within 50 mm of Revit's IFC body' can call a right thing wrong. Can it also call a doubtful thing right? Do the figures we POSTED upstream, and the ones in the unposted draft, hold under a second measure?"
+- **What was posted and depends on a Revit reference: one claim, the doors of rvt-rs #2373** ("76 of 80 within 5 cm, median difference 0.000 m, 68 triangles per door, Revit's 76"), measured then against the later copy.
+  Re-measured the same way against the true twin (`§UP_RECHECK`): **76 of 80, 0.000 m, 68, Revit's 76.** It stands, digit for digit. The refusal lists we posted are the reader's own diagnostics and do not depend on any reference.
+- **A second measure for the shapes the Hermite patch and #2101 draw: our body's volume against Revit's body's volume** (`§SECOND_MEASURE`, `second_measure.log`):
+  | newly drawn | n | volume ours / Revit's | part thickness (4 V / A) | reading |
+  |---|---|---|---|---|
+  | Jebel: doors 4, furniture 20, sign elements 56, ELV furniture 1 | 81 | 0.993 to 1.006 | 9 to 271 mm | agrees |
+  | Samples: generic models 18, member 1, column 1 | 20 | 1.000 to 1.007 | 97 to 681 mm | agrees |
+  | Jebel Structure: beams | 36 | 1.086 to 1.099 | 24 mm | ours larger |
+  | Jebel Architecture: sanitary terminals 23, generic models 6 | 29 | 1.025 and 1.274 | 7 and 8 mm | ours larger |
+  | Samples: railings | 6 | 1.002, 1.112, 1.112, 1.219, 1.219, 1.228 | 8 to 22 mm | ours larger on 5 |
+- **Reading, and it changes two lines written earlier in this file.** 101 shapes agree by both measures. On 70 shapes, all of them thin parts, the surfaces are within 2.2 mm but our volume is 2.5 to 27 % above Revit's. Both meshes
+  are faceted; on a part 8 mm thick a millimetre or two is within what faceting alone does, and these meshes cannot tell that apart from a real difference in shape. So **"109 of 109 drawn shapes judged right" (STEP 6) and "every
+  one within 5 mm of Revit's" (STEP 5) are true by the board's distance bar and NOT proven for those 70**: the bar is too wide for thin parts. Not a fault found; a claim that was stronger than its evidence.
+- **The six railings, looked at one by one (`railing_check.py`):** the same number of separate parts as Revit's on all six (99, 99, 100, 86, 70, 48), the same extents within 1 mm, and OUR mesh is not watertight: 2,464 to 3,732 open
+  edges each, Revit's 0. The upstream draft (v3) now gives the volume column and says the railings are not proven; its clean case is the other 17 elements.
+- **Rules to add before the next score:** (1) a tolerance that follows the part: the distance bar as a fraction of the part's own thickness, not 50 mm for everything; (2) volume beside distance on every newly drawn body, printed, never
+  folded into one verdict; (3) a watertight count for our own meshes (open edges), since a shape with open seams has no volume to speak of. The teacher for thin parts is the Design Transfer View's exact faces, not the triangles.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
