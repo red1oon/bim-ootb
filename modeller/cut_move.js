@@ -45,6 +45,8 @@
   // voidBox({c1,c2}) → [xmin,xmax,ymin,ymax,zmin,zmax] (the _gateBoxes / boxByFid layout). Corner order is free.
   function voidBox(v) {
     var a = v.c1, b = v.c2;
+    if (v.yaw != null) { var q = planCorners(v), X = q.map(function (p) { return p[0]; }), Y = q.map(function (p) { return p[1]; });   // §8b: the box round a turned void
+      return [Math.min.apply(null, X), Math.max.apply(null, X), Math.min.apply(null, Y), Math.max.apply(null, Y), Math.min(a[2], b[2]), Math.max(a[2], b[2])]; }
     return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[2], b[2])];
   }
   function overlaps(a, b) {
@@ -52,18 +54,39 @@
            (Math.min(a[3], b[3]) - Math.max(a[2], b[2])) > OVERLAP_EPS &&
            (Math.min(a[5], b[5]) - Math.max(a[4], b[4])) > OVERLAP_EPS;
   }
+  // §8b (prompts/SPEC_DAGEVU_SLIDE.md §8b — Witness: W-INSERT-CURVED): a void with `yaw` (radians) is its box c1..c2 turned about its own plan centre.
+  // planCorners(v) → its 4 plan corners as they lie · voidsMeet(a, b) → do two voids overlap (separating axes in plan, extents in z)
+  function planCorners(v) {
+    var cx = (v.c1[0] + v.c2[0]) / 2, cy = (v.c1[1] + v.c2[1]) / 2, hx = Math.abs(v.c2[0] - v.c1[0]) / 2, hy = Math.abs(v.c2[1] - v.c1[1]) / 2, c = Math.cos(v.yaw || 0), s = Math.sin(v.yaw || 0);
+    return [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(function (p) { return [cx + c * p[0] - s * p[1], cy + s * p[0] + c * p[1]]; });
+  }
+  function voidsMeet(a, b) {
+    if (!(Math.min(Math.max(a.c1[2], a.c2[2]), Math.max(b.c1[2], b.c2[2])) - Math.max(Math.min(a.c1[2], a.c2[2]), Math.min(b.c1[2], b.c2[2])) > OVERLAP_EPS)) return false;
+    var A = planCorners(a), B = planCorners(b);
+    return [a.yaw || 0, (a.yaw || 0) + Math.PI / 2, b.yaw || 0, (b.yaw || 0) + Math.PI / 2].every(function (t) { var c = Math.cos(t), s = Math.sin(t), pr = function (Q) { var d = Q.map(function (p) { return c * p[0] + s * p[1]; }); return [Math.min.apply(null, d), Math.max.apply(null, d)]; }, p = pr(A), q = pr(B);
+      return Math.min(p[1], q[1]) - Math.max(p[0], q[0]) > OVERLAP_EPS; });
+  }
+  // bandVoid(v, ri, ro) → the turned void of a curved wall, its depth set for a band ri..ro: from the inner face at the opening's edges, √(ri² − x²), to the
+  // outer face, 1 cm past both. v.band = {ri, ro, out (±1: local +y points outward), x (the edge farthest from the radius), mid (the radius its centre is at)}
+  function bandVoid(v, ri, ro) {
+    var b = v.band; if (!(ri > b.x)) return null;
+    var lo = Math.sqrt(ri * ri - b.x * b.x) - 0.01, hi = ro + 0.01, mid = (lo + hi) / 2, h = (hi - lo) / 2, d = (mid - b.mid) * b.out;
+    var cx = (v.c1[0] + v.c2[0]) / 2 - Math.sin(v.yaw) * d, cy = (v.c1[1] + v.c2[1]) / 2 + Math.cos(v.yaw) * d, hx = Math.abs(v.c2[0] - v.c1[0]) / 2, out = {}; for (var k in v) out[k] = v[k];
+    out.c1 = [cx - hx, cy - h, v.c1[2]]; out.c2 = [cx + hx, cy + h, v.c2[2]]; out.band = { ri: ri, ro: ro, out: b.out, x: b.x, mid: mid }; return out;
+  }
+  function keepTurn(v, out) { if (v.yaw != null) { out.yaw = v.yaw; if (v.band) out.band = v.band; } return out; }
   // shiftVoid({c1,c2}, [dx,dy,dz]) → a NEW {c1,c2}; the input is untouched (the signed row is never rewritten).
   function shiftVoid(v, s) {
     var d = s || [0, 0, 0];
-    return { c1: [v.c1[0] + (d[0] || 0), v.c1[1] + (d[1] || 0), v.c1[2] + (d[2] || 0)],
-             c2: [v.c2[0] + (d[0] || 0), v.c2[1] + (d[1] || 0), v.c2[2] + (d[2] || 0)] };
+    return keepTurn(v, { c1: [v.c1[0] + (d[0] || 0), v.c1[1] + (d[1] || 0), v.c1[2] + (d[2] || 0)],
+             c2: [v.c2[0] + (d[0] || 0), v.c2[1] + (d[1] || 0), v.c2[2] + (d[2] || 0)] });
   }
 
   // applyOverrides({c1,c2}, ov) → a NEW {c1,c2}; `ov` = one netOverrides byCut entry ({s,f}) or undefined ⇒ a copy.
   // SPEC_GEOM_CUT_RESIZE.md §2 FOLD ORDER: centre' = centre + Σshift; half' = half ⊙ Πfactor; c1' = centre' − half';
   // c2' = centre' + half' — the resize is about the void's OWN (already-shifted) centre, so shift and resize commute.
   function applyOverrides(v, ov) {
-    if (!ov) return { c1: v.c1.slice(), c2: v.c2.slice() };
+    if (!ov) return keepTurn(v, { c1: v.c1.slice(), c2: v.c2.slice() });
     var s = ov.s || [0, 0, 0], f = ov.f || [1, 1, 1], c1 = v.c1, c2 = v.c2, out1 = [0, 0, 0], out2 = [0, 0, 0];
     for (var k = 0; k < 3; k++) {
       var centre = (c1[k] + c2[k]) / 2 + (s[k] || 0);
@@ -71,7 +94,7 @@
       var sign = c2[k] >= c1[k] ? 1 : -1;
       out1[k] = centre - sign * half; out2[k] = centre + sign * half;
     }
-    return { c1: out1, c2: out2 };
+    return keepTurn(v, { c1: out1, c2: out2 });
   }
 
   // netOverrides(ops) → { byCut: {cutId: {s:[dx,dy,dz], f:[fx,fy,fz]}}, sig } over the ACTIVE rows of one fold. Same
@@ -119,6 +142,7 @@
   }
   function keySuffix(sig) { return sig ? '|cm:' + sig : ''; }
 
+  // (`box` may be a turned void {c1, c2, yaw}: then both are compared as they lie, voidsMeet)
   // cutsOver(ops, hostFid, box) → every ACTIVE GEOM_CUT {parent: host} whose (net-overridden) void overlaps `box` —
   // the "a REAL carved void tied to THIS filling" rule bonsai_itemdrag.js bakedVoidFor introduced, now over the
   // CURRENT void (prior cut-moves/resizes applied) so a hole that was already slid/resized is still found under its door.
@@ -128,7 +152,8 @@
       var op = ops[i]; if (!op || op.op_type !== 'GEOM_CUT') continue;
       var P = params(op);
       if (!same(parentOf(op, P), hostFid) || !P.void || !P.void.c1 || !P.void.c2) continue;
-      if (overlaps(voidBox(applyOverrides(P.void, net.byCut[String(op.id)])), box)) out.push(op);
+      var cur = applyOverrides(P.void, net.byCut[String(op.id)]);
+      if (box.c1 ? voidsMeet(cur, box) : overlaps(voidBox(cur), box)) out.push(op);
     }
     return out;
   }
@@ -303,7 +328,7 @@
     return { ok: true, s: s, q: q, delta: delta, residual: (f - 1) * Fmag * w, F: Fmag, w: w, g: 1 / f, through: through, authoredAxis: pk, reason: null };
   }
 
-  return { TAG: TAG, AX: AX, OVERLAP_EPS: OVERLAP_EPS, THROUGH_TOL: THROUGH_TOL, voidBox: voidBox, shiftVoid: shiftVoid,
+  return { TAG: TAG, AX: AX, OVERLAP_EPS: OVERLAP_EPS, THROUGH_TOL: THROUGH_TOL, voidBox: voidBox, planCorners: planCorners, voidsMeet: voidsMeet, bandVoid: bandVoid, shiftVoid: shiftVoid,
     applyOverrides: applyOverrides, netShifts: netShifts, netOverrides: netOverrides, keySuffix: keySuffix,
     cutsOver: cutsOver, frameScale: frameScale, slideShift: slideShift, hostFrame: hostFrame, mapPoint: mapPoint,
     mapBox: mapBox, slideShiftM: slideShiftM, anchorShift: anchorShift };

@@ -43,7 +43,7 @@
     if (opType === 'GEOM_TYPE_OVERRIDE') return 'Edit type #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §TYPE
     if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
     if (opType === 'GEOM_LEVEL') return 'New level ' + (p.name || '') + ' (z ' + p.z + ')';   // §LEVEL (a model storey's row comes with its first element: that labels the node)
-    if (opType === 'GEOM_JOIN') return 'Corner #' + p.a + ' / #' + p.b;   // §3 Trim/Extend to corner
+    if (opType === 'GEOM_JOIN') return (p.kind === 'T' ? 'Trim / extend #' + p.a + ' to #' : 'Corner #' + p.a + ' / #') + p.b;   // §3 Trim/Extend to corner
     if (opType === 'GEOM_MIRROR') return 'Mirror ' + (p.members || []).length + ' element' + ((p.members || []).length === 1 ? '' : 's') + ((p.riders || []).length ? ' + ' + p.riders.length + ' hosted' : '');   // §3b.1 Mirror
     if (opType === 'GEOM_LEVEL_SET') return 'Level #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §LEVEL
     if (opType === 'GEOM_TYPE') return 'New type ' + (p.name || '');   // §TYPE (written after its first walls: alone only if ever committed by itself)
