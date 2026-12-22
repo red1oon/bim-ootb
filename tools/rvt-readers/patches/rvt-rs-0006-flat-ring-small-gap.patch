@@ -1,0 +1,142 @@
+# ⚠ DO NOT REMOVE — patch 5 of 5 (0002, 0003, 0004, 0005, 0006); it stands alone and can be dropped alone of our build on top of the pinned rvt-rs (ac16c88a95ad = v0.29.0 + 15 commits, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S: written here 2026-12-22, not reported upstream; the owner decides that.
+# WHAT:  src/research/native_saved_mesh.rs ring_impl_recorded (joined at :1450, refused at :1925 at the pin): on a PLANE, a ring of straight edges, each
+#        longer than COORDINATED_LIMIT (3.75e-4 ft = 0.114 mm), closes over gaps under that limit. joined_within takes the limit as an argument;
+#        every other caller passes RING_TOUCHING as before. Curved faces and curved edges unchanged. + 1 unit test.
+# WHY:   one gap of 0.007-0.111 mm in one flat face refused the whole mesh ("disconnected UV boundary"), and the wall kept its prism.
+# MEASURED (private Revit 2025 architecture project, counts only): 3 walls refused -> 0, all 3 within 50 mm of Revit's own IFC (were 99-390 mm off).
+# JUDGEMENT CALL: upstream chose (2026-11-21, #2085) to join no gap over RING_TOUCHING (0.003 mm) unless a second face confirms it. This is wider.
+# Witness: bim-ootb viewer/tests/witness_rvt_extruded_parity.py (W-RVT-EXTRUDED-PARITY); spec/result: prompts/RVT_EXTRUDED_PARITY.md §RVT-EXTRUDED-SHIP.
+# Applied by tools/rvt-readers/patch_rvt_rs.sh, in number order. Apache-2.0, as the file it changes.
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -1447,7 +1447,29 @@
+                 .collect()
+         })
+         .unwrap_or_default();
+-    joined_ring_keeping(segments, || step_length(g, index, face), &keeps)
++    // A flat face's ring of straight edges whose ends miss each other by less than the
++    // coordinated join's limit is one ring: Revit saved the ends of two joined solids'
++    // edges, up to 0.1 mm apart. Every edge is longer than the limit, so no edge can
++    // join at its wrong end.
++    let straight = segments.iter().all(|s| s.len() == 2).then(|| segments.clone());
++    joined_ring_keeping(segments, || step_length(g, index, face), &keeps).or_else(|error| {
++        let plane = index
++            .resolve(face, &g.objects[face].fields["m_pSurf"])?
++            .is_some_and(|surface| g.objects[surface].class_name == "Plane");
++        let Some(segments) = straight.filter(|segments| plane && segments.len() >= 3) else {
++            return Err(error);
++        };
++        let length = step_length(g, index, face)?;
++        if segments
++            .iter()
++            .any(|s| length(s[0], s[1]) <= COORDINATED_LIMIT)
++        {
++            return Err(error);
++        }
++        joined_within(&segments, Some(&*length), &BTreeMap::new(), COORDINATED_LIMIT)
++            .filter(|ring| ring.len() >= 3 && area(ring).abs() > 1e-14)
++            .ok_or(error)
++    })
+ }
+ 
+ /// The widest gap the coordinated join takes, in feet: just over the widest of the 40 chair
+@@ -1910,7 +1932,7 @@
+         segments.iter().all(|s: &Vec<_>| !s.is_empty()),
+         "empty boundary edge"
+     );
+-    let mut output = joined_within(&segments, None, keeps);
++    let mut output = joined_within(&segments, None, keeps, RING_TOUCHING);
+     if output.is_none() {
+         // A surface whose steps cannot be measured keeps the strict join's refusal.
+         if let Ok(length) = length() {
+@@ -1918,7 +1940,7 @@
+                 .iter()
+                 .all(|s| length(s[0], s[s.len() - 1]) >= RING_TOUCHING)
+             {
+-                output = joined_within(&segments, Some(&*length), keeps);
++                output = joined_within(&segments, Some(&*length), keeps, RING_TOUCHING);
+             }
+         }
+     }
+@@ -1948,6 +1970,7 @@
+     segments: &[Vec<[f64; 2]>],
+     loose: Loose<'_>,
+     keeps: &BTreeMap<usize, Keep>,
++    touching: f64,
+ ) -> Option<Vec<[f64; 2]>> {
+     for reverse in [false, true] {
+         let mut out = segments[0].clone();
+@@ -1967,8 +1990,8 @@
+                 let (near, far) = (head_step.min(tail_step), head_step.max(tail_step));
+                 // With no coordinated join this is the touching join's own test, unchanged.
+                 let keep = keeps.get(&k).copied();
+-                let joins = if near < RING_TOUCHING {
+-                    far >= RING_TOUCHING
++                let joins = if near < touching {
++                    far >= touching
+                 } else {
+                     keep.is_some() && near < COORDINATED_LIMIT && far >= COORDINATED_LIMIT
+                 };
+@@ -1977,7 +2000,7 @@
+                     break;
+                 }
+                 // Keeping Q drops the ring's own last point instead of the next edge's end.
+-                let skip = if near >= RING_TOUCHING && keep == Some(Keep::Next) {
++                let skip = if near >= touching && keep == Some(Keep::Next) {
+                     out.pop();
+                     0
+                 } else {
+@@ -2001,14 +2024,14 @@
+             out.pop();
+             return Some(out);
+         }
+-        if loose.is_some_and(|length| length(last, first) < RING_TOUCHING) {
++        if loose.is_some_and(|length| length(last, first) < touching) {
+             out.pop();
+             return Some(out);
+         }
+         // The closing gap: P is the ring's last point and Q its first.
+         if let (Some(length), Some(keep)) = (loose, keeps.get(&0)) {
+             let d = length(last, first);
+-            if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) {
++            if (touching..COORDINATED_LIMIT).contains(&d) {
+                 match keep {
+                     Keep::Next => out.pop(),
+                     Keep::Own => Some(out.remove(0)),
+@@ -4477,7 +4500,7 @@
+     use super::{
+         COORDINATED_LIMIT, EDGE_SAGITTA, EdgeLimits, Keep, PLANAR_FACE_POINT_BUDGET,
+         PLANAR_WORK_BUDGET, RING_TOUCHING, StepLength, area, band_mesh, cross, distance_to_chord,
+-        isoparametric_axis, joined_ring, joined_ring_keeping, normals_follow_winding,
++        isoparametric_axis, joined_ring, joined_ring_keeping, joined_within, normals_follow_winding,
+         planar_points_with, refine_crossing_edge, refine_crossing_edge_within, regions_tile,
+         regions_tile_within, retain_boundary_points_within, ring_points_with, split_pinched_rings,
+         within_envelope,
+@@ -5457,6 +5480,25 @@
+     }
+ 
+     #[test]
++    fn a_straight_ring_joins_under_the_coordinated_limit_only() {
++        let steps = plane_steps().unwrap();
++        let ring = |gap: f64| {
++            joined_within(
++                &square_with_gap(gap),
++                Some(&*steps),
++                &BTreeMap::new(),
++                COORDINATED_LIMIT,
++            )
++        };
++        let square = ring(COORDINATED_LIMIT * 0.97).unwrap();
++        assert_eq!(square.len(), 4);
++        assert!((area(&square).abs() - 1.).abs() < COORDINATED_LIMIT);
++        assert!(ring(COORDINATED_LIMIT * 1.001).is_none());
++        // The plain join still refuses the same gap.
++        assert!(joined_ring(square_with_gap(COORDINATED_LIMIT * 0.97), plane_steps).is_err());
++    }
++
++    #[test]
+     fn touching_ends_join_as_one_point() {
+         let ring = joined_ring(square_with_gap(RING_TOUCHING / 2.), plane_steps).unwrap();
+         assert_eq!(ring.len(), 4, "the touching pair is one point: {ring:?}");

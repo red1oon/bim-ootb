@@ -251,3 +251,80 @@ bodies. web-ifc gives the same 4 off as IfcOpenShell. The reader's 345 unit test
 - The patches carry debug prints (`eprintln!`, `RVT_DBG_*`) to be taken out.
 - Fix 4 widens a join upstream chose not to widen; it needs their reading, or stays ours.
 - Not measured: a file with doors and walls other than this one; whether door holes keep their quantities; the page itself.
+
+# §RVT-EXTRUDED-SHIP — SPEC 2026-12-22 (written before the clean patches, the build and the runs; witness W-RVT-EXTRUDED-PARITY, `viewer/tests/witness_rvt_extruded_parity.py`)
+**Why:** fixes 1, 3 and 4 stand in a debug copy with prints in it. This makes them patches our builds can carry. Local only: the owner decides the push.
+**Issue the witness proves or disproves:** "with three more patches the reader writes the same model, except that walls, slabs and door holes get nearer to Autodesk's own
+geometry". A wrong answer = an element that appears or vanishes, another class that changes, or a body further from Revit than before that is not on the named list.
+- **What changes in the repo:** `tools/rvt-readers/patches/` gains `rvt-rs-0004` (door hole = the symbol's outline), `0005` (walls and slabs drawn from their saved mesh where the
+  drawn body is not that solid), `0006` (a flat face's ring open by under 0.114 mm is closed; its own file, can be dropped alone). 0005 needs 0004: a mesh with a hole cut at
+  the open leaf would lose wall. README table and the two comments that list the patches. No wasm, no sw.js, no `viewer/` shipped file.
+- **Readers compared:** OLD = the pin + 0002, 0003 (today's); NEW = the pin + 0002-0006, built by `patch_rvt_rs.sh` in its own target folder.
+- **Claims (`§W_RVT_EXTRUDED_PARITY_*`):**
+  - EP0 RED: a file against itself 0 changed, one coordinate altered ≥ 1; a body against itself 0 mm, shifted 10 mm reads 10 ± 0.5 mm.
+  - EP1 every file read by both. EP2 the same elements.
+  - EP3 only `IFCWALL`, `IFCSLAB`, `IFCOPENINGELEMENT` bodies change; any other = FAIL unless on the named list.
+  - EP4 each changed body with a Revit body to judge it (architecture; structure, WEAK: another save): largest gap both ways, 400 + 400 points, one frame, old and new.
+    Further by more than 1 mm = FAIL unless on the named list. A door hole is judged by its edges against Revit's hole for the same door. School: the world box against the
+    Autodesk-written .nwc. No oracle = counted, verdict PARTIAL.
+  - EP5 properties: an element whose body did not change has the same properties and quantities; on changed ones the property names that changed are counted.
+- **The named list** is a private file (id → reason code); the log prints counts. The witness re-measures each code and a code that does not hold = FAIL:
+  `revit_overlap` (a point inside Revit's wall and inside Revit's neighbour wall at once, and outside our new wall), `other_save_base` (structure only: plan and top within 5 mm of
+  Revit, only the base differs), `other_save_neighbour` (structure only: the
+  place cut from our slab is filled by OUR neighbour and not by Revit's), `reference_opening_uncut` (Revit's IFC has openings there that our reference mesher did not subtract: at
+  least 95 % of the points inside Revit's meshed body and outside ours lie in Revit's own openings of that wall), `mesh_newly_read` (another class whose saved mesh the old reader refused: must be NEARER to Revit). `other_save_unproven` (structure only) is
+  never proven: it is counted in the verdict line as such.
+- **Verdict:** FAIL on any claim; INCONCLUSIVE when no changed body was judged; else PASS, with the named list's counts and PARTIAL stated in the line.
+- **Also re-run:** W-RVT-FLIP-DOORS and W-RVT-BLOCKS, without their browser legs. Expected RED, stated before the run: W-RVT-BLOCKS F2a, because the vendored wasm was not built
+  from these patches (the push step rebuilds it).
+
+## R2-E — SPEC: the structure file's leftovers (one pass)
+**Issue:** "10 bodies whose mesh is refused, 1 slab newly off and 6 slabs unlike their own mesh volume each have a cause we can name". Refused: the ring print (`§RING_OPEN`) on the
+structure file, gaps against the 0.114 mm limit, flat or curved face. Slabs: the drawn body, its openings and the mesh volume side by side. No cause = "not explained" + what was tried.
+
+### First run (2026-12-22): `verdict=FAIL EP4_school,EP5_arch`, and what it changed in the patch and in the spec
+- **A real fault in patch 0005, found by looking behind the counts:** it also redrew bodies that were already the same solid: 42 of 42 changed slabs of the public sample, 48 of 126 in
+  the school. Causes: a hole written deeper than its slab was subtracted at full depth, and the corner test looked for a mesh VERTEX where a mesh SURFACE is meant. Fixed in the
+  patch (both ways to the surface, hole depth capped at the body); new claim **EP6**: needless redraws ≤ 2 % of the changed walls and slabs, else FAIL.
+- **EP5_arch:** one element, still refused, whose refusal TEXT names the next reason now. That text is the reader's diagnostic, not a property of the model: counted apart.
+- **EP4_school:** 18 walls read further from the .nwc's boxes (2, 50 or 200 mm). The .nwc is no judge of walls to a millimetre: of 556 UNCHANGED walls only 112 agree with it within 5 mm and
+  163 are over 50 mm off, while 2,411 of 2,421 pieces of furniture agree within 5 mm. So every oracle is now calibrated on unchanged bodies in the run (**EP4_CAL**), and a further wall there may be
+  named `oracle_not_calibrated`: counted in the verdict as NOT PROVEN, never as proof. A door hole has no twin in the .nwc: counted as such.
+- **Second run:** `verdict=FAIL EP6_sample_2024,EP6_school,EP4_school,EP6_struct`: the needless redraws were still there. Named by what the bodies carry, three more trigger faults, all fixed in
+  the patch with unit tests: a slab whose OUTLINE already leaves a shaft out was cut by it again; two windows set in one hole counted twice; a wall's edited profile (its hole and
+  the corners it takes away) not counted. EP6's own measure was too coarse as well (400 sample points missed 50 mm notches): it now uses every corner of both bodies.
+- **Expected RED, stated before running the two kept witnesses on the new reader:** W-RVT-BLOCKS compares with the pin with NO patch and reads every changed body as one that ITS
+  patches (0002, 0003) drew. So F2a (wasm not rebuilt), F4_sample0 (body sources change by design) and F1b (walls judged by the .nwc within 5 cm) can fail on this change's walls.
+
+### RESULT 2026-12-22 (third run, final patches; log read; private: `runs/extruded/w_extruded.out`)
+```
+§W_RVT_EXTRUDED_PARITY verdict=PASS (partial; sample_2024 8 changed bodies without an oracle; school 46 changed bodies without a twin; struct 1 …; arch 1 …) files=6 changed_bodies=363 judged_bodies=307 no_oracle=56
+  named_exceptions=[arch:revit_overlap=2 school:oracle_not_calibrated_NOT_PROVEN=18 struct:mesh_newly_read=1 struct:other_save_base=4 struct:other_save_neighbour=1 struct:reference_opening_uncut=1]
+```
+| file | bodies | changed | walls / slabs / door holes / other | nearer / same / further (judged) | needless | oracle: unchanged walls within 5 mm |
+|---|---|---|---|---|---|---|
+| sample_2024 | 1,171 | 8 | 8 / 0 / 0 / 0 | no Autodesk geometry | 0 | none |
+| sample_ifc5 | 29 | 0 | | | | |
+| school | 9,919 | 137 | 78 / 13 / 46 / 0 | 22 / 51 / 18 (the 46 holes have no twin) | 1 | .nwc boxes: 30 of 145, so NOT a judge of millimetres |
+| plumbing | 2,993 | 0 | | | | |
+| structure | 4,037 | 60 | 44 / 15 / 0 / 1 beam | 40 / 13 / 6 | 1 | another save: 8 of 35 |
+| architecture | 2,245 | 158 | 102 / 14 / 42 / 0 | **153 / 2 / 2** | 1 | **147 of 147** |
+
+- **Architecture, off by more than 50 mm: slabs 1 of 102, standard walls 2 of 298, other walls 1 of 33**: the same 4 as in R2-D, now with the clean patches (`ship.log`).
+- **Named list, each code re-measured by the witness:** architecture 2 walls (Revit's IFC fills one place twice). Structure 7, all hold: 4 walls differ only in the base (another save); 1 slab
+  is cut where OUR neighbour slab stands and Revit's, moved in the other save, does not; 1 wall whose recess Revit's IFC does have, as two openings our reference mesher (IfcOpenShell) did
+  not subtract, so round 2's INCONCLUSIVE is closed; 1 beam nearer to Revit (450 → 250 mm). **School 18 walls: NOT PROVEN** (2, 50 or 200 mm further from the .nwc's box).
+- Properties: no element whose body stayed changed one. Same seconds and memory (architecture 80.6 → 81.2 s, 8.4 GB); IFC 82.4 → 82.8 MB.
+- Unit tests of the patched reader: 350 pass, 6 of them ours.
+
+### R2-E — RESULT: the structure file's leftovers
+| group | cause | file:line (at the pin) | verdict |
+|---|---|---|---|
+| 9 of the 10 refused bodies | rings of CYLINDER faces open by 0.006-0.115 mm: fix 4's cause on a curved face | `native_saved_mesh.rs:1925` | explained; curved faces are another lane, not touched |
+| the 10th | one edge shared by a flat and a curved face: the two sides' points disagree | `native_saved_mesh.rs:1197` | explained as far as the reader's own message; size of the gap not measured |
+| the newly off slab | see the named list: our neighbour fills the cut | | explained |
+| the 6 slabs unlike their "mesh volume" | the BODY is right (0-1 mm from Revit's); the `NetVolume` beside it was the outline's. 2 were drawn from their outline: fixed in patch 0005. 4 were boxes drawn from their mesh by the old reader too: the pass that restates volumes has no slab case | `saved_meshes.rs:1590` | 2 fixed, 4 as before this change |
+
+### PAUSED 2026-12-22 (the coordinator's order: fix 1 first, on its own branch `fix/rvt-door-holes`)
+State of this branch: patches 0004-0006, witness and results committed locally, not pushed. **Open:** `§W_RVT_FLIP_DOORS verdict=FAIL F4_arch judged=F1,F3,F4_arch,F2a` with all three patches: 2,035 products against
+2,034 (one more is written); F1 passes (76 of 80 doors). Not yet explained here. W-RVT-BLOCKS on the three-patch reader: running when this was written, not read.

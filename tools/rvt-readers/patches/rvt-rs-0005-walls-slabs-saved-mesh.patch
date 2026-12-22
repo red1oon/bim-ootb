@@ -1,0 +1,712 @@
+# ⚠ DO NOT REMOVE — patch 4 of 5 (0002, 0003, 0004, 0005, 0006) of our build on top of the pinned rvt-rs (ac16c88a95ad = v0.29.0 + 15 commits, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S: written here 2026-12-22, not reported upstream; the owner decides that.
+# WHAT:  src/ifc/saved_meshes.rs attach_impl (walls fed quantities only, :595 / :823 at the pin, and were dropped at :911): a wall or slab whose drawn
+#        body, less its openings, is not the solid Revit saved for it (a corner of either over 5 mm off the other's surface, or volumes over
+#        0.1 % apart; body_is_not_mesh, + 2 unit tests) is drawn from its saved mesh, as beams and columns already are. A slab written in N pieces under one id takes
+#        the N separate parts of its mesh. Such a slab's NetVolume becomes its mesh's.
+# WHY:   centrelines, joins and sketches do not give the ends, recesses and neighbour cuts Revit made; the finished solid was read and not drawn.
+# MEASURED (private Revit 2025 architecture project against Revit's own IFC, over 50 mm off; pin -> with 0004, 0005, 0006): standard walls 78 + 2 without
+#        a body -> 2 of 298, other walls 30 -> 1 of 33, slabs 5 -> 1 of 102. 2 walls read further from Revit: there Revit's IFC fills one place twice.
+# NEEDS 0004 (see there).
+# Witness: bim-ootb viewer/tests/witness_rvt_extruded_parity.py (W-RVT-EXTRUDED-PARITY); spec/result: prompts/RVT_EXTRUDED_PARITY.md §RVT-EXTRUDED-SHIP.
+# Applied by tools/rvt-readers/patch_rvt_rs.sh, in number order. Apache-2.0, as the file it changes.
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -126,6 +126,8 @@
+     pub partial: usize,
+     /// Triangles written in all.
+     pub triangles: usize,
++    /// Walls and slabs whose drawn body was not the solid Revit saved, now drawn from it.
++    pub bodies_not_mesh: usize,
+     /// Walls that embed a curtain wall, drawn as plain or stepped extrusions with nothing
+     /// hosted in them (#1385, RE-340).
+     pub embed_hosts: usize,
+@@ -692,6 +694,23 @@
+     // coverings (`ROOFING` units), which it gives where the mesh is one part.
+     let ceilings = coverings_without_area(model, &wholes, scope, "Ceiling");
+     let instances = coverings_without_area(model, &wholes, scope, "FamilyInstance");
++    // The slabs, whose sketch outline does not give the cuts their neighbours make.
++    let mut slabs: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
++    for (index, entity) in model.entities.iter().enumerate() {
++        if let IfcEntity::BuildingElement {
++            ifc_type,
++            type_guid: Some(tag),
++            ..
++        } = entity
++        {
++            if ifc_type == "IFCSLAB" && !wholes.contains(&index) && scope.includes(ifc_type) {
++                if let Ok(id) = tag.parse::<u64>() {
++                    slabs.entry(id).or_default().push(index);
++                }
++            }
++        }
++    }
++    let written_holes = written_holes(model);
+     let hosts = match embed_hosts(rf, model, &by_id) {
+         Ok(hosts) => hosts,
+         Err(error) => {
+@@ -703,6 +722,7 @@
+     if by_id.is_empty()
+         && hosts.is_empty()
+         && walls.is_empty()
++        && slabs.is_empty()
+         && beam_lines.is_empty()
+         && column_rectangles.is_empty()
+         && ceilings.is_empty()
+@@ -718,6 +738,7 @@
+             .keys()
+             .chain(hosts.keys())
+             .chain(walls.keys())
++            .chain(slabs.keys())
+             .chain(beam_lines.keys())
+             .chain(column_rectangles.keys())
+             .chain(ceilings.keys())
+@@ -745,6 +766,8 @@
+     let mut column_volumes: Vec<(usize, f64)> = Vec::new();
+     // #1801: the height of each column's mesh, whatever its faces.
+     let mut column_heights: Vec<(usize, f64)> = Vec::new();
++    // The volume of each slab drawn from its mesh, for the quantity its outline gave.
++    let mut slab_volumes: Vec<(usize, f64)> = Vec::new();
+     // RE-388: what the mesh of each wall gives of its quantities.
+     let mut wall_quantities: Vec<(usize, WallMeshQuantities)> = Vec::new();
+     // #1046: what a wall's mesh needs besides itself to be read as a vertical
+@@ -823,7 +846,46 @@
+                     wall_quantities.push((*index, found));
+                 }
+             }
++            // A slab written in pieces under one id: each separate part of its mesh is the
++            // body of the piece nearest to it, where there are as many parts as pieces.
++            if let Some(indices) = slabs
++                .get(&element.identity.element_id)
++                .filter(|indices| indices.len() > 1)
++            {
++                if !by_id.contains_key(&element.identity.element_id)
++                    && partial_refusal(&element.meshes).is_none()
++                {
++                    let drawn = draw_pieces(model, indices, &element.meshes.primitives);
++                    report.bodies_not_mesh += drawn.len();
++                    slab_volumes.extend(drawn);
++                }
++                return Ok(());
++            }
+             let mut mesh_body: Option<[usize; 1]> = None;
++            // A wall or slab whose drawn body, less its openings, is not the solid Revit
++            // saved for it is drawn from its mesh, as a beam (#2158) or a column (#1710)
++            // is. An opening written in it cuts where the mesh has its hole already.
++            let id = element.identity.element_id;
++            if let Some([index]) = walls.get(&id).or_else(|| slabs.get(&id)).map(Vec::as_slice) {
++                if !by_id.contains_key(&id) && !hosts.contains_key(&id) {
++                    let boxes: &[OpeningBox] = wall_openings
++                        .get(index)
++                        .map_or(&[], |held| held.boxes.as_slice());
++                    let holes = written_holes.get(index).map_or(&[][..], Vec::as_slice);
++                    if partial_refusal(&element.meshes).is_none()
++                        && body_is_not_mesh(
++                            &model.entities[*index],
++                            &triangle_points(&element.meshes.primitives),
++                            boxes,
++                            holes,
++                        )
++                    {
++                        report.candidates += 1;
++                        report.bodies_not_mesh += 1;
++                        mesh_body = Some([*index]);
++                    }
++                }
++            }
+             if let Some([index]) = beam_lines
+                 .get(&element.identity.element_id)
+                 .map(Vec::as_slice)
+@@ -1044,6 +1106,11 @@
+             if let Some(volume) = volume {
+                 volumes.push((*index, volume));
+             }
++            // A slab that was a box before keeps the quantities it had (its set is not the
++            // outline's); one drawn from its outline until now takes its mesh's volume.
++            if mesh_body.is_some() && ifc_type == "IFCSLAB" {
++                slab_volumes.push((*index, volume.unwrap_or(0.0)));
++            }
+             if let Some(member) = member {
+                 members.push(member);
+             }
+@@ -1089,6 +1156,7 @@
+     shorten_column_box_lengths(model, &column_heights);
+     model.part_materials.extend(part_runs);
+     let moved = add_mesh_volumes(model, &volumes, &members);
++    follow_slab_volumes(model, &slab_volumes);
+     follow_mesh_span(model, &moved);
+     add_mullion_surface_areas(model, &members);
+     add_beam_quantities(model, &mut beams);
+@@ -2874,6 +2942,461 @@
+         .collect())
+ }
+ 
++/// A hole written in a wall or slab that no [`OpeningBox`] gives.
++#[derive(Debug, Clone)]
++enum WrittenHole {
++    /// A floor sketch's hole: its outline in the slab's frame and its depth, feet. The
++    /// slab's own outline may leave it out already.
++    Shaft(Vec<(f64, f64)>, f64),
++    /// What an edited elevation profile takes out of a wall: its outline along the wall
++    /// and up in the wall's frame, the turn of that axis, and the thickness, feet.
++    Profile(Vec<(f64, f64)>, f64, f64),
++}
++
++/// The holes written in each wall and slab that no [`OpeningBox`] gives, by entity index.
++fn written_holes(model: &IfcModel) -> BTreeMap<usize, Vec<WrittenHole>> {
++    let mut out: BTreeMap<usize, Vec<WrittenHole>> = BTreeMap::new();
++    for entity in &model.entities {
++        match entity {
++            IfcEntity::VoidOpening {
++                host,
++                outline_feet,
++                depth_feet,
++                ..
++            } => out
++                .entry(*host)
++                .or_default()
++                .push(WrittenHole::Shaft(outline_feet.clone(), *depth_feet)),
++            IfcEntity::WallProfileOpening {
++                host,
++                outline_feet,
++                axis_turn_radians,
++                thickness_feet,
++                ..
++            } => out.entry(*host).or_default().push(WrittenHole::Profile(
++                outline_feet.clone(),
++                *axis_turn_radians,
++                *thickness_feet,
++            )),
++            _ => {}
++        }
++    }
++    out
++}
++
++/// How far a corner of a wall's or slab's drawn body or of its saved mesh may lie off the
++/// other's surface and the two still be one solid, feet (5 mm).
++const BODY_MESH_TOLERANCE_FEET: f64 = 0.0164;
++
++/// Give each slab of `found` drawn from its mesh the mesh's volume as the `NetVolume` its
++/// quantity set holds: the outline's, which the set had, is that of the body replaced.
++/// One whose mesh is not a closed solid (0) loses it.
++fn follow_slab_volumes(model: &mut IfcModel, found: &[(usize, f64)]) {
++    for &(index, volume) in found {
++        for entity in &mut model.entities {
++            let IfcEntity::ElementPropertySet { element, set } = entity else {
++                continue;
++            };
++            if *element != index || set.name != "Qto_SlabBaseQuantities" {
++                continue;
++            }
++            if volume <= 0.0 {
++                set.properties.retain(|property| property.name != "NetVolume");
++            }
++            for property in &mut set.properties {
++                if property.name == "NetVolume" {
++                    property.value = PropertyValue::VolumeCubicFeet(volume);
++                }
++            }
++        }
++    }
++}
++
++/// Draw each of the slab pieces at `indices` from the separate part of the slab's mesh
++/// nearest to it, where the mesh falls into as many parts. Returns the pieces drawn,
++/// each with its part's volume, cubic feet (0 where the part is not a closed solid).
++fn draw_pieces(
++    model: &mut IfcModel,
++    indices: &[usize],
++    primitives: &[Primitive],
++) -> Vec<(usize, f64)> {
++    use super::body_geometry::{Placement, body_mesh, element_body};
++    let triangles = triangle_points(primitives);
++    let mut parts: BTreeMap<usize, Vec<[[f64; 3]; 3]>> = BTreeMap::new();
++    for (triangle, root) in triangles.iter().zip(part_roots(&triangles)) {
++        parts.entry(root).or_default().push(*triangle);
++    }
++    let mut parts: Vec<Vec<[[f64; 3]; 3]>> = parts.into_values().collect();
++    if parts.len() != indices.len() {
++        return Vec::new();
++    }
++    let centre = |points: &mut dyn Iterator<Item = [f64; 3]>| {
++        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
++        for p in points {
++            for i in 0..3 {
++                lo[i] = lo[i].min(p[i]);
++                hi[i] = hi[i].max(p[i]);
++            }
++        }
++        [0, 1, 2].map(|i| (lo[i] + hi[i]) / 2.0)
++    };
++    let mut centres = Vec::new();
++    for &index in indices {
++        let Some(IfcEntity::BuildingElement {
++            location_feet: Some(origin),
++            rotation_radians,
++            ..
++        }) = model.entities.get(index)
++        else {
++            return Vec::new();
++        };
++        let placement = Placement::new(Some(*origin), *rotation_radians);
++        let Some(body) = element_body(&model.entities[index], &[]).and_then(body_mesh) else {
++            return Vec::new();
++        };
++        centres.push(centre(&mut body.vertices.iter().map(|&v| placement.apply(v))));
++    }
++    let mut drawn = Vec::new();
++    for (&index, own) in indices.iter().zip(centres) {
++        let distance = |part: &Vec<[[f64; 3]; 3]>| {
++            let c = centre(&mut part.iter().flatten().copied());
++            (0..3).map(|i| (c[i] - own[i]).powi(2)).sum::<f64>()
++        };
++        let Some(at) = (0..parts.len())
++            .min_by(|&a, &b| distance(&parts[a]).total_cmp(&distance(&parts[b])))
++        else {
++            continue;
++        };
++        let part = parts.swap_remove(at);
++        if !body_is_not_mesh(&model.entities[index], &part, &[], &[]) {
++            continue;
++        }
++        let IfcEntity::BuildingElement {
++            location_feet: Some(origin),
++            rotation_radians,
++            solid_shape,
++            property_set,
++            ..
++        } = &mut model.entities[index]
++        else {
++            continue;
++        };
++        let (sin, cos) = (-rotation_radians.unwrap_or(0.0)).sin_cos();
++        let mut vertices = Vec::new();
++        let mut faces = Vec::new();
++        for triangle in part {
++            let base = vertices.len() as u32;
++            vertices.extend(triangle.map(|p| {
++                let (dx, dy) = (p[0] - origin[0], p[1] - origin[1]);
++                [dx * cos - dy * sin, dx * sin + dy * cos, p[2] - origin[2]]
++            }));
++            faces.push(BrepTriangle(base, base + 1, base + 2));
++        }
++        let volume = closed_mesh_volume(&vertices, &faces).unwrap_or(0.0);
++        *solid_shape = Some(SolidShape::TriangulatedFaceSet {
++            vertices_feet: vertices,
++            triangles: faces,
++        });
++        for property in property_set.iter_mut().flat_map(|set| set.properties.iter_mut()) {
++            if property.name == "BodySource" {
++                property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
++            }
++        }
++        drawn.push((index, volume));
++    }
++    drawn
++}
++
++/// The distance of `p` from the nearest of `triangles`, feet.
++fn distance_to_triangles(p: [f64; 3], triangles: &[[[f64; 3]; 3]]) -> f64 {
++    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
++    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
++    let cross = |a: [f64; 3], b: [f64; 3]| {
++        [
++            a[1] * b[2] - a[2] * b[1],
++            a[2] * b[0] - a[0] * b[2],
++            a[0] * b[1] - a[1] * b[0],
++        ]
++    };
++    let mut best = f64::INFINITY;
++    for t in triangles {
++        let n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
++        let size = dot(n, n);
++        let mut inside = size > 0.0;
++        for k in 0..3 {
++            let (a, b) = (t[k], t[(k + 1) % 3]);
++            let (edge, to) = (sub(b, a), sub(p, a));
++            inside &= dot(cross(edge, to), n) >= 0.0;
++            let along = (dot(to, edge) / dot(edge, edge).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
++            let off = sub(to, [edge[0] * along, edge[1] * along, edge[2] * along]);
++            best = best.min(dot(off, off).sqrt());
++        }
++        if inside {
++            best = best.min((dot(sub(p, t[0]), n) / size.sqrt()).abs());
++        }
++    }
++    best
++}
++
++/// Whether `p` lies inside `ring` or within `tolerance` of it.
++fn in_or_on(p: [f64; 2], ring: &[(f64, f64)], tolerance: f64) -> bool {
++    let mut inside = false;
++    for (i, a) in ring.iter().enumerate() {
++        let b = ring[(i + 1) % ring.len()];
++        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
++        let along = ((p[0] - a.0) * dx + (p[1] - a.1) * dy) / (dx * dx + dy * dy).max(1e-12);
++        let along = along.clamp(0.0, 1.0);
++        if (p[0] - a.0 - along * dx).hypot(p[1] - a.1 - along * dy) <= tolerance {
++            return true;
++        }
++        if (a.1 > p[1]) != (b.1 > p[1]) && p[0] < a.0 + (p[1] - a.1) / dy * dx {
++            inside = !inside;
++        }
++    }
++    inside
++}
++
++/// The centre of the area inside `ring`.
++fn centroid(ring: &[(f64, f64)]) -> [f64; 2] {
++    let Some(&o) = ring.first() else {
++        return [0.0; 2];
++    };
++    let (mut area, mut x, mut y) = (0.0, 0.0, 0.0);
++    for (i, p) in ring.iter().enumerate() {
++        let q = ring[(i + 1) % ring.len()];
++        let (a, b) = ((p.0 - o.0, p.1 - o.1), (q.0 - o.0, q.1 - o.1));
++        let cross = a.0 * b.1 - b.0 * a.1;
++        area += cross;
++        x += (a.0 + b.0) * cross;
++        y += (a.1 + b.1) * cross;
++    }
++    if area == 0.0 {
++        return [o.0, o.1];
++    }
++    [o.0 + x / (3.0 * area), o.1 + y / (3.0 * area)]
++}
++
++/// The triangles of `primitives` as corner points, document feet.
++fn triangle_points(primitives: &[Primitive]) -> Vec<[[f64; 3]; 3]> {
++    primitives
++        .iter()
++        .flat_map(|p| {
++            p.triangles
++                .iter()
++                .filter(|t| t.iter().all(|&v| (v as usize) < p.vertices.len()))
++                .map(|t| t.map(|v| p.vertices[v as usize]))
++        })
++        .collect()
++}
++
++/// An opening as its two plan axes, its ranges on them and its heights.
++type Slot = ([f64; 2], [f64; 2], [f64; 2], [f64; 2], [f64; 2]);
++
++/// The volume `slots` take out of an upright body of plan `outline` from `low` to `high`:
++/// openings that overlap (two windows set in one hole) count once. The plan is cut into
++/// strips along its longest edge; an opening on neither of its axes is counted alone.
++fn openings_volume(outline: &[(f64, f64)], slots: &[Slot], low: f64, high: f64) -> f64 {
++    use super::body_geometry::{clip_ring_to_band, signed_area};
++    let edges = (0..outline.len()).map(|i| {
++        let (p, q) = (outline[i], outline[(i + 1) % outline.len()]);
++        let (x, y) = (q.0 - p.0, q.1 - p.1);
++        (x.hypot(y), [x, y])
++    });
++    let Some((length, edge)) = edges.max_by(|a, b| a.0.total_cmp(&b.0)) else {
++        return 0.0;
++    };
++    let axis = [edge[0] / length.max(1e-12), edge[1] / length.max(1e-12)];
++    let (mut along, mut other) = (Vec::new(), Vec::new());
++    for &(u, w, ru, rw, up) in slots {
++        let on = |v: [f64; 2]| v[0] * axis[0] + v[1] * axis[1];
++        // An element set across the wall gives its opening's axes the other way round.
++        let (u, w, ru, rw) = if on(w).abs() > on(u).abs() {
++            (w, u, rw, ru)
++        } else {
++            (u, w, ru, rw)
++        };
++        let turn = on(u);
++        if (turn.abs() - 1.0).abs() < 1e-6 {
++            let ru = if turn < 0.0 { [-ru[1], -ru[0]] } else { ru };
++            along.push((ru, w, rw, up));
++        } else {
++            other.push((u, w, ru, rw, up));
++        }
++    }
++    let height = |up: [f64; 2]| [up[0].max(low), up[1].min(high)];
++    let mut volume = 0.0;
++    for (u, w, ru, rw, up) in other {
++        let ring = clip_ring_to_band(&clip_ring_to_band(outline, u, ru[0], ru[1]), w, rw[0], rw[1]);
++        let up = height(up);
++        volume += signed_area(&ring).abs() * (up[1] - up[0]).max(0.0);
++    }
++    let mut cuts: Vec<f64> = along.iter().flat_map(|slot| slot.0).collect();
++    cuts.sort_by(f64::total_cmp);
++    for strip in cuts.windows(2) {
++        if strip[1] - strip[0] <= 1e-9 {
++            continue;
++        }
++        let middle = (strip[0] + strip[1]) / 2.0;
++        let mut over: Vec<_> = along
++            .iter()
++            .filter(|slot| slot.0[0] < middle && middle < slot.0[1])
++            .collect();
++        let Some(&&(_, w, rw, _)) = over.first() else {
++            continue;
++        };
++        over.sort_by(|a, b| a.3[0].total_cmp(&b.3[0]));
++        let (mut open, mut top) = (0.0, low);
++        for slot in over {
++            let up = height(slot.3);
++            open += (up[1] - up[0].max(top)).max(0.0);
++            top = top.max(up[1]);
++        }
++        let ring = clip_ring_to_band(outline, axis, strip[0], strip[1]);
++        let ring = clip_ring_to_band(&ring, w, rw[0], rw[1]);
++        volume += signed_area(&ring).abs() * open;
++    }
++    volume
++}
++
++/// Whether the body drawn for `entity`, less the opening `boxes` and the
++/// `written` holes in it, is another solid than its saved mesh `solid`: a
++/// corner of either lies more than [`BODY_MESH_TOLERANCE_FEET`] off the other's surface
++/// (a corner of the body inside an opening aside), or their volumes differ by more than
++/// [`WALL_BOX_MESH_TOLERANCE`]. `false` where either is not read.
++fn body_is_not_mesh(
++    entity: &IfcEntity,
++    solid: &[[[f64; 3]; 3]],
++    boxes: &[OpeningBox],
++    written: &[WrittenHole],
++) -> bool {
++    use super::body_geometry::{
++        Placement, body_mesh, element_body, plan_outline, signed_area,
++    };
++    let IfcEntity::BuildingElement {
++        location_feet,
++        rotation_radians,
++        ..
++    } = entity
++    else {
++        return false;
++    };
++    let Some(body) = element_body(entity, &[])
++        .and_then(body_mesh)
++        .filter(|body| !body.is_empty())
++    else {
++        return false;
++    };
++    if solid.is_empty() {
++        return false;
++    }
++    let placement = Placement::new(*location_feet, *rotation_radians);
++    let corners: Vec<[f64; 3]> = body.vertices.iter().map(|&v| placement.apply(v)).collect();
++    let drawn: Vec<[[f64; 3]; 3]> = body
++        .triangles
++        .iter()
++        .map(|t| t.map(|v| corners[v as usize]))
++        .collect();
++    // Each opening as its two plan axes and its ranges on them and up.
++    let tolerance = BODY_MESH_TOLERANCE_FEET;
++    let slots: Vec<Slot> = boxes
++        .iter()
++        .map(|opening| {
++            let [a, b, _, d] = opening.corners;
++            let unit = |p: [f64; 2], q: [f64; 2]| {
++                let (x, y) = (q[0] - p[0], q[1] - p[1]);
++                let length = x.hypot(y).max(1e-12);
++                [x / length, y / length]
++            };
++            let (u, w) = (unit(a, b), unit(a, d));
++            let range = |axis: [f64; 2]| {
++                opening
++                    .corners
++                    .iter()
++                    .map(|c| c[0] * axis[0] + c[1] * axis[1])
++                    .fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], v| {
++                        [lo.min(v), hi.max(v)]
++                    })
++            };
++            (u, w, range(u), range(w), opening.heights)
++        })
++        .collect();
++    let in_opening = |c: &[f64; 3]| {
++        let within = |v: f64, r: [f64; 2]| v >= r[0] - tolerance && v <= r[1] + tolerance;
++        slots.iter().any(|(u, w, ru, rw, up)| {
++            within(c[0] * u[0] + c[1] * u[1], *ru)
++                && within(c[0] * w[0] + c[1] * w[1], *rw)
++                && within(c[2], *up)
++        })
++    };
++    // A corner of the plain body that an edited profile takes away.
++    let in_profile = |v: &[f64; 3]| {
++        written.iter().any(|hole| match hole {
++            WrittenHole::Profile(ring, turn, _) => {
++                in_or_on([v[0] * turn.cos() + v[1] * turn.sin(), v[2]], ring, tolerance)
++            }
++            WrittenHole::Shaft(..) => false,
++        })
++    };
++    if corners.iter().zip(&body.vertices).any(|(c, local)| {
++        !in_opening(c) && !in_profile(local) && distance_to_triangles(*c, solid) > tolerance
++    })
++        || solid
++            .iter()
++            .flatten()
++            .any(|v| distance_to_triangles(*v, &drawn) > tolerance)
++    {
++        return true;
++    }
++    let (low, high) = corners
++        .iter()
++        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), c| {
++            (lo.min(c[2]), hi.max(c[2]))
++        });
++    let outline = element_body(entity, &[]).and_then(|body| plan_outline(body, &placement));
++    let holes: f64 = outline.as_ref().map_or(0.0, |(outline, _)| {
++        openings_volume(outline, &slots, low, high)
++    });
++    let voids: f64 = written
++        .iter()
++        .map(|hole| match hole {
++            WrittenHole::Profile(ring, _, thickness) => signed_area(ring).abs() * thickness,
++            // Not one the body's own outline leaves out already, and no deeper than the body.
++            WrittenHole::Shaft(ring, depth) => {
++                let area = signed_area(ring).abs();
++                let middle = centroid(ring);
++                let middle = placement.apply([middle[0], middle[1], 0.0]);
++                let left_out = outline.iter().flat_map(|(_, inner)| inner).any(|inner| {
++                    let near = |a: f64, b: f64| (a - b).abs() <= tolerance;
++                    let centre = centroid(inner);
++                    (signed_area(inner).abs() - area).abs() <= tolerance * area.sqrt().max(1.0)
++                        && near(centre[0], middle[0])
++                        && near(centre[1], middle[1])
++                });
++                if left_out {
++                    0.0
++                } else {
++                    area * depth.min(high - low)
++                }
++            }
++        })
++        .sum();
++    let volume = |triangles: &[[[f64; 3]; 3]]| -> f64 {
++        let o = triangles[0][0];
++        triangles
++            .iter()
++            .map(|t| {
++                let [a, b, c] = t.map(|p| [p[0] - o[0], p[1] - o[1], p[2] - o[2]]);
++                (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2])
++                    + a[2] * (b[0] * c[1] - b[1] * c[0]))
++                    / 6.0
++            })
++            .sum::<f64>()
++            .abs()
++    };
++    let mesh = volume(solid);
++    (mesh - (volume(&drawn) - holes - voids)).abs() > WALL_BOX_MESH_TOLERANCE * mesh
++}
++
+ /// Draw the wall at `index`, one that embeds a curtain wall, from its saved
+ /// `meshes` where they start [`EMBED_RAISE_MIN_FEET`] above its base and end
+ /// as far below its top: Revit has cut its end stubs away and raised its base
+@@ -2938,3 +3461,109 @@
+         }
+     }
+ }
++
++#[cfg(test)]
++mod body_is_not_mesh_tests {
++    use super::*;
++
++    /// A 20 x 10 x 1 ft slab, and the solid of a box from (0, 0) to (`x`, 10), 1 ft high.
++    fn slab() -> IfcEntity {
++        serde_json::from_value(serde_json::json!({
++            "kind": "BuildingElement", "ifc_type": "IFCSLAB", "name": "s", "type_guid": "1",
++            "location_feet": [10.0, 5.0, 0.0], "rotation_radians": 0.0,
++            "extrusion": {"width_feet": 20.0, "depth_feet": 10.0, "height_feet": 1.0}
++        }))
++        .unwrap()
++    }
++
++    /// A 2 x 2 ft hole over (4, 4) to (6, 6), `depth` deep, in the slab's frame.
++    fn shaft(depth: f64) -> WrittenHole {
++        WrittenHole::Shaft(
++            vec![(-6.0, -1.0), (-4.0, -1.0), (-4.0, 1.0), (-6.0, 1.0)],
++            depth,
++        )
++    }
++
++    fn solid(x: f64) -> Vec<[[f64; 3]; 3]> {
++        let p = |i: usize| [[0.0, x][i & 1], [0.0, 10.0][i >> 1 & 1], [0.0, 1.0][i >> 2]];
++        [
++            [0, 3, 1], [0, 2, 3], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4],
++            [2, 7, 3], [2, 6, 7], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5],
++        ]
++        .map(|t| t.map(p))
++        .to_vec()
++    }
++
++    #[test]
++    fn only_another_solid_is_redrawn() {
++        assert!(!body_is_not_mesh(&slab(), &solid(20.0), &[], &[]));
++        // 50 mm shorter or longer than drawn.
++        assert!(body_is_not_mesh(&slab(), &solid(19.84), &[], &[]));
++        assert!(body_is_not_mesh(&slab(), &solid(20.16), &[], &[]));
++        // The same outline, a written hole the solid does not have.
++        assert!(body_is_not_mesh(&slab(), &solid(20.0), &[], &[shaft(1.0)]));
++    }
++
++    #[test]
++    fn an_edited_profile_takes_its_corners_away() {
++        // The slab as a wall seen from above: its right half gone over the full height.
++        let profile = WrittenHole::Profile(
++            vec![(0.0, 0.0), (10.0, 0.0), (10.0, 1.0), (0.0, 1.0)],
++            0.0,
++            10.0,
++        );
++        assert!(!body_is_not_mesh(&slab(), &solid(10.0), &[], &[profile]));
++        assert!(body_is_not_mesh(&slab(), &solid(10.0), &[], &[]));
++    }
++
++    #[test]
++    fn overlapping_openings_count_once() {
++        let wall = [(0.0, 0.0), (20.0, 0.0), (20.0, 1.0), (0.0, 1.0)];
++        let slot = |x0: f64, x1: f64, up: [f64; 2]| -> Slot {
++            ([1.0, 0.0], [0.0, 1.0], [x0, x1], [-1.0, 2.0], up)
++        };
++        let volume = |slots: &[Slot]| openings_volume(&wall, slots, 0.0, 10.0);
++        assert!((volume(&[slot(2.0, 5.0, [0.0, 7.0])]) - 21.0).abs() < 1e-9);
++        // The same hole twice, one half over it, and one reaching above the wall.
++        let twice = [slot(2.0, 5.0, [0.0, 7.0]), slot(2.0, 5.0, [0.0, 7.0])];
++        assert!((volume(&twice) - 21.0).abs() < 1e-9);
++        let half = [slot(2.0, 5.0, [0.0, 7.0]), slot(4.0, 6.0, [5.0, 12.0])];
++        assert!((volume(&half) - (14.0 + 10.0 + 5.0)).abs() < 1e-9);
++        // Two openings whose own first axis runs across the wall stay two.
++        let across = |x0: f64, x1: f64| -> Slot {
++            ([0.0, 1.0], [-1.0, 0.0], [-1.0, 2.0], [-x1, -x0], [0.0, 7.0])
++        };
++        assert!((volume(&[across(2.0, 5.0), across(8.0, 11.0)]) - 42.0).abs() < 1e-9);
++    }
++
++    #[test]
++    fn a_hole_counts_no_deeper_than_the_body() {
++        // The solid with a 2 x 2 ft shaft through it: its walls, and its area gone from the volume.
++        let mut holed = solid(20.0);
++        let q = |i: usize| [[4.0, 6.0][i & 1], [4.0, 6.0][i >> 1 & 1], [0.0, 1.0][i >> 2]];
++        holed.extend(
++            [
++                [0, 3, 1], [0, 2, 3], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4],
++                [2, 7, 3], [2, 6, 7], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5],
++            ]
++            .map(|[a, b, c]| [q(a), q(c), q(b)]),
++        );
++        assert!(!body_is_not_mesh(&slab(), &holed, &[], &[shaft(30.0)]));
++        assert!(body_is_not_mesh(&slab(), &holed, &[], &[]));
++        // A slab whose own outline leaves the shaft out is not cut by it a second time.
++        let ring = |x0: f64, x1: f64, y0: f64, y1: f64| [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
++        let mut cut = slab();
++        if let IfcEntity::BuildingElement {
++            extrusion: Some(body),
++            ..
++        } = &mut cut
++        {
++            body.profile_override = Some(ProfileDef::ArbitraryWithVoids {
++                points: ring(-10.0, 10.0, -5.0, 5.0).to_vec(),
++                voids: vec![ring(-6.0, -4.0, -1.0, 1.0).to_vec()],
++            });
++        }
++        assert!(!body_is_not_mesh(&cut, &holed, &[], &[shaft(1.0)]));
++        assert!(!body_is_not_mesh(&cut, &holed, &[], &[]));
++    }
++}

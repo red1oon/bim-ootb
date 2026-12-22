@@ -1,0 +1,89 @@
+# ⚠ DO NOT REMOVE — patch 3 of 5 (0002, 0003, 0004, 0005, 0006) of our build on top of the pinned rvt-rs (ac16c88a95ad = v0.29.0 + 15 commits, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S: written here 2026-12-22, not reported upstream; the owner decides that.
+# WHAT:  src/ifc/mod.rs filler_type_cut (:2315 at the pin; the limit WINDOW_TRIM_MAX_FEET :2305, the test :2347): a door's or window's hole is the
+#        outline its own symbol cuts (RE-215), also where the record box reaches more than 0.5 ft past it. The outline must still lie in the box,
+#        and an opening read from the TYPE's sizes keeps the 0.5 ft limit. + 1 unit test.
+# WHY:   the record box of a door holds its leaf drawn open, 500-1,040 mm past the opening, so the outline was refused and the wall was cut as wide
+#        as the box (two walls lost their whole body).
+# MEASURED (private Revit 2025 architecture project against Revit's own IFC, counts only): 52 filled holes, 42 refused before and all 42 cut at the
+#        outline now, 41 of 41 with a Revit twin within 1.1 mm; no other hole changed.
+# NEEDED BY 0005: a wall drawn from its mesh is cut a second time by its openings, which is harmless only where the hole has its true width.
+# Witness: bim-ootb viewer/tests/witness_rvt_extruded_parity.py (W-RVT-EXTRUDED-PARITY); spec/result: prompts/RVT_EXTRUDED_PARITY.md §RVT-EXTRUDED-SHIP.
+# Applied by tools/rvt-readers/patch_rvt_rs.sh, in number order. Apache-2.0, as the file it changes.
+diff --git a/src/ifc/mod.rs b/src/ifc/mod.rs
+--- a/src/ifc/mod.rs
++++ b/src/ifc/mod.rs
+@@ -2344,7 +2344,19 @@
+     let along_x = (dot([ax, ay], local_x).abs() - 1.0).abs() <= 1e-6;
+     let along_y = (dot([ax, ay], local_y).abs() - 1.0).abs() <= 1e-6;
+     // An opening edge on the box's own edge fits, whatever the round-off.
+-    let spare = -1e-6..=WINDOW_TRIM_MAX_FEET;
++    // Where the opening is the outline the element's own symbol cuts (RE-215), carried by the
++    // instance's transform, the box may reach any distance past it: a door leaf drawn open
++    // reaches 1.6 to 3.4 ft past its opening. The trim limit is for an opening read from the
++    // type's default sizes, which a moved sill or another size makes wrong.
++    let [loop_width, loop_height] = export_content::CUT_LOOP_SIZE_PROPERTIES;
++    let is_symbol_outline = handoff_positive_length(handoffs, loop_width)
++        .zip(handoff_positive_length(handoffs, loop_height))
++        .is_some_and(|(w, h)| (w - width).abs() <= 1e-6 && (h - height).abs() <= 1e-6);
++    let spare = -1e-6..=if is_symbol_outline {
++        f64::INFINITY
++    } else {
++        WINDOW_TRIM_MAX_FEET
++    };
+     let fits = |lo: f64, hi: f64, box_lo: f64, box_hi: f64| {
+         spare.contains(&(lo - box_lo)) && spare.contains(&(box_hi - hi))
+     };
+@@ -6591,3 +6603,52 @@
+         unexported_element_records,
+     }
+ }
++
++#[cfg(test)]
++mod filler_type_cut_tests {
++    use super::*;
++    use entities::{Property, PropertyValue};
++
++    /// A door 0.90 m wide whose record box is 1.65 m wide: the leaf, drawn open, reaches
++    /// 0.75 m past one side. `loop_width` is what its symbol's cut loop gives.
++    fn cut(loop_width: Option<f64>, centre: f64) -> Option<f64> {
++        let feet = |metres: f64| metres / 0.3048;
++        let door: entities::IfcEntity = serde_json::from_value(serde_json::json!({
++            "kind": "BuildingElement", "ifc_type": "IFCDOOR", "name": "d", "type_guid": "1",
++            "location_feet": [0.0, 0.0, 0.0], "rotation_radians": 0.0,
++            "extrusion": {"width_feet": feet(1.65), "depth_feet": feet(0.9), "height_feet": feet(2.25)}
++        }))
++        .unwrap();
++        let [cx, cy, ax, ay, z, w, h] = export_content::FILLER_OPENING_PROPERTIES;
++        let mut handoffs: Vec<Property> = [
++            (cx, PropertyValue::LengthFeet(feet(centre))),
++            (cy, PropertyValue::LengthFeet(0.0)),
++            (ax, PropertyValue::Real(1.0)),
++            (ay, PropertyValue::Real(0.0)),
++            (z, PropertyValue::LengthFeet(0.0)),
++            (w, PropertyValue::PositiveLengthFeet(feet(0.9))),
++            (h, PropertyValue::PositiveLengthFeet(feet(2.25))),
++        ]
++        .map(|(name, value)| Property { name: name.into(), value })
++        .into();
++        if let Some(width) = loop_width {
++            let [lw, lh] = export_content::CUT_LOOP_SIZE_PROPERTIES;
++            for (name, value) in [(lw, width), (lh, 2.25)] {
++                handoffs.push(Property {
++                    name: name.into(),
++                    value: PropertyValue::PositiveLengthFeet(feet(value)),
++                });
++            }
++        }
++        filler_type_cut(&door, &handoffs, None).map(|cut| cut.x_dim_feet * 0.3048)
++    }
++
++    #[test]
++    fn symbol_outline_is_kept_where_the_box_holds_the_open_leaf() {
++        let near = |v: Option<f64>| v.is_some_and(|v| (v - 0.9).abs() < 1e-9);
++        assert!(near(cut(Some(0.9), 0.375)), "the symbol's outline is the opening");
++        assert_eq!(cut(None, 0.375), None, "a type's size keeps the trim limit");
++        assert_eq!(cut(Some(0.8), 0.375), None, "another size than the outline keeps it");
++        assert_eq!(cut(Some(0.9), 0.5), None, "an outline outside the box is refused");
++    }
++}
