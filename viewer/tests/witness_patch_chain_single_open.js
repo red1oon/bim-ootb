@@ -62,7 +62,7 @@ var NEWFN = slice(sceneSrc, 'A._applyPendingPatch = async function', '\n  };\n')
       var v = files[k]; return { ok: true, status: 200, text: async function () { return Buffer.isBuffer(v) ? v.toString() : v; }, arrayBuffer: async function () { var b = Buffer.from(v); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; };
     return { counts: counts, logs: logs, A: { _SQL: CSQL }, con: con, fetch: fetchMock };
   }
-  function build(env, body) { new Function('A', 'window', 'fetch', 'console', 'performance', body)(env.A, {}, env.fetch, env.con, performance); }
+  function build(env, body) { new Function('A', 'window', 'fetch', 'console', 'performance', 'DictSave', body)(env.A, {}, env.fetch, env.con, performance, require('../../common/dict_save.js')); }
   var BASEURL = 'http://x/buildings/Hospital_meta.db';
   async function run(newBody, files, base) {
     var eo = makeEnv(files), en = makeEnv(files);

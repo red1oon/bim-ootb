@@ -247,15 +247,22 @@ function placeTouches(steps, touches) {
 const touchLabel = (what, name, mode) => what === 'tag' ? 'P ' + name : what === 'module' ? mode + ' ' + name : mode + ' ' + what + ' ' + name;
 
 /** One file → { functions:[{name,line,end,steps}], units:[{text,line,pos,fn,fnLine,call}], parseError } */
-/** JASAD G2a: the statement a `DictSave.<verb>(db, table, row)` call runs, as the engine itself writes it. A table or a row that is not a
- *  literal is a run-time part (MARK), exactly as a `${…}` in a hand-written statement. */
-function dictSaveText(verb, tableArg, rowArg) {
-  const T = 'zz_table_at_run_time', C = 'zz_columns_at_run_time';
-  const table = tableArg && tableArg.type === 'Literal' && typeof tableArg.value === 'string' && DictSave.NAME.test(tableArg.value) ? tableArg.value : T;
-  const lit = rowArg && rowArg.type === 'ObjectExpression' && rowArg.properties.length && rowArg.properties.every(p => p.type === 'Property' && !p.computed && (p.key.type === 'Identifier' || (p.key.type === 'Literal' && typeof p.key.value === 'string' && DictSave.NAME.test(p.key.value))));
-  const cols = verb === 'clear' ? [] : lit ? rowArg.properties.map(p => p.key.type === 'Identifier' ? p.key.name : p.key.value) : [C];
-  return DictSave.sqlOf(verb, table, cols).split(T).join(MARK).split(C).join(MARK);
+/** JASAD G2a / G2b: the statement a `DictSave.<verb>(db, table, row[, where])` or `DictSave.prepare(db, verb, table, cols[, where])` call runs, as the engine
+ *  itself writes it. A table, a row or a column list that is not a literal is a run-time part (MARK), exactly as a `${…}` in a hand-written statement; a verb
+ *  known only at run time is read as an insert of run-time columns: the table and the writer are kept, the row is never EXACT. */
+function dictSaveText(prop, args) {
+  const T = 'zz_table_at_run_time', C = 'zz_columns_at_run_time', str = n => n && n.type === 'Literal' && typeof n.value === 'string' ? n.value : null, name = s => s != null && DictSave.NAME.test(s);
+  const keyOf = p => p.type !== 'Property' || p.computed ? null : p.key.type === 'Identifier' ? p.key.name : str(p.key);
+  const names = n => { const l = !n ? [] : n.type === 'ObjectExpression' ? n.properties.map(keyOf) : n.type === 'ArrayExpression' ? n.elements.map(str) : []; return l.length && l.every(name) ? l : [C]; };
+  const prep = prop === 'prepare', said = prep ? str(args[1]) : prop, known = DictSave.VERBS.includes(said), verb = known ? said : 'insert', tableAt = prep ? 2 : 1;
+  const table = name(str(args[tableAt])) ? str(args[tableAt]) : T, cols = verb === 'clear' ? [] : known ? names(args[tableAt + 1]) : [C];
+  return DictSave.sqlOf(verb, table, cols, verb === 'update' ? names(args[tableAt + 2]) : []).split(T).join(MARK).split(C).join(MARK);
 }
+/** JASAD G2b: a statement that saves plain rows: every value a bound `?`, every where an equality joined by AND; the shapes DictSave's verbs write. */
+const ROW_SAVE = new RegExp('^\\s*(?:INSERT\\s+(?:OR\\s+(?:REPLACE|IGNORE)\\s+)?INTO\\s+\\w+\\s*(?:\\([\\w\\s,]+\\)\\s*)?VALUES\\s*\\(\\s*\\?(?:\\s*,\\s*\\?)*\\s*\\)' +
+  '|DELETE\\s+FROM\\s+\\w+(?:\\s+WHERE\\s+\\w+\\s*=\\s*\\?(?:\\s+AND\\s+\\w+\\s*=\\s*\\?)*)?' +
+  '|UPDATE\\s+\\w+\\s+SET\\s+\\w+\\s*=\\s*\\?(?:\\s*,\\s*\\w+\\s*=\\s*\\?)*\\s+WHERE\\s+\\w+\\s*=\\s*\\?(?:\\s+AND\\s+\\w+\\s*=\\s*\\?)*)\\s*;?\\s*$', 'i');
+const isRowSave = sql => ROW_SAVE.test(sql), isHandRowSave = a => !/^erp\//.test(a.file) && a.mode === 'W' && !/^DictSave\./.test(a.handle) && isRowSave(a.sql);   // the ERP keeps its own save (erp/ws_kernel.js applier)
 function scanFile(espree, src, TAG_RE) {
   let ast;
   const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
@@ -288,9 +295,9 @@ function scanFile(espree, src, TAG_RE) {
       if (c.type === 'Identifier') rec = { k: 'bare', name: c.name, line: c.loc.start.line };
       else if (c.type === 'MemberExpression' && !c.computed && c.property.type === 'Identifier') { if (c.object.type === 'ThisExpression') rec = { k: 'this', name: c.property.name, line: c.property.loc.start.line }; else if (c.object.type === 'Identifier') rec = { k: 'member', obj: c.object.name, name: c.property.name, line: c.property.loc.start.line }; }
       calls.push(Object.assign(rec, { pos: node.range[0], fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, scope })); }
-    // JASAD G2a: a save through the ONE engine is a statement too; its text is the engine's own, and it is judged like any other
-    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.object.type === 'Identifier' && node.callee.object.name === 'DictSave' && node.callee.property.type === 'Identifier' && DictSave.VERBS.includes(node.callee.property.name))
-      units.push({ text: dictSaveText(node.callee.property.name, node.arguments[1], node.arguments[2]), line: node.loc.start.line, pos: node.range[0], fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, call: 'DictSave.' + node.callee.property.name });
+    // JASAD G2a / G2b: a save through the ONE engine is a statement too; its text is the engine's own, and it is judged like any other
+    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.object.type === 'Identifier' && node.callee.object.name === 'DictSave' && node.callee.property.type === 'Identifier' && (DictSave.VERBS.includes(node.callee.property.name) || node.callee.property.name === 'prepare'))
+      units.push({ text: dictSaveText(node.callee.property.name, node.arguments), line: node.loc.start.line, pos: node.range[0], fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, call: 'DictSave.' + node.callee.property.name });
     // G8: what a file PUBLISHES as a browser global (scripts/gen_global_types.js :68-72: `module.exports = NAME`, or `<root|window|…>.NAME =` in a file that has a module.exports)
     if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.object.type === 'Identifier') {
       const o = node.left.object.name, pn = node.left.property.name;
@@ -780,10 +787,10 @@ function witnessLine(res) { const t = res.witnessStats || {}; return `§CODE_DIC
 function statLine(res) {
   const s = res.stats, tablesN = res.tables.length;
   return `§CODE_DICT app=${res.app} files=${s.files} parse_errors=${s.parse_errors} literals=${s.literals} statements=${s.statements} static=${s.static} judged_by_sqlite=${s.static} same_as_sqlite=${s.exact + s.partial}/${s.static} (exact=${s.exact} partial=${s.partial})` +
-    ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape)
+    ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size} hand_row_saves=${res.access.filter(isHandRowSave).length}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape); hand_row_saves: JASAD G2b, viewer + modeller
 }
 
-module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };

@@ -83,7 +83,7 @@ function roundTrip(SQL, ov, legacy) {
       [i, b.c.x, b.c.y, b.c.z, b.d.x, b.d.y, b.d.z, b.len, ov._total, ov.diveSec, ov.spinSec, ov.outSec, ov.riseSec, b.hold || 0]
         .concat(n21 ? [1, 0, 0, 'tr', 0, 0, 0] : [])));
   } else {
-    const wsb = { A, db, console: { log: m => logs.push(m), warn: m => logs.push('WARN ' + m) } };
+    const wsb = { A, db, DictSave: require('../../common/dict_save.js'), console: { log: m => logs.push(m), warn: m => logs.push('WARN ' + m) } };
     vm.createContext(wsb);
     vm.runInContext(writeSrc + '\n_writeCinemaPathTable(db);', wsb);
   }

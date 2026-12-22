@@ -867,7 +867,9 @@ async function setupScene(A) {
              // save, so an older .db upgrades to this shape the first time it is saved from this build.
              "load_path INTEGER, visual_panel INTEGER, audio_panel INTEGER, escape_route INTEGER, " +
              "sun_compass INTEGER, sun_date TEXT, bake_res TEXT, film_bounce INTEGER)");
-      var stmt = db.prepare("INSERT INTO cinema_path VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      var stmt = DictSave.prepare(db, 'insert', 'cinema_path', ['seq', 'ifc_x', 'ifc_y', 'ifc_z', 'dir_x', 'dir_y', 'dir_z', 'len',
+        'total_sec', 'dive_sec', 'spin_sec', 'out_sec', 'rise_sec', 'hold_sec', 'buildup', 'room_title', 'reveal', 'day_counter',
+        'clash', 'measure', 'storey_reveal', 'load_path', 'visual_panel', 'audio_panel', 'escape_route', 'sun_compass', 'sun_date', 'bake_res', 'film_bounce']);
       ov.bands.forEach(function(b, i) {
         var p = A.three2ifc(b.c.x, b.c.y, b.c.z);
         var d = A.three2ifcDir(b.d.x, b.d.y, b.d.z);
@@ -916,7 +918,8 @@ async function setupScene(A) {
       db.run("CREATE TABLE scene_state (cam_ifc_x REAL, cam_ifc_y REAL, cam_ifc_z REAL, " +
              "tgt_ifc_x REAL, tgt_ifc_y REAL, tgt_ifc_z REAL, xray_on INTEGER, dlod_on INTEGER, " +
              "walk_mode INTEGER, focused_panel TEXT, find_guids TEXT, tm_on INTEGER)");
-      var stmt = db.prepare("INSERT INTO scene_state VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+      var stmt = DictSave.prepare(db, 'insert', 'scene_state', ['cam_ifc_x', 'cam_ifc_y', 'cam_ifc_z', 'tgt_ifc_x', 'tgt_ifc_y', 'tgt_ifc_z',
+        'xray_on', 'dlod_on', 'walk_mode', 'focused_panel', 'find_guids', 'tm_on']);
       stmt.run([p.ix, p.iy, p.iz, t.ix, t.iy, t.iz, A.xrayOn ? 1 : 0, A._dlodEnabled ? 1 : 0,
                 A.walkModeActive ? 1 : 0, fp ? fp.id : null, findGuids, A._tmOn ? 1 : 0]);
       stmt.free();
@@ -967,7 +970,7 @@ async function setupScene(A) {
       }
       db.run("DROP TABLE IF EXISTS light_field_cache");
       db.run("CREATE TABLE light_field_cache (key TEXT, bld TEXT, fp TEXT, bytes INTEGER, raw_bytes INTEGER, blob BLOB, created TEXT)");
-      var stmt = db.prepare("INSERT INTO light_field_cache VALUES (?,?,?,?,?,?,?)");
+      var stmt = DictSave.prepare(db, 'insert', 'light_field_cache', ['key', 'bld', 'fp', 'bytes', 'raw_bytes', 'blob', 'created']);
       stmt.run([rec.key, rec.bld, rec.fp, rec.bytes, rec.rawBytes, rec.blob, rec.created]); stmt.free();
       console.log('§LIGHT_FIELD_DB save key=' + rec.key + ' bld=' + rec.bld + ' bytes=' + rec.bytes + ' raw=' + rec.rawBytes + ' src=' + rec.src + ' packMs=' + rec.packMs + ' gzipMs=' + rec.gzipMs + ' created=' + rec.created);
     } catch (e) { console.warn('§LIGHT_FIELD_DB_SAVE_FAIL ' + e.message); }
@@ -2234,7 +2237,7 @@ async function setupScene(A) {
         var hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, hl))), blob = new Uint8Array(ab, 8 + hl);
         if (blob.byteLength !== H.bytes) { console.warn('§LIGHT_FIELD_BY_BUILDING blob ' + blob.byteLength + ' != header ' + H.bytes); continue; }
         A.db.run("CREATE TABLE IF NOT EXISTS light_field_cache (key TEXT, bld TEXT, fp TEXT, bytes INTEGER, raw_bytes INTEGER, blob BLOB, created TEXT)");
-        var st = A.db.prepare("INSERT INTO light_field_cache VALUES (?,?,?,?,?,?,?)"); st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); st.free();
+        var st = DictSave.prepare(A.db, 'insert', 'light_field_cache', ['key', 'bld', 'fp', 'bytes', 'raw_bytes', 'blob', 'created']); st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); st.free();
         console.log('§LIGHT_FIELD_BY_BUILDING found bld=' + bld + ' opened=' + own + ' sidecar=' + names[i] + ' key=' + H.key + ' bytes=' + H.bytes + ' ms=' + Math.round(performance.now() - t0) + ' (row put into the live db; LightZones.primeDb checks key + fp)');
         return;
       }
@@ -2310,7 +2313,7 @@ async function setupScene(A) {
           else {
             var lr = step(function(d) {
               d.run("DROP TABLE IF EXISTS light_field_cache"); d.run("CREATE TABLE light_field_cache (key TEXT, bld TEXT, fp TEXT, bytes INTEGER, raw_bytes INTEGER, blob BLOB, created TEXT)");
-              var st = d.prepare("INSERT INTO light_field_cache VALUES (?,?,?,?,?,?,?)"); try { st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); } finally { st.free(); }
+              var st = DictSave.prepare(d, 'insert', 'light_field_cache', ['key', 'bld', 'fp', 'bytes', 'raw_bytes', 'blob', 'created']); try { st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); } finally { st.free(); }
             });
             if (lr.err) throw lr.err;
             console.log('§LIGHT_FIELD_PATCH applied ' + dbFile + ' key=' + H.key + ' bytes=' + H.bytes + ' raw=' + H.raw_bytes + ' created=' + H.created + ' ms=' + Math.round(performance.now() - t0) + ' from ' + lfUrl);
