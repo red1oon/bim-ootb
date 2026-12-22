@@ -13,6 +13,7 @@
 // Usage: node scripts/dict_save_freeze.js [--rev <commit>] [--dry] [--stays "<reason>"] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD)
 //   <file>:<line>#2 = the second literal db.run / db.prepare of that line (one line can hold two saves); its row carries nth: 2.
 //   --stays: the row save(s) on that line are NOT moved: one row each { file, line, commit, fn, table, sql, why } in the file's `stays` list (what is left, and why).
+//     Said again for a statement that has a row (its reason changed), it replaces that row.
 //   --new <file>:<line> [--changed]   (JASAD G2b B2b, bim-ootb #4278) the DictSave call(s) on that line were WRITTEN NEW: there is no old statement. One row each
 //     { file, line, commit, fn, table, verb, via, cols, where } in the `new` list. REFUSED when it is a move (at the base, `git merge-base HEAD origin/main`, the same
 //     function held a hand-written save of that table which the tree no longer holds: freeze that statement first), and when the call has a frozen row, unless
@@ -178,7 +179,8 @@ if (require.main === module) {
     const had = (stays ? doc.stays : doc.sites).some(x => x.file === m[1] && x.line === +m[2] && (x.nth || 1) === nth && x.commit === commit);
     if (r.why || had) { console.log(`  REFUSED ${s}: ${r.why || 'already frozen'}`); refused++; continue; }
     if (!rev && git('status', '--porcelain', '--', m[1]).trim()) { console.log(`  REFUSED ${s}: the file has uncommitted edits, so the row could not be checked against ${commit}`); refused++; continue; }
-    if (stays) { doc.stays.push(...kept); frozen += kept.length; console.log(`  STAYS ${s} x${kept.length}: ${stays}`); continue; }
+    if (stays) { const same = x => kept.some(k => k.file === x.file && k.table === x.table && flat(k.sql) === flat(x.sql)), was = doc.stays.filter(same).length; doc.stays = doc.stays.filter(x => !same(x));   // the reason said again: the older row of the same statement goes
+      doc.stays.push(...kept); frozen += kept.length; console.log(`  STAYS ${s} x${kept.length}: ${stays}` + (was ? ` (replaces ${was} row(s) of the same statement)` : '')); continue; }
     console.log(`  FROZEN ${s} [${r.row.fn}] ${r.row.verb} via ${r.row.via} :: ${r.row.sql} <- ${r.row.args.length} value(s)`); doc.sites.push(r.row); frozen++;
   }
   if (!dry && frozen) fs.writeFileSync(out, serialize(doc));

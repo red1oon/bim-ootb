@@ -20,6 +20,7 @@ const Database = require('better-sqlite3');
 const { Buffer } = require('buffer');
 const Core = require('../dxf2bim/ifc_extract_core.js');
 const GridRead = require('../../common/ifc_grid_read.js'), GeorefFrame = require('../../common/georef_frame.js');
+const DictSave = require('../../common/dict_save.js');   // the one save engine (JASAD G2b B3b)
 
 const args = process.argv.slice(2);
 let ifcPath = null, outPath = null, discOverride = null, alsoPath = null, federatePath = null, federateDisc = null;
@@ -90,7 +91,7 @@ async function main() {
     if (has(edb, 'storey_elevation') && has(db, 'storey_elevation')) {
       const TOL = 0.05, mine = qm('SELECT guid, name, placement_z_m z FROM storey_elevation'), theirs = qe('SELECT guid, name, elevation_attr_m a, placement_z_m z FROM storey_elevation');
       const names = new Set(mine.map(r => r.name)), unpaired = []; let paired = 0, added = 0, sameName = 0;
-      const insSE = db.prepare('INSERT OR IGNORE INTO storey_elevation VALUES (?,?,?,?)'), insSS = db.prepare('INSERT OR IGNORE INTO spatial_structure (guid,type,name,parent_guid,object_type,predefined_type,elevation) VALUES (?,?,?,?,?,?,?)');
+      const insSE = DictSave.prepare(db, 'insertIgnore', 'storey_elevation', ['guid', 'name', 'elevation_attr_m', 'placement_z_m']), insSS = DictSave.prepare(db, 'insertIgnore', 'spatial_structure', ['guid', 'type', 'name', 'parent_guid', 'object_type', 'predefined_type', 'elevation']);
       const ssOf = {}; if (has(edb, 'spatial_structure')) qe("SELECT guid, name, elevation FROM spatial_structure WHERE type='IfcBuildingStorey'").forEach(r => { ssOf[r.guid] = r; });
       theirs.forEach(r => {
         const hit = r.z != null && mine.some(m => m.z != null && Math.abs(m.z - r.z) <= TOL);
