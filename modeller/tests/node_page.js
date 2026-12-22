@@ -50,7 +50,7 @@ async function page(opts) {
   w.THREE = THREE; const scene = new THREE.Scene(); w.A = { scene, requestRender() { } };
   const initSqlJs = require(path.join(REPO, 'common', 'lib', 'sql-wasm.js')), wasmBinary = fs.readFileSync(path.join(REPO, 'common', 'lib', 'sql-wasm.wasm'));
   w.initSqlJs = () => initSqlJs({ wasmBinary }); w.SQL = await w.initSqlJs();
-  for (const f of ['cut_move.js', 'bonsai_kernel.js', 'kernel_ops.js', 'bonsai_oplog.js', 'open_building_db.js', 'source_shape.js', 'bonsai_ifc.js', 'grid_kinematics.js', 'cross_edges.js', 'real_geometry.js', '../viewer/standin_box.js', 'arc_editable.js', 'sdg_cascade.js', 'clipboard.js', 'bonsai_library.js', 'bonsai_roommove.js', 'bonsai_itemdrag.js', ...(opts.also || [])]) run(path.join(MOD, f));
+  for (const f of ['cut_move.js', 'bonsai_kernel.js', '../common/dict_save.js', 'kernel_ops.js', 'bonsai_oplog.js', 'open_building_db.js', 'source_shape.js', 'bonsai_ifc.js', 'grid_kinematics.js', 'cross_edges.js', 'real_geometry.js', '../viewer/standin_box.js', 'arc_editable.js', 'sdg_cascade.js', 'clipboard.js', 'bonsai_library.js', 'bonsai_roommove.js', 'bonsai_itemdrag.js', ...(opts.also || [])]) run(path.join(MOD, f));
   await (w.Bonsai.library.ready || Promise.resolve());
   // Bonsai.relations is page code: the block between its own first and last lines in modeller.html
   const html = fs.readFileSync(path.join(MOD, 'modeller.html'), 'utf8'), a = html.indexOf('let _relMemo = null;'), b = html.indexOf('\n};', html.indexOf('window.Bonsai.relations = {', a));
