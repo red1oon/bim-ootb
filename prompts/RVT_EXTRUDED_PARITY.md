@@ -154,3 +154,46 @@ Of the 88 walls, 63 have a matching mesh volume and no opening (what the fix sho
 | slabs off (102) | 5 | 5 | not addressed |
 | other classes changed (2,245 bodies compared) | | none: 85 walls, 42 holes | PASS |
 | no wall worse | | **3 worse, all 3 newly off** (146 mm, 96 mm, and one wall that is all door) | **FAIL** |
+
+## R2-B — SPEC: the 3 worse walls
+**Issue it proves or disproves:** "where a wall got worse, the .rvt's own mesh is right and the reference differs for a reason of its own".
+- Structure pair, the 5 walls that moved away: compare the prism and the mesh with Revit in plan and top (which the moved foundations do not touch) and in base height.
+- Architecture, 2 walls: read what the wall's own record names as cutting it (`§R2B_STEPS`), beside control walls whose slots Revit's IFC does have. A cutter kind the two walls
+  have and the controls lack = the cause. No difference = INCONCLUSIVE.
+- Architecture, the all-door wall: size of the sliver in each file.
+
+## R2-C — SPEC: walls with an opening, and slabs, drawn from the mesh (fix 3)
+**Issue it proves or disproves:** "a wall or slab with an opening of ours can be drawn from its mesh too: the opening then cuts where nothing is left, and harms nothing".
+- Trigger: the drawn prism less its openings differs from the mesh (volume over 0.1 %, or a prism corner outside every opening over 5 mm from the mesh). Slabs by the same test.
+- `§R2C_WALLS`: before / after as R2-A; PASS = off falls, 0 worse beyond those R2-B explains, no class but walls and slabs changed.
+- `§R2C_TWICE`: the changed bodies that hold an opening, each meshed with and without its openings subtracted, in IfcOpenShell AND in web-ifc (what the Viewer uses):
+  largest gap to Revit with the opening cut ≤ 50 mm in both. RED: a prism wall with its opening not subtracted must read off.
+- `§R2C_REFUSED`: walls and slabs still off whose mesh was not usable, with the reader's own reason.
+
+## R2-B — RESULT: the walls that got worse are right in our file (logs `slots.log`, `who.log`, `r2_arch3.log`)
+| claim | measured | verdict |
+|---|---|---|
+| structure, 41 changed walls: plan and top within 5 mm of Revit | prism 10, **mesh 35** | PASS |
+| structure, the 5 worse (round 1 said "1 newly off + 5 further": the newly off one is one of the 5): plan and top within 5 mm | mesh 5 of 5 (prism 3) | PASS |
+| 4 of those 5: only the base differs | 654-810 mm: the footings under them stand elsewhere in the other save | not a reader fault |
+| the 5th: a recess round a column in the .rvt's mesh, none in Revit's IFC | the cutter named in the .rvt was not traced | INCONCLUSIVE |
+| architecture, 2 walls (146 and 96 mm): the slots in our mesh are where neighbour walls butt in | 3 of 3 slots: **in Revit's IFC the wall and its neighbour both fill the same place**; 2 of 2 control walls: only the neighbour | Revit's export is the odd one |
+| the all-door wall | a 1-2 mm sliver in both files; gone in the next run | not a fault |
+
+The two architecture walls cannot be "fixed" on our side: our body is the solid the .rvt holds, without the double material (0.15 and 0.19 m³). Why Revit's exporter left the cut
+out on 2 of 331 walls is not known.
+
+## R2-C — RESULT: fix 3 (`fix_3.patch` replaces `fix_2.patch`; one run, 97 s, 8.6 GB; logs `arch3/new.log`, `r2_arch3.log`, `twice.log`)
+| claim | pin | fix 1 + 2 | fix 1 + 3 | verdict |
+|---|---|---|---|---|
+| standard walls off (298) | 78 + 2 without a body | 10 | **3** | |
+| other walls off (33) | 30 | 8 | **3** | |
+| slabs off (102) | 5 | 5 | **2** | |
+| worse than the pin | | 3 | **2, the two explained in R2-B** | PASS with 2 named |
+| classes changed | | walls, door holes | 99 walls, 12 slabs, 42 door holes; no other of 2,245 bodies | PASS |
+
+| second cut (15 changed bodies hold an opening of ours) | measured | verdict |
+|---|---|---|
+| walls within 50 mm in IfcOpenShell and in web-ifc | 14 of 14 in both, largest 1.1 mm | PASS |
+| RED: the pin's prisms of those 14 with the opening not cut | 14 of 14 off | PASS |
+| the 15th, a slab | 138 mm in both, also with its openings not cut: its own cause, below | not the second cut |
