@@ -112,6 +112,24 @@
     void negative;
   };
 
+  // Fact.isSourceBalanced :246-272 / getSourceBalance :278-288 / balanceSource :298-327 (Doc.postLogic :851-857, EVERY Doc, before balanceSegments; bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.1):
+  //   a fact whose SOURCE amounts do not balance gets ONE line on the schema's SuspenseBalancing_Acct in the document's currency (AcctSchemaGL.UseSuspenseBalancing=Y with an account, MAcctSchema.isSuspenseBalancing
+  //   :409-414); a multi-currency document, or a fact with more than one currency, is balanced by definition. Still unbalanced after it => status NotBalanced (b).
+  Fact.prototype.sourceBalance = function () { var b = Z; this.lines.forEach(function (l) { b = b.add(D(l.amtsourcedr == null ? 0 : l.amtsourcedr)).subtract(D(l.amtsourcecr == null ? 0 : l.amtsourcecr)); }); return b; };
+  Fact.prototype.sourceBalanced = function () {
+    if (!this.lines.length || this.multiCurrency) return true;
+    var seen = {}, n = 0; this.lines.forEach(function (l) { if (nz(l.c_currency_id) > 0 && !seen[l.c_currency_id]) { seen[l.c_currency_id] = 1; n++; } });
+    return n > 1 || this.sourceBalance().signum() === 0;
+  };
+  Fact.prototype.balanceSource = function (ctx) {
+    var trx = this.trx, gl = trx.q('SELECT usesuspensebalancing AS u, suspensebalancing_acct AS a FROM c_acctschema_gl WHERE c_acctschema_id=?', [this.as.c_acctschema_id])[0];
+    if (!gl || !Y(gl.u) || !nz(gl.a) || this.multiCurrency) return null;
+    var vcr = trx.get('c_validcombination', gl.a); if (!vcr) { this.err = this.err || 'SuspenseBalancing_Acct not resolvable'; return null; }
+    var diff = this.sourceBalance(), fl = createLine(this, ctx, null, vcr.account_id, ctx.c_currency_id, diff.signum() < 0 ? diff.abs() : Z, diff.signum() < 0 ? Z : diff);   // negative balance => DR, positive => CR
+    if (fl) fl.ad_org_id = this.doc.ad_org_id;
+    return fl;
+  };
+
   // Fact.isSegmentBalanced(OO) :334-396 / balanceSegments :405-499 (Doc.postLogic :851-870, between balanceSource and balanceAccounting, EVERY Doc): with the OO element IsBalanced the SOURCE balance per org must be zero
   //   in all but one org; otherwise every org with a non-zero balance gets an IntercompanyDueTo / DueFrom line (AcctSchemaGL) on that org (Balance.isReversal: DR<=0 && CR<=0).
   Fact.prototype.segmentsBalanced = function () {
@@ -811,14 +829,14 @@
     var dt = nz(j.c_doctype_id) ? T.dt(trx, j.c_doctype_id) : null;
     if (!dt || dt.docbasetype !== 'GLJ') { F.err = 'DocumentType unknown: ' + (dt ? dt.docbasetype : j.c_doctype_id); return false; }   // :168-172 p_Error -> status E
     if (j.postingtype != null && j.postingtype !== 'A') { F.err = 'GL_Journal PostingType ' + j.postingtype + ' not ported - named'; return false; }   // Fact(this, as, m_PostingType) - twin books Actual only
-    var ctx = Doc(trx, 'gl_journal', j, { dateDoc: j.datedoc || j.dateacct, dateAcct: j.dateacct, c_currency_id: j.c_currency_id }), cur = {}, nCur = 0, sb = Z;
+    var ctx = Doc(trx, 'gl_journal', j, { dateDoc: j.datedoc || j.dateacct, dateAcct: j.dateacct, c_currency_id: j.c_currency_id });
     var lines = trx.find('gl_journalline', { gl_journal_id: j.gl_journal_id }, ['line', 'gl_journalline_id']).filter(function (l) { return l.isactive !== 'N'; }).map(function (l) {   // MJournal.getLines(false)
       var dl = DocLine(trx, 'gl_journalline', l, { c_conversiontype_id: l.c_conversiontype_id }); dl.qty = D(l.qty == null ? 0 : l.qty);                     // :88 setQty(line.getQty(), false)
       dl.cur = nz(l.c_currency_id) ? l.c_currency_id : j.c_currency_id;                                                  // DocLine.getC_Currency_ID :132-147
       var vcr = nz(l.c_validcombination_id) ? trx.get('c_validcombination', l.c_validcombination_id) : null; dl.acct = vcr ? vcr.account_id : null;             // :94-95 line.getAccount_Combi
       return dl; });
-    lines.forEach(function (dl) { if (!(dl.cur in cur)) { cur[dl.cur] = 1; nCur++; } sb = sb.add(D(dl.row.amtsourcedr)).subtract(D(dl.row.amtsourcecr)); });
-    if (nCur <= 1 && sb.signum() !== 0) { F.err = 'GL_Journal source-unbalanced (Fact.balanceSource suspense, Fact.java:298-322) not ported - named'; return false; }   // Doc.postLogic :846-853; >1 currency => balanced (Fact.java:255-262)
+    lines.forEach(function (dl) { if (String(dl.cur) !== String(j.c_currency_id)) F.multiCurrency = true; });           // :99-100 setIsMultiCurrency; a source-unbalanced journal is balanced by post() (Fact.balanceSource)
+    F.docCurrency = j.c_currency_id;
     for (var i = 0; i < lines.length; i++) {
       var dl = lines[i]; if (dl.acct == null) { F.err = 'GL_JournalLine ' + dl.id + ' account not resolvable - named'; return false; }
       createLine(F, ctx, dl, dl.acct, dl.cur, dl.row.amtsourcedr, dl.row.amtsourcecr);                                    // :160-164
@@ -859,8 +877,7 @@
       signed(dl, intr.signum() < 0 ? intExp : intRev, intr.negate());                                                              // :269-276
       if (F.err) return false;
     }
-    var sd = Z, cur = {}, nCur = 0; F.lines.forEach(function (f) { sd = sd.add(D(f.amtsourcedr)).subtract(D(f.amtsourcecr)); if (!(f.c_currency_id in cur)) { cur[f.c_currency_id] = 1; nCur++; } });
-    if (nCur <= 1 && sd.signum() !== 0) { F.err = 'C_BankStatement source-unbalanced (Fact.balanceSource suspense, Fact.java:298-322) not ported - named'; return false; }   // Doc.postLogic :846-853
+    F.docCurrency = ctx.c_currency_id;                                                                                             // a source-unbalanced statement is balanced by post() (Fact.balanceSource)
     return !F.err;
   }
 
@@ -1084,7 +1101,7 @@
     if (!repost && (doc.posted === 'Y')) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' AlreadyPosted'); return false; }
     var dtId = docTypeIdOf(trx, table, doc), dt = dtId ? T.dt(trx, dtId) : null, glcat = dt ? dt.gl_category_id : null;
     if (!glcat && dt == null && BASETYPE[table] == null) { var g0 = trx.q("SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? AND isdefault='Y'", [trx.env.client])[0]; glcat = g0 ? g0.g : null; }
-    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, deferred = false, out = [], exc = null, excAs = null;
+    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, out = [], exc = null, excAs = null;
     var sp = trx.setSavepoint();                                                              // DocManager.postDocument :390 - one savepoint around every schema
     schemas(trx).forEach(function (as) {
       if (why || deferred) return;
@@ -1104,6 +1121,12 @@
       if (ok === 'DEFER') { deferred = true; return; }
       if (!ok || F.err) { why = F.err || 'createFacts failed'; excAs = as; return; }
       F.lines.forEach(function (f) { if (!nz(f.ad_org_id)) f.ad_org_id = f._dl && nz(f._dl.ad_org_id) ? f._dl.ad_org_id : doc.ad_org_id; });   // FactLine.getAD_Org_ID default (line, else doc) - resolved BEFORE the segment check reads it
+      if (!F.sourceBalanced()) {                                                                // Doc.postLogic :851-857
+        F.balanceSource(Doc(trx, table, doc, { dateDoc: doc.movementdate || doc.datetrx || doc.dateinvoiced || doc.datedoc || doc.dateacct, dateAcct: doc.dateacct || doc.movementdate,
+          c_currency_id: F.docCurrency != null ? F.docCurrency : (doc.c_currency_id != null ? doc.c_currency_id : as.c_currency_id) }));
+        if (F.err) { why = F.err; excAs = as; return; }
+        if (!F.sourceBalanced()) { why = 'NotBalanced (source balance ' + N(F.sourceBalance()) + ')'; whyStatus = 'b'; excAs = as; return; }   // STATUS_NotBalanced
+      }
       if (!BREAK_SEG) F.balanceSegments(Doc(trx, table, doc, { dateDoc: doc.movementdate || doc.datetrx || doc.dateinvoiced || doc.dateacct, dateAcct: doc.dateacct || doc.movementdate, c_currency_id: as.c_currency_id }));   // Doc.postLogic :851-870 (balanceSource n/a: the twin books source = accounted base)
       if (F.err) { why = F.err; excAs = as; return; }
       F.balance();
@@ -1119,7 +1142,7 @@
     // Doc.postLogic :817-830 - createFacts returned null with p_Error set by the Doc class ("No Costs for X", "Original Shipment/Receipt not posted yet", ...) => status E, the
     //   same savepoint rollback + Posted + AD_Note as an exception (the note text carries p_Error alone, no class name). A twin-side "not ported - named" refusal is NOT a legacy
     //   status: it keeps the old behaviour (Posted untouched, §MODEL-UNPORTED-DEP) so a missing port never masquerades as a legacy E.
-    if (why && !/not ported|UNPORTED|— named|- named/.test(why)) return postError(trx, sp, table, doc[key], dt, excAs, 'E', why);
+    if (why && !/not ported|UNPORTED|— named|- named/.test(why)) return postError(trx, sp, table, doc[key], dt, excAs, whyStatus, why);
     if (why) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=N reason="' + why + '" (AD_Note PostingError: §MODEL-UNPORTED-DEP MNote not written)'); return false; }
     out.forEach(function (f) {
       if (f.m_attributesetinstance_id == null) f.m_attributesetinstance_id = 0;   // FactLine.setDocumentInfo :497-500 always sets the line's (else the doc's) ASI and X_Fact_Acct.setM_AttributeSetInstance_ID keeps 0 (only < 0 is null):
