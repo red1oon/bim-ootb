@@ -203,3 +203,27 @@ Witness `node tools/rvt-scrub/witness_rvt_scrub_history.js`: `§W_RVT_SCRUB_HIST
 
 **Order proposed:** the L1 decision above, then the L2 grouping (read-only), then a Revit open of one scrubbed public copy BEFORE any L3 work: L3 changes the
 most and proves nothing if Revit refuses the smaller change.
+
+## §SCRUB-5 THE STRANGER TEST AND THE OWNER'S ORDER (2026-12-22, by the coordinator)
+
+**Owner, verbatim, on offering this to the RvtIO author:** *"Yes to explain but let's test ours first. Then see if others can fetch it as intended. After some
+maturity then offer but from our repo since it is ours."* So: (1) test ours, (2) a stranger can fetch and run it, (3) maturity, (4) offer it FROM OUR REPO.
+Nothing goes to an upstream tracker before that; the drafted question to RvtIO's author (a public replace-these-streams call) stays a draft.
+
+**Issue it proves or disproves:** "a person with nothing of ours on their machine can fetch `leak_check.py` from the public repo, install what the README names, and get
+the same verdict line on the public sample."
+
+| claim | measured | verdict |
+|---|---|---|
+| fetch | the raw file from the pushed branch over HTTPS: 40,067 bytes, HTTP 200 (after the merge the same path on `main`, as the README now says) | PASS |
+| install | a new virtual environment, `pip install olefile` and nothing else | PASS |
+| run, clean environment (empty home folder, a minimal PATH, Python's isolated mode) | `2024_Core_Interior.rvt`: `FAIL kinds=9 … history_user_or_comment:132 … streams_read=20/20`, 13 s, 25 MB; `Revit_IFC5_Einhoven.rvt`: `FAIL kinds=8 … streams_read=19/19`, 0.2 s | PASS: the same lines as §SCRUB-1 |
+| leaves nothing behind | the empty home folder is still empty | PASS |
+| no path of ours in the tool | a search of the folder for a home folder or cache path: none | PASS |
+
+**Found as a stranger, fixed in the README the same day:** it did not say how to get the file, which Python, or where the public sample is.
+**Found, NOT fixed (the first items of "maturity"):** (a) a plain run can never say `PASS`: the site needs rvt-rs's `rvt-info`, a program a stranger must build, and both
+public samples hold 4,096 bytes outside any stream that count as not understood; what a truly clean file scores is NOT known, because no clean file exists yet
+(the first one will be the cut-down copy made in Revit); (b) only two public files, both Revit 2024, were run: other releases, families (`.rfa`) and templates are
+not measured; (c) the witnesses need Node and RvtIO built, so a stranger can run the check but not its witnesses.
+

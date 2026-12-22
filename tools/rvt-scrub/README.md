@@ -4,8 +4,17 @@ A `.rvt` carries more than the building: the user name of every save, the folder
 address fields, the site's coordinates, a preview picture, temporary folders of whoever made a material. Most of it is compressed, so a
 plain text search does not see it. `leak_check.py` reads the file and lists it. It never writes to the file.
 
+**Get it.** One file, Python 3.9 or later, one small dependency:
+
 ```
+curl -O https://raw.githubusercontent.com/red1oon/bim-ootb/main/tools/rvt-scrub/leak_check.py
 pip install olefile
+```
+
+A public file to try it on: `2024_Core_Interior.rvt` in https://github.com/magnetar-io/revit-test-datasets (MIT). It is a file published on
+purpose, and the check still lists nine kinds of marking in it.
+
+```
 python3 leak_check.py model.rvt                                  # counts, by stream
 python3 leak_check.py model.rvt --words names.txt                # also search every stream for these words, one per line
 python3 leak_check.py model.rvt --values private.txt             # also write WHAT was found to a private file
@@ -21,6 +30,10 @@ The log holds counts and stream names only. The values go to the `--values` file
 | `FAIL` | something was found: `found=` says what kind and how many |
 | `INCONCLUSIVE` | nothing was found, and a part of the file could not be read: `§SCRUB_BLIND` names it |
 | `PASS` | every stream was read and none of the judged kinds is in it |
+
+**A plain run cannot say `PASS`.** Without `--rvt-info` the site coordinates are not read, and bytes the container leaves outside any
+stream are searched but not understood; both are printed in `§SCRUB_BLIND`, and anything there makes the best verdict `INCONCLUSIVE`.
+That is on purpose: the check does not call a file clean over a part it did not read.
 
 `review=` lists what is there and is not judged (save count, sharing flag, document id, coordinates, workset names, web addresses): a person looks at those.
 
