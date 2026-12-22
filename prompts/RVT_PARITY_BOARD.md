@@ -325,9 +325,20 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
   (86.9 -> 90.5 %)**; 1,633 elements newly read, **every one in Revit's twin**; missing with a body 1,834 -> 279. Largest: Golden Nugget services 5,369 -> 6,359 (739 pipe insulations, 187 valves), Snowdon Towers
   Plumbing 6,243 -> 6,404 of 6,404, the Japanese services sample 4,615 -> 4,727, Golden Nugget architecture 2,098 -> 2,230 (143 reinforcing bars).
 - **42 elements read WORSE on the head, in two classes, both worth knowing before the pin moves:** (a) 11 walls, every one with a door or window opening: the plain head has no patch 0004, the same cause as
-  Architecture's 28 (the move carries 0004); (b) **31 rooms on two samples (Snowdon Towers Architectural 19, Golden Nugget architecture 12): their body changed from the record's box to the saved mesh
-  (upstream's "a room under a ceiling that steps or slopes has its real shape", one of the 25 commits), and 21 of them went from within 50 mm of Revit's own room to off it.** Jebel's 94 rooms do not move. Not
-  looked into further: it is a public, repeatable case (Autodesk's own samples and Revit's own export) and belongs in a report upstream once the owner has read it.
+  Architecture's 28 (the move carries 0004); (b) 31 rooms on two samples (Snowdon Towers Architectural 19, Golden Nugget architecture 12): their body changed from the record's box to the saved mesh
+  (upstream's "a room under a ceiling that steps or slopes has its real shape", one of the 25 commits), and 21 of them went from within 50 mm of Revit's IFC room to off it.
+  **CHECKED BY HAND 2026-12-23 (owner: "Check that last one by hand") AND IT IS NOT A FAULT OF THE READER: it is the board's referee that is wrong for rooms** (`§ROOMS_VOLUME`, `rooms_volume.py`, both files public).
+  Revit exports each room's own Volume parameter as a property. Three volumes per room: that parameter, the body Revit's IFC export writes, the body the head writes.
+  | sample | rooms the head draws from the saved mesh | head's body within 0.1 % of Revit's Volume parameter | Revit's own IFC body within 0.1 % of it |
+  |---|---|---|---|
+  | Snowdon Towers Architectural | 42 | **42** | 5 |
+  | Golden Nugget, architecture and engineering | 16 | **16** | 1 |
+
+  Of the 21 that went from within to off, 21 of 21 have the head's body on Revit's parameter and Revit's IFC body is LARGER than it on 20. Revit's IFC export writes a room as its plan outline pushed straight up to its height
+  (one room: 235.0 m3 in the IFC body, 76.9 m3 by Revit's own parameter, 76.9 m3 in the head's body); the room Revit computes stops under the ceiling. Upstream's change reads the room Revit computes. **So for rooms the IFC body
+  is the cruder witness and Revit's Volume parameter is the better one; the 31 are not to be reported upstream as a fault.** What I told the owner the same night ("what their change broke: 31 rooms") was wrong.
+  **Rule to add to the board before rooms are scored again (not built yet):** a room whose body volume equals Revit's Volume parameter within 0.1 % where Revit's IFC body does not is RIGHT, said on its own line; it is
+  never counted off for standing inside a larger extruded IFC body. It will move the samples' and Architecture's room groups.
 - **What the head still does not read on the samples, 279 with a body (`§TWIN_SAMPLE_MISSING_ON_HEAD`):** Structural Connections 190 (three samples), Structural Fabric Reinforcement 27, Structural Rebar 22,
   mass floors and masses 23, toposolid sub-divisions 8, roof soffits and fascias 5, others 4. Jebel's three device categories (Security Devices 85, Mechanical Control Devices 37, Electrical Fixtures 20) do not
   show on any sample as missing: there is no public file yet to report them with, only Jebel's counts.
