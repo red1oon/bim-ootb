@@ -340,7 +340,13 @@ Debug reader = upstream `10a3c6ae` + the diff of draft PR #2101, nothing else (`
   measured TOGETHER: neither draws these 36 alone.
 - **A tool fault found and fixed on the way:** IfcOpenShell passed 12 GB meshing our 2.9 M triangle output and was killed by its cap three times. Our own bodies are now read straight from their triangle sets
   (`dump_tfs.py`); its RED line: on 121 and 875 elements the direct read gives the same corner set as the kernel's mesh, 0.000000 mm apart.
-- **Next for this family, in order:** (1) the point count: read Revit's polyline off the Design Transfer View for one sign letter, our spline's cut for the same edge, and state the rule that gives Revit's count
+- **Next-step (1) done the same night, and it CORRECTS the line above ("every spline side is cut far finer than Revit cuts it"): the outline is NOT where the triangles come from** (`§TWIN_REVIT_CUT`, `AG.dtvcut.log`;
+  `§TWIN_NURBS_COST`). Revit's own polylines for these 56 elements: 7,981 points on 212 profiles; on curved runs a point every 11.9 degrees of turn (median; 4.7 to 14.8 from the 10th to the 90th percentile),
+  segments of 1.6 mm, chord error 0.038 mm. The reader cuts a spline to a chord error of 0.305 mm, at most 128 steps (`native_parametric_mesh.rs:1382`, `native_parametric_surface.rs:455-472` at `10a3c6ae`): on
+  letters this small that is COARSER than Revit's outline, not finer. Yet ours has 8.8 times Revit's triangles per element (median; 4.2 to 22.1) on the same surface area (ours / Revit's = 0.9999). So the surplus is
+  inside the faces, the grid the reader lays over a face (§CDT's third smoking gun: every outline point adds a full grid line), not the outline's cut. **No new rule is needed for the outline; the fix is the one the
+  curved faces are waiting for.** Revit's outline reads as an angle rule near 12 to 15 degrees a point (the turn's spread is 3.1, the chord error's 5.3): noted, not needed now.
+- **Next for this family, in order:** (1) ~~the point count~~ (done, see the line above; what remains of it is the face grid): read Revit's polyline off the Design Transfer View for one sign letter, our spline's cut for the same edge, and state the rule that gives Revit's count
   (then the 14 times goes); (2) #2101 + patch 0005 together on Architecture, one capped run, the same board; (3) the 24 Signage elements at `shared edge surface samples disagree`.
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
