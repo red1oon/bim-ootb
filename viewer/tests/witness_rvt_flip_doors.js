@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-RVT-FLIP-DOORS. SPEC: bim-ootb prompts/RVT_LANE.md §RVT-FLIP-SHIP. Read the § log after EVERY run; exit 0 is not evidence.
 // ISSUE IT EXPOSES: rvt-rs 4980cbe refuses an element's whole saved mesh when its graphics hold a GFlipControl (a door / window's one-way flip
-//   grip), so the element becomes a bounding-box block. Our build carries tools/rvt-readers/patches/rvt-rs-0001-gflipcontrol.patch. Is the fix
+//   grip), so the element becomes a bounding-box block. We carried the fix as patch 0001 until 2026-12-22; upstream merged the same line
+//   (rvt-rs #2373 / #2379) and our pin moved to that commit (§RVT-PIN-AC16C88): "patched" below = OUR CURRENT reader, "pinned" = the OLD
+//   pin 4980cbe unpatched (the RED control; give it by VAULT_PIN / RVT_IFC_PIN). Is the fix
 //   really in BOTH readers (the local instrument and the tab's wasm), is it right (door sizes vs Revit's own IFC), and does it break nothing?
 //   F1  instrument (native reader) on the architecture file: doors within 5 cm of Revit's IFC (sorted local extents, by ElementId) >= 75 / 80,
 //       and GFlipControl refusals = 0 (rvt-ifc --diagnostics of the SAME patched source tree)
@@ -96,7 +98,10 @@ const sourceCount = (line, key) => +((new RegExp("'" + key + "', (\\d+)").exec(b
   }
 
   // ── F4 other files: identical histograms patched vs pinned (the structure / plumbing files and the public samples hold no GFlipControl refusal)
-  const others = [['struct', E.RVT_STRUCT], ['plumb', E.RVT_PLUMB]].concat(SAMPLES.map((f, i) => ['sample' + i, f])).filter(x => x[1] && fs.existsSync(x[1]));
+  // Since the pin move the two readers differ by 15 upstream commits, not by one line: what changed on every other file is judged body by
+  // body by W-RVT-PIN-MOVE (viewer/tests/witness_rvt_pin_move.py). The histogram claim runs only when asked (FLIP_F4_OTHERS=1).
+  if (!E.FLIP_F4_OTHERS) log('§W_RVT_FLIP_DOORS_F4_others superseded_by=W-RVT-PIN-MOVE (PM2, PM3) not_run_here');
+  const others = [['struct', E.RVT_STRUCT], ['plumb', E.RVT_PLUMB]].concat(SAMPLES.map((f, i) => ['sample' + i, f])).filter(x => E.FLIP_F4_OTHERS && x[1] && fs.existsSync(x[1]));
   for (const [nm, f] of others) {
     const p = await viaInstrument(VP, f, nm + '_patched'), n = await viaInstrument(VN, f, nm + '_pinned');
     if (p.error || n.error) { log(`§W_RVT_FLIP_DOORS_F4_${nm} INCONCLUSIVE ${p.error || n.error}`); inconclusive.push('F4_' + nm); continue; }
