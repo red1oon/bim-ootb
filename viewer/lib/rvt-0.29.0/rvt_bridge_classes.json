@@ -1,6 +1,6 @@
 {
  "source": "W-RVT-BRIDGE, bim-compiler prompts/MODELLER_MASTER.md \u00a7RVT-BRIDGE RESULT (set 1: 7 disciplines, clean pair; anonymous totals)",
- "reader": "rvt-rs 0.29.0 @ 4980cbe",
+ "reader": "rvt-rs 0.29.0 @ ac16c88",
  "measured": "2026-12-15",
  "classes": {
   "IFCAIRTERMINAL": {

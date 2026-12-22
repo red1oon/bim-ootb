@@ -10,16 +10,16 @@ publish = false
 
 [dependencies]
 # §RVT-BIG-TWIN: unstable-research = the same reader modules the tab's wasm build enables (savedParameters)
-rvt = { git = "https://github.com/DrunkOnJava/rvt-rs", rev = "4980cbefe7a3bc7ed8bae4dd03c7e6aef3cf3a99", features = ["unstable-research"] }
+rvt = { git = "https://github.com/DrunkOnJava/rvt-rs", rev = "ac16c88a95ad9830cd5b519190f1a5e1b2cf95a5", features = ["unstable-research"] }
 # §RVT-ROUNDTRIP-TOUR T-G5 (/v1/apply): already in the lock as the reader's own dependencies (no new crate downloaded)
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"
 # §RVT-ONE-APPLY (src/geom.rs frames()): the reader's own substring search, already in the lock
 memchr = "=2.8.4"
 
-# §RVT-FLIP-SHIP + §RVT-BLOCKS-1 (bim-ootb prompts/RVT_LANE.md): the pinned reader + our patches, in order (tools/rvt-readers/patches/:
-# 0001 GFlipControl, upstream DrunkOnJava/rvt-rs #2373; 0002 the saved-mesh graph-value budget; 0003 unscaled flagged instances + GText;
-# drop each when upstream fixes it). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
+# §RVT-BLOCKS-1 + §RVT-PIN-AC16C88 (bim-ootb prompts/RVT_LANE.md): the pinned reader + our patches, in order (tools/rvt-readers/patches/:
+# 0002 the saved-mesh graph-value budget; 0003 unscaled flagged instances + GText; drop each when upstream fixes it. 0001 GFlipControl
+# was dropped at this pin: upstream merged it, DrunkOnJava/rvt-rs #2373 / #2379). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
 # (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
 [patch."https://github.com/DrunkOnJava/rvt-rs"]
 rvt = { path = "../rvt-readers/src/rvt-rs-patched" }

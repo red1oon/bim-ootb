@@ -1,4 +1,4 @@
-# ⚠ DO NOT REMOVE — patch 2 of our build on top of the pinned rvt-rs (4980cbefe7a3, v0.29.0, Apache-2.0). We do not fork: we pin + patch.
+# ⚠ DO NOT REMOVE — patch 1 of 2 (file name kept) of our build on top of the pinned rvt-rs (ac16c88a95ad = v0.29.0 + 15 commits, Apache-2.0). We do not fork: we pin + patch.
 # WHAT:  the default limit of field values read from ONE saved-graphics graph, 1,000,000 -> 8,000,000 (src/ifc/saved_meshes.rs
 #        SavedMeshLimits::default, and rvt-ifc's --saved-mesh-graph-values help text). A ceiling per graph, not an allocation.
 # WHY:   at 1,000,000 the reader refuses the whole saved mesh of a large family ("native field value budget exceeded") and the element keeps a
@@ -10,7 +10,7 @@
 #        <= 128 MB in the tab, transient (one graph at a time).
 #        Witness: bim-ootb viewer/tests/witness_rvt_blocks.js (W-RVT-BLOCKS); spec/result: prompts/RVT_LANE.md §RVT-BLOCKS-1.
 # UPSTREAM: to report (DrunkOnJava/rvt-rs). DROP THIS PATCH when upstream raises the default or the instrument passes the flag.
-# Applied by tools/rvt-readers/patch_rvt_rs.sh after 0001. Apache-2.0, as the files it changes.
+# Applied by tools/rvt-readers/patch_rvt_rs.sh (0001 GFlipControl is upstream at this pin and no longer carried). Apache-2.0, as the files it changes.
 diff --git a/src/bin/rvt_ifc.rs b/src/bin/rvt_ifc.rs
 index 57f73819..a1850b36 100644
 --- a/src/bin/rvt_ifc.rs
