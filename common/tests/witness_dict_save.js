@@ -126,7 +126,7 @@ const proved = r => r.same_rows && r.binding_same && r.text_same && r.dict_exact
   }
   const inDict = access.filter(a => engineRow(a)).length, moved = new Set(SITES.map(o => o.file + '|' + o.table));
   for (const m of moved) { const [f, t] = m.split('|'); if (!access.some(a => a.file === f && a.table === t && a.mode === 'W')) contract.lost++; }
-  const stayKey = x => [x.file, x.table, freeze.flat(x.sql)].join('|'), stays = new Set(STAYS.map(stayKey)), staysInTree = new Set(access.filter(a => gen.isHandRowSave(a)).map(stayKey).filter(k => stays.has(k))).size;
+  const stayKey = x => [x.file, x.table, freeze.flat(x.sql)].join('|'), stays = new Set(STAYS.map(stayKey)), inTree = new Set(access.filter(a => gen.isHandRowSave(a)).map(stayKey)), staysInTree = STAYS.filter(x => inTree.has(stayKey(x))).length;
   const handLeft = access.filter(a => moved.has(a.file + '|' + a.table) && gen.isHandRowSave(a) && !stays.has(stayKey(a))); handLeft.forEach(a => say(`  FAIL a hand-written row save is left beside a moved one: ${a.file}:${a.line} ${a.sql}`));
   pair.unfrozen.forEach(c => say(`  FAIL an engine call with no frozen row: ${c.file}:${c.line} [${c.fn}] ${c.verb} ${c.table}`));
 
