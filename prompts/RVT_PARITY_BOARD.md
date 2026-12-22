@@ -195,6 +195,21 @@ claim true for the largest text left (`disconnected UV boundary`, 11)?
 **Issue:** "after the two gaps are joined, the 10 of group 4 are held back only by one flat-face edge whose end point leaves the plane by less than the 0.12 mm the reader's own switch allows".
 PASS = the 10 are drawn within 50 mm and nothing gets worse; the refusal text after the run says which it is; the same text as before = DISPROVEN.
 
+## STEP 4 — SPEC: the TRUE twin (2026-12-23, written before any run; the twins trip is back on the USB)
+**Issue it proves or disproves:** "the board's reference was a later copy (22 saves against 1,671), so groups 5, 8, 11, 14 and 15 may be faults of the reference and not of the reader; and only ONE of Jebel's seven models
+has ever been scored". The trip brought Revit 2026's own IFC4 Reference View and Design Transfer View of all seven Jebel `.rvt` (every hash equal to the files read here) and of 12 public Revit 2026 samples.
+Private copy: `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; private run folder `~/.cache/rvt_bridge/runs/board_twin/` (`NOTE.txt`). The JUDGE is the Reference View (Autodesk's own triangles).
+- **T0 `§TWIN_COPY`**: every file copied from the stick has the SHA-256 the Windows side wrote down. One differing file = FAIL, nothing else runs.
+- **T1 `§TWIN_SAME_SAVE`**: the twin's largest ElementId is not above the `.rvt`'s element table (the later copy had 5 above it); ids in both = counted. `§TWIN_FRAME`: a rigid fit of the centres of the elements in both
+  (ours against the twin) is the identity (turn under 0.001 degrees, shift under 1 mm), because the export was asked for the Internal Origin. RED: the same fit against the later copy returns its known 28.2776 degrees.
+  Not the identity = the measured fit is the frame, said so; no per-element alignment either way.
+- **T2 the board**, same scripts, same 50 mm, same RED controls, only the reference changed (the cross-check against the walls-and-slabs lane's run is left out: that run was against the later copy).
+- **T3 `§TWIN_VS_COPY`**: every element's cell against the later copy and against the twin. Per old group: how many left the not-right list (the reference was the fault) and how many stay (now a reader fault on the
+  same save). Nothing judged = INCONCLUSIVE.
+- **T4 the other six Jebel models**: one board each, ours = the product reader at pin `c696cd4d` + patch 0004 (kept outputs for Plumbing and Structure; one capped run each for Electrical, ELV, Mechanical and Signage,
+  never read here). Structure is judged against the export of the Revit 2026 RE-SAVE (the original froze the automatic export three times), said so on its line. One line per model: `X of N right`, then the sum of seven.
+  The frame of each model is fitted as in T1, never assumed.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
