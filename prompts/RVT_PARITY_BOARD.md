@@ -12,6 +12,17 @@ Read the log after every run: an exit code is not evidence. PRIVACY: counts and 
 | 3, group 4 (42 refused shapes) | NOT FINISHED, not fixed: 6 covered by the coordinator's reader, 10 followed to a second refusal, 26 open | |
 | 3, group 5 (22 other class) | two causes tested and DISPROVEN for 21, one element explained, not fixed | |
 
+**▶ RE-SCORE ON THE NEW PIN, 2026-12-22 (third session; read before the three actions below).** The reader's pin moved to upstream `c696cd4d` (bim-ootb PR #4292, `RVT_LANE.md` §RVT-PIN-C696CD4). Its architecture output was scored with the same scripts (`score.sh`, name `pinc696`; logs `pinc696.*` in the private folder). The board's "ours" until now was the pin `ac16c88` output from BEFORE the door-holes patch, so the gain below is door holes (#4284) and the pin move together.
+```
+§BOARD_GROUPS_ADD_UP elements=2270 right=1910 not_right=360 in_groups=360 groups=17 OTHER=0 PASS          (was right=1860 not_right=410)
+§BOARD_COMPARE real_within 1830 -> 1880 ; right (shape and class) 1860 -> 1910 of 2270 ; better=54 worse=1
+§BOARD_COMPARE group "walls" 111 -> 61 ; bodies changed outside the group=5
+§BOARD_GROUP n=61 owned=walls-and-slabs lane | walls | cells={'real_hidden': 45, 'real_off': 14, 'revit_only': 2}
+```
+- **No other group moved** (97 glazed roofs, 63 Hermite, 42 other refused, 17 class, the small ones: all as before). From here "ours" = the `pinc696` output; the debug reader of step 3 (`rvt-rs-board-dbg`) is still on the OLD pin: `fix_1.patch` and `build.sh` must be re-based on `c696cd4d` before action 1.
+- **The one WORSE** is a wall whose own body went from 499.8 mm off to 1.2 mm; the compare reads its NET body, which is 1,208 mm off before and 1,225 mm after because of a void we do not write. Probe (`runs/pin_c696cd4/void2.py`): Revit cuts that wall twice, once for its door (ours matches it exactly, size and place) and once where another element (a generic family we also draw) passes through it; we write the door's hole only.
+- **That void is one of a class, counted on the whole file** (`openings.py`, a text scan that found 128 of Revit's 133 openings): Revit's export has 48 openings a door or window fills and 80 that nothing fills (49 in walls, 31 in floors and roofs), tagged with the id of the element that does the cutting (56 distinct ids, 46 of them elements we also write). Ours has 55: 52 filled, 3 unfilled. Where a wall has no door, upstream's #2391 now draws it from Revit's saved mesh, cut included (that is most of the 50 walls gained); a wall WITH a door keeps its extrusion and loses the other cut. Upstream's #2408 (a wall cut by a joined column; one of the 5 commits after our pin, measured by its author on Revit 2024 only) is the nearest fix; the cutter here is not a column. **Next for the wall group: take the 61 left apart by this split (has a door and a second cut / other), then the 31 floor and roof cuts against the slab group.**
+
 **Read "THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE" below before blaming the reader for a small group.** Wherever this file says "the same save", read "a close copy".
 **Where it stopped:** `build.sh build5.log` (clean fix 1 + the `§DBG_LEAVES` print), stopped at the close by the coordinator's order; a fourth reader run was to follow and never started. Nothing is running.
 
