@@ -271,7 +271,45 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
 `§BOARD_COMPARE verdict=PASS` on both. Triangles of the 47: ours 810,628, Revit's 3,254,203. The patch's FAIL stands where it was: 4 school shapes (no twin for the school).
 
 **T5 the 12 public Revit 2026 samples, read** (`§TWIN_SAMPLE_READ files=12 read=12 elements=39944 boxes=488 PASS`): the reader opens every one (2.8 to 28.7 s, peak 0.3 to 1.2 GB), all twelve Revit 2026 files, never seen here before.
-Boards of the samples and T6 (the next pin): below, as they finish.
+
+**T6 the NEXT pin, measured before it moves** — upstream `main` at `10a3c6ae` (25 commits past our pin), a plain build with NO patch of ours, one capped run per model, the same boards (`head6.out`, `headA.out`,
+`<model>_n.cmp.log`, `<model>_n.new.log`, `sum7_head.log`):
+| model | right, our pin -> upstream head | elements newly read | of them in Revit's twin | of them right | worse | missing with a body |
+|---|---|---|---|---|---|---|
+| Plumbing | 2,992 -> **3,180** of 3,240 | 189 (110 pipe insulations, 79 pipe accessories) | 189 | 188 | 0 | 189 -> 0 |
+| Electrical | 1,419 -> **1,494** of 1,595 | 75 (cable trays and their fittings) | 75 | 75 | 0 | 95 -> 20 |
+| ELV | 95 -> **111** of 242 | 34 (communication devices) | 34 | 16 (18 are boxes) | 0 | 112 -> 78 |
+| Mechanical | 2,321 -> **2,515** of 2,746 | 194 (152 duct accessories, 42 flexible ducts) | 194 | 194 | 0 | 231 -> 37 |
+| Signage | 10 -> 10 of 121 | 0 | | | 0 | 0 |
+| Structure | 3,904 -> 3,904 of 4,043 | 0 | | | 0 | 0 |
+| Architecture | 1,908 -> 1,888 of 2,299 | 3 | 3 | 3 | **28 walls** | 21 -> 18 |
+| **seven models** | **12,649 -> 13,102** of 14,286 (88.5 -> 91.7 %) | **495** | **495** | 476 | 28 | 648 -> 153 |
+
+- **The issue holds on the six engineering models: `§BOARD_COMPARE verdict=PASS` on Plumbing, Electrical, ELV, Mechanical, Structure (Signage: nothing changed, INCONCLUSIVE).** 495 elements newly read, every one of them
+  an element Revit's twin has; none invented, none lost.
+- **Architecture reads FAIL on the plain head, and the cause is ours to keep, not upstream's fault:** all 28 worse elements are walls where our pin writes a door hole with patch 0004 and the plain head writes it
+  its own way (28 of 28 have an opening on both sides). The head was built without 0004 on purpose (a control). So the pin move must carry 0004, and W-RVT-DOOR-HOLES decides it, as at the last move.
+- **Still missing after the move, 153 with a body:** Security Devices 85, Mechanical Control Devices 37, Electrical Fixtures 20, then Architecture's 6 ceilings and 5 curtain wall parts. These three device
+  categories are the next thing to report upstream, each with its count against Revit's own export (the way upstream itself admits a category: a census scored against Revit's Tag set).
+- **Boxes do not move with the pin** (350 -> 369: the 18 newly read ELV devices and 1 insulation come in as boxes). By the reader's own refusal text on the seven models: a NURBS spline profile 138 (Signage 81,
+  Architecture 35, Electrical 22), a Hermite surface 81 alone (patch 0005 draws 83 of those), a disconnected outline 57, coordinates outside the envelope 24, faceted topology 24, others 26.
+
+**T5 the public Revit 2026 samples as held-out, eight of twelve scored** (the four largest are running; `§TWIN_SAMPLE`; every frame fitted = the identity; nothing was tuned on them):
+| sample | elements | right | boxes | only Revit has it: with a body / without | only we have it |
+|---|---|---|---|---|---|
+| Snowdon Towers HVAC | 2,655 | 2,596 (97.8 %) | 0 | 31 / 28 | 0 |
+| Snowdon Towers Structural | 1,429 | 1,147 (80.3 %) | 0 | 64 / 76 | 111 |
+| Snowdon Towers Electrical | 2,443 | 2,428 (99.4 %) | 0 | 0 / 15 | 0 |
+| Japanese sample, structure | 2,028 | 1,842 (90.8 %) | 1 | 18 / 2 | 0 |
+| Snowdon Towers Facades | 399 | 298 (74.7 %) | 39 | 0 / 24 | 5 |
+| Snowdon Towers Site | 86 | 70 (81.4 %) | 1 | 8 / 0 | 1 |
+| Japanese sample, architecture | 5,981 | 4,392 (73.4 %) | 47 | 2 / 66 | 882 |
+| Japanese sample, services | 4,933 | 4,615 (93.6 %) | 10 | 134 / 0 | 0 |
+| **eight samples** | **19,954** | **17,388 (87.1 %)** | 98 | 257 / 211 | 999 |
+
+- Held-out lands where Jebel does (87.1 % against 88.5 %): the board's figure is not a property of one project.
+- **New on the samples, not seen on Jebel: we write elements Revit's export does not have** (882 on one sample: 425 members, 215 plates, 108 walls, 85 curtain walls; 111 on another: 91 proxies, 20 columns).
+  Not looked into. First thing to test: are they elements of a phase, a design option or a hidden category that Revit's export leaves out.
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
