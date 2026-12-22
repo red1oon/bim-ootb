@@ -213,6 +213,11 @@ Private copy: `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; private run folder
   2026-12-22 night, before any run on them. Issue: "the reader has only been scored on Revit 2025 team files; nobody knows what it does on Revit 2026 files, nor on models nobody here has seen". First the cheap
   half: one capped reader run each, `§TWIN_SAMPLE_READ` = read or refused, elements written, boxes kept. Then a board each as machine time allows, smallest first. Their counts may be published (public models).
   Nothing is tuned on them: a fix is proven on Jebel and only COUNTED here.
+- **T6 the NEXT pin, measured before it is moved** (added 2026-12-22 night, after T4's six boards were read and before this run). T4 found the largest gap of the six engineering models is not a shape: it is
+  elements Revit exports WITH a body that ours does not have at all, in ten Revit categories. Upstream `main` is 25 commits past our pin (`10a3c6ae`) and names cable trays, flexible ducts, accessories and insulation
+  among them. Issue: "the next pin move brings most of the missing elements, and brings no element that Revit does not export". One plain build of `10a3c6ae` (no patch of ours), one capped run per Jebel model,
+  the same board, `compare.py` element by element. PASS = missing-with-a-body falls, 0 elements worse, every NEW element is one Revit's twin has. An element new in ours that the twin does not have is counted and named
+  by class, never waved through. This is a measurement: the pin itself moves by its own witnesses (W-RVT-PIN-MOVE and the three others), not by this line.
 - **Added to the board's cells (said before the first twin run was read):** `unjudged` = Revit's file holds a Body for the element and the mesher here (IfcOpenShell) returns none. No reference, so it is neither
   right nor wrong by shape; it has its own column and its own group, and is left out of "with a body on a side".
 
