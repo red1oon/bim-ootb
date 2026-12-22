@@ -5,8 +5,11 @@
 // WHAT: by parse (espree), for each site <file>:<line>, one row { file, line, commit, fn, table, verb, via, sql, args } into common/tests/dict_save_sites.json:
 //   the statement's text and the SOURCE text of each bound value. A site already in the file is refused: a frozen row is written once.
 //   via "run"     = db.run('<sql>', [a, b])            the values are the array literal of the call
-//   via "prepare" = st = db.prepare('<sql>') … st.run([a, b])   the values are the array literal of the ONE run of that statement
-// A site that cannot be paired by parse (values in a variable, a spread, two runs, a value written inside the SQL) is refused with its reason: do not move it.
+//   via "prepare" = st = db.prepare('<sql>') … st.run([a, b])   the values are the array literal of the run of that statement
+//     (JASAD G2b B3b, bim-ootb #4293) or st.run(a, b): two or more plain values, one by one (the row carries each: true). A statement run from several places:
+//     args = its first run, more = the later runs in source order; every run has the same form and as many values as the statement has ?.
+// A site that cannot be paired by parse (values in a variable, a spread, runs of two forms, a single value that is not an array literal, a value written inside the SQL)
+// is refused with its reason: do not move it.
 // Usage: node scripts/dict_save_freeze.js [--rev <commit>] [--dry] [--stays "<reason>"] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD)
 //   <file>:<line>#2 = the second literal db.run / db.prepare of that line (one line can hold two saves); its row carries nth: 2.
 //   --stays: the row save(s) on that line are NOT moved: one row each { file, line, commit, fn, table, sql, why } in the file's `stays` list (what is left, and why).
@@ -41,7 +44,8 @@ function textOf(n) {
 }
 /** The source text of each element of an array literal, or null (a variable, a spread, a hole). */
 function valuesOf(src, n) { return n && n.type === 'ArrayExpression' && n.elements.every(e => e && e.type !== 'SpreadElement') ? n.elements.map(e => flat(src.slice(e.range[0], e.range[1]))) : null; }
-/** The values the ONE `st.run([…])` of a prepared statement binds: { args } or { why }. decl = the parent of the prepare call. */
+/** The values every `st.run(…)` of a prepared statement binds: { args, each, more, lines } or { why }. decl = the parent of the prepare call.
+ *  A run gives ONE array literal, or two or more plain values (each: true); args = the first run, more = the later ones in source order. */
 function runOf(src, call, parent, scope) {
   const st = parent && parent.type === 'VariableDeclarator' && parent.init === call && parent.id.type === 'Identifier' ? parent.id.name : null;
   if (!st) return { why: 'the prepared statement is not kept in a plain variable' };
@@ -50,9 +54,13 @@ function runOf(src, call, parent, scope) {
     if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.object.type === 'Identifier' && n.callee.object.name === st) { const m = n.callee.property.name; if (m === 'run') runs.push(n); else if (m !== 'free') other++; }
     if ((n.type === 'VariableDeclarator' && n.id.name === st) || (n.type === 'AssignmentExpression' && n.left.name === st)) sets.push(n);
   });
-  if (sets.length !== 1 || runs.length !== 1 || other) return { why: `the statement ${st} is set ${sets.length}x, run ${runs.length}x, used otherwise ${other}x in its function (one run is needed)` };
-  const args = runs[0].arguments.length === 1 ? valuesOf(src, runs[0].arguments[0]) : null;
-  return args ? { args } : { why: `${st}.run(…) is not given one array literal` };
+  if (sets.length !== 1 || !runs.length || other) return { why: `the statement ${st} is set ${sets.length}x, run ${runs.length}x, used otherwise ${other}x in its function (set once, and only run, is needed)` };
+  const read = r => { const a = r.arguments; if (a.length === 1) { const v = valuesOf(src, a[0]); return v ? { v, each: false } : null; }
+    return a.length > 1 && a.every(x => x.type !== 'SpreadElement') ? { v: a.map(x => flat(src.slice(x.range[0], x.range[1]))), each: true } : null; };
+  const got = runs.map(read), bad = got.findIndex(g => !g);
+  if (bad >= 0) return { why: `${st}.run(…) on line ${runs[bad].loc.start.line} is not given one array literal, or two or more plain values` };
+  if (got.some(g => g.each !== got[0].each)) return { why: `the runs of ${st} give their values in two forms (an array literal at one, one by one at another)` };
+  return { args: got[0].v, each: got[0].each, more: got.slice(1).map(g => g.v), lines: runs.map(r => r.loc.start.line) };
 }
 const VERB = [[/^INSERT\s+OR\s+REPLACE\b/i, 'replace'], [/^INSERT\s+OR\s+IGNORE\b/i, 'insertIgnore'], [/^INSERT\b/i, 'insert'], [/^UPDATE\b/i, 'update'], [/^DELETE\b.*\bWHERE\b/i, 'remove'], [/^DELETE\b/i, 'clear']];
 /** The db.run / db.prepare calls of a literal statement on one line. */
@@ -72,10 +80,12 @@ function freezeSite(src, file, line, commit, nth) {
   if (!gen.isRowSave(sql)) return { why: 'not a plain row save (a value or a condition is written in the SQL): ' + sql.slice(0, 120) };
   const via = hit.n.callee.property.name, r = via === 'prepare' ? runOf(src, hit.n, hit.parent, hit.scope) : hit.n.arguments.length < 2 ? { args: [] } : { args: valuesOf(src, hit.n.arguments[1]) };
   if (!r.args) return { why: r.why || 'the values are not an array literal at the call' };
-  const marks = (sql.match(/\?/g) || []).length; if (marks !== r.args.length) return { why: `${marks} ? but ${r.args.length} values` };
-  return { row: Object.assign({ file, line }, nth > 1 ? { nth } : {}, { commit, fn: hit.fn, table: writes(sql), verb: VERB.find(v => v[0].test(sql))[1], via, sql, args: r.args }) };
+  const marks = (sql.match(/\?/g) || []).length, all = [r.args].concat(r.more || []), short = all.findIndex(a => a.length !== marks);
+  if (short >= 0) return { why: `${marks} ? but ${all[short].length} values` + (r.lines ? ` at the run on line ${r.lines[short]}` : '') };
+  return { row: Object.assign({ file, line }, nth > 1 ? { nth } : {}, { commit, fn: hit.fn, table: writes(sql), verb: VERB.find(v => v[0].test(sql))[1], via, sql, args: r.args }, r.each ? { each: true } : {}, r.more && r.more.length ? { more: r.more } : {}) };
 }
-/** Every DictSave call of a source text, in order: { verb, via, fn, line, table, cols, where, args } (args = the source text of each value; null = not readable). */
+/** Every DictSave call of a source text, in order: { verb, via, fn, line, table, cols, where, args } (args = the source text of each value; null = not readable);
+ *  a prepare also carries each (its runs give the values one by one) and more (its later runs). */
 function engineCalls(src) {
   const out = [], str = n => n && n.type === 'Literal' && typeof n.value === 'string' ? n.value : null;
   each(parse(src), (n, parent, fn, scope) => {
@@ -83,7 +93,7 @@ function engineCalls(src) {
     const m = n.callee.property.name, a = n.arguments; if (m === 'sqlOf') return;
     const obj = o => o && o.type === 'ObjectExpression' ? o.properties.map(p => [p.key && !p.computed ? p.key.name || p.key.value : null, p.value ? flat(src.slice(p.value.range[0], p.value.range[1])) : null]) : [];
     if (m === 'prepare') { const list = x => x && x.type === 'ArrayExpression' ? x.elements.map(str) : [], r = runOf(src, n, parent, scope);
-      out.push({ verb: str(a[1]), via: 'prepare', fn, line: n.loc.start.line, table: str(a[2]), cols: list(a[3]), where: list(a[4]), args: r.args || null }); }
+      out.push({ verb: str(a[1]), via: 'prepare', fn, line: n.loc.start.line, table: str(a[2]), cols: list(a[3]), where: list(a[4]), args: r.args || null, each: !!r.each, more: r.more || [] }); }
     else { const s = obj(a[2]), w = m === 'update' ? obj(a[3]) : []; out.push({ verb: m, via: 'run', fn, line: n.loc.start.line, table: str(a[1]), cols: s.map(x => x[0]), where: w.map(x => x[0]), args: s.concat(w).map(x => x[1]) }); }
   });
   return out;
