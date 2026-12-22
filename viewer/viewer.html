@@ -105,16 +105,16 @@
 <link rel="preload" as="script" href="grid_dim_chains.js?v=1b38a638" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_state.js?v=9ac5f011" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_kinematics.js?v=f6c0129b" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="grid_recompose.js?v=9f4518dd" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="doc_canvas.js?v=37a393cc" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="grid_drag.js?v=564dbddc" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_recompose.js?v=9dda5935" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="doc_canvas.js?v=27fbbef1" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_drag.js?v=b996d0f3" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_scissors.js?v=81cac306" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="grid_overlay.js?v=235cfe8c" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_overlay.js?v=8e2261b3" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_assembler.js?v=81ecd707" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="print_sheet.js?v=73bc4a51" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="wizard_orientation.js?v=ca2dfd97" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="wizard_storeys.js?v=ea98dc16" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="wizard_classify.js?v=3b643aa8" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="wizard_storeys.js?v=6558c1c2" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="wizard_classify.js?v=f0d0ef31" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="schedule_gate.js?v=6394adef" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="cpm_schedule.js?v=7340283f" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="shim_bonds.js?v=e86f0e8c" media="(min-device-width: 1024px)">
@@ -1017,11 +1017,11 @@ var _DESK = [
   ['import.js?v=33108682'],
   ['grid_dims.js?v=1909aacc', 'grid_config.js?v=0115fc75', 'grid_views.js?v=b0183657', 'grid_door_arcs.js?v=9e1d6600', 'section_cut.js?v=0cc9e579', 'elevation.js?v=c409ae11', 'grid_contours.js?v=f9be77cd', 'grid_dim_chains.js?v=1b38a638'],
   ['grid_state.js?v=9ac5f011'],
-  ['grid_kinematics.js?v=f6c0129b', 'grid_recompose.js?v=9f4518dd'],
-  ['doc_canvas.js?v=37a393cc'],
-  ['grid_drag.js?v=564dbddc', 'grid_scissors.js?v=81cac306', 'grid_overlay.js?v=235cfe8c', 'grid_assembler.js?v=81ecd707'],
+  ['grid_kinematics.js?v=f6c0129b', 'grid_recompose.js?v=9dda5935'],
+  ['doc_canvas.js?v=27fbbef1'],
+  ['grid_drag.js?v=b996d0f3', 'grid_scissors.js?v=81cac306', 'grid_overlay.js?v=8e2261b3', 'grid_assembler.js?v=81ecd707'],
   ['print_sheet.js?v=73bc4a51'],
-  ['wizard_orientation.js?v=ca2dfd97', 'wizard_storeys.js?v=ea98dc16', 'wizard_classify.js?v=3b643aa8'],
+  ['wizard_orientation.js?v=ca2dfd97', 'wizard_storeys.js?v=6558c1c2', 'wizard_classify.js?v=f0d0ef31'],
   ['schedule_gate.js?v=6394adef'],
   ['cpm_schedule.js?v=7340283f', 'shim_bonds.js?v=e86f0e8c', 'gantt_model.js?v=504eb163', 'zone_index.js?v=83db7db4', 'support_sweep.js?v=630afe68', 'tm_core.js?v=88a832af', 'tm_render.js?v=9c2dc95f', 'tm_panel.js?v=5721defd', 'tm_sched_xray.js?v=b78cf9ad', 'tm_gantt_build.js?v=23c6193e', 'tm_gantt_edit.js?v=b44a4f36', 'tm_dash.js?v=76577267', 'tm_lifecycle_api.js?v=9e4db84b', 'time_machine.js?v=467e154e'],
   ['schedule_read_4d.js?v=3a7e603b'],
@@ -1132,7 +1132,7 @@ function _desk(i) {
 <script src="../erp/bigdecimal.js?v=5a328efd"></script>
 <script src="../erp/ad_docfsm.js?v=1cb0f9df"></script>
 <script src="../erp/kernel_ops.js?v=6a76a8eb"></script>
-<script src="blue_fold.js?v=eedb09f5"></script>
+<script src="blue_fold.js?v=a988e723"></script>
 <script src="proj_fold.js?v=ca098456"></script>
 <!-- §8.6 P5: the push to a real iDempiere — plan builder (shared with capex/tools/shed_twin.js) + REST client; both read at call time by find_erp_push.js, config.js reads ErpPushPlan.legacyTarget -->
 <script src="erp_push_plan.js?v=167df1cc" onerror="console.warn('§LOAD_FAIL erp_push_plan.js')"></script>
@@ -1154,7 +1154,7 @@ function _desk(i) {
 <script src="nlp.js?v=4a061c06"></script>
 <script src="semantic_enrichment.js?v=cb1def31"></script>
 <script src="scene_to_db.js?v=4740a7ce"></script>
-<script src="vertex_weld.js?v=148f8e32"></script>
+<script src="vertex_weld.js?v=9f6f9b83"></script>
 <script>_desk(17)</script>
 <script src="diff.js?v=e263be14"></script>
 <script src="variation_order.js?v=709f6d3a"></script>
@@ -1162,7 +1162,7 @@ function _desk(i) {
 <script>_desk(18)</script>
 <script src="mep_coordination.js?v=2a92dace" onerror="console.warn('§LOAD_FAIL mep_coordination.js — MEP coordination disabled')"></script>
 <script src="real_placement_resolver.js?v=7a0e03ad" onerror="console.warn('§RPR LOAD_FAIL real_placement_resolver.js')"></script>
-<script src="routewalker.js?v=df164421" onerror="console.warn('§LOAD_FAIL routewalker.js — MEP generation disabled')"></script>
+<script src="routewalker.js?v=3dc1052a" onerror="console.warn('§LOAD_FAIL routewalker.js — MEP generation disabled')"></script>
 <script>_desk(19)</script>
 <!-- kernel_ops: loaded ONCE as ../erp/kernel_ops.js above (v13). The viewer-local copy (v8) used
      to be re-loaded here and CLOBBERED v13 — silently breaking blue_fold.js/whatif.js, which call
@@ -1291,7 +1291,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=e9889d6a"></script>
+<script src="main.js?v=2b48b976"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

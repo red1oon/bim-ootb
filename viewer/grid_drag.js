@@ -679,8 +679,7 @@ var GridDrag = (function() {
         for (var ci = 0; ci < cascadeMoves.length; ci++) {
           var cm = cascadeMoves[ci];
           try {
-            A.db.run('UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?',
-                     [cm.newX, cm.newY, cm.guid]);
+            DictSave.update(A.db, 'element_transforms', { center_x: cm.newX, center_y: cm.newY }, { guid: cm.guid });
           } catch (e) { log('§DRAG_PERSIST_ERR guid=' + cm.guid + ' ' + e.message); }
         }
         log('§DRAG_PERSIST updated ' + cascadeMoves.length + ' element_transforms rows');
@@ -770,8 +769,7 @@ var GridDrag = (function() {
       var el = rec.elements[i];
       if (A.db) {
         try {
-          A.db.run('UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?',
-                   [el.oldX, el.oldY, el.guid]);
+          DictSave.update(A.db, 'element_transforms', { center_x: el.oldX, center_y: el.oldY }, { guid: el.guid });
         } catch (e) { log('§DRAG_UNDO_PERSIST_ERR guid=' + el.guid + ' ' + e.message); }
       }
       log('§GRID_CASCADE undo guid=' + el.guid + ' class=' + el.ifcClass +
@@ -899,8 +897,7 @@ var GridDrag = (function() {
       var tx = direction > 0 ? cm.newX : cm.oldX;
       var ty = direction > 0 ? cm.newY : cm.oldY;
       try {
-        A.db.run('UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?',
-                 [tx, ty, cm.guid]);
+        DictSave.update(A.db, 'element_transforms', { center_x: tx, center_y: ty }, { guid: cm.guid });
       } catch (e) { log('§REPLAY_PERSIST_ERR guid=' + cm.guid + ' ' + e.message); }
     }
     moveSceneMeshes(cascade, direction || 1);

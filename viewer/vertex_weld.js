@@ -4,6 +4,7 @@
 // vertex's incident-face sum is a+b with a||b||n, so its derived normal stays n. Never merges across a crease.
 // Input/output are the raw blob layouts (vertices Float32 xyz, faces Uint32). One function, shared by probe + import + save.
 (function (root) {
+  var DictSave = root.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // weldDb only; the viewer page loads common/dict_save.js first
   var EPS = 0, COS_MIN = 0.999999, MIN_MAG = 1e-8;   // MIN_MAG: |cross| (=2*area, m^2) below which a vertex normal is sub-EPS noise (a position snap of EPS flips it)
   function weld(vArr, fArr) {
     var nv = vArr.length / 3, nf = fArr.length / 3, i, k;
@@ -67,7 +68,7 @@
       va += w.after; todo.push([r[0], new Uint8Array(w.vertices.buffer), new Uint8Array(w.faces.buffer)]);
     }
     sel.free();
-    var up = db.prepare('UPDATE component_geometries SET vertices=?, faces=? WHERE geometry_hash=?');
+    var up = DictSave.prepare(db, 'update', 'component_geometries', ['vertices', 'faces'], ['geometry_hash']);
     todo.forEach(function (t) { up.run([t[1], t[2], t[0]]); changed++; }); up.free();
     return { rows: rows, changed: changed, vertsBefore: vb, vertsAfter: va, ms: Date.now() - t0 };
   }
