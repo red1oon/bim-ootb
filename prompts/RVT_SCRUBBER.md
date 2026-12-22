@@ -77,6 +77,23 @@ Witness `node tools/rvt-scrub/witness_rvt_scrub_leak.js`: `§W_RVT_SCRUB_LEAK_VE
 (102 texts, most of them material thumbnails in a Temp folder), 5 office-server folders, 13 other drive folders, a site latitude / longitude,
 a preview picture, the last save path. `FAIL kinds=9`.
 
+**Four private team files (counts only; all four FAIL):**
+
+| | team 1 | team 2 | team 3 | team 4 |
+|---|---|---|---|---|
+| size, MB | 64 | 123 | 167 | 1,152 |
+| kinds of marking judged (own fields and text, no word list) | 11 | 13 | 12 | 13 |
+| texts in the save history (user, comment) / distinct | 1,106 / 6 | 396 / 4 | 1,962 / 17 | 3,344 / 16 |
+| home-folder paths / distinct user names in them | 305 / 27 | 1,095 / 51 | 764 / 49 | 2,317 / 127 |
+| drive paths, office-server paths | 98, 25 | 445, 124 | 2,643, 544 | 2,597, 1,620 |
+| e-mail addresses | 94 | 68 | 0 | 405 |
+| link paths, project fields | 6, 24 | 45, 12 | 33, 14 | 24, 14 |
+| pictures not looked into | 465 | 414 | 443 | 1,412 |
+
+**Found on the way:** on team 3 and team 4 `Contents` was first named as not read. It has the same 65,249-byte pages as the other streams once it is longer
+than one page (171 kB and 199 kB; its gzip CRC is right only with the check bytes taken out). rvt-rs's list of paged streams does not hold it.
+Fixed in the tool; the check had said "not read" and not "clean".
+
 So L1 is not enough: most of the hits are inside `Partitions/<n>` (L2), and the save history is a stream the L1 list did not have.
 
 ## §SCRUB-2 WHY THE WRITE ENGINE REFUSES SHARED FILES (2026-12-22)
@@ -101,7 +118,7 @@ transmitted package and detaches workshared models"*. #29 says to extend to work
 |---|---|---|
 | the label alone makes it refuse | public sample, supported; the same file with `Not enabled` → `Central` in `BasicFileInfo` and nothing else → refused, `workshared-model` | PASS |
 | nothing else in a shared file fails its checks | 2 shared cloud files, refused `cloud-model`; a private copy with `BasicFileInfo` worded as a local file → all three operations supported (page parity, framing and record checksums of 135 and 547 partitions pass) | PASS (2 of 2 files) |
-| the third shared file | the largest; not run in this experiment | not measured |
+| the third shared file | the largest; not run in this experiment. From the leak check's log: 12 streams outside `Partitions/`, 877 partition streams, 1,671 saves, 2,461 distinct texts in the workset table | not measured |
 
 **What differs in a shared file** (counts, 2 not shared / 2 shared):
 

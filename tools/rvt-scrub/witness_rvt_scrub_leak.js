@@ -66,7 +66,7 @@ try {
   // L6: rvt-rs's writer puts clean content into its own 20 KB fixture; the site reader is a stub, so L6 tests the verdict rule, not the site
   const wide = s => Buffer.from(s, 'utf16le'), gz = Buffer.from(zlib.gzipSync(Buffer.from('nothing here'))), pre = Buffer.concat([Buffer.alloc(8), gz]);
   const xml = '<?xml version="1.0"?><TransmissionData isTransmitted="false" userData="" version="4"></TransmissionData>';
-  const clean = { BasicFileInfo: wide('\r\nWorksharing: Not enabled\r\nUsername: \r\nFormat: 2024\r\nLast Save Path: \r\nAuthor: Autodesk Revit\r\n'), TransmissionData: Buffer.concat([Buffer.from([xml.length, 0, 0, 0]), wide(xml)]), PartAtom: Buffer.from('<entry></entry>'), 'RevitPreview4.0': Buffer.from('no picture'), Contents: Buffer.from('empty') };
+  const clean = { BasicFileInfo: wide('\r\nWorksharing: Not enabled\r\nUsername: \r\nFormat: 2024\r\nLast Save Path: \r\nAuthor: Autodesk Revit\r\n'), TransmissionData: Buffer.concat([Buffer.from([xml.length, 0, 0, 0]), wide(xml)]), PartAtom: Buffer.from('<entry></entry>'), 'RevitPreview4.0': Buffer.from('no picture'), Contents: pre };
   for (const n of ['ContentDocuments', 'DocumentIncrementTable', 'ElemTable', 'History', 'Latest', 'PartitionTable']) clean['Global/' + n] = pre;
   clean['Formats/Latest'] = gz; clean['Partitions/67'] = pre;
   fs.writeFileSync(at('site.sh'), '#!/bin/sh\necho "latitude: 0"\n', { mode: 0o755 });

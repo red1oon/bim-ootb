@@ -290,6 +290,8 @@ def old_index(piece, box):
 
 
 def is_paged(name):
+    if name == "Contents":        # not in rvt-rs's list; measured: over one page it has the same check bytes (its gzip CRC is right only without them)
+        return True
     top, _, rest = name.partition("/")
     return (top == "Partitions" and rest and "/" not in rest) or name == "Formats/Latest" or (top == "Global" and rest in PAGED_GLOBAL)
 
