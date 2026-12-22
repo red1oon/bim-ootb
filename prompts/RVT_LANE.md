@@ -1418,3 +1418,59 @@ F2b is the browser leg of the two older witnesses: not run, INCONCLUSIVE. PM1's 
 - **W-RVT-FLIP-DOORS F4 and W-RVT-BLOCKS F4** compare our reader with an OLD pin and ask "building elements identical". Upstream now exports categories it did not, so that count differs by design. Reworded only if the first run reads that way, and then to: no ElementId the control wrote is missing (lost = 0), the bodies it drew from a saved mesh keep their triangles and size (unchanged), and what is added is counted there and judged against Revit by PM2. The RED controls (F3) stay as they are.
 - **Also re-run:** W-RVT-DOOR-HOLES (control = the plain build of `10a3c6ae`; the architecture reference is the twin, frame = identity), W-RVT-FLIP-DOORS, W-RVT-BLOCKS, the reader's unit suite with the patch and with the limit put back. The browser legs (F2b) are not run: no browser, no GPU; INCONCLUSIVE.
 - **Owner rule that applies (2026-12-21):** any FAIL stops the push; it is the intel for the next step.
+
+### RESULT 2026-12-23 (each witness log read; logs and private probes in `~/.cache/rvt_bridge/runs/pin_10a3c6ae/`) — W-RVT-PIN-MOVE **FAIL (PM6, the electrical file at the tab's limit; measured the same on the OLD reader: not from this move)**; the other three PASS (partial)
+```
+§W_RVT_PIN_MOVE verdict=FAIL PM6 files=10 changed_bodies=0 judged=PM0,PM2_sample_2024,PM3_sample_2024,PM2_sample_ifc5,PM3_sample_ifc5,PM2_school,PM3_school,PM2_plumb,PM2_RED,PM3_plumb,PM2_struct,PM3_struct,PM2_arch,PM3_arch,PM2_elec,PM3_elec,PM2_elv,PM3_elv,PM2_mech,PM3_mech,PM2_sign,PM3_sign,PM5,PM6
+   §W_RVT_PIN_MOVE_PM6 file=elec native_peak_mb=1382 limit_refusals default=1 at_1000000=27 ifc_equal_but_for_stamps=False file_bytes=175546368 viewers_gate_bytes=167362560 (over the gate: the Viewer hands it to the instrument today) → FAIL
+   §W_RVT_PIN_MOVE_PM6_RED limit_refusals_in_a_run_that_hit_the_limit=5 → RED AS EXPECTED ; PM6 PASS on 8 files (default=0 at_1000000=0, IFC equal), the architecture file SKIPPED (native peak 8,410 MB)
+   §W_RVT_PIN_MOVE_PM2_RED file=plumb the two sides swapped (the move undone): not_backed={'class:IFCFLOWTERMINAL>IFCSANITARYTERMINAL': 152, 'old:IFCVALVE': 79, 'old:IFCCOVERING': 110} → RED AS EXPECTED (the judge refuses the reverse)
+   §W_RVT_PIN_MOVE_PM3_FRAME plumb 40 bodies median 0.3 mm | struct 12 walls 0.0 mm | arch 40 walls 0.0 mm | elec 40 bodies 1.4 mm | elv 40 bodies 0.3 mm | mech 40 bodies 0.0 mm → frame holds ; sign 40 bodies median 1259.2 mm, 3 within 5 mm → NO FRAME
+   §W_RVT_PIN_MOVE_PM5 vendored_wasm=2db8cef73605 products tab=1174 native=1174 bodies_differing=0 whole_text_equal_but_for_stamps=True → PASS
+§W_RVT_DOOR_HOLES verdict=PASS (partial; school 46 changed holes without a Revit IFC; arch 1 changed holes without a Revit twin; arch 1 walls without a twin) files=6 changed_door_holes=88 in_walls=40 judged_against_revit=41 without_oracle=46
+   §W_RVT_DOOR_HOLES_DHb file=arch changed_holes=42 judged=41 no_revit_twin=1 nearer=41 not_nearer=0 worst_edge_mm old median=816.4 new median=0.00 max=5.31 within_1.1mm=38 within_10mm=41 → PASS
+   §W_RVT_DOOR_HOLES_DHc file=arch oracle=revit_ifc walls=33 with_one_hole_more_or_less=1 by_surface=30 by_volume=2 judged=32 nearer=28 no_twin=1 off_50mm_new=7 off_50mm_old=30 same=4 → PASS
+   §W_RVT_DOOR_HOLES_DHd with_patch ok=True suite="test result: ok. 346 passed; 0 failed" | limit_put_back failed=True → PASS
+§W_RVT_FLIP_DOORS verdict=PASS (partial; INCONCLUSIVE: F2b) judged=F1,F3,F4_arch,F2a      F1 doors_within_5cm=76/80 GFlipControl_refusals=0 ; F3 RED 7/80, 69
+   §W_RVT_FLIP_DOORS_F4_ARCH building_elements patched=2252 pinned=2249 element_ids_with_a_body patched=2104 pinned=2101 lost=0 added=3 red_one_id_removed_lost=1 openings patched=55 pinned=54 saved_graphics_bodies patched=1600 pinned=1514 → PASS
+§W_RVT_BLOCKS verdict=PASS (partial; INCONCLUSIVE: F2b) judged=F1a,F3_arch,F4_arch,F1b,F3_school,F4_school,F4_struct,F4_plumb,F4_sample0,F4_sample1,F5,F2a
+   F1a budget_refusals new=0 newly_drawn_within_5cm=13/13 ; F1b scaled_instance_refusals new=1 (kept: 1) newly_drawn_within_5cm=169/169 ; F3 RED base budget=5, scaled=171
+   F4 lost=0 on six files (added: arch 3, school 143, plumb 189, struct 0, samples 0 and 0), kept_same_body 1584/1584, 6939/6939, 402/402, 1481/1481, 138/138, 26/26
+```
+F2b is the browser leg of the two older witnesses: not run (no browser, no GPU), INCONCLUSIVE. The frame of the signage file is not confirmed by `PM3_FRAME`: 111 of its 121 elements are drawn as boxes, before and after (the board), so the sample measures the boxes; no body of it changed, so nothing waited on that frame.
+
+**What the move changed (PM2 / PM3), per file. No body changed in any of the ten files (`changed_bodies=0`); no element was lost.**
+| file | elements old → new | new under an ElementId (class) | Revit has them | class changed, same body | new with no ElementId |
+|---|---|---|---|---|---|
+| arch | 2,245 → 2,272 | 3 (proxies) | 3 of 3 | 146, Revit's class on all | 24 grids (Revit 24; axes ours 214, Revit 222) |
+| struct (reference = Revit's export of a Revit 2026 re-save; in frame, so judged) | 4,037 → 4,057 | 0 | | 0 | 20 grids (Revit 20; axes 285 = 285) |
+| plumb | 2,993 → 3,182 | 189 (110 coverings, 79 valves) | 189 of 189 | 152, Revit's class on all | 0 (Revit 20 grids) |
+| elec | 1,486 → 1,561 | 75 (50 cable carrier segments, 25 fittings) | 75 of 75 | 0 | 0 (Revit 18 grids) |
+| elv | 109 → 143 | 34 (proxies) | 34 of 34 | 0 | 0 (Revit 15 grids) |
+| mech | 2,339 → 2,533 | 194 (152 proxies, 42 duct segments) | 194 of 194 | 0 | 0 (Revit 0) |
+| sign | 121 → 145 | 0 | | 0 | 24 grids (Revit 24; axes 190, Revit 198) |
+| school (reference = an .nwc of an earlier save) | 9,919 → 10,074 | 143 (valves) | **no reference** | 399, **no reference** | 12 grids, **no reference** |
+| sample_2024 | 1,171 → 1,174 | 0 | | 0 | 3 grids, no reference |
+| sample_ifc5 | 29 → 29 | 0 | | 0 | 0 |
+
+The seven private models: **495 elements newly read, 495 in Revit's own export; 298 classes moved, 298 to Revit's class; 68 grids, the count Revit writes.** The class changes keep the same body text (0 with another body). Refusals that changed (PM4): ELV +18 (the new communication devices whose profile curve the reader does not draw: they are boxes), plumbing +1. Peak memory is within 6 MB on nine files (the architecture file 8,414 → 8,410 MB); the school rose 827 → 1,051 MB (the plain build of the new pin reads 1,049 MB: upstream's, not the patch's). The seconds of the old side are from other runs under other load: not a comparison.
+
+**The FAIL (PM6), measured as far as it goes:** the electrical file was never in this witness. At the tab's limit of 1,000,000 values per saved graph the reader refuses 27 saved meshes where the 64-bit default refuses 1: 26 light fixtures lose their shape (5 more become boxes). The OLD reader (pin `c696cd4d` + 0004) run once at the same limit gives the same numbers on the same 26 elements (`pm6_elec.log`): **the loss is not from this move. It dates from §RVT-PIN-C696CD4**, where our patch 0002 (which raised the limit for every build) was dropped for upstream's (64-bit only), and PM6 passed on the files it was given. The file is 175,546,368 bytes; the Viewer's own gate (`RVT_MAX_BYTES` 167,362,560, `viewer/rvt_open.js`) hands it to the instrument, which is 64-bit, so no tab reads it today. PM6 asks by the reader's peak memory (1,382 MB, under 4 GiB), which is wider than that gate, and by that question it is a FAIL. Not changed here: the owner's rule is that a FAIL is the intel for the next step. Two ways forward, neither taken: (a) carry the limit for the 32-bit build again as a patch of ours (0002's second half), measured on this file; (b) state the tab's bound as the Viewer's gate in PM6, and keep this file as the proof that the gate must not be raised without (a).
+
+**Found on the first run and fixed in the witness, each stated in its header (`w_pin_run1_first.out` kept):**
+1. `PM2_RED` chose the first file with any element judged. That was the school, where nothing was backed, so the reverse had nothing to refuse: my fault in the new line. It now runs on the first file where an element WAS backed (plumbing: 341 refused in reverse).
+2. **The school's 143 new valves read as FAIL ("the .nwc has none of them").** Measured (`school_valves.log`): every one of the 143 ids is above the .nwc's largest id, and the .nwc holds 0 of the 486 pipe segments and 0 of the 341 pipe fittings the OLD reader already writes. It is of an earlier save and cannot speak of that piping. Rule added: an id above the .nwc's largest is "no reference" (counted, PARTIAL); an id it could have held and does not have stays a FAIL. So the school's valves, its 399 class changes and its 12 grids are **not judged by anything**: counted, never PASS.
+
+**W-RVT-FLIP-DOORS F4 and W-RVT-BLOCKS F4, reworded after their first runs read as the spec expected** (`w_flip_run1_unmodified.out`, `w_blocks_run1_unmodified.out`: FAIL on the element count alone, 2,252 against 2,249 and the like, with every kept body kept; the samples' histograms differ by the new entities). Now: by ElementId, none the control wrote is missing (lost = 0), with a RED inside (one id taken out reads lost = 1); the kept-body half is unchanged; what is added is counted and judged by PM2. F1, F1a, F1b and the F3 RED controls are untouched and read as before (76 / 80 doors; 13 / 13; 169 / 169; RED 7 / 80, budget 5, scaled 171).
+
+**Patch 0004 at the new pin:** still needed and still right. Without it (the plain build of `10a3c6ae`) 42 door holes of the architecture file are cut as wide as the door's box; with it 41 of the 41 that have a twin are nearer Revit's own, worst edge median 816.4 mm → 0.00 mm (max 5.31 mm). Host walls: 28 nearer, 4 the same, 0 further; 28 is also the count of walls the board read worse on the plain build. 7 of the 32 host walls are still over 50 mm off Revit's body with the patch (30 without): the board's wall group, unchanged by this move since no body changed. The public sample has 132 door holes and none changes with the patch. Unit suite: 346 passed with the patch; with the limit put back its test fails.
+
+**Rooms (the coordinator's note on upstream #2407):** in this witness's files no `IfcSpace` body changed: the public sample's 116 spaces and the school's 67 rooms are the same text before and after. The rooms that moved off Revit's on Autodesk's own 2026 samples are not among these files; that stays an open item of the board.
+
+**Open after this move:**
+1. **PM6 FAIL**, above: the tab's 1,000,000 limit on a file of 175 MB (26 light fixtures). Stops the push until decided.
+2. The school has no Autodesk reference for what this move adds (143 valves, 399 classes, 12 grids). On the private plumbing file the same upstream change is backed 79 of 79 and 152 of 152.
+3. Grids: ours hold 8 fewer axes than Revit's on arch and on sign; plumb, elec and elv get no grid from the reader where Revit writes 20, 18 and 15.
+4. ELV: 18 of its 34 new elements are boxes (a profile curve the reader does not draw).
+5. The convert-once store is still keyed by the file's SHA-256 only: a file opened before keeps the OLD reader's IFC (no new elements, old classes) until the store is cleared. This move makes that visible to a user for the first time.
+6. Upstream `main` is one commit past this pin (#2436): the next move. F2b, the browser legs: not run.
