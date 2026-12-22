@@ -125,10 +125,10 @@
   //   (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.4. A row CHANGED in the transaction answers true: the outside reader sees its old values - callers that read a changed column outside are not ported.)
   Trx.prototype.committed = function (table, id) {
     table = table.toLowerCase();
-    var e = this._p(table)[String(id)]; if (e && e.isNew) return false;
     if (isNewId(id) || id == null) return false;
+    var e = this._p(table)[String(id)]; if (e && e.isNew) return false;
     if (typeof this.env.uncommitted === 'function' && this.env.uncommitted(table, id)) return false;
-    return !!this.q('SELECT 1 AS x FROM ' + table + ' WHERE ' + this.idCol(table) + '=?', [id])[0];
+    return e ? true : this.get(table, id) != null;   // changed or deleted here: its stored row is still what the outside reader sees
   };
   // find(table, where{col:val}, orderBy[], opts) — base rows (host reader) overlaid with this Trx's pending writes.
   //   opts.exclude {col:val}: rows whose col is NULL or <> val (SQL `col IS NULL OR col<>?`); opts.ids [key,...]: only those keys. Both are pushed into the base SELECT (HS3: a caller that filtered

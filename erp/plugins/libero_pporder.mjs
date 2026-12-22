@@ -671,8 +671,9 @@ export async function activate(ctx) {
   // the document-action FSM entry (ad_docfsm DOC_FAMILY) of AD_Table PP_Order 53027: prepare/complete are ported; void/close/reverse/re-activate are DEFERRED (MPPOrder.voidIt/closeIt/reActivateIt), so no Void arm is offered (vo: {}).
   if (ctx.docFsm) ctx.docFsm.register(53027, { name: 'PP_Order', reActivate: true, rc: true, ra: false, vo: { DR: 'VO', IP: 'VO', IN: 'VO', AP: 'VO', NA: 'VO' } });
   m.validators.forEach((v) => ctx.modelval.registerValidator(v[0], v[1], v[2], v[3]));
-  // Doc_PPOrder (Libero, via MFG_DocFactory :46-70): loadDocumentDetails returns STATUS_Posted as p_Error, so Doc.post returns before any fact (Doc.java:611-613) - registered so model_post's
+  // Doc_PPOrder (Libero, via MFG_DocFactory :46-70): loadDocumentDetails returns STATUS_Posted as p_Error, so Doc.post returns before any fact (Doc.java:611-613) and Posted is saved E (the same Java line as
+  //   Doc_DDOrder, whose E is measured on the pilot, SQLiteIDEMPIERE §G6-n.5; the pilot holds no completed PP_Order to measure) - registered so model_post's
   //   "Doc Class invalid" rule (DefaultDocumentFactory) finds a class for PP_Order while the bundle is active
-  if (ctx.docClass) ctx.docClass.register('pp_order', { createFacts(trx, doc, as, F) { F.err = 'Doc_PPOrder.loadDocumentDetails returns STATUS_Posted as p_Error and Doc.post returns it before any fact (Doc.java:611-613): nothing posted - named'; return false; }, basis: 'pp_order' });
+  if (ctx.docClass) ctx.docClass.register('pp_order', { createFacts(trx, doc, as, F) { F.loadError = 'P'; return false; }, basis: 'pp_order' });
 }
 export async function deactivate() {}

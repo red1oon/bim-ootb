@@ -1143,10 +1143,10 @@
     if (!repost && (doc.posted === 'Y')) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' AlreadyPosted'); return false; }
     var dtId = docTypeIdOf(trx, table, doc), dt = dtId ? T.dt(trx, dtId) : null, glcat = dt ? dt.gl_category_id : null;
     if (!glcat && dt == null && BASETYPE[table] == null) { var g0 = trx.q("SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? AND isdefault='Y'", [trx.env.client])[0]; glcat = g0 ? g0.g : null; }
-    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, out = [], exc = null, excAs = null;
+    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, loadError = null, out = [], exc = null, excAs = null;
     var sp = trx.setSavepoint();                                                              // DocManager.postDocument :390 - one savepoint around every schema
     schemas(trx).forEach(function (as) {
-      if (why || deferred) return;
+      if (why || deferred || loadError != null) return;
       if (repost) {                                                                            // Doc.deleteAcct :768-802
         var old = trx.find('fact_acct', { ad_table_id: tid, record_id: doc[key], c_acctschema_id: as.c_acctschema_id });
         if (old.length) {
@@ -1161,6 +1161,7 @@
       try { ok = fn(trx, doc, as, F); }
       catch (e) { if (!e || !e.jclass) throw e; exc = e; excAs = as; why = String(e); return; }   // Doc.post :680-686 - a Java exception from postLogic => status E, p_Error = e.toString() (a twin-side JS error is NOT one: it propagates)
       if (ok === 'DEFER') { deferred = true; return; }
+      if (F.loadError != null) { loadError = String(F.loadError); return; }                     // Doc.post :611-613 - loadDocumentDetails answered an error text
       if (!ok || F.err) { why = F.err || 'createFacts failed'; excAs = as; return; }
       F.lines.forEach(function (f) { if (!nz(f.ad_org_id)) f.ad_org_id = f._dl && nz(f._dl.ad_org_id) ? f._dl.ad_org_id : doc.ad_org_id; });   // FactLine.getAD_Org_ID default (line, else doc) - resolved BEFORE the segment check reads it
       if (!F.sourceBalanced()) {                                                                // Doc.postLogic :851-857
@@ -1180,6 +1181,11 @@
     });
     if (deferred) { trx.rollbackTo(sp); trx.update(table, doc, { posted: 'd' });   // Doc.post :612-618 defers before deleteAcct
       trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=d (deferred)'); return false; }
+    // Doc.post :611-613 `p_Error = loadDocumentDetails(); if (p_Error != null) return p_Error;` - BEFORE any fact and before the posting note (:706-750); the Doc starts with p_Status = STATUS_Error (:351), so
+    //   DocManager.postDocument :412-450 rolls the savepoint back and saves Posted = E. A Doc class says so with F.loadError = '<text>' (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.5: Libero's Doc_DDOrder /
+    //   Doc_PPOrder answer STATUS_Posted there; MEASURED on the pilot: 25 of 25 completed DD_Order read Posted E, no AD_Note).
+    if (loadError != null) { trx.rollbackTo(sp); trx.update(table, trx.get(table, doc[key]), { posted: 'E' });
+      trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=E error="' + loadError.slice(0, 160) + '" (loadDocumentDetails: no fact, no AD_Note)'); return false; }
     if (exc) return postError(trx, sp, table, doc[key], dt, excAs, 'E', exc);
     // Doc.postLogic :817-830 - createFacts returned null with p_Error set by the Doc class ("No Costs for X", "Original Shipment/Receipt not posted yet", ...) => status E, the
     //   same savepoint rollback + Posted + AD_Note as an exception (the note text carries p_Error alone, no class name). A twin-side "not ported - named" refusal is NOT a legacy
