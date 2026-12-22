@@ -25,6 +25,7 @@
 #       further: the missing void is in both alike, so the uncut body judges (void_missing_before_and_after counts it); (ii) Revit's net body
 #       came back uncut though one of its voids reaches into the wall: the kernel did not cut it, there is no reference body = UNJUDGED.
 #       PIN_REVIT_OTHER_SAVE="label=/revit.ifc": a Revit IFC known to be ANOTHER save of that file is measured and counted, never a verdict.
+#       The Revit side of an element is found by its ElementId whatever class Revit gave it (it names some classes otherwise).
 #       PM3_RED: the same mesh moved to map coordinates must give the same volume (the centred sum does, the origin sum does not), and a
 #       Revit body that has voids must be smaller net than uncut (the judge can see a void).
 #   PM4 measurement: saved-mesh refusal reasons that changed, seconds and peak memory per reader
@@ -167,7 +168,7 @@ def index(src):
     _IDX[src] = (mm, hdr, off, proj, voids); return _IDX[src]
 
 
-def extract(src, tag, cls, out, voids=False):
+def extract(src, tag, cls, out, voids=False, any_class=False):
     """One small IFC holding the product's reference closure + the project's.
     voids=True adds every IfcRelVoidsElement of the product with its opening: a geometry kernel then gives the NET body. Returns the count of
     voids + 1 (truthy), or False where the product is not in the file."""
@@ -183,6 +184,9 @@ def extract(src, tag, cls, out, voids=False):
             seen.add(i); L = line(i); st.extend(int(m) for m in ref.findall(L[L.find(b'=') + 1:]))
         return seen
     m = re.search(rb"\n#(\d+)=" + cls.encode() + rb"(?:STANDARDCASE)?\([^\n]*'" + tag.encode() + rb"'(?:\);|,)", mm)
+    if not m and any_class:                         # Revit names some classes otherwise (a sanitary fitting is its IfcFlowTerminal): the element is its ElementId
+        for x in re.finditer(rb"\n#(\d+)=(IFC[A-Z0-9]+)\('[0-9A-Za-z_$]{22}',#\d+,[^\n]*'" + tag.encode() + rb"'(?:\);|,)", mm):
+            if not x.group(2).startswith(b'IFCREL') and not x.group(2).endswith((b'TYPE', b'STYLE')) and x.group(2) != b'IFCOPENINGELEMENT': m = x; break
     if m and cls == 'IFCOPENINGELEMENT':            # several openings carry one door's id (Revit writes one more, 10 ft deep, in each wall beside its own): the one the door FILLS
         d = re.search(rb"\n#(\d+)=IFC(?:DOOR|WINDOW)\([^\n]*'" + tag.encode() + rb"'(?:\);|,)", mm)
         m = d and re.search(rb"\n#\d+=IFCRELFILLSELEMENT\([^\n]*,#(\d+),#" + d.group(1) + rb"\);", mm)
@@ -263,8 +267,8 @@ def judge_net(lab, k, srcs, d, back):
     c, tag = k.split(':'); h = hashlib.md5(k.encode()).hexdigest()[:8]; M = {}; U = {}; nv = {}
     for side, src in srcs.items():
         pn, pu = os.path.join(d, '%s_%s_%s_net.ifc' % (lab, side, h)), os.path.join(d, '%s_%s_%s.ifc' % (lab, side, h))
-        n = extract(src, tag, c, pn, voids=True)
-        if not n or not extract(src, tag, c, pu): raise RuntimeError('element not found in ' + side)
+        n = extract(src, tag, c, pn, voids=True, any_class=side == 'revit')
+        if not n or not extract(src, tag, c, pu, any_class=side == 'revit'): raise RuntimeError('element not found in ' + side)
         bk = back if side == 'revit' else None; nv[side] = n - 1; M[side] = mesh(pn, tag, bk); U[side] = mesh(pu, tag, bk)
     vol = {x: volume(M[x]) for x in M}; R = vol['revit']
     ev = lambda x: abs(vol[x] / R - 1) if R > 1e-9 else abs(vol[x])
