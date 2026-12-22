@@ -1,0 +1,54 @@
+# ⚠ DO NOT REMOVE — patch 2 of 2 (0004, 0005) of our build on top of the pinned rvt-rs (c696cd4d0b31 = v0.29.0 + 37 commits, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S: upstream keeps its Hermite reader off (three railings it checked were not Revit's bodies). Every body this draws is judged.
+# WHAT:  src/research/: (1) native_saved_mesh.rs: the Hermite surface reader is ON unless RVT_NO_HERMITE_RECOVERY is set (upstream: on only with
+#        RVT_2085_HERMITE_RECOVERY); (2) native_parametric_mesh.rs: a trimmed face's area check agrees to 1e-6 of the enclosed area, not 1e-9
+#        (at 1e-9 it reports loops as crossing that differ by rounding); (3) native_saved_mesh.rs: the "Hermite surface outside the coordinated
+#        repair scope" stop is kept only with RVT_HERMITE_SCOPE_GUARD set, or where the element's mesh passes HERMITE_UNREPAIRED_TRIANGLES_MAX
+#        (1,000,000: one constant of ours. Measured on the architecture file: the largest shape that is right has 31,956 triangles, Revit's own
+#        mesh of the one runaway shape has 276,000, ours of it about 64,600,000).
+# WHY:   an element whose saved shape has a Hermite surface stays a bounding-box block.
+# MEASURED: see prompts/RVT_LANE.md §RVT-HERMITE-SHAPES RESULT (counts only).
+# UPSTREAM: DROP THIS PATCH when upstream draws these by default.
+# Witness: bim-ootb viewer/tests/witness_rvt_pin_move.py (W-RVT-PIN-MOVE, OLD = without this patch). Applied by tools/rvt-readers/patch_rvt_rs.sh after 0004.
+diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
+index 11dc8453..a1c23957 100644
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -2282,7 +2282,7 @@ fn trimmed_cells_on(
+         }
+     }
+     ensure!(
+-        !triangles.is_empty() && (covered - enclosed).abs() <= 1e-9 * enclosed.abs().max(1e-9),
++        !triangles.is_empty() && (covered - enclosed).abs() <= 1e-6 * enclosed.abs().max(1e-9),
+         "the trim loops cross each other or themselves"
+     );
+     Ok((points, triangles, tags))
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 0f045e31..2b419cf8 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -981,7 +981,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
+ pub(crate) fn hermite_recovery_enabled() -> bool {
+     static ON: OnceLock<bool> = OnceLock::new();
+     recovery::switch_enabled(|| {
+-        *ON.get_or_init(|| std::env::var_os("RVT_2085_HERMITE_RECOVERY").is_some())
++        *ON.get_or_init(|| std::env::var_os("RVT_NO_HERMITE_RECOVERY").is_none())
+     })
+ }
+ 
+@@ -4482,7 +4482,14 @@ pub(crate) fn graphics_impl<'a>(
+             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
+         }
+     }
+-    if hermite_perimeters.values().any(|repaired| !repaired) {
++    // bim-ootb patch 0005: the scope stop is kept where the shape it would let through is a
++    // runaway (one unrepaired Hermite shape meshed to tens of millions of triangles), or on demand.
++    const HERMITE_UNREPAIRED_TRIANGLES_MAX: usize = 1_000_000;
++    let triangles: usize = out.primitives.iter().map(|p| p.triangles.len()).sum();
++    if hermite_perimeters.values().any(|repaired| !repaired)
++        && (triangles > HERMITE_UNREPAIRED_TRIANGLES_MAX
++            || std::env::var_os("RVT_HERMITE_SCOPE_GUARD").is_some())
++    {
+         out.diagnostics
+             .push("Hermite surface outside the coordinated repair scope".into());
+     }
