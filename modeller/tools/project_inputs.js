@@ -11,6 +11,7 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), { Buffer } = require('buffer');
 const M = path.join(__dirname, '..');
 const initSqlJs = require(require.resolve('sql.js', { paths: [process.cwd(), path.join(process.env.HOME || '', 'bim-compiler', 'node_modules'), M] }));
+const DictSave = require('../../common/dict_save.js');
 const log = s => console.log(s);
 const args = process.argv.slice(2), files = [], pass = [];
 let dbPath = null, regArg = null, metaArg = null, walkRules = null;
@@ -76,8 +77,8 @@ function decide(meta, file) {
   // the verdicts, in the tool's own table (a sheet's row is replaced by its newest verdict)
   const db = open();
   db.run('CREATE TABLE IF NOT EXISTS drawn_sheet_status(sheet_number TEXT, revision TEXT, status TEXT, basis TEXT, provenance TEXT, PRIMARY KEY (sheet_number, revision))');
-  verdicts.forEach(v => { if (v.d.read) db.run('DELETE FROM drawn_sheet_status WHERE sheet_number=?', [v.meta.number]);
-    db.run('INSERT OR REPLACE INTO drawn_sheet_status VALUES(?,?,?,?,?)', [v.meta.number, v.meta.revision, v.d.status, v.d.basis, v.d.status === 'issued' ? 'drawn:' + v.meta.number + '/' + v.meta.revision : v.d.status === 'review' ? 'drawn-review:' + v.meta.number + '/' + v.meta.revision : v.d.status === 'not-stated' ? 'drawn-unstated:' + v.meta.number + '/' + v.meta.revision : null]); });
+  verdicts.forEach(v => { if (v.d.read) DictSave.remove(db, 'drawn_sheet_status', { sheet_number: v.meta.number });
+    DictSave.replace(db, 'drawn_sheet_status', { sheet_number: v.meta.number, revision: v.meta.revision, status: v.d.status, basis: v.d.basis, provenance: v.d.status === 'issued' ? 'drawn:' + v.meta.number + '/' + v.meta.revision : v.d.status === 'review' ? 'drawn-review:' + v.meta.number + '/' + v.meta.revision : v.d.status === 'not-stated' ? 'drawn-unstated:' + v.meta.number + '/' + v.meta.revision : null }); });
   // §12c slice 1: the gaps this run can see before a walk. Its own table, rewritten whole (a report of now).
   { const rowsOf = (d, sql) => { const r = d.exec(sql); return r.length ? r[0].values : []; }, gaps = [];
     verdicts.filter(v => v.d.status !== 'issued').forEach(v => gaps.push(['sheet', null, null, null, 'no issued sheet', v.meta.number + '/' + (v.meta.revision || '(none)') + ' ' + v.d.status + ': ' + v.d.basis]));

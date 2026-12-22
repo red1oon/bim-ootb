@@ -6,6 +6,7 @@
 // ONE signed op-log now backs BOTH ERP records and BIM geometry — the same git-for-data substrate.
 (function () {
   'use strict';
+  const DictSave = window.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   const TAG = '§OPLOG';
   const _base = (typeof document !== 'undefined' && document.currentScript) ? document.currentScript.src : location.href;
   const GEOM = "op_type LIKE 'GEOM%'";
@@ -474,7 +475,7 @@
       const plain = (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v); let bytes = 0, n = 0;
       const C0 = this._rowsFresh(this.db) ? this._rows : null;   // §COMMIT-TAIL: geom_assets is not kernel_ops — the kept read stays current
       this.db.run('BEGIN');
-      try { entries.forEach(e => { if (!e || !e.hash) return; const d = JSON.stringify(e, plain); this.db.run('INSERT OR IGNORE INTO geom_assets (hash, data) VALUES (?, ?)', [e.hash, d]); bytes += d.length; n++; }); this.db.run('COMMIT'); }
+      try { entries.forEach(e => { if (!e || !e.hash) return; const d = JSON.stringify(e, plain); DictSave.insertIgnore(this.db, 'geom_assets', { hash: e.hash, data: d }); bytes += d.length; n++; }); this.db.run('COMMIT'); }
       catch (err) { this.db.run('ROLLBACK'); throw err; }
       if (C0 && this._rows === C0) C0.tc = this._tc(this.db);
       console.log(TAG + ' §GEOM-ASSETS stored meshes=' + n + ' bytes=' + bytes);
@@ -829,7 +830,7 @@
       const r = this.db.exec("SELECT id FROM kernel_ops WHERE " + GEOM + " ORDER BY id LIMIT 1");
       if (!r.length) return { ok: true };
       const id = r[0].values[0][0];
-      this.db.run("UPDATE kernel_ops SET parameters = ? WHERE id = ?", [JSON.stringify({ tampered: true }), id]);
+      DictSave.update(this.db, 'kernel_ops', { parameters: JSON.stringify({ tampered: true }) }, { id: id });
       return window.KernelOps.verifyChain(this.db);
     }
   };

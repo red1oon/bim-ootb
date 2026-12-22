@@ -69,7 +69,7 @@
     var off = 0, bdb = null;
     try { if (window.__dwBuf && window.SQL) { bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
       var r = bdb.exec("SELECT key, value FROM project_metadata WHERE key IN ('georef_offset_x','georef_offset_y','georef_offset_z','unit_scale')");
-      (r.length ? r[0].values : []).forEach(function (v) { sdb.run('INSERT OR REPLACE INTO project_metadata(key, value) VALUES (?, ?)', [v[0], v[1]]); off++; }); } } catch (e) { console.warn(TAG + ' offset carry failed ' + e); } finally { try { if (bdb) bdb.close(); } catch (e2) { } }
+      (r.length ? r[0].values : []).forEach(function (v) { DictSave.replace(sdb, 'project_metadata', { key: v[0], value: v[1] }); off++; }); } } catch (e) { console.warn(TAG + ' offset carry failed ' + e); } finally { try { if (bdb) bdb.close(); } catch (e2) { } }
     console.log(TAG + ' §DRAWN-TABLES lines=' + lines.length + ' markers=' + marks.length + ' byBasis=' + JSON.stringify(byBasis) + ' offsetRows=' + off);
     return { lines: lines.length, markers: marks.length, offsetRows: off };
   }
@@ -79,7 +79,7 @@
     var rows = window.Bonsai.oplog._geomOps().filter(function (o) { return o.parameters && o.parameters.anchorOnly && o.parameters._room; });
     if (!rows.length) return 0;
     sdb.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)');
-    var st = sdb.prepare('INSERT OR REPLACE INTO ifc_spaces VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    var st = DictSave.prepare(sdb, 'replace', 'ifc_spaces', ['guid', 'name', 'long_name', 'storey', 'object_type', 'predefined_type', 'center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z']);
     rows.forEach(function (o, i) { var P = o.parameters, b = P.bbox, c = P.placement, h = b[5] - b[4]; st.run(['dxf-room-' + o.id, String(i + 1), P._room.name, P.storey || null, null, null, c.x, c.y, c.z + h / 2, b[1] - b[0], b[3] - b[2], h]); });
     st.free();
     console.log(TAG + ' §ROOM-TABLE rooms=' + rows.length);
@@ -91,7 +91,7 @@
     var rows = window.Bonsai.oplog._geomOps().filter(function (o) { return o.parameters && o.parameters.anchorOnly && o.parameters._evidence; });
     if (!rows.length) return 0;
     sdb.run('CREATE TABLE IF NOT EXISTS room_evidence (id INTEGER PRIMARY KEY, storey TEXT, kind TEXT, text TEXT, area_m2 REAL, x0 REAL, y0 REAL, x1 REAL, y1 REAL, pts TEXT, inferred INTEGER, sheet TEXT)');
-    var st = sdb.prepare('INSERT INTO room_evidence (storey,kind,text,area_m2,x0,y0,x1,y1,pts,inferred,sheet) VALUES (?,?,?,?,?,?,?,?,?,?,?)'), by = {};
+    var st = DictSave.prepare(sdb, 'insert', 'room_evidence', ['storey', 'kind', 'text', 'area_m2', 'x0', 'y0', 'x1', 'y1', 'pts', 'inferred', 'sheet']), by = {};
     rows.forEach(function (o) { var P = o.parameters, E = P._evidence, a = E.pts[0], b = E.pts[1] || E.pts[0]; by[E.kind] = (by[E.kind] || 0) + 1;
       st.run([P.storey || null, E.kind, E.text || null, E.area_m2 == null ? null : E.area_m2, a[0], a[1], b[0], b[1], JSON.stringify(E.pts), E.inferred ? 1 : 0, E.sheet || null]); });
     st.free();

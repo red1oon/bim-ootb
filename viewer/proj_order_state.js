@@ -10,6 +10,7 @@
 // Pure + DOM-free apart from the OPFS helpers; node-testable. `env` = {ProjFold, VoFold, ProjControl, BigDecimal, RATES, SEQUENCE_RULES, LABOR_RATES}.
 (function (global) {
   'use strict';
+  var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   var STORE_DIR = 'bim_analysis', STORE_FILE = 'bim_project_orders.db';   // the SAME file find_erp_push.js / diff.js persist and the ERP overlays
 
   function _one(db, sql, p) { var r = db.exec(sql, p || []); return (r.length && r[0].values.length) ? r[0].values[0] : null; }
@@ -231,11 +232,11 @@
     var pid = state.projectId;
     var before = { projects: countProjects(db, building) };
     var po = state.po;
-    db.run("DELETE FROM C_ProjectLine WHERE c_project_id=?", [pid]);
+    DictSave.remove(db, 'C_ProjectLine', { c_project_id: pid });
     db.run("DELETE FROM C_ProjectTask WHERE C_ProjectPhase_ID IN (SELECT C_ProjectPhase_ID FROM C_ProjectPhase WHERE C_Project_ID=?)", [pid]);
-    db.run("DELETE FROM C_ProjectPhase WHERE C_Project_ID=?", [pid]);
-    if (po) { db.run("DELETE FROM C_OrderLine WHERE C_Order_ID=?", [po.orderId]); db.run("DELETE FROM C_Order WHERE C_Order_ID=?", [po.orderId]); }
-    db.run("DELETE FROM C_Project WHERE C_Project_ID=?", [pid]);
+    DictSave.remove(db, 'C_ProjectPhase', { C_Project_ID: pid });
+    if (po) { DictSave.remove(db, 'C_OrderLine', { C_Order_ID: po.orderId }); DictSave.remove(db, 'C_Order', { C_Order_ID: po.orderId }); }
+    DictSave.remove(db, 'C_Project', { C_Project_ID: pid });
     var r = generate(db, building, rows, env, now, cur);
     var after = { projects: countProjects(db, building) };
     console.log('§S9-DELETE-REISSUE ok building=' + building + ' oldProject=' + pid + ' newProject=' + r.projectId + ' projectRows ' + before.projects + '->' + after.projects);
