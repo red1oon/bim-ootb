@@ -36,3 +36,99 @@ Fixed for every step:
 **Issue:** "what is not right falls into a few causes". Every element that is not `real` + `within` + not hidden + same class (and not `none/none`) lands in exactly ONE group, keyed by cell, class, our body source
 and the reader's refusal text. `§BOARD_GROUP` one line each, ranked by size; `§BOARD_GROUPS_ADD_UP`. Names are a second ranked list (`§BOARD_NAMEGROUP`): a wrong name is not a wrong shape. Owned = another lane has
 it (walls, slabs, door holes; curved shapes; the eight with no saved shape, listed). No element in a group = INCONCLUSIVE.
+
+# RESULTS 2026-12-22 (reader pin `ac16c88a` + patches 0002, 0003)
+
+## STEP 1 — RESULT: the board (`board.log`) — `§BOARD verdict=PASS parity=FAIL`
+**1,830 of the 2,177 elements that have a body on a side are drawn with a real body within 50 mm of Revit's** (2,224 elements are in both files; 47 are containers without a body in either).
+
+| | Revit's IFC | ours |
+|---|---|---|
+| products in the file | 2,779 | 2,489 |
+| of these not elements (ports, openings, grids, annotations, site, building, storeys) | 386 | 240 |
+| element products | 2,393 | 2,249 |
+| elements (one per ElementId) | **2,250** | **2,244** |
+| only on this side | 26 | 20 |
+| in both | **2,224** | **2,224** |
+
+The adds-up line: 1,830 + 79 + 61 (real: within, hidden, off) + 6 + 0 + 97 (box) + 7 (only Revit) + 97 (only we) + 47 (neither) = 2,224. `§BOARD_ADDS_UP` PASS x3.
+The older figure "about 1,879 match" is not used here: joined by ElementId over all classes, spaces included, it is 2,224.
+
+| class (Revit) | Revit | ours | both | real body, within | real, hidden | real, off | box, within | box, hidden | box, off | only Revit has a body | only we draw a body | no body in either | class differs | name differs | type name differs / none in Revit / none in ours |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| IfcPlate | 495 | 494 | 494 | 493 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcFlowTerminal | 420 | 420 | 420 | 371 | 0 | 0 | 0 | 0 | 49 | 0 | 0 | 0 | 8 | 0 | 0 / 0 / 0 |
+| IfcMember | 319 | 316 | 315 | 311 | 2 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 31 | 0 / 0 / 25 |
+| IfcWallStandardCase | 298 | 298 | 298 | 218 | 40 | 38 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcRoof | 167 | 165 | 163 | 62 | 1 | 2 | 0 | 0 | 1 | 0 | 97 | 0 | 0 | 97 | 0 / 57 / 97 |
+| IfcFurnishingElement | 117 | 117 | 117 | 84 | 5 | 0 | 0 | 0 | 28 | 0 | 0 | 0 | 12 | 0 | 0 / 0 / 0 |
+| IfcSpace | 92 | 97 | 92 | 84 | 1 | 1 | 0 | 0 | 0 | 5 | 0 | 1 | 0 | 0 | 0 / 0 / 0 |
+| IfcDoor | 81 | 81 | 81 | 77 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 1 | 0 | 0 / 0 / 0 |
+| IfcBuildingElementProxy | 63 | 60 | 52 | 31 | 0 | 2 | 6 | 0 | 13 | 0 | 0 | 0 | 1 | 1 | 0 / 0 / 1 |
+| IfcSlab | 42 | 42 | 42 | 37 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcCurtainWall | 37 | 37 | 37 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 37 | 0 | 23 | 23 / 0 / 0 |
+| IfcWall | 33 | 36 | 33 | 2 | 18 | 13 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcCovering | 32 | 26 | 26 | 20 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcStairFlight | 25 | 25 | 25 | 20 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 / 0 / 1 |
+| IfcRailing | 14 | 14 | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcStair | 9 | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 0 | 0 / 0 / 0 |
+| IfcDistributionControlElement | 2 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcWindow | 2 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcFlowSegment | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcColumn | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| IfcAlarm | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| TOTAL | 2250 | 2244 | 2224 | 1830 | 79 | 61 | 6 | 0 | 97 | 7 | 97 | 47 | 22 | 153 | 23 / 57 / 124 |
+
+Class = the class in Revit's file (ours for the 20 only we have). A roof and the slabs that carry its body share one id in Revit's file and are one element here.
+
+| control | measured | verdict |
+|---|---|---|
+| a body against itself | A = B = 0 | PASS |
+| the same body shifted 100 mm | A = 100.0 mm, `within` -> `off` | PASS |
+| a wall whose door hole is filled | A = 0 mm, C = 442 mm, `hidden` | PASS |
+| fast distance against the kept judge's, 33 real pairs | 0.000000 mm apart | PASS |
+| walls and slabs, figure C against the walls-and-slabs lane's own run | 78 / 78, 30 / 30, 5 / 5 off; 431 of 431 elements, 0.0000 mm apart | PASS |
+
+| figure (2,073 elements with a body on both sides) | median | p90 | over 5 mm | 10 mm | 20 mm | **50 mm** | 1 m |
+|---|---|---|---|---|---|---|---|
+| **A: Revit's corners to our triangles** | 0.89 mm | 2.0 | 174 | 169 | 162 | **158** | 22 |
+| B: our corners to Revit's triangles | 0.92 mm | 5.9 | 212 | 182 | 169 | 162 | 20 |
+| C: 400 surface points each way (the older judge) | 0.91 mm | 76 | 327 | 292 | 245 | 236 | 40 |
+
+Moving the tolerance from 50 to 5 mm adds 16 elements by A: the result does not hang on the 50 mm. **Figure A alone would have called 79 elements good that are not** (58 walls whose holes or
+cuts differ, 5 slabs, 16 others): the corners of a missing hole lie on the uncut face. That is why `hidden` is its own column.
+
+## STEP 2 — RESULT: the groups (`groups.log`) — 410 of 2,270 elements are not right, each in one group (`§BOARD_GROUPS_ADD_UP` PASS, 0 in OTHER)
+| # | elements | group | what is wrong | owned |
+|---|---|---|---|---|
+| 1 | 111 | walls | door holes, ends and cuts (`RVT_EXTRUDED_PARITY.md`); 2 of them have no body left | walls-and-slabs lane |
+| 2 | **97** | roofs we draw a body for, where Revit gives only parts | glazed roofs: Revit writes a container and its mullions and panels; we write a solid as well | **no** |
+| 3 | 63 | refused saved shape, a Hermite surface in it | drawn as a box | coordinator |
+| 4 | **42** | refused saved shape, no Hermite surface | drawn as a box (40) or from the sketch (2): spline edges 23, an open outline 11, others 8 | **no** |
+| 5 | **17** | right shape, another class | 16 are written as `IfcBuildingElementProxy` where Revit writes an appliance, furniture or a door; 1 the other way (5 more elements with this fault sit in group 8) | **no** |
+| 6 | 11 | not in ours: placed families (10), a set of lines (1) | two device families are missing; the lines have no body in Revit either | no |
+| 7 | 10 | not in ours: 4 glazed roofs, 6 ceilings without thickness | no solid of their own in Revit's file | no |
+| 8 | 10 | drawn from the saved shape, another size than Revit's | 100 mm to 939 mm at one end or side | no |
+| 9 | 8 | no saved shape in the .rvt | drawn as a box; Revit's IFC does not have these 8 at all | nobody yet |
+| 10 | 7 | spaces | 5 areas without an outline, 2 rooms with another outline | no |
+| 11 | 7 | not in Revit's IFC, not spaces | 3 walls, 2 proxies, 1 roof, 1 alarm | no |
+| 12 | 6 | ceilings | 3 are vertical bodies drawn as their box, 3 lack a small cut or hole | no |
+| 13 | 5 | slabs | `RVT_EXTRUDED_PARITY.md` | walls-and-slabs lane |
+| 14 | 5 | not in Revit's IFC: spaces | 4 rooms, 1 area | no |
+| 15 | 5 | not in ours: curtain wall parts | see step 3 | no |
+| 16 | 5 | stair flights | 50 mm: Revit's flight has a lip 50 mm lower at its foot | no |
+| 17 | 1 | one sloped roof | 173 mm | no |
+
+Owned by others: 179. Nobody yet: 8. Un-owned: 223.
+Names, a second list (`§BOARD_NAMES`, 2,224 in both): the name is the same on 2,071, differs on 153: 97 = group 2 (we write a number, no family or type), 31 stair stringers (25 without a type name, 6 with
+another running number), 23 curtain walls (the type name is read as other characters), 1 stair flight, 1 furniture.
+
+## STEP 3 — SPEC: group 2, the 97 glazed roofs (written before the fix)
+**Issue it proves or disproves:** "the reader ties curtain mullions and panels only to WALLS, so a glazed roof is never seen as a whole made of parts: it keeps a solid Revit does not write, its parts
+stand alone and it gets no family name".
+- `§ROOF_PARTS` (kept output, no reader run): the parts Revit gives these 97 roofs; how many we have; how many stand without a whole in ours. Claim: all of them. One part under a whole = FAIL.
+- `§ROOF_BODY`: is our solid the parts drawn twice, or something Revit's file holds nowhere? Every corner of ours against the parts, Revit's and ours.
+- Fix 1 (debug copy): a part without a wall whose reference list names exactly one roof is that roof's part; a roof a MULLION names is held as a whole (no solid of its own while it has parts) and is of the
+  family Revit supplies for it. A panel alone does not make a roof a whole (the rule the reader has for walls).
+- `§BOARD_COMPARE` (one capped reader run): before / after cells, every element whose cell, class, name, type, parent or body changed, by class. PASS = the group's 97 leave it, 0 elements worse, no body
+  outside the group changed. Nothing changed = INCONCLUSIVE.
