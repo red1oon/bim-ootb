@@ -184,7 +184,7 @@
     // §WIND_FLIP (PHOTOREAL_STILL_RENDER.md "§WIND_FLIP — SPEC"): geometries with flipped-winding edges -> their buckets drawn DoubleSide
     var ws = A._windStat; out.windFlip = ws ? { geos: ws.geos, flagged: ws.flagged, buckets: A._windBuckets || 0 } : null;
     console.log('§WIND_FLIP ' + (ws ? 'on geos=' + ws.geos + ' flagged=' + ws.flagged + ' conflictEdges=' + ws.edges + ' ms=' + Math.round(ws.ms) + ' bucketsDoubled=' + (A._windBuckets || 0) + (ws.geos ? '' : ' VACUOUS (no geometry decoded)') : 'off (&windflip=0 / APP._windFlip=false)'));
-    out.fault = fault; A._stillFaultLast = out; A._stillUnlitPts = unlitPts;   // §STILL_POSE_PNG copies it into the saved still
+    out.fault = fault; A._stillFaultLast = out;   // §STILL_POSE_PNG copies it into the saved still
     return out;
   }
   global.StillFault = { report: report, hook: hook, guard: function () { return guard; } };

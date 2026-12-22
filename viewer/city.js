@@ -553,7 +553,7 @@ function setupCity(A) {
       Object.keys(A.buildingCentres).length.toLocaleString();
     // §S285: 'Elements' now shows CUMULATIVE RENDERED (starts 0, grows as buildings finish) — not
     // the 1.3M city total (that's the whole index, scary + meaningless mid-stream).
-    A._cityDoneElements = 0; A._cityCounted = new Set();
+    A._cityCounted = new Set();
     A._cityFacadeTotal = (A.discCounts['ARC'] || 0);   // overall target = ARC facade (matches the gate), not the 1.3M city total
     document.getElementById('s-elements').textContent = '0 / ' + A._cityFacadeTotal.toLocaleString();
 
@@ -580,7 +580,6 @@ function setupCity(A) {
       A._cityAutoLoad = true;                       // wave-front stop gate in _cityStreamNext
       A._cityDiscGate = ['ARC'];                   // §S285: facade = ARC ONLY (145k < 250k knee → whole city builds). STR+MEP load on enter-focus.
       A._citySneak = A._citySneak || {};           // building -> {archetype, rows} (the rest, to sneak)
-      A._citySneakEnabled = false;
       A._citySmallThreshold = 5000;                 // buildings below this element count are never evicted (cheap context)
       A._cityMemBudgetMB = 2048;                    // BYTE budget = high safety net; A._cityElemBudget (250k) is the real control                 // §S285: wave stays ARC-only — MEP sneak OFF (was flooding budget → 42s BVH + marquee deadlock). Re-enable for focus-mode later.
       if (!A._cityFollowHooked && A.controls && A.controls.addEventListener) {
@@ -829,7 +828,7 @@ function setupCity(A) {
     A._cityResidentOrder = [];
     A._citySneak = {};
     A._cityMiss = {};
-    A._cityDoneElements = 0; A._cityCounted = new Set();
+    A._cityCounted = new Set();
     var _se2 = document.getElementById('s-elements'); if (_se2) _se2.textContent = '0 / ' + (A._cityFacadeTotal || 0).toLocaleString();
     A._cityRestoreBboxes();  // bring back the bboxes of buildings that were streamed
     var el;
@@ -944,7 +943,6 @@ function setupCity(A) {
       if (hitList[hj].distance < _nd) { _nd = hitList[hj].distance; _nn = _hb; }
       _cnt[_hb] = (_cnt[_hb] || 0) + 1; if (_cnt[_hb] > _domH) { _domH = _cnt[_hb]; _domN = _hb; }
     }
-    A._cityBlastNearest = _nn; A._cityBlastNearestDist = _nd;
     A._cityBlastDominant = _domN; A._cityBlastDominantFrac = rays ? _domH / rays : 0;   // §S285: view-coverage → enter-focus when >=70%
     var ordered = A._cityOrderBlastHits(hitList);
     var _ms = _t0 ? (((typeof performance!=='undefined'&&performance.now)?performance.now():0)-_t0).toFixed(1) : '?';

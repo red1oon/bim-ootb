@@ -43,11 +43,13 @@ const EXTRA = [
   ['advise', 'what CI would say about one file, before the push: advise <file>: undeclared-writer (a table written by a file not on its line in <app>/questions.json: CI fails it; --fix adds the file to that line), unknown-table / unknown-column (SQLite on the reference databases), run-time-sql (a table name built from literals: write it in the SQL), new-field (the first write anywhere of a field: declare its owner), untied (a use of the shared object the index cannot tie). Rows Line | Col | Rule | Severity | Message | Fix; --rules all (or a,b) turns on the rules that are off by default; --json', 'code-facts advise viewer/grid_drag.js'],
   ['drill', 'something to practise on: ONE function of the Code Dictionary (2 to 8 touch rows, one a write) and five questions about it; the same --seed N gives the same function, no seed = today\'s (one a day); --app viewer|modeller|erp; then drill --answer prints the rows of @touches, @outline (counted) and @callers. Reads only', 'code-facts drill'],
   ['pattern', 'how this app already reads or writes a table, to copy: pattern <table> --mode R|W [--file <file> | --app <app>]: the statements of the app on that table grouped by their shape (literals and parameters as ?), most used first, with the handle your file uses most and the example each shape was copied from; --insert <rank> prints the text to insert (a comment naming the example, then the statement); a table the app never reads / writes: "no example in this app", nothing invented (--json)', 'code-facts pattern tasks --mode W --file viewer/schedule_author.js'],
+  ['broken', 'what did my change break, as an editor lists compile errors: the field index of the base commit against the working tree; each read of a shared-object field that had a writer and has none now, as file:line (and each read of a new name nothing sets). About 15 s; the base index is built once per commit. Exit 1 when app code reads such a field', 'code-facts broken --base origin/main'],
+  ['unread', 'the fields of the shared object that are set and read by no app code: the cleaning work list, with the tests that still read each (unread <path> for one file or folder; --limit N). --reasons: each field with the one reason it stays, or CUT (safe by rule: a plain value, set in whole statements, named nowhere else; fenced files are listed, never cut; --also <repo>[@ref] searches another repo for the name too, --skip <regex> leaves files out). --cut --write removes the CUT ones', 'code-facts unread --reasons viewer/walk.js'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -155,6 +157,26 @@ if (require.main === module) (async () => {
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
   }
   if (verb === 'q') { const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1])); process.exitCode = /^@/.test(a[0] || '') ? await savedQuery(a[0].slice(1), a.slice(1)) : await askQuery(a[0]); return; }
+  if (verb === 'broken' || verb === 'unread') {   // JASAD O1: devtools/code-facts/fields.js (ONE lib over the field index's own sites file)
+    const F = require(path.join(__dirname, 'fields.js')), bi = argv.indexOf('--base'), li = argv.indexOf('--limit'), lim = li >= 0 ? Number(argv[li + 1]) : 50;
+    if (verb === 'broken') {
+      const r = F.broken({ root: S.ROOT, base: bi >= 0 ? argv[bi + 1] : 'HEAD' });
+      r.rows.slice(0, lim).forEach(x => process.stdout.write(F.say(x) + '\n'));
+      if (r.rows.length > lim) process.stdout.write('… ' + (r.rows.length - lim) + ' more (--limit N)\n');
+      process.stdout.write(F.brokenLine(r) + '\n'); process.exitCode = r.stats.verdict === 'BROKEN' ? 1 : 0; return;
+    }
+    const valueFlags = ['--limit', '--also', '--skip'], under = rest.filter((x, i) => !/^--/.test(x) && !valueFlags.includes(rest[i - 1]))[0];
+    if (argv.includes('--reasons') || argv.includes('--cut')) {   // O3 the comb (devtools/code-facts/comb.js): each field with the one reason it stays, or CUT; --cut --write removes the CUT ones
+      const all = f => argv.map((x, i) => x === f ? argv[i + 1] : null).filter(Boolean), C = require(path.join(__dirname, 'comb.js'));
+      const r = C.comb({ root: S.ROOT, under, also: all('--also'), skip: all('--skip'), write: argv.includes('--cut') && argv.includes('--write') });
+      r.rows.filter(x => argv.includes('--reasons') || x.Class === 'CUT').slice(0, lim).forEach(x => process.stdout.write(x.File + ':' + x.Line + ': APP.' + x.Field + ': ' + x.Class + (x.Detail ? ' (' + x.Detail + ')' : '') + '\n'));
+      process.stdout.write(C.line(r.stats) + '\n' + (r.stats.written ? 'Now run: code-facts broken   (it must say lost_writer=0), then the witnesses of the changed files.\n' : '')); process.exitCode = r.stats.refused.length ? 1 : 0; return;
+    }
+    const u = F.unread({ root: S.ROOT, under });
+    u.rows.slice(0, lim).forEach(x => process.stdout.write(x.File + ':' + x.Line + ': APP.' + x.Field + ' is set here' + (x.Writes > 1 ? ' (and ' + (x.Writes - 1) + ' more)' : '') + '; no app code reads it' + (x.TestReads ? '; read by ' + x.TestFiles : '') + '\n'));
+    if (u.rows.length > lim) process.stdout.write('… ' + (u.rows.length - lim) + ' more (--limit N)\n');
+    process.stdout.write('§UNREAD fields=' + u.fields + ' set_never_read=' + u.rows.length + ' of_those_read_by_a_test=' + u.rows.filter(x => x.TestReads).length + (under ? ' under=' + under : '') + '\n'); return;
+  }
   if (verb === 'ratchet') {   // JASAD C1: devtools/code-facts/ratchet.js (ONE lib); --file <ratchets.json> for another baseline file (the witness's planted one)
     const RT = require(path.join(__dirname, 'ratchet.js')), fi = argv.indexOf('--file'), bi = argv.indexOf('--base'), o = { root: S.ROOT, file: fi >= 0 ? path.resolve(argv[fi + 1]) : undefined, base: bi >= 0 ? argv[bi + 1] : 'origin/main' };
     const ai = argv.indexOf('--accept'), wi = argv.indexOf('--why');

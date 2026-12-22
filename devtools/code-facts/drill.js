@@ -9,7 +9,7 @@
 //   (the rows that land in THIS file), asked through the same Query. Reads only; nothing is written to the tree. ONE lib: the verb `drill` calls it.
 'use strict';
 const path = require('path');
-const FILM = /(^|\/)(fx_[^/]*|effects[^/]*|cinema_path_editor[^/]*|maxq_[^/]*|cinema_maxq[^/]*)$/;   // the protected lane (CODE_ARCHITECTURE_DESIGN.md RULES)
+const FILM = new RegExp(require('./fences.json').fences.find(f => f.name === 'film').match);   // the protected lane (CODE_ARCHITECTURE_DESIGN.md RULES)
 const RULE = { min: 2, max: 8, writes: 1, named: true };   // named: no touch row whose name is built at run time (`${}`): a learner could not answer it
 /** A seed from the day (YYYYMMDD, local time): one drill a day when no seed is given. */
 function daySeed(d) { d = d || new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }

@@ -144,7 +144,7 @@
     var t0 = performance.now();
     var gain = dial(A, '_stillPortal', 'portal', 1, 0, 3), cap = Math.round(dial(A, '_stillPortalCap', 'portalcap', 32, 0, 128));
     var nShadow = Math.round(dial(A, '_stillPortalShadow', 'portalshadow', 8, 0, 32));
-    if (retired(A)) { A._skyPortalLast = []; console.log('§SKY_PORTAL off retired=1 (§SKY_VIEW_FIELD carries the sky through glass; &portals=1 for A/B)'); return; }
+    if (retired(A)) { console.log('§SKY_PORTAL off retired=1 (§SKY_VIEW_FIELD carries the sky through glass; &portals=1 for A/B)'); return; }
     if (gain <= 0 || cap <= 0) { console.log('§SKY_PORTAL off portal=' + gain + ' cap=' + cap); return; }
     if (budgetCap == null) budget(A);
     cap = budgetCap; nShadow = budgetShadow;
@@ -285,7 +285,6 @@
     }
     if (A.markDirty) A.markDirty();
     var _plArea = placedInfo.reduce(function (s, q) { return s + q.area; }, 0);
-    A._skyPortalLast = placedInfo;
     console.log('§SKY_PORTAL_PRIORITY sort=' + (byArea ? 'area x facing' : 'nearest') + ' candidates=' + near.length + ' candidateGlassM2=' + _allNearArea.toFixed(0) +
       ' placedGlassM2=' + _plArea.toFixed(0) + ' placedAreaMax=' + (placedInfo.length ? Math.max.apply(null, placedInfo.map(function (q) { return q.area; })) : 0) +
       ' placedDistMax=' + (placedInfo.length ? Math.max.apply(null, placedInfo.map(function (q) { return q.dist; })) : 0));
