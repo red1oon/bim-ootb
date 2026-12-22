@@ -48,6 +48,7 @@
   'use strict';
 
   var _CENTS_BREAK = (typeof process !== 'undefined' && process.env && process.env.FIND_COST_BREAK) || '';   // W-FIND-CENTS falsifiers (Node only): nosplit | introws
+  var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   function _BD() { return global.BigDecimal || (typeof module !== 'undefined' && module.exports ? require('../erp/bigdecimal.js') : null); }   // the page loads erp/bigdecimal.js as window.BigDecimal (proj_fold.js reads it the same way)
   // §ZOOM-LINKBACK READER rule, ONE owner on this side (WO-25: viewer/mission_processor.js reads the project's pushed set through it; the ERP page's own reader is erp/idempiere.html _linkBack, same regex):
   // a Note holding a comma-separated list of GUIDs without blanks IS the pushed set; anything else (empty, free text) is no set. Returns the GUIDs (array, possibly empty).
@@ -486,7 +487,7 @@
           if (r.projectId != null) {
             var _cur = db.exec("SELECT Note FROM C_Project WHERE C_Project_ID=?", [r.projectId]);
             var _lb = _linkBackStore((_cur.length && _cur[0].values[0][0]) ? String(_cur[0].values[0][0]) : '', set);
-            db.run("UPDATE C_Project SET Note=? WHERE C_Project_ID=?", [_lb.note, r.projectId]);
+            DictSave.update(db, 'C_Project', { Note: _lb.note }, { C_Project_ID: r.projectId });
             console.log('[RP-C] §ZOOM_LINKBACK_STORE project=' + r.projectId + ' guids=' + _lb.count);
             var _link = _viewerLink(D.viewerLocation || global.location, A.DB_URL), _had = null;
             try { var _h = db.exec("SELECT BIM_ViewerURL FROM C_Project WHERE C_Project_ID=?", [r.projectId]); _had = (_h.length && _h[0].values[0][0]) ? String(_h[0].values[0][0]) : null; } catch (eh) { _had = undefined; }

@@ -147,9 +147,9 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - no new database handle name;
 - no SQL assembled at run time where a literal works;
 - a plain row save in the Viewer goes through `DictSave` (`common/dict_save.js`: insert, replace, insertIgnore, update, remove, clear, and `prepare` for a loop), not a hand-written
-  statement; before you move an old one, freeze it (`node scripts/dict_save_freeze.js <file>:<line>`), or W-DICT-SAVE fails (the ratchet `hand_written_row_saves` may only fall);
+  statement; before you move an old one, freeze it (`node scripts/dict_save_freeze.js <file>:<line>`; one that stays hand-written beside a moved one is listed with `--stays "<reason>"`), or W-DICT-SAVE fails, in CI too (the ratchet `hand_written_row_saves` may only fall);
 - a new field of the shared object is plain-named and has a reader: `code-facts broken` after a change lists every line that reads a field nothing sets any more (as an editor lists compile
-  errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits);
+  errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits); in the editor: **Code Facts: What did my change break?** puts the same rows in the Problems list, and **Code Facts: Fields this file sets that no app code reads** marks them in the open file);
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
 **4. Start new things from a row:**

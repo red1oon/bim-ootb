@@ -524,8 +524,7 @@
   function _persistCenter(guid, centerXm, centerYm) {
     if (!_ctx || !_ctx.db) return;
     try {
-      _ctx.db.run('UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?',
-        [centerXm, centerYm, guid]);
+      DictSave.update(_ctx.db, 'element_transforms', { center_x: centerXm, center_y: centerYm }, { guid: guid });
     } catch (e) { console.log('§BOM_PERSIST_ERR guid=' + guid + ' ' + e.message); }
   }
 
