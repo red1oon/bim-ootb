@@ -9,6 +9,7 @@
 //   appears nowhere else as `.name` or as a quoted word, in any tracked file of this repo or of an --also repo (docs left out) · each write is a
 //   whole statement `X.name = <plain value>` (no call, no `new`, no function: nothing else happens on the line). Every other field is LISTED with
 //   the one reason it stays. With write: the statements are removed, each file must still parse, or that file is left as it was.
+//   O5 (#4279): a field with a `// KEEP: <why>` line comment on the line of a write is class `kept` (Detail = the reason) and is never cut; fields.js markKept reads the mark.
 //   The proof of a cut is not here: run `code-facts broken` after it (lost_writer=0) and the witnesses of the changed files.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
@@ -66,13 +67,15 @@ function cutText(text, ranges) {
 }
 
 function comb(o) {
-  const root = path.resolve(o.root), fields = o.fields || F.sitesOf(root), un = F.unreadOf(fields, o.under), fz = fences(), skip = (o.skip || []).map(s => new RegExp(s));
+  const root = path.resolve(o.root), fields = o.fields || F.sitesOf(root), un = F.markKept(root, fields, F.unreadOf(fields, o.under)), fz = fences(), skip = (o.skip || []).map(s => new RegExp(s));
   const rows = [], cuts = [], asts = new Map(), astOf = f => { if (!asts.has(f)) { let a = null; try { a = parse(fs.readFileSync(path.join(root, f), 'utf8')); } catch (e) { a = null; } asts.set(f, a); } return asts.get(f); };
   const stay = (u, c, d) => rows.push({ Field: u.Field, File: u.File, Line: u.Line, Class: c, Detail: d || '' });
   const open = [];
   for (const u of un) {
     const w = fields[u.Field].w.filter(x => F.isProd(x[0])), fence = fz.find(z => w.some(x => z.re.test(x[0])));
-    if (u.TestReads) stay(u, 'read by a test', u.TestFiles);
+    if (u.Kept) stay(u, 'kept', u.Kept);   // O5: `// KEEP: <why>` on a write's line; never cut, whatever else holds
+    else if (u.KeepEmpty) stay(u, 'KEEP with no reason', 'not kept, and not cut: write the reason after KEEP:');
+    else if (u.TestReads) stay(u, 'read by a test', u.TestFiles);
     else if (w.some(x => !/\.js$/.test(x[0]))) stay(u, 'set in a page or a module file');
     else if (fence) stay(u, 'fenced', fence.name);
     else if (skip.some(re => w.some(x => re.test(x[0])))) stay(u, 'skipped (--skip)');
@@ -104,6 +107,21 @@ function comb(o) {
   }
   return { rows, cuts, stats };
 }
+/** O1b: functions of the shared object defined in more than one file of one app (the last one loaded wins). A definition = a whole statement `X.name = function …` at a
+ *  write site the index ties EXACTLY, in an app's own .js file. -> [{ Field, App, Files: ['file:line', …] }] */
+function definedTwice(root, fields) {
+  const asts = new Map(), astOf = f => { if (!asts.has(f)) { let a = null; try { a = parse(fs.readFileSync(path.join(root, f), 'utf8')); } catch (e) { a = null; } asts.set(f, a); } return asts.get(f); }, out = [];
+  for (const name of Object.keys(fields).sort()) {
+    const w = (fields[name].w || []).filter(x => F.isProd(x[0]) && /\.js$/.test(x[0]) && x[3] === 'EXACT'), byApp = new Map();
+    for (const x of w) { const app = x[0].split('/')[0]; (byApp.get(app) || byApp.set(app, []).get(app)).push(x); }
+    for (const [app, xs] of byApp) {
+      if (new Set(xs.map(x => x[0])).size < 2) continue;
+      const defs = xs.filter(x => { const ast = astOf(x[0]), h = ast && stmtAt(ast, x[4], name); return !!h && FN(h.stmt.expression.right); });
+      if (new Set(defs.map(x => x[0])).size > 1) out.push({ Field: name, App: app, Files: defs.map(x => x[0] + ':' + x[1]) });
+    }
+  }
+  return out;
+}
 const line = s => '§COMB set_never_read=' + s.set_never_read + ' cut_fields=' + s.cut_fields + ' statements=' + s.statements + ' files=' + s.files + ' stay=' + (s.set_never_read - s.cut_fields) +
   ' (' + Object.entries(s.by).filter(e => e[0] !== 'CUT').sort((a, b) => b[1] - a[1]).map(e => e[0] + '=' + e[1]).join(' · ') + ') written=' + s.written + ' lines_removed=' + s.lines_removed + ' refused=' + s.refused.length;
-module.exports = { comb, mentions, cutText, stmtAt, line };
+module.exports = { comb, mentions, cutText, stmtAt, line, definedTwice };
