@@ -18,7 +18,7 @@
  *   W5  (Duplex) copy-into-wall onto a drawn line wall: 3 rows (INSERT + CUT + LINK) in one gid; the hole goes through (ray); the export has
  *       +1 IfcOpeningElement / RelVoids / RelFills. RED (main): refused target-not-wall
  *   W6  every §1 refusal from a real gesture, 0 rows: zero-length, no-thickness, no-height, arc-thickness-exceeds-radius, arc-sweep-full,
- *       self-overlap, target-curved, off-wall
+ *       self-overlap, off-wall
  *   J0  (measure) two walls of DIFFERENT gestures overlapping at a corner, then Save: §WALL-JOIN gate=<GREEN|RED|INCONCLUSIVE>
  *   cost: one §WALL commit rows= ms= line per gesture (printed in §WD-COST).
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_wall_draw.js > log 2>&1
@@ -313,7 +313,7 @@ runE2E('W-WALL-DRAW', async (t) => {
     }
   }
 
-  // ═════ Duplex: W5 (door into a drawn wall), target-curved / off-wall, J0 ═════
+  // ═════ Duplex: W5 (door into a drawn wall), off-wall, J0 ═════
   if (hasWall) {
     await t.open('Duplex');
     { const t1 = Date.now(); while (Date.now() - t1 < 60000 && !t.slog.some(l => /§SLIDE-SEED building=Duplex /.test(l))) await sleep(300); }
@@ -332,7 +332,6 @@ runE2E('W-WALL-DRAW', async (t) => {
     const wl = gL.rows.find(r => r.op_type === 'GEOM_WALL');
     await wallMode('arc');
     const gA = await gesture([[gx + 4, gy + 5], [gx + 7, gy + 5], [gx + 4, gy + 8]]);
-    const wa = gA.rows.find(r => r.op_type === 'GEOM_WALL');
     await wallOff();
     if (!src || !wl) inc(t, 'W5 DOOR', 'source=' + JSON.stringify(src) + ' wall=' + (wl && wl.id));
     else {
@@ -367,7 +366,7 @@ runE2E('W-WALL-DRAW', async (t) => {
         t.assert('W5 HOLE a thickness ray through the opening centre passes the drawn wall (and is solid 2.5 m along it)', holeNow === 'open' && beside === 'solid', 'hole=' + holeNow + ' beside=' + beside);
         t.assert('W5 EXPORT +1 IfcOpeningElement, +1 IfcRelVoidsElement, +1 IfcRelFillsElement, +1 IfcDoor', ex1.opening === ex0.opening + 1 && ex1.voids === ex0.voids + 1 && ex1.fills === ex0.fills + 1 && ex1.doors === ex0.doors + 1, JSON.stringify({ ex0, ex1 }));
       }
-      // W6 target-curved and off-wall (copy-into-wall onto the arc wall / at the very end of the line wall)
+      // W6 off-wall (copy-into-wall at the very end of the line wall); an arc wall takes a door since 2026-12-22 (node witness W-INSERT-CURVED)
       const tryInto = async (name, target, at) => {
         await pg.evaluate(f => window.__e2e.framePickable(f), src.fid); await t.clickOn(src.fid); await sleep(400); await t.flySettle();
         await t.clickSel('#b-insopen'); await sleep(300); if (await pg.evaluate(() => !!window.__flyLive)) await t.flySettle();
@@ -380,7 +379,6 @@ runE2E('W-WALL-DRAW', async (t) => {
         t.assert('W6 REFUSE ' + name + ' (copy-into-wall, a real click, 0 rows)', !!l && new RegExp('kind=' + name + ' ').test(l) && n1 === n0, (l || '(no line)').slice(0, 200) + ' rows ' + n0 + '→' + n1);
         await pg.keyboard.press('Escape'); await sleep(200);
       };
-      if (wa) { const f = fp(wa.p).frame, am = (f.a0 + f.a1) / 2; await tryInto('target-curved', wa.id, [f.c[0] + f.r * Math.cos(am), f.c[1] + f.r * Math.sin(am)]); } else inc(t, 'W6 REFUSE target-curved', 'no arc wall in Duplex');
       const Lw = Math.hypot(ax[1][0] - ax[0][0], ax[1][1] - ax[0][1]), endAt = [ax[1][0] - 0.15 * (ax[1][0] - ax[0][0]) / Lw, ax[1][1] - 0.15 * (ax[1][1] - ax[0][1]) / Lw];   // 0.15 m in from the end, ON the axis
       await tryInto('off-wall', wl.id, endAt);
     }

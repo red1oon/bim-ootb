@@ -277,18 +277,24 @@
         if (_flip(x)) wallStat.mirrored = (wallStat.mirrored || 0) + 1;
         if (fp.kind === 'line') {
           axisCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2(flipPt(x, fp.frame.A)), pt2(flipPt(x, fp.frame.B))]);
-          const cp = flipRing(x, fp.ring).map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); wallStat.line++;
+          wallStat.line++;
         } else {
-          const f = fp.frame, at = (r, a) => flipPt(x, [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)]), am = (f.a0 + f.a1) / 2;
+          const f = fp.frame, at = (r, a) => flipPt(x, [f.c[0] + r * Math.cos(a), f.c[1] + r * Math.sin(a)]);
           const circ = api.CreateIfcEntity(mID, T.IFCCIRCLE, api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, pt2(flipPt(x, f.c)), null), plm(f.r));
           // §3b.1: a mirrored arc runs clockwise from the same (flipped) trims — SenseAgreement false
           axisCurve = api.CreateIfcEntity(mID, T.IFCTRIMMEDCURVE, circ, [pt2(at(f.r, f.a0))], [pt2(at(f.r, f.a1))], api.CreateIfcType(mID, T.IFCBOOLEAN, !_flip(x)), enumOf('IfcTrimmingPreference', 'CARTESIAN'));
-          // the band as a real curve: outer arc (start, mid, end) → line → inner arc back → line (IfcArcIndex takes 3 points ON the arc)
-          const pts = [at(f.ro, f.a0), at(f.ro, am), at(f.ro, f.a1), at(f.ri, f.a1), at(f.ri, am), at(f.ri, f.a0)];
-          const pl = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST2D, pts.map(p => [len(p[0]), len(p[1])]), null);
-          profCurve = api.CreateIfcEntity(mID, T.IFCINDEXEDPOLYCURVE, pl, null, api.CreateIfcType(mID, T.IFCBOOLEAN, false));
-          polyPatch.push({ curve: profCurve, segs: '(IFCARCINDEX((1,2,3)),IFCLINEINDEX((3,4)),IFCARCINDEX((4,5,6)),IFCLINEINDEX((6,1)))' });
           wallStat.arc++;
+        }
+        // the band's boundary = the segments the fold builds its solid from (§2c: capped ends, arc or straight walls alike): straight all round → a
+        // polyline, else a real curve (IfcArcIndex takes 3 points ON the arc: start, mid, end)
+        const bp = [], bi = [];
+        fp.segs.forEach(g => { if (g.l) { bp.push([g.l[0], g.l[1]]); bi.push(1); return; } const A = g.a, pa = a => [A[0] + A[2] * Math.cos(a), A[1] + A[2] * Math.sin(a)]; bp.push(pa(g.rev ? A[4] : A[3]), pa((A[3] + A[4]) / 2)); bi.push(2); });
+        if (bi.every(k => k === 1)) { const cp = flipRing(x, bp).map(pt2); cp.push(cp[0]); profCurve = api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp); }
+        else {
+          const pl = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST2D, bp.map(p => flipPt(x, p)).map(p => [len(p[0]), len(p[1])]), null);
+          profCurve = api.CreateIfcEntity(mID, T.IFCINDEXEDPOLYCURVE, pl, null, api.CreateIfcType(mID, T.IFCBOOLEAN, false));
+          let at = 1; const nx = k => (k > bp.length ? 1 : k);
+          polyPatch.push({ curve: profCurve, segs: '(' + bi.map(k => { const q = k === 2 ? 'IFCARCINDEX((' + at + ',' + (at + 1) + ',' + nx(at + 2) + '))' : 'IFCLINEINDEX((' + at + ',' + nx(at + 1) + '))'; at += k; return q; }).join(',') + ')' });
         }
         const axisRep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Axis'), label('Curve2D'), [axisCurve]);
         const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Wall'), profCurve);
@@ -539,7 +545,7 @@
           const _cmOv = _cutMoves ? _cutMoves.byCut[String(op.id)] : null;
           // §PARAM-THROUGH: a through-host hole in an edited wall is the void the fold subtracted (its extent = the wall's current thickness)
           const _tv = op.carried ? null : (_CUTAT[String(op.id)] || {}).void;
-          const { c1, c2 } = _tv || (_cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void);
+          const { c1, c2, yaw } = _tv || (_cmOv ? window.CutMove.applyOverrides(op.parameters.void, _cmOv) : op.parameters.void);
           const dx = Math.abs(c2[0] - c1[0]), dy = Math.abs(c2[1] - c1[1]), dz = Math.abs(c2[2] - c1[2]);
           const cx = (c1[0] + c2[0]) / 2, cy = (c1[1] + c2[1]) / 2, z0 = Math.min(c1[2], c2[2]);
           const rectPlace = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT2D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(0), len(0)]), null);
@@ -548,7 +554,9 @@
           // §WALL-XF: a host moved / rotated AFTER its cut carries the hole with it in the fold; the opening's placement is that same motion
           const _at = op.carried ? null : _CUTAT[String(op.id)], _hx = _at ? _XF[String(_at.parent)] : null;
           let _opl = null;
-          if (_at && _hx) { if (_hx.nonRigid || _at.nonRigid) xfStat.openingsNonRigid++; else { const M = xfBoxProper(xfCompose(_hx, _at), cy); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
+          // §8b (SPEC_DAGEVU_SLIDE.md): a turned void = its straight box placed by the turn about its own centre (composed as F ∘ A⁻¹ with A the turn back)
+          const _trn = yaw ? { c: Math.cos(yaw), s: -Math.sin(yaw), tx: cx - Math.cos(yaw) * cx - Math.sin(yaw) * cy, ty: cy + Math.sin(yaw) * cx - Math.cos(yaw) * cy, tz: 0 } : null, _id = { c: 1, s: 0, tx: 0, ty: 0, tz: 0 };
+          if ((_at && _hx) || _trn) { if (_hx && (_hx.nonRigid || _at.nonRigid)) xfStat.openingsNonRigid++; else { let M = _at && _hx ? xfCompose(_hx, _at) : _id; if (_trn) M = xfCompose(M, _trn); M = xfBoxProper(M, cy); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
           const opening = _opl ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [voidSolid]), T.IFCOPENINGELEMENT, 'Opening ' + op.id, gn++, [null, null], null, _opl)
             : product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : gn++, [null, null]);
           if (op.carried) { carriedCuts++; if (!(wallByFeature.get(op.parent) || productByFeature.get(op.parent))) carriedCutNoHost++; }

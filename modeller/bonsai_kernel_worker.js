@@ -6,7 +6,7 @@
 import { OcctKernel } from './lib/kernel/index.js';
 // §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE's meaning — a classic triple-export
 // script evaluated here as a module (it binds `self.CutMove`; the main thread's <script> binds window.CutMove).
-import './cut_move.js?v=4ab16113';
+import './cut_move.js?v=ed0f5d8e';
 const CutMove = self.CutMove;
 
 let kernelPromise = null;
@@ -461,6 +461,7 @@ function _xfRot(track, fid, cx, cy, rad) {
 // CURRENT thickness: its extent along the wall's thin axis k (0 = x, 1 = y; sent by the host, designer_param.js resolve — only for a wall that
 // carries a GEOM_PARAM row, so every other log folds as before) is the parent solid's own extent at the cut's place in the fold. The §CUT-THROUGH
 // push in the GEOM_CUT branch then takes it 1 cm past both faces, as for any flush void.
+function _planCentre(kernel, shape) { const b = kernel.getBoundingBox(shape, false); return [(b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2]; }
 function _throughVoid(kernel, shape, vd, k) {
   const hb = kernel.getBoundingBox(shape, false), lo = k ? hb.ymin : hb.xmin, hi = k ? hb.ymax : hb.xmax;
   const a = vd.c1.slice(), b = vd.c2.slice(); if (a[k] <= b[k]) { a[k] = lo; b[k] = hi; } else { a[k] = hi; b[k] = lo; }
@@ -583,13 +584,16 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
       // SampleHouse host #23: void y1 = −1.101418 vs host face −1.1014177 → a 0.3 µm skin closed every hole on that wall.
       const pb = kernel.getBoundingBox(pe.shape, false), pmin = [pb.xmin, pb.ymin, pb.zmin], pmax = [pb.xmax, pb.ymax, pb.zmax];
       const c1t = vd.c1.slice(), c2t = vd.c2.slice(); let pushed = 0;
-      for (let k = 0; k < 3; k++) {
+      for (let k = P.void.yaw != null ? 2 : 0; k < 3; k++) {   // §8b: a turned void already runs past both faces of its curved wall; only its z can be flush
         const lo = Math.min(c1t[k], c2t[k]), hi = Math.max(c1t[k], c2t[k]), i1 = c1t[k] <= c2t[k] ? c1t : c2t, i2 = c1t[k] <= c2t[k] ? c2t : c1t;
         if (Math.abs(lo - pmin[k]) < 1e-4) { i1[k] = Math.min(lo, pmin[k]) - 0.01; pushed++; }
         if (Math.abs(hi - pmax[k]) < 1e-4) { i2[k] = Math.max(hi, pmax[k]) + 0.01; pushed++; }
       }
       if (pushed) { console.log('§CUT-THROUGH cut=' + op.id + ' parent=' + op.parent + ' flushFaces=' + pushed + ' (void pushed 1 cm past the parent face — no coplanar skin)'); vd = { c1: c1t, c2: c2t }; }
-      const void_ = kernel.makeBoxFromCorners(v(vd.c1), v(vd.c2));
+      let void_ = kernel.makeBoxFromCorners(v(vd.c1), v(vd.c2));
+      if (P.void.yaw) {   // §8b (prompts/SPEC_DAGEVU_SLIDE.md §8b — Witness: W-INSERT-CURVED): the box turned about its own plan centre
+        const box = void_; void_ = kernel.rotate(box, { point: { x: (vd.c1[0] + vd.c2[0]) / 2, y: (vd.c1[1] + vd.c2[1]) / 2, z: 0 }, direction: { x: 0, y: 0, z: 1 } }, P.void.yaw); kernel.release(box);
+      }
       const cut = kernel.cut(pe.shape, void_);
       kernel.release(void_);                          // local intermediate (parent is cached → NOT released)
       shapeCache.set(key, cut); solids.set(op.parent, { shape: cut, hash: key });
@@ -856,16 +860,15 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
       // op_hash = immutable prefix → distinct cache key), and it stays TOLERANT — an INSERT parent isn't in this
       // worker's solids map (the host folds insert yaw via PATH B/library.foldInsert) → silent NO-OP.
       const pe = solids.get(op.parent);
-      if (pe && track) { const deg = (P.drot != null ? P.drot : (P.deg || 0)), b = kernel.getBoundingBox(pe.shape, false); _xfRot(track, op.parent, (b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2, deg * Math.PI / 180); }
+      if (pe && track) { const deg = (P.drot != null ? P.drot : (P.deg || 0)), pv = P._pv || _planCentre(kernel, pe.shape); _xfRot(track, op.parent, pv[0], pv[1], deg * Math.PI / 180); }
       if (pe) {
         const ckey = key + ':' + op.parent;
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(ckey), hash: ckey }); }
         else {
           _stats.rebuilt++;
           const deg = (P.drot != null ? P.drot : (P.deg || 0));
-          const b = kernel.getBoundingBox(pe.shape, false);
-          const cx = (b.xmin + b.xmax) / 2, cy = (b.ymin + b.ymax) / 2;   // spin about the shape's centre, not the origin
-          const out = kernel.rotate(pe.shape, { point: { x: cx, y: cy, z: 0 }, direction: { x: 0, y: 0, z: 1 } }, deg * Math.PI / 180);
+          const pv = P._pv || _planCentre(kernel, pe.shape);   // spin about the shape's centre, not the origin (a joined wall: its own footprint's centre, SPEC_LEVELS_JOINS.md §2c)
+          const out = kernel.rotate(pe.shape, { point: { x: pv[0], y: pv[1], z: 0 }, direction: { x: 0, y: 0, z: 1 } }, deg * Math.PI / 180);
           shapeCache.set(ckey, out); solids.set(op.parent, { shape: out, hash: ckey });   // parent cached → NOT released
         }
       }

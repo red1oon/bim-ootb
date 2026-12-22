@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=6aedf97b', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=d72a3ca9', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -62,7 +62,7 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=7ce5fbf0', 'WallGeom'), one('roof_geom.js?v=49acf724', 'RoofGeom'), one('level_geom.js?v=017b6dab', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=547fbaa1', 'WallGeom'), one('roof_geom.js?v=49acf724', 'RoofGeom'), one('level_geom.js?v=017b6dab', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=4b23c0a7', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=ca0e27be', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
@@ -131,10 +131,11 @@
       return Object.assign({}, o, { parameters: Object.assign({}, P, { _fp: fp }) });
     },
 
-    // §WALL-JOINS (prompts/SPEC_LEVELS_JOINS.md §2 — Witness: W-WALL-JOINS): the joins of the log's straight drawn walls, DERIVED on every fold from
+    // §WALL-JOINS (prompts/SPEC_LEVELS_JOINS.md §2 — Witness: W-WALL-JOINS): the joins of the log's drawn walls, DERIVED on every fold from
     // their axes (wall_geom.js deriveJoins, the one owner): who joins whom "as drawn" (op order), the caps from where the walls stand now. Each wall's
-    // translations are read from the SAME expansion the fold applies (_rideExpand: its own moves, derived rides, level edits); a rotated / grid-moved
+    // moves and turns are read from the SAME expansion the fold applies (_rideExpand: its own rows, derived rides, level edits); a grid-stretched
     // wall takes no derived join (it keeps its stored one). Memoised per op array. null = no drawn wall / wall_geom.js not loaded.
+    // J.pivots (§2c — Witness: W-JOINS-CURVED): turn row id → the point it turns its wall about (the centre of the wall's own footprint, never of a cap).
     _wjMemo: null,
     wallJoins(ops) {
       const WG = window.WallGeom; if (!WG || !WG.deriveJoins || !ops) return null;
@@ -143,19 +144,21 @@
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0, par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}));
       const ex = this._rideExpand(ops), DP = window.DesignerParam, pi = DP ? DP.index(ops) : null, walls = new Map(), skip = new Set(), corners = [];
       ex.forEach((o, i) => {
-        if (o.op_type === 'GEOM_JOIN') { const P = par(o); corners.push({ at: i, a: P.a, b: P.b }); return; }   // §3 Trim/Extend to corner (SPEC_LEVELS_JOINS.md §3)
+        if (o.op_type === 'GEOM_JOIN') { const P = par(o); corners.push({ at: i, a: P.a, b: P.b, kind: P.kind }); return; }   // §3 Trim/Extend to corner, §3c to a T (SPEC_LEVELS_JOINS.md)
         if (o.op_type === 'GEOM_WALL') { walls.set(String(o.id), { id: o.id, at: i, P: pi && (pi.size || pi.typed || pi.topBound || pi.splits) ? DP.resolve(o, ops).parameters : par(o), moves: [] }); return; }
         const P = par(o);
         if (o.op_type === 'GEOM_MOVE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); }
         else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M) (P.members || []).forEach(f => { const w = walls.get(String(f)); if (w) w.moves.push({ at: i, mirror: M }); }); }   // §3b.1 MIRROR: a reflection in op order (deriveJoins composes it)
-        else if (o.op_type === 'GEOM_ROTATE' || o.op_type === 'GEOM_SCALE') skip.add(String(P.parent));
+        else if (o.op_type === 'GEOM_ROTATE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, rot: (P.drot != null ? P.drot : (P.deg || 0)) * Math.PI / 180, row: o.id }); }   // §2c: the worker's own angle
+        else if (o.op_type === 'GEOM_SCALE') skip.add(String(P.parent));
         // §2b (SPEC_LEVELS_JOINS.md §2b): a grid move's TRANSLATE and a room move are translations — the same moves (a grid SCALE stretches: skipped)
         else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (!c || c.featureId == null) return; const w = walls.get(String(c.featureId)); if (c.action === 'TRANSLATE' && w) { const dd = +c.delta || 0; w.moves.push({ at: i, dx: c.axis === 'x' ? dd : 0, dy: c.axis === 'y' ? dd : 0, dz: c.axis === 'z' ? dd : 0 }); } else skip.add(String(c.featureId)); });
         else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (!m || m.featureId == null) return; const w = walls.get(String(m.featureId)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); });
       });
-      const list = [...walls.values()].map(w => Object.assign(w, { skip: skip.has(String(w.id)) || !(w.P.axis && w.P.axis.line) }));
-      const J = WG.deriveJoins(list, corners), ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
-      if (J.stats.joined || J.stats.derived || J.notes.length) console.log(TAG + ' §WALL-JOINS fold walls=' + J.stats.walls + ' joined=' + J.stats.joined + ' L=' + J.pairs.filter(p => p[2] === 'L').length + ' T=' + J.pairs.filter(p => p[2] === 'T').length +
+      const list = [...walls.values()].map(w => Object.assign(w, { skip: skip.has(String(w.id)) }));
+      const J = WG.deriveJoins(list, corners); J.pivots = {}; list.forEach(w => { if (!w.skip && J.byId[String(w.id)]) w.moves.forEach(m => { if (m.pv) J.pivots[String(m.row)] = m.pv; }); });
+      const ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
+      if (J.stats.joined || J.stats.derived || J.notes.length) console.log(TAG + ' §WALL-JOINS fold walls=' + J.stats.walls + ' joined=' + J.stats.joined + ' L=' + J.pairs.filter(p => p[2] === 'L').length + ' T=' + J.pairs.filter(p => p[2] === 'T').length + ' corners3=' + J.pairs.filter(p => p[2] === 'C').length +
         ' derived=' + J.stats.derived + ' keptStored=' + J.stats.keptStored + ' broken=' + J.stats.broken + ' skipped=' + list.filter(w => w.skip).length + ' ms=' + Math.round(ms) + (J.notes.length ? ' notes=' + JSON.stringify(J.notes.slice(0, 6)) : ''));
       this._wjMemo = { ops, J };
       return J;
@@ -558,7 +561,9 @@
       const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1, GEOM_LEVEL: 1, GEOM_LEVEL_SET: 1, GEOM_JOIN: 1 };   // §3: a corner row is a relation (its walls go with their caps)
       const WJ = this.wallJoins(ops);   // §WALL-JOINS: a wall whose derived join differs from its stored one goes with it (P._jc, keyed)
       return this.splitReorder(this._rideExpand(ops)).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
-        .map(o => { let r = pi && (pi.size || pi.typed || pi.topBound || pi.splits) ? DP.resolve(o, ops) : o; if (WJ && o.op_type === 'GEOM_WALL' && o.rideOf == null && WJ.byId[String(o.id)]) r = this._withJoin(r, WJ.byId[String(o.id)]); return this._resolveWall(r); });
+        .map(o => { let r = pi && (pi.size || pi.typed || pi.topBound || pi.splits) ? DP.resolve(o, ops) : o; if (WJ && o.op_type === 'GEOM_WALL' && o.rideOf == null && WJ.byId[String(o.id)]) r = this._withJoin(r, WJ.byId[String(o.id)]);
+          if (WJ && o.op_type === 'GEOM_ROTATE' && WJ.pivots[String(o.id)]) r = Object.assign({}, r, { parameters: Object.assign({}, typeof r.parameters === 'string' ? JSON.parse(r.parameters) : r.parameters, { _pv: WJ.pivots[String(o.id)] }) });
+          return this._resolveWall(r); });
     },
 
     // §FOLD-INCR: the net per-feature transforms of a chain — ONE definition shared by the full and the incremental fold.

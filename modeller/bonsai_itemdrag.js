@@ -546,8 +546,8 @@
     // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1, door into a drawn wall): a GEOM_WALL target knows its own frame (wall_geom.js), so its thin axis
     // and its usable length come from its footprint, not from the AABB. ctx.wallByFid[tf] = {P (the row), drot (Σ GEOM_ROTATE deg)}.
     var dw = (ctx.wallByFid || {})[tf] || null, WG = dw ? _dep(ctx.wallGeom, 'WallGeom', './wall_geom.js') : null;
-    if (dw && dw.P.axis && dw.P.axis.arc) return refuse('target-curved', 'target #' + tf + ' is an arc wall — the opening box is straight (a door into a curved wall is not in scope)');
     if (dw && !WG) return refuse('target-unmeasured', 'target #' + tf + ' is a drawn wall but wall_geom.js is not loaded');
+    if (dw && dw.P.axis && dw.P.axis.arc) return planIntoArc(ctx, S, dw, WG, CM);   // §8b
     var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
     var tpose = dw ? { yawRad: (Math.atan2(dw.P.axis.line[1][1] - dw.P.axis.line[0][1], dw.P.axis.line[1][0] - dw.P.axis.line[0][0]) + (dw.drot || 0) * Math.PI / 180) } : hostPose((ctx.placementByFid || {})[tf]);
     if (GK && (GK._isObliqueYaw(tpose.yawRad) || GK._hasTilt(tpose.tiltX, tpose.tiltY))) return refuse('target-oblique', 'target #' + tf + (dw ? ' is a drawn wall at ' + (tpose.yawRad * 180 / Math.PI).toFixed(1) + '° — the opening box (GEOM_CUT void) is axis-aligned, so an oblique wall would get a skewed hole' : ' is obliquely yawed / tilted (§ROTATION-GUARD) — its AABB is not its plane'));
@@ -591,20 +591,55 @@
     if (hit.length) return refuse('overlaps-opening', 'the new opening overlaps GEOM_CUT #' + hit.map(function (c) { return c.id; }).join(',#') + ' already in target #' + tf);
     var fillHit = Object.keys(bx).filter(function (f) { return ['IfcDoor', 'IfcWindow'].indexOf(cls[f]) >= 0 && overlaps(bx[f], nv); });
     if (fillHit.length) return refuse('overlaps-filling', 'the new opening overlaps door/window #' + fillHit.join(',#') + ' (an authored opening the cut list may not carry)');
-    // the copy: the source's own params (same real mesh, class, colour, measured bbox), new placement only. placement.x/y is the yaw
-    // pivot (bonsai_library foldInsert): new pivot = new centre − R(rot)·(source centre − source pivot), z shifted by the centre's dz.
-    var P = JSON.parse(JSON.stringify(sp)), spl = sp.placement || {};
-    var piv = R([fc[0] - spl.x, fc[1] - spl.y]);
-    P.placement = { x: nc[0] - piv[0], y: nc[1] - piv[1], z: spl.z + (nc[2] - fc[2]), rot: ((spl.rot || 0) + rot) % 360 };
+    var v0 = { c1: [nv[0], nv[2], nv[4]], c2: [nv[1], nv[3], nv[5]] };
+    if (dw) v0.through = 'host';   // §WALL: the hole goes through the drawn wall's CURRENT thickness (honoured by GEOM_PARAM, spec §3)
+    var spl = sp.placement || {}, out = copyRows(ctx, S, tf, dw, nc, R([fc[0] - spl.x, fc[1] - spl.y]), rot, v0);
+    out.detail.axisSource = 'xy'[aS]; out.detail.axisTarget = 'xy'[aT]; return out;
+  }
+  // the plan's two rows, for a straight and a curved target alike. The copy: the source's own params (same real mesh, class, colour, measured bbox), new
+  // placement only. placement.x/y is the yaw pivot (bonsai_library foldInsert): new pivot = new centre nc − piv (= R(rot)·(source centre − source pivot)).
+  function copyRows(ctx, S, tf, dw, nc, piv, rot, vd) {
+    var sp = S.params, fb = S.fillingBox, from = S.from || {}, sf = from.fid, P = JSON.parse(JSON.stringify(sp)), spl = sp.placement || {};
+    P.placement = { x: nc[0] - piv[0], y: nc[1] - piv[1], z: spl.z + (nc[2] - (fb[4] + fb[5]) / 2), rot: ((spl.rot || 0) + rot) % 360 };
     delete P.slideHost; P.provenance = from.palette ? 'palette:' + from.palette : 'copy-of:' + sf;
     // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1.2): the copy stands on its HOST wall's level (read from the host row, never the active level); none otherwise
     delete P.level; if (dw && dw.P && dw.P.level != null) P.level = dw.P.level;
     var ins = { op_type: 'GEOM_INSERT', parameters: P };
-    var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: { c1: [nv[0], nv[2], nv[4]], c2: [nv[1], nv[3], nv[5]] },
+    var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: vd,
       slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: from.palette ? 'palette-opening:' + from.palette : 'copy-of-opening:' + from.cut } };
-    if (dw) cut.parameters.void.through = 'host';   // §WALL: the hole goes through the drawn wall's CURRENT thickness (honoured by GEOM_PARAM, spec §3)
-    return { ok: true, ops: [ins, cut], centre: nc, void: cut.parameters.void, rotDeg: rot,
-      detail: { sourceCut: from.cut, sourceHost: from.host, palette: from.palette || null, axisSource: 'xy'[aS], axisTarget: 'xy'[aT] } };
+    return { ok: true, ops: [ins, cut], centre: nc, void: vd, rotDeg: rot, detail: { sourceCut: from.cut, sourceHost: from.host, palette: from.palette || null } };
+  }
+  // §8b (prompts/SPEC_DAGEVU_SLIDE.md §8b — Witness: W-INSERT-CURVED): into an ARC wall — a straight door square to the radius at the pick, its opening one
+  // straight box turned with it. dw.place = the wall's placement (§WALL-JOINS); dw.P carries its derived end caps. Local x = along the wall, y = through it.
+  function planIntoArc(ctx, S, dw, WG, CM) {
+    function refuse(kind, why) { return { ok: false, refusal: { kind: kind, why: why } }; }
+    var tf = ctx.targetFid, bx = ctx.boxByFid || {}, cls = ctx.classByFid || {}, tb = bx[tf], sb = S.hostBox, fb = S.fillingBox, sv = S.openingBox, A = dw.place;
+    if (!A || !CM) return refuse('target-unmeasured', 'target #' + tf + ' is a curved wall whose placement is not known here (grid-stretched, or wall_geom.js not loaded)');
+    if (typeof ctx.canCut !== 'function' || !ctx.canCut(tf)) return refuse('target-not-cuttable', 'target #' + tf + ' cannot take a GEOM_CUT');
+    var f = WG.footprint(dw.P).frame, C = WG.mapPt(A, f.c), d = [ctx.pick[0] - C[0], ctx.pick[1] - C[1]], dl = Math.hypot(d[0], d[1]), t = f.ro - f.ri, rm = (f.ri + f.ro) / 2;
+    if (dl < 1e-9) return refuse('off-wall', 'the pick is the centre of the arc');
+    var er = [d[0] / dl, d[1] / dl], kS = (sb[1] - sb[0]) < (sb[3] - sb[2]) ? 0 : 1, aS = 1 - kS, D = 180 / Math.PI;
+    var rot = (((Math.atan2(er[1], er[0]) * D - 90 - aS * 90) % 180) + 180) % 180; if (rot > 90 + 1e-9) rot -= 180;   // the tangent, in (−90°, 90°] from the source
+    if (Math.abs(rot) < 1e-9) rot = 0;
+    var psi = (rot + aS * 90) / D, ex = [Math.cos(psi), Math.sin(psi)], ey = [-ex[1], ex[0]], out = er[0] * ey[0] + er[1] * ey[1] > 0 ? 1 : -1;
+    var fc = [(fb[0] + fb[1]) / 2, (fb[2] + fb[3]) / 2, (fb[4] + fb[5]) / 2], lo = Math.min(sv.c1[aS], sv.c2[aS]) - fc[aS], hi = Math.max(sv.c1[aS], sv.c2[aS]) - fc[aS], x = Math.max(Math.abs(lo), Math.abs(hi));
+    if (x >= f.ri || Math.sqrt(rm * rm + x * x) - rm > t / 2) return refuse('curve-too-tight', 'a straight opening ' + (hi - lo).toFixed(3) + ' m wide does not stay inside a ' + t.toFixed(3) + ' m wall bent at r = ' + rm.toFixed(3) + ' m');
+    // the wall's own range (both faces, with its joins), and the opening's edges on its inner face, as angles of the ROW's arc
+    var th = Math.atan2(A.c, A.a), row = function (px, py) { var w = Math.atan2(py - C[1], px - C[0]), a = A.m === -1 ? th - w : w - th, mid = (f.a0 + f.a1) / 2; return a + 2 * Math.PI * Math.round((mid - a) / (2 * Math.PI)); };
+    var edge = [lo, hi].map(function (q) { var y = Math.sqrt(f.ri * f.ri - q * q); return row(C[0] + er[0] * y + ex[0] * q, C[1] + er[1] * y + ex[1] * q); }), a0 = Math.max(f.faces[0][0], f.faces[1][0]), a1 = Math.min(f.faces[0][1], f.faces[1][1]);
+    if (Math.min(edge[0], edge[1]) < a0 - 1e-6 || Math.max(edge[0], edge[1]) > a1 + 1e-6 || Math.abs(edge[0] - edge[1]) > Math.PI) return refuse('off-wall', 'the opening runs past an end of curved target #' + tf + ' (' + (Math.min(edge[0], edge[1]) * D).toFixed(1) + '°..' + (Math.max(edge[0], edge[1]) * D).toFixed(1) + '° of ' + (a0 * D).toFixed(1) + '°..' + (a1 * D).toFixed(1) + '°) — pick further in (no clamp)');
+    var off = (fc[kS] - (sb[2 * kS] + sb[2 * kS + 1]) / 2) * (aS ? -1 : 1), nc = [C[0] + er[0] * rm + ey[0] * off, C[1] + er[1] * rm + ey[1] * off, tb[4] + (fc[2] - sb[4])];
+    var z = [tb[4] + Math.min(sv.c1[2], sv.c2[2]) - sb[4], tb[4] + Math.max(sv.c1[2], sv.c2[2]) - sb[4]];
+    if (z[0] < tb[4] - 1e-6 || z[1] > tb[5] + 1e-3) return refuse('off-height', 'the opening z [' + z[0].toFixed(3) + ',' + z[1].toFixed(3) + '] does not fit target #' + tf + ' z [' + tb[4].toFixed(3) + ',' + tb[5].toFixed(3) + ']');
+    var foot = [C[0] + ex[0] * (lo + hi) / 2, C[1] + ex[1] * (lo + hi) / 2], h = (hi - lo) / 2;
+    var vd = CM.bandVoid({ c1: [foot[0] - h, foot[1], z[0]], c2: [foot[0] + h, foot[1], z[1]], through: 'host', yaw: psi, band: { ri: f.ri, ro: f.ro, out: out, x: x, mid: 0 } }, f.ri, f.ro);
+    var hit = CM.cutsOver(ctx.cutOps || [], tf, vd), own = {};
+    if (hit.length) return refuse('overlaps-opening', 'the new opening overlaps GEOM_CUT #' + hit.map(function (c) { return c.id; }).join(',#') + ' already in target #' + tf);
+    (ctx.cutOps || []).forEach(function (c) { var P = typeof c.parameters === 'string' ? JSON.parse(c.parameters) : (c.parameters || {}); if (String(P.parent) === String(tf) && P.slide && P.slide.fillingFid != null) own[P.slide.fillingFid] = 1; });   // judged by their openings above
+    var fill = Object.keys(bx).filter(function (q) { var b = bx[q]; return !own[q] && ['IfcDoor', 'IfcWindow'].indexOf(cls[q]) >= 0 && CM.voidsMeet(vd, { c1: [b[0], b[2], b[4]], c2: [b[1], b[3], b[5]] }); });
+    if (fill.length) return refuse('overlaps-filling', 'the new opening overlaps door/window #' + fill.join(',#'));
+    var spl = S.params.placement || {}, p = [fc[0] - spl.x, fc[1] - spl.y], c = Math.cos(rot / D), s = Math.sin(rot / D);
+    return copyRows(ctx, S, tf, dw, nc, [c * p[0] - s * p[1], s * p[0] + c * p[1]], rot, vd);
   }
 
   var API = {
@@ -681,7 +716,7 @@
         // §WALL-JOINS (SPEC_LEVELS_JOINS.md §2): the planner reads a drawn wall's footprint WITH its derived join (the fold's own, Bonsai.wallJoins)
         var WJ = window.Bonsai.wallJoins ? window.Bonsai.wallJoins(ops) : null;
         ops.forEach(function (o) { if (o.op_type === 'GEOM_WALL') { var e = DP ? DP.effective(o.id, ops) : null, P0 = e ? e.params : (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters), jc = WJ && WJ.byId[String(o.id)];
-          wallByFid[o.id] = { P: jc ? Object.assign({}, P0, { _jc: jc }) : P0, drot: 0 }; } });
+          wallByFid[o.id] = { P: jc ? Object.assign({}, P0, { _jc: jc }) : P0, drot: 0, place: WJ && WJ.place ? WJ.place[o.id] : null }; } });
         ops.forEach(function (o) { var P = o.parameters || {}, w = wallByFid[P.parent]; if (w && o.op_type === 'GEOM_ROTATE') w.drot += +(P.drot != null ? P.drot : (P.deg || 0)); });
         return Object.assign({ insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
           geomOps: ops, placementByFid: maps.placementByFid, wallByFid: wallByFid,
