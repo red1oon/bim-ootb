@@ -327,4 +327,6 @@ structure file, gaps against the 0.114 mm limit, flat or curved face. Slabs: the
 
 ### PAUSED 2026-12-22 (the coordinator's order: fix 1 first, on its own branch `fix/rvt-door-holes`)
 State of this branch: patches 0004-0006, witness and results committed locally, not pushed. **Open:** `§W_RVT_FLIP_DOORS verdict=FAIL F4_arch judged=F1,F3,F4_arch,F2a` with all three patches: 2,035 products against
-2,034 (one more is written); F1 passes (76 of 80 doors). Not yet explained here. W-RVT-BLOCKS on the three-patch reader: running when this was written, not read.
+2,034 (one more is written); F1 passes (76 of 80 doors). Not yet explained here.
+W-RVT-BLOCKS on the three-patch reader, log read: `§W_RVT_BLOCKS verdict=FAIL F1b,F4_sample0,F2a`, exactly the three that were stated as expected before the run; F1a = 116 of 116 newly drawn bodies within 5 cm of
+Revit's own IFC.
