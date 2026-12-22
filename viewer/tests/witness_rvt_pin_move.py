@@ -7,17 +7,37 @@
 #   body that Revit's own IFC does not back, or a tab reader (wasm) that no longer matches the native one.
 #   PM0 RED: a file against itself = 0 changed bodies; against a copy with ONE coordinate altered = at least 1 (the compare can see a change)
 #   PM1 every file read by both readers (exit 0, an IFC written); a file that was not = INCONCLUSIVE, named
-#   PM2 the same elements: none on one side only (compared by class + Revit ElementId, else GlobalId)
+#   PM2 the same elements (compared by class + Revit ElementId, else GlobalId). One on one side only is judged, never waved through
+#       (§RVT-PIN-C696CD4: an upstream commit may newly export a class, or stop writing a body Revit does not write): NEW side only = BETTER if
+#       Revit's own IFC (or the Autodesk-written .nwc) has a body under that ElementId, FAIL if it has none; OLD side only = FAIL if Revit has a
+#       body under that id, BETTER if it has none; no Autodesk reference for the file = counted, the verdict says PARTIAL
 #   PM3 bodies: the IFCs with their write-time stamps blanked are identical, or the changed bodies are listed by class; each changed body
-#       with a Revit IFC given is judged by volume and area against Revit's own body: closer or equal = better; one further = FAIL;
-#       a changed body with no Revit IFC to judge it = counted, the verdict says PARTIAL; an opening is judged against the one Revit's same door fills
+#       with a Revit IFC given is judged against Revit's own body: closer or equal = better; one further = FAIL;
+#       a changed body with no Revit IFC to judge it = counted, the verdict says PARTIAL; an opening is judged against the one Revit's same door fills.
+#       WHAT is compared (§RVT-PIN-C696CD4, two faults of the first judge, each with a RED line below): the NET body on every side = the body
+#       with its own voids cut out (IfcRelVoidsElement): Revit writes a wall uncut and its cut as an opening, a reader may write the cut inside the
+#       body; body against body would compare cut with uncut. And volume is summed about the body's own centre: a Revit IFC sits at map
+#       coordinates (millions of metres), where a sum about the origin loses the millimetres. With the file's frame (PIN_FRAME, {R,t}: Revit =
+#       R x + t; checked on unchanged bodies first, PM3_FRAME) the measure is the worst distance between the two net surfaces, both ways (mm);
+#       without one, net volume. Nothing left of a body on our side before AND after = SAME. The uncut body further from Revit's while the net
+#       one is not = counted on the PM3 line (uncut_body_further), never hidden.
+#       Two stated rules, each printed on its line: (i) we write the same voids before and after, fewer than Revit, and the net body reads
+#       further: the missing void is in both alike, so the uncut body judges (void_missing_before_and_after counts it); (ii) Revit's net body
+#       came back uncut though one of its voids reaches into the wall: the kernel did not cut it, there is no reference body = UNJUDGED.
+#       PIN_REVIT_OTHER_SAVE="label=/revit.ifc": a Revit IFC known to be ANOTHER save of that file is measured and counted, never a verdict.
+#       PM3_RED: the same mesh moved to map coordinates must give the same volume (the centred sum does, the origin sum does not), and a
+#       Revit body that has voids must be smaller net than uncut (the judge can see a void).
 #   PM4 measurement: saved-mesh refusal reasons that changed, seconds and peak memory per reader
 #   PM5 the tab's reader: the vendored wasm (Node, the page's own two calls) writes the same IFC as the NEW native reader on a public sample
+#   PM6 the tab's limit (§RVT-PIN-C696CD4): upstream reads 8,000,000 values of one saved graph on a 64-bit build and 1,000,000 on a 32-bit one
+#       (the tab). For every file the tab can hold (the native reader's peak under 4 GiB), the NEW reader run once more with
+#       --saved-mesh-graph-values 1000000 must report 0 'native field value budget exceeded' refusals, as its default run does. RED control:
+#       PIN_BUDGET_RED=<diagnostics of a run that hit the limit> must show a count above 0. No file judged = INCONCLUSIVE, never PASS
 # Private inputs by ENV path, never committed; file names never reach the log (labels do); counts only.
 # usage: PIN_OLD=<old rvt-ifc> PIN_NEW=<new rvt-ifc> PIN_FILES="label=/path/a.rvt;label2=/path/b.rvt" [PIN_REVIT="label=/path/revit.ifc;…"]
 #        [PIN_NWC_BOXES="label=/path/boxes.json;…"  {ElementId: {box:[x0,y0,z0,x1,y1,z1], tris:n}} read from the Autodesk-written .nwc of the file:
 #         used where no Revit IFC is given: the new body's world box within 5 cm of the .nwc's AND its triangle count no further from the .nwc's]
-#        [PIN_WASM_SAMPLE=/path/public.rvt] [PIN_WORK=dir outside the repo] [PIN_REUSE=1] python3 viewer/tests/witness_rvt_pin_move.py
+#        [PIN_WASM_SAMPLE=/path/public.rvt] [PIN_REVIT_OTHER_SAVE="label=/revit.ifc;…"] [PIN_FRAME="label=/frame.json;…"] [PIN_BUDGET_RED=/path/diag.json] [PIN_LOCK=/lock (files over 500 MB)] [PIN_WORK=dir outside the repo] [PIN_REUSE=1] python3 viewer/tests/witness_rvt_pin_move.py
 # Every reader run is its own capped scope (an uncapped reader on a 1 GB file killed the terminal twice).
 import sys, os, re, json, mmap, hashlib, subprocess, collections, time
 
@@ -88,13 +108,13 @@ def bodies(path):
     return {k: sorted(v) for k, v in out.items()}
 
 
-def run(binary, rvt, stem):
+def run(binary, rvt, stem, extra=()):
     ifc, dj, lg = stem + '.ifc', stem + '.diag.json', stem + '.log'
     if not (E.get('PIN_REUSE') and os.path.exists(ifc) and os.path.exists(dj)):
         for f in (ifc, dj):
             if os.path.exists(f): os.remove(f)
         with open(lg, 'w') as o:
-            subprocess.run(CAP + ['/usr/bin/time', '-v', binary, rvt, '--large-model', '-o', ifc, '--diagnostics', dj], stdout=o, stderr=subprocess.STDOUT)
+            subprocess.run(CAP + ['/usr/bin/time', '-v', binary, rvt, '--large-model', '-o', ifc, '--diagnostics', dj] + list(extra), stdout=o, stderr=subprocess.STDOUT)
     t = open(lg, errors='replace').read() if os.path.exists(lg) else ''
     g = lambda p: (re.search(p, t) or [None, '?'])[1]
     rss = g(r'Maximum resident set size \(kbytes\): (\d+)')
@@ -106,17 +126,52 @@ def run(binary, rvt, stem):
     return dict(ok=ok, ifc=ifc, secs=g(r'Elapsed \(wall clock\) time \(h:mm:ss or m:ss\): (\S+)'), rss_mb=(int(rss) // 1024 if rss != '?' else '?'), reasons=reasons)
 
 
-def extract(src, tag, cls, out):
-    """One small IFC holding the product's reference closure + the project's (streamed: the source may be hundreds of MB)."""
+BUDGET = 'native field value budget exceeded'
+budget = lambda reasons: sum(v for k, v in reasons.items() if BUDGET in k)
+
+
+def body_tags(path):
+    """The Revit ElementIds (IFC Tag) that carry a body in an IFC, whatever the class (streamed)."""
+    fh = open(path, 'rb'); mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ); out = set(); pos = mm.find(b'DATA;') + 5
+    pat = re.compile(rb"^#\d+=(IFC[A-Z0-9]+)\('[0-9A-Za-z_$]{22}',#\d+,")
+    while True:
+        nl = mm.find(b'\n', pos)
+        if nl < 0: break
+        if mm[pos:pos + 1] == b'#' and nl - pos < 4000:
+            m = pat.match(mm[pos:nl + 1])
+            if m and not m.group(1).startswith(b'IFCREL'):
+                A = attrs(mm[pos:nl].rstrip(b';\r '))
+                if len(A) > 7 and A[6][:1] == b'#' and A[7][:1] == b"'" and A[7].strip(b"'").isdigit(): out.add(A[7].strip(b"'").decode())
+        pos = nl + 1
+    return out
+
+
+_IDX = {}
+
+
+def index(src):
+    """Per file, once: entity offsets, the project, and host -> its IfcRelVoidsElement entities (streamed: the source may be hundreds of MB)."""
+    if src in _IDX: return _IDX[src]
     fh = open(src, 'rb'); mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
-    hdr = mm.find(b'DATA;') + 5; off = {}; proj = None; pos = hdr
+    hdr = mm.find(b'DATA;') + 5; off = {}; proj = None; voids = {}; pos = hdr; rv = re.compile(rb",#(\d+),#\d+\);\s*$")
     while True:
         nl = mm.find(b'\n', pos)
         if nl < 0: break
         if mm[pos:pos + 1] == b'#':
             eq = mm.find(b'=', pos, pos + 16); i = int(mm[pos + 1:eq]); off[i] = pos
             if proj is None and mm[eq + 1:eq + 12] == b'IFCPROJECT(': proj = i
+            elif mm[eq + 1:eq + 20] == b'IFCRELVOIDSELEMENT(':
+                m = rv.search(mm[pos:nl])
+                if m: voids.setdefault(int(m.group(1)), []).append(i)
         pos = nl + 1
+    _IDX[src] = (mm, hdr, off, proj, voids); return _IDX[src]
+
+
+def extract(src, tag, cls, out, voids=False):
+    """One small IFC holding the product's reference closure + the project's.
+    voids=True adds every IfcRelVoidsElement of the product with its opening: a geometry kernel then gives the NET body. Returns the count of
+    voids + 1 (truthy), or False where the product is not in the file."""
+    mm, hdr, off, proj, vd = index(src)
     line = lambda i: mm[off[i]:mm.find(b'\n', off[i])]
     ref = re.compile(rb'#(\d+)')
 
@@ -132,33 +187,127 @@ def extract(src, tag, cls, out):
         d = re.search(rb"\n#(\d+)=IFC(?:DOOR|WINDOW)\([^\n]*'" + tag.encode() + rb"'(?:\);|,)", mm)
         m = d and re.search(rb"\n#\d+=IFCRELFILLSELEMENT\([^\n]*,#(\d+),#" + d.group(1) + rb"\);", mm)
     if not m: return False
-    ids = sorted(closure(int(m.group(1))) | closure(proj))
+    ids = closure(int(m.group(1))) | closure(proj); nv = 0
+    if voids and cls != 'IFCOPENINGELEMENT':
+        for r in vd.get(int(m.group(1)), []): ids |= closure(r); nv += 1
     with open(out, 'wb') as o:
         o.write(mm[:hdr] + b'\n')
-        for i in ids: o.write(line(i) + b'\n')
+        for i in sorted(ids): o.write(line(i) + b'\n')
         o.write(b'ENDSEC;\nEND-ISO-10303-21;\n')
-    return True
+    return nv + 1
+
+
+def sample(v, f, n, seed):
+    import numpy as np
+    a = 0.5 * np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1); r = np.random.default_rng(seed); k = r.choice(len(f), size=n, p=a / a.sum()); s, t = np.sqrt(r.random(n)), r.random(n)
+    return (1 - s)[:, None] * v[f[k, 0]] + (s * (1 - t))[:, None] * v[f[k, 1]] + (s * t)[:, None] * v[f[k, 2]]
+
+
+def dist(P, v, f):
+    """Distance of each point to the nearest triangle: the plane foot where it falls inside, else the nearest of the three sides."""
+    import numpy as np
+    A, B, C = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; n = np.cross(B - A, C - A); L = np.linalg.norm(n, axis=1); k = L > 1e-14; A, B, C, n = A[k], B[k], C[k], n[k] / L[k][:, None]
+    out = np.empty(len(P)); step = max(1, int(1e6 // max(1, len(A))))
+
+    def side(p, a, b):
+        d = b - a; t = np.clip(((p - a) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-300), 0, 1); return np.linalg.norm(p - (a + t[..., None] * d), axis=-1)
+    for s in range(0, len(P), step):
+        p = P[s:s + step][:, None, :]; h = ((p - A) * n).sum(-1); q = p - h[..., None] * n; ins = np.ones(h.shape, bool)
+        for a, b in ((A, B), (B, C), (C, A)): ins &= (np.cross(b - a, q - a) * n).sum(-1) >= 0
+        out[s:s + step] = np.where(ins, np.abs(h), np.minimum(np.minimum(side(p, A, B), side(p, B, C)), side(p, C, A))).min(1)
+    return out
+
+
+def gap(ref, m):
+    """Furthest corner or fixed point of either body from the other's surface; the reference's points are the same for every body judged against it."""
+    import numpy as np
+    o = ref[0].mean(0); a, b = ref[0] - o, m[0] - o; u = lambda v: np.unique(np.round(v, 5), axis=0)
+    return float(max(dist(np.vstack([u(a), sample(a, ref[1], 400, 1)]), b, m[1]).max(), dist(np.vstack([u(b), sample(b, m[1], 400, 2)]), a, ref[1]).max()))
+
+
+def volume(m, about_origin=False):
+    """Volume of a closed mesh, summed about the body's own centre (about_origin=True is the faulty sum, kept for the RED line only)."""
+    import numpy as np
+    if m is None: return 0.0
+    v = m[0] if about_origin else m[0] - m[0].mean(0); f = m[1]; return abs(float(np.einsum('ij,ij->i', v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum())) / 6
+
+
+def mesh_of(e, back=None):
+    """(vertices, triangles) of one IFC product, its voids applied where its file holds them; None where nothing is left."""
+    import numpy as np, ifcopenshell.geom as G
+    st = G.settings(); st.set('use-world-coords', True)
+    try: shp = G.create_shape(st, e); g = shp.geometry           # keep the shape: its geometry's buffers die with it
+    except Exception: return None
+    v = np.array(g.verts).reshape(-1, 3); t = np.array(g.faces, dtype=np.int64).reshape(-1, 3)
+    if not len(t): return None
+    return (back(v) if back else v), t
+
+
+def mesh(path, tag, back=None):
+    """The product with that Tag in a small IFC (mesh_of)."""
+    import ifcopenshell
+    f = ifcopenshell.open(path); p = [e for e in f.by_type('IfcProduct') if e.Representation and str(getattr(e, 'Tag', '')) == tag and not e.is_a('IfcOpeningElement')]
+    return mesh_of(p[0], back) if p else None
 
 
 def measure(path, tag):
-    import numpy as np, ifcopenshell, ifcopenshell.geom as G
-    f = ifcopenshell.open(path); p = [e for e in f.by_type('IfcProduct') if e.Representation and str(getattr(e, 'Tag', '')) == tag]
-    st = G.settings(); st.set('use-world-coords', True); s = G.create_shape(st, p[0])
-    v = np.array(s.geometry.verts).reshape(-1, 3); t = np.array(s.geometry.faces).reshape(-1, 3)
+    import numpy as np, ifcopenshell
+    f = ifcopenshell.open(path); m = mesh_of([e for e in f.by_type('IfcProduct') if e.Representation and str(getattr(e, 'Tag', '')) == tag][0]); v, t = m
     a = 0.5 * np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1).sum()
-    vol = abs(float(np.einsum('ij,ij->i', v[t[:, 0]], np.cross(v[t[:, 1]], v[t[:, 2]])).sum()) / 6.0)
-    return float(a), vol, len(t)
+    return float(a), volume(m), len(t)
+
+
+def judge_net(lab, k, srcs, d, back):
+    """One changed body against Revit's, NET (own voids cut out). srcs = {'old','new','revit': ifc path}; back = Revit's coordinates -> ours, or None.
+    Returns (verdict, text): verdict BETTER / SAME / WORSE."""
+    c, tag = k.split(':'); h = hashlib.md5(k.encode()).hexdigest()[:8]; M = {}; U = {}; nv = {}
+    for side, src in srcs.items():
+        pn, pu = os.path.join(d, '%s_%s_%s_net.ifc' % (lab, side, h)), os.path.join(d, '%s_%s_%s.ifc' % (lab, side, h))
+        n = extract(src, tag, c, pn, voids=True)
+        if not n or not extract(src, tag, c, pu): raise RuntimeError('element not found in ' + side)
+        bk = back if side == 'revit' else None; nv[side] = n - 1; M[side] = mesh(pn, tag, bk); U[side] = mesh(pu, tag, bk)
+    vol = {x: volume(M[x]) for x in M}; R = vol['revit']
+    ev = lambda x: abs(vol[x] / R - 1) if R > 1e-9 else abs(vol[x])
+    gp = lambda P, x: (1000 * gap(P['revit'], P[x]) if back and P['revit'] is not None and P[x] is not None else None)
+    g = {x: gp(M, x) for x in ('old', 'new')}; gu = {x: gp(U, x) for x in ('old', 'new')}; f = lambda x: '-' if x is None else '%.1f' % x
+    how = 'gap' if g['old'] is not None and g['new'] is not None else 'net_volume'
+    if M['old'] is None and M['new'] is None: v = 'SAME'; how = 'nothing_left'            # nothing of it is left on our side, before and after
+    elif how == 'gap': v = 'BETTER' if g['new'] <= g['old'] + 0.05 else 'WORSE'            # 0.05 mm: the sampling's own noise
+    else: v = 'BETTER' if ev('new') <= ev('old') + 1e-9 else 'WORSE'
+    unc = gu['old'] is not None and gu['new'] is not None and gu['new'] > gu['old'] + 0.05
+    if v == 'WORSE' and nv['revit'] > 0 and M['revit'] is not None and U['revit'] is not None and len(M['revit'][1]) == len(U['revit'][1]) and abs(R - volume(U['revit'])) <= 1e-9 * max(R, 1e-9):
+        # Revit's net body came back UNCUT though it has voids. If a void reaches into the wall's box, the kernel failed to cut it: no reference body, no verdict.
+        import numpy as np, ifcopenshell
+        fo = ifcopenshell.open(os.path.join(d, '%s_revit_%s_net.ifc' % (lab, h))); lo, hi = U['revit'][0].min(0) + 0.001, U['revit'][0].max(0) - 0.001; reach = 0
+        for op in fo.by_type('IfcOpeningElement'):
+            mo = mesh_of(op, back)
+            if mo is not None and np.any(np.all((mo[0] >= lo) & (mo[0] <= hi), axis=1)): reach += 1
+        if reach: v = 'UNJUDGED'; how = 'revit_voids_left_uncut_by_the_kernel(%d reach into the wall)' % reach
+    if v == 'WORSE' and nv['old'] == nv['new'] < nv['revit'] and gu['old'] is not None and gu['new'] is not None and gu['new'] <= gu['old'] + 0.05:
+        # We write the same voids before and after, fewer than Revit: the missing void is in both net bodies alike. What the move changed is the
+        # uncut body, and that one is no further from Revit's: BETTER, and the missing void is counted (void_missing_before_and_after).
+        v = 'BETTER'; how = 'uncut_body(a void Revit has is missing before and after)'
+    txt = 'net_volume_m3 old=%.3f new=%.3f revit=%.3f voids old=%d new=%d revit=%d triangles old=%d new=%d revit=%d worst_gap_mm net old=%s new=%s uncut old=%s new=%s judged_by=%s' % (
+        vol['old'], vol['new'], R, nv['old'], nv['new'], nv['revit'], *[0 if M[x] is None else len(M[x][1]) for x in ('old', 'new', 'revit')], f(g['old']), f(g['new']), f(gu['old']), f(gu['new']),
+        how)
+    return v, txt, unc, (M, U, nv)
 
 
 def main():
     OLD, NEW = E.get('PIN_OLD'), E.get('PIN_NEW'); files = pairs(E.get('PIN_FILES')); revit = dict(pairs(E.get('PIN_REVIT')))
     nwc = {l: json.load(open(f)) for l, f in pairs(E.get('PIN_NWC_BOXES')) if os.path.exists(f)}
+    frames = {l: json.load(open(f)) for l, f in pairs(E.get('PIN_FRAME')) if os.path.exists(f)}
+    other = dict(pairs(E.get('PIN_REVIT_OTHER_SAVE'))); revit.update(other)    # a Revit IFC known to be ANOTHER save of the file: measured and counted, never a verdict
     if not OLD or not NEW or not files or not all(os.path.exists(x) for x in [OLD, NEW] + [f for _, f in files]):
         log('§W_RVT_PIN_MOVE verdict=INCONCLUSIVE reason=missing input (PIN_OLD, PIN_NEW, PIN_FILES) — nothing was judged'); return 2
     sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
     log('§W_RVT_PIN_MOVE_INPUT old_reader=%s new_reader=%s files=%d revit_ifcs=%d' % (sha(OLD), sha(NEW), len(files), len(revit)))
     results = {}
+    global CAP
+    cap = lambda rvt: (['flock', E['PIN_LOCK']] if os.path.getsize(rvt) > 500 << 20 and E.get('PIN_LOCK') else []) + ['systemd-run', '--user', '--scope', '--quiet', '-p',
+                       'MemoryMax=%s' % ('14G' if os.path.getsize(rvt) > 500 << 20 else '8G'), '-p', 'MemorySwapMax=0', '--']   # one big-file run at a time on this machine
     for lab, rvt in files:
+        CAP = cap(rvt)
         o = run(OLD, rvt, os.path.join(WORK, lab + '_old')); n = run(NEW, rvt, os.path.join(WORK, lab + '_new')); results[lab] = (o, n)
         if not (o['ok'] and n['ok']):
             log('§W_RVT_PIN_MOVE_PM1 file=%s INCONCLUSIVE old_ok=%s new_ok=%s' % (lab, o['ok'], n['ok'])); partial.append('PM1_' + lab); continue
@@ -173,16 +322,40 @@ def main():
     pm0 = same == 0 and red >= 1 and len(b0) > 0; judged.append('PM0')
     log('§W_RVT_PIN_MOVE_PM0_RED products=%d self_differs=%d one_coordinate_altered_differs=%d → %s' % (len(b0), same, red, 'PASS' if pm0 else 'FAIL (the compare cannot see a change)'))
     if not pm0: fails.append('PM0')
-    total_changed = 0; unjudged = 0
+    total_changed = 0; unjudged = 0; red_done = set()
     for lab in done:
         o, n = results[lab]; A, B = norm(open(o['ifc'], 'rb').read()), norm(open(n['ifc'], 'rb').read()); ident = A == B; del A, B
         bo, bn = bodies(o['ifc']), bodies(n['ifc']); only = sorted(set(bo) ^ set(bn)); ch = sorted(k for k in bo if k in bn and bo[k] != bn[k])
         judged.append('PM2_' + lab)
-        log('§W_RVT_PIN_MOVE_PM2 file=%s elements old=%d new=%d on_one_side_only=%d → %s' % (lab, len(bo), len(bn), len(only), 'PASS' if not only and bo else 'FAIL'))
-        if only or not bo: fails.append('PM2_' + lab)
+        ref = body_tags(revit[lab]) if lab in revit else (set(nwc[lab]) if lab in nwc else None); by = 'revit' if lab in revit else ('nwc' if lab in nwc else 'none')
+        side = {'new': sorted(set(bn) - set(bo)), 'old': sorted(set(bo) - set(bn))}; bad = collections.Counter(); good = collections.Counter(); noref = collections.Counter()
+        for sd, keys in side.items():
+            for k in keys:
+                c, tag = k.split(':')
+                if ref is None or not tag.isdigit(): noref[sd + ':' + c] += 1
+                elif (tag in ref) == (sd == 'new'): good[sd + ':' + c] += 1      # new side only and Autodesk has a body, or old side only and Autodesk has none
+                else: bad[sd + ':' + c] += 1
+        pm2 = bool(bo) and not bad
+        log('§W_RVT_PIN_MOVE_PM2 file=%s elements old=%d new=%d new_side_only=%d old_side_only=%d judged_by=%s backed=%s not_backed=%s no_reference=%s → %s' % (
+            lab, len(bo), len(bn), len(side['new']), len(side['old']), by, dict(good), dict(bad), dict(noref), 'PASS' if pm2 else 'FAIL'))
+        if not pm2: fails.append('PM2_' + lab)
+        if noref: partial.append('PM2 %s: %d on one side only with no Autodesk reference' % (lab, sum(noref.values())))
         cls = collections.Counter(k.split(':')[0] for k in ch); total_changed += len(ch); judged.append('PM3_' + lab)
         log('§W_RVT_PIN_MOVE_PM3 file=%s identical_but_for_write_stamps=%s bodies_compared=%d changed=%d by_class=%s' % (lab, ident, len(bo), len(ch), dict(cls)))
         if ident and ch: fails.append('PM3_' + lab + '_self_contradiction')
+        tally = collections.Counter(); backs = {}
+        if ch and lab in frames and lab in revit:                                           # PM3_FRAME: is the frame right? Unchanged bodies must already sit on Revit's
+            import numpy as np
+            Rm, tv = np.array(frames[lab]['R']), np.array(frames[lab]['t']); bk = lambda v: (v - tv) @ Rm; d = os.path.join(WORK, 'pm3'); os.makedirs(d, exist_ok=True); gs = []
+            for k in sorted(x for x in bo if x in bn and bo[x] == bn[x] and x.startswith('IFCWALL:') and x.split(':')[1].isdigit())[::7][:40]:
+                try:
+                    v, txt, unc, (M, U, nv) = judge_net(lab, k, {'old': o['ifc'], 'new': n['ifc'], 'revit': revit[lab]}, d, bk)
+                    if U['revit'] is not None and U['new'] is not None: gs.append(1000 * gap(U['revit'], U['new']))
+                except Exception: pass
+            med = float(np.median(gs)) if gs else None; okf = med is not None and med <= 50.0
+            log('§W_RVT_PIN_MOVE_PM3_FRAME file=%s unchanged_walls_measured=%d median_gap_mm=%s within_5mm=%d → %s' % (
+                lab, len(gs), '-' if med is None else '%.1f' % med, sum(1 for x in gs if x <= 5.0), 'frame holds: distances judged' if okf else 'NO FRAME (net volume judges instead)'))
+            if okf: backs[lab] = bk
         for k in ch:
             c, tag = k.split(':'); r = revit.get(lab)
             if not r and tag in nwc.get(lab, {}) and c != 'IFCOPENINGELEMENT':      # an .nwc holds no openings: the box under a door's id is the door's
@@ -204,6 +377,28 @@ def main():
                 continue
             if not r or not tag.isdigit():
                 unjudged += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED (no Revit IFC given for this file)' % (lab, c)); continue
+            if c != 'IFCOPENINGELEMENT':
+                try:
+                    import numpy as np
+                    d = os.path.join(WORK, 'pm3'); os.makedirs(d, exist_ok=True); back = backs.get(lab)
+                    v, txt, unc, (M, U, nv) = judge_net(lab, k, {'old': o['ifc'], 'new': n['ifc'], 'revit': r}, d, back)
+                    tally[v] += 1; tally['uncut_further'] += bool(unc); tally['void_missing'] += 'a void Revit has is missing' in txt
+                    log('   §PM3_BODY file=%s class=%s %s → %s%s' % (lab, c, txt, v, ' (counted: the reference is another save)' if lab in other else ''))
+                    if v == 'WORSE' and lab not in other: fails.append('PM3_' + lab + '_worse')
+                    if v == 'UNJUDGED': unjudged += 1
+                    if 'precision' not in red_done and U['revit'] is not None:           # RED 1: the same mesh at map coordinates
+                        far = (U['revit'][0] + np.array([465000.0, 2766000.0, 0.0]), U['revit'][1]); a0, c0 = volume(U['revit'], True), volume(U['revit'])
+                        da, dc = abs(volume(far, True) - a0), abs(volume(far) - c0); okp = dc <= 1e-9 * max(c0, 1e-9) and da > dc; red_done.add('precision'); judged.append('PM3_RED_PRECISION')
+                        log('§W_RVT_PIN_MOVE_PM3_RED_PRECISION one body moved to map coordinates: volume_m3=%.6f sum_about_origin_differs_m3=%.6f sum_about_own_centre_differs_m3=%.9f → %s' % (
+                            c0, da, dc, 'PASS (the origin sum loses it, the centred sum does not)' if okp else 'FAIL'))
+                        if not okp: fails.append('PM3_RED_PRECISION')
+                    if 'voids' not in red_done and nv['revit'] > 0 and U['revit'] is not None:   # RED 2: a void must make the body smaller
+                        vu, vn = volume(U['revit']), volume(M['revit']); okv = vn < vu - 1e-9; red_done.add('voids'); judged.append('PM3_RED_VOIDS')
+                        log('§W_RVT_PIN_MOVE_PM3_RED_VOIDS a Revit body with %d void(s): uncut_m3=%.3f net_m3=%.3f → %s' % (nv['revit'], vu, vn, 'PASS (the judge sees the void)' if okv else 'FAIL'))
+                        if not okv: fails.append('PM3_RED_VOIDS')
+                except Exception as ex:
+                    unjudged += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED %s' % (lab, c, repr(ex)[:140]))
+                continue
             try:
                 d = os.path.join(WORK, 'pm3'); os.makedirs(d, exist_ok=True); M = {}
                 for side, src in (('old', o['ifc']), ('new', n['ifc']), ('revit', r)):
@@ -217,6 +412,10 @@ def main():
                 if not better: fails.append('PM3_' + lab + '_worse')
             except Exception as ex:
                 unjudged += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED %s' % (lab, c, repr(ex)[:140]))
+        if tally:
+            log('§W_RVT_PIN_MOVE_PM3_JUDGED file=%s reference=%s better=%d same=%d worse=%d unjudged=%d void_missing_before_and_after=%d uncut_body_further=%d' % (
+                lab, 'another_save(counted, no verdict)' if lab in other else 'revit', tally['BETTER'], tally['SAME'], tally['WORSE'], tally['UNJUDGED'], tally['void_missing'], tally['uncut_further']))
+            if lab in other: partial.append('PM3 %s: its Revit IFC is another save (%d nearer, %d further, counted)' % (lab, tally['BETTER'], tally['WORSE']))
         ro, rn = o['reasons'], n['reasons']; d = {k: (ro.get(k, 0), rn.get(k, 0)) for k in set(ro) | set(rn) if ro.get(k, 0) != rn.get(k, 0)}
         log('§W_RVT_PIN_MOVE_PM4 file=%s refusals old=%d new=%d changed_reasons=%s' % (lab, sum(ro.values()), sum(rn.values()), d))
     if unjudged: partial.append('PM3 %d changed bodies unjudged' % unjudged)
@@ -241,6 +440,26 @@ def main():
             if not pm5: fails.append('PM5')
     else:
         log('§W_RVT_PIN_MOVE_PM5 INCONCLUSIVE no PIN_WASM_SAMPLE'); partial.append('PM5')
+    # PM6 the tab's 32-bit limit of 1,000,000 values per saved graph
+    red = E.get('PIN_BUDGET_RED'); redn = None
+    if red and os.path.exists(red):
+        rr = (json.load(open(red)).get('exported') or {}).get('saved_mesh_refusals') or {}; redn = budget(dict(rr))
+    log('§W_RVT_PIN_MOVE_PM6_RED limit_refusals_in_a_run_that_hit_the_limit=%s → %s' % (redn, 'RED AS EXPECTED (the count can be above 0)' if redn else 'NO CONTROL (PM6 cannot be judged)'))
+    p6 = []
+    for lab, rvt in files:
+        if lab not in done: continue
+        n = results[lab][1]
+        if n['rss_mb'] == '?' or n['rss_mb'] > 4096:
+            log('§W_RVT_PIN_MOVE_PM6 file=%s SKIPPED native_peak_mb=%s (over the 4 GiB a tab holds: read by the 64-bit instrument, limit 8,000,000)' % (lab, n['rss_mb'])); continue
+        CAP = cap(rvt); t = run(NEW, rvt, os.path.join(WORK, lab + '_new_tab_limit'), ['--saved-mesh-graph-values', '1000000'])
+        if not t['ok']:
+            log('§W_RVT_PIN_MOVE_PM6 file=%s INCONCLUSIVE the limited run wrote no IFC' % lab); partial.append('PM6_' + lab); continue
+        d, l = budget(n['reasons']), budget(t['reasons']); same = norm(open(t['ifc'], 'rb').read()) == norm(open(n['ifc'], 'rb').read()); ok6 = d == 0 and l == 0 and same; p6.append(ok6)
+        log('§W_RVT_PIN_MOVE_PM6 file=%s native_peak_mb=%s limit_refusals default=%d at_1000000=%d ifc_equal_but_for_stamps=%s → %s' % (lab, n['rss_mb'], d, l, same, 'PASS' if ok6 else 'FAIL'))
+    if not redn or not p6: partial.append('PM6 not judged')
+    else:
+        judged.append('PM6')
+        if not all(p6): fails.append('PM6')
     core = 'PM0' in judged and any(j.startswith('PM3_') for j in judged)
     v = 'FAIL ' + ','.join(fails) if fails else ('INCONCLUSIVE (nothing compared)' if not core else ('PASS (partial; ' + '; '.join(partial) + ')' if partial else 'PASS'))
     log('§W_RVT_PIN_MOVE verdict=%s files=%d changed_bodies=%d judged=%s' % (v, len(done), total_changed, ','.join(judged)))

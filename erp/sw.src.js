@@ -260,6 +260,7 @@ const PRECACHE_ASSETS = [
   'processes/ImportGLJournal.js',   // verbatim ImportGLJournal.java (AD_Process 220), W-IMPORT-GLJOURNAL
   'model_journal.js',   // MJournal / MJournalBatch DocAction classes, W-IMPORT-GLJOURNAL
   'model_bankstatement.js',   // MBankStatement DocAction + MBankStatementLine hooks, W-BANKSTATEMENT
+  'model_cash.js',   // MCash DocAction + MCashLine hooks, W-CASH-JOURNAL
   'model_requisition.js',   // W-DOCACTION-4
   'model_banktransfer.js',   // W-DOCACTION-4
   'model_depositbatch.js',   // W-DOCACTION-4

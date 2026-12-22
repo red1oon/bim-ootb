@@ -1,11 +1,12 @@
 #!/bin/bash
-# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (ac16c88a95ad) + patches/rvt-rs-*.patch (0002 graph-value budget, 0003 unscaled instances + GText, 0004 door holes), in order.
-# (0001 GFlipControl is upstream since ac16c88a, rvt-rs #2379, so it is no longer carried: prompts/RVT_LANE.md §RVT-PIN-AC16C88.)
+# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (c696cd4d0b31) + patches/rvt-rs-*.patch (0004 door holes), in order.
+# (0001 GFlipControl is upstream since ac16c88a, rvt-rs #2379; 0002 the graph-value limit and 0003 unscaled instances + GText since c696cd4d, rvt-rs #2410:
+# none is carried any more. prompts/RVT_LANE.md §RVT-PIN-AC16C88, §RVT-PIN-C696CD4.)
 # Every build that compiles rvt-rs uses THIS directory: the local instrument (tools/rvt-vault/Cargo.toml [patch]) and the tab's wasm
-# (tools/rvt-readers/build_wasm.sh). Spec: prompts/RVT_LANE.md §RVT-FLIP-SHIP, §RVT-PIN-AC16C88. Read the § line; the exit code is not evidence.
+# (tools/rvt-readers/build_wasm.sh). Spec: prompts/RVT_LANE.md §RVT-FLIP-SHIP, §RVT-PIN-C696CD4. Read the § line; the exit code is not evidence.
 # usage: bash tools/rvt-readers/patch_rvt_rs.sh      (runs fetch.sh rvt-rs first; idempotent; src/ is gitignored)
 set -u
-HERE=$(cd "$(dirname "$0")" && pwd); SRC=$HERE/src; PIN=ac16c88a95ad9830cd5b519190f1a5e1b2cf95a5
+HERE=$(cd "$(dirname "$0")" && pwd); SRC=$HERE/src; PIN=c696cd4d0b31e0244a3c957b9c3d73d5efac354f
 bash "$HERE/fetch.sh" rvt-rs | tail -2
 D=$SRC/rvt-rs-patched
 if [ ! -d "$D/.git" ]; then git clone -q --no-checkout "$SRC/rvt-rs" "$D" || { echo "§RVT_PATCH FAIL clone"; exit 1; }; fi

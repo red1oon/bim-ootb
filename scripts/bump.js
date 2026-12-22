@@ -197,7 +197,7 @@ function parityGate() {
   fs.mkdirSync(home, { recursive: true });
   const log = path.join(home, `bump_parity_${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}_${process.pid}.log`);
   fs.writeFileSync(log, out);
-  const WORDS = new Set(['PASS', 'PASS-with-INCONCLUSIVE', 'FAIL', 'HARNESS-FAIL', 'NOT-RUN', 'INCONCLUSIVE']);
+  const WORDS = new Set(['PASS', 'PASS-with-INCONCLUSIVE', 'HARNESS-PASS', 'HARNESS-PASS-with-INCONCLUSIVE', 'FAIL', 'HARNESS-FAIL', 'NOT-RUN', 'INCONCLUSIVE']);   // HARNESS-PASS*: M3's passing words (bim-compiler SQLiteIDEMPIERE §G6-g) - unlisted, a passing M3 was left out of the count
   const verdicts = [];   // "TAG:WORD", first recognised word after §<TAG>_VERDICT (some lines carry a witness id first)
   for (const line of out.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) {
     const m = /^\s*§(\w+?)_VERDICT\s+(.*)$/.exec(line);

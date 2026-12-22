@@ -1,6 +1,6 @@
 {
  "app": "erp", "schema": 1, "sw": "erp/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
- "depsReview": {"by":"owner","on":"2026-11-29","tool":"8868004ace14cc20d792f35bb422dec1fb49cc47bfac11f06790a8ab7284a228"},
+ "depsReview": {"by":"owner","on":"2026-11-29","tool":"93a72b25c4a1de847807a3f6996dbe829da63e98186752e06d7f9a2c3e3c433b"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
   "capex/dash.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["capex/adapters.js","capex/tiles.js"],"uses":["capex/pa_tiles.js","erp/ad_callout.js","erp/goal_engine.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -175,6 +175,7 @@
   "erp/model_asi.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/model_layer.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_PRODUCT_ATTRIBUTE_ASI.md"},
   "erp/model_bankstatement.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/model_layer.js","erp/model_trade.js"],"uses":["erp/model_match.js"],"notDeps":[],"owner":"prompts/MIGRATE_INSTALL_TENANT.md"},
   "erp/model_banktransfer.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/model_layer.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},
+  "erp/model_cash.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/model_layer.js","erp/model_trade.js"],"uses":["erp/model_match.js"],"notDeps":[],"owner":"prompts/SQLiteIDEMPIERE.md"},
   "erp/model_cost.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/bigdecimal.js","erp/model_layer.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_MODEL_LAYER.md"},
   "erp/model_ctor.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/bigdecimal.js","erp/model_layer.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":""},
   "erp/model_dd.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/model_layer.js","erp/model_trade.js"],"uses":[],"notDeps":[],"owner":"prompts/mfg/LIBERO_DD_SPEC.md"},
@@ -591,6 +592,7 @@
    {"kind":"tag","as":"model_inventory.js"},
    {"kind":"tag","as":"model_journal.js"},
    {"kind":"tag","as":"model_bankstatement.js"},
+   {"kind":"tag","as":"model_cash.js"},
    {"kind":"tag","as":"model_requisition.js"},
    {"kind":"tag","as":"model_banktransfer.js"},
    {"kind":"tag","as":"model_depositbatch.js"},
@@ -1056,6 +1058,7 @@
   "processes/ImportGLJournal.js",
   "model_journal.js",
   "model_bankstatement.js",
+  "model_cash.js",
   "model_requisition.js",
   "model_banktransfer.js",
   "model_depositbatch.js",

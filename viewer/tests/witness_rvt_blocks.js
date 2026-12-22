@@ -6,6 +6,8 @@
 //   architecture file, (b) "scaled instance mode is not qualified" (a flagged GInstance on a 2023+ file, whatever its matrix) + GText on the
 //   school. Patches 0002 + 0003 lift them. Does each element they newly draw match AUTODESK'S OWN geometry of it (a number, never a look),
 //   and does nothing that was drawn before change?
+//   Since pin c696cd4d both fixes are UPSTREAM (rvt-rs #2410, prompts/RVT_LANE.md §RVT-PIN-C696CD4) and the patches are dropped: NEW = our current
+//   reader, BASE = the kept plain build of pin ac16c88, the last pin that still shows both defects (F3 needs a reader that does).
 //   F1a architecture file: budget refusals of the NEW reader = 0; every newly drawn element matches Revit's own IFC by ElementId (sorted local
 //       extents within 5 cm, or the least-area box where the two IFCs turn the body about its own axis); one miss = FAIL; none judged = VACUOUS
 //   F1b school: scaled-instance refusals of the NEW reader <= the non-rotation count it must keep refusing; every newly drawn element matches the
@@ -27,7 +29,7 @@ fs.mkdirSync(WORK, { recursive: true });
 const out = []; const log = s => { out.push(s); console.log(s); fs.writeFileSync(LOG, out.join('\n') + '\n'); };
 const CAP = ['systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=14G', '-p', 'MemorySwapMax=0', '--', 'nice', '-n', '19'];   // an uncapped reader OOM-killed the terminal once
 const IFC_NEW = E.IFC_NEW || path.join(H, '.cache/rvt_bridge/rvt-ifc-blocks-target/release/rvt-ifc');
-const IFC_BASE = E.IFC_BASE || path.join(H, '.cache/rvt_bridge/rvt-ifc-flip-target/release/rvt-ifc');   // the pin with NO patch of ours (was pin + 0001 before the pin held it: §RVT-PIN-AC16C88); give it by IFC_BASE
+const IFC_BASE = E.IFC_BASE || path.join(H, '.cache/rvt_bridge/rvt-ifc-flip-target/release/rvt-ifc');   // a reader WITHOUT the two fixes: the plain build of pin ac16c88 since §RVT-PIN-C696CD4 (before: the pin with no patch of ours); give it by IFC_BASE
 const VAULT_NEW = E.VAULT_NEW || path.join(H, '.cache/rvt_bridge/vault-target/release/rvt-vault');
 const PUB = path.join(H, '.cache/rvt_bridge/public/magnetar'), SAMPLES = ['2024_Core_Interior.rvt', 'Revit_IFC5_Einhoven.rvt'].map(n => path.join(PUB, n));
 const PROBE = path.join(__dirname, 'witness_rvt_blocks_probe.py'), HIST = path.join(__dirname, 'witness_rvt_flip_doors_probe.py');

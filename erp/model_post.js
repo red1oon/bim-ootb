@@ -16,7 +16,7 @@
   else root.ModelPost = factory(root.ModelLayer, root.ModelTrade, root.BigDecimal);
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, T, BigDecimal) {
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
-  var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_projectissue: 623, m_requisition: 702 };
+  var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_cash: 407, c_projectissue: 623, m_requisition: 702 };
 
   function schemas(trx) {                                                                 // MAcctSchema.getClientAcctSchema — primary first
     var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [trx.env.client])[0];
@@ -51,7 +51,6 @@
     inTransit: function (t, b, s) { return vc(t, 'c_bankaccount_acct', 'b_intransit_acct', 'c_bankaccount_id', b, s); },
     unallocated: function (t, b, s) { return vc(t, 'c_bankaccount_acct', 'b_unallocatedcash_acct', 'c_bankaccount_id', b, s); },
     paymentSelect: function (t, b, s) { return vc(t, 'c_bankaccount_acct', 'b_paymentselect_acct', 'c_bankaccount_id', b, s); },              // Doc.java:1434
-    cashTransfer: function (t, cb, s) { return vc(t, 'c_cashbook_acct', 'cb_cashtransfer_acct', 'c_cashbook_id', cb, s); },                   // Doc.java:1493
     prepaymentC: function (t, bp, s) { return vc(t, 'c_bp_customer_acct', 'c_prepayment_acct', 'c_bpartner_id', bp, s); },                    // Doc.java:1418
     prepaymentV: function (t, bp, s) { return vc(t, 'c_bp_vendor_acct', 'v_prepayment_acct', 'c_bpartner_id', bp, s); },
     discountExp: function (t, bp, s) { return bpg(t, 'paydiscount_exp_acct', bp, s); },                                                       // Doc.java:1441-1456 (the BP's group)
@@ -881,6 +880,41 @@
     return !F.err;
   }
 
+  // Doc_Cash (acct/Doc_Cash.java :49-250, DocLine_Cash.java :39-137; bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.4) - loadDocumentDetails :58-74 (DateDoc = StatementDate, the document currency = the cash book's),
+  //   loadLines :82-98 (MCash.getLines: the ACTIVE lines; a line with an invoice carries the invoice's partner, DocLine_Cash :50-54), createFacts :150-248. Per line, by CashType: Expense DR CashExpense (-Amount);
+  //   Receipt CR CashReceipt; Charge = the charge account (-Amount); Difference = CashDifference (-Amount); Invoice = CashTransfer (-Amount) in the LINE's currency; Transfer = the line bank account's
+  //   BankInTransit (-Amount) in the line's currency; a line in another currency than the book books its own CashAsset leg, the others add up to ONE CashAsset line (BF 2904269: none when zero).
+  //   Accounts: C_CashBook_Acct / C_BankAccount_Acct / C_Charge_Acct by schema with NO default fallback (Doc.getAccount :1478-1502 + :1560-1590, MCharge.getAccount) = acctOf; an account that is not there
+  //   books no line (Fact.createLine :116-122) and post() balances the source on Suspense Balancing (MEASURED on the pilot: cash book 101 has no CB_Asset_Acct in schema 200000 -> 698).
+  //   Doc_Cash.getBalance :104-121 answers zero whatever the lines are (never NotBalanced by the header amount).
+  function Doc_Cash(trx, cash, as, F) {
+    var sch = as.c_acctschema_id, cb = nz(cash.c_cashbook_id) ? trx.get('c_cashbook', cash.c_cashbook_id) : null;
+    if (!cb) { F.err = 'C_CashBook_ID not set'; return false; }                                                                    // :153-158 p_Error
+    var docCur = cb.c_currency_id, ctx = Doc(trx, 'c_cash', cash, { documentno: cash.name, dateDoc: cash.statementdate, dateAcct: cash.dateacct, c_currency_id: docCur });   // MCash.getDocumentNo :274 = the Name
+    var book = function (col) { return acctOf(trx, 'c_cashbook_acct', col, 'c_cashbook_id', cb.c_cashbook_id, sch); }, asset = book('cb_asset_acct'), assetAmt = Z;
+    var signed = function (dl, acct, cur, amt) { return amt.signum() < 0 ? createLine(F, ctx, dl, acct, cur, null, amt.abs()) : createLine(F, ctx, dl, acct, cur, amt, null); };   // Fact.createLine(docLine, account, cur, Amt) :205-211
+    var lines = trx.find('c_cashline', { c_cash_id: cash.c_cash_id }, ['line', 'c_cashline_id']).filter(function (l) { return l.isactive !== 'N'; });
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i], dl = DocLine(trx, 'c_cashline', l), amt = D(l.amount == null ? 0 : l.amount), lcur = nz(l.c_currency_id) ? l.c_currency_id : docCur, same = String(lcur) === String(docCur);
+      if (nz(l.c_invoice_id)) { var inv = trx.get('c_invoice', l.c_invoice_id); if (inv) dl.c_bpartner_id = inv.c_bpartner_id; }   // DocLine_Cash :50-54
+      if (l.cashtype === 'E') { createLine(F, ctx, dl, book('cb_expense_acct'), docCur, amt.negate(), null); assetAmt = assetAmt.subtract(amt.negate()); }          // :175-181
+      else if (l.cashtype === 'R') { assetAmt = assetAmt.add(amt); createLine(F, ctx, dl, book('cb_receipt_acct'), docCur, null, amt); }                             // :183-189
+      else if (l.cashtype === 'C') { signed(dl, nz(l.c_charge_id) ? acctOf(trx, 'c_charge_acct', 'ch_expense_acct', 'c_charge_id', l.c_charge_id, sch) : null, docCur, amt.negate()); assetAmt = assetAmt.subtract(amt.negate()); }   // :191-197 DocLine.getChargeAccount
+      else if (l.cashtype === 'D') { signed(dl, book('cb_differences_acct'), docCur, amt.negate()); assetAmt = assetAmt.add(amt); }                                  // :199-205
+      else if (l.cashtype === 'I') {                                                                                                                                  // :207-218 the invoice is in ITS currency
+        if (same) assetAmt = assetAmt.add(amt); else signed(dl, asset, lcur, amt);
+        signed(dl, book('cb_cashtransfer_acct'), lcur, amt.negate());
+      } else if (l.cashtype === 'T') {                                                                                                                                // :220-235 the transfer is in the BANK ACCOUNT's currency
+        signed(dl, nz(l.c_bankaccount_id) ? acctOf(trx, 'c_bankaccount_acct', 'b_intransit_acct', 'c_bankaccount_id', l.c_bankaccount_id, sch) : null, lcur, amt.negate());
+        if (same) assetAmt = assetAmt.add(amt); else signed(dl, asset, lcur, amt);
+      }
+      if (F.err) return false;
+    }
+    if (assetAmt.signum() !== 0) signed(null, asset, docCur, assetAmt);                                                           // :238-242 Cash Asset
+    F.docCurrency = docCur;                                                                                                        // a source-unbalanced journal (an account that is not there) is balanced by post() (Fact.balanceSource)
+    return !F.err;
+  }
+
   // ── the Doc_* classes: createFacts(trx, doc, as, fact) ──
   var DOC = {
     c_order: function () { return true; },                                                  // Doc_Order: no commitment accounting → no facts, Posted='Y'
@@ -893,6 +927,7 @@
     c_projectissue: function (trx, pi, as, F) { return Doc_ProjectIssue(trx, pi, as, F); },                                 // IU5 (W-PROJECT-ISSUE-POST)
     gl_journal: function (trx, j, as, F) { return Doc_GLJournal(trx, j, as, F); },
     c_bankstatement: function (trx, bs, as, F) { return Doc_BankStatement(trx, bs, as, F); },
+    c_cash: function (trx, c, as, F) { return Doc_Cash(trx, c, as, F); },                                                      // §G6-n.4 (W-CASH-JOURNAL)
     c_invoice: function (trx, inv, as, F) {                                                  // Doc_Invoice.createFacts ARI :~360-460
       var dt = T.dt(trx, docTypeIdOf(trx, 'c_invoice', inv)), cur = inv.c_currency_id,   /* Doc.getC_DocType_ID :1911-1925: C_DocType_ID 0 (a draft) -> C_DocTypeTarget_ID */ from = locOfOrg(trx, inv.ad_org_id), to = locOfBP(trx, inv.c_bpartner_location_id);
       // FactLine.setDocumentInfo :364-500 — "<DocumentNo>" + (" #<Line>" + " (<line desc | doc desc>)" | " (<doc desc>)") — the reversal's "({->orig))" lands here
@@ -942,7 +977,14 @@
         if (!pr || !nz(pr.b)) return null; if (nz(pr.ch)) return ACCT.chargeExpense(trx, pr.ch, sch);
         if (Y(pr.pp)) return Y(pr.rc) ? ACCT.prepaymentC(trx, r.l.c_bpartner_id, sch) : ACCT.prepaymentV(trx, r.l.c_bpartner_id, sch);
         return pr.t === 'APP' ? ACCT.paymentSelect(trx, pr.b, sch) : ACCT.unallocated(trx, pr.b, sch); }
-      function cashAcct(r) { var cb = trx.q('SELECT c.c_cashbook_id AS b FROM c_cash c, c_cashline cl WHERE c.c_cash_id=cl.c_cash_id AND cl.c_cashline_id=?', [r.cl.c_cashline_id])[0]; return cb && nz(cb.b) ? ACCT.cashTransfer(trx, cb.b, sch) : null; }
+      // getCashAcct :791-804 reads the cash book with DB.getSQLValue(null, ...) = OUTSIDE the completing transaction (Trx.committed: not this Trx's own rows, nor those of the host's open composite): a Cash Journal created and completed in ONE
+      //   transaction is not visible to it -> no account -> Fact.createLine books NO clearing leg (:116-122) and the fact is balanced on Suspense Balancing / Realized Loss; saved first and completed after, it books
+      //   Cash Transfer (bim-compiler prompts/SQLiteIDEMPIERE.md §68 F32, §G6-n.4; MEASURED on the pilot: allocation 1002233 = 698 / 723, allocation 1002232 = 516). The account itself: C_CashBook_Acct, no default (acctOf).
+      function cashAcct(r) { var out = trx.committed('c_cashline', r.cl.c_cashline_id) && trx.committed('c_cash', r.cl.c_cash_id), cb = CASH_BRK ? { b: (trx.get('c_cash', r.cl.c_cash_id) || {}).c_cashbook_id } : out ? trx.q('SELECT c.c_cashbook_id AS b FROM c_cash c, c_cashline cl WHERE c.c_cash_id=cl.c_cash_id AND cl.c_cashline_id=?', [r.cl.c_cashline_id])[0] : null;
+        var a = cb && nz(cb.b) ? acctOf(trx, 'c_cashbook_acct', 'cb_cashtransfer_acct', 'c_cashbook_id', cb.b, sch) : null;
+        if (a == null) trx.say('§MODEL-POST allocation=' + h.c_allocationhdr_id + ' schema=' + sch + ' cash line ' + r.cl.c_cashline_id + ': no cash book account readable outside this transaction - no clearing leg (Doc_AllocationHdr.getCashAcct :791-804)');
+        return a; }
+      var CASH_BRK = (typeof process !== 'undefined' && process.env && process.env.G6N4_BREAK) === 'intrx';   // witness falsifier only (W-CASH-JOURNAL): the cash book read INSIDE the transaction
       var fx = String(cur) !== String(as.c_currency_id), bad = null, isSOpay = function (q) { return !!q.inv && Y(q.inv.issotrx); };
       for (var i = 0; i < rows.length && !bad; i++) {
         var r = rows[i], l = r.l, bp = l.c_bpartner_id;
@@ -954,7 +996,7 @@
         if (isSO) {                                                                          // :288-379
           var rec = ACCT.receivable(trx, bp, sch);
           if (!pice && clr != null && String(clr) === String(rec) && !interOrg) src = r.disc.add(r.wo);   // :303-308 avoid clearing accounts
-          else if (r.pay || r.cl) F.line(clr, cur, r.amt, null, withOrg(clrOrg));            // :316-333 Payment / Cash DR (org = payment / cash line)
+          else if (r.pay || (r.cl && clr != null)) F.line(clr, cur, r.amt, null, withOrg(clrOrg));   // :316-333 Payment / Cash DR (org = payment / cash line); a cash line without an account books none
           if (r.disc.signum() !== 0) F.line(ACCT.discountExp(trx, bp, sch), cur, r.disc, null, withOrg(payOrg));   // :338 Discount DR
           if (r.wo.signum() !== 0) F.line(ACCT.writeOff(trx, bp, sch), cur, r.wo, null, withOrg(payOrg));         // :346 Write off DR
           F.line(rec, cur, null, src, withOrg(Number(r.inv.ad_org_id))); mac = rec;          // :357-365 AR Invoice Amount CR (org = invoice)
@@ -964,7 +1006,7 @@
           F.line(liab, cur, src.negate(), null, withOrg(Number(r.inv.ad_org_id))); mac = liab;   // :409-424 AP Invoice Amount DR (the amount is negative)
           if (r.disc.signum() !== 0) F.line(ACCT.discountRev(trx, bp, sch), cur, null, r.disc.negate(), withOrg(payOrg));   // :441 Discount CR
           if (r.wo.signum() !== 0) F.line(ACCT.writeOff(trx, bp, sch), cur, null, r.wo.negate(), withOrg(payOrg));         // :449 Write off CR
-          if (usingClearing && (r.pay || r.cl)) F.line(clr, cur, null, r.amt.negate(), withOrg(clrOrg));   // :455-470 Payment / Cash CR
+          if (usingClearing && (r.pay || (r.cl && clr != null))) F.line(clr, cur, null, r.amt.negate(), withOrg(clrOrg));   // :455-470 Payment / Cash CR (a cash line without an account books none)
         }
         if (tcOn && ((tcD && r.disc.signum() !== 0) || (tcW && r.wo.signum() !== 0))) {      // :469-490 VAT Tax Correction (createTaxCorrection :825-877, Doc_AllocationTax.createEntries :1991-2190)
           var dAmt = tcD ? r.disc : Z, wAmt = tcW ? r.wo : Z, discAcct = isSO ? ACCT.discountExp(trx, bp, sch) : ACCT.discountRev(trx, bp, sch), woAcct = ACCT.writeOff(trx, bp, sch);
@@ -1101,10 +1143,10 @@
     if (!repost && (doc.posted === 'Y')) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' AlreadyPosted'); return false; }
     var dtId = docTypeIdOf(trx, table, doc), dt = dtId ? T.dt(trx, dtId) : null, glcat = dt ? dt.gl_category_id : null;
     if (!glcat && dt == null && BASETYPE[table] == null) { var g0 = trx.q("SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? AND isdefault='Y'", [trx.env.client])[0]; glcat = g0 ? g0.g : null; }
-    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, out = [], exc = null, excAs = null;
+    var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, loadError = null, out = [], exc = null, excAs = null;
     var sp = trx.setSavepoint();                                                              // DocManager.postDocument :390 - one savepoint around every schema
     schemas(trx).forEach(function (as) {
-      if (why || deferred) return;
+      if (why || deferred || loadError != null) return;
       if (repost) {                                                                            // Doc.deleteAcct :768-802
         var old = trx.find('fact_acct', { ad_table_id: tid, record_id: doc[key], c_acctschema_id: as.c_acctschema_id });
         if (old.length) {
@@ -1119,6 +1161,7 @@
       try { ok = fn(trx, doc, as, F); }
       catch (e) { if (!e || !e.jclass) throw e; exc = e; excAs = as; why = String(e); return; }   // Doc.post :680-686 - a Java exception from postLogic => status E, p_Error = e.toString() (a twin-side JS error is NOT one: it propagates)
       if (ok === 'DEFER') { deferred = true; return; }
+      if (F.loadError != null) { loadError = String(F.loadError); return; }                     // Doc.post :611-613 - loadDocumentDetails answered an error text
       if (!ok || F.err) { why = F.err || 'createFacts failed'; excAs = as; return; }
       F.lines.forEach(function (f) { if (!nz(f.ad_org_id)) f.ad_org_id = f._dl && nz(f._dl.ad_org_id) ? f._dl.ad_org_id : doc.ad_org_id; });   // FactLine.getAD_Org_ID default (line, else doc) - resolved BEFORE the segment check reads it
       if (!F.sourceBalanced()) {                                                                // Doc.postLogic :851-857
@@ -1138,6 +1181,11 @@
     });
     if (deferred) { trx.rollbackTo(sp); trx.update(table, doc, { posted: 'd' });   // Doc.post :612-618 defers before deleteAcct
       trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=d (deferred)'); return false; }
+    // Doc.post :611-613 `p_Error = loadDocumentDetails(); if (p_Error != null) return p_Error;` - BEFORE any fact and before the posting note (:706-750); the Doc starts with p_Status = STATUS_Error (:351), so
+    //   DocManager.postDocument :412-450 rolls the savepoint back and saves Posted = E. A Doc class says so with F.loadError = '<text>' (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.5: Libero's Doc_DDOrder /
+    //   Doc_PPOrder answer STATUS_Posted there; MEASURED on the pilot: 25 of 25 completed DD_Order read Posted E, no AD_Note).
+    if (loadError != null) { trx.rollbackTo(sp); trx.update(table, trx.get(table, doc[key]), { posted: 'E' });
+      trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=E error="' + loadError.slice(0, 160) + '" (loadDocumentDetails: no fact, no AD_Note)'); return false; }
     if (exc) return postError(trx, sp, table, doc[key], dt, excAs, 'E', exc);
     // Doc.postLogic :817-830 - createFacts returned null with p_Error set by the Doc class ("No Costs for X", "Original Shipment/Receipt not posted yet", ...) => status E, the
     //   same savepoint rollback + Posted + AD_Note as an exception (the note text carries p_Error alone, no class name). A twin-side "not ported - named" refusal is NOT a legacy
