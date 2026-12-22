@@ -786,7 +786,7 @@
           console.log('§DXF-STAIR storey=' + st.name + ' mark=(' + mk.x + ',' + mk.y + ') risers=' + mk.risers + ' rise_label=' + mk.rise_mm + ' going=' + mk.going_mm + (r.info ? ' rise_model=' + r.info.rise_model_mm + ' walk_m=' + r.info.walk_m + ' start_m=' + r.info.start_m : '') +
             ' z=' + b0 + '..' + (zr ? mk.z1 : b1) + ' treads=' + r.treads + ' top_riser=' + !!r.top_riser + ' verts=' + (r.body ? r.body.vertices.length : 0) + (r.gaps.length ? ' gaps=' + r.gaps.map(function (g) { return g.code; }).join(',') : '') + ' (§10.14 positioned, fill)');
           if (r.body) {
-            els.push(_trace('dxf2bim_import:stair', { guid: hashHex('stair|' + st.name + '|' + JSON.stringify(mk) + '|' + r.info.outline_handle).slice(0, 32), class: 'IfcStairFlight', ifc: { PredefinedType: r.info.turns ? 'WINDER' : 'STRAIGHT' }, handle: String(r.info.outline_handle), layer: OVHD_STRS, piece: 0,
+            els.push(_trace('dxf2bim_import:stair-mark', { guid: hashHex('stair|' + st.name + '|' + JSON.stringify(mk) + '|' + r.info.outline_handle).slice(0, 32), class: 'IfcStairFlight', ifc: { PredefinedType: r.info.turns ? 'WINDER' : 'STRAIGHT' }, handle: String(r.info.outline_handle), layer: OVHD_STRS, piece: 0,
               vertices: r.body.vertices, faces: r.body.faces, storey: st.name, sheet: st.sheet, stair: r.info }));
             R.stairs.push({ storey: st.name, info: r.info, treads: r.tread_list, mark: [mk.x, mk.y] });
           }

@@ -12,7 +12,7 @@
 const fs = require('fs'), path = require('path'), { Buffer } = require('buffer');
 const M = path.join(__dirname, '..');
 const initSqlJs = require(require.resolve('sql.js', { paths: [process.cwd(), path.join(process.env.HOME || '', 'bim-compiler', 'node_modules'), M] }));
-const DxfParser = require(path.join(M, 'lib', 'dxf-parser.js')), DM = require(path.join(M, 'drawn_mains.js'));
+const DxfParser = require(path.join(M, 'lib', 'dxf-parser.js')), DM = require(path.join(M, 'drawn_mains.js')), DictSave = require('../../common/dict_save.js');
 const log = s => console.log(s);
 
 const args = process.argv.slice(2), files = [];
@@ -57,19 +57,19 @@ function storeySet(db, meta) {
   const zOf = e => { const zs = []; [e.position, e.startPoint, e.endPoint, e.center].forEach(p => { if (p && typeof p.z === 'number') zs.push(p.z); }); (e.vertices || []).forEach(v => { if (typeof v.z === 'number') zs.push(v.z); }); return zs; };
   function storeEquip(s, res, ss, blocks) {
     const eq = res.equipment || []; if (!eq.length) return;
-    db.run('DELETE FROM drawn_sheet_meta WHERE sheet_number=?', [s.sheet]);
-    (ss.set.length ? ss.set : [null]).forEach(st => db.run('INSERT INTO drawn_sheet_meta VALUES(?,?,?)', [s.sheet, s.revision || '', st]));
+    DictSave.remove(db, 'drawn_sheet_meta', { sheet_number: s.sheet });
+    (ss.set.length ? ss.set : [null]).forEach(st => DictSave.insert(db, 'drawn_sheet_meta', { sheet_number: s.sheet, revision: s.revision || '', storey: st }));
     db.run('DROP TABLE IF EXISTS drawn_equipment_rule');   // §9: the row carries the mount point (mount_m, datum, basis), not the NFPA top/bottom pair; an older table is replaced
     db.run('CREATE TABLE drawn_equipment_rule(id TEXT, mount_m REAL, datum TEXT, basis TEXT, applies_to TEXT, borrowed_for TEXT, standard TEXT, source TEXT, note TEXT)');
     db.run('CREATE TABLE IF NOT EXISTS drawn_equipment_size(sheet_number TEXT, block TEXT, height_m REAL)');
-    db.run('DELETE FROM drawn_equipment_size WHERE sheet_number=?', [s.sheet]);
+    DictSave.remove(db, 'drawn_equipment_size', { sheet_number: s.sheet });
     const hr = res.equipment_height_rule;
-    if (hr) db.run('INSERT INTO drawn_equipment_rule VALUES(?,?,?,?,?,?,?,?,?)', [hr.id, hr.mount_m, hr.datum || null, hr.basis || null, JSON.stringify(hr.applies_to || []), JSON.stringify(hr.borrowed_for || []), hr.standard || null, hr.source || null, hr.note || null]);
+    if (hr) DictSave.insert(db, 'drawn_equipment_rule', { id: hr.id, mount_m: hr.mount_m, datum: hr.datum || null, basis: hr.basis || null, applies_to: JSON.stringify(hr.applies_to || []), borrowed_for: JSON.stringify(hr.borrowed_for || []), standard: hr.standard || null, source: hr.source || null, note: hr.note || null });
     const k = RULES.sheet_unit_m || 0.001; let sized = 0;
     Array.from(new Set(eq.map(q => q.block))).forEach(nm => {
       const b = (blocks || {})[nm]; if (!b) return; let zs = []; (b.entities || []).forEach(e => { zs = zs.concat(zOf(e)); });
       const h = zs.length ? (Math.max.apply(null, zs) - Math.min.apply(null, zs)) * k : 0;
-      if (h > 0.001) { db.run('INSERT INTO drawn_equipment_size VALUES(?,?,?)', [s.sheet, nm, h]); sized++; }
+      if (h > 0.001) { DictSave.insert(db, 'drawn_equipment_size', { sheet_number: s.sheet, block: nm, height_m: h }); sized++; }
     });
     log('§MAINS-EQUIP-TO-DB sheet=' + s.sheet + ' items=' + eq.length + ' blocksWithSize=' + sized + ' rule=' + (hr ? hr.id : 'none') + (hr ? ' mount_m=' + hr.mount_m + ' basis=' + (hr.basis || 'none') : '') + ' storeys=' + (ss.set.length ? JSON.stringify(ss.set) : 'none'));
   }
@@ -84,12 +84,12 @@ function storeySet(db, meta) {
     if (s.writeRefused) { refused++; return; }
     storeEquip(s, res, ss, blocks);
     // a held sheet's storey: the caller's statement, kept beside the record
-    db.run('DELETE FROM drawn_sheet_meta WHERE sheet_number=?', [s.sheet]);
-    (ss.set.length ? ss.set : [null]).forEach(st => db.run('INSERT INTO drawn_sheet_meta VALUES(?,?,?)', [s.sheet, s.revision || '', st]));   // one row per storey of the set
+    DictSave.remove(db, 'drawn_sheet_meta', { sheet_number: s.sheet });
+    (ss.set.length ? ss.set : [null]).forEach(st => DictSave.insert(db, 'drawn_sheet_meta', { sheet_number: s.sheet, revision: s.revision || '', storey: st }));   // one row per storey of the set
     pieces += wrote; length += s.length_m;
     // drawn terminals: the reader's rule (an INSERT that is not a fitting, with a kind word in its name or on the terminal layer), the same expanded entities, the reader's fit
     const rowsDef = (rl.layerRows || []).filter(r => ents.some(e => new RegExp(r.centreline, 'i').test(e.layer || '')))[0];
-    db.run('DELETE FROM drawn_terminal WHERE sheet_number=?', [s.sheet]);
+    DictSave.remove(db, 'drawn_terminal', { sheet_number: s.sheet });
     let tn = 0;
     if (rowsDef) {
       const m = rx => { const r = rx ? new RegExp(rx, 'i') : null; return l => !!r && r.test(l || ''); };
@@ -101,7 +101,7 @@ function storeySet(db, meta) {
         const nm = String(e.name || '').toUpperCase(), kind = Object.keys(words).filter(w => (words[w] || []).some(x => nm.indexOf(String(x).toUpperCase()) >= 0))[0];
         if (!(kind || termM(e.layer))) return;
         const pc = DM.insertCentre(e, blocks, k), x = pc.x, y = pc.y;   // the reader's one rule: centre of the transformed block geometry, not the INSERT point
-        db.run('INSERT INTO drawn_terminal VALUES(?,?,?,?,?)', [s.sheet, c * x - sn * y + s.fit_dx, sn * x + c * y + s.fit_dy, kind || null, null]); tn++;   // the terminal's storey is picked by the walker, by the ceiling that holds it
+        DictSave.insert(db, 'drawn_terminal', { sheet_number: s.sheet, x: c * x - sn * y + s.fit_dx, y: sn * x + c * y + s.fit_dy, kind: kind || null, storey: null }); tn++;   // the terminal's storey is picked by the walker, by the ceiling that holds it
       });
     }
     terminals += tn;
@@ -111,14 +111,14 @@ function storeySet(db, meta) {
   if (files.length) {
     db.run('DROP TABLE IF EXISTS drawn_height_rule');
     db.run('CREATE TABLE drawn_height_rule(id TEXT, role TEXT, rule TEXT, label TEXT, source TEXT, roof_words TEXT, roof_classes TEXT, roof_predefined TEXT)');
-    if (rl.voidRule) db.run('INSERT INTO drawn_height_rule VALUES(?,?,?,?,?,?,?,?)', [rl.voidRule.id, rl.voidRule.role, rl.voidRule.rule, rl.voidRule.label, rl.voidRule.source || null, null, null, null]);
-    if (rl.roofRule) db.run('INSERT INTO drawn_height_rule VALUES(?,?,?,?,?,?,?,?)', [rl.roofRule.id, rl.roofRule.role, rl.roofRule.rule, rl.roofRule.label, rl.roofRule.source || null, JSON.stringify(rl.roofRule.roof_words || []), JSON.stringify(rl.roofRule.roof_classes || []), JSON.stringify(rl.roofRule.roof_predefined || [])]);
+    if (rl.voidRule) DictSave.insert(db, 'drawn_height_rule', { id: rl.voidRule.id, role: rl.voidRule.role, rule: rl.voidRule.rule, label: rl.voidRule.label, source: rl.voidRule.source || null, roof_words: null, roof_classes: null, roof_predefined: null });
+    if (rl.roofRule) DictSave.insert(db, 'drawn_height_rule', { id: rl.roofRule.id, role: rl.roofRule.role, rule: rl.roofRule.rule, label: rl.roofRule.label, source: rl.roofRule.source || null, roof_words: JSON.stringify(rl.roofRule.roof_words || []), roof_classes: JSON.stringify(rl.roofRule.roof_classes || []), roof_predefined: JSON.stringify(rl.roofRule.roof_predefined || []) });
     log('§MAINS-HEIGHT-RULE no_void_height=' + (rl.voidRule ? rl.voidRule.id : 'none') + ' roof_surface_height=' + (rl.roofRule ? rl.roofRule.id : 'none'));
   }
   // §9 item 2: the author's answer on sprinklers, a per-building fact (project_metadata, the table that already holds georef_offset_*). Never inferred from drawn equipment.
   if (sprArg != null) {
     db.run('CREATE TABLE IF NOT EXISTS project_metadata (key TEXT PRIMARY KEY, value TEXT)');
-    db.run('DELETE FROM project_metadata WHERE key=?', ['fp_sprinklered']); db.run('INSERT INTO project_metadata VALUES(?,?)', ['fp_sprinklered', sprArg]);
+    DictSave.remove(db, 'project_metadata', { key: 'fp_sprinklered' }); DictSave.insert(db, 'project_metadata', { key: 'fp_sprinklered', value: sprArg });
     log('§MAINS-SPRINKLERED fp_sprinklered=' + sprArg + ' (' + (sprArg === 'unknown' ? 'pending the author: band sprinkler heads off' : sprArg === 'no' ? 'band sprinkler heads off' : 'band behaviour') + ')');
   }
   fs.writeFileSync(dbPath, Buffer.from(db.export()));

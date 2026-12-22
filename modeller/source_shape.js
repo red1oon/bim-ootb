@@ -6,9 +6,9 @@
 // EXPORT (load, writer): those lines are written into the export model with new ids; a representation context is remapped to the export's own. Dual export: worker, page, node witness.
 // Log tags: §SRC-SHAPE (open), §IFC-SRC-SHAPE (export, written by bonsai_ifc.js).
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.SourceShape = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('../common/dict_save.js'));
+  else root.SourceShape = factory(root.DictSave);   // the page and the open worker load common/dict_save.js first
+})(typeof self !== 'undefined' ? self : this, function (DictSave) {
   'use strict';
   var CTX = { IFCGEOMETRICREPRESENTATIONCONTEXT: 1, IFCGEOMETRICREPRESENTATIONSUBCONTEXT: 1 };
   function refsOf(args, out) {   // every {type:5, value:id} inside a raw argument list (nested lists included)
@@ -84,9 +84,9 @@
     db.run('CREATE TABLE IF NOT EXISTS source_shape_meta (key TEXT PRIMARY KEY, value TEXT)');
     db.run('BEGIN');
     if (cap.angleUnit != null) db.run("INSERT OR REPLACE INTO source_shape_meta VALUES ('angle_unit', ?)", [String(cap.angleUnit)]);
-    var a = db.prepare('INSERT OR REPLACE INTO source_shape_line VALUES (?,?,?,?,?)');
+    var a = DictSave.prepare(db, 'replace', 'source_shape_line', ['id', 'type', 'ctx', 'args', 'st']);
     cap.lines.forEach(function (l, id) { a.run([id, l.type, l.ctx ? 1 : 0, l.args ? JSON.stringify(pack(l.args)) : null, l.st ? JSON.stringify(l.st) : null]); }); a.free();
-    var b = db.prepare('INSERT OR REPLACE INTO element_source_shape VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    var b = DictSave.prepare(db, 'replace', 'element_source_shape', ['guid', 'ifc_class', 'body', 'ox', 'oy', 'oz', 'xx', 'xy', 'xz', 'zx', 'zy', 'zz', 'scale']);
     cap.rows.forEach(function (r) { b.run([r.guid, r.cls, r.body, r.o[0], r.o[1], r.o[2], r.x[0], r.x[1], r.x[2], r.z[0], r.z[1], r.z[2], r.scale]); }); b.free();
     db.run('COMMIT');
   }

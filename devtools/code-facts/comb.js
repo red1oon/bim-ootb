@@ -10,6 +10,10 @@
 //   whole statement `X.name = <plain value>` (no call, no `new`, no function: nothing else happens on the line). Every other field is LISTED with
 //   the one reason it stays. With write: the statements are removed, each file must still parse, or that file is left as it was.
 //   O5 (#4279): a field with a `// KEEP: <why>` line comment on the line of a write is class `kept` (Detail = the reason) and is never cut; fields.js markKept reads the mark.
+//   O3b (#4288): what keeps a field is said by the parse. A naming wholly inside a COMMENT of a .js file is not a reader (the field goes on to the cut checks);
+//   a field named, besides its writes, only in tests or a test's baseline is class `named only by a test or a test's baseline`; `named elsewhere in this repo`
+//   is left for app code and page / data files. Measured before the change: a same-named member in app code was, each time read, a REAL read of the shared
+//   object under a local name the index does not tie (a. / A2. / A().), so the text rule stays the guard; nothing is cut "by the parse".
 //   The proof of a cut is not here: run `code-facts broken` after it (lost_writer=0) and the witnesses of the changed files.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
@@ -33,6 +37,24 @@ function mentions(repo, ref, names) {
     (out.get(m[3]) || out.set(m[3], []).get(m[3])).push(m[1] + ':' + m[2]);
   }
   return out;
+}
+/** O3b: is every naming of `name` on that line (`file:line`) inside a comment? By the parser's own comment ranges; not a .js / .mjs file, or one that does not parse: no. */
+function onlyInComment(root, site, name, cache) {
+  const i = site.lastIndexOf(':'), f = site.slice(0, i), ln = +site.slice(i + 1); if (!/\.m?js$/.test(f)) return false;
+  if (!cache.has(f)) {
+    let v = null;
+    try {
+      const text = fs.readFileSync(path.join(root, f), 'utf8'), o = { ecmaVersion: 'latest', range: true, comment: true }; let ast;
+      try { ast = espree().parse(text, o); } catch (e) { ast = espree().parse(text, Object.assign({ sourceType: 'module' }, o)); }
+      const starts = [0]; for (let p = text.indexOf('\n'); p >= 0; p = text.indexOf('\n', p + 1)) starts.push(p + 1);
+      v = { text, starts, comments: ast.comments.map(c => c.range) };
+    } catch (e) { v = null; }
+    cache.set(f, v);
+  }
+  const v = cache.get(f); if (!v || ln < 1 || ln > v.starts.length) return false;
+  const a = v.starts[ln - 1], b = ln < v.starts.length ? v.starts[ln] : v.text.length, esc = name.replace(/[$]/g, '\\$&');
+  const hits = Array.from(v.text.slice(a, b).matchAll(new RegExp('\\.' + esc + '(?![\\w$])|[\'"`]' + esc + '[\'"`]', 'g'))).map(m => a + m.index);
+  return hits.length > 0 && hits.every(h => v.comments.some(r => h >= r[0] && h < r[1]));
 }
 const SIMPLE = n => !n ? false : n.type === 'Literal' || n.type === 'Identifier' || n.type === 'ThisExpression' || (n.type === 'TemplateLiteral' && !n.expressions.length) ||
   (n.type === 'UnaryExpression' && n.operator !== 'delete' && SIMPLE(n.argument)) || (n.type === 'MemberExpression' && SIMPLE(n.object) && (!n.computed || SIMPLE(n.property))) ||
@@ -82,10 +104,12 @@ function comb(o) {
     else if (w.some(x => x[3] !== 'EXACT')) stay(u, 'a write the index does not tie exactly');
     else open.push({ u, w });
   }
-  const names = open.map(x => x.u.Field), here = mentions(root, null, names), there = (o.also || []).map(a => { const [repo, ref] = String(a).split('@'); return { repo, m: mentions(path.resolve(repo), ref || null, names) }; });
+  const cm = new Map(), names = open.map(x => x.u.Field), here = mentions(root, null, names), there = (o.also || []).map(a => { const [repo, ref] = String(a).split('@'); return { repo, m: mentions(path.resolve(repo), ref || null, names) }; });
   for (const { u, w } of open) {
-    const mine = new Set(w.map(x => x[0] + ':' + x[1])), other = (here.get(u.Field) || []).filter(l => !mine.has(l)), far = there.find(t => (t.m.get(u.Field) || []).length);
-    if (other.length) { stay(u, 'named elsewhere in this repo', other.length + ' line(s), first ' + other[0]); continue; }
+    const mine = new Set(w.map(x => x[0] + ':' + x[1])), other = (here.get(u.Field) || []).filter(l => !mine.has(l) && !onlyInComment(root, l, u.Field, cm)), far = there.find(t => (t.m.get(u.Field) || []).length);
+    const app = other.filter(l => F.isProd(l.slice(0, l.lastIndexOf(':'))));   // O3b: app code, a page or a data file; the rest are tests and their baselines
+    if (app.length) { stay(u, 'named elsewhere in this repo', app.length + ' line(s), first ' + app[0]); continue; }
+    if (other.length) { stay(u, "named only by a test or a test's baseline", other.length + ' line(s), first ' + other[0]); continue; }
     if (far) { stay(u, 'named in another repo', path.basename(far.repo) + ': ' + far.m.get(u.Field)[0]); continue; }
     const found = w.map(x => { const ast = astOf(x[0]), h = ast && stmtAt(ast, x[4], u.Field); return h ? Object.assign(h, { file: x[0], line: x[1] }) : null; });
     if (found.some(h => !h)) { stay(u, 'the write is inside a larger expression'); continue; }

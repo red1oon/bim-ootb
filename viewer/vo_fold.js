@@ -28,6 +28,7 @@
   var BD = (typeof module !== 'undefined' && module.exports)
     ? require('../erp/bigdecimal.js')
     : (global.BigDecimal);
+  var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   var HALF_UP = BD.RoundingMode.HALF_UP;
 
   // BIM-folded rows live in a high PK band so they never collide with seed / real iDempiere IDs.
@@ -183,7 +184,7 @@
     });
 
     // roll up the amendment total (== Σ LineNetAmt; net, may be negative if removals dominate).
-    db.run("UPDATE C_Order SET GrandTotal=?,TotalLines=? WHERE C_Order_ID=?", [grand.toString(), grand.toString(), orderId]);
+    DictSave.update(db, 'C_Order', { GrandTotal: grand.toString(), TotalLines: grand.toString() }, { C_Order_ID: orderId });
 
     return {
       orderId: orderId, projectId: projId, refOrderId: refOrderId, docNo: docNo, voSeq: voSeq,

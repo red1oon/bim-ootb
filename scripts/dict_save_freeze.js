@@ -8,6 +8,7 @@
 //   via "prepare" = st = db.prepare('<sql>') … st.run([a, b])   the values are the array literal of the ONE run of that statement
 // A site that cannot be paired by parse (values in a variable, a spread, two runs, a value written inside the SQL) is refused with its reason: do not move it.
 // Usage: node scripts/dict_save_freeze.js [--rev <commit>] [--dry] [--stays "<reason>"] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD)
+//   <file>:<line>#2 = the second literal db.run / db.prepare of that line (one line can hold two saves); its row carries nth: 2.
 //   --stays: the row save(s) on that line are NOT moved: one row each { file, line, commit, fn, table, sql, why } in the file's `stays` list (what is left, and why).
 //   --new <file>:<line> [--changed]   (JASAD G2b B2b, bim-ootb #4278) the DictSave call(s) on that line were WRITTEN NEW: there is no old statement. One row each
 //     { file, line, commit, fn, table, verb, via, cols, where } in the `new` list. REFUSED when it is a move (at the base, `git merge-base HEAD origin/main`, the same
@@ -63,16 +64,16 @@ function hitsOn(src, line) {
 const writes = sql => gen.tokenize(sql).acc.find(a => a.mode === 'W').table;
 /** The row saves of one line that stay hand-written. */
 const stayRows = (src, file, line, commit, why) => hitsOn(src, line).filter(h => gen.isRowSave(h.sql)).map(h => ({ file, line, commit, fn: h.fn, table: writes(h.sql), sql: h.sql, why }));
-/** One hand-written site -> { row } or { why }. */
-function freezeSite(src, file, line, commit) {
-  const hit = hitsOn(src, line)[0];
-  if (!hit) return { why: 'no db.run / db.prepare of a literal statement on this line' };
+/** One hand-written site -> { row } or { why }. nth = which statement of the line (1 when left out). */
+function freezeSite(src, file, line, commit, nth) {
+  const hit = hitsOn(src, line)[(nth || 1) - 1];
+  if (!hit) return { why: `no ${nth > 1 ? nth + '. ' : ''}db.run / db.prepare of a literal statement on this line` };
   const sql = hit.sql;
   if (!gen.isRowSave(sql)) return { why: 'not a plain row save (a value or a condition is written in the SQL): ' + sql.slice(0, 120) };
   const via = hit.n.callee.property.name, r = via === 'prepare' ? runOf(src, hit.n, hit.parent, hit.scope) : hit.n.arguments.length < 2 ? { args: [] } : { args: valuesOf(src, hit.n.arguments[1]) };
   if (!r.args) return { why: r.why || 'the values are not an array literal at the call' };
   const marks = (sql.match(/\?/g) || []).length; if (marks !== r.args.length) return { why: `${marks} ? but ${r.args.length} values` };
-  return { row: { file, line, commit, fn: hit.fn, table: writes(sql), verb: VERB.find(v => v[0].test(sql))[1], via, sql, args: r.args } };
+  return { row: Object.assign({ file, line }, nth > 1 ? { nth } : {}, { commit, fn: hit.fn, table: writes(sql), verb: VERB.find(v => v[0].test(sql))[1], via, sql, args: r.args }) };
 }
 /** Every DictSave call of a source text, in order: { verb, via, fn, line, table, cols, where, args } (args = the source text of each value; null = not readable). */
 function engineCalls(src) {
@@ -162,9 +163,9 @@ if (require.main === module) {
     process.exit(refused || !did ? 1 : 0);
   }
   for (const s of argv.filter(x => x !== '--dry')) {
-    const m = /^(.+):(\d+)$/.exec(s); if (!m) { console.log('  REFUSED ' + s + ': not <file>:<line>'); refused++; continue; }
-    const src = rev ? git('show', rev + ':' + m[1]) : fs.readFileSync(path.join(ROOT, m[1]), 'utf8'), kept = stays ? stayRows(src, m[1], +m[2], commit, stays) : [], r = !stays ? freezeSite(src, m[1], +m[2], commit) : kept.length ? {} : { why: 'no plain row save on this line' };
-    const had = (stays ? doc.stays : doc.sites).some(x => x.file === m[1] && x.line === +m[2] && x.commit === commit);
+    const m = /^(.+):(\d+)(?:#(\d+))?$/.exec(s), nth = m && +(m[3] || 1); if (!m) { console.log('  REFUSED ' + s + ': not <file>:<line>[#n]'); refused++; continue; }
+    const src = rev ? git('show', rev + ':' + m[1]) : fs.readFileSync(path.join(ROOT, m[1]), 'utf8'), kept = stays ? stayRows(src, m[1], +m[2], commit, stays) : [], r = !stays ? freezeSite(src, m[1], +m[2], commit, nth) : kept.length ? {} : { why: 'no plain row save on this line' };
+    const had = (stays ? doc.stays : doc.sites).some(x => x.file === m[1] && x.line === +m[2] && (x.nth || 1) === nth && x.commit === commit);
     if (r.why || had) { console.log(`  REFUSED ${s}: ${r.why || 'already frozen'}`); refused++; continue; }
     if (!rev && git('status', '--porcelain', '--', m[1]).trim()) { console.log(`  REFUSED ${s}: the file has uncommitted edits, so the row could not be checked against ${commit}`); refused++; continue; }
     if (stays) { doc.stays.push(...kept); frozen += kept.length; console.log(`  STAYS ${s} x${kept.length}: ${stays}`); continue; }

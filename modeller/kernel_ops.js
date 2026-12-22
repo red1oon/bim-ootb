@@ -6,6 +6,7 @@
 (function () {
   'use strict';
 
+  var DictSave = window.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   var TABLE_SQL =
     'CREATE TABLE IF NOT EXISTS kernel_ops (' +
     '  id INTEGER PRIMARY KEY,' +       // local total-order — W-CHAIN seals/verifies in id order
@@ -76,13 +77,7 @@
     // Forward-reconciled from the app's erp/ copy on the §INTEG-COLLAPSE (2026-06-08); the substrate's
     // byte-stable period-close replay depends on it. See prompts/ERP_SUBSTRATE_INTEGRATION.md §ARCHIVE.
     var stamp = (ts != null) ? ts : Date.now();
-    db.run(
-      'INSERT INTO kernel_ops (op_uuid, timestamp, op_type, parameters, input_guids, output_guid) ' +
-      'VALUES (?, ?, ?, ?, ?, ?)',
-      [uuid, stamp, opType, JSON.stringify(params),
-       inputGuids ? JSON.stringify(inputGuids) : null,
-       outputGuid || null]
-    );
+    DictSave.insert(db, 'kernel_ops', { op_uuid: uuid, timestamp: stamp, op_type: opType, parameters: JSON.stringify(params), input_guids: inputGuids ? JSON.stringify(inputGuids) : null, output_guid: outputGuid || null });
     var r = db.exec('SELECT last_insert_rowid()');
     var opId = r[0].values[0][0];
     console.log('§KERNEL_OP committed id=' + opId + ' uuid=' + (uuid ? uuid.slice(0, 8) : 'null') +
@@ -207,7 +202,7 @@
       var sig = rows[i][6];
       var h = await _sha256(prev + '|' + _canonical(op));
       if (_signer && !sig) { try { sig = await _signer.sign(h); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      DictSave.update(db, 'kernel_ops', { prev_hash: prev, op_hash: h, sig: sig || null }, { id: op.id });
       prev = h; sealed++;
     }
     console.log('§KRN_CHAIN sealed=' + sealed + ' tip=' + prev.slice(0, 12) + '…' + (_signer ? ' signed' : ''));
@@ -249,7 +244,7 @@
       if (storedHash != null && storedPrev === prev) { h = storedHash; reused++; }
       else { h = await _sha256(prev + '|' + _canonical(op)); }
       if (_signer && !sig) { try { sig = await _signer.sign(h); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      DictSave.update(db, 'kernel_ops', { prev_hash: prev, op_hash: h, sig: sig || null }, { id: op.id });
       prev = h; sealed++;
     }
     console.log('§KRN_SEAL_FROM fromId=' + tip.id + ' sealed=' + sealed + ' reused=' + reused + ' tip=' + prev.slice(0, 12) + '…' + (_signer ? ' signed' : ''));
@@ -392,12 +387,7 @@
       db.run('BEGIN');
       for (var j = 0; j < staged.length; j++) {
         var s = staged[j];
-        db.run(
-          'INSERT INTO kernel_ops (id, op_uuid, timestamp, op_type, parameters, input_guids, output_guid, prev_hash, op_hash, sig, gid) ' +
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [s.id, s.op_uuid, s.timestamp, s.op_type, s.parameters, s.input_guids, s.output_guid,
-           s.prev_hash, s.op_hash, s.sig, gid]
-        );
+        DictSave.insert(db, 'kernel_ops', { id: s.id, op_uuid: s.op_uuid, timestamp: s.timestamp, op_type: s.op_type, parameters: s.parameters, input_guids: s.input_guids, output_guid: s.output_guid, prev_hash: s.prev_hash, op_hash: s.op_hash, sig: s.sig, gid: gid });
         ids.push(s.id);
       }
       db.run('COMMIT');
@@ -618,7 +608,7 @@
           }
         }
         for (var di = 0; di < deleteIds.length; di++) {
-          db.run('DELETE FROM kernel_ops WHERE id = ?', [deleteIds[di]]);
+          DictSave.remove(db, 'kernel_ops', { id: deleteIds[di] });
         }
         collapsed = deleteIds.length;
       }
