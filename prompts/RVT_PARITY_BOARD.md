@@ -323,6 +323,26 @@ The seven boards rank the 350 boxes by the reader's own refusal text. First: `un
   `compare.py` against the plain head. `§TWIN_NURBS`: of the 138, how many leave the box cell, how many of those are within 50 mm of the twin, and the refusal text of those that stay (the NEXT cause, counted).
   PASS = at least one draws, every one that draws is within 50 mm, 0 elements worse, no body outside the 138 changes. Nothing drawn = DISPROVEN for these files (as on upstream's), and the next refusal's table is the result.
 
+## STEP 5 — RESULT (2026-12-23): upstream's unmerged NURBS-profile reader, measured on the twins — PASS on Signage, DISPROVEN on Electrical and Architecture
+Debug reader = upstream `10a3c6ae` + the diff of draft PR #2101, nothing else (`build_nurbs.log`, `pr2101.diff`). One capped run per model; logs `<model>_u.board.log`, `<model>_u.cmp.log`, `<model>_u.nurbs.log` in the private folder.
+| model | boxed for a NURBS profile | leave the box | of those within 50 mm of the twin | worst gap: Revit's corners to ours / ours to Revit's | worse | cells changed outside the family | right, plain head -> with #2101 |
+|---|---|---|---|---|---|---|---|
+| Signage | 81 | **56** | **56** | 0.05 mm / 2.50 mm | 0 | 0 | 10 -> **66** of 121 |
+| Electrical | 22 | 0 | | | 0 | 0 | 1,494 -> 1,494 |
+| Architecture | 36 | 0 | | | 0 | 0 | 1,888 -> 1,888 |
+
+- **Signage: `§BOARD_COMPARE verdict=PASS`.** The curve reader is right: Revit's own corners lie within 0.05 mm of the surfaces it gives. On upstream's own files this pull request drew nothing; on this model it draws 56 elements.
+- **The cost is not acceptable as it is: 2,936,714 triangles for those 56 against Revit's 208,302 (14 times).** The same fault as the curved faces of the architecture model (§CDT): every spline side is cut far
+  finer than Revit cuts it. Revit's own cut is known here: its exact export writes these outlines as polylines (STEP 5 spec), so the number of points Revit puts on each spline can be read off and matched.
+- **What holds back the rest, by the reader's refusal text after the change (the next cause, counted):** Signage 24 `shared edge surface samples disagree`, 1 disconnected outline. Electrical 19
+  `a trim loop does not close in the surface's parameters; malformed ruled-surface edge`, 3 `missing rectangular trim side; nonmeridional singularity`. Architecture: 17 stop at a Hermite surface (patch 0005's
+  subject), 8 at `a trim loop is open or crosses itself` (the 1e-9 area limit patch 0005 also moves), 5 at an unsupported spline degree, 6 at others. So on Architecture this change and patch 0005 have to be
+  measured TOGETHER: neither draws these 36 alone.
+- **A tool fault found and fixed on the way:** IfcOpenShell passed 12 GB meshing our 2.9 M triangle output and was killed by its cap three times. Our own bodies are now read straight from their triangle sets
+  (`dump_tfs.py`); its RED line: on 121 and 875 elements the direct read gives the same corner set as the kernel's mesh, 0.000000 mm apart.
+- **Next for this family, in order:** (1) the point count: read Revit's polyline off the Design Transfer View for one sign letter, our spline's cut for the same edge, and state the rule that gives Revit's count
+  (then the 14 times goes); (2) #2101 + patch 0005 together on Architecture, one capped run, the same board; (3) the 24 Signage elements at `shared edge surface samples disagree`.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
