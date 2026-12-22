@@ -307,7 +307,20 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
 | Japanese sample, services | 4,933 | 4,615 (93.6 %) | 10 | 134 / 0 | 0 |
 | **eight samples** | **19,954** | **17,388 (87.1 %)** | 98 | 257 / 211 | 999 |
 
-- Held-out lands where Jebel does (87.1 % against 88.5 %): the board's figure is not a property of one project.
+**The four largest, scored later the same night (all twelve are now scored; `§TWIN_SAMPLE_SUM samples=12 elements=42056 right=36535 (86.9%)`):**
+| sample | elements | right | boxes | only Revit has it: with a body / without | only we have it |
+|---|---|---|---|---|---|
+| Snowdon Towers Plumbing | 6,404 | 6,243 (97.5 %) | 0 | 161 / 0 | 0 |
+| Golden Nugget, building services | 6,404 | 5,369 (83.8 %) | 11 | 1,024 / 0 | 0 |
+| Snowdon Towers Architectural | 6,299 | 5,437 (86.3 %) | 205 | 46 / 55 | 26 |
+| Golden Nugget, architecture and engineering | 2,995 | 2,098 (70.1 %) | 63 | 346 / 45 | 111 |
+| **all twelve samples** | **42,056** | **36,535 (86.9 %)** | 377 | 1,834 / 311 | 1,136 |
+
+- **The held-out models miss the same things Jebel misses** (`§TWIN_MISSING`, the four with the most): pipe insulations 768, pipe accessories 347, structural rebar 169, structural connections 122, cable trays and
+  their fittings 104, duct accessories 49, plumbing equipment 35. Upstream's head names insulation, accessories, cable trays and rebar among its 25 commits: T6 on the samples is the next count to take.
+- One sample (Golden Nugget, architecture and engineering) has 951 products with NO ElementId in Revit's file (steel fasteners, plates): they cannot be joined to anything and are counted apart as not-elements
+  (`§BOARD_ADDS_UP`), a rule added to the board for it.
+- Held-out lands where Jebel does (86.9 % on twelve public models against 88.5 % on Jebel's seven): the board's figure is not a property of one project.
 - **New on the samples, not seen on Jebel: we write elements Revit's export does not have** (882 on one sample: 425 members, 215 plates, 108 walls, 85 curtain walls; 111 on another: 91 proxies, 20 columns).
   Not looked into. First thing to test: are they elements of a phase, a design option or a hidden category that Revit's export leaves out.
 
@@ -346,6 +359,22 @@ Debug reader = upstream `10a3c6ae` + the diff of draft PR #2101, nothing else (`
   letters this small that is COARSER than Revit's outline, not finer. Yet ours has 8.8 times Revit's triangles per element (median; 4.2 to 22.1) on the same surface area (ours / Revit's = 0.9999). So the surplus is
   inside the faces, the grid the reader lays over a face (§CDT's third smoking gun: every outline point adds a full grid line), not the outline's cut. **No new rule is needed for the outline; the fix is the one the
   curved faces are waiting for.** Revit's outline reads as an angle rule near 12 to 15 degrees a point (the turn's spread is 3.1, the chord error's 5.3): noted, not needed now.
+- **Next-step (2) done the same night: upstream's NURBS-profile reader AND our patch 0005 together, on the twins** (debug reader = `10a3c6ae` + #2101's diff + patch 0005, they apply clean together; `both.out`,
+  `<model>_b.cmp.log`, `<model>_b.var.log`; compared with the plain head, both read the same direct way):
+  | model | boxes before | leave the box | of those within 50 mm | worst gap: Revit's corners to ours / ours to Revit's | worse | bodies changed outside | right |
+  |---|---|---|---|---|---|---|---|
+  | Architecture | 103 | **53** (47 Hermite, 6 NURBS profile) | 53 | 1.49 / 1.90 mm | 0 | 0 | 1,888 -> **1,941** of 2,299 |
+  | Structure | 36 | **28** (+ 8 beams hidden -> within) | 28 | 0.15 / 1.84 mm | 0 | 0 | 3,904 -> **3,940** of 4,043 |
+  | Signage | 111 | **56** | 56 | 0.05 / 2.50 mm | 0 | 0 | 10 -> **66** of 121 |
+  | ELV | 32 | 1 | 1 | 1.37 / 4.87 mm | 0 | 0 | 111 -> 112 of 242 |
+  | Electrical | 67 | 0 | | | 0 | 0 | 1,494 -> 1,494 |
+
+  `§BOARD_COMPARE verdict=PASS` on all five. **138 of the 350 boxes of the seven models draw with these two changes, every one within 5 mm of Revit's own shape, nothing else moves.** Triangles of the newly drawn:
+  Architecture 960,844 (Revit's 3,255,319), Structure 138,024 (49,792), Signage 2,936,714 (208,302), ELV 49,061 (8,224). Only the Signage figure is a cost problem.
+  A first compare read `worse=1` on two models; it was my tool: the base had been meshed by the kernel and the new output read directly, so the 400 sample points of figure C fell elsewhere (1 mm on one
+  curved element). Both sides read the same way: 0 worse.
+- **Boxes left on the seven models after both changes (212), by the reader's refusal text:** `shared edge surface samples disagree` 36, a disconnected outline 41, `unsupported faceted topology` 24, coordinates
+  outside the envelope 24, a triangulation boundary sample 19, a malformed ruled-surface edge 22, an open or crossing trim loop 12, others.
 - **Next for this family, in order:** (1) ~~the point count~~ (done, see the line above; what remains of it is the face grid): read Revit's polyline off the Design Transfer View for one sign letter, our spline's cut for the same edge, and state the rule that gives Revit's count
   (then the 14 times goes); (2) #2101 + patch 0005 together on Architecture, one capped run, the same board; (3) the 24 Signage elements at `shared edge surface samples disagree`.
 
