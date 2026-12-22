@@ -45,3 +45,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node devtools/vscode/pack.js --attach "${{ steps.release.outputs.tag_name }}" < /dev/null
+      # JASAD M3 (bim-compiler prompts/JASAD_ROADMAP.md letter M; bim-ootb #4263): the release's notes end with JASAD.md (why JASAD exists, where a
+      # developer starts). Appended once: a second run finds the marker and changes nothing. Witness: scripts/tests/witness_release_jasad_note.js
+      - name: Append JASAD.md to the release notes
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release_jasad_note.js "${{ steps.release.outputs.tag_name }}" < /dev/null
