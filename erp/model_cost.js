@@ -116,12 +116,19 @@
       ad_client_id: cost.row.ad_client_id, ad_org_id: cost.row.ad_org_id, oldqty: cost.currentqty, oldcostprice: cost.currentcostprice, oldcamt: cost.cumulatedamt, oldcqty: cost.cumulatedqty };
   }
   function hInfo(h) { return { currentqty: D(h.newqty), currentcostprice: D(h.newcostprice), cumulatedqty: D(h.newcqty), cumulatedamt: D(h.newcamt), _h: h }; }
-  function histRows(trx, org, productId, costTypeId, asId, method, ceId, asi, extra) {
+  //   cdIds (historyByCd): only the history rows of those cost details are read, which is all its filter keeps.
+  function histRows(trx, org, productId, costTypeId, asId, method, ceId, asi, extra, cdIds) {
     // the JOIN M_CostDetail cd (Processed) / LEFT JOIN refcd / LEFT JOIN M_CostElement ce — evaluated over the Trx view
-    return trx.find('m_costhistory', { ad_client_id: trx.env.client, ad_org_id: org, m_product_id: productId, m_costtype_id: costTypeId }).map(function (h) {
-      var cd = trx.get('m_costdetail', h.m_costdetail_id); if (!cd) return null;
-      var ref = nz(cd.ref_costdetail_id) ? trx.get('m_costdetail', cd.ref_costdetail_id) : null, ce = trx.get('m_costelement', h.m_costelement_id);
-      return { h: h, cd: cd, ref: ref, ce: ce };
+    //   One read for the cost details of all history rows (a product with a long history paid one read per row); only the join's own schema is read, as the filter below keeps no other.
+    var hw = { ad_client_id: trx.env.client, ad_org_id: org, m_product_id: productId, m_costtype_id: costTypeId }, cds = {}, ces = {}, hs, got = {};
+    if (cdIds) { hs = []; cdIds.forEach(function (id) { if (id == null || got[String(id)]) return; got[String(id)] = 1; hs = hs.concat(trx.find('m_costhistory', Object.assign({ m_costdetail_id: id }, hw))); }); }
+    else hs = trx.find('m_costhistory', hw);
+    if (hs.length) trx.find('m_costdetail', { c_acctschema_id: asId }, null, { ids: hs.map(function (h) { return h.m_costdetail_id; }) }).forEach(function (r) { cds[String(r.m_costdetail_id)] = r; });
+    return hs.map(function (h) {
+      var cd = cds[String(h.m_costdetail_id)]; if (!cd) return null;
+      var ref = nz(cd.ref_costdetail_id) ? (cds[String(cd.ref_costdetail_id)] || trx.get('m_costdetail', cd.ref_costdetail_id)) : null, ck = String(h.m_costelement_id);
+      if (!(ck in ces)) ces[ck] = trx.get('m_costelement', h.m_costelement_id);
+      return { h: h, cd: cd, ref: ref, ce: ces[ck] };
     }).filter(function (x) {
       return x && (String(x.h.m_attributesetinstance_id) === String(asi) || Number(x.h.m_attributesetinstance_id) === 0) && String(x.cd.c_acctschema_id) === String(asId)
         && (!x.ce || x.ce.costingmethod == null || x.ce.costingmethod === method) && (!(ML.idSet(ceId)) || String(x.h.m_costelement_id) === String(ceId)) && (!extra || extra(x));
@@ -132,7 +139,7 @@
     if (!cd) return null;
     var delta = isDelta(cd), list = histRows(trx, org, cd.m_product_id, costTypeId, asId, method, ceId, asi, function (x) {
       return (x.cd.processed === (delta ? 'N' : 'Y')) && (String(x.h.m_costdetail_id) === String(cd.m_costdetail_id) || String(x.h.m_costdetail_id) === String(cd.ref_costdetail_id)) && day(x.h.dateacct) === day(cd.dateacct);
-    });
+    }, [cd.m_costdetail_id, cd.ref_costdetail_id]);
     list.sort(function (a, b) { return cmp(b.h.dateacct, a.h.dateacct) || (Number(refKey(b)) - Number(refKey(a))) || seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
     return list.length ? hInfo(list[0].h) : null;
   }

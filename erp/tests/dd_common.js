@@ -106,4 +106,32 @@ function cmpRow(L, T, o) {
   });
   return { diffs: diffs, n: n, missing: missing };
 }
-module.exports = { boot: boot, oracle: oracle, cmpRow: cmpRow, norm: norm, lc: lc, ERP: ERP };
+// bound(docs, o): the population a re-post witness judges when the pilot holds more documents than a press can walk (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-p.2).
+//   Kept, from the documents sorted by id: the FIRST o.first (the oldest, a sample that does not change while the pilot grows), the NEWEST o.newest, and the lowest id of every class (o.cls) the two slices miss.
+//   o.all = true (the witness's <NAME>_ALL=1) keeps everything. Returns { docs, total, line }; the caller logs line and puts "judged=K of N" in its summary.
+function bound(docs, o) {
+  o = o || {}; var first = o.first == null ? 20 : o.first, newest = o.newest == null ? 40 : o.newest, cls = o.cls || function () { return ''; };
+  var sorted = docs.slice().sort(function (a, b) { return Number(a.id) - Number(b.id); }), keep = {}, n = { first: 0, newest: 0, per_class: 0 }, all = !!o.all || sorted.length <= first + newest;
+  if (!all) {
+    sorted.slice(0, first).forEach(function (d) { keep[d.id] = 1; n.first++; });
+    sorted.slice(-newest).forEach(function (d) { if (!keep[d.id]) { keep[d.id] = 1; n.newest++; } });
+    var seen = {}; sorted.forEach(function (d) { if (keep[d.id]) seen[cls(d)] = 1; });
+    sorted.forEach(function (d) { var c = cls(d); if (!seen[c]) { seen[c] = 1; keep[d.id] = 1; n.per_class++; } });
+  }
+  var out = all ? sorted : sorted.filter(function (d) { return keep[d.id]; });
+  return { docs: out, total: sorted.length, line: '§BOUND name=' + (o.name || '?') + ' judged=' + out.length + ' of ' + sorted.length + (all ? ' all=Y' : ' first=' + n.first + ' newest=' + n.newest + ' per_class=' + n.per_class + ' all=N') };
+}
+// the bound judged by its own cases: a witness prints this line before it trusts the bound
+function boundSelfTest() {
+  var mk = function (n, f) { var a = []; for (var i = n; i >= 1; i--) a.push({ id: i, c: f ? f(i) : 'x' }); return a; }, bad = [], c = function (d) { return d.c; };
+  var small = bound(mk(50), { first: 20, newest: 40, cls: c }); if (small.docs.length !== 50 || !/all=Y/.test(small.line)) bad.push('a population inside the bound is not returned whole');
+  var big = bound(mk(500, function (i) { return i === 250 || i === 251 ? 'rare' : 'x'; }), { first: 20, newest: 40, cls: c }), ids = big.docs.map(function (d) { return d.id; });
+  if (ids.length !== 61 || ids.indexOf(250) < 0 || ids.indexOf(251) >= 0) bad.push('the lowest id of a class outside both slices is not the one kept (got ' + ids.length + ')');
+  if (ids[0] !== 1 || ids[19] !== 20 || ids[ids.length - 1] !== 500 || ids[ids.length - 40] !== 461) bad.push('the first 20 / newest 40 are not the ones kept');
+  if (ids.slice().sort(function (a, b) { return a - b; }).join() !== ids.join() || Object.keys(ids.reduce(function (m, i) { m[i] = 1; return m; }, {})).length !== ids.length) bad.push('ids not sorted or not unique');
+  if (bound(mk(500), { all: true }).docs.length !== 500) bad.push('all=true does not keep everything');
+  return { ok: !bad.length, line: '§BOUND-SELFTEST ' + (bad.length ? 'FAIL ' + bad.join(' ; ') : 'PASS cases=5') };
+}
+// one line per re-posted table, read by bim-compiler scripts/bridge/coverage.js (§G6-p.4): how many of the pilot's documents were judged against legacy's own DocManager and how many were equal
+function postdiffLine(table, judged, equal, population) { return '§POSTDIFF table=' + table + ' judged=' + judged + ' equal=' + equal + ' population=' + population; }
+module.exports = { boot: boot, oracle: oracle, cmpRow: cmpRow, norm: norm, lc: lc, ERP: ERP, bound: bound, boundSelfTest: boundSelfTest, postdiffLine: postdiffLine };

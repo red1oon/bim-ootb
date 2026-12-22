@@ -111,6 +111,8 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
     ok('T-' + t, t + ': twin status + Fact_Acct == legacy on ' + v.judged + ' shared M_MatchPO (legacy fact rows ' + v.facts + ')', v.match === v.judged, v.diffs.slice(0, 6).join(' | ')); });
   var anyFacts = Object.keys(byType).some(function (k) { return byType[k].facts > 0; });
   ok('T-PPV', 'the Standard pass books at least one PPV fact on the legacy side (otherwise the PPV branch is not judged)', anyFacts ? true : null, anyFacts ? '' : 'VACUOUS: legacy booked 0 PPV rows');
+  var PD = Object.keys(byType).filter(function (t) { return /^own /.test(t); }).reduce(function (m, t) { m.j += byType[t].judged; m.e += byType[t].match; return m; }, { j: 0, e: 0 });
+  log(require('./dd_common.js').postdiffLine('M_MatchPO', PD.j, PD.e, docs.length));
   log('§WPO-SUMMARY ' + (fail ? 'FAIL' : inc ? 'INCONCLUSIVE' : 'PASS') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc);
   process.exit(fail ? 1 : inc ? 3 : 0);
 })().catch(function (e) { log('§WPI-ERROR ' + e.stack); process.exit(2); });

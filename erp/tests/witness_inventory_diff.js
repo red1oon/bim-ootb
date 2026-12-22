@@ -4,7 +4,7 @@
 // ⚠ DO NOT REMOVE — W-INVENTORY (bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §67; sibling of W-POST-MOVEMENT §60 and W-MOVEMENT-DIFF). READ THE LOG: §INV lines and §INV-SUMMARY; exit code is not evidence.
 // THE ISSUE: does the twin complete and post a Physical Inventory / Internal Use Inventory (M_Inventory, MInventory.completeIt + Doc_Inventory) like legacy? The twin had NO M_Inventory model and NO Doc_Inventory, so MMovementConfirm's
 //   Difference / Scrapped Qty was a named refusal. THREE parts, each names what it judges:
-//   A  POSTING - every M_Inventory the pilot has Completed (population printed as N), re-posted by the REAL DocManager (oracle postdoc, rolled back) and by model_post, once with the client's own costing and once with every schema
+//   A  POSTING - the M_Inventory the pilot has Completed (population N; a press judges the bound of dd_common.js: first 20, newest 40, one of every class; INV_ALL=1 judges all N), re-posted by the REAL DocManager (oracle postdoc, rolled back) and by model_post, once with the client's own costing and once with every schema
 //      forced to Standard. Compared: status + Fact_Acct (schema, account, DR, CR, qty, product) per document, and against the pilot's own STORED Fact_Acct the columns the oracle's factRows do not carry (org, locator, line, warehouse, ASI, charge, UOM,
 //      currency, description, dates, period, GL category). The twin's accounting is also judged numerically: balanced per schema and per org, value conserved per line, qty sign follows the cost sign.
 //   B  COMPLETION - fixtures built through the REAL model classes (oracle makedoc, rolled back) and through erp/model_inventory.js: header + line columns, M_StorageOnHand delta, M_Transaction (I+/I-), M_InventoryLineMA, the cost detail and the
@@ -40,6 +40,8 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
   if (process.env.INV_LIMIT) docs = docs.slice(0, Number(process.env.INV_LIMIT));   // development / RED / break runs only: a shortened population is printed as N below; the recorded GREEN run never sets it
   var byCls = {}; docs.forEach(function (d) { byCls[d.cls] = (byCls[d.cls] || 0) + 1; });
   log('§INV POPULATION N=' + docs.length + ' Completed M_Inventory in the pilot (client 11): ' + JSON.stringify(byCls) + ' subtypes ' + JSON.stringify(docs.reduce(function (m, d) { m[d.st] = (m[d.st] || 0) + 1; return m; }, {})) + '; in the twin after sync=' + one('SELECT COUNT(*) AS n FROM m_inventory WHERE docstatus IN (\'CO\',\'CL\')').n);
+  var BST = C.boundSelfTest(); log(BST.line); ok('A-BOUND', 'the population bound keeps the first, the newest and one document of every class', BST.ok, BST.line);
+  var POP = docs.length, BND = C.bound(docs, { name: 'W-INVENTORY-A', cls: function (d) { return d.st + '/' + d.cls; }, all: !!process.env.INV_ALL }); log(BND.line); docs = BND.docs;   // §G6-p.2: INV_ALL=1 judges every document (the by-hand full run)
   function twinFacts(id) {
     var trx = new ML.Trx(q, H.env()), doc = trx.get('m_inventory', id);
     if (!doc) return { err: 'no document in the twin seed' };
@@ -57,6 +59,7 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
     var M = METHODS[mi], tag = M ? 'forced-' + M : 'own';
     orig.forEach(function (o) { db.run('UPDATE c_acctschema SET costingmethod=? WHERE c_acctschema_id=?', [M || o.m, o.id]); });
     for (var di = 0; di < docs.length; di++) {
+      if (di && di % 50 === 0) log('§INV-PROGRESS ' + tag + ' ' + di + ' of ' + docs.length);
       var d = docs[di], req = { op: 'postdoc', table: 'M_Inventory', ids: [d.id], facts: true, ctx: H.ctx }; if (M) req.costingMethod = M;
       var L = (await C.oracle(req)).docs[0], T = twinFacts(d.id), k = tag + ' ' + d.st + '/' + d.cls, bt = byType[k] || (byType[k] = { match: 0, judged: 0, diffs: [], facts: 0 });
       if (T.err) { bt.judged++; bt.diffs.push(d.id + ': twin ' + T.err); log('§INV doc=' + d.id + ' ' + k + ' TWIN-ERR ' + T.err); continue; }
@@ -78,6 +81,8 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
     log('§INV-CLASS ' + t + ' documents=' + v.judged + ' equal=' + v.match + ' legacy fact rows=' + v.facts + (v.ojudged ? ' stored-columns equal=' + (v.omatch || 0) + '/' + v.ojudged : ''));
     ok('A-' + t, t + ': twin status + Fact_Acct == legacy on ' + v.judged + ' of ' + v.judged + ' M_Inventory (legacy fact rows ' + v.facts + ')', v.match === v.judged, v.diffs.slice(0, 6).join(' | '));
     if (v.ojudged) ok('A-STORED-' + t, t + ': org, locator, line, warehouse, ASI, charge, UOM, currency, description, dates, period, GL category of every fact == the pilot\'s stored Fact_Acct on ' + v.ojudged + ' documents', (v.omatch || 0) === v.ojudged, (v.odiffs || []).slice(0, 6).join(' | ') + (Object.keys(colDiff).length ? ' columns=' + JSON.stringify(colDiff) : '')); });
+  var OWN = Object.keys(byType).filter(function (t) { return /^own /.test(t); }).reduce(function (m, t) { m.j += byType[t].judged; m.e += byType[t].match; return m; }, { j: 0, e: 0 });
+  log(C.postdiffLine('M_Inventory', OWN.j, OWN.e, POP));
   log('§INV-ACCT twin accounting on ' + INV.docs + ' fact sets: unbalanced schemas=' + INV.sch + ' unbalanced (schema,org)=' + INV.org + ' value-not-conserved lines=' + INV.val + ' qty-sign-vs-cost-sign errors=' + INV.sign);
   ok('A-INV', 'twin facts balance per schema and per org, value is conserved per inventory line, qty sign follows the cost sign (' + INV.docs + ' fact sets)', INV.docs ? (INV.sch + INV.org + INV.val + INV.sign === 0) : null, INV.docs ? '' : 'VACUOUS');
   ok('A-FACTS', 'legacy booked at least one fact (otherwise nothing is judged)', anyFacts ? true : null, anyFacts ? '' : 'VACUOUS: legacy booked 0 rows');
@@ -199,6 +204,6 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
   ok('B-FSM', 'M_Inventory valid actions per DocStatus equal DocumentEngine.getValidActions', va.tableId === 321 && !fd.length, fd.join(' ; '));
   if (!judged) ok('T-VACUOUS', 'at least one case judged', null, 'nothing was judged');
   var verdict = fail ? 'FAIL' : (inc || !judged) ? 'INCONCLUSIVE' : 'PASS';
-  log('§INV-SUMMARY ' + verdict + ' judged=' + judged + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + ' break=' + (BREAK || 'none'));
+  log('§INV-SUMMARY ' + verdict + ' docs=' + docs.length + ' of ' + POP + ' judged=' + judged + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + ' break=' + (BREAK || 'none'));
   process.exit(verdict === 'PASS' ? 0 : verdict === 'FAIL' ? 1 : 3);
 })().catch(function (e) { console.log('§INV-ERROR ' + (e.stack || e)); process.exit(2); });
