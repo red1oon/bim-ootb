@@ -132,3 +132,16 @@ stand alone and it gets no family name".
   family Revit supplies for it. A panel alone does not make a roof a whole (the rule the reader has for walls).
 - `§BOARD_COMPARE` (one capped reader run): before / after cells, every element whose cell, class, name, type, parent or body changed, by class. PASS = the group's 97 leave it, 0 elements worse, no body
   outside the group changed. Nothing changed = INCONCLUSIVE.
+
+## STEP 3 — SPEC: group 4, the 42 refused shapes with no Hermite surface (written before the run)
+**Issue it proves or disproves:** "the 42 are refused for one cause". They carry eight different refusal texts, so first: which are already drawn by the coordinator's debug reader, and is the refusal's own
+claim true for the largest text left (`disconnected UV boundary`, 11)?
+- `§SOME` (kept output of the coordinator's reader, no run): the 42 by refusal text there, and how many are drawn within 50 mm.
+- `§DBG_RING` (one run, debug print): for every refused outline, the surface class and the gap between neighbouring edges in feet. The claim "disconnected" is true where a gap is wider than the reader joins
+  freely (`RING_TOUCHING` 1e-5 ft = 0.003 mm); it is the walls lane's cause where every gap is under `COORDINATED_LIMIT` (0.114 mm). No line for the 11 = INCONCLUSIVE.
+
+## STEP 3 — SPEC: group 5, right shape and another class (22 elements, 5 of them sitting in group 8)
+**Issue it proves or disproves:** "the .rvt holds an 'Export to IFC As' value for these elements and the reader does not read it, or reads it and does not act on it".
+- `§DBG_KEY` / `§DBG_IFC` (same run): every place the four export parameters or an `Ifc...` text stands in the file, with the object that owns it. Claim holds when the 22 elements, or their types or families,
+  own such a value and it names Revit's class. No such value for any of them = the claim is FALSE, and the class comes from somewhere else.
+- `§DBG_RECORD`: the category word in the elements' own records, against the category we write.
