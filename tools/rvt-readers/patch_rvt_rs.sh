@@ -1,5 +1,5 @@
 #!/bin/bash
-# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (ac16c88a95ad) + patches/rvt-rs-*.patch (0002 graph-value budget, 0003 unscaled instances + GText), in order.
+# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (ac16c88a95ad) + patches/rvt-rs-*.patch (0002 graph-value budget, 0003 unscaled instances + GText, 0004 door holes), in order.
 # (0001 GFlipControl is upstream since ac16c88a, rvt-rs #2379, so it is no longer carried: prompts/RVT_LANE.md §RVT-PIN-AC16C88.)
 # Every build that compiles rvt-rs uses THIS directory: the local instrument (tools/rvt-vault/Cargo.toml [patch]) and the tab's wasm
 # (tools/rvt-readers/build_wasm.sh). Spec: prompts/RVT_LANE.md §RVT-FLIP-SHIP, §RVT-PIN-AC16C88. Read the § line; the exit code is not evidence.

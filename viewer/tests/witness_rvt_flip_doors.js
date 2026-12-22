@@ -14,7 +14,9 @@
 //       the attempt in Node is logged, never the proof.
 //   F3  RED: the unpatched pinned instrument must FAIL F1 (doors within 5 cm < 75, GFlipControl refusals > 0)
 //   F4  no regression: IFC entity histogram + BodySource histogram patched == pinned for the structure / plumbing files and the public samples;
-//       on the architecture file the product count is unchanged and only bodies move (saved_graphics_mesh up, the box sources down)
+//       on the architecture file the product count is unchanged and only bodies move (saved_graphics_mesh up, the box sources down); openings are
+//       counted apart, never fewer than the pin's: patch 0004 writes one more, a door's hole in a second wall that Revit's own IFC has too
+//       (each hole is judged by W-RVT-DOOR-HOLES, prompts/RVT_DOOR_HOLES.md)
 // Private inputs by ENV path, never committed; counts only in the log; INCONCLUSIVE (exit 2) without them.
 // usage: RVT_ARCH=… REVIT_IFC=… [RVT_STRUCT=… RVT_PLUMB=…] [VAULT_PATCHED=… VAULT_PIN=… RVT_IFC_PATCHED=… RVT_IFC_PIN=…] [RVT_WASM_PIN=<unpatched wasm>] node viewer/tests/witness_rvt_flip_doors.js
 'use strict';
@@ -91,10 +93,10 @@ const sourceCount = (line, key) => +((new RegExp("'" + key + "', (\\d+)").exec(b
     // F4 architecture: products unchanged, bodies move
     const ha = hist(A.ifc), hb = hist(B.ifc), el = (rp.error || rn.error) ? [0, 1] : [rp.elements, rn.elements];
     log('  ' + ha.line.replace('§FLIP_HIST', '§FLIP_HIST_ARCH_PATCHED')); log('  ' + hb.line.replace('§FLIP_HIST', '§FLIP_HIST_ARCH_PINNED'));
-    const prod = l => +((/ products=(\d+)/.exec(l) || [])[1]), entA = +((/file_entities=(\d+)/.exec(ha.line) || [])[1]), entB = +((/file_entities=(\d+)/.exec(hb.line) || [])[1]);
+    const opens = h => +((/'IFCOPENINGELEMENT', (\d+)/.exec(h.ent) || [0, 0])[1]), prod = h => +((/ products=(\d+)/.exec(h.line) || [])[1]) - opens(h), entA = +((/file_entities=(\d+)/.exec(ha.line) || [])[1]), entB = +((/file_entities=(\d+)/.exec(hb.line) || [])[1]);
     const sg = [sourceCount(ha.line, 'saved_graphics_mesh'), sourceCount(hb.line, 'saved_graphics_mesh')];
-    const f4a = prod(ha.line) > 0 && prod(ha.line) === prod(hb.line) && sg[0] > sg[1] && el[0] > 0 && el[0] === el[1]; judged.push('F4_arch');
-    log(`§W_RVT_FLIP_DOORS_F4_ARCH building_elements patched=${el[0]} pinned=${el[1]} products patched=${prod(ha.line)} pinned=${prod(hb.line)} saved_graphics_bodies patched=${sg[0]} pinned=${sg[1]} (entities ${entA} vs ${entB}) → ${f4a ? 'PASS' : 'FAIL'}`); if (!f4a) fails.push('F4_arch');
+    const f4a = prod(ha) > 0 && prod(ha) === prod(hb) && opens(ha) >= opens(hb) && opens(hb) > 0 && sg[0] > sg[1] && el[0] > 0 && el[0] === el[1]; judged.push('F4_arch');
+    log(`§W_RVT_FLIP_DOORS_F4_ARCH building_elements patched=${el[0]} pinned=${el[1]} products_without_openings patched=${prod(ha)} pinned=${prod(hb)} openings patched=${opens(ha)} pinned=${opens(hb)} saved_graphics_bodies patched=${sg[0]} pinned=${sg[1]} (entities ${entA} vs ${entB}) → ${f4a ? 'PASS' : 'FAIL'}`); if (!f4a) fails.push('F4_arch');
   }
 
   // ── F4 other files: identical histograms patched vs pinned (the structure / plumbing files and the public samples hold no GFlipControl refusal)

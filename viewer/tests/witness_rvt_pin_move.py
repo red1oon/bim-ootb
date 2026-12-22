@@ -10,7 +10,7 @@
 #   PM2 the same elements: none on one side only (compared by class + Revit ElementId, else GlobalId)
 #   PM3 bodies: the IFCs with their write-time stamps blanked are identical, or the changed bodies are listed by class; each changed body
 #       with a Revit IFC given is judged by volume and area against Revit's own body: closer or equal = better; one further = FAIL;
-#       a changed body with no Revit IFC to judge it = counted, the verdict says PARTIAL
+#       a changed body with no Revit IFC to judge it = counted, the verdict says PARTIAL; an opening is judged against the one Revit's same door fills
 #   PM4 measurement: saved-mesh refusal reasons that changed, seconds and peak memory per reader
 #   PM5 the tab's reader: the vendored wasm (Node, the page's own two calls) writes the same IFC as the NEW native reader on a public sample
 # Private inputs by ENV path, never committed; file names never reach the log (labels do); counts only.
@@ -128,6 +128,9 @@ def extract(src, tag, cls, out):
             seen.add(i); L = line(i); st.extend(int(m) for m in ref.findall(L[L.find(b'=') + 1:]))
         return seen
     m = re.search(rb"\n#(\d+)=" + cls.encode() + rb"(?:STANDARDCASE)?\([^\n]*'" + tag.encode() + rb"'(?:\);|,)", mm)
+    if m and cls == 'IFCOPENINGELEMENT':            # several openings carry one door's id (Revit writes one more, 10 ft deep, in each wall beside its own): the one the door FILLS
+        d = re.search(rb"\n#(\d+)=IFC(?:DOOR|WINDOW)\([^\n]*'" + tag.encode() + rb"'(?:\);|,)", mm)
+        m = d and re.search(rb"\n#\d+=IFCRELFILLSELEMENT\([^\n]*,#(\d+),#" + d.group(1) + rb"\);", mm)
     if not m: return False
     ids = sorted(closure(int(m.group(1))) | closure(proj))
     with open(out, 'wb') as o:
@@ -182,7 +185,7 @@ def main():
         if ident and ch: fails.append('PM3_' + lab + '_self_contradiction')
         for k in ch:
             c, tag = k.split(':'); r = revit.get(lab)
-            if not r and tag in nwc.get(lab, {}):
+            if not r and tag in nwc.get(lab, {}) and c != 'IFCOPENINGELEMENT':      # an .nwc holds no openings: the box under a door's id is the door's
                 try:
                     import numpy as np, ifcopenshell, ifcopenshell.geom as G
                     d = os.path.join(WORK, 'pm3'); os.makedirs(d, exist_ok=True); nb = nwc[lab][tag]; M = {}
