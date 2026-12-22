@@ -111,7 +111,7 @@ of the wall's solid). So `bonsai_kernel.js _rideExpand` — the one expansion bo
 | `no-name` / `name-taken` | a new level or a rename without a name, or with the name of another level of this model |
 | `value-out-of-range` | a height that is not a finite number |
 | `value-unchanged` | the level already has that height / name |
-| `level-from-model` | an edit of a level that came from the opened model: its opened elements are the source's and are not bound to it (⛔ Q1) |
+| `model-not-open` / `storey-ambiguous` | a height edit of an opened model's storey whose elements cannot be found (§1.9; until 2026-12-22 every such edit was refused `level-from-model`) |
 | `top-not-above-base` | a wall drawn "up to" a level at or below its base, or a level edit that would make a top-bound wall's height ≤ 0 (the whole edit refused, the wall named) |
 | `opening-above-top` | a level edit that would bring a top-bound wall's top below the top of a hole or door in it (the §3 rule, through the level) |
 | `level-bound` | a `GEOM_PARAM z=` (base.z) on an element that records a level, or `h=` on a top-bound wall: change the level (or its top binding) instead |
@@ -164,7 +164,7 @@ is never written, and nothing follows a level"*). Real Open, real toolbar, real 
 - Logs: `~/.cache/author_feas/levels/`.
 
 ### §1.8 Out of scope, said
-- Level edits on model storeys (refused, ⛔ Q1); levels in the Viewer; plan views per level (the Modeller has one 3D view); a level datum line
+- Level edits on model storeys: built later, §1.9; levels in the Viewer; plan views per level (the Modeller has one 3D view); a level datum line
   drawn in the scene; the grid's own plane (`bonsai_grid.js` z stays its own: the clicks land on the level plane, the grid lines are only snapped
   in plan); Revit's "Story" vs "non-story" levels; levels for inserts that are not in a drawn wall (they record none).
 
@@ -220,7 +220,51 @@ in their storey, none in the building, world z = screen ≤ 1.9e-7; a fresh page
 | W-LEVELS Duplex / Hospital (after each merge) | 35/0 · 6/0 | |
 `npx eslint viewer modeller`: 0 errors, 1 warning (= main). `gen_manifest.js --check`: PASS.
 
+### §1.9 OPENED-STOREY LEVEL MOVE (spec 2026-12-22, before the build; decided 2026-12-14, §5 Q1; MODELLER_MASTER sweep row 16)
+**Issue:** a level edit on a storey of the OPENED model is refused `level-from-model`, so the storeys a user really has cannot be moved.
+**Decision (Revit is the oracle: a level move carries what is hosted on it):** the edit TRANSLATES that storey's opened elements (rigid meshes), one
+row, one undo; stretching an opened element to a top level stays refused.
+- **Row:** `GEOM_LEVEL_SET {parent, path:'z', value, opened:[fid…]}`: the opened elements that move are resolved at commit and signed in the row (as
+  `GEOM_ROOM_MOVE` signs its members), so a replay needs no building file. A storey with no level row yet gets its `GEOM_LEVEL` row in the SAME gesture,
+  before the edit (the definition §1.2 already writes on first use): one edit row, one Ctrl+Z.
+- **Which elements:** the active inserts of the open model whose `elements_meta.storey` names the storey, through ONE reader, `LevelGeom.modelStoreys(db)`
+  (the rule the IFC writer had for itself: a name with two heights is ambiguous and never guessed). The Level list and the IFC writer read it too.
+  An element that records a level of its own (`level:`) moves by that level, never twice.
+- **A hosted element follows its HOST** (detail decided here): an opened door / window whose host does not move stays in its hole, though its own storey
+  moves; a rider of a moved host moves with it whatever its storey (the ride closure §1.3 already uses). Counted `heldByHost=`.
+- **Fold:** no new rule. `LevelGeom.timeline().moveAt` lists `opened` beside the bound elements, `touchOf` too; `_rideExpand` is untouched.
+- **Rename** (`name=`) of an opened storey: allowed (one row; nothing moves).
+- **Refusals:** `level-from-model` goes. New: `model-not-open` (the storey belongs to a model this page does not have open: its elements cannot be found) and
+  `storey-ambiguous` (the model gives that name two heights). Before writing, a top-bound DRAWN wall is still checked as in §1.4.
+- **History:** the node is labelled by the edit, not by the level row written with it.
+**Out of scope, said:** walls of the storey below are not stretched to the new height (the gap is real and stays visible); an element pasted into an
+opened storey without a level is not bound to it; `viewer/edit_delta.js` and `rvt_delta.js` read `GEOM_MOVE` rows only, so a level move (like a room move)
+is not in their reports.
+**Witness W-OPENED-LEVEL** (`modeller/tests/witness_opened_level.js`, node: the real page modules, occt worker and three.js through
+`modeller/tests/node_page.js`; Duplex, Level 2, 3.1 → 3.6; N from the database): each claim with its line `§OPENED-LEVEL <claim> …`
+- **O1 ONE GESTURE** the edit writes 1 `GEOM_LEVEL_SET` (+ the storey's `GEOM_LEVEL`) in one gid. `§LEVEL commit … opened=N heldByHost=h`.
+- **O2 MOVED** every drawn element of the storey, and every rider of one, moved by +0.500 m in z and 0 in plan, its size unchanged (translated, never
+  stretched); every other element moved 0. Holes: the opened wall's cut solid moved with its hole (same volume).
+- **O3 UNDO / REDO** one undo returns every box to the start, exactly; one redo moves them again.
+- **O4 REOPEN** saved, reloaded from the saved bytes: same boxes; the chain verifies.
+- **O5 SECOND EDIT** the now-written level edited back to 3.1 = one row, all boxes back (≤ 1e-5 m).
+- **O6 DRAWN + OPENED** a wall drawn on the storey moves with it, once.
+- **O7 INCREMENTAL = FULL** the scene after the incremental fold equals a full replay.
+- **O8 REFUSALS** z=abc, the same z, and a storey whose model is not open: named, 0 rows; `h=` on an opened wall stays refused.
+- **O9 IFC** the exported file has the storey at the new elevation, and its elements' placements moved with it (read back by web-ifc).
+- **O10 COST** heap / vertices: no geometry is added (`verts` equal before and after). Hospital's largest storey: the edit's ms, logged, not asserted.
+**RED control:** the same witness with `MODELLER_SRC=<main's modeller>` must say FAIL (`level-from-model`, 0 rows).
+
 ---
+
+### §1.9 RESULT 2026-12-22 — BUILT
+- W-OPENED-LEVEL (node) `pass=12 fail=0 inconclusive=0 verdict=PASS`; RED control on main `fb5a95bf5`: `FAIL O1 … reason=level-from-model rows=` `verdict=FAIL`.
+- Duplex Level 2, 3.1 → 3.6: 69 elements name the storey, 67 move, 2 openings stay with their Level 1 host; 129 others move 0; 10 cut walls keep their 24
+  holes; the IFC file matches the screen 197/197 (worst 3.9e-7 m). Commit 212 ms (first edit) / 174 ms. Hospital Level 3: 1,035 elements, 1,990 ms (the first
+  edit is a full replay: `relations-changed`), 0 vertices added, row 5.2 kB.
+- Found and fixed in the same lines: a level RENAME threw (`checkSet` answered null for "fine", its caller read `.reason` of it), so `name=` never worked;
+  a storey with a level row lost the model's own GlobalId in the exported file. One storey reader now (`LevelGeom.modelStoreys`): the IFC writer's and the
+  tool's own copies are deleted.
 
 ## §2 WALL JOINS — size M · order 2 (spec refined before the build, after §1 merges)
 **Issue (measured, SPEC_DESIGNER_PARITY §1 RESULT J0):** two walls of different gestures overlapping at a corner make Save RED
@@ -482,6 +526,6 @@ W-DELETE-HOST, W-RELOAD-FOLD, W-E2E-INSERT-OPENING, W-CLIPBOARD, W-BOOT-WEIGHT) 
 `npx eslint viewer modeller` clean; `gen_manifest.js --check` exit 0.
 
 ## §5 Owner questions (⛔ — only what code and conventions cannot answer)
-1. ⛔ **Should a level edit on an OPENED model's storey move that storey's own opened elements?** They are meshes: they can translate but
+1. ✅ ANSWERED 2026-12-14 (yes, translate; never stretch), built §1.9: **Should a level edit on an OPENED model's storey move that storey's own opened elements?** They are meshes: they can translate but
    cannot stretch to a top level, so a Revit-like result is only partly possible. Until answered, an edit of a model storey is refused
    `level-from-model` (typed levels edit fully).

@@ -16,7 +16,7 @@
  *   L5  z=7.2 on L-W = ONE GEOM_LEVEL_SET row; every L-W element moved +0.7 in z, 0 in plan; the hole still open at its new height; the top-bound
  *       wall 4.1 high; the Level-2 wall unchanged; folded incrementally (worker=1) and = a COLD full replay per fid
  *   L6  Ctrl+Z → every fid identical to before L5; Ctrl+Y → identical to after; parity each way
- *   L7  refusals from real gestures, 0 rows: level-from-model, value-out-of-range, value-unchanged, name-taken, top-not-above-base, level-bound
+ *   L7  refusals from real gestures, 0 rows: value-out-of-range (typed level + model storey, §1.9), value-unchanged, name-taken, top-not-above-base, level-bound
  *   L8  export: one IfcBuildingStorey per level row (Level 2 z 3.1 / Elevation 3.1; L-W z 7.2 / Elevation 7.2), each drawn element and the door in its
  *       level's storey, none in the building; world z = the screen's; a FRESH page re-opens it: storey_elevation + elements_meta.storey
  *   BLDG=Hospital: L1 + L2 only (Level 3 at 176.8112: the teaser's building is 165 m above z = 0)
@@ -285,7 +285,7 @@ runE2E('W-LEVELS', async (t) => {
     const tryLevel = async (name, sel, fn, re) => { const n0 = await len(), m = t.slog.length; await fn(); const l = await waitLine(/^§LEVEL-REFUSE |^§LEVEL commit |^§LEVEL new |^§PARAM-REFUSE |^§PARAM commit /, m, 20000); const n1 = await len();
       console.log('§LV L7 ' + name + ' → ' + (l || '(no line)').slice(0, 220) + ' rows=' + (n1 - n0)); t.assert('L7 refused ' + name + ', 0 rows', re.test(l || '') && n1 === n0, (l || '').slice(0, 160)); };
     const setOn = async (key, text) => { await pg.select('#dim-level', String(key)); await sleep(120); await typeEnter('#dim-level-set', text); };
-    await tryLevel('level-from-model (z= on the model storey Level 2)', null, () => setOn(L2.key, 'z=4'), /reason=level-from-model /);
+    await tryLevel('value-out-of-range (z=abc on the model storey Level 2; its real move = W-OPENED-LEVEL)', null, () => setOn(L2.key, 'z=abc'), /reason=value-out-of-range /);
     await tryLevel('value-out-of-range (z=abc)', null, () => setOn(R.key, 'z=abc'), /reason=value-out-of-range /);
     await tryLevel('value-unchanged (z=' + ZW2 + ')', null, () => setOn(R.key, 'z=' + ZW2), /reason=value-unchanged /);
     await tryLevel('top-not-above-base (z=2: the wall up to L-W would be −1.1 high)', null, () => setOn(R.key, 'z=2'), /reason=top-not-above-base /);

@@ -48,8 +48,7 @@ async function moveArm(c) {
 }
 
 // ── SPEC_SHEETS §11.2: N1 NOTE-FIT — a general note widens its view, so the sheet needs a larger paper than its drawings. A note's printed box = PDFKit
-// widthOfString (Liberation Sans, height / cap 0.688) x its height; it must lie inside the x-range of its own view's non-text items; and the auto paper
-// of the 4-view witness sheet must be A1 (the size class measured after the fix).
+// widthOfString (Liberation Sans, height / cap 0.688) x its height; it must lie inside the x-range of its own view's non-text items.
 function noteFitArm(c) {
   const { sheet, say, ok, na, ROOT } = c, id = 'N1 NOTE-FIT';
   let PD = require(path.join(ROOT, 'common/pdfwriter/pdfkit.standalone.js')); if (PD.default) PD = PD.default;
@@ -67,12 +66,35 @@ function noteFitArm(c) {
   // the plan views' boxes = their drawing + 2 x PAD (5 mm): a note adds nothing to a view's width
   const wide = sheet.views.filter(v => /^FLOOR_/.test(v.id)).map(v => { const xs = []; sheet.list.filter(d => d.view === v.id && d.k !== 'text').forEach(d => (d.a ? [d.a, d.b] : d.pts ? d.pts : d.o ? [[d.o[0] - (d.r || 0)], [d.o[0] + (d.r || 0)]] : []).forEach(p => xs.push(p[0])));
     return { id: v.id, extra: (v.box.x1 - v.box.x0) - (Math.max(...xs) - Math.min(...xs)) - 10 }; }).filter(w => w.extra > 0.05);
-  // the size class, with its cause: the next ISO size down, the column right of the two 1:50 plans (auto fit places them top-left, GAP apart) vs the widest other view
-  const SC = c.SC, order = SC.PAPER_ORDER, i = order.indexOf(sheet.paper), down = i > 0 ? order[i - 1] : null, plans = sheet.views.filter(v => /^FLOOR_/.test(v.id)), rest = sheet.views.filter(v => !/^FLOOR_/.test(v.id));
-  if (down && plans.length && rest.length) { const W = SC.PAPERS[down][0] - 10, right = Math.max(...plans.map(v => v.box.x1)) + 10, need = Math.max(...rest.map(v => v.box.x1 - v.box.x0)), who = rest.find(v => v.box.x1 - v.box.x0 === need).id;
-    say(`  §N1_SIZE paper=${sheet.paper} next_down=${down} its_column_right_of_the_plans=${(W - right).toFixed(1)} mm widest_other_view=${who} ${need.toFixed(1)} mm short=${(need - (W - right)).toFixed(1)} mm`); }
   ok(id, 'a general note widens its view, so the sheet needs a larger paper than its drawings (note box outside its view\'s drawing, or a plan box wider than its drawing)', !over.length && !wide.length,
     `notes=${notes} outside=${over.length} [${over.slice(0, 4).join('; ')}] plan_boxes_wider_than_drawing=[${wide.map(w => w.id + ' +' + w.extra.toFixed(1) + ' mm')}] paper=${sheet.paper}`);
+}
+// ── SPEC_SHEETS §11.2b: N2 FOUR-VIEWS-A1 — both plans 1:50 + FRONT + SECTION 1:100 needed A0 (no spot for the SECTION on A1); N2b BELOW — a view with no room
+// beside the others is placed below them. Distances are measured on the drawn items (a text's box by PDFKit's width), not on the composer's own boxes.
+function fourViewsArm(c) {
+  const { V, SC, at, prefix, project, say, ok, na, ROOT } = c;
+  let PD = require(path.join(ROOT, 'common/pdfwriter/pdfkit.standalone.js')); if (PD.default) PD = PD.default;
+  const pdoc = new PD({ autoFirstPage: false }); pdoc.registerFont('LS', fs.readFileSync(path.join(ROOT, 'common/pdfwriter/fonts/LiberationSans-Regular.ttf'))); pdoc.font('LS');
+  const MM = 72 / 25.4, wid = (t, h) => { pdoc.fontSize(h / 0.688 * MM); return pdoc.widthOfString(String(t)) / MM; };
+  const ext = (sh, id) => { const X = [], Y = [], put = (x, y) => { X.push(x); Y.push(y); };
+    sh.list.filter(d => d.view === id).forEach(d => { if (d.k === 'text') { const w = wid(d.s, d.h), t = (d.rot || 0) * Math.PI / 180, x0 = d.mid ? -w / 2 : 0, y0 = d.mid ? -d.h / 2 : 0; [[x0, y0], [x0 + w, y0], [x0, y0 + d.h], [x0 + w, y0 + d.h]].forEach(q => put(d.p[0] + q[0] * Math.cos(t) - q[1] * Math.sin(t), d.p[1] + q[0] * Math.sin(t) + q[1] * Math.cos(t))); }
+      else if (d.a) { put(...d.a); put(...d.b); } else if (d.pts) d.pts.forEach(p => put(p[0], p[1])); else if (d.o) { put(d.o[0] - d.r, d.o[1] - d.r); put(d.o[0] + d.r, d.o[1] + d.r); } });
+    return { x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }; };
+  const judge = sh => { const E = sh.views.map(v => [v.id, ext(sh, v.id)]), S = sh.space; let near = Infinity, who = ''; const out = [];
+    E.forEach(([a, p], i) => { E.slice(i + 1).forEach(([b, q]) => { const d = Math.max(q.x0 - p.x1, p.x0 - q.x1, q.y0 - p.y1, p.y0 - q.y1); if (d < near) { near = d; who = a + '/' + b; } });
+      if (p.x0 < S.x0 || p.y0 < S.y0 || p.x1 > S.x1 || p.y1 > S.y1) out.push(a + ' leaves the space'); if (p.x1 > S.tb.x0 && p.y0 < S.tb.y1) out.push(a + ' on the title block'); }); return { near, who, out }; };
+  const user = SC.compose(V, { paper: 'A1', project }), auto = SC.compose(V, { paper: null, project });
+  user.log.filter(l => /§SHEET_(GAP|FIT|VIEW|ROW)/.test(l)).forEach(l => say('  §N2 ' + l));
+  if (!user.ok) ok('N2 FOUR-VIEWS-A1', 'the 4-view sheet does not fit A1', false, `paper=A1 ok=false auto=${auto.paper}`);
+  else { const J = judge(user), rows = Object.fromEntries(user.views.map(v => [v.id, { x: v.row.x, y: v.row.y }])), kept = SC.compose(V, { paper: 'A1', rows, project }), stay = kept.ok && kept.views.every(v => v.row.by === 'user' && v.row.x === rows[v.id].x && v.row.y === rows[v.id].y);
+    ok('N2 FOUR-VIEWS-A1', 'the 4-view sheet (plans 1:50, FRONT + SECTION 1:100) does not fit A1, or two drawings are nearer than 10 mm, or its kept rows are refused', auto.paper === 'A1' && user.views.length === 4 && user.views.every(v => v.scale === V.find(w => w.id === v.id).scale) && J.near >= 10 - 1e-6 && !J.out.length && stay && user.views.every(v => v.row.by === 'auto'),
+      `auto=${auto.paper} views=${user.views.map(v => v.id + '@1:' + v.scale)} nearest=${J.near.toFixed(2)} mm (${J.who}) out=[${J.out}] kept_rows_accepted=${stay}`); }
+  const W = [['FLOOR_LEVEL_1', 100], ['FLOOR_LEVEL_2', 100], ['ROOF', 100], ['SECTION', 50]].map(([id, sc]) => ({ id, scale: sc, text: at(sc).files[`${prefix}_${id}_std.dxf`] }));
+  if (W.some(v => !v.text)) { na('N2b BELOW', 'a view of the case is missing'); return; }
+  const b = SC.compose(W, { paper: 'A1', project }); if (!b.ok) { ok('N2b BELOW', 'a view with no room beside the plans is not placed below them', false, 'ok=false'); return; }
+  const sec = b.views.find(v => v.id === 'SECTION').box, pl = b.views.filter(v => v.id !== 'SECTION').map(v => v.box), beside = b.space.x1 - Math.max(...pl.map(p => p.x1)) - 10, low = Math.min(...pl.map(p => p.y0)), J = judge(b);
+  ok('N2b BELOW', 'a view with no room beside the plans is not placed below them', beside < sec.x1 - sec.x0 && sec.y1 <= low + 1e-6 && J.near >= 10 - 1e-6 && !J.out.length && !b.log.some(l => /§SHEET_GAP/.test(l)),
+    `room_beside=${beside.toFixed(1)} mm SECTION=${(sec.x1 - sec.x0).toFixed(1)} mm wide, its top y=${sec.y1.toFixed(1)} under the plans' bottom y=${low.toFixed(1)} nearest=${J.near.toFixed(2)} mm out=[${J.out}]`);
 }
 // ── SPEC_SHEETS §11.1: O1 DIM-TEXT — a printed dimension value overlaps another one. Boxes from the font the sheet PDF prints (PDFKit widthOfString,
 // Liberation Sans at height / cap 0.688; cap height tall), turned by the text's rotation; NOT the writer's own 0.9 x height estimate. Judged on every
@@ -163,4 +185,4 @@ function gridArm(c) {
   ok('C1 CENTRING', 'an ISO 5457 §4.3 centring mark is missing, off the axis, not 0.7 mm, not grid-border to 10 mm past the frame, or a view sits on one', !c1.length, `papers=[${judged}] ${c1.slice(0, 6).join('; ')}`);
   ok('C2 GRID-REF', 'the ISO 5457 §4.4 grid reference system is missing or wrong (border 5 mm out, Table 2 field counts, 50 mm fields from the axes, labels, 0.35 mm)', !c2.length, `papers=[${judged}] ${c2.slice(0, 6).join('; ')}`);
 }
-module.exports = { moveArm, dimTextArm, noteFitArm, gridArm, registerArm };
+module.exports = { moveArm, dimTextArm, noteFitArm, fourViewsArm, gridArm, registerArm };

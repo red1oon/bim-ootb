@@ -237,23 +237,20 @@
     // ── §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS) ──
     get LG() { return window.LevelGeom; },
     _live() { const DP = window.DesignerParam; if (DP && DP.liveOps) return DP.liveOps(); const O = window.Bonsai.oplog, all = O._geomOps(); return O.cursor >= all.length ? all : all.slice(0, O.cursor); },
-    // the opened model's storeys (storey_elevation: the local-IFC open writes it; a resident gets it from its §LEVELS patch section), read once per buffer
-    _modelStoreys() {
-      const buf = window.__dwBuf; if (!buf || !window.SQL) return [];
-      if (this._msMemo && this._msMemo.buf === buf) return this._msMemo.list;
-      let list = [], db = null;
-      try { db = new window.SQL.Database(new Uint8Array(buf));
-        const r = db.exec("SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL ORDER BY placement_z_m");
-        if (r.length) list = r[0].values.map(v => ({ guid: v[0], name: v[1] == null ? '' : String(v[1]), elevation: v[2] == null ? v[3] : +v[2], z: +v[3] }));
-      } catch (e) { list = []; } finally { try { if (db) db.close(); } catch (e) { /* closed */ } }
-      this._msMemo = { buf, list };
-      console.log(TAG + ' §LEVEL model storeys=' + list.length + ' from=' + (window.__dwName || 'the open model') + ' ' + JSON.stringify(list.map(m => [m.name, m.z])));
-      return list;
+    // the opened model's storeys (level_geom.js modelStoreys, the one reader), read once per buffer; .list = every storey with a height
+    _model() {
+      const buf = window.__dwBuf, none = { list: [], byName: {}, of: {}, ambiguous: [] }; if (!buf || !window.SQL || !this.LG) return none;
+      if (this._msMemo && this._msMemo.buf === buf) return this._msMemo.M;
+      let M = none, db = null;
+      try { db = new window.SQL.Database(new Uint8Array(buf)); M = this.LG.modelStoreys(db); } catch (e) { console.warn('§LEVEL model storeys not read: ' + e.message); } finally { try { if (db) db.close(); } catch (e) { /* closed */ } }
+      this._msMemo = { buf, M };
+      console.log(TAG + ' §LEVEL model storeys=' + M.list.length + ' from=' + (window.__dwName || 'the open model') + ' ' + JSON.stringify(M.list.map(m => [m.name, m.z])));
+      return M;
     },
     // what the level list offers: the log's levels, then the model storeys not yet written as a level (by their GlobalId)
     _levelChoices() {
       const LG = this.LG, ops = this._live(), rows = LG ? LG.levels(ops) : [], used = new Set(rows.map(L => L.source && L.source.guid).filter(Boolean));
-      const model = this._modelStoreys().filter(m => !used.has(m.guid));
+      const model = this._model().list.filter(m => !used.has(m.guid));
       return { rows, model, ops };
     },
     _fillLevels() {
@@ -337,11 +334,18 @@
     // the chosen level's edit: "z=7.2" (a bare number = z) or "name=Roof 2" → ONE GEOM_LEVEL_SET row; everything on the level follows (the fold)
     async setLevel(v, text) {
       const LG = this.LG, DP = window.DesignerParam; if (!LG) return this._levelRefuse('no-target', 'level_geom.js is not loaded');
-      if (/^m:/.test(String(v))) { const d = this._levelDesc(v); return this._levelRefuse('level-from-model', 'level "' + (d ? d.name : v) + '" is a storey of the opened model: its own elements are not bound to it, so they would not follow — add a level of your own to move (owner question SPEC_LEVELS_JOINS §5 Q1)'); }
       if (!v || v === 'new') return this._levelRefuse('no-target', 'choose a level in the list first');
       const m = /^\s*(?:(z|name)\s*=\s*)?(.*?)\s*$/i.exec(String(text || '')), path = m && m[1] ? m[1].toLowerCase() : 'z', raw = m ? m[2] : '';
       const value = path === 'z' ? (raw === '' || !isFinite(+raw) ? raw : +raw) : raw;
-      const ops = this._live(), t0 = performance.now(), c = LG.checkSet(ops, v, path, value);
+      const O = window.Bonsai.oplog, t0 = performance.now(); let ops = this._live(), def = null;
+      // §1.9 (Witness: W-OPENED-LEVEL): a storey of the opened model not used yet gets its level row in this gesture, before the edit
+      if (/^m:/.test(String(v))) {
+        const d = this._levelDesc(v); if (!d) return this._levelRefuse('no-target', 'that storey is no longer in the open model');
+        const lk = this._levelKeys({ lvBase: d }, await this._nextId(0)); def = lk.rows[0]; v = String(lk.base);
+        ops = ops.concat([{ id: lk.base, op_type: 'GEOM_LEVEL', parameters: def.params }]);
+      }
+      const S = path === 'z' ? this._openedOf(ops, v) : null; if (S && S.reason) return this._levelRefuse(S.reason, S.why);
+      const c = LG.checkSet(ops, v, path, value, { opened: S && S.opened, extraNames: this._levelChoices().model.map(m => m.name).filter(n => !def || n !== def.params.name) });
       if (!c || !c.ok) return this._levelRefuse(c.reason, c.why);
       // every wall whose height the edit changes passes the §3 rules on its new height (opening-above-top …): ONE refusing wall refuses the edit
       if (path === 'z' && c.walls.length && DP && DP.check) {
@@ -353,16 +357,28 @@
           if (!r.ok) return this._levelRefuse(r.reason, 'wall #' + f + ': ' + r.why);
         }
       }
-      const checkMs = performance.now() - t0, O = window.Bonsai.oplog;
+      const checkMs = performance.now() - t0;
       const T0 = LG.timeline(ops), moved = (T0.bound.get(String(v)) || []).length, tops = (T0.topBound.get(String(v)) || []).length;
-      const r = await O.commit({ op_type: 'GEOM_LEVEL_SET', parameters: { parent: isNaN(+v) ? v : +v, path, value } });
+      const row = { parent: isNaN(+v) ? v : +v, path, value }, nOp = S ? S.opened.length : 0; if (nOp) row.opened = S.opened;
+      const r = def ? await O.commitGesture([def, { op_type: 'GEOM_LEVEL_SET', params: row }]) : await O.commit({ op_type: 'GEOM_LEVEL_SET', parameters: row });
+      if (def && String(r.ids[0]) !== String(v)) console.warn('§LEVEL-ID-MISMATCH expected=' + v + ' got=' + r.ids[0]);
       const ms = performance.now() - t0, id = r ? (r.id != null ? r.id : (r.ids ? r.ids[r.ids.length - 1] : null)) : null;
-      console.log('§LEVEL commit key=' + v + ' path=' + path + ' value=' + JSON.stringify(value) + ' row=' + id + ' bound=' + moved + ' topBound=' + tops + ' ms=' + Math.round(ms) + ' checkMs=' + Math.round(checkMs) + ' verify=' + (r && r.verify));
+      console.log('§LEVEL commit key=' + v + ' path=' + path + ' value=' + JSON.stringify(value) + ' row=' + id + ' bound=' + moved + ' topBound=' + tops + (S && S.model ? ' opened=' + nOp + ' heldByHost=' + S.held.length + ' (opened elements translate, they are never stretched)' : '') + ' ms=' + Math.round(ms) + ' checkMs=' + Math.round(checkMs) + ' verify=' + (r && r.verify));
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
       this._fillLevels(); if (this._ui) this._ui.lset.value = '';
-      this._say('level ' + c.level.name + ' ' + (path === 'z' ? 'moved to z ' + value + ': ' + moved + ' element(s) on it follow' + (tops ? ', ' + tops + ' wall top(s) up to it' : '') : 'renamed "' + value + '"') + ' (Ctrl+Z undoes it)');
-      return Object.assign({ ok: true, ms, path, value, bound: moved, topBound: tops }, r);
+      this._say('level ' + c.level.name + ' ' + (path === 'z' ? 'moved to z ' + value + ': ' + (moved + nOp) + ' element(s) on it follow' + (tops ? ', ' + tops + ' wall top(s) up to it' : '') : 'renamed "' + value + '"') + ' (Ctrl+Z undoes it)');
+      return Object.assign({ ok: true, ms, path, value, bound: moved, topBound: tops, opened: nOp, key: v }, r);
+    },
+    // §1.9: the opened elements a height edit of level key moves. A typed level has none ({opened: []}); a storey whose model is not open or whose name the
+    // model gives two heights → a refusal {reason, why}; opened undefined = not found → checkSet refuses model-not-open
+    _openedOf(ops, key) {
+      const L = this.LG.level(ops, key), R = window.Bonsai.relations; if (!L || !(L.source && L.source.model)) return { opened: [], held: [] };
+      const M = this._model(), m = M.list.find(x => x.guid === L.source.guid), gbf = window.__arcGuidByFid;
+      if (!m || !gbf) return { held: [], model: true };
+      if (M.byName[m.name] !== m) return { reason: 'storey-ambiguous', why: 'the opened model gives the storey name "' + m.name + '" ' + (m.name ? 'two heights' : '(none)') + ': which elements stand on it is not known, so nothing is moved' };
+      const idx = R && R.index ? R.index() : null;
+      return Object.assign({ model: true }, this.LG.openedOn(ops, gbf, M.of, m.name, f => (idx && idx.hostOf[f] != null ? idx.hostOf[f] : null)));
     },
     _ground(cx, cy, raw) {
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
