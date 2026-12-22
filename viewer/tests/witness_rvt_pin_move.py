@@ -43,9 +43,14 @@
 #   PM4 measurement: saved-mesh refusal reasons that changed, seconds and peak memory per reader
 #   PM5 the tab's reader: the vendored wasm (Node, the page's own two calls) writes the same IFC as the NEW native reader on a public sample
 #   PM6 the tab's limit (§RVT-PIN-C696CD4): upstream reads 8,000,000 values of one saved graph on a 64-bit build and 1,000,000 on a 32-bit one
-#       (the tab). For every file the tab can hold (the native reader's peak under 4 GiB), the NEW reader run once more with
+#       (the tab). For every file THE PRODUCT LETS THE TAB OPEN (its size is not over RVT_MAX_BYTES, read from viewer/rvt_open.js; the Modeller's
+#       modeller/rvt_params.js must hold the same number, else FAIL), the NEW reader run once more with
 #       --saved-mesh-graph-values 1000000 must report 0 'native field value budget exceeded' refusals, as its default run does. RED control:
-#       PIN_BUDGET_RED=<diagnostics of a run that hit the limit> must show a count above 0. No file judged = INCONCLUSIVE, never PASS
+#       PIN_BUDGET_RED=<diagnostics of a run that hit the limit> must show a count above 0. No file judged = INCONCLUSIVE, never PASS.
+#       PM6_GATE (§RVT-PIN-10A3C6AE): a file OVER that size is read by the 64-bit instrument, never by the tab, so it is not a tab file and not
+#       a PM6 verdict; it is still run at the tab's limit and its loss is PRINTED, because it is the proof that the size gate may not be raised
+#       without raising the limit. (Until 2026-12-23 the population was "native peak under 4 GiB", wider than the product's own gate: it called a
+#       FAIL on a file no tab can open. The spec's words were always "every file the tab can read".)
 # Private inputs by ENV path, never committed; file names never reach the log (labels do); counts only.
 # usage: PIN_OLD=<old rvt-ifc> PIN_NEW=<new rvt-ifc> PIN_FILES="label=/path/a.rvt;label2=/path/b.rvt" [PIN_REVIT="label=/path/revit.ifc;…"]
 #        [PIN_NWC_BOXES="label=/path/boxes.json;…"  {ElementId: {box:[x0,y0,z0,x1,y1,z1], tris:n}} read from the Autodesk-written .nwc of the file:
@@ -507,17 +512,25 @@ def main():
     if red and os.path.exists(red):
         rr = (json.load(open(red)).get('exported') or {}).get('saved_mesh_refusals') or {}; redn = budget(dict(rr))
     log('§W_RVT_PIN_MOVE_PM6_RED limit_refusals_in_a_run_that_hit_the_limit=%s → %s' % (redn, 'RED AS EXPECTED (the count can be above 0)' if redn else 'NO CONTROL (PM6 cannot be judged)'))
-    p6 = []; gate = int((re.search(r'RVT_MAX_BYTES = (\d+);', open(os.path.join(ROOT, 'viewer/rvt_open.js'), encoding='utf-8').read()) or [0, 0])[1])
+    p6 = []; gate_guard = []; gate = int((re.search(r'RVT_MAX_BYTES = (\d+);', open(os.path.join(ROOT, 'viewer/rvt_open.js'), encoding='utf-8').read()) or [0, 0])[1])
     for lab, rvt in files:
         if lab not in done: continue
         n = results[lab][1]; sz = ' file_bytes=%d viewers_gate_bytes=%d (%s)' % (os.path.getsize(rvt), gate, 'over the gate: the Viewer hands it to the instrument today' if os.path.getsize(rvt) > gate else 'the tab opens it')
         if n['rss_mb'] == '?' or n['rss_mb'] > 4096:
             log('§W_RVT_PIN_MOVE_PM6 file=%s SKIPPED native_peak_mb=%s (over the 4 GiB a tab holds: read by the 64-bit instrument, limit 8,000,000)' % (lab, n['rss_mb'])); continue
+        over = os.path.getsize(rvt) > gate
         CAP = cap(rvt); t = run(NEW, rvt, os.path.join(WORK, lab + '_new_tab_limit'), ['--saved-mesh-graph-values', '1000000'])
         if not t['ok']:
             log('§W_RVT_PIN_MOVE_PM6 file=%s INCONCLUSIVE the limited run wrote no IFC' % lab); partial.append('PM6_' + lab); continue
-        d, l = budget(n['reasons']), budget(t['reasons']); same = norm(open(t['ifc'], 'rb').read()) == norm(open(n['ifc'], 'rb').read()); ok6 = d == 0 and l == 0 and same; p6.append(ok6)
+        d, l = budget(n['reasons']), budget(t['reasons']); same = norm(open(t['ifc'], 'rb').read()) == norm(open(n['ifc'], 'rb').read()); ok6 = d == 0 and l == 0 and same
+        if over:                                                # not a tab file: the product's gate hands it to the 64-bit instrument. Measured, printed, never a PM6 verdict
+            log('§W_RVT_PIN_MOVE_PM6_GATE file=%s native_peak_mb=%s limit_refusals default=%d at_1000000=%d ifc_equal_but_for_stamps=%s%s → %s' % (lab, n['rss_mb'], d, l, same, sz,
+                'SAME at the tab limit' if l == d and same else 'GUARD: at the tab limit this file loses %d saved mesh(es); the size gate must not rise without the limit' % (l - d))); gate_guard.append(l - d); continue
+        p6.append(ok6)
         log('§W_RVT_PIN_MOVE_PM6 file=%s native_peak_mb=%s limit_refusals default=%d at_1000000=%d ifc_equal_but_for_stamps=%s%s → %s' % (lab, n['rss_mb'], d, l, same, sz, 'PASS' if ok6 else 'FAIL'))
+    mgate = int((re.search(r'RVT_MAX_BYTES = (\d+);', open(os.path.join(ROOT, 'modeller/rvt_params.js'), encoding='utf-8').read()) or [0, 0])[1])
+    log('§W_RVT_PIN_MOVE_PM6_GATES viewer=%d modeller=%d files_over_the_gate=%d of_them_losing_meshes_at_the_tab_limit=%d → %s' % (gate, mgate, len(gate_guard), sum(g > 0 for g in gate_guard), 'PASS' if gate and gate == mgate else 'FAIL (the two apps must gate the tab at one size)'))
+    if not gate or gate != mgate: fails.append('PM6_GATES')
     if not redn or not p6: partial.append('PM6 not judged')
     else:
         judged.append('PM6')

@@ -1474,3 +1474,23 @@ The seven private models: **495 elements newly read, 495 in Revit's own export; 
 4. ELV: 18 of its 34 new elements are boxes (a profile curve the reader does not draw).
 5. The convert-once store is still keyed by the file's SHA-256 only: a file opened before keeps the OLD reader's IFC (no new elements, old classes) until the store is cleared. This move makes that visible to a user for the first time.
 6. Upstream `main` is one commit past this pin (#2436): the next move. F2b, the browser legs: not run.
+
+### RESULT, CORRECTED by the coordinator 2026-12-23 (after reading the builder's logs) — W-RVT-PIN-MOVE **PASS (partial)**; the PM6 "FAIL" was the witness judging a file no tab can open
+```
+§W_RVT_PIN_MOVE verdict=PASS (partial; PM2 sample_2024: 3 on one side only with no Autodesk reference; PM2 school: 554 on one side only with no Autodesk reference) files=10 changed_bodies=0
+   §W_RVT_PIN_MOVE_PM6 five files the tab opens (sample_2024, sample_ifc5, school, plumb, struct): limit_refusals default=0 at_1000000=0, IFC equal → PASS x5
+   §W_RVT_PIN_MOVE_PM6_GATE file=elec … limit_refusals default=1 at_1000000=27 … (over the gate: the Viewer hands it to the instrument today) → GUARD: at the tab limit this file loses 26 saved mesh(es); the size gate must not rise without the limit
+   §W_RVT_PIN_MOVE_PM6_GATE elv, mech, sign → SAME at the tab limit
+   §W_RVT_PIN_MOVE_PM6_GATES viewer=167362560 modeller=167362560 files_over_the_gate=4 of_them_losing_meshes_at_the_tab_limit=1 → PASS
+```
+- **What was wrong, and it was the witness.** PM6's spec (§RVT-PIN-C696CD4) says "for every file given that the tab can read ... a file over the tab's size is named and skipped". Its code took "native peak under 4 GiB" for that,
+  which is wider than the product's own rule: both apps refuse the tab above `RVT_MAX_BYTES` = 167,362,560 bytes (`viewer/rvt_open.js:20`, `modeller/rvt_params.js:21`) and hand the file to the 64-bit instrument. The
+  electrical file is 175,546,368 bytes. No tab opens it, so its loss at the tab's limit is not a body any user loses today.
+- **What the witness does now** (changed AFTER seeing the FAIL, so said in full): the population is the files at or under the gate, the gate read from the Viewer's source; the Modeller's gate must be the same number or it
+  is a FAIL (`PM6_GATES`); every file over the gate is still run at the tab's limit and printed (`PM6_GATE`), never a verdict. The electrical file stays in the run as the standing proof of what the gate protects.
+- **What is NOT solved and is the owner's to weigh (one decision):** raising the tab's limit again as a patch of ours (as our old 0002 did) would let the gate rise later; today nothing needs it. Until then the gate and the
+  limit are tied by `PM6_GATE`. Also seen on that file: 1 light fixture is refused even at the 64-bit limit of 8,000,000 (so also through the instrument): one box, counted in the board's Electrical figure.
+- **The seven Jebel boards on THIS reader (pin `10a3c6ae` + patch 0004), against Revit's own exports (`runs/board_twin/moved.out`, `sum7_moved.log`):** right **12,649 -> 13,125 of 14,286 (88.5 -> 91.9 %)**. Per model: Architecture
+  1,908 -> 1,911 of 2,299 (0 worse: the door-hole walls hold with 0004), Structure 3,904 = 3,904, Plumbing 2,992 -> 3,180 of 3,240, Electrical 1,419 -> 1,494 of 1,595, ELV 95 -> 111 of 242, Mechanical 2,321 -> 2,515 of 2,746,
+  Signage 10 = 10 of 121. Missing with a body 648 -> 153; boxes 350 -> 369 (19 newly read elements come in as boxes). The full table and what is left: `prompts/RVT_PARITY_BOARD.md` STEP 4 T6 on branch `rvt/parity-board`.
+- "Open after this move" item 1 above is closed by this block; items 2 to 6 stand.
