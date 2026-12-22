@@ -145,3 +145,13 @@ claim true for the largest text left (`disconnected UV boundary`, 11)?
 - `§DBG_KEY` / `§DBG_IFC` (same run): every place the four export parameters or an `Ifc...` text stands in the file, with the object that owns it. Claim holds when the 22 elements, or their types or families,
   own such a value and it names Revit's class. No such value for any of them = the claim is FALSE, and the class comes from somewhere else.
 - `§DBG_RECORD`: the category word in the elements' own records, against the category we write.
+
+### First run (group 2's fix + the prints; 100 s, 8.6 GB; log `run1/new.log`): what it says about groups 4 and 5, and the claims of the second run
+- Group 5's issue is **DISPROVEN**: 1,756 places hold one of the four export parameters or its key, 80 hold an `Ifc...` text; none is owned by one of the 22 elements or their types.
+  Seen instead: the 22 are 10 whole families, 9 of them written as Generic Models by us; Revit's classes for them are the ones it gives to Food Service Equipment, Furniture and Doors.
+- **New issue for group 5:** "the family's own record holds another category than its placed elements' records do; Revit's exporter follows the family, the reader the element record".
+  `§FAMCAT_ELEMENT`: for every placed family, the category in the element's record against `Family.m_categoryId`. Claim holds when the two differ on the generic models Revit writes as another class and agree on
+  the generic models Revit writes as proxies too (the control). Fix 2 (debug copy): a generic model takes its family's category. PASS by `§BOARD_COMPARE`.
+- Group 4, the largest text (11): 10 elements of one family have two open outlines each: a flat face, one gap of 0.0051 mm, and a cylinder face, one gap of 0.046 mm; the reader joins freely under 0.003 mm.
+  **Issue:** "those 10 are boxes only because of these two gaps". Fix 3 (debug copy): the join the walls lane made for flat faces with straight edges (gap under 0.114 mm, every edge longer than that), for any face
+  whose lengths can be measured. PASS = the 10 drawn within 50 mm of Revit, 0 elements worse.
