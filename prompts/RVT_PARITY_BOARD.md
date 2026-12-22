@@ -311,6 +311,18 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
 - **New on the samples, not seen on Jebel: we write elements Revit's export does not have** (882 on one sample: 425 members, 215 plates, 108 walls, 85 curtain walls; 111 on another: 91 proxies, 20 columns).
   Not looked into. First thing to test: are they elements of a phase, a design option or a hidden category that Revit's export leaves out.
 
+## STEP 5 — SPEC: the largest box cause on the twins, a NURBS spline profile (2026-12-22 night, written before the build)
+The seven boards rank the 350 boxes by the reader's own refusal text. First: `unsupported parametric profile curve GNurbSpline`, alone or with others, **138 boxes** (Signage 81, Architecture 35, Electrical 22).
+- **What the teacher says, read before any code** (`§TWIN_DTV`, `§TWIN_DTV_PROFILE`, Revit's Design Transfer View of the Signage model, `AG.dtv.log`, `AG.dtvprof.log`): the 81 boxed sign elements are 2,273
+  **extrusions** in Revit's own exact export, and their profiles hold 1,952 polylines and 43 circle arcs: **no B-spline at all**. Revit itself writes the spline of a letter's outline as a polyline. So the
+  reader does not need an exact spline in its output; and Revit's polyline points are points Autodesk says lie on the curve: a test of the curve we decode, point by point.
+- **Upstream already has a reader for this curve, unmerged:** draft pull request rvt-rs #2101 (open since 2026-11-19; 4 files, +132 lines; a rational B-spline of degree 1 to 5 as the profile of a ruled surface or
+  a surface of revolution). Its author measured it on his own files: nothing newly drawn, every body stops at a later refusal. It has never been run on a file like the Signage model.
+- **Issue it proves or disproves:** "the 138 are boxes only because the reader cannot evaluate that curve; with upstream's own unmerged reader for it they draw, and what draws is Revit's shape".
+- **Run:** upstream `10a3c6ae` + the diff of #2101 (it applies clean, `git apply --check` exit 0), a debug build, nothing in the product; one capped run each on Signage, Electrical, Architecture; the same boards;
+  `compare.py` against the plain head. `§TWIN_NURBS`: of the 138, how many leave the box cell, how many of those are within 50 mm of the twin, and the refusal text of those that stay (the NEXT cause, counted).
+  PASS = at least one draws, every one that draws is within 50 mm, 0 elements worse, no body outside the 138 changes. Nothing drawn = DISPROVEN for these files (as on upstream's), and the next refusal's table is the result.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
