@@ -325,6 +325,9 @@ Private logs: `~/.cache/rvt_bridge/runs/board_twin/` (`t0_copy.log`, `<model>.fr
   Architecture's 28 (the move carries 0004); (b) **31 rooms on two samples (Snowdon Towers Architectural 19, Golden Nugget architecture 12): their body changed from the record's box to the saved mesh
   (upstream's "a room under a ceiling that steps or slopes has its real shape", one of the 25 commits), and 21 of them went from within 50 mm of Revit's own room to off it.** Jebel's 94 rooms do not move. Not
   looked into further: it is a public, repeatable case (Autodesk's own samples and Revit's own export) and belongs in a report upstream once the owner has read it.
+- **What the head still does not read on the samples, 279 with a body (`§TWIN_SAMPLE_MISSING_ON_HEAD`):** Structural Connections 190 (three samples), Structural Fabric Reinforcement 27, Structural Rebar 22,
+  mass floors and masses 23, toposolid sub-divisions 8, roof soffits and fascias 5, others 4. Jebel's three device categories (Security Devices 85, Mechanical Control Devices 37, Electrical Fixtures 20) do not
+  show on any sample as missing: there is no public file yet to report them with, only Jebel's counts.
 - One sample (Golden Nugget, architecture and engineering) has 951 products with NO ElementId in Revit's file (steel fasteners, plates): they cannot be joined to anything and are counted apart as not-elements
   (`§BOARD_ADDS_UP`), a rule added to the board for it.
 - Held-out lands where Jebel does (86.9 % on twelve public models against 88.5 % on Jebel's seven): the board's figure is not a property of one project.
