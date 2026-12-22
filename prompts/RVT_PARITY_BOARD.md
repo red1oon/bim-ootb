@@ -3,6 +3,30 @@ Scope: every element of ONE model (the architecture model), our reading of the .
 Read the log after every run: an exit code is not evidence. PRIVACY: counts and millimetres only in this file. Ids, names, paths, scripts and logs are in
 `~/.cache/rvt_bridge/runs/board/` (`NOTE.txt`, private).
 
+# ▶ RESUME HERE (2026-12-22 close)
+| step | state | verdict line |
+|---|---|---|
+| 1 the board | DONE | `§BOARD verdict=PASS parity=FAIL real_within=1830 of 2177 with a body on a side (of 2224 in both)` |
+| 2 the groups | DONE | `§BOARD_GROUPS_ADD_UP elements=2270 right=1860 not_right=410 in_groups=410 groups=17 OTHER=0 PASS` |
+| 3, group 2 (97 glazed roofs) | fix measured in a debug build; the clean patch text NOT compiled | `§BOARD_COMPARE verdict=PASS`, 97 -> 0, worse=0 |
+| 3, group 4 (42 refused shapes) | NOT FINISHED, not fixed: 6 covered by the coordinator's reader, 10 followed to a second refusal, 26 open | |
+| 3, group 5 (22 other class) | two causes tested and DISPROVEN for 21, one element explained, not fixed | |
+
+**Read "THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE" below before blaming the reader for a small group.** Wherever this file says "the same save", read "a close copy".
+**Where it stopped:** `build.sh build5.log` (clean fix 1 + the `§DBG_LEAVES` print), stopped at the close by the coordinator's order; a fourth reader run was to follow and never started. Nothing is running.
+
+**Next three actions, in order:**
+1. `bash build.sh build5.log`, read it; `bash run_reader.sh run4`; `bash score.sh <board>/run4/new.ifc run4 "roof: we draw"`; `compare.py` run1 against run4. Expected: no body differs, so `fix_1.patch` is cleared; and
+   `§DBG_LEAVES` in `run4/new.log` gives the distance that holds back the 10 of group 4.
+2. Settle the reference: ask the owner whether the IFC came from a later copy, and what was changed in it. It decides groups 5, 8, 11, 14 and 15.
+3. Group 7 (10 elements): keep a roof or ceiling record without volume where Revit does; the 40 roof parts can then find their whole through fix 1's rule.
+
+**Files, all under `~/.cache/rvt_bridge/runs/board/` (private):** `NOTE.txt`. Scripts: `facts.py`, `dump_all.py`, `dump_revit.sh` (Revit's IFC in 8 parts; the whole at once passes 8 GB), `pmd.c` / `pmd.so` (distance), `board.py`,
+`groups.py`, `compare.py`, `score.sh` (all of these on one IFC), `some.py` (one group only), `roofs.py`, `guid.py`, `build.sh`, `run_reader.sh`; scratch: `inv.py`, `look.py`, `one.py`. Kept data: `revit.*.pkl`, `ours.*.pkl`,
+`board.json`, `find.txt`, `g42.txt`. Logs: `board.log`, `groups.log`, `groups_ids.log`, `roofs.log`, `guid.log`, `dump_*.log`, `facts_*.log`, `some_*.log`, `build0-5.log`; runs `run1` (fix 1), `run2` (+ join + family category),
+`run3` (+ switch), each `runN/new.log`, and `run1` / `run2` `.board.log`, `.groups.log`, `.cmp.log`. Patch: `fix_1.patch`. Debug reader: `~/.cache/rvt_bridge/src/rvt-rs-board-dbg`, target `rvt-ifc-board-target` (its binary is
+still run 2's build).
+
 **This board is the architecture model only.** The structure .rvt and its Revit IFC are different saves (56 of 131 type names differ), and the plumbing and school files have no
 Revit IFC here, so no other file can be scored this way.
 
@@ -159,3 +183,57 @@ claim true for the largest text left (`disconnected UV boundary`, 11)?
 ### Third run — SPEC (no new build: the reader's own switch `RVT_2085_SHARED_PLANE_ANCHOR` on top of fix 3)
 **Issue:** "after the two gaps are joined, the 10 of group 4 are held back only by one flat-face edge whose end point leaves the plane by less than the 0.12 mm the reader's own switch allows".
 PASS = the 10 are drawn within 50 mm and nothing gets worse; the refusal text after the run says which it is; the same text as before = DISPROVEN.
+
+## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
+The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
+| | the .rvt | Revit's IFC |
+|---|---|---|
+| Revit release | 2025 | exported by 2026, so from an upgraded copy |
+| saves counted | 1,671 | 22 |
+| version id | one id | another id, not found as text in the .rvt |
+| ElementIds | the element table has a largest id | 5 elements have larger ids: they are not in the .rvt |
+
+Those 5 are group 15, all in ONE curtain wall, and 3 of group 8 (parts of that same wall) are longer in ours than in Revit's file. So these 8 of the 410 fit "edited after our save" and are not shown to be reader faults.
+The two files are still close (2,224 ids in both, median 0.89 mm), so the board stands as a reference, but a small group is not a reader fault until the .rvt itself shows it. It may also be the answer to what the
+walls-and-slabs lane left as "the two files disagree"; not tested.
+
+## STEP 3 — RESULT, group 2: the 97 glazed roofs — `§BOARD_COMPARE verdict=PASS`, 97 -> 0 (`run1.cmp.log`)
+**Cause:** the reader looks for the owner of a curtain mullion or panel among WALLS only (`src/research/partition_schema_mvp/curtain.rs:596`; classes that may be a whole: `fields.rs:499`, stair and curtain wall). A glazed
+roof is therefore never a whole made of parts: it keeps a solid saved in the file, its parts stand alone, and it gets no family name.
+| claim | measured | verdict |
+|---|---|---|
+| Revit's parts of the 97 roofs that we have; that stand without a whole in ours | 217 of 217; 217 of 217 | PASS |
+| my first guess, "our roof solid is its parts drawn a second time" | 0 of 97 lie within 5 mm of the parts | DISPROVEN |
+| roofs a mullion names in its own reference list | 97 | PASS |
+| fix 1, debug copy, one reader run (100 s, 8.6 GB) | group 97 -> **0**; 97 names and 97 type names now Revit's; 217 parts under the whole Revit gives them | PASS |
+| elements worse; bodies changed outside the group | **0; 0** | PASS |
+
+Right (shape and class) 1,860 -> **1,957** of 2,270. Real bodies within 50 mm stay 1,830, of 2,080 with a body on a side (was 2,177).
+Side effect: `bounding_box_bodies` in the diagnostics goes 84 -> 181, because it counts a whole that has no body (it did so for the 9 stairs). No box is drawn.
+**Not finished:** `fix_1.patch` is the measured code with its one debug print taken out; that exact text applies to the pin (dry run) but its build was stopped at the close, so it is not compiled or run. No unit test.
+No other file with glazed roofs was tried.
+
+## STEP 3 — RESULT, group 4: the 42 refused shapes without a Hermite surface — several causes, NOT FIXED
+| part | elements | measured | state |
+|---|---|---|---|
+| spline edge, 1 family | 6 | the coordinator's reader draws them, all within 1.9 mm (`some_turn24.log`) | covered there |
+| spline edge, others | 17 | still refused there: 8 crossing outline, 5 spline degree, 4 incomplete outline | open |
+| one family with two open outlines | 10 | below | cause followed to its second refusal |
+| others | 9 | still refused there | not looked into |
+
+The 10: the first refusal is true and small, gaps of 0.0051 and 0.046 mm (`src/research/native_saved_mesh.rs:1925`; joined freely only under 0.003 mm, `:1939`). Joining them (debug copy) moves all 10 to a second refusal,
+"shared curved edge leaves adjacent plane" (`:1137`, limit 0.00003 mm), and changes no body. The reader's switch `RVT_2085_SHARED_PLANE_ANCHOR` on top: refusal table unchanged, 0 of 10 drawn (`run3`), **DISPROVEN**.
+**Not finished:** how far the edge leaves the plane is not measured; the print for it (`§DBG_LEAVES`) is in the debug copy, not built. No patch kept: the join alone draws no element.
+
+## STEP 3 — RESULT, group 5: right shape, another class (22 with the 5 in group 8) — cause NOT FOUND for 21
+| claim | measured | verdict |
+|---|---|---|
+| the .rvt holds an "Export to IFC As" value for them | 1,756 hits of the four keys and 80 `Ifc...` texts: none owned by the 22 or their types | DISPROVEN |
+| their family is of another category than their element record (`§FAMCAT_ELEMENT`, `run2`) | no generic model has a family of another category (48 the same, 6 without a family read). 1 piece of furniture: its family is Generic Models, which is Revit's class | DISPROVEN for 21, holds for 1 |
+
+A class set in the later copy would fit the 21 (see the warning above); **not proven**. The 1 is not fixed.
+
+## Seen on the way, not worked
+- Group 7, 10 of 10: the reader skips them as `element_record_without_volume` and says Revit's export leaves such records out; Revit's IFC has these 10. The 40 parts of the 4 glazed roofs among them are in ours: 22 without a
+  whole, 18 under a curtain wall instead.
+- Group 6, 10 of 11: probably two device categories missing from the reader's list (`src/research/partition_element_records.rs:438`, 44 categories); their category word was NOT read from the file. The 11th is lines only.
