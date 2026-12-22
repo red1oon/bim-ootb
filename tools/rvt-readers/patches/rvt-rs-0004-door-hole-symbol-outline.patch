@@ -1,6 +1,6 @@
-# ⚠ DO NOT REMOVE — the one patch (file name kept; 0001-0003 are upstream now) of our build on top of the pinned rvt-rs (c696cd4d0b31 = v0.29.0 + 37 commits, Apache-2.0). We do not fork: we pin + patch.
+# ⚠ DO NOT REMOVE — the one patch (file name kept; 0001-0003 are upstream now) of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0). We do not fork: we pin + patch.
 # OURS, NOT UPSTREAM'S: written here 2026-12-22, not reported upstream yet; the owner decides that.
-# WHAT:  src/ifc/mod.rs filler_type_cut (:2320 at the pin; the limit WINDOW_TRIM_MAX_FEET :2310, the test :2352): a door's or window's hole is the
+# WHAT:  src/ifc/mod.rs filler_type_cut (:2342 at the pin; the limit WINDOW_TRIM_MAX_FEET :2332, the test :2374): a door's or window's hole is the
 #        outline its own symbol cuts (RE-215), also where the record box reaches more than 0.5 ft past it. The outline must still lie in the box, and
 #        an opening read from the TYPE's sizes keeps the 0.5 ft limit. Such a hole that would leave a strip under 0.01 ft (3 mm) at the wall's end
 #        runs past the end. + 2 unit tests.
@@ -13,10 +13,10 @@
 # Witness: bim-ootb viewer/tests/witness_rvt_door_holes.py (W-RVT-DOOR-HOLES); spec/result: prompts/RVT_DOOR_HOLES.md.
 # Applied by tools/rvt-readers/patch_rvt_rs.sh. Apache-2.0, as the file it changes.
 diff --git a/src/ifc/mod.rs b/src/ifc/mod.rs
-index fb5ca415..ee2aa16d 100644
+index 169a7eff..fc7e3f17 100644
 --- a/src/ifc/mod.rs
 +++ b/src/ifc/mod.rs
-@@ -2068,10 +2068,11 @@ fn opening_cuts_through_hosts(
+@@ -2090,10 +2090,11 @@ fn opening_cuts_through_hosts(
              .get(&index)
              .map(Vec::as_slice)
              .unwrap_or_default();
@@ -31,7 +31,7 @@ index fb5ca415..ee2aa16d 100644
                  cuts.insert(index, cut);
              }
              continue;
-@@ -2090,7 +2091,7 @@ fn opening_cuts_through_hosts(
+@@ -2112,7 +2113,7 @@ fn opening_cuts_through_hosts(
                  body_geometry::plan_outline(host_body, &host_placement)
              })
          else {
@@ -40,7 +40,7 @@ index fb5ca415..ee2aa16d 100644
                  cuts.insert(index, cut);
              }
              continue;
-@@ -2135,7 +2136,7 @@ fn opening_cuts_through_hosts(
+@@ -2157,7 +2158,7 @@ fn opening_cuts_through_hosts(
          let cut = if solid.is_some() {
              cut
          } else {
@@ -49,7 +49,7 @@ index fb5ca415..ee2aa16d 100644
          };
          if let Some(cut) = cut {
              cuts.insert(index, cut);
-@@ -2309,6 +2310,21 @@ fn handoff_positive_length(handoffs: &[entities::Property], wanted: &str) -> Opt
+@@ -2331,6 +2332,21 @@ fn handoff_positive_length(handoffs: &[entities::Property], wanted: &str) -> Opt
  /// default), which keeps the opening `base` gives it.
  pub const WINDOW_TRIM_MAX_FEET: f64 = 0.5;
  
@@ -71,7 +71,7 @@ index fb5ca415..ee2aa16d 100644
  /// RE-93, RE-94: a window's or door's opening as Revit's export cuts it,
  /// from its type (`crate::partition_schema_mvp::FillerOpening`), centred
  /// on its origin along its X axis. Across the wall it keeps `base`'s band,
-@@ -2321,6 +2337,7 @@ fn filler_type_cut(
+@@ -2343,6 +2359,7 @@ fn filler_type_cut(
      filler: &entities::IfcEntity,
      handoffs: &[entities::Property],
      base: Option<entities::OpeningCut>,
@@ -79,7 +79,7 @@ index fb5ca415..ee2aa16d 100644
  ) -> Option<entities::OpeningCut> {
      let entities::IfcEntity::BuildingElement {
          ifc_type,
-@@ -2349,10 +2366,35 @@ fn filler_type_cut(
+@@ -2371,10 +2388,35 @@ fn filler_type_cut(
      let along_x = (dot([ax, ay], local_x).abs() - 1.0).abs() <= 1e-6;
      let along_y = (dot([ax, ay], local_y).abs() - 1.0).abs() <= 1e-6;
      // An opening edge on the box's own edge fits, whatever the round-off.
@@ -116,7 +116,7 @@ index fb5ca415..ee2aa16d 100644
      let z0 = base_z - location[2];
      if !fits(z0, z0 + height, 0.0, body.height_feet) {
          return None;
-@@ -2363,6 +2405,7 @@ fn filler_type_cut(
+@@ -2385,6 +2427,7 @@ fn filler_type_cut(
          let c = dot(offset, local_x);
          let half = body.width_feet / 2.0;
          fits(c - width / 2.0, c + width / 2.0, -half, half).then(|| {
@@ -124,7 +124,7 @@ index fb5ca415..ee2aa16d 100644
              let (y_dim_feet, y_centre) = base.map_or((body.depth_feet, 0.0), |cut| {
                  (cut.y_dim_feet, cut.centre_feet[1])
              });
-@@ -2377,6 +2420,7 @@ fn filler_type_cut(
+@@ -2399,6 +2442,7 @@ fn filler_type_cut(
          let c = dot(offset, local_y);
          let half = body.depth_feet / 2.0;
          fits(c - width / 2.0, c + width / 2.0, -half, half).then(|| {
@@ -132,7 +132,7 @@ index fb5ca415..ee2aa16d 100644
              let (x_dim_feet, x_centre) = base.map_or((body.width_feet, 0.0), |cut| {
                  (cut.x_dim_feet, cut.centre_feet[0])
              });
-@@ -6612,3 +6656,61 @@ fn export_confidence_summary(
+@@ -6909,3 +6953,61 @@ fn export_confidence_summary(
          unexported_element_records,
      }
  }

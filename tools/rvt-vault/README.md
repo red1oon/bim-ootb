@@ -43,7 +43,7 @@ channel and telemetry switched off, in a private temporary folder; the instrumen
 connects nowhere. (Developers building from source: `--rvtio <path to RvtIO.Cli>`, or the lane's traced wrapper
 `--rvtio-nonet <rvtio_nonet.sh>`; `--rvtmove <path>` for the move / type / delete writer built from `rvtmove/`.) Without RvtIO, Save back answers `no_rvtio` and writes nothing.
 
-**The reader inside** is rvt-rs 0.29.0 at upstream commit `c696cd4` (37 commits after the v0.29.0 tag; it holds our three fixes that upstream merged: `GFlipControl` #2379, the saved-mesh graph-value limit and unscaled flagged instances + `GText` #2410), plus one small patch of ours: door holes, Apache-2.0, a clean-room Revit reader by its own authors
+**The reader inside** is rvt-rs 0.29.0 at upstream commit `10a3c6a` (62 commits after the v0.29.0 tag; it holds our three fixes that upstream merged: `GFlipControl` #2379, the saved-mesh graph-value limit and unscaled flagged instances + `GText` #2410), plus one small patch of ours: door holes, Apache-2.0, a clean-room Revit reader by its own authors
 (https://github.com/DrunkOnJava/rvt-rs). What it reads well and what it does not was measured against Revit's own IFC
 export: bim-compiler `prompts/MODELLER_MASTER.md` §RVT-BRIDGE RESULT. The Viewer shows that as a yellow line after
 opening.

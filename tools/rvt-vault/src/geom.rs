@@ -3,7 +3,7 @@
 // ISSUE: the move / delete / retype writers that Revit accepted at file level (visit 3) lived as Python sandbox scripts (bim-compiler
 //        scripts/rvt_bridge/w_rvt_move_learn.py --tuples, w_rvt_delete.py, w_rvt_retype.py); a Revit user has no Python, so the Modeller's
 //        Save back could never write them.
-// WHAT:  the PLANNING of those three writers, ported line for line to Rust over the same pinned reader (rvt-rs 0.29.0 @ c696cd4, compiled in):
+// WHAT:  the PLANNING of those three writers, ported line for line to Rust over the same pinned reader (rvt-rs 0.29.0 @ 10a3c6a, compiled in):
 //        which bytes of which framed record change. The CONTAINER write (deflate, Adler-32, page seals, verify-after-write) stays with
 //        RvtIO's public RvtWriter.Rewrite through `rvtmove` (tools/rvt-vault/rvtmove, .NET, beside RvtIO.Cli). One implementation: the Python
 //        scripts now call this one (rvt-vault --apply-file) and keep only their judge checks. Golden: the move of column 20391 by (6, 1.5, 0.5) ft

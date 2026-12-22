@@ -6,6 +6,9 @@
 # doors: per door matched to Revit's by ElementId (IfcDoor Tag, else the trailing :id of its Name), the SORTED local extents (m) of its
 #        body; "within" = all three differ by <= 0.05 m. Lifted from the scratch probe door_dims.py that measured 7/80 -> 76/80.
 # hist:  how many products each reader BodySource tag produced, and the whole entity histogram (so "no regression" is a number).
+#        python3 witness_rvt_flip_doors_probe.py ids A.ifc B.ifc
+# ids:   the Revit ElementIds that carry a body (openings apart) in A and in B: how many of B's A does not have (lost) and how many only A has
+#        (added). §RVT-PIN-10A3C6AE: a newer reader exports categories an older one did not, so "the same count" is no longer the claim.
 import sys, re, collections
 if sys.argv[1] == 'hist':
     bs = collections.Counter(); ent = collections.Counter()
@@ -25,6 +28,13 @@ def eid(e):
     t = getattr(e, 'Tag', None)
     if t and str(t).isdigit(): return str(t)
     m = re.search(r':(\d{3,9})$', e.Name or ''); return m.group(1) if m else None
+if sys.argv[1] == 'ids':
+    S = []
+    for path in sys.argv[2:4]:
+        f = ifcopenshell.open(path); S.append({eid(e) for e in f.by_type('IfcElement') if e.Representation and not e.is_a('IfcOpeningElement')} - {None}); del f
+    a, b = S; ctl = a - set(sorted(a & b)[:1])                           # RED: A with one of B's ids taken out must read one more lost
+    print('§FLIP_IDS a=%d b=%d lost=%d added=%d red_one_id_removed_lost=%d' % (len(a), len(b), len(b - a), len(a - b), len(b - ctl) - len(b - a)))
+    sys.exit(0)
 def dims(e):
     try: s = g.create_shape(st, e)
     except Exception: return None

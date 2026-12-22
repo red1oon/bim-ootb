@@ -101,6 +101,10 @@ def judge(base, new, rev):
            float(np.abs(np.array(n['dims']) - np.array(r['dims'])).max()) <= 0.001: kept += 1
         else: changed += 1
     print('§BLOCKS_KEPT drawn_before=%d kept_same_body=%d changed_or_lost=%d' % (kept + changed, kept, changed))
+    # §RVT-PIN-10A3C6AE: a newer reader exports categories the base did not, so "the same count of elements" is no longer the claim: by ElementId,
+    # none the base wrote may be missing (lost); what only the new one has is counted (added). RED: one id taken out of NEW must read lost=1.
+    lost = sum(1 for k in B if k not in N); ctl = set(N) - set(sorted(set(N) & set(B))[:1])
+    print('§BLOCKS_ELEMENTS base=%d new=%d lost=%d added=%d red_one_id_removed_lost=%d' % (len(B), len(N), lost, sum(1 for k in N if k not in B), sum(1 for k in B if k not in ctl) - lost))
     rf = collections.Counter(re.sub(r'\d{2,}', '#', r['SavedMeshRefusal'])[:110] for r in N.values() if 'SavedMeshRefusal' in r)
     print('§BLOCKS_REFUSALS_LEFT n=%d %s' % (sum(rf.values()), json.dumps(rf.most_common(8))))
 

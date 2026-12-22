@@ -13,8 +13,11 @@
 //   F1b school: scaled-instance refusals of the NEW reader <= the non-rotation count it must keep refusing; every newly drawn element matches the
 //       Autodesk-written .nwc's world box by ElementId (5 cm); the calibration line says how far oracle and frame agree where both drew before
 //   F3  RED: the BASE reader (pin + 0001) must show the defect: budget refusals > 0 (arch) and scaled-instance refusals > 0 (school)
-//   F4  no regression: building elements identical, every body drawn from its saved mesh before keeps triangle count + extents (1 mm):
-//       architecture, school, structure, plumbing; the two public samples' entity + BodySource histograms identical
+//   F4  no regression: no element of the base is lost (by ElementId), every body drawn from its saved mesh before keeps triangle count +
+//       extents (1 mm): architecture, school, structure, plumbing and the two public samples.
+//       (Until §RVT-PIN-10A3C6AE: "building elements identical" and, for the samples, "entity + BodySource histograms identical". Upstream now
+//       exports categories the base pin did not, so those counts differ by design: lost = 0 is the claim, what is added is counted here and
+//       judged one by one against Revit's own export by W-RVT-PIN-MOVE PM2. RED inside the probe: one id taken out must read lost = 1.)
 //   F5  the instrument carries the same three patches: its IFC of the school has the same BodySource histogram as the NEW rvt-ifc
 //   F2  the tab's wasm: (a) the vendored rvt_bg.wasm matches the recorded hash (rebuilt from the same patched tree); (b) the page's open path
 //       is a browser leg: INCONCLUSIVE here unless F2B=1 (the owner's Chrome must be free: no headless browser while he works)
@@ -62,6 +65,8 @@ function table(ifc, name, world) {
   return js;
 }
 const rd = (r, nm) => `${nm}: elements=${r.elements} bbox_bodies=${r.bbox} refusals=${r.all} budget=${r.budget} scaled_instance=${r.scaled} gtext=${r.gtext}`;
+// F4's element half: none of the base's ElementIds missing in NEW, and the probe's own RED (one id taken out reads lost=1)
+const elem = j => { const l = line(j, '§BLOCKS_ELEMENTS'); return { ok: !!l && num(l, 'base') > 0 && num(l, 'lost') === 0 && num(l, 'red_one_id_removed_lost') === 1, txt: l.replace('§BLOCKS_ELEMENTS ', 'element_ids ') + ' (added: judged by W-RVT-PIN-MOVE PM2)' }; };
 
 (async () => {
   const ARCH = E.RVT_ARCH, REV = E.REVIT_ARC_TABLE, SCH = E.RVT_SCHOOL, NWC = E.NWC_BOXES;
@@ -80,8 +85,8 @@ const rd = (r, nm) => `${nm}: elements=${r.elements} bbox_bodies=${r.bbox} refus
     if (!jd) { log('§W_RVT_BLOCKS_F1a INCONCLUSIVE no newly drawn element was judged (VACUOUS)'); inconclusive.push('F1a'); }
     else { const f = aN.budget === 0 && ok === jd; judged.push('F1a'); log(`§W_RVT_BLOCKS_F1a budget_refusals new=${aN.budget} newly_drawn_within_5cm=${ok}/${jd} → ${f ? 'PASS' : 'FAIL'}`); if (!f) fails.push('F1a'); }
     const f3 = aB.budget > 0; judged.push('F3_arch'); log(`§W_RVT_BLOCKS_F3_ARCH base budget_refusals=${aB.budget} → ${f3 ? 'RED AS EXPECTED (the base reader shows the defect)' : 'FAIL (the control does not show the defect: the witness cannot tell the patch)'}`); if (!f3) fails.push('F3_arch');
-    const f4 = aN.elements > 0 && aN.elements === aB.elements && num(kp, 'drawn_before') > 0 && num(kp, 'changed_or_lost') === 0; judged.push('F4_arch');
-    log(`§W_RVT_BLOCKS_F4_ARCH building_elements new=${aN.elements} base=${aB.elements} ${kp.replace('§BLOCKS_KEPT ', '')} → ${f4 ? 'PASS' : 'FAIL'}`); if (!f4) fails.push('F4_arch');
+    const ea = elem(j), f4 = aN.elements > 0 && aN.elements >= aB.elements && ea.ok && num(kp, 'drawn_before') > 0 && num(kp, 'changed_or_lost') === 0; judged.push('F4_arch');
+    log(`§W_RVT_BLOCKS_F4_ARCH building_elements new=${aN.elements} base=${aB.elements} ${ea.txt} ${kp.replace('§BLOCKS_KEPT ', '')} → ${f4 ? 'PASS' : 'FAIL'}`); if (!f4) fails.push('F4_arch');
   }
 
   // ── school: F1b, F3 (scaled instance), F4
@@ -97,27 +102,20 @@ const rd = (r, nm) => `${nm}: elements=${r.elements} bbox_bodies=${r.bbox} refus
     if (!jd) { log('§W_RVT_BLOCKS_F1b INCONCLUSIVE no newly drawn element was in the .nwc (VACUOUS)'); inconclusive.push('F1b'); }
     else { const f = sN.scaled <= keep && sN.gtext === 0 && ok === jd; judged.push('F1b'); log(`§W_RVT_BLOCKS_F1b scaled_instance_refusals new=${sN.scaled} (the non-rotation ones kept: ${keep}) gtext=${sN.gtext} newly_drawn_within_5cm=${ok}/${jd} not_in_nwc=${num(nw, 'not_in_nwc')} → ${f ? 'PASS' : 'FAIL'}`); if (!f) fails.push('F1b'); }
     const f3 = sB.scaled > keep; judged.push('F3_school'); log(`§W_RVT_BLOCKS_F3_SCHOOL base scaled_instance_refusals=${sB.scaled} → ${f3 ? 'RED AS EXPECTED' : 'FAIL (the control does not show the defect)'}`); if (!f3) fails.push('F3_school');
-    const kp = line(sh('python3', [PROBE, 'judge', tb, tn, tn]).stdout, '§BLOCKS_KEPT');   // the KEPT check only: oracle = itself
-    const f4 = sN.elements > 0 && sN.elements === sB.elements && num(kp, 'drawn_before') > 0 && num(kp, 'changed_or_lost') === 0; judged.push('F4_school');
-    log(`§W_RVT_BLOCKS_F4_SCHOOL building_elements new=${sN.elements} base=${sB.elements} ${kp.replace('§BLOCKS_KEPT ', '')} → ${f4 ? 'PASS' : 'FAIL'}`); if (!f4) fails.push('F4_school');
+    const jk = sh('python3', [PROBE, 'judge', tb, tn, tn]).stdout, kp = line(jk, '§BLOCKS_KEPT'), es = elem(jk);   // the KEPT check only: oracle = itself
+    const f4 = sN.elements > 0 && sN.elements >= sB.elements && es.ok && num(kp, 'drawn_before') > 0 && num(kp, 'changed_or_lost') === 0; judged.push('F4_school');
+    log(`§W_RVT_BLOCKS_F4_SCHOOL building_elements new=${sN.elements} base=${sB.elements} ${es.txt} ${kp.replace('§BLOCKS_KEPT ', '')} → ${f4 ? 'PASS' : 'FAIL'}`); if (!f4) fails.push('F4_school');
   }
 
-  // ── F4: structure + plumbing (bodies kept), public samples (histograms identical)
-  for (const [nm, f] of [['struct', E.RVT_STRUCT], ['plumb', E.RVT_PLUMB]].filter(x => x[1] && fs.existsSync(x[1]))) {
+  // ── F4: structure + plumbing + the two public samples (no element lost, bodies kept)
+  for (const [nm, f] of [['struct', E.RVT_STRUCT], ['plumb', E.RVT_PLUMB]].concat(SAMPLES.map((s, i) => ['sample' + i, s])).filter(x => x[1] && fs.existsSync(x[1]))) {
     const n = read(IFC_NEW, f, nm + '_new'), b = read(IFC_BASE, f, nm + '_base');
     if (n.error || b.error) { log(`§W_RVT_BLOCKS_F4_${nm} INCONCLUSIVE ${n.error || b.error}`); inconclusive.push('F4_' + nm); continue; }
-    const tb = table(b.ifc, nm + '_base'), tn = table(n.ifc, nm + '_new'), kp = line(sh('python3', [PROBE, 'judge', tb, tn, tn]).stdout, '§BLOCKS_KEPT');
-    const ok = n.elements > 0 && n.elements === b.elements && num(kp, 'changed_or_lost') === 0; judged.push('F4_' + nm);
-    log(`§W_RVT_BLOCKS_F4_${nm} file=${tag(f)} building_elements new=${n.elements} base=${b.elements} refusals new=${n.all} base=${b.all} ${kp.replace('§BLOCKS_KEPT ', '')}${num(kp, 'drawn_before') ? '' : ' (VACUOUS: nothing drawn from a saved mesh)'} → ${ok ? 'PASS' : 'FAIL'}`);
+    const tb = table(b.ifc, nm + '_base'), tn = table(n.ifc, nm + '_new'), jk = sh('python3', [PROBE, 'judge', tb, tn, tn]).stdout, kp = line(jk, '§BLOCKS_KEPT'), ee = elem(jk);
+    const ok = n.elements > 0 && n.elements >= b.elements && ee.ok && num(kp, 'changed_or_lost') === 0; judged.push('F4_' + nm);
+    log(`§W_RVT_BLOCKS_F4_${nm} file=${tag(f)} building_elements new=${n.elements} base=${b.elements} ${ee.txt} refusals new=${n.all} base=${b.all} ${kp.replace('§BLOCKS_KEPT ', '')}${num(kp, 'drawn_before') ? '' : ' (VACUOUS: nothing drawn from a saved mesh)'} → ${ok ? 'PASS' : 'FAIL'}`);
     if (!ok) fails.push('F4_' + nm);
   }
-  SAMPLES.forEach((f, i) => {
-    if (!fs.existsSync(f)) { inconclusive.push('F4_sample' + i); return; }
-    const n = read(IFC_NEW, f, 'sample' + i + '_new'), b = read(IFC_BASE, f, 'sample' + i + '_base');
-    if (n.error || b.error) { log(`§W_RVT_BLOCKS_F4_sample${i} INCONCLUSIVE ${n.error || b.error}`); inconclusive.push('F4_sample' + i); return; }
-    const hn = sh('python3', [HIST, 'hist', n.ifc]).stdout, hb = sh('python3', [HIST, 'hist', b.ifc]).stdout, ent = num(hn, 'file_entities'); judged.push('F4_sample' + i);
-    const same = hn === hb && ent > 0; log(`§W_RVT_BLOCKS_F4_sample${i} entities=${ent} entity_and_bodysource_histograms new==base → ${same ? 'PASS' : 'FAIL'}`); if (!same) fails.push('F4_sample' + i);
-  });
 
   // ── F5: the instrument (built from the same patched tree) gives the school the same BodySource histogram as the NEW rvt-ifc
   if (!fs.existsSync(VAULT_NEW) || sN.error) { log('§W_RVT_BLOCKS_F5 INCONCLUSIVE no instrument binary or no school run'); inconclusive.push('F5'); }
