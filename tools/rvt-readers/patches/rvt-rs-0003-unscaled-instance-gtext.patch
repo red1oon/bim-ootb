@@ -1,4 +1,4 @@
-# ⚠ DO NOT REMOVE — patch 3 of our build on top of the pinned rvt-rs (4980cbefe7a3, v0.29.0, Apache-2.0). We do not fork: we pin + patch.
+# ⚠ DO NOT REMOVE — patch 2 of 2 (file name kept) of our build on top of the pinned rvt-rs (ac16c88a95ad = v0.29.0 + 15 commits, Apache-2.0). We do not fork: we pin + patch.
 # WHAT:  src/research/native_graphics_traversal.rs: (i) a GInstance whose m_bHasScale flag is set is drawn when its InstanceInfo is the later
 #        schema's default representation (m_GRepId 0) and its 3x3 m_Trf is a rotation (rotation(): orthonormal, det 1, to 1e-9) -- the same
 #        rule the pin already applies to the pre-2023 schema; a flagged matrix that scales, shears or mirrors stays refused. (ii) GText is
@@ -12,7 +12,7 @@
 # UPSTREAM: to report (DrunkOnJava/rvt-rs). DROP THIS PATCH when upstream qualifies flagged rotations on 2023+ and skips GText.
 # Applied by tools/rvt-readers/patch_rvt_rs.sh after 0002. Apache-2.0, as the file it changes.
 diff --git a/src/research/native_graphics_traversal.rs b/src/research/native_graphics_traversal.rs
-index bb379149..80dcd94e 100644
+index c59bbd3e..8eff18d8 100644
 --- a/src/research/native_graphics_traversal.rs
 +++ b/src/research/native_graphics_traversal.rs
 @@ -471,6 +471,7 @@ impl Walker<'_, '_> {
@@ -23,7 +23,7 @@ index bb379149..80dcd94e 100644
                  {
                      return Err("scaled instance mode is not qualified".into());
                  }
-@@ -535,6 +536,9 @@ impl Walker<'_, '_> {
+@@ -538,6 +539,9 @@ impl Walker<'_, '_> {
              | "GPolyline" | "GPoint" | "GBiFlipControl" | "GFlipControl" => {
                  self.result.excluded_non_surface_branches += 1
              }
@@ -33,7 +33,7 @@ index bb379149..80dcd94e 100644
              other => return Err(format!("unsupported reachable graphics class {other}")),
          }
          Ok(())
-@@ -563,6 +567,22 @@ impl Walker<'_, '_> {
+@@ -566,6 +570,22 @@ impl Walker<'_, '_> {
              && default_representation(&info.fields, self.pre2023)
              && read_transform(&info.fields["m_Trf"]).is_ok_and(|t| rotation(&t))
      }

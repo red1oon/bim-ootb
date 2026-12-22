@@ -34,7 +34,7 @@ use rvt::reader::OpenLimits;
 
 const PORT: u16 = 47800;
 const MAX_BODY: u64 = 4 << 30;
-const READER: &str = "rvt-rs 0.29.0 @ 4980cbe";
+const READER: &str = "rvt-rs 0.29.0 @ ac16c88";
 
 fn allowed(origin: &str, extra: &[String]) -> bool {
     origin == "https://red1oon.github.io"

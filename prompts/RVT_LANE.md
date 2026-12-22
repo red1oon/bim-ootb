@@ -1313,3 +1313,35 @@ Built as specified: the ONE rule `StandinBox.readerRefused` / `refusedFromPsets`
 **What borrowing does:** for each shortlisted ElementId, take the same-save source's triangles, draw them marked as borrowed (provenance: source kind, the source file's SHA-256, same save or not), judged by the witness against that source; owner's legal rule: borrowed triangles stay with the user / team that owns the source files, never a public library.
 **⚖ Decision B2 (owner 2026-12-21, "I will play along even though it is a bit unclear", after the screen explanation):** borrowed triangles are kept in the user's OWN opened model DB, in the same mesh table as any mesh, each with a provenance row (source kind, source file SHA-256, same save or not); picking one says "shape: borrowed from <source> (same save)"; saved and reopened with the model; never uploaded, never in a shared or public library. Revisit if the owner finds it unclear in use.
 **Next detail to decide (one question):** how the user gives the Autodesk source (recommendation: picked once beside the .rvt, remembered for that model by its SHA-256; never searched for on disk).
+
+## §RVT-PIN-AC16C88 — the reader's pin moves to upstream `ac16c88a` (SPEC 2026-12-22, written before the builds; witness W-RVT-PIN-MOVE, `viewer/tests/witness_rvt_pin_move.py`)
+**Why:** upstream merged our flip-control fix (rvt-rs #2373 → #2379, commit `ac16c88a95ad`, our figures credited; maintainer: "Once it's on `main`, you can drop the patch you carry"). The move takes 15 upstream commits, among them two speed-ups (#2359, #2365), a workshared local-save fix (#2370), a saved-mesh boundary fix (#2357) and a wall fix (#2369).
+**Issue the witness proves or disproves:** "the NEW reader (pin `ac16c88a` + patches 0002, 0003) writes the same model as the OLD one (pin `4980cbef` + 0001-0003) on our files, and every body that changed is one that got closer to Revit's own geometry". A wrong answer = an element on one side only, a changed body that Revit's own IFC does not back, or a tab reader that no longer equals the native one.
+- **What changes in the repo:** the pin in `tools/rvt-readers/fetch.sh`, `patch_rvt_rs.sh`, `tools/rvt-vault/Cargo.toml`; patch 0001 deleted (0002 / 0003 keep their file names, hunks regenerated at the new pin); the reader's name wherever it is stated (`READER` in the instrument and `modeller/rvt_params.js`, the control table's `engine_pins`, `rvt_bridge_classes.json`, the release notes table, three READMEs); the tab's wasm rebuilt (`build_wasm.sh`, hash record).
+- **Claims (`§W_RVT_PIN_MOVE_*`):** PM0 RED (a file against itself 0 changed bodies, one coordinate altered ≥ 1); PM1 every file read by both; PM2 the same elements; PM3 bodies identical but for the write stamps, or each changed body judged by volume / area against Revit's own IFC (closer = BETTER, further = FAIL, no Revit IFC = counted, PARTIAL); PM4 refusal reasons, seconds, peak memory (measurement); PM5 the vendored wasm in Node = the new native reader on a public sample. Bodies are compared as text with entity numbers replaced by what they point at.
+- **Also re-run:** W-RVT-FLIP-DOORS (F1 on the new instrument, F3 RED = the old pin unpatched; its other-file histogram claim is superseded by PM2 / PM3, kept behind `FLIP_F4_OTHERS=1`) and W-RVT-BLOCKS (base = the new pin with no patch).
+- **Not in this change:** the convert-once store (`viewer/rvt_saved_params.js`, keyed by the file's SHA-256 only) keeps an IFC made by the OLD reader for a file opened before; a file reopened from it shows the old walls until the store is cleared. Named here, its own item (key = file + reader).
+
+
+### RESULT 2026-12-22 (each witness log read)
+```
+§W_RVT_PIN_MOVE verdict=PASS files=6 changed_bodies=4 judged=PM0,PM2_sample_2024,PM3_sample_2024,PM2_sample_ifc5,PM3_sample_ifc5,PM2_school,PM3_school,PM2_plumb,PM3_plumb,PM2_struct,PM3_struct,PM2_arch,PM3_arch,PM5
+§W_RVT_FLIP_DOORS verdict=PASS (partial; INCONCLUSIVE: F2b) judged=F1,F3,F4_arch,F2a
+§W_RVT_BLOCKS verdict=PASS (partial; INCONCLUSIVE: F2b) judged=F1a,F3_arch,F4_arch,F1b,F3_school,F4_school,F4_struct,F4_plumb,F4_sample0,F4_sample1,F5,F2a
+   §PM3_BODY file=school class=IFCWALL judged_by=nwc box_gap_m old=27.177 new=0.000 triangles old=12 new=112 nwc=112 volume_m3 old=158.970 new=5.638 → BETTER
+   §PM3_BODY file=struct class=IFCWALL volume_m3 old=6.668 new=3.803 revit=3.803 area_m2 old=25.23 new=19.44 revit=19.44 triangles old=12 new=16 revit=16 off_revit old=75.4% new=0.0% → BETTER
+   §PM3_BODY file=struct class=IFCWALL volume_m3 old=122.793 new=13.479 revit=10.699 area_m2 old=151.96 new=97.26 revit=80.57 triangles old=12 new=1442 revit=124 off_revit old=1047.7% new=26.0% → BETTER
+   §PM3_BODY file=arch class=IFCWALL volume_m3 old=93.557 new=10.696 revit=10.685 area_m2 old=126.92 new=80.57 revit=80.30 triangles old=12 new=1146 revit=124 off_revit old=775.6% new=0.1% → BETTER
+```
+F2b is the browser leg in both older witnesses: not run, so INCONCLUSIVE. Changed bodies: 4 walls, all BETTER; one in the structure file is still 26.0% off Revit's own body.
+
+| file | seconds old → new | peak memory MB old → new |
+|---|---|---|
+| sample_2024 | 0:03.64 → 0:03.12 | 291 → 322 |
+| sample_ifc5 | 0:00.13 → 0:00.11 | 30 → 31 |
+| school | 0:17.58 → 0:12.18 | 828 → 831 |
+| plumb | 0:12.92 → 0:10.71 | 971 → 1099 |
+| struct | 0:22.32 → 0:17.50 | 1586 → 1724 |
+| arch | 1:47.57 → 1:26.33 | 7231 → 8396 |
+
+**Open:** the structure file reports 5 more `no_saved_mesh` refusals (9 → 14) with no other body changed; unexplained. The new pin with no patch reports the same total (56, W-RVT-BLOCKS F4), so it is not from our patches.

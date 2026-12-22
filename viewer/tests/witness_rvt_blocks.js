@@ -27,7 +27,7 @@ fs.mkdirSync(WORK, { recursive: true });
 const out = []; const log = s => { out.push(s); console.log(s); fs.writeFileSync(LOG, out.join('\n') + '\n'); };
 const CAP = ['systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=14G', '-p', 'MemorySwapMax=0', '--', 'nice', '-n', '19'];   // an uncapped reader OOM-killed the terminal once
 const IFC_NEW = E.IFC_NEW || path.join(H, '.cache/rvt_bridge/rvt-ifc-blocks-target/release/rvt-ifc');
-const IFC_BASE = E.IFC_BASE || path.join(H, '.cache/rvt_bridge/rvt-ifc-flip-target/release/rvt-ifc');   // pin + 0001 (§RVT-FLIP-SHIP)
+const IFC_BASE = E.IFC_BASE || path.join(H, '.cache/rvt_bridge/rvt-ifc-flip-target/release/rvt-ifc');   // the pin with NO patch of ours (was pin + 0001 before the pin held it: §RVT-PIN-AC16C88); give it by IFC_BASE
 const VAULT_NEW = E.VAULT_NEW || path.join(H, '.cache/rvt_bridge/vault-target/release/rvt-vault');
 const PUB = path.join(H, '.cache/rvt_bridge/public/magnetar'), SAMPLES = ['2024_Core_Interior.rvt', 'Revit_IFC5_Einhoven.rvt'].map(n => path.join(PUB, n));
 const PROBE = path.join(__dirname, 'witness_rvt_blocks_probe.py'), HIST = path.join(__dirname, 'witness_rvt_flip_doors_probe.py');
