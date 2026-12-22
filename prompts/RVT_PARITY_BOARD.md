@@ -395,6 +395,24 @@ Patch 0005's standing FAIL is 4 school shapes that newly draw 24 to 54 m from th
   PASS = at least one draws and every one that draws is within 50 mm, 0 elements worse, no body outside the boxes changes. One drawn shape off Revit's = FAIL, and that shape is the next thing to look at
   (it would be the school's fault seen on a public file, where anyone can repeat it). Nothing drawn = INCONCLUSIVE.
 
+## STEP 6 — RESULT (2026-12-23): patch 0005 on the public samples, held-out — PASS on four samples, nothing drawn on the fifth
+Debug reader = `10a3c6ae` + #2101's diff + patch 0005; against the plain head, both read the direct way; `step6.out`, `<sample>_b.cmp.log`, `<sample>_b.var.log`. Nothing was tuned on these files.
+| public sample | boxes on the head | leave the box | of those within 50 mm of Revit's | worst gap: Revit's corners to ours / ours to Revit's | railings that had no body and now have Revit's | worse | verdict |
+|---|---|---|---|---|---|---|---|
+| Snowdon Towers Architectural | 205 | 16 (Hermite) | 16 | 0.04 / 6.22 mm | 3 (1.58 / 2.16 mm) | 0 | PASS |
+| Snowdon Towers Facades | 39 | 2 (Hermite) | 2 | 1.14 / 6.43 mm | 0 | 0 | PASS |
+| Golden Nugget, architecture and engineering | 63 | 1 | 1 | 0.00 / 0.11 mm | 3 (1.58 / 1.70 mm) | 0 | PASS |
+| Japanese sample, structure | 1 | 1 (Hermite) | 1 | 1.37 / 1.50 mm | 0 | 0 | PASS |
+| Golden Nugget, building services | 44 | 0 | | | 0 | 0 | INCONCLUSIVE (nothing drawn) |
+
+- **26 shapes newly drawn on models the patch had never seen (20 from boxes, 6 railings that had no body at all), every one within 6.5 mm of Revit's own body, 0 elements worse, no other body moved.** With Jebel's 83 that is
+  109 of 109 drawn shapes judged right against Revit's own export of the same file. The school's 4 misplaced shapes stay the only fault seen, on the one file that has no Revit export.
+- **The six railings matter for the upstream thread:** rvt-rs keeps its Hermite reader off because three railings it checked "weren't Revit's bodies". Here six railings of two of Autodesk's own samples, refused before for
+  a Hermite surface and written with no body, come out within 2.2 mm of Revit's export. Public files, Revit's own IFC: anyone can repeat it. A draft for the owner, not posted: `~/rvt_luggage/REPLY_2373_PUBLIC_SAMPLES_DRAFT.md`.
+- **Most Hermite boxes of the samples do not reach the patch:** of the 70 refused for a Hermite surface on our pin, 20 draw; on Snowdon Towers Facades 24 stop next at `disconnected parametric trim in model coordinates`,
+  on Snowdon Towers Architectural 43 boxes are `face regions need subdivision` and 127 have no saved mesh.
+- **Cost, again the face grid:** the 16 on Snowdon Towers Architectural are 87,544 triangles against Revit's 2,896; the 2 on Facades 93,503 against 3,362; the 3 railings of Golden Nugget 733,806 against Revit's 900,048 (there Revit is the heavier one).
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
