@@ -369,11 +369,11 @@ Debug reader = upstream `10a3c6ae` + the diff of draft PR #2101, nothing else (`
   | ELV | 32 | 1 | 1 | 1.37 / 4.87 mm | 0 | 0 | 111 -> 112 of 242 |
   | Electrical | 67 | 0 | | | 0 | 0 | 1,494 -> 1,494 |
 
-  `§BOARD_COMPARE verdict=PASS` on all five. **138 of the 350 boxes of the seven models draw with these two changes, every one within 5 mm of Revit's own shape, nothing else moves.** Triangles of the newly drawn:
+  `§BOARD_COMPARE verdict=PASS` on all five. **138 of the 369 boxes the plain head draws on the seven models (350 on our pin; 19 more come in as boxes with the newly read elements) draw with these two changes, every one within 5 mm of Revit's own shape, nothing else moves.** Triangles of the newly drawn:
   Architecture 960,844 (Revit's 3,255,319), Structure 138,024 (49,792), Signage 2,936,714 (208,302), ELV 49,061 (8,224). Only the Signage figure is a cost problem.
   A first compare read `worse=1` on two models; it was my tool: the base had been meshed by the kernel and the new output read directly, so the 400 sample points of figure C fell elsewhere (1 mm on one
   curved element). Both sides read the same way: 0 worse.
-- **Boxes left on the seven models after both changes (212), by the reader's refusal text:** `shared edge surface samples disagree` 36, a disconnected outline 41, `unsupported faceted topology` 24, coordinates
+- **Boxes left on the seven models after both changes: 231 of the 369 the plain head draws** (`§TWIN_BOXES_AFTER_BOTH`, `boxes_after_both.log`; Architecture 50, Structure 8, Signage 55, Electrical 67, ELV 31, Mechanical 18, Plumbing 2). By the reader's refusal word, an element with two words counted under each: `shared edge surface samples disagree` 62, `disconnected UV boundary` 61, `malformed ruled-surface edge is connected to face #` 27, `unsupported faceted topology` 26, `surface coordinates outside envelope` 24, `missing rectangular trim side` 22, `boundary sample was discarded by triangulation` 19, `unsupported nonmeridional parametric singularity` 13, `a trim loop is open or crosses itself` 13.
   outside the envelope 24, a triangulation boundary sample 19, a malformed ruled-surface edge 22, an open or crossing trim loop 12, others.
 - **Next for this family, in order:** (1) ~~the point count~~ (done, see the line above; what remains of it is the face grid): read Revit's polyline off the Design Transfer View for one sign letter, our spline's cut for the same edge, and state the rule that gives Revit's count
   (then the 14 times goes); (2) #2101 + patch 0005 together on Architecture, one capped run, the same board; (3) the 24 Signage elements at `shared edge surface samples disagree`.
