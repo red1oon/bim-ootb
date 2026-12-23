@@ -40,7 +40,7 @@ const say = m => console.log(m);
   say('§W_FR db=' + path.basename(DBF) + ' patch=' + (PATCH ? path.basename(PATCH) : 'none') + ' mark=' + MARK + ' walker=' + RW.ROOM_WALKER_V + ' break=' + (BREAK || 'none'));
   const baseZs = d => { const o = []; q('SELECT center_x, center_y, center_z, bbox_x, bbox_y, bbox_z FROM element_transforms', d).forEach(v => { if (v.every(x => x === 0)) return; o.push(v[2] - v[5] / 2); }); return o; };
   const frameOf = d => { const f = SA._chooseStoreyDatum(SA._storeyDatumCandidates(d), baseZs(d)); return { mode: f.mode, source: f.source, ladder: (f.ladder || []).map(r => r.name + '@' + r.z) }; };
-  const stcRows = d => has('spatial_structure') ? q("SELECT name, center_z, predefined_type FROM spatial_structure WHERE type='IfcBuildingStorey' AND guid LIKE 'STC\\_%' ESCAPE '\\' AND center_z IS NOT NULL ORDER BY center_z", d) : [];
+  const stcRows = d => { try { return q("SELECT name, center_z, predefined_type FROM spatial_structure WHERE type='IfcBuildingStorey' AND guid LIKE 'STC\\_%' ESCAPE '\\' AND center_z IS NOT NULL ORDER BY center_z", d); } catch (e) { return []; } };   // no table, or a table with no center_z column (LTU's): no compiled storey row
   const lineOf = () => seen.filter(l => /§SC_STOREYS count/.test(l)).pop() || '';
 
   // ── before the routine
