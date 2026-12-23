@@ -13,7 +13,8 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 **Read these in this order; each later step corrects the earlier ones:**
 | step | what it found | still true? |
 |---|---|---|
-| STEP 9 | the hardened board: a bar that follows the part, volume beside distance, open edges | **read first.** 13,125 -> 9,571 on the own bar; 8,100 by both measures; Structure 471 of 4,043 |
+| STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample FAIL on 2 open-seamed bodies; not shipped |
+| STEP 9 | the hardened board: a bar that follows the part, volume beside distance, open edges | read second. 13,125 -> 9,571 on the own bar; 8,100 by both measures; Structure 471 of 4,043 |
 | STEP 8 | the same scrutiny on our own claims: a second measure, volume | read second. 102 newly drawn shapes agree by distance and volume; 70 thin ones pass distance only and are NOT proven; our meshes have open seams |
 | STEP 7 | the room rule: a room is right when its volume is Revit's own Volume parameter | yes; Jebel has no room volumes, so it cannot be applied there |
 | STEP 6 | patch 0005 on the public samples | its "109 of 109 right" holds by distance only: see STEP 8 |
@@ -25,7 +26,7 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 cannot be meshed here; rooms also by Revit's Volume parameter (STEP 7). **Since STEP 9 the board also has:** a bar that follows the part (0.218 of its thickness, never over 50 mm), volume beside distance, open edges and inward faces counted (`hard.sh MODEL [SUFFIX]`, `sum_h.py`).
 **Never compare two of our outputs unless both were read the same way** (`dump_tfs.py`), and never run a file over 500 MB outside a capped scope.
 
-**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the 3,470 beams drawn as a rectangle along their axis (STEP 9 result 1): does the `.rvt` hold the section for those types and the reader not read it, or hold none. Then patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Upstream stays on hold.
+**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the beams drawn as a rectangle along their line are SOLVED IN A DEBUG BUILD (STEP 10: Revit's saved shape is in the file for 3,508 of 3,517; one condition draws 3,461 of them right by both measures, Jebel 9,571 -> 13,024). Turn it into a product patch: read STEP 10's last paragraph for the four things owed first. Then patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Upstream stays on hold.
 
 # (history) RESUME as it stood at the 2026-12-22 close, before the twins
 
@@ -639,6 +640,29 @@ The first rule was "the saved shape is whole and has a curved face". Logs: `try1
   cannot be wrong about a right body. Same judge, same four models; the control must now read "moved 0, worse 0".
 - **Left for a later step, counted now:** beams whose saved shape has only flat faces and is still not the rectangle (21 on the Japanese sample, 2 on Jebel Structure), 8 Jebel beams whose saved shape does not decode whole (the Hermite
   group), and the cost: our saved-shape bodies carry 1.5 to 4 times Revit's triangles on these beams, and every one is written out in full where Revit's export shares one shape among the copies of a type.
+
+### STEP 10 — B3 RESULT, second try (2026-12-23): the narrowed rule — PASS on Jebel Structure and one public sample, NO-OP on the control as wanted, **FAIL on one public sample for 2 bodies with open seams**
+Rule: the beam's saved shape is whole, has a face that is not a plane, AND the body the reader drew is a plain rectangle. Debug reader = pin `10a3c6ae` + patch 0004 + `b3_beam_curved.patch` (private, 60 lines of diff, one condition and one
+helper). One capped run per model; every output read the same direct way as its base; logs `<model>_r.judge.log`, `<model>_r.log` in the run folder.
+| model | beams along their line | moved to the saved shape | of them right by both measures | worse | body changed elsewhere | triangles on those beams (Revit's own) | verdict |
+|---|---|---|---|---|---|---|---|
+| Jebel Structure | 3,472 | 3,461 | 3,461 | 0 | 0 | 41,664 -> 537,464 (360,924) | **PASS** |
+| public, a Japanese structural sample | 109 | 66 | 66 | 0 | 0 | 1,308 -> 66,108 (17,518) | **PASS** |
+| public, Snowdon Towers Structural (the control) | 377 | **0** | — | 0 | 0 (the output equals the product's but for its stamps) | 58,812 -> 58,812 | **NO-OP, as wanted** |
+| public, Golden Nugget | 15 | 13 | 11 | 0 | 0 | 180 -> 21,484 (5,316) | **FAIL (2 unproven)** |
+RED: the unchanged product output through the same judge reads NO-OP with 3,471 beams left not right; it cannot read PASS.
+- **Jebel Structure: 471 -> 3,924 right of 4,043 on the part's own bar; 356 -> 3,817 right by both measures.** Jebel's seven models with it: 9,571 -> **13,024 of 14,286** on the own bar (the other six hold no beam drawn along its
+  line, so the changed branch cannot be reached in them; said from the kept rows, not from a run). Fallback blocks on Jebel: 4,067 -> 606.
+- **The 2 that fail on Golden Nugget:** drawn from the saved shape, 0.7 mm from Revit's on parts 115 mm thick, and the old volume figure reads 1.000; but our mesh has 962 and 1,661 open edges (234 and 391 still open when corners are
+  welded at 1 mm), so the board has no volume for them. Unproven, not shown wrong. It is the saved-shape seam fault STEP 9 counted (842 bodies on Jebel), met again.
+- **Left on the line and still not right** (their saved shape has only flat faces, or does not decode whole): Jebel Structure 10 (8 of them the Hermite group), the Japanese sample 21, Golden Nugget 1.
+- **Cost, stated because the budget asks for it:** on Jebel Structure the whole model goes from 464,229 to 960,029 triangles; on these beams ours is 1.5 times Revit's own count there and 3.8 to 4 times on the two samples. Each body
+  is written out in full, where Revit's export shares one shape among all copies of a type (3,464 of Jebel's are shared copies in Revit's file).
+- **What this does not show.** It is a debug build: no product build, no browser run, no witness of the product's own (W-RVT-PIN-MOVE and its three) has been run with it. Only 4 models hold such beams. The rule's safety rests on one
+  argument (a rectangle has flat faces only) and one control model.
+
+**State of the item: the cause is found and a one-condition fix is measured. Not shipped.** Before it can ship: (1) the seam fault, or a rule the owner accepts for "within its bar, no volume" bodies (his rule: any fail stops a push);
+(2) a clean patch on the product branch with its own witness and the four pin witnesses; (3) the triangle cost (one shared shape per type is the lever, the lane's "face grid" item is the other); (4) the flat-faced case.
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
