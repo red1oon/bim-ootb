@@ -32,6 +32,7 @@ function check(n, ok, info) { judged++; if (!ok) fails++; _log('  §LCRP ' + n +
   const SQLJS = CANDS.find((c) => fs.existsSync(c)) || 'sql.js', SQL = await require(SQLJS)();
   const db = new SQL.Database(new Uint8Array(fs.readFileSync(path.join(ERP, 'ad_seed.db'))));
   ['ad_seed.db.sql', 'mfg.sql'].forEach((pf) => fs.readFileSync(path.join(ERP, 'patches', pf), 'utf8').split(/;\s*\n/).forEach((st) => { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (st) try { db.run(st); } catch (e) { /* as the builder */ } }));
+  require(path.join(ERP, 'ad_mfg_routing_overlay.js')).ensure(db);   // the boot overlay the page applies after the patches: GardenWorld's routings 50015, 50016, 50018 (outside the hashed base)
   const TODAY = '2026-12-19 00:00:00', NOW = '2026-12-19 09:00:00', D = '2027-01-18 00:00:00';
   // labelled fixture = GW1's ONE demand row (as the C_OrderLine hook writes an SOO row) + the 2Pack's two class names (a headless host applies no Pack In; = what Pack In writes on legacy)
   db.run("INSERT INTO pp_mrp (pp_mrp_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, value, name, ordertype, typemrp, docstatus, m_product_id, m_warehouse_id, qty, dateordered, datepromised, datestartschedule, datefinishschedule, datesimulation, isavailable) VALUES (9900001, 11, 50001, 'Y', ?, 100, ?, 100, 'MRP', 'MRP', 'SOO', 'D', 'IP', 50007, 50002, 10, ?, ?, ?, ?, ?, 'Y')", [TODAY, TODAY, TODAY, D, D, D, TODAY]);

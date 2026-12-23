@@ -4,7 +4,7 @@
 // ⚠ DO NOT REMOVE — W-POST-INVOICE (bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §46; sibling of W-COSTING-SWEEP). READ THE LOG: §WCS lines; exit code is not evidence.
 // THE ISSUE: does the twin's model layer post a COMPLETED INVOICE (ARI sales, API vendor, credit memos) to the same Fact_Acct as legacy? Every invoice both dictionaries share is re-posted by the pilot
 //   through the REAL DocManager inside a rolled-back trx (oracle op `postdoc`, facts) and by the twin through model_post. Compared per document: status (Y/N/E) and the Fact_Acct lines
-//   (schema, account, Dr, Cr, qty, product). A document class with no shared document prints INCONCLUSIVE, never PASS. Gap it targets: 'Doc_Invoice API not ported in model_post'.
+//   (schema, account, Dr, Cr, qty, product). ARI or API with no shared document prints INCONCLUSIVE, never PASS; credit memos (ARC, APC) are judged by witness_post_creditmemo_diff.js and only NOTED here. Gap it targets: 'Doc_Invoice API not ported in model_post'.
 // Run: node erp/tests/witness_post_invoice_diff.js  (pilot + oracle :8097 up; NODE_PATH=bim-ootb/tests/node_modules)
 'use strict';
 var fs = require('fs'), path = require('path'), http = require('http');
@@ -87,8 +87,12 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
     var same = legSt === twSt && JSON.stringify(lf) === JSON.stringify(tf); bt.judged++; if (same) bt.match++; else bt.diffs.push(d.id);
     log('§WPI doc=' + d.id + ' ' + d.dbt + ' ' + (same ? 'EQUAL' : 'DIFF') + ' legacy=' + legSt + '/' + lf.length + ' twin=' + twSt + '/' + tf.length + (same ? '' : '\n      legacy: ' + lf.join(' ') + '\n      twin:   ' + tf.join(' ') + (T.why ? '\n      why: ' + T.why.slice(-200) : '')));
   }
-  ['ARI', 'API', 'ARC', 'APC'].forEach(function (t) { var v = byType[t]; if (!v) { ok('T-' + t, t + ': a shared completed ' + t + ' invoice to judge', null, 'none shared between the pilot and the twin seed (ARC/APC: see witness_post_creditmemo_diff.js, fixture built by the oracle op creditmemo)'); return; }
+  ['ARI', 'API', 'ARC', 'APC'].forEach(function (t) { var v = byType[t];
+    if (!v && (t === 'ARC' || t === 'APC')) { log('§WPI NOTED class "' + t + '": the pilot holds no completed ' + t + ' - not judged here, not a pass; witness_post_creditmemo_diff.js judges credit memos on fixtures both sides build'); return; }
+    if (!v) { ok('T-' + t, t + ': a shared completed ' + t + ' invoice to judge', null, 'none shared between the pilot and the twin seed'); return; }
     ok('T-' + t, t + ': twin books == legacy on ' + v.judged + ' shared invoice(s)', v.match === v.judged, v.diffs.slice(0, 6).join(' | ')); });
+  var PD = Object.keys(byType).filter(function (t) { return true; }).reduce(function (m, t) { m.j += byType[t].judged; m.e += byType[t].match; return m; }, { j: 0, e: 0 });
+  log(require('./dd_common.js').postdiffLine('C_Invoice', PD.j, PD.e, docs.length));
   log('§WPI-SUMMARY ' + (fail ? 'FAIL' : inc ? 'INCONCLUSIVE' : 'PASS') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc);
   process.exit(fail ? 1 : inc ? 3 : 0);
 })().catch(function (e) { log('§WPI-ERROR ' + e.stack); process.exit(2); });

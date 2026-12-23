@@ -38,7 +38,11 @@ var cents = function (v) { return Math.round(Number(v || 0) * 100); };
   function postWith(poster, table, id, opts) {
     var trx = new ML.Trx(q, env()), lines = [], doc = trx.get(table, id), res, exc = null; trx.say = function (l) { lines.push(String(l)); };
     try { res = poster(trx, table, doc, opts || { repost: true }); } catch (e) { exc = String(e).slice(0, 200); }
-    return { res: res, exc: exc, ops: JSON.stringify(normASI(trx.groupOps())), log: lines, trx: trx };
+    return { res: res, exc: exc, ops: JSON.stringify(normPLP(normASI(trx.groupOps()))), log: lines, trx: trx };
+  }
+  // G5a (bim-compiler prompts/SQLiteIDEMPIERE.md §G5a RESULT): a Purchase Order posting now sets M_Product_PO.PriceLastPO (Doc_Order.updateProductPO :454-484, judged by witness_orderpost.js);
+  //   the baseline poster had no such code. That one update is taken out before comparing; everything else an order posts is still compared.
+  function normPLP(ops) { return ops.filter(function (o) { return !(o && o.table === 'm_product_po' && o.op_type === 'CRUD_UPDATE' && o.changes && Object.keys(o.changes).join() === 'pricelastpo'); });
   }
   function normASI(ops) { ops = JSON.parse(JSON.stringify(ops)); ops.forEach(function (o) { if (o && o.table === 'fact_acct' && o.fields && (o.fields.m_attributesetinstance_id == null || Number(o.fields.m_attributesetinstance_id) === 0)) delete o.fields.m_attributesetinstance_id; }); return ops; }   // IU5 (CAPEX_DASHBOARD.md §INTERNAL-UAT IU5): post() now writes Fact_Acct ASI 0 where the baseline wrote NULL (legacy FactLine.setDocumentInfo :497-500); the baseline identity is judged modulo exactly that rule
   function facts(r) { var tw = {}, dates = {}, byLine = {}, n = 0; JSON.parse(r.ops).forEach(function (o) { if (o && o.table === 'fact_acct' && o.op_type === 'CRUD_CREATE') { var f = o.fields; n++; dates[String(f.dateacct).slice(0, 10)] = 1; var lk = (f.line_id ? 'L' : 'H') + ':' + String(f.dateacct).slice(0, 10); byLine[lk] = (byLine[lk] || 0) + 1;

@@ -110,14 +110,23 @@ function eq(key, rule, got, want) { return { key: key, rule: rule, ok: JSON.stri
   // window path -- the REAL host route: BEFORE_SAVE (ML.run, as crud_overlay.fireBeforeSaveHooks) -> derived values ride the op's fields (CREATE keeps every derived value, crud_overlay :1148)
   // -> the fold stamps Client/Org/IsActive/... from stdDefaults ONLY when the field is missing (crud_core.js :438-452) -> AFTER_SAVE through crud_overlay's OWN _modelAfterSave
   // (its source is extracted from the shipped file and run against this db; the form supplies NO ad_client_id / ad_org_id, as a real window does).
-  // _modelAfterSave was split at 77ca03e8: it dispatches to _modelAfterSaveGo / _modelDeleteGo, so those are extracted too.
+  // _modelAfterSave dispatches to _modelAfterSaveGated / _modelAfterSaveGo / _modelDeleteGo, and _modelAfterSaveGo to the two pure halves _afterSaveSpec / _afterSaveOps: all are extracted.
+  // _modelQuery / _sideTables / the tip shadow are ledger_core.js's own; crud_overlay.js binds them from its LedgerCore instance (crud_overlay.js:46-54) and so does this host, over the REAL module.
   var OV = fs.readFileSync(path.join(ERP, 'crud_overlay.js'), 'utf8'), vm = require('vm');
   function fnSrc(name) { var i = OV.indexOf('  function ' + name + '('); if (i < 0) return null; var d = 0, j = OV.indexOf('{', i); for (var k = j; k < OV.length; k++) { if (OV[k] === '{') d++; else if (OV[k] === '}' && --d === 0) return OV.slice(i, k + 1); } return null; }
-  var ovSrc = ['_modelQuery', '_modelEnv', '_needThen', '_noteTouched', '_modelRunNow', 'modelRun', '_hostNotNull', '_modelAfterSave', '_modelAfterSaveGated', '_modelAfterSaveGo', '_modelDeleteGo', '_sideTables'].map(fnSrc);   // + the lazy-activation seam helpers modelRun now calls (Host work H2)
-  var ovOk = ovSrc.every(Boolean), hostLogs = [], HOSTCTX = null;
-  if (ovOk) { HOSTCTX = vm.createContext({ console: { log: function (l) { hostLogs.push(String(l)); }, warn: function () {} }, SIDE: null, _tipShadowOn: function () { return []; }, _tipShadowOff: function () {},
-    withBundle: function (cb) { cb(db); }, withSidecar: function (cb) { cb(null); }, _modelSession: {},   // crud_overlay.js:444 module-level login-context holder (_modelEnv reads it)   // no sidecar here (SIDE: null); _modelRunNow hydrates it lazily since §TIP_READ_HYDRATED
-    Date: Date, global: { ModelLayer: ML, AdModelVal: MV, APP: { clientId: 11, orgId: 11, actor: 100 }, crypto: require('crypto').webcrypto } });
+  var ovNames = ['_modelEnv', '_needThen', '_noteTouched', '_modelRunNow', 'modelRun', '_hostNotNull', '_modelAfterSave', '_modelAfterSaveGated', '_modelAfterSaveGo', '_modelDeleteGo', '_afterSaveSpec', '_afterSaveOps'];   // + the lazy-activation seam helpers modelRun calls (Host work H2)
+  var ovSrc = ovNames.map(fnSrc), ovMissing = ovNames.filter(function (n, i) { return !ovSrc[i]; });
+  var hostLogs = [], HOSTCTX = null, LC = null, hostWithBundle = function (cb) { cb(db); };
+  var hostGlobal = { ModelLayer: ML, AdModelVal: MV, AdCallout: A, APP: { clientId: 11, orgId: 11, actor: 100 }, crypto: require('crypto').webcrypto };
+  try { LC = require(path.join(ERP, 'ledger_core.js')).create({ global: hostGlobal, withBundle: hostWithBundle }); } catch (e) { ovMissing.push('ledger_core.js create: ' + (e && e.message)); }
+  ['modelQuery', 'sideTables', 'tipShadowOn', 'tipShadowOff'].forEach(function (n) { if (LC && typeof LC[n] !== 'function') ovMissing.push('LedgerCore.' + n); });
+  var ovOk = !ovMissing.length;
+  if (!ovOk) log('§MS-NOTE the window path cannot be driven: not found in the shipped host files: ' + ovMissing.join(', '));
+  if (ovOk) {
+    if (!A.Env.hasEdge()) A.Env.setEdge({ nowMs: function () { clock += 1000; return clock; }, uuid: function () { uu++; return '00000000-0000-4000-8000-' + ('000000000000' + uu).slice(-12); } });   // _modelEnv reads the one edge (the witness's recorded clock)
+    HOSTCTX = vm.createContext({ console: { log: function (l) { hostLogs.push(String(l)); }, warn: function () {} }, LC: LC, _modelQuery: LC.modelQuery, _sideTables: LC.sideTables, _tipShadowOn: LC.tipShadowOn, _tipShadowOff: LC.tipShadowOff,
+      withBundle: hostWithBundle, withSidecar: function (cb) { cb(null); }, _modelSession: {},   // no sidecar here (LC.SIDE stays null): the base db is what the model reads. _modelSession = crud_overlay's module-level login-context holder (_modelEnv reads it)
+      Date: Date, global: hostGlobal });
     vm.runInContext(ovSrc.join('\n') + '\nthis._modelAfterSave = _modelAfterSave;', HOSTCTX); }
   // the window save of a NEW row: returns { before, rowId, afterOps }. fields = what the FORM typed (no tenant columns).
   function windowSave(table, fields) {
@@ -145,9 +154,12 @@ function eq(key, rule, got, want) { return { key: key, rule: rule, ok: JSON.stri
   verdict('MS-ORG0-WINDOW', !wl ? [] : [eq('derived_org0', 'MLocation.beforeSave sets org 0 unconditionally: BEFORE_SAVE derives ad_org_id 0 although the form had none', wl.before.derived.ad_org_id, 0),
     eq('row_org0', 'the fold stamps org 11 only when the field is missing: the model-set 0 survives', one('SELECT ad_org_id o FROM c_location WHERE c_location_id=-1').o, 0)]);
   // NEG: re-firing the afterSave adds nothing (NOT EXISTS :5007-5013 / :5067-5086)
+  // premise: the window save above was the FIRST afterSave of this record and made its node and acct rows; without it this fire would be the first one, and nothing is judged
+  var firstDone = !!ww && treeGot('ad_treenodebp', wId).length > 0 && one('SELECT COUNT(*) n FROM c_bp_customer_acct WHERE c_bpartner_id=?', [wId]).n > 0;
+  if (!firstDone) log('§MS-NOTE MS-BP-NEG-IDEMPOTENT not judged: the first afterSave (the window save of the same record) did not run');
   var nT = one('SELECT COUNT(*) n FROM ad_treenodebp').n, nA = one('SELECT COUNT(*) n FROM c_bp_customer_acct').n;
-  run({ table: 'c_bpartner', timing: 'AFTER_SAVE', isNew: true, record: { c_bpartner_id: wId, name: 'MS Window Partner', c_bp_group_id: 103, value: 'MS-WIN-1' } });
-  verdict('MS-BP-NEG-IDEMPOTENT', [eq('no_dupes', 'NEG-CONTROL a second afterSave of the same record inserts no second tree node / acct row', [one('SELECT COUNT(*) n FROM ad_treenodebp').n - nT, one('SELECT COUNT(*) n FROM c_bp_customer_acct').n - nA], [0, 0])]);
+  if (firstDone) run({ table: 'c_bpartner', timing: 'AFTER_SAVE', isNew: true, record: { c_bpartner_id: wId, name: 'MS Window Partner', c_bp_group_id: 103, value: 'MS-WIN-1' } });
+  verdict('MS-BP-NEG-IDEMPOTENT', !firstDone ? [] : [eq('no_dupes', 'NEG-CONTROL a second afterSave of the same record inserts no second tree node / acct row', [one('SELECT COUNT(*) n FROM ad_treenodebp').n - nT, one('SELECT COUNT(*) n FROM c_bp_customer_acct').n - nA], [0, 0])]);
   // NEG: a table with no registered master rule gets nothing (the hook is by registry, not by luck)
   var nC = one('SELECT COUNT(*) n FROM c_bp_customer_acct').n, rl = save('c_bpartner_location', { c_bpartner_id: bpId, c_location_id: one('SELECT MIN(c_location_id) AS l FROM c_location').l, name: 'MS loc' });
   verdict('MS-NEG-NO-RULE-TABLE', [eq('saved', 'the unregistered table saves', rl.ok, true), eq('no_acct', 'NEG-CONTROL saving a BP location creates no acct row (it has no afterSave rule)', one('SELECT COUNT(*) n FROM c_bp_customer_acct').n - nC, 0)]);
