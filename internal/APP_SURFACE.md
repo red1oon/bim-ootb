@@ -1881,7 +1881,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.loadPathDispose` | `viewer/lp_hud.js:838` *(as `A.`)* | 1 | 5 |
 | `APP.loadRuleSet` | `viewer/rule_checklist.js:810` *(as `A.`)* | 1 | 3 |
 | `APP.loadWizard` | `viewer/main.js:308` | 1 | 2 |
-| `APP.markDirty` | `viewer/fx_still_refine.js:442` *(as `A.`)* | 5 | 561 |
+| `APP.markDirty` | `viewer/fx_still_refine.js:442` *(as `A.`)* | 5 | 560 |
 | `APP.markEdited` | `viewer/scene.js:680` *(as `A.`)* | 1 | 6 |
 | `APP.matchStairsToStoreys` | `viewer/navigate_grid.js:535` *(as `A.`)* | 1 | 2 |
 | `APP.materializeZones` | — *phantom* | 0 | 2 |

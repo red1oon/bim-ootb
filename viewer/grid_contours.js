@@ -424,7 +424,6 @@ var GridContours = (function() {
       group.add(sprite);
       n++;
     });
-    APP.markDirty();
     log('§PLAN_MARKS marks=' + n + ' texts=' + Object.keys(cache).length + ' no_type_in_name=' + unnamed);
     return n;
   }

@@ -49,15 +49,15 @@ function buildImportDBs(SQL, data) {
   // of Guinea; writing it would turn "we do not know" into "we know, and it is there" — a sun
   // path drawn from it would be confidently, invisibly wrong.
   var _gr = (data.meta && data.meta.georef) || {};
-  db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?),(?,?),(?,?),(?,?),(?,?),(?,?)',
+  db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?),(?,?),(?,?),(?,?),(?,?),(?,?),(?,?)',
     ['true_north_angle', String(_gr.trueNorthAngle == null ? 0 : _gr.trueNorthAngle),
      'true_north_source', String(_gr.trueNorthSource || 'default_zero'),
      'site_latitude', _gr.latitude == null ? '' : String(_gr.latitude),
      'site_longitude', _gr.longitude == null ? '' : String(_gr.longitude),
      'site_elevation_m', _gr.elevationM == null ? '' : String(_gr.elevationM),
-     'site_latlong_source', String(_gr.latLongSource || 'unknown')]);
+     'site_latlong_source', String(_gr.latLongSource || 'unknown'),
+     'length_unit_m', data.meta && data.meta.lengthUnitM ? String(data.meta.lengthUnitM) : '']);   // metres per length unit of the file ('' = not stated): the base scale of a plan follows it (common/model_views.js)
   // §ONE-FRAME: IfcMapConversion (IFC4), recorded as the file states it (keys named by common/georef_frame.js readSite); written only when the file has one
-  if (data.meta && data.meta.lengthUnitM) db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?)', ['length_unit_m', String(data.meta.lengthUnitM)]);   // the base scale of a plan follows it (common/model_views.js)
   if (_gr.mapConversion) Object.keys(_gr.mapConversion).forEach(function (k) { db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?)', [k, _gr.mapConversion[k]]); });
 
   // Elements
