@@ -45,10 +45,10 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
     const env = { xMin: v[0], xMax: v[1], yMin: v[2], yMax: v[3], zMin: v[4], zMax: v[5] }, storeys = SectionCut.detectStoreys(APP.db);
     window.__mvOwn = () => JSON.stringify(['elements_meta', 'element_transforms'].map(t => APP.db.exec('SELECT * FROM ' + t + ' ORDER BY guid')));
     window.__mvBefore = window.__mvOwn();
-    const rows = ModelViews.computeRows(env, storeys);
+    const rows = window.ModelViews.computeRows(env, storeys);
     if (brk === 'flipup') { const p = rows.find(r => r.kind === 'plan'); p.ux = -p.ux; p.uy = -p.uy; p.uz = -p.uz; }
-    ModelViews.writeRows(APP.db, rows, 'computed');
-    return { env, storeys: storeys.map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })), rows, back: ModelViews.readRows(APP.db) };
+    window.ModelViews.writeRows(APP.db, rows, 'computed');
+    return { env, storeys: storeys.map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })), rows, back: window.ModelViews.readRows(APP.db) };
   }, BREAK);
   LOG.filter(l => /§MODEL_VIEWS/.test(l)).forEach(l => console.log('  ' + l.slice(0, 260)));
   const rows = got.rows, plans = rows.filter(r => r.view_id.indexOf('c:plan:') === 0);
@@ -84,8 +84,8 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   let listing = null, rvtN = 0;
   if (VJ && fs.existsSync(VJ)) {
     listing = JSON.parse(fs.readFileSync(VJ, 'utf8'));
-    const r = await pg.evaluate(j => { const before = JSON.stringify(ModelViews.readRows(APP.db).filter(x => x.source === 'computed')); const o = ModelViews.fromRvtViews(j, { sha: 'witness', readAt: 'witness' }); ModelViews.writeRaw(APP.db, o.raw); ModelViews.writeRows(APP.db, o.rows, 'rvt');
-      const all = ModelViews.readRows(APP.db); return { rows: o.rows, rawN: APP.db.exec('SELECT COUNT(*) FROM rvt_x_view')[0].values[0][0], computedSame: JSON.stringify(all.filter(x => x.source === 'computed')) === before, total: all.length }; }, listing);
+    const r = await pg.evaluate(j => { const before = JSON.stringify(window.ModelViews.readRows(APP.db).filter(x => x.source === 'computed')); const o = window.ModelViews.fromRvtViews(j, { sha: 'witness', readAt: 'witness' }); window.ModelViews.writeRaw(APP.db, o.raw); window.ModelViews.writeRows(APP.db, o.rows, 'rvt');
+      const all = window.ModelViews.readRows(APP.db); return { rows: o.rows, rawN: APP.db.exec('SELECT COUNT(*) FROM rvt_x_view')[0].values[0][0], computedSame: JSON.stringify(all.filter(x => x.source === 'computed')) === before, total: all.length }; }, listing);
     LOG.filter(l => /§MODEL_VIEWS (rvt|wrote)/.test(l)).slice(-3).forEach(l => console.log('  ' + l.slice(0, 300)));
     const real = listing.views.filter(v => !v.is_template && v.plane && v.plane.origin && v.plane.up && v.plane.look); rvtN = r.rows.length;
     ck('R1 rvt rows == the listing\'s non-template views with a plane; rvt_x_view == every record', r.rows.length === real.length && r.rawN === listing.views.length && real.length > 0, 'rows=' + r.rows.length + ' expected=' + real.length + ' raw=' + r.rawN + ' records=' + listing.views.length);
@@ -100,7 +100,7 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   // V5 + V6: export, reopen here
   const b64 = await pg.evaluate(() => { const b = APP.db.export(); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); });
   const db1 = new SQL.Database(Buffer.from(b64, 'base64')), MV = require(path.join(ROOT, 'common', 'model_views.js')), back = MV.readRows(db1);
-  const inPage = await pg.evaluate(() => JSON.stringify(ModelViews.readRows(APP.db)));
+  const inPage = await pg.evaluate(() => JSON.stringify(window.ModelViews.readRows(APP.db)));
   ck('V5 exported and reopened: the same rows', back.length === rows.length + rvtN && JSON.stringify(back) === inPage && back.length > 0, 'reopened=' + back.length + ' expected=' + (rows.length + rvtN));
   const own = await pg.evaluate(() => ({ same: window.__mvOwn() === window.__mvBefore, chars: window.__mvBefore.length }));
   ck('V6 the model\'s own tables are unchanged by the writes (elements_meta + element_transforms, read in the page before the first write and after the last)', own.same && own.chars > 100, 'chars compared=' + own.chars + ' same=' + own.same);
