@@ -17,6 +17,11 @@
  *   G4 the trimmed IfcLine axes (3 by parameters, A by points) keep their stated ends, and a 3-point polyline keeps first and last.
  *   G5 nothing else changes versus the same file on origin/main's code (BASE=<ref> to change): same tables except ifc_grid_axis, same elements_meta and
  *      element_transforms rows. INCONCLUSIVE when the base already holds the reader.
+ *   G6 (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D "M2D-GRID-1") THE ISSUE: a .rvt-opened model lost EVERY grid axis its author drew (20 grids, 285 axes, 0 kept), because its
+ *      axes arrive as IfcIndexedPolyCurve, a curve the reader did not read. A second written grid: A = indexed, one line segment; B = indexed, no Segments; C = indexed, two line
+ *      segments over 3 points; D = indexed with an ARC (must be skipped and counted, never drawn as its chord); 1 = indexed; 2 = polyline. Per route: 5 rows, tags A B C 1 2,
+ *      skippedCurves=1, every end as stated (< 1 mm), the column on B and 2. RED CONTROL: the reader as it stood at G6_BASE (default b4ec4c94d, the commit before the fix) on the
+ *      same file must keep ONLY axis 2 (else G6 cannot see the defect). INCONCLUSIVE when that commit cannot be read.
  * Usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_ifc_grid.js
  */
 'use strict';
@@ -34,10 +39,13 @@ const inc = (id, d) => { inconclusive++; say('§INCONCLUSIVE ' + id + ' | ' + d)
 const ANG = 28 * Math.PI / 180, C = Math.cos(ANG), S = Math.sin(ANG), GRID_LOC = [10, 5, 0];
 const U = [['A', [[0, -2], [0, 14]], 'trimPts'], ['B', [[6, -2], [6, 14]]], ['C', [[12, -2], [12, 7], [12, 14]]]];   // x = const lines
 const V = [['1', [[-2, 0], [14, 0]]], ['2', [[-2, 5], [14, 5]]], ['3', [[-2, 10], [14, 10]], 'trimParam']];           // y = const lines
+const U6 = [['A', [[0, -2], [0, 14]], 'ipcLine'], ['B', [[6, -2], [6, 14]], 'ipcNoSeg'], ['C', [[12, -2], [12, 7], [12, 14]], 'ipcLine'], ['D', [[18, -2], [19, 6], [18, 14]], 'ipcArc']];   // G6: indexed poly curves
+const V6 = [['1', [[-2, 0], [20, 0]], 'ipcLine'], ['2', [[-2, 5], [20, 5]]]];
 const HERE = [6, 5];   // axes B and 2 cross
 const world = (storeyO, p) => [storeyO[0] + GRID_LOC[0] + C * p[0] - S * p[1], storeyO[1] + GRID_LOC[1] + S * p[0] + C * p[1]];
 const guid = n => '3' + String(n).padStart(21, '0');
-function ifc(storeyO, withGrid) {
+function ifc(storeyO, withGrid, UU, VV) {
+  UU = UU || U; VV = VV || V;
   const L = [], f = x => (Number.isInteger(x) ? x + '.' : String(x)), e = (n, s) => L.push('#' + n + '=' + s + ';');
   e(10, 'IFCCARTESIANPOINT((0.,0.,0.))'); e(11, 'IFCDIRECTION((0.,0.,1.))'); e(12, 'IFCDIRECTION((1.,0.,0.))'); e(13, 'IFCAXIS2PLACEMENT3D(#10,#11,#12)');
   e(14, 'IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)'); e(15, 'IFCUNITASSIGNMENT((#14))');
@@ -70,10 +78,14 @@ function ifc(storeyO, withGrid) {
         if (kind === 'trimPts') { const t1 = pt(a), t2 = pt(b); e(++n, `IFCTRIMMEDCURVE(#${ln},(${t1}),(${t2}),.T.,.CARTESIAN.)`); }
         else e(++n, `IFCTRIMMEDCURVE(#${ln},(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(${f(len)})),.T.,.PARAMETER.)`);
         cur = n;
+      } else if (kind === 'ipcLine' || kind === 'ipcNoSeg' || kind === 'ipcArc') {   // an IfcIndexedPolyCurve over an IfcCartesianPointList2D (the form a .rvt-opened model's axes arrive in)
+        e(++n, `IFCCARTESIANPOINTLIST2D((${pts.map(q => '(' + f(q[0]) + ',' + f(q[1]) + ')').join(',')}))`); const pl = n;
+        const seg = kind === 'ipcNoSeg' ? '$' : kind === 'ipcArc' ? '(IFCARCINDEX((1,2,3)))' : '(' + pts.slice(1).map((_, i) => `IFCLINEINDEX((${i + 1},${i + 2}))`).join(',') + ')';
+        e(++n, `IFCINDEXEDPOLYCURVE(#${pl},${seg},.F.)`); cur = n;
       } else { const ids = pts.map(pt); e(++n, `IFCPOLYLINE((${ids.join(',')}))`); cur = n; }
       e(++n, `IFCGRIDAXIS('${tag}',#${cur},.T.)`); axes.push(n); return n;
     };
-    const ua = U.map(([t, p, k]) => axis(t, p, k)), va = V.map(([t, p, k]) => axis(t, p, k));
+    const ua = UU.map(([t, p, k]) => axis(t, p, k)), va = VV.map(([t, p, k]) => axis(t, p, k));
     e(50, `IFCGRID('${guid(50)}',$,'Grid 1',$,$,#51,$,(${ua.map(i => '#' + i).join(',')}),(${va.map(i => '#' + i).join(',')}),$)`);
     e(51, 'IFCLOCALPLACEMENT(#35,#52)'); e(52, 'IFCAXIS2PLACEMENT3D(#53,#11,#54)');
     e(53, `IFCCARTESIANPOINT((${GRID_LOC.map(f).join(',')}))`); e(54, `IFCDIRECTION((${C.toFixed(15)},${S.toFixed(15)},0.))`);
@@ -89,7 +101,7 @@ const rowsOf = (db, sql) => { try { const r = db.exec(sql); return r.length ? r[
 const tablesOf = db => (rowsOf(db, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name") || []).map(r => r[0]);
 async function openRoute(SQL, api, dir, bytes, withReader) {   // dir: a code tree holding modeller/dxf2bim/ifc_extract_core.js + modeller/ifc_open_db.js
   const Core = require(path.join(dir, 'modeller', 'dxf2bim', 'ifc_extract_core.js')), IOD = require(path.join(dir, 'modeller', 'ifc_open_db.js')), logs = [];
-  const r = await IOD.open({ WebIFC, ifcApi: api, SQL, Core, GridRead: withReader ? GridRead : undefined, bytes, name: 'grid_fixture', log: s => logs.push(String(s)) });
+  const r = await IOD.open({ WebIFC, ifcApi: api, SQL, Core, GridRead: withReader ? (withReader === true ? GridRead : withReader) : undefined, bytes, name: 'grid_fixture', log: s => logs.push(String(s)) });
   return { db: r.db, logs };
 }
 function importRoute(SQL, dir, bytes, withReader) {   // dir: a code tree holding viewer/import_worker.js + viewer/import_db_builder.js + viewer/ifc_declared_storeys.js
@@ -97,7 +109,7 @@ function importRoute(SQL, dir, bytes, withReader) {   // dir: a code tree holdin
   const base = () => ({ URL, Blob, TextDecoder, TextEncoder, setTimeout, Math, JSON, Date, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array, Uint16Array, Int8Array, Int16Array, ArrayBuffer, Map, Set, Object, Array, String, Number, parseInt, parseFloat, isNaN, isFinite, Promise, performance });
   const cons = { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push('WARN ' + a.join(' ')), error: (...a) => logs.push('ERR ' + a.join(' ')) };
   return new Promise(res => {
-    const self = { IfcDeclaredStoreys: S2 }; if (fs.existsSync(path.join(dir, 'common', 'georef_frame.js'))) self.GeorefFrame = require(path.join(dir, 'common', 'georef_frame.js')); /* §ONE-FRAME: the worker's rebase module (absent in a base tree that predates it) */ if (withReader) self.IfcGridRead = GridRead;
+    const self = { IfcDeclaredStoreys: S2 }; if (fs.existsSync(path.join(dir, 'common', 'georef_frame.js'))) self.GeorefFrame = require(path.join(dir, 'common', 'georef_frame.js')); /* §ONE-FRAME: the worker's rebase module (absent in a base tree that predates it) */ if (withReader) self.IfcGridRead = (withReader === true ? GridRead : withReader);
     const c = Object.assign(base(), { self, WebIFC, console: cons, importScripts() {} });
     self.postMessage = m => {
       if (m.type === 'done') { const c2 = Object.assign(base(), { console: cons }); vm.createContext(c2); vm.runInContext(fs.readFileSync(path.join(V, 'import_db_builder.js'), 'utf8'), c2); const o = c2.buildImportDBs(SQL, m); res({ db: new SQL.Database(new Uint8Array(o.metaDb || o.extractedDb)), logs }); }
@@ -170,6 +182,33 @@ function baseTree(ref) {
     const cols = rowsOf(r.db, 'SELECT count(*) FROM elements_meta')[0][0];
     if (!cols) { inc(`G3 ${route}`, 'the no-grid file kept no elements: nothing judged'); continue; }
     chk(`G3 ${route} no grid: no ifc_grid_axis table, and the log says grids=0`, !tablesOf(r.db).includes('ifc_grid_axis') && r.logs.some(l => l.includes('§IFC-GRID grids=0 axes=0 tagged=0 skippedCurves=0 route=' + route)), `tables has ifc_grid_axis=${tablesOf(r.db).includes('ifc_grid_axis')} | ${gridLine(r.logs)}`);
+  }
+  // G6: the indexed-poly-curve grid (M2D-GRID-1), both routes; then the RED control on the reader as it stood before the fix
+  { const so = [100, 200, 3], bytes6 = enc(ifc(so, true, U6, V6)), want6 = ['1', '2', 'A', 'B', 'C'];
+    const judge6 = async (route, reader) => route === 'open' ? await openRoute(SQL, api, ROOT, bytes6, reader) : await importRoute(SQL, ROOT, bytes6, reader);
+    for (const route of ['open', 'import']) {
+      const r = await judge6(route, true);
+      if (!r.db) { inc(`G6 ${route}`, 'route produced no DB: ' + (r.error || 'unknown')); continue; }
+      const ax = axesOf(r.db), tags = ax.map(a => a[3]).sort();
+      chk(`G6 ${route} indexed axes kept (A B C 1 as IfcIndexedPolyCurve, 2 as polyline), the arc axis D skipped and counted`, JSON.stringify(tags) === JSON.stringify(want6) && r.logs.some(l => l.includes('§IFC-GRID grids=1 axes=5 tagged=5 skippedCurves=1 route=' + route)), `rows=${ax.length} tags=${tags.join('')} | ${gridLine(r.logs)}`);
+      const baseOff = (() => { const m = r.logs.find(l => l.includes('§GEOREF_REBASE')); const mm = m && /offset=\(([^)]*)\)/.exec(m); return mm ? mm[1].split(',').map(Number) : [0, 0, 0]; })();
+      let worst = 0; const bad = [];
+      ax.forEach(a => { const src = (a[8] === 'U' ? U6 : V6).find(x => x[0] === a[3])[1], w = [src[0], src[src.length - 1]].map(q => { const g = world(so, q); return [g[0] - baseOff[0], g[1] - baseOff[1]]; });
+        const d = Math.max(Math.hypot(a[4] - w[0][0], a[5] - w[0][1]), Math.hypot(a[6] - w[1][0], a[7] - w[1][1])); worst = Math.max(worst, d); if (d > 0.001) bad.push(a[3]); });
+      if (!ax.length) inc(`G6 ${route} ends`, 'no rows: nothing to judge'); else chk(`G6 ${route} every kept axis has its stated first and last point (< 1 mm)`, worst < 0.001 && !bad.length, `judged=${ax.length} worst end error=${(worst * 1000).toFixed(4)}mm bad=[${bad}]`);
+      const cc = colCentre(r.db), B = ax.find(a => a[3] === 'B'), T2 = ax.find(a => a[3] === '2');
+      if (!cc || !B || !T2) inc(`G6 ${route} column`, `nothing to judge (column=${!!cc} B=${!!B} 2=${!!T2})`);
+      else { const dB = dist([B[4], B[5]], [B[6], B[7]], cc), d2 = dist([T2[4], T2[5]], [T2[6], T2[7]], cc); chk(`G6 ${route} column centre on the indexed axis B and on 2 (< 1 mm)`, dB < 0.001 && d2 < 0.001, `distB=${(dB * 1000).toFixed(4)}mm dist2=${(d2 * 1000).toFixed(4)}mm`); }
+    }
+    const G6B = process.env.G6_BASE || 'b4ec4c94d'; let old = null;
+    try { const src = cp.execFileSync('git', ['-C', ROOT, 'show', G6B + ':common/ifc_grid_read.js'], { maxBuffer: 1 << 24 }).toString(); const m = { exports: {} }; new Function('module', 'exports', src)(m, m.exports); old = m.exports && m.exports.read ? m.exports : null; } catch (e) { old = null; }
+    if (!old) inc('G6-RED', `the reader at ${G6B} could not be read: the control was not run`);
+    else for (const route of ['open', 'import']) {
+      const r = await judge6(route, old);
+      if (!r.db) { inc(`G6-RED ${route}`, 'route produced no DB'); continue; }
+      const tags = axesOf(r.db).map(a => a[3]).sort();
+      chk(`G6-RED ${route} control: the reader before the fix (${G6B}) keeps only the polyline axis 2 (so G6 can see the defect)`, JSON.stringify(tags) === JSON.stringify(['2']), `rows=${tags.length} tags=${tags.join('')} | ${gridLine(r.logs)}`);
+    }
   }
   // G5: the same files on the base code
   if (!bt.dir) inc('G5', `base ${BASE} could not be read (${bt.err})`);
