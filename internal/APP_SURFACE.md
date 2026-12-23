@@ -2033,7 +2033,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.sceneScopeBuilding` | `viewer/streaming.js:323` *(as `A.`)* | 1 | 5 |
 | `APP.scheduleKindChoice` | `viewer/export_menu.js:14` *(as `A.`)* | 1 | 1 |
 | `APP.screenshot` | `viewer/tools.js:632` *(as `A.`)* | 2 | 6 |
-| `APP.sectionAxis` | `viewer/section_cut.js:867` | 4 | 20 |
+| `APP.sectionAxis` | `viewer/section_cut.js:871` | 4 | 20 |
 | `APP.sectionMax` | `viewer/tools.js:485` *(as `A.`)* | 2 | 5 |
 | `APP.sectionMin` | `viewer/tools.js:484` *(as `A.`)* | 2 | 5 |
 | `APP.sectionModes` | `viewer/tools.js:489` *(as `A.`)* | 1 | 16 |
