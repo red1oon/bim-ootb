@@ -318,7 +318,6 @@ var GridContours = (function() {
       group.add(arcLine);
     }
 
-    APP.markDirty();
     log('§CONTOUR_RENDER door_arcs=' + arcs.length);
   }
 
@@ -386,7 +385,6 @@ var GridContours = (function() {
       group.add(line);
     }
 
-    APP.markDirty();
     log('§FURNITURE_RENDER count=' + furnitureData.length);
   }
 
