@@ -3,6 +3,9 @@
 # ⚠ DO NOT REMOVE — W-RVT-DOOR-HOLES. SPEC: bim-ootb prompts/RVT_DOOR_HOLES.md. Read the § log after EVERY run; exit 0 is not evidence.
 # ISSUE IT EXPOSES: the .rvt reader cut a wall as wide as a door's box (the leaf drawn open) instead of the outline the door's symbol cuts. With patch
 #   0004 alone, do the door holes get nearer to AUTODESK'S OWN (a number, never a look), and does nothing else in any file change or get worse?
+#   THE TWO BUILDS MUST DIFFER BY PATCH 0004 AND NOTHING ELSE (§RVT-BEAM-SHAPE, 2026-12-23): DH_OLD = the pin + every OTHER patch of ours, 0004 taken
+#   out. With the plain pin as DH_OLD, DHa and DHe read FAIL on a file another patch changes (3,461 beams of patch 0006 on a structure file): rightly,
+#   for that control.
 #   DH0 RED: a file against itself 0 changed, one coordinate altered >= 1; a body against itself 0 mm, shifted 10 mm reads 10 +- 0.5 mm
 #   DH1 every file read by both readers, the same elements in both
 #   DHa only holes filled by a door change, each in a wall; anything else = FAIL
