@@ -12,7 +12,7 @@
 // finalize_all_8.js's own pattern) and in-browser (the Modeller's existing WASM sql.js) — no
 // separate DB-access implementation per mode, matching disc_walker.js's own convention.
 //
-// ROOM_INJECTION_HYBRID.md Task 2/§DOOR-RESCUE/§DOOR-PARTITION (the algorithm's derivation) ·
+// prompts/Modeller/DISC_Walker/ROOM_INJECTION_HYBRID.md Task 2/§DOOR-RESCUE/§DOOR-PARTITION (the algorithm's derivation) ·
 // ROOM_WALKER_JS_PORT.md Task 2 (this port) · scripts/compile_rooms.py (the Python source of truth).
 (function () {
   'use strict';

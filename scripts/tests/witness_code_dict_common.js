@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // WITNESS W-CODE-DICT-COMMON — common/, the shared files, is the Code Dictionary's fourth app (scripts/gen_code_dict.js, JASAD R1).
-// Spec: bim-compiler prompts/JASAD_ROADMAP.md R1 (claims C1-C5; C6, C7 = R1 "Decided" 5 and 3). Issue: bim-ootb #4308.
+// Spec: bim-compiler prompts/JASAD_ROADMAP.md R1 (claims C1-C5; C6, C7 = R1 "Decided" 5 and 3; C8, C9 = R1b). Issues: bim-ootb #4308, #4318.
 // Read the log after every run: exit code is not evidence. Verdict line: §CODE_DICT_COMMON … verdict=PASS|FAIL|INCONCLUSIVE.
 //
 // ISSUE THIS PROVES OR DISPROVES: "common/ belongs to no app, so its SQL is in no dictionary row, on no writers-contract line and in no
@@ -10,7 +10,7 @@
 // Independent sides: C1 a hand list written from the text of five files (not from the generator's output) · C2 a plain read of the three
 //   <app>/modules.json · C3 / C4 / C6 planted scratch trees.
 // RED CONTROLS: a hand row moved by one line must miss · the scratch Viewer whose manifest does not list the shared file must NOT know its
-//   table · the scratch tree without the planted writer has no undeclared one · the contract kit's row sabotage.
+//   table · the room routine's file with no owner in the manifest gives no row · the scratch tree without the planted writer has no undeclared one · the contract kit's row sabotage.
 //   On the generator before R1 (--gen <that tree>/scripts/gen_code_dict.js) C1 and C3 fail.
 // No browser, no building DB needed for the verdict.
 'use strict';
@@ -115,7 +115,22 @@ const manifest = list => JSON.stringify({ modules: Object.fromEntries(list.map(f
   const n = [await counted('viewer'), await counted('modeller'), await counted('erp')], c6 = n.join() === '1,1,0';
   say(`  ${c6 ? 'PASS' : 'FAIL'} C6 a shared hand-written save counted when listed by viewer / modeller / erp: ${n.join(' / ')} (want 1 / 1 / 0)`);
 
-  const reds = [red1, red3, red4, w.lines.some(l => /PASS redControl-detected/.test(l))], plantedOk = [c3, c4, c6];
-  const verdict = w.fail === 0 && c2 && c3 && c4 && c5 && c6 && c7 && contract === 'PASS' && reds.every(Boolean) ? 'PASS' : 'FAIL';
-  done(`§CODE_DICT_COMMON files=${common.stats.files} with_sql=${withSql} access_rows=${rows.length} writes=${writes.length} tables=${new Set(writes.map(a => a.table)).size} same_as_hand=${sameAsHand}/${c1rows.length} loaded_by_same=${lbSame}/${mods.length} app_schema_knows=${c3 && c7 ? 'Y' : 'N'} contract=${contract} advise_answers=${c5 ? 'Y' : 'N'} planted=${plantedOk.filter(Boolean).length}/${plantedOk.length} red=${reds.filter(Boolean).length}/${reds.length} verdict=${verdict}`);
+  // C8 (JASAD R1b, bim-ootb #4318) a file under lib/ is read when its app's modules.json names its owner, and only then. The room routine, viewer/lib/room_walker.js, is
+  //    judged in a scratch copy of the tree's own file with the owner named, and (red) with none
+  const RW = 'viewer/lib/room_walker.js', own = {}; for (const a of ['viewer', 'modeller', 'erp']) for (const [f, m] of Object.entries(JSON.parse(read(a + '/modules.json')).modules)) if (f.startsWith(a + '/lib/') && m.owner && m.owner.length) own[f] = 1;
+  const libRead = T.CF_Module.filter(m => /(?:^|\/)lib\//.test(m.File)).map(m => m.File).sort(), libFns = libRead.filter(f => res.functions.some(x => x.file === f)), vendored = libRead.filter(f => /three|sql-wasm|web-ifc|planegcs|\.min\./.test(f));
+  const roomOf = async owner => { const t = scratch({ [RW]: read(RW), 'viewer/lib/three.module.js': 'function three() { console.log("§ZZ_THREE"); }\n', 'viewer/modules.json': JSON.stringify({ modules: { [RW]: { owner }, 'viewer/lib/three.module.js': { owner: '' } } }) }), b = await gen.build({ root: t, app: 'viewer' });
+    return { files: b.modules.map(m => m.file), fns: b.functions.length, tags: new Set(b.tagSites.map(x => x.tag)), writes: b.access.filter(a => a.mode === 'W'), pairs: gen.judgeWriters(b, new Map(), 'viewer').pairs, diff: b.stats.diff }; };
+  const room = await roomOf('prompts/ZZ_OWNER.md'), noOwner = await roomOf('');
+  const c8 = libRead.length > 0 && libRead.join() === Object.keys(own).sort().join() && libFns.length === libRead.length && !vendored.length && room.files.join() === RW && room.fns > 20 && room.tags.has('§STOREY_DATUM_FLOOR') && room.pairs.length > 0 && room.diff === 0;
+  const red8 = noOwner.files.length === 0 && noOwner.fns === 0 && noOwner.tags.size === 0;
+  say(`  ${c8 ? 'PASS' : 'FAIL'} C8 lib/ files read = those a manifest names an owner for: ${libRead.join(', ') || 'none'} (each with functions: ${libFns.length}/${libRead.length}; bundled ones: ${vendored.length})`);
+  say(`     ${RW} with its owner named: functions=${room.fns} tags=${room.tags.size} (§STOREY_DATUM_FLOOR ${room.tags.has('§STOREY_DATUM_FLOOR') ? 'among them' : 'MISSING'}) writes=${room.writes.length} judged pairs=${room.pairs.map(p => p.table).join(', ')} · in this tree its owner is ${own[RW] ? 'named: read' : 'NOT named: not read'}`);
+  say(`  ${red8 ? 'PASS' : 'FAIL'} red: the same copy with no owner named gives ${noOwner.files.length} modules, ${noOwner.fns} functions, ${noOwner.tags.size} tags`);
+  const advLib = await AD.advise({ root: ROOT, file: 'viewer/lib/level_deriver.js', text: read('viewer/lib/level_deriver.js'), Q, refs: [] }), c9 = !!advLib.facts && !/is not a file/.test(advLib.why);
+  say(`  ${c9 ? 'PASS' : 'FAIL'} C9 advise viewer/lib/level_deriver.js answers (${advLib.why || (advLib.facts ? advLib.facts.access.length : 0) + ' rows read'})`);
+
+  const reds = [red1, red3, red4, red8, w.lines.some(l => /PASS redControl-detected/.test(l))], plantedOk = [c3, c4, c6];
+  const verdict = w.fail === 0 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && contract === 'PASS' && reds.every(Boolean) ? 'PASS' : 'FAIL';
+  done(`§CODE_DICT_COMMON files=${common.stats.files} with_sql=${withSql} access_rows=${rows.length} writes=${writes.length} tables=${new Set(writes.map(a => a.table)).size} same_as_hand=${sameAsHand}/${c1rows.length} loaded_by_same=${lbSame}/${mods.length} app_schema_knows=${c3 && c7 ? 'Y' : 'N'} own_lib_files=${libRead.length} lib_as_manifest=${c8 ? 'Y' : 'N'} contract=${contract} advise_answers=${c5 ? 'Y' : 'N'} planted=${plantedOk.filter(Boolean).length}/${plantedOk.length} red=${reds.filter(Boolean).length}/${reds.length} verdict=${verdict}`);
 })().catch(e => { say('  ' + e.stack); done('§CODE_DICT_COMMON verdict=FAIL (the witness threw)'); });

@@ -152,10 +152,11 @@ async function fileFacts(o) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cfadvise-'));
   try {
     fs.mkdirSync(path.join(tmp, path.dirname(file)), { recursive: true }); fs.writeFileSync(path.join(tmp, file), o.text);
+    if (/(?:^|\/)lib\//.test(file)) for (const a of ['viewer', 'modeller', 'erp']) { const m = path.join(o.root, a, 'modules.json'); if (fs.existsSync(m)) { fs.mkdirSync(path.join(tmp, a), { recursive: true }); fs.copyFileSync(m, path.join(tmp, a, 'modules.json')); } }   // JASAD R1b: the manifest says whether a lib/ file is ours
     const known = path.join(tmp, '.known_fields.txt');
     fs.writeFileSync(known, new o.Q('CF_FieldAccess', "Certainty IN ('EXACT','TEXT') AND File<>?").setParameters(file).setSelectColumns('FieldName').list().map(r => r.FieldName).filter((x, i, a) => a.indexOf(x) === i).join('\n'));
     const res = await G().build({ root: tmp, app, refs: o.refs || G().defaultRefs(o.root, app), ddl: otherDdl(o.Q, file, app), surfaceEnv: { APPSURF_KNOWN: known } });
-    if (!res.modules.length) return { ok: false, why: file + ' is not a file the dictionary reads (tests/, lib/, vendor/, sqljs/, locales/ and *.min.js are left out)' };
+    if (!res.modules.length) return { ok: false, why: file + ' is not a file the dictionary reads (tests/, vendor/, sqljs/, locales/, *.min.js and a lib/ file whose modules.json entry names no owner are left out)' };
     const surf = G().appSurface(tmp), untied = [];
     for (const [n, arr] of Object.entries(surf.untied || {})) for (const x of arr) if (x[0] === file) untied.push({ field: n, line: x[1], as: x[2], pos: x[3] });
     return { ok: true, access: res.access, fieldW: res.fieldAccess.filter(a => a.mode === 'W'), fieldAccess: res.fieldAccess, untied, parseErrors: res.parseErrors };
