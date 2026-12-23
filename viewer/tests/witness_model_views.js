@@ -12,6 +12,9 @@
 //      and the page says its datum is that table, the plan cuts at that value + 1.2 m (SPEC M2D-STOREY-FLOOR: the floor is the file's stated level, not the lowest element)
 //   V9 every plan cuts THROUGH its storey: at least 10 % of the storey's elements begin (centre - half height, SQL here) below the cut. The 10 % is this witness's tolerance, stated with its measurement:
 //      on five models a wrong floor leaves 0.0 to 5.3 % below the cut, a right one 20 % or more. (V4 alone was scope-blind: it judged the cut against the same storey list that was wrong, Hospital 2026-12-23.)
+//   V10 (SPEC M2D-FLOOR-FROM-ROOMS S3) when no storey has a stated or compiled floor the panel asks the Find panel's room routine (its line §M2D_FLOORS), and every plan of a storey the routine wrote a floor row for
+//      cuts at that row + 1.2 m (the marked spatial_structure row read HERE from the page's exported DB). V9 stays the judge of whether that floor is right. INCONCLUSIVE when the panel did not ask or nothing was compiled.
+//   V11 (S4) after a RELOAD of the page (same browser storage) the plans cut where they did on the first visit; the log says whether the routine's rows were still there or its stale test had to run it again
 //   V5 written into the DB, the DB exported, reopened HERE, read back: the same rows; and the table the PAGE created has the columns, types and key of the module's own DDL (the Viewer restates the CREATE)
 //   V6 writing the rows leaves elements_meta and element_transforms unchanged (the overlay never touches the model's own tables)
 //   V7 the panel's buttons == the listed rows of the table (set equality; its own line §M2D_PANEL says the same counts), grouped Plans (lowest cut first, the view from above last) and Elevations; with VIEWS_JSON, after the file's rows are written and the panel reopened: still the same buttons, held == the file's rows
@@ -23,11 +26,14 @@
 //   Reported, not judged: how many section origins fall inside the model's extent (the frame between the file and the DB is NOT proven by this witness).
 // Break (MUST exit 1): MV_BREAK=flipup (the page's own computeRows gives one plan row its up reversed: V2 and V3 must fail) · MV_BREAK=lowfloor (the page's storey list gives its most populated storey a floor 10 m low: V9 must fail).
 // INCONCLUSIVE (exit 2): no DB. Run: NODE_PATH=<bim-ootb>/node_modules MV_DB=<db> [VIEWS_JSON=<file>] node viewer/tests/witness_model_views.js
+// The building as a live user gets it (its REAL name, its load-time patch, its split files): MV_SERVE=<dir holding <name>.db files and patches/<name>.db.sql> MV_URL=/buildings/<name the page opens> MV_DB=<the file the page's tables come from>.
+//   The patch of MV_DB (MV_SERVE/patches/<basename>.sql) is applied to the copy read HERE too. Without MV_SERVE the DB is served as /buildings/__w.db and gets NO patch: that page is not the live page of a patched building.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { chromium } = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright');
 const initSqlJs = require('sql.js');
 const ROOT = path.join(__dirname, '..', '..'), DBF = process.env.MV_DB || path.join(os.homedir(), 'bim-ootb', 'buildings', 'Duplex_extracted.db'), VJ = process.env.VIEWS_JSON || '', BREAK = process.env.MV_BREAK || '';
+const SERVE = process.env.MV_SERVE || '', URLDB = process.env.MV_URL || '/buildings/__w.db';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.db': 'application/octet-stream' };
 let fails = 0, judged = 0; const ck = (id, ok, d) => { judged++; if (!ok) fails++; console.log('§W_MV ' + (ok ? 'PASS' : 'FAIL') + ' ' + id + ' | ' + d); };
 const inc = (id, d) => console.log('§W_MV INCONCLUSIVE ' + id + ' | ' + d);
@@ -37,18 +43,31 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
 (async () => {
   if (!fs.existsSync(DBF) || fs.statSync(DBF).size < 4096) { console.log('§W_MV_VERDICT INCONCLUSIVE no db ' + DBF); process.exit(2); }
   const SQL = await initSqlJs(), bytes0 = fs.readFileSync(DBF), db0 = new SQL.Database(bytes0);
+  const patch0 = SERVE ? path.join(SERVE, 'patches', path.basename(DBF) + '.sql') : '';
+  if (patch0 && fs.existsSync(patch0)) { db0.exec(fs.readFileSync(patch0, 'utf8')); console.log('§W_MV served as live: url=' + URLDB + ' dir=' + SERVE + ' | the copy read here has its patch applied (' + path.basename(patch0) + ')'); }
+  else console.log('§W_MV ' + (SERVE ? 'served from ' + SERVE + ' url=' + URLDB + ' (no patch for ' + path.basename(DBF) + ')' : 'served as /buildings/__w.db with NO load-time patch: not the live page of a building that ships one'));
   const expStoreys = db0.exec('SELECT m.storey, COUNT(*) FROM elements_meta m JOIN element_transforms et ON m.guid = et.guid WHERE m.storey IS NOT NULL GROUP BY m.storey HAVING COUNT(*) >= 5');
   const nStoreys = expStoreys.length ? expStoreys[0].values.length : 0;
   const tableHash = d => ['elements_meta', 'element_transforms'].map(t => crypto.createHash('sha256').update(JSON.stringify(d.exec('SELECT * FROM ' + t + ' ORDER BY guid'))).digest('hex').slice(0, 12)).join('/');
-  const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = u === '/buildings/__w.db' ? DBF : path.join(ROOT, path.normalize(u));
+  const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const live = SERVE && u.indexOf('/buildings/') === 0 ? path.join(SERVE, path.normalize(u.slice('/buildings/'.length))) : '';
+    const f = u === '/buildings/__w.db' ? DBF : (live && fs.existsSync(live)) ? live : path.join(ROOT, path.normalize(u));
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const br = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await (await br.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 } })).newPage(); const LOG = [], errs = [];
-  pg.on('console', m => { const t = m.text(); if (/§MODEL_VIEWS|§VIEW_LOCK|§VIEW_CLIP apply|§M2D_PANEL|§CARD_RESTORE|§GRID_VIEW contours|§SC_STOREYS count/.test(t)) LOG.push(t); }); pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
-  await pg.goto('http://127.0.0.1:' + srv.address().port + '/viewer/viewer.html?db=/buildings/__w.db');
-  await pg.waitForFunction(() => window.APP && APP.db && APP.streaming === false, null, { timeout: 240000 }).catch(() => {}); await pg.waitForTimeout(3000);
-  await pg.waitForFunction(() => !!window.ModelViews && !!window.GridViews, null, { timeout: 60000 }).catch(() => {});
+  const T0 = Date.now(), FLOORS_WAIT_S = +(process.env.MV_FLOORS_WAIT_S || 3600);
+  pg.on('console', m => { const t = m.text(); if (/§MODEL_VIEWS|§VIEW_LOCK|§VIEW_CLIP apply|§M2D_PANEL|§M2D_FLOORS|§NEEDLE_|§PATCH_APPLY|§STOREY_ROW_EMIT|§CARD_RESTORE|§GRID_VIEW contours|§SC_STOREYS count/.test(t)) LOG.push(t);
+    if (/§M2D_FLOORS|§NEEDLE_|§PATCH_(APPLY|NONE)|§STOREY_ROW_EMIT|§DB_SPLIT_DETECT/.test(t)) console.log('  t+' + ((Date.now() - T0) / 1000).toFixed(0) + 's ' + t.slice(0, 280)); });   // the room routine's own lines, as they come, with the time pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
+  const ready = async () => { await pg.waitForFunction(() => window.APP && APP.db && APP.streaming === false, null, { timeout: 240000 }).catch(() => {}); await pg.waitForTimeout(3000);
+    await pg.waitForFunction(() => !!window.ModelViews && !!window.GridViews, null, { timeout: 60000 }).catch(() => {}); };
+  // open the 2D panel and wait until its ask of the room routine has ended (§M2D_FLOORS: "ask=no:..." at once, or "ask=yes ..." when the routine has answered and the plans are relisted)
+  const openPanel = async () => { const n0 = LOG.length; await pg.evaluate(() => window.open2DPlans()); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {});
+    // the routine answers when the page gets to it: seconds on a small model, many minutes on a large one under software rendering. Reading the plans before the answer judges the wrong list.
+    const tA = Date.now(); while (!LOG.slice(n0).some(l => /§M2D_FLOORS ask=/.test(l)) && (Date.now() - tA) / 1000 < FLOORS_WAIT_S) await pg.waitForTimeout(500);
+    if (!LOG.slice(n0).some(l => /§M2D_FLOORS ask=/.test(l))) console.log('§W_MV the panel\'s ask of the room routine did not end in ' + FLOORS_WAIT_S + ' s: what follows judges the list as it stood');
+    await pg.waitForTimeout(500); return { lines: LOG.slice(n0), floors: LOG.slice(n0).filter(l => /§M2D_FLOORS ask=/.test(l)).pop() || '' }; };
+  await pg.goto('http://127.0.0.1:' + srv.address().port + '/viewer/viewer.html?db=' + URLDB);
+  await ready();
   const loaded = await pg.evaluate(() => ({ mv: !!window.ModelViews, src: Array.from(document.scripts).map(x => x.src).filter(x => /model_views\.js/.test(x)).length }));
   ck('V0 the page loads common/model_views.js itself', loaded.mv && loaded.src === 1, 'window.ModelViews=' + loaded.mv + ' script tags=' + loaded.src);
   if (!loaded.mv) { console.log('§W_MV_VERDICT FAIL the page has no ModelViews: nothing else can be judged judged=' + judged + ' fail=' + fails); await br.close(); srv.close(); process.exit(1); }
@@ -59,7 +78,8 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
     if (brk === 'flipup') { const real = window.ModelViews.computeRows; window.ModelViews.computeRows = function (env, st) { const rows = real(env, st), p = rows.find(r => r.kind === 'plan'); p.ux = -p.ux; p.uy = -p.uy; p.uz = -p.uz; return rows; }; }
   }, BREAK);
   // the page itself computes and writes the rows when the 2D panel opens
-  await pg.evaluate(() => window.open2DPlans()); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {});
+  const first = await openPanel();
+  first.lines.filter(l => /§SC_STOREYS/.test(l)).forEach(l => console.log('  ' + l.slice(0, 300)));
   const got = await pg.evaluate(() => {
     const v = APP.db.exec('SELECT MIN(center_x), MAX(center_x), MIN(center_y), MAX(center_y), MIN(center_z), MAX(center_z) FROM element_transforms')[0].values[0];
     return { env: { xMin: v[0], xMax: v[1], yMin: v[2], yMax: v[3], zMin: v[4], zMax: v[5] }, storeys: SectionCut.detectStoreys(APP.db).map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })),
@@ -165,6 +185,22 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   ck('V5 exported and reopened: the same rows, in a table of the module\'s own shape', back.length === rows.length + rvtN && JSON.stringify(back) === inPage && back.length > 0 && shape(db1) === shape(dbM), 'reopened=' + back.length + ' expected=' + (rows.length + rvtN) + ' columns=' + JSON.parse(shape(db1)).length + ' shape == the module\'s DDL: ' + (shape(db1) === shape(dbM)));
   const own = await pg.evaluate(() => ({ same: window.__mvOwn() === window.__mvBefore, chars: window.__mvBefore.length }));
   ck('V6 the model\'s own tables are unchanged by the writes (elements_meta + element_transforms, read in the page before the first write and after the last)', own.same && own.chars > 100, 'chars compared=' + own.chars + ' same=' + own.same);
+  // V10: the plans of the storeys the room routine wrote a floor for
+  const asked = /§M2D_FLOORS ask=yes/.test(first.floors), compiledN = +(/ compiled=(\d+) of/.exec(first.floors) || [])[1] || 0;
+  let markedRows = []; try { const r = db1.exec("SELECT name, center_z FROM spatial_structure WHERE type='IfcBuildingStorey' AND predefined_type='WALL_BASE_MEAN' AND center_z IS NOT NULL"); markedRows = r.length ? r[0].values : []; } catch (e) { markedRows = []; }
+  if (!asked) inc('V10', 'the panel did not ask the room routine: ' + (first.floors.replace(/^.*§M2D_FLOORS /, '') || 'no §M2D_FLOORS line'));
+  else if (!compiledN || !markedRows.length) inc('V10', 'the panel asked and the routine wrote no storey row that says it is a floor (' + first.floors.replace(/^.*§M2D_FLOORS /, '') + '): the plans stay on the lowest element, V9 judges them');
+  else { const at = {}; markedRows.forEach(r => { at[r[0]] = r[1]; }); const mine = plans.filter(p => p.storey in at), bad10 = mine.filter(p => Math.abs(p.cut_z - (at[p.storey] + 1.2)) > 1e-9), srcBad = got.storeysFull.filter(x => (x.name in at) !== (x.src === 'compiled'));
+    ck('V10 every plan of a storey the room routine gave a floor cuts at that marked row + 1.2 m (rows read here from the page\'s exported DB)', mine.length > 0 && bad10.length === 0 && srcBad.length === 0 && compiledN === markedRows.length,
+      (mine.length - bad10.length) + ' of ' + mine.length + ' plans (marked rows=' + markedRows.length + ', the page said compiled=' + compiledN + ') bad=[' + bad10.map(p => p.view_id + ' cut=' + p.cut_z.toFixed(3) + ' row=' + at[p.storey].toFixed(3)).join(', ') + '] source mismatch=[' + srcBad.map(x => x.name + ':' + x.src).join(',') + ']'); }
+  // V11: the same page reloaded (the saved copy, and the load-time patch over it when the building ships one)
+  if (!asked || !compiledN || BREAK) inc('V11', BREAK ? 'not run under a break' : 'nothing was compiled on the first visit: a reload has nothing to keep');
+  else { const nR = LOG.length; await pg.reload(); await ready(); const second = await openPanel(), rl = LOG.slice(nR);
+    const plans2 = (await pg.evaluate(() => window.ModelViews.readRows(APP.db))).filter(r => r.view_id.indexOf('c:plan:') === 0), firstSc = rl.find(l => /§SC_STOREYS count/.test(l)) || '', stale = rl.find(l => /§NEEDLE_COUNT_STALE/.test(l)) || '', inj = rl.find(l => /§NEEDLE_INJECT/.test(l)) || '';
+    const diff = plans.filter(p => { const o = plans2.find(x => x.view_id === p.view_id); return !o || Math.abs(o.cut_z - p.cut_z) > 1e-9; });
+    console.log('  reload: first storey list: ' + firstSc.replace(/^.*§SC_STOREYS /, '').slice(0, 160) + ' | ' + (second.floors.replace(/^.*§M2D_FLOORS /, '') || 'no §M2D_FLOORS line').slice(0, 200));
+    console.log('  reload: ' + (stale ? stale.replace(/^.*§NEEDLE_COUNT_STALE /, 'stale test FIRED ').slice(0, 220) + ' | ' + inj.replace(/^.*§NEEDLE_INJECT /, '').slice(0, 120) : 'stale test did not fire (NO-OP: ' + (/ compiled=0 /.test(firstSc) ? 'and the rows were gone' : 'the routine\'s rows were still in the saved copy, nothing replaced them') + ')'));
+    ck('V11 after a reload every plan cuts where it did on the first visit', plans2.length === plans.length && diff.length === 0, 'plans=' + plans2.length + ' of ' + plans.length + ' changed=[' + diff.map(p => p.view_id).join(',') + '] stale test fired=' + (stale ? 'Y' : 'N')); }
   if (tableHash(db1) !== tableHash(db0)) console.log('§W_MV REPORT (not judged) the opened page\'s tables differ from the DB file before any write of this change: file=' + tableHash(db0) + ' page=' + tableHash(db1) + ' (the Viewer\'s own load, not the view rows)');
   if (errs.length) ck('no page error', false, errs.join(';'));
   console.log('§W_MV_VERDICT ' + (!judged ? 'INCONCLUSIVE (nothing judged)' : fails ? 'FAIL' : 'PASS') + ' db=' + (VJ ? '<private>' : path.basename(DBF)) + ' judged=' + judged + ' fail=' + fails + (BREAK ? ' break=' + BREAK : ''));

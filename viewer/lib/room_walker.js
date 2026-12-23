@@ -24,7 +24,10 @@
   // constant in scripts/compile_rooms.py (py/js parity discipline). 'v2' continues the existing
   // lib/room_walker.js?v=2 loader lineage rather than restarting at an arbitrary v1.
   // Stage 2 writes it to rooms_meta after each compile; nothing reads it yet (stage 3).
-  var ROOM_WALKER_V = 'v3 (§LOCAL-FRAME + §RASTER-EPS + §CONTAINMENT-ALIAS, post-§SUSPECT-LARGE)';
+  var ROOM_WALKER_V = 'v4 (§LOCAL-FRAME + §RASTER-EPS + §CONTAINMENT-ALIAS + §STOREY-FLOOR-MARK, post-§SUSPECT-LARGE)';
+  // §STOREY-FLOOR-MARK (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-FLOOR-FROM-ROOMS S1): what the center_z of a storey row written HERE is.
+  // A compiled storey row from an older compile or from a shipped patch holds wall MID-height and carries no mark; a reader that needs a floor asks for the mark.
+  var STOREY_FLOOR_MARK = 'WALL_BASE_MEAN';
 
   var RES = 0.20;          // grid cell size (m)
   var MIN_AREA = 4.0;      // m^2 — drop slivers / wall cavities
@@ -1379,7 +1382,7 @@
     var stKeys = Object.keys(stZ).sort(), stWithRooms = 0;
     stKeys.forEach(function (st) {
       if (allrooms.some(function (r) { return r.storey === st; })) stWithRooms++;
-      stStmt.run([('STC_' + st).replace(/ /g, '_'), 'IfcBuildingStorey', st, null, 'COMPILED', null, stZ[st]]);
+      stStmt.run([('STC_' + st).replace(/ /g, '_'), 'IfcBuildingStorey', st, null, 'COMPILED', STOREY_FLOOR_MARK, stZ[st]]);
     });
     stStmt.free();
     // A pass that cannot report a no-op is not a witness (PRIMAL LAW 4): say how many rows the old
@@ -1471,6 +1474,29 @@
     return { roomsWritten: allrooms.length, rectRowsWritten: rectRows, relWritten: rel };
   }
 
+  /** The rooms the table holds now, counted as the stamp counts them (one per room, whatever its number of rectangles). */
+  function presentRoomCount(db) {
+    try {
+      var cols = db.exec('PRAGMA table_info(spatial_structure)');
+      var hasRg = cols.length > 0 && cols[0].values.some(function (c) { return c[1] === 'room_guid'; });
+      var r = db.exec('SELECT COUNT(DISTINCT ' + (hasRg ? 'room_guid' : 'guid') + ") FROM spatial_structure WHERE type='IfcSpace'");
+      return r.length ? Number(r[0].values[0][0]) : 0;
+    } catch (e) { return 0; }   // no table: no room
+  }
+  /** Does the stamp (rooms_meta) describe the rooms that are in the table NOW? A load-time patch can replace spatial_structure after the stamp was written
+   *  (SPEC M2D-FLOOR-FROM-ROOMS S4: the served Hospital patch drops the table on every load, and the stamp, a separate table, went on saying "214 rooms" over 142).
+   *  @returns {{version:?string, stamped:?number, present:number, versionStale:boolean, countStale:boolean}} */
+  function stampState(db) {
+    var out = { version: null, stamped: null, present: presentRoomCount(db), versionStale: true, countStale: false };
+    try {
+      var m = db.exec('SELECT version, room_count FROM rooms_meta WHERE id=1');
+      if (m.length && m[0].values.length) { out.version = m[0].values[0][0]; out.stamped = m[0].values[0][1] == null ? null : Number(m[0].values[0][1]); }
+    } catch (e) { /* no rooms_meta: compiled before the stamp existed, stale by version */ }
+    out.versionStale = out.version !== ROOM_WALKER_V;
+    out.countStale = out.stamped != null && out.stamped !== out.present;
+    return out;
+  }
+
   // Convenience matching compile_rooms.py's CLI main(): compute, optionally persist. `opts.write`
   // mirrors `--write`; without it this is a dry run (compute + report only, DB untouched).
   function walk(db, opts) {
@@ -1493,6 +1519,7 @@
     floodRooms: floodRooms, partitionByDoors: partitionByDoors,
     mergeRooms: mergeRooms, rejectRooms: rejectRooms, allWallsRaw: allWallsRaw, allDoorsRaw: allDoorsRaw,
     compileRooms: compileRooms, writeRooms: writeRooms, walk: walk,
+    presentRoomCount: presentRoomCount, stampState: stampState, STOREY_FLOOR_MARK: STOREY_FLOOR_MARK,
     buildCameraRoomIndex: buildCameraRoomIndex,
     // §S50 (4D_GANTT_TM_REFACTOR.md, 2026-08-21): the containment join, exported so the runtime
     // location axis (location_axis.js) assigns elements to compiled rooms IN MEMORY with the
