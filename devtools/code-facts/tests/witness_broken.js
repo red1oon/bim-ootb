@@ -33,7 +33,7 @@ const q = (...a) => a.join('\n') + '\n', TABLES = {
   'viewer/a0.js': q("function makeTwo(db) {", "  db.run('CREATE TABLE IF NOT EXISTS zzw_two (guid TEXT, level TEXT)');", "}", "function two(db) {", "  db.exec('SELECT level FROM zzw_two');", "}"),
   'viewer/q.js': q("function readAll(db) {", "  db.exec('SELECT name, cost FROM zzw_task');", "  db.exec('SELECT guid FROM zzw_task');", "  db.run('UPDATE zzw_task SET cost = ? WHERE guid = ?', [1, 'a']);", "}",
     "function saveTask(db) {", "  DictSave.insert(db, 'zzw_task', { guid: 'a', cost: 2 });", "}", "function rooms(db) {", "  db.run('INSERT INTO zzw_room VALUES (?, ?)', ['a', 1]);", "  db.exec('SELECT area FROM zzw_room');", "  db.exec('SELECT x FROM zzw_nowhere');", "}"),
-  'viewer/extra.js': q("function extra(db) {", "  db.exec('SELECT area, guid FROM zzw_room');", "}"),
+  'viewer/extra.js': q("function extra(db, dir) {", "  db.exec('SELECT area, guid FROM zzw_room');", "  db.exec('SELECT cost FROM zzw_task ORDER BY guid ' + dir);", "}"),
   '.gitignore': 'report/\n' };
 Object.assign(BASE, TABLES);
 const tree = path.join(tmp, 'tree');
@@ -88,10 +88,10 @@ const CASES = [
   { const SQL = await require(require(path.join(ROOT, 'witness_kit', 'paths.js')).nodeModule('sql.js'))(), d = new SQL.Database(); d.exec('CREATE TABLE zzw_task (guid TEXT, name TEXT, cost REAL)'); fs.writeFileSync(holds, Buffer.from(d.export())); d.close(); }
   const TCASES = [
     { name: 'nothing changed', edit: f => f, verdict: 'CLEAN', want: () => [] },
-    { name: 'a CREATE loses a column three statements name', edit: noCost, verdict: 'BROKEN', want: f => names(f, 'cost'), n: 3, ddl: 'viewer/db.js:2', ddlSays: 'lost: cost', dictSave: 1 },
+    { name: 'a CREATE loses a column four statements name (one through DictSave, one with a run-time part)', edit: noCost, fields: true, verdict: 'BROKEN', want: f => names(f, 'cost'), n: 4, ddl: 'viewer/db.js:2', ddlSays: 'lost: cost', dictSave: 1 },
     { name: 'a table is renamed', edit: swap('viewer/db.js', 'zzw_room', 'zzw_space'), verdict: 'BROKEN', want: f => names(f, 'zzw_room'), n: 3, ddl: 'viewer/db.js:3', ddlSays: 'makes zzw_space now' },
-    { name: 'one of the three is fixed in the same change', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT name FROM')(noCost(f)), verdict: 'BROKEN', want: f => names(f, 'cost'), n: 2, ddl: 'viewer/db.js:2' },
-    { name: 'a statement is edited in the same change and is still wrong', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT guid, cost FROM')(noCost(f)), verdict: 'BROKEN', want: f => names(f, 'cost'), n: 3, ddl: 'viewer/db.js:2', edited: 1 },
+    { name: 'one of the four is fixed in the same change', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT name FROM')(noCost(f)), verdict: 'BROKEN', want: f => names(f, 'cost'), n: 3, ddl: 'viewer/db.js:2' },
+    { name: 'a statement is edited in the same change and is still wrong', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT guid, cost FROM')(noCost(f)), verdict: 'BROKEN', want: f => names(f, 'cost'), n: 4, ddl: 'viewer/db.js:2', edited: 1 },
     { name: 'a CREATE gains a column: an INSERT that names none has the wrong count', edit: swap('viewer/db.js', 'area REAL)', 'area REAL, level TEXT)'), verdict: 'BROKEN', want: f => names(f, 'VALUES'), n: 1, ddl: 'viewer/db.js:3', saidRe: /3 columns but 2 values/ },
     { name: 'a CREATE moves to a new file (not yet added), a reader\'s file is deleted', edit: f => { const g = swap('viewer/db.js', "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');\n", '')(f); g['viewer/db2.js'] = q('function makeRooms(db) {', "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');", '}'); return g; }, drop: ['viewer/extra.js'], verdict: 'CLEAN', want: () => [] },
     { name: 'another file\'s own CREATE of the table is left as it was', edit: swap('viewer/db.js', 'zzw_two (guid TEXT, level TEXT)', 'zzw_two (guid TEXT)'), verdict: 'INCONCLUSIVE', want: () => [], hidden: 1 },
@@ -100,7 +100,7 @@ const CASES = [
   const tRows = [];
   for (const c of TCASES) {
     const files = c.edit(Object.assign({}, BASE)); put(files); (c.drop || []).forEach(f => fs.rmSync(path.join(tree, f)));
-    const r = await BT.brokenTables({ root: tree, base: 'HEAD', refs: c.refs || [] }), fieldSide = c.n === 3 && c.ddlSays === 'lost: cost' ? F.broken({ root: tree, base: 'HEAD' }).stats.verdict : '';
+    const r = await BT.brokenTables({ root: tree, base: 'HEAD', refs: c.refs || [] }), fieldSide = c.fields ? F.broken({ root: tree, base: 'HEAD' }).stats.verdict : '';
     put(BASE); fs.rmSync(path.join(tree, 'viewer', 'db2.js'), { force: true });
     const got = r.rows.map(x => x.File + ':' + x.Line).sort(), want = c.want(files);
     const row = { case: c.name, verdict: r.stats.verdict, want_verdict: c.verdict, reported: got.join(' '), text_search: want.join(' '), same_lines: got.join(' ') === want.join(' ') && got.length === (c.n || 0),
@@ -154,7 +154,7 @@ const CASES = [
   put(BASE); await press('codeFacts.whatBroke'); const shownAfter = shownOf('code-facts-broken');                                    // put back: the list is empty again
   put(noCost(Object.assign({}, BASE))); await press('codeFacts.whatBroke'); const shownSql = shownOf('code-facts-broken'), wantSql = names(BASE, 'cost').map(x => x + ':0');   // R5: the same button, the same list
   const cliT = cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'code-facts.js'), 'broken', '--tables', '--root', tree], { encoding: 'utf8', input: '' }), cliTOk = cliT.status === 1 && /^§BROKEN .* verdict=CLEAN$/m.test(cliT.stdout) && /^§BROKEN_TABLES .* verdict=BROKEN$/m.test(cliT.stdout) && names(BASE, 'cost').every(x => cliT.stdout.includes(x + ': error: '));
-  put(BASE); await press('codeFacts.whatBroke'); const sqlCleared = shownOf('code-facts-broken').length === 0, tablesAddon = wantSql.length === 3 && shownSql.join(' ') === wantSql.join(' ') && sqlCleared;
+  put(BASE); await press('codeFacts.whatBroke'); const sqlCleared = shownOf('code-facts-broken').length === 0, tablesAddon = wantSql.length === 4 && shownSql.join(' ') === wantSql.join(' ') && sqlCleared;
   say('  add-on tables ' + JSON.stringify({ problems: shownSql, wanted: wantSql, cleared: sqlCleared, cli_exit: cliT.status, cli_ok: cliTOk }));
   stub.vscodeStub.window.activeTextEditor = { document: { uri: stub.vscodeStub.Uri.file(path.join(tree, 'viewer', 'a.js')) } };
   await press('codeFacts.unreadHere'); const hints = shownOf('code-facts-unread');                                                   // the planted never-read field, a Hint (3)

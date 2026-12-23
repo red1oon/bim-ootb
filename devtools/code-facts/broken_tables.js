@@ -133,7 +133,9 @@ async function brokenTables(o) {
 const line = r => { const s = r.stats; return '§BROKEN_TABLES base=' + r.base.slice(0, 9) + ' statements=' + s.statements_before + '->' + s.statements_after + ' prepared_at_base=' + s.prepared_before + ' refused_now=' + s.sites + ' (app=' + s.app + ' tests=' + s.tests + '; edited=' + s.edited + ' dict_save=' + s.dict_save + ')' +
   ' already_unknown=' + s.already_unknown + ' new_unknown=' + s.new_unknown + ' ddl_changed=' + s.ddl_changed + ' not_judged=' + s.not_judged + ' parse_errors=' + s.parse_errors + ' tree=' + (r.same ? 'same_as_base' : 'read') + ' base_dict=' + (r.cached ? 'kept' : 'built') + ' seconds=' + r.seconds + ' verdict=' + s.verdict; };
 const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
-const message = r => (/^DictSave\./.test(r.Handle) ? r.Handle + ' writes ' : '') + cut(r.Statement, 160) + ' · SQLite: ' + r.Said + ' · ' + r.Ddl + (r.Kind === 'edited' ? ' · this statement was edited in the same change' : '');
+// a statement with a run-time part is asked with that part as `?` first, so SQLite may stumble there and never reach the column
+const said = r => r.Kind === 'statement' && /syntax error/.test(r.Said) ? 'refused (its run-time part hides the reason: ' + r.Said + ')' : r.Said;
+const message = r => (/^DictSave\./.test(r.Handle) ? r.Handle + ' writes ' : '') + cut(r.Statement, 160) + ' · SQLite: ' + said(r) + ' · ' + r.Ddl + (r.Kind === 'edited' ? ' · this statement was edited in the same change' : '');
 const say = r => r.File + ':' + r.Line + ': ' + (r.Where === 'app' ? 'error' : 'warning (a test)') + ': ' + message(r);
 const sayHidden = h => h.File + ':' + h.Line + ': not judged: ' + h.Table + ' lost ' + h.Lost.join(', ') + ' here, but ' + h.HeldBy + ' holds a table of that name, so its readers were judged against that one';
 
