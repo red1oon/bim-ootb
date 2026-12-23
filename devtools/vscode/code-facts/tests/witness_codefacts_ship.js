@@ -55,12 +55,8 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const bOk = check('(b) a precached file changed without a bump stops at the bump step, naming the app',
     !cb.ok && cb.stoppedAt === 'bump' && cb.lines.some(l => /SHIP_BUMP app=app verdict=FAIL precached_files_changed=1 cache_version=v1 \(unchanged\) first=app\/a\.js/.test(l)));
 
-  // the one-file rule (decision F-6) on an app whose sw.js is COMMITTED (this fixture): the edited cached file needs a bump; after the bump it does not
-  const nC = S.needsBump(TMP, 'app/a.js', 'HEAD');
   // RED CONTROL: the same change WITH a bump
   w('app/sw.js', sw('v2'));
-  const nC2 = S.needsBump(TMP, 'app/a.js', 'HEAD');
-  const committedOk = check('one file, committed sw.js: an edited cached file needs a bump naming the app and version (' + JSON.stringify(nC) + '), and not after the bump', !!nC && nC.app === 'app' && nC.version === 'v1' && nC.sw === 'app/sw.js' && nC2 === null);
   const cc = S.check(TMP, 'HEAD'); show(cc);
   const bumpedOk = check('red control: the same change with CACHE_VERSION bumped v1->v2 passes', cc.ok && cc.lines.some(l => /cache_version=v1->v2/.test(l)));
 
@@ -79,18 +75,18 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const ini = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_manifest.js'), '--init', 'viewer', '--root', FX], { encoding: 'utf8' }); if (ini.status !== 0) console.log('    §SHIP_FIXTURE_INIT exit=' + ini.status + ' ' + (ini.stdout || '').slice(-200));
   g2(['add', '-A']); g2(['-c', 'user.name=w', '-c', 'user.email=w@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'base']);
   const read2 = rel => fs.readFileSync(path.join(FX, rel), 'utf8');
-  const n0 = S.needsBump(FX, 'viewer/a.js', 'HEAD');
+  const n0 = S.needsBump(FX, 'viewer/a.js', ROOT);
   w2('viewer/a.js', 'var a = 2;\n'); w2('viewer/loose.js', 'var loose = 2;\n');
-  const n1 = S.needsBump(FX, 'viewer/a.js', 'HEAD'), nLoose = S.needsBump(FX, 'viewer/loose.js', 'HEAD');
-  const needOk = check('one file, GENERATED sw.js (J6-L3): an edited cached file needs NO bump, its CACHE_VERSION is derived (' + JSON.stringify(n1) + ')', n1 === null && committedOk);
-  const needRedOk = check('red controls: the same file BEFORE the edit, and an edited file no cache list names, are not flagged', n0 === null && nLoose === null);
+  const n1 = S.needsBump(FX, 'viewer/a.js', ROOT), nLoose = S.needsBump(FX, 'viewer/loose.js', ROOT);
+  const needOk = check('one file, edited: the manifest check\'s own line names it and the page that still has the old code (' + JSON.stringify(n1) + ')', !!n1 && n1.lines.length === 1 && /^viewer\/a\.js changed but viewer\/page\.html:1 still says \?v=[0-9a-f]{8}; run: node scripts\/bump\.js viewer\/a\.js --write$/.test(n1.lines[0]));   // R9d (#4313): was "needs NO bump" (the rule asked only whether CACHE_VERSION moved, which a generated worker does by itself)
+  const needRedOk = check('red controls: the same file BEFORE the edit, and an edited file no page names, are not flagged', n0 === null && nLoose === null);
   const dvFX = () => ((cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_manifest.js'), '--sw', '--print', '--root', FX], { encoding: 'utf8' }).stdout || '').match(/§MANIFEST_SW app=viewer .*\bversion=(v[0-9a-f]{8})/) || [])[1] || null;
   const before = read2('viewer/sw.src.js') + read2('viewer/page.html'), dv0 = dvFX();
   const dry = S.bump(FX, 'viewer/a.js', false, process.execPath, ROOT); dry.lines.forEach(l => console.log('    ' + l.slice(0, 200)));
   const dryOk = check('the dry run (the repo\'s own scripts/bump.js) names the page edit, no CACHE_VERSION (J6-L3), and writes nothing', dry.ok && !dry.lines.some(l => /CACHE_VERSION/.test(l)) && dry.lines.some(l => /ref=a\.js v=[0-9a-f]{8}->[0-9a-f]{8} /.test(l)) &&
     read2('viewer/sw.src.js') + read2('viewer/page.html') === before && /mode=dry exit=0 verdict=PASS/.test(dry.lines[dry.lines.length - 1]));
   const wr = S.bump(FX, 'viewer/a.js', true, process.execPath, ROOT);
-  const n2 = S.needsBump(FX, 'viewer/a.js', 'HEAD'), c2 = S.check(FX, 'HEAD');
+  const n2 = S.needsBump(FX, 'viewer/a.js', ROOT), c2 = S.check(FX, 'HEAD');
   // B4-HASH (#3397): the page's code is the first 8 hex of the SHA-256 of the edited file (moved from "?v= 3 -> 4"; same fixture, same press)
   const code = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(FX, 'viewer/a.js'))).digest('hex').slice(0, 8);
   const dv1 = dvFX();

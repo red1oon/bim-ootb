@@ -111,7 +111,7 @@ check('made-up ' + SEC + 'TAG → hover says "no spec found" (never silent)', h5
   const Sh = require(path.join(EXT, 'lib', 'ship.js'));
   reg.onSave(adoc);
   const flagged = reg.diags['code-facts-bump'].m.has(some) && reg.diags['code-facts-bump'].m.get(some).length === 1;
-  check('on save the warning is set exactly when the lib\'s rule says so (flagged=' + flagged + ')', flagged === !!Sh.needsBump(ROOT, 'viewer/scene.js', 'origin/main'));
+  check('on save the warning is set exactly when the lib\'s rule says so (flagged=' + flagged + ')', flagged === !!Sh.needsBump(ROOT, 'viewer/scene.js'));
 }
 check('2 reference providers registered for javascript (Find All References: a shared-object field, §F.19; a Code Dictionary table, PART G G7)', (reg.refs || []).length === 2 && reg.refs.every(r => r.sel.language === 'javascript'));
 check('commands registered: ' + reg.commands.join(', '), require('../package.json').contributes.commands.every(c => reg.commands.includes(c.command)) /* every command the add-on declares is registered (was a fixed count of 15, stale since PART G) */ && ['codeFacts.askSaved', 'codeFacts.whoTouchesTable', 'codeFacts.dictBuild'].every(c => reg.commands.includes(c)) /* PART G G7 */ && reg.commands.includes('codeFacts.bumpButton') /* §F.34 */ && reg.commands.includes('codeFacts.heapImpact') /* §F.31 */ && reg.commands.includes('codeFacts.shipDeploy') && reg.commands.includes('codeFacts.newWitnessForFile') && reg.commands.includes('codeFacts.bumpThisFile') && reg.commands.includes('codeFacts.contextForFile') && ['codeFacts.shipRunLocal', 'codeFacts.shipCheck', 'codeFacts.shipFetchBack'].every(c => reg.commands.includes(c)) && reg.commands.includes('codeFacts.costIfDeployed') && reg.commands.includes('codeFacts.openLogLine'));

@@ -45,7 +45,7 @@
       },
       {
         "command": "codeFacts.bumpThisFile",
-        "title": "Code Facts: Bump the cache version for this file (shows the change first, then asks)"
+        "title": "Code Facts: Write the new version code of this file (shows the change first, then asks)"
       },
       {
         "command": "codeFacts.openLogLine",
@@ -97,7 +97,7 @@
       },
       {
         "command": "codeFacts.whatBroke",
-        "title": "Code Facts: What did my change break? (each line that reads a field nothing sets now, in the Problems list)"
+        "title": "Code Facts: What did my change break? (each line that reads a field nothing sets now, each SQL statement SQLite refuses now, in the Problems list)"
       },
       {
         "command": "codeFacts.unreadHere",

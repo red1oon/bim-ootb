@@ -2,6 +2,8 @@
 //
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/JASAD_ROADMAP.md letter O, O1. Witness W-BROKEN of devtools/code-facts/fields.js.
 //   Read the log after every run: exit code is not evidence. Verdict line: §BROKEN_W … verdict=PASS|FAIL|INCONCLUSIVE. Issue: bim-ootb #4268.
+// R5 + R9a (bim-ootb #4313): the table cases (`broken --tables`), and the index's file list (an ignored file is not code).
+// PROVES: devtools/code-facts/broken_tables.js [a statement a table change broke is reported at its line with the CREATE that changed]
 // PROVES: devtools/code-facts/fields.js [a field that lost its writer is reported at each line that reads it; a field nobody reads goes clean]
 // ISSUE it proves or disproves: removing the line that sets a shared-object field said nothing about the lines that still read it.
 // HOW:   (1) a planted tree in a temp git repo, one change per case, each judged by `broken` against the commit; the reader lines it reports are
@@ -25,6 +27,15 @@ const BASE = at({
   'viewer/b.js': 'function setupB(@) {\n  if (@.count > 0) @.draw();\n}\n',
   'viewer/tests/t.js': 'function setupT(@) {\n  console.log(@.spare);\n}\n'
 });
+// R5: a planted schema and its readers, beside the field cases; the tables are named so that no reference database of this machine can hold them
+const q = (...a) => a.join('\n') + '\n', TABLES = {
+  'viewer/db.js': q("function makeDb(db) {", "  db.run('CREATE TABLE zzw_task (guid TEXT, name TEXT, cost REAL)');", "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');", "  db.run('CREATE TABLE IF NOT EXISTS zzw_two (guid TEXT, level TEXT)');", "}"),
+  'viewer/a0.js': q("function makeTwo(db) {", "  db.run('CREATE TABLE IF NOT EXISTS zzw_two (guid TEXT, level TEXT)');", "}", "function two(db) {", "  db.exec('SELECT level FROM zzw_two');", "}"),
+  'viewer/q.js': q("function readAll(db) {", "  db.exec('SELECT name, cost FROM zzw_task');", "  db.exec('SELECT guid FROM zzw_task');", "  db.run('UPDATE zzw_task SET cost = ? WHERE guid = ?', [1, 'a']);", "}",
+    "function saveTask(db) {", "  DictSave.insert(db, 'zzw_task', { guid: 'a', cost: 2 });", "}", "function rooms(db) {", "  db.run('INSERT INTO zzw_room VALUES (?, ?)', ['a', 1]);", "  db.exec('SELECT area FROM zzw_room');", "  db.exec('SELECT x FROM zzw_nowhere');", "}"),
+  'viewer/extra.js': q("function extra(db, dir) {", "  db.exec('SELECT area, guid FROM zzw_room');", "  db.exec('SELECT cost FROM zzw_task ORDER BY guid ' + dir);", "}"),
+  '.gitignore': 'report/\n' };
+Object.assign(BASE, TABLES);
 const tree = path.join(tmp, 'tree');
 const put = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree, f)), { recursive: true }); fs.writeFileSync(path.join(tree, f), text); } };
 const git = (...a) => cp.execFileSync('git', ['-C', tree, ...a], { encoding: 'utf8' });
@@ -60,6 +71,43 @@ const CASES = [
   delete process.env.APPSURF_NO_ALIAS;
   const aliasRed = uOff.rows.some(x => x.Field === 'viaLocal') && !u.rows.some(x => x.Field === 'viaLocal') && bOff.rows.length === 0;
   say('  alias red: without the rule, never-read=' + JSON.stringify(uOff.rows.map(x => x.Field)) + ' and the lost writer reports ' + bOff.rows.length + ' row(s)');
+
+  // R9a: a file git ignores is not code; a new file git does not ignore is. Red: the folder walk (APPSURF_WALK=1) reads the ignored one
+  const reads = n => at('function useIt(@) { return @.' + n + '; }\n');
+  put({ 'report/index.html': '<script>' + reads('zzzIgnored') + '</script>\n' }); const gIgn = F.broken({ root: tree, base: 'HEAD' });
+  process.env.APPSURF_WALK = '1'; const gWalk = F.broken({ root: tree, base: 'HEAD' }); delete process.env.APPSURF_WALK;
+  put({ 'viewer/fresh.js': reads('zzzFresh') }); const gNew = F.broken({ root: tree, base: 'HEAD' });
+  fs.rmSync(path.join(tree, 'report'), { recursive: true }); fs.rmSync(path.join(tree, 'viewer', 'fresh.js'));
+  const listOk = gIgn.stats.verdict === 'CLEAN' && gNew.rows.length === 1 && gNew.rows[0].Field === 'zzzFresh', listRed = gWalk.rows.some(x => x.Field === 'zzzIgnored');
+  say('  file list ' + JSON.stringify({ ignored_file: gIgn.stats.verdict, new_file: gNew.rows.map(x => x.File + ':' + x.Field), red_walk: gWalk.rows.map(x => x.File + ':' + x.Field) }));
+
+  // R5 the table side. The lines wanted are a plain text search of the planted readers for the column / table the case takes away, but for what the case names as excepted
+  const BT = require('../broken_tables.js'), names = (files, word) => Object.entries(files).filter(([f]) => /q\.js$|extra\.js$/.test(f)).flatMap(([f, t]) => t.split('\n').map((l, i) => [f + ':' + (i + 1), l])).filter(x => new RegExp('\\b' + word + '\\b').test(x[1])).map(x => x[0]).sort();
+  const swap = (f, a, b) => files => { if (!files[f].includes(a)) throw new Error('the planted text is not in ' + f + ': ' + a); return Object.assign({}, files, { [f]: files[f].replace(a, b) }); };
+  const noCost = swap('viewer/db.js', ', cost REAL', ''), holds = path.join(tmp, 'holds.db');
+  { const SQL = await require(require(path.join(ROOT, 'witness_kit', 'paths.js')).nodeModule('sql.js'))(), d = new SQL.Database(); d.exec('CREATE TABLE zzw_task (guid TEXT, name TEXT, cost REAL)'); fs.writeFileSync(holds, Buffer.from(d.export())); d.close(); }
+  const TCASES = [
+    { name: 'nothing changed', edit: f => f, verdict: 'CLEAN', want: () => [] },
+    { name: 'a CREATE loses a column four statements name (one through DictSave, one with a run-time part)', edit: noCost, fields: true, verdict: 'BROKEN', want: f => names(f, 'cost'), n: 4, ddl: 'viewer/db.js:2', ddlSays: 'lost: cost', dictSave: 1 },
+    { name: 'a table is renamed', edit: swap('viewer/db.js', 'zzw_room', 'zzw_space'), verdict: 'BROKEN', want: f => names(f, 'zzw_room'), n: 3, ddl: 'viewer/db.js:3', ddlSays: 'makes zzw_space now' },
+    { name: 'one of the four is fixed in the same change', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT name FROM')(noCost(f)), verdict: 'BROKEN', want: f => names(f, 'cost'), n: 3, ddl: 'viewer/db.js:2' },
+    { name: 'a statement is edited in the same change and is still wrong', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT guid, cost FROM')(noCost(f)), verdict: 'BROKEN', want: f => names(f, 'cost'), n: 4, ddl: 'viewer/db.js:2', edited: 1 },
+    { name: 'a CREATE gains a column: an INSERT that names none has the wrong count', edit: swap('viewer/db.js', 'area REAL)', 'area REAL, level TEXT)'), verdict: 'BROKEN', want: f => names(f, 'VALUES'), n: 1, ddl: 'viewer/db.js:3', saidRe: /3 columns but 2 values/ },
+    { name: 'a CREATE moves to a new file (not yet added), a reader\'s file is deleted', edit: f => { const g = swap('viewer/db.js', "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');\n", '')(f); g['viewer/db2.js'] = q('function makeRooms(db) {', "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');", '}'); return g; }, drop: ['viewer/extra.js'], verdict: 'CLEAN', want: () => [] },
+    { name: 'another file\'s own CREATE of the table is left as it was', edit: swap('viewer/db.js', 'zzw_two (guid TEXT, level TEXT)', 'zzw_two (guid TEXT)'), verdict: 'INCONCLUSIVE', want: () => [], hidden: 1 },
+    { name: 'a reference database holds the table the CREATE changed', edit: noCost, refs: [holds], verdict: 'INCONCLUSIVE', want: () => [], hidden: 1 }
+  ];
+  const tRows = [];
+  for (const c of TCASES) {
+    const files = c.edit(Object.assign({}, BASE)); put(files); (c.drop || []).forEach(f => fs.rmSync(path.join(tree, f)));
+    const r = await BT.brokenTables({ root: tree, base: 'HEAD', refs: c.refs || [] }), fieldSide = c.fields ? F.broken({ root: tree, base: 'HEAD' }).stats.verdict : '';
+    put(BASE); fs.rmSync(path.join(tree, 'viewer', 'db2.js'), { force: true });
+    const got = r.rows.map(x => x.File + ':' + x.Line).sort(), want = c.want(files);
+    const row = { case: c.name, verdict: r.stats.verdict, want_verdict: c.verdict, reported: got.join(' '), text_search: want.join(' '), same_lines: got.join(' ') === want.join(' ') && got.length === (c.n || 0),
+      ddl_ok: r.rows.every(x => x.DdlAt === c.ddl && (!c.ddlSays || x.Ddl.includes(c.ddlSays)) && x.Said && (!c.saidRe || c.saidRe.test(x.Said))), counts_ok: r.stats.already_unknown === 1 && r.stats.edited === (c.edited || 0) && r.stats.not_judged === (c.hidden || 0) && (c.dictSave == null || r.stats.dict_save === c.dictSave), field_side: fieldSide, line: BT.line(r) };
+    r.rows.forEach(x => say('    ' + BT.say(x))); r.hidden.forEach(x => say('    ' + BT.sayHidden(x))); say('  table case ' + JSON.stringify(row)); tRows.push(row);
+  }
+  const tablesOk = tRows.every(r => r.verdict === r.want_verdict && r.same_lines && r.ddl_ok && r.counts_ok), tablesRed = tRows[1].field_side === 'CLEAN';   // red: the field-only `broken` sees nothing of a lost column
 
   // the comb on a planted tree of its own: one field per class, then the cut is written and judged by `broken`
   const C = require('../comb.js'), tree2 = path.join(tmp, 'tree2'), put2 = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree2, f)), { recursive: true }); fs.writeFileSync(path.join(tree2, f), text); } };
@@ -104,6 +152,10 @@ const CASES = [
   await press('codeFacts.whatBroke'); const shown = shownOf('code-facts-broken');
   put(CASES[2].edit(BASE)); await press('codeFacts.whatBroke'); const shownTest = shownOf('code-facts-broken');                      // a read in a test: a Warning (1)
   put(BASE); await press('codeFacts.whatBroke'); const shownAfter = shownOf('code-facts-broken');                                    // put back: the list is empty again
+  put(noCost(Object.assign({}, BASE))); await press('codeFacts.whatBroke'); const shownSql = shownOf('code-facts-broken'), wantSql = names(BASE, 'cost').map(x => x + ':0');   // R5: the same button, the same list
+  const cliT = cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'code-facts.js'), 'broken', '--tables', '--root', tree], { encoding: 'utf8', input: '' }), cliTOk = cliT.status === 1 && /^§BROKEN .* verdict=CLEAN$/m.test(cliT.stdout) && /^§BROKEN_TABLES .* verdict=BROKEN$/m.test(cliT.stdout) && names(BASE, 'cost').every(x => cliT.stdout.includes(x + ': error: '));
+  put(BASE); await press('codeFacts.whatBroke'); const sqlCleared = shownOf('code-facts-broken').length === 0, tablesAddon = wantSql.length === 4 && shownSql.join(' ') === wantSql.join(' ') && sqlCleared;
+  say('  add-on tables ' + JSON.stringify({ problems: shownSql, wanted: wantSql, cleared: sqlCleared, cli_exit: cliT.status, cli_ok: cliTOk }));
   stub.vscodeStub.window.activeTextEditor = { document: { uri: stub.vscodeStub.Uri.file(path.join(tree, 'viewer', 'a.js')) } };
   await press('codeFacts.unreadHere'); const hints = shownOf('code-facts-unread');                                                   // the planted never-read field, a Hint (3)
   const addonOk = libLines.length === 2 && shown.join(' ') === libLines.join(' ') && shownTest.join(' ') === 'viewer/tests/t.js:2:1' && shownAfter.length === 0 && hints.join(' ') === 'viewer/a.js:3:3';
@@ -137,11 +189,15 @@ const CASES = [
     .invariant('a cut of a field somebody reads is BROKEN (the check sees a wrong cut)', () => redCut)
     .invariant('the same index on both sides reports nothing (the verdict comes from the difference)', () => blind)
     .invariant('a reader through another local name of the object is seen; without the alias rule it is not (the field reads as never read, its lost writer as nothing)', () => aliasRed)
+    .invariant('a file git ignores adds no field, a new one git does not ignore does; the folder walk reads the ignored one (red)', () => listOk && listRed)
+    .invariant('each table case gives its verdict, its lines, the CREATE that changed and its counts', () => tablesOk)
+    .invariant('red: the field-only check says CLEAN on a lost column', () => tablesRed)
+    .invariant('the button and the terminal verb show the table side\'s lines, and nothing once the change is put back', () => tablesAddon && cliTOk)
     .redControl(rs => { rs[1].same_lines = false; return rs; })
     .run(say);
-  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk && aliasRed;
+  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk && aliasRed && listOk && listRed && tablesOk && tablesRed && tablesAddon && cliTOk;
   say('§BROKEN_W cases=' + rows.length + ' same_lines=' + rows.filter(r => r.same_lines).length + '/' + rows.length + ' verdicts=' + rows.filter(r => r.verdict === r.want_verdict).length + '/' + rows.length +
-    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' alias_reader_red=' + (aliasRed ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
+    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' alias_reader_red=' + (aliasRed ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' ignored_file=' + (listOk ? 'not_read' : 'READ') + ' ignored_file_red=' + (listRed ? 'Y' : 'N') + ' table_cases=' + tRows.filter(r => r.verdict === r.want_verdict && r.same_lines && r.ddl_ok && r.counts_ok).length + '/' + TCASES.length + ' table_red_fields_only=' + tRows[1].field_side + ' addon_tables=' + shownSql.length + '/' + wantSql.length + ' cli_tables=' + (cliTOk ? 'Y' : 'N') + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
     ' verdict=' + (!pick ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exitCode = !pick ? 2 : ok ? 0 : 1;
