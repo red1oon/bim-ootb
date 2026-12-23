@@ -96,7 +96,22 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 **Reading (for §RVT-RICH-DATA's extension overlay):** (1) the overlay lives in SQLite OUTSIDE the IFC-derived tables, keyed by GlobalId + Revit ElementId, every row with source, file SHA-256, read time, confidence / YELLOW; (2) it TRAVELS in our IFC export as clearly named NON-STANDARD property sets with ONE fixed prefix (never `Pset_` / `Qto_`, reserved by buildingSMART), so any IFC tool shows it as properties and our own IFC import reads it back into the overlay; (3) what is not a property value (constraint graphs, formulas, profiles) travels as text values in those psets that reference GlobalIds; (4) default ON; a "standard-only" export switch leaves them out for a client who demands a clean file. Hosting itself IS in IFC (`IfcRelVoidsElement` / `IfcRelFillsElement`): only the behaviour (the door follows the wall) and Revit's rules (constraints, formulas, options, worksets) are overlay — never a copy of what IFC holds.
 
 ## ▶ RESUME HERE — CURRENT STATE (CONSOLIDATED 2026-12-23; the ONE resume block. "resume rvt" covers .rvt AND .nwd. Everything that stood here before is moved word for word to `prompts/archive/RVT_LANE_resume_history_2026-12-18_to_23.md`; the 2026-12-16/17 blocks are in `prompts/archive/RVT_LANE_resume_history_2026-12-15_to_17.md`)
-**Read in this order:** this block → `prompts/RVT_PARITY_BOARD.md` (its "▶ RESUME HERE", then STEP 8, STEP 7, STEP 4) → the archive only for the detail behind a line here.
+**Read in this order:** this block → `prompts/RVT_PARITY_BOARD.md` (its "▶ RESUME HERE", then STEP 10, STEP 9, STEP 8) → the archive only for the detail behind a line here.
+
+### ▶ START HERE (written at the close of 2026-12-23; the next session's first job and where its tools are)
+**First job: §RVT-BEAM-SHAPE at the END of this file** — turn the measured debug change into the product patch `rvt-rs-0006-beam-curved-saved-shape.patch`, claims BS0 to BS7, witness W-RVT-BEAM-SHAPE. Nothing of it is started. What is ready for it:
+- the measured diff `~/.cache/rvt_bridge/runs/beam_round/b3_beam_curved.patch`; its source `~/.cache/rvt_bridge/src/rvt-rs-beamround-10a3c6ae` (pin + patch 0004 + the change) and its binary `~/.cache/rvt_bridge/rvt-ifc-beamround-target/release/rvt-ifc`;
+- the run folder `~/.cache/rvt_bridge/runs/beam_round/` (`NOTE.txt`; `b3.sh` scores an output, `b3_judge.py MODEL BASE NEW` judges it; `try1/` holds the too-wide first rule, kept as the RED for BS0); board rows by suffix in
+  `runs/board_twin/`: `_m` the product on Jebel, `_q` the product on a public sample, `_r` the debug reader, `_n` the plain upstream head;
+- **a reader run is its OWN command with the `.rvt` path written out on it** (`flock ~/.cache/rvt_bridge/bigfile.lock systemd-run --user --scope -q -p MemoryMax=14G -p MemorySwapMax=0 /usr/bin/time -v <reader> "<file>.rvt" ...`): the
+  hook refuses a script that hides the path. `b3.sh` then does the rest when `LABEL.ifc` is there.
+**After it, by blocks removed:** the flat-faced beams (a saved shape of flat faces that is still not the rectangle: 21 + 2 + 1 counted); the seam fault (842 Jebel bodies; 2 unproven on one sample); one shared shape per type (the triangle
+cost's lever); patch 0005 (Hermite) on the new pin by the hardened board; the 153 elements not read; the class table (item 1c).
+**What this session settled (each recorded where it belongs, below or in the parity board):** the board is hardened (STEP 9); the beams' cause and a one-condition fix measured (STEP 10); the owner's objective, his "unproven" rule, upstream
+rules 7-8 and "reserve upstream until more thorough checks"; the watch script rebuilt; the tab limit decided; merges held as drafts until the close (bim-ootb #4300 and bim-compiler #2122, merged together at this close).
+**Upstream:** nothing sent, nothing drafted. `main` is 13 commits and one release (v0.30.0) past our pin; one of them writes the opening of every curtain wall set in a wall, likely a gain for our wall group: a pin move is ours to
+measure whenever it is first in line. Read `~/.cache/rvt_bridge/UPSTREAM_NEWS.md` first.
+**The telling of how this lane began** (the film, the vault, the pasted review that named rvt-rs, the days-old tools) is on the public page `docs/VibeProgramming.md` in bim-compiler, sections "The Second Convergence" and "How it was found".
 
 ### ⚖ UPSTREAM RULE (owner 2026-12-23, verbatim; it ranks with the OWNER DECISIONS above)
 > *"You may merge but hold on upstream."* · *"I am just conservative and hope to give sufficient info for upstream maintainer to confidently advice."* ·
