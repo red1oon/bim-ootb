@@ -517,6 +517,33 @@
 
   // ── Public API ─────────────────────────────────────────────────────
 
+  // identifier(q, table, id) - the record's identifier the way legacy's lookups print it (MLookupFactory.getDisplayColumn + getLookup_TableDirEmbed/TableEmbed): every active IsIdentifier column by
+  //   SeqNo joined by AD_SysConfig IDENTIFIER_SEPARATOR ('_'), a TableDir/Search column replaced by the referenced record's identifier, a date as MM/dd/yyyy (en_US), a NULL part '-1'.
+  //   q(sql, params) -> row objects (the host's reader, so a record of this session resolves too). null when the table has no identifier or the record is not found. NAMED limit: SQLite keeps no
+  //   numeric scale, so an amount part prints the stored number (27) where legacy prints its stored scale (27.0). Witness: W-P2P-UI (identifier row).
+  function identifier(q, table, id, depth) {
+    if (id === null || id === undefined || id === '' || (depth || 0) > 3) return null;
+    var lc = function (o) { var r = {}; for (var k in o) r[k.toLowerCase()] = o[k]; return r; }, one = function (sql, p) { var r = q(sql, p || []); return r && r[0] ? lc(r[0]) : null; };
+    try {
+      var cols = (q("SELECT c.columnname AS c, c.ad_reference_id AS r, c.ad_reference_value_id AS v FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=lower(?) AND c.isidentifier='Y' AND c.isactive='Y' ORDER BY c.seqno, c.ad_column_id", [table]) || []).map(lc);
+      if (!cols.length) return null;
+      var row = one('SELECT * FROM ' + table + ' WHERE ' + table + '_id=?', [id]); if (!row) return null;
+      var sep = (one("SELECT value AS v FROM ad_sysconfig WHERE name='IDENTIFIER_SEPARATOR' AND ad_client_id=0") || {}).v || '_';
+      return cols.map(function (c) {
+        var col = String(c.c), v = row[col.toLowerCase()], ref = Number(c.r), out = null;
+        if (v === null || v === undefined || v === '') return '-1';
+        if (ref === 15 || ref === 16) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v)); return m ? m[2] + '/' + m[3] + '/' + m[1] : String(v); }
+        if (ref === 17 && c.v) { var l = one('SELECT name FROM ad_ref_list WHERE ad_reference_id=? AND value=?', [c.v, v]); return l ? String(l.name) : String(v); }
+        if ((ref === 18 || ref === 30) && c.v) {
+          var rt = one('SELECT t.tablename AS t, kc.columnname AS k, dc.columnname AS d, rt.isvaluedisplayed AS vd FROM ad_ref_table rt JOIN ad_table t ON t.ad_table_id=rt.ad_table_id LEFT JOIN ad_column kc ON kc.ad_column_id=rt.ad_key LEFT JOIN ad_column dc ON dc.ad_column_id=rt.ad_display WHERE rt.ad_reference_id=?', [c.v]);
+          if (rt && (!rt.d || String(rt.d).toLowerCase() === String(rt.t).toLowerCase() + '_id')) out = identifier(q, rt.t, v, (depth || 0) + 1);
+          else if (rt) { var rr = one('SELECT * FROM ' + rt.t + ' WHERE ' + (rt.k || rt.t + '_id') + '=?', [v]); if (rr) out = (rt.vd === 'Y' ? rr.value + sep : '') + rr[String(rt.d).toLowerCase()]; }
+        } else if ((ref === 19 || ref === 30) && /_id$/i.test(col)) out = identifier(q, col.replace(/_id$/i, ''), v, (depth || 0) + 1);
+        return out === null || out === undefined ? String(v) : out;
+      }).join(sep);
+    } catch (e) { return null; }
+  }
+
   var ADData = {
     readRecords:        readRecords,
     saveRecord:         saveRecord,
@@ -529,7 +556,8 @@
     resolveFK:          resolveFK,
     clearFKCache:       clearFKCache,
     getTableStats:      getTableStats,
-    getFieldCompleteness: getFieldCompleteness
+    getFieldCompleteness: getFieldCompleteness,
+    identifier:         identifier
   };
 
   if (typeof window !== 'undefined') window.ADData = ADData;
