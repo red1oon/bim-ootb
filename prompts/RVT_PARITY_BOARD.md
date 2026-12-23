@@ -624,6 +624,22 @@ times the shape, or the ends are not square. A column already has the third case
 - **Held-out:** the two public samples that hold the same kind of body (77), one capped run each with the same build: counted, not tuned.
 - **Then the other six Jebel models** with the same build, one capped run each (the big Architecture file under the lock and the cap): 0 worse is the bar; a model with no such beam says INCONCLUSIVE for the gain and still owes the 0 worse.
 
+### STEP 10 — B3 RESULT, first try (2026-12-23): `§BEAM_B3` PASS on Jebel Structure and one public sample, **FAIL on the control sample: the rule was too wide**
+The first rule was "the saved shape is whole and has a curved face". Logs: `try1/*.judge.log` (the judge `b3_judge.py`; its RED on the unchanged output reads FAIL with 3,471 not right, as it must).
+| model | beams along their line | moved to the saved shape | of them right by both measures | worse | body changed elsewhere | triangles on those beams (Revit's own) | verdict |
+|---|---|---|---|---|---|---|---|
+| Jebel Structure | 3,472 | 3,461 | 3,461 (volume 0.999 of Revit's, 0.5 % of the thickness off) | 0 | 0 | 41,664 -> 537,464 (360,924) | PASS |
+| public, a Japanese structural sample | 109 | 66 | 66 | 0 | 0 | 1,308 -> 66,108 (17,518) | PASS |
+| public, Golden Nugget | 15 | 13 | 11; 2 have open edges, so no volume | 0 | 0 | 180 -> 21,484 (5,316) | FAIL |
+| **public, Snowdon Towers Structural (the control: 377 beams already right by both measures)** | 377 | **377** | 306; **71 lost their volume to open edges** | **71** | 0 | **58,812 -> 491,436 (58,812)** | **FAIL** |
+- **On Jebel Structure the model goes from 471 to 3,924 right of 4,043 on the part's own bar, and from 356 to 3,817 right by both measures.** Nothing outside those beams changed in any model.
+- **What the control showed:** the 377 beams of Snowdon Towers Structural were drawn with their real section (an I shape read from the type) and were right, with exactly Revit's triangle count. Their saved shape has curved faces too
+  (the fillets of a rolled section), so the wide rule threw a right body away for a heavier one, eight times the triangles, and 71 of them with open seams. A rule must not touch a body that is already right.
+- **Second rule (spec, before its build): the same, and only where the body the reader drew is a plain rectangle.** A rectangle's prism has flat faces only, so a whole saved shape with a curved face cannot be that rectangle: the test
+  cannot be wrong about a right body. Same judge, same four models; the control must now read "moved 0, worse 0".
+- **Left for a later step, counted now:** beams whose saved shape has only flat faces and is still not the rectangle (21 on the Japanese sample, 2 on Jebel Structure), 8 Jebel beams whose saved shape does not decode whole (the Hermite
+  group), and the cost: our saved-shape bodies carry 1.5 to 4 times Revit's triangles on these beams, and every one is written out in full where Revit's export shares one shape among the copies of a type.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
