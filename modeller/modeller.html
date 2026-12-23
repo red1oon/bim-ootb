@@ -323,7 +323,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../geomapping/geomap_bridge.js?v=b3b134e8" onerror="console.warn('§GEOMAP LOAD_FAIL geomap_bridge.js')"></script>
 <script src="str_walker_bridge.js?v=cd9cef57" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
-<script src="../viewer/lib/room_walker.js?v=ec1b5507" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
+<script src="../viewer/lib/room_walker.js?v=78e5828c" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
 <script src="str_walker_outliner.js?v=8d03e77d" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=01a19fbb" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
@@ -336,7 +336,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      (viewer/i18n), translating by exact English text (dictionary page) incl. panels built later; flag button #header-flag-btn. -->
 <script>window.__TRL_INPLACE = true; window.__TRL_DICT_PAGE = true;</script>
 <script src="../viewer/locale_loader.js?v=aa9e070a"></script>
-<script src="edit_delta_ui.js?v=be224460" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
+<script src="edit_delta_ui.js?v=20aad11e" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
 <script src="proj_order_ui.js?v=a89051a0" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
 <!-- Real-placement gate (WalkerDoctrine.md §10): the ONE shared resolveRealPlacement() every leaf placement
@@ -1491,7 +1491,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=b7700381'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=7f566a9f'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge

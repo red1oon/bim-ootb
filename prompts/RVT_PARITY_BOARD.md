@@ -9,11 +9,13 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 
 **The figures (by distance to Revit's body, 50 mm, and class):** Jebel's seven models on the product now (pin `10a3c6ae` + patch 0004): **13,125 of 14,286 right (91.9 %)**; twelve public samples: **38,120 of 42,056 (90.6 %)**.
 **The same boards, hardened (STEP 9, 2026-12-23):** Jebel **9,571 right on the part's own bar, 8,100 of them also by volume**; the drop is one cause, 3,432 round bars of Structure drawn as square boxes. Quote these, with the 50 mm figure beside them, never the 50 mm figure alone.
+**With product patch 0006 (STEP 10 built, 2026-12-23 third session; branch `feat/rvt-beam-shape`, `RVT_LANE.md` §RVT-BEAM-SHAPE RESULT): Jebel 13,024 of 14,286 right on the part's own bar (91.2 %), 11,553 of them also by volume; 13,146 at 50 mm. Fallback blocks 4,067 -> 606.**
 
 **Read these in this order; each later step corrects the earlier ones:**
 | step | what it found | still true? |
 |---|---|---|
-| STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample FAIL on 2 open-seamed bodies; not shipped |
+| STEP 11 | Revit's OWN quantity figures as a second measure with no mesher, 19 models | **read first.** 17,040 bodies judged by Revit's own volume figure; the same answer as the meshes on 99.3 %; about 110 bodies the meshes call "not right by volume" are right by Revit's number; 94 of Jebel's 824 open-edged bodies backed by the area figure; walls, stairs, roofs and MEP have no usable figure |
+| STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build, then BUILT as product patch 0006 with witness W-RVT-BEAM-SHAPE | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample PASS with 2 unproven open-seamed bodies (the owner's rule); the product build gives the debug build's figures digit for digit |
 | STEP 9 | the hardened board: a bar that follows the part, volume beside distance, open edges | read second. 13,125 -> 9,571 on the own bar; 8,100 by both measures; Structure 471 of 4,043 |
 | STEP 8 | the same scrutiny on our own claims: a second measure, volume | read second. 102 newly drawn shapes agree by distance and volume; 70 thin ones pass distance only and are NOT proven; our meshes have open seams |
 | STEP 7 | the room rule: a room is right when its volume is Revit's own Volume parameter | yes; Jebel has no room volumes, so it cannot be applied there |
@@ -26,7 +28,12 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 cannot be meshed here; rooms also by Revit's Volume parameter (STEP 7). **Since STEP 9 the board also has:** a bar that follows the part (0.218 of its thickness, never over 50 mm), volume beside distance, open edges and inward faces counted (`hard.sh MODEL [SUFFIX]`, `sum_h.py`).
 **Never compare two of our outputs unless both were read the same way** (`dump_tfs.py`), and never run a file over 500 MB outside a capped scope.
 
-**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the beams drawn as a rectangle along their line are SOLVED IN A DEBUG BUILD (STEP 10: Revit's saved shape is in the file for 3,508 of 3,517; one condition draws 3,461 of them right by both measures, Jebel 9,571 -> 13,024). Turn it into a product patch: read STEP 10's last paragraph for the four things owed first. Then patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Upstream stays on hold.
+**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the beams are DONE (patch 0006). The second measure with no mesher is BUILT (STEP 11). Of Jebel's 606 fallback blocks left, 391 are stand-in boxes where a saved
+shape was refused: **patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board** (`hard.sh` on base and patched outputs, then a judge like `viewer/tests/witness_rvt_beam_shape.py`'s: moved, right by both, unproven, worse, changed elsewhere).
+Board rows of this step: suffix `w` = the reader with patches 0004 + 0006 (`S_w`, `S02_w`, `S05_w`, `S12_w`; `S02_t` = the too-wide rule, the RED); the seven-model sum `runs/beam_shape/sum7_p.log`. Upstream stays on hold.
+**A mistake of the session that built patch 0006, found and repaired the same evening (2026-12-23):** those rows were first written under suffix `p`, which on the public samples was ALREADY the old pin's rows of STEP 4 T6
+(`samples_head.sh`). Three of them (the control and the two held-out samples) were overwritten. Repaired: the new rows renamed to `w`; the three old rows regenerated from their kept reader outputs with T6's own commands; the
+regenerated rows give the kept `S??_n.cmp.log` again line for line (but for one line the compare gained since). No figure in this file came from the overwritten rows after they were overwritten. **Rule: list `board_twin/*_<suffix>*` before using a suffix.**
 
 # (history) RESUME as it stood at the 2026-12-22 close, before the twins
 
@@ -670,6 +677,71 @@ decision list; they are 4 curtain wall members and 1 panel made by Revit 2026 on
 
 **State of the item: the cause is found and a one-condition fix is measured. Not shipped.** Before it can ship: (1) the seam fault, or a rule the owner accepts for "within its bar, no volume" bodies (his rule: any fail stops a push);
 (2) a clean patch on the product branch with its own witness and the four pin witnesses; (3) the triangle cost (one shared shape per type is the lever, the lane's "face grid" item is the other); (4) the flat-faced case.
+
+## STEP 11 — SPEC: Revit's OWN quantities as columns of the hardened board, all 19 models (2026-12-23 evening, written before the script; the first unused item of `RVT_LANE.md` "⚖ HARVEST")
+**Issue it proves or disproves:** "for every element Revit wrote a quantity for, our body can be judged against a number Revit computed itself, with no mesher of ours or theirs between". The board's volume column compares two
+MESHES (ours, and Revit's Reference View body through one kernel); both measures of STEP 9 therefore pass through that mesher, a Revit body that is open or cannot be meshed leaves an element with no volume cell, and a body of
+ours with open edges has no volume at all. STEP 10 used the figure once, by hand, on one class of one model (ours 1.27 before the beam patch, 0.990 after, Revit's own triangles 0.990).
+- **What is read** (the Reference View exports already here, a text read of each file, no reader run, no Revit): every `IfcElementQuantity` and the element it is given to: `NetVolume`, `GrossVolume`, and the surface-area
+  quantities it holds. Joined to the board's rows by ElementId; all products of one ElementId are one element (the board's rule), their figures summed.
+- **The figure must earn its place, per quantity set (the data decides, not the name):** a set's volume figure is USABLE for a class when Revit's OWN closed mesh of the same element agrees with it on that model set
+  (the share within 2.5 %, printed; usable = at least 95 % of at least 20 elements). Net is tried first, then Gross. A set that fails is printed and not used: it means the figure is another quantity than the body
+  (a wall's gross volume before its openings, a layered part), not that a body is wrong. The same for a surface-area figure against Revit's own mesh area.
+- **Columns added (a file beside the rows, the hardened rows are not rewritten):** `q_vol` (Revit's figure), `q_cell` = ours / figure with STEP 9's own limits (agree within 1 %, near within 2.5 %, else ours larger / ours smaller;
+  a faceted round bar is 1 % under its true volume, so `near` is the honest cell for it), `q_area_cell` likewise for the area where a usable area figure exists.
+- **What the step reports, per model and summed:** (a) coverage: elements with a usable figure, by class; (b) the two measures side by side where both exist, as a table (mesh cell against figure cell), and every disagreement
+  counted by class and cause; (c) **elements the mesh measure could not judge and the figure can** (Revit's body open or not meshed, ours closed); (d) **bodies of ours with open edges, which have no volume: judged by surface
+  area against Revit's own area figure where one is usable** (the 842 "no volume" bodies of Jebel, the lane's "unproven" class).
+- **RED:** the Structure rows of the reader BEFORE patch 0006 (`S_m`) must read `ours larger` for the 3,471 beams drawn as a rectangle (STEP 10's hand figure, 1.27); the rows after it (`S_w`) must not. A judge that reads both alike is not a judge.
+- **VACUOUS:** a model whose export holds no quantity set, or no usable one, says INCONCLUSIVE for itself; the sum names how many models were judged.
+- **Not in it:** no board cell is changed and no "right" total is restated by this step: it adds a measure. Folding it into the verdict is a later decision, after its disagreements are read. Upstream: on hold.
+
+## STEP 11 — RESULT (2026-12-23 evening): Revit's own figure judges 17,040 bodies of 19 models and says the same as the mesh measure on 99.3 % — `§QTY_SUM models=19 judged=19` (`qty.log`, `qsum19.log`; scripts `qty.py`, `qty.sh`, `qsum.py`)
+```
+§QTY_SUM models=19 judged=19 rows=56342 with a Revit body=54218 ; usable volume figure=17926, ours judged by it=17040, NEWLY judged (no volume cell from the meshes)=95 ; usable area figure=6427 ; ours with open edges=947, judged by area=105, backed=105
+§QTY_CAL sets with a usable volume figure=10 of 15 ; with a usable area figure=6 of 26
+§QTY_TWO_MEASURES mesh cell (rows) against figure cell (columns), elements with both=16945 ; the two say the same (right / not right)=16832 (99.3 %)
+§QTY_TWO | mesh \ figure | agree | near | ours larger | ours smaller |
+§QTY_TWO | agree | 15933 | 69 | 0 | 3 |
+§QTY_TWO | near | 250 | 10 | 0 | 0 |
+§QTY_TWO | ours larger | 34 | 11 | 484 | 1 |
+§QTY_TWO | ours smaller | 65 | 0 | 0 | 85 |
+§QTY_RED model=S the beams drawn along their line before the beam patch: figure cells BEFORE={'agree': 1, 'ours larger': 3471} AFTER={'agree': 3454, 'ours larger': 10, 'near': 8} -> RED AS EXPECTED
+§QTY_RED_AREA model=S the same beams by Revit's own AREA figure: BEFORE={'agree': 2, 'ours larger': 3470} AFTER={'agree': 3463, 'ours larger': 9} -> RED AS EXPECTED
+```
+**What was read.** Every one of the 19 Reference View exports holds quantity sets (`§QTY_READ`, 19 of 19). **Seven of the twelve public samples state their volumes in cubic feet and their areas in square feet** (`§QTY_UNITS`: an
+`IfcConversionBasedUnit` in the file's unit assignment); Jebel's seven and five samples are in m3 / m2. Each file's own unit is resolved and every figure brought to m3 / m2.
+**Found on the first run, said in full because the script was changed after it:** the first read took every volume as m3. Almost no set passed its calibration (2 of 15), the RED read "NO RED", and the ratio 0.0283 stood in every
+percentile line: a cubic foot. The fault was the read, not the threshold; no limit was moved.
+**Which figures earn their place** (Revit's own closed mesh against Revit's own figure, pooled; usable = at least 20 elements, 95 % of them within 2.5 %):
+| quantity set | volume figure | area figure |
+|---|---|---|
+| beams (5,976 calibrated) | net, 98.4 % within; Revit's mesh is 0.992 of it at the median | `NetSurfaceArea`, 99.4 % |
+| proxies (4,221) | net, 95.7 % | not usable |
+| members (3,686) | net, 97.4 % | not usable (71.5 %) |
+| plates (1,639), slabs (1,295), columns (447), footings (36), and the three sets that come with an opening's set | net, 98.9 to 100 % | columns and footings usable; plates and slabs not (their area is one face: the mesh is 2.1 to 2.3 times it) |
+| **walls (2,935)** | **NOT USED: 81.6 % within by net, 71.2 % by gross.** The figure is another quantity than the exported body for one wall in five (openings, joins, layers: not taken apart here) | not usable (a side area) |
+| stair flights (112), a roof-with-slab set (68, the figure 10.76 times under the mesh on imperial files: a square-foot factor in a volume, Revit's own; a lead, not looked into), ramps (2) | NOT USED | |
+| pipes, ducts, cable carriers, coverings | no volume figure | not usable (cross-section and outer-surface figures, not the whole surface) |
+**What the two measures say together.** On 16,945 bodies that have both, they give the same answer (right / not right) on 16,832. The 113 that differ:
+| n | class, body source | the meshes say | Revit's figure says | reading |
+|---|---|---|---|---|
+| 53 (Jebel 24, samples 29) | beams drawn from their saved shape | ours smaller | agree | Revit's exported body is larger than Revit's own figure for these: by the figure ours is right. The rooms' case again (STEP 7) |
+| 36 (samples) | members drawn from their saved shape | 24 ours larger, 12 ours smaller | agree | the same |
+| 21 (samples) | proxies drawn from their saved shape | ours larger | 10 agree, 11 near | the same |
+| 3 (samples) | slabs | agree | ours smaller | not looked into |
+So about 110 bodies the board counts "not right by volume" are right by Revit's own number; on Jebel that is 24 beams. **No total is restated here** (the spec): they are named so the next re-score can count them.
+**What the figure judges that the meshes could not:** 95 bodies with no volume cell (Revit's body open or not meshed), **all 95 read `ours larger`: 91 are stand-in boxes or record boxes, 4 (one sample) are columns drawn from the record with a join cut** (Jebel 63, all boxes: Signage 35, ELV 18, Architecture 8,
+one each in Structure and Plumbing). No surprise, and now a number: a fallback block is larger than Revit's own volume wherever Revit states one.
+**Bodies of ours with open edges (the "unproven" class).** They have no volume. Where the set has a usable AREA figure they can be judged by surface: **105 judged, 105 agree** (103 of them within their own bar by distance). On Jebel:
+824 bodies are right by distance with open edges; **94 of them now have a second measure and all 94 agree (Structure 90 of its 91, Architecture 4)**. The other 730 are in sets with no usable area figure (MEP parts, proxies,
+members, plates, slabs): still unproven. `§QTY_RED_AREA` shows the area figure can fail (3,470 square boxes read `ours larger`).
+**The beams of patch 0006 by this measure:** ours / Revit's figure 0.9907 to 0.9909 (p1 to p99, 3,461 beams), Revit's own mesh / its figure 0.9916 to 0.9918. (STEP 10's hand figures were 0.9894 and 0.9903, from the rows' older volume
+sum; these are from the closed-mesh volume of STEP 9. Either way ours is 0.1 % under Revit's own triangles and both are a faceted bar under a true circle.)
+**What it does not show.** Walls, stairs, roofs, pipes, ducts and fixtures have no usable figure: 17,926 of 54,218 bodies have one (Jebel 5,793 of 13,803). The samples' rows are the plain upstream head (`_n`), not the product.
+The calibration uses Revit's own mesh, so a set where Revit's mesh and figure differ for most elements is dropped, not explained. Nothing here passes the upstream rule or is meant to.
+**For the next patch (0005, Hermite shapes):** of its 70 thin shapes that passed distance only, the 36 Structure beams have a usable volume figure; of the 29 Architecture terminals and generic models only the generic models (proxies) do (the export gives a terminal no quantity set); the 5 railings have none (their set holds a length). Judge by `q_cell` beside the mesh cell where there is one
+(`qsum.py MODEL:SUFFIX …`; the cells are written to `MODEL_SUFFIX_q11.cells.json`).
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:

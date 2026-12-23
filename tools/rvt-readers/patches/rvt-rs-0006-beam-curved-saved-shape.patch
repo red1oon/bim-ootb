@@ -1,0 +1,77 @@
+# ⚠ DO NOT REMOVE — patch 0006 of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0), applied after 0004. We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S: written here 2026-12-23, not reported upstream (on hold; the owner decides that).
+# WHAT:  src/ifc/saved_meshes.rs, the beam branch of attach_impl + one helper (body_is_rectangle): a beam drawn along its line as a PLAIN RECTANGLE
+#        (no section read from its type), whose saved mesh decodes whole and has a face that is not a plane, is drawn from that saved mesh, and
+#        no end is moved on it. A beam drawn with a section of its own (an I, a tube) is left as it is.
+# WHY:   the reader read a beam's saved mesh for quantities and end cuts only, and both need flat faces. A round bar has a curved face, so it
+#        got neither, kept the square box around it (1.27 times Revit's own volume) and no refusal was written.
+# MEASURED: prompts/RVT_LANE.md §RVT-BEAM-SHAPE RESULT (witness W-RVT-BEAM-SHAPE; counts only): a private structure model 3,461 of 3,472 such
+#        beams moved to their saved shape, all within their own bar and with Revit's volume (0.999), nothing else changed; two public Autodesk
+#        samples 66 of 66 and 11 of 13 (2 within their bar with open seams: unproven); a public control whose 377 beams have an I section:
+#        the IFC equal to the unpatched reader's but for its stamps. RED: the rule without the rectangle test spoils 71 of that control's beams.
+# COST:  each such body is written in full (about 1.5 to 4 times Revit's own triangle count on those beams); sharing one shape among the
+#        copies of a type is not done here.
+# UPSTREAM: DROP THIS PATCH when upstream draws a beam of a section it does not know from the saved mesh.
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index b71e0b1c..9a111780 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -1211,13 +1211,20 @@ fn attach_impl(
+             } else if whole {
+                 let primitives = &element.meshes.primitives;
+                 let read = mesh_beam_ends::read(&model.entities[*index], primitives);
+-                if read == Some(BeamMesh::Other) {
++                // A beam drawn as a plain rectangle along its line, whose whole
++                // saved mesh has a face that is not a plane (a round bar, a
++                // pipe section), is not that rectangle: drawn from its mesh, as
++                // a column of another section is (#1710), and no end is moved.
++                let curved = !primitives.is_empty()
++                    && !all_faces_flat(primitives)
++                    && body_is_rectangle(&model.entities[*index]);
++                if curved || read == Some(BeamMesh::Other) {
+                     report.candidates += 1;
+                     mesh_body = Some([*index]);
+                 } else if let Some(found) = beam_mesh_quantities(primitives) {
+                     beams.push((*index, found));
+                 }
+-                if let Some(BeamMesh::Ends(shifts)) = read {
++                if let (false, Some(BeamMesh::Ends(shifts))) = (curved, read) {
+                     beam_ends.push((*index, shifts));
+                 }
+             }
+@@ -1607,6 +1614,35 @@ fn section_not_rectangle(entity: &IfcEntity, mesh_area: f64) -> bool {
+         && (mesh_area - area).abs() > COLUMN_SECTION_TOLERANCE * area
+ }
+ 
++/// Whether `entity`, a beam drawn along its line, is the sweep or the
++/// extrusion of a plain rectangle: no section was read from its type. A
++/// rectangle's prism has only flat faces, so a whole saved mesh with a face
++/// that is not a plane cannot be that rectangle. A beam drawn with a section
++/// of its own (an I, a tube) is left as it is: its saved mesh has curved
++/// faces too (the fillets of a rolled section) and its body is already right.
++fn body_is_rectangle(entity: &IfcEntity) -> bool {
++    let IfcEntity::BuildingElement {
++        solid_shape,
++        extrusion,
++        ..
++    } = entity
++    else {
++        return false;
++    };
++    match solid_shape {
++        Some(SolidShape::SweptPath { profile, .. } | SolidShape::PlacedExtrusion { profile, .. }) => {
++            matches!(profile, ProfileDef::Rectangle { .. })
++        }
++        Some(_) => false,
++        None => extrusion.as_ref().is_some_and(|extrusion| {
++            matches!(
++                &extrusion.profile_override,
++                None | Some(ProfileDef::Rectangle { .. })
++            )
++        }),
++    }
++}
++
+ /// How many times a beam's body drawn along its line may be as wide or as deep
+ /// as its own saved mesh across the line before the record box it was solved
+ /// from is taken to hold more than the beam (#2158). The census of

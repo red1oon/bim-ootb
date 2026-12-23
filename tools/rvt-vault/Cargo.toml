@@ -17,10 +17,14 @@ sha2 = "=0.11.3"
 # §RVT-ONE-APPLY (src/geom.rs frames()): the reader's own substring search, already in the lock
 memchr = "=2.8.4"
 
-# §RVT-PIN-10A3C6AE (bim-ootb prompts/RVT_LANE.md): the pinned reader + our one patch (tools/rvt-readers/patches/: 0004 door holes,
-# prompts/RVT_DOOR_HOLES.md; drop it when upstream fixes it. 0001 GFlipControl, 0002 the graph-value limit and 0003 unscaled flagged instances + GText
+# LargeRVT §4b-K (build.rs): the patch set's hash for /v1/hello; the same crate and version as above (nothing new downloaded)
+[build-dependencies]
+sha2 = "=0.11.3"
+
+# §RVT-PIN-10A3C6AE (bim-ootb prompts/RVT_LANE.md): the pinned reader + our two patches (tools/rvt-readers/patches/: 0004 door holes,
+# prompts/RVT_DOOR_HOLES.md; 0006 a beam's curved saved shape, §RVT-BEAM-SHAPE; drop each when upstream fixes it. 0001 GFlipControl, 0002 the graph-value limit and 0003 unscaled flagged instances + GText
 # are upstream since earlier pins: DrunkOnJava/rvt-rs #2379, #2410). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
-# (the pin from git, the patch applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
+# (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
 [patch."https://github.com/DrunkOnJava/rvt-rs"]
 rvt = { path = "../rvt-readers/src/rvt-rs-patched" }
 

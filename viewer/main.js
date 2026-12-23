@@ -247,7 +247,7 @@ async function initViewer() {
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
-        'nf_tree_lens.js?v=35f87733',
+        'nf_tree_lens.js?v=ce1eab8e',
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=37c151d1',
         'nf_room.js?v=e0b3d05f',

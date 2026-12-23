@@ -1092,6 +1092,8 @@
   // { report: [...], rooms: [...] } — report matches ROOM_WALKER_JS_PORT.md Task 3's required table
   // shape (building/count/method/status/total is assembled by the CALLER, which knows the building
   // name; this function reports per-storey).
+  /** Per-storey compile pass: rooms from wall and door enclosure, and each walked storey's floor.
+   *  @answers {derives} storey floor level — the mean base z of the storey's walls (§STOREY_DATUM_FLOOR), written by writeRooms as spatial_structure 'STC_' rows (center_z); it is what a model that states no storeys has, and the owner reads those rows as a candidate */
   function compileRooms(db) {
     var stGuid = {};
     // compile_rooms.py wraps this in try/except: a never-walked building (fresh import, or this

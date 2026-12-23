@@ -773,6 +773,8 @@
     });
     return { ladder: out, runs: runs.length, repeatedNames: Object.keys(byName).filter(function (n) { return byName[n].length > 1; }).length, relabelled: relabelled };
   }
+  /** The frame test: which storey ladder, of the candidates in preference order, holds this geometry.
+   *  @answers {owner} storey floor level — named in bim-compiler prompts/4D_MODEL_INTEGRITY.md section I; candidates from _storeyDatumCandidates */
   function _chooseStoreyDatum(cands, ezs) {
     var sorted = ezs.slice().sort(function (a, b) { return a - b; });
     var n = sorted.length;
