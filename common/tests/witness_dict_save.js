@@ -142,7 +142,8 @@ const provedNew = r => r.runs && r.dict_exact;
 
   // every engine call of the tree outside tests (common/ too), and the dictionary of each app that has one
   const calls = new Map(), apps = new Set(['viewer']);
-  for (const app of [...gen.APPS, 'common']) for (const f of gen.listFiles(ROOT, app)) { if (f === 'common/dict_save.js') continue; const s = read(f); if (!/\bDictSave\s*\./.test(s)) continue; const cs = freeze.engineCalls(s); if (cs.length) { calls.set(f, cs); if (app !== 'common') apps.add(app); } }
+  for (const app of gen.APPS) for (const f of gen.listFiles(ROOT, app)) { if (f === 'common/dict_save.js') continue; const s = read(f); if (!/\bDictSave\s*\./.test(s)) continue; const cs = freeze.engineCalls(s); if (cs.length) { calls.set(f, cs); if (app !== 'common') apps.add(app); } }
+  STAYS.forEach(x => apps.add(x.file.split('/')[0]));   // a listed hand-written save is looked for in its own app's dictionary (common/ too, JASAD R1)
   const total = [...calls.values()].flat().length, pair = pairUp(SITES, calls, NEW), access = [], contract = { undeclared: 0, lost: 0 };
   let declared = null;
   for (const app of apps) {   // one reference schema, the tracked ERP seed; the rest is the tables' own CREATE / ALTER in the files

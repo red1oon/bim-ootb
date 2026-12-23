@@ -5,7 +5,7 @@
 //
 // ISSUE THIS PROVES OR DISPROVES: "a second writer of a table slips in unseen". The code as it is today was extracted and frozen;
 // from then on a file that starts writing a table must be added to the table's line, where a reviewer sees it.
-// PROVES: scripts/gen_code_dict.js G3, viewer/questions.json
+// PROVES: scripts/gen_code_dict.js G3, viewer/questions.json, common/questions.json
 //
 // POPULATION: every (table, writer file) pair the extractor finds in THIS tree (N from the code). Needs no building DB: a writer is
 // named by the tokenizer, so the check gives the same answer on any machine (T5 proves that when schemas are there).

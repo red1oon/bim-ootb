@@ -133,10 +133,15 @@ function rulesOf(o) {
   return rows;
 }
 
+/** JASAD R1: the common files an app's manifest lists, from the dictionary's CF_Module.LoadedBy (a dictionary built before R1 holds no common file). */
+function sharedOf(Q, app) {
+  if (app === 'common') return [];
+  try { return new Q('CF_Module', "App='common' AND LoadedBy LIKE ?").setParameters('%' + app + '%').setSelectColumns('File').list().map(r => r.File); } catch (e) { return []; }
+}
 /** The static DDL the OTHER files of the app run (the dictionary's DDL rows), for the one-file run: the full build runs every file's DDL into every schema. */
 function otherDdl(Q, file, app) {
-  const seen = new Set(), out = [];
-  for (const r of new Q('CF_TableAccess', "Mode='DDL' AND File<>? AND File LIKE ?").setParameters(file, app + '/%').setSelectColumns('File', 'Line', 'SqlText').setOrderBy('File, Line').list()) {
+  const seen = new Set(), out = [], shared = new Set(sharedOf(Q, app));
+  for (const r of new Q('CF_TableAccess', "Mode='DDL' AND File<>?").setParameters(file).setSelectColumns('File', 'Line', 'SqlText').setOrderBy('File, Line').list().filter(r => r.File.startsWith(app + '/') || shared.has(r.File))) {
     const k = r.File + '|' + r.Line + '|' + r.SqlText; if (seen.has(k) || String(r.SqlText).includes('${}')) continue; seen.add(k); out.push({ file: r.File, line: r.Line, text: r.SqlText }); }
   return out;
 }

@@ -682,7 +682,7 @@ function activate(context) {
     if (!sourceRoot || !document || !document.uri || document.uri.scheme === 'untitled' || !/\.m?js$/.test(document.uri.fsPath || '') || !document.uri.fsPath.startsWith(sourceRoot + path.sep)) return Promise.resolve(null);
     const rel = path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/'), cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null;
     const mode = String((cfg && cfg.get('assist')) || 'on'), extra = (cfg && cfg.get('adviseRules')) || [];
-    if (mode === 'off' || !/^(?:viewer|modeller|erp)\//.test(rel)) { adviseDiag.delete(document.uri); adviseRows.delete(document.uri.fsPath); return Promise.resolve(null); }
+    if (mode === 'off' || !/^(?:viewer|modeller|erp|common)\//.test(rel)) { adviseDiag.delete(document.uri); adviseRows.delete(document.uri.fsPath); return Promise.resolve(null); }
     const args = [path.join(sourceRoot, 'devtools', 'code-facts', 'code-facts.js'), 'advise', rel, '--json', '--root', sourceRoot].concat(Array.isArray(extra) && extra.length ? ['--rules', extra.join(',')] : []);
     return new Promise(res => { const ch = cp.spawn(process.execPath, args, { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let buf = '', err = '';
       ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { err += d; });
@@ -761,7 +761,7 @@ function activate(context) {
     const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
     const PT = require(path.join(st.root, 'devtools', 'code-facts', 'pattern.js')), ed = vscode.window.activeTextEditor;
     const file = ed && ed.document && ed.document.uri && ed.document.uri.fsPath ? path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/') : '';
-    if (!/^(?:viewer|modeller|erp)\//.test(file)) { vscode.window.showWarningMessage('Code Facts: open a file of viewer / modeller / erp first (the pattern is copied from that app)'); return { ok: false, why: 'not an app file' }; }
+    if (!/^(?:viewer|modeller|erp|common)\//.test(file)) { vscode.window.showWarningMessage('Code Facts: open a file of viewer / modeller / erp / common first (the pattern is copied from that app)'); return { ok: false, why: 'not an app file' }; }
     if (!table) { const app = file.split('/')[0], ts = new st.Query('CF_Table', 'Apps LIKE ? AND Kind NOT IN (?, ?)').setParameters('%' + app + '%', 'run-time name', 'none').setSelectColumns('Name', 'Readers', 'Writers').setOrderBy('Readers + Writers DESC, Name').list();
       const p = await vscode.window.showQuickPick(ts.map(t => ({ label: t.Name, description: t.Writers + ' writers, ' + t.Readers + ' readers' })), { title: 'Code Facts: insert a read / write of a table', placeHolder: 'the tables of ' + app }); if (!p) return { ok: false, why: 'cancelled' }; table = p.label; }
     if (!mode) { const p = await vscode.window.showQuickPick([{ label: 'Read', m: 'R' }, { label: 'Write', m: 'W' }], { title: 'Code Facts: ' + table }); if (!p) return { ok: false, why: 'cancelled' }; mode = p.m; }
@@ -824,7 +824,7 @@ function activate(context) {
     const ed = vscode.window.activeTextEditor;
     if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
     const fn = codeDict.functionAt(st, file, line);
-    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp is not in it)'); return { ok: false, why: 'no function' }; }
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp / common is not in it)'); return { ok: false, why: 'no function' }; }
     const rows = codeDict.outline(st, file, fn);
     if (!rows.length) { vscode.window.showInformationMessage('Code Facts: ' + fn.Name + ' has no step to list (arithmetic only, or an empty body)'); return { ok: true, fn, rows }; }
     if (show !== false) await dictShow('outline of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);

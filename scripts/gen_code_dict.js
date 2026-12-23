@@ -23,6 +23,10 @@ const KW = new Set(('select from where join inner left right full outer cross na
   'if exists temp temporary virtual unique primary key default check references case when then else end distinct with recursive ' +
   'replace abort fail ignore rollback indexed returning window over partition asc desc collate').split(' '));
 
+const PAGE_APPS = ['viewer', 'modeller', 'erp'];   // the apps with a page and a modules.json
+const APPS = PAGE_APPS.concat('common');          // JASAD R1: common/, the shared files, is the dictionary's fourth app
+const VENDORED = /(?:^|\/)pdfwriter\//;            // a bundled library in common/ (devtools/code-facts/sustain.js counts pdfwriter/ as vendored): read for what it publishes, no rows of its own
+
 const START = new RegExp('^\\s*(?:' + [
   'SELECT\\b', 'INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO\\b', 'REPLACE\\s+INTO\\b', 'UPDATE\\s+(?:OR\\s+\\w+\\s+)?\\S+\\s+SET\\b', 'DELETE\\s+FROM\\b',
   'CREATE\\s+(?:TEMP(?:ORARY)?\\s+)?(?:UNIQUE\\s+)?(?:VIRTUAL\\s+)?(?:TABLE|INDEX|VIEW|TRIGGER)\\b', 'DROP\\s+(?:TABLE|INDEX|VIEW|TRIGGER)\\b',
@@ -262,7 +266,8 @@ function dictSaveText(prop, args) {
 const ROW_SAVE = new RegExp('^\\s*(?:INSERT\\s+(?:OR\\s+(?:REPLACE|IGNORE)\\s+)?INTO\\s+\\w+\\s*(?:\\([\\w\\s,]+\\)\\s*)?VALUES\\s*\\(\\s*\\?(?:\\s*,\\s*\\?)*\\s*\\)' +
   '|DELETE\\s+FROM\\s+\\w+(?:\\s+WHERE\\s+\\w+\\s*=\\s*\\?(?:\\s+AND\\s+\\w+\\s*=\\s*\\?)*)?' +
   '|UPDATE\\s+\\w+\\s+SET\\s+\\w+\\s*=\\s*\\?(?:\\s*,\\s*\\w+\\s*=\\s*\\?)*\\s+WHERE\\s+\\w+\\s*=\\s*\\?(?:\\s+AND\\s+\\w+\\s*=\\s*\\?)*)\\s*;?\\s*$', 'i');
-const isRowSave = sql => ROW_SAVE.test(sql), isHandRowSave = a => !/^erp\//.test(a.file) && a.mode === 'W' && !/^DictSave\./.test(a.handle) && isRowSave(a.sql);   // the ERP keeps its own save (erp/ws_kernel.js applier)
+const isRowSave = sql => ROW_SAVE.test(sql), isHandRowSave = a => !/^erp\//.test(a.file) && a.mode === 'W' && !/^DictSave\./.test(a.handle) && isRowSave(a.sql)   // the ERP keeps its own save (erp/ws_kernel.js applier)
+  && (!/^common\//.test(a.file) || /\b(?:viewer|modeller)\b/.test(a.loadedBy || ''));   // R1: a shared file counts when the Viewer's or the Modeller's manifest lists it
 function scanFile(espree, src, TAG_RE) {
   let ast;
   const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
@@ -361,6 +366,7 @@ function appSurface(root, env) {   // env: extra variables for the run (JASAD I2
 
 // ── the generator ─────────────────────────────────────────────────────────────────────────────────────────────────
 function defaultRefs(root, app) {
+  if (app === 'common') { const u = new Map(); for (const a of PAGE_APPS) for (const p of defaultRefs(root, a)) if (!u.has(path.basename(p))) u.set(path.basename(p), p); return [...u.values()]; }   // JASAD R1: a shared file is judged against the union of the three apps' schemas
   const out = [], seen = new Set(), own = app && app !== 'erp' ? [path.join(root, app), paths.home('bim-ootb', app)] : [];   // an app's own small DBs (the modeller's rules and library files)
   for (const dir of [path.join(root, 'buildings'), paths.home('bim-ootb', 'buildings')].concat(own)) {   // a worktree holds few building DBs (most are gitignored): the shared checkout's are read too
     if (fs.existsSync(dir)) for (const n of fs.readdirSync(dir).sort()) {
@@ -372,9 +378,16 @@ function defaultRefs(root, app) {
   return out;
 }
 
+/** JASAD R1: file -> the apps whose <app>/modules.json lists it (the manifest is the one list), and that manifest's entry. */
+function manifests(root) {
+  const by = {}; for (const a of PAGE_APPS) { try { by[a] = JSON.parse(fs.readFileSync(path.join(root, a, 'modules.json'), 'utf8')).modules || {}; } catch (e) { by[a] = {}; /* an app with no manifest yet */ } }
+  const entry = (a, f) => by[a][f] || by[a][f.replace(a + '/', '')];
+  return { entry, loadedBy: f => PAGE_APPS.filter(a => entry(a, f)) };
+}
+
 /**
  * Build the dictionary rows for one app.
- * @param {{root:string, app:string, refs?:string[], log?:(l:string)=>void, surfaceEnv?:object, ddl?:{file:string,line:number,text:string}[]}} o
+ * @param {{root:string, app:string, refs?:string[], log?:(l:string)=>void, surfaceEnv?:object, ddl?:{file:string,line:number,text:string}[], scans?:Map<string,object>}} o  scans: common/ files already parsed (buildAll: one scan per file)
  * @returns {Promise<object>} { modules, tables, functions, access, units, stats, refs }
  */
 async function build(o) {
@@ -392,17 +405,18 @@ async function build(o) {
   for (const { f, rows } of perFile) log(`§CODE_DICT_REF file=${path.basename(f)} objects=${rows.length} added_to_union=${load(ref, rows, 'db:' + path.basename(f))}`);
   const erpRows = perFile.filter(x => /ad_seed\.db$/.test(x.f)).flatMap(x => x.rows);
   for (const { f, rows } of perFile) if (!/ad_seed\.db$/.test(f)) { const d = new SQL.Database(); load(d, rows); load(d, erpRows); schemas.push({ name: path.basename(f), db: d }); }
-  let manifest = {}; try { manifest = JSON.parse(fs.readFileSync(path.join(root, app, 'modules.json'), 'utf8')).modules || {}; } catch (e) { /* an app with no manifest yet */ }
+  const MF = manifests(root), scans = o.scans || new Map();
   const dnMs0 = DN.ms();
-  const files = listFiles(root, app), scanned = [], parseErrors = [];
+  const files = listFiles(root, app).filter(f => app !== 'common' || !VENDORED.test(f)), scanned = [], parseErrors = [];
   let TAG_RE = null; try { TAG_RE = require(path.join(root, 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE; } catch (e) { try { TAG_RE = require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE; } catch (e2) { /* no tag grammar: no tag rows */ } }
-  for (const f of files) { const s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), TAG_RE); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
+  const scanOf = f => { let s = f.startsWith('common/') && scans.get(f); if (!s) { s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), TAG_RE); if (f.startsWith('common/')) scans.set(f, s); } return s; };
+  for (const f of files) { const s = scanOf(f); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
   // G8 the middle. (1) module globals: who publishes a name (this app's files and common/), who uses `Name.member` from ANOTHER file
   const publishers = new Map(), pubOf = new Map();
   const notePub = (file, names) => { pubOf.set(file, names); names.forEach(n => { if (!publishers.has(n)) publishers.set(n, []); publishers.get(n).push(file); }); };
   scanned.forEach(s => notePub(s.file, s.published));
-  const commonScans = [];   // common/ is read for what it publishes and (G10) for the functions a call can land on; its own rows belong to no app
-  if (app !== 'common') for (const f of listFiles(root, 'common')) { try { const cs = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), null); notePub(f, cs.published); commonScans.push({ file: f, functions: cs.functions, topFns: cs.topFns }); } catch (e) { /* unreadable: not a publisher */ } }
+  const commonScans = [];   // an app reads common/ for what it publishes, (G10) for the functions a call can land on, and (R1) for the tables the shared files its manifest lists create; their rows are the app `common`'s own
+  if (app !== 'common') for (const f of listFiles(root, 'common')) { try { const cs = scanOf(f); notePub(f, cs.published); commonScans.push({ file: f, functions: cs.functions, topFns: cs.topFns, units: cs.units }); } catch (e) { /* unreadable: not a publisher */ } }
   const globalUses = [];
   for (const s of scanned) { const mine = new Set(pubOf.get(s.file) || []);
     for (const u of s.members) { const al = s.aliases[u.o]; let target = null;
@@ -420,8 +434,14 @@ async function build(o) {
   // 2. the code's own static DDL joins every reference schema (a table or column the app creates itself is real too)
   //    o.ddl (JASAD I2, a one-file run): the static DDL the REST of the tree runs, [{file, line, text}] from the dictionary, taken in the same file order
   const ddlUnits = []; for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) ddlUnits.push({ file: s.file, line: u.line, text: u.text });
-  if (o.ddl) { ddlUnits.push(...o.ddl); ddlUnits.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line); }
-  for (const u of ddlUnits) for (const st of splitStatements(u.text)) if (/^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)) {
+  //    R1: an app also takes the static DDL of the common files its manifest lists, AFTER its own (where both create a table, the app's definition stays)
+  for (const c of commonScans) if (MF.loadedBy(c.file).includes(app)) for (const u of c.units) if (!u.text.includes(MARK)) ddlUnits.push({ file: c.file, line: u.line, text: u.text });
+  const shared = f => app !== 'common' && f.startsWith('common/') ? 1 : 0;
+  if (o.ddl) ddlUnits.push(...o.ddl);
+  ddlUnits.sort((a, b) => shared(a.file) - shared(b.file) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
+  const ddlRuns = ddlUnits.flatMap(u => splitStatements(u.text).filter(st => /^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)).map(st => ({ u, st })));
+  //    an ALTER is run again after every CREATE: one may add a column to a table that a file later in this order creates
+  for (const { u, st } of ddlRuns.concat(ddlRuns.filter(x => /^\s*ALTER/i.test(x.st)))) {
     const t = tokenize(st).acc.find(a => a.mode === 'DDL');
     schemas.forEach((sc, i) => { try { sc.db.exec(st); if (i === 0 && t && /^\s*CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)/i.test(st) && !tableSrc.has(t.table)) tableSrc.set(t.table, 'code:' + u.file + ':' + u.line); } catch (e) { /* exists already or unsupported module */ } });
   }
@@ -481,7 +501,7 @@ async function build(o) {
         else { stats.unknown++; stats.unknown_by[why] = (stats.unknown_by[why] || 0) + 1; }
         if (certainty === 'EXACT' || certainty === 'PARTIAL' || certainty === 'DIFF') stats.static++;
         const sqlText = st.split(MARK).join('${}').replace(/\s+/g, ' ').trim();
-        for (const a of tk.acc) access.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, table: a.table, mode: a.mode, handle: u.call, certainty, why, detail, sql: sqlText });
+        for (const a of tk.acc) access.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, table: a.table, mode: a.mode, handle: u.call, certainty, why, detail, sql: sqlText, loadedBy: MF.loadedBy(s.file).join(', ') });
         for (const d of DN.sql(st, tk.acc)) dataNames.push(Object.assign(d, { file: s.file, line: u.line, pos: u.pos, stmt: u.line, fn: u.fn, fnLine: u.fnLine }));   // JASAD L1: the pset / property names this statement tests or writes
         if (!tk.acc.length) access.push({ file: s.file, line: u.line, fn: u.fn, fnLine: u.fnLine, table: '(none)', mode: 'R', handle: u.call, certainty, why, sql: sqlText });
       }
@@ -534,7 +554,8 @@ async function build(o) {
     let cols = ''; try { const r = ref.exec(`SELECT group_concat(name, ', ') FROM pragma_table_info('${t.replace(/'/g, "''")}')`); cols = (r[0] && r[0].values[0][0]) || ''; } catch (e) { /* not in the reference schema */ }
     tables.push({ name: t, source: tableSrc.get(t) || (t === 'sqlite_master' || t === 'sqlite_schema' ? 'sqlite' : 'not in the reference schema'), kind: roots.kinds.get(t) || '', columns: cols });
   }
-  const modules = files.map(f => { const m = manifest[f] || manifest[f.replace(app + '/', '')]; return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0 }; });
+  const modules = files.map(f => { const by = MF.loadedBy(f), from = app === 'common' ? by[0] : by.includes(app) ? app : null, m = from ? MF.entry(from, f) : null;   // R1: a shared file is "in a manifest" when any app lists it; load / owner / deps are the first such app's
+    return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0, loadedBy: by.join(', ') }; });
   schemas.forEach(sc => sc.db.close());
   return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
     fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
@@ -556,11 +577,10 @@ function proofRows(root, parts) {
     bad_path: idx.bad.length, proves_lines: idx.lines, with_proves: [...idx.perWitness.keys()].length };
   return { witnesses, proofs, witnessStats, badProofs: idx.bad };
 }
-const APPS = ['viewer', 'modeller', 'erp'];
 /** Several apps as ONE dictionary: a table is one row whatever app touches it; a module keeps its app. */
 async function buildAll(o) {
-  const apps = o.apps || APPS, parts = [];
-  for (const app of apps) parts.push(await build({ root: o.root, app, refs: o.refs, log: o.log }));
+  const apps = o.apps || APPS, parts = [], scans = new Map();
+  for (const app of apps) parts.push(await build({ root: o.root, app, refs: o.refs, log: o.log, scans }));
   const proof = proofRows(path.resolve(o.root), parts);
   if (parts.length === 1) return Object.assign(parts[0], proof);
   const tables = new Map(), stats = { unknown_by: {} };
@@ -585,7 +605,7 @@ async function buildAll(o) {
  */
 function tablesOf(res) {
   const modId = new Map(), tabId = new Map(), fnId = new Map(), apps = res.apps || [res.app], appId = f => apps.indexOf(f.split('/')[0]) + 1;
-  const CF_Module = res.modules.map((m, i) => { modId.set(m.file, i + 1); return { CF_Module_ID: i + 1, CF_App_ID: appId(m.file), Name: m.file, App: m.file.split('/')[0], File: m.file, IsInManifest: m.inManifest, LoadMode: m.load, Owner: m.owner, DepsCount: m.deps }; });
+  const CF_Module = res.modules.map((m, i) => { modId.set(m.file, i + 1); return { CF_Module_ID: i + 1, CF_App_ID: appId(m.file), Name: m.file, App: m.file.split('/')[0], File: m.file, IsInManifest: m.inManifest, LoadMode: m.load, Owner: m.owner, DepsCount: m.deps, LoadedBy: m.loadedBy }; });
   const names = new Map(res.tables.map(t => [t.name, t]));
   for (const a of res.access) if (!names.has(a.table)) names.set(a.table, { name: a.table, source: a.table === '(none)' ? 'a statement that names no table' : 'the name is built at run time', kind: a.table === '(none)' ? 'none' : 'run-time name', columns: '' });
   const count = (t, mode) => new Set(res.access.filter(a => a.table === t && (mode === 'W' ? a.mode !== 'R' : a.mode === 'R')).map(a => a.file + ':' + a.line)).size;
