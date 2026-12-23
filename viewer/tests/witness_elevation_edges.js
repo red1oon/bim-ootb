@@ -34,7 +34,7 @@ let fails = 0; const ck = (id, ok, d) => { if (!ok) fails++; console.log('§W_EL
   await pg.evaluate(() => window.open2DPlans()); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {});
   const got = {};
   for (const v of ['front', 'rear', 'left', 'right']) {
-    const n0 = L.length; await pg.evaluate(v => { const b = document.querySelector('#grid-overlay-panel .grid-view-btn[data-view="' + v + '"]'); if (b) b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, v);
+    const n0 = L.length; await pg.evaluate(v => { const b = document.querySelector('#grid-overlay-panel .grid-view-btn[data-view="c:' + v + '"]'); if (b)   /* the side's row of model_views (M2D-LOCK-ROW) */ b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, v);
     for (let i = 0; i < 60 && !L.slice(n0).some(l => /§GRID_VIEW contours=elevation/.test(l)); i++) await pg.waitForTimeout(500);
     const mine = L.slice(n0), gv = mine.find(l => /§GRID_VIEW contours=elevation/.test(l)) || '', pr = mine.find(l => /§EL_PROJECT/.test(l)) || '';
     got[v] = { edges: +(/edges=(\d+)/.exec(gv) || [])[1], elements: +(/elements=(\d+)/.exec(pr) || [])[1] };

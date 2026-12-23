@@ -54,7 +54,7 @@ var GridContours = (function() {
    * Render section cut contours as Three.js Lines.
    * @param {Object} APP — viewer app
    * @param {Array} contourData — from SectionCut.sectionCut(): [{ifcClass, contours: [{points}]}]
-   * @param {string} viewMode — 'floor' or 'floor1'
+   * @param {string} viewMode — the row's view_id (a label for the log; the drawing rules are GridConfig's 'plan')
    * @param {number} cutZ — IFC Z of section cut
    * @returns {THREE.Group}
    */
@@ -115,7 +115,7 @@ var GridContours = (function() {
 
     for (var i = 0; i < contourData.length; i++) {
       var el = contourData[i];
-      var style = GridConfig.styleFor(viewMode, el.ifcClass);
+      var style = GridConfig.styleFor('plan', el.ifcClass);
       var contours = el.contours || [];
       var doFill = !!FILL_CLASSES[el.ifcClass];
 
@@ -185,7 +185,7 @@ var GridContours = (function() {
    * Render elevation edges as Three.js LineSegments.
    * @param {Object} APP
    * @param {Array} edgeData — from Elevation.generateElevation(): [{ifcClass, edges: [[h0,v0,h1,v1]], depth}]
-   * @param {string} viewMode — 'front','rear','left','right'
+   * @param {string} viewMode — the face the row looks at (ModelViews.faceOf): 'front','rear','left','right'; the drawing rules are GridConfig's 'elevation'
    * @param {Object} env — building envelope {xMin,xMax,yMin,yMax,zMin,zMax}
    * @returns {THREE.Group}
    */
@@ -198,7 +198,7 @@ var GridContours = (function() {
 
     for (var i = 0; i < edgeData.length; i++) {
       var el = edgeData[i];
-      var style = GridConfig.styleFor(viewMode, el.ifcClass);
+      var style = GridConfig.styleFor('elevation', el.ifcClass);
       var edges = el.edges || [];
       if (edges.length === 0) continue;
 
@@ -237,12 +237,12 @@ var GridContours = (function() {
    * Render horizontal level markers on elevation views.
    * @param {Object} APP
    * @param {Array} storeys — from SectionCut.detectStoreys(): [{name, floorZ}]
-   * @param {string} viewMode
+   * @param {string} viewMode — the face, as renderEdges
    * @param {Object} env — building envelope
    * @returns {THREE.Group}
    */
   function renderLevelMarkers(APP, storeys, viewMode, env) {
-    var markerCfg = GridConfig.levelMarkersFor(viewMode);
+    var markerCfg = GridConfig.levelMarkersFor('elevation');
     if (!markerCfg || !markerCfg.enabled) return null;
 
     var group = ensureGroup(APP);
@@ -296,13 +296,13 @@ var GridContours = (function() {
    * Add door arcs to the contour group.
    * @param {Object} APP
    * @param {Array} arcs — from DoorArcs.generateArcs()
-   * @param {string} viewMode
+   * @param {string} viewMode — the row's view_id (log label)
    * @param {number} cutZ
    */
   function addDoorArcs(APP, arcs, viewMode, cutZ) {
     if (!arcs || arcs.length === 0) return;
     var group = ensureGroup(APP);
-    var style = GridConfig.styleFor(viewMode, 'IfcDoor');
+    var style = GridConfig.styleFor('plan', 'IfcDoor');
 
     for (var i = 0; i < arcs.length; i++) {
       var arcLine = DoorArcs.createArcLine(arcs[i], APP.ifc2three, cutZ, style);
