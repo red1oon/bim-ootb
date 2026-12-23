@@ -40,6 +40,9 @@
 #       PIN_REVIT_OTHER_SAVE="label=/revit.ifc": a Revit IFC known to be ANOTHER save of that file is measured and counted, never a verdict.
 #       PM3_RED: the same mesh moved to map coordinates must give the same volume (the centred sum does, the origin sum does not), and a
 #       Revit body that has voids must be smaller net than uncut (the judge can see a void).
+#       PM3_JUDGED not_measured (§RVT-BEAM-SHAPE): a changed body the judge could not measure (Revit's file has that ElementId under ANOTHER class, so
+#       class + ElementId finds nothing) is counted on the file's own line. Until 2026-12-23 that line printed unjudged=0 beside 8 such bodies; the
+#       verdict's "changed bodies unjudged" counted them all along.
 #   PM4 measurement: saved-mesh refusal reasons that changed, seconds and peak memory per reader
 #   PM5 the tab's reader: the vendored wasm (Node, the page's own two calls) writes the same IFC as the NEW native reader on a public sample
 #   PM6 the tab's limit (§RVT-PIN-C696CD4): upstream reads 8,000,000 values of one saved graph on a 64-bit build and 1,000,000 on a 32-bit one
@@ -464,7 +467,7 @@ def main():
                         log('§W_RVT_PIN_MOVE_PM3_RED_VOIDS a Revit body with %d void(s): uncut_m3=%.3f net_m3=%.3f → %s' % (nv['revit'], vu, vn, 'PASS (the judge sees the void)' if okv else 'FAIL'))
                         if not okv: fails.append('PM3_RED_VOIDS')
                 except Exception as ex:
-                    unjudged += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED %s' % (lab, c, repr(ex)[:140]))
+                    unjudged += 1; tally['NOT_MEASURED'] += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED %s' % (lab, c, repr(ex)[:140]))
                 continue
             try:
                 d = os.path.join(WORK, 'pm3'); os.makedirs(d, exist_ok=True); M = {}
@@ -480,8 +483,8 @@ def main():
             except Exception as ex:
                 unjudged += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED %s' % (lab, c, repr(ex)[:140]))
         if tally:
-            log('§W_RVT_PIN_MOVE_PM3_JUDGED file=%s reference=%s better=%d same=%d worse=%d unjudged=%d void_missing_before_and_after=%d uncut_body_further=%d' % (
-                lab, 'another_save(counted, no verdict)' if lab in other else 'revit', tally['BETTER'], tally['SAME'], tally['WORSE'], tally['UNJUDGED'], tally['void_missing'], tally['uncut_further']))
+            log('§W_RVT_PIN_MOVE_PM3_JUDGED file=%s reference=%s better=%d same=%d worse=%d unjudged=%d not_measured=%d void_missing_before_and_after=%d uncut_body_further=%d' % (
+                lab, 'another_save(counted, no verdict)' if lab in other else 'revit', tally['BETTER'], tally['SAME'], tally['WORSE'], tally['UNJUDGED'], tally['NOT_MEASURED'], tally['void_missing'], tally['uncut_further']))
             if lab in other: partial.append('PM3 %s: its Revit IFC is another save (%d nearer, %d further, counted)' % (lab, tally['BETTER'], tally['WORSE']))
         ro, rn = o['reasons'], n['reasons']; d = {k: (ro.get(k, 0), rn.get(k, 0)) for k in set(ro) | set(rn) if ro.get(k, 0) != rn.get(k, 0)}
         log('§W_RVT_PIN_MOVE_PM4 file=%s refusals old=%d new=%d changed_reasons=%s' % (lab, sum(ro.values()), sum(rn.values()), d))
