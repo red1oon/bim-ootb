@@ -104,7 +104,7 @@ drawn along their line now take Revit's saved shape, every one right by distance
 witnesses pass with it; the tab's wasm and the instrument are rebuilt from both patches. **Jebel: 9,571 -> 13,024 of 14,286 right on the part's own bar (11,553 of them also by volume); fallback blocks 4,067 -> 606.**
 Branch `feat/rvt-beam-shape`, a DRAFT PR until the close (owner's rule); if it is merged, `main` reads with pin `10a3c6ae` + patches 0004 and 0006.
 **Next job, by blocks removed (606 left on Jebel: 391 stand-in boxes, 153 not read, 53 off-bar bodies from the record's box, 9 beams):**
-1. ✅ **DONE the same session: the convert-once store's key now carries the reader** (`prompts/LargeRVT.md` §4b-K, witness W-RVT-CACHE-KEY PASS in Node with a RED against the old code; the browser witness W-RVT-CACHE not re-run).
+1. ✅ **DONE the same session: the convert-once store's key now carries the reader** (`prompts/LargeRVT.md` §4b-K, witness W-RVT-CACHE-KEY PASS in Node with a RED against the old code; the browser witness W-RVT-CACHE PASS with a new claim C6).
    A file opened before a reader change is read again by the new reader; without it patch 0006 would not have reached a user who had already opened the structure file.
 2. **Patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board** (the 391 stand-in boxes; item 3 below).
 3. The flat-faced beams (21 + 2 + 1), the seam fault (842 Jebel bodies; 2 unproven on one sample), one shared shape per type (the triangle cost's lever: Structure went 464,229 -> 960,029), the 153 not read, the class table (1c).
@@ -1594,7 +1594,7 @@ in `src/ifc/saved_meshes.rs`, the beam branch — where the saved shape decodes 
 **Not in it:** the flat-faced case (a saved shape of flat faces that is still not the rectangle: 21 + 2 + 1 beams counted), the seam fault, sharing one shape among the copies of a type (the cost's real lever), upstream (on hold).
 
 
-### RESULT 2026-12-23 (third session; every log read; logs, private paths and the run kit in `~/.cache/rvt_bridge/runs/beam_shape/`) — W-RVT-BEAM-SHAPE **PASS (partial: 2 unproven bodies on one public sample; the four pin witnesses each partial as before; no browser leg)**
+### RESULT 2026-12-23 (third session; every log read; logs, private paths and the run kit in `~/.cache/rvt_bridge/runs/beam_shape/`) — W-RVT-BEAM-SHAPE **PASS (partial: 2 unproven bodies on one public sample; the four pin witnesses each partial as before; the witness runs no browser leg itself: one was run after it, see BS7)**
 ```
 §W_RVT_BEAM_SHAPE verdict=PASS (partial; BS3_held_golden_nugget unproven=2 (within the bar, open edges, no volume); BS6_pin partial; BS6_doors partial; BS6_flip partial; BS6_blocks partial; BS7 browser legs not run)
    §W_RVT_BEAM_SHAPE_BS0 pinned_tree head=10a3c6ae0f30 pin=10a3c6ae0f30 patches=2 (0004,0006) each_reverses_cleanly=True files_changed_in_tree=2 = files_the_patches_name=2 → PASS ; unit_suite "test result: ok. 346 passed; 0 failed" → PASS
@@ -1638,7 +1638,10 @@ in `src/ifc/saved_meshes.rs`, the beam branch — where the saved shape decodes 
   - W-RVT-FLIP-DOORS **PASS (partial; F2b)**: 76 of 80 doors within 5 cm, lost = 0. W-RVT-BLOCKS **PASS (partial; F2b)**: lost = 0 on six files, kept bodies the same (structure 402 of 402), the instrument's histogram equals the reader's on the school, the wasm is built from today's patch set.
 - **BS7:** the tab's wasm rebuilt from pin + 0004 + 0006: 15,958,380 bytes, sha256 `e5bd44609e0a…`, patch set `582e8f6bcf490bea` (recorded in `tools/rvt-readers/patches/rvt_bg.wasm.sha256`). **BS7_TAB, the tab's reader on files that hold such beams** (the vendored wasm in Node with the page's own two calls, each run in its own capped scope): the Japanese sample 2,017 products, 0 bodies differing from the
   patched native reader's, 66 differing from the unpatched one's; **Jebel Structure 4,057 products, 0 differing from the patched native reader's, the whole text equal but for its stamps, 3,461 differing from the unpatched one's**
-  (Node peak 2,600 MB). So the tab's reader WRITES the round bars. **No browser leg was run** (no browser, no GPU without the owner's word): that the tab DRAWS them is not shown here.
+  (Node peak 2,600 MB). So the tab's reader WRITES the round bars. **A browser leg, run after the witness (headless, `--disable-gpu`, software rendering: no card used; Puppeteer's own Chrome is gone from this machine, the installed test Chromium was used):**
+  W-RVT-OPEN on the public Japanese sample in the Viewer page: `§W_RVT_OPEN_C_PARITY entities_tab=100362 entities_native=100362 → EQUAL` against the PATCHED native output (the unpatched reader writes 100,865 entities for that file, so the page ran
+  the new code), `import_done=true import_elements=2008`, the YELLOW line after the reload, tab peak 1,854 MB, 37 s; `verdict=PASS (partial: A,C_parity,C_db,C)` (B needs a big file; grids are not elements: 0 of 9, as before). **Still not shown:**
+  the vertices the page draws for those beams (the witness counts elements per class, not corners), and Jebel Structure in a page (160 MB in a headless software tab was not tried).
 
 **Found on the way (each fixed where it was a witness's fault, said in full because each was changed after a first run):**
 1. **W-RVT-DOOR-HOLES read FAIL on the structure file at its first run (`w_doors_run1_plain_control.out`: `DHa_struct`, `DHe_struct`, 3,461 bodies "not a door hole").** It was the control I gave it: the plain pin, so the two builds differed by BOTH
@@ -1647,8 +1650,8 @@ in `src/ifc/saved_meshes.rs`, the beam branch — where the saved shape decodes 
 2. **W-RVT-PIN-MOVE's per-file line printed `unjudged=0` beside 8 bodies it could not measure** (the final verdict counted them: "PM3 8 changed bodies unjudged"). The line now prints `not_measured=` as well (a print, no verdict changes); the witness was run again with it: `better=3453 same=0 worse=0 unjudged=0 not_measured=8`, the same verdict.
 3. **The convert-once store was keyed by the file's SHA-256 only** (`viewer/rvt_saved_params.js` `cached`; open item 5 of §RVT-PIN-10A3C6AE). A `.rvt` opened before this patch would have kept the OLD reader's IFC until the store was cleared:
    a user who had opened the structure file would still see square bars after the deploy. **FIXED the same session, in the same branch, under its own spec: `prompts/LargeRVT.md` §4b-K** (the key = the file + the reader's identity;
-   W-RVT-CACHE-KEY PASS in Node, RED against the old code; the browser witness W-RVT-CACHE not re-run).
+   W-RVT-CACHE-KEY PASS in Node, RED against the old code; the browser witness W-RVT-CACHE PASS with a new claim C6).
 4. The 2 Golden Nugget bodies: 0.7 mm from Revit's on parts 115 mm thick, open seams, no volume: shipped as **unproven** by the owner's rule, counted on their own line. The seam fault stays its own item.
 
-**What this does NOT show:** the browser drawing the new bodies; any model besides the four that hold such beams (the rule's safety rests on the rectangle argument, one control and one RED); the school (no beam of this kind was looked for there
+**What this does NOT show:** the corners a page draws for the new bodies (a page converting and importing them is shown on one public sample, above); any model besides the four that hold such beams (the rule's safety rests on the rectangle argument, one control and one RED); the school (no beam of this kind was looked for there
 beyond W-RVT-BLOCKS's "kept bodies the same"; it has no Revit export). Upstream: nothing sent, nothing drafted (on hold). **Not in the patch, still open:** the flat-faced beams (21 + 2 + 1), the seam fault, one shared shape per type, the 8 Hermite beams.
