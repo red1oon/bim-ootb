@@ -771,6 +771,18 @@ Run folder `~/.cache/rvt_bridge/runs/hermite_pin/` (`NOTE.txt`).
 - **The board's rows that are still blocks after it, by the reason the reader now gives (Jebel):** Electrical's 19 are a spline profile (upstream's #2101); Architecture's 16: 10 a spline profile, 2 still outside the repair scope (one is the runaway
   shape the cap holds), 4 other trims; Structure's 4 an open trim loop.
 
+## STEP 13 — SPEC: upstream's CURRENT build with its own switch, on the public samples only (2026-12-23 night, written before the build; owner: *"Do that one run on his current build first"*)
+STEP 12's figures are on our pin (`10a3c6ae`) with our patches. Upstream's `main` is now `3c03ca81` (v0.30.0 + 23 commits, 32 past the pin); its recovery is still off by default, its scope stop and its `1e-9` area limit are still in the source (read, not run).
+Nothing can be said to its maintainer about HIS code from a build 32 commits old with three patches of ours on it.
+- **Issue it proves or disproves:** "on upstream's own build of today, with upstream's own switch and nothing of ours, the recovery draws Revit's bodies on public Autodesk samples". A wrong answer = nothing draws (then the switch alone is not the
+  news), or a drawn body over the bar of its own thickness, or an element worse.
+- **Build A = upstream `3c03ca81`, no patch.** Each of the 12 public samples is read twice by it: plain, and with `RVT_2085_HERMITE_RECOVERY=1`. Where the two texts are equal but for the stamps the sample is NO-OP. Where they differ, both are scored on
+  the hardened board (rows: suffix `j` = plain, `k` = with the switch; both checked unused) and judged by W-RVT-HERMITE-SHAPES's own judge (block before -> body after: within its own bar, volume or surface area, worse anywhere, changed elsewhere).
+- **Build B, only if build A draws nothing or little:** the same commit + the two lines of our patch that are his code's limits (the area check at `1e-6`; the scope stop lifted under the cap), no railing rule, no flag. Same runs, rows suffix `l`.
+  It answers "what stands between his switch and the shapes", one change at a time if the two differ in effect.
+- **Also printed, because a pin move will need it:** what his build of today draws WITHOUT the switch against our pin's plain build on the same samples (elements right on their own bar, blocks), from the `j` rows against the kept `n` rows. Counted, not judged.
+- **Scope:** public files only; no Jebel, no school. Private run folder `~/.cache/rvt_bridge/runs/head_3c03ca81/`. One reader run per command, each capped, one heavy job at a time. Upstream: nothing is sent or drafted by this step; it only makes the numbers his.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
