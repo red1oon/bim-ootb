@@ -6,7 +6,7 @@
 // bim-compiler prompts/ERP_MODEL_LAYER.md §CHANGE-LIST E1-E2 — Witness: W-MODEL-ORACLE (fact_acct + m_cost* judged).
 // Facts are written through the SAME Trx (one signed group with the completion). Accounts are READ from the master
 // *_acct rows (C_ValidCombination → C_ElementValue), amounts from document rows, FX from C_Conversion_Rate — none invented.
-// Doc classes ported here: Doc_Order (no facts — commitment accounting off), Doc_InOut (customer shipment C- / vendor
+// Doc classes ported here: Doc_Order (PriceLastPO of a Purchase Order; no facts — commitment accounting off), Doc_InOut (customer shipment C- / vendor
 // receipt V+ via NotInvoicedReceipts), Doc_Invoice (ARI/ARC/API), Doc_Payment, Doc_AllocationHdr (payment / cash line ↔ SO/PO invoice, discount,
 // write-off, VAT tax correction; foreign-currency realized gain/loss lines (createInvoiceGainLoss / createPaymentGainLoss, W-NC5BCD-GAINLOSS); rounding corrections across several allocations stay NAMED — W-POST-ALLOCATION).
 // Doc_Movement (§60) and Doc_Inventory (§67: Physical Inventory / Internal Use / Cost Adjustment) are ported below on the same Doc/DocLine/createLine framework.
@@ -460,6 +460,29 @@
         var first = lines.filter(function (x) { return String(x.m_product_id) === String(l.m_product_id); }).sort(function (a, b) { return Number(a.c_invoiceline_id) - Number(b.c_invoiceline_id); })[0], px = D(first.priceactual);
         if (nz(po.c_currency_id) && String(po.c_currency_id) !== String(inv.c_currency_id)) { var r = rate(trx, inv.c_currency_id, po.c_currency_id, inv.dateinvoiced, inv.c_conversiontype_id); if (!r) return; px = px.multiply(r).setScale(T.precisionOf(trx, po.c_currency_id), HU); }
         trx.update('m_product_po', po, { pricelastinv: N(px) });
+      }); });
+  }
+
+  // Doc_Order.createFacts (acct/Doc_Order.java:336-447). A Purchase Order first runs updateProductPO (:342). The commitment and reservation facts (:347-442, CommitmentType other than None)
+  //   are not ported (bim-compiler prompts/SQLiteIDEMPIERE.md §G5-SPEC): no facts, Posted='Y'.
+  function Doc_Order(trx, o, as) {
+    var dt = T.dt(trx, docTypeIdOf(trx, 'c_order', o));
+    if (dt && dt.docbasetype === 'POO') {                                                    // DOCTYPE_POrder
+      var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [o.ad_client_id])[0];
+      if (ci && String(ci.a) === String(as.c_acctschema_id)) updateProductPOOrder(trx, o);  // :456-458 only the client's FIRST schema
+    }
+    return true;
+  }
+  // Doc_Order.updateProductPO :454-484: M_Product_PO.PriceLastPO of (line product, order partner) = PriceActual of the order's line with the lowest C_OrderLine_ID for that product,
+  //   converted to the row's currency on DateOrdered (currencyConvert: the target currency's standard precision). No rate: the row is left (the convention of updateProductPO for invoices above).
+  function updateProductPOOrder(trx, o) {
+    var lines = trx.find('c_orderline', { c_order_id: o.c_order_id }), seen = {};
+    lines.forEach(function (l) { if (!nz(l.m_product_id) || seen[l.m_product_id]) return; seen[l.m_product_id] = 1;
+      trx.find('m_product_po', { m_product_id: l.m_product_id, c_bpartner_id: o.c_bpartner_id }).forEach(function (po) {
+        var first = lines.filter(function (x) { return String(x.m_product_id) === String(l.m_product_id); }).sort(function (a, b) { return Number(a.c_orderline_id) - Number(b.c_orderline_id); })[0], px = D(first.priceactual);
+        var cur = nz(first.c_currency_id) ? first.c_currency_id : o.c_currency_id;
+        if (nz(po.c_currency_id) && String(po.c_currency_id) !== String(cur)) { var r = rate(trx, cur, po.c_currency_id, o.dateordered, o.c_conversiontype_id); if (!r) return; px = px.multiply(r).setScale(T.precisionOf(trx, po.c_currency_id), HU); }
+        trx.update('m_product_po', po, { pricelastpo: N(px) });
       }); });
   }
 
@@ -917,7 +940,7 @@
 
   // ── the Doc_* classes: createFacts(trx, doc, as, fact) ──
   var DOC = {
-    c_order: function () { return true; },                                                  // Doc_Order: no commitment accounting → no facts, Posted='Y'
+    c_order: function (trx, o, as) { return Doc_Order(trx, o, as); },
     m_inout: function (trx, io, as, F) { return Doc_InOut(trx, io, as, F); },
     m_matchinv: function (trx, mi, as, F) { return Doc_MatchInv(trx, mi, as, F); },
     m_matchpo: function (trx, mp, as, F) { return Doc_MatchPO(trx, mp, as, F); },
