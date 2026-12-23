@@ -100,7 +100,7 @@
 <link rel="preload" as="script" href="../common/model_views.js?v=80965a9c" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_views.js?v=12f79061" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_door_arcs.js?v=9e1d6600" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="section_cut.js?v=8d7b3220" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="section_cut.js?v=5ec2d4d8" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="elevation.js?v=c409ae11" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_contours.js?v=f5bf9e3d" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_dim_chains.js?v=1b38a638" media="(min-device-width: 1024px)">
@@ -110,7 +110,7 @@
 <link rel="preload" as="script" href="doc_canvas.js?v=27fbbef1" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_drag.js?v=b996d0f3" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_scissors.js?v=81cac306" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="grid_overlay.js?v=30584503" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="grid_overlay.js?v=27d16192" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="grid_assembler.js?v=81ecd707" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="print_sheet.js?v=a94a2862" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="wizard_orientation.js?v=ca2dfd97" media="(min-device-width: 1024px)">
@@ -1016,11 +1016,11 @@ var _DESK = [
   ['whatif.js?v=cc6ce268', 'whatif_panel.js?v=5f20011f'],
   ['import_db_builder.js?v=05fd75de'],
   ['import.js?v=33108682'],
-  ['grid_dims.js?v=1909aacc', 'grid_config.js?v=756ea279', '../common/model_views.js?v=80965a9c', 'grid_views.js?v=12f79061', 'grid_door_arcs.js?v=9e1d6600', 'section_cut.js?v=8d7b3220', 'elevation.js?v=c409ae11', 'grid_contours.js?v=f5bf9e3d', 'grid_dim_chains.js?v=1b38a638'],
+  ['grid_dims.js?v=1909aacc', 'grid_config.js?v=756ea279', '../common/model_views.js?v=80965a9c', 'grid_views.js?v=12f79061', 'grid_door_arcs.js?v=9e1d6600', 'section_cut.js?v=5ec2d4d8', 'elevation.js?v=c409ae11', 'grid_contours.js?v=f5bf9e3d', 'grid_dim_chains.js?v=1b38a638'],
   ['grid_state.js?v=9ac5f011'],
   ['grid_kinematics.js?v=f6c0129b', 'grid_recompose.js?v=9dda5935'],
   ['doc_canvas.js?v=27fbbef1'],
-  ['grid_drag.js?v=b996d0f3', 'grid_scissors.js?v=81cac306', 'grid_overlay.js?v=30584503', 'grid_assembler.js?v=81ecd707'],
+  ['grid_drag.js?v=b996d0f3', 'grid_scissors.js?v=81cac306', 'grid_overlay.js?v=27d16192', 'grid_assembler.js?v=81ecd707'],
   ['print_sheet.js?v=a94a2862'],
   ['wizard_orientation.js?v=ca2dfd97', 'wizard_storeys.js?v=6558c1c2', 'wizard_classify.js?v=f0d0ef31'],
   ['schedule_gate.js?v=6394adef'],
@@ -1212,7 +1212,7 @@ function _desk(i) {
      gates on it. room_walker load here is idempotent with navigate_find's lazy loader (it checks
      window.RoomWalker first). If any of the three fail, cpm_schedule logs §CELL_GATE unavailable
      and runs the graph engine unchanged — loud degrade, never silent. -->
-<script src="lib/room_walker.js?v=78e5828c" onerror="console.warn('§LOAD_FAIL lib/room_walker.js — compiled rooms unavailable, schedule falls back to graph engine')"></script>
+<script src="lib/room_walker.js?v=c6bdba66" onerror="console.warn('§LOAD_FAIL lib/room_walker.js — compiled rooms unavailable, schedule falls back to graph engine')"></script>
 <script src="lib/level_deriver.js?v=d2026521" onerror="console.warn('§LOAD_FAIL lib/level_deriver.js — level axis unavailable, schedule falls back to graph engine')"></script>
 <script src="location_axis.js?v=10de9201" onerror="console.warn('§LOAD_FAIL location_axis.js — cell gate unavailable, schedule falls back to graph engine')"></script>
 <script>_desk(27)</script>
@@ -1292,7 +1292,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=1aa6f8dd"></script>
+<script src="main.js?v=3c886e35"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

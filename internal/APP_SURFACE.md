@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4343 |
+| files scanned | 4345 |
 | distinct fields | 2105 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1854 |
 | read but never written (phantom) | 133 |
@@ -679,7 +679,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._gradeOff` | `scripts/probe_grade_hdr.js:37` | 2 | 2 |
 | `APP._gradePass` | — *phantom* | 0 | 2 |
 | `APP._gridGroup` | — *phantom* | 0 | 1 |
-| `APP._gridOverlayState` | `viewer/grid_overlay.js:1827` *(as `A.`)* | 1 | 15 |
+| `APP._gridOverlayState` | `viewer/grid_overlay.js:1853` *(as `A.`)* | 1 | 15 |
 | `APP._groundAlbedoGain` | `viewer/fx_photo_staging.js:120` *(as `A.`)* | 3 | 14 |
 | `APP._groundCfgDefault` | `viewer/tools.js:175` *(as `A.`)* | 1 | 5 |
 | `APP._groundConfig` | `viewer/tools.js:184` *(as `A.`)* | 3 | 9 |
@@ -753,7 +753,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._instanceGuids` | `viewer/streaming.js:559` *(as `A.`)* | 2 | 12 |
 | `APP._instanceMeta` | `viewer/nf_room.js:96` *(as `A.`)* | 3 | 206 |
 | `APP._interiorLightsOff` | `viewer/maxq_start.js:1590` *(as `A.`)* | 3 | 13 |
-| `APP._invalidateRoomGraph` | `viewer/nf_tree_lens.js:779` *(as `A.`)* | 1 | 3 |
+| `APP._invalidateRoomGraph` | `viewer/nf_tree_lens.js:777` *(as `A.`)* | 1 | 3 |
 | `APP._isAuthoredMatName` | `viewer/streaming.js:775` *(as `A.`)* | 1 | 12 |
 | `APP._isExporterPlaceholder` | `viewer/streaming.js:781` *(as `A.`)* | 1 | 10 |
 | `APP._isMobile` | `viewer/streaming.js:560` *(as `A.`)* | 1 | 21 |
@@ -1427,7 +1427,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._worldBoxDlodRestored` | `viewer/lp_geom_pick.js:86` *(as `A.`)* | 1 | 2 |
 | `APP._xlsxRequested` | `viewer/excel.js:13` *(as `A.`)* | 1 | 2 |
 | `APP.a` | — *phantom* | 0 | 1 |
-| `APP.activeBuilding` | `viewer/city.js:792` *(as `A.`)* | 9 | 509 |
+| `APP.activeBuilding` | `viewer/city.js:792` *(as `A.`)* | 9 | 510 |
 | `APP.activeBuildingTotal` | `viewer/city.js:793` *(as `A.`)* | 9 | 20 |
 | `APP.activeGuidFilter` | `viewer/panels.js:1163` *(as `A.`)* | 1 | 32 |
 | `APP.activeStoreyFilter` | `viewer/main.js:1293` | 4 | 30 |
@@ -1612,8 +1612,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 3 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 5 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 3 |
-| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1141 |
-| `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 1 | 835 |
+| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1148 |
+| `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 1 | 833 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:130` *(as `A.`)* | 1 | 11 |
 | `APP.deleteImported` | `viewer/import.js:599` *(as `A.`)* | 1 | 4 |
 | `APP.describeClashPlace` | `viewer/go_there.js:445` *(as `A.`)* | 1 | 8 |
@@ -1641,7 +1641,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.earthworksVolumeLine` | `viewer/cpe_road_panels.js:26` *(as `A.`)* | 1 | 4 |
 | `APP.ensureHdriEnvMapReady` | `viewer/fx_cinema_orbit.js:338` *(as `A.`)* | 1 | 3 |
 | `APP.ensureLibDb` | `viewer/streaming.js:3129` *(as `A.`)* | 1 | 20 |
-| `APP.ensureRooms` | `viewer/nf_tree_lens.js:444` *(as `A.`)* | 1 | 93 |
+| `APP.ensureRooms` | `viewer/nf_tree_lens.js:444` *(as `A.`)* | 1 | 95 |
 | `APP.erpQuery` | `viewer/hba_lens.js:349` *(as `A.`)* | 1 | 3 |
 | `APP.escapeRouteApplyVisual` | `viewer/cpe_escape_route.js:1409` *(as `A.`)* | 1 | 11 |
 | `APP.escapeRouteBreach` | `viewer/cpe_escape_route.js:693` *(as `A.`)* | 1 | 3 |
@@ -1788,7 +1788,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.getDiffDetail` | `viewer/diff.js:168` *(as `A.`)* | 1 | 1 |
 | `APP.getFromTeam` | `viewer/issues.js:459` *(as `A.`)* | 1 | 8 |
 | `APP.getMissions` | `viewer/mission_inbox.js:78` *(as `A.`)* | 1 | 2 |
-| `APP.getRoomGraph` | `viewer/nf_tree_lens.js:778` *(as `A.`)* | 1 | 58 |
+| `APP.getRoomGraph` | `viewer/nf_tree_lens.js:776` *(as `A.`)* | 1 | 58 |
 | `APP.getRouteTemplate` | `viewer/navigate_grid.js:540` *(as `A.`)* | 1 | 3 |
 | `APP.ghostGroundArm` | `viewer/maxq_start.js:2719` | 1 | 11 |
 | `APP.ghostGroundAt` | `viewer/maxq_start.js:2720` | 1 | 12 |
@@ -1847,7 +1847,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.inputWasVoice` | `viewer/nf_isolate_drill.js:471` *(as `A.`)* | 8 | 11 |
 | `APP.interpolateWalkPath` | `viewer/tour.js:2391` *(as `A.`)* | 1 | 1 |
 | `APP.isCivilModel` | `viewer/streaming.js:337` *(as `A.`)* | 2 | 95 |
-| `APP.isIn2DView` | `viewer/grid_overlay.js:1663` *(as `A.`)* | 1 | 1 |
+| `APP.isIn2DView` | `viewer/grid_overlay.js:1689` *(as `A.`)* | 1 | 1 |
 | `APP.isolateRoom` | `viewer/panels.js:1203` *(as `A.`)* | 1 | 2 |
 | `APP.kernelOps` | — *phantom* | 0 | 4 |
 | `APP.key` | — *phantom* | 0 | 1 |
@@ -1871,7 +1871,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.loadFromHash` | `viewer/streaming.js:4832` *(as `A.`)* | 1 | 2 |
 | `APP.loadMission` | `viewer/task_mission.js:138` *(as `A.`)* | 1 | 21 |
 | `APP.loadMissionFromUrl` | `viewer/task_mission.js:168` *(as `A.`)* | 1 | 2 |
-| `APP.loadNavigate` | `viewer/main.js:157` | 1 | 169 |
+| `APP.loadNavigate` | `viewer/main.js:157` | 1 | 171 |
 | `APP.loadPathApplyVisual` | `viewer/lp_apply_restore.js:13` *(as `A.`)* | 1 | 7 |
 | `APP.loadPathBackdropApply` | `viewer/lp_backdrop_diag.js:294` *(as `A.`)* | 1 | 1 |
 | `APP.loadPathBackdropRestore` | `viewer/lp_backdrop_diag.js:295` *(as `A.`)* | 1 | 1 |
@@ -2027,13 +2027,13 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.rvtOpenOn` | `viewer/scene.js:1685` *(as `A.`)* | 1 | 7 |
 | `APP.said` | — *phantom* | 0 | 4 |
 | `APP.saveModelDb` | `viewer/scene.js:1040` *(as `A.`)* | 1 | 16 |
-| `APP.saveSectionFromScissors` | `viewer/grid_overlay.js:1653` *(as `A.`)* | 1 | 1 |
+| `APP.saveSectionFromScissors` | `viewer/grid_overlay.js:1679` *(as `A.`)* | 1 | 1 |
 | `APP.savedStreams` | `viewer/streaming.js:17` *(as `A.`)* | 1 | 8 |
 | `APP.scene` | `viewer/scene.js:161` *(as `A.`)* | 1 | 1082 |
 | `APP.sceneScopeBuilding` | `viewer/streaming.js:323` *(as `A.`)* | 1 | 5 |
 | `APP.scheduleKindChoice` | `viewer/export_menu.js:14` *(as `A.`)* | 1 | 1 |
 | `APP.screenshot` | `viewer/tools.js:632` *(as `A.`)* | 2 | 6 |
-| `APP.sectionAxis` | `viewer/section_cut.js:871` | 4 | 20 |
+| `APP.sectionAxis` | `viewer/section_cut.js:877` | 4 | 20 |
 | `APP.sectionMax` | `viewer/tools.js:485` *(as `A.`)* | 2 | 5 |
 | `APP.sectionMin` | `viewer/tools.js:484` *(as `A.`)* | 2 | 5 |
 | `APP.sectionModes` | `viewer/tools.js:489` *(as `A.`)* | 1 | 16 |
@@ -2176,7 +2176,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.toggleFlyAround` | `viewer/tour.js:8` *(as `A.`)* | 1 | 10 |
 | `APP.toggleFullscreen` | `viewer/tools.js:654` *(as `A.`)* | 1 | 5 |
 | `APP.toggleGIPreview` | `viewer/effects_gi_poc.js:15` *(as `A.`)* | 2 | 13 |
-| `APP.toggleGridOverlay` | `viewer/grid_overlay.js:1515` *(as `A.`)* | 1 | 32 |
+| `APP.toggleGridOverlay` | `viewer/grid_overlay.js:1540` *(as `A.`)* | 1 | 32 |
 | `APP.toggleHoverName` | `viewer/hover_name.js:198` *(as `A.`)* | 1 | 14 |
 | `APP.toggleIssues` | `viewer/issues.js:268` *(as `A.`)* | 1 | 14 |
 | `APP.toggleMeasure` | `viewer/measure.js:1117` *(as `A.`)* | 1 | 8 |
@@ -2194,7 +2194,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.toggleStillRefine` | `viewer/fx_still_refine.js:1279` *(as `A.`)* | 1 | 36 |
 | `APP.toggleStillRefineUI` | `viewer/fx_still_refine.js:1359` *(as `A.`)* | 1 | 5 |
 | `APP.toggleSunglass` | `viewer/tools.js:699` *(as `A.`)* | 1 | 2 |
-| `APP.toggleTheme` | `viewer/grid_overlay.js:1669` *(as `A.`)* | 2 | 4 |
+| `APP.toggleTheme` | `viewer/grid_overlay.js:1695` *(as `A.`)* | 2 | 4 |
 | `APP.toggleVariance` | `viewer/diff.js:413` *(as `A.`)* | 1 | 3 |
 | `APP.toggleWalkMode` | `viewer/walk.js:54` *(as `A.`)* | 1 | 8 |
 | `APP.toggleWireframe` | `viewer/tools.js:370` *(as `A.`)* | 1 | 1 |

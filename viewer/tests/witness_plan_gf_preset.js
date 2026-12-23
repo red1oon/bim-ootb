@@ -24,11 +24,15 @@ let fails = 0; const ck = (id, ok, d) => { if (!ok) fails++; console.log('§W_PL
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const br = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await (await br.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 } })).newPage(); const L = [];
-  pg.on('console', m => { const t = m.text(); if (/§VIEW_CLIP apply|§VIEW_LOCK row=/.test(t)) L.push(t); });
+  pg.on('console', m => { const t = m.text(); if (/§VIEW_CLIP apply|§VIEW_LOCK row=|§M2D_FLOORS ask=/.test(t)) L.push(t); });
   await pg.goto('http://127.0.0.1:' + srv.address().port + '/viewer/viewer.html?db=/buildings/__w.db');
   await pg.waitForFunction(() => window.APP && APP.db && APP.streaming === false, null, { timeout: 240000 }).catch(() => {}); await pg.waitForTimeout(3000);
-  const storeys = await pg.evaluate(() => SectionCut.detectStoreys(APP.db).map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })));
   await pg.evaluate(() => window.open2DPlans()); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {});
+  // the panel may ask the room routine for the storeys' floors and relist its plans (bim-compiler MODELLER_MASTER §MODELLER-2D, M2D-FLOOR-FROM-ROOMS S3): the floors and the buttons are read after its answer
+  for (let i = 0; i < 2400 && !L.some(l => /§M2D_FLOORS ask=/.test(l)); i++) await pg.waitForTimeout(250);
+  console.log('  ' + (L.filter(l => /§M2D_FLOORS ask=/.test(l)).pop() || 'no §M2D_FLOORS line in 600 s: judged on the list as it stood').slice(0, 200));
+  await pg.waitForTimeout(500);
+  const storeys = await pg.evaluate(() => SectionCut.detectStoreys(APP.db).map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })));
   const btns = await pg.evaluate(() => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).map(b => b.getAttribute('data-view')));
   const click = async id => { const n0 = L.length; await pg.evaluate(id => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).find(b => b.getAttribute('data-view') === id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), id);
     for (let i = 0; i < 20 && !L.slice(n0).some(l => /§VIEW_LOCK row=/.test(l)); i++) await pg.waitForTimeout(250); const c = L.slice(n0).find(l => /§VIEW_CLIP apply/.test(l)) || ''; return +(/cutZ=(-?[\d.]+)/.exec(c) || [])[1]; };
