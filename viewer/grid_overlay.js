@@ -22,6 +22,7 @@
  *   §GRID_ZOOM      — zoom-to-grid action
  *   §GRID_SHOWN     — bubbles, figures and marks shown / hidden by the density rule when a view is entered
  *   §PLAN_CAPTION   — the caption of the view in place
+ *   §PLAN_OUTLINE_DRAWN — the outlines of what lies below a plan's cut are in the scene (vertices added)
  *   §GRID_INIT      — setup/failure
  */
 function setupGridOverlay(APP) {
@@ -37,6 +38,7 @@ function setupGridOverlay(APP) {
   var selectedLabel = null;    // currently highlighted grid label
   var lineMeshes = {};         // label -> { line, v0, v1 }
   var bubbleScale = 1.0;       // computed from building size
+  var outlineRun = 0;          // the outline job in hand; a new view or leaving 2D drops the one before
   var shownCount = null;       // what the density rule last showed and hid
   var envCache = null;         // cached building envelope
   var zoomAnim = null;         // current zoom animation ID (for cancellation)
@@ -189,7 +191,7 @@ function setupGridOverlay(APP) {
     var sprite = new THREE.Sprite(mat);
     sprite.position.copy(position);
     sprite.scale.set(bubbleScale, bubbleScale, 1);
-    sprite.renderOrder = 1000;
+    sprite.renderOrder = 1105;   // over every line of the drawing: a label is not struck through
     sprite.userData.gridLabel = label;
     return sprite;
   }
@@ -237,9 +239,9 @@ function setupGridOverlay(APP) {
     // Everything is measured on the screen; `placed` holds the boxes already taken, in buckets so that thousands of marks stay cheap.
     var pxPerUnit = window.innerHeight / visH, halfW = window.innerWidth / 2, halfH = window.innerHeight / 2;
     var placed = Object.create(null), CELL = 64, proj = new THREE.Vector3();
-    var place = function(obj, wUnits, hUnits) {
+    var place = function(obj, wUnits, hUnits, dx) {   // dx: pixels the picture stands to the right of its point
       proj.copy(obj.position).project(cam);
-      var x = proj.x * halfW, y = proj.y * halfH, w = wUnits * pxPerUnit / 2, h = hUnits * pxPerUnit / 2, cells = [], cx, cy;
+      var x = proj.x * halfW + (dx || 0), y = proj.y * halfH, w = wUnits * pxPerUnit / 2, h = hUnits * pxPerUnit / 2, cells = [], cx, cy;
       for (cx = Math.floor((x - w) / CELL); cx <= Math.floor((x + w) / CELL); cx++) for (cy = Math.floor((y - h) / CELL); cy <= Math.floor((y + h) / CELL); cy++) {
         var k = cx + ',' + cy, list = placed[k] || (placed[k] = []);
         for (var i = 0; i < list.length; i++) if (Math.abs(list[i][0] - x) < list[i][2] + w && Math.abs(list[i][1] - y) < list[i][3] + h) return false;
@@ -251,11 +253,13 @@ function setupGridOverlay(APP) {
     // On a plan: the axes GridAxes.ofStorey gives its storey; no storey level line (seen end on it is a point); the lines lie over the model, not under its slabs.
     var vRow = GridViews.activeRow(), fromAbove = !!vRow && vRow.kind === 'plan', onPlan = null;
     if (fromAbove && gridData && gridData.stated) { onPlan = Object.create(null); GridAxes.ofStorey(gridData.stated, vRow.storey).forEach(function(l) { onPlan[l.key] = 1; }); }
+    // On an elevation the level lines carry the storeys' names and heights (GridContours.renderLevelMarkers): the short codes are not drawn beside them
+    var lg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null, named = !!vRow && vRow.kind === 'elevation' && !!lg && lg.children.some(function(o) { return o.userData.isLevelName; });
     var hiddenLabels = {};
     for (var lbl in bubblesByLabel) {
       var entry = lineMeshes[lbl];
       if (!entry) continue;
-      var off = fromAbove && (entry.line.userData.gridAxis === 'Z' || (onPlan && entry.line.userData.stated && !onPlan[lbl]));
+      var off = (named && entry.line.userData.gridAxis === 'Z') || fromAbove && (entry.line.userData.gridAxis === 'Z' || (onPlan && entry.line.userData.stated && !onPlan[lbl]));
       var any = false;
       bubblesByLabel[lbl].forEach(function(sp) { sp.userData.fits = !off && place(sp, s * 0.875, s * 0.875); if (sp.userData.fits) any = true; });   // the circle fills 56 of the picture's 64 pixels
       if (!any) hiddenLabels[lbl] = true;
@@ -263,7 +267,7 @@ function setupGridOverlay(APP) {
     gridGroup.traverse(function(o) {
       if (o.userData.dimFrom) { o.userData.offPlan = !!onPlan && !(onPlan[o.userData.dimFrom] && onPlan[o.userData.dimTo]); if (!o.isSprite) o.visible = !o.userData.offPlan; }
       if (o.isLine && o.material) o.material.depthTest = !fromAbove;
-      if (fromAbove && o.userData.gridAxis === 'Z') o.visible = false;   // two storeys may share a short label: every level line goes, not only the one under its key
+      if ((fromAbove || named) && o.userData.gridAxis === 'Z') o.visible = false;   // two storeys may share a short label: every level line goes, not only the one under its key
     });
 
     // Face-direction check: compute camera direction relative to building centre
@@ -310,7 +314,6 @@ function setupGridOverlay(APP) {
         entry2.line.visible = vis;
         if (vis) {
           entry2.line.material.opacity = opacity;
-          entry2.line.material.transparent = (opacity < 1.0);
         }
       }
     }
@@ -325,13 +328,16 @@ function setupGridOverlay(APP) {
     // Marks: 11 pixels high at any zoom
     var cg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null, mH = 11 / pxPerUnit, mShown = 0, mAll = 0;
     // What the 2D view draws keeps its own colour: the scene's fog and tone mapping grey white ink to the colour of the shaded model (SPEC M2D-ROSETTA F7)
-    var ink = function(o) { var m = o.material; if (m && (m.fog || m.toneMapped)) { m.fog = false; m.toneMapped = false; m.needsUpdate = true; if (m.map && m.map.isCanvasTexture) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.needsUpdate = true; } } };
+    var ink = function(o) { var m = o.material; if (m && (m.fog || m.toneMapped)) { m.fog = false; m.toneMapped = false; m.transparent = true; m.needsUpdate = true; if (m.map && m.map.isCanvasTexture) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.needsUpdate = true; } } };
     gridGroup.traverse(ink);
     if (cg) cg.traverse(ink);
     if (cg) cg.children.forEach(function(o) {
+      if (o.userData.isOutline === 'hidden') { o.material.dashSize = 6 / pxPerUnit; o.material.gapSize = 2.8 / pxPerUnit; }
       if (!o.userData.isMark) return;
-      o.scale.set(mH * o.userData.markRatio, mH, 1);
-      o.visible = place(o, mH * o.userData.markRatio, mH * 0.8);
+      var mW = mH * o.userData.markRatio, right = o.userData.isLevelName ? 8 : null;   // a level's name begins where its line ends
+      o.scale.set(mW, mH, 1);
+      if (right != null) o.center.set(-right / (mW * pxPerUnit), 0.5);
+      o.visible = place(o, mW, mH * 0.8, right != null ? right + mW * pxPerUnit / 2 : 0);
       mAll++; if (o.visible) mShown++;
     });
     shownCount = { axes: Object.keys(bubblesByLabel).length, axesHidden: Object.keys(hiddenLabels).length, marks: mAll, marksShown: mShown };
@@ -364,6 +370,7 @@ function setupGridOverlay(APP) {
     }
     gridGroup = new THREE.Group();
     gridGroup.name = 'gridOverlay';
+    gridGroup.renderOrder = 1100;   // one order with the contour group (grid_contours.js), so the plan's veil lies under the grid lines, bubbles and figures
     lineMeshes = {};
 
     // Building dimensions in IFC coords
@@ -505,6 +512,41 @@ function setupGridOverlay(APP) {
   var VIEW_BTN_LATEST  = 'background:#4a3010;color:#fc6;border:1px solid #8a6a2a;' + VIEW_BTN_BASE;  // orange — saved this session
   var latestSavedId = null; // track the most recently saved section ID this session
 
+  /** G15 (SPEC M2D-ROSETTA part 2): fit the drawing into the part of the window the panel, the top bar and the caption leave free. */
+  function frameView() {
+    var W = window.innerWidth, H = window.innerHeight, PAD = 16, items = [], row = GridViews.activeRow();
+    if (!row || !gridGroup || !A.camera.isOrthographicCamera) return;
+    // the largest free rectangle for this drawing: each thing in the way is passed on one of its four sides
+    var free = [{ l: 0, t: 0, r: W, b: H }], block = function(el) {
+      if (!el || el.style.display === 'none') return;
+      var q = el.getBoundingClientRect(); if (!(q.width > 0 && q.height > 0) || q.right <= 0 || q.bottom <= 0 || q.left >= W || q.top >= H) return;
+      var next = [];
+      free.forEach(function(f) {
+        if (q.left >= f.r || q.right <= f.l || q.top >= f.b || q.bottom <= f.t) { next.push(f); return; }
+        [{ l: q.right, t: f.t, r: f.r, b: f.b }, { l: f.l, t: f.t, r: q.left, b: f.b }, { l: f.l, t: q.bottom, r: f.r, b: f.b }, { l: f.l, t: f.t, r: f.r, b: q.top }].forEach(function(n) { if (n.r - n.l > 4 * PAD && n.b - n.t > 4 * PAD) next.push(n); });
+      });
+      if (next.length) free = next;
+    };
+    ['hud', 'grid-view-caption', PANEL_ID].forEach(function(id) { block(document.getElementById(id)); });
+    // what must be seen: points in the scene, each with the pixels that hang round it
+    var add = function(p, w, h, right) { items.push({ p: p, w: w || 0, h: h || 0, right: right }); }, pt = function(x, y, z) { var t = A.ifc2three(x, y, z); return new THREE.Vector3(t.x, t.y, t.z); }, bub = H * 0.03 * 0.4375 + 2;
+    [envCache.xMin, envCache.xMax].forEach(function(x) { [envCache.yMin, envCache.yMax].forEach(function(y) { [envCache.zMin, envCache.zMax].forEach(function(z) { add(pt(x, y, z)); }); }); });
+    var plan = row.kind === 'plan', on = null;
+    if (plan && gridData && gridData.stated) { on = Object.create(null); GridAxes.ofStorey(gridData.stated, row.storey).forEach(function(l) { on[l.key] = 1; }); }
+    for (var k in lineMeshes) { var e = lineMeshes[k], ud = e.line.userData; if (ud.gridAxis === 'Z' || (plan && on && ud.stated && !on[k])) continue; add(e.v0, bub, bub); add(e.v1, bub, bub); }
+    gridGroup.children.forEach(function(o) { if (o.isSprite && o.userData.isDimChain && !o.userData.offPlan) add(o.position, H * 0.03 * (o.userData.textFrac || 1), H * 0.03 * 0.15); });
+    var cg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null;
+    if (cg) cg.children.forEach(function(o) {
+      if (o.userData.isLevelName) { add(o.position, 0, 6, 8 + 11 * o.userData.markRatio); return; }
+      if (o.isSprite || o.userData.isVeil || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); var b = o.geometry.boundingBox;
+      add(new THREE.Vector3(b.min.x, b.min.y, b.min.z).add(o.position)); add(new THREE.Vector3(b.max.x, b.max.y, b.max.z).add(o.position)); if (plan) { add(new THREE.Vector3(b.min.x, b.min.y, b.max.z).add(o.position)); add(new THREE.Vector3(b.max.x, b.max.y, b.min.z).add(o.position)); }
+    });
+    var got = GridViews.frame(A, items, free, PAD);
+    clampBubbleScales();
+    if (got) log('§PLAN_FRAME view=' + row.view_id + ' items=' + items.length + ' free=' + Math.round(got.free.l) + ',' + Math.round(got.free.t) + ',' + Math.round(got.free.r) + ',' + Math.round(got.free.b) + ' zoom=' + got.zoom.toFixed(3));
+  }
+
   /** The caption of the view in place: its name, its storey's level, the cut, and the base scale when the file's length unit is known (all from its row). */
   function showCaption(row, cutZ) {
     var el = document.getElementById('grid-view-caption');
@@ -533,6 +575,7 @@ function setupGridOverlay(APP) {
   function onViewBtnClick(e) {
     var id = e.currentTarget.getAttribute('data-view');
     if (!id) return;
+    outlineRun++;
 
     // Clear previous contours + door arcs/window openings/labels
     if (typeof GridContours !== 'undefined') GridContours.clear(A);
@@ -561,9 +604,29 @@ function setupGridOverlay(APP) {
       renderContoursForView(ModelViews.styleKey(row), ModelViews.faceOf(row), cutZ, id);
       clampBubbleScales();
       showCaption(row, cutZ);
+      frameView();
       if (shownCount) log('§GRID_SHOWN view=' + id + ' axes=' + (shownCount.axes - shownCount.axesHidden) + '/' + shownCount.axes + ' marks=' + shownCount.marksShown + '/' + shownCount.marks);
     }
     updateViewButtons();
+  }
+
+  /** What lies below the cut of a plan, in slices so the page stays alive: common/plan_outline.js decides seen and hidden, GridContours draws. */
+  function startOutline(row, cutZ) {
+    if (typeof PlanOutline === 'undefined' || !A.db) return;
+    var run = ++outlineRun, geo = A.libDb || A.db, range = ModelViews.planRange(viewStoreys, row.storey), C = PlanOutline.CLASSES;
+    var above = ModelViews.storeysAbove(viewStoreys, row.storey), rows = A.dbQuery('SELECT m.guid, m.ifc_class, m.storey, t.center_x, t.center_y, t.center_z, i.geometry_hash FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid JOIN element_instances i ON m.guid = i.guid WHERE m.ifc_class IN (' + C.map(function() { return '?'; }).join(',') + ') ' +
+      'AND t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?', C.concat([cutZ, range.lowZ == null ? -1e9 : range.lowZ - 0.05])).filter(function(r) { return !(above[r[2]] && /^Ifc(Beam|Member)/.test(r[1])); });
+    var job = PlanOutline.start({ cutZ: cutZ, lowZ: range.lowZ, storey: row.storey, onGrade: range.onGrade, deep: range.deep, elements: rows.map(function(r) {
+      return { guid: r[0], cls: r[1], storey: r[2], cx: r[3], cy: r[4], cz: r[5], geom: function() { return SectionCut.geometryOf(A.db, geo, r[6]); } };
+    }) });
+    var go = function() {
+      if (run !== outlineRun || !active) { log('§PLAN_OUTLINE dropped view=' + row.view_id + ' (the view changed)'); return; }
+      if (!job.step(40)) { setTimeout(go, 0); return; }
+      var verts = GridContours.renderOutline(A, job.result(), cutZ);
+      if (GridViews.framed(A)) frameView(); else clampBubbleScales();   // the reader has not moved the view: fit it again with the outlines in
+      log('§PLAN_OUTLINE_DRAWN view=' + row.view_id + ' verts_added=' + verts + ' bytes=' + verts * 12);
+    };
+    setTimeout(go, 0);
   }
 
   /** Orchestrate: read contourMode from config, call engine, pass to renderer.
@@ -585,6 +648,10 @@ function setupGridOverlay(APP) {
       // Implementing 2D_028 §2.3 — Witness: W-2D28
       var rules = window._gridRules || {};
       var results = SectionCut.sectionCut(A.db, A.libDb, cutZ, null, { rules: rules });
+      // G14 (SPEC M2D-ROSETTA part 2): a beam or member that hangs down from a storey well above is on its own storey's plan, not on this one
+      var cutRow = rowById(mode), above = cutRow ? ModelViews.storeysAbove(viewStoreys, cutRow.storey) : {}, nAll = results.length;
+      results = results.filter(function(r) { return !(above[r.storey] && /^Ifc(Beam|Member)/.test(r.ifcClass)); });
+      if (results.length < nAll) log('§PLAN_ABOVE view=' + mode + ' beams and members of a storey above left out=' + (nAll - results.length));
       GridContours.renderContours(A, results, mode, cutZ);
 
       // Door arcs + window openings
@@ -670,12 +737,13 @@ function setupGridOverlay(APP) {
       // Type marks of the columns, beams, slabs and footings the plan shows: cut by it, or of its own storey and below the cut (SPEC M2D-ROSETTA F5)
       var pRow = rowById(mode), MC = GridContours.MARK_CLASSES;
       if (pRow) {
-        var mr = A.dbQuery('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN (' + MC.map(function() { return '?'; }).join(',') + ') ' +
+        var mr = A.dbQuery('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y, m.storey FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN (' + MC.map(function() { return '?'; }).join(',') + ') ' +
           'AND ((t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?) OR (m.storey = ? AND t.center_z + t.bbox_z / 2.0 <= ?)) ' +
           "AND NOT (m.ifc_class IN ('IfcBeam','IfcBeamStandardCase') AND t.bbox_x * t.bbox_x + t.bbox_y * t.bbox_y < 1.0) " +   // F8: under 1 m on plan (10 mm at 1:100) no tag fits it
           'ORDER BY MAX(t.bbox_x, t.bbox_y) DESC', MC.concat([cutZ, cutZ, pRow.storey, cutZ]));
-        GridContours.renderMarks(A, mr.map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
+        GridContours.renderMarks(A, mr.filter(function(r) { return !(above[r[5]] && /^IfcBeam/.test(r[1])); }).map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
         clampBubbleScales();
+        startOutline(pRow, cutZ);
       }
 
       log('§GRID_VIEW contours=section mode=' + mode + ' cutZ=' + cutZ.toFixed(2));
@@ -691,9 +759,16 @@ function setupGridOverlay(APP) {
 
       // Level markers
       if (typeof SectionCut !== 'undefined') {
-        var storeys = SectionCut.detectStoreys(A.db);
+        // every level the file states has its line, also one that holds no element of its own
+        var storeys = SectionCut.detectStoreys(A.db), have = Object.create(null);
+        storeys.forEach(function(s) { have[s.name] = 1; });
+        if (storeys.some(function(s) { return s.floorSource === 'stated'; })) {
+          try { var se = A.db.exec('SELECT name, COALESCE(placement_z_m, elevation_attr_m) FROM storey_elevation'); if (se.length) se[0].values.forEach(function(r) { if (r[0] != null && r[1] != null && !have[r[0]]) { have[r[0]] = 1; storeys.push({ name: r[0], floorZ: Number(r[1]), floorSource: 'stated' }); } }); } catch (e) { /* no such table: the storeys of the elements are all there is */ }
+          storeys = storeys.filter(function(s) { return s.floorSource === 'stated'; });   // a file that states its levels: no line for a name it gives no level
+        }
         GridContours.renderLevelMarkers(A, storeys, face, envCache);
       }
+      clampBubbleScales();   // the level names take their size
       log('§GRID_VIEW contours=elevation mode=' + mode + ' face=' + face + ' edges=' + edgeData.length);
     }
   }
@@ -1578,6 +1653,7 @@ function setupGridOverlay(APP) {
   A.toggleGridOverlay = function() {
     if (active) {
       active = false;
+      outlineRun++;
       if (zoomAnim) { cancelAnimationFrame(zoomAnim); zoomAnim = null; }
       if (typeof GridContours !== 'undefined') GridContours.clear(A);
       GridViews.clearFloorClip(A);

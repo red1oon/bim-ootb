@@ -54,6 +54,7 @@
   "Materialize": "readonly",
   "GridAxes": "readonly",
   "ModelViews": "readonly",
+  "PlanOutline": "readonly",
   "ImportKey": "readonly",
   "NavigateControls": "readonly",
   "NavigateEngine": "readonly",

@@ -53,7 +53,7 @@ var DimChains = (function() {
     var sprite = new THREE.Sprite(mat);
     sprite.position.copy(position);
     sprite.scale.set(bubbleScale * 2.0, bubbleScale * 0.5, 1);
-    sprite.renderOrder = 1001;
+    sprite.renderOrder = 1106;
     sprite.userData.isDimChain = true;
     sprite.userData.dimText = text;
     sprite.userData.textFrac = ctx.measureText(text).width / 192;   // the part of the picture the figures fill: what may not overlap

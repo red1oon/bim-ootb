@@ -372,10 +372,18 @@ function detectStoreys(db) {
         } catch (e) { datum = 'INFERRED:error ' + e.message; }
     }
     // Where each storey's own elements begin (the base 10 % of them lie under): a plan cut below it shows none of the storey (SPEC M2D-ROSETTA F4). The floor itself is not touched.
+    // And what it holds (slabs, beams, uprights, doors) with its highest slab: which storey is the roof, which stands on the ground (ModelViews.computeRows G7, planRange G3 / G6).
     try {
-        var byS = Object.create(null), sel = 'SELECT m.storey, t.center_z - t.bbox_z / 2.0 FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.storey IS NOT NULL', br;
+        var byS = Object.create(null), sel = 'SELECT m.storey, t.center_z - t.bbox_z / 2.0, m.ifc_class, t.center_z + t.bbox_z / 2.0 FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.storey IS NOT NULL', br;
         try { br = db.exec(sel + " AND COALESCE(t.transform_source, '') <> 'composed_aggregate'"); } catch (e1) { br = db.exec(sel); }   // the boxes the page gives shapeless assemblies are no elements of the file
         if (br.length) br[0].values.forEach(function (v) { (byS[v[0]] = byS[v[0]] || []).push(Number(v[1])); });
+        storeys.forEach(function (st) { st.slabs = st.beams = st.uprights = st.doors = 0; st.slabTop = null; });
+        var byN = Object.create(null); storeys.forEach(function (st) { byN[st.name] = st; });
+        if (br.length) br[0].values.forEach(function (v) {
+            var st = byN[v[0]], c = String(v[2]); if (!st) return;
+            if (/^IfcSlab/.test(c)) { st.slabs++; if (st.slabTop == null || v[3] > st.slabTop) st.slabTop = Number(v[3]); }
+            else if (/^IfcBeam/.test(c)) st.beams++; else if (/^Ifc(Wall|Column)/.test(c)) st.uprights++; else if (/^IfcDoor/.test(c)) st.doors++;
+        });
         storeys.forEach(function (st) { var b = byS[st.name]; if (b) { b.sort(function (p, q) { return p - q; }); st.baseZ10 = b[Math.ceil(b.length * 0.1) - 1]; } });
     } catch (e) { console.log('§SC_STOREYS base heights not read: ' + e.message); }
     console.log('§SC_STOREYS count=' + storeys.length + ' stated=' + stated + ' compiled=' + compiled + ' lowest=' + (storeys.length - stated - compiled) + ' datum=' + datum);
@@ -810,7 +818,14 @@ function sectionCut(db, libDb, cutZ, storeyName, options) {
 // Export — attach to window if available (Web Worker compatible)
 // -------------------------------------------------------------------------
 
+/** One element's mesh by its geometry hash, relative to its centre: { verts, faces } or null. */
+function geometryOf(db, libDb, hash) {
+    var g = hash ? lookupGeometry(db, libDb, hash) : null;
+    return g && g[0] && g[1] ? { verts: parseVerticesBlob(g[0], Number(g[2])), faces: parseFacesBlob(g[1], Number(g[3])) } : null;
+}
+
 var api = {
+    geometryOf: geometryOf,
     detectStoreys: detectStoreys,
     sectionCut: sectionCut,
     sliceMesh: sliceMesh,
