@@ -38,7 +38,7 @@ async function lineForm(pg) {
 async function save(pg) { await pg.click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(3000); return pg.evaluate(() => { const s = document.getElementById('idmp-status-main'); return { text: s ? s.textContent : null, err: s ? s.getAttribute('data-error') : null }; }); }
 const resultRows = (pg) => pg.evaluate(() => [].map.call(document.querySelectorAll('.idmp-procresult .pl-row'), (r) => ({ t: r.textContent, follow: [].map.call(r.querySelectorAll('a.pl-follow'), (a) => a.textContent) })));
 async function runDoctor(pg) {
-  await pg.evaluate(() => { const f = document.getElementById('idmp-menu-filter'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(800);
+  await pg.evaluate(() => { const f = document.getElementById('idmp-search'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(800);
   await pg.evaluate(() => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && /^\W*SQL Doctor$/.test(e.textContent.trim())); if (r) r.click(); }); await W(1500);
   await pg.evaluate(() => { const b = [].find.call(document.querySelectorAll('.idmp-procpane button'), (x) => /^run$/i.test(x.textContent.trim())); if (b) b.click(); });
   await pg.waitForSelector('.idmp-procresult .pl-row', { timeout: 120000 }).catch(() => {}); await W(1500);

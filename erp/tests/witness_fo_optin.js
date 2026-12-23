@@ -18,7 +18,7 @@ const J = (id, claim, cond, info) => { judged++; if (!cond) fails++; console.log
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = 'http://localhost:' + server.address().port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })).newPage(); const LOG = [];
+  const page = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })).newPage()); const LOG = [];
   page.on('console', m => LOG.push(m.text())); page.on('pageerror', e => LOG.push('PAGEERR ' + e));
   const ready = () => page.waitForFunction(() => !!window.__idmpDb && !!window.PluginEngine && !!window.PluginEngine._reg() && document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0 && !!document.getElementById('idmp-pill'), null, { timeout: 60000 });
   const state = () => page.evaluate((id) => { const r = window.PluginEngine._reg().get(id); return r ? r.state : null; }, ID);

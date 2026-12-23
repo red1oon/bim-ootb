@@ -40,7 +40,7 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!pick.length) { k.incon('ALL', 'VACUOUS: no menu window with a missing table to open'); await b.close(); srv.close(); return k.end(); }
     let okMsg = 0, okHome = 0, okStatus = 0, findFirst = 0, judgedN = 0; const bad = [];
     for (const x of pick) {
-      await page.evaluate((n) => { const f = document.getElementById('idmp-menu-filter'); f.value = n; f.dispatchEvent(new Event('input', { bubbles: true })); }, x.name); await W(250);
+      await page.evaluate((n) => { const f = document.getElementById('idmp-search'); f.value = n; f.dispatchEvent(new Event('input', { bubbles: true })); }, x.name); await W(250);
       const clicked = await page.evaluate((n) => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && e.querySelector('.nm') && e.querySelector('.nm').textContent === n); if (r) { r.click(); return true; } return false; }, x.name);
       await W(900);
       const s = await page.evaluate((tn) => { const nt = document.getElementById('idmp-notable'), home = document.getElementById('idmp-home'), visible = (e) => !!e && !!e.offsetParent && getComputedStyle(e).display !== 'none';

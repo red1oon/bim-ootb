@@ -36,8 +36,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log('§PROBE voice "Sales Order" → ' + JSON.stringify(k1) + ' · card ' + JSON.stringify(card.slice(0, 120)));
   console.log('§PROBE voice "yes" → ' + JSON.stringify(k2) + ' · state ' + JSON.stringify(st) + ' · MDI tabs ' + JSON.stringify(tabsBefore) + ' → ' + JSON.stringify(tabsAfter));
   const kM = await pg.evaluate(() => window.__erpTalk.voice().final('Menu')); await sleep(400);
-  const foc = await pg.evaluate(() => ({ id: document.activeElement && document.activeElement.id, lit: !!document.querySelector('#idmp-menu-filter.erp-talk-lit') }));
-  console.log('§PROBE voice "Menu" → ' + JSON.stringify(kM) + ' · focus ' + JSON.stringify(foc) + ' → ' + (foc.id === 'idmp-menu-filter' ? 'menu filter focused OK' : 'NOT FOCUSED — WRONG'));
+  const foc = await pg.evaluate(() => ({ id: document.activeElement && document.activeElement.id, lit: !!document.querySelector('#idmp-search.erp-talk-lit') }));
+  console.log('§PROBE voice "Menu" → ' + JSON.stringify(kM) + ' · focus ' + JSON.stringify(foc) + ' → ' + (foc.id === 'idmp-search' ? 'menu filter focused OK' : 'NOT FOCUSED — WRONG'));
   // NL_VOICE Part D on the REAL ERP page: D3 a miss is SHOWN (#erp-talk-line) and nothing ran · D7 a press on the pill holds the voice (the page's own hold-to-talk), a release lets go
   { const MISS = "Sorry, I didn't catch that."; const tb = (await pg.evaluate(() => [...document.querySelectorAll('.idmp-mdi-tab, .mdi-tab, [data-mdi-tab]')].length));
     await pg.evaluate(() => window.__erpTalk.voice().final('[unk]')); await sleep(300); const ln = await pg.evaluate(() => (document.getElementById('erp-talk-line') || {}).textContent);

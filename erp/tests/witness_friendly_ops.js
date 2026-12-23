@@ -26,7 +26,7 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { c
   await new Promise(r => server.listen(0, r));
   const port = server.address().port, base = 'http://localhost:' + port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage();
+  const page = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage());
   const PAGELOG = []; page.on('console', m => PAGELOG.push(m.text())); page.on('pageerror', e => PAGELOG.push('PAGEERR ' + e)); page.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); });
   const hold = (ms) => page.waitForTimeout(ms);
   const tip = (q) => page.evaluate(x => window.__crud.withModelTrx(f => f(x)), q);

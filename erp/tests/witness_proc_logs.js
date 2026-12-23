@@ -27,7 +27,7 @@ async function runDoctor(PW, port, logs, errs) {
   await pg.goto('http://localhost:' + port + '/erp/idempiere.html?seed=ad_seed.db', { waitUntil: 'networkidle', timeout: 90000 }); await login(pg);
   await pg.evaluate(async () => { await window.PluginEngine._reg().startBundle('org.kernel.doctor'); await window.PluginEngine.persist(); });
   await pg.reload({ waitUntil: 'networkidle' }); await login(pg);
-  const open = async () => { await pg.evaluate(() => { const f = document.getElementById('idmp-menu-filter'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(300);
+  const open = async () => { await pg.evaluate(() => { const f = document.getElementById('idmp-search'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(300);
     await pg.evaluate(() => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && /SQL Doctor/.test(e.textContent)); if (r) r.click(); }); await W(1200);
     await pg.evaluate(() => { const b = [].find.call(document.querySelectorAll('.idmp-procpane button'), (x) => /^run$/i.test(x.textContent.trim())); if (b) b.click(); }); await pg.waitForSelector('.idmp-procresult', { timeout: 120000 }).catch(() => {}); await W(400); };
   await open(); return { br, pg, open };

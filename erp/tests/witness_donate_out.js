@@ -64,7 +64,7 @@ async function scenario(tag, over) {
     return { pg: pg, logs: logs };
   }
   var home = function (pg) { return pg.evaluate(function () {
-    var main = [].map.call(document.querySelectorAll('#idmp-home .idmp-hcol:not(.idmp-hside) .idmp-gadget'), function (g) { return g.getAttribute('data-gadget-name'); });
+    var main = [].map.call(document.querySelectorAll('#idmp-home .idmp-hcol .idmp-gadget'), function (g) { return g.getAttribute('data-gadget-name'); });
     var all = [].map.call(document.querySelectorAll('#idmp-home .idmp-gadget'), function (g) { return g.getAttribute('data-gadget-name') + '#' + g.getAttribute('data-gadget-id'); });
     return { role: window.APP && window.APP.roleId, main: main, all: all,
       donate: document.querySelectorAll('#idmp-home .idmp-gadget[data-gadget-name="Donate"], #idmp-home .idmp-gadget[data-gadget-id="200005"]').length,
