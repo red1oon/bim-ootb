@@ -586,6 +586,20 @@ number taken from Jebel's walls; the ladder is printed so no reading depends on 
 
 **Next:** see "Next action" in the RESUME block at the top (the beams first, by the owner's objective). For any patch judged from here on: a newly drawn shape counts only when it is within its own bar AND its volume agrees (`§BOARD_COMPARE_NEW`); open edges are counted, not waved through.
 
+## STEP 10 — SPEC: the beams drawn as a rectangle along their line (2026-12-23, written before any reader run; first by the owner's objective: 3,470 of Jebel's 4,067 fallback blocks)
+**Issue it proves or disproves:** "the real section of these beams can be reached from the `.rvt`, so the rectangle is not the end of the road". Private run folder: `~/.cache/rvt_bridge/runs/beam_round/` (`NOTE.txt`).
+**Known before the run (kept data and the reader's source at our pin, no run):**
+- The reader's record for all 3,472 beams drawn along their line says the section is resolved, as a width and a depth (50 x 50 mm on the bars), and names no refusal.
+- That is the reader's DESIGN, stated in its source: a beam along its line keeps the extrusion of its section, as a wall does; its saved shape is read beside it for quantities only, and replaces the body only when the box is over five
+  times the shape's size. The section kinds it knows from a family type are the rectangle, the I and the tube. No command-line switch draws such a beam from its saved shape. So this is not a bug to report: it is a choice with a measured cost.
+- Only 2 of the 3,472 carry quantities taken from a saved shape (area, volume), and on those 2 the volume is Revit's body's to four digits. The other 3,470 carry a length only: for them the saved shape was not found, not read, or not accepted. Which, is B1.
+- **B1, one capped reader run** (the product reader, the Structure model, with the reader's own per-element decision list and provenance): `§BEAM_DECISIONS` = for the 3,470, each stage and reason the reader gives, counted. INCONCLUSIVE if the
+  list names none of them.
+- **B2, by B1's answer, one of two.** (a) A saved shape is there and decodes: a debug build draws a beam from its saved shape when that shape's section area differs from width x depth by more than the reader's own section
+  tolerance; judged by `hard.sh` + `compare.py`. (b) No saved shape: find where the round section is stored (the family type's parameters, as for the I and the tube) and what Revit's export reads it from.
+- **Done means:** the 3,470 are within their own bar AND agree by volume, 0 elements worse elsewhere (`§BOARD_COMPARE`), the same on the two public samples' 77 bodies (held-out, counted not tuned). RED: the judge on the unchanged output still counts 3,470.
+- **Not in scope:** upstream (on hold); the inward face (a lead about one mesher, STEP 9 result 2).
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
