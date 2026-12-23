@@ -11,8 +11,11 @@
 //   F5 the mark changes nothing for the owner: its choice (mode, source, every rung) on the walked DB equals its choice on the same DB with the mark removed (4D reads what it read)
 //   F6 with FR_PATCH (the building's load-time patch; it is applied first, as the loader does): applied AGAIN over the walked DB, the shipped stamp test (RoomWalker.stampState) says the stamp no longer
 //      describes the rooms when their count changed; the list is then back to compiled=0; and a second walk gives the same floors as the first
+//   F7 (S5) the boxes the PAGE adds at load for assemblies with no shape of their own (A.composeGhostsFromAggregates, the shipped function taken from viewer/scene.js by text) change nothing:
+//      the same DB with those boxes gives the same rooms and the same storey rows. (Measured before the rule: Hospital 214 rooms here, 7 in the page.)
 // Red control (the kit's, MUST fail): every compiled floor moved up by that storey's own mean wall half height (the walker's §STOREY_DATUM_FLOOR "drop": the wall MID-height an unmarked row holds) fails F4.
-// Break (MUST exit 1): FR_BREAK=nomark (the rows the routine wrote lose their mark: F2 must fail) · FR_BREAK=midheight (its rows keep the mark but hold wall mid-height: F4 must fail).
+// Break (MUST exit 1): FR_BREAK=nomark (the rows the routine wrote lose their mark: F2 must fail) · FR_BREAK=midheight (its rows keep the mark but hold wall mid-height: F4 must fail) ·
+//   FR_BREAK=boxes (the page's assembly boxes lose their "composed" mark, so the routine reads them as real walls and stairs: F7 must fail where the model has such boxes).
 // INCONCLUSIVE (exit 2): no DB · the model states its storeys in the geometry's frame (the list takes the stated levels; the routine has nothing to give) · the routine walked no storey.
 // Run: FR_DB=<db> [FR_PATCH=<its patch .sql>] node viewer/tests/witness_floor_from_rooms.js   (default DB: ~/bim-ootb/buildings/Duplex_extracted.db)
 'use strict';
@@ -86,6 +89,18 @@ const say = m => console.log(m);
   ck('F3 a storey the routine wrote no row for keeps its lowest element', untouched.every(s => s.floorSource === 'lowest' && by0[s.name] && Math.abs(by0[s.name].floorZ - s.floorZ) < 1e-9), 'storeys without a row=' + untouched.length + ' of ' + st1.length);
   ck('F5 the owner chooses the same ladder with and without the mark', JSON.stringify(fr1) === JSON.stringify(fr1n), 'owner=' + fr1.mode + ':' + fr1.source + ' rungs=' + fr1.ladder.length);
   if (!doorsAll) inc('F4 doors', 'no door on any compiled storey: only the share of elements below the cut was judged');
+
+  // ── F7: the page's own load step, on a fresh copy of the same DB
+  { const src = fs.readFileSync(path.join(V, 'scene.js'), 'utf8'), i0 = src.indexOf('A.composeGhostsFromAggregates = function(db) {'), i1 = src.indexOf('\n  };', i0);
+    if (i0 < 0 || i1 < 0) ck('F7 the page\'s assembly boxes change nothing', false, 'A.composeGhostsFromAggregates was not found in viewer/scene.js: the page\'s load step could not be replayed');
+    else { const Apage = {}; new Function('A', src.slice(i0, i1 + 5))(Apage);
+      const dbC = new SQL.Database(fs.readFileSync(DBF)); if (patchSql) dbC.exec(patchSql);
+      const res = Apage.composeGhostsFromAggregates(dbC), nBox = res ? res.composed : 0;
+      if (BREAK === 'boxes') dbC.run("UPDATE element_transforms SET transform_source = NULL WHERE transform_source = 'composed_aggregate'");
+      if (!nBox) inc('F7 the page\'s assembly boxes change nothing', 'this DB has no assembly without a shape (the page adds no box): nothing to compare');
+      else { const wC = RW.walk(dbC, { write: true }), stcC = stcRows(dbC), same = stcC.length === stc1.length && stcC.every((r, i) => r[0] === stc1[i][0] && Math.abs(r[1] - stc1[i][1]) < 1e-9);
+        ck('F7 the page\'s assembly boxes change nothing: same rooms, same storey rows', (BREAK && BREAK !== 'boxes') ? true : wC.roomsWritten === w.roomsWritten && same, 'boxes added by the page=' + nBox + ' rooms with them=' + wC.roomsWritten + ' without=' + w.roomsWritten + ' storey rows equal=' + same + ((BREAK && BREAK !== 'boxes') ? ' (not compared under this break)' : '')); }
+      dbC.close(); } }
 
   // ── F6: the load-time patch runs again over the walked DB (every reload does this)
   if (patchSql) {
