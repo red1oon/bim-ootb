@@ -45,7 +45,7 @@ async function probe(PW, mut) {
     out.cpApplied = logs.slice(n0).filter((l) => /^§VALRULE col=c_cashplanline_id vr=52100 .*verdict=applied/.test(l)).length;
     out.recs = await pg.evaluate(() => window.CLog.RuntimeCollector.getRecords().filter((r) => r.loggerName === 'org.compiere.model.MLookup').map((r) => ({ seq: r.seq, level: r.level.getName(), method: r.sourceMethodName, msg: r.message, thrown: !!r.thrown })));
     // the doctor: the menu, Run
-    await pg.evaluate(() => { const f = document.getElementById('idmp-menu-filter'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(800);
+    await pg.evaluate(() => { const f = document.getElementById('idmp-search'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(800);
     await pg.evaluate(() => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && /^\W*SQL Doctor$/.test(e.textContent.trim())); if (r) r.click(); }); await W(1500);
     const n1 = logs.length; await pg.evaluate(() => { const b = [].find.call(document.querySelectorAll('.idmp-procpane button'), (x) => /^run$/i.test(x.textContent.trim())); if (b) b.click(); });
     for (let i = 0; i < 300 && !logs.slice(n1).some((l) => /§DOCTOR-CHECKUP/.test(l)); i++) await W(200); await W(1000);

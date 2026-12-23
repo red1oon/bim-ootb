@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => { const f = path.join(ROOT, decod
   await new Promise(r => server.listen(0, r));
   const url = 'http://localhost:' + server.address().port, browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), ctx = await browser.newContext();
   let pg, logs = [], errs = [];
-  const open = async () => { pg = await ctx.newPage(); logs = []; errs = []; pg.on('console', m => { const t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); pg.on('pageerror', e => errs.push(String(e)));
+  const open = async () => { pg = await require('../../erp/tests/pin_tree.js')(ctx.newPage()); logs = []; errs = []; pg.on('console', m => { const t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); pg.on('pageerror', e => errs.push(String(e)));
     await pg.goto(url + '/erp/idempiere.html', { waitUntil: 'networkidle' }); await pg.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 }); };
   const signIn = async (c, u) => { await pg.waitForFunction(() => document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 20000 });
     await pg.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('" + c + "'))"); await pg.waitForSelector('#idmp-login-step1:visible');

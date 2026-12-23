@@ -17,7 +17,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const logs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => logs.push('PAGEERR ' + e.message)); pg.on('dialog', d => d.accept());
   let gestures = 0, counting = false; const G = (n) => { if (counting) gestures += (n || 1); };
   try {

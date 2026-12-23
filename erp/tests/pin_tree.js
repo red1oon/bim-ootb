@@ -1,0 +1,5 @@
+// Test helper (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §LF-SHELL): the menu tree is the Menu button's popup, as in legacy, so it is closed most of the time. A test that walks the tree by real clicks takes its page
+// through this: the popup is pinned open as a 262 px column beside the page (test style only, the product is not told). W-LF-SHELL M5 judges the popup itself.
+'use strict';
+const CSS = '#idmp-menupop{display:flex!important;left:0!important;top:46px!important;width:262px!important;max-width:262px!important;height:calc(100vh - 46px)!important;max-height:none!important;z-index:24!important}#idmp-body{padding-left:262px!important}';
+module.exports = async function pinTree(page) { const pg = await page; await pg.addInitScript(css => { const put = () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', put); else put(); }, CSS); return pg; };

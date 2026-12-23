@@ -1,0 +1,3796 @@
+{
+ "capturedAt": "2026-12-23T13:04:17.728Z",
+ "viewport": [
+  1440,
+  900
+ ],
+ "states": {
+  "signin": {
+   "west": 0,
+   "east": 0,
+   "center": 0,
+   "tabs": []
+  },
+  "home": {
+   "west": 200,
+   "east": 200,
+   "center": 1024,
+   "tabs": [
+    {
+     "text": "Home (772)",
+     "tip": "Home (772)",
+     "sel": true
+    }
+   ]
+  },
+  "window": {
+   "west": 200,
+   "east": 200,
+   "center": 1024,
+   "tabs": [
+    {
+     "text": "Home (772)",
+     "tip": "Home (772)",
+     "sel": false
+    },
+    {
+     "text": "Purchase Order: CP-1009204",
+     "tip": "Purchase Order: CP-1009204",
+     "sel": true
+    }
+   ]
+  }
+ },
+ "forms": {
+  "Purchase Order": {
+   "cols": 7,
+   "bars": [
+    "aVGNvq1-hdfaker:15.83%",
+    "aVGNwq1-hdfaker:15.83%",
+    "aVGNxq1-hdfaker:15.83%",
+    "aVGNyq1-hdfaker:15.83%",
+    "aVGNzq1-hdfaker:15.83%",
+    "aVGN_r1-hdfaker:15.83%",
+    "aVGN0r1-hdfaker:5%",
+    "aVGNuq1-hdfaker-bar:0.001px"
+   ],
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document No",
+       "col": 1
+      },
+      {
+       "id": "DocumentNo",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Order Reference",
+       "col": 4
+      },
+      {
+       "id": "POReference",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Target Document Type*",
+       "col": 1
+      },
+      {
+       "id": "C_DocTypeTarget_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Date Ordered*",
+       "col": 1
+      },
+      {
+       "id": "DateOrdered",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Date Promised*",
+       "col": 4
+      },
+      {
+       "id": "DatePromised",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Business Partner*",
+       "col": 1
+      },
+      {
+       "id": "C_BPartner_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Invoice Partner",
+       "col": 4
+      },
+      {
+       "id": "Bill_BPartner_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Partner Location*",
+       "col": 1
+      },
+      {
+       "id": "C_BPartner_Location_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Invoice Location",
+       "col": 4
+      },
+      {
+       "id": "Bill_Location_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": true,
+     "cells": [
+      {
+       "label": "User/Contact",
+       "col": 1
+      },
+      {
+       "id": "AD_User_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Invoice Contact",
+       "col": 4
+      },
+      {
+       "id": "Bill_User_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "group": "Delivery",
+     "shown": true
+    },
+    {
+     "row": 8,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Warehouse*",
+       "col": 1
+      },
+      {
+       "id": "M_Warehouse_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsDropShip",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Drop Ship Business Partner*",
+       "col": 1
+      },
+      {
+       "id": "DropShip_BPartner_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Drop Shipment Location*",
+       "col": 4
+      },
+      {
+       "id": "DropShip_Location_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Drop Shipment Contact*",
+       "col": 1
+      },
+      {
+       "id": "DropShip_User_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Delivery Via*",
+       "col": 1
+      },
+      {
+       "id": "DeliveryViaRule",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "",
+       "col": 4
+      },
+      {
+       "id": "M_Shipper_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 12,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Freight Cost Rule*",
+       "col": 1
+      },
+      {
+       "id": "FreightCostRule",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Freight Amount*",
+       "col": 4
+      },
+      {
+       "id": "FreightAmt",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Priority*",
+       "col": 1
+      },
+      {
+       "id": "PriorityRule",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "group": "Invoicing",
+     "shown": true
+    },
+    {
+     "row": 14,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Price List*",
+       "col": 1
+      },
+      {
+       "id": "M_PriceList_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Currency*",
+       "col": 4
+      },
+      {
+       "id": "C_Currency_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Currency Type*",
+       "col": 1
+      },
+      {
+       "id": "C_ConversionType_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 16,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Company Agent*",
+       "col": 1
+      },
+      {
+       "id": "SalesRep_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsDiscountPrinted",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 17,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Charge*",
+       "col": 1
+      },
+      {
+       "id": "C_Charge_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Charge amount*",
+       "col": 4
+      },
+      {
+       "id": "ChargeAmt",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 18,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment Rule*",
+       "col": 1
+      },
+      {
+       "id": "PaymentRule",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Payment Term*",
+       "col": 4
+      },
+      {
+       "id": "C_PaymentTerm_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "group": "Reference",
+     "shown": true
+    },
+    {
+     "row": 19,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Project",
+       "col": 1
+      },
+      {
+       "id": "C_Project_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "",
+       "col": 4
+      },
+      {
+       "id": "C_Activity_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 20,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Campaign",
+       "col": 1
+      },
+      {
+       "id": "C_Campaign_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "",
+       "col": 4
+      },
+      {
+       "id": "AD_OrgTrx_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 21,
+     "shown": false,
+     "cells": [
+      {
+       "label": "User Element List 1*",
+       "col": 1
+      },
+      {
+       "id": "User1_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "User Element List 2*",
+       "col": 4
+      },
+      {
+       "id": "User2_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "group": "Status",
+     "shown": true
+    },
+    {
+     "row": 22,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Status*",
+       "col": 1
+      },
+      {
+       "id": "DocStatus",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Document Type*",
+       "col": 4
+      },
+      {
+       "id": "C_DocType_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 23,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Total Lines*",
+       "col": 1
+      },
+      {
+       "id": "TotalLines",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Grand Total*",
+       "col": 4
+      },
+      {
+       "id": "GrandTotal",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 24,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsPayScheduleValid",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "DocAction",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 25,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Cash Plan Line",
+       "col": 1
+      },
+      {
+       "id": "C_CashPlanLine_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "Posted",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 26,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Linked Order*",
+       "col": 1
+      },
+      {
+       "id": "Link_Order_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 27,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Department*",
+       "col": 1
+      },
+      {
+       "id": "C_Department_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 28,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Cost Center*",
+       "col": 1
+      },
+      {
+       "id": "C_CostCenter_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    }
+   ]
+  },
+  "Product": {
+   "cols": 7,
+   "bars": [
+    "aVGNe8d-hdfaker:15.83%",
+    "aVGNf8d-hdfaker:15.83%",
+    "aVGNg8d-hdfaker:15.83%",
+    "aVGNh8d-hdfaker:15.83%",
+    "aVGNi8d-hdfaker:15.83%",
+    "aVGNj8d-hdfaker:15.83%",
+    "aVGNk8d-hdfaker:5%",
+    "aVGNd8d-hdfaker-bar:0.001px"
+   ],
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Search Key",
+       "col": 1
+      },
+      {
+       "id": "Value",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Version No",
+       "col": 4
+      },
+      {
+       "id": "VersionNo",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Name*",
+       "col": 1
+      },
+      {
+       "id": "Name",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Comment/Help",
+       "col": 1
+      },
+      {
+       "id": "Help",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Note",
+       "col": 1
+      },
+      {
+       "id": "DocumentNote",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "label": "UPC/EAN",
+       "col": 1
+      },
+      {
+       "id": "UPC",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "SKU",
+       "col": 4
+      },
+      {
+       "id": "SKU",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsActive",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsSummary",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Product Category*",
+       "col": 1
+      },
+      {
+       "id": "M_Product_Category_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Classification",
+       "col": 4
+      },
+      {
+       "id": "Classification",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tax Category*",
+       "col": 1
+      },
+      {
+       "id": "C_TaxCategory_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Revenue Recognition",
+       "col": 4
+      },
+      {
+       "id": "C_RevenueRecognition_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": true,
+     "cells": [
+      {
+       "label": "UOM*",
+       "col": 1
+      },
+      {
+       "id": "C_UOM_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Sales Representative",
+       "col": 4
+      },
+      {
+       "id": "SalesRep_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Product Type*",
+       "col": 1
+      },
+      {
+       "id": "ProductType",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Mail Template",
+       "col": 4
+      },
+      {
+       "id": "R_MailText_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 12,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Weight*",
+       "col": 1
+      },
+      {
+       "id": "Weight",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Volume*",
+       "col": 4
+      },
+      {
+       "id": "Volume",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsOwnBox",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 14,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Customs Tariff Number",
+       "col": 1
+      },
+      {
+       "id": "CustomsTariffNumber",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Freight Category*",
+       "col": 1
+      },
+      {
+       "id": "M_FreightCategory_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "id": "IsDropShip",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 16,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsStocked",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 17,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsManufactured",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsPhantom",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 18,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsKanban",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 19,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Part Type",
+       "col": 1
+      },
+      {
+       "id": "M_PartType_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "",
+       "col": 4
+      },
+      {
+       "id": "M_Locator_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 20,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Shelf Width*",
+       "col": 1
+      },
+      {
+       "id": "ShelfWidth",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Shelf Height*",
+       "col": 4
+      },
+      {
+       "id": "ShelfHeight",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 21,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Shelf Depth*",
+       "col": 1
+      },
+      {
+       "id": "ShelfDepth",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Units Per Pallet*",
+       "col": 4
+      },
+      {
+       "id": "UnitsPerPallet",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 22,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsBOM",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "id": "IsVerified",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 23,
+     "shown": false,
+     "cells": [
+      {
+       "id": "Processing",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "id": "IsAutoProduce",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 24,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsInvoicePrintDetails",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "id": "IsPickListPrintDetails",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 25,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsPurchased",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsSold",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 26,
+     "shown": true,
+     "cells": [
+      {
+       "id": "Discontinued",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "",
+       "col": 4
+      },
+      {
+       "id": "DiscontinuedAt",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 27,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Expense Type*",
+       "col": 1
+      },
+      {
+       "id": "S_ExpenseType_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 28,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Resource",
+       "col": 1
+      },
+      {
+       "id": "S_Resource_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsExcludeAutoDelivery",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 29,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Image URL",
+       "col": 1
+      },
+      {
+       "id": "ImageURL",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Description URL",
+       "col": 4
+      },
+      {
+       "id": "DescriptionURL",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 30,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Guarantee Days",
+       "col": 1
+      },
+      {
+       "id": "GuaranteeDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Min Guarantee Days",
+       "col": 4
+      },
+      {
+       "id": "GuaranteeDaysMin",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 31,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Attribute Set",
+       "col": 1
+      },
+      {
+       "id": "M_AttributeSet_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Attribute Set Instance",
+       "col": 4
+      },
+      {
+       "id": "M_AttributeSetInstance_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 32,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsWebStoreFeatured",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsSelfService",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 33,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Group1",
+       "col": 1
+      },
+      {
+       "id": "Group1",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 34,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Group2",
+       "col": 1
+      },
+      {
+       "id": "Group2",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    }
+   ]
+  },
+  "System Configurator": {
+   "cols": 7,
+   "bars": [
+    "aVGNxza-hdfaker:15.83%",
+    "aVGNyza-hdfaker:15.83%",
+    "aVGNzza-hdfaker:15.83%",
+    "aVGN__b-hdfaker:15.83%",
+    "aVGN0_b-hdfaker:15.83%",
+    "aVGN1_b-hdfaker:15.83%",
+    "aVGN2_b-hdfaker:5%",
+    "aVGNwza-hdfaker-bar:0.001px"
+   ],
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Name*",
+       "col": 1
+      },
+      {
+       "id": "Name",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Configured Value",
+       "col": 1
+      },
+      {
+       "id": "Value",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Entity Type*",
+       "col": 1
+      },
+      {
+       "id": "EntityType",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Configuration Level",
+       "col": 4
+      },
+      {
+       "id": "ConfigurationLevel",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsActive",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    }
+   ]
+  },
+  "Payment and Receipt": {
+   "cols": 7,
+   "bars": [
+    "aVGNo85-hdfaker:15.83%",
+    "aVGNp85-hdfaker:15.83%",
+    "aVGNq85-hdfaker:15.83%",
+    "aVGNr85-hdfaker:15.83%",
+    "aVGNs85-hdfaker:15.83%",
+    "aVGNt85-hdfaker:15.83%",
+    "aVGNu85-hdfaker:5%",
+    "aVGNn85-hdfaker-bar:0.001px"
+   ],
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document No",
+       "col": 1
+      },
+      {
+       "id": "DocumentNo",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Bank Account",
+       "col": 4
+      },
+      {
+       "id": "C_BankAccount_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Type*",
+       "col": 1
+      },
+      {
+       "id": "C_DocType_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsReceipt",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Transaction Date*",
+       "col": 1
+      },
+      {
+       "id": "DateTrx",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Account Date*",
+       "col": 4
+      },
+      {
+       "id": "DateAcct",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "group": "Reference",
+     "shown": true
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Business Partner*",
+       "col": 1
+      },
+      {
+       "id": "C_BPartner_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Invoice",
+       "col": 4
+      },
+      {
+       "id": "C_Invoice_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Order",
+       "col": 1
+      },
+      {
+       "id": "C_Order_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Project",
+       "col": 4
+      },
+      {
+       "id": "C_Project_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Charge",
+       "col": 1
+      },
+      {
+       "id": "C_Charge_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsPrepayment",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Activity*",
+       "col": 1
+      },
+      {
+       "id": "C_Activity_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Campaign",
+       "col": 1
+      },
+      {
+       "id": "C_Campaign_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Trx Organization*",
+       "col": 1
+      },
+      {
+       "id": "AD_OrgTrx_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": false,
+     "cells": [
+      {
+       "label": "User Element List 1*",
+       "col": 1
+      },
+      {
+       "id": "User1_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "User Element List 2*",
+       "col": 4
+      },
+      {
+       "id": "User2_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "group": "Amounts",
+     "shown": true
+    },
+    {
+     "row": 12,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment amount*",
+       "col": 1
+      },
+      {
+       "id": "PayAmt",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Currency*",
+       "col": 4
+      },
+      {
+       "id": "C_Currency_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Currency Type*",
+       "col": 1
+      },
+      {
+       "id": "C_ConversionType_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 14,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsOverrideCurrencyRate",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Rate*",
+       "col": 1
+      },
+      {
+       "id": "CurrencyRate",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Converted Amount*",
+       "col": 4
+      },
+      {
+       "id": "ConvertedAmt",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 16,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Discount Amount*",
+       "col": 1
+      },
+      {
+       "id": "DiscountAmt",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Write-off Amount*",
+       "col": 4
+      },
+      {
+       "id": "WriteOffAmt",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 17,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsOverUnderPayment",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Over/Under Payment*",
+       "col": 4
+      },
+      {
+       "id": "OverUnderAmt",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "group": "Document",
+     "shown": true
+    },
+    {
+     "row": 18,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tender type*",
+       "col": 1
+      },
+      {
+       "id": "TenderType",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "POS Tender Type",
+       "col": 4
+      },
+      {
+       "id": "C_POSTenderType_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 19,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsOnline",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 20,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Routing No*",
+       "col": 1
+      },
+      {
+       "id": "RoutingNo",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Account No*",
+       "col": 4
+      },
+      {
+       "id": "AccountNo",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 21,
+     "shown": false,
+     "cells": [
+      {
+       "label": "IBAN*",
+       "col": 1
+      },
+      {
+       "id": "IBAN",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Swift code*",
+       "col": 4
+      },
+      {
+       "id": "SwiftCode",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 22,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Check No*",
+       "col": 1
+      },
+      {
+       "id": "CheckNo",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Micr*",
+       "col": 4
+      },
+      {
+       "id": "Micr",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 23,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Credit Card*",
+       "col": 1
+      },
+      {
+       "id": "CreditCardType",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Transaction Type*",
+       "col": 4
+      },
+      {
+       "id": "TrxType",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 24,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Number*",
+       "col": 1
+      },
+      {
+       "id": "CreditCardNumber",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Verification Code*",
+       "col": 4
+      },
+      {
+       "id": "CreditCardVV",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 25,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Exp. Month*",
+       "col": 1
+      },
+      {
+       "id": "CreditCardExpMM",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Exp. Year*",
+       "col": 4
+      },
+      {
+       "id": "CreditCardExpYY",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 26,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Account Name*",
+       "col": 1
+      },
+      {
+       "id": "A_Name",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Account Street*",
+       "col": 4
+      },
+      {
+       "id": "A_Street",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 27,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Account City*",
+       "col": 1
+      },
+      {
+       "id": "A_City",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Account Zip/Postal*",
+       "col": 4
+      },
+      {
+       "id": "A_Zip",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 28,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Account State*",
+       "col": 1
+      },
+      {
+       "id": "A_State",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Account Country*",
+       "col": 4
+      },
+      {
+       "id": "A_Country",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 29,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Driver License*",
+       "col": 1
+      },
+      {
+       "id": "A_Ident_DL",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Social Security No*",
+       "col": 4
+      },
+      {
+       "id": "A_Ident_SSN",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 30,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Account EMail*",
+       "col": 1
+      },
+      {
+       "id": "A_EMail",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 31,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Tax Amount*",
+       "col": 1
+      },
+      {
+       "id": "TaxAmt",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "PO Number*",
+       "col": 4
+      },
+      {
+       "id": "PONum",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 32,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Voice authorization code*",
+       "col": 1
+      },
+      {
+       "id": "VoiceAuthCode",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Original Transaction ID*",
+       "col": 4
+      },
+      {
+       "id": "Orig_TrxID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 33,
+     "shown": false,
+     "cells": [
+      {
+       "id": "OProcessing",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "group": "Status",
+     "shown": true
+    },
+    {
+     "row": 34,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsApproved",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 35,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Result*",
+       "col": 1
+      },
+      {
+       "id": "R_Result",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Response Message*",
+       "col": 4
+      },
+      {
+       "id": "R_RespMsg",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 36,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsVoided",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 37,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Void Message*",
+       "col": 1
+      },
+      {
+       "id": "R_VoidMsg",
+       "col": 2,
+       "span": 5,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 38,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Reference*",
+       "col": 1
+      },
+      {
+       "id": "R_PnRef",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Authorization Code*",
+       "col": 4
+      },
+      {
+       "id": "R_AuthCode",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 39,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Zip verified*",
+       "col": 1
+      },
+      {
+       "id": "R_AvsZip",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Address verified*",
+       "col": 4
+      },
+      {
+       "id": "R_AvsAddr",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 40,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment Processor",
+       "col": 1
+      },
+      {
+       "id": "C_PaymentProcessor_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "",
+       "col": 4
+      },
+      {
+       "id": "CustomerPaymentProfileID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 41,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Customer Profile ID*",
+       "col": 1
+      },
+      {
+       "id": "CustomerProfileID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Customer Address ID*",
+       "col": 4
+      },
+      {
+       "id": "CustomerAddressID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 42,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Status*",
+       "col": 1
+      },
+      {
+       "id": "DocStatus",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "DocAction",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 43,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsSelfService",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "Posted",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 44,
+     "shown": false,
+     "cells": [
+      {
+       "id": "IsAllocated",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "id": "IsReconciled",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "group": "Additional Dimensions",
+     "shown": false
+    },
+    {
+     "row": 45,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Department*",
+       "col": 1
+      },
+      {
+       "id": "C_Department_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Cost Center*",
+       "col": 4
+      },
+      {
+       "id": "C_CostCenter_ID",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 46,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Employee*",
+       "col": 1
+      },
+      {
+       "id": "C_Employee_ID",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    }
+   ]
+  },
+  "Requisition": {
+   "cols": 7,
+   "bars": [
+    "aVGNyk8-hdfaker:15.83%",
+    "aVGNzk8-hdfaker:15.83%",
+    "aVGN_l8-hdfaker:15.83%",
+    "aVGN0l8-hdfaker:15.83%",
+    "aVGN1l8-hdfaker:15.83%",
+    "aVGN2l8-hdfaker:15.83%",
+    "aVGN3l8-hdfaker:5%",
+    "aVGNxk8-hdfaker-bar:0.001px"
+   ],
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Type*",
+       "col": 1
+      },
+      {
+       "id": "C_DocType_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Document No",
+       "col": 4
+      },
+      {
+       "id": "DocumentNo",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "User/Contact*",
+       "col": 1
+      },
+      {
+       "id": "AD_User_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Comment/Help",
+       "col": 1
+      },
+      {
+       "id": "Help",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Priority*",
+       "col": 1
+      },
+      {
+       "id": "PriorityRule",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsApproved",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Date Required*",
+       "col": 1
+      },
+      {
+       "id": "DateRequired",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Document Date*",
+       "col": 4
+      },
+      {
+       "id": "DateDoc",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Warehouse*",
+       "col": 1
+      },
+      {
+       "id": "M_Warehouse_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Price List*",
+       "col": 1
+      },
+      {
+       "id": "M_PriceList_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "group": "Status",
+     "shown": true
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Total Lines*",
+       "col": 1
+      },
+      {
+       "id": "TotalLines",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Status*",
+       "col": 1
+      },
+      {
+       "id": "DocStatus",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "DocAction",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "id": "Processed",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "Posted",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "titles": {
+  "Purchase Order": {
+   "open": {
+    "text": "Purchase Order: CP-1009204",
+    "tip": "Purchase Order: CP-1009204"
+   },
+   "next": {
+    "text": "Purchase Order: 800640",
+    "tip": "Purchase Order: 800640"
+   },
+   "new": {
+    "text": "*Purchase Order: <800641>",
+    "tip": "*Purchase Order: <800641>"
+   },
+   "ignored": {
+    "text": "Purchase Order: CP-1009204",
+    "tip": "Purchase Order: CP-1009204"
+   }
+  },
+  "Product": {
+   "open": {
+    "text": "Product: Assembly Area Ass...",
+    "tip": "Product: Assembly Area  Assembly Area"
+   },
+   "next": {
+    "text": "Product: ASSET-Computers C...",
+    "tip": "Product: ASSET-Computers  Computers"
+   }
+  },
+  "System Configurator": {
+   "open": {
+    "text": "System Configurator: 2PACK_...",
+    "tip": "System Configurator: 2PACK_COMMIT_DDL"
+   },
+   "next": {
+    "text": "System Configurator: 2PACK_...",
+    "tip": "System Configurator: 2PACK_HANDLE_TRANSLATIONS"
+   }
+  },
+  "Payment and Receipt": {
+   "open": {
+    "text": "Payment and Receipt: CP-100...",
+    "tip": "Payment and Receipt: CP-1009101"
+   },
+   "next": {
+    "text": "Payment and Receipt: CP-100...",
+    "tip": "Payment and Receipt: CP-1009100"
+   }
+  },
+  "Requisition": {
+   "open": {
+    "text": "Requisition: CP-1005100",
+    "tip": "Requisition: CP-1005100"
+   },
+   "next": {
+    "text": "Requisition: 900418",
+    "tip": "Requisition: 900418"
+   }
+  }
+ },
+ "header": [
+  {
+   "tag": "img",
+   "cls": "z-image",
+   "ph": "",
+   "tip": "",
+   "icon": ""
+  },
+  {
+   "tag": "input",
+   "cls": "z-bandbox-input",
+   "ph": "Alt+G",
+   "tip": "Alt+G",
+   "icon": ""
+  },
+  {
+   "tag": "a",
+   "cls": "z-bandbox-button",
+   "ph": "",
+   "tip": "Alt+G",
+   "icon": "z-bandbox-icon z-icon-search"
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small.z-button",
+   "ph": "",
+   "tip": "Menu Alt+M",
+   "icon": "z-icon-sitemap"
+  }
+ ],
+ "userLinks": [
+  "Feedback",
+  "Preference",
+  "Change Role",
+  "Log Out"
+ ],
+ "west": [
+  {
+   "name": "Favorites",
+   "rows": [
+    "Sales Order",
+    "Business Partner",
+    "Product"
+   ],
+   "buttons": [
+    "Expand/Collapse Tree",
+    "Add Folder",
+    "Edit Folder",
+    "Automatic Launch \n\nAutomatic launch menu item immediate after login."
+   ]
+  },
+  {
+   "name": "Recent Items",
+   "rows": [
+    "Payment and Receipt: 700186",
+    "Purchase Invoice and Credit/Debit Note: 10000410",
+    "Material Receipt: 10001049",
+    "Purchase Order: 800636",
+    "Material Receipt: 10001048",
+    "Purchase Order: 800635",
+    "Purchase Invoice and Credit/Debit Note: 10000407",
+    "Material Receipt: 10001043",
+    "Purchase Order: 800630",
+    "Purchase Order: 800629"
+   ],
+   "buttons": [
+    "ReQuery",
+    "Drag and Drop here to delete recent item"
+   ]
+  }
+ ],
+ "search": {
+  "": {
+   "tabs": [
+    "Menu",
+    "Search"
+   ],
+   "rows": [
+    {
+     "t": "Payment and Receipt",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Purchase Invoice and Credit/Debit Note",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Material Receipt",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Purchase Order",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Business Partner",
+     "b": [
+      "New",
+      "Remove From Favourites"
+     ]
+    },
+    {
+     "t": "Performance Color Schema",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Performance Measure Calculation",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "1099 Box",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "1099 Extract",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "ASP Subscribed Modules",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Account Combination",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Account Element (Chart of Accounts)",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Dimensions",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Fact Balances",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Fact Daily",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Fact Details",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Fact Details",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Fact Period",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Fact Reconciliation (manual)",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Processor",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Schema",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Accounting Setup",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Activity (ABC)",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Activity Control Report",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Add Authorization Account",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Address Transaction",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Address Validation",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Address Validation Configuration",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Aging",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Alert",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Alert Processor",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Allocation",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Archive Viewer",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Asset",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Asset Addition",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Asset Delivery Details",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Asset Delivery Month",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Asset Disposal",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Asset Group",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Attachment",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Attribute",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Attribute Set",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Attribute Set Instance",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Authorization Credential",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Authorization Provider",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Auto Allocation",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Automatic account reconciliation",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "BOM & Formula Info",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "BOM Change Notice",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "BOM Drop",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "",
+     "b": []
+    }
+   ]
+  },
+  "pu": {
+   "tabs": [
+    "Menu",
+    "Search"
+   ],
+   "rows": [
+    {
+     "t": "Purchase Invoice and Credit/Debit Note",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Purchase Order",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    }
+   ]
+  },
+  "order": {
+   "tabs": [
+    "Menu",
+    "Search"
+   ],
+   "rows": [
+    {
+     "t": "Purchase Order",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Create Sales Orders from Expense",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Distribution Order",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Distribution Order Detail",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Distribution Run Orders",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Generate PO from Sales Order",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Import Order",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Manufacturing Order",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Manufacturing Orders Review",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Matched Purchase Orders",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Material Receipt Distribution Order",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Open Orders",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Order Batch Process",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Order Detail",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Order Receipt Issue",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Order Source",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Order Transactions",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Order Transactions",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Planned Order Approval",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Print Release Order",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Project Margin (Work Order)",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "RePrice Order/Invoice",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Reopen Order",
+     "b": [
+      "Add To Favourites"
+     ]
+    },
+    {
+     "t": "Sales Order",
+     "b": [
+      "New",
+      "Remove From Favourites"
+     ]
+    },
+    {
+     "t": "Work Order (OT)",
+     "b": [
+      "New",
+      "Add To Favourites"
+     ]
+    }
+   ]
+  },
+  "zzzz": {
+   "tabs": [
+    "Menu",
+    "Search"
+   ],
+   "rows": []
+  }
+ },
+ "menu": {
+  "w": 600,
+  "h": 810,
+  "top": [
+   "System Admin",
+   "Application Dictionary",
+   "Partner Relations",
+   "Quote-to-Invoice (Sales)",
+   "Requisition-to-Invoice (Purchasing)",
+   "Returns",
+   "Open Items (Financial Movements and Aging)",
+   "Material Management and Pricing",
+   "Project Management",
+   "Performance Analysis and Accounting",
+   "Assets",
+   "Manufacturing",
+   "Manufacturing Management",
+   "Maintenance Request",
+   "Department",
+   "Cost Center"
+  ],
+  "toolbar": [
+   "Expand Tree",
+   "z-icon-Preference"
+  ]
+ },
+ "preference": {
+  "links": [
+   "More Preferences",
+   "My Profile",
+   "Manage Gadgets"
+  ],
+  "labels": [
+   "Save on Navigate",
+   "Automatic New Record",
+   "Read Only Session",
+   "Dictionary Maintenance",
+   "Log Migration Script",
+   "Migration Script Comment:"
+  ]
+ },
+ "gadgets": {
+  "title": "Dashboard Gadgets",
+  "lists": [
+   {
+    "head": "Available Choices",
+    "items": []
+   },
+   {
+    "head": "Show",
+    "items": [
+     "Activities",
+     "Calendar",
+     "Donate",
+     "Favorites",
+     "KPI1",
+     "KPI2",
+     "Performance",
+     "Recent Items",
+     "Running Jobs",
+     "Views"
+    ]
+   }
+  ]
+ },
+ "toolbarIcons": [
+  "z-icon-Find",
+  "z-icon-New",
+  "z-icon-Copy",
+  "z-icon-Save",
+  "z-icon-Delete",
+  "z-icon-Ignore",
+  "z-icon-Refresh",
+  "z-icon-Multi",
+  "z-icon-Attachment",
+  "z-icon-ZoomAcross",
+  "z-icon-Report",
+  "z-icon-Process",
+  "z-icon-Print",
+  "z-icon-Parent",
+  "z-icon-Detail",
+  "z-icon-Label",
+  "z-icon-ShowMore",
+  "z-icon-FirstRecord",
+  "z-icon-PreviousRecord",
+  "z-icon-NextRecord",
+  "z-icon-LastRecord"
+ ],
+ "menuEntityType": {
+  "Replication Data": "EE05",
+  "Maintenance Request": "U",
+  "Forecast Management": "EE01",
+  "Setup": "U",
+  "Standard Job": "U",
+  "Meter": "U",
+  "Maintenance": "U",
+  "Office": "U",
+  "Prognosis (Forecast)": "U",
+  "Requests Approval": "U",
+  "Prognosis Approval": "U",
+  "Work Shop": "U",
+  "Meter Log": "U",
+  "Work Order (OT)": "U",
+  "Request OT": "U",
+  "Setup Replication": "EE05",
+  "Import Processor Type": "EE05",
+  "Web Store": "WSTORE",
+  "Export Processor": "EE05",
+  "Replication Strategy": "EE05",
+  "Export Format": "EE05",
+  "Export Processor Type": "EE05",
+  "Import Processor": "EE05",
+  "Import Inventory Move": "EE01",
+  "C_Invoice Calculate Tax": "EE04",
+  "Test Export Model": "EE05",
+  "Export Format Generator": "EE05",
+  "Test Import Model": "EE05",
+  "Manufacturing Resource": "EE01",
+  "Manufacturing Management": "EE01",
+  "Quality Management": "EE01",
+  "Print Test Results": "EE01",
+  "Bill of Materials Formula": "EE01",
+  "Quality Specifications": "EE01",
+  "Standard Costing Management": "EE01",
+  "Cost Collector": "EE01",
+  "Create Doc Type to Manufacturing": "EE01",
+  "Cost Workflow Process Details": "EE01",
+  "Product Costing": "EE01",
+  "Bill of Material Formula Cost Roll-UP": "EE01",
+  "Frozen/UnFrozen Cost": "EE01",
+  "Cost BOM Multi Level Review": "EE01",
+  "Copy Price to Standard Cost": "EE01",
+  "Workflow Cost Roll-Up": "EE01",
+  "Create Element": "EE01",
+  "Distribution Management": "EE01",
+  "Distribution Network": "EE01",
+  "Distribution Order": "EE01",
+  "Distribution Run Orders": "EE01",
+  "Distribution Order Detail": "EE01",
+  "Generate Movement": "EE01",
+  "Material Receipt Distribution Order": "EE01",
+  "Generate Movement Manual": "EE01",
+  "Distribution Management Setup": "EE01",
+  "Planning Management": "EE01",
+  "Planning Management Setup": "EE01",
+  "MRP": "EE01",
+  "Material Requirement Planning Setup": "EE01",
+  "MRP Notice": "EE01",
+  "MRP Notice (all)": "EE01",
+  "View MRP Records": "EE01",
+  "Calculate Low Level": "EE01",
+  "MRP Details": "EE01",
+  "Calculate Material Plan": "EE01",
+  "Manufacturing Workflow": "EE01",
+  "Create Record MRP": "EE01",
+  "Planned Order Approval": "EE01",
+  "MRP Info (Swing)": "EE01",
+  "CRP": "EE01",
+  "Calculate Capacity Plan": "EE01",
+  "Resource Load View": "EE01",
+  "CRP Info": "EE01",
+  "Capacity Requirement Planning Setup": "EE01",
+  "DRP": "EE01",
+  "Calculate Distribution Plan": "EE01",
+  "DRP Details": "EE01",
+  "Distribution Resource Planning Setup": "EE01",
+  "Calculate Forecast": "EE01",
+  "Forecast Report": "EE01",
+  "Forecast Report by Period": "EE01",
+  "Product Planning": "EE01",
+  "Create Product Planning": "EE01",
+  "Product Planning Data": "EE01",
+  "Manufacturing Management Setup": "EE01",
+  "Production Management": "EE01",
+  "Discreet Manufacturing": "EE01",
+  "Manufacturing Order": "EE01",
+  "Component Check": "EE01",
+  "Manufacturing Orders Review": "EE01",
+  "Order Receipt Issue": "EE01",
+  "Discrete Manufacturing Setup": "EE01",
+  "Inventory in Process": "EE01",
+  "Order Transactions": "EE01",
+  "Print Release Order": "EE01",
+  "Activity Control": "EE01",
+  "Activity Control Report": "EE01",
+  "Shop Floor Transaction Details": "EE01",
+  "Management Maintenance": "EE01",
+  "Spare parts": "EE01",
+  "Engineering Management": "EE01",
+  "Resource Manufacturing": "EE01",
+  "Manufacturing Workflows": "EE01",
+  "Manufacturing Workflow Editor": "EE01",
+  "Manufacturing Workflow Setup": "EE01",
+  "Bill of Material Formulas": "EE01",
+  "Bill of Material Formula Setup": "EE01",
+  "Mutiple Components Change": "EE01",
+  "Product Configuration BOM": "EE01",
+  "Multi Level BOM Formula Detail": "EE01"
+ }
+}

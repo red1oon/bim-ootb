@@ -19,7 +19,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(e.message));
   const hc = async (sel) => { const l = pg.locator(sel).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.click(); await pg.waitForTimeout(350); };
   const seed = (sql) => pg.evaluate(s => { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; }, sql);
@@ -63,7 +63,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
     return { id, line: logs.slice(from).filter(l => /§UDP6-RECENT/.test(l)).pop() || null };
   };
   const home = async () => { await pg.waitForSelector('#idmp-home', { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(1500);
-    return pg.evaluate(() => [...document.querySelectorAll('#idmp-home-side .ri-item')].map(a => ({ id: a.getAttribute('data-ri-id'), win: a.getAttribute('data-ri-window'), label: a.textContent }))); };
+    return pg.evaluate(() => [...document.querySelectorAll('#idmp-west .ri-item')].map(a => ({ id: a.getAttribute('data-ri-id'), win: a.getAttribute('data-ri-window'), label: a.textContent }))); };
   const nameOf = () => pg.$eval(F('name'), e => e.value).catch(() => null);
   await pg.goto(url, { waitUntil: 'networkidle' }); await login(); await openWin(123);
   const bp = await editName(null); const bpName = await nameOf();
@@ -77,15 +77,15 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   ok('H2', "labels = window name + ': ' + the record as it is NOW (the edited Name from the op-log, not the seed's)",
     L1.length >= 2 && /^Product: /.test(L1[0].label) && L1[0].label.indexOf(prName) >= 0 && /^Business Partner: /.test(L1[1].label) && L1[1].label.indexOf(bpName) >= 0, JSON.stringify(L1.slice(0, 2).map(x => x.label)));
   const from = logs.length;
-  if (L1.length) await hc('#idmp-home-side .ri-item >> nth=0'); await pg.waitForTimeout(1500);
+  if (L1.length) await hc('#idmp-west .ri-item >> nth=0'); await pg.waitForTimeout(1500);
   const z = logs.slice(from).filter(l => /^§ZOOM /.test(l)).pop() || '';
   const snap = await pg.evaluate(() => { try { const s = window.IdmpGridTab.snapshot(); return { key: s.currentKey, rows: s.rows.length }; } catch (e) { return null; } });
   ok('H3', 'clicking it opens the Product window with exactly that record (AEnv.zoom, equal query)', /window=140 /.test(z) && /landed=true/.test(z) && snap && snap.rows === 1 && String(snap.key) === String(pr.id), z + ' ' + JSON.stringify(snap));
   await pg.reload({ waitUntil: 'networkidle' }); await login();
   const L2 = await home();
-  if (L2.length >= 2) { await pg.locator('#idmp-home-side .ri-item').nth(1).dragTo(pg.locator('#idmp-home-side .ri-trash')); await pg.waitForTimeout(1500); }
+  if (L2.length >= 2) { await pg.locator('#idmp-west .ri-item').nth(1).dragTo(pg.locator('#idmp-west .ri-trash')); await pg.waitForTimeout(1500); }
   const rm = logs.filter(l => /§UDP6G-REMOVE/.test(l)).pop() || '';
-  const L3 = await pg.evaluate(() => [...document.querySelectorAll('#idmp-home-side .ri-item')].map(a => ({ id: a.getAttribute('data-ri-id'), win: a.getAttribute('data-ri-window') })));
+  const L3 = await pg.evaluate(() => [...document.querySelectorAll('#idmp-west .ri-item')].map(a => ({ id: a.getAttribute('data-ri-id'), win: a.getAttribute('data-ri-window') })));
   ok('H4', 'dropping the Business Partner on the trash removes it from the list (riDBremove, signed)', L2.length >= 2 && /committed=true/.test(rm) && !L3.some(x => x.id === L2[1].id) && L3.some(x => x.id === L2[0].id), rm + ' after=' + JSON.stringify(L3));
   await pg.reload({ waitUntil: 'networkidle' }); await login();
   const L4 = await home();

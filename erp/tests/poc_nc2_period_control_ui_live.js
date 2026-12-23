@@ -30,7 +30,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage());
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('http://localhost:' + srv.address().port + '/erp/idempiere.html?lang=en_US', { waitUntil: 'networkidle' });
   await pg.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 });

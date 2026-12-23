@@ -5,7 +5,7 @@
 // Ports which PA_DashboardContent gadgets the legacy Home shows a user/role and where: MDashboardContentAccess.get (dashboards not granted through PA_DashboardContent_Access that are IsShowInLogin, UNION the
 // ones an ACTIVE access row grants this role/user, minus those an INACTIVE access row removes) and DashboardController.renderColumns (DashboardController.java:236-300): main dashboard vs side panel by
 // IsShowInDashboard, active only, ORDER BY ColumnNo, Line, column count = DISTINCT ColumnNo of the main set, effective column = min(ColumnNo, cols-1). A gadget's KIND comes from the dictionary row
-// (zul file / html / chart / goal / window / process / statusline); a row nothing classifies is kind "unknown" (the witness fails on it - never dropped). PURE: select(q, {client, role, user}).
+// (zul file / html / chart / goal / window / process / statusline); a row nothing classifies is kind "unknown" (the witness fails on it - never dropped). PURE: select(q, {client, role, user}, prefs).
 (function (global) {
   'use strict';
   // zulfilepath -> kind (the ZK gadget classes behind them: DPActivities, DPFavourites, DPRecentItems, DPViews, DPRunningJobs, DPCalendar, DPPerformance, DPMenuTree, docstatus.zul)
@@ -23,7 +23,7 @@
     return 'unknown';
   }
   function has(q, t) { try { return q("SELECT 1 AS x FROM sqlite_master WHERE type IN ('table','view') AND lower(name)=?", [t]).length > 0; } catch (e) { return false; } }
-  function select(q, s) {
+  function select(q, s, prefs) {
     if (!has(q, 'pa_dashboardcontent')) return { ok: false, reason: 'PA_DashboardContent not in this bundle (INCONCLUSIVE)', selected: [], main: [], side: [], cols: 0 };
     var cl = Number(s.client), role = Number(s.role), user = Number(s.user), hasAcc = has(q, 'pa_dashboardcontent_access');
     var A = "SELECT PA_DashboardContent_ID AS id, ColumnNo AS col FROM PA_DashboardContent WHERE " + (hasAcc ? "PA_DashboardContent_ID NOT IN (SELECT PA_DashboardContent_ID FROM PA_DashboardContent_Access WHERE IsActive='Y' AND AD_Client_ID IN (0," + cl + ")) AND " : '') +
@@ -36,12 +36,16 @@
     var items = gad.filter(function (c) { return String(c.isactive) === 'Y'; }).map(function (c) {
       return { id: Number(c.pa_dashboardcontent_id), name: c.name, col: Number(c.columnno), line: Number(c.line), main: String(c.isshowindashboard) === 'Y', collapsed: String(c.iscollapsedbydefault) === 'Y', kind: kindOf(c), row: c };
     });
+    // the user's own PA_DashboardPreference rows (DashboardController.renderColumns :268-300: place, side and on/off come from the preference; a gadget without a row stands as its content row says, which is what
+    //   createDashboardPreference :1302-1320 would copy). `allowed` = every gadget the role may see: the two lists of Manage Gadgets.
+    var allowed = items; (prefs || []).forEach(function (p) { items = items.map(function (g) { if (g.id !== Number(p.content)) return g; if (p.isactive === 'N') return null; var o = {}; for (var k in g) o[k] = g[k];
+      o.col = Number(p.columnno); o.line = Number(p.line); o.main = p.isshowindashboard === 'Y'; o.collapsed = p.iscollapsedbydefault === 'Y'; return o; }).filter(Boolean); });
     var main = items.filter(function (g) { return g.main; }), side = items.filter(function (g) { return !g.main; });
     var order = function (a, b) { return a.col - b.col || a.line - b.line; };
     main.sort(order); side.sort(order);
     var cols = main.map(function (g) { return g.col; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length;
     main.forEach(function (g) { g.effColumn = Math.min(g.col, Math.max(cols, 1) - 1); });
-    return { ok: true, selected: uniq, main: main, side: side, cols: cols };
+    return { ok: true, selected: uniq, main: main, side: side, cols: cols, allowed: allowed };
   }
   var api = { select: select, kindOf: kindOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.DashboardHome = api;

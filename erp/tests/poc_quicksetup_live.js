@@ -12,7 +12,7 @@ var fails = 0, judged = 0; function ck(ok, what, info) { judged++; if (!ok) fail
 (async function () {
   await new Promise(function (r) { server.listen(0, r); });
   var base = 'http://localhost:' + server.address().port, logs = [], errs = [];
-  var browser = await chromium.launch({ args: ['--no-sandbox'] }), page = await browser.newPage();
+  var browser = await chromium.launch({ args: ['--no-sandbox'] }), page = await require('./pin_tree.js')(browser.newPage());
   page.on('console', function (m) { var t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); page.on('pageerror', function (e) { errs.push(String(e)); });
   await page.goto(base + '/erp/idempiere.html', { waitUntil: 'networkidle' });
   await page.evaluate(function () { return new Promise(function (r) { var q = indexedDB.deleteDatabase('erp_cache'); q.onsuccess = q.onerror = q.onblocked = function () { r(); }; }); });
