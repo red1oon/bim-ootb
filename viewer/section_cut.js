@@ -10,7 +10,7 @@
  * Source: 2D_Layout/python/section_cut.py (faithful port, no numpy)
  *
  * API (window.SectionCut):
- *   detectStoreys(db)                          → [{name, floorZ, elementCount}]
+ *   detectStoreys(db)                          → [{name, floorZ, elementCount, floorSource}]  (floor = the file's stated level where one is in frame, else the lowest element)
  *   sectionCut(db, libDb, cutZ, storeyName)    → [{guid, ifcClass, elementName, storey, category, contours, bbox2d}]
  *   sliceMesh(vertices_f32, faces_i32, cutZ)   → [[x0,y0],[x1,y1]] segments
  *   chainSegments(segments, tolerance)          → [[[x,y],...]] contours
@@ -324,11 +324,44 @@ function detectStoreys(db) {
             storeys.push({
                 name: rows[i][0],
                 floorZ: Number(rows[i][1]),
-                elementCount: Number(rows[i][2])
+                elementCount: Number(rows[i][2]),
+                floorSource: 'lowest'
             });
         }
     }
-    console.log('§SC_STOREYS count=' + storeys.length);
+    // SPEC M2D-STOREY-FLOOR (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D) — Witness: W-MODEL-VIEWS V4 / V9.
+    // A storey's lowest element is not its floor (a stray element drags it down: Hospital 'Level 5', 23 m). Where the file STATES its storeys and that
+    // ladder is in the geometry's vertical frame, the stated level is the floor. The question has an owner (prompts/4D_MODEL_INTEGRITY.md §I):
+    // ScheduleAuthor._storeyDatumCandidates -> _chooseStoreyDatum -> _rungRunLabels. Asked here, never re-derived. A storey the ladder does not name keeps 'lowest'.
+    var stated = 0, datum = 'INFERRED:the storey-datum owner is not loaded';
+    var SA = (typeof window !== 'undefined' && window.ScheduleAuthor) ? window.ScheduleAuthor : null;
+    if (SA && SA._storeyDatumCandidates && SA._chooseStoreyDatum && storeys.length) {
+        try {
+            var baseZ = [], tr = db.exec('SELECT center_x, center_y, center_z, bbox_x, bbox_y, bbox_z FROM element_transforms');
+            if (tr.length) tr[0].values.forEach(function (v) {
+                if (v[0] === 0 && v[1] === 0 && v[2] === 0 && v[3] === 0 && v[4] === 0 && v[5] === 0) return;   // no geometry: the owner's own filter
+                baseZ.push(v[2] - v[5] / 2);
+            });
+            var cands = SA._storeyDatumCandidates(db), frame = SA._chooseStoreyDatum(cands, baseZ);
+            // Only a level the FILE states is a floor: spatial_structure.elevation and storey_elevation. The owner's third candidate, center_z, is a compiled
+            // mean of element centres (the middle of a storey, not its floor): chosen there, it changes nothing here.
+            if (frame.mode === 'DECLARED' && frame.source === 'center_z') datum = 'INFERRED:the only ladder in frame is compiled (center_z), not stated';
+            else if (frame.mode === 'DECLARED') {
+                var ladder = SA._rungRunLabels ? SA._rungRunLabels(frame.ladder, baseZ.slice().sort(function (p, q) { return p - q; })).ladder : frame.ladder;
+                var at = Object.create(null);
+                ladder.forEach(function (r) { if (!(r.name in at)) at[r.name] = r.z; });   // sorted by z: the first rung of a name is the bottom of its run
+                // The ladder keeps ONE name per level; a second storey the file states at that same level is not on it. It still has its stated level:
+                // a name the chosen source gives exactly one level (a name it gives several is the ladder's to settle, above).
+                var seen = Object.create(null);
+                cands.forEach(function (c) { if (c.source !== frame.source) return; c.rows.forEach(function (r) { (seen[r.name] = seen[r.name] || []).push(r.z); }); });
+                Object.keys(seen).forEach(function (nm) { if (nm in at) return; var zs = seen[nm]; if (zs.every(function (z) { return Math.abs(z - zs[0]) < 1e-6; })) at[nm] = zs[0]; });
+                storeys.forEach(function (st) { if (st.name in at) { st.floorZ = at[st.name]; st.floorSource = 'stated'; stated++; } });
+                storeys.sort(function (p, q) { return p.floorZ - q.floorZ; });
+                datum = frame.source;
+            } else datum = 'INFERRED:' + frame.reason;
+        } catch (e) { datum = 'INFERRED:error ' + e.message; }
+    }
+    console.log('§SC_STOREYS count=' + storeys.length + ' stated=' + stated + ' lowest=' + (storeys.length - stated) + ' datum=' + datum);
     return storeys;
 }
 
