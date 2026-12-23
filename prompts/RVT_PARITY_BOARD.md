@@ -608,6 +608,22 @@ only where it gives something up; for these beams it gives nothing up in its own
 model. Note before its run: by its own description that probe calls a section "equal" when its EXTENT across the line equals the saved shape's. A round bar and the square around it have the same extent, so "equal" there cannot tell
 them apart: the same blind spot as the board's old figure A. What to read from it is the count of beams whose saved shape decodes whole.
 
+### STEP 10 — B2 RESULT (2026-12-23): `§BEAM_SAVED_SHAPE beams_along_their_line=3517 saved_shape_whole=3508 none=9 -> PASS (the shape is in the file)`
+Upstream's `probe_re328_beam_meshes` at our pin, unpatched, one capped run on the Structure model (12.6 s, 2.0 GB peak; `b2_re328.log`): of 3,517 beams the reader draws along their line, **Revit saved a shape that decodes whole for
+3,508; 9 have none.** The probe's own "section" test reads all 3,508 as the same width as their body (ratio at most 1.01) and 3,468 as the same depth within 10 %: by extent the square and the round bar are one, as foreseen.
+**Why the reader does not use the shape (read in its source at our pin, `src/ifc/saved_meshes.rs`, the beam branch, and `mesh_volume.rs`):** for a beam drawn along its line it reads the saved shape only to take quantities and to move the
+ends, and both need a shape whose every face is a plane. A round bar has a curved face, so it gets neither, keeps the rectangle, and no refusal is written. The body is replaced by the saved shape in two cases only: the box is over five
+times the shape, or the ends are not square. A column already has the third case (its saved shape's section is not its type's rectangle: drawn from the shape); a beam does not.
+
+### STEP 10 — B3 SPEC (written before the build): a beam whose saved shape has a curved face is drawn from that shape
+- **The change, in a debug copy of the product reader (pin `10a3c6ae` + patch 0004), one condition in the beam branch:** where the beam's saved shape decodes whole and has a face that is not a plane, the body is the saved shape
+  (the same hand-over the box-over-five-times case uses), and no end is moved on it. Nothing else changes. It is OUR debug build, to measure; not a patch of the product and not a proposal to anyone yet.
+- **`§BEAM_B3` on the Structure model:** `hard.sh` on the new output, `compare.py` against the kept product output. PASS = the 3,432 leave the fallback list by BOTH measures (within their own bar, volume within 1 %), 0 elements worse,
+  no body changed outside the beams drawn along their line (`§BOARD_COMPARE changed body`). Counted beside it: triangles added (the cost; the perf budget asks for it), open edges on the new bodies.
+- **RED:** the unchanged product output through the same judge still shows the 3,432 (that is STEP 9's own row, re-read, not re-argued).
+- **Held-out:** the two public samples that hold the same kind of body (77), one capped run each with the same build: counted, not tuned.
+- **Then the other six Jebel models** with the same build, one capped run each (the big Architecture file under the lock and the cap): 0 worse is the bar; a model with no such beam says INCONCLUSIVE for the gain and still owes the 0 worse.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
