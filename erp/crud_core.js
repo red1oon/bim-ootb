@@ -988,7 +988,8 @@
         var ds = String(d);
         if (ds === '@#AD_Client_ID@') v = ctx.clientId; else if (ds === '@#AD_Org_ID@') v = ctx.orgId;
         else if (ds === '@#Date@') v = ctx.today; else if (!/[@()]/.test(ds)) v = ds.replace(/^'(.*)'$/, '$1');
-      } else v = gridFieldDatatypeDefault(f.columnName, f.referenceId, type);
+      } else if (ctx.sysPref && ctx.sysPref[col] != null && String(ctx.sysPref[col]) !== '') v = ctx.sysPref[col];   // GridField stage 5 (#ColumnName, Login.loadDefault) before the datatype default, hidden fields too (e.g. C_Payment.C_CashBook_ID)
+      else v = gridFieldDatatypeDefault(f.columnName, f.referenceId, type);
       if (v != null && String(v) !== '') { hiddenDefaults[col] = v; hdLog.push(col + '=' + v); }
     });
     if (typeof console !== 'undefined') console.log('§GRIDFIELD-HIDDEN-DEFAULT key=' + (opts.key || '?') + ' n=' + hdLog.length + ' [' + hdLog.join(',') + '] (GridTable.dataNew: every field, displayed or not)');

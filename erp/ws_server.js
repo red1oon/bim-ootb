@@ -21,6 +21,7 @@ async function openDb(extraSql) {
   require('./ad_mfg_routing_overlay.js').ensure(db);   // W-MFG-ROUTING-ENSURE: GardenWorld's manufacturing routings the seed lacks (boot overlay, not in the hashed patches)
   require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes (boot overlay, not in the hashed patches)
   require('./ad_fact_date_overlay.js').ensure(db);   // W-TB1 T8 (SQLiteIDEMPIERE §G4): GardenWorld Fact_Acct DateAcct from legacy (boot overlay, not in the hashed patches)
+  require('./ad_seed_equal_overlay.js').ensure(db);   // W-SEED-EQUAL (SQLiteIDEMPIERE §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value (boot overlay, not in the hashed patches)
   const q = (sql, params) => { const st = db.prepare(sql), rows = []; try { if (params && params.length) st.bind(params.map(v => v === undefined ? null : v)); const cols = st.getColumnNames(); while (st.step()) { const v = st.get(), o = {}; cols.forEach((c, i) => { o[String(c).toLowerCase()] = v[i]; }); rows.push(o); } } finally { st.free(); } return rows; };
   return { db, q };
 }

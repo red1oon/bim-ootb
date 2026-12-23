@@ -548,7 +548,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (!f || f.type !== 'fk' || f.readonly || !f.admitted || v == null || v === '') return;
       if (dt !== 17 && dt !== 18 && dt !== 19) return;          // WTableDirEditor = combo lookups (List/Table/TableDir); Search uses WSearchEditor
       if (Object.prototype.hasOwnProperty.call(f.admitted, String(v))) return;
-      var el = _coEl(col); if (el) _setVal(el, '');
+      // a field hidden by display logic has no editor to clear its value: legacy stores what the callout set (C_Order_ID -> AD_OrgTrx_ID 0 on a Material Receipt, hidden without the Trx Org element; W-P2P-UI P2)
+      var el = _coEl(col), row = fhost.querySelector('.cfrow[data-row="' + col + '"]'); if (row && row.style.display === 'none') { console.log('§CALLOUT-LOOKUP-KEPT table=' + e.key + ' col=' + col + ' value=' + v + ' (field hidden by display logic)'); return; }
+      if (el) _setVal(el, '');
       _coDb(function () { _co.tab.setValue(col, null); });
       console.log('§CALLOUT-LOOKUP-RESET table=' + e.key + ' col=' + col + ' value=' + v + ' admitted=' + Object.keys(f.admitted).length + ' (WTableDirEditor.setValue: not in refreshed list → null)');
     });
@@ -1089,6 +1091,16 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     } catch (e) { /* no dictionary in this bundle -> old fallback */ }
     return recHasCol(db, t, 'documentno') ? 'documentno' : pk;
   }
+  // _identLabels — a lookup onto a table with NO Name column (documents, document lines: C_Order, C_OrderLine, M_InOut, C_Invoice ...) shows legacy's identifier, e.g. "800003_12/23/2026_10_27"
+  //   (ADData.identifier = MLookupFactory). It showed the first identifier column only, so a record of this session read "-6 (-9)". Read over the signed tip, so those records resolve. rows -> {id: label}.
+  //   NAMED, not changed here: a table WITH a Name column still shows "Name (id)" where legacy shows the identifier (M_Product: Value_Name).
+  function _identLabels(db, t, nameCol, ids) {
+    var out = {}; if (nameCol === 'name' || !global.ADData || !global.ADData.identifier || !ids.length || ids.length > 250) return out;
+    var sh = LC.SIDE ? _tipShadowOn(db, _sideTables(LC.SIDE)) : [];
+    try { var q = _modelQuery(db); ids.forEach(function (i) { var l = global.ADData.identifier(q, t, i); if (l != null) out[String(i)] = l; }); }
+    finally { _tipShadowOff(db, sh); }
+    return out;
+  }
   function populateRefs(e, rec, opts) {
     var only = !!(opts && opts.valRuleOnly);
     (e.fields || []).forEach(function (f) {
@@ -1146,6 +1158,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
               var t = f.ref, pk = f.refkey || (t + '_id'), nameCol = refNameCol(db, t, pk);
               var res = db.exec('SELECT ' + pk + ',' + nameCol + ' FROM ' + t + ' WHERE ' + pk + '=' + Number(keep));
               var label = (res.length && res[0].values.length) ? (res[0].values[0][1] + ' (' + res[0].values[0][0] + ')') : keep;
+              var il = _identLabels(db, t, nameCol, [Number(keep)])[String(Number(keep))]; if (il != null) label = il;
               el.innerHTML = '<option value="' + esc(keep) + '" selected>' + esc(label) + '</option>';
             } catch (er) {}
           });
@@ -1270,7 +1283,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
               return;
             }
             if (!rows.length && !noRows) return;              // no data at all → leave the raw-value option as-is
-            el.innerHTML = blankFk + rows.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (String(r[0]) === String(keep) ? ' selected' : '') + '>' + esc(r[1] + ' (' + r[0] + ')') + '</option>'; }).join('');
+            _tipShadowOff(db, _shadows); _shadows = [];
+            var ids = _identLabels(db, t, nameCol, rows.map(function (r) { return r[0]; }));
+            el.innerHTML = blankFk + rows.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (String(r[0]) === String(keep) ? ' selected' : '') + '>' + esc(ids[String(r[0])] != null ? ids[String(r[0])] : r[1] + ' (' + r[0] + ')') + '</option>'; }).join('');
           } catch (er) {} finally { _tipShadowOff(db, _shadows); }
         });
       }
@@ -2817,7 +2832,23 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       console.log('§BUS-DELIVER committed=Y gid=' + (res && res.gid) + ' events=' + d.events + ' observers=' + d.delivered + ' errors=' + d.errors);
     } catch (e) { console.log('§BUS-DELIVER-ERR ' + (e && e.message)); }
   }
+  // A window's New record: PO.saveNew leaves a null column out of the INSERT, so the column DEFAULT fills it (legacy stores 'N' / 0 where the form sent nothing). Same ad_ddl_default rows the model path reads.
+  function _fillDdlDefaults(op, next) {
+    var ML = global.ModelLayer;
+    if (op.op_type !== 'CRUD_CREATE' || !ML || typeof ML.ddlDefaultsOf !== 'function' || typeof withBundle !== 'function') { next(); return; }
+    withBundle(function (bdb) {
+      if (bdb) { var dd = ML.ddlDefaultsOf(_modelQuery(bdb), op.table), have = {}; op.fields = op.fields || {};
+        Object.keys(op.fields).forEach(function (k) { var v = op.fields[k]; if (v != null && v !== '') have[k.toLowerCase()] = 1; });
+        var added = [];
+        Object.keys(dd).forEach(function (c) { if (have[c]) return; Object.keys(op.fields).forEach(function (k) { if (k.toLowerCase() === c) delete op.fields[k]; }); op.fields[c] = dd[c]; added.push(c); });
+        if (added.length) console.log('§DDL-DEFAULTS table=' + op.table + ' n=' + added.length + ' [' + added.join(',') + ']'); }
+      next();
+    });
+  }
   function _commitCrudSealed(op, K, db, done) {
+    _fillDdlDefaults(op, function () { _commitCrudSealedGo(op, K, db, done); });
+  }
+  function _commitCrudSealedGo(op, K, db, done) {
     _modelAfterSave(op, db, function (modelOps, refusal) {
       if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal); toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140)); _opDone(op, { ok: false, error: refusal }); done(); return; }
       try {
