@@ -621,13 +621,18 @@
   // invoice line in core: BEFORE_NEW/CHANGE sets A_CreateAsset/IsFixedAssetInvoice from the product; AFTER_* rolls the flag
   // onto the header. Registered as validators (the AD_ModelValidator mechanism), writing through ctx.trx.
   function faBefore(ctx, info) {
-    var l = info.record, p = nz(l.m_product_id) ? (ctx.trx ? ctx.trx.get('m_product', l.m_product_id) : null) : null, asset = !!(p && Y(p.iscreateasset));
+    var l = info.record, trx = ctx.trx, p = nz(l.m_product_id) && trx ? trx.get('m_product', l.m_product_id) : null, asset = !!(p && T.isCreateAsset(trx, p));   // :152-157 MProduct.isCreateAsset = the CATEGORY's asset group
     (info.derived = info.derived || {});
-    l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';
-    if (asset) l.a_asset_group_id = p.a_asset_group_id; else { l.a_asset_group_id = null; l.a_asset_id = null; }
-    if (asset && T.isStocked(p)) return 'AssetProductStockedException ' + p.value;
+    l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';                                       // :159-169
+    if (asset) l.a_asset_group_id = T.assetGroupId(trx, p); else { l.a_asset_group_id = null; l.a_asset_id = null; }
+    if (asset) {                                                                                                           // :173-190 (m is the MInvoiceLine here)
+      if (l.a_capvsexp === 'Exp' && !nz(l.a_asset_id)) return '@FillMandatory@ ' + faElement(trx, 'A_Asset_ID');           // :176-178 FillMandatoryException(A_Asset_ID)
+      if (D(l.linenetamt).signum() === 0) return '@FillMandatory@ ' + faElement(trx, 'QtyEntered') + ', ' + faElement(trx, 'PriceEntered');   // :181-183
+      if (T.isStocked(p)) return 'Product ' + p.name + ' is the asset type, but is stocked!';                            // :186-189 AssetProductStockedException.java:44
+    }
     return null;
   }
+  function faElement(trx, col) { var r = trx.q('SELECT name FROM ad_element WHERE lower(columnname)=?', [col.toLowerCase()])[0]; return r && r.name != null ? r.name : col; }   // Msg.translate of "@Column@" (FillMandatoryException.buildMessage :44-52)
   function faAfter(ctx, info) {
     var trx = ctx.trx; if (!trx) return null;
     var inv = trx.get('c_invoice', info.record.c_invoice_id); if (!inv) return null;
