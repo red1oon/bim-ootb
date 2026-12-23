@@ -479,9 +479,9 @@ function activate(context) {
     const site = vscode.workspace.getConfiguration('bimDevtools').get('liveSite') || undefined;
     return say((await ship.fetchBack(sourceRoot, { base: baseRef(), site })).lines);
   }
-  // ── One-click cache bump (decision F-6, #2986): a saved file the offline cache serves, edited, with its app's CACHE_VERSION
-  //    not raised, gets ONE warning on its first line. The quick fix runs the repo's own scripts/bump.js. Nothing is ever
-  //    written without that click. The rule is lib/ship.js needsBump (the Check step's rule, for one file). ──
+  // ── One-click cache bump (decision F-6, #2986; R9d, #4313): a saved file that a page or loader still names with its old `?v=` code gets ONE warning on its
+  //    first line, in the words of `gen_manifest.js --check` (lib/ship.js needsBump asks that check's own rule). The quick fix runs the repo's own
+  //    scripts/bump.js. Nothing is ever written without that click. ──
   const BUMP_CODE = 'code-facts.bump';
   const bumpDiag = vscode.languages.createDiagnosticCollection('code-facts-bump');
   context.subscriptions.push(bumpDiag);
@@ -494,11 +494,10 @@ function activate(context) {
     const at = relIn(document);
     if (!at) return null;
     let need = null;
-    try { costNow = null; need = ship.needsBump(at.sourceRoot, at.rel, baseRef(), measureNow()); } catch (e) { need = null; }
+    try { costNow = null; need = ship.needsBump(at.sourceRoot, at.rel); } catch (e) { need = null; }
     if (!need) { bumpDiag.delete(document.uri); return null; }
     const d = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1),
-      'This file is served from the ' + need.app + ' offline cache and was edited, but ' + need.sw + ' is still ' + need.version +
-      ': users with a cached copy keep the old file. Quick fix: bump the cache version.', vscode.DiagnosticSeverity.Warning);
+      need.lines.join('\n'), vscode.DiagnosticSeverity.Warning);
     d.source = 'Code Facts'; d.code = BUMP_CODE;
     bumpDiag.set(document.uri, [d]);
     return need;
@@ -601,7 +600,7 @@ function activate(context) {
         a.command = { command: 'codeFacts.bumpThisFile', title, arguments: [at.rel, write] };
         return a;
       };
-      return [act('Bump the cache version for this file (scripts/bump.js --write)', true, true), act('Show what the bump would change (dry run)', false, false)];
+      return [act('Write the new version code of this file (scripts/bump.js --write)', true, true), act('Show what the bump would change (dry run)', false, false)];
     }
   }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.shipRunLocal', shipRunLocal));
@@ -682,7 +681,7 @@ function activate(context) {
     if (!sourceRoot || !document || !document.uri || document.uri.scheme === 'untitled' || !/\.m?js$/.test(document.uri.fsPath || '') || !document.uri.fsPath.startsWith(sourceRoot + path.sep)) return Promise.resolve(null);
     const rel = path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/'), cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null;
     const mode = String((cfg && cfg.get('assist')) || 'on'), extra = (cfg && cfg.get('adviseRules')) || [];
-    if (mode === 'off' || !/^(?:viewer|modeller|erp)\//.test(rel)) { adviseDiag.delete(document.uri); adviseRows.delete(document.uri.fsPath); return Promise.resolve(null); }
+    if (mode === 'off' || !/^(?:viewer|modeller|erp|common)\//.test(rel)) { adviseDiag.delete(document.uri); adviseRows.delete(document.uri.fsPath); return Promise.resolve(null); }
     const args = [path.join(sourceRoot, 'devtools', 'code-facts', 'code-facts.js'), 'advise', rel, '--json', '--root', sourceRoot].concat(Array.isArray(extra) && extra.length ? ['--rules', extra.join(',')] : []);
     return new Promise(res => { const ch = cp.spawn(process.execPath, args, { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let buf = '', err = '';
       ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { err += d; });
@@ -704,7 +703,7 @@ function activate(context) {
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFix', adviseFix));
   // JASAD O4 (bim-compiler prompts/JASAD_ROADMAP.md letter O; bim-ootb #4272): "What did my change break?", as a Java editor lists compile errors. ONE lib,
-  //   devtools/code-facts/fields.js, run as the terminal's own verb (`code-facts broken --json`) in a child process; each row lands in the Problems list
+  //   devtools/code-facts/fields.js (fields) and broken_tables.js (R5, #4313: the SQL a table change broke), run as the terminal's own verb (`code-facts broken --tables --json`) in a child process; each row lands in the Problems list
   //   at its line (collection code-facts-broken: Error for app code, Warning for a test). A second command marks, in the open file, the fields that are
   //   set and read by no app code (collection code-facts-unread, Hints). Both are asked for by hand: a run reads the whole tree (about 15 s).
   const brokenDiag = vscode.languages.createDiagnosticCollection('code-facts-broken'), unreadDiag = vscode.languages.createDiagnosticCollection('code-facts-unread');
@@ -717,13 +716,16 @@ function activate(context) {
     const sourceRoot = findSourceRoot(context);
     if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
     const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, base = String((cfg && cfg.get('brokenBase')) || 'HEAD');
-    const r = await runVerb(sourceRoot, ['broken', '--base', base]);
+    const r = await runVerb(sourceRoot, ['broken', '--tables', '--base', base]);
     if (!r.j) { out.appendLine('§CODEFACTS_BROKEN gave no rows: ' + r.err); vscode.window.showInformationMessage('Code Facts: the check did not run: ' + r.err); return null; }
     brokenDiag.clear();
     const by = new Map(); for (const x of r.j.rows) (by.get(x.File) || by.set(x.File, []).get(x.File)).push(x);
     for (const [f, xs] of by) brokenDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), xs.map(x => lineOf(x.Line, x.Message, x.Where === 'app' ? 'Error' : 'Warning', 'code-facts.broken.' + x.Kind)));
     out.appendLine(r.j.line);
-    const st = r.j.stats; vscode.window.showInformationMessage('Code Facts: ' + (st.verdict === 'CLEAN' ? 'nothing broken: no line reads a field your change left without a setter' : st.read_sites + ' line(s) read a field nothing sets now (' + st.app + ' in app code, ' + st.tests + ' in tests): see the Problems list'));
+    const st = r.j.stats, t = r.j.tables, ts = t.stats; out.appendLine(t.line); t.hidden.forEach(h => out.appendLine('  not judged: ' + h.Table + ' (' + h.File + ':' + h.Line + '), ' + h.HeldBy + ' holds a table of that name'));
+    const said = [st.verdict === 'CLEAN' ? '' : st.read_sites + ' line(s) read a field nothing sets now (' + st.app + ' in app code, ' + st.tests + ' in tests)',
+      ts.sites ? ts.sites + ' SQL statement(s) SQLite refuses now' : ts.verdict === 'INCONCLUSIVE' ? 'your table change could not be judged (see the Code Facts output)' : ''].filter(Boolean);
+    vscode.window.showInformationMessage('Code Facts: ' + (said.length ? said.join(' · ') + (r.j.rows.length ? ': see the Problems list' : '') : 'nothing broken: no line reads a field your change left without a setter, and SQLite still accepts every statement it accepted'));
     return r.j;
   }
   async function unreadHere() {
@@ -761,7 +763,7 @@ function activate(context) {
     const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
     const PT = require(path.join(st.root, 'devtools', 'code-facts', 'pattern.js')), ed = vscode.window.activeTextEditor;
     const file = ed && ed.document && ed.document.uri && ed.document.uri.fsPath ? path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/') : '';
-    if (!/^(?:viewer|modeller|erp)\//.test(file)) { vscode.window.showWarningMessage('Code Facts: open a file of viewer / modeller / erp first (the pattern is copied from that app)'); return { ok: false, why: 'not an app file' }; }
+    if (!/^(?:viewer|modeller|erp|common)\//.test(file)) { vscode.window.showWarningMessage('Code Facts: open a file of viewer / modeller / erp / common first (the pattern is copied from that app)'); return { ok: false, why: 'not an app file' }; }
     if (!table) { const app = file.split('/')[0], ts = new st.Query('CF_Table', 'Apps LIKE ? AND Kind NOT IN (?, ?)').setParameters('%' + app + '%', 'run-time name', 'none').setSelectColumns('Name', 'Readers', 'Writers').setOrderBy('Readers + Writers DESC, Name').list();
       const p = await vscode.window.showQuickPick(ts.map(t => ({ label: t.Name, description: t.Writers + ' writers, ' + t.Readers + ' readers' })), { title: 'Code Facts: insert a read / write of a table', placeHolder: 'the tables of ' + app }); if (!p) return { ok: false, why: 'cancelled' }; table = p.label; }
     if (!mode) { const p = await vscode.window.showQuickPick([{ label: 'Read', m: 'R' }, { label: 'Write', m: 'W' }], { title: 'Code Facts: ' + table }); if (!p) return { ok: false, why: 'cancelled' }; mode = p.m; }
@@ -824,7 +826,7 @@ function activate(context) {
     const ed = vscode.window.activeTextEditor;
     if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
     const fn = codeDict.functionAt(st, file, line);
-    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp is not in it)'); return { ok: false, why: 'no function' }; }
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp / common is not in it)'); return { ok: false, why: 'no function' }; }
     const rows = codeDict.outline(st, file, fn);
     if (!rows.length) { vscode.window.showInformationMessage('Code Facts: ' + fn.Name + ' has no step to list (arithmetic only, or an empty body)'); return { ok: true, fn, rows }; }
     if (show !== false) await dictShow('outline of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);

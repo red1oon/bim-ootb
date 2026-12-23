@@ -1,5 +1,5 @@
 #!/bin/bash
-# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (10a3c6ae0f30) + patches/rvt-rs-*.patch (0004 door holes, 0006 a beam's curved saved shape: §RVT-BEAM-SHAPE), in order.
+# ⚠ DO NOT REMOVE — makes tools/rvt-readers/src/rvt-rs-patched = the pinned rvt-rs (10a3c6ae0f30) + patches/rvt-rs-*.patch (0004 door holes, 0005 the saved-mesh recovery with a railing stop: §RVT-HERMITE-ON-PIN, 0006 a beam's curved saved shape: §RVT-BEAM-SHAPE), in order.
 # (0001 GFlipControl is upstream since ac16c88a, rvt-rs #2379; 0002 the graph-value limit and 0003 unscaled instances + GText since c696cd4d, rvt-rs #2410:
 # none is carried any more. prompts/RVT_LANE.md §RVT-PIN-AC16C88, §RVT-PIN-C696CD4. The pin moved on to 10a3c6ae with 0004 kept: §RVT-PIN-10A3C6AE.)
 # Every build that compiles rvt-rs uses THIS directory: the local instrument (tools/rvt-vault/Cargo.toml [patch]) and the tab's wasm

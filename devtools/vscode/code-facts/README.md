@@ -15,7 +15,7 @@ step. It never calls a model or the network, and nothing in `devtools/` is loade
 | *Run & Ship* list in the Explorer side bar (also as commands) | Does it run, is it safe to ship, is it live? | the repo's own scripts, git, and (Fetch back only) the live site |
 | Status bar note + command *Cost if deployed* | What does this file, or my change, add to what every user downloads? | `sw.js` cache lists and the pages' script tags |
 | A grey line above code that prints a `§TAG` | What did this line last print? | `logs/*.log` that start with a `§LOG_STAMP` |
-| A warning on line 1 of an edited file the offline cache serves, with a quick fix (the light bulb, Ctrl+.) | Did I forget the cache bump? Do it for me, when I say so | the *Check* step's own bump rule for this one file; the fix runs the repo's `scripts/bump.js` (dry run, or `--write` on your click) |
+| A warning on line 1 of an edited file that a page or loader still names with its old `?v=` code, with a quick fix (the light bulb, Ctrl+.) | Did I forget the version code? Write it for me, when I say so | the line `node scripts/gen_manifest.js --check` prints for this file (the same rule, `scripts/lib/manifest_source.js`); the fix runs the repo's `scripts/bump.js` (dry run, or `--write` on your click) |
 | A warning under a clock, random or network call in a core file (ERP processes, callouts, models, posting; the 4D schedule maths), on open and on save | Am I breaking replay? What do I call instead? | the repo's own `scripts/lib/core_pure.js`: the same scanner and list CI's W-CORE-PURE uses |
 | Command *Context for this file* | What do the indexes say about this file, as one block I can paste to an assistant? | all of the above, for the open file (Code Facts itself calls no model) |
 
@@ -23,7 +23,7 @@ step. It never calls a model or the network, and nothing in `devtools/` is loade
 
 - **Run & Ship** has four steps. *Run local* starts the task *Serve repo* and lists each app's local URL and cache version on disk.
   *Check* runs `node --check` on the JS files that differ from `origin/main`, the repo's precache audit, and the bump rule (a
-  precached file changed but that app's `CACHE_VERSION` did not). *Cost if deployed* is below. *Fetch back* reads the live site and
+  file changed and a page still names it with its old `?v=` code; for an app with a committed `sw.js`: its `CACHE_VERSION` did not move). *Cost if deployed* is below. *Fetch back* reads the live site and
   compares each app's cache version, and the deploy's commit stamp, with `origin/main`; no stamp on the live site → INCONCLUSIVE.
   It stops at the first failure. **Not yet:** issue, commit, PR, merge or deploy; any browser step. Fetch back is the only step that
   uses the network, and only when you press it.

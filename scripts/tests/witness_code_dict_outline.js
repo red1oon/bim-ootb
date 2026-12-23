@@ -40,7 +40,7 @@ const flat = t => t.replace(/\s+/g, ' ');
     const bad = same ? (r.seq !== p.seq + 1 || r.line < p.line || r.depth > p.depth + 1) : (r.seq !== 1 || r.depth !== 0) || r.end < r.line || r.line < r.fnLine;
     if (bad) { orderBad++; if (badEx.length < 5) badEx.push(`${r.file}:${r.line} ${r.fn} #${r.seq}`); } }
   const KINDS = ['if', 'else if', 'else', 'loop', 'switch', 'case', 'try', 'catch', 'finally', 'return', 'throw', 'call', 'set', 'callback', 'defines'];
-  const Row = { type: 'object', required: ['file', 'fn', 'seq', 'depth', 'line', 'end', 'kind', 'ok'], properties: { file: { type: 'string', pattern: '^(viewer|modeller|erp)/' }, fn: { type: 'string', minLength: 1 }, seq: { type: 'integer', minimum: 1 }, depth: { type: 'integer', minimum: 0 }, line: { type: 'integer', minimum: 1 }, kind: { enum: KINDS } } };
+  const Row = { type: 'object', required: ['file', 'fn', 'seq', 'depth', 'line', 'end', 'kind', 'ok'], properties: { file: { type: 'string', pattern: '^(viewer|modeller|erp|common)/' }, fn: { type: 'string', minLength: 1 }, seq: { type: 'integer', minimum: 1 }, depth: { type: 'integer', minimum: 0 }, line: { type: 'integer', minimum: 1 }, kind: { enum: KINDS } } };
   const w = Witness('CODE_DICT_OUTLINE')
     .population(() => rows).schema(Row)
     .invariant('O1 every step\'s text stands in the file within the step\'s own lines, and its depth marks match', rs => rs.every(r => r.ok && r.marks))

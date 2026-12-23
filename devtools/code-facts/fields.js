@@ -32,7 +32,7 @@ function sitesOf(root) {
 function baseSites(root, ref) {
   const sha = cp.execFileSync('git', ['-C', root, 'rev-parse', '--verify', ref + '^{commit}'], { encoding: 'utf8' }).trim();
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('not a commit: ' + ref);
-  const key = crypto.createHash('sha1').update(fs.readFileSync(GEN)).update(fs.readFileSync(path.join(TOOL, 'scripts', 'lib', 'js_scan.js'))).update(fs.readFileSync(path.join(TOOL, 'scripts', 'lib', 'shared_object_binding.js'))).digest('hex').slice(0, 10);
+  const key = crypto.createHash('sha1').update(fs.readFileSync(GEN)).update(fs.readFileSync(path.join(TOOL, 'scripts', 'lib', 'js_scan.js'))).update(fs.readFileSync(path.join(TOOL, 'scripts', 'lib', 'shared_object_binding.js'))).update(fs.readFileSync(path.join(TOOL, 'scripts', 'lib', 'tracked_files.js'))).digest('hex').slice(0, 10);
   const file = path.join(cacheDir(), sha + '_' + key + '.json');
   if (fs.existsSync(file)) return { sha, fields: JSON.parse(fs.readFileSync(file, 'utf8')), cached: true };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cf_base_'));
@@ -114,4 +114,4 @@ const brokenLine = r => '§BROKEN base=' + r.base.slice(0, 9) + ' fields=' + r.s
 const say = r => r.File + ':' + r.Line + ': ' + (r.Where === 'app' ? 'error' : 'warning (a test)') + ': APP.' + r.Field + ' is read here; ' +
   (r.Kind === 'lost-writer' ? 'nothing sets it now (it was set at ' + r.WasSetAt + ')' : 'no file sets a field of that name');
 
-module.exports = { sitesOf, baseSites, facts, judge, unreadOf, markKept, broken, unread, brokenLine, say, isProd };
+module.exports = { cacheDir, sitesOf, baseSites, facts, judge, unreadOf, markKept, broken, unread, brokenLine, say, isProd };

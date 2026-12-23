@@ -42,7 +42,7 @@ function pattern(o) {
   if (!Q) { out.why = 'no Code Dictionary: nothing to copy from (run: code-facts dict)'; return out; }
   if (!table) { out.why = 'name a table'; return out; }
   const app = out.app;
-  if (!['viewer', 'modeller', 'erp'].includes(app)) { out.why = 'say which app (--app viewer | modeller | erp, or --file <a file of it>)'; return out; }
+  if (!['viewer', 'modeller', 'erp', 'common'].includes(app)) { out.why = 'say which app (--app viewer | modeller | erp | common, or --file <a file of it>)'; return out; }
   const all = new Q('CF_TableAccess', "TableName=? AND Mode=? AND File LIKE ? AND Certainty<>'DYNAMIC'").setParameters(table, mode, app + '/%').setSelectColumns('CF_TableAccess_ID', 'File', 'Line', 'DbHandle', 'SqlText', 'Certainty', 'Why').setOrderBy('File, Line').list();
   const seen = new Set(), stmts = all.filter(r => { const k = r.File + '|' + r.Line + '|' + r.SqlText; if (seen.has(k)) return false; seen.add(k); return true; });
   if (!stmts.length) { out.why = 'no example in this app: no statement of ' + app + ' ' + (mode === 'W' ? 'writes' : 'reads') + ' ' + table + ' (nothing is invented)'; return out; }

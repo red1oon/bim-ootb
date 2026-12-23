@@ -71,7 +71,7 @@ process.env.BIM_WITNESS_CACHE = process.env.BIM_WITNESS_CACHE || path.join(tmpRo
     return { file: f.File, fn: f.FunctionName, ok: true, rows: r.rows.length, backed: b, droppedN: d, sumOk: sumPlaces === got.sites, level0: r.rows[0].Kind === 'function', ordered: r.rows.every((x, k) => k === 0 || r.rows[k - 1].Level <= x.Level) };
   });
   for (const u of unbacked.slice(0, 6)) say('  unbacked ' + u); for (const d of drops.slice(0, 6)) say('  dropped ' + d);
-  const Row = { type: 'object', required: ['file', 'fn', 'ok', 'rows', 'backed'], properties: { file: { type: 'string', pattern: '^(viewer|modeller|erp)/' }, rows: { type: 'integer', minimum: 1 } } };
+  const Row = { type: 'object', required: ['file', 'fn', 'ok', 'rows', 'backed'], properties: { file: { type: 'string', pattern: '^(viewer|modeller|erp|common)/' }, rows: { type: 'integer', minimum: 1 } } };
   const w = Witness('CODE_IMPACT')
     .population(() => pop).schema(Row)
     .invariant('every sampled function answers', rs => rs.every(r => r.ok))

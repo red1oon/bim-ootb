@@ -390,6 +390,37 @@ function refresh(root, app, m, lines) {
 }
 
 /**
+ * B4-HASH: the forgotten presses in ONE owned file: each site whose `?v=` is not the code of the file it names now. cur = the file on disk, t = what write() gives.
+ * @returns {null|{sites:{target:string,in:string,line:number,text:string}[], fixed:string}} null = the two do not hold the same sites (a hand edit: the caller judges it); text = the check's own line; fixed = cur with only the codes put right
+ */
+function staleSites(m, f, cur, t) {
+  const G = GM(), have = G.readSites(f, cur), want = G.readSites(f, t), sites = [];
+  if (!have || !want || have.length !== want.length || !have.every((s, i) => s.kind === want[i].kind && s.as === want[i].as)) return null;
+  let fixed = '', pos = 0;
+  have.forEach((s, i) => {
+    const bad = s.v !== want[i].v, line = bad ? cur.slice(0, s.start).split('\n').length : 0, target = bad ? targetOf(m, f, s.as) : '';
+    if (bad) sites.push({ target, in: f, line, text: `${target} changed but ${f}:${line} still says ${s.v == null ? 'no ?v=' : '?v=' + s.v}; run: node scripts/bump.js ${target} --write` });
+    fixed += cur.slice(pos, s.start) + (bad ? t.slice(want[i].start, want[i].end) : cur.slice(s.start, s.end)); pos = s.end;
+  });
+  return { sites, fixed: fixed + cur.slice(pos) };
+}
+/**
+ * The stale codes of the tree, as --check words them (JASAD R9d: the add-on's warning and its Check step ask this; no second rule there).
+ * @param {string} root @param {string} [file] only the sites that name this file (an app whose list does not hold it is not read)
+ * @returns {{app:string, sites:object[], fails:string[]}[]} one entry per app read; fails = why an app could not be judged
+ */
+function staleCodes(root, file) {
+  const out = [];
+  for (const app of GM().APPS.filter(a => hasSource(root, a))) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, sourceFile(app)), 'utf8')); if (file && !(m.modules || {})[file]) continue;
+    const w = write(root, app, { manifest: m }), sites = [];
+    for (const [f, t] of w.out) { if (f === m.sw || f === sourceFile(app)) continue; const cur = fs.readFileSync(path.join(root, f), 'utf8'), st = t === cur ? null : staleSites(m, f, cur, t); if (st) sites.push(...st.sites.filter(x => !file || x.target === file)); }
+    out.push({ app, sites, fails: w.fails });
+  }
+  return out;
+}
+
+/**
  * The source checks of one app (W-MANIFEST-ROUNDTRIP C8, C11-part, C13, C14, C15 and the refusals R6-R12 exercise).
  * @param {{texts?:Map<string,string>, manifestText?:string, skipReview?:boolean}} [o]
  */
@@ -411,13 +442,8 @@ function check(root, app, o) {
     if (t === cur) { identical++; continue; }
     if (f === sourceFile(app)) continue;   // reported above as not canonical
     // B4-HASH §6: a site whose code is not what its file's bytes now give is a forgotten press: name the file, the page:line and the command (CI's net)
-    const have = f === m.sw ? null : G.readSites(f, cur), want = f === m.sw ? null : G.readSites(f, t);
-    if (have && want && have.length === want.length && have.every((s, i) => s.kind === want[i].kind && s.as === want[i].as)) {
-      const diff = have.map((s, i) => [s, want[i]]).filter(([s, n]) => s.v !== n.v);
-      let fixed = '', pos = 0; have.forEach((s, i) => { fixed += cur.slice(pos, s.start) + (s.v !== want[i].v ? t.slice(want[i].start, want[i].end) : cur.slice(s.start, s.end)); pos = s.end; }); fixed += cur.slice(pos);
-      for (const [s] of diff) { const tg = targetOf(m, f, s.as); stale++; fails.push(`${tg} changed but ${f}:${cur.slice(0, s.start).split('\n').length} still says ${s.v == null ? 'no ?v=' : '?v=' + s.v}; run: node scripts/bump.js ${tg} --write`); }
-      if (diff.length && fixed === t) continue;
-    }
+    const st = f === m.sw ? null : staleSites(m, f, cur, t);
+    if (st) { stale += st.sites.length; st.sites.forEach(x => fails.push(x.text)); if (st.sites.length && st.fixed === t) continue; }
     let i = 0; while (i < t.length && t[i] === cur[i]) i++;
     fails.push(`${f}:${cur.slice(0, i).split('\n').length} differs from what modules.json writes (a hand edit of a generated site?); edit ${sourceFile(app)}, then run: node scripts/gen_manifest.js --write ${app}`);
   }
@@ -631,4 +657,4 @@ function adopt(root, app, files, o) {
   return { m, fails, lines, texts };
 }
 
-module.exports = { SW_SLOT, swServed, swGenerate, swOutsideNames, fsIo, gitIo, moduleFile, adopt, SCHEMA, PHONE_GROUPS, sourceFile, hasSource, serialize, expand, targetOf, hash8, EXTERNAL, align, write, check, order, init, refresh, review, ownerOf, witnessesOf, FORCING, BEGIN_TAGS, END_TAGS, BEGIN_PRE, END_PRE };
+module.exports = { SW_SLOT, swServed, swGenerate, swOutsideNames, fsIo, gitIo, moduleFile, adopt, SCHEMA, PHONE_GROUPS, sourceFile, hasSource, serialize, expand, targetOf, hash8, EXTERNAL, align, write, check, staleSites, staleCodes, order, init, refresh, review, ownerOf, witnessesOf, FORCING, BEGIN_TAGS, END_TAGS, BEGIN_PRE, END_PRE };

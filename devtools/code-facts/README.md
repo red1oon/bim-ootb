@@ -153,11 +153,34 @@ statements in use). Without a rule for it in the dictionary, added in the same p
   `--new … --changed`, a deleted one `--drop <file>` (the ratchet `hand_written_row_saves` may only fall);
 - a new field of the shared object is plain-named and has a reader: `code-facts broken` after a change lists every line that reads a field nothing sets any more (as an editor lists compile
   errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits; a field set on purpose for nobody in the code, such as a console probe, carries `// KEEP: <why>` on the line of its write and is then listed as kept, never cut; `unread --twice` lists the functions defined in two files of one app); in the editor: **Code Facts: What did my change break?** puts the same rows in the Problems list, and **Code Facts: Fields this file sets that no app code reads** marks them in the open file);
+- after you change a CREATE or an ALTER: `code-facts broken --tables` lists each SQL statement and `DictSave` call that SQLite accepted at the base commit and refuses now, with its message
+  and the CREATE that changed (the button above shows these too). It judges what the Code Dictionary reads: app `.js` / `.mjs`, not pages, tests or a table name built at run time; a table that a
+  reference database also holds is answered from that database, so its change is listed as `not judged`;
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
 **4. Start new things from a row:**
 `code-facts new` (a writer, a shared field, a witness, a saved question; a dry run unless `--write`) · `code-facts pattern <table> --mode R|W` (the app's own statement
 shapes, most used first; `--insert 1` prints one to paste, and the add-on's *Code Facts: Insert a read / write of a table…* puts it at the cursor) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
 `--accept <name> --why "<reason>"`).
+
+**5. Ask before you write, and paste the answer.** A pull request that changes app code (the apps and `common/`) carries what these say about it. Until a `code-facts review` verb exists,
+paste the lines of `broken`, `contract` and `advise` of each changed file.
+*Why: a run of merged changes passed every gate, and what it missed was in no gate's sight: nobody had been shown that.*
+
+**6. A file the tools cannot read is said, not worked around.** If `advise` answers "not a file of …", or a statement is `UNKNOWN` or `DYNAMIC`, the pull request says so in one line and names the
+roadmap item that would close it. It does not restate a `CREATE`, and does not keep a second save, to satisfy a tool.
+*Why: a shared table got a restated `CREATE` and a second save of its rows because `common/` was in no app of the dictionary.*
+
+**7. One owner, one save.** A table's save is written once. A helper that "can also write" the table is a second implementation until something calls it: do not ship it.
+*Why: `ModelViews.writeRows` is called only by its witness, beside the save the app really runs.*
+
+**8. Rules become rows, and the pull request counts what it deleted.** When a change replaces cases in code with data (a preset, a per-class branch), its text gives lines + / − and names the special cases gone.
+*Why: the Modeller's 2D views did exactly this (its three viewer files lost 283 lines and gained 139). It is the standard, said so the next session copies it.*
+
+**9. Cite the oracle at the line.** A function that ports a legacy behaviour names it in its comment as `<Class>.java:<line>`, the form the dictionary is planned to read.
+*Why: the ERP changes all did; reading it (roadmap R6, not built) turns the habit into navigation.*
+
+**10. A tool that surprises you is a finding.** A wrong completion, a hover that names the wrong file, a count that moved for no reason: stop and write it in the lane's file, with the command that showed it, before working around it.
+*Why: the dictionary ties a module global's local name by a file-wide name match, and it stood for weeks because every session took its answers as given; one odd completion row was the whole lead.*
 
 The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letters I and O), the JASAD Developer Guide (how to use) and the JASAD Technical Guide (how it works).

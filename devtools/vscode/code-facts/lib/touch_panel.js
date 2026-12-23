@@ -77,7 +77,7 @@ function classesNamed(sql) {
  */
 function build(st, model, file, line) {
   const fn = codeDict.functionAt(st, file, line);
-  if (!fn) return { ok: false, why: 'no function', file, line, message: 'Line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code, or a file outside viewer / modeller / erp).' };
+  if (!fn) return { ok: false, why: 'no function', file, line, message: 'Line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code, or a file outside viewer / modeller / erp / common).' };
   const asked = codeDict.ask(st, 'touches', [file, fn.Name]);   // ONE implementation: the saved question `code-facts q @touches <file> <function>`
   if (!asked.ok) return { ok: false, why: asked.why, file, line, fn, message: asked.why };
   const rows = asked.rows, steps = codeDict.outline(st, file, fn), lit = [], notOnPicture = [], seen = new Map();
