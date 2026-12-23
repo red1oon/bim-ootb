@@ -548,7 +548,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (!f || f.type !== 'fk' || f.readonly || !f.admitted || v == null || v === '') return;
       if (dt !== 17 && dt !== 18 && dt !== 19) return;          // WTableDirEditor = combo lookups (List/Table/TableDir); Search uses WSearchEditor
       if (Object.prototype.hasOwnProperty.call(f.admitted, String(v))) return;
-      var el = _coEl(col); if (el) _setVal(el, '');
+      // a field hidden by display logic has no editor to clear its value: legacy stores what the callout set (C_Order_ID -> AD_OrgTrx_ID 0 on a Material Receipt, hidden without the Trx Org element; W-P2P-UI P2)
+      var el = _coEl(col), row = fhost.querySelector('.cfrow[data-row="' + col + '"]'); if (row && row.style.display === 'none') { console.log('§CALLOUT-LOOKUP-KEPT table=' + e.key + ' col=' + col + ' value=' + v + ' (field hidden by display logic)'); return; }
+      if (el) _setVal(el, '');
       _coDb(function () { _co.tab.setValue(col, null); });
       console.log('§CALLOUT-LOOKUP-RESET table=' + e.key + ' col=' + col + ' value=' + v + ' admitted=' + Object.keys(f.admitted).length + ' (WTableDirEditor.setValue: not in refreshed list → null)');
     });
@@ -2817,7 +2819,23 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       console.log('§BUS-DELIVER committed=Y gid=' + (res && res.gid) + ' events=' + d.events + ' observers=' + d.delivered + ' errors=' + d.errors);
     } catch (e) { console.log('§BUS-DELIVER-ERR ' + (e && e.message)); }
   }
+  // A window's New record: PO.saveNew leaves a null column out of the INSERT, so the column DEFAULT fills it (legacy stores 'N' / 0 where the form sent nothing). Same ad_ddl_default rows the model path reads.
+  function _fillDdlDefaults(op, next) {
+    var ML = global.ModelLayer;
+    if (op.op_type !== 'CRUD_CREATE' || !ML || typeof ML.ddlDefaultsOf !== 'function' || typeof withBundle !== 'function') { next(); return; }
+    withBundle(function (bdb) {
+      if (bdb) { var dd = ML.ddlDefaultsOf(_modelQuery(bdb), op.table), have = {}; op.fields = op.fields || {};
+        Object.keys(op.fields).forEach(function (k) { var v = op.fields[k]; if (v != null && v !== '') have[k.toLowerCase()] = 1; });
+        var added = [];
+        Object.keys(dd).forEach(function (c) { if (have[c]) return; Object.keys(op.fields).forEach(function (k) { if (k.toLowerCase() === c) delete op.fields[k]; }); op.fields[c] = dd[c]; added.push(c); });
+        if (added.length) console.log('§DDL-DEFAULTS table=' + op.table + ' n=' + added.length + ' [' + added.join(',') + ']'); }
+      next();
+    });
+  }
   function _commitCrudSealed(op, K, db, done) {
+    _fillDdlDefaults(op, function () { _commitCrudSealedGo(op, K, db, done); });
+  }
+  function _commitCrudSealedGo(op, K, db, done) {
     _modelAfterSave(op, db, function (modelOps, refusal) {
       if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal); toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140)); _opDone(op, { ok: false, error: refusal }); done(); return; }
       try {
