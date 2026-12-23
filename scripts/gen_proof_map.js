@@ -11,7 +11,7 @@
 // Witness: scripts/tests/witness_proof_map.js (W-PROOF-MAP). Read the log: the §PROOF_MAP line is the result.
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
-const { trackedFiles } = require('./lib/tracked_files.js'), { provesOf } = require('../witness_kit/proves.js'), RES = require('../witness_kit/results.js');
+const { trackedFiles } = require('./lib/tracked_files.js'), { provesOf, looksLikeFile } = require('../witness_kit/proves.js'), RES = require('../witness_kit/results.js');
 
 function changedSince(root, head, files) {
   if (!head) return null;
@@ -30,7 +30,7 @@ function provesIndex(root) {
     let src; try { src = fs.readFileSync(path.join(root, t), 'utf8'); } catch (e) { continue; }
     for (const p of provesOf(src)) {
       lines++; perWitness.set(t, (perWitness.get(t) || 0) + 1);
-      if (!fs.existsSync(path.join(root, p.file))) { bad.push({ witness: t, file: p.file }); continue; }
+      if (!fs.existsSync(path.join(root, p.file))) { const line = src.split('\n').findIndex(l => /PROVES:/.test(l) && l.slice(l.indexOf('PROVES:') + 7).split(',').some(x => x.trim().split(/\s+/)[0] === p.file)) + 1; bad.push({ witness: t, file: p.file, line, why: looksLikeFile(p.file) ? 'no such file' : 'no such file: a comma inside the sentence split it off; write the sentence without a comma' }); continue; }
       (proves.get(p.file) || proves.set(p.file, []).get(p.file)).push({ witness: t, rules: p.rules });
     }
   }
@@ -65,7 +65,7 @@ if (require.main === module) {
   const root = path.resolve(opt('--root') || path.join(__dirname, '..'));
   if (!app) { console.error('usage: node scripts/gen_proof_map.js <app> [--root DIR] [--out FILE] [--quiet]'); process.exit(1); }
   const r = build(root, app);
-  r.bad.forEach(b => console.log(`§PROOF_MAP_BAD witness=${b.witness} names=${b.file} (no such file)`));
+  r.bad.forEach(b => console.log(`§PROOF_MAP_BAD witness=${b.witness} names=${b.file} (${b.why}) at=${b.witness}:${b.line}`));
   if (!argv.includes('--quiet')) for (const x of r.rows) console.log(`${x.state.padEnd(10)} ${x.module}` + (x.proven.length ? '\n    proven by ' + x.proven.map(show).join(' · ') : '') + (x.named.length ? '\n    named by  ' + x.named.slice(0, 6).map(show).join(' · ') + (x.named.length > 6 ? ' · +' + (x.named.length - 6) : '') : ''));
   console.log('§PROOF_MAP ' + Object.entries(r.summary).map(([k, v]) => k + '=' + v).join(' '));
   if (opt('--out')) { const out = path.resolve(opt('--out')); if (!path.relative(root, out).startsWith('..')) { console.log('§PROOF_MAP_ERR --out must be outside the tree'); process.exit(1); } fs.writeFileSync(out, JSON.stringify(r, null, 1)); }
