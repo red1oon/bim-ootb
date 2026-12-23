@@ -303,8 +303,7 @@ function setupGridOverlay(APP) {
       for (var si = 0; si < spr.length; si++) {
         spr[si].visible = vis && spr[si].userData.fits !== false;
         if (vis) {
-          spr[si].material.opacity = opacity;
-          spr[si].material.transparent = (opacity < 1.0);
+          spr[si].material.opacity = opacity;   // the picture stays transparent: its corners are clear
         }
       }
       if (entry2 && entry2.line) {
@@ -325,6 +324,10 @@ function setupGridOverlay(APP) {
     }
     // Marks: 11 pixels high at any zoom
     var cg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null, mH = 11 / pxPerUnit, mShown = 0, mAll = 0;
+    // What the 2D view draws keeps its own colour: the scene's fog and tone mapping grey white ink to the colour of the shaded model (SPEC M2D-ROSETTA F7)
+    var ink = function(o) { var m = o.material; if (m && (m.fog || m.toneMapped)) { m.fog = false; m.toneMapped = false; m.needsUpdate = true; if (m.map && m.map.isCanvasTexture) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.needsUpdate = true; } } };
+    gridGroup.traverse(ink);
+    if (cg) cg.traverse(ink);
     if (cg) cg.children.forEach(function(o) {
       if (!o.userData.isMark) return;
       o.scale.set(mH * o.userData.markRatio, mH, 1);
@@ -668,7 +671,9 @@ function setupGridOverlay(APP) {
       var pRow = rowById(mode), MC = GridContours.MARK_CLASSES;
       if (pRow) {
         var mr = A.dbQuery('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN (' + MC.map(function() { return '?'; }).join(',') + ') ' +
-          'AND ((t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?) OR (m.storey = ? AND t.center_z + t.bbox_z / 2.0 <= ?)) ORDER BY MAX(t.bbox_x, t.bbox_y) DESC', MC.concat([cutZ, cutZ, pRow.storey, cutZ]));
+          'AND ((t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?) OR (m.storey = ? AND t.center_z + t.bbox_z / 2.0 <= ?)) ' +
+          "AND NOT (m.ifc_class IN ('IfcBeam','IfcBeamStandardCase') AND t.bbox_x * t.bbox_x + t.bbox_y * t.bbox_y < 1.0) " +   // F8: under 1 m on plan (10 mm at 1:100) no tag fits it
+          'ORDER BY MAX(t.bbox_x, t.bbox_y) DESC', MC.concat([cutZ, cutZ, pRow.storey, cutZ]));
         GridContours.renderMarks(A, mr.map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
         clampBubbleScales();
       }
@@ -1504,6 +1509,7 @@ function setupGridOverlay(APP) {
         }
       });
     }
+    clampBubbleScales();
 
     A.markDirty();
     log('§GRID_ZOOM highlight=' + label + (labelEnd ? '+' + labelEnd : '') + ' slab=' + !!labelEnd);
@@ -1757,6 +1763,7 @@ function setupGridOverlay(APP) {
       removeDimChains();
       buildDimChains(gridData, envCache);
     }
+    clampBubbleScales();   // the new bubbles and figures take their size, their place and their ink
     A.markDirty();
   };
 

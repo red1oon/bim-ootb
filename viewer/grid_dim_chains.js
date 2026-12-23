@@ -213,7 +213,7 @@ var DimChains = (function() {
     };
     var seg = function(f, p, q, end) {
       var sp = shift(p), sq = shift(q), at = function(pt) { return pt[0] * f.d[0] + pt[1] * f.d[1]; };
-      var len = Math.min(at(p.b) - at(p.a), at(q.b) - at(q.a)), inset = Math.min(bubbleScale, len * 0.35);
+      var len = Math.min(at(p.b) - at(p.a), at(q.b) - at(q.a)), inset = Math.min(bubbleScale * 0.7, len * 0.35);
       var t = end ? Math.min(at(p.b), at(q.b)) - inset : Math.max(at(p.a), at(q.a)) + inset;
       var on = function(l, s) { var k = t - at(l.a); return APP.ifc2three(l.a[0] + l.d[0] * k + s[0], l.a[1] + l.d[1] * k + s[1], env.zMin); };
       var a = on(p, sp), b = on(q, sq), tick = APP.ifc2threeDir(f.d[0], f.d[1], 0);

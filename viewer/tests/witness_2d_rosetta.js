@@ -3,9 +3,10 @@
 // ISSUE THIS PROVES OR DISPROVES: does the 2D of a model opened from IFC show a reader what its author's own finished plans show, in the same place?
 //   The author's side: DXF plan sheets of the SAME model written by the authoring tool (model millimetres, one layer per meaning: S-GRID, -MCUT = cut, -IDEN = tags). N is always counted there.
 //   Our side: what is DRAWN after a plan's own button: scene objects and the text put on their canvases. Nothing on our side is counted from a DB row.
-//   RS1 a grid line with the author's label on the author's line (5 cm at both of its ends, sharing half of its length or more: the author trims and extends an axis from sheet to sheet, by up to 38 % on these, the file states one reach)   RS2 at least one bubble of it shown at the opening zoom   RS3 each axis-to-axis dimension of the author: a figure of ours with that value (1 mm)
+//   RS1 a grid line with the author's label on the author's line (5 cm at both of its ends, sharing half of its length or more: the author trims and extends an axis from sheet to sheet, by up to 38 % on these, the file states one reach)   RS2 at least one bubble of it shown at the opening zoom and not under the open panel   RS3 each axis-to-axis dimension of the author: a figure of ours with that value (1 mm)
 //   between those two axes, shown, or an unbroken run of shown figures that adds up to it (the author leaves minor axes out of a chain; how many are one figure is reported)   RS4 metres of the author's cut lines with one of our cut outlines within 5 cm (reported per sheet; judged: >= RS_CUT, default 0.90, on sheets matched by linework at 0.75 or more)
 //   RS5 every cut fill lies on its own outline (1 cm)   RS6 each author tag whose words are in the type name of a model element within 3 m: a mark of ours saying that type, on such an element (drawn at any zoom; shown at the opening zoom is reported)
+//   RS8 ink: everything drawn on every plan has the scene's fog and tone mapping off, every text picture a clear ground and its colours read as drawn (else white ink takes the grey of the shaded model behind it)
 //   RS7 the caption names the view, its cut and a scale (equal to the sheet's own is reported: the author's scale is not in an IFC)
 //   Bars: RS1, RS2, RS5, RS7 every one; RS3 and RS6 95 % (RS_BAR); each miss is counted on its sheet's line.
 //   Reported, never judged: what the author draws that an IFC does not hold (notes, other dimensions, tag words no element says).
@@ -71,11 +72,14 @@ function share(A, B) { const near = nearIndex(B); let ok = 0, all = 0; A.forEach
 function readDrawn() {
   const A = window.APP, st = A._gridOverlayState, I = p => { const q = A.three2ifc(p.x, p.y, p.z); return [q.ix, q.iy, q.iz]; }, shownUp = o => { for (; o; o = o.parent) if (o.visible === false) return false; return true; };
   const textOf = o => (o.material.map.image.__texts || []).slice(-1)[0], pts = o => { const a = o.geometry.attributes.position, r = []; for (let i = 0; i < a.count; i++) { const v = o.position.clone().set(a.getX(i), a.getY(i), a.getZ(i)); o.updateMatrixWorld(); r.push(I(v.applyMatrix4(o.matrixWorld))); } return r; };
-  const out = { lines: [], bubbles: [], dimLines: [], dimTexts: [], outlines: [], fills: [], marks: [], openings: 0, level: 0, caption: null };
+  const out = { lines: [], bubbles: [], dimLines: [], dimTexts: [], outlines: [], fills: [], marks: [], openings: 0, level: 0, caption: null, ink: [0, 0] };
+  const pan = document.getElementById('grid-overlay-panel'), pr = pan ? pan.getBoundingClientRect() : null, under = o => { if (!pr) return false; const v = o.position.clone().project(A.camera), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; return x > pr.left && x < pr.right && y > pr.top && y < pr.bottom; };
+  const inkOf = o => { if (!o.material || !shownUp(o)) return; out.ink[1]++; if (!o.material.fog && !o.material.toneMapped && (!o.isSprite || (o.material.transparent && o.material.map.colorSpace === 'srgb'))) out.ink[0]++; };
+  if (st.gridGroup) st.gridGroup.children.forEach(inkOf);
   (st.gridGroup ? st.gridGroup.children : []).forEach(o => { const u = o.userData;
     if (o.isSprite && u.isDimChain) out.dimTexts.push({ t: textOf(o), p: I(o.position), v: shownUp(o) }); else if (o.isLine && u.isDimChain) { const p = pts(o); out.dimLines.push({ a: p[0], b: p[1] }); }
-    else if (o.isSprite && u.gridLabel) out.bubbles.push({ t: textOf(o), p: I(o.position), v: shownUp(o) }); else if (o.isLine && u.gridLabel) { const p = pts(o); out.lines.push({ a: p[0], b: p[1], v: shownUp(o), z: u.gridAxis === 'Z', over: o.material.depthTest === false }); } });
-  const cg = window.GridContours.activeGroup(); (cg ? cg.children : []).forEach(o => { const u = o.userData;
+    else if (o.isSprite && u.gridLabel) out.bubbles.push({ t: textOf(o), p: I(o.position), v: shownUp(o) && !under(o) }); else if (o.isLine && u.gridLabel) { const p = pts(o); out.lines.push({ a: p[0], b: p[1], v: shownUp(o), z: u.gridAxis === 'Z', over: o.material.depthTest === false }); } });
+  const cg = window.GridContours.activeGroup(); (cg ? cg.children : []).forEach(o => { const u = o.userData; inkOf(o);
     if (u.isMark) out.marks.push({ t: textOf(o), g: u.guid, v: shownUp(o) }); else if (u.isOpeningLabel) out.openings++; else if (u.isLevelMarker) out.level++;
     else if (o.isMesh && u.guid && !u.isFurniture) { const p = pts(o); out.fills.push({ g: u.guid, box: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))] }); }
     else if (o.isLine && u.guid && !u.isFurniture && !u.isDoorArc) out.outlines.push({ g: u.guid, c: u.ifcClass, p: pts(o).map(q => [q[0], q[1]]) }); });
@@ -93,7 +97,7 @@ async function nodeEngine(SQL, bytes) {
     els.push(e); return e; }
   const document = { createElement: el, body: el('body'), getElementById(id) { return els.find(e => e.id === id && e.id) || null; }, querySelectorAll(q) { return els.flatMap(e => e._btn || []).filter(b => q.indexOf(b.className) >= 0); }, addEventListener() {} };
   const c = { THREE, console: { log(...a) { LOG.push(a.join(' ')); }, warn(...a) { LOG.push('WARN ' + a.join(' ')); }, error(...a) { LOG.push('ERR ' + a.join(' ')); } }, document, innerWidth: W, innerHeight: H, localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, navigator: {}, addEventListener() {}, removeEventListener() {}, performance, Date, Math, JSON };
-  c.window = c; c.self = c; vm.createContext(c);
+  c.window = c; c.self = c;  vm.createContext(c);
   const body = el('div'); body.id = 'grid-panel-body'; body.remove0 = body.remove; body.remove = () => {};
   ['common/dict_save.js', 'common/grid_axes.js', 'common/model_views.js', 'viewer/schedule_author.js', 'viewer/grid_dims.js', 'viewer/grid_config.js', 'viewer/grid_views.js', 'viewer/grid_door_arcs.js', 'viewer/section_cut.js', 'viewer/elevation.js', 'viewer/grid_contours.js', 'viewer/grid_dim_chains.js', 'viewer/grid_overlay.js'].forEach(f => { if (fs.existsSync(path.join(ROOT, f))) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), c, { filename: f }); });
   c._gridRules = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer', 'grid_rules.json'), 'utf8'));
@@ -142,6 +146,7 @@ const LOG = [];
   // RS5 on every plan
   let f5 = 0, f5bad = 0; plans.forEach(p => { const d = D[p.view_id]; d.fills.forEach(f => { f5++; const os = d.outlines.filter(o => o.g === f.g); if (!os.some(o => { const x = o.p.map(q => q[0]), y = o.p.map(q => q[1]); return Math.abs(Math.min(...x) - f.box[0]) < 0.01 && Math.abs(Math.min(...y) - f.box[1]) < 0.01 && Math.abs(Math.max(...x) - f.box[2]) < 0.01 && Math.abs(Math.max(...y) - f.box[3]) < 0.01; })) f5bad++; }); });
   if (f5) ck('RS5 cut fill on its own outline', f5bad === 0, (f5 - f5bad) + ' of ' + f5 + ' fills, all plans'); else say('§W_RS VACUOUS RS5 no fill drawn on any plan');
+  const ink = plans.reduce((a, p) => [a[0] + D[p.view_id].ink[0], a[1] + D[p.view_id].ink[1]], [0, 0]); if (ink[1]) ck('RS8 ink: own colour, clear ground', ink[0] === ink[1], ink.join(' of ') + ' things shown, all plans');
   if (COUNT) { say('§W_RS_VERDICT ' + (fails ? 'FAIL' : 'INCONCLUSIVE') + ' count only: no author\'s sheet to judge against'); process.exit(fails ? 1 : 2); }
   // the frame, from the file's own table: an author's axis on a stated axis of the same label (only here is a DB row read, to know which views are plans in the model's place)
   let ga = []; try { ga = db0.exec('SELECT tag, x0, y0, x1, y1 FROM ifc_grid_axis')[0].values.map(v => ({ t: norm(v[0]), a: [v[1], v[2]], b: [v[3], v[4]] })); } catch (e) { say('  no stated grid in the file: ' + e.message); }
