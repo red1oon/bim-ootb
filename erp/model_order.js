@@ -550,7 +550,7 @@
             for (var ei = 0; ei < eff.ops.length; ei++) { var er = ML.save(trx, 'm_rmaline', trx.get('m_rmaline', sl.m_rmaline_id), { qtydelivered: eff.ops[ei].qtydelivered }); if (!er.ok) { T.msg(trx, 'Could not update RMA Line: ' + er.error); return 'IN'; } }
           } else trx.say('§MODEL-UNPORTED-DEP RMA line qty delivered needs erp_engine.rmaReceiptEffects, not loaded on this host');
         }
-        if (p && so && Y(p.iscreateasset) && D(sl.movementqty).signum() > 0 && !rev) { T.msg(trx, 'Create Asset for SO (MInOut.java:2016) — non-core, named'); return 'IN'; }
+        if (p && so && T.isCreateAsset(trx, p) && !T.assetGroupIsFixed(trx, p) && D(sl.movementqty).signum() > 0 && !rev) { T.msg(trx, 'Create Asset for SO (MInOut.java:2014-2042) — non-core, named'); return 'IN'; }   // :2014-2021: an asset product whose group is NOT a fixed-asset group (a customer asset)
         if (!so && nz(sl.m_product_id) && !rev) {                                              // :2047-2134 Matching (:2048 not for a reversal)
           var MM = matchMod(), matchQty = D(sl.movementqty);
           var iLine = trx.find('c_invoiceline', { m_inoutline_id: sl.m_inoutline_id }).sort(function (a, b) { return Number(a.c_invoiceline_id) - Number(b.c_invoiceline_id); })[0] || null;   // MInvoiceLine.getOfInOutLine

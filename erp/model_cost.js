@@ -140,15 +140,18 @@
     var delta = isDelta(cd), list = histRows(trx, org, cd.m_product_id, costTypeId, asId, method, ceId, asi, function (x) {
       return (x.cd.processed === (delta ? 'N' : 'Y')) && (String(x.h.m_costdetail_id) === String(cd.m_costdetail_id) || String(x.h.m_costdetail_id) === String(cd.ref_costdetail_id)) && day(x.h.dateacct) === day(cd.dateacct);
     }, [cd.m_costdetail_id, cd.ref_costdetail_id]);
-    list.sort(function (a, b) { return cmp(b.h.dateacct, a.h.dateacct) || (Number(refKey(b)) - Number(refKey(a))) || seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
+    list.sort(function (a, b) { return cmp(b.h.dateacct, a.h.dateacct) || seqCmp(refKey(b), refKey(a)) || seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
     return list.length ? hInfo(list[0].h) : null;
   }
-  function seqCmp(a, b) { var na = ML.isNewId(a) ? 1e15 + Number(String(a).slice(5)) : Number(a), nb = ML.isNewId(b) ? 1e15 + Number(String(b).slice(5)) : Number(b); return na - nb; }
+  // creation order of two keys, as legacy's ORDER BY <Table>_ID reads it (ids rise with creation). The twin has three kinds: seed rows (positive), rows committed this session (synthetic pk = -opId, so MORE
+  //   negative = later) and rows of the open transaction ('#new:i'). Numeric order put every session row BEFORE the seed: the invoice's cost detail then took the pre-receipt history (W-P2P-UI P6).
+  function seqOf(a) { if (ML.isNewId(a)) return 2e15 + Number(String(a).slice(5)); var n = Number(a); return n < 0 ? 1e15 - n : n; }
+  function seqCmp(a, b) { return seqOf(a) - seqOf(b); }
   function historyByDate(trx, org, productId, costTypeId, asId, method, ceId, asi, dateAcct) {
     if (dateAcct == null) return null;
     var base = histRows(trx, org, productId, costTypeId, asId, method, ceId, asi, function (x) { return x.cd.processed === 'Y'; });
     var le = base.filter(function (x) { return day(x.h.dateacct) <= day(dateAcct); }).sort(function (a, b) { return seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
-    var first = base.slice().sort(function (a, b) { return cmp(a.h.dateacct, b.h.dateacct) || (Number(refKey(a)) - Number(refKey(b))) || seqCmp(a.h.m_costhistory_id, b.h.m_costhistory_id); });
+    var first = base.slice().sort(function (a, b) { return cmp(a.h.dateacct, b.h.dateacct) || seqCmp(refKey(a), refKey(b)) || seqCmp(a.h.m_costhistory_id, b.h.m_costhistory_id); });
     var pick = le[0] || first[0]; if (!pick) return null;                                   // UNION ALL — the first row wins
     var info = hInfo(pick.h);
     if (day(pick.h.dateacct) > day(dateAcct)) info = { currentqty: D(pick.h.oldqty), currentcostprice: D(pick.h.oldcostprice), cumulatedqty: D(pick.h.oldcqty), cumulatedamt: D(pick.h.oldcamt), _h: pick.h };   // :226-231

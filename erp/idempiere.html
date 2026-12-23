@@ -595,9 +595,9 @@
 <script src="vfs_detect.js?v=41669193"></script>
 <script src="seed_key.js?v=cad9fe70"></script><!-- SEAM F10 — the ONE seed IDB key owner (window.ERP_SEED_KEY); before first idb use + system_monitor -->
 <script src="../common/i18n/lang_choice.js?v=593c6e40"></script><script src="menu_name.js?v=83332080"></script><script src="erp_i18n.js?v=719138f5"></script><!-- UI locales (bim-compiler prompts/ERP_UI_LOCALES.md) — W-ERP-I18N -->
-<script src="ad_parser.js?v=16fdbd6b"></script>
+<script src="ad_parser.js?v=5ef13f08"></script>
 <script src="field_help.js?v=564f9442"></script>
-<script src="../common/talk/talk_core.js?v=8abce25e"></script><script src="howto_talk.js?v=721596a9"></script>
+<script src="../common/talk/talk_core.js?v=8abce25e"></script><script src="howto_talk.js?v=16656521"></script>
 <!-- §G18 (4b) ERP Talk = the How To box (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md); voice code loads on the first tap --><script src="ctx_help.js?v=6f9936e0"></script><script src="../common/help/help_query.js?v=864b524f"></script><script src="../common/door/assist_core.js?v=c30385be"></script><script src="../common/help/help_dym.js?v=ca3018d5"></script><script src="help_records_core.js?v=54f6debb"></script><script src="help_search.js?v=30be1953"></script><script src="../common/help/help_grammar.js?v=1f6eeb69"></script><script src="help_actions.js?v=74b9ef43"></script><!-- VOCAB_MESSAGE_CATALOG §10 H2: the How To question box (deterministic, no AI inside) — W-HELP-SHOWCASE S3 --><!-- VOCAB_MESSAGE_CATALOG §7 P1b: ONE field tooltip setter + the Tool Tip panel (legacy WEditor / HelpController) — W-FIELD-HELP -->
 <!-- UI_UNPARK_RESUME.md — proven AD engines (source of truth: bim-compiler build/erp/): logic evaluator
      (W-LOGIC-EVAL 3044/3044) · DocAction FSM (W-*-FSM, 22 tables) · beforeSave hooks (W-*-SAVE, 12 installers). -->
@@ -606,25 +606,25 @@
 <script src="layered_registry.js?v=f7c99fea"></script>   <!-- Host work H1: the ONE layering/undo primitive; must load before ad_process / doc_poster / model_layer / ad_callout (they register at load time) -->
 <script src="ad_form_generic.js?v=be0d8ce8"></script>
 <script src="ad_lens.js?v=c0361623"></script>
-<script src="ad_modelval.js?v=67e60f8c"></script>
+<script src="ad_modelval.js?v=9b46adb1"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_shell_rows.js?v=00000000"></script><script src="ad_shell_overlay.js?v=00000000"></script><script src="ad_search_definitions.js?v=00000000"></script><script src="ad_search_overlay.js?v=00000000"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_shell_rows.js?v=3bd5e013"></script><script src="ad_shell_overlay.js?v=4432732c"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
 <script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="ad_message_overlay.js?v=ef24c05c"></script>
+<script src="ad_message_overlay.js?v=4c9c8b35"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=3e00ab6f"></script><script src="ad_form_layout.js?v=00000000"></script><script src="desktop_frame.js?v=00000000"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=889e1f1a"></script>
 <script src="ad_toolbar.js?v=d05a638a"></script>
-<script src="ad_data.js?v=28fedf91"></script>
+<script src="ad_data.js?v=3ad56184"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
      decisions to window.AdAccess instead of computing them independently. -->
@@ -671,7 +671,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=da996344"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=c29c713a"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cde96d6b"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=9ec1b73a"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -729,15 +729,15 @@
      ModelLayer.run; every write lands in the same signed op-group. Needs bigdecimal.js + ad_modelval.js (loaded above). -->
 <script src="ad_workflow.js?v=833e0f7c"></script>
 <script src="fk_rules.js?v=1884583b"></script>
-<script src="ad_ddl_notnull.js?v=1ac81663"></script><script src="model_layer.js?v=777e14f5"></script>
+<script src="ad_ddl_notnull.js?v=1ac81663"></script><script src="model_layer.js?v=f2958e4d"></script>
 <script src="doc_peek.js?v=559271cc"></script>
 <script src="model_initial_defaults.js?v=6b32d6e4"></script><!-- GENERATED setInitialDefaults of every model class (bim-compiler MIGRATE_INSTALL_TENANT.md §G1-SPEC, W-GENESIS-COMPLETE) -->
-<script src="model_trade.js?v=ec2f3068"></script>
-<script src="model_ctor.js?v=21733d48"></script>
-<script src="model_cost.js?v=1d0e5178"></script>
+<script src="model_trade.js?v=5fbcf1e4"></script>
+<script src="model_ctor.js?v=7fea3ca7"></script>
+<script src="model_cost.js?v=5916c1d5"></script>
 <script src="model_match.js?v=3c75280a"></script>
-<script src="model_order.js?v=cec4b713"></script>
-<script src="model_invoice.js?v=26dbec1f"></script>
+<script src="model_order.js?v=943e66d9"></script>
+<script src="model_invoice.js?v=1af94a53"></script>
 <script src="request_changed.js?v=4bd94938"></script>
 <script src="model_master.js?v=be818795"></script>
 <script src="model_rma.js?v=d8e96d21"></script>
@@ -755,7 +755,7 @@
 <script src="model_depositbatch.js?v=c084831b"></script><!-- MDepositBatch + line hooks DocAction, W-DOCACTION-4 -->
 <script src="model_inoutconfirm.js?v=a5f57b3e"></script><!-- MInOutConfirm + line hooks DocAction, W-DOCACTION-4 -->
 <script src="invoice_open.js?v=26030368"></script><script src="goal_engine.js?v=2ef1fc0f"></script><script src="model_pa.js?v=6078d8d3"></script><!-- CAPEX_DASHBOARD.md §5.24: the PA engine is CORE (MGoal); model_pa.js = the PA_Goal model class (MGoal.afterSave), W-PA-EDITOR -->
-<script src="model_post.js?v=60c381f3"></script>
+<script src="model_post.js?v=b072dc3e"></script>
 <!-- §CP-SCRIPTS (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP) — the callout runtime + verbatim callout/process ports.
      Generated by bim-compiler scripts/pilot/cp_sync_tags.py; after bigdecimal.js + model_layer.js. -->
 <script src="ad_callout.js?v=4b128a8c"></script>
@@ -900,9 +900,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=0986eb94"></script>
+<script src="crud_core.js?v=49288de8"></script>
 <script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=ef9cf901"></script>
+<script src="crud_overlay.js?v=691ba460"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1336,6 +1336,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (window.AdDashboardOverlay) { try { AdDashboardOverlay.ensure(db); } catch (e) { console.log('§DASH_OVERLAY_ERR ' + e.message); } }   // W-DONATE-OUT (SHEET_FRONT_DOOR §32): the seed's Donate Home gadget made inactive by data, after the seed patch inserted it; outside the hashed patches
     if (window.AdTaxCatOverlay) { try { AdTaxCatOverlay.ensure(db); } catch (e) { console.log('§TAXCAT_OVERLAY_ERR ' + e.message); } }   // W-TAXCAT-OVERLAY (CAPEX_DASHBOARD.md §12.4)
     if (window.AdFactDateOverlay) { try { AdFactDateOverlay.ensure(db); } catch (e) { console.log('§FACT_DATE_OVERLAY_ERR ' + e.message); } }   // W-TB1 T8 (bim-compiler SQLiteIDEMPIERE.md §G4): GardenWorld Fact_Acct DateAcct from legacy, outside the hashed patches
+    if (window.AdSeedEqualOverlay) { try { AdSeedEqualOverlay.ensure(db); } catch (e) { console.log('§SEED_EQUAL_OVERLAY_ERR ' + e.message); } }   // W-SEED-EQUAL (bim-compiler SQLiteIDEMPIERE.md §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value
     if (window.AdHbaSeedOverlay) { try { AdHbaSeedOverlay.ensure(db); } catch (e) { console.log('§HBA_SEED_OVERLAY_ERR ' + e.message); } }   // W-HBA-SEED-PLUGIN (MIGRATE_INSTALL_TENANT §HBA-SEED-SPEC): the HBA demo party rows are plugin org.kernel.hba.demo, not base seed
     if (window.AdCtxHelpOverlay) { try { AdCtxHelpOverlay.ensure(db); } catch (e) { console.log('§CTXHELP_OVERLAY_ERR ' + e.message); } }   // W-CTXHELP-OVERLAY (VOCAB_MESSAGE_CATALOG §19.16 C1): legacy's context help tables
     if (window.AdDocValueOverlay) { try { AdDocValueOverlay.ensure(db); } catch (e) { console.log('§DOCVALUE_OVERLAY_ERR ' + e.message); } }   // W-DOCVALUE-WF (CAPEX_DASHBOARD.md §11.1)
@@ -1832,7 +1833,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return { dom: wrap, groups: groups, leaves: leaves };
   }
   // the ONE menu-leaf dispatch: a row click and the NL port's `run` (erp/nl_port.js, G17 (5)) take THIS branch. Returns what it opened ('window' | 'process' | 'form'), or null when only the status line moves.
-  if (window.DesktopFrame) document.addEventListener('DOMContentLoaded', function () { DesktopFrame.init({
+  document.addEventListener('DOMContentLoaded', function () { if (window.DesktopFrame) DesktopFrame.init({
     rows: function (sql) { return _sqlRows(sql); }, op: function (v, t, o) { return _procCrud(v, t, o); }, menu: function () { return _lastMenu; }, open: function (n) { _menuOpen(n); }, openWindow: function (w) { _dirtyGuard(function () { openWindow(w); }); },
     write: function (ops, cb) { var c = window.__crud; if (!c || !c.applyOpGroup) { cb(false); return; } c.applyOpGroup(ops, function (cr) { cb(!!(cr && cr.committed)); }); }, ready: function (cb) { var c = window.__crud; if (c && c.withSidecar) c.withSidecar(function () { cb(); }); else cb(); },
     openNew: function (n) { _dirtyGuard(function () { var w = Number(n.windowId); _needBundles(_windowTriggers(w), function () { _openWindowNow(w, n.name); _openCreate(); }); }); }, newable: function (w) { return _newable(Number(w)); },

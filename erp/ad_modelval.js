@@ -715,6 +715,13 @@
           if (ord && Number(ord.c_bpartner_id) !== Number(r.c_bpartner_id)) return 'BPDifferentFromBPOrder';
         }
         return null;
+      }],
+      ['MPayment.noOverrideNoCard', function (ctx, info) {   // :828-893 - no FX override -> no CurrencyRate / ConvertedAmt; a tender that is not a credit card carries no card fields (same rule as model_invoice's beforeSave)
+        var r = info.record;
+        if (r.processed === 'Y') return null;
+        if (r.isoverridecurrencyrate !== 'Y') { d(info).currencyrate = null; d(info).convertedamt = null; }
+        if (r.tendertype !== 'C') { d(info).creditcardtype = null; d(info).creditcardnumber = null; d(info).creditcardvv = null; d(info).creditcardexpmm = null; d(info).creditcardexpyy = null; }
+        return null;
       }]
       // :751-761 prepay resets (no prepayment in seed) · :758-762 setDocumentNo (write-path numbering) ·
       // :808-830 credit-card encryption (crypto write-path) = named residuals.

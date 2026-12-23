@@ -29,6 +29,7 @@ function applyPatch(db) { PATCH.split(/;\s*\n/).forEach(function (st) { st = st.
   ['model_trade', 'model_ctor', 'model_cost', 'model_match', 'model_order', 'model_invoice'].forEach(function (m) { require(path.join(ERP, m + '.js')); });
   // the pinned baseline model_post, loaded as a module in ERP/ (so ./model_layer resolves to the SAME singleton); the candidate is required AFTER so its setPoster wins unless GA_BASELINE
   var src; try { src = cp.execFileSync('git', ['show', BASE + ':erp/model_post.js'], { cwd: ERP, maxBuffer: 1 << 26 }).toString(); } catch (e) { src = null; }
+  src = require('./baseline_fx.js')(src);
   var PB = null; if (src) { var m = new Module(path.join(ERP, '__model_post_baseline.js'), module); m.filename = path.join(ERP, '__model_post_baseline.js'); m.paths = Module._nodeModulePaths(ERP); m._compile(src, m.filename); PB = m.exports; }
   var PN = require(path.join(ERP, 'model_post.js'));
   var P = BASELINE ? PB : PN; if (BASELINE && PB) ML.setPoster(PB.post);
