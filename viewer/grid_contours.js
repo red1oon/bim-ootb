@@ -434,7 +434,7 @@ var GridContours = (function() {
   // ── Marks: which column, beam, slab or footing this is ─────────────
 
   // One picture per distinct text, shared by every mark that says it (a roof may hold thousands of members of a few dozen types).
-  var MARK_CLASSES = ['IfcColumn', 'IfcColumnStandardCase', 'IfcBeam', 'IfcBeamStandardCase', 'IfcSlab', 'IfcSlabStandardCase', 'IfcFooting'];
+  var MARK_CLASSES = ['IfcColumn', 'IfcColumnStandardCase', 'IfcBeam', 'IfcBeamStandardCase', 'IfcMember', 'IfcMemberStandardCase', 'IfcSlab', 'IfcSlabStandardCase', 'IfcFooting'];
 
   /** The type part of an element's own name, when the name has the authoring tool's shape "family:type:id"; null for a name of another shape (nothing is made up). */
   function typeOfName(name) {

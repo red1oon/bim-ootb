@@ -739,9 +739,9 @@ function setupGridOverlay(APP) {
       if (pRow) {
         var mr = A.dbQuery('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y, m.storey FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN (' + MC.map(function() { return '?'; }).join(',') + ') ' +
           'AND ((t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?) OR (m.storey = ? AND t.center_z + t.bbox_z / 2.0 <= ?)) ' +
-          "AND NOT (m.ifc_class IN ('IfcBeam','IfcBeamStandardCase') AND t.bbox_x * t.bbox_x + t.bbox_y * t.bbox_y < 1.0) " +   // F8: under 1 m on plan (10 mm at 1:100) no tag fits it
+          "AND NOT (m.ifc_class IN ('IfcBeam','IfcBeamStandardCase','IfcMember','IfcMemberStandardCase') AND t.bbox_x * t.bbox_x + t.bbox_y * t.bbox_y < 1.0) " +   // F8: under 1 m on plan (10 mm at 1:100) no tag fits it
           'ORDER BY MAX(t.bbox_x, t.bbox_y) DESC', MC.concat([cutZ, cutZ, pRow.storey, cutZ]));
-        GridContours.renderMarks(A, mr.filter(function(r) { return !(above[r[5]] && /^IfcBeam/.test(r[1])); }).map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
+        GridContours.renderMarks(A, mr.filter(function(r) { return !(above[r[5]] && /^Ifc(Beam|Member)/.test(r[1])); }).map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
         clampBubbleScales();
         startOutline(pRow, cutZ);
       }
