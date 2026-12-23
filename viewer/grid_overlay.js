@@ -58,6 +58,18 @@ function setupGridOverlay(APP) {
     return null;
   }
 
+  /** The Viewer's save of the rows every model gets: this source's rows are replaced, the others stay. Through the dictionary save,
+   *  each column named beside its value, so the writers contract (viewer/questions.json) names this file as a writer of model_views. */
+  function saveComputedRows(rows) {
+    ModelViews.ensureTables(A.db);
+    DictSave.remove(A.db, 'model_views', { source: 'computed' });
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      DictSave.insert(A.db, 'model_views', { view_id: r.view_id, name: r.name, kind: r.kind, source: r.source, scale: r.scale, ox: r.ox, oy: r.oy, oz: r.oz, rx: r.rx, ry: r.ry, rz: r.rz, ux: r.ux, uy: r.uy, uz: r.uz, lx: r.lx, ly: r.ly, lz: r.lz, cut_z: r.cut_z, depth: r.depth, crop: r.crop, camera: r.camera, storey: r.storey, source_ref: r.source_ref, source_sha: r.source_sha, read_at: r.read_at, confidence: r.confidence });
+    }
+    log('§M2D_PANEL saved source=computed rows=' + rows.length);
+  }
+
   /** Write the rows every model gets (source=computed), read the table back, keep what may be listed.
    *  Rows read from a file (source=rvt) are HELD: their frame is not proven against the model. */
   function loadViewRows(env) {
@@ -66,7 +78,7 @@ function setupGridOverlay(APP) {
     var storeys = (typeof SectionCut !== 'undefined' && SectionCut.detectStoreys) ? SectionCut.detectStoreys(A.db) : [];
     var all = [];
     try {
-      ModelViews.writeRows(A.db, ModelViews.computeRows(env, storeys), 'computed');
+      saveComputedRows(ModelViews.computeRows(env, storeys));
       all = ModelViews.readRows(A.db);
     } catch (e) { log('§M2D_PANEL table error: ' + e.message + ' — the computed rows are listed from memory'); all = ModelViews.computeRows(env, storeys); }
     viewRows = all.filter(function(r) { return r.source !== 'rvt' && ModelViews.styleKey(r); });
