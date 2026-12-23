@@ -14,6 +14,7 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 **Read these in this order; each later step corrects the earlier ones:**
 | step | what it found | still true? |
 |---|---|---|
+| STEP 13 | upstream's CURRENT build (`3c03ca81`) with its own switch, 12 public samples | **read first.** its switch alone draws 1 body; with its one scope stop lifted 44 get a body, 0 worse: 38 that are not railings all within their own bar (37 open-seamed with Revit's surface area within 1 %), 6 railings (3 over their bar, 2 with 5 % more surface); our area limit changes nothing on public files; upstream's own written reasons for both locks quoted |
 | STEP 12 | patch 0005 on the current pin (the saved-mesh recovery with a railing stop), 19 models | **read first.** Jebel 13,024 -> 13,108 right on the own bar, blocks 606 -> 530; 96 bodies leave a block on 7 models, 0 worse, 95 of them unproven (open seams) with Revit's surface area within 1 %; 6 railings held back; the school's "24 to 54 m off" was the judge's kernel, not the reader |
 | STEP 11 | Revit's OWN quantity figures as a second measure with no mesher, 19 models | **read first.** 17,040 bodies judged by Revit's own volume figure; the same answer as the meshes on 99.3 %; about 110 bodies the meshes call "not right by volume" are right by Revit's number; 94 of Jebel's 824 open-edged bodies backed by the area figure; walls, stairs, roofs and MEP have no usable figure |
 | STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build, then BUILT as product patch 0006 with witness W-RVT-BEAM-SHAPE | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample PASS with 2 unproven open-seamed bodies (the owner's rule); the product build gives the debug build's figures digit for digit |
@@ -782,6 +783,39 @@ Nothing can be said to its maintainer about HIS code from a build 32 commits old
   It answers "what stands between his switch and the shapes", one change at a time if the two differ in effect.
 - **Also printed, because a pin move will need it:** what his build of today draws WITHOUT the switch against our pin's plain build on the same samples (elements right on their own bar, blocks), from the `j` rows against the kept `n` rows. Counted, not judged.
 - **Scope:** public files only; no Jebel, no school. Private run folder `~/.cache/rvt_bridge/runs/head_3c03ca81/`. One reader run per command, each capped, one heavy job at a time. Upstream: nothing is sent or drafted by this step; it only makes the numbers his.
+
+## STEP 13 — RESULT (2026-12-23 night): on upstream's build of today its own switch draws ONE body; one stop of its own holds back the rest; what that stop releases is right except on railings (`w_head.out`, run folder `~/.cache/rvt_bridge/runs/head_3c03ca81/`)
+Build A = upstream rvt-rs `3c03ca81` (v0.30.0 + 23 commits), no patch. Build B = the same commit with two debug switches of ours and nothing else (`RVT_B_LIFT_SCOPE`: the "outside the coordinated repair scope" stop lifted under 1,000,000 triangles;
+`RVT_B_AREA_1E6`: the area check at `1e-6`). Sanity: build B with upstream's switch only writes build A's text. All 12 public samples read; rows `j` = plain, `k` = upstream's switch, `l` = + the stop lifted.
+| the five samples that hold such shapes | saved-mesh refusals | bodies still a box |
+|---|---|---|
+| upstream's build, plain | 419 | 277 |
+| + `RVT_2085_HERMITE_RECOVERY` (upstream's own switch) | 418 | 276 |
+| + its scope stop lifted | 375 | 239 |
+| + the area check at `1e-6` | 375 | 239 (the IFC text of all five equal to the row above) |
+```
+§W_RVT_HERMITE_HS2 file=golden_nugget_architecture_switch_only leave_the_block=1 ; right_by_both=1 NOT_RIGHT=0 ; worse_anywhere=0 → PASS                         (upstream's switch alone, all five samples: this one member)
+§W_RVT_HERMITE_HS2 file=japanese_structural leave_the_block=19 {'Hermite': 19} ; unproven=19 NOT_RIGHT=0 ; ours / Revit's mesh area n=19 within 1 %=19 min=1.0003 max=1.0006 ; bodies_changed elsewhere=0 worse=0 gone=0 → PASS (not proven=19)
+§W_RVT_HERMITE_HS2 file=snowdon_facades leave_the_block=2 ; unproven=2 (area-backed 2: 1.0001 of Revit's own area figure) NOT_RIGHT=0 ; worse=0 → PASS (not proven=2)
+§W_RVT_HERMITE_HS2 file=snowdon_architectural leave_the_block=19 (16 generic models, 3 railings) ; unproven=19 NOT_RIGHT=0 ; area n=19 within 1 %=17 min=0.9993 max=1.0495 ; worse=0 → PASS (not proven=19)
+§W_RVT_HERMITE_HS2 file=golden_nugget_architecture leave_the_block=4 (1 member, 3 railings) ; right_by_both=1 NOT_RIGHT=3 {('IfcRailing', 'real_hidden', 'no volume')} ; worst distance as a share of thickness max=0.4329 (bar 0.2178) ; worse=0 → FAIL
+```
+- **Upstream's switch alone is not the news:** on its own build of today it draws one member on five samples. Every Hermite shape stops at the reader's own next line, "Hermite surface outside the coordinated repair scope", or at a trim limit.
+- **With that one stop lifted, 44 elements get a body, none anywhere is worse, no other body changes, none is gone.** 38 are not railings: 37 have open seams, each within the bar of its own thickness and with Revit's surface area to within 1 % (19 + 2 + 16), and 1 is closed
+  and right by both measures. **6 are railings: 3 over their own bar (Golden Nugget, parts 8.3 mm thick), 2 with 5 % more surface than Revit's, 1 clean.** The same six as on our pin (STEP 12).
+- **Our area limit does nothing on public files** (five texts equal with and without it). What it changed was on Jebel; it has no public case, so it is not a point to make.
+- **The other seven samples: the IFC text with the switch and the stop lifted equals the plain text** but for the stamps.
+- **Cost, as on our pin:** the Japanese structural sample +948,558 triangles for 19 bodies (3.1 times Revit's own count on them), Snowdon Towers Architectural +403,276 (5.9 times), the two facade parts 28 times; the railings are lighter than Revit's (0.82).
+- **Why upstream has the two locks, in its own words (its source tree at this commit, read 2026-12-23):**
+  - the default: `reports/element-framing/RE-460-hermite-surf.md`: *"So a railing drawn from its saved graphics is not Revit's body: for these two railings the saved graphics do not hold part of what Revit exports … which elements it may draw by default is
+    the open question, with the railings answered 'not these'. Nothing of #1941 lands or is on by default until a railing's whole body is within the bar."* (It found 54 of 630 corners of Revit's railing body on no face stored in the file.)
+  - the stop: `CHANGELOG.md`: the switch recovers *"Hermite faces whose owner graph exercises the bounded perimeter repair"* (#2188, contributed by shifatrHtH); `RE-498`: that repair is *"positive on the one family both were fitted to"*. A shape that did not go
+    through the measured repair is refused because it was not measured, not because a fault was seen in it.
+  - it also knows the seams: its changelog says of one body *"its mesh is left open at 1,388 edges"*.
+- **So the run answers the question upstream calls open ("which elements it may draw by default"), on public files, on its own build:** everything this stop holds back that is not a railing is within its own bar; the railings are as upstream found them.
+- **Counted for the pin move, not judged:** upstream's plain build writes far smaller files than our pin's (Snowdon Towers Architectural 163 MB against 306 MB; the Japanese structural sample 24 MB against 84 MB), reads 19 Hermite blocks on the Japanese sample where our pin
+  reads 1, and Golden Nugget joins to 2,885 elements against 2,995. Our patches 0004 and 0006 still apply to it; 0005's text does not (its `ifc/saved_meshes.rs` hunk).
+- **What it does not show:** volume for any of the 37 (open seams); any private model; Revit releases other than the samples' 2026 export; the railing cause beyond upstream's own finding. **Upstream: nothing sent, nothing drafted; whether and what to send is the owner's call.**
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
