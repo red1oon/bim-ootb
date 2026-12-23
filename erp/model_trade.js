@@ -27,6 +27,11 @@
   function product(trx, i) { return nz(i) ? trx.get('m_product', i) : null; }
   function isItem(p) { return p && p.producttype === 'I'; }
   function isStocked(p) { return p && Y(p.isstocked) && isItem(p); }                       // MProduct.isStocked
+  // MProduct.getA_Asset_Group_ID :536-540 / isCreateAsset :546-550 — both read the product's CATEGORY (M_Product has no such column). FA_V1_BREAK=product = the old read of the product row (witness falsifier).
+  var FA_V1_BREAK = (typeof process !== 'undefined' && process.env && process.env.FA_V1_BREAK) || '';
+  function assetGroupId(trx, p) { if (!p) return 0; if (FA_V1_BREAK === 'product') return nz(p.a_asset_group_id) ? Number(p.a_asset_group_id) : 0; var pc = nz(p.m_product_category_id) ? trx.get('m_product_category', p.m_product_category_id) : null; return pc && nz(pc.a_asset_group_id) ? Number(pc.a_asset_group_id) : 0; }
+  function assetGroupIsFixed(trx, p) { var g = assetGroupId(trx, p), r = g ? trx.get('a_asset_group', g) : null; return !!(r && Y(r.isfixedasset)); }   // MAssetGroup.isFixedAsset of the category's group (MInOut.java:2017-2018)
+  function isCreateAsset(trx, p) { if (FA_V1_BREAK === 'product') return !!(p && Y(p.iscreateasset)); return assetGroupId(trx, p) !== 0; }
   function precisionOf(trx, cur) { var c = cur ? trx.get('c_currency', cur) : null; return c ? Number(c.stdprecision) : 2; }
   function tax(trx, i) { return trx.get('c_tax', i); }
   // MTax.calculateTax :340-372 — THIN ADAPTER over the ONE port BigDecimal.mtaxCalculate (bigdecimal.js); children = MTax.getChildTaxes :244-263 (parent_tax_id=?, ACTIVE only).
@@ -939,7 +944,7 @@
     var ln = trx.q("SELECT name FROM ad_ref_list WHERE ad_reference_id=183 AND value=?", [dbt])[0];
     throw new Error('@PeriodClosed@ @Date@=' + tsMidnight(date) + ', @DocBaseType@=' + (ln ? ln.name : dbt));
   }
-  return Object.assign({}, PXT, PXS, { testPeriodOpen: testPeriodOpen, tsMidnight: tsMidnight, rate: rate, convert: convert, currencyBase: currencyBase, msgText: msgText, addDescription: addDescription, D: D, N: N, Y: Y, id: id, nz: nz, one: one, msg: msg, dt: dt, product: product, isItem: isItem, isStocked: isStocked,
+  return Object.assign({}, PXT, PXS, { testPeriodOpen: testPeriodOpen, tsMidnight: tsMidnight, rate: rate, convert: convert, currencyBase: currencyBase, msgText: msgText, addDescription: addDescription, D: D, N: N, Y: Y, id: id, nz: nz, one: one, msg: msg, dt: dt, product: product, isItem: isItem, isStocked: isStocked, isCreateAsset: isCreateAsset, assetGroupId: assetGroupId, assetGroupIsFixed: assetGroupIsFixed,
     precisionOf: precisionOf, tax: tax, calcTax: calcTax, taxGet: taxGet, periodOpen: periodOpen, nextDocNo: nextDocNo, getDocumentNoByDocType: getDocumentNoByDocType, getDocumentNoByTable: getDocumentNoByTable, getDocumentNoFromSeq: getDocumentNoFromSeq, parseVariable: parseVariable, decimalFormat: decimalFormat, storageAdd: storageAdd,
     reservationAdd: reservationAdd, invoiceOpen: invoiceOpen, paymentAvailable: paymentAvailable, bpOpenBalance: bpOpenBalance,
     creditStatus: creditStatus, toBase: toBase, setTotalOpenBalance: setTotalOpenBalance, HU: HU, Z: Z, periodOf: periodOf });
