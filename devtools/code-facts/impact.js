@@ -84,7 +84,7 @@ function reaches(Q, filesWhy) {
 function impact(Q, o) {
   const verdict = o.verdict || lastVerdict, file = o.file;
   const cands = functionsNamed(Q, file, o.fn);
-  if (!cands.length) return { ok: false, why: 'no named function "' + o.fn + '" in ' + file + ' (the Code Dictionary holds viewer / modeller / erp files; run: code-facts q @functions-of ' + file + ')' };
+  if (!cands.length) return { ok: false, why: 'no named function "' + o.fn + '" in ' + file + ' (the Code Dictionary holds viewer / modeller / erp / common files; run: code-facts q @functions-of ' + file + ')' };
   const fn = (o.line != null ? cands.find(c => c.Line === +o.line) || cands.find(c => c.Line <= +o.line && +o.line <= c.EndLine) : null) || cands[0];
   const rows = [row({ Level: 0, Kind: 'function', Name: fn.Name, File: file, Line: fn.Line, Function: fn.Name, Certainty: 'EXACT', Why: cands.length > 1 ? cands.length + ' functions of this name in the file; this is the one at line ' + fn.Line + ' (--line picks another)' : '' })];
   const one = levelOne(Q, file, fn), two = levelTwo(Q, file, fn, one, !!o.all), calls = callers(Q, file, fn);
