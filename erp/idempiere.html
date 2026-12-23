@@ -4760,7 +4760,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
           var st = String(h.docstatus || '').toUpperCase();
           if (st !== 'CO' && st !== 'CL') return;
           var base = dtBase[String(h.c_doctype_id)] || null;
-          if (base != null && dir.docBase.indexOf(base) < 0) return;
+          if (base == null || dir.docBase.indexOf(base) < 0) return;   // INNER JOIN C_DocType (MInvoice.java:95): a header whose document type row does not exist is not listed
           // MInOut's own extra predicate: MMS only counts when IsSOTrx='N' (a vendor RETURN), MMR always
           if (dir.doc === 'm_inout' && base === 'MMS' && String(h.issotrx) !== 'N') return;
           h._docbase = base; hdrById[String(h[dir.docPk])] = h; kept++;
