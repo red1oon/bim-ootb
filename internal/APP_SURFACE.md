@@ -1612,7 +1612,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 3 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 5 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 3 |
-| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1140 |
+| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1141 |
 | `APP.dbQuery` | `viewer/helpers.js:116` *(as `A.`)* | 1 | 835 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:130` *(as `A.`)* | 1 | 11 |
 | `APP.deleteImported` | `viewer/import.js:599` *(as `A.`)* | 1 | 4 |
@@ -2033,7 +2033,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.sceneScopeBuilding` | `viewer/streaming.js:323` *(as `A.`)* | 1 | 5 |
 | `APP.scheduleKindChoice` | `viewer/export_menu.js:14` *(as `A.`)* | 1 | 1 |
 | `APP.screenshot` | `viewer/tools.js:632` *(as `A.`)* | 2 | 6 |
-| `APP.sectionAxis` | `viewer/section_cut.js:834` | 4 | 20 |
+| `APP.sectionAxis` | `viewer/section_cut.js:867` | 4 | 20 |
 | `APP.sectionMax` | `viewer/tools.js:485` *(as `A.`)* | 2 | 5 |
 | `APP.sectionMin` | `viewer/tools.js:484` *(as `A.`)* | 2 | 5 |
 | `APP.sectionModes` | `viewer/tools.js:489` *(as `A.`)* | 1 | 16 |

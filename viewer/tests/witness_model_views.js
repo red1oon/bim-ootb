@@ -8,7 +8,10 @@
 //   V3 for EVERY listed row of the table (X of N, N from model_views): its button gives an orthographic camera whose look and up equal (a) the row's and (b) what THIS file states for that view
 //      (front looks along +y, rear -y, left +x, right -x, all with z up; the roof and every plan look straight down with +y up: what the seven presets were) (< 2e-6 rad: the page's orbit control holds a top view 1e-6 rad off the vertical);
 //      its half width and half height == the model's extent on the row's right and up x 1.5, fitted to the window, computed HERE; a plan with a cut logs §VIEW_CLIP at its cut_z (1 cm), any other row logs none
-//   V4 every plan row's cut_z == that storey's floor + 1.2 m
+//   V4 every plan row's cut_z == that storey's floor + 1.2 m as the page's storey list gives it; AND, not from the page: where the DB file's own storey_elevation (SQL here) gives a storey ONE value
+//      and the page says its datum is that table, the plan cuts at that value + 1.2 m (SPEC M2D-STOREY-FLOOR: the floor is the file's stated level, not the lowest element)
+//   V9 every plan cuts THROUGH its storey: at least 10 % of the storey's elements begin (centre - half height, SQL here) below the cut. The 10 % is this witness's tolerance, stated with its measurement:
+//      on five models a wrong floor leaves 0.0 to 5.3 % below the cut, a right one 20 % or more. (V4 alone was scope-blind: it judged the cut against the same storey list that was wrong, Hospital 2026-12-23.)
 //   V5 written into the DB, the DB exported, reopened HERE, read back: the same rows; and the table the PAGE created has the columns, types and key of the module's own DDL (the Viewer restates the CREATE)
 //   V6 writing the rows leaves elements_meta and element_transforms unchanged (the overlay never touches the model's own tables)
 //   V7 the panel's buttons == the listed rows of the table (set equality; its own line §M2D_PANEL says the same counts), grouped Plans (lowest cut first, the view from above last) and Elevations; with VIEWS_JSON, after the file's rows are written and the panel reopened: still the same buttons, held == the file's rows
@@ -18,7 +21,7 @@
 //   R1 rvt rows == the listing's views that are not templates and have a plane, counted HERE; rvt_x_view rows == every record of the listing
 //   R2 each rvt row's look == the listing's own viewer.frame.look (an independent field of the same record)   R3 every rvt row is confidence=partial   R4 writing source=rvt leaves the computed rows as they were
 //   Reported, not judged: how many section origins fall inside the model's extent (the frame between the file and the DB is NOT proven by this witness).
-// Break (MUST exit 1): MV_BREAK=flipup (the page's own computeRows gives one plan row its up reversed: V2 and V3 must fail).
+// Break (MUST exit 1): MV_BREAK=flipup (the page's own computeRows gives one plan row its up reversed: V2 and V3 must fail) · MV_BREAK=lowfloor (the page's storey list gives its most populated storey a floor 10 m low: V9 must fail).
 // INCONCLUSIVE (exit 2): no DB. Run: NODE_PATH=<bim-ootb>/node_modules MV_DB=<db> [VIEWS_JSON=<file>] node viewer/tests/witness_model_views.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
@@ -42,7 +45,7 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const br = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await (await br.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 } })).newPage(); const LOG = [], errs = [];
-  pg.on('console', m => { const t = m.text(); if (/§MODEL_VIEWS|§VIEW_LOCK|§VIEW_CLIP apply|§M2D_PANEL|§CARD_RESTORE|§GRID_VIEW contours/.test(t)) LOG.push(t); }); pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
+  pg.on('console', m => { const t = m.text(); if (/§MODEL_VIEWS|§VIEW_LOCK|§VIEW_CLIP apply|§M2D_PANEL|§CARD_RESTORE|§GRID_VIEW contours|§SC_STOREYS count/.test(t)) LOG.push(t); }); pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
   await pg.goto('http://127.0.0.1:' + srv.address().port + '/viewer/viewer.html?db=/buildings/__w.db');
   await pg.waitForFunction(() => window.APP && APP.db && APP.streaming === false, null, { timeout: 240000 }).catch(() => {}); await pg.waitForTimeout(3000);
   await pg.waitForFunction(() => !!window.ModelViews && !!window.GridViews, null, { timeout: 60000 }).catch(() => {});
@@ -52,6 +55,7 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   await pg.evaluate(brk => {
     window.__mvOwn = () => JSON.stringify(['elements_meta', 'element_transforms'].map(t => APP.db.exec('SELECT * FROM ' + t + ' ORDER BY guid')));
     window.__mvBefore = window.__mvOwn();   // before the page's first write of a view row
+    if (brk === 'lowfloor') { const realS = window.SectionCut.detectStoreys; window.SectionCut.detectStoreys = function (db) { const st = realS(db), big = st.slice().sort((a, b) => b.elementCount - a.elementCount)[0]; if (big) big.floorZ -= 10; return st.sort((a, b) => a.floorZ - b.floorZ); }; }
     if (brk === 'flipup') { const real = window.ModelViews.computeRows; window.ModelViews.computeRows = function (env, st) { const rows = real(env, st), p = rows.find(r => r.kind === 'plan'); p.ux = -p.ux; p.uy = -p.uy; p.uz = -p.uz; return rows; }; }
   }, BREAK);
   // the page itself computes and writes the rows when the 2D panel opens
@@ -59,7 +63,7 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   const got = await pg.evaluate(() => {
     const v = APP.db.exec('SELECT MIN(center_x), MAX(center_x), MIN(center_y), MAX(center_y), MIN(center_z), MAX(center_z) FROM element_transforms')[0].values[0];
     return { env: { xMin: v[0], xMax: v[1], yMin: v[2], yMax: v[3], zMin: v[4], zMax: v[5] }, storeys: SectionCut.detectStoreys(APP.db).map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })),
-      all: window.ModelViews.readRows(APP.db), aspect: window.innerWidth / window.innerHeight, margin: window.GridViews.MARGIN };
+      storeysFull: SectionCut.detectStoreys(APP.db).map(s => ({ name: s.name, floorZ: s.floorZ, src: s.floorSource })), all: window.ModelViews.readRows(APP.db), aspect: window.innerWidth / window.innerHeight, margin: window.GridViews.MARGIN };
   });
   LOG.filter(l => /§MODEL_VIEWS|§M2D_PANEL/.test(l)).forEach(l => console.log('  ' + l.slice(0, 260)));
   const rows = got.all.filter(r => r.source === 'computed'), plans = rows.filter(r => r.view_id.indexOf('c:plan:') === 0);
@@ -113,11 +117,24 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
     }
     ck('V8 every card still restores through a row (camera down, section contours at the card\'s cut)', c8bad.length === 0, (cards.length - c8bad.length) + ' of ' + cards.length + ' cards (N from the panel) [' + c8.join(' ') + '] bad=[' + c8bad.join(' ') + ']');
   }
-  // V4
-  if (!plans.length) inc('V4', 'no plan row (no storey of 5 elements or more)');
+  // V4 + V9
+  if (!plans.length) { inc('V4', 'no plan row (no storey of 5 elements or more)'); inc('V9', 'no plan row'); }
   else {
     const bad = plans.filter(p => { const s = got.storeys.find(x => x.name === p.storey); return !s || Math.abs(p.cut_z - (s.floorZ + 1.2)) > 1e-9 || Math.abs(p.oz - p.cut_z) > 1e-9; });
-    ck('V4 every plan row cuts at its storey floor + 1.2 m', bad.length === 0, 'judged=' + plans.length + ' bad=[' + bad.map(p => p.view_id).join(',') + ']');
+    ck('V4 every plan row cuts at its storey floor + 1.2 m (the page\'s storey list)', bad.length === 0, 'judged=' + plans.length + ' bad=[' + bad.map(p => p.view_id).join(',') + ']');
+    const scLine = LOG.filter(l => /§SC_STOREYS count/.test(l)).pop() || '', datum = (/datum=(.*)$/.exec(scLine) || [])[1] || '?', srcN = got.storeysFull.reduce((a, x) => { a[x.src] = (a[x.src] || 0) + 1; return a; }, {});
+    console.log('  the page: ' + scLine.slice(0, 200) + ' | floors by source=' + JSON.stringify(srcN));
+    let statedRows = []; try { const r = db0.exec('SELECT name, COALESCE(placement_z_m, elevation_attr_m) FROM storey_elevation'); statedRows = r.length ? r[0].values : []; } catch (e) { statedRows = []; }
+    const statedBy = {}; statedRows.forEach(r => { if (r[1] == null) return; (statedBy[r[0]] = statedBy[r[0]] || new Set()).add(Math.round(r[1] * 1e6) / 1e6); });
+    const oneValue = plans.filter(p => statedBy[p.storey] && statedBy[p.storey].size === 1);
+    if (!statedRows.length) inc('V4 stated', 'the DB file has no storey_elevation: no stated floor to judge against (the page says datum=' + datum + ')');
+    else if (datum !== 'storey_elevation') inc('V4 stated', 'the DB file states ' + statedRows.length + ' storey rows but the page\'s datum is "' + datum + '" (the owner\'s frame test did not choose that table): not judged');
+    else if (!oneValue.length) inc('V4 stated', 'no plan\'s storey has exactly one stated value in the file');
+    else { const sb = oneValue.filter(p => Math.abs(p.cut_z - ([...statedBy[p.storey]][0] + 1.2)) > 1e-6); ck('V4 a plan whose storey the file states cuts at the stated level + 1.2 m (the file\'s storey_elevation, read here)', sb.length === 0, 'judged=' + oneValue.length + ' of ' + plans.length + ' plans bad=[' + sb.map(p => p.view_id + ' cut=' + p.cut_z.toFixed(3) + ' stated=' + [...statedBy[p.storey]][0]).join(', ') + ']'); }
+    // V9: at the cut, the plan is inside its own storey
+    const br9 = db0.exec('SELECT m.storey, t.center_z - t.bbox_z / 2.0 FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.storey IS NOT NULL'), bases = {}; (br9.length ? br9[0].values : []).forEach(r => { (bases[r[0]] = bases[r[0]] || []).push(r[1]); });
+    const v9 = plans.map(p => { const b = bases[p.storey] || [], below = b.filter(z => z < p.cut_z).length; return { id: p.view_id, n: b.length, share: b.length ? below / b.length : 0 }; }), v9bad = v9.filter(x => !(x.n > 0 && x.share >= 0.10));
+    ck('V9 every plan cuts through its storey (>= 10 % of the storey\'s elements begin below the cut)', v9bad.length === 0, (v9.length - v9bad.length) + ' of ' + v9.length + ' plans; lowest share=' + (Math.min(...v9.map(x => x.share)) * 100).toFixed(1) + '% bad=[' + v9bad.map(x => x.id + ' ' + (x.share * 100).toFixed(1) + '% of ' + x.n).join(', ') + ']');
   }
   // R: the .rvt's own list, when given
   let listing = null, rvtN = 0;
