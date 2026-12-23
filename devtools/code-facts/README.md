@@ -204,6 +204,6 @@ roadmap item that would close it. It does not restate a `CREATE`, and does not k
 *Why: the ERP changes all did; reading it (roadmap R6, not built) turns the habit into navigation.*
 
 **10. A tool that surprises you is a finding.** A wrong completion, a hover that names the wrong file, a count that moved for no reason: stop and write it in the lane's file, with the command that showed it, before working around it.
-*Why: the dictionary ties a module global's local name by a file-wide name match, and it stood for weeks because every session took its answers as given; one odd completion row was the whole lead.*
+*Why: the dictionary tied a module global's local name by a file-wide name match (mended by JASAD R2, bim-ootb #4318), and it stood for weeks because every session took its answers as given; one odd completion row was the whole lead.*
 
 The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letters I and O), the JASAD Developer Guide (how to use) and the JASAD Technical Guide (how it works).

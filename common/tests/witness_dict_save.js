@@ -263,6 +263,16 @@ const provedNew = r => r.runs && r.dict_exact;
   const inList = await sharedCase(true), outList = await sharedCase(false);
   P(inList.from === 'common/zz_ddl.js:1' && inList.exact, `a Viewer save whose only CREATE is in a shared file the Viewer's manifest lists has its schema and reads EXACT (${inList.from} · exact=${inList.exact})`);
 
+  // JASAD R9c (bim-ootb #4318): one save of a file is moved and not committed; the freeze of its other save names the way through, and the way works
+  { const t = fs.mkdtempSync(path.join(os.tmpdir(), 'dictsave-rev-')), F = 'viewer/zz_two.js', git = (...a) => cp.execFileSync('git', ['-C', t, '-c', 'user.name=w', '-c', 'user.email=w@example.invalid', ...a], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const A = "function a(db, r) { db.run('DELETE FROM zz_one WHERE id=?', [r.i]); }\n", B = "function b(db, r) { db.run('DELETE FROM zz_two WHERE id=?', [r.i]); }\n", MOVED = "function a(db, r) {\n  DictSave.remove(db, 'zz_one', { id: r.i });\n}\n";
+    fs.mkdirSync(path.join(t, 'viewer')); fs.mkdirSync(path.join(t, 'common', 'tests'), { recursive: true }); fs.writeFileSync(path.join(t, F), A + B); git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'fixture');
+    const run = (...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dict_save_freeze.js'), '--root', t, ...a], { encoding: 'utf8' }).stdout, sites = () => { try { return JSON.parse(fs.readFileSync(path.join(t, freeze.FILE), 'utf8')).sites; } catch (e) { return []; } };
+    fs.writeFileSync(path.join(t, F), MOVED + B);
+    const no = run(F + ':4'), before = sites().length, told = (/dict_save_freeze\.js (--rev HEAD) (viewer\/zz_two\.js):/.exec(no) || []).slice(1), yes = told.length ? run(...told[0].split(' '), told[1] + ':2') : '', got = sites();
+    P(/REFUSED .*uncommitted edits/.test(no) && before === 0 && told.length === 2 && got.length === 1 && got[0].fn === 'b' && got[0].table === 'zz_two' && /frozen=1 refused=0/.test(yes), `the refusal of a file with uncommitted edits names --rev HEAD, and with it the row is written (${told.join(' ') || 'NOT NAMED'}; ${got.length} row)`);
+    fs.rmSync(t, { recursive: true, force: true }); }
+
   const red = [], R = (ok, l) => { red.push(!!ok); say(`  ${ok ? 'PASS' : 'FAIL'} red: ${l}`); };
   R(outList.from === null && !outList.exact, `the same shared file NOT listed gives no schema and the save does not read EXACT (${outList.from} · exact=${outList.exact})`);
   const without = (o, k) => { const r = Object.assign({}, o); delete r[k]; return r; }, last = o => Object.keys(o)[Object.keys(o).length - 1];

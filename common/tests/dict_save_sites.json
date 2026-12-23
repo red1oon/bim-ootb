@@ -142,6 +142,9 @@
   {"file":"common/model_views.js","line":77,"commit":"335ae5921","fn":"writeRows","table":"model_views","sql":"DELETE FROM model_views WHERE source = ?","why":"its lane has not said yes"},
   {"file":"common/model_views.js","line":86,"commit":"335ae5921","fn":"writeRaw","table":"rvt_x_view","sql":"DELETE FROM rvt_x_view","why":"its lane has not said yes"},
   {"file":"common/model_views.js","line":87,"commit":"335ae5921","fn":"writeRaw","table":"rvt_x_view","sql":"INSERT INTO rvt_x_view (id, element_id, guid, file_sha256, read_at, confidence, json) VALUES (?, ?, ?, ?, ?, ?, ?)","why":"its lane has not said yes"},
-  {"file":"common/room_outline.js","line":316,"commit":"335ae5921","fn":"materialise","table":"rel_contained_in_space","sql":"INSERT INTO rel_contained_in_space (space_guid, element_guid) VALUES (?, ?)","why":"its lane has not said yes"}
+  {"file":"common/room_outline.js","line":316,"commit":"335ae5921","fn":"materialise","table":"rel_contained_in_space","sql":"INSERT INTO rel_contained_in_space (space_guid, element_guid) VALUES (?, ?)","why":"its lane has not said yes"},
+  {"file":"viewer/lib/room_walker.js","line":1378,"commit":"b70642dc2","fn":"writeRooms","table":"spatial_structure","sql":"INSERT INTO spatial_structure (guid,type,name,parent_guid,object_type,predefined_type,center_z) VALUES (?,?,?,?,?,?,?)","why":"its lane has not said yes"},
+  {"file":"viewer/lib/room_walker.js","line":1406,"commit":"b70642dc2","fn":"writeRooms","table":"spatial_structure","sql":"INSERT INTO spatial_structure (guid,type,name,parent_guid,object_type,predefined_type,center_x,center_y,center_z,size_x,size_y,size_z,room_guid) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)","why":"its lane has not said yes"},
+  {"file":"viewer/lib/room_walker.js","line":1459,"commit":"b70642dc2","fn":"writeRooms","table":"rel_contained_in_space","sql":"INSERT INTO rel_contained_in_space (space_guid, element_guid) VALUES (?,?)","why":"its lane has not said yes"}
  ]
 }

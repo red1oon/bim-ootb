@@ -123,7 +123,7 @@
   "viewer/dagevu_catalog.json": {"load":"lazy","lazyGroup":"modeller/bonsai_library.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/dagevu_geometries.json": {"load":"lazy","lazyGroup":"modeller/bonsai_library.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/edit_delta.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/TM_4D5D_VARIANCE_LANE.md","prompts/RATES_SOURCE_OF_TRUTH.md"]},
-  "viewer/lib/room_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "viewer/lib/room_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/Modeller/DISC_Walker/ROOM_INJECTION_HYBRID.md"},
   "viewer/locale_loader.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/i18n/lang_choice.js","viewer/rates.js"],"notDeps":["modeller/edit_delta_ui.js"],"owner":""},
   "viewer/proj_control.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/proj_fold.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":["common/dict_save.js"],"uses":["viewer/rates.js","viewer/schedule_author.js"],"notDeps":[],"owner":"prompts/BIM_TO_PROJECT.md"},
