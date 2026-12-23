@@ -15,7 +15,7 @@ The verbs come in four groups (`code-facts help` prints them the same way):
 
 | Job | Verbs |
 |---|---|
-| Ask the code | `where` `uses` `tag` `loaded` `last` `context` · `q` (a Query, or a saved question `q @writers <table>`) · `dict` (build the Code Dictionary) |
+| Ask the code | `where` `uses` `tag` `loaded` `last` `context` · `q` (a Query, or a saved question `q @writers <table>`) · `ad` (the Application Dictionary, asked live: `ad C_Order.DocStatus`) · `dict` (build the Code Dictionary) |
 | Ship safely | `cost` `check` `pure` `bump` · `contract` (the writers contract) |
 | Look at data | `story` `doctor` |
 | This session | `session` |
@@ -43,6 +43,23 @@ node devtools/code-facts/code-facts.js q 'new Query("CF_TableAccess","TableName=
 node devtools/code-facts/code-facts.js q 'new Query("elements_meta","ifc_class=?").setParameters("IfcDoor").count()' --db buildings/Duplex_extracted.db
 node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").setParameters("Sales%").setOnlyActiveRecords(true).getSQL()' --db erp/ad_seed.db
 ```
+
+**The Application Dictionary, asked live** (`devtools/code-facts/ad_ref.js`; witness `tests/witness_ad_ref.js`). The ERP's dictionary is not copied
+into the Code Dictionary: it is asked at the moment of the question, from the same database the page loads (the headless kernel: seed, patch
+file, boot overlays), or from a saved tenant with `--ad <file>`. So a table, column, list value or window staged later answers at the next ask.
+
+```
+node devtools/code-facts/code-facts.js ad C_Order                      # its columns: name, reference, a list's values or the table pointed at, the code on each; then where a user meets it
+node devtools/code-facts/code-facts.js ad C_Order.DocStatus            # the dictionary's row, its list values, the windows that show it, then every layer of code that fires on it (line, Java file)
+node devtools/code-facts/code-facts.js q @code-of-window "Sales Order" # from a window to the code: each tab, its table, the statements on it, the code registered on its columns
+node devtools/code-facts/code-facts.js q @window-of erp/model_order.js # from a file to the business: the windows and tabs that show the tables it touches
+node devtools/code-facts/code-facts.js q @list C_Order DocStatus       # a list's values, from the dictionary; also @column, @columns, @windows-of
+node devtools/code-facts/code-facts.js q '({ windows: new Query("AD_Window","Name LIKE ?").setParameters("Sales%").count(), code: new Query("CF_TableAccess","lower(TableName)=?").setParameters("c_order").count() })'
+```
+
+On the Code Dictionary, a `Query` on a table that is not a `CF_` table goes to the Application Dictionary; `AD.<name>(…)` are the questions
+that need both sides. What a column IS has one reader, `devtools/hover/erp_hover.js` `stackFor`, the same function the ERP page's hover uses.
+
 
 `query.js` is a read-only port of `org.compiere.model.Query`: the database stands where the Java has `ctx` / `trxName`. `Mode` is `R`, `W` or `DDL`;
 `Certainty` says how sure a row is (`EXACT` = SQLite itself confirmed it, `PARTIAL`, `DYNAMIC` = the table name is built at run time, `UNKNOWN`).

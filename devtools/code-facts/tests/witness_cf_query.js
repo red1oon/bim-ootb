@@ -226,16 +226,17 @@ const str = v => JSON.stringify(v);
   const q11 = allVerbs.every(v => grouped.filter(g => g === v).length === 1) && grouped.every(g => allVerbs.includes(g)) && headAt.every(i => i > 0) && heads.every((h, i) => under(h) === CFM.GROUPS[i][1].length) && CFM.GROUPS.length === 4;
   say(`  ${q11 ? 'PASS' : 'FAIL'} Q11 help: verbs=${allVerbs.length}, each under exactly one of ${heads.length} headings (${heads.map(h => h + '=' + under(h)).join(', ')})`);
   // the dictionary the CLI asks is now the one `dict --app viewer` wrote under this run's HOME
-  const SQ = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'queries.json'), 'utf8')).queries, dz = new SQL.Database(fs.readFileSync(path.join(dictAt, 'code_facts.db'))), Z = Query.on(dz);
+  // JASAD V1: a question marked needs=ad asks the Application Dictionary (a started kernel), not this run's Code Dictionary: W-AD-REF judges those (tests/witness_ad_ref.js); here they must still be LISTED
+  const SQALL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'queries.json'), 'utf8')).queries, SQ = SQALL.filter(q => q.needs !== 'ad'), dz = new SQL.Database(fs.readFileSync(path.join(dictAt, 'code_facts.db'))), Z = Query.on(dz);
   const full = (q, a) => new Function('Query', '"use strict"; return (' + q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(a[+d - 1]))) + ');')(Z);
   let sqOk = 0, sqRows = 0; const sqBad = [];
   for (const q of SQ) { const a = String(q.example).split(/\s+/).slice(1), r = cfx(['q', '@' + q.name, ...a, '--json']); let got = null; try { got = JSON.parse(r.stdout); } catch (e) { /* not JSON */ }
     const want = full(q, a); if (r.status === 0 && str(got) === str(want)) { sqOk++; sqRows += Array.isArray(want) ? want.length : 1; } else sqBad.push(q.name + ' exit=' + r.status + ' ' + String(r.stderr).slice(0, 80)); }
-  const lst = cfx(['q', '@']), listed = SQ.every(q => new RegExp('^  @' + q.name + '\\s', 'm').test(lst.stdout));
+  const lst = cfx(['q', '@']), listed = SQALL.every(q => new RegExp('^  @' + q.name + '\\s', 'm').test(lst.stdout));
   const unk = cfx(['q', '@no-such-question']), miss = cfx(['q', '@writers']);
   const evil = cfx(['q', '@writers', 'tasks"; DROP TABLE CF_Table; --', '--json']), stillThere = cfx(['q', 'new Query("CF_Table").count()']);
   const q12 = sqOk === SQ.length && SQ.length >= 6 && sqRows > 20 && listed && unk.status === 1 && /no saved question/.test(unk.stderr) && miss.status === 1 && /needs 1 argument/.test(miss.stderr) && evil.status === 0 && evil.stdout.trim() === '[]' && +stillThere.stdout.trim() > 0;
-  say(`  ${q12 ? 'PASS' : 'FAIL'} Q12 saved questions: ${sqOk}/${SQ.length} give the rows of their Query written out (${sqRows} rows) · listed=${listed} · unknown name exit=${unk.status} · missing argument exit=${miss.status} · a quote and a ';' in an argument stay a value (rows=${evil.stdout.trim()}, tables left=${stillThere.stdout.trim()})${sqBad.length ? ' · bad: ' + sqBad.join(' | ') : ''}`);
+  say(`  ${q12 ? 'PASS' : 'FAIL'} Q12 saved questions: ${sqOk}/${SQ.length} give the rows of their Query written out (${sqRows} rows) · ${SQALL.length - SQ.length} ask the Application Dictionary (judged by W-AD-REF) · listed=${listed} · unknown name exit=${unk.status} · missing argument exit=${miss.status} · a quote and a ';' in an argument stay a value (rows=${evil.stdout.trim()}, tables left=${stillThere.stdout.trim()})${sqBad.length ? ' · bad: ' + sqBad.join(' | ') : ''}`);
   fs.mkdirSync(path.join(home, '.config', 'code-facts'), { recursive: true });
   fs.writeFileSync(path.join(home, '.config', 'code-facts', 'queries.json'), JSON.stringify({ queries: [{ name: 'apps', what: 'the apps in the dictionary', query: 'new Query("CF_App").setOrderBy("Name").list()' }, { name: 'writers', what: 'mine: how many writers', query: 'new Query("CF_TableAccess","TableName=? AND Mode<>?").setParameters($1,"R").count()' }] }));
   const mine = cfx(['q', '@apps', '--json']), over = cfx(['q', '@writers', 'tasks']), lst2 = cfx(['q', '@']);
