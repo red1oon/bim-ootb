@@ -600,6 +600,14 @@ number taken from Jebel's walls; the ladder is printed so no reading depends on 
 - **Done means:** the 3,470 are within their own bar AND agree by volume, 0 elements worse elsewhere (`§BOARD_COMPARE`), the same on the two public samples' 77 bodies (held-out, counted not tuned). RED: the judge on the unchanged output still counts 3,470.
 - **Not in scope:** upstream (on hold); the inward face (a lead about one mesher, STEP 9 result 2).
 
+### STEP 10 — B1 RESULT (2026-12-23): `§BEAM_DECISIONS beams_along_their_line=3472 named_in_the_decision_list=0 -> INCONCLUSIVE`
+One capped run of the product reader on the Structure model with its decision list and provenance (16.6 s, 1.9 GB peak; output equal in beam count to the kept one; `b1.log`, `b1.diag.json`). The list holds 600 decisions in 7 reasons
+(374 records without an ElementId, 56 saved shape not used, 53 body is the record's box, 44 shaft openings, 36 no level, 34 another phase, 3 low confidence). **None is about a beam drawn along its line.** The reader records a decision
+only where it gives something up; for these beams it gives nothing up in its own eyes. So B1 cannot say whether a saved shape is there: INCONCLUSIVE, as the spec said it might be.
+**B2 changed to fit:** upstream ships a probe for exactly this question (`probe_re328_beam_meshes`: each such beam's body against the shape Revit saved for it, counts only). It is compiled at our pin, unpatched, and run on the Structure
+model. Note before its run: by its own description that probe calls a section "equal" when its EXTENT across the line equals the saved shape's. A round bar and the square around it have the same extent, so "equal" there cannot tell
+them apart: the same blind spot as the board's old figure A. What to read from it is the count of beams whose saved shape decodes whole.
+
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
 | | the .rvt | Revit's IFC |
