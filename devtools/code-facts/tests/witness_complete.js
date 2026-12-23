@@ -26,7 +26,7 @@ const lines = [], say = l => { lines.push(l); console.log(l); };
   const app = f => f.split('/')[0], places = [];
   // 10 table places: one per file, round the apps
   for (const r of all("SELECT File, Line, TableName FROM CF_TableAccess WHERE Mode='R' AND Certainty='EXACT' AND TableName NOT IN ('(none)','sqlite_master') GROUP BY File ORDER BY File")) {
-    if (places.filter(p => p.kind === 'table').length >= 10) break; const L = T(r.File).split('\n')[r.Line - 1] || '', m = new RegExp('(["\'])[^"\'`]*?\\bFROM (' + r.TableName + ')\\b', 'i').exec(L); if (!m) continue;
+    if (places.filter(p => p.kind === 'table').length >= 10) break; const L = T(r.File).split('\n')[r.Line - 1] || '', m = new RegExp('(["\'])[^"\'`]*?\\bFROM (' + r.TableName + ')\\b', 'i').exec(L); if (!m || !/^["']\s*[A-Z]+\b/.test(m[0])) continue;   // complete offers only in SQL whose first keyword is UPPER case (complete.js); common/door writes some in lower case
     const col = m.index + m[0].length - m[2].length; places.push({ kind: 'table', file: r.File, line: r.Line, col, want: all("SELECT Name FROM CF_Table WHERE Apps LIKE ? AND Kind NOT IN ('run-time name','none')", ['%' + app(r.File) + '%']).map(x => x.Name) }); }
   for (const r of all("SELECT File, Line, FieldName FROM CF_FieldAccess WHERE Certainty='EXACT' GROUP BY File ORDER BY File")) {
     if (places.filter(p => p.kind === 'field').length >= 10) break; const L = T(r.File).split('\n')[r.Line - 1] || '', m = new RegExp('(?<![\\w$.])(A|APP|app)\\.' + r.FieldName.replace(/\$/g, '\\$') + '(?![\\w$])').exec(L); if (!m) continue;

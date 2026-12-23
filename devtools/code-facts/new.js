@@ -12,7 +12,7 @@
 //   `new verb` / `new module` are not here (door verbs and modules.json have their own generators and gates). Dev-side; named by no page / sw.js.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
-const APPS = ['viewer', 'modeller', 'erp'], NAME = /^[A-Za-z_$][\w$]*$/, TABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const APPS = ['viewer', 'modeller', 'erp', 'common'], NAME = /^[A-Za-z_$][\w$]*$/, TABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const TOOL = path.join(__dirname, '..', '..'), lib = (...p) => require(path.join(TOOL, ...p));   // the tool's own libs; `root` is only the tree it writes in
 const espreeOf = () => require(lib('witness_kit', 'paths.js').nodeModule('espree'));
 const parse = (root, src) => { const e = espreeOf(), o = t => ({ ecmaVersion: 'latest', sourceType: t, range: true, loc: true }); try { return e.parse(src, o('script')); } catch (e1) { try { return e.parse(src, o('module')); } catch (e2) { return null; } } };

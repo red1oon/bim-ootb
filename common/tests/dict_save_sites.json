@@ -138,6 +138,10 @@
   {"file":"modeller/tools/project_inputs.js","line":97,"commit":"e0d1bc237","fn":"(top level)","table":"input_gap","sql":"INSERT INTO input_gap VALUES(?,?,?,?,?,?)","why":"the values are in a variable, not an array literal at the call"},
   {"file":"modeller/viewer_db_export.js","line":64,"commit":"e0d1bc237","fn":"writeDrawn","table":"drawn_walk_line","sql":"INSERT INTO drawn_walk_line VALUES (?,?,?,?,?,?,?,?,?,?,?,?)","why":"the values are in a variable, not an array literal at the call"},
   {"file":"modeller/viewer_db_export.js","line":66,"commit":"e0d1bc237","fn":"writeDrawn","table":"drawn_walk_marker","sql":"INSERT INTO drawn_walk_marker VALUES (?,?,?,?,?,?,?,?,?,?)","why":"the values are in a variable, not an array literal at the call"},
-  {"file":"modeller/dxf2bim/ifc_extract_core.js","line":1222,"commit":"4b6862718","fn":"extractToDb","table":"element_world_bbox","sql":"INSERT OR IGNORE INTO element_world_bbox VALUES (?,?,?,?,?,?,?)","why":"a spread among the values, run(w.guid, ...w.b): six of the seven are not written at the call, the freeze cannot pair them"}
+  {"file":"modeller/dxf2bim/ifc_extract_core.js","line":1222,"commit":"4b6862718","fn":"extractToDb","table":"element_world_bbox","sql":"INSERT OR IGNORE INTO element_world_bbox VALUES (?,?,?,?,?,?,?)","why":"a spread among the values, run(w.guid, ...w.b): six of the seven are not written at the call, the freeze cannot pair them"},
+  {"file":"common/model_views.js","line":77,"commit":"335ae5921","fn":"writeRows","table":"model_views","sql":"DELETE FROM model_views WHERE source = ?","why":"its lane has not said yes"},
+  {"file":"common/model_views.js","line":86,"commit":"335ae5921","fn":"writeRaw","table":"rvt_x_view","sql":"DELETE FROM rvt_x_view","why":"its lane has not said yes"},
+  {"file":"common/model_views.js","line":87,"commit":"335ae5921","fn":"writeRaw","table":"rvt_x_view","sql":"INSERT INTO rvt_x_view (id, element_id, guid, file_sha256, read_at, confidence, json) VALUES (?, ?, ?, ?, ?, ?, ?)","why":"its lane has not said yes"},
+  {"file":"common/room_outline.js","line":316,"commit":"335ae5921","fn":"materialise","table":"rel_contained_in_space","sql":"INSERT INTO rel_contained_in_space (space_guid, element_guid) VALUES (?, ?)","why":"its lane has not said yes"}
  ]
 }

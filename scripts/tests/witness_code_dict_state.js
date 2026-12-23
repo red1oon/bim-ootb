@@ -31,7 +31,7 @@ const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const a of res.tagSites) rows.push({ kind: 'tag', file: a.file, line: a.line, name: a.tag, ok: near(a.file, a.line, new RegExp('(?:§|\\\\u00[aA]7)' + esc(a.tag.slice(1)) + '(?![A-Z0-9_])'), 2) });   // the source may spell § as \u00a7: the parser reads it, a text search for § would not
   for (const a of res.globalUses) rows.push({ kind: 'module', file: a.file, line: a.line, name: a.global + '.' + a.member, ok: near(a.file, a.line, new RegExp('(?:^|[^A-Za-z0-9_$])' + esc(a.via || a.global) + '\\s*\\.\\s*' + esc(a.member) + '(?![A-Za-z0-9_$])'), 3) });
   const miss = rows.filter(r => !r.ok); for (const m of miss.slice(0, 8)) say(`  text-miss ${m.kind} ${m.file}:${m.line} ${m.name}`);
-  const Row = { type: 'object', required: ['kind', 'file', 'line', 'name', 'ok'], properties: { kind: { enum: ['field', 'tag', 'module'] }, file: { type: 'string', pattern: '^(viewer|modeller|erp)/' }, line: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 } } };
+  const Row = { type: 'object', required: ['kind', 'file', 'line', 'name', 'ok'], properties: { kind: { enum: ['field', 'tag', 'module'] }, file: { type: 'string', pattern: '^(viewer|modeller|erp|common)/' }, line: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 } } };
   const w = Witness('CODE_DICT_STATE')
     .population(() => rows).schema(Row)
     .invariant('S1 every row\'s own source line holds what the row names', rs => rs.every(r => r.ok))

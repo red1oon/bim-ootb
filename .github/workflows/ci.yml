@@ -107,11 +107,11 @@ jobs:
       # per SQLite table, the files of that app allowed to write it (extracted from the code, then frozen). A file that starts writing a table it
       # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in <app>/questions.json
       # (or run: node scripts/gen_code_dict.js --app <app> --declare, which adds and never removes) and say in the PR why the new writer is needed.
-      # Viewer, modeller and ERP (B2). Needs no building database. Exit 0 alone is not a pass: each app's line must print verdict=PASS.
-      - name: Table writers are declared, viewer + modeller + erp (W-TABLE-CONTRACT)
+      # Viewer, modeller and ERP (B2), and common/, the shared files (R1). Needs no building database. Exit 0 alone is not a pass: each app's line must print verdict=PASS.
+      - name: Table writers are declared, viewer + modeller + erp + common (W-TABLE-CONTRACT)
         run: |
           set -u; mkdir -p logs; failed=""
-          for app in viewer modeller erp; do
+          for app in viewer modeller erp common; do
             rc=0; t0=$(date +%s)
             node scripts/tests/witness_table_contract.js --app "$app" < /dev/null > "logs/ci_table_contract_$app.log" 2>&1 || rc=$?
             grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' "logs/ci_table_contract_$app.log" || true
@@ -123,7 +123,7 @@ jobs:
             fi
           done
           if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
-          echo "§TABLE_CONTRACT_CI apps=3 verdict=PASS"
+          echo "§TABLE_CONTRACT_CI apps=4 verdict=PASS"
 
       # W-DICT-SAVE (bim-compiler prompts/JASAD_ROADMAP.md G2a, G2b and "B2b"; bim-ootb #4278): every call of the one save engine (common/dict_save.js) has a row in
       # common/tests/dict_save_sites.json and is proved: a save MOVED from hand-written SQL against its old statement (same rows, same pairing, read EXACT by the
