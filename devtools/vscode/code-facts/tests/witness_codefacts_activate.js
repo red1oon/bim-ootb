@@ -138,7 +138,8 @@ check('1 CodeLens provider registered for javascript', (reg.lens || []).length =
   const tagHover = () => { const t = text.split('\n')[pr.line - 1]; return reg.hover.map(h => h.p.provideHover(lensDoc, { line: pr.line - 1, character: t.indexOf(SEC + 'HOSTED') + 2 })).filter(Boolean).map(h => h.contents.value).join('\n'); };
   const logsDir = path.join(ROOT, 'logs'), probe = path.join(logsDir, 'codefacts_activate_lens_probe.log');
   const cp2 = require('child_process');
-  const fileClean = cp2.spawnSync('git', ['diff', '--quiet', 'HEAD', '--', pr.file], { cwd: ROOT }).status === 0;
+  const dirtyN = cp2.spawnSync('git', ['diff', '--name-only', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n').filter(Boolean).length;
+  const fileClean = dirtyN <= 10 && cp2.spawnSync('git', ['diff', '--quiet', 'HEAD', '--', pr.file], { cwd: ROOT }).status === 0;   // a stamp names at most 10 dirty files: over that nothing can be proven, and no lens is right
   fs.mkdirSync(logsDir, { recursive: true });
   const V = 'hostedTotal=' + (9e12 + Date.now());   // O6: a value no real log can hold (the old probe value, 7, also matched a real stamped 725)
   fs.writeFileSync(probe, SEC + 'HOSTED_BEFORE_HOST ' + V + ' (no stamp)' + '\n');
@@ -162,7 +163,7 @@ check('1 CodeLens provider registered for javascript', (reg.lens || []).length =
   // #2980: that line comes right after the tag's name, before the spec places (it must not sit under the fold)
   if (fileClean) check('the last-value line is the first thing under the tag name, before the list of spec places',
     /^\*\*[^\n]+\*\*\n\nlast value: /.test(hoverStamped) && hoverStamped.indexOf('last value') < hoverStamped.indexOf('printed by:'));
-  if (!fileClean) console.log('  NOTE ' + pr.file + ' differs from HEAD in this checkout: the lens rightly shows nothing, not judged');
+  if (!fileClean) console.log('  NOTE ' + pr.file + ' differs from HEAD in this checkout, or more than 10 files do (' + dirtyN + '): the lens rightly shows nothing, not judged');
   else check('a stamped log at this commit → a lens on ' + pr.file + ':' + pr.line + ' (' + (got[0] && got[0].command.title.slice(0, 70)) + '…)',
     got.length >= 1 && got[0].range.start.line === pr.line - 1 && got[0].command.command === 'codeFacts.openLogLine');
 }
