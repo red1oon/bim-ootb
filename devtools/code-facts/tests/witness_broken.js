@@ -3,7 +3,7 @@
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/JASAD_ROADMAP.md letter O, O1. Witness W-BROKEN of devtools/code-facts/fields.js.
 //   Read the log after every run: exit code is not evidence. Verdict line: §BROKEN_W … verdict=PASS|FAIL|INCONCLUSIVE. Issue: bim-ootb #4268.
 // R5 + R9a (bim-ootb #4313): the table cases (`broken --tables`), and the index's file list (an ignored file is not code).
-// PROVES: devtools/code-facts/broken_tables.js [a statement a table change broke is reported at its line, with the CREATE that changed]
+// PROVES: devtools/code-facts/broken_tables.js [a statement a table change broke is reported at its line with the CREATE that changed]
 // PROVES: devtools/code-facts/fields.js [a field that lost its writer is reported at each line that reads it; a field nobody reads goes clean]
 // ISSUE it proves or disproves: removing the line that sets a shared-object field said nothing about the lines that still read it.
 // HOW:   (1) a planted tree in a temp git repo, one change per case, each judged by `broken` against the commit; the reader lines it reports are

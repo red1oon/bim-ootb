@@ -3,7 +3,7 @@
 //
 // # ⚠ DO NOT REMOVE — WITNESS W-CODEFACTS-BUMP-CODE (bim-compiler prompts/JASAD_ROADMAP.md letter R, R9d; bim-ootb #4313).
 // Read the log after every run: exit code is not evidence. Verdict line: §CODEFACTS_BUMP_CODE … verdict=PASS|FAIL|INCONCLUSIVE.
-// PROVES: devtools/vscode/code-facts/lib/ship.js [needsBump gives the manifest check's own lines for one file, and nothing for a file that is not stale]
+// PROVES: devtools/vscode/code-facts/lib/ship.js [needsBump gives the manifest check's own lines for one file and nothing for a file that is not stale]
 // PROVES: scripts/lib/manifest_source.js [staleCodes and --check say the same lines]
 // ISSUE THIS PROVES OR DISPROVES: "a boot file was edited and saved, `gen_manifest.js --check` named its stale ?v= code, and the Problems list showed nothing".
 // HOW: a planted repo of the repo's own shape (viewer/ with modules.json made by --init, sw.src.js, two pages), the REAL extension.js through the shared vscode
