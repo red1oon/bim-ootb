@@ -661,6 +661,13 @@ RED: the unchanged product output through the same judge reads NO-OP with 3,471 
 - **What this does not show.** It is a debug build: no product build, no browser run, no witness of the product's own (W-RVT-PIN-MOVE and its three) has been run with it. Only 4 models hold such beams. The rule's safety rests on one
   argument (a rectangle has flat faces only) and one control model.
 
+### STEP 10 — the second measure that shares no tool with the first: Revit's OWN volume figure (2026-12-23, harvested from the last visit's export, no new run of Revit)
+`§HARVEST_QTY` (run folder `board_twin/`, the Structure export's quantity sets read as the file states them): Revit writes its own volume for 3,472 of the 3,472 beams drawn along their line. Against that figure, p1 to p99:
+Revit's own mesh 0.9903 to 0.9906 (a 26-sided bar against a true circle is 0.9903, so the figure is the exact shape, not a mesh); **ours before the fix 1.2699 to 1.2746; ours after 0.9894 to 0.9897.** So a number Revit computed
+itself, with no mesher of ours or theirs between, says the same as the board: a quarter too much before, and after it the same one percent short that Revit's own triangles are. This closes the doubt left when the inward face was
+withdrawn (both board measures pass through one mesher). `§FIVE_IDS` (the same hour, `beam_round/five/`): the 5 ids of Revit's Architecture export above our largest id are in neither the reader's 3,195 decoded elements nor its
+decision list; they are 4 curtain wall members and 1 panel made by Revit 2026 on opening the 2025 file. Not a reader fault; no Revit 2025 export is needed.
+
 **State of the item: the cause is found and a one-condition fix is measured. Not shipped.** Before it can ship: (1) the seam fault, or a rule the owner accepts for "within its bar, no volume" bodies (his rule: any fail stops a push);
 (2) a clean patch on the product branch with its own witness and the four pin witnesses; (3) the triangle cost (one shared shape per type is the lever, the lane's "face grid" item is the other); (4) the flat-faced case.
 
