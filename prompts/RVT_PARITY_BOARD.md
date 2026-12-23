@@ -556,8 +556,11 @@ Private: `~/.cache/rvt_bridge/runs/board_twin/` — `hard.py` (the three rules),
    the same length and width, made from the beam's axis with no section read (the reader's own record names no profile for them). Both measures say so: every one is over its own bar and 1.28 to 1.29 times Revit's volume.
    Structure is therefore 471 right of 4,043, not 3,904. **Honest edge:** by distance alone the case sits at 21.8 to 24.3 % of the thickness against a bar of 21.8 %: a hair over. It is the volume column that makes it
    plain; at 10 % of the thickness there is no doubt either (`§BOARD_BAR_LADDER`). This is why the two columns are never folded.
-2. **Each of those boxes has one face wound inward** (`§BOARD_WINDING`: 3,469 bodies, 6,938 triangles, all from the beam's axis; Revit's 0). A viewer that draws one side of a face shows that face missing. It is also why the old
-   volume figure read 0.857 for them. The same fault shows on two public samples (77 bodies from the same body source).
+2. **Each of those bodies reads with one face wound inward, THROUGH THE MESHER USED HERE: not proven in the file, not proven on the canvas** (`§BOARD_WINDING`: 3,469 bodies, 6,938 triangles; Revit's 0).
+   **Corrected the same day, before any merge:** the reader does not write these as triangles. It writes a swept solid (a rectangle carried along the beam's line), and the board meshes that with IfcOpenShell. One face comes
+   out inward on 3,469 of 3,469 swept bodies and on 0 of the 3 written as a plain extrusion; on two public samples 77 of 77 swept, 0 of 47 extruded. A second test (each face's normal against the body's centre) agrees, but it
+   reads the same mesh, so it is not a second measure of the FILE. Not known: whether the fault is in how the solid is written or in that one mesher, and what the product's own mesher (web-ifc) makes of it. What stands:
+   it is why the old volume figure read 0.857 for them, and the volume column does not depend on it (faces are turned before the volume is taken).
 3. **Open seams are the saved-mesh route and nothing else:** all 842 of our open bodies come from the saved mesh (median 42 to 420 open edges each, by model); 823 of them are counted right by distance and have no volume to
    check them by. Revit's own export has 133 open bodies (68 generic models, 35 of them Signage's; 34 sanitary terminals; 25 alarms; 6 others), so 133 parts keep the 50 mm bar (`bar=default`).
 4. **Right by distance, volume not agreeing, 597** (near 279, ours larger 292, ours smaller 26): 271 light fixtures 2.7 to 4.4 % larger (Electrical 196, Architecture 75; thin parts of 18 to 64 mm, about 1.5 mm off) and
@@ -570,6 +573,13 @@ Private: `~/.cache/rvt_bridge/runs/board_twin/` — `hard.py` (the three rules),
 **Held-out, the twelve public samples** (the plain upstream head `10a3c6ae`, their kept `_n` outputs, no room rule; `sum_h9_samples.log`): **right at 50 mm 38,064 -> on its own bar 34,759 of 42,056**; with a body
 34,506: volume agrees 28,256, near 691, ours larger 511, ours smaller 13, no volume 5,035 (our open bodies: 5,551 of 40,033; Revit's 312). The bar moved 3,307 real bodies there: 1,787 are larger by volume too
 (1,694 of them pipe fittings 9 mm thick on two samples), 524 have no volume, 860 keep Revit's volume (walls mostly: of the 955 walls the bar moved on three samples, 685 keep Revit's volume: a lead), 88 near, 48 smaller. Nothing was tuned on them; the share 0.218 came from Jebel's walls.
+
+**Does any of it pass the UPSTREAM RULE? No (owner asked 2026-12-23: *"Has upstream intent passed my conservative rule?"*). Nothing here is ready to send:**
+| candidate point | what it has | what it lacks |
+|---|---|---|
+| a beam with no section read is drawn as the rectangle around it | public: on two Autodesk samples 77 of 77 such bodies are over their own bar AND larger than Revit's by volume (two measures agree); Jebel 3,432 | not re-run on upstream's `main` of today (the kept outputs are `10a3c6ae`, at least 11 commits and one release behind); the cause is not known (no section in the file, or one the reader does not read); it may be a fallback upstream already declares; it answers nothing the maintainer asked |
+| one face wound inward | counted through one mesher only | everything: see result 2. A lead for OUR side first (what does web-ifc draw?) |
+| the unposted draft v3 (17 elements) | its two measures agreed at 50 mm | its build is the old pin with patch 0005; not judged by the hardened board; it waits for the patch on the new pin |
 
 **What this result does not show.** It does not say why a part is over its bar (moved, or another shape). `near` and the 84 / 860 "same volume, surface over the bar" are not judged either way. The bar's share is one
 number taken from Jebel's walls; the ladder is printed so no reading depends on it alone. Rooms keep their own rule (STEP 7). No figure here was looked at in a viewer.
