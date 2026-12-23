@@ -8,11 +8,14 @@ Read the log after every run: an exit code is not evidence. PRIVACY: counts and 
 Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the reader's own coordinates. Scripts, logs, private ids: `~/.cache/rvt_bridge/runs/board_twin/` (`NOTE.txt`).
 
 **The figures (by distance to Revit's body, 50 mm, and class):** Jebel's seven models on the product now (pin `10a3c6ae` + patch 0004): **13,125 of 14,286 right (91.9 %)**; twelve public samples: **38,120 of 42,056 (90.6 %)**.
+**The same boards, hardened (STEP 9, 2026-12-23):** Jebel **9,571 right on the part's own bar, 8,100 of them also by volume**; the drop is one cause, 3,432 round bars of Structure drawn as square boxes. Quote these, with the 50 mm figure beside them, never the 50 mm figure alone.
 
 **Read these in this order; each later step corrects the earlier ones:**
 | step | what it found | still true? |
 |---|---|---|
-| STEP 8 | the same scrutiny on our own claims: a second measure, volume | **read first.** 102 newly drawn shapes agree by distance and volume; 70 thin ones pass distance only and are NOT proven; our meshes have open seams |
+| STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample FAIL on 2 open-seamed bodies; not shipped |
+| STEP 9 | the hardened board: a bar that follows the part, volume beside distance, open edges | read second. 13,125 -> 9,571 on the own bar; 8,100 by both measures; Structure 471 of 4,043 |
+| STEP 8 | the same scrutiny on our own claims: a second measure, volume | read second. 102 newly drawn shapes agree by distance and volume; 70 thin ones pass distance only and are NOT proven; our meshes have open seams |
 | STEP 7 | the room rule: a room is right when its volume is Revit's own Volume parameter | yes; Jebel has no room volumes, so it cannot be applied there |
 | STEP 6 | patch 0005 on the public samples | its "109 of 109 right" holds by distance only: see STEP 8 |
 | STEP 5 | the largest box cause, a spline profile; upstream's unmerged #2101 | the 56 sign elements agree by both measures; "within 5 mm" for the rest: see STEP 8; the cost is the face grid, not the outline |
@@ -20,10 +23,10 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 | STEP 1-3 | the first board, against a later copy of the Architecture model | superseded for the numbers; the method and the group causes stand (the 97 glazed roofs' fix is still not shipped) |
 
 **The board's rules, as they stand:** one element per ElementId; no per-element alignment (the twins need none); `real` / `box`, `within` / `hidden` / `off` at 50 mm; an element with no ElementId is counted apart; `unjudged` when Revit's body
-cannot be meshed here; rooms also by Revit's Volume parameter (STEP 7). **Rules owed before the next score (STEP 8):** a bar that follows the part's own thickness; volume printed beside distance; an open-edge count on our meshes.
+cannot be meshed here; rooms also by Revit's Volume parameter (STEP 7). **Since STEP 9 the board also has:** a bar that follows the part (0.218 of its thickness, never over 50 mm), volume beside distance, open edges and inward faces counted (`hard.sh MODEL [SUFFIX]`, `sum_h.py`).
 **Never compare two of our outputs unless both were read the same way** (`dump_tfs.py`), and never run a file over 500 MB outside a capped scope.
 
-**Next action, one:** build those three rules into `board.py` (spec first, a RED control each), re-score the seven Jebel boards on the product reader's kept outputs (`<model>_m`), and only then judge patch 0005 on the new pin.
+**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the beams drawn as a rectangle along their line are SOLVED IN A DEBUG BUILD (STEP 10: Revit's saved shape is in the file for 3,508 of 3,517; one condition draws 3,461 of them right by both measures, Jebel 9,571 -> 13,024). Turn it into a product patch: read STEP 10's last paragraph for the four things owed first. Then patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Upstream stays on hold.
 
 # (history) RESUME as it stood at the 2026-12-22 close, before the twins
 
@@ -497,6 +500,169 @@ RED: a body 1 % taller passes the parameter test on 0 rooms. The eight other sam
   edges each, Revit's 0. The upstream draft (v3) now gives the volume column and says the railings are not proven; its clean case is the other 17 elements.
 - **Rules to add before the next score:** (1) a tolerance that follows the part: the distance bar as a fraction of the part's own thickness, not 50 mm for everything; (2) volume beside distance on every newly drawn body, printed, never
   folded into one verdict; (3) a watertight count for our own meshes (open edges), since a shape with open seams has no volume to speak of. The teacher for thin parts is the Design Transfer View's exact faces, not the triangles.
+
+## STEP 9 — SPEC: the hardened board (2026-12-23, written before any code; the three rules STEP 8 owes)
+**Issue it proves or disproves:** "the count of right elements holds when a part is judged at its own scale and by a second measure". A probe of the kept rows, made to set the bar, already gave one answer before
+any rule was written (`probe_th.py`, counts only): **3,434 Structure beams counted right are round bars in Revit's export (26 sides, 50 mm across) and a square box of the same size in ours** (body source = the
+beam's axis). The old verdict missed it for a plain reason: figure A measures Revit's CORNERS to our triangles, and every corner of a bar lies in its two end planes, which the box shares: 0.04 mm. The two-way
+area figure C read 10.5 mm, under 50 mm. So the board called them right.
+- **Rule 1, the bar follows the part.** Thickness of a part = 4 x volume / area of Revit's body (a plate reads twice its thickness, a bar its diameter; the measure STEP 8 used). The bar = the same share of the
+  part that 50 mm is of a wall: **50 mm / the median thickness of Jebel's walls = 50 / 229.6 mm = 0.218** (407 walls with a closed Revit body, Architecture 329, Structure 78; measured once, fixed from here,
+  printed in `§BOARD_BAR`), and never above 50 mm. The owner's own case agrees: 2 mm on an 8 mm bar is over it (1.7 mm). A part whose Revit body has no sound volume keeps 50 mm and is counted apart as
+  `bar=default`. **The verdict keeps its shape and only the bar changes:** `off` = figure A over the bar; `hidden` = figure B or C over the bar (B, our corners to Revit's triangles, is exact where C is 400 sampled points: at a
+  bar this tight a sample must not decide); else `within`. Counts at 2.5, 5 and 10 % of the
+  thickness are printed beside it (`§BOARD_BAR_LADDER`), so the one figure is never read alone.
+- **Rule 2, volume beside distance, never one verdict.** Per element with a body on both sides: our volume / Revit's, in one of the cells `agree` (within 1 %), `near` (1 to 2.5 %), `ours larger`, `ours smaller`,
+  `no volume` (with the side and the reason). The 1 % and 2.5 % are the edges of the gap STEP 8 measured (agreeing shapes 0.993 to 1.007, doubtful ones from 1.025). `§BOARD_VOLUME` = the cross table of the hardened
+  distance cell against the volume cell. "Right" stays a distance-and-class count; "right and volume agrees" is printed beside it as its own number. `compare.py` prints the same two columns for every newly
+  drawn body (`§BOARD_COMPARE_NEW`).
+- **Rule 3, a mesh has a volume only if it is closed.** Corners welded at 0.01 mm; per element and per side: open edges (an edge of one triangle), edges of more than two triangles, and faces wound against their
+  neighbours. Open edges = `no volume`. Faces wound the wrong way on a closed mesh are turned to agree with their neighbours first (per connected shell), counted, and the volume is the sum of the shells; if that
+  cannot be done the cell is `no volume`. `§BOARD_OPEN` (elements with open edges, ours and Revit's, by our body source) and `§BOARD_WINDING` (the same for faces wound inward). The probe saw the second on all
+  3,434 boxes: one face of each is wound inward, which made the old volume figure read 0.857 where the true one is 1.286.
+- **RED controls, one per rule, each built from numbers (`§BOARD_RED_HARD`):** (bar) an 8 x 8 x 1000 mm bar moved 2 mm sideways is `within` at 50 mm and NOT within on its own bar, and a 200 mm wall moved 2 mm
+  stays `within`; (the case found) a 26-sided bar 50 mm across against the square box around it is `within` at 50 mm, NOT within on its own bar, volume cell `ours larger` at 1.286; (volume) a box 10 % thicker
+  reads `ours larger` 1.100, itself 1.000, and with one face wound inward still 1.000 with 2 turned triangles counted; (open edges) a closed box 0, the same box without one triangle 3, the box with every face
+  on its own corners 0.
+- **RED, nothing else moved (`§BOARD_HARD_SAME`):** the old cell of every element (`shape`, the 50 mm verdict) in the new rows equals the kept `<model>_m.json`, element by element. One difference = FAIL.
+- **Verdict words.** `§BOARD_HARD verdict=`: FAIL if a RED control fails; INCONCLUSIVE if no element was judged; else PASS (the board can be trusted). Per model `right at 50 mm -> right on its own bar`, and
+  beside it `and volume agrees`. `§HARD_SUM` for the seven. A volume table with no closed pair = INCONCLUSIVE for that model.
+- **Scope.** The referee only: no reader code changes. Run on the kept outputs (`ref/<model>`, `ours/<model>_m`), no reader run, nothing over 500 MB is opened. The rows keep the old cell, so `groups.py`,
+  `sum.py`, `compare.py` and `room_rule.py` read them as before. What the rule cannot do: it does not tell a moved thin part from a wrongly shaped one (both are "over the bar"), and the volume of a part with a
+  hollow closed inside it is over-counted on both sides alike.
+
+## STEP 9 — RESULT (2026-12-23): the hardened board — `§HARD_SUM models=7 elements=14286 ; right at 50 mm=13125 (91.9%) -> right on its own bar=9571 (67.0%)`
+Private: `~/.cache/rvt_bridge/runs/board_twin/` — `hard.py` (the three rules), `board.py` (calls them; the copy before is `board.py.pre_step9`), `hard.sh MODEL [SUFFIX]`, `sum_h.py`, `compare.py` (new line
+`§BOARD_COMPARE_NEW`); logs `<model>_m_h9.board.log`, `<model>_m_h9.groups.log`, `sum_h9.log`, and for the samples `S??_n_h9.*`, `sum_h9_samples.log`. No reader run: every figure is the kept output read again (1 to 16 s a model).
+| claim | measured | verdict |
+|---|---|---|
+| RED, one per rule, on all 19 boards | 8 mm bar moved 2 mm: `within` at 50 mm, `off` on its own bar (1.74 mm); 200 mm wall moved 2 mm: `within` (bar at its 50 mm cap). The found case: `within` at 50 mm, `hidden` on its own bar (9.82 mm against 10.47), volume 1.2857 `ours larger`. Box 10 % thicker 1.1000; itself 1.0000; one face wound inward 1.0000 with 2 triangles turned (the old figure read 0.6667). Closed box 0 open edges, one triangle out 3, faces on their own corners 0 | PASS |
+| nothing else moved (`§BOARD_HARD_SAME`) | the old cell of every element equals the kept rows: 0 differing of 14,286 (Jebel) and of 42,056 (samples) | PASS |
+| the newly-drawn line of `compare.py` | on a public sample that gained bodies with the pin move: 14 newly drawn, 13 within on their own bar and volume agrees, 1 not within and `ours larger`; where nothing is newly drawn it says INCONCLUSIVE | PASS |
+
+**Jebel's seven models on the product (pin `10a3c6ae` + patch 0004), one line each** (`sum_h9.log`):
+| model | elements | right at 50 mm | right on its own bar | of them with a body: volume agrees / near / ours larger / ours smaller / no volume to compare | our bodies with open edges |
+|---|---|---|---|---|---|
+| Architecture | 2,299 | 1,911 | 1,836 | 1,519 / 60 / 76 / 2 / 133 | 152 of 2,083 |
+| Structure | 4,043 | 3,904 | **471** | 350 / 0 / 1 / 24 / 91 | 91 of 4,020 |
+| Plumbing | 3,240 | 3,180 | 3,180 | 2,699 / 76 / 19 / 0 / 386 | 386 of 3,182 |
+| Electrical | 1,595 | 1,494 | 1,457 | 1,014 / 86 / 196 / 0 / 161 | 161 of 1,561 |
+| ELV | 242 | 111 | 111 | 102 / 0 / 0 / 0 / 9 | 9 of 143 |
+| Mechanical | 2,746 | 2,515 | 2,506 | 2,408 / 57 / 0 / 0 / 41 | 41 of 2,533 |
+| Signage | 121 | 10 | 10 | 8 / 0 / 0 / 0 / 2 | 2 of 121 |
+| **seven** | **14,286** | **13,125** | **9,571** | **8,100 / 279 / 292 / 26 / 823** (51 more are containers with no body on either side) | **842 of 13,643** (Revit's own: 133) |
+
+**What the three rules say, largest first:**
+1. **One cause is 3,432 of the 3,554 elements the bar moved: Structure's short round bars drawn as square boxes.** Revit: 100 triangles, 26 sides, 50 mm across, 0.17 to 0.53 m long, 9 type names. Ours: 12 triangles, a box of
+   the same length and width, made from the beam's axis with no section read (the reader's own record names no profile for them). Both measures say so: every one is over its own bar and 1.28 to 1.29 times Revit's volume.
+   Structure is therefore 471 right of 4,043, not 3,904. **Honest edge:** by distance alone the case sits at 21.8 to 24.3 % of the thickness against a bar of 21.8 %: a hair over. It is the volume column that makes it
+   plain; at 10 % of the thickness there is no doubt either (`§BOARD_BAR_LADDER`). This is why the two columns are never folded.
+2. **Each of those bodies reads with one face wound inward, THROUGH THE MESHER USED HERE: not proven in the file, not proven on the canvas** (`§BOARD_WINDING`: 3,469 bodies, 6,938 triangles; Revit's 0).
+   **Corrected the same day, before any merge:** the reader does not write these as triangles. It writes a swept solid (a rectangle carried along the beam's line), and the board meshes that with IfcOpenShell. One face comes
+   out inward on 3,469 of 3,469 swept bodies and on 0 of the 3 written as a plain extrusion; on two public samples 77 of 77 swept, 0 of 47 extruded. A second test (each face's normal against the body's centre) agrees, but it
+   reads the same mesh, so it is not a second measure of the FILE. Not known: whether the fault is in how the solid is written or in that one mesher, and what the product's own mesher (web-ifc) makes of it. What stands:
+   it is why the old volume figure read 0.857 for them, and the volume column does not depend on it (faces are turned before the volume is taken).
+3. **Open seams are the saved-mesh route and nothing else:** all 842 of our open bodies come from the saved mesh (median 42 to 420 open edges each, by model); 823 of them are counted right by distance and have no volume to
+   check them by. Revit's own export has 133 open bodies (68 generic models, 35 of them Signage's; 34 sanitary terminals; 25 alarms; 6 others), so 133 parts keep the 50 mm bar (`bar=default`).
+4. **Right by distance, volume not agreeing, 597** (near 279, ours larger 292, ours smaller 26): 271 light fixtures 2.7 to 4.4 % larger (Electrical 196, Architecture 75; thin parts of 18 to 64 mm, about 1.5 mm off) and
+   127 more of them 1.1 to 1.8 % larger; 24 Structure beams from the saved mesh 4.5 % smaller (10 mm thick, one type); the rest small groups of fittings and terminals at 1 to 2.5 %. A lead for each, not a fault found.
+5. **The other 122 real bodies the bar moved off `within`** (not the round bars): 81 keep Revit's volume while a surface is over the bar (20 Electrical generic models, 17 roofs, 17 cable tray fittings, then walls,
+   coverings and others): one measure against the other, so a lead only; 21 are larger by volume too; 18 have no volume; 2 near.
+- **The ladder, real bodies within** (13,274 real bodies in both): 50 mm 13,089; own bar 9,535; 10 % of the thickness 9,362; 5 % 8,766; 2.5 % 7,546.
+- **Right by both measures (own bar, same class, volume within 1 %): 8,100 of 14,286.** That is the figure nothing measured here contradicts. 9,571 is right by distance at the part's own scale; 13,125 was right at 50 mm.
+
+**Held-out, the twelve public samples** (the plain upstream head `10a3c6ae`, their kept `_n` outputs, no room rule; `sum_h9_samples.log`): **right at 50 mm 38,064 -> on its own bar 34,759 of 42,056**; with a body
+34,506: volume agrees 28,256, near 691, ours larger 511, ours smaller 13, no volume 5,035 (our open bodies: 5,551 of 40,033; Revit's 312). The bar moved 3,307 real bodies there: 1,787 are larger by volume too
+(1,694 of them pipe fittings 9 mm thick on two samples), 524 have no volume, 860 keep Revit's volume (walls mostly: of the 955 walls the bar moved on three samples, 685 keep Revit's volume: a lead), 88 near, 48 smaller. Nothing was tuned on them; the share 0.218 came from Jebel's walls.
+
+**Does any of it pass the UPSTREAM RULE? No (owner asked 2026-12-23: *"Has upstream intent passed my conservative rule?"*). Nothing here is ready to send:**
+| candidate point | what it has | what it lacks |
+|---|---|---|
+| a beam with no section read is drawn as the rectangle around it | public: on two Autodesk samples 77 of 77 such bodies are over their own bar AND larger than Revit's by volume (two measures agree); Jebel 3,432 | not re-run on upstream's `main` of today (the kept outputs are `10a3c6ae`, at least 11 commits and one release behind); the cause is not known (no section in the file, or one the reader does not read); it may be a fallback upstream already declares; it answers nothing the maintainer asked |
+| one face wound inward | counted through one mesher only | everything: see result 2. A lead for OUR side first (what does web-ifc draw?) |
+| the unposted draft v3 (17 elements) | its two measures agreed at 50 mm | its build is the old pin with patch 0005; not judged by the hardened board; it waits for the patch on the new pin |
+
+**What this result does not show.** It does not say why a part is over its bar (moved, or another shape). `near` and the 84 / 860 "same volume, surface over the bar" are not judged either way. The bar's share is one
+number taken from Jebel's walls; the ladder is printed so no reading depends on it alone. Rooms keep their own rule (STEP 7). No figure here was looked at in a viewer.
+
+**Next:** see "Next action" in the RESUME block at the top (the beams first, by the owner's objective). For any patch judged from here on: a newly drawn shape counts only when it is within its own bar AND its volume agrees (`§BOARD_COMPARE_NEW`); open edges are counted, not waved through.
+
+## STEP 10 — SPEC: the beams drawn as a rectangle along their line (2026-12-23, written before any reader run; first by the owner's objective: 3,470 of Jebel's 4,067 fallback blocks)
+**Issue it proves or disproves:** "the real section of these beams can be reached from the `.rvt`, so the rectangle is not the end of the road". Private run folder: `~/.cache/rvt_bridge/runs/beam_round/` (`NOTE.txt`).
+**Known before the run (kept data and the reader's source at our pin, no run):**
+- The reader's record for all 3,472 beams drawn along their line says the section is resolved, as a width and a depth (50 x 50 mm on the bars), and names no refusal.
+- That is the reader's DESIGN, stated in its source: a beam along its line keeps the extrusion of its section, as a wall does; its saved shape is read beside it for quantities only, and replaces the body only when the box is over five
+  times the shape's size. The section kinds it knows from a family type are the rectangle, the I and the tube. No command-line switch draws such a beam from its saved shape. So this is not a bug to report: it is a choice with a measured cost.
+- Only 2 of the 3,472 carry quantities taken from a saved shape (area, volume), and on those 2 the volume is Revit's body's to four digits. The other 3,470 carry a length only: for them the saved shape was not found, not read, or not accepted. Which, is B1.
+- **B1, one capped reader run** (the product reader, the Structure model, with the reader's own per-element decision list and provenance): `§BEAM_DECISIONS` = for the 3,470, each stage and reason the reader gives, counted. INCONCLUSIVE if the
+  list names none of them.
+- **B2, by B1's answer, one of two.** (a) A saved shape is there and decodes: a debug build draws a beam from its saved shape when that shape's section area differs from width x depth by more than the reader's own section
+  tolerance; judged by `hard.sh` + `compare.py`. (b) No saved shape: find where the round section is stored (the family type's parameters, as for the I and the tube) and what Revit's export reads it from.
+- **Done means:** the 3,470 are within their own bar AND agree by volume, 0 elements worse elsewhere (`§BOARD_COMPARE`), the same on the two public samples' 77 bodies (held-out, counted not tuned). RED: the judge on the unchanged output still counts 3,470.
+- **Not in scope:** upstream (on hold); the inward face (a lead about one mesher, STEP 9 result 2).
+
+### STEP 10 — B1 RESULT (2026-12-23): `§BEAM_DECISIONS beams_along_their_line=3472 named_in_the_decision_list=0 -> INCONCLUSIVE`
+One capped run of the product reader on the Structure model with its decision list and provenance (16.6 s, 1.9 GB peak; output equal in beam count to the kept one; `b1.log`, `b1.diag.json`). The list holds 600 decisions in 7 reasons
+(374 records without an ElementId, 56 saved shape not used, 53 body is the record's box, 44 shaft openings, 36 no level, 34 another phase, 3 low confidence). **None is about a beam drawn along its line.** The reader records a decision
+only where it gives something up; for these beams it gives nothing up in its own eyes. So B1 cannot say whether a saved shape is there: INCONCLUSIVE, as the spec said it might be.
+**B2 changed to fit:** upstream ships a probe for exactly this question (`probe_re328_beam_meshes`: each such beam's body against the shape Revit saved for it, counts only). It is compiled at our pin, unpatched, and run on the Structure
+model. Note before its run: by its own description that probe calls a section "equal" when its EXTENT across the line equals the saved shape's. A round bar and the square around it have the same extent, so "equal" there cannot tell
+them apart: the same blind spot as the board's old figure A. What to read from it is the count of beams whose saved shape decodes whole.
+
+### STEP 10 — B2 RESULT (2026-12-23): `§BEAM_SAVED_SHAPE beams_along_their_line=3517 saved_shape_whole=3508 none=9 -> PASS (the shape is in the file)`
+Upstream's `probe_re328_beam_meshes` at our pin, unpatched, one capped run on the Structure model (12.6 s, 2.0 GB peak; `b2_re328.log`): of 3,517 beams the reader draws along their line, **Revit saved a shape that decodes whole for
+3,508; 9 have none.** The probe's own "section" test reads all 3,508 as the same width as their body (ratio at most 1.01) and 3,468 as the same depth within 10 %: by extent the square and the round bar are one, as foreseen.
+**Why the reader does not use the shape (read in its source at our pin, `src/ifc/saved_meshes.rs`, the beam branch, and `mesh_volume.rs`):** for a beam drawn along its line it reads the saved shape only to take quantities and to move the
+ends, and both need a shape whose every face is a plane. A round bar has a curved face, so it gets neither, keeps the rectangle, and no refusal is written. The body is replaced by the saved shape in two cases only: the box is over five
+times the shape, or the ends are not square. A column already has the third case (its saved shape's section is not its type's rectangle: drawn from the shape); a beam does not.
+
+### STEP 10 — B3 SPEC (written before the build): a beam whose saved shape has a curved face is drawn from that shape
+- **The change, in a debug copy of the product reader (pin `10a3c6ae` + patch 0004), one condition in the beam branch:** where the beam's saved shape decodes whole and has a face that is not a plane, the body is the saved shape
+  (the same hand-over the box-over-five-times case uses), and no end is moved on it. Nothing else changes. It is OUR debug build, to measure; not a patch of the product and not a proposal to anyone yet.
+- **`§BEAM_B3` on the Structure model:** `hard.sh` on the new output, `compare.py` against the kept product output. PASS = the 3,432 leave the fallback list by BOTH measures (within their own bar, volume within 1 %), 0 elements worse,
+  no body changed outside the beams drawn along their line (`§BOARD_COMPARE changed body`). Counted beside it: triangles added (the cost; the perf budget asks for it), open edges on the new bodies.
+- **RED:** the unchanged product output through the same judge still shows the 3,432 (that is STEP 9's own row, re-read, not re-argued).
+- **Held-out:** the two public samples that hold the same kind of body (77), one capped run each with the same build: counted, not tuned.
+- **Then the other six Jebel models** with the same build, one capped run each (the big Architecture file under the lock and the cap): 0 worse is the bar; a model with no such beam says INCONCLUSIVE for the gain and still owes the 0 worse.
+
+### STEP 10 — B3 RESULT, first try (2026-12-23): `§BEAM_B3` PASS on Jebel Structure and one public sample, **FAIL on the control sample: the rule was too wide**
+The first rule was "the saved shape is whole and has a curved face". Logs: `try1/*.judge.log` (the judge `b3_judge.py`; its RED on the unchanged output reads FAIL with 3,471 not right, as it must).
+| model | beams along their line | moved to the saved shape | of them right by both measures | worse | body changed elsewhere | triangles on those beams (Revit's own) | verdict |
+|---|---|---|---|---|---|---|---|
+| Jebel Structure | 3,472 | 3,461 | 3,461 (volume 0.999 of Revit's, 0.5 % of the thickness off) | 0 | 0 | 41,664 -> 537,464 (360,924) | PASS |
+| public, a Japanese structural sample | 109 | 66 | 66 | 0 | 0 | 1,308 -> 66,108 (17,518) | PASS |
+| public, Golden Nugget | 15 | 13 | 11; 2 have open edges, so no volume | 0 | 0 | 180 -> 21,484 (5,316) | FAIL |
+| **public, Snowdon Towers Structural (the control: 377 beams already right by both measures)** | 377 | **377** | 306; **71 lost their volume to open edges** | **71** | 0 | **58,812 -> 491,436 (58,812)** | **FAIL** |
+- **On Jebel Structure the model goes from 471 to 3,924 right of 4,043 on the part's own bar, and from 356 to 3,817 right by both measures.** Nothing outside those beams changed in any model.
+- **What the control showed:** the 377 beams of Snowdon Towers Structural were drawn with their real section (an I shape read from the type) and were right, with exactly Revit's triangle count. Their saved shape has curved faces too
+  (the fillets of a rolled section), so the wide rule threw a right body away for a heavier one, eight times the triangles, and 71 of them with open seams. A rule must not touch a body that is already right.
+- **Second rule (spec, before its build): the same, and only where the body the reader drew is a plain rectangle.** A rectangle's prism has flat faces only, so a whole saved shape with a curved face cannot be that rectangle: the test
+  cannot be wrong about a right body. Same judge, same four models; the control must now read "moved 0, worse 0".
+- **Left for a later step, counted now:** beams whose saved shape has only flat faces and is still not the rectangle (21 on the Japanese sample, 2 on Jebel Structure), 8 Jebel beams whose saved shape does not decode whole (the Hermite
+  group), and the cost: our saved-shape bodies carry 1.5 to 4 times Revit's triangles on these beams, and every one is written out in full where Revit's export shares one shape among the copies of a type.
+
+### STEP 10 — B3 RESULT, second try (2026-12-23): the narrowed rule — PASS on Jebel Structure and one public sample, NO-OP on the control as wanted, **FAIL on one public sample for 2 bodies with open seams**
+Rule: the beam's saved shape is whole, has a face that is not a plane, AND the body the reader drew is a plain rectangle. Debug reader = pin `10a3c6ae` + patch 0004 + `b3_beam_curved.patch` (private, 60 lines of diff, one condition and one
+helper). One capped run per model; every output read the same direct way as its base; logs `<model>_r.judge.log`, `<model>_r.log` in the run folder.
+| model | beams along their line | moved to the saved shape | of them right by both measures | worse | body changed elsewhere | triangles on those beams (Revit's own) | verdict |
+|---|---|---|---|---|---|---|---|
+| Jebel Structure | 3,472 | 3,461 | 3,461 | 0 | 0 | 41,664 -> 537,464 (360,924) | **PASS** |
+| public, a Japanese structural sample | 109 | 66 | 66 | 0 | 0 | 1,308 -> 66,108 (17,518) | **PASS** |
+| public, Snowdon Towers Structural (the control) | 377 | **0** | — | 0 | 0 (the output equals the product's but for its stamps) | 58,812 -> 58,812 | **NO-OP, as wanted** |
+| public, Golden Nugget | 15 | 13 | 11 | 0 | 0 | 180 -> 21,484 (5,316) | **FAIL (2 unproven)** |
+RED: the unchanged product output through the same judge reads NO-OP with 3,471 beams left not right; it cannot read PASS.
+- **Jebel Structure: 471 -> 3,924 right of 4,043 on the part's own bar; 356 -> 3,817 right by both measures.** Jebel's seven models with it: 9,571 -> **13,024 of 14,286** on the own bar (the other six hold no beam drawn along its
+  line, so the changed branch cannot be reached in them; said from the kept rows, not from a run). Fallback blocks on Jebel: 4,067 -> 606.
+- **The 2 that fail on Golden Nugget:** drawn from the saved shape, 0.7 mm from Revit's on parts 115 mm thick, and the old volume figure reads 1.000; but our mesh has 962 and 1,661 open edges (234 and 391 still open when corners are
+  welded at 1 mm), so the board has no volume for them. Unproven, not shown wrong. It is the saved-shape seam fault STEP 9 counted (842 bodies on Jebel), met again.
+- **Left on the line and still not right** (their saved shape has only flat faces, or does not decode whole): Jebel Structure 10 (8 of them the Hermite group), the Japanese sample 21, Golden Nugget 1.
+- **Cost, stated because the budget asks for it:** on Jebel Structure the whole model goes from 464,229 to 960,029 triangles; on these beams ours is 1.5 times Revit's own count there and 3.8 to 4 times on the two samples. Each body
+  is written out in full, where Revit's export shares one shape among all copies of a type (3,464 of Jebel's are shared copies in Revit's file).
+- **What this does not show.** It is a debug build: no product build, no browser run, no witness of the product's own (W-RVT-PIN-MOVE and its three) has been run with it. Only 4 models hold such beams. The rule's safety rests on one
+  argument (a rectangle has flat faces only) and one control model.
+
+**State of the item: the cause is found and a one-condition fix is measured. Not shipped.** Before it can ship: (1) the seam fault, or a rule the owner accepts for "within its bar, no volume" bodies (his rule: any fail stops a push);
+(2) a clean patch on the product branch with its own witness and the four pin witnesses; (3) the triangle cost (one shared shape per type is the lever, the lane's "face grid" item is the other); (4) the flat-faced case.
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
