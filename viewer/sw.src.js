@@ -1248,6 +1248,7 @@ const PRECACHE_ASSETS = [
   // Grid + 2D modules
   'grid_config.js',
   '../common/model_views.js',   // the view rows behind the 2D panel (MODELLER_MASTER §MODELLER-2D)
+  '../common/grid_axes.js',     // the author's stated grid for the 2D views (MODELLER_MASTER §MODELLER-2D, M2D-ROSETTA)
   'grid_views.js',
   'grid_door_arcs.js',
   'grid_contours.js',

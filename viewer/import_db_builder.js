@@ -57,6 +57,7 @@ function buildImportDBs(SQL, data) {
      'site_elevation_m', _gr.elevationM == null ? '' : String(_gr.elevationM),
      'site_latlong_source', String(_gr.latLongSource || 'unknown')]);
   // §ONE-FRAME: IfcMapConversion (IFC4), recorded as the file states it (keys named by common/georef_frame.js readSite); written only when the file has one
+  if (data.meta && data.meta.lengthUnitM) db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?)', ['length_unit_m', String(data.meta.lengthUnitM)]);   // the base scale of a plan follows it (common/model_views.js)
   if (_gr.mapConversion) Object.keys(_gr.mapConversion).forEach(function (k) { db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?)', [k, _gr.mapConversion[k]]); });
 
   // Elements

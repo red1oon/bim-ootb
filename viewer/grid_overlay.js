@@ -20,6 +20,8 @@
  *   §GRID_BBOX      — building envelope from DB
  *   §GRID_LINE      — each grid line created
  *   §GRID_ZOOM      — zoom-to-grid action
+ *   §GRID_SHOWN     — bubbles, figures and marks shown / hidden by the density rule when a view is entered
+ *   §PLAN_CAPTION   — the caption of the view in place
  *   §GRID_INIT      — setup/failure
  */
 function setupGridOverlay(APP) {
@@ -35,6 +37,7 @@ function setupGridOverlay(APP) {
   var selectedLabel = null;    // currently highlighted grid label
   var lineMeshes = {};         // label -> { line, v0, v1 }
   var bubbleScale = 1.0;       // computed from building size
+  var shownCount = null;       // what the density rule last showed and hid
   var envCache = null;         // cached building envelope
   var zoomAnim = null;         // current zoom animation ID (for cancellation)
   var savedSections = [];      // rows from saved_sections table
@@ -74,6 +77,11 @@ function setupGridOverlay(APP) {
     log('§M2D_PANEL saved source=computed rows=' + rows.length);
   }
 
+  /** What the opened file states about itself that a view row needs: its length unit (metres), when the import kept it. */
+  function viewOpts() {
+    try { var r = A.db.exec("SELECT value FROM project_metadata WHERE key = 'length_unit_m'"); return { unitM: r.length && r[0].values.length ? Number(r[0].values[0][0]) : null }; } catch (e) { return { unitM: null }; }
+  }
+
   /** Write the rows every model gets (source=computed), read the table back, keep what may be listed.
    *  Rows read from a file (source=rvt) are HELD: their frame is not proven against the model. */
   function loadViewRows(env) {
@@ -83,9 +91,9 @@ function setupGridOverlay(APP) {
     viewStoreys = storeys;
     var all = [];
     try {
-      saveComputedRows(ModelViews.computeRows(env, storeys));
+      saveComputedRows(ModelViews.computeRows(env, storeys, viewOpts()));
       all = ModelViews.readRows(A.db);
-    } catch (e) { log('§M2D_PANEL table error: ' + e.message + ' — the computed rows are listed from memory'); all = ModelViews.computeRows(env, storeys); }
+    } catch (e) { log('§M2D_PANEL table error: ' + e.message + ' — the computed rows are listed from memory'); all = ModelViews.computeRows(env, storeys, viewOpts()); }
     viewRows = all.filter(function(r) { return r.source !== 'rvt' && ModelViews.styleKey(r); });
     var by = {};
     viewRows.forEach(function(r) { var k = ModelViews.styleKey(r); by[k] = (by[k] || 0) + 1; });
@@ -171,7 +179,7 @@ function setupGridOverlay(APP) {
     ctx.strokeStyle = highlighted ? '#ff6600' : bubbleStroke();
     ctx.stroke();
     ctx.fillStyle = highlighted ? '#ff6600' : bubbleText();
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold ' + (String(label).length > 3 ? Math.floor(78 / String(label).length) : 26) + 'px sans-serif';   // a long stated label still fits its circle
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 32, 33);
@@ -193,19 +201,16 @@ function setupGridOverlay(APP) {
   function clampBubbleScales() {
     if (!active || !gridGroup) return;
     var cam = A.camera;
-    var visW, visH;
+    var visH;
     if (cam.isOrthographicCamera) {
-      visW = (cam.right - cam.left) / (cam.zoom || 1);
       visH = (cam.top - cam.bottom) / (cam.zoom || 1);
     } else {
       var dist = cam.position.distanceTo(A.controls.target);
       var vFov = cam.fov * Math.PI / 180;
       visH = 2 * dist * Math.tan(vFov / 2);
-      visW = visH * cam.aspect;
     }
     // Implementing 2D_027 §11.2 — Witness: W-2D27-BUBBLESCALE
     // Constant screen-space: scale inversely with zoom so bubbles stay same pixel size.
-    var visDim = Math.min(visW, visH);
     var s;
     if (cam.isOrthographicCamera) {
       // visH shrinks as zoom increases → s shrinks → constant screen size
@@ -228,47 +233,38 @@ function setupGridOverlay(APP) {
       }
     });
 
-    // Screen-space density filter: project bubble midpoints to screen,
-    // hide labels whose projected positions overlap across ALL axes.
-    // This makes Z-axis grids disappear when the side face rotates edge-on.
+    // One density rule for bubbles, figures and marks: a thing is hidden only when it would lie over something already shown (SPEC M2D-ROSETTA F2).
+    // Everything is measured on the screen; `placed` holds the boxes already taken, in buckets so that thousands of marks stay cheap.
+    var pxPerUnit = window.innerHeight / visH, halfW = window.innerWidth / 2, halfH = window.innerHeight / 2;
+    var placed = Object.create(null), CELL = 64, proj = new THREE.Vector3();
+    var place = function(obj, wUnits, hUnits) {
+      proj.copy(obj.position).project(cam);
+      var x = proj.x * halfW, y = proj.y * halfH, w = wUnits * pxPerUnit / 2, h = hUnits * pxPerUnit / 2, cells = [], cx, cy;
+      for (cx = Math.floor((x - w) / CELL); cx <= Math.floor((x + w) / CELL); cx++) for (cy = Math.floor((y - h) / CELL); cy <= Math.floor((y + h) / CELL); cy++) {
+        var k = cx + ',' + cy, list = placed[k] || (placed[k] = []);
+        for (var i = 0; i < list.length; i++) if (Math.abs(list[i][0] - x) < list[i][2] + w && Math.abs(list[i][1] - y) < list[i][3] + h) return false;
+        cells.push(list);
+      }
+      cells.forEach(function(l) { l.push([x, y, w, h]); });
+      return true;
+    };
+    // On a plan: the axes GridAxes.ofStorey gives its storey; no storey level line (seen end on it is a point); the lines lie over the model, not under its slabs.
+    var vRow = GridViews.activeRow(), fromAbove = !!vRow && vRow.kind === 'plan', onPlan = null;
+    if (fromAbove && gridData && gridData.stated) { onPlan = Object.create(null); GridAxes.ofStorey(gridData.stated, vRow.storey).forEach(function(l) { onPlan[l.key] = 1; }); }
     var hiddenLabels = {};
-    var screenPts = []; // { label, sx, sy } — screen coords of each label's midpoint
-    var cam = A.camera;
-    var halfW = window.innerWidth / 2;
-    var halfH = window.innerHeight / 2;
     for (var lbl in bubblesByLabel) {
-      var sprites = bubblesByLabel[lbl];
-      if (!sprites.length) continue;
-      // Use midpoint of the grid line for projection
       var entry = lineMeshes[lbl];
       if (!entry) continue;
-      var mid = new THREE.Vector3().addVectors(entry.v0, entry.v1).multiplyScalar(0.5);
-      var projected = mid.clone().project(cam);
-      screenPts.push({
-        label: lbl,
-        sx: (projected.x * halfW) + halfW,
-        sy: -(projected.y * halfH) + halfH
-      });
+      var off = fromAbove && (entry.line.userData.gridAxis === 'Z' || (onPlan && entry.line.userData.stated && !onPlan[lbl]));
+      var any = false;
+      bubblesByLabel[lbl].forEach(function(sp) { sp.userData.fits = !off && place(sp, s * 0.875, s * 0.875); if (sp.userData.fits) any = true; });   // the circle fills 56 of the picture's 64 pixels
+      if (!any) hiddenLabels[lbl] = true;
     }
-    // Sort by screen X then Y for proximity check
-    screenPts.sort(function(a, b) { return a.sx - b.sx || a.sy - b.sy; });
-    // Min screen-pixel gap between bubbles (based on bubble screen size)
-    var bubbleScreenPx = (s / visDim) * Math.min(window.innerWidth, window.innerHeight);
-    var minScreenGap = bubbleScreenPx * 2.0;
-    // Greedy: show first, hide if too close to last shown
-    if (screenPts.length > 1) {
-      var lastShown = screenPts[0];
-      for (var pi = 1; pi < screenPts.length; pi++) {
-        var dx = screenPts[pi].sx - lastShown.sx;
-        var dy = screenPts[pi].sy - lastShown.sy;
-        var screenDist = Math.sqrt(dx * dx + dy * dy);
-        if (screenDist < minScreenGap) {
-          hiddenLabels[screenPts[pi].label] = true;
-        } else {
-          lastShown = screenPts[pi];
-        }
-      }
-    }
+    gridGroup.traverse(function(o) {
+      if (o.userData.dimFrom) { o.userData.offPlan = !!onPlan && !(onPlan[o.userData.dimFrom] && onPlan[o.userData.dimTo]); if (!o.isSprite) o.visible = !o.userData.offPlan; }
+      if (o.isLine && o.material) o.material.depthTest = !fromAbove;
+      if (fromAbove && o.userData.gridAxis === 'Z') o.visible = false;   // two storeys may share a short label: every level line goes, not only the one under its key
+    });
 
     // Face-direction check: compute camera direction relative to building centre
     // Back-facing grids → x-ray (opacity 0.15), edge-on → faded (0.4)
@@ -305,7 +301,7 @@ function setupGridOverlay(APP) {
       }
 
       for (var si = 0; si < spr.length; si++) {
-        spr[si].visible = vis;
+        spr[si].visible = vis && spr[si].userData.fits !== false;
         if (vis) {
           spr[si].material.opacity = opacity;
           spr[si].material.transparent = (opacity < 1.0);
@@ -325,29 +321,17 @@ function setupGridOverlay(APP) {
 
     // Clamp dim chain labels + density filter
     if (typeof DimChains !== 'undefined' && DimChains.clampScales) {
-      DimChains.clampScales(gridGroup, bubbleScale, s, visW);
+      DimChains.clampScales(gridGroup, s, place);
     }
-  }
-
-  /** Sort labels by grid position, hide those too close to last visible */
-  function filterAxisLabels(labels, minGap, hiddenLabels) {
-    if (labels.length < 2) return;
-    // Sort by IFC position
-    labels.sort(function(a, b) {
-      var pa = lineMeshes[a] ? lineMeshes[a].line.userData.gridPos : 0;
-      var pb = lineMeshes[b] ? lineMeshes[b].line.userData.gridPos : 0;
-      return pa - pb;
+    // Marks: 11 pixels high at any zoom
+    var cg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null, mH = 11 / pxPerUnit, mShown = 0, mAll = 0;
+    if (cg) cg.children.forEach(function(o) {
+      if (!o.userData.isMark) return;
+      o.scale.set(mH * o.userData.markRatio, mH, 1);
+      o.visible = place(o, mH * o.userData.markRatio, mH * 0.8);
+      mAll++; if (o.visible) mShown++;
     });
-    // Always show first and last
-    var lastShownPos = lineMeshes[labels[0]] ? lineMeshes[labels[0]].line.userData.gridPos : 0;
-    for (var i = 1; i < labels.length - 1; i++) {
-      var pos = lineMeshes[labels[i]] ? lineMeshes[labels[i]].line.userData.gridPos : 0;
-      if (Math.abs(pos - lastShownPos) < minGap) {
-        hiddenLabels[labels[i]] = true;
-      } else {
-        lastShownPos = pos;
-      }
-    }
+    shownCount = { axes: Object.keys(bubblesByLabel).length, axesHidden: Object.keys(hiddenLabels).length, marks: mAll, marksShown: mShown };
   }
 
   /** Dim/undim panel rows to match bubble visibility */
@@ -397,8 +381,19 @@ function setupGridOverlay(APP) {
     // Ground floor Y in Three.js (IFC Z=zMin → Three Y)
     var groundY = (env.zMin - A.modelOffset.z) - 0.05;
 
+    // A grid the file states: each axis as it is stated, skew ones included, from its own end to its own end
+    var stated = grids.stated || null, movedTo = Object.create(null);
+    if (stated) {
+      (grids.xLines || []).concat(grids.yLines || []).forEach(function(l) { movedTo[l.label] = l.position; });   // a line the user dragged in an earlier session
+      stated.forEach(function(l) {
+        var ax = GridAxes.axisOf(l), k = ax === 'X' ? 0 : 1, pos = ax ? (l.a[k] + l.b[k]) / 2 : null, sh = ax ? movedTo[l.key] - pos : 0, dx = ax === 'X' ? sh : 0, dy = ax === 'Y' ? sh : 0;
+        var e0 = A.ifc2three(l.a[0] + dx, l.a[1] + dy, env.zMin), e1 = A.ifc2three(l.b[0] + dx, l.b[1] + dy, env.zMin);
+        addGridLine(l.key, ax || 'S', ax ? pos + sh : null, new THREE.Vector3(e0.x, groundY, e0.z), new THREE.Vector3(e1.x, groundY, e1.z), l.label);
+      });
+    }
+
     // X-axis grids: constant IFC X, run along IFC Y direction
-    var xLines = grids.xLines || [];
+    var xLines = stated ? [] : grids.xLines || [];
     for (var i = 0; i < xLines.length; i++) {
       var xPos = xLines[i].position;
       var p0 = A.ifc2three(xPos, env.yMin - overshootX, env.zMin);
@@ -409,7 +404,7 @@ function setupGridOverlay(APP) {
     }
 
     // Y-axis grids: constant IFC Y, run along IFC X direction
-    var yLines = grids.yLines || [];
+    var yLines = stated ? [] : grids.yLines || [];
     for (var j = 0; j < yLines.length; j++) {
       var yPos = yLines[j].position;
       var q0 = A.ifc2three(env.xMin - overshootY, yPos, env.zMin);
@@ -479,20 +474,20 @@ function setupGridOverlay(APP) {
     log('§GRID_Z storeys=' + zLabels.length + ' labels=' + zLabels.map(function(z) { return z.label; }).join(','));
   }
 
-  function addGridLine(label, axis, ifcPos, v0, v1) {
+  /** @param {string} label the line's key @param {string} axis 'X' / 'Y' / 'Z', or 'S' for a skew one @param {string} [statedText] the author's own label (two lines may share one) */
+  function addGridLine(label, axis, ifcPos, v0, v1, statedText) {
     var geom = new THREE.BufferGeometry().setFromPoints([v0, v1]);
     var mat = new THREE.LineBasicMaterial({ color: lineColor() });
     var line = new THREE.Line(geom, mat);
     line.renderOrder = 999;
-    line.userData = { gridLabel: label, gridAxis: axis, gridPos: ifcPos };
+    line.userData = { gridLabel: label, gridAxis: axis, gridPos: ifcPos, stated: statedText !== undefined };
     gridGroup.add(line);
     lineMeshes[label] = { line: line, v0: v0.clone(), v1: v1.clone() };
 
     // Bubbles at both ends
-    gridGroup.add(createBubble(label, v0, false));
-    gridGroup.add(createBubble(label, v1, false));
+    [v0, v1].forEach(function(v) { var b = createBubble(statedText === undefined ? label : statedText, v, false); b.userData.gridLabel = label; b.userData.gridText = statedText; gridGroup.add(b); });
 
-    log('§GRID_LINE axis=' + axis + ' ifc=' + ifcPos.toFixed(3) + ' label=' + label +
+    log('§GRID_LINE axis=' + axis + ' ifc=' + (ifcPos == null ? 'skew' : ifcPos.toFixed(3)) + ' label=' + label +
         ' three=[(' + v0.x.toFixed(1) + ',' + v0.z.toFixed(1) + ')→(' + v1.x.toFixed(1) + ',' + v1.z.toFixed(1) + ')]');
   }
 
@@ -506,6 +501,20 @@ function setupGridOverlay(APP) {
   var VIEW_BTN_SAVED   = 'background:#3a3a1a;color:#cc8;border:1px solid #6a6a3a;' + VIEW_BTN_BASE;  // light yellow — previously saved
   var VIEW_BTN_LATEST  = 'background:#4a3010;color:#fc6;border:1px solid #8a6a2a;' + VIEW_BTN_BASE;  // orange — saved this session
   var latestSavedId = null; // track the most recently saved section ID this session
+
+  /** The caption of the view in place: its name, its storey's level, the cut, and the base scale when the file's length unit is known (all from its row). */
+  function showCaption(row, cutZ) {
+    var el = document.getElementById('grid-view-caption');
+    if (!row) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'grid-view-caption'; document.body.appendChild(el); }
+    el.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:20;pointer-events:none;text-align:center;font:12px sans-serif;padding:4px 12px;border-radius:4px;background:' + panelBg() + ';color:' + panelText();
+    var m = function(z) { return (z < 0 ? '\u2212' : '+') + Math.abs(z).toFixed(3) + ' m'; }, st = viewStoreys.filter(function(x) { return row.storey != null && x.name === row.storey; })[0], bits = [];
+    if (st && st.floorSource !== 'lowest') bits.push('level ' + m(st.floorZ));
+    if (row.kind === 'plan' && cutZ != null) bits.push('cut ' + m(cutZ));
+    if (row.scale) bits.push('1:' + Math.round(1 / row.scale));
+    el.innerHTML = '<b style="font-size:14px">' + escAttr(row.kind === 'plan' && row.storey != null ? row.name + ' \u2014 Plan' : row.name) + '</b>' + (bits.length ? '<br>' + bits.join(' \u00b7 ') : '');
+    log('§PLAN_CAPTION view=' + row.view_id + ' parts=' + (1 + bits.length) + ' level=' + (st ? st.floorSource : '-') + ' scale=' + (row.scale || 'not stated'));
+  }
 
   /** Update active state on all view buttons */
   function updateViewButtons() {
@@ -528,6 +537,8 @@ function setupGridOverlay(APP) {
 
     if (id === 'unlock') {
       GridViews.unlockView(A);
+      showCaption(null);
+      clampBubbleScales();
     } else {
       var row = rowById(id);
       if (!row) { log('§M2D_PANEL no row for the button "' + id + '" — nothing done'); return; }
@@ -546,6 +557,8 @@ function setupGridOverlay(APP) {
       GridViews.lockView(A, row, envCache, cutZ);
       renderContoursForView(ModelViews.styleKey(row), ModelViews.faceOf(row), cutZ, id);
       clampBubbleScales();
+      showCaption(row, cutZ);
+      if (shownCount) log('§GRID_SHOWN view=' + id + ' axes=' + (shownCount.axes - shownCount.axesHidden) + '/' + shownCount.axes + ' marks=' + shownCount.marksShown + '/' + shownCount.marks);
     }
     updateViewButtons();
   }
@@ -649,6 +662,15 @@ function setupGridOverlay(APP) {
         } catch (e) {
           log('§FURNITURE_QUERY_ERR ' + e.message);
         }
+      }
+
+      // Type marks of the columns, beams, slabs and footings the plan shows: cut by it, or of its own storey and below the cut (SPEC M2D-ROSETTA F5)
+      var pRow = rowById(mode), MC = GridContours.MARK_CLASSES;
+      if (pRow) {
+        var mr = A.dbQuery('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN (' + MC.map(function() { return '?'; }).join(',') + ') ' +
+          'AND ((t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?) OR (m.storey = ? AND t.center_z + t.bbox_z / 2.0 <= ?)) ORDER BY MAX(t.bbox_x, t.bbox_y) DESC', MC.concat([cutZ, cutZ, pRow.storey, cutZ]));
+        GridContours.renderMarks(A, mr.map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
+        clampBubbleScales();
       }
 
       log('§GRID_VIEW contours=section mode=' + mode + ' cutZ=' + cutZ.toFixed(2));
@@ -897,6 +919,7 @@ function setupGridOverlay(APP) {
     var cardRow = rowById(cardMode) || rowById('c:' + cardMode) || rowById('c:roof');
     var ifcZ = cutVal + (A.modelOffset ? A.modelOffset.z : 0);
 
+    showCaption(null);             // the card's own name stands in the status line
     if (A.sectionOn && A.toggleSection) A.toggleSection();
     if (A.status) A.status.textContent = 'Card: ' + sec.name;
     log('§CARD_RESTORE id=' + sec.id + ' name=' + sec.name +
@@ -1261,7 +1284,16 @@ function setupGridOverlay(APP) {
 
     var html = viewHtml;
 
-    var xLines = grids.xLines || [];
+    // A stated grid: one block per family of parallel lines, wing by wing (its chains), each pair with its true distance
+    (grids.chains || []).forEach(function(f) {
+      html += '<div style="color:' + panelSubText() + ';font-size:10px;margin:4px 0 2px;border-bottom:1px solid ' + panelDivider() + '">Grid ' + escAttr(f.lines[0].label + '\u2013' + f.lines[f.lines.length - 1].label) + '</div>' +
+        f.pairs.map(function(p) {
+          return '<div class="grid-row" data-label="' + escAttr(p.from.key) + '" data-label-end="' + escAttr(p.to.key) + '" style="padding:3px 4px;cursor:pointer;border-radius:3px;font-size:12px;display:flex;justify-content:space-between"><span>' +
+            escAttr(p.from.label + '\u2013' + p.to.label) + '</span><span style="color:' + panelDimText() + '">' + (p.dist * 1000).toFixed(0) + ' mm</span></div>';
+        }).join('');
+    });
+
+    var xLines = grids.chains ? [] : grids.xLines || [];
     if (xLines.length > 1) {
       html += '<div style="color:' + panelSubText() + ';font-size:10px;margin:4px 0 2px;border-bottom:1px solid ' + panelDivider() + '">X-Axis (1,2,3…)</div>';
       for (var i = 0; i < xLines.length - 1; i++) {
@@ -1275,7 +1307,7 @@ function setupGridOverlay(APP) {
         xLines[0].label + '–' + xLines[xLines.length - 1].label + ' total</span><span>' + (totalX * 1000).toFixed(0) + ' mm</span></div>';
     }
 
-    var yLines = grids.yLines || [];
+    var yLines = grids.chains ? [] : grids.yLines || [];
     if (yLines.length > 1) {
       html += '<div style="color:' + panelSubText() + ';font-size:10px;margin:8px 0 2px;border-bottom:1px solid ' + panelDivider() + '">Y-Axis (A,B,C…)</div>';
       for (var j = 0; j < yLines.length - 1; j++) {
@@ -1467,7 +1499,7 @@ function setupGridOverlay(APP) {
           if (obj.material.map) obj.material.map.dispose();
           obj.material.dispose();
           var isHL = !!highlightSet[obj.userData.gridLabel];
-          var fresh = createBubble(obj.userData.gridLabel, obj.position, isHL);
+          var fresh = createBubble(obj.userData.gridText === undefined ? obj.userData.gridLabel : obj.userData.gridText, obj.position, isHL);
           obj.material = fresh.material;
         }
       });
@@ -1544,6 +1576,7 @@ function setupGridOverlay(APP) {
       if (typeof GridContours !== 'undefined') GridContours.clear(A);
       GridViews.clearFloorClip(A);
       if (GridViews.activeView()) GridViews.unlockView(A);
+      showCaption(null);
       // S250 §6: Dispose all canvas textures (bubbles + dim labels) to free GPU memory
       if (gridGroup) {
         var texCount = 0;
@@ -1608,9 +1641,11 @@ function setupGridOverlay(APP) {
 
     // Implementing 2D_028 §5.1 — Witness: W-2D28
     // Pass loaded rules to opportunity-vote algorithm
-    var rules = window._gridRules || {};
-    gridData = GridDims.detectGrids(A.db, null, rules);
-    log('§GRID_DETECT xLines=' + (gridData.xLines || []).length + ' yLines=' + (gridData.yLines || []).length);
+    // SPEC M2D-ROSETTA F1 (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D) — Witness: W-2D-ROSETTA. The grid the file states; inferred from the elements only when it states none.
+    var rules = window._gridRules || {}, stated = typeof GridAxes !== 'undefined' ? GridAxes.lines(A.db) : [];
+    if (stated.length) { gridData = GridAxes.xy(stated); gridData.stated = stated; gridData.chains = GridAxes.chains(stated); }
+    else gridData = GridDims.detectGrids(A.db, null, rules);
+    log('§GRID_DETECT source=' + (stated.length ? 'stated lines=' + stated.length : 'inferred') + ' xLines=' + (gridData.xLines || []).length + ' yLines=' + (gridData.yLines || []).length);
 
     // Implementing 2D_029 §2.4 — Witness: W-2D29
     // Session boundary + compact + replay saved ops
@@ -1650,7 +1685,7 @@ function setupGridOverlay(APP) {
       log('§KERNEL_OP skip — KernelOps=' + (!!window.KernelOps) + ' db=' + (!!A.db));
     }
 
-    if ((!gridData.xLines || !gridData.xLines.length) && (!gridData.yLines || !gridData.yLines.length)) {
+    if (!stated.length && (!gridData.xLines || !gridData.xLines.length) && (!gridData.yLines || !gridData.yLines.length)) {
       A.status.textContent = 'No grid lines detected (need ≥2 columns)';
       active = false;
       return;
@@ -1669,7 +1704,7 @@ function setupGridOverlay(APP) {
     showUndoRedo();
     askFloorsFromRooms();          // no stated or compiled floor on any storey: the room routine is asked, the plans relisted when it answers
 
-    A.status.textContent = 'Grid mode — ' + ((gridData.xLines || []).length + (gridData.yLines || []).length) + ' grid lines';
+    A.status.textContent = 'Grid mode — ' + (stated.length || (gridData.xLines || []).length + (gridData.yLines || []).length) + ' grid lines';
   };
 
   window.toggleGridOverlay = A.toggleGridOverlay;
@@ -1707,7 +1742,7 @@ function setupGridOverlay(APP) {
         if (obj.material.map) obj.material.map.dispose();
         obj.material.dispose();
         var isHL = (obj.userData.gridLabel === selectedLabel);
-        var fresh = createBubble(obj.userData.gridLabel, obj.position, isHL);
+        var fresh = createBubble(obj.userData.gridText === undefined ? obj.userData.gridLabel : obj.userData.gridText, obj.position, isHL);
         obj.material = fresh.material;
       }
     });

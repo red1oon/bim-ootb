@@ -8,7 +8,7 @@
 //   V3 for EVERY listed row of the table (X of N, N from model_views): its button gives an orthographic camera whose look and up equal (a) the row's and (b) what THIS file states for that view
 //      (front looks along +y, rear -y, left +x, right -x, all with z up; the roof and every plan look straight down with +y up: what the seven presets were) (< 2e-6 rad: the page's orbit control holds a top view 1e-6 rad off the vertical);
 //      its half width and half height == the model's extent on the row's right and up x 1.5, fitted to the window, computed HERE; a plan with a cut logs §VIEW_CLIP at its cut_z (1 cm), any other row logs none
-//   V4 every plan row's cut_z == that storey's floor + 1.2 m as the page's storey list gives it; AND, not from the page: where the DB file's own storey_elevation (SQL here) gives a storey ONE value
+//   V4 every plan row's cut_z == that storey's floor + 1.2 m as the page's storey list gives it, or, when under 10 % of the storey's elements begin below that (SQL here), 1.2 m over the height 10 % of them begin under (SPEC M2D-ROSETTA F4); AND, not from the page: where the DB file's own storey_elevation (SQL here) gives a storey ONE value
 //      and the page says its datum is that table, the plan cuts at that value + 1.2 m (SPEC M2D-STOREY-FLOOR: the floor is the file's stated level, not the lowest element)
 //   V9 every plan cuts THROUGH its storey: at least 10 % of the storey's elements begin (centre - half height, SQL here) below the cut. The 10 % is this witness's tolerance, stated with its measurement:
 //      on five models a wrong floor leaves 0.0 to 5.3 % below the cut, a right one 20 % or more. (V4 alone was scope-blind: it judged the cut against the same storey list that was wrong, Hospital 2026-12-23.)
@@ -138,9 +138,11 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
     ck('V8 every card still restores through a row (camera down, section contours at the card\'s cut)', c8bad.length === 0, (cards.length - c8bad.length) + ' of ' + cards.length + ' cards (N from the panel) [' + c8.join(' ') + '] bad=[' + c8bad.join(' ') + ']');
   }
   // V4 + V9
+  const br4 = db0.exec('SELECT m.storey, t.center_z - t.bbox_z / 2.0 FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.storey IS NOT NULL'), bases4 = {}; (br4.length ? br4[0].values : []).forEach(r => { (bases4[r[0]] = bases4[r[0]] || []).push(r[1]); }); Object.values(bases4).forEach(b => b.sort((x, y) => x - y));
+  const cutOf = (storey, floor) => { const b = bases4[storey], b10 = b && b[Math.ceil(b.length * 0.1) - 1]; return b10 != null && b10 >= floor + 1.2 ? b10 + 1.2 : floor + 1.2; };
   if (!plans.length) { inc('V4', 'no plan row (no storey of 5 elements or more)'); inc('V9', 'no plan row'); }
   else {
-    const bad = plans.filter(p => { const s = got.storeys.find(x => x.name === p.storey); return !s || Math.abs(p.cut_z - (s.floorZ + 1.2)) > 1e-9 || Math.abs(p.oz - p.cut_z) > 1e-9; });
+    const bad = plans.filter(p => { const s = got.storeys.find(x => x.name === p.storey); return !s || Math.abs(p.cut_z - cutOf(p.storey, s.floorZ)) > 1e-9 || Math.abs(p.oz - p.cut_z) > 1e-9; });
     ck('V4 every plan row cuts at its storey floor + 1.2 m (the page\'s storey list)', bad.length === 0, 'judged=' + plans.length + ' bad=[' + bad.map(p => p.view_id).join(',') + ']');
     const scLine = LOG.filter(l => /§SC_STOREYS count/.test(l)).pop() || '', datum = (/datum=(.*)$/.exec(scLine) || [])[1] || '?', srcN = got.storeysFull.reduce((a, x) => { a[x.src] = (a[x.src] || 0) + 1; return a; }, {});
     console.log('  the page: ' + scLine.slice(0, 200) + ' | floors by source=' + JSON.stringify(srcN));
@@ -150,7 +152,7 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
     if (!statedRows.length) inc('V4 stated', 'the DB file has no storey_elevation: no stated floor to judge against (the page says datum=' + datum + ')');
     else if (datum !== 'storey_elevation') inc('V4 stated', 'the DB file states ' + statedRows.length + ' storey rows but the page\'s datum is "' + datum + '" (the owner\'s frame test did not choose that table): not judged');
     else if (!oneValue.length) inc('V4 stated', 'no plan\'s storey has exactly one stated value in the file');
-    else { const sb = oneValue.filter(p => Math.abs(p.cut_z - ([...statedBy[p.storey]][0] + 1.2)) > 1e-6); ck('V4 a plan whose storey the file states cuts at the stated level + 1.2 m (the file\'s storey_elevation, read here)', sb.length === 0, 'judged=' + oneValue.length + ' of ' + plans.length + ' plans bad=[' + sb.map(p => p.view_id + ' cut=' + p.cut_z.toFixed(3) + ' stated=' + [...statedBy[p.storey]][0]).join(', ') + ']'); }
+    else { const sb = oneValue.filter(p => Math.abs(p.cut_z - cutOf(p.storey, [...statedBy[p.storey]][0])) > 1e-6); ck('V4 a plan whose storey the file states cuts at the stated level + 1.2 m (the file\'s storey_elevation, read here)', sb.length === 0, 'judged=' + oneValue.length + ' of ' + plans.length + ' plans bad=[' + sb.map(p => p.view_id + ' cut=' + p.cut_z.toFixed(3) + ' stated=' + [...statedBy[p.storey]][0]).join(', ') + ']'); }
     // V9: at the cut, the plan is inside its own storey
     const br9 = db0.exec('SELECT m.storey, t.center_z - t.bbox_z / 2.0 FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.storey IS NOT NULL'), bases = {}; (br9.length ? br9[0].values : []).forEach(r => { (bases[r[0]] = bases[r[0]] || []).push(r[1]); });
     const v9 = plans.map(p => { const b = bases[p.storey] || [], below = b.filter(z => z < p.cut_z).length; return { id: p.view_id, n: b.length, share: b.length ? below / b.length : 0 }; }), v9bad = v9.filter(x => !(x.n > 0 && x.share >= 0.10));
@@ -190,7 +192,7 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   let markedRows = []; try { const r = db1.exec("SELECT name, center_z FROM spatial_structure WHERE type='IfcBuildingStorey' AND predefined_type='WALL_BASE_MEAN' AND center_z IS NOT NULL"); markedRows = r.length ? r[0].values : []; } catch (e) { markedRows = []; }
   if (!asked) inc('V10', 'the panel did not ask the room routine: ' + (first.floors.replace(/^.*§M2D_FLOORS /, '') || 'no §M2D_FLOORS line'));
   else if (!compiledN || !markedRows.length) inc('V10', 'the panel asked and the routine wrote no storey row that says it is a floor (' + first.floors.replace(/^.*§M2D_FLOORS /, '') + '): the plans stay on the lowest element, V9 judges them');
-  else { const at = {}; markedRows.forEach(r => { at[r[0]] = r[1]; }); const mine = plans.filter(p => p.storey in at), bad10 = mine.filter(p => Math.abs(p.cut_z - (at[p.storey] + 1.2)) > 1e-9), srcBad = got.storeysFull.filter(x => (x.name in at) !== (x.src === 'compiled'));
+  else { const at = {}; markedRows.forEach(r => { at[r[0]] = r[1]; }); const mine = plans.filter(p => p.storey in at), bad10 = mine.filter(p => Math.abs(p.cut_z - cutOf(p.storey, at[p.storey])) > 1e-9), srcBad = got.storeysFull.filter(x => (x.name in at) !== (x.src === 'compiled'));
     ck('V10 every plan of a storey the room routine gave a floor cuts at that marked row + 1.2 m (rows read here from the page\'s exported DB)', mine.length > 0 && bad10.length === 0 && srcBad.length === 0 && compiledN === markedRows.length,
       (mine.length - bad10.length) + ' of ' + mine.length + ' plans (marked rows=' + markedRows.length + ', the page said compiled=' + compiledN + ') bad=[' + bad10.map(p => p.view_id + ' cut=' + p.cut_z.toFixed(3) + ' row=' + at[p.storey].toFixed(3)).join(', ') + '] source mismatch=[' + srcBad.map(x => x.name + ':' + x.src).join(',') + ']'); }
   // V11: the same page reloaded (the saved copy, and the load-time patch over it when the building ships one)

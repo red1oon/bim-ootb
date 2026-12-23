@@ -14,10 +14,11 @@
  *   GridContours.renderEdges(APP, edgeData, viewMode, env)         → THREE.Group
  *   GridContours.renderLevelMarkers(APP, storeys, viewMode, env)   → THREE.Group
  *   GridContours.addDoorArcs(APP, doorArcs, viewMode, cutZ)
+ *   GridContours.renderMarks(APP, els, cutZ)                          type marks of the structural elements a plan shows (SPEC M2D-ROSETTA F5)
  *   GridContours.clear(APP)
  *   GridContours.activeGroup()
  *
- * Log tags: §CONTOUR_RENDER, §EDGE_RENDER, §LEVEL_MARKER, §CONTOUR_CLEAR
+ * Log tags: §CONTOUR_RENDER, §EDGE_RENDER, §LEVEL_MARKER, §PLAN_MARKS, §CONTOUR_CLEAR
  */
 var GridContours = (function() {
   'use strict';
@@ -108,7 +109,7 @@ var GridContours = (function() {
 
     // Structural classes: filled polygons at true geometry — no artificial thickening.
     // White fill on dark bg → reverses to black on white (sunglasses toggle).
-    var FILL_CLASSES = { 'IfcWall': 1, 'IfcWallStandardCase': 1, 'IfcColumn': 1 };
+    var FILL_CLASSES = { 'IfcWall': 1, 'IfcWallStandardCase': 1, 'IfcColumn': 1, 'IfcBeam': 1, 'IfcMember': 1 };
     var fillColor   = isDark ? '#ffffff' : '#000000';
     var strokeColor = isDark ? '#ffffff' : '#000000';
     var otherStroke = isDark ? '#aaaaaa' : '#666666';
@@ -132,9 +133,9 @@ var GridContours = (function() {
         // Filled polygon for structural elements — true geometry, no ribbon
         if (doFill && threePoints.length >= 3) {
           var shape = new THREE.Shape();
-          shape.moveTo(threePoints[0].x, threePoints[0].z);
+          shape.moveTo(threePoints[0].x, -threePoints[0].z);   // -z: the turn below sends the shape's y to -z (F3: without it the fill lay mirrored north to south)
           for (var sp = 1; sp < threePoints.length; sp++) {
-            shape.lineTo(threePoints[sp].x, threePoints[sp].z);
+            shape.lineTo(threePoints[sp].x, -threePoints[sp].z);
           }
           shape.closePath();
           var shapeGeom = new THREE.ShapeGeometry(shape);
@@ -351,9 +352,9 @@ var GridContours = (function() {
 
       // Filled rectangle (subtle fill)
       var shape = new THREE.Shape();
-      shape.moveTo(threeCorners[0].x, threeCorners[0].z);
+      shape.moveTo(threeCorners[0].x, -threeCorners[0].z);
       for (var s = 1; s < threeCorners.length; s++) {
-        shape.lineTo(threeCorners[s].x, threeCorners[s].z);
+        shape.lineTo(threeCorners[s].x, -threeCorners[s].z);
       }
       shape.closePath();
       var shapeGeom = new THREE.ShapeGeometry(shape);
@@ -382,6 +383,52 @@ var GridContours = (function() {
     log('§FURNITURE_RENDER count=' + furnitureData.length);
   }
 
+  // ── Marks: which column, beam, slab or footing this is ─────────────
+
+  // One picture per distinct text, shared by every mark that says it (a roof may hold thousands of members of a few dozen types).
+  var MARK_CLASSES = ['IfcColumn', 'IfcColumnStandardCase', 'IfcBeam', 'IfcBeamStandardCase', 'IfcSlab', 'IfcSlabStandardCase', 'IfcFooting'];
+
+  /** The type part of an element's own name, when the name has the authoring tool's shape "family:type:id"; null for a name of another shape (nothing is made up). */
+  function typeOfName(name) {
+    var m = /^.+?:(.+):\d+$/.exec(String(name || ''));
+    return m ? m[1].trim() : null;
+  }
+
+  function markMaterial(text, isDark, cache) {
+    if (cache[text]) return cache[text];
+    var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    ctx.font = '26px sans-serif';
+    canvas.width = Math.max(16, Math.ceil(ctx.measureText(text).width) + 8); canvas.height = 32;
+    ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // sizing the canvas clears its state
+    ctx.lineWidth = 5; ctx.strokeStyle = isDark ? '#000000' : '#ffffff'; ctx.strokeText(text, canvas.width / 2, 17);
+    ctx.fillStyle = isDark ? '#ffd54f' : '#1a237e'; ctx.fillText(text, canvas.width / 2, 17);
+    var mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false, transparent: true });
+    return (cache[text] = { mat: mat, ratio: canvas.width / canvas.height });
+  }
+
+  /**
+   * Marks for the structural elements a plan shows: those the cut passes through, and those of its own storey below the cut.
+   * They are drawn at every place; the overlay's one density rule (clampBubbleScales) sizes them and hides those whose text would overlap one already shown.
+   * @param {{guid:string, ifcClass:string, elementName:string, x:number, y:number}[]} els the elements the plan shows (classes: GridContours.MARK_CLASSES)
+   * @param {number} cutZ
+   */
+  function renderMarks(APP, els, cutZ) {
+    var group = ensureGroup(APP), cache = Object.create(null), n = 0, unnamed = 0;
+    els.forEach(function(el) {
+      var text = typeOfName(el.elementName);
+      if (!text) { unnamed++; return; }
+      var m = markMaterial(text, !APP.lightTheme, cache), sprite = new THREE.Sprite(m.mat), p = APP.ifc2three(el.x, el.y, cutZ);
+      sprite.position.set(p.x, p.y, p.z);
+      sprite.renderOrder = 1110;
+      sprite.userData = { isContour: true, isMark: true, markText: text, markRatio: m.ratio, guid: el.guid, ifcClass: el.ifcClass };
+      group.add(sprite);
+      n++;
+    });
+    APP.markDirty();
+    log('§PLAN_MARKS marks=' + n + ' texts=' + Object.keys(cache).length + ' no_type_in_name=' + unnamed);
+    return n;
+  }
+
   // ── Cleanup ───────────────────────────────────────────────────────
 
   function clear(APP) {
@@ -404,6 +451,8 @@ var GridContours = (function() {
     renderLevelMarkers: renderLevelMarkers,
     addDoorArcs:        addDoorArcs,
     renderFurniture:    renderFurniture,
+    renderMarks:        renderMarks,
+    MARK_CLASSES:       MARK_CLASSES,
     clear:              clear,
     activeGroup:        function() { return _group; }
   };

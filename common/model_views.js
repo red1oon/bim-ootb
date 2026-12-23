@@ -4,7 +4,9 @@
 // SCOPE: bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-VIEW-ROW. Read the log (§MODEL_VIEWS) after every run; the exit code is not evidence.
 // ISSUE: a 2D view was a button with its rule in code (seven presets, the plan chosen by counting doors); a model read from a .rvt holds hundreds of views as data.
 // WHAT: a view is a ROW: a plane (origin, right, up, look) in the DB's own frame (metres, z up, the frame of element_transforms), a kind, a cut height, a name.
-//   computeRows(env, storeys)      the rows every model gets: front, rear, left, right, roof + one plan per storey of 5 elements or more (cut = floor + 1.2 m)
+//   computeRows(env, storeys, opts) the rows every model gets: front, rear, left, right, roof + one plan per storey of 5 elements or more (cut = floor + 1.2 m; a storey that lies above
+//                                  that cut, under 10 % of its elements beginning below it, is cut 1.2 m over where its elements begin: SPEC M2D-ROSETTA F4, W-2D-ROSETTA).
+//                                  opts.unitM = metres per length unit of the source file: plans take the base scale 1:100 (metric) or 1:96 (feet, inches); unknown = no scale stated.
 //   fromRvtViews(listing, opts)    the rows a .rvt's own view list gives (upstream rvt-views output, feet): { rows, raw }. Every such row is confidence 'partial'
 //                                  (YELLOW) until its frame is proven against the model; a plan's level is not read, so its cut_z stays NULL.
 //   ensureTables(db) / writeRows(db, rows, source) / writeRaw(db, raw) / readRows(db)     tables model_views and rvt_x_view (the list-shaped overlay family of
@@ -31,9 +33,16 @@
     return row;
   }
 
+  /** The scale most plans of a project are drawn at (M2D-MINE: 10 of 10 view lists): 1:100 for a metric file, 1:96 for one in feet or inches, null when the file's unit is not known. */
+  function baseScale(unitM) {
+    if (!(unitM > 0)) return null;
+    var k = Math.log(unitM) / Math.LN10; return Math.abs(k - Math.round(k)) < 1e-6 ? 1 / 100 : (Math.abs(unitM - FT) < 1e-4 || Math.abs(unitM - FT / 12) < 1e-5) ? 1 / 96 : null;
+  }
+
   /** @param {{xMin:number,xMax:number,yMin:number,yMax:number,zMin:number,zMax:number}} env the model's extent, DB frame
-   *  @param {{name:string,floorZ:number,elementCount:number}[]} storeys the storey owner's list (the Viewer's SectionCut.detectStoreys) */
-  function computeRows(env, storeys) {
+   *  @param {{name:string,floorZ:number,elementCount:number,baseZ10:?number}[]} storeys the storey owner's list (the Viewer's SectionCut.detectStoreys); baseZ10 = the height 10 % of its elements begin under
+   *  @param {{unitM:?number}} [opts] */
+  function computeRows(env, storeys, opts) {
     if (!env) return [];
     var c = [(env.xMin + env.xMax) / 2, (env.yMin + env.yMax) / 2, (env.zMin + env.zMax) / 2], Z = [0, 0, 1], rows = [];
     rows.push(mk('c:front', 'Front', 'elevation', 'computed', c, [0, 1, 0], Z));
@@ -42,10 +51,13 @@
     rows.push(mk('c:right', 'Right', 'elevation', 'computed', c, [-1, 0, 0], Z));
     rows.push(mk('c:roof', 'Top', 'plan', 'computed', c, [0, 0, -1], [0, 1, 0]));   // the whole model from above; named Top, a storey is often named Roof
     var sig = (storeys || []).filter(function (s) { return s.elementCount >= MIN_STOREY_ELEMENTS; }).slice().sort(function (a, b) { return a.floorZ - b.floorZ; });
+    var scale = baseScale(opts && opts.unitM), raised = [];
     sig.forEach(function (s) {
       var cut = s.floorZ + CUT_ABOVE;
-      rows.push(mk('c:plan:' + s.name, s.name, 'plan', 'computed', [c[0], c[1], cut], [0, 0, -1], [0, 1, 0], { cut_z: cut, storey: s.name }));
+      if (s.baseZ10 != null && s.baseZ10 >= cut) { raised.push('"' + s.name + '" ' + cut.toFixed(2) + ' -> ' + (s.baseZ10 + CUT_ABOVE).toFixed(2)); cut = s.baseZ10 + CUT_ABOVE; }
+      rows.push(mk('c:plan:' + s.name, s.name, 'plan', 'computed', [c[0], c[1], cut], [0, 0, -1], [0, 1, 0], { cut_z: cut, storey: s.name, scale: scale }));
     });
+    if (raised.length) log('cut raised, the storey lies above floor + ' + CUT_ABOVE + ' m: ' + raised.join(', '));
     log('computed rows=' + rows.length + ' elevations=4 roof=1 plans=' + sig.length + ' storeys_given=' + (storeys || []).length + (sig.length ? '' : ' (no storey of ' + MIN_STOREY_ELEMENTS + ' elements or more: no plan row)'));
     return rows;
   }
