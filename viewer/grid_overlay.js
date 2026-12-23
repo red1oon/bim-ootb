@@ -39,6 +39,8 @@ function setupGridOverlay(APP) {
   var zoomAnim = null;         // current zoom animation ID (for cancellation)
   var savedSections = [];      // rows from saved_sections table
   var currentPanelGrids = null; // last grids passed to buildPanel (ground or scissors)
+  var viewStoreys = [];         // the storey list the listed plans were computed from (loadViewRows)
+  var floorsAskedDb = null;     // the opened model the room routine was last asked for floors (askFloorsFromRooms: once per model)
 
   // View state is managed by GridViews (grid_views.js)
 
@@ -78,6 +80,7 @@ function setupGridOverlay(APP) {
     viewRows = [];
     if (typeof ModelViews === 'undefined' || !A.db) { log('§M2D_PANEL rows=0 listed=0 held=0 — ' + (A.db ? 'model_views.js not loaded' : 'no database') + ': the panel has no view to offer'); return; }
     var storeys = (typeof SectionCut !== 'undefined' && SectionCut.detectStoreys) ? SectionCut.detectStoreys(A.db) : [];
+    viewStoreys = storeys;
     var all = [];
     try {
       saveComputedRows(ModelViews.computeRows(env, storeys));
@@ -88,6 +91,28 @@ function setupGridOverlay(APP) {
     viewRows.forEach(function(r) { var k = ModelViews.styleKey(r); by[k] = (by[k] || 0) + 1; });
     log('§M2D_PANEL rows=' + all.length + ' listed=' + viewRows.length + ' held=' + (all.length - viewRows.length) +
         ' by=' + JSON.stringify(by) + (all.length > viewRows.length ? ' (held: read from a file, frame not proven, or a kind with no drawing rule yet)' : ''));
+  }
+
+  /** SPEC M2D-FLOOR-FROM-ROOMS S3 (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D) — Witness: W-MODEL-VIEWS V10 / V11.
+   *  When no storey of the model has a stated or a compiled floor, every plan cuts from the storey's lowest element, which a stray element drags down.
+   *  The Find panel's room routine (A.ensureRooms, the one shared core) writes a floor per storey it walks: ask it once per opened model, then relist the plans. */
+  function askFloorsFromRooms() {
+    var n = viewStoreys.length, known = viewStoreys.filter(function(s) { return s.floorSource !== 'lowest'; }).length;
+    if (!n) { log('§M2D_FLOORS ask=no:the model has no storey'); return; }
+    if (known) { log('§M2D_FLOORS ask=no:' + known + ' of ' + n + ' storeys already have a stated or compiled floor'); return; }
+    if (floorsAskedDb === A.db) { log('§M2D_FLOORS ask=no:already asked for this model'); return; }
+    if (!A.loadNavigate) { log('§M2D_FLOORS ask=no:the Find panel loader is absent'); return; }
+    var db = A.db, t0 = Date.now();
+    floorsAskedDb = db;
+    A.loadNavigate().then(function() { return A.ensureRooms ? A.ensureRooms({}) : { status: 'absent' }; }).then(function(res) {
+      res = res || {};
+      var head = '§M2D_FLOORS ask=yes status=' + res.status + ' source=' + (res.source || '-');
+      if (A.db !== db || !active) { log(head + ' dropped: the model or the mode changed while the rooms were compiled'); return; }
+      var st = SectionCut.detectStoreys(A.db), c = st.filter(function(s) { return s.floorSource === 'compiled'; }).length;
+      if (c) { loadViewRows(envCache); buildPanel(currentPanelGrids || gridData); }
+      log(head + ' compiled=' + c + ' of ' + st.length + ' ms=' + (Date.now() - t0) + ' relisted=' + (c ? 'Y' : 'N') +
+          (c ? '' : ' (the routine wrote no storey row that says it is a floor: the plans stay on the lowest element)'));
+    }).catch(function(e) { log('§M2D_FLOORS ask=yes error: ' + (e && e.message)); });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────
@@ -1642,6 +1667,7 @@ function setupGridOverlay(APP) {
     buildPanel(gridData);
     buildDimChains(gridData, envCache);
     showUndoRedo();
+    askFloorsFromRooms();          // no stated or compiled floor on any storey: the room routine is asked, the plans relisted when it answers
 
     A.status.textContent = 'Grid mode — ' + ((gridData.xLines || []).length + (gridData.yLines || []).length) + ' grid lines';
   };

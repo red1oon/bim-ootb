@@ -24,7 +24,10 @@
   // constant in scripts/compile_rooms.py (py/js parity discipline). 'v2' continues the existing
   // lib/room_walker.js?v=2 loader lineage rather than restarting at an arbitrary v1.
   // Stage 2 writes it to rooms_meta after each compile; nothing reads it yet (stage 3).
-  var ROOM_WALKER_V = 'v3 (§LOCAL-FRAME + §RASTER-EPS + §CONTAINMENT-ALIAS, post-§SUSPECT-LARGE)';
+  var ROOM_WALKER_V = 'v4 (§LOCAL-FRAME + §RASTER-EPS + §CONTAINMENT-ALIAS + §STOREY-FLOOR-MARK + §REAL-SHAPE, post-§SUSPECT-LARGE)';
+  // §STOREY-FLOOR-MARK (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-FLOOR-FROM-ROOMS S1): what the center_z of a storey row written HERE is.
+  // A compiled storey row from an older compile or from a shipped patch holds wall MID-height and carries no mark; a reader that needs a floor asks for the mark.
+  var STOREY_FLOOR_MARK = 'WALL_BASE_MEAN';
 
   var RES = 0.20;          // grid cell size (m)
   var MIN_AREA = 4.0;      // m^2 — drop slivers / wall cavities
@@ -120,9 +123,19 @@
 
   // Building-level medians of real door width/height — the self-scaling anchors for
   // §WALL-VERT / §ROOM-FORM. Width = max(bbox_x, bbox_y) (leaf+frame plan span).
+  // §REAL-SHAPE (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-FLOOR-FROM-ROOMS S5): the compile reads elements that have a shape of their own.
+  // At load the Viewer gives an assembly with no shape (a whole curtain wall, a stair, a roof) the box around its parts, marked transform_source =
+  // 'composed_aggregate' (scene.js A.composeGhostsFromAggregates). Read as a wall or a stair, such a box fills a floor: Hospital compiled 7 rooms in the page
+  // and 214 from the same database outside it. A database without the column (every shipped file, node) reads exactly as before.
+  function _realShape(db) {
+    var c = db.exec('PRAGMA table_info(element_transforms)');
+    var has = c.length > 0 && c[0].values.some(function (r) { return r[1] === 'transform_source'; });
+    return has ? " AND (t.transform_source IS NULL OR t.transform_source <> 'composed_aggregate')" : '';
+  }
+
   function doorStats(db) {
     var rows = _rows(db, "SELECT COALESCE(t.bbox_x,0) bx, COALESCE(t.bbox_y,0) by2, COALESCE(t.bbox_z,0) bz " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE m.ifc_class LIKE 'IfcDoor%' AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     var ws = [], hs = [];
     rows.forEach(function (r) {
@@ -138,7 +151,7 @@
   // vertical curtain children carry storey 'Unknown'; their z clusters match Level 1/2/3 exactly).
   function storeyZAnchors(db) {
     var rows = _rows(db, "SELECT m.storey st, t.center_z cz FROM elements_meta m " +
-      "JOIN element_transforms t ON t.guid=m.guid " +
+      "JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE m.ifc_class LIKE 'IfcWall%' AND m.discipline='ARC' AND t.center_x IS NOT NULL " +
       "AND m.storey IS NOT NULL AND m.storey <> 'Unknown'");
     var acc = {};
@@ -186,14 +199,14 @@
     // room-enclosing walls — and without this filter they silently pollute the raster.
     var cond = WALL_LIKE.map(function (p) { return "m.ifc_class LIKE '" + p + "'"; }).join(' OR ');
     var rows = _rows(db, "SELECT m.storey, t.center_x,t.center_y,t.center_z, t.bbox_x,t.bbox_y,t.bbox_z " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE (" + cond + ") AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     // §WALL-VERT: curtain-wall children (IfcMember/IfcPlate) that stand wall-height — the enclosure
     // the bare WALL_LIKE query misses because IfcCurtainWall parents have no transform of their own.
     if (vertMin > 0) {
       var inList = CW_CHILD_CLASSES.map(function (c) { return "'" + c + "'"; }).join(',');
       rows = rows.concat(_rows(db, "SELECT m.storey, t.center_x,t.center_y,t.center_z, t.bbox_x,t.bbox_y,t.bbox_z " +
-        "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+        "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
         "WHERE m.ifc_class IN (" + inList + ") AND m.discipline='ARC' AND t.center_x IS NOT NULL AND t.bbox_z >= " + vertMin));
     }
     anchors = anchors || {};
@@ -210,7 +223,7 @@
   function storeyStairs(db) {
     var cond = STAIR_LIKE.map(function (p) { return "m.ifc_class LIKE '" + p + "'"; }).join(' OR ');
     var rows = _rows(db, "SELECT m.storey, t.center_x,t.center_y, t.bbox_x,t.bbox_y " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE (" + cond + ") AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     var by = {};
     rows.forEach(function (r) {
@@ -226,7 +239,7 @@
   function storeyDoors(db, anchors) {
     var rows = _rows(db, "SELECT m.storey, m.element_name en, t.center_x,t.center_y, t.center_z, " +
       "COALESCE(t.bbox_x,0) bbox_x, COALESCE(t.bbox_y,0) bbox_y " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE m.ifc_class LIKE 'IfcDoor%' AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     anchors = anchors || {};
     var anchorNames = Object.keys(anchors).sort();
@@ -848,7 +861,7 @@
   function allWallsRaw(db) {
     var rows = _rows(db, "SELECT t.center_x cx,t.center_y cy,t.center_z cz,COALESCE(t.bbox_x,0) bx," +
       "COALESCE(t.bbox_y,0) by2,COALESCE(t.bbox_z,0) bz " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE m.ifc_class LIKE 'IfcWall%' AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     return rows.map(function (r) { return [r.cx, r.cy, r.cz, r.bx, r.by2, r.bz]; });
   }
@@ -859,7 +872,7 @@
     var cond = STAIR_LIKE.map(function (p) { return "m.ifc_class LIKE '" + p + "'"; }).join(' OR ');
     var rows = _rows(db, "SELECT t.center_x cx,t.center_y cy,t.center_z cz," +
       "COALESCE(t.bbox_x,0) bx,COALESCE(t.bbox_y,0) by2 " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE (" + cond + ") AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     return rows.map(function (r) { return [r.cx, r.cy, r.cz, r.bx, r.by2]; });
   }
@@ -888,7 +901,7 @@
   // §R-MERGE: whole-building real door centers (with z) for the seam door-block test.
   function allDoorsRaw(db) {
     var rows = _rows(db, "SELECT t.center_x cx,t.center_y cy,t.center_z cz " +
-      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid " +
+      "FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid" + _realShape(db) + " " +
       "WHERE m.ifc_class LIKE 'IfcDoor%' AND m.discipline='ARC' AND t.center_x IS NOT NULL");
     return rows.map(function (r) { return [r.cx, r.cy, r.cz]; });
   }
@@ -1379,7 +1392,7 @@
     var stKeys = Object.keys(stZ).sort(), stWithRooms = 0;
     stKeys.forEach(function (st) {
       if (allrooms.some(function (r) { return r.storey === st; })) stWithRooms++;
-      stStmt.run([('STC_' + st).replace(/ /g, '_'), 'IfcBuildingStorey', st, null, 'COMPILED', null, stZ[st]]);
+      stStmt.run([('STC_' + st).replace(/ /g, '_'), 'IfcBuildingStorey', st, null, 'COMPILED', STOREY_FLOOR_MARK, stZ[st]]);
     });
     stStmt.free();
     // A pass that cannot report a no-op is not a witness (PRIMAL LAW 4): say how many rows the old
@@ -1471,6 +1484,29 @@
     return { roomsWritten: allrooms.length, rectRowsWritten: rectRows, relWritten: rel };
   }
 
+  /** The rooms the table holds now, counted as the stamp counts them (one per room, whatever its number of rectangles). */
+  function presentRoomCount(db) {
+    try {
+      var cols = db.exec('PRAGMA table_info(spatial_structure)');
+      var hasRg = cols.length > 0 && cols[0].values.some(function (c) { return c[1] === 'room_guid'; });
+      var r = db.exec('SELECT COUNT(DISTINCT ' + (hasRg ? 'room_guid' : 'guid') + ") FROM spatial_structure WHERE type='IfcSpace'");
+      return r.length ? Number(r[0].values[0][0]) : 0;
+    } catch (e) { return 0; }   // no table: no room
+  }
+  /** Does the stamp (rooms_meta) describe the rooms that are in the table NOW? A load-time patch can replace spatial_structure after the stamp was written
+   *  (SPEC M2D-FLOOR-FROM-ROOMS S4: the served Hospital patch drops the table on every load, and the stamp, a separate table, went on saying "214 rooms" over 142).
+   *  @returns {{version:?string, stamped:?number, present:number, versionStale:boolean, countStale:boolean}} */
+  function stampState(db) {
+    var out = { version: null, stamped: null, present: presentRoomCount(db), versionStale: true, countStale: false };
+    try {
+      var m = db.exec('SELECT version, room_count FROM rooms_meta WHERE id=1');
+      if (m.length && m[0].values.length) { out.version = m[0].values[0][0]; out.stamped = m[0].values[0][1] == null ? null : Number(m[0].values[0][1]); }
+    } catch (e) { /* no rooms_meta: compiled before the stamp existed, stale by version */ }
+    out.versionStale = out.version !== ROOM_WALKER_V;
+    out.countStale = out.stamped != null && out.stamped !== out.present;
+    return out;
+  }
+
   // Convenience matching compile_rooms.py's CLI main(): compute, optionally persist. `opts.write`
   // mirrors `--write`; without it this is a dry run (compute + report only, DB untouched).
   function walk(db, opts) {
@@ -1493,6 +1529,7 @@
     floodRooms: floodRooms, partitionByDoors: partitionByDoors,
     mergeRooms: mergeRooms, rejectRooms: rejectRooms, allWallsRaw: allWallsRaw, allDoorsRaw: allDoorsRaw,
     compileRooms: compileRooms, writeRooms: writeRooms, walk: walk,
+    presentRoomCount: presentRoomCount, stampState: stampState, STOREY_FLOOR_MARK: STOREY_FLOOR_MARK,
     buildCameraRoomIndex: buildCameraRoomIndex,
     // §S50 (4D_GANTT_TM_REFACTOR.md, 2026-08-21): the containment join, exported so the runtime
     // location axis (location_axis.js) assigns elements to compiled rooms IN MEMORY with the
