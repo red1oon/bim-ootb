@@ -25,7 +25,7 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 cannot be meshed here; rooms also by Revit's Volume parameter (STEP 7). **Since STEP 9 the board also has:** a bar that follows the part (0.218 of its thickness, never over 50 mm), volume beside distance, open edges and inward faces counted (`hard.sh MODEL [SUFFIX]`, `sum_h.py`).
 **Never compare two of our outputs unless both were read the same way** (`dump_tfs.py`), and never run a file over 500 MB outside a capped scope.
 
-**Next action, one:** patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Beside it, not before it: the round bars of Structure (STEP 9 result 1 and 2) are a reader gap with a public repro of the inward face; upstream stays on hold.
+**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the 3,470 beams drawn as a rectangle along their axis (STEP 9 result 1): does the `.rvt` hold the section for those types and the reader not read it, or hold none. Then patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Upstream stays on hold.
 
 # (history) RESUME as it stood at the 2026-12-22 close, before the twins
 
@@ -584,7 +584,7 @@ Private: `~/.cache/rvt_bridge/runs/board_twin/` — `hard.py` (the three rules),
 **What this result does not show.** It does not say why a part is over its bar (moved, or another shape). `near` and the 84 / 860 "same volume, surface over the bar" are not judged either way. The bar's share is one
 number taken from Jebel's walls; the ladder is printed so no reading depends on it alone. Rooms keep their own rule (STEP 7). No figure here was looked at in a viewer.
 
-**Next, one:** patch 0005 on the new pin, judged by `hard.sh` + `compare.py` (`§BOARD_COMPARE_NEW`): a newly drawn shape counts only when it is within its own bar AND its volume agrees; open edges are counted, not waved through.
+**Next:** see "Next action" in the RESUME block at the top (the beams first, by the owner's objective). For any patch judged from here on: a newly drawn shape counts only when it is within its own bar AND its volume agrees (`§BOARD_COMPARE_NEW`); open edges are counted, not waved through.
 
 ## ⚠ THE REFERENCE IS NOT PROVEN TO BE THE SAME SAVE (measured 2026-12-22, `guid.log`, `run1/new.log`)
 The head of this file and every earlier step of this lane call Revit's IFC "the same save" as the .rvt. The files do not say so:
