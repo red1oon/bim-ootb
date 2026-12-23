@@ -17,6 +17,7 @@
     "onLanguage:javascript",
     "onView:codeFactsRunShip"
   ],
+  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"0f84a3f8f056","page_commit":"2ac87e6b48e8171acfcd344a7e432d7f9ae4a5a5"},
   "contributes": {
     "commands": [
       {
@@ -86,6 +87,10 @@
       {
         "command": "codeFacts.impactHere",
         "title": "Code Facts: Impact of the function under the cursor"
+      },
+      {
+        "command": "codeFacts.runMyWitnesses",
+        "title": "Code Facts: Run the witnesses of my change (fast ones only; each verdict in the Problems list)"
       },
       {
         "command": "codeFacts.newThing",
@@ -179,6 +184,114 @@
         }
       }
     },
+    "walkthroughs": [
+      {
+        "id": "codeFactsQuickStart",
+        "title": "JASAD hands-on: Code Facts in 9 steps",
+        "description": "The steps of the hands-on page that use a command of this add-on. Each is ticked when its command has run.",
+        "steps": [
+          {
+            "id": "step6",
+            "title": "6 · Check",
+            "description": "Explorer side bar (Ctrl+Shift+E), bottom: **Run & Ship** → Check\n[Check](command:codeFacts.shipCheck)",
+            "media": {
+              "markdown": "walkthrough/step_6.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.shipCheck"
+            ]
+          },
+          {
+            "id": "step7",
+            "title": "7 · Cost if deployed",
+            "description": "Keep any `viewer/*.js` open, look at the status bar, bottom right; then Run & Ship → Cost if deployed\n[Cost if deployed](command:codeFacts.costIfDeployed)",
+            "media": {
+              "markdown": "walkthrough/step_7.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.costIfDeployed"
+            ]
+          },
+          {
+            "id": "step9",
+            "title": "9 · Run local",
+            "description": "(this opens a browser tab: skip it while a bake or GPU job runs) Run & Ship → Run local; then Run and Debug (Ctrl+Shift+D) → \"ERP (iDempiere client) in Chrome\" → F5\n[Run local](command:codeFacts.shipRunLocal)",
+            "media": {
+              "markdown": "walkthrough/step_9.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.shipRunLocal"
+            ]
+          },
+          {
+            "id": "step22",
+            "title": "22 · Context for this file",
+            "description": "Open `viewer/cost_panel.js`, Ctrl+Shift+P → \"Code Facts: Context for this file\"\n[Context for this file](command:codeFacts.contextForFile)",
+            "media": {
+              "markdown": "walkthrough/step_22.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.contextForFile"
+            ]
+          },
+          {
+            "id": "step31",
+            "title": "31 · Build the Code Dictionary",
+            "description": "`node devtools/code-facts/code-facts.js dict`, then read its end (`node devtools/code-facts/code-facts.js dict | tail -8`)\n[Build the Code Dictionary](command:codeFacts.dictBuild)",
+            "media": {
+              "markdown": "walkthrough/step_31.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.dictBuild"
+            ]
+          },
+          {
+            "id": "step32",
+            "title": "32 · Ask a saved question",
+            "description": "`node devtools/code-facts/code-facts.js q @`\n[Ask a saved question](command:codeFacts.askSaved)",
+            "media": {
+              "markdown": "walkthrough/step_32.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.askSaved"
+            ]
+          },
+          {
+            "id": "step40",
+            "title": "40 · Outline of the function under the cursor",
+            "description": "`node devtools/code-facts/code-facts.js q @outline viewer/grid_drag.js onPointerUp`; then in VS Code, cursor inside `onPointerUp`, Ctrl+Shift+P → \"Outline of the function\"\n[Outline of the function under the cursor](command:codeFacts.outlineHere)",
+            "media": {
+              "markdown": "walkthrough/step_40.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.outlineHere"
+            ]
+          },
+          {
+            "id": "step41",
+            "title": "41 · Who calls the function under the cursor",
+            "description": "`node devtools/code-facts/code-facts.js q @callers cascadeElements`; `node devtools/code-facts/code-facts.js q @calls-of viewer/grid_drag.js onPointerUp`; in VS Code inside `cascadeElements`: \"Who calls the function\"\n[Who calls the function under the cursor](command:codeFacts.callersHere)",
+            "media": {
+              "markdown": "walkthrough/step_41.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.callersHere"
+            ]
+          },
+          {
+            "id": "step42",
+            "title": "42 · Show what this function touches",
+            "description": "Pack and install the add-on again (step 0b), Reload Window; in `viewer/grid_drag.js`, cursor inside `onPointerUp`, Ctrl+Shift+P → \"Show what this function touches\"\n[Show what this function touches](command:codeFacts.touchPanel)",
+            "media": {
+              "markdown": "walkthrough/step_42.md"
+            },
+            "completionEvents": [
+              "onCommand:codeFacts.touchPanel"
+            ]
+          }
+        ]
+      }
+    ],
     "views": {
       "explorer": [
         {

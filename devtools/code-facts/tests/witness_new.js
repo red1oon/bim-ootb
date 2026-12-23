@@ -68,7 +68,11 @@ const qf = path.join(tmp, 'queries.json');
   const t2 = NW.make({ root: tree, kind: 'witness', for: 'viewer/zz_mod.js', costNow: { parser: null }, write: true });
   const wit = !!wf && pv.length === 1 && pv[0].file === 'viewer/zz_mod.js' && t2.wrote[0] === 'viewer/tests/witness_zz_mod_2.js' && fs.readFileSync(wf, 'utf8') === first;
   say(`  ${wit ? 'PASS' : 'FAIL'} new witness --write: ${t.wrote[0] || t.refused} with PROVES: ${pv.map(x => x.file).join(',')}; the second is ${t2.wrote[0] || t2.refused} and the first is unchanged`);
-  rows.push({ kind: 'witness', wrote: t.wrote.length + t2.wrote.length, ok: wit });
+  // #4319: a comma in the sentence would be read as a second file: refused at the moment it is written, with the reason; the same words without it are written and read as one file
+  const claim = 'one thing; and another', cm1 = NW.make({ root: tree, kind: 'witness', for: 'viewer/zz_mod.js', what: 'one thing, and another', costNow: { parser: null }, write: true }), cm2 = NW.make({ root: tree, kind: 'witness', for: 'viewer/zz_mod.js', what: claim, costNow: { parser: null }, write: true });
+  const pc = cm2.wrote[0] ? require(path.join(ROOT, 'witness_kit', 'proves.js')).provesOf(fs.readFileSync(path.join(tree, cm2.wrote[0]), 'utf8')) : [], comma = !!cm1.refused && /comma/.test(cm1.refused) && !cm1.wrote.length && pc.length === 1 && pc[0].file === 'viewer/zz_mod.js' && pc[0].rules.join(' ') === '[' + claim + ']';
+  say(`  ${comma ? 'PASS' : 'FAIL'} new witness --what with a comma is refused: ${cm1.refused || 'NOT REFUSED'}; without it the line reads ${JSON.stringify(pc)}`);
+  rows.push({ kind: 'witness', wrote: t.wrote.length + t2.wrote.length, ok: wit && comma });
 
   // question: a line in the user's own queries file; the same name again refuses
   const q = NW.make({ root: tree, kind: 'question', name: 'zz-q', query: 'new Query("CF_Table","Name=?").setParameters("zz_t").list()', queriesFile: qf, write: true });

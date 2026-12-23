@@ -133,11 +133,12 @@ function changed(Q, o) {
     const r = impact(Q, { file: f.file, fn: f.Name, line: f.Line, all: o.all, verdict });
     if (!r.ok) continue;
     for (const p of r.rows.filter(x => x.Kind === 'proved by')) { const had = by.get(p.Name), because = f.file + ' ' + f.Name + ' → ' + p.File + ' (' + p.Why.split(' · ')[0] + ')';
-      if (!had) by.set(p.Name, { Witness: p.Name, Strength: p.Certainty, Because: because, LastVerdict: p.LastVerdict, InFastTier: null, n: 1 });
-      else { if (p.Certainty === 'PROVES' && had.Strength !== 'PROVES') { had.Strength = 'PROVES'; had.Because = because; } had.n++; } }
+      const to = { Target: p.File, TargetLine: p.File === f.file ? f.Line : 1 };   // R7: where the editor shows the verdict
+      if (!had) by.set(p.Name, Object.assign({ Witness: p.Name, Strength: p.Certainty, Because: because, LastVerdict: p.LastVerdict, InFastTier: null, n: 1 }, to));
+      else { if (p.Certainty === 'PROVES' && had.Strength !== 'PROVES') Object.assign(had, { Strength: 'PROVES', Because: because }, to); had.n++; } }
   }
   const fast = new Map(); try { new Q('CF_Witness').setSelectColumns('Name', 'InFastTier').list().forEach(w => fast.set(w.Name, w.InFastTier)); } catch (e) { /* older dictionary */ }
-  const rows = [...by.values()].map(w => ({ Witness: w.Witness, Strength: w.Strength, Because: w.Because + (w.n > 1 ? ' (+' + (w.n - 1) + ' more)' : ''), LastVerdict: w.LastVerdict, InFastTier: fast.get(w.Witness) || 'N' }))
+  const rows = [...by.values()].map(w => ({ Witness: w.Witness, Strength: w.Strength, Because: w.Because + (w.n > 1 ? ' (+' + (w.n - 1) + ' more)' : ''), LastVerdict: w.LastVerdict, InFastTier: fast.get(w.Witness) || 'N', Target: w.Target, TargetLine: w.TargetLine }))
     .sort((a, b) => (a.Strength === b.Strength ? (a.Witness < b.Witness ? -1 : 1) : a.Strength === 'PROVES' ? -1 : 1));
   const stats = { functions: fns.length, witnesses: rows.length, proves: rows.filter(r => r.Strength === 'PROVES').length, names: rows.filter(r => r.Strength === 'NAMES').length, never_run: rows.filter(r => r.LastVerdict === 'no run recorded').length };
   return { ok: true, functions: fns, rows, stats, base };

@@ -437,13 +437,23 @@ function activate(context) {
     const e = lensIndex.explain(sourceRoot, rel, document.getText(), scanLogs(sourceRoot), proofCache).find(x => x.line === line && x.tag === tag);
     return e ? lensIndex.hoverLine(e) : null;
   }
+  // JASAD R7: above the file's first named function, how many witnesses PROVE this file and the day of the last recorded PASS (devtools/code-facts/run_witnesses.js
+  //   proofOf). One lens a file, as the proof is by file; none when nothing proves it, or while no dictionary is loaded.
+  function proofLens(document) {
+    const st = dictState; if (!st || !st.ok || !document.uri || !document.uri.fsPath.startsWith(st.root + path.sep)) return [];
+    try {
+      const rel = path.relative(st.root, document.uri.fsPath).split(path.sep).join('/'), RW = require(path.join(st.root, 'devtools', 'code-facts', 'run_witnesses.js')), p = RW.proofOf(st.Query, rel); if (!p.proves) return [];
+      const fn = new st.Query('CF_Function', 'CF_Module.Name=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters(rel).setSelectColumns('Name', 'Line').setOrderBy('CF_Function.Line').first(), at = fn ? fn.Line - 1 : 0;
+      return [new vscode.CodeLens(new vscode.Range(at, 0, at, 0), { title: RW.lensTitle(p), tooltip: 'From the PROVES: lines of the witnesses and their last recorded runs on this machine' + (p.names ? '; ' + p.names + ' more only name the file' : '') + '. Click: the impact of the first function.', command: 'codeFacts.impactHere', arguments: [rel, at + 1] })];
+    } catch (e) { return []; }
+  }
   const lensChanged = new vscode.EventEmitter();
   context.subscriptions.push(lensChanged);
   context.subscriptions.push(vscode.languages.registerCodeLensProvider(JS, {
     onDidChangeCodeLenses: lensChanged.event,
     provideCodeLenses(document) {
-      return lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
-        { title: lensIndex.title(l), tooltip: 'From ' + l.logName + ' line ' + l.logLine + ', made at commit ' + l.commit + '. This file is unchanged since.', command: 'codeFacts.openLogLine', arguments: [l.log, l.logLine] }));
+      return proofLens(document).concat(lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
+        { title: lensIndex.title(l), tooltip: 'From ' + l.logName + ' line ' + l.logLine + ', made at commit ' + l.commit + '. This file is unchanged since.', command: 'codeFacts.openLogLine', arguments: [l.log, l.logLine] })));
     }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.openLogLine', async (file, line) => {
@@ -861,6 +871,23 @@ function activate(context) {
     return { ok: true, fn, rows: r.rows, quiet: r.quiet };
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.impactHere', impactHere));
+  // JASAD R7 (bim-ootb #4319): Code Facts: Run the witnesses of my change = the terminal's `code-facts impact --changed --run` in a child process; each verdict lands in the
+  //   Problems list on the file its witness proves (collection code-facts-witness: FAIL an Error, PASS a note, anything else a Warning). It gates nothing.
+  const witDiag = vscode.languages.createDiagnosticCollection('code-facts-witness');
+  context.subscriptions.push(witDiag);
+  async function runMyWitnesses() {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    out.appendLine('§CODEFACTS_WITNESS_RUN started (fast-tier witnesses only, one at a time)');
+    const r = await runVerb(sourceRoot, ['impact', '--changed', '--run', '--base', baseRef()]);
+    if (!r.j || !r.j.run) { const why = r.err || 'no answer'; out.appendLine('§CODEFACTS_WITNESS_RUN gave no rows: ' + why); vscode.window.showWarningMessage('Code Facts: ' + why); return null; }
+    witDiag.clear(); const x = r.j.run, by = new Map();
+    for (const w of x.ran) { (by.get(w.Target) || by.set(w.Target, []).get(w.Target)).push(lineOf(w.TargetLine, w.Verdict + ': ' + w.Witness + ' · ' + w.Said, w.Verdict === 'PASS' ? 'Information' : w.Verdict === 'FAIL' || w.Verdict === 'TIMEOUT' ? 'Error' : 'Warning', 'code-facts.witness.' + w.Verdict)); out.appendLine('  ' + w.Verdict + ' ' + w.Witness + ' ' + w.Seconds + ' s · ' + w.Said); }
+    for (const [f, ds] of by) witDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), ds);
+    x.listed.forEach(w => out.appendLine('  not run: ' + w.Witness + ' · ' + w.NotRun)); out.appendLine(x.line); lensChanged.fire();
+    vscode.window.showInformationMessage('Code Facts: ' + (x.stats.ran ? x.stats.ran + ' witness(es) run: ' + x.stats.pass + ' PASS, ' + x.stats.fail + ' FAIL, ' + (x.stats.inconclusive + x.stats.no_verdict) + ' without a clear verdict' : 'no witness of this change is in the fast tier') + '; ' + (x.stats.listed + x.stats.more) + ' not run (the reasons are in the Code Facts output)');
+    return r.j;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.runMyWitnesses', runMyWitnesses));
   // JASAD E1: Code Facts: New … (the terminal's `code-facts new`, the SAME lib devtools/code-facts/new.js). newThing(kind?, cols?, write?) -> the lib's result.
   //   With no kind it asks: a pick list of the kinds, one box per column (the open file pre-filled), then "Write it" or "Dry run".
   async function newThing(kind, cols, write) {

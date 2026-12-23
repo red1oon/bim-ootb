@@ -5,8 +5,8 @@
 //   header left  HeaderPanel.java:78-138 - logo, ONE search box (GlobalSearch), the Menu button that opens the menu tree (MenuTreePanel)
 //   left panel   DashboardController.renderColumns with IsShowInDashboard=N - the user's side gadgets (Favorites: DPFavourites; Recent Items: DPRecentItems)
 //   preference   Preference -> Manage Gadgets (WPreference, WGadgets -> PA_DashboardPreference); the panels' own state in AD_Preference (UserPreference MenuCollapsed / HelpCollapsed)
-//   NOT legacy's default, the owner's words of 2026-12-23: "When window is opened, the left panel menu tree should be minimized [...] Only draw back when needed. During login need not have the HelpCtx right
-//   panel as that constricts. Return it when during Window action." -> opened() folds the left panel, place() shows the right one only while something is open. Neither writes the user's preference; a hand click does.
+//   side panels  DefaultDesktop.doCreatePart:225-340 - the state after sign-in is the user's two rows (no row = shown); after that ONLY the user's click on a panel's own control moves it, and stores it. Opening or closing windows
+//                does nothing to them. Owner, 2026-12-24: "Side panels is not auto but as u mentioned, clicked to draw them off or back. U know i am talking about parity."
 // The page hands in what it owns (init(host)): rows(sql) = its one reader (bundle + signed ops), write(ops, cb) = one signed group, op(verb, table, o), menu() = the role's menu, open(node), openNew(node), newable(windowId),
 //   recentItems, recentRemove, zoom, msg(value, english), config(name). No window, tab or menu entry is named here.
 (function (global) {
@@ -24,29 +24,32 @@
   function on() { return app().actor != null && app().clientId != null; }
 
   // ---- AD_Preference (the user's own rows, org 0) ----
-  function prefRow(attr, win) { return q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + Number(app().clientId) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
+  function tenant(win) { var u = win ? null : q('SELECT ad_client_id AS c FROM ad_user WHERE ad_user_id=' + Number(app().actor))[0]; return Number(u ? u.c : app().clientId); }
+  function prefRow(attr, win) {   // a panel's row belongs to the user's own tenant (UserPreference.java:106), the recent menu items to the session's (Query.setClient_ID)
+    return q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + tenant(win) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
   function pref(attr) { var r = on() ? prefRow(attr) : null; return r ? String(r.v) : null; }
   function setPref(attr, value, win) {
     if (!on()) return; var r = prefRow(attr, win); if (r && String(r.v) === String(value)) return;
     H.write([r ? H.op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: value } } })
-      : H.op('create', 'ad_preference', { fields: { ad_user_id: Number(app().actor), ad_window_id: win || null, attribute: attr, value: value, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + value + ' saved=' + ok); });
+      : H.op('create', 'ad_preference', { fields: { ad_client_id: tenant(win), ad_org_id: 0, ad_user_id: Number(app().actor), ad_window_id: win || null, attribute: attr, value: value, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + value + ' saved=' + ok); });
   }
 
   // ---- the two side panels ----
-  var acting = null;
-  function west(open) { D.body.classList.toggle('idmp-menu-collapsed', !open); }
-  function help(open) { var a = $('idmp-help'); if (a) a.style.display = open ? '' : 'none'; }
+  var moved = false;   // the user has clicked since the sign-in: a late read of the signed rows no longer decides
   function signin() { var l = $('idmp-login'); return !on() || !l || l.style.display !== 'none'; }
-  function place() {   // what stands in the middle decides: sign-in page, Home, or something open
-    var si = signin(); D.body.classList.toggle('idmp-signin', si); if (si) { acting = null; help(false); return; }
-    var now = !D.querySelector('#idmp-content > #idmp-placeholder'); if (now === acting) return; acting = now;
-    if (!now) west(pref('MenuCollapsed') !== 'Y');
-    help(now && pref('HelpCollapsed') !== 'Y');
-    log('place acting=' + now + ' west=' + !D.body.classList.contains('idmp-menu-collapsed') + ' help=' + ($('idmp-help').style.display !== 'none'));
+  function desk() { D.body.classList.toggle('idmp-signin', signin()); }
+  function show(menu, help) {
+    var b = D.body.classList, m = $('idmp-tab-left'), h = $('idmp-help'); b.toggle('idmp-menu-collapsed', !menu); b.remove('idmp-menu-peek'); h.style.display = help ? '' : 'none'; b.toggle('idmp-help-off', !help);
+    m.title = menu ? 'Hide menu' : 'Show menu'; m.setAttribute('aria-label', m.title); m.setAttribute('aria-expanded', String(menu)); m.firstElementChild.textContent = menu ? '\u25c2' : '\u00bb';
   }
-  function opened() { west(false); D.body.classList.remove('menu-open'); closeAll(); }
-  function toggleWest() { var open = D.body.classList.contains('idmp-menu-collapsed'); west(open); setPref('MenuCollapsed', open ? 'N' : 'Y'); }
-  function toggleHelp() { var open = $('idmp-help').style.display === 'none'; help(open); if (acting) setPref('HelpCollapsed', open ? 'N' : 'Y'); }
+  function menuOpen() { return !D.body.classList.contains('idmp-menu-collapsed'); }
+  function helpOpen() { return $('idmp-help').style.display !== 'none'; }
+  function panels() { desk(); show(pref('MenuCollapsed') !== 'Y', pref('HelpCollapsed') !== 'Y'); log('panels menu=' + menuOpen() + ' help=' + helpOpen()); }
+  function clickMenu(e) {   // the splitter folds; on the folded strip the arrow opens for good, the strip itself only floats the panel over the window until the next click elsewhere (ZK LayoutRegion slide)
+    if (!menuOpen() && !(e && e.target.closest('.arrow')) && e && e.detail) { D.body.classList.toggle('idmp-menu-peek'); return; }
+    moved = true; var open = !menuOpen(); show(open, helpOpen()); setPref('MenuCollapsed', open ? 'N' : 'Y'); log('click menu open=' + open);
+  }
+  function clickHelp() { moved = true; var open = !helpOpen(); show(menuOpen(), open); setPref('HelpCollapsed', open ? 'N' : 'Y'); log('click help open=' + open); }
 
   // ---- the menu's leaves ----
   function leaves() { var out = []; (function walk(ns) { (ns || []).forEach(function (n) { if (n.isSummary || (n.children && n.children.length)) walk(n.children); else out.push(n); }); })((H.menu() || {}).tree); return out; }
@@ -119,7 +122,7 @@
   function recentGadget(body, bar) {
     var load = function () { H.recentItems(function (items) { body.textContent = ''; items.forEach(function (it) {
       var a = el('a', 'ri-item', it.label); a.href = '#'; a.draggable = true; a.setAttribute('data-ri-id', it.id); a.setAttribute('data-ri-window', it.windowId);
-      a.addEventListener('click', function (e) { e.preventDefault(); opened(); H.zoom(it.windowId, it.column, it.value); }); a.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', String(it.id)); }); body.appendChild(a); });
+      a.addEventListener('click', function (e) { e.preventDefault(); closeAll(); H.zoom(it.windowId, it.column, it.value); }); a.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', String(it.id)); }); body.appendChild(a); });
       log('recentitems shown=' + items.length); }); };
     bar.appendChild(btn('ri-refresh', '\u21bb', H.msg('Refresh', 'ReQuery'), load));
     var bin = el('span', 'ri-trash', '\ud83d\uddd1'); bin.title = H.msg('DeleteRecentItem', 'Drag and Drop here to delete recent item'); bar.appendChild(bin);
@@ -197,7 +200,7 @@
     var old = $('idmp-pref'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'), r = anchor.getBoundingClientRect(); p.id = 'idmp-pref'; p.style.right = Math.max(4, global.innerWidth - r.right) + 'px'; p.style.top = r.bottom + 'px';
     var link = function (t, fn) { p.appendChild(btn('df-link', t, t, function () { p.remove(); fn(); })); };
     var up = q("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)='ad_userpreference'")[0], me = leafOf(53246);   // Env.getZoomWindowID, SystemIDs.MY_PROFILE_MENU_ID
-    if (up && H.windowAccess(up.w)) link(H.msg('MorePreferences', 'More Preferences'), function () { opened(); H.openWindow(Number(up.w)); });
+    if (up && H.windowAccess(up.w)) link(H.msg('MorePreferences', 'More Preferences'), function () { H.openWindow(Number(up.w)); });
     if (me) link(me.name, function () { run(me); }); link(H.msg('ManageGadgets', 'Manage Gadgets'), gadgetDialog); D.body.appendChild(p);
   }
 
@@ -244,7 +247,7 @@
       if (cut) { var mo = el('div', 'gs-row gs-more', '...'); mo.addEventListener('click', function () { more = true; drawSearch(); }); list.appendChild(mo); }
       if (!ls.length) list.appendChild(el('div', 'gs-none', H.msg('FindZeroRecords', 'No Records found')));
     } else if (!text || (text.charAt(0) === '/' && text.indexOf(' ') < 0)) q("SELECT transactioncode AS c, name FROM ad_searchdefinition WHERE isactive='Y' AND transactioncode IS NOT NULL ORDER BY transactioncode").forEach(function (d) { list.appendChild(el('div', 'gs-guide', '/' + d.c + ' ' + d.name)); });
-    else { var last = null; documents(text).forEach(function (r) { if (r.name !== last) list.appendChild(el('div', 'gs-win', last = r.name)); var row = el('div', 'gs-row gs-doc', r.label), go = function () { closeAll(); opened(); H.zoom(r.win, r.col, r.id); }; row.addEventListener('click', go); list.appendChild(row); items.push({ row: row, label: r.label, go: go }); }); }
+    else { var last = null; documents(text).forEach(function (r) { if (r.name !== last) list.appendChild(el('div', 'gs-win', last = r.name)); var row = el('div', 'gs-row gs-doc', r.label), go = function () { closeAll(); H.zoom(r.win, r.col, r.id); }; row.addEventListener('click', go); list.appendChild(row); items.push({ row: row, label: r.label, go: go }); }); }
     pop.hidden = false;
   }
   function step(d) { var n = cur + d; if (n < 0 || n >= items.length) return; if (items[cur]) items[cur].row.classList.remove('sel'); cur = n; items[cur].row.classList.add('sel'); items[cur].row.scrollIntoView({ block: 'nearest' }); search().value = items[cur].label; }
@@ -253,7 +256,7 @@
     var x = items.filter(function (i) { return i.label.toLowerCase() === t; })[0] || (t.length >= 3 ? items.filter(function (i) { return i.label.toLowerCase().indexOf(t) === 0; })[0] : null); if (x) { search().value = x.label; x.go(); }
   }
   function openTree() { var p = $('idmp-menupop'), was = p.hidden; closeAll(); p.hidden = !was; }
-  function closeAll() { var g = $('idmp-gpop'), m = $('idmp-menupop'), p = $('idmp-pref'); if (g) g.hidden = true; if (m) m.hidden = true; if (p) p.remove(); }
+  function closeAll() { var g = $('idmp-gpop'), m = $('idmp-menupop'), p = $('idmp-pref'); D.body.classList.remove('idmp-menu-peek', 'menu-open'); if (g) g.hidden = true; if (m) m.hidden = true; if (p) p.remove(); }
 
   function init(host) {
     H = host; var s = search(); s.placeholder = s.title = 'Alt+G';
@@ -263,15 +266,15 @@
     $('idmp-pref-btn').addEventListener('click', function (e) { e.stopPropagation(); preference(e.currentTarget); });
     $('idmp-tree-expand').addEventListener('click', function (e) { var b = e.currentTarget, open = !b.classList.contains('on'); b.classList.toggle('on', open); D.querySelectorAll('#idmp-tree .idmp-children').forEach(function (k) { k.parentNode.classList.toggle('open', open); }); D.querySelectorAll('#idmp-tree .idmp-node > .idmp-row:not(.leaf) .tw').forEach(function (t) { t.textContent = open ? '\u25be' : '\u25b8'; }); });
     $('idmp-tree-filter').addEventListener('click', filterTree);
-    D.addEventListener('mousedown', function (e) { if (!e.target.closest('#idmp-gsearch, #idmp-menupop, #idmp-menubtn, #idmp-pref, #idmp-pref-btn')) closeAll(); });
+    D.addEventListener('mousedown', function (e) { if (!e.target.closest('#idmp-gsearch, #idmp-menupop, #idmp-menubtn, #idmp-pref, #idmp-pref-btn, #idmp-menu, #idmp-tab-left, #idmp-burger')) closeAll(); });
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); else if (e.altKey && on() && !signin()) { if (e.code === 'KeyG') { e.preventDefault(); s.focus(); } else if (e.code === 'KeyM') { e.preventDefault(); openTree(); } } });
-    var watch = function () { setTimeout(place, 0); };
-    new MutationObserver(watch).observe($('idmp-content'), { childList: true }); new MutationObserver(watch).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); place();
+    $('idmp-tab-left').addEventListener('click', clickMenu); $('idmp-tab-right').addEventListener('click', clickHelp); $('idmp-help-btn').addEventListener('click', clickHelp);
+    new MutationObserver(desk).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); desk();   // the sign-in page stands before the desktop: no panel on it, as legacy
   }
   function login() {   // a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
-    acting = null; favSel = null; var w = pref('SideController.Width'), hw = pref('HelpController.Width'); $('idmp-menu').style.flexBasis = /^\d+px$/.test(w || '') ? w : ''; $('idmp-help').style.flexBasis = /^\d+px$/.test(hw || '') ? hw : ''; search().value = '';
+    moved = false; favSel = null; var w = pref('SideController.Width'), hw = pref('HelpController.Width'); $('idmp-menu').style.flexBasis = /^\d+px$/.test(w || '') ? w : ''; $('idmp-help').style.flexBasis = /^\d+px$/.test(hw || '') ? hw : ''; search().value = '';
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
-    H.ready(function () { drawWest(); acting = null; place(); }); place();
+    H.ready(function () { drawWest(); if (!moved) panels(); }); panels();
   }
-  global.DesktopFrame = { init: init, login: login, opened: opened, place: place, toggleWest: toggleWest, toggleHelp: toggleHelp, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
+  global.DesktopFrame = { init: init, login: login, clickHelp: clickHelp, helpOpen: helpOpen, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
 })(typeof window !== 'undefined' ? window : globalThis);

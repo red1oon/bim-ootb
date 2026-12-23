@@ -86,8 +86,10 @@ function make(o) {
     let fields = null; try { fields = lib('devtools', 'vscode', 'code-facts', 'lib', 'app_surface_index.js').loadSurface(root); } catch (e) { /* no index */ }
     const ctx = FC.build(root, rel, { fields, tagIndex, costNow: o.costNow }), st = WS.make(root, rel, ctx.facts);
     if (st.refused) return refuse(st.refused);
-    const L = st.text.split('\n'), at = L.findIndex(l => /^\/\/ # ⚠ DO NOT REMOVE/.test(l)); L.splice(at < 0 ? 1 : at + 1, 0, '// PROVES: ' + rel);   // A1: the proof map and CF_WitnessProof read this line
-    r.edits.push({ file: st.path, abs: path.join(root, st.path), text: L.join('\n'), create: true, show: L.slice(0, 12).join('\n') + '\n  … (' + L.length + ' lines)' }); r.declared = '// PROVES: ' + rel;
+    const comma = lib('witness_kit', 'proves.js').commaIn(rel + ' ' + (o.what || '')); if (comma) return refuse(comma);
+    const claim = o.what ? ' [' + String(o.what).trim() + ']' : '';   // --what: what it proves about the file, in words
+    const L = st.text.split('\n'), at = L.findIndex(l => /^\/\/ # ⚠ DO NOT REMOVE/.test(l)); L.splice(at < 0 ? 1 : at + 1, 0, '// PROVES: ' + rel + claim);   // A1: the proof map and CF_WitnessProof read this line
+    r.edits.push({ file: st.path, abs: path.join(root, st.path), text: L.join('\n'), create: true, show: L.slice(0, 12).join('\n') + '\n  … (' + L.length + ' lines)' }); r.declared = '// PROVES: ' + rel + claim;
     r.witness = 'node ' + st.path + '   (it FAILs on purpose until its population, claim and red control are filled)';
     return done();
   }

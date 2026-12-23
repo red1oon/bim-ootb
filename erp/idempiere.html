@@ -77,7 +77,7 @@
   .df-mask { position:fixed; inset:0; background:rgba(0,0,0,.3); z-index:140; display:flex; align-items:center; justify-content:center; } .df-box { background:#fff; min-width:325px; max-width:94vw; border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.3); } .df-head { display:flex; justify-content:space-between; font-weight:600; padding:8px 12px; border-bottom:1px solid var(--idmp-border); } .df-head button, .df-mid button { border:none; background:none; font-size:18px; cursor:pointer; }
   .df-body { padding:12px; font-size:13px; } .df-body input:not([type=checkbox]) { width:100%; height:28px; } .df-chk { display:block; margin:6px 0; } .df-foot { display:flex; justify-content:flex-end; gap:6px; padding:8px 12px; border-top:1px solid var(--idmp-border); } .df-foot button { padding:4px 20px; cursor:pointer; } .df-lists { display:flex; gap:8px; align-items:center; } .df-lists select { width:240px; } .df-h { font-weight:600; padding-bottom:4px; }
   .df-pop { position:fixed; z-index:141; background:#fff; color:var(--idmp-text); border:1px solid var(--idmp-border); border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.18); display:flex; flex-direction:column; min-width:160px; padding:4px; } .df-pop button { text-align:left; border:none; background:none; padding:7px 10px; cursor:pointer; font:inherit; } .df-pop button:hover { background:var(--idmp-hover); }
-  body.idmp-signin #idmp-menu, body.idmp-signin #idmp-help, body.idmp-signin .idmp-drawer-tab { display:none !important; }
+  body.idmp-signin #idmp-menu, body.idmp-signin #idmp-help, body.idmp-signin .idmp-split, body.idmp-signin #idmp-help-btn { display:none !important; }
   #idmp-header .spacer { flex:1; }
   #idmp-header .ctx { font-size:12px; opacity:.92; white-space:nowrap; }
   #idmp-header .hbtns { display:flex; gap:2px; }
@@ -98,7 +98,7 @@
   .help-q   { z-index:129 !important; }
   #idmp-header #idmp-burger { display:none; }   /* phones only: legacy's westBtn, the left panel as a drawer */
   /* ── Body split ── */
-  #idmp-body { flex:1; display:flex; min-height:0; }
+  #idmp-body { flex:1; display:flex; min-height:0; position:relative; }
   /* ── Right (east) help panel: legacy DefaultDesktop East + HelpController's Tool Tip widget (VOCAB_MESSAGE_CATALOG §7 P1b) ── */
   #idmp-help { flex:0 0 200px; background:var(--idmp-panel); border-left:1px solid var(--idmp-border); display:flex; flex-direction:column; min-height:0; overflow:auto; }
   #idmp-help .idmp-help-title { font-weight:600; padding:6px 10px; border-bottom:1px solid var(--idmp-border); cursor:pointer; user-select:none; }
@@ -129,13 +129,13 @@
   #idmp-howto .hs-sub, #idmp-howto .hs-lang { color:#888; } #idmp-howto code { font-size:11px; }
   [dir=rtl] #idmp-help { border-left:none; border-right:1px solid var(--idmp-border); }
   @media (max-width:900px){ #idmp-help { display:none; } }
-  /* §7.2 (VOCAB_MESSAGE_CATALOG.md, owner 2026-12-03): a small edge tab on each side panel: one click scrolls the panel off / on. The tabs live in #idmp-main so they stay put when a panel is gone. */
-  .idmp-drawer-tab { position:absolute; top:50%; transform:translateY(-50%); z-index:1001; width:14px; height:48px; padding:0; display:flex; align-items:center; justify-content:center;
-    font-size:9px; line-height:1; color:var(--idmp-muted, #667); background:var(--idmp-panel); border:1px solid var(--idmp-border); cursor:pointer; opacity:.55; transition:opacity .15s; }
-  .idmp-drawer-tab:hover, .idmp-drawer-tab:focus-visible { opacity:1; }
-  #idmp-tab-left { left:0; border-left:none; border-radius:0 6px 6px 0; }
-  #idmp-tab-right { right:0; border-right:none; border-radius:6px 0 0 6px; }
-  @media (max-width:900px){ #idmp-tab-right { display:none; } }
+  /* the panels' own controls, as legacy's: an 8px splitter with its button, the folded menu's 24px strip, the Context Help button in the window-tab bar (measured on the running legacy, tests/fixtures/legacy_shell.json panels) */
+  .idmp-split { flex:0 0 8px; padding:0; border:none; background:var(--idmp-bg); color:var(--idmp-muted, #667); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1; overflow:hidden; }
+  .idmp-split:hover, .idmp-split:focus-visible { background:var(--idmp-hover); }
+  body.idmp-menu-collapsed #idmp-tab-left { flex-basis:24px; align-items:flex-start; background:var(--idmp-panel); border-right:1px solid var(--idmp-border); } body.idmp-menu-collapsed #idmp-tab-left .arrow { width:24px; height:24px; line-height:24px; margin-top:4px; font-size:15px; }
+  body.idmp-help-off #idmp-tab-right { display:none; } #idmp-help-btn { display:none; position:absolute; top:4px; right:6px; z-index:5; width:24px; height:24px; border:none; border-radius:4px; background:transparent; color:var(--idmp-blue); cursor:pointer; font-weight:700; } body.idmp-help-off #idmp-help-btn { display:block; }
+  body.idmp-menu-collapsed.idmp-menu-peek #idmp-menu { position:absolute; left:24px; top:0; bottom:0; width:200px; flex-basis:200px; transform:none; z-index:1002; overflow:visible; box-shadow:4px 0 16px rgba(0,0,0,.2); }
+  @media (max-width:900px){ #idmp-tab-right, body.idmp-help-off #idmp-help-btn { display:none; } }
   @media (max-width:760px){ #idmp-tab-left { display:none; } }
   /* ── Left menu panel ── */
   #idmp-menu {
@@ -147,7 +147,6 @@
   /* Desktop collapse: the burger (☰, always visible) slides the permanent 262px left column off to the LEFT so it
      never blocks the bottom history scrubber; tap the burger again to bring it back. Scoped >760 so it never fights
      the mobile drawer (which uses menu-open). flex-basis→0 lets #idmp-main reclaim the width as the menu slides out. */
-  #idmp-menu { transition:flex-basis .2s ease, transform .2s ease; }
   @media (min-width:761px){
     body.idmp-menu-collapsed #idmp-menu { flex-basis:0; transform:translateX(-100%); overflow:hidden; border-right:none; }
   }
@@ -577,8 +576,9 @@
   </aside>
   <div id="idmp-menupop" hidden><div id="idmp-tree"></div><div id="idmp-tree-bar"><button id="idmp-tree-expand" type="button">Expand Tree</button> <button id="idmp-tree-filter" type="button" title="Filter" aria-label="Filter" style="border:none;background:none;cursor:pointer">&#9881;</button></div></div>
   <div id="idmp-menu-backdrop"></div>
+  <button id="idmp-tab-left" class="idmp-split" type="button" title="Hide menu" aria-label="Hide menu"><span class="arrow">&#9666;</span></button>
   <main id="idmp-main">
-    <button id="idmp-tab-left" class="idmp-drawer-tab" type="button" title="Hide menu" aria-label="Hide menu">&#9664;</button><button id="idmp-tab-right" class="idmp-drawer-tab" type="button" title="Hide help" aria-label="Hide help">&#9654;</button>
+    <button id="idmp-help-btn" type="button" title="Context Help" aria-label="Context Help">?</button>
     <div id="idmp-wintabs"></div>
     <div id="idmp-toolbar" style="display:none"></div>
     <div id="idmp-tabstrip" style="display:none"></div>
@@ -587,6 +587,7 @@
     </div>
     <div id="idmp-status"><span id="idmp-status-main">Ready</span><span class="spacer" style="flex:1"></span><span id="idmp-status-info" data-statusline=""></span><span class="seal" id="idmp-status-src"></span></div>
   </main>
+  <button id="idmp-tab-right" class="idmp-split" type="button" title="Hide help" aria-label="Hide help"><span class="arrow">&#9656;</span></button>
   <aside id="idmp-help" style="display:none"><div class="idmp-help-title" id="idmp-help-title">Tool Tip</div><div id="idmp-help-tooltip"></div><div class="idmp-help-title" id="idmp-howto-title">How To</div><div id="idmp-howto"><input id="idmp-howto-q" type="search" autocomplete="off"><div id="idmp-howto-card"></div><div id="idmp-howto-lens" style="display:none"></div><div id="idmp-howto-peek" style="display:none"></div><div id="idmp-howto-ctx"></div></div></aside><!-- §7 P1b: legacy East panel, Tool Tip widget (HelpController.java:136-150) -->
 </div>
 
@@ -608,7 +609,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=9b46adb1"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=f63ef96a"></script><script src="ad_shell_rows.js?v=3bd5e013"></script><script src="ad_shell_overlay.js?v=ea811406"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=3bd5e013"></script><script src="ad_shell_overlay.js?v=ea811406"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -622,7 +623,7 @@
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=3d2cc9dd"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=eb3a3b29"></script>
 <script src="ad_toolbar.js?v=d05a638a"></script>
 <script src="ad_data.js?v=3ad56184"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
@@ -1847,7 +1848,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   window.__idmpMenuOpen = function (node) { return _menuOpen(node); };   // §G4: the Reports panel's leaves open through THIS dispatch (one menu, one Trial Balance)
   function _menuOpen(node) {
-    if (window.DesktopFrame) { DesktopFrame.opened(); DesktopFrame.noteUsed(node.id); }   // AbstractDesktop.onMenuSelected :123, preOpenNewTab
+    if (window.DesktopFrame) { DesktopFrame.closeAll(); DesktopFrame.noteUsed(node.id); }   // AbstractDesktop.onMenuSelected :123
     if (node.action === 'W' && node.windowId) { _dirtyGuard(function () { openWindow(Number(node.windowId), node.name); }); return 'window'; }
     if ((node.action === 'P' || node.action === 'R') && node.processId) { openProcess(Number(node.processId), node.name); return 'process'; }   // §AD-PROC-LIVE (B-5/C-5)
     if (node.action === 'X' && node.formId) { openAdForm(Number(node.formId), node.name); return 'form'; }   // §AD-FORM-LIVE (E-3)
@@ -1909,7 +1910,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (window.ErpI18n) ErpI18n.applyWindow(win);   // AD_Window/AD_Tab/AD_Field _Trl (§L1); English kept on ._en
       _openWins[windowId] = { win: win, name: name || win.name, zoom: null, find: null };
       Object.keys(_findByTab).forEach(function (k) { if (k.indexOf(windowId + ':') === 0) delete _findByTab[k]; });   // §UDP-3 a Find query lives on its tab while the window stays open (GridTab.setQuery)
-      if (window.DesktopFrame) DesktopFrame.opened();   // §LF-SHELL item 1
       _openWins[windowId].initialQuery = true;   // §UDP-4 first open: AbstractADWindowContent.initTab(0) -> initialQuery
       console.log('§IDEMPIERE window=' + win.name + '(' + windowId + ') tabs=' + (win.tabs ? win.tabs.length : 0) + ' source=sqlite');
     }
@@ -2494,7 +2494,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var GUIDE_URL = 'https://red1oon.github.io/BIMCompiler/ERPUserGuide/';
   function _openHelpDoor() {
     var aside = $('idmp-help'); if (!aside) return;
-    aside.style.display = ''; aside.classList.remove('closed'); aside.classList.remove('howto-closed');
+    if (window.DesktopFrame && !DesktopFrame.helpOpen()) DesktopFrame.clickHelp(); aside.classList.remove('closed'); aside.classList.remove('howto-closed');
     var door = $('idmp-help-door');
     if (!door) { door = el('div', 'hs-sub'); door.id = 'idmp-help-door'; aside.insertBefore(door, aside.firstChild);
       door.addEventListener('click', function (ev) { var a = ev.target.closest ? ev.target.closest('[data-help-door]') : null; if (!a) return; var k = a.getAttribute('data-help-door');
@@ -3495,20 +3495,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var nm = row.querySelector('.nm');
     return { kind: 'menu', f: { name: escH(nm ? nm.textContent : ''), description: escH(r.d || r.wd || r.pd || ''), help: escH(r.wh || r.ph || '') } };
   }
-  // §7.2 D1: the edge tabs. Left = the burger's own click (one implementation), glyph kept in step by the body class; right = show / hide #idmp-help for this session (no preference written).
-  function _drawerTabs() {
-    var L = $('idmp-tab-left'), R = $('idmp-tab-right'), aside = $('idmp-help'), main = $('idmp-main'); if (!L || !R || !aside || L.__dt) return; L.__dt = true;
-    var w = function () { return Math.round(main.getBoundingClientRect().width); };
-    var sync = function () {
-      var lo = !document.body.classList.contains('idmp-menu-collapsed'), ro = aside.style.display !== 'none';
-      L.innerHTML = lo ? '&#9664;' : '&#9654;'; L.title = L.ariaLabel = lo ? 'Hide menu' : 'Show menu';
-      R.innerHTML = ro ? '&#9654;' : '&#9664;'; R.title = R.ariaLabel = ro ? 'Hide help' : 'Show help';
-    };
-    L.addEventListener('click', function () { DesktopFrame.toggleWest(); setTimeout(function () { sync(); console.log('§IDMP-DRAWER side=left open=' + !document.body.classList.contains('idmp-menu-collapsed') + ' mainW=' + w()); }, 230); });
-    R.addEventListener('click', function () { DesktopFrame.toggleHelp(); sync(); console.log('§IDMP-DRAWER side=right open=' + (aside.style.display !== 'none') + ' mainW=' + w()); });
-    new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(sync).observe(aside, { attributes: true, attributeFilter: ['style'] });
-    sync();
-  }
   // _helpPanelBind — the legacy East panel's Tool Tip widget. Shown unless the user's HelpCollapsed preference is Y
   //   (UserPreference.P_HELP_COLLAPSED, DEFAULT 'N'; DefaultDesktop.java e.setVisible(!helpCollapsed)); title = AD_Message ToolTip;
   //   with no field focused = PlaceCursorIntoField; entity type only with P|IsShowTechnicalInfOnHelp (Env.java:887-898).
@@ -3523,7 +3509,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (!aside.__fhTitle) { aside.__fhTitle = true; $('idmp-help-title').addEventListener('click', function () { aside.classList.toggle('closed'); }); }   // Panel.setCollapsible(true)
     console.log('§FIELD_HELP panel bound collapsed=' + (pref('HelpCollapsed') === 'Y') + ' tech=' + tech);
     _howtoBind();
-    _drawerTabs();
   }
   // §10 H2/H4 (VOCAB_MESSAGE_CATALOG.md): the How To widget — legacy's Context Help (HelpController.renderCtxHelp, ctxtype W) for the window in
   //   view, from the help pack's AD_CtxHelp-shaped rows, and a question box over the dictionary (HelpSearch). Links open windows on the role's menu.
