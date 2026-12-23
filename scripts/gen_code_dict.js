@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const paths = require('../witness_kit/paths.js');
+const GB = require('./lib/global_binding.js');   // JASAD R2: which module global a local name stands for, per declaration
 const DN = require('./lib/data_names.js');   // JASAD L1: property-set / property names in data roles (CF_DataName)
 const DictSave = require('../common/dict_save.js');   // JASAD G2a: the ONE save engine; its sqlOf() is the text of a DictSave call (no second builder here)
 
@@ -161,7 +162,9 @@ function listFiles(root, app) {
     files = []; const walk = d => { for (const n of fs.readdirSync(path.join(root, d))) { const rel = d + '/' + n, st = fs.statSync(path.join(root, rel)); if (st.isDirectory()) walk(rel); else files.push(rel); } };
     if (fs.existsSync(path.join(root, app))) walk(app);
   }
-  return files.filter(f => /\.(?:js|mjs)$/.test(f) && !/(?:^|\/)(?:tests|lib|node_modules|locales|sqljs|vendor)\//.test(f) && !/\.min\.js$/.test(f)).sort();   // bundled libraries (sqljs/, *.min.js) are not our code: the same rule as scripts/gen_global_types.js NOT_PROD
+  // JASAD R1b: a file under lib/ is OURS (read like any other) when its app's modules.json names its owner; a shared one, when any app's does. Else it is a bundled library
+  let mf = null; const ours = f => { mf = mf || manifests(root); return (app === 'common' ? PAGE_APPS : [app]).some(a => { const m = mf.entry(a, f); return !!m && !!m.owner && m.owner.length > 0; }); };
+  return files.filter(f => /\.(?:js|mjs)$/.test(f) && !/(?:^|\/)(?:tests|node_modules|locales|sqljs|vendor)\//.test(f) && (!/(?:^|\/)lib\//.test(f) || ours(f)) && !/\.min\.js$/.test(f)).sort();   // bundled libraries (sqljs/, *.min.js) are not our code: the same rule as scripts/gen_global_types.js NOT_PROD
 }
 function fnName(node, parent) {
   if (node.id && node.id.name) return node.id.name;
@@ -269,14 +272,15 @@ const ROW_SAVE = new RegExp('^\\s*(?:INSERT\\s+(?:OR\\s+(?:REPLACE|IGNORE)\\s+)?
 const isRowSave = sql => ROW_SAVE.test(sql), isHandRowSave = a => !/^erp\//.test(a.file) && a.mode === 'W' && !/^DictSave\./.test(a.handle) && isRowSave(a.sql)   // the ERP keeps its own save (erp/ws_kernel.js applier)
   && (!/^common\//.test(a.file) || /\b(?:viewer|modeller)\b/.test(a.loadedBy || ''));   // R1: a shared file counts when the Viewer's or the Modeller's manifest lists it
 function scanFile(espree, src, TAG_RE) {
-  let ast;
+  let ast, kind = 'script';
   const opt = t => ({ ecmaVersion: 'latest', sourceType: t, loc: true, range: true });
-  try { ast = espree.parse(src, opt('script')); } catch (e1) { try { ast = espree.parse(src, opt('module')); } catch (e2) { return { functions: [], units: [], tags: [], members: [], published: [], aliases: {}, locals: new Set(), calls: [], nodeFn: new Map(), topFns: [], parseError: String(e2.message).slice(0, 120) }; } }
-  const functions = [], units = [], eaten = new Set(), tags = [], members = [], pubs = new Set(), rootPubs = new Set(), aliases = {}, locals = new Set(); let hasExports = false;
+  try { ast = espree.parse(src, opt('script')); } catch (e1) { try { ast = espree.parse(src, opt('module')); kind = 'module'; } catch (e2) { return { functions: [], units: [], tags: [], members: [], published: [], calls: [], nodeFn: new Map(), topFns: [], parseError: String(e2.message).slice(0, 120) }; } }
+  const functions = [], units = [], eaten = new Set(), tags = [], members = [], pubs = new Map(), rootPubs = new Map(), exported = []; let hasExports = false;   // published name -> the expression it is given
+  const names = GB.bind(scopeLib(), ast, kind);
   // G10: who a call lands on. A scope per function (and one for the file): the functions declared in it, and its other names (parameters, variables: whatever they hold is not followed)
   const calls = [], nodeFn = new Map(), fileScope = { names: new Set(), fnDecls: new Map(), parent: null };
   const patNames = (p, into) => { if (!p) return; if (p.type === 'Identifier') into.add(p.name); else if (p.type === 'ObjectPattern') p.properties.forEach(q => patNames(q.value || q.argument, into)); else if (p.type === 'ArrayPattern') p.elements.forEach(q => patNames(q, into)); else if (p.type === 'AssignmentPattern') patNames(p.left, into); else if (p.type === 'RestElement') patNames(p.argument, into); };
-  const ROOTS = { root: 1, window: 1, g: 1, self: 1, global: 1, globalThis: 1 }, BIG = /^[A-Z][A-Za-z0-9_$]{2,}$/;
+  const BIG = /^[A-Z][A-Za-z0-9_$]{2,}$/;
   const leafText = n => n.type === 'Literal' ? (typeof n.value === 'string' ? n.value : MARK)
     : n.type === 'TemplateLiteral' ? n.quasis.map(q => q.value.cooked == null ? q.value.raw : q.value.cooked).join(MARK) : MARK;
   const flat = n => (n.type === 'BinaryExpression' && n.operator === '+') ? flat(n.left).concat(flat(n.right)) : [n];
@@ -289,7 +293,6 @@ function scanFile(espree, src, TAG_RE) {
       if (node.type === 'FunctionDeclaration' && node.id) scope.fnDecls.set(node.id.name, node);
       scope = { names: new Set(), fnDecls: new Map(), parent: scope }; (node.params || []).forEach(p => patNames(p, scope.names));
       if (node.type === 'FunctionExpression' && node.id) scope.fnDecls.set(node.id.name, node);
-      (node.params || []).forEach(p => { if (p.type === 'Identifier') locals.add(p.name); }); if (node.id && node.id.name) locals.add(node.id.name);
     }
     if (node.type === 'CallExpression') call = callee(node.callee);
     if (node.type === 'VariableDeclarator') { if (node.id.type === 'Identifier' && node.init && FN_NODE.test(node.init.type)) scope.fnDecls.set(node.id.name, node.init); else patNames(node.id, scope.names); }
@@ -306,23 +309,18 @@ function scanFile(espree, src, TAG_RE) {
     // G8: what a file PUBLISHES as a browser global (scripts/gen_global_types.js :68-72: `module.exports = NAME`, or `<root|window|…>.NAME =` in a file that has a module.exports)
     if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.object.type === 'Identifier') {
       const o = node.left.object.name, pn = node.left.property.name;
-      if (o === 'module' && pn === 'exports') { hasExports = true; if (node.right.type === 'Identifier' && BIG.test(node.right.name)) pubs.add(node.right.name); }
-      else if (ROOTS[o] && BIG.test(pn || '')) rootPubs.add(pn);
+      if (o === 'module' && pn === 'exports') { hasExports = true; exported.push(node.right); if (node.right.type === 'Identifier' && BIG.test(node.right.name)) pubs.set(node.right.name, node.right); }
+      else if (names.isRoot(node.left.object) && BIG.test(pn || '') && !names.fromOther(node.right)) rootPubs.set(pn, node.right);   // JASAD R2: `<root>.NAME = require('<other file>')` installs that file's global, it publishes nothing
     }
-    // a local that stands for a global: `var ML = … global.ModelLayer …` or `… require('./model_layer.js') …`; any other declared name is a plain local (it shadows a global of that name)
-    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
-      const init = node.init ? src.slice(node.init.range[0], Math.min(node.init.range[1], node.init.range[0] + 400)) : '', g = /\b(?:global|window|root|self|globalThis|g)\.([A-Z][A-Za-z0-9_$]{2,})\b/.exec(init), rq = /\brequire\(\s*['"](\.[^'"]+)['"]\s*\)/.exec(init);
-      if (g || rq) aliases[node.id.name] = { name: g ? g[1] : null, req: rq ? rq[1] : null }; else locals.add(node.id.name);
-    }
-    // a use of `Name.member` (kept when Name could be a global or is an alias seen so far; resolved against the published names after every file is read)
-    if (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.property.type === 'Identifier' && (BIG.test(node.object.name) || aliases[node.object.name])) {
+    // a use of `Name.member` (JASAD R2: Name is free here and could be a global, or its declaration holds one: scripts/lib/global_binding.js; resolved against the published names after every file is read)
+    if (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.property.type === 'Identifier') { const h = names.of(node.object); if (h !== 'local' && (h !== 'free' || BIG.test(node.object.name))) {
       const mode = parent && parent.type === 'CallExpression' && parent.callee === node ? 'C' : parent && ((parent.type === 'AssignmentExpression' && parent.left === node) || parent.type === 'UpdateExpression') ? 'W' : 'R';
-      members.push({ o: node.object.name, m: node.property.name, line: node.loc.start.line, pos: node.range[0], mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0 });
+      members.push({ o: node.object.name, m: node.property.name, line: node.loc.start.line, pos: node.range[0], mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, holds: h === 'free' ? null : h }); }
     }
     // the same through the root object: `global.ModelLayer.completeIt(…)`, `window.NAME.member`
-    if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.object.type === 'MemberExpression' && !node.object.computed && node.object.object.type === 'Identifier' && ROOTS[node.object.object.name] && node.object.property.type === 'Identifier' && BIG.test(node.object.property.name)) {
+    if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.object.type === 'MemberExpression' && !node.object.computed && node.object.object.type === 'Identifier' && names.isRoot(node.object.object) && node.object.property.type === 'Identifier' && BIG.test(node.object.property.name)) {
       const mode = parent && parent.type === 'CallExpression' && parent.callee === node ? 'C' : parent && ((parent.type === 'AssignmentExpression' && parent.left === node) || parent.type === 'UpdateExpression') ? 'W' : 'R';
-      members.push({ o: node.object.property.name, m: node.property.name, line: node.loc.start.line, pos: node.range[0], mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, viaRoot: true });
+      members.push({ o: node.object.property.name, m: node.property.name, line: node.loc.start.line, pos: node.range[0], mode, fn: fn ? fn.name : '(top level)', fnLine: fn ? fn.line : 0, holds: null });
     }
     // a § tag inside a string or template (the grammar is Code Facts' own TAG_RE)
     if (TAG_RE && ((node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateElement')) {
@@ -346,9 +344,11 @@ function scanFile(espree, src, TAG_RE) {
   })(ast, null, null, '', fileScope);
   // `module.exports = API` with an API that is local to a wrapper function is not a browser global (gen_global_types.js :72): the exported name must be declared at the file's top level
   const top = new Set(); for (const st of ast.body) { if (st.type === 'FunctionDeclaration' && st.id) top.add(st.id.name); if (st.type === 'VariableDeclaration') st.declarations.forEach(d => d.id.type === 'Identifier' && top.add(d.id.name)); }
-  const published = [...pubs].filter(n => top.has(n)).concat(hasExports ? [...rootPubs].filter(n => !(pubs.has(n) && top.has(n))) : []);
+  const own = [...pubs].filter(([n, e]) => top.has(n) && !names.fromOther(e)).map(([n]) => n), published = own.concat(hasExports ? [...rootPubs.keys()].filter(n => !own.includes(n)) : []);
+  // JASAD R2: the published name a require() of this file gives: the one whose object is the module's exports, by the same expression (or a call of the same factory: `module.exports = factory(…)`, else `root.NAME = factory(…)`)
+  const text = e => e.type === 'CallExpression' && e.callee.type === 'Identifier' ? e.callee.name + '()' : src.slice(e.range[0], e.range[1]), exportsAs = own[0] || published.find(n => rootPubs.has(n) && exported.some(e => text(e) === text(rootPubs.get(n)))) || null;
   const topFns = ast.body.filter(st => st.type === 'FunctionDeclaration' && nodeFn.has(st)).map(st => nodeFn.get(st));   // a classic script's top-level functions are globals
-  return { functions, units, tags, members, published, aliases, locals, calls, nodeFn, topFns, dataNames: DN.collect(ast), parseError: null };
+  return { functions, units, tags, members, published, exportsAs, calls, nodeFn, topFns, dataNames: DN.collect(ast), parseError: null };
 }
 
 // The shared object's field sites, from scripts/gen_app_surface.js run privately (APPSURF_SITES=1, its own APPSURF_ROOT / APPSURF_OUT): one run per root, reused for every app.
@@ -377,6 +377,9 @@ function defaultRefs(root, app) {
   for (const p of [path.join(root, 'erp', 'ad_seed.db'), paths.home('bim-ootb', 'erp', 'ad_seed.db')]) if (fs.existsSync(p) && fs.statSync(p).size > 100e3) { out.push(p); break; }
   return out;
 }
+
+/** eslint-scope, beside espree. Without it no local name can be tied to its declaration, and the dictionary does not guess: it says so and stops. */
+let _scope = null; function scopeLib() { if (!_scope) { const L = require('./lib/shared_object_binding.js').load(); if (!L) throw new Error('gen_code_dict: eslint-scope is not installed (npm install): a local name cannot be tied to its declaration'); _scope = L.scope; } return _scope; }
 
 /** JASAD R1: file -> the apps whose <app>/modules.json lists it (the manifest is the one list), and that manifest's entry. Listed = a module of its own, or a file a
  *  module's (or an inline page script's) deps / uses name: a worker's importScripts file is listed only there (common/ifc_grid_read.js). */
@@ -415,18 +418,19 @@ async function build(o) {
   const scanOf = f => { let s = f.startsWith('common/') && scans.get(f); if (!s) { s = scanFile(espree, fs.readFileSync(path.join(root, f), 'utf8'), TAG_RE); if (f.startsWith('common/')) scans.set(f, s); } return s; };
   for (const f of files) { const s = scanOf(f); if (s.parseError) parseErrors.push(f + ': ' + s.parseError); scanned.push({ file: f, ...s }); }
   // G8 the middle. (1) module globals: who publishes a name (this app's files and common/), who uses `Name.member` from ANOTHER file
-  const publishers = new Map(), pubOf = new Map();
+  const publishers = new Map(), pubOf = new Map(), exportsAs = new Map();
   const notePub = (file, names) => { pubOf.set(file, names); names.forEach(n => { if (!publishers.has(n)) publishers.set(n, []); publishers.get(n).push(file); }); };
-  scanned.forEach(s => notePub(s.file, s.published));
+  scanned.forEach(s => { notePub(s.file, s.published); exportsAs.set(s.file, s.exportsAs); });
   const commonScans = [];   // an app reads common/ for what it publishes, (G10) for the functions a call can land on, and (R1) for the tables the shared files its manifest lists create; their rows are the app `common`'s own
-  if (app !== 'common') for (const f of listFiles(root, 'common')) { try { const cs = scanOf(f); notePub(f, cs.published); commonScans.push({ file: f, functions: cs.functions, topFns: cs.topFns, units: cs.units }); } catch (e) { /* unreadable: not a publisher */ } }
+  if (app !== 'common') for (const f of listFiles(root, 'common')) { try { const cs = scanOf(f); notePub(f, cs.published); exportsAs.set(f, cs.exportsAs); commonScans.push({ file: f, functions: cs.functions, topFns: cs.topFns, units: cs.units }); } catch (e) { /* unreadable: not a publisher */ } }
   const globalUses = [];
   for (const s of scanned) { const mine = new Set(pubOf.get(s.file) || []);
-    for (const u of s.members) { const al = s.aliases[u.o]; let target = null;
-      if (al) { target = al.name && publishers.has(al.name) ? al.name : null; if (!target && al.req) { const rel = path.posix.normalize(path.posix.join(path.posix.dirname(s.file), al.req)), hit = [rel, rel + '.js', rel + '.mjs'].find(x => pubOf.has(x) && pubOf.get(x).length); if (hit) target = pubOf.get(hit)[0]; } }
-      else if (publishers.has(u.o) && (u.viaRoot || !s.locals.has(u.o))) target = u.o;
+    // JASAD R2: every name and every required file the declaration holds must be ONE published global; else no row
+    const fileOf = req => { const rel = path.posix.normalize(path.posix.join(path.posix.dirname(s.file), req)); return [rel, rel + '.js', rel + '.mjs'].find(x => pubOf.has(x)); };
+    const globalOf = h => { const n = h.names[0] || exportsAs.get(fileOf(h.reqs[0])); return n && publishers.has(n) && h.names.every(x => x === n) && h.reqs.every(r => (pubOf.get(fileOf(r)) || []).includes(n)) ? n : null; };
+    for (const u of s.members) { const target = u.holds ? globalOf(u.holds) : publishers.has(u.o) ? u.o : null;
       if (!target || mine.has(target)) continue;                         // not a global, or the file's own module
-      globalUses.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, global: target, member: u.m, mode: u.mode, via: al ? u.o : '' }); } }
+      globalUses.push({ file: s.file, line: u.line, pos: u.pos, fn: u.fn, fnLine: u.fnLine, global: target, member: u.m, mode: u.mode, via: u.holds ? u.o : '' }); } }
   // (2) § tags printed by the code
   const tagSites = []; for (const s of scanned) for (const t of s.tags) tagSites.push({ file: s.file, line: t.line, pos: t.pos, fn: t.fn, fnLine: t.fnLine, tag: t.tag });
   // (3) the shared object's fields: the sites of scripts/gen_app_surface.js itself (ONE implementation, the index Code Facts' where / uses read), kept for this app's files
