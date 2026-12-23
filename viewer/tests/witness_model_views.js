@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 // ⚠ DO NOT REMOVE — W-MODEL-VIEWS (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-VIEW-ROW). READ THE LOG; the exit code is not evidence.
-// ISSUE THIS PROVES OR DISPROVES: can a ROW of data carry everything a 2D preset button does today, for every storey, and can a .rvt's own view list sit beside those rows?
-//   common/model_views.js is loaded into the REAL Viewer page (not wired into any UI yet) and judged against the page's own presets and against the DB file read here by sql.js.
+// ISSUE THIS PROVES OR DISPROVES: can a ROW of data carry everything a 2D preset button did, for every storey, can the Viewer's 2D panel be driven BY those rows with no view's rule left in code,
+//   and can a .rvt's own view list sit beside those rows? (SPEC M2D-VIEW-ROW, then SPEC M2D-LOCK-ROW.) Judged in the REAL Viewer page, against the DB file read here by sql.js and against this file's own statement of each view.
+//   V0 the page loads common/model_views.js itself (no injection here)
 //   V1 computed rows == 5 + the storeys of 5 elements or more, counted HERE by SQL from the DB file (independent of the page)
 //   V2 every row's frame is orthonormal and right x up == -look (1e-9)
-//   V3 for each preset button the panel offers (front, rear, left, right, roof, floor, floor1): the camera the button gives looks along the row's look with the row's up (< 2e-6 rad: the page's orbit control holds a top view 1e-6 rad off the vertical)
-//   V4 every plan row's cut_z == that storey's floor + 1.2 m; and where the page logs §GRID_STOREY GF / L1, the row of that storey has that cut height
-//   V5 written into the DB, the DB exported, reopened HERE, read back: the same rows
+//   V3 for EVERY listed row of the table (X of N, N from model_views): its button gives an orthographic camera whose look and up equal (a) the row's and (b) what THIS file states for that view
+//      (front looks along +y, rear -y, left +x, right -x, all with z up; the roof and every plan look straight down with +y up: what the seven presets were) (< 2e-6 rad: the page's orbit control holds a top view 1e-6 rad off the vertical);
+//      its half width and half height == the model's extent on the row's right and up x 1.5, fitted to the window, computed HERE; a plan with a cut logs §VIEW_CLIP at its cut_z (1 cm), any other row logs none
+//   V4 every plan row's cut_z == that storey's floor + 1.2 m
+//   V5 written into the DB, the DB exported, reopened HERE, read back: the same rows; and the table the PAGE created has the columns, types and key of the module's own DDL (the Viewer restates the CREATE)
 //   V6 writing the rows leaves elements_meta and element_transforms unchanged (the overlay never touches the model's own tables)
+//   V7 the panel's buttons == the listed rows of the table (set equality; its own line §M2D_PANEL says the same counts), grouped Plans (lowest cut first, the view from above last) and Elevations; with VIEWS_JSON, after the file's rows are written and the panel reopened: still the same buttons, held == the file's rows
+//   V8 the saved cards still restore through a row (their code was touched, not moved: M2D-CARDS is a later step): for EVERY card button the page shows (X of N, N from the panel), the camera is orthographic and straight down,
+//      locked camera-only to a row, the section contours are drawn at the card's own cut height (the saved_sections row read HERE from the page's DB, 1 cm), and no contour error is logged
 //   With VIEWS_JSON=<upstream rvt-views output of the SAME model> (private; never committed):
 //   R1 rvt rows == the listing's views that are not templates and have a plane, counted HERE; rvt_x_view rows == every record of the listing
 //   R2 each rvt row's look == the listing's own viewer.frame.look (an independent field of the same record)   R3 every rvt row is confidence=partial   R4 writing source=rvt leaves the computed rows as they were
 //   Reported, not judged: how many section origins fall inside the model's extent (the frame between the file and the DB is NOT proven by this witness).
-// Break (MUST exit 1): MV_BREAK=flipup (one plan row's up reversed: V2 and V3 must fail).
+// Break (MUST exit 1): MV_BREAK=flipup (the page's own computeRows gives one plan row its up reversed: V2 and V3 must fail).
 // INCONCLUSIVE (exit 2): no DB. Run: NODE_PATH=<bim-ootb>/node_modules MV_DB=<db> [VIEWS_JSON=<file>] node viewer/tests/witness_model_views.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
@@ -36,49 +42,82 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const br = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await (await br.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 } })).newPage(); const LOG = [], errs = [];
-  pg.on('console', m => { const t = m.text(); if (/§GRID_STOREY (GF|L1) |§MODEL_VIEWS|§VIEW_LOCK/.test(t)) LOG.push(t); }); pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
+  pg.on('console', m => { const t = m.text(); if (/§MODEL_VIEWS|§VIEW_LOCK|§VIEW_CLIP apply|§M2D_PANEL|§CARD_RESTORE|§GRID_VIEW contours/.test(t)) LOG.push(t); }); pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
   await pg.goto('http://127.0.0.1:' + srv.address().port + '/viewer/viewer.html?db=/buildings/__w.db');
   await pg.waitForFunction(() => window.APP && APP.db && APP.streaming === false, null, { timeout: 240000 }).catch(() => {}); await pg.waitForTimeout(3000);
-  await pg.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'common', 'model_views.js'), 'utf8') });
-  const got = await pg.evaluate(brk => {
-    const v = APP.db.exec('SELECT MIN(center_x), MAX(center_x), MIN(center_y), MAX(center_y), MIN(center_z), MAX(center_z) FROM element_transforms')[0].values[0];
-    const env = { xMin: v[0], xMax: v[1], yMin: v[2], yMax: v[3], zMin: v[4], zMax: v[5] }, storeys = SectionCut.detectStoreys(APP.db);
+  await pg.waitForFunction(() => !!window.ModelViews && !!window.GridViews, null, { timeout: 60000 }).catch(() => {});
+  const loaded = await pg.evaluate(() => ({ mv: !!window.ModelViews, src: Array.from(document.scripts).map(x => x.src).filter(x => /model_views\.js/.test(x)).length }));
+  ck('V0 the page loads common/model_views.js itself', loaded.mv && loaded.src === 1, 'window.ModelViews=' + loaded.mv + ' script tags=' + loaded.src);
+  if (!loaded.mv) { console.log('§W_MV_VERDICT FAIL the page has no ModelViews: nothing else can be judged judged=' + judged + ' fail=' + fails); await br.close(); srv.close(); process.exit(1); }
+  await pg.evaluate(brk => {
     window.__mvOwn = () => JSON.stringify(['elements_meta', 'element_transforms'].map(t => APP.db.exec('SELECT * FROM ' + t + ' ORDER BY guid')));
-    window.__mvBefore = window.__mvOwn();
-    const rows = window.ModelViews.computeRows(env, storeys);
-    if (brk === 'flipup') { const p = rows.find(r => r.kind === 'plan'); p.ux = -p.ux; p.uy = -p.uy; p.uz = -p.uz; }
-    window.ModelViews.writeRows(APP.db, rows, 'computed');
-    return { env, storeys: storeys.map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })), rows, back: window.ModelViews.readRows(APP.db) };
+    window.__mvBefore = window.__mvOwn();   // before the page's first write of a view row
+    if (brk === 'flipup') { const real = window.ModelViews.computeRows; window.ModelViews.computeRows = function (env, st) { const rows = real(env, st), p = rows.find(r => r.kind === 'plan'); p.ux = -p.ux; p.uy = -p.uy; p.uz = -p.uz; return rows; }; }
   }, BREAK);
-  LOG.filter(l => /§MODEL_VIEWS/.test(l)).forEach(l => console.log('  ' + l.slice(0, 260)));
-  const rows = got.rows, plans = rows.filter(r => r.view_id.indexOf('c:plan:') === 0);
+  // the page itself computes and writes the rows when the 2D panel opens
+  await pg.evaluate(() => window.open2DPlans()); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {});
+  const got = await pg.evaluate(() => {
+    const v = APP.db.exec('SELECT MIN(center_x), MAX(center_x), MIN(center_y), MAX(center_y), MIN(center_z), MAX(center_z) FROM element_transforms')[0].values[0];
+    return { env: { xMin: v[0], xMax: v[1], yMin: v[2], yMax: v[3], zMin: v[4], zMax: v[5] }, storeys: SectionCut.detectStoreys(APP.db).map(s => ({ name: s.name, floorZ: s.floorZ, n: s.elementCount })),
+      all: window.ModelViews.readRows(APP.db), aspect: window.innerWidth / window.innerHeight, margin: window.GridViews.MARGIN };
+  });
+  LOG.filter(l => /§MODEL_VIEWS|§M2D_PANEL/.test(l)).forEach(l => console.log('  ' + l.slice(0, 260)));
+  const rows = got.all.filter(r => r.source === 'computed'), plans = rows.filter(r => r.view_id.indexOf('c:plan:') === 0);
   ck('V1 computed rows == 5 + storeys of 5 elements or more (SQL here: ' + nStoreys + ')', rows.length === 5 + nStoreys && plans.length === nStoreys, 'rows=' + rows.length + ' plans=' + plans.length + ' page storeys=' + got.storeys.length);
   const frameBad = rs => rs.filter(r => { const a = R(r), b = U(r), c = L(r), x = cross(a, b); return !(Math.abs(Math.hypot(...a) - 1) < 1e-9 && Math.abs(Math.hypot(...b) - 1) < 1e-9 && Math.abs(Math.hypot(...c) - 1) < 1e-9 && Math.abs(dot(a, b)) < 1e-9 && Math.abs(dot(b, c)) < 1e-9 && Math.hypot(x[0] + c[0], x[1] + c[1], x[2] + c[2]) < 1e-9); });
   const fb = frameBad(rows); ck('V2 every computed frame orthonormal, right x up == -look', rows.length > 0 && fb.length === 0, 'judged=' + rows.length + ' bad=[' + fb.map(r => r.view_id).join(',') + ']');
-  // V3: the page's own preset buttons against the rows
-  await pg.evaluate(() => window.open2DPlans()); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {});
-  const btns = (await pg.evaluate(() => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).map(b => b.getAttribute('data-view')))).filter(v => v !== 'unlock');
-  const cams = {};
-  for (const v of btns) {
-    await pg.evaluate(v => document.querySelector('#grid-overlay-panel .grid-view-btn[data-view="' + v + '"]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), v); await pg.waitForTimeout(2500);
-    cams[v] = await pg.evaluate(() => { const c = APP.camera, d = c.getWorldDirection(c.position.clone()), i = (x, y, z) => { const p = APP.three2ifc(x, y, z); const o = APP.three2ifc(0, 0, 0); return [p.ix - o.ix, p.iy - o.iy, p.iz - o.iz]; };
-      return { ortho: !!c.isOrthographicCamera, look: i(d.x, d.y, d.z), up: i(c.up.x, c.up.y, c.up.z) }; });
+  // V7: the buttons are the listed rows
+  const listable = r => r.source !== 'rvt' && (r.kind === 'plan' || r.kind === 'elevation'), listed = got.all.filter(listable);
+  const buttons = async () => (await pg.evaluate(() => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).map(b => b.getAttribute('data-view')))).filter(v => v !== 'unlock');
+  const sameSet = (a, b) => a.length === b.length && a.slice().sort().join('\n') === b.slice().sort().join('\n');
+  const btns = await buttons(), panelLine = LOG.filter(l => /§M2D_PANEL rows=/.test(l)).pop() || '', pl = k => +(new RegExp(k + '=(\\d+)').exec(panelLine) || [])[1];
+  ck('V7 the panel\'s buttons == the listed rows of model_views', listed.length > 0 && sameSet(btns, listed.map(r => r.view_id)) && pl('rows') === got.all.length && pl('listed') === listed.length, 'buttons=' + btns.length + ' listed rows=' + listed.length + ' table rows=' + got.all.length + ' | the page\'s line: rows=' + pl('rows') + ' listed=' + pl('listed') + ' held=' + pl('held'));
+  const groups = await pg.evaluate(() => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-group')).map(h => ({ title: h.textContent, ids: Array.from(h.nextElementSibling.querySelectorAll('.grid-view-btn')).map(b => b.getAttribute('data-view')) })));
+  const wantPlans = listed.filter(r => r.kind === 'plan').sort((a, b) => (a.cut_z == null ? Infinity : a.cut_z) - (b.cut_z == null ? Infinity : b.cut_z)).map(r => r.view_id), wantElev = listed.filter(r => r.kind === 'elevation').map(r => r.view_id);
+  const gP = groups.find(g => g.title === 'Plans') || { ids: [] }, gE = groups.find(g => g.title === 'Elevations') || { ids: [] };
+  ck('V7 the panel groups them: Plans lowest cut first with the view from above last, then Elevations', JSON.stringify(gP.ids) === JSON.stringify(wantPlans) && sameSet(gE.ids, wantElev) && groups.length === (wantPlans.length ? 1 : 0) + (wantElev.length ? 1 : 0), 'groups=[' + groups.map(g => g.title + ':' + g.ids.length).join(', ') + '] plans in order=' + (JSON.stringify(gP.ids) === JSON.stringify(wantPlans)) + ' last plan button=' + gP.ids[gP.ids.length - 1]);
+  // V3: every listed row, by its own button
+  const STATED = id => id.indexOf('c:plan:') === 0 || id === 'c:roof' ? { look: [0, 0, -1], up: [0, 1, 0] } : ({ 'c:front': { look: [0, 1, 0], up: [0, 0, 1] }, 'c:rear': { look: [0, -1, 0], up: [0, 0, 1] }, 'c:left': { look: [1, 0, 0], up: [0, 0, 1] }, 'c:right': { look: [-1, 0, 0], up: [0, 0, 1] } })[id] || null;
+  const e = got.env, D = [e.xMax - e.xMin, e.yMax - e.yMin, e.zMax - e.zMin], proj = a => Math.abs(a[0]) * D[0] + Math.abs(a[1]) * D[1] + Math.abs(a[2]) * D[2];
+  const v3 = [], v3bad = [], TOL = 2e-6;   // the page's orbit control keeps a straight-down camera 1e-6 rad off the vertical (its own guard, measured 1.0e-6 on every top view)
+  for (const r of listed) {
+    const n0 = LOG.length;
+    await pg.evaluate(id => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).find(b => b.getAttribute('data-view') === id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), r.view_id);
+    for (let i = 0; i < 40 && !LOG.slice(n0).some(l => l.indexOf('§VIEW_LOCK row=' + r.view_id + ' ') >= 0); i++) await pg.waitForTimeout(250);
+    await pg.waitForTimeout(300);
+    const c = await pg.evaluate(() => { const c = APP.camera, d = c.getWorldDirection(c.position.clone()), i = (x, y, z) => { const p = APP.three2ifc(x, y, z); const o = APP.three2ifc(0, 0, 0); return [p.ix - o.ix, p.iy - o.iy, p.iz - o.iz]; };
+      return { ortho: !!c.isOrthographicCamera, look: i(d.x, d.y, d.z), up: i(c.up.x, c.up.y, c.up.z), halfW: c.right, halfH: c.top, active: GridViews.activeView() }; });
+    const mine = LOG.slice(n0), clipL = mine.filter(l => /§VIEW_CLIP apply/.test(l)), clipZ = clipL.length ? +(/cutZ=(-?[\d.]+)/.exec(clipL[0]) || [])[1] : null, st = STATED(r.view_id);
+    let hw = proj(R(r)) / 2 * got.margin, hh = proj(U(r)) / 2 * got.margin; if (got.aspect > hw / hh) hw = hh * got.aspect; else hh = hw / got.aspect;
+    const aRow = ang(c.look, L(r)), bRow = ang(c.up, U(r)), aSt = st ? ang(c.look, st.look) : NaN, bSt = st ? ang(c.up, st.up) : NaN;
+    const size = Math.abs(c.halfW - hw) <= 1e-6 * hw && Math.abs(c.halfH - hh) <= 1e-6 * hh, clip = r.kind === 'plan' && r.cut_z != null ? (clipL.length === 1 && Math.abs(clipZ - r.cut_z) < 0.011) : clipL.length === 0;
+    const ok = c.ortho && c.active === r.view_id && aRow < TOL && bRow < TOL && (!st || (aSt < TOL && bSt < TOL)) && size && clip;
+    v3.push(r.view_id + ':' + aRow.toExponential(1) + '/' + bRow.toExponential(1) + (st ? '' : '(no statement here)')); if (!ok) v3bad.push(r.view_id + '{ortho=' + c.ortho + ' active=' + c.active + ' row=' + aRow.toExponential(1) + '/' + bRow.toExponential(1) + ' stated=' + aSt.toExponential(1) + '/' + bSt.toExponential(1) + ' half=' + c.halfW.toFixed(4) + 'x' + c.halfH.toFixed(4) + ' want ' + hw.toFixed(4) + 'x' + hh.toFixed(4) + ' clip=' + clipL.length + '@' + clipZ + ' want ' + (r.cut_z == null ? 'none' : r.cut_z.toFixed(3)) + '}');
   }
-  const gfL = LOG.find(l => /§GRID_STOREY GF /.test(l)) || '', l1L = LOG.find(l => /§GRID_STOREY L1 /.test(l)) || '';
-  const nm = l => ((/storey="([^"]*)"/.exec(l) || [])[1]), cz = l => +(/cutZ=(-?[\d.]+)/.exec(l) || [])[1];
-  const rowFor = v => v === 'floor' ? rows.find(r => r.view_id === 'c:plan:' + nm(gfL)) : v === 'floor1' ? rows.find(r => r.view_id === 'c:plan:' + nm(l1L)) : rows.find(r => r.view_id === 'c:' + v);
-  const v3 = [], v3bad = [], v3none = [], TOL = 2e-6;   // the page's orbit control keeps a straight-down camera 1e-6 rad off the vertical (its own guard, measured 1.0e-6 on every top view)
-  for (const v of btns) { const r = rowFor(v), c = cams[v]; if (!r) { v3none.push(v); continue; } const a = ang(c.look, L(r)), b = ang(c.up, U(r)); v3.push(v + ':' + a.toExponential(1) + '/' + b.toExponential(1)); if (!(c.ortho && a < TOL && b < TOL)) v3bad.push(v); }
-  if (!v3.length) inc('V3', 'no preset button could be matched to a row (buttons=' + btns.join(',') + ')');
-  else ck('V3 each preset button\'s camera == its row (look and up < 2e-6 rad, orthographic)', v3bad.length === 0, 'judged=' + v3.length + ' of ' + btns.length + ' buttons [' + v3.join(' ') + '] bad=[' + v3bad + ']' + (v3none.length ? ' not judged (the page named no storey for it)=[' + v3none + ']' : ''));
+  if (!listed.length) inc('V3', 'the table lists no row');
+  else ck('V3 each listed row\'s button gives that row\'s camera, size and cut (look and up < 2e-6 rad, orthographic)', v3bad.length === 0, (listed.length - v3bad.length) + ' of ' + listed.length + ' rows (N from model_views) [' + v3.join(' ') + '] bad=[' + v3bad.join(' ') + ']');
+  // V8: the cards (auto-created GF / L1 on the first entry; a card saved before the rows names 'floor' / 'floor1')
+  const cards = await pg.evaluate(() => { const off = APP.modelOffset ? APP.modelOffset.z : 0, r = APP.db.exec('SELECT id, name, cut_value FROM saved_sections ORDER BY id'), rowsC = r.length ? r[0].values : [];
+    return Array.from(document.querySelectorAll('#grid-overlay-panel .saved-section-btn')).map(b => { const id = +b.getAttribute('data-id'), row = rowsC.find(x => x[0] === id); return { id, name: row ? row[1] : null, cutZ: row ? row[2] + off : null }; }); });
+  if (!cards.length) inc('V8', 'the panel shows no card: the cards\' restore was not judged');
+  else {
+    const c8 = [], c8bad = [];
+    for (const cd of cards) {
+      const n0 = LOG.length;
+      await pg.evaluate(id => Array.from(document.querySelectorAll('#grid-overlay-panel .saved-section-btn')).find(b => +b.getAttribute('data-id') === id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), cd.id);
+      for (let i = 0; i < 120 && !(LOG.slice(n0).some(l => /§CARD_RESTORE done/.test(l)) && LOG.slice(n0).some(l => /§GRID_VIEW contours=section|§CARD_RESTORE contour error/.test(l))); i++) await pg.waitForTimeout(250);
+      const mine = LOG.slice(n0), cam = await pg.evaluate(() => { const c = APP.camera, d = c.getWorldDirection(c.position.clone()), p = APP.three2ifc(d.x, d.y, d.z), o = APP.three2ifc(0, 0, 0); return { ortho: !!c.isOrthographicCamera, look: [p.ix - o.ix, p.iy - o.iy, p.iz - o.iz] }; });
+      const lock = mine.find(l => /§VIEW_LOCK row=\S+ .*\(cameraOnly\)/.test(l)) || '', gv = mine.find(l => /§GRID_VIEW contours=section/.test(l)) || '', gz = +(/cutZ=(-?[\d.]+)/.exec(gv) || [])[1], down = ang(cam.look, [0, 0, -1]);
+      const ok = cam.ortho && down < TOL && !!lock && mine.some(l => /§CARD_RESTORE done/.test(l)) && !mine.some(l => /contour error/.test(l)) && !mine.some(l => /§VIEW_CLIP apply/.test(l)) && cd.cutZ != null && Math.abs(gz - cd.cutZ) < 0.011;
+      c8.push('"' + cd.name + '"@' + (cd.cutZ == null ? '?' : cd.cutZ.toFixed(2))); if (!ok) c8bad.push('"' + cd.name + '"{ortho=' + cam.ortho + ' down=' + down.toExponential(1) + ' lock=' + (lock ? (/row=(\S+)/.exec(lock) || [])[1] : 'none') + ' contours cutZ=' + gz + ' want ' + cd.cutZ + ' error=' + mine.some(l => /contour error/.test(l)) + '}');
+    }
+    ck('V8 every card still restores through a row (camera down, section contours at the card\'s cut)', c8bad.length === 0, (cards.length - c8bad.length) + ' of ' + cards.length + ' cards (N from the panel) [' + c8.join(' ') + '] bad=[' + c8bad.join(' ') + ']');
+  }
   // V4
   if (!plans.length) inc('V4', 'no plan row (no storey of 5 elements or more)');
   else {
     const bad = plans.filter(p => { const s = got.storeys.find(x => x.name === p.storey); return !s || Math.abs(p.cut_z - (s.floorZ + 1.2)) > 1e-9 || Math.abs(p.oz - p.cut_z) > 1e-9; });
     ck('V4 every plan row cuts at its storey floor + 1.2 m', bad.length === 0, 'judged=' + plans.length + ' bad=[' + bad.map(p => p.view_id).join(',') + ']');
-    const pre = [['GF', gfL], ['L1', l1L]].filter(x => x[1]);
-    if (!pre.length) inc('V4 presets', 'the page logged no §GRID_STOREY line (its rule needs doors): the plan presets are not judged; the ' + plans.length + ' plan rows stand on V4 above');
-    else ck('V4 the GF / L1 presets cut where the row of that storey cuts', pre.every(x => { const r = rows.find(q => q.view_id === 'c:plan:' + nm(x[1])); return r && Math.abs(r.cut_z - cz(x[1])) < 0.011; }), pre.map(x => x[0] + '="' + nm(x[1]) + '" page=' + cz(x[1]) + ' row=' + ((rows.find(q => q.view_id === 'c:plan:' + nm(x[1])) || {}).cut_z || NaN).toFixed(3)).join(' '));
   }
   // R: the .rvt's own list, when given
   let listing = null, rvtN = 0;
@@ -96,12 +135,17 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
     ck('R4 writing source=rvt leaves the computed rows as they were', r.computedSame && r.total === rows.length + r.rows.length, 'total=' + r.total + ' computed=' + rows.length + ' rvt=' + r.rows.length);
     const e = got.env, m = 20, sec = r.rows.filter(x => x.kind === 'section'), ins = sec.filter(x => x.ox >= e.xMin - m && x.ox <= e.xMax + m && x.oy >= e.yMin - m && x.oy <= e.yMax + m && x.oz >= e.zMin - m && x.oz <= e.zMax + m).length;
     console.log('§W_MV REPORT (not judged) section origins within the model extent + ' + m + ' m: ' + ins + ' of ' + sec.length + ' | kinds=' + JSON.stringify(r.rows.reduce((a, x) => { a[x.kind] = (a[x.kind] || 0) + 1; return a; }, {})));
-  } else inc('R1-R4', 'no VIEWS_JSON given: the .rvt view list was not judged');
+    // V7, the held part: reopen the panel with the file's rows in the table
+    const n1 = LOG.length; await pg.evaluate(() => { window.toggleGridOverlay(); window.toggleGridOverlay(); }); await pg.waitForSelector('#grid-overlay-panel .grid-view-btn', { timeout: 60000 }).catch(() => {}); await pg.waitForTimeout(1500);
+    const btns2 = await buttons(), line2 = LOG.slice(n1).filter(l => /§M2D_PANEL rows=/.test(l)).pop() || '', held2 = +(/held=(\d+)/.exec(line2) || [])[1];
+    ck('V7 with the file\'s rows in the table the buttons are unchanged and the file\'s rows are held', sameSet(btns2, listed.map(x => x.view_id)) && held2 === r.rows.length, 'buttons=' + btns2.length + ' listed=' + listed.length + ' held=' + held2 + ' file rows=' + r.rows.length);
+  } else { inc('R1-R4', 'no VIEWS_JSON given: the .rvt view list was not judged'); inc('V7 held', 'no VIEWS_JSON given: no row read from a file is in the table, so "held rows have no button" was not judged'); }
   // V5 + V6: export, reopen here
   const b64 = await pg.evaluate(() => { const b = APP.db.export(); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); });
   const db1 = new SQL.Database(Buffer.from(b64, 'base64')), MV = require(path.join(ROOT, 'common', 'model_views.js')), back = MV.readRows(db1);
   const inPage = await pg.evaluate(() => JSON.stringify(window.ModelViews.readRows(APP.db)));
-  ck('V5 exported and reopened: the same rows', back.length === rows.length + rvtN && JSON.stringify(back) === inPage && back.length > 0, 'reopened=' + back.length + ' expected=' + (rows.length + rvtN));
+  const shape = d => JSON.stringify(d.exec('PRAGMA table_info(model_views)')[0].values.map(r => [r[1], String(r[2]).toUpperCase(), r[5]])), dbM = new SQL.Database(); MV.ensureTables(dbM);   // the page's own CREATE (viewer/grid_overlay.js) against the module's
+  ck('V5 exported and reopened: the same rows, in a table of the module\'s own shape', back.length === rows.length + rvtN && JSON.stringify(back) === inPage && back.length > 0 && shape(db1) === shape(dbM), 'reopened=' + back.length + ' expected=' + (rows.length + rvtN) + ' columns=' + JSON.parse(shape(db1)).length + ' shape == the module\'s DDL: ' + (shape(db1) === shape(dbM)));
   const own = await pg.evaluate(() => ({ same: window.__mvOwn() === window.__mvBefore, chars: window.__mvBefore.length }));
   ck('V6 the model\'s own tables are unchanged by the writes (elements_meta + element_transforms, read in the page before the first write and after the last)', own.same && own.chars > 100, 'chars compared=' + own.chars + ' same=' + own.same);
   if (tableHash(db1) !== tableHash(db0)) console.log('§W_MV REPORT (not judged) the opened page\'s tables differ from the DB file before any write of this change: file=' + tableHash(db0) + ' page=' + tableHash(db1) + ' (the Viewer\'s own load, not the view rows)');

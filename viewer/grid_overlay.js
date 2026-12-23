@@ -49,68 +49,52 @@ function setupGridOverlay(APP) {
   var PANEL_ID = 'grid-overlay-panel';
   var BUBBLE_MAX_SCREEN_FRAC = 0.035; // max 3.5% of smaller screen dimension
 
-  // ── Storey-aware cut height ────────────────────────────────────────
+  // ── The view rows (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-LOCK-ROW) ──
+  // The panel lists rows of model_views (common/model_views.js); a view's camera, cut and drawing rules are read from its row.
+  var viewRows = [];           // the rows the panel lists
 
-  /** Use detectStoreys() to find actual storey floor elevations instead of fixed offsets.
-   *  floor → lowest storey + 1.2m, floor1 → second storey + 1.2m
-   *  +1.2m clears typical slab thickness (0.15–0.3m) and cuts through walls cleanly */
-  function computeStoreyAwareCutZ(mode) {
-    if (!A.db || typeof SectionCut === 'undefined' || !SectionCut.detectStoreys) return null;
-    var storeys = SectionCut.detectStoreys(A.db);
-    if (!storeys.length) return null;
-    var CUT_ABOVE = 1.2; // metres above storey floor — clears slabs
-    // Filter out storeys with very few elements (e.g. "Ground Floor" with 1 element)
-    var significant = storeys.filter(function(s) { return s.elementCount >= 5; });
-    if (!significant.length) significant = storeys;
-
-    // §GRID_STOREY door-aware ranking — Bug #1 fix.
-    // Sub-grade element clusters (foundations, piles) pass elementCount≥5 but have no doors.
-    // Habitable storeys always have doors. Keep the storeys that have a door, lowest floorZ first (G8a).
-    var storeyDoorCounts = {};
-    try {
-      var dr = A.db.exec(
-        "SELECT m.storey, COUNT(*) FROM elements_meta m " +
-        "WHERE m.ifc_class IN ('IfcDoor','IfcDoorStandardCase') " +
-        "AND m.storey IS NOT NULL GROUP BY m.storey"
-      );
-      if (dr.length && dr[0].values.length) {
-        for (var di = 0; di < dr[0].values.length; di++) {
-          storeyDoorCounts[dr[0].values[di][0]] = Number(dr[0].values[di][1]);
-        }
-      }
-    } catch (e) { /* no door metadata — fall back to floorZ order */ }
-
-    var hasDoorData = Object.keys(storeyDoorCounts).length > 0;
-    if (hasDoorData) {
-      // G8a (bim-compiler MODELLER_MASTER §RVT-TOUR AUDIT): "GF" is the LOWEST storey that has a door, "L1" the next one. The old rule (most doors first) put
-      // 'Level 4' first on a 15-storey .rvt building and 'Level 2' first on Duplex. Storeys with no door (foundations, piles, roofs) stay out, as Bug #1 wanted.
-      var doored = significant.filter(function(s) { return (storeyDoorCounts[s.name] || 0) > 0; });
-      if (doored.length) significant = doored;
-      significant = significant.slice().sort(function(a, b) { return a.floorZ - b.floorZ; });   // lowest floor first
-      log('§GRID_STOREY door-aware sort storeyDoors=' + JSON.stringify(storeyDoorCounts));
-    }
-
-    if (mode === 'floor') {
-      var cutZ = significant[0].floorZ + CUT_ABOVE;
-      log('§GRID_STOREY GF cutZ=' + cutZ.toFixed(2) + ' storey="' + significant[0].name +
-          '" floorZ=' + significant[0].floorZ.toFixed(2) +
-          ' doors=' + (storeyDoorCounts[significant[0].name] || 0) +
-          ' (n=' + significant[0].elementCount + ')');
-      return cutZ;
-    } else if (mode === 'floor1' && significant.length > 1) {
-      var cutZ = significant[1].floorZ + CUT_ABOVE;
-      log('§GRID_STOREY L1 cutZ=' + cutZ.toFixed(2) + ' storey="' + significant[1].name +
-          '" floorZ=' + significant[1].floorZ.toFixed(2) +
-          ' doors=' + (storeyDoorCounts[significant[1].name] || 0) +
-          ' (n=' + significant[1].elementCount + ')');
-      return cutZ;
-    }
+  function rowById(id) {
+    for (var i = 0; i < viewRows.length; i++) if (viewRows[i].view_id === id) return viewRows[i];
     return null;
+  }
+
+  /** The Viewer's save of the rows every model gets: this source's rows are replaced, the others stay. Through the dictionary save,
+   *  each column named beside its value, so the writers contract (viewer/questions.json) names this file as a writer of model_views. */
+  function saveComputedRows(rows) {
+    // The table's shape is common/model_views.js's (its DDL); restated here as the app's own CREATE so the Code Dictionary knows the columns of this file's saves
+    // (as viewer/import_db_builder.js restates ifc_grid_axis). W-MODEL-VIEWS V5 fails if the two ever differ.
+    A.db.run('CREATE TABLE IF NOT EXISTS model_views (view_id TEXT PRIMARY KEY, name TEXT, kind TEXT, source TEXT, scale REAL, ox REAL, oy REAL, oz REAL, rx REAL, ry REAL, rz REAL, ux REAL, uy REAL, uz REAL, lx REAL, ly REAL, lz REAL, cut_z REAL, depth REAL, crop TEXT, camera TEXT, storey TEXT, source_ref TEXT, source_sha TEXT, read_at TEXT, confidence TEXT)');
+    DictSave.remove(A.db, 'model_views', { source: 'computed' });
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      DictSave.insert(A.db, 'model_views', { view_id: r.view_id, name: r.name, kind: r.kind, source: r.source, scale: r.scale, ox: r.ox, oy: r.oy, oz: r.oz, rx: r.rx, ry: r.ry, rz: r.rz, ux: r.ux, uy: r.uy, uz: r.uz, lx: r.lx, ly: r.ly, lz: r.lz, cut_z: r.cut_z, depth: r.depth, crop: r.crop, camera: r.camera, storey: r.storey, source_ref: r.source_ref, source_sha: r.source_sha, read_at: r.read_at, confidence: r.confidence });
+    }
+    log('§M2D_PANEL saved source=computed rows=' + rows.length);
+  }
+
+  /** Write the rows every model gets (source=computed), read the table back, keep what may be listed.
+   *  Rows read from a file (source=rvt) are HELD: their frame is not proven against the model. */
+  function loadViewRows(env) {
+    viewRows = [];
+    if (typeof ModelViews === 'undefined' || !A.db) { log('§M2D_PANEL rows=0 listed=0 held=0 — ' + (A.db ? 'model_views.js not loaded' : 'no database') + ': the panel has no view to offer'); return; }
+    var storeys = (typeof SectionCut !== 'undefined' && SectionCut.detectStoreys) ? SectionCut.detectStoreys(A.db) : [];
+    var all = [];
+    try {
+      saveComputedRows(ModelViews.computeRows(env, storeys));
+      all = ModelViews.readRows(A.db);
+    } catch (e) { log('§M2D_PANEL table error: ' + e.message + ' — the computed rows are listed from memory'); all = ModelViews.computeRows(env, storeys); }
+    viewRows = all.filter(function(r) { return r.source !== 'rvt' && ModelViews.styleKey(r); });
+    var by = {};
+    viewRows.forEach(function(r) { var k = ModelViews.styleKey(r); by[k] = (by[k] || 0) + 1; });
+    log('§M2D_PANEL rows=' + all.length + ' listed=' + viewRows.length + ' held=' + (all.length - viewRows.length) +
+        ' by=' + JSON.stringify(by) + (all.length > viewRows.length ? ' (held: read from a file, frame not proven, or a kind with no drawing rule yet)' : ''));
   }
 
   // ── Helpers ───────────────────────────────────────────────────────
 
   function log(msg) { console.log('[GridOverlay] ' + msg); }
+  /** A name read from a model, safe inside markup (a storey's name is the file's text) */
+  function escAttr(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   /** Theme-aware colors — flips with sunglasses */
   function isLight() { return !!A.lightTheme; }
@@ -147,43 +131,6 @@ function setupGridOverlay(APP) {
       log('§GRID_BBOX query error: ' + e.message);
       return fallback;
     }
-  }
-
-  /**
-   * Implementing 2D_027 §10.2 — Witness: W-2D27-FLOORZ
-   * Detect floor level from IfcSlab top, fallback to lowest wall, fallback to zMin.
-   * Returns IFC Z of the floor surface (NOT including foundations/piles).
-   */
-  function _getFloorCutZ(db, envZMin) {
-    if (!db) return envZMin;
-    // Try lowest IfcSlab top surface (= floor level)
-    try {
-      var r = db.exec(
-        "SELECT MIN(t.center_z + t.bbox_z * 0.5) " +
-        "FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid " +
-        "WHERE m.ifc_class = 'IfcSlab'"
-      );
-      if (r.length && r[0].values[0][0] != null) {
-        var slabTop = Number(r[0].values[0][0]);
-        log('§GRID_FLOORCUTZ source=slab top=' + slabTop.toFixed(3));
-        return slabTop;
-      }
-    } catch (e) {}
-    // Fallback: lowest wall center_z (walls never extend below floor)
-    try {
-      var r2 = db.exec(
-        "SELECT MIN(t.center_z - t.bbox_z * 0.5) " +
-        "FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid " +
-        "WHERE m.ifc_class IN ('IfcWall','IfcWallStandardCase')"
-      );
-      if (r2.length && r2[0].values[0][0] != null) {
-        var wallBottom = Number(r2[0].values[0][0]);
-        log('§GRID_FLOORCUTZ source=wall bottom=' + wallBottom.toFixed(3));
-        return wallBottom;
-      }
-    } catch (e) {}
-    log('§GRID_FLOORCUTZ source=fallback zMin=' + envZMin.toFixed(3));
-    return envZMin;
   }
 
   /** Create a circle sprite (billboard) for grid bubble */
@@ -545,69 +492,54 @@ function setupGridOverlay(APP) {
     }
   }
 
-  /** Handle view button click — orchestrates engines → renderer */
+  /** Handle a click on a view's button: lock to its row, draw its contours */
   function onViewBtnClick(e) {
-    var mode = e.currentTarget.getAttribute('data-view');
-    if (!mode) return;
+    var id = e.currentTarget.getAttribute('data-view');
+    if (!id) return;
 
     // Clear previous contours + door arcs/window openings/labels
     if (typeof GridContours !== 'undefined') GridContours.clear(A);
     if (typeof DoorArcs !== 'undefined' && DoorArcs.clearSceneObjects) DoorArcs.clearSceneObjects(A);
 
-    if (mode === 'unlock') {
+    if (id === 'unlock') {
       GridViews.unlockView(A);
     } else {
-      // Floor plans (GF, L1): keep scissors alive — slider controls cut height.
-      // Elevation views (front, rear, left, right, roof): turn scissors off.
-      var isFloor = (mode === 'floor' || mode === 'floor1');
-      if (!isFloor && A.sectionOn && A.toggleSection) {
-        log('§GRID_STOREY scissors off — elevation view mode=' + mode);
+      var row = rowById(id);
+      if (!row) { log('§M2D_PANEL no row for the button "' + id + '" — nothing done'); return; }
+      // A plan with a cut keeps the scissors alive (its slider moves the cut); any other view turns it off.
+      var isPlan = ModelViews.styleKey(row) === 'plan';
+      if (!isPlan && A.sectionOn && A.toggleSection) {
+        log('§GRID_STOREY scissors off — view=' + id);
         A.toggleSection();
       }
-      // If scissors is ON, use its current cut height for the floor plan.
-      // Otherwise use storey-aware detection.
-      var cutZ;
-      if (isFloor && A.sectionOn && A.sectionPlane) {
+      // The scissors' height, while it is on, replaces the row's own cut.
+      var cutZ = row.cut_z;
+      if (isPlan && A.sectionOn && A.sectionPlane) {
         cutZ = A.sectionPlane.constant + (A.modelOffset ? A.modelOffset.z : 0);
-        log('§GRID_STOREY using scissors cutZ=' + cutZ.toFixed(2) + ' for mode=' + mode);
-      } else {
-        cutZ = computeStoreyAwareCutZ(mode);
+        log('§GRID_STOREY using scissors cutZ=' + cutZ.toFixed(2) + ' for view=' + id);
       }
-      GridViews.lockView(A, mode, envCache, cutZ);
-      renderContoursForView(mode, cutZ);
+      GridViews.lockView(A, row, envCache, cutZ);
+      renderContoursForView(ModelViews.styleKey(row), ModelViews.faceOf(row), cutZ, id);
       clampBubbleScales();
     }
     updateViewButtons();
   }
 
   /** Orchestrate: read contourMode from config, call engine, pass to renderer.
-   *  cutZOverride = storey-aware cut height (from computeStoreyAwareCutZ). */
-  function renderContoursForView(mode, cutZOverride) {
+   *  @param {string} key   what the view is (ModelViews.styleKey: 'plan' / 'elevation' / 'roof')
+   *  @param {?string} face the side it looks at (ModelViews.faceOf), for an elevation
+   *  @param {?number} cutZ the cut height of a plan, IFC Z
+   *  @param {string} mode  the view's id, for the log */
+  function renderContoursForView(key, face, cutZ, mode) {
     if (typeof GridConfig === 'undefined') return;
-    var contourMode = GridConfig.contourModeFor(mode);
+    var contourMode = GridConfig.contourModeFor(key);
     if (!contourMode) return; // null = no contours (e.g. roof)
     if ((contourMode === 'section' || contourMode === 'elevation') && A.needGeoDb &&
-        !A.needGeoDb('grid_' + contourMode, function() { renderContoursForView(mode, cutZOverride); })) return;   // §GEO_DB
+        !A.needGeoDb('grid_' + contourMode, function() { renderContoursForView(key, face, cutZ, mode); })) return;   // §GEO_DB
 
     if (contourMode === 'section' && typeof SectionCut !== 'undefined' && typeof GridContours !== 'undefined') {
       // Floor plan: section cut → contours + door arcs
-      var cutZ;
-      if (cutZOverride != null) {
-        cutZ = cutZOverride;
-      } else {
-        var clipCfg = GridConfig.clipFor(mode);
-        var bldH = envCache.zMax - envCache.zMin;
-        if (clipCfg && clipCfg.offset_ratio) {
-          // Ratio-based: relative to full building height (floor1, upper storeys)
-          cutZ = envCache.zMin + bldH * clipCfg.offset_ratio;
-        } else {
-          // Implementing 2D_027 §10.2 — Witness: W-2D27-FLOORZ
-          // Use floor slab top as reference — not raw zMin (which includes foundations)
-          var floorZ = _getFloorCutZ(A.db, envCache.zMin);
-          cutZ = floorZ + ((clipCfg && clipCfg.offset_m) || 1.0);
-          log('§GRID_CUTZ_RESOLVED cutZ=' + cutZ.toFixed(3) + ' floorZ=' + floorZ.toFixed(3) + ' mode=' + mode);
-        }
-      }
+      if (cutZ == null) { log('§GRID_VIEW contours=none view=' + mode + ' — a plan with no cut height'); return; }
 
       // Implementing 2D_028 §2.3 — Witness: W-2D28
       var rules = window._gridRules || {};
@@ -697,17 +629,20 @@ function setupGridOverlay(APP) {
       log('§GRID_VIEW contours=section mode=' + mode + ' cutZ=' + cutZ.toFixed(2));
 
     } else if (contourMode === 'elevation' && typeof Elevation !== 'undefined' && typeof GridContours !== 'undefined') {
-      // Elevation: projected edges + level markers
-      var face = mode; // front/rear/left/right map directly to Elevation face names
+      // Elevation: projected edges + level markers. viewer/elevation.js draws the four sides of the model's own axes.
+      if (face !== 'front' && face !== 'rear' && face !== 'left' && face !== 'right') {
+        log('§GRID_VIEW contours=none view=' + mode + ' — its look is not on a side of the model\'s axes (face=' + face + ')');
+        return;
+      }
       var edgeData = Elevation.generateElevation(A.db, A.libDb, face);
-      GridContours.renderEdges(A, edgeData, mode, envCache);
+      GridContours.renderEdges(A, edgeData, face, envCache);
 
       // Level markers
       if (typeof SectionCut !== 'undefined') {
         var storeys = SectionCut.detectStoreys(A.db);
-        GridContours.renderLevelMarkers(A, storeys, mode, envCache);
+        GridContours.renderLevelMarkers(A, storeys, face, envCache);
       }
-      log('§GRID_VIEW contours=elevation mode=' + mode + ' edges=' + edgeData.length);
+      log('§GRID_VIEW contours=elevation mode=' + mode + ' face=' + face + ' edges=' + edgeData.length);
     }
   }
 
@@ -746,7 +681,7 @@ function setupGridOverlay(APP) {
   // Implementing 2D_031 §P1 — Witness: W-CARD-VIEW
   /** Capture current view state as JSON for card persistence */
   function captureViewState() {
-    var mode = GridViews.activeView() || 'floor';
+    var mode = GridViews.activeView() || 'c:roof';   // the row's view_id (cards saved before the rows hold a preset's name)
     var hidden = Object.keys(GridViews.HIDE_IN_FLOOR || {});
     var cam = GridViews.getCameraState(A);
     // Look up storey name from DB using current cut height
@@ -933,6 +868,8 @@ function setupGridOverlay(APP) {
     var cutVal = sec.cut_value;
     var vs = sec.view_state || null;
     var cardMode = (vs && vs.mode) ? vs.mode : 'floor';
+    // The card's camera is a row's: the view it was saved on, by id; a card saved before the rows names a side ('front') or a plan ('floor', 'floor1': from above).
+    var cardRow = rowById(cardMode) || rowById('c:' + cardMode) || rowById('c:roof');
     var ifcZ = cutVal + (A.modelOffset ? A.modelOffset.z : 0);
 
     if (A.sectionOn && A.toggleSection) A.toggleSection();
@@ -941,7 +878,7 @@ function setupGridOverlay(APP) {
         ' cutVal=' + cutVal.toFixed(2) + ' mode=' + cardMode);
 
     // 1. Camera — ortho top-down, no clip (card handles visibility itself)
-    if (envCache) GridViews.lockView(A, cardMode, envCache, ifcZ, null, true);
+    if (envCache) GridViews.lockView(A, cardRow, envCache, ifcZ, null, true);
 
     // 2. Query DB — one SQL gets all GUIDs for this storey.
     //    If view_state has no storey (legacy card), detect it from cutZ to avoid
@@ -968,7 +905,7 @@ function setupGridOverlay(APP) {
     for (var hi = 0; hi < hideClasses.length; hi++) hideSet[hideClasses[hi]] = 1;
     var fadeSet = { 'IfcSlab': 1, 'IfcPlate': 1 };
     var retainSet = (typeof GridConfig !== 'undefined')
-      ? GridConfig.retainSet(cardMode)
+      ? GridConfig.retainSet('plan')
       : { 'IfcFurnishingElement': 1, 'IfcFurniture': 1 };
 
     var cutY = ifcZ - A.modelOffset.z;
@@ -1070,7 +1007,7 @@ function setupGridOverlay(APP) {
 
     // 4. Contours (clear disposes all: fills, strokes, arcs, stairs, windows, labels)
     if (typeof GridContours !== 'undefined') GridContours.clear(A);
-    try { renderContoursForView('floor', ifcZ); } catch (e) {
+    try { renderContoursForView('plan', null, ifcZ, 'card:' + sec.id); } catch (e) {
       log('§CARD_RESTORE contour error: ' + e.message);
     }
 
@@ -1133,7 +1070,7 @@ function setupGridOverlay(APP) {
     var significant = storeys.filter(function(s) { return s.elementCount >= 5; });
     if (!significant.length) return;
 
-    // Door-count ranking — same as computeStoreyAwareCutZ.
+    // Door-count ranking (the cards' own copy; it goes when the cards fold into the view rows: MODELLER_MASTER §MODELLER-2D, M2D-CARDS).
     // Habitable storeys have doors. Foundation/basement usually has zero.
     var storeyDoorCounts = {};
     try {
@@ -1257,23 +1194,24 @@ function setupGridOverlay(APP) {
     var body = document.getElementById('grid-panel-body');
     if (!body) return;
 
-    // View preset buttons at the top of the panel
-    var viewHtml = '<div style="display:flex;gap:3px;margin:4px 0 6px;flex-wrap:wrap">';
-    var views = [
-      { key: 'floor', label: 'GF' },
-      { key: 'floor1', label: 'L1' },
-      { key: 'front', label: 'Front' },
-      { key: 'rear', label: 'Back' },
-      { key: 'left', label: 'Left' },
-      { key: 'right', label: 'Right' },
-      { key: 'roof', label: 'Roof' },
-      { key: 'unlock', label: '\uD83D\uDD13' }
+    // The views, one button per listed row of model_views, grouped as a project browser groups them
+    var av = GridViews.activeView();
+    var btnOf = function(r) {
+      var nm = String(r.name == null ? r.view_id : r.name), shown = nm.length > 14 ? nm.slice(0, 12) + '\u2026' : nm;
+      return '<button class="grid-view-btn" data-view="' + escAttr(r.view_id) + '" title="' + escAttr(nm) + '" style="' + (r.view_id === av ? VIEW_BTN_ACTIVE : VIEW_BTN_DEFAULT) + '">' + escAttr(shown) + '</button>';
+    };
+    var groups = [
+      { title: 'Plans', rows: viewRows.filter(function(r) { return r.kind === 'plan'; }).sort(function(a, b) {   // lowest cut first, the roof (no cut) last
+          return (a.cut_z == null ? Infinity : a.cut_z) - (b.cut_z == null ? Infinity : b.cut_z); }) },
+      { title: 'Elevations', rows: viewRows.filter(function(r) { return r.kind === 'elevation'; }) }
     ];
-    for (var vi = 0; vi < views.length; vi++) {
-      var vStyle = (views[vi].key === GridViews.activeView()) ? VIEW_BTN_ACTIVE : VIEW_BTN_DEFAULT;
-      viewHtml += '<button class="grid-view-btn" data-view="' + views[vi].key + '" style="' + vStyle + '">' + views[vi].label + '</button>';
+    var viewHtml = '';
+    for (var gi = 0; gi < groups.length; gi++) {
+      if (!groups[gi].rows.length) continue;
+      viewHtml += '<div class="grid-view-group" style="color:' + panelSubText() + ';font-size:10px;margin:4px 0 2px;border-bottom:1px solid ' + panelDivider() + '">' + groups[gi].title + '</div>' +
+        '<div style="display:flex;gap:3px;margin:2px 0 4px;flex-wrap:wrap">' + groups[gi].rows.map(btnOf).join('') + '</div>';
     }
-    viewHtml += '</div>';
+    viewHtml += '<div style="display:flex;gap:3px;margin:2px 0 6px"><button class="grid-view-btn" data-view="unlock" style="' + VIEW_BTN_DEFAULT + '">\uD83D\uDD13</button></div>';
 
     // Saved Cuts removed — scissors is for grid detection only.
 
@@ -1384,8 +1322,8 @@ function setupGridOverlay(APP) {
       saveSBtn.addEventListener('pointerup', function(e) {
         e.stopPropagation();
         // In 2D mode scissors is OFF, so use storey-aware cutZ instead of sectionPlane
-        var mode = GridViews.activeView();
-        var cutZ = computeStoreyAwareCutZ(mode);
+        var aRow = GridViews.activeRow(), mode = aRow ? aRow.name : null;
+        var cutZ = aRow ? aRow.cut_z : null;
         var cutVal;
         if (cutZ != null) {
           cutVal = cutZ - (A.modelOffset ? A.modelOffset.z : 0);
@@ -1698,6 +1636,7 @@ function setupGridOverlay(APP) {
     // Get building envelope from DB — not from scene (scene has 50km ground plane)
     envCache = getBuildingEnvelopeIFC();
     buildGridScene(gridData, envCache);
+    loadViewRows(envCache);        // the rows the panel lists (model_views)
     loadSavedSections();           // fill savedSections[] before buildPanel renders them
     autoCreateCards();             // P3: auto GF + L1 cards on first entry
     buildPanel(gridData);
@@ -1722,8 +1661,7 @@ function setupGridOverlay(APP) {
 
   /** Public: is a 2D floor view currently active? */
   A.isIn2DView = function() {
-    var v = GridViews.activeView();
-    return v === 'floor' || v === 'floor1';
+    return GridViews.isCutPlan();
   };
 
   // React to theme changes (sunglasses toggle) — update line/bubble/panel colors

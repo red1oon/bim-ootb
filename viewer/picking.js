@@ -217,7 +217,7 @@ function setupPicking(A) {
 
     // 2D mode: also pick contour Lines/LineSegments (door arcs, wall outlines, furniture)
     const isFloor2D = typeof GridViews !== 'undefined' &&
-      (GridViews.activeView() === 'floor' || GridViews.activeView() === 'floor1');
+      GridViews.isCutPlan();
     if (isFloor2D) {
       A.raycaster.params.Line = { threshold: 0.3 };
     }
@@ -367,7 +367,7 @@ function setupPicking(A) {
       const ud = hit.object.userData;
       // In floor plan view, constrain Z to near the cut plane so we pick furniture not roof
       const isFloorView = typeof GridViews !== 'undefined' &&
-        (GridViews.activeView() === 'floor' || GridViews.activeView() === 'floor1');
+        GridViews.isCutPlan();
       const zConstraint = isFloorView ? 'AND ABS(t.center_z - ?) < 2.0' : '';
       const params = [ix, ix, iy, iy, iz, iz, ud.storey || '', ud.disc || ''];
       if (isFloorView) params.push(iz);

@@ -52,6 +52,7 @@
   "ListBuilder": "readonly",
   "LocationAxis": "readonly",
   "Materialize": "readonly",
+  "ModelViews": "readonly",
   "ImportKey": "readonly",
   "NavigateControls": "readonly",
   "NavigateEngine": "readonly",

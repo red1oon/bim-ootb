@@ -10,6 +10,9 @@
 //   ensureTables(db) / writeRows(db, rows, source) / writeRaw(db, raw) / readRows(db)     tables model_views and rvt_x_view (the list-shaped overlay family of
 //                                  bim-ootb prompts/RVT_LANE.md §RVT-RICH-DATA); writeRows replaces the rows of ONE source and leaves the others.
 //   toCamera(row, dirFn)           the row's look and up through the caller's axis swap (the Viewer's A.ifc2threeDir).
+//   faceOf(row)                    the side of the model the row looks AT, when its look lies on a model axis (1e-6): front / rear / left / right / top, else null.
+//   styleKey(row)                  what the row IS, for the drawing rules that go with it: 'elevation', 'plan' (a plan with a cut height) or 'roof' (a plan with none).
+//   extentOn(row, env)             the model's extent projected on the row's right and up (metres): the size of the picture before any margin.
 // The eye looks along `look`; right x up = -look. Pure + dual-mode: no THREE, no DOM. Browser: window.ModelViews; node: module.exports.
 (function (ROOT) {
   'use strict';
@@ -37,7 +40,7 @@
     rows.push(mk('c:rear', 'Back', 'elevation', 'computed', c, [0, -1, 0], Z));
     rows.push(mk('c:left', 'Left', 'elevation', 'computed', c, [1, 0, 0], Z));
     rows.push(mk('c:right', 'Right', 'elevation', 'computed', c, [-1, 0, 0], Z));
-    rows.push(mk('c:roof', 'Roof', 'plan', 'computed', c, [0, 0, -1], [0, 1, 0]));
+    rows.push(mk('c:roof', 'Top', 'plan', 'computed', c, [0, 0, -1], [0, 1, 0]));   // the whole model from above; named Top, a storey is often named Roof
     var sig = (storeys || []).filter(function (s) { return s.elementCount >= MIN_STOREY_ELEMENTS; }).slice().sort(function (a, b) { return a.floorZ - b.floorZ; });
     sig.forEach(function (s) {
       var cut = s.floorZ + CUT_ABOVE;
@@ -96,7 +99,19 @@
   /** @param {function(number,number,number):{x:number,y:number,z:number}} dirFn the caller's axis swap for a direction */
   function toCamera(row, dirFn) { return { look: dirFn(row.lx, row.ly, row.lz), up: dirFn(row.ux, row.uy, row.uz), right: dirFn(row.rx, row.ry, row.rz) }; }
 
-  var api = { CUT_ABOVE: CUT_ABOVE, MIN_STOREY_ELEMENTS: MIN_STOREY_ELEMENTS, COLS: COLS, computeRows: computeRows, fromRvtViews: fromRvtViews, ensureTables: ensureTables, writeRows: writeRows, writeRaw: writeRaw, readRows: readRows, toCamera: toCamera };
+  var AXIS_TOL = 1e-6, FACES = [['front', [0, 1, 0]], ['rear', [0, -1, 0]], ['left', [1, 0, 0]], ['right', [-1, 0, 0]], ['top', [0, 0, -1]]];
+  function faceOf(row) {
+    if (!row) return null;
+    for (var i = 0; i < FACES.length; i++) { var f = FACES[i][1]; if (Math.hypot(row.lx - f[0], row.ly - f[1], row.lz - f[2]) < AXIS_TOL) return FACES[i][0]; }
+    return null;
+  }
+  function styleKey(row) { return !row ? null : row.kind === 'elevation' ? 'elevation' : row.kind === 'plan' ? (row.cut_z == null ? 'roof' : 'plan') : null; }
+  function extentOn(row, env) {
+    var d = [env.xMax - env.xMin, env.yMax - env.yMin, env.zMax - env.zMin];
+    return { w: Math.abs(row.rx) * d[0] + Math.abs(row.ry) * d[1] + Math.abs(row.rz) * d[2], h: Math.abs(row.ux) * d[0] + Math.abs(row.uy) * d[1] + Math.abs(row.uz) * d[2] };
+  }
+
+  var api = { CUT_ABOVE: CUT_ABOVE, MIN_STOREY_ELEMENTS: MIN_STOREY_ELEMENTS, COLS: COLS, computeRows: computeRows, fromRvtViews: fromRvtViews, ensureTables: ensureTables, writeRows: writeRows, writeRaw: writeRaw, readRows: readRows, toCamera: toCamera, faceOf: faceOf, styleKey: styleKey, extentOn: extentOn };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   ROOT.ModelViews = api;
 })(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : globalThis));

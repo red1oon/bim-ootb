@@ -1247,6 +1247,7 @@ const PRECACHE_ASSETS = [
   'mesh_import_worker.js',
   // Grid + 2D modules
   'grid_config.js',
+  '../common/model_views.js',   // the view rows behind the 2D panel (MODELLER_MASTER §MODELLER-2D)
   'grid_views.js',
   'grid_door_arcs.js',
   'grid_contours.js',

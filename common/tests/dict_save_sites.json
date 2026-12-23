@@ -119,6 +119,10 @@
   {"file":"modeller/tools/extract_ifc2db.js","line":93,"commit":"4b6862718","fn":"main","table":"storey_elevation","verb":"insertIgnore","via":"prepare","sql":"INSERT OR IGNORE INTO storey_elevation VALUES (?,?,?,?)","args":["r.guid","r.name","r.a","r.z"],"each":true},
   {"file":"modeller/tools/extract_ifc2db.js","line":93,"nth":2,"commit":"4b6862718","fn":"main","table":"spatial_structure","verb":"insertIgnore","via":"prepare","sql":"INSERT OR IGNORE INTO spatial_structure (guid,type,name,parent_guid,object_type,predefined_type,elevation) VALUES (?,?,?,?,?,?,?)","args":["r.guid","'IfcBuildingStorey'","r.name","null","null","null","r.a != null ? r.a : ssOf[r.guid].elevation"],"each":true}
  ],
+ "new": [
+  {"file":"viewer/grid_overlay.js","line":65,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"remove","via":"run","cols":["source"],"where":[]},
+  {"file":"viewer/grid_overlay.js","line":68,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"insert","via":"run","cols":["view_id","name","kind","source","scale","ox","oy","oz","rx","ry","rz","ux","uy","uz","lx","ly","lz","cut_z","depth","crop","camera","storey","source_ref","source_sha","read_at","confidence"],"where":[]}
+ ],
  "stays": [
   {"file":"viewer/find_erp_push.js","line":496,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","sql":"UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?","why":"no schema to prove against: the column BIM_ViewerURL is added at run time by erp/ad_bim_link_overlay.js, the ERP seed does not hold it"},
   {"file":"viewer/streaming.js","line":435,"commit":"ac63bee2f","fn":"A.streamBuilding","table":"elements_meta","sql":"INSERT OR IGNORE INTO elements_meta VALUES (?,?,?,?,?)","why":"left out: its lane has not said yes"},
