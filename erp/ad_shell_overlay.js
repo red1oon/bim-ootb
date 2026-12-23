@@ -6,17 +6,15 @@
 (function (global) {
   'use strict';
   function data() { return global.AD_SHELL_ROWS || (typeof module !== 'undefined' && module.exports ? require('./ad_shell_rows.js') : []); }
-  function count(db, sql) { return Number(db.exec(sql)[0].values[0][0]); }
   // ensure(db) - a sql.js Database. Returns { table: rows added }.
   function ensure(db) {
-    var out = {}, by = {}; data().forEach(function (d) { by[d.table] = d; });
-    var put = function (d, create, insert, n) {
-      if (!d) return; db.run(create(d.columns.map(function (c) { return c[0] + ' ' + c[1]; }).join(', '))); var before = n(), key = d.columns.map(function (c) { return c[0]; }).indexOf(d.table + '_id');
-      d.rows.forEach(function (r) { db.run(insert(d.columns.map(function (c) { return c[0]; }).join(','), d.columns.map(function () { return '?'; }).join(',')), r.concat([r[key]])); }); out[d.table] = n() - before;
-    };
-    put(by.ad_fieldgroup, function (c) { return 'CREATE TABLE IF NOT EXISTS ad_fieldgroup (' + c + ')'; }, function (c, v) { return 'INSERT INTO ad_fieldgroup (' + c + ') SELECT ' + v + ' WHERE NOT EXISTS (SELECT 1 FROM ad_fieldgroup WHERE ad_fieldgroup_id=?)'; }, function () { return count(db, 'SELECT count(*) FROM ad_fieldgroup'); });
-    put(by.ad_tree_favorite, function (c) { return 'CREATE TABLE IF NOT EXISTS ad_tree_favorite (' + c + ')'; }, function (c, v) { return 'INSERT INTO ad_tree_favorite (' + c + ') SELECT ' + v + ' WHERE NOT EXISTS (SELECT 1 FROM ad_tree_favorite WHERE ad_tree_favorite_id=?)'; }, function () { return count(db, 'SELECT count(*) FROM ad_tree_favorite'); });
-    put(by.ad_tree_favorite_node, function (c) { return 'CREATE TABLE IF NOT EXISTS ad_tree_favorite_node (' + c + ')'; }, function (c, v) { return 'INSERT INTO ad_tree_favorite_node (' + c + ') SELECT ' + v + ' WHERE NOT EXISTS (SELECT 1 FROM ad_tree_favorite_node WHERE ad_tree_favorite_node_id=?)'; }, function () { return count(db, 'SELECT count(*) FROM ad_tree_favorite_node'); });
+    var out = {}, by = {}; data().forEach(function (d) { by[d.table] = { rows: d.rows, key: d.columns.map(function (c) { return c[0]; }).indexOf(d.table + '_id'), ddl: d.columns.map(function (c) { return c[0] + ' ' + c[1]; }).join(', '), cols: d.columns.map(function (c) { return c[0]; }).join(','), marks: d.columns.map(function () { return '?'; }).join(',') }; });
+    var g = by.ad_fieldgroup, t = by.ad_tree_favorite, n = by.ad_tree_favorite_node; if (!g || !t || !n) { console.log('§SHELL_OVERLAY none (ad_shell_rows.js not loaded)'); return out; }
+    db.run('CREATE TABLE IF NOT EXISTS ad_fieldgroup (' + g.ddl + ')'); db.run('CREATE TABLE IF NOT EXISTS ad_tree_favorite (' + t.ddl + ')'); db.run('CREATE TABLE IF NOT EXISTS ad_tree_favorite_node (' + n.ddl + ')');
+    var added = function (name) { out[name] = (out[name] || 0) + db.getRowsModified(); };
+    g.rows.forEach(function (r) { db.run('INSERT INTO ad_fieldgroup (' + g.cols + ') SELECT ' + g.marks + ' WHERE NOT EXISTS (SELECT 1 FROM ad_fieldgroup WHERE ad_fieldgroup_id=?)', r.concat([r[g.key]])); added('ad_fieldgroup'); });
+    t.rows.forEach(function (r) { db.run('INSERT INTO ad_tree_favorite (' + t.cols + ') SELECT ' + t.marks + ' WHERE NOT EXISTS (SELECT 1 FROM ad_tree_favorite WHERE ad_tree_favorite_id=?)', r.concat([r[t.key]])); added('ad_tree_favorite'); });
+    n.rows.forEach(function (r) { db.run('INSERT INTO ad_tree_favorite_node (' + n.cols + ') SELECT ' + n.marks + ' WHERE NOT EXISTS (SELECT 1 FROM ad_tree_favorite_node WHERE ad_tree_favorite_node_id=?)', r.concat([r[n.key]])); added('ad_tree_favorite_node'); });
     try { console.log('§SHELL_OVERLAY ensure added=' + JSON.stringify(out) + ' (legacy dictionary rows; boot overlay, outside the team base hash)'); } catch (e) {}
     return out;
   }

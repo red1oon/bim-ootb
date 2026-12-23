@@ -13,6 +13,7 @@
   'use strict';
   var H = null, D = global.document, $ = function (id) { return D.getElementById(id); };
   var WINDOW_MENU = 105, RECENT_MAX = 7, FIRST = 50;   // SystemIDs.WINDOW_MENU, AbstractDesktop.updateRecentMenuItem :181, MenuSearchController.INITIAL_LOADING_SIZE
+  function q(sql) { return H.rows(sql); }
   function app() { return global.APP || {}; }
   function log(m) { console.log('§FRAME ' + m); }
   function lit(v) { return "'" + String(v).replace(/'/g, "''") + "'"; }
@@ -23,7 +24,7 @@
   function on() { return app().actor != null && app().clientId != null; }
 
   // ---- AD_Preference (the user's own rows, org 0) ----
-  function prefRow(attr, win) { return H.rows("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + Number(app().clientId) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
+  function prefRow(attr, win) { return q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + Number(app().clientId) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
   function pref(attr) { var r = on() ? prefRow(attr) : null; return r ? String(r.v) : null; }
   function setPref(attr, value, win) {
     if (!on()) return; var r = prefRow(attr, win); if (r && String(r.v) === String(value)) return;
@@ -58,10 +59,10 @@
   var GLYPH = { W: '\u25a4', R: '\u25a6', P: '\u2699', T: '\u2699', F: '\u21c4', X: '\u25a1', I: '\u24d8' };
 
   // ---- Favourites (AD_Tree_Favorite, AD_Tree_Favorite_Node) ----
-  function favTree() { var r = H.rows("SELECT ad_tree_favorite_id AS id FROM ad_tree_favorite WHERE isactive='Y' AND ad_user_id=" + Number(app().actor))[0]; return r ? Number(r.id) : null; }
+  function favTree() { var r = q("SELECT ad_tree_favorite_id AS id FROM ad_tree_favorite WHERE isactive='Y' AND ad_user_id=" + Number(app().actor))[0]; return r ? Number(r.id) : null; }
   function favRows() {
     var t = favTree(); if (t == null) return [];
-    var rs = H.rows("SELECT ad_tree_favorite_node_id AS id, COALESCE(parent_id,0) AS parent, COALESCE(seqno,0) AS seq, name, issummary AS folder, ad_menu_id AS menu, iscollapsible AS shut, isfavourite AS star FROM ad_tree_favorite_node WHERE isactive='Y' AND ad_tree_favorite_id=" + t + ' AND ad_client_id IN (0,' + Number(app().clientId) + ')');
+    var rs = q("SELECT ad_tree_favorite_node_id AS id, COALESCE(parent_id,0) AS parent, COALESCE(seqno,0) AS seq, name, issummary AS folder, ad_menu_id AS menu, iscollapsible AS shut, isfavourite AS star FROM ad_tree_favorite_node WHERE isactive='Y' AND ad_tree_favorite_id=" + t + ' AND ad_client_id IN (0,' + Number(app().clientId) + ')');
     rs.forEach(function (r) { r.id = Number(r.id); r.parent = Number(r.parent); r.folder = r.folder === 'Y'; r.leaf = r.folder ? null : leafOf(r.menu); });
     var made = function (r) { return r.id < 0 ? 1e12 - r.id : r.id; };   // a row of this device carries a negative id; it is newer than any shipped one
     return rs.filter(function (r) { return r.folder || r.leaf; }).sort(function (a, b) { return Number(a.seq) - Number(b.seq) || (a.name == null) - (b.name == null) || cmp(String(a.name || ''), String(b.name || '')) || made(a) - made(b); });
@@ -128,8 +129,8 @@
   var KIND = { favourites: favGadget, recentitems: recentGadget };
 
   // ---- gadgets: which, where (DashboardHome.select over the user's PA_DashboardPreference rows) ----
-  function prefs() { return on() ? H.rows("SELECT pa_dashboardpreference_id AS id, pa_dashboardcontent_id AS content, isactive, isshowindashboard, columnno, line, iscollapsedbydefault FROM pa_dashboardpreference WHERE ad_org_id=0 AND ad_client_id=" + Number(app().clientId) + ' AND ad_role_id=' + Number(app().roleId) + ' AND ad_user_id=' + Number(app().actor)) : []; }
-  function gadgets() { return global.DashboardHome ? global.DashboardHome.select(function (sql, p) { var i = 0; return H.rows(sql.replace(/\?/g, function () { return lit(p[i++]); })); }, { client: app().clientId, role: app().roleId, user: app().actor }, prefs()) : null; }
+  function prefs() { return on() ? q("SELECT pa_dashboardpreference_id AS id, pa_dashboardcontent_id AS content, isactive, isshowindashboard, columnno, line, iscollapsedbydefault FROM pa_dashboardpreference WHERE ad_org_id=0 AND ad_client_id=" + Number(app().clientId) + ' AND ad_role_id=' + Number(app().roleId) + ' AND ad_user_id=' + Number(app().actor)) : []; }
+  function gadgets() { return global.DashboardHome ? global.DashboardHome.select(function (sql, p) { var i = 0; return q(sql.replace(/\?/g, function () { return lit(p[i++]); })); }, { client: app().clientId, role: app().roleId, user: app().actor }, prefs()) : null; }
   function drawWest() {
     var host = $('idmp-west'); if (!host || !on()) return; var g = gadgets(); if (!g) { log('west waits (dashboard_home.js not loaded)'); return; }
     host.textContent = ''; var names = [];
@@ -167,7 +168,7 @@
     d.body.appendChild(wrap); fill();
   }
   // Automatic Launch: LoginOpenSequenceDialog (LoginOpenSeqNo 0, 1, 2 ... in the picked order, empty = not launched) and DefaultDesktop.automaticOpen
-  function launchRows() { var t = favTree(); return t == null ? [] : H.rows('SELECT ad_tree_favorite_node_id AS id, ad_menu_id AS menu, loginopenseqno AS seq FROM ad_tree_favorite_node WHERE ad_menu_id>0 AND isactive=\'Y\' AND ad_tree_favorite_id=' + t).map(function (r) { var n = leafOf(r.menu); return { id: r.id, leaf: n, name: n && n.name, old: r.seq, at: r.seq == null || r.seq === '' ? null : Number(r.seq) }; }).filter(function (r) { return r.leaf; }); }
+  function launchRows() { var t = favTree(); return t == null ? [] : q('SELECT ad_tree_favorite_node_id AS id, ad_menu_id AS menu, loginopenseqno AS seq FROM ad_tree_favorite_node WHERE ad_menu_id>0 AND isactive=\'Y\' AND ad_tree_favorite_id=' + t).map(function (r) { var n = leafOf(r.menu); return { id: r.id, leaf: n, name: n && n.name, old: r.seq, at: r.seq == null || r.seq === '' ? null : Number(r.seq) }; }).filter(function (r) { return r.leaf; }); }
   function launchDialog() {
     var rs = launchRows(), next = 1 + Math.max.apply(null, [-1].concat(rs.map(function (r) { return r.at == null ? -1 : r.at; }))), d = dialog(H.msg('AutoLaunch', 'Automatic Launch'));
     lists(d, rs, function (r) { return r.at != null; }, function (r, v) { r.at = v ? next++ : null; }, H.msg('Selected', 'Selected'), function (a, b) { return a.at != null ? a.at - b.at : cmp(a.name, b.name); });
@@ -195,7 +196,7 @@
   function preference(anchor) {   // WPreference: More Preferences, My Profile, Manage Gadgets
     var old = $('idmp-pref'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'), r = anchor.getBoundingClientRect(); p.id = 'idmp-pref'; p.style.right = Math.max(4, global.innerWidth - r.right) + 'px'; p.style.top = r.bottom + 'px';
     var link = function (t, fn) { p.appendChild(btn('df-link', t, t, function () { p.remove(); fn(); })); };
-    var up = H.rows("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)='ad_userpreference'")[0], me = leafOf(53246);   // Env.getZoomWindowID, SystemIDs.MY_PROFILE_MENU_ID
+    var up = q("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)='ad_userpreference'")[0], me = leafOf(53246);   // Env.getZoomWindowID, SystemIDs.MY_PROFILE_MENU_ID
     if (up && H.windowAccess(up.w)) link(H.msg('MorePreferences', 'More Preferences'), function () { opened(); H.openWindow(Number(up.w)); });
     if (me) link(me.name, function () { run(me); }); link(H.msg('ManageGadgets', 'Manage Gadgets'), gadgetDialog); D.body.appendChild(p);
   }
@@ -206,20 +207,20 @@
   function menuList(text) {
     var ls = leaves().map(function (n) { return n; }).sort(function (a, b) { return cmp(String(a.name), String(b.name)); }), r = prefRow(app().roleId + '|RecentMenuItems', WINDOW_MENU);
     var top = (r && r.v ? String(r.v).split(',') : []).map(function (id) { return ls.filter(function (n) { return String(n.id) === id; })[0]; }).filter(Boolean);
-    ls = top.concat(ls.filter(function (n) { return top.indexOf(n) < 0; })); var q = plain(text).trim();
-    return q ? ls.filter(function (n) { var l = plain(n.name); return q.length < 3 ? l.indexOf(q) === 0 : l.indexOf(q) >= 0; }) : ls;
+    ls = top.concat(ls.filter(function (n) { return top.indexOf(n) < 0; })); var typed = plain(text).trim();
+    return typed ? ls.filter(function (n) { var l = plain(n.name); return typed.length < 3 ? l.indexOf(typed) === 0 : l.indexOf(typed) >= 0; }) : ls;
   }
   function documents(text) {   // doSearch :  "/CODE text" over AD_SearchDefinition; a definition without a code answers plain text
-    var m = /^\/(\S+) (.*)$/.exec(text), defs = H.rows("SELECT * FROM ad_searchdefinition WHERE isactive='Y' AND " + (m ? 'upper(transactioncode)=' + lit(m[1].toUpperCase()) : 'transactioncode IS NULL')), str = m ? m[2] : text, out = [];
+    var m = /^\/(\S+) (.*)$/.exec(text), defs = q("SELECT * FROM ad_searchdefinition WHERE isactive='Y' AND " + (m ? 'upper(transactioncode)=' + lit(m[1].toUpperCase()) : 'transactioncode IS NULL')), str = m ? m[2] : text, out = [];
     defs.forEach(function (d) {
-      var t = H.rows('SELECT tablename AS t FROM ad_table WHERE ad_table_id=' + Number(d.ad_table_id))[0], tn = t && t.t, like = d.datatype === 'I' ? String(Number(str.replace(/\D/g, ''))) : lit(/%$/.test(str) ? str : str + '%'), key = tn + '_ID', base;
+      var t = q('SELECT tablename AS t FROM ad_table WHERE ad_table_id=' + Number(d.ad_table_id))[0], tn = t && t.t, like = d.datatype === 'I' ? String(Number(str.replace(/\D/g, ''))) : lit(/%$/.test(str) ? str : str + '%'), key = tn + '_ID', base;
       if (!tn) return;
-      if (d.searchtype === 'T') { var c = H.rows('SELECT columnname AS c FROM ad_column WHERE ad_column_id=' + Number(d.ad_column_id))[0].c; base = 'SELECT ' + key + ' AS id FROM ' + tn + ' WHERE ' + (d.datatype === 'I' ? c + '=' + like : 'upper(' + c + ') LIKE upper(' + like + ')'); }
+      if (d.searchtype === 'T') { var c = q('SELECT columnname AS c FROM ad_column WHERE ad_column_id=' + Number(d.ad_column_id))[0].c; base = 'SELECT ' + key + ' AS id FROM ' + tn + ' WHERE ' + (d.datatype === 'I' ? c + '=' + like : 'upper(' + c + ') LIKE upper(' + like + ')'); }
       else base = 'SELECT ' + key + ' AS id FROM (' + String(d.query).replace(/\?/g, like).replace(/@#AD_Client_ID@/gi, Number(app().clientId)).replace(/@#AD_Org_ID@/gi, Number(app().orgId)) + ')';
-      var has = function (c) { return H.rows('SELECT 1 AS x FROM ad_column WHERE ad_table_id=' + Number(d.ad_table_id) + " AND isactive='Y' AND lower(columnname)=" + lit(c)).length; }, trx = has('issotrx') ? 'issotrx' : has('isreceipt') && Number(d.po_window_id) ? 'isreceipt' : null;
+      var has = function (c) { return q('SELECT 1 AS x FROM ad_column WHERE ad_table_id=' + Number(d.ad_table_id) + " AND isactive='Y' AND lower(columnname)=" + lit(c)).length; }, trx = has('issotrx') ? 'issotrx' : has('isreceipt') && Number(d.po_window_id) ? 'isreceipt' : null;
       [[d.ad_window_id, 'Y'], [d.po_window_id, 'N']].forEach(function (w) {
         if (!Number(w[0]) || !H.windowAccess(w[0])) return; var where = Number(d.po_window_id) && trx ? ' AND ' + trx + "='" + w[1] + "'" : '';
-        H.rows('SELECT ' + key + ' AS id FROM ' + tn + ' WHERE ' + key + ' IN (' + base + ') AND ad_client_id IN (0,' + Number(app().clientId) + ')' + where + ' LIMIT ' + (Number(H.config('MAX_RESULTS_PER_SEARCH_IN_DOCUMENT_CONTROLLER')) || 3))
+        q('SELECT ' + key + ' AS id FROM ' + tn + ' WHERE ' + key + ' IN (' + base + ') AND ad_client_id IN (0,' + Number(app().clientId) + ')' + where + ' LIMIT ' + (Number(H.config('MAX_RESULTS_PER_SEARCH_IN_DOCUMENT_CONTROLLER')) || 3))
           .forEach(function (r) { out.push({ win: Number(w[0]), name: H.windowName(w[0]), label: H.identify(tn, r.id), col: key, id: r.id }); });
       });
     });
@@ -230,10 +231,10 @@
     if (text.charAt(0) === '/') tab = 1;
     var bar = el('div', 'gs-tabs'); [H.msg('Menu', 'Menu'), H.msg('search', 'Search')].forEach(function (t, i) { var b = btn('gs-tab' + (i === tab ? ' sel' : ''), t, t, function () { tab = i; more = false; drawSearch(); search().focus(); }); bar.appendChild(b); }); pop.appendChild(bar); pop.appendChild(list);
     if (tab === 0) {
-      var ls = menuList(text), st = starred(), cut = !more && ls.length > FIRST, q = plain(text).trim();
+      var ls = menuList(text), st = starred(), cut = !more && ls.length > FIRST, typed = plain(text).trim();
       (cut ? ls.slice(0, FIRST) : ls).forEach(function (n) {
-        var row = el('div', 'gs-row'), nm = el('span', 'nm'), at = q ? plain(n.name).indexOf(q) : -1; row.setAttribute('data-menu-id', n.id); row.appendChild(el('span', 'ic', GLYPH[n.action] || '\u00b7'));
-        if (at >= 0) { var cut = function (x) { return x.replace(/&/g, ''); }; nm.appendChild(D.createTextNode(cut(n.name.slice(0, at)))); nm.appendChild(el('b', null, cut(n.name.slice(at, at + q.length)))); nm.appendChild(D.createTextNode(cut(n.name.slice(at + q.length)))); }   // component/Label drops '&' (the highlighted parts are Labels, :720-745)
+        var row = el('div', 'gs-row'), nm = el('span', 'nm'), at = typed ? plain(n.name).indexOf(typed) : -1; row.setAttribute('data-menu-id', n.id); row.appendChild(el('span', 'ic', GLYPH[n.action] || '\u00b7'));
+        if (at >= 0) { var cut = function (x) { return x.replace(/&/g, ''); }; nm.appendChild(D.createTextNode(cut(n.name.slice(0, at)))); nm.appendChild(el('b', null, cut(n.name.slice(at, at + typed.length)))); nm.appendChild(D.createTextNode(cut(n.name.slice(at + typed.length)))); }   // component/Label drops '&' (the highlighted parts are Labels, :720-745)
          else nm.textContent = n.name; row.appendChild(nm);
         if (n.action === 'W' && H.newable(n.windowId)) row.appendChild(btn('gs-new', '\uff0b', H.msg('New', 'New'), function () { run(n, true); }));
         var has = st[Number(n.id)] != null, star = btn('gs-star', has ? '\u2605' : '\u2606', has ? H.msg('RemoveFromFavourites', 'Remove From Favourites') : H.msg('AddToFavourites', 'Add To Favourites'), function () {
@@ -242,7 +243,7 @@
       });
       if (cut) { var mo = el('div', 'gs-row gs-more', '...'); mo.addEventListener('click', function () { more = true; drawSearch(); }); list.appendChild(mo); }
       if (!ls.length) list.appendChild(el('div', 'gs-none', H.msg('FindZeroRecords', 'No Records found')));
-    } else if (!text || (text.charAt(0) === '/' && text.indexOf(' ') < 0)) H.rows("SELECT transactioncode AS c, name FROM ad_searchdefinition WHERE isactive='Y' AND transactioncode IS NOT NULL ORDER BY transactioncode").forEach(function (d) { list.appendChild(el('div', 'gs-guide', '/' + d.c + ' ' + d.name)); });
+    } else if (!text || (text.charAt(0) === '/' && text.indexOf(' ') < 0)) q("SELECT transactioncode AS c, name FROM ad_searchdefinition WHERE isactive='Y' AND transactioncode IS NOT NULL ORDER BY transactioncode").forEach(function (d) { list.appendChild(el('div', 'gs-guide', '/' + d.c + ' ' + d.name)); });
     else { var last = null; documents(text).forEach(function (r) { if (r.name !== last) list.appendChild(el('div', 'gs-win', last = r.name)); var row = el('div', 'gs-row gs-doc', r.label), go = function () { closeAll(); opened(); H.zoom(r.win, r.col, r.id); }; row.addEventListener('click', go); list.appendChild(row); items.push({ row: row, label: r.label, go: go }); }); }
     pop.hidden = false;
   }
