@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert', '--ad']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -33,6 +33,7 @@ const EXTRA = [
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
+  ['ad', 'ask the Application Dictionary, live (never a copy): ad <Table> lists its columns (name, reference, a list\'s values or the table pointed at, the code registered on each) and where a user meets it; ad <Table>.<Column> gives that column\'s dictionary row, then every layer of code that fires on it with its line and Java file. The app\'s own dictionary is asked (the headless kernel: seed, patch file, boot overlays); --ad <file> asks a saved tenant. Saved questions: q @column, @columns, @list, @windows-of, @code-of-window, @window-of', 'code-facts ad C_Order.DocStatus'],
   ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your change should run, those that PROVE a changed file first, the ones that only name it counted; --changed --run runs the ones in tests/ci_fast_tier.json, one at a time, and says why each other one was not run). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
   ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
@@ -49,7 +50,7 @@ const EXTRA = [
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -79,8 +80,19 @@ async function askQuery(expr) {
     let made = ''; try { made = db.exec("SELECT Value FROM CF_Meta WHERE Name='head'")[0].values[0][0]; } catch (e) { /* not a code dictionary */ }
     if (head && made && head !== made) process.stderr.write('code-facts q: stale: the dictionary was generated at ' + made.slice(0, 9) + ', this tree is at ' + head.slice(0, 9) + '. Run: node devtools/code-facts/code-facts.js dict\n');
   }
+  // JASAD V1: on the Code Dictionary, a question may also ask the Application Dictionary. It is ASKED (the headless kernel is started for it), never copied: a Query on a table
+  //   that is not a CF_ table goes to it, and AD.<name>(…) are the questions that need both sides (devtools/code-facts/ad_ref.js).
+  let Bound = Query.on(db), AD = null;
+  if (own && SAVED.needsAd(expr)) {
+    const R = require(path.join(__dirname, 'ad_ref.js')), D = await R.open({ root: S.ROOT, ad: opt('--ad') });
+    if (!D.ok) { process.stderr.write('code-facts q: ' + D.why + '\n'); db.close(); return 1; }
+    process.stderr.write(D.line + '\n');
+    const QD = Bound, QA = Query.on({ query: D.q });
+    Bound = function (tableName, whereClause) { return new (/^CF_/i.test(String(tableName)) ? QD : QA)(tableName, whereClause); };
+    AD = R.api(D, QD);
+  }
   let v;
-  try { v = SAVED.run(expr, Query.on(db)); }
+  try { v = SAVED.run(expr, Bound, AD); }
   catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
   db.close();
   if (!argv.includes('--json') && Array.isArray(v) && v.length && v[0] && v[0].WitnessFile != null && v[0].LastVerdict === undefined) { const IM = require(path.join(__dirname, 'impact.js')); v = v.map(r => Object.assign({}, r, { LastVerdict: IM.lastVerdict(r.WitnessFile) })); }   // A1: a witness's last verdict is read live, never stored; only in the printed table: --json stays the Query's own rows
@@ -164,6 +176,20 @@ if (require.main === module) (async () => {
     const r = SS.summarise(file, S.ROOT);
     if (hook) { process.stderr.write(r.text + '\n'); process.exit(2); }
     process.stdout.write(r.text + '\n' + r.line + '\n'); return;
+  }
+  if (verb === 'ad') {   // JASAD V1: the short form of q @columns / q @column, with where a user meets the table
+    const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0] || '', m = /^([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?$/.exec(a);
+    if (!m) { process.stderr.write('code-facts ad needs <Table> or <Table>.<Column>\n' + help('ad')); process.exit(1); }
+    const R = require(path.join(__dirname, 'ad_ref.js')), ai = argv.indexOf('--ad'), D = await R.open({ root: S.ROOT, ad: ai >= 0 ? argv[ai + 1] : null });
+    if (!D.ok) { process.stderr.write('code-facts ad: ' + D.why + '\n'); process.exit(1); }
+    process.stderr.write(D.line + '\n');
+    const rows = m[2] ? R.column(D, m[1], m[2]) : R.columns(D, m[1]), json = argv.includes('--json');
+    if (!rows.length) { process.stderr.write('code-facts ad: the dictionary has no ' + (m[2] ? 'column ' + m[1] + '.' + m[2] : 'table ' + m[1]) + ' (a BIM or a tool table is not in it: code-facts q @writers ' + m[1] + ')\n'); process.exit(1); }
+    if (json) { process.stdout.write(JSON.stringify(m[2] ? rows : { columns: rows, windows: R.windowsOf(D, m[1]) }, null, 1) + '\n'); process.exit(0); }
+    printTable(rows);
+    if (!m[2]) { const w = R.windowsOf(D, m[1]); process.stdout.write('\nwhere a user meets it:\n'); if (w.length) printTable(w); else process.stdout.write('on no window\n');
+      process.stdout.write('\nthe code on it: code-facts q @writers ' + m[1].toLowerCase() + ' · q @readers ' + m[1].toLowerCase() + ' · one column: code-facts ad ' + m[1] + '.<Column>\n'); }
+    process.exit(0);   // the kernel keeps no timer of ours, but its modules may: the answer is printed, leave
   }
   if (verb === 'q') { const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1])); process.exitCode = /^@/.test(a[0] || '') ? await savedQuery(a[0].slice(1), a.slice(1)) : await askQuery(a[0]); return; }
   if (verb === 'broken' || verb === 'unread') {   // JASAD O1: devtools/code-facts/fields.js (ONE lib over the field index's own sites file)
