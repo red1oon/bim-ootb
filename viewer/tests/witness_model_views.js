@@ -9,9 +9,9 @@
 //      (front looks along +y, rear -y, left +x, right -x, all with z up; the roof and every plan look straight down with +y up: what the seven presets were) (< 2e-6 rad: the page's orbit control holds a top view 1e-6 rad off the vertical);
 //      its half width and half height == the model's extent on the row's right and up x 1.5, fitted to the window, computed HERE; a plan with a cut logs §VIEW_CLIP at its cut_z (1 cm), any other row logs none
 //   V4 every plan row's cut_z == that storey's floor + 1.2 m
-//   V5 written into the DB, the DB exported, reopened HERE, read back: the same rows
+//   V5 written into the DB, the DB exported, reopened HERE, read back: the same rows; and the table the PAGE created has the columns, types and key of the module's own DDL (the Viewer restates the CREATE)
 //   V6 writing the rows leaves elements_meta and element_transforms unchanged (the overlay never touches the model's own tables)
-//   V7 the panel's buttons == the listed rows of the table (set equality; its own line §M2D_PANEL says the same counts); with VIEWS_JSON, after the file's rows are written and the panel reopened: still the same buttons, held == the file's rows
+//   V7 the panel's buttons == the listed rows of the table (set equality; its own line §M2D_PANEL says the same counts), grouped Plans (lowest cut first, the view from above last) and Elevations; with VIEWS_JSON, after the file's rows are written and the panel reopened: still the same buttons, held == the file's rows
 //   V8 the saved cards still restore through a row (their code was touched, not moved: M2D-CARDS is a later step): for EVERY card button the page shows (X of N, N from the panel), the camera is orthographic and straight down,
 //      locked camera-only to a row, the section contours are drawn at the card's own cut height (the saved_sections row read HERE from the page's DB, 1 cm), and no contour error is logged
 //   With VIEWS_JSON=<upstream rvt-views output of the SAME model> (private; never committed):
@@ -72,6 +72,10 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   const sameSet = (a, b) => a.length === b.length && a.slice().sort().join('\n') === b.slice().sort().join('\n');
   const btns = await buttons(), panelLine = LOG.filter(l => /§M2D_PANEL rows=/.test(l)).pop() || '', pl = k => +(new RegExp(k + '=(\\d+)').exec(panelLine) || [])[1];
   ck('V7 the panel\'s buttons == the listed rows of model_views', listed.length > 0 && sameSet(btns, listed.map(r => r.view_id)) && pl('rows') === got.all.length && pl('listed') === listed.length, 'buttons=' + btns.length + ' listed rows=' + listed.length + ' table rows=' + got.all.length + ' | the page\'s line: rows=' + pl('rows') + ' listed=' + pl('listed') + ' held=' + pl('held'));
+  const groups = await pg.evaluate(() => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-group')).map(h => ({ title: h.textContent, ids: Array.from(h.nextElementSibling.querySelectorAll('.grid-view-btn')).map(b => b.getAttribute('data-view')) })));
+  const wantPlans = listed.filter(r => r.kind === 'plan').sort((a, b) => (a.cut_z == null ? Infinity : a.cut_z) - (b.cut_z == null ? Infinity : b.cut_z)).map(r => r.view_id), wantElev = listed.filter(r => r.kind === 'elevation').map(r => r.view_id);
+  const gP = groups.find(g => g.title === 'Plans') || { ids: [] }, gE = groups.find(g => g.title === 'Elevations') || { ids: [] };
+  ck('V7 the panel groups them: Plans lowest cut first with the view from above last, then Elevations', JSON.stringify(gP.ids) === JSON.stringify(wantPlans) && sameSet(gE.ids, wantElev) && groups.length === (wantPlans.length ? 1 : 0) + (wantElev.length ? 1 : 0), 'groups=[' + groups.map(g => g.title + ':' + g.ids.length).join(', ') + '] plans in order=' + (JSON.stringify(gP.ids) === JSON.stringify(wantPlans)) + ' last plan button=' + gP.ids[gP.ids.length - 1]);
   // V3: every listed row, by its own button
   const STATED = id => id.indexOf('c:plan:') === 0 || id === 'c:roof' ? { look: [0, 0, -1], up: [0, 1, 0] } : ({ 'c:front': { look: [0, 1, 0], up: [0, 0, 1] }, 'c:rear': { look: [0, -1, 0], up: [0, 0, 1] }, 'c:left': { look: [1, 0, 0], up: [0, 0, 1] }, 'c:right': { look: [-1, 0, 0], up: [0, 0, 1] } })[id] || null;
   const e = got.env, D = [e.xMax - e.xMin, e.yMax - e.yMin, e.zMax - e.zMin], proj = a => Math.abs(a[0]) * D[0] + Math.abs(a[1]) * D[1] + Math.abs(a[2]) * D[2];
@@ -140,7 +144,8 @@ const R = r => [r.rx, r.ry, r.rz], U = r => [r.ux, r.uy, r.uz], L = r => [r.lx, 
   const b64 = await pg.evaluate(() => { const b = APP.db.export(); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); });
   const db1 = new SQL.Database(Buffer.from(b64, 'base64')), MV = require(path.join(ROOT, 'common', 'model_views.js')), back = MV.readRows(db1);
   const inPage = await pg.evaluate(() => JSON.stringify(window.ModelViews.readRows(APP.db)));
-  ck('V5 exported and reopened: the same rows', back.length === rows.length + rvtN && JSON.stringify(back) === inPage && back.length > 0, 'reopened=' + back.length + ' expected=' + (rows.length + rvtN));
+  const shape = d => JSON.stringify(d.exec('PRAGMA table_info(model_views)')[0].values.map(r => [r[1], String(r[2]).toUpperCase(), r[5]])), dbM = new SQL.Database(); MV.ensureTables(dbM);   // the page's own CREATE (viewer/grid_overlay.js) against the module's
+  ck('V5 exported and reopened: the same rows, in a table of the module\'s own shape', back.length === rows.length + rvtN && JSON.stringify(back) === inPage && back.length > 0 && shape(db1) === shape(dbM), 'reopened=' + back.length + ' expected=' + (rows.length + rvtN) + ' columns=' + JSON.parse(shape(db1)).length + ' shape == the module\'s DDL: ' + (shape(db1) === shape(dbM)));
   const own = await pg.evaluate(() => ({ same: window.__mvOwn() === window.__mvBefore, chars: window.__mvBefore.length }));
   ck('V6 the model\'s own tables are unchanged by the writes (elements_meta + element_transforms, read in the page before the first write and after the last)', own.same && own.chars > 100, 'chars compared=' + own.chars + ' same=' + own.same);
   if (tableHash(db1) !== tableHash(db0)) console.log('§W_MV REPORT (not judged) the opened page\'s tables differ from the DB file before any write of this change: file=' + tableHash(db0) + ' page=' + tableHash(db1) + ' (the Viewer\'s own load, not the view rows)');

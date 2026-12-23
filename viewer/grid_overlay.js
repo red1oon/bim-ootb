@@ -61,7 +61,9 @@ function setupGridOverlay(APP) {
   /** The Viewer's save of the rows every model gets: this source's rows are replaced, the others stay. Through the dictionary save,
    *  each column named beside its value, so the writers contract (viewer/questions.json) names this file as a writer of model_views. */
   function saveComputedRows(rows) {
-    ModelViews.ensureTables(A.db);
+    // The table's shape is common/model_views.js's (its DDL); restated here as the app's own CREATE so the Code Dictionary knows the columns of this file's saves
+    // (as viewer/import_db_builder.js restates ifc_grid_axis). W-MODEL-VIEWS V5 fails if the two ever differ.
+    A.db.run('CREATE TABLE IF NOT EXISTS model_views (view_id TEXT PRIMARY KEY, name TEXT, kind TEXT, source TEXT, scale REAL, ox REAL, oy REAL, oz REAL, rx REAL, ry REAL, rz REAL, ux REAL, uy REAL, uz REAL, lx REAL, ly REAL, lz REAL, cut_z REAL, depth REAL, crop TEXT, camera TEXT, storey TEXT, source_ref TEXT, source_sha TEXT, read_at TEXT, confidence TEXT)');
     DictSave.remove(A.db, 'model_views', { source: 'computed' });
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
