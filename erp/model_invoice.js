@@ -625,14 +625,10 @@
     (info.derived = info.derived || {});
     l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';                                       // :159-169
     if (asset) l.a_asset_group_id = T.assetGroupId(trx, p); else { l.a_asset_group_id = null; l.a_asset_id = null; }
-    if (asset) {                                                                                                           // :173-190 (m is the MInvoiceLine here)
-      if (l.a_capvsexp === 'Exp' && !nz(l.a_asset_id)) return '@FillMandatory@ ' + faElement(trx, 'A_Asset_ID');           // :176-178 FillMandatoryException(A_Asset_ID)
-      if (D(l.linenetamt).signum() === 0) return '@FillMandatory@ ' + faElement(trx, 'QtyEntered') + ', ' + faElement(trx, 'PriceEntered');   // :181-183
-      if (T.isStocked(p)) return 'Product ' + p.name + ' is the asset type, but is stocked!';                            // :186-189 AssetProductStockedException.java:44
-    }
+    // :173-190 (Expense without an asset, zero line amount, stocked asset product) never runs from the validator: modelChange passes SetGetUtil.wrap(po) (:105), MInvoiceLine is not a SetGetModel,
+    //   so wrap returns an anonymous wrapper (SetGetUtil.java:665-689) and `m instanceof MInvoiceLine` (:173) is false. Measured on the pilot: a zero-amount line of an asset product is saved.
     return null;
   }
-  function faElement(trx, col) { var r = trx.q('SELECT name FROM ad_element WHERE lower(columnname)=?', [col.toLowerCase()])[0]; return r && r.name != null ? r.name : col; }   // Msg.translate of "@Column@" (FillMandatoryException.buildMessage :44-52)
   function faAfter(ctx, info) {
     var trx = ctx.trx; if (!trx) return null;
     var inv = trx.get('c_invoice', info.record.c_invoice_id); if (!inv) return null;
