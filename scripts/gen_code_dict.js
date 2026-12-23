@@ -378,11 +378,14 @@ function defaultRefs(root, app) {
   return out;
 }
 
-/** JASAD R1: file -> the apps whose <app>/modules.json lists it (the manifest is the one list), and that manifest's entry. */
+/** JASAD R1: file -> the apps whose <app>/modules.json lists it (the manifest is the one list), and that manifest's entry. Listed = a module of its own, or a file a
+ *  module's (or an inline page script's) deps / uses name: a worker's importScripts file is listed only there (common/ifc_grid_read.js). */
 function manifests(root) {
-  const by = {}; for (const a of PAGE_APPS) { try { by[a] = JSON.parse(fs.readFileSync(path.join(root, a, 'modules.json'), 'utf8')).modules || {}; } catch (e) { by[a] = {}; /* an app with no manifest yet */ } }
+  const by = {}, named = {}; for (const a of PAGE_APPS) { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(root, a, 'modules.json'), 'utf8')); } catch (e) { /* an app with no manifest yet */ }
+    by[a] = j.modules || {}; named[a] = new Set(Object.values(by[a]).concat(Object.values(j.inline || {})).flatMap(r => (r.deps || []).concat(r.uses || []))); }
   const entry = (a, f) => by[a][f] || by[a][f.replace(a + '/', '')];
-  return { entry, loadedBy: f => PAGE_APPS.filter(a => entry(a, f)) };
+  const loadedBy = f => PAGE_APPS.filter(a => entry(a, f) || named[a].has(f));
+  return { entry, loadedBy, lists: (app, f) => loadedBy(f).includes(app) };   // lists: may `app` take the static DDL of the shared file f? (build and W-DICT-SAVE ask this one)
 }
 
 /**
@@ -435,7 +438,7 @@ async function build(o) {
   //    o.ddl (JASAD I2, a one-file run): the static DDL the REST of the tree runs, [{file, line, text}] from the dictionary, taken in the same file order
   const ddlUnits = []; for (const s of scanned) for (const u of s.units) if (!u.text.includes(MARK)) ddlUnits.push({ file: s.file, line: u.line, text: u.text });
   //    R1: an app also takes the static DDL of the common files its manifest lists, AFTER its own (where both create a table, the app's definition stays)
-  for (const c of commonScans) if (MF.loadedBy(c.file).includes(app)) for (const u of c.units) if (!u.text.includes(MARK)) ddlUnits.push({ file: c.file, line: u.line, text: u.text });
+  for (const c of commonScans) if (MF.lists(app, c.file)) for (const u of c.units) if (!u.text.includes(MARK)) ddlUnits.push({ file: c.file, line: u.line, text: u.text });
   const shared = f => app !== 'common' && f.startsWith('common/') ? 1 : 0;
   if (o.ddl) ddlUnits.push(...o.ddl);
   ddlUnits.sort((a, b) => shared(a.file) - shared(b.file) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
@@ -554,8 +557,8 @@ async function build(o) {
     let cols = ''; try { const r = ref.exec(`SELECT group_concat(name, ', ') FROM pragma_table_info('${t.replace(/'/g, "''")}')`); cols = (r[0] && r[0].values[0][0]) || ''; } catch (e) { /* not in the reference schema */ }
     tables.push({ name: t, source: tableSrc.get(t) || (t === 'sqlite_master' || t === 'sqlite_schema' ? 'sqlite' : 'not in the reference schema'), kind: roots.kinds.get(t) || '', columns: cols });
   }
-  const modules = files.map(f => { const by = MF.loadedBy(f), from = app === 'common' ? by[0] : by.includes(app) ? app : null, m = from ? MF.entry(from, f) : null;   // R1: a shared file is "in a manifest" when any app lists it; load / owner / deps are the first such app's
-    return { app, file: f, inManifest: m ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0, loadedBy: by.join(', ') }; });
+  const modules = files.map(f => { const by = MF.loadedBy(f), from = app === 'common' ? by.find(a => MF.entry(a, f)) : app, m = from ? MF.entry(from, f) : null;   // R1: a shared file is "in a manifest" when any app lists it; load / owner / deps are the first app's that has it as a module
+    return { app, file: f, inManifest: (app === 'common' ? by.length : m) ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0, loadedBy: by.join(', ') }; });
   schemas.forEach(sc => sc.db.close());
   return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
     fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
@@ -810,7 +813,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size} hand_row_saves=${res.access.filter(isHandRowSave).length}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape); hand_row_saves: JASAD G2b, viewer + modeller
 }
 
-module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, manifests, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
