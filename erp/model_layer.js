@@ -84,6 +84,9 @@
     return (_ddl[dk] = o);
   }
 
+  // ddlDefaultsOf(q, table) - the physical column DEFAULTs of a table, for a row written outside a Trx (the window's own New+Save): PO.saveNew omits null columns, so the DB default applies to it too.
+  function ddlDefaultsOf(q, table) { return ddlDefaults({ q: q, dbId: '' }, String(table).toLowerCase()); }
+
   // ══ Trx — the unit of work ══════════════════════════════════════════════════════════════════════════════
   function Trx(query, env) {
     if (!(this instanceof Trx)) return new Trx(query, env);
@@ -192,6 +195,9 @@
     var idc = this.idCol(table), key = String(row[idc]), p = this._p(table), e = p[key];
     if (!e) { e = p[key] = { row: Object.assign({}, row), orig: Object.assign({}, row), isNew: false, opIdx: null }; }
     var real = {};
+    // PO.set_Value -> setProcessedOn (PO.java:1108-1141): Processed turning true stamps ProcessedOn on any table that has the column (monotonic within the recorded clock).
+    if (changes.processed === 'Y' && e.row.processed !== 'Y' && ('processedon' in e.row || columnsOf(this, table).processedon) && !Number(e.row.processedon) && !('processedon' in changes) && this.env.nowMillis != null)
+      changes = Object.assign({}, changes, { processedon: this.env.nowMillis + (this._procSeq = (this._procSeq || 0) + 1) / 1000 });
     for (var c in changes) if (Object.prototype.hasOwnProperty.call(changes, c)) {
       var col = c.toLowerCase(), v = changes[c];
       if (v instanceof BigDecimal) v = N(v);
@@ -1067,7 +1073,7 @@
     return ctx || (AC && typeof AC.Ctx === 'function' ? AC.Ctx({}) : null);
   }
   function rowView(o) { var v = { get: function (k) { return o[k]; }, set: function (k, x) { o[k] = x; return v; }, setID: function (k, x) { if (x != null && Number(x) > 0) o[k] = x; return v; } }; return v; }
-  return { idSet: idSet, setGeneratedDefaults: setGeneratedDefaults, initialDefaultsOf: initialDefaultsOf, generatedDefaults: function () { return GEN_DEFAULTS; }, PO: PO, po: po, newRecord: newRecord, setDocNoAllocator: setDocNoAllocator, columnsOf: columnsOf, setPoster: setPoster, getPoster: function () { return _poster; }, clientAccounting: clientAccounting, MV: MV, Trx: Trx, D: D, N: N, isNewId: isNewId, keyColsOf: keyColsOf, newPO: newPO, copyValues: copyValues, saveEx: saveEx, registerModel: registerModel, unregisterModel: unregisterModel, saveReplica: saveReplica, fireReplica: fireReplica, saveReplicaEx: saveReplicaEx, removeReplica: removeReplica, deliverObserved: deliverObserved, unregisterDocAction: unregisterDocAction, removeOwner: removeOwner, describe: describe, MODEL: MODEL, fire: fire,
+  return { ddlDefaultsOf: ddlDefaultsOf, idSet: idSet, setGeneratedDefaults: setGeneratedDefaults, initialDefaultsOf: initialDefaultsOf, generatedDefaults: function () { return GEN_DEFAULTS; }, PO: PO, po: po, newRecord: newRecord, setDocNoAllocator: setDocNoAllocator, columnsOf: columnsOf, setPoster: setPoster, getPoster: function () { return _poster; }, clientAccounting: clientAccounting, MV: MV, Trx: Trx, D: D, N: N, isNewId: isNewId, keyColsOf: keyColsOf, newPO: newPO, copyValues: copyValues, saveEx: saveEx, registerModel: registerModel, unregisterModel: unregisterModel, saveReplica: saveReplica, fireReplica: fireReplica, saveReplicaEx: saveReplicaEx, removeReplica: removeReplica, deliverObserved: deliverObserved, unregisterDocAction: unregisterDocAction, removeOwner: removeOwner, describe: describe, MODEL: MODEL, fire: fire,
            save: save, remove: remove, fkPlan: fkPlan, validForeignKeys: validForeignKeys, registerDocAction: registerDocAction, docActionFor: docActionFor, DOCS: DOCS,
            notNullError: notNullError, notNullCols: notNullCols,   // G2 (§5.73): the DB's NOT NULL refusal, ONE implementation
            uniqueError: uniqueError,   // B0: the legacy unique-index refusal, ONE implementation (ws_adinterface.js no longer has its own)

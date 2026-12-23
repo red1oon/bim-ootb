@@ -45,7 +45,7 @@
   {"question":"writes ad_wf_activity","owners":["erp/ad_workflow.js"]},
   {"question":"writes ad_wf_node","owners":["erp/ad_docvalue_wf.js","erp/ad_mfg_routing_overlay.js"]},
   {"question":"writes ad_wf_process","owners":["erp/ad_workflow.js"]},
-  {"question":"writes ad_window","owners":["erp/ninja_stage.js"]},
+  {"question":"writes ad_window","owners":["erp/ad_seed_equal_overlay.js","erp/ninja_stage.js"]},
   {"question":"writes ad_window_access","owners":["erp/ninja_stage.js"]},
   {"question":"writes ad_workflow","owners":["erp/ad_docvalue_wf.js","erp/ad_mfg_routing_overlay.js"]},
   {"question":"writes bim_document","owners":["erp/plugins/bim_document.mjs"]},

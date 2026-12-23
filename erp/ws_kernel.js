@@ -40,6 +40,7 @@ function load(extraSql) {
     require('./ad_mfg_routing_overlay.js').ensure(db);   // W-MFG-ROUTING-ENSURE: GardenWorld's manufacturing routings the seed lacks (boot overlay, not in the hashed patches)
     require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes on the physical tables (boot overlay, not in the hashed patches)
     require('./ad_fact_date_overlay.js').ensure(db);   // W-TB1 T8 (SQLiteIDEMPIERE §G4): GardenWorld Fact_Acct DateAcct from legacy (boot overlay, not in the hashed patches)
+    require('./ad_seed_equal_overlay.js').ensure(db);   // W-SEED-EQUAL (SQLiteIDEMPIERE §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value (boot overlay, not in the hashed patches)
     require('./ad_tables_overlay.js').ensure(db);   // W-AD-TABLES (UX_PARITY §NOTABLE-DDL): the dictionary's tables with no physical table, created EMPTY (boot overlay, after the hand-DDL overlays)
     require('./ad_views_overlay.js').ensure(db);   // W-VIEWS-OVERLAY (UX_PARITY §NOTABLE-VIEWS): the legacy views the base patch lacks (RV_UnPosted), generated; after the tables
     return build(db);

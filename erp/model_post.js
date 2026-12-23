@@ -577,6 +577,9 @@
         tQty = tQty.add(D(m.qty)); tAmt = tAmt.add(D(il.linenetamt).multiply(D(m.qty).divide(D(il.qtyinvoiced), 12, HU))); } });
     tAmt = tAmt.add(lineNet);
     var rio = trx.get('m_inout', rl.m_inout_id); tQty = tQty.add(rio.movementtype === 'V-' ? qty.negate() : qty);               // vendor returns: negative qty
+    if (String(as.c_currency_id) !== String(inv.c_currency_id)) {                                                              // Doc_MatchInv.createMatchInvCostDetail :729-739 - a second schema books the cost in ITS currency
+      tAmt = T.convert(trx, tAmt, inv.c_currency_id, as.c_currency_id, inv.dateacct, inv.c_conversiontype_id, inv.ad_org_id);
+      if (tAmt == null) { F.err = 'AP Invoice not convertible - ' + as.name; return false; } }
     if (!M.createInvoice(trx, as, mi.ad_org_id, mi.m_product_id, mi.m_attributesetinstance_id || 0, il.c_invoiceline_id, 0, tAmt, tQty, mi.description, mi.dateacct, 0)) { F.err = 'Failed to create cost detail record'; return false; }
     return !F.err;
   }

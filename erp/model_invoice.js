@@ -231,8 +231,9 @@
           if (rcv && Y(rcv.processed)) {
             var mv = rcv.movementtype.charAt(1) === '-' ? D(rl.movementqty).negate() : D(rl.movementqty), mq = cmf ? D(l.qtyinvoiced).negate() : D(l.qtyinvoiced);
             if (mv.compareTo(mq) < 0) mq = mv;
-            trx.insert('m_matchinv', ML.newPO(trx, 'm_matchinv', { ad_org_id: l.ad_org_id, c_invoiceline_id: l.c_invoiceline_id, m_inoutline_id: l.m_inoutline_id,
+            var mis = ML.save(trx, 'm_matchinv', null, ML.newPO(trx, 'm_matchinv', { ad_org_id: l.ad_org_id, c_invoiceline_id: l.c_invoiceline_id, m_inoutline_id: l.m_inoutline_id,   // MInvoice.completeIt :2095-2101 saveEx: PO.saveNew numbers it
               m_product_id: l.m_product_id, m_attributesetinstance_id: l.m_attributesetinstance_id || 0, qty: N(mq), datetrx: inv.dateinvoiced, dateacct: inv.dateacct, processed: 'Y' }));
+            if (!mis.ok) throw new Error('Could not create Invoice Matching: ' + mis.error);
           }
         }
         if (nz(l.c_orderline_id) && (so || !nz(l.m_product_id))) {                            // :2111-2124
@@ -606,6 +607,9 @@
     if (nz(p.c_doctype_id)) { var d = T.dt(trx, p.c_doctype_id); if (d) p.isreceipt = Y(d.issotrx) ? 'Y' : 'N'; }
     if (p.dateacct == null) p.dateacct = p.datetrx;
     if (!Y(p.isoverunderpayment)) p.overunderamt = 0;
+    if (!Y(p.processed)) {   // MPayment.beforeSave :828-893 - no FX override -> no rate / converted amount; a tender that is not a credit card carries no card fields
+      if (!Y(p.isoverridecurrencyrate)) Object.assign(p, { currencyrate: null, convertedamt: null });
+      if (p.tendertype !== 'C') Object.assign(p, { creditcardtype: null, creditcardnumber: null, creditcardvv: null, creditcardexpmm: null, creditcardexpyy: null }); }
     if (isNew && !nz(p.c_charge_id)) { var ba = trx.get('c_bankaccount', p.c_bankaccount_id); if (ba && nz(ba.ad_org_id)) p.ad_org_id = ba.ad_org_id; }
     return null; } });
   ML.registerModel('c_payment', { initialDefaults: { docaction: 'CO', docstatus: 'DR', trxtype: 'S', r_avsaddr: 'X', r_avszip: 'X', isreceipt: 'Y', isapproved: 'N', isreconciled: 'N', isallocated: 'N',
@@ -621,11 +625,12 @@
   // invoice line in core: BEFORE_NEW/CHANGE sets A_CreateAsset/IsFixedAssetInvoice from the product; AFTER_* rolls the flag
   // onto the header. Registered as validators (the AD_ModelValidator mechanism), writing through ctx.trx.
   function faBefore(ctx, info) {
-    var l = info.record, p = nz(l.m_product_id) ? (ctx.trx ? ctx.trx.get('m_product', l.m_product_id) : null) : null, asset = !!(p && Y(p.iscreateasset));
+    var l = info.record, trx = ctx.trx, p = nz(l.m_product_id) && trx ? trx.get('m_product', l.m_product_id) : null, asset = !!(p && T.isCreateAsset(trx, p));   // :152-157 MProduct.isCreateAsset = the CATEGORY's asset group
     (info.derived = info.derived || {});
-    l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';
-    if (asset) l.a_asset_group_id = p.a_asset_group_id; else { l.a_asset_group_id = null; l.a_asset_id = null; }
-    if (asset && T.isStocked(p)) return 'AssetProductStockedException ' + p.value;
+    l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';                                       // :159-169
+    if (asset) l.a_asset_group_id = T.assetGroupId(trx, p); else { l.a_asset_group_id = null; l.a_asset_id = null; }
+    // :173-190 (Expense without an asset, zero line amount, stocked asset product) never runs from the validator: modelChange passes SetGetUtil.wrap(po) (:105), MInvoiceLine is not a SetGetModel,
+    //   so wrap returns an anonymous wrapper (SetGetUtil.java:665-689) and `m instanceof MInvoiceLine` (:173) is false. Measured on the pilot: a zero-amount line of an asset product is saved.
     return null;
   }
   function faAfter(ctx, info) {

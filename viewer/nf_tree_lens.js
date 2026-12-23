@@ -424,7 +424,7 @@
       if (window.RoomWalker) return;
       await new Promise(function(resolve, reject) {
         var s = document.createElement('script');
-        s.src = 'lib/room_walker.js?v=78e5828c'; // v3: §ROOM_WALKER_VERSION_STAMP stages 1+2 (ROOM_INJECTOR_NEEDLE.md)
+        s.src = 'lib/room_walker.js?v=c6bdba66'; // v3: §ROOM_WALKER_VERSION_STAMP stages 1+2 (ROOM_INJECTOR_NEEDLE.md)
         s.onload = function() { resolve(); };
         s.onerror = function() { reject(new Error('room_walker.js load failed')); };
         document.head.appendChild(s);
@@ -508,15 +508,16 @@
         // ROOM_INJECTOR_NEEDLE.md §Stage 4). Loading room_walker.js here to read its version
         // constant does NOT itself trigger a recompute (compileRooms is a separate call, made
         // only in the S2.2 fall-through below) — cheap, cached after first hit.
-        var versionStale = false, storedV = null;
+        var versionStale = false, countStale = false, storedV = null, _ss = null;
         var _dbFileNow = (A.DB_URL || '').slice((A.DB_URL || '').lastIndexOf('/') + 1).split('?')[0];
         if (inFrame) {
           try {
             await _ensureRoomWalkerLoaded();
-            var _rmv = A.dbQuery("SELECT version FROM rooms_meta WHERE id=1");
-            storedV = _rmv.length ? _rmv[0][0] : null;
-            versionStale = storedV !== window.RoomWalker.ROOM_WALKER_V;
-          } catch (eV) { versionStale = true; /* no rooms_meta table = compiled before this shipped */ }
+            // The stamp must describe the rows that are there (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-FLOOR-FROM-ROOMS S4): a load-time
+            // patch that replaces spatial_structure leaves the stamp, a separate table, saying what the walker once wrote. One test, the walker's own.
+            _ss = window.RoomWalker.stampState(A.db);
+            storedV = _ss.version; versionStale = _ss.versionStale; countStale = !versionStale && _ss.countStale;
+          } catch (eV) { versionStale = true; /* the walker did not load */ }
           if (versionStale) {
             // §LOG-CLARITY (2026-07-21, live confusion found via user testing): this line was
             // console.warn — invisible whenever DevTools' console filter has "Warnings" unchecked,
@@ -527,7 +528,9 @@
               ' current=' + (window.RoomWalker && window.RoomWalker.ROOM_WALKER_V) + ' — recompiling');
           }
         }
-        if (inFrame && !versionStale) return { status: 'present', real: false };
+        if (countStale) console.log('[NEEDLE] §NEEDLE_COUNT_STALE bld=' + (_dbFileNow || A.activeBuilding) + ' stamped=' + _ss.stamped + ' present=' + _ss.present +
+          ' — the rooms in the table are not the ones the stamp describes (replaced after it was written) — recompiling');
+        if (inFrame && !versionStale && !countStale) return { status: 'present', real: false };
         if (!inFrame) console.log('[NEEDLE] §NEEDLE_FRAME_STALE compiled rooms outside building extent — recompiling');
       }
       var bld = A.activeBuilding || '';
@@ -615,15 +618,10 @@
           source = applied ? 'patch+walker' : 'walker';
         }
 
-        var hasRoomGuidNow = false;
-        try {
-          var ssColsNow = A.dbQuery("PRAGMA table_info(spatial_structure)");
-          hasRoomGuidNow = ssColsNow.some(function(c) { return c[1] === 'room_guid'; });
-        } catch (eColsNow) { /* hasRoomGuidNow stays false */ }
-        var cq = A.dbQuery("SELECT COUNT(*), COUNT(DISTINCT " + (hasRoomGuidNow ? 'room_guid' : 'guid') +
-          ") FROM spatial_structure WHERE type='IfcSpace'");
+        await _ensureRoomWalkerLoaded();   // the count below is the one the stale test reads back (RoomWalker.stampState): one expression, in the walker
+        var cq = A.dbQuery("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace'");
         var rectsN = cq.length ? cq[0][0] : 0;
-        var roomsN = cq.length ? cq[0][1] : 0;
+        var roomsN = window.RoomWalker.presentRoomCount(A.db);
         console.log('[NEEDLE] §NEEDLE_INJECT bld=' + bld + ' source=' + source + ' rooms=' + roomsN + ' rects=' + rectsN);
 
         // §ROOM_WALKER_VERSION_STAMP stage 4 — stamp rooms_meta after ANY inject source. The
@@ -685,7 +683,7 @@
         // above) means the Fly tour's cached route was planned against the stale room set; bust it
         // in the same breath so the next Fly press re-plans against the fresh rooms instead of
         // fast-pathing straight past _ensureRoomsCore (guarded: tour.js may not be loaded).
-        if (versionStale && A._tourCacheBust) A._tourCacheBust();
+        if ((versionStale || countStale) && A._tourCacheBust) A._tourCacheBust();
         return { status: 'injected', source: source, rooms: roomsN, rects: rectsN };
       } catch (e) {
         console.warn('[NEEDLE] §NEEDLE_INJECT_ERR ' + (e && e.message));
