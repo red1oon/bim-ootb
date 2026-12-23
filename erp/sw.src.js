@@ -96,7 +96,7 @@ const PRECACHE_ASSETS = [
   'ad_official_indexes.js',   // HS3: legacy's official dictionary indexes (generated list)
   'ad_ddl_notnull.js',   // CAPEX_DASHBOARD §5.73 G2: legacy's NOT NULL columns (generated list), read by model_layer.js notNullError
   'ad_index_overlay.js',
-  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_fact_date_overlay.js', 'ad_tables_overlay.js', 'ad_views_overlay.js', 'ad_site_task_overlay.js', 'ad_mfg_routing_overlay.js', 'ad_dashboard_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
+  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_fact_date_overlay.js', 'ad_tables_overlay.js', 'ad_views_overlay.js', 'ad_site_task_overlay.js', 'ad_mfg_routing_overlay.js', 'ad_dashboard_overlay.js', 'ad_shell_rows.js', 'ad_shell_overlay.js', 'ad_search_definitions.js', 'ad_search_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
   'seed_patch.js',   // F1: the one applier of patches/ad_seed.db.sql, heals duplicate rows
   // SHEET_FRONT_DOOR §10 (W-DOOR-ERP): the sheet door's hand-over + the journal verifier it loads; idempiere.html fetches them only when a hand-over is kept
   'ad_import_tables.js',   // TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER
@@ -167,7 +167,7 @@ const PRECACHE_ASSETS = [
   'theme/default/images/ShowMore24.png',
   'theme/default/images/WorkFlow24.png',
   'theme/default/images/ZoomAcross24.png',
-  'ad_recent.js',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
+  'ad_recent.js', 'ad_form_layout.js', 'desktop_frame.js',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
   'pg_view_sql.js',   // the Postgres->SQLite view translator (window.PgViewSql): core views + plugin packs (§24, W-PLUGIN-SQLFN)
   'pipo_packin.js',   // Pack In of a bundle's 2Packs (window.PipoPackIn), bim-compiler ERP_FRIENDLY_OPS_LENS.md §22, W-PLUGIN-PACKS
   'pipo_packout.js',  // Pack Out to a real 2Pack (window.PipoPackOut), §25, W-PACKOUT
