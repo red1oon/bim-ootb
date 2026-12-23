@@ -66,9 +66,10 @@ const manifest = list => JSON.stringify({ modules: Object.fromEntries(list.map(f
   const red1 = !same(got('common/model_views.js'), HAND['common/model_views.js'].map(x => x.replace(/^95 /, '96 ')));
 
   // C2 LoadedBy = a plain read of the three manifests
-  const plain = f => ['viewer', 'modeller', 'erp'].filter(a => { try { return Object.prototype.hasOwnProperty.call(JSON.parse(read(a + '/modules.json')).modules, f); } catch (e) { return false; } }).join(', ');
+  const plain = f => ['viewer', 'modeller', 'erp'].filter(a => read(a + '/modules.json').includes('"' + f + '"')).join(', ');   // the manifest's text names the file, whole
   const T = gen.tablesOf(res), mods = T.CF_Module.filter(m => m.App === 'common'), lbSame = mods.filter(m => m.LoadedBy === plain(m.File)).length, listed = mods.filter(m => m.LoadedBy).length;
   const c2 = mods.length > 0 && listed > 0 && listed < mods.length && lbSame === mods.length;
+  for (const m of mods.filter(m => m.LoadedBy !== plain(m.File))) say(`  C2 differs ${m.File}: dictionary=[${m.LoadedBy}] manifests' text=[${plain(m.File)}]`);
   say(`  ${c2 ? 'PASS' : 'FAIL'} C2 LoadedBy = the three modules.json for ${lbSame}/${mods.length} common files (${listed} listed by an app, ${mods.length - listed} by none)`);
 
   // C3 a Viewer statement on model_views is EXACT with the restated CREATE removed (scratch copy)
