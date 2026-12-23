@@ -27,7 +27,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
   const port = server.address().port, base = 'http://localhost:' + port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3 }); await ctx.addInitScript(CURSOR);
-  let page = await ctx.newPage(); const pA = page, pB = await ctx.newPage();
+  let page = await require('./pin_tree.js')(ctx.newPage()); const pA = page, pB = await require('./pin_tree.js')(ctx.newPage());
   for (const p of [pA, pB]) { p.on('console', m => PAGELOG.push(m.text())); p.on('pageerror', e => PAGELOG.push('PAGEERR ' + e)); p.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); }); }
   const fact = (k, v) => say('§ERP_FILM_FACT ' + k + '=' + String(v).replace(/\s+/g, ' ').slice(0, 400));
   const lastLog = (n, re) => PAGELOG.slice(n).filter(l => re.test(l)).pop() || '';

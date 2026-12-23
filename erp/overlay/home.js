@@ -3,7 +3,7 @@
 //
 // overlay/home.js — the legacy HOME dashboard as an OVERLAY (prompts/ERP_DEPTH_FILM.md §DASHBOARD-PARITY D2c, §EXTENSION-LAYER LAW). When the core shows its empty-content placeholder for a logged-in
 // session, the Home is drawn next to it (the placeholder is hidden, not removed; the core replaces #idmp-content whenever a window opens, which removes the Home). Reads: window.APP (actor/client/role/org),
-// window.__idmpDb (read-only SELECTs; TEMP views only), window.IdmpHost.focus (to open a window by name), IdmpHost.zoom/recentItems/recentRemove (Recent Items, §UDP-6G). NOTHING in the core calls this file.
+// window.__idmpDb (read-only SELECTs; TEMP views only), window.IdmpHost.focus (to open a window by name). NOTHING in the core calls this file.
 // W-MF-LENS (TEAMWORK_FRAMEWORK.md §42.5) adds the three plain gadget kinds of DashboardController.asyncRenderComponents (:752-846): HTML (the HTML column rendered as HTML inside PAPanel.css's `.content`, stripHtml :1600-1612), Window (a button
 //   named by the window's menu, MDashboardContent.getAD_Menu_ID :237-252) and Process (a button named by the process's menu, :790-805; the client-0 AccessLevel gate :792-798); a click on either button is DefaultDesktop.onMenuSelected(menuId)
 //   (DashboardController.onEvent :1150-1158) = the click on that role's own menu leaf. LINKS INSIDE THE HTML: legacy puts the HTML into the page untouched (a plain browser link), and reaches the application through its own URL
@@ -23,9 +23,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       '#idmp-home .idmp-gadget>.gb{padding:10px;font-size:12px;color:var(--idmp-muted)}#idmp-home .pi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#idmp-home .pi{text-align:center;color:var(--idmp-fg,inherit)}' +
       '#idmp-home .pi svg{width:100%;max-width:130px}#idmp-home .pi .pt{font-size:11px}#idmp-home .ds-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}' +
       '#idmp-home .ds{border:1px solid var(--idmp-border,#d0d7de);border-radius:6px;padding:8px;text-align:center;cursor:pointer}#idmp-home .ds .dn{font-size:22px;font-weight:700}#idmp-home .ds .dl{font-size:11px;color:var(--idmp-muted)}' +
-      '#idmp-home .idmp-hside{flex:0 1 240px}#idmp-home .ri-list{display:flex;flex-direction:column;gap:4px}#idmp-home .ri-item{color:var(--idmp-link,#1c5fa8);text-decoration:none;cursor:pointer}' +
-      '#idmp-home .ri-item:hover{text-decoration:underline}#idmp-home .ri-bar{display:flex;justify-content:flex-end;gap:10px;align-items:center;padding:4px 10px;border-top:1px solid var(--idmp-border,#d0d7de)}' +
-      '#idmp-home .ri-refresh{border:none;background:none;cursor:pointer;font-size:16px;color:inherit}#idmp-home .ri-trash{font-size:16px}' +
       '#idmp-home .idmp-pa .content{margin:6px 10px;background:#fff}#idmp-home .idmp-pa .header{background-color:#B5C6C6}#idmp-home .idmp-pa .hrefNode{color:#000;background-color:#EBF1EF;text-align:right;text-decoration:none}' +
       '#idmp-home .idmp-pa .dataGrid{border:1px solid #BBB;border-collapse:collapse;width:60%;background-color:#EBF1EF}#idmp-home .idmp-pa .dataGrid th{text-align:center;padding:2px;font-weight:normal;font-size:13px;background-color:#C6D1CD;border:1px solid #BBB}' +
       '#idmp-home .idmp-pa .dataGrid td{border:1px solid #BBB}#idmp-home .idmp-pa .label{background-color:#C6D1CD}#idmp-home .idmp-pa .tdcontent{background-color:#D6E1DD}#idmp-home .idmp-btn{display:block;margin:4px 0;border:none;background:none;padding:0;color:var(--idmp-link,#1c5fa8);cursor:pointer;font-size:13px;text-align:left}#idmp-home .idmp-btn:hover{text-decoration:underline}' +   // PAPanel.css, scoped to the gadget (legacy injects it page-wide)
@@ -38,36 +35,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var d = new Date(), p2 = function (n) { return ('0' + n).slice(-2); }, today = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
     var env = null; try { env = window.AdCallout && window.AdCallout.sessionContext ? window.AdCallout.sessionContext({ session: A, client: cl, org: A.orgId, role: role, user: A.actor }) : null; } catch (e) { env = null; }   // the login context (Login.java:569 $C_Currency_ID ...), cached per session (§5.68)
     return { client: cl, user: A.actor, role: role, today: today, now: today + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()), orgIds: access.orgIds, access: access, env: env };
-  }
-  // Recent Items side gadget = DPRecentItems (org.adempiere.ui.zk/.../dashboard/DPRecentItems.java): links newest first, click -> zoom
-  //   (:222-260), refresh button + trash drop target (:183-190, :309-320). The list, the labels and the delete are the CORE's
-  //   (IdmpHost.recentItems / recentRemove / zoom); this file only draws them.
-  function recentGadget(g) {
-    var box = el('div', 'idmp-gadget'); box.setAttribute('data-gadget-id', g.id); box.setAttribute('data-gadget-kind', g.kind); box.setAttribute('data-gadget-name', g.name);
-    box.appendChild(el('div', 'gh', g.name)); var body = el('div', 'gb ri-list'); box.appendChild(body);
-    var bar = el('div', 'ri-bar'), refresh = el('button', 'ri-refresh', '\u21bb'), trash = el('span', 'ri-trash', '\ud83d\uddd1');
-    refresh.title = 'Refresh'; refresh.type = 'button'; trash.title = 'Delete'; bar.appendChild(refresh); bar.appendChild(trash); box.appendChild(bar);
-    var load = function () {
-      window.IdmpHost.recentItems(function (items) {
-        body.innerHTML = '';
-        items.forEach(function (it) {
-          var a = el('a', 'ri-item', it.label); a.href = '#'; a.draggable = true; a.setAttribute('data-ri-id', it.id); a.setAttribute('data-ri-window', it.windowId);
-          a.addEventListener('click', function (e) { e.preventDefault(); console.log('§DASH-RECENT click id=' + it.id + ' window=' + it.windowId + ' ' + it.column + '=' + it.value); window.IdmpHost.zoom(it.windowId, it.column, it.value); });
-          a.addEventListener('dragstart', function (e) { try { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; } catch (er) {} });
-          body.appendChild(a);
-        });
-        console.log('§DASH-GADGET recentitems shown=' + items.length + ' labels=' + JSON.stringify(items.map(function (i) { return i.label; })));
-      });
-    };
-    refresh.addEventListener('click', load);
-    trash.addEventListener('dragover', function (e) { e.preventDefault(); });
-    trash.addEventListener('drop', function (e) {
-      e.preventDefault(); var id = ''; try { id = e.dataTransfer.getData('text/plain'); } catch (er) {}
-      if (!id) return; console.log('§DASH-RECENT drop id=' + id);
-      window.IdmpHost.recentRemove(/^-?[0-9]+$/.test(id) ? Number(id) : id, function () { load(); });
-    });
-    load();
-    return box;
   }
   // ---- plain gadgets: HTML / Window / Process (DashboardController.asyncRenderComponents) ----
   function stripHtml(h) { return String(h).replace(/<html>/g, '').replace(/<\/html>/g, '').replace(/<body>/g, '').replace(/<\/body>/g, '').replace(/<head>/g, '').replace(/<\/head>/g, ''); }   // :1600-1612 (all=false)
@@ -177,7 +144,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       //   sidecar reports ready, draw the Home again over base + tip (a profile with no saved edit draws the same twice; one with edits shows them, as legacy's DB would).
       if (window.__crud && window.__crud.withSidecar && !sideAsked) { sideAsked = true; window.__crud.withSidecar(function (sdb) { console.log('§DASH-HOME sidecar ready=' + !!sdb + ' (Performance + docstatus redrawn over base + tip when the tip holds edits)'); if (!sdb) return; var nOps = 0; try { var r = sdb.exec("SELECT COUNT(*) FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0"); nOps = r.length ? Number(r[0].values[0][0]) : 0; } catch (e) {} if (!nOps) return;   // no saved edit: base == committed, nothing to redraw
         setTimeout(function () { perfRedraw(); dsRedraw(); }, 0); }); }
-      var sel = window.DashboardHome.select(q, { client: S.client, role: S.role, user: S.user });
+      var sel = window.DashboardHome.select(q, { client: S.client, role: S.role, user: S.user }, window.DesktopFrame ? window.DesktopFrame.prefs() : []);
       if (!sel.ok) { console.log('§DASH-HOME INCONCLUSIVE ' + sel.reason); return; }
       css();
       window.GoalEngine.install(window.__idmpDb);
@@ -203,22 +170,14 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
         var col = cols[g.effColumn]; if (!col) { col = cols[g.effColumn] = el('div', 'idmp-hcol'); home.appendChild(col); }
         col.appendChild(box);
       });
-      var side = null;
-      sel.side.forEach(function (g) {
-        if (g.kind === 'recentitems' && window.IdmpHost && typeof window.IdmpHost.recentItems === 'function') {
-          if (!side) { side = el('div', 'idmp-hcol idmp-hside'); side.id = 'idmp-home-side'; home.insertBefore(side, home.firstChild); }
-          side.appendChild(recentGadget(g)); rendered++; return;
-        }
-        unported++; console.log('§DASH-UNPORTED id=' + g.id + ' name="' + g.name + '" kind=' + g.kind + ' placement=side');
-      });
       home.addEventListener('click', linkClick);
       ph.style.display = 'none'; host.appendChild(home);
       if (window.ModelPA && sel.main.some(function (g) { return g.kind === 'performance'; })) window.ModelPA.storeDue();   // MGoal.getUserGoals stores what is due at render (§5.32 CAPEX_DASHBOARD.md)
-      console.log('§DASH-HOME client=' + S.client + ' role=' + S.role + ' user=' + S.user + ' main=' + sel.main.length + ' side=' + sel.side.length + ' cols=' + sel.cols + ' rendered=' + rendered + ' unported=' + unported + ' ids=[' + sel.main.map(function (g) { return g.id; }) + ']');
+      console.log('§DASH-HOME client=' + S.client + ' role=' + S.role + ' user=' + S.user + ' main=' + sel.main.length + ' side=' + sel.side.length + ' (drawn in the left panel by desktop_frame.js)' + ' cols=' + sel.cols + ' rendered=' + rendered + ' unported=' + unported + ' ids=[' + sel.main.map(function (g) { return g.id; }) + ']');
     } catch (e) { console.log('§OVERLAY home failed (core unaffected): ' + String(e && e.message).slice(0, 160)); }
     finally { busy = false; }
   }
-  window.OverlayHome = { render: render, session: session, q: q, el: el, css: css, resolveLink: resolveLink };
+  window.OverlayHome = { render: render, redraw: function () { var h = document.getElementById('idmp-home'), ph = document.querySelector('#idmp-content > #idmp-placeholder'); if (h && ph) { h.remove(); ph.style.display = ''; render(); } }, session: session, q: q, el: el, css: css, resolveLink: resolveLink };
   // Plugins & Releases closing is the moment a Start / Stop of a bundle that stages gadget rows can have changed the Home: draw it again (legacy re-renders the home tab, DefaultDesktop.renderHomeTab :602-616)
   try { new MutationObserver(function (ml) { ml.forEach(function (m) { [].forEach.call(m.removedNodes, function (nd) { if (nd.id === 'pr-root') { var h = document.getElementById('idmp-home'), ph = document.querySelector('#idmp-content > #idmp-placeholder'); if (h && ph) { h.remove(); ph.style.display = ''; setTimeout(render, 0); } } }); }); }).observe(document.body, { childList: true }); } catch (e) { console.log('§OVERLAY home console observer failed (core unaffected): ' + e.message); }
   try {

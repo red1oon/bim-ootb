@@ -98,7 +98,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   await new Promise(r => server.listen(0, r));
   const base = 'http://localhost:' + server.address().port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });   // software rendering ONLY
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const page = await require('./pin_tree.js')(browser.newPage({ viewport: { width: 1400, height: 900 } }));
   page.on('console', m => PAGELOG.push(m.text()));
   page.on('pageerror', e => { ERRS.push(String(e)); PAGELOG.push('PAGEERR ' + e); });
   page.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); });

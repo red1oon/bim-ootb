@@ -269,6 +269,16 @@
 
   // ── Fields ─────────────────────────────────────────────────────────
 
+  // AD_FieldGroup by id (AD_Field_v joins it); a seed without the table has no groups. Read once per database.
+  var _groupsOf = null, _groupsDb = null;
+  function _fieldGroups(db) {
+    if (_groupsDb === db && _groupsOf) return _groupsOf;
+    var out = {};
+    try { var r = db.exec('SELECT AD_FieldGroup_ID, Name, FieldGroupType, IsCollapsedByDefault FROM AD_FieldGroup');
+      (r.length ? r[0].values : []).forEach(function (v) { out[v[0]] = { name: v[1], type: v[2], collapsed: v[3] === 'Y' }; }); } catch (e) { return out; }
+    _groupsDb = db; _groupsOf = out; return out;
+  }
+
   /**
    * Get all fields for a tab, joined with AD_Column metadata.
    * @param {Object} db    sql.js database
@@ -296,7 +306,9 @@
       // already applies to DefaultValue / AD_Reference_ID / AD_Reference_Value_ID, not a new convention.
       '       COALESCE(NULLIF(f.AD_Val_Rule_ID, \'\'), c.AD_Val_Rule_ID) as ValRule, c.IsAlwaysUpdateable as AlwaysUpd, c.ColumnSQL as ColSQL, ' +
       // §GRID-COLS (ERP_DEPTH_FILM.md): the grid's own columns (GridView.setupFields :409-470) - IsDisplayedGrid, SeqNoGrid, toolbar-only buttons
-      '       f.IsDisplayedGrid as DispGrid, f.SeqNoGrid as SeqGrid, c.IsToolbarButton as TbBtn, c.IsActive as ColActive ';
+      '       f.IsDisplayedGrid as DispGrid, f.SeqNoGrid as SeqGrid, COALESCE(NULLIF(f.IsToolbarButton, \'\'), c.IsToolbarButton) as TbBtn, c.IsActive as ColActive, ' +
+      // §LF-SHELL item 3: where the field stands in the form (AD_Field_v; ad_form_layout.js)
+      '       f.XPosition as XPos, f.ColumnSpan as ColSpan, f.NumLines as NumLines, f.IsFieldOnly as FieldOnly, f.IsHeading as Heading, f.IsAdvancedField as Advanced, f.AD_FieldGroup_ID as GroupId ';
     var TAIL = 'FROM AD_Field f ' +
       'JOIN AD_Column c ON f.AD_Column_ID = c.AD_Column_ID ' +
       'WHERE f.AD_Tab_ID = ? AND f.IsActive = \'Y\' ' +
@@ -318,6 +330,7 @@
       var o = {}; for (var i = 0; i < cols.length; i++) o[cols[i]] = row[i]; return o;
     });
     raw = _applyTip('AD_Field', 'AD_Field_ID', raw);
+    var groups = _fieldGroups(db);
 
     var fields = raw.map(function (o) {
       // a tip-synthesised CRUD_CREATE row has no AD_Column join → can't render; skip (boundary, not invented)
@@ -347,6 +360,10 @@
         isDisplayedGrid: o.DispGrid === undefined ? undefined : o.DispGrid === 'Y',   // §GRID-COLS (undefined = legacy-shape bundle)
         seqNoGrid: o.SeqGrid == null || o.SeqGrid === '' ? 0 : Number(o.SeqGrid),     // GridFieldVO: null SeqNoGrid -> 0
         isToolbarOnlyButton: Number(refId) === 28 && o.TbBtn === 'Y',                // GridField.isToolbarOnlyButton :2734-2737
+        toolbarButton: o.TbBtn || 'N',
+        xPosition: Number(o.XPos) || 0, columnSpan: Number(o.ColSpan) || 0, numLines: Number(o.NumLines) || 1,
+        isFieldOnly: o.FieldOnly === 'Y', isHeading: o.Heading === 'Y', isAdvanced: o.Advanced === 'Y',
+        fieldGroup: (groups[o.GroupId] || {}).name || null, fieldGroupType: (groups[o.GroupId] || {}).type || null, isCollapsedByDefault: !!(groups[o.GroupId] || {}).collapsed,
         isColumnActive: o.ColActive === undefined ? true : o.ColActive !== 'N'
       };
     }).filter(Boolean);

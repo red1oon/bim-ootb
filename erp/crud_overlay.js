@@ -734,6 +734,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var input = row.querySelector('[data-col="' + f.col + '"]'); if (input) input.disabled = !!eff.readonly;
       var mark = row.querySelector('[data-req="' + f.col + '"]'); if (mark) mark.style.display = eff.required ? '' : 'none';
     });
+    if (global.AdFormLayout) global.AdFormLayout.sync(fhost.querySelector('.adf'), function (cell) { var m = cell.querySelector('.req'), i = cell.querySelector('.cfi'); return !!(m && m.style.display !== 'none' && i && i.type !== 'checkbox' && !i.value); });
     console.log('§AD-LOGIC-LIVE key=' + e.key + ' fields=' + (e.fields || []).length + ' withLogic=' + withLogic + ' visibilityFlips=' + flips + ' applied=DOM');
   }
   // ── §P2 value seam (ERP_IDEMPIERE_UX_PARITY.md §IMPL P2.6 — Witness: W-PARITY-REFLIST) ─────────────────────
@@ -776,7 +777,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var raw = v; v = normDateValue('date', v);
       console.log('§CRUD-DATE col=' + f.col + ' raw="' + raw + '" normalized="' + v + '" widget=date');
     }
-    return '<input class=cfi type="' + t + '" data-col="' + f.col + '" value="' + esc(v) + '"' + ro +  + '>';
+    if (t === 'text' && f.lines > 1) return '<textarea class=cfi rows="' + Number(f.lines) + '" data-col="' + f.col + '"' + ro + '>\n' + esc(v) + '</textarea>';   // AD_Field.NumLines (WStringEditor: multi-line)
+    return '<input class=cfi type="' + t + '" data-col="' + f.col + '" value="' + esc(v) + '"' + ro + '>';
   }
   // ══ §8.10 (bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md — Witness: W-BIM-LINK-KERNEL) — the URL editor, as legacy's Urlbox (org.adempiere.webui.component.Urlbox):
   // a text box (the field: [data-col]) + a button that is an <a target="_blank"> (Urlbox.initComponents :67-68) whose href is the value — trimmed, 'about:blank' when empty, 'http://'
@@ -1597,14 +1599,24 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
   function renderInline(verb, e, vals, orig, id, host, opts) {
     fhost = host; _inlineHost = host; _inlineOpts = opts || {}; _inlinePendingNew = false;
-    var h = _inlineVerbBar(verb, e);
-    (e.fields || []).forEach(function (f) {
+    var rowHtml = function (f) {
       // data-ad-table/data-ad-column keep the host contract (IdmpHost.locate / ShowMe / lens field-targeting,
       //   _adMatch is case-insensitive); data-col is the engine's own field handle.
       var lbl = (_inlineOpts && typeof _inlineOpts.labelFor === 'function' && _inlineOpts.labelFor(f.col)) || f.label || f.col;   // UI locale (ERP_UI_LOCALES.md)
-      h += '<label class=cfrow data-row="' + f.col + '" data-ad-table="' + esc(e.key) + '" data-ad-column="' + esc(f.col) + '"><span class=cfl>' + esc(lbl) + ' <i class=req data-req="' + f.col + '" style="display:none">*</i></span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
-    });
-    host.innerHTML = h; host.classList.add('idmp-inline-crud');
+      lbl = String(lbl).replace(/&/g, '');   // component/Label :52
+      return '<label class=cfrow data-row="' + f.col + '" data-ad-table="' + esc(e.key) + '" data-ad-column="' + esc(f.col) + '"><span class=cfl>' + esc(lbl) + ' <i class=req data-req="' + f.col + '" style="display:none">*</i></span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
+    };
+    host.innerHTML = _inlineVerbBar(verb, e); host.classList.add('idmp-inline-crud');
+    // §LF-SHELL item 3: each field in its dictionary row and column (ad_form_layout.js); a cell the engine has no input for (a Button) is the host's. A field the tab does not display is kept off the screen, its value with it.
+    var lay = typeof _inlineOpts.layout === 'function' ? _inlineOpts.layout() : null, byCol = {}, rest = document.createElement('div'), frag = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
+    (e.fields || []).forEach(function (f) { byCol[String(f.col).toLowerCase()] = f; });
+    if (lay) host.appendChild(global.AdFormLayout.build(lay, function (c) {
+      var lc = String(c.field.columnName).toLowerCase(), f = byCol[lc]; if (!f) return _inlineOpts.cellFor ? _inlineOpts.cellFor(c.field) : null;
+      delete byCol[lc]; f.lines = c.field.numLines; return frag(rowHtml(f));
+    }));
+    var left = (e.fields || []).filter(function (f) { return byCol[String(f.col).toLowerCase()] === f; });
+    left.forEach(function (f) { rest.appendChild(frag(rowHtml(f))); }); if (lay) rest.className = 'adf-rest', rest.style.display = 'none'; host.appendChild(rest);
+    if (lay) console.log('§FORM-LAYOUT table=' + e.key + ' cols=' + lay.cols + ' rows=' + lay.rows.filter(function (r) { return r.cells; }).length + ' notDisplayed=[' + left.map(function (f) { return f.col; }).join(',') + ']');
     if (window.FieldHelp) window.FieldHelp.attachIn(host, _inlineOpts.fieldFor);   // §7 P1b: tooltip = the AD field's Description + the Tool Tip panel (W-FIELD-HELP F1/F3)
     populateRefs(e, orig);                                      // §P3 — see renderForm
     applyAdLogic(e);

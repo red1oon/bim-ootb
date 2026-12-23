@@ -17,7 +17,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
 // Run: [FR_BREAK=nolines|nosql] node erp/tests/witness_friendly_purchase.js > <log>
 async function gearItems(pg) { const on = await pg.$eval('#idmp-toolbar [data-tb="process"]', e => !e.disabled).catch(() => false); if (!on) return []; await pg.click('#idmp-toolbar [data-tb="process"]'); await pg.waitForSelector('#idmp-proc-ov', { timeout: 5000 }).catch(() => {}); const r = await pg.$$eval('#idmp-proc-ov [data-tbb]', e => e.map(x => x.getAttribute('data-tbb'))); await pg.evaluate(() => { const o = document.getElementById('idmp-proc-ov'); if (o) o.remove(); }); return r; }   // 2026-10-17 §45: process shortcuts live in the gear (Process) popup
 async function run(base, browser, lens) {
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage());
   const logs = []; DBG = logs; PGX = pg; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => logs.push('PAGEERR ' + e.message)); pg.on('dialog', d => d.accept());
   await pg.goto(base + '/idempiere.html?lang=en_US', { waitUntil: 'networkidle' });
   for (const n of ['erp_cache', 'fold_plugins']) await pg.evaluate(x => new Promise(r => { const q = indexedDB.deleteDatabase(x); q.onsuccess = q.onerror = q.onblocked = () => r(); }), n);

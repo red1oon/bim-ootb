@@ -44,7 +44,7 @@ function probe() {
   var port = server.address().port, base = 'http://localhost:' + port;
   var logs = [], pageErrors = [];
   var browser = await chromium.launch({ args: ['--no-sandbox'] });
-  var page = await browser.newPage();
+  var page = await require('./pin_tree.js')(browser.newPage());
   page.on('console', function (m) { var t = m.text(); if (t.indexOf('§') === 0) logs.push(t); });
   page.on('pageerror', function (e) { pageErrors.push(String(e)); });
 
