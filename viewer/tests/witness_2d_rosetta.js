@@ -126,7 +126,8 @@ async function pageEngine() {
   const n0 = LOG.length; await pg.evaluate(() => window.open2DPlans()); for (const t = Date.now(); !LOG.slice(n0).some(l => /§M2D_FLOORS ask=/.test(l)) && Date.now() - t < 3600e3;) await pg.waitForTimeout(500);   // the plans are relisted when the room routine answers
   await pg.waitForTimeout(500);
   return { rows: () => pg.evaluate(() => ModelViews.readRows(APP.db)), open: async id => { const n = LOG.length; await pg.evaluate(i => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).find(b => b.getAttribute('data-view') === i).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), id);
-    for (let i = 0; i < 1200 && !LOG.slice(n).some(l => l.indexOf('§PLAN_CAPTION view=' + id + ' ') >= 0); i++) await pg.waitForTimeout(250); await pg.waitForTimeout(500); return JSON.parse(await pg.evaluate('JSON.stringify((' + readDrawn + ')())')); }, close: async () => { await br.close(); srv.close(); } };
+    for (let i = 0; i < 2400 && !(LOG.slice(n).some(l => l.indexOf('§PLAN_CAPTION view=' + id + ' ') >= 0) && LOG.slice(n).some(l => l.indexOf('§GRID_VIEW contours=section mode=' + id + ' ') >= 0)); i++) await pg.waitForTimeout(250);   // the contours come later when the geometry file is still loading
+     await pg.waitForTimeout(500); return JSON.parse(await pg.evaluate('JSON.stringify((' + readDrawn + ')())')); }, close: async () => { await br.close(); srv.close(); } };
 }
 
 const LOG = [];
