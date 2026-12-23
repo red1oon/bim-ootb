@@ -102,7 +102,9 @@ Created 2026-12-16 (owner: "Can we lump these into a RVT lane and new session ju
 > *"You may merge but hold on upstream."* · *"I am just conservative and hope to give sufficient info for upstream maintainer to confidently advice."* ·
 > *"...my conservatism upstream so as not to invite technical noise and be very sure and sharp."*
 
-**UPSTREAM IS ON HOLD. Nothing is posted to rvt-rs or RvtIO (issue, comment, pull request) until the owner says so, after reading the full final text.** What "sure and sharp" means here, learned the hard way in one night:
+> Said again 2026-12-23, after the hardened board's first findings were checked against this rule and none passed: *"But been conservative I rather reserve updsteam until more thorough checks"*
+
+**UPSTREAM IS ON HOLD. Nothing is posted to rvt-rs or RvtIO (issue, comment, pull request) until the owner says so, after reading the full final text.** **No new draft is written either until a point has had its thorough checks** (my reading of his words, the list is mine: re-run on upstream's `main` of that day; the cause located, not only the symptom; a second measure that does not share a tool with the first; shown on public files; checked that upstream does not already declare it). What "sure and sharp" means here, learned the hard way in one night:
 1. **One point per message, and it answers something the maintainer asked or is a fault anyone can repeat on PUBLIC files.** No side findings, no "also noticed", no private-only evidence as the case. A second topic is a second message, later, if at all.
 2. **Every number is re-run on exactly the build the message describes, one change at a time.** (The first draft's build carried a fourth change that the text did not name.)
 3. **Two independent measures agree before a thing is called right or wrong.** Distance to Revit's IFC body alone was wrong BOTH ways in one night: it called 21 correct rooms "worse" (Revit's own Volume parameter showed the rooms were right and the IFC body is the cruder one), and it called 70 thin shapes "right" that are 2.5 to 27 % larger than Revit's by volume. A claim that has passed one measure is a lead, not a finding.
