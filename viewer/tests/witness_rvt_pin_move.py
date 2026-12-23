@@ -38,6 +38,10 @@
 #       further: the missing void is in both alike, so the uncut body judges (void_missing_before_and_after counts it); (ii) Revit's net body
 #       came back uncut though one of its voids reaches into the wall: the kernel did not cut it, there is no reference body = UNJUDGED.
 #       PIN_REVIT_OTHER_SAVE="label=/revit.ifc": a Revit IFC known to be ANOTHER save of that file is measured and counted, never a verdict.
+#       A body judged against an .nwc box is read from the file's own point list, never through the geometry kernel (2026-12-23: the kernel gave
+#       another size on each read of one dense open-seamed triangle set, and a wrong "24 to 54 m off" had stood for a day because of it); a block
+#       (an extrusion) is read by the kernel twice and counted unreadable if the two reads differ. Triangle counts are compared on the ratio scale
+#       (a 12-triangle block is not "nearer" to Autodesk's 6,221 than a 40,504-triangle shape of the right size).
 #       PM3_RED: the same mesh moved to map coordinates must give the same volume (the centred sum does, the origin sum does not), and a
 #       Revit body that has voids must be smaller net than uncut (the judge can see a void).
 #       PM3_JUDGED not_measured (§RVT-BEAM-SHAPE): a changed body the judge could not measure (Revit's file has that ElementId under ANOTHER class, so
@@ -60,7 +64,7 @@
 #         used where no Revit IFC is given: the new body's world box within 5 cm of the .nwc's AND its triangle count no further from the .nwc's]
 #        [PIN_WASM_SAMPLE=/path/public.rvt] [PIN_REVIT_OTHER_SAVE="label=/revit.ifc;…"] [PIN_FRAME="label=/frame.json;…"] [PIN_BUDGET_RED=/path/diag.json] [PIN_LOCK=/lock (files over 500 MB)] [PIN_WORK=dir outside the repo] [PIN_REUSE=1] python3 viewer/tests/witness_rvt_pin_move.py
 # Every reader run is its own capped scope (an uncapped reader on a 1 GB file killed the terminal twice).
-import sys, os, re, json, mmap, hashlib, subprocess, collections, time
+import math, sys, os, re, json, mmap, hashlib, subprocess, collections, time
 
 E = os.environ
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -233,6 +237,17 @@ def index(src):
                 if m: voids.setdefault(int(m.group(1)), []).append(i)
         pos = nl + 1
     _IDX[src] = (mm, hdr, off, proj, voids); return _IDX[src]
+
+
+def direct_box(f, e):
+    """World corners of a product whose body is triangle sets, read from the file's own numbers (no geometry kernel), and its triangle count.
+    (None, 0, None) where an item of the body is anything else. Found 2026-12-23: the kernel returned another size on each read of ONE file for a
+    40,504-triangle set with open seams (0.6 x 0.63 x 1.85 m, then 0.86 x 54.25 x 14.14 m); the point list in the file never changed."""
+    import numpy as np, ifcopenshell.util.placement as PL
+    items = [i for r in e.Representation.Representations for i in r.Items]
+    if not items or any(not i.is_a('IfcTriangulatedFaceSet') for i in items): return None, 0, None
+    Mx = PL.get_local_placement(e.ObjectPlacement); P = np.vstack([np.array(i.Coordinates.CoordList, dtype=float) for i in items])
+    return P @ Mx[:3, :3].T + Mx[:3, 3], sum(len(i.CoordIndex) for i in items), 'direct'
 
 
 def extract(src, tag, cls, out, voids=False):
@@ -436,11 +451,19 @@ def main():
                         p = os.path.join(d, '%s_%s_%s.ifc' % (lab, side, hashlib.md5(k.encode()).hexdigest()[:8]))
                         if not extract(src, tag, c, p): raise RuntimeError('element not found in ' + side)
                         f = ifcopenshell.open(p); e = [x for x in f.by_type('IfcProduct') if x.Representation and str(getattr(x, 'Tag', '')) == tag][0]
-                        st = G.settings(); st.set('use-world-coords', True); g = G.create_shape(st, e).geometry
-                        V = np.array(g.verts).reshape(-1, 3); M[side] = (float(np.abs(np.r_[V.min(0), V.max(0)] - np.array(nb['box'])).max()), len(g.faces) // 3, measure(p, tag)[1])
-                    better = M['new'][0] <= 0.05 and abs(M['new'][1] - nb['tris']) <= abs(M['old'][1] - nb['tris'])
-                    log('   §PM3_BODY file=%s class=%s judged_by=nwc box_gap_m old=%.3f new=%.3f triangles old=%d new=%d nwc=%d volume_m3 old=%.3f new=%.3f → %s' % (
-                        lab, c, M['old'][0], M['new'][0], M['old'][1], M['new'][1], nb['tris'], M['old'][2], M['new'][2], 'BETTER' if better else 'WORSE'))
+                        V, nt, how = direct_box(f, e)
+                        if V is None:                                   # not a triangle set (a block's extrusion): the kernel, read twice
+                            R2 = []
+                            for _ in range(2):
+                                st = G.settings(); st.set('use-world-coords', True); g = G.create_shape(st, e).geometry; R2.append((np.array(g.verts).reshape(-1, 3), len(g.faces) // 3))
+                            V, nt = R2[0]; ext = [np.r_[x.min(0), x.max(0)] for x, _ in R2]
+                            how = 'kernel' if np.isfinite(ext[0]).all() and np.abs(ext[0] - ext[1]).max() < 1e-6 and np.abs(ext[0]).max() < 1e6 else 'kernel_unreadable'
+                        M[side] = (float(np.abs(np.r_[V.min(0), V.max(0)] - np.array(nb['box'])).max()), nt, how)
+                    rt = lambda n: abs(math.log(max(n, 1) / max(nb['tris'], 1)))      # a count is compared on the ratio scale
+                    old_ok = M['old'][2] != 'kernel_unreadable'
+                    better = M['new'][2] == 'direct' and M['new'][0] <= 0.05 and (not old_ok or rt(M['new'][1]) <= rt(M['old'][1]))
+                    log('   §PM3_BODY file=%s class=%s judged_by=nwc read old=%s new=%s box_gap_m old=%s new=%.3f triangles old=%d new=%d nwc=%d (new / nwc = %.1f) → %s' % (
+                        lab, c, M['old'][2], M['new'][2], '%.3f' % M['old'][0] if old_ok else 'n/a', M['new'][0], M['old'][1], M['new'][1], nb['tris'], M['new'][1] / max(nb['tris'], 1), 'BETTER' if better else 'WORSE'))
                     if not better: fails.append('PM3_' + lab + '_worse')
                 except Exception as ex:
                     unjudged += 1; log('   §PM3_BODY file=%s class=%s UNJUDGED %s' % (lab, c, repr(ex)[:140]))
