@@ -9,11 +9,12 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 
 **The figures (by distance to Revit's body, 50 mm, and class):** Jebel's seven models on the product now (pin `10a3c6ae` + patch 0004): **13,125 of 14,286 right (91.9 %)**; twelve public samples: **38,120 of 42,056 (90.6 %)**.
 **The same boards, hardened (STEP 9, 2026-12-23):** Jebel **9,571 right on the part's own bar, 8,100 of them also by volume**; the drop is one cause, 3,432 round bars of Structure drawn as square boxes. Quote these, with the 50 mm figure beside them, never the 50 mm figure alone.
+**With product patch 0006 (STEP 10 built, 2026-12-23 third session; branch `feat/rvt-beam-shape`, `RVT_LANE.md` §RVT-BEAM-SHAPE RESULT): Jebel 13,024 of 14,286 right on the part's own bar (91.2 %), 11,553 of them also by volume; 13,146 at 50 mm. Fallback blocks 4,067 -> 606.**
 
 **Read these in this order; each later step corrects the earlier ones:**
 | step | what it found | still true? |
 |---|---|---|
-| STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample FAIL on 2 open-seamed bodies; not shipped |
+| STEP 10 | the beams drawn as a rectangle along their line: cause found, a one-condition fix measured in a debug build, then BUILT as product patch 0006 with witness W-RVT-BEAM-SHAPE | **read first.** Jebel Structure 471 -> 3,924 right; held-out: one sample PASS, the control NO-OP, one sample PASS with 2 unproven open-seamed bodies (the owner's rule); the product build gives the debug build's figures digit for digit |
 | STEP 9 | the hardened board: a bar that follows the part, volume beside distance, open edges | read second. 13,125 -> 9,571 on the own bar; 8,100 by both measures; Structure 471 of 4,043 |
 | STEP 8 | the same scrutiny on our own claims: a second measure, volume | read second. 102 newly drawn shapes agree by distance and volume; 70 thin ones pass distance only and are NOT proven; our meshes have open seams |
 | STEP 7 | the room rule: a room is right when its volume is Revit's own Volume parameter | yes; Jebel has no room volumes, so it cannot be applied there |
@@ -26,7 +27,9 @@ Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the r
 cannot be meshed here; rooms also by Revit's Volume parameter (STEP 7). **Since STEP 9 the board also has:** a bar that follows the part (0.218 of its thickness, never over 50 mm), volume beside distance, open edges and inward faces counted (`hard.sh MODEL [SUFFIX]`, `sum_h.py`).
 **Never compare two of our outputs unless both were read the same way** (`dump_tfs.py`), and never run a file over 500 MB outside a capped scope.
 
-**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the beams drawn as a rectangle along their line are SOLVED IN A DEBUG BUILD (STEP 10: Revit's saved shape is in the file for 3,508 of 3,517; one condition draws 3,461 of them right by both measures, Jebel 9,571 -> 13,024). Turn it into a product patch: read STEP 10's last paragraph for the four things owed first. Then patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board (`hard.sh` on base and patched outputs, then `compare.py`: read `§BOARD_COMPARE_NEW`). Upstream stays on hold.
+**Next action, one (ordered by the owner's objective of 2026-12-23, parity with no fallback blocks; the table is in `prompts/RVT_LANE.md`):** the beams are DONE (patch 0006). Of Jebel's 606 fallback blocks left, 391 are stand-in boxes where a saved
+shape was refused: **patch 0005 (Hermite shapes) onto the new pin, judged by the hardened board** (`hard.sh` on base and patched outputs, then a judge like `viewer/tests/witness_rvt_beam_shape.py`'s: moved, right by both, unproven, worse, changed elsewhere).
+Board rows of this step: suffix `p` = the reader with patches 0004 + 0006 (`S_p`, `S02_p`, `S05_p`, `S12_p`; `S02_t` = the too-wide rule, the RED); the seven-model sum `runs/beam_shape/sum7_p.log`. Upstream stays on hold.
 
 # (history) RESUME as it stood at the 2026-12-22 close, before the twins
 

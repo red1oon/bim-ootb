@@ -227,7 +227,7 @@
     return { ok: true, ifc: inj.text, meta: m, byTag: pk.byTag, sha256: j.source_sha256 || null, asked: j.asked, via: 'helper', secs: secs, diag: j.diag };
   }
   // ── LargeRVT §4b R2 "convert once" (Witness: W-RVT-CACHE): the reader's OUTPUT kept by the file's SHA-256 in ONE store both apps share.
-  // cached(file, opts) → { ok, ifc, meta, byTag, sha256, via:'cache'|…, secs, hit } ; opts = { url (instrument, or null), onText, convert: () => r }
+  // cached(file, opts) → { ok, ifc, meta, byTag, sha256, via:'cache'|…, secs, hit } ; opts = { url (instrument, or null), base (tab route: the viewer folder's URL), onText, convert: () => r }
   // convert() is the caller's own conversion (tab or instrument); on a miss its result is kept (IFC ≤ 400 MB). A hit never runs the reader.
   var CDB = 'bimootb_rvt_convert_v1', CST = 'out', KEEP_MAX = 400 * 1048576;
   function cdb() { return new Promise(function (res, rej) { var q = indexedDB.open(CDB, 1); q.onupgradeneeded = function () { q.result.createObjectStore(CST); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }
@@ -238,21 +238,44 @@
     if (url) { var r = await fetch(url + '/v1/identity', { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }); if (r.ok) return (await r.json()).source_sha256; return null; }
     return hexOf(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
   }
+  // ── LargeRVT §4b-K (Witness: W-RVT-CACHE-KEY): the key is the file AND the reader that made the output, so a file opened before a reader change
+  // is read again by the new reader. Tab route: the SHA-256 of the wasm its worker loads (opts.base = the viewer folder's URL, '' in the Viewer);
+  // instrument route: what GET /v1/hello says of itself. No identity read = no cache read and no cache write (never the bare key).
+  var WASM = 'lib/rvt-0.29.0/rvt_bg.wasm', RID = {};
+  async function readerOf(opts) {
+    try {
+      if (opts.url) { var r = await fetch(opts.url + '/v1/hello', { cache: 'no-store' }); if (!r.ok) return null; var j = await r.json(); return 'vault ' + j.version + ' ' + j.reader + (j.patches ? ' +' + j.patches : ''); }
+      var u = (opts.base || '') + WASM; if (RID[u]) return RID[u];
+      var w = await fetch(u); if (!w.ok) return null;
+      return (RID[u] = 'wasm ' + hexOf(await crypto.subtle.digest('SHA-256', await w.arrayBuffer())).slice(0, 16));
+    } catch (e) { return null; }
+  }
+  // every entry of one file, whatever reader made it (the bare SHA-256 key of the store before §4b-K included): one entry per file is kept
+  function cdrop(sha) {
+    return cdb().then(function (d) { return new Promise(function (res) {
+      var t = d.transaction(CST, 'readwrite'), st = t.objectStore(CST), n = 0, q = st.getAllKeys(IDBKeyRange.bound(sha, sha + '|\uffff'));
+      q.onsuccess = function () { (q.result || []).forEach(function (k) { st.delete(k); n++; }); }; t.oncomplete = function () { res(n); }; t.onerror = function () { res(n); };
+    }); }).catch(function () { return 0; });
+  }
   async function cached(file, opts) {
     opts = opts || {}; var now = function () { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }, t0 = now();
     if (opts.onText) opts.onText('Revit file (' + Math.round(file.size / 1048576) + ' MB): checking whether it was opened before…');
     var sha = opts.sha || null; if (!sha) { try { sha = await shaOf(file, opts.url); } catch (e) { sha = null; } }
-    var hashSecs = (now() - t0) / 1000, hit = sha ? await cget(sha) : null;
+    var hashSecs = (now() - t0) / 1000, rid = sha ? await readerOf(opts) : null, key = sha && rid ? sha + '|' + rid : null, hit = key ? await cget(key) : null;
     if (hit && hit.ifc) {
-      console.log('§RVT_CACHE hit sha=' + sha.slice(0, 12) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' ifc_bytes=' + hit.ifc.length + ' (the reader is not run)');
+      console.log('§RVT_CACHE hit sha=' + sha.slice(0, 12) + ' reader=' + JSON.stringify(rid.slice(0, 28)) + ' secs=' + ((now() - t0) / 1000).toFixed(1) + ' hash_secs=' + hashSecs.toFixed(1) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' ifc_bytes=' + hit.ifc.length + ' (the reader is not run)');
       return { ok: true, ifc: hit.ifc, meta: hit.meta, byTag: hit.byTag || {}, sha256: sha, via: 'cache', secs: (now() - t0) / 1000, hit: true };
     }
     var r = await opts.convert();
     if (!r || !r.ok) return r;
     r.sha256 = r.sha256 || sha;
     if (!sha) console.log('§RVT_CACHE skip reason=no_sha');
-    else if (r.ifc.length > KEEP_MAX) console.log('§RVT_CACHE skip reason=too_large ifc_bytes=' + r.ifc.length + ' max=' + KEEP_MAX);
-    else { var ok = await cput(sha, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' kept=' + ok + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
+    else if (!rid) console.log('§RVT_CACHE skip reason=no_reader sha=' + sha.slice(0, 12) + ' by=' + (opts.url ? 'instrument' : 'tab') + ' (the reader\'s identity could not be read: nothing read from the store, nothing kept)');
+    else {
+      var dropped = await cdrop(sha);   // the outputs of another reader for this file (and the pre-§4b-K bare key): never answered again, so not kept
+      if (r.ifc.length > KEEP_MAX) console.log('§RVT_CACHE skip reason=too_large ifc_bytes=' + r.ifc.length + ' max=' + KEEP_MAX + ' dropped=' + dropped);
+      else { var ok = await cput(key, { ifc: r.ifc, meta: r.meta || null, byTag: r.byTag || {}, at: new Date().toISOString(), bytes: file.size, reader: rid }); console.log('§RVT_CACHE miss sha=' + sha.slice(0, 12) + ' reader=' + JSON.stringify(rid.slice(0, 28)) + ' kept=' + ok + ' dropped=' + dropped + ' hash_secs=' + hashSecs.toFixed(1) + ' ifc_bytes=' + r.ifc.length); }
+    }
     r.hit = false; return r;
   }
   return { cached: cached, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };

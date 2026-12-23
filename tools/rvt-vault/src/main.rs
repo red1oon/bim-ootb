@@ -3,7 +3,7 @@
 // ISSUE: a browser tab cannot read a big .rvt (wasm32 stops at 4 GB: a 1.1 GB file failed, §RVT-WASM-MEM); the same reader on the machine
 //        reads it (104 s, 7.4 GB). The owner allowed ONE install for this case only ("the panel to open the vault").
 // WHAT:  a local instrument the user runs on their own machine. It listens on 127.0.0.1:47800 ONLY and answers exactly two requests:
-//          GET  /v1/hello    -> {"name","version","reader"}
+//          GET  /v1/hello    -> {"name","version","reader","patches"}   (patches = the hash of the reader patches it was built from: LargeRVT §4b-K)
 //          POST /v1/convert  -> body = the .rvt bytes the user picked in the page; answer = IFC4 text (the reader's `rvt-ifc` build, scaffold mode)
 //          POST /v1/convert-twin -> bim-compiler prompts/RVT_LANE.md §RVT-BIG-TWIN (src/twin.rs): the same IFC + the file's identity, its
 //                               SHA-256 and the saved Mark / Comments of its ElementIds, so the page's SQLite twin is whole at any size
@@ -96,7 +96,7 @@ fn handle(mut s: TcpStream, extra: &[String], busy: &Mutex<()>, nonet: Option<&s
     match (method.as_str(), path.as_str()) {
         ("OPTIONS", _) => respond(&mut s, "204 No Content", ok_origin, "text/plain", "", b""),
         ("GET", "/v1/hello") => {
-            let b = format!("{{\"name\":\"rvt-vault\",\"version\":\"{}\",\"reader\":\"{READER}\",\"apply_kinds\":[\"set_param\",\"move\",\"retype\",\"delete\"]}}", env!("CARGO_PKG_VERSION"));
+            let b = format!("{{\"name\":\"rvt-vault\",\"version\":\"{}\",\"reader\":\"{READER}\",\"patches\":\"{}\",\"apply_kinds\":[\"set_param\",\"move\",\"retype\",\"delete\"]}}", env!("CARGO_PKG_VERSION"), env!("RVT_PATCHSET"));   // patches: LargeRVT §4b-K (build.rs)
             respond(&mut s, "200 OK", ok_origin, "application/json", "", b.as_bytes())
         }
         ("POST", "/v1/convert") => {
