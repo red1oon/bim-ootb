@@ -47,6 +47,7 @@
    * @param {function(string):string} normalize the importer's own storey-name folding, so names match elements_meta.storey.
    * @param {number} zOffset the whole-metre z the import subtracts from every centre, so a row sits in the geometry frame.
    * @returns {{rows:Object[], scale:?number, skipped:number, refPlanes:number}} rows in the shape of `storey_elevation`, the table the shared extractor already writes.
+   * @answers {states} storey floor level — IfcBuildingStorey.Elevation as the file gives it, in metres; kept in table storey_elevation
    */
   function read(api, id, T, normalize, zOffset) {
     var scale = lengthUnitScale(api, id, T), rows = [], skipped = 0, refPlanes = 0, ids = api.GetLineIDsWithType(id, T.IFCBUILDINGSTOREY);

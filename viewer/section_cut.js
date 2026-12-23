@@ -294,6 +294,8 @@ function hasTable(db, name) {
     return r.length > 0 && r[0].values.length > 0;
 }
 
+/** The 2D storey list: each storey's name, floor and element count.
+ *  @answers {asks} storey floor level — takes the level the file states where the owner finds one in the geometry's frame; the storey's lowest element where it has none */
 function detectStoreys(db) {
     // Try elements_rtree first (full DB), fall back to element_transforms (deployed DB)
     // sql.js may not have R-tree support even if table exists, so try/catch
@@ -343,8 +345,10 @@ function detectStoreys(db) {
                 baseZ.push(v[2] - v[5] / 2);
             });
             var cands = SA._storeyDatumCandidates(db), frame = SA._chooseStoreyDatum(cands, baseZ);
-            // Only a level the FILE states is a floor: spatial_structure.elevation and storey_elevation. The owner's third candidate, center_z, is a compiled
-            // mean of element centres (the middle of a storey, not its floor): chosen there, it changes nothing here.
+            // Only a level the FILE states is used here: spatial_structure.elevation and storey_elevation. The owner's third candidate, center_z, is a COMPILED
+            // storey row with two meanings and no marker (measured 2026-12-23): the room walker of today writes the mean BASE of the storey's walls (a floor,
+            // viewer/lib/room_walker.js §STOREY_DATUM_FLOOR), the rows shipped in buildings/patches hold wall MID-height (Duplex 'STC_Level_1' 1.622 m). Until a
+            // row says which it is, it changes nothing here (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, M2D-FLOOR-FROM-ROOMS).
             if (frame.mode === 'DECLARED' && frame.source === 'center_z') datum = 'INFERRED:the only ladder in frame is compiled (center_z), not stated';
             else if (frame.mode === 'DECLARED') {
                 var ladder = SA._rungRunLabels ? SA._rungRunLabels(frame.ladder, baseZ.slice().sort(function (p, q) { return p - q; })).ladder : frame.ladder;
