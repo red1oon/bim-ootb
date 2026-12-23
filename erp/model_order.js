@@ -860,8 +860,8 @@
       var CLg = NODE ? require('./clog.js') : GL.CLog; if (!CLg) return;
       var sb = [], ln = nz(line.get('line')), pid = nz(line.get('m_product_id'));
       if (ln > 0) sb.push('@Line@:' + ln);
-      if (pid > 0) { var p = trx.get('m_product', pid); sb.push('@M_Product_ID@: ' + (p ? p.value + ' - ' + p.name : '?')); }
-      if (plId > 0) { var pl = trx.get('m_pricelist', plId); sb.push('@M_PriceList_ID@: ' + (pl ? pl.name : '?')); }
+      if (ML().idSet(pid)) { var p = trx.get('m_product', pid); sb.push('@M_Product_ID@: ' + (p ? p.value + ' - ' + p.name : '?')); }
+      if (ML().idSet(plId)) { var pl = trx.get('m_pricelist', plId); sb.push('@M_PriceList_ID@: ' + (pl ? pl.name : '?')); }
       var pd = mpp && mpp.getPriceDate ? mpp.getPriceDate() : null;
       if (pd != null) { var d = new Date(typeof pd.getTime === 'function' ? pd.getTime() : pd), z = function (n) { return (n < 10 ? '0' : '') + n; };
         sb.push('@Date@: ' + z(d.getMonth() + 1) + '/' + z(d.getDate()) + '/' + d.getFullYear()); }
