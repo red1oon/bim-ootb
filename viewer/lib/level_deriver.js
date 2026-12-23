@@ -122,6 +122,8 @@
   }
 
   // ── the level grid — declared floor lines, ascending ──────────────────────────────────────────
+  /** The level grid of the 4D level deriver: the declared floor lines, else fixed-width bands.
+   *  @answers {derives} storey floor level — its own reading of storey_elevation and spatial_structure (a verbatim port with its own gate, §S35); it does not call the owner */
   function buildGrid(L, elements) {
     var set = {};
     Object.keys(L.storeyCenterZ).forEach(function (g) { set[L.storeyCenterZ[g]] = 1; });
