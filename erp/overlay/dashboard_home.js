@@ -8,6 +8,7 @@
 // (zul file / html / chart / goal / window / process / statusline); a row nothing classifies is kind "unknown" (the witness fails on it - never dropped). PURE: select(q, {client, role, user}, prefs).
 (function (global) {
   'use strict';
+  var OFF = global.AdDashboardOverlay || (typeof module !== 'undefined' && module.exports ? require('../ad_dashboard_overlay.js') : null);   // gadgets the owner took out, everywhere
   // zulfilepath -> kind (the ZK gadget classes behind them: DPActivities, DPFavourites, DPRecentItems, DPViews, DPRunningJobs, DPCalendar, DPPerformance, DPMenuTree, docstatus.zul)
   var ZUL_KIND = { 'activities.zul': 'activities', 'docstatus.zul': 'docstatus', 'menutree.zul': 'menu', 'favourites.zul': 'favourites', 'recentitems.zul': 'recentitems', 'views.zul': 'views',
     'runningjobs.zul': 'runningjobs', 'calendar.zul': 'calendar', 'performance.zul': 'performance' };
@@ -33,7 +34,7 @@
     var ids = q(A + B + ' ORDER BY col, id').map(function (r) { return Number(r.id); });
     var seen = {}, uniq = ids.filter(function (i) { return seen[i] ? false : (seen[i] = 1); });
     var gad = uniq.length ? q('SELECT * FROM pa_dashboardcontent WHERE pa_dashboardcontent_id IN (' + uniq.join(',') + ')') : [];
-    var items = gad.filter(function (c) { return String(c.isactive) === 'Y'; }).map(function (c) {
+    var items = gad.filter(function (c) { return String(c.isactive) === 'Y' && !(OFF && OFF.isOff(c.pa_dashboardcontent_id)); }).map(function (c) {
       return { id: Number(c.pa_dashboardcontent_id), name: c.name, col: Number(c.columnno), line: Number(c.line), main: String(c.isshowindashboard) === 'Y', collapsed: String(c.iscollapsedbydefault) === 'Y', kind: kindOf(c), row: c };
     });
     // the user's own PA_DashboardPreference rows (DashboardController.renderColumns :268-300: place, side and on/off come from the preference; a gadget without a row stands as its content row says, which is what
