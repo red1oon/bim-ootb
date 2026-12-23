@@ -31,4 +31,14 @@ function trackedFiles(root, prefix) {
   })(pre.replace(/\/$/, ''));
   return out;
 }
-module.exports = { trackedFiles, isGitTree };
+/**
+ * The files a person works on in a git tree: the tracked ones that are on disk and the new ones git does not ignore (a report a test run left in an ignored
+ * folder is not one of them). JASAD R9a, bim-ootb #4313: the field index and `code-facts broken --tables` read this list.
+ * @returns {string[]|null} root-relative paths with '/', or null when the folder is not a git working tree (the caller walks it)
+ */
+function workingFiles(root) {
+  if (!isGitTree(root)) return null;
+  const ls = cp.execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
+  return [...new Set(ls)].filter(f => fs.existsSync(path.join(root, f)));
+}
+module.exports = { trackedFiles, workingFiles, isGitTree };

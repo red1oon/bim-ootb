@@ -100,13 +100,18 @@ function check(root, base, nodeBin) {
     if (r.status !== 0) return fail('audit', SEC + 'SHIP_AUDIT verdict=FAIL exit=' + r.status + ' ' + sum);
     lines.push(SEC + 'SHIP_AUDIT verdict=PASS ' + sum);
   }
-  // 3. the bump rule: a precached file changed, but that app's CACHE_VERSION did not
+  // 3. the bump rule: a file changed and a page still names it with its old code; for an app whose sw.js is committed, its CACHE_VERSION did not move
   const now = D.measure(root, D.fsReader(root)), was = D.measure(root, D.gitReader(root, ref));
   if (!now.parser) { lines.push(SEC + 'SHIP_BUMP verdict=INCONCLUSIVE reason="no JavaScript parser found"'); return { ok: false, stoppedAt: 'bump', lines }; }
-  const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref));
+  const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref)), stale = staleCodes(root);
   for (const a of vNow) {
     const before = vWas.find(x => x.app === a.app);
-    if (a.generated) { lines.push(SEC + 'SHIP_BUMP app=' + a.app + ' verdict=PASS reason="sw.js is generated, CACHE_VERSION derived from the files (J6-L3): nothing to raise" cache_version=' + a.version); continue; }
+    if (a.generated) {   // J6-L3: CACHE_VERSION is derived, nothing to raise; what a person can forget is a file's `?v=` code (B4-HASH)
+      const codes = (stale || []).find(x => x.app === a.app), n = codes ? codes.sites.length : 0;
+      if (n) return fail('bump', SEC + 'SHIP_BUMP app=' + a.app + ' verdict=FAIL stale_codes=' + n + ' first: ' + codes.sites[0].text);
+      const why = !codes ? 'this repo has no version-code rule (scripts/lib/manifest_source.js, <app>/modules.json)' : codes.fails[0];
+      lines.push(SEC + 'SHIP_BUMP app=' + a.app + (why ? ' verdict=INCONCLUSIVE stale_codes=not_judged reason=' + JSON.stringify(why) : ' verdict=PASS stale_codes=0') + ' cache_version=' + a.version + ' (derived from the files: nothing to raise)'); continue;
+    }
     if (!before) { lines.push(SEC + 'SHIP_BUMP app=' + a.app + ' verdict=PASS reason="new app"'); continue; }
     const files = Array.from(now.apps[a.app].precache.keys());
     const touched = files.filter(f => !was.apps[a.app].precache.has(f) || git(root, ['diff', '--quiet', ref, '--', f]).status !== 0);
@@ -121,27 +126,22 @@ function check(root, base, nodeBin) {
 }
 
 /**
- * The bump rule for ONE file (decision F-6, #2986): the file is in an app's offline cache list (the set the Check step judges), it
- * differs from the base ref (or is new), and that app's CACHE_VERSION is still the base's. Users would keep the old copy.
- * @param {object} [now] - a deploy_cost.measure() of the working tree the caller already has
- * @returns {{app: string, version: string, sw: string} | null} null = no bump needed, or it cannot be told (no parser, no base ref)
+ * The stale version codes of the tree, asked of the repo's own manifest rule (scripts/lib/manifest_source.js staleCodes: what `gen_manifest.js --check` prints as
+ * §MANIFEST_FAIL … still says ?v=…); no rule of its own here. `scriptRoot` is where the repo's scripts live when `root` is a fixture without them.
+ * @returns {{app: string, sites: {target: string, text: string}[], fails: string[]}[] | null} null = this repo has no such rule
  */
-function needsBump(root, rel, base, now) {   // J6-L3: never for an app whose sw.js is generated
-  const ref = base || 'origin/main';
-  if (git(root, ['rev-parse', '--verify', '--quiet', ref + '^{commit}']).status !== 0) return null;
-  const m = now || D.measure(root, D.fsReader(root));
-  if (!m.parser) return null;
-  const served = Object.keys(m.apps).filter(a => m.apps[a].precache.has(rel));   // the same set the Check step judges
-  if (!served.length) return null;
-  const isNew = git(root, ['cat-file', '-e', ref + ':' + rel]).status !== 0;
-  if (!isNew && git(root, ['diff', '--quiet', ref, '--', rel]).status === 0) return null;
-  const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref));
-  for (const a of served) {
-    const cur = vNow.find(x => x.app === a), before = vWas.find(x => x.app === a);
-    if (cur && cur.generated) continue;   // J6-L3: a generated sw.js moves its version by itself
-    if (cur && before && cur.version === before.version) return { app: a, version: cur.version, sw: a + '/sw.js' };
-  }
-  return null;
+function staleCodes(root, rel, scriptRoot) {
+  const f = path.join(scriptRoot || root, 'scripts', 'lib', 'manifest_source.js');
+  const M = fs.existsSync(f) ? require(f) : null;
+  return M && M.staleCodes ? M.staleCodes(root, rel) : null;
+}
+/**
+ * The bump rule for ONE file (decision F-6, #2986; bim-compiler prompts/JASAD_ROADMAP.md R9d): a page or loader names it with a `?v=` that is not the code of its bytes.
+ * @returns {{lines: string[]} | null} the check's own lines, one per stale place; null = none, or it cannot be told
+ */
+function needsBump(root, rel, scriptRoot) {
+  const lines = (staleCodes(root, rel, scriptRoot) || []).flatMap(a => a.sites.map(x => x.text));
+  return lines.length ? { lines } : null;
 }
 
 /**
@@ -249,4 +249,4 @@ function deployMain(root, opts) {
     'GitHub builds main and publishes it (1 to 2 minutes). Then press 4 · Fetch back: it says whether the live site is on main.'] };
 }
 
-module.exports = { apps, runLocalLines, check, needsBump, bump, liveSite, fetchBack, httpGet, deployMain, DEPLOY_WORKFLOW };
+module.exports = { apps, runLocalLines, check, staleCodes, needsBump, bump, liveSite, fetchBack, httpGet, deployMain, DEPLOY_WORKFLOW };

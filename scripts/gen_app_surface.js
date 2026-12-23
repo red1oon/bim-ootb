@@ -42,12 +42,15 @@
 //   R14 (O7, bim-ootb #4294) the object under ANOTHER local name is a site too, when the parse is certain: `var a = window.APP; a.x`, `var A2 = A`,
 //       `function A() { return window.APP } … A().x` (scripts/lib/shared_object_binding.js aliasSites(), EXACT only). Each is indexed with `as` = the
 //       name as written. A by-name-only tie under another name is NOT added. APPSURF_NO_ALIAS=1 gives the index without this rule (falsifier).
+//   R15 (R9a, bim-ootb #4313) in a git tree the files are git's: tracked, and new ones git does not ignore (scripts/lib/tracked_files.js workingFiles()). A Playwright
+//       report in an ignored folder was read as code. A tree that is not git's (a ZIP, a planted copy) is walked as before. APPSURF_WALK=1 walks always (falsifier).
 // NON-INVENT: every line number is a real match; nothing is inferred or carried over.
 // Run: node scripts/gen_app_surface.js   (writes internal/APP_SURFACE.md, prints the counts)
 'use strict';
 const fs = require('fs'), path = require('path');
 const { scan } = require('./lib/js_scan');
 const binding = require('./lib/shared_object_binding');
+const { workingFiles } = require('./lib/tracked_files');
 
 // R8: the tool must not index itself — both files quote `APP.x` in their own spec text.
 const SKIP = ['/lib/', '/node_modules/', '.min.', 'web-ifc', 'qrcode', '/archive/', '/.git',
@@ -55,17 +58,19 @@ const SKIP = ['/lib/', '/node_modules/', '.min.', 'web-ifc', 'qrcode', '/archive
 const ROOT = path.resolve(process.env.APPSURF_ROOT || path.join(__dirname, '..'));
 const OUT_DIR = process.env.APPSURF_OUT || path.join(ROOT, 'internal');
 
+const skipped = p => SKIP.some(s => p.includes(s)) ||
+  (path.basename(p) === 'sw.js' && fs.existsSync(path.join(path.dirname(p), 'sw.src.js')));   // J6-L3 (#4243): a generated worker (gitignored) is its sw.src.js, which is read
+const CODE = /\.(js|mjs|html)$/;
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (SKIP.some(s => p.includes(s))) continue;
-    if (e.name === 'sw.js' && fs.existsSync(path.join(dir, 'sw.src.js'))) continue;   // J6-L3 (#4243): a generated worker (gitignored) is its sw.src.js, which is read
+    if (skipped(p)) continue;
     if (e.isDirectory()) {
       // R10: a sub-folder that is itself a git checkout (an agent worktree under .claude/worktrees/, a nested clone)
       // is a COPY of this tree, not this tree. Indexing it made 1,082 rows cite the copy as the write site (#2930).
       if (fs.existsSync(path.join(p, '.git'))) continue;
       walk(p, out);
-    } else if (/\.(js|mjs|html)$/.test(e.name)) out.push(p);
+    } else if (CODE.test(e.name)) out.push(p);
   }
   return out;
 }
@@ -99,7 +104,14 @@ const HAS_LOCAL = /(?<![\w.])(?:A|app)\.[A-Za-z_]/;
 const NO_ALIAS = process.env.APPSURF_NO_ALIAS === '1', HAS_OBJECT = /(?<![\w$])(?:APP|A|app)(?![\w$])/;   // R14: a file that names the object at all may hold another local name of it
 let aliasSites = 0;
 
-const files = walk(ROOT, []);
+/** R15: git's list in the walk's own order (folder by folder, by name), so the index does not move when the source of the list does. */
+function gitFiles() {
+  const ls = process.env.APPSURF_WALK === '1' ? null : workingFiles(ROOT);
+  if (!ls) return null;
+  const byName = (x, y) => { const a = x.split('/'), b = y.split('/'); let i = 0; while (i < a.length && a[i] === b[i]) i++; return a[i] === undefined ? -1 : b[i] === undefined ? 1 : a[i] < b[i] ? -1 : a[i] > b[i] ? 1 : 0; };
+  return ls.filter(f => CODE.test(f)).sort(byName).map(f => path.join(ROOT, f)).filter(p => !skipped(p));
+}
+const files = gitFiles() || walk(ROOT, []);
 for (const f of files) {
   const rel = path.relative(ROOT, f);
   // R9: blank out comment bodies, preserving line count and column offsets so every
