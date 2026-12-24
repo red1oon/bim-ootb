@@ -27,7 +27,8 @@ const FAR = [500000, 3000000], FARZ = 12000;
 // ── the code trees: ROOT (the code under test) and origin/main's (git show into a temp tree, same layout) ──────────────────────────────────────────────────────────────────────────────
 function baseTree(ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wone_base_')), files = ['modeller/dxf2bim/ifc_extract_core.js', 'modeller/ifc_open_db.js', 'viewer/import_worker.js', 'viewer/import_db_builder.js', 'viewer/ifc_declared_storeys.js', 'viewer/ifc_surface_names.js', 'common/ifc_grid_read.js', 'common/georef_frame.js'];
-  try { for (const f of files) { const out = cp.execFileSync('git', ['-C', ROOT, 'show', ref + ':' + f], { maxBuffer: 1 << 26 }); fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), out); } return { dir }; }
+  try { for (const f of files.concat('common/ifc_storey_of.js')) { let out; try { out = cp.execFileSync('git', ['-C', ROOT, 'show', ref + ':' + f], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { if (files.indexOf(f) < 0) continue; throw e; }   // the storey owner: absent in a base that predates it
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), out); } return { dir }; }
   catch (e) { return { dir: null, err: e.message.split('\n')[0] }; }
 }
 const modOf = (dir, rel) => { const p = path.join(dir, rel); return fs.existsSync(p) ? require(p) : undefined; };
@@ -41,7 +42,7 @@ function importRoute(SQL, dir, bytes, filename, forced) {   // the Viewer import
   const base = () => ({ URL, Blob, TextDecoder, TextEncoder, setTimeout, Math, JSON, Date, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array, Uint16Array, Int8Array, Int16Array, ArrayBuffer, Map, Set, Object, Array, String, Number, parseInt, parseFloat, isNaN, isFinite, Promise, performance });
   const cons = { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push('WARN ' + a.join(' ')), error: (...a) => logs.push('ERR ' + a.join(' ')) };
   return new Promise(res => {
-    const self = { IfcDeclaredStoreys: S2, IfcGridRead: modOf(dir, 'common/ifc_grid_read.js') }; const gf = modOf(dir, 'common/georef_frame.js'); if (gf) self.GeorefFrame = gf;
+    const self = { IfcDeclaredStoreys: S2, IfcGridRead: modOf(dir, 'common/ifc_grid_read.js') }; const gf = modOf(dir, 'common/georef_frame.js'), so = modOf(dir, 'common/ifc_storey_of.js'); if (gf) self.GeorefFrame = gf; if (so) self.IfcStoreyOf = so;
     const c = Object.assign(base(), { self, WebIFC, console: cons, importScripts() {} });
     self.postMessage = m => {
       if (m.type === 'done') { const c2 = Object.assign(base(), { console: cons }); vm.createContext(c2); vm.runInContext(fs.readFileSync(path.join(V, 'import_db_builder.js'), 'utf8'), c2); const o = c2.buildImportDBs(SQL, m); res({ db: new SQL.Database(new Uint8Array(o.metaDb || o.extractedDb)), logs, offset: m.meta.georefOffset }); }

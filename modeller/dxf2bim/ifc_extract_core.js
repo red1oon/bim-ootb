@@ -367,56 +367,13 @@ async function extractToDb(ctx) {
   } catch (e) { log(`§BUILDING_TYPE_FAIL ${e.message}`); }
   log(`§BUILDING_TYPE ${buildingType == null ? 'not stated' : buildingType}`);
 
-  // ── Containment (element → storey) ──
-  const elementToStorey = {};
-  const relIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE);
-  for (let i = 0; i < relIds.size(); i++) {
-    try {
-      const rel = ifcApi.GetLine(modelID, relIds.get(i));
-      const storeyId = rel.RelatingStructure ? rel.RelatingStructure.value : null;
-      const storeyName = storeyMap[storeyId] || 'Unknown';
-      if (rel.RelatedElements) {
-        for (let j = 0; j < rel.RelatedElements.length; j++) {
-          elementToStorey[rel.RelatedElements[j].value] = storeyName;
-        }
-      }
-    } catch(e) {}
-  }
-
-  // ── Aggregation (storey → IfcSpace via IfcRelAggregates/Decomposes) ──
-  // §SPACE-SCOPED (2026-07-10): IfcRelContainedInSpatialStructure never relates an IfcSpace to its
-  // storey — a space DECOMPOSES a storey via IfcRelAggregates instead. Verified against Clinic's real
-  // IFC: CENTRAL WAITING (#85) is a RelatedObject of IFCRELAGGREGATES whose RelatingObject (#3954) is
-  // IFCBUILDINGSTOREY 'First Floor' — never appears in any IFCRELCONTAINEDINSPATIALSTRUCTURE at all.
-  // Without this pass every IfcSpace row falls to storey='Unknown' (measured: all 269 Clinic spaces,
-  // before this fix). Reuses the same storeyMap; never overrides an entry the containment pass above
-  // already set (spaces and physical elements don't collide on the same expressID).
-  // §S18: same IFCRELAGGREGATES pass now also resolves each storey's REAL parent IfcBuilding
-  // (storeyParentBuildingGuid) when RelatingObject is a building rather than a storey — the exact
-  // relation LTU_AHouse's extraction already captures correctly for its own 9/38/751 shape. Purely
-  // additive: the pre-existing storey->space branch below is untouched (same condition, same effect).
+  // ── element → storey: contained, in a room, part of an assembly, or an opening's host (common/ifc_storey_of.js, the one owner; W-IMPORT-STOREY) ──
+  const SO = ctx.StoreyOf || (typeof IfcStoreyOf !== 'undefined' ? IfcStoreyOf : typeof require === 'function' ? require('../../common/ifc_storey_of.js') : null);
+  if (!SO) throw new Error('common/ifc_storey_of.js is not loaded: no element can be given its storey');
+  const storeyOf = SO.read(ifcApi, modelID, WebIFC);
+  // §S18: each storey's REAL parent IfcBuilding, from the same IfcRelAggregates pairs
   const storeyParentBuildingGuid = {};
-  const aggIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELAGGREGATES);
-  for (let i = 0; i < aggIds.size(); i++) {
-    try {
-      const rel = ifcApi.GetLine(modelID, aggIds.get(i));
-      const parentId = rel.RelatingObject ? rel.RelatingObject.value : null;
-      if (parentId != null && parentId in buildingMap && rel.RelatedObjects) {
-        for (let j = 0; j < rel.RelatedObjects.length; j++) {
-          const relId = rel.RelatedObjects[j].value;
-          if (relId in storeyGuid) storeyParentBuildingGuid[relId] = buildingMap[parentId].guid;
-        }
-      }
-      if (!(parentId in storeyMap)) continue;
-      const storeyName = storeyMap[parentId];
-      if (rel.RelatedObjects) {
-        for (let j = 0; j < rel.RelatedObjects.length; j++) {
-          const relId = rel.RelatedObjects[j].value;
-          if (!(relId in elementToStorey)) elementToStorey[relId] = storeyName;
-        }
-      }
-    } catch(e) {}
-  }
+  for (const [parentId, relId] of storeyOf.aggregates) if (parentId in buildingMap && relId in storeyGuid) storeyParentBuildingGuid[relId] = buildingMap[parentId].guid;
 
   // ── Collect elements ──
   const PRODUCT_TYPES = [
@@ -489,7 +446,7 @@ async function extractToDb(ctx) {
           name: (ifcClass === 'IfcSpace' && el.LongName && el.LongName.value)
             ? el.LongName.value
             : (el.Name ? el.Name.value : ifcClass + '_' + id),
-          storey: elementToStorey[id] || 'Unknown',
+          storey: storeyMap[storeyOf.of(id).storey] || 'Unknown',
           discipline: ctx.discOverride || classifyDisc(ifcClass, el.Name ? el.Name.value : ''),  // §FLOWTERM-REFINE
           material: '',
           _bboxX: null, _bboxY: null, _bboxZ: null,
@@ -504,6 +461,7 @@ async function extractToDb(ctx) {
     }
   }
   log(`§ELEMENTS count=${elements.length} storeys=${Object.keys(storeyMap).length}`);
+  log(SO.line('open', ctx.sourceName || buildingName, elements.map(e => storeyOf.of(e.expressID).route)));
 
   // ── Resolve real material colors from IFC (override white defaults) ──
   // Chain: IfcRelAssociatesMaterial → IfcMaterial(LayerSet|ConstituentSet) →
