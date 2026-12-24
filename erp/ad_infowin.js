@@ -106,8 +106,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     ds.forEach(function (x) {
       var r = Number(x.r), isId = x.k === 'Y' && keyTitle == null; if (isId) { keyTitle = tr(x.c); return; } if (x.d !== 'Y') return;
       if ([200161, 200162, 200163].indexOf(r) >= 0) return;                                                                       // the multiple selections are left out (:603)
-      var isLk = [18, 19, 21, 25, 30, 31, 35].indexOf(r) >= 0; if (!isLk && [17, 28, 200152, 195].indexOf(r) < 0 && !(D.editor(r) === 'check' || D.editor(r) === 'number' || D.editor(r) === 'date' || D.editor(r) === 'datetime' || D.editor(r) === 'time' || [10, 14, 34].indexOf(r) >= 0)) return;
-      if (r === 28 || r === 13 || r === 32) return;                                                                                // ignore Binary, Button, ID (:566)
+      var isLk = [18, 19, 21, 25, 30, 31, 35].indexOf(r) >= 0; if (!isLk && [17, 200152, 200012].indexOf(r) < 0 && !(D.editor(r) === 'check' || D.editor(r) === 'number' || D.editor(r) === 'date' || D.editor(r) === 'datetime' || D.editor(r) === 'time' || [10, 14, 34].indexOf(r) >= 0)) return;
+      if (r === 13) return;   // ignore Binary, Button, ID (:566)
       cols.push({ columnname: x.c, name: tr(x.c), selectclause: sel(x), ad_reference_id: r, ad_reference_value_id: x.v, isdisplayed: 'Y', isquerycriteria: 'N', isreadonly: 'Y' });
     });
     if (!cols.length && keyTitle == null) { log('§INFOWIN general table=' + table + ' No Info Columns'); return null; }
@@ -301,7 +301,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     function right(d) { return _AD().editor(d.ad_reference_id) === 'number' && !/_ID$/i.test(d.columnname); }
     function cellText(d, i, r) {   // a lookup column shows the record's identifier (WListbox lookup renderer), the raw id stays in data-v
       var v = r['c' + i], ref = Number(d.ad_reference_id); if (v == null || v === '') return '';
-      if (ref === 17) { var q = adQ('SELECT name AS n FROM ad_ref_list WHERE ad_reference_id=? AND value=?', [d.ad_reference_value_id, v])[0]; return q ? q.n : String(v); }
+      if (ref === 17 || ref === 200152 || ref === 200012) { var q = adQ('SELECT name AS n FROM ad_ref_list WHERE ad_reference_id=? AND value=?', [d.ad_reference_value_id, v])[0]; return q ? q.n : String(v); }
       if ([18, 19, 21, 25, 30, 31, 35].indexOf(ref) >= 0) { if (Number(v) === 0 && ref === 35) return ''; d.li = d.li === undefined ? (g.ADData ? g.ADData.lookupInfo(g.__idmpDb, d.columnname, ref, d.ad_reference_value_id) : null) : d.li; d.tx = d.tx || {}; if (d.li) { if (d.tx[v] === undefined) d.tx[v] = textOf(d.li, v); return d.tx[v] == null ? '' : String(d.tx[v]).replace(/^_/, ''); } return /_ID$/i.test(d.columnname) ? '' : String(v); }
       return fmtCell(v, ref);
     }
