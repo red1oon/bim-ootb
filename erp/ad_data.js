@@ -412,10 +412,12 @@
     else if (n === 'grandtotal' && has(table + 'Line', 'LineNetAmt') && has(table + 'Tax', 'TaxAmt') && (l = line(table + 'Line', 'sl'))) s = 'max(COALESCE((SELECT max(' + l + ') FROM ' + table + 'Line sl WHERE sl.[' + key + ']=' + alias + '.[' + key + ']),0),COALESCE((SELECT max(CASE WHEN st.[TaxAmt]=0 THEN 1 ELSE 2 END) FROM ' + table + 'Tax st WHERE st.[' + key + ']=' + alias + '.[' + key + ']),0))';
     return s ? 'CASE WHEN ' + alias + '.[' + key + ']<0 AND ' + col + " IS NOT NULL THEN printf('%.*f'," + s + ',' + col + ') ELSE ' + col + ' END' : col;
   }
+  function _dbDate() { var A = root().AdDisplay, L = A ? A.locale() : null, P = { day: '%d', month: '%m', year: '%Y' }; return L ? P[L.order[0]] + L.seps[0] + P[L.order[1]] + L.seps[1] + P[L.order[2]] : '%m/%d/%Y'; }
+  function root() { return typeof window !== 'undefined' ? window : globalThis; }
   function _partExpr(db, c, alias, x) {
     var col = alias + '.[' + c.c + ']', ref = Number(c.r), out = null, d0 = x.depth; if (d0 > 3) return col;
     if ((ref === 12 || ref === 22 || ref === 29 || ref === 37) && c.t) return _scaled(db, c.t, c.t + '_ID', c.c, alias);
-    if (ref === 15 || ref === 16 || ref === 24) return "strftime('%m/%d/%Y'," + col + ')';
+    if (ref === 15 || ref === 16 || ref === 24) return 'strftime(' + _q(_dbDate()) + ',' + col + ')';   // Language.getDBdatePattern of the user's language
     x.depth++;
     if (ref === 17 && c.v) out = '(SELECT name FROM ad_ref_list WHERE ad_reference_id=' + Number(c.v) + ' AND value=' + col + ')';
     else if ((ref === 18 || ref === 30) && c.v) { var r = _refRow(db, c.v); if (r && _hasCol(db, r.t, r.k)) out = _embed(db, r.t, r.k, function (a) { return _refExpr(db, r, a, x); }, col, x); }
@@ -427,7 +429,7 @@
   var OWN = { 31: ['M_Locator', 'Value'], 25: ['C_ValidCombination', 'Combination'], 35: ['M_AttributeSetInstance', 'Description'], 33: ['S_ResourceAssignment', 'Name'] };
   function lookupInfo(db, column, refId, valId) {
     var ref = Number(refId); if (ref !== 18 && ref !== 19 && ref !== 30 && !OWN[ref]) return null;
-    var key = ref + '/' + (valId == null ? '' : valId) + '/' + String(column).toLowerCase(); if (_lkCache[key]) return _lkCache[key];
+    var key = ref + '/' + (valId == null ? '' : valId) + '/' + String(column).toLowerCase() + '/' + _dbDate(); if (_lkCache[key]) return _lkCache[key];
     try {
       var x = { n: 0, depth: 0, sep: _separator(db), tables: [] }, info = null, r;
       if (OWN[ref]) info = { table: OWN[ref][0], key: OWN[ref][0] + '_ID', expr: 'L0.[' + OWN[ref][1] + ']', tables: [OWN[ref][0].toLowerCase()] };

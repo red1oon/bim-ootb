@@ -14,6 +14,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), LEG = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_formfields.json'), 'utf8')), J = JSON.stringify;
 const D = require('../ad_display.js'), CORE = require('../crud_core.js'), BREAK = (process.env.LFF_BREAK || '').split(','), BK = r => BREAK.indexOf(r) >= 0; let pass = 0, fail = 0, inc = 0;
 const ok = (id, name, c, d) => { console.log('§LFF ' + id + ' ' + (c === null ? 'INCONCLUSIVE' : c ? 'PASS' : 'FAIL') + ' ' + name + (d ? ' | ' + d : '')); c === null ? inc++ : c ? pass++ : fail++; };
+const ONLY = (process.env.LFF_ONLY || '').split(','), WANT = g => !ONLY[0] || ONLY.indexOf(g) >= 0;   // LFF_ONLY=D the dialog rows alone, LFF_ONLY=A the form rows alone
 const done = () => { console.log('§LFF_VERDICT ' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + (BREAK[0] ? ' break=' + BREAK.join(',') : '')); process.exit(fail ? 1 : 0); };
 // what this slice leaves open: the document-action field (a status and its action buttons here, one "Document Action" button there) and a Button field with neither process nor info window (Create lines from of a statement)
 const OPEN = f => f.kind === 'button' && /^(DocAction|CreateFrom)$/.test(f.col);
@@ -46,6 +47,8 @@ const READ_FORM = () => { const vis = e => !!e && e.offsetParent !== null, root 
     const closeAll = async () => { await pg.evaluate(() => { Array.from(document.querySelectorAll('#idmp-wintabs .idmp-wintab .x')).forEach(x => x.click()); }); await wait(150); };
     const zoom = async (t, id) => { const w = (await sql("SELECT ad_window_id AS w, po_window_id AS p FROM ad_table WHERE tablename='" + t + "'"))[0], c = await sql("SELECT 1 AS x FROM pragma_table_info('" + t.toLowerCase() + "') WHERE lower(name)='issotrx'"), so = c.length ? (await sql('SELECT issotrx AS x FROM ' + t + ' WHERE ' + t + '_id=' + id))[0] : null; await pg.evaluate(a => window.IdmpHost.zoom(a[0], null, a[1]), [so && so.x === 'N' && w.p ? w.p : w.w, id]); await wait(1500); };
     const typed = async (col, t) => { const l = pg.locator('#idmp-inline-mount [data-col="' + col + '"]:not(span)').first(); await l.click(); await l.fill(''); await l.pressSequentially(t); await pg.keyboard.press('Tab'); await wait(300); return l.inputValue(); }, form = () => pg.evaluate(() => window.__crud.formValues());
+    // D S4 L C E G: the dialogs behind the buttons and the rest of the open list (lff_dialogs.js)
+    if (WANT('D')) await require('./lff_dialogs.js').run(pg, ok, BK, { sql, zoom, closeAll, wait, form }); if (!WANT('A')) throw { only: 1 };
     // A1 A2 A3 A5: the recorded records
     { const T = { bn: 0, n: 0, eq: 0, data: 0, open: 0, kn: 0, keq: 0, gn: 0, geq: 0, sn: 0, seq: 0 }, bad = [], kbad = [], gbad = [], sbad = {}, dat = [], opn = [];
       const norm = v => v == null || v === '' ? '' : /^-?\d+(\.\d+)?$/.test(String(v)) ? String(Number(v)) : String(v).replace('T', ' ').replace(/\.0+$/, '').replace(/ 00:00:00$/, '');
@@ -80,8 +83,7 @@ const READ_FORM = () => { const vis = e => !!e && e.offsetParent !== null, root 
       ok('V1', 'the form hands on the stored value, not its text; an untouched form is clean; a typed number or date is shown legacy\'s way and read back, the calculator fills the box; Undo restores', stored && v0 ? c : null, J({ clean, cleanR, balance: [stored.b, v0.totalopenbalance], typed: [t1, t2, t3, t4], handedOn: [v1.so_creditlimit, v3.so_creditlimit, v4.firstsale], calculator: calc, dirty, undone: [v5.so_creditlimit, v5.firstsale], dateTime: [r0, vr.datelastaction] })); }
     // S2: the texts of every lookup table both databases hold, against legacy's
     { const r = await pg.evaluate(ls => { const A = window.ADData, db = window.__idmpDb; return ls.map(l => { const i = A.lookupInfo(db, l.col, l.ref, l.val); return i ? A.lookupTexts(db, i, l.rows.map(x => x[0])) : null; }); }, LEG.lookups); let n = 0, g = 0, tb = 0, tg = 0, gone = 0, notab = 0; const bad = [];
-      const num = s => String(s).replace(/\d+\.\d+/g, x => String(Number(x)));   // the named limit: SQLite keeps no scale (27 / 27.00)
-      LEG.lookups.forEach((l, i) => { const o = r[i]; if (!o) { notab++; return; } let tn = 0, t1 = 0; l.rows.forEach(([k, x]) => { if (o[k] == null) { gone++; return; } n++; tn++; const y = BK('S2') ? o[k] + ' (' + k + ')' : o[k]; if (num(y) === num(x)) { g++; t1++; } else bad.push([l.table, k, y, x]); }); if (tn) { tb++; if (tn === t1) tg++; } });
+      LEG.lookups.forEach((l, i) => { const o = r[i]; if (!o) { notab++; return; } let tn = 0, t1 = 0; l.rows.forEach(([k, x]) => { if (o[k] == null) { gone++; return; } n++; tn++; const y = BK('S2') ? o[k] + ' (' + k + ')' : o[k]; if (y === x) { g++; t1++; } else bad.push([l.table, k, y, x]); }); if (tn) { tb++; if (tn === t1) tg++; } });
       // a text that differs because a row differs is data: the same rule over legacy's row would give legacy's text; told apart by a second look at the identifier's own shape (the number of parts)
       const shape = bad.filter(x => x[2].split('_').length !== x[3].split('_').length || /\(\d+\)$/.test(x[2])), by = {}; bad.forEach(x => { by[x[0]] = (by[x[0]] || 0) + 1; });
       ok('S2', 'the text of every row of every lookup table both databases hold = legacy\'s', n ? !shape.length && g / n > 0.99 : null, g + ' of ' + n + ' texts, ' + tg + ' of ' + tb + ' lookups wholly equal (' + gone + ' rows not in the seed, ' + notab + ' lookups whose table is not in the seed); differing=' + bad.length + ' by table ' + J(by) + ' e.g. ' + J(bad.slice(0, Number(process.env.LFF_SHOW || 5))) + (shape.length ? ' SHAPE=' + J(shape.slice(0, 5)) : '')); }
@@ -120,6 +122,6 @@ const READ_FORM = () => { const vis = e => !!e && e.offsetParent !== null, root 
         if (!d.length) good++; else bad.push(w.n + ': ' + d.slice(0, 4).join(', ')); await closeAll(); }
       ok('P1', 'every window of the menu: no key after or before a text, no star on a Yes-No, every number and date in legacy\'s pattern', max === 0 || !judged ? null : good === judged, good + ' of ' + judged + ' windows, ' + vals + ' values shown (' + empty + ' windows with no record; ' + unopened + ' of ' + Math.min(max, wins.length) + ' not opened; ' + unres + ' lookups blank because the seed lacks the row: ' + J(un) + ') ' + Math.round((Date.now() - t0) / 1000) + ' s' + (bad.length ? ' bad=' + bad.slice(0, 25).join(' ; ') : '')); }
     const real = errs.filter(e => !/ResizeObserver/.test(e)); ok('E', 'no page errors', real.length === 0, real.slice(0, 3).join(' | '));
-  } catch (e) { console.log('§LFF ERR ' + (e.stack || e).slice(0, 900)); fail++; } finally { await b.close(); srv.close(); }
+  } catch (e) { if (!e.only) console.log('§LFF ERR ' + (e.stack || e).slice(0, 900)), fail++; } finally { await b.close(); srv.close(); }
   done();
 })();

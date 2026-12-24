@@ -822,7 +822,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     IW.search({ info: info, column: col, query: typed != null ? typed : txt.value, typed: typed != null, filter: filter, idents: idents, ctx: ctx, clientId: app.clientId, roleId: app.roleId, orgId: app.orgId, orgWhere: app.roleOrgWhere, multi: true,
       onPick: function (ids) { console.log('§SEARCH-PICK col=' + col + ' ids=' + ids.join(',')); _heldSet(sel, ids[0]); if (ids.length > 1) _pickMore(col, ids.slice(1)); }, onCancel: back, onClose: function () { try { txt.focus(); } catch (x) {} } });
   }
-  function _pickMore(col, ids) { if (_inlineOpts && _inlineOpts.pickMore) _inlineOpts.pickMore(col, ids); else console.log('§SEARCH-PICK more=' + ids.length + ' left out: this form has no new-line host'); }
+// several rows picked: the first is set, the record saved, and each other one becomes a record of its own (GridTabDataBinder.valueChange :135-170, saveMultipleRecords: New, the field, Save). A refused save ends it.
+  var _more = null;
+  function _pickMore(col, ids) { _more = { col: col, ids: ids, key: _formCtx.e.key }; console.log('§SEARCH-PICK more=' + ids.length + ' col=' + col + ' table=' + _more.key); _moreSave(true); }
+  function _moreSave(again) { var c = _formCtx, m = _more; if (!c || !c.inline) { _more = null; return; } _inlinePendingNew = again; saveForm(c.verb, c.e, c.verb === 'create' ? null : (_inlineBaseline || c.baseline), c.id); if (again) setTimeout(function () { if (_more === m && m.ids.length === m.left) { console.log('§SEARCH-PICK stopped: the record was not saved'); _more = null; } }, 5000); if (m) m.left = m.ids.length; }
+  function _moreNext(e) { if (!_more || _more.key !== e.key) return; var m = _more, id = m.ids.shift(), sel = _coEl(m.col); if (!sel || id == null) { _more = null; return; } _heldSet(sel, id); if (m.ids.length) _moreSave(true); else { _more = null; _moreSave(false); } }
   var IMG = 'theme/default/images/';   // the default theme's own pictures (ThemeManager.getThemeResource)
   function _btnHtml(attr, img, title) { return '<button type=button class="cfb cfbtn" tabindex=-1 ' + attr + ' title="' + esc(title) + '"><img src="' + IMG + img + '16.png" alt=""></button>'; }
   // _boxText — the text of a box over an id: an address, an attribute set instance (WLocationEditor.setValue :139-152, WPAttributeEditor :126-137): "<id>" when the record is not there, nothing for 0
@@ -836,7 +840,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   function _imgFieldHtml(f, v, ro) {   // WImageEditor: the picture of the AD_Image row, a blank box without one; a click opens WImageDialog
     return '<span class=cfimg' + (f.readonly ? '' : ' data-img-edit="' + f.col + '"') + '><input type=hidden class=cfid data-col="' + f.col + '" value="' + esc(v) + '"' + ro + '><span class=cfimgp>' + _imgTag(v) + '</span></span>';
   }
-  function _imgOpen(b) { var i = b.querySelector('[data-col]'); if (i.disabled || !global.AdFieldDialogs) return; global.AdFieldDialogs.image({ value: i.value, onOk: function (id, n, x) { i.value = id; b.querySelector('.cfimgp').innerHTML = _imgTag(id); i.dispatchEvent(new Event('change', { bubbles: true })); if (x && x.created && _inlineOpts && _inlineOpts.saveNow) _inlineOpts.saveNow(); } }); }   // onEvent :245-250: a new picture saves the record
+  function _imgOpen(b) { var i = b.querySelector('[data-col]'); if (i.disabled || !global.AdFieldDialogs) return; global.AdFieldDialogs.image({ value: i.value, onOk: function (id, n, x) { i.value = id; b.querySelector('.cfimgp').innerHTML = _imgTag(id); i.dispatchEvent(new Event('change', { bubbles: true })); if (x && x.created) saveInline(function () {}); } }); }   // onEvent :245-250: a new picture saves the record
   function _starHtml(f) { return f.type === 'yesno' ? '' : ' <i class=req data-req="' + f.col + '" style="display:none">*</i>'; }   // AdDisplay.starred: a Yes-No's label is blank (WYesNoEditor.init), so no star
   function _edHtml(f, v, ro) {
     var D = global.AdDisplay, ref = Number(f.displaytype) || (f.type === 'number' ? 22 : 15), k = D.editor(ref), raw = v == null ? '' : String(v); if (k === 'text') { k = f.type === 'number' ? 'number' : 'date'; }
@@ -1696,7 +1700,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       _seedDocNoPreview(e, vals);
       _seedBefore = _inlineSeed; _inlineSeed = opts.seedVals || null;   // §GT: host-supplied parent link (child tab)
       if (opts.seedVals) { var _sk = Object.keys(opts.seedVals); for (var _si = 0; _si < _sk.length; _si++) vals[_sk[_si]] = opts.seedVals[_sk[_si]]; }
-      renderInline('create', e, vals, null, null, host, opts);
+      renderInline('create', e, vals, null, null, host, opts); _moreNext(e);
     });
   }
   function copyInline(table, fromId, host, opts) {
