@@ -72,6 +72,7 @@
       found.items.forEach(function (it, i) { var r = el('div', 'lb-row' + (it.allowed ? '' : ' off')), n = el('span', 'lb-name', it.name); n.style.color = color(it.name); r.appendChild(n); if (it.id) r.appendChild(el('span', 'lb-count', '(' + it.count + ')'));
         r.appendChild(el('span', 'lb-ico', it.id ? (it.allowed ? '' : '✕') : '+')); r.addEventListener('mousedown', function (e) { e.preventDefault(); }); r.addEventListener('click', function () { choose(i); }); list.appendChild(r); }); mark(found.sel); };
     var choose = function (i) { var ops = assignOps(host, ctx, found.items[i]); if (!ops) return; var done = function () { inp.value = ''; found = { items: [], sel: -1 }; shut(); inp.focus(); }; if (ops.length) write(ops, 'assign').then(done); else done(); };
+    inp.addEventListener('blur', function () { root.setTimeout(function () { if (doc.activeElement !== inp) shut(); }, 150); });   // the list goes with the focus, as a bandbox's
     inp.addEventListener('input', draw); btn.addEventListener('click', function () { if (list.style.display === 'none') draw(); else shut(); inp.focus(); });
     inp.addEventListener('keydown', function (e) { var n = found.items.length;
       if (e.key === 'Enter') { e.preventDefault(); if (found.sel >= 0) choose(found.sel); } else if (e.key === 'ArrowUp' && found.sel > 0) { e.preventDefault(); mark(found.sel - 1); inp.value = found.items[found.sel].name; } else if (e.key === 'ArrowDown' && found.sel + 1 < n) { e.preventDefault(); mark(found.sel + 1); inp.value = found.items[found.sel].name; }

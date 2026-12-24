@@ -2199,7 +2199,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§ATT tabs window=' + _activeWin + ' eligible=' + n + ' of ' + ts.length);
   }
   // §LF-TOOLBARFEAT the modules behind Report and Label / Tag, each loaded on first use (the toolbar is drawn again when one has come); their host seams. No table is named here.
-  var _tbMods = { AdLabels: 'ad_labels.js?v=7732b25a', AdPrintFormat: 'ad_printformat.js?v=c2bc877b' }, _tbWait = {};
+  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=c2bc877b' }, _tbWait = {};
   function _tbLoad(name) { if (window[name]) return Promise.resolve(window[name]); return _tbWait[name] || (_tbWait[name] = new Promise(function (res) { var s = document.createElement('script'); s.src = _tbMods[name]; s.onload = function () { res(window[name]); }; s.onerror = function () { delete _tbWait[name]; res(null); }; document.head.appendChild(s); })); }
   function _tbMod(name) { if (!window[name] && !_tbWait[name]) _tbLoad(name).then(function (m) { if (m) renderToolbar(); }); return window[name] || null; }
   function _labelHost() { var h = _attHost(), c = Number((window.APP || {}).clientId) || 0, v = _sysConfig('LABEL_AUTOMATIC_COLOR', c); h.msg = _msgL; h.clientId = c; h.autoColor = !v || v.v !== 'N'; return h; }
