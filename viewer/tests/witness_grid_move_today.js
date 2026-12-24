@@ -4,7 +4,7 @@
 //   MEASURED (N > 0 judged) · NO-OP (the gesture was made and nothing followed) · VACUOUS (nothing here for the row to be about) · INCONCLUSIVE (model, browser or library absent, or the gesture could not be made)
 // ENGINES  E1 the Viewer's plan drag (grid_drag.js) · E2 the Viewer's document canvas (doc_canvas.js, grid_recompose.js, grid_kinematics.js) · E3 the Modeller's Move Grid (bonsai_gridmove.js, its own grid_kinematics.js, the worker fold)
 //   PURE = the engine asked in node, no gesture · FORCED = the page's own code called by this witness where no control reaches it: not something a user can do · PROBE = this witness edits a row to see who notices
-// Run: NODE_PATH=<bim-ootb>/node_modules GM_PART=pure|e1|e2|e3|layers GM_DB=<viewer db> [GM_NAME=label] [GM_FORCE=stated] node viewer/tests/witness_grid_move_today.js        (no GM_DB: the repo's IFC/Duplex_ARC.ifc)
+// Run: NODE_PATH=<bim-ootb>/node_modules GM_PART=pure|e1|e2|e3|layers|back GM_DB=<viewer db> [GM_NAME=label] [GM_FORCE=stated] node viewer/tests/witness_grid_move_today.js        (no GM_DB: the repo's IFC/Duplex_ARC.ifc)
 //   Self-check first: the comparer must find one moved and one stretched box in a doctored copy, and none in a true copy, or the run exits 1.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
@@ -80,6 +80,15 @@ async function e1(file) {
     for (let i = 1; i <= 3; i++) { await T.reload(); const c = await T.read(), ln = c.lines[L.label], ops = await T.pg.evaluate(OPS); out.push('reload ' + i + ': line ' + (ln ? f3(ln[0][k] - p.lines[L.label][0][k]) : 'not drawn') + ', elements at the moved place ' + gone.filter(g => Math.abs(c.db[g][0] - q.db[g][0]) <= MM && Math.abs(c.db[g][1] - q.db[g][1]) <= MM).length + ' of ' + gone.length + ', GRID_MOVE rows ' + (ops.GRID_MOVE || 0)); await T.pg.waitForTimeout(4500); }
     row('R4 E1 kept' + (cut ? ', CAUSE TEST: compact() replaced by nothing' : ''), 'MEASURED', 'moved by ' + z.delta + ' | ' + out.join(' | ')); if (cut) await T.close(); }
   await S.close();
+}
+
+// ── R5, the other way round: moved on the Viewer's plan, its database opened in the Modeller ──
+async function back(file) {
+  const S = await openE1(file), G = await S.lines(), L = await bestLine(S, G.all), a = await S.read(), d = await S.drag(L.label, L.by), b = await S.read(), mv = D.shift(a.db, b.db), ids = Object.keys(mv), s = await S.pg.evaluate(() => { const u = APP.db.export(); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(t); }); await S.close();
+  if (!ids.length) { row('R5 a plan move opened in the Modeller', 'NO-OP', 'the plan drag moved no element'); return; }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wgm_')), f = path.join(tmp, 'moved.db'), look = async x => { const M = await openE3(x, 'db'); await M.go(); await M.pg.click('#b-gridmove'); await M.pg.waitForTimeout(1000); const r = await M.pg.evaluate(BOX3), g = await M.pg.evaluate(() => ({ fid: Object.assign({}, window.__arcFidByGuid || {}), n: Bonsai.oplog._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE').length, xs: Bonsai.grid.xs, ys: Bonsai.grid.ys })); await M.close(); return { r, g }; };
+  try { fs.writeFileSync(f, Buffer.from(s, 'base64')); const p = await look(file), q = await look(f), held = ids.filter(g => p.r[p.g.fid[g]] && q.r[q.g.fid[g]]), mid = r => [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2], ok = held.filter(g => { const u = mid(p.r[p.g.fid[g]]), v = mid(q.r[q.g.fid[g]]); return Math.abs(v[0] - u[0] - mv[g][0][0]) <= MM && Math.abs(v[1] - u[1] - mv[g][0][1]) <= MM; }), at = L.pos + d.delta;
+    row('R5 a plan move opened in the Modeller', held.length ? 'MEASURED' : 'VACUOUS', 'elements the plan drag moved ' + ids.length + ', held by the Modeller ' + held.length + ', drawn there moved by the same amount ' + ok.length + '; grid-move rows it knows of ' + q.g.n + '; a line of its grid at the moved place ' + (L.axis === 'X' ? q.g.xs : q.g.ys).some(v => Math.abs(v - at) <= 0.01)); } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 // ── R6, the Find panel's layers ──
@@ -219,6 +228,6 @@ async function bridge(S, file, b0, b1, c, op, k, info, pick, ls) {
   let file = process.env.GM_DB || ''; const sq = D.need('sql.js'); if (!sq || !D.need('playwright')) { row('all', 'INCONCLUSIVE', 'sql.js or playwright absent'); end(); } if (file && !fs.existsSync(file)) { row('all', 'INCONCLUSIVE', 'GM_DB absent'); end(); }
   const SQL = await sq(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wgm_')); process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true })); const own = !file;
   if (own) { const wi = D.need('web-ifc'); if (!wi) { row('all', 'INCONCLUSIVE', 'web-ifc absent'); end(); } const w = [path.join(os.homedir(), 'bim-compiler', 'node_modules')].concat(require.resolve.paths('web-ifc')).map(p => path.join(p, 'web-ifc')).find(p => fs.existsSync(path.join(p, 'web-ifc-node.wasm'))); file = path.join(tmp, 'duplex_arc.db'); fs.writeFileSync(file, await D.importIfc(SQL, wi, w, path.join(ROOT, 'IFC', 'Duplex_ARC.ifc'))); }
-  if (PART === 'pure') { const db = new SQL.Database(fs.readFileSync(file)); pure(db); db.close(); } else if (PART === 'e1') await e1(file); else if (PART === 'layers') await layers(file); else if (PART === 'e2') await e2(file); else if (PART === 'e3') await e3(file, own ? 'ifc' : 'db'); else throw new Error('GM_PART ' + PART);
+  if (PART === 'pure') { const db = new SQL.Database(fs.readFileSync(file)); pure(db); db.close(); } else if (PART === 'e1') await e1(file); else if (PART === 'layers') await layers(file); else if (PART === 'e2') await e2(file); else if (PART === 'back') await back(file); else if (PART === 'e3') await e3(file, own ? 'ifc' : 'db'); else throw new Error('GM_PART ' + PART);
   end();
 })().catch(e => end(String(e && e.stack || e).slice(0, 700)));
