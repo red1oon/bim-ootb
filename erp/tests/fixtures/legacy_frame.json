@@ -5034,6 +5034,370 @@
       false
      ]
     ]
+   },
+   "Cash Plan": {
+    "title": "*Cash Plan",
+    "record": "+*1/1",
+    "status": "Inserted",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   }
+  },
+  "navOff": {
+   "stored": {
+    "autocommit": "N",
+    "autonew": "Y",
+    "isreadonlysession": "N"
+   },
+   "open": {
+    "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      true
+     ],
+     [
+      "z-icon-Copy",
+      true
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      true
+     ]
+    ]
+   },
+   "typed": {
+    "title": "*Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "?1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "ask": {
+    "box": [
+     519.9,
+     386,
+     400.3,
+     127.7
+    ],
+    "bg": "rgb(249, 252, 255) none",
+    "border": "1px solid rgb(168, 168, 168)",
+    "items": [
+     {
+      "tag": "div",
+      "cls": "z-window-header z-window-header-move",
+      "type": "",
+      "text": "Payment Term: 2%10 Net 30  2%10 Net 30",
+      "val": "",
+      "ph": "",
+      "tip": "",
+      "src": "",
+      "dis": false,
+      "box": [
+       520.9,
+       387,
+       398.3,
+       32.7
+      ],
+      "font": "12px 700 -apple-system",
+      "color": "rgb(72, 72, 72)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "move",
+      "deco": "none"
+     },
+     {
+      "tag": "button",
+      "cls": "z-window-icon z-window-close",
+      "type": "submit",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Close",
+      "src": "",
+      "dis": false,
+      "box": [
+       884.1,
+       391.7,
+       28,
+       24
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgba(0, 0, 0, 0.57)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "i",
+      "cls": "z-icon-times",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Close",
+      "src": "",
+      "dis": false,
+      "box": [
+       892.1,
+       397.7,
+       12,
+       12
+      ],
+      "font": "12px 900 ZK85Icons",
+      "color": "rgba(0, 0, 0, 0.57)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "span",
+      "cls": "z-icon-QuestionMessageBox z-label",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "",
+      "src": "",
+      "dis": false,
+      "box": [
+       548.9,
+       427.7,
+       32,
+       32
+      ],
+      "font": "12px 400 \"Helvetica Neue\"",
+      "color": "rgb(51, 51, 51)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "auto",
+      "deco": "none"
+     },
+     {
+      "tag": "span",
+      "cls": "",
+      "type": "",
+      "text": "Do you want to save changes?",
+      "val": "",
+      "ph": "",
+      "tip": "",
+      "src": "",
+      "dis": false,
+      "box": [
+       604.5,
+       433.4,
+       169.7,
+       17
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgba(0, 0, 0, 0.9)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "auto",
+      "deco": "none"
+     },
+     {
+      "tag": "button",
+      "cls": "img-btn btn-ok font-icon-button z-button",
+      "type": "button",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "OK",
+      "src": "",
+      "dis": false,
+      "box": [
+       784.9,
+       480.7,
+       56,
+       24
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgb(255, 255, 255)",
+      "bg": "rgb(0, 147, 249)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "i",
+      "cls": "z-icon-Ok",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "OK",
+      "src": "",
+      "dis": false,
+      "box": [
+       806.9,
+       486.7,
+       12,
+       12
+      ],
+      "font": "12px 400 ZK85Icons",
+      "color": "rgb(255, 255, 255)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "button",
+      "cls": "img-btn btn-cancel font-icon-button z-button",
+      "type": "button",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Cancel",
+      "src": "",
+      "dis": false,
+      "box": [
+       844.5,
+       480.7,
+       56,
+       24
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgb(17, 17, 17)",
+      "bg": "rgb(241, 241, 241)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "i",
+      "cls": "z-icon-Cancel",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Cancel",
+      "src": "",
+      "dis": false,
+      "box": [
+       866.5,
+       486.7,
+       12,
+       12
+      ],
+      "font": "12px 400 ZK85Icons",
+      "color": "rgb(17, 17, 17)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     }
+    ],
+    "title": "Payment Term: 2%10 Net 30 2%10 Net 30"
+   },
+   "askText": "Payment Term: 2%10 Net 30 2%10 Net 30\n\t\t\nDo you want to save changes?\n\n\n\n\t\t\n\t",
+   "afterNo": {
+    "title": "*Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "?1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "ignored": {
+    "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "1/5",
+    "status": "Data requeried",
+    "buttons": [
+     [
+      "z-icon-New",
+      true
+     ],
+     [
+      "z-icon-Copy",
+      true
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      true
+     ]
+    ]
+   }
+  },
+  "roOn": {
+   "stored": {
+    "autocommit": "Y",
+    "autonew": "Y",
+    "isreadonlysession": "Y"
+   },
+   "win": {
+    "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
    }
   },
   "after": {
@@ -5041,7 +5405,7 @@
    "autonew": "Y",
    "isreadonlysession": "N"
   },
-  "failed": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.desktop-tabbox > .z-tabs .z-tab-button').filter({ visible: true }).last()\u001b[22m\n\u001b[2m    - locator resolved to <div id=\"t"
+  "at": 1798132998820
  },
  "flat": {
   "tree": [
@@ -7047,167 +7411,6 @@
   ],
   "at": 1798132659172
  },
- "home": {
-  "home": {
-   "tabs": [
-    {
-     "text": "Home (802)",
-     "tip": "Home (802)",
-     "sel": false,
-     "close": false,
-     "icon": [],
-     "box": [
-      208,
-      52,
-      91,
-      32
-     ]
-    },
-    {
-     "text": "Activity (ABC)",
-     "tip": "Activity (ABC)",
-     "sel": true,
-     "close": true,
-     "icon": [
-      "z-icon-times z-tab-icon",
-      "z-icon-Window"
-     ],
-     "box": [
-      299,
-      52,
-      125,
-      32
-     ]
-    }
-   ],
-   "bar": [
-    208,
-    52,
-    894,
-    32
-   ],
-   "panel": [
-    208,
-    51,
-    1024,
-    849
-   ],
-   "gadgets": []
-  },
-  "window": [
-   {
-    "text": "Home (802)",
-    "tip": "Home (802)",
-    "sel": false,
-    "close": false,
-    "icon": [],
-    "box": [
-     208,
-     52,
-     91,
-     32
-    ]
-   },
-   {
-    "text": "Activity (ABC)",
-    "tip": "Activity (ABC)",
-    "sel": false,
-    "close": true,
-    "icon": [
-     "z-icon-times z-tab-icon",
-     "z-icon-Window"
-    ],
-    "box": [
-     299,
-     52,
-     125,
-     32
-    ]
-   },
-   {
-    "text": "Payment Term: 2%10 Net 30 ...",
-    "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
-    "sel": true,
-    "close": true,
-    "icon": [
-     "z-icon-times z-tab-icon",
-     "z-icon-Window"
-    ],
-    "box": [
-     424,
-     52,
-     223,
-     32
-    ]
-   }
-  ],
-  "again": {
-   "tabs": [
-    {
-     "text": "Home (802)",
-     "tip": "Home (802)",
-     "sel": true,
-     "close": false,
-     "icon": [],
-     "box": [
-      208,
-      52,
-      91,
-      32
-     ]
-    },
-    {
-     "text": "Activity (ABC)",
-     "tip": "Activity (ABC)",
-     "sel": false,
-     "close": true,
-     "icon": [
-      "z-icon-times z-tab-icon",
-      "z-icon-Window"
-     ],
-     "box": [
-      299,
-      52,
-      125,
-      32
-     ]
-    },
-    {
-     "text": "Payment Term: 2%10 Net 30 ...",
-     "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
-     "sel": false,
-     "close": true,
-     "icon": [
-      "z-icon-times z-tab-icon",
-      "z-icon-Window"
-     ],
-     "box": [
-      424,
-      52,
-      223,
-      32
-     ]
-    }
-   ],
-   "n": 8
-  },
-  "closed": [
-   {
-    "text": "Home (802)",
-    "tip": "Home (802)",
-    "sel": true,
-    "close": false,
-    "icon": [],
-    "box": [
-     208,
-     52,
-     91,
-     32
-    ]
-   }
-  ],
-  "at": 1798132673951
- },
  "resize": {
   "before": {
    "widths": [
@@ -8127,5 +8330,121 @@
   "left": "0",
   "again": true,
   "at": 1798132870242
+ },
+ "home": {
+  "note": "from sh_oracle2.log 2026-12-25; the recorder had left the window Activity (ABC) open, so its tab is not Home's; the gadgets' boxes were not recorded",
+  "leftover": "Activity (ABC)",
+  "window": [
+   {
+    "text": "Home (802)",
+    "tip": "Home (802)",
+    "sel": false,
+    "close": false,
+    "icon": [],
+    "box": [
+     208,
+     52,
+     91,
+     32
+    ]
+   },
+   {
+    "text": "Activity (ABC)",
+    "tip": "Activity (ABC)",
+    "sel": false,
+    "close": true,
+    "icon": [
+     "z-icon-times z-tab-icon",
+     "z-icon-Window"
+    ],
+    "box": [
+     299,
+     52,
+     125,
+     32
+    ]
+   },
+   {
+    "text": "Payment Term: 2%10 Net 30 ...",
+    "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "sel": true,
+    "close": true,
+    "icon": [
+     "z-icon-times z-tab-icon",
+     "z-icon-Window"
+    ],
+    "box": [
+     424,
+     52,
+     223,
+     32
+    ]
+   }
+  ],
+  "again": {
+   "tabs": [
+    {
+     "text": "Home (802)",
+     "tip": "Home (802)",
+     "sel": true,
+     "close": false,
+     "icon": [],
+     "box": [
+      208,
+      52,
+      91,
+      32
+     ]
+    },
+    {
+     "text": "Activity (ABC)",
+     "tip": "Activity (ABC)",
+     "sel": false,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      299,
+      52,
+      125,
+      32
+     ]
+    },
+    {
+     "text": "Payment Term: 2%10 Net 30 ...",
+     "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
+     "sel": false,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      424,
+      52,
+      223,
+      32
+     ]
+    }
+   ],
+   "n": 8
+  },
+  "closed": [
+   {
+    "text": "Home (802)",
+    "tip": "Home (802)",
+    "sel": true,
+    "close": false,
+    "icon": [],
+    "box": [
+     208,
+     52,
+     91,
+     32
+    ]
+   }
+  ]
  }
 }
