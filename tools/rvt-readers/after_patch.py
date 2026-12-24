@@ -16,7 +16,11 @@
 #                    also read as that measure writes it: DIR/<M>.json = {"<tag>": {"verdict": "OURS_WRONG"|"REVIT_FACETS"|"BOTH_ON"|"BETWEEN"|"CANNOT_TELL", "vol_verdict": ...}}
 #   --lists FILE     default: after_patch_lists.json beside this file        --private-out DIR   one JSON per model: tag -> verdict, basis, reason (ids: never into a repo)
 #   --selftest       the controls that must fail, on copies of the rows given
-import argparse, collections, copy, glob, json, os, pickle, re, shutil, subprocess, sys, tempfile, time
+#   --db PATTERN     also write one SQLite file per output, e.g. DIR/{M}.db (never inside a repo: it holds ids); tables and claims: facts_db.py
+#   --index IFC      with --db FILE: a database of an output nobody has scored (hashes, storeys, reasons; no verdicts)
+#   --changed A.db B.db   what differs between two outputs, by the hashes alone; reads no IFC but for its SHA-256
+#   --selftest-db    the controls of the databases (--db-pair A.db B.db: two cuts with board rows; --db-same A.db B.db: two reads by one binary)
+import argparse, facts_db, collections, copy, glob, json, os, pickle, re, shutil, subprocess, sys, tempfile, time
 
 C = collections.Counter
 EXACT, MESH_SAME, NEAR, AGREE, CHORD = .001, .001, .025, .01, 3.0   # 1 mm; volumes equal; the board's own two volume limits; largest / smallest distance of a chord
@@ -199,9 +203,21 @@ class Run:
         R.update(elements=n_el, not_right=len(rows), annotations=ann, shape_gap=len(rows) - ann, fallback=sum(K.values()), not_in_file=nif, b=C(r['v'] for r in rows), changed_reasons=moved, **{k: K[k] for k in ('standin', 'only_ours_box', 'not_read', 'record_off_bar', 'beam')})
         self.say('§AP_D annotations: text notes and lines (and empty containers: no body in Revit\'s export, none in ours) | %d | counted apart from the shape gap | %s' % (ann, self.per(r for r in rows if r['v'] == 'annotation')))
         self.table_a(rows); self.table_b(rows, second, given); self.rows = rows
+        if a.db: self.write_db(D, rows)
         if a.private_out:
             for n in D:
                 m = n.split('_')[0]; json.dump({r['t']: dict(verdict=r['v'], basis=r['b'], kind=r['k'], reason=list(reasons(r['q']))) for r in rows if r['m'] == m}, open(os.path.join(a.private_out, n + '.whose.json'), 'w'))
+
+    def write_db(self, D, rows):
+        a = self.a
+        for n, X in D.items():
+            m = n.split('_')[0]; ifc = a.ifc.format(M=m) if a.ifc else ''; j = lambda p: json.load(open(p)) if p and os.path.exists(p) else None
+            if not os.path.exists(ifc): self.say('§AP_DB model=%s -> INCONCLUSIVE no IFC of this output' % self.label(m)); self.unsure.append('no database: ' + self.label(m)); continue
+            p = os.path.join(a.facts, m + '.facts.pkl') if a.facts else ''; F = {x['tag']: dict(category=(x.get('props') or {}).get('Other.Category'), level=x.get('level')) for x in pickle.load(open(p, 'rb')) if x.get('tag')} if os.path.exists(p) else {}
+            sec = next((j(os.path.join(a.second, f)) for f in (n + '.second.json', m + '.json') if os.path.exists(os.path.join(a.second, f))), None) if a.second else None
+            r = facts_db.write(a.db.format(M=m), m, os.path.basename(ifc)[:-4], ifc, X, {x['t']: (x['v'], x['b'], x['k']) for x in rows if x['m'] == m}, n, os.path.join(a.rows, n + '_h9.json'), j(os.path.join(a.rows, n + '_q11.cells.json')), F, a.diag.format(M=m) if a.diag else None, sec, a.reader, right, reasons)
+            self.say('§AP_DB model=%s products=%d rows=%d judged=%d of %d on_a_storey=%d (the reader counts %s) no_storey=%d with_a_pointer=%d secs=%.1f mb=%.1f -> %s' % (self.label(m), r['products'], r['rows'], r['judged'], len(X), r['on_storey'], r['reader_says'], r['no_storey'], r['pointers'], r['secs'], r['mb'], 'PASS' if r['judged'] == len(X) else 'FAIL'))
+            if r['judged'] != len(X): self.bad.append('the database of %s lost rows' % self.label(m))
 
     def per(self, rs): return ' '.join('%s=%d' % (self.label(m), n) for m, n in C(r['m'] for r in rs).most_common())
 
@@ -313,7 +329,7 @@ def selftest(a):
     ok = []; tmp = tempfile.mkdtemp(prefix='after_patch_'); names = a.set.split(',')
     def check(n, g, s): ok.append(bool(g)); print('§AP_RED %s | %s -> %s' % (n, s, 'PASS' if g else 'FAIL'), flush=True)
     def run(**kw):
-        b = copy.copy(a); b.private_out = b.base = None; [setattr(b, k, v) for k, v in kw.items()]; r = Run(b, True); r.code = r.go(); return r
+        b = copy.copy(a); b.private_out = b.base = b.db = None; [setattr(b, k, v) for k, v in kw.items()]; r = Run(b, True); r.code = r.go(); return r
     def folder(tag, edit=None, drop=None):
         d = os.path.join(tmp, tag); os.mkdir(d)
         for n in set(names) - {drop}:
@@ -371,10 +387,19 @@ def selftest(a):
 
 def main():
     p = argparse.ArgumentParser(description='what is left after a reader patch, from kept files')
-    for n in ('rows', 'set', 'base', 'facts', 'diag', 'ifc', 'uses', 'second', 'private-out'): p.add_argument('--' + n, default=os.environ.get('AP_' + n.upper().replace('-', '_')))
-    p.add_argument('--lists', default=os.environ.get('AP_LISTS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'after_patch_lists.json')); p.add_argument('--selftest', action='store_true'); a = p.parse_args()
+    for n in ('rows', 'set', 'base', 'facts', 'diag', 'ifc', 'uses', 'second', 'private-out', 'db', 'index', 'reader'): p.add_argument('--' + n, default=os.environ.get('AP_' + n.upper().replace('-', '_')))
+    p.add_argument('--lists', default=os.environ.get('AP_LISTS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'after_patch_lists.json')); p.add_argument('--selftest', action='store_true'); p.add_argument('--selftest-db', action='store_true')
+    for n in ('changed', 'db-pair', 'db-same'): p.add_argument('--' + n, nargs=2, metavar=('OLD.db', 'NEW.db'))
+    a = p.parse_args()
+    if a.changed: r = facts_db.changed(*a.changed, print); return 2 if r is None else 0
+    if a.index:
+        if not a.db: p.error('--index needs --db FILE')
+        name = os.path.basename(a.index)[:-4]; d = a.index[:-4] + '.diag.json'; m = name.split('_')[0]; r = facts_db.write(a.db.format(M=m), m, name, a.index, diag=d, reader=a.reader, right=right, causes=reasons); print('§AP_DB index of %s: %s' % (name, ' '.join('%s=%s' % (k, round(v, 1) if isinstance(v, float) else v) for k, v in r.items()))); return 0
     if not a.rows or not a.set: p.error('--rows and --set are needed')
     if a.private_out and subprocess.run(['git', '-C', a.private_out, 'rev-parse', '--show-toplevel'], capture_output=True).stdout.strip(): p.error('--private-out is inside a git repository: element ids never go there')
+    if a.selftest_db:
+        db, a.db = a.db, None; r = Run(a, True); r.go(); a.db = db; kept = next((k['figures'] for k in r.L['kept_figures'] if sorted(k['set']) == sorted(a.set.split(','))), {})
+        return facts_db.selftest(a, kept, dict(models=[n.split('_')[0] for n in a.set.split(',')], res=r.res))
     return selftest(a) if a.selftest else Run(a).go()
 
 
