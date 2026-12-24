@@ -721,7 +721,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=da996344"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=683ac463"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_field_dialogs.js?v=dd243e43"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=9ec1b73a"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -5416,7 +5416,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       _procExtra = { AD_InfoWindow_ID: iwId, AD_PInstance_ID: pin };
       close(); _runButtonProcess(Number(pr.id), pr.name, rec);
     } });
-    if (iw) iw.refresh();
+    if (iw) console.log('§INFOWIN waits for the query (InfoWindow :395-400)');
   }
   function _runButtonProcess(processId, name, rec) {
     var pr = _sqlRows('SELECT ad_form_id, name FROM ad_process WHERE ad_process_id=' + Number(processId))[0] || {};

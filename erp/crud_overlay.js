@@ -773,19 +773,56 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('change', function (ev) {
       var el = ev.target, m; if (!el || !el.getAttribute) return;
-      if (el.getAttribute('data-pick') != null) { m = el.parentNode.querySelector('[data-ed]'); m.value = global.AdDisplay.date(el.value); ev.stopPropagation(); }
-      else if (el.getAttribute('data-col-time') != null) { m = el.parentNode.querySelector('[data-ed]'); ev.stopPropagation(); }
+      if (el.classList.contains('cfheld')) { _heldText(el); return; }
+      if (el.getAttribute('data-box-txt') != null && el.parentNode.querySelector('.cfheld')) { ev.stopPropagation(); _lookupOpen(el.parentNode, el.value); return; }
+      if (el.getAttribute('data-col-time') != null) { m = el.parentNode.querySelector('[data-ed]'); ev.stopPropagation(); }
       if (m) { m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); return; }
       if (el.getAttribute('data-ed')) { var v = _edGet(el), k = el.getAttribute('data-ed'); if (v === '' || (k === 'number' ? isFinite(Number(v)) : /^\d{4}-\d\d-\d\d/.test(v))) _edSet(el, v); }
     }, true);
     document.addEventListener('beforeinput', function (ev) { var el = ev.target; if (el && el.getAttribute && el.getAttribute('data-ed') === 'number' && ev.data && ev.inputType === 'insertText' && !/^[\d.,+\-\s\u00a0\u202f]*$/.test(ev.data)) ev.preventDefault(); }, true);   // Decimalbox takes digits, the separators and a sign
     document.addEventListener('click', function (ev) {
-      var b = ev.target && ev.target.closest ? ev.target.closest('[data-cal],[data-pickopen],[data-calc]') : null; if (!b) return; ev.preventDefault();
-      if (b.hasAttribute('data-calc')) { _calcOpen(b); return; }
-      if (b.hasAttribute('data-pickopen')) { var sl = b.parentNode.querySelector('select'); sl.focus(); try { sl.showPicker(); } catch (e0) {} return; }
-      var w = b.parentNode, m = w.querySelector('[data-ed]'), p = w.querySelector('[data-pick]'), d = global.AdDisplay.parseDate(m.value); p.value = /^\d{4}-\d\d-\d\d$/.test(d) ? d : ''; try { p.showPicker(); } catch (e) { p.focus(); }
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-cal],[data-pickopen],[data-calc],[data-loc-edit],[data-asi-edit],[data-img-edit]') : null; if (!b) return; ev.preventDefault();
+      if (b.hasAttribute('data-calc')) { var cm = b.parentNode.querySelector('[data-ed]'); global.AdFieldDialogs.calculator(cm, _edGet(cm), function (x) { cm.value = x; cm.focus(); cm.dispatchEvent(new Event('input', { bubbles: true })); cm.dispatchEvent(new Event('change', { bubbles: true })); }); return; }
+      if (b.hasAttribute('data-pickopen')) { _lookupOpen(b.parentNode, null); return; }
+      if (b.hasAttribute('data-img-edit')) { _imgOpen(b); return; } if (!b.hasAttribute('data-cal')) { _boxDialog(b); return; }
+      var m = b.parentNode.querySelector('[data-ed]'), d = global.AdDisplay.parseDate(m.value);
+      global.AdFieldDialogs.calendar(m, /^\d{4}-\d\d-\d\d$/.test(d) ? d : '', function (v) { m.value = global.AdDisplay.date(v); m.focus(); m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); });
     });
   }
+  // ── a Search, Locator or Account field (WSearchEditor, WLocatorEditor, WAccountEditor): a text box over the lookup it holds (select.cfheld: the value and the texts read so far). The button opens the
+  //   dialog of the reference (ad_infowin.js, ad_field_dialogs.js); a text typed in a Search or an Account box is looked up when the box is left (actionText, cmd_text), an emptied box clears the value.
+  function _heldText(sel) { var t = sel.parentNode && sel.parentNode.querySelector('[data-box-txt]'), o = sel.selectedOptions[0]; if (t) t.value = o && sel.value !== '' ? o.textContent : ''; }
+  function _heldSet(sel, v, text) {
+    var k = v == null ? '' : String(v), o = Array.prototype.filter.call(sel.options, function (x) { return x.value === k; })[0];
+    if (!o) { o = document.createElement('option'); o.value = k; o.textContent = k === '' ? '' : text != null ? text : _fkText(_formCtx && _formCtx.e, sel.getAttribute('data-col'), k); sel.appendChild(o); }
+    else if (text != null) o.textContent = text;
+    var ch = sel.value !== k; sel.value = k; _heldText(sel); if (ch) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  // the window's context by name, as Env.getContext gives it to a dialog: the login's keys, the shallower tabs' rows, the form's own values
+  function _dialogCtx() {
+    var c = {}, k, v = _formCtx ? gatherVals(_formCtx.e) : {}, b = (_formCtx && _formCtx.baseline) || {}; _coDb(function (A) { var l = _coLoginCtx(A); l.keys().forEach(function (n) { if (/^[#$]/.test(n)) c[n] = l.getProperty(n); }); });
+    var L = _logicCtx(); for (k in L) c[k] = L[k]; for (k in b) if (b[k] != null) c[String(k).toLowerCase()] = b[k]; for (k in v) c[String(k).toLowerCase()] = v[k];
+    if (Number(c.c_doctype_id)) withBundle(function (db) { try { var q = db.exec('SELECT issotrx FROM c_doctype WHERE c_doctype_id=' + Number(c.c_doctype_id)); if (q.length && q[0].values.length) c.issotrx = q[0].values[0][0]; } catch (e) {} });   // DefaultInfoFactory.setSOTrxBasedOnDocType
+    return c;
+  }
+  // _lookupOpen(box, typed) — typed null = the button (the text in the box is the query), else the text the user left in it
+  function _lookupOpen(box, typed) {
+    var sel = box.querySelector('.cfheld'), txt = box.querySelector('[data-box-txt]'), IW = global.AdInfoWindow, FD = global.AdFieldDialogs, e = _formCtx && _formCtx.e, col = sel.getAttribute('data-col'); if (!e || sel.disabled) return;
+    var f = (e.fields || []).filter(function (x) { return x.col === col; })[0]; if (!f) return; var ref = Number(f.displaytype), back = function () { _heldText(sel); try { txt.focus(); } catch (x) {} }, app = global.APP || {}, ctx = _dialogCtx();
+    if (typed != null && typed.trim() === '') { _heldSet(sel, ''); return; }
+    if (ref === 31 || ref === 25) { if (FD) FD[ref === 31 ? 'locator' : 'account']({ anchor: box, title: f.label || col, value: sel.value, text: typed, mandatory: !!f.required, ctx: ctx, clientId: app.clientId, onOk: function (id, t) { _heldSet(sel, id, t); }, onCancel: back }); return; }
+    var info = null, filter = null, idents = null;
+    withBundle(function (db) {
+      info = _lookupOf(db, f); var vr = _valRuleFilter(db, f, e, _formCtx.baseline), w = []; if (vr) w.push(vr.verdict === 'applied' ? '(' + vr.sql + ')' : vr.verdict === 'unresolved-tokens' ? '1=2' : null);
+      if (f.refwhere) { var t = IW.parseText(String(f.refwhere), ctx); if (t) w.push('(' + t + ')'); }                                             // getSQLFilter :858-905: the reference's own clause (ZoomQuery), then the validation code
+      filter = w.filter(Boolean).join(' AND ') || null; if (info) idents = db.exec("SELECT c.columnname FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=lower('" + info.table + "') AND c.isidentifier='Y' AND c.isactive='Y' ORDER BY c.seqno").map(function (r) { return r.values.map(function (x) { return x[0]; }); })[0] || [];
+    });
+    if (!info || !IW) return;
+    if (/^dropship_bpartner_id$/i.test(col) && ctx.issotrx) ctx.issotrx = ctx.issotrx === 'Y' ? 'N' : 'Y';                                          // DefaultInfoFactory :252-262: the other side's partner
+    IW.search({ info: info, column: col, query: typed != null ? typed : txt.value, typed: typed != null, filter: filter, idents: idents, ctx: ctx, clientId: app.clientId, roleId: app.roleId, orgId: app.orgId, orgWhere: app.roleOrgWhere, multi: true,
+      onPick: function (ids) { console.log('§SEARCH-PICK col=' + col + ' ids=' + ids.join(',')); _heldSet(sel, ids[0]); if (ids.length > 1) _pickMore(col, ids.slice(1)); }, onCancel: back, onClose: function () { try { txt.focus(); } catch (x) {} } });
+  }
+  function _pickMore(col, ids) { if (_inlineOpts && _inlineOpts.pickMore) _inlineOpts.pickMore(col, ids); else console.log('§SEARCH-PICK more=' + ids.length + ' left out: this form has no new-line host'); }
   var IMG = 'theme/default/images/';   // the default theme's own pictures (ThemeManager.getThemeResource)
   function _btnHtml(attr, img, title) { return '<button type=button class="cfb cfbtn" tabindex=-1 ' + attr + ' title="' + esc(title) + '"><img src="' + IMG + img + '16.png" alt=""></button>'; }
   // _boxText — the text of a box over an id: an address, an attribute set instance (WLocationEditor.setValue :139-152, WPAttributeEditor :126-137): "<id>" when the record is not there, nothing for 0
@@ -795,23 +832,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     return t == null ? '<' + v + '>' : t;
   }
   function _boxHtml(f, v, ro, ref, attr) { return '<input type=hidden class=cfid data-col="' + f.col + '" data-box="' + ref + '" ' + attr + ' value="' + esc(v) + '"' + ro + '><input class=cfi type=text readonly data-box-txt="' + f.col + '" value="' + esc(_boxText(ref, f.col, v)) + '"' + ro + '>'; }
-  function _imgFieldHtml(f, v, ro) {   // WImageEditor: the picture of the AD_Image row, a blank box without one
-    var u = null; if (v !== '' && typeof withBundle === 'function') withBundle(function (db) { try { var q = db.exec('SELECT imageurl FROM ad_image WHERE ad_image_id=' + Number(v)); u = q.length && q[0].values.length ? q[0].values[0][0] : null; } catch (e) {} });
-    return '<span class=cfimg><input type=hidden class=cfid data-col="' + f.col + '" value="' + esc(v) + '"' + ro + '>' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '</span>';
+  function _imgTag(v) { var u = null; if (v !== '' && Number(v) && typeof withBundle === 'function') withBundle(function (db) { try { _withTip(db, ['ad_image'], function () { var q = db.exec('SELECT binarydata, imageurl FROM ad_image WHERE ad_image_id=' + Number(v)), r = q.length && q[0].values.length ? q[0].values[0] : null; u = r ? (global.AdFieldDialogs && global.AdFieldDialogs.dataUrl(r[0])) || r[1] : null; }); } catch (e) {} }); return u ? '<img src="' + esc(u) + '" alt="">' : ''; }
+  function _imgFieldHtml(f, v, ro) {   // WImageEditor: the picture of the AD_Image row, a blank box without one; a click opens WImageDialog
+    return '<span class=cfimg' + (f.readonly ? '' : ' data-img-edit="' + f.col + '"') + '><input type=hidden class=cfid data-col="' + f.col + '" value="' + esc(v) + '"' + ro + '><span class=cfimgp>' + _imgTag(v) + '</span></span>';
   }
-  // the number box's calculator (component/NumberBox.getCalculatorPopup): a line, four rows of keys, "=" or Enter puts the result in the box
-  function _calcOpen(b) {
-    var old = document.querySelector('.cfcalc'), m = b.parentNode.querySelector('[data-ed]'); if (old) { old.remove(); if (old._for === m) return; }
-    var D = global.AdDisplay, d = document.createElement('div'), sep = D.locale().dec, v = _edGet(m); d.className = 'cfcalc'; d._for = m;
-    d.innerHTML = '<input type=text maxlength=250 size=30>' + [['AC', '7', '8', '9', '*'], ['C', '4', '5', '6', '/'], ['%', '1', '2', '3', '-'], ['$', sep, '0', '=', '+']].map(function (r) { return '<div>' + r.map(function (k) { return '<button type=button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>'; }).join('');
-    var i = d.firstChild, put = function () { var x = D.calc(i.value); if (x == null) return; i.value = x; m.value = x; d.remove(); m.focus(); m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); };
-    i.value = v === '' || v === '0' ? '' : String(v).replace('.', sep);
-    d.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); var k = ev.target.getAttribute('data-k'); if (!k) return; if (k === '=') { put(); return; } if (k === 'AC') i.value = ''; else if (k === 'C') i.value = i.value.slice(0, -1); else if (k !== '$') i.value += /[-+*/%]/.test(k) ? ' ' + k + ' ' : k; i.focus(); });
-    d.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); put(); } else if (ev.key === 'Escape') d.remove(); });
-    ['input', 'change'].forEach(function (n) { d.addEventListener(n, function (ev) { ev.stopPropagation(); }); });
-    var q = m.getBoundingClientRect(); d.style.left = Math.max(4, Math.min(q.left, global.innerWidth - 250)) + 'px'; d.style.top = q.bottom + 2 + 'px'; document.body.appendChild(d); i.focus();
-    setTimeout(function () { document.addEventListener('mousedown', function off(ev) { if (d.contains(ev.target)) return; d.remove(); document.removeEventListener('mousedown', off, true); }, true); }, 0);
-  }
+  function _imgOpen(b) { var i = b.querySelector('[data-col]'); if (i.disabled || !global.AdFieldDialogs) return; global.AdFieldDialogs.image({ value: i.value, onOk: function (id, n, x) { i.value = id; b.querySelector('.cfimgp').innerHTML = _imgTag(id); i.dispatchEvent(new Event('change', { bubbles: true })); if (x && x.created && _inlineOpts && _inlineOpts.saveNow) _inlineOpts.saveNow(); } }); }   // onEvent :245-250: a new picture saves the record
   function _starHtml(f) { return f.type === 'yesno' ? '' : ' <i class=req data-req="' + f.col + '" style="display:none">*</i>'; }   // AdDisplay.starred: a Yes-No's label is blank (WYesNoEditor.init), so no star
   function _edHtml(f, v, ro) {
     var D = global.AdDisplay, ref = Number(f.displaytype) || (f.type === 'number' ? 22 : 15), k = D.editor(ref), raw = v == null ? '' : String(v); if (k === 'text') { k = f.type === 'number' ? 'number' : 'date'; }
@@ -820,7 +845,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (k !== 'number') console.log('§CRUD-DATE col=' + f.col + ' raw="' + (v == null ? '' : v) + '" shown="' + x + (k === 'datetime' ? ' ' + tm : '') + '" widget=' + k);
     return '<span class="cfed cf' + (k === 'number' ? 'num' : k) + '"><input class=cfi type=text autocomplete=off' + (k === 'number' ? ' inputmode=decimal' : '') + ' data-ed="' + k + '" data-ref="' + ref + '" data-col="' + f.col + '" data-raw="' + esc(raw) + '" data-shown="' + esc(x) + '" value="' + esc(x) + '"' + ro + '>' +
       (k === 'number' ? _btnHtml('data-calc="' + f.col + '"', 'Calculator', f.label || f.col) : '') +
-      (k === 'date' || k === 'datetime' ? _btnHtml('data-cal="' + f.col + '"', 'Calendar', f.label || f.col) + '<input type=date class=cfpick tabindex=-1 aria-hidden=true data-pick="' + f.col + '">' : '') +
+      (k === 'date' || k === 'datetime' ? _btnHtml('data-cal="' + f.col + '"', 'Calendar', f.label || f.col) : '') +
       (k === 'datetime' ? '<input class="cfi cftm" type=text autocomplete=off data-col-time="' + f.col + '" data-shown="' + esc(tm) + '" value="' + esc(tm) + '"' + ro + '>' : '') + '</span>';
   }
   function _getVal(el) {
@@ -841,7 +866,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       return;
     }
     if (el.getAttribute('data-ed') && global.AdDisplay) { _edSet(el, v); return; }
-    el.value = v == null ? '' : v;
+    el.value = v == null ? '' : v; if (el.classList.contains('cfheld')) _heldText(el);
     if (el.getAttribute('data-box')) { var bt = el.parentNode.querySelector('[data-box-txt]'); if (bt) bt.value = _boxText(el.getAttribute('data-box'), el.getAttribute('data-col'), el.value); }
   }
   function fieldInput(f, val) {
@@ -852,12 +877,12 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       console.log('§YESNO col=' + f.col + ' cur="' + esc(v) + '" editable=' + !f.readonly);
       return '<input class="cfi cfyn" type="checkbox" data-col="' + f.col + '" data-yesno="1"' + (on ? ' checked' : '') + (ys === '' ? ' data-unset="1"' : '') + ro + '>';
     }
-    if (f.type === 'fk' && global.AdDisplay && AdDisplay.editor(f.displaytype) === 'box') return '<span class="cfbox cfsearch' + (Number(f.displaytype) === 31 ? ' cfdlg' : '') + '"><select class=cfi data-col="' + f.col + '" data-fk="' + esc(f.ref || '') + '"' + ro + '><option value="' + esc(v) + '"></option></select>' +
+    if (f.type === 'fk' && global.AdDisplay && AdDisplay.editor(f.displaytype) === 'box') return '<span class="cfbox cfsearch' + (Number(f.displaytype) === 31 ? ' cfdlg' : '') + '"><select class=cfheld tabindex=-1 aria-hidden=true data-col="' + f.col + '" data-fk="' + esc(f.ref || '') + '"' + ro + '><option value="' + esc(v) + '"></option></select><input class=cfi type=text autocomplete=off data-box-txt="' + f.col + '"' + (Number(f.displaytype) === 31 ? ' readonly' : '') + ro + '>' +
       _btnHtml('data-pickopen="' + f.col + '"', AdDisplay.buttonImage(f.displaytype, f.ref), f.label || f.col) + '</span>';
     if (f.displaytype === 32) return _imgFieldHtml(f, v, ro);
     if (f.type === 'fk')   return '<select class=cfi data-col="' + f.col + '" data-fk="' + esc(f.ref || '') + '"' + ro + '><option value="' + esc(v) + '"></option></select>';   // populateRefs writes the text: the key is never shown
-    if (f.type === 'location') return _locFieldHtml(f, v, ro);   // FS-13 — WLocationEditor
-    if (f.type === 'pattribute') return _asiFieldHtml(f, v, ro); // AS-1 — WPAttributeEditor / WPAttributeDialog
+    if (f.type === 'location') return _dlgFieldHtml(f, v, ro, 21, 'cfloc', 'data-loc-edit', 'Location');   // WLocationEditor
+    if (f.type === 'pattribute') return _dlgFieldHtml(f, v, ro, 35, 'cfasi', 'data-asi-edit', 'PAttribute'); // WPAttributeEditor
     if (f.type === 'url') return _urlFieldHtml(f, v, ro);        // §8.10 — WUrlEditor / Urlbox (display type 40)
     if ((f.type === 'number' || f.type === 'date') && global.AdDisplay) return _edHtml(f, v, ro);
     var t = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
@@ -882,200 +907,18 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       '>' +
       ' <a class="cfb cfurl-btn" data-url-open="' + f.col + '" target="_blank" rel="noopener" tabindex="-1" href="' + esc(_urlHref(v)) + '" title="' + esc(f.label || f.col) + '"><img src="' + IMG + 'Online16.png" alt=""></a></span>';
   }
-  // ══ FS-13 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2k — Witness: W-ERP-FIRST-SETUP S10b) — the Location
-  // editor. iDempiere's WLocationEditor shows the address text and opens WLocationDialog (Address1..4, City, Postal,
-  // Country, Region when C_Country.HasRegion='Y'); OK SAVES the MLocation in its own transaction and sets the field to
-  // its C_Location_ID; the parent row is saved separately. Here: the id input stays the field ([data-col]); the address
-  // panel's controls carry data-loc (so gatherVals never reads them); OK commits ONE signed CRUD_CREATE c_location
-  // group (applyOpGroup) and sets the field to the new synthetic id. MLocation.beforeSave (MLocation.java:719-764)
-  // ported: AD_Org_ID=0; a region on a country without regions is cleared. NOT ported, named: C_City lookup and
-  // CityNotFound (the bundle carries no C_City table and no C_Country.IsAllowCitiesOutOfList column), address
-  // validation, the per-country DisplaySequence layout.
-  var LOC_FIELDS = ['address1', 'address2', 'address3', 'address4', 'city', 'postal'];
-  function _locFieldHtml(f, v, ro) {
-    var h = '<span class="cfbox cfdlg cfloc" data-loc-wrap="' + f.col + '">' + _boxHtml(f, v, ro, 21, 'data-loc-ref="1"') +
-      (f.readonly ? '' : _btnHtml('data-loc-edit="' + f.col + '"', 'Location', f.label || f.col)) +
-      '<span class=cfloc-panel data-loc-for="' + f.col + '" style="display:none;flex-direction:column;gap:3px;margin-top:4px">';
-    LOC_FIELDS.forEach(function (k) {
-      h += '<span><span class=cfdim style="display:inline-block;width:6em">' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</span><input class=cfi type="text" data-loc="' + k + '"></span>';
-    });
-    h += '<span><span class=cfdim style="display:inline-block;width:6em">Country</span><select class=cfi data-loc="c_country_id"></select></span>' +
-         '<span data-loc-regionrow style="display:none"><span class=cfdim style="display:inline-block;width:6em">Region</span><select class=cfi data-loc="c_region_id"></select></span>' +
-         '<span><button type=button class=cfb data-loc-ok="' + f.col + '">OK</button> <button type=button class=cfb data-loc-cancel="' + f.col + '">Cancel</button></span></span></span>';
-    return h;
-  }
-  function _locDefaultCountry(db) {          // MCountry.getDefault (MCountry.java:174-202): client language's country, else US 100
-    var cli = (global.APP && global.APP.clientId != null) ? Number(global.APP.clientId) : null, lang = null;
-    try { var r = db.exec('SELECT AD_Language FROM AD_Client WHERE AD_Client_ID=' + Number(cli)); lang = r.length && r[0].values.length ? r[0].values[0][0] : null; } catch (e) {}
-    var cc = String(lang || 'en_US').split('_')[1] || 'US';
-    try { var c = db.exec("SELECT C_Country_ID FROM C_Country WHERE CountryCode='" + cc.replace(/'/g, '') + "' ORDER BY C_Country_ID LIMIT 1");
-      if (c.length && c[0].values.length) return Number(c[0].values[0][0]); } catch (e2) {}
-    return 100;
-  }
-  function _locFillRegions(db, panel, countryId) {
-    var row = panel.querySelector('[data-loc-regionrow]'), sel = panel.querySelector('[data-loc="c_region_id"]');
-    var has = false;
-    try { var h = db.exec('SELECT HasRegion FROM C_Country WHERE C_Country_ID=' + Number(countryId)); has = h.length && String(h[0].values[0][0]) === 'Y'; } catch (e) {}
-    sel.innerHTML = '<option value=""></option>';
-    if (has) { try { var r = db.exec("SELECT C_Region_ID, Name FROM C_Region WHERE IsActive='Y' AND C_Country_ID=" + Number(countryId) + ' ORDER BY Name');
-      (r.length ? r[0].values : []).forEach(function (v) { sel.innerHTML += '<option value="' + esc(v[0]) + '">' + esc(v[1]) + '</option>'; }); } catch (e2) {} }
-    row.style.display = has ? '' : 'none';
-  }
-  function _locOpen(col, root) {
-    var panel = root.querySelector('[data-loc-for="' + col + '"]'); if (!panel) return;
-    if (panel.style.display !== 'none') { panel.style.display = 'none'; return; }
-    withBundle(function (db) {
-      var cs = panel.querySelector('[data-loc="c_country_id"]');
-      if (db && !cs.options.length) {
-        var def = _locDefaultCountry(db), n = 0;
-        try { var r = db.exec("SELECT C_Country_ID, Name, CountryCode FROM C_Country WHERE IsActive='Y' ORDER BY Name");
-          cs.innerHTML = (r.length ? r[0].values : []).map(function (v) { n++; return '<option value="' + esc(v[0]) + '"' + (Number(v[0]) === def ? ' selected' : '') + '>' + esc(v[1] + ' (' + v[2] + ')') + '</option>'; }).join(''); } catch (e) {}
-        cs.onchange = function () { _locFillRegions(db, panel, cs.value); };
-        _locFillRegions(db, panel, cs.value);
-        console.log('§LOC-EDITOR open col=' + col + ' countries=' + n + ' default=' + def + ' (MCountry.getDefault)');
-      }
-      panel.style.display = 'flex';
-    });
-  }
-  function _locOk(col, root) {
-    var panel = root.querySelector('[data-loc-for="' + col + '"]'), idEl = root.querySelector('[data-col="' + col + '"]');
-    if (!panel || !idEl) return;
-    var row = {}, any = false;
-    LOC_FIELDS.forEach(function (k) { var v = (panel.querySelector('[data-loc="' + k + '"]') || {}).value || ''; if (String(v).trim() !== '') { row[k] = String(v).trim(); any = true; } });
-    var cty = Number((panel.querySelector('[data-loc="c_country_id"]') || {}).value || 0), reg = Number((panel.querySelector('[data-loc="c_region_id"]') || {}).value || 0);
-    if (!cty) { toast('Location — choose a country'); return; }
-    row.c_country_id = cty;
-    var regionRowShown = panel.querySelector('[data-loc-regionrow]').style.display !== 'none';
-    if (reg && regionRowShown) row.c_region_id = reg;        // MLocation.beforeSave :724-729 — no region unless the country has regions
-    row.ad_org_id = 0;                                        // :721-722
-    var e = { key: 'c_location', fields: LOC_FIELDS.concat(['c_country_id', 'c_region_id', 'ad_org_id']).map(function (k) {
-      return { col: k, type: /_id$/.test(k) ? 'number' : 'string' }; }) };
-    var op = CORE.buildOp('create', e, row, null, { orgId: 0 });
-    applyOpGroup([op], function (res) {
-      if (!res || !res.committed || !res.ids || !res.ids.length) { console.log('§LOC-EDITOR create FAIL reason=' + (res && res.reason)); toast('Location not saved'); return; }
-      var newId = -Number(res.ids[0]);                         // crud_core.listTip: a CRUD_CREATE row's pk is -opId
-      _setVal(idEl, newId);
-      try { idEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (ev) {}
-      panel.style.display = 'none';
-      console.log('§LOC-EDITOR created id=' + newId + ' col=' + col + ' fields=' + JSON.stringify(row) + ' anyAddress=' + any + ' gid=' + res.gid + ' verifyChain=' + (res.verifyOk ? 'ok' : 'FAIL'));
-    });
-  }
-  if (global.document && !global.__locEditorBound) {
-    global.__locEditorBound = true;
-    global.document.addEventListener('click', function (ev) {
-      var t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
-      var b = t.closest('[data-loc-edit],[data-loc-ok],[data-loc-cancel]'); if (!b) return;
-      ev.preventDefault(); ev.stopPropagation();
-      var root = b.closest('[data-loc-wrap]') || global.document;
-      if (b.hasAttribute('data-loc-edit')) _locOpen(b.getAttribute('data-loc-edit'), root);
-      else if (b.hasAttribute('data-loc-ok')) _locOk(b.getAttribute('data-loc-ok'), root);
-      else { var p = root.querySelector('[data-loc-for]'); if (p) p.style.display = 'none'; }
-    }, true);
-  }
-  // ── AS-1 PAttribute editor (bim-compiler prompts/ERP_PRODUCT_ATTRIBUTE_ASI.md §4 AS-1 - Witness: W-ASI-CREATE) ──────────────────────────────────────────
-  // ONE generic editor for EVERY column of AD_Reference 35 (DisplayType.PAttribute -> WPAttributeEditor -> WPAttributeDialog): the field shows the instance id + its Description and an
-  // "Attribute..." button; the panel is built from the product's Attribute Set by ModelAsi.form (Lot / Serial No / Guarantee Date / attributes, "New" where the set has a lot or serial
-  // counter) or picks an EXISTING instance of the same set. OK commits ONE signed op group (the instance, its M_Lot, its M_AttributeInstance rows, the counter update) from
-  // ModelAsi.plan - the same plan the model layer uses, so a receipt-line auto-generated lot and a dialog save cannot differ. NOT ported, named: Reference / multi-select attribute types.
-  function _asiFieldHtml(f, v, ro) {
-    return '<span class="cfbox cfdlg cfasi" data-asi-wrap="' + f.col + '">' + _boxHtml(f, v, ro, 35, 'data-asi-ref="1"') + (f.readonly ? '' : _btnHtml('data-asi-edit="' + f.col + '"', 'PAttribute', f.label || f.col)) +
-      '<span class=cfasi-panel data-asi-for="' + f.col + '" style="display:none;flex-direction:column;gap:3px;margin-top:4px"></span></span>';
-  }
-  function _asiReader(db) {
-    return { q: function (sql, p) { var r = db.exec(sql, p || []); if (!r.length) return []; return r[0].values.map(function (vv) { var o = {}; r[0].columns.forEach(function (c, i) { o[String(c).toLowerCase()] = vv[i]; }); return o; }); } };
-  }
-  function _asiRow(label, html) { return '<span><span class=cfdim style="display:inline-block;width:9em">' + esc(label) + '</span>' + html + '</span>'; }
-  function _asiProduct(wrap, productWindow) {   // the Product of the form: the M_Product_ID control (on the Product window itself, its own key)
-    var host = wrap.closest('#crudForm,.cfhost') || fhost || global.document, el = host.querySelector('[data-col="m_product_id"]');
-    return Number(el && el.value || 0);
-  }
-  function _asiTable(wrap) { var rowEl = wrap.closest('[data-ad-table]'); return rowEl ? String(rowEl.getAttribute('data-ad-table')).toLowerCase() : ''; }
-  function _asiOpen(col, wrap) {
-    var panel = wrap.querySelector('[data-asi-for="' + col + '"]'); if (!panel) return;
-    if (panel.style.display !== 'none') { panel.style.display = 'none'; return; }
-    var MA = global.ModelAsi; if (!MA) { toast('Attribute editor not loaded'); return; }
-    withBundle(function (db) {
-      var r = _asiReader(db), tbl = _asiTable(wrap), productWindow = tbl === 'm_product', pid = _asiProduct(wrap, productWindow);
-      if (!pid) { panel.innerHTML = '<span class=cfdim>Choose the Product first</span>'; panel.style.display = 'flex'; return; }
-      var fm = MA.form(r, pid, productWindow);
-      if (!fm.ok) { panel.innerHTML = '<span class=cfdim>' + esc(fm.reason) + '</span>'; panel.style.display = 'flex'; console.log('§ASI-EDITOR open col=' + col + ' product=' + pid + ' ' + fm.reason); return; }
-      var today = new Date().toISOString().slice(0, 10), h = '';
-      var ex = r.q('SELECT m_attributesetinstance_id AS id, description FROM m_attributesetinstance WHERE m_attributeset_id=? AND m_attributesetinstance_id<>0 ORDER BY m_attributesetinstance_id DESC LIMIT 200', [fm.setId]);
-      h += _asiRow('Existing', '<select class=cfi data-asi="existing"><option value="">(new instance)</option>' + ex.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.description || '') + '</option>'; }).join('') + '</select>');
-      if (fm.lot) h += _asiRow('Lot', '<input class=cfi type="text" data-asi="lot">' + (fm.lotCounter ? ' <button type=button class=cfb data-asi-new="lot">New</button>' : ''));
-      if (fm.serno) h += _asiRow('Serial No', '<input class=cfi type="text" data-asi="serno">' + (fm.sernoCounter ? ' <button type=button class=cfb data-asi-new="serno">New</button>' : ''));
-      if (fm.guaranteedate) { var gd = fm.guaranteeDays > 0 ? new Date(Date.parse(today + 'T00:00:00Z') + fm.guaranteeDays * 86400000).toISOString().slice(0, 10) : ''; h += _asiRow('Guarantee Date', '<input class=cfi type="date" data-asi="guaranteedate" value="' + gd + '">'); }
-      fm.attributes.forEach(function (a) {
-        var c = a.type === 'L' ? '<select class=cfi data-asi-attr="' + a.id + '"><option value=""></option>' + (a.options || []).map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('') + '</select>'
-          : '<input class=cfi type="' + (a.type === 'N' ? 'number' : a.type === 'D' ? 'date' : 'text') + '" step="any" data-asi-attr="' + a.id + '">';
-        h += _asiRow(a.name + (a.mandatory ? ' *' : ''), c);
-      });
-      h += '<span><button type=button class=cfb data-asi-ok="' + col + '">OK</button> <button type=button class=cfb data-asi-cancel="' + col + '">Cancel</button></span>';
-      panel.innerHTML = h; panel.style.display = 'flex'; panel._asiForm = fm; panel._newLot = false; panel._newSerNo = false;
-      console.log('§ASI-EDITOR open col=' + col + ' table=' + tbl + ' product=' + pid + ' set=' + fm.setId + ' lot=' + fm.lot + ' serno=' + fm.serno + ' guarantee=' + fm.guaranteedate + ' attributes=' + fm.attributes.length + ' existing=' + ex.length);
-    });
-  }
-  function _asiOk(col, wrap) {
-    var panel = wrap.querySelector('[data-asi-for="' + col + '"]'), idEl = wrap.querySelector('[data-col="' + col + '"]'), MA = global.ModelAsi;
-    if (!panel || !idEl || !MA || !panel._asiForm) return;
-    var g = function (k) { var x = panel.querySelector('[data-asi="' + k + '"]'); return x ? x.value : ''; };
-    var done = function (id, text) { _setVal(idEl, id); try { idEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (ev) {} if (text) wrap.querySelector('[data-box-txt]').value = text; panel.style.display = 'none'; };
-    var exist = g('existing');
-    if (exist) { done(Number(exist), (panel.querySelector('[data-asi="existing"] option:checked') || {}).textContent); console.log('§ASI-EDITOR picked existing id=' + exist); return; }
-    withBundle(function (db) {
-      var r = _asiReader(db), fm = panel._asiForm, pid = _asiProduct(wrap, fm.productWindow);
-      var attrs = {}; panel.querySelectorAll('[data-asi-attr]').forEach(function (x) { attrs[x.getAttribute('data-asi-attr')] = x.value; });
-      var vals = { lot: panel._newLot ? '' : g('lot'), serno: panel._newSerNo ? '' : g('serno'), guaranteedate: g('guaranteedate'), newLot: !!panel._newLot, newSerNo: !!panel._newSerNo, attrs: attrs };
-      var pl = MA.plan(r, { productId: pid, mode: 'dialog', productWindow: fm.productWindow, today: global.AdCallout.Env.stamp(Date.now()).day, values: vals, org: (global.APP && global.APP.orgId) != null ? global.APP.orgId : 0 });
-      if (!pl.ok) { toast(pl.errors.join('; ')); console.log('§ASI-EDITOR refused ' + pl.errors.join('; ')); return; }
-      var ops = [], asiRow = pl.rows[0], lotIdx = -1, asiIdx;
-      var mk = function (table, fields) {
-        var keys = Object.keys(fields), e = { key: table, fields: keys.map(function (k) { return { col: k, type: /_id$/.test(k) || /^(valuenumber|currentnext)$/.test(k) ? 'number' : 'string' }; }) };
-        var op = CORE.buildOp('create', e, fields, null, { orgId: fields.ad_org_id != null ? fields.ad_org_id : 0 });
-        keys.forEach(function (k) { if (fields[k] && typeof fields[k] === 'object') op.fields[k] = fields[k]; });
-        return op;
-      };
-      if (asiRow.lotRef) { ops.push(mk('m_lot', pl.rows[1].fields)); lotIdx = ops.length - 1; }
-      var af = Object.assign({}, asiRow.fields); Object.keys(af).forEach(function (k) { if (af[k] == null) delete af[k]; });
-      if (lotIdx >= 0) af.m_lot_id = { __opRef: lotIdx };
-      ops.push(mk('m_attributesetinstance', af)); asiIdx = ops.length - 1;
-      pl.rows.forEach(function (rw) {
-        if (rw.table === 'm_attributeinstance') ops.push(mk('m_attributeinstance', Object.assign({ m_attributesetinstance_id: { __opRef: asiIdx } }, rw.fields)));
-        else if (rw.update) {
-          var cur = r.q('SELECT currentnext FROM ' + rw.update.key + ' WHERE ' + rw.update.key + '_id=?', [rw.update.id])[0];
-          ops.push({ op_type: 'CRUD_UPDATE', key: rw.update.key, table: rw.update.key, verb: 'update', id: rw.update.id, changes: { currentnext: { old: cur ? cur.currentnext : null, new: rw.update.fields.currentnext } } });
-        }
-      });
-      applyOpGroup(ops, function (res) {
-        if (!res || !res.committed || !res.ids || !res.ids.length) { console.log('§ASI-EDITOR create FAIL reason=' + (res && res.reason)); toast('Attribute Set Instance not saved'); return; }
-        var newId = -Number(res.ids[asiIdx]);   // crud_core.listTip: a CRUD_CREATE row's pk is -opId
-        done(newId, pl.description);
-        console.log('§ASI-EDITOR created id=' + newId + ' set=' + fm.setId + ' desc="' + pl.description + '" ops=' + ops.length + ' gid=' + res.gid + ' verifyChain=' + (res.verifyOk ? 'ok' : 'FAIL'));
-      });
-    });
-  }
-  function _asiNew(kind, wrap) {   // the "New" button: show the next number the counter will hand out (MLotCtl / MSerNoCtl); the counter itself moves only when OK commits
-    var panel = wrap.querySelector('[data-asi-for]'), fm = panel && panel._asiForm, MA = global.ModelAsi; if (!fm || !MA) return;
-    withBundle(function (db) {
-      var r = _asiReader(db), set = r.q('SELECT m_lotctl_id, m_sernoctl_id FROM m_attributeset WHERE m_attributeset_id=?', [fm.setId])[0] || {};
-      var ctl = kind === 'lot' ? r.q('SELECT * FROM m_lotctl WHERE m_lotctl_id=?', [set.m_lotctl_id])[0] : r.q('SELECT * FROM m_sernoctl WHERE m_sernoctl_id=?', [set.m_sernoctl_id])[0];
-      if (!ctl) return;
-      var inp = panel.querySelector('[data-asi="' + kind + '"]'); if (inp) { inp.value = MA.counter(ctl).name; inp.readOnly = true; }
-      if (kind === 'lot') panel._newLot = true; else panel._newSerNo = true;
-    });
-  }
-  if (global.document && !global.__asiEditorBound) {
-    global.__asiEditorBound = true;
-    global.document.addEventListener('click', function (ev) {
-      var t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
-      var b = t.closest('[data-asi-edit],[data-asi-ok],[data-asi-cancel],[data-asi-new]'); if (!b) return;
-      ev.preventDefault(); ev.stopPropagation();
-      var wrap = b.closest('[data-asi-wrap]'); if (!wrap) return;
-      if (b.hasAttribute('data-asi-edit')) _asiOpen(b.getAttribute('data-asi-edit'), wrap);
-      else if (b.hasAttribute('data-asi-ok')) _asiOk(b.getAttribute('data-asi-ok'), wrap);
-      else if (b.hasAttribute('data-asi-new')) _asiNew(b.getAttribute('data-asi-new'), wrap);
-      else { var p = wrap.querySelector('[data-asi-for]'); if (p) p.style.display = 'none'; }
-    }, true);
+  // ── the address and the attribute set instance (WLocationEditor, WPAttributeEditor): a read-only text over the id, the button opens legacy's own dialog (ad_field_dialogs.js; W-ERP-FIRST-SETUP S10b, W-ASI-CREATE)
+  //   which saves its row itself and hands the id back; the record of the form is saved apart.
+  function _dlgFieldHtml(f, v, ro, ref, cls, attr, img) { return '<span class="cfbox cfdlg ' + cls + '">' + _boxHtml(f, v, ro, ref, '') + (f.readonly ? '' : _btnHtml(attr + '="' + f.col + '"', img, f.label || f.col)) + '</span>'; }
+  function _boxSet(idEl, id, text) { _setVal(idEl, id); if (text) idEl.parentNode.querySelector('[data-box-txt]').value = text; idEl.dispatchEvent(new Event('change', { bubbles: true })); }
+  function _boxDialog(b) {
+    var FD = global.AdFieldDialogs, box = b.parentNode, idEl = box.querySelector('[data-box]'), col = idEl.getAttribute('data-col'), ctx = _dialogCtx(), cli = (global.APP || {}).clientId, tb = box.closest('[data-ad-table]'), o = { anchor: box, value: idEl.value, ctx: ctx, clientId: cli }; if (!FD || idEl.disabled) return;
+    if (b.hasAttribute('data-loc-edit')) {
+      o.onOk = function (id, t, x) { _boxSet(idEl, id); var keep = _coEl('ispreservecustomname'), nm = _coEl('name'); if (x && x.cityChanged && keep && nm && _getVal(keep) !== 'Y') { _setVal(nm, '.'); nm.dispatchEvent(new Event('change', { bubbles: true })); } };   // WLocationDialog.action_OK :1040-1062: the partner address gets its name again, unless it keeps its own
+      FD.location(o); return;
+    }
+    o.productWindow = !!tb && String(tb.getAttribute('data-ad-table')).toLowerCase() === 'm_product'; o.productId = Number(ctx.m_productbom_id) || Number(ctx.m_product_id) || 0;   // cmd_dialog :190-255
+    o.onOk = function (id, t) { _boxSet(idEl, id, t); }; FD.attribute(o);
   }
   // ── §P3 AD_Val_Rule (ERP_IDEMPIERE_UX_PARITY.md §IMPL-P3 — Witness: W-PARITY-VALRULE) ────────────────────
   // _valRuleCtx — the @token@ context feed, and the ONLY new logic this item adds; the evaluator itself is the
@@ -1387,6 +1230,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
         });
       }
     });
+    fhost.querySelectorAll('select.cfheld').forEach(_heldText);
   }
   // ── §FKFOLD (prompts/ERP_FK_PICKER_SIDECAR.md) — Witness: W-FK-PICKER-SIDECAR ────────────────────────
   // _fkFoldSource(db, t, pk) — the table name the FK picker should QUERY.
@@ -1721,7 +1565,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
   // _asText — the read-only form's boxes: texts that take the focus (the Tool Tip panel, copying) and no change; no buttons (Combobox / Textbox.setReadonly, setButtonVisible(false))
   function _asText(host) {
-    host.querySelectorAll('.cfbtn,.cfpick,.cfurl-btn[href="about:blank"]').forEach(function (b) { b.remove(); });
+    host.querySelectorAll('.cfbtn,.cfurl-btn[href="about:blank"]').forEach(function (b) { b.remove(); });
     host.querySelectorAll('select.cfi').forEach(function (s) { var i = document.createElement('input'), o = s.selectedOptions[0]; i.type = 'text'; i.className = 'cfi cfcombo'; i.setAttribute('data-col', s.getAttribute('data-col')); i.setAttribute('data-raw', s.value); i.value = o ? o.textContent : ''; s.replaceWith(i); });
     host.querySelectorAll('.cfi').forEach(function (i) { i.disabled = false; i.readOnly = true; i.classList.add('cfro'); if (i.type === 'checkbox') i.addEventListener('click', function (ev) { ev.preventDefault(); }); });
   }
@@ -3201,8 +3045,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       '.idmp-inline-crud .cfi{width:100%;background:#fff;border:1px solid #c8cdd6;border-radius:6px;padding:6px 8px;color:#1a1f28;font:13px system-ui}' +
       '.idmp-inline-crud .cfdlg>.cfi,.idmp-inline-crud .cfi.cfro{background:#f0f0f0;color:#000}' +   /* a box only its dialog fills (WLocatorEditor, WLocationEditor, WPAttributeEditor): the text is read-only */
       '.cfcalc{position:fixed;z-index:9999;background:#fff;border:1px solid #c8cdd6;border-radius:6px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}.cfcalc input{width:208px;padding:4px 6px;margin-bottom:4px;box-sizing:border-box}.cfcalc div{display:flex;gap:4px;margin-top:4px}.cfcalc button{width:38px;height:28px;border:1px solid #c8cdd6;border-radius:4px;background:#f5f6f8;cursor:pointer}' +
-      '.cfbox{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}.cfbox>.cfi{flex:1;min-width:0;width:auto}.cfsearch>select.cfi{appearance:none;-webkit-appearance:none}.cfbtn{flex:0 0 auto;padding:3px 7px;border:1px solid #c8cdd6;border-radius:6px;background:#f5f6f8;cursor:pointer;line-height:1}.cfbtn img,.cfurl-btn img{display:block;width:16px;height:16px}.cfbox>:disabled~.cfbtn{display:none}.cfimg{display:block;min-height:24px;min-width:24px;max-width:100%;border:1px solid #c5c5c5;border-radius:3px;justify-self:start}.cfimg img{max-width:100%;max-height:96px;display:block}' +
-      '.cfed{display:flex;align-items:center;gap:4px;position:relative;min-width:0}.cfed .cfi{flex:1;min-width:0}.cfed.cfnum .cfi{text-align:right}.cfed .cftm{flex:0 1 45%}.cfed .cfpick{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}.cfed .cfi:disabled~.cfbtn{display:none}' +
+      '.cfbox{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}.cfbox>.cfi{flex:1;min-width:0;width:auto}.cfsearch{position:relative}.cfheld{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;opacity:0;padding:0;border:0;pointer-events:none}.cfbtn{flex:0 0 auto;padding:3px 7px;border:1px solid #c8cdd6;border-radius:6px;background:#f5f6f8;cursor:pointer;line-height:1}.cfbtn img,.cfurl-btn img{display:block;width:16px;height:16px}.cfbox>:disabled~.cfbtn{display:none}.cfimg{display:block;min-height:24px;min-width:24px;max-width:100%;border:1px solid #c5c5c5;border-radius:3px;justify-self:start}.cfimg img{max-width:100%;max-height:96px;display:block}' +
+      '.cfed{display:flex;align-items:center;gap:4px;position:relative;min-width:0}.cfed .cfi{flex:1;min-width:0}.cfed.cfnum .cfi{text-align:right}.cfed .cftm{flex:0 1 45%}.cfed .cfi:disabled~.cfbtn{display:none}' +
       '.idmp-inline-crud .cfi:disabled{background:#f0f0f0;color:#000;opacity:1;cursor:not-allowed}.idmp-inline-crud .cfi:focus{border-color:#2f6fd6;outline:none}' +
       '.idmp-inline-crud .cfe{grid-column:2;font-size:11px;color:#c0392b;min-height:0}' +
       '.idmp-inline-crud .ic-bar{display:flex;align-items:center;gap:7px;margin:0 0 12px;padding:0 0 9px;border-bottom:1px solid #e2e5ea}' +
