@@ -2377,7 +2377,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     nbtn('DetailRecord', _paneList().some(function (t) { return t.live && !t.hidden; }), function () { _paneEdit(null); }, null, null);
     nbtn('Customize', !!(_curTab() && _curTab().id), function () { _openCustomize(); }, 'tb.customize', 'Customize');   // §GRID-CUSTOM AD_ToolBarButton 200058
     _queryBox(tb);
-    _drawToolbarBar(tb, named);
+    _drawToolbarBar(tb, named); tb._named = named;   // by name, for the accelerators (a button of the More list is not in the bar)
     tb.appendChild(ex);
     _renderLensBar(tb);
     _renderLensPanel();   // §19.21: the Help panel's lens buttons follow the same moments as the toolbar
@@ -3253,7 +3253,12 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   document.addEventListener('keydown', function (e) {   // DetailPane.onCtrlKeyEvent :1170-1218 (Shift+Alt), ADWindowToolbar altKeyMap :517-518 (Alt+Up / Alt+Down)
     if (!e.altKey || e.ctrlKey || $('idmp-toolbar').style.display === 'none') return; var b = null, D = window.AdDetailPane; if (!D) return;
     if (e.shiftKey) { Object.keys(D.CATALOG).forEach(function (k) { if (D.CATALOG[k].key && e.code === 'Key' + D.CATALOG[k].key) b = document.querySelector('#idmp-detail [data-dp="' + k.toLowerCase() + '"]'); }); D.RECORD.forEach(function (r) { if (e.key === r[2]) b = document.querySelector('#idmp-detail [data-dpn="' + r[0].toLowerCase() + '"]'); }); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') b = document.querySelector('#idmp-toolbar [data-tb="' + (e.key === 'ArrowDown' ? 'detailrecord' : 'parentrecord') + '"]');
+    else {   // the window toolbar's accelerators (altKeyMap :509-526) and the record buttons' (BreadCrumb.onEvent :365-381), also while a field has the focus
+      var k = e.code && e.code.indexOf('Key') === 0 ? e.code.slice(3) : ({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End' })[e.key], nm = k ? AdToolbar.byAlt('Alt+' + k) : null, tbn = $('idmp-toolbar')._named || {};
+      if (nm) b = document.querySelector('#idmp-toolbar [data-tb="' + nm.toLowerCase() + '"]') || tbn[nm] || null;
+      else if (k && window.AdBreadCrumb) AdBreadCrumb.BUTTONS.forEach(function (d) { if (d[2] === 'Alt+' + k) b = document.querySelector('#idmp-breadcrumb [data-bc="' + d[0].toLowerCase() + '"]'); });
+      if (b) console.log('§TB-KEY Alt+' + k + ' -> ' + (nm || b.getAttribute('data-bc')) + ' live=' + !b.disabled);
+    }
     if (b) { e.preventDefault(); if (!b.disabled) b.click(); }
   });
   // ── Tab data + body render ──
@@ -8965,6 +8970,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var t = e.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
       if ($('idmp-login') && $('idmp-login').style.display !== 'none') return;   // not while the login overlay is up
+      if (e.altKey || e.ctrlKey || e.metaKey) return;   // the Alt chords are the toolbar's and the path row's (altKeyMap, BreadCrumb.onEvent)
       if (!_session || !_records.length) return;
       // ',' → Zoom Across (red-pill shortcut), gated to a focused record with an available destination.
       if (e.key === ',') { if (window.IdmpPillZoomGate && window.IdmpPillZoomGate() && window.IdmpPillActions && window.IdmpPillActions.zoomacross) { e.preventDefault(); window.IdmpPillActions.zoomacross(); } return; }

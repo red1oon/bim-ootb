@@ -128,6 +128,8 @@
   var STATUS = { inserted: 'Inserted', refreshed: 'Refreshed', ignored: 'Ignored', saved: 'Saved', copied: 'UpdateCopied' };   // GridTable.DATA_*_MESSAGE
   // The "Select Query" box's items (ADWindowToolbar :1511-1530): an empty one, the tab's saved queries, then "** New Query **" (:231).
   function queryItems(names, msg) { return [''].concat(names || []).concat(['** ' + msg('New Query', 'New Query') + ' **']); }
-  var api = { states: states, STATUS: STATUS, queryItems: queryItems, CATALOG: CATALOG, layout: layout, tooltip: tooltip, imageFile: imageFile, IMAGE_DIR: 'theme/default/images/', requests: requests };
+  // byAlt — the button an accelerator belongs to (ADWindowToolbar altKeyMap :509-526): 'Alt+N' -> 'New'.
+  function byAlt(k) { for (var n in CATALOG) if (CATALOG[n].alt === k) return n; return null; }
+  var api = { byAlt: byAlt, states: states, STATUS: STATUS, queryItems: queryItems, CATALOG: CATALOG, layout: layout, tooltip: tooltip, imageFile: imageFile, IMAGE_DIR: 'theme/default/images/', requests: requests };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AdToolbar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
