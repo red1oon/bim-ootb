@@ -86,6 +86,7 @@
     var made = function (r) { return r.id < 0 ? 1e12 - r.id : r.id; };   // a row of this device carries a negative id; it is newer than any shipped one
     return rs.filter(function (r) { return r.folder || r.leaf; }).sort(function (a, b) { return Number(a.seq) - Number(b.seq) || fresh.indexOf(b.id) - fresh.indexOf(a.id) || (a.name == null) - (b.name == null) || cmp(String(a.name || ''), String(b.name || '')) || made(a) - made(b); });
   }
+  var opened = {};   // the folders as this session left them; one that takes an entry opens (moveNode: renderItemByPath)
   var fresh = [];   // added in this session: shown first, the newest first, until the next sign-in reads them in their stored order (DPFavourites.addNodeInTree)
   function favCreate(f, done) {
     var put = function (tree) { H.write([H.op('create', 'ad_tree_favorite_node', { fields: { ad_tree_favorite_id: tree, ad_menu_id: f.menu || null, parent_id: f.parent || null, seqno: 0, name: f.name || null, issummary: f.folder ? 'Y' : 'N', iscollapsible: f.shut === false ? 'N' : 'Y', isfavourite: f.star ? 'Y' : 'N', isactive: 'Y' } })],
@@ -101,10 +102,10 @@
     var rs = favRows(), all = false;
     var level = function (parent, host) { rs.filter(function (r) { return r.parent === parent; }).forEach(function (r) {
       var row = el('div', 'fav-row' + (r.id === favSel ? ' sel' : '')), kids = null; row.setAttribute('data-fav-id', r.id); row.draggable = true;
-      if (r.folder) { kids = el('div', 'fav-kids'); kids.hidden = r.shut === 'Y'; }
+      if (r.folder) { kids = el('div', 'fav-kids'); kids.hidden = opened[r.id] != null ? !opened[r.id] : r.shut === 'Y'; }
       row.appendChild(el('span', 'ic', r.folder ? '\ud83d\udcc1' : GLYPH[r.leaf.action] || '\u00b7')); row.appendChild(el('span', 'nm', r.folder ? r.name : r.leaf.name));
       if (!r.folder) { row.setAttribute('data-menu-id', r.leaf.id); if (r.leaf.action === 'W' && H.newable(r.leaf.windowId)) row.appendChild(btn('fav-new', '\uff0b', H.msg('New', 'New'), function () { run(r.leaf, true); })); }
-      row.addEventListener('click', function () { if (r.folder) { favSel = r.id; kids.hidden = !kids.hidden; bar.edit.disabled = false; } else run(r.leaf); });
+      row.addEventListener('click', function () { if (r.folder) { favSel = r.id; kids.hidden = !kids.hidden; opened[r.id] = !kids.hidden; bar.edit.disabled = false; } else run(r.leaf); });
       row.addEventListener('contextmenu', function (e) { e.preventDefault(); popMenu(e, [[H.msg('delete', 'Delete'), function () { favDelete(rs.filter(function (x) { return x.id === r.id || x.parent === r.id; }).map(function (x) { return x.id; })); }]]
         .concat(r.folder ? [[r.shut === 'Y' ? H.msg('DefaultExpanded', 'Default Expanded') : H.msg('DefaultCollapsed', 'Default Collapsed'), function () { favUpdate(r.id, { iscollapsible: { old: r.shut, new: r.shut === 'Y' ? 'N' : 'Y' } }); }]] : [])); });
       row.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', 'fav:' + r.id); });
@@ -114,7 +115,7 @@
     }); };
     level(0, body);
     body.addEventListener('dragover', function (e) { e.preventDefault(); }); body.addEventListener('drop', function (e) { e.preventDefault(); favDrop(e.dataTransfer.getData('text/plain'), null, rs, e); });
-    bar.appendChild(btn('gb-expand', '\u2922', H.msg('Tooltip_ExpandCollapseTree', 'Expand/Collapse Tree'), function () { all = !all; body.querySelectorAll('.fav-kids').forEach(function (k) { k.hidden = !all; }); }));
+    bar.appendChild(btn('gb-expand', '\u2922', H.msg('Tooltip_ExpandCollapseTree', 'Expand/Collapse Tree'), function () { all = !all; body.querySelectorAll('.fav-kids').forEach(function (k) { k.hidden = !all; opened[k.previousSibling.getAttribute('data-fav-id')] = all; }); }));
     bar.appendChild(btn('gb-add', '\ud83d\udcc1\uff0b', H.msg('AddFolder', 'Add Folder'), function () { folderDialog(null, rs); }));
     bar.edit = btn('gb-edit', '\u270e', H.msg('EditFolder', 'Edit Folder'), function () { folderDialog(rs.filter(function (r) { return r.id === favSel; })[0], rs); }); bar.edit.disabled = favSel == null; bar.appendChild(bar.edit);
     bar.appendChild(btn('gb-launch', '\u21c5', H.msg('AutoLaunch', 'Automatic Launch'), launchDialog));
@@ -133,7 +134,7 @@
   function favMove(src, on, into, rs) {   // moveNode :330-440: out of the old list, into the new one, then parent and SeqNo 0, 1, 2 ... of both lists where they differ
     var to = into ? on.id : on.parent, list = function (p) { return rs.filter(function (r) { return r.parent === p && r !== src; }); }, neu = list(to), ops = []; neu.splice(into ? 0 : neu.indexOf(on) + 1, 0, src);
     var write = function (p, ls) { ls.forEach(function (r, i) { var ch = {}; if (r.parent !== p) ch.parent_id = { old: r.parent || null, new: p || 0 }; if (Number(r.seq) !== i) ch.seqno = { old: r.seq, new: i }; if (Object.keys(ch).length) ops.push(H.op('update', 'ad_tree_favorite_node', { id: r.id, changes: ch })); }); };
-    if (src.parent !== to) write(src.parent, list(src.parent)); write(to, neu); if (ops.length) H.write(ops, function (ok) { log('favourite move id=' + src.id + ' to=' + to + ' ops=' + ops.length + ' saved=' + ok); drawWest(); });
+    if (into) opened[on.id] = true; if (src.parent !== to) write(src.parent, list(src.parent)); write(to, neu); if (ops.length) H.write(ops, function (ok) { log('favourite move id=' + src.id + ' to=' + to + ' ops=' + ops.length + ' saved=' + ok); drawWest(); });
   }
   function folderDialog(edit, rs) {   // FavouriteFolderDialog
     var d = dialog(edit ? H.msg('EditFolder', 'Edit Folder') : H.msg('AddFolder', 'Add Folder')), sel = rs.filter(function (r) { return r.id === favSel; })[0], box = function (t, v) { var l = el('label', 'df-chk'), i = el('input'); i.type = 'checkbox'; i.checked = v; l.appendChild(i); l.appendChild(D.createTextNode(' ' + t)); d.body.appendChild(l); return i; };
@@ -236,7 +237,7 @@
   function popMenu(e, items) { var p = el('div', 'df-pop'); p.style.left = e.clientX + 'px'; p.style.top = e.clientY + 'px'; items.forEach(function (it) { p.appendChild(btn('', it[0], it[0], function () { p.remove(); it[1](); })); }); D.body.appendChild(p); setTimeout(function () { D.addEventListener('click', function f() { p.remove(); D.removeEventListener('click', f); }); }, 0); }
   // WPreference over WQuickEntry: the quick-entry fields of the User Preference window (kept by Save), the three links, and for the shipped tenants' own users the two switches that live in the session's memory only
   function preference(anchor) {
-    var old = $('idmp-pref'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'); p.id = 'idmp-pref'; p.style.right = '0'; p.style.top = anchor.getBoundingClientRect().bottom + 'px';
+    var old = $('idmp-pref'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'); p.id = 'idmp-pref'; p.style.right = '0'; p.style.top = anchor.getBoundingClientRect().bottom + 2 + 'px';
     var mem = app().sessionIni || (app().sessionIni = {}), win = H.prefWindow(), row = q('SELECT * FROM ad_userpreference WHERE ad_user_id=' + Number(app().actor) + ' AND ad_client_id=' + Number(app().clientId))[0] || {}, eds = {};
     var tick = function (name, tip, on, change) { var l = el('label', 'df-chk'), c = el('input'); c.type = 'checkbox'; c.checked = on; if (tip) l.title = tip; l.appendChild(c); l.appendChild(el('span', null, name)); if (change) c.addEventListener('change', function () { change(c.checked); }); p.appendChild(l); return c; };
     var quick = H.windowAccess(win) ? q("SELECT c.columnname AS c, f.name AS n, f.description AS d, f.displaylogic AS l, COALESCE(f.ad_reference_id,c.ad_reference_id) AS r FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id JOIN ad_tab t ON t.ad_tab_id=f.ad_tab_id WHERE t.ad_window_id=" + win + " AND f.isactive='Y' AND f.isquickentry='Y' ORDER BY f.seqno") : [];
@@ -325,7 +326,7 @@
     new MutationObserver(desk).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); desk();   // the sign-in page stands before the desktop: no panel on it, as legacy
   }
   function login(choice) {   // choice = what was picked on the role page (the user's rows are written from it) · a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
-    moved = false; favSel = null; fresh = []; app().sessionIni = {}; widths(); search().value = '';
+    moved = false; favSel = null; fresh = []; opened = {}; app().sessionIni = {}; widths(); search().value = '';
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
     H.ready(function () { drawWest(); widths(); if (!moved) panels(); (function rows(k) { if (global.DashboardHome || k > 100) { if (choice && global.DesktopUser) global.DesktopUser.signinRows(choice); } else setTimeout(function () { rows(k + 1); }, 100); })(0); }); panels(); if (global.DesktopUser) global.DesktopUser.draw();
   }

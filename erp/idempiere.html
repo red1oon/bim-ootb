@@ -72,7 +72,7 @@
   .df-request { width:400px; height:600px; max-height:94vh; display:flex; flex-direction:column; } .df-request .df-body { flex:1; overflow:auto; } .df-request select { width:200px; height:24px; } .df-request textarea { width:95%; height:150px; }
   .df-email { width:80vw; height:80vh; display:flex; flex-direction:column; } .df-email .df-body { flex:1; min-height:0; display:flex; flex-direction:column; } .df-mail { display:grid; grid-template-columns:10% 90%; gap:6px 0; align-items:center; } .df-mail .df-ml { text-align:right; padding-right:8px; } .df-search { display:flex; } .df-search input { flex:1; } .df-mail .df-chk { margin:0; }
   .df-edbar { display:flex; flex-wrap:wrap; gap:2px; border:1px solid var(--idmp-border); border-bottom:none; padding:4px; margin-top:8px; } .df-edbar button { min-width:28px; height:26px; border:none; background:none; cursor:pointer; } .df-edbar button:hover { background:var(--idmp-hover); } .df-editor { flex:1; min-height:80px; border:1px solid var(--idmp-border); overflow:auto; padding:8px; }
-  #idmp-pref { width:230px; padding:5px 4px; } #idmp-pref .df-chk { margin:4px 9px; height:17px; line-height:17px; display:flex; align-items:center; gap:4px; cursor:pointer; } #idmp-pref .df-chk input { width:18px; height:18px; margin:0; } #idmp-pref .df-link { padding:2.5px 6px; height:22px; } #idmp-pref .df-space { height:20px; } #idmp-pref .df-save { align-self:flex-end; font-size:16px; } .df-notes { padding:0 9px; } .df-notes input { width:100%; height:24px; } .df-notes[hidden] { display:none; }
+  #idmp-pref { width:230px; padding:5px 4px; } #idmp-pref .df-chk { margin:4px 9px; height:17px; line-height:17px; display:flex; align-items:center; gap:4px; cursor:pointer; } #idmp-pref .df-chk input { width:18px; height:18px; margin:0; } #idmp-pref .df-link { padding:2.5px 6px; height:22px; } #idmp-pref .df-space { height:20px; } #idmp-pref .df-save { align-self:flex-end; font-size:16px; margin-top:5px; } .df-notes { padding:0 9px; } .df-notes input { width:100%; height:24px; } .df-notes[hidden] { display:none; }
   .df-pop { position:fixed; z-index:141; background:#fff; color:var(--idmp-text); border:1px solid var(--idmp-border); border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.18); display:flex; flex-direction:column; min-width:160px; padding:4px; } .df-pop button { text-align:left; border:none; background:none; padding:7px 10px; cursor:pointer; font:inherit; } .df-pop button:hover { background:var(--idmp-hover); }
   body.idmp-signin #idmp-menu, body.idmp-signin #idmp-help, body.idmp-signin .idmp-split, body.idmp-signin #idmp-help-btn { display:none !important; }
   #idmp-header .spacer { flex:1; }
@@ -195,6 +195,7 @@
     flex:0 0 auto; display:flex; align-items:flex-end; gap:2px; padding:6px 8px 0; background:var(--idmp-bg);
     border-bottom:1px solid var(--idmp-border); overflow-x:auto; min-height:34px;
   }
+  #idmp-menu, #idmp-help { min-width:0; overflow:hidden; } #idmp-help { overflow-y:auto; }
   .idmp-tabtools { position:sticky; right:0; margin-left:auto; display:flex; gap:2px; align-self:center; } .idmp-tabtools button { border:none; background:var(--idmp-bg); color:var(--idmp-text); cursor:pointer; height:24px; padding:0 6px; font-size:12px; white-space:nowrap; } body.idmp-help-off .idmp-tabtools { margin-right:28px; } #idmp-tablist .sel { font-weight:600; }
   .idmp-hometab.active { background:var(--idmp-panel); color:var(--idmp-text); font-weight:600; } #idmp-tree.flat .idmp-children .idmp-node:has(> .idmp-children) { display:none; } .idmp-split { touch-action:none; cursor:col-resize; } .idmp-split .arrow { cursor:pointer; }
   .idmp-wintab, .idmp-hometab { white-space:nowrap;
@@ -664,7 +665,7 @@
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=d54c24dd"></script><script src="desktop_user.js?v=3acf4297"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=4ed1153b"></script><script src="desktop_user.js?v=3acf4297"></script>
 <script src="ad_toolbar.js?v=6a0f8469"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>

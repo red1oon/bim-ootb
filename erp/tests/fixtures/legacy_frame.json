@@ -7429,5 +7429,703 @@
    "200019:126:p0:s0"
   ],
   "at": 1798132743829
+ },
+ "userdef": {
+  "rows": {
+   "win": {
+    "name": "Terms of Payment",
+    "description": "W-LF-SHELL"
+   },
+   "tab": {
+    "ad_tab_id": 184,
+    "name": "Terms"
+   },
+   "fields": [
+    {
+     "ad_field_id": 1067,
+     "name": "Explained",
+     "xposition": 4,
+     "columnspan": 2,
+     "seqno": 35
+    },
+    {
+     "ad_field_id": 3080,
+     "columnspan": 2,
+     "numlines": 1
+    },
+    {
+     "ad_field_id": 7365,
+     "isdisplayed": "N"
+    }
+   ]
+  },
+  "window": 141,
+  "plain": {
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Search Key",
+       "col": 1
+      },
+      {
+       "id": "Value",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Name*",
+       "col": 1
+      },
+      {
+       "id": "Name",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsActive",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsDefault",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsDueFixed",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "AfterDelivery",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsNextBusinessDay",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month day*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthDay",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Fix month cutoff*",
+       "col": 4
+      },
+      {
+       "id": "FixMonthCutoff",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month offset*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthOffset",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Net Days*",
+       "col": 1
+      },
+      {
+       "id": "NetDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Net Day",
+       "col": 4
+      },
+      {
+       "id": "NetDay",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount %*",
+       "col": 4
+      },
+      {
+       "id": "Discount",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days 2*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays2",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount 2 %*",
+       "col": 4
+      },
+      {
+       "id": "Discount2",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 12,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Grace Days*",
+       "col": 1
+      },
+      {
+       "id": "GraceDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Note",
+       "col": 1
+      },
+      {
+       "id": "DocumentNote",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 14,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment Term Usage*",
+       "col": 1
+      },
+      {
+       "id": "PaymentTermUsage",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": true,
+     "cells": [
+      {
+       "id": "Processing",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsValid",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    }
+   ]
+  },
+  "plainWin": {
+   "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+   "record": "1/5",
+   "status": "",
+   "buttons": [
+    [
+     "z-icon-New",
+     true
+    ],
+    [
+     "z-icon-Copy",
+     true
+    ],
+    [
+     "z-icon-Save",
+     false
+    ],
+    [
+     "z-icon-Delete",
+     true
+    ]
+   ]
+  },
+  "saved": [
+   "W-LF-SHELL 2"
+  ],
+  "custom": {
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Search Key",
+       "col": 1
+      },
+      {
+       "id": "Value",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Explained",
+       "col": 4
+      },
+      {
+       "id": "Description",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Name*",
+       "col": 1
+      },
+      {
+       "id": "Name",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsActive",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsDefault",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsDueFixed",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "AfterDelivery",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsNextBusinessDay",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month day*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthDay",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Fix month cutoff*",
+       "col": 4
+      },
+      {
+       "id": "FixMonthCutoff",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month offset*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthOffset",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Net Days*",
+       "col": 1
+      },
+      {
+       "id": "NetDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount %*",
+       "col": 4
+      },
+      {
+       "id": "Discount",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days 2*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays2",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount 2 %*",
+       "col": 4
+      },
+      {
+       "id": "Discount2",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 12,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Grace Days*",
+       "col": 1
+      },
+      {
+       "id": "GraceDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Note",
+       "col": 1
+      },
+      {
+       "id": "DocumentNote",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 14,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment Term Usage*",
+       "col": 1
+      },
+      {
+       "id": "PaymentTermUsage",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": true,
+     "cells": [
+      {
+       "id": "Processing",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsValid",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    }
+   ]
+  },
+  "customWin": {
+   "title": "Terms of Payment: 2%10 Net 30  2%10 Net 30",
+   "record": "1/5",
+   "status": "",
+   "buttons": [
+    [
+     "z-icon-New",
+     true
+    ],
+    [
+     "z-icon-Copy",
+     true
+    ],
+    [
+     "z-icon-Save",
+     false
+    ],
+    [
+     "z-icon-Delete",
+     true
+    ]
+   ]
+  },
+  "tabName": "Terms\n1/5",
+  "left": "0",
+  "again": true,
+  "at": 1798132870242
  }
 }
