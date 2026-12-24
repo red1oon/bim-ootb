@@ -102,7 +102,7 @@ async function runAll(S, tag) {
   return { G, rows };
 }
 
-(async () => {
+async function main() {
   const pw = need('playwright'), sq = need('sql.js'), wi = need('web-ifc'); if (!pw || !sq) stop('INCONCLUSIVE', 'playwright or sql.js absent: nothing was judged'); if (DBF && !fs.existsSync(DBF)) stop('INCONCLUSIVE', 'GD_DB absent: nothing was judged');
   const SQL = await sq(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wgd_')), clean = () => fs.rmSync(tmp, { recursive: true, force: true }); process.on('exit', clean);
   let file = DBF, base = null;
@@ -142,4 +142,6 @@ async function runAll(S, tag) {
   if (!vac) W.invariant('GD2 elements in the DB as on the inferred route, and not a no-op', R => R.every(r => r.gd2) && R.some(r => r.moved > 0)).invariant('GD3 elements drawn at their new place', every('gd3'));
   const r = W.redControl(R => R.map(x => Object.assign(x, { gd1: false }))).run(say);
   say('§W_GD_VERDICT ' + (r.fail ? 'FAIL' : 'PASS') + ' engine=page model=' + (DBF ? 'B' : 'A') + ' lines=' + done.length + '/' + rows.length + ' elements=' + total + ' judged=' + r.ran + ' fail=' + r.fail + (vac ? ' (GD2 GD3 vacuous)' : '')); process.exit(r.fail ? 1 : 0);
-})().catch(e => { say('§W_GD_VERDICT FAIL error ' + (e && e.stack || e)); process.exit(1); });
+}
+if (require.main === module) main().catch(e => { say('§W_GD_VERDICT FAIL error ' + (e && e.stack || e)); process.exit(1); });
+else module.exports = { need, importIfc, open, shift, grabAt };   // witness_grid_move_today.js drives the same page the same way
