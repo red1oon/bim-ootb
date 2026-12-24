@@ -77,7 +77,7 @@
     function rows() {
       body.innerHTML = '';
       visible(rt).forEach(function (v) {
-        var n = v.node, r = el('div', 'tp-row' + (n.id === o.sel ? ' sel' : '') + (n.sum ? ' sum' : '')), a = el('span', 'tp-arrow' + (n.kids.length ? '' : ' none')); r.style.paddingLeft = v.depth * (o.indent || 16) + (o.left || 0) + 'px'; r.setAttribute('data-node', n.id); if (n.descr) r.title = n.descr;
+        var n = v.node, r = el('div', 'tp-row' + (n.id === o.sel ? ' sel' : '') + (n.sum ? ' sum' : '')), a = el('span', 'tp-arrow' + (n.kids.length ? '' : ' none')); r.style.paddingLeft = v.depth * (o.indent || 16) + (o.left || 6) + 'px'; r.setAttribute('data-node', n.id); if (n.descr) r.title = n.descr;
         if (n.kids.length) { a.appendChild(o.icon(n.open ? 'CaretDown' : 'CaretRight')); a.setAttribute('data-open', n.open ? '1' : '0'); a.addEventListener('click', function (e) { e.stopPropagation(); n.open = !n.open; rows(); }); }
         r.appendChild(a); r.appendChild(el('span', 'tp-text', n.name)); body.appendChild(r); r.draggable = true;
         r.addEventListener('click', function () { o.pick(n); });
