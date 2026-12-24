@@ -9,7 +9,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
-const WIN = process.env.COMB_WINDOW || 'Business Partner', KEY = process.env.COMB_KEY || 'TreeFarm', OUT = path.join(__dirname, 'fixtures', 'legacy_comb.json'), J = JSON.stringify;
+const WIN = process.env.COMB_WINDOW || 'Business Partner', KEY = process.env.COMB_KEY || 'TreeFarm', REC = process.env.COMB_RECORD || '', TABLE = process.env.COMB_TABLE || '', OUT = process.env.COMB_FIXTURE || path.join(__dirname, 'fixtures', 'legacy_comb.json'), J = JSON.stringify;   // COMB_RECORD + COMB_TABLE: stand on that record by a zoom (a document window shows only current rows)
 const log = (t, o) => console.log('§COMB ' + t + (o === undefined ? '' : ' ' + (typeof o === 'string' ? o : J(o))));
 
 async function legacy(b) {
@@ -19,8 +19,9 @@ async function legacy(b) {
   await pg.fill('input.z-textbox[type=text]', 'GardenAdmin'); await pg.fill('input.z-textbox[type=password]', 'GardenAdmin'); await pg.click('button.login-btn.btn-ok');
   for (let i = 0; i < 120 && !(await pg.$('.desktop-header')); i++) { await wait(1000); const ok = pg.locator('button.login-btn.btn-ok:not([disabled])').filter({ visible: true }).first(); if (i > 3 && await ok.count()) await ok.click({ timeout: 2000 }).catch(() => {}); }
   await pg.waitForSelector('.desktop-left-column .dashboard-widget', { timeout: 90000 }); await wait(2500); await idle();
-  await pg.click('input.z-bandbox-input'); await pg.fill('input.z-bandbox-input', ''); await pg.type('input.z-bandbox-input', WIN, { delay: 40 }); await wait(1800); await idle();
-  await pg.locator('.z-bandbox-popup .z-listitem .z-listcell').filter({ hasText: new RegExp('^\\s*' + WIN + '\\s*$') }).first().click(); await wait(3000); await idle();
+  if (REC) { await pg.goto((process.env.LEGACY_URL || 'http://127.0.0.1:8088/webui/') + 'index.zul?Action=Zoom&TableName=' + TABLE + '&Record_ID=' + REC, { waitUntil: 'load', timeout: 60000 }); await pg.waitForSelector('.adwindow-toolbar', { timeout: 90000 }); await wait(3000); await idle(); }
+  if (!REC) { await pg.click('input.z-bandbox-input'); await pg.fill('input.z-bandbox-input', ''); await pg.type('input.z-bandbox-input', WIN, { delay: 40 }); await wait(1800); await idle(); }
+  if (!REC) await pg.locator('.z-bandbox-popup .z-listitem .z-listcell').filter({ hasText: new RegExp('^\\s*' + WIN + '\\s*$') }).first().click(); await wait(3000); await idle();
   const fw = pg.locator('.find-window .btn-ok').filter({ visible: true }).first(); if (await fw.count()) { await fw.click(); await idle(); }
   const read = () => pg.evaluate(() => { const vis = e => e && e.offsetParent !== null, o = {};
     const tb = Array.from(document.querySelectorAll('.adwindow-toolbar')).filter(vis)[0];
@@ -38,10 +39,10 @@ async function legacy(b) {
     return o; });
   const tb = t => pg.locator('.adwindow-toolbar .toolbar-button[title^="' + t + '"]').filter({ visible: true }).first(), next = pg.locator('.adwindow-breadcrumb-toolbar .z-toolbarbutton').filter({ visible: true }).nth(3);
   const keyOf = async () => (((await read()).fields.filter(f => f.col === 'Value')[0]) || {}).value;
-  for (let i = 0; i < 60 && (await keyOf()) !== KEY; i++) { if (await next.getAttribute('disabled') != null) break; await next.click(); await idle(); }
-  if ((await keyOf()) !== KEY) throw new Error('record ' + KEY + ' not reached on legacy');
+  if (!REC) for (let i = 0; i < 60 && (await keyOf()) !== KEY; i++) { if (await next.getAttribute('disabled') != null) break; await next.click(); await idle(); }
+  if (!REC && (await keyOf()) !== KEY) throw new Error('record ' + KEY + ' not reached on legacy');
   R.states.record = await read(); log('legacy record', { toolbar: R.states.record.toolbar.length, fields: R.states.record.fields.length, status: R.states.record.status });
-  const inp = pg.locator('.adwindow-form input.z-textbox:not([readonly]):not([disabled])').filter({ visible: true }).first(); await inp.click(); await inp.type('x', { delay: 50 }); await pg.keyboard.press('Tab'); await wait(1200); await idle();
+  const inp = pg.locator('.adwindow-form input.z-textbox:not([readonly]):not([disabled])').filter({ visible: true }).first(); if (await inp.count()) { await inp.click(); await inp.type('x', { delay: 50 }); await pg.keyboard.press('Tab'); } await wait(1200); await idle();
   R.states.changed = await read(); await tb('Undo Changes').click(); await idle(); R.states.ignored = await read();
   { const qb = pg.locator('.adwindow-toolbar .toolbar-searchbox .z-combobox-button').filter({ visible: true }).first(); if (await qb.count()) { await qb.click(); await wait(900); R.queryItems = await pg.evaluate(() => Array.from(document.querySelectorAll('.z-combobox-popup .z-comboitem')).filter(e => e.offsetParent).map(e => e.innerText.trim())); await pg.keyboard.press('Escape'); await wait(400); await idle(); } }
   await tb('New ').click(); await wait(1200); await idle(); R.states.new = await read(); await tb('Undo Changes').click(); await idle(); R.states.newIgnored = await read();
@@ -62,7 +63,8 @@ async function ours(b) {
     await pg.goto('http://localhost:' + srv.address().port + '/erp/idempiere.html?lang=en_US', { waitUntil: 'load' });
     await pg.waitForFunction(() => document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 90000 });
     await pg.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('GardenWorld'))"); await pg.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await pg.selectOption('#idmp-login-role', '102').catch(() => {}); await pg.click('#idmp-login-ok'); await pg.waitForSelector('#idmp-west .fav-row', { state: 'attached' }); await wait(2500);
-    await pg.click('#idmp-search'); await pg.fill('#idmp-search', WIN); await pg.locator('#idmp-gpop .gs-row .nm').filter({ hasText: new RegExp('^' + WIN + '$') }).first().click(); await wait(2500);
+    if (REC) { const wid = await pg.evaluate(n => (window.__tipRead.rows("SELECT ad_window_id AS w FROM ad_window WHERE name='" + n + "' AND isactive='Y'")[0] || {}).w, WIN); await pg.evaluate(a => window.IdmpHost.zoom(Number(a[0]), null, Number(a[1])), [wid, REC]); await wait(3000); }
+    if (!REC) await pg.click('#idmp-search'); if (!REC) await pg.fill('#idmp-search', WIN); if (!REC) await pg.locator('#idmp-gpop .gs-row .nm').filter({ hasText: new RegExp('^' + WIN + '$') }).first().click(); await wait(2500);
     { const k = pg.locator('#idmp-find-ov .fw-ok').first(); if (await k.count()) { await k.click(); await wait(1500); } }
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await pg.click('#idmp-toolbar [data-tb="toggle"]'); await wait(900); }
     const read = () => pg.evaluate(() => { const vis = e => e && e.offsetParent !== null, o = {}, tb = document.getElementById('idmp-toolbar');
@@ -78,10 +80,10 @@ async function ours(b) {
         o.fields.push({ col: row.getAttribute("data-ad-column"), label: lab ? (lab.innerText || "").replace(/\s+\*$/, "*").trim() : null, kind, value: row.querySelector(".cfimg") ? "" : type === "checkbox" ? (e.checked ? "Y" : "N") : tag === "select" ? ((e.selectedOptions[0] || {}).textContent || "").trim() : tag === "button" ? "" : e.value, ro: !!(e.readOnly || e.disabled), cls: e.className, html: o.fields.length === 5 || o.fields.length === 16 ? row.outerHTML.replace(/\s+/g, " ").slice(0, 420) : undefined }); });
       return o; });
     const keyOf = async () => (((await read()).fields.filter(f => String(f.col).toLowerCase() === 'value')[0]) || {}).value;
-    for (let i = 0; i < 60 && (await keyOf()) !== KEY; i++) { const ok = await pg.evaluate(() => { const x = document.querySelector('#idmp-breadcrumb [data-bc="next"]'); if (x && !x.disabled) { x.click(); return true; } return false; }); if (!ok) break; await wait(500); }
-    if ((await keyOf()) !== KEY) throw new Error('record ' + KEY + ' not reached on ours');
+    if (!REC) for (let i = 0; i < 60 && (await keyOf()) !== KEY; i++) { const ok = await pg.evaluate(() => { const x = document.querySelector('#idmp-breadcrumb [data-bc="next"]'); if (x && !x.disabled) { x.click(); return true; } return false; }); if (!ok) break; await wait(500); }
+    if (!REC && (await keyOf()) !== KEY) throw new Error('record ' + KEY + ' not reached on ours');
     const S = {}; S.record = await read();
-    const inp = pg.locator('#idmp-inline-mount input[type="text"]:not([readonly]):not([disabled])').filter({ visible: true }).first(); await inp.click(); await inp.type('x', { delay: 40 }); await pg.keyboard.press('Tab'); await wait(700); S.changed = await read(); await pg.click('#idmp-toolbar [data-tb="ignore"]'); await wait(900); S.ignored = await read();
+    const inp = pg.locator('#idmp-inline-mount input[type="text"]:not([readonly]):not([disabled])').filter({ visible: true }).first(); if (await inp.count()) { await inp.click(); await inp.type('x', { delay: 40 }); await pg.keyboard.press('Tab'); } await wait(700); S.changed = await read(); await pg.click('#idmp-toolbar [data-tb="ignore"]'); await wait(900); S.ignored = await read();
     await pg.click('#idmp-toolbar [data-tb="new"]'); await wait(1200); S.new = await read(); await pg.click('#idmp-toolbar [data-tb="ignore"]'); await wait(1200); S.newIgnored = await read(); await pg.click('#idmp-toolbar [data-tb="refresh"]'); await wait(1200); S.requery = await read();
     if (await pg.locator('#idmp-inline-mount [data-col]').count()) { await pg.click('#idmp-toolbar [data-tb="toggle"]'); await wait(1000); }
     S.grid = await read(); const grid = await pg.evaluate(() => { const g = document.querySelector('#idmp-content table.idmp-grid, #idmp-content [data-ad-table]'); return g ? Array.from(g.querySelectorAll('thead th')).filter(e => e.offsetParent).map(c => c.innerText.trim()) : null; });
