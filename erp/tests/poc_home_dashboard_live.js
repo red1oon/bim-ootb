@@ -34,10 +34,10 @@ var fails = 0, judged = 0; function ck(ok, what, info) { judged++; if (!ok) fail
     });
     var flat = [].concat.apply([], dom.cols), want0 = ORA.cases.filter(function (c) { return c.name.indexOf(expectCase) === 0; })[0];
     var empty = logs.filter(function (l) { return l.indexOf('§DASH-EMPTY') === 0; }).map(function (l) { return Number(/id=(\d+)/.exec(l)[1]); });   // legacy detaches a lazy gadget that has nothing to show (DashboardController.java:483-492)
-    var want = { name: want0.name, side: want0.side, detail: want0.detail, main: want0.main.filter(function (id) { return empty.indexOf(id) < 0; }) };
+    var want = { name: want0.name, side: want0.side, detail: want0.detail, main: want0.main.filter(function (id) { return empty.indexOf(id) < 0 && id !== 200005; }) };   // legacy's gadgets minus Donate, by the owner's exemption of 2026-12-24: "DOnate gadget can be removed. Just keep them off."
     ck(empty.every(function (id) { return want0.detail.filter(function (d) { return d.id === id; })[0].zul.indexOf('performance.zul') >= 0; }), expectCase + ': only the Performance gadget may be detached as empty (' + (empty.join(',') || 'none') + ')', empty);
     var wantNames = want.main.map(function (id) { return want.detail.filter(function (d) { return d.id === id; })[0].name; });
-    ck(dom.present && flat.length === want.main.length, expectCase + ': Home shows ' + want.main.length + ' gadgets (main dashboard)', { got: flat.length });
+    ck(dom.present && flat.length === want.main.length, expectCase + ': Home shows ' + want.main.length + ' gadgets (main dashboard; legacy minus Donate, the owner\'s exemption 2026-12-24)', { got: flat.length });
     ck(JSON.stringify(flat.map(function (g) { return g.id; })) === JSON.stringify(want.main), expectCase + ': gadget ids in legacy column/line order', { got: flat.map(function (g) { return g.id; }), want: want.main });
     ck(JSON.stringify(flat.map(function (g) { return g.name; })) === JSON.stringify(wantNames), expectCase + ': gadget names ' + wantNames.join(' | '), flat.map(function (g) { return g.name; }));
     var unp = logs.filter(function (l) { return l.indexOf('§DASH-UNPORTED') === 0; }), nonPerfMain = flat.filter(function (g) { return g.kind !== 'performance' && g.kind !== 'docstatus' && g.kind !== 'html' && g.kind !== 'window' && g.kind !== 'process'; });   // html / window / process are DRAWN now (W-MF-LENS, TEAMWORK_FRAMEWORK.md §42.5; DashboardController.asyncRenderComponents)

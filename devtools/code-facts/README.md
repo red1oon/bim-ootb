@@ -15,7 +15,7 @@ The verbs come in four groups (`code-facts help` prints them the same way):
 
 | Job | Verbs |
 |---|---|
-| Ask the code | `where` `uses` `tag` `loaded` `last` `context` · `q` (a Query, or a saved question `q @writers <table>`) · `dict` (build the Code Dictionary) |
+| Ask the code | `where` `uses` `tag` `loaded` `last` `context` · `q` (a Query, or a saved question `q @writers <table>`) · `ad` (the Application Dictionary, asked live: `ad C_Order.DocStatus`) · `dict` (build the Code Dictionary) |
 | Ship safely | `cost` `check` `pure` `bump` · `contract` (the writers contract) |
 | Look at data | `story` `doctor` |
 | This session | `session` |
@@ -43,6 +43,23 @@ node devtools/code-facts/code-facts.js q 'new Query("CF_TableAccess","TableName=
 node devtools/code-facts/code-facts.js q 'new Query("elements_meta","ifc_class=?").setParameters("IfcDoor").count()' --db buildings/Duplex_extracted.db
 node devtools/code-facts/code-facts.js q 'new Query("AD_Window","Name LIKE ?").setParameters("Sales%").setOnlyActiveRecords(true).getSQL()' --db erp/ad_seed.db
 ```
+
+**The Application Dictionary, asked live** (`devtools/code-facts/ad_ref.js`; witness `tests/witness_ad_ref.js`). The ERP's dictionary is not copied
+into the Code Dictionary: it is asked at the moment of the question, from the same database the page loads (the headless kernel: seed, patch
+file, boot overlays), or from a saved tenant with `--ad <file>`. So a table, column, list value or window staged later answers at the next ask.
+
+```
+node devtools/code-facts/code-facts.js ad C_Order                      # its columns: name, reference, a list's values or the table pointed at, the code on each; then where a user meets it
+node devtools/code-facts/code-facts.js ad C_Order.DocStatus            # the dictionary's row, its list values, the windows that show it, then every layer of code that fires on it (line, Java file)
+node devtools/code-facts/code-facts.js q @code-of-window "Sales Order" # from a window to the code: each tab, its table, the statements on it, the code registered on its columns
+node devtools/code-facts/code-facts.js q @window-of erp/model_order.js # from a file to the business: the windows and tabs that show the tables it touches
+node devtools/code-facts/code-facts.js q @list C_Order DocStatus       # a list's values, from the dictionary; also @column, @columns, @windows-of
+node devtools/code-facts/code-facts.js q '({ windows: new Query("AD_Window","Name LIKE ?").setParameters("Sales%").count(), code: new Query("CF_TableAccess","lower(TableName)=?").setParameters("c_order").count() })'
+```
+
+On the Code Dictionary, a `Query` on a table that is not a `CF_` table goes to the Application Dictionary; `AD.<name>(…)` are the questions
+that need both sides. What a column IS has one reader, `devtools/hover/erp_hover.js` `stackFor`, the same function the ERP page's hover uses.
+
 
 `query.js` is a read-only port of `org.compiere.model.Query`: the database stands where the Java has `ctx` / `trxName`. `Mode` is `R`, `W` or `DDL`;
 `Certainty` says how sure a row is (`EXACT` = SQLite itself confirmed it, `PARTIAL`, `DYNAMIC` = the table name is built at run time, `UNKNOWN`).
@@ -156,6 +173,12 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - after you change a CREATE or an ALTER: `code-facts broken --tables` lists each SQL statement and `DictSave` call that SQLite accepted at the base commit and refuses now, with its message
   and the CREATE that changed (the button above shows these too). It judges what the Code Dictionary reads: app `.js` / `.mjs`, not pages, tests or a table name built at run time; a table that a
   reference database also holds is answered from that database, so its change is listed as `not judged`;
+- before you ask for a review: `code-facts impact --changed` lists the witnesses of the functions you changed, those that PROVE a changed file first and the ones that only name it counted in
+  one line; `--run` runs the fast ones (`tests/ci_fast_tier.json`) one at a time and reads each verdict from the witness's `§` line; every other one is listed with why it was not run (in the
+  editor: **Code Facts: Run the witnesses of my change**). It gates nothing;
+- a witness that opens a building in a page serves it with `serveBuilding` of `witness_kit/serve.js`, under its real name: under another name the page never gets `buildings/patches/<file>.sql`
+  (`node scripts/count_serve_alias.js` lists the tests that still do);
+- the words after a file on a `PROVES:` line hold no comma (a comma starts the next file);
 - no classes or ES modules in app code (the apps are script-tag files; the plugins are the exception that exists).
 
 **4. Start new things from a row:**
@@ -181,6 +204,6 @@ roadmap item that would close it. It does not restate a `CREATE`, and does not k
 *Why: the ERP changes all did; reading it (roadmap R6, not built) turns the habit into navigation.*
 
 **10. A tool that surprises you is a finding.** A wrong completion, a hover that names the wrong file, a count that moved for no reason: stop and write it in the lane's file, with the command that showed it, before working around it.
-*Why: the dictionary ties a module global's local name by a file-wide name match, and it stood for weeks because every session took its answers as given; one odd completion row was the whole lead.*
+*Why: the dictionary tied a module global's local name by a file-wide name match (mended by JASAD R2, bim-ootb #4318), and it stood for weeks because every session took its answers as given; one odd completion row was the whole lead.*
 
 The reasons and the build specs: BIMCompiler `prompts/JASAD_ROADMAP.md` (C2, E1, letters I and O), the JASAD Developer Guide (how to use) and the JASAD Technical Guide (how it works).

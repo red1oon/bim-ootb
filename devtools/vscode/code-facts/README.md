@@ -17,6 +17,9 @@ step. It never calls a model or the network, and nothing in `devtools/` is loade
 | A grey line above code that prints a `§TAG` | What did this line last print? | `logs/*.log` that start with a `§LOG_STAMP` |
 | A warning on line 1 of an edited file that a page or loader still names with its old `?v=` code, with a quick fix (the light bulb, Ctrl+.) | Did I forget the version code? Write it for me, when I say so | the line `node scripts/gen_manifest.js --check` prints for this file (the same rule, `scripts/lib/manifest_source.js`); the fix runs the repo's `scripts/bump.js` (dry run, or `--write` on your click) |
 | A warning under a clock, random or network call in a core file (ERP processes, callouts, models, posting; the 4D schedule maths), on open and on save | Am I breaking replay? What do I call instead? | the repo's own `scripts/lib/core_pure.js`: the same scanner and list CI's W-CORE-PURE uses |
+| Command *Run the witnesses of my change* | Did I break what a test proves? | `code-facts impact --changed --run`: only the witnesses of `tests/ci_fast_tier.json`, each verdict read from its `§` line; the rest listed with the reason |
+| A grey line above a file's first function: "this file is proved by N · last PASS <date>" | Does any test prove this file? | the `PROVES:` lines (Code Dictionary) and this machine's recorded runs |
+| The walkthrough *JASAD hands-on* (Help ▸ Welcome) | Where do I start? | generated from the hands-on page by `devtools/vscode/gen_walkthrough.js`; do not edit it here |
 | Command *Context for this file* | What do the indexes say about this file, as one block I can paste to an assistant? | all of the above, for the open file (Code Facts itself calls no model) |
 
 **First versions (2026-11-13), and what each does not do yet:**

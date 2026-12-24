@@ -10,7 +10,8 @@
 //     args = its first run, more = the later runs in source order; every run has the same form and as many values as the statement has ?.
 // A site that cannot be paired by parse (values in a variable, a spread, runs of two forms, a single value that is not an array literal, a value written inside the SQL)
 // is refused with its reason: do not move it.
-// Usage: node scripts/dict_save_freeze.js [--rev <commit>] [--dry] [--stays "<reason>"] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD)
+// Usage: node scripts/dict_save_freeze.js [--root <tree>] [--rev <commit>] [--dry] [--stays "<reason>"] <file>:<line> …     (--rev: read the files from that commit; default = the tree, stamped HEAD;
+//   the second save of a file whose first is already moved, not yet committed, is frozen with --rev HEAD and its line there)
 //   <file>:<line>#2 = the second literal db.run / db.prepare of that line (one line can hold two saves); its row carries nth: 2.
 //   --stays: the row save(s) on that line are NOT moved: one row each { file, line, commit, fn, table, sql, why } in the file's `stays` list (what is left, and why).
 //     Said again for a statement that has a row (its reason changed), it replaces that row.
@@ -153,7 +154,7 @@ const NOTE = 'Hand-written saves as they stood before they moved to common/dict_
 module.exports = { FILE, freezeSite, engineCalls, flat, pairUp, handSaves, declareNew, dropGone, serialize };
 
 if (require.main === module) {
-  const ROOT = path.resolve(__dirname, '..'), argv = process.argv.slice(2), at = argv.indexOf('--rev'), rev = at >= 0 ? argv.splice(at, 2)[1] : null, dry = argv.includes('--dry'), sa = argv.indexOf('--stays'), stays = sa >= 0 ? argv.splice(sa, 2)[1] : null;
+  const argv = process.argv.slice(2), ra = argv.indexOf('--root'), ROOT = path.resolve(ra >= 0 ? argv.splice(ra, 2)[1] : path.join(__dirname, '..')), at = argv.indexOf('--rev'), rev = at >= 0 ? argv.splice(at, 2)[1] : null, dry = argv.includes('--dry'), sa = argv.indexOf('--stays'), stays = sa >= 0 ? argv.splice(sa, 2)[1] : null;
   const flag = f => { const i = argv.indexOf(f); if (i >= 0) argv.splice(i, 1); return i >= 0; }, isNew = flag('--new'), changed = flag('--changed'), drop = flag('--drop');
   const git = (...a) => cp.execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 }), commit = git('rev-parse', '--short=9', rev || 'HEAD').trim();
   const out = path.join(ROOT, FILE); let doc = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : { note: NOTE, sites: [] }; doc.stays = doc.stays || []; let frozen = 0, refused = 0;
@@ -178,7 +179,7 @@ if (require.main === module) {
     const src = rev ? git('show', rev + ':' + m[1]) : fs.readFileSync(path.join(ROOT, m[1]), 'utf8'), kept = stays ? stayRows(src, m[1], +m[2], commit, stays) : [], r = !stays ? freezeSite(src, m[1], +m[2], commit, nth) : kept.length ? {} : { why: 'no plain row save on this line' };
     const had = (stays ? doc.stays : doc.sites).some(x => x.file === m[1] && x.line === +m[2] && (x.nth || 1) === nth && x.commit === commit);
     if (r.why || had) { console.log(`  REFUSED ${s}: ${r.why || 'already frozen'}`); refused++; continue; }
-    if (!rev && git('status', '--porcelain', '--', m[1]).trim()) { console.log(`  REFUSED ${s}: the file has uncommitted edits, so the row could not be checked against ${commit}`); refused++; continue; }
+    if (!rev && git('status', '--porcelain', '--', m[1]).trim()) { console.log(`  REFUSED ${s}: the file has uncommitted edits, so the row could not be checked against ${commit}. To freeze the statement as it stood before your edits: node scripts/dict_save_freeze.js --rev HEAD${stays ? ' --stays "<reason>"' : ''} ${m[1]}:<its line at HEAD>`); refused++; continue; }
     if (stays) { const same = x => kept.some(k => k.file === x.file && k.table === x.table && flat(k.sql) === flat(x.sql)), was = doc.stays.filter(same).length; doc.stays = doc.stays.filter(x => !same(x));   // the reason said again: the older row of the same statement goes
       doc.stays.push(...kept); frozen += kept.length; console.log(`  STAYS ${s} x${kept.length}: ${stays}` + (was ? ` (replaces ${was} row(s) of the same statement)` : '')); continue; }
     console.log(`  FROZEN ${s} [${r.row.fn}] ${r.row.verb} via ${r.row.via} :: ${r.row.sql} <- ${r.row.args.length} value(s)`); doc.sites.push(r.row); frozen++;
