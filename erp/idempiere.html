@@ -1183,7 +1183,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         mTbl++;
       });
       sdb.close();
-      try { window.AdRoleAccessOverlay.ensure(db); } catch (eRa) { console.warn('§ROLE-ACCESS-HEAL failed ' + eRa.message); }   // the arrived roles' access, before the persist below (legacy PackInHandler.updateRoleAccess)
+      window.BootOverlays.arrived(db);   // the arrived roles' access, before the persist below (legacy PackInHandler.updateRoleAccess)
       var clAfter = (SES && db) ? SES.listClients(db).length : -1;
       console.log('§IDEMPIERE shard-in ' + shardFile + ' tables=' + mTbl + ' rows=' + mRow + ' clients=' + clBefore + '→' + clAfter);
       // INSTALL = make it STICK: persist the merged tenant into the resident cache so the migrated client survives
