@@ -177,7 +177,7 @@ async function pageEngine() {
   await pg.waitForTimeout(500);
   return { rows: () => pg.evaluate(() => ModelViews.readRows(APP.db)), open: async id => { const n = LOG.length; await pg.evaluate(i => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).find(b => b.getAttribute('data-view') === i).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), id);
     for (let i = 0; i < 2400 && !(LOG.slice(n).some(l => l.indexOf('§PLAN_CAPTION view=' + id + ' ') >= 0) && LOG.slice(n).some(l => id.indexOf('c:plan:') === 0 ? l.indexOf('§PLAN_OUTLINE_DRAWN view=' + id + ' ') >= 0 : l.indexOf('§GRID_VIEW contours=elevation mode=' + id + ' ') >= 0)); i++) await pg.waitForTimeout(250);   // the contours come later when the geometry file is still loading
-     await pg.waitForTimeout(500); return JSON.parse(await pg.evaluate('JSON.stringify((' + readDrawn + ')())')); }, close: async () => { await br.close(); srv.close(); } };
+     await pg.waitForTimeout(500); return JSON.parse(await pg.evaluate('JSON.stringify((' + readDrawn + ')())')); }, close: async () => { say('§W_RS HEAP JS heap after the last plan, MB: ' + await pg.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' used of ' + Math.round(performance.memory.totalJSHeapSize / 1048576) : 'not given')); await br.close(); srv.close(); } };
 }
 
 const LOG = [];
