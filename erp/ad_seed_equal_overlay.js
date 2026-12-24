@@ -46,7 +46,7 @@
   }
   // What a cell gets when legacy's own row does not give it. The column's DEFAULT is the value of a NEW row; a row whose DocStatus is past that holds what legacy's completion wrote (MInvoice.completeIt :2345,
   //   setProcessed :1085; what each class does = R.completion, read from legacy's source). SETTLED: Processed = Y in every document class; OPEN: the DEFAULT; any other state (a requisition is voided unprocessed): nothing.
-  //   Posted: whether the record has books (Doc.post). cellsOf(db, t, X) -> [{ c, sql, bind }] - one expression per column, read by the step AND by written(): one rule.
+  //   A closed order's tax rows are made again by closeIt with the DEFAULT, so a child of a closed document gets nothing. Posted: whether the record has books (Doc.post). cellsOf(db, t, X) -> [{ c, sql, bind }] - one expression per column, read by the step AND by written(): one rule.
   var SETTLED = "('CO','CL','RE')", OPEN = "('DR','IP','IN')";
   function list(s) { var o = {}; String(s || '').split(',').forEach(function (x) { o[x] = 1; }); return o; }
   function context(db, NN, by, D, skip) {   // D = R.completion; docs = the dictionary's document tables; parents = child table -> such a table its parent-link column names
@@ -64,7 +64,7 @@
       if (doc && c === 'docaction') { if (known && !D.noClose[t]) out.push({ c: c, sql: 'CASE WHEN ' + state + "='CO' THEN 'CL' ELSE ? END", bind: [v] }); else if (v != null) out.push({ c: c, sql: '?', bind: [v] }); return; }
       if (v == null) return;
       if (doc && (c === 'processed' || c === 'isapproved')) out.push({ c: c, sql: 'CASE WHEN ' + state + ' IN ' + SETTLED + ' THEN ' + (c === 'processed' || (known && !D.noApprove[t]) ? "'Y'" : 'NULL') + ' WHEN ' + state + ' IN ' + OPEN + ' THEN ? END', bind: [v] });
-      else if (up && c === 'processed' && have[up + '_id']) out.push({ c: c, sql: '(SELECT CASE WHEN p.docstatus IN ' + OPEN + ' THEN ? ' + (D.carries[t] === up ? 'ELSE p.processed ' : '') + 'END FROM "' + up + '" p WHERE p."' + up + '_id"="' + t + '"."' + up + '_id")', bind: [v] });
+      else if (up && c === 'processed' && have[up + '_id']) out.push({ c: c, sql: '(SELECT CASE WHEN p.docstatus IN ' + OPEN + ' THEN ? ' + (D.carries[t] === up ? "WHEN p.docstatus<>'CL' THEN p.processed " : '') + 'END FROM "' + up + '" p WHERE p."' + up + '_id"="' + t + '"."' + up + '_id")', bind: [v] });
       else if (c === 'posted' && x.ids[t] && have[t + '_id'] && !x.skip('posted', '*')) out.push({ c: c, sql: 'CASE WHEN EXISTS (SELECT 1 FROM fact_acct f WHERE f.ad_table_id=' + Number(x.ids[t]) + ' AND f.record_id="' + t + '"."' + t + "_id\") THEN 'Y' ELSE ? END", bind: [v] });
       else out.push({ c: c, sql: '?', bind: [v] });
     });

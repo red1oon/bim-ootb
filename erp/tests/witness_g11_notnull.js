@@ -6,14 +6,16 @@
 //   N1 a cell legacy's own row gives is still NULL · N2 a cell legacy's constant DEFAULT gives is still NULL · N3 a cell left NULL has no true reason · N4 a value written is not legacy's ·
 //   N5 a cell that held a value was changed · N6 a second start changes something · N7 a start-up path does not run it (kernel, web-service host, command line, page) · N8 a record SAVED at run time still gets NULL ·
 //   N9 the hashed patches changed (every paired team would break).
-// ORACLE: tests/fixtures/legacy_notnull.json (oracle_legacy_notnull.js, the stock legacy database). The overlay's own data file is never read here.
-// BREAK (MUST FAIL and name the column): G11_BREAK=fact_acct.createdby or G11_BREAK=c_order.posted keeps that column out of the overlay. G11_PAGE=0 skips the page start (said in the log).
+//   N10 a completed document reads as a new one: the DEFAULT was written whatever its DocStatus. a: Processed on every completed, closed, reversed document of the started kernel · b: every state value written on a document
+//   or its lines is what legacy's own completions hold · c: Posted says whether the record has books · d: a state no rule settles (voided) is left NULL and a closed document's lines too (planted rows).
+// ORACLE: tests/fixtures/legacy_notnull.json (oracle_legacy_notnull.js, the stock legacy database); for N10 tests/fixtures/legacy_completion.json (oracle_legacy_completion.js, the documents the running legacy completed). The overlay's own data file is never read here.
+// BREAK (MUST FAIL and name the column): G11_BREAK=fact_acct.createdby or G11_BREAK=c_order.posted keeps that column out of the overlay; G11_BREAK=state (DocStatus ignored) -> N10a N10b N10d; G11_BREAK=posted (the books ignored) -> N10c. G11_PAGE=0 skips the page start (said in the log).
 // Run: node erp/tests/witness_g11_notnull.js 2>&1 | tee <log>
 // PROVES: erp/ad_seed_equal_overlay.js
 'use strict';
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process'), ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_notnull.json'), 'utf8'));
 global.window = global.window || {}; if (!global.crypto || !global.crypto.subtle) global.crypto = require('crypto').webcrypto;
-const say = console.log, BREAK = process.env.G11_BREAK || '', J = JSON.stringify; let pass = 0, fail = 0, inc = 0;
+const say = console.log, BREAK = /^(state|posted)$/.test(process.env.G11_BREAK || '') ? process.env.G11_BREAK + '.*' : process.env.G11_BREAK || '', C = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_completion.json'), 'utf8')), J = JSON.stringify; let pass = 0, fail = 0, inc = 0;
 const ok = (id, name, c, d) => { say('§G11 ' + id + ' ' + (c === null ? 'INCONCLUSIVE' : c ? 'PASS' : 'FAIL') + ' ' + name + (d ? ' | ' + d : '')); c === null ? inc++ : c ? pass++ : fail++; };
 // what legacy gives a column by itself: { v } = a constant DEFAULT, { why } = nothing the twin may write
 function given(d) {
@@ -60,14 +62,33 @@ const line = m => 'columns clean ' + (m.cols - m.nullCols) + ' of ' + m.cols + '
   ok('N2', "every cell legacy's DEFAULT gives has a value", none || !before.def ? null : after.def === 0, (before.def - after.def) + ' of ' + before.def + ' cells' + (after.def ? ' STILL NULL: ' + after.fill.filter(x => /DEFAULT/.test(x)).join('; ') : ''));
   const whys = {}; after.left.forEach(x => { const w = whys[x.why] = whys[x.why] || { columns: 0, cells: 0 }; w.columns++; w.cells += x.n; });
   after.left.forEach(x => say('§G11_LEFT ' + x.t + '.' + x.c + ' cells=' + x.n + ' why=' + x.why));
-  ok('N3', 'what stays NULL is listed with its reason, and is what neither source gives', after.cells === after.none + after.row + after.def && after.none === before.none, after.left.length + ' columns ' + after.none + ' cells ' + J(whys));
+  ok('N3', 'what stays NULL is listed with its reason, and is what neither source gives', after.cells === after.none + after.row + after.def && after.none <= before.none, after.left.length + ' columns ' + after.none + ' cells ' + J(whys));
   // N4 / N5: cell by cell over every table of the database
-  const now = read(); let judged = 0, bad = [], kept = 0, changed = [], src = { row: 0, def: 0 };
+  const now = read(); let judged = 0, bad = [], kept = 0, changed = [], src = { row: 0, def: 0, state: 0, books: 0 }; const st = [], bk = [];
+  const stateOf = (t, cols, rb) => { const i = cols.indexOf('docstatus'); if (i >= 0 && cols.indexOf('processed') >= 0) return rb[i]; const ch = C.children[t], p = ch && now[ch.parent]; if (!p) return null; const pc = p.columns.map(c => c.toLowerCase()), pi = pc.lastIndexOf(ch.parent + '_id'), x = p.values.find(v => v[pi] === rb[cols.indexOf(ch.parent + '_id')]); return x ? x[pc.indexOf('docstatus')] : null; };
   Object.keys(snap).forEach(t => { const a = snap[t], b = now[t]; if (!a || t === 'ad_ddl_default') return; if (a.values.length !== b.values.length) { changed.push(t + ' rows ' + a.values.length + ' -> ' + b.values.length); return; }
     const cols = a.columns.map(c => c.toLowerCase()), R = F.rows[t], ki = R ? cols.lastIndexOf(R.key) : -1, defs = {}; (NN[t] || []).forEach(x => { defs[x.c] = x; });
     a.values.forEach((ra, i) => { const rb = b.values[i]; for (let j = 0; j < ra.length; j++) { if (ra[j] === rb[j] || (ra[j] instanceof Uint8Array && rb[j] instanceof Uint8Array && Buffer.compare(ra[j], rb[j]) === 0)) { if (ra[j] !== null) kept++; continue; } if (ra[j] !== null) { changed.push(t + '.' + cols[j] + ' ' + ra[j] + ' -> ' + rb[j]); continue; }
-      judged++; const L = R && R.cells[cols[j]] && R.cells[cols[j]][ra[ki]], D = defs[cols[j]], want = L != null ? L : D && D.v; L != null ? src.row++ : src.def++; if (want === undefined || !same(rb[j], want)) bad.push(t + '.' + cols[j] + ' wrote ' + rb[j] + ' legacy ' + want); } }); });
-  ok('N4', "every value written is legacy's", judged ? !bad.length : null, (judged - bad.length) + ' of ' + judged + ' cells (from its row ' + src.row + ', from the DEFAULT ' + src.def + ')' + (bad.length ? ' BAD ' + bad.slice(0, 5).join('; ') : ''));
+      judged++; const L = R && R.cells[cols[j]] && R.cells[cols[j]][ra[ki]], D = defs[cols[j]], want = L != null ? L : D && D.v;
+      if (L == null && cols[j] === 'posted') { src.books++; bk.push([t, ra[cols.lastIndexOf(t + '_id')], rb[j]]); continue; }
+      if (L == null && /^(processed|isapproved|docaction)$/.test(cols[j])) { const s0 = stateOf(t, cols, rb); if (s0 && !/^(DR|IP|IN)$/.test(s0)) { src.state++; st.push({ t: t, c: cols[j], s: s0, v: rb[j] }); continue; } }
+      L != null ? src.row++ : src.def++; if (want === undefined || !same(rb[j], want)) bad.push(t + '.' + cols[j] + ' wrote ' + rb[j] + ' legacy ' + want); } }); });
+  ok('N4', "every value written is legacy's", judged ? !bad.length : null, (src.row + src.def - bad.length) + ' of ' + (src.row + src.def) + ' cells (from its row ' + src.row + ', from the DEFAULT ' + src.def + '; judged by N10: ' + src.state + ' by the document\'s state, ' + src.books + ' Posted)' + (bad.length ? ' BAD ' + bad.slice(0, 5).join('; ') : ''));
+  // N10: documents by their state
+  const docT = Object.keys(now).filter(t => now[t] && ['docstatus', 'processed'].every(c => now[t].columns.some(x => x.toLowerCase() === c))), D0 = { rows: 0, y: 0, tables: 0, off: [], filled: 0, ftab: 0 };
+  docT.forEach(t => { const cs = now[t].columns.map(c => c.toLowerCase()), di = cs.indexOf('docstatus'), pi = cs.indexOf('processed'); let n = 0, f = 0; now[t].values.forEach((r, i) => { if (!/^(CO|CL|RE)$/.test(r[di])) return; n++; if (r[pi] === 'Y') D0.y++; else D0.off.push(t + ' ' + r[di] + '=' + r[pi]); if (snap[t].values[i][pi] === null) f++; }); D0.rows += n; if (n) D0.tables++; D0.filled += f; if (f) D0.ftab++; });
+  ok('N10a', 'every completed, closed or reversed document reads Processed = Y', D0.rows && D0.filled ? D0.y === D0.rows : null, D0.y + ' of ' + D0.rows + ' documents in ' + D0.tables + ' of ' + docT.length + ' document tables; ' + D0.filled + ' of them in ' + D0.ftab + ' table had no value in the seed' + (D0.off.length ? ' NOT Y: ' + D0.off.slice(0, 6).join('; ') : ''));
+  const grp = {}; let sGood = 0, sBad = [], sNo = []; st.forEach(x => { const O = (C.docs[x.t] ? (C.docs[x.t][x.s] || {})[x.c] : C.children[x.t] && C.children[x.t].states[x.s]) || null, ks = O && Object.keys(O), g = x.t + '.' + x.c + ' ' + x.s + ' -> ' + x.v; grp[g] = (grp[g] || 0) + 1; if (!ks) sNo.push(g); else if (ks.length === 1 && ks[0] === x.v) sGood++; else sBad.push(g + ' legacy ' + J(O)); });
+  ok('N10b', "every state value written is what legacy's own completions hold", st.length && !sNo.length ? !sBad.length : sBad.length ? false : null, sGood + ' of ' + st.length + ' cells ' + J(grp) + (sNo.length ? ' NOT RECORDED ' + sNo[0] : '') + (sBad.length ? ' BAD ' + sBad.slice(0, 3).join('; ') : ''));
+  const books = (t, id) => !!k.one('SELECT 1 AS x FROM fact_acct f JOIN ad_table a ON a.ad_table_id=f.ad_table_id WHERE lower(a.tablename)=? AND f.record_id=? LIMIT 1', [t, id]);
+  // planted: a completed document with books whose Posted is NULL; a voided and a closed one with their lines
+  const inv = k.one('SELECT i.c_invoice_id AS i FROM c_invoice i JOIN fact_acct f ON f.record_id=i.c_invoice_id JOIN ad_table a ON a.ad_table_id=f.ad_table_id WHERE a.tablename=\'C_Invoice\' AND i.ad_client_id=f.ad_client_id'), od = k.one("SELECT o.c_order_id AS i, o.docstatus AS s FROM c_order o WHERE o.docstatus='DR' AND EXISTS (SELECT 1 FROM c_orderline l WHERE l.c_order_id=o.c_order_id)");
+  k.db.run('SAVEPOINT n10'); if (inv) k.db.run('UPDATE c_invoice SET posted=NULL WHERE c_invoice_id=' + inv.i); const vals = {};
+  if (od) for (const s of ['VO', 'CL', 'CO']) { k.db.run("UPDATE c_order SET processed=NULL, docstatus='" + s + "' WHERE c_order_id=" + od.i); k.db.run('UPDATE c_orderline SET processed=NULL WHERE c_order_id=' + od.i); await quiet(() => live(k.db)); vals[s] = [k.one('SELECT processed AS p FROM c_order WHERE c_order_id=' + od.i).p, k.one('SELECT group_concat(DISTINCT COALESCE(processed,\'null\')) AS p FROM c_orderline WHERE c_order_id=' + od.i).p]; }
+  const pp = inv && k.one('SELECT posted AS p FROM c_invoice WHERE c_invoice_id=' + inv.i).p; k.db.run('ROLLBACK TO n10'); k.db.run('RELEASE n10');
+  const bBad = bk.filter(x => (books(x[0], x[1]) ? 'Y' : 'N') !== x[2]);
+  ok('N10c', 'Posted written = the record has books in Fact_Acct', bk.length && inv ? !bBad.length && pp === 'Y' : null, (bk.length - bBad.length) + ' of ' + bk.length + ' cells (' + bk.filter(x => x[2] === 'Y').length + ' with books); planted invoice ' + (inv && inv.i) + ' with books -> ' + pp);
+  ok('N10d', 'a voided document and the lines of a closed one are left NULL, a completed one is not', od ? J(vals) === J({ VO: [null, 'null'], CL: ['Y', 'null'], CO: ['Y', 'Y'] }) : null, 'order ' + (od && od.i) + ' [header, lines] ' + J(vals));
   ok('N5', 'no cell that held a value was changed', kept ? !changed.length : null, kept + ' cells compared, changed ' + changed.length + (changed.length ? ' ' + changed.slice(0, 5).join('; ') : ''));
   const r2 = await quiet(() => live(k.db)); ok('N6', 'a second start changes 0 cells', r2.defaults_added + r2.rows_from_legacy + r2.rows_from_default === 0, J(r2));
   // N7: each start-up path as shipped (its own database)
