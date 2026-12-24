@@ -15,9 +15,9 @@
 // Breaks (MUST exit 1): GD_BREAK=cascade (class list emptied: GD2) · scene (drawn elements not moved: GD3) · figures (chains not rebuilt: GD4) · undo (undo does nothing: GD6).
 // Run: NODE_PATH=<bim-ootb>/node_modules[:<web-ifc's>] [GD_DB=..] [GD_ROOT=<another tree: the BEFORE column>] node viewer/tests/witness_2d_grid_drag_stated.js
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), http = require('http');
+const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const HERE = path.join(__dirname, '..', '..'), ROOT = process.env.GD_ROOT || HERE, DBF = process.env.GD_DB || '', BREAK = process.env.GD_BREAK || '', MAX = +(process.env.GD_MAX || 1e9), MM = 0.001, STEP = 0.5;
-const { Witness } = require(path.join(HERE, 'witness_kit', 'contract.js'));
+const { Witness } = require(path.join(HERE, 'witness_kit', 'contract.js')), { serveBuilding } = require(path.join(HERE, 'witness_kit', 'serve.js'));
 const say = s => console.log(s), stop = (v, why) => { say('§W_GD_VERDICT ' + v + ' ' + why); process.exit(2); };
 const need = n => { for (const f of [() => require(n), () => require(path.join(os.homedir(), 'bim-compiler', 'node_modules', n)), () => require(path.join(os.homedir(), 'bim-ootb', 'tests', 'node_modules', n))]) try { return f(); } catch (e) { /* next place */ } return null; };
 
@@ -61,9 +61,7 @@ const HOOK = 'function(){var P=CanvasRenderingContext2D.prototype,f=P.fillText;P
 const BREAKS = { cascade: () => GridDrag.loadRules(Object.assign({}, GridDrag.rules(), { clearance: [] })), figures: () => { DimChains.build = function () {}; }, undo: () => { window.UniversalHistory.undo = function () {}; }, scene: () => { THREE.BatchedMesh.prototype.setMatrixAt = THREE.InstancedMesh.prototype.setMatrixAt = function () { return this; }; } };
 
 async function open(PW, root, dbPath) {
-  const LOG = [], MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
-  const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u === '/buildings/__w.db' ? dbPath : path.join(root, path.normalize(u)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'content-length': fs.statSync(f).size }); fs.createReadStream(f).pipe(r); });
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const LOG = [], srv = await serveBuilding(dbPath, { root, log: () => {} });
   const br = await PW.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await (await br.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 } })).newPage();
   pg.on('console', m => LOG.push(m.text())); pg.on('pageerror', e => LOG.push('ERR ' + e.message)); await pg.addInitScript('(' + HOOK + ')()');
   const ready = async () => { await pg.waitForFunction(() => window.APP && APP.db && APP.streaming === false && window.ModelViews && window.GridContours && window.GridDrag && GridDrag.rules(), null, { timeout: 600000 }); await pg.waitForTimeout(3000); };
@@ -71,7 +69,7 @@ async function open(PW, root, dbPath) {
     const id = await pg.evaluate(() => { const r = ModelViews.readRows(APP.db).filter(r => r.source === 'computed' && r.kind === 'plan' && r.cut_z != null), n = r.map(x => APP.db.exec('SELECT COUNT(*) FROM elements_meta WHERE storey = ?', [x.storey])[0].values[0][0]); return r.length ? r[n.indexOf(Math.max.apply(null, n))].view_id : null; });
     await pg.evaluate(i => Array.from(document.querySelectorAll('#grid-overlay-panel .grid-view-btn')).find(b => b.getAttribute('data-view') === i).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), id);
     for (const t = Date.now(), k = fs.existsSync(path.join(ROOT, 'common', 'plan_outline.js')) ? '§PLAN_OUTLINE_DRAWN' : '§GRID_VIEW contours=section'; !LOG.slice(n).some(l => l.includes(k)) && Date.now() - t < 600e3;) await pg.waitForTimeout(300); await pg.waitForTimeout(500); };
-  await pg.goto('http://127.0.0.1:' + srv.address().port + '/viewer/viewer.html?db=/buildings/__w.db'); await ready(); await twoD();
+  await pg.goto(srv.page('viewer/viewer.html')); await ready(); await twoD();
   const read = async () => JSON.parse(await pg.evaluate('JSON.stringify((' + readAll + ')())'));
   const drag = async (label, by) => { const n = LOG.length, g = await pg.evaluate(grabAt, [label, by]); if (!g) return { hidden: true };
     await pg.mouse.move(g.from[0], g.from[1]); await pg.mouse.down(); await pg.waitForTimeout(550); await pg.mouse.move((g.from[0] + g.to[0]) / 2, (g.from[1] + g.to[1]) / 2); await pg.mouse.move(g.to[0], g.to[1]); const said = await pg.evaluate(() => APP.status.textContent); await pg.mouse.up(); await pg.waitForTimeout(150);
