@@ -1950,6 +1950,45 @@ Reader = pin `10a3c6ae` + 0004 + 0005 + 0006 + 0007 + 0008 (built 7 min 47 s). A
 - **How the blocks witness got to its verdict (three runs lost before it, all on the record in the run folder):** run 1 had no base reader (another session's cleanup; rebuilt); run 2 ran in the session's own shell with no cap and the terminal was killed by `systemd-oomd` at 13:59; run 3, capped at 12 GB, died alone at its cap (the kernel log names the probe's python3 at 12.5 GB) while `witness_rvt_blocks_probe.py table` meshed the school's NEW IFC (525 MB, 8 geometry threads). **Run 4 reuses the table kept from the 0005 session (`runs/hermite_pin/blocks/school_new.json`): the two IFC files differ in 12 bytes, all inside the two write stamps (the header time, the owner-history time; `cmp -l`), and W-RVT-PIN-MOVE says the same on its own (PM3 school: identical but for the stamps).** Not a re-measure, a kept output of the same input.
 - **Tool fault found, not fixed:** the probe's `table` outgrows 12 GB on a 525 MB IFC (the whole file opened by ifcopenshell and meshed on 8 threads). Whether fewer threads cure it is not measured. Until it is, the school's table is made once per reader output and reused when the output is byte-equal but for its stamps.
 
+## §RVT-ROADMAP — from today to full parity (2026-12-24 evening; owner: *"use Opus high effort agent to work out faster the roadmap towards full rvt parity"*)
+**How it was made:** one Opus agent, read-only (no reader, build or witness run), on the newest kept board rows (`runs/board_twin/`: `A_x S_x PL_x EL_x LC_x HV_x AG_f8` + `_h9.json`; they reproduce 14,286 / 1,127 not right / 11,604 right by both) and the reader's diagnostics (`runs/spline_profile/<M>_f8.diag.json`). **Every number below is the AGENT'S reading of those files unless marked CHECKED (three were re-read by me the same hour). Before a number here drives a patch, re-read its source.**
+**The short answer:** of the 1,127 not right, **307 are text notes, lines and empty containers that have no body in Revit's export either**; the real shape gap is **820**. **219 of the 820 look cheap** (97 glazed roofs, 122 devices of two categories the reader never looks for). **The 242 drawn stand-in boxes come from only 56 family types:** work by type, not by element.
+**Lines of the state above that the rows correct:** fallback blocks 472, not 479 (242 boxes, 22 boxes Revit does not have, 153 not read, 53 off-bar record boxes, 2 beams: "9 beams" was stale after patch 0005). Glazed roofs: a patch file with its debug print removed exists, `runs/board/fix_1.patch` (CHECKED: the file is there; never compiled). Triangles: "2 to 14 times" holds for some newly drawn shapes; all Jebel is 10.65 M against Revit's 10.46 M (1.02), Signage 3.1 times, Plumbing and Mechanical 1.9, Structure 1.8.
+**A row the board cannot see (CHECKED, `viewer/import_worker.js:442-443`):** the Viewer's import skips the geometry of `IfcAlarm`, `IfcController` and five other classes on BOTH routes (a 2025 time saving, §S274). 104 alarms draw nothing today (Electrical 101, Architecture 3), and the 37 controllers of the device job would still not show after the reader finds them.
+| group | n | models | cause | fix route | size / risk |
+|---|---|---|---|---|---|
+| text, lines, empty containers | 307 | 6 (not Signage) | known: no Revit body (280 text notes, 22 lines, 4 roofs, 1 door) | counted apart as "not a shape" | S; needs the owner's ruling |
+| drawn stand-in boxes | 242 | 7 | the refusal known, the root cause mostly not; 56 types; on 102 Revit's own body has open edges | by type, largest first | L / high |
+| security devices 85, mechanical control devices 37 | 122 | Architecture, ELV, Mechanical | likely: neither category is in the reader's list of 56 (CHECKED: `partition_element_records.rs:492`, neither id is in the file) | add the two categories | S / medium |
+| walls | 114 | Architecture 87, Structure 27 | mostly known (Revit's finished wall is read, then our own prism is drawn) | rebase the paused branch `rvt/extruded-parity` | M / medium |
+| saved shape, over its bar | 99 | Architecture, Electrical, Mechanical | partly the judge (on 38 roofs every corner within 1 mm) | the after-patch command's whose-error table first | S to M |
+| glazed roofs | 97 | Architecture | known: a part's owner is looked for among walls only | `fix_1.patch` | S / low |
+| only ours, no saved shape | 22 | Architecture 8, Structure 14 | known: they draw nothing in Revit | upstream `ff51528a` (pin move) | in the pin move |
+| slabs 20, ceilings off bar 20, stair flights 12, spaces 15 | 67 | Architecture, Structure | slabs as walls; the rest not known | with the walls patch, then one by one | M |
+| electrical fixtures not read | 20 | Electrical | not known (one type; 13 of its 33 are read) | one diagnostic run | S |
+| right shape, other class | 15 | Structure 14 | not found | later | S |
+| ceilings not read 6, curtain parts not in the file 5, others 11 | 22 | Architecture, Structure | mixed; the 5 are NOT in the `.rvt` | exempt by name / last | S |
+**Upstream, 32 commits past our pin:** `ff51528a` (what draws nothing is not an element: the 22), `b9feaffd` (an element on no Level goes to the storey its bottom gives: a lead for Structure's 36 and Architecture's last 13 with no storey), six wall commits and two opening commits (walls better on two public samples, 20 walls worse), materials, rooms, a shared mesh written once. NOT upstream: levels, grids, glazed roofs, the two device categories. Cost of a pin move: 0004, 0006, 0007 apply; 0005 must be rewritten; 0008 follows 0005 and 0007.
+**Order (builder 1 = `tools/rvt-readers/` and the wasm; builder 2 = `viewer/`, `modeller/`, new scripts; they meet only in `sw.js` and this file):**
+| # | job | builder | gain | size | after |
+|---|---|---|---|---|---|
+| 0 | storeys and grids (§RVT-LEVELS, running) | 1 | 4 Jebel models + one public sample | S | – |
+| 1 | glazed roofs | 1 | 97 right, and 217 of Architecture's 230 elements with no storey (they are these roofs' parts) | S | – |
+| 2 | the two device categories | 1 | up to 122 | S | – |
+| 3 | the after-patch command (owner's job 2) | 2 | finds the queue; settles the 99 | M | kept files only |
+| 4 | the import's skip list | 2 | 104 alarms + 37 controllers visible | S | tell the Modeller 2D lane first |
+| 5 | pin move | 1 | 22, up to 49 storeys, some walls | M to L | 0, 1, 2 |
+| 6 | walls and slabs | 1 | up to 134 | M | 5 (4 of its 10 hunks fail on both trees: rebase once) |
+| 7 | the Modeller's export, then the overlay | 2 | the save row | M | – |
+| 8 | ceilings, stairs, spaces, the 20 + 6 not read | 1 | up to 73 | M | 6 |
+| 9 | the boxes, by type | 1 | 242 | L | 3, 5 |
+| 10 | the layers' page step, the class table | 2 | 3 layer rows | S to M | 0 |
+| 11 | the seam fault | 1 | 907 unproven to proven | L | 9 |
+| 12 | the face grid | 1 | Signage's cost | L | 9 |
+Jobs 1 and 2 together: up to 219 right for two small patches (13,159 -> at most 13,378), through one witness chain. For jobs 9 and 12 a parked asset is named: the `pass3` debug mesher that drew all 1,325 curved faces of Architecture with none refused (archive, §CDT-PASS3; parked on triangle count).
+**⛔ Two rulings the roadmap needs from the owner, or 100 % cannot be reached:** (a) are the 307 with no body in Revit's export counted apart from the shape gap; (b) is a short named list of "the file and Revit's export disagree" allowed (the 5 curtain parts not in the file, and the like).
+**The agent's estimate (a judgement, at about one patch a session):** no fallback blocks on Jebel 8 to 11 sessions (the boxes are 4 to 6 of them); full parity on Jebel by these rows 14 to 19 sessions of builder 1 with builder 2 beside it; the public samples not estimated (about 7,200 not right there, led by 1,923 pipe fittings and 1,652 walls). Biggest risk: the boxes, where each fixed refusal tends to show the next.
+
 ## §RVT-LEVELS — the storeys and grids of the five models with none (2026-12-24 evening; job 1 of the START HERE; owner the same evening: *"AFAIR, rvt has better such storey/level info than our IFC tried to do in Viewer Find panel"* = the file's own levels are the source, the reader is where they are lost)
 **The measure taken again first** (main's import after bim-ootb #4335; ours = main's reader's output now, `runs/spline_profile/<M>_f8.ifc`; log `runs/find_layers/w_all_retake.log`): `§W_RVT_FL verdict=FAIL gaps=19`, the SAME 19 on the same five models. What #4335 moved: elements on a storey, Architecture 942 / 633 -> 1,872 / 2,089 (ours now SHORT 0.90), the public sample's Revit route 1,891 -> 4,950. The import's own new line says it per file (`§IMPORT_STOREY … unknown=`): Plumbing ours unknown 3,182 of 3,182 against Revit's 0; the public sample ours 5,726 of 5,726 against 0; **Architecture ours 230 of 2,155 against Revit's 0** (a second gap, not this section's patch; claim LV7 prints it). The morning's DBs are kept in `runs/find_layers/pre4335/`.
 
