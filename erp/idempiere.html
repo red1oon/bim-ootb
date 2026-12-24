@@ -242,7 +242,34 @@
   #idmp-tb-more .more-row, #idmp-req-pop .more-row { display:flex; width:auto; height:28px; justify-content:flex-start; gap:6px; background:transparent; border:none; padding:1px 8px 1px 2px; font:inherit; cursor:pointer; text-align:left; }
   #idmp-tb-more .more-row:disabled { cursor:default; } #idmp-tb-more .more-row:disabled img { opacity:.2; } #idmp-req-pop .more-row { padding-left:8px; }
   #idmp-toolbar .sep { width:1px; height:20px; background:var(--idmp-border); margin:0 4px; }
-  #idmp-toolbar .nav { font-size:12px; color:var(--idmp-muted); padding:0 6px; white-space:nowrap; }
+  /* the path row (adwindow-breadcrumb): the open tab's path at the left, the record buttons and the record link at the right */
+  #idmp-breadcrumb { flex:0 0 32px; height:32px; box-sizing:border-box; align-items:center; justify-content:space-between; padding:0 0 0 5px; background:var(--idmp-panel); border-bottom:1px solid var(--idmp-border); font-size:12px; color:#333; }
+  #idmp-breadcrumb .bc-paths { display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
+  #idmp-breadcrumb .bc-cur { font-weight:bold; } #idmp-breadcrumb .bc-cur.bc-menu { cursor:pointer; padding-right:10px; }
+  #idmp-breadcrumb .bc-link { color:var(--idmp-blue); cursor:pointer; text-decoration:none; } #idmp-breadcrumb .bc-link:hover { text-decoration:underline; } #idmp-breadcrumb .bc-sep { white-space:pre; }
+  #idmp-breadcrumb .bc-toolbar { display:flex; align-items:center; gap:2px; padding:0 13px 0 6px; }
+  #idmp-breadcrumb .bc-toolbar button { min-width:38px; height:20px; padding:0 2px; border:none; background:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font:inherit; font-size:12px; color:#333; }
+  #idmp-breadcrumb .bc-toolbar button img { width:16px; height:16px; display:block; } #idmp-breadcrumb .bc-toolbar button:disabled { cursor:default; } #idmp-breadcrumb .bc-toolbar button:disabled img { opacity:.2; }
+  #idmp-breadcrumb .bc-toolbar .breadcrumb-record-info { white-space:pre; min-width:0; height:18px; padding:0 1px; } #idmp-breadcrumb .bc-toolbar .breadcrumb-record-info:hover { text-decoration:underline; }
+  #idmp-bc-links { position:fixed; z-index:9999; background:#fff; border:1px solid var(--idmp-border); box-shadow:0 2px 8px rgba(0,0,0,.2); padding:2px; display:flex; flex-direction:column; }
+  #idmp-bc-links button { border:none; background:transparent; text-align:left; padding:4px 12px; font:inherit; font-size:12px; cursor:pointer; } #idmp-bc-links button:hover { background:var(--idmp-hover); }
+  /* Record Info (popup-dialog record-info-dialog, WRecordInfo): 800 x 600, sizable, maximizable */
+  #idmp-recinfo-ov { position:fixed; inset:0; z-index:1800; background:rgba(0,0,0,.42); }
+  #idmp-recinfo-ov .record-info-dialog { position:absolute; width:800px; height:600px; max-width:100vw; max-height:100vh; background:#fff; color:#1c1c1c; border:1px solid var(--idmp-border,#c9c9c9); box-shadow:0 8px 28px rgba(0,0,0,.35); display:flex; flex-direction:column; font:12px system-ui; resize:both; overflow:hidden; }
+  #idmp-recinfo-ov .record-info-dialog.ri-max { left:0 !important; top:0 !important; width:100vw !important; height:100vh !important; resize:none; }
+  #idmp-recinfo-ov .ri-header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; font-weight:bold; border-bottom:1px solid var(--idmp-border,#e0e0e0); white-space:pre; }
+  #idmp-recinfo-ov .ri-icons button { border:none; background:transparent; cursor:pointer; font-size:14px; width:24px; height:24px; }
+  #idmp-recinfo-ov .ri-info { flex:0 0 auto; margin:0; padding:6px 10px; font:12px ui-monospace,monospace; white-space:pre-wrap; }
+  #idmp-recinfo-ov .ri-info.ri-fill { flex:1; overflow:auto; }
+  #idmp-recinfo-ov .ri-tabs { flex:0 0 auto; display:flex; gap:2px; padding:0 8px; border-bottom:1px solid var(--idmp-border,#ccc); }
+  #idmp-recinfo-ov .ri-tab { padding:6px 14px; cursor:pointer; border:1px solid transparent; border-bottom:none; margin-bottom:-1px; } #idmp-recinfo-ov .ri-tab.sel { border-color:var(--idmp-border,#ccc); background:#fff; font-weight:600; }
+  #idmp-recinfo-ov .ri-panel { flex:1; min-height:0; overflow:auto; }
+  #idmp-recinfo-ov table { width:100%; border-collapse:collapse; font-size:12px; } #idmp-recinfo-ov th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--idmp-border,#ccc); } #idmp-recinfo-ov td { padding:4px 6px; border-bottom:1px solid var(--idmp-border,#eee); }
+  #idmp-recinfo-ov .activity-card { padding:8px 10px; } #idmp-recinfo-ov .activity-card-spacing { border-top:1px solid var(--idmp-border,#eee); }
+  #idmp-recinfo-ov .dialog-footer { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:6px 10px; border-top:1px solid var(--idmp-border,#e0e0e0); }
+  #idmp-recinfo-ov .dialog-footer .ri-tbb { border:none; background:transparent; color:inherit; cursor:pointer; font:inherit; padding:2px 4px; } #idmp-recinfo-ov .dialog-footer .ri-tbb:hover { text-decoration:underline; }
+  #idmp-recinfo-ov .dialog-footer .btn-ok { margin-left:auto; border:1px solid var(--idmp-border,#bbb); background:#fff; cursor:pointer; padding:1px 8px; height:28px; } #idmp-recinfo-ov .dialog-footer .btn-ok img { width:24px; height:24px; display:block; }
+  .idmp-copied { position:fixed; z-index:1900; background:#333; color:#fff; padding:3px 8px; border-radius:3px; font:12px system-ui; }
   /* AD tab-strip */
   /* iDempiere AD Window tab strip — classic folder/box tabs (the active tab connects to the content area). */
   #idmp-tabstrip {
@@ -581,6 +608,7 @@
     <button id="idmp-help-btn" type="button" title="Context Help" aria-label="Context Help">?</button>
     <div id="idmp-wintabs"></div>
     <div id="idmp-toolbar" style="display:none"></div>
+    <div id="idmp-breadcrumb" style="display:none"></div>
     <div id="idmp-tabstrip" style="display:none"></div>
     <div id="idmp-content">
       <div id="idmp-placeholder"><div class="big">&#128193;</div><span data-i18n="main.placeholder">Select a menu item to open a window.</span><br>Every window, tab and field is folded from <b>ad_seed.db</b> via SQLite WASM.</div>
@@ -616,15 +644,16 @@
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
 <script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="ad_message_overlay.js?v=4c9c8b35"></script>
+<script src="ad_message_overlay.js?v=379f37eb"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=eb3a3b29"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=2883cf46"></script>
 <script src="ad_toolbar.js?v=d05a638a"></script>
+<script src="ad_breadcrumb.js?v=c91dc428"></script>
 <script src="ad_data.js?v=3ad56184"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
@@ -1704,7 +1733,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     $('idmp-ctx').textContent = _session.client.name + ' · ' + _session.role.name + ' · ' + orgLabel;
     // a role change can revoke window access — close any open windows, reset to placeholder
     _openWins = {}; _activeWin = null; renderWinTabs();
-    $('idmp-toolbar').style.display = 'none'; $('idmp-tabstrip').style.display = 'none';
+    $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-tabstrip').style.display = 'none';
     $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '<br>Menu + data scoped to <b>' + _session.role.name + '</b>.</div>';
     buildMenu();   // role-scoped
     if (window.DesktopFrame) DesktopFrame.login();
@@ -1964,7 +1993,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var ids = Object.keys(_openWins);
     if (windowId === _activeWin) {
       if (ids.length) openWindow(Number(ids[ids.length - 1]));
-      else { _activeWin = null; renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-tabstrip').style.display = 'none';
+      else { _activeWin = null; renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-tabstrip').style.display = 'none';
         $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready'); _mobileSurfaceMenu(false); }
     } else renderWinTabs();
   }
@@ -2277,14 +2306,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     //   (iDempiere-faithful: the form/grid IS the editable surface, never a read→Edit→modal). Save/Ignore live in the
     //   inline verb bar (dirty-gated), New/Delete on the form pills. The Glass/Gravity ring stays Glass-only (the
     //   old ✎ re-point that W-RING-LEAK guarded is now removed entirely — there is no ring affordance on this surface).
-    btn('◀◀', _Ttl('tb.first', 'First record'), true, function () { _saveAndNavigate(function () { _recIdx = 0; refreshForm(); }); });
-    btn('◀', _Ttl('tb.prev', 'Previous record'), true, function () { _saveAndNavigate(function () { if (_recIdx > 0) _recIdx--; refreshForm(); }); });
-    var navSpan = el('span', 'nav'); navSpan.id = 'idmp-recnav'; ex.appendChild(navSpan);
-    // §ADMIN-2 — the iDempiere Record Info (WRecordInfo): who/when + the change log derived from the op-log.
-    btn('ⓘ', 'Record info — who created / last updated this record', true, function () { _showRecordInfo(); });
-    btn('▶', _Ttl('tb.next', 'Next record'), true, function () { _saveAndNavigate(function () { if (_recIdx < _records.length - 1) _recIdx++; refreshForm(); }); });
-    btn('▶▶', _Ttl('tb.last', 'Last record'), true, function () { _saveAndNavigate(function () { _recIdx = Math.max(0, _records.length - 1); refreshForm(); }); });
-    sep();
+    // the record buttons, the position and Record Info are the path row's (renderBreadcrumb; BreadCrumb.java :123-155), not the toolbar's
     nbtn('Toggle', true, function () {
       _viewMode = _viewMode === 'grid' ? 'form' : 'grid';   // legacy btnGridToggle keeps the one "Multi" image in both modes (ADWindowToolbar :261)
       renderBody(); renderToolbar(); refreshNavOnly();   // FS-19 (§FS2q): Save/Ignore enable from #idmp-inline-mount, which renderBody just (un)mounted; the redrawn toolbar's record counter is refilled
@@ -2294,6 +2316,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     tb.appendChild(ex);
     _renderLensBar(tb);
     _renderLensPanel();   // §19.21: the Help panel's lens buttons follow the same moments as the toolbar
+    renderBreadcrumb();
   }
 
   // §OPS-LENS (bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §15) - the opt-in operations lens. Drawn ONLY while a lens bundle is registered
@@ -2720,65 +2743,127 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return 'AD_User#' + id;
   }
 
-  // §ADMIN-2 — Record Info = WRecordInfo (org.adempiere.ui.zk/.../window/WRecordInfo.java; bim-compiler prompts/ERP_DEPTH_FILM.md §ADMIN-2,
-  //   Witness W-RECINFO-LIVE). Title "<title> - <tab>" (:413); info CreatedBy/UpdatedBy/UU (:298-345); the Change Log table only for a
-  //   PreferenceType 'C' role (:416-417): Name | New Value | Old Value | Updated By | Updated | Column, newest first (:423-460), values
-  //   through the tab's own formatter (:487-597). The rows are DERIVED from the signed op-log (crud_core.changeLog, legacy write rule);
-  //   no AD_ChangeLog is stored (user decision 2026-10-16). Permalink = this twin's zoom link; Copy Select = the record's SELECT.
+  // §LF-BREADCRUMB — the path row (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §LF-BREADCRUMB; Witness W-LF-WINDOW). The rules are ad_breadcrumb.js (BreadCrumb.java,
+  //   CompositeADTabbox.updateBreadCrumb, DataStatusEvent.getMessage); this is the host: it reads the open tab's state and draws. Nothing names a window, tab or table.
+  function _bcState() {
+    var n = _records.length, changed = !!_newMode; if (!changed) changed = _formNeedsSave();
+    // a new row stands after the current one (GridTable.dataNew) and counts as a row
+    return { inserting: !!_newMode, changed: changed, row: _newMode ? (n ? _recIdx + 1 : 0) : (n ? _recIdx : -1), total: n + (_newMode ? 1 : 0), queryActive: !!_findByTab[_findKey()] };
+  }
+  function _bcGo(name) {
+    _saveAndNavigate(function () { var n = _records.length; if (name === 'First') _recIdx = 0; else if (name === 'Previous') { if (_recIdx > 0) _recIdx--; } else if (name === 'Next') { if (_recIdx < n - 1) _recIdx++; } else _recIdx = Math.max(0, n - 1); refreshForm(); });
+  }
+  function renderBreadcrumb() {
+    var bc = $('idmp-breadcrumb'), B = window.AdBreadCrumb, w = _curWin(), tab = _curTab(); if (!bc) return;
+    if (!B || !w || !tab || $('idmp-toolbar').style.display === 'none') { bc.style.display = 'none'; return; }
+    var tabs = w.tabs || [], st = _bcState(), txt = B.text(st), en = B.nav(st), paths = B.paths(tabs, _activeTabIdx), links = B.links(tabs, _activeTabIdx);
+    bc.style.display = 'flex'; bc.innerHTML = '';
+    var pe = el('div', 'bc-paths adwindow-breadcrumb-paths');
+    paths.forEach(function (p, i) {
+      if (i) pe.appendChild(el('span', 'bc-sep', ' > '));
+      var e = el(p.link ? 'a' : 'span', p.link ? 'bc-link' : 'bc-cur', p.label); e.setAttribute('data-path', String(p.index));
+      if (p.link) e.addEventListener('click', function () { _gotoTab(p.index); });
+      else if (links.length) { e.classList.add('bc-menu'); e.addEventListener('click', function (ev) { ev.stopPropagation(); _bcLinks(e, links); }); }
+      pe.appendChild(e);
+    });
+    bc.appendChild(pe);
+    var tb = el('div', 'bc-toolbar adwindow-breadcrumb-toolbar');
+    var BCK = { First: 'tb.first', Previous: 'tb.prev', Next: 'tb.next', Last: 'tb.last' };   // the language packs' keys of these four tooltips
+    var nb = function (d) { var b = el('button', 'breadcrumb-toolbar-button'); b.type = 'button'; b.setAttribute('data-bc', d[0].toLowerCase()); b.title = (window.ErpI18n && ErpI18n.lang !== ErpI18n.BASE && ErpI18n.has(BCK[d[0]])) ? _Ttl(BCK[d[0]], d[1], '    ' + d[2]) : B.tooltip(d, _findMsg);
+      var im = el('img'); im.src = AdToolbar.IMAGE_DIR + d[0] + '24.png'; im.alt = ''; im.draggable = false; b.appendChild(im);
+      if (!en[d[0]]) b.disabled = true; else b.addEventListener('click', function () { _bcGo(d[0]); }); tb.appendChild(b); };
+    nb(B.BUTTONS[0]); nb(B.BUTTONS[1]);
+    var ri = el('button', 'breadcrumb-record-info link', txt); ri.type = 'button'; ri.id = 'idmp-recinfo-link'; ri.title = String(_sqlRows("SELECT msgtext AS m FROM ad_message WHERE value='Who'")[0] ? _sqlRows("SELECT msgtext AS m FROM ad_message WHERE value='Who'")[0].m : 'Record Info ').replace(/&/g, '');
+    ri.addEventListener('click', function () { _showRecordInfo(); }); tb.appendChild(ri);
+    nb(B.BUTTONS[2]); nb(B.BUTTONS[3]);
+    bc.appendChild(tb);
+    var sig = txt + '|' + paths.map(function (p) { return p.label; }).join('>') + '|' + [en.First, en.Next].join(',');
+    if (bc._sig !== sig) { bc._sig = sig; console.log('§BREADCRUMB window=' + _activeWin + ' tab=' + _activeTabIdx + ' path=' + JSON.stringify(paths.map(function (p) { return p.label; })) + ' text=' + JSON.stringify(txt) + ' first=' + en.First + ' next=' + en.Next + ' links=' + links.length); }
+  }
+  function _bcLinks(anchor, links) {   // BreadCrumb.showLinksMenu: the tabs beside the open one
+    var old = document.getElementById('idmp-bc-links'); if (old) { old.remove(); return; }
+    var pop = el('div'); pop.id = 'idmp-bc-links';
+    links.forEach(function (l) { var b = el('button', null, l.label); b.type = 'button'; b.addEventListener('click', function () { pop.remove(); _gotoTab(l.index); }); pop.appendChild(b); });
+    var r = anchor.getBoundingClientRect(); pop.style.left = r.left + 'px'; pop.style.top = r.bottom + 2 + 'px'; document.body.appendChild(pop);
+    setTimeout(function () { document.addEventListener('click', function f() { document.removeEventListener('click', f); var p = document.getElementById('idmp-bc-links'); if (p) p.remove(); }); }, 0);
+  }
+  // Record Info = WRecordInfo (org.adempiere.ui.zk/.../window/WRecordInfo.java; §LF-BREADCRUMB, earlier §ADMIN-2 of ERP_DEPTH_FILM.md; Witnesses W-LF-WINDOW R1-R4, W-RECINFO-LIVE).
+  //   Opened by the record link (BreadCrumb.onEvent :323-335: not without CreatedBy, not for a role of preference type None). Title, text and time-line cards come from
+  //   ad_breadcrumb.js. The change rows are DERIVED from the signed op-log (crud_core.changeLog, legacy's write rule); no AD_ChangeLog is stored (user decision 2026-10-16).
+  //   The tab chosen is kept on the preference row of the record's CREATOR, as legacy does (WRecordInfo :310-311, :599-605; UserPreference.java).
   function _showRecordInfo() {
-    var rec = _records[_recIdx], tab = _curTab();
-    if (!rec || !tab) { return; }
-    var tn = tab.tableName, kc = _keyCol(tab), pk = recVal(rec, kc), App = window.APP || {}, w = _curWin();
-    var fmtTs = (window.__crud && window.__crud.fmtTs) ? window.__crud.fmtTs : function (t) { return t; };
-    function who(a) { return a == null ? '' : (/^-?\d+$/.test(String(a)) ? _userName(Number(a)) : String(a)); }
+    var B = window.AdBreadCrumb, rec = _newMode ? null : _records[_recIdx], tab = _curTab(), App = window.APP || {}, w = _curWin();
     var role = _sqlRows('SELECT preferencetype AS p, ischangelog AS c FROM ad_role WHERE ad_role_id=' + Number(App.roleId))[0] || {};
-    var showLog = String(role.p || '').toUpperCase() === 'C';
-    var ins = _sysConfig('SYSTEM_INSERT_CHANGELOG', App.clientId);
+    var cBy = rec ? recVal(rec, 'CreatedBy') : null;
+    if (!B || !rec || !tab || !B.canOpen({ createdBy: cBy, preferenceType: role.p })) { console.log('§RECINFO-LIVE not opened record=' + !!rec + ' createdBy=' + cBy + ' preferenceType=' + (role.p || '?')); return; }
+    var tn = tab.tableName, kc = _keyCol(tab), pk = recVal(rec, kc), msg = function (v, en) { return String(_findMsg(v, en)).replace(/&/g, ''); };
+    var elem = function (c, en) { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE upper(columnname)=upper('" + c + "')")[0]; return String(r && r.n ? r.n : en).replace(/&/g, ''); };
+    var who = function (a) { return a == null ? '' : (/^-?\d+$/.test(String(a)) ? _userName(Number(a)) : String(a)); };
+    var showLog = B.showLog(role.p), ins = _sysConfig('SYSTEM_INSERT_CHANGELOG', App.clientId);
     var base = pk != null && _colExists(tn, kc) ? (_baseRows('SELECT * FROM ' + tn + ' WHERE ' + kc + '=' + _lit(pk))[0] || null) : null;
     var entries = showLog && window.__crud && typeof window.__crud.changeLog === 'function' ? (window.__crud.changeLog(tn, pk, { roleChangeLog: String(role.c || '').toUpperCase() === 'Y', insertLog: ins && ins.v, baseRow: base }) || []) : null;
-    var lines = [], cBy = recVal(rec, 'CreatedBy'), c = recVal(rec, 'Created'), uBy = recVal(rec, 'UpdatedBy'), u = recVal(rec, 'Updated'), uu = recVal(rec, tn + '_UU');
-    if (cBy != null) lines.push('CreatedBy: ' + who(cBy) + ' - ' + (c == null ? '' : fmtTs(c)));
-    if (cBy != null && (String(c) !== String(u) || String(cBy) !== String(uBy))) lines.push('UpdatedBy: ' + who(uBy) + ' - ' + (u == null ? '' : fmtTs(u)));
-    if (uu != null && uu !== '') lines.push(tn + '_UU=' + uu);
-    var title = 'Record Info - ' + (tab.name || tn);
-    console.log('§RECINFO-LIVE table=' + tn + ' record=' + pk + ' role=' + App.roleId + ' preferenceType=' + (role.p || '?') + ' changeLog=' + (entries == null ? 'hidden' : entries.length) + ' info=' + JSON.stringify(lines));
+    var trow = _sqlRows("SELECT t.tablename AS tn, t.name AS n, t.ad_table_id AS id FROM ad_table t WHERE upper(t.tablename)=upper('" + String(tn).replace(/'/g, "''") + "')")[0] || {};
+    var hasKey = (tab.fields || []).some(function (f) { return f.isKey; }) || _colExists(tn, kc);
+    var parents = hasKey ? [] : _sqlRows("SELECT c.columnname AS c FROM ad_column c WHERE c.ad_table_id=" + Number(trow.id || 0) + " AND c.isparent='Y' AND c.isactive='Y' ORDER BY c.columnname").map(function (r) { return [r.c, recVal(rec, r.c)]; });
+    var c = recVal(rec, 'Created'), uBy = recVal(rec, 'UpdatedBy'), u = recVal(rec, 'Updated'), uuCol = (trow.tn || tn) + '_UU';
+    var info = B.info({ createdBy: cBy, createdByName: who(cBy), created: B.dateTime(c), createdRaw: c, updatedBy: uBy, updatedByName: who(uBy), updated: B.dateTime(u), updatedRaw: u, tableName: trow.tn || tn,
+      keyColumn: hasKey ? kc : null, recordId: pk, parents: parents, uuColumn: uuCol, uu: recVal(rec, uuCol), labelCreatedBy: elem('CreatedBy', 'Created By'), labelUpdatedBy: elem('UpdatedBy', 'Updated By') });
+    var linkText = (document.getElementById('idmp-recinfo-link') || {}).textContent || B.text(_bcState());
+    var whoMsg = _sqlRows("SELECT msgtext AS m FROM ad_message WHERE value='Who'")[0], title = B.title(whoMsg && whoMsg.m != null ? String(whoMsg.m).replace(/&/g, '') : 'Record Info ', linkText, trow.n || tn);
+    var fieldOf = {}; (tab.fields || []).forEach(function (f) { fieldOf[String(f.columnName).toLowerCase()] = f; });
+    var refOf = {}, lv = { yes: msg('Y', 'Yes'), no: msg('N', 'No') };
+    var showAs = function (col, v, dateOnly) {   // WRecordInfo.addLine :487-597: by the COLUMN's reference; a lookup shows its name (the tab's own resolver)
+      var lc = String(col).toLowerCase(), f = fieldOf[lc]; if (v == null) return '';
+      if (!(lc in refOf)) { var cr = _sqlRows("SELECT c.ad_reference_id AS r, c.ad_reference_value_id AS rv FROM ad_column c WHERE c.ad_table_id=" + Number(trow.id || 0) + " AND upper(c.columnname)=upper('" + String(col).replace(/'/g, "''") + "')")[0]; refOf[lc] = cr || {}; }
+      return B.logValue(refOf[lc].r, v, { yes: lv.yes, no: lv.no, dateOnly: dateOnly, lookup: function (x) { try { return ADD.resolveFK(db, f ? f.columnName : col, x, { refId: refOf[lc].r, valId: refOf[lc].rv }); } catch (er) { return null; } } });
+    };
+    var show = function (col, v) { return showAs(col, v, false); };
+    var UP = window.DesktopFrame && DesktopFrame.userPref ? DesktopFrame : null, defTab = UP && cBy != null && Number(cBy) >= 0 ? UP.userPref('RecordInfoDefaultTab', Number(cBy)) : null;
+    console.log('§RECINFO-LIVE table=' + tn + ' record=' + pk + ' role=' + App.roleId + ' preferenceType=' + (role.p || '?') + ' changeLog=' + (entries == null ? 'hidden' : entries.length) + ' title=' + JSON.stringify(title) + ' info=' + JSON.stringify(info) + ' defaultTab=' + (defTab || 'C'));
     var old = document.getElementById('idmp-recinfo-ov'); if (old) old.remove();
     var ov = el('div', null); ov.id = 'idmp-recinfo-ov';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center';
-    var box = el('div', null);
-    box.style.cssText = 'background:var(--idmp-panel,#fff);color:var(--idmp-fg,#1c1c1c);border:1px solid var(--idmp-border,#c9c9c9);border-radius:8px;width:min(800px,94vw);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 28px rgba(0,0,0,.35);font:13px system-ui';
-    var hdr = el('div', null, title); hdr.style.cssText = 'font-weight:700;padding:10px 16px;border-bottom:1px solid var(--idmp-border,#e0e0e0)';
-    box.appendChild(hdr);
-    var body = el('div', null); body.style.cssText = 'padding:10px 16px;overflow:auto;flex:1';
-    var pre = el('pre', null, lines.join('\n')); pre.style.cssText = 'margin:0 0 10px;font:12px ui-monospace,monospace;white-space:pre-wrap'; body.appendChild(pre);
+    var box = el('div', 'popup-dialog record-info-dialog'); box.style.left = Math.max(0, Math.round((window.innerWidth - 800) / 2)) + 'px'; box.style.top = Math.max(0, Math.round((window.innerHeight - 600) / 2)) + 'px';
+    var close = function () { ov.remove(); };
+    var hdr = el('div', 'ri-header'), ht = el('span', 'ri-title', title), ic = el('span', 'ri-icons'), mx = el('button', 'ri-max-btn', '⤢'), cl = el('button', 'ri-close-btn', '✕');
+    mx.type = cl.type = 'button'; mx.title = 'Maximize'; cl.title = 'Close'; mx.addEventListener('click', function () { box.classList.toggle('ri-max'); }); cl.addEventListener('click', close);
+    ic.appendChild(mx); ic.appendChild(cl); hdr.appendChild(ht); hdr.appendChild(ic); box.appendChild(hdr);
+    var pre = el('pre', 'ri-info' + (entries ? '' : ' ri-fill'), info); box.appendChild(pre);
     if (entries) {
-      var cap = el('div', null, 'Change Log'); cap.style.cssText = 'font-weight:600;margin:4px 0'; body.appendChild(cap);
-      var fieldOf = {}; (tab.fields || []).forEach(function (f) { fieldOf[String(f.columnName).toLowerCase()] = f; });
-      var tbl = document.createElement('table'); tbl.id = 'idmp-recinfo-log'; tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px';
+      var tabsEl = el('div', 'ri-tabs'), pC = el('div', 'ri-panel'), pT = el('div', 'ri-panel'), tC = el('div', 'ri-tab', elem('AD_ChangeLog_ID', 'Change Log')), tT = el('div', 'ri-tab', msg('TimeLine', 'Time Line'));
+      tC.setAttribute('data-ri-tab', 'C'); tT.setAttribute('data-ri-tab', 'T');
+      var pick = function (id, store) { tC.classList.toggle('sel', id === 'C'); tT.classList.toggle('sel', id === 'T'); pC.style.display = id === 'C' ? '' : 'none'; pT.style.display = id === 'T' ? '' : 'none';
+        if (store && UP && Number(cBy) > 0) { UP.setUserPref('RecordInfoDefaultTab', id, null, Number(cBy)); console.log('§RECINFO-LIVE tab=' + id + ' kept for user=' + cBy); } };
+      tC.addEventListener('click', function () { pick('C', true); }); tT.addEventListener('click', function () { pick('T', true); });
+      tabsEl.appendChild(tC); tabsEl.appendChild(tT); box.appendChild(tabsEl);
+      var tbl = document.createElement('table'); tbl.id = 'idmp-recinfo-log'; tbl.className = 'record-info-changelog-table';
       var hr = tbl.createTHead().insertRow();
-      ['Name', 'New Value', 'Old Value', 'Updated By', 'Updated', 'Column'].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; th.style.cssText = 'text-align:left;padding:4px 6px;border-bottom:1px solid var(--idmp-border,#ccc)'; hr.appendChild(th); });
+      [elem('Name', 'Name'), elem('NewValue', 'New Value'), elem('OldValue', 'Old Value'), elem('UpdatedBy', 'Updated By'), elem('Updated', 'Updated'), elem('AD_Column_ID', 'Column')].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; hr.appendChild(th); });
+      var tb2 = tbl.createTBody();
       entries.slice().reverse().forEach(function (e) {   // ORDER BY Updated DESC
         var f = fieldOf[String(e.column).toLowerCase()];
         var el2 = f ? null : _sqlRows("SELECT e.name AS n FROM ad_column c JOIN ad_element e ON e.ad_element_id=c.ad_element_id JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE upper(t.tablename)=upper('" + String(tn).replace(/'/g, "''") + "') AND upper(c.columnname)=upper('" + String(e.column).replace(/'/g, "''") + "')")[0];
-        var show = function (v) { if (v == null) return ''; try { return f ? fmt(f, v) : String(v); } catch (er) { return String(v); } };
-        var tr = tbl.insertRow(); tr.setAttribute('data-col', e.column);
-        [f ? f.name : (el2 && el2.n) || e.column, show(e['new']), show(e.old), who(e.actor), fmtTs(e.ts), e.column].forEach(function (v) { var td = tr.insertCell(); td.textContent = String(v == null ? '' : v); td.style.cssText = 'padding:4px 6px;border-bottom:1px solid var(--idmp-border,#eee)'; });
+        var tr = tb2.insertRow(); tr.setAttribute('data-col', e.column);
+        [f ? f.name : (el2 && el2.n) || e.column, show(e.column, e['new']), show(e.column, e.old), who(e.actor), B.dateTime(e.ts), e.column].forEach(function (v) { var td = tr.insertCell(); td.textContent = String(v == null ? '' : v); });
       });
-      body.appendChild(tbl);
+      pC.appendChild(tbl);
+      var refName = function (ref, val) { var r = _sqlRows("SELECT name AS n FROM ad_ref_list WHERE ad_reference_id=" + ref + " AND value='" + String(val).replace(/'/g, "''") + "'")[0]; return r ? r.n : val; };
+      var cards = B.timeline(entries, { header: function (col) { var f = fieldOf[String(col).toLowerCase()]; return f && f.isDisplayed !== false ? String(f.name).replace(/&/g, '') : null; }, show: function (col, v) { return showAs(col, v, true); }, user: who, time: B.dateTime, msg: msg,
+        actionName: function (a) { return refName(135, a); }, reversedName: refName(131, 'RE'), windowName: w ? w.name : '', tabName: tab.name, tabLevel: tab.tabLevel || 0, createdBy: cBy, created: c });
+      var tl = el('div', 'ri-timeline'); cards.forEach(function (cd, i) { var d = el('div', 'activity-card' + (i ? ' activity-card-spacing' : '')); d.innerHTML = B.cardHtml(cd); tl.appendChild(d); });
+      pT.appendChild(tl); box.appendChild(pC); box.appendChild(pT); pick(defTab === 'T' ? 'T' : 'C', false);
+      console.log('§RECINFO-LIVE timeline cards=' + cards.length + ' first=' + JSON.stringify(cards[0] ? tl.firstChild.textContent : null));
     }
-    box.appendChild(body);
-    var foot = el('div', null); foot.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;padding:8px 16px;border-top:1px solid var(--idmp-border,#e0e0e0)';
-    var copy = function (txt, b) { try { navigator.clipboard.writeText(txt); b.textContent = 'Copied'; } catch (er) {} };
-    var perm = el('button', null, 'Permalink'); perm.title = 'Copy the link to this record';
+    var foot = el('div', 'dialog-footer');
+    var copy = function (txt, b) { try { navigator.clipboard.writeText(txt); } catch (er) {} var n = el('div', 'idmp-copied', msg('Copied', 'Copied')), r = b.getBoundingClientRect(); n.style.left = r.right + 4 + 'px'; n.style.top = r.top + 'px'; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 1000); };
+    var perm = el('button', 'ri-tbb', msg('Permalink', 'Permalink')); perm.type = 'button'; perm.title = msg('Permalink_tooltip', 'Click to copy a permanent link to this record'); perm.setAttribute('data-ri', 'permalink');
     perm.onclick = function () { copy(location.origin + location.pathname + '?window=' + _activeWin + '&record=' + encodeURIComponent(pk), perm); };
-    var sel = el('button', null, 'Copy Select'); sel.title = 'Copy the SQL that selects this record';
-    sel.onclick = function () { copy('SELECT * FROM ' + tn + ' WHERE ' + kc + '=' + _lit(pk), sel); };
-    var okb = el('button', null, 'OK'); okb.onclick = function () { ov.remove(); };
-    [perm, sel, okb].forEach(function (b) { b.style.cssText = 'padding:5px 12px;border:1px solid var(--idmp-border,#bbb);border-radius:5px;background:var(--idmp-panel,#fff);color:inherit;cursor:pointer;font:inherit'; foot.appendChild(b); });
-    box.appendChild(foot);
+    var sel = el('button', 'ri-tbb', msg('CopySelect', 'Copy SELECT')); sel.type = 'button'; sel.title = msg('CopySelect_tooltip', 'Click to copy a SELECT SQL query pointing to this record'); sel.setAttribute('data-ri', 'copyselect');
+    sel.onclick = function () { copy('SELECT * FROM ' + (trow.tn || tn) + ' WHERE ' + kc + '=' + _lit(pk), sel); };
+    var okb = el('button', 'img-btn btn-ok'); okb.type = 'button'; okb.title = msg('OK', 'OK'); var oki = el('img'); oki.src = AdToolbar.IMAGE_DIR + 'Ok24.png'; oki.alt = ''; okb.appendChild(oki); okb.onclick = close;
+    foot.appendChild(perm); foot.appendChild(sel); foot.appendChild(okb); box.appendChild(foot);
     ov.appendChild(box);
-    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
-    document.body.appendChild(ov);
+    ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.body.appendChild(ov); okb.focus();
   }
   // ── GRID_BATCH_FORM_PILL_SPEC item 5 — the form-view action toolbar relocated INTO the pill rail (red-pill
   //    "just the pill" hides #idmp-toolbar, so New/Save/Process must live on the pill). Each binds BY ID to a
@@ -2932,6 +3017,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     ov.appendChild(box); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
     document.body.appendChild(ov);
   }
+  function _gotoTab(i) { if (i === _activeTabIdx) return; _saveAndNavigate(function () { _activeTabIdx = i; _viewMode = _openModeFor(i); renderActiveTab(); renderTabStrip(); renderToolbar(); _histPush('tab'); }, 'tab'); }
   function renderTabStrip() {
     var w = _curWin(); var strip = $('idmp-tabstrip'); strip.style.display = 'flex'; strip.innerHTML = '';
     (w.tabs || []).forEach(function (tab, i) {
@@ -2939,7 +3025,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var t = el('div', 'idmp-adtab' + (i === _activeTabIdx ? ' active' : ''), tab.name);   // no tree glyph — iDempiere shows plain tab names
       if (lvl) t.style.paddingLeft = (16 + lvl * 10) + 'px';   // child tabs subtly indented (iDempiere parent→child)
       t.title = 'TabLevel ' + lvl + (tab.tableName ? ' · ' + tab.tableName : '');
-      t.addEventListener('click', function () { if (i === _activeTabIdx) return; _saveAndNavigate(function () { _activeTabIdx = i; _viewMode = _openModeFor(i); renderActiveTab(); renderTabStrip(); renderToolbar(); _histPush('tab'); }, 'tab'); });
+      t.addEventListener('click', function () { _gotoTab(i); });
       strip.appendChild(t);
     });
   }
@@ -4460,7 +4546,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   function _showProcPane(pane, isResult) {
     if (_procRecord) { _showProcDialog(pane, isResult); return; }
-    $('idmp-toolbar').style.display = 'none'; $('idmp-tabstrip').style.display = 'none';
+    $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-tabstrip').style.display = 'none';
     var c = $('idmp-content'); c.innerHTML = ''; c.appendChild(pane);
   }
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -5867,7 +5953,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _inlineOptsFor(tn, formEl) {
     return {
       layout: function () { return _formLayout(_curTab()); },   // §LF-SHELL item 3
-      onDirty: function (dirty) { formEl.classList.toggle('idmp-form-dirty', !!dirty); _refreshTitle(); },   // T3 — dirty blocks Process
+      onDirty: function (dirty) { formEl.classList.toggle('idmp-form-dirty', !!dirty); _refreshTitle(); renderBreadcrumb(); },   // T3 — dirty blocks Process
       refresh: function () { _newMode = null; renderActiveTab(); _viewMode = 'form'; refreshForm(); },
       onNew: function () { _startInlineNew(null); },
       onCopy: function () { _startInlineNew(_curRecPk()); },
@@ -6054,13 +6140,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     };
     form.classList.add('idmp-form-inline'); form.appendChild(AdFormLayout.build(lay, function (c) { return draw(c.field); }));
   }
-  function refreshNavOnly() {
-    var nav = $('idmp-recnav');
-    if (nav) nav.textContent = _records.length ? (_T('tb.record', 'Record') + ' ' + (_recIdx + 1) + ' ' + _T('tb.of', 'of') + ' ' + _records.length) : ('0 ' + _T('tb.records', 'records'));
-  }
+  function refreshNavOnly() { renderBreadcrumb(); }
   function refreshForm() {
-    var nav = $('idmp-recnav');
-    if (nav) nav.textContent = _records.length ? (_T('tb.record', 'Record') + ' ' + (_recIdx + 1) + ' ' + _T('tb.of', 'of') + ' ' + _records.length) : ('0 ' + _T('tb.records', 'records'));
+    renderBreadcrumb();
     if (_viewMode === 'form') { var tab = _curTab(); if (tab) { $('idmp-content').innerHTML = ''; $('idmp-content').appendChild(buildForm(tab)); } }
     var t = _curTab(); if (t) { _setSel(t); updateStatus(t); }
     _emitRecordSeam();

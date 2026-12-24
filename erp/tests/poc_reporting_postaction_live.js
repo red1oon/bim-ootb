@@ -117,7 +117,7 @@ const chk = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ 
   await pg.evaluate(() => { const o = document.querySelector('#posted-overlay'); if (o) o.remove(); });
   await hc('.idmp-wintab:has(.lbl:text-is("Sales Order"))'); await pg.waitForTimeout(900);
   if (/Grid/.test(await pg.$eval('#idmp-toolbar [data-tb="toggle"]', e => e.innerText).catch(() => ''))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(700); }
-  await hc('#idmp-toolbar button[title="Last record"]'); await pg.waitForTimeout(700);
+  await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Last record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(700);
   n0 = logs.length; await hc('#idmp-toolbar [data-tb="zoomacross"]'); await pg.waitForTimeout(1500);
   const z7 = logs.slice(n0).filter(l => /§ZOOM-ACROSS table=C_Order/.test(l)).pop() || '';
   ok('D7b', 'after Last record, Zoom Across zooms THAT record (' + ordId + '), not the first one', new RegExp('key=C_Order_ID=' + ordId + ' ').test(z7) && /destinations=2 /.test(z7), z7.slice(0, 200));

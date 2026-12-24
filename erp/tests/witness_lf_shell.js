@@ -103,8 +103,8 @@ const sig = lay => J([lay.cols, lay.rows.map(r => r.header ? ['G', r.header, r.t
     // the title, over records that exist: every purchase order of the client (this device has no open one, so the window first stands on New)
     await pg.evaluate(() => { const x = document.querySelector('.ic-vb[data-v="ignore"]'); if (x) x.click(); }); await wait(900); await pg.evaluate(() => window.IdmpHost.zoom(181, 'ad_client_id', 11)); await wait(2500); const po2 = await sql("SELECT count(*) AS n FROM c_order WHERE issotrx='N' AND ad_client_id=11");
     const T = {}; 
-    T.open = await title(); const nav = async k => { await pg.evaluate(k => { const x = document.querySelector('#idmp-toolbar [data-tb="' + k + '"]') || Array.from(document.querySelectorAll('#idmp-toolbar button')).filter(b => new RegExp(k, 'i').test(b.title))[0]; if (x) x.click(); }, k); await wait(1800); };
-    const count = await pg.evaluate(() => (document.getElementById('idmp-recnav') || {}).textContent);
+    T.open = await title(); const nav = async k => { await pg.evaluate(k => { const x = document.querySelector('#idmp-toolbar [data-tb="' + k + '"]') || Array.from(document.querySelectorAll('#idmp-toolbar button, #idmp-breadcrumb button')).filter(b => new RegExp(k, 'i').test(b.title))[0]; if (x) x.click(); }, k); await wait(1800); };
+    const count = await pg.evaluate(() => (document.getElementById('idmp-recinfo-link') || {}).textContent);
     await pg.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); await pg.keyboard.press('ArrowRight'); await wait(1200); T.next = await title();
     await nav('new'); T.new = await title(); const dn = await pg.evaluate(() => { const i = document.querySelector('#idmp-inline-mount [data-col="documentno"]'); return i ? i.value : null; }); if (BK('T1')) T.new = { tip: 'Purchase Order' };
     await pg.evaluate(() => { const x = document.querySelector('.ic-vb[data-v="ignore"]'); if (x) x.click(); }); await wait(1500); T.ignored = await title();

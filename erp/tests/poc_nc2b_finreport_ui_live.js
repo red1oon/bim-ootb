@@ -67,7 +67,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   if (bsIdx < 0) { console.log('§NC2B-UI VERDICT INCONCLUSIVE no Balance Sheet record'); process.exit(2); }
   await pg.locator('.idmp-grid tbody tr').nth(bsIdx).dblclick(); await pg.waitForTimeout(900);
   if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }
-  for (let k = 0; k < 4 && !/Balance Sheet/.test(await pg.inputValue(F('name')).catch(() => '')); k++) { await hc('#idmp-toolbar [title^="Next record"]'); await pg.waitForTimeout(700); }
+  for (let k = 0; k < 4 && !/Balance Sheet/.test(await pg.inputValue(F('name')).catch(() => '')); k++) { await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(700); }
   const curName = await pg.inputValue(F('name')).catch(() => '?'); console.log('§NC2B-UI current record name=' + curName);
   const btns = await pg.$$eval('[data-proc-btn]', e => e.map(x => x.textContent.trim()));
   console.log('§NC2B-UI buttons=' + JSON.stringify(btns));

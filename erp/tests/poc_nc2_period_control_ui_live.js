@@ -92,7 +92,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   const got176 = (optsSeen || []).filter(x => x.v).map(x => x.v + '=' + x.t).sort();
   ok('NC2.5', 'PeriodAction control is a List offering legacy reference 176 (' + want176.length + ' entries, labels equal)', r.tag === 'SELECT' && JSON.stringify(got176) === JSON.stringify(want176), JSON.stringify({ tag: r.tag, got: got176, want: want176 }));
   // NC2.4: second period, Period Control tab, row SOO: set PeriodAction=O, Save, click Open/Close (168)
-  await hc('#idmp-toolbar [title^="Next record"]'); await pg.waitForTimeout(900);
+  await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(900);
   await hc(TAB('Period Control')); await pg.waitForTimeout(1400);
   const row = (await tip("SELECT c_periodcontrol_id AS id FROM c_periodcontrol WHERE c_period_id=" + P[1] + " AND docbasetype='SOO'"))[0];
   if (await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form'))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }   // §OPEN-MODE: a single-row child tab opens as a form

@@ -159,7 +159,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     // ═══ S3 live: the Form record, Classname = the Java class in legacy ═══
     await uncard(); await pace(2200);
     await findByName('Order Receipt');
-    fact('form.record', JSON.stringify({ name: await fieldVal('Name'), classname: await fieldVal('Classname'), id: await page.evaluate(() => { const t = document.querySelector('#idmp-recnav'); return t ? t.textContent : ''; }) }));
+    fact('form.record', JSON.stringify({ name: await fieldVal('Name'), classname: await fieldVal('Classname'), id: await page.evaluate(() => { const t = document.querySelector('#idmp-recinfo-link'); return t ? t.textContent : ''; }) }));
     await glide('#idmp-inline-mount [data-col="classname"], #idmp-inline-mount [data-col="Classname"]').catch(() => {}); await pace(3500);
     await holdFor(); prevB = null;
     await card('The Process', 'Report & Process window: a process that opens a form.'); await beat('s4', 'Report & Process: the process with a Form');
