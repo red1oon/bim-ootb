@@ -18,7 +18,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   function css() {
     if (document.getElementById('idmp-ovl-css')) return;
     var s = document.createElement('style'); s.id = 'idmp-ovl-css';
-    s.textContent = '#idmp-home{display:flex;gap:12px;padding:12px;align-items:flex-start;flex-wrap:wrap}#idmp-home .idmp-hcol{flex:1 1 260px;min-width:240px;display:flex;flex-direction:column;gap:12px}' +
+    s.textContent = '#idmp-home{display:flex;gap:12px;padding:12px;align-items:flex-start;flex-wrap:wrap}#idmp-home.rows{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0;padding:0}#idmp-home .idmp-hrow{display:flex;align-items:flex-start}#idmp-home .idmp-hrow>.idmp-gadget{flex:1 1 0;min-width:0;margin:4px}@media (max-width:760px){#idmp-home .idmp-hrow{flex-wrap:wrap}#idmp-home .idmp-hrow>.idmp-gadget{flex-basis:90%}}#idmp-home .idmp-hcol{flex:1 1 260px;min-width:240px;display:flex;flex-direction:column;gap:12px}' +
       '#idmp-home .idmp-gadget{border:1px solid var(--idmp-border,#d0d7de);border-radius:6px;background:var(--idmp-bg2,#fff)}#idmp-home .idmp-gadget>.gh{padding:6px 10px;font-weight:600;font-size:13px;border-bottom:1px solid var(--idmp-border,#d0d7de)}' +
       '#idmp-home .idmp-gadget>.gb{padding:10px;font-size:12px;color:var(--idmp-muted)}#idmp-home .pi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#idmp-home .pi{text-align:center;color:var(--idmp-fg,inherit)}' +
       '#idmp-home .pi svg{width:100%;max-width:130px}#idmp-home .pi .pt{font-size:11px}#idmp-home .ds-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}' +
@@ -118,6 +118,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     try { return window.__crud && window.__crud.withTipQuery ? window.__crud.withTipQuery(ds) : ds(q); } catch (e) { console.log('§DASH-ERR docstatus: ' + (e && e.message)); return []; }
   }
   function dsGrid(inds) {
+    if (window.IdmpHost && window.IdmpHost.homeCount) window.IdmpHost.homeCount(inds.reduce(function (n, i) { return n + (Number(i.client) === 0 && i.count != null ? Number(i.count) : 0); }, 0));   // WDocumentStatusPanel.refresh :118-125 -> DefaultDesktop.updateUI: System's indicators make the Home tab's number
     var dg = el('div', 'ds-grid');
     inds.forEach(function (i) {
       var t = el('div', 'ds'); t.setAttribute('data-ds-id', i.id); t.setAttribute('data-ds-count', i.count == null ? '' : i.count); t.title = i.error ? i.error : i.name;
@@ -144,7 +145,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       //   sidecar reports ready, draw the Home again over base + tip (a profile with no saved edit draws the same twice; one with edits shows them, as legacy's DB would).
       if (window.__crud && window.__crud.withSidecar && !sideAsked) { sideAsked = true; window.__crud.withSidecar(function (sdb) { console.log('§DASH-HOME sidecar ready=' + !!sdb + ' (Performance + docstatus redrawn over base + tip when the tip holds edits)'); if (!sdb) return; var nOps = 0; try { var r = sdb.exec("SELECT COUNT(*) FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0"); nOps = r.length ? Number(r[0].values[0][0]) : 0; } catch (e) {} if (!nOps) return;   // no saved edit: base == committed, nothing to redraw
         setTimeout(function () { perfRedraw(); dsRedraw(); }, 0); }); }
-      var sel = window.DashboardHome.select(q, { client: S.client, role: S.role, user: S.user }, window.DesktopFrame ? window.DesktopFrame.prefs() : []);
+      var sel = window.DashboardHome.select(q, { client: S.client, role: S.role, user: S.user, orientation: window.DesktopFrame ? window.DesktopFrame.host().config('DASHBOARD_LAYOUT_ORIENTATION') : null }, window.DesktopFrame ? window.DesktopFrame.prefs() : []);
       if (!sel.ok) { console.log('§DASH-HOME INCONCLUSIVE ' + sel.reason); return; }
       css();
       window.GoalEngine.install(window.__idmpDb);
@@ -167,11 +168,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
           if (!plainComponents(g, S, body)) { console.log('§DASH-EMPTY id=' + g.id + ' name="' + g.name + '" kind=' + g.kind + ' components=0 (legacy detaches the gadget: DashboardController.java:483-492)'); return; }
           rendered++; console.log('§DASH-GADGET ' + g.kind + ' id=' + g.id + ' name="' + g.name + '" links=' + body.querySelectorAll('a[href]').length + ' buttons=' + body.querySelectorAll('button[data-menu-id]').length);
         } else { body.textContent = 'Not ported yet (' + g.kind + ').'; unported++; console.log('§DASH-UNPORTED id=' + g.id + ' name="' + g.name + '" kind=' + g.kind + ' placement=main'); }
-        var col = cols[g.effColumn]; if (!col) { col = cols[g.effColumn] = el('div', 'idmp-hcol'); home.appendChild(col); }
+        var at = sel.rows ? 'l' + g.line : g.effColumn, col = cols[at]; if (!col) { col = cols[at] = el('div', sel.rows ? 'idmp-hrow' : 'idmp-hcol'); home.appendChild(col); } if (sel.rows) box.style.flexGrow = g.grow || 1;
         col.appendChild(box);
       });
       home.addEventListener('click', linkClick);
-      ph.style.display = 'none'; host.appendChild(home);
+      home.classList.toggle('rows', !!sel.rows); ph.style.display = 'none'; host.appendChild(home);
       if (window.ModelPA && sel.main.some(function (g) { return g.kind === 'performance'; })) window.ModelPA.storeDue();   // MGoal.getUserGoals stores what is due at render (§5.32 CAPEX_DASHBOARD.md)
       console.log('§DASH-HOME client=' + S.client + ' role=' + S.role + ' user=' + S.user + ' main=' + sel.main.length + ' side=' + sel.side.length + ' (drawn in the left panel by desktop_frame.js)' + ' cols=' + sel.cols + ' rendered=' + rendered + ' unported=' + unported + ' ids=[' + sel.main.map(function (g) { return g.id; }) + ']');
     } catch (e) { console.log('§OVERLAY home failed (core unaffected): ' + String(e && e.message).slice(0, 160)); }

@@ -47,9 +47,25 @@
   function panels() { desk(); show(pref('MenuCollapsed') !== 'Y', pref('HelpCollapsed') !== 'Y'); log('panels menu=' + menuOpen() + ' help=' + helpOpen()); }
   function clickMenu(e) {   // the splitter folds; on the folded strip the arrow opens for good, the strip itself only floats the panel over the window until the next click elsewhere (ZK LayoutRegion slide)
     if (!menuOpen() && !(e && e.target.closest('.arrow')) && e && e.detail) { D.body.classList.toggle('idmp-menu-peek'); return; }
+    if (menuOpen() && e && e.detail && !e.target.closest('.arrow')) return;   // the open panel's edge is for dragging; its button folds it
     moved = true; var open = !menuOpen(); show(open, helpOpen()); setPref('MenuCollapsed', open ? 'N' : 'Y'); log('click menu open=' + open);
   }
   function clickHelp() { moved = true; var open = !helpOpen(); show(menuOpen(), open); setPref('HelpCollapsed', open ? 'N' : 'Y'); log('click help open=' + open); }
+
+  // the edges (DefaultDesktop.java:250-262, 304-316): dragged by the splitter beside its button; the end of the drag keeps the width for the user in the session's tenant (updateSideControllerWidthPreference :495-566)
+  var EDGE = { 'idmp-tab-left': ['idmp-menu', 'SideController.Width', 1], 'idmp-tab-right': ['idmp-help', 'HelpController.Width', -1] };
+  function edges() { Object.keys(EDGE).forEach(function (id) { var bar = $(id), panel = $(EDGE[id][0]), dir = EDGE[id][2];
+    bar.addEventListener('pointerdown', function (e) {
+      if (e.button || e.target.closest('.arrow') || (dir > 0 && !menuOpen())) return; e.preventDefault(); bar.setPointerCapture(e.pointerId); var x0 = e.clientX, w0 = panel.getBoundingClientRect().width, w = w0, other = $(EDGE[dir > 0 ? 'idmp-tab-right' : 'idmp-tab-left'][0]).getBoundingClientRect().width, sign = D.documentElement.dir === 'rtl' ? -dir : dir;
+      var mv = function (ev) { w = Math.round(Math.max(EDGE_MIN, Math.min(global.innerWidth - other - EDGE_REST, w0 + sign * (ev.clientX - x0)))); panel.style.flexBasis = w + 'px'; }, up = function () { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); if (w !== w0) { setWidth(EDGE[id][1], w + 'px'); log('edge ' + EDGE[id][1] + '=' + w); } };
+      bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); }); }); }
+  var EDGE_MIN = 0, EDGE_REST = 32;
+  function widthRow(attr) { return on() ? q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_process_id IS NULL AND ad_client_id=" + Number(app().clientId) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr))[0] || null : null; }
+  function setWidth(attr, v) { var r = widthRow(attr); H.write([r ? H.op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: v } } }) : H.op('create', 'ad_preference', { fields: { ad_user_id: Number(app().actor), attribute: attr, value: v, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + v + ' saved=' + ok); }); }
+  function widths() {   // :318-340: a width wider than the page is not used, two that do not fit together neither
+    var px = ['SideController.Width', 'HelpController.Width'].map(function (a) { var r = widthRow(a), n = r && /^\d+(px)?$/.test(r.v) ? parseInt(r.v, 10) : null; return n != null && n <= global.innerWidth ? n : null; }); if (px[0] != null && px[1] != null && px[0] + px[1] > global.innerWidth) px = [null, null];
+    $('idmp-menu').style.flexBasis = px[0] != null ? px[0] + 'px' : ''; $('idmp-help').style.flexBasis = px[1] != null ? px[1] + 'px' : '';
+  }
 
   // ---- the menu's leaves ----
   function leaves() { var out = []; (function walk(ns) { (ns || []).forEach(function (n) { if (n.isSummary || (n.children && n.children.length)) walk(n.children); else out.push(n); }); })((H.menu() || {}).tree); return out; }
@@ -92,22 +108,31 @@
         .concat(r.folder ? [[r.shut === 'Y' ? H.msg('DefaultExpanded', 'Default Expanded') : H.msg('DefaultCollapsed', 'Default Collapsed'), function () { favUpdate(r.id, { iscollapsible: { old: r.shut, new: r.shut === 'Y' ? 'N' : 'Y' } }); }]] : [])); });
       row.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', 'fav:' + r.id); });
       row.addEventListener('dragover', function (e) { e.preventDefault(); });
-      row.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); favDrop(e.dataTransfer.getData('text/plain'), r.folder ? r.id : r.parent, rs); });
+      row.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); favDrop(e.dataTransfer.getData('text/plain'), r, rs, e); });
       host.appendChild(row); if (kids) { host.appendChild(kids); level(r.id, kids); }
     }); };
     level(0, body);
-    body.addEventListener('dragover', function (e) { e.preventDefault(); }); body.addEventListener('drop', function (e) { e.preventDefault(); favDrop(e.dataTransfer.getData('text/plain'), 0, rs); });
+    body.addEventListener('dragover', function (e) { e.preventDefault(); }); body.addEventListener('drop', function (e) { e.preventDefault(); favDrop(e.dataTransfer.getData('text/plain'), null, rs, e); });
     bar.appendChild(btn('gb-expand', '\u2922', H.msg('Tooltip_ExpandCollapseTree', 'Expand/Collapse Tree'), function () { all = !all; body.querySelectorAll('.fav-kids').forEach(function (k) { k.hidden = !all; }); }));
     bar.appendChild(btn('gb-add', '\ud83d\udcc1\uff0b', H.msg('AddFolder', 'Add Folder'), function () { folderDialog(null, rs); }));
     bar.edit = btn('gb-edit', '\u270e', H.msg('EditFolder', 'Edit Folder'), function () { folderDialog(rs.filter(function (r) { return r.id === favSel; })[0], rs); }); bar.edit.disabled = favSel == null; bar.appendChild(bar.edit);
     bar.appendChild(btn('gb-launch', '\u21c5', H.msg('AutoLaunch', 'Automatic Launch'), launchDialog));
     return rs.length;
   }
-  function favDrop(data, parent, rs) {
-    var m = /^(menu|fav):(-?\d+)$/.exec(data || ''); if (!m) return; var id = Number(m[2]), src = m[1] === 'fav' ? rs.filter(function (r) { return r.id === id; })[0] : null, menu = src ? src.menu : id;
-    if (src && (src.parent === parent || src.id === parent)) return;
-    if (menu != null && rs.some(function (r) { return r.parent === parent && Number(r.menu) === Number(menu); })) { global.alert(H.msg('AlreadyExists', 'A record already exists')); return; }   // isMenuExists
-    if (src) favUpdate(id, { parent_id: { old: src.parent || null, new: parent || null } }); else favCreate({ menu: id, parent: parent });
+  // ADTreeFavoriteOnDropListener.onEvent :80-185: an entry of the menu tree is added to the folder, or beside the entry, it lands on; a favourite lands after an entry, and on a folder the user says which
+  function favDrop(data, on, rs, e) {
+    var m = /^(menu|fav):(-?\d+)$/.exec(data || ''); if (!m) return; var id = Number(m[2]), src = m[1] === 'fav' ? rs.filter(function (r) { return r.id === id; })[0] : null, into = !on ? 0 : on.folder ? on.id : on.parent;
+    var there = function (menu) { if (!rs.some(function (r) { return r.parent === into && Number(r.menu) === Number(menu); })) return false; H.tell(H.msg('AlreadyExists', 'A record already exists')); return true; };   // isMenuExists
+    if (!src) { if (m[1] === 'menu' && !there(id)) favCreate({ menu: id, parent: into }); return; }
+    if (!on || on.id === src.id) return; for (var p = on; p; p = rs.filter(function (r) { return r.id === p.parent; })[0]) if (p.id === src.id) return;   // a folder does not go into itself
+    if (!src.folder && (on.folder || on.parent !== src.parent) && there(src.menu)) return;
+    if (!on.folder) return favMove(src, on, false, rs);
+    popMenu(e, [[H.msg('InsertAfter', 'Insert after'), function () { favMove(src, on, false, rs); }], [H.msg('MoveInto', 'Move into'), function () { favMove(src, on, true, rs); }]]);
+  }
+  function favMove(src, on, into, rs) {   // moveNode :330-440: out of the old list, into the new one, then parent and SeqNo 0, 1, 2 ... of both lists where they differ
+    var to = into ? on.id : on.parent, list = function (p) { return rs.filter(function (r) { return r.parent === p && r !== src; }); }, neu = list(to), ops = []; neu.splice(into ? 0 : neu.indexOf(on) + 1, 0, src);
+    var write = function (p, ls) { ls.forEach(function (r, i) { var ch = {}; if (r.parent !== p) ch.parent_id = { old: r.parent || null, new: p || 0 }; if (Number(r.seq) !== i) ch.seqno = { old: r.seq, new: i }; if (Object.keys(ch).length) ops.push(H.op('update', 'ad_tree_favorite_node', { id: r.id, changes: ch })); }); };
+    if (src.parent !== to) write(src.parent, list(src.parent)); write(to, neu); if (ops.length) H.write(ops, function (ok) { log('favourite move id=' + src.id + ' to=' + to + ' ops=' + ops.length + ' saved=' + ok); drawWest(); });
   }
   function folderDialog(edit, rs) {   // FavouriteFolderDialog
     var d = dialog(edit ? H.msg('EditFolder', 'Edit Folder') : H.msg('AddFolder', 'Add Folder')), sel = rs.filter(function (r) { return r.id === favSel; })[0], box = function (t, v) { var l = el('label', 'df-chk'), i = el('input'); i.type = 'checkbox'; i.checked = v; l.appendChild(i); l.appendChild(D.createTextNode(' ' + t)); d.body.appendChild(l); return i; };
@@ -132,7 +157,7 @@
   var KIND = { favourites: favGadget, recentitems: recentGadget };
 
   // ---- gadgets: which, where (DashboardHome.select over the user's PA_DashboardPreference rows) ----
-  function prefs() { return on() ? q("SELECT pa_dashboardpreference_id AS id, pa_dashboardcontent_id AS content, isactive, isshowindashboard, columnno, line, iscollapsedbydefault FROM pa_dashboardpreference WHERE ad_org_id=0 AND ad_client_id=" + Number(app().clientId) + ' AND ad_role_id=' + Number(app().roleId) + ' AND ad_user_id=' + Number(app().actor)) : []; }
+  function prefs() { return on() ? q("SELECT pa_dashboardpreference_id AS id, pa_dashboardcontent_id AS content, isactive, isshowindashboard, columnno, line, iscollapsedbydefault, flexgrow FROM pa_dashboardpreference WHERE ad_org_id=0 AND ad_client_id=" + Number(app().clientId) + ' AND ad_role_id=' + Number(app().roleId) + ' AND ad_user_id=' + Number(app().actor)) : []; }
   function gadgets() { return global.DashboardHome ? global.DashboardHome.select(function (sql, p) { var i = 0; return q(sql.replace(/\?/g, function () { return lit(p[i++]); })); }, { client: app().clientId, role: app().roleId, user: app().actor }, prefs()) : null; }
   function gadgetRow(x, active) { return { ad_org_id: 0, ad_role_id: Number(app().roleId), ad_user_id: Number(app().actor), columnno: x.row.columnno, line: x.row.line, iscollapsedbydefault: x.row.iscollapsedbydefault, isshowindashboard: x.row.isshowindashboard, pa_dashboardcontent_id: x.id, isactive: active, flexgrow: x.row.flexgrow == null ? 1 : x.row.flexgrow }; }   // createDashboardPreference :1302-1320
   function drawWest() {
@@ -185,8 +210,19 @@
   var KINDS = [['R', 'Report', 'Report'], ['PT', 'Process', 'Process'], ['F', 'WorkflowPanel', 'Workflow'], ['W', 'Window', 'Window'], ['X', 'AD_Form_ID', 'Special Form'], ['I', 'AD_InfoWindow_ID', 'Info Window']], off = {};
   function filterTree(e) {
     var p = el('div', 'df-pop'); p.id = 'idmp-treefilter'; var r = e.currentTarget.getBoundingClientRect(); p.style.left = r.left + 'px'; p.style.bottom = (global.innerHeight - r.top) + 'px';
-    KINDS.forEach(function (k) { var l = el('label', 'df-chk'), c = el('input'); c.type = 'checkbox'; c.checked = !off[k[0]]; c.addEventListener('change', function () { off[k[0]] = !c.checked; showKinds(); }); l.appendChild(c); l.appendChild(D.createTextNode(' ' + H.msg(k[1], k[2]))); p.appendChild(l); });
+    KINDS.forEach(function (k) { var l = el('label', 'df-chk'), c = el('input'); c.type = 'checkbox'; c.checked = !off[k[0]]; c.addEventListener('change', function () { off[k[0]] = !c.checked; showKinds(); }); l.appendChild(c); l.appendChild(D.createTextNode(' ' + (/_ID$/.test(k[1]) ? H.element(k[1]) : H.msg(k[1], k[2])))); p.appendChild(l); });
+    var fl = el('label', 'df-chk'), fc = el('input'); fc.type = 'checkbox'; fc.checked = flat; fc.addEventListener('change', function () { flatView(fc.checked); }); fl.appendChild(fc); fl.appendChild(D.createTextNode(' ' + H.msg('FlatView', 'Flat View'))); p.appendChild(fl);
     $('idmp-menupop').appendChild(p); setTimeout(function () { D.addEventListener('mousedown', function f(ev) { if (p.contains(ev.target)) return; p.remove(); D.removeEventListener('mousedown', f); }); }, 0);
+  }
+  // MenuTreeFilterPanel.toggleFlatView :177-330: the folders below the top are gone, every entry stands under its top folder, by kind (their names' order) and label; off = the tree as it was
+  var flat = false, was = null, ORDER = { X: 0, I: 1, P: 2, T: 2, R: 3, W: 4, F: 5 };
+  function flatView(on) {
+    if (on === flat) return; flat = on; var tree = $('idmp-tree');
+    if (!on) { was.forEach(function (w) { w[1].forEach(function (n) { w[0].appendChild(n); }); }); was = null; }
+    else { was = Array.prototype.map.call(tree.querySelectorAll('.idmp-children'), function (k) { return [k, Array.prototype.slice.call(k.childNodes)]; });
+      Array.prototype.forEach.call(tree.children, function (top) { var kids = top.querySelector('.idmp-children'); if (!kids) return; var row = function (n) { return n.querySelector('.idmp-row'); }, ls = Array.prototype.filter.call(kids.querySelectorAll('.idmp-node'), function (n) { return row(n).classList.contains('leaf'); });
+        ls.sort(function (a, b) { return ORDER[row(a).dataset.action] - ORDER[row(b).dataset.action] || cmp(row(a).querySelector('.nm').textContent, row(b).querySelector('.nm').textContent); }).forEach(function (n) { kids.appendChild(n); }); }); }
+    tree.classList.toggle('flat', on); log('flat view=' + on);
   }
   function showKinds() { var hide = Object.keys(off).filter(function (k) { return off[k]; }).join(''); D.querySelectorAll('#idmp-tree .idmp-row.leaf').forEach(function (r) { r.style.display = hide.indexOf(r.dataset.action) >= 0 ? 'none' : ''; }); }
 
@@ -284,13 +320,13 @@
     $('idmp-tree-filter').addEventListener('click', filterTree);
     D.addEventListener('mousedown', function (e) { if (!e.target.closest('#idmp-gsearch, #idmp-menupop, #idmp-menubtn, #idmp-pref, #idmp-pref-btn, #idmp-menu, #idmp-tab-left, #idmp-burger')) closeAll(); });
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); else if (e.altKey && on() && !signin()) { if (e.code === 'KeyG') { e.preventDefault(); s.focus(); } else if (e.code === 'KeyM') { e.preventDefault(); openTree(); } } });
-    $('idmp-tab-left').addEventListener('click', clickMenu); $('idmp-tab-right').addEventListener('click', clickHelp); $('idmp-help-btn').addEventListener('click', clickHelp);
+    edges(); $('idmp-tab-left').addEventListener('click', clickMenu); $('idmp-tab-right').addEventListener('click', function (e) { if (!e.detail || e.target.closest('.arrow')) clickHelp(); }); $('idmp-help-btn').addEventListener('click', clickHelp);
     new MutationObserver(desk).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); desk();   // the sign-in page stands before the desktop: no panel on it, as legacy
   }
   function login(choice) {   // choice = what was picked on the role page (the user's rows are written from it) · a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
-    moved = false; favSel = null; app().sessionIni = {}; var w = pref('SideController.Width'), hw = pref('HelpController.Width'); $('idmp-menu').style.flexBasis = /^\d+px$/.test(w || '') ? w : ''; $('idmp-help').style.flexBasis = /^\d+px$/.test(hw || '') ? hw : ''; search().value = '';
+    moved = false; favSel = null; app().sessionIni = {}; widths(); search().value = '';
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
-    H.ready(function () { drawWest(); if (!moved) panels(); (function rows(k) { if (global.DashboardHome || k > 100) { if (choice && global.DesktopUser) global.DesktopUser.signinRows(choice); } else setTimeout(function () { rows(k + 1); }, 100); })(0); }); panels(); if (global.DesktopUser) global.DesktopUser.draw();
+    H.ready(function () { drawWest(); widths(); if (!moved) panels(); (function rows(k) { if (global.DashboardHome || k > 100) { if (choice && global.DesktopUser) global.DesktopUser.signinRows(choice); } else setTimeout(function () { rows(k + 1); }, 100); })(0); }); panels(); if (global.DesktopUser) global.DesktopUser.draw();
   }
   global.DesktopFrame = { host: function () { return H; }, dialog: dialog, gadgets: gadgets, gadgetRow: gadgetRow, userPref: pref, setUserPref: setPref, init: init, login: login, clickHelp: clickHelp, helpOpen: helpOpen, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
 })(typeof window !== 'undefined' ? window : globalThis);

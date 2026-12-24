@@ -195,7 +195,9 @@
     flex:0 0 auto; display:flex; align-items:flex-end; gap:2px; padding:6px 8px 0; background:var(--idmp-bg);
     border-bottom:1px solid var(--idmp-border); overflow-x:auto; min-height:34px;
   }
-  .idmp-wintab {
+  .idmp-tabtools { position:sticky; right:0; margin-left:auto; display:flex; gap:2px; align-self:center; } .idmp-tabtools button { border:none; background:var(--idmp-bg); color:var(--idmp-text); cursor:pointer; height:24px; padding:0 6px; font-size:12px; white-space:nowrap; } body.idmp-help-off .idmp-tabtools { margin-right:28px; } #idmp-tablist .sel { font-weight:600; }
+  .idmp-hometab.active { background:var(--idmp-panel); color:var(--idmp-text); font-weight:600; } #idmp-tree.flat .idmp-children .idmp-node:has(> .idmp-children) { display:none; } .idmp-split { touch-action:none; cursor:col-resize; } .idmp-split .arrow { cursor:pointer; }
+  .idmp-wintab, .idmp-hometab { white-space:nowrap;
     display:flex; align-items:center; gap:6px; padding:6px 12px; background:#dde4ec; cursor:pointer;
     border:1px solid var(--idmp-border); border-bottom:none; border-radius:6px 6px 0 0; font-size:13px; color:var(--idmp-muted);
   }
@@ -655,14 +657,14 @@
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
 <script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="ad_message_overlay.js?v=dca80cb7"></script>
+<script src="ad_message_overlay.js?v=ad7c90bd"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=1ba4f747"></script><script src="desktop_user.js?v=3acf4297"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=d54bfb58"></script><script src="desktop_user.js?v=3acf4297"></script>
 <script src="ad_toolbar.js?v=6a0f8469"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
@@ -944,9 +946,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=9b2a92ef"></script>
+<script src="crud_core.js?v=d2dffba0"></script>
 <script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=c661cc83"></script>
+<script src="crud_overlay.js?v=3dadc013"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1970,6 +1972,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var win = ADP.getWindow(db, windowId);
       if (!win) { status('Window ' + windowId + ' not found'); return; }
       if (window.ErpI18n) ErpI18n.applyWindow(win);   // AD_Window/AD_Tab/AD_Field _Trl (§L1); English kept on ._en
+      if (window.AdUserDef && AdUserDef.apply(win, _sqlRows, { client: (window.APP || {}).clientId, org: (window.APP || {}).orgId, role: (window.APP || {}).roleId, user: (window.APP || {}).actor, lang: window.ErpI18n ? ErpI18n.lang : 'en_US' })) name = win.name;   // AD_UserDef_*: the user's, role's or organisation's own version of the window
       _paneTabs(win);
       var up = _userPreference(), ro = up.isreadonlysession === 'Y' && !_isPrefWindow(windowId) || !(_session && _session.winSet[windowId] && _session.winSet[windowId].rw !== false);   // MRole.getWindowAccess :1687-1692
       if (ro && win.tabs) win.tabs.forEach(function (t) { t.isReadOnly = true; });   // a window the role (or the session) may only read: every tab is read-only (GridWindowVO.create -> GridTabVO)
@@ -2029,10 +2032,28 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var ids = Object.keys(_openWins);
     if (windowId === _activeWin) {
       if (ids.length) openWindow(Number(ids[ids.length - 1]));
-      else { _activeWin = null; renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
-        $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready'); _mobileSurfaceMenu(false); }
+      else { _goHome(); _mobileSurfaceMenu(false); }
     } else renderWinTabs();
   }
+  // the Home tab (DefaultDesktop.java:384): Home on screen, the open windows stay open behind their tabs
+  function _goHome() {
+    _activeWin = null; _frameDrop(); _hostFind(null); renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
+    $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready');
+  }
+  var _homeN = null;   // the number in the Home tab's title (DefaultDesktop.updateUI :905): none until the gadget has counted
+  function _homeTitle() { return _msgL('Home', 'Home').replace(/&/g, '') + (_homeN == null ? '' : ' (' + _homeN + ')'); }
+  function _homeTab(bar) {   // the first tab, never closable, and at the bar's right end the Home button and the list of the open windows (WindowContainer.java:207-243, 300-337)
+    if (!_session) return; var go = function () { if (_activeWin != null) _dirtyGuard(_goHome); }, t = el('div', 'idmp-hometab' + (_activeWin == null ? ' active' : '')); t.appendChild(el('span', 'lbl', _homeTitle())); t.title = _homeTitle(); t.addEventListener('click', go); bar.insertBefore(t, bar.firstChild);
+    var n = Object.keys(_openWins).length, box = el('span', 'idmp-tabtools'), hb = el('button', 'tt-home'), cfg = function (k) { return (_sysConfig(k, (window.APP || {}).clientId) || {}).v !== 'N'; }; hb.type = 'button'; hb.title = _msgL('Home', 'Home').replace(/&/g, ''); hb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L.8 7.6l1 1.1L3 7.6V14h4v-4h2v4h4V7.6l1.2 1.1 1-1.1z"/></svg>'; hb.addEventListener('click', go);
+    if (cfg('ZK_DESKTOP_SHOW_HOME_BUTTON')) box.appendChild(hb);
+    if (n && cfg('ZK_DESKTOP_SHOW_TAB_LIST_BUTTON')) { var lb = el('button', 'tt-list', '\u25be ' + n); lb.type = 'button'; lb.title = _msgL('ShowAllWindow', 'Show All Windows') + '   Alt+W'; lb.addEventListener('click', function (e) { e.stopPropagation(); _tabList(lb); }); box.appendChild(lb); } bar.appendChild(box);
+  }
+  function _tabList(anchor) {
+    var old = $('idmp-tablist'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'), r = anchor.getBoundingClientRect(); p.id = 'idmp-tablist'; p.style.right = Math.max(0, window.innerWidth - r.right) + 'px'; p.style.top = r.bottom + 'px';
+    document.querySelectorAll('#idmp-wintabs .idmp-wintab').forEach(function (t) { var b = el('button', 'df-link' + (t.classList.contains('active') ? ' sel' : ''), t.title); b.type = 'button'; b.addEventListener('click', function () { p.remove(); t.click(); }); p.appendChild(b); }); document.body.appendChild(p);
+    setTimeout(function () { document.addEventListener('click', function f() { p.remove(); document.removeEventListener('click', f); }); }, 0);
+  }
+  document.addEventListener('keydown', function (e) { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyW') { var b = document.querySelector('#idmp-wintabs .tt-list'); if (b && !document.body.classList.contains('idmp-signin')) { e.preventDefault(); b.click(); } } });
   function renderWinTabs() {
     var bar = $('idmp-wintabs'); bar.innerHTML = '';
     _howtoCtx();   // §10 H4 / §19.17 F4: the How To widget follows the place in view (legacy renderCtxHelp on window activation, ADWindowContent.java:164)
@@ -2046,6 +2067,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       t.addEventListener('click', function () { _dirtyGuard(function () { openWindow(id); }); });
       bar.appendChild(t);
     });
+    _homeTab(bar);
   }
   // §LF-SHELL item 4 - the window tab's title, refreshed at every status event (AbstractADWindowContent.dataStatusChanged :1900-1961); the text itself is AdRecent.tabTitle.
   //   A value = the window context's: the shallowest tab on the way down that HAS the column (GridField.isParentTabField :2664-2676), the open form's own value for the tab being edited.
@@ -6490,6 +6512,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return false;
   }
   window.IdmpHost = {
+    homeCount: function (n) { if (n === _homeN) return; _homeN = n; var t = document.querySelector('#idmp-wintabs .idmp-hometab'); if (t) { t.title = _homeTitle(); t.querySelector('.lbl').textContent = _homeTitle(); } console.log('§HOME-TAB title="' + _homeTitle() + '"'); },
     // trace(on): enter/leave the record's flow view (a soft view hint — idempiere has no separate flow pane).
     trace: function (on) { document.body.classList.toggle('idmp-tracing', !!on); },
     // focus(key, map): open the keymap window BY NAME, then select the tab whose tableName matches. Record-level
