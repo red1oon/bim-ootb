@@ -329,7 +329,7 @@
           if (!M.createShipment(trx, as, line.ad_org_id, line.m_product_id, line.m_attributesetinstance_id || 0, line.id, 0, amt2, line.qty, line.description, true, line.dateAcct || ctx.dateAcct, refCd)) { F.err = 'Failed to create cost detail record'; return false; }
         }
       }
-      if (Y(as.isaccrual) && createsSOCommitment(as)) lines.forEach(function (l) { commitmentSalesRelease(F, ctx, l, io); });   // Doc_InOut.java:438-447, one fact per shipment line; a release that failed is left out (`if (factcomm != null)`), the shipment posts
+      if (Y(as.isaccrual) && createsSOCommitment(as)) { F.last = true; lines.forEach(function (l) { commitmentSalesRelease(F, ctx, l, io); }); }   // Doc_InOut.java:438-447, one fact per shipment line, listed BEFORE the shipment's own (facts.add at the end of createFacts); a release that failed is left out (`if (factcomm != null)`), the shipment posts
       return true;
     }
     if (dbt === 'MMR' && !so) {                                                              // *** Purchasing - Receipt :676-920
@@ -505,8 +505,8 @@
     }
     if (!(po && (createsPOCommitment(as) || createsReservation(as))) && !(so && createsSOCommitment(as))) return true;
     var ctx = Doc(trx, 'c_order', o, { dateDoc: o.dateordered, c_currency_id: cur }), rows = trx.find('c_orderline', { c_order_id: o.c_order_id }, ['line', 'c_orderline_id']);   // MOrder.getLines
-    var lines = rows.map(function (l) { var q = D(l.qtyordered || 0), pc = po ? D(l.pricecost || 0) : Z;   // :104-151 a purchase line with PriceCost is worth QtyOrdered x PriceCost
-      return orderDocLine(trx, l, so ? q.negate() : q, pc.signum() !== 0 ? q.multiply(pc) : D(l.linenetamt || 0), Y(o.istaxincluded), cur); });
+    var lines = rows.map(function (l) { var q = D(l.qtyordered || 0), pc = po ? D(l.pricecost || 0) : Z;   // :104-151 the quantity's sign follows IsSOTrx (not the document type); a purchase line with PriceCost is worth QtyOrdered x PriceCost
+      return orderDocLine(trx, l, Y(o.issotrx) ? q.negate() : q, pc.signum() !== 0 ? q.multiply(pc) : D(l.linenetamt || 0), Y(o.istaxincluded), cur); });
     if (so) return commitmentFact(F, 'E', ctx, lines, cur, 'CR', 'p_revenue_acct', 'commitmentoffsetsales_acct');
     if (createsPOCommitment(as) && !commitmentFact(F, 'E', ctx, lines, cur, 'DR', 'p_expense_acct', 'commitmentoffset_acct')) return false;
     if (!createsReservation(as)) return true;
@@ -1265,7 +1265,7 @@
       if (ok === 'DEFER') { deferred = true; return; }
       if (F.loadError != null) { loadError = String(F.loadError); return; }                     // Doc.post :611-613 - loadDocumentDetails answered an error text
       if (!ok || F.err) { why = F.err || 'createFacts failed'; excAs = as; return; }
-      [F].concat(F.more).forEach(function (F) {                                                // Doc.postLogic :842-905 - each fact of the list is balanced alone
+      (F.last ? F.more.concat(F) : [F].concat(F.more)).forEach(function (F) {                                                // Doc.postLogic :842-905 - each fact of the list is balanced alone
         if (why) return; if (F.err) { why = F.err; excAs = as; return; }
         F.lines.forEach(function (f) { if (!nz(f.ad_org_id)) f.ad_org_id = f._dl && nz(f._dl.ad_org_id) ? f._dl.ad_org_id : doc.ad_org_id; });   // FactLine.getAD_Org_ID default (line, else doc) - resolved BEFORE the segment check reads it
         if (!F.sourceBalanced()) {                                                                // Doc.postLogic :851-857
@@ -1278,6 +1278,7 @@
         if (F.err) { why = F.err; excAs = as; return; }
         F.balance();
         F.lines.forEach(function (f) {
+          if (F.ctx && f.qty == null) f.qty = 0;                                                // Fact_Acct.Qty of a line without a quantity (measured: 0, not empty)
           var dl = f._dl; delete f._dl;
           if (!nz(f.ad_org_id)) f.ad_org_id = dl && nz(dl.ad_org_id) ? dl.ad_org_id : doc.ad_org_id;
           out.push(f);
