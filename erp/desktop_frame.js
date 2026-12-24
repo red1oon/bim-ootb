@@ -59,7 +59,7 @@
       if (e.button || e.target.closest('.arrow') || (dir > 0 && !menuOpen())) return; e.preventDefault(); bar.setPointerCapture(e.pointerId); var x0 = e.clientX, w0 = panel.getBoundingClientRect().width, w = w0, other = $(EDGE[dir > 0 ? 'idmp-tab-right' : 'idmp-tab-left'][0]).getBoundingClientRect().width, sign = D.documentElement.dir === 'rtl' ? -dir : dir;
       var mv = function (ev) { w = Math.round(Math.max(EDGE_MIN, Math.min(global.innerWidth - other - EDGE_REST, w0 + sign * (ev.clientX - x0)))); panel.style.flexBasis = w + 'px'; }, up = function () { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); if (w !== w0) { setWidth(EDGE[id][1], w + 'px'); log('edge ' + EDGE[id][1] + '=' + w); } };
       bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); }); }); }
-  var EDGE_MIN = 0, EDGE_REST = 32;
+  var EDGE_MIN = 1, EDGE_REST = 16;   // measured on the running legacy: down to 1 px, up to the other panel and the two 8 px edges
   function widthRow(attr) { return on() ? q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_process_id IS NULL AND ad_client_id=" + Number(app().clientId) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr))[0] || null : null; }
   function setWidth(attr, v) { var r = widthRow(attr); H.write([r ? H.op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: v } } }) : H.op('create', 'ad_preference', { fields: { ad_user_id: Number(app().actor), attribute: attr, value: v, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + v + ' saved=' + ok); }); }
   function widths() {   // :318-340: a width wider than the page is not used, two that do not fit together neither
@@ -84,12 +84,13 @@
     var rs = q("SELECT ad_tree_favorite_node_id AS id, COALESCE(parent_id,0) AS parent, COALESCE(seqno,0) AS seq, name, issummary AS folder, ad_menu_id AS menu, iscollapsible AS shut, isfavourite AS star FROM ad_tree_favorite_node WHERE isactive='Y' AND ad_tree_favorite_id=" + t + ' AND ad_client_id IN (0,' + Number(app().clientId) + ')');
     rs.forEach(function (r) { r.id = Number(r.id); r.parent = Number(r.parent); r.folder = r.folder === 'Y'; r.leaf = r.folder ? null : leafOf(r.menu); });
     var made = function (r) { return r.id < 0 ? 1e12 - r.id : r.id; };   // a row of this device carries a negative id; it is newer than any shipped one
-    return rs.filter(function (r) { return r.folder || r.leaf; }).sort(function (a, b) { return Number(a.seq) - Number(b.seq) || (a.name == null) - (b.name == null) || cmp(String(a.name || ''), String(b.name || '')) || made(a) - made(b); });
+    return rs.filter(function (r) { return r.folder || r.leaf; }).sort(function (a, b) { return Number(a.seq) - Number(b.seq) || fresh.indexOf(b.id) - fresh.indexOf(a.id) || (a.name == null) - (b.name == null) || cmp(String(a.name || ''), String(b.name || '')) || made(a) - made(b); });
   }
+  var fresh = [];   // added in this session: shown first, the newest first, until the next sign-in reads them in their stored order (DPFavourites.addNodeInTree)
   function favCreate(f, done) {
     var put = function (tree) { H.write([H.op('create', 'ad_tree_favorite_node', { fields: { ad_tree_favorite_id: tree, ad_menu_id: f.menu || null, parent_id: f.parent || null, seqno: 0, name: f.name || null, issummary: f.folder ? 'Y' : 'N', iscollapsible: f.shut === false ? 'N' : 'Y', isfavourite: f.star ? 'Y' : 'N', isactive: 'Y' } })],
-      function (ok) { log('favourite add menu=' + (f.menu || '') + ' folder=' + (f.name || '') + ' saved=' + ok); drawWest(); if (done) done(ok); }); };
-    var t = favTree(); if (t != null) return put(t);
+      function (ok) { log('favourite add menu=' + (f.menu || '') + ' folder=' + (f.name || '') + ' saved=' + ok); var had = favRows().filter(function (r) { return fresh.indexOf(r.id) < 0 && known.indexOf(r.id) < 0; }).map(function (r) { return r.id; }); fresh = fresh.concat(had); drawWest(); if (done) done(ok); }); };
+    var known = favRows().map(function (r) { return r.id; }), t = favTree(); if (t != null) return put(t);
     H.write([H.op('create', 'ad_tree_favorite', { fields: { ad_user_id: Number(app().actor), isactive: 'Y' } })], function (ok) { if (ok) put(favTree()); });
   }
   function favDelete(ids, done) { H.write(ids.map(function (id) { return H.op('delete', 'ad_tree_favorite_node', { id: id }); }), function (ok) { log('favourite delete ids=' + ids.join(',') + ' saved=' + ok); drawWest(); if (done) done(ok); }); }
@@ -324,7 +325,7 @@
     new MutationObserver(desk).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); desk();   // the sign-in page stands before the desktop: no panel on it, as legacy
   }
   function login(choice) {   // choice = what was picked on the role page (the user's rows are written from it) · a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
-    moved = false; favSel = null; app().sessionIni = {}; widths(); search().value = '';
+    moved = false; favSel = null; fresh = []; app().sessionIni = {}; widths(); search().value = '';
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
     H.ready(function () { drawWest(); widths(); if (!moved) panels(); (function rows(k) { if (global.DashboardHome || k > 100) { if (choice && global.DesktopUser) global.DesktopUser.signinRows(choice); } else setTimeout(function () { rows(k + 1); }, 100); })(0); }); panels(); if (global.DesktopUser) global.DesktopUser.draw();
   }

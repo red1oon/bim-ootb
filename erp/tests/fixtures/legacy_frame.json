@@ -4946,5 +4946,2488 @@
    }
   ],
   "touched": 0
+ },
+ "prefs": {
+  "before": {
+   "autocommit": "Y",
+   "autonew": "Y",
+   "isreadonlysession": "N"
+  },
+  "newOn": {
+   "stored": {
+    "autocommit": "Y",
+    "autonew": "Y",
+    "isreadonlysession": "N"
+   },
+   "Activity (ABC)": {
+    "title": "*Activity (ABC)",
+    "record": "+*1/1",
+    "status": "Inserted",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "Cash Plan": {
+    "title": "*Cash Plan",
+    "record": "+*1/1",
+    "status": "Inserted",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   }
+  },
+  "newOff": {
+   "stored": {
+    "autocommit": "Y",
+    "autonew": "N",
+    "isreadonlysession": "N"
+   },
+   "Activity (ABC)": {
+    "title": "Activity (ABC)",
+    "record": "0/0",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      true
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   }
+  },
+  "after": {
+   "autocommit": "Y",
+   "autonew": "Y",
+   "isreadonlysession": "N"
+  },
+  "failed": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.desktop-tabbox > .z-tabs .z-tab-button').filter({ visible: true }).last()\u001b[22m\n\u001b[2m    - locator resolved to <div id=\"t"
+ },
+ "flat": {
+  "tree": [
+   [
+    "System Admin",
+    "",
+    true
+   ],
+   [
+    "Application Dictionary",
+    "",
+    true
+   ],
+   [
+    "Partner Relations",
+    "",
+    true
+   ],
+   [
+    "Quote-to-Invoice (Sales)",
+    "",
+    true
+   ],
+   [
+    "Requisition-to-Invoice (Purchasing)",
+    "",
+    true
+   ],
+   [
+    "Returns",
+    "",
+    true
+   ],
+   [
+    "Open Items (Financial Movements and Aging)",
+    "",
+    true
+   ],
+   [
+    "Invoice Tax",
+    "Report",
+    false
+   ],
+   [
+    "Open Items (Aging)",
+    "Report",
+    false
+   ],
+   [
+    "Aging",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Not Realized Gain/Loss",
+    "Report",
+    false
+   ],
+   [
+    "Dunning Run",
+    "New",
+    false
+   ],
+   [
+    "Print Dunning Letters",
+    "Process",
+    false
+   ],
+   [
+    "Payment Transaction",
+    "New",
+    false
+   ],
+   [
+    "Payment and Receipt",
+    "New",
+    false
+   ],
+   [
+    "Payment Details",
+    "Report",
+    false
+   ],
+   [
+    "Payment Allocation",
+    "Form",
+    false
+   ],
+   [
+    "View Allocation",
+    "New",
+    false
+   ],
+   [
+    "Allocation",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Invoices",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Payments",
+    "Report",
+    false
+   ],
+   [
+    "Reset Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Auto Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Receivables Write-Off",
+    "Process",
+    false
+   ],
+   [
+    "Payment Selection",
+    "New",
+    false
+   ],
+   [
+    "Payment Selection (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Payment Print/Export",
+    "Form",
+    false
+   ],
+   [
+    "Payment Batch",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Statement",
+    "New",
+    false
+   ],
+   [
+    "Payments into Batch",
+    "New",
+    false
+   ],
+   [
+    "UnReconciled Payments",
+    "Report",
+    false
+   ],
+   [
+    "Cash Plan",
+    "New",
+    false
+   ],
+   [
+    "Cash Flow Report",
+    "Report",
+    false
+   ],
+   [
+    "Bank/Cash Transfer Process",
+    "Process",
+    false
+   ],
+   [
+    "Bank/Cash Transfer",
+    "New",
+    false
+   ],
+   [
+    "Bank Register Report",
+    "Report",
+    false
+   ],
+   [
+    "1099 Box",
+    "New",
+    false
+   ],
+   [
+    "1099 Extract",
+    "Report",
+    false
+   ],
+   [
+    "Online Transaction History",
+    "New",
+    false
+   ],
+   [
+    "Material Management and Pricing",
+    "",
+    true
+   ],
+   [
+    "Project Management",
+    "",
+    true
+   ],
+   [
+    "Performance Analysis and Accounting",
+    "",
+    true
+   ],
+   [
+    "Accounting Rules",
+    "",
+    true
+   ],
+   [
+    "Accounting Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Calendar Year and Period",
+    "New",
+    false
+   ],
+   [
+    "Period Control Management",
+    "Info",
+    false
+   ],
+   [
+    "Document Base Type Group",
+    "New",
+    false
+   ],
+   [
+    "Account Element (Chart of Accounts)",
+    "New",
+    false
+   ],
+   [
+    "Accounting Dimensions",
+    "New",
+    false
+   ],
+   [
+    "Accounting Schema",
+    "New",
+    false
+   ],
+   [
+    "Account Combination",
+    "New",
+    false
+   ],
+   [
+    "GL Category",
+    "New",
+    false
+   ],
+   [
+    "Currency Type",
+    "New",
+    false
+   ],
+   [
+    "Currency",
+    "New",
+    false
+   ],
+   [
+    "Currency Rate",
+    "New",
+    false
+   ],
+   [
+    "Tax Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Document Type",
+    "New",
+    false
+   ],
+   [
+    "Counter Document",
+    "New",
+    false
+   ],
+   [
+    "Verify Document Types",
+    "Process",
+    false
+   ],
+   [
+    "Document Sequence",
+    "New",
+    false
+   ],
+   [
+    "GL Distribution",
+    "New",
+    false
+   ],
+   [
+    "Tax Category",
+    "New",
+    false
+   ],
+   [
+    "Tax Rate",
+    "New",
+    false
+   ],
+   [
+    "Charge Type",
+    "New",
+    false
+   ],
+   [
+    "Charge",
+    "New",
+    false
+   ],
+   [
+    "Generate Charges",
+    "Form",
+    false
+   ],
+   [
+    "Activity (ABC)",
+    "New",
+    false
+   ],
+   [
+    "GL Budget",
+    "New",
+    false
+   ],
+   [
+    "Resubmit Posting",
+    "Process",
+    false
+   ],
+   [
+    "C_Invoice Calculate Tax",
+    "Process",
+    false
+   ],
+   [
+    "UnPosted Documents",
+    "New",
+    false
+   ],
+   [
+    "Reset Accounting",
+    "Process",
+    false
+   ],
+   [
+    "Tenant Accounting Processor",
+    "Process",
+    false
+   ],
+   [
+    "Financial Reporting",
+    "",
+    true
+   ],
+   [
+    "Performance Measurement",
+    "",
+    true
+   ],
+   [
+    "Costing",
+    "",
+    true
+   ],
+   [
+    "GL Journal",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Batch",
+    "New",
+    false
+   ],
+   [
+    "Automatic account reconciliation",
+    "Process",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Reconciliation (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "Report",
+    false
+   ],
+   [
+    "Unreconciled accounting facts",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Balances",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Daily",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Period",
+    "Report",
+    false
+   ],
+   [
+    "Simple Fact View",
+    "Report",
+    false
+   ],
+   [
+    "GL Journal Generator",
+    "New",
+    false
+   ],
+   [
+    "Revenue Recognition Run",
+    "Process",
+    false
+   ],
+   [
+    "Assets",
+    "",
+    true
+   ],
+   [
+    "Manufacturing",
+    "",
+    true
+   ],
+   [
+    "Manufacturing Management",
+    "",
+    true
+   ],
+   [
+    "Maintenance Request",
+    "",
+    true
+   ],
+   [
+    "Department",
+    "New",
+    false
+   ],
+   [
+    "Cost Center",
+    "New",
+    false
+   ]
+  ],
+  "panel": {
+   "box": [
+    538,
+    647,
+    135.3,
+    171.6
+   ],
+   "bg": "rgba(0, 0, 0, 0) none",
+   "border": "0px none rgb(51, 51, 51)",
+   "items": [
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      652,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Report",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      652.2,
+      53.3,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Report",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      655.2,
+      12,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      675.6,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Process",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      675.8,
+      58.4,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Process",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      678.8,
+      12,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      699.2,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Workflow",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      699.4,
+      67.3,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Workflow",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      702.4,
+      11,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      722.8,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Window",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      723,
+      62.6,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Window",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      726,
+      14,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      746.4,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Special Form",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      746.6,
+      87.3,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Form",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      749.6,
+      12,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      770,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Info Window",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      770.2,
+      83.6,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Info",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      773.2,
+      9,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": false,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      793.6,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(0, 0, 0)",
+     "bg": "rgb(255, 255, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Flat View",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      793.8,
+      49.8,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    }
+   ],
+   "title": ""
+  },
+  "flat": [
+   [
+    "System Admin",
+    "",
+    true
+   ],
+   [
+    "Application Dictionary",
+    "",
+    true
+   ],
+   [
+    "Partner Relations",
+    "",
+    true
+   ],
+   [
+    "Quote-to-Invoice (Sales)",
+    "",
+    true
+   ],
+   [
+    "Requisition-to-Invoice (Purchasing)",
+    "",
+    true
+   ],
+   [
+    "Returns",
+    "",
+    true
+   ],
+   [
+    "Open Items (Financial Movements and Aging)",
+    "",
+    true
+   ],
+   [
+    "Payment Allocation",
+    "Form",
+    false
+   ],
+   [
+    "Payment Print/Export",
+    "Form",
+    false
+   ],
+   [
+    "Payment Selection (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Auto Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Bank/Cash Transfer Process",
+    "Process",
+    false
+   ],
+   [
+    "Print Dunning Letters",
+    "Process",
+    false
+   ],
+   [
+    "Receivables Write-Off",
+    "Process",
+    false
+   ],
+   [
+    "Reset Allocation",
+    "Process",
+    false
+   ],
+   [
+    "1099 Extract",
+    "Report",
+    false
+   ],
+   [
+    "Aging",
+    "Report",
+    false
+   ],
+   [
+    "Allocation",
+    "Report",
+    false
+   ],
+   [
+    "Bank Register Report",
+    "Report",
+    false
+   ],
+   [
+    "Cash Flow Report",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Not Realized Gain/Loss",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Tax",
+    "Report",
+    false
+   ],
+   [
+    "Open Items (Aging)",
+    "Report",
+    false
+   ],
+   [
+    "Payment Details",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Invoices",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Payments",
+    "Report",
+    false
+   ],
+   [
+    "UnReconciled Payments",
+    "Report",
+    false
+   ],
+   [
+    "1099 Box",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Statement",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Transfer",
+    "New",
+    false
+   ],
+   [
+    "Cash Plan",
+    "New",
+    false
+   ],
+   [
+    "Dunning Run",
+    "New",
+    false
+   ],
+   [
+    "Online Transaction History",
+    "New",
+    false
+   ],
+   [
+    "Payment Batch",
+    "New",
+    false
+   ],
+   [
+    "Payment Selection",
+    "New",
+    false
+   ],
+   [
+    "Payment Transaction",
+    "New",
+    false
+   ],
+   [
+    "Payment and Receipt",
+    "New",
+    false
+   ],
+   [
+    "Payments into Batch",
+    "New",
+    false
+   ],
+   [
+    "View Allocation",
+    "New",
+    false
+   ],
+   [
+    "Material Management and Pricing",
+    "",
+    true
+   ],
+   [
+    "Project Management",
+    "",
+    true
+   ],
+   [
+    "Performance Analysis and Accounting",
+    "",
+    true
+   ],
+   [
+    "Accounting Fact Reconciliation (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Generate Charges",
+    "Form",
+    false
+   ],
+   [
+    "Performance Indicators",
+    "Form",
+    false
+   ],
+   [
+    "Period Control Management",
+    "Info",
+    false
+   ],
+   [
+    "Automatic account reconciliation",
+    "Process",
+    false
+   ],
+   [
+    "C_Invoice Calculate Tax",
+    "Process",
+    false
+   ],
+   [
+    "Create Costing Records",
+    "Process",
+    false
+   ],
+   [
+    "Recalculate Cube",
+    "Process",
+    false
+   ],
+   [
+    "Reset Accounting",
+    "Process",
+    false
+   ],
+   [
+    "Resubmit Posting",
+    "Process",
+    false
+   ],
+   [
+    "Revenue Recognition Run",
+    "Process",
+    false
+   ],
+   [
+    "Standard Cost Update",
+    "Process",
+    false
+   ],
+   [
+    "Tenant Accounting Processor",
+    "Process",
+    false
+   ],
+   [
+    "Verify Document Types",
+    "Process",
+    false
+   ],
+   [
+    "Accounting Fact Daily",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Period",
+    "Report",
+    false
+   ],
+   [
+    "Product Cost",
+    "Report",
+    false
+   ],
+   [
+    "Product Cost Detail",
+    "Report",
+    false
+   ],
+   [
+    "Product Cost Summary",
+    "Report",
+    false
+   ],
+   [
+    "Simple Fact View",
+    "Report",
+    false
+   ],
+   [
+    "Statement of Accounts",
+    "Report",
+    false
+   ],
+   [
+    "Trial Balance",
+    "Report",
+    false
+   ],
+   [
+    "Unreconciled accounting facts",
+    "Report",
+    false
+   ],
+   [
+    "Account Combination",
+    "New",
+    false
+   ],
+   [
+    "Account Element (Chart of Accounts)",
+    "New",
+    false
+   ],
+   [
+    "Accounting Dimensions",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Balances",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "New",
+    false
+   ],
+   [
+    "Accounting Schema",
+    "New",
+    false
+   ],
+   [
+    "Activity (ABC)",
+    "New",
+    false
+   ],
+   [
+    "Alert",
+    "New",
+    false
+   ],
+   [
+    "Calendar Year and Period",
+    "New",
+    false
+   ],
+   [
+    "Charge",
+    "New",
+    false
+   ],
+   [
+    "Charge Type",
+    "New",
+    false
+   ],
+   [
+    "Chart",
+    "New",
+    false
+   ],
+   [
+    "Cost Element",
+    "New",
+    false
+   ],
+   [
+    "Cost Type",
+    "New",
+    false
+   ],
+   [
+    "Counter Document",
+    "New",
+    false
+   ],
+   [
+    "Currency",
+    "New",
+    false
+   ],
+   [
+    "Currency Rate",
+    "New",
+    false
+   ],
+   [
+    "Currency Type",
+    "New",
+    false
+   ],
+   [
+    "Document Base Type Group",
+    "New",
+    false
+   ],
+   [
+    "Document Sequence",
+    "New",
+    false
+   ],
+   [
+    "Document Type",
+    "New",
+    false
+   ],
+   [
+    "Financial Report",
+    "New",
+    false
+   ],
+   [
+    "GL Budget",
+    "New",
+    false
+   ],
+   [
+    "GL Category",
+    "New",
+    false
+   ],
+   [
+    "GL Distribution",
+    "New",
+    false
+   ],
+   [
+    "GL Journal",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Batch",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Generator",
+    "New",
+    false
+   ],
+   [
+    "Performance Benchmark",
+    "New",
+    false
+   ],
+   [
+    "Performance Color Schema",
+    "New",
+    false
+   ],
+   [
+    "Performance Goal",
+    "New",
+    false
+   ],
+   [
+    "Performance Measure",
+    "New",
+    false
+   ],
+   [
+    "Performance Measure Calculation",
+    "New",
+    false
+   ],
+   [
+    "Performance Ratio",
+    "New",
+    false
+   ],
+   [
+    "Product Costs",
+    "New",
+    false
+   ],
+   [
+    "Report Column Set",
+    "New",
+    false
+   ],
+   [
+    "Report Cube",
+    "New",
+    false
+   ],
+   [
+    "Report Line Set",
+    "New",
+    false
+   ],
+   [
+    "Reporting Hierarchy",
+    "New",
+    false
+   ],
+   [
+    "Tax Category",
+    "New",
+    false
+   ],
+   [
+    "Tax Rate",
+    "New",
+    false
+   ],
+   [
+    "UnPosted Documents",
+    "New",
+    false
+   ],
+   [
+    "Accounting Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Performance Measurement Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Tax Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Assets",
+    "",
+    true
+   ],
+   [
+    "Manufacturing",
+    "",
+    true
+   ],
+   [
+    "Manufacturing Management",
+    "",
+    true
+   ],
+   [
+    "Maintenance Request",
+    "",
+    true
+   ],
+   [
+    "Department",
+    "New",
+    false
+   ],
+   [
+    "Cost Center",
+    "New",
+    false
+   ]
+  ],
+  "back": [
+   [
+    "System Admin",
+    "",
+    true
+   ],
+   [
+    "Application Dictionary",
+    "",
+    true
+   ],
+   [
+    "Partner Relations",
+    "",
+    true
+   ],
+   [
+    "Quote-to-Invoice (Sales)",
+    "",
+    true
+   ],
+   [
+    "Requisition-to-Invoice (Purchasing)",
+    "",
+    true
+   ],
+   [
+    "Returns",
+    "",
+    true
+   ],
+   [
+    "Open Items (Financial Movements and Aging)",
+    "",
+    true
+   ],
+   [
+    "Invoice Tax",
+    "Report",
+    false
+   ],
+   [
+    "Open Items (Aging)",
+    "Report",
+    false
+   ],
+   [
+    "Aging",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Not Realized Gain/Loss",
+    "Report",
+    false
+   ],
+   [
+    "Dunning Run",
+    "New",
+    false
+   ],
+   [
+    "Print Dunning Letters",
+    "Process",
+    false
+   ],
+   [
+    "Payment Transaction",
+    "New",
+    false
+   ],
+   [
+    "Payment and Receipt",
+    "New",
+    false
+   ],
+   [
+    "Payment Details",
+    "Report",
+    false
+   ],
+   [
+    "Payment Allocation",
+    "Form",
+    false
+   ],
+   [
+    "View Allocation",
+    "New",
+    false
+   ],
+   [
+    "Allocation",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Invoices",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Payments",
+    "Report",
+    false
+   ],
+   [
+    "Reset Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Auto Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Receivables Write-Off",
+    "Process",
+    false
+   ],
+   [
+    "Payment Selection",
+    "New",
+    false
+   ],
+   [
+    "Payment Selection (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Payment Print/Export",
+    "Form",
+    false
+   ],
+   [
+    "Payment Batch",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Statement",
+    "New",
+    false
+   ],
+   [
+    "Payments into Batch",
+    "New",
+    false
+   ],
+   [
+    "UnReconciled Payments",
+    "Report",
+    false
+   ],
+   [
+    "Cash Plan",
+    "New",
+    false
+   ],
+   [
+    "Cash Flow Report",
+    "Report",
+    false
+   ],
+   [
+    "Bank/Cash Transfer Process",
+    "Process",
+    false
+   ],
+   [
+    "Bank/Cash Transfer",
+    "New",
+    false
+   ],
+   [
+    "Bank Register Report",
+    "Report",
+    false
+   ],
+   [
+    "1099 Box",
+    "New",
+    false
+   ],
+   [
+    "1099 Extract",
+    "Report",
+    false
+   ],
+   [
+    "Online Transaction History",
+    "New",
+    false
+   ],
+   [
+    "Material Management and Pricing",
+    "",
+    true
+   ],
+   [
+    "Project Management",
+    "",
+    true
+   ],
+   [
+    "Performance Analysis and Accounting",
+    "",
+    true
+   ],
+   [
+    "Accounting Rules",
+    "",
+    true
+   ],
+   [
+    "Accounting Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Calendar Year and Period",
+    "New",
+    false
+   ],
+   [
+    "Period Control Management",
+    "Info",
+    false
+   ],
+   [
+    "Document Base Type Group",
+    "New",
+    false
+   ],
+   [
+    "Account Element (Chart of Accounts)",
+    "New",
+    false
+   ],
+   [
+    "Accounting Dimensions",
+    "New",
+    false
+   ],
+   [
+    "Accounting Schema",
+    "New",
+    false
+   ],
+   [
+    "Account Combination",
+    "New",
+    false
+   ],
+   [
+    "GL Category",
+    "New",
+    false
+   ],
+   [
+    "Currency Type",
+    "New",
+    false
+   ],
+   [
+    "Currency",
+    "New",
+    false
+   ],
+   [
+    "Currency Rate",
+    "New",
+    false
+   ],
+   [
+    "Tax Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Document Type",
+    "New",
+    false
+   ],
+   [
+    "Counter Document",
+    "New",
+    false
+   ],
+   [
+    "Verify Document Types",
+    "Process",
+    false
+   ],
+   [
+    "Document Sequence",
+    "New",
+    false
+   ],
+   [
+    "GL Distribution",
+    "New",
+    false
+   ],
+   [
+    "Tax Category",
+    "New",
+    false
+   ],
+   [
+    "Tax Rate",
+    "New",
+    false
+   ],
+   [
+    "Charge Type",
+    "New",
+    false
+   ],
+   [
+    "Charge",
+    "New",
+    false
+   ],
+   [
+    "Generate Charges",
+    "Form",
+    false
+   ],
+   [
+    "Activity (ABC)",
+    "New",
+    false
+   ],
+   [
+    "GL Budget",
+    "New",
+    false
+   ],
+   [
+    "Resubmit Posting",
+    "Process",
+    false
+   ],
+   [
+    "C_Invoice Calculate Tax",
+    "Process",
+    false
+   ],
+   [
+    "UnPosted Documents",
+    "New",
+    false
+   ],
+   [
+    "Reset Accounting",
+    "Process",
+    false
+   ],
+   [
+    "Tenant Accounting Processor",
+    "Process",
+    false
+   ],
+   [
+    "Financial Reporting",
+    "",
+    true
+   ],
+   [
+    "Performance Measurement",
+    "",
+    true
+   ],
+   [
+    "Costing",
+    "",
+    true
+   ],
+   [
+    "GL Journal",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Batch",
+    "New",
+    false
+   ],
+   [
+    "Automatic account reconciliation",
+    "Process",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Reconciliation (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "Report",
+    false
+   ],
+   [
+    "Unreconciled accounting facts",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Balances",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Daily",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Period",
+    "Report",
+    false
+   ],
+   [
+    "Simple Fact View",
+    "Report",
+    false
+   ],
+   [
+    "GL Journal Generator",
+    "New",
+    false
+   ],
+   [
+    "Revenue Recognition Run",
+    "Process",
+    false
+   ],
+   [
+    "Assets",
+    "",
+    true
+   ],
+   [
+    "Manufacturing",
+    "",
+    true
+   ],
+   [
+    "Manufacturing Management",
+    "",
+    true
+   ],
+   [
+    "Maintenance Request",
+    "",
+    true
+   ],
+   [
+    "Department",
+    "New",
+    false
+   ],
+   [
+    "Cost Center",
+    "New",
+    false
+   ]
+  ],
+  "at": 1798132659172
+ },
+ "home": {
+  "home": {
+   "tabs": [
+    {
+     "text": "Home (802)",
+     "tip": "Home (802)",
+     "sel": false,
+     "close": false,
+     "icon": [],
+     "box": [
+      208,
+      52,
+      91,
+      32
+     ]
+    },
+    {
+     "text": "Activity (ABC)",
+     "tip": "Activity (ABC)",
+     "sel": true,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      299,
+      52,
+      125,
+      32
+     ]
+    }
+   ],
+   "bar": [
+    208,
+    52,
+    894,
+    32
+   ],
+   "panel": [
+    208,
+    51,
+    1024,
+    849
+   ],
+   "gadgets": []
+  },
+  "window": [
+   {
+    "text": "Home (802)",
+    "tip": "Home (802)",
+    "sel": false,
+    "close": false,
+    "icon": [],
+    "box": [
+     208,
+     52,
+     91,
+     32
+    ]
+   },
+   {
+    "text": "Activity (ABC)",
+    "tip": "Activity (ABC)",
+    "sel": false,
+    "close": true,
+    "icon": [
+     "z-icon-times z-tab-icon",
+     "z-icon-Window"
+    ],
+    "box": [
+     299,
+     52,
+     125,
+     32
+    ]
+   },
+   {
+    "text": "Payment Term: 2%10 Net 30 ...",
+    "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "sel": true,
+    "close": true,
+    "icon": [
+     "z-icon-times z-tab-icon",
+     "z-icon-Window"
+    ],
+    "box": [
+     424,
+     52,
+     223,
+     32
+    ]
+   }
+  ],
+  "again": {
+   "tabs": [
+    {
+     "text": "Home (802)",
+     "tip": "Home (802)",
+     "sel": true,
+     "close": false,
+     "icon": [],
+     "box": [
+      208,
+      52,
+      91,
+      32
+     ]
+    },
+    {
+     "text": "Activity (ABC)",
+     "tip": "Activity (ABC)",
+     "sel": false,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      299,
+      52,
+      125,
+      32
+     ]
+    },
+    {
+     "text": "Payment Term: 2%10 Net 30 ...",
+     "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
+     "sel": false,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      424,
+      52,
+      223,
+      32
+     ]
+    }
+   ],
+   "n": 8
+  },
+  "closed": [
+   {
+    "text": "Home (802)",
+    "tip": "Home (802)",
+    "sel": true,
+    "close": false,
+    "icon": [],
+    "box": [
+     208,
+     52,
+     91,
+     32
+    ]
+   }
+  ],
+  "at": 1798132673951
+ },
+ "resize": {
+  "before": {
+   "widths": [
+    200,
+    200,
+    1024
+   ],
+   "kept": []
+  },
+  "westPlus60": {
+   "widths": [
+    259,
+    200,
+    965
+   ],
+   "kept": [
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "eastPlus60": {
+   "widths": [
+    259,
+    261,
+    904
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "westTiny": {
+   "widths": [
+    1,
+    261,
+    1162
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=1px client=11 org=0 win="
+   ]
+  },
+  "westHuge": {
+   "widths": [
+    1163,
+    261,
+    0
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=1163px client=11 org=0 win="
+   ],
+   "after": [
+    1163,
+    261,
+    0
+   ]
+  },
+  "west260": {
+   "widths": [
+    259,
+    261,
+    904
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "nextLogin": {
+   "widths": [
+    259,
+    261,
+    904
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "restored": {
+   "widths": [
+    199,
+    201,
+    1024
+   ],
+   "kept": [
+    "HelpController.Width=201px client=11 org=0 win=",
+    "SideController.Width=199px client=11 org=0 win="
+   ]
+  },
+  "at": 1798132715422
+ },
+ "favdrag": {
+  "before": [
+   "200017:129:p0:s0",
+   "200018:110:p0:s0",
+   "200019:126:p0:s0"
+  ],
+  "added": {
+   "rows": [
+    "1000000:SHA:p0:s0",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s0",
+    "200018:110:p0:s0",
+    "200019:126:p0:s0"
+   ],
+   "shown": [
+    "SHB",
+    "SHA",
+    "Sales Order",
+    "Business Partner",
+    "Product"
+   ]
+  },
+  "ask1": {
+   "items": [
+    "Insert after",
+    "Move into"
+   ],
+   "box": [
+    14,
+    126,
+    113,
+    58
+   ]
+  },
+  "insertAfter": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s3",
+    "200018:110:p0:s4",
+    "200019:126:p0:s2"
+   ],
+   "shown": [
+    "SHB",
+    "SHA",
+    "Product",
+    "Sales Order",
+    "Business Partner"
+   ]
+  },
+  "ask2": {
+   "items": [
+    "Insert after",
+    "Move into"
+   ],
+   "box": [
+    14,
+    101,
+    113,
+    58
+   ]
+  },
+  "moveInto": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s2",
+    "200018:110:p0:s3",
+    "200019:126:p1000001:s0"
+   ],
+   "shown": [
+    "SHB",
+    "Product",
+    "SHA",
+    "Sales Order",
+    "Business Partner"
+   ]
+  },
+  "ask3": {
+   "items": [
+    "Insert after",
+    "Move into"
+   ],
+   "box": [
+    14,
+    101,
+    113,
+    58
+   ]
+  },
+  "folderAfter": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s2",
+    "200018:110:p0:s3",
+    "200019:126:p1000001:s0"
+   ],
+   "shown": [
+    "SHB",
+    "Product",
+    "SHA",
+    "Sales Order",
+    "Business Partner"
+   ]
+  },
+  "leaf": null,
+  "leafAfter": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s3",
+    "200018:110:p0:s2",
+    "200019:126:p1000001:s0"
+   ],
+   "shown": [
+    "SHB",
+    "Product",
+    "SHA",
+    "Business Partner",
+    "Sales Order"
+   ]
+  },
+  "after": [
+   "200017:129:p0:s0",
+   "200018:110:p0:s0",
+   "200019:126:p0:s0"
+  ],
+  "at": 1798132743829
  }
 }
