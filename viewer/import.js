@@ -296,7 +296,7 @@ function setupImport(A) {
     // §GEOREF_REBASE federation frame: the first file that computes a georef offset pins it
     // for every subsequent file in this drop, so all disciplines rebase into ONE shared local
     // frame (per-file self-offsets can differ by metres — that would shear the federation).
-    var sessionGeorefOffset = null, sessionUnitScale = 1;
+    var sessionGeorefOffset = null, sessionUnitScale = 1, statedUnits = [];
 
     for (var fi = 0; fi < files.length; fi++) {
       var file = files[fi];
@@ -317,6 +317,7 @@ function setupImport(A) {
           console.log('[S220] §GEOREF_SESSION frame pinned by ' + file.name + ' offset=(' + sessionGeorefOffset.join(',') + ')');
         }
         if (result.meta.unitScale && result.meta.unitScale !== 1) sessionUnitScale = result.meta.unitScale;
+        if (result.meta.lengthUnitM && statedUnits.indexOf(result.meta.lengthUnitM) < 0) statedUnits.push(result.meta.lengthUnitM);
 
         allElements = allElements.concat(result.elements);
         allGeometries = allGeometries.concat(result.geometries);
@@ -345,6 +346,10 @@ function setupImport(A) {
     if (status) status.textContent = 'Building merged database (' + totalElements + ' elements)...';
     if (progressBar) progressBar.style.width = '92%';
 
+    // The merged model has a length unit only when every file that states one states the same (W-SCENE-MERGE-IFC claim 5): it sets the scale a plan states
+    var lengthUnitM = statedUnits.length === 1 ? statedUnits[0] : null;
+    console.log('[S220] §MULTI_UNIT files=' + files.length + ' stated=' + (statedUnits.join(',') || '-') + ' length_unit_m=' + (lengthUnitM || 'not stated') + ' reason=' + (statedUnits.length > 1 ? 'differ' : lengthUnitM ? 'one' : 'none'));
+
     try {
       var SQL = await initSqlJs({ locateFile: function(f) { return (f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f; } });
       var mergedData = {
@@ -359,6 +364,7 @@ function setupImport(A) {
           gridAxes: allGridAxes,   // §IFC-GRID: each file's stated grid, each in the frame of its own centres
           georefOffset: sessionGeorefOffset || [0, 0, 0],  // §GEOREF_REBASE traceability → project_metadata
           unitScale: sessionUnitScale,
+          lengthUnitM: lengthUnitM,
         },
         elements: allElements,
         geometries: allGeometries,

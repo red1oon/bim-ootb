@@ -844,38 +844,7 @@ var GridDrag = (function() {
       });
     }
 
-    // Implementing 2D_029 §4.4 + Red Pill B1 (RedPillRosetta.md §7b.4) — ONE op-log, one playback.
-    // Ctrl+Z/Y route through UniversalHistory.undo()/redo() — the SHARED HB timeline — so the keyboard
-    // and the timeline drive the SAME op-log (universal_history._applyOp flips the signed kernel op AND
-    // calls applyReplayedMove). This kills the DOUBLE: previously this handler called KernelOps.undoOp
-    // directly behind the timeline's back, and the private `hist[]` compound-undo was a redundant shadow.
-    // Fall back to the legacy direct path ONLY if UniversalHistory is absent (defensive).
-    document.addEventListener('keydown', function (e) {
-      if (!A || !A.db || !window.KernelOps) return;
-      if (!st || !st.active) return;
-      var key = (e.key || '').toLowerCase();
-      var UH = window.UniversalHistory;
-      if (e.ctrlKey && key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        if (UH && UH.undo) { UH.undo(); log('§GRID_UNDO via UniversalHistory.undo (shared timeline)'); return; }
-        var op = KernelOps.undoOp(A.db);                 // legacy fallback (no shared timeline)
-        log('§GRID_UNDO attempt op=' + (op ? op.op_type : 'none'));
-        if (op && op.op_type === 'GRID_MOVE') {
-          applyReplayedMove(op.parameters.axis, op.parameters.label, op.parameters.from,
-                            op.parameters.cascade, -1);
-        }
-      }
-      if ((e.ctrlKey && key === 'z' && e.shiftKey) || (e.ctrlKey && key === 'y')) {
-        e.preventDefault();
-        if (UH && UH.redo) { UH.redo(); log('§GRID_REDO via UniversalHistory.redo (shared timeline)'); return; }
-        var op2 = KernelOps.redoOp(A.db);                // legacy fallback
-        log('§GRID_REDO attempt op=' + (op2 ? op2.op_type : 'none'));
-        if (op2 && op2.op_type === 'GRID_MOVE') {
-          applyReplayedMove(op2.parameters.axis, op2.parameters.label, op2.parameters.to,
-                            op2.parameters.cascade, +1);
-        }
-      }
-    });
+    // Ctrl+Z / Ctrl+Y belong to the one timeline (common/history_bar.js -> universal_history._applyOp -> applyReplayedMove); a second handler here undid two drags at one press.
 
     log('§GRID_DRAG init — pointer events wired');
   }

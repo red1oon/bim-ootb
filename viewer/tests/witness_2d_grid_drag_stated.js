@@ -10,6 +10,7 @@
 //   GD3 each of them is DRAWN moved by the same amount (1 mm), whatever kind of mesh draws it, and nothing else is   GD4 the figures beside the line changed by the landed amount (1 mm), the others did not
 //   GD5 the plan is left finished, as the next camera change would leave it: same figures shown, same size, same ink; and the footprints it draws of moved elements stand at the new place   GD6 undo puts line, figures, DB and drawing back
 //   GD7 the place where a stated line stands is inside its own allowed range, so a press alone never makes it jump (every stated line, pure)
+//   GD8 two drags, then one Ctrl+Z: only the second goes back; the next Ctrl+Z puts the first back
 // REPORTED, not judged: reload 1, 2, 3 (where the line stands, where the elements stand); a drag of a skew stated line.
 // NO-OP: model A drags that moved 0 elements = FAIL. VACUOUS (exit 2): no stated axis-aligned line; on model B no element of a movable class = GD2, GD3 VACUOUS, said. INCONCLUSIVE (exit 2): model, browser or import library absent.
 // Breaks (MUST exit 1): GD_BREAK=cascade (class list emptied: GD2) · scene (drawn elements not moved: GD3) · figures (chains not rebuilt: GD4) · undo (undo does nothing: GD6).
@@ -58,7 +59,7 @@ function grabAt([label, by]) {
   return { from: best.p, to: px(to) };
 }
 const HOOK = 'function(){var P=CanvasRenderingContext2D.prototype,f=P.fillText;P.fillText=function(t){(this.canvas.__texts=this.canvas.__texts||[]).push(String(t));return f.apply(this,arguments);};}';
-const BREAKS = { cascade: () => GridDrag.loadRules(Object.assign({}, GridDrag.rules(), { clearance: [] })), figures: () => { DimChains.build = function () {}; }, undo: () => { window.UniversalHistory.undo = function () {}; }, scene: () => { THREE.BatchedMesh.prototype.setMatrixAt = THREE.InstancedMesh.prototype.setMatrixAt = function () { return this; }; } };
+const BREAKS = { cascade: () => GridDrag.loadRules(Object.assign({}, GridDrag.rules(), { clearance: [] })), figures: () => { DimChains.build = function () {}; }, undo: () => { document.addEventListener('keydown', e => { if (e.ctrlKey) e.stopImmediatePropagation(); }, true); window.addEventListener('keydown', e => { if (e.ctrlKey) e.stopImmediatePropagation(); }, true); }, scene: () => { THREE.BatchedMesh.prototype.setMatrixAt = THREE.InstancedMesh.prototype.setMatrixAt = function () { return this; }; } };
 
 async function open(PW, root, dbPath) {
   const LOG = [], srv = await serveBuilding(dbPath, { root, log: () => {} });
@@ -120,6 +121,10 @@ async function runAll(S, tag) {
   const canMove = await S.pg.evaluate(() => { const c = GridDrag.rules().clearance.map(r => r.class); return APP.db.exec('SELECT COUNT(*) FROM elements_meta WHERE ifc_class IN (' + c.map(() => '?').join(',') + ')', c)[0].values[0][0]; });
   const oracle = base ? base.rows : null; if (BREAK) await S.pg.evaluate(BREAKS[BREAK]);
   const { rows } = await runAll(S, 'STATED'), done = rows.filter(r => !r.unreachable);
+  // GD8
+  const two = done.filter(r => r.picked && Math.abs(r.delta) > MM).slice(0, 2); let gd8 = null;
+  if (two.length === 2) { const a = await S.read(); await S.drag(two[0].line, two[0].by); const b = await S.read(); await S.drag(two[1].line, two[1].by); const c = await S.read(); await S.undo(); const d = await S.read(); await S.undo(); const e = await S.read(), off = (p, q) => ['lines', 'db', 'scene'].reduce((n, k) => n + Object.keys(shift(p[k], q[k])).length, 0);
+    gd8 = { drags: off(a, b) > 0 && off(b, c) > 0, one: off(b, d), two: off(a, e) }; say('§W_GD GD8 two drags: after one Ctrl+Z ' + gd8.one + ' things differ from the state after the first drag (' + off(a, d) + ' from the start); after the second Ctrl+Z ' + gd8.two + ' differ from the start'); }
   // reported: the skew line, then three reloads
   if (G.skew.length) { let tried = null; for (const k of G.skew) { const a = await S.read(), n = S.LOG.length; await S.pg.evaluate(() => { APP.status.textContent = ''; }); const d = await S.drag(k, STEP); if (d.hidden) continue; const b = await S.read(); tried = { d, moved: Object.keys(shift(a.lines, b.lines)).length + Object.keys(shift(a.db, b.db)).length, log: S.LOG.slice(n).filter(l => /GridDrag/.test(l)).length }; break; } say('§W_GD REPORT skew line: ' + (tried ? 'things moved=' + tried.moved + ' log lines=' + tried.log + ' the user reads: ' + (tried.d.said || tried.d.status ? 'a message' : 'nothing') : 'none could be pressed')); }
   const pick = rows.filter(r => !r.unreachable).sort((a, b) => b.moved - a.moved)[0];
@@ -133,7 +138,7 @@ async function runAll(S, tag) {
   if (!done.length) stop('VACUOUS', 'no stated line could be pressed');
   const vac = !canMove; if (vac) say('§W_GD VACUOUS GD2 GD3: this model holds no element of a class a grid drag moves; nothing of the model can follow a line here');
   const every = k => R => R.every(r => r[k]), W = Witness('2D_GRID_DRAG_STATED').population(() => done).schema({ type: 'object', required: ['line', 'delta', 'moved'], properties: { line: { type: 'string' }, delta: { type: 'number' }, moved: { type: 'integer' } } })
-    .invariant('GD1 line and bubbles follow the pointer', every('gd1')).invariant('GD4 figures beside the line', every('gd4')).invariant('GD5 the plan is left finished', R => R.every(r => r.gd5 && r.feetAll)).invariant('GD6 undo', every('gd6')).invariant('GD7 no line jumps', () => !jumps.length);
+    .invariant('GD1 line and bubbles follow the pointer', every('gd1')).invariant('GD4 figures beside the line', every('gd4')).invariant('GD5 the plan is left finished', R => R.every(r => r.gd5 && r.feetAll)).invariant('GD6 undo', every('gd6')).invariant('GD7 no line jumps', () => !jumps.length).invariant('GD8 one Ctrl+Z, one drag', () => !!gd8 && gd8.drags && !gd8.one && !gd8.two);
   if (!vac) W.invariant('GD2 elements in the DB as on the inferred route, and not a no-op', R => R.every(r => r.gd2) && R.some(r => r.moved > 0)).invariant('GD3 elements drawn at their new place', every('gd3'));
   const r = W.redControl(R => R.map(x => Object.assign(x, { gd1: false }))).run(say);
   say('§W_GD_VERDICT ' + (r.fail ? 'FAIL' : 'PASS') + ' engine=page model=' + (DBF ? 'B' : 'A') + ' lines=' + done.length + '/' + rows.length + ' elements=' + total + ' judged=' + r.ran + ' fail=' + r.fail + (vac ? ' (GD2 GD3 vacuous)' : '')); process.exit(r.fail ? 1 : 0);
