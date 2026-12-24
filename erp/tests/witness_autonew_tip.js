@@ -59,7 +59,8 @@ const verdict = (id, v, info) => { if (v === 'PASS') pass++; else if (v === 'FAI
   let inv = [];
   if (ord) {
     await open(143); await gridIds();
-    for (let k = 0; k < 3; k++) { await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, ord.id); await sleep(1200);
+    for (let k = 0; k < 3; k++) { if (!(await page.$('tr[data-ad-record="' + ord.id + '"]'))) { await page.click('#idmp-toolbar [data-tb="toggle"]').catch(() => {}); await sleep(900); }   // a single-row tab opens as a form
+      await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, ord.id); await sleep(1200);
       const s = await snap(); if (s && s.currentKey == ord.id && await page.$(require('./doc_action.js').BTN)) break; }
     const n1 = LOG.length;
     if (await require('./doc_action.js').run(page, 'CO')) { for (let i = 0; i < 100 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(2000); }
