@@ -1240,6 +1240,9 @@
     var repost = !opts || opts.repost !== false;                                              // DocumentEngine.postImmediate → repost=true (:249)
     if (!repost && (doc.posted === 'Y')) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' AlreadyPosted'); return false; }
     var dtId = docTypeIdOf(trx, table, doc), dt = dtId ? T.dt(trx, dtId) : null, glcat = dt ? dt.gl_category_id : null;
+    if (dt && !nz(glcat)) {                                                                    // Doc.setDocumentType :1030-1083 - the document type names no category (0): the first type of the same base type, else the client's default category
+      var g1 = trx.q('SELECT gl_category_id AS g FROM c_doctype WHERE ad_client_id=? AND docbasetype=? LIMIT 1', [trx.env.client, dt.docbasetype])[0]; glcat = g1 && nz(g1.g) ? g1.g : null;
+      if (glcat == null) { var g2 = trx.q('SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? ORDER BY isdefault DESC LIMIT 1', [trx.env.client])[0]; glcat = g2 ? g2.g : null; } }
     if (!glcat && dt == null && BASETYPE[table] == null) { var g0 = trx.q("SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? AND isdefault='Y'", [trx.env.client])[0]; glcat = g0 ? g0.g : null; }
     var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, loadError = null, out = [], exc = null, excAs = null;
     var sp = trx.setSavepoint();                                                              // DocManager.postDocument :390 - one savepoint around every schema
