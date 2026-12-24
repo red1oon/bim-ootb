@@ -1228,6 +1228,11 @@
   // Doc.post (acct/Doc.java:246-420) for every schema; all-or-none per document: the doc is Posted='Y' only when every schema balanced.
   // DocManager.postDocument (acct/DocManager.java:390-470: every schema, all-or-none under one savepoint) ∘ Doc.post :560-700
   // (repost → deleteAcct :768-802 backs the schema's facts up into T_Fact_Acct_History first; deferred → Posted='d').
+  // Doc.setDocumentType :1030-1083 - the document type names no GL category (0): the first type of the same base type, else the client's default category
+  function glCategoryFallback(trx, dt) {
+    var r = dt ? trx.q('SELECT gl_category_id AS g FROM c_doctype WHERE ad_client_id=? AND docbasetype=? LIMIT 1', [trx.env.client, dt.docbasetype])[0] : null; if (r && nz(r.g)) return r.g;
+    r = trx.q('SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? ORDER BY isdefault DESC LIMIT 1', [trx.env.client])[0]; return r ? r.g : null;
+  }
   function post(trx, table, doc, opts) {
     var plug = _DP() && _DP().docClassFor(table), fn = DOC[table] || (plug && typeof plug.createFacts === 'function' ? plug.createFacts : null), key = table + '_id';   // a bundle's posting class (legacy IDocFactory): DocPoster registry, ONE registry for preview and Trx posting
     if (!fn) {
@@ -1240,9 +1245,6 @@
     var repost = !opts || opts.repost !== false;                                              // DocumentEngine.postImmediate → repost=true (:249)
     if (!repost && (doc.posted === 'Y')) { trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' AlreadyPosted'); return false; }
     var dtId = docTypeIdOf(trx, table, doc), dt = dtId ? T.dt(trx, dtId) : null, glcat = dt ? dt.gl_category_id : null;
-    if (dt && !nz(glcat)) {                                                                    // Doc.setDocumentType :1030-1083 - the document type names no category (0): the first type of the same base type, else the client's default category
-      var g1 = trx.q('SELECT gl_category_id AS g FROM c_doctype WHERE ad_client_id=? AND docbasetype=? LIMIT 1', [trx.env.client, dt.docbasetype])[0]; glcat = g1 && nz(g1.g) ? g1.g : null;
-      if (glcat == null) { var g2 = trx.q('SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? ORDER BY isdefault DESC LIMIT 1', [trx.env.client])[0]; glcat = g2 ? g2.g : null; } }
     if (!glcat && dt == null && BASETYPE[table] == null) { var g0 = trx.q("SELECT gl_category_id AS g FROM gl_category WHERE ad_client_id=? AND isdefault='Y'", [trx.env.client])[0]; glcat = g0 ? g0.g : null; }
     var tid = TABLE_ID[table] || ML.tableIdOf(trx, table), per = periodId(trx, doc.dateacct || doc.movementdate || doc.datedoc), why = null, whyStatus = 'E', deferred = false, loadError = null, out = [], exc = null, excAs = null;
     var sp = trx.setSavepoint();                                                              // DocManager.postDocument :390 - one savepoint around every schema
@@ -1277,6 +1279,7 @@
         if (F.err) { why = F.err; excAs = as; return; }
         F.balance();
         F.lines.forEach(function (f) {
+          if (F.ctx && !nz(glcat)) f.gl_category_id = glCategoryFallback(trx, dt);              // commitment facts only so far: a project issue still books none where legacy books the default (bim-compiler prompts/SQLiteIDEMPIERE.md §G5 RESULT, open)
           if (F.ctx && f.qty == null) f.qty = 0;                                                // Fact_Acct.Qty of a line without a quantity (measured: 0, not empty)
           var dl = f._dl; delete f._dl;
           if (!nz(f.ad_org_id)) f.ad_org_id = dl && nz(dl.ad_org_id) ? dl.ad_org_id : doc.ad_org_id;
