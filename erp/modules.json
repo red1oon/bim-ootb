@@ -217,7 +217,7 @@
   "erp/ninja_model.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/ninja_pill.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/ninja_excel.js","erp/ninja_rule.js","erp/overlay/boot.js","erp/overlay_kit.js"],"notDeps":[],"owner":""},
   "erp/ninja_rule.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "erp/ninja_stage.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/model_initial_defaults.js","erp/model_layer.js","erp/model_master.js"],"notDeps":[],"owner":["prompts/ERP_IDEMPIERE_UX_PARITY.md","prompts/ERP_MIS_WINDOW_FROM_CSV.md"]},
+  "erp/ninja_stage.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/model_initial_defaults.js","erp/model_layer.js","erp/model_master.js"],"notDeps":[],"owner":["prompts/SQLiteIDEMPIERE.md","prompts/ERP_IDEMPIERE_UX_PARITY.md","prompts/ERP_MIS_WINDOW_FROM_CSV.md"]},
   "erp/ninja_starter.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/nl_port.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/sql_lens.js"],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "erp/odoo_descriptor.js": {"load":"lazy","lazyGroup":"erp/idempiere.html","precache":true,"deps":[],"uses":["erp/erp_descriptor.js","erp/idmp_session.js"],"notDeps":[],"owner":"prompts/RENDERER2_ODOO.md"},
