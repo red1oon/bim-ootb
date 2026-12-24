@@ -38,9 +38,12 @@ const cf = args => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROO
   const got = await server(calls), list = got.get(1) && got.get(1).result && got.get(1).result.tools;
   const inconclusive = [];
   if (!list) inconclusive.push('the server answered no tools/list');
+  const sw = t => String(t).replace(/^(§SHIP_SW\b.*?\bwritten=)\d+/m, '$1N');
   let same = 0;
   calls.forEach((c, k) => {
-    const s = got.get(10 + k), st = s && s.result && s.result.content && s.result.content[0].text, r = cf(c.argv), ok = st != null && r.status === 0 && r.stdout === st + '\n';
+    // the check writes the service workers before its audit and says how many it HAD to write: the first of the two runs writes 3, the second finds them written (0).
+    //   That one count is set aside; anything else on the line, or elsewhere, still has to be the same (bim-ootb #4329: this was the witness's red on main, same=9/10)
+    const s = got.get(10 + k), st = s && s.result && s.result.content && s.result.content[0].text, r = cf(c.argv), ok = st != null && r.status === 0 && sw(r.stdout) === sw(st + '\n');
     if (ok) same++;
     say(`  §CODEFACTS_CLI_VERB verb=${c.verb} tool=${c.tool} arg=${JSON.stringify(c.argv[1])} server_chars=${st == null ? '-' : st.length} cli_chars=${r.stdout.length} exit=${r.status} same=${ok ? 'Y' : 'N'}`);
   });
@@ -80,12 +83,14 @@ const cf = args => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROO
   // red controls
   const u = cf(['no_such_verb']), red1 = u.status === 1 && /unknown verb "no_such_verb"/.test(u.stderr) && /code-facts: facts about/.test(u.stderr);
   const cut = helpRows.filter(r => r !== VERBS[0][0]), red2 = names.filter(n => !VERBS.filter(v => cut.includes(v[0])).map(v => v[1]).includes(n)).includes(VERBS[0][1]);
-  say(`  §CODEFACTS_CLI_RED unknown_verb detected=${red1 ? 'Y' : 'N'} · help_row_removed detected=${red2 ? 'Y' : 'N'}`);
+  // the count set aside for the check verb hides nothing else: the same line with another fails= is still a difference
+  const L = (w, f) => 'x\n§SHIP_SW verdict=PASS apps=3 written=' + w + ' fails=' + f + '\ny\n', red4 = sw(L(3, 0)) === sw(L(0, 0)) && sw(L(3, 0)) !== sw(L(3, 1)) && sw('§SHIP_OK written=3') !== sw('§SHIP_OK written=0');
+  say(`  §CODEFACTS_CLI_RED unknown_verb detected=${red1 ? 'Y' : 'N'} · help_row_removed detected=${red2 ? 'Y' : 'N'} · another_difference_on_the_check_line detected=${red4 ? 'Y' : 'N'}`);
   if (!same && !calls.length) inconclusive.push('0 verbs judged');
-  if (!red1 || !red2 || !red3) inconclusive.push('a red control was not detected');
+  if (!red1 || !red2 || !red3 || !red4) inconclusive.push('a red control was not detected');
   const pass = same === calls.length && helpOk && pureOk && !named && !net && b1env && b1out && b1q;
   const verdict = inconclusive.length ? 'INCONCLUSIVE' : pass ? 'PASS' : 'FAIL';
   inconclusive.forEach(x => say('  §CODEFACTS_CLI_INCONCLUSIVE ' + x));
-  say(`§CODEFACTS_CLI verbs=${calls.length} same=${same}/${calls.length} help_rows=${helpRows.length} pure=${pureOk ? 'Y' : 'N'} isolated=${!named && !net ? 'Y' : 'N'} dict_private=${b1env && b1out && b1q ? 'Y' : 'N'} red=${[red1, red2, red3].filter(Boolean).length}/3 verdict=${verdict}`);
+  say(`§CODEFACTS_CLI verbs=${calls.length} same=${same}/${calls.length} help_rows=${helpRows.length} pure=${pureOk ? 'Y' : 'N'} isolated=${!named && !net ? 'Y' : 'N'} dict_private=${b1env && b1out && b1q ? 'Y' : 'N'} red=${[red1, red2, red3, red4].filter(Boolean).length}/4 verdict=${verdict}`);
   process.exit(verdict === 'PASS' ? 0 : 1);
 })();
