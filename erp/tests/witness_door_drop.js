@@ -210,17 +210,17 @@ async function snap(page) {
   return page.evaluate(function () {
     var cellsOf = function (tr) { var o = {}; Array.prototype.forEach.call(tr.querySelectorAll('td[data-ad-col]'), function (td) { o[td.getAttribute('data-ad-col')] = td.textContent.trim(); }); return o; };
     var form = {}; Array.prototype.forEach.call(document.querySelectorAll('#idmp-inline-mount input[data-col], #idmp-inline-mount select[data-col]'), function (e) { form[e.getAttribute('data-col')] = e.value; });
-    return { tabs: Array.prototype.map.call(document.querySelectorAll('#idmp-tabstrip .idmp-adtab'), function (e) { return e.textContent.trim(); }), wins: Array.prototype.map.call(document.querySelectorAll('#idmp-wintabs .idmp-wintab .lbl'), function (e) { return e.textContent.trim(); }),
-      active: (document.querySelector('#idmp-tabstrip .idmp-adtab.active') || { textContent: '' }).textContent.trim(),
+    return { tabs: window.IdmpGridTab.tabs().map(function (t) { return t.name; }), wins: Array.prototype.map.call(document.querySelectorAll('#idmp-wintabs .idmp-wintab .lbl'), function (e) { return e.textContent.trim(); }),
+      active: ((window.IdmpGridTab.tabs().filter(function (t) { return t.active; })[0] || {}).name || ''),
       rows: Array.prototype.map.call(document.querySelectorAll('tr[data-ad-record]'), function (tr) { return { table: tr.getAttribute('data-ad-table'), id: tr.getAttribute('data-ad-record'), cells: cellsOf(tr) }; }),
       form: form, status: document.getElementById('idmp-status-main').textContent, finds: document.querySelectorAll('#idmp-find-ov').length + document.querySelectorAll('#idmp-find-mask').length };   // finds: a Find panel on screen (W-ZOOM-REOPEN: a form under a stale panel is not 'the form is shown')
   });
 }
 async function grid(page) { var s = await snap(page); if (!s.rows.length) { await page.click('#idmp-toolbar [data-tb="toggle"]'); await sleep(900); s = await snap(page); } return s; }
 async function tab(page, name) {
-  var ok = await page.evaluate(function (n) { var e = Array.prototype.filter.call(document.querySelectorAll('#idmp-tabstrip .idmp-adtab'), function (x) { return x.textContent.trim() === n; })[0]; if (e) e.click(); return !!e; }, name);
+  var ok = await require('./tab_nav.js').goTab(page, name);
   if (!ok) throw new Error('no tab ' + name);
-  await page.waitForFunction(function (n) { return (document.querySelector('#idmp-tabstrip .idmp-adtab.active') || { textContent: '' }).textContent.trim() === n; }, { timeout: 20000 }, name); await sleep(1100);
+  await page.waitForFunction(function (n) { return ((window.IdmpGridTab.tabs().filter(function (t) { return t.active; })[0] || {}).name || '') === n; }, { timeout: 20000 }, name); await sleep(1100);
 }
 async function homeCount(page, label) {   // the Home screen's tile, as the user reads it
   await page.waitForFunction(function () { return !!document.querySelector('#idmp-home .ds'); }, { timeout: 60000 }); await sleep(1800);

@@ -30,7 +30,7 @@ const serve = (mut) => new Promise((r) => { const s = http.createServer((req, re
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(b); }); }); s.listen(0, () => r(s)); });
 async function newRow(pg) { await pg.click('#idmp-toolbar [data-tb="new"]'); await pg.waitForSelector('#idmp-inline-mount .cfrow', { timeout: 15000 }); await pg.waitForTimeout(1200); }
 async function lineForm(pg) {
-  await pg.click('#idmp-tabstrip >> text=Order Line', { timeout: 10000 }); await pg.waitForTimeout(1500); await newRow(pg);
+  await require('./tab_nav.js').goTab(pg, 'Order Line'); await pg.waitForTimeout(1500); await newRow(pg);
   await pg.selectOption('#idmp-inline-mount [data-col="m_product_id"]', String(PRODUCT)); await pg.waitForTimeout(1500);
   const q = await pg.$('#idmp-inline-mount [data-col="qtyentered"]'); if (q) { await q.fill('1'); await q.evaluate((e) => e.dispatchEvent(new Event('change', { bubbles: true }))); }
   await pg.waitForTimeout(800);

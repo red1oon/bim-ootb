@@ -48,7 +48,7 @@ async function ringSale(st, base, relayUrl, qty) {
   await p.click('#idmp-toolbar [data-tb="save"]'); await sleep(1400);
   const sel1 = st.L.slice(n0).filter(l => /§CRUD-CREATE-SEL table=c_order id=/.test(l)).pop();
   const oid = Number((/id=(-?\d+)/.exec(sel1 || '') || [])[1]);
-  await p.click('#idmp-tabstrip >> text=Order Line'); await sleep(900);
+  await require('./tab_nav.js').goTab(p, 'Order Line'); await sleep(900);
   await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
   await p.selectOption(sel('m_product_id'), '123'); await sleep(300);
   const qi = p.locator('#idmp-inline-mount input[data-col="qtyentered"]').first();
@@ -60,7 +60,7 @@ async function ringSale(st, base, relayUrl, qty) {
   await pe.fill('61.75'); await pe.blur();
   await p.locator('#idmp-inline-mount input[data-col="priceactual"]').first().fill('61.75').catch(() => {});
   await p.click('#idmp-toolbar [data-tb="save"]'); await sleep(1400);
-  await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900);
+  await require('./tab_nav.js').goTab(p, 0); await sleep(900);
   await p.evaluate(i => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => Number(x.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, oid);
   await sleep(900);
   n0 = st.L.length;

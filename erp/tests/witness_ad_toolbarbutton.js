@@ -73,7 +73,7 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { f
       const n0 = PAGELOG.length;
       const opened = await page.evaluate(({ win, table }) => { const before = document.getElementById('idmp-status') ? document.getElementById('idmp-status').textContent : ''; window.IdmpHost.focus('tbb', { window: win, table: table }); return before; }, t);
       await hold(1800);
-      const onTab = await page.evaluate(tn => { const a = document.querySelector('#idmp-tabstrip .idmp-adtab.active'); return a ? a.getAttribute('title') || a.textContent : null; }, t.table);
+      const onTab = await page.evaluate(tn => { const a = window.IdmpGridTab.tabs().filter(t => t.active)[0]; return a ? 'TabLevel ' + a.level + ' · ' + a.table : null; }, t.table);
       const notInMenu = PAGELOG.slice(n0).some(l => /not in this menu/.test(l)) || await page.evaluate(() => /not in this menu/.test((document.getElementById('idmp-status') || {}).textContent || ''));
       if (notInMenu || !onTab || onTab.indexOf(t.table) < 0) { t2skip.push(t.win + '/' + t.table + (notInMenu ? ' (not in the role\'s menu)' : ' (tab not reached: ' + onTab + ')')); continue; }
       const got = (await gearItems(false)).filter(c => !sqlLogic.has(c));

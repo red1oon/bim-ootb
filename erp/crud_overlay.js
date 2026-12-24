@@ -176,6 +176,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     try {
       if (_inlineContentDirty()) { ev.preventDefault(); ev.returnValue = ''; }
       _bufferDraft();
+      _parked.map(function (p) { return p.host; }).forEach(function (h) { if (_useHost(h)) { if (_inlineContentDirty()) { ev.preventDefault(); ev.returnValue = ''; } _bufferDraft(); } });   // the other editor on the page
     } catch (e) {}
   });
 
@@ -1450,6 +1451,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     });
   }
   function saveForm(verb, e, orig, id) {
+    var _ownHost = _inlineHost;   // the hooks below may answer later: the save ends on the editor it began on
     var vals = gatherVals(e);
     var _cx = _coExtras(e); Object.keys(_cx).forEach(function (c) { if (!Object.prototype.hasOwnProperty.call(vals, c)) vals[c] = _cx[c]; });   // §CP callout-set columns with no form field
     if (verb === 'create' && _inlineHost && _inlineSeed) Object.keys(_inlineSeed).forEach(function (k) { if (vals[k] == null || vals[k] === '') vals[k] = _inlineSeed[k]; });
@@ -1459,6 +1461,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     // W-*-SAVE: faithful M*.beforeSave ports): a hook REJECT blocks the save with the hook's error string;
     // hook-DERIVED values fill the form/op (the info.derived seam) BEFORE the field-level checks (see above).
     fireBeforeSaveHooks(e, vals, orig, function (mv) {
+      if (_ownHost) _useHost(_ownHost);
       if (mv && !mv.ok) {
         var rt = _refusalText(), s0 = fhost.querySelector('.cfe');                                   // §D12.3 P1: legacy's status line when the model saved its error (GridTable.dataSavePO)
         if (rt) { if (s0) s0.textContent = ''; _statusLineError(rt); toast(rt); }
@@ -1597,7 +1600,22 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     return '<div class="ic-bar" role=toolbar>' + b.join('') + '<span class=ic-grow></span><span class=ic-dirty style="display:none">' + esc(T('inline.unsaved', '● unsaved')) + '</span></div>' +
       (canU || isCreate ? '' : '<div class=ic-ro>This record is read-only per its dictionary.</div>');
   }
+  // §LF-DETAILPANE: two inline editors can stand on the page at once (the header's form and the detail pane's row or form). The variables above are the CURRENT one's; the other's are parked here
+  //   whole and come back when its host is used again: by a seam call (useInline) or by an event inside it.
+  var _parked = [];
+  function _useHost(host) {
+    if (!host) return false; if (host === _inlineHost) return true;
+    var i = _parked.findIndex(function (p) { return p.host === host; }); if (i < 0) return false;
+    var p = _parked.splice(i, 1)[0]; _park();
+    _inlineHost = fhost = p.host; _inlineOpts = p.opts; _inlineBaseline = p.baseline; _inlinePendingNew = p.pendingNew; _inlineSeed = p.seed; _formCtx = p.ctx; _co = p.co; if (global.APP) global.APP._winCtx = p.winCtx; return true;
+  }
+  function _park() {
+    if (_inlineHost && _formCtx && _formCtx.inline) _parked.push({ host: _inlineHost, opts: _inlineOpts, baseline: _inlineBaseline, pendingNew: _inlinePendingNew, seed: _inlineSeed, ctx: _formCtx, co: _co, winCtx: _formCtx.winCtx });
+    // an editor whose host left the page is gone; one drawn before its host is put on the page is not
+    _parked = _parked.filter(function (p) { var on = document.contains(p.host); if (on) p.host._icSeen = true; return on || !p.host._icSeen; }).slice(-4);
+  }
   function renderInline(verb, e, vals, orig, id, host, opts) {
+    var seed = _inlineSeed; _parked = _parked.filter(function (p) { return p.host !== host; }); if (_inlineHost !== host) { _inlineSeed = _seedBefore; _park(); _inlineSeed = seed; }
     fhost = host; _inlineHost = host; _inlineOpts = opts || {}; _inlinePendingNew = false;
     var rowHtml = function (f) {
       // data-ad-table/data-ad-column keep the host contract (IdmpHost.locate / ShowMe / lens field-targeting,
@@ -1610,7 +1628,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     // §LF-SHELL item 3: each field in its dictionary row and column (ad_form_layout.js); a cell the engine has no input for (a Button) is the host's. A field the tab does not display is kept off the screen, its value with it.
     var lay = typeof _inlineOpts.layout === 'function' ? _inlineOpts.layout() : null, byCol = {}, rest = document.createElement('div'), frag = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
     (e.fields || []).forEach(function (f) { byCol[String(f.col).toLowerCase()] = f; });
-    if (lay) host.appendChild(global.AdFormLayout.build(lay, function (c) {
+    if (lay) host.appendChild((_inlineOpts.build || global.AdFormLayout.build)(lay, function (c) {
       var lc = String(c.field.columnName).toLowerCase(), f = byCol[lc]; if (!f) return _inlineOpts.cellFor ? _inlineOpts.cellFor(c.field) : null;
       delete byCol[lc]; f.lines = c.field.numLines; return frag(rowHtml(f));
     }));
@@ -1626,9 +1644,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     // baseline = the values AS RENDERED (populateRefs picks the selected option, fieldInput normalizes dates/numbers),
     //   so a freshly-mounted form reads CLEAN — dirty is a true user delta, not a render-normalization artifact.
     _inlineBaseline = gatherVals(e);
-    host.addEventListener('input', function () { applyAdLogic(e); _refreshInlineDirty(); _scheduleQuietBuffer(); });
+    host.addEventListener('input', function () { _useHost(host); applyAdLogic(e); _refreshInlineDirty(); _scheduleQuietBuffer(); });
     host.addEventListener('change', function (ev) {
-      applyAdLogic(e);
+      _useHost(host); applyAdLogic(e);
       // §P3 — a DEPENDENT lookup refresh: changing @C_BPartner_ID@ must re-narrow C_BPartner_Location_ID.
       // valRuleOnly, because a full re-run would reset every list select to its render-time data-cur.
       populateRefs(e, orig, { valRuleOnly: true });
@@ -1654,14 +1672,14 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     //   (@token@ DefaultValue, preference defaults, GridTab.dataNew:1179-1181's New-time callout fan).
     var baselineFor = function (v) { return v === 'create' ? null : (_inlineBaseline || orig); };
     var save = function () { if (!_inlineDirty()) return; saveForm(verb, e, baselineFor(verb), id); };
-    var wire = function (v, fn) { var b = host.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.addEventListener('click', fn); };
+    var wire = function (v, fn) { var b = host.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.addEventListener('click', function () { _useHost(host); fn(); }); };
     wire('save', save);
     wire('savenew', function () { if (!_inlineDirty()) return; _inlinePendingNew = true; saveForm(verb, e, baselineFor(verb), id); });
     wire('ignore', function () { ignoreInline(verb); });
     wire('refresh', function () { if (_inlineOpts && typeof _inlineOpts.refresh === 'function') _inlineOpts.refresh(); });
     wire('new', function () { if (_inlineOpts && typeof _inlineOpts.onNew === 'function') _inlineOpts.onNew(); });
     wire('copy', function () { if (_inlineOpts && typeof _inlineOpts.onCopy === 'function') _inlineOpts.onCopy(); });
-    _formCtx = { verb: verb, e: e, id: id, baseline: orig || {}, inline: true };
+    _formCtx = { verb: verb, e: e, id: id, baseline: orig || {}, inline: true, winCtx: global.APP && global.APP._winCtx };
     _cancelQuietBuffer();
     if (verb === 'update' && !_tryResume(e, id)) _offerDraftRestore(e, id);
     _refreshInlineDirty();
@@ -1695,35 +1713,33 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   var _inlineSeed = null;
   // The newest mount request wins. The host re-renders while a form's record read is still pending, and those reads can finish out of order: an older one landing last made its abandoned mount the form, so every later read of the
   //   fields went to inputs nobody can see and a real edit answered "No changes" (W-DELETE-PO C13: edit a record, reload, edit it again).
-  var _inlineReq = 0;
+  var _inlineReq = {}, _seedBefore = null;   // one counter per place an editor stands in (opts.slot): the pane's mount never makes the header's stale
   function editInline(table, id, host, opts) {
-    opts = opts || {}; _inlineSeed = null;
-    var req = ++_inlineReq;
+    opts = opts || {}; var slot = opts.slot || 'form', req = _inlineReq[slot] = (_inlineReq[slot] || 0) + 1;
     _ensureStore(function () {
       var key = String(table || '').toLowerCase(), e = entryFor(key);
       if (!e) { console.log('§INPLACE-EDIT table=' + key + ' skipped (no crud spec)'); if (typeof opts.onUnsupported === 'function') opts.onUnsupported(); return; }
       getRecord(key, function (rec) {
-        if (req !== _inlineReq) { console.log('§INLINE-STALE-MOUNT table=' + key + ' id=' + (id == null ? 'null' : id) + ' req=' + req + ' newest=' + _inlineReq + ' skipped'); return; }
-        var vals = assignVals(e, rec || {});
+        if (req !== _inlineReq[slot]) { console.log('§INLINE-STALE-MOUNT table=' + key + ' id=' + (id == null ? 'null' : id) + ' req=' + req + ' newest=' + _inlineReq[slot] + ' skipped'); return; }
+        var vals = assignVals(e, rec || {}); _seedBefore = _inlineSeed; _inlineSeed = null;
         renderInline('update', e, vals, rec || {}, id == null ? null : id, host, opts);
       }, id == null ? null : id);
     });
   }
   function createInline(table, host, opts) {
-    opts = opts || {}; _inlineReq++;
+    opts = opts || {}; _inlineReq[opts.slot || 'form'] = (_inlineReq[opts.slot || 'form'] || 0) + 1;
     _ensureStore(function () {
       var key = String(table || '').toLowerCase(), e = entryFor(key);
       if (!e || !CORE.verbEnabled(e, 'create')) { console.log('§INPLACE-NEW table=' + key + ' skipped (create not permitted)'); if (typeof opts.onUnsupported === 'function') opts.onUnsupported(); return; }
       var vals = CORE.defaultsFor(e, today());
       _seedDocNoPreview(e, vals);
-      _inlineSeed = opts.seedVals || null;   // §GT: host-supplied parent link (child tab)
+      _seedBefore = _inlineSeed; _inlineSeed = opts.seedVals || null;   // §GT: host-supplied parent link (child tab)
       if (opts.seedVals) { var _sk = Object.keys(opts.seedVals); for (var _si = 0; _si < _sk.length; _si++) vals[_sk[_si]] = opts.seedVals[_sk[_si]]; }
       renderInline('create', e, vals, null, null, host, opts);
     });
   }
   function copyInline(table, fromId, host, opts) {
-    _inlineReq++;
-    opts = opts || {}; _inlineSeed = opts.seedVals || null;
+    opts = opts || {}; _inlineReq[opts.slot || 'form'] = (_inlineReq[opts.slot || 'form'] || 0) + 1; _seedBefore = _inlineSeed; _inlineSeed = opts.seedVals || null;
     _ensureStore(function () {
       var key = String(table || '').toLowerCase(), e = entryFor(key);
       if (!e || !CORE.verbEnabled(e, 'create')) { console.log('§INPLACE-COPY table=' + key + ' skipped (create not permitted)'); if (typeof opts.onUnsupported === 'function') opts.onUnsupported(); return; }
@@ -2056,14 +2072,14 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     }
     _formCtx = null;
     if (inline) {
-      var io = _inlineOpts, pend = _inlinePendingNew; _inlinePendingNew = false;
+      var io = _inlineOpts, pend = _inlinePendingNew, ih = _inlineHost;
+      _inlineHost = null; _inlineBaseline = null; _inlineOpts = null; _inlinePendingNew = false; fhost = form;   // let go first: onDirty below may make the page's other editor the current one
       // inline saved → clear dirty in place; the host's overlay:committed refold re-mounts the editor from the new tip.
-      if (saved && _inlineHost) {
-        ['save', 'savenew', 'ignore'].forEach(function (v) { var b = _inlineHost.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.disabled = true; });
-        var p2 = _inlineHost.querySelector('.ic-dirty'); if (p2) p2.style.display = 'none';
+      if (saved) {
+        ['save', 'savenew', 'ignore'].forEach(function (v) { var b = ih.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.disabled = true; });
+        var p2 = ih.querySelector('.ic-dirty'); if (p2) p2.style.display = 'none';
         if (io && typeof io.onDirty === 'function') { try { io.onDirty(false); } catch (e) {} }
       }
-      _inlineHost = null; _inlineBaseline = null; _inlineOpts = null; fhost = form;
       // a saved CREATE leaves new-mode: Save&New → a fresh blank record (pend); plain Save → host shows the new row.
       if (saved && fverb === 'create' && io) {
         if (pend && typeof io.onNew === 'function') io.onNew();
@@ -3200,6 +3216,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     setField: setField,   // bim-compiler prompts/CLI_ERP_IVR.md §38b F3: a field edit with no editor on screen (Kanban card drop), cb(verdict) = editCell's write
                     editCell: editCell,   // P4 (W-INPLACE-GRID-LIVE): row-wise grid cell edit → ONE signed CRUD_UPDATE (GridView parity)
                     previewInline: previewInline,   // §SAVE-PREVIEW (ERP_FRIENDLY_OPS_LENS.md §16): the Save chain up to the commit, nothing committed
+                    inlineHost: function () { return _inlineHost; }, useInline: _useHost,   // §LF-DETAILPANE: make the editor standing in this host the current one -> false when there is none
                     saveInline: saveInline,   // §GT (W-GRIDTAB-LIVE): onSave0 seam — Save the inline form, report ok/REJECT to the navigating host
                     ignoreInline: ignoreInline, inlineDirty: _inlineDirty, formNeedsSave: _inlineContentDirty,   // Leg 4 (W-DIRTY-GATE): content-aware "leaving loses real work?" seam
                     formValues: function () { return _formCtx ? gatherVals(_formCtx.e) : null; },   // §P2 (W-PARITY-REFLIST): read-only witness seam — the open form's values AS THE ENGINE READS THEM (Y/N for a Yes-No)

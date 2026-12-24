@@ -145,7 +145,7 @@ const PUU = '6f1f9b8e-1d0a-4c55-9a3e-18c2b1f00a01', BUU = '6f1f9b8e-1d0a-4c55-9a
       rowsA.process && rowsA.process.name === NEWNAME && nameInPack === NEWNAME.replace(/&/g, '&amp;') && rowsB.process && rowsB.process.name === NEWNAME, { saveLine, nameInPack, a: rowsA.process && rowsA.process.name, b: rowsB.process && rowsB.process.name });
 
     // ── O6 the Pack Out window, the user's path ──
-    const step = async (label) => console.log('§WPO O6 step ' + label + ' ' + JSON.stringify(await A.evaluate(() => ({ find: !!document.getElementById('idmp-find-ov'), mount: !!document.getElementById('idmp-inline-mount'), tab: (document.querySelector('#idmp-tabstrip .idmp-adtab.active') || {}).title || null, status: ((document.getElementById('idmp-status') || {}).innerText || '').slice(0, 120), newBtn: (() => { const b = document.querySelector('#idmp-toolbar [data-tb="new"]'); return b ? (b.disabled ? 'disabled' : 'enabled') : 'absent'; })() }))));
+    const step = async (label) => console.log('§WPO O6 step ' + label + ' ' + JSON.stringify(await A.evaluate(() => ({ find: !!document.getElementById('idmp-find-ov'), mount: !!document.getElementById('idmp-inline-mount'), tab: (window.IdmpGridTab.tabs().filter(t => t.active)[0] || {}).name || null, status: ((document.getElementById('idmp-status') || {}).innerText || '').slice(0, 120), newBtn: (() => { const b = document.querySelector('#idmp-toolbar [data-tb="new"]'); return b ? (b.disabled ? 'disabled' : 'enabled') : 'absent'; })() }))));
     await openWin(A, 50003); await step('opened');
     if (await A.locator('#idmp-find-ov').count()) await A.click('#idmp-find-ov [data-find-ok]').catch(() => {});
     if (!(await A.locator('#idmp-inline-mount').count())) { await A.click('#idmp-toolbar [data-tb="new"]'); await A.waitForSelector('#idmp-inline-mount .cfrow', { timeout: 10000 }); }
@@ -153,7 +153,7 @@ const PUU = '6f1f9b8e-1d0a-4c55-9a3e-18c2b1f00a01', BUU = '6f1f9b8e-1d0a-4c55-9a
       if (/checkbox/.test(tag)) { if (!(await L.isChecked())) await L.click(); } else if (/SELECT/.test(tag)) { await L.selectOption(v); await L.dispatchEvent('change'); } else { await L.fill(v); await L.dispatchEvent('change'); } return 'ok'; };
     const f1 = [await fill('name', 'wpo_window'), await fill('pk_version', '1.0.5'), await fill('version', '13'), await fill('releaseno', 'all'), await fill('isexportdictionaryentity', 'Y')];
     await A.click('#idmp-toolbar [data-tb="save"]'); await A.waitForTimeout(2500);
-    await A.click('#idmp-tabstrip .idmp-adtab[title$="· AD_Package_Exp_Detail"]'); await A.waitForTimeout(1500);
+    await require('./tab_nav.js').goTab(A, { table: 'AD_Package_Exp_Detail' }); await A.waitForTimeout(1500);
     if (!(await A.locator('#idmp-inline-mount').count())) { await A.click('#idmp-toolbar [data-tb="new"]'); await A.waitForSelector('#idmp-inline-mount .cfrow', { timeout: 10000 }); }
     console.log('§WPO O6 detail form: ' + JSON.stringify(await A.evaluate(() => ({ typeOptions: [...(document.querySelector('#idmp-inline-mount select[data-col="type"]') || { options: [] }).options].map(o => o.value + '=' + o.text).slice(0, 30) }))));
     const typeOpt = 'X';   // AD_Package_Exp_Detail.Type X = Form (TYPE_Form). Not P: the twin's process picker offers the first 200 processes only (crud_overlay LIMIT 200, a named divergence of the generic lookup, ERP_FRIENDLY_OPS_LENS.md §25.1) and our process sorts past it
@@ -163,7 +163,7 @@ const PUU = '6f1f9b8e-1d0a-4c55-9a3e-18c2b1f00a01', BUU = '6f1f9b8e-1d0a-4c55-9a
     if (!procOpt) console.log('§WPO O6 form options: ' + JSON.stringify(await A.locator('#idmp-inline-mount select[data-col="ad_form_id"]').first().locator('option').evaluateAll(os => ({ n: os.length, match: os.filter(o => /Receipt/i.test(o.text)).map(o => o.value + '=' + o.text) }))));
     f2.push(procOpt ? await fill('ad_form_id', procOpt) : 'no form option');
     await A.click('#idmp-toolbar [data-tb="save"]'); await A.waitForTimeout(2500);
-    await A.click('#idmp-tabstrip .idmp-adtab[title$="· AD_Package_Exp"]'); await A.waitForTimeout(1500);
+    await require('./tab_nav.js').goTab(A, { table: 'AD_Package_Exp' }); await A.waitForTimeout(1500);
     if (!(await A.locator('#idmp-inline-mount').count())) { await A.click('#idmp-toolbar [data-tb="toggle"]'); await A.waitForTimeout(1200); }   // the header comes back in grid view: the form shows its button
     console.log('§WPO O6 header form: ' + JSON.stringify(await A.evaluate(() => ({ cols: [...new Set([...document.querySelectorAll('#idmp-inline-mount [data-col]')].map(e => e.getAttribute('data-col')))], buttons: [...document.querySelectorAll('#idmp-inline-mount button, #idmp-inline-mount [data-btn], #idmp-inline-mount .idmp-btnfield')].map(e => e.outerHTML.slice(0, 160)).slice(0, 10) }))));
     const dl = A.waitForEvent('download', { timeout: 20000 }).catch(() => null);

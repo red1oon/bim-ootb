@@ -49,7 +49,7 @@ var fails = 0, judged = 0; function ck(ok, what, info) { judged++; if (!ok) fail
     ck(phA.placeholder && !phA.home && A.errs.length === 0, 'core alone (extension scripts blocked): login works, the original placeholder shows, no Home, no page errors', { ph: phA, errs: A.errs });
     // open + close a window on the core alone
     var okA = await A.page.evaluate(function () { document.querySelectorAll('#idmp-tree .idmp-row:not(.leaf)').forEach(function (r) { if (!r.parentElement.classList.contains('open')) r.click(); }); var leaf = [].filter.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), function (x) { return x.querySelector('.nm').textContent.trim() === 'Business Partner'; })[0]; if (!leaf) return false; leaf.click(); return true; });
-    await A.page.waitForTimeout(700); ck(okA && (await A.page.evaluate(function () { return !!document.querySelector('#idmp-content table.idmp-grid, #idmp-content .idmp-form, #idmp-tabstrip'); })), 'core alone: a window opens', null);
+    await A.page.waitForTimeout(700); ck(okA && (await A.page.evaluate(function () { return !!document.querySelector('#idmp-content table.idmp-grid, #idmp-content .idmp-form, #idmp-breadcrumb .bc-cur'); })), 'core alone: a window opens', null);
     await A.page.close();
     var B = await boot({ base: base }), fpB0 = await fp(B.page);
     ck(JSON.stringify(fpB0.objs) === JSON.stringify(fpA.objs) && fpB0.ext.length === 0, 'extensions ON: main-schema objects after login + Home render == core alone, and no extension view inside db.export()', { extra: fpB0.objs.filter(function (o) { return fpA.objs.indexOf(o) < 0; }), inExport: fpB0.ext });

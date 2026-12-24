@@ -60,7 +60,7 @@ const done = () => { console.log('§LFW_VERDICT ' + (fail ? 'FAIL' : pass ? 'PAS
       ok('B3', 'First / Previous / Next / Last enabled as legacy in the same states', N < 3 ? null : !bad3.length, KS.length - bad3.length + ' of ' + KS.length + ' states' + (bad3.length ? ' bad=' + bad3.join(' ') : '')); }
     // B4: the path on the first tab, on a child tab, and back by the parent link
     { const child = L.child && L.child.paths[1] && L.child.paths[1].t; let c = null, d = 'no child path recorded';
-      if (child) { await pg.locator('#idmp-tabstrip .idmp-adtab').filter({ hasText: new RegExp('^' + child.replace(/[()]/g, '\\$&') + '$') }).first().click(); await wait(1500); await take('child'); if (!BK('B4')) { await pg.click('#idmp-breadcrumb .bc-link'); await wait(1500); } await take('parent');
+      if (child) { await require('./tab_nav.js').goTab(pg, child); await wait(1500); await take('child'); if (!BK('B4')) { await pg.click('#idmp-breadcrumb .bc-link'); await wait(1500); } await take('parent');
         const sh = r => r && J([r.paths, r.seps]); c = sh(st.open) === sh(L.open) && sh(st.child) === sh(L.child) && sh(st.parent) === sh(L.parent); d = 'ours=' + [st.open, st.child, st.parent].map(sh).join(' ') + ' legacy=' + [L.open, L.child, L.parent].map(sh).join(' '); }
       ok('B4', 'the path: the open tab in bold, a parent as a link before it, the link goes back', c, d); }
     // R1 + R3: Record Info of every record the two sides share

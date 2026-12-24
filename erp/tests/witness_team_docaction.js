@@ -128,13 +128,13 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     var sel = function (c) { return '#idmp-inline-mount select[data-col="' + c + '"]'; };
     var inp = function (c) { return '#idmp-inline-mount input[data-col="' + c + '"]'; };
     async function toHeaderGrid(w) {   // Grid view of the header tab, ALL rows (the legacy user's path)
-      var p = pg[w]; await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900);
+      var p = pg[w]; await require('./tab_nav.js').goTab(p, 0); await sleep(900);
       await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500);
     }
     async function gridRows(w) { return pg[w].evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (tr) { return { pk: Number(tr.getAttribute('data-ad-record')), text: tr.textContent.replace(/\s+/g, ' ').trim() }; }); }); }
     async function newOrder(w, desc) {
       var p = pg[w], n0 = L[w].length;
-      await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(700);
+      await require('./tab_nav.js').goTab(p, 0); await sleep(700);
       await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
       await p.selectOption(sel('ad_org_id'), '11').catch(function () {}); await sleep(400);
       await p.selectOption(sel('m_warehouse_id'), '103').catch(function () {}); await sleep(300);
@@ -150,7 +150,7 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     async function waitLog(w, re, from, ms) { var t0 = Date.now(); while (Date.now() - t0 < ms) { var l = L[w].slice(from).find(function (x) { return re.test(x); }); if (l) return l; await sleep(150); } return null; }
     async function addLine(w) {
       var p = pg[w];
-      await p.click('#idmp-tabstrip >> text=Order Line'); await sleep(900);
+      await require('./tab_nav.js').goTab(p, 'Order Line'); await sleep(900);
       await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
       await p.selectOption(sel('m_product_id'), '123'); await sleep(300);
       var qi = p.locator(inp('qtyentered')).first(); await qi.fill('2'); await qi.blur(); await sleep(300);

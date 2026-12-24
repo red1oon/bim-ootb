@@ -167,7 +167,7 @@ const PRECACHE_ASSETS = [
   'theme/default/images/ShowMore24.png',
   'theme/default/images/WorkFlow24.png',
   'theme/default/images/ZoomAcross24.png',
-  'ad_recent.js', 'ad_form_layout.js', 'desktop_frame.js', 'ad_breadcrumb.js',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
+  'ad_recent.js', 'ad_form_layout.js', 'desktop_frame.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
   'pg_view_sql.js',   // the Postgres->SQLite view translator (window.PgViewSql): core views + plugin packs (§24, W-PLUGIN-SQLFN)
   'pipo_packin.js',   // Pack In of a bundle's 2Packs (window.PipoPackIn), bim-compiler ERP_FRIENDLY_OPS_LENS.md §22, W-PLUGIN-PACKS
   'pipo_packout.js',  // Pack Out to a real 2Pack (window.PipoPackOut), §25, W-PACKOUT

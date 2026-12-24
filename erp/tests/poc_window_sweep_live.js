@@ -39,14 +39,14 @@ const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.spl
         while (n && n.id !== 'idmp-tree') { if (n.classList.contains('idmp-node')) out.unshift(n.querySelector(':scope > .idmp-row').getAttribute('data-menu-id')); n = n.parentElement; } return out; }, w.menu);
       for (const id of chain) { const open = await pg.evaluate(i => { const r = document.querySelector('#idmp-tree .idmp-row[data-menu-id="' + i + '"]'); return r && r.parentElement.classList.contains('open'); }, id);
         if (!open) await hc('#idmp-tree .idmp-row[data-menu-id="' + id + '"]'); }
-      await hc('#idmp-tree .idmp-row.leaf[data-menu-id="' + w.menu + '"]'); await pg.waitForSelector('#idmp-tabstrip .idmp-adtab', { timeout: 10000 }); await pg.waitForTimeout(700);
+      await hc('#idmp-tree .idmp-row.leaf[data-menu-id="' + w.menu + '"]'); await pg.waitForSelector('#idmp-breadcrumb .bc-cur', { timeout: 10000 }); await pg.waitForTimeout(700);
       const dictTabs = (await seed("SELECT AD_Tab_ID, Name, IsTranslationTab FROM AD_Tab WHERE AD_Window_ID=" + w.id + " AND IsActive='Y' ORDER BY SeqNo")).map(r => ({ id: r[0], name: r[1], trl: r[2] === 'Y' }));
-      const domTabs = await pg.$$eval('#idmp-tabstrip .idmp-adtab', e => e.map(x => x.textContent.trim()));
+      const domTabs = await require('./tab_nav.js').tabNames(pg);
       const tabsOk = JSON.stringify(dictTabs.map(t => t.name)) === JSON.stringify(domTabs); tot.tabs += dictTabs.length;
       let missingAll = [], inc = 0, okTabs = 0, nf = 0, detail = [], trlNo = 0;
       for (let ti = 0; ti < dictTabs.length; ti++) {
         const t = dictTabs[ti];
-        await pg.locator('#idmp-tabstrip .idmp-adtab').nth(ti).click().catch(() => {}); await pg.waitForTimeout(700);
+        await require('./tab_nav.js').goTab(pg, ti).catch(() => {}); await pg.waitForTimeout(700);
         let form = await pg.locator('#idmp-inline-mount [data-col]').count();
         if (!form) { const tg = pg.locator('#idmp-toolbar [data-tb="toggle"]'); if (await tg.count()) { await tg.first().click().catch(() => {}); await pg.waitForTimeout(600); } form = await pg.locator('#idmp-inline-mount [data-col]').count(); }
         if (!form) { const nb = pg.locator('#idmp-toolbar [data-tb="new"]'); if (await nb.count() && await nb.first().isEnabled().catch(() => false)) { await nb.first().click().catch(() => {}); await pg.waitForTimeout(800); form = await pg.locator('#idmp-inline-mount [data-col]').count(); } }

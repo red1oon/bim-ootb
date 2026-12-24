@@ -43,9 +43,9 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     // a completed Purchase Order of 5 Mulch for Seed Farm (the same set-up as W-FRIENDLY-PURCHASE)
     await openWin(181); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_doctypetarget_id', /^Purchase Order/); await pick('c_bpartner_id', /Seed Farm/); await pick('ad_org_id', /^HQ/);
-    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · C_OrderLine"]'); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
+    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
     await pick('m_product_id', /Mulch/); await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
-    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · C_Order"]'); await pg.waitForTimeout(1000);
+    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
     await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
     const po = (await tip("SELECT c_order_id AS i, documentno AS d, docstatus AS s FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
     if (!po || po.s !== 'CO') { incon++; console.log('  INCONCLUSIVE no Purchase Order reached CO ' + JSON.stringify(po)); return; }

@@ -120,7 +120,7 @@ function waiter(logs) {
     else if (c.mode === 'edit') await openFirstRow(page);
     else if (c.mode === 'child-readonly') {
       await openFirstRow(page);
-      await page.click('#idmp-tabstrip >> text=' + c.childTab, { timeout: 8000 }).catch(() => {});
+      await require('./tab_nav.js').goTab(page, c.childTab).catch(() => {});
       await page.waitForTimeout(900);
       const sn = await page.evaluate(() => window.IdmpGridTab && window.IdmpGridTab.snapshot());
       const newOn = await page.$eval('#idmp-toolbar [data-tb="new"]', b => !b.disabled).catch(() => null);
@@ -129,7 +129,7 @@ function waiter(logs) {
     }
     else if (c.mode === 'child-new') {
       await openFirstRow(page);                                               // select a header record (parent for the child tab)
-      await page.click('#idmp-tabstrip >> text=' + c.childTab, { timeout: 8000 }).catch(() => {});
+      await require('./tab_nav.js').goTab(page, c.childTab).catch(() => {});
       await page.waitForTimeout(700);
       await clickNew(page);
     }

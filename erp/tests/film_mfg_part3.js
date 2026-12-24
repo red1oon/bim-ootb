@@ -182,10 +182,10 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
 
     // ═══ S5 live: Window, Tab & Field -> Manufacturing Order -> Tab -> Toolbar Button ═══
     await uncard(); await pace(1800);
-    await hclick('#idmp-tabstrip .idmp-adtab[title$="· AD_Tab"]'); await pace(1500);
+    await require('./tab_nav.js').goTab(page, { table: 'AD_Tab' }, { click: hclick }); await pace(1500);
     await findByName('Manufacturing Order'); await pace(800);   // the Tab tab is single-row (IsSingleRow=Y): land on the header tab with Find, as an iDempiere user would
     fact('tab.record', JSON.stringify({ name: await fieldVal('Name'), table: await fieldVal('AD_Table_ID'), seq: await fieldVal('SeqNo') }));
-    await hclick('#idmp-tabstrip .idmp-adtab[title$="· AD_ToolBarButton"]'); await pace(1800);
+    await require('./tab_nav.js').goTab(page, { table: 'AD_ToolBarButton' }, { click: hclick }); await pace(1800);
     const tbbGrid = await page.$$eval('.idmp-grid tbody tr', e => e.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
     fact('toolbarButton.grid', tbbGrid.length + ' rows ' + JSON.stringify(tbbGrid).slice(0, 300));
     await pace(1500);

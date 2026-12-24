@@ -39,7 +39,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await pg.waitForSelector('#idmp-toolbar [data-tb="new"]', { state: 'attached' }); await pg.waitForTimeout(900); await click('#idmp-toolbar [data-tb="new"]'); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_doctype_id', /in transit/i); await pick('ad_org_id', /^HQ/); await pick('m_warehouse_id', /HQ Warehouse/); await pick('m_warehouseto_id', /Store Central/);
     await click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800);
-    await click('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · M_MovementLine"]'); await pg.waitForTimeout(900); await click('#idmp-toolbar [data-tb="new"]'); await pg.waitForTimeout(1200);
+    await require('./tab_nav.js').goTab(pg, { table: 'M_MovementLine' }); await pg.waitForTimeout(900); await click('#idmp-toolbar [data-tb="new"]'); await pg.waitForTimeout(1200);
     const tag = (c) => pg.$eval('#idmp-inline-mount [data-col="' + c + '"]:not(span)', e => e.tagName.toLowerCase()).catch(() => null);
     const t1 = await tag('m_locator_id'), t2 = await tag('m_locatorto_id');
     J('L1', 'Locator and Locator To on the Move line are lookups (select), not text boxes', t1 === 'select' && t2 === 'select', 'm_locator_id=' + t1 + ' m_locatorto_id=' + t2);

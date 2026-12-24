@@ -140,13 +140,13 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     var sel = function (c) { return '#idmp-inline-mount select[data-col="' + c + '"]'; };
     var inp = function (c) { return '#idmp-inline-mount input[data-col="' + c + '"]'; };
     async function toHeaderGrid(w) {   // Grid view of the header tab, ALL rows (the legacy user's path)
-      var p = pg[w]; await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900);
+      var p = pg[w]; await require('./tab_nav.js').goTab(p, 0); await sleep(900);
       await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500);
     }
     async function gridRows(w) { return pg[w].evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (tr) { return { pk: Number(tr.getAttribute('data-ad-record')), text: tr.textContent.replace(/\s+/g, ' ').trim() }; }); }); }
     async function newOrder(w, desc) {
       var p = pg[w], n0 = L[w].length;
-      await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(700);
+      await require('./tab_nav.js').goTab(p, 0); await sleep(700);
       await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
       await p.selectOption(sel('ad_org_id'), '11').catch(function () {}); await sleep(400);
       await p.selectOption(sel('m_warehouse_id'), '103').catch(function () {}); await sleep(300);
@@ -162,7 +162,7 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     async function waitLog(w, re, from, ms) { var t0 = Date.now(); while (Date.now() - t0 < ms) { var l = L[w].slice(from).find(function (x) { return re.test(x); }); if (l) return l; await sleep(150); } return null; }
     async function addLine(w) {
       var p = pg[w];
-      await p.click('#idmp-tabstrip >> text=Order Line'); await sleep(900);
+      await require('./tab_nav.js').goTab(p, 'Order Line'); await sleep(900);
       await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
       await p.selectOption(sel('m_product_id'), '123'); await sleep(300);
       var qi = p.locator(inp('qtyentered')).first(); await qi.fill('2'); await qi.blur(); await sleep(300);
@@ -209,7 +209,7 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     else {
       await selectRow('B', newPkB);
       var d0 = await descOf('B'); verdict(d0 === 'W1-A-one', 'B\'s header form carries A\'s Description', 'description=' + d0);
-      var nL = L.B.length; await pg.B.click('#idmp-tabstrip >> text=Order Line'); await sleep(1200);
+      var nL = L.B.length; await require('./tab_nav.js').goTab(pg.B, 'Order Line'); await sleep(1200);
       var lr = await lineRows('B'), lk = linkOf('B', nL);
       console.log('   §TEAM B Order Line tab: rows=' + lr.length + ' pks=' + JSON.stringify(lr.map(function (r) { return r.pk; })) + ' link(c_order_id)=' + lk + ' header pk=' + newPkB);
       verdict(lr.length === 1 && String(lk) === String(newPkB), 'B: Order Line tab shows exactly 1 row, filtered by the header\'s CURRENT pk (parent id per row = ' + newPkB + ')', 'rows=' + lr.length + ' link=' + lk);
@@ -217,8 +217,8 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
       var par = await pg.B.evaluate(function (h) { var K = window.__crud.kernelDb(), r = window.__crud.core.listTip(K, 'c_orderline', 'c_orderline_id', [], null).rows; return r.map(function (x) { return String(x.c_order_id); }).filter(function (v) { return v === String(h); }); }, newPkB);
       verdict(par.length === 1, 'B: every projected line row carries the header\'s local pk as its c_order_id (FK {uu} → local pk)', 'lines with c_order_id=' + newPkB + ': ' + par.length);
       // switching tabs WITHOUT Save keeps the same answer
-      await pg.B.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(800); var n2 = L.B.length;
-      await pg.B.click('#idmp-tabstrip >> text=Order Line'); await sleep(1100);
+      await require('./tab_nav.js').goTab(pg.B, 0); await sleep(800); var n2 = L.B.length;
+      await require('./tab_nav.js').goTab(pg.B, 'Order Line'); await sleep(1100);
       var lr2 = await lineRows('B'), lk2 = linkOf('B', n2);
       verdict(lr2.length === 1 && String(lk2) === String(newPkB), 'B: header → Order Line → header → Order Line WITHOUT Save keeps 1 row on the same parent', 'rows=' + lr2.length + ' link=' + lk2);
     }

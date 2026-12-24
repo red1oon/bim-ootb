@@ -186,9 +186,12 @@ async function clickNew(page) {
   await page.goto(base + '?login=GardenAdmin&window=181', { waitUntil: 'load' });
   await landed(page);
   await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 15000 });
+  // the seed's purchase orders are all processed, and legacy takes no new line under one (AD_Tab.ReadOnlyLogic @Processed@=Y): the arm needs an order still open, in this page's own copy
+  await page.evaluate(() => { window.__idmpDb.run("UPDATE c_order SET processed='N', docstatus='DR' WHERE issotrx='N'"); window.__idmpDb.run("UPDATE c_orderline SET processed='N'"); });
+  await page.click('#idmp-toolbar [data-tb="refresh"]'); await page.waitForTimeout(900);
   await page.evaluate(() => { const tr = document.querySelector('.idmp-grid tbody tr[data-ad-record]'); if (tr) tr.click(); });
   await page.waitForTimeout(700);
-  await page.click('#idmp-tabstrip >> text=PO Line', { timeout: 8000 });
+  await require('./tab_nav.js').goTab(page, 'PO Line');
   await page.waitForTimeout(800);
   const mdLine = LOG.filter(l => /§IDEMPIERE-MD tab=PO Line/.test(l)).pop() || '';
   const parentId = (/C_Order_ID=(\d+)/.exec(mdLine) || [])[1] || null;

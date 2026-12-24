@@ -33,7 +33,7 @@ var fails = 0, judged = 0; function ck(ok, what, info) { judged++; if (!ok) fail
     for (var k = 0; k < pick.length; k++) {
       var info = await page.evaluate(function (ix) { var r = document.querySelectorAll('#idmp-tree .idmp-row.leaf')[ix]; return { name: r.querySelector('.nm').textContent.trim() }; }, pick[k]);
       await page.evaluate(function (ix) { document.querySelectorAll('#idmp-tree .idmp-row.leaf')[ix].click(); }, pick[k]); await page.waitForTimeout(450);
-      var strip = await page.evaluate(function () { var s = document.getElementById('idmp-tabstrip'); return s && s.style.display !== 'none' ? [].map.call(s.children, function (c) { return c.textContent.trim(); }) : null; });
+      var strip = await page.evaluate(function () { return document.getElementById('idmp-breadcrumb').style.display !== 'none' ? window.IdmpGridTab.tabs().map(function (t) { return t.name; }) : null; });
       if (!strip) continue;   // a process / form / report leaf, not a window
       await page.evaluate(function () { window.IdmpPillActions.windowlens(); });
       var lens = await page.evaluate(function () { var r = {}; document.querySelectorAll('[data-windowlens-row]').forEach(function (e) { r[e.getAttribute('data-windowlens-row')] = e.querySelector('.sub').textContent; }); var h = document.querySelector('.idmp-ovl-pane .sub'); return { rows: r, head: h ? h.textContent : '' }; });
@@ -46,7 +46,7 @@ var fails = 0, judged = 0; function ck(ok, what, info) { judged++; if (!ok) fail
     if (!pj) console.log('§WLL project-window INCONCLUSIVE (no "Project" menu leaf for this role)');
     else {
       await page.waitForTimeout(600);
-      var pstrip = await page.evaluate(function () { var s = document.getElementById('idmp-tabstrip'); return s ? [].map.call(s.children, function (c) { return c.textContent.trim(); }) : []; });
+      var pstrip = await page.evaluate(function () { return window.IdmpGridTab.tabs().map(function (t) { return t.name; }); });
       await page.evaluate(function () { window.IdmpPillActions.windowlens(); });
       var phead = await page.evaluate(function () { var h = document.querySelector('.idmp-ovl-pane .sub'); return h ? h.textContent : ''; });
       ck(pstrip.length === 8 && pstrip.indexOf('BIM') >= 0 && /8 tabs/.test(phead), 'Project window renders 8 tabs including BIM, lens agrees (legacy: 8)', { strip: pstrip, head: phead });

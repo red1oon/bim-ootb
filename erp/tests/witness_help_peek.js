@@ -326,7 +326,7 @@ function verdict(claim) { var c = C[claim] || { j: 0, f: 0 }, v = c.f ? 'FAIL' :
       var reg = ['pills_idmp.json', 'pills.json'].map(function (f) { return /"id":\s*"erpdoc"/.test(fs.readFileSync(path.join(ERP, f), 'utf8')); }), hand = await pg.evaluate(function () { return typeof (window.IdmpPillActions || {}).erpdoc; });
       check('D2', !reg[0] && !reg[1] && hand === 'undefined', 'the lightbulb Read / Compare pill is gone (registries ' + JSON.stringify(reg) + ', handler ' + hand + ')', { reg: reg, hand: hand });
       // P8 lens off
-      var openOrder = async function () { await pg.evaluate(function (id) { window.IdmpHost.zoom(143, null, id); }, orderId); await wait(function () { return /Sales Order/.test((document.getElementById('idmp-tabstrip') || {}).innerText || ''); }); await pg.waitForTimeout(1200); };
+      var openOrder = async function () { await pg.evaluate(function (id) { window.IdmpHost.zoom(143, null, id); }, orderId); await wait(function () { return /Sales Order/.test(window.IdmpGridTab.tabs().map(function (t) { return t.name; }).join(' ')); }); await pg.waitForTimeout(1200); };
       var n0 = P.logs.length; await openOrder();
       var offBtns = await pg.evaluate(function () { return document.querySelectorAll('[data-lens-panel]').length; });
       check('P8', offBtns === 0 && !logsFrom(n0, /^§HELP_PEEK table=/).length, 'lens off: no panel button (' + offBtns + ') and no peek ran', { offBtns: offBtns });
@@ -370,7 +370,7 @@ function verdict(claim) { var c = C[claim] || { j: 0, f: 0 }, v = c.f ? 'FAIL' :
       // P6 Show-it
       var n2 = P.logs.length;
       await pg.evaluate(function () { var a = document.querySelector('li[data-peek-key="BPartnerCreditHold"] a[data-peek-show]'); if (a) a.click(); });
-      await wait(function () { return /Business Partner/.test((document.getElementById('idmp-tabstrip') || {}).innerText || ''); });
+      await wait(function () { return /Business Partner/.test(window.IdmpGridTab.tabs().map(function (t) { return t.name; }).join(' ')); });
       var z = logsFrom(n2, /^§ZOOM window=/).pop() || '';
       say('§HELP_PEEK page show ' + z);
       check('P6', /^§ZOOM window=123 c_bpartner\.\S+=118 .*landed=true/i.test(z), 'Open on the credit blocker lands on Business Partner 118', z);

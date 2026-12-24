@@ -63,16 +63,16 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   ok('A2', 'Menu user favourites header tab (IsSingleRow=N) opens as a GRID', m2 === 'grid', 'mode=' + m2);
   // B) a child tab of Business Partner (Location, IsSingleRow=Y) switched to -> form; back to the header -> still the view it was left in
   await openRaw(123);
-  const tabs = await pg.evaluate(() => [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].map(t => t.textContent.trim()).slice(0, 12));
+  const tabs = await pg.evaluate(() => window.IdmpGridTab.tabs().map(t => t.name).slice(0, 12));
   console.log('  tabs=' + JSON.stringify(tabs));
-  const t2 = pg.locator('#idmp-tabstrip .idmp-adtab').nth(1); await t2.click(); const m3 = await mode();
+  await require('./tab_nav.js').goTab(pg, 1); const m3 = await mode();
   const want = (await seed("SELECT t.IsSingleRow FROM AD_Tab t WHERE t.AD_Window_ID=123 AND t.IsActive='Y' ORDER BY t.SeqNo LIMIT 2"))[1][0] === 'Y' ? 'form' : 'grid';
   ok('B1', 'second tab opens in its dictionary mode (' + want + ')', m3 === want, 'mode=' + m3);
   await hc('#idmp-toolbar [data-tb="toggle"]'); const m4 = await mode();
   ok('B2', 'the toggle switches the presentation', m4 !== m3 && (m4 === 'form' || m4 === 'grid'), m3 + ' -> ' + m4);
-  await pg.locator('#idmp-tabstrip .idmp-adtab').nth(0).click(); await mode();
-  await t2.click(); const m5 = await mode();
-  ok('B3', 'returning to the tab keeps the view it was left in', m5 === m4, 'left=' + m4 + ' back=' + m5);
+  await require('./tab_nav.js').goTab(pg, 0); await mode();
+  await require('./tab_nav.js').goTab(pg, 1); const m5 = await mode();
+  ok('B3', 'opened again from the pane the tab stands in its dictionary mode (DetailPane :318-346: a click on the selected tab edits, isSingleRow deciding)', m5 === want, 'left=' + m4 + ' back=' + m5);
   ok('Z', 'no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log('§OPEN-MODE-LIVE ' + (fail ? 'FAIL' : 'PASS') + ' ' + pass + '/' + (pass + fail));
   await browser.close(); srv.close(); process.exit(fail ? 1 : 0);

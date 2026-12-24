@@ -220,7 +220,7 @@ async function switchVia(page, sel, lang) {
     const snap = await page.evaluate(() => ({
       dir: document.documentElement.dir || 'ltr',
       menu: [...document.querySelectorAll('#idmp-tree .idmp-row')].map(r => [r.dataset.menuId, r.querySelector('.nm').textContent]),
-      tabs: [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].map(e => e.textContent),
+      tabs: window.IdmpGridTab.tabs().map(t => t.name),
       wintabs: [...document.querySelectorAll('.idmp-wintab .lbl')].map(e => e.textContent),
       form: [...document.querySelectorAll('#idmp-form .cfrow')].map(r => [r.getAttribute('data-row'), (r.querySelector('.cfl') || {}).firstChild ? r.querySelector('.cfl').firstChild.nodeValue : '']),
       formRO: [...document.querySelectorAll('#idmp-form .idmp-fld')].map(r => [String(r.getAttribute('data-ad-column') || '').toLowerCase(), (r.querySelector('label') || {}).textContent || '']),

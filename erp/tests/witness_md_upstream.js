@@ -16,16 +16,18 @@ const server = http.createServer((q, r) => { const p = decodeURIComponent(q.url.
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'mdw-')), {});
   const page = await ctx.newPage(); const log = [], md = [];
   page.on('console', m => { const t = m.text(); if (/§(GT-OPEN-DEGRADED|GT-OPEN-FAIL|IDEMPIERE-MD|IDEMPIERE tab=Task Line|AD_DATA readRecords table=C_ProjectLine where)/.test(t)) { log.push(t.slice(0, 300)); md.push(t); } });
-  await page.goto('http://127.0.0.1:' + PORT + '/erp/idempiere.html?client=garden&window=130&record=990001');
+  await page.goto('http://127.0.0.1:' + PORT + '/erp/idempiere.html?client=garden&window=130&record=101');
   for (let i = 0; i < 60; i++) { await page.waitForTimeout(2500);
     const si = await page.evaluate(() => { const vis = e => e && e.getBoundingClientRect().width > 0;
       const s2 = document.getElementById('idmp-login-step2'), ok = document.getElementById('idmp-login-ok');
       if (s2 && s2.style.display !== 'none' && vis(ok)) { ok.click(); return 1; }
       const u = Array.from(document.querySelectorAll('.idmp-login-user')).filter(vis).find(r => /GardenAdmin/.test(r.textContent)); if (u) { u.click(); return 1; }
-      return document.querySelectorAll('.idmp-adtab').length ? 2 : 0; });
+      return (window.IdmpGridTab ? window.IdmpGridTab.tabs().length : 0) ? 2 : 0; });
     if (si === 2) break; }
   await page.waitForTimeout(2500);
-  const tab = async n => { await page.evaluate((n) => { const t = Array.from(document.querySelectorAll('.idmp-adtab')).find(e => e.textContent.trim() === n); t && t.click(); }, n); await page.waitForTimeout(2500); };
+  const tab = async n => { await require('./tab_nav.js').goTab(page, n); await page.waitForTimeout(2500); };
+  // Task Line is reached as a user reaches it, through Phase and Task: legacy shows those tabs only on a project of line level Task (AD_Tab.DisplayLogic @ProjectLineLevel@=T), so the sample project is made one in this page's own copy
+  await page.evaluate(() => { window.__idmpDb.run("UPDATE c_project SET projectlinelevel='T' WHERE c_project_id=101"); window.IdmpHost.zoom(130, null, 101); }); await page.waitForTimeout(2500);
   // inject: the AD link-metadata reads throw (the tab model is first built while they fail)
   await page.evaluate(() => { const d = window.__idmpDb, o = d.exec.bind(d); window.__injected = 0; window.__restore = () => { d.exec = o; };
     d.exec = function (sql) { if (/FROM AD_Tab t WHERE t\.AD_Tab_ID=\?/.test(sql) || /c\.IsParent='Y'/.test(sql)) { window.__injected++; throw new Error('injected AD read failure'); } return o.apply(d, arguments); }; });

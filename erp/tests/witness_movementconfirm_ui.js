@@ -49,11 +49,11 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await openWin(170); await click('#idmp-toolbar [data-tb="new"]'); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_doctype_id', /in transit/i); await pick('ad_org_id', /^HQ/); await pick('m_warehouse_id', /HQ Warehouse/); await pick('m_warehouseto_id', /Store Central/);
     await click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800);
-    await click('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · M_MovementLine"]'); await pg.waitForTimeout(1000); await click('#idmp-toolbar [data-tb="new"]'); await pg.waitForTimeout(1000);
+    await require('./tab_nav.js').goTab(pg, { table: 'M_MovementLine' }); await pg.waitForTimeout(1000); await click('#idmp-toolbar [data-tb="new"]'); await pg.waitForTimeout(1000);
     // the locators are CHOSEN from the Locator lookups (W-LOCATOR-LOOKUP), not typed
     await pick('m_product_id', /Elm Tree/); await pg.selectOption(F('m_locator_id', 'select'), String(SRC)); await pg.selectOption(F('m_locatorto_id', 'select'), String(TGT)); await pg.fill(F('qtyentered'), String(OUTQ)); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(500);
     await click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000);
-    await click('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · M_Movement"]'); await pg.waitForSelector('[data-doc-action="CO"]'); await click('[data-doc-action="CO"]'); await pg.waitForTimeout(3500);
+    await require('./tab_nav.js').goTab(pg, { table: 'M_Movement' }); await pg.waitForSelector('[data-doc-action="CO"]'); await click('[data-doc-action="CO"]'); await pg.waitForTimeout(3500);
     const mv = (await tip('SELECT m_movement_id AS i, docstatus AS s FROM m_movement WHERE m_movement_id<0 ORDER BY m_movement_id LIMIT 1'))[0];
     const cf = (await tip('SELECT m_movementconfirm_id AS i, docstatus AS s FROM m_movementconfirm WHERE m_movement_id=' + (mv && mv.i)))[0];
     if (!mv || mv.s !== 'IP' || !cf) { incon++; console.log('  INCONCLUSIVE the in-transit move did not reach In Progress with a confirm ' + JSON.stringify({ mv, cf })); return; }
@@ -67,14 +67,14 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     J('U1', 'the Move Confirmation window offers Complete on a Drafted confirm (M_MovementConfirm in the DocAction family, MMovementConfirm = generic getValidActions)', acts.indexOf('CO') >= 0, 'actions=' + JSON.stringify(acts));
     if (acts.indexOf('CO') < 0) return;
     // the line: 8 of 10 arrived, 1 scrapped; the stored Difference must be Target - Confirmed = 2 (legacy beforeSave), typed values only
-    await click('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · M_MovementLineConfirm"]'); await pg.waitForTimeout(1200);
+    await require('./tab_nav.js').goTab(pg, { table: 'M_MovementLineConfirm' }); await pg.waitForTimeout(1200);
     if (await pg.locator('.idmp-grid tbody tr').count()) { await click('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
     await pg.fill(F('confirmedqty'), String(GOT)); await pg.locator(F('confirmedqty')).first().blur(); await pg.waitForTimeout(400);
     await pg.fill(F('scrappedqty'), String(SCRAP)); await pg.locator(F('scrappedqty')).first().blur(); await pg.waitForTimeout(400);
     await click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800);
     const cl = (await tip('SELECT targetqty AS t, confirmedqty AS c, scrappedqty AS s, differenceqty AS d FROM m_movementlineconfirm WHERE m_movementconfirm_id=' + cf.i))[0];
     J('U2', 'a Confirmed Qty saved on the screen stores Difference = Target - Confirmed (the model-derived value on a read-only column is written)', Number(cl.d) === OUTQ - GOT && Number(cl.c) === GOT && Number(cl.s) === SCRAP, JSON.stringify(cl));
-    await click('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · M_MovementConfirm"]'); await pg.waitForSelector('[data-doc-action="CO"]'); await click('[data-doc-action="CO"]'); await pg.waitForTimeout(5000);
+    await require('./tab_nav.js').goTab(pg, { table: 'M_MovementConfirm' }); await pg.waitForSelector('[data-doc-action="CO"]'); await click('[data-doc-action="CO"]'); await pg.waitForTimeout(5000);
     const cf1 = (await tip('SELECT docstatus AS s, m_inventory_id AS inv FROM m_movementconfirm WHERE m_movementconfirm_id=' + cf.i))[0], mv1 = (await tip('SELECT docstatus AS s FROM m_movement WHERE m_movement_id=' + mv.i))[0];
     J('U3', 'Complete on the confirm completes it AND its Inventory Move (MMovementConfirm.completeIt -> runDocumentActionWorkflow(move, CO))', cf1.s === 'CO' && mv1.s === 'CO', JSON.stringify({ cf1, mv1 }));
     const invs = await tip('SELECT i.m_inventory_id AS id, i.docstatus AS s, i.m_warehouse_id AS w, l.m_locator_id AS loc, l.qtybook AS b, l.qtycount AS c FROM m_inventory i JOIN m_inventoryline l ON l.m_inventory_id=i.m_inventory_id WHERE i.m_inventory_id<0 ORDER BY i.m_inventory_id');
