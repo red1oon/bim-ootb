@@ -33,6 +33,7 @@ var GridViews = (function() {
   var _fadedMeshes = [];
   var _savedLighting = null;
   var _resizeHandler = null;
+  var _framed = null;          // the zoom and target the last fit gave: still there = the reader has not moved the view
 
   function log(msg) { console.log('[GridViews] ' + msg); }
 
@@ -125,6 +126,8 @@ var GridViews = (function() {
     var upVec = new THREE.Vector3(f.up.x, f.up.y, f.up.z);
 
     var cam = getOrthoCamera(halfW, halfH, 0.1, dist * 4);
+    cam.zoom = 1; _framed = null;   // a fit of the view before does not carry over
+    cam.updateProjectionMatrix();
     cam.position.copy(camPos);
     cam.up.copy(upVec);
     cam.lookAt(centre);
@@ -318,6 +321,35 @@ var GridViews = (function() {
     log('§VIEW_LOCK row=' + row.view_id + ' kind=' + row.kind + ' halfW=' + cam.right.toFixed(3) + ' halfH=' + cam.top.toFixed(3) + ' clip=' + (clips ? cut.toFixed(3) : 'none') + (cameraOnly ? ' (cameraOnly)' : ''));
   }
 
+  /** Fit what must be seen into a free part of the window (SPEC M2D-ROSETTA part 2 G15): the zoom and the place of the camera in the view's own plane; its frustum, look and up stay.
+   *  @param {{p:Object, w:number, h:number}[]} items points in the scene, each with a half width and half height in pixels that keep their size at any zoom (right: the pixels to its right, when they differ)
+   *  @param {{l:number,t:number,r:number,b:number}[]} free window rectangles to choose from (the one that shows the drawing largest wins) @param {number} pad clear margin, pixels
+   *  @returns {?{free:Object, zoom:number}} */
+  function frame(A, items, free, pad) {
+    var cam = _orthoCamera, H = window.innerHeight, W = window.innerWidth; if (!cam || A.camera !== cam || !items.length) return null;
+    cam.updateMatrixWorld();
+    var X = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), Y = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), o = cam.position;
+    var pts = items.map(function(i) { return { x: i.p.x * X.x + i.p.y * X.y + i.p.z * X.z, y: i.p.x * Y.x + i.p.y * Y.y + i.p.z * Y.z, w: i.w, r: i.right == null ? i.w : i.right, h: i.h }; });
+    var span = function(k) { var r = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }; pts.forEach(function(p) { r.x0 = Math.min(r.x0, p.x * k - p.w); r.x1 = Math.max(r.x1, p.x * k + p.r); r.y0 = Math.min(r.y0, p.y * k - p.h); r.y1 = Math.max(r.y1, p.y * k + p.h); }); return r; };
+    var best = null;
+    free.forEach(function(f) {
+      var w = f.r - f.l - 2 * pad, h = f.b - f.t - 2 * pad, lo = 0, hi = 1e4, s; if (!(w > 0 && h > 0)) return;
+      for (var n = 0; n < 60; n++) { var k = (lo + hi) / 2; s = span(k); if (s.x1 - s.x0 <= w && s.y1 - s.y0 <= h) lo = k; else hi = k; }
+      if (lo > 0 && (!best || lo > best.k)) best = { k: lo, f: f };   // k: pixels per scene unit
+    });
+    if (!best) return null;
+    var S = span(best.k), cx = (S.x0 + S.x1) / 2 / best.k, cy = (S.y0 + S.y1) / 2 / best.k;   // the drawing's middle goes to the free part's middle
+    cx -= ((best.f.l + best.f.r) / 2 - W / 2) / best.k; cy += ((best.f.t + best.f.b) / 2 - H / 2) / best.k;
+    var mv = X.clone().multiplyScalar(cx - (o.x * X.x + o.y * X.y + o.z * X.z)).add(Y.clone().multiplyScalar(cy - (o.x * Y.x + o.y * Y.y + o.z * Y.z)));
+    cam.position.add(mv); A.controls.target.add(mv);
+    cam.zoom = best.k * (cam.top - cam.bottom) / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    A.controls.update(); A.markDirty();
+    _framed = { zoom: cam.zoom, t: A.controls.target.clone() };
+    return { free: best.f, zoom: cam.zoom };
+  }
+  /** Has the view stood still since the last fit? */
+  function framed(A) { return !!_framed && !!_orthoCamera && A.camera === _orthoCamera && Math.abs(_orthoCamera.zoom - _framed.zoom) < 1e-9 && A.controls.target.distanceTo(_framed.t) < 1e-6; }
+
   function unlockView(A) {
     if (!_savedCamera || !_origCamera) {
       _activeView = null;
@@ -359,6 +391,8 @@ var GridViews = (function() {
     MARGIN:         MARGIN,
     HIDE_IN_FLOOR:  HIDE_IN_FLOOR,
     lockView:       lockView,
+    frame:          frame,
+    framed:         framed,
     unlockView:     unlockView,
     applyFloorClip: applyFloorClip,
     clearFloorClip: clearFloorClip,

@@ -1113,11 +1113,11 @@ self.onmessage = async function(e) {
     }
 
     // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC): the file's own storey elevations, by its own unit, in the geometry frame.
-    var _declaredStoreys = [];
+    var _declaredStoreys = [], _unitM = null;
     try {
       if (self.IfcDeclaredStoreys) {
         var _ds = self.IfcDeclaredStoreys.read(ifcApi, modelID, WebIFC, normalizeStorey, georefOffset[2]);
-        _declaredStoreys = _ds.rows;
+        _declaredStoreys = _ds.rows; _unitM = _ds.scale;
         console.log('§IFC_STOREYS file=' + filename + ' unitScale=' + _ds.scale + ' rows=' + _ds.rows.length + ' skipped=' + _ds.skipped + ' referencePlanes=' + _ds.refPlanes + (_ds.rows.length ? '' : ' VACUOUS — no storey declares an elevation'));
       }
     } catch (dsErr) { console.warn('§IFC_STOREYS_ERR ' + dsErr.message); }
@@ -1149,6 +1149,7 @@ self.onmessage = async function(e) {
         siteGuid: siteGuid,          // §SITE_IDENTITY — this file's own IfcSite GlobalId, if any
         siteLocation: siteLocation,  // §SITE_IDENTITY — that site's raw placement, scaled to metres
         georef: georef,              // §GEOREF — real lat/long/elevation + true-north rotation
+        lengthUnitM: _unitM,   // metres per length unit of this file, by its own IfcUnitAssignment (null: not stated)
         gridAxes: _gridRows,   // §IFC-GRID — ifc_grid_axis rows, this file's frame
         declaredStoreys: _declaredStoreys,   // §IFC_STOREYS — this file's IfcBuildingStorey.Elevation in metres, by its own IfcUnitAssignment
       },
