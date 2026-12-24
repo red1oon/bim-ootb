@@ -77,6 +77,9 @@
     });
     var out = { set: set, left: left, of: of, ms: Date.now() - t0 };
     log('§SEED_EQUAL_OVERLAY ensure set=' + set + ' left=' + left + ' of=' + of + ' ms=' + out.ms + ' [' + parts.join(' ') + "] (seed cells brought to legacy's dictionary value; boot overlay, outside the team base hash)");
+    // the rows an old run of the Ninja stage left in the seed (retired, IsActive='N'): completed by the stage's own writer, before the DEFAULTs, because a class's first value is not always the DEFAULT (W-NINJA-ROWS R5)
+    var NS = global.NinjaStage || (NODE ? require('./ninja_stage.js') : null);
+    if (NS && NS.completeSeedRows && !(opts && opts.breakIt)) { var t1 = Date.now(), n = NS.completeSeedRows(db); log('§SEED_STAGED_ROWS cells=' + n + ' ms=' + (Date.now() - t1)); }
     if (!(opts && opts.breakIt)) out.notnull = API.notNull(db, opts);
     return out;
   }
