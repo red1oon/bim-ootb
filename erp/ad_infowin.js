@@ -57,9 +57,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
 
   function _AD() { return g.AdDisplay || require('./ad_display.js'); }
-  function fmtQty(v) { return _AD().number(29, v); }   // WListItemRenderer :321: the ONE number format by display type (ad_display.js)
-  function fmtAmt(v) { return _AD().number(12, v); }
-  function fmtCell(v, ref) { if (ref === 20 || ref === 17) return v === 'Y' ? '☑' : (v === 'N' ? '☐' : ''); var t = _AD().text(ref, v); return t != null ? t : v == null ? '' : String(v); }
+  function fmtNum(v) { return _AD().number(12, v); }   // WListItemRenderer :318-321: in a list every number but an integer reads as an Amount ("-41.00"), whatever its column's type
+  function fmtCell(v, ref) { if (ref === 20 || ref === 17) return v === 'Y' ? '☑' : (v === 'N' ? '☐' : ''); var t = _AD().editor(ref) === 'number' ? (Number(ref) === 11 || Number(ref) === 13 ? _AD().number(11, v) : fmtNum(v)) : _AD().text(ref, v); return t != null ? t : v == null ? '' : String(v); }
 
   // ── the context: a value by its name ("1113|M_AttributeSet_ID", "+IgnoreIsSOTrxInBPInfo:N", "IsSOTrx:X"): Env.getContext, and after ":" the default of Env.parseContext
   function ctxVal(ctx, token) {
@@ -351,8 +350,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (res.text != null) h += '<div data-tab-body="' + t.id + '" style="white-space:pre-wrap">' + esc(res.text) + '</div>';
       else {
         h += '<table data-tab-body="' + t.id + '" style="border-collapse:collapse;width:100%"><thead><tr>' + res.cols.map(function (cn) { return '<th style="text-align:left;padding:2px 8px;border-bottom:1px solid #aaa">' + esc(DL.translate(cn)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-          res.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return '<td data-v="' + esc(v) + '" style="padding:2px 8px;border-bottom:1px solid #eee;text-align:' + (typeof v === 'number' ? 'right' : 'left') + '">' + esc(typeof v === 'number' ? fmtQty(v) : v) + '</td>'; }).join('') + '</tr>'; }).join('') +
-          (res.totals ? '<tr style="font-weight:700">' + res.totals.map(function (v) { return '<td style="padding:2px 8px;text-align:' + (typeof v === 'number' ? 'right' : 'left') + '">' + esc(typeof v === 'number' ? fmtQty(v) : v) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table>';
+          res.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return '<td data-v="' + esc(v) + '" style="padding:2px 8px;border-bottom:1px solid #eee;text-align:' + (typeof v === 'number' ? 'right' : 'left') + '">' + esc(typeof v === 'number' ? fmtNum(v) : v) + '</td>'; }).join('') + '</tr>'; }).join('') +
+          (res.totals ? '<tr style="font-weight:700">' + res.totals.map(function (v) { return '<td style="padding:2px 8px;text-align:' + (typeof v === 'number' ? 'right' : 'left') + '">' + esc(typeof v === 'number' ? fmtNum(v) : v) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table>';
       }
       tabBody.innerHTML = h;
       var dt = tabBody.querySelector('[data-act="detail"]'); if (dt) dt.addEventListener('change', function () { state.detail = dt.checked; loadTab(); });
@@ -430,7 +429,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   HOOKS['M_PRODUCT'] = {
     // InfoProductWindow.initParameters:~470 — M_Warehouse_ID from the context; here the session org's AD_OrgInfo warehouse (no login-warehouse pick in this app)
     initContext: function (ctx, opts) {
-      if (ctx.M_Warehouse_ID) return;
+      ctx.M_Warehouse_ID = Number(ctx.M_Warehouse_ID || ctx.m_warehouse_id || ctx['#M_Warehouse_ID']) || null; if (ctx.M_Warehouse_ID) return;   // the window's, else the login's
       var org = opts.orgId; if (org == null) return;
       var r = adQ('SELECT m_warehouse_id AS w FROM ad_orginfo WHERE ad_org_id=?', [org]);
       if (r.length && r[0].w) ctx.M_Warehouse_ID = r[0].w;
