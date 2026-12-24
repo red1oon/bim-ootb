@@ -1020,6 +1020,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     Env.setContext(ctx, Env.DATE, o.date ? Timestamp.of(o.date) : new Timestamp(RUNTIME.now()));
     Env.setContext(ctx, '#Printer', '');
     Env.setContext(ctx, '#YYYY', 'Y');
+    Env.setContext(ctx, '#UIClient', 'zk'); Env.setContext(ctx, '#DBType', 'PostgreSQL');   // AdempiereWebUI.loginCompleted :362-364 (the web client; DB.getDatabase().getName()): display logic reads both
     Env.setContext(ctx, '#StdPrecision', 2);
     var as = DB.query('SELECT a.C_AcctSchema_ID AS a, a.C_Currency_ID AS c, a.HasAlias AS h FROM C_AcctSchema a, AD_ClientInfo c WHERE a.C_AcctSchema_ID=c.C_AcctSchema1_ID AND c.AD_Client_ID=?', [o.client])[0];
     var asId = 0;

@@ -718,11 +718,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // same-record @Col@ references resolve. visible=false→hide the row · readonly=true→disable · required=true→mark.
   // _logicCtx — what a field's logic reads behind the row (Env.getContext): the window's context, then the login's '$' keys ($Element_XX, $C_Currency_ID: Login.loadPreferences), #ShowAcct (the role's, :526) and #ShowAdvanced. Read once per sign-in.
   var _lgKey = null, _lgCtx = {};
-  function _logicCtx() {
+  function _logicCtx() { var app = global.APP || {}, out = _loginKeys(), k; if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k]; return out; }
+  function _loginKeys() {   // the login's part alone: the grid's cells and the info windows read it too
     var app = global.APP || {}, key = [app.clientId, app.orgId, app.roleId, app.actor].join('|'), out = {}, k;
-    if (_lgKey !== key && app.clientId != null) _coDb(function (A) { var c = _coLoginCtx(A), m = {}; c.keys().forEach(function (n) { if (n.charAt(0) === '$') m[n] = c.getProperty(n); }); try { var ra = A.RUNTIME.DB.query('SELECT isshowacct AS s FROM ad_role WHERE ad_role_id=?', [Number(app.roleId) || 0])[0]; if (ra && ra.s === 'Y') m['#ShowAcct'] = 'Y'; } catch (er) {} _lgCtx = m; _lgKey = key; });
+    if (_lgKey !== key && app.clientId != null) _coDb(function (A) { var c = _coLoginCtx(A), m = {}; c.keys().forEach(function (n) { if (n.charAt(0) === '$' || n === '#UIClient' || n === '#DBType') m[n] = c.getProperty(n); }); try { var ra = A.RUNTIME.DB.query('SELECT isshowacct AS s FROM ad_role WHERE ad_role_id=?', [Number(app.roleId) || 0])[0]; if (ra && ra.s === 'Y') m['#ShowAcct'] = 'Y'; } catch (er) {} _lgCtx = m; _lgKey = key; });
     for (k in _lgCtx) out[k] = _lgCtx[k]; if (app.showAdvanced != null) out['#ShowAdvanced'] = app.showAdvanced;
-    if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k];
     return out;
   }
   function applyAdLogic(e) {
@@ -3322,7 +3322,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     global.__lineageHover = { show: show, hide: hide, resolve: resolve };  // exposed for the live §-log probe
   })();
 
-  global.__crud = { modelRun: modelRun, withTipQuery: withTipQuery,   // withTipQuery: whole-SQL read of base + signed tip (§5.24, CAPEX_DASHBOARD.md)
+  global.__crud = { modelRun: modelRun, loginKeys: _loginKeys, withTipQuery: withTipQuery,   // withTipQuery: whole-SQL read of base + signed tip (§5.24, CAPEX_DASHBOARD.md)
                       // ModelLayer.run over the tip-shadowed bundle (study §13.2: the Team adapter fires a received row's replica timing through it)
                     enable: enable, disable: disable, openRing: openRing, core: CORE, store: function () { return STORE; },
                     applyOp: applyOp,   // §A1-DOC: the commit funnel, exposed for in-browser smoke

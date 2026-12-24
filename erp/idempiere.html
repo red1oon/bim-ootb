@@ -4160,7 +4160,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var showPosted = _showPostedAffordance();
     // GridView :1453 — a cell is visible only when the field's display logic holds for THAT row, in the login context (Login.java :520-531
     //   #ShowAcct / #ShowAdvanced / #AD_*); the header stays. Uncertain or unparsable logic -> shown (GridField parity, as the form does).
-    var App0 = window.APP || {}, gctx = { '#ShowAcct': _acctRole() ? 'Y' : 'N', '#ShowAdvanced': App0.showAdvanced ? 'Y' : 'N', '#AD_Client_ID': App0.clientId, '#AD_Org_ID': App0.orgId, '#AD_User_ID': App0.actor, '#AD_Role_ID': App0.roleId };
+    var App0 = window.APP || {}, gctx = Object.assign(window.__crud && window.__crud.loginKeys ? window.__crud.loginKeys() : {}, { '#ShowAcct': _acctRole() ? 'Y' : 'N', '#ShowAdvanced': App0.showAdvanced ? 'Y' : 'N', '#AD_Client_ID': App0.clientId, '#AD_Org_ID': App0.orgId, '#AD_User_ID': App0.actor, '#AD_Role_ID': App0.roleId });
     var cellShown = function (f, rec) { if (!f.displayLogic || !window.AdEvaluator) return true; try { return window.AdEvaluator.evaluate(f.displayLogic, rec, gctx) !== false; } catch (e) { return true; } };
     cols.forEach(function (f) { var th = el('th', null, f.name); th.setAttribute('data-ad-col', f.columnName); if (f.customWidth) { th.style.width = f.customWidth; th.style.minWidth = f.customWidth; th.style.maxWidth = f.customWidth; } htr.appendChild(th); });
     thead.appendChild(htr); table.appendChild(thead);
