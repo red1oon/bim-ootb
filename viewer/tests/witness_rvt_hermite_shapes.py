@@ -45,7 +45,9 @@ E = os.environ
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORK = E.get('HS_WORK') or os.path.expanduser('~/.cache/rvt_bridge/runs/hermite_pin')
 os.makedirs(WORK, exist_ok=True)
-LOG = open(os.path.join(WORK, 'witness_rvt_hermite_shapes.log'), 'w')
+# The same judge serves another patch that turns blocks into bodies (W-RVT-SPLINE-PROFILE, patch 0007): HS_TAG names the § lines, HS_PATCH the patch asked for.
+TAG = E.get('HS_TAG') or 'HERMITE'; NEEDP = E.get('HS_PATCH') or '0005'
+LOG = open(os.path.join(WORK, 'witness_rvt_hermite_shapes.log' if TAG == 'HERMITE' else 'witness_rvt_%s.log' % TAG.lower()), 'w')
 C = collections.Counter
 HEAP_GB_PER_M_CORNERS = 0.17
 CAP = 1_000_000                                 # the patch's one constant (HERMITE_UNREPAIRED_TRIANGLES_MAX)
@@ -53,6 +55,7 @@ fails, partial, judged = [], [], []
 
 
 def log(s):
+    s = s.replace('§W_RVT_HERMITE', '§W_RVT_' + TAG).replace('patch_0005_in_set', 'patch_%s_in_set' % NEEDP)
     print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
 
 
@@ -153,7 +156,7 @@ def main():
     D = os.path.join(ROOT, 'tools/rvt-readers/src/rvt-rs-patched'); P = os.path.join(ROOT, 'tools/rvt-readers/patches')
     patches = sorted(f for f in os.listdir(P) if re.match(r'rvt-rs-\d+.*\.patch$', f))
     pin = (re.search(r'PIN=([0-9a-f]{40})', open(os.path.join(ROOT, 'tools/rvt-readers/patch_rvt_rs.sh')).read()) or [0, ''])[1]
-    has5 = any(f.startswith('rvt-rs-0005-') for f in patches)
+    has5 = any(f.startswith('rvt-rs-%s-' % NEEDP) for f in patches)
     if os.path.isdir(os.path.join(D, '.git')):
         git = lambda *a: subprocess.run(['git', '-C', D] + list(a), capture_output=True, text=True)
         head = git('rev-parse', 'HEAD').stdout.strip(); rev = [git('apply', '--reverse', '--check', os.path.join(P, f)).returncode == 0 for f in patches]
