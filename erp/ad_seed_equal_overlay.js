@@ -16,7 +16,7 @@
   ];
   // G11 (§G11, witness erp/tests/witness_g11_notnull.js): a cell the seed left NULL in a column legacy declares NOT NULL gets legacy's value. No table is named here: the lists decide.
   //   ad_ddl_notnull.js = legacy's NOT NULL columns; ad_notnull_rows.js (generated, patches/build_notnull_overlay.py) = the DEFAULTs ad_ddl_default lacks + the seed's rows as legacy holds them.
-  //   A cell neither gives stays NULL (the witness lists it): a DEFAULT now() is the moment of an insert the seed did not record. Only NULL cells change.
+  //   A cell no source gives stays NULL (the witness lists it): a DEFAULT now() is the moment of an insert the seed did not record. Only NULL cells change.
   var NODE = typeof module !== 'undefined' && !!module.exports;
   function rowsData() { return global.AD_NOTNULL_ROWS || (NODE ? require('./ad_notnull_rows.js') : null); }   // the literal require: erp_cli.js overlayFiles() reads it to key its kept image
   function notNullColumns() { return global.AD_DDL_NOTNULL || (NODE ? require('./ad_ddl_notnull.js') : null); }
@@ -44,25 +44,62 @@
     });
     return n;
   }
-  function fromDefaults(db, NN, by, skip) {
-    var n = 0;
-    rowsOf(db, "SELECT lower(name) FROM sqlite_master WHERE type='table'").forEach(function (r) {
-      var t = r[0], dd = by[t], have = {}; if (!NN[t] || !dd || !rowsOf(db, 'SELECT 1 FROM "' + t + '" LIMIT 1').length) return;
-      rowsOf(db, 'PRAGMA table_info("' + t + '")').forEach(function (c) { have[String(c[1]).toLowerCase()] = 1; });
-      var cs = NN[t].split(',').filter(function (c) { return c.slice(-1) === '*'; }).map(function (c) { return c.slice(0, -1); }).filter(function (c) { return have[c] && dd[c] != null && !skip(t, c); }); if (!cs.length) return;
-      var any = cs.map(function (c) { return '"' + c + '" IS NULL'; }).join(' OR ');
-      db.run('UPDATE "' + t + '" SET ' + cs.map(function (c) { return '"' + c + '"=COALESCE("' + c + '",?)'; }).join(',') + ' WHERE ' + any, cs.map(function (c) { return num(dd[c]); })); n += db.getRowsModified();
+  // What a cell gets when legacy's own row does not give it. The column's DEFAULT is the value of a NEW row; a row whose DocStatus is past that holds what legacy's completion wrote (MInvoice.completeIt :2345,
+  //   setProcessed :1085; what each class does = R.completion, read from legacy's source). SETTLED: Processed = Y in every document class; OPEN: the DEFAULT; any other state (a requisition is voided unprocessed): nothing.
+  //   Posted: whether the record has books (Doc.post). cellsOf(db, t, X) -> [{ c, sql, bind }] - one expression per column, read by the step AND by written(): one rule.
+  var SETTLED = "('CO','CL','RE')", OPEN = "('DR','IP','IN')";
+  function list(s) { var o = {}; String(s || '').split(',').forEach(function (x) { o[x] = 1; }); return o; }
+  function context(db, NN, by, D, skip) {   // D = R.completion; docs = the dictionary's document tables; parents = child table -> such a table its parent-link column names
+    var x = { NN: NN, by: by, skip: skip, D: { classes: list(D.classes), noApprove: list(D.no_approve), noClose: list(D.no_close), carries: D.carries }, ids: {}, docs: {}, parents: {} };
+    rowsOf(db, "SELECT lower(t.tablename), t.ad_table_id, SUM(c.columnname='DocStatus'), SUM(c.columnname='Processed') FROM ad_table t JOIN ad_column c ON c.ad_table_id=t.ad_table_id WHERE c.columnname IN ('DocStatus','Processed','Posted') GROUP BY t.ad_table_id").forEach(function (r) { x.ids[r[0]] = r[1]; if (r[2] && r[3]) x.docs[r[0]] = 1; });
+    rowsOf(db, "SELECT lower(t.tablename), lower(c.columnname) FROM ad_table t JOIN ad_column c ON c.ad_table_id=t.ad_table_id WHERE c.isparent='Y' AND lower(c.columnname) LIKE '%\\_id' ESCAPE '\\'").forEach(function (r) { var p = r[1].slice(0, -3); if (p !== r[0] && x.docs[p] && !x.docs[r[0]] && (!x.parents[r[0]] || x.D.carries[r[0]] === p)) x.parents[r[0]] = p; });
+    return x;
+  }
+  function cellsOf(db, t, x) {
+    var dd = x.by[t] || {}, have = {}, out = [], doc = x.docs[t] && !x.skip('state', '*'), up = !x.skip('state', '*') && x.parents[t], D = x.D, known = D.classes[t]; if (!x.NN[t]) return out;
+    rowsOf(db, 'PRAGMA table_info("' + t + '")').forEach(function (c) { have[String(c[1]).toLowerCase()] = 1; });
+    var state = "COALESCE(docstatus,'" + (dd.docstatus || 'DR') + "')";
+    x.NN[t].split(',').forEach(function (k) {
+      var star = k.slice(-1) === '*', c = star ? k.slice(0, -1) : k, v = star && dd[c] != null ? num(dd[c]) : null; if (!have[c] || x.skip(t, c)) return;
+      if (doc && c === 'docaction') { if (known && !D.noClose[t]) out.push({ c: c, sql: 'CASE WHEN ' + state + "='CO' THEN 'CL' ELSE ? END", bind: [v] }); else if (v != null) out.push({ c: c, sql: '?', bind: [v] }); return; }
+      if (v == null) return;
+      if (doc && (c === 'processed' || c === 'isapproved')) out.push({ c: c, sql: 'CASE WHEN ' + state + ' IN ' + SETTLED + ' THEN ' + (c === 'processed' || (known && !D.noApprove[t]) ? "'Y'" : 'NULL') + ' WHEN ' + state + ' IN ' + OPEN + ' THEN ? END', bind: [v] });
+      else if (up && c === 'processed' && have[up + '_id']) out.push({ c: c, sql: '(SELECT CASE WHEN p.docstatus IN ' + OPEN + ' THEN ? ' + (D.carries[t] === up ? 'ELSE p.processed ' : '') + 'END FROM "' + up + '" p WHERE p."' + up + '_id"="' + t + '"."' + up + '_id")', bind: [v] });
+      else if (c === 'posted' && x.ids[t] && have[t + '_id'] && !x.skip('posted', '*')) out.push({ c: c, sql: 'CASE WHEN EXISTS (SELECT 1 FROM fact_acct f WHERE f.ad_table_id=' + Number(x.ids[t]) + ' AND f.record_id="' + t + '"."' + t + "_id\") THEN 'Y' ELSE ? END", bind: [v] });
+      else out.push({ c: c, sql: '?', bind: [v] });
+    });
+    return out;
+  }
+  function fromDefaults(db, x) {
+    var n = 0, names = rowsOf(db, "SELECT lower(name) FROM sqlite_master WHERE type='table'").map(function (r) { return r[0]; });
+    names.sort(function (a, b) { return (x.parents[a] ? 1 : 0) - (x.parents[b] ? 1 : 0); }).forEach(function (t) {   // a header before its lines: they take its Processed
+      if (!x.NN[t] || !rowsOf(db, 'SELECT 1 FROM "' + t + '" LIMIT 1').length) return;
+      var cs = cellsOf(db, t, x), bind = function () { return [].concat.apply([], cs.map(function (c) { return c.bind; })); }; if (!cs.length) return;
+      db.run('UPDATE "' + t + '" SET ' + cs.map(function (c) { return '"' + c.c + '"=COALESCE("' + c.c + '",' + c.sql + ')'; }).join(',') + ' WHERE ' + cs.map(function (c) { return '("' + c.c + '" IS NULL AND ' + c.sql + ' IS NOT NULL)'; }).join(' OR '), bind().concat(bind())); n += db.getRowsModified();
     });
     return n;
   }
-  // notNull(db, opts) - opts.skip (witness only) = { 'table.column': 1 } kept out. Returns { defaults_added, rows_from_legacy, rows_from_default, ms }.
+  // written(db, t, key, id, c): the value the step gives this cell of this row where the seed left it NULL; undefined = the step gives none (the column may be NULL in legacy, or no source says).
+  //   Read by the guarded journal replay (ws_kernel.js guardEntry): an entry recorded before the step says old = null for such a cell.
+  function written(db, t, key, id, c) {
+    var R = rowsData(), NN = notNullColumns(), out, by = {}; if (!R || !NN || !NN[t] || NN[t].replace(/\*/g, '').split(',').indexOf(c) < 0) return undefined;
+    R.rows.forEach(function (d) { var i = d.columns.indexOf(c); if (d.table !== t || i < 0 || out !== undefined) return;
+      var row = d.key === key ? [[id]] : rowsOf(db, 'SELECT "' + d.key + '" FROM "' + t + '" WHERE "' + key + '"=' + lit(id)), k = row.length ? row[0][0] : null, prev = [];
+      d.sets.forEach(function (s) { prev = d.columns.map(function (x, j) { return s[0][j] === '' || s[0][j] === undefined ? prev[j] : s[0][j]; }); if (prev[i] != null && s.slice(1).some(function (r) { return Array.isArray(r) ? k >= r[0] && k <= r[1] : String(r) === String(k); })) out = prev[i]; }); });
+    if (out !== undefined) return out;
+    by[t] = {}; rowsOf(db, "SELECT lower(columnname), defaultvalue FROM ad_ddl_default WHERE lower(tablename)='" + t + "'").forEach(function (r) { by[t][r[0]] = r[1]; });
+    cellsOf(db, t, context(db, NN, by, R.completion, function () { return false; })).forEach(function (e) { if (e.c !== c) return; var r = rowsOf(db, 'SELECT ' + e.sql.replace('?', function () { return lit(e.bind[0]); }) + ' FROM "' + t + '" WHERE "' + key + '"=' + lit(id)); if (r.length && r[0][0] != null) out = r[0][0]; });
+    return out;
+  }
+  function lit(v) { return v == null ? 'NULL' : typeof v === 'number' ? String(v) : "'" + String(v).replace(/'/g, "''") + "'"; }
+  // notNull(db, opts) - opts.skip (witness only) = { 'table.column': 1 } kept out; 'state.*' = DocStatus ignored, 'posted.*' = the books ignored. Returns { defaults_added, rows_from_legacy, rows_from_default, ms }.
   function notNull(db, opts) {
     var t0 = Date.now(), R = rowsData(), NN = notNullColumns(), skip = function (t, c) { return !!(opts && opts.skip && opts.skip[t + '.' + c]); };
     if (!R || !NN || !rowsOf(db, "SELECT 1 FROM sqlite_master WHERE name='ad_ddl_default'").length) { log('§SEED_NOTNULL none (rows=' + !!R + ' list=' + !!NN + ', or no ad_ddl_default on this host)'); return { defaults_added: 0, rows_from_legacy: 0, rows_from_default: 0, ms: 0 }; }
     db.run('SAVEPOINT g11');
-    try { var d = addDefaults(db, R.defaults), a = fromLegacyRows(db, R.rows, skip), b = fromDefaults(db, NN, d.by, skip); db.run('RELEASE g11'); } catch (e) { db.run('ROLLBACK TO g11'); db.run('RELEASE g11'); throw e; }
+    try { var d = addDefaults(db, R.defaults), a = fromLegacyRows(db, R.rows, skip), b = fromDefaults(db, context(db, NN, d.by, R.completion, skip)); db.run('RELEASE g11'); } catch (e) { db.run('ROLLBACK TO g11'); db.run('RELEASE g11'); throw e; }
     var out = { defaults_added: d.added, rows_from_legacy: a, rows_from_default: b, ms: Date.now() - t0 };
-    log('§SEED_NOTNULL ensure defaults_added=' + d.added + ' rows_from_legacy=' + a + ' rows_from_default=' + b + ' ms=' + out.ms + " (NULL in columns legacy declares NOT NULL, set to legacy's row or its DEFAULT; boot overlay, outside the team base hash)");
+    log('§SEED_NOTNULL ensure defaults_added=' + d.added + ' rows_from_legacy=' + a + ' rows_from_default=' + b + ' ms=' + out.ms + " (NULL in columns legacy declares NOT NULL, set to legacy's row, what its completion writes, or the DEFAULT; boot overlay, outside the team base hash)");
     return out;
   }
   // ensure(db, opts) - a sql.js Database. opts.breakIt (witness only) skips every statement. Returns { set, left, of, ms, notnull }.
@@ -80,7 +117,7 @@
     if (!(opts && opts.breakIt)) out.notnull = API.notNull(db, opts);
     return out;
   }
-  var API = { ensure: ensure, notNull: notNull, FIXES: FIXES };
+  var API = { ensure: ensure, notNull: notNull, written: written, FIXES: FIXES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.AdSeedEqualOverlay = API;
 })(typeof window !== 'undefined' ? window : globalThis);
