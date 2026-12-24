@@ -481,8 +481,9 @@ def main():
                     if v == 'UNJUDGED': unjudged += 1
                     if 'precision' not in red_done and U['revit'] is not None:           # RED 1: the same mesh at map coordinates
                         far = (U['revit'][0] + np.array([465000.0, 2766000.0, 0.0]), U['revit'][1]); a0, c0 = volume(U['revit'], True), volume(U['revit'])
-                        da, dc = abs(volume(far, True) - a0), abs(volume(far) - c0); okp = dc <= 1e-9 * max(c0, 1e-9) and da > dc; red_done.add('precision'); judged.append('PM3_RED_PRECISION')
-                        log('§W_RVT_PIN_MOVE_PM3_RED_PRECISION one body moved to map coordinates: volume_m3=%.6f sum_about_origin_differs_m3=%.6f sum_about_own_centre_differs_m3=%.9f → %s' % (
+                        da, dc = abs(volume(far, True) - a0), abs(volume(far) - c0); okp = dc <= max(1e-9 * c0, 1e-9) and da > dc;       # the centred sum keeps the volume to a billionth of it, or to a cubic millimetre on a body smaller than a cubic metre (a 13 cm3 sign part met a bar of 1e-14 m3: float noise)
+                         red_done.add('precision'); judged.append('PM3_RED_PRECISION')
+                        log('§W_RVT_PIN_MOVE_PM3_RED_PRECISION one body moved to map coordinates: volume_m3=%.6f sum_about_origin_differs_m3=%.6f sum_about_own_centre_differs_m3=%.3e → %s' % (
                             c0, da, dc, 'PASS (the origin sum loses it, the centred sum does not)' if okp else 'FAIL'))
                         if not okp: fails.append('PM3_RED_PRECISION')
                     if 'voids' not in red_done and nv['revit'] > 0 and U['revit'] is not None:   # RED 2: a void must make the body smaller
