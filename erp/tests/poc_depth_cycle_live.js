@@ -125,7 +125,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   await hc('#idmp-tree .idmp-row.leaf[data-menu-id="' + mid + '"]'); await pg.waitForSelector(NEWB); await pg.waitForTimeout(800);
   await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
   await pick('c_doctypetarget_id', /^POS Order/); await pick('c_bpartner_id', /Joe Block/); await pick('ad_org_id', /^HQ/);
-  await pg.fill(F('paymentrule'), 'P'); await pg.locator(F('paymentrule')).first().blur().catch(() => {}); await pg.waitForTimeout(400);
+  await pg.selectOption(F('paymentrule', 'select'), 'P'); await pg.waitForTimeout(400);
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800);
   await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200);
   await hc(NEWB); await pg.waitForTimeout(900); await pick('m_product_id', /Mulch/); await pg.waitForTimeout(800);

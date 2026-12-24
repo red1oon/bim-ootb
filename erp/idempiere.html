@@ -4109,7 +4109,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     lead.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + gear + '</svg> ' + sel.length + ' selected';
     bar.appendChild(lead);
     // legal-action INTERSECTION across the selected DOC records (only tid 259 / DOC_FAMILY records contribute)
-    var ctxs = sel.map(function (r) { return var c = _fsmCtx(tab, r); return c && _docActionOff(tab, r) ? { legal: [] } : c; }).filter(Boolean);
+    var ctxs = sel.map(function (r) { var c = _fsmCtx(tab, r); return c && _docActionOff(tab, r) ? { legal: [] } : c; }).filter(Boolean);
     var inter = null;
     ctxs.forEach(function (c) { inter = (inter === null) ? c.legal.slice() : inter.filter(function (a) { return c.legal.indexOf(a) >= 0; }); });
     inter = inter || [];
