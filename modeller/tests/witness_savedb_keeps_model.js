@@ -6,7 +6,7 @@
 // ISSUE IT EXPOSES: "Export > Viewer database loses parts of an opened model": the grid, the length unit, types, property sets, tags; every element drawn from the op-log came back with a new GUID and the name "IfcWall 24".
 // No browser: node_page.js runs the shipped page scripts. Each file is opened by the Modeller's own IFC door (ifc_open_db.js), seeded, saved, and the saved database is compared with the opened one, row by row.
 //   K1 no table missing · K2 every row of every table equal (what is not saved on purpose = the boxes the reader refused, counted) · K3 per class the count · K4 GUID, name, class, storey · K5 property-set rows · K6 grid axes ·
-//   K7 length unit stated and equal · K8 every body the opened model had · K9 the saved file opened and saved again is the same model
+//   K7 length unit stated and equal · K8 every body the opened model had · K10 the skeleton the page places at open is not saved as elements · K9 the saved file opened and saved again is the same model
 //   E1 one element moved 0.5 m: its body moves by that, its facts stay, no other row changes · E2 one element deleted: its rows go, no other's · E3 one drawn wall: exactly one element more · E4 one storey renamed: its elements follow
 //   RED: the route before the fix (carry:false) must fail K1, K2, K4, K6 and K7; a saved file with one property row, one grid row or one name changed must fail. A claim with nothing to judge prints INCONCLUSIVE.
 // usage: node modeller/tests/witness_savedb_keeps_model.js [file.ifc ...]   (default: IFC/SampleHouse_ARC.ifc in millimetres + a grid of 5 axes added to a copy of its text, and IFC/Duplex_ARC.ifc)
@@ -68,9 +68,12 @@ const withGrid = t => { let n = Math.max(...[...t.matchAll(/^#(\d+)\s*=/gm)].map
     const bytes = grid ? new Uint8Array(Buffer.from(withGrid(fs.readFileSync(file, 'latin1')), 'latin1')) : new Uint8Array(fs.readFileSync(file));
     const o = await require('../ifc_open_db.js').open({ WebIFC: T, ifcApi: api, SQL, Core: require('../dxf2bim/ifc_extract_core.js'), bytes, name: 'M', GridRead: require('../../common/ifc_grid_read.js'), GeorefFrame: require('../../common/georef_frame.js'), nativeMaps: JSON.parse(fs.readFileSync(path.join(MOD, 'dxf2bim/native_maps.json'))) });
     const buf = o.db.export(); o.db.close(); await open(buf, 'M'); }
+  // the page also places a skeleton (derived girders / columns) at open, with no user action: it must not come back as beams of the model (found by the browser witness on the public sample: 38 beams appeared)
+  await O.commitSeedGroup([{ op_type: 'GEOM_INSERT', params: { bbox: [-2, 2, -0.025, 0.025, -0.025, 0.025], placement: { x: 1, y: 1, z: 3, rot: 0 }, ifc_class: 'IfcBeam', provenance: 'derived:str-walk' }, outputGuid: 'strwalk-w-1' }], 'strwalk-w', { verify: false }); await new Promise(r => setTimeout(r, 200));
   const A = snap(w.__dwBuf), nSeed = Object.keys(w.__arcFidByGuid || {}).length; say(`${TAG} ${label} opened: elements=${objs(A, 'elements_meta').length} drawn=${nSeed} tables=${Object.keys(A).length} bytes=${w.__dwBuf.length}`);
   if (!objs(A, 'elements_meta').length) { say(`${TAG} INCONCLUSIVE ${label}: nothing opened`); process.exit(0); }
   const S = await save({}), Bs = snap(S.r.bytes); say(`${TAG} COST ${label} save_ms=${S.ms} rss_mb=${S.mb} bytes=${S.r.bytes.length}`); show(judge(A, Bs, !!resident), label);
+  { const l = page.find(x => /§SAVE-OPENED opened=/.test(x)) || '', n = +((/skeletonNotSaved=(\d+)/.exec(l) || [])[1] || 0); check('K10 SKELETON ' + label, n === 1, 'skeleton rows placed by the page, not saved and counted=' + n + ' of 1'); }
   // RED 1: the route before the fix
   const Rr = await save({ carry: false }), JR = judge(A, snap(Rr.r.bytes), !!resident); say(`${TAG} COST ${label} old_route save_ms=${Rr.ms} bytes=${Rr.r.bytes.length}`);
   const must = ['K1', 'K2', 'K4'].concat(A.ifc_grid_axis ? ['K6'] : [], unit(A) ? ['K7'] : []), red = must.filter(k => JR[k][0] === false); Object.keys(JR).forEach(k => say('  [red] ' + k + ' ' + JR[k][0] + ' ' + JR[k][1].slice(0, 260))); check('RED-OLD ' + label, red.length === must.length, 'the old route fails ' + red.join(',') + ' of ' + must.join(','));

@@ -382,7 +382,7 @@
       if (_scene) for (const m of _scene.children) if (m.isMesh && m.userData && m.userData.featureId != null) _meshByFid.set(m.userData.featureId, m);
       const _fidByGuid = (typeof window !== 'undefined' && window.__arcFidByGuid) || {};
       const _edited = new Set(), _srcHosts = [], productByGuid = new Map();
-      const _open = opened ? { kept: [], edited: [], noMesh: [], levels: !!_lvT, used: new Set(), mayKeep: !!opened.own && !_lvT && !_types } : null;   // a level or type row can change any element's facts: nothing is skipped then
+      const _open = opened ? { kept: [], edited: [], noMesh: [], derived: 0, levels: !!_lvT, used: new Set(), mayKeep: !!opened.own && !_lvT && !_types } : null;   // a level or type row can change any element's facts: nothing is skipped then
       if (_open) ops.forEach(o => { if (o.op_type !== 'GEOM_INSERT' && window.Bonsai._touchHost) (window.Bonsai._touchHost(o, ops) || []).forEach(f => _edited.add(String(f))); });   // the fold's own rule of what a row touches
       if (_src || _open) {   // what the person edited: the ledger's owner (EditDelta.netEdits: MOVE / SCALE / ROTATE / GRID_MOVE) + any other op's parent + room-move members; the bbox check below is the net
         if (window.EditDelta && window.EditDelta.netEdits) window.EditDelta.netEdits(ops).forEach((n, f) => { if (n.ops) _edited.add(String(f)); });
@@ -462,6 +462,8 @@
         // §M3B-NO-DOUBLE: the STR skeleton (swbRenderOps: provenance derived:grid / derived:str-walk) is a regenerated approximation of the building's own columns/beams. When the opened building's authored
         // bodies of that class are carried, the skeleton's copy is NOT exported (IfcBeam 35 + 11 girders would be 46); a building with no authored STR carries nothing, so its skeleton still exports.
         if (carried && carried.skipDerivedClasses && op.parameters && typeof op.parameters.provenance === 'string' && /^derived:(grid|str-walk)$/.test(op.parameters.provenance) && carried.skipDerivedClasses.has(op.parameters.ifc_class)) { derivedSkipped++; continue; }
+        // §SAVE-OPENED: the skeleton the page itself places at open (no user action) is not part of the opened model and not an edit (rvt_delta.js says the same of it): not written unless a row of the session touches it
+        if (_open && op.op_type === 'GEOM_INSERT' && /^derived:(grid|str-walk)$/.test(String(op.parameters.provenance || '')) && !_isEd(op.id, null)) { _open.derived++; continue; }
         if (op.op_type === 'GEOM_INSERT') {
           const P = op.parameters;
           // §ANCHOR — void-consumed hosts are invisible ride anchors. The user's binding condition is

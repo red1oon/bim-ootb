@@ -196,7 +196,7 @@
     put.free(); db.run('DROP TABLE _save_set'); db.run('COMMIT');
     var left = rowsOf(db, 'SELECT count(*) FROM elements_meta')[0][0], due = M.n - gone.length + added, bare = {}; Object.keys(M.cls).forEach(function (g) { if (!M.bodied[g] && !goneSet.has(g)) bare[M.cls[g]] = (bare[M.cls[g]] || 0) + 1; });
     var line = TAG + ' §SAVE-OPENED opened=' + M.n + ' deleted=' + gone.length + ' new=' + added + ' saved=' + left + (left === due ? '' : ' FAIL due=' + due) + ' | body: edited=' + edited.length + ' remade=' + remade.length + ' notSaved=' + noBody.length + ' ' + JSON.stringify(why) + ' openedWithoutBody=' + JSON.stringify(bare) + ' drawnWithoutMesh=' + B.noMesh.length +
-      ' | openingsHeldAsOpened=' + openingsStated + ' tables=' + tabs.length + ' rowsFromSession=' + JSON.stringify(copied) + ' bodiesIn=' + (M.own ? 'the opened database' : 'a second file') + ' ms=' + Math.round(performance.now() - t0);
+      ' skeletonNotSaved=' + B.derived + ' | openingsHeldAsOpened=' + openingsStated + ' tables=' + tabs.length + ' rowsFromSession=' + JSON.stringify(copied) + ' bodiesIn=' + (M.own ? 'the opened database' : 'a second file') + ' ms=' + Math.round(performance.now() - t0);
     (left === due ? console.log : console.error)(line);
     return { opened: M.n, deleted: gone.length, added: added, saved: left, edited: edited.length, bodyNotSaved: noBody.length };
   }
