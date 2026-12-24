@@ -6,7 +6,7 @@
 // bim-compiler prompts/ERP_MODEL_LAYER.md §CHANGE-LIST E1-E2 — Witness: W-MODEL-ORACLE (fact_acct + m_cost* judged).
 // Facts are written through the SAME Trx (one signed group with the completion). Accounts are READ from the master
 // *_acct rows (C_ValidCombination → C_ElementValue), amounts from document rows, FX from C_Conversion_Rate — none invented.
-// Doc classes ported here: Doc_Order (PriceLastPO of a Purchase Order; no facts — commitment accounting off), Doc_InOut (customer shipment C- / vendor
+// Doc classes ported here: Doc_Order (PriceLastPO of a Purchase Order; the commitment / reservation facts of a schema whose CommitmentType asks for them, and their releases), Doc_InOut (customer shipment C- / vendor
 // receipt V+ via NotInvoicedReceipts), Doc_Invoice (ARI/ARC/API), Doc_Payment, Doc_AllocationHdr (payment / cash line ↔ SO/PO invoice, discount,
 // write-off, VAT tax correction; foreign-currency realized gain/loss lines (createInvoiceGainLoss / createPaymentGainLoss, W-NC5BCD-GAINLOSS); rounding corrections across several allocations stay NAMED — W-POST-ALLOCATION).
 // Doc_Movement (§60) and Doc_Inventory (§67: Physical Inventory / Internal Use / Cost Adjustment) are ported below on the same Doc/DocLine/createLine framework.
@@ -68,7 +68,10 @@
   function locOfBP(trx, bpl) { var r = nz(bpl) ? trx.get('c_bpartner_location', bpl) : null; return r ? r.c_location_id : null; }
 
   // ── a Fact (acct/Fact.java + FactLine.java): source amounts in the doc currency, accounted = source × rate rounded ──
-  function Fact(trx, table, doc, as, glcat) { this.trx = trx; this.table = table; this.doc = doc; this.as = as; this.glcat = glcat; this.lines = []; this.err = null; }
+  function Fact(trx, table, doc, as, glcat) { this.trx = trx; this.table = table; this.doc = doc; this.as = as; this.glcat = glcat; this.lines = []; this.err = null; this.postingtype = 'A'; this.more = []; this.ctx = null; this.postCurrency = null; }
+  // Doc.createFacts answers a LIST of facts (Doc.postLogic :842-905 checks and balances each alone). The first is this one (Actual); a further one carries its PostingType (Fact.POST_Commitment E, POST_Reservation R)
+  //   and the document context its lines are described by. postCurrency = Doc.getC_Currency_ID at the time postLogic balances, when a Doc class has set it (Doc_Order: the order's; a commitment release: the order line's).
+  Fact.prototype.next = function (postingType, ctx, cur) { var f = new Fact(this.trx, this.table, this.doc, this.as, this.glcat); f.postingtype = postingType; f.ctx = ctx; f.postCurrency = cur; this.more.push(f); return f; };
   Fact.prototype.line = function (acct, cur, dr, cr, extra) {
     if (acct == null) { this.err = this.err || 'account not resolvable'; return; }
     dr = dr == null ? null : D(dr); cr = cr == null ? null : D(cr);
@@ -101,8 +104,9 @@
       var isDR = diff.signum() < 0, difference = diff.abs(), drAmt = isDR ? difference : Z, crAmt = isDR ? Z : difference;
       var bsDrSrc = BS ? D(BS.amtsourcedr).subtract(D(BS.amtsourcecr)).signum() !== -1 : false;
       if (BS && ((bsDrSrc && isDR) || (!bsDrSrc && !isDR))) { drAmt = Z; crAmt = Z; if (isDR) crAmt = difference.negate(); else drAmt = difference.negate(); }
-      this.lines.push({ c_acctschema_id: this.as.c_acctschema_id, account_id: vcRow.account_id, c_currency_id: this.doc.c_currency_id != null ? this.doc.c_currency_id : this.as.c_currency_id, postingtype: 'A',
-        amtsourcedr: 0, amtsourcecr: 0, amtacctdr: N(drAmt), amtacctcr: N(crAmt), ad_org_id: this.doc.ad_org_id, c_bpartner_id: this.doc.c_bpartner_id });
+      var bal = this.ctx ? lineInfo(this, this.ctx, null, vcRow.account_id) : { c_acctschema_id: this.as.c_acctschema_id, account_id: vcRow.account_id, postingtype: this.postingtype, c_bpartner_id: this.doc.c_bpartner_id };
+      this.lines.push(Object.assign(bal, { c_currency_id: this.postCurrency != null ? this.postCurrency : this.doc.c_currency_id != null ? this.doc.c_currency_id : this.as.c_currency_id,
+        amtsourcedr: 0, amtsourcecr: 0, amtacctdr: N(drAmt), amtacctcr: N(crAmt), ad_org_id: this.doc.ad_org_id }));
       return;
     }
     var line = BS || PL; if (!line) { this.err = this.err || 'No Line found'; return; }
@@ -144,7 +148,7 @@
       var b = m[k], bal = b.dr.subtract(b.cr); if (bal.signum() === 0) return;
       var rev = b.dr.signum() <= 0 && b.cr.signum() <= 0, post = rev ? bal.abs().negate() : bal.abs(), vcId = bal.signum() < 0 ? (rev ? gl && gl.t : gl && gl.f) : (rev ? gl && gl.f : gl && gl.t);
       var vcr = nz(vcId) ? trx.get('c_validcombination', vcId) : null; if (!vcr) { self.err = self.err || 'Intercompany Due account not resolvable'; return; }
-      var fl = createLine(self, ctx, null, vcr.account_id, self.as.c_currency_id, bal.signum() < 0 ? post : null, bal.signum() < 0 ? null : post);   // setAmtSource(cur, DR|CR = getPostBalance) then convert(); AD_Org_ID = the segment key
+      var fl = createLine(self, ctx, null, vcr.account_id, self.postCurrency != null ? self.postCurrency : self.as.c_currency_id, bal.signum() < 0 ? post : null, bal.signum() < 0 ? null : post);   // setAmtSource(cur, DR|CR = getPostBalance) then convert(); AD_Org_ID = the segment key
       if (fl) fl.ad_org_id = k; });
   };
   var LBL_BREAK = (typeof process !== 'undefined' && process.env && process.env.LBL_BREAK) || '';   // witness negative controls only (W-ASI-BATCHREV): nofind = findReversalCostDetailAmt finds nothing; norevmas = the reversal line's MA rows are not read
@@ -181,9 +185,8 @@
   var DIMCOLS = ['c_bpartner_id', 'ad_orgtrx_id', 'c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_campaign_id', 'c_activity_id', 'a_asset_id', 'c_charge_id', 'm_warehouse_id',
     'c_costcenter_id', 'c_department_id', 'm_attributesetinstance_id', 'user1_id', 'user2_id'];
   // Fact.createLine(docLine, account, C_Currency_ID, dr, cr) :112-170 ∘ FactLine.setDocumentInfo :364-500 ∘ setAmtSource :235-270 ∘ convert :819-920
-  function createLine(F, ctx, dl, acct, cur, dr, cr) {
-    if (acct == null) return null;
-    var trx = F.trx, as = F.as, fl = { c_acctschema_id: as.c_acctschema_id, account_id: acct, postingtype: 'A', line_id: dl ? dl.id : null, ad_org_id: 0 };
+  function lineInfo(F, ctx, dl, acct) {                                                      // FactLine.setDocumentInfo :364-500 + setPostingType + setAccount
+    var fl = { c_acctschema_id: F.as.c_acctschema_id, account_id: acct, postingtype: F.postingtype || 'A', line_id: dl ? dl.id : null, ad_org_id: 0 };
     fl.datetrx = (dl && dl.dateDoc) || ctx.dateDoc; fl.dateacct = (dl && dl.dateAcct) || ctx.dateAcct;
     if (dl) fl.c_tax_id = dl.c_tax_id;
     var d = String(ctx.documentno == null ? '' : ctx.documentno);
@@ -194,6 +197,11 @@
     if (dl) fl.c_uom_id = dl.c_uom_id;
     fl.qty = ctx.qty != null ? N(ctx.qty) : null; if (dl) fl.qty = dl.qty != null ? N(dl.qty) : null;
     DIMCOLS.forEach(function (c) { var v = dl ? dl[c] : null; if (!nz(v)) v = ctx[c]; fl[c] = nz(v) ? v : null; });
+    return fl;
+  }
+  function createLine(F, ctx, dl, acct, cur, dr, cr) {
+    if (acct == null) return null;
+    var trx = F.trx, as = F.as, fl = lineInfo(F, ctx, dl, acct);
     if (!as.isallownegativeposting || !Y(as.isallownegativeposting)) {                       // setAmtSource :237-257 fix Debit & Credit
       if (dr != null && D(dr).signum() < 0) { cr = D(dr).abs(); dr = Z; }
       if (cr != null && D(cr).signum() < 0) { dr = D(cr).abs(); cr = Z; }
@@ -321,7 +329,7 @@
           if (!M.createShipment(trx, as, line.ad_org_id, line.m_product_id, line.m_attributesetinstance_id || 0, line.id, 0, amt2, line.qty, line.description, true, line.dateAcct || ctx.dateAcct, refCd)) { F.err = 'Failed to create cost detail record'; return false; }
         }
       }
-      if (Y(as.isaccrual) && Y(as.iscreatesocommitment)) trx.say('§MODEL-UNPORTED-DEP Doc_Order.getCommitmentSalesRelease (Doc_InOut.java:440) — SO commitment accounting');
+      if (Y(as.isaccrual) && createsSOCommitment(as)) lines.forEach(function (l) { commitmentSalesRelease(F, ctx, l, io); });   // Doc_InOut.java:438-447, one fact per shipment line; a release that failed is left out (`if (factcomm != null)`), the shipment posts
       return true;
     }
     if (dbt === 'MMR' && !so) {                                                              // *** Purchasing - Receipt :676-920
@@ -463,15 +471,93 @@
       }); });
   }
 
-  // Doc_Order.createFacts (acct/Doc_Order.java:336-447). A Purchase Order first runs updateProductPO (:342). The commitment and reservation facts (:347-442, CommitmentType other than None)
-  //   are not ported (bim-compiler prompts/SQLiteIDEMPIERE.md §G5-SPEC): no facts, Posted='Y'.
-  function Doc_Order(trx, o, as) {
-    var dt = T.dt(trx, docTypeIdOf(trx, 'c_order', o));
-    if (dt && dt.docbasetype === 'POO') {                                                    // DOCTYPE_POrder
+  // MAcctSchema.isCreatePOCommitment :635-644 / isCreateSOCommitment :649-657 / isCreateReservation :662-669 — CommitmentType C PO only, S SO only, O PO + SO, B PO + reservation, A PO + SO + reservation, N none
+  function createsPOCommitment(as) { return 'CBAO'.indexOf(as.commitmenttype || '-') >= 0; }
+  function createsSOCommitment(as) { return 'SAO'.indexOf(as.commitmenttype || '-') >= 0; }
+  function createsReservation(as) { return 'BA'.indexOf(as.commitmenttype || '-') >= 0; }
+  var COMMIT_BRK = (typeof process !== 'undefined' && process.env && process.env.COMMIT_BREAK) || '';   // witness falsifiers only (W-ORDERPOST, W-COMMITMENT-PARITY): min | intrx | norelease
+  // DocLine.getAccount(AcctType) :445-458 — no product + a charge: the charge's account; no product: the default category's (ProductCost.getAccountDefault); else the product's
+  function lineAcct(trx, l, col, as) {
+    return !nz(l.m_product_id) && nz(l.c_charge_id) ? ACCT.chargeExpense(trx, l.c_charge_id, as.c_acctschema_id) : nz(l.m_product_id) ? productAcct(trx, l.m_product_id, col, as) : ACCT.defaultCategory(trx, col, as.c_acctschema_id);
+  }
+  // the one shape of every commitment / reservation fact: each line on its expense or revenue account, the total on the schema's offset account on the other side.
+  //   No offset account: "@NotFound@ @<Column>@" on F (the caller decides: createFacts null = status E, or no release).
+  function commitmentFact(F, type, ctx, lines, cur, lineSide, acctCol, offsetCol) {
+    var trx = F.trx, C = F.next(type, ctx, cur), total = Z, dr = lineSide === 'DR';
+    lines.forEach(function (dl) { total = total.add(dl.amt); createLine(C, ctx, dl, lineAcct(trx, dl.row, acctCol, F.as), cur, dr ? dl.amt : null, dr ? null : dl.amt); });
+    var offset = acctOf(trx, 'c_acctschema_gl', offsetCol, 'c_acctschema_id', F.as.c_acctschema_id, F.as.c_acctschema_id);
+    if (offset == null) { F.more.pop(); F.err = F.err || '@NotFound@ @' + (offsetCol === 'commitmentoffset_acct' ? 'CommitmentOffset_Acct' : 'CommitmentOffsetSales_Acct') + '@'; return false; }
+    if (total.signum() !== 0) createLine(C, ctx, null, offset, cur, dr ? null : total, dr ? total : null);
+    return true;
+  }
+  // an order line as a DocLine with its net amount: the included tax taken out (loadLines :122-143, getCommitments :543-556)
+  function orderDocLine(trx, l, qty, amt, included, cur) {
+    var t = included && nz(l.c_tax_id) ? T.tax(trx, l.c_tax_id) : null; if (t && D(t.rate).signum() !== 0) amt = amt.subtract(T.calcTax(trx, t, amt, true, T.precisionOf(trx, cur)));
+    return DocLine(trx, 'c_orderline', l, { qty: qty, amt: amt });
+  }
+  // Doc_Order.createFacts (acct/Doc_Order.java:336-447). A Purchase Order first runs updateProductPO (:342), then books its commitment (:347-374) and takes back the reservation of the requisition lines it
+  //   fulfils (:377-409); a Sales Order books its own (:417-442). CommitmentType None: no facts, Posted='Y'.
+  function Doc_Order(trx, o, as, F) {
+    var dt = T.dt(trx, docTypeIdOf(trx, 'c_order', o)), po = !!dt && dt.docbasetype === 'POO', so = !!dt && dt.docbasetype === 'SOO', cur = o.c_currency_id;   // DOCTYPE_POrder / DOCTYPE_SOrder
+    if (po) {
       var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [o.ad_client_id])[0];
       if (ci && String(ci.a) === String(as.c_acctschema_id)) updateProductPOOrder(trx, o);  // :456-458 only the client's FIRST schema
     }
-    return true;
+    if (!(po && (createsPOCommitment(as) || createsReservation(as))) && !(so && createsSOCommitment(as))) return true;
+    var ctx = Doc(trx, 'c_order', o, { dateDoc: o.dateordered, c_currency_id: cur }), rows = trx.find('c_orderline', { c_order_id: o.c_order_id }, ['line', 'c_orderline_id']);   // MOrder.getLines
+    var lines = rows.map(function (l) { var q = D(l.qtyordered || 0), pc = po ? D(l.pricecost || 0) : Z;   // :104-151 a purchase line with PriceCost is worth QtyOrdered x PriceCost
+      return orderDocLine(trx, l, so ? q.negate() : q, pc.signum() !== 0 ? q.multiply(pc) : D(l.linenetamt || 0), Y(o.istaxincluded), cur); });
+    if (so) return commitmentFact(F, 'E', ctx, lines, cur, 'CR', 'p_revenue_acct', 'commitmentoffsetsales_acct');
+    if (createsPOCommitment(as) && !commitmentFact(F, 'E', ctx, lines, cur, 'DR', 'p_expense_acct', 'commitmentoffset_acct')) return false;
+    if (!createsReservation(as)) return true;
+    var req = requisitionLines(trx, o, rows);
+    return !req.length || commitmentFact(F, 'R', ctx, req, cur, 'CR', 'p_expense_acct', 'commitmentoffset_acct');
+  }
+  // Doc_Order.loadRequisitions :158-212 — read OUTSIDE the transaction (null trxName: Trx.committed). The quantity is the LARGER of the requisition line's and what is left of the order line (:186 `max`, whatever its comment says):
+  //   two requisition lines on one order line both count in full (pilot order 101).
+  function requisitionLines(trx, o, rows) {
+    var left = {}, out = []; rows.forEach(function (l) { left[l.c_orderline_id] = D(l.qtyordered || 0); });
+    trx.q('SELECT * FROM m_requisitionline WHERE c_orderline_id IN (SELECT c_orderline_id FROM c_orderline WHERE c_order_id=?) ORDER BY c_orderline_id, m_requisitionline_id', [ML.isNewId(o.c_order_id) ? null : o.c_order_id]).forEach(function (l) {
+      if (!trx.committed('m_requisitionline', l.m_requisitionline_id)) return;
+      var max = left[l.c_orderline_id] || Z, own = D(l.qty || 0), q = (COMMIT_BRK === 'min' ? own.compareTo(max) <= 0 : own.compareTo(max) >= 0) ? own : max; if (q.signum() === 0) return;
+      left[l.c_orderline_id] = max.subtract(q);
+      out.push(DocLine(trx, 'm_requisitionline', l, { qty: q, amt: own.compareTo(q) !== 0 ? D(l.priceactual || 0).multiply(q) : D(l.linenetamt || 0) }));
+    });
+    return out;
+  }
+  // Doc_Order.getCommitments :493-577 / getCommitmentsSales :639-719 — the order lines a matched quantity releases, read OUTSIDE the transaction. Again the LARGER quantity (:524, :675): a partial receipt or shipment
+  //   releases the whole order line. The document takes the order line's currency (:517-521), so every fact of it is balanced in that currency.
+  function releasedLines(F, orderLineIds, maxQty) {
+    var trx = F.trx, out = [], cur = null, seen = {};
+    orderLineIds.filter(function (i) { return nz(i) && !seen[i] && (seen[i] = 1); }).sort(function (a, b) { return a - b; }).forEach(function (id) {
+      if (maxQty.signum() === 0 || !(COMMIT_BRK === 'intrx' || trx.committed('c_orderline', id))) return;
+      var l = COMMIT_BRK === 'intrx' ? trx.get('c_orderline', id) : trx.q('SELECT * FROM c_orderline WHERE c_orderline_id=?', [id])[0], h = trx.get('c_order', l.c_order_id) || {};
+      if (cur == null) cur = l.c_currency_id;
+      var ord = D(l.qtyordered || 0), q = (COMMIT_BRK === 'min' ? ord.compareTo(maxQty) <= 0 : ord.compareTo(maxQty) >= 0) ? ord : maxQty, pc = D(l.pricecost || 0);
+      var amt = pc.signum() !== 0 ? q.multiply(pc) : q.compareTo(maxQty) === 0 ? D(l.linenetamt || 0) : q.multiply(D(l.priceactual || 0));
+      maxQty = maxQty.subtract(q); out.push(orderDocLine(trx, l, q, amt, Y(h.istaxincluded), cur));
+    });
+    if (cur != null) F.postCurrency = cur;
+    return out;
+  }
+  function releaseFact(F, ctx, lines, lineSide, acctCol, offsetCol) {                         // getCommitmentRelease :589-630 / getCommitmentSalesRelease :730-771
+    if (COMMIT_BRK === 'norelease') return true;
+    if (lines.some(function (l) { return String(l.row.c_currency_id) !== String(lines[0].row.c_currency_id); })) { F.err = 'Different Currencies of Order Lines'; return false; }
+    return commitmentFact(F, 'E', ctx, lines, lines.length ? lines[0].row.c_currency_id : F.as.c_currency_id, lineSide, acctCol, offsetCol);
+  }
+  // the purchase commitment released by an invoice line: its order line, or the ones M_MatchPO ties to it
+  function commitmentRelease(F, ctx, qty, invoiceLineId) {
+    var trx = F.trx, ids = [], id = ML.isNewId(invoiceLineId) ? null : invoiceLineId;
+    trx.q('SELECT c_invoiceline_id AS k, c_orderline_id AS o FROM c_invoiceline WHERE c_invoiceline_id=?', [id]).forEach(function (r) { if (trx.committed('c_invoiceline', r.k)) ids.push(r.o); });
+    trx.q('SELECT m_matchpo_id AS k, c_orderline_id AS o FROM m_matchpo WHERE c_invoiceline_id=?', [id]).forEach(function (r) { if (trx.committed('m_matchpo', r.k)) ids.push(r.o); });
+    return releaseFact(F, ctx, releasedLines(F, ids, qty), 'CR', 'p_expense_acct', 'commitmentoffset_acct');
+  }
+  // the sales commitment released by a shipment line. The conversion type is the order's (Doc_InOut.getC_ConversionType_ID :1249-1268).
+  function commitmentSalesRelease(F, ctx, line, io) {
+    var trx = F.trx, ho = nz(io.c_order_id) ? trx.get('c_order', io.c_order_id) : null, ids = [];
+    if (COMMIT_BRK === 'intrx') ids.push(line.c_orderline_id);
+    else trx.q('SELECT m_inoutline_id AS k, c_orderline_id AS o FROM m_inoutline WHERE m_inoutline_id=?', [ML.isNewId(line.id) ? null : line.id]).forEach(function (r) { if (trx.committed('m_inoutline', r.k)) ids.push(r.o); });
+    if (!releaseFact(F, Object.assign({}, ctx, ho ? { c_conversiontype_id: ho.c_conversiontype_id } : {}), releasedLines(F, ids, line.qty), 'DR', 'p_revenue_acct', 'commitmentoffsetsales_acct')) { trx.say('§MODEL-POST m_inout=' + io.m_inout_id + ' schema=' + F.as.c_acctschema_id + ' no commitment release: ' + F.err + ' (Doc_InOut.java:443)'); F.err = null; }
   }
   // Doc_Order.updateProductPO :454-484: M_Product_PO.PriceLastPO of (line product, order partner) = PriceActual of the order's line with the lowest C_OrderLine_ID for that product,
   //   converted to the row's currency on DateOrdered (currencyConvert: the target currency's standard precision). No rate: the row is left (the convention of updateProductPO for invoices above).
@@ -488,7 +574,7 @@
 
   // Doc_MatchInv.createFacts (Doc_MatchInv.java:145-430) ∘ processInvoicePriceVariance (:433-640) ∘ createMatchInvCostDetail (:642-760), W-POST-MATCHINV (bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §48).
   //   DR NotInvoicedReceipts (BP group) copied from the receipt's posted fact; CR InventoryClearing (service: Expense) copied from the invoice's posted fact; IPV = the difference, booked per costing method.
-  //   NAMED, never faked: reversal match, foreign-currency invoice WHEN gain/loss or rounding corrections would add lines (fxNoCorrection decides), cash-basis schema, credit-memo match, shipment match, PO commitment release, tax-included / distributed-tax and landed-cost cost-detail branches.
+  //   NAMED, never faked: reversal match, foreign-currency invoice WHEN gain/loss or rounding corrections would add lines (fxNoCorrection decides), cash-basis schema, credit-memo match, shipment match (each with the commitment release that closes it, :1077 / :1397), tax-included / distributed-tax and landed-cost cost-detail branches.
   function Doc_MatchInv(trx, mi, as, F) {
     var named = function (m) { F.err = m + ' - named'; return false; }, M = mc();
     var il = nz(mi.c_invoiceline_id) ? trx.get('c_invoiceline', mi.c_invoiceline_id) : null, rl = nz(mi.m_inoutline_id) ? trx.get('m_inoutline', mi.m_inoutline_id) : null, qty = D(mi.qty);
@@ -501,7 +587,6 @@
     if (nz(mi.reversal_id)) return named('MatchInv reversal not ported');
     var fx = String(inv.c_currency_id) !== String(as.c_currency_id);
     if (!Y(as.isaccrual)) return named('MatchInv cash-basis schema not ported');
-    if (Y(as.iscreatepocommitment)) return named('MatchInv PO commitment release (Doc_Order.getCommitmentRelease) not ported');
     var prod = T.product(trx, mi.m_product_id), service = isService(prod), cur = as.c_currency_id;
     var mult = qty.divide(D(rl.movementqty), 12, HU);
     var dr = createLine(F, ctx, null, ACCT.nir(trx, inv.c_bpartner_id, as.c_acctschema_id), cur, D(1), null);                // NotInvoicedReceipts DR (amount 1, replaced by the receipt's posted line)
@@ -523,7 +608,8 @@
     if (fx && !fxNoCorrection(trx, as, dr, cr, rl, il, mi)) return named('MatchInv foreign-currency gain/loss or rounding correction (createReceiptGainLoss / createInvoiceGainLoss / *RoundingCorrection) not ported');
     var ipv = acctBalance(cr).add(acctBalance(dr)).negate();                                                                   // :404
     if (ipv.signum() !== 0 && !invoicePriceVariance(trx, F, as, mi, il, rl, ctx, prod, service, ipv, qty)) return false;
-    return costDetailInvoice(trx, F, as, mi, il, rl, inv, qty, M);
+    if (!costDetailInvoice(trx, F, as, mi, il, rl, inv, qty, M)) return false;
+    return !createsPOCommitment(as) || commitmentRelease(F, ctx, qty, il.c_invoiceline_id);                                    // Doc_MatchInv.java:418-425 (this path is accrual)
   }
   // Foreign-currency invoice: Java adds gain/loss + rounding-correction lines (createReceiptGainLoss :2282, createInvoiceGainLoss :1466, *RoundingCorrection :1592/:2398). Ported here is only the DECISION whether they add anything:
   //   a "full" source match with a non-zero accounted difference (receipt NIR account / invoice clearing account) books gain/loss lines; a line matched by more than one M_MatchInv is where the rounding corrections act.
@@ -830,21 +916,11 @@
   //   MAcctSchema.java:662-669) DR the line's P_Expense (DocLine.getAccount :445-458: a charge-only line posts to its charge) for LineNetAmt in the schema currency + ONE CR CommitmentOffset_Acct
   //   (C_AcctSchema_GL, Doc.getValidCombination_ID :1536-1540) for the total (none: "@NotFound@ @CommitmentOffset_Acct@", status E). Otherwise the facts list is EMPTY: Posted='Y', no Fact_Acct.
   function Doc_Requisition(trx, req, as, F) {
-    if (as.commitmenttype !== 'A' && as.commitmenttype !== 'B') return true;                                              // :134 isCreateReservation false -> no fact is added
-    var ctx = Doc(trx, 'm_requisition', req, { dateDoc: req.datedoc, dateAcct: req.datedoc, c_currency_id: as.c_currency_id }), total = Z, made = [];
-    var lines = trx.find('m_requisitionline', { m_requisition_id: req.m_requisition_id }, ['line', 'm_requisitionline_id']);   // MRequisition.getLines (ORDER BY Line)
-    for (var i = 0; i < lines.length; i++) {
-      var l = lines[i], dl = DocLine(trx, 'm_requisitionline', l); dl.qty = D(l.qty == null ? 0 : l.qty);                  // :86-87 setQty(Qty, false)
-      var cost = D(l.linenetamt == null ? 0 : l.linenetamt); total = total.add(cost);                                     // :88-89 setAmount(LineNetAmt)
-      var acct = !nz(l.m_product_id) && nz(l.c_charge_id) ? ACCT.chargeExpense(trx, l.c_charge_id, as.c_acctschema_id)     // DocLine.getAccount: no product + charge -> the charge's account (PO side = expense)
-        : nz(l.m_product_id) ? productAcct(trx, l.m_product_id, 'p_expense_acct', as) : ACCT.defaultCategory(trx, 'p_expense_acct', as.c_acctschema_id);   // ProductCost.getAccount(P_Expense) / getAccountDefault
-      var fl = createLine(F, ctx, dl, acct, as.c_currency_id, cost, null); if (fl) made.push(fl);                           // :141 Fact.createLine(line, expense, cur, cost, null)
-    }
-    var offset = acctOf(trx, 'c_acctschema_gl', 'commitmentoffset_acct', 'c_acctschema_id', as.c_acctschema_id, as.c_acctschema_id);
-    if (offset == null) { F.err = '@NotFound@ @CommitmentOffset_Acct@'; return false; }                                   // :144-148 p_Error, return null -> status E
-    var off = createLine(F, ctx, null, offset, as.c_currency_id, null, total); if (off) made.push(off);                    // :149 Fact.createLine(null, offset, cur, null, total)
-    made.forEach(function (f) { f.postingtype = 'R'; });                                                                   // Fact.POST_Reservation
-    return !F.err;
+    if (!createsReservation(as)) return true;                                                                              // :134 no fact is added
+    var ctx = Doc(trx, 'm_requisition', req, { dateDoc: req.datedoc, dateAcct: req.datedoc, c_currency_id: as.c_currency_id });
+    var lines = trx.find('m_requisitionline', { m_requisition_id: req.m_requisition_id }, ['line', 'm_requisitionline_id'])   // MRequisition.getLines (ORDER BY Line)
+      .map(function (l) { return DocLine(trx, 'm_requisitionline', l, { qty: D(l.qty || 0), amt: D(l.linenetamt || 0) }); });   // :86-89 setQty(Qty, false), setAmount(LineNetAmt)
+    return commitmentFact(F, 'R', ctx, lines, as.c_currency_id, 'DR', 'p_expense_acct', 'commitmentoffset_acct');             // :136-151, no offset account: p_Error, return null -> status E
   }
 
   // Doc_GLJournal (acct/Doc_GLJournal.java :61-177) - loadLines :79-107, createFacts :140-177. Lines post DIRECTLY (account = the line's C_ValidCombination, source amounts, own currency);
@@ -943,7 +1019,7 @@
 
   // ── the Doc_* classes: createFacts(trx, doc, as, fact) ──
   var DOC = {
-    c_order: function (trx, o, as) { return Doc_Order(trx, o, as); },
+    c_order: function (trx, o, as, F) { return Doc_Order(trx, o, as, F); },
     m_inout: function (trx, io, as, F) { return Doc_InOut(trx, io, as, F); },
     m_matchinv: function (trx, mi, as, F) { return Doc_MatchInv(trx, mi, as, F); },
     m_matchpo: function (trx, mp, as, F) { return Doc_MatchPO(trx, mp, as, F); },
@@ -1189,20 +1265,23 @@
       if (ok === 'DEFER') { deferred = true; return; }
       if (F.loadError != null) { loadError = String(F.loadError); return; }                     // Doc.post :611-613 - loadDocumentDetails answered an error text
       if (!ok || F.err) { why = F.err || 'createFacts failed'; excAs = as; return; }
-      F.lines.forEach(function (f) { if (!nz(f.ad_org_id)) f.ad_org_id = f._dl && nz(f._dl.ad_org_id) ? f._dl.ad_org_id : doc.ad_org_id; });   // FactLine.getAD_Org_ID default (line, else doc) - resolved BEFORE the segment check reads it
-      if (!F.sourceBalanced()) {                                                                // Doc.postLogic :851-857
-        F.balanceSource(Doc(trx, table, doc, { dateDoc: doc.movementdate || doc.datetrx || doc.dateinvoiced || doc.datedoc || doc.dateacct, dateAcct: doc.dateacct || doc.movementdate,
-          c_currency_id: F.docCurrency != null ? F.docCurrency : (doc.c_currency_id != null ? doc.c_currency_id : as.c_currency_id) }));
+      [F].concat(F.more).forEach(function (F) {                                                // Doc.postLogic :842-905 - each fact of the list is balanced alone
+        if (why) return; if (F.err) { why = F.err; excAs = as; return; }
+        F.lines.forEach(function (f) { if (!nz(f.ad_org_id)) f.ad_org_id = f._dl && nz(f._dl.ad_org_id) ? f._dl.ad_org_id : doc.ad_org_id; });   // FactLine.getAD_Org_ID default (line, else doc) - resolved BEFORE the segment check reads it
+        if (!F.sourceBalanced()) {                                                                // Doc.postLogic :851-857
+          F.balanceSource(F.ctx || Doc(trx, table, doc, { dateDoc: doc.movementdate || doc.datetrx || doc.dateinvoiced || doc.datedoc || doc.dateacct, dateAcct: doc.dateacct || doc.movementdate,
+            c_currency_id: F.postCurrency != null ? F.postCurrency : F.docCurrency != null ? F.docCurrency : (doc.c_currency_id != null ? doc.c_currency_id : as.c_currency_id) }));
+          if (F.err) { why = F.err; excAs = as; return; }
+          if (!F.sourceBalanced()) { why = 'NotBalanced (source balance ' + N(F.sourceBalance()) + ')'; whyStatus = 'b'; excAs = as; return; }   // STATUS_NotBalanced
+        }
+        if (!BREAK_SEG) F.balanceSegments(F.ctx || Doc(trx, table, doc, { dateDoc: doc.movementdate || doc.datetrx || doc.dateinvoiced || doc.dateacct, dateAcct: doc.dateacct || doc.movementdate, c_currency_id: as.c_currency_id }));   // Doc.postLogic :851-870 (balanceSource n/a: the twin books source = accounted base)
         if (F.err) { why = F.err; excAs = as; return; }
-        if (!F.sourceBalanced()) { why = 'NotBalanced (source balance ' + N(F.sourceBalance()) + ')'; whyStatus = 'b'; excAs = as; return; }   // STATUS_NotBalanced
-      }
-      if (!BREAK_SEG) F.balanceSegments(Doc(trx, table, doc, { dateDoc: doc.movementdate || doc.datetrx || doc.dateinvoiced || doc.dateacct, dateAcct: doc.dateacct || doc.movementdate, c_currency_id: as.c_currency_id }));   // Doc.postLogic :851-870 (balanceSource n/a: the twin books source = accounted base)
-      if (F.err) { why = F.err; excAs = as; return; }
-      F.balance();
-      F.lines.forEach(function (f) {
-        var dl = f._dl; delete f._dl;
-        if (!nz(f.ad_org_id)) f.ad_org_id = dl && nz(dl.ad_org_id) ? dl.ad_org_id : doc.ad_org_id;
-        out.push(f);
+        F.balance();
+        F.lines.forEach(function (f) {
+          var dl = f._dl; delete f._dl;
+          if (!nz(f.ad_org_id)) f.ad_org_id = dl && nz(dl.ad_org_id) ? dl.ad_org_id : doc.ad_org_id;
+          out.push(f);
+        });
       });
     });
     if (deferred) { trx.rollbackTo(sp); trx.update(table, doc, { posted: 'd' });   // Doc.post :612-618 defers before deleteAcct
