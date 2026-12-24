@@ -100,9 +100,9 @@
       var isDR = diff.signum() < 0, difference = diff.abs(), drAmt = isDR ? difference : Z, crAmt = isDR ? Z : difference;
       var bsDrSrc = BS ? D(BS.amtsourcedr).subtract(D(BS.amtsourcecr)).signum() !== -1 : false;
       if (BS && ((bsDrSrc && isDR) || (!bsDrSrc && !isDR))) { drAmt = Z; crAmt = Z; if (isDR) crAmt = difference.negate(); else drAmt = difference.negate(); }
-      var bal = this.ctx ? lineInfo(this, this.ctx, null, vcRow.account_id) : { c_acctschema_id: this.as.c_acctschema_id, account_id: vcRow.account_id, postingtype: this.postingtype, c_bpartner_id: this.doc.c_bpartner_id };
-      this.lines.push(Object.assign(bal, { c_currency_id: this.postCurrency != null ? this.postCurrency : this.doc.c_currency_id != null ? this.doc.c_currency_id : this.as.c_currency_id,
-        amtsourcedr: 0, amtsourcecr: 0, amtacctdr: N(drAmt), amtacctcr: N(crAmt), ad_org_id: this.doc.ad_org_id }));
+      var bal = { c_acctschema_id: this.as.c_acctschema_id, account_id: vcRow.account_id, c_currency_id: this.postCurrency != null ? this.postCurrency : this.doc.c_currency_id != null ? this.doc.c_currency_id : this.as.c_currency_id, postingtype: this.postingtype,
+        amtsourcedr: 0, amtsourcecr: 0, amtacctdr: N(drAmt), amtacctcr: N(crAmt), ad_org_id: this.doc.ad_org_id, c_bpartner_id: this.doc.c_bpartner_id };
+      this.lines.push(this.ctx ? Object.assign(lineInfo(this, this.ctx, null, vcRow.account_id), bal) : bal);
       return;
     }
     var line = BS || PL; if (!line) { this.err = this.err || 'No Line found'; return; }
