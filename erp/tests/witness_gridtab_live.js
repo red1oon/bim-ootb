@@ -118,8 +118,8 @@ const PAGELOG = [];
     await page.waitForTimeout(700);
     const snap = () => page.evaluate(() => window.IdmpGridTab.snapshot());
     const newEnabled = () => page.$eval('#idmp-toolbar button[data-tb="new"]', b => !b.disabled).catch(() => false);
-    const clickTab = async (i) => { await page.click('#idmp-tabstrip .idmp-adtab >> nth=' + i); await page.waitForTimeout(1300); };
-    const activeTab = () => page.evaluate(() => [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].findIndex(t => t.classList.contains('active')));
+    const clickTab = async (i) => { await require('./tab_nav.js').goTab(page, i); await page.waitForTimeout(1300); };
+    const activeTab = () => page.evaluate(() => window.IdmpGridTab.tabs().findIndex(t => t.active));
     // the generic mandatory filler: every visible required (or save-rejected) empty control gets a typed value
     const fill = (tag, rot) => page.evaluate(([tag, rot]) => {
       const out = [];
@@ -136,7 +136,7 @@ const PAGELOG = [];
         } else if (c.type === 'checkbox') { if (c.getAttribute('data-unset')) { c.checked = true; c.removeAttribute('data-unset'); c.dispatchEvent(new Event('change', { bubbles: true })); out.push(col + '=Y'); } }
         else {
           if (String(c.value || '').trim() !== '') return;
-          const v = c.type === 'number' ? '1' : c.type === 'date' ? new Date().toISOString().slice(0, 10) : c.type === 'datetime-local' ? new Date().toISOString().slice(0, 16) : (tag + '-' + col).slice(0, 30);
+          const ed = c.getAttribute('data-ed'), v = ed === 'number' ? '1' : ed === 'date' || ed === 'datetime' ? new Date().toISOString().slice(0, 10)  : (tag + '-' + col).slice(0, 30);
           c.value = v; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); c.dispatchEvent(new Event('blur')); out.push(col + '=' + v);
         }
       });

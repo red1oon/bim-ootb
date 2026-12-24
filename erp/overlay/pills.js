@@ -7,9 +7,9 @@
   'use strict';
   function H() { return window.OverlayHome || {}; }
   function pane(title) { var c = document.getElementById('idmp-content'); if (!c) return null; var p = document.createElement('div'); p.className = 'idmp-ovl-pane'; var h = document.createElement('h3'); h.textContent = title; p.appendChild(h); return p; }
-  function show(p) {   // same effect as the core's own process panes: toolbar/tab strip hidden, content replaced (the core restores them when a window is opened)
-    var tb = document.getElementById('idmp-toolbar'), ts = document.getElementById('idmp-tabstrip'), c = document.getElementById('idmp-content');
-    if (tb) tb.style.display = 'none'; if (ts) ts.style.display = 'none'; if (c) { c.innerHTML = ''; c.appendChild(p); }
+  function show(p) {   // same effect as the core's own process panes: toolbar, path row and detail pane hidden, content replaced (the core restores them when a window is opened)
+    var tb = document.getElementById('idmp-toolbar'), c = document.getElementById('idmp-content');
+    if (tb) tb.style.display = 'none'; ['idmp-breadcrumb', 'idmp-detail-bar', 'idmp-detail'].forEach(function (i) { var e = document.getElementById(i); if (e) e.style.display = 'none'; }); if (c) { c.innerHTML = ''; c.appendChild(p); }
   }
   function sub(p, t) { var d = document.createElement('div'); d.className = 'sub'; d.textContent = t; p.appendChild(d); }
   function rows(p, res, attr) {

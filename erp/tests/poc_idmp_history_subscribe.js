@@ -47,7 +47,7 @@ const server = http.createServer((req, res) => {
   const clickLeaf = (name) => page.evaluate((nm) => { var row = Array.prototype.slice.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf')).find(r => ((r.querySelector('.nm') || {}).textContent || '') === nm); if (row) { row.click(); return true; } return false; }, name);
   const gridTrs = () => page.$$eval('#idmp-content .idmp-grid tr', trs => trs.filter(t => t.querySelector('td')).length).catch(() => 0);
   const clickRow = (i) => page.evaluate((idx) => { var rs = Array.prototype.slice.call(document.querySelectorAll('#idmp-content .idmp-grid tr')).filter(t => t.querySelector('td')); if (rs[idx]) { rs[idx].click(); return true; } return false; }, i);
-  const clickTab = (i) => page.evaluate((idx) => { var ts = document.querySelectorAll('#idmp-tabstrip .idmp-tab, .idmp-tab'); if (ts[idx]) { ts[idx].click(); return true; } return false; }, i);
+  const clickTab = (i) => require('./tab_nav.js').goTab(page, i);
   for (const nm of leafNames) { await clickLeaf(nm); await page.waitForTimeout(450); if ((await gridTrs()) >= 2) break; }
   await clickRow(0); await page.waitForTimeout(350);   // record
   await clickTab(1); await page.waitForTimeout(350);   // child tab

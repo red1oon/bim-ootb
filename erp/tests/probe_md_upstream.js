@@ -17,9 +17,9 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
       const s2 = document.getElementById('idmp-login-step2'), ok = document.getElementById('idmp-login-ok');
       if (s2 && s2.style.display !== 'none' && vis(ok)) { ok.click(); return 1; }
       const u = Array.from(document.querySelectorAll('.idmp-login-user')).filter(vis).find(r => /GardenAdmin/.test(r.textContent)); if (u) { u.click(); return 1; }
-      return document.querySelectorAll('.idmp-adtab').length ? 2 : 0; });
+      return (window.IdmpGridTab ? window.IdmpGridTab.tabs().length : 0) ? 2 : 0; });
     if (si === 2) break; } await page.waitForTimeout(2500); };
-  const tab = async n => { await page.evaluate((n) => { const t = Array.from(document.querySelectorAll('.idmp-adtab')).find(e => e.textContent.trim() === n); t && t.click(); }, n); await page.waitForTimeout(2500); };
+  const tab = async n => { await require('./tab_nav.js').goTab(page, n); await page.waitForTimeout(2500); };
   log.push('--- VARIANT ' + VARIANT);
   await page.goto('http://127.0.0.1:' + PORT + '/erp/idempiere.html?client=garden&window=130&record=990001');
   await login();

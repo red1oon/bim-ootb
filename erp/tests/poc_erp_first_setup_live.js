@@ -260,7 +260,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const clicked = await page.evaluate((i) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => String(x.getAttribute('data-ad-record')) === String(i)); if (tr) { tr.click(); return true; } return false; }, custId);
     await page.waitForTimeout(900);
     const selName = await page.$eval('#idmp-inline-mount [data-col="name"]', e => e.value).catch(() => null);
-    await page.click('#idmp-tabstrip >> text=Location'); await page.waitForTimeout(900);
+    await require('./tab_nav.js').goTab(page, 'Location'); await page.waitForTimeout(900);
     await clickNew(page);
     const ADDR = { address1: 'Jalan Ampang 1', city: 'Kuala Lumpur', postal: '50450' };
     const MY = Number(await one(page, "SELECT C_Country_ID FROM C_Country WHERE CountryCode='MY'"));
@@ -344,10 +344,10 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     if (dt) await setSel(page, 'c_doctypetarget_id', dt.v);
     let n0 = PAGELOG.length; if (!autosave) await save(page);
     // §GT S16b: with autosave the header is NOT saved here — the Line-tab click must save it (AbstractADWindowContent.saveAndNavigate)
-    if (autosave) { await page.click('#idmp-tabstrip >> text=' + lineTab); await page.waitForTimeout(1600); r.autosave = last(n0, /§GT-NAV autosave table=C_Order verdict=/); }
+    if (autosave) { await require('./tab_nav.js').goTab(page, lineTab); await page.waitForTimeout(1600); r.autosave = last(n0, /§GT-NAV autosave table=C_Order verdict=/); }
     r.hdr = last(n0, /§CRUD validate key=c_order /); r.hdrPersist = last(n0, /§CRUD-PERSIST key=c_order /);
     r.id = Number((/§CRUD-CREATE-SEL table=c_order id=(-?\d+)/.exec(last(n0, /§CRUD-CREATE-SEL table=c_order/)) || [])[1]);
-    if (!autosave) { await page.click('#idmp-tabstrip >> text=' + lineTab); await page.waitForTimeout(900); }
+    if (!autosave) { await require('./tab_nav.js').goTab(page, lineTab); await page.waitForTimeout(900); }
     r.snap0 = await gtSnap();   // §GT S16c: the Line tab of THIS order before its line — rows per parent, not a log line
     await clickNew(page);
     if (negProd) {   // NEGATIVE CONTROL first: a product with NO row in the price-list version must derive no price
@@ -367,7 +367,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     n0 = PAGELOG.length; await save(page);
     r.line = last(n0, /§CRUD validate key=c_orderline/);
     await page.waitForTimeout(400); r.snap1 = await gtSnap();
-    await page.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await page.waitForTimeout(900);
+    await require('./tab_nav.js').goTab(page, 0); await page.waitForTimeout(900);
     await page.evaluate((i) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => Number(x.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, r.id);
     await page.waitForTimeout(900);
     r.actions = await page.$$eval('[data-doc-action]', e => e.map(x => x.getAttribute('data-doc-action')));

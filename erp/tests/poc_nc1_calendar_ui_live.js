@@ -56,12 +56,12 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
 
   // U1 tabs: dictionary vs DOM
   const dictTabs = (await seed('SELECT name FROM ad_tab WHERE ad_window_id=117 AND isactive=\'Y\' ORDER BY seqno')).map(r => r[0]);
-  const domTabs = await pg.$$eval('#idmp-tabstrip .idmp-adtab', e => e.map(x => x.textContent.trim()));
+  const domTabs = await require('./tab_nav.js').tabNames(pg);
   console.log('§NC1-UI tabs dict=' + JSON.stringify(dictTabs) + ' dom=' + JSON.stringify(domTabs));
   ok('U1', 'window 117 shows ' + domTabs.length + ' of ' + dictTabs.length + ' dictionary tabs, same order', dictTabs.length === 5 && JSON.stringify(dictTabs) === JSON.stringify(domTabs));
 
   // Year tab → New, FiscalYear 2031, Save
-  await hc('#idmp-tabstrip .idmp-adtab[title^="TabLevel 1 · C_Year"]'); await pg.waitForTimeout(1200);
+  await require('./tab_nav.js').goTab(pg, { table: 'C_Year' }); await pg.waitForTimeout(1200);
   const y0 = (await tip("SELECT COUNT(*) AS n FROM c_year WHERE fiscalyear='2031'"))[0].n;
   await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
   await pg.fill(F('fiscalyear'), '2031'); await pg.locator(F('fiscalyear')).first().blur().catch(() => {}); await pg.waitForTimeout(400);
@@ -88,11 +88,11 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   console.log('§NC1-UI process result chip=' + chip + ' msg=' + JSON.stringify(msg));
 
   // U6 L&F: ProcessModalDialog — the window stays under a modal dialog; OK closes it
-  const kept = await pg.evaluate(() => ({ dlg: !!document.querySelector('#idmp-procdlg .idmp-procresult'), tabs: document.querySelectorAll('#idmp-tabstrip .idmp-adtab').length, tb: getComputedStyle(document.querySelector('#idmp-toolbar')).display !== 'none', ts: getComputedStyle(document.querySelector('#idmp-tabstrip')).display !== 'none' }));
+  const kept = await pg.evaluate(() => ({ dlg: !!document.querySelector('#idmp-procdlg .idmp-procresult'), tabs: window.IdmpGridTab.tabs().length, tb: getComputedStyle(document.querySelector('#idmp-toolbar')).display !== 'none', ts: getComputedStyle(document.querySelector('#idmp-breadcrumb')).display !== 'none' }));
   console.log('§NC1-UI dialog ' + JSON.stringify(kept));
   ok('U6', 'result shows in a modal dialog over the window (tab strip ' + kept.tabs + ' tabs + toolbar kept), like ProcessModalDialog', kept.dlg && kept.tabs === 5 && kept.tb && kept.ts);
   await hc('[data-procdlg-ok]'); await pg.waitForTimeout(800);
-  ok('U7', 'OK closes the dialog and the Year window is still there', await pg.evaluate(() => !document.querySelector('#idmp-procdlg') && !!document.querySelector('#idmp-tabstrip .idmp-adtab.active')));
+  ok('U7', 'OK closes the dialog and the Year window is still there', await pg.evaluate(() => !document.querySelector('#idmp-procdlg') && window.IdmpGridTab.tabs().some(t => t.active)));
   // U3/U4 rows
   const got = await tip("SELECT periodno AS no, name, substr(startdate,1,10) AS s, substr(enddate,1,10) AS e, periodtype AS t FROM c_period WHERE c_year_id=" + yid + " ORDER BY periodno");
   const want = model('2031-07-01', 'MMM yyyy');
@@ -104,7 +104,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   ok('U4', 'C_PeriodControl = 12 x ' + dbt + ' DocBaseTypes, all PeriodStatus N', pc[0].n === 12 * dbt && pc[0].never === pc[0].n, JSON.stringify(pc[0]));
   // U8 field parity (NC1.8): per tab, the form's fields == the dictionary's displayed, non-button fields (X of N)
   for (const t of dictTabs) {
-    await hc('#idmp-tabstrip .idmp-adtab:text-is("' + t + '")'); await pg.waitForTimeout(1200);
+    await require('./tab_nav.js').goTab(pg, t); await pg.waitForTimeout(1200);
     const hasForm = await pg.locator('#idmp-inline-mount [data-col]').count();
     if (!hasForm) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }
     const dom = [...new Set(await pg.$$eval('#idmp-inline-mount [data-col]', e => e.map(x => x.getAttribute('data-col'))))].sort();

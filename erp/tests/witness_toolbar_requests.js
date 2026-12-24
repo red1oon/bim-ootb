@@ -91,7 +91,7 @@ const judgeEnabled = (hasRow, disabled) => hasRow ? (disabled ? 'FAIL' : 'PASS')
     await page.waitForFunction(() => document.querySelector('#idmp-toolbar button[data-tb="new"]') && window.IdmpGridTab, null, { timeout: tmo || 40000 });
     await sleep(900);
   }
-  const clickTab = async (page, i) => { for (let a = 0; ; a++) { try { const ok = await page.evaluate(k => { const t = document.querySelectorAll('#idmp-tabstrip .idmp-adtab')[k]; if (!t) return false; t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); t.click(); return true; }, i); if (!ok) throw new Error('no tab ' + i); break; } catch (e) { if (a >= 1) throw e; await sleep(1500); } } await sleep(900); };   // a strip with many tabs overflows: click through the DOM
+  const clickTab = async (page, i) => { for (let a = 0; ; a++) { try { const ok = await require('./tab_nav.js').goTab(page, i); if (!ok) throw new Error('no tab ' + i); break; } catch (e) { if (a >= 1) throw e; await sleep(1500); } } await sleep(900); };   // a strip with many tabs overflows: click through the DOM
   const snap = page => page.evaluate(() => window.IdmpGridTab.snapshot());
   // the Requests button lives in the More popup (AD_ToolBarButton 200055 IsShowMore='Y'): open it, read the row, close it again
   // (the page closes a popup with a one-shot document click listener; to close one without a real click, fire that click so no listener is left to kill the next popup)
@@ -122,7 +122,7 @@ const judgeEnabled = (hasRow, disabled) => hasRow ? (disabled ? 'FAIL' : 'PASS')
   if (PART === 'all' || PART === 'sweep') {
     const ONLY = process.env.TBR_ONLY ? process.env.TBR_ONLY.split(',').map(Number) : null;
     const allWins = [...new Set(TABS.map(t => t.wid))].filter(w => !ONLY || ONLY.includes(w)), wins = allWins.filter(loginFor);
-    const R = { judged: 0, pass: 0, no_row: 0, unreachable: 0, not_opened: 0, bad: [], stale: [], winFail: [], nk: { judged: 0, enabled: 0, no_row: 0, bad: [] } };
+    const R = { judged: 0, pass: 0, no_row: 0, hidden: 0, unreachable: 0, not_opened: 0, bad: [], stale: [], winFail: [], nk: { judged: 0, enabled: 0, no_row: 0, bad: [] } };
     R.unreachable = SINGLE.filter(t => allWins.includes(t.wid) && !loginFor(t.wid)).length;
     const queue = wins.slice(); const tabsOf = w => TABS.filter(t => t.wid === w);
     async function worker(k) {
@@ -133,11 +133,13 @@ const judgeEnabled = (hasRow, disabled) => hasRow ? (disabled ? 'FAIL' : 'PASS')
         try {
           if (page.isClosed()) { try { await ctx.close(); } catch (e) { /* gone */ } ({ ctx, page } = await newPage('s' + k + 'r')); }
           await openWin(page, loginFor(w), w, null, 14000);
-          const nTabs = await page.$$eval('#idmp-tabstrip .idmp-adtab', e => e.length);
+          const TS = await require('./tab_nav.js').tabs(page);
           for (const t of T) {
             try {
-              if (t.idx >= nTabs) { miss(t); continue; }
-              if (t.idx > 0) await clickTab(page, t.idx); else await sleep(300);
+              // a tab this role is not shown, or one its display logic hides for this record, has no toolbar to judge (legacy shows none either)
+              const at = TS.findIndex(x => x.name.trim() === String(t.tname).trim() && String(x.table).toLowerCase() === String(t.table).toLowerCase()), gone = () => { done.add(t.idx); if (t.single) R.hidden++; };
+              if (at < 0) { gone(); continue; }
+              if (at > 0) { if (!(await require('./tab_nav.js').goTab(page, at))) { gone(); continue; } await sleep(900); } else await sleep(300);
               let sn = null; try { sn = await snap(page); } catch (e) { /* tab did not render */ }
               if (!sn || String(sn.table).toLowerCase() !== String(t.table).toLowerCase()) { miss(t); continue; }
               const hasRow = sn.rows.length > 0 && sn.currentKey != null && !sn.newMode, hasAny = sn.rows.length > 0 && !sn.newMode;
@@ -159,7 +161,7 @@ const judgeEnabled = (hasRow, disabled) => hasRow ? (disabled ? 'FAIL' : 'PASS')
       try { await ctx.close(); } catch (e) { /* gone */ }
     }
     await Promise.all(Array.from({ length: WORKERS }, (_, k) => worker(k)));
-    say('§TOOLBAR_REQUESTS windows=' + new Set(SINGLE.map(t => t.wid)).size + ' tabs=' + SINGLE.length + ' judged=' + R.judged + ' pass=' + R.pass + ' no_row=' + R.no_row + ' unreachable=' + R.unreachable + ' not_opened=' + R.not_opened + ' stale=' + R.stale.length + ' fail=' + R.bad.length);
+    say('§TOOLBAR_REQUESTS windows=' + new Set(SINGLE.map(t => t.wid)).size + ' tabs=' + SINGLE.length + ' judged=' + R.judged + ' pass=' + R.pass + ' no_row=' + R.no_row + ' hidden=' + R.hidden + ' unreachable=' + R.unreachable + ' not_opened=' + R.not_opened + ' stale=' + R.stale.length + ' fail=' + R.bad.length);
     if (R.bad.length) say('§W-TOOLBAR-REQUESTS-SWEEP enabled-expected-but-disabled: ' + R.bad.slice(0, 40).join(' ; '));
     if (R.stale.length) say('§W-TOOLBAR-REQUESTS-SWEEP stale (disabled until a Refresh; not counted as pass): ' + R.stale.slice(0, 40).join(' ; '));
     if (R.winFail.length) say('§W-TOOLBAR-REQUESTS-SWEEP window/tab failures: ' + R.winFail.slice(0, 20).join(' ; '));

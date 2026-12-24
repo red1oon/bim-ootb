@@ -74,11 +74,11 @@ function walk(d, rel, out) { if (!fs.existsSync(d)) return out; fs.readdirSync(d
     async function visit(w) { var n0 = L[w].length; await pg[w].click('#team-visit'); var l = await waitLog(w, /§TEAM_VISIT /, n0, 60000); await sleep(1100); return l; }
     var sel = function (c) { return '#idmp-inline-mount select[data-col="' + c + '"]'; };
     var inp = function (c) { return '#idmp-inline-mount input[data-col="' + c + '"]'; };
-    async function toHeaderGrid(w) { var p = pg[w]; await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900); await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500); }
+    async function toHeaderGrid(w) { var p = pg[w]; await require('./tab_nav.js').goTab(p, 0); await sleep(900); await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500); }
     async function gridRows(w) { return pg[w].evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (tr) { return { pk: Number(tr.getAttribute('data-ad-record')), text: tr.textContent.replace(/\s+/g, ' ').trim() }; }); }); }
     async function newOrder(w, desc) {
       var p = pg[w], n0 = L[w].length;
-      await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(700);
+      await require('./tab_nav.js').goTab(p, 0); await sleep(700);
       await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
       await p.selectOption(sel('ad_org_id'), '11').catch(function () {}); await sleep(400);
       await p.selectOption(sel('m_warehouse_id'), '103').catch(function () {}); await sleep(300);

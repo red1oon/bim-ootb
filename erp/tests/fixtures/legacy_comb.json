@@ -1,0 +1,967 @@
+{
+ "capturedAt": "2026-12-24T03:20:29.669Z",
+ "window": "Business Partner",
+ "key": "TreeFarm",
+ "states": {
+  "record": {
+   "queryBox": true,
+   "toolbar": [
+    {
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "New    Alt+N",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Copy Record    Alt+C",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Save Changes    Alt+S",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Delete Record    Alt+D",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Undo Changes    Alt+Z",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "ReQuery    Alt+E",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Attachment",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Zoom Across (where used)",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Report    Alt+R",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Process    Alt+O",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Label / Tag",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "",
+    ""
+   ],
+   "fields": [
+    {
+     "col": "AD_Client_ID",
+     "label": "Tenant*",
+     "kind": "list",
+     "value": "GardenWorld",
+     "ro": true
+    },
+    {
+     "col": "AD_Org_ID",
+     "label": "Organization*",
+     "kind": "list",
+     "value": "*",
+     "ro": true
+    },
+    {
+     "col": "Logo_ID",
+     "label": "Logo",
+     "kind": "other",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Value",
+     "label": "Search Key",
+     "kind": "text",
+     "value": "TreeFarm",
+     "ro": false
+    },
+    {
+     "col": "C_BP_Group_ID",
+     "label": "Business Partner Group*",
+     "kind": "list",
+     "value": "Vendors",
+     "ro": false
+    },
+    {
+     "col": "IsCustomer",
+     "label": "Customer",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsVendor",
+     "label": "Vendor",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    },
+    {
+     "col": "Name",
+     "label": "Name*",
+     "kind": "text",
+     "value": "Tree Farm Inc.",
+     "ro": false
+    },
+    {
+     "col": "IsEmployee",
+     "label": "Employee",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsProspect",
+     "label": "Prospect",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name2",
+     "label": "Name 2",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSalesRep",
+     "label": "Sales Representative",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "ReferenceNo",
+     "label": "Reference No",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Rating",
+     "label": "Rating",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SalesRep_ID",
+     "label": "Representative/Agent",
+     "kind": "list",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SOCreditStatus",
+     "label": "Credit Status",
+     "kind": "list",
+     "value": "Credit OK",
+     "ro": false
+    },
+    {
+     "col": "SO_CreditLimit",
+     "label": "Credit Limit*",
+     "kind": "search",
+     "value": "0.00",
+     "ro": false
+    },
+    {
+     "col": "TotalOpenBalance",
+     "label": "Open Balance",
+     "kind": "search",
+     "value": "-4,217.50",
+     "ro": true
+    },
+    {
+     "col": "TaxID",
+     "label": "Tax ID",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsTaxExempt",
+     "label": "SO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsPOTaxExempt",
+     "label": "PO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "URL",
+     "label": "URL",
+     "kind": "search",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Description",
+     "label": "Description",
+     "kind": "text+",
+     "value": "Vendor",
+     "ro": false
+    },
+    {
+     "col": "IsSummary",
+     "label": "Summary Level",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsActive",
+     "label": "Active",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    }
+   ],
+   "groups": [
+    "Vendor Information",
+    "Document Preferences",
+    "Sales Information"
+   ]
+  },
+  "changed": {
+   "queryBox": true,
+   "toolbar": [
+    {
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "New    Alt+N",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Copy Record    Alt+C",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Save Changes    Alt+S",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Delete Record    Alt+D",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Undo Changes    Alt+Z",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "ReQuery    Alt+E",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Attachment",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Zoom Across (where used)",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Report    Alt+R",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Process    Alt+O",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Label / Tag",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "",
+    ""
+   ],
+   "fields": [
+    {
+     "col": "AD_Client_ID",
+     "label": "Tenant*",
+     "kind": "list",
+     "value": "GardenWorld",
+     "ro": true
+    },
+    {
+     "col": "AD_Org_ID",
+     "label": "Organization*",
+     "kind": "list",
+     "value": "*",
+     "ro": true
+    },
+    {
+     "col": "Logo_ID",
+     "label": "Logo",
+     "kind": "other",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Value",
+     "label": "Search Key",
+     "kind": "text",
+     "value": "TreeFarmx",
+     "ro": false
+    },
+    {
+     "col": "C_BP_Group_ID",
+     "label": "Business Partner Group*",
+     "kind": "list",
+     "value": "Vendors",
+     "ro": false
+    },
+    {
+     "col": "IsCustomer",
+     "label": "Customer",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsVendor",
+     "label": "Vendor",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    },
+    {
+     "col": "Name",
+     "label": "Name*",
+     "kind": "text",
+     "value": "Tree Farm Inc.",
+     "ro": false
+    },
+    {
+     "col": "IsEmployee",
+     "label": "Employee",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsProspect",
+     "label": "Prospect",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name2",
+     "label": "Name 2",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSalesRep",
+     "label": "Sales Representative",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "ReferenceNo",
+     "label": "Reference No",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Rating",
+     "label": "Rating",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SalesRep_ID",
+     "label": "Representative/Agent",
+     "kind": "list",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SOCreditStatus",
+     "label": "Credit Status",
+     "kind": "list",
+     "value": "Credit OK",
+     "ro": false
+    },
+    {
+     "col": "SO_CreditLimit",
+     "label": "Credit Limit*",
+     "kind": "search",
+     "value": "0.00",
+     "ro": false
+    },
+    {
+     "col": "TotalOpenBalance",
+     "label": "Open Balance",
+     "kind": "search",
+     "value": "-4,217.50",
+     "ro": true
+    },
+    {
+     "col": "TaxID",
+     "label": "Tax ID",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsTaxExempt",
+     "label": "SO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsPOTaxExempt",
+     "label": "PO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "URL",
+     "label": "URL",
+     "kind": "search",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Description",
+     "label": "Description",
+     "kind": "text+",
+     "value": "Vendor",
+     "ro": false
+    },
+    {
+     "col": "IsSummary",
+     "label": "Summary Level",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsActive",
+     "label": "Active",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    }
+   ],
+   "groups": [
+    "Vendor Information",
+    "Document Preferences",
+    "Sales Information"
+   ]
+  },
+  "new": {
+   "queryBox": true,
+   "toolbar": [
+    {
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "New    Alt+N",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Copy Record    Alt+C",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Save Changes    Alt+S",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Delete Record    Alt+D",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Undo Changes    Alt+Z",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "ReQuery    Alt+E",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Attachment",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Zoom Across (where used)",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Report    Alt+R",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Process    Alt+O",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Label / Tag",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "Inserted",
+    ""
+   ],
+   "fields": [
+    {
+     "col": "AD_Client_ID",
+     "label": "Tenant*",
+     "kind": "list",
+     "value": "GardenWorld",
+     "ro": true
+    },
+    {
+     "col": "AD_Org_ID",
+     "label": "Organization*",
+     "kind": "list",
+     "value": "*",
+     "ro": false
+    },
+    {
+     "col": "Logo_ID",
+     "label": "Logo",
+     "kind": "other",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Value",
+     "label": "Search Key",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "C_BP_Group_ID",
+     "label": "Business Partner Group*",
+     "kind": "list",
+     "value": "Standard Customers",
+     "ro": false
+    },
+    {
+     "col": "IsCustomer",
+     "label": "Customer",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsVendor",
+     "label": "Vendor",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name",
+     "label": "Name*",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsEmployee",
+     "label": "Employee",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsProspect",
+     "label": "Prospect",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name2",
+     "label": "Name 2",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSalesRep",
+     "label": "Sales Representative",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "ReferenceNo",
+     "label": "Reference No",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Rating",
+     "label": "Rating",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SalesRep_ID",
+     "label": "Representative/Agent",
+     "kind": "list",
+     "value": "GardenAdmin",
+     "ro": false
+    },
+    {
+     "col": "SOCreditStatus",
+     "label": "Credit Status",
+     "kind": "list",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SO_CreditLimit",
+     "label": "Credit Limit*",
+     "kind": "search",
+     "value": "0.00",
+     "ro": false
+    },
+    {
+     "col": "TotalOpenBalance",
+     "label": "Open Balance",
+     "kind": "search",
+     "value": "0.00",
+     "ro": true
+    },
+    {
+     "col": "TaxID",
+     "label": "Tax ID",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsTaxExempt",
+     "label": "SO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsPOTaxExempt",
+     "label": "PO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "URL",
+     "label": "URL",
+     "kind": "search",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Description",
+     "label": "Description",
+     "kind": "text+",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSummary",
+     "label": "Summary Level",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsActive",
+     "label": "Active",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    }
+   ],
+   "groups": [
+    "Document Preferences",
+    "Sales Information"
+   ]
+  },
+  "grid": {
+   "queryBox": true,
+   "toolbar": [
+    {
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "New    Alt+N",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Copy Record    Alt+C",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Save Changes    Alt+S",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Delete Record    Alt+D",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Undo Changes    Alt+Z",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "ReQuery    Alt+E",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Attachment",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Zoom Across (where used)",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Report    Alt+R",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Process    Alt+O",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "Label / Tag",
+     "dis": false,
+     "on": false
+    },
+    {
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "Data requeried",
+    ""
+   ],
+   "fields": [],
+   "groups": []
+  }
+ },
+ "grid": [
+  "",
+  "",
+  "Customer",
+  "Sales Representative",
+  "Vendor",
+  "Organization",
+  "Search Key",
+  "Employee",
+  "Greeting",
+  "Name",
+  "Name 2",
+  "Description",
+  "Active",
+  "Summary Level",
+  "Credit Status",
+  "Open Balance",
+  "Tax ID",
+  "SO Tax exempt",
+  "PO Tax exempt",
+  "D-U-N-S",
+  "Reference No",
+  "NAICS/SIC",
+  "Rating",
+  "Business Partner Group",
+  "Language",
+  "URL",
+  "Prospect",
+  "Potential Life Time Value",
+  "Actual Life Time Value",
+  "Acquisition Cost",
+  "Employees",
+  "Share",
+  "Sales Volume in 1.000",
+  "First Sale",
+  "Logo"
+ ]
+}

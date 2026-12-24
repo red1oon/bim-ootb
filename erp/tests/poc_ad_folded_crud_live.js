@@ -52,7 +52,6 @@ async function openRow(page, pk) {
   await page.waitForTimeout(300);
 }
 async function backToGrid(page) {
-  await page.evaluate(() => { const t = document.querySelector('#idmp-tabstrip .idmp-adtab.active') || document.querySelector('#idmp-tabstrip .idmp-adtab'); if (t) t.click(); });
   await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(600);
 }
@@ -73,7 +72,7 @@ async function fillBpForm(page, marker) {
       const required = req && req.style.display !== 'none';
       if (required && (el.value == null || el.value === '')) {
         if (el.tagName === 'SELECT') { const opt = Array.from(el.options).find(o => o.value); if (opt) el.value = opt.value; }
-        else { el.value = el.type === 'number' ? '0' : 'N'; }
+        else { el.value = el.getAttribute('data-ed') === 'number' ? '0' : 'N'; }
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });

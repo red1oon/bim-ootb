@@ -339,7 +339,7 @@ async function editPart() {
     if (await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form'))) { await pg.click('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }
     const picked = await pg.evaluate((id) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find((x) => x.getAttribute('data-ad-record') === String(id)); if (tr) tr.click(); return !!tr; }, HELP);
     if (!picked) { incon('K9', 'help ' + HELP + ' is not a row of the Context Help grid'); return; }
-    await pg.waitForTimeout(800); await pg.click('#idmp-tabstrip >> text=Message'); await pg.waitForTimeout(1500);
+    await pg.waitForTimeout(800); await require('./tab_nav.js').goTab(pg, 'Message'); await pg.waitForTimeout(1500);
     await pg.click('#idmp-toolbar [data-tb="new"]'); await pg.waitForSelector('#idmp-inline-mount [data-col="msgtext"]', { timeout: 10000 }); await pg.waitForTimeout(700);
     const ta = pg.locator('#idmp-inline-mount [data-col="msgtext"]').first(); await ta.fill(TEXT); await ta.blur().catch(() => {});
     const n0 = P.logs.length; await pg.click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2500);
@@ -430,11 +430,11 @@ async function tabPart() {
         const mid = menuOf('AD_Window_ID', w); if (!mid || onMenu.indexOf(Number(mid)) < 0) { L('K10 ' + lang + ' window ' + w + ' not on the role\'s menu (menu ' + mid + '), skipped'); continue; }
         const n0 = P.logs.length; await pg.evaluate((m) => document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + m + '"]').click(), mid);
         for (let i = 0; i < 20; i++) { await pg.waitForTimeout(150); if (await pg.evaluate(() => !!document.querySelector('#idmp-find-ov [data-find-ok]'))) { await pg.click('#idmp-find-ov [data-find-ok]'); break; } if (ctxLines(n0).some((l) => / type=T /.test(l))) break; }
-        const ids = Object.keys(tabRows).filter((t) => tabRows[t].w === w).map(Number), nStrip = await pg.evaluate(() => document.querySelectorAll('#idmp-tabstrip .idmp-adtab').length);
+        const ids = Object.keys(tabRows).filter((t) => tabRows[t].w === w).map(Number), nStrip = await pg.evaluate(() => window.IdmpGridTab.tabs().length);
         if (nStrip !== ids.length) L('K10 ' + lang + ' window ' + w + ' tab strip ' + nStrip + ' != active tabs ' + ids.length);
-        const seen = {};
+        const seen = {}, names = await require('./tab_nav.js').tabNames(pg), off = {};   // off: a tab its display logic hides for the record on screen is no place in view, here as in legacy
         for (let i = 0; i < nStrip; i++) {
-          const n1 = P.logs.length; if (i > 0) await pg.evaluate((k) => document.querySelectorAll('#idmp-tabstrip .idmp-adtab')[k].click(), i);
+          const n1 = P.logs.length; if (i > 0 && !(await require('./tab_nav.js').goTab(pg, i))) { off[names[i]] = 1; ids.filter((t) => (lang === 'en_US' ? tabRows[t].name : ((deScreen.AD_Tab_Trl || {})[String(t)] || tabRows[t].name)) === names[i]).forEach((t) => { off[tabRows[t].name] = 1; }); continue; }
           const line = i === 0 ? (await waitCtx(n0, / type=T /)) : await waitCtx(n1, / type=T /, 25), tid = line ? Number((/ type=T id=(\d+)/.exec(line) || [])[1]) : null, pn = await panel();
           const tr = tid != null ? tabRows[tid] : null; if (tid != null) seen[tid] = 1;
           if (!tr) { if (line) judge(lang, 'window ' + w + ' tab #' + i + ' (an unknown tab id)', line, pn, -1, []); continue; }   // no line: counted once below as 'never shown'
@@ -444,7 +444,8 @@ async function tabPart() {
           if (hid != null) { kinds.msg++; msgSeen[tid] = 1; const ti = firstWords(msgText(hid, lang)); judge(lang, 'tab ' + tid + ' (own text, then help ' + hid + ')', line, pn, hid, [nm, snip, ti], [snip || nm, ti]); }
           else { kinds.dict++; judge(lang, 'tab ' + tid + ' (no help)', line, pn, null, [nm, snip]); }
         }
-        ids.filter((t) => !seen[t]).forEach((t) => { R[lang].n++; R[lang].bad.push('tab ' + t + ' of window ' + w + ' never shown'); });
+        const gone = ids.filter((t) => !seen[t] && (off[tabRows[t].name] || names.indexOf(lang === 'en_US' ? tabRows[t].name : ((deScreen.AD_Tab_Trl || {})[String(t)] || tabRows[t].name)) < 0)); if (gone.length) L('K10 ' + lang + ' window ' + w + ' tabs not shown for this record or role: ' + gone.join(','));
+        ids.filter((t) => !seen[t] && gone.indexOf(t) < 0).forEach((t) => { R[lang].n++; R[lang].bad.push('tab ' + t + ' of window ' + w + ' never shown'); });
       }
       for (const pid of procs) {
         const mid = menuOf('AD_Process_ID', pid); if (!mid || onMenu.indexOf(Number(mid)) < 0) { L('K10 ' + lang + ' process ' + pid + ' not on the role\'s menu (menu ' + mid + '), skipped'); continue; }

@@ -82,7 +82,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const setv = (col, v) => page.evaluate(([c, v]) => { const e = document.querySelector('#idmp-inline-mount select[data-col="' + c + '"], #idmp-inline-mount input[data-col="' + c + '"]'); if (!e) return 'nofield';
     e.value = String(v); if (e.tagName !== 'SELECT') { e.dispatchEvent(new Event('change', { bubbles: true })); e.dispatchEvent(new Event('input', { bubbles: true })); } return e.value; }, [col, v]);   // no change event on a picker: its dependents refilter and empty a key the picker does not list yet
 
-  const tabClick = async name => { await page.evaluate(n => { const t = [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].find(x => x.textContent.trim() === n); if (t) t.click(); }, name); await sleep(1500); };
+  const tabClick = async name => { await require('./tab_nav.js').goTab(page, name); await sleep(1500); };
   // the gear (ProcessButtonPopup): open it, list its items, click one by its component (the Button column name)
   async function gearRun(comp, waitPopup) {
     const on = await page.$eval('#idmp-toolbar [data-tb="process"]', e => !e.disabled).catch(() => false);
@@ -119,7 +119,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const commitOps = ops => page.evaluate(o => new Promise(res => { const A = window.APP || {}, std = { actor: A.actor, clientId: A.clientId, orgId: A.orgId || 0 }; o.forEach(x => { if (x.stdDefaults === null) x.stdDefaults = std; }); window.__crud.applyOpGroup(o, r => res(r)); }), ops);
   // the two projects: the sheet-set project (billable: partner, warehouse, price list version of the public GardenWorld seed) and a non-Service one (red control)
   const BILL = { c_bpartner_id: 117, c_bpartner_location_id: 112, m_warehouse_id: 103, m_pricelist_version_id: 104, c_currency_id: 100 };
-  const fxp = await commitOps([mkOp('c_project', Object.assign({ value: 'DUPLEX-SHEETS', name: FIX.project, isactive: 'Y' }, BILL)), mkOp('c_project', Object.assign({ value: 'DUPLEX-GENERAL', name: 'Duplex General Project', isactive: 'Y' }, BILL))]);
+  const fxp = await commitOps([mkOp('c_project', Object.assign({ value: 'DUPLEX-SHEETS', name: FIX.project, projectlinelevel: 'T', isactive: 'Y' }, BILL)), mkOp('c_project', Object.assign({ value: 'DUPLEX-GENERAL', name: 'Duplex General Project', isactive: 'Y' }, BILL))]);
   await sleep(1200);
   const PRJ = (await rd("SELECT c_project_id FROM c_project WHERE name='" + FIX.project + "'"))[0], PRJ2 = (await rd("SELECT c_project_id FROM c_project WHERE name='Duplex General Project'"))[0];
 

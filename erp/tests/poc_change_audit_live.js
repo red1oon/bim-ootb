@@ -53,8 +53,8 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const editName = async (pk) => {   // reach record `pk` with the toolbar's record navigation (First / Next), then edit its Name in the form
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
     if (pk != null) {
-      await hc('#idmp-toolbar button[title^="First record"]'); await pg.waitForTimeout(400);
-      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await hc('#idmp-toolbar button[title^="Next record"]'); await pg.waitForTimeout(300); }
+      await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(400);
+      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(300); }
     }
     const v = await pg.$eval(F('name'), e => e.value); await pg.fill(F('name'), v + ' .'); await pg.locator(F('name')).blur().catch(() => {});
     const from = logs.length; await hc('#idmp-toolbar [data-tb="save"]');
@@ -74,8 +74,8 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const gridText = () => pg.evaluate(() => { const c = document.getElementById('idmp-content'); return c ? c.innerText : ''; });
   // every record of the active tab, read in FORM view (the twin's grid shows only 7 columns - finding §ADMIN-3; Old/New Value are later fields)
   const formTexts = async () => { await toForm(); const out = []; const n = await pg.evaluate(() => window.IdmpGridTab.snapshot().rows.length);
-    await hc('#idmp-toolbar button[title^="First record"]');
-    for (let i = 0; i < n; i++) { out.push(await pg.evaluate(() => { const m = document.getElementById('idmp-inline-mount') || document.getElementById('idmp-content'); return [...m.querySelectorAll('input,select,textarea')].map(x => x.value).join(' | ') + ' || ' + m.innerText; })); if (i < n - 1) await hc('#idmp-toolbar button[title^="Next record"]'); }
+    await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); });
+    for (let i = 0; i < n; i++) { out.push(await pg.evaluate(() => { const m = document.getElementById('idmp-inline-mount') || document.getElementById('idmp-content'); return [...m.querySelectorAll('input,select,textarea')].map(x => x.value).join(' | ') + ' || ' + m.innerText; })); if (i < n - 1) await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     return out; };
   await pg.goto(url, { waitUntil: 'networkidle' }); await login(); await openWin(123);
   const before = await pg.$eval(F('name'), e => e.value).catch(async () => { await toForm(); return pg.$eval(F('name'), e => e.value); });
@@ -97,7 +97,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const okS = await openLeaf(mSess);
   const sessSnap = await pg.evaluate(() => window.IdmpGridTab.snapshot());
   const cur = temp.length ? temp[0][4] : null;
-  for (let i = 0; i < 80 && sessSnap && String(await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey)) !== String(cur); i++) { await hc('#idmp-toolbar button[title^="Next record"]'); }
+  for (let i = 0; i < 80 && sessSnap && String(await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey)) !== String(cur); i++) { await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
   await pg.evaluate(() => window.IdmpHost.openTab(null, 'Change Audit')); await pg.waitForTimeout(1200);
   const child = await pg.evaluate(() => window.IdmpGridTab.snapshot());
   const f2 = child && child.tab === 'Change Audit' ? await formTexts() : [];
