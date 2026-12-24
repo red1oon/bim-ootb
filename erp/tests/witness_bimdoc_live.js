@@ -118,7 +118,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const mkOp = (t, f) => ({ key: t, table: t, verb: 'create', op_type: 'CRUD_CREATE', op_uuid: null, cas: null, fields: f, stdDefaults: null });
   const commitOps = ops => page.evaluate(o => new Promise(res => { const A = window.APP || {}, std = { actor: A.actor, clientId: A.clientId, orgId: A.orgId || 0 }; o.forEach(x => { if (x.stdDefaults === null) x.stdDefaults = std; }); window.__crud.applyOpGroup(o, r => res(r)); }), ops);
   // the two projects: the sheet-set project (billable: partner, warehouse, price list version of the public GardenWorld seed) and a non-Service one (red control)
-  const BILL = { salesrep_id: 101, c_paymentterm_id: 108,   /* an order made from a project without them is refused: PO.set_Value FillMandatory, PO.save */ c_bpartner_id: 117, c_bpartner_location_id: 112, m_warehouse_id: 103, m_pricelist_version_id: 104, c_currency_id: 100 };
+  const BILL = { c_bpartner_id: 117, c_bpartner_location_id: 112, m_warehouse_id: 103, m_pricelist_version_id: 104, c_currency_id: 100 };
   const fxp = await commitOps([mkOp('c_project', Object.assign({ value: 'DUPLEX-SHEETS', name: FIX.project, projectlinelevel: 'T', isactive: 'Y' }, BILL)), mkOp('c_project', Object.assign({ value: 'DUPLEX-GENERAL', name: 'Duplex General Project', isactive: 'Y' }, BILL))]);
   await sleep(1200);
   const PRJ = (await rd("SELECT c_project_id FROM c_project WHERE name='" + FIX.project + "'"))[0], PRJ2 = (await rd("SELECT c_project_id FROM c_project WHERE name='Duplex General Project'"))[0];
