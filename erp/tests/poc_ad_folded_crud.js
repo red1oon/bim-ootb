@@ -105,7 +105,7 @@ const yn = upd.fields.find(f => f.col === 'iscustomer');
 ok('validateField: a Yes-No may only be Y or N', CORE.validateField({}, yn, 'X') === 'yesno:not-Y/N' && CORE.validateField({}, yn, 'Y') === null && CORE.validateField({}, yn, 'N') === null);
 
 // 8 — §P1 (W-PARITY-FIELDSET): mergeCuratedWithFold — the AD fold is the FIELD SET, the curated entry keeps verbs/
-//   docAction and the PIN ORDER of its own columns; a pinned column keeps its curated type/required/readonly/default
+//   docAction and the PIN ORDER of its own columns; a pinned column keeps its curated type/default
 //   (§IMPL F3) but inherits the AD sibling's logic strings; everything else appends in AD (fold) order.
 const BP_WITH_LOGIC = BP_FIELDS.map(f => f.columnName === 'Name' ? Object.assign({}, f, { displayLogic: '@IsActive@=Y', seqNo: 40 }) : f);
 const fold = CORE.foldCrudSpec(BP_WITH_LOGIC, { key: 'c_bpartner', forVerb: 'update', ctx: CTX });
@@ -117,7 +117,8 @@ const mg = CORE.mergeCuratedWithFold(curated, fold);
 const mcols = mg.fields.map(f => f.col);
 ok('merged field SET = curated pins first (in curated order) + every AD field not pinned, in AD order', mg.merged === true && mg.pinned === 3 && mg.appended === fold.fields.length - 2 && mcols.slice(0, 3).join(',') === 'so_creditlimit,name,not_in_ad' && mcols.length === fold.fields.length + 1, mcols.join(','));
 ok('appended fields keep AD (fold) order', JSON.stringify(mcols.slice(3)) === JSON.stringify(fold.fields.map(f => f.col).filter(c => c !== 'so_creditlimit' && c !== 'name')));
-ok('a pinned column keeps its curated type/required (F3), and inherits the AD sibling\'s logic + seq', mg.fields[0].type === 'string' && mg.fields[0].required === true && mg.fields[1].displaylogic === '@IsActive@=Y' && mg.fields[1].seq === 40);
+const adCl = fold.fields.find(f => f.col === 'so_creditlimit');
+ok('a pinned column keeps its curated type (F3), shows the dictionary\'s label, star and read-only state (§LF-FORMFIELDS), and inherits the AD sibling\'s logic + seq', mg.fields[0].type === 'string' && mg.fields[0].label === adCl.label && mg.fields[0].required === adCl.required && mg.fields[0].readonly === adCl.readonly && mg.fields[1].displaylogic === '@IsActive@=Y' && mg.fields[1].seq === 40);
 ok('verbs/docAction/ownerGated come from the curated entry, not the fold', JSON.stringify(mg.verbs) === '["update"]' && mg.docAction.action === 'CO' && mg.ownerGated === true);
 ok('merge is a no-op without a fold, and returns the fold without a curated entry', CORE.mergeCuratedWithFold(curated, null) === curated && CORE.mergeCuratedWithFold(null, fold) === fold);
 

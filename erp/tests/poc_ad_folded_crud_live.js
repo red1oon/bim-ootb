@@ -73,7 +73,7 @@ async function fillBpForm(page, marker) {
       const required = req && req.style.display !== 'none';
       if (required && (el.value == null || el.value === '')) {
         if (el.tagName === 'SELECT') { const opt = Array.from(el.options).find(o => o.value); if (opt) el.value = opt.value; }
-        else { el.value = el.type === 'number' ? '0' : 'N'; }
+        else { el.value = el.getAttribute('data-ed') === 'number' ? '0' : 'N'; }
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });

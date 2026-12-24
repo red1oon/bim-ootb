@@ -46,7 +46,7 @@ async function probe(PW, mut) {
     // the order: New, the business partner, Save (as a user does)
     await newRow(pg); await pg.selectOption('#idmp-inline-mount [data-col="c_bpartner_id"]', BP); await pg.waitForTimeout(1500);
     await pg.click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2500);
-    out.order = await pg.evaluate(() => { const v = (c) => { const e = document.querySelector('#idmp-inline-mount [data-col="' + c + '"]'); return e ? e.value : null; }; return { dateordered: v('dateordered'), pricelist: v('m_pricelist_id') }; });
+    out.order = await pg.evaluate(() => { const v = (c) => { const e = document.querySelector('#idmp-inline-mount [data-col="' + c + '"]'); return e ? e.value : null; }; return { dateordered: window.__crud.formValues().dateordered, pricelist: v('m_pricelist_id') }; });
     // the line: Order Line tab, New, Lawn Fertilizer, qty 1, Save
     await pg.click('#idmp-tabstrip >> text=Order Line', { timeout: 10000 }); await pg.waitForTimeout(1500);
     await newRow(pg);

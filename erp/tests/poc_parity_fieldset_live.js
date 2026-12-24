@@ -152,7 +152,7 @@ function waiter(logs) {
       const w = waiter(logs);
       const today = new Date().toISOString().slice(0, 10), doc = String(Date.now());
       await fillField(page, 'documentno', doc); await fillField(page, 'c_bpartner_id', '112'); await fillField(page, 'dateordered', today);
-      await fillField(page, 'grandtotal', '30.00'); await fillField(page, 'm_pricelist_id', '101'); await fillField(page, 'bill_bpartner_id', '112');
+      await fillField(page, 'm_pricelist_id', '101'); await fillField(page, 'bill_bpartner_id', '112');
       await clickSave(page);
       const r1 = await w([/§CRUD-PERSIST key=c_order /, /§CRUD validate key=c_order verb=create REJECT/, /§AD-MODELVAL-LIVE table=c_order verb=create hook=.*REJECT/], 15000);
       const mand = [...logs].reverse().find(l => l.indexOf('§PARITY-MANDATORY key=c_order verb=create') === 0) || '';
@@ -175,7 +175,7 @@ function waiter(logs) {
         return f ? { empty: window.__crud.core.validateField(window.__crud.store(), f, '', undefined, {}, {}), filled: window.__crud.core.validateField(window.__crud.store(), f, '112', undefined, {}, {}) } : null;
       });
       ok('c_order falsifier (engine): validateField(c_bpartner_id, "", NEW row) → required; "112" → ok — the validator is not weakened', !!engReq && engReq.empty === 'required' && engReq.filled === null, JSON.stringify(engReq));
-      await fillField(page, 'documentno', String(Date.now() + 1)); await fillField(page, 'dateordered', today); await fillField(page, 'grandtotal', '1.00');
+      await fillField(page, 'documentno', String(Date.now() + 1)); await fillField(page, 'dateordered', today);
       await clickSave(page);
       const r2 = await w2([/§CRUD validate key=c_order verb=create REJECT/, /§CRUD-PERSIST key=c_order /, /§AD-MODELVAL-LIVE table=c_order verb=create hook=.*REJECT/], 15000);
       const mand2 = [...logs].reverse().find(l => l.indexOf('§PARITY-MANDATORY key=c_order verb=create') === 0) || '';

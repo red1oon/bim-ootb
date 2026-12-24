@@ -473,11 +473,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var el = _coEl(col);
     if (!el) { _co.extra[col] = v; return; }
     var sv = v == null ? '' : String(v);
-    if (el.type === 'date') sv = sv.slice(0, 10);
     // a value the current list lacks gets its option (the editor's getDirect re-append); _coLookupReset then refreshes the list and
     //   clears it only if the REFRESHED list still excludes it — guarding here instead blanked valid dependent values (Bill_Location_ID)
     if (el.tagName === 'SELECT' && sv !== '' && !Array.prototype.some.call(el.options, function (o) { return o.value === sv; })) {
-      var o = document.createElement('option'); o.value = sv; o.textContent = sv; el.appendChild(o);
+      var o = document.createElement('option'); o.value = sv; o.textContent = _fkText(_co.e, col, sv); el.appendChild(o);
     }
     _setVal(el, sv);
     _co.set.push(col);
@@ -540,7 +539,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     (e.fields || []).forEach(function (f) {
       var gf = _co.tab.getField(f.col); if (!gf || gf.getDisplayType() !== 30) return;
       var v = gf.getValue(), el = _coEl(f.col); if (v == null || !el || el.tagName !== 'SELECT') return;
-      var sv = String(v); if (!Array.prototype.some.call(el.options, function (o) { return o.value === sv; })) { var o = document.createElement('option'); o.value = sv; o.textContent = sv; el.appendChild(o); }
+      var sv = String(v); if (!Array.prototype.some.call(el.options, function (o) { return o.value === sv; })) { var o = document.createElement('option'); o.value = sv; o.textContent = _fkText(e, f.col, sv); el.appendChild(o); }
       _setVal(el, sv);
     });
     cols.forEach(function (col) {
@@ -596,12 +595,13 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var title = (verb === 'create' ? '＋ New ' : '✎ Edit ') + fname(e.key);
     var h = '<span class=cfx title=close>✕</span><div class=cfh>' + title + '</div><div class=cfbody>';
     (e.fields || []).forEach(function (f) {
-      h += '<label class=cfrow data-row="' + f.col + '"><span class=cfl>' + esc(f.label || f.col) + ' <i class=req data-req="' + f.col + '" style="display:none">*</i></span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
+      h += '<label class=cfrow data-row="' + f.col + '"><span class=cfl>' + esc(f.label || f.col) + _starHtml(f) + '</span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
     });
     h += '</div><div class=cfnav><span class=cfnote>dry-run — logs the op it would apply (E3 wires the signed kernel)</span><span class=cfgrow></span>' +
          '<button class=cfb id=cfCancel>Cancel</button><button class="cfb cfsave" id=cfSave>' + (verb === 'create' ? 'Create' : 'Save') + '</button></div>';
     fhost = form; _inlineHost = null;                           // modal mount (Glass/Gravity ring path)
     form.innerHTML = h; form.className = 'open';
+    _formCtx = { verb: verb, e: e, id: id, baseline: orig || {} };
     populateRefs(e, orig);                                      // §P3 — orig is the window context the @token@ feed reads
     applyAdLogic(e);                                            // §AD-LOGIC-LIVE — initial show/hide/enable/require off the AD
     var body = form.querySelector('.cfbody');                   // …and re-apply on every edit so the form REACTS like iDempiere
@@ -617,8 +617,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     form.querySelector('.cfx').addEventListener('click', closeForm);
     form.querySelector('#cfCancel').addEventListener('click', closeForm);
     form.querySelector('#cfSave').addEventListener('click', function () { saveForm(verb, e, orig, id); });
-    // Item 1 — track the open form so a leave (close/nav) buffers the unsaved typing; offer restore on reopen.
-    _formCtx = { verb: verb, e: e, id: id, baseline: orig || {} };
+    // Item 1 — the open form (_formCtx, set above) is tracked so a leave (close/nav) buffers the unsaved typing; offer restore on reopen.
     if (verb === 'update') _offerDraftRestore(e, id);
   }
   // ── Item 1 (PRIVATE DRAFT RESTORE) — Save is the publish boundary: an unsaved edit is PRIVATE/local and must
@@ -716,24 +715,36 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // applyAdLogic — drive the live DOM from each field's AD logic (DisplayLogic/ReadOnlyLogic/MandatoryLogic) via
   // CORE.effectiveFlags (→ window.AdEvaluator). The record AND context = the form's own current field values, so
   // same-record @Col@ references resolve. visible=false→hide the row · readonly=true→disable · required=true→mark.
+  // _logicCtx — what a field's logic reads behind the row (Env.getContext): the window's context, then the login's '$' keys ($Element_XX, $C_Currency_ID: Login.loadPreferences), #ShowAcct (the role's, :526) and #ShowAdvanced. Read once per sign-in.
+  var _lgKey = null, _lgCtx = {};
+  function _logicCtx() {
+    var app = global.APP || {}, key = [app.clientId, app.orgId, app.roleId, app.actor].join('|'), out = {}, k;
+    if (_lgKey !== key && app.clientId != null) _coDb(function (A) { var c = _coLoginCtx(A), m = {}; c.keys().forEach(function (n) { if (n.charAt(0) === '$') m[n] = c.getProperty(n); }); try { var ra = A.RUNTIME.DB.query('SELECT isshowacct AS s FROM ad_role WHERE ad_role_id=?', [Number(app.roleId) || 0])[0]; if (ra && ra.s === 'Y') m['#ShowAcct'] = 'Y'; } catch (er) {} _lgCtx = m; _lgKey = key; });
+    for (k in _lgCtx) out[k] = _lgCtx[k]; if (app.showAdvanced != null) out['#ShowAdvanced'] = app.showAdvanced;
+    if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k];
+    return out;
+  }
   function applyAdLogic(e) {
     var rec = gatherVals(e), flips = 0, withLogic = 0;
     var base = (_formCtx && _formCtx.verb === 'update' && _formCtx.baseline) || null;   // §GT.7: the record's own state (Processed/IsActive…)
-    if (base) { var m = {}, k; for (k in base) if (Object.prototype.hasOwnProperty.call(base, k)) m[k] = base[k]; for (k in rec) if (Object.prototype.hasOwnProperty.call(rec, k)) m[k] = rec[k]; rec = m; }
+    // one key per column, lower case: the stored row carries a column under the dictionary's spelling too, and that one won over the value just typed in the form
+    if (base) { var m = {}, k; for (k in base) if (Object.prototype.hasOwnProperty.call(base, k)) m[String(k).toLowerCase()] = base[k]; for (k in rec) if (Object.prototype.hasOwnProperty.call(rec, k)) m[String(k).toLowerCase()] = rec[k]; rec = m; }
     // GridField.get_ValueAsString -> Env.getContext(WindowNo, TabNo, name): the row, then the window, i.e. the shallower tabs' current rows. Row values win (ad_evaluator resolveVar reads the record first).
     //   Only the row was passed, so a field's DisplayLogic on a parent column (Task Line @IsCommitment@) never saw it (W-DELETE-PO C14).
-    var ctx = (global.APP && global.APP._winCtx) || rec;
+    var ctx = _logicCtx(), link = _formCtx && _formCtx.inline && _inlineOpts && _inlineOpts.linkColumn ? String(_inlineOpts.linkColumn() || '').toLowerCase() : '';
     (e.fields || []).forEach(function (f) {
       var hasLogic = [f.displaylogic, f.readonlylogic, f.mandatorylogic].some(function (s) { return s != null && String(s).trim() !== ''; });
       if (hasLogic) withLogic++;
       var eff = CORE.effectiveFlags(f, rec, ctx);
+      if (link && !f.alwaysupdateable && String(f.col).toLowerCase() === link) eff.readonly = true;   // the tab's link column (GridField.isEditable :508-513)
       var row = fhost.querySelector('.cfrow[data-row="' + f.col + '"]'); if (!row) return;
       var wasHidden = row.style.display === 'none';
       row.style.display = eff.visible ? '' : 'none';
       if (hasLogic && wasHidden !== !eff.visible) flips++;
-      var input = row.querySelector('[data-col="' + f.col + '"]'); if (input) input.disabled = !!eff.readonly;
+      var input = row.querySelector('[data-col="' + f.col + '"]'); if (input) { input.disabled = !!eff.readonly; var tmb = row.querySelector('[data-col-time]'); if (tmb) tmb.disabled = input.disabled; tmb = row.querySelector('[data-box-txt]'); if (tmb) tmb.disabled = input.disabled; }
       var mark = row.querySelector('[data-req="' + f.col + '"]'); if (mark) mark.style.display = eff.required ? '' : 'none';
     });
+    if (_formCtx && _formCtx.inline) _inlineBtns.forEach(function (x) { var ef = CORE.effectiveFlags(x.f, rec, ctx); x.el.style.display = ef.visible ? '' : 'none'; var b = x.el.querySelector('button.idmp-procbtn'); if (b) b.disabled = !!ef.readonly; });   // a Button field obeys the same logic
     if (global.AdFormLayout) global.AdFormLayout.sync(fhost.querySelector('.adf'), function (cell) { var m = cell.querySelector('.req'), i = cell.querySelector('.cfi'); return !!(m && m.style.display !== 'none' && i && i.type !== 'checkbox' && !i.value); });
     console.log('§AD-LOGIC-LIVE key=' + e.key + ' fields=' + (e.fields || []).length + ' withLogic=' + withLogic + ' visibilityFlips=' + flips + ' applied=DOM');
   }
@@ -742,8 +753,78 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // and write of a form control goes through these two: checked → 'Y'; unchecked EDITABLE → 'N' (iDempiere
   // GridField.getDefault:1033-1035 — a Yes-No with no default reads N); unchecked DISABLED with no value → ''
   // (a read-only Yes-No the engine derives — e.g. C_Payment.IsReceipt — is never force-written as N).
+  // §LF-FORMFIELDS (ad_display.js; Witness W-LF-FORMFIELDS): a number, a date, a date+time and a time box hold legacy's TEXT ("1,234.50", "02/22/2002"); the value handed to the engine stays the stored one.
+  //   data-raw = the stored value, data-shown = its text. While the text is the one we wrote, the stored value is returned untouched (no precision lost, an untouched form is clean); a typed text is read back.
+  function _edTime(el) { return el.parentNode ? el.parentNode.querySelector('[data-col-time]') : null; }
+  function _edGet(el) {
+    var D = global.AdDisplay, k = el.getAttribute('data-ed'), t = _edTime(el), raw = el.getAttribute('data-raw') || '', d;
+    if (el.value === el.getAttribute('data-shown') && (!t || t.value === t.getAttribute('data-shown'))) return raw;
+    if (k === 'number') return D.parseNumber(el.value, el.getAttribute('data-ref'));
+    if (k === 'time') { d = D.parseTime(el.value); return d ? (/^\d{4}-\d\d-\d\d/.test(raw) ? raw.slice(0, 10) : '1970-01-01') + ' ' + d : ''; }
+    d = D.parseDate(el.value); return !t || !/^\d{4}-\d\d-\d\d$/.test(d) ? d : d + ' ' + (D.parseTime(t.value) || '00:00:00');
+  }
+  function _edSet(el, v) {
+    var D = global.AdDisplay, k = el.getAttribute('data-ed'), t = _edTime(el), raw = v == null ? '' : String(v); if (k === 'date') raw = normDateValue('date', raw) || raw;
+    var x = k === 'number' ? D.number(el.getAttribute('data-ref'), raw) : k === 'time' ? D.time(raw) : D.date(raw);
+    el.setAttribute('data-raw', raw); el.setAttribute('data-shown', x); el.value = x; if (t) { var y = raw === '' ? '' : D.time(raw) || D.time('00:00'); t.setAttribute('data-shown', y); t.value = y; }
+  }
+  // leaving a changed box rewrites it in legacy's text (Decimalbox / Datebox onBlur) before the form's own change handler reads it; a text that is no number or date stays as typed and the field check refuses it
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('change', function (ev) {
+      var el = ev.target, m; if (!el || !el.getAttribute) return;
+      if (el.getAttribute('data-pick') != null) { m = el.parentNode.querySelector('[data-ed]'); m.value = global.AdDisplay.date(el.value); ev.stopPropagation(); }
+      else if (el.getAttribute('data-col-time') != null) { m = el.parentNode.querySelector('[data-ed]'); ev.stopPropagation(); }
+      if (m) { m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); return; }
+      if (el.getAttribute('data-ed')) { var v = _edGet(el), k = el.getAttribute('data-ed'); if (v === '' || (k === 'number' ? isFinite(Number(v)) : /^\d{4}-\d\d-\d\d/.test(v))) _edSet(el, v); }
+    }, true);
+    document.addEventListener('beforeinput', function (ev) { var el = ev.target; if (el && el.getAttribute && el.getAttribute('data-ed') === 'number' && ev.data && ev.inputType === 'insertText' && !/^[\d.,+\-\s\u00a0\u202f]*$/.test(ev.data)) ev.preventDefault(); }, true);   // Decimalbox takes digits, the separators and a sign
+    document.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-cal],[data-pickopen],[data-calc]') : null; if (!b) return; ev.preventDefault();
+      if (b.hasAttribute('data-calc')) { _calcOpen(b); return; }
+      if (b.hasAttribute('data-pickopen')) { var sl = b.parentNode.querySelector('select'); sl.focus(); try { sl.showPicker(); } catch (e0) {} return; }
+      var w = b.parentNode, m = w.querySelector('[data-ed]'), p = w.querySelector('[data-pick]'), d = global.AdDisplay.parseDate(m.value); p.value = /^\d{4}-\d\d-\d\d$/.test(d) ? d : ''; try { p.showPicker(); } catch (e) { p.focus(); }
+    });
+  }
+  var IMG = 'theme/default/images/';   // the default theme's own pictures (ThemeManager.getThemeResource)
+  function _btnHtml(attr, img, title) { return '<button type=button class="cfb cfbtn" tabindex=-1 ' + attr + ' title="' + esc(title) + '"><img src="' + IMG + img + '16.png" alt=""></button>'; }
+  // _boxText — the text of a box over an id: an address, an attribute set instance (WLocationEditor.setValue :139-152, WPAttributeEditor :126-137): "<id>" when the record is not there, nothing for 0
+  function _boxText(ref, col, v) {
+    if (v == null || v === '' || Number(v) === 0) return ''; var t = null, A = global.ADData; if (!A || typeof withBundle !== 'function') return '';
+    withBundle(function (db) { t = _withTip(db, null, function () { return A.resolveFK(db, col, v, { refId: Number(ref), valId: null }); }); });
+    return t == null ? '<' + v + '>' : t;
+  }
+  function _boxHtml(f, v, ro, ref, attr) { return '<input type=hidden class=cfid data-col="' + f.col + '" data-box="' + ref + '" ' + attr + ' value="' + esc(v) + '"' + ro + '><input class=cfi type=text readonly data-box-txt="' + f.col + '" value="' + esc(_boxText(ref, f.col, v)) + '"' + ro + '>'; }
+  function _imgFieldHtml(f, v, ro) {   // WImageEditor: the picture of the AD_Image row, a blank box without one
+    var u = null; if (v !== '' && typeof withBundle === 'function') withBundle(function (db) { try { var q = db.exec('SELECT imageurl FROM ad_image WHERE ad_image_id=' + Number(v)); u = q.length && q[0].values.length ? q[0].values[0][0] : null; } catch (e) {} });
+    return '<span class=cfimg><input type=hidden class=cfid data-col="' + f.col + '" value="' + esc(v) + '"' + ro + '>' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '</span>';
+  }
+  // the number box's calculator (component/NumberBox.getCalculatorPopup): a line, four rows of keys, "=" or Enter puts the result in the box
+  function _calcOpen(b) {
+    var old = document.querySelector('.cfcalc'), m = b.parentNode.querySelector('[data-ed]'); if (old) { old.remove(); if (old._for === m) return; }
+    var D = global.AdDisplay, d = document.createElement('div'), sep = D.locale().dec, v = _edGet(m); d.className = 'cfcalc'; d._for = m;
+    d.innerHTML = '<input type=text maxlength=250 size=30>' + [['AC', '7', '8', '9', '*'], ['C', '4', '5', '6', '/'], ['%', '1', '2', '3', '-'], ['$', sep, '0', '=', '+']].map(function (r) { return '<div>' + r.map(function (k) { return '<button type=button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>'; }).join('');
+    var i = d.firstChild, put = function () { var x = D.calc(i.value); if (x == null) return; i.value = x; m.value = x; d.remove(); m.focus(); m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); };
+    i.value = v === '' || v === '0' ? '' : String(v).replace('.', sep);
+    d.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); var k = ev.target.getAttribute('data-k'); if (!k) return; if (k === '=') { put(); return; } if (k === 'AC') i.value = ''; else if (k === 'C') i.value = i.value.slice(0, -1); else if (k !== '$') i.value += /[-+*/%]/.test(k) ? ' ' + k + ' ' : k; i.focus(); });
+    d.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); put(); } else if (ev.key === 'Escape') d.remove(); });
+    ['input', 'change'].forEach(function (n) { d.addEventListener(n, function (ev) { ev.stopPropagation(); }); });
+    var q = m.getBoundingClientRect(); d.style.left = Math.max(4, Math.min(q.left, global.innerWidth - 250)) + 'px'; d.style.top = q.bottom + 2 + 'px'; document.body.appendChild(d); i.focus();
+    setTimeout(function () { document.addEventListener('mousedown', function off(ev) { if (d.contains(ev.target)) return; d.remove(); document.removeEventListener('mousedown', off, true); }, true); }, 0);
+  }
+  function _starHtml(f) { return f.type === 'yesno' ? '' : ' <i class=req data-req="' + f.col + '" style="display:none">*</i>'; }   // AdDisplay.starred: a Yes-No's label is blank (WYesNoEditor.init), so no star
+  function _edHtml(f, v, ro) {
+    var D = global.AdDisplay, ref = Number(f.displaytype) || (f.type === 'number' ? 22 : 15), k = D.editor(ref), raw = v == null ? '' : String(v); if (k === 'text') { k = f.type === 'number' ? 'number' : 'date'; }
+    if (k === 'date') raw = normDateValue('date', raw);
+    var x = k === 'number' ? D.number(ref, raw) : k === 'time' ? D.time(raw) : D.date(raw), tm = raw === '' ? '' : D.time(raw) || D.time('00:00');
+    if (k !== 'number') console.log('§CRUD-DATE col=' + f.col + ' raw="' + (v == null ? '' : v) + '" shown="' + x + (k === 'datetime' ? ' ' + tm : '') + '" widget=' + k);
+    return '<span class="cfed cf' + (k === 'number' ? 'num' : k) + '"><input class=cfi type=text autocomplete=off' + (k === 'number' ? ' inputmode=decimal' : '') + ' data-ed="' + k + '" data-ref="' + ref + '" data-col="' + f.col + '" data-raw="' + esc(raw) + '" data-shown="' + esc(x) + '" value="' + esc(x) + '"' + ro + '>' +
+      (k === 'number' ? _btnHtml('data-calc="' + f.col + '"', 'Calculator', f.label || f.col) : '') +
+      (k === 'date' || k === 'datetime' ? _btnHtml('data-cal="' + f.col + '"', 'Calendar', f.label || f.col) + '<input type=date class=cfpick tabindex=-1 aria-hidden=true data-pick="' + f.col + '">' : '') +
+      (k === 'datetime' ? '<input class="cfi cftm" type=text autocomplete=off data-col-time="' + f.col + '" data-shown="' + esc(tm) + '" value="' + esc(tm) + '"' + ro + '>' : '') + '</span>';
+  }
   function _getVal(el) {
     if (!el) return '';
+    if (el.getAttribute('data-ed') && global.AdDisplay) return _edGet(el);
     if (el.type === 'checkbox') {
       if (el.checked) return 'Y';
       return (el.disabled && el.getAttribute('data-unset') === '1') ? '' : 'N';
@@ -758,7 +839,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (s === '') el.setAttribute('data-unset', '1'); else el.removeAttribute('data-unset');
       return;
     }
+    if (el.getAttribute('data-ed') && global.AdDisplay) { _edSet(el, v); return; }
     el.value = v == null ? '' : v;
+    if (el.getAttribute('data-box')) { var bt = el.parentNode.querySelector('[data-box-txt]'); if (bt) bt.value = _boxText(el.getAttribute('data-box'), el.getAttribute('data-col'), el.value); }
   }
   function fieldInput(f, val) {
     var v = (val == null ? '' : val), ro = f.readonly ? ' disabled' : '';
@@ -768,10 +851,14 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       console.log('§YESNO col=' + f.col + ' cur="' + esc(v) + '" editable=' + !f.readonly);
       return '<input class="cfi cfyn" type="checkbox" data-col="' + f.col + '" data-yesno="1"' + (on ? ' checked' : '') + (ys === '' ? ' data-unset="1"' : '') + ro + '>';
     }
-    if (f.type === 'fk')   return '<select class=cfi data-col="' + f.col + '" data-fk="' + esc(f.ref || '') + '"' + ro + '><option value="' + esc(v) + '">' + esc(v) + '</option></select>';
+    if (f.type === 'fk' && global.AdDisplay && AdDisplay.editor(f.displaytype) === 'box') return '<span class="cfbox cfsearch' + (Number(f.displaytype) === 31 ? ' cfdlg' : '') + '"><select class=cfi data-col="' + f.col + '" data-fk="' + esc(f.ref || '') + '"' + ro + '><option value="' + esc(v) + '"></option></select>' +
+      _btnHtml('data-pickopen="' + f.col + '"', AdDisplay.buttonImage(f.displaytype, f.ref), f.label || f.col) + '</span>';
+    if (f.displaytype === 32) return _imgFieldHtml(f, v, ro);
+    if (f.type === 'fk')   return '<select class=cfi data-col="' + f.col + '" data-fk="' + esc(f.ref || '') + '"' + ro + '><option value="' + esc(v) + '"></option></select>';   // populateRefs writes the text: the key is never shown
     if (f.type === 'location') return _locFieldHtml(f, v, ro);   // FS-13 — WLocationEditor
     if (f.type === 'pattribute') return _asiFieldHtml(f, v, ro); // AS-1 — WPAttributeEditor / WPAttributeDialog
     if (f.type === 'url') return _urlFieldHtml(f, v, ro);        // §8.10 — WUrlEditor / Urlbox (display type 40)
+    if ((f.type === 'number' || f.type === 'date') && global.AdDisplay) return _edHtml(f, v, ro);
     var t = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
     if (f.type === 'date') {                                  // §CRUD-DATE: strip any time component → strict yyyy-MM-dd, else type=date renders blank
       var raw = v; v = normDateValue('date', v);
@@ -792,7 +879,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   function _urlFieldHtml(f, v, ro) {
     return '<span class=cfurl data-url-wrap="' + f.col + '"><input class=cfi type="text" data-col="' + f.col + '" data-url="1" value="' + esc(v) + '"' + ro +
       '>' +
-      ' <a class="cfb cfurl-btn" data-url-open="' + f.col + '" target="_blank" rel="noopener" tabindex="-1" href="' + esc(_urlHref(v)) + '" title="' + esc(f.label || f.col) + '">\u2197</a></span>';
+      ' <a class="cfb cfurl-btn" data-url-open="' + f.col + '" target="_blank" rel="noopener" tabindex="-1" href="' + esc(_urlHref(v)) + '" title="' + esc(f.label || f.col) + '"><img src="' + IMG + 'Online16.png" alt=""></a></span>';
   }
   // ══ FS-13 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2k — Witness: W-ERP-FIRST-SETUP S10b) — the Location
   // editor. iDempiere's WLocationEditor shows the address text and opens WLocationDialog (Address1..4, City, Postal,
@@ -805,9 +892,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // validation, the per-country DisplaySequence layout.
   var LOC_FIELDS = ['address1', 'address2', 'address3', 'address4', 'city', 'postal'];
   function _locFieldHtml(f, v, ro) {
-    var h = '<span class=cfloc data-loc-wrap="' + f.col + '"><input class=cfi type="text" data-col="' + f.col + '" data-loc-ref="1" value="' + esc(v) + '" readonly' + ro + ' style="width:7em">' +
-      ' <span class=cfloc-txt data-loc-txt="' + f.col + '"></span>' +
-      (f.readonly ? '' : ' <button type=button class=cfb data-loc-edit="' + f.col + '">Address…</button>') +
+    var h = '<span class="cfbox cfdlg cfloc" data-loc-wrap="' + f.col + '">' + _boxHtml(f, v, ro, 21, 'data-loc-ref="1"') +
+      (f.readonly ? '' : _btnHtml('data-loc-edit="' + f.col + '"', 'Location', f.label || f.col)) +
       '<span class=cfloc-panel data-loc-for="' + f.col + '" style="display:none;flex-direction:column;gap:3px;margin-top:4px">';
     LOC_FIELDS.forEach(function (k) {
       h += '<span><span class=cfdim style="display:inline-block;width:6em">' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</span><input class=cfi type="text" data-loc="' + k + '"></span>';
@@ -869,8 +955,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var newId = -Number(res.ids[0]);                         // crud_core.listTip: a CRUD_CREATE row's pk is -opId
       _setVal(idEl, newId);
       try { idEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (ev) {}
-      var txt = root.querySelector('[data-loc-txt="' + col + '"]');
-      if (txt) txt.textContent = [row.address1, row.city, row.postal].filter(Boolean).join(', ');
       panel.style.display = 'none';
       console.log('§LOC-EDITOR created id=' + newId + ' col=' + col + ' fields=' + JSON.stringify(row) + ' anyAddress=' + any + ' gid=' + res.gid + ' verifyChain=' + (res.verifyOk ? 'ok' : 'FAIL'));
     });
@@ -893,8 +977,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // counter) or picks an EXISTING instance of the same set. OK commits ONE signed op group (the instance, its M_Lot, its M_AttributeInstance rows, the counter update) from
   // ModelAsi.plan - the same plan the model layer uses, so a receipt-line auto-generated lot and a dialog save cannot differ. NOT ported, named: Reference / multi-select attribute types.
   function _asiFieldHtml(f, v, ro) {
-    return '<span class=cfasi data-asi-wrap="' + f.col + '"><input class=cfi type="text" data-col="' + f.col + '" data-asi-ref="1" value="' + esc(v) + '" readonly' + ro + ' style="width:7em">' +
-      ' <span class=cfasi-txt data-asi-txt="' + f.col + '"></span>' + (f.readonly ? '' : ' <button type=button class=cfb data-asi-edit="' + f.col + '">Attribute…</button>') +
+    return '<span class="cfbox cfdlg cfasi" data-asi-wrap="' + f.col + '">' + _boxHtml(f, v, ro, 35, 'data-asi-ref="1"') + (f.readonly ? '' : _btnHtml('data-asi-edit="' + f.col + '"', 'PAttribute', f.label || f.col)) +
       '<span class=cfasi-panel data-asi-for="' + f.col + '" style="display:none;flex-direction:column;gap:3px;margin-top:4px"></span></span>';
   }
   function _asiReader(db) {
@@ -917,7 +1000,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (!fm.ok) { panel.innerHTML = '<span class=cfdim>' + esc(fm.reason) + '</span>'; panel.style.display = 'flex'; console.log('§ASI-EDITOR open col=' + col + ' product=' + pid + ' ' + fm.reason); return; }
       var today = new Date().toISOString().slice(0, 10), h = '';
       var ex = r.q('SELECT m_attributesetinstance_id AS id, description FROM m_attributesetinstance WHERE m_attributeset_id=? AND m_attributesetinstance_id<>0 ORDER BY m_attributesetinstance_id DESC LIMIT 200', [fm.setId]);
-      h += _asiRow('Existing', '<select class=cfi data-asi="existing"><option value="">(new instance)</option>' + ex.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.description || '') + ' (' + x.id + ')') + '</option>'; }).join('') + '</select>');
+      h += _asiRow('Existing', '<select class=cfi data-asi="existing"><option value="">(new instance)</option>' + ex.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.description || '') + '</option>'; }).join('') + '</select>');
       if (fm.lot) h += _asiRow('Lot', '<input class=cfi type="text" data-asi="lot">' + (fm.lotCounter ? ' <button type=button class=cfb data-asi-new="lot">New</button>' : ''));
       if (fm.serno) h += _asiRow('Serial No', '<input class=cfi type="text" data-asi="serno">' + (fm.sernoCounter ? ' <button type=button class=cfb data-asi-new="serno">New</button>' : ''));
       if (fm.guaranteedate) { var gd = fm.guaranteeDays > 0 ? new Date(Date.parse(today + 'T00:00:00Z') + fm.guaranteeDays * 86400000).toISOString().slice(0, 10) : ''; h += _asiRow('Guarantee Date', '<input class=cfi type="date" data-asi="guaranteedate" value="' + gd + '">'); }
@@ -935,7 +1018,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var panel = wrap.querySelector('[data-asi-for="' + col + '"]'), idEl = wrap.querySelector('[data-col="' + col + '"]'), MA = global.ModelAsi;
     if (!panel || !idEl || !MA || !panel._asiForm) return;
     var g = function (k) { var x = panel.querySelector('[data-asi="' + k + '"]'); return x ? x.value : ''; };
-    var done = function (id, text) { _setVal(idEl, id); try { idEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (ev) {} var t = wrap.querySelector('[data-asi-txt="' + col + '"]'); if (t) t.textContent = text || ''; panel.style.display = 'none'; };
+    var done = function (id, text) { _setVal(idEl, id); try { idEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (ev) {} if (text) wrap.querySelector('[data-box-txt]').value = text; panel.style.display = 'none'; };
     var exist = g('existing');
     if (exist) { done(Number(exist), (panel.querySelector('[data-asi="existing"] option:checked') || {}).textContent); console.log('§ASI-EDITOR picked existing id=' + exist); return; }
     withBundle(function (db) {
@@ -1093,16 +1176,23 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     } catch (e) { /* no dictionary in this bundle -> old fallback */ }
     return recHasCol(db, t, 'documentno') ? 'documentno' : pk;
   }
-  // _identLabels — a lookup onto a table with NO Name column (documents, document lines: C_Order, C_OrderLine, M_InOut, C_Invoice ...) shows legacy's identifier, e.g. "800003_12/23/2026_10_27"
-  //   (ADData.identifier = MLookupFactory). It showed the first identifier column only, so a record of this session read "-6 (-9)". Read over the signed tip, so those records resolve. rows -> {id: label}.
-  //   NAMED, not changed here: a table WITH a Name column still shows "Name (id)" where legacy shows the identifier (M_Product: Value_Name).
-  function _identLabels(db, t, nameCol, ids) {
-    var out = {}; if (nameCol === 'name' || !global.ADData || !global.ADData.identifier || !ids.length || ids.length > 250) return out;
-    var sh = LC.SIDE ? _tipShadowOn(db, _sideTables(LC.SIDE)) : [];
-    try { var q = _modelQuery(db); ids.forEach(function (i) { var l = global.ADData.identifier(q, t, i); if (l != null) out[String(i)] = l; }); }
-    finally { _tipShadowOff(db, sh); }
+  // _withTip(db, tables, fn) — fn reads the written tables (null = every one) folded with this session's rows. It runs INSIDE a callout or a save as well, whose shadows must stand: only what is not shadowed yet is added and dropped again.
+  function _withTip(db, tables, fn) {
+    var want = LC.SIDE ? _sideTables(LC.SIDE) : [], on = {}; if (tables) want = want.filter(function (t) { return tables.indexOf(String(t).toLowerCase()) >= 0; });
+    if (want.length) { var h = db.exec("SELECT lower(name) FROM sqlite_temp_master WHERE type='table'"); if (h.length) h[0].values.forEach(function (r) { on[r[0]] = 1; }); want = want.filter(function (t) { return !on[String(t).toLowerCase()]; }); }
+    var sh = want.length ? _tipShadowOn(db, want) : [];
+    try { return fn(); } finally { _tipShadowOff(db, sh); }
+  }
+  // _lookupOf(db, f) — the field's own lookup { table, key, expr } (ADData.lookupInfo = MLookupFactory); _lookupLabels — its rows' texts, read over the signed tip so a record of this session resolves.
+  //   No dictionary in this bundle -> null / {} and the caller shows the name column.
+  function _lookupOf(db, f) { var A = global.ADData; return A && A.lookupInfo ? A.lookupInfo(db, f.col, f.displaytype || 19, f.refvalueid) : null; }
+  function _lookupLabels(db, f, info, ids) {
+    if (!info || !ids.length) return {}; var out = _withTip(db, info.tables, function () { return global.ADData.lookupTexts(db, info, ids); });
+    if (Number(f.displaytype) === 30) Object.keys(out).forEach(function (k) { out[k] = out[k].replace(/^_/, ''); });   // WSearchEditor.setValue :320-326
     return out;
   }
+  // the text of one value of a field's own lookup, for an option added outside the list
+  function _fkText(e, col, v) { var f = ((e && e.fields) || []).filter(function (x) { return String(x.col).toLowerCase() === String(col).toLowerCase(); })[0], t = ''; if (f && f.type === 'fk' && typeof withBundle === 'function') withBundle(function (db) { t = _lookupLabels(db, f, _lookupOf(db, f), [v])[String(v)] || ''; }); return t; }
   function populateRefs(e, rec, opts) {
     var only = !!(opts && opts.valRuleOnly);
     (e.fields || []).forEach(function (f) {
@@ -1157,10 +1247,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
           if (keep === '' || keep == null) return;
           withBundle(function (db) {
             try {
-              var t = f.ref, pk = f.refkey || (t + '_id'), nameCol = refNameCol(db, t, pk);
-              var res = db.exec('SELECT ' + pk + ',' + nameCol + ' FROM ' + t + ' WHERE ' + pk + '=' + Number(keep));
-              var label = (res.length && res[0].values.length) ? (res[0].values[0][1] + ' (' + res[0].values[0][0] + ')') : keep;
-              var il = _identLabels(db, t, nameCol, [Number(keep)])[String(Number(keep))]; if (il != null) label = il;
+              var info = _lookupOf(db, f), label = _lookupLabels(db, f, info, [keep])[String(keep)];
+              if (!info) { var t = f.ref, pk = f.refkey || (t + '_id'), res = db.exec('SELECT ' + refNameCol(db, t, pk) + ' FROM ' + t + ' WHERE ' + pk + '=' + _keyLit(keep)); label = res.length && res[0].values.length ? res[0].values[0][0] : null; }
+              if (label == null) label = '';   // a key the table does not hold shows nothing (WTableDirEditor / WSearchEditor.setValue)
               el.innerHTML = '<option value="' + esc(keep) + '" selected>' + esc(label) + '</option>';
             } catch (er) {}
           });
@@ -1171,6 +1260,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
           try {
             // §P8 P8.4 (W-PARITY-REFTABLE): the pk is the AD_Ref_Table AD_Key when there is one
             // (MLookupFactory.getLookup_Table), else the TableDIR convention.
+            var info = _lookupOf(db, f); if (info && info.table.toLowerCase() !== f.ref) { f.ref = info.table.toLowerCase(); f.refkey = info.key.toLowerCase(); }   // MQuery.getZoomTableName: a column not called after its table
             var t = f.ref, pk = f.refkey || (t + '_id'), nameCol = refNameCol(db, t, pk);
             // ── §P3 (§P3-SPEC P3.4 — W-PARITY-VALRULE): narrow the candidate set to exactly the rows this
             // column's AD_Val_Rule admits. MLookupFactory.java:122-125 — the rule's Code IS the lookup's
@@ -1263,10 +1353,12 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
             // previously-shown value unmatched, so that third case must offer the blank too, never fall to row 1.
             var kEmpty = (keep === '' || keep == null);
             var hasKeep = !kEmpty && rows.some(function (r) { return String(r[0]) === String(keep); });
+            // the STORED value of an existing record stays the value whatever the list holds (WTableDirEditor.refreshList :570-585 appends lookup.getDirect); a changed parent clears it (_coLookupReset)
+            if (!kEmpty && !hasKeep && rec && String(rec[f.col] == null ? '' : rec[f.col]) === String(keep)) { rows = rows.concat([[isFinite(Number(keep)) ? Number(keep) : keep, null]]); hasKeep = true; }
             // an ADMITTED value past the picker's LIMIT 200 is still a valid value (MLookup holds the whole validated set) —
             //   keep it offered and selected rather than blank it (GL_Journal C_Period_ID 200170 sorts after the first 200 periods)
             if (!kEmpty && !hasKeep && admitted && Object.prototype.hasOwnProperty.call(admitted, String(keep))) {
-              try { var kr = db.exec('SELECT ' + pk + ',' + nameCol + ' FROM ' + src + ' WHERE ' + pk + '=' + Number(keep)); if (kr.length && kr[0].values.length) { rows = rows.concat(kr[0].values); hasKeep = true; } } catch (ek) {}
+              try { var kr = db.exec('SELECT ' + pk + ',' + nameCol + ' FROM ' + src + ' WHERE ' + pk + '=' + _keyLit(keep)); if (kr.length && kr[0].values.length) { rows = rows.concat(kr[0].values); hasKeep = true; } } catch (ek) {}
             }
             var blankSel = (kEmpty || !hasKeep);
             var blankFk = (!f.required || blankSel) ? '<option value=""' + (blankSel ? ' selected' : '') + '></option>' : '';
@@ -1286,8 +1378,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
             }
             if (!rows.length && !noRows) return;              // no data at all → leave the raw-value option as-is
             _tipShadowOff(db, _shadows); _shadows = [];
-            var ids = _identLabels(db, t, nameCol, rows.map(function (r) { return r[0]; }));
-            el.innerHTML = blankFk + rows.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (String(r[0]) === String(keep) ? ' selected' : '') + '>' + esc(ids[String(r[0])] != null ? ids[String(r[0])] : r[1] + ' (' + r[0] + ')') + '</option>'; }).join('');
+            var texts = _lookupLabels(db, f, info, rows.map(function (r) { return r[0]; })), items = rows.map(function (r) { var x = texts[String(r[0])]; return { k: r[0], t: x != null ? x : info || r[1] == null ? '' : String(r[1]) }; });
+            items = items.filter(function (o) { return !/^~[^]*~$/.test(o.t) || String(o.k) === String(keep); });   // an inactive row is offered only while it is the value (MLookup.getData onlyActive)
+            if (!f.reforder) items.sort(function (a, b) { return a.t.localeCompare(b.t, 'en'); });                    // ORDER BY 3 = the text (MLookupFactory :876)
+            el.innerHTML = blankFk + items.map(function (o) { return '<option value="' + esc(o.k) + '"' + (String(o.k) === String(keep) ? ' selected' : '') + '>' + esc(o.t) + '</option>'; }).join('');
           } catch (er) {} finally { _tipShadowOff(db, _shadows); }
         });
       }
@@ -1385,6 +1479,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       return t;
     }
   }
+  function _keyLit(v) { return /^-?\d+$/.test(String(v)) ? String(v) : "'" + String(v).replace(/'/g, "''") + "'"; }
   function recHasCol(db, t, c) { try { var pr = db.exec('PRAGMA table_info(' + t + ')'); return pr.length && pr[0].values.some(function (v) { return String(v[1]).toLowerCase() === c; }); } catch (e) { return false; } }
 
   function gatherVals(e) {
@@ -1586,7 +1681,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   function _inlineVerbBar(verb, e) {
     // UI locale (bim-compiler prompts/ERP_UI_LOCALES.md §L3): labels from the iDempiere AD_Message pack via ErpI18n.
     var I = global.ErpI18n, T = function (k, en) { return (I && I.lang !== I.BASE && I.has(k)) ? I.t(k) : en; };   // English byte-identical
-    var canU = CORE.verbEnabled(e, 'update'), canC = CORE.verbEnabled(e, 'create'), canD = CORE.verbEnabled(e, 'delete');
+    var canC = CORE.verbEnabled(e, 'create'), canD = CORE.verbEnabled(e, 'delete');
     var isCreate = verb === 'create', b = [];
     if (canC)               b.push('<button class="ic-vb" data-v="new" title="' + esc(T('tb.new', 'New')) + ' (Alt+N)">' + esc(T('tb.new', 'New')) + '</button>');
     if (canC && !isCreate)  b.push('<button class="ic-vb" data-v="copy" title="' + esc(T('tb.copy', 'Copy')) + ' (Alt+C)">' + esc(T('tb.copy', 'Copy')) + '</button>');
@@ -1594,30 +1689,52 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (canC)               b.push('<button class="ic-vb" data-v="savenew" disabled title="' + esc(T('tb.saveNew', 'Save & New')) + ' (Alt+A)">' + esc(T('tb.saveNew', 'Save&New')) + '</button>');
     b.push('<button class="ic-vb" data-v="ignore" disabled title="' + esc(T('tb.ignore', 'Ignore — discard unsaved edits')) + ' (Alt+Z)">' + esc(T('tb.ignore', 'Ignore')) + '</button>');
     b.push('<button class="ic-vb" data-v="refresh" title="' + esc(T('tb.refresh', 'Refresh')) + ' (Alt+E)">' + esc(T('tb.refresh', 'Refresh')) + '</button>');
-    return '<div class="ic-bar" role=toolbar>' + b.join('') + '<span class=ic-grow></span><span class=ic-dirty style="display:none">' + esc(T('inline.unsaved', '● unsaved')) + '</span></div>' +
-      (canU || isCreate ? '' : '<div class=ic-ro>This record is read-only per its dictionary.</div>');
+    return '<div class="ic-bar" role=toolbar>' + b.join('') + '<span class=ic-grow></span><span class=ic-dirty style="display:none">' + esc(T('inline.unsaved', '● unsaved')) + '</span></div>';
   }
-  function renderInline(verb, e, vals, orig, id, host, opts) {
-    fhost = host; _inlineHost = host; _inlineOpts = opts || {}; _inlinePendingNew = false;
+  // viewForm(e, rec, host, opts) — the SAME form with nothing to edit: a read-only tab, a view, or no record at all (ADTabpanel.dynamicDisplay noData :1119-1122). It is not the open form: the engine's own is put back.
+  function viewForm(e, rec, host, opts) {
+    var keep = [fhost, _formCtx, _inlineOpts, _inlineBtns], lc = {}, k; for (k in rec || {}) lc[k.toLowerCase()] = rec[k];
+    var ro = {}; for (k in e) ro[k] = e[k]; ro.fields = (e.fields || []).map(function (f) { var o = {}; for (var j in f) o[j] = f[j]; o.readonly = true; o.alwaysupdateable = false; return o; });
+    try {
+      fhost = host; _inlineOpts = opts || {}; _formCtx = { verb: 'update', e: ro, id: null, baseline: lc, inline: true };
+      _drawRows(host, 'update', ro, assignVals(ro, lc)); populateRefs(ro, lc); applyAdLogic(ro);
+      _asText(host); if (window.FieldHelp) window.FieldHelp.attachIn(host, _inlineOpts.fieldFor);
+    } finally { fhost = keep[0]; _formCtx = keep[1]; _inlineOpts = keep[2]; _inlineBtns = keep[3]; }
+    return host;
+  }
+  // _asText — the read-only form's boxes: texts that take the focus (the Tool Tip panel, copying) and no change; no buttons (Combobox / Textbox.setReadonly, setButtonVisible(false))
+  function _asText(host) {
+    host.querySelectorAll('.cfbtn,.cfpick,.cfurl-btn[href="about:blank"]').forEach(function (b) { b.remove(); });
+    host.querySelectorAll('select.cfi').forEach(function (s) { var i = document.createElement('input'), o = s.selectedOptions[0]; i.type = 'text'; i.className = 'cfi cfcombo'; i.setAttribute('data-col', s.getAttribute('data-col')); i.setAttribute('data-raw', s.value); i.value = o ? o.textContent : ''; s.replaceWith(i); });
+    host.querySelectorAll('.cfi').forEach(function (i) { i.disabled = false; i.readOnly = true; i.classList.add('cfro'); if (i.type === 'checkbox') i.addEventListener('click', function (ev) { ev.preventDefault(); }); });
+  }
+  // _drawRows — the form's rows: every field in its dictionary row and column, label, star, editor. ONE builder for the editable form and the read-only one.
+  function _drawRows(host, verb, e, vals) {
     var rowHtml = function (f) {
       // data-ad-table/data-ad-column keep the host contract (IdmpHost.locate / ShowMe / lens field-targeting,
       //   _adMatch is case-insensitive); data-col is the engine's own field handle.
       var lbl = (_inlineOpts && typeof _inlineOpts.labelFor === 'function' && _inlineOpts.labelFor(f.col)) || f.label || f.col;   // UI locale (ERP_UI_LOCALES.md)
       lbl = String(lbl).replace(/&/g, '');   // component/Label :52
-      return '<label class=cfrow data-row="' + f.col + '" data-ad-table="' + esc(e.key) + '" data-ad-column="' + esc(f.col) + '"><span class=cfl>' + esc(lbl) + ' <i class=req data-req="' + f.col + '" style="display:none">*</i></span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
+      return '<label class=cfrow data-row="' + f.col + '" data-ad-table="' + esc(e.key) + '" data-ad-column="' + esc(f.col) + '"><span class=cfl>' + esc(lbl) + _starHtml(f) + '</span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
     };
-    host.innerHTML = _inlineVerbBar(verb, e); host.classList.add('idmp-inline-crud');
+    _inlineBtns = []; host.classList.add('idmp-inline-crud');
     // §LF-SHELL item 3: each field in its dictionary row and column (ad_form_layout.js); a cell the engine has no input for (a Button) is the host's. A field the tab does not display is kept off the screen, its value with it.
     var lay = typeof _inlineOpts.layout === 'function' ? _inlineOpts.layout() : null, byCol = {}, rest = document.createElement('div'), frag = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
     (e.fields || []).forEach(function (f) { byCol[String(f.col).toLowerCase()] = f; });
     if (lay) host.appendChild(global.AdFormLayout.build(lay, function (c) {
-      var lc = String(c.field.columnName).toLowerCase(), f = byCol[lc]; if (!f) return _inlineOpts.cellFor ? _inlineOpts.cellFor(c.field) : null;
+      var lc = String(c.field.columnName).toLowerCase(), f = byCol[lc]; if (!f) { var bt = _inlineOpts.cellFor ? _inlineOpts.cellFor(c.field) : null, a = c.field; if (bt) _inlineBtns.push({ el: bt, f: { col: lc, displaylogic: a.displayLogic, readonlylogic: a.readOnlyLogic, alwaysupdateable: a.isAlwaysUpdateable, readonly: !!a.isReadOnly || (verb === 'update' && a.isUpdateable === false) } }); return bt; }
       delete byCol[lc]; f.lines = c.field.numLines; return frag(rowHtml(f));
     }));
     var left = (e.fields || []).filter(function (f) { return byCol[String(f.col).toLowerCase()] === f; });
     left.forEach(function (f) { rest.appendChild(frag(rowHtml(f))); }); if (lay) rest.className = 'adf-rest', rest.style.display = 'none'; host.appendChild(rest);
     if (lay) console.log('§FORM-LAYOUT table=' + e.key + ' cols=' + lay.cols + ' rows=' + lay.rows.filter(function (r) { return r.cells; }).length + ' notDisplayed=[' + left.map(function (f) { return f.col; }).join(',') + ']');
+  }
+  var _inlineBtns = [];   // the Button cells of the open form with their logic: [{ el, f }]
+  function renderInline(verb, e, vals, orig, id, host, opts) {
+    fhost = host; _inlineHost = host; _inlineOpts = opts || {}; _inlinePendingNew = false;
+    host.innerHTML = _inlineVerbBar(verb, e); _drawRows(host, verb, e, vals);
     if (window.FieldHelp) window.FieldHelp.attachIn(host, _inlineOpts.fieldFor);   // §7 P1b: tooltip = the AD field's Description + the Tool Tip panel (W-FIELD-HELP F1/F3)
+    _formCtx = { verb: verb, e: e, id: id, baseline: orig || {}, inline: true };   // before the logic runs: it reads the record's own state from here (it read the PREVIOUS record's while stepping, §LF-FORMFIELDS)
     populateRefs(e, orig);                                      // §P3 — see renderForm
     applyAdLogic(e);
     // §CP — bind the GridTab (and on New run the dataNew callout fan) BEFORE the baseline: iDempiere's dataNew ends with
@@ -1661,7 +1778,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     wire('refresh', function () { if (_inlineOpts && typeof _inlineOpts.refresh === 'function') _inlineOpts.refresh(); });
     wire('new', function () { if (_inlineOpts && typeof _inlineOpts.onNew === 'function') _inlineOpts.onNew(); });
     wire('copy', function () { if (_inlineOpts && typeof _inlineOpts.onCopy === 'function') _inlineOpts.onCopy(); });
-    _formCtx = { verb: verb, e: e, id: id, baseline: orig || {}, inline: true };
     _cancelQuietBuffer();
     if (verb === 'update' && !_tryResume(e, id)) _offerDraftRestore(e, id);
     _refreshInlineDirty();
@@ -1817,11 +1933,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
           if (!sent) { console.log('§INPLACE-CELL table=' + key + ' col=' + f.col + ' no-op'); done = false; cancel(); return; }
           if (typeof opts.onCommit === 'function') opts.onCommit();   // overlay:committed already refolds the grid; this is a host hook
         };
-        input.addEventListener('keydown', function (ev) {
+        hostTd.firstElementChild.addEventListener('keydown', function (ev) {
           if (ev.key === 'Enter') { ev.preventDefault(); commit(false); }
           else if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
         });
-        input.addEventListener('blur', function () { setTimeout(function () { commit(true); }, 0); });   // focus-out = commit-or-revert (GridView leaves the editor)
+        hostTd.firstElementChild.addEventListener('focusout', function (ev) { if (ev.relatedTarget && (hostTd.contains(ev.relatedTarget) || ev.relatedTarget.closest('.cfcalc'))) return; setTimeout(function () { commit(true); }, 0); });   // focus-out = commit-or-revert (GridView leaves the editor)
         if (input.type === 'checkbox') input.addEventListener('change', function () { commit(false); });   // §P2: a Yes-No cell commits on the click itself
         console.log('§INPLACE-CELL-OPEN table=' + key + ' id=' + (id == null ? 'null' : id) + ' col=' + f.col + ' type=' + f.type + ' editor=inline');
       }, id == null ? null : id);
@@ -3064,15 +3180,19 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       '#crudForm .cfwarn{margin:0 0 7px}#crudForm .cfdim{color:#8a6f86;font-size:12px}' +
       // INLINE CRUD (P2) — the iDempiere form view editable in place. Rows reuse .cfrow; verb bar = .ic-bar.
       '.idmp-inline-crud .cfrow{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:10px;margin:0 0 8px}' +
-      '.idmp-inline-crud .cfl{font-size:12.5px;color:#5a6270}.idmp-inline-crud .cfl .req{color:#c0392b;font-style:normal}' +
+      '.idmp-inline-crud .cfl{font-size:12.5px;color:#333}.idmp-inline-crud .cfl .req{color:#333;font-style:normal}' +
       '.idmp-inline-crud .cfi{width:100%;background:#fff;border:1px solid #c8cdd6;border-radius:6px;padding:6px 8px;color:#1a1f28;font:13px system-ui}' +
-      '.idmp-inline-crud .cfi:disabled{background:#f1f2f5;color:#7a808c;cursor:not-allowed}.idmp-inline-crud .cfi:focus{border-color:#2f6fd6;outline:none}' +
+      '.idmp-inline-crud .cfdlg>.cfi,.idmp-inline-crud .cfi.cfro{background:#f0f0f0;color:#000}' +   /* a box only its dialog fills (WLocatorEditor, WLocationEditor, WPAttributeEditor): the text is read-only */
+      '.cfcalc{position:fixed;z-index:9999;background:#fff;border:1px solid #c8cdd6;border-radius:6px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}.cfcalc input{width:208px;padding:4px 6px;margin-bottom:4px;box-sizing:border-box}.cfcalc div{display:flex;gap:4px;margin-top:4px}.cfcalc button{width:38px;height:28px;border:1px solid #c8cdd6;border-radius:4px;background:#f5f6f8;cursor:pointer}' +
+      '.cfbox{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}.cfbox>.cfi{flex:1;min-width:0;width:auto}.cfsearch>select.cfi{appearance:none;-webkit-appearance:none}.cfbtn{flex:0 0 auto;padding:3px 7px;border:1px solid #c8cdd6;border-radius:6px;background:#f5f6f8;cursor:pointer;line-height:1}.cfbtn img,.cfurl-btn img{display:block;width:16px;height:16px}.cfbox>:disabled~.cfbtn{display:none}.cfimg{display:block;min-height:24px;min-width:24px;max-width:100%;border:1px solid #c5c5c5;border-radius:3px;justify-self:start}.cfimg img{max-width:100%;max-height:96px;display:block}' +
+      '.cfed{display:flex;align-items:center;gap:4px;position:relative;min-width:0}.cfed .cfi{flex:1;min-width:0}.cfed.cfnum .cfi{text-align:right}.cfed .cftm{flex:0 1 45%}.cfed .cfpick{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}.cfed .cfi:disabled~.cfbtn{display:none}' +
+      '.idmp-inline-crud .cfi:disabled{background:#f0f0f0;color:#000;opacity:1;cursor:not-allowed}.idmp-inline-crud .cfi:focus{border-color:#2f6fd6;outline:none}' +
       '.idmp-inline-crud .cfe{grid-column:2;font-size:11px;color:#c0392b;min-height:0}' +
       '.idmp-inline-crud .ic-bar{display:flex;align-items:center;gap:7px;margin:0 0 12px;padding:0 0 9px;border-bottom:1px solid #e2e5ea}' +
       '.idmp-inline-crud .ic-vb{background:#f5f6f8;color:#2a3140;border:1px solid #c8cdd6;border-radius:7px;padding:5px 13px;font:13px system-ui;cursor:pointer}' +
       '.idmp-inline-crud .ic-vb:hover:not(:disabled){border-color:#2f6fd6;color:#1f4fa6}.idmp-inline-crud .ic-vb:disabled{opacity:.45;cursor:default}' +
       '.idmp-inline-crud .ic-save:not(:disabled){background:#1f7a4d;border-color:#1f7a4d;color:#fff}.idmp-inline-crud .ic-grow{flex:1}' +
-      '.idmp-inline-crud .ic-dirty{font-size:12px;color:#c77d12;font-weight:600}.idmp-inline-crud .ic-ro{font-size:12px;color:#7a808c;font-style:italic;margin:0 0 10px}' +
+      '.idmp-inline-crud .ic-dirty{font-size:12px;color:#c77d12;font-weight:600}' +
       // P3 — Delete verb + inline delete-confirm strip.
       '.idmp-inline-crud .ic-del{color:#b3261e}.idmp-inline-crud .ic-del:hover:not(:disabled){border-color:#b3261e;color:#911c16}' +
       '.idmp-inline-crud .ic-confirm{font-size:12.5px;color:#b3261e;font-weight:600}.idmp-inline-crud .ic-confirm em{color:#7a808c;font-weight:400;font-style:normal}' +
@@ -3196,7 +3316,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     process: hostProcess,   // S1/J5: host-callable signed DocAction (iDempiere pill/bar/grid-batch → shared lane)
                     create: hostCreate,     // S2/J4: host-callable New — opens the create form directly (ring not fanned) → signed CRUD_CREATE
                     update: hostUpdate, remove: hostDelete, deleteNow: deleteNow,   // S2/J4 full-CRUD: host-callable Edit/Delete on a specific id (ring not fanned) → signed CRUD_UPDATE/DELETE
-                    editInline: editInline, createInline: createInline, copyInline: copyInline,   // P2/P3 (W-INPLACE-*): in-place editable form view (no modal, no ✎ Edit) — edit/new/copy
+                    editInline: editInline, createInline: createInline, copyInline: copyInline, viewForm: viewForm,   // P2/P3 (W-INPLACE-*): in-place editable form view (no modal, no ✎ Edit) — edit/new/copy
                     setField: setField,   // bim-compiler prompts/CLI_ERP_IVR.md §38b F3: a field edit with no editor on screen (Kanban card drop), cb(verdict) = editCell's write
                     editCell: editCell,   // P4 (W-INPLACE-GRID-LIVE): row-wise grid cell edit → ONE signed CRUD_UPDATE (GridView parity)
                     previewInline: previewInline,   // §SAVE-PREVIEW (ERP_FRIENDLY_OPS_LENS.md §16): the Save chain up to the commit, nothing committed

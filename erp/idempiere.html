@@ -624,8 +624,8 @@
 <script src="vfs_detect.js?v=41669193"></script>
 <script src="seed_key.js?v=cad9fe70"></script><!-- SEAM F10 — the ONE seed IDB key owner (window.ERP_SEED_KEY); before first idb use + system_monitor -->
 <script src="../common/i18n/lang_choice.js?v=593c6e40"></script><script src="menu_name.js?v=83332080"></script><script src="erp_i18n.js?v=719138f5"></script><!-- UI locales (bim-compiler prompts/ERP_UI_LOCALES.md) — W-ERP-I18N -->
-<script src="ad_parser.js?v=5ef13f08"></script>
-<script src="field_help.js?v=564f9442"></script>
+<script src="ad_parser.js?v=4161c191"></script>
+<script src="field_help.js?v=1ef052ea"></script>
 <script src="../common/talk/talk_core.js?v=8abce25e"></script><script src="howto_talk.js?v=16656521"></script>
 <!-- §G18 (4b) ERP Talk = the How To box (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md); voice code loads on the first tap --><script src="ctx_help.js?v=6f9936e0"></script><script src="../common/help/help_query.js?v=864b524f"></script><script src="../common/door/assist_core.js?v=c30385be"></script><script src="../common/help/help_dym.js?v=ca3018d5"></script><script src="help_records_core.js?v=54f6debb"></script><script src="help_search.js?v=30be1953"></script><script src="../common/help/help_grammar.js?v=1f6eeb69"></script><script src="help_actions.js?v=74b9ef43"></script><!-- VOCAB_MESSAGE_CATALOG §10 H2: the How To question box (deterministic, no AI inside) — W-HELP-SHOWCASE S3 --><!-- VOCAB_MESSAGE_CATALOG §7 P1b: ONE field tooltip setter + the Tool Tip panel (legacy WEditor / HelpController) — W-FIELD-HELP -->
 <!-- UI_UNPARK_RESUME.md — proven AD engines (source of truth: bim-compiler build/erp/): logic evaluator
@@ -653,8 +653,9 @@
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=2883cf46"></script>
 <script src="ad_toolbar.js?v=d05a638a"></script>
-<script src="ad_breadcrumb.js?v=c91dc428"></script>
-<script src="ad_data.js?v=3ad56184"></script>
+<script src="ad_display.js?v=fe825159"></script>
+<script src="ad_breadcrumb.js?v=dab68c66"></script>
+<script src="ad_data.js?v=35abf0ec"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
      decisions to window.AdAccess instead of computing them independently. -->
@@ -701,7 +702,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=da996344"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cde96d6b"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=9ec1b73a"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -930,9 +931,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=49288de8"></script>
+<script src="crud_core.js?v=9b2a92ef"></script>
 <script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=691ba460"></script>
+<script src="crud_overlay.js?v=88a2d7de"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -2396,7 +2397,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var v = value == null ? '' : String(value); if (e.type === 'date') v = v.slice(0, 10); else if (e.type === 'datetime-local') v = v.slice(0, 16).replace(' ', 'T');
         if (e.tagName === 'SELECT' && !Array.prototype.some.call(e.options, function (o) { return o.value === v; })) { console.log('§HELP_PEEK set col=' + c + ' value=' + v + ' NOT an option'); return false; }
         e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
-        var ok = e.value === v; console.log('§HELP_PEEK set col=' + c + ' value=' + v + ' ok=' + ok + ' dirty=' + _formNeedsSave()); return ok;
+        var ok = (e.getAttribute('data-ed') ? e.getAttribute('data-raw') : e.value) === v; console.log('§HELP_PEEK set col=' + c + ' value=' + v + ' ok=' + ok + ' dirty=' + _formNeedsSave()); return ok;
       },
       panelShow: function (html) { var h = $('idmp-howto-peek'); if (h) { h.innerHTML = html || ''; h.style.display = html ? '' : 'none'; } },
       zoomTable: function (table, id) {   // Show-it: the record's window by legacy's zoom rule (AD_Table.AD_Window_ID, PO_Window_ID on the buy side), role-gated by _zoom
@@ -3076,6 +3077,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     put('ad_org_id', (_session && _session.org) ? _session.org.id : null);
     put('ad_user_id', (_session && _session.user) ? _session.user.id : null);
     put('date', CrudCore.localDay(Date.now()));   // §LOCAL-TIME #Date = the local day
+    put('issotrx', _winIsSOTrx());   // AbstractADWindowContent: the window's own IsSOTrx
     return ctx;
   }
   // §GT — the tab model (one per AD_Tab, cached on the open window) + the window context Env.getContext reads:
@@ -3838,11 +3840,12 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (raw == null || raw === '') return '';
     var rt = f.referenceType;
     if (rt === 'yesno') return (raw === 'Y' || raw === true || raw === 1) ? '☑' : '☐';
+    var shown = AdDisplay.text(f.referenceId, raw); if (shown != null) return shown;   // §LF-FORMFIELDS: numbers, dates and times by display type (ad_display.js), as WEditor.getDisplayTextForGridView
     // REFRESOLVE_SPEC.md W-REFRESOLVE: attempt reference resolution for EVERY column. resolveFK reads AD
     // metadata itself (List / Table / Search / TableDir) and returns null when nothing resolves — so this is
     // robust to fields whose referenceType is mislabeled (e.g. SalesRep_ID arrives as 'string') and to List
     // refs (PaymentRule/DeliveryViaRule) the old tableDirect-only gate skipped entirely.
-    try { var n = ADD.resolveFK(db, f.columnName, raw, { refId: f.referenceId, valId: f.referenceValueId }); if (n) return n; } catch (e) {}   // the field's OWN reference (GridFieldVO), not the first column of that name (W-REFRESOLVE-OWN)
+    try { var n = ADD.resolveFK(db, f.columnName, raw, { refId: f.referenceId, valId: f.referenceValueId, tip: _tipDb }); if (n) return n; } catch (e) {}   // the field's OWN reference (GridFieldVO), not the first column of that name (W-REFRESOLVE-OWN)
     return String(raw);
   }
   function renderBody() {
@@ -5422,21 +5425,21 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _procTableDirSelect(pp, dflt, orderBy, ruleCode, getVals) {
     var tbl = String(pp.columnName).replace(/_ID$/i, ''), key = pp.columnName, sel = document.createElement('select');
     var blank = el('option', null, ''); blank.value = ''; sel.appendChild(blank);
-    var ids = _sqlRows("SELECT c.ColumnName AS cn FROM AD_Column c JOIN AD_Table t ON t.AD_Table_ID=c.AD_Table_ID WHERE lower(t.TableName)=lower('" +
-      tbl.replace(/'/g, '') + "') AND c.IsIdentifier='Y' ORDER BY c.SeqNo").map(function (r) { return r.cn; }).filter(function (c) { return _colExists(tbl, c); });
-    if (!ids.length || !_tableExists(tbl)) { console.log('§PROC-PARAM-PICKER col=' + key + ' table=' + tbl + ' skipped=no-table-or-identifier → text box kept'); return null; }
-    var disp = ids.map(function (c) { return "COALESCE(CAST(" + c + " AS TEXT),'')"; }).join(" || '_' || ");
+    var info = window.ADData.lookupInfo(db, key, 19, null);   // the ONE text of a lookup (MLookupFactory, ad_data.js)
+    if (info) { tbl = info.table; }
+    if (!info) { console.log('§PROC-PARAM-PICKER col=' + key + ' table=' + tbl + ' skipped=no-table-or-identifier → text box kept'); return null; }
+    var disp = info.expr.replace(/\bL0\./g, tbl + '.');
     var cli = (_session && _session.client) ? Number(_session.client.id) : null, acc = '';
     if (cli != null && _colExists(tbl, 'AD_Client_ID')) acc = ' AND ' + (cli === 0 ? 'AD_Client_ID=0' : 'AD_Client_ID IN (0,' + cli + ')');
     var fill = function () {
       var rw = ruleCode ? _procRuleWhere(ruleCode, getVals ? getVals() : {}) : '';
       var keep = sel.value; while (sel.options.length > 1) sel.remove(1);
-      var rows = _sqlRows('SELECT ' + key + ' AS k, ' + disp + ' AS d FROM ' + tbl + " WHERE IsActive='Y'" + acc + (rw ? ' AND (' + rw + ')' : '') + ' ORDER BY ' + (orderBy || '2'));   // a rule that reads a context variable we cannot resolve here (rw === null) filters nothing and says so in the log line
+      var rows = _sqlRows('SELECT ' + tbl + '.' + info.key + ' AS k, ' + disp + ' AS d FROM ' + tbl + " WHERE IsActive='Y'" + acc + (rw ? ' AND (' + rw + ')' : '') + ' ORDER BY ' + (orderBy || '2'));   // a rule that reads a context variable we cannot resolve here (rw === null) filters nothing and says so in the log line
       var want = keep || (dflt != null ? String(dflt) : ''), seen = false;
       rows.forEach(function (r) { var o = el('option', null, r.d); o.value = String(r.k); if (want === String(r.k)) { o.selected = true; seen = true; } sel.appendChild(o); });
       // a default the window context hands us that names no record in the list (the tip: bundle + this session's writes) stays dropped - a blank filter is not a silent filter on a stranger
       if (want !== '' && !seen) console.log('§PROC-PARAM-PICKER col=' + key + ' default ' + want + ' names no record in the list - not selected');
-      console.log('§PROC-PARAM-PICKER col=' + key + ' table=' + tbl + ' rows=' + rows.length + ' display=[' + ids.join(',') + '] clause="' + acc.replace(/^ AND /, '') + '"' + (ruleCode ? ' valrule=' + (rw === null ? 'UNRESOLVED' : rw) : ''));
+      console.log('§PROC-PARAM-PICKER col=' + key + ' table=' + tbl + ' rows=' + rows.length + ' display=[' + info.expr.replace(/^CASE.*ELSE /, '') + '] clause="' + acc.replace(/^ AND /, '') + '"' + (ruleCode ? ' valrule=' + (rw === null ? 'UNRESOLVED' : rw) : ''));
     };
     fill(); if (ruleCode) sel._refilter = fill;
     return sel;
@@ -5972,16 +5975,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         return { AD_Tab_ID: t.id, tabNo: ti, isSOTrx: _winIsSOTrx(), parents: parents, current: cur };
       },
       onUnsupported: function () { formEl.className = 'idmp-form'; var m = formEl.querySelector('#idmp-inline-mount'); if (m) m.remove(); _appendReadonlyFields(formEl, _curTab(), _records[_recIdx]); },
-      // UI locale (ERP_UI_LOCALES.md §L1): a curated crud spec carries its own ENGLISH labels ("Price List (ID)"); in
-      //   another locale the field label is the AD field's translated name (same column, same tab). English: null →
-      //   the curated label stays byte-identical.
+      linkColumn: function () { return _curQ && _curQ.tm && _curQ.tabIdx === _activeTabIdx && _curQ.tm.tabLevel > 0 ? _curQ.tm.linkColumn : null; },
       fieldFor: function (col) { return _adFieldOf(_curTab(), col); },   // §7 P1b: the AD field behind an inline editor row (tooltip + Tool Tip panel)
-      labelFor: function (col) {
-        if (!window.ErpI18n || ErpI18n.lang === ErpI18n.BASE) return null;
-        var t = _curTab(); if (!t || !t.fields) return null; col = String(col).toLowerCase();
-        for (var i = 0; i < t.fields.length; i++) if (String(t.fields[i].columnName).toLowerCase() === col) return t.fields[i].name !== t.fields[i]._en ? t.fields[i].name : null;
-        return null;
-      }
+      labelFor: function (col) { var f = _adFieldOf(_curTab(), col); return f ? f.name : null; }   // the AD field's own name, in the UI locale (GridField.getHeader)
     };
   }
   // _startInlineNew — enter new-record mode (blank or cloned-from copyFromId) and render the inline create form.
@@ -6038,7 +6034,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col);
     if (/^docaction$/i.test(col)) return buildDocActionBar(tab, rec);
     if (/^posted$/i.test(col)) { if (!_showPostedAffordance()) return null; fld.classList.add('idmp-posted-fld'); wrap.appendChild(_postedButton(rec, _recIdx)); fld.appendChild(wrap); return fld; }
-    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, nm = String(f.name).trim(); if (!(Number(bt.pid) > 0 || Number(bt.iw) > 0)) return null;
+    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, nm = String(f.name).trim(), bv = recVal(rec, col); if (!(Number(bt.pid) > 0 || Number(bt.iw) > 0)) return null;
+    if (bv != null && bv !== '' && !/^record_id$/i.test(col)) try { nm = ADD.resolveFK(db, col, bv, { refId: /_id$/i.test(col) ? 30 : 17, valId: f.referenceValueId, tip: _tipDb }) || nm; } catch (e) {}   // WButtonEditor.setValue :268-300: a button over a lookup or a list shows the value's name
     var b = el('button', 'idmp-procbtn', nm); b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = Number(bt.iw) > 0 ? 'AD_InfoWindow ' + bt.iw : 'AD_Process ' + bt.pid;
     b.addEventListener('click', function () {
       console.log('§AD-BUTTON click col=' + col + ' proc=' + bt.pid + ' infowindow=' + (bt.iw || '') + ' table=' + tab.tableName + ' record=' + pk);
@@ -6112,33 +6109,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _appendReadonlyFields(form, tab, rec);
     return form;
   }
-  // _appendReadonlyFields — the classic read-only field render (the fallback when a table has no crud spec).
-  // §AD-DISPLAYLOGIC-LIVE — hide fields whose AD DisplayLogic is FALSE for THIS record (ad_evaluator.js, W-LOGIC-EVAL;
-  //   uncertain/parse-error → SHOW, GridField parity). The inline editor applies its own AD logic via applyAdLogic.
+  // _appendReadonlyFields — a tab nobody may edit here (AD_Tab.IsReadOnly, a view) or a tab with no record: the SAME form, every editor read-only (crud_overlay.viewForm; ADTabpanel.dynamicDisplay :1119-1131).
   function _appendReadonlyFields(form, tab, rec) {
-    var flds = _displayFields(tab);
-    if (window.AdEvaluator && rec) {
-      var _hidden = [];
-      flds = flds.filter(function (f) {
-        if (!f.displayLogic || String(f.displayLogic).trim() === '') return true;
-        var show; try { show = window.AdEvaluator.evaluate(f.displayLogic, rec, rec) !== false; } catch (e) { show = true; }
-        if (!show) _hidden.push(f.columnName + '[' + f.displayLogic + ']');
-        return show;
-      });
-      if (_hidden.length)
-        console.log('§AD-DISPLAYLOGIC-LIVE table=' + tab.tableName + ' shown=' + flds.length + ' hidden=' + _hidden.length + ' cols=' + _hidden.join(','));
-    }
-    var shown = {}, pk = rec ? recVal(rec, _keyCol(tab)) : null, lay = _formLayout(tab); flds.forEach(function (f) { shown[f.columnName] = 1; });
-    var draw = function (f) {
-      var btn = _buttonCell(tab, rec, pk, f); if (btn) return btn; if (!shown[f.columnName] || Number(f.referenceId) === 28) return null;
-      var fld = el('div', 'idmp-fld' + (f.isMandatory ? ' mand' : ''));
-      fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', f.columnName);
-      var lb = el('label', null, String(f.name).replace(/&/g, '')); fld.appendChild(lb);
-      var v = el('div', 'val' + (f.referenceType === 'yesno' ? ' bool' : ''), fmt(f, recVal(rec, f.columnName)));
-      if (window.FieldHelp) { FieldHelp.attach(lb, f); FieldHelp.attach(v, f, true); }   // §7 P1b: tooltip = AD_Field.Description on label + editor (WEditor.java:333/339-340), focus -> Tool Tip panel
-      fld.appendChild(v); return fld;
-    };
-    form.classList.add('idmp-form-inline'); form.appendChild(AdFormLayout.build(lay, function (c) { return draw(c.field); }));
+    var spec = _foldCrudSpecForTab(tab, 'update', true), tn = String(tab.tableName || '').toLowerCase(), pk = rec ? recVal(rec, _keyCol(tab)) : null; if (!spec || !window.__crud.viewForm) return;
+    var o = _inlineOptsFor(tn, form); o.layout = function () { return _formLayout(tab); }; o.linkColumn = null; o.fieldFor = function (c) { return _adFieldOf(tab, c); }; o.labelFor = function (c) { return (_adFieldOf(tab, c) || {}).name; }; o.cellFor = function (f) { return _buttonCell(tab, rec, pk, f); };
+    form.classList.add('idmp-form-inline'); window.__crud.viewForm(spec, rec, form, o);
   }
   function refreshNavOnly() { renderBreadcrumb(); }
   function refreshForm() {
@@ -6331,7 +6306,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       ' c_doctypetarget_id=' + out.c_doctypetarget_id + ' (Login.loadDefault :701-734)');
     return out;
   }
-  function _foldCrudSpecForTab(tab, forVerb) {
+  function _foldCrudSpecForTab(tab, forVerb, viewOnly) {   // viewOnly: the spec for a read-only drawing, not registered for editing
     if (!tab || !tab.tableName || !window.__crud || !window.__crud.core ||
         typeof window.__crud.core.foldCrudSpec !== 'function' || typeof window.__crud.registerFolded !== 'function') return null;
     var tn = String(tab.tableName).toLowerCase();
@@ -6362,6 +6337,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var spec = window.__crud.core.foldCrudSpec(tab.fields, {
       key: tn, title: tab.name || tn, isView: _tableIsView(tn), isReadOnly: !!tab.isReadOnly, forVerb: forVerb || 'update', ctx: ctx, refList: refList, refTable: refTable,
       isInsertRecord: _gtFor(tab) ? _gtFor(tab).isInsertRecord : true, isDeleteable: _gtFor(tab) ? _gtFor(tab).isDeleteable : true, hasDocAction: _colExists(tab.tableName, 'DocAction') });
+    if (viewOnly) return spec;
     window.__crud.registerFolded(tn, spec);
     console.log('§S2B-FOLD table=' + tn + ' verb=' + (forVerb || 'update') + ' verbs=[' + (spec.verbs || []).join(',') + '] fields=' + (spec.fields || []).length + ' isView=' + spec.isView + ' tabRO=' + !!tab.isReadOnly);
     return spec;
@@ -7563,7 +7539,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // window-level export — all open records as CSV (the iDempiere grid, distilled). Pure extract of _records.
   function _exportRecordsCsv(tab) {
     var flds = (_displayFields(tab) || []);
-    var rows = _records.map(function (r) { return flds.map(function (f) { var v = fmt(f, recVal(r, f.columnName)); return v == null ? '' : String(v); }); });
+    var rows = _records.map(function (r) { return flds.map(function (f) { var x = recVal(r, f.columnName), v = AdDisplay.text(f.referenceId, x) != null ? x : fmt(f, x); return v == null ? '' : String(v); }); });   // a file carries the plain number and date, a lookup its text
     _exportCsv(_exportName((tab ? tab.name : 'records') + '-data'), flds.map(function (f) { return f.name; }), rows, _records.length);
   }
   // DONUT (Odoo pie) — share-of-total, SELF-CONTAINED so it snuggles in a tight grid (no side legend):

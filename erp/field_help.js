@@ -57,7 +57,7 @@
     for (var r = 0; r < rows.length; r++) {
       var col = rows[r].getAttribute('data-row'), f = fieldFor(col); if (!f) continue;
       var lbl = rows[r].querySelector('.cfl'); if (lbl) attach(lbl, f);
-      var ed = rows[r].querySelector('input[data-col],select[data-col],textarea[data-col]'); if (ed) attach(ed, f);
+      var ed = rows[r].querySelector('[data-box-txt],.cfimg') || rows[r].querySelector('input[data-col],select[data-col],textarea[data-col]'); if (ed) attach(ed, f, ed.classList.contains('cfimg'));
       n++;
     }
     // a lone grid-cell editor (crud_overlay.editCell) has no [data-row]: its editor carries data-col

@@ -109,8 +109,9 @@
     if (E) {
       try {
         if (dl != null && String(dl).trim() !== '') { visible  = E.evaluate(dl, record || {}, context || {}); logicHit.push('display'); }
-        if (rl != null && String(rl).trim() !== '') { readonly = E.evaluate(rl, record || {}, context || {}); logicHit.push('readonly'); }
-        if (ml != null && String(ml).trim() !== '') { required = E.evaluate(ml, record || {}, context || {}); logicHit.push('mandatory'); }
+        if (rl != null && String(rl).trim() !== '') { readonly = readonly || E.evaluate(rl, record || {}, context || {}); logicHit.push('readonly'); }
+        if (ml != null && String(ml).trim() !== '') { required = required || E.evaluate(ml, record || {}, context || {}); logicHit.push('mandatory'); }
+        // the logic ADDS to the flag, it does not replace it (GridField.isEditable: IsReadOnly / IsUpdateable return before the rule; isMandatory :352-389: the rule, else IsMandatory)
       } catch (e) { /* parse error → keep flat fallback for that attr (non-invent: never guess a verdict) */ }
     }
     if (logicHit.length && typeof console !== 'undefined') {
@@ -173,7 +174,7 @@
         if (String(val) !== 'Y' && String(val) !== 'N') return 'yesno:not-Y/N';
         break;
       case 'fk':
-        if (!isFinite(Number(val))) return 'type:fk';
+        if (!isFinite(Number(val)) && !(f.refkey && !/_id$/i.test(f.refkey))) return 'type:fk';
         // §P3 (ERP_IDEMPIERE_UX_PARITY.md §P3-SPEC P3.6 — W-PARITY-VALRULE): the save-side half of the
         // AD_Val_Rule. f.admitted is the id-set the interpreter's own where-clause returned when the picker
         // was built (crud_overlay.populateRefs), so the OFFERED set and the ACCEPTED set are the same set by
@@ -207,6 +208,7 @@
   // coerce a raw form value to its stored shape (number -> Number) for the op payload.
   function coerce(type, val) {
     if (val == null || val === '') return null;
+    if (type === 'fk' && !isFinite(Number(val))) return String(val);   // a lookup whose key is a text (AD_Language)
     if (type === 'number' || type === 'fk' || type === 'location' || type === 'pattribute') return Number(val);   // FS-13: a C_Location_ID; AS-1: an M_AttributeSetInstance_ID
     return String(val);
   }
@@ -694,7 +696,7 @@
     if (c !== '' && keys.indexOf(c) < 0) keys.unshift(c);
     return keys.map(function (k) {
       var n = labelOf(k);
-      return { value: k, label: k + (n ? ' · ' + n : ''), selected: c !== '' && k === c };
+      return { value: k, label: n || '', selected: c !== '' && k === c };   // the name alone (MLookupFactory.getLookup_List); a code the list does not hold shows nothing, its value is kept
     });
   }
 
@@ -760,13 +762,14 @@
       // `string` here, which is why C_OrderLine's mandatory PriceEntered/PriceActual/PriceList rendered as
       // un-defaulted text boxes instead of the `0` GridField.defaultFromDatatype:1044-1047 gives them.
       case 11: case 12: case 22: case 29: case 37: return 'number';
-      case 15: case 16: case 24: return 'date';
+      case 15: case 16: case 24: case 200133: return 'date';
       case 18: case 19: case 30: return 'fk';
+      case 25: return 'fk';   // Account = WAccountEditor over MAccountLookup (C_ValidCombination.Combination), not the raw id
       case 31: return 'fk';   // Locator = WLocatorEditor over MLocatorLookup (M_Locator): a lookup, not free text - ref/refkey fixed in the fold below. 47 dictionary columns carry it (ERP_FRIENDLY_OPS_LENS.md §71)
       case 13: return 'id'; case 28: return 'button';
-      case 17: return 'list'; case 20: return 'yesno';
+      case 17: case 200012: return 'list'; case 20: return 'yesno';   // 200012 Payment = WPaymentEditor: the list with a button
       // string-rendered ids — MUST be enumerated so a known id never falls through to the coarse referenceType
-      // fallback: 10 String · 14 Text · 23 Binary · 25 Account · 32 Image · 33 Assignment
+      // fallback: 10 String · 14 Text · 23 Binary · 32 Image · 33 Assignment
       // · 34 Memo · 38 PrinterName.   (35 PAttribute has its own editor, below)
       // FS-13 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2k — Witness: W-ERP-FIRST-SETUP S10b): 21 Location is its own
       // editor (WLocationEditor) — an address dialog that saves an MLocation and sets the id — not free text.
@@ -776,7 +779,7 @@
       // §8.10 (bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md — Witness: W-BIM-LINK-KERNEL): 40 URL is its own editor (WUrlEditor -> Urlbox.java:67-68): a text box + an
       //   <a target="_blank"> button whose href is the value (Urlbox.setText :98-111). By display type, for every URL field. ERP_BREAK=nourl (witness falsifier) leaves it a plain string.
       case 40: return (typeof globalThis !== 'undefined' && globalThis.ERP_BREAK === 'nourl') ? 'string' : 'url';
-      case 10: case 14: case 23: case 25: case 32: case 33: case 34: case 38: return 'string';
+      case 10: case 14: case 23: case 32: case 33: case 34: case 38: return 'string';
       default: return null;   // truly unknown id → caller falls back to the referenceType string
     }
   }
@@ -847,6 +850,8 @@
       if (exempt) exemptLog.push(String(f.columnName) + ':' + exempt);
       var spec = { col: String(f.columnName).toLowerCase(), label: f.name || f.columnName, type: type,
                    required: !!f.isMandatory && !exempt, readonly: readonly };
+      if (f.referenceId != null) spec.displaytype = Number(f.referenceId);   // §LF-FORMFIELDS: how the value is shown (ad_display.js, ADData.lookupInfo)
+      if (f.referenceValueId != null) spec.refvalueid = f.referenceValueId;
       if (exempt) spec.mandatoryexempt = exempt;
       if (f.isAlwaysUpdateable) spec.alwaysupdateable = true;
       // DEFAULTS: resolve the well-known AD context variables iDempiere's Env fills on New (@#AD_Client_ID@,
@@ -860,7 +865,7 @@
         if (ds === '@#AD_Client_ID@' && ctx.clientId != null) spec.default = ctx.clientId;
         else if (ds === '@#AD_Org_ID@' && ctx.orgId != null) spec.default = ctx.orgId;
         else if (ds === '@#Date@' && ctx.today) spec.default = ctx.today;
-        else if (!/[@()]/.test(ds)) spec.default = d;
+        else if (!/[@()]/.test(ds)) spec.default = ds.indexOf("'") >= 0 ? ds.replace(/'/g, ' ').trim() : d;   // 'DR' -> DR (GridField.defaultFromExpression :892-893)
         else {
           // §P7 P7.7 — GridField.defaultFromExpression():875-913, the DefaultValue-expression stage (3) of
           // getDefault()'s "123457" chain, now resolved against the WINDOW context instead of dropped.
@@ -922,6 +927,7 @@
         // PURE — the host injects opts.refTable(refValueId), exactly as §P2.7 injects opts.refList.
         // No AD_Ref_Table row (or no resolver) → keep the convention verbatim, unchanged behaviour.
         spec.ref = String(f.columnName).toLowerCase().replace(/_id$/, '');
+        if (Number(f.referenceId) === 25) { spec.ref = 'c_validcombination'; spec.refkey = 'c_validcombination_id'; spec.refsource = 'DisplayType:25 Account'; }
         if (Number(f.referenceId) === 31) { spec.ref = 'm_locator'; spec.refkey = 'm_locator_id'; spec.refsource = 'DisplayType:31 Locator (MLocatorLookup -> M_Locator)'; refTblLog.push(spec.col + '→m_locator(Locator)'); }   // M_LocatorTo_ID, PP's, A_Asset's ...: the TARGET is M_Locator whatever the column is called
         var rt = (typeof opts.refTable === 'function' && f.referenceValueId != null) ? opts.refTable(f.referenceValueId) : null;
         if (rt && rt.tableName) {
@@ -1042,10 +1048,12 @@
         // one of the 18, so without this the fix would miss the very column §MEASURED lists. This is the
         // §P3-RESULT-DEFECT-2 lesson (a curated pin swallowed the rule) applied in advance rather than after.
         ['displaylogic', 'readonlylogic', 'mandatorylogic', 'valruleid',
-         'refkey', 'refwhere', 'reforder', 'refsource'].forEach(function (lk) {
+         'refkey', 'refwhere', 'reforder', 'refsource', 'displaytype', 'refvalueid', 'alwaysupdateable', 'mandatoryexempt'].forEach(function (lk) {
           if ((o[lk] == null || String(o[lk]).trim() === '') && ad[lk] != null && String(ad[lk]).trim() !== '') o[lk] = ad[lk];
         });
         if (ad.refsource && ad.ref && o.type === 'fk' && String(o.ref || '') !== String(ad.ref)) o.ref = ad.ref;
+        // §LF-FORMFIELDS: the window shows the DICTIONARY's label, star and read-only state (GridField.getHeader / isMandatory / isEditable), never the hand list's
+        o.label = ad.label; o.required = ad.required; o.readonly = ad.readonly;
         if (o.seq == null && ad.seq != null) o.seq = ad.seq;
         // FS-12 (§FS2j): a curated pin with NO default of its own takes the fold's GridField stage-5 (#ColumnName)
         // default — additive (no curated pin with a default changes); c_order.M_PriceList_ID is such a pin.

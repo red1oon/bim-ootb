@@ -56,9 +56,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     _probe[key] = ok; return ok;
   }
 
-  function fmtQty(v) { if (v == null || v === '') return ''; var n = Number(v); return isNaN(n) ? String(v) : (Math.round(n * 1e6) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 }); }
-  function fmtAmt(v) { if (v == null || v === '') return ''; var n = Number(v); return isNaN(n) ? String(v) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function fmtCell(v, ref) { if (ref === 20 || ref === 17) return v === 'Y' ? '☑' : (v === 'N' ? '☐' : ''); if (ref === 29) return fmtQty(v); if (ref === 37 || ref === 12) return fmtAmt(v); return v == null ? '' : String(v); }
+  function _AD() { return g.AdDisplay || require('./ad_display.js'); }
+  function fmtQty(v) { return _AD().number(29, v); }   // WListItemRenderer :321: the ONE number format by display type (ad_display.js)
+  function fmtAmt(v) { return _AD().number(12, v); }
+  function fmtCell(v, ref) { if (ref === 20 || ref === 17) return v === 'Y' ? '☑' : (v === 'N' ? '☐' : ''); var t = _AD().text(ref, v); return t != null ? t : v == null ? '' : String(v); }
 
   // ── dictionary → definition (InfoWindow constructor / loadInfoWindowData)
   function definition(tableName, clientId, infoWindowId) {
@@ -141,9 +142,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var lab = doc.createElement('label'); lab.style.cssText = 'display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--idmp-muted,#555)'; lab.appendChild(doc.createTextNode(c.name));
       var ed;
       if (c.ad_reference_id === 19 || c.ad_reference_id === 30 || c.ad_reference_id === 31) {   // TableDir / Search / Locator → a picker over the referenced table (name column)
-        ed = doc.createElement('select'); var tn = c.columnname.replace(/_ID$/i, '');
+        ed = doc.createElement('select');
         var opt = doc.createElement('option'); opt.value = ''; opt.textContent = ''; ed.appendChild(opt);
-        try { var idc = (adQ("SELECT c.columnname AS c FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=lower(?) AND c.isidentifier='Y' ORDER BY c.seqno LIMIT 1", [tn])[0] || {}).c || 'name'; (selMode ? tipQ : adQ)('SELECT ' + c.columnname + ' AS k, ' + idc + ' AS n FROM ' + tn + " WHERE isactive='Y' AND ad_client_id IN (0," + (Number(client) || 0) + ') ORDER BY ' + idc + ' LIMIT 500').forEach(function (r) { var o = doc.createElement('option'); o.value = r.k; var il = g.ADData && g.ADData.identifier(function (sq, pp) { return (selMode ? tipQ : adQ)(sq, pp); }, tn, r.k); o.textContent = il != null ? il : r.n; ed.appendChild(o); }); } catch (e) { log('§INFOWIN-COL-SKIP picker ' + c.columnname); }
+        var li = g.ADData && g.ADData.lookupInfo(g.__idmpDb, c.columnname, c.ad_reference_id === 31 ? 31 : 19, null);   // the ONE text of a lookup (ad_data.js, MLookupFactory)
+        if (li) try { (selMode ? tipQ : adQ)('SELECT L0.' + li.key + ' AS k, ' + li.expr + ' AS n FROM ' + li.table + " L0 WHERE L0.isactive='Y' AND L0.ad_client_id IN (0," + (Number(client) || 0) + ') ORDER BY 2 LIMIT 500').forEach(function (r) { var o = doc.createElement('option'); o.value = r.k; o.textContent = r.n; ed.appendChild(o); }); } catch (e) { log('§INFOWIN-COL-SKIP picker ' + c.columnname); }
       } else if (c.ad_reference_id === 17 || c.ad_reference_id === 20) {
         ed = doc.createElement('select'); [['', ''], ['Y', 'Yes'], ['N', 'No']].forEach(function (p) { var o = doc.createElement('option'); o.value = p[0]; o.textContent = p[1]; ed.appendChild(o); });
       } else { ed = doc.createElement('input'); ed.type = 'text'; ed.addEventListener('keydown', function (e) { if (e.key === 'Enter') refresh(); }); }

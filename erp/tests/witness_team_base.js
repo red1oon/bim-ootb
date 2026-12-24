@@ -112,7 +112,7 @@ var ALT_SHA = baseOracle(ALT).sha;
     await sleep(1500);
   }
   var sel = function (c) { return '#idmp-inline-mount select[data-col="' + c + '"]'; };
-  var inp = function (c) { return '#idmp-inline-mount input[data-col="' + c + '"]'; };
+  var inp = function (c) { return '#idmp-inline-mount :is(input,textarea)[data-col="' + c + '"]'; };
   async function toHeaderGrid(w) { var p = pg[w]; if (await p.locator('#idmp-find-ov').count()) { await p.click('#idmp-find-ov [data-find-ok]').catch(function () {}); await sleep(900); }   // Find dialog first, as in legacy
     await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900); await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500); }
   async function gridPks(w) { return pg[w].evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (tr) { return Number(tr.getAttribute('data-ad-record')); }); }); }
@@ -150,7 +150,7 @@ var ALT_SHA = baseOracle(ALT).sha;
     await p.selectOption(sel('m_product_id'), '123'); await sleep(300);
     var qi = p.locator(inp('qtyentered')).first(); await qi.fill('2'); await qi.blur(); await sleep(300);
     var uom = (await p.$$eval(sel('c_uom_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return /^Each/.test(o.t); });
-    var tax = (await p.$$eval(sel('c_tax_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return /^Standard \(104\)/.test(o.t); });
+    var tax = (await p.$$eval(sel('c_tax_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return o.t === "Standard"; });
     if (uom) await p.selectOption(sel('c_uom_id'), uom.v); if (tax) await p.selectOption(sel('c_tax_id'), tax.v);
     var pe = p.locator(inp('priceentered')).first(); await pe.fill('61.75'); await pe.blur();
     await p.locator(inp('priceactual')).first().fill('61.75').catch(function () {});

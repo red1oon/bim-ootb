@@ -63,7 +63,7 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
       return c ? { text: c.textContent.replace(/\s+/g, ' ').trim(), data: c.getAttribute('data-team'), cursor: b ? getComputedStyle(b).cursor : null } : null; }); }
     // ── real-click helpers on window 143 ──
     var sel = function (c) { return '#idmp-inline-mount select[data-col="' + c + '"]'; };
-    var inp = function (c) { return '#idmp-inline-mount input[data-col="' + c + '"]'; };
+    var inp = function (c) { return '#idmp-inline-mount :is(input,textarea)[data-col="' + c + '"]'; };
     async function toHeaderGrid(w) {   // Grid view of the header tab, ALL rows (the legacy user's path)
       var p = pg[w]; await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900);
       await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500);
@@ -92,7 +92,7 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
       await p.selectOption(sel('m_product_id'), '123'); await sleep(300);
       var qi = p.locator(inp('qtyentered')).first(); await qi.fill('2'); await qi.blur(); await sleep(300);
       var uom = (await p.$$eval(sel('c_uom_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return /^Each/.test(o.t); });
-      var tax = (await p.$$eval(sel('c_tax_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return /^Standard \(104\)/.test(o.t); });
+      var tax = (await p.$$eval(sel('c_tax_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return o.t === "Standard"; });
       if (uom) await p.selectOption(sel('c_uom_id'), uom.v); if (tax) await p.selectOption(sel('c_tax_id'), tax.v);
       var pe = p.locator(inp('priceentered')).first(); await pe.fill('61.75'); await pe.blur();
       await p.locator(inp('priceactual')).first().fill('61.75').catch(function () {});
