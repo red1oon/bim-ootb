@@ -240,7 +240,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     function onChange(e) { eds.forEach(function (o) { if (o !== e && o.reload && o.def.ad_val_rule_id) o.reload(); }); display(); valid(); if (e && e.def.isqueryafterchange === 'Y') auto(); }
     function auto() { if (eds.every(function (o) { return o.hidden || o.def.isqueryafterchange !== 'Y' || o.get() !== ''; })) refresh(); else none(); }   // postQueryAfterChangeEvent :2598-2615: every such criterion on screen has a value -> the query, else an empty list
     // a mandatory criterion without a value marks its box and nothing is asked (onUserQuery -> validateParameters; setMandatoryFieldsConstraint :3772-3785)
-    function valid(mark) { var ok = true; eds.forEach(function (e) { var bad = e.must && !e.hidden && e.get() === ''; if (bad) ok = false; (e.control.type === 'hidden' ? e.input : e.control).classList.toggle('iwbad', !!(bad && mark)); }); return ok; }
+    function valid(mark) { var ok = true; eds.forEach(function (e) { var bad = e.must && !e.hidden && e.get() === ''; (e.control.type === 'hidden' ? e.input : e.control).classList.toggle('iwbad', !!(bad && mark && ok)); if (bad) ok = false; }); return ok; }   // the first one alone is marked (the exception stops the walk)
     dlg.body.appendChild(cp);
     var resWrap = doc.createElement('div'); resWrap.className = 'iwgrid'; dlg.body.appendChild(resWrap);
     var south = null, tabsBar = null, tabBody = null;
