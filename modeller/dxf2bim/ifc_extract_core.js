@@ -32,7 +32,8 @@ const DISC_MAP = {
   IfcFlowController:'MEP', IfcFlowMovingDevice:'MEP', IfcFlowStorageDevice:'MEP',
   IfcFlowTreatmentDevice:'MEP', IfcEnergyConversionDevice:'MEP',
   IfcDistributionElement:'MEP', IfcDistributionFlowElement:'MEP',
-  IfcDistributionControlElement:'MEP',
+  IfcDistributionControlElement:'MEP', IfcController:'MEP', IfcSensor:'MEP', IfcActuator:'MEP', IfcFlowInstrument:'MEP',
+  IfcProtectiveDeviceTrippingUnit:'ELEC',
 };
 
 const CLASS_NAME_MAP = {};
@@ -401,6 +402,7 @@ async function extractToDb(ctx) {
     WebIFC.IFCAIRTERMINAL, WebIFC.IFCAIRTERMINALBOX,
     WebIFC.IFCCOIL, WebIFC.IFCFAN, WebIFC.IFCCOMPRESSOR, WebIFC.IFCCHILLER,
     WebIFC.IFCFIRESUPPRESSIONTERMINAL, WebIFC.IFCALARM,
+    WebIFC.IFCSENSOR, WebIFC.IFCACTUATOR, WebIFC.IFCFLOWINSTRUMENT, WebIFC.IFCPROTECTIVEDEVICETRIPPINGUNIT,
     WebIFC.IFCDISTRIBUTIONFLOWELEMENT, WebIFC.IFCDISTRIBUTIONCONTROLELEMENT,
     WebIFC.IFCDISTRIBUTIONELEMENT,
     WebIFC.IFCGEOGRAPHICELEMENT,
@@ -520,12 +522,13 @@ async function extractToDb(ctx) {
   const transforms = []; // { guid, cx, cy, cz, rx, ry, rz, bx, by, bz }
   const worldBbox = [];
   const geomEmpty = {};  // §L1.6: ifcClass -> elements web-ifc tessellated to no triangles (no transform/bbox/mesh row)  // §L1.6 P0: { guid, b: [minX,maxX,minY,maxY,minZ,maxZ] } (world, metres after autoScale)
-  let matCount = 0;
+  let matCount = 0, geomFailed = 0;
 
   for (let ei = 0; ei < elements.length; ei++) {
     const el = elements[ei];
+    let flatMesh = null;
     try {
-      const flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID);
+      flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID);
       const allVerts = [], allIdx = [];
       let vertOffset = 0, bestColor = null;
       const geoCount = flatMesh.geometries.size();
@@ -535,9 +538,10 @@ async function extractToDb(ctx) {
         const meshData = ifcApi.GetGeometry(modelID, geo.geometryExpressID);
         const vSize = meshData.GetVertexDataSize();
         const iSize = meshData.GetIndexDataSize();
-        if (vSize === 0 || iSize === 0) continue;
+        if (vSize === 0 || iSize === 0) { meshData.delete(); continue; }
         const verts = ifcApi.GetVertexArray(meshData.GetVertexData(), vSize);
         const idx = ifcApi.GetIndexArray(meshData.GetIndexData(), iSize);
+        meshData.delete();   // verts and idx are copies; kept, web-ifc's own fill the WASM heap on a large file (W-IMPORT-SKIP-BODY)
 
         // Detect IfcBoundingBox (8 verts, 36 indices) — extract dims, skip from body
         if (verts.length / 6 === 8 && idx.length === 36) {
@@ -634,12 +638,12 @@ async function extractToDb(ctx) {
         }
       }
     } catch(e) {
-      // skip
-    }
+      geomFailed++;
+    } finally { if (flatMesh) flatMesh.geometries.delete(); }
     if ((ei+1) % 1000 === 0) progress(`tessellating ${ei+1}/${elements.length}`);
   }
   log(`\n§GEOM_EMPTY ${JSON.stringify(geomEmpty)}`);
-  log(`§GEOM_DONE elements=${elements.length} geometries=${geometries.length} uniqueHashes=${new Set(geometries.map(g=>g.geomHash)).size} materials=${matCount}`);
+  log(`§GEOM_DONE elements=${elements.length} geometries=${geometries.length} uniqueHashes=${new Set(geometries.map(g=>g.geomHash)).size} materials=${matCount} failed=${geomFailed}`);
 
   // ── Auto-scale heuristic (mm → m if coords > 500) ──
   let autoScale = 1.0;
