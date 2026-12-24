@@ -3050,9 +3050,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     if (ctx && ctx.legal.length) {
       if (items.length) { var sp = el('div', null); sp.style.cssText = 'border-top:1px solid #4a2f44;margin:6px 0'; box.appendChild(sp); }
-      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr);
+      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr); var off = _docActionOff(tab, rec);
       _docActionItems(tab, rec, ctx).items.forEach(function (it) {   // ProcessButtonPopup.onEvent: the item is chosen in the same panel and its OK runs
-        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value);
+        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value); if (off) { b.disabled = true; b.style.opacity = '.5'; b.style.cursor = 'default'; }
         b.addEventListener('click', _bind(function () { ov.remove(); console.log('§FORM-PILL process record=' + ctx.recId + ' act=' + it.value); _docActionOk(tab, ctx, it); }));
         box.appendChild(b);
       });
@@ -4109,7 +4109,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     lead.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + gear + '</svg> ' + sel.length + ' selected';
     bar.appendChild(lead);
     // legal-action INTERSECTION across the selected DOC records (only tid 259 / DOC_FAMILY records contribute)
-    var ctxs = sel.map(function (r) { return _fsmCtx(tab, r); }).filter(Boolean);
+    var ctxs = sel.map(function (r) { return var c = _fsmCtx(tab, r); return c && _docActionOff(tab, r) ? { legal: [] } : c; }).filter(Boolean);
     var inter = null;
     ctxs.forEach(function (c) { inter = (inter === null) ? c.legal.slice() : inter.filter(function (a) { return c.legal.indexOf(a) >= 0; }); });
     inter = inter || [];
@@ -4510,6 +4510,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // the record's document actions for the toolbar's Process list: only a tab whose DocAction button is flagged for the toolbar (ADTabpanel.getToolbarButtons :2153, GridField.isToolbarButton)
   function _gearCtx(tab, rec) { return (tab.fields || []).some(function (f) { return /^docaction$/i.test(f.columnName) && f.isDisplayed && /^[YB]$/.test(f.toolbarButton); }) ? _fsmCtx(tab, rec) : null; }
+  function _docActionOff(tab, rec) {   // the DocAction button is disabled: then its actions in the Process list are too (ProcessButtonPopup.render: menu.setDisabled), and no batch runs them
+    var f = (tab.fields || []).filter(function (x) { return /^docaction$/i.test(x.columnName); })[0], p = f ? _sqlRows('SELECT ad_process_id AS pid FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] : null;
+    return !!f && (_btnNoRun(Number(p && p.pid) || 0, 0) || recVal(rec, 'IsActive') === 'N');
+  }
   function _docActionName() { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE columnname='DocAction'")[0]; return r && r.n ? String(r.n) : 'Document Action'; }
   function _docActionItems(tab, rec, ctx) { return window.DocActions.dialog(_b3(window.__idmpDb), ctx.legal, recVal(rec, 'DocAction'), function (v) { return _famLbl(ctx.tid, 'action', v); }); }
   // WDocActionPanel: the list, the description under it, OK / Cancel. No valid action = no dialog (AbstractADWindowContent.actionButton0 :3764-3768).
@@ -6264,6 +6268,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // Record_ID = this record.
   // §NC1-BUTTON — Witness: W-NC1-UI (Year tab "Create Periods", AD_Process 100).
   var _procRecord = null;   // {recordId, table} of the button that opened the process pane; consumed by runProcess calls from the param form
+  // GridField.isEditable :524-537 — a button of a process, else of an info window, the role may not run is off
+  function _btnNoRun(pid, iw) { var rc = (pid || iw) && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null; return !!(rc && (pid ? !rc.gateProcess(pid).allowed : rc.info && !rc.info.has(iw))); }
   // _buttonCell(field) - the one button of a Button field in its own form cell (WButtonEditor). rec null = a new record, or a tab with no record (then it is off).
   var BTN_ICO = { docaction: 'settings', posted: 'bookOpen', record_id: 'search' };
   function _buttonText(f, v) {   // AdDisplay.buttonText with the dictionary's names behind it
@@ -6274,12 +6280,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _buttonCell(tab, rec, pk, f) {
     if (Number(f.referenceId) !== 28) return null;
     var col = f.columnName, lc = col.toLowerCase(), fld = el('div', 'idmp-fld idmp-btn-fld'), wrap = el('div', 'val'), v = rec ? recVal(rec, col) : null, nm = _buttonText(f, v), b = el('button', 'idmp-procbtn');
-    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0, role = (pid || iw) && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null;
+    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0;
     if (lc === 'posted') { fld.classList.add('idmp-posted-fld'); b.classList.add('idmp-posted-btn'); if (v === 'Y') b.classList.add('is-posted'); }
     b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = f.description || ''; b.innerHTML = BTN_ICO[lc] && window.OverlayKit && OverlayKit.ico ? OverlayKit.ico(BTN_ICO[lc], 13) : ''; b.appendChild(el('span', null, nm));
     fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col); wrap.appendChild(b); fld.appendChild(wrap);
-    fld._noRun = !!(role && (pid ? !role.gateProcess(pid).allowed : role.info && !role.info.has(iw)));   // GridField.isEditable :524-537: process access, else info window access
-    fld._off = !rec && !_newMode;
+    fld._noRun = _btnNoRun(pid, iw); fld._off = !rec && !_newMode;
     b.addEventListener('click', _bind(function () {   // actionButton :3658: save first, then by kind on the saved record
       _saveAndNavigate(function () {
         var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null, c = { recordId: id, table: tab.tableName, tableId: tab.tableId || null, row: r }; if (id == null || String(id) === '') return;
@@ -7056,9 +7061,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ── Leg 3 (RESUME_IDMP_FIDELITY §POSTED COLUMN) — surface iDempiere's AD `Posted` Button field as the
   //    native Posted COLUMN/button, ROLE-GATED to accounting roles. NON-INVENT: the gate reuses the existing
-  //    §AD-GATE posting-doc answer (table carries the AD Posted col) AND the role's MRole.isShowAcct; the status
-  //    label folds from the _Posted Status ref-list (AD_Reference 234); the click reuses the EXISTING accounting
-  //    seams (openPostedFor for actual GL facts when posted, openPreviewFor for the dry-run otherwise). No new verb.
+  //    §AD-GATE posting-doc answer (table carries the AD Posted col) AND the role's MRole.isShowAcct; the text
+  //    is the form button's (_buttonText, AD_Reference 234) and the click is legacy's (_postedClick). The dry-run preview (openPreviewFor) stays on window.IdmpPosting.
   function _acctRole() { return !!(_session && _session.role && _session.role.isShowAcct); }   // MRole.isShowAcct
   function _showPostedAffordance() { return _curPostingDoc && _acctRole(); }
   // the Posted button's click (AbstractADWindowContent.actionButton0 :3851-3931): a document neither processed nor CO / CL / RE / VO is refused (one without a status is not asked); Posted = Y opens the Account Viewer on it;

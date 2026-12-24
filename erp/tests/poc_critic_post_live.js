@@ -116,7 +116,7 @@ async function closePosted(page) {
 
   await openRecord(page, inv ? inv.id : 0);
   await page.waitForTimeout(700);
-  const tabLog = lastLog(/§IDEMPIERE .*table=C_Invoice/i);
+  const tabLog = lastLog(/§IDEMPIERE .*table=C_Invoice /);
   const btnPresent = await page.evaluate(() => !!document.querySelector('.idmp-posted-fld .idmp-posted-btn'));
   console.log('§CRITIC-POST ACT1 tabLog="' + tabLog + '" postedButtonInForm=' + btnPresent);
   ok('the open document is a POSTING doc (AD `Posted`-column gate true)', /postingDoc=true/.test(tabLog), tabLog);
