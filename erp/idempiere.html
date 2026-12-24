@@ -2294,7 +2294,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var canDel = (function () { var gm = _gtFor(tab); return (window.AdGridTab && gm ? AdGridTab.canDelete(gm, rec) : true) && !_tabReadOnly(tab, rec); })();
       var S = AdToolbar.states({ changed: !!_newMode || _formNeedsSave(), needSave: _formNeedsSave() || !!_paneDirty(), isNew: !!_newMode, rowCount: (_records || []).length, insertRecord: editable && canIns, deleteRecord: editable && canDel,
         toolbarProcesses: 1, hasParentLink: _parentIdx() >= 0 });
-      var _tbw = _openWins[_activeWin] || {}; if (tab && tab.isSortTab) S = AdToolbar.onSortTab(_tbw.tbPrev, { changed: _formNeedsSave(), hasParentLink: _parentIdx() >= 0 }); else _tbw.tbPrev = S;
+      var _tbw = _openWins[_activeWin] || {}; if (tab && tab.isSortTab) S = AdToolbar.onSortTab(_tbw.tbPrev, { changed: _formNeedsSave(), undone: !!(_sortOf() || {}).undone, hasParentLink: _parentIdx() >= 0 }); else _tbw.tbPrev = S;
       if (window.__tbBreak === 'states') S.Save = S.Ignore = true;   // W-LF-TOOLBAR negative control only
       var editing = S.Save; if (named.Refresh) named.Refresh.disabled = !S.Refresh;
       var sig = [S.New, S.Copy, S.Save, S.Delete, S.Ignore, S.Refresh, S.ZoomAcross].map(function (x) { return x ? '+' : '-'; }).join(''); if (tb._sig !== sig) { tb._sig = sig; console.log('§TB-STATE window=' + _activeWin + ' tab=' + _activeTabIdx + ' new,copy,save,delete,undo,requery,zoom=' + sig + ' changed=' + (!!_newMode || _formNeedsSave()) + ' rows=' + (_records || []).length); }
@@ -2307,8 +2307,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         if (!_newMode && !_formNeedsSave() && !_paneDirty()) { _openCreate(); return; }   // nothing to save: Save and Create New is New (onSaveCreate)
         if (_paneDirty()) { _in('P', function () { _paneVerb('savenew'); }); return; } var b = document.querySelector('#idmp-inline-mount .ic-vb[data-v="savenew"]'); if (b) b.click(); else _formSave(); }, 'tb.saveNew', 'Save and Create New');
       nbtn('Delete', S.Delete && (hasRec || !!noRow), noRow || function () { _openDelete(); }, 'tb.delete', 'Delete Record');   // §DEL AbstractADWindowContent:2134-2136
-      nbtn('Ignore', editing, function () {
-        _dataEvent('refreshed');   // legacy's line after Undo Changes reads "Data requeried" (recorded)
+      nbtn('Ignore', noRow ? S.Ignore : editing, function () {
+        if (!noRow) _dataEvent('refreshed');   // legacy's line after Undo Changes reads "Data requeried" (recorded)
         if (_paneDirty()) { _in('P', function () { _paneVerb('ignore'); }); return; } if (tab.isSortTab) { _paneVerb('ignore'); return; } var b = document.querySelector('#idmp-inline-mount .ic-vb[data-v="ignore"]'); if (b) b.click();
         else { status('Nothing to ignore'); } }, 'tb.ignore', 'Undo Changes');
       // Process — iDempiere's GEAR (cog) button (verified vs iDempiere theme Process24.png). Always present,
@@ -3108,7 +3108,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _mount() { return document.getElementById(_mountId()); }
   function _onEditor(m, fn) { var c = window.__crud, was = c.inlineHost(), r; if (!c.useInline(m)) return false; r = fn(); if (was && was !== m) c.useInline(was); return r; }   // ask the editor standing in m, leave the current one current
   function _paneDirty() { return _frame === 'H' && _other ? _in('P', function () { return (_curTab() || {}).isSortTab ? _formNeedsSave() : !!_mount() && (!!_newMode || _formNeedsSave()); }) : false; }
-  function _paneVerb(v) { if ((_curTab() || {}).isSortTab) { if (v === 'ignore') renderActiveTab(); else _sortSave(); return; } var m = _mount(), b = m && m.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.click(); }
+  function _paneVerb(v) { if ((_curTab() || {}).isSortTab) { if (v !== 'ignore') _sortSave(); else if (_frame === 'P') renderActiveTab(); else { _sortOf().undone = true; renderToolbar(); } return; }   // CompositeADTabbox.dataIgnore :1002-1015 reads only a sort tab in the PANE again; on the open tab the lists stay, Undo goes off, Save stays on (recorded) var m = _mount(), b = m && m.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.click(); }
   // the tabs of a window this role is shown (GridTabVO.checkAccessAndShowPreference), with what the pane needs of AD_Tab
   function _paneTabs(win) {
     var D = window.AdDetailPane, by = {}, App = window.APP || {}; if (!D || !win.tabs) return;
@@ -3270,7 +3270,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _sortPanel(tab) {
     var S = _tabMod('AdSortTab', 'ad_sorttab.js?v=e5618b5f'), box = el('div', 'idmp-sorthost'), all = _own('sortTabs'), i = _activeTabIdx; if (!S) return box;
     var st = all[i]; if (!st || st.stale) st = all[i] = _sortRead(tab, S);
-    S.draw(box, st, { available: _findMsg('Available', 'Available Choices'), off: st.off, icon: function (n) { return _glyph(n); }, changed: _bind(function () { _dirtyTurned(); }) }); return box;
+    S.draw(box, st, { available: _findMsg('Available', 'Available Choices'), off: st.off, icon: function (n) { return _glyph(n); }, changed: _bind(function () { st.undone = false; _dirtyTurned(); }) }); return box;
   }
   function _dirtyTurned() { if (_frame === 'P') { _paneBar(); _in('H', function () { renderToolbar(); _refreshTitle(); }); } else { renderToolbar(); updateStatus(_curTab()); } }
   function _sortSave(done) {   // ADSortTab.saveData: one transaction, each changed row through its model; a refusal takes all back and says which row

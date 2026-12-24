@@ -85,7 +85,7 @@
   // draw — init() :288-399. o = { available: the left head's label, off (no parent record: resetDetailForNewParentRecord :1141), changed: fn, icon: fn(name) -> element }
   function draw(host, st, o) {
     var D = host.ownerDocument, el = function (t, c, x) { var e = D.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, off = o.off || !st.readWrite; host.innerHTML = '';
-    var box = el('div', 'idmp-sorttab' + (off ? ' off' : '')), redraw = function (was) { draw(host, st, o); if (st.changed && !was) o.changed(true); };
+    var box = el('div', 'idmp-sorttab' + (off ? ' off' : '')), redraw = function (was) { draw(host, st, o); if (st.changed && (!was || st.undone)) o.changed(true); };
     [['no', o.available, [['MoveLeft', function () { across(st, false); }], ['MoveRight', function () { across(st, true); }]]], ['yes', st.d.orderLabel, [['MoveUp', function () { step(st, -1); }], ['MoveDown', function () { step(st, 1); }]]]].forEach(function (L) {
       var side = L[0], list = el('div', 'st-list'), head = el('div', 'st-head'), hb = el('span', 'st-btns'), body = el('div', 'st-body'), sel = side === 'yes' ? st.selYes : st.selNo; list.setAttribute('data-sort-list', side);
       head.appendChild(el('span', 'st-label', L[1]));
@@ -93,8 +93,8 @@
       head.appendChild(hb); list.appendChild(head); list.appendChild(body);
       st[side].forEach(function (e, i) {
         var r = el('div', 'st-row' + (sel.indexOf(i) >= 0 ? ' sel' : ''), e.name); r.setAttribute('data-key', e.key); body.appendChild(r); if (off) return; r.draggable = true;
-        r.addEventListener('click', function (ev) { click(st, side, i, ev); redraw(true); });
-        r.addEventListener('dblclick', function () { var was = st.changed; click(st, side, i); across(st, side === 'no'); redraw(was); });
+        r.addEventListener('click', function (ev) { click(st, side, i, ev); draw(host, st, o); });
+        r.addEventListener('dblclick', function () { var was = st.changed; click(st, side, i); across(st, side === 'no'); if (side === 'no') st.selYes = [st.yes.indexOf(e)]; redraw(was); });   // a row brought over by a double click stands chosen, one taken out does not (recorded)
         r.addEventListener('dragstart', function (ev) { if (sel.indexOf(i) < 0) click(st, side, i, { ctrlKey: true }); st._drag = side; ev.dataTransfer.setData('text/plain', String(e.key)); ev.dataTransfer.effectAllowed = 'move'; });
         r.addEventListener('dragover', function (ev) { if (st._drag) ev.preventDefault(); });
         r.addEventListener('drop', function (ev) { ev.preventDefault(); var was = st.changed, f = st._drag; st._drag = null; if (!f) return; if (f !== side) across(st, side === 'yes', i); else if (side === 'yes') within(st, i); redraw(was); });   // DragListener :980-1023

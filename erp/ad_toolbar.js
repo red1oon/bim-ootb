@@ -126,7 +126,7 @@
   }
   // onSortTab — a sort tab fires no data event, so the toolbar keeps what the tab before it left (prev); setActiveTab0 :1822 -> updateToolbar :1833-1862 sets the navigation, Print and Process, ADSortTab.setIsChanged :527-533 Save and Undo.
   function onSortTab(prev, s) {
-    var o = {}, k; for (k in prev || {}) o[k] = prev[k]; o.Save = o.Ignore = !!s.changed; o.SaveCreate = !!o.New || o.Save; o.ParentRecord = !!s.hasParentLink; o.DetailRecord = o.Process = o.Print = false; return o;
+    var o = {}, k; for (k in prev || {}) o[k] = prev[k]; o.Save = !!s.changed; o.Ignore = o.Save && !s.undone; o.SaveCreate = !!o.New || o.Save; o.ParentRecord = !!s.hasParentLink; o.DetailRecord = o.Process = o.Print = false; return o;
   }
   // The data event's message shown at the left of the status line (:1974-2079): empty for plain navigation (GridTab.DEFAULT_STATUS_MESSAGE), else the AD_Message of the event.
   var STATUS = { inserted: 'Inserted', refreshed: 'Refreshed', ignored: 'Ignored', saved: 'Saved', copied: 'UpdateCopied' };   // GridTable.DATA_*_MESSAGE
