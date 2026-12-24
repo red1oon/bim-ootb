@@ -83,8 +83,8 @@ function read(f) { try { return fs.readFileSync(path.join(ERP, f), 'utf8'); } ca
   var h = baseOracle();
   check('TABLE', 'base-hash', 'the team BASE hash (seed + the two hashed patch files) is byte-identical to origin/main: B1 touched no hashed file (a teams-wide base-mismatch otherwise)', h === BASE_PIN, { got: h, pin: BASE_PIN });
   var kSrc = read('ws_kernel.js'), sSrc = read('ws_server.js'), hSrc = read('idempiere.html'), swSrc = read('sw.js');
-  check('TABLE', 'wiring', 'the overlay is booted where AdRule.ensure is: ws_kernel.js, ws_server.js, idempiere.html (script tag + ensure line), listed in sw.js', /require\('\.\/ad_import_tables\.js'\)\.ensure\(db\)/.test(kSrc) && /require\('\.\/ad_import_tables\.js'\)\.ensure\(db\)/.test(sSrc) &&
-    /<script src="ad_import_tables\.js\?v=[0-9a-f]+"/.test(hSrc) && /AdImportTables\.ensure\(db\)/.test(hSrc) && /'ad_import_tables\.js'/.test(swSrc), { kernel: /ad_import_tables/.test(kSrc), server: /ad_import_tables/.test(sSrc), html: /ad_import_tables/.test(hSrc), sw: /ad_import_tables/.test(swSrc) });
+  check('TABLE', 'wiring', 'the overlay is in the ONE boot list (boot_overlays.js) for every host; ws_kernel.js and idempiere.html run that list, ws_server.js starts that kernel; script tag, listed in sw.js', require(path.join(ERP, 'boot_overlays.js')).LIST.some(function (e) { return e.file === 'ad_import_tables.js' && !e.page; }) && /boot_overlays\.js'\)\.run\(db/.test(kSrc) && /Kernel\.load\(/.test(sSrc) &&
+    /<script src="ad_import_tables\.js\?v=[0-9a-f]+"/.test(hSrc) && /BootOverlays\.run\(db/.test(hSrc) && /'ad_import_tables\.js'/.test(swSrc), { kernel: /boot_overlays/.test(kSrc), server: /Kernel\.load/.test(sSrc), html: /ad_import_tables/.test(hSrc), sw: /ad_import_tables/.test(swSrc) });
   if (AR.m) AR.m.ensure(db);
   var K = reqERP('ws_kernel.js'), k = K.build(db), ML = k.ML, AP = reqERP('ad_process.js');
   var S = { clientId: 11, orgId: 11, userId: 100, roleId: 102, warehouseId: 103, actor: 'witness:import-order' };

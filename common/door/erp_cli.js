@@ -60,18 +60,23 @@ function b3(O) {
 // §0.16 the patched image (seed + the page's self-heal patch) is the same for every call until the seed or a patch file changes: it is computed once and kept under a key of their bytes.
 // ERP_SNAPSHOT=off restores the per-call patch. The op-log replay and everything after it are unchanged. Witness: common/door/tests/witness_erp_snapshot.js (W-ERP-SNAPSHOT).
 const SNAP_VERSION = 'erp-snapshot/1 split=;\\s*\\n strip=--line run=one-by-one failing=skipped';   // the apply loop's contract; change it when the loop below changes
-// bim-compiler prompts/CLI_ERP_IVR.md §37 I-c: the door runs the SAME boot index overlay as the page (idempiere.html:1237), legacy's official dictionary indexes; ERP_BREAK=noindex skips it (W-SEED-INDEX X2 falsifier)
-const INDEX_FILES = ['ad_official_indexes.js', 'ad_index_overlay.js'].map(f => path.join(ROOT, 'erp', f));
-function ensureIndexes(O) { if ((process.env.ERP_BREAK || '') === 'noindex') { say('index-overlay skipped (ERP_BREAK=noindex)'); return; } const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { require(INDEX_FILES[0]); require(INDEX_FILES[1]).ensure(O.db); } catch (e) { say('index-overlay error ' + e.message); } finally { console.log = log; } }
-function patchFiles(seed) { return [path.basename(seed) + '.sql', 'mfg.sql'].map(f => path.join(path.dirname(seed), 'patches', f)).filter(f => fs.existsSync(f)); }
-// bim-compiler prompts/CLI_ERP_IVR.md §41 H1: legacy's AD_SearchDefinition (the seed has none), the same kind of boot overlay; ERP_BREAK=nosearchdef skips it (W-RED1-PREFIX falsifier)
-const SEARCH_FILES = ['ad_search_definitions.js', 'ad_search_overlay.js'].map(f => path.join(ROOT, 'erp', f));
-function ensureSearchDefs(O) { if ((process.env.ERP_BREAK || '') === 'nosearchdef') { say('searchdef-overlay skipped (ERP_BREAK=nosearchdef)'); return; } const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { require(SEARCH_FILES[0]); require(SEARCH_FILES[1]).ensure(O.db); } catch (e) { say('searchdef-overlay error ' + e.message); } finally { console.log = log; } }
+// the door starts on the page's own database: the ONE list of patches and boot overlays (erp/boot_overlays.js, bim-compiler prompts/SQLiteIDEMPIERE.md §G16). The witnesses' switches leave one overlay out:
+//   ERP_BREAK=noindex (W-SEED-INDEX X2), ERP_BREAK=nosearchdef (W-RED1-PREFIX).
+const BO = require(path.join(ROOT, 'erp', 'boot_overlays.js')), OVERLAY_BREAK = { noindex: 'ad_index_overlay.js', nosearchdef: 'ad_search_overlay.js' };
+const overlaySkip = () => { const f = OVERLAY_BREAK[process.env.ERP_BREAK || '']; return f ? { [f]: 1 } : null; };
+async function ensureOverlays(O) { const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { await BO.run(O.db, { skip: overlaySkip() }); } finally { console.log = log; } }
+// the overlay files and the row files they read: their bytes are part of the kept image's key
+function overlayFiles() {
+  const dir = path.join(ROOT, 'erp'), out = new Set(['boot_overlays.js']);
+  const add = (f) => { if (out.has(f) || !fs.existsSync(path.join(dir, f))) return; out.add(f); (fs.readFileSync(path.join(dir, f), 'utf8').match(/require\('\.\/[\w]+(?:\.js)?'\)/g) || []).forEach(m => add(m.slice(11, -2).replace(/\.js$/, '') + '.js')); };
+  BO.LIST.filter(e => !e.page && !(overlaySkip() || {})[e.file]).forEach(e => add(e.file));
+  return [...out].sort().map(f => path.join(dir, f));
+}
+function patchFiles(seed) { return [path.basename(seed) + '.sql', BO.PATCHES[1]].map(f => path.join(path.dirname(seed), 'patches', f)).filter(f => fs.existsSync(f)); }
 function snapshotKey(seed) {
   const h = require('crypto').createHash('sha256'); h.update(SNAP_VERSION); h.update(fs.readFileSync(seed));
   if ((process.env.ERP_BREAK || '') !== 'stalesnap') patchFiles(seed).forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // falsifier: a key blind to the patch
-  INDEX_FILES.forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §37 I-c: a new index list rebuilds the image once
-  if ((process.env.ERP_BREAK || '') !== 'nosearchdef') SEARCH_FILES.forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §41 H1: the same for the search definitions (nosearchdef: an image without them, never the shared one)
+  overlayFiles().forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §37 I-c: a changed overlay rebuilds the image once; a left-out one never shares it
   return h.digest('hex').slice(0, 32);
 }
 function applyPatch(O, seed) {   // same loop as idempiere.html :1160-1169: statements one by one, a failing one never blocks (the bundled wasm cannot take the file in one run)
@@ -124,11 +129,11 @@ async function boot(a) {
     if (img) { O = await OC.open({ db: img.file }); O.file = seed; how = 'image'; staged = DP.enabled(); }
     else if (fs.existsSync(snap)) { O = await OC.open({ db: snap }); O.file = seed; how = 'hit'; staged = DP.enabled(); }
     else {
-      O = await OC.open({ db: seed }); const r = applyPatch(O, seed); how = 'miss'; ensureIndexes(O); ensureSearchDefs(O);
+      O = await OC.open({ db: seed }); const r = applyPatch(O, seed); how = 'miss'; await ensureOverlays(O);
       if (DP.enabled()) snapLater = snap; else { try { keep(snap); } catch (e) { how = 'miss-unsaved:' + e.message; } }
       say('patch statements=' + r.pOk + ' failed=' + r.pFail);
     }
-  } else { O = await OC.open({ db: seed }); const r = applyPatch(O, seed); say('patch statements=' + r.pOk + ' failed=' + r.pFail); ensureIndexes(O); ensureSearchDefs(O); }
+  } else { O = await OC.open({ db: seed }); const r = applyPatch(O, seed); say('patch statements=' + r.pOk + ' failed=' + r.pFail); await ensureOverlays(O); }
   say('snapshot=' + how + ' key=' + key + ' ms=' + (Date.now() - t0));
   // §29.6 P3a: the core plugins start HERE, on the opened image, before the op-log replays (an op may write a table a bundle makes). Their dictionary goes to this in-memory db only.
   const tp = Date.now(); await DP.startBuiltins(O, { staged });
@@ -496,8 +501,6 @@ function ask(O, a) {
   // the processes and reports of the role's menu: the P/R leaves of the same tree erp.menu walks, as the page's menu().processes (idempiere.html:1677, :3144; CLI_ERP_IVR §60)
   const pset = new Set(); (function leaves(ns) { (ns || []).forEach((n) => { if (n.children && n.children.length) leaves(n.children); else if ((n.action === 'P' || n.action === 'R') && n.processId != null) pset.add(Number(n.processId)); }); })(roleMenu(O, roleId).tree);
   const pids = [...pset];
-  // §19.16 C4 (VOCAB_MESSAGE_CATALOG): the how-to lives in legacy's context-help tables, a boot overlay the page applies at load; the door's booted DB gets the same overlay (idempotent)
-  { const lg = console.log; console.log = () => {}; try { require(path.join(E, 'ad_ctxhelp_overlay.js')).ensure(O.db); } catch (e) { say('ctxhelp-overlay error ' + e.message); } finally { console.log = lg; } }
   const idx = HS.indexFrom({ q: (sql) => O.rows(sql), en, pack: pk, fsm, windowIds: ids, processIds: pids, client: client || 0 }), c = idx.ask(String(a.question));
   const text = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   say('ASK lang=' + L.lang + ' by=' + L.by + ' pack=' + (pk ? L.lang : 'en_US') + ' howto=' + (idx.localHowto ? L.lang : 'en_US') + ' windows=' + ids.length + ' window=' + (c.window ? c.window.id : 'none') + ' processes=' + pids.length + ' process=' + (c.process ? c.process.id : 'none') + ' action=' + (c.action ? c.action.code : 'none') + ' matched=' + JSON.stringify(c.matched));
