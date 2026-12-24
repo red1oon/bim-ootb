@@ -6274,11 +6274,12 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _buttonCell(tab, rec, pk, f) {
     if (Number(f.referenceId) !== 28) return null;
     var col = f.columnName, lc = col.toLowerCase(), fld = el('div', 'idmp-fld idmp-btn-fld'), wrap = el('div', 'val'), v = rec ? recVal(rec, col) : null, nm = _buttonText(f, v), b = el('button', 'idmp-procbtn');
-    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0, role = pid && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null;
+    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0, role = (pid || iw) && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null;
     if (lc === 'posted') { fld.classList.add('idmp-posted-fld'); b.classList.add('idmp-posted-btn'); if (v === 'Y') b.classList.add('is-posted'); }
     b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = f.description || ''; b.innerHTML = BTN_ICO[lc] && window.OverlayKit && OverlayKit.ico ? OverlayKit.ico(BTN_ICO[lc], 13) : ''; b.appendChild(el('span', null, nm));
     fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col); wrap.appendChild(b); fld.appendChild(wrap);
-    fld._noRun = !!(role && !role.gateProcess(pid).allowed); fld._off = !rec && !_newMode;
+    fld._noRun = !!(role && (pid ? !role.gateProcess(pid).allowed : role.info && !role.info.has(iw)));   // GridField.isEditable :524-537: process access, else info window access
+    fld._off = !rec && !_newMode;
     b.addEventListener('click', _bind(function () {   // actionButton :3658: save first, then by kind on the saved record
       _saveAndNavigate(function () {
         var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null, c = { recordId: id, table: tab.tableName, tableId: tab.tableId || null, row: r }; if (id == null || String(id) === '') return;

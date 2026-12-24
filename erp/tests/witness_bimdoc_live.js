@@ -126,7 +126,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   // ════════ B-1 beat 1: a project from its type. ProjectSetType (AD_Process 215) driven from the Project window's button; the hand count is read from the dictionary's own C_Phase/C_Task rows ════════
   async function runSetType(projId, typeId) {
     await boot('&window=130'); await selectRow(projId); await sleep(800);
-    const n0 = mark(); const btn = await page.$('[data-proc-btn="C_ProjectType_ID"]'); if (!btn) return { noButton: true, lines: [] };
+    const n0 = mark(); const btn = await page.$('[data-proc-btn="C_ProjectType_ID"]'); if (!btn) return { noButton: true, lines: [] }; if (await btn.isDisabled()) return { off: true, lines: [] };
     await btn.click(); await page.waitForSelector('[data-proc-param="C_ProjectType_ID"]', { timeout: 15000 });
     await setProc('C_ProjectType_ID', typeId); await page.click('[data-proc-run]');
     for (let i = 0; i < 60 && !(await page.$('#idmp-procdlg .idmp-procresult')); i++) await sleep(250);
@@ -156,9 +156,9 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
     verdict('B-1 project from its Service type', hp === 0 ? 'INCONCLUSIVE' : (fail.length ? 'FAIL' : 'PASS'), fail.length ? fail.join(' ; ') : 'phases=' + hp + ' tasks=' + ht + ' copied, category ' + catS + ' (hand count from C_Phase/C_Task)');
     // R-7 red: a project that already has a type is refused, nothing copied
     const r2 = await runSetType(PRJ.c_project_id, TYPE_S), after2 = await projRows(PRJ.c_project_id), rf = [];
-    if (!r2.res || !/Failed/i.test(r2.res.chip || '') || !/already has Type/.test(r2.res.msg || '')) rf.push('not refused: ' + JSON.stringify(r2.res));
+    if (!r2.off) rf.push('the button is live: ' + JSON.stringify(r2.res));   // AD_Column.ReadOnlyLogic @C_ProjectType_ID@!0: legacy greys it, the process is not reached
     if (Number(after2.ph) !== Number(after.ph) || Number(after2.tk) !== Number(after.tk)) rf.push('rows changed on a refused run ' + JSON.stringify(after2));
-    verdict('R-7 red type already set is refused', rf.length ? 'FAIL' : 'PASS', rf.length ? rf.join(' ; ') : 'message "' + (r2.res && r2.res.msg) + '", rows unchanged');
+    verdict('R-7 red type already set is refused', rf.length ? 'FAIL' : 'PASS', rf.length ? rf.join(' ; ') : 'the button is off (ReadOnlyLogic @C_ProjectType_ID@!0), rows unchanged');
     // R-8 red: a non-Service type copies nothing but still types the project
     const b3 = await projRows(PRJ2.c_project_id), r3 = await runSetType(PRJ2.c_project_id, TYPE_N), a3 = await projRows(PRJ2.c_project_id), l3 = r3.lines[0] || null, f3 = [];
     if (catN === 'S') f3.push('population: type ' + TYPE_N + ' is a Service type');

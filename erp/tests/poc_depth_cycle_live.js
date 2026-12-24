@@ -91,7 +91,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   // ── D5 · drill into the Shipment
   await pg.locator('#idmp-zoom-ov >> text=Shipment (Customer)').first().click(); await pg.waitForTimeout(2000);
   if ((await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form')))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }   // §OPEN-MODE: a one-record zoom opens as a form
-  const st = await pg.$eval('#idmp-status', e => e.innerText).catch(() => ''), row = await pg.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.innerText.replace(/\s+/g, ' ')));
+  const st = await pg.$eval('#idmp-wintabs .idmp-wintab.active', e => e.innerText).catch(() => ''), row = await pg.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.innerText.replace(/\s+/g, ' ')));
   ok('D5', 'the Shipment window opens filtered to this order: 1 record, Completed, Posted button', /Shipment \(Customer\)/.test(st) && row.length === 1 && /Completed/.test(row[0]) && /Posted/.test(row[0]), st + ' | ' + (row[0] || '').slice(0, 90));
 
   // ── D7 · the Posted button on the generated Shipment shows its books (was source=none coverage=absent: readPostings folds the older POST journal)
@@ -112,7 +112,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   // ── D7b · Zoom Across acts on the record CURRENT at click time (was the record the toolbar was last drawn for: after Last/▶ it zoomed the first record)
   const ordId = Number((/id=(-?\d+) action=CO/.exec(da) || [])[1]);
   await pg.evaluate(() => { const o = document.querySelector('#posted-overlay'); if (o) o.remove(); });
-  await hc('.idmp-wintab:has(.lbl:text-is("Sales Order"))'); await pg.waitForTimeout(900);
+  await hc('.idmp-wintab[data-window-id="143"] .lbl'); await pg.waitForTimeout(900);
   if (/Grid/.test(await pg.$eval('#idmp-toolbar [data-tb="toggle"]', e => e.innerText).catch(() => ''))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(700); }
   await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Last record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(700);
   n0 = logs.length; await hc('#idmp-toolbar [data-tb="zoomacross"]'); await pg.waitForTimeout(1500);

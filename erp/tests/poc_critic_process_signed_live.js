@@ -1,11 +1,11 @@
 // ⚠ DO NOT REMOVE — Scope guard
 // Scope: real-browser §-witness for GRAND_LANE S1 / ERP_CRITIC_UX_LANE.md J5 PROCESS — "make Complete REAL".
 //   W-CRITIC-PROCESS-LIVE. The critic drives the SERVED bundle and proves the re-pointed DocAction surfaces
-//   (form Process ▶ pill + grid gear-batch) now EXECUTE + SIGN on the SHARED signed lane (crud_overlay
+//   (the form's Document Action dialog + grid gear-batch) now EXECUTE + SIGN on the SHARED signed lane (crud_overlay
 //   __crud.process → commitProcess → completeFanout → signed commitGroup → persist), NOT the old in-memory
 //   PREVIEW. The ring NEVER opens.
 //   PROVES (and HONESTLY records any gap — a dead-end is logged, never papered):
-//     ACT 1 — ODOO (client 12) FORM PILL: open a processable (DR/IP) order → Process ▶ → Complete →
+//     ACT 1 — ODOO (client 12) FORM: open a processable (DR/IP) order → Document Action → Complete → OK →
 //        (a) a SIGNED op is committed (§CRUD process committed … verifyChain=ok) and the op-log readTip
 //            for the order = 'CO' (the kernel sidecar, not the immutable bundle, carries the new status);
 //        (b) the rendered DocStatus shows Completed (the readTip overlay / optimistic advance);
@@ -26,25 +26,19 @@
 // Run:  node tests/poc_critic_process_signed_live.js   (cwd = bim-ootb/erp)
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
-const http = require('http'), fs = require('fs'), path = require('path');
+const DA = require('./doc_action.js'), http = require('http'), fs = require('fs'), path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.json':'application/json',
   '.db':'application/octet-stream', '.png':'image/png', '.css':'text/css', '.wasm':'application/wasm' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/idempiere.html';
-  fs.readFile(path.join(ROOT, p), (e, buf) => {
+  fs.readFile(path.join(p.startsWith('/common/') ? path.join(ROOT, '..') : ROOT, p), (e, buf) => {
     if (e) { res.writeHead(404); res.end('404 ' + p); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(buf);
   });
 });
 
-// PillBuilder binds on 'pointerup' — a programmatic tap dispatches the pointer sequence.
-async function tapPill(page, pid) {
-  return page.evaluate((p) => { const b = document.getElementById('pill-' + p); if (!b) return false;
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return true; }, pid);
-}
 async function gotoTenant(page, url) {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-ad-table]', { timeout: 20000 }).catch(async () => {
@@ -52,6 +46,7 @@ async function gotoTenant(page, url) {
     if (u) { await u.click(); const ok = await page.$('#idmp-login-ok'); if (ok) await ok.click(); }
     await page.waitForSelector('[data-ad-table]', { timeout: 15000 }).catch(() => {});
   });
+  await require('./legacy_open.js').showAllRows(page).then(st => st.length && console.log('§LEGACY-OPEN steps=' + st.join(',')));   // §UDP-4: the legacy user's path to the rows
   await page.waitForTimeout(1200);
 }
 // the signed op-log tip for an order id (lower-case table, the verb the host write uses). Force the lazy kernel
@@ -62,26 +57,14 @@ const tipOf = (page, id) => page.evaluate((i) => new Promise((res) => {
   if (typeof c.withSidecar === 'function') c.withSidecar(() => res(c.readTip('c_order', i)));
   else res(c.readTip('c_order', i));
 }), id);
-// open the target order's form by clicking its grid row, then Process ▶ → click a named action
-async function processVia(page, id, actionRe) {
-  await page.evaluate((i) => {
-    const rows = Array.from(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'));
-    const tr = rows.find(r => Number(r.getAttribute('data-ad-record')) === i) || rows[0];
-    if (tr) tr.click();
-  }, id);
-  await page.waitForSelector('#pill-formproc', { timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(400);
-  await tapPill(page, 'formproc');
-  await page.waitForTimeout(400);
-  const did = await page.evaluate((re) => {
-    const ov = document.getElementById('idmp-proc-ov'); if (!ov) return { present: false };
-    const btns = Array.from(ov.querySelectorAll('button'));
-    const b = btns.find(x => new RegExp(re, 'i').test(x.textContent));
-    if (b) { b.click(); return { present: true, clicked: b.textContent.trim(), set: btns.map(x => x.textContent.trim()) }; }
-    return { present: true, clicked: null, set: btns.map(x => x.textContent.trim()) };
-  }, actionRe.source);
+// open the target order's form by clicking its grid row, then its Document Action button and the dialog (W-LF-FORMBUTTONS)
+async function processVia(page, id, code) {
+  if (!(await page.$('.idmp-grid tbody tr[data-ad-record]'))) { await page.click('#idmp-toolbar [data-tb="toggle"]').catch(() => {}); await page.waitForTimeout(700); }
+  await page.evaluate((i) => { const tr = Array.from(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')).find(r => Number(r.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, id);
+  await page.waitForTimeout(700);
+  const set = await DA.list(page), clicked = (set || []).indexOf(code) >= 0 && await DA.run(page, code) ? code : null;
   await page.waitForTimeout(1500);   // let the async signed commit + _sidePersist land
-  return did;
+  return { set, clicked };
 }
 
 (async () => {
@@ -98,7 +81,7 @@ async function processVia(page, id, actionRe) {
   const note = (label, extra) => console.log('   🟡 ' + label + (extra ? ' — ' + extra : ''));
   const lastLog = (re) => [...logs].reverse().find(l => re.test(l)) || '';
 
-  // ════════════════════════════ ACT 1 — ODOO FORM PILL: signed + persist + reload-survival ════════════════════════════
+  // ════════════════════════════ ACT 1 — ODOO FORM: signed + persist + reload-survival ════════════════════════════
   const odooUrl = `http://localhost:${port}/idempiere.html?seed=ad_seed.db&shard=12-odoo.db&login=Odoo&window=143`;
   await gotoTenant(page, odooUrl);
 
@@ -110,7 +93,7 @@ async function processVia(page, id, actionRe) {
   ok('a processable (DR/IP) Odoo order exists to drive Complete', !!target, target ? JSON.stringify(target) : 'none');
 
   const tipBefore = target ? await tipOf(page, target.id) : null;
-  const did1 = target ? await processVia(page, target.id, /complete/i) : { present: false };
+  const did1 = target ? await processVia(page, target.id, 'CO') : { present: false };
   const tipAfter = target ? await tipOf(page, target.id) : null;
   const shown = await page.evaluate(() => {
     const f = document.querySelector('[data-ad-column="DocStatus" i], [data-col="docstatus"]');
@@ -121,7 +104,7 @@ async function processVia(page, id, actionRe) {
   const gateLog = lastLog(/§SO-COMPLETE fan-out gated/);
   console.log('§CRITIC-PROCESS ACT1 chooser set=[' + (did1.set || []).join(' | ') + '] clicked=' + did1.clicked + ' tip ' + tipBefore + '→' + tipAfter + ' shown=' + shown);
   console.log('§CRITIC-PROCESS ACT1 hostproc="' + hostLog + '" commit="' + commitLog + '"');
-  ok('form Process ▶ chooser offers the legal set incl. Complete', !!did1.clicked && (did1.set || []).length >= 2, JSON.stringify(did1.set));
+  ok('the Document Action dialog offers the legal set incl. Complete', !!did1.clicked && (did1.set || []).length >= 2, JSON.stringify(did1.set));
   ok('Complete fires the HOST→signed lane (§CRUD-HOSTPROCESS action=CO)', /§CRUD-HOSTPROCESS/.test(hostLog), hostLog);
   ok('a SIGNED op is committed + chain-verified (§CRUD process committed verifyChain=ok)', /verifyChain=ok/.test(commitLog), commitLog);
   ok('the op-log readTip for the order = CO (signed, not the immutable bundle)', String(tipAfter) === 'CO', 'before=' + tipBefore + ' after=' + tipAfter);
@@ -194,7 +177,7 @@ async function processVia(page, id, actionRe) {
   ok('a reactivatable auto-generating (POS-style) order exists for the fan-out proof', !!fanTarget, fanTarget ? JSON.stringify(fanTarget) : 'none');
 
   if (fanTarget) {
-    const re = await processVia(page, fanTarget.id, /re-?activate|reactivate/i);
+    const re = await processVia(page, fanTarget.id, 'RE');
     const tipRe = await tipOf(page, fanTarget.id);
     console.log('§CRITIC-PROCESS ACT3 reactivate set=[' + (re.set || []).join(' | ') + '] clicked=' + re.clicked + ' tip→' + tipRe);
     ok('ReActivate signs CO→IP (op-log readTip = IP)', String(tipRe) === 'IP', 'clicked=' + re.clicked + ' tip=' + tipRe);
@@ -202,7 +185,7 @@ async function processVia(page, id, actionRe) {
     // back to grid, then Complete the now-IP order
     await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(400);
-    const co = await processVia(page, fanTarget.id, /complete/i);
+    const co = await processVia(page, fanTarget.id, 'CO');
     const tipCo = await tipOf(page, fanTarget.id);
     const sealed = lastLog(/§SO-COMPLETE order=.*sealed=Y gid=/);
     const fanline = lastLog(/§SO-FANOUT order=/);
@@ -232,8 +215,8 @@ async function processVia(page, id, actionRe) {
 
   // ── the critic's verdict ─────────────────────────────────────────────────────────────────────────────
   const verdict = fail === 0;
-  console.log('\n§CRITIC-VERDICT(J5) ' + (verdict ? '✅' : '🔴') + ' — Complete is now REAL on iDempiere\'s OWN surfaces. The form '
-    + 'Process ▶ pill AND the grid gear-batch route through __crud.process → the SHARED signed commitProcess lane '
+  console.log('\n§CRITIC-VERDICT(J5) ' + (verdict ? '✅' : '🔴') + ' — Complete is now REAL on iDempiere\'s OWN surfaces. The form\'s '
+    + 'Document Action dialog AND the grid gear-batch route through __crud.process → the SHARED signed commitProcess lane '
     + '(NOT the old in-memory preview): a signed op is committed + chain-verified, the new DocStatus reads-the-tip and '
     + 'SURVIVES RELOAD, and on an auto-generating doctype the fan-out (shipment + invoice) seals into the same signed '
     + 'group — the consequence set the ring proved (W-SO-COMPLETE-UI), now reached from iDempiere\'s own DocAction bar. '
