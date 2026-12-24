@@ -74,8 +74,7 @@
   // save(db, table, idCol, id, fields) - insert, or reactivate the row that is there (a model rolled back to IsActive='N' and staged again). Returns true when the row is new.
   function save(db, table, idCol, id, fields, after) {
     if (!isMissing(db, table, idCol + '=' + id)) {
-      if (RBREAK === 'again') db.run('UPDATE ' + table + " SET Updated='again' WHERE " + idCol + '=' + id);
-      db.run('UPDATE ' + table + " SET IsActive='Y' WHERE " + idCol + '=' + id); return false;
+      db.run('UPDATE ' + table + ' SET ' + (RBREAK === 'again' ? "Updated='again', " : '') + "IsActive='Y' WHERE " + idCol + '=' + id); return false;
     }
     fields[idCol.toLowerCase()] = id; put(db, table, fields, after); return true;
   }
