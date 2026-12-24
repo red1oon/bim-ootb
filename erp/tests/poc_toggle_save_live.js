@@ -28,7 +28,7 @@ const OUT = []; const say = (s) => { OUT.push(s); console.log(s); };
     const d0 = await saveDis();
     await page.click('#idmp-toolbar [data-tb="toggle"]'); await page.waitForTimeout(900);
     const mounted = !!(await page.$('#idmp-inline-mount [data-col]')), d1 = await saveDis();
-    const nav = await page.$eval('#idmp-recnav', e => e.textContent).catch(() => '');
+    const nav = await page.$eval('#idmp-recinfo-link', e => e.textContent).catch(() => '');
     // the redrawn toolbar must keep the record counter (regression caught by W-ERP-I18N "kept": nav went "" after the redraw)
     judge('T1-toggle-enables-save', recs ? (mounted && d0 === true && d1 === false && /\d+\D+\d+/.test(nav)) : null, 'gridRecords=' + recs + ' saveDisabled grid=' + d0 + ' →form=' + d1 + ' formMounted=' + mounted + ' recnav=' + JSON.stringify(nav));
     const cb = '#idmp-inline-mount input[data-col="issopricelist"]'; const was = await page.isChecked(cb);

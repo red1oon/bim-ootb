@@ -155,7 +155,6 @@ async function processVia(page, id, actionRe) {
     return r.length ? r[0].values.map(v => v[0]) : [];
   }, target ? target.id : 0);
   // ensure grid view, then tick the two rows
-  await page.evaluate(() => { const t = document.querySelector('#idmp-tabstrip .idmp-adtab.active') || document.querySelector('#idmp-tabstrip .idmp-adtab'); if (t) t.click(); });
   await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(400);
   const ticked = await page.evaluate((ids) => {
@@ -205,7 +204,6 @@ async function processVia(page, id, actionRe) {
     ok('ReActivate signs CO→IP (op-log readTip = IP)', String(tipRe) === 'IP', 'clicked=' + re.clicked + ' tip=' + tipRe);
 
     // back to grid, then Complete the now-IP order
-    await page.evaluate(() => { const t = document.querySelector('#idmp-tabstrip .idmp-adtab.active') || document.querySelector('#idmp-tabstrip .idmp-adtab'); if (t) t.click(); });
     await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(400);
     const co = await processVia(page, fanTarget.id, /complete/i);

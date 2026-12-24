@@ -107,7 +107,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     const n3 = PAGELOG.length; await openMenuById(53055); await page.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 20000 }); await pace(1500);
     const act = PAGELOG.slice(n3).findIndex(l => /§PLUGIN-ACTIVATE id=org.idempiere.mfg/.test(l)), win = PAGELOG.slice(n3).findIndex(l => /§IDEMPIERE window=Manufacturing Order\(53009\)/.test(l));
     fact('activate.order', 'activate@' + act + ' windowOpen@' + win + ' (activate must come first) state=' + await page.evaluate(() => window.PluginEngine._reg().get('org.idempiere.mfg').state));
-    fact('window.tabs', JSON.stringify(await page.$$eval('#idmp-tabstrip .idmp-adtab', e => e.map(x => x.textContent.trim()))));
+    fact('window.tabs', JSON.stringify(await require('./tab_nav.js').tabNames(page)));
     await hold(DRY ? 200 : 2500);
 
     // ═══ helpers for the order / collector beats ═══
@@ -115,7 +115,6 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     const optBy = async (col, re) => { const o = (await page.$$eval('#idmp-inline-mount select[data-col="' + col + '"] option', os => os.map(x => ({ v: x.value, t: x.text })))).find(x => x.v && re.test(x.t)); if (!o) throw new Error('no option ' + col + ' ' + re); return o; };
     const hselect = async (sel, val) => { GT.select++; await glide(sel); await page.selectOption(sel, val); await hold(DRY ? 60 : 500); };
     const tip = (q) => page.evaluate(x => window.__crud.withModelTrx(f => f(x)), q);
-    const TAB = (table) => '#idmp-tabstrip .idmp-adtab[title$="· ' + table + '"]';
     const GRIDROWS = () => page.$$eval('.idmp-grid tbody tr', e => e.length);
 
     // ═══ B4 prerequisite, OFF CAMERA (announced on the card as "set up for this demonstration"): Standard Costing, standard prices, on-hand ═══
@@ -153,12 +152,12 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     // the order's child tabs, read from the grid the user sees
     const ensureGrid = async () => { if (!(await page.locator('.idmp-grid tbody tr').count())) { await hclick('#idmp-toolbar [data-tb="toggle"]'); await hold(700); } };
     for (const [lbl, tbl] of [['Order Parent Product', 'PP_Order_BOM'], ['Components', 'PP_Order_BOMLine'], ['Workflow', 'PP_Order_Workflow'], ['Order Activity', 'PP_Order_Node'], ['Cost', 'PP_Order_Cost']]) {
-      const sel = '#idmp-tabstrip .idmp-adtab[title$="· ' + tbl + '"]'; if (!(await page.locator(sel).count())) { fact('tab.' + tbl, 'no tab'); continue; }
-      await hclick(sel); await pace(1300); fact('tab.' + lbl, (await page.$$eval('.idmp-grid tbody tr', e => e.length)) + ' rows in the grid');
+      if (!(await require('./tab_nav.js').tabs(page)).some(t => t.table === tbl)) { fact('tab.' + tbl, 'no tab'); continue; }
+      await require('./tab_nav.js').goTab(page, { table: tbl }, { click: hclick }); await pace(1300); fact('tab.' + lbl, (await page.$$eval('.idmp-grid tbody tr', e => e.length)) + ' rows in the grid');
     }
     // ═══ B5b complete the order (DocAction CO) ═══
     beat('b5b', 'Complete the order');
-    await hclick('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · PP_Order"]'); await pace(1000);
+    await require('./tab_nav.js').goTab(page, { table: 'PP_Order' }, { click: hclick }); await pace(1000);
     if (!(await page.locator('#idmp-inline-mount [data-col]').count())) { await hclick('#idmp-toolbar [data-tb="toggle"]'); await pace(900); }
     fact('order.docActions', JSON.stringify(await page.$$eval('[data-doc-action]', e => e.map(x => x.getAttribute('data-doc-action')))));
     fact('order.docstatusSelect', await page.$eval('#idmp-inline-mount select[data-col="docstatus"]', e => e.value + ' disabled=' + e.disabled).catch(() => 'absent'));
@@ -215,12 +214,12 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     await page.waitForTimeout(300); await hclick('#infowin-close, #idmp-infowin button[title="Close"]').catch(() => {}); await pace(500);
     await openMenuById(53082); await page.waitForSelector(NEWB, { timeout: 20000 }); await pace(1800);
     fact('cc.grid', (await page.$$eval('.idmp-grid tbody tr', e => e.length)) + ' collectors listed (the 3 the Backflush created + any seeded)'); await pace(2500);
-    await hclick('#idmp-tabstrip .idmp-adtab[title$="· PP_Cost_Collector"]').catch(() => {}); await pace(800);
+    await require('./tab_nav.js').goTab(page, { table: 'PP_Cost_Collector' }, { click: hclick }).catch(() => {}); await pace(800);
 
     // ═══ B9 a refusal: an order with no routing is refused and rolled back (nothing saved) ═══
     beat('b9', 'Refusal and rollback');
     await hclick('.idmp-wintab:has(.lbl:text-is("Manufacturing Order"))'); await pace(1000);
-    await hclick('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · PP_Order"]'); await pace(800);
+    await require('./tab_nav.js').goTab(page, { table: 'PP_Order' }, { click: hclick }); await pace(800);
     if (!(await page.locator('.idmp-grid tbody tr').count())) { await hclick('#idmp-toolbar [data-tb="toggle"]'); await pace(700); }
     const cntB = (await tip('SELECT COUNT(*) AS n FROM pp_order'))[0].n;
     await hclick(NEWB); await page.waitForSelector('#idmp-inline-mount .cfrow', { timeout: 10000 }); await pace(900);

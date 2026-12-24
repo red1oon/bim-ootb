@@ -53,10 +53,9 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
 
   const L = JSON.parse(fs.readFileSync(process.env.NC2_LEGACY || require('os').homedir() + '/bim-compiler/scripts/bridge/out/nc2_legacy.json', 'utf8'));
   const dbt = (await seed("SELECT COUNT(DISTINCT docbasetype) FROM c_doctype WHERE ad_client_id=11 AND isactive='Y'"))[0][0];
-  const TAB = n => '#idmp-tabstrip .idmp-adtab:text-is("' + n + '")';
   const toForm = async () => { if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); } };
   // Year 2033 + Create Periods (the NC-1 path)
-  await hc(TAB('Year')); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(500);
+  await require('./tab_nav.js').goTab(pg, 'Year'); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(500);
   await pg.fill(F('fiscalyear'), '2033'); await pg.locator(F('fiscalyear')).first().blur().catch(() => {}); await pg.waitForTimeout(300);
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1500);
   const yid = (await tip("SELECT c_year_id AS id FROM c_year WHERE fiscalyear='2033'"))[0];
@@ -68,7 +67,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   const st = async p => { const o = {}; (await tip("SELECT periodstatus AS s, COUNT(*) AS n FROM c_periodcontrol WHERE c_period_id=" + p + " GROUP BY 1")).forEach(r => o[r.s] = r.n); return o; };
   const ac = async p => { const o = {}; (await tip("SELECT periodaction AS s, COUNT(*) AS n FROM c_periodcontrol WHERE c_period_id=" + p + " GROUP BY 1")).forEach(r => o[r.s] = r.n); return o; };
   // Period tab, first period, form; run Open/Close All with an action; return {summary, params}
-  await hc(TAB('Period')); await pg.waitForTimeout(1300); await toForm();
+  await require('./tab_nav.js').goTab(pg, 'Period'); await pg.waitForTimeout(1300); await toForm();
   let optsSeen = null;
   const openCloseAll = async (act) => {
     await hc('[data-proc-btn]'); await pg.waitForSelector('[data-proc-param="PeriodAction"]', { timeout: 8000 });
@@ -92,8 +91,8 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   const got176 = (optsSeen || []).filter(x => x.v).map(x => x.v + '=' + x.t).sort();
   ok('NC2.5', 'PeriodAction control is a List offering legacy reference 176 (' + want176.length + ' entries, labels equal)', r.tag === 'SELECT' && JSON.stringify(got176) === JSON.stringify(want176), JSON.stringify({ tag: r.tag, got: got176, want: want176 }));
   // NC2.4: second period, Period Control tab, row SOO: set PeriodAction=O, Save, click Open/Close (168)
-  await hc('#idmp-toolbar [title^="Next record"]'); await pg.waitForTimeout(900);
-  await hc(TAB('Period Control')); await pg.waitForTimeout(1400);
+  await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(900);
+  await require('./tab_nav.js').goTab(pg, 'Period Control'); await pg.waitForTimeout(1400);
   const row = (await tip("SELECT c_periodcontrol_id AS id FROM c_periodcontrol WHERE c_period_id=" + P[1] + " AND docbasetype='SOO'"))[0];
   if (await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form'))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }   // §OPEN-MODE: a single-row child tab opens as a form
   const rows = await pg.$$eval('.idmp-grid tbody tr', t => t.map(x => x.textContent.slice(0, 80)));

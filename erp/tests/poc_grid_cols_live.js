@@ -52,8 +52,8 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const editName = async (pk) => {   // reach record `pk` with the toolbar's record navigation (First / Next), then edit its Name in the form
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
     if (pk != null) {
-      await hc('#idmp-toolbar button[title^="First record"]'); await pg.waitForTimeout(400);
-      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await hc('#idmp-toolbar button[title^="Next record"]'); await pg.waitForTimeout(300); }
+      await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(400);
+      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(300); }
     }
     const v = await pg.$eval(F('name'), e => e.value); await pg.fill(F('name'), v + ' .'); await pg.locator(F('name')).blur().catch(() => {});
     const from = logs.length; await hc('#idmp-toolbar [data-tb="save"]');
@@ -73,8 +73,8 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const gridText = () => pg.evaluate(() => { const c = document.getElementById('idmp-content'); return c ? c.innerText : ''; });
   // every record of the active tab, read in FORM view (the twin's grid shows only 7 columns - finding §ADMIN-3; Old/New Value are later fields)
   const formTexts = async () => { await toForm(); const out = []; const n = await pg.evaluate(() => window.IdmpGridTab.snapshot().rows.length);
-    await hc('#idmp-toolbar button[title^="First record"]');
-    for (let i = 0; i < n; i++) { out.push(await pg.evaluate(() => { const m = document.getElementById('idmp-inline-mount') || document.getElementById('idmp-content'); return [...m.querySelectorAll('input,select,textarea')].map(x => x.value).join(' | ') + ' || ' + m.innerText; })); if (i < n - 1) await hc('#idmp-toolbar button[title^="Next record"]'); }
+    await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); });
+    for (let i = 0; i < n; i++) { out.push(await pg.evaluate(() => { const m = document.getElementById('idmp-inline-mount') || document.getElementById('idmp-content'); return [...m.querySelectorAll('input,select,textarea')].map(x => x.value).join(' | ') + ' || ' + m.innerText; })); if (i < n - 1) await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     return out; };
   const legacyCols = (win) => JSON.parse(cp.execFileSync('docker', ['exec', '-i', 'postgres', 'psql', '-U', 'postgres', '-d', 'idempiere_pilot', '-tAq'], { input: "SET search_path=adempiere;\nSELECT coalesce(json_agg(col),'[]') FROM (SELECT lower(c.columnname) col FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id JOIN ad_tab t ON t.ad_tab_id=f.ad_tab_id WHERE t.ad_window_id=" + win + " AND t.tablevel=0 AND t.seqno=(SELECT min(seqno) FROM ad_tab x WHERE x.ad_window_id=" + win + " AND x.isactive='Y') AND f.isactive='Y' AND c.isactive='Y' AND f.isdisplayedgrid='Y' AND NOT (coalesce(f.ad_reference_id,c.ad_reference_id)=28 AND c.istoolbarbutton='Y') ORDER BY coalesce(f.seqnogrid,0), f.seqno, f.isdisplayed DESC, f.ad_field_id) q", encoding: 'utf8' }).trim());
   const screenCols = () => pg.evaluate(() => { const t = document.querySelector('#idmp-content .idmp-grid'); if (!t) return null; const r = t.querySelector('tbody tr[data-ad-record]');

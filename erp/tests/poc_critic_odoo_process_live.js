@@ -136,7 +136,6 @@ async function tapPill(page, pid) {
     return r.length ? r[0].values.map(v => v[0]) : [];
   });
   // ensure grid view: click the active tab name to drop back to grid
-  await page.evaluate(() => { const t = document.querySelector('#idmp-tabstrip .idmp-adtab.active') || document.querySelector('#idmp-tabstrip .idmp-adtab'); if (t) t.click(); });
   await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(400);
   const ticked = await page.evaluate((ids) => {

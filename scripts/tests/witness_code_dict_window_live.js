@@ -58,11 +58,11 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
       if (!leaf) { seen.wins.push({ table, leaf: false }); continue; } seen.leaves++;
       await pg.waitForTimeout(2500); await require('../../erp/tests/legacy_open.js').showAllRows(pg, { history: false });
       const grid = () => pg.evaluate(() => ({ cols: [...document.querySelectorAll('#idmp-content .idmp-grid thead th[data-ad-col]')].filter(th => th.style.display !== 'none').map(th => th.getAttribute('data-ad-col')), rows: document.querySelectorAll('#idmp-content .idmp-grid tbody tr').length,
-        text: [...document.querySelectorAll('#idmp-content .idmp-grid tbody tr')].slice(0, 200).map(r => r.textContent.trim()).filter(Boolean).length, tabs: [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].map(e => e.getAttribute('title')), labels: [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].map(e => e.textContent.trim()) }));
+        text: [...document.querySelectorAll('#idmp-content .idmp-grid tbody tr')].slice(0, 200).map(r => r.textContent.trim()).filter(Boolean).length, tabs: window.IdmpGridTab.tabs().map(t => 'TabLevel ' + t.level + ' · ' + t.table), labels: window.IdmpGridTab.tabs().map(t => t.name) }));
       const tb = () => pg.evaluate(() => { const b = n => { const e = document.querySelector('[data-tb="' + n + '"]'); return e ? (e.disabled ? 'disabled' : 'ENABLED') : 'absent'; }; return { new: b('new'), del: b('delete'), copy: b('copy') }; });
       const m = await grid(); m.tb = await tb();
       const dbRows = await pg.evaluate(t => window.__idmpDb.exec('SELECT COUNT(*) FROM ' + t)[0].values[0][0], table);
-      await pg.evaluate(() => { const t = document.querySelectorAll('#idmp-tabstrip .idmp-adtab')[1]; if (t) t.click(); }); await pg.waitForTimeout(2500);
+      await require('../../erp/tests/tab_nav.js').goTab(pg, 1); await pg.waitForTimeout(2500);
       const d = await grid(); d.tb = await tb();
       seen.wins.push({ table, leaf: true, cols: m.cols, rows: m.rows, text: m.text, dbRows, tabs: m.tabs.length, tabNames: m.labels, dCols: d.cols, dRows: d.rows, dText: d.text, tb: m.tb, dTb: d.tb });
     }

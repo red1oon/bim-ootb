@@ -93,7 +93,7 @@ async function browser() {
     // F1 + F3 (read-only form): every displayed field of every tab of every menu window, through the real _appendReadonlyFields
     const ro = await page.evaluate(() => {
       var H = window.__idmpFieldHelp, menu = H.menu(), box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-9999px;top:0'; document.body.appendChild(box);
-      var out = { windows: menu.windows.length, tabs: 0, expected: 0, rendered: 0, okLabel: 0, okVal: 0, okPanel: 0, bad: [], badPanel: [], dev: 0, tips: 0 };
+      var out = { windows: menu.windows.length, tabs: 0, expected: 0, rendered: 0, okLabel: 0, okVal: 0, okPanel: 0, seen: 0, bad: [], badPanel: [], dev: 0, tips: 0 };
       var dev = /^[A-Za-z_][A-Za-z0-9_]* · /;
       menu.windows.forEach(function (wid) {
         var w; try { w = H.windowModel(wid); } catch (e) { return; } if (!w || !w.tabs) return;
@@ -103,15 +103,15 @@ async function browser() {
           out.expected += exp.length;
           var byCol = {}; exp.forEach(function (r) { byCol[String(r.cn).toLowerCase()] = r; });
           box.innerHTML = ''; var form = H.readonlyForm(tab, null); box.appendChild(form);
-          form.querySelectorAll('.idmp-fld[data-ad-column]').forEach(function (fld) {
+          form.querySelectorAll('.cfrow[data-ad-column]').forEach(function (fld) {
             var r = byCol[String(fld.getAttribute('data-ad-column')).toLowerCase()]; if (!r) return;
             out.rendered++;
             var d = r.d == null ? '' : String(r.d), want = d.length ? d : null;
-            var lb = fld.querySelector('label'), v = fld.querySelector('.val');
+            var lb = fld.querySelector('.cfl'), v = fld.querySelector('[data-box-txt],.cfimg') || fld.querySelector('.cfi');
             var tl = lb && lb.hasAttribute('title') ? lb.title : null, tv = v && v.hasAttribute('title') ? v.title : null;
             [tl, tv].forEach(function (t) { if (t != null) { out.tips++; if (dev.test(t)) out.dev++; } });
             if (tl === want) out.okLabel++; if (tv === want) out.okVal++; else if (out.bad.length < 3) out.bad.push(wid + '/' + tab.id + '/' + r.cn + ' got=' + JSON.stringify(tv) + ' want=' + JSON.stringify(want));
-            if (v) { v.focus(); var got = document.getElementById('idmp-help-tooltip').innerHTML, wantP = window.__fhExpect(fld.querySelector('label') ? fld.querySelector('label').textContent : r.nm, r.d, r.h);
+            if (v && v.offsetParent) { out.seen++; v.focus(); var got = document.getElementById('idmp-help-tooltip').innerHTML, wantP = window.__fhExpect(r.nm, r.d, r.h);
               if (got === wantP) out.okPanel++; else if (out.badPanel.length < 2) out.badPanel.push(r.cn + ' got=' + JSON.stringify(got.slice(0, 80)) + ' want=' + JSON.stringify(wantP.slice(0, 80))); }
           });
         });
@@ -124,7 +124,7 @@ async function browser() {
       k.chk('F1 read-only form: label tooltip = AD_Field.Description (none when empty)', ro.okLabel === ro.rendered, ro.okLabel + '/' + ro.rendered);
       k.chk('F1 read-only form: value tooltip = AD_Field.Description (none when empty)', ro.okVal === ro.rendered, ro.okVal + '/' + ro.rendered + (ro.bad.length ? ' first wrong: ' + ro.bad.join(' | ') : ''));
       k.chk('F1 read-only form renders every displayed non-key field the dictionary lists', ro.rendered === ro.expected, ro.rendered + '/' + ro.expected + ' (a field hidden by the renderer is counted, not excused)');
-      k.chk('F3 focus -> the panel shows header / description / help as HelpController', ro.okPanel === ro.rendered, ro.okPanel + '/' + ro.rendered + (ro.badPanel.length ? ' first wrong: ' + ro.badPanel.join(' | ') : ''));
+      k.chk('F3 focus -> the panel shows header / description / help as HelpController', ro.seen > 0 && ro.okPanel === ro.seen, ro.okPanel + '/' + ro.seen + ' on screen of ' + ro.rendered + ' drawn (the others are hidden by their display logic or in a folded group)' + (ro.badPanel.length ? ' first wrong: ' + ro.badPanel.join(' | ') : ''));
     }
     // F5 (+F2): every parameter of every menu process with parameters, through the real renderProcParamForm
     const pr = await page.evaluate(() => {

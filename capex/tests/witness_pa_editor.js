@@ -82,8 +82,8 @@ const server = http.createServer((req, res) => { const f = path.join(ROOT, decod
     const gid = (await q("SELECT PA_Goal_ID FROM PA_Goal WHERE Name='" + GOAL + "' AND AD_Client_ID=11"))[0][0];
     await openWin(212);
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
-    await hc('#idmp-toolbar button[title^="First record"]');
-    for (let i = 0; i < 80; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(gid)) break; await hc('#idmp-toolbar button[title^="Next record"]'); }
+    await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); });
+    for (let i = 0; i < 80; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(gid)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     const at = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey);
     const F = (c) => '#idmp-inline-mount [data-col="' + c + '"]';
     const before = await pg.evaluate(() => { const o = {}; ['measuretarget', 'measureactual', 'goalperformance', 'datelastrun'].forEach(c => { const e = document.querySelector('#idmp-inline-mount [data-col="' + c + '"]'); o[c] = e ? (e.value !== undefined ? e.value : e.textContent) : null; }); return o; });
