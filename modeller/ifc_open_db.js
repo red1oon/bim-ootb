@@ -49,6 +49,9 @@
     var ex = await ctx.Core.extractToDb({ onModel: onModel, nativeMaps: ctx.nativeMaps || null, GridRead: ctx.GridRead, GeorefFrame: ctx.GeorefFrame, forceGeorefOffset: ctx.forceGeorefOffset, WebIFC: ctx.WebIFC, ifcApi: ctx.ifcApi, ifcData: ctx.bytes, db: ctx.Core.sqljsDb(db), Buf: ctx.Core.browserBuf,
       buildingName: ctx.name, sourceName: ctx.name + '.ifc', log: log, progress: ctx.progress || function () {} });
     if (cap) SS.writeTables(db, cap);
+    // §SAVE-OPENED (prompts/RVT_LANE.md §MODELLER-SAVE-KEEPS): the file's own length unit, the key and the '' = not stated the Viewer's import writes (viewer/import_db_builder.js); a plan's base scale follows it
+    var DictSave = (typeof self !== 'undefined' && self.DictSave) || (typeof require === 'function' ? require('../common/dict_save.js') : null);
+    if (DictSave) DictSave.replace(db, 'project_metadata', { key: 'length_unit_m', value: ex && ex.lengthUnitM ? String(ex.lengthUnitM) : '' });
     var total = one(db, 'SELECT count(*) FROM elements_meta'), r = residentRule(db, ctx.drop);
     var kept = one(db, 'SELECT count(*) FROM elements_meta'), psetRows = has(db, 'element_pset_common') ? one(db, 'SELECT count(*) FROM element_pset_common') : 0;
     var ms = Date.now() - t0;

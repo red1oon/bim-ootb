@@ -100,12 +100,15 @@
 
     // Build an IFC4 model from the op-log GEOM features; returns { bytes, walls, openings, rels }.
     // opts.carried (§M3B-CARRY, viewer_db_export.js): { ops: [{id,op_type,parameters,outputGuid,carried:{guid,name}}], skipDerivedClasses: Set } — the opened building's authored non-ARC bodies, folded for this export only.
+    // opts.opened (§SAVE-OPENED, viewer_db_export.js openedModel): { cls, name, box: { guid: … }, own } — the save is written ON the opened building's database. An opened element keeps its GlobalId and name here;
+    // with own (that database holds the bodies itself) an unedited one is not written at all (its rows stay as they are). Returned as `opened`: { kept, edited, noMesh, levels }. No other caller passes it: the .ifc export is unchanged.
     async build(opts) {
-      const carried = (opts && opts.carried) || null;
+      const carried = (opts && opts.carried) || null, opened = (opts && opts.opened) || null;
       _reserved = carried && carried.ops.length ? new Set(carried.ops.map(o => o.carried.guid)) : null;
-      try { return await this._build(carried); } finally { _reserved = null; }
+      if (opened) _reserved = new Set([...(_reserved || []), ...Object.keys(opened.cls)]);
+      try { return await this._build(carried, opened); } finally { _reserved = null; }
     },
-    async _build(carried) {
+    async _build(carried, opened) {
       const api = await this._init();
       const T = window.WebIFC;
       let ops = window.Bonsai.oplog._geomOps();            // [{id, op_type, parameters, parent}]
@@ -134,7 +137,7 @@
       }
       if (carried && carried.ops.length) ops = ops.concat(carried.ops);   // after every ARC/walked insert, so a carried cut finds its host + filling products
       const _cutMoves = window.CutMove ? window.CutMove.netOverrides(ops) : null;   // §CUT-MOVE/§CUT-RESIZE: net void overrides (cut_move.js, one definition)
-      if (!ops.length) throw new Error('nothing authored to export');
+      if (!ops.length && !opened) throw new Error('nothing authored to export');
       const mID = api.CreateModel({ schema: 'IFC4', name: 'bonsai_model.ifc' });
       const len = v => api.CreateIfcType(mID, T.IFCLENGTHMEASURE, v);
       const real = v => api.CreateIfcType(mID, T.IFCREAL, v);
@@ -379,7 +382,9 @@
       if (_scene) for (const m of _scene.children) if (m.isMesh && m.userData && m.userData.featureId != null) _meshByFid.set(m.userData.featureId, m);
       const _fidByGuid = (typeof window !== 'undefined' && window.__arcFidByGuid) || {};
       const _edited = new Set(), _srcHosts = [], productByGuid = new Map();
-      if (_src) {   // what the person edited: the ledger's owner (EditDelta.netEdits: MOVE / SCALE / ROTATE / GRID_MOVE) + any other op's parent + room-move members; the bbox check below is the net
+      const _open = opened ? { kept: [], edited: [], noMesh: [], levels: !!_lvT, used: new Set(), mayKeep: !!opened.own && !_lvT && !_types } : null;   // a level or type row can change any element's facts: nothing is skipped then
+      if (_open) ops.forEach(o => { if (o.op_type !== 'GEOM_INSERT' && window.Bonsai._touchHost) (window.Bonsai._touchHost(o, ops) || []).forEach(f => _edited.add(String(f))); });   // the fold's own rule of what a row touches
+      if (_src || _open) {   // what the person edited: the ledger's owner (EditDelta.netEdits: MOVE / SCALE / ROTATE / GRID_MOVE) + any other op's parent + room-move members; the bbox check below is the net
         if (window.EditDelta && window.EditDelta.netEdits) window.EditDelta.netEdits(ops).forEach((n, f) => { if (n.ops) _edited.add(String(f)); });
         ops.forEach(o => { if (o.op_type === 'GEOM_INSERT') return; const P = o.parameters || {}; [o.parent, P.parent].forEach(x => { if (x != null) _edited.add(String(x)); });
           if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && m.featureId != null) _edited.add(String(m.featureId)); });
@@ -448,6 +453,9 @@
       const walkSets = new Map(), WALK_SET = 'BIMOOTB_Walk';
       const AP = window.Dxf2Ifc ? window.Dxf2Ifc.appearance({ api, T, mID, enumOf, label, gid: spatialGid }) : null;   // §L26 colours + the evidence set Dxf2Bim_Evidence from the body's typing
       let seedColoured = 0, seedPsets = 0, seedGlass = 0;
+      // the opened element this row IS (the Modeller's own fid -> guid bridge), only for an extracted seed of the same class, once
+      const _openedGuid = (op, fid) => { if (!_open || op.carried || op.parameters.provenance !== 'recovered:extracted') return null;
+        const g = _guidByFid[op.id] != null ? _guidByFid[op.id] : _guidByFid[fid]; return g != null && opened.cls[g] === op.parameters.ifc_class && !_open.used.has(g) ? g : null; };
       let derivedSkipped = 0, carriedIns = 0, carriedCuts = 0, carriedCutNoHost = 0;
       for (const op of ops) {
         _curOp = op;
@@ -467,8 +475,15 @@
             if (fo && fo.positions && fo.positions.length) mesh = _arrMesh(fo.positions, fo.indices);
             carriedIns++;
           }
+          const _og = _openedGuid(op, fid); if (_og) _open.used.add(_og);
+          if (_og && !mesh) _open.noMesh.push(_og);
           if (!mesh) { seedNoMesh++; continue; }   // NO SILENT BOX — counted and named in §IFC-SEED below
           const _sg = _src ? (op.carried ? op.carried.guid : (_guidByFid[op.id] != null ? _guidByFid[op.id] : _guidByFid[fid])) || null : null, _srow = _sg ? _src.byGuid[_sg] : null;   // the seed's GlobalId: the Modeller's own fid -> guid bridge (§ARC-1), never the op's hash
+          if (_og) {   // the box is the net for an edit no row names; no stored box = not provable, so the body is written again
+            let b0 = opened.box[_og]; if (!b0 && window.Bonsai.library) { let fo = null; try { fo = window.Bonsai.library.foldInsert(op, null, null); } catch (e) { fo = null; } if (fo && fo.positions && fo.positions.length) b0 = _meshBox(_arrMesh(fo.positions, fo.indices)); }   // no stored box (a Viewer-made database): the row's own first place, by the renderer's fold
+            const ed = _isEd(op.id, _og) || _isEd(fid, null) || !b0 || !(_SS && _SS.unchangedBox(_meshBox(mesh), b0));
+            if (ed) _open.edited.push(_og); else { _open.kept.push(_og); if (_open.mayKeep) continue; }
+          }
           let srcRep = null, srcPl = null;
           if (_srow) { const why = _srcWhy(op, fid, _sg, mesh);
             if (why) srcStat[why]++;
@@ -493,7 +508,7 @@
             const gp = mesh.geometry.attributes.position, vv = []; for (let i = 0; i < gp.count; i++) vv.push([gp.getX(i), gp.getY(i), gp.getZ(i)]);
             pdx = window.Dxf2Ifc.openingAttrs(ent, window.Dxf2Ifc.bboxOf(vv), { api, T, mID, enumOf }, tp && tp.PredefinedType);
           }
-          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : gn++, pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
+          const prodE = productFromRep(rep, T[ent], (_og && opened.name[_og]) || (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : (_og || gn++), pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
           if (_sg) productByGuid.set(_sg, prodE);
           if (srcRep && _src.openingsOf(_sg).length) _srcHosts.push([prodE, _sg]);
           if (tp) seedTyped++;
@@ -552,13 +567,14 @@
           const rect = api.CreateIfcEntity(mID, T.IFCRECTANGLEPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Void'), rectPlace, plm(dx || 1e-3), plm(dy || 1e-3));
           const voidSolid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, rect, place3([cx, cy, z0]), z3(), plm(dz || 1e-3));
           // §WALL-XF: a host moved / rotated AFTER its cut carries the hole with it in the fold; the opening's placement is that same motion
+          const _oo = _open && !op.carried && op.parameters.slide ? op.parameters.slide.opening : null, _ogd = _oo && !_open.used.has(_oo) ? _oo : null; if (_ogd) _open.used.add(_ogd);   // §SAVE-OPENED: a hole the opened model states keeps its GlobalId
           const _at = op.carried ? null : _CUTAT[String(op.id)], _hx = _at ? _XF[String(_at.parent)] : null;
           let _opl = null;
           // §8b (SPEC_DAGEVU_SLIDE.md): a turned void = its straight box placed by the turn about its own centre (composed as F ∘ A⁻¹ with A the turn back)
           const _trn = yaw ? { c: Math.cos(yaw), s: -Math.sin(yaw), tx: cx - Math.cos(yaw) * cx - Math.sin(yaw) * cy, ty: cy + Math.sin(yaw) * cx - Math.cos(yaw) * cy, tz: 0 } : null, _id = { c: 1, s: 0, tx: 0, ty: 0, tz: 0 };
           if ((_at && _hx) || _trn) { if (_hx && (_hx.nonRigid || _at.nonRigid)) xfStat.openingsNonRigid++; else { let M = _at && _hx ? xfCompose(_hx, _at) : _id; if (_trn) M = xfCompose(M, _trn); M = xfBoxProper(M, cy); if (_isMoved(M)) { _opl = xfPlacement(M, 0); xfStat.openingsMoved++; } } }
-          const opening = _opl ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [voidSolid]), T.IFCOPENINGELEMENT, 'Opening ' + op.id, gn++, [null, null], null, _opl)
-            : product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : gn++, [null, null]);
+          const opening = _opl ? productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [voidSolid]), T.IFCOPENINGELEMENT, 'Opening ' + op.id, _ogd || gn++, [null, null], null, _opl)
+            : product(voidSolid, T.IFCOPENINGELEMENT, op.carried ? (op.carried.name || 'Opening') : 'Opening ' + op.id, op.carried ? op.carried.guid : (_ogd || gn++), [null, null]);
           if (op.carried) { carriedCuts++; if (!(wallByFeature.get(op.parent) || productByFeature.get(op.parent))) carriedCutNoHost++; }
           openings++;
           const wall = wallByFeature.get(op.parent) || productByFeature.get(op.parent);
@@ -628,6 +644,9 @@
           if (!firstArray) firstArray = { count, memberCount: memberHandles.length, sharedGeometry: !!repMap };
         }
       }
+
+      // §SAVE-OPENED: nothing new and nothing edited: there is no file to write, the opened database is the model
+      if (_open && _open.mayKeep && !_open.edited.length && !gn && !seeded && !openings) { api.CloseModel(mID); console.log(TAG + ' §SAVE-OPENED kept=' + _open.kept.length + ' edited=0 new=0: no IFC built'); return { bytes: null, opened: _open, openings: 0, walls: 0, seeded: 0 }; }
 
       // §TYPE T4: one IfcWallType per USED type (Name = its name), its IfcMaterialLayerSet when it has layers (associated to the type, and to each
       // instance through an IfcMaterialLayerSetUsage at that wall's own offset), and ONE IfcRelDefinesByType over its instances — the same relation
@@ -734,7 +753,7 @@
       console.log(TAG + ' §IFC-SEED seeded=' + seeded + ' tris=' + seedTris + ' anchorsExcluded=' + seedAnchors +
         ' noMeshSkipped=' + seedNoMesh + ' proxyTyped=' + seedProxy + ' typed=' + seedTyped + ' coloured=' + seedColoured + ' glass=' + seedGlass + ' psets=' + seedPsets + ' byClass=' + JSON.stringify(seedByClass));
       return { bytes, walls, openings, rels, arrays, arrayMembers, firstWall, firstArray, slabs: slabCls,
-               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null };
+               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null, opened: _open };
     },
 
     // Build + trigger a browser download of the .ifc file.

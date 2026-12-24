@@ -639,6 +639,6 @@
 
   function _log(m) { if (typeof console !== 'undefined') console.log(m); }
 
-  return { buildSeedOps: buildSeedOps, buildBridge: buildBridge, seedArc: seedArc, colorFor: colorFor, realRgb: realRgb, alphaFor: alphaFor, ARC_CLASSES: ARC_CLASSES,
+  return { readerRefusedMap: _readerRefusedMap, buildSeedOps: buildSeedOps, buildBridge: buildBridge, seedArc: seedArc, colorFor: colorFor, realRgb: realRgb, alphaFor: alphaFor, ARC_CLASSES: ARC_CLASSES,
     TAG: TAG, LOD300_CATALOG: LOD300_CATALOG, LOD300_TOL: LOD300_TOL, matchLod300: _matchLod300 };
 });

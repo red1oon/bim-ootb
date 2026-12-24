@@ -789,11 +789,12 @@ async function extractToDb(ctx) {
   const storeyElevRows = [];   // §L1.6: { guid, name, attr, z } metres
   let gridRes = null;   // §IFC-GRID (prompts/DISC_WALK_DRAWN_MAINS.md §4.2a): the file's stated grid, read by common/ifc_grid_read.js
   const doorOpCount = { style: 0, type: 0, occurrence: 0, none: 0, noPlacement: 0 };
+  let lengthUnitM = null;   // metres per length unit of the file, by its own IfcUnitAssignment (null: not stated)
   let typeScale = null;   // §TYPE-DEF: the storeys' length rule (uScale below), for layer thicknesses
   try {
     const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
     const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
-    const lengthScale = fileLengthScale(ifcApi, modelID, WebIFC);   // §TYPE-DEF: moved verbatim into one function (gen_type_patch.js reads the same rule)
+    const lengthScale = lengthUnitM = fileLengthScale(ifcApi, modelID, WebIFC);   // §TYPE-DEF: moved verbatim into one function (gen_type_patch.js reads the same rule)
     if (GF) georef = GF.readSite(ifcApi, modelID, WebIFC, lengthScale, log);   // §ONE-FRAME: IfcSite lat/long, TrueNorth, IfcMapConversion — read, never invented
     const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -1246,7 +1247,7 @@ async function extractToDb(ctx) {
   db.exec('COMMIT');
   log(`§SUMMARY elements=${elements.length} geometries=${geometries.length} uniqueHashes=${seenHashes.size} 4D_tasks=${tasks.length}`);
   log(`§S18_SPATIAL_STRUCTURE buildings=${Object.keys(buildingMap).length} storeys=${Object.keys(storeyMap).length} storeysWithElevation=${Object.values(storeyElevation).filter(v => v != null).length} storeysWithRealParent=${Object.keys(storeyParentBuildingGuid).length} relAggregates=${Object.keys(storeyParentBuildingGuid).length}`);
-  return { georefOffset, georef, pin: georefPin };   // §ONE-FRAME: a federation caller pins the next file with georefOffset (ctx.forceGeorefOffset)
+  return { georefOffset, georef, pin: georefPin, lengthUnitM };   // §ONE-FRAME: a federation caller pins the next file with georefOffset (ctx.forceGeorefOffset)
 }
 
 // §L5.8: a second IFC (e.g. the structural model of a federated set) contributes ONLY the listed classes (default IfcColumn) to the main DB: the column axes are

@@ -121,7 +121,8 @@
  ],
  "new": [
   {"file":"viewer/grid_overlay.js","line":65,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"remove","via":"run","cols":["source"],"where":[]},
-  {"file":"viewer/grid_overlay.js","line":68,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"insert","via":"run","cols":["view_id","name","kind","source","scale","ox","oy","oz","rx","ry","rz","ux","uy","uz","lx","ly","lz","cut_z","depth","crop","camera","storey","source_ref","source_sha","read_at","confidence"],"where":[]}
+  {"file":"viewer/grid_overlay.js","line":68,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"insert","via":"run","cols":["view_id","name","kind","source","scale","ox","oy","oz","rx","ry","rz","ux","uy","uz","lx","ly","lz","cut_z","depth","crop","camera","storey","source_ref","source_sha","read_at","confidence"],"where":[]},
+  {"file":"modeller/ifc_open_db.js","line":54,"commit":"1a011e449","fn":"open","table":"project_metadata","verb":"replace","via":"run","cols":["key","value"],"where":[]}
  ],
  "stays": [
   {"file":"viewer/find_erp_push.js","line":496,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","sql":"UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?","why":"no schema to prove against: the column BIM_ViewerURL is added at run time by erp/ad_bim_link_overlay.js, the ERP seed does not hold it"},
