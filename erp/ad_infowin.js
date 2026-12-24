@@ -357,7 +357,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var dt = tabBody.querySelector('[data-act="detail"]'); if (dt) dt.addEventListener('change', function () { state.detail = dt.checked; loadTab(); });
       log('§INFOWIN tab=' + t.id + ' key=' + state.sel.k + ' rows=' + (res.rows ? res.rows.length : 0) + (res.rows && res.rows.length ? ' row0=' + JSON.stringify(res.rows[0]) : '') + (res.totals ? ' totals=' + JSON.stringify(res.totals) : ''));
     }
-    setDefaults(); display(); draw();
+    setDefaults(); display(); draw(); if (def.general) says();   // InfoGeneralPanel :112-116 writes its status on opening
     if (opts.query != null && String(opts.query) !== '') queryValue(String(opts.query));
     else if (eds.some(function (e) { return e.def.isqueryafterchange === 'Y'; })) auto();   // the editors' first values fire the same event as a typed one (addSelectionColumn :2325)
     // processQueryValue :750-880 — the text of the field: split at the identifier separator over the identifiers, else identifier by identifier until rows are found; nothing found -> the text stays in the first box
