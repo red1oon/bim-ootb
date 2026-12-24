@@ -92,6 +92,46 @@
     var cell = function (v) { v = v == null ? '' : String(v); return v === '' ? '' : /[^\p{L}\p{Nd}]/u.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     return [heads].concat(rows).map(function (r) { return r.map(cell).join(d) + '\n'; }).join('');
   }
-  var api = { NEW: NEW, accessible: accessible, fromTable: fromTable, fromGrid: fromGrid, copied: copied, tableItems: tableItems, gridItems: gridItems, ops: ops, delimited: delimited };
+  // ── the popup under the button (panel/action/ReportAction) ──
+  //   open(host, ctx, anchor): ctx = { tableId, windowId, fields, custom }; host also gives commit(ops) -> Promise<bool>, canExport, canNew (the role may open the Print Format window), nameOf(column) (the element's name),
+  //   run({ formatId, currentRow, ext }) (the page prints through its one viewer, or saves the file). The list is made ready first: a table with no format of this tenant gets one HERE, before the popup shows.
+  var FILES = ['ps', 'xml', 'pdf', 'html', 'txt', 'ssv', 'csv', 'xlsx', 'xls'];   // :150-158, the last one chosen
+  function ready(host, ctx) {   // -> Promise<{ list, made }>
+    var a = accessible(host, ctx.tableId, ctx.windowId), made = a.copy ? copied(host, a.copy.id) : a.make ? fromTable(host, ctx.tableId) : null;
+    if (!made) return Promise.resolve({ list: a.list, made: 0 });
+    return host.commit(ops(host, made)).then(function (ok) { console.log('§PRINTFORMAT made table=' + ctx.tableId + ' how=' + (a.copy ? 'copy of ' + a.copy.id : 'from the table') + ' name=' + JSON.stringify(made.format.name) + ' items=' + made.items.length + ' committed=' + !!ok); return { list: accessible(host, ctx.tableId, ctx.windowId).list, made: ok ? 1 : 0 }; });
+  }
+  function open(host, ctx, anchor) {
+    var doc = root.document, old = doc.getElementById('idmp-report-pop'); if (old) { old._close(); return Promise.resolve(null); }
+    var el = function (tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    return ready(host, ctx).then(function (r) {
+      var pop = el('div'), sel = el('select'), files = el('select'), grid = el('div', 'rp-grid'), foot = el('div', 'rp-foot'), row = function (label, node) { grid.appendChild(el('span', 'rp-lab', label)); var c = el('div', 'rp-cell'); c.appendChild(node); grid.appendChild(c); return c; };
+      var check = function (key, en, name) { var l = el('label'), i = el('input'); i.type = 'checkbox'; i.setAttribute('data-report', name); l.appendChild(i); l.appendChild(el('span', null, host.msg(key, en))); l.box = i; return l; };
+      pop.id = 'idmp-report-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', host.msg('Report', 'Report'));
+      r.list.forEach(function (f) { var o = el('option', null, f.name); o.value = f.id; sel.appendChild(o); }); if (host.canNew) { var n = el('option', null, '** ' + host.msg('NewReport', 'New Report') + ' **'); n.value = NEW; sel.appendChild(n); }
+      sel.setAttribute('data-report', 'format'); files.setAttribute('data-report', 'type');
+      FILES.forEach(function (x) { var o = el('option', null, x + ' - ' + host.msg('File' + x.toUpperCase(), x)); o.value = x; files.appendChild(o); }); files.selectedIndex = FILES.length - 1; files.style.display = 'none';
+      var cur = check('CurrentRowOnly', 'Current Row Only', 'current'), exp = check('Export', 'Export', 'export'), all = check('AllColumns', 'All Columns', 'all');
+      row(host.nameOf('AD_PrintFormat_ID'), sel); row('', cur); if (host.canExport) row('', exp).appendChild(files); row('', all);
+      var shown = function () { all.style.visibility = Number(sel.value) === NEW ? '' : 'hidden'; }; shown(); sel.addEventListener('change', shown);
+      exp.box.addEventListener('change', function () { files.style.display = exp.box.checked ? '' : 'none'; });
+      pop._close = function () { doc.removeEventListener('mousedown', out, true); pop.remove(); };
+      var out = function (e) { if (!pop.contains(e.target)) pop._close(); };
+      var button = function (key, cls, ico, fn) { var b = el('button', cls); b.type = 'button'; b.title = host.msg(key, key); b.setAttribute('data-report', key.toLowerCase()); if (root.OverlayKit && root.OverlayKit.ico) b.innerHTML = root.OverlayKit.ico(ico, 16); else b.textContent = b.title; b.addEventListener('click', fn); foot.appendChild(b); };
+      button('OK', 'ok', 'check', function () {
+        var id = Number(sel.value), o = { currentRow: cur.box.checked, ext: exp.box.checked ? files.value : null }; pop._close();
+        if (id !== NEW) { o.formatId = id; host.run(o); return; }
+        var made = fromGrid(host, ctx.tableId, ctx.fields, ctx.custom, all.box.checked); if (!made) return;
+        host.commit(ops(host, made)).then(function (ok) { console.log('§PRINTFORMAT made table=' + ctx.tableId + ' how=from the grid name=' + JSON.stringify(made.format.name) + ' items=' + made.items.length + ' committed=' + !!ok); if (!ok) return;
+          var f = accessible(host, ctx.tableId, ctx.windowId).list.filter(function (x) { return x.name === made.format.name; })[0]; if (f) { o.formatId = f.id; host.run(o); } });
+      });
+      button('Cancel', 'cancel', 'xmark', pop._close);
+      pop.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); pop._close(); } });
+      pop.appendChild(grid); pop.appendChild(foot); var b = anchor().getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(b.left, root.innerWidth - 454)) + 'px'; pop.style.top = b.bottom + 'px';
+      doc.body.appendChild(pop); sel.focus(); doc.addEventListener('mousedown', out, true);
+      console.log('§REPORT_POPUP table=' + ctx.tableId + ' made=' + r.made + ' formats=' + JSON.stringify(Array.prototype.map.call(sel.options, function (x) { return x.textContent; }))); return pop;
+    });
+  }
+  var api = { NEW: NEW, open: open, ready: ready, accessible: accessible, fromTable: fromTable, fromGrid: fromGrid, copied: copied, tableItems: tableItems, gridItems: gridItems, ops: ops, delimited: delimited };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AdPrintFormat = api;
 })(typeof window !== 'undefined' ? window : globalThis);
