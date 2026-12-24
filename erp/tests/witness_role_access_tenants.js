@@ -81,8 +81,9 @@ const counts = (q, roleId) => KINDS.map(k => q('SELECT count(*) AS n FROM ' + ta
     heal(db); if (BREAK === 'manual' && manual.length) db.run('INSERT INTO ad_process_access (ad_process_id, ad_role_id, isactive) VALUES (104,' + Number(manual[0].ad_role_id) + ",'Y')");
     ok('T2', 'a manual role of a shard gets nothing', manual.length ? J(had) === J(manual.map(r => counts(q, r.ad_role_id))) : null, J(manual.map(r => r.ad_role_id)) + ' before ' + J(had) + ' after ' + J(manual.map(r => counts(q, r.ad_role_id)))); }
   // T3 second load of the persisted database
-  { const a = fresh(before), first = heal(a), b = fresh(a.export()), second = heal(b), q = reader(b);
-    if (BREAK === 'twice') b.run("INSERT INTO ad_process_access SELECT * FROM ad_process_access LIMIT 1");
+  { const a = fresh(before), first = heal(a), b = fresh(a.export()), q = reader(b);
+    if (BREAK === 'twice') b.run('DELETE FROM ad_form_access WHERE rowid=(SELECT max(rowid) FROM ad_form_access)');   // a second load with work left, over every role
+    const second = heal(b, { all: BREAK === 'twice' });
     const dup = KINDS.reduce((n, kind) => n + q('SELECT count(*) AS n FROM (SELECT 1 FROM ' + table(kind) + ' GROUP BY ad_role_id, ' + KEY[kind].join(', ') + ' HAVING count(*)>1)')[0].n, 0);
     const added = o => Object.values(o.added).reduce((n, x) => n + x, 0);
     ok('T3', 'a second load adds 0 rows and leaves no duplicate (role, record) pair', added(first) ? added(second) === 0 && dup === 0 : null, 'first +' + added(first) + ' (' + first.healed + ' roles of ' + first.roles + ', ' + J(first.added) + ') second +' + added(second) + ' duplicates=' + dup); }
