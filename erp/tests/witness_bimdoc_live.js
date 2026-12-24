@@ -79,7 +79,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const rd = sql => page.evaluate(s => window.__tipRead.rows(s), sql);       // THE reader: base + signed tip
   const dq = sql => page.evaluate(s => { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; }, sql);   // the dictionary as the page holds it
   const snap = () => page.evaluate(() => window.IdmpGridTab.snapshot());
-  const setv = (col, v) => page.evaluate(([c, v]) => { const e = document.querySelector('#idmp-inline-mount select[data-col="' + c + '"], #idmp-inline-mount input[data-col="' + c + '"]'); if (!e) return 'nofield';
+  const setv = (col, v) => page.evaluate(([c, v]) => { const e = document.querySelector('#idmp-inline-mount select[data-col="' + c + '"], #idmp-inline-mount input[data-col="' + c + '"], #idmp-inline-mount textarea[data-col="' + c + '"]'); if (!e) return 'nofield';
     e.value = String(v); if (e.tagName !== 'SELECT') { e.dispatchEvent(new Event('change', { bubbles: true })); e.dispatchEvent(new Event('input', { bubbles: true })); } return e.value; }, [col, v]);   // no change event on a picker: its dependents refilter and empty a key the picker does not list yet
 
   const tabClick = async name => { await require('./tab_nav.js').goTab(page, name); await sleep(1500); };
@@ -208,7 +208,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   }
   async function openDoc(key) { await boot('&window=' + W_ID); const cur = await selectRow(ID[key]); if (String(cur) !== String(ID[key])) say('§W-BIMDOC openDoc ' + key + ' wanted=' + ID[key] + ' current=' + cur); await sleep(800); }
   const barActs = async () => (await require('./doc_action.js').list(page)) || [];
-  const chip = () => page.evaluate(() => (document.querySelector('#idmp-content [data-col="docstatus"]') || {}).value || null);
+  const chip = () => page.evaluate(() => { const e = document.querySelector('#idmp-content [data-col="docstatus"]'); return !e ? null : e.selectedOptions && e.selectedOptions[0] ? e.selectedOptions[0].text : e.value; });
   const status = async key => ((await rd("SELECT docstatus, reversal_id, processed FROM bim_document WHERE bim_document_id=" + ID[key]))[0]) || null;
   async function act(key, a) {
     await openDoc(key); const n0 = mark(); const bar = await barActs();
