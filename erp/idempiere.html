@@ -569,8 +569,8 @@
       <select id="idmp-login-warehouse"></select>
       <div id="idmp-login-langslot"></div>
       <div class="idmp-login-actions">
-        <button id="idmp-login-ok" class="primary" data-i18n="login.ok" data-msg="OK">OK</button>
-        <button id="idmp-login-back" class="ghost" data-i18n="login.back" data-msg="Cancel">Cancel</button>
+        <button id="idmp-login-ok" class="primary" data-msg="OK">OK</button>
+        <button id="idmp-login-back" class="ghost" data-msg="Cancel">Cancel</button>
         <button id="idmp-login-help" class="ghost" data-msg="Help">Help</button>
       </div>
       <div id="idmp-login-note" class="idmp-login-note"></div>
@@ -1637,9 +1637,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _loginLabels(); $('idmp-login-note').textContent = '';
     console.log('§LOGIN-ROLEPAGE user=' + u.id + ' change=' + !!back + ' role=' + sel.role.value + ' org=' + sel.org.value + ' warehouse=' + sel.wh.value + ' stored=' + JSON.stringify(kept));
   }
-  function _loginLabels() {   // the role page's texts are AD_Message rows; a language pack without the row keeps the catalogue's text
+  function _loginLabels() {   // the role page's texts are AD_Message rows; in another language Tenant, Role and Org are the catalogue's (the same elements), the rest the pack's messages
     var base = !window.ErpI18n || ErpI18n.lang === ErpI18n.BASE, step2 = _loginStepNow === 2, tt = document.querySelector('.idmp-login-title');
-    document.querySelectorAll('#idmp-login-step2 [data-msg]').forEach(function (n) { var v = n.getAttribute('data-msg'), t = base ? _findMsg(v, n.textContent) : ErpI18n.msg(v); if (t) n.textContent = String(t).trim(); });
+    document.querySelectorAll('#idmp-login-step2 [data-msg]').forEach(function (n) { var v = n.getAttribute('data-msg'), t = base ? _findMsg(v, n.textContent) : n.hasAttribute('data-i18n') ? null : ErpI18n.msg(v); if (t) n.textContent = String(t).trim(); });
     if (step2) tt.textContent = _msgL('SelectRole', 'Select Role');
   }
   function _loginHead() { var tt = document.querySelector('.idmp-login-title'), l = document.querySelector('.idmp-login-lang'); if (l.parentNode.id === 'idmp-login-langslot') { tt.parentNode.insertBefore(l, tt); document.querySelector('.idmp-login-sub').style.display = ''; if (window.ErpI18n) ErpI18n.applyDom(tt.parentNode); } }   // back on the first steps: the card's own head

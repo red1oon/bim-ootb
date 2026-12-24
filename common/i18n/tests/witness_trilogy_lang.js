@@ -42,15 +42,15 @@ async function seed(c, kv) { const pg = await c.newPage(); await pg.goto(base + 
 async function erpOpen(c, q) {   // the real ERP, logged in; resolves once the boot line and the i18n initial line are in
   const pg = await c.newPage(), n0 = c._logs.length;
   await pg.goto(base + '/erp/idempiere.html?seed=ad_seed.db&login=GardenAdmin' + (q || ''), { waitUntil: 'load', timeout: 90000 });
-  const ok = await pg.waitForFunction(() => window.ErpI18n && document.getElementById('idmp-lang') && window.__idmpFieldHelp, null, { timeout: 60000 }).then(() => true).catch(() => false);
+  const ok = await pg.waitForFunction(() => window.ErpI18n && document.getElementById('idmp-login-lang') && window.__idmpFieldHelp, null, { timeout: 60000 }).then(() => true).catch(() => false);
   for (let i = 0; i < 60 && !c._logs.slice(n0).some((l) => l.indexOf('§I18N initial') === 0); i++) await pg.waitForTimeout(250);
   await pg.waitForTimeout(600);   // initial() -> set(noPersist) is async; let it settle
   const logs = c._logs.slice(n0);
   return { pg, ok, logs, lang: ok ? await pg.evaluate(() => ErpI18n.lang) : null, html: ok ? await pg.evaluate(() => document.documentElement.lang) : null, init: logs.find((l) => l.indexOf('§I18N initial') === 0) || '' };
 }
-async function erpPick(e, code) {   // the real picker <select id=idmp-lang>: change event -> ErpI18n.set
+async function erpPick(e, code) {   // the real picker <select id=idmp-login-lang>: change event -> ErpI18n.set
   const n0 = e.pg.context()._logs.length;
-  await e.pg.evaluate((cd) => { const s = document.getElementById('idmp-lang'); s.value = cd; s.dispatchEvent(new Event('change', { bubbles: true })); }, code);
+  await e.pg.evaluate((cd) => { const s = document.getElementById('idmp-login-lang'); s.value = cd; s.dispatchEvent(new Event('change', { bubbles: true })); }, code);
   let line = null; for (let i = 0; i < 80 && !line; i++) { line = e.pg.context()._logs.slice(n0).find((l) => l.indexOf('§I18N lang=' + code) === 0); if (!line) await e.pg.waitForTimeout(250); }
   return line;
 }
