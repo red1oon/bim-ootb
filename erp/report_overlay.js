@@ -1032,10 +1032,9 @@
     var menu = {}; rowsOf(db.exec('SELECT ad_menu_id AS ad_menu_id, name AS name, action AS action, issummary AS issummary, isactive AS isactive, ad_window_id AS ad_window_id, ad_process_id AS ad_process_id, ad_form_id AS ad_form_id FROM ad_menu')).forEach(function (m) { menu[m.ad_menu_id] = m; });
     var kids = {}; rowsOf(db.exec('SELECT node_id AS node_id, parent_id AS parent_id, seqno AS seqno FROM ad_treenodemm WHERE ad_tree_id=' + MENU_TREE))   /* aliased: the seed's AD_TreeNodeMM / AD_Menu keep CamelCase columns */.forEach(function (n) { (kids[n.parent_id] = kids[n.parent_id] || []).push(n); });
     Object.keys(kids).forEach(function (p) { kids[p].sort(function (a, b) { return (a.seqno || 0) - (b.seqno || 0); }); });
-    var tbl = {}; if (hasTable(db, 'ad_menu_table')) rowsOf(db.exec('SELECT ad_menu_id AS ad_menu_id, tablename AS tablename FROM ad_menu_table')).forEach(function (r) { tbl[r.ad_menu_id] = r.tablename; });
-    return { menu: menu, kids: kids, tbl: tbl };
+    return { menu: menu, kids: kids };
   }
-  // openMenu — render the iDempiere Financial Reporting branch; the PA_Report-backed node lists the report records.
+  // openMenu — render the iDempiere Financial Reporting branch; every leaf opens through the page's one menu dispatch.
   function openMenu() {
     if (typeof withBundle !== 'function') { console.warn('§REPORT no bundle'); return; }
     withBundle(function (db) {
@@ -1051,23 +1050,18 @@
           '<div class=rpcrumb>' + esc(crumb) + '</div><div class=rpmenu>';
         (mm.kids[MENU_REPORTING_NODE] || []).forEach(function (n) {
           var m = mm.menu[n.node_id]; if (!m || m.isactive === 'N') return;
-          var actionable = mm.tbl[n.node_id] === 'PA_Report';                 // the Financial Report window opens PA_Report
           // §G4 (bim-compiler prompts/SQLiteIDEMPIERE.md §G4-SPEC): every other leaf opens through the page's ONE menu dispatch (_menuOpen) exactly as the
           //   main menu does — AD_Menu 502 Trial Balance = action R -> AD_Process 310. No per-report branch, no second fold here.
-          var leaf = !actionable && m.issummary !== 'Y' && !!(m.ad_window_id || m.ad_process_id || m.ad_form_id);
-          var on = actionable || (leaf && typeof global.__idmpMenuOpen === 'function');
+          var leaf = m.issummary !== 'Y' && !!(m.ad_window_id || m.ad_process_id || m.ad_form_id);
+          var on = leaf && typeof global.__idmpMenuOpen === 'function';
           h += '<div class="rpmi' + (on ? ' on' : ' off') + '"' + (leaf ? ' data-menu-leaf="' + n.node_id + '"' : '') +
             (on ? (leaf ? ' style="cursor:pointer"' : '') : ' title="iDempiere menu item — opens from the iDempiere page menu"') + '>' +
             '<span class=rpmact>' + esc(m.action || '') + '</span>' + esc(m.name) + '</div>';
-          if (actionable) {
-            statementList(db).forEach(function (r) { reachable++; h += '<div class=rpmrep data-report="' + r.id + '">' + esc(r.name) + '</div>'; });
-          }
           if (leaf && on) reachable++;
         });
-        h += '</div><div class=rpfoot>iDempiere AD_Menu (tree 10): ' + esc(crumb) + ' → Financial Report → PA_Report; selecting a report runs the fold (= "Create Report").</div>';
+        h += '</div><div class=rpfoot>iDempiere AD_Menu (tree 10): ' + esc(crumb) + '</div>';
         panel.innerHTML = h; panel.className = 'open';
         panel.querySelector('.rpx').addEventListener('click', close);
-        panel.querySelectorAll('.rpmrep').forEach(function (el) { el.addEventListener('click', function () { statement(el.getAttribute('data-report') | 0); }); });
         panel.querySelectorAll('[data-menu-leaf]').forEach(function (el) { el.addEventListener('click', function () {
           var m = mm.menu[el.getAttribute('data-menu-leaf')]; if (!m || typeof global.__idmpMenuOpen !== 'function') return;
           var opened = global.__idmpMenuOpen({ action: m.action, name: m.name, windowId: m.ad_window_id, processId: m.ad_process_id, formId: m.ad_form_id });
@@ -1134,9 +1128,7 @@
       '#reportPanel .rpmi{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:7px;font-size:12.5px}' +
       '#reportPanel .rpmi.on{color:#fbeaf7;font-weight:600}' +
       '#reportPanel .rpmi.off{color:#7a6076}' +
-      '#reportPanel .rpmact{font:10px/1 ui-monospace,monospace;color:#8a6f86;border:1px solid #3a2b38;border-radius:4px;padding:2px 4px;min-width:13px;text-align:center}' +
-      '#reportPanel .rpmrep{margin-left:26px;padding:5px 8px;border-radius:7px;font-size:12.5px;color:#c4a8c0;cursor:pointer;border:1px solid transparent}' +
-      '#reportPanel .rpmrep:hover{background:#3a2440;border-color:#9fdfe8;color:#bff0dd}';
+      '#reportPanel .rpmact{font:10px/1 ui-monospace,monospace;color:#8a6f86;border:1px solid #3a2b38;border-radius:4px;padding:2px 4px;min-width:13px;text-align:center}';
     document.head.appendChild(css);
   }
 

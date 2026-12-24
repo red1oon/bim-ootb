@@ -19,7 +19,7 @@ function nodeShell() {
     uuid: function () { return crypto.randomUUID(); }, nowMs: function () { return Date.now(); }, perfMs: function () { return nodeRequire('perf_hooks').performance.now(); },
     sqljs: function () { return nodeRequire(process.env.SQLJS || (os.homedir() + '/bim-ootb/tests/node_modules/sql.js'))(); },
     seed: function () { return fs.readFileSync(path.join(__dirname, 'ad_seed.db')); },
-    patch: function () { const pf = path.join(__dirname, 'patches/ad_seed.db.sql'); return fs.existsSync(pf) ? fs.readFileSync(pf, 'utf8') : null; },
+    patch: function () { return nodeRequire('./boot_overlays.js').PATCHES.map(function (f) { return path.join(__dirname, 'patches', f); }).filter(function (f) { return fs.existsSync(f); }).map(function (f) { return fs.readFileSync(f, 'utf8'); }); },   // the page's two patch files
     extra: function (files) { return (files || []).map(function (f) { return fs.readFileSync(f, 'utf8'); }); }
   };
 }
@@ -30,20 +30,10 @@ function load(extraSql) {
   return Promise.resolve(H.sqljs()).then(function (SQL) { return Promise.all([H.seed(), H.patch(), H.extra(extraSql)]).then(function (io) {
     const db = new SQL.Database(io[0]);
     const run = (txt) => txt.split(/;\s*\n/).forEach(function (st) { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (st) try { db.run(st); } catch (e) { /* the page's per-statement tolerance */ } });
-    if (io[1] != null) run(io[1]);
+    [].concat(io[1] == null ? [] : io[1]).forEach(function (t) { require('./seed_patch.js').apply(db, t); });   // the page's own applier
     io[2].forEach(run);
-    require('./ad_rule.js').ensure(db);   // §10.8: the AD_Rule / AD_Table_ScriptValidator physical tables (boot overlay, not in the hashed patches)
-    require('./ad_import_tables.js').ensure(db);   // §13.2 B1: the I_Order physical table (boot overlay, not in the hashed patches)
-    require('./ad_index_overlay.js').ensure(db);
-    require('./ad_docvalue_overlay.js').ensure(db);
-    require('./ad_site_task_overlay.js').ensure(db);   // W-SITE-TASK-ENSURE: Request Type "Site Task" + its Status Category (boot overlay, not in the hashed patches)
-    require('./ad_mfg_routing_overlay.js').ensure(db);   // W-MFG-ROUTING-ENSURE: GardenWorld's manufacturing routings the seed lacks (boot overlay, not in the hashed patches)
-    require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes on the physical tables (boot overlay, not in the hashed patches)
-    require('./ad_fact_date_overlay.js').ensure(db);   // W-TB1 T8 (SQLiteIDEMPIERE §G4): GardenWorld Fact_Acct DateAcct from legacy (boot overlay, not in the hashed patches)
-    require('./ad_seed_equal_overlay.js').ensure(db);   // W-SEED-EQUAL (SQLiteIDEMPIERE §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value (boot overlay, not in the hashed patches)
-    require('./ad_tables_overlay.js').ensure(db);   // W-AD-TABLES (UX_PARITY §NOTABLE-DDL): the dictionary's tables with no physical table, created EMPTY (boot overlay, after the hand-DDL overlays)
-    require('./ad_views_overlay.js').ensure(db);   // W-VIEWS-OVERLAY (UX_PARITY §NOTABLE-VIEWS): the legacy views the base patch lacks (RV_UnPosted), generated; after the tables
-    return build(db);
+    // the ONE list of boot overlays, the page's own (boot_overlays.js, §G16)
+    return require('./boot_overlays.js').run(db, { skip: H.skipOverlays }).then(function () { return build(db); });
   }); });
 }
 function build(db) {

@@ -658,7 +658,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=9b46adb1"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=0"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=13431325"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=3bd5e013"></script><script src="ad_shell_overlay.js?v=ea811406"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=0"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="boot_overlays.js?v=be03abf9"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=3bd5e013"></script><script src="ad_shell_overlay.js?v=ea811406"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -706,7 +706,7 @@
 <script src="doc_poster.js?v=0227e96f"></script>
 <script src="genesis_seed.js?v=e13f9b62"></script><!-- SYSTEM_ADMIN_LANE §SA1 — default-CoA seed; MUST load before genesis.js (it reads global.GenesisSeed at load) -->
 <script src="genesis.js?v=cd63b876"></script>
-<script src="system_tenant.js?v=f396a3ac"></script><!-- SYSTEM_ADMIN_LANE §SA1 — boot overlay: make System(0) a log-in-able tenant -->
+<script src="system_tenant.js?v=dc12924d"></script><!-- SYSTEM_ADMIN_LANE §SA1 — boot overlay: make System(0) a log-in-able tenant -->
 <script src="field_health.js?v=48db93c2"></script><!-- SYSTEM_MONITOR_WIDGETS §H — 4 field-health widgets engine (ERP.FieldHealth.fold); folded into the System Monitor panel below -->
 <script src="system_monitor.js?v=4ab0e9d5"></script><!-- SYSTEM_ADMIN_LANE §6 — iDempiere System Monitor, serverless reframe (window.SystemMonitor) + §H field-health widgets -->
 <script src="osgi_console.js?v=b8b6ceca"></script>
@@ -771,7 +771,7 @@
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
 <!-- report folds for the AD_Process registered handlers (foldReceipt) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=4f6df81e"></script>
+<script src="report_overlay.js?v=70323350"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -792,7 +792,7 @@
 <script src="model_order.js?v=943e66d9"></script>
 <script src="model_invoice.js?v=1af94a53"></script>
 <script src="request_changed.js?v=4bd94938"></script>
-<script src="model_master.js?v=be818795"></script>
+<script src="model_master.js?v=e06b9cb0"></script>
 <script src="model_rma.js?v=d8e96d21"></script>
 <script src="model_project.js?v=e3457624"></script>
 <script src="model_projectissue.js?v=7d97ffc0"></script>
@@ -884,6 +884,7 @@
 <script src="processes/InventoryCountUpdate.js?v=ccacfc61"></script>
 <script src="processes/InvoiceCreateInOut.js?v=09fc938e"></script>
 <script src="processes/InvoicePayScheduleValidate.js?v=21bd1b49"></script>
+<script src="processes/PaymentTermValidate.js?v=3e52a7c5"></script>
 <script src="processes/M_PriceList_Create.js?v=11ec71fe"></script>
 <script src="processes/MatchInvDelete.js?v=f115513e"></script>
 <script src="processes/MatchPODelete.js?v=441a98ee"></script>
@@ -891,7 +892,7 @@
 <script src="processes/OrderLineCreateShipment.js?v=60f189b5"></script>
 <script src="processes/CreateFromInOut.js?v=34585852"></script>
 <script src="processes/CreateFromInvoice.js?v=f02cf7dd"></script>
-<script src="processes/PackageCreate.js?v=ea94f467"></script>
+<script src="processes/PackageCreate.js?v=7e836def"></script>
 <script src="processes/PaySelectionCheckReverse.js?v=ecb48ff2"></script>
 <script src="processes/PaySelectionCreateCheck.js?v=5ac526df"></script>
 <script src="processes/PaySelectionCreateFrom.js?v=f1916de2"></script>
@@ -1347,7 +1348,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // §22 B3: the base fingerprint a bundle's kept Pack In delta is valid for = the seed key + file + every patch text applied below (FNV-1a); a different base -> full Pack In.
     var _fpH = 0x811c9dc5, _fpAdd = function (t) { for (var i = 0; i < t.length; i++) { _fpH ^= t.charCodeAt(i); _fpH = Math.imul(_fpH, 16777619) >>> 0; } };
     _fpAdd(window.ERP_SEED_KEY + '|' + seedFile + '|' + (seedParam || ''));
-    for (var pf of [seedFile + '.sql', 'mfg.sql']) {
+    for (var pf of [seedFile + '.sql', window.BootOverlays.PATCHES[1]]) {
       try {
         var pr = await fetch('patches/' + pf, { cache: 'no-cache' });
         if (pr.ok) {
@@ -1364,38 +1365,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       // ...and their DATA ACCESS: a UDF that queries (bomqtyonhand, currencyrate, a plugin's bomqty*asi) reads through AdCallout.RUNTIME.DB, which was bound only on the first model
       //   transaction - a view window opened before any save errored. Bound here on the same handle by the page's one binder (crud_overlay _coBindUdf).
       if (window.__crud && window.__crud.bindUdf) { window.__crud.bindUdf(db); console.log('§UDF-DATA bound at load db=' + !!(window.AdCallout.RUNTIME && window.AdCallout.RUNTIME.DB)); } } catch (eUdf) { console.log('§UDF-BOUND failed ' + eUdf.message); }
-    // BIM→Project round-trip §B (docs/BIMtoERP.md): overlay the viewer-folded Project Orders + VO amendments
-    // (OPFS bim_project_orders.db, the same-origin store the viewer's > ERP / > VO pushes wrote) onto the live
-    // ad_seed.db, so they appear in the STANDARD C_Project / C_Order windows. Additive delta (PK >= BIM_BASE),
-    // idempotent; the idb seed cache was written from raw bytes above so it stays unpolluted. Witness W-BIM-OVERLAY.
-    // §8.10 (bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md — W-BIM-LINK-KERNEL): the Project window's "BIM Model" link field (C_Project.BIM_ViewerURL, the legacy 2Pack_13.1.1's rows)
-    //   BEFORE the BIM overlay, so a pushed project's link column exists when its row is copied. Boot overlay, outside the hashed patches.
-    if (window.AdBimLinkOverlay) { try { AdBimLinkOverlay.ensure(db); } catch (e) { console.log('§BIMLINK_OVERLAY_ERR ' + e.message); } }
-    if (window.BimOrdersOverlay) { try { await window.BimOrdersOverlay.apply(SQL, db); } catch (e) { console.log('§BIM_OVERLAY_ERR ' + e.message); } }
-    // SYSTEM_ADMIN_LANE §SA1 — make the iDempiere System tenant (client 0, role 0 'System Administrator') a
-    // log-in-able tenant so Initial Tenant Setup is reached the canonical way (System login → menu → wizard) and
-    // stays System-only. Idempotent boot overlay (oracle-sourced rows), never touches ad_seed.db. W-GENESIS-SYSADMIN.
-    if (window.SystemTenant) { try { SystemTenant.ensure(db); } catch (e) { console.log('§SYSTEM-TENANT-ERR ' + e.message); } }
-    // TEAM_REPLICATION_PLUGIN_STUDY §10.8 — the two physical tables of AD_Rule + AD_Table_ScriptValidator (their dictionary rows are already in the seed). An idempotent boot OVERLAY, deliberately NOT in a patch:
-    //   patches/ad_seed.db.sql + patches/mfg.sql are hashed into the Team BASE (team_sync.js hashBase) and no base-upgrade path exists, so a patch line would turn every existing team 'base-mismatch'. W-BUS-ROW pins the base hash.
-    if (window.AdRule) { try { AdRule.ensure(db); } catch (e) { console.log('§RULE_TABLES_ERR ' + e.message); } }
-    // TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the physical I_Order table (dictionary rows are in the seed): the same device-local boot overlay, outside the hashed patches (W-IMPORT-ORDER).
-    if (window.AdImportTables) { try { AdImportTables.ensure(db); } catch (e) { console.log('§IMPORT_TABLES_ERR ' + e.message); } }
-    // HS3 (TEAMWORK_FRAMEWORK §45.7) - legacy's official dictionary indexes on the physical tables: the same boot overlay, outside the hashed patches
-    if (window.AdIndexOverlay) { try { AdIndexOverlay.ensure(db); } catch (e) { console.log('§INDEX_OVERLAY_ERR ' + e.message); } }
-    if (window.AdSiteTaskOverlay) { try { AdSiteTaskOverlay.ensure(db); } catch (e) { console.log('§SITE_TASK_OVERLAY_ERR ' + e.message); } }   // W-SITE-TASK-ENSURE: the Request Type "Site Task" + its Status Category (WO-25), outside the hashed patches
-    if (window.AdMfgRoutingOverlay) { try { AdMfgRoutingOverlay.ensure(db); } catch (e) { console.log('§MFG_ROUTING_OVERLAY_ERR ' + e.message); } }   // W-MFG-ROUTING-ENSURE: GardenWorld's manufacturing routings the seed lacks, outside the hashed patches
-    if (window.AdShellOverlay) { try { AdShellOverlay.ensure(db); if (window.AdSearchOverlay) AdSearchOverlay.ensure(db); } catch (e) { console.log('§SHELL_OVERLAY_ERR ' + e.message); } }   // §LF-SHELL: AD_FieldGroup, the System favourites, AD_SearchDefinition (outside the team base)
-    if (window.AdMessageOverlay) { try { AdMessageOverlay.ensure(db); } catch (e) { console.log('§AD-MESSAGE ensure ERR ' + e.message); } }   // SQL_DOCTOR.md §D12.2/§D12.3: the AD_Message rows the ported screens show (outside the team base)
-    if (window.AdDashboardOverlay) { try { AdDashboardOverlay.ensure(db); } catch (e) { console.log('§DASH_OVERLAY_ERR ' + e.message); } }   // W-DONATE-OUT (SHEET_FRONT_DOOR §32): the seed's Donate Home gadget made inactive by data, after the seed patch inserted it; outside the hashed patches
-    if (window.AdTaxCatOverlay) { try { AdTaxCatOverlay.ensure(db); } catch (e) { console.log('§TAXCAT_OVERLAY_ERR ' + e.message); } }   // W-TAXCAT-OVERLAY (CAPEX_DASHBOARD.md §12.4)
-    if (window.AdFactDateOverlay) { try { AdFactDateOverlay.ensure(db); } catch (e) { console.log('§FACT_DATE_OVERLAY_ERR ' + e.message); } }   // W-TB1 T8 (bim-compiler SQLiteIDEMPIERE.md §G4): GardenWorld Fact_Acct DateAcct from legacy, outside the hashed patches
-    if (window.AdSeedEqualOverlay) { try { AdSeedEqualOverlay.ensure(db); } catch (e) { console.log('§SEED_EQUAL_OVERLAY_ERR ' + e.message); } }   // W-SEED-EQUAL (bim-compiler SQLiteIDEMPIERE.md §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value
-    if (window.AdHbaSeedOverlay) { try { AdHbaSeedOverlay.ensure(db); } catch (e) { console.log('§HBA_SEED_OVERLAY_ERR ' + e.message); } }   // W-HBA-SEED-PLUGIN (MIGRATE_INSTALL_TENANT §HBA-SEED-SPEC): the HBA demo party rows are plugin org.kernel.hba.demo, not base seed
-    if (window.AdCtxHelpOverlay) { try { AdCtxHelpOverlay.ensure(db); } catch (e) { console.log('§CTXHELP_OVERLAY_ERR ' + e.message); } }   // W-CTXHELP-OVERLAY (VOCAB_MESSAGE_CATALOG §19.16 C1): legacy's context help tables
-    if (window.AdDocValueOverlay) { try { AdDocValueOverlay.ensure(db); } catch (e) { console.log('§DOCVALUE_OVERLAY_ERR ' + e.message); } }   // W-DOCVALUE-WF (CAPEX_DASHBOARD.md §11.1)
-    if (window.AdTablesOverlay) { try { AdTablesOverlay.ensure(db); } catch (e) { console.log('§AD_TABLES_ERR ' + e.message); } }   // W-AD-TABLES (UX_PARITY §NOTABLE-DDL): the dictionary's tables the seed has no physical table for, created EMPTY - AFTER every hand-DDL overlay above, which keeps its own shape
-    if (window.AdViewsOverlay) { try { AdViewsOverlay.ensure(db); } catch (e) { console.log('§AD_VIEWS_ERR ' + e.message); } }   // W-VIEWS-OVERLAY (UX_PARITY §NOTABLE-VIEWS): the legacy views the base patch lacks, after the tables they read
+    // everything laid over the patched seed, in order: boot_overlays.js, the ONE list this page and the headless kernel read (bim-compiler prompts/SQLiteIDEMPIERE.md §G16, W-BOOT-ONE-LIST).
+    //   It also overlays the viewer's pushed projects (docs/BIMtoERP.md); the idb seed cache was written from raw bytes above, so it stays unpolluted.
+    await window.BootOverlays.run(db, { page: true, SQL: SQL });
     // Host work H1 (plugin lifecycle): restore the persisted ACTIVE plugin bundles at BOOT, after the seed + patches are in, so a bundle's hot hooks (model/doc/validator/process/callout/posting class) are live before the first save.
     if (window.PluginEngine && window.PluginEngine.boot) { try { await window.PluginEngine.boot({ db: db }); console.log('§PLUGIN-BOOT restored=' + (window.PluginEngine._reg() ? window.PluginEngine._reg().list().filter(function (b) { return b.state === 'ACTIVE'; }).length : 0)); } catch (e) { console.log('§PLUGIN-BOOT-ERR ' + e.message); } }
     // ?shard=<file>.db — SHARD-IN (the URL install path). Same installShard() the Install dialog drives in-page.

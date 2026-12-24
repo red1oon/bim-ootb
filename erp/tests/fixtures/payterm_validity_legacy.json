@@ -1,0 +1,550 @@
+{
+ "source": "legacy iDempiere pilot, scripts/bridge/payterm_legacy.js",
+ "term": {
+  "AD_Org_ID": 0,
+  "IsDueFixed": "N",
+  "NetDays": 30,
+  "GraceDays": 0,
+  "DiscountDays": 0,
+  "Discount": 0,
+  "DiscountDays2": 0,
+  "Discount2": 0,
+  "AfterDelivery": "N",
+  "IsNextBusinessDay": "N",
+  "FixMonthDay": 0,
+  "FixMonthOffset": 0,
+  "FixMonthCutoff": 0,
+  "IsDefault": "N"
+ },
+ "row": {
+  "AD_Org_ID": 0,
+  "NetDays": 0,
+  "DiscountDays": 0,
+  "Discount": 0,
+  "GraceDays": 0
+ },
+ "steps": [
+  {
+   "id": "T0",
+   "do": "newterm"
+  },
+  {
+   "id": "S1",
+   "do": "newrow",
+   "row": "a",
+   "set": {
+    "Percentage": 50,
+    "NetDays": 0
+   }
+  },
+  {
+   "id": "S2",
+   "do": "term",
+   "set": {
+    "Name": "renamed"
+   }
+  },
+  {
+   "id": "S3",
+   "do": "button"
+  },
+  {
+   "id": "S4",
+   "do": "newrow",
+   "row": "b",
+   "set": {
+    "Percentage": 50,
+    "NetDays": 30
+   }
+  },
+  {
+   "id": "S5",
+   "do": "button"
+  },
+  {
+   "id": "S6",
+   "do": "row",
+   "row": "b",
+   "set": {
+    "Percentage": 60
+   }
+  },
+  {
+   "id": "S7",
+   "do": "row",
+   "row": "a",
+   "set": {
+    "Percentage": 60
+   }
+  },
+  {
+   "id": "S8",
+   "do": "button"
+  },
+  {
+   "id": "S9",
+   "do": "row",
+   "row": "b",
+   "set": {
+    "NetDays": 45
+   }
+  },
+  {
+   "id": "S10",
+   "do": "row",
+   "row": "b",
+   "set": {
+    "IsActive": "N"
+   }
+  },
+  {
+   "id": "S11",
+   "do": "row",
+   "row": "a",
+   "set": {
+    "Percentage": 100
+   }
+  },
+  {
+   "id": "S12",
+   "do": "delrow",
+   "row": "b"
+  },
+  {
+   "id": "S13",
+   "do": "row",
+   "row": "a",
+   "set": {
+    "Percentage": 33.33
+   }
+  },
+  {
+   "id": "S14",
+   "do": "newrow",
+   "row": "c",
+   "set": {
+    "Percentage": 33.33,
+    "NetDays": 30
+   }
+  },
+  {
+   "id": "S15",
+   "do": "newrow",
+   "row": "d",
+   "set": {
+    "Percentage": 33.34,
+    "NetDays": 60
+   }
+  },
+  {
+   "id": "S16",
+   "do": "delrow",
+   "row": "d"
+  },
+  {
+   "id": "S17",
+   "do": "button"
+  },
+  {
+   "id": "S18",
+   "do": "delrow",
+   "row": "c"
+  },
+  {
+   "id": "S19",
+   "do": "delrow",
+   "row": "a"
+  },
+  {
+   "id": "S20",
+   "do": "term",
+   "set": {
+    "NetDays": -1
+   }
+  }
+ ],
+ "answers": [
+  {
+   "id": "T0",
+   "ok": true,
+   "msg": null,
+   "term": "Y",
+   "rows": []
+  },
+  {
+   "id": "S1",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "ok": false,
+   "msg": "Total = 50.0 - Difference = 50.0",
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S4",
+   "ok": true,
+   "msg": null,
+   "term": "Y",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "Y"
+    },
+    {
+     "row": "b",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "Y"
+    }
+   ]
+  },
+  {
+   "id": "S5",
+   "ok": true,
+   "msg": "OK",
+   "term": "Y",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "Y"
+    },
+    {
+     "row": "b",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "Y"
+    }
+   ]
+  },
+  {
+   "id": "S6",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "50",
+     "stored": "50",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "b",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S7",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "b",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S8",
+   "ok": false,
+   "msg": "Total = 120.0 - Difference = -20.0",
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "b",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S9",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "b",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S10",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "b",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "N",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S11",
+   "ok": true,
+   "msg": null,
+   "term": "Y",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "100",
+     "stored": "100",
+     "isactive": "Y",
+     "isvalid": "Y"
+    },
+    {
+     "row": "b",
+     "percentage": "60",
+     "stored": "60",
+     "isactive": "N",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S12",
+   "ok": true,
+   "msg": null,
+   "term": "Y",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "100",
+     "stored": "100",
+     "isactive": "Y",
+     "isvalid": "Y"
+    }
+   ]
+  },
+  {
+   "id": "S13",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S14",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "c",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S15",
+   "ok": true,
+   "msg": null,
+   "term": "Y",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "Y"
+    },
+    {
+     "row": "c",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "Y"
+    },
+    {
+     "row": "d",
+     "percentage": "33.34",
+     "stored": "33.34",
+     "isactive": "Y",
+     "isvalid": "Y"
+    }
+   ]
+  },
+  {
+   "id": "S16",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "c",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S17",
+   "ok": false,
+   "msg": "Total = 66.66 - Difference = 33.34",
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    },
+    {
+     "row": "c",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S18",
+   "ok": true,
+   "msg": null,
+   "term": "N",
+   "rows": [
+    {
+     "row": "a",
+     "percentage": "33.33",
+     "stored": "33.33",
+     "isactive": "Y",
+     "isvalid": "N"
+    }
+   ]
+  },
+  {
+   "id": "S19",
+   "ok": true,
+   "msg": null,
+   "term": "Y",
+   "rows": []
+  },
+  {
+   "id": "S20",
+   "ok": false,
+   "msg": "§AD_ERROR update_data: Cannot save record in C_PaymentTerm: Net Days Must be a positive number!",
+   "term": "Y",
+   "rows": []
+  }
+ ]
+}

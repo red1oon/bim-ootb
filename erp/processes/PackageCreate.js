@@ -3,7 +3,7 @@
 // processes/PackageCreate.js — org.compiere.process.PackageCreate, verbatim
 // (org.adempiere.base.process/src/org/compiere/process/PackageCreate.java) with MPackage.create/createPackage/ctor/beforeSave/afterSave
 // (org.adempiere.base/src/org/compiere/model/MPackage.java), MPackageLine, MPackageMPS ported inline (no other lane owns them).
-// Tables absent from the bundle (M_PackageMPS, M_ShipperLabels/Packaging/PickupTypes, X_PackageLineWeight, C_BP_ShippingAcct) log
+// Tables absent from the bundle (M_PackageMPS, M_ShipperLabels/Packaging/PickupTypes, C_BP_ShippingAcct) log
 // §PROC-UNPORTED-DEP: a SELECT over one reads as the empty result Java gets from an empty table; an INSERT into one throws.
 // §CP-PROC-CORE family B — Witness: W-CP-PROC-ORACLE.
 function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() > 0` for the twin's id law: a row made through the op log has a NEGATIVE synthetic pk (crud_core listTip -opId), so "an id is set" = non-zero (same rule as ModelLayer.idSet; MIGRATE_INSTALL_TENANT §IDLAW-SPEC)

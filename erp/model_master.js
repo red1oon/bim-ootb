@@ -327,7 +327,13 @@
     c_bp_group: { afterNew: [function (trx, r) { insertAccounting(trx, 'c_bp_group', r, 'c_bp_group_acct', 'c_acctschema_default', null); }] },                                       // MBPGroup.afterSave
     c_charge: { afterNew: [function (trx, r) { insertAccounting(trx, 'c_charge', r, 'c_charge_acct', 'c_acctschema_default', null); }] },                                             // MCharge.afterSave
     c_paymentterm: { init: { afterdelivery: 'N', netdays: 0, discount: 0, discount2: 0, discountdays: 0, discountdays2: 0, gracedays: 0, isduefixed: 'N', isvalid: 'N' },   // MPaymentTerm.setInitialDefaults :77-87
-                     before: function (trx, r, isNew) { return paymentTermBefore(trx, r, isNew); } },                                                                                 // MPaymentTerm.beforeSave
+                     before: function (trx, r, isNew) { return paymentTermBefore(trx, r, isNew); },                                                                                   // MPaymentTerm.beforeSave
+                     afterChange: [function (trx, r) { return paymentTermRows(trx, r.c_paymentterm_id, paymentTermCheck(trx, r.c_paymentterm_id)); }] },                             // the rows half of validate() :170-177, run in the same Trx after the term's write: a window's BEFORE_SAVE returns derived values only
+    c_payschedule: { init: { percentage: 0, discount: 0, discountdays: 0, gracedays: 0, netdays: 0, isvalid: 'N' },                                                                  // MPaySchedule.setInitialDefaults :67-74
+                     before: function (trx, r, isNew, old) { if (isNew || changed(old, r, 'percentage') || changed(old, r, 'isactive')) r.isvalid = 'N'; return null; },             // MPaySchedule.beforeSave :109-118
+                     afterNew: [payScheduleParent],                                                                                                                                  // MPaySchedule.afterSave :121-135
+                     afterChange: [function (trx, r, old) { return changed(old, r, 'percentage') || changed(old, r, 'isactive') ? payScheduleParent(trx, r) : null; }],
+                     afterDelete: [payScheduleParent] },                                                                                                                             // MPaySchedule.afterDelete :138-146
     m_pricelist_version: { before: function (trx, r) { if (!r.validfrom) r.validfrom = trx.env.date; if (!r.name) r.name = fmtDateUS(r.validfrom); return null; } },                   // MPriceListVersion.setName :177-187 (en_US DisplayType.Date)
     c_uom_conversion: { before: function (trx, r) { return uomConversionBefore(trx, r); } },                                                                                         // MUOMConversion.beforeSave
     c_year: { before: function (trx, r) { return yearBefore(r); } },                                                                                                                  // MYear.beforeSave
@@ -465,10 +471,28 @@
       dd = Number(r.fixmonthcutoff || 0); if (dd < 1 || dd > 31) return 'Invalid: Fix month cutoff';
     }
     if (Number(r.netdays || 0) < 0) return 'Net Days Must be a positive number!';
-    var n = 0; if (r.c_paymentterm_id != null && !/^#new/.test(String(r.c_paymentterm_id))) { try { n = trx.q('SELECT COUNT(*) AS n FROM c_paymentschedule WHERE c_paymentterm_id=?', [r.c_paymentterm_id])[0].n; } catch (e) { n = 0; } }
-    if (!n) r.isvalid = 'Y';                                                                                            // MPaymentTerm.validate(): no schedule => valid
+    if (!isNew || r.isvalid !== 'Y') r.isvalid = paymentTermCheck(trx, r.c_paymentterm_id).valid ? 'Y' : 'N';               // :438-439 (the message is dropped there: an unbalanced schedule does not refuse the save)
     return null;
   }
+  // MPaymentTerm.validate :148-181 in its two halves. Check: the ACTIVE schedule rows (getSchedule :108-142); none = valid, else the percentages add up to exactly 100.
+  function paymentTermCheck(trx, termId) {
+    var rows = termId == null ? [] : trx.find('c_payschedule', { c_paymentterm_id: termId }).filter(function (s) { return s.isactive !== 'N'; });
+    var total = rows.reduce(function (t, s) { return t.add(ML.D(s.percentage)); }, ML.D(0)), hundred = ML.D(100), valid = !rows.length || total.compareTo(hundred) === 0;
+    return { rows: rows, valid: valid, message: valid ? '@OK@' : '@Total@ = ' + total + ' - @Difference@ = ' + hundred.subtract(total) };
+  }
+  // Rows: every active row takes the result (:170-177 saveEx)
+  function paymentTermRows(trx, termId, check) {
+    var yn = check.valid ? 'Y' : 'N', err = null;
+    check.rows.forEach(function (s) { if (err || (s.isvalid || 'N') === yn) return; var sv = ML.save(trx, 'c_payschedule', s, { isvalid: yn }); if (!sv.ok) err = sv.error || 'SaveError C_PaySchedule'; });
+    return err;
+  }
+  // validate() + saveEx() of the term: what a schedule row's save or delete and the term's Validate button run. Throws like saveEx.
+  function paymentTermValidate(trx, termId) {
+    var check = paymentTermCheck(trx, termId), err = paymentTermRows(trx, termId, check); if (err) throw new Error(err);
+    var term = trx.get('c_paymentterm', termId); if (term) ML.saveEx(trx, 'c_paymentterm', term, { isvalid: check.valid ? 'Y' : 'N' });
+    return check;
+  }
+  function payScheduleParent(trx, r) { try { paymentTermValidate(trx, r.c_paymentterm_id); return null; } catch (e) { return e.message; } }
   function uomConversionBefore(trx, r) {
     if (String(r.c_uom_id) === String(r.c_uom_to_id)) return 'UOM = UoM To';
     var mul = Number(r.multiplyrate || 0), div = Number(r.dividerate || 0);
@@ -740,5 +764,5 @@
   }
   var installed = install(MASTER);
 
-  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
+  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, paymentTermValidate: paymentTermValidate, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
 });
