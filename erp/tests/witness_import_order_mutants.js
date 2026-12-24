@@ -23,7 +23,7 @@ module.exports = [
  { name: 'M09-DocAction-default-dropped', kills: ['DEFAULTS.docaction-default'], what: 'a DocAction that was not sent means "no processing" instead of the AD_Process_Para default PR',
    edits: [{ file: 'processes/ImportOrder.js', from: "this.m_docAction = d3 != null ? d3 : 'PR';", to: "this.m_docAction = null;" }] },
  { name: 'M10-no-boot-overlay-in-kernel', kills: ['TABLE.wiring'], what: 'ws_kernel.js never calls AdImportTables.ensure (the table is missing on that host)',
-   edits: [{ file: 'ws_kernel.js', from: "require('./ad_import_tables.js').ensure(db);", to: "" }] },
+   edits: [{ file: 'boot_overlays.js', from: "{ file: 'ad_import_tables.js', of:", to: "{ file: 'ad_import_tables.js', page: 'mutant: not on a headless host', of:" }] },
  { name: 'M11-silent-unported', kills: ['UNPORTED.new-bpartner'], what: 'the unported branch prints its line but writes no I_ErrorMsg on the row (a silent skip for the row)',
    edits: [{ file: 'processes/ImportOrder.js', from: "var sv = ML().save(trx, 'i_order', live, { i_errormsg: msg }); if (!sv.ok) throw new Error('SaveError i_order: ' + sv.error);", to: "var sv = { ok: true }; void msg;" }] },
  { name: 'M12-collision-not-logged', kills: ['P3.collision-logged', 'P4.collision-logged'], what: 'the refusal is not named as a collision in the log',

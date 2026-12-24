@@ -1,92 +1,224 @@
 {
- "capturedAt": "2026-12-24T03:20:29.669Z",
+ "capturedAt": "2026-12-24T11:32:43.176Z",
  "window": "Business Partner",
  "key": "TreeFarm",
  "states": {
   "record": {
    "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": " 19/20",
    "toolbar": [
     {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
      "tip": "Lookup Record    Alt+F",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
      "tip": "New    Alt+N",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
      "tip": "Copy Record    Alt+C",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
      "tip": "Save Changes    Alt+S",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
      "tip": "Delete Record    Alt+D",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
      "tip": "Undo Changes    Alt+Z",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
      "tip": "ReQuery    Alt+E",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
      "tip": "Grid Toggle    Alt+T",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
      "tip": "Attachment",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
      "tip": "Zoom Across (where used)",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
      "tip": "Report    Alt+R",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
      "tip": "Process    Alt+O",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
      "tip": "Print    Alt+P",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
      "tip": "Parent Record   Alt+Up",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
      "tip": "Detail record   Alt+Down",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
      "tip": "Label / Tag",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
      "tip": "More",
      "dis": false,
      "on": false
@@ -281,88 +413,220 @@
   },
   "changed": {
    "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": "*19/20",
    "toolbar": [
     {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
      "tip": "Lookup Record    Alt+F",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
      "tip": "New    Alt+N",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
      "tip": "Copy Record    Alt+C",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
      "tip": "Save Changes    Alt+S",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
      "tip": "Delete Record    Alt+D",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
      "tip": "Undo Changes    Alt+Z",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
      "tip": "ReQuery    Alt+E",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
      "tip": "Grid Toggle    Alt+T",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
      "tip": "Attachment",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
      "tip": "Zoom Across (where used)",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
      "tip": "Report    Alt+R",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
      "tip": "Process    Alt+O",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
      "tip": "Print    Alt+P",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
      "tip": "Parent Record   Alt+Up",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
      "tip": "Detail record   Alt+Down",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
      "tip": "Label / Tag",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
      "tip": "More",
      "dis": false,
      "on": false
@@ -555,90 +819,630 @@
     "Sales Information"
    ]
   },
-  "new": {
+  "ignored": {
    "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": " 19/20",
    "toolbar": [
     {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
      "tip": "Lookup Record    Alt+F",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
      "tip": "New    Alt+N",
-     "dis": true,
+     "dis": false,
      "on": false
     },
     {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
      "tip": "Copy Record    Alt+C",
-     "dis": true,
+     "dis": false,
      "on": false
     },
     {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
      "tip": "Save Changes    Alt+S",
-     "dis": false,
+     "dis": true,
      "on": false
     },
     {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
      "tip": "Delete Record    Alt+D",
-     "dis": true,
-     "on": false
-    },
-    {
-     "tip": "Undo Changes    Alt+Z",
      "dis": false,
      "on": false
     },
     {
-     "tip": "ReQuery    Alt+E",
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
+     "tip": "Undo Changes    Alt+Z",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
+     "tip": "ReQuery    Alt+E",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
      "tip": "Grid Toggle    Alt+T",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
      "tip": "Attachment",
-     "dis": true,
+     "dis": false,
      "on": false
     },
     {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
      "tip": "Zoom Across (where used)",
-     "dis": true,
+     "dis": false,
      "on": false
     },
     {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
      "tip": "Report    Alt+R",
-     "dis": true,
+     "dis": false,
      "on": false
     },
     {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
      "tip": "Process    Alt+O",
-     "dis": true,
+     "dis": false,
      "on": false
     },
     {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
      "tip": "Print    Alt+P",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
      "tip": "Parent Record   Alt+Up",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
      "tip": "Detail record   Alt+Down",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
+     "tip": "Label / Tag",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "Data requeried",
+    ""
+   ],
+   "fields": [
+    {
+     "col": "AD_Client_ID",
+     "label": "Tenant*",
+     "kind": "list",
+     "value": "GardenWorld",
+     "ro": true
+    },
+    {
+     "col": "AD_Org_ID",
+     "label": "Organization*",
+     "kind": "list",
+     "value": "*",
+     "ro": true
+    },
+    {
+     "col": "Logo_ID",
+     "label": "Logo",
+     "kind": "other",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Value",
+     "label": "Search Key",
+     "kind": "text",
+     "value": "TreeFarm",
+     "ro": false
+    },
+    {
+     "col": "C_BP_Group_ID",
+     "label": "Business Partner Group*",
+     "kind": "list",
+     "value": "Vendors",
+     "ro": false
+    },
+    {
+     "col": "IsCustomer",
+     "label": "Customer",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsVendor",
+     "label": "Vendor",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    },
+    {
+     "col": "Name",
+     "label": "Name*",
+     "kind": "text",
+     "value": "Tree Farm Inc.",
+     "ro": false
+    },
+    {
+     "col": "IsEmployee",
+     "label": "Employee",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsProspect",
+     "label": "Prospect",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name2",
+     "label": "Name 2",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSalesRep",
+     "label": "Sales Representative",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "ReferenceNo",
+     "label": "Reference No",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Rating",
+     "label": "Rating",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SalesRep_ID",
+     "label": "Representative/Agent",
+     "kind": "list",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SOCreditStatus",
+     "label": "Credit Status",
+     "kind": "list",
+     "value": "Credit OK",
+     "ro": false
+    },
+    {
+     "col": "SO_CreditLimit",
+     "label": "Credit Limit*",
+     "kind": "search",
+     "value": "0.00",
+     "ro": false
+    },
+    {
+     "col": "TotalOpenBalance",
+     "label": "Open Balance",
+     "kind": "search",
+     "value": "-4,217.50",
+     "ro": true
+    },
+    {
+     "col": "TaxID",
+     "label": "Tax ID",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsTaxExempt",
+     "label": "SO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsPOTaxExempt",
+     "label": "PO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "URL",
+     "label": "URL",
+     "kind": "search",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Description",
+     "label": "Description",
+     "kind": "text+",
+     "value": "Vendor",
+     "ro": false
+    },
+    {
+     "col": "IsSummary",
+     "label": "Summary Level",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsActive",
+     "label": "Active",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    }
+   ],
+   "groups": [
+    "Vendor Information",
+    "Document Preferences",
+    "Sales Information"
+   ]
+  },
+  "new": {
+   "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": "+*20/21",
+   "toolbar": [
+    {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
+     "tip": "New    Alt+N",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
+     "tip": "Copy Record    Alt+C",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
+     "tip": "Save Changes    Alt+S",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
+     "tip": "Delete Record    Alt+D",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
+     "tip": "Undo Changes    Alt+Z",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
+     "tip": "ReQuery    Alt+E",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
+     "tip": "Attachment",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
+     "tip": "Zoom Across (where used)",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
+     "tip": "Report    Alt+R",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
+     "tip": "Process    Alt+O",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
      "tip": "Label / Tag",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
      "tip": "More",
      "dis": false,
      "on": false
@@ -830,90 +1634,1038 @@
     "Sales Information"
    ]
   },
-  "grid": {
+  "newIgnored": {
    "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": " 19/20",
    "toolbar": [
     {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
      "tip": "Lookup Record    Alt+F",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
      "tip": "New    Alt+N",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
      "tip": "Copy Record    Alt+C",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
      "tip": "Save Changes    Alt+S",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
      "tip": "Delete Record    Alt+D",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
      "tip": "Undo Changes    Alt+Z",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
      "tip": "ReQuery    Alt+E",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
      "tip": "Grid Toggle    Alt+T",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
      "tip": "Attachment",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
      "tip": "Zoom Across (where used)",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
      "tip": "Report    Alt+R",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
      "tip": "Process    Alt+O",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
      "tip": "Print    Alt+P",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
      "tip": "Parent Record   Alt+Up",
      "dis": true,
      "on": false
     },
     {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
      "tip": "Detail record   Alt+Down",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
      "tip": "Label / Tag",
      "dis": false,
      "on": false
     },
     {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "Data requeried",
+    ""
+   ],
+   "fields": [
+    {
+     "col": "AD_Client_ID",
+     "label": "Tenant*",
+     "kind": "list",
+     "value": "GardenWorld",
+     "ro": true
+    },
+    {
+     "col": "AD_Org_ID",
+     "label": "Organization*",
+     "kind": "list",
+     "value": "*",
+     "ro": true
+    },
+    {
+     "col": "Logo_ID",
+     "label": "Logo",
+     "kind": "other",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Value",
+     "label": "Search Key",
+     "kind": "text",
+     "value": "TreeFarm",
+     "ro": false
+    },
+    {
+     "col": "C_BP_Group_ID",
+     "label": "Business Partner Group*",
+     "kind": "list",
+     "value": "Vendors",
+     "ro": false
+    },
+    {
+     "col": "IsCustomer",
+     "label": "Customer",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsVendor",
+     "label": "Vendor",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    },
+    {
+     "col": "Name",
+     "label": "Name*",
+     "kind": "text",
+     "value": "Tree Farm Inc.",
+     "ro": false
+    },
+    {
+     "col": "IsEmployee",
+     "label": "Employee",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsProspect",
+     "label": "Prospect",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name2",
+     "label": "Name 2",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSalesRep",
+     "label": "Sales Representative",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "ReferenceNo",
+     "label": "Reference No",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Rating",
+     "label": "Rating",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SalesRep_ID",
+     "label": "Representative/Agent",
+     "kind": "list",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SOCreditStatus",
+     "label": "Credit Status",
+     "kind": "list",
+     "value": "Credit OK",
+     "ro": false
+    },
+    {
+     "col": "SO_CreditLimit",
+     "label": "Credit Limit*",
+     "kind": "search",
+     "value": "0.00",
+     "ro": false
+    },
+    {
+     "col": "TotalOpenBalance",
+     "label": "Open Balance",
+     "kind": "search",
+     "value": "-4,217.50",
+     "ro": true
+    },
+    {
+     "col": "TaxID",
+     "label": "Tax ID",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsTaxExempt",
+     "label": "SO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsPOTaxExempt",
+     "label": "PO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "URL",
+     "label": "URL",
+     "kind": "search",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Description",
+     "label": "Description",
+     "kind": "text+",
+     "value": "Vendor",
+     "ro": false
+    },
+    {
+     "col": "IsSummary",
+     "label": "Summary Level",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsActive",
+     "label": "Active",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    }
+   ],
+   "groups": [
+    "Vendor Information",
+    "Document Preferences",
+    "Sales Information"
+   ]
+  },
+  "requery": {
+   "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": " 19/20",
+   "toolbar": [
+    {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
+     "tip": "New    Alt+N",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
+     "tip": "Copy Record    Alt+C",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
+     "tip": "Save Changes    Alt+S",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
+     "tip": "Delete Record    Alt+D",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
+     "tip": "Undo Changes    Alt+Z",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
+     "tip": "ReQuery    Alt+E",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
+     "tip": "Attachment",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
+     "tip": "Zoom Across (where used)",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
+     "tip": "Report    Alt+R",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
+     "tip": "Process    Alt+O",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
+     "tip": "Label / Tag",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
+     "tip": "More",
+     "dis": false,
+     "on": false
+    }
+   ],
+   "status": [
+    "Data requeried",
+    ""
+   ],
+   "fields": [
+    {
+     "col": "AD_Client_ID",
+     "label": "Tenant*",
+     "kind": "list",
+     "value": "GardenWorld",
+     "ro": true
+    },
+    {
+     "col": "AD_Org_ID",
+     "label": "Organization*",
+     "kind": "list",
+     "value": "*",
+     "ro": true
+    },
+    {
+     "col": "Logo_ID",
+     "label": "Logo",
+     "kind": "other",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Value",
+     "label": "Search Key",
+     "kind": "text",
+     "value": "TreeFarm",
+     "ro": false
+    },
+    {
+     "col": "C_BP_Group_ID",
+     "label": "Business Partner Group*",
+     "kind": "list",
+     "value": "Vendors",
+     "ro": false
+    },
+    {
+     "col": "IsCustomer",
+     "label": "Customer",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsVendor",
+     "label": "Vendor",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    },
+    {
+     "col": "Name",
+     "label": "Name*",
+     "kind": "text",
+     "value": "Tree Farm Inc.",
+     "ro": false
+    },
+    {
+     "col": "IsEmployee",
+     "label": "Employee",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsProspect",
+     "label": "Prospect",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "Name2",
+     "label": "Name 2",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsSalesRep",
+     "label": "Sales Representative",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "ReferenceNo",
+     "label": "Reference No",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Rating",
+     "label": "Rating",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SalesRep_ID",
+     "label": "Representative/Agent",
+     "kind": "list",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "SOCreditStatus",
+     "label": "Credit Status",
+     "kind": "list",
+     "value": "Credit OK",
+     "ro": false
+    },
+    {
+     "col": "SO_CreditLimit",
+     "label": "Credit Limit*",
+     "kind": "search",
+     "value": "0.00",
+     "ro": false
+    },
+    {
+     "col": "TotalOpenBalance",
+     "label": "Open Balance",
+     "kind": "search",
+     "value": "-4,217.50",
+     "ro": true
+    },
+    {
+     "col": "TaxID",
+     "label": "Tax ID",
+     "kind": "text",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "IsTaxExempt",
+     "label": "SO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsPOTaxExempt",
+     "label": "PO Tax exempt",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "URL",
+     "label": "URL",
+     "kind": "search",
+     "value": "",
+     "ro": false
+    },
+    {
+     "col": "Description",
+     "label": "Description",
+     "kind": "text+",
+     "value": "Vendor",
+     "ro": false
+    },
+    {
+     "col": "IsSummary",
+     "label": "Summary Level",
+     "kind": "check",
+     "value": "N",
+     "ro": false
+    },
+    {
+     "col": "IsActive",
+     "label": "Active",
+     "kind": "check",
+     "value": "Y",
+     "ro": false
+    }
+   ],
+   "groups": [
+    "Vendor Information",
+    "Document Preferences",
+    "Sales Information"
+   ]
+  },
+  "grid": {
+   "queryBox": true,
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "query": {
+    "box": [
+     212,
+     90,
+     210,
+     24
+    ],
+    "placeholder": "Select Query",
+    "tip": "Select Query",
+    "value": ""
+   },
+   "pathBox": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "statusBox": [
+    208,
+    152,
+    1024,
+    22
+   ],
+   "link": " 19/20",
+   "toolbar": [
+    {
+     "box": [
+      433,
+      88,
+      28,
+      28
+     ],
+     "tip": "Lookup Record    Alt+F",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      463,
+      88,
+      28,
+      28
+     ],
+     "tip": "New    Alt+N",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      493,
+      88,
+      28,
+      28
+     ],
+     "tip": "Copy Record    Alt+C",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      523,
+      88,
+      28,
+      28
+     ],
+     "tip": "Save Changes    Alt+S",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      553,
+      88,
+      28,
+      28
+     ],
+     "tip": "Delete Record    Alt+D",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      599,
+      88,
+      28,
+      28
+     ],
+     "tip": "Undo Changes    Alt+Z",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      629,
+      88,
+      28,
+      28
+     ],
+     "tip": "ReQuery    Alt+E",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      659,
+      88,
+      28,
+      28
+     ],
+     "tip": "Grid Toggle    Alt+T",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      689,
+      88,
+      28,
+      28
+     ],
+     "tip": "Attachment",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      719,
+      88,
+      28,
+      28
+     ],
+     "tip": "Zoom Across (where used)",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      749,
+      88,
+      28,
+      28
+     ],
+     "tip": "Report    Alt+R",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      779,
+      88,
+      28,
+      28
+     ],
+     "tip": "Process    Alt+O",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      809,
+      88,
+      28,
+      28
+     ],
+     "tip": "Print    Alt+P",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      839,
+      88,
+      28,
+      28
+     ],
+     "tip": "Parent Record   Alt+Up",
+     "dis": true,
+     "on": false
+    },
+    {
+     "box": [
+      869,
+      88,
+      28,
+      28
+     ],
+     "tip": "Detail record   Alt+Down",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      899,
+      88,
+      28,
+      28
+     ],
+     "tip": "Label / Tag",
+     "dis": false,
+     "on": false
+    },
+    {
+     "box": [
+      929,
+      88,
+      28,
+      28
+     ],
      "tip": "More",
      "dis": false,
      "on": false
@@ -927,6 +2679,10 @@
    "groups": []
   }
  },
+ "queryItems": [
+  "",
+  "** New Query **"
+ ],
  "grid": [
   "",
   "",

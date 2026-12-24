@@ -60,18 +60,23 @@ function b3(O) {
 // §0.16 the patched image (seed + the page's self-heal patch) is the same for every call until the seed or a patch file changes: it is computed once and kept under a key of their bytes.
 // ERP_SNAPSHOT=off restores the per-call patch. The op-log replay and everything after it are unchanged. Witness: common/door/tests/witness_erp_snapshot.js (W-ERP-SNAPSHOT).
 const SNAP_VERSION = 'erp-snapshot/1 split=;\\s*\\n strip=--line run=one-by-one failing=skipped';   // the apply loop's contract; change it when the loop below changes
-// bim-compiler prompts/CLI_ERP_IVR.md §37 I-c: the door runs the SAME boot index overlay as the page (idempiere.html:1237), legacy's official dictionary indexes; ERP_BREAK=noindex skips it (W-SEED-INDEX X2 falsifier)
-const INDEX_FILES = ['ad_official_indexes.js', 'ad_index_overlay.js'].map(f => path.join(ROOT, 'erp', f));
-function ensureIndexes(O) { if ((process.env.ERP_BREAK || '') === 'noindex') { say('index-overlay skipped (ERP_BREAK=noindex)'); return; } const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { require(INDEX_FILES[0]); require(INDEX_FILES[1]).ensure(O.db); } catch (e) { say('index-overlay error ' + e.message); } finally { console.log = log; } }
-function patchFiles(seed) { return [path.basename(seed) + '.sql', 'mfg.sql'].map(f => path.join(path.dirname(seed), 'patches', f)).filter(f => fs.existsSync(f)); }
-// bim-compiler prompts/CLI_ERP_IVR.md §41 H1: legacy's AD_SearchDefinition (the seed has none), the same kind of boot overlay; ERP_BREAK=nosearchdef skips it (W-RED1-PREFIX falsifier)
-const SEARCH_FILES = ['ad_search_definitions.js', 'ad_search_overlay.js'].map(f => path.join(ROOT, 'erp', f));
-function ensureSearchDefs(O) { if ((process.env.ERP_BREAK || '') === 'nosearchdef') { say('searchdef-overlay skipped (ERP_BREAK=nosearchdef)'); return; } const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { require(SEARCH_FILES[0]); require(SEARCH_FILES[1]).ensure(O.db); } catch (e) { say('searchdef-overlay error ' + e.message); } finally { console.log = log; } }
+// the door starts on the page's own database: the ONE list of patches and boot overlays (erp/boot_overlays.js, bim-compiler prompts/SQLiteIDEMPIERE.md §G16). The witnesses' switches leave one overlay out:
+//   ERP_BREAK=noindex (W-SEED-INDEX X2), ERP_BREAK=nosearchdef (W-RED1-PREFIX).
+const BO = require(path.join(ROOT, 'erp', 'boot_overlays.js')), OVERLAY_BREAK = { noindex: 'ad_index_overlay.js', nosearchdef: 'ad_search_overlay.js' };
+const overlaySkip = () => { const f = OVERLAY_BREAK[process.env.ERP_BREAK || '']; return f ? { [f]: 1 } : null; };
+async function ensureOverlays(O) { const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { await BO.run(O.db, { skip: overlaySkip() }); } finally { console.log = log; } }
+// the overlay files and the row files they read: their bytes are part of the kept image's key
+function overlayFiles() {
+  const dir = path.join(ROOT, 'erp'), out = new Set(['boot_overlays.js']);
+  const add = (f) => { if (out.has(f) || !fs.existsSync(path.join(dir, f))) return; out.add(f); (fs.readFileSync(path.join(dir, f), 'utf8').match(/require\('\.\/[\w]+(?:\.js)?'\)/g) || []).forEach(m => add(m.slice(11, -2).replace(/\.js$/, '') + '.js')); };
+  BO.LIST.filter(e => !e.page && !(overlaySkip() || {})[e.file]).forEach(e => add(e.file));
+  return [...out].sort().map(f => path.join(dir, f));
+}
+function patchFiles(seed) { return [path.basename(seed) + '.sql', BO.PATCHES[1]].map(f => path.join(path.dirname(seed), 'patches', f)).filter(f => fs.existsSync(f)); }
 function snapshotKey(seed) {
   const h = require('crypto').createHash('sha256'); h.update(SNAP_VERSION); h.update(fs.readFileSync(seed));
   if ((process.env.ERP_BREAK || '') !== 'stalesnap') patchFiles(seed).forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // falsifier: a key blind to the patch
-  INDEX_FILES.forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §37 I-c: a new index list rebuilds the image once
-  if ((process.env.ERP_BREAK || '') !== 'nosearchdef') SEARCH_FILES.forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §41 H1: the same for the search definitions (nosearchdef: an image without them, never the shared one)
+  overlayFiles().forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §37 I-c: a changed overlay rebuilds the image once; a left-out one never shares it
   return h.digest('hex').slice(0, 32);
 }
 function applyPatch(O, seed) {   // same loop as idempiere.html :1160-1169: statements one by one, a failing one never blocks (the bundled wasm cannot take the file in one run)
@@ -124,11 +129,11 @@ async function boot(a) {
     if (img) { O = await OC.open({ db: img.file }); O.file = seed; how = 'image'; staged = DP.enabled(); }
     else if (fs.existsSync(snap)) { O = await OC.open({ db: snap }); O.file = seed; how = 'hit'; staged = DP.enabled(); }
     else {
-      O = await OC.open({ db: seed }); const r = applyPatch(O, seed); how = 'miss'; ensureIndexes(O); ensureSearchDefs(O);
+      O = await OC.open({ db: seed }); const r = applyPatch(O, seed); how = 'miss'; await ensureOverlays(O);
       if (DP.enabled()) snapLater = snap; else { try { keep(snap); } catch (e) { how = 'miss-unsaved:' + e.message; } }
       say('patch statements=' + r.pOk + ' failed=' + r.pFail);
     }
-  } else { O = await OC.open({ db: seed }); const r = applyPatch(O, seed); say('patch statements=' + r.pOk + ' failed=' + r.pFail); ensureIndexes(O); ensureSearchDefs(O); }
+  } else { O = await OC.open({ db: seed }); const r = applyPatch(O, seed); say('patch statements=' + r.pOk + ' failed=' + r.pFail); await ensureOverlays(O); }
   say('snapshot=' + how + ' key=' + key + ' ms=' + (Date.now() - t0));
   // §29.6 P3a: the core plugins start HERE, on the opened image, before the op-log replays (an op may write a table a bundle makes). Their dictionary goes to this in-memory db only.
   const tp = Date.now(); await DP.startBuiltins(O, { staged });
@@ -171,7 +176,10 @@ function ensureTables(O) {
   return made;
 }
 const GRID_BREAK = process.env.ADDWIN_BREAK || '';   // W-MIS-ADD falsifier nogrid: the fields carry no grid flag (the browser's grid then shows no column)
-const AD_STAGED = ['ad_window', 'ad_table', 'ad_tab', 'ad_column', 'ad_field', 'ad_menu'], STD7 = ['ad_client_id', 'ad_org_id', 'isactive', 'created', 'createdby', 'updated', 'updatedby'];
+const AD_STAGED = ['ad_window', 'ad_table', 'ad_tab', 'ad_column', 'ad_field', 'ad_menu'];
+const AUDIT = /^(created|createdby|updated|updatedby)$/;
+// a dictionary row the door makes itself (a list reference, a workflow column and its field): whole, as the stager's own (NinjaStage.rowOf); Created / CreatedBy are the op's stamp (resolveOne)
+function dictRow(O, t, f) { const r = require(path.join(ROOT, 'erp', 'ninja_stage.js')).rowOf(O.db, t, f); Object.keys(r).forEach(k => { if (AUDIT.test(k)) delete r[k]; }); return r; }
 async function addWindow(O, a) {
   const t0 = Date.now(), NS = require(path.join(ROOT, 'erp', 'ninja_stage.js')), NC = require(path.join(ROOT, 'erp', 'ninja_csv.js')), XL = require(path.join(ROOT, 'erp', 'xlsx.mini.min.js')), PG = require(path.join(ROOT, 'erp', 'pipo_packgen.js'));
   if (typeof globalThis.crypto === 'undefined') globalThis.crypto = require('crypto').webcrypto;   // pipo_packgen.uuidV5 uses the web crypto the page has; Node before 19 does not name it globally
@@ -208,38 +216,36 @@ async function stageAtDoor(O, model, opt) {
   if (typeof globalThis.crypto === 'undefined') globalThis.crypto = require('crypto').webcrypto;
   const ids = (t) => { const m = {}; O.rows('SELECT ' + t + '_id AS id, isactive AS a FROM ' + t + ' WHERE ' + t + '_id>=' + NS.NINJA_BASE).forEach(r => { m[r.id] = r.a; }); return m; };
   const nodes = () => { const m = {}; O.rows('SELECT ad_tree_id AS t, node_id AS n FROM ad_treenodemm WHERE node_id>=' + NS.NINJA_BASE).forEach(r => { m[r.t + '/' + r.n] = 1; }); return m; };
-  const before = {}, made = {}, ups = []; AD_STAGED.forEach(t => { before[t] = ids(t); }); const nb = nodes();
+  const before = {}, made = {}, ups = []; AD_STAGED.forEach(t => { before[t] = ids(t); }); const nb = nodes(), wb = {}; O.rows('SELECT DISTINCT ad_window_id AS w FROM ad_window_access WHERE ad_window_id>=' + NS.NINJA_BASE).forEach(r => { wb[r.w] = 1; });
   const log = console.log; console.log = () => {};
   O.db.run('SAVEPOINT addwin'); let counts;
   try {
     counts = NS.stageModels(O.db, model, 0);
     AD_STAGED.forEach(t => { const now = ids(t); made[t] = Object.keys(now).filter(id => !(id in before[t])).map(id => O.rows('SELECT * FROM ' + t + ' WHERE ' + t + '_id=?', [Number(id)])[0]); Object.keys(now).forEach(id => { if (id in before[t] && before[t][id] !== now[id]) ups.push({ t, id: Number(id), old: before[t][id], neu: now[id] }); }); });
     made.ad_treenodemm = O.rows('SELECT * FROM ad_treenodemm WHERE node_id>=' + NS.NINJA_BASE).filter(r => !nb[r.ad_tree_id + '/' + r.node_id]);
+    made.ad_window_access = O.rows('SELECT * FROM ad_window_access WHERE ad_window_id>=' + NS.NINJA_BASE + ' ORDER BY ad_window_id, ad_role_id').filter(r => !wb[r.ad_window_id]);
   } finally { O.db.run('ROLLBACK TO addwin'); O.db.run('RELEASE addwin'); console.log = log; }
   // whose row is it: a column and a tab by their table, a field by its tab, a window by the table of its level-0 tab, a menu leaf by its window
   const tblName = {}, tabTbl = {}, winTbl = {}; made.ad_table.forEach(r => { tblName[r.ad_table_id] = r.tablename; });
   const nameOfTable = (id) => tblName[id] || (O.rows('SELECT tablename AS n FROM ad_table WHERE ad_table_id=?', [id])[0] || {}).n;
   made.ad_tab.forEach(r => { tabTbl[r.ad_tab_id] = nameOfTable(r.ad_table_id); if (Number(r.tablevel) === 0) winTbl[r.ad_window_id] = tabTbl[r.ad_tab_id]; });
   const tabTable = (id) => tabTbl[id] || nameOfTable((O.rows('SELECT ad_table_id AS t FROM ad_tab WHERE ad_tab_id=?', [id])[0] || {}).t);
-  // what stageModels leaves empty, each from its legacy owner (§10's table)
+  // the stager's rows are whole (rowOf, W-NINJA-ROWS); the door adds the deterministic UU, the list reference (made here, before its column) and leaves Created / CreatedBy to the op's own stamp
   const has = {}, hasCol = (t, c) => (has[t] || (has[t] = O.rows('PRAGMA table_info(' + t + ')').map(x => x.name.toLowerCase()))).indexOf(c) >= 0;
   const uu = (scope, t, key) => PG.uuidV5('ninja/' + scope + '/' + t + '/' + key), bare = ADDWIN_BREAK === 'bare', sc = (tn) => opt.scope(tn);
-  const src = {}; O.rows("SELECT lower(columnname) AS c, ismandatory, isupdateable, isallowcopy, defaultvalue FROM ad_column WHERE ad_table_id=102").forEach(r => { src[r.c] = r; });   // NewEmptyTable.java L95, L262: the standard columns are copies of AD_Reference's
   const colName = {}, colTbl = {}; made.ad_column.forEach(c => { colName[c.ad_column_id] = c.columnname; colTbl[c.ad_column_id] = nameOfTable(c.ad_table_id); });
   const dress = async (t, row, scope, key) => {
     const f = {}; Object.keys(row).forEach(k => { if (row[k] != null) f[k] = row[k]; });
+    Object.keys(f).forEach(k => { if (AUDIT.test(k) || (bare && !/(_id|name|description|seqno|tablevel|issummary|action|isactive|iskey|isparent|callout|windowtype|isreadonly)$/.test(k))) delete f[k]; });
     if (bare) return f;
-    if (hasCol(t, 'entitytype')) f.entitytype = 'U';
-    if (hasCol(t, 'ad_client_id') && f.ad_client_id == null) f.ad_client_id = 0;
-    if (hasCol(t, 'ad_org_id') && f.ad_org_id == null) f.ad_org_id = 0;
     if (hasCol(t, t + '_uu')) f[t + '_uu'] = await uu(scope, t, key);
     return f;
   };
   const ops = [], refAt = {};
   if (!bare) for (const tn of Object.keys(opt.meta)) for (const l of (opt.meta[tn].lists || [])) {   // the reference first: the column points at it (NewEmptyTable.java L196-226)
     refAt[tn + '/' + l.col] = ops.length;
-    ops.push({ op_type: 'CRUD_CREATE', table: 'ad_reference', idCol: 'ad_reference_id', fields: { name: l.col, validationtype: 'L', entitytype: 'U', isactive: 'Y', ad_client_id: 0, ad_org_id: 0, ad_reference_uu: await uu(sc(tn), 'ad_reference', l.col) } });
-    for (const it of l.items) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_ref_list', idCol: 'ad_ref_list_id', fields: { ad_reference_id: { __opRef: refAt[tn + '/' + l.col] }, value: it.value, name: it.name, entitytype: 'U', isactive: 'Y', ad_client_id: 0, ad_org_id: 0, ad_ref_list_uu: await uu(sc(tn), 'ad_ref_list', l.col + '/' + it.value) } });
+    ops.push({ op_type: 'CRUD_CREATE', table: 'ad_reference', idCol: 'ad_reference_id', fields: dictRow(O, 'ad_reference', { name: l.col, validationtype: 'L', ad_reference_uu: await uu(sc(tn), 'ad_reference', l.col) }) });
+    for (const it of l.items) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_ref_list', idCol: 'ad_ref_list_id', fields: dictRow(O, 'ad_ref_list', { ad_reference_id: { __opRef: refAt[tn + '/' + l.col] }, value: it.value, name: it.name, ad_ref_list_uu: await uu(sc(tn), 'ad_ref_list', l.col + '/' + it.value) }) });
   }
   for (const t of AD_STAGED) {
     if (t === 'ad_field' && ADDWIN_BREAK === 'nofield') continue;
@@ -247,31 +253,16 @@ async function stageAtDoor(O, model, opt) {
       const node = t === 'ad_menu' && row.issummary === 'Y';
       const table = node ? null : t === 'ad_table' ? row.tablename : t === 'ad_column' ? colTbl[row.ad_column_id] : t === 'ad_tab' ? tabTbl[row.ad_tab_id] : t === 'ad_field' ? tabTable(row.ad_tab_id) : winTbl[row.ad_window_id] || nameOfTable((O.rows('SELECT ad_table_id AS t FROM ad_table WHERE ad_window_id=? ORDER BY ad_table_id', [row.ad_window_id])[0] || {}).t);
       const key = t === 'ad_column' ? row.columnname : t === 'ad_field' ? (colName[row.ad_column_id] || (O.rows('SELECT columnname AS n FROM ad_column WHERE ad_column_id=?', [row.ad_column_id])[0] || {}).n) : node ? 'summary/' + row.name : table;
-      if (!bare && t === 'ad_field' && /^(created|createdby|updated|updatedby)$/i.test(key)) continue;   // core TabCreateFields.java L99 (and Ninja AddTable.java L546-548): no field for Created* / Updated*
       const f = await dress(t, row, node ? opt.bundleScope : sc(table), key);
       if (node && !bare && opt.nodeDescription) f.description = opt.nodeDescription;
-      if (!bare && t === 'ad_field' && (key.toLowerCase() === table.toLowerCase() + '_id' || key.toLowerCase() === table.toLowerCase() + '_uu')) { f.isdisplayed = 'N'; if (hasCol('ad_field', 'isdisplayedgrid')) f.isdisplayedgrid = 'N'; }   // TabCreateFields.java L156-158: the key and the UU are not shown
-      else if (!bare && t === 'ad_field' && GRID_BREAK !== 'nogrid' && hasCol('ad_field', 'isdisplayedgrid')) f.isdisplayedgrid = /^(ad_client_id|ad_org_id)$/i.test(key) ? 'N' : 'Y';   // legacy Ninja AddTable.java L571-586: client and organisation are not grid columns; every other field is (AD_Field.IsDisplayedGrid defaults Y)
-      if (!bare && t === 'ad_field' && GRID_BREAK !== 'nogrid' && hasCol('ad_field', 'seqnogrid') && f.seqnogrid == null) f.seqnogrid = f.seqno;   // AD_Field.SeqNoGrid defaults to the tab's max + 10 at each save: the creation order, which is the stager's SeqNo
-      if (!bare && t === 'ad_table') { f.accesslevel = '3'; f.isdeleteable = 'Y'; }   // MRO_ModelMaker.java L128-129
-      if (!bare && t === 'ad_column') {
-        const lc = row.columnname.toLowerCase(), m = ((opt.meta[table] || {}).columns || []).filter(c => c.name === row.columnname)[0] || {};
-        if (STD7.indexOf(lc) >= 0 && src[lc]) { f.ismandatory = src[lc].ismandatory; f.isupdateable = src[lc].isupdateable; f.isallowcopy = src[lc].isallowcopy; if (src[lc].defaultvalue != null) f.defaultvalue = src[lc].defaultvalue; }
-        else if (row.iskey === 'Y') { f.ismandatory = 'Y'; f.isupdateable = 'N'; f.isallowcopy = 'N'; }   // NewEmptyTable.java L87-90; MColumn.beforeSave L457, L491
-        else if (lc === table.toLowerCase() + '_uu') { const u = src.ad_reference_uu || {}; f.ismandatory = u.ismandatory || 'N'; f.isupdateable = u.isupdateable || 'Y'; f.isallowcopy = u.isallowcopy || 'N'; }
-        else {
-          f.isupdateable = 'Y'; f.isallowcopy = 'Y'; f.ismandatory = m.mandatory ? 'Y' : 'N';   // NewEmptyTable.java L244, L173; the sheet's Mandatory is the user's data
-          if (m.length) f.fieldlength = m.length; if (m.identifier) f.isidentifier = 'Y'; if (m.defaultValue != null) f.defaultvalue = m.defaultValue; if (m.help) f.help = m.help;
-          if (refAt[table + '/' + row.columnname] != null) f.ad_reference_value_id = { __opRef: refAt[table + '/' + row.columnname] };
-        }
-      }
+      if (t === 'ad_field' && GRID_BREAK === 'nogrid') { delete f.isdisplayedgrid; delete f.seqnogrid; }
+      if (!bare && t === 'ad_column' && refAt[table + '/' + row.columnname] != null) f.ad_reference_value_id = { __opRef: refAt[table + '/' + row.columnname] };
       ops.push({ op_type: 'CRUD_CREATE', table: t, idCol: t + '_id', fields: f });
     }
   }
   for (const row of made.ad_treenodemm) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_treenodemm', fields: await dress('ad_treenodemm', row, opt.bundleScope, 'node/' + row.node_id) });
   ups.forEach(u => ops.push({ op_type: 'CRUD_UPDATE', table: u.t, idCol: u.t + '_id', id: u.id, changes: { isactive: { old: u.old, new: u.neu } } }));
-  if (!bare) for (const win of made.ad_window) for (const r of O.rows("SELECT ad_role_id AS id, ad_client_id AS c FROM ad_role WHERE isactive='Y' AND ismanual='N' ORDER BY ad_role_id"))   // MWindow.afterSave L233-246, MWindowAccess L89-96
-    ops.push({ op_type: 'CRUD_CREATE', table: 'ad_window_access', fields: { ad_window_id: win.ad_window_id, ad_role_id: r.id, ad_client_id: r.c, ad_org_id: 0, isactive: 'Y', isreadwrite: 'Y', ad_window_access_uu: await uu(sc(winTbl[win.ad_window_id]), 'ad_window_access', 'role/' + r.id) } });
+  if (!bare) for (const r of made.ad_window_access) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_window_access', fields: await dress('ad_window_access', r, sc(winTbl[r.ad_window_id]), 'role/' + r.ad_role_id) });
   const logFile = process.env.BIM_OBJECT_OPLOG, size0 = EXEC_BREAK === 'onegroup' && logFile && fs.existsSync(logFile) ? fs.statSync(logFile).size : 0;
   const res = persistGroup(O, ops), tables = ensureTables(O);
   if (EXEC_BREAK === 'onegroup' && logFile) fs.truncateSync(logFile, size0);   // falsifier: the model's group is applied to this process only, not kept
@@ -496,8 +487,6 @@ function ask(O, a) {
   // the processes and reports of the role's menu: the P/R leaves of the same tree erp.menu walks, as the page's menu().processes (idempiere.html:1677, :3144; CLI_ERP_IVR §60)
   const pset = new Set(); (function leaves(ns) { (ns || []).forEach((n) => { if (n.children && n.children.length) leaves(n.children); else if ((n.action === 'P' || n.action === 'R') && n.processId != null) pset.add(Number(n.processId)); }); })(roleMenu(O, roleId).tree);
   const pids = [...pset];
-  // §19.16 C4 (VOCAB_MESSAGE_CATALOG): the how-to lives in legacy's context-help tables, a boot overlay the page applies at load; the door's booted DB gets the same overlay (idempotent)
-  { const lg = console.log; console.log = () => {}; try { require(path.join(E, 'ad_ctxhelp_overlay.js')).ensure(O.db); } catch (e) { say('ctxhelp-overlay error ' + e.message); } finally { console.log = lg; } }
   const idx = HS.indexFrom({ q: (sql) => O.rows(sql), en, pack: pk, fsm, windowIds: ids, processIds: pids, client: client || 0 }), c = idx.ask(String(a.question));
   const text = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   say('ASK lang=' + L.lang + ' by=' + L.by + ' pack=' + (pk ? L.lang : 'en_US') + ' howto=' + (idx.localHowto ? L.lang : 'en_US') + ' windows=' + ids.length + ' window=' + (c.window ? c.window.id : 'none') + ' processes=' + pids.length + ' process=' + (c.process ? c.process.id : 'none') + ' action=' + (c.action ? c.action.code : 'none') + ' matched=' + JSON.stringify(c.matched));
@@ -976,10 +965,10 @@ async function workflowOn(O, tn, dry) {   // the one function: ninja.workflow, a
     const cur = O.rows("SELECT * FROM ad_column WHERE ad_table_id=? AND lower(columnname)=lower(?) AND isactive='Y'", [T.id, c.name])[0];
     const want = { ad_reference_id: c.ref, ad_reference_value_id: c.list ? refId[c.name] : null, defaultvalue: WF_BREAK === 'nodefault' ? null : (c.def == null ? null : c.def), fieldlength: c.len };
     if (!cur) {
-      const f = { ad_column_id: colId, ad_table_id: T.id, columnname: c.name, name: c.name, description: 'Ninja col', ad_reference_id: c.ref, fieldlength: c.len, ismandatory: 'N', iskey: 'N', isparent: 'N', isidentifier: 'N', isupdateable: 'Y', isallowcopy: 'Y', isactive: 'Y', entitytype: 'U', ad_client_id: 0, ad_org_id: 0 };
+      const f = { ad_column_id: colId, ad_table_id: T.id, columnname: c.name, name: c.name, ad_reference_id: c.ref, fieldlength: c.len };
       if (want.ad_reference_value_id != null) f.ad_reference_value_id = want.ad_reference_value_id; if (want.defaultvalue != null) f.defaultvalue = want.defaultvalue;
-      Object.keys(f).forEach(k => { if (!hasCol('ad_column', k)) delete f[k]; }); if (hasCol('ad_column', 'ad_column_uu')) f.ad_column_uu = await uu('ad_column', c.name);
-      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_column', idCol: 'ad_column_id', fields: f }); colOf[c.name] = colId++; added.push(c.name);
+      if (hasCol('ad_column', 'ad_column_uu')) f.ad_column_uu = await uu('ad_column', c.name);
+      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_column', idCol: 'ad_column_id', fields: dictRow(O, 'ad_column', f) }); colOf[c.name] = colId++; added.push(c.name);
     } else {
       colOf[c.name] = cur.ad_column_id; const ch = {};
       Object.keys(want).forEach(k => { if (k === 'fieldlength') return; const o = cur[k] == null || cur[k] === '' ? null : cur[k]; if (String(o) !== String(want[k]) && want[k] != null) ch[k] = { old: o, new: want[k] }; });   // a column staged without its list or default (mis.add_window workflow=Y before this step) is corrected, never widened
@@ -990,9 +979,9 @@ async function workflowOn(O, tn, dry) {   // the one function: ninja.workflow, a
     let seq = Number((O.rows('SELECT max(seqno) AS m FROM ad_field WHERE ad_tab_id=?', [tab.id])[0] || {}).m || 0);
     for (const c of WF_COLS) {
       if (O.rows("SELECT 1 AS x FROM ad_field f JOIN ad_column cc ON cc.ad_column_id=f.ad_column_id WHERE f.ad_tab_id=? AND lower(cc.columnname)=lower(?) AND f.isactive='Y'", [tab.id, c.name]).length) continue;
-      seq += 10; const f = { ad_field_id: fldId++, ad_tab_id: tab.id, ad_column_id: colOf[c.name], name: c.name, seqno: seq, seqnogrid: seq, isdisplayedgrid: 'Y', isdisplayed: 'Y', isreadonly: 'N', isactive: 'Y', entitytype: 'U', ad_client_id: 0, ad_org_id: 0 };
-      Object.keys(f).forEach(k => { if (!hasCol('ad_field', k)) delete f[k]; }); if (hasCol('ad_field', 'ad_field_uu')) f.ad_field_uu = await uu('ad_field', tab.id + '/' + c.name);
-      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_field', idCol: 'ad_field_id', fields: f }); fieldsAdded.push(tab.id + ':' + c.name);
+      seq += 10; const f = { ad_field_id: fldId++, ad_tab_id: tab.id, ad_column_id: colOf[c.name], name: c.name, seqno: seq, seqnogrid: seq, columnspan: 2, iscentrallymaintained: 'N', isreadonly: /^(DocStatus|Processed|IsApproved)$/.test(c.name) ? 'Y' : 'N' };   // TabCreateFields :150-233
+      if (hasCol('ad_field', 'ad_field_uu')) f.ad_field_uu = await uu('ad_field', tab.id + '/' + c.name);
+      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_field', idCol: 'ad_field_id', fields: dictRow(O, 'ad_field', f) }); fieldsAdded.push(tab.id + ':' + c.name);
     }
   }
   const notMade = ['the AD_Workflow, its nodes and the AD_Process the older Ninja makes (this dictionary has no table to hold the first two yet; the engine\'s direct path is the same Start → Prepare → Complete)'];   // the document class is the generic one (model_layer genericDocAction, bim-compiler prompts/CLI_ERP_IVR.md §34)

@@ -19,7 +19,7 @@ function nodeShell() {
     uuid: function () { return crypto.randomUUID(); }, nowMs: function () { return Date.now(); }, perfMs: function () { return nodeRequire('perf_hooks').performance.now(); },
     sqljs: function () { return nodeRequire(process.env.SQLJS || (os.homedir() + '/bim-ootb/tests/node_modules/sql.js'))(); },
     seed: function () { return fs.readFileSync(path.join(__dirname, 'ad_seed.db')); },
-    patch: function () { const pf = path.join(__dirname, 'patches/ad_seed.db.sql'); return fs.existsSync(pf) ? fs.readFileSync(pf, 'utf8') : null; },
+    patch: function () { return nodeRequire('./boot_overlays.js').PATCHES.map(function (f) { return path.join(__dirname, 'patches', f); }).filter(function (f) { return fs.existsSync(f); }).map(function (f) { return fs.readFileSync(f, 'utf8'); }); },   // the page's two patch files
     extra: function (files) { return (files || []).map(function (f) { return fs.readFileSync(f, 'utf8'); }); }
   };
 }
@@ -30,20 +30,10 @@ function load(extraSql) {
   return Promise.resolve(H.sqljs()).then(function (SQL) { return Promise.all([H.seed(), H.patch(), H.extra(extraSql)]).then(function (io) {
     const db = new SQL.Database(io[0]);
     const run = (txt) => txt.split(/;\s*\n/).forEach(function (st) { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (st) try { db.run(st); } catch (e) { /* the page's per-statement tolerance */ } });
-    if (io[1] != null) run(io[1]);
+    [].concat(io[1] == null ? [] : io[1]).forEach(function (t) { require('./seed_patch.js').apply(db, t); });   // the page's own applier
     io[2].forEach(run);
-    require('./ad_rule.js').ensure(db);   // §10.8: the AD_Rule / AD_Table_ScriptValidator physical tables (boot overlay, not in the hashed patches)
-    require('./ad_import_tables.js').ensure(db);   // §13.2 B1: the I_Order physical table (boot overlay, not in the hashed patches)
-    require('./ad_index_overlay.js').ensure(db);
-    require('./ad_docvalue_overlay.js').ensure(db);
-    require('./ad_site_task_overlay.js').ensure(db);   // W-SITE-TASK-ENSURE: Request Type "Site Task" + its Status Category (boot overlay, not in the hashed patches)
-    require('./ad_mfg_routing_overlay.js').ensure(db);   // W-MFG-ROUTING-ENSURE: GardenWorld's manufacturing routings the seed lacks (boot overlay, not in the hashed patches)
-    require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes on the physical tables (boot overlay, not in the hashed patches)
-    require('./ad_fact_date_overlay.js').ensure(db);   // W-TB1 T8 (SQLiteIDEMPIERE §G4): GardenWorld Fact_Acct DateAcct from legacy (boot overlay, not in the hashed patches)
-    require('./ad_seed_equal_overlay.js').ensure(db);   // W-SEED-EQUAL (SQLiteIDEMPIERE §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value (boot overlay, not in the hashed patches)
-    require('./ad_tables_overlay.js').ensure(db);   // W-AD-TABLES (UX_PARITY §NOTABLE-DDL): the dictionary's tables with no physical table, created EMPTY (boot overlay, after the hand-DDL overlays)
-    require('./ad_views_overlay.js').ensure(db);   // W-VIEWS-OVERLAY (UX_PARITY §NOTABLE-VIEWS): the legacy views the base patch lacks (RV_UnPosted), generated; after the tables
-    return build(db);
+    // the ONE list of boot overlays, the page's own (boot_overlays.js, §G16)
+    return require('./boot_overlays.js').run(db, { skip: H.skipOverlays }).then(function () { return build(db); });
   }); });
 }
 function build(db) {
@@ -187,6 +177,7 @@ function rowsOf(db, sql, params) {
 }
 // guardEntry: may this entry be applied to a database that is not the seed it was made on? Reads the ops only (no table is named): a created key must be free; an updated row
 //   must exist and hold the `old` value the op recorded (a value the entry itself set earlier counts). Throws with the table, the key and both values.
+//   One old NULL is not a difference: legacy declares the column NOT NULL and the cell holds exactly what the start-up step gives it (ad_seed_equal_overlay.js written; W-GUARD-NOTNULL) - the entry was recorded before that step.
 function guardEntry(db, colsOf, e) {
   const set = {}, made = {}, same = function (a, b) { if (a == null || a === '') return b == null || b === ''; if (b == null || b === '') return false; return (typeof a === 'number' || typeof b === 'number') ? Number(a) === Number(b) : String(a) === String(b); };
   e.payload.ops.forEach(function (o) {
@@ -202,7 +193,7 @@ function guardEntry(db, colsOf, e) {
       if (!row) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' is not in these books');
       Object.keys(o.changes || {}).forEach(function (k) {
         const c = o.changes[k], key = t + '|' + o.id + '|' + k; if (!c || cs.indexOf(k) < 0) return;
-        if (Object.prototype.hasOwnProperty.call(c, 'old') && !(c.old && typeof c.old === 'object')) { const now = Object.prototype.hasOwnProperty.call(set, key) ? set[key] : row[k]; if (!same(now, c.old)) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' ' + k + ' is ' + now + ' in these books, the ledger started from ' + c.old); }
+        if (Object.prototype.hasOwnProperty.call(c, 'old') && !(c.old && typeof c.old === 'object')) { const now = Object.prototype.hasOwnProperty.call(set, key) ? set[key] : row[k]; if (!same(now, c.old) && !(c.old === null && same(now, require('./ad_seed_equal_overlay.js').written(db, t, kc, o.id, k)))) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' ' + k + ' is ' + now + ' in these books, the ledger started from ' + c.old); }
         set[key] = c.new;
       });
     }

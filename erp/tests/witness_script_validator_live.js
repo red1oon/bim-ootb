@@ -17,7 +17,7 @@ let fails = 0, judged = 0; const ok = (n, c, i) => { judged++; if (!c) fails++; 
 // Mutants (RULE_LIVE_MUTANTS=1, parent only): rewrite the SHIPPED host wiring in a mirror root (copies, text found exactly once), re-run in a child; the named check must FAIL in a child that prints its verdict.
 const LIVE_MUTANTS = [
   { name: 'LM1-no-script-tag', kills: 'L0', what: 'idempiere.html does not load ad_rule.js', file: 'idempiere.html', from: '<script src="ad_rule.js?v=1"></script>', to: '' },
-  { name: 'LM2-no-boot-overlay', kills: 'L0', what: 'the boot never calls AdRule.ensure (tables missing in the live db)', file: 'idempiere.html', from: 'if (window.AdRule) { try { AdRule.ensure(db); }', to: 'if (false) { try { AdRule.ensure(db); }' },
+  { name: 'LM2-no-boot-overlay', kills: 'L0', what: 'the boot never calls AdRule.ensure (tables missing in the live db)', file: 'boot_overlays.js', from: "{ file: 'ad_rule.js', of:", to: "{ file: 'ad_rule.js', run: function () {}, of:" },
   { name: 'LM3-rule-loaded-before-bus', kills: 'L1', what: 'ad_rule.js is loaded BEFORE ad_modelval.js, so it never attaches to the bus', file: 'idempiere.html', from: '<script src="ad_modelval.js?v=6"></script>\n<script src="ad_rule.js?v=1"></script>', to: '<script src="ad_rule.js?v=1"></script>\n<script src="ad_modelval.js?v=6"></script>' },
   { name: 'LM4-gate-skips-rule-tables', kills: 'L1', what: 'crud_overlay skips the model path for a table nothing is registered on in code, ignoring dictionary rows', file: 'crud_overlay.js', from: 'if (any) _modelAfterSaveGo(op, db, cb); else cb([]);', to: 'cb([]);' }
 ];

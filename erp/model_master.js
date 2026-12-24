@@ -297,6 +297,42 @@
   // ── THE REGISTRY: one entry per model class, each hook citing its Java. Order inside afterNew = the order in the Java afterSave. ──────────
   // init = X_*(ctx,0) / M*.setInitialDefaults (applied by newPO and by BEFORE_SAVE of a new record); before = M*.beforeSave piece (returns an error string to refuse);
   // afterNew = afterSave(newRecord) steps; afterChange = afterSave steps for a changed record. A step returning a string refuses the save.
+  // ── MColumn / MField / MMenu.beforeSave: the values they derive. Not ported, and said here: the refusals (identifier syntax, a second key column, two identifiers with one SeqNo, a Table reference
+  //    without its AD_Reference_Value_ID, logic and format checks) and the encryption rule.
+  var STD_COL = /^(AD_Client_ID|AD_Org_ID|IsActive|Processing|Created|CreatedBy|Updated|UpdatedBy)$/;              // MColumn.isStandardColumn :277-291
+  function DTYPE() { return ((typeof module !== 'undefined' && module.exports) ? require('./ad_callout.js') : (typeof window !== 'undefined' ? window : globalThis).AdCallout).DisplayType; }
+  function isUU(trx, r) { var t = trx.get('ad_table', r.ad_table_id); return !!t && String(r.columnname).toUpperCase() === (t.tablename + '_UU').toUpperCase(); }
+  function terms(r, el) { if (el) { r.name = el.name; r.description = el.description; r.help = el.help; } return el; }
+  function columnBefore(trx, r, isNew, old) {
+    var DT = DTYPE(), ref = Number(r.ad_reference_id), sql = r.columnsql, virt = sql != null && sql !== '', no = function (c) { if (r[c] === 'Y') r[c] = 'N'; };
+    if (ref === DT.Binary || ref === DT.TextLong || ref === DT.JSON) { if (nz(r.fieldlength)) r.fieldlength = 0; }                                                              // :381-385
+    else if (!nz(r.fieldlength) && ref !== DT.Text) { if (DT.isID(ref)) r.fieldlength = 10; else if (DT.isNumeric(ref)) r.fieldlength = 14; else if (DT.isDate(ref)) r.fieldlength = 7; }   // :386-394
+    if (ref !== DT.Button) r.istoolbarbutton = 'N';                                                                                                                                // :408-414
+    if (virt) { no('ismandatory'); no('isupdateable'); if (/^@SQL(FIND)?=/.test(sql)) no('isidentifier'); }                                                                        // :447-455
+    if (r.isparent === 'Y' || r.iskey === 'Y') no('isupdateable');                                                                                                                 // :457-458
+    if (r.isupdateable === 'N') no('isalwaysupdateable');                                                                                                                          // :459-460
+    if ((isNew || changed(old, r, 'ad_element_id')) && nz(r.ad_element_id)) { var el = terms(r, trx.get('ad_element', r.ad_element_id)); if (el) r.columnname = el.columnname; }    // :479-487
+    if (r.iskey === 'Y' || virt || STD_COL.test(r.columnname) || isUU(trx, r)) no('isallowcopy');                                                 // :490-497 (an unset one is not Y yet: the DEFAULT fills it)
+    if (r.issecure === 'Y') no('isallowlogging');                                                                                                                                  // :524-526
+    return null;
+  }
+  function fieldBefore(trx, r, isNew, old) {
+    var c = trx.get('ad_column', r.ad_column_id); if (!c) return null;
+    if ((isNew || changed(old, r, 'ad_column_id')) && r.iscentrallymaintained === 'Y' && nz(c.ad_element_id)) terms(r, trx.get('ad_element', c.ad_element_id));                    // :200-207
+    var virt = c.columnsql != null && c.columnsql !== '';
+    if (r.isallowcopy && (c.iskey === 'Y' || virt || (STD_COL.test(c.columnname) && c.columnname !== 'AD_Org_ID') || isUU(trx, c))) r.isallowcopy = null;                          // :211-218
+    if (!r.isallowcopy && c.columnname === 'AD_Org_ID') r.isallowcopy = 'Y';                                                                                                       // :219-223
+    if (!nz(r.ad_reference_id)) { ['ad_reference_value_id', 'ad_val_rule_id', 'istoolbarbutton'].forEach(function (k) { if (r[k] != null && r[k] !== '') r[k] = null; }); }        // :225-232
+    if (r.isdisplayed === 'Y' && virt && /^@SQLFIND=/.test(c.columnsql)) { r.isdisplayed = 'N'; r.isdisplayedgrid = 'N'; }                                                         // :235-240
+    return null;
+  }
+  var MENU_TARGET = { ad_window_id: 'W', ad_form_id: 'X', ad_workflow_id: 'F', ad_task_id: 'T', ad_process_id: 'PR', ad_infowindow_id: 'I' };                                     // X_AD_Menu.ACTION_*
+  function menuBefore(trx, r) {
+    if (r.issummary === 'Y') { if (r.action) r.action = null; if (r.iscentrallymaintained === 'Y') r.iscentrallymaintained = 'N'; }
+    Object.keys(MENU_TARGET).forEach(function (c) { if (nz(r[c]) && (!r.action || MENU_TARGET[c].indexOf(r.action) < 0)) r[c] = null; });
+    return null;
+  }
+
   var MASTER = {
     c_bpartner: {
       init: { iscustomer: 'Y', isprospect: 'Y', sendemail: 'N', isonetime: 'N', isvendor: 'N', issummary: 'N', isemployee: 'N', issalesrep: 'N', istaxexempt: 'N', ispotaxexempt: 'N', isdiscountprinted: 'N',   // MBPartner.setInitialDefaults :276-304
@@ -327,7 +363,13 @@
     c_bp_group: { afterNew: [function (trx, r) { insertAccounting(trx, 'c_bp_group', r, 'c_bp_group_acct', 'c_acctschema_default', null); }] },                                       // MBPGroup.afterSave
     c_charge: { afterNew: [function (trx, r) { insertAccounting(trx, 'c_charge', r, 'c_charge_acct', 'c_acctschema_default', null); }] },                                             // MCharge.afterSave
     c_paymentterm: { init: { afterdelivery: 'N', netdays: 0, discount: 0, discount2: 0, discountdays: 0, discountdays2: 0, gracedays: 0, isduefixed: 'N', isvalid: 'N' },   // MPaymentTerm.setInitialDefaults :77-87
-                     before: function (trx, r, isNew) { return paymentTermBefore(trx, r, isNew); } },                                                                                 // MPaymentTerm.beforeSave
+                     before: function (trx, r, isNew) { return paymentTermBefore(trx, r, isNew); },                                                                                   // MPaymentTerm.beforeSave
+                     afterChange: [function (trx, r) { return paymentTermRows(trx, r.c_paymentterm_id, paymentTermCheck(trx, r.c_paymentterm_id)); }] },                             // the rows half of validate() :170-177, run in the same Trx after the term's write: a window's BEFORE_SAVE returns derived values only
+    c_payschedule: { init: { percentage: 0, discount: 0, discountdays: 0, gracedays: 0, netdays: 0, isvalid: 'N' },                                                                  // MPaySchedule.setInitialDefaults :67-74
+                     before: function (trx, r, isNew, old) { if (isNew || changed(old, r, 'percentage') || changed(old, r, 'isactive')) r.isvalid = 'N'; return null; },             // MPaySchedule.beforeSave :109-118
+                     afterNew: [payScheduleParent],                                                                                                                                  // MPaySchedule.afterSave :121-135
+                     afterChange: [function (trx, r, old) { return changed(old, r, 'percentage') || changed(old, r, 'isactive') ? payScheduleParent(trx, r) : null; }],
+                     afterDelete: [payScheduleParent] },                                                                                                                             // MPaySchedule.afterDelete :138-146
     m_pricelist_version: { before: function (trx, r) { if (!r.validfrom) r.validfrom = trx.env.date; if (!r.name) r.name = fmtDateUS(r.validfrom); return null; } },                   // MPriceListVersion.setName :177-187 (en_US DisplayType.Date)
     c_uom_conversion: { before: function (trx, r) { return uomConversionBefore(trx, r); } },                                                                                         // MUOMConversion.beforeSave
     c_year: { before: function (trx, r) { return yearBefore(r); } },                                                                                                                  // MYear.beforeSave
@@ -372,6 +414,12 @@
     // routing + planning save hooks (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-WORKFLOW-SAVE) - W-WFSAVE
     ad_workflow: { before: workflowBefore, afterNew: [workflowAfterNew], afterChange: [workflowAfterChange] },   // MWorkflow.beforeSave (validate) / afterSave
     ad_wf_node: { before: wfNodeBefore },                                                                        // MWFNode.beforeSave
+    // the dictionary's own classes (W-NINJA-ROWS: a staged module's rows are saved by these; a window save of the same tables reads them too)
+    ad_table: { before: function (trx, r) { if (r.isview === 'Y' && r.isdeleteable === 'Y') r.isdeleteable = 'N'; return null; } },   // MTable.beforeSave :881-884
+    ad_column: { before: columnBefore },                                                                         // MColumn.beforeSave :361-526
+    ad_tab: { before: function (trx, r, isNew, old) { if (r.isreadonly === 'Y' && r.isinsertrecord === 'Y') r.isinsertrecord = 'N'; if (isNew || changed(old, r, 'ad_tabtype')) r.issorttab = r.ad_tabtype === 'SORT' ? 'Y' : 'N'; return null; } },   // MTab.beforeSave :236-239
+    ad_field: { before: fieldBefore },                                                                           // MField.beforeSave :197-240
+    ad_menu: { before: menuBefore },                                                                             // MMenu.beforeSave :181-206
     ad_wf_nodenext: { before: wfNodeNextBefore },                                                                // MWFNodeNext.beforeSave
     pp_product_planning: { before: productPlanningBefore },                                                      // MPPProductPlanning.beforeSave :190-215
     pp_product_bomline: { before: bomLineBefore, afterNew: [bomLineAfterSave], afterChange: [bomLineAfterSave] },   // MPPProductBOMLine.beforeSave :224-243 / afterSave :245-294 (LowLevel + parent IsVerified; LIBERO_MRP_SPEC L1)
@@ -465,10 +513,28 @@
       dd = Number(r.fixmonthcutoff || 0); if (dd < 1 || dd > 31) return 'Invalid: Fix month cutoff';
     }
     if (Number(r.netdays || 0) < 0) return 'Net Days Must be a positive number!';
-    var n = 0; if (r.c_paymentterm_id != null && !/^#new/.test(String(r.c_paymentterm_id))) { try { n = trx.q('SELECT COUNT(*) AS n FROM c_paymentschedule WHERE c_paymentterm_id=?', [r.c_paymentterm_id])[0].n; } catch (e) { n = 0; } }
-    if (!n) r.isvalid = 'Y';                                                                                            // MPaymentTerm.validate(): no schedule => valid
+    if (!isNew || r.isvalid !== 'Y') r.isvalid = paymentTermCheck(trx, r.c_paymentterm_id).valid ? 'Y' : 'N';               // :438-439 (the message is dropped there: an unbalanced schedule does not refuse the save)
     return null;
   }
+  // MPaymentTerm.validate :148-181 in its two halves. Check: the ACTIVE schedule rows (getSchedule :108-142); none = valid, else the percentages add up to exactly 100.
+  function paymentTermCheck(trx, termId) {
+    var rows = termId == null ? [] : trx.find('c_payschedule', { c_paymentterm_id: termId }).filter(function (s) { return s.isactive !== 'N'; });
+    var total = rows.reduce(function (t, s) { return t.add(ML.D(s.percentage)); }, ML.D(0)), hundred = ML.D(100), valid = !rows.length || total.compareTo(hundred) === 0;
+    return { rows: rows, valid: valid, message: valid ? '@OK@' : '@Total@ = ' + total + ' - @Difference@ = ' + hundred.subtract(total) };
+  }
+  // Rows: every active row takes the result (:170-177 saveEx)
+  function paymentTermRows(trx, termId, check) {
+    var yn = check.valid ? 'Y' : 'N', err = null;
+    check.rows.forEach(function (s) { if (err || (s.isvalid || 'N') === yn) return; var sv = ML.save(trx, 'c_payschedule', s, { isvalid: yn }); if (!sv.ok) err = sv.error || 'SaveError C_PaySchedule'; });
+    return err;
+  }
+  // validate() + saveEx() of the term: what a schedule row's save or delete and the term's Validate button run. Throws like saveEx.
+  function paymentTermValidate(trx, termId) {
+    var check = paymentTermCheck(trx, termId), err = paymentTermRows(trx, termId, check); if (err) throw new Error(err);
+    var term = trx.get('c_paymentterm', termId); if (term) ML.saveEx(trx, 'c_paymentterm', term, { isvalid: check.valid ? 'Y' : 'N' });
+    return check;
+  }
+  function payScheduleParent(trx, r) { try { paymentTermValidate(trx, r.c_paymentterm_id); return null; } catch (e) { return e.message; } }
   function uomConversionBefore(trx, r) {
     if (String(r.c_uom_id) === String(r.c_uom_to_id)) return 'UOM = UoM To';
     var mul = Number(r.multiplyrate || 0), div = Number(r.dividerate || 0);
@@ -740,5 +806,5 @@
   }
   var installed = install(MASTER);
 
-  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
+  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, paymentTermValidate: paymentTermValidate, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
 });

@@ -11,7 +11,9 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { kit, tmp, run, ROOT, DOOR } = require('./_kit');
 const k = kit('W-MIS-ROLE');
 (async () => {
-  const dir = path.dirname(tmp('mr_')), SEED = path.join(ROOT, 'erp/ad_seed.db');
+  const dir = path.dirname(tmp('mr_')), SEED = path.join(dir, 'base.db');
+  // the independent side counts on what every start-up path shows: the seed without the demo partners the boot list takes out (erp/ad_hba_seed_overlay.js, in erp/boot_overlays.js)
+  { const db = new (await require('sql.js')()).Database(fs.readFileSync(path.join(ROOT, 'erp/ad_seed.db'))), lg = console.log; console.log = () => {}; require(path.join(ROOT, 'erp/ad_hba_seed_overlay.js')).ensure(db); console.log = lg; fs.writeFileSync(SEED, Buffer.from(db.export())); }
   const brk = {}; ['ROLE_BREAK', 'MIS_SCREEN_BREAK'].forEach(n => { if (process.env[n]) brk[n] = process.env[n]; });
   const mkEnv = (sub, extra) => Object.assign({ BIM_OBJECT_OPLOG: path.join(dir, sub + '.ops.jsonl'), BIM_DOOR_JOURNAL: path.join(dir, sub + '.j.jsonl') }, extra || {}, brk);
   const env0 = mkEnv('seed');
