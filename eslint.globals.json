@@ -207,6 +207,7 @@
   "ProvTotals": "readonly",
   "GeorefFrame": "readonly",
   "IfcGridRead": "readonly",
+  "IfcStoreyOf": "readonly",
   "setDrawnOnlyView": "readonly",
   "RulesEditor": "readonly",
   "HelpGrammar": "readonly",

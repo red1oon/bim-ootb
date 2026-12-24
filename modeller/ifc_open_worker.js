@@ -4,7 +4,7 @@
 // ifc_open_worker.js — the Modeller's raw-IFC open, off the main thread (as the retired import-worker path was): hosts the shared extractor
 // (dxf2bim/ifc_extract_core.js) + the residents' rule (ifc_open_db.js). Input { bytes: ArrayBuffer, name: file stem }.
 // Output { type: 'done', bytes: Uint8Array (the building DB), logs, kept, total, ms } or { type: 'error', message, logs }. The extractor's own § lines pass through in logs.
-importScripts('../common/lib/web-ifc-api-iife.js', '../common/lib/sql-wasm.js', 'dxf2bim/ifc_extract_core.js', 'ifc_open_db.js');
+importScripts('../common/lib/web-ifc-api-iife.js', '../common/lib/sql-wasm.js', '../common/ifc_storey_of.js', 'dxf2bim/ifc_extract_core.js', 'ifc_open_db.js');
 try { importScripts('../common/dict_save.js', 'source_shape.js'); } catch (eS) { console.warn('§SRC-SHAPE unavailable: source_shape.js failed to load ' + eS.message); }   // §EXPORT-SHAPE: the export keeps the source shape of an opened element
 try { importScripts('../common/ifc_grid_read.js'); } catch (eG) { console.warn('§IFC-GRID unavailable: reader failed to load ' + eG.message); }   // §4.2a: the one grid reader (the extractor logs 'unavailable' if it is missing)
 try { importScripts('../common/georef_frame.js'); } catch (eF) { console.warn('§GEOREF unavailable: georef_frame.js failed to load ' + eF.message); }   // §ONE-FRAME: the rebase rule + site facts, the same module the Viewer import calls

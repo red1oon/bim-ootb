@@ -25,6 +25,7 @@ try {
   console.log('[S220] §WORKER_SRC cdn unpkg');
 }
 console.log('[S220] §WORKER_LOADED web-ifc IIFE loaded, WebIFC=' + typeof WebIFC);
+importScripts('../common/ifc_storey_of.js');   // the owner of "on which storey": without it the import stops, it never gives a model with every storey 'Unknown'
 try { importScripts('ifc_declared_storeys.js'); } catch (eDS) { console.warn('§IFC_STOREYS_FAIL load ' + eDS.message); }   // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC)
 try { importScripts('../common/room_outline.js'); } catch (eRO) { console.warn('§IMPORT_SPACES room_outline.js failed to load ' + eRO.message + ' (rooms keep their box only)'); }   // §ROOM-OUTLINE
 try { importScripts('../common/georef_frame.js'); } catch (eGF) { console.warn('§GEOREF unavailable route=import: georef_frame.js failed to load ' + eGF.message); }   // §ONE-FRAME: the rebase rule + site facts, shared with the Modeller open route (required: the import refuses to run without it rather than silently skip the rebase)
@@ -305,70 +306,16 @@ self.onmessage = async function(e) {
       } catch(e) { /* skip */ }
     }
 
-    // Get containment (element → storey)
-    const elementToStorey = {};
-    const relLines = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE);
-    for (let i = 0; i < relLines.size(); i++) {
-      try {
-        const rel = ifcApi.GetLine(modelID, relLines.get(i));
-        const storeyId = rel.RelatingStructure ? rel.RelatingStructure.value : null;
-        const storeyName = storeyMap[storeyId] || 'Unknown';
-        if (rel.RelatedElements) {
-          for (let j = 0; j < rel.RelatedElements.length; j++) {
-            const elId = rel.RelatedElements[j].value;
-            elementToStorey[elId] = storeyName;
-          }
-        }
-      } catch(e) { /* skip */ }
-    }
+    // element → storey: contained, in a room, or part of an assembly (common/ifc_storey_of.js; W-IMPORT-STOREY)
+    const storeyOf = self.IfcStoreyOf.read(ifcApi, modelID, WebIFC), storeyNameOf = id => storeyMap[storeyOf.of(id).storey] || 'Unknown';
 
     // §S267: Extract IFC relationships for bom_tree (parent→child hierarchy)
     // Implementing S267_BOM_TREE_EXTRACTION.md §B — Witness: W-BOM-IFC-REL
     const bomTreeRels = [];
     const _idToGuid = {}; // expressID → guid, built later after elements collected
 
-    // IfcRelVoidsElement: wall → opening
-    try {
-      var voidRels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELVOIDSELEMENT);
-      for (let vi = 0; vi < voidRels.size(); vi++) {
-        try {
-          var vr = ifcApi.GetLine(modelID, voidRels.get(vi));
-          var parentId = vr.RelatingBuildingElement ? vr.RelatingBuildingElement.value : null;
-          var childId = vr.RelatedOpeningElement ? vr.RelatedOpeningElement.value : null;
-          if (parentId && childId) bomTreeRels.push({ parentId: parentId, childId: childId, relType: 'VOIDS' });
-        } catch(e) { /* skip */ }
-      }
-    } catch(e) { /* IFCRELVOIDSELEMENT not in schema */ }
-
-    // IfcRelFillsElement: opening → door/window
-    try {
-      var fillRels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELFILLSELEMENT);
-      for (let fi = 0; fi < fillRels.size(); fi++) {
-        try {
-          var fr = ifcApi.GetLine(modelID, fillRels.get(fi));
-          var openingId = fr.RelatingOpeningElement ? fr.RelatingOpeningElement.value : null;
-          var fillingId = fr.RelatedBuildingElement ? fr.RelatedBuildingElement.value : null;
-          if (openingId && fillingId) bomTreeRels.push({ parentId: openingId, childId: fillingId, relType: 'FILLS' });
-        } catch(e) { /* skip */ }
-      }
-    } catch(e) { /* IFCRELFILLSELEMENT not in schema */ }
-
-    // IfcRelAggregates: assembly → parts
-    try {
-      var aggRels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELAGGREGATES);
-      for (let ai = 0; ai < aggRels.size(); ai++) {
-        try {
-          var ar = ifcApi.GetLine(modelID, aggRels.get(ai));
-          var relObj = ar.RelatingObject ? ar.RelatingObject.value : null;
-          if (relObj && ar.RelatedObjects) {
-            for (let ri = 0; ri < ar.RelatedObjects.length; ri++) {
-              var relChild = ar.RelatedObjects[ri].value;
-              if (relChild) bomTreeRels.push({ parentId: relObj, childId: relChild, relType: 'AGGREGATES' });
-            }
-          }
-        } catch(e) { /* skip */ }
-      }
-    } catch(e) { /* IFCRELAGGREGATES not in schema */ }
+    // wall → opening, opening → door / window, assembly → parts: the pairs the storey owner read
+    [['VOIDS', storeyOf.voids], ['FILLS', storeyOf.fills], ['AGGREGATES', storeyOf.aggregates]].forEach(function (k) { k[1].forEach(function (p) { bomTreeRels.push({ parentId: p[0], childId: p[1], relType: k[0] }); }); });
 
     console.log('[S267] §BOM_TREE_RELS voids=' +
       bomTreeRels.filter(r => r.relType === 'VOIDS').length +
@@ -436,13 +383,15 @@ self.onmessage = async function(e) {
             guid: el.GlobalId ? el.GlobalId.value : 'GUID_' + id,
             ifcClass: ifcClass,
             name: el.Name ? el.Name.value : ifcClass + '_' + id,
-            storey: elementToStorey[id] || 'Unknown',
+            storey: storeyNameOf(id),
             discipline: classifyDisc(ifcClass, discFromFilename(filename), el.Name ? el.Name.value : ''),  // §FLOWTERM-REFINE
             material: '',
           });
         } catch(e) { /* skip unreadable */ }
       }
     }
+
+    console.log(self.IfcStoreyOf.line('import', filename, elements.map(function (e) { return storeyOf.of(e.expressID).route; })));
 
     // §S267: Resolve bomTreeRels expressIDs → GUIDs
     for (var ei = 0; ei < elements.length; ei++) {
@@ -998,17 +947,16 @@ self.onmessage = async function(e) {
     // (still excluded from PRODUCT_TYPES above). Same frame as `transforms`, same table shape as the offline extractor.
     var spaces = [], spaceProps = [];
     (function () { try {   // own scope: this file reuses short var names across one long function
-      var _spT0 = Date.now(), _spIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSPACE), _spParent = {}, _spGuid = {}, _spBox = 0, _spOl = 0, _spOlRefused = 0;
+      var _spT0 = Date.now(), _spIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSPACE), _spGuid = {}, _spBox = 0, _spOl = 0, _spOlRefused = 0;
       var _idOf = function (o) { return o && o.value != null ? o.value : o; };
       var _txt = function (o) { return o && o.value != null ? String(o.value) : null; };
       if (_spIds.size() > 0) {
-        bomTreeRels.forEach(function (r) { if (r.relType === 'AGGREGATES' && storeyMap[r.parentId]) _spParent[r.childId] = storeyMap[r.parentId]; });
         for (var _si = 0; _si < _spIds.size(); _si++) {
           var _spId = _spIds.get(_si), _sp = ifcApi.GetLine(modelID, _spId), _guid = _txt(_sp.GlobalId);
           if (!_guid) continue;
           _spGuid[_spId] = _guid;
           var _row = { guid: _guid, name: _txt(_sp.Name) || _txt(_sp.LongName), longName: _txt(_sp.LongName), objectType: _txt(_sp.ObjectType),
-            predefinedType: _txt(_sp.PredefinedType), storey: _spParent[_spId] || null, cx: null, cy: null, cz: null, sx: null, sy: null, sz: null };
+            predefinedType: _txt(_sp.PredefinedType), storey: storeyMap[storeyOf.of(_spId).storey] || null, cx: null, cy: null, cz: null, sx: null, sy: null, sz: null };
           try {
             var _fm = ifcApi.GetFlatMesh(modelID, _spId), _mn = [Infinity, Infinity, Infinity], _mx = [-Infinity, -Infinity, -Infinity], _gn = _fm.geometries.size();
             var _olP = [], _olI = [];   // §ROOM-OUTLINE: the same world vertices (minus georefOffset) + the triangles, for the footprint
