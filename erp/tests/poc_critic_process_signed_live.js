@@ -4,9 +4,9 @@
 // ISSUES it proves or disproves:
 //   ACT 1 (GardenWorld, a completed POS-type order)  R1 the dialog offers legacy's actions; R2 Re-activate and R4 Complete each commit one signed, chain-verified op and set the status;
 //          R3 / R5 the status is still there after a page reload, in the grid as well.
-//   ACT 2 (the migrated Odoo tenant, whose role has no process access and whose orders have no Document Type)  O1 the Document Action button is off (GridField.isEditable :524-537); O2 the same actions are off in the toolbar's
+//   ACT 2 (the migrated Odoo tenant, whose orders have no Document Type)  O0 the arrived role holds the process's access, as legacy gives it (ad_role_access_overlay.js); then it is taken away (IsActive='N'):  O1 the Document Action button is off (GridField.isEditable :524-537); O2 the same actions are off in the toolbar's
 //          Process list (ProcessButtonPopup.render) and absent from the grid's batch bar; O3 the engine refuses Complete with "No Document Type" (MOrder.prepareIt), nothing is signed, the status stays.
-// READ THE LOG; an exit code is not evidence. Run: node erp/tests/poc_critic_process_signed_live.js     falsifiers: CP_BREAK=RE (Re-activate cancelled -> R2 R3) | access (the role is given the process -> O1 O2)
+// READ THE LOG; an exit code is not evidence. Run: node erp/tests/poc_critic_process_signed_live.js     falsifiers: CP_BREAK=RE (Re-activate cancelled -> R2 R3) | access (the role keeps the process -> O1 O2)
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const DA = require('./doc_action.js'), LO = require('./legacy_open.js'), http = require('http'), fs = require('fs'), path = require('path');
@@ -42,8 +42,9 @@ const server = http.createServer((q, r) => { const p = decodeURIComponent(q.url.
   await open('shard=12-odoo.db&login=Odoo'); const od = (await pick("SELECT c_order_id, documentno, docstatus, c_doctype_id FROM c_order WHERE ad_client_id=12 AND docstatus IN ('DR','IP') ORDER BY 1 LIMIT 2"));
   const pid = Number((await pick("SELECT ad_process_id FROM ad_column WHERE columnname='DocAction' AND ad_table_id=259"))[0][0]), rid = await page.evaluate(() => Number(window.APP.roleId)), grants = Number((await pick('SELECT count(*) FROM ad_process_access WHERE ad_role_id=' + rid + ' AND ad_process_id=' + pid))[0][0]);
   console.log('§CRITIC-PROCESS odoo orders=' + J(od) + ' role=' + rid + ' process=' + pid + ' grants=' + grants);
-  if (od.length < 2 || grants) { console.log('§CRITIC-PROCESS INCONCLUSIVE the tenant no longer has two open orders and a role without the process: ACT 2 not judged'); fail++; } else {
-    if (BREAK === 'access') await page.evaluate(a => { window.__idmpDb.run("INSERT INTO ad_process_access (ad_process_id, ad_role_id, ad_client_id, ad_org_id, isactive, isreadwrite) VALUES (" + a.pid + ',' + a.rid + ",12,0,'Y','Y')"); window.dispatchEvent(new CustomEvent('ad:access-changed')); }, { pid, rid });
+  ok('O0 the migrated tenant\'s role holds the Document Action process', grants === 1, J({ rid, pid, grants }));
+  if (od.length < 2) { console.log('§CRITIC-PROCESS INCONCLUSIVE the tenant no longer has two open orders: ACT 2 not judged'); fail++; } else {
+    if (BREAK !== 'access') await page.evaluate(a => { window.__idmpDb.run("UPDATE ad_process_access SET isactive='N' WHERE ad_process_id=" + a.pid + ' AND ad_role_id=' + a.rid); window.dispatchEvent(new CustomEvent('ad:access-changed')); }, { pid, rid });
     const ids = od.map(o => o[0]);
     await page.evaluate(l => l.forEach(i => { const c = document.querySelector('.idmp-grid tbody tr[data-ad-record="' + i + '"] input[type="checkbox"]'); if (c) c.click(); }), ids); await page.waitForTimeout(500);
     const batch = await page.evaluate(() => ({ text: (document.getElementById('idmp-batchbar') || {}).textContent, acts: [...document.querySelectorAll('#idmp-batchbar .idmp-batch-act')].length }));
