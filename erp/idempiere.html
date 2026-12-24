@@ -278,7 +278,7 @@
   .idmp-copied { position:fixed; z-index:1900; background:#333; color:#fff; padding:3px 8px; border-radius:3px; font:12px system-ui; }
   /* the pane under the form (adwindow-gridview-detail / adwindow-detailpane, iceblue_c adwindow.css.dsp :108-210): bar 8px, 35% high, at least 200px */
   #idmp-center { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; }
-  #idmp-detail-bar { flex:0 0 8px; height:8px; box-sizing:border-box; border:none; border-top:1px solid var(--idmp-border); border-bottom:1px solid var(--idmp-border); background:var(--idmp-panel); padding:0; cursor:pointer; position:relative; font:bold 12px system-ui; color:#333; text-align:left; }
+  #idmp-detail-bar { touch-action:none; flex:0 0 8px; height:8px; box-sizing:border-box; border:none; border-top:1px solid var(--idmp-border); border-bottom:1px solid var(--idmp-border); background:var(--idmp-panel); padding:0; cursor:pointer; position:relative; font:bold 12px system-ui; color:#333; text-align:left; }
   #idmp-detail-bar.shut { flex-basis:22px; height:22px; padding-left:4px; }
   #idmp-detail { flex:0 0 35%; min-height:200px; box-sizing:border-box; padding:2px 3px 3px; background:#fff; display:flex; flex-direction:column; overflow:hidden; }
   #idmp-detail .dp-tabs { flex:0 0 32px; height:32px; display:flex; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; border-bottom:1px solid var(--idmp-border); }
@@ -307,6 +307,12 @@
   .idmp-sorttab { display:flex; gap:5px; height:100%; margin-right:-1px; font-size:12px; color:#333; } .idmp-sorttab .st-list { flex:1 1 0; min-width:0; display:flex; flex-direction:column; border:1px solid #cfcfcf; background:#fff; box-sizing:border-box; }
   .idmp-sorttab .st-head { flex:0 0 29px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; background:#e0f2ff; border-bottom:1px solid #ccc; border-left:1px solid #ccc; padding:0 3px 0 5px; } .idmp-sorttab .st-btns { display:flex; gap:5px; }
   .idmp-sorttab .st-btns button { width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:#f1f1f1; color:#555; border:1px solid #bbb; border-radius:4px; box-shadow:0 0 4px #bbb; cursor:pointer; } .idmp-sorttab .st-btns button:disabled { opacity:.5; cursor:default; }
+  /* the tree beside a tree tab (ADTreePanel.java): search row, nodes, Expand Tree; a bar to the form or grid at its right */
+  .idmp-treewrap { display:flex; height:100%; min-height:0; } .idmp-tree-side { flex:0 0 auto; min-width:0; overflow:hidden; } .idmp-tree-bar { flex:0 0 8px; background:#f9fcff; border:1px solid #cfcfcf; border-width:0 1px; box-sizing:border-box; cursor:ew-resize; } .idmp-tree-main { flex:1; min-width:0; overflow:auto; }
+  .idmp-tree-panel { display:flex; flex-direction:column; height:100%; font-size:12px; color:#333; background:#fff; } .idmp-tree-panel .tp-search { flex:0 0 auto; display:flex; align-items:center; gap:4px; padding:4px; } .idmp-tree-panel .tp-search input { flex:1; min-width:0; height:24px; box-sizing:border-box; border:1px solid #cfcfcf; border-radius:4px; font:inherit; }
+  .idmp-tree-panel .tp-dd { width:20px; height:24px; padding:0; border:1px solid #cfcfcf; border-radius:4px; background:#fff; cursor:pointer; } .idmp-tree-panel .tp-body { flex:1; min-height:0; overflow:auto; } .idmp-tree-panel .tp-foot { flex:0 0 auto; padding:4px; } .idmp-tree-panel .tp-expand { font:inherit; color:inherit; border:1px solid transparent; border-radius:4px; background:transparent; padding:2px 6px; cursor:pointer; } .idmp-tree-panel .tp-expand.on { background:#7ac8ff; color:#fff; }
+  .idmp-tree-panel .tp-row { display:flex; align-items:center; height:24px; white-space:nowrap; cursor:pointer; } .idmp-tree-panel .tp-row.sum { font-weight:bold; } .idmp-tree-panel .tp-row.sel { background:#dbeafe; } .idmp-tree-panel .tp-arrow { flex:0 0 16px; display:inline-flex; justify-content:center; }
+  .idmp-treepop { position:fixed; z-index:130; max-height:320px; overflow:auto; background:#fff; border:1px solid #cfcfcf; box-shadow:0 2px 8px rgba(0,0,0,.25); font-size:12px; } .idmp-treepop button { display:block; width:100%; padding:4px 10px; border:none; background:transparent; font:inherit; text-align:left; cursor:pointer; } .idmp-treepop button:hover { background:var(--idmp-hover); }
   .idmp-sorttab .st-body { flex:1; min-height:0; overflow-y:auto; } .idmp-sorttab .st-row { height:34px; line-height:33px; box-sizing:border-box; padding:0 6px; border-bottom:1px solid #cfcfcf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:default; user-select:none; } .idmp-sorttab .st-row.sel { background:#dbeafe; } .idmp-sorttab.off .st-row { opacity:.6; }
   #idmp-placeholder, #idmp-notable { color:var(--idmp-muted); text-align:center; margin-top:14vh; font-size:14px; }
   #idmp-placeholder .big, #idmp-notable .big { font-size:34px; margin-bottom:10px; opacity:.5; }
@@ -680,7 +686,6 @@
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
 <script src="ad_detailpane.js?v=73c9a9a0"></script>
-<script src="ad_theme_icons.js?v=b60cddf6"></script>
 <script src="ad_data.js?v=35abf0ec"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
@@ -3248,7 +3253,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _tabMods = {};
   function _tabMod(name, src) {   // the module, or null while it loads: the body is drawn again when it is there
     if (window[name]) return window[name];
-    if (!_tabMods[name]) _tabMods[name] = loadScript(src).then(function () { console.log('§TABMOD ' + name + ' loaded=' + !!window[name]); if (window[name] && _curTab()) { renderBody(); renderToolbar(); } });
+    if (!_tabMods[name]) _tabMods[name] = Promise.all([window.AdThemeIcons ? null : loadScript('ad_theme_icons.js?v=00000000'), loadScript(src)]).then(function () { console.log('§TABMOD ' + name + ' loaded=' + !!window[name]); if (window[name] && _curTab()) { renderBody(); renderToolbar(); } });
     return null;
   }
   function _own(kind) { var ow = _openWins[_activeWin]; return ow ? (ow[kind] = ow[kind] || {}) : {}; }
