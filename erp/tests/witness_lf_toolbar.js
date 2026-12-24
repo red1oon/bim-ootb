@@ -15,7 +15,7 @@ const name = t => String(t || '').split('    ')[0].replace(/\s+Alt\+\w+$/, '').t
 // legacy's tooltip -> AD_ToolBarButton.ComponentName (null: not a state of the rule)
 const COMP = { 'Lookup Record': 'Find', 'New': 'New', 'Copy Record': 'Copy', 'Save Changes': 'Save', 'Delete Record': 'Delete', 'Undo Changes': 'Ignore', 'ReQuery': 'Refresh', 'Grid Toggle': 'Toggle', 'Attachment': 'Attachment',
   'Zoom Across (where used)': 'ZoomAcross', 'Report': 'Report', 'Process': 'Process', 'Print': 'Print', 'Parent Record': 'ParentRecord', 'Detail record': 'DetailRecord', 'Label / Tag': 'Label', 'More': null };
-const UNPORTED = ['Report', 'Label / Tag'];   // Report needs a print format on the table (legacy makes a default one); Label / Tag is not ported: both stay off and are counted apart, never hidden
+const UNPORTED = [];   // a button of an unported feature stays off and is counted apart, never hidden; Report and Label / Tag are ported and judged (§LF-TOOLBARFEAT)
 const STATES = ['record', 'changed', 'ignored', 'new', 'newIgnored', 'requery', 'grid'].filter(k => LEG.states[k]);
 (async () => {
   // T1: the rule alone against legacy's recording (what the recorded window is: rows, a pane with a selected tab, toolbar processes, no parent, not printed)

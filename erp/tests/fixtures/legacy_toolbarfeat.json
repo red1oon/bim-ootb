@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-24T16:44:06.255Z",
+ "capturedAt": "2026-12-24T17:15:16.473Z",
  "report": {
   "window": "Tax Rate",
   "table": "C_Tax",
@@ -8405,5 +8405,380 @@
    "ids": "56719,56720,56730,56725,56727,56731,56732,56733,56723,56724,214212,56726,202046",
    "h": "60506388f1c9"
   }
- ]
+ ],
+ "label": {
+  "window": "Business Partner",
+  "key": "TreeFarm",
+  "before": {
+   "label": [],
+   "assignment": []
+  },
+  "buttonBefore": {
+   "tip": "Label / Tag",
+   "dis": false,
+   "on": false
+  },
+  "empty": {
+   "box": [
+    899,
+    116,
+    200,
+    49
+   ],
+   "cls": "z-window z-window-noheader z-window-popup z-window-shadow",
+   "header": "",
+   "border": "1px solid rgb(168, 168, 168)",
+   "bg": "rgb(249, 252, 255)",
+   "parts": [
+    {
+     "tag": "input",
+     "type": "text",
+     "cls": "z-bandbox-input",
+     "text": "",
+     "value": "",
+     "checked": false,
+     "ph": "Type to Search or Create",
+     "tip": "",
+     "at": [
+      14,
+      11,
+      172,
+      24
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgb(255, 255, 204)",
+     "font": "12px 400"
+    },
+    {
+     "tag": "a",
+     "type": "",
+     "cls": "z-bandbox-button",
+     "text": "",
+     "value": "",
+     "checked": false,
+     "ph": "",
+     "tip": "",
+     "at": [
+      162,
+      11,
+      24,
+      24
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgb(255, 255, 255)",
+     "font": "12px 400"
+    }
+   ]
+  },
+  "buttonOpen": {
+   "tip": "Label / Tag",
+   "dis": false,
+   "on": false
+  },
+  "typedNew": {
+   "box": [
+    913,
+    151,
+    194,
+    118
+   ],
+   "items": [
+    {
+     "text": "Parity Probe",
+     "sel": true,
+     "h": 36,
+     "cells": [
+      {
+       "t": "Parity Probe",
+       "color": "rgb(244, 200, 0)",
+       "font": "12px"
+      }
+     ],
+     "img": [
+      "z-icon-New"
+     ]
+    }
+   ]
+  },
+  "assigned": {
+   "box": [
+    899,
+    116,
+    200,
+    75
+   ],
+   "cls": "z-window z-window-noheader z-window-popup z-window-shadow",
+   "header": "",
+   "border": "1px solid rgb(168, 168, 168)",
+   "bg": "rgb(249, 252, 255)",
+   "parts": [
+    {
+     "tag": "input",
+     "type": "text",
+     "cls": "z-bandbox-input z-bandbox-hover",
+     "text": "",
+     "value": "",
+     "checked": false,
+     "ph": "Type to Search or Create",
+     "tip": "",
+     "at": [
+      14,
+      11,
+      172,
+      24
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgb(255, 255, 204)",
+     "font": "12px 400"
+    },
+    {
+     "tag": "a",
+     "type": "",
+     "cls": "z-bandbox-button",
+     "text": "",
+     "value": "",
+     "checked": false,
+     "ph": "",
+     "tip": "",
+     "at": [
+      162,
+      11,
+      24,
+      24
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgb(255, 255, 255)",
+     "font": "12px 400"
+    },
+    {
+     "tag": "div",
+     "type": "",
+     "cls": "z-groupbox  z-groupbox-notitle",
+     "text": "Parity Probex",
+     "value": "",
+     "checked": false,
+     "ph": "",
+     "tip": "",
+     "at": [
+      11,
+      43,
+      89,
+      26
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "font": "12px 400"
+    },
+    {
+     "tag": "span",
+     "type": "",
+     "cls": "z-label",
+     "text": "Parity Probe",
+     "value": "",
+     "checked": false,
+     "ph": "",
+     "tip": "",
+     "at": [
+      15,
+      46,
+      69,
+      17
+     ],
+     "color": "rgb(244, 200, 0)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "font": "12px 400"
+    },
+    {
+     "tag": "span",
+     "type": "",
+     "cls": "z-label",
+     "text": "x",
+     "value": "",
+     "checked": false,
+     "ph": "",
+     "tip": "",
+     "at": [
+      87,
+      43,
+      6,
+      14
+     ],
+     "color": "rgb(144, 144, 144)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "font": "10px 700"
+    }
+   ]
+  },
+  "buttonAssigned": {
+   "tip": "Label / Tag",
+   "dis": false,
+   "on": true
+  },
+  "rowsAssigned": {
+   "label": [
+    {
+     "ad_label_id": 1000000,
+     "ad_label_uu": "01a2a90d-485b-7a1e-8672-e164591e0c9b",
+     "ad_client_id": 11,
+     "ad_org_id": 0,
+     "created": "2026-12-25T01:15:49.715",
+     "createdby": 101,
+     "updated": "2026-12-25T01:15:49.715",
+     "updatedby": 101,
+     "isactive": "Y",
+     "description": null,
+     "name": "Parity Probe",
+     "ad_labelcategory_id": null,
+     "ad_labelstyle_id": null
+    }
+   ],
+   "assignment": [
+    {
+     "ad_labelassignment_id": 1000000,
+     "ad_labelassignment_uu": "01a2a90d-486c-73a2-8e28-2a2d59866d2f",
+     "ad_client_id": 11,
+     "ad_org_id": 0,
+     "created": "2026-12-25T01:15:49.734",
+     "createdby": 101,
+     "updated": "2026-12-25T01:15:49.734",
+     "updatedby": 101,
+     "isactive": "Y",
+     "description": null,
+     "ad_label_id": 1000000,
+     "ad_table_id": 291,
+     "record_id": 114,
+     "record_uu": "5c557ed6-c443-4b99-ae77-546ccd46bc1f"
+    }
+   ]
+  },
+  "typedPart": {
+   "box": [
+    913,
+    151,
+    194,
+    118
+   ],
+   "items": [
+    {
+     "text": "Parity Probe(1)",
+     "sel": true,
+     "h": 36,
+     "cells": [
+      {
+       "t": "Parity Probe",
+       "color": "rgb(244, 200, 0)",
+       "font": "12px"
+      },
+      {
+       "t": "(1)",
+       "color": "rgb(144, 144, 144)",
+       "font": "12px"
+      }
+     ],
+     "img": []
+    },
+    {
+     "text": "par",
+     "sel": false,
+     "h": 36,
+     "cells": [
+      {
+       "t": "par",
+       "color": "rgb(206, 162, 98)",
+       "font": "12px"
+      }
+     ],
+     "img": [
+      "z-icon-New"
+     ]
+    }
+   ]
+  },
+  "typedEmpty": {
+   "box": [
+    913,
+    151,
+    194,
+    118
+   ],
+   "items": []
+  },
+  "removed": {
+   "box": [
+    899,
+    116,
+    200,
+    49
+   ],
+   "cls": "z-window z-window-noheader z-window-popup z-window-shadow",
+   "header": "",
+   "border": "1px solid rgb(168, 168, 168)",
+   "bg": "rgb(249, 252, 255)",
+   "parts": [
+    {
+     "tag": "input",
+     "type": "text",
+     "cls": "z-bandbox-input",
+     "text": "",
+     "value": "",
+     "checked": false,
+     "ph": "Type to Search or Create",
+     "tip": "",
+     "at": [
+      14,
+      11,
+      172,
+      24
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgb(255, 255, 255)",
+     "font": "12px 400"
+    },
+    {
+     "tag": "a",
+     "type": "",
+     "cls": "z-bandbox-button",
+     "text": "",
+     "value": "",
+     "checked": false,
+     "ph": "",
+     "tip": "",
+     "at": [
+      162,
+      11,
+      24,
+      24
+     ],
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgb(255, 255, 255)",
+     "font": "12px 400"
+    }
+   ]
+  },
+  "buttonRemoved": {
+   "tip": "Label / Tag",
+   "dis": false,
+   "on": false
+  },
+  "rowsRemoved": {
+   "label": [
+    {
+     "ad_label_id": 1000000,
+     "ad_label_uu": "01a2a90d-485b-7a1e-8672-e164591e0c9b",
+     "ad_client_id": 11,
+     "ad_org_id": 0,
+     "created": "2026-12-25T01:15:49.715",
+     "createdby": 101,
+     "updated": "2026-12-25T01:15:49.715",
+     "updatedby": 101,
+     "isactive": "Y",
+     "description": null,
+     "name": "Parity Probe",
+     "ad_labelcategory_id": null,
+     "ad_labelstyle_id": null
+    }
+   ],
+   "assignment": []
+  }
+ }
 }
