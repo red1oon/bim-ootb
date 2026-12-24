@@ -134,6 +134,7 @@
   // ---- gadgets: which, where (DashboardHome.select over the user's PA_DashboardPreference rows) ----
   function prefs() { return on() ? q("SELECT pa_dashboardpreference_id AS id, pa_dashboardcontent_id AS content, isactive, isshowindashboard, columnno, line, iscollapsedbydefault FROM pa_dashboardpreference WHERE ad_org_id=0 AND ad_client_id=" + Number(app().clientId) + ' AND ad_role_id=' + Number(app().roleId) + ' AND ad_user_id=' + Number(app().actor)) : []; }
   function gadgets() { return global.DashboardHome ? global.DashboardHome.select(function (sql, p) { var i = 0; return q(sql.replace(/\?/g, function () { return lit(p[i++]); })); }, { client: app().clientId, role: app().roleId, user: app().actor }, prefs()) : null; }
+  function gadgetRow(x, active) { return { ad_org_id: 0, ad_role_id: Number(app().roleId), ad_user_id: Number(app().actor), columnno: x.row.columnno, line: x.row.line, iscollapsedbydefault: x.row.iscollapsedbydefault, isshowindashboard: x.row.isshowindashboard, pa_dashboardcontent_id: x.id, isactive: active, flexgrow: x.row.flexgrow == null ? 1 : x.row.flexgrow }; }   // createDashboardPreference :1302-1320
   function drawWest() {
     var host = $('idmp-west'); if (!host || !on()) return; var g = gadgets(); if (!g) { log('west waits (dashboard_home.js not loaded)'); return; }
     host.textContent = ''; var names = [];
@@ -153,7 +154,7 @@
     d.ok(function () {
       var ops = Object.keys(dirty).filter(function (id) { return show[id] !== !(by[id] && by[id].isactive === 'N'); }).map(function (id) { var x = all[id], p = by[id], v = show[id] ? 'Y' : 'N';
         return p ? H.op('update', 'pa_dashboardpreference', { id: p.id, changes: { isactive: { old: p.isactive, new: v } } })
-          : H.op('create', 'pa_dashboardpreference', { fields: { ad_org_id: 0, ad_role_id: Number(app().roleId), ad_user_id: Number(app().actor), columnno: x.row.columnno, line: x.row.line, iscollapsedbydefault: x.row.iscollapsedbydefault, isshowindashboard: x.row.isshowindashboard, pa_dashboardcontent_id: x.id, isactive: v } }); });
+          : H.op('create', 'pa_dashboardpreference', { fields: gadgetRow(x, v) }); });
       if (ops.length) H.write(ops, function (ok) { log('gadgets saved=' + ok + ' ops=' + ops.length); drawWest(); H.redrawHome(); });
     });
   }
@@ -193,7 +194,7 @@
   function dialog(title) {
     var mask = el('div', 'df-mask'), box = el('div', 'df-box'), head = el('div', 'df-head', title), body = el('div', 'df-body'), foot = el('div', 'df-foot'), shut = function () { mask.remove(); };
     head.appendChild(btn('df-x', '\u00d7', 'Close', shut)); box.appendChild(head); box.appendChild(body); box.appendChild(foot); mask.appendChild(box); D.body.appendChild(mask);
-    return { box: box, body: body, ok: function (fn) { foot.appendChild(btn('df-ok', '\u2713', 'OK', function () { if (fn() !== false) shut(); })); foot.appendChild(btn('df-cancel', '\u2717', 'Cancel', shut)); } };
+    return { box: box, body: body, foot: foot, close: shut, ok: function (fn, only) { foot.appendChild(btn('df-ok', '\u2713', 'OK', function () { if (fn() !== false) shut(); })); if (!only) foot.appendChild(btn('df-cancel', '\u2717', 'Cancel', shut)); } };
   }
   function popMenu(e, items) { var p = el('div', 'df-pop'); p.style.left = e.clientX + 'px'; p.style.top = e.clientY + 'px'; items.forEach(function (it) { p.appendChild(btn('', it[0], it[0], function () { p.remove(); it[1](); })); }); D.body.appendChild(p); setTimeout(function () { D.addEventListener('click', function f() { p.remove(); D.removeEventListener('click', f); }); }, 0); }
   function preference(anchor) {   // WPreference: More Preferences, My Profile, Manage Gadgets
@@ -259,7 +260,7 @@
   function closeAll() { var g = $('idmp-gpop'), m = $('idmp-menupop'), p = $('idmp-pref'); D.body.classList.remove('idmp-menu-peek', 'menu-open'); if (g) g.hidden = true; if (m) m.hidden = true; if (p) p.remove(); }
 
   function init(host) {
-    H = host; var s = search(); s.placeholder = s.title = 'Alt+G';
+    H = host; var s = search(); s.placeholder = s.title = $('idmp-search-btn').title = 'Alt+G'; $('idmp-search-btn').addEventListener('click', function () { s.focus(); });
     ['focus', 'click'].forEach(function (v) { s.addEventListener(v, function () { $('idmp-menupop').hidden = true; if (on() && $('idmp-gpop').hidden) { more = false; drawSearch(); } }); }); s.addEventListener('input', function () { more = false; if (on()) drawSearch(); });
     s.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); } else if (e.key === 'Enter') { e.preventDefault(); enter(); } });
     $('idmp-menubtn').addEventListener('click', function (e) { e.stopPropagation(); openTree(); });
@@ -271,10 +272,10 @@
     $('idmp-tab-left').addEventListener('click', clickMenu); $('idmp-tab-right').addEventListener('click', clickHelp); $('idmp-help-btn').addEventListener('click', clickHelp);
     new MutationObserver(desk).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); desk();   // the sign-in page stands before the desktop: no panel on it, as legacy
   }
-  function login() {   // a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
+  function login(choice) {   // choice = what was picked on the role page (the user's rows are written from it) · a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
     moved = false; favSel = null; var w = pref('SideController.Width'), hw = pref('HelpController.Width'); $('idmp-menu').style.flexBasis = /^\d+px$/.test(w || '') ? w : ''; $('idmp-help').style.flexBasis = /^\d+px$/.test(hw || '') ? hw : ''; search().value = '';
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
-    H.ready(function () { drawWest(); if (!moved) panels(); }); panels();
+    H.ready(function () { drawWest(); if (!moved) panels(); (function rows(k) { if (global.DashboardHome || k > 100) { if (choice && global.DesktopUser) global.DesktopUser.signinRows(choice); } else setTimeout(function () { rows(k + 1); }, 100); })(0); }); panels(); if (global.DesktopUser) global.DesktopUser.draw();
   }
-  global.DesktopFrame = { userPref: pref, setUserPref: setPref, init: init, login: login, clickHelp: clickHelp, helpOpen: helpOpen, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
+  global.DesktopFrame = { host: function () { return H; }, dialog: dialog, gadgets: gadgets, gadgetRow: gadgetRow, userPref: pref, setUserPref: setPref, init: init, login: login, clickHelp: clickHelp, helpOpen: helpOpen, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
 })(typeof window !== 'undefined' ? window : globalThis);
