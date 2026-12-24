@@ -278,8 +278,8 @@
   .idmp-copied { position:fixed; z-index:1900; background:#333; color:#fff; padding:3px 8px; border-radius:3px; font:12px system-ui; }
   /* the pane under the form (adwindow-gridview-detail / adwindow-detailpane, iceblue_c adwindow.css.dsp :108-210): bar 8px, 35% high, at least 200px */
   #idmp-center { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; }
-  #idmp-detail-bar { touch-action:none; flex:0 0 8px; height:8px; box-sizing:border-box; border:none; border-top:1px solid var(--idmp-border); border-bottom:1px solid var(--idmp-border); background:var(--idmp-panel); padding:0; cursor:pointer; position:relative; font:bold 12px system-ui; color:#333; text-align:left; }
-  #idmp-detail-bar.shut { flex-basis:22px; height:22px; padding-left:4px; }
+  #idmp-detail-bar { touch-action:none; cursor:ns-resize; flex:0 0 8px; height:8px; box-sizing:border-box; border:none; border-top:1px solid var(--idmp-border); border-bottom:1px solid var(--idmp-border); background:var(--idmp-panel); padding:0; position:relative; font:bold 12px system-ui; color:#333; text-align:left; }
+  #idmp-detail-bar.shut { cursor:pointer; flex-basis:22px; height:22px; padding-left:4px; }
   #idmp-detail { flex:0 0 35%; min-height:200px; box-sizing:border-box; padding:2px 3px 3px; background:#fff; display:flex; flex-direction:column; overflow:hidden; }
   #idmp-detail .dp-tabs { flex:0 0 32px; height:32px; display:flex; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; border-bottom:1px solid var(--idmp-border); }
   .idmp-dtab { flex:0 0 auto; height:32px; box-sizing:border-box; padding:3px 13px 0; line-height:24px; border:1px solid var(--idmp-border); border-left-width:0; background:#fff; color:#333; font-size:12px; white-space:nowrap; cursor:pointer; position:relative; }
@@ -3090,7 +3090,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   //   CompositeADTabbox.java); this is the host. The page's tab engine keeps its state in the variables below; the pane is a SECOND FRAME of the same variables: 'H' = the open (header) tab,
   //   'P' = the tab selected in the pane. _in(frame, fn) runs fn with that frame's state, _bind(fn) keeps the frame a handler or a late answer was made in. One engine, no second one.
   var _frame = 'H', _other = null, _paneLoading = false, _paneMsg = null, _paneWas = false, _paneSig = '', _enterTab = null, _paneTwice = false, _enterNew = false, _paneShown = '';
-  var PANE_MIN = 200, PANE_TOP = 100;
+  var PANE_MIN = 200;   // adwindow.css.dsp :190
   var _paneBtns = {}; window.addEventListener('overlay:committed', function (e) { if (/^ad_toolbarbutton/i.test(String((e.detail || {}).table || ''))) _paneBtns = {}; });
   function _swap() {
     var o = _other; _other = { i: _activeTabIdx, rec: _records, rep: _reportRows, ri: _recIdx, vm: _viewMode, nm: _newMode, q: _curQ, sel: _gridSel, pd: _curPostingDoc };
@@ -3134,7 +3134,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _paneHide() { var b = $('idmp-detail-bar'), d = $('idmp-detail'); if (b) b.style.display = 'none'; if (d) { d.style.display = 'none'; d.innerHTML = ''; } _frameDrop(); }
   function _paneOpen(id) { var U = window.DesktopFrame, v = U && U.userPref ? (_sqlRows("SELECT value AS v FROM ad_preference WHERE attribute='" + id + "|DetailPane.IsOpen' AND ad_window_id=" + Number(_activeWin) + ' AND ad_user_id=' + Number((window.APP || {}).actor) + " AND isactive='Y'")[0] || {}).v : null; return window.innerWidth <= 760 ? false : v !== 'N'; }
   function _paneHeight(ow, i) {   // the height the bar was dragged to; none = the theme's 35 %
-    var h = (ow.paneH || {})[i], d = $('idmp-detail'), room = d.parentNode.clientHeight; d.style.flex = h != null ? '0 0 ' + (ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room - PANE_TOP - 8))) + 'px' : '';
+    var h = (ow.paneH || {})[i], d = $('idmp-detail'), c = $('idmp-content'), room = c.offsetHeight + d.offsetHeight + $('idmp-detail-bar').offsetHeight - 8; if (h != null) h = ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room));
+    d.style.flex = h != null ? '0 0 ' + h + 'px' : ''; c.style.padding = h != null && room - h < 28 ? '0 14px' : '';
   }
   // ADTabpanel.onPageDetached :2327-2341: when a window is closed, the height of each open pane that was given one, and the width of each tree panel, become the user's preferences
   function _keepSizes(windowId) {
@@ -3155,7 +3156,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var bar = $('idmp-detail-bar'), box = $('idmp-detail'), open = ow.paneOpen[_activeTabIdx];
     bar.style.display = ''; bar.classList.toggle('shut', !open); bar.textContent = open ? '' : String(_findMsg('Detail', 'Detail record')).replace(/&/g, ''); bar.setAttribute('aria-expanded', String(!!open));
     var flip = function () { var o = ow.paneOpen[_activeTabIdx] = !ow.paneOpen[_activeTabIdx]; if (window.DesktopFrame && DesktopFrame.setUserPref) DesktopFrame.setUserPref(tab.id + '|DetailPane.IsOpen', o ? 'Y' : 'N', Number(_activeWin)); console.log('§DETAILPANE open=' + o); renderPane(); };
-    if (!bar._drag) { bar._drag = true; _dragBar(bar, function () { var o = _openWins[_activeWin], k = _activeTabIdx, h0 = box.offsetHeight; if (!o.paneOpen[k]) return null; return function (dx, dy) { (o.paneH = o.paneH || {})[k] = Math.round(h0 - dy); _paneHeight(o, k); }; }, function () { bar._flip(); }); }
+    if (!bar._drag) { bar._drag = true; _dragBar(bar, function () { var o = _openWins[_activeWin], k = _activeTabIdx, h0 = box.offsetHeight; if (!o.paneOpen[k]) return null; return function (dx, dy) { (o.paneH = o.paneH || {})[k] = Math.round(h0 - dy); _paneHeight(o, k); }; }, function (e) { var r = bar.getBoundingClientRect(); if (bar.classList.contains('shut') || Math.abs(e.clientX - r.left - r.width / 2) <= 25) bar._flip(); }); }   // the splitter's own button in its middle opens and closes; beside it a click does nothing (recorded)
     bar._flip = flip; bar.onclick = function (e) { if (e.detail === 0) flip(); };   // by the keyboard; the pointer's click comes from _dragBar
     if (ow.paneH === undefined || ow.paneH[_activeTabIdx] === undefined) { var ph0 = parseInt(_winPref(tab.id + '|DetailPane.Height'), 10); (ow.paneH = ow.paneH || {})[_activeTabIdx] = ph0 > 0 && ph0 <= window.innerHeight - (Number((_sysConfig('TOP_MARGIN_PIXELS_FOR_HEADER', (window.APP || {}).clientId) || {}).v) || 222) ? ph0 : null; }   // ADTabpanel.setDetailPane :396-411
     _paneHeight(ow, _activeTabIdx);
@@ -3231,16 +3232,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // _paneEdit — ON_EDIT_EVENT (CompositeADTabbox :119-141, onEditDetail :396-436): the pane's tab becomes the open one at the same row; mode null = the tab's own (isSingleRow)
   function _paneEdit(mode) {
     if (_frame !== 'P') { if (!_other) { var l = _paneList().filter(function (p) { return p.live && !p.hidden; })[0]; if (l) _gotoTab(l.index, mode || (_paneSingle(_curWin().tabs[l.index]) ? 'form' : 'grid')); return; } _in('P', function () { _paneEdit(mode); }); return; }
-    if (_paneTravel(mode)) return;
     _saveAndNavigate(function () { var tab = _curTab(), i = _activeTabIdx; _setSel(tab); _in('H', function () { _showTab(i, mode || (_paneSingle(tab) ? 'form' : 'grid')); _histPush('tab'); }); console.log('§DETAILPANE edit tab=' + tab.name + ' key=' + _curKeyByTab[i]); }, 'pane-edit');
-  }
-  // _paneTravel — ON_EDIT_EVENT :121-130: when the pane's own row holds the change (or is new, and nothing waits in the header) nothing is saved: the tab opens and the row stands there as it was left, unsaved
-  function _paneTravel(mode) {
-    var C = window.__crud, m = _mount(), tab = _curTab(), i = _activeTabIdx, neu = !!_newMode, dirty = _formNeedsSave(), rec = _records[_recIdx]; if (!C || !m || tab.isSortTab || !(dirty || (neu && !_in('H', _formNeedsSave)))) return false;
-    var key = rec ? recVal(rec, _keyCol(tab)) : null, tn = String(tab.tableName).toLowerCase(), vals = neu ? Object.assign({}, _onEditor(m, C.formValues)) : null;
-    if (!neu) { _onEditor(m, function () { C.bufferDraft({ quiet: true }); }); C.armResume(tn, key); }
-    _setSel(tab); console.log('§DETAILPANE travel tab=' + tab.name + ' key=' + key + ' new=' + neu + ' changed=' + dirty);
-    _in('H', function () { _enterNew = neu ? vals : false; _showTab(i, 'form'); _enterNew = false; _histPush('tab'); }); return true;
   }
   function _paneNew() {   // ON_NEW_EVENT :142-186
     if (_in('H', function () { return !!_newMode; })) return;
@@ -3645,7 +3637,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _curPostingDoc = _isPostingDoc(tab.tableName);
     if (!inPane && window.IdmpPills && window.IdmpPills.setDocContext) window.IdmpPills.setDocContext();
     console.log('§IDEMPIERE tab=' + tab.name + ' table=' + tab.tableName + ' rows=' + _records.length + ' fields=' + (tab.fields ? tab.fields.length : 0) + (mdNote ? ' parentFilter=' + mdNote : '') + ' postingDoc=' + _curPostingDoc);
-    if (_entered && _enterNew) { var sd = _enterNew === true ? null : _enterNew; _enterNew = false; if (_curQ && AdGridTab.canInsert(_curQ.tm, _curQ.q)) _newMode = { copyFrom: null, seed: sd }; }   // New in the pane of a single-row tab: the tab opens on the new row at once
+    if (_entered && _enterNew) { _enterNew = false; if (_curQ && AdGridTab.canInsert(_curQ.tm, _curQ.q)) _newMode = { copyFrom: null, seed: null }; }   // New in the pane of a single-row tab: the tab opens on the new row at once
     renderBody();
     // The toolbar was rendered (by openWindow) BEFORE these records loaded, so its record-dependent enable states
     //   (Copy / Delete / Process / Zoom) were stale (computed against 0 rows). Re-render now that _records is live.
