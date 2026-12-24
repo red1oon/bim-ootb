@@ -46,7 +46,7 @@ function guard(cs, key, rule, fn) { try { fn(); } catch (e) { check(cs, key, rul
   check('TABLE', 'ensure', 'ensure(db) still reports the three older import tables (3 then 0) and creates i_bankstatement whose physical columns == the 60 dictionary columns', n1 === 3 && n2 === 0 && J(phys) === J(dict), { n1: n1, n2: n2, phys: phys.length });
   var older = ['i_payment', 'i_gljournal', 'i_invoice', 'i_inventory', 'i_order', 'i_product'].filter(function (t) { return q0("SELECT name FROM sqlite_master WHERE name='" + t + "'").length === 1; });
   check('TABLE', 'earlier-kept', 'every earlier import table is still ensured (i_payment, i_gljournal, i_invoice, i_inventory, i_order, i_product)', older.length === 6, { older: older });
-  check('TABLE', 'wiring', 'ws_kernel.js boots the import tables (a host that never calls AdImportTables.ensure has no I_BankStatement)', /require\('\.\/ad_import_tables\.js'\)\.ensure\(db\)/.test(fs.readFileSync(path.join(ERP, 'ws_kernel.js'), 'utf8')), {});
+  check('TABLE', 'wiring', 'ws_kernel.js boots the import tables (a host that never calls AdImportTables.ensure has no I_BankStatement)', require(path.join(ERP, 'boot_overlays.js')).LIST.some(function (e) { return e.file === 'ad_import_tables.js' && !e.page; }) && /boot_overlays\.js'\)\.run\(db/.test(fs.readFileSync(path.join(ERP, 'ws_kernel.js'), 'utf8')), {});
   AR.ensure(db);
   var K = require(path.join(ERP, 'ws_kernel.js')), k = K.build(db), ML = k.ML, AP = require(path.join(ERP, 'ad_process.js'));
   var S = { clientId: 11, orgId: 11, userId: 100, roleId: 102, warehouseId: 103, actor: 'witness:import-bankstatement' };

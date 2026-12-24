@@ -6,25 +6,6 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const Policy = require('./ws_policy.js'), WS = require('./ws_adinterface.js'), Kernel = require('./ws_kernel.js'), JsonBinding = require('./ws_json.js');
-async function openDb(extraSql) {
-  const initSqlJs = require(process.env.SQLJS || (os.homedir() + '/bim-ootb/tests/node_modules/sql.js'));
-  const SQL = await initSqlJs(); const db = new SQL.Database(fs.readFileSync(path.join(__dirname, 'ad_seed.db')));
-  const run = (txt) => txt.split(/;\s*\n/).forEach(st => { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (st) try { db.run(st); } catch (e) { /* the page's per-statement tolerance */ } });
-  const pf = path.join(__dirname, 'patches/ad_seed.db.sql'); if (fs.existsSync(pf)) run(fs.readFileSync(pf, 'utf8'));
-  (extraSql || []).forEach(f => run(fs.readFileSync(f, 'utf8')));
-  require('./ad_rule.js').ensure(db);   // §10.8: the AD_Rule / AD_Table_ScriptValidator physical tables (boot overlay, not in the hashed patches)
-  require('./ad_import_tables.js').ensure(db);   // §13.2 B1: the I_Order physical table (boot overlay, not in the hashed patches)
-  require('./ad_index_overlay.js').ensure(db);
-  require('./ad_ctxhelp_overlay.js').ensure(db);   // W-CTXHELP-OVERLAY: legacy's context help tables (boot overlay, not in the hashed patches)
-  require('./ad_docvalue_overlay.js').ensure(db);
-  require('./ad_site_task_overlay.js').ensure(db);   // W-SITE-TASK-ENSURE: Request Type "Site Task" + its Status Category (boot overlay, not in the hashed patches)
-  require('./ad_mfg_routing_overlay.js').ensure(db);   // W-MFG-ROUTING-ENSURE: GardenWorld's manufacturing routings the seed lacks (boot overlay, not in the hashed patches)
-  require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes (boot overlay, not in the hashed patches)
-  require('./ad_fact_date_overlay.js').ensure(db);   // W-TB1 T8 (SQLiteIDEMPIERE §G4): GardenWorld Fact_Acct DateAcct from legacy (boot overlay, not in the hashed patches)
-  require('./ad_seed_equal_overlay.js').ensure(db);   // W-SEED-EQUAL (SQLiteIDEMPIERE §LF-WINDOWS-OFF): seed cells brought to legacy's dictionary value (boot overlay, not in the hashed patches)
-  const q = (sql, params) => { const st = db.prepare(sql), rows = []; try { if (params && params.length) st.bind(params.map(v => v === undefined ? null : v)); const cols = st.getColumnNames(); while (st.step()) { const v = st.get(), o = {}; cols.forEach((c, i) => { o[String(c).toLowerCase()] = v[i]; }); rows.push(o); } } finally { st.free(); } return rows; };
-  return { db, q };
-}
 let server_scan = null;
 async function start(port, extraSql, opts) {
   opts = opts || {};
@@ -71,7 +52,7 @@ async function start(port, extraSql, opts) {
   // LOOPBACK ONLY unless --bind says otherwise: the service has no TLS (docs/ERP_AI_ADVISORY.md)
   server.kernel = kernel; server.policy = policy; server.on('close', () => { if (server_scan) clearInterval(server_scan); }); return server;
 }
-module.exports = { start, openDb };
+module.exports = { start };
 if (require.main === module) {
   // --validators <module.js>: a module exporting [{ type, validate, login }] (IWSValidator)
   const a = process.argv.slice(2), o = { config: null, agentsDir: null, journal: null }, sql = []; let port = 8089;

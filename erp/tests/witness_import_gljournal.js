@@ -47,7 +47,7 @@ var J = JSON.stringify;
   check('TABLE', 'seed-gap', 'the seed has the 70 I_GLJournal dictionary columns but NO physical i_gljournal table', dict.length === 70 && q0("SELECT name FROM sqlite_master WHERE name='i_gljournal'").length === 0, { dict: dict.length });
   var n1 = AIT.ensure(db), n2 = AIT.ensure(db), phys = q0('PRAGMA table_info(i_gljournal)').map(function (r) { return String(r.name).toLowerCase(); }).sort();
   check('TABLE', 'ensure', 'ensure(db) still reports the three older import tables (3 then 0) and creates i_gljournal whose physical columns == the 70 dictionary columns', n1 === 3 && n2 === 0 && J(phys) === J(dict), { n1: n1, n2: n2, phys: phys.length });
-  check('TABLE', 'wiring', 'ws_kernel.js boots the import tables (a host that never calls AdImportTables.ensure has no I_GLJournal)', /require\('\.\/ad_import_tables\.js'\)\.ensure\(db\)/.test(fs.readFileSync(path.join(ERP, 'ws_kernel.js'), 'utf8')), {});
+  check('TABLE', 'wiring', 'ws_kernel.js boots the import tables (a host that never calls AdImportTables.ensure has no I_GLJournal)', require(path.join(ERP, 'boot_overlays.js')).LIST.some(function (e) { return e.file === 'ad_import_tables.js' && !e.page; }) && /boot_overlays\.js'\)\.run\(db/.test(fs.readFileSync(path.join(ERP, 'ws_kernel.js'), 'utf8')), {});
   AR.ensure(db);
   var K = require(path.join(ERP, 'ws_kernel.js')), k = K.build(db), ML = k.ML, AP = require(path.join(ERP, 'ad_process.js'));
   require(path.join(ERP, 'model_journal.js'));

@@ -7,6 +7,7 @@
 //   multiset of rows as the pilot's view. The pilot's base tables are copied into a scratch SQLite, the patch's view statements are applied exactly as the self-heal loader does (one by one),
 //   the registered UDFs are available. A view with 0 rows on both sides is INCONCLUSIVE (nothing judged). Mismatches print the first differing row.
 'use strict';
+process.env.TZ = 'UTC';   // the pilot's database session is UTC; a clock column (getdate()) is compared as NOW only when both sides read the same wall clock
 const cp = require('child_process'), fs = require('fs'), path = require('path');
 const ERP = path.join(__dirname, '..');
 let initSqlJs; try { initSqlJs = require('sql.js'); } catch (e) { initSqlJs = require(path.join(ERP, 'sqljs', 'sql-wasm.js')); }
@@ -23,7 +24,7 @@ const PGROWS = (sql) => { const r = PGRAW(`select coalesce(jsonb_agg(to_jsonb(zz
   // base tables = dependency closure of the views, minus the views themselves
   const deps = PGROWS(`with recursive d(rel, kind) as (select c.oid, c.relkind from pg_class c where c.relnamespace='adempiere'::regnamespace and c.relname in (${views.map(v => `'${v}'`).join(',')}) union select c2.oid, c2.relkind from d join pg_rewrite r on r.ev_class=d.rel and d.kind='v' join pg_depend dep on dep.objid=r.oid join pg_class c2 on c2.oid=dep.refobjid and c2.oid<>d.rel and c2.relkind in ('r','v')) select distinct c.relname as n, c.relkind as k from d join pg_class c on c.oid=d.rel`);
   const SQL = await initSqlJs(), db = new SQL.Database(), norm = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(v) ? v.replace('T', ' ') : (v && typeof v === 'object' ? JSON.stringify(v) : v);   // keep the fraction: PG UNION de-duplicates on it
-  const UDF_TABLES = ['c_currency', 'c_conversion_rate', 'c_conversiontype', 'ad_clientinfo', 'c_acctschema', 'm_attributesetinstance', 'm_attributeinstance', 'm_attributeset', 'm_attribute', 'pp_mrp', 'm_forecast', 'c_order', 'dd_order', 'pp_order', 'm_requisition', 'm_storageonhand', 'm_storagereservation', 'm_locator', 'm_warehouse', 'c_uom', 'm_product', 'm_productprice', 'm_product_bom'];   // tables the stored-function UDFs read (not visible in the view's own dependencies)
+  const UDF_TABLES = ['c_currency', 'c_conversion_rate', 'c_conversiontype', 'ad_clientinfo', 'c_acctschema', 'm_attributesetinstance', 'm_attributeinstance', 'm_attributeset', 'm_attribute', 'pp_mrp', 'm_forecast', 'c_order', 'dd_order', 'pp_order', 'm_requisition', 'm_storageonhand', 'm_storagereservation', 'm_locator', 'm_warehouse', 'c_uom', 'm_product', 'm_productprice', 'pp_product_bom', 'pp_product_bomline'];   // tables the stored-function UDFs read (not visible in the view's own dependencies)
   const base = [...new Set(deps.filter(d => d.k === 'r').map(d => d.n).concat(UDF_TABLES))];
   for (const t of base) {
     const rows = PGROWS(`select * from ${t}`); if (!rows.length) { const cs = PGROWS(`select column_name as c from information_schema.columns where table_schema='adempiere' and table_name='${t}' order by ordinal_position`).map(x => x.c); db.run(`CREATE TABLE "${t}" (${cs.map(c => `"${c}"`).join(',')})`); continue; }   // an EMPTY table still has its columns
@@ -31,12 +32,13 @@ const PGROWS = (sql) => { const r = PGRAW(`select coalesce(jsonb_agg(to_jsonb(zz
     const st = db.prepare(`INSERT INTO "${t}" VALUES (${cols.map(() => '?').join(',')})`); rows.forEach(r => st.run(cols.map(c => { const v = norm(r[c]); return v === undefined ? null : v; }))); st.free();
   }
   const A = require(path.join(ERP, 'ad_callout.js')); ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(m => require(path.join(ERP, 'callouts', m + '.js')));
+  if (!A.Env.hasEdge()) A.Env.setEdge({ nowMs: () => Date.now(), uuid: () => require('crypto').randomUUID(), perfMs: () => require('perf_hooks').performance.now() });   // the shell's clock: without it getdate() throws and rv_pp_mrp reads 0 rows
   A.RUNTIME.registerSqlFunctions((n, f) => db.create_function(n, f));
   A.bind((sql, params) => { const st = db.prepare(sql), out = []; try { if (params && params.length) st.bind(params); while (st.step()) { const o = st.getAsObject(), r = {}; for (const k in o) r[k.toLowerCase()] = o[k]; out.push(r); } } finally { st.free(); } return out; }, {});   // the UDFs read through the bound DB
   let applied = 0, applyFail = 0; stmts.forEach(s => { try { db.run(s); applied++; } catch (e) { applyFail++; log('§VIEWS apply-FAILED ' + s.slice(0, 60) + ' :: ' + String(e.message).slice(0, 120)); } });
   log('§VIEWS-SEED views=' + views.length + ' baseTables=' + base.length + ' statementsApplied=' + applied + ' failed=' + applyFail);
   const NOWMS = Date.now(), isNow = (str) => { const t = Date.parse(String(str).replace(' ', 'T').replace(/([+-]00(:00)?)?$/, 'Z')); return !isNaN(t) && Math.abs(t - NOWMS) < 10 * 60 * 1000; };   // a column that IS the clock (statement_timestamp()) reads each side's own now: compared as NOW
-  const num = (x) => x != null && x !== '' && typeof x !== 'boolean' && !isNaN(Number(x)), key = (r) => JSON.stringify(Object.keys(r).map(k => k.toLowerCase()).sort().map(k => { const raw = r[Object.keys(r).find(x => x.toLowerCase() === k)]; return [k, raw == null ? null : (num(raw) ? Math.round(Number(raw) * 1e5) / 1e5 : (typeof raw === 'string' && /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(raw) && isNow(raw)) ? 'NOW' : String(norm(raw)).replace(/\.\d+$/, '').replace(/[+-]00(:00)?$/, '').replace(/\s+$/, ''))]; }));
+  const num = (x) => x != null && x !== '' && typeof x !== 'boolean' && !isNaN(Number(x)), key = (r) => JSON.stringify(Object.keys(r).map(k => k.toLowerCase()).sort().map(k => { const raw = r[Object.keys(r).find(x => x.toLowerCase() === k)]; return [k, raw == null ? null : (num(raw) ? Math.round(Number(raw) * 1e5) / 1e5 : (typeof raw === 'string' && /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(raw) && isNow(raw)) ? 'NOW' : String(norm(raw)).replace(/(:\d\d(?:\.\d+)?)[+-]00(:00)?$/, '$1').replace(/\.\d+$/, '').replace(/[+-]00(:00)?$/, '').replace(/\s+$/, ''))]; }));
   let failed = 0, passed = 0, inconc = 0;
   for (const v of views) {
     let L, T, err = null;

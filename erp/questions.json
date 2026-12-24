@@ -121,6 +121,7 @@
   {"question":"writes m_pricelist_version","owners":["erp/genesis_dict.js"]},
   {"question":"writes m_product","owners":["erp/ad_taxcat_overlay.js","erp/genesis_dict.js"]},
   {"question":"writes m_product_acct","owners":["erp/genesis_dict.js"]},
+  {"question":"writes m_product_bom","owners":["erp/ad_views_overlay.js"]},
   {"question":"writes m_product_category","owners":["erp/genesis_dict.js"]},
   {"question":"writes m_product_category_acct","owners":["erp/genesis_dict.js"]},
   {"question":"writes m_product_po","owners":["erp/processes/M_PriceList_Create.js","erp/processes/ReplenishReportProduction.js"]},
@@ -155,6 +156,7 @@
   {"question":"writes ws_webservicefieldinput","owners":["erp/ws_agent.js"]},
   {"question":"writes ws_webservicefieldoutput","owners":["erp/ws_agent.js"]},
   {"question":"writes ws_webservicetype","owners":["erp/ws_agent.js"]},
-  {"question":"writes ws_webservicetypeaccess","owners":["erp/ws_agent.js"]}
+  {"question":"writes ws_webservicetypeaccess","owners":["erp/ws_agent.js"]},
+  {"question":"writes x_packagelineweight","owners":["erp/ad_views_overlay.js"]}
  ]
 }
