@@ -4,7 +4,7 @@
 // ⚠ DO NOT REMOVE — W-G11-NOTNULL (bim-compiler prompts/SQLiteIDEMPIERE.md §G11). READ THE LOG: verdict = §G11_VERDICT; the exit code alone is not evidence.
 // THE ISSUE: legacy declares a column NOT NULL and the started twin holds NULL there, so a record link, a status line or a filter shows what legacy can never show.
 //   N1 a cell legacy's own row gives is still NULL · N2 a cell legacy's constant DEFAULT gives is still NULL · N3 a cell left NULL has no true reason · N4 a value written is not legacy's ·
-//   N5 a cell that held a value was changed · N6 a second start changes something · N7 a start-up path does not run it (kernel, web-service host, page) · N8 a record SAVED at run time still gets NULL ·
+//   N5 a cell that held a value was changed · N6 a second start changes something · N7 a start-up path does not run it (kernel, web-service host, command line, page) · N8 a record SAVED at run time still gets NULL ·
 //   N9 the hashed patches changed (every paired team would break).
 // ORACLE: tests/fixtures/legacy_notnull.json (oracle_legacy_notnull.js, the stock legacy database). The overlay's own data file is never read here.
 // BREAK (MUST FAIL and name the column): G11_BREAK=fact_acct.createdby or G11_BREAK=c_order.posted keeps that column out of the overlay. G11_PAGE=0 skips the page start (said in the log).
@@ -73,7 +73,12 @@ const line = m => 'columns clean ' + (m.cols - m.nullCols) + ' of ' + m.cols + '
   // N7: each start-up path as shipped (its own database)
   const same0 = m => m.row === 0 && m.def === 0;
   const kn = measure((await quiet(() => Kernel.load())).q); ok('N7a', 'the kernel start (ws_kernel.js: web service, witnesses, bridge) ends clean', same0(kn), line(kn));
-  const ws = measure((await quiet(() => require(path.join(ERP, 'ws_server.js')).openDb())).q); ok('N7b', 'the web-service host start (ws_server.js openDb) ends clean', same0(ws), line(ws));
+  // the web-service host starts its kernel itself: the database it serves is the one its own Kernel.load call returned
+  let hostK = null; const load0 = Kernel.load; Kernel.load = async (...a) => (hostK = await load0(...a)); const srv = await quiet(() => require(path.join(ERP, 'ws_server.js')).start(0)); Kernel.load = load0; if (srv && srv.close) srv.close();
+  if (hostK) { const ws = measure(hostK.q); ok('N7b', 'the web-service host start (ws_server.js start) ends clean', same0(ws), line(ws)); } else ok('N7b', 'the web-service host start', null, 'it loaded no kernel');
+  const cli = await quiet(async () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g11-')); Object.assign(process.env, { ERP_SNAPSHOT: 'off', DOOR_PLUGINS: 'off' }); const O = await require(path.join(ROOT, 'common/door/erp_cli.js')).boot({ oplog: path.join(dir, 'none.oplog') }); fs.rmSync(dir, { recursive: true, force: true });
+    return measure(x => { const r = O.db.exec(x); return r.length ? r[0].values.map(v => { const o = {}; r[0].columns.forEach((c, n) => { o[c] = v[n]; }); return o; }) : []; }); });
+  ok('N7e', 'the command line start (common/door/erp_cli.js) ends clean', same0(cli), line(cli));
   const nu = await quiet(() => nulls(k)), was = JSON.parse(/§G11_OLD (.*)/.exec(cp.execFileSync(process.execPath, [__filename], { encoding: 'utf8', env: Object.assign({}, process.env, { G11_OLD: '1', G11_BREAK: '' }), maxBuffer: 1 << 28 }))[1]), old = was.rows;
   old.forEach(x => say('§G11 N8 without the step: ' + J(x))); nu.forEach(x => say('§G11 N8 with it: ' + J(x)));
   ok('N8a', 'a record saved at run time holds no NULL in a NOT NULL column', nu.some(x => x.err) || !old.some(x => x.nul && x.nul.length) ? null : nu.every(x => !x.nul.length), nu.map(x => x.t + ' ' + (x.err || (x.of - x.nul.length) + ' of ' + x.of)).join(' · ') + ' (without the step: ' + old.map(x => x.t + ' ' + (x.err || x.nul.length + ' NULL')).join(' · ') + ')');

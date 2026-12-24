@@ -17,7 +17,9 @@
   // G11 (§G11, witness erp/tests/witness_g11_notnull.js): a cell the seed left NULL in a column legacy declares NOT NULL gets legacy's value. No table is named here: the lists decide.
   //   ad_ddl_notnull.js = legacy's NOT NULL columns; ad_notnull_rows.js (generated, patches/build_notnull_overlay.py) = the DEFAULTs ad_ddl_default lacks + the seed's rows as legacy holds them.
   //   A cell neither gives stays NULL (the witness lists it): a DEFAULT now() is the moment of an insert the seed did not record. Only NULL cells change.
-  function data(name, file) { return global[name] || (typeof module !== 'undefined' && module.exports ? require(file) : null); }
+  var NODE = typeof module !== 'undefined' && !!module.exports;
+  function rowsData() { return global.AD_NOTNULL_ROWS || (NODE ? require('./ad_notnull_rows.js') : null); }   // the literal require: erp_cli.js overlayFiles() reads it to key its kept image
+  function notNullColumns() { return global.AD_DDL_NOTNULL || (NODE ? require('./ad_ddl_notnull.js') : null); }
   function num(v) { return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v; }   // as model_layer.js ddlDefaults reads ad_ddl_default
   function rowsOf(db, sql) { var r = db.exec(sql); return r.length ? r[0].values : []; }
   // the missing DEFAULTs go into ad_ddl_default, so a record a user saves gets them too (Trx.insert, _fillDdlDefaults: PO.saveNew leaves a null column out, the DEFAULT fills it). Returns { added, by: table -> { column: default } }.
@@ -55,7 +57,7 @@
   }
   // notNull(db, opts) - opts.skip (witness only) = { 'table.column': 1 } kept out. Returns { defaults_added, rows_from_legacy, rows_from_default, ms }.
   function notNull(db, opts) {
-    var t0 = Date.now(), R = data('AD_NOTNULL_ROWS', './ad_notnull_rows.js'), NN = data('AD_DDL_NOTNULL', './ad_ddl_notnull.js'), skip = function (t, c) { return !!(opts && opts.skip && opts.skip[t + '.' + c]); };
+    var t0 = Date.now(), R = rowsData(), NN = notNullColumns(), skip = function (t, c) { return !!(opts && opts.skip && opts.skip[t + '.' + c]); };
     if (!R || !NN || !rowsOf(db, "SELECT 1 FROM sqlite_master WHERE name='ad_ddl_default'").length) { log('§SEED_NOTNULL none (rows=' + !!R + ' list=' + !!NN + ', or no ad_ddl_default on this host)'); return { defaults_added: 0, rows_from_legacy: 0, rows_from_default: 0, ms: 0 }; }
     db.run('SAVEPOINT g11');
     try { var d = addDefaults(db, R.defaults), a = fromLegacyRows(db, R.rows, skip), b = fromDefaults(db, NN, d.by, skip); db.run('RELEASE g11'); } catch (e) { db.run('ROLLBACK TO g11'); db.run('RELEASE g11'); throw e; }
