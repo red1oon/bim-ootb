@@ -56,9 +56,9 @@
   function number(host, cols, fromGrid) { var seq = 1, out = []; cols.forEach(function (c) { if (/^@SQL/.test(String(c.sql || ''))) return; out.push(item(host, c, seq++, fromGrid)); }); return out; }   // isVirtualUIColumn: skipped, no number used
   function tableItems(host, tableId) {   // createItems
     var T = Number(tableId), txt = textOrder(host);
-    var rows = host.rows("SELECT f.isdisplayed AS disp, f.sortno AS sortno, f.seqno AS fseq, f.name AS fname, " + COL + ' FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id JOIN ad_element e ON e.ad_element_id=c.ad_element_id ' +
+    var rows = host.rows("SELECT f.ad_field_id AS fid, f.isdisplayed AS disp, f.sortno AS sortno, f.seqno AS fseq, f.name AS fname, " + COL + ' FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id JOIN ad_element e ON e.ad_element_id=c.ad_element_id ' +
       "WHERE f.isactive='Y' AND f.ad_tab_id=(SELECT MIN(ad_tab_id) FROM ad_tab WHERE ad_table_id=" + T + " AND isactive='Y') AND COALESCE(f.isencrypted,'N')='N' AND COALESCE(f.obscuretype,'')=''");
-    rows.sort(function (a, b) { var x = a.disp === 'Y', y = b.disp === 'Y'; return x !== y ? (x ? -1 : 1) : nullsLast(a.sortno, b.sortno) || nullsLast(a.fseq, b.fseq) || txt(a.fname, b.fname); });
+    rows.sort(function (a, b) { var x = a.disp === 'Y', y = b.disp === 'Y'; return x !== y ? (x ? -1 : 1) : nullsLast(a.sortno, b.sortno) || nullsLast(a.fseq, b.fseq) || txt(a.fname, b.fname) || Number(a.fid) - Number(b.fid); });
     var out = number(host, rows, false); if (out.length) return out;
     rows = host.rows('SELECT ' + COL + FROM + "WHERE c.isactive='Y' AND c.ad_table_id=" + T);
     rows.sort(function (a, b) { return a.ident !== b.ident ? (a.ident === 'Y' ? -1 : 1) : nullsLast(a.seqno, b.seqno) || txt(a.cname, b.cname); });

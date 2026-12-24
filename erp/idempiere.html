@@ -249,7 +249,7 @@
   #idmp-tb-more .more-row:disabled { cursor:default; } #idmp-tb-more .more-row:disabled img { opacity:.2; } #idmp-req-pop .more-row { padding-left:8px; }
   /* the popups of Report and Label / Tag (legacy's .toolbar-popup-window), places and colours as recorded */
   #idmp-report-pop, #idmp-label-pop { position:fixed; z-index:9999; box-sizing:border-box; background:rgb(249,252,255); border:1px solid rgb(168,168,168); box-shadow:0 2px 8px rgba(0,0,0,.2); font-size:12px; color:#333; }
-  #idmp-report-pop { width:450px; height:206px; } #idmp-report-pop .rp-grid { display:grid; grid-template-columns:110px 1fr; grid-auto-rows:40px; align-items:center; padding:0 9px; height:165px; box-sizing:border-box; }
+  #idmp-report-pop { width:450px; height:206px; } #idmp-report-pop .rp-grid { display:grid; grid-template-columns:110px 1fr; grid-template-rows:37px; grid-auto-rows:40px; align-items:center; padding:0 9px; height:165px; box-sizing:border-box; } #idmp-report-pop .rp-grid > :nth-child(-n+2) { margin-top:5px; }
   #idmp-report-pop select[data-report="format"] { width:320px; height:21px; background:rgb(255,255,204); font-size:12px; } #idmp-report-pop .rp-cell { display:flex; align-items:center; gap:4px; } #idmp-report-pop label { display:inline-flex; align-items:center; gap:4px; padding-left:4px; } #idmp-report-pop label input { width:18px; height:18px; margin:0; }
   #idmp-report-pop .rp-foot { display:flex; justify-content:flex-end; gap:5px; padding:10px 9px 0; } #idmp-report-pop .rp-foot button { width:56px; height:24px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--idmp-border); border-radius:3px; background:rgb(241,241,241); color:rgb(17,17,17); padding:0; } #idmp-report-pop .rp-foot button.ok { background:rgb(0,147,249); color:#fff; }
   #idmp-label-pop { width:200px; } #idmp-label-pop .lb-search { position:relative; display:flex; margin:5px 8px 8px; } #idmp-label-pop .lb-search input { flex:1; min-width:0; box-sizing:border-box; height:24px; font-size:12px; }
@@ -2199,7 +2199,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§ATT tabs window=' + _activeWin + ' eligible=' + n + ' of ' + ts.length);
   }
   // §LF-TOOLBARFEAT the modules behind Report and Label / Tag, each loaded on first use (the toolbar is drawn again when one has come); their host seams. No table is named here.
-  var _tbMods = { AdLabels: 'ad_labels.js?v=7732b25a', AdPrintFormat: 'ad_printformat.js?v=ff9c2367' }, _tbWait = {};
+  var _tbMods = { AdLabels: 'ad_labels.js?v=7732b25a', AdPrintFormat: 'ad_printformat.js?v=c2bc877b' }, _tbWait = {};
   function _tbLoad(name) { if (window[name]) return Promise.resolve(window[name]); return _tbWait[name] || (_tbWait[name] = new Promise(function (res) { var s = document.createElement('script'); s.src = _tbMods[name]; s.onload = function () { res(window[name]); }; s.onerror = function () { delete _tbWait[name]; res(null); }; document.head.appendChild(s); })); }
   function _tbMod(name) { if (!window[name] && !_tbWait[name]) _tbLoad(name).then(function (m) { if (m) renderToolbar(); }); return window[name] || null; }
   function _labelHost() { var h = _attHost(), c = Number((window.APP || {}).clientId) || 0, v = _sysConfig('LABEL_AUTOMATIC_COLOR', c); h.msg = _msgL; h.clientId = c; h.autoColor = !v || v.v !== 'N'; return h; }
@@ -2220,7 +2220,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _reportRun(PF, tab, o) {   // ReportAction.validate :302-456: the tab's query or the current row, through the chosen format, into the one viewer (report_overlay.js printTab) or a file
     var q = function (sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); };
     var yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No'), rows = o.currentRow ? [_records[_recIdx]] : _reportRows.length ? _reportRows : _records;
-    var opts = { formatId: o.formatId, show: function (f, v) { var ref = Number(f.referenceId); return ref === 20 ? (v === 'Y' || v === true ? yes : no) : ref === 13 ? String(v) : fmt(f, v); } };   // PrintDataElement.getValueDisplay :227-256
+    // a lookup into the report's OWN table: legacy's embedded SELECT names that table without an alias (MLookupFactory.getLookup_TableEmbed), so it reads "the row that is its own parent" whatever the row: measured, Tax Rate's Parent Tax is blank
+    var own = {}, self = function (f) { var k = f.columnName; if (!(k in own)) { own[k] = null; var i = null; try { i = ADD.lookupInfo(db, k, f.referenceId, f.referenceValueId); } catch (e) {} if (i && [18, 19, 30].indexOf(Number(f.referenceId)) >= 0 && String(i.table).toLowerCase() === String(tab.tableName).toLowerCase()) { var r = _sqlRows('SELECT ' + i.expr + ' AS x FROM ' + i.table + ' L0 WHERE L0.' + k + '=L0.' + i.key); own[k] = r.length === 1 && r[0].x != null ? String(r[0].x) : ''; } } return own[k]; };
+    var opts = { formatId: o.formatId, show: function (f, v) { var ref = Number(f.referenceId); if (ref === 20) return v === 'Y' || v === true ? yes : no; if (ref === 13) return String(v); var s = self(f); return s != null ? s : fmt(f, v); } };   // PrintDataElement.getValueDisplay :227-256
     if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, opts); return; }
     var d = { csv: ',', ssv: ';', txt: '\t' }[o.ext], r = d || o.ext === 'html' ? window.__report.foldTab(tab.tableName, rows, q, opts) : null;
     if (!r) { console.log('§REPORT_EXPORT refused ext=' + o.ext + ' (no writer for this file type)'); _askDelete(null, _msgL('FileInvalidExtension', 'Invalid file extension'), _winTitle()); return; }
