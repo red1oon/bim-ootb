@@ -72,6 +72,7 @@
   .df-request { width:400px; height:600px; max-height:94vh; display:flex; flex-direction:column; } .df-request .df-body { flex:1; overflow:auto; } .df-request select { width:200px; height:24px; } .df-request textarea { width:95%; height:150px; }
   .df-email { width:80vw; height:80vh; display:flex; flex-direction:column; } .df-email .df-body { flex:1; min-height:0; display:flex; flex-direction:column; } .df-mail { display:grid; grid-template-columns:10% 90%; gap:6px 0; align-items:center; } .df-mail .df-ml { text-align:right; padding-right:8px; } .df-search { display:flex; } .df-search input { flex:1; } .df-mail .df-chk { margin:0; }
   .df-edbar { display:flex; flex-wrap:wrap; gap:2px; border:1px solid var(--idmp-border); border-bottom:none; padding:4px; margin-top:8px; } .df-edbar button { min-width:28px; height:26px; border:none; background:none; cursor:pointer; } .df-edbar button:hover { background:var(--idmp-hover); } .df-editor { flex:1; min-height:80px; border:1px solid var(--idmp-border); overflow:auto; padding:8px; }
+  #idmp-pref { width:230px; padding:5px 4px; } #idmp-pref .df-chk { margin:4px 9px; height:17px; line-height:17px; display:flex; align-items:center; gap:4px; cursor:pointer; } #idmp-pref .df-chk input { width:18px; height:18px; margin:0; } #idmp-pref .df-link { padding:2.5px 6px; height:22px; } #idmp-pref .df-space { height:20px; } #idmp-pref .df-save { align-self:flex-end; font-size:16px; } .df-notes { padding:0 9px; } .df-notes input { width:100%; height:24px; } .df-notes[hidden] { display:none; }
   .df-pop { position:fixed; z-index:141; background:#fff; color:var(--idmp-text); border:1px solid var(--idmp-border); border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.18); display:flex; flex-direction:column; min-width:160px; padding:4px; } .df-pop button { text-align:left; border:none; background:none; padding:7px 10px; cursor:pointer; font:inherit; } .df-pop button:hover { background:var(--idmp-hover); }
   body.idmp-signin #idmp-menu, body.idmp-signin #idmp-help, body.idmp-signin .idmp-split, body.idmp-signin #idmp-help-btn { display:none !important; }
   #idmp-header .spacer { flex:1; }
@@ -1733,6 +1734,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // T-0 item 4 (prompts/RESUME_ERP_T0_TRUTH_MAINTENANCE.md) — record-level access gate seam for
     // crud_core.js's recordAccessGate (canView AccessLevel + org/client scope, W-ACCESS-HARDEN-proven
     // headless). A closure over THIS session's db + role so crud_core.js never needs a raw db handle.
+    window.APP.readOnlySession = _userPreference().isreadonlysession === 'Y';   // PO.checkReadOnlySession :2660-2682, asked by crud_core.readOnlyRefusal
     window.APP.gateRecordFor = function (tableAccessLevel, record) {
       return SES.gateRecordFor(db, _session.role.id, tableAccessLevel, record);
     };
@@ -1882,7 +1884,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     element: function (c) { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE lower(columnname)='" + c.toLowerCase() + "'")[0]; return r && r.n ? r.n : c; }, roleOrgs: function () { return SES.roleOrgAccess(db, _session.role.id); },
     canUpdate: function (t, lvl) { var rc = SES.roleContextFor(db, _session.role.id); return !!rc && rc.canUpdate(_session.client.id, Number((window.APP || {}).orgId) || 0, Number(t), lvl).allowed; },
     lookup: _lookupList, attach: function (t, id, files) { return _attLoad().then(function (AT) { return AT ? AT.save(_attHost(), { tableId: t, recordId: id }, null, files.map(function (f) { return { name: f.name, data: f.data, size: f.data.length }; }), '').then(function (r) { return r.ok; }) : false; }); },
-    save: _saveModel, config: function (n) { return (_sysConfig(n, (window.APP || {}).clientId) || {}).v; } }); });
+    save: _saveModel, prefWindow: function () { return 200073; }, prefSaved: function (v) { window.APP.readOnlySession = v.isreadonlysession === 'Y'; console.log('§USERPREF autocommit=' + v.autocommit + ' autonew=' + v.autonew + ' readonly=' + v.isreadonlysession); }, config: function (n) { return (_sysConfig(n, (window.APP || {}).clientId) || {}).v; } }); });
   // one new record through the model layer (PO.saveEx: defaults, beforeSave, DocumentNo), one signed group: cb({ ok, id, error })
   function _saveModel(table, fields, cb) {
     var c = window.__crud, ML = window.ModelLayer; if (!c || !ML) { cb({ ok: false, error: 'no kernel' }); return; }
@@ -1969,7 +1971,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (!win) { status('Window ' + windowId + ' not found'); return; }
       if (window.ErpI18n) ErpI18n.applyWindow(win);   // AD_Window/AD_Tab/AD_Field _Trl (§L1); English kept on ._en
       _paneTabs(win);
-      _openWins[windowId] = { win: win, name: name || win.name, zoom: null, find: null };
+      var up = _userPreference(), ro = up.isreadonlysession === 'Y' && !_isPrefWindow(windowId) || !(_session && _session.winSet[windowId] && _session.winSet[windowId].rw !== false);   // MRole.getWindowAccess :1687-1692
+      if (ro && win.tabs) win.tabs.forEach(function (t) { t.isReadOnly = true; });   // a window the role (or the session) may only read: every tab is read-only (GridWindowVO.create -> GridTabVO)
+      _openWins[windowId] = { win: win, name: name || win.name, zoom: null, find: null, auto: { commit: up.autocommit !== 'N', isNew: up.autonew !== 'N' || win.windowType === 'T' } };   // taken when the window opens (AbstractADWindowContent :404-420)
       Object.keys(_findByTab).forEach(function (k) { if (k.indexOf(windowId + ':') === 0) delete _findByTab[k]; });   // §UDP-3 a Find query lives on its tab while the window stays open (GridTab.setQuery)
       _openWins[windowId].initialQuery = true;   // §UDP-4 first open: AbstractADWindowContent.initTab(0) -> initialQuery
       console.log('§IDEMPIERE window=' + win.name + '(' + windowId + ') tabs=' + (win.tabs ? win.tabs.length : 0) + ' source=sqlite');
@@ -3409,10 +3413,15 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_in(o, function () { return !!_newMode || _formNeedsSave(); })) { _in(o, function () { _saveFrame(function () { _in(f, function () { _saveFrame(proceed, what); }); }, what); }); return; }
     _saveFrame(proceed, what);
   }
-  function _saveFrame(proceed, what) {
+  function _userPreference() { return _sqlRows('SELECT autocommit, autonew, isreadonlysession FROM ad_userpreference WHERE ad_user_id=' + Number((window.APP || {}).actor) + ' AND ad_client_id=' + Number((window.APP || {}).clientId))[0] || {}; }   // MUserPreference.getUserPreference
+  function _isPrefWindow(w) { return Number(w) === 200073; }   // SystemIDs.WINDOW_USER_PREFERENCE
+  function _saveFrame(proceed, what, asked) {
     var tn = (_curTab() && _curTab().tableName) || '?';
     if (!_mount()) { proceed(); return; }
     if (_formNeedsSave() && window.__crud && typeof window.__crud.saveInline === 'function') {
+      // onSaveCallback :2903-2925: Save on Navigate off, or a tab with a commit warning -> ask first; no = stay on the changed record
+      var ow = _openWins[_activeWin], warn = (_sqlRows('SELECT commitwarning AS w FROM ad_tab WHERE ad_tab_id=' + Number((_curTab() || {}).id))[0] || {}).w;
+      if (!asked && ow && (!ow.auto.commit || warn)) { _askDelete(function (yes) { console.log('§GT-NAV ask table=' + tn + ' save=' + yes); if (yes) _saveFrame(proceed, what, true); }, [_findMsg('SaveChanges?', 'Do you want to save changes?'), warn].filter(Boolean).join('\n')); return; }
       console.log('§GT-NAV autosave table=' + tn + ' on=' + (what || 'nav') + ' newRecord=' + !!_newMode);
       window.__crud.useInline(_mount()); window.__crud.saveInline(_bind(function (res) {
         if (res && res.ok) {
@@ -3509,7 +3518,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _gm = (_sysConfig('GLOBAL_MAX_QUERY_RECORDS', _session && _session.client ? _session.client.id : 0) || {}).v;
       var _dec = AdGridTab.initialDecision({ isTransaction: _w0 && _w0.windowType === 'T', isHighVolume: _hv.h === 'Y', tabMax: _hv.m, roleMax: _rl.m, globalMax: _gm, roleConfirm: _rl.c,
         countAll: function () { try { var r = db.exec('SELECT count(*) FROM ' + tab.tableName + (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '')); return r.length ? Number(r[0].values[0][0]) : 0; } catch (e) { return -1; } } });
-      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = _dec.onlyCurrentRows;   // AutoNew is set for a transaction window (:416-419)
+      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = _ow.auto.isNew;   // Env.isAutoNew of this window (initQueryOnNew :726)
       console.log('§UDP4-INITIAL window=' + _activeWin + ' type=' + (_w0 && _w0.windowType) + ' highVolume=' + (_hv.h === 'Y') + ' onlyCurrentRows=' + _dec.onlyCurrentRows + ' findFirst=' + _dec.findFirst + (_dec.countAll != null ? ' rows=' + _dec.countAll : ''));
       if (_dec.findFirst) {   // the window shows nothing until the Find answers; Cancel closes it (initTab callback :765-768)
         _records = []; _recIdx = 0; $('idmp-content').innerHTML = ''; _paneHide(); var _wid = _activeWin;
@@ -3551,8 +3560,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // §FB3 (ERP_IDEMPIERE_UX_PARITY.md) initQueryOnNew (:721-740) judges curTab.getRowCount(): the rows of the query, session rows included -> decided once the fold has landed
     var _autoNew = function () {
       if (_entered && !_records.length && !_newMode && _curQ && _activeWin === _curQ.win && _activeTabIdx === _curQ.tabIdx) {   // setActiveTab0 :1814: a tab entered with no row starts on a new one (the user's AutoNew preference, on by default)
-        _entered = false; var fr = window.DesktopFrame && DesktopFrame.userPref ? DesktopFrame.userPref('AutoNew') : null;
-        if (fr !== 'N' && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
+        _entered = false;
+        if ((_openWins[_activeWin] || { auto: {} }).auto.isNew && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
       }
       if (!(level === 0 && _ow && _ow.autoNewCheck) || !_curQ || _activeWin !== _curQ.win || _activeTabIdx !== _curQ.tabIdx) return;
       _ow.autoNewCheck = false;

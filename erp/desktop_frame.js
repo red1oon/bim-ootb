@@ -197,12 +197,27 @@
     return { box: box, body: body, foot: foot, close: shut, ok: function (fn, only) { foot.appendChild(btn('df-ok', '\u2713', 'OK', function () { if (fn() !== false) shut(); })); if (!only) foot.appendChild(btn('df-cancel', '\u2717', 'Cancel', shut)); } };
   }
   function popMenu(e, items) { var p = el('div', 'df-pop'); p.style.left = e.clientX + 'px'; p.style.top = e.clientY + 'px'; items.forEach(function (it) { p.appendChild(btn('', it[0], it[0], function () { p.remove(); it[1](); })); }); D.body.appendChild(p); setTimeout(function () { D.addEventListener('click', function f() { p.remove(); D.removeEventListener('click', f); }); }, 0); }
-  function preference(anchor) {   // WPreference: More Preferences, My Profile, Manage Gadgets
-    var old = $('idmp-pref'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'), r = anchor.getBoundingClientRect(); p.id = 'idmp-pref'; p.style.right = Math.max(4, global.innerWidth - r.right) + 'px'; p.style.top = r.bottom + 'px';
+  // WPreference over WQuickEntry: the quick-entry fields of the User Preference window (kept by Save), the three links, and for the shipped tenants' own users the two switches that live in the session's memory only
+  function preference(anchor) {
+    var old = $('idmp-pref'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'); p.id = 'idmp-pref'; p.style.right = '0'; p.style.top = anchor.getBoundingClientRect().bottom + 'px';
+    var mem = app().sessionIni || (app().sessionIni = {}), win = H.prefWindow(), row = q('SELECT * FROM ad_userpreference WHERE ad_user_id=' + Number(app().actor) + ' AND ad_client_id=' + Number(app().clientId))[0] || {}, eds = {};
+    var tick = function (name, tip, on, change) { var l = el('label', 'df-chk'), c = el('input'); c.type = 'checkbox'; c.checked = on; if (tip) l.title = tip; l.appendChild(c); l.appendChild(el('span', null, name)); if (change) c.addEventListener('change', function () { change(c.checked); }); p.appendChild(l); return c; };
+    var quick = H.windowAccess(win) ? q("SELECT c.columnname AS c, f.name AS n, f.description AS d, f.displaylogic AS l, COALESCE(f.ad_reference_id,c.ad_reference_id) AS r FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id JOIN ad_tab t ON t.ad_tab_id=f.ad_tab_id WHERE t.ad_window_id=" + win + " AND f.isactive='Y' AND f.isquickentry='Y' ORDER BY f.seqno") : [];
+    quick.filter(function (f) { return Number(f.r) === 20; }).forEach(function (f) { eds[f.c.toLowerCase()] = tick(f.n, f.d, row[f.c.toLowerCase()] === 'Y'); });
     var link = function (t, fn) { p.appendChild(btn('df-link', t, t, function () { p.remove(); fn(); })); };
     var up = q("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)='ad_userpreference'")[0], me = leafOf(53246);   // Env.getZoomWindowID, SystemIDs.MY_PROFILE_MENU_ID
-    if (up && H.windowAccess(up.w)) link(H.msg('MorePreferences', 'More Preferences'), function () { H.openWindow(Number(up.w)); });
-    if (me) link(me.name, function () { run(me); }); link(H.msg('ManageGadgets', 'Manage Gadgets'), gadgetDialog); D.body.appendChild(p);
+    if (up && H.windowAccess(up.w)) link(H.msg('MorePreferences', 'More Preferences'), function () { H.zoom(Number(up.w), 'ad_userpreference_id', row.ad_userpreference_id); });
+    if (me) link(me.name, function () { run(me); }); link(H.msg('ManageGadgets', 'Manage Gadgets'), gadgetDialog);
+    if (Number(app().clientId) <= 20 && Number(app().actor) <= 102) {   // WPreference.init
+      var tip = function (v) { return (q('SELECT msgtip AS t FROM ad_message WHERE value=' + lit(v))[0] || {}).t; }, notes = el('div', 'df-notes'), more = quick.filter(function (f) { return Number(f.r) !== 20; });
+      p.appendChild(el('div', 'df-space')); tick(H.msg('AdempiereSys', 'Dictionary Maintenance'), tip('AdempiereSys'), !!mem.AdempiereSys, function (v) { mem.AdempiereSys = v; });
+      var show = function () { notes.hidden = !mem.LogMigrationScript; }; tick(H.msg('LogMigrationScript', 'Log Migration Script'), tip('LogMigrationScript'), !!mem.LogMigrationScript, function (v) { mem.LogMigrationScript = v; show(); });
+      more.forEach(function (f) { var i = el('input'); i.type = 'text'; i.value = row[f.c.toLowerCase()] || ''; notes.appendChild(el('div', 'df-line', f.n + ':')); notes.appendChild(i); eds[f.c.toLowerCase()] = i; }); p.appendChild(notes); show();
+    }
+    p.appendChild(btn('df-save', '\ud83d\udcbe', H.msg('Save', 'Save Changes'), function () {   // onSave -> actionSave
+      var ch = {}, now = {}; Object.keys(eds).forEach(function (c) { var v = eds[c].type === 'checkbox' ? (eds[c].checked ? 'Y' : 'N') : eds[c].value || null; now[c] = v; if (v !== (row[c] == null || row[c] === '' ? null : row[c])) ch[c] = { old: row[c], new: v }; });
+      p.remove(); if (!Object.keys(ch).length || row.ad_userpreference_id == null) return; H.write([H.op('update', 'ad_userpreference', { id: row.ad_userpreference_id, changes: ch })], function (ok) { log('user preference ' + JSON.stringify(ch) + ' saved=' + ok); if (ok) H.prefSaved(now); });
+    })); D.body.appendChild(p);
   }
 
   // ---- the search box (GlobalSearch): tab Menu (MenuSearchController), tab Search (DocumentSearchController) ----
@@ -273,7 +288,7 @@
     new MutationObserver(desk).observe($('idmp-login'), { attributes: true, attributeFilter: ['style'] }); desk();   // the sign-in page stands before the desktop: no panel on it, as legacy
   }
   function login(choice) {   // choice = what was picked on the role page (the user's rows are written from it) · a session is on: the panels at the user's own width and state, the gadgets once the overlay's selection rule and the signed ops are there
-    moved = false; favSel = null; var w = pref('SideController.Width'), hw = pref('HelpController.Width'); $('idmp-menu').style.flexBasis = /^\d+px$/.test(w || '') ? w : ''; $('idmp-help').style.flexBasis = /^\d+px$/.test(hw || '') ? hw : ''; search().value = '';
+    moved = false; favSel = null; app().sessionIni = {}; var w = pref('SideController.Width'), hw = pref('HelpController.Width'); $('idmp-menu').style.flexBasis = /^\d+px$/.test(w || '') ? w : ''; $('idmp-help').style.flexBasis = /^\d+px$/.test(hw || '') ? hw : ''; search().value = '';
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
     H.ready(function () { drawWest(); if (!moved) panels(); (function rows(k) { if (global.DashboardHome || k > 100) { if (choice && global.DesktopUser) global.DesktopUser.signinRows(choice); } else setTimeout(function () { rows(k + 1); }, 100); })(0); }); panels(); if (global.DesktopUser) global.DesktopUser.draw();
   }
