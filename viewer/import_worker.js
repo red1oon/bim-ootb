@@ -63,7 +63,8 @@ const DISC_MAP = {
   IfcFlowController: 'MEP', IfcFlowMovingDevice: 'MEP', IfcFlowStorageDevice: 'MEP',
   IfcFlowTreatmentDevice: 'MEP', IfcEnergyConversionDevice: 'MEP',
   IfcDistributionElement: 'MEP', IfcDistributionFlowElement: 'MEP',
-  IfcDistributionControlElement: 'MEP',
+  IfcDistributionControlElement: 'MEP', IfcController: 'MEP', IfcSensor: 'MEP', IfcActuator: 'MEP', IfcFlowInstrument: 'MEP',
+  IfcProtectiveDeviceTrippingUnit: 'ELEC',
 };
 
 // Reverse lookup: IFCWALLSTANDARDCASE → IfcWallStandardCase (from DISC_MAP keys)
@@ -165,6 +166,10 @@ self.onmessage = async function(e) {
 
     // Phase 2: Parse IFC (10-30%)
     const data = new Uint8Array(arrayBuffer);
+    // §RVT-DEVICES-DRAWN R1: a file our .rvt reader wrote says so in its own header (FILE_NAME's originating system), or names the pset we inject there.
+    var _headTxt = new TextDecoder('latin1').decode(data.subarray(0, 4096));
+    var _psRvt = /FILE_DESCRIPTION\([^;]*RvtSavedParameters/.test(_headTxt);
+    var _rvtMade = _psRvt || /FILE_NAME\([^;]*'rvt-rs STEP writer'/.test(_headTxt);
     console.log('[S220] §PARSE_START size=' + (data.byteLength / 1024 / 1024).toFixed(1) + 'MB');
     var modelID;
     try {
@@ -358,6 +363,9 @@ self.onmessage = async function(e) {
       // Note: IfcSpace + IfcSite excluded — render as solid boxes/terrain, obscure model
     ];
 
+    // §RVT-DEVICES-DRAWN R2: a reader-made file's control devices are collected too; any other file keeps the list above as it is.
+    if (_rvtMade) PRODUCT_TYPES.push(WebIFC.IFCSENSOR, WebIFC.IFCACTUATOR, WebIFC.IFCFLOWINSTRUMENT, WebIFC.IFCPROTECTIVEDEVICETRIPPINGUNIT);
+
     // Filter out undefined types (some IFC versions don't have all)
     const validTypes = PRODUCT_TYPES.filter(t => t !== undefined);
 
@@ -439,8 +447,10 @@ self.onmessage = async function(e) {
 
     // §S274: Skip classes that never have renderable geometry — avoids 607 OOM-throw-catch cycles
     // on TerminalMerged.ifc (527 IfcFireSuppressionTerminal + 80 IfcAlarm = ~30s wasted).
-    var _SKIP_GEOM = { IfcFireSuppressionTerminal: 1, IfcAlarm: 1, IfcSensor: 1, IfcActuator: 1,
+    // §RVT-DEVICES-DRAWN R2: the list holds for an IFC file (the owner's decision, after the sweep); a reader-made file's devices have bodies and are drawn.
+    var _DEVICE_CLASSES = { IfcFireSuppressionTerminal: 1, IfcAlarm: 1, IfcSensor: 1, IfcActuator: 1,
       IfcController: 1, IfcFlowInstrument: 1, IfcProtectiveDeviceTrippingUnit: 1 };
+    var _SKIP_GEOM = _rvtMade ? {} : _DEVICE_CLASSES;
     var _skipCount = 0;
 
     // §IFC_SURFACE_NAMES: authored finish names (IfcSurfaceStyle per part, IfcMaterial per element) — was dropped (material_name NULL)
@@ -617,6 +627,11 @@ self.onmessage = async function(e) {
     if (_sn) { try { for (const el of elements) { var _r = IfcSurfaceNames.resolve(_sn, el.expressID); el.matName = _r.matName; el.surfParts = _r.parts; } console.log(IfcSurfaceNames.statsLine(_sn, elements)); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL resolve ' + eSN.message); } }
     if (_skipCount) console.log('[S220] §GEOM_FAST_SKIP classes=' + Object.keys(_SKIP_GEOM).join(',') + ' count=' + _skipCount + ' (no GetFlatMesh call — saves OOM cycles)');
     console.log('[S220] §GEOM_SUMMARY elements=' + elements.length + ' renderable=' + renderableElements.length + ' ghosts=' + ghosts.length + ' materials=' + matCount);
+    // §RVT-DEVICES-DRAWN R5: the import's total, judged. Found in the file against stored, by reason; a reader-made file may leave no device out.
+    var _devFound = elements.filter(function (el) { return _DEVICE_CLASSES[el.ifcClass]; }).length, _devStored = renderableElements.filter(function (el) { return _DEVICE_CLASSES[el.ifcClass]; }).length;
+    var _totVerdict = !_rvtMade ? 'NOT_JUDGED (class list in force)' : !_devFound ? 'NO-OP' : _devStored === _devFound ? 'PASS' : 'FAIL';
+    console[_totVerdict === 'FAIL' ? 'error' : 'log']('§IMPORT_TOTALS file=' + filename + ' reader_made=' + _rvtMade + ' found=' + elements.length + ' stored=' + renderableElements.length + ' left_out=' + ghosts.length +
+      ' by_class_list=' + _skipCount + ' no_shape_or_failed=' + (ghosts.length - _skipCount) + ' devices_found=' + _devFound + ' devices_stored=' + _devStored + ' verdict=' + _totVerdict);
 
     post('progress', 92, 'Building database — almost done...');
 
@@ -1020,7 +1035,6 @@ self.onmessage = async function(e) {
     var _psDisc = discFromFilename(filename);
     // §RVT-ROUNDTRIP-TOUR T-G7 (bim-compiler MODELLER_MASTER — W-RVT-REOPEN): a file converted from a .rvt names the pset RvtSavedParameters in its
     // header (viewer/rvt_saved_params.js): then this same pass runs and keeps ONLY that pset (the reader's Mark / Comments); any other file is unchanged.
-    var _psRvt = /FILE_DESCRIPTION\([^;]*RvtSavedParameters/.test(new TextDecoder('latin1').decode(data.subarray(0, 4096)));
     if ((_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) || _psRvt) {
       var _psT0 = Date.now(), _psRels = 0, _psSets = 0, _guidOfId = {}, _psCache = {};
       renderableElements.forEach(function (e) { _guidOfId[e.expressID] = e.guid; });
