@@ -32,6 +32,7 @@
     { file: 'ad_ctxhelp_overlay.js', of: function () { return NODE ? require('./ad_ctxhelp_overlay.js') : global.AdCtxHelpOverlay; } },       // legacy's context help tables (W-CTXHELP-OVERLAY)
     { file: 'ad_docvalue_overlay.js', of: function () { return NODE ? require('./ad_docvalue_overlay.js') : global.AdDocValueOverlay; } },    // document-value workflows (W-DOCVALUE-WF)
     { file: 'ad_tables_overlay.js', of: function () { return NODE ? require('./ad_tables_overlay.js') : global.AdTablesOverlay; } },          // the dictionary's other tables, EMPTY; after every overlay above, which keeps its own shape (W-AD-TABLES)
+    { file: 'ad_printfont_overlay.js', of: function () { return NODE ? require('./ad_printfont_overlay.js') : global.AdPrintFontOverlay; } },    // the System's print fonts (W-LF-TOOLBARFEAT); after the overlay that makes the table
     { file: 'ad_views_overlay.js', of: function () { return NODE ? require('./ad_views_overlay.js') : global.AdViewsOverlay; } }              // legacy's views; after the tables they read (W-VIEWS-OVERLAY)
   ];
   // run(db, ctx) -> Promise {ran, missing, errors}. ctx.page = this is a page (ctx.SQL = its sql.js); ctx.skip = {file:1}, a falsifier's or a caller's named omission.
