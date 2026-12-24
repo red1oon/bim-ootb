@@ -213,7 +213,7 @@ async function snap(page) {
     return { tabs: window.IdmpGridTab.tabs().map(function (t) { return t.name; }), wins: Array.prototype.map.call(document.querySelectorAll('#idmp-wintabs .idmp-wintab .lbl'), function (e) { return e.textContent.trim(); }),
       active: ((window.IdmpGridTab.tabs().filter(function (t) { return t.active; })[0] || {}).name || ''),
       rows: Array.prototype.map.call(document.querySelectorAll('tr[data-ad-record]'), function (tr) { return { table: tr.getAttribute('data-ad-table'), id: tr.getAttribute('data-ad-record'), cells: cellsOf(tr) }; }),
-      form: form, status: document.getElementById('idmp-status-main').textContent, finds: document.querySelectorAll('#idmp-find-ov').length + document.querySelectorAll('#idmp-find-mask').length };   // finds: a Find panel on screen (W-ZOOM-REOPEN: a form under a stale panel is not 'the form is shown')
+      form: form, status: (document.getElementById('idmp-recinfo-link') || {}).textContent || '',   /* the record position is the path row's link (" 1/1", "[  1/1 ]" under a query) */ finds: document.querySelectorAll('#idmp-find-ov').length + document.querySelectorAll('#idmp-find-mask').length };   // finds: a Find panel on screen (W-ZOOM-REOPEN: a form under a stale panel is not 'the form is shown')
   });
 }
 async function grid(page) { var s = await snap(page); if (!s.rows.length) { await page.click('#idmp-toolbar [data-tb="toggle"]'); await sleep(900); s = await snap(page); } return s; }
@@ -280,7 +280,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       if (on('D2')) await guard('D2', 'window', 'the window in front', async function () {
         var s0 = await snap(p1);
         check('D2', 'landed', 'the standard window ' + WIN + ' is in front, its tabs are the dictionary\'s tabs in order (' + J(dictTabs) + '), its form shows the draft (DocumentNo, grand total 153.5, DocStatus IP), "Record 1 of 1", and NO Find panel (#idmp-find-ov / #idmp-find-mask count 0) is over the form',
-          J(s0.tabs) === J(dictTabs) && dictTabs.length > 1 && s0.form.documentno === DOCNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status) && s0.finds === 0, { tabs: s0.tabs, wins: s0.wins, form: s0.form, status: s0.status, findPanels: s0.finds });
+          J(s0.tabs) === J(dictTabs) && dictTabs.length > 1 && s0.form.documentno === DOCNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /(^|\D)1\/1(\D|$)/.test(s0.status) && s0.finds === 0, { tabs: s0.tabs, wins: s0.wins, form: s0.form, status: s0.status, findPanels: s0.finds });
         var g = await grid(p1), r0 = g.rows[0] || { cells: {} }, dbRow = (await EQT('SELECT documentno FROM c_invoice WHERE c_invoice_id=?', [Number(r0.id) || -999999]))[0];
         check('D2', 'grid', 'the grid shows exactly 1 row, its record id == the committed C_Invoice_ID (' + ID + '), the books hold the row at the id the grid shows, and the DocumentNo cell is the books\'',
           g.rows.length === 1 && r0.table === 'C_Invoice' && Number(r0.id) === Number(ID) && !!dbRow && dbRow.documentno === r0.cells.DocumentNo && r0.cells.DocumentNo === DOCNO, { rows: g.rows.map(function (r) { return [r.table, r.id, r.cells.DocumentNo]; }), id: ID });
@@ -471,7 +471,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
           var win = async function (table, id) { var w = (await erpQT(p4)("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)=?", [table]))[0].w, n = p4.__log.length; var ok = await p4.evaluate(function (w0, id0) { return window.IdmpHost.zoom(w0, null, id0); }, w, id); await waitLog(p4, /^§ZOOM window=/, n, 60000).catch(function () { /* judged */ }); await sleep(1500); var sn = await snap(p4); return { ok: ok, w: w, form: sn.form, status: sn.status }; };
           var wb2 = bp ? await win('c_bpartner', bp.c_bpartner_id) : null, wp = prods[0] ? await win('m_product', prods[0].m_product_id) : null;
           check('D12', 'windows', 'the Business Partner window opens on the new partner (form: Value MD-NEWBP, Name "MD New Partner Sdn Bhd", Record 1 of 1) and the Product window on the first new product (Value MD-PRD-1, Name "MD Product One")',
-            !!wb2 && wb2.ok === true && wb2.form.value === 'MD-NEWBP' && wb2.form.name === 'MD New Partner Sdn Bhd' && /Record 1 of 1/.test(wb2.status) && !!wp && wp.ok === true && wp.form.value === 'MD-PRD-1' && wp.form.name === 'MD Product One', { bp: wb2 && [wb2.form.value, wb2.form.name, wb2.status], pr: wp && [wp.form.value, wp.form.name, wp.status] });
+            !!wb2 && wb2.ok === true && wb2.form.value === 'MD-NEWBP' && wb2.form.name === 'MD New Partner Sdn Bhd' && /(^|\D)1\/1(\D|$)/.test(wb2.status) && !!wp && wp.ok === true && wp.form.value === 'MD-PRD-1' && wp.form.name === 'MD Product One', { bp: wb2 && [wb2.form.value, wb2.form.name, wb2.status], pr: wp && [wp.form.value, wp.form.name, wp.status] });
         });
         // D13 everything known: no dialog, slice 1's result
         if (on('D13')) await guard('D13', 'known', 'a document that needs nothing new', async function () {
@@ -570,7 +570,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
         if (on('P2')) await guard('P2', 'window', 'the window in front', async function () {
           var s0 = await snap(pa);
           check('P2', 'landed', 'the standard window ' + WINA + ' is in front, its tabs are the dictionary\'s in order (' + J(dictTabsA) + '), its form shows the draft (DocumentNo ' + PNO + ', grand total 153.5, DocStatus IP), "Record 1 of 1"',
-            J(s0.tabs) === J(dictTabsA) && dictTabsA.length > 1 && s0.form.documentno === PNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status), { tabs: s0.tabs, form: s0.form, status: s0.status });
+            J(s0.tabs) === J(dictTabsA) && dictTabsA.length > 1 && s0.form.documentno === PNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /(^|\D)1\/1(\D|$)/.test(s0.status), { tabs: s0.tabs, form: s0.form, status: s0.status });
           var g = await grid(pa), r0 = g.rows[0] || { cells: {} };
           check('P2', 'grid', 'the grid shows exactly 1 row whose record id == the committed C_Invoice_ID (' + idA + ') and whose DocumentNo is ' + PNO, g.rows.length === 1 && r0.table === 'C_Invoice' && Number(r0.id) === Number(idA) && r0.cells.DocumentNo === PNO, { rows: g.rows.map(function (r) { return [r.table, r.id, r.cells.DocumentNo]; }), id: idA });
           var saves0 = logOf(pa, /^§CRUD-(PERSIST|GROUP-PERSIST)/).length;
