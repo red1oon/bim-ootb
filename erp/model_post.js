@@ -18,11 +18,7 @@
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
   var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_cash: 407, c_projectissue: 623, m_requisition: 702 };
 
-  function schemas(trx) {                                                                 // MAcctSchema.getClientAcctSchema — primary first
-    var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [trx.env.client])[0];
-    var all = trx.q("SELECT * FROM c_acctschema WHERE ad_client_id=? AND isactive='Y' ORDER BY c_acctschema_id", [trx.env.client]);
-    return all.sort(function (a, b) { return (ci && b.c_acctschema_id === ci.a) - (ci && a.c_acctschema_id === ci.a); });
-  }
+  function schemas(trx) { return T.clientAcctSchemas(trx, trx.env.client); }              // MAcctSchema.getClientAcctSchema — primary first; an active schema without its GL or Default row is left out
   function vc(trx, table, col, keyCol, key, schema) {
     var r = trx.q('SELECT ' + col + ' AS a FROM ' + table + ' WHERE ' + keyCol + '=? AND c_acctschema_id=?', [key, schema])[0];
     if (!r || r.a == null) { var d = trx.q('SELECT ' + col.replace(/^p_/, 'p_') + ' AS a FROM c_acctschema_default WHERE c_acctschema_id=?', [schema])[0]; r = d; }
