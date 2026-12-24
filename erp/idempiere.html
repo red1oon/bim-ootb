@@ -2774,7 +2774,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var im = el('img'); im.src = AdToolbar.IMAGE_DIR + d[0] + '24.png'; im.alt = ''; im.draggable = false; b.appendChild(im);
       if (!en[d[0]]) b.disabled = true; else b.addEventListener('click', function () { _bcGo(d[0]); }); tb.appendChild(b); };
     nb(B.BUTTONS[0]); nb(B.BUTTONS[1]);
-    var ri = el('button', 'breadcrumb-record-info link', txt); ri.type = 'button'; ri.id = 'idmp-recinfo-link'; ri.title = String(_sqlRows("SELECT msgtext AS m FROM ad_message WHERE value='Who'")[0] ? _sqlRows("SELECT msgtext AS m FROM ad_message WHERE value='Who'")[0].m : 'Record Info ').replace(/&/g, '');
+    var ri = el('button', 'breadcrumb-record-info link', txt); ri.type = 'button'; ri.id = 'idmp-recinfo-link'; ri.title = String(_msgRaw('Who') || 'Record Info ').replace(/&/g, '');
     ri.addEventListener('click', function () { _showRecordInfo(); }); tb.appendChild(ri);
     nb(B.BUTTONS[2]); nb(B.BUTTONS[3]);
     bc.appendChild(tb);
@@ -2810,7 +2810,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var info = B.info({ createdBy: cBy, createdByName: who(cBy), created: B.dateTime(c), createdRaw: c, updatedBy: uBy, updatedByName: who(uBy), updated: B.dateTime(u), updatedRaw: u, tableName: trow.tn || tn,
       keyColumn: hasKey ? kc : null, recordId: pk, parents: parents, uuColumn: uuCol, uu: recVal(rec, uuCol), labelCreatedBy: elem('CreatedBy', 'Created By'), labelUpdatedBy: elem('UpdatedBy', 'Updated By') });
     var linkText = (document.getElementById('idmp-recinfo-link') || {}).textContent || B.text(_bcState());
-    var whoMsg = _sqlRows("SELECT msgtext AS m FROM ad_message WHERE value='Who'")[0], title = B.title(whoMsg && whoMsg.m != null ? String(whoMsg.m).replace(/&/g, '') : 'Record Info ', linkText, trow.n || tn);
+    var whoMsg = _msgRaw('Who'), title = B.title(whoMsg != null ? whoMsg.replace(/&/g, '') : 'Record Info ', linkText, trow.n || tn);
     var fieldOf = {}; (tab.fields || []).forEach(function (f) { fieldOf[String(f.columnName).toLowerCase()] = f; });
     var refOf = {}, lv = { yes: msg('Y', 'Yes'), no: msg('N', 'No') };
     var showAs = function (col, v, dateOnly) {   // WRecordInfo.addLine :487-597: by the COLUMN's reference; a lookup shows its name (the tab's own resolver)
@@ -3325,7 +3325,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _findKey() { return _activeWin + ':' + _activeTabIdx; }
   function _msgL(v, en) { var t = (window.ErpI18n && ErpI18n.lang !== ErpI18n.BASE && window.__HS_BREAK !== 'nomsgtrl') ? ErpI18n.msg(v) : null;   // HS_BREAK=nomsgtrl: the pack ignored (W-HELP-SHOWCASE S2c falsifier)
     return t ? String(t).trim() : _findMsg(v, en); }   // an AD_Message in the screen language (AD_Message_Trl, the pack), else the base row
-  function _findMsg(v, en) { var r = _sqlRows("SELECT msgtext FROM ad_message WHERE value='" + String(v).replace(/'/g, "''") + "'")[0]; return r && r.msgtext ? String(r.msgtext).trim() : en; }
+  // AD_Message texts are read many times per drawing (every toolbar and path-row tooltip): a text FOUND is kept until a change to ad_message is committed (a miss is asked again: the boot overlays may not have run yet)
+  var _msgMemo = {};
+  window.addEventListener('overlay:committed', function (e) { var t = e && e.detail && e.detail.table ? String(e.detail.table).toLowerCase() : ''; if (!t || t === 'ad_message') _msgMemo = {}; });
+  function _msgRaw(v) { if (v in _msgMemo) return _msgMemo[v]; var r = _sqlRows("SELECT msgtext FROM ad_message WHERE value='" + String(v).replace(/'/g, "''") + "'")[0]; if (r && r.msgtext != null && r.msgtext !== '') return (_msgMemo[v] = String(r.msgtext)); return null; }   // as stored ("Record Info " keeps its blank)
+  function _findMsg(v, en) { var m = _msgRaw(v); return m != null && m.trim() ? m.trim() : en; }
   function _findUdf() { try { if (window.__idmpDb && window.AdFind && window.ErpExportSafe && !window.ErpExportSafe.has(window.__idmpDb, 'pgcollate')) { window.ErpExportSafe.register(window.__idmpDb, 'pgcollate', function (d) { d.create_function('pgcollate', AdFind.collate); }); } } catch (e) { console.log('§UDP3-FIND udf failed ' + e); } }
   function _findFieldMeta(tab) {   // the tab's fields in GridTab order: AD_Field_v ORDER BY IsDisplayed DESC, SeqNo (GridFieldVO.getSQL :68-75) then a stable sort by SeqNo (GridTabVO.createFields :463)
     return _sqlRows("SELECT c.ColumnName AS cn, f.Name AS nm, COALESCE(f.AD_Reference_ID, c.AD_Reference_ID) AS dt, COALESCE(f.AD_Reference_Value_ID, c.AD_Reference_Value_ID) AS rv, " +
