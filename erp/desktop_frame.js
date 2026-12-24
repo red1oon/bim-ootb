@@ -28,10 +28,16 @@
   function prefRow(attr, win, user) {   // a panel's row belongs to the user's own tenant (UserPreference.java:106), the recent menu items to the session's (Query.setClient_ID)
     return q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + tenant(win, user) + ' AND ad_user_id=' + Number(user != null ? user : app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
   function pref(attr, user) { var r = on() ? prefRow(attr, null, user) : null; return r ? String(r.v) : null; }
+  // UserPreference.PROPERTIES / VALUES: saving one of the user's own attributes writes every attribute that has a value: the stored one, else its default (loadPreference, savePreference). The English base has the name "English".
+  var PROPS = [['Language', 'English'], ['MenuCollapsed', 'N'], ['HelpCollapsed', 'N'], ['HeaderCollapsed', 'N'], ['RecordInfoDefaultTab', 'C']];
   function setPref(attr, value, win, user) {   // user: UserPreference.savePreference for the user it was loaded for
-    if (!on()) return; var r = prefRow(attr, win, user); if (r && String(r.v) === String(value)) return;
-    H.write([r ? H.op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: value } } })
-      : H.op('create', 'ad_preference', { fields: { ad_client_id: tenant(win, user), ad_org_id: 0, ad_user_id: Number(user != null ? user : app().actor), ad_window_id: win || null, attribute: attr, value: value, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + value + ' saved=' + ok); });
+    if (!on()) return; var ops = [], own = !win && PROPS.some(function (p) { return p[0] === attr; });
+    (own ? PROPS : [[attr, value]]).forEach(function (p) {
+      var r = prefRow(p[0], win, user), v = p[0] === attr ? value : r ? r.v : p[1]; if (r && String(r.v) === String(v)) return;
+      ops.push(r ? H.op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: v } } })
+        : H.op('create', 'ad_preference', { fields: { ad_client_id: tenant(win, user), ad_org_id: 0, ad_user_id: Number(user != null ? user : app().actor), ad_window_id: win || null, attribute: p[0], value: v, preferencefor: 'W', isactive: 'Y' } }));
+    });
+    if (ops.length) H.write(ops, function (ok) { log('preference ' + attr + '=' + value + ' saved=' + ok + ' rows=' + ops.length); });
   }
 
   // ---- the two side panels ----

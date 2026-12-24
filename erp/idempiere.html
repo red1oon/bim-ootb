@@ -302,6 +302,12 @@
   .idmp-adtab.active { background:#fff; color:var(--idmp-blue); font-weight:600; border-bottom:1px solid #fff; }
   /* body */
   #idmp-content { flex:1; overflow:auto; padding:14px; min-height:0; }
+  /* a sort tab (ADSortTab.java): two lists side by side, 5 px apart, filling the pane or the whole body; heads 29 px, rows 34 px */
+  #idmp-content:has(> .idmp-sorthost) { padding:0; overflow:hidden; } .idmp-sorthost { height:100%; } #idmp-detail-grid .idmp-sorthost { height:182px; height:calc(100% - 3px); }
+  .idmp-sorttab { display:flex; gap:5px; height:100%; margin-right:-1px; font-size:12px; color:#333; } .idmp-sorttab .st-list { flex:1 1 0; min-width:0; display:flex; flex-direction:column; border:1px solid #cfcfcf; background:#fff; box-sizing:border-box; }
+  .idmp-sorttab .st-head { flex:0 0 29px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; background:#e0f2ff; border-bottom:1px solid #ccc; border-left:1px solid #ccc; padding:0 3px 0 5px; } .idmp-sorttab .st-btns { display:flex; gap:5px; }
+  .idmp-sorttab .st-btns button { width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:#f1f1f1; color:#555; border:1px solid #bbb; border-radius:4px; box-shadow:0 0 4px #bbb; cursor:pointer; } .idmp-sorttab .st-btns button:disabled { opacity:.5; cursor:default; }
+  .idmp-sorttab .st-body { flex:1; min-height:0; overflow-y:auto; } .idmp-sorttab .st-row { height:34px; line-height:33px; box-sizing:border-box; padding:0 6px; border-bottom:1px solid #cfcfcf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:default; user-select:none; } .idmp-sorttab .st-row.sel { background:#dbeafe; } .idmp-sorttab.off .st-row { opacity:.6; }
   #idmp-placeholder, #idmp-notable { color:var(--idmp-muted); text-align:center; margin-top:14vh; font-size:14px; }
   #idmp-placeholder .big, #idmp-notable .big { font-size:34px; margin-bottom:10px; opacity:.5; }
   /* form */
@@ -1029,6 +1035,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _loginClient = null;   // the tenant picked at login step 0 (filters steps 1/2; null = no/single tenant)
   var _lastMenu = { visible: 0, total: 0 };  // last scopeMenu counts (for the §witness)
   var _pendingWid = null;    // ?window=<id> deep link, opened AFTER login
+  var _pendingZoom = null;   // ?Action=Zoom&TableName=&Record_ID= - legacy's own permanent link
   var _pendingRid = null;    // ?record=<pk> deep link — land on this record post-login (blank if wrong client/role)
   var _pendingPid = null;    // ?process=<id> deep link — launch this process post-login (§AD-PROC-LIVE, procSet-gated)
 
@@ -1396,6 +1403,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 
     // Menu builds only AFTER login — it is role-scoped (docs §3b). Defer the deep link too.
     _pendingWid = new URLSearchParams(location.search).get('window');
+    _pendingZoom = (function (u) { var z = String(u.get('Action') || '').toLowerCase() === 'zoom', t = u.get('TableName'), r = u.get('Record_ID'); return z && /^\w+$/.test(t || '') && /^-?\d+$/.test(r || '') ? { t: t, id: Number(r) } : null; })(new URLSearchParams(location.search));   // AEnv.getZoomUrlTableID: ?Action=Zoom&TableName=..&Record_ID=..
     _pendingRid = new URLSearchParams(location.search).get('record');  // §DEEPLINK — set by erp.html globe long-press
     _pendingPid = new URLSearchParams(location.search).get('process'); // §AD-PROC-LIVE — process deep link (mirrors ?window=)
     $('idmp-loading').style.display = 'none';
@@ -1419,7 +1427,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }
     else _loginFallback();
   }
-  function _isDeepLink() { var u = new URLSearchParams(location.search); return u.has('record') || u.has('window') || u.has('process'); }
+  function _isDeepLink() { var u = new URLSearchParams(location.search); return u.has('record') || u.has('window') || u.has('process') || u.has('Action'); }
   // the device's signed-in user → that user, role and org (validated against the dictionary, as the login screen would); the deep link's own ?client= must be that user's client
   function _tryDeviceLogin(dl) {
     if (!dl || dl.actor == null) { console.log('§IDEMPIERE-DEVICELOGIN none -> login screen'); return false; }
@@ -1737,6 +1745,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       ' source=ad_user/ad_role/ad_window_access handAuthored=0');
     _syncPillStage();   // §C — a client context is now committed → hide Install/Migrate from the primary rail
     var _wOpened = false;
+    if (_pendingZoom) { var pz = _pendingZoom, pt = _sqlRows("SELECT ad_table_id AS id FROM ad_table WHERE lower(tablename)='" + pz.t.toLowerCase() + "'")[0]; _pendingZoom = null; var zwid = pt ? _zoomWindowFor(pt.id, pz.id) : 0; if (zwid) _wOpened = _zoom(zwid, null, pz.id, 'permalink'); }
     if (_pendingWid) { var w = Number(_pendingWid); _pendingWid = null; if (_session.winSet[w]) {
       // §UDP-4 a record link is a ZOOM (AEnv.zoom -> MQuery on the key): the window opens on that record only - no Find-first, no
       //   only-current-rows (initialQuery :901-905 returns the zoom query; initTab :777-779 turns onlyCurrentRows off)
@@ -2904,7 +2913,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var foot = el('div', 'dialog-footer');
     var copy = function (txt, b) { try { navigator.clipboard.writeText(txt); } catch (er) {} var n = el('div', 'idmp-copied', msg('Copied', 'Copied')), r = b.getBoundingClientRect(); n.style.left = r.right + 4 + 'px'; n.style.top = r.top + 'px'; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 1000); };
     var perm = el('button', 'ri-tbb', msg('Permalink', 'Permalink')); perm.type = 'button'; perm.title = msg('Permalink_tooltip', 'Click to copy a permanent link to this record'); perm.setAttribute('data-ri', 'permalink');
-    perm.onclick = function () { copy(location.origin + location.pathname + '?window=' + _activeWin + '&record=' + encodeURIComponent(pk), perm); };
+    perm.onclick = function () { copy(location.origin + location.pathname + '?Action=Zoom&TableName=' + (trow.tn || tn) + '&Record_ID=' + encodeURIComponent(pk), perm); };
     var sel = el('button', 'ri-tbb', msg('CopySelect', 'Copy SELECT')); sel.type = 'button'; sel.title = msg('CopySelect_tooltip', 'Click to copy a SELECT SQL query pointing to this record'); sel.setAttribute('data-ri', 'copyselect');
     sel.onclick = function () { copy('SELECT * FROM ' + (trow.tn || tn) + ' WHERE ' + kc + '=' + _lit(pk), sel); };
     var okb = el('button', 'img-btn btn-ok'); okb.type = 'button'; okb.title = msg('OK', 'OK'); var oki = el('img'); oki.src = AdToolbar.IMAGE_DIR + 'Ok24.png'; oki.alt = ''; okb.appendChild(oki); okb.onclick = close;
@@ -3215,7 +3224,16 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // _paneEdit — ON_EDIT_EVENT (CompositeADTabbox :119-141, onEditDetail :396-436): the pane's tab becomes the open one at the same row; mode null = the tab's own (isSingleRow)
   function _paneEdit(mode) {
     if (_frame !== 'P') { if (!_other) { var l = _paneList().filter(function (p) { return p.live && !p.hidden; })[0]; if (l) _gotoTab(l.index, mode || (_paneSingle(_curWin().tabs[l.index]) ? 'form' : 'grid')); return; } _in('P', function () { _paneEdit(mode); }); return; }
+    if (_paneTravel(mode)) return;
     _saveAndNavigate(function () { var tab = _curTab(), i = _activeTabIdx; _setSel(tab); _in('H', function () { _showTab(i, mode || (_paneSingle(tab) ? 'form' : 'grid')); _histPush('tab'); }); console.log('§DETAILPANE edit tab=' + tab.name + ' key=' + _curKeyByTab[i]); }, 'pane-edit');
+  }
+  // _paneTravel — ON_EDIT_EVENT :121-130: when the pane's own row holds the change (or is new, and nothing waits in the header) nothing is saved: the tab opens and the row stands there as it was left, unsaved
+  function _paneTravel(mode) {
+    var C = window.__crud, m = _mount(), tab = _curTab(), i = _activeTabIdx, neu = !!_newMode, dirty = _formNeedsSave(), rec = _records[_recIdx]; if (!C || !m || tab.isSortTab || !(dirty || (neu && !_in('H', _formNeedsSave)))) return false;
+    var key = rec ? recVal(rec, _keyCol(tab)) : null, tn = String(tab.tableName).toLowerCase(), vals = neu ? Object.assign({}, _onEditor(m, C.formValues)) : null;
+    if (!neu) { _onEditor(m, function () { C.bufferDraft({ quiet: true }); }); C.armResume(tn, key); }
+    _setSel(tab); console.log('§DETAILPANE travel tab=' + tab.name + ' key=' + key + ' new=' + neu + ' changed=' + dirty);
+    _in('H', function () { _enterNew = neu ? vals : false; _showTab(i, 'form'); _enterNew = false; _histPush('tab'); }); return true;
   }
   function _paneNew() {   // ON_NEW_EVENT :142-186
     if (_in('H', function () { return !!_newMode; })) return;
@@ -3620,7 +3638,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _curPostingDoc = _isPostingDoc(tab.tableName);
     if (!inPane && window.IdmpPills && window.IdmpPills.setDocContext) window.IdmpPills.setDocContext();
     console.log('§IDEMPIERE tab=' + tab.name + ' table=' + tab.tableName + ' rows=' + _records.length + ' fields=' + (tab.fields ? tab.fields.length : 0) + (mdNote ? ' parentFilter=' + mdNote : '') + ' postingDoc=' + _curPostingDoc);
-    if (_entered && _enterNew) { _enterNew = false; if (_curQ && AdGridTab.canInsert(_curQ.tm, _curQ.q)) _newMode = { copyFrom: null, seed: null }; }   // New in the pane of a single-row tab: the tab opens on the new row at once
+    if (_entered && _enterNew) { var sd = _enterNew === true ? null : _enterNew; _enterNew = false; if (_curQ && AdGridTab.canInsert(_curQ.tm, _curQ.q)) _newMode = { copyFrom: null, seed: sd }; }   // New in the pane of a single-row tab: the tab opens on the new row at once
     renderBody();
     // The toolbar was rendered (by openWindow) BEFORE these records loaded, so its record-dependent enable states
     //   (Copy / Delete / Process / Zoom) were stale (computed against 0 rows). Re-render now that _records is live.
