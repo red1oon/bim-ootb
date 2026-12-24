@@ -6508,8 +6508,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var el = $('idmp-status-info'); if (!el || !window.AdStatusLine) return;
     var html = '';
     try {
-      if (_activeTabIdx === 0 && !_newMode && _records && _records[_recIdx]) {
-        var rec = _records[_recIdx], rows = function (sql) { var r = window.__idmpDb.exec(sql); return r.length ? r[0].values : []; };
+      if (_activeTabIdx === 0 && (_newMode || (_records && _records[_recIdx]))) {   // on a new row the key reads 0 in the window's context
+        var m = _newMode ? _mount() : null, rec = _newMode ? Object.assign({}, m && _onEditor(m, window.__crud.formValues) || {}) : _records[_recIdx]; if (_newMode) rec[String(_keyCol(tab)).toLowerCase()] = 0; var rows = function (sql) { var r = window.__idmpDb.exec(sql); return r.length ? r[0].values : []; };
         var tb = rows('SELECT ad_table_id FROM ad_tab WHERE ad_tab_id=' + Number(tab.id));
         html = window.AdStatusLine.line({ rows: rows, windowId: _activeWin, tabId: tab.id, tableId: tb.length ? tb[0][0] : 0, ctx: function (n) { var v = recVal(rec, n); return v === '' ? undefined : v; } }) || '';
       }
