@@ -53,8 +53,8 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const editName = async (pk) => {   // reach record `pk` with the toolbar's record navigation (First / Next), then edit its Name in the form
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
     if (pk != null) {
-      await hc('#idmp-toolbar button[title^="First record"]'); await pg.waitForTimeout(400);
-      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await hc('#idmp-toolbar button[title^="Next record"]'); await pg.waitForTimeout(300); }
+      await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(400);
+      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(300); }
     }
     const v = await pg.$eval(F('name'), e => e.value); await pg.fill(F('name'), v + ' .'); await pg.locator(F('name')).blur().catch(() => {});
     const from = logs.length; await hc('#idmp-toolbar [data-tb="save"]');
@@ -64,9 +64,9 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
     return { id, line: logs.slice(from).filter(l => /§UDP6-RECENT/.test(l)).pop() || null };
   };
   const recInfo = async () => {
-    await hc('#idmp-toolbar button[title^="Record info"]'); await pg.waitForTimeout(500);
+    await hc('#idmp-recinfo-link'); await pg.waitForTimeout(500);
     return pg.evaluate(() => { const ov = document.getElementById('idmp-recinfo-ov'); if (!ov) return null;
-      const t = ov.querySelector('#idmp-recinfo-log'); return { title: ov.firstChild.firstChild.textContent, pre: (ov.querySelector('pre') || {}).textContent,
+      const t = ov.querySelector('#idmp-recinfo-log'); return { title: ov.querySelector('.ri-title').textContent, cards: [...ov.querySelectorAll('.activity-card .help-content')].map(c => c.innerHTML), pre: (ov.querySelector('pre') || {}).textContent,
         rows: t ? [...t.querySelectorAll('tbody tr, tr')].filter(r => r.cells[0] && r.cells[0].tagName === 'TD').map(r => [...r.cells].map(c => c.textContent)) : null }; });
   };
   await pg.goto(url, { waitUntil: 'networkidle' }); await login(); await openWin(123);
@@ -77,16 +77,20 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const ri = await recInfo();
   console.log('  recinfo=' + JSON.stringify(ri));
   const nameRows = ri && ri.rows ? ri.rows.filter(r => r[5].toLowerCase() === 'name') : [];
-  ok('R1', 'Record Info title + info text like WRecordInfo (Record Info - <tab>, CreatedBy line)', ri && /^Record Info - /.test(ri.title) && /CreatedBy: /.test(ri.pre || ''), ri && (ri.title + ' | ' + ri.pre));
-  ok('R1b', 'after the saves the info text shows UpdatedBy: GardenAdmin (the record\'s Updated/UpdatedBy as the fold stamped them)', ri && /UpdatedBy: GardenAdmin - \d{4}-/.test(ri.pre || ''), ri && ri.pre);
+  ok('R1', 'Record Info title + info text like WRecordInfo (Record Info <position> - <table name>, Created By line)', ri && /^Record Info  \d+\/\d+ - Business Partner$/.test(ri.title) && /^ Created By: /.test(ri.pre || ''), ri && (ri.title + ' | ' + ri.pre));
+  ok('R1b', 'after the saves the info text shows UpdatedBy: GardenAdmin (the record\'s Updated/UpdatedBy as the fold stamped them)', ri && /\n Updated By: GardenAdmin - [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d\d:\d\d [AP]M \S+\n/.test(ri.pre || ''), ri && ri.pre);
   ok('R2', 'the Change Log lists both Name edits, newest first, old -> new chained from the record state (not a stored AD_ChangeLog)',
     nameRows.length === 2 && nameRows[0][1] === n2 && nameRows[0][2] === n1 && nameRows[1][1] === n1 && nameRows[1][2] === before, JSON.stringify(nameRows));
-  ok('R3', 'each row: column Name label, Updated By = the user who saved, Updated = a date-time', nameRows.length === 2 && nameRows.every(r => r[0] && r[3] === 'GardenAdmin' && /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(r[4])), JSON.stringify(nameRows.map(r => [r[0], r[3], r[4]])));
+  ok('R3', 'each row: column Name label, Updated By = the user who saved, Updated = a date-time', nameRows.length === 2 && nameRows.every(r => r[0] && r[3] === 'GardenAdmin' && /^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d\d:\d\d [AP]M \S+$/.test(r[4])), JSON.stringify(nameRows.map(r => [r[0], r[3], r[4]])));
   // §LOCAL-TIME: the Updated shown is the device's LOCAL wall clock (legacy: the server's local time), not UTC
   const localNow = await pg.evaluate(() => { const d = new Date(), p = n => ('0' + n).slice(-2); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); });
-  const toMin = s => { const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000 : NaN; };
+  const toMin = s => { const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(s || ''); if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000;
+    const j = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{4}), (\d{1,2}):(\d\d):\d\d ([AP])M/.exec(s || ''); return j ? Date.UTC(+j[3], 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(j[1]) / 3, +j[2], (+j[4] % 12) + (j[6] === 'P' ? 12 : 0), +j[5]) / 60000 : NaN; };   // legacy's DateTime text (Language.getDateTimeFormat)
   ok('R3b', 'Updated is the LOCAL wall clock (within 3 minutes of the page\'s local time, not UTC)', nameRows.length > 0 && Math.abs(toMin(nameRows[0][4]) - toMin(localNow)) <= 3, nameRows.length && (nameRows[0][4] + ' vs local ' + localNow));
   ok('R4', 'no row for a column that did not change (legacy skips old==new) and no insert rows (SYSTEM_INSERT_CHANGELOG default N)', ri && ri.rows && ri.rows.every(r => r[1] !== r[2]) && ri.rows.length === nameRows.length + ri.rows.filter(r => r[5].toLowerCase() !== 'name').length, JSON.stringify(ri && ri.rows && ri.rows.map(r => r[5])));
+  // §LF-BREADCRUMB R3: the Time Line (RecordTimeLinePanel): one card per save, newest first, "<user>  Updated <i>Name (old > new)</i>", then the Created card
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cd = (ri && ri.cards) || [];
+  ok('R7', 'Time Line: a card per saved change, newest first, in legacy\'s words, and the Created card last', cd.length >= 3 && cd[0].indexOf('<strong>GardenAdmin</strong>  Updated <i>Name (' + esc(n1) + ' &gt; ' + esc(n2) + ')</i><div>&nbsp;</div><div>') === 1 && cd[1].indexOf('<strong>GardenAdmin</strong>  Updated <i>Name (' + esc(before) + ' &gt; ' + esc(n1) + ')</i>') === 1 && / Created Business Partner<div>/.test(cd[cd.length - 1]), JSON.stringify(cd));
   await pg.evaluate(() => { const o = document.getElementById('idmp-recinfo-ov'); if (o) o.remove(); });
   // the same record as a role whose PreferenceType is 'O' (GardenAdmin's GardenWorld User role): change log hidden
   await pg.reload({ waitUntil: 'networkidle' });
@@ -98,10 +102,10 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   await pg.click('#idmp-login-ok'); await pg.waitForFunction(() => document.querySelector('#idmp-tree') && document.querySelector('#idmp-tree').children.length > 0);
   const roleNow = await pg.evaluate(() => window.APP && window.APP.roleId);
   let ri2 = null;
-  try { await openWin(123); await toForm(); for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(s1.id)) break; await hc('#idmp-toolbar button[title^="Next record"]'); }
+  try { await openWin(123); await toForm(); for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(s1.id)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     ri2 = await recInfo(); } catch (e) { console.log('  role O run: ' + e.message); }
   console.log('  roleSelected=' + roleSet + ' roleId=' + roleNow + ' recinfo=' + JSON.stringify(ri2));
-  ok('R5', "a PreferenceType 'O' role sees Record Info WITHOUT the change log (WRecordInfo :416-417)", !!roleSet && ri2 && ri2.rows === null && /CreatedBy: /.test(ri2.pre || ''), JSON.stringify(ri2));
+  ok('R5', "a PreferenceType 'O' role sees Record Info WITHOUT the change log (WRecordInfo :416-417)", !!roleSet && ri2 && ri2.rows === null && /^ Created By: /.test(ri2.pre || ''), JSON.stringify(ri2));
   const real = errs.filter(e => !/ResizeObserver/.test(e));
   ok('R6', 'no page errors', real.length === 0, real.slice(0, 3).join(' | '));
   console.log('§ADMRI-VERDICT ' + (fail ? 'FAIL' : 'PASS') + ' ' + pass + '/' + (pass + fail));

@@ -135,8 +135,8 @@ const bd = v => { let x = String(v == null ? 0 : v); if (/e/i.test(x)) x = Numbe
     const rowsShown = await pg.evaluate(() => window.IdmpGridTab.snapshot().rows.map(r => String(r.pk)));
     ck('T1 the stock Project window lists the fold projects', foldedIds.every(i => rowsShown.includes(String(i))), { rows: rowsShown });
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
-    await hc('#idmp-toolbar button[title^="First record"]');
-    for (let i = 0; i < 40; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(hhsId)) break; await hc('#idmp-toolbar button[title^="Next record"]'); }
+    await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); });
+    for (let i = 0; i < 40; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(hhsId)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     await pg.fill('#idmp-inline-mount [data-col="description"]', MARK); await pg.locator('#idmp-inline-mount [data-col="description"]').blur().catch(() => {});
     await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1500);
     await pg.close(); await open(); await signIn('GardenWorld', 'GardenAdmin');

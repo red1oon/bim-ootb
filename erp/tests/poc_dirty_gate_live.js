@@ -28,7 +28,7 @@ const server = http.createServer((req, res) => {
 });
 const clickToolbar = (page, re) => page.evaluate((rs) => {
   const tb = document.getElementById('idmp-toolbar');
-  const b = tb && Array.from(tb.querySelectorAll('button')).find(x => new RegExp(rs, 'i').test((x.textContent || '') + ' ' + x.title));
+  const b = tb && Array.from(document.querySelectorAll('#idmp-toolbar button, #idmp-breadcrumb button')).find(x => new RegExp(rs, 'i').test((x.textContent || '') + ' ' + x.title));
   if (b && !b.disabled) { b.click(); return true; } return false;
 }, re.source);
 

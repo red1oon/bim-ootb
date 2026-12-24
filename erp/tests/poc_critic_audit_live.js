@@ -76,7 +76,7 @@ async function openFirstRecord(page) {
 async function driveRecordInfo(page) {
   const clicked = await page.evaluate(() => {
     const b = Array.from(document.querySelectorAll('#idmp-toolbar button, .idmp-pill, [title]'))
-      .find(x => (x.title || '').indexOf('Record info') === 0);
+      .find(x => (x.title || '').indexOf('Record Info') === 0);
     if (b) { b.click(); return true; }
     return false;
   });

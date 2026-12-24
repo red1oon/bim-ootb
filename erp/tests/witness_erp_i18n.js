@@ -207,7 +207,7 @@ async function switchVia(page, sel, lang) {
   await clickTb('▶'); await page.waitForTimeout(250); await clickTb('▶'); await page.waitForTimeout(250);
   await page.evaluate(() => { const b = document.querySelector('#idmp-toolbar [data-tb="toggle"]'); if (b) b.click(); });
   await page.waitForTimeout(900);
-  const state = () => page.evaluate(() => ({ nav: (document.getElementById('idmp-recnav') || {}).textContent || '', wins: document.querySelectorAll('.idmp-wintab').length,
+  const state = () => page.evaluate(() => ({ nav: (document.getElementById('idmp-recinfo-link') || {}).textContent || '', wins: document.querySelectorAll('.idmp-wintab').length,
     active: (document.querySelector('.idmp-wintab.active .lbl') || {}).textContent || '', form: !!document.querySelector('#idmp-form'), rec: (document.querySelector('#idmp-form') || { getAttribute: () => null }).getAttribute('data-ad-record') }));
   const st0 = await state();
   say('§W-ERP-I18N session-setup opened=' + okOpen + ' wins=' + st0.wins + ' active=' + JSON.stringify(st0.active) + ' nav=' + JSON.stringify(st0.nav) + ' form=' + st0.form + ' record=' + st0.rec);
@@ -226,7 +226,7 @@ async function switchVia(page, sel, lang) {
       formRO: [...document.querySelectorAll('#idmp-form .idmp-fld')].map(r => [String(r.getAttribute('data-ad-column') || '').toLowerCase(), (r.querySelector('label') || {}).textContent || '']),
       tbNew: (document.querySelector('#idmp-toolbar [data-tb="new"]') || {}).textContent || '',
       tbToggle: (document.querySelector('#idmp-toolbar [data-tb="toggle"]') || {}).textContent || '',
-      nav: (document.getElementById('idmp-recnav') || {}).textContent || '' }));
+      nav: (document.getElementById('idmp-recinfo-link') || {}).textContent || '' }));
     const st = await state();
     const enMenu = (id) => (q('SELECT Name FROM AD_Menu WHERE AD_Menu_ID=' + Number(id))[0] || [''])[0];
     const C = { menu: [0, 0, 0], tab: [0, 0, 0], field: [0, 0, 0], grid: [0, 0, 0], chrome: [0, 0, 0], window: [0, 0, 0] };   // translated, total, mismatches

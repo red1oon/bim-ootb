@@ -24,14 +24,14 @@
   function on() { return app().actor != null && app().clientId != null; }
 
   // ---- AD_Preference (the user's own rows, org 0) ----
-  function tenant(win) { var u = win ? null : q('SELECT ad_client_id AS c FROM ad_user WHERE ad_user_id=' + Number(app().actor))[0]; return Number(u ? u.c : app().clientId); }
-  function prefRow(attr, win) {   // a panel's row belongs to the user's own tenant (UserPreference.java:106), the recent menu items to the session's (Query.setClient_ID)
-    return q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + tenant(win) + ' AND ad_user_id=' + Number(app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
-  function pref(attr) { var r = on() ? prefRow(attr) : null; return r ? String(r.v) : null; }
-  function setPref(attr, value, win) {
-    if (!on()) return; var r = prefRow(attr, win); if (r && String(r.v) === String(value)) return;
+  function tenant(win, user) { var u = win ? null : q('SELECT ad_client_id AS c FROM ad_user WHERE ad_user_id=' + Number(user != null ? user : app().actor))[0]; return Number(u ? u.c : app().clientId); }
+  function prefRow(attr, win, user) {   // a panel's row belongs to the user's own tenant (UserPreference.java:106), the recent menu items to the session's (Query.setClient_ID)
+    return q("SELECT ad_preference_id AS id, value AS v FROM ad_preference WHERE isactive='Y' AND preferencefor='W' AND ad_client_id=" + tenant(win, user) + ' AND ad_user_id=' + Number(user != null ? user : app().actor) + ' AND attribute=' + lit(attr) + ' AND ' + (win ? 'ad_window_id=' + win : 'ad_window_id IS NULL') + ' AND ad_process_id IS NULL')[0] || null; }
+  function pref(attr, user) { var r = on() ? prefRow(attr, null, user) : null; return r ? String(r.v) : null; }
+  function setPref(attr, value, win, user) {   // user: UserPreference.savePreference for the user it was loaded for
+    if (!on()) return; var r = prefRow(attr, win, user); if (r && String(r.v) === String(value)) return;
     H.write([r ? H.op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: value } } })
-      : H.op('create', 'ad_preference', { fields: { ad_client_id: tenant(win), ad_org_id: 0, ad_user_id: Number(app().actor), ad_window_id: win || null, attribute: attr, value: value, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + value + ' saved=' + ok); });
+      : H.op('create', 'ad_preference', { fields: { ad_client_id: tenant(win, user), ad_org_id: 0, ad_user_id: Number(user != null ? user : app().actor), ad_window_id: win || null, attribute: attr, value: value, preferencefor: 'W', isactive: 'Y' } })], function (ok) { log('preference ' + attr + '=' + value + ' saved=' + ok); });
   }
 
   // ---- the two side panels ----
@@ -276,5 +276,5 @@
     $('idmp-west').textContent = ''; var n = 0; (function go() { if (global.DashboardHome) drawWest(); else if (n++ < 100) setTimeout(go, 100); else log('west empty: no gadget selection (overlay off)'); })();
     H.ready(function () { drawWest(); if (!moved) panels(); }); panels();
   }
-  global.DesktopFrame = { init: init, login: login, clickHelp: clickHelp, helpOpen: helpOpen, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
+  global.DesktopFrame = { userPref: pref, setUserPref: setPref, init: init, login: login, clickHelp: clickHelp, helpOpen: helpOpen, noteUsed: noteUsed, prefs: prefs, drawWest: drawWest, menuList: menuList, openTree: openTree, autoOpen: autoOpen, closeAll: closeAll };
 })(typeof window !== 'undefined' ? window : globalThis);
