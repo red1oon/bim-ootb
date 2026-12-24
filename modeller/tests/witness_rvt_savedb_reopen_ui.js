@@ -7,8 +7,9 @@
 //   S1 OPEN    the .rvt opens (tab, or the instrument for a big file): §RVT_OPEN_CONVERT secs, wall seconds to ready, elements, a progress line seen
 //   S2 SAVE    Export ▸ Viewer database (.db): the §VIEWERDB line (elements, dbBytes, ms); the downloaded file's size = dbBytes
 //   S3 REOPEN  a FRESH page, Open ▸ local file ▸ that .db: wall seconds to ready, elements
-//   S4 SAME    elements saved = elements reopened, class counts equal
+//   S4 SAME    elements saved = elements reopened, class counts equal between the open model and the reopened one, class by class
 //   S5 FASTER  reopen seconds < open seconds (ratio printed; a fact about this file only)
+//   §W_RVT_SAVEDB TIMING / HEAP lines: seconds per step, performance.memory (JS heap only, not the wasm or GPU memory) and the machine's load at each step
 //   RED        the same .db cut to half its bytes must NOT reach ready
 // usage: RVT_FILE=<file.rvt> OUTDIR=<dir> [VAULT_BIN= RVTIO_NONET=] [HB_HEAP_MB=8192] node modeller/tests/witness_rvt_savedb_reopen_ui.js > log 2>&1
 'use strict';
@@ -37,6 +38,8 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     const cdp = await pg.target().createCDPSession(); await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT });
     await pg.goto(url, { waitUntil: 'load', timeout: 180000 }); await pg.waitForFunction(() => window.__sceneReady && window.__openRvt, { timeout: 120000 }); return { pg, logs }; };
   const census = pg => pg.evaluate(async () => { const db = await window.OpenBuildingDb.get(), c = {}; let n = 0; try { (db.exec('SELECT ifc_class, COUNT(*) FROM elements_meta GROUP BY 1')[0] || { values: [] }).values.forEach(r => { c[r[0]] = r[1]; n += r[1]; }); } catch (e) { } return { n, c }; });
+  const heap = pg => pg.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + '/' + Math.round(performance.memory.totalJSHeapSize / 1048576) : 'n/a'), load = () => require('os').loadavg()[0].toFixed(1);
+  const mark = async (step, secs, pg) => say(`${TAG} TIMING ${step} secs=${secs.toFixed(1)} heap_used_total_mb=${await heap(pg)} load1=${load()} rendering=software`);
   try {
     // S1
     const A = await page(), t0 = Date.now();
@@ -47,6 +50,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     say(`${TAG} S1 seed_signal=${seed}`); const openSecs = (Date.now() - t0) / 1000;
     const conv = (A.logs.find(l => /§RVT_OPEN_CONVERT/.test(l)) || '').replace(/sha256=\S+/, 'sha256=…'), prog = A.logs.filter(l => /§RVT_PROGRESS/.test(l)).length, c1 = await census(A.pg);
     say(`${TAG} S1 file_mb=${mb.toFixed(0)} open_wall_secs=${openSecs.toFixed(1)} elements=${c1.n} classes=${Object.keys(c1.c).length} progress_lines=${prog} | ${conv.slice(0, 160)}`);
+    await mark('open', openSecs, A.pg);
     check('S1 OPEN', 'the .rvt opens, its conversion line and a progress line are logged', c1.n > 0 && !!conv && prog > 0, `elements=${c1.n} convert_line=${!!conv} progress_lines=${prog}`);
     // S2: Export ▸ Viewer database (.db)
     await A.pg.evaluate(() => { const p = document.getElementById('m-export-panel'); if (!p || p.style.display === 'none') document.getElementById('b-export').click(); });
@@ -57,6 +61,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     let dbf = null; for (let i = 0; i < 120 && !dbf; i++) { await sleep(1000); dbf = fs.readdirSync(OUT).find(f => /_extracted\.db$/.test(f)); }
     const disk = dbf ? fs.statSync(path.join(OUT, dbf)).size : 0;
     say(`${TAG} S2 save_wall_secs=${saveSecs.toFixed(1)} line=${m ? `elements=${m[1]} dbBytes=${m[2]} ms=${m[3]}` : String(line).slice(0, 120)} on_disk=${disk}`);
+    await mark('save', saveSecs, A.pg);
     if (!m || !dbf) { check('S2 SAVE', 'Export ▸ Viewer database writes the .db', null, 'nothing exported'); say(`${TAG}_VERDICT INCONCLUSIVE fail=${fail} inconclusive=${inconclusive}`); return; }
     check('S2 SAVE', 'the §VIEWERDB line and the downloaded file agree', disk === +m[2] && +m[1] > 0, `elements=${m[1]} dbBytes=${m[2]} on_disk=${disk}`);
     await A.pg.close();
@@ -72,9 +77,11 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     // S3
     const S = await openDb(path.join(OUT, dbf), 1800000), c3 = S.ok ? await census(S.B.pg) : { n: 0, c: {} };
     say(`${TAG} S3 reopen_wall_secs=${S.secs.toFixed(1)} ready=${S.ok} elements=${c3.n}`);
+    await mark('reopen', S.secs, S.B.pg);
     check('S3 REOPEN', 'a fresh page opens the saved .db to a ready model', S.ok && c3.n > 0, `secs=${S.secs.toFixed(1)} elements=${c3.n}`);
-    const saved = +m[1]; const keys = Object.keys(c3.c);
-    check('S4 SAME', 'the reopened model holds the elements the save wrote', c3.n === saved, `saved=${saved} reopened=${c3.n} classes=${keys.length} (opened from the .rvt: ${c1.n})`);
+    const saved = +m[1]; const keys = Object.keys(c3.c), diff = [...new Set(Object.keys(c1.c).concat(keys))].filter(k => c1.c[k] !== c3.c[k]);
+    say(`${TAG} S4 by_class opened=${JSON.stringify(c1.c)} reopened=${JSON.stringify(c3.c)}`);
+    check('S4 SAME', 'the reopened model holds the elements the save wrote', c3.n === saved && c1.n === saved && !diff.length, `saved=${saved} reopened=${c3.n} classes=${keys.length} (opened from the .rvt: ${c1.n}; classes that differ: ${diff.length ? diff.join(', ') : 'none'})`);
     check('S5 FASTER', 'reopening the saved .db is faster than opening the .rvt (this file, this run)', S.ok ? S.secs < openSecs : null, `open=${openSecs.toFixed(1)}s reopen=${S.secs.toFixed(1)}s ratio=${(openSecs / Math.max(S.secs, 0.1)).toFixed(1)}x db_mb=${(disk / 1048576).toFixed(0)} rvt_mb=${mb.toFixed(0)}`);
     say(`${TAG}_VERDICT ${fail ? 'FAIL' : inconclusive ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} fail=${fail} inconclusive=${inconclusive} headless=software_GL`);
   } catch (e) { say(`${TAG} ERROR ${String(e && e.message || e).slice(0, 300)}`); say(`${TAG}_VERDICT INCONCLUSIVE fail=${fail} inconclusive=${inconclusive + 1} reason=harness_error`); process.exitCode = 2; }
