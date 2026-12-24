@@ -6,10 +6,9 @@
 // ISSUE THIS PROVES OR DISPROVES: does the import draw nothing for an alarm, a controller, a sprinkler or a sensor although the file gives it a body, because its CLASS was on a list?
 //   K1 a public file with one instance of each of the seven classes added, each with a body: all seven drawn, by the import and by the Modeller's open
 //   K2 seven more with no representation: none drawn, none attempted                    K3 every other element: the same class, mesh and place as in the file without the additions
-//   K4 every mesh web-ifc handed out was freed (kept, they fill the 4 GB WASM heap on a large file and the last elements fail; that is what the list was made for)
 //   K5 a far file that holds only such devices is still brought to a local origin; in a mixed file they do not move the offset
 //   K6 SK_IFC=<file>[;<file>…]: files outside the repository; drawn = the number whose body the file's TEXT states (own reader). INCONCLUSIVE when absent. Counts only.
-// RED: SK_ROOT=<a tree before the change>. Breaks (MUST exit 1): SK_BREAK=list (the seven classes passed over again) · SK_BREAK=leak (nothing is freed) · SK_BREAK=pin (the pin's fallback taken out).
+// RED: SK_ROOT=<a tree before the change>. Breaks (MUST exit 1): SK_BREAK=list (the seven classes passed over again) · SK_BREAK=pin (the pin's fallback taken out).
 // Run: node viewer/tests/witness_import_skip_body.js      needs web-ifc + sql.js (bim-compiler's node_modules); INCONCLUSIVE (exit 2) without them.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), HERE = path.join(__dirname, '..', '..'), ROOT = process.env.SK_ROOT || HERE, NM = path.join(process.env.HOME || '', 'bim-compiler', 'node_modules'), BREAK = process.env.SK_BREAK || '';
@@ -22,8 +21,8 @@ const P = WebIFC.IfcAPI.prototype, init = P.Init, flat = P.GetFlatMesh, geom = P
 P.Init = function () { this.SetWasmPath(path.join(NM, 'web-ifc') + '/', true); return init.call(this); };   // the worker passes a browser locator
 const watch = () => { W = { asked: new Set(), out: 0, kept: 0, last: [], heap: 0 }; };
 const settle = () => { W.last.forEach(o => { if (!o.isDeleted()) W.kept++; }); W.last = []; };   // judged when the next element is asked for, so a large file holds no list
-P.GetFlatMesh = function (m, id) { settle(); W.asked.add(id); const r = flat.call(this, m, id); W.out++; W.last.push(r.geometries); W.heap = this.wasmModule.HEAPU8.length; if (BREAK === 'leak') r.geometries.delete = () => {}; return r; };
-P.GetGeometry = function (m, id) { const r = geom.call(this, m, id); W.out++; W.last.push(r); if (BREAK === 'leak') r.delete = () => {}; return r; };
+P.GetFlatMesh = function (m, id) { settle(); W.asked.add(id); const r = flat.call(this, m, id); W.out++; W.last.push(r.geometries); W.heap = this.wasmModule.HEAPU8.length; return r; };
+P.GetGeometry = function (m, id) { const r = geom.call(this, m, id); W.out++; W.last.push(r); return r; };
 
 // ── the file's own statement, from its text, line by line ──
 async function stated(file) {   // class -> { n, body }; an instance has a body when its shape holds a representation that is not an axis, a footprint, a box or a plan
@@ -58,7 +57,7 @@ const count = rows => { const o = {}; rows.forEach(r => { if (isDev(r[1])) o[r[1
 (async () => {
   const SQL = await initSqlJs(); say('§W_SK break=' + (BREAK || 'none') + ' tree=' + (ROOT === HERE ? 'this one' : 'SK_ROOT'));
   const pub = path.join(HERE, 'IFC', 'SampleHouse_ARC.ifc');
-  if (!fs.existsSync(pub)) say('§W_SK INCONCLUSIVE K1-K4 the public file is not here');
+  if (!fs.existsSync(pub)) say('§W_SK INCONCLUSIVE K1-K3 the public file is not here');
   else {
     const text = fs.readFileSync(pub, 'latin1'), host = /#\d+\s*=\s*IFCFURNI\w+\s*\('(?:[^']|'')*',\s*(#\d+),(?:\s*(?:'(?:[^']|'')*'|\$)\s*,){3}\s*(#\d+),\s*(#\d+),/.exec(text), top = 1e7;
     if (!host) { say('§W_SK_VERDICT INCONCLUSIVE no furniture to borrow a body from'); process.exit(2); }
@@ -68,7 +67,6 @@ const count = rows => { const o = {}; rows.forEach(r => { if (isDev(r[1])) o[r[1
       const a = await run(withDev), rows = rowsOf(a.db), got = rows.filter(r => /^A0/.test(r[0])), none = rows.filter(r => /^B0/.test(r[0])); line(a);
       ck('K1 ' + n, got.length === 7 && got.every(r => isDev(r[1])) && got.every(r => r[2] !== 'ARC'), got.length + ' of 7 devices with a body drawn: ' + got.map(r => r[1] + '/' + r[2]).join(' '));
       const asked = CLASSES.filter((c, i) => a.w.asked.has(top + i * 2 + 1)).length; ck('K2 ' + n, !none.length && (n !== 'import' || !asked), none.length + ' of 7 without a representation drawn, ' + asked + ' attempted' + (n === 'import' ? '' : ' (this route attempts all; an empty mesh is not drawn)'));
-      ck('K4 ' + n, a.w.out > 0 && a.w.kept === 0, a.w.kept + ' of ' + a.w.out + ' meshes web-ifc handed out were never freed');
       const b = rowsOf((await run(bare)).db), rest = rows.filter(r => !/^[AB]0{5}/.test(r[0])); if (!b.length) { say('§W_SK VACUOUS K3 ' + n); continue; }
       ck('K3 ' + n, JSON.stringify(rest) === JSON.stringify(b), rest.length + ' other elements, ' + b.length + ' in the file without the additions; class, discipline, mesh and place compared');
     }

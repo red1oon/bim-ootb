@@ -541,7 +541,7 @@ async function extractToDb(ctx) {
         if (vSize === 0 || iSize === 0) { meshData.delete(); continue; }
         const verts = ifcApi.GetVertexArray(meshData.GetVertexData(), vSize);
         const idx = ifcApi.GetIndexArray(meshData.GetIndexData(), iSize);
-        meshData.delete();   // verts and idx are copies; kept, web-ifc's own fill the WASM heap on a large file (W-IMPORT-SKIP-BODY)
+        meshData.delete();   // verts and idx are copies; kept, web-ifc's own fill the WASM heap on a large file (W-IMPORT-FREE-MESHES)
 
         // Detect IfcBoundingBox (8 verts, 36 indices) — extract dims, skip from body
         if (verts.length / 6 === 8 && idx.length === 36) {

@@ -441,7 +441,7 @@ self.onmessage = async function(e) {
     let matCount = 0;
 
     // §S274: only an element the file gives no representation is passed over, never a class. What web-ifc hands out is freed as soon as it is copied:
-    // kept, it fills the 4 GB WASM heap on a large file and every element after that fails (W-IMPORT-SKIP-BODY).
+    // kept, it fills the 4 GB WASM heap on a large file and every element after that fails (W-IMPORT-FREE-MESHES).
     var _noShape = 0, _empty = 0, _threw = 0;
 
     // §IFC_SURFACE_NAMES: authored finish names (IfcSurfaceStyle per part, IfcMaterial per element) — was dropped (material_name NULL)
