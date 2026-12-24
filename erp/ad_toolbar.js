@@ -124,12 +124,16 @@
     o.Find = true; o.Toggle = true;
     return o;
   }
+  // onSortTab — a sort tab fires no data event, so the toolbar keeps what the tab before it left (prev); setActiveTab0 :1822 -> updateToolbar :1833-1862 sets the navigation, Print and Process, ADSortTab.setIsChanged :527-533 Save and Undo.
+  function onSortTab(prev, s) {
+    var o = {}, k; for (k in prev || {}) o[k] = prev[k]; o.Save = o.Ignore = !!s.changed; o.SaveCreate = !!o.New || o.Save; o.ParentRecord = !!s.hasParentLink; o.DetailRecord = o.Process = o.Print = false; return o;
+  }
   // The data event's message shown at the left of the status line (:1974-2079): empty for plain navigation (GridTab.DEFAULT_STATUS_MESSAGE), else the AD_Message of the event.
   var STATUS = { inserted: 'Inserted', refreshed: 'Refreshed', ignored: 'Ignored', saved: 'Saved', copied: 'UpdateCopied' };   // GridTable.DATA_*_MESSAGE
   // The "Select Query" box's items (ADWindowToolbar :1511-1530): an empty one, the tab's saved queries, then "** New Query **" (:231).
   function queryItems(names, msg) { return [''].concat(names || []).concat(['** ' + msg('New Query', 'New Query') + ' **']); }
   // byAlt — the button an accelerator belongs to (ADWindowToolbar altKeyMap :509-526): 'Alt+N' -> 'New'.
   function byAlt(k) { for (var n in CATALOG) if (CATALOG[n].alt === k) return n; return null; }
-  var api = { byAlt: byAlt, states: states, STATUS: STATUS, queryItems: queryItems, CATALOG: CATALOG, layout: layout, tooltip: tooltip, imageFile: imageFile, IMAGE_DIR: 'theme/default/images/', requests: requests };
+  var api = { byAlt: byAlt, states: states, onSortTab: onSortTab, STATUS: STATUS, queryItems: queryItems, CATALOG: CATALOG, layout: layout, tooltip: tooltip, imageFile: imageFile, IMAGE_DIR: 'theme/default/images/', requests: requests };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AdToolbar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
