@@ -778,6 +778,7 @@ function setupGridOverlay(APP) {
   function buildDimChains(grids, env) {
     if (typeof DimChains !== 'undefined') {
       DimChains.build(A, gridGroup, grids, env, { bubbleScale: bubbleScale });
+      clampBubbleScales();   // new figures take their size, their place, their storey and their ink
     }
   }
 
@@ -1725,7 +1726,7 @@ function setupGridOverlay(APP) {
     // Pass loaded rules to opportunity-vote algorithm
     // SPEC M2D-ROSETTA F1 (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D) — Witness: W-2D-ROSETTA. The grid the file states; inferred from the elements only when it states none.
     var rules = window._gridRules || {}, stated = typeof GridAxes !== 'undefined' ? GridAxes.lines(A.db) : [];
-    if (stated.length) { gridData = GridAxes.xy(stated); gridData.stated = stated; gridData.chains = GridAxes.chains(stated); }
+    if (stated.length) { var chains = GridAxes.chains(stated); gridData = GridAxes.xy(stated, chains); gridData.stated = stated; gridData.chains = chains; }
     else gridData = GridDims.detectGrids(A.db, null, rules);
     log('§GRID_DETECT source=' + (stated.length ? 'stated lines=' + stated.length : 'inferred') + ' xLines=' + (gridData.xLines || []).length + ' yLines=' + (gridData.yLines || []).length);
 

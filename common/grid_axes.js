@@ -9,7 +9,8 @@
 //   chains(lines)    lines that cross belong together (a wing with its own grid is its own SYSTEM); in a system, each family of parallel lines ordered across, and its neighbouring pairs
 //                    with the true distance between them. A chain never runs from one wing's grid to another's.
 //   axisOf(line)     'X' (a line of constant x), 'Y', or null for a skew line: nothing is straightened.
-//   xy(lines)        the same lines as the { xLines, yLines } the grid drag and the panel use; skew lines are not in it.
+//   xy(lines, chains) the same lines as the { xLines, yLines } the grid drag and the panel use; skew lines are not in it. Each carries its `family`: the neighbours of a line, which bound its bays and its
+//                    drag, are the lines of its own chain, never those of another wing (W-2D-GRID-DRAG-STATED).
 // Pure + dual-mode: no THREE, no DOM. Browser: window.GridAxes; node: module.exports.
 (function (ROOT) {
   'use strict';
@@ -73,12 +74,13 @@
     return fams;
   }
 
-  function xy(ls) {
-    var g = { xLines: [], yLines: [] };
+  function xy(ls, fams) {
+    var g = { xLines: [], yLines: [] }, famOf = Object.create(null);
+    fams.forEach(function (f, i) { f.lines.forEach(function (l) { famOf[l.key] = i; }); });
     ls.forEach(function (l) {
       var ax = axisOf(l); if (!ax) return;
       var k = ax === 'X' ? 0 : 1, p = (l.a[k] + l.b[k]) / 2;
-      g[ax === 'X' ? 'xLines' : 'yLines'].push({ label: l.key, position: p, rawPosition: p, guids: [] });
+      g[ax === 'X' ? 'xLines' : 'yLines'].push({ label: l.key, position: p, rawPosition: p, guids: [], family: famOf[l.key] === undefined ? l.key : famOf[l.key] });   // a lone line is its own family
     });
     var by = function (p, q) { return p.position - q.position; };
     g.xLines.sort(by); g.yLines.sort(by);

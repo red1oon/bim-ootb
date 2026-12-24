@@ -3,6 +3,8 @@ SCOPE: the DXF2BIM lane file (2D DXF sets -> 3D model in the Modeller -> the fac
 authorises builds item by item (spec first, witness first). **Read the log after every run; exit code is not evidence.** Honour this block until the lane is closed.
 Old RESUME blocks (sessions 1-15) live in `prompts/archive/DXF2BIM_ARCHITECT_REVIEW_resume_history_s1-s13.md` — history only, never resume from there.
 
+▶ POINTER 2026-12-24: the Modeller 2D lane measured our canvas plans against an author's own sheets (W-2D-ROSETTA, 13 counts) and the owner asked for ONE shared layer between that drawing code and this lane's sheet writer and readers. Read bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, block 'SESSION 2026-12-24, CLOSE', 'ROPED IN', before changing std2d*.js or a DXF reader.
+
 ## ▶ RESUME HERE (session 19 entry; written 2026-11-03 at the close of session 18 — the ONLY current block)
 **Merged in session 18 (bim-ootb main; each witnessed, logs read; specs + RESULTs at the END of this file):**
 - **#2520 P-X one converter:** a raw .ifc opened in the Modeller = the shared extractor in a worker (`modeller/ifc_open_db.js` + `ifc_open_worker.js`) → the residents' DB shape (IfcSpace + IfcOpeningElement element rows dropped, all disciplines kept). The import-worker path is retired in the Modeller; the Viewer's import is untouched. Measured first on 9 IFCs: both converters tessellate identically (0 m). **W-IFC-OPEN-ONE** in the runner.

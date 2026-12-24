@@ -398,7 +398,8 @@ var GridDrag = (function() {
     } catch (e) { return null; }
   }
 
-  /** Move scene meshes matching cascade moves (visual sync with DB).
+  /** Move what draws the cascaded elements (visual sync with DB): a slot of a batch, an instance, or an object of its own (a mesh, and the plan's footprint of it).
+   *  An instance hidden by zero scale keeps its true matrix in _origMatrix (helpers.js, dlod.js, ghostglass.js): that one moves too.
    *  direction: +1 = apply (forward), -1 = revert (undo) */
   function moveSceneMeshes(moves, direction) {
     if (!A || !A.scene || !moves.length) return;
@@ -411,18 +412,32 @@ var GridDrag = (function() {
         dy: (m.newY - m.oldY) * direction
       };
     }
-    // Traverse scene, shift matching meshes
     // ifc2three: dx_ifc → dx_three, dy_ifc → -dz_three
-    var moved = 0;
+    var drawn = {}, m4 = new THREE.Matrix4();
+    var moveSlots = function(obj, meta, slotOf) {
+      var hit = false;
+      meta.forEach(function(e, i) {
+        var d = deltas[e.guid];
+        if (!d) return;
+        if (e._origMatrix) { e._origMatrix.elements[12] += d.dx; e._origMatrix.elements[14] -= d.dy; }
+        obj.getMatrixAt(slotOf(e, i), m4);
+        m4.elements[12] += d.dx; m4.elements[14] -= d.dy;
+        obj.setMatrixAt(slotOf(e, i), m4);
+        drawn[e.guid] = hit = true;
+      });
+      if (hit) { obj.boundingBox = null; obj.boundingSphere = null; if (obj.instanceMatrix) obj.instanceMatrix.needsUpdate = true; }   // culling and picking measure it again
+    };
     A.scene.traverse(function(obj) {
-      if (!obj.isMesh || !obj.userData || !obj.userData.guid) return;
-      var d = deltas[obj.userData.guid];
+      if (obj.isBatchedMesh) { moveSlots(obj, (A._batchMeta && A._batchMeta[obj.id]) || [], function(e) { return e.slotId; }); return; }
+      if (obj.isInstancedMesh) { moveSlots(obj, (A._instanceMeta && A._instanceMeta[obj.id]) || [], function(e, i) { return i; }); return; }
+      var d = (obj.isMesh || obj.isLine) && obj.userData && deltas[obj.userData.guid];
       if (!d) return;
       obj.position.x += d.dx;
-      obj.position.z += -d.dy;
-      moved++;
+      obj.position.z -= d.dy;
+      if (!obj.matrixAutoUpdate) obj.updateMatrix();
+      drawn[obj.userData.guid] = true;
     });
-    log('§DRAG_SCENE_MOVE meshes_moved=' + moved + ' elements=' + moves.length +
+    log('§DRAG_SCENE_MOVE drawn_moved=' + Object.keys(drawn).length + ' elements=' + Object.keys(deltas).length +
         ' direction=' + (direction > 0 ? 'forward' : 'revert'));
   }
 
@@ -485,15 +500,24 @@ var GridDrag = (function() {
 
   function updateGridData(axis, idx, newPos) {
     var lines = (axis === 'X') ? st.gridData.xLines : st.gridData.yLines;
-    if (lines && lines[idx]) lines[idx].position = newPos;
+    var l = lines && lines[idx];
+    if (!l) return;
+    if (l.rawPosition !== undefined) l.rawPosition += newPos - l.position;   // the figures of an inferred grid are read from it
+    l.position = newPos;
+  }
+
+  /** The lines that are neighbours to one another with the line at idx: its own chain when the file states the grid (GridAxes.xy), else every line of the axis. */
+  function bayOf(lines, idx) {
+    var own = lines.filter(function(l) { return l.family === lines[idx].family; });
+    return { lines: own, idx: own.indexOf(lines[idx]) };
   }
 
   function rebuildAnnotations() {
-    if (typeof DimChains !== 'undefined' && st.gridGroup && st.gridData && st.envCache) {
-      DimChains.remove(st.gridGroup);
-      DimChains.build(A, st.gridGroup, st.gridData, st.envCache, { bubbleScale: st.bubbleScale });
-    }
     if (st.rebuildPanel) st.rebuildPanel(st.gridData);
+    if (st.gridGroup && st.gridData && st.envCache) {
+      st.removeDimChains();
+      st.buildDimChains(st.gridData, st.envCache);
+    }
   }
 
   // ── Drag event handlers ────────────────────────────────────────
@@ -514,7 +538,7 @@ var GridDrag = (function() {
 
     var targets = [];
     st.gridGroup.traverse(function(obj) {
-      if (obj.userData && obj.userData.gridLabel) targets.push(obj);
+      if (obj.visible && obj.userData && obj.userData.gridLabel) targets.push(obj);   // a line the view hides (a storey level, another storey's axis) does not take the press
     });
 
     var hits = ray.intersectObjects(targets, false);
@@ -573,7 +597,8 @@ var GridDrag = (function() {
     // Status hint — tell the user what they can do
     if (A.status) {
       var bayInfo = '';
-      if (idx > 0) bayInfo = ' | bay ' + lines[idx - 1].label + '-' + label + ': ' + ((lines[idx].position - lines[idx - 1].position) * 1000).toFixed(0) + 'mm';
+      var bay = bayOf(lines, idx), prev = bay.lines[bay.idx - 1];
+      if (prev) bayInfo = ' | bay ' + prev.label + '-' + label + ': ' + ((lines[idx].position - prev.position) * 1000).toFixed(0) + 'mm';
       A.status.textContent = 'Dragging grid ' + label + ' (' + axis + ' @ ' + (dragStartIFC * 1000).toFixed(0) + 'mm)' + bayInfo;
     }
 
@@ -603,11 +628,10 @@ var GridDrag = (function() {
     if (ifcPos == null) return;
 
     var lines = (dragAxis === 'X') ? st.gridData.xLines : st.gridData.yLines;
-    var positions = [];
-    for (var i = 0; i < lines.length; i++) positions.push(lines[i].position);
+    var bay = bayOf(lines, dragIdx), positions = bay.lines.map(function(l) { return l.position; });
 
     // Clamp with max_step_m from drag start
-    var clamped = clamp(ifcPos, dragIdx, positions, dragAxis, origEnv, R.grid_move, dragStartIFC);
+    var clamped = clamp(ifcPos, bay.idx, positions, dragAxis, origEnv, R.grid_move, dragStartIFC);
     var snapped = snap(clamped);
 
     var currentPos = lines[dragIdx].position;
@@ -623,8 +647,8 @@ var GridDrag = (function() {
       var totalDelta = snapped - dragStartIFC;
       var sign = totalDelta >= 0 ? '+' : '';
       var bayStr = '';
-      if (dragIdx > 0) bayStr = ' | bay: ' + ((snapped - lines[dragIdx - 1].position) * 1000).toFixed(0) + 'mm';
-      if (dragIdx < lines.length - 1) bayStr += ' | ' + ((lines[dragIdx + 1].position - snapped) * 1000).toFixed(0) + 'mm';
+      if (bay.idx > 0) bayStr = ' | bay: ' + ((snapped - bay.lines[bay.idx - 1].position) * 1000).toFixed(0) + 'mm';
+      if (bay.idx < bay.lines.length - 1) bayStr += ' | ' + ((bay.lines[bay.idx + 1].position - snapped) * 1000).toFixed(0) + 'mm';
       A.status.textContent = 'Grid ' + dragLabel + ': ' + sign + (totalDelta * 1000).toFixed(0) + 'mm' + bayStr;
     }
 
@@ -633,7 +657,7 @@ var GridDrag = (function() {
 
     // Show shadow outlines for cascaded elements during drag
     var cascadeMoves = cascadeElements(
-      dragAxis, dragIdx, dragStartIFC, snapped, lines, A.db, R.clearance
+      dragAxis, bay.idx, dragStartIFC, snapped, bay.lines, A.db, R.clearance
     );
     showShadows(cascadeMoves);
 
@@ -655,8 +679,8 @@ var GridDrag = (function() {
 
     if (Math.abs(delta) > 0.001) {
       // Compute final cascade
-      var cascadeMoves = cascadeElements(
-        dragAxis, dragIdx, dragStartIFC, newPos, lines, A.db, R.clearance
+      var bay = bayOf(lines, dragIdx), cascadeMoves = cascadeElements(
+        dragAxis, bay.idx, dragStartIFC, newPos, bay.lines, A.db, R.clearance
       );
 
       // Compound undo record: grid move + all cascaded elements
