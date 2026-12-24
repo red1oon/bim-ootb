@@ -5,7 +5,7 @@
 // THE ISSUES: T1 a tenant's role lacks access legacy gives it (the Document Action button grey) · T2 a manual role is given access · T3 a second load adds rows again · T4 the heal gives back what an
 //   administrator deleted · T5 rows a plugin staged for its own records make the role look served · P1 the user still sees the button grey · P2 a tenant arriving by the page's shard install stays without.
 // ORACLE: the level rule of MRole.updateAccessRecords (org.adempiere.base/src/org/compiere/model/MRole.java :480-660), written out HERE, not taken from the port; N = what it admits from the dictionary.
-// RA_BREAK=noheal (T1 P1 P2 FAIL) | manual (T2) | twice (T3) | always (T4) | stamp (T5). RA_NOPAGE=1 leaves P1 P2 out (they print INCONCLUSIVE).
+// RA_BREAK=noheal (T1 P1 P2 FAIL) | manual (T2) | twice (T3) | always (T4) | stamp (T5). RA_SHARDS=<dir> takes shards from there. RA_NOPAGE=1 leaves P1 P2 out (they print INCONCLUSIVE).
 // Run: ~/.cache/bim_bridge/browser_slot.sh node erp/tests/witness_role_access_tenants.js 2>&1 | tee <log>
 // PROVES: erp/ad_role_access_overlay.js · erp/model_master.js updateAccessRecords
 'use strict';
@@ -46,14 +46,15 @@ const counts = (q, roleId) => KINDS.map(k => q('SELECT count(*) AS n FROM ' + ta
   const heal = (db, o) => O.ensure(db, Object.assign(BREAK === 'noheal' ? { skip: true } : {}, o || {}));
   // every tenant shard the page offers (erp_picker.js manifest)
   const files = (fs.readFileSync(path.join(ERP, 'erp_picker.js'), 'utf8').match(/file: '[^']+\.db'/g) || []).map(s => s.slice(7, -1));
-  const shards = files.map(f => { const p = path.join(ERP, f); if (!fs.existsSync(p)) return { f, roles: [] }; const s = fresh(fs.readFileSync(p)), q = reader(s);
+  const alt = process.env.RA_SHARDS;   // freshly generated shards (no access rows of their own) judged in place of the shipped ones
+  const shards = files.map(f => { const p = alt && fs.existsSync(path.join(alt, f)) ? path.join(alt, f) : path.join(ERP, f); if (!fs.existsSync(p)) return { f, roles: [] }; const s = fresh(fs.readFileSync(p)), q = reader(s);
     return { f, db: s, roles: q('SELECT ad_role_id, ad_client_id, name, userlevel, ismanual, isactive FROM ad_role') }; });
 
   // an arrival: the shard's roles are taken out of the database and merged in again as installShard does (column intersection), then healed
   function arrive(shard) {
     const db = fresh(before), q = reader(db);
     shard.roles.forEach(r => KINDS.map(table).concat('ad_role').forEach(t => db.run('DELETE FROM ' + t + ' WHERE ad_role_id=' + Number(r.ad_role_id))));
-    ['ad_role', 'ad_window_access'].forEach(t => { const have = q('PRAGMA table_info(' + t + ')').map(c => c.name.toLowerCase()), r = shard.db.exec('SELECT * FROM ' + t); if (!r.length) return;
+    ['ad_role', 'ad_window_access'].forEach(t => { const have = q('PRAGMA table_info(' + t + ')').map(c => c.name.toLowerCase()), r = shard.db.exec('PRAGMA table_info(' + t + ')').length ? shard.db.exec('SELECT * FROM ' + t) : []; if (!r.length) return;
       const idx = r[0].columns.map((c, i) => [c, i]).filter(x => have.indexOf(x[0].toLowerCase()) >= 0);
       r[0].values.forEach(v => db.run('INSERT INTO ' + t + ' (' + idx.map(x => x[0]).join(',') + ') VALUES (' + idx.map(() => '?').join(',') + ')', idx.map(x => v[x[1]]))); });
     return db;
