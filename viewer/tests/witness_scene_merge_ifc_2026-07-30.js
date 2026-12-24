@@ -12,6 +12,9 @@
 //   2. the pick routes to importMultiIFC → §OPEN_IFC / §MULTI_IMPORT_DONE / §OPEN_IFC_DB
 //   3. the produced DB reaches the SAME merge path (§MERGE_PROMPT → §MERGE_DONE), no navigation
 //   4. the IFC's building lands in A.buildingCentres and actually streams (§MERGE_CONTRACT > 0)
+//   5. (2026-12-24) the file's own length unit survives the door, so a plan states its scale (W-2D-ROSETTA RS7): importMultiIFC built its
+//      merged meta without it and no witness opened an IFC this way. Files that state one unit keep it; files that differ state none.
+//      ONLY=unit runs this claim alone (repo files only, no Duplex database needed).
 //
 // §-log first — READ tests/witness_scene_merge_ifc_2026-07-30.log before any conclusion.
 // Run:  timeout 900 node viewer/tests/witness_scene_merge_ifc_2026-07-30.js
@@ -43,11 +46,37 @@ function S(m) { log.push(m); console.log(m); }
 function verdict(ok, label, detail) { if (!ok) fails++; S('   ' + (ok ? '🟢' : '🔴') + ' ' + label + (detail ? ' — ' + detail : '')); }
 function save() { fs.writeFileSync(path.join(__dirname, 'witness_scene_merge_ifc_2026-07-30.log'), log.join('\n') + '\n'); }
 
+// CLAIM 5 — each case is picked in the Open door of a fresh page; the unit is read from the database that opened, the scale from the plan rows the 2D panel writes
+async function unitClaims(ctx, port) {
+  for (const [files, unit] of [[['SampleHouse_ARC.ifc'], '0.001'], [['Duplex_ARC.ifc'], '1'], [['SampleHouse_ARC.ifc', 'Duplex_ARC.ifc'], '']]) {
+    const pg = await ctx.newPage(), cons = [];
+    pg.on('console', m => cons.push(m.text()));
+    await pg.goto('http://127.0.0.1:' + port + '/viewer/viewer.html', { waitUntil: 'domcontentloaded' });
+    await pg.waitForFunction(() => window.APP && typeof APP.openModelDb === 'function' && typeof APP._openIfcFiles === 'function', null, { timeout: 120000 });
+    await pg.evaluate(() => { try { delete window.showOpenFilePicker; } catch (e) { window.showOpenFilePicker = undefined; } });
+    const [chooser] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 30000 }), pg.evaluate(() => { APP.openModelDb(); })]);
+    await chooser.setFiles(files.map(f => path.join(ROOT, 'IFC', f)));
+    let open = false;
+    for (let i = 0; i < 300 && !open; i++) {
+      await pg.waitForTimeout(1000);
+      if (await pg.locator('#merge-new-btn').isVisible().catch(() => false)) await pg.locator('#merge-new-btn').click().catch(() => {});
+      open = cons.some(l => l.indexOf('§DB_REOPEN secs') >= 0) && await pg.evaluate(() => { try { return !!(APP.db && APP.streaming === false && window.ModelViews && APP.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0]); } catch (e) { return false; } }).catch(() => false);
+    }
+    const got = open ? await pg.evaluate(() => { window.open2DPlans(); const r = APP.db.exec("SELECT value FROM project_metadata WHERE key = 'length_unit_m'"), p = ModelViews.readRows(APP.db).filter(v => v.view_id.indexOf('c:plan:') === 0); return { unit: r.length ? r[0].values[0][0] : null, plans: p.length, scaled: p.filter(v => v.scale > 0).length }; }) : null;
+    S('     [state] ' + files.join(' + ') + ' ' + JSON.stringify(got) + ' ' + (cons.find(l => l.indexOf('§MULTI_UNIT') >= 0) || 'no §MULTI_UNIT'));
+    verdict(!!got && got.plans > 0 && got.unit === unit && got.scaled === (unit ? got.plans : 0), 'CLAIM 5: ' + files.join(' + ') + ' keeps length_unit_m=' + JSON.stringify(unit) + ', a scale on ' + (unit ? 'every storey plan' : 'no plan'),
+      !got ? 'never opened' : got.plans ? 'unit=' + JSON.stringify(got.unit) + ' plans with a scale ' + got.scaled + ' of ' + got.plans : 'VACUOUS: no plan row');
+    await pg.close();
+  }
+}
+
 (async () => {
   await new Promise(r => server.listen(0, r));
   const PORT = server.address().port;
-  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=4096'] });
+  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=4096', '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  await unitClaims(ctx, PORT);
+  if (process.env.ONLY === 'unit') { S('── VERDICT ── ' + (fails ? '🔴 FAIL (' + fails + ')' : '🟢 PASS') + ' (CLAIM 5 only)'); save(); await browser.close(); server.close(); process.exit(fails ? 1 : 0); }
   const page = await ctx.newPage();
   const cons = [];
   page.on('console', m => cons.push(m.text()));

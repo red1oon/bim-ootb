@@ -109,7 +109,8 @@ function importRoute(SQL, dir, bytes, withReader) {   // dir: a code tree holdin
   const base = () => ({ URL, Blob, TextDecoder, TextEncoder, setTimeout, Math, JSON, Date, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array, Uint16Array, Int8Array, Int16Array, ArrayBuffer, Map, Set, Object, Array, String, Number, parseInt, parseFloat, isNaN, isFinite, Promise, performance });
   const cons = { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push('WARN ' + a.join(' ')), error: (...a) => logs.push('ERR ' + a.join(' ')) };
   return new Promise(res => {
-    const self = { IfcDeclaredStoreys: S2 }; if (fs.existsSync(path.join(dir, 'common', 'georef_frame.js'))) self.GeorefFrame = require(path.join(dir, 'common', 'georef_frame.js')); /* §ONE-FRAME: the worker's rebase module (absent in a base tree that predates it) */ if (withReader) self.IfcGridRead = (withReader === true ? GridRead : withReader);
+    const self = { IfcDeclaredStoreys: S2 }; { const so = path.join(dir, 'common', 'ifc_storey_of.js'); if (fs.existsSync(so)) self.IfcStoreyOf = require(so); }   // absent in a base tree that predates it
+    if (fs.existsSync(path.join(dir, 'common', 'georef_frame.js'))) self.GeorefFrame = require(path.join(dir, 'common', 'georef_frame.js')); /* §ONE-FRAME: the worker's rebase module (absent in a base tree that predates it) */ if (withReader) self.IfcGridRead = (withReader === true ? GridRead : withReader);
     const c = Object.assign(base(), { self, WebIFC, console: cons, importScripts() {} });
     self.postMessage = m => {
       if (m.type === 'done') { const c2 = Object.assign(base(), { console: cons }); vm.createContext(c2); vm.runInContext(fs.readFileSync(path.join(V, 'import_db_builder.js'), 'utf8'), c2); const o = c2.buildImportDBs(SQL, m); res({ db: new SQL.Database(new Uint8Array(o.metaDb || o.extractedDb)), logs }); }
@@ -129,7 +130,8 @@ function baseTree(ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wifcgrid_base_'));
   const files = ['modeller/dxf2bim/ifc_extract_core.js', 'modeller/ifc_open_db.js', 'viewer/import_worker.js', 'viewer/import_db_builder.js', 'viewer/ifc_declared_storeys.js', 'viewer/ifc_surface_names.js'];
   try {
-    for (const f of files) { const out = cp.execFileSync('git', ['-C', ROOT, 'show', ref + ':' + f], { maxBuffer: 1 << 26 }); fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), out); }
+    for (const f of files.concat('common/ifc_storey_of.js')) { let out; try { out = cp.execFileSync('git', ['-C', ROOT, 'show', ref + ':' + f], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { if (files.indexOf(f) < 0) continue; throw e; }   // the storey owner: absent in a base that predates it
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), out); }
     let has = true; try { cp.execFileSync('git', ['-C', ROOT, 'cat-file', '-e', ref + ':common/ifc_grid_read.js'], { stdio: 'ignore' }); } catch (e) { has = false; }
     return { dir, alreadyHasReader: has };
   } catch (e) { return { dir: null, err: e.message.split('\n')[0] }; }

@@ -10,7 +10,7 @@
   'use strict';
   var TAG = '§DXF-EXPORT', V = '2';
   var SCRIPTS = ['lib/dxf-parser.js', 'dxf2bim/dxf2bim.js', 'dxf2bim/dxf2marks.js', 'dxf2bim/dxf2shell_config.js', 'dxf2bim_import.js', 'dxf2bim/polygon-clipping.js',
-    'dxf2bim/std2d_geom.js', 'dxf2bim/std2d_dxf.js', 'dxf2bim/std2d_scopes.js', 'dxf2bim/std2d.js', 'dxf2bim/std2d_marks.js', '../common/georef_frame.js', 'dxf2bim/ifc_extract_core.js'];
+    'dxf2bim/std2d_geom.js', 'dxf2bim/std2d_dxf.js', 'dxf2bim/std2d_scopes.js', 'dxf2bim/std2d.js', 'dxf2bim/std2d_marks.js', '../common/georef_frame.js', '../common/ifc_storey_of.js', 'dxf2bim/ifc_extract_core.js'];
   var _base = (document.currentScript && document.currentScript.src) || location.href;
   var _loaded = null;
   function loadScripts() {

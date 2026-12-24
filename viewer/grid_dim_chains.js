@@ -11,6 +11,9 @@
  *
  * Does NOT detect grids, does NOT manage state — pure rendering from grid data.
  *
+ * A grid the file STATES (grids.chains, from common/grid_axes.js) is dimensioned along its own lines, wing by wing, skew ones included (SPEC M2D-ROSETTA F1, W-2D-ROSETTA);
+ * an inferred grid (xLines / yLines) round the building's box, as before.
+ *
  * API:
  *   DimChains.build(APP, gridGroup, grids, env, opts)  → adds dim objects to gridGroup
  *   DimChains.remove(gridGroup)                        → removes dim objects from gridGroup
@@ -50,8 +53,10 @@ var DimChains = (function() {
     var sprite = new THREE.Sprite(mat);
     sprite.position.copy(position);
     sprite.scale.set(bubbleScale * 2.0, bubbleScale * 0.5, 1);
-    sprite.renderOrder = 1001;
+    sprite.renderOrder = 1106;
     sprite.userData.isDimChain = true;
+    sprite.userData.dimText = text;
+    sprite.userData.textFrac = ctx.measureText(text).width / 192;   // the part of the picture the figures fill: what may not overlap
     return sprite;
   }
 
@@ -105,6 +110,7 @@ var DimChains = (function() {
     if (!gridGroup) return;
 
     var bubbleScale = (opts && opts.bubbleScale) || 1.0;
+    if (grids.chains) { buildStated(APP, gridGroup, grids, env, bubbleScale); return; }
     var bldW = env.xMax - env.xMin;
     var bldD = env.yMax - env.yMin;
     var maxDim = Math.max(bldW, bldD);
@@ -195,6 +201,35 @@ var DimChains = (function() {
     log('§DIM_CHAIN built');
   }
 
+  /** The chains of a stated grid: each pair of neighbours just inside the upper end of the shorter line, the overall figure at the lower ends.
+   *  The figure is the true distance between the two stated lines, at their dragged place when one was moved. */
+  function buildStated(APP, gridGroup, grids, env, bubbleScale) {
+    var groundY = (env.zMin - APP.modelOffset.z) - 0.05, moved = Object.create(null), n = 0;
+    (grids.xLines || []).concat(grids.yLines || []).forEach(function(l) { moved[l.label] = l.position; });
+    var shift = function(l) {   // how far a line along a model axis stands from where the file states it
+      if (moved[l.key] === undefined) return [0, 0];
+      var x = Math.abs(l.d[0]) < Math.abs(l.d[1]), k = x ? 0 : 1, s = moved[l.key] - (l.a[k] + l.b[k]) / 2;
+      return x ? [s, 0] : [0, s];
+    };
+    var seg = function(f, p, q, end) {
+      var sp = shift(p), sq = shift(q), at = function(pt) { return pt[0] * f.d[0] + pt[1] * f.d[1]; };
+      var len = Math.min(at(p.b) - at(p.a), at(q.b) - at(q.a)), inset = Math.min(bubbleScale * 0.7, len * 0.35);
+      var t = end ? Math.min(at(p.b), at(q.b)) - inset : Math.max(at(p.a), at(q.a)) + inset;
+      var on = function(l, s) { var k = t - at(l.a); return APP.ifc2three(l.a[0] + l.d[0] * k + s[0], l.a[1] + l.d[1] * k + s[1], env.zMin); };
+      var a = on(p, sp), b = on(q, sq), tick = APP.ifc2threeDir(f.d[0], f.d[1], 0);
+      var dist = Math.abs((q.a[0] + sq[0] - p.a[0] - sp[0]) * f.n[0] + (q.a[1] + sq[1] - p.a[1] - sp[1]) * f.n[1]);
+      var before = gridGroup.children.length;
+      addDimSegment(APP, new THREE.Vector3(a.x, groundY, a.z), new THREE.Vector3(b.x, groundY, b.z), new THREE.Vector3(tick.x, tick.y, tick.z), (dist * 1000).toFixed(0), gridGroup, bubbleScale);
+      for (var i = before; i < gridGroup.children.length; i++) { gridGroup.children[i].userData.dimFrom = p.key; gridGroup.children[i].userData.dimTo = q.key; }
+      n++;
+    };
+    grids.chains.forEach(function(f) {
+      f.pairs.forEach(function(p) { seg(f, p.from, p.to, true); });
+      if (f.lines.length > 2) seg(f, f.lines[0], f.lines[f.lines.length - 1], false);
+    });
+    log('§DIM_CHAIN built source=stated families=' + grids.chains.length + ' figures=' + n);
+  }
+
   /** Remove all dimension chain objects from a group */
   function remove(gridGroup) {
     if (!gridGroup) return;
@@ -212,41 +247,17 @@ var DimChains = (function() {
     }
   }
 
-  /** Clamp dim label sprites + density filter: hide labels that would overlap at current zoom.
-   *  visW = visible world width — labels whose text sprite width > gap between them get hidden.
-   *  Zooming in shrinks visW → reveals progressively more labels. */
-  function clampScales(gridGroup, origBubbleScale, clampedScale, visW) {
+  /** Size the figures and hide one only when its text would lie over something already shown.
+   *  @param {number} clampedScale the bubble size at this zoom, world units
+   *  @param {function(Object, number, number):boolean} place the overlay's density rule: takes a sprite and the width and height its text really fills (world units), true = room for it */
+  function clampScales(gridGroup, clampedScale, place) {
     if (!gridGroup) return;
-    // Collect dim sprites with positions for density check
-    var dimSprites = [];
     gridGroup.traverse(function(obj) {
-      if (obj.isSprite && obj.userData.isDimChain) {
-        obj.scale.set(clampedScale * 2.0, clampedScale * 0.5, 1);
-        dimSprites.push(obj);
-      }
+      if (!obj.isSprite || !obj.userData.isDimChain) return;
+      obj.scale.set(clampedScale * 2.0, clampedScale * 0.5, 1);
+      if (obj.userData.offPlan) { obj.visible = false; return; }
+      obj.visible = place(obj, clampedScale * 2.0 * (obj.userData.textFrac || 1), clampedScale * 0.3);
     });
-    // Density filter: hide labels whose screen-space width would overlap neighbours
-    if (!visW || dimSprites.length < 2) return;
-    var labelScreenW = clampedScale * 2.0; // world-unit width of label sprite
-    // Min gap between labels to stay readable (2× label width)
-    var minGap = labelScreenW * 2.0;
-    // Sort by X then Z for proximity checks (works for both horizontal and vertical chains)
-    dimSprites.sort(function(a, b) {
-      var dx = a.position.x - b.position.x;
-      return dx !== 0 ? dx : a.position.z - b.position.z;
-    });
-    // Show first, then only show next if far enough from last shown
-    var lastShown = dimSprites[0];
-    lastShown.visible = true;
-    for (var i = 1; i < dimSprites.length; i++) {
-      var dist = dimSprites[i].position.distanceTo(lastShown.position);
-      if (dist < minGap) {
-        dimSprites[i].visible = false;
-      } else {
-        dimSprites[i].visible = true;
-        lastShown = dimSprites[i];
-      }
-    }
   }
 
   return {

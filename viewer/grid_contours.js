@@ -14,10 +14,12 @@
  *   GridContours.renderEdges(APP, edgeData, viewMode, env)         → THREE.Group
  *   GridContours.renderLevelMarkers(APP, storeys, viewMode, env)   → THREE.Group
  *   GridContours.addDoorArcs(APP, doorArcs, viewMode, cutZ)
+ *   GridContours.renderMarks(APP, els, cutZ)                          type marks of the structural elements a plan shows (SPEC M2D-ROSETTA F5)
+ *   GridContours.renderOutline(APP, res, cutZ)                        what lies below the cut: seen, hidden, level figures (SPEC M2D-ROSETTA part 2)
  *   GridContours.clear(APP)
  *   GridContours.activeGroup()
  *
- * Log tags: §CONTOUR_RENDER, §EDGE_RENDER, §LEVEL_MARKER, §CONTOUR_CLEAR
+ * Log tags: §CONTOUR_RENDER, §EDGE_RENDER, §LEVEL_MARKER, §PLAN_MARKS, §CONTOUR_CLEAR
  */
 var GridContours = (function() {
   'use strict';
@@ -108,7 +110,7 @@ var GridContours = (function() {
 
     // Structural classes: filled polygons at true geometry — no artificial thickening.
     // White fill on dark bg → reverses to black on white (sunglasses toggle).
-    var FILL_CLASSES = { 'IfcWall': 1, 'IfcWallStandardCase': 1, 'IfcColumn': 1 };
+    var FILL_CLASSES = { 'IfcWall': 1, 'IfcWallStandardCase': 1, 'IfcColumn': 1, 'IfcBeam': 1, 'IfcMember': 1 };
     var fillColor   = isDark ? '#ffffff' : '#000000';
     var strokeColor = isDark ? '#ffffff' : '#000000';
     var otherStroke = isDark ? '#aaaaaa' : '#666666';
@@ -132,9 +134,9 @@ var GridContours = (function() {
         // Filled polygon for structural elements — true geometry, no ribbon
         if (doFill && threePoints.length >= 3) {
           var shape = new THREE.Shape();
-          shape.moveTo(threePoints[0].x, threePoints[0].z);
+          shape.moveTo(threePoints[0].x, -threePoints[0].z);   // -z: the turn below sends the shape's y to -z (F3: without it the fill lay mirrored north to south)
           for (var sp = 1; sp < threePoints.length; sp++) {
-            shape.lineTo(threePoints[sp].x, threePoints[sp].z);
+            shape.lineTo(threePoints[sp].x, -threePoints[sp].z);
           }
           shape.closePath();
           var shapeGeom = new THREE.ShapeGeometry(shape);
@@ -256,7 +258,7 @@ var GridContours = (function() {
     } else {
       hMin = env.yMin; hMax = env.yMax;
     }
-    var margin = (hMax - hMin) * 0.15;
+    var margin = (hMax - hMin) * 0.15, cache = Object.create(null);
 
     for (var i = 0; i < storeys.length; i++) {
       var storey = storeys[i];
@@ -282,6 +284,12 @@ var GridContours = (function() {
       line.renderOrder = 1050;
       line.userData = { isContour: true, isLevelMarker: true, storey: storey.name };
       group.add(line);
+
+      // Its name and height at the end of the line, as an elevation sheet gives them (SPEC M2D-ROSETTA part 2 G8)
+      var text = (storey.name == null ? '' : storey.name + '  ') + heightText(z), mk = markMaterial(text, !APP.lightTheme, cache), lab = new THREE.Sprite(mk.mat);
+      lab.position.copy(p1); lab.renderOrder = 1112;
+      lab.userData = { isContour: true, isMark: true, isLevelName: true, markText: text, markRatio: mk.ratio, storey: storey.name };
+      group.add(lab);
 
       log('§LEVEL_MARKER storey=' + storey.name + ' z=' + z.toFixed(2));
     }
@@ -310,7 +318,6 @@ var GridContours = (function() {
       group.add(arcLine);
     }
 
-    APP.markDirty();
     log('§CONTOUR_RENDER door_arcs=' + arcs.length);
   }
 
@@ -351,9 +358,9 @@ var GridContours = (function() {
 
       // Filled rectangle (subtle fill)
       var shape = new THREE.Shape();
-      shape.moveTo(threeCorners[0].x, threeCorners[0].z);
+      shape.moveTo(threeCorners[0].x, -threeCorners[0].z);
       for (var s = 1; s < threeCorners.length; s++) {
-        shape.lineTo(threeCorners[s].x, threeCorners[s].z);
+        shape.lineTo(threeCorners[s].x, -threeCorners[s].z);
       }
       shape.closePath();
       var shapeGeom = new THREE.ShapeGeometry(shape);
@@ -378,8 +385,93 @@ var GridContours = (function() {
       group.add(line);
     }
 
-    APP.markDirty();
     log('§FURNITURE_RENDER count=' + furnitureData.length);
+  }
+
+  // ── What lies below the cut: outlines, level figures (SPEC M2D-ROSETTA part 2) ──
+
+  function heightText(z) { return (Math.round(z * 1000) < 0 ? '-' : '+') + Math.abs(z).toFixed(3) + ' m'; }
+
+  /**
+   * One line object per style: seen = thin and solid, hidden = dashed (the overlay keeps the strokes 6 and 2.8 pixels at any zoom, an author's 1.5 and 0.7 mm on paper).
+   * The shaded model steps back behind a veil in the background's colour. Dropped with the group when the view is left (clear).
+   * @param {{seen:Float32Array, hidden:Float32Array, levels:Object[]}} res PlanOutline's result
+   */
+  function renderOutline(APP, res, cutZ) {
+    var group = ensureGroup(APP), isDark = !APP.lightTheme, o = APP.ifc2three(0, 0, cutZ), cache = Object.create(null);
+    var toPos = function(a) { var p = new Float32Array(a.length / 2 * 3); for (var i = 0, j = 0; i < a.length; i += 2) { p[j++] = o.x + a[i]; p[j++] = o.y; p[j++] = o.z - a[i + 1]; } return p; };
+    var veil = new THREE.Mesh(new THREE.PlaneGeometry(1e4, 1e4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false }));
+    veil.rotation.x = -Math.PI / 2; veil.position.set(0, o.y, 0); veil.renderOrder = 990; veil.raycast = function() {}; veil.userData = { isContour: true, isVeil: true };
+    // The paper: the colour the page's background shows. The scene keeps that colour as the screen shows it; a material's colour is taken as light and converted on the way out, so it is turned back first
+    veil.material.color.copy(APP.scene.background && APP.scene.background.isColor ? APP.scene.background : new THREE.Color(isDark ? 0x1a1a2e : 0xffffff));
+    if (!THREE.ColorManagement.enabled) veil.material.color.convertSRGBToLinear();
+    group.add(veil);
+    [['seen', res.seen], ['hidden', res.hidden]].forEach(function(s) {
+      if (!s[1].length) return;
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(toPos(s[1]), 3));
+      var c = { color: isDark ? 0xc8d0d8 : 0x333333 }, m = s[0] === 'hidden' ? new THREE.LineDashedMaterial(c) : new THREE.LineBasicMaterial(c), l = new THREE.LineSegments(g, m);
+      m.depthTest = false;
+      if (s[0] === 'hidden') {   // the stroke pattern runs along the line's own direction, so short pieces of one curve do not all start a new stroke
+        var a = s[1], d = new Float32Array(a.length / 2);
+        for (var i = 0, j = 0; i < a.length; i += 4) { var L = Math.hypot(a[i + 2] - a[i], a[i + 3] - a[i + 1]) || 1, t = (a[i] * (a[i + 2] - a[i]) + a[i + 1] * (a[i + 3] - a[i + 1])) / L; d[j++] = t + 1e4; d[j++] = t + L + 1e4; }
+        g.setAttribute('lineDistance', new THREE.BufferAttribute(d, 1));
+      }
+      l.renderOrder = 1090; l.raycast = function() {}; l.userData = { isContour: true, isOutline: s[0] };
+      group.add(l);
+    });
+    res.levels.forEach(function(v) {
+      var text = '\u25be ' + heightText(v.z), m = markMaterial(text, isDark, cache), sprite = new THREE.Sprite(m.mat), p = APP.ifc2three(v.x, v.y, cutZ);
+      sprite.position.set(p.x, p.y, p.z); sprite.renderOrder = 1112;
+      sprite.userData = { isContour: true, isMark: true, isLevelFigure: true, markText: text, markRatio: m.ratio, guid: v.guid, ifcClass: v.cls };
+      group.add(sprite);
+    });
+    APP.markDirty();
+    return (res.seen.length + res.hidden.length) / 2 + 4;
+  }
+
+  // ── Marks: which column, beam, slab or footing this is ─────────────
+
+  // One picture per distinct text, shared by every mark that says it (a roof may hold thousands of members of a few dozen types).
+  var MARK_CLASSES = ['IfcColumn', 'IfcColumnStandardCase', 'IfcBeam', 'IfcBeamStandardCase', 'IfcMember', 'IfcMemberStandardCase', 'IfcSlab', 'IfcSlabStandardCase', 'IfcFooting'];
+
+  /** The type part of an element's own name, when the name has the authoring tool's shape "family:type:id"; null for a name of another shape (nothing is made up). */
+  function typeOfName(name) {
+    var m = /^.+?:(.+):\d+$/.exec(String(name || ''));
+    return m ? m[1].trim() : null;
+  }
+
+  function markMaterial(text, isDark, cache) {
+    if (cache[text]) return cache[text];
+    var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    ctx.font = '26px sans-serif';
+    canvas.width = Math.max(16, Math.ceil(ctx.measureText(text).width) + 8); canvas.height = 32;
+    ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // sizing the canvas clears its state
+    ctx.lineWidth = 5; ctx.strokeStyle = isDark ? '#000000' : '#ffffff'; ctx.strokeText(text, canvas.width / 2, 17);
+    ctx.fillStyle = isDark ? '#ffd54f' : '#1a237e'; ctx.fillText(text, canvas.width / 2, 17);
+    var mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false, transparent: true });
+    return (cache[text] = { mat: mat, ratio: canvas.width / canvas.height });
+  }
+
+  /**
+   * Marks for the structural elements a plan shows: those the cut passes through, and those of its own storey below the cut.
+   * They are drawn at every place; the overlay's one density rule (clampBubbleScales) sizes them and hides those whose text would overlap one already shown.
+   * @param {{guid:string, ifcClass:string, elementName:string, x:number, y:number}[]} els the elements the plan shows (classes: GridContours.MARK_CLASSES)
+   * @param {number} cutZ
+   */
+  function renderMarks(APP, els, cutZ) {
+    var group = ensureGroup(APP), cache = Object.create(null), n = 0, unnamed = 0;
+    els.forEach(function(el) {
+      var text = typeOfName(el.elementName);
+      if (!text) { unnamed++; return; }
+      var m = markMaterial(text, !APP.lightTheme, cache), sprite = new THREE.Sprite(m.mat), p = APP.ifc2three(el.x, el.y, cutZ);
+      sprite.position.set(p.x, p.y, p.z);
+      sprite.renderOrder = 1110;
+      sprite.userData = { isContour: true, isMark: true, markText: text, markRatio: m.ratio, guid: el.guid, ifcClass: el.ifcClass };
+      group.add(sprite);
+      n++;
+    });
+    log('§PLAN_MARKS marks=' + n + ' texts=' + Object.keys(cache).length + ' no_type_in_name=' + unnamed);
+    return n;
   }
 
   // ── Cleanup ───────────────────────────────────────────────────────
@@ -404,6 +496,9 @@ var GridContours = (function() {
     renderLevelMarkers: renderLevelMarkers,
     addDoorArcs:        addDoorArcs,
     renderFurniture:    renderFurniture,
+    renderMarks:        renderMarks,
+    renderOutline:      renderOutline,
+    MARK_CLASSES:       MARK_CLASSES,
     clear:              clear,
     activeGroup:        function() { return _group; }
   };
