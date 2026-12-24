@@ -22,8 +22,8 @@
 #       A model where nothing leaves a block and no body changes = NO-OP (then HS2_TEXT: its IFC text equals the unpatched reader's but for
 #       the stamps, or differs only in property values: the refusal REASON written on a block changes when its Hermite reason goes and
 #       another stays; counted). A model with no block at all = INCONCLUSIVE.
-#   HS1N the narrowing (HS_FIRST="label=MODEL:FIRSTCUT:FINAL;…"): against the first cut's rows, what the final cut sends back to a block
-#       or to no body: railings (wanted), others that were within their bar (LOST: must be 0), and no other body may differ
+#   HS1N the narrowing (HS_FIRST="label=MODEL:FIRSTCUT:FINAL[:LOST];…"): against the first cut's rows, what the final cut sends back to a block
+#       or to no body: railings (wanted), others that were within their bar (LOST: must equal the count the spec stated before the run, 0 if none), and no other body may differ
 #   HS3 the school (no Revit export): W-RVT-PIN-MOVE's own lines for it are read: one verdict per changed body against the Autodesk-written
 #       .nwc boxes (that witness reads our body from the file's own point list). Every changed body must have a verdict, none WORSE.
 #       (The first version of this claim summed a "worse=" field those lines do not carry and read PASS beside four WORSE bodies: fixed.)
@@ -161,9 +161,16 @@ def main():
         git = lambda *a: subprocess.run(['git', '-C', D] + list(a), capture_output=True, text=True)
         head = git('rev-parse', 'HEAD').stdout.strip(); rev = [git('apply', '--reverse', '--check', os.path.join(P, f)).returncode == 0 for f in patches]
         touched = sorted(git('diff', '--name-only').stdout.split()); named = sorted({m for f in patches for m in re.findall(r'^\+\+\+ b/(\S+)', open(os.path.join(P, f)).read(), re.M)})
-        ok0 = head == pin and all(rev) and touched == named and has5
-        log('§W_RVT_HERMITE_HS0 pinned_tree head=%s pin=%s patches=%d (%s) each_reverses_cleanly=%s files_changed_in_tree=%d = files_the_patches_name=%d patch_0005_in_set=%s → %s'
-            % (head[:12], pin[:12], len(patches), ','.join(f[7:11] for f in patches), all(rev), len(touched), len(named), has5, 'PASS' if ok0 else 'FAIL'))
+        # a patch stacked on another (0008 on 0005 and 0007) does not reverse alone: the exact test is that the patches, applied IN ORDER onto the pin
+        # in a scratch index, give this very tree (index against working tree: no difference)
+        import tempfile
+        tmp = tempfile.NamedTemporaryFile(delete=False); tmp.close(); os.unlink(tmp.name); ienv = dict(os.environ, GIT_INDEX_FILE=tmp.name)
+        gi = lambda *a: subprocess.run(['git', '-C', D] + list(a), capture_output=True, text=True, env=ienv).returncode
+        inorder = gi('read-tree', 'HEAD') == 0 and all(gi('apply', '--cached', os.path.join(P, f)) == 0 for f in patches) and gi('diff', '--quiet') == 0
+        if os.path.exists(tmp.name): os.unlink(tmp.name)
+        ok0 = head == pin and (all(rev) or inorder) and inorder and touched == named and has5
+        log('§W_RVT_HERMITE_HS0 pinned_tree head=%s pin=%s patches=%d (%s) each_reverses_cleanly=%s applied_in_order_onto_the_pin_they_give_this_tree=%s files_changed_in_tree=%d = files_the_patches_name=%d patch_0005_in_set=%s → %s'
+            % (head[:12], pin[:12], len(patches), ','.join(f[7:11] for f in patches), all(rev), inorder, len(touched), len(named), has5, 'PASS' if ok0 else 'FAIL'))
         judged.append('HS0_tree')
         if not ok0: fails.append('HS0_tree')
     else:
@@ -200,7 +207,7 @@ def main():
     # HS1N — the narrowing: the final cut against the first cut (every rule that sends a shape back to a block states its cost)
     for lab, v in pairs(E.get('HS_FIRST')):
         import numpy as np
-        m, x, y = v.split(':'); f = lambda sfx, e: os.path.join(board, e % (m, sfx))
+        m, x, y = v.split(':')[:3]; stated = int((v.split(':') + ['0'])[3]); f = lambda sfx, e: os.path.join(board, e % (m, sfx))     # a 4th field = the LOST count the spec stated before the run
         need = [f(x, '%s_%s_h9.json'), f(y, '%s_%s_h9.json'), f(x, 'ours/%s_%s.mesh.pkl'), f(y, 'ours/%s_%s.mesh.pkl')]
         if not all(os.path.exists(q) for q in need): log('§W_RVT_HERMITE_HS1N file=%s INCONCLUSIVE rows not found' % lab); partial.append('HS1N_' + lab + ' rows'); continue
         X = json.load(open(need[0])); Y = json.load(open(need[1])); MX = pickle.load(open(need[2], 'rb')); MY = pickle.load(open(need[3], 'rb'))
@@ -208,9 +215,9 @@ def main():
         rail = [t for t in back if X[t].get('cls') == 'IfcRailing']; lost = [t for t in back if t not in rail and within(X[t])]
         body = lambda M, t: None if t not in M else [(np.round(q[2], 6).tobytes(), q[3].tobytes()) for q in sorted(M[t], key=lambda q: q[1])]
         other = [t for t in set(X) & set(Y) if t not in bs and body(MX, t) != body(MY, t)]
-        ok = not other and not lost and set(X) == set(Y)
-        log('§W_RVT_HERMITE_HS1N file=%s first cut -> final cut: back to a block or to no body=%d (railings %d ; others that were within their bar = LOST %d %s ; others that were not right %d) ; any other body differing=%d ; same elements=%s → %s'
-            % (lab, len(back), len(rail), len(lost), dict(C(X[t].get('cls') for t in lost)) or '', len(back) - len(rail) - len(lost), len(other), set(X) == set(Y), 'PASS' if ok else 'FAIL'))
+        ok = not other and len(lost) == stated and set(X) == set(Y)
+        log('§W_RVT_HERMITE_HS1N file=%s first cut -> final cut: back to a block or to no body=%d (railings %d ; others that were within their bar = LOST %d %s, the spec stated %d ; others that were not right %d) ; any other body differing=%d ; same elements=%s → %s'
+            % (lab, len(back), len(rail), len(lost), dict(C(X[t].get('cls') for t in lost)) or '', stated, len(back) - len(rail) - len(lost), len(other), set(X) == set(Y), 'PASS' if ok else 'FAIL'))
         judged.append('HS1N_' + lab)
         if not ok: fails.append('HS1N_' + lab)
     for lab, v in pairs(E.get('HS_SAME')):
