@@ -3399,6 +3399,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_newMode) { console.log('§GT-NAV ignore-new table=' + tn + ' on=' + (what || 'nav') + ' (nothing typed → dataIgnore)'); _newMode = null; if (_frame === 'P') renderBody(); }
     proceed();
   }
+  // AbstractADWindowContent.java:405-420 — the window's AutoNew: always on in a transaction window, else the user's AD_UserPreference.AutoNew (MUserPreference.fillPreferences :155; a user without a row has the default, Y)
+  function _autoNewOn(win) { if (win && win.windowType === 'T') return true; var App = window.APP || {}, r = _sqlRows("SELECT autonew AS a FROM ad_userpreference WHERE isactive='Y' AND ad_user_id=" + Number(App.actor) + ' AND ad_client_id=' + Number(App.clientId))[0]; return !(r && r.a === 'N'); }
   function renderActiveTab() {
     _newMode = null;   // P3 — any tab switch / grid reload exits new-record mode (untouched New auto-discards, nothing committed)
     var inPane = _frame === 'P', _entered = !inPane && _enterTab === _activeTabIdx; if (!inPane) { _enterTab = null; _drillSaved = null; _drillActive = false; }   // a real reload supersedes any dashboard drill-narrowing
@@ -3471,9 +3473,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _gm = (_sysConfig('GLOBAL_MAX_QUERY_RECORDS', _session && _session.client ? _session.client.id : 0) || {}).v;
       var _dec = AdGridTab.initialDecision({ isTransaction: _w0 && _w0.windowType === 'T', isHighVolume: _hv.h === 'Y', tabMax: _hv.m, roleMax: _rl.m, globalMax: _gm, roleConfirm: _rl.c,
         countAll: function () { try { var r = db.exec('SELECT count(*) FROM ' + tab.tableName + (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '')); return r.length ? Number(r[0].values[0][0]) : 0; } catch (e) { return -1; } } });
-      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = _dec.onlyCurrentRows;   // AutoNew is set for a transaction window (:416-419)
-      console.log('§UDP4-INITIAL window=' + _activeWin + ' type=' + (_w0 && _w0.windowType) + ' highVolume=' + (_hv.h === 'Y') + ' onlyCurrentRows=' + _dec.onlyCurrentRows + ' findFirst=' + _dec.findFirst + (_dec.countAll != null ? ' rows=' + _dec.countAll : ''));
-      if (_dec.findFirst) {   // the window shows nothing until the Find answers; Cancel closes it (initTab callback :765-768)
+      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = !_dec.findShown && _autoNewOn(_w0);   // initQueryOnNew :720-745: no query given, no row -> a new one
+      console.log('§UDP4-INITIAL window=' + _activeWin + ' type=' + (_w0 && _w0.windowType) + ' highVolume=' + (_hv.h === 'Y') + ' onlyCurrentRows=' + _dec.onlyCurrentRows + ' findFirst=' + _dec.findFirst + ' findShown=' + _dec.findShown + (_dec.countAll != null ? ' rows=' + _dec.countAll : ''));
+      if (_dec.findShown) {   // the window shows nothing until the Find answers; Cancel closes it (initTab callback :765-768)
         _records = []; _recIdx = 0; $('idmp-content').innerHTML = ''; _paneHide(); var _wid = _activeWin;
         _openFind({ initial: true, onCancel: function () { console.log('§UDP4-INITIAL find cancelled -> window ' + _wid + ' closed'); closeWindow(_wid); } });
         return;
@@ -3512,9 +3514,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _fillVirtual(tab, _records);     // §BIMDOC-ADPASS: (ColumnSQL) AS ColumnName, as GridTable.createSelectSql
     // §FB3 (ERP_IDEMPIERE_UX_PARITY.md) initQueryOnNew (:721-740) judges curTab.getRowCount(): the rows of the query, session rows included -> decided once the fold has landed
     var _autoNew = function () {
-      if (_entered && !_records.length && !_newMode && _curQ && _activeWin === _curQ.win && _activeTabIdx === _curQ.tabIdx) {   // setActiveTab0 :1814: a tab entered with no row starts on a new one (the user's AutoNew preference, on by default)
-        _entered = false; var fr = window.DesktopFrame && DesktopFrame.userPref ? DesktopFrame.userPref('AutoNew') : null;
-        if (fr !== 'N' && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
+      if (_entered && !_records.length && !_newMode && _curQ && _activeWin === _curQ.win && _activeTabIdx === _curQ.tabIdx) {   // setActiveTab0 :1814: a tab entered with no row starts on a new one
+        _entered = false;
+        if (_autoNewOn(_curWin()) && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
       }
       if (!(level === 0 && _ow && _ow.autoNewCheck) || !_curQ || _activeWin !== _curQ.win || _activeTabIdx !== _curQ.tabIdx) return;
       _ow.autoNewCheck = false;
@@ -8950,23 +8952,14 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       window.WholeHistory.consumeRestore('idempiere', function (ref) { if (ref) _histRestore({ kind: ref.recordId != null ? 'record' : 'window', windowId: ref.window, tabIdx: ref.tab, table: ref.table, recordId: ref.recordId, view: ref.view, label: '' }); });
     }
     _wireErpTap();   // §HISTORY_TAP — depth axis: field()s make a moment restore the LOOK + sniffer = free total recording
-    // common-HMI keyboard: arrow keys navigate records. Ignored while typing in a field. The ',' shortcut is
-    //   REVIVED (was the retired red-pill key) → Zoom Across, but only when a cross-surface target is available.
+    // The ',' shortcut (outside a field): Zoom Across, only when a cross-surface target is available. The bare arrows, Home and End do nothing, as in legacy (AdempiereWebUI :339 sends only their Alt chords).
     document.addEventListener('keydown', function (e) {
       var t = e.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
       if ($('idmp-login') && $('idmp-login').style.display !== 'none') return;   // not while the login overlay is up
-      if (e.altKey || e.ctrlKey || e.metaKey) return;   // the Alt chords are the toolbar's and the path row's (altKeyMap, BreadCrumb.onEvent)
-      if (!_session || !_records.length) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || !_session || !_records.length) return;
       // ',' → Zoom Across (red-pill shortcut), gated to a focused record with an available destination.
       if (e.key === ',') { if (window.IdmpPillZoomGate && window.IdmpPillZoomGate() && window.IdmpPillActions && window.IdmpPillActions.zoomacross) { e.preventDefault(); window.IdmpPillActions.zoomacross(); } return; }
-      var n = _records.length, moved = true;
-      if (e.key === 'ArrowRight') { if (_recIdx < n - 1) _recIdx++; }
-      else if (e.key === 'ArrowLeft') { if (_recIdx > 0) _recIdx--; }
-      else if (e.key === 'Home') { _recIdx = 0; }
-      else if (e.key === 'End') { _recIdx = n - 1; }
-      else moved = false;
-      if (moved) { e.preventDefault(); refreshForm(); _histPush('record'); }
     });
     // §P3-REOPENED — the header '?' help button is gone; ShowMe is driven by the 'showme' pill (toggleShowMe). No listener here.
     // Login overlay wiring (docs §3b): Back→pick another user (logout), Log In→commit session,
