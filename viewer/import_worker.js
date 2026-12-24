@@ -441,14 +441,16 @@ self.onmessage = async function(e) {
     // on TerminalMerged.ifc (527 IfcFireSuppressionTerminal + 80 IfcAlarm = ~30s wasted).
     var _SKIP_GEOM = { IfcFireSuppressionTerminal: 1, IfcAlarm: 1, IfcSensor: 1, IfcActuator: 1,
       IfcController: 1, IfcFlowInstrument: 1, IfcProtectiveDeviceTrippingUnit: 1 };
-    var _skipCount = 0;
+    var _skipCount = 0, _empty = 0, _threw = 0;
+    // What web-ifc hands out is freed as soon as it is copied: kept, it fills the 4 GB WASM heap on a large file (W-IMPORT-FREE-MESHES).
 
     // §IFC_SURFACE_NAMES: authored finish names (IfcSurfaceStyle per part, IfcMaterial per element) — was dropped (material_name NULL)
     var _sn = null; try { if (self.IfcSurfaceNames) _sn = IfcSurfaceNames.build(ifcApi, WebIFC, modelID); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL build ' + eSN.message); }
     for (const el of elements) {
       if (_SKIP_GEOM[el.ifcClass]) { _skipCount++; geomDone++; continue; }
+      var flatMesh = null;
       try {
-        const flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID);
+        flatMesh = ifcApi.GetFlatMesh(modelID, el.expressID);
         // Try all geometries in flatMesh, merge vertices
         var allVerts = [], allIdx = [], vertOffset = 0;
         var bestColor = null;
@@ -458,9 +460,10 @@ self.onmessage = async function(e) {
           var meshData = ifcApi.GetGeometry(modelID, geo.geometryExpressID);
           var vSize = meshData.GetVertexDataSize();
           var iSize = meshData.GetIndexDataSize();
-          if (vSize === 0 || iSize === 0) continue;
+          if (vSize === 0 || iSize === 0) { meshData.delete(); continue; }
           var verts = ifcApi.GetVertexArray(meshData.GetVertexData(), vSize);
           var idx = ifcApi.GetIndexArray(meshData.GetIndexData(), iSize);
+          meshData.delete();   // verts and idx are copies
           // Extract IfcBoundingBox dimensions (8 verts + 36 indices) before skipping
           if (verts.length / 6 === 8 && idx.length === 36) {
             // Extract bbox extents from the 8 box vertices
@@ -589,10 +592,11 @@ self.onmessage = async function(e) {
               matCount++;
             }
           }
-        }
+        } else _empty++;
       } catch(e) {
+        _threw++;
         console.log('[S220] §GEOM_SKIP guid=' + el.guid + ' class=' + el.ifcClass + ' err=' + (e.message || e));
-      }
+      } finally { if (flatMesh) flatMesh.geometries.delete(); }
 
       geomDone++;
       if (geomDone % 50 === 0 || geomDone === geomTotal) {
@@ -615,7 +619,7 @@ self.onmessage = async function(e) {
     }
     const skipped = elements.length - geometries.length;
     if (_sn) { try { for (const el of elements) { var _r = IfcSurfaceNames.resolve(_sn, el.expressID); el.matName = _r.matName; el.surfParts = _r.parts; } console.log(IfcSurfaceNames.statsLine(_sn, elements)); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL resolve ' + eSN.message); } }
-    if (_skipCount) console.log('[S220] §GEOM_FAST_SKIP classes=' + Object.keys(_SKIP_GEOM).join(',') + ' count=' + _skipCount + ' (no GetFlatMesh call — saves OOM cycles)');
+    console.log('[S220] §GEOM_FAST_SKIP attempted=' + (elements.length - _skipCount) + ' drawn=' + geometries.length + ' empty=' + _empty + ' failed=' + _threw + ' skipped_by_class=' + _skipCount + ' classes=' + Object.keys(_SKIP_GEOM).join(','));
     console.log('[S220] §GEOM_SUMMARY elements=' + elements.length + ' renderable=' + renderableElements.length + ' ghosts=' + ghosts.length + ' materials=' + matCount);
 
     post('progress', 92, 'Building database — almost done...');
@@ -972,8 +976,9 @@ self.onmessage = async function(e) {
                 }
                 try { var _ix = ifcApi.GetIndexArray(_md.GetIndexData(), _md.GetIndexDataSize()); for (var _ii = 0; _ii < _ix.length; _ii++) _olI.push(_ix[_ii] + _vb); } catch (eIx) { /* no triangles: box only */ }
               }
-              if (_md.delete) _md.delete();
+              _md.delete();
             }
+            _fm.geometries.delete();
             if (_mn[0] !== Infinity) {
               _row.cx = (_mn[0] + _mx[0]) / 2 - georefOffset[0]; _row.cy = (_mn[1] + _mx[1]) / 2 - georefOffset[1]; _row.cz = (_mn[2] + _mx[2]) / 2 - georefOffset[2];
               _row.sx = _mx[0] - _mn[0]; _row.sy = _mx[1] - _mn[1]; _row.sz = _mx[2] - _mn[2]; _spBox++;
