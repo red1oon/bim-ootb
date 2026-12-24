@@ -62,7 +62,7 @@ async function unitClaims(ctx, port) {
       if (await pg.locator('#merge-new-btn').isVisible().catch(() => false)) await pg.locator('#merge-new-btn').click().catch(() => {});
       open = cons.some(l => l.indexOf('§DB_REOPEN secs') >= 0) && await pg.evaluate(() => { try { return !!(APP.db && APP.streaming === false && window.ModelViews && APP.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0]); } catch (e) { return false; } }).catch(() => false);
     }
-    const got = open ? await pg.evaluate(() => { open2DPlans(); const r = APP.db.exec("SELECT value FROM project_metadata WHERE key = 'length_unit_m'"), p = ModelViews.readRows(APP.db).filter(v => v.view_id.indexOf('c:plan:') === 0); return { unit: r.length ? r[0].values[0][0] : null, plans: p.length, scaled: p.filter(v => v.scale > 0).length }; }) : null;
+    const got = open ? await pg.evaluate(() => { window.open2DPlans(); const r = APP.db.exec("SELECT value FROM project_metadata WHERE key = 'length_unit_m'"), p = ModelViews.readRows(APP.db).filter(v => v.view_id.indexOf('c:plan:') === 0); return { unit: r.length ? r[0].values[0][0] : null, plans: p.length, scaled: p.filter(v => v.scale > 0).length }; }) : null;
     S('     [state] ' + files.join(' + ') + ' ' + JSON.stringify(got) + ' ' + (cons.find(l => l.indexOf('§MULTI_UNIT') >= 0) || 'no §MULTI_UNIT'));
     verdict(!!got && got.plans > 0 && got.unit === unit && got.scaled === (unit ? got.plans : 0), 'CLAIM 5: ' + files.join(' + ') + ' keeps length_unit_m=' + JSON.stringify(unit) + ', a scale on ' + (unit ? 'every storey plan' : 'no plan'),
       !got ? 'never opened' : got.plans ? 'unit=' + JSON.stringify(got.unit) + ' plans with a scale ' + got.scaled + ' of ' + got.plans : 'VACUOUS: no plan row');
