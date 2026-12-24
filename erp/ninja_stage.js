@@ -57,11 +57,11 @@
   }
   // rowOf(db, table, fields, after) - the row legacy's class would save for these fields (after: what a second save sets over beforeSave, NewEmptyTable.addColumn "double save"). Nothing is written.
   function rowOf(db, table, fields, after) {
-    var w = writer(db), ML = w.ML, trx = w.trx(), t = table.toLowerCase(), cols = ML.columnsOf(trx, t), row = fields, M = ML.MODEL[t], out = {};
+    var w = writer(db), ML = w.ML, trx = w.trx(), t = table.toLowerCase(), cols = ML.columnsOf(trx, t), row = Object.assign({ isactive: 'Y' }, fields), M = ML.MODEL[t], out = {};
     if (RBREAK !== 'short') {
       row = RBREAK === 'ddl' ? Object.assign({ ad_client_id: 0, ad_org_id: 0 }, fields) : ML.newPO(trx, t, fields);
       var e = M && M.beforeSave && RBREAK !== 'ddl' ? M.beforeSave(trx, row, true, null) : null; if (e) throw new Error('Ninja: ' + table + ' refused: ' + e);
-      row = trx.insert(t, Object.assign(row, after || {}), { keepKey: true });
+      row = trx.insert(t, Object.assign(row, after || {}), { keepKey: true }); if (ML.isNewId(row[t + '_id'])) delete row[t + '_id'];   // a row without its key yet (the door gives it one)
       if (row.created == null) row.created = row.updated = w.now || stamp(); if (row.createdby == null) row.createdby = row.updatedby = 100;
     }
     Object.keys(row).forEach(function (c) { if (row[c] != null && row[c] !== '' && cols[c]) out[c] = row[c]; });
