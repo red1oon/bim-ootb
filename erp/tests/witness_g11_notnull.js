@@ -79,10 +79,10 @@ const line = m => 'columns clean ' + (m.cols - m.nullCols) + ' of ' + m.cols + '
   ok('N8a', 'a record saved at run time holds no NULL in a NOT NULL column', nu.some(x => x.err) || !old.some(x => x.nul && x.nul.length) ? null : nu.every(x => !x.nul.length), nu.map(x => x.t + ' ' + (x.err || (x.of - x.nul.length) + ' of ' + x.of)).join(' · ') + ' (without the step: ' + old.map(x => x.t + ' ' + (x.err || x.nul.length + ' NULL')).join(' · ') + ')');
   const l0 = was.listed, l1 = listed(k); ok('N8b', "every constant DEFAULT of a NOT NULL column is in the write path's list (ad_ddl_default; IsActive is stamped by every write path)", l1.of ? l1.n === l1.of : null, l1.n + ' of ' + l1.of + ' (without the step ' + l0.n + ', short on ' + l0.tables + ' tables)' + (l1.miss.length ? ' MISSING ' + l1.miss.slice(0, 8).join('; ') : ''));
   let g; try { g = cp.execSync('git -C ' + J(ROOT) + ' diff --stat origin/main -- erp/patches/ad_seed.db.sql erp/patches/mfg.sql', { encoding: 'utf8' }).trim(); } catch (e) { g = null; } ok('N9', 'the hashed patches are not touched (Team base)', g === null ? null : g === '', g === null ? 'no origin/main here' : g || 'no difference to origin/main');
-  if (process.env.G11_PAGE === '0') say('§G11 N7c not run (G11_PAGE=0)'); else await page(same0);
+  if (process.env.G11_PAGE === '0') say('§G11 N7c not run (G11_PAGE=0)'); else await page(same0, after);
   say('§G11_VERDICT ' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + (BREAK ? ' break=' + BREAK + ' (FAIL expected)' : '')); process.exit(fail ? 1 : 0);
 })().catch(e => { say('§G11_VERDICT FAIL harness ' + (e && e.stack || e)); process.exit(1); });
-async function page(same0) {
+async function page(same0, kernel) {
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.sql': 'text/plain' };
   const srv = require('http').createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.stat(f, (e, s) => { if (e || s.isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Content-Length': s.size }); fs.createReadStream(f).pipe(r); }); });
   await new Promise(r => srv.listen(0, r)); const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright')), b = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
@@ -94,6 +94,7 @@ async function page(same0) {
     const bytes = await pg.evaluate(() => { const u = window.__idmpDb.export(); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
     const SQL = await require(process.env.SQLJS || (os.homedir() + '/bim-ootb/tests/node_modules/sql.js'))(), db = new SQL.Database(Buffer.from(bytes, 'base64')); db.create_function('trunc', v => v == null ? null : String(v).slice(0, 10) + ' 00:00:00'); const q = s => { const r = db.exec(s); return r.length ? r[0].values.map(v => { const o = {}; r[0].columns.forEach((c, i) => { o[c] = v[i]; }); return o; }) : []; };
     const m = measure(q); ok('N7c', 'the page start ends clean', same0(m), line(m) + (same0(m) ? '' : ' STILL NULL: ' + m.fill.slice(0, 12).join('; ')));
+    const had = {}; kernel.left.forEach(x => { had[x.t + '.' + x.c] = x.n; }); say('§G11 page: left NULL beyond the kernel (rows only the page has): ' + (m.left.filter(x => x.n > (had[x.t + '.' + x.c] || 0)).map(x => x.t + '.' + x.c + ' +' + (x.n - (had[x.t + '.' + x.c] || 0))).join(', ') || 'none'));
     ['fact_acct', 'fact_acct_balance', 'ad_sysconfig'].forEach(t => { const r = q('SELECT COUNT(*) AS n, SUM(createdby IS NULL) AS z FROM ' + t + ' WHERE ad_client_id IN (0,11)')[0]; ok('N7d', 'the page holds CreatedBy on every ' + t + ' row of System and GardenWorld', r.n ? !r.z : null, (r.n - r.z) + ' of ' + r.n); });
   } finally { await b.close(); srv.close(); }
 }
