@@ -30,6 +30,8 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 
 ## Patched reader: the changes we carry on rvt-rs (2026-12-23)
 
+**A note from the author (red1):** AI assisted. My domain is not BIM but ERP.
+
 We pin rvt-rs and do not fork it, but our builds of it carry three small patches (**each dropped when upstream fixes it**). Three earlier ones are upstream now and no longer carried: `rvt-rs-0002-saved-mesh-graph-values.patch` (the field values read from one saved-graphics graph, 1,000,000 → 8,000,000) and `rvt-rs-0003-unscaled-instance-gtext.patch` (a flagged `GInstance` whose matrix is a pure rotation is drawn on 2023+ files; `GText` skipped) were DROPPED 2026-12-22: upstream merged both under our name (DrunkOnJava/rvt-rs #2410, commit `c696cd4d`), and the pin moved to that commit (§RVT-PIN-C696CD4). Upstream keeps 1,000,000 for a 32-bit build, which is the browser tab's; no file the tab can hold needed more (W-RVT-PIN-MOVE PM6). Before them, `rvt-rs-0001-gflipcontrol.patch` (`GFlipControl`, a door / window's one-way flip grip, skipped like `GBiFlipControl`), was DROPPED 2026-12-22: upstream merged the same line (DrunkOnJava/rvt-rs #2373 → #2379, commit `ac16c88a`, our measurements credited), and the pin moved to that commit (§RVT-PIN-AC16C88). On 2026-12-22 night the pin moved on to upstream `10a3c6ae` (25 more commits: cable trays, flexible ducts, accessories, insulation, grids, the classes Revit gives plumbing fixtures), with 0004 kept (§RVT-PIN-10A3C6AE).
 | patch | what | measured | spec + witness |
 |---|---|---|---|
