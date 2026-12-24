@@ -1,0 +1,165 @@
+# ⚠ DO NOT REMOVE — patch 0008 of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0), applied after 0004, 0005, 0006, 0007. We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S: written here 2026-12-24, not reported upstream (on hold; the owner decides that).
+# WHAT:  a saved mesh that read a spline profile (the reader of patch 0007, upstream's draft #2101) is drawn only when the mesh CLOSES.
+#        (1) research/native_saved_mesh/recovery.rs + native_parametric_surface.rs: the decoder notes that a spline profile was read.
+#        (2) research/native_saved_mesh.rs: the mesh carries that note (used_spline_profile) and can count its own open edges (open_edges:
+#            corners that share a place to 0.01 mm are one; an edge of one triangle only is open).
+#        (3) ifc/saved_meshes.rs, attach_impl: such a mesh with an open edge keeps its stand-in ("spline profile: the saved mesh does not close").
+# WHY:   judged against Revit's own export on two models, the 51 such meshes that close are within the bar of their own thickness AND have
+#        Revit's volume; of the 11 that do not close, 8 are over that bar by the judge as it stands. The measured cause of those 8 is Revit's
+#        own export (it cuts a small round with one straight edge; every corner Revit wrote lies on our surface to 0.06 mm), but the judge
+#        cannot yet tell that from a real fault, so they are held back and counted. prompts/RVT_LANE.md §RVT-SPLINE-PROFILE.
+# COST:  11 elements that could be drawn stay stand-in boxes.
+# UPSTREAM: DROP THIS PATCH with 0007, or when a judge can prove the open ones right.
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index a1556763..8de33ec1 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -138,6 +138,13 @@ const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
+ const HERMITE_RAILING_REFUSAL: &str =
+     "saved-mesh recovery on a railing";
+ 
++/// bim-ootb patch 0008: a mesh that read a spline profile (patch 0007) is drawn when it
++/// closes. Measured on two models against Revit's own export: of 62 such meshes the 51 that
++/// close are within the bar of their own thickness and have Revit's volume; of the 11 that do
++/// not close 8 are over that bar.
++const SPLINE_PROFILE_OPEN_REFUSAL: &str =
++    "spline profile: the saved mesh does not close";
++
+ /// How far above its base a wall's saved mesh must start, and below its top,
+ /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
+ /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
+@@ -1151,6 +1158,20 @@ fn attach_impl(
+             }
+             return Ok(());
+         }
++        if element.meshes.used_spline_profile && element.meshes.open_edges() > 0 {
++            // bim-ootb patch 0008: as the railing below, by what the mesh itself shows.
++            let reason = partial_refusal(&element.meshes, strict)
++                .unwrap_or_else(|| SPLINE_PROFILE_OPEN_REFUSAL.into());
++            if let Some(indices) = by_id.get(&element.identity.element_id) {
++                report.partial += indices.len();
++                refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
++            }
++            if let Some(&index) = hosts.get(&element.identity.element_id) {
++                report.embed_partial += 1;
++                refusals.push((index, reason));
++            }
++            return Ok(());
++        }
+         if element.meshes.needed_recovery
+             && category == Some(crate::partition_element_records::OST_STAIRS_RAILING)
+         {
+diff --git a/src/research/native_parametric_surface.rs b/src/research/native_parametric_surface.rs
+index 57fd2736..6e4bfac0 100644
+--- a/src/research/native_parametric_surface.rs
++++ b/src/research/native_parametric_surface.rs
+@@ -297,6 +297,7 @@ impl Curve {
+                 Ok(Self::Hermite { nodes, range })
+             }
+             "GNurbSpline" => {
++                crate::native_saved_mesh::recovery::note_spline_profile(); // bim-ootb patch 0008
+                 let degree = o.fields["m_Degree"].as_u64().context("spline degree")?;
+                 ensure!((1..=5).contains(&degree), "unsupported spline degree");
+                 let degree = degree as usize;
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 010d652d..8b030c23 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -4091,6 +4091,10 @@ pub struct GraphicsMeshes {
+     /// looks at the owning element: its category and the box it would replace.
+     #[serde(default, skip_serializing_if = "is_false")]
+     pub needed_recovery: bool,
++    /// bim-ootb patch 0008: decoding this mesh read a spline profile (patch 0007).
++    /// Body admission then asks that the mesh closes: see [`GraphicsMeshes::open_edges`].
++    #[serde(default, skip_serializing_if = "is_false")]
++    pub used_spline_profile: bool,
+     pub primitives: Vec<Primitive>,
+     pub diagnostics: Vec<String>,
+     pub unbounded_faces: usize,
+@@ -4106,6 +4110,44 @@ pub struct GraphicsMeshes {
+     #[serde(default)]
+     pub profile_observations: Vec<String>,
+ }
++impl GraphicsMeshes {
++    /// bim-ootb patch 0008: the edges of this mesh that belong to one triangle only, with
++    /// corners that share a place (to 0.01 mm) counted as one. 0 = the mesh closes.
++    /// Hidden primitives and triangles with two corners in one place are left out.
++    pub fn open_edges(&self) -> usize {
++        const STEP_FEET: f64 = 0.00001 / 0.3048;
++        let mut ids: BTreeMap<[i64; 3], u32> = BTreeMap::new();
++        let mut edges: BTreeMap<(u32, u32), u32> = BTreeMap::new();
++        for primitive in self.primitives.iter().filter(|p| !p.hidden) {
++            let mut local = Vec::with_capacity(primitive.vertices.len());
++            for v in &primitive.vertices {
++                let key = [
++                    (v[0] / STEP_FEET).round() as i64,
++                    (v[1] / STEP_FEET).round() as i64,
++                    (v[2] / STEP_FEET).round() as i64,
++                ];
++                let next = ids.len() as u32;
++                local.push(*ids.entry(key).or_insert(next));
++            }
++            for t in &primitive.triangles {
++                let (Some(&a), Some(&b), Some(&c)) = (
++                    local.get(t[0] as usize),
++                    local.get(t[1] as usize),
++                    local.get(t[2] as usize),
++                ) else {
++                    continue;
++                };
++                if a == b || b == c || a == c {
++                    continue;
++                }
++                for (u, v) in [(a, b), (b, c), (c, a)] {
++                    *edges.entry((u.min(v), u.max(v))).or_insert(0) += 1;
++                }
++            }
++        }
++        edges.values().filter(|n| **n == 1).count()
++    }
++}
+ /// Decode selected saved graphics. Positions and normals are in the owning
+ /// document frame; length units remain Revit internal feet.
+ ///
+@@ -4219,6 +4261,7 @@ pub(crate) fn graphics_impl<'a>(
+     let mut empty_trims = BTreeMap::new();
+     let recover_hermite = hermite_recovery_enabled();
+     recovery::take_needed(); // bim-ootb patch 0005: this element starts clean
++    recovery::take_spline_profile(); // bim-ootb patch 0008: and so does this flag
+     #[cfg(feature = "unstable-research")]
+     let recover_planar_corner = recovery::planar_corner_enabled();
+     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
+@@ -4501,6 +4544,7 @@ pub(crate) fn graphics_impl<'a>(
+             .push("Hermite surface outside the coordinated repair scope".into());
+     }
+     out.needed_recovery = recovery::take_needed() || !hermite_perimeters.is_empty();
++    out.used_spline_profile = recovery::take_spline_profile(); // bim-ootb patch 0008
+     out
+ }
+ fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
+diff --git a/src/research/native_saved_mesh/recovery.rs b/src/research/native_saved_mesh/recovery.rs
+index d571f309..c28b26c3 100644
+--- a/src/research/native_saved_mesh/recovery.rs
++++ b/src/research/native_saved_mesh/recovery.rs
+@@ -36,6 +36,20 @@ pub(crate) fn take_needed() -> bool {
+     NEEDED.replace(false)
+ }
+ 
++// bim-ootb patch 0008: whether the mesh being decoded on this thread read a spline profile
++// (the reader of patch 0007, upstream's draft #2101).
++thread_local! {
++    static SPLINE_PROFILE: Cell<bool> = const { Cell::new(false) };
++}
++
++pub(crate) fn note_spline_profile() {
++    SPLINE_PROFILE.set(true);
++}
++
++pub(crate) fn take_spline_profile() -> bool {
++    SPLINE_PROFILE.replace(false)
++}
++
+ pub(crate) fn switch_enabled(read_environment: impl FnOnce() -> bool) -> bool {
+     #[cfg(feature = "unstable-research")]
+     if let Some(recovery) = RECOVERY.get() {
