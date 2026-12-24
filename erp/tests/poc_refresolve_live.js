@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => { let p = decodeURIComponent(req.
   ok('Sales Order record opened in form view', formOpen);
   const vals = await page.evaluate(() => {
     const out = {};
-    document.querySelectorAll('.idmp-fld[data-ad-column]').forEach(f => { const v = f.querySelector('.val'); out[f.getAttribute('data-ad-column')] = v ? v.innerText.trim() : ''; });
+    document.querySelectorAll('#idmp-form .adf-cell[data-adf-col]').forEach(c => { const v = c.querySelector('[data-box-txt]') || c.querySelector('.cfi'); if (v) out[c.getAttribute('data-adf-col')] = String(v.tagName === 'SELECT' ? (v.selectedOptions[0] || {}).textContent || '' : v.value).trim(); });
     return out;
   });
   console.log('   form values: ' + JSON.stringify(vals));

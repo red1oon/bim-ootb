@@ -304,7 +304,7 @@
       // c.ad_val_rule_id) AS AD_Val_Rule_ID", with validationcode joined on that same COALESCE
       // (migration/iD10/postgresql/202209141520_IDEMPIERE-5396.sql:7,14). Same precedence this function
       // already applies to DefaultValue / AD_Reference_ID / AD_Reference_Value_ID, not a new convention.
-      '       COALESCE(NULLIF(f.AD_Val_Rule_ID, \'\'), c.AD_Val_Rule_ID) as ValRule, c.IsAlwaysUpdateable as AlwaysUpd, c.ColumnSQL as ColSQL, ' +
+      '       COALESCE(NULLIF(f.AD_Val_Rule_ID, \'\'), c.AD_Val_Rule_ID) as ValRule, COALESCE(NULLIF(f.IsAlwaysUpdateable, \'\'), c.IsAlwaysUpdateable) as AlwaysUpd, COALESCE(NULLIF(f.IsUpdateable, \'\'), c.IsUpdateable) as Upd, c.ColumnSQL as ColSQL, ' +
       // §GRID-COLS (ERP_DEPTH_FILM.md): the grid's own columns (GridView.setupFields :409-470) - IsDisplayedGrid, SeqNoGrid, toolbar-only buttons
       '       f.IsDisplayedGrid as DispGrid, f.SeqNoGrid as SeqGrid, COALESCE(NULLIF(f.IsToolbarButton, \'\'), c.IsToolbarButton) as TbBtn, c.IsActive as ColActive, ' +
       // §LF-SHELL item 3: where the field stands in the form (AD_Field_v; ad_form_layout.js)
@@ -356,7 +356,7 @@
         isAlwaysUpdateable: o.AlwaysUpd === 'Y',
         columnSQL: o.ColSQL != null && String(o.ColSQL).trim() !== '' ? String(o.ColSQL) : null,   // §BIMDOC-ADPASS: the reader computes it (GridTable.createSelectSql "(ColumnSQL) AS ColumnName")
         isVirtual: o.ColSQL != null && String(o.ColSQL).trim() !== '',   // §GT.7 AD_Column.ColumnSQL → never editable (GridField.isEditable:445)             // §GT.7 AD_Column.IsAlwaysUpdateable (GridField.isEditable:462)
-        isUpdateable: o.IsUpdateable !== 'N',                // S2B: AD_Column.IsUpdateable (null/Y → updateable; 'N' → display-only on Edit)
+        isUpdateable: (o.Upd === undefined ? o.IsUpdateable : o.Upd) !== 'N',                // S2B: AD_Column.IsUpdateable (null/Y → updateable; 'N' → display-only on Edit)
         isDisplayedGrid: o.DispGrid === undefined ? undefined : o.DispGrid === 'Y',   // §GRID-COLS (undefined = legacy-shape bundle)
         seqNoGrid: o.SeqGrid == null || o.SeqGrid === '' ? 0 : Number(o.SeqGrid),     // GridFieldVO: null SeqNoGrid -> 0
         isToolbarOnlyButton: Number(refId) === 28 && o.TbBtn === 'Y',                // GridField.isToolbarOnlyButton :2734-2737

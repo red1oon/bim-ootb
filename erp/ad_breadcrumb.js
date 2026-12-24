@@ -109,13 +109,7 @@
   // logValue — how a change-log value is shown: WRecordInfo.addLine :487-597 (and RecordTimeLinePanel :268-347, whose plain Date uses the date-only format).
   //   ref = the AD_Reference_ID of the column; h = { yes, no (AD_Message Y / N), lookup(v) -> name or null, dateOnly: true on the Time Line }. A value legacy cannot parse stays as stored.
   var REF = { Integer: 11, Amount: 12, Date: 15, DateTime: 16, List: 17, Table: 18, TableDir: 19, YesNo: 20, Number: 22, Quantity: 29, Search: 30, Payment: 36, CostPrice: 37 };
-  function decimal(v, minFrac, maxFrac) {   // DecimalFormat of DisplayType.getNumberFormat :674-730 for en_US: groups of three, at least minFrac and at most maxFrac decimals
-    var m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(v).trim()); if (!m) return null;
-    var fr = (m[3] || '').replace(/0+$/, ''); if (fr.length > maxFrac) return Number(v).toLocaleString('en-US', { minimumFractionDigits: minFrac, maximumFractionDigits: maxFrac });
-    while (fr.length < minFrac) fr += '0';
-    var ip = m[2].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return (m[1] && /[1-9]/.test(m[2] + fr) ? '-' : '') + ip + (fr ? '.' + fr : '');
-  }
+  function decimal(v, min, max) { return (root.AdDisplay || require('./ad_display.js')).decimal(v, min, max); }   // the one number format (DisplayType.getNumberFormat)
   function logValue(ref, v, h) {
     if (v == null) return ''; var s = String(v), r = Number(ref), x;
     if (r === REF.YesNo) return (s === 'true' || s === 'Y') ? h.yes : h.no;

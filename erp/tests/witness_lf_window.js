@@ -6,6 +6,7 @@
 // ORACLE: tests/fixtures/legacy_window.json, recorded from the running legacy by oracle_legacy_window.js (the sample window, its states, Record Info of its records).
 // ONE browser. A row with nothing to judge says INCONCLUSIVE. LFW_BREAK=<row>[,<row>] breaks what that row watches -> it must FAIL. LFW_SWEEP=<n> bounds W1 (default: every window; LFW_SWEEP=0 skips it).
 // Run: node erp/tests/witness_lf_window.js 2>&1 | tee <log>
+// PROVES: erp/ad_breadcrumb.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), BREAK = (process.env.LFW_BREAK || '').split(','), BK = r => BREAK.indexOf(r) >= 0, LEG = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_window.json'), 'utf8'));

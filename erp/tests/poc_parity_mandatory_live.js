@@ -144,8 +144,8 @@ async function clickNew(page) {
   ok('FALSIFIER-2a — the port is NOT wider than the Java: C_BPartner_ID / M_Warehouse_ID are NOT exempt',
     exempt.bpNotExempt === null && exempt.whNotExempt === null,
     JSON.stringify({ bp: exempt.bpNotExempt, wh: exempt.whNotExempt }));
-  ok('§IMPL F3 respected — the CURATED documentno pin keeps its own `required` (the fold exemption is AD-side only)',
-    exempt.curatedDocnoStillPinned === true, 'curated documentno.required=' + exempt.curatedDocnoStillPinned);
+  ok('the form follows the dictionary, not the hand list: documentno is not `required` in a window (GridField.isMandatory :377-385, §LF-FORMFIELDS)',
+    exempt.curatedDocnoStillPinned === false, 'curated documentno.required=' + exempt.curatedDocnoStillPinned);
 
   // ══ ARM D — the P7.2/P7.3 data-type defaults, asserted against each column's DisplayType in the seed ══
   console.log('\n── D · GridField.defaultFromDatatype:1022-1051 — YesNo→N, numeric→0, *_ID→null (in that order) ──');
@@ -170,8 +170,8 @@ async function clickNew(page) {
       costPriceIsNumber: CORE.mapRefDisplayType(37)
     };
   });
-  judged('a DisplayType-' + dt.freightRef + ' (numeric) mandatory column renders 0, not empty', dt.freightRef ? 1 : 0,
-    String(dt.freightVal) === '0', 'freightamt="' + dt.freightVal + '"');
+  judged('a DisplayType-' + dt.freightRef + ' (numeric) mandatory column renders 0 in legacy\'s text (0.00), not empty', dt.freightRef ? 1 : 0,
+    String(dt.freightVal) === '0.00', 'freightamt="' + dt.freightVal + '"');
   judged('a DisplayType-' + dt.discRef + ' (Yes-No) mandatory column reads N, not empty', dt.discRef ? 1 : 0,
     String(dt.discVal) === 'N', 'isdiscountprinted="' + dt.discVal + '"');
   judged('DisplayType ' + dt.priceListRef + ' (C_OrderLine.PriceList) maps to `number` — DisplayType.isNumeric includes CostPrice 37',

@@ -54,7 +54,7 @@ async function ringSale(st, base, relayUrl, qty) {
   const qi = p.locator('#idmp-inline-mount input[data-col="qtyentered"]').first();
   await qi.fill(String(qty)); await qi.blur(); await sleep(300);
   const uom = (await p.$$eval(sel('c_uom_id') + ' option', o => o.map(x => ({ v: x.value, t: x.text })))).find(o => /^Each/.test(o.t));
-  const tax = (await p.$$eval(sel('c_tax_id') + ' option', o => o.map(x => ({ v: x.value, t: x.text })))).find(o => /^Standard \(104\)/.test(o.t));
+  const tax = (await p.$$eval(sel('c_tax_id') + ' option', o => o.map(x => ({ v: x.value, t: x.text })))).find(o => o.t === "Standard");
   if (uom) await p.selectOption(sel('c_uom_id'), uom.v); if (tax) await p.selectOption(sel('c_tax_id'), tax.v);
   const pe = p.locator('#idmp-inline-mount input[data-col="priceentered"]').first();
   await pe.fill('61.75'); await pe.blur();

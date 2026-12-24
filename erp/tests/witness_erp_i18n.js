@@ -212,7 +212,7 @@ async function switchVia(page, sel, lang) {
   const st0 = await state();
   say('§W-ERP-I18N session-setup opened=' + okOpen + ' wins=' + st0.wins + ' active=' + JSON.stringify(st0.active) + ' nav=' + JSON.stringify(st0.nav) + ' form=' + st0.form + ' record=' + st0.rec);
   const recNo = (s) => { const m = /(\d+)\D+(\d+)\s*$/.exec(s || ''); return m ? m[1] + '/' + m[2] : null; };
-  const formBase = {};   // the English form labels (curated crud specs carry their own English, e.g. "Price List (ID)")
+  const formBase = {};   // the English form labels (the dictionary's own)
   const SEQ = LOCALES.concat(['en_US']);   // ends back in English: the round trip must restore the baseline exactly
   for (let si = 0; si < SEQ.length; si++) {
     const lang = SEQ[si], second = si > 0 && lang === 'en_US';
@@ -223,7 +223,6 @@ async function switchVia(page, sel, lang) {
       tabs: window.IdmpGridTab.tabs().map(t => t.name),
       wintabs: [...document.querySelectorAll('.idmp-wintab .lbl')].map(e => e.textContent),
       form: [...document.querySelectorAll('#idmp-form .cfrow')].map(r => [r.getAttribute('data-row'), (r.querySelector('.cfl') || {}).firstChild ? r.querySelector('.cfl').firstChild.nodeValue : '']),
-      formRO: [...document.querySelectorAll('#idmp-form .idmp-fld')].map(r => [String(r.getAttribute('data-ad-column') || '').toLowerCase(), (r.querySelector('label') || {}).textContent || '']),
       tbNew: (document.querySelector('#idmp-toolbar [data-tb="new"]') || {}).textContent || '',
       tbToggle: (document.querySelector('#idmp-toolbar [data-tb="toggle"]') || {}).textContent || '',
       nav: (document.getElementById('idmp-recinfo-link') || {}).textContent || '' }));
@@ -234,7 +233,7 @@ async function switchVia(page, sel, lang) {
     const judge = (kind, got, oracle, en, label) => { C[kind][1]++; if (oracle) C[kind][0]++; const exp = oracle || en; if (norm(got) !== norm(exp)) { C[kind][2]++; if (mis.length < 6) mis.push(kind + ':' + label + '=' + JSON.stringify(norm(got)) + '≠' + JSON.stringify(norm(exp))); } };
     snap.menu.forEach(([id, t]) => judge('menu', t, menuOracle(lang, id), enMenu(id), 'm' + id));
     snap.tabs.forEach((t, i) => soTabs[i] && judge('tab', t, tabOracle(lang, soTabs[i].id), soTabs[i].en, 't' + soTabs[i].id));
-    const formRows = snap.form.length ? snap.form : snap.formRO;
+    const formRows = snap.form;
     formRows.forEach(([col, t]) => { const c = String(col).toLowerCase(), f = soForm[c]; if (!f) return;
       if (lang === 'en_US' && !second) formBase[c] = String(t).trim();
       judge('field', String(t).trim(), fieldOracle(lang, f.id), formBase[c] != null ? formBase[c] : f.en, 'f' + f.id); });
