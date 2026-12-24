@@ -30,7 +30,7 @@
     if (d.table === 'AD_PrintFormatItem' && rv > 0) s += ' AND (t.ad_column_id IN (SELECT ad_column_id FROM ad_reportview_column WHERE ad_reportview_id=' + rv + " AND isactive='Y') OR (SELECT count(*) FROM ad_reportview_column WHERE ad_reportview_id=" + rv + " AND isactive='Y')=0)";
     return s + ' AND t.ad_client_id IN (0,' + (Number(o.clientId) || 0) + ')';
   }
-  // load — the two lists (:461-520): the yes rows first, by number (no number last), then name; one yes row the role may not change makes the whole tab read-only
+  // load — the two lists (:461-520): the yes rows by number (no number last), then name; the others by name; one yes row the role may not change makes the whole tab read-only
   function load(d, rows, canUpdate, collate) {
     var cmp = collate || function (a, b) { return a < b ? -1 : a > b ? 1 : 0; }, nul = function (v) { return v == null || v === '' ? Infinity : Number(v); }, st = { d: d, no: [], yes: [], selNo: [], selYes: [], changed: false, readWrite: true };
     (rows || []).map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) {
@@ -38,10 +38,12 @@
       var p = nul(a.r.s), q = nul(b.r.s); return p !== q ? (p < q ? -1 : 1) : cmp(String(a.r.n == null ? '' : a.r.n), String(b.r.n == null ? '' : b.r.n)) || a.i - b.i;
     }).forEach(function (x) {
       var r = x.r, seq = Math.trunc(Number(r.s) || 0), y = d.yesNo ? yes(r.y) : seq !== 0, e = { key: r.k, name: r.n == null || String(r.n).trim() === '' ? '<' + r.k + '>' : String(r.n), sort: seq, yes: y, upd: !!canUpdate(Number(r.c), Number(r.o)) };
-      (y ? st.yes : st.no).push(e); if (y && !e.upd) st.readWrite = false;
+      if (y) st.yes.push(e); else st.no.splice(place(st.no, e.name), 0, e); if (y && !e.upd) st.readWrite = false;
     });
     return st;
   }
+  // place — noModel.addElement :146-160: the available list is kept in String.compareTo order, an equal name going in where Arrays.binarySearch meets it
+  function place(list, name) { var lo = 0, hi = list.length - 1; while (lo <= hi) { var m = (lo + hi) >>> 1, n = list[m].name; if (n < name) lo = m + 1; else if (n > name) hi = m - 1; else return m; } return lo; }
   function picked(list, sel) { return sel.map(function (i) { return list[i]; }).filter(Boolean); }
   // across — migrateValueAcrossLists :556-575, migrateLists :583-616: every selected item goes in at the place of the other list's selected item (else at the top), one after the other, so the last one stands first
   function across(st, toYes, at) {
