@@ -22,6 +22,7 @@
   function notNullColumns() { return global.AD_DDL_NOTNULL || (NODE ? require('./ad_ddl_notnull.js') : null); }
   function num(v) { return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v; }   // as model_layer.js ddlDefaults reads ad_ddl_default
   function rowsOf(db, sql) { var r = db.exec(sql); return r.length ? r[0].values : []; }
+  function pick(db, t, what, where) { return rowsOf(db, 'SELECT ' + what + ' FROM "' + t + '" WHERE ' + where + ' LIMIT 1'); }   // one row of a table the lists name
   // the missing DEFAULTs go into ad_ddl_default, so a record a user saves gets them too (Trx.insert, _fillDdlDefaults: PO.saveNew leaves a null column out, the DEFAULT fills it). Returns { added, by: table -> { column: default } }.
   function addDefaults(db, D) {
     var by = {}, added = 0, st;
@@ -34,7 +35,7 @@
     var n = 0;
     rows.forEach(function (d) {
       var cs = d.columns, use = cs.filter(function (c) { return !skip(d.table, c); }), prev = [];
-      if (!use.length || !rowsOf(db, 'SELECT 1 FROM "' + d.table + '" WHERE ' + use.map(function (c) { return '"' + c + '" IS NULL'; }).join(' OR ') + ' LIMIT 1').length) return;
+      if (!use.length || !pick(db, d.table, '1', use.map(function (c) { return '"' + c + '" IS NULL'; }).join(' OR ')).length) return;
       var st = db.prepare('UPDATE "' + d.table + '" SET ' + use.map(function (c) { return '"' + c + '"=COALESCE("' + c + '",?)'; }).join(',') + ' WHERE "' + d.key + '" BETWEEN ? AND ? AND (' + use.map(function (c) { return '"' + c + '" IS NULL'; }).join(' OR ') + ')');
       d.sets.forEach(function (s) {
         var v = prev = cs.map(function (c, i) { return s[0][i] === '' || s[0][i] === undefined ? prev[i] : s[0][i]; }), vals = use.map(function (c) { return v[cs.indexOf(c)]; });
@@ -50,9 +51,9 @@
   var SETTLED = "('CO','CL','RE')", OPEN = "('DR','IP','IN')";
   function list(s) { var o = {}; String(s || '').split(',').forEach(function (x) { o[x] = 1; }); return o; }
   function context(db, NN, by, D, skip) {   // D = R.completion; docs = the dictionary's document tables; parents = child table -> such a table its parent-link column names
-    var x = { NN: NN, by: by, skip: skip, D: { classes: list(D.classes), noApprove: list(D.no_approve), noClose: list(D.no_close), carries: D.carries }, ids: {}, docs: {}, parents: {} };
-    rowsOf(db, "SELECT lower(t.tablename), t.ad_table_id, SUM(c.columnname='DocStatus'), SUM(c.columnname='Processed') FROM ad_table t JOIN ad_column c ON c.ad_table_id=t.ad_table_id WHERE c.columnname IN ('DocStatus','Processed','Posted') GROUP BY t.ad_table_id").forEach(function (r) { x.ids[r[0]] = r[1]; if (r[2] && r[3]) x.docs[r[0]] = 1; });
-    rowsOf(db, "SELECT lower(t.tablename), lower(c.columnname) FROM ad_table t JOIN ad_column c ON c.ad_table_id=t.ad_table_id WHERE c.isparent='Y' AND lower(c.columnname) LIKE '%\\_id' ESCAPE '\\'").forEach(function (r) { var p = r[1].slice(0, -3); if (p !== r[0] && x.docs[p] && !x.docs[r[0]] && (!x.parents[r[0]] || x.D.carries[r[0]] === p)) x.parents[r[0]] = p; });
+    var x = { NN: NN, by: by, skip: skip, D: { classes: list(D.classes), noApprove: list(D.no_approve), noClose: list(D.no_close), carries: D.carries }, ids: {}, docs: {}, parents: {} }, keys = [];
+    rowsOf(db, "SELECT lower(t.tablename), t.ad_table_id, SUM(c.columnname='DocStatus'), SUM(c.columnname='Processed'), t.tablename FROM ad_table t JOIN ad_column c ON c.ad_table_id=t.ad_table_id WHERE c.columnname IN ('DocStatus','Processed','Posted') GROUP BY t.ad_table_id").forEach(function (r) { x.ids[r[0]] = r[1]; if (r[2] && r[3]) { x.docs[r[0]] = 1; keys.push(lit(r[4] + '_ID')); } });
+    rowsOf(db, "SELECT lower(t.tablename), lower(c.columnname) FROM ad_table t JOIN ad_column c ON c.ad_table_id=t.ad_table_id WHERE c.isparent='Y' AND c.columnname IN (" + keys.join(',') + ')').forEach(function (r) { var p = r[1].slice(0, -3); if (!x.docs[r[0]] && (!x.parents[r[0]] || x.D.carries[r[0]] === p)) x.parents[r[0]] = p; });
     return x;
   }
   function cellsOf(db, t, x) {
@@ -73,22 +74,22 @@
   function fromDefaults(db, x) {
     var n = 0, names = rowsOf(db, "SELECT lower(name) FROM sqlite_master WHERE type='table'").map(function (r) { return r[0]; });
     names.sort(function (a, b) { return (x.parents[a] ? 1 : 0) - (x.parents[b] ? 1 : 0); }).forEach(function (t) {   // a header before its lines: they take its Processed
-      if (!x.NN[t] || !rowsOf(db, 'SELECT 1 FROM "' + t + '" LIMIT 1').length) return;
-      var cs = cellsOf(db, t, x), bind = function () { return [].concat.apply([], cs.map(function (c) { return c.bind; })); }; if (!cs.length) return;
-      db.run('UPDATE "' + t + '" SET ' + cs.map(function (c) { return '"' + c.c + '"=COALESCE("' + c.c + '",' + c.sql + ')'; }).join(',') + ' WHERE ' + cs.map(function (c) { return '("' + c.c + '" IS NULL AND ' + c.sql + ' IS NOT NULL)'; }).join(' OR '), bind().concat(bind())); n += db.getRowsModified();
+      if (!x.NN[t] || !pick(db, t, '1', '1').length) return;
+      var cs = cellsOf(db, t, x), bind = function (l) { return [].concat.apply([], l.map(function (c) { return c.bind; })); }, plain = function (c) { return c.sql === '?'; }; if (!cs.length) return;
+      db.run('UPDATE "' + t + '" SET ' + cs.map(function (c) { return '"' + c.c + '"=COALESCE("' + c.c + '",' + c.sql + ')'; }).join(',') + ' WHERE ' + cs.map(function (c) { return plain(c) ? '"' + c.c + '" IS NULL' : '("' + c.c + '" IS NULL AND ' + c.sql + ' IS NOT NULL)'; }).join(' OR '), bind(cs).concat(bind(cs.filter(function (c) { return !plain(c); })))); n += db.getRowsModified();
     });
     return n;
   }
   // written(db, t, key, id, c): the value the step gives this cell of this row where the seed left it NULL; undefined = the step gives none (the column may be NULL in legacy, or no source says).
   //   Read by the guarded journal replay (ws_kernel.js guardEntry): an entry recorded before the step says old = null for such a cell.
   function written(db, t, key, id, c) {
-    var R = rowsData(), NN = notNullColumns(), out, by = {}; if (!R || !NN || !NN[t] || NN[t].replace(/\*/g, '').split(',').indexOf(c) < 0) return undefined;
+    var R = rowsData(), NN = notNullColumns(), out, by = {}, at = '"' + key + '"=' + lit(id); if (!R || !NN || !NN[t] || NN[t].replace(/\*/g, '').split(',').indexOf(c) < 0) return undefined;
     R.rows.forEach(function (d) { var i = d.columns.indexOf(c); if (d.table !== t || i < 0 || out !== undefined) return;
-      var row = d.key === key ? [[id]] : rowsOf(db, 'SELECT "' + d.key + '" FROM "' + t + '" WHERE "' + key + '"=' + lit(id)), k = row.length ? row[0][0] : null, prev = [];
+      var row = d.key === key ? [[id]] : pick(db, t, '"' + d.key + '"', at), k = row.length ? row[0][0] : null, prev = [];
       d.sets.forEach(function (s) { prev = d.columns.map(function (x, j) { return s[0][j] === '' || s[0][j] === undefined ? prev[j] : s[0][j]; }); if (prev[i] != null && s.slice(1).some(function (r) { return Array.isArray(r) ? k >= r[0] && k <= r[1] : String(r) === String(k); })) out = prev[i]; }); });
     if (out !== undefined) return out;
     by[t] = {}; rowsOf(db, "SELECT lower(columnname), defaultvalue FROM ad_ddl_default WHERE lower(tablename)='" + t + "'").forEach(function (r) { by[t][r[0]] = r[1]; });
-    cellsOf(db, t, context(db, NN, by, R.completion, function () { return false; })).forEach(function (e) { if (e.c !== c) return; var r = rowsOf(db, 'SELECT ' + e.sql.replace('?', function () { return lit(e.bind[0]); }) + ' FROM "' + t + '" WHERE "' + key + '"=' + lit(id)); if (r.length && r[0][0] != null) out = r[0][0]; });
+    cellsOf(db, t, context(db, NN, by, R.completion, function () { return false; })).forEach(function (e) { if (e.c !== c) return; var r = pick(db, t, e.sql.replace('?', function () { return lit(e.bind[0]); }), at); if (r.length && r[0][0] != null) out = r[0][0]; });
     return out;
   }
   function lit(v) { return v == null ? 'NULL' : typeof v === 'number' ? String(v) : "'" + String(v).replace(/'/g, "''") + "'"; }
