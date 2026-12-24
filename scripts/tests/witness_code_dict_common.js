@@ -24,7 +24,7 @@ const done = verdictLine => { say(verdictLine); if (arg('--log')) fs.writeFileSy
 
 // C1's independent side: "file:line table mode" as read in the text of five shared files (comm_store.js: its first ten statements)
 const HAND = {
-  'common/model_views.js': ['21 model_views DDL', '23 rvt_x_view DDL', '77 model_views W', '78 model_views W', '86 rvt_x_view W', '87 rvt_x_view W', '95 model_views R'],
+  'common/model_views.js': ['25 model_views DDL', '27 rvt_x_view DDL', '118 model_views W', '119 model_views W', '127 rvt_x_view W', '128 rvt_x_view W', '136 model_views R'],
   'common/room_outline.js': ['251 ifc_spaces R', '261 sqlite_master R', '263 ifc_spaces R', '266 sqlite_master R', '267 spatial_structure DDL', '271 spatial_structure DDL', '274 spatial_structure R', '275 spatial_structure R',
     '288 spatial_structure W', '291 spatial_structure W', '298 spatial_structure R', '307 spatial_structure W', '308 rel_contained_in_space W', '311 sqlite_master R', '311 rel_contained_in_space DDL', '312 rel_contained_in_space R',
     '315 elements_meta R', '315 element_transforms R', '316 rel_contained_in_space W'],
@@ -63,7 +63,7 @@ const manifest = list => JSON.stringify({ modules: Object.fromEntries(list.map(f
     .invariant('no common file failed to parse, and no statement is DIFF', () => common.parseErrors.length === 0 && common.stats.diff === 0)
     .redControl(rs => { rs[0].ok = false; return rs; }).run(say);
   const sameAsHand = c1rows.filter(r => r.ok).length;
-  const red1 = !same(got('common/model_views.js'), HAND['common/model_views.js'].map(x => x.replace(/^95 /, '96 ')));
+  const red1 = !same(got('common/model_views.js'), HAND['common/model_views.js'].map(x => x.replace(/^136 /, '137 ')));
 
   // C2 LoadedBy = a plain read of the three manifests
   const plain = f => ['viewer', 'modeller', 'erp'].filter(a => read(a + '/modules.json').includes('"' + f + '"')).join(', ');   // the manifest's text names the file, whole

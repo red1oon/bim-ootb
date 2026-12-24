@@ -16,6 +16,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const paths = require('../witness_kit/paths.js');
 const GB = require('./lib/global_binding.js');   // JASAD R2: which module global a local name stands for, per declaration
 const DN = require('./lib/data_names.js');   // JASAD L1: property-set / property names in data roles (CF_DataName)
+const ERP = require('./lib/erp_schema.js');   // JASAD V1b: the ERP's reference schema = the started kernel's own database
 const DictSave = require('../common/dict_save.js');   // JASAD G2a: the ONE save engine; its sqlOf() is the text of a DictSave call (no second builder here)
 
 const MARK = '\u0001';                       // stands for a run-time part (${…} or a non-literal '+' operand)
@@ -405,12 +406,16 @@ async function build(o) {
   // (an older building lacks a newer column), so each building DB is also kept as its own schema, with the ERP seed beside it.
   // A statement is judged on the first schema that prepares it.
   const tableSrc = new Map(), schemaOf = f => { const d = new SQL.Database(fs.readFileSync(f)); const r = d.exec("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 ELSE 2 END"); d.close(); return r[0] ? r[0].values : []; };
-  const perFile = refs.map(f => ({ f, rows: schemaOf(f) }));
+  // JASAD V1b: the ERP seed is asked through the app's own start (scripts/lib/erp_schema.js). The tables the seed file has join here; the ones only the start adds, and the indexes, join after
+  // the code's own CREATEs (below): a page may run an overlay the headless kernel does not, and its CREATE is then the table's shape.
+  const erp = await ERP.ofRefs(refs), stack = SQL.stackSave && SQL.stackSave(), isSeed = f => !!erp && f === erp.file, atSeed = r => ERP.isTable(r) && erp.seedNames.has(ERP.nameOf(r)), bootRows = erp ? erp.rows.filter(r => !atSeed(r)) : [];
+  const perFile = refs.map(f => ({ f, rows: isSeed(f) ? erp.rows.filter(atSeed) : schemaOf(f) }));
   const load = (db, rows, src) => { let n = 0; for (const [type, name, sql] of rows) { try { db.exec(sql); n++; if (src && (type === 'table' || type === 'view')) tableSrc.set(String(name).toLowerCase(), src); } catch (e) { /* already there, or a module sql.js lacks */ } } return n; };
   const ref = new SQL.Database(), schemas = [{ name: 'union', db: ref }];
-  for (const { f, rows } of perFile) log(`§CODE_DICT_REF file=${path.basename(f)} objects=${rows.length} added_to_union=${load(ref, rows, 'db:' + path.basename(f))}`);
-  const erpRows = perFile.filter(x => /ad_seed\.db$/.test(x.f)).flatMap(x => x.rows);
-  for (const { f, rows } of perFile) if (!/ad_seed\.db$/.test(f)) { const d = new SQL.Database(); load(d, rows); load(d, erpRows); schemas.push({ name: path.basename(f), db: d }); }
+  for (const { f, rows } of perFile) log(`§CODE_DICT_REF file=${path.basename(f)} objects=${rows.length} added_to_union=${load(ref, rows, 'db:' + path.basename(f))}${isSeed(f) ? ' ' + ERP.say(erp) : ''}`);
+  if (!erp) log('§CODE_DICT_REF file=ad_seed.db objects=0 added_to_union=0 erp_schema=none why="no erp/ad_seed.db among the reference files"');
+  const erpRows = perFile.filter(x => isSeed(x.f)).flatMap(x => x.rows);
+  for (const { f, rows } of perFile) if (!isSeed(f)) { const d = new SQL.Database(); load(d, rows); load(d, erpRows); schemas.push({ name: path.basename(f), db: d }); }
   const MF = manifests(root), scans = o.scans || new Map();
   const dnMs0 = DN.ms();
   const files = listFiles(root, app).filter(f => app !== 'common' || !VENDORED.test(f)), scanned = [], parseErrors = [];
@@ -448,10 +453,13 @@ async function build(o) {
   ddlUnits.sort((a, b) => shared(a.file) - shared(b.file) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
   const ddlRuns = ddlUnits.flatMap(u => splitStatements(u.text).filter(st => /^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)).map(st => ({ u, st })));
   //    an ALTER is run again after every CREATE: one may add a column to a table that a file later in this order creates
-  for (const { u, st } of ddlRuns.concat(ddlRuns.filter(x => /^\s*ALTER/i.test(x.st)))) {
+  const runDdl = list => { for (const { u, st } of list) {
     const t = tokenize(st).acc.find(a => a.mode === 'DDL');
     schemas.forEach((sc, i) => { try { sc.db.exec(st); if (i === 0 && t && /^\s*CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)/i.test(st) && !tableSrc.has(t.table)) tableSrc.set(t.table, 'code:' + u.file + ':' + u.line); } catch (e) { /* exists already or unsupported module */ } });
-  }
+  } };
+  runDdl(ddlRuns);
+  if (bootRows.length) log(`§CODE_DICT_REF file=ad_seed.db+boot objects=${bootRows.length} added_to_union=${load(ref, bootRows, 'db:ad_seed.db+boot')}`);   // the union only: no building file varies the ERP's tables
+  runDdl(ddlRuns.filter(x => /^\s*ALTER/i.test(x.st)));
   for (const sc of schemas) sc.roots = rootMap(sc.db);
   const roots = schemas[0].roots;
   /** First schema that prepares the statement; '?' for a run-time part first, then nothing, then 1 (a fragment, not a value). */
@@ -564,6 +572,7 @@ async function build(o) {
   const modules = files.map(f => { const by = MF.loadedBy(f), from = app === 'common' ? by.find(a => MF.entry(a, f)) : app, m = from ? MF.entry(from, f) : null;   // R1: a shared file is "in a manifest" when any app lists it; load / owner / deps are the first app's that has it as a module
     return { app, file: f, inManifest: (app === 'common' ? by.length : m) ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0, loadedBy: by.join(', ') }; });
   schemas.forEach(sc => sc.db.close());
+  if (stack) SQL.stackRestore(stack);   // sql.js keeps the stack space of every exec that throws (a CREATE of a table that is there): given back, or a process that builds often (an editor) runs out of it
   return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
     fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
 }
