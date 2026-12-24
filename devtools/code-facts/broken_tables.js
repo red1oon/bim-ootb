@@ -19,7 +19,7 @@ const TOOL = path.join(__dirname, '..', '..');
 const F = require('./fields.js');
 const G = () => require(path.join(TOOL, 'scripts', 'gen_code_dict.js'));
 const OK = c => c === 'EXACT' || c === 'PARTIAL';
-const GEN_FILES = ['scripts/gen_code_dict.js', 'scripts/lib/data_names.js', 'common/dict_save.js', 'devtools/code-facts/broken_tables.js'];
+const GEN_FILES = ['scripts/gen_code_dict.js', 'scripts/lib/erp_schema.js', 'scripts/lib/data_names.js', 'common/dict_save.js', 'devtools/code-facts/broken_tables.js'];
 
 /** What the dictionary may read of a tree: the apps' and common's own .js / .mjs, and their module lists. Which of these it does read is build()'s own rule. */
 const wanted = f => (G().APPS.includes(f.split('/')[0]) || f.startsWith('common/')) && (/\.m?js$/.test(f) || /\/modules\.json$/.test(f));
@@ -58,6 +58,7 @@ async function baseStatements(root, ref, refsOf) {
   const io = require(path.join(TOOL, 'scripts', 'lib', 'manifest_source.js')).gitIo(root, ref), h = crypto.createHash('sha1');
   GEN_FILES.forEach(f => h.update(fs.readFileSync(path.join(TOOL, f))));
   for (const app of G().APPS) for (const r of refsOf(app)) { const s = fs.statSync(r); h.update([app, path.basename(r), s.size, Math.round(s.mtimeMs)].join('|') + '\n'); }
+  const erp = await require(path.join(TOOL, 'scripts', 'lib', 'erp_schema.js')).ofRefs(refsOf('erp')); if (erp) h.update(JSON.stringify(erp.rows));   // JASAD V1b: the ERP's tables are the started kernel's, not the seed file's alone
   const file = path.join(F.cacheDir(), io.sha + '_' + h.digest('hex').slice(0, 10) + '.tables.json');
   if (fs.existsSync(file)) return Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), { sha: io.sha, cached: true });
   const names = io.list('').filter(wanted); io.prefetch(names);

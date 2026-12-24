@@ -136,7 +136,7 @@ const provedNew = r => r.runs && r.dict_exact;
 (async () => {
   const SQL = await require(paths.nodeModule('sql.js'))(), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-  const seed = new Map(); { const d = new SQL.Database(fs.readFileSync(path.join(ROOT, SEED))); d.exec("SELECT name, sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL")[0].values.forEach(v => seed.set(v[0].toLowerCase(), v[1])); d.close(); }
+  const seed = new Map(); (await require(path.join(ROOT, 'scripts', 'lib', 'erp_schema.js')).rows(ROOT)).rows.filter(r => r[0] === 'table').forEach(r => seed.set(r[1].toLowerCase(), r[2]));   // JASAD V1b: the same rows the dictionary judges on (the started kernel's)
 
   // the frozen rows are their commit's own: the freeze is read again from that commit (judged when it is in this clone)
   let refrozen = 0, reachable = 0;

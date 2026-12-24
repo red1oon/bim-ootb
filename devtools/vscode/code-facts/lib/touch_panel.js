@@ -81,7 +81,7 @@ function build(st, model, file, line) {
   const asked = codeDict.ask(st, 'touches', [file, fn.Name]);   // ONE implementation: the saved question `code-facts q @touches <file> <function>`
   if (!asked.ok) return { ok: false, why: asked.why, file, line, fn, message: asked.why };
   const rows = asked.rows, steps = codeDict.outline(st, file, fn), lit = [], notOnPicture = [], seen = new Map();
-  const erp = new Set(new st.Query('CF_Table', 'Source=?').setParameters('db:ad_seed.db').setSelectColumns('Name').list().map(t => t.Name));
+  const erp = new Set(new st.Query('CF_Table', 'Source LIKE ?').setParameters('db:ad_seed.db%').setSelectColumns('Name').list().map(t => t.Name));
   // G14: the rows that are a call through the shared object, and the rows tied by name only
   const own = owners(st), q = (t, w, p, cols) => { try { return new st.Query(t, w).setParameters(...p).setSelectColumns(...cols).list(); } catch (e) { return []; } };
   const called = new Set(q('CF_Call', 'File=? AND FunctionName=? AND FunctionLine=? AND How=?', [file, fn.Name, fn.Line, 'shared object'], ['Line', 'Callee']).map(c => c.Line + '|' + String(c.Callee).replace(/^[^.]*\./, '')));
