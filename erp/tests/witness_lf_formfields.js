@@ -47,8 +47,7 @@ const READ_FORM = () => { const vis = e => !!e && e.offsetParent !== null, root 
     const closeAll = async () => { await pg.evaluate(() => { Array.from(document.querySelectorAll('#idmp-wintabs .idmp-wintab .x')).forEach(x => x.click()); }); await wait(150); };
     const zoom = async (t, id) => { const w = (await sql("SELECT ad_window_id AS w, po_window_id AS p FROM ad_table WHERE tablename='" + t + "'"))[0], c = await sql("SELECT 1 AS x FROM pragma_table_info('" + t.toLowerCase() + "') WHERE lower(name)='issotrx'"), so = c.length ? (await sql('SELECT issotrx AS x FROM ' + t + ' WHERE ' + t + '_id=' + id))[0] : null; await pg.evaluate(a => window.IdmpHost.zoom(a[0], null, a[1]), [so && so.x === 'N' && w.p ? w.p : w.w, id]); await wait(1500); };
     const typed = async (col, t) => { const l = pg.locator('#idmp-inline-mount [data-col="' + col + '"]:not(span)').first(); await l.click(); await l.fill(''); await l.pressSequentially(t); await pg.keyboard.press('Tab'); await wait(300); return l.inputValue(); }, form = () => pg.evaluate(() => window.__crud.formValues());
-    // D S4 L C E G: the dialogs behind the buttons and the rest of the open list (lff_dialogs.js)
-    if (WANT('D')) await require('./lff_dialogs.js').run(pg, ok, BK, { sql, zoom, closeAll, wait, form }); if (!WANT('A')) throw { only: 1 };
+    if (WANT('A')) {
     // A1 A2 A3 A5: the recorded records
     { const T = { bn: 0, n: 0, eq: 0, data: 0, open: 0, kn: 0, keq: 0, gn: 0, geq: 0, sn: 0, seq: 0 }, bad = [], kbad = [], gbad = [], sbad = {}, dat = [], opn = [];
       const norm = v => v == null || v === '' ? '' : /^-?\d+(\.\d+)?$/.test(String(v)) ? String(Number(v)) : String(v).replace('T', ' ').replace(/\.0+$/, '').replace(/ 00:00:00$/, '');
@@ -121,6 +120,9 @@ const READ_FORM = () => { const vis = e => !!e && e.offsetParent !== null, root 
           if (f.kind === 'number' && f.raw !== '' && f.value !== D.number(f.ref, f.raw)) d.push(f.col + ' ' + J(f.value)); if ((f.kind === 'date' || f.kind === 'datetime') && f.value !== '' && !/^\d\d\/\d\d\/\d{4}( \d{1,2}:\d\d:\d\d [AP]M)?$/.test(f.value)) d.push(f.col + ' ' + J(f.value)); if (f.kind === 'combo' && f.raw && f.value === '') { unres++; un[f.col] = (un[f.col] || 0) + 1; } });
         if (!d.length) good++; else bad.push(w.n + ': ' + d.slice(0, 4).join(', ')); await closeAll(); }
       ok('P1', 'every window of the menu: no key after or before a text, no star on a Yes-No, every number and date in legacy\'s pattern', max === 0 || !judged ? null : good === judged, good + ' of ' + judged + ' windows, ' + vals + ' values shown (' + empty + ' windows with no record; ' + unopened + ' of ' + Math.min(max, wins.length) + ' not opened; ' + unres + ' lookups blank because the seed lacks the row: ' + J(un) + ') ' + Math.round((Date.now() - t0) / 1000) + ' s' + (bad.length ? ' bad=' + bad.slice(0, 25).join(' ; ') : '')); }
+    }
+    // D S4 L C E F G: the dialogs behind the buttons and the rest of the open list (lff_dialogs.js); last, because they save an address, an instance and a picture
+    if (WANT('D')) await require('./lff_dialogs.js').run(pg, ok, BK, { sql, zoom, closeAll, wait, form });
     const real = errs.filter(e => !/ResizeObserver/.test(e)); ok('E', 'no page errors', real.length === 0, real.slice(0, 3).join(' | '));
   } catch (e) { if (!e.only) console.log('§LFF ERR ' + (e.stack || e).slice(0, 900)), fail++; } finally { await b.close(); srv.close(); }
   done();
