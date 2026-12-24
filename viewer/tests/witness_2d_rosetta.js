@@ -27,12 +27,15 @@
 //   · RS_BREAK=nooutline (nothing drawn below the cut: RS9, RS10, RS12 fail) · RS_BREAK=solid (hidden lines drawn as seen: RS10 fails) · RS_BREAK=level (every height 100 mm off: RS11 fails) · RS_BREAK=noframe (the view is not fitted: RS13 fails in the page).
 // Run: NODE_PATH=<bim-ootb>/node_modules RS_DB=<viewer db made from the IFC> RS_DXF=<folder of DXF sheets> [RS_ENGINE=page] node viewer/tests/witness_2d_rosetta.js     (names of sheets and storeys are printed only with RS_NAMES=1)
 //   RS_ROOT=<another tree>: the same measure on another version of the product's files (the BEFORE column).
+//   RS_ROUTE=<word>: which open route made RS_DB (ifc, rvt, saved): printed, nothing else.
+//   RS_REF=<viewer db of the SAME model by the fuller route>: N is counted against THAT model, X stays what is drawn from RS_DB. Without it a route that reads less shrinks its own N: a type name or an edge the reader
+//     does not give is then booked as "the author's only" and the item passes on what is left. A mark or a figure of ours counts when the element of RS_DB it sits on lies within 3 m, the bar the reference uses. An item with no N makes the verdict INCONCLUSIVE, never PASS.
 //   RS_COUNT_ONLY=1 (no RS_DXF needed): prints what each plan draws, judged against nothing (a model with no author's sheets).
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), http = require('http');
-const ROOT = process.env.RS_ROOT || path.join(__dirname, '..', '..'), DBF = process.env.RS_DB || '', DXF = process.env.RS_DXF || '', ENGINE = process.env.RS_ENGINE || 'node', BREAK = process.env.RS_BREAK || '', COUNT = !!process.env.RS_COUNT_ONLY, NAMES = !!process.env.RS_NAMES;
+const ROOT = process.env.RS_ROOT || path.join(__dirname, '..', '..'), DBF = process.env.RS_DB || '', DXF = process.env.RS_DXF || '', ENGINE = process.env.RS_ENGINE || 'node', BREAK = process.env.RS_BREAK || '', COUNT = !!process.env.RS_COUNT_ONLY, NAMES = !!process.env.RS_NAMES, REF = process.env.RS_REF || '', ROUTE = process.env.RS_ROUTE || 'not stated';
 const CUT_MIN = +(process.env.RS_CUT || 0.90), BAR = +(process.env.RS_BAR || 0.95), W = 1400, H = 900;
-const say = s => console.log(s); let fails = 0, judged = 0;
+const say = s => console.log(s); let fails = 0, judged = 0, vacuous = 0; const vac = s => { vacuous++; say('§W_RS VACUOUS ' + s); };
 const ck = (id, ok, d) => { judged++; if (!ok) fails++; say('§W_RS ' + (ok ? 'PASS' : 'FAIL') + ' ' + id + ' | ' + d); };
 const hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -173,10 +176,10 @@ async function pageEngine() {
 const LOG = [];
 (async () => {
   if (!DBF || !fs.existsSync(DBF) || (!COUNT && (!DXF || !fs.existsSync(DXF)))) { say('§W_RS_VERDICT INCONCLUSIVE the two private sides are not here (RS_DB ' + (DBF && fs.existsSync(DBF) ? 'given' : 'absent') + ', RS_DXF ' + (DXF && fs.existsSync(DXF) ? 'given' : 'absent') + '): nothing was judged'); process.exit(2); }
-  const SQL = await require('sql.js')(), bytes = fs.readFileSync(DBF), db0 = new SQL.Database(bytes);
-  const el0 = db0.exec('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y, t.bbox_x, t.bbox_y FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid')[0].values.map(r => ({ g: r[0], c: r[1], n: norm(r[2]), box: [r[3] - r[5] / 2, r[4] - r[6] / 2, r[3] + r[5] / 2, r[4] + r[6] / 2] })), byG = {}; el0.forEach(e => { byG[e.g] = e; });
-  const structural = el0.filter(e => /^Ifc(Column|Beam|Member|Slab|Footing)/.test(e.c)), toBox = (p, b) => Math.hypot(Math.max(b[0] - p[0], 0, p[0] - b[2]), Math.max(b[1] - p[1], 0, p[1] - b[3]));
-  say('§W_RS engine=' + ENGINE + (ENGINE === 'node' ? ' (the shipped drawing files in a stand-in page: NOT the page)' : ' (the real Viewer page, software rendering)') + ' break=' + (BREAK || 'none'));
+  const SQL = await require('sql.js')(), bytes = fs.readFileSync(DBF), db0 = new SQL.Database(bytes), dbN = REF ? new SQL.Database(fs.readFileSync(REF)) : db0;
+  const elOf = db => db.exec('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y, t.bbox_x, t.bbox_y FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid')[0].values.map(r => ({ g: r[0], c: r[1], n: norm(r[2]), box: [r[3] - r[5] / 2, r[4] - r[6] / 2, r[3] + r[5] / 2, r[4] + r[6] / 2] })), el0 = elOf(db0), byG = {}; el0.forEach(e => { byG[e.g] = e; });
+  const structural = (REF ? elOf(dbN) : el0).filter(e => /^Ifc(Column|Beam|Member|Slab|Footing)/.test(e.c)), toBox = (p, b) => Math.hypot(Math.max(b[0] - p[0], 0, p[0] - b[2]), Math.max(b[1] - p[1], 0, p[1] - b[3]));
+  say('§W_RS engine=' + ENGINE + (ENGINE === 'node' ? ' (the shipped drawing files in a stand-in page: NOT the page)' : ' (the real Viewer page, software rendering)') + ' break=' + (BREAK || 'none') + ' route=' + ROUTE + ' N=' + (REF ? 'the reference model' : 'the same database'));
   const eng = ENGINE === 'page' ? await pageEngine() : await nodeEngine(SQL, new Uint8Array(bytes)), plans = (await eng.rows()).filter(r => r.source === 'computed' && r.kind === 'plan' && r.cut_z != null).sort((a, b) => a.cut_z - b.cut_z), D = {};
   LOG.filter(l => /§GRID_DETECT source|§GRID_DETECT x|§GRID_AXES|§DIM_CHAIN|cut raised|§SC_STOREYS count/.test(l)).slice(0, 8).forEach(l => say('  ' + (NAMES ? l : l.replace(/"[^"]*"/g, '"…"')).slice(0, 220)));
   for (let i = 0; i < plans.length; i++) { const p = plans[i], d = D[p.view_id] = await eng.open(p.view_id), cl = {}; d.outlines.forEach(o => { cl[o.c] = (cl[o.c] || new Set()).add(o.g); });
@@ -188,8 +191,8 @@ const LOG = [];
   LOG.filter(l => /^ERR|error/i.test(l)).slice(0, 6).forEach(l => say('  page says: ' + l.slice(0, 200)));
   // RS5 on every plan
   let f5 = 0, f5bad = 0; plans.forEach(p => { const d = D[p.view_id]; d.fills.forEach(f => { f5++; const os = d.outlines.filter(o => o.g === f.g); if (!os.some(o => { const x = o.p.map(q => q[0]), y = o.p.map(q => q[1]); return Math.abs(Math.min(...x) - f.box[0]) < 0.01 && Math.abs(Math.min(...y) - f.box[1]) < 0.01 && Math.abs(Math.max(...x) - f.box[2]) < 0.01 && Math.abs(Math.max(...y) - f.box[3]) < 0.01; })) f5bad++; }); });
-  if (f5) ck('RS5 cut fill on its own outline', f5bad === 0, (f5 - f5bad) + ' of ' + f5 + ' fills, all plans'); else say('§W_RS VACUOUS RS5 no fill drawn on any plan');
-  const ink = plans.reduce((a, p) => [a[0] + D[p.view_id].ink[0], a[1] + D[p.view_id].ink[1]], [0, 0]); if (ink[1]) ck('RS8 ink: own colour, clear ground', ink[0] === ink[1], ink.join(' of ') + ' things shown, all plans');
+  if (f5) ck('RS5 cut fill on its own outline', f5bad === 0, (f5 - f5bad) + ' of ' + f5 + ' fills, all plans'); else vac('RS5 no fill drawn on any plan');
+  const ink = plans.reduce((a, p) => [a[0] + D[p.view_id].ink[0], a[1] + D[p.view_id].ink[1]], [0, 0]); if (ink[1]) ck('RS8 ink: own colour, clear ground', ink[0] === ink[1], ink.join(' of ') + ' things shown, all plans'); else vac('RS8 nothing drawn on any plan');
   // RS13
   const f13 = [0, 0], poor = []; plans.forEach((p, i) => { const F = D[p.view_id].frame; let free = [[0, 0, F.w, F.h]]; F.blocks.forEach(q => { const n = []; free.forEach(f => { if (q[0] >= f[2] || q[2] <= f[0] || q[1] >= f[3] || q[3] <= f[1]) { n.push(f); return; } [[q[2], f[1], f[2], f[3]], [f[0], f[1], q[0], f[3]], [f[0], q[3], f[2], f[3]], [f[0], f[1], f[2], q[1]]].forEach(x => { if (x[2] - x[0] > 60 && x[3] - x[1] > 60) n.push(x); }); }); free = n; });
     const ok = b => b[0] >= 0 && b[1] >= 0 && b[2] <= F.w && b[3] <= F.h && !F.blocks.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]); f13[1] += F.boxes.length; f13[0] += F.boxes.filter(ok).length;
@@ -198,11 +201,11 @@ const LOG = [];
   if (ENGINE === 'page') ck('RS13 the frame', f13[1] > 0 && f13[0] === f13[1] && !poor.length, f13.join(' of ') + ' bubbles and figures in the clear; plans that fill under 85 % or sit off the middle: ' + (poor.length ? poor.join(', ') : 'none')); else say('§W_RS NOT JUDGED RS13 the frame: the stand-in page has no panel (' + f13.join(' of ') + ' in the window)');
   if (COUNT) { say('§W_RS_VERDICT ' + (fails ? 'FAIL' : 'INCONCLUSIVE') + ' count only: no author\'s sheet to judge against'); process.exit(fails ? 1 : 2); }
   // the frame, from the file's own table: an author's axis on a stated axis of the same label (only here is a DB row read, to know which views are plans in the model's place)
-  let ga = []; try { ga = db0.exec('SELECT tag, x0, y0, x1, y1 FROM ifc_grid_axis')[0].values.map(v => ({ t: norm(v[0]), a: [v[1], v[2]], b: [v[3], v[4]] })); } catch (e) { say('  no stated grid in the file: ' + e.message); }
+  let ga = []; try { ga = dbN.exec('SELECT tag, x0, y0, x1, y1 FROM ifc_grid_axis')[0].values.map(v => ({ t: norm(v[0]), a: [v[1], v[2]], b: [v[3], v[4]] })); } catch (e) { say('  no stated grid in the file: ' + e.message); }
   const inPlace = s => { const n = s.axes.filter(a => ga.some(l => l.t === a.label && same(a, l))).length; return n >= s.axes.length / 2; };
   const sheets = fs.readdirSync(DXF).filter(f => /\.dxf$/i.test(f)).sort().map(f => readSheet(path.join(DXF, f))).filter(s => s && s.cut.length && inPlace(s) && s.axes.length > 3 && s.axes.some((a, i) => s.axes.some(b => Math.abs((a.b[0] - a.a[0]) * (b.b[1] - b.a[1]) - (a.b[1] - a.a[1]) * (b.b[0] - b.a[0])) > 1)));   // a plan has axes in two directions; an elevation has them in one
   const T = { rs1: [0, 0], rs2: [0, 0], rs3: [0, 0], rs4: [0, 0], rs4j: [0, 0], rs6: [0, 0], rs6s: 0, rs3d: 0, sc: 0, rs7: [0, 0], rs9: [0, 0], rs10: [0, 0], rs11: [0, 0], rs12: [0, 0] }; let matched = 0, other9 = 0, other10 = 0, under10 = 0, extra = [0, 0], shown11 = 0;
-  const model = readModel(db0), KIND = [[/^A-WALL/, /Wall/], [/COLS/, /Column|Member/], [/^S-BEAM/, /Beam|Member/], [/^A-FLOR/, /Slab|Roof/], [/^S-STRS/, /Stair|Slab|Member|Railing/], [/^S-FNDN/, /Footing|Slab|Pile/], [/^S-BRCG/, /Member|Beam/], [/^A-GENM/, /Proxy|Wall/]], byKind = new Map(),
+  const model = readModel(dbN), mine0 = REF ? readModel(db0) : model, KIND = [[/^A-WALL/, /Wall/], [/COLS/, /Column|Member/], [/^S-BEAM/, /Beam|Member/], [/^A-FLOR/, /Slab|Roof/], [/^S-STRS/, /Stair|Slab|Member|Railing/], [/^S-FNDN/, /Footing|Slab|Pile/], [/^S-BRCG/, /Member|Beam/], [/^A-GENM/, /Proxy|Wall/]], byKind = new Map(),
     // his line's layer says what kind of thing it is: the model holds it when an element of THAT kind, or one the IFC gives no kind (a proxy), has an edge there (another element's edge at the same place is chance)
     onEdge = l => { if (!byKind.has(l)) { const k = KIND.find(x => x[0].test(l)); byKind.set(l, nearIndex(k ? model.edges.filter(e => k[1].test(e.top.c) || /Proxy/.test(e.top.c)) : model.edges)); } return byKind.get(l); };
   const oracle = {}, other = { m: 0 };
@@ -220,7 +223,7 @@ const LOG = [];
     const figs = d.dimTexts.filter(t => t.v).map(t => ({ t: +t.t, l: d.dimLines.find(l => hyp([(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], t.p) < 0.01) })).filter(f => f.l);
     const r3d = s.dims.filter(m => figs.some(f => Math.abs(f.t - m.mm) <= 1 && ((on(m.i, f.l.a) < 0.05 && on(m.j, f.l.b) < 0.05) || (on(m.i, f.l.b) < 0.05 && on(m.j, f.l.a) < 0.05))));
     const r3 = s.dims.filter(m => { if (r3d.includes(m)) return true; const seen = new Set(), go = (p, sum) => { if (on(m.j, p) < 0.05) return Math.abs(sum - m.mm) <= 1; return figs.some(f => { if (seen.has(f)) return false; const q = hyp(f.l.a, p) < 0.05 ? f.l.b : hyp(f.l.b, p) < 0.05 ? f.l.a : null; if (!q) return false; seen.add(f); return go(q, sum + f.t); }); }; return figs.some(f => [f.l.a, f.l.b].some(p => { seen.clear(); return on(m.i, p) < 0.05 && go(p, 0); })); });
-    const held = s.tags.map(t => ({ t: norm(t.t), p: t.p })).filter(t => t.t.length >= 2).map(t => ({ t, e: structural.filter(e => e.n.includes(t.t) && toBox(t.p, e.box) <= 3) })), can = held.filter(h => h.e.length), saysIt = (h, v) => d.marks.some(m => (!v || m.v) && norm(m.t).includes(h.t.t) && h.e.some(e => e.g === m.g)), r6 = can.filter(h => saysIt(h, false)), r6s = can.filter(h => saysIt(h, true));
+    const held = s.tags.map(t => ({ t: norm(t.t), p: t.p })).filter(t => t.t.length >= 2).map(t => ({ t, e: structural.filter(e => e.n.includes(t.t) && toBox(t.p, e.box) <= 3) })), can = held.filter(h => h.e.length), saysIt = (h, v) => d.marks.some(m => (!v || m.v) && norm(m.t).includes(h.t.t) && (REF ? byG[m.g] && toBox(h.t.p, byG[m.g].box) <= 3 : h.e.some(e => e.g === m.g))), r6 = can.filter(h => saysIt(h, false)), r6s = can.filter(h => saysIt(h, true));
     const cap = d.caption || '', r7 = cap.includes(best.p.name) && /cut [+−]/.test(cap) && /1:\d+/.test(cap), sc7 = !!s.scale && new RegExp('1:' + s.scale + '\\b').test(cap), strong = how === 'linework' && best.f.f >= 0.75;
     [['rs1', r1.length, s.axes.length], ['rs2', r2.length, s.axes.length], ['rs3', r3.length, s.dims.length], ['rs4', best.f.ok, best.f.all], ['rs6', r6.length, can.length], ['rs7', r7 ? 1 : 0, 1]].forEach(([a, x, n]) => { T[a][0] += x; T[a][1] += n; }); T.rs6s += r6s.length; T.rs3d += r3d.length; if (sc7) T.sc++; if (strong) { T.rs4j[0] += best.f.ok; T.rs4j[1] += best.f.all; }
     // part 2
@@ -229,7 +232,7 @@ const LOG = [];
     walk(s.cut, (p, w) => { if (cutN(p) <= 0.05 || lowEdge(p) > 0.05 || leaves(p, w)) return; q9[1] += w; if (seenN(p) <= 0.05) q9[0] += w; else if (hidN(p) <= 0.05) o9 += w; });
     walk(s.hidden, (p, w, l) => { if (onEdge(l)(p) > 0.05) { notHeld += w; return; } if (leaves(p, w)) return; const under = hisSolid(p) <= 0.05; q10[1] += w; if (hidN(p) <= 0.05) q10[0] += w; else if (seenN(p) <= 0.05 || (under && cutN(p) <= 0.05)) { if (under) { q10[0] += w; u10 += w; } else o10 += w; } });
     let lost = 0; s.heights.forEach(h => { const at = s.spots.slice().sort((a, b) => hyp(a, h.p) - hyp(b, h.p))[0], p = at && hyp(at, h.p) < 6 ? at : h.p, v = +h.v, near = model.E.filter(e => toBox(p, [e.x0, e.y0, e.x1, e.y1]) <= 3); if (!near.some(e => Math.abs(e.z1 - v) <= 1.001e-3 || model.heightAt(e, p).some(z => Math.abs(z - v) <= 1.001e-3))) { lost++; return; } q11[1]++;
-      const mine = d.heights.filter(f => Math.abs(+(/[+-]\d+\.\d{3}/.exec(f.t) || [NaN])[0] - v) <= 1.001e-3 && near.some(e => e.g === f.g)); if (mine.length) q11[0]++; if (mine.some(f => f.v)) shown11++; });
+      const mine = d.heights.filter(f => Math.abs(+(/[+-]\d+\.\d{3}/.exec(f.t) || [NaN])[0] - v) <= 1.001e-3 && mine0.E.some(e => e.g === f.g && toBox(p, [e.x0, e.y0, e.x1, e.y1]) <= 3)); if (mine.length) q11[0]++; if (mine.some(f => f.v)) shown11++; });
     T.rs9[0] += q9[0]; T.rs9[1] += q9[1]; T.rs10[0] += q10[0]; T.rs10[1] += q10[1]; T.rs11[0] += q11[0]; T.rs11[1] += q11[1]; other9 += o9; other10 += o10; under10 += u10; if (best.f.all < 50) { T.rs12[0] += q9[0] + q10[0]; T.rs12[1] += q9[1] + q10[1]; }
     const ex = [0, 0]; if (q9[1] + q10[1] > 500) { const his = nearIndex(s.any), inB = p => p[0] > s.box[0] && p[0] < s.box[2] && p[1] > s.box[1] && p[1] < s.box[3]; walk(segs4(d.seen).concat(segs4(d.hidden)), (p, w) => { if (!inB(p)) return; ex[1] += w; if (his(p) > 0.05) ex[0] += w; }); extra[0] += ex[0]; extra[1] += ex[1]; }
     const F = x => x.map(v => v.toFixed(0)).join('/'); say('§W_RS ' + id + ' part 2 | seen m ' + F(q9) + ' (' + o9.toFixed(0) + ' drawn dashed) hidden m ' + F(q10) + ' (' + o10.toFixed(0) + ' drawn solid; ' + u10.toFixed(0) + ' under his own solid line, ours solid) heights ' + F(q11) + ' || the author\'s only: lines on no model edge ' + notHeld.toFixed(0) + ' m, shown here but left out on his other sheet of this level ' + apart.toFixed(0) + ' m, heights not in the model ' + lost + ' || ours on no line of his ' + F(ex) + ' m');
@@ -237,7 +240,7 @@ const LOG = [];
       ' || the author\'s only: other dims ' + (s.dimsAll - s.dims.length) + ', tag words not in the model ' + (held.length - can.length) + ', notes ' + s.notes + ', level figures ' + s.levels + ', view references ' + s.refs + (NAMES ? ' missing dims ' + s.dims.filter(m => !r3.includes(m)).map(m => m.i.label + '-' + m.j.label + '=' + m.mm).join(' ') + ' missing tags ' + can.filter(h => !r6.includes(h)).map(h => h.t.t + '@' + h.e[0].c + '/' + h.e[0].g).join(' ') + ' words not held: ' + [...new Set(held.filter(h => !h.e.length).map(h => h.t.t))].join(' ') : ''));
   });
   if (!matched) { say('§W_RS_VERDICT VACUOUS no sheet of ' + sheets.length + ' found a plan: nothing was judged'); process.exit(2); }
-  const X = (id, t, r, d) => t[1] ? ck(id, r, d) : say('§W_RS VACUOUS ' + id + ' the author\'s sheets hold none');
+  const X = (id, t, r, d) => t[1] ? ck(id, r, d) : vac(id + ' the author\'s sheets hold none that ' + (REF ? 'the reference model' : 'this database') + ' can say');
   X('RS1 axes in place under the author\'s label', T.rs1, T.rs1[0] === T.rs1[1], T.rs1.join(' of '));
   X('RS2 bubbles readable at the opening zoom', T.rs2, T.rs2[0] === T.rs2[1], T.rs2.join(' of '));
   X('RS3 axis-to-axis dimensions, value and place', T.rs3, T.rs3[0] >= BAR * T.rs3[1], T.rs3.join(' of ') + ' (as one figure ' + T.rs3d + ')');
@@ -245,7 +248,7 @@ const LOG = [];
   X('RS6 tags the model can say, marked on such an element', T.rs6, T.rs6[0] >= BAR * T.rs6[1], T.rs6.join(' of ') + ' (shown at the opening zoom ' + T.rs6s + ')');
   X('RS7 caption: view, cut, scale', T.rs7, T.rs7[0] === T.rs7[1], T.rs7.join(' of ') + ' (the sheet\'s own scale ' + T.sc + ')');
   // the author's elevations: a height with a storey's name beside it
-  const P2 = require(path.join(ROOT, 'modeller', 'lib', 'dxf-parser.js')), his = {}; let st = []; try { st = db0.exec('SELECT name, COALESCE(placement_z_m, elevation_attr_m) FROM storey_elevation')[0].values; } catch (e) { st = []; }
+  const P2 = require(path.join(ROOT, 'modeller', 'lib', 'dxf-parser.js')), his = {}; let st = []; try { st = dbN.exec('SELECT name, COALESCE(placement_z_m, elevation_attr_m) FROM storey_elevation')[0].values; } catch (e) { st = []; }
   fs.readdirSync(DXF).filter(f => /\.dxf$/i.test(f)).forEach(f => { const t = new P2().parseSync(fs.readFileSync(path.join(DXF, f), 'utf8')).entities.filter(e => /TEXT/.test(e.type) && /LEVL/.test(e.layer)).map(e => ({ t: String(e.text || ''), p: [e.position.x / 1000, e.position.y / 1000] })); t.forEach(h => { const m = /EL:\s*([+-]?\d+\.\d{3})/.exec(h.t); if (!m) return; const near = t.filter(x => x !== h && !/EL:/.test(x.t) && hyp(x.p, h.p) < 3).map(x => norm(x.t)); st.forEach(([n, z]) => { if (Math.abs(z - m[1]) <= 1.001e-3 && near.some(x => x.length > 4 && norm(n).includes(x))) his[n] = z; }); }); });
   const lv = Object.keys(his), lvOk = lv.filter(n => names.some(x => x.t.indexOf(n) === 0 && Math.abs(+(/[+-]\d+\.\d{3}/.exec(x.t.slice(n.length)) || [NaN])[0] - his[n]) <= 1.001e-3 && Math.abs(x.z - his[n]) < 0.01)), lvShown = lvOk.filter(n => names.some(x => x.v && x.t.indexOf(n) === 0)); T.rs11[0] += lvOk.length; T.rs11[1] += lv.length;
   const M = t => t.map(x => x.toFixed(0)).join(' of ') + ' m (' + (100 * t[0] / t[1]).toFixed(1) + ' %)';
@@ -254,6 +257,6 @@ const LOG = [];
   X('RS11 level figures and names', T.rs11, T.rs11[0] >= BAR * T.rs11[1], T.rs11.join(' of ') + ' (storey levels on elevations ' + lvOk.length + ' of ' + lv.length + ', of them shown at the opening zoom ' + lvShown.length + '; figures shown at the opening zoom ' + shown11 + ')');
   X('RS12 the topmost plan, seen from above', T.rs12, T.rs12[0] >= BAR * T.rs12[1], M(T.rs12));
   say('§W_RS REPORT (not judged) outline of ours on no line of the author\'s: ' + M(extra) + ' of what we draw on the sheets that show what lies below');
-  say('§W_RS_VERDICT ' + (fails ? 'FAIL' : 'PASS') + ' engine=' + ENGINE + (ENGINE === 'node' ? ' (drawing code only; the page run is owed)' : '') + ' sheets=' + sheets.length + ' matched=' + matched + ' judged=' + judged + ' fail=' + fails);
-  process.exit(fails ? 1 : 0);
+  say('§W_RS_VERDICT ' + (fails ? 'FAIL' : vacuous ? 'INCONCLUSIVE' : 'PASS') + ' engine=' + ENGINE + (ENGINE === 'node' ? ' (drawing code only; the page run is owed)' : '') + ' sheets=' + sheets.length + ' matched=' + matched + ' judged=' + judged + ' fail=' + fails + (vacuous ? ' vacuous=' + vacuous : '') + ' route=' + ROUTE + (REF ? ' N=reference' : ''));
+  process.exit(fails ? 1 : vacuous ? 2 : 0);
 })().catch(e => { say('§W_RS_VERDICT FAIL error ' + (e && e.stack || e)); process.exit(1); });
