@@ -42,7 +42,7 @@ const silent = { log() {}, warn() {}, error() {} };
 
 function runWorker(file, buf, withOutline) {
   return new Promise((resolve) => {
-    const logs = [], self = { GeorefFrame: require(path.join(COMMON, 'georef_frame.js')) };
+    const logs = [], self = { IfcStoreyOf: require(path.join(COMMON, 'ifc_storey_of.js')), GeorefFrame: require(path.join(COMMON, 'georef_frame.js')) };
     if (withOutline) self.RoomOutline = RO;   // the browser worker importScripts ../common/room_outline.js; withOutline=false = the old, box-only import
     const con = { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) };
     const ctx = { self, WebIFC, console: con, importScripts: () => {}, URL, Blob, TextDecoder, TextEncoder, setTimeout, Math, JSON, Date, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array, Uint16Array, ArrayBuffer, Map, Set, Promise, atob: (s) => Buffer.from(s, 'base64').toString('binary') };

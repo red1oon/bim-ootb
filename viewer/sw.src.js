@@ -1242,6 +1242,7 @@ const PRECACHE_ASSETS = [
   '../common/dict_save.js',
   '../common/file_store.js',   // §FILESTORE-OPEN: loaded on ?open=store: only (BIMDOC_OPEN_FILE_STORE.md)
   '../common/ifc_grid_read.js',   // §IFC-GRID (importScripts'd by import_worker.js)
+  '../common/ifc_storey_of.js',   // W-IMPORT-STOREY (importScripts'd by import_worker.js)
   'ifc_surface_names.js',   // §IFC_SURFACE_NAMES (importScripts'd by import_worker.js)
   'ifc_export_worker.js',
   'mesh_import_worker.js',

@@ -1,6 +1,6 @@
 {
  "app": "modeller", "schema": 1, "sw": "modeller/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
- "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message); 2026-12-22 (JASAD G2b B3, bim-ootb #4285; bim-compiler JASAD_ROADMAP.md G2b): + modeller/kernel_ops.js:9, modeller/bonsai_oplog.js:9, modeller/source_shape.js:10 -> common/dict_save.js (each reads DictSave WHEN IT LOADS; the engine's boot tag comes right before kernel_ops.js, the first of them); modeller/ifc_open_worker.js:8 -> common/dict_save.js (importScripts, just before source_shape.js, no page order); viewer/proj_fold.js:19, viewer/proj_order_state.js:13, viewer/vo_fold.js:31 -> common/dict_save.js (each reads DictSave WHEN IT LOADS; lazy, fetched by modeller/proj_order_ui.js after boot)","on":"2026-12-22","tool":"c55db0eacce156a0ebca01ec2d23b0749d605a4cfe6bed7cff5a5c6cc2737258"},
+ "depsReview": {"by":"owner (B1-Q3; 2026-11-18 list, + 2026-12-11 one edge modeller/ifc_open_worker.js:8 importScripts(source_shape.js), confirmed in one message); 2026-12-22 (JASAD G2b B3, bim-ootb #4285; bim-compiler JASAD_ROADMAP.md G2b): + modeller/kernel_ops.js:9, modeller/bonsai_oplog.js:9, modeller/source_shape.js:10 -> common/dict_save.js (each reads DictSave WHEN IT LOADS; the engine's boot tag comes right before kernel_ops.js, the first of them); modeller/ifc_open_worker.js:8 -> common/dict_save.js (importScripts, just before source_shape.js, no page order); viewer/proj_fold.js:19, viewer/proj_order_state.js:13, viewer/vo_fold.js:31 -> common/dict_save.js (each reads DictSave WHEN IT LOADS; lazy, fetched by modeller/proj_order_ui.js after boot); 2026-12-24 (W-IMPORT-STOREY): + modeller/ifc_open_worker.js -> common/ifc_storey_of.js (importScripts at modeller/ifc_open_worker.js:7, before the extractor that reads it, inside a Worker: no page order)","on":"2026-12-24","tool":"3261055624df98423781c4a36ce982082742299601488abab5632acddb71f9e3"},
  "modules": {
   "common/bcf_write.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
   "common/comm/op_versions.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -57,7 +57,7 @@
   "modeller/disc_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RESUME_TERMINAL_RULE_MINING.md"},
   "modeller/dw_instances_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_outliner.js"],"notDeps":[],"owner":"prompts/SPEC_INSTANCE_HIDE.md"},
   "modeller/dxf2analytical.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
-  "modeller/dxf2bim/ifc_extract_core.js": {"load":"lazy","lazyGroup":"modeller/viewer_db_export.js","precache":true,"deps":[],"uses":["common/dict_save.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
+  "modeller/dxf2bim/ifc_extract_core.js": {"load":"lazy","lazyGroup":"modeller/viewer_db_export.js","precache":true,"deps":[],"uses":["common/dict_save.js","common/ifc_storey_of.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
   "modeller/dxf2ifc.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/dxf2impact.js": {"load":"lazy","lazyGroup":"modeller/dxf_meta_editor.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/dxf_export_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_ifc.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf_import_ui.js","modeller/str_walker_outliner.js","modeller/viewer_db_export.js"],"notDeps":[],"owner":"prompts/DXF2BIM_MODELLER_LANE.md"},
@@ -71,7 +71,7 @@
   "modeller/grid_kinematics.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/grid_span_gate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
   "modeller/ids_check_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/ids_check.js","modeller/bonsai_ifc.js","modeller/bonsai_oplog.js","modeller/str_walker_outliner.js","pdf/invoice_xml.js"],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
-  "modeller/ifc_open_worker.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":["common/dict_save.js"],"uses":["common/georef_frame.js","common/ifc_grid_read.js","common/lib/sql-wasm.js","common/lib/web-ifc-api-iife.js","modeller/dxf2bim/ifc_extract_core.js","modeller/ifc_open_db.js","modeller/source_shape.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
+  "modeller/ifc_open_worker.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":["common/dict_save.js"],"uses":["common/georef_frame.js","common/ifc_grid_read.js","common/ifc_storey_of.js","common/lib/sql-wasm.js","common/lib/web-ifc-api-iife.js","modeller/dxf2bim/ifc_extract_core.js","modeller/ifc_open_db.js","modeller/source_shape.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/kernel_ops.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["common/dict_save.js"],"uses":[],"notDeps":[],"owner":""},
   "modeller/level_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_LEVELS_JOINS.md"},
   "modeller/load_summary.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/DXF2BIM_FOUNDATION_LANE.md"},
@@ -342,6 +342,7 @@
   "patches/terminal_rules.db.sql",
   "../common/georef_frame.js",
   "../common/ifc_grid_read.js",
+  "../common/ifc_storey_of.js",
   "ifc_open_db.js",
   "source_shape.js",
   "bonsai_ifc.js",
