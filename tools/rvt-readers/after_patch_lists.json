@@ -1,0 +1,30 @@
+{
+  "about": "Data for after_patch.py: labels and counts only. No element id, no file, family, type or level name may be written here.",
+  "models": {
+    "A": {"label": "Architecture", "revit_elements": 2285},
+    "S": {"label": "Structure", "revit_elements": 4029},
+    "PL": {"label": "Plumbing", "revit_elements": 3240},
+    "EL": {"label": "Electrical", "revit_elements": 1595},
+    "LC": {"label": "ELV", "revit_elements": 242},
+    "HV": {"label": "Mechanical", "revit_elements": 2746},
+    "AG": {"label": "Signage", "revit_elements": 121}
+  },
+  "not_in_file_rule": "An entry needs PROOF that the element is not in the .rvt: its id is in no inflated stream, the element table included. 'We could not read it' is never a proof (owner's ruling, 2026-12-24).",
+  "not_in_file": [
+    {
+      "model": "A",
+      "group": "curtain wall parts",
+      "classes": ["IfcMember", "IfcPlate"],
+      "count": 5,
+      "proof": "id in no inflated stream of the .rvt, the element table included; every id is above the file's highest",
+      "recorded": "prompts/RVT_LANE.md §RVT-UNREAD (2026-12-24), found twice"
+    }
+  ],
+  "kept_figures": [
+    {
+      "date": "2026-12-24",
+      "set": ["A_x", "S_x", "PL_x", "EL_x", "LC_x", "HV_x", "AG_f8"],
+      "figures": {"elements": 14286, "not_right": 1127, "annotations": 307, "shape_gap": 820, "fallback": 472, "standin": 242, "only_ours_box": 22, "not_read": 153, "record_off_bar": 53, "beam": 2}
+    }
+  ]
+}
