@@ -1894,9 +1894,25 @@ Each line says who measured it: **MINE** = run in this session on kept files; **
 - **Break (must change the verdict):** `FL_BREAK=nostorey` empties the storey column of OUR route on a model where both routes have storeys: FL1 must read EMPTY there. **Known answer to check the witness against:** Jebel Plumbing must read EMPTY on FL1 and FL2 (measured above by `grep`), Structure must not.
 - **Scope:** Jebel's seven models first; the public sample with no storey after. Counts only; the DBs stay in the private run folder `~/.cache/rvt_bridge/runs/find_layers/`.
 
+**§RVT-FIND-LAYERS — RESULT 2026-12-24 (node step; log `~/.cache/rvt_bridge/runs/find_layers/w_all.log`, read): `§W_RVT_FL verdict=FAIL gaps=19 … models=8 rows=80` — the witness reads the known answer (Plumbing EMPTY on storeys and grid, Structure not), its red control fails as it must.** Each cell: ours / Revit's. Both routes opened by the shipped import route in node (14 to 141 s a file, at most 4.4 GB).
+| layer | Architecture | Structure | Signage | Plumbing | Electrical | ELV | Mechanical | public, Japanese architectural |
+|---|---|---|---|---|---|---|---|---|
+| storeys the 2D list takes as stated | 8 / 8 | 7 / 6 | 3 / 3 | **0 / 6** | **0 / 7** | **0 / 4** | **0 / 5** | **0 / 12** |
+| elements on a storey | 942 / 633 | 3,979 / 3,997 | 121 / 121 | **0 / 3,182** | **0 / 1,480** | **0 / 221** | **0 / 2,533** | **0 / 1,891** |
+| grid axes | 214 / 222 | 285 / 285 | 190 / 198 | **0 / 188** | **0 / 126** | **0 / 105** | 0 / 0 | **0 / 219** |
+| rooms the file states | 97 / 94 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 193 / 193 |
+| the room routine: rooms compiled | 22 / 23 | 9 / 9 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 14 / 60 |
+| the room routine: storey rows written | 5 / 5 | 4 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 11 |
+| floors the 2D list has after the routine | 8 / 8 | 7 / 6 | 3 / 3 | **0 / 6** | **0 / 7** | **0 / 4** | **0 / 5** | **0 / 12** |
+| elements with a material name | 0 / 0 on all eight: INCONCLUSIVE (the node import route fills none on either route; the Material layer is not judged by this step) | | | | | | | |
+- **Where the file's IFC states its storeys the layers are at parity:** Architecture, Structure and Signage give the Find panel the same storeys, the same stated rooms (Architecture 97 against 94) and the same compiled rooms (22 / 23, 9 / 9) as Revit's own IFC does.
+- **The owner's question, answered by the run: on the five models where the reader recovers no level, the Find panel's routine does NOT fill the gap by itself.** It walks storey by storey as the model names them, and it needs walls. The four MEP models have no wall, so it gives nothing on EITHER route (on Revit's route nothing is missing: the file states the storeys). The public architectural sample has walls and 193 stated rooms on both routes, but with every element in one unnamed storey the routine compiles 14 rooms where Revit's route gets 60, and writes 1 storey row for 11. So for these five the missing levels ARE a loss to the user when the model is opened alone, and the reader's level recovery is the work; it keeps its place at item 1 below.
+- **Not judged (FL6), the next step of this measure, a page run:** the same MEP models opened BESIDE the Architecture model in one scene, as a user opens them (does the Room layer then place a pipe in a room, and under which storey does the tree list it); the Phase layer. And one lead from another lane's notes, not looked at: a level deriver exists behind a switch that is off (`prompts/4D_MODEL_INTEGRITY.md`, "LevelDeriver flag-off"): whether the Viewer could derive storeys from the geometry where a file states none is a question for the owner of that code, not a thing to build here.
+- **Shortfalls printed, not judged (no tolerance set):** grid axes 214 / 222 and 190 / 198 (8 short on two models); elements on a storey 3,979 / 3,997 on Structure (the 2D lane's "32 lose their level"); Architecture has MORE elements on a storey than Revit's route (942 / 633).
+
 **4. What this adds to the queue (in the order I would take them; the spline profile, already started, is finished first):**
-0. §RVT-FIND-LAYERS (the spec just above): the measure comes before any of the reader work below is ranked;
-1. the levels and grids of the five models (item 2 above), ranked only after item 0 says what a user loses;
+0. ✅ §RVT-FIND-LAYERS, the node step (RESULT just above); its page step (FL6: MEP beside Architecture, the Phase layer) is open;
+1. the levels and grids of the five models (item 2 above): the measure says the Find panel does not replace them; first step one capped run of the PUBLIC sample with the reader's level decision printed;
 2. W-RVT-SAVEDB-REOPEN made able to fail, then the Viewer-database export (item 3B; the RESOLVE LIST's "Viewer-DB export" row is the same file);
 3. the void bodies written as solids, and the walls without a saved mesh (item 3A.1-2; the paused local branch `rvt/extruded-parity` is the walls' place);
 4. the per-element cut as a second measure for the unproven bodies (lead 2), with the seam fault.
