@@ -45,12 +45,11 @@ const server = http.createServer((req, res) => {
 
 // Leg 3 (RESUME_IDMP_FIDELITY) — accounting is NO LONGER a pill: the Posting-Preview / Accts-Posted views are
 // carried by iDempiere's native Posted COLUMN/button (_postedButton), role-gated to acct roles (isShowAcct).
-// clickPostedButton drives the form's Posted button like a user — it routes draft→preview, posted→GL facts.
+// The button itself asks "Post now" on a not posted document, as legacy (W-LF-FORMBUTTONS B4); the preview is read through the window.IdmpPosting host seam.
 // The two GL views are also reachable directly via the window.IdmpPosting host seam (used for the actual-GL
 // "honestly absent on a migrated tenant" check, which has no separate user affordance on a draft doc).
-async function clickPostedButton(page) {
-  return page.evaluate(() => { const b = document.querySelector('.idmp-posted-fld .idmp-posted-btn') ||
-    document.querySelector('.idmp-posted-btn'); if (!b) return false; b.click(); return true; });
+async function openPreview(page) {
+  return page.evaluate(() => { if (!window.IdmpPosting || !document.querySelector('.idmp-posted-btn')) return false; window.IdmpPosting.preview(); return true; });
 }
 async function openActualGL(page) {   // the Accts-Posted (actual fact_acct) view — IdmpPosting.posted()
   return page.evaluate(() => { if (window.IdmpPosting && window.IdmpPosting.posted) { window.IdmpPosting.posted(); return true; } return false; });
@@ -124,7 +123,7 @@ async function closePosted(page) {
   ok('the native Posted button SURFACES on the invoice form (acct role + posting doc)', btnPresent);
 
   // drive the native Posted button like a user; a draft invoice routes to the PURE preview (openPreviewFor).
-  const tapped = await clickPostedButton(page);
+  const tapped = await openPreview(page);
   if (!tapped) await page.evaluate(() => window.IdmpPosting && window.IdmpPosting.preview && window.IdmpPosting.preview());
   await page.waitForTimeout(900);
   const prevLog = lastLog(/§PREVIEW-LIVE/);
@@ -175,7 +174,7 @@ async function closePosted(page) {
 
   await openRecord(page, gwInv ? gwInv.id : 0);
   await page.waitForTimeout(700);
-  const gwTapped = await clickPostedButton(page);
+  const gwTapped = await openPreview(page);
   if (!gwTapped) await page.evaluate(() => window.IdmpPosting && window.IdmpPosting.preview && window.IdmpPosting.preview());
   await page.waitForTimeout(800);
   const gwPrevLog = lastLog(/§PREVIEW-LIVE/);

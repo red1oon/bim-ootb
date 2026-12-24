@@ -317,21 +317,19 @@
   }
   .idmp-fld .val.bool { border:none; background:transparent; }
   .idmp-fld.mand .val { border-left:3px solid #e0a800; }
-  /* §AD-DOCFSM-LIVE — doc-action bar (B-2): status chip + ONLY-legal action buttons */
-  .idmp-docfsm { grid-column:1 / -1; display:flex; align-items:center; gap:8px; flex-wrap:wrap;
-    padding:8px 0 10px; border-bottom:1px solid var(--idmp-border); margin-bottom:4px; }
-  .idmp-docfsm .chip { font-size:12px; font-weight:600; padding:3px 10px; border-radius:10px;
-    background:var(--idmp-sel); color:var(--idmp-text); border:1px solid var(--idmp-border); }
-  .idmp-docfsm .chip.st-CO { background:#d8efd8; border-color:#9cc79c; }
-  .idmp-docfsm .chip.st-DR, .idmp-docfsm .chip.st-IP { background:#fdf3d7; border-color:#e0c878; }
-  .idmp-docfsm .chip.st-VO, .idmp-docfsm .chip.st-RE { background:#f5dada; border-color:#d09c9c; }
   /* USER_JOURNEY_LANE punch-list #2 — DocStatus status-at-a-glance chip in grid + cards. Dot colour =
      KanbanLens.statusColor (same source kanban uses); label = DOCSTATUS_LABEL. Consistent look-and-feel. */
   .idmp-stchip { display:inline-flex; align-items:center; gap:6px; font-size:12px; white-space:nowrap; }
   .idmp-stchip .dot { width:8px; height:8px; border-radius:50%; flex:0 0 8px; }
-  .idmp-docfsm button { font-size:12px; padding:4px 10px; border:1px solid var(--idmp-border);
-    border-radius:6px; background:var(--idmp-panel); color:var(--idmp-text); cursor:pointer; }
-  .idmp-docfsm button:hover { background:var(--idmp-hover); border-color:var(--idmp-blue); }
+  /* §LF-FORMBUTTONS — a Button field (WButtonEditor) and the Document Action dialog (WDocActionPanel), measured on the running legacy */
+  .idmp-btn-fld .val { flex:1; min-width:0; border:none; background:transparent; padding:0; }
+  .idmp-btn-fld .idmp-procbtn { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; min-height:29px; border:1px solid transparent; border-radius:3px; background:rgb(0,147,249); color:#fff; font:inherit; cursor:pointer; }
+  .idmp-btn-fld .idmp-procbtn:disabled { background:rgb(217,217,217); color:rgba(0,0,0,.34); cursor:default; }
+  #idmp-docaction-ov { position:fixed; inset:0; z-index:120; background:rgba(0,0,0,.25); display:flex; align-items:center; justify-content:center; }
+  .idmp-docaction { width:min(600px,94vw); min-height:190px; box-sizing:border-box; display:flex; flex-direction:column; background:var(--idmp-panel,#fff); color:var(--idmp-text,#333); border:1px solid var(--idmp-border,#c9c9c9); border-radius:4px; box-shadow:0 8px 28px rgba(0,0,0,.35); }
+  .idmp-docaction .hd { padding:8px 12px; font-weight:600; border-bottom:1px solid var(--idmp-border,#c9c9c9); }
+  .idmp-docaction .bd { flex:1; padding:12px; } .idmp-docaction select { width:200px; margin-left:8px; } .idmp-docaction .ds { min-height:20px; margin-top:10px; }
+  .idmp-docaction .ft { display:flex; justify-content:flex-end; gap:8px; padding:8px 12px; } .idmp-docaction .ft button { width:44px; height:29px; display:flex; align-items:center; justify-content:center; border:none; border-radius:3px; background:rgb(0,147,249); color:#fff; cursor:pointer; }
   /* §AD-PROC-LIVE — process param form + result card (B-5/C-5): menu P/R leaf → AdProcess.dispatch */
   .idmp-procpane { max-width:680px; margin:18px auto; background:var(--idmp-panel);
     border:1px solid var(--idmp-border); border-radius:8px; padding:16px 20px; font-size:13px; }
@@ -397,7 +395,6 @@
   .idmp-posted-btn:hover { background:#e8edf3; }
   .idmp-posted-btn.is-posted { background:#e9f7ee; border-color:#9bd6b1; color:#176b33; }
   :is(.idmp-grid,.idmp-pgrid) td.idmp-posted-cell { text-align:center; cursor:default; }
-  .idmp-posted-fld .val { border:none; background:transparent; padding-left:0; }
   #idmp-batchbar { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 10px; margin-bottom:6px;
     background:#eef4ff; border:1px solid var(--idmp-border); border-radius:7px; font-size:12.5px; position:sticky; top:0; z-index:3; }
   #idmp-batchbar .idmp-batch-lead { display:inline-flex; align-items:center; gap:5px; font-weight:600; color:#23477a; }
@@ -2298,7 +2295,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       // Process — iDempiere's GEAR (cog) button (verified vs iDempiere theme Process24.png). Always present,
       //   DISABLED (grey) when the current table/record has NO runnable process (no legal DocAction) — iDempiere
       //   greys it the same way (ADWindowToolbar.enableProcessButton). Runs the record's process set (_fsmCtx).
-      var fc = (tab && rec) ? _fsmCtx(tab, rec) : null;
+      var fc = (tab && rec) ? _gearCtx(tab, rec) : null;
       var procItems = _processItems(), hasProc = !!(fc && fc.legal && fc.legal.length) || procItems.length > 0;   // ADWindowToolbar.enableProcessButton: any toolbar process or document action
       var gear = (window.ICONS && window.ICONS.settings)
         ? ('<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.ICONS.settings.svg + '</svg> ')
@@ -2385,7 +2382,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         if (!c) { console.log('§OPS-LENS docAction=' + act + ' REFUSED no document on screen'); return { ok: false, reason: 'no document' }; }
         var res = c.dispatch(act);
         console.log('§OPS-LENS docAction=' + act + ' record=' + c.recId + (res.ok ? ' from=' + res.from + ' to=' + res.to : ' REJECTED=' + res.reason));
-        if (res.ok) { refreshForm(); renderToolbar(); } else status('Action ' + (ACTION_LABEL[act] || act) + ' rejected: ' + res.reason);
+        if (res.ok) { refreshForm(); renderToolbar(); } else status('Action ' + _famLbl(c.tid, 'action', act) + ' rejected: ' + res.reason);
         return res;
       },
       forms: _lensForms,
@@ -3012,7 +3009,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
   }
   function _askDelete(cb, msgText, titleText) {
-    cb = _bind(cb);
+    var tell = !cb; cb = _bind(cb || function () {});   // no callback = a message with OK alone (Dialog.error)
     var old = document.getElementById('idmp-delete-ov'); if (old) old.remove();
     var ov = el('div', null); ov.id = 'idmp-delete-ov';
     ov.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
@@ -3025,7 +3022,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var cancel = btn(_findMsg('Cancel', 'Cancel'), 'data-del-cancel', false), ok = btn(_findMsg('OK', 'OK'), 'data-del-ok', true);
     var close = function (yes) { ov.remove(); cb(yes); };
     cancel.addEventListener('click', function () { close(false); }); ok.addEventListener('click', function () { close(true); });
-    row.appendChild(cancel); row.appendChild(ok); box.appendChild(msg); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov); ok.focus();
+    if (!tell) row.appendChild(cancel); row.appendChild(ok); box.appendChild(msg); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov); ok.focus();
   }
   function _formSave() {        // = iDempiere Save: persist the open form. P2 — prefer the inline editor's Save; the
     if (_frame === 'H' && _paneDirty()) { _in('P', _formSave); return; }
@@ -3038,7 +3035,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   function _showProcessChooser() {   // = ProcessButtonPopup: the tab's toolbar process items, a separator, then the Document Action group (the record's legal actions, the _fsmCtx seam)
     var tab = _curTab(), rec = _records[_recIdx];
-    var ctx = (tab && rec) ? _fsmCtx(tab, rec) : null, items = _processItems();
+    var ctx = (tab && rec) ? _gearCtx(tab, rec) : null, items = _processItems();
     console.log('§FORM-PILL process-chooser record=' + (ctx ? ctx.recId : 'none') + ' legal=[' + (ctx ? ctx.legal.join(',') : '') + '] items=[' + items.map(function (i) { return i.comp; }).join(',') + ']');
     var old = document.getElementById('idmp-proc-ov'); if (old) old.remove();
     var ov = el('div', null); ov.id = 'idmp-proc-ov';
@@ -3053,14 +3050,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     if (ctx && ctx.legal.length) {
       if (items.length) { var sp = el('div', null); sp.style.cssText = 'border-top:1px solid #4a2f44;margin:6px 0'; box.appendChild(sp); }
-      var hdr = el('div', null, 'Document Action' + '  ·  ' + _famLbl(ctx.tid, 'status', ctx.ds) + ' · ' + ctx.ds); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr);
-      ctx.legal.forEach(function (act) {
-        var b = el('button', null, _famLbl(ctx.tid, 'action', act)); b.style.cssText = itemCss; b.setAttribute('data-docact', act);
-        b.addEventListener('click', function () {
-          var res = ctx.dispatch(act);
-          console.log('§FORM-PILL process record=' + ctx.recId + ' act=' + act + (res.ok ? ' from=' + res.from + ' to=' + res.to : ' REJECTED=' + res.reason));
-          ov.remove(); if (res.ok) refreshForm(); else window.alert('Action ' + (ACTION_LABEL[act] || act) + ' rejected: ' + res.reason);
-        });
+      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr);
+      _docActionItems(tab, rec, ctx).items.forEach(function (it) {   // ProcessButtonPopup.onEvent: the item is chosen in the same panel and its OK runs
+        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value);
+        b.addEventListener('click', _bind(function () { ov.remove(); console.log('§FORM-PILL process record=' + ctx.recId + ' act=' + it.value); _docActionOk(tab, ctx, it); }));
         box.appendChild(b);
       });
     } else if (!items.length) { var n0 = el('div', null, ctx ? ('No legal actions from ' + ctx.ds + '.') : 'This record is not a document (no DocStatus to process).'); n0.style.color = '#c4a8c0'; box.appendChild(n0); }
@@ -4122,7 +4115,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     inter = inter || [];
     if (ctxs.length && inter.length) {
       inter.forEach(function (act) {
-        var btn = el('button', 'idmp-batch-act', ACTION_LABEL[act] || act);
+        var btn = el('button', 'idmp-batch-act', _famLbl(tab.tableId, 'action', act));
         btn.setAttribute('data-batch-action', act);
         btn.addEventListener('click', function () { _runBatch(tab, act); });
         bar.appendChild(btn);
@@ -4266,14 +4259,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ── §AD-DOCFSM-LIVE (UI_UNPARK_RESUME.md B-2) — doc-action bar from the PROVEN DocAction FSM
   //    (ad_docfsm.js, W-*-FSM: every DocAction table walked vs DocumentEngine.getValidActions).
-  //    Buttons = ONLY the legal actions for THIS record; click = dispatchFor → status chip per transitionFor.
-  //    Transition is IN-MEMORY (status chip + grid refresh) — the signed persist path is the kernel-ops lane.
-  var ACTION_LABEL = { CO: 'Complete', PR: 'Prepare', VO: 'Void', CL: 'Close', RC: 'Reverse — Correct',
-    RA: 'Reverse — Accrual', RE: 'Re-Activate', XL: 'Unlock', IN: 'Invalidate', RJ: 'Reject', AP: 'Approve', PO: 'Post' };
   var DOCSTATUS_LABEL = { DR: 'Drafted', IP: 'In Progress', IN: 'Invalid', AP: 'Approved', NA: 'Not Approved',
     CO: 'Completed', CL: 'Closed', RE: 'Reversed', VO: 'Voided', WP: 'Waiting Payment', WC: 'Waiting Confirmation' };
   // a plugin family's own words for the same codes (AdDocFsm.DOC_FAMILY[tableId].labels = { status:{}, action:{} }, data of the family, no table named); the core words otherwise
-  function _famLbl(tid, kind, code) { var f = window.AdDocFsm && window.AdDocFsm.DOC_FAMILY && window.AdDocFsm.DOC_FAMILY[Number(tid)], m = f && f.labels && f.labels[kind]; return (m && m[code]) || (kind === 'status' ? DOCSTATUS_LABEL[code] : ACTION_LABEL[code]) || code; }
+  function _famLbl(tid, kind, code) { var f = window.AdDocFsm && window.AdDocFsm.DOC_FAMILY && window.AdDocFsm.DOC_FAMILY[Number(tid)], m = f && f.labels && f.labels[kind]; return (m && m[code]) || (kind === 'status' ? DOCSTATUS_LABEL[code] : ADD.resolveFK(db, 'DocAction', code, { refId: 17, valId: 135 })) || code; }
   // USER_JOURNEY_LANE punch-list #2 — status-at-a-glance. A record HAS a status iff it carries a DocStatus
   // value (model-agnostic — any absorbed model with a DocStatus column lights up; no per-model hardcode).
   function _recStatus(rec) { var ds = recVal(rec, 'DocStatus'); return (ds == null || ds === '') ? null : String(ds); }
@@ -4451,7 +4440,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return col;
   }
   // §FSM-CTX (GRID_BATCH_FORM_PILL_SPEC item 4) — ONE doc-action resolution seam shared by the FORM bar
-  //   (buildDocActionBar) AND the GRID batch bar (W-GRID-BATCH) AND the form Process ▶ pill (item 5). Returns the
+  //   (_docActionDialog) AND the GRID batch bar (W-GRID-BATCH) AND the form Process ▶ pill (item 5). Returns the
   //   record's legal FSM action set + an in-memory dispatch(act) — the SAME AdDocFsm path the form bar always used,
   //   factored so the batch fan-out is "AdDocFsm.dispatch over N rows", NOT a forked verb. null when the table is
   //   not a walked DocAction table (tid 259 / DOC_FAMILY) or the record carries no DocStatus.
@@ -4519,26 +4508,37 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       }
     };
   }
-  function buildDocActionBar(tab, rec) {
-    var ctx = _fsmCtx(tab, rec); if (!ctx) return null;
-    console.log('§AD-DOCFSM-LIVE table=' + ctx.tid + '(' + tab.tableName + ') record=' + ctx.recId + ' status=' + ctx.ds +
-      ' legal=[' + ctx.legal.join(',') + '] periodOpen=' + ctx.po.open + '(' + ctx.po.why + ') backDate=true(named-default)');
-    var bar = el('div', 'idmp-docfsm');
-    bar.appendChild(el('span', 'chip st-' + ctx.ds, _famLbl(ctx.tid, 'status', ctx.ds) + ' · ' + ctx.ds));
-    ctx.legal.forEach(function (act) {
-      var btn = el('button', null, _famLbl(ctx.tid, 'action', act));
-      btn.setAttribute('data-doc-action', act);
-      btn.addEventListener('click', function () {
-        var res = ctx.dispatch(act, function (v) { if (!(v && v.ok)) { refreshForm(); renderToolbar(); } });   // §38 K2: a refusal by the engine shows the status it kept
-        console.log('§AD-DOCFSM-LIVE table=' + ctx.tid + '(' + tab.tableName + ') record=' + ctx.recId +
-          ' clicked=' + act + (res.ok ? ' from=' + res.from + ' to=' + res.to : ' REJECTED=' + res.reason));
-        if (res.ok) { refreshForm(); renderToolbar(); }   // toolbar too: a lens bar / enabled buttons follow the new DocStatus (ADWindowToolbar.enableButtons after a DocAction)
-        else window.alert('Action ' + (ACTION_LABEL[act] || act) + ' rejected: ' + res.reason);
-      });
-      bar.appendChild(btn);
-    });
-    return bar;
+  // the record's document actions for the toolbar's Process list: only a tab whose DocAction button is flagged for the toolbar (ADTabpanel.getToolbarButtons :2153, GridField.isToolbarButton)
+  function _gearCtx(tab, rec) { return (tab.fields || []).some(function (f) { return /^docaction$/i.test(f.columnName) && f.isDisplayed && /^[YB]$/.test(f.toolbarButton); }) ? _fsmCtx(tab, rec) : null; }
+  function _docActionName() { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE columnname='DocAction'")[0]; return r && r.n ? String(r.n) : 'Document Action'; }
+  function _docActionItems(tab, rec, ctx) { return window.DocActions.dialog(_b3(window.__idmpDb), ctx.legal, recVal(rec, 'DocAction'), function (v) { return _famLbl(ctx.tid, 'action', v); }); }
+  // WDocActionPanel: the list, the description under it, OK / Cancel. No valid action = no dialog (AbstractADWindowContent.actionButton0 :3764-3768).
+  function _docActionDialog(tab, rec) {
+    var ctx = _fsmCtx(tab, rec), d = ctx ? _docActionItems(tab, rec, ctx) : { items: [] }, nm = _docActionName();
+    console.log('§DOCACTION-DIALOG table=' + tab.tableName + ' record=' + recVal(rec, _keyCol(tab)) + ' status=' + (ctx ? ctx.ds : '') + ' items=[' + d.items.map(function (i) { return i.value; }).join(',') + '] chosen=' + (d.chosen || '') + (ctx ? ' periodOpen=' + ctx.po.open + '(' + ctx.po.why + ')' : ' not-walked'));
+    if (!d.items.length) return;
+    var ov = el('div'), box = el('div', 'idmp-docaction'), bd = el('div', 'bd'), sel = el('select'), ds = el('div', 'ds', d.description), ft = el('div', 'ft'), lab = el('label', null, nm);
+    ov.id = 'idmp-docaction-ov'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', nm);
+    d.items.forEach(function (i) { var o = el('option', null, i.name); o.value = i.value; sel.appendChild(o); }); sel.value = d.chosen;
+    var cur = function () { return d.items[sel.selectedIndex]; }, foot = function (key, en, ico, fn) { var b = el('button'); b.type = 'button'; b.title = _findMsg(key, en); b.setAttribute('data-docaction', key.toLowerCase()); b.innerHTML = window.OverlayKit && OverlayKit.ico ? OverlayKit.ico(ico, 16) : ''; b.addEventListener('click', _bind(fn)); ft.appendChild(b); return b; };
+    sel.addEventListener('change', function () { ds.textContent = cur().description; });
+    foot('OK', 'OK', 'check', function () { var it = cur(); ov.remove(); _docActionOk(tab, ctx, it); }); foot('Cancel', 'Cancel', 'xmark', function () { ov.remove(); });
+    ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); ov.remove(); } });
+    lab.appendChild(sel); bd.appendChild(lab); bd.appendChild(ds); box.appendChild(el('div', 'hd', nm)); box.appendChild(bd); box.appendChild(ft); ov.appendChild(box);
+    var old = $('idmp-docaction-ov'); if (old) old.remove(); document.body.appendChild(ov); sel.focus();
   }
+  // onOk :400-457: the client's "confirm on close / void", then the action on the one signed lane (_fsmCtx.dispatch). A refusal is the status line's error text.
+  function _docActionOk(tab, ctx, it) {
+    var ci = _sqlRows('SELECT isconfirmondocclose AS c, isconfirmondocvoid AS v FROM ad_clientinfo WHERE ad_client_id=' + (Number((window.APP || {}).clientId) || 0))[0] || {}, refused = function (why) { refreshForm(); renderToolbar(); window.__crud.statusError(String(why || '')); };
+    var run = _bind(function () {
+      var res = ctx.dispatch(it.value, _bind(function (v) { if (!(v && v.ok)) refused(v && v.reason); }));
+      console.log('§AD-DOCFSM-LIVE table=' + ctx.tid + '(' + tab.tableName + ') record=' + ctx.recId + ' clicked=' + it.value + (res.ok ? ' from=' + res.from + ' to=' + res.to : ' REJECTED=' + res.reason));
+      if (res.ok) { refreshForm(); renderToolbar(); } else refused(res.reason);
+    });
+    if ((it.value === 'CL' && ci.c === 'Y') || (/^(VO|RA|RC)$/.test(it.value) && ci.v === 'Y')) _askDelete(function (yes) { if (yes) run(); }, _findMsg('ConfirmOnDocAction', 'Do you want to {0} this Document?').replace('{0}', it.name), _winTitle());
+    else run();
+  }
+  function _winTitle() { var o = _openWins[_activeWin]; return (o && ((o.title && o.title.tip) || o.name)) || ''; }
   // ── §AD-PROC-LIVE (UI_UNPARK_RESUME.md B-5 / MULTI_LANE_LAUNCH Lane A) — menu P/R leaf → AdProcess.dispatch
   //    Implementing UI_UNPARK_RESUME.md B-5 — Witness: W-AD-PROC-LIVE (scripts/poc_ad_process_live.js).
   //    The PROVEN dispatch spine (ad_process.js, W-PROC) runs over the live ad_seed.db via the SAME _b3 shim
@@ -6261,25 +6261,37 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // AD-LAYER — Button fields bound to a process (WButtonEditor → ADTabpanel.actionButton → ProcessModalDialog): every displayed
   // AD_Field whose column is Reference 28 (Button) with AD_Process_ID renders a labelled button that runs THAT process with
-  // Record_ID = this record. DocAction (the Process bar) and Posted (_appendPostedField) are the two buttons with their own surface.
+  // Record_ID = this record.
   // §NC1-BUTTON — Witness: W-NC1-UI (Year tab "Create Periods", AD_Process 100).
   var _procRecord = null;   // {recordId, table} of the button that opened the process pane; consumed by runProcess calls from the param form
-  // _buttonCell(field) - the button of a Button field in its own form cell (WButtonEditor): DocAction = the document's action bar, Posted = the posting button, else the column's process / info window.
+  // _buttonCell(field) - the one button of a Button field in its own form cell (WButtonEditor). rec null = a new record, or a tab with no record (then it is off).
+  var BTN_ICO = { docaction: 'settings', posted: 'bookOpen', record_id: 'search' };
+  function _buttonText(f, v) {   // AdDisplay.buttonText with the dictionary's names behind it
+    var id = /_id$/i.test(f.columnName), show = _sysConfig('DOCACTIONBUTTON_SHOWACTIONNAME', (window.APP || {}).clientId);
+    return window.AdDisplay.buttonText(f.columnName, String(f.name).trim(), v, { docAction: show && show.v === 'Y' ? null : _docActionName(), list: function (ref, x) { return ADD.resolveFK(db, f.columnName, x, { refId: 17, valId: ref }); },
+      lookup: function (x) { if (!id && !f.referenceValueId) return null; try { return ADD.resolveFK(db, f.columnName, x, { refId: id ? 30 : 17, valId: f.referenceValueId, tip: _tipDb }); } catch (e) { return null; } } });
+  }
   function _buttonCell(tab, rec, pk, f) {
-    if (Number(f.referenceId) !== 28 || !rec || pk == null || String(pk) === '') return null;
-    var col = f.columnName, fld = el('div', 'idmp-fld idmp-btn-fld'), wrap = el('div', 'val');
-    fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col);
-    if (/^docaction$/i.test(col)) return buildDocActionBar(tab, rec);
-    if (/^posted$/i.test(col)) { if (!_showPostedAffordance()) return null; fld.classList.add('idmp-posted-fld'); wrap.appendChild(_postedButton(rec, _recIdx)); fld.appendChild(wrap); return fld; }
-    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, nm = String(f.name).trim(), bv = recVal(rec, col); if (!(Number(bt.pid) > 0 || Number(bt.iw) > 0)) return null;
-    if (bv != null && bv !== '' && !/^record_id$/i.test(col)) try { nm = ADD.resolveFK(db, col, bv, { refId: /_id$/i.test(col) ? 30 : 17, valId: f.referenceValueId, tip: _tipDb }) || nm; } catch (e) {}   // WButtonEditor.setValue :268-300: a button over a lookup or a list shows the value's name
-    var b = el('button', 'idmp-procbtn', nm); b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = Number(bt.iw) > 0 ? 'AD_InfoWindow ' + bt.iw : 'AD_Process ' + bt.pid;
-    b.addEventListener('click', _bind(function () {
-      console.log('§AD-BUTTON click col=' + col + ' proc=' + bt.pid + ' infowindow=' + (bt.iw || '') + ' table=' + tab.tableName + ' record=' + pk);
-      var c = { recordId: pk, table: tab.tableName, tableId: tab.tableId || null, row: _records[_recIdx] || null };
-      _saveAndNavigate(function () { if (Number(bt.iw) > 0) _runButtonInfoWindow(Number(bt.iw), nm, c); else _runButtonProcess(Number(bt.pid), nm, c); }, 'process');
+    if (Number(f.referenceId) !== 28) return null;
+    var col = f.columnName, lc = col.toLowerCase(), fld = el('div', 'idmp-fld idmp-btn-fld'), wrap = el('div', 'val'), v = rec ? recVal(rec, col) : null, nm = _buttonText(f, v), b = el('button', 'idmp-procbtn');
+    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0, role = pid && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null;
+    if (lc === 'posted') { fld.classList.add('idmp-posted-fld'); b.classList.add('idmp-posted-btn'); if (v === 'Y') b.classList.add('is-posted'); }
+    b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = f.description || ''; b.innerHTML = BTN_ICO[lc] && window.OverlayKit && OverlayKit.ico ? OverlayKit.ico(BTN_ICO[lc], 13) : ''; b.appendChild(el('span', null, nm));
+    fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col); wrap.appendChild(b); fld.appendChild(wrap);
+    fld._noRun = !!(role && !role.gateProcess(pid).allowed); fld._off = !rec && !_newMode;
+    b.addEventListener('click', _bind(function () {   // actionButton :3658: save first, then by kind on the saved record
+      _saveAndNavigate(function () {
+        var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null, c = { recordId: id, table: tab.tableName, tableId: tab.tableId || null, row: r }; if (id == null || String(id) === '') return;
+        console.log('§AD-BUTTON click col=' + col + ' proc=' + (pid || '') + ' infowindow=' + (iw || '') + ' table=' + tab.tableName + ' record=' + id);
+        if (lc === 'docaction') _docActionDialog(tab, r);
+        else if (lc === 'posted') _postedClick();
+        else if (lc === 'record_id') { var tid = Number(recVal(r, 'AD_Table_ID')), rid = recVal(r, 'Record_ID'), wid = tid && rid ? _zoomWindowFor(tid, rid) : null; if (wid) _zoom(wid, null, rid, 'button'); }
+        else if (iw) _runButtonInfoWindow(iw, nm, c);
+        else if (pid) _runButtonProcess(pid, nm, c);
+        else { console.log('§AD-BUTTON unported col=' + col + ' table=' + tab.tableName + ' (no process, no info window)'); status(nm + ': not available here yet'); }
+      }, 'process');
     }));
-    wrap.appendChild(b); fld.appendChild(wrap); return fld;
+    return fld;
   }
   // the form's layout for this tab and screen (ADTabpanel.createUI :561-584, isLabelAboveInput :529-539); a role without Advanced access has no IsAdvancedField field (GridFieldVO.getSQL)
   function _formLayout(tab) {
@@ -6329,7 +6341,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_newMode && tn && window.__crud && typeof window.__crud.createInline === 'function') {
       var nf = el('div', 'idmp-form idmp-form-inline idmp-form-new'); nf.id = 'idmp-form';
       nf.setAttribute('data-ad-table', tab.tableName);
-      var nmount = el('div', null); nmount.id = _mountId(); nf.appendChild(nmount); _mountNew(tab, nf, nmount);
+      var nmount = el('div', null); nmount.id = _mountId(); nf.appendChild(nmount); _mountNew(tab, nf, nmount, { cellFor: function (f) { return _buttonCell(tab, null, null, f); } });
       return nf;
     }
     var pk = rec ? recVal(rec, _keyCol(tab)) : null;
@@ -7048,36 +7060,30 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   //    seams (openPostedFor for actual GL facts when posted, openPreviewFor for the dry-run otherwise). No new verb.
   function _acctRole() { return !!(_session && _session.role && _session.role.isShowAcct); }   // MRole.isShowAcct
   function _showPostedAffordance() { return _curPostingDoc && _acctRole(); }
-  // The Posted status label from the AD `_Posted Status` ref-list (AD_Reference 234) for the row's Posted code.
-  // A null/empty code = the doc has never been posted → iDempiere's "Not Posted".
-  var _postedLabelCache = {};
-  function _postedLabel(code) {
-    var c = (code == null) ? '' : String(code);
-    if (c === '' || c.toUpperCase() === 'N') return 'Not Posted';
-    if (_postedLabelCache[c] !== undefined) return _postedLabelCache[c];
-    var lbl = c;
-    try { var r = _adQ("SELECT name AS n FROM ad_ref_list WHERE ad_reference_id=234 AND value=? LIMIT 1", [c]); if (r.length) lbl = r[0].n; } catch (e) {}
-    _postedLabelCache[c] = lbl; return lbl;
-  }
-  function _isPostedRec(rec) { return String(recVal(rec, 'Posted')).toUpperCase() === 'Y'; }
-  // Click the Posted affordance for the given record: posted → actual GL facts (openPostedFor), else the
-  // dry-run "what Complete would post" (openPreviewFor). Both seams already exist; this UNIFIES them behind
-  // iDempiere's single Posted affordance. Sets _recIdx so the per-record seams act on the clicked row.
-  function _openPostedAffordance(i) {
+  // the Posted button's click (AbstractADWindowContent.actionButton0 :3851-3931): a document neither processed nor CO / CL / RE / VO is refused (one without a status is not asked); Posted = Y opens the Account Viewer on it;
+  //   else "PostImmediate?" and, on OK, Doc.manualPosting: the row is read again, an error goes to the status line and nothing is written.
+  function _postedClick(i) {
     if (typeof i === 'number') _recIdx = i;
-    var rec = _records[_recIdx]; var posted = rec && _isPostedRec(rec);
-    console.log('§POSTED-COLUMN open rec=' + (rec ? recVal(rec, _keyCol(_curTab())) : 'none') + ' posted=' + posted + ' → ' + (posted ? 'GL-facts' : 'preview'));
-    if (posted) openPostedFor(); else openPreviewFor();
+    var tab = _curTab(), rec = _records[_recIdx]; if (!tab || !rec) return;
+    var id = recVal(rec, _keyCol(tab)), ps = recVal(rec, 'Posted'), ds = String(recVal(rec, 'DocStatus') || ''), ready = String(recVal(rec, 'Processed')) === 'Y' || /^(CO|CL|RE|VO)$/.test(ds) || !_colExists(tab.tableName, 'DocStatus');
+    console.log('§POSTED-COLUMN open rec=' + id + ' posted=' + (ps === 'Y') + ' → ' + (!ready ? 'refused' : ps === 'Y' ? 'GL-facts' : 'ask'));
+    if (!ready) _askDelete(null, _findMsg('PostDocNotComplete', 'Document must be Complete or Closed to view Accounting'), _winTitle());
+    else if (ps === 'Y') openPostedFor();
+    else _askDelete(function (yes) { if (yes) _postNow(tab, id); }, _findMsg('PostImmediate?', 'Post now and create Accounting entries?'), _winTitle());
   }
-  // The Posted button element (grid cell / form field / card) — label = status from the ref-list, glyph =
-  // bookOpen (ledger, the closest Lucide line glyph to iDempiere's InfoAccount). Reflects posted/draft state.
+  function _postNow(tab, id) {   // the model's own poster in one model run, its rows signed as one group (as every process result)
+    var C = window.__crud, tn = String(tab.tableName).toLowerCase(), err = null, end = _bind(function (why) {
+      console.log('§POST-NOW table=' + tn + ' rec=' + id + (why ? ' error="' + why + '"' : ' posted=Y')); _dataEvent('refreshed'); renderActiveTab(); renderToolbar(); if (why) C.statusError(String(why)); });   // onRefresh(true, false)
+    C.modelRun({ table: tn, timing: 'PROCESS', id: id, fn: function (trx) { err = window.ModelPost.manualPosting(trx, tn, id); return { ok: err == null, msg: err }; } }, function (r) {
+      if (err != null || !r || r.ok === false) { end(err || (r && r.msg) || 'not posted'); return; }
+      C.applyOpGroup(r.ops, function (cr) { end(cr && cr.committed ? null : 'not committed'); }, r.observed);
+    });
+  }
+  // The Posted button of a grid cell or a mobile card: the text and the click of the form's button.
   function _postedButton(rec, i) {
-    var posted = _isPostedRec(rec);
-    var b = el('button', 'idmp-posted-btn' + (posted ? ' is-posted' : ''));
-    var ic = (window.OverlayKit && OverlayKit.ico) ? OverlayKit.ico('bookOpen', 13) : '';
-    b.innerHTML = ic + '<span>' + _postedLabel(recVal(rec, 'Posted')) + '</span>';
-    b.title = posted ? 'Posted — view the accounting (GL facts)' : 'Not posted — preview what Complete would post';
-    b.addEventListener('click', function (e) { e.stopPropagation(); _openPostedAffordance(i); });
+    var posted = recVal(rec, 'Posted') === 'Y', f = _curTab().fields.filter(function (x) { return /^posted$/i.test(x.columnName); })[0] || { columnName: 'Posted', name: 'Posted' }, b = el('button', 'idmp-posted-btn' + (posted ? ' is-posted' : ''));
+    b.innerHTML = window.OverlayKit && OverlayKit.ico ? OverlayKit.ico('bookOpen', 13) : ''; b.appendChild(el('span', null, _buttonText(f, recVal(rec, 'Posted')))); b.title = f.description || '';
+    b.addEventListener('click', _bind(function (e) { e.stopPropagation(); _postedClick(i); }));
     return b;
   }
   // _factPostings — Fact_Acct of one record (tip-shadowed) in ONE accounting schema of the Account Viewer's list (its first when none is asked), shaped like a readPostings result. null when the record has none.
@@ -8420,10 +8426,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§IDMP-SHARE url=' + url);
   }
   // Leg 3 (RESUME_IDMP_FIDELITY) — the accounting affordance is NO LONGER a pill: openPostedFor/openPreviewFor
-  // are now carried by the native Posted COLUMN/button (_postedButton → _openPostedAffordance), role-gated to
+  // are now carried by the native Posted COLUMN/button (_postedButton → _postedClick), role-gated to
   // accounting roles. They are pulled from IdmpPillActions (the ⋯ rail keeps only non-iDempiere extras — LAW) and
   // published on this small host seam so the column/button (and witnesses) can reach the two GL views directly.
-  window.IdmpPosting = { posted: openPostedFor, preview: openPreviewFor, affordance: _openPostedAffordance };
+  window.IdmpPosting = { posted: openPostedFor, preview: openPreviewFor, affordance: _postedClick };
   function mountPillRegistry() {
     window.IdmpPillActions = {
       team: function () { if (window.TeamPanel) window.TeamPanel.open(); },   // §13.8 Team pill

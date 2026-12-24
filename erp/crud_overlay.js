@@ -1711,7 +1711,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // viewForm(e, rec, host, opts) — the SAME form with nothing to edit: a read-only tab, a view, or no record at all (ADTabpanel.dynamicDisplay noData :1119-1122). It is not the open form: the engine's own is put back.
   function viewForm(e, rec, host, opts) {
     var keep = [fhost, _formCtx, _inlineOpts, _inlineBtns], lc = {}, k; for (k in rec || {}) lc[k.toLowerCase()] = rec[k];
-    var ro = {}; for (k in e) ro[k] = e[k]; ro.fields = (e.fields || []).map(function (f) { var o = {}; for (var j in f) o[j] = f[j]; o.readonly = true; o.alwaysupdateable = false; return o; });
+    var ro = {}; for (k in e) ro[k] = e[k]; ro.viewOnly = true; ro.fields = (e.fields || []).map(function (f) { var o = {}; for (var j in f) o[j] = f[j]; o.readonly = true; o.alwaysupdateable = false; return o; });
     try {
       fhost = host; _inlineOpts = opts || {}; _formCtx = { verb: 'update', e: ro, id: null, baseline: lc, inline: true };
       _drawRows(host, 'update', ro, assignVals(ro, lc)); populateRefs(ro, lc); applyAdLogic(ro);
@@ -1739,7 +1739,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var lay = typeof _inlineOpts.layout === 'function' ? _inlineOpts.layout() : null, byCol = {}, rest = document.createElement('div'), frag = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
     (e.fields || []).forEach(function (f) { byCol[String(f.col).toLowerCase()] = f; });
     if (lay) host.appendChild((_inlineOpts.build || global.AdFormLayout.build)(lay, function (c) {
-      var lc = String(c.field.columnName).toLowerCase(), f = byCol[lc]; if (!f) { var bt = _inlineOpts.cellFor ? _inlineOpts.cellFor(c.field) : null, a = c.field; if (bt) _inlineBtns.push({ el: bt, f: { col: lc, displaylogic: a.displayLogic, readonlylogic: a.readOnlyLogic, alwaysupdateable: a.isAlwaysUpdateable, readonly: !!a.isReadOnly || (verb === 'update' && a.isUpdateable === false) } }); return bt; }
+      var lc = String(c.field.columnName).toLowerCase(), f = byCol[lc]; if (!f) { var bt = _inlineOpts.cellFor ? _inlineOpts.cellFor(c.field) : null, a = c.field, live = /^(posted|record_id)$/.test(lc), free = live || !!a.isAlwaysUpdateable;   // GridField.isEditable :448-463: Posted and a zoom are always live
+        if (bt) _inlineBtns.push({ el: bt, f: { col: lc, displaylogic: a.displayLogic, readonlylogic: free ? null : a.readOnlyLogic, alwaysupdateable: free, readonly: !!bt._off || (!live && (!!a.isReadOnly || e.viewOnly || (!free && (!!bt._noRun || (verb === 'update' && a.isUpdateable === false))))) } }); return bt; }
       delete byCol[lc]; f.lines = c.field.numLines; return frag(rowHtml(f));
     }));
     var left = (e.fields || []).filter(function (f) { return byCol[String(f.col).toLowerCase()] === f; });
@@ -3212,8 +3213,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       // P3 — Delete verb + inline delete-confirm strip.
       '.idmp-inline-crud .ic-del{color:#b3261e}.idmp-inline-crud .ic-del:hover:not(:disabled){border-color:#b3261e;color:#911c16}' +
       '.idmp-inline-crud .ic-confirm{font-size:12.5px;color:#b3261e;font-weight:600}.idmp-inline-crud .ic-confirm em{color:#7a808c;font-weight:400;font-style:normal}' +
-      // T3 — a dirty inline form blocks Process (Save is the boundary before ProcessIt): dim+disable the DocAction bar.
-      '.idmp-form-dirty .idmp-docfsm button{opacity:.4;pointer-events:none}.idmp-form-dirty .idmp-docfsm::after{content:"— Save first";font-size:11px;color:#c77d12;margin-left:8px}' +
       '.crud-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);z-index:80;background:#221826;border:1px solid #4a2f44;border-radius:10px;padding:9px 15px;color:#eecfe8;font:13px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.6);opacity:0;transition:opacity .3s,transform .3s}' +
       '.crud-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}' +
       '#docStatusBar{position:fixed;left:14px;bottom:14px;z-index:73;display:none;align-items:center;gap:9px;background:#15101a;border:1px solid #4a2f44;border-radius:10px;padding:7px 13px;font:12.5px system-ui;color:#ecdcea;box-shadow:0 4px 18px rgba(0,0,0,.55)}' +
@@ -3329,7 +3328,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                     applyOp: applyOp,   // §A1-DOC: the commit funnel, exposed for in-browser smoke
                     applyOpGroup: applyOpGroup,   // §ORDERLINE-PARENT-FK follow-on (ERP_BUSINESS_CYCLE_E2E.md §Fix 2026-07-22): commit a multi-op KIND-2 Generate-process result (CREATE_DOCUMENT + N×CREATE_LINE) as one atomic signed group
                     peekRun: peekRun,   // §19.21: the help peek's never-committed trial (W-HELP-PEEK)
-                    process: hostProcess,   // S1/J5: host-callable signed DocAction (iDempiere pill/bar/grid-batch → shared lane)
+                    statusError: _statusLineError, process: hostProcess,   // S1/J5: host-callable signed DocAction (iDempiere pill/bar/grid-batch → shared lane)
                     create: hostCreate,     // S2/J4: host-callable New — opens the create form directly (ring not fanned) → signed CRUD_CREATE
                     update: hostUpdate, remove: hostDelete, deleteNow: deleteNow,   // S2/J4 full-CRUD: host-callable Edit/Delete on a specific id (ring not fanned) → signed CRUD_UPDATE/DELETE
                     editInline: editInline, createInline: createInline, copyInline: copyInline, viewForm: viewForm,   // P2/P3 (W-INPLACE-*): in-place editable form view (no modal, no ✎ Edit) — edit/new/copy

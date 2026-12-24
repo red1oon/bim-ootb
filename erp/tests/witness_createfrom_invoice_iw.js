@@ -46,7 +46,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
     await pick('m_product_id', /Mulch/); await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
     await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
-    await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const po = (await tip("SELECT c_order_id AS i, documentno AS d, docstatus AS s FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
     if (!po || po.s !== 'CO') { incon++; console.log('  INCONCLUSIVE no Purchase Order reached CO ' + JSON.stringify(po)); return; }
     const pol = await tip("SELECT c_orderline_id AS id, qtyordered AS q FROM c_orderline WHERE c_order_id=" + po.i);
@@ -59,7 +59,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await pg.selectOption('#idmp-infowin select[data-col="C_Order_ID"]', String(po.i)); await hc('#idmp-infowin [data-act="refresh"]'); await pg.waitForTimeout(800);
     await pg.check('#idmp-infowin input[data-pick="0"]'); await hc('#idmp-infowin [data-infoproc]'); await pg.waitForSelector('#idmp-procdlg'); await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500);
     if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]');
-    await pg.waitForTimeout(1200); await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await pg.waitForTimeout(1200); await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const rch = (await tip("SELECT docstatus AS s FROM m_inout WHERE m_inout_id=" + rc.id))[0], rl = await tip("SELECT m_inoutline_id AS id, movementqty AS q, c_orderline_id AS ol FROM m_inoutline WHERE m_inout_id=" + rc.id);
     console.log('§CFINV receipt ' + JSON.stringify({ rc, rch, rl }));
     if (!rch || rch.s !== 'CO' || rl.length !== 1) { incon++; console.log('  INCONCLUSIVE the receipt did not reach CO with one line'); return; }
@@ -93,7 +93,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const hdr = (await tip("SELECT c_order_id AS o, docstatus AS s FROM c_invoice WHERE c_invoice_id=" + inv.id))[0];
     const lines = await tip("SELECT c_invoiceline_id AS id, qtyinvoiced AS q, m_inoutline_id AS iol, c_orderline_id AS ol, priceactual AS pa FROM c_invoiceline WHERE c_invoice_id=" + inv.id);
     J('V3', 'the picked row with Qty EDITED 5 -> 4 became ONE invoice line of 4 carrying the receipt line + order line; the header took the order (setShipment)', lines.length === 1 && Number(lines[0].q) === 4 && Number(lines[0].iol) === Number(rl[0].id) && Number(lines[0].ol) === Number(rl[0].ol) && Number(hdr.o) === Number(po.i), JSON.stringify({ hdr, lines }));
-    await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const ih = (await tip("SELECT docstatus AS s FROM c_invoice WHERE c_invoice_id=" + inv.id))[0];
     const mi = lines.length ? await tip("SELECT qty AS q, m_inoutline_id AS iol FROM m_matchinv WHERE c_invoiceline_id=" + lines[0].id) : [];
     J('V4', 'completing the invoice books ONE M_MatchInv of qty 4 on that receipt line', ih && ih.s === 'CO' && mi.length === 1 && Number(mi[0].q) === 4 && Number(mi[0].iol) === Number(rl[0].id), JSON.stringify({ ih, mi }));

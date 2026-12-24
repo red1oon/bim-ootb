@@ -157,8 +157,8 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     await hselect(F('m_product_id', 'select'), (await optBy('m_product_id', /Mulch/)).v); await pace(600);
     await htype(F('qtyentered'), '1'); await page.locator(F('qtyentered')).first().blur().catch(() => {}); await pace(700);
     await hclick('#idmp-toolbar [data-tb="save"]'); await hold(DRY ? 900 : 1800);
-    await require('./tab_nav.js').goTab(page, { table: 'C_Order' }, { click: hclick }); await page.waitForSelector('[data-doc-action="CO"]', { timeout: 20000 }); await pace(1200);
-    const nC = PAGELOG.length; await hclick('[data-doc-action="CO"]');
+    await require('./tab_nav.js').goTab(page, { table: 'C_Order' }, { click: hclick }); await page.waitForSelector(require('./doc_action.js').BTN, { timeout: 20000 }); await pace(1200);
+    const nC = PAGELOG.length; await require('./doc_action.js').run(page, 'CO', { click: hclick });
     for (let i = 0; i < 60; i++) { const st = await tip('SELECT docstatus AS s FROM c_order WHERE c_order_id<0 ORDER BY c_order_id DESC LIMIT 1'); if (st[0] && st[0].s === 'CO') break; await page.waitForTimeout(250); }
     await hold(DRY ? 600 : 1500);
     fact('order.complete', lastLog(nC, /§MODEL-DOCACTION table=c_order/)); fact('gear.onOrder', JSON.stringify(await gearItems()));

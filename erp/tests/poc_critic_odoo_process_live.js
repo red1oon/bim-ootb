@@ -113,7 +113,7 @@ async function tapPill(page, pid) {
     try { inv = ad.exec('SELECT COUNT(*) FROM C_Invoice WHERE C_Order_ID=' + id)[0].values[0][0]; } catch (e) {}
     return { shownDs, rawDs, ops, inout, inv };
   }, target ? target.id : 0);
-  const procDispatchLog = [...logs].reverse().find(l => /§FORM-PILL process record=/.test(l)) || '';
+  const procDispatchLog = [...logs].reverse().find(l => /§AD-DOCFSM-LIVE .*clicked=/.test(l)) || '';
   console.log('§CRITIC-PROCESS form-complete dispatch="' + procDispatchLog + '" shownDs=' + afterForm.shownDs + ' rawDb=' + afterForm.rawDs + ' M_InOut=' + afterForm.inout + ' C_Invoice=' + afterForm.inv);
   // ✅ the UI surface works: legal set exact, transition fires, the DISPLAYED status advances to CO
   ok('Complete via the form pill advances the DISPLAYED status → Completed (rec repaints)', clickedComplete && /complete/i.test(String(afterForm.shownDs || '')) && /to=CO/.test(procDispatchLog), 'shown=' + afterForm.shownDs + ' dispatch=' + procDispatchLog);

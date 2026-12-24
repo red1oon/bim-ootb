@@ -5,8 +5,7 @@
 //     A — on GardenWorld **Admin** (role 102, ad_role.isshowacct=Y) a posting doc (C_Invoice, window 167) shows a
 //         "Posted" grid COLUMN, every row carrying a Posted button labelled from the _Posted Status ref-list (234).
 //     B — opening a record → the FORM carries the Posted button field (iDempiere WButtonEditor parity).
-//     C — clicking the Posted button opens the accounting fold (the GardenWorld invoices are draft → posted=N → the
-//         dry-run PREVIEW branch: §PREVIEW-LIVE fires; §POSTED-COLUMN routes posted=false→preview — non-invent).
+//     C — clicking the Posted button of a not posted invoice asks "Post now", as legacy (AbstractADWindowContent.actionButton0); Cancel leaves it as it was.
 //     D — the ⋯ pill rail NO LONGER carries `posted`/`preview` (the column/button owns them now): #pill-posted /
 //         #pill-preview are absent.
 //     E — on GardenWorld **User** (role 103, isshowacct=N) the SAME window shows NO Posted column and NO form
@@ -69,17 +68,13 @@ const server = http.createServer((req, res) => {
   console.log('§POSTED-B formButton=' + B.formButton + ' label=' + JSON.stringify(B.label));
   const actB = B.formButton && B.label.length > 0;
 
-  // C — click the form Posted button → the accounting fold opens (draft data → PREVIEW branch).
+  // C — click the form Posted button → a not posted document asks before it posts.
   await page.evaluate(() => { const f = document.querySelector('#idmp-content .idmp-posted-fld .idmp-posted-btn'); if (f) f.click(); });
   await page.waitForTimeout(900);
   const routeLog = logs.slice().reverse().find(t => /^§POSTED-COLUMN open /.test(t)) || '';
-  const foldLog = logs.slice().reverse().find(t => /^§(PREVIEW|POSTED)-LIVE /.test(t)) || '';
-  const overlayOpen = await page.evaluate(() => !!(document.getElementById('posted-overlay') ||
-    Array.from(document.querySelectorAll('.idmp-overlay, [id*="overlay"]')).some(o => /Posting Preview|Accts Posted/i.test(o.textContent || ''))));
-  console.log('§POSTED-C route=' + JSON.stringify(routeLog) + ' fold=' + JSON.stringify(foldLog) + ' overlayOpen=' + overlayOpen);
-  const actC = /posted=false → preview/.test(routeLog) && /^§PREVIEW-LIVE /.test(foldLog) && overlayOpen;
-  // close the overlay before the screenshot/next nav
-  await page.evaluate(() => { const x = document.querySelector('#posted-overlay .posted-ov-x, .idmp-ov-x, [class*="-x"]'); if (x) x.click(); });
+  const asked = await page.evaluate(() => { const o = document.getElementById('idmp-delete-ov'), t = o ? o.querySelector('[data-del-msg]').textContent : ''; if (o) o.querySelector('[data-del-cancel]').click(); return t; });
+  console.log('§POSTED-C route=' + JSON.stringify(routeLog) + ' asked=' + JSON.stringify(asked));
+  const actC = /posted=false → ask/.test(routeLog) && asked === 'Post now and create Accounting entries?';
   await page.waitForTimeout(300);
 
   // D — the ⋯ rail no longer carries posted/preview pills.

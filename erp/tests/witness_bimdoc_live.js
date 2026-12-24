@@ -202,18 +202,18 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   async function selectRow(id) {
     for (let k = 0; k < 2; k++) { if (await page.$('tr[data-ad-record="' + id + '"]')) break; await page.click('#idmp-toolbar button[data-tb="toggle"]').catch(() => {}); await sleep(900); }   // form view -> grid view
     await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, id); await sleep(900);
-    for (let k = 0; k < 3; k++) { const has = await page.$('.idmp-docfsm, #idmp-inline-mount .cfrow'); if (has && (await snap()).currentKey == id) break;
+    for (let k = 0; k < 3; k++) { const has = await page.$('#idmp-inline-mount .cfrow'); if (has && (await snap()).currentKey == id) break;
       await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, id); await sleep(1200); }
     return (await snap()).currentKey;
   }
   async function openDoc(key) { await boot('&window=' + W_ID); const cur = await selectRow(ID[key]); if (String(cur) !== String(ID[key])) say('§W-BIMDOC openDoc ' + key + ' wanted=' + ID[key] + ' current=' + cur); await sleep(800); }
-  const barActs = () => page.evaluate(() => [...document.querySelectorAll('.idmp-docfsm [data-doc-action]')].map(b => b.getAttribute('data-doc-action')));
-  const chip = () => page.evaluate(() => (document.querySelector('.idmp-docfsm .chip') || {}).textContent || null);
+  const barActs = async () => (await require('./doc_action.js').list(page)) || [];
+  const chip = () => page.evaluate(() => (document.querySelector('#idmp-content [data-col="docstatus"]') || {}).value || null);
   const status = async key => ((await rd("SELECT docstatus, reversal_id, processed FROM bim_document WHERE bim_document_id=" + ID[key]))[0]) || null;
   async function act(key, a) {
     await openDoc(key); const n0 = mark(); const bar = await barActs();
     if (bar.indexOf(a) < 0) return { ok: false, bar, why: 'not offered' };
-    await page.click('.idmp-docfsm [data-doc-action="' + a + '"]');
+    await require('./doc_action.js').run(page, a);
     for (let i = 0; i < 60 && !since(n0, /^§CRUD process committed key=bim_document|REFUSED by the model|PROCESS BIM/).length; i++) await sleep(250);
     await sleep(1200); return { ok: true, bar, lines: since(n0, /./) };
   }
@@ -614,7 +614,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
       await boot('&window=143'); await selectRow(orderId); await sleep(800);
       const n1 = mark(); const bar = await barActs();
       if (bar.indexOf('CO') < 0) f2.push('Complete not offered on the order: ' + bar);
-      else { await page.click('.idmp-docfsm [data-doc-action="CO"]'); for (let i = 0; i < 80 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(1500); }
+      else { await require('./doc_action.js').run(page, 'CO'); for (let i = 0; i < 80 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(1500); }
       const od = (await rd("SELECT docstatus FROM c_order WHERE c_order_id=" + orderId))[0];
       if (!od || od.docstatus !== 'CO') f2.push('order docstatus ' + (od && od.docstatus) + ' ' + JSON.stringify(since(n1, /REFUSED|REJECTED|SEVERE/).slice(0, 3)));
       { const dr = (await rd("SELECT docstatus, isactive, c_doctype_id, c_doctypetarget_id, invoicerule, issotrx, c_bpartner_id, processed FROM c_order WHERE c_order_id=" + orderId))[0], dl = await rd("SELECT qtyordered, qtyinvoiced FROM c_orderline WHERE c_order_id=" + orderId), dt = dr ? await rd("SELECT docbasetype, docsubtypeso FROM c_doctype WHERE c_doctype_id=" + Number(dr.c_doctype_id || 0)) : [];

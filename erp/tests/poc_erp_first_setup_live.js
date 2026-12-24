@@ -370,9 +370,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await require('./tab_nav.js').goTab(page, 0); await page.waitForTimeout(900);
     await page.evaluate((i) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => Number(x.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, r.id);
     await page.waitForTimeout(900);
-    r.actions = await page.$$eval('[data-doc-action]', e => e.map(x => x.getAttribute('data-doc-action')));
+    r.actions = ((await require('./doc_action.js').list(page)) || []);
     n0 = PAGELOG.length;
-    await page.click('[data-doc-action="CO"]').catch(() => {}); await page.waitForTimeout(2600);
+    await require('./doc_action.js').run(page, 'CO').catch(() => {}); await page.waitForTimeout(2600);
     r.co = last(n0, /§CRUD process committed key=c_order/); r.fan = last(n0, /§SO-COMPLETE|§SO-FANOUT/); r.fanout = last(n0, /§SO-FANOUT/);
     return r;
   }
@@ -541,9 +541,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   try {
     await page.goto(base + '/idempiere.html?login=GardenAdmin&window=167', { waitUntil: 'load' }); await page.waitForTimeout(1500);
     const n0 = PAGELOG.length;
-    await page.evaluate(() => { const b = document.querySelector('.idmp-posted-btn'); if (b) b.click(); }); await page.waitForTimeout(1500);
+    await page.evaluate(() => { if (window.IdmpPosting) window.IdmpPosting.preview(); }); await page.waitForTimeout(1500);
     const pv = last(n0, /§PREVIEW-LIVE/);
-    step('S23', /balanced=true/.test(pv) && /coverage=complete/.test(pv) ? 'V' : (pv ? 'G' : 'I'), 'see the journal an invoice posts (Posted button)', pv.slice(0, 200));
+    step('S23', /balanced=true/.test(pv) && /coverage=complete/.test(pv) ? 'V' : (pv ? 'G' : 'I'), 'see the journal an invoice posts (the preview seam)', pv.slice(0, 200));
   } catch (e) { step('S23', 'I', 'posting preview', 'harness: ' + e.message); }
 
   // ── S24 trial balance — judged against an INDEPENDENT oracle: TrialBalance.java:161 (C_AcctSchema_ID=param) +

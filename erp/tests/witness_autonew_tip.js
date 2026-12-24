@@ -60,9 +60,9 @@ const verdict = (id, v, info) => { if (v === 'PASS') pass++; else if (v === 'FAI
   if (ord) {
     await open(143); await gridIds();
     for (let k = 0; k < 3; k++) { await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, ord.id); await sleep(1200);
-      const s = await snap(); if (s && s.currentKey == ord.id && await page.$('.idmp-docfsm')) break; }
+      const s = await snap(); if (s && s.currentKey == ord.id && await page.$(require('./doc_action.js').BTN)) break; }
     const n1 = LOG.length;
-    if (await page.$('.idmp-docfsm [data-doc-action="CO"]')) { await page.click('.idmp-docfsm [data-doc-action="CO"]'); for (let i = 0; i < 100 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(2000); }
+    if (await require('./doc_action.js').run(page, 'CO')) { for (let i = 0; i < 100 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(2000); }
     inv = await rd("SELECT c_invoice_id AS id, documentno, docstatus, processed, updated FROM c_invoice WHERE c_order_id=" + ord.id);
     say('fixture order=' + ord.id + ' commit=' + (cm && cm.committed) + ' ' + (since(n1, /^§ORDER-CREATEINVOICE /)[0] || 'no §ORDER-CREATEINVOICE') + ' invoice=' + JSON.stringify(inv));
   }

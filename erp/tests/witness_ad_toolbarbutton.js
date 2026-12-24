@@ -94,9 +94,9 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { f
     let formState = null, coll = null, menuState = null;
     if (btn.some(b => /^PP_Order_ReceiptIssue=/.test(b))) {
       // the form lists completed orders with open quantity: complete the record on screen first, through its own Complete button (the DocAction bar)
-      if (!(await page.locator('#idmp-inline-mount [data-col], [data-doc-action]').count())) { await page.click('#idmp-toolbar [data-tb="toggle"]'); await hold(800); }
-      const recNo = await page.evaluate(() => (document.querySelector('[data-doc-action="CO"]') ? 'CO-legal' : 'no-CO'));
-      if (recNo === 'CO-legal') { await page.click('[data-doc-action="CO"]'); await hold(4000); }
+      if (!(await page.locator('#idmp-inline-mount [data-col]').count())) { await page.click('#idmp-toolbar [data-tb="toggle"]'); await hold(800); }
+      const recNo = (((await require('./doc_action.js').list(page)) || []).indexOf('CO') >= 0 ? 'CO-legal' : 'no-CO');
+      if (recNo === 'CO-legal') { await require('./doc_action.js').run(page, 'CO'); await hold(4000); }
       console.log('§TBB record completed first: ' + recNo + ' ' + (PAGELOG.filter(l => /§AD-DOCFSM-LIVE .*clicked=CO/.test(l)).pop() || ''));
       // the menu path's opening state, for comparison (Libero's form opens the same either way)
       await page.evaluate(() => { const leaf = document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="53059"]'); let n = leaf.parentElement; while (n && n.id !== 'idmp-tree') { if (n.classList && n.classList.contains('idmp-node')) n.classList.add('open'); n = n.parentElement; } leaf.click(); });

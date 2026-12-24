@@ -77,7 +77,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   if (!(await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form')))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }   // §OPEN-MODE: the header tab already remembers its form view
 
   // ── D2/D3 · Complete
-  n0 = logs.length; await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  n0 = logs.length; await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const c = logs.slice(n0), da = c.filter(l => /§MODEL-DOCACTION table=c_order/.test(l)).pop() || '';
   ok('D2', 'Complete on an order typed this session reaches the model layer and succeeds (not "no lines")', /ok=true status=CO/.test(da), da.slice(0, 160));
   const tables = (da.match(/tables=(\{.*?\})(?: msg|$)/) || [])[1] || '', has = t => new RegExp('"' + t + ':CREATE"').test(tables) || new RegExp('"' + t + ':UPDATE"').test(tables);
@@ -133,7 +133,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000);
   await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
   if (!(await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form')))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }   // §OPEN-MODE: the header tab already remembers its form view
-  n0 = logs.length; await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  n0 = logs.length; await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const d8 = logs.slice(n0).filter(l => /§MODEL-DOCACTION table=c_order/.test(l)).pop() || '';
   await hc('#idmp-toolbar [data-tb="zoomacross"]'); await pg.waitForTimeout(1800);
   const z8 = logs.filter(l => /§ZOOM-ACROSS table=C_Order/.test(l)).pop() || '';
@@ -147,7 +147,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   //        invoice 12110 DR −3 / 41000 CR −3 (negative amounts), shipment 14120 DR 2.70 / 51100 CR 2.70 (swapped).
   const oh8a = await onhand();
   n0 = logs.length; await pg.evaluate(() => { const o = document.querySelector('#idmp-zoom-ov'); if (o) o.remove(); });
-  await hc('[data-doc-action="VO"]'); await pg.waitForTimeout(4500);
+  await require('./doc_action.js').run(pg, 'VO', { click: hc }); await pg.waitForTimeout(4500);
   const vo = logs.slice(n0).filter(l => /§MODEL-DOCACTION table=c_order/.test(l)).pop() || '';
   ok('D9a', 'Void succeeds through the model layer', /action=VO ok=true status=VO/.test(vo), vo.slice(0, 100));
   const invs = await tip("SELECT c_invoice_id AS id,docstatus,grandtotal AS gt,reversal_id FROM c_invoice WHERE c_invoice_id<0 AND paymentrule='P' ORDER BY c_invoice_id DESC");
