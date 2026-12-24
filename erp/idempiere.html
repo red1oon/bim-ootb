@@ -682,7 +682,7 @@
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=9a35f082"></script>
-<script src="ad_toolbar.js?v=7afb048f"></script>
+<script src="ad_toolbar.js?v=7e3f24dc"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
 <script src="ad_detailpane.js?v=73c9a9a0"></script>
@@ -3253,7 +3253,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _tabMods = {};
   function _tabMod(name, src) {   // the module, or null while it loads: the body is drawn again when it is there
     if (window[name]) return window[name];
-    if (!_tabMods[name]) _tabMods[name] = Promise.all([window.AdThemeIcons ? null : loadScript('ad_theme_icons.js?v=00000000'), loadScript(src)]).then(function () { console.log('§TABMOD ' + name + ' loaded=' + !!window[name]); if (window[name] && _curTab()) { renderBody(); renderToolbar(); } });
+    if (!_tabMods[name]) _tabMods[name] = Promise.all([window.AdThemeIcons ? null : loadScript('ad_theme_icons.js?v=b60cddf6'), loadScript(src)]).then(function () { console.log('§TABMOD ' + name + ' loaded=' + !!window[name]); if (window[name] && _curTab()) { renderBody(); renderToolbar(); } });
     return null;
   }
   function _own(kind) { var ow = _openWins[_activeWin]; return ow ? (ow[kind] = ow[kind] || {}) : {}; }
