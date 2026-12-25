@@ -74,12 +74,12 @@ const state = (pg) => pg.evaluate(() => {
   const s3 = await state(page);
   console.log('§D-KEY comma → clean=' + s3.clean + ' toolbarVisible=' + s3.tbVisible);
 
-  // arrow-key record nav
+  // record nav by legacy's chords (Alt+Right / Alt+Left; the bare arrows do nothing)
   const recBefore = await page.evaluate(() => window.__recIdxProbe === undefined ? null : null);  // not exposed; measure via status
   const idxBefore = await page.evaluate(() => { var s = document.getElementById('idmp-status-main'); return s ? s.textContent : ''; });
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300);
+  await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(300);
   const idxAfterR = await page.evaluate(() => { var s = document.getElementById('idmp-status-main'); return s ? s.textContent : ''; });
-  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(300);
+  await page.keyboard.press('Alt+ArrowLeft'); await page.waitForTimeout(300);
   const idxAfterL = await page.evaluate(() => { var s = document.getElementById('idmp-status-main'); return s ? s.textContent : ''; });
   const arrowWorks = idxBefore !== idxAfterR || /Record/.test(idxAfterR);
   console.log('§D-ARROWKEYS before="' + idxBefore + '" afterRight="' + idxAfterR + '" afterLeft="' + idxAfterL + '" changed=' + arrowWorks);
