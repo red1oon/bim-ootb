@@ -731,7 +731,16 @@
         catch (e) { console.error(TAG + ' §GEOM-HARDFAIL geoDb open failed for ' + key + ' — falling back to meta-only (no real geometry)', e && e.message); gdb = null; }
       }
       _dbIdentity(key, bdb, gdb, geoBuf);   // §S2 — declare the resolved pair BEFORE seeding (log-only, never blocks)
+      // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1): a building only ever looked at (its log holds nothing but seed groups) and seeded before its structure was held is seeded afresh; one with an edit in it is kept as saved
+      var hasGroup = function (g) { try { var q = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE gid='" + String(g).replace(/'/g, "''") + "'"); return q[0].values[0][0] > 0; } catch (e) { return false; } };
+      if (O.db && hasGroup('arcseed-' + key) && !hasGroup('strseed-' + key)) {
+        var own = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE COALESCE(gid, '') NOT LIKE 'arcseed-%' AND COALESCE(gid, '') NOT LIKE 'strwalk-%'")[0].values[0][0], str = 0;
+        try { str = bdb.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0]; } catch (e) { }
+        if (str && !own) { O.clear(); console.log(TAG + ' §STR-HELD ' + key + ' seeded again: the kept log held no edit'); }
+        else if (str) { console.log(TAG + ' §STR-HELD ' + key + ' kept as saved: ' + own + ' row(s) of edits were made before the structure could be edited'); if (window.toast) window.toast('This saved model was made before its columns and beams could be edited. They stay fixed here; Clear, then Open, gives the whole building.', 'info'); }
+      }
       window.ArcEditable.seedArc(bdb, {
+        structure: true, hasGroup: hasGroup,
         // §LOD400-STALL: skip commitSeedGroup's default full verifyChain() for the ARC seed — it always seeds
         // into a FRESH mo_<building> instance (nothing pre-existing to lose coverage on), so the redundant
         // re-hash of every just-sealed row buys nothing here (see bonsai_oplog.js commitSeedGroup comment).
@@ -773,7 +782,7 @@
           window.__gmSeedAudit[key] = r.geomap;
         }
         if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
-        _seedStrWalk(O, key);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
+        _seedStrWalk(O, key, r.structure);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
       // §LOD400-STALL: a seed failure here used to be console.warn-only — easy to miss (no pageerror, no UI
       // hint) and the exact way Terminal silently never loaded any geometry. console.error makes it a loud,
       // impossible-to-miss line in devtools/CI logs (still just a log line — no new UI surface, per scope).
@@ -786,13 +795,14 @@
   // (mirror of _seedArcEditable, for STR). The walk is ALREADY held by swbInit (_state.base); swbRenderOps turns it
   // into renderable ops. IDEMPOTENT by 'strwalk-<key>' → safe every open. NON-INVENT: column size = measured bbox,
   // girder length = derived bay span, girder section = measured IfcBeam median. No-op for wall-bearing (0 columns).
-  function _seedStrWalk(O, key) {
+  function _seedStrWalk(O, key, structure) {
     // §SAVE-BASELINE (MODELLER_SAVE_COMPLETEIT.md): this is the LAST step of a full Open (ARC seed → STR
     // skeleton), so it's the right moment to arm the Save gate's "before" AABB snapshot — every exit path
     // below arms it, whether or not an STR skeleton was actually rendered (wall-bearing/ARC-only buildings
     // still need a baseline). window.__saveGateInit is defined in modeller.html; guarded, so a load-order
     // change or a pure-node witness (no modeller.html loaded) never throws.
     if (!(window.swbRenderOps && O && O.commitSeedGroup)) { if (window.__saveGateInit) window.__saveGateInit(); return; }
+    if (structure && structure.held) { console.log(TAG + ' §STRWALK-RENDER-WIRE ' + key + ' skeleton not laid: the building\'s own structure is held (' + structure.held + ')'); if (window.__saveGateInit) window.__saveGateInit(); return; }
     try {
       var rr = window.swbRenderOps();
       if (!rr || !rr.ops.length) {
