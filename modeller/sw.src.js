@@ -105,6 +105,12 @@ const PRECACHE_ASSETS = [
   'ifc_open_db.js',   // P-X the residents' rule over the extractor's DB (the one owner of IFC -> building DB)
   'source_shape.js',
   'bonsai_ifc.js',
+  '../common/bcf_write.js',
+  'bcf_export.js',
+  '../common/history_bar.js',
+  '../common/whole_history.js',
+  'modeller_history.js',
+  'cut_move.js',
   'bonsai_grid.js',
   'bonsai_gridmove.js',
   'bonsai_outliner.js',
