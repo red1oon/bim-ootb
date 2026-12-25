@@ -104,7 +104,7 @@ function activate(context) {
   context.subscriptions.push(vscode.languages.registerDefinitionProvider(JS, {
     provideDefinition(document, position) {
       const res = fieldUnderCursor(document, position);
-      if (!res || res.kind !== 'definition') return null;
+      if (!res || res.kind !== 'definition') return res ? null : adDefinition(document, position);   // JASAD V2: a column that points at a table
       return new vscode.Location(vscode.Uri.file(res.abs), new vscode.Position(res.line - 1, res.column));
     }
   }));
@@ -657,8 +657,40 @@ function activate(context) {
   }
   dictLoad(false);
   const dictTableAt = (document, position) => (dictState && dictState.ok ? codeDict.tableAt(dictState, document.lineAt(position.line).text, position.character) : null);
+  // JASAD V2 (bim-compiler prompts/JASAD_ROADMAP.md letter V): the Application Dictionary where the SQL is written. ONE lib, devtools/code-facts/ad_editor.js:
+  //   the parser says which column / table stands under the cursor; `code-facts ad …` in a child process says what it is (the kernel cannot start inside the
+  //   add-on), kept per (table, column) until the window is reloaded. codeFacts.adDatabase = a saved tenant file instead of the app's own dictionary.
+  let adKept = null, adKeptFor = null;
+  const adLib = root => require(path.join(root, 'devtools', 'code-facts', 'ad_editor.js'));
+  const adHolds = lib => (dictState && dictState.ok ? lib.holdsOf(dictState.Query) : () => null);
+  function adProvider(root) {
+    const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, ad = String((cfg && cfg.get('adDatabase')) || process.env.CODE_FACTS_AD || '');
+    if (adKeptFor !== root + '|' + ad) { adKeptFor = root + '|' + ad; adKept = adLib(root).child(root, ad || null); }
+    return adKept;
+  }
+  /** The SQL place under the cursor, or null (not SQL, no file of this folder, or a folder without the lib). No child process is started here. */
+  function adSpot(document, position) {
+    const root = findSourceRoot(context);
+    if (!root || !document.getText || !document.uri || !String(document.uri.fsPath || '').startsWith(root + path.sep) || !fs.existsSync(path.join(root, 'devtools', 'code-facts', 'ad_editor.js'))) return null;
+    const text = document.getText(), L = text.split('\n'); let off = 0; for (let i = 0; i < position.line; i++) off += L[i].length + 1; off += position.character;
+    const lib = adLib(root), sp = lib.spot(text, off, adHolds(lib), 'at');
+    return sp ? { root, lib, sp } : null;
+  }
+  function adDefinition(document, position) {
+    const at = adSpot(document, position); if (!at || at.sp.kind !== 'column') return null;
+    return adProvider(at.root).column(at.sp.table, at.sp.column).then(a => { const to = a.rows && a.rows.find(r => r.Kind === 'points at');
+      return to ? new vscode.Location(vscode.Uri.parse('code-facts-ad:/' + to.Name), new vscode.Position(0, 0)) : null; });
+  }
+  if (vscode.workspace.registerTextDocumentContentProvider) context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('code-facts-ad', {
+    provideTextDocumentContent(uri) { const root = findSourceRoot(context), table = String(uri.path).replace(/^\//, ''); return root ? adProvider(root).table(table).then(a => adLib(root).columnsText(table, a)) : ''; } }));
   context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
-    provideHover(document, position) { const t = dictTableAt(document, position); return t ? new vscode.Hover(new vscode.MarkdownString(codeDict.hover(dictState, t, link))) : null; }
+    provideHover(document, position) {
+      const t = dictTableAt(document, position), code = t ? codeDict.hover(dictState, t, link) : null, plain = () => (code ? new vscode.Hover(new vscode.MarkdownString(code)) : null);
+      const at = adSpot(document, position);   // JASAD V2: a column says what the dictionary says of it; a table's hover gains the windows that show it
+      if (!at) return plain();
+      return at.lib.hover(at.sp, adProvider(at.root), (f, line) => link(path.join(at.root, f), line), adHolds(at.lib))
+        .then(md => (md == null ? plain() : new vscode.Hover(new vscode.MarkdownString(code && at.sp.kind === 'table' ? code + '\n\n' + md : md))));
+    }
   }));
   context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
     provideReferences(document, position) { const t = dictTableAt(document, position); if (!t) return null;
@@ -674,11 +706,14 @@ function activate(context) {
   if (vscode.languages.registerCompletionItemProvider) context.subscriptions.push(vscode.languages.registerCompletionItemProvider(JS, {
     provideCompletionItems(document, position) {
       const mode = vscode.workspace.getConfiguration ? String(vscode.workspace.getConfiguration('codeFacts').get('assist') || 'on') : 'on'; if (mode === 'off') return [];
-      const r = completeAt(document, position), KIND = { table: 'Struct', column: 'Field', field: 'Property', tag: 'Constant', member: 'Method' };
-      return r.rows.map((x, i) => { const it = vscode.CompletionItem ? new vscode.CompletionItem(x.Label, vscode.CompletionItemKind ? vscode.CompletionItemKind[KIND[x.Kind]] : undefined) : { label: x.Label };
-        it.detail = x.Detail + ' · Code Dictionary'; it.insertText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
+      const r = completeAt(document, position), KIND = { table: 'Struct', column: 'Field', field: 'Property', tag: 'Constant', member: 'Method', value: 'EnumMember' };
+      const items = rows => rows.map((x, i) => { const it = vscode.CompletionItem ? new vscode.CompletionItem(x.Label, vscode.CompletionItemKind ? vscode.CompletionItemKind[KIND[x.Kind]] : undefined) : { label: x.Label };
+        it.detail = x.Detail + (/^AD_/.test(x.From) ? ' · Application Dictionary' : ' · Code Dictionary'); it.insertText = x.Insert; if (x.Kind === 'value') it.filterText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
+      if (!r.ad) return items(r.rows);
+      const root = dictState.root, lib = adLib(root);   // JASAD V2: a column / list value: asked of the Application Dictionary (a child process), an answer later
+      return lib.complete(r.ad, adProvider(root), lib.physicalOf(dictState.Query)(r.ad.table)).then(a => items(a.rows));
     }
-  }, '.', ' ', '§'));
+  }, '.', ' ', '§', "'"));
   // JASAD I2: warnings as you type, refreshed on SAVE (not on every key): the rules CI will apply, before the push. ONE lib, devtools/code-facts/advise.js,
   //   run as the terminal's own verb (`code-facts advise <file> --json`) in a child process, so a save never waits on the extractor. One collection,
   //   code-facts-advise; its quick fixes: put this file on the table's line in <app>/questions.json (the lib's fix), a nearest table / column name,

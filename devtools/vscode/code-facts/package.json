@@ -139,6 +139,11 @@
           "default": "on",
           "description": "JASAD letter I: completions from the Code Dictionary and, on save, what CI would say (code-facts advise). hints-off = no grey hints; off = none."
         },
+        "codeFacts.adDatabase": {
+          "type": "string",
+          "default": "",
+          "description": "JASAD letter V: the Application Dictionary file the SQL hover, completion and F12 ask (a saved tenant). Empty = the app's own (erp/ad_seed.db as the app loads it)."
+        },
         "codeFacts.adviseRules": {
           "type": "array",
           "items": { "type": "string" },
