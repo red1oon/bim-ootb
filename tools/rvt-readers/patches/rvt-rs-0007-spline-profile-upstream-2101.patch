@@ -1,5 +1,5 @@
-# ⚠ DO NOT REMOVE — patch 0007 of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0), applied after 0004, 0005, 0006. We do not fork: we pin + patch.
-# UPSTREAM'S, NOT OURS: this is the text of rvt-rs's own draft pull request #2101 ("a NURBS spline profile of a ruled surface or a surface of
+# ⚠ DO NOT REMOVE — patch 0007 of our build on top of the pinned rvt-rs (caf4e52926942, Apache-2.0), applied after 0005. We do not fork: we pin + patch.
+# rvt-rs's OWN WORK, NOT OURS (credit DrunkOnJava/rvt-rs): this is the text of rvt-rs's own draft pull request #2101 ("a NURBS spline profile of a ruled surface or a surface of
 #        revolution is read, as a Hermite one is"; author DrunkOnJava; head 9aed1ca3, last changed 2026-11-27; open and unmerged on 2026-12-24).
 #        Not a line is changed. It is carried here because upstream has not merged it.
 # WHAT:  research/native_parametric_surface.rs, native_parametric_mesh.rs, native_saved_scene.rs (+ one probe example): a rational B-spline of
@@ -7,12 +7,13 @@
 #        ("unsupported parametric profile curve GNurbSpline") and the element stayed a stand-in box.
 # WHY HERE: its author measured it on his own files and nothing newly drew there (every body stopped at a later refusal). On models with
 #        lettering and signs it does draw, and what it draws is judged against Revit's own export of the same model.
-# MEASURED: prompts/RVT_LANE.md §RVT-SPLINE-PROFILE RESULT (witness W-RVT-SPLINE-PROFILE; counts only for private models).
+# MEASURED at caf4e529, all three patches together: a signage model 10 -> 61 of 121 right on its own thickness bar against Revit's own
+#        export, no element lost. Switching 0005's recovery off leaves that model's refusals unchanged, so the gain is this patch's.
 # COST:  a face with such a profile is cut into many more triangles than Revit's own export has (the grid the reader lays over a face, not the
-#        outline); the figures are in that RESULT. Not cured here.
+#        outline). Not cured here.
 # UPSTREAM: DROP THIS PATCH at the pin move that follows upstream merging #2101 (or drawing these profiles another way).
 diff --git a/probes/examples/probe_1683_ruled_grids.rs b/probes/examples/probe_1683_ruled_grids.rs
-index c76ea676..28c0927d 100644
+index c76ea67..28c0927 100644
 --- a/probes/examples/probe_1683_ruled_grids.rs
 +++ b/probes/examples/probe_1683_ruled_grids.rs
 @@ -47,7 +47,7 @@ fn range_steps(curve: &Curve) -> f64 {
@@ -42,10 +43,10 @@ index c76ea676..28c0927d 100644
  }
  
 diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
-index baba598d..6052ffc0 100644
+index 0e7b03e..fb550c6 100644
 --- a/src/research/native_parametric_mesh.rs
 +++ b/src/research/native_parametric_mesh.rs
-@@ -1263,7 +1263,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+@@ -1414,7 +1414,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
              // A spline profile (RE-311) is cut into the equal steps its largest
              // second difference asks for, and a step around the axis takes the
              // farthest the profile reaches.
@@ -54,7 +55,7 @@ index baba598d..6052ffc0 100644
                  let steps = profile.spline_steps(min[1], max[1], CHORD);
                  let speed = profile.speed(min[1], max[1]);
                  (
-@@ -1338,7 +1338,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+@@ -1489,7 +1489,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                              Curve::Ellipse { x_len, y_len, .. } => {
                                  ((r[1] - r[0]).abs() / angular(x_len.max(*y_len))).ceil()
                              }
@@ -65,7 +66,7 @@ index baba598d..6052ffc0 100644
                          };
                          (chord, steps)
                      };
-@@ -1371,7 +1373,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+@@ -1522,7 +1524,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                          Curve::Ellipse { x_len, y_len, .. } => {
                              ((r[1] - r[0]).abs() / angular(x_len.max(*y_len))).ceil()
                          }
@@ -77,7 +78,7 @@ index baba598d..6052ffc0 100644
                  };
                  let corner = |u: f64, v: f64| surface.evaluate(u, v);
 diff --git a/src/research/native_parametric_surface.rs b/src/research/native_parametric_surface.rs
-index e2408682..57fd2736 100644
+index e240868..57fd273 100644
 --- a/src/research/native_parametric_surface.rs
 +++ b/src/research/native_parametric_surface.rs
 @@ -123,6 +123,39 @@ fn spline_segment(nodes: &[SplineNode], t: f64) -> (SplineNode, SplineNode) {
@@ -239,10 +240,10 @@ index e2408682..57fd2736 100644
          }
          const SAMPLES: usize = 64;
 diff --git a/src/research/native_saved_scene.rs b/src/research/native_saved_scene.rs
-index a7e468aa..42a4757e 100644
+index 508f621..7981748 100644
 --- a/src/research/native_saved_scene.rs
 +++ b/src/research/native_saved_scene.rs
-@@ -35,11 +35,15 @@ use std::sync::Mutex;
+@@ -36,11 +36,15 @@ use std::sync::Mutex;
  /// 2022 declare exactly those three, and no export reads that route).
  pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
      "m_3x3",
@@ -258,7 +259,7 @@ index a7e468aa..42a4757e 100644
      "m_Point1",
      "m_Point2",
      "m_Trf",
-@@ -49,6 +53,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
+@@ -50,6 +54,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
      "m_center",
      "m_comp",
      "m_corners",
@@ -266,7 +267,7 @@ index a7e468aa..42a4757e 100644
      "m_dir",
      "m_dirVec",
      "m_elementId",
-@@ -106,6 +111,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
+@@ -107,6 +112,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
      "m_uParams",
      "m_vParams",
      "m_value",

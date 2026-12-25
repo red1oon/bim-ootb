@@ -1,0 +1,528 @@
+# ⚠ DO NOT REMOVE — patch 0011 of our build on top of the pinned rvt-rs (caf4e52926942, Apache-2.0). We do not fork: we pin + patch.
+# THE READER IS rvt-rs's OWN WORK (DrunkOnJava/rvt-rs and its contributors). This adds to it; the nesting link it asks is
+#        upstream's own src/research/native_nested_instances.rs (commit 96327469, #2460), used as it is.
+# WHAT:  (1) two categories the reader does not look for are read: Security Devices (-2008079) and Mechanical Control Devices
+#            (-2008232), as IfcBuildingElementProxy and IfcController, which is what Revit 2026's own export writes.
+#        (2) a lighting device, electrical fixture or electrical equipment is left out as "nested" only where the file's own link
+#            names the parent too (Revit 2024 and later). Two devices that only touch also list each other.
+#        (3) each device left out so is counted in the diagnostics: element_record_nested_component.
+# MEASURED at caf4e529, each element against Revit's own IFC export (right = on its own thickness bar):
+#        an ELV model        security devices 0 -> 78 of 78 read, 63 right; all elements right 111 -> 174 of 242; none lost.
+#        a mechanical model  control devices  0 -> 37 of 37 read, 37 right; 2,506 -> 2,543 of 2,746; none lost.
+#        an electrical model fixtures       273 -> 293 of 293 read, +20 right; 1,457 -> 1,477 of 1,595; none lost.
+#        a public sample (Autodesk's Japanese MEP sample, 2026): electrical equipment 11 -> 12 of 12; 4,674 right either way.
+#        No element Revit lacks appears. Unit suite (--lib) 348 of 348.
+# SCOPE: (2) and (3) on Revit 2024 and later; the 2023-and-older path is unchanged, for want of a Revit export to judge it by.
+# UPSTREAM: caf4e529 lists neither category and drops by the old rule, silently; --nested-parts and the nested part's storey
+#        (#2358, #2460, #2516) do not change that. DROP when upstream lists the categories and asks its nesting link before a drop.
+# Apply with `git apply` on plain caf4e529.
+diff --git a/changelog.d/fixed/device-categories.md b/changelog.d/fixed/device-categories.md
+new file mode 100644
+index 0000000..b0bcdd9
+--- /dev/null
++++ b/changelog.d/fixed/device-categories.md
+@@ -0,0 +1,7 @@
++- **Security devices and mechanical control devices are exported.** Neither
++  category was recovered. They are written as Revit 2026's IFC4 export
++  writes them: `IfcBuildingElementProxy` and `IfcController`.
++- **A device that only touches another of its category is no longer taken for
++  a part nested in it.** On Revit 2024 and later the file's own nesting link
++  must name the same parent, and each device left out is counted as
++  `element_record_nested_component`.
+diff --git a/docs/export-diagnostics.md b/docs/export-diagnostics.md
+index e51eb07..482d175 100644
+--- a/docs/export-diagnostics.md
++++ b/docs/export-diagnostics.md
+@@ -393,7 +393,7 @@ for each, so an empty log cannot pass.
+ 
+ | Stage | Reason | What was decided | Counted in |
+ |---|---|---|---|
+-| `element_skipped` | `below_min_element_confidence`, `low_confidence_schema_scan_candidate`, `element_record_without_element_id`, `element_record_frame_stopped` (`class`: the stage), `element_record_without_volume`, `element_draws_nothing`, `element_record_in_non_primary_design_option`, `element_record_not_in_export_phase`, `room_not_in_export_phase`, `element_record_empty_curtain_panel`, `element_record_curtain_host_panel`, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_insulation_without_host`, `element_record_family_instance_in_terrain`, `element_record_space_bounded_by_link`, `element_record_rebar_without_centre_line`, `element_record_reinforcement_off`, `element_record_steel_connection`, `grid_line_not_straight`, `grid_line_beyond_limit`, `area_without_proven_body`, `shaft_opening_not_cut` (`class`: `ShaftOpening`) | The element is not in the export. A shaft opening is no element of the IFC: it is counted because its cut from the floors, ceilings and roofs it passes through is read on Revit 2024 only (RE-345), so on a 2025 to 2027 file they stay whole. | the `skipped` item of the same reason |
++| `element_skipped` | `below_min_element_confidence`, `low_confidence_schema_scan_candidate`, `element_record_without_element_id`, `element_record_frame_stopped` (`class`: the stage), `element_record_without_volume`, `element_draws_nothing`, `element_record_in_non_primary_design_option`, `element_record_not_in_export_phase`, `room_not_in_export_phase`, `element_record_empty_curtain_panel`, `element_record_curtain_host_panel`, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_insulation_without_host`, `element_record_family_instance_in_terrain`, `element_record_nested_component`, `element_record_space_bounded_by_link`, `element_record_rebar_without_centre_line`, `element_record_reinforcement_off`, `element_record_steel_connection`, `grid_line_not_straight`, `grid_line_beyond_limit`, `area_without_proven_body`, `shaft_opening_not_cut` (`class`: `ShaftOpening`) | The element is not in the export. A shaft opening is no element of the IFC: it is counted because its cut from the floors, ceilings and roofs it passes through is read on Revit 2024 only (RE-345), so on a 2025 to 2027 file they stay whole. | the `skipped` item of the same reason |
+ | `body_not_drawn` | `unsupported_geometry_curve`, `unsupported_geometry_profile`, `unsupported_geometry_missing_dimensions` | The element is written with no body. | the `skipped` item |
+ | `opening_not_cut` | `unsupported_geometry_unresolved_host` | A door or window has no host to cut. | the `skipped` item |
+ | `storey_not_bound` | `unsupported_geometry_missing_level` | The element is written outside any storey. A part of an aggregate (a stair's flights and landings) reaches its storey through its whole, so it is counted only where its whole is not in one. | the `skipped` item |
+@@ -442,7 +442,7 @@ What an entry's `offset` is, and what has been measured:
+   Revit_IFC5_Einhoven (Revit 2023): a marker 52 bytes on and, where the entry
+   has an ElementId, that id at the offset.
+ - `tests/export_decisions_counts.rs` re-reads the bytes at the entries of those
+-  fourteen frame reasons (the six above, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_curtain_host_panel`, `element_record_insulation_without_host`, `element_record_family_instance_in_terrain`, `element_record_space_bounded_by_link`, `element_record_rebar_without_centre_line` and `element_record_steel_connection`)
++  fifteen frame reasons (the six above, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_curtain_host_panel`, `element_record_insulation_without_host`, `element_record_family_instance_in_terrain`, `element_record_nested_component`, `element_record_space_bounded_by_link`, `element_record_rebar_without_centre_line` and `element_record_steel_connection`)
+   on Revit 2024 and later, and finds the element's id there or a second-prologue
+   frame inside its record. It does not read the offsets of Revit 2015 to 2023
+   files or of `Global/Latest`, and it checks the entries placed from the
+@@ -801,6 +801,8 @@ panel set to "By Category" may store no material either (#309).
+ 
+ `element_record_family_instance_in_terrain` counts the family instances of the Toposolid category, which are not written (RE-524): the terrain and its sub-divisions are of the class `Toposolid`. One file is known to have such an instance, a Revit 2026 house, and Revit's own IFC export leaves it out.
+ 
++`element_record_nested_component` counts the lighting devices, electrical fixtures and electrical equipment left out because the file nests each in another device of its category: both list each other, and the outer instance's own record and the nested one's name each other as whole and part. Revit's own IFC export leaves out the 21 of RE1 Electrical. Revit 2024 and later only.
++
+ `grid_line_not_straight` counts the grid lines that are curved or slope, which are in no `IfcGrid` (RE-539). No Revit export measured holds one. A line saved in several copies that don't say the same is counted here too. `grid_line_beyond_limit` counts them all where a file has more than any building could: over 1,048,576 axes in all its storeys together, or lines in over 1,024 directions. Such a file is damaged, and has no grid.
+ 
+ `element_record_space_bounded_by_link` counts the MEP spaces that walls, floors or ceilings of a linked model bound, which are not written (RE-528). Revit's own IFC exports of six MEP files leave out all 215 of them, and write the 174 that the file's own walls bound in two others.
+diff --git a/src/bin/rvt_ifc.rs b/src/bin/rvt_ifc.rs
+index 4ecd200..d5da7d5 100644
+--- a/src/bin/rvt_ifc.rs
++++ b/src/bin/rvt_ifc.rs
+@@ -1147,6 +1147,9 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
+                 "element_record_family_instance_in_terrain" => {
+                     "family instances in the terrain's category"
+                 }
++                "element_record_nested_component" => {
++                    "devices nested in another device of their category"
++                }
+                 "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
+                 "grid_line_not_straight" => "curved or sloping grid lines",
+                 "grid_line_beyond_limit" => "grid lines, more than any building has",
+diff --git a/src/ifc/category_map.rs b/src/ifc/category_map.rs
+index d279b4c..4494980 100644
+--- a/src/ifc/category_map.rs
++++ b/src/ifc/category_map.rs
+@@ -449,6 +449,19 @@ pub const MAPPINGS: &[Mapping] = &[
+         ifc_type: "IFCBUILDINGELEMENTPROXY",
+         predefined_type: None,
+     },
++    // As Revit 2026's IFC4 export of two models of one
++    // building writes all 85 security devices, and of a third all 37
++    // mechanical control devices, typed by an `IfcControllerType`.
++    Mapping {
++        revit_class: "SecurityDevice",
++        ifc_type: "IFCBUILDINGELEMENTPROXY",
++        predefined_type: None,
++    },
++    Mapping {
++        revit_class: "MechanicalControlDevice",
++        ifc_type: "IFCCONTROLLER",
++        predefined_type: None,
++    },
+     // RE-526: the 31 water heaters and 4 mains connections of Snowdon Towers
+     // Plumbing, as Revit 2024's IFC4 export writes them.
+     Mapping {
+diff --git a/src/ifc/export_content.rs b/src/ifc/export_content.rs
+index 8b8fa5b..a12665c 100644
+--- a/src/ifc/export_content.rs
++++ b/src/ifc/export_content.rs
+@@ -244,6 +244,7 @@ pub(crate) fn is_distribution_element(ifc_type: &str) -> bool {
+                 | "IFCLIGHTFIXTURE"
+                 | "IFCELECTRICAPPLIANCE"
+                 | "IFCALARM"
++                | "IFCCONTROLLER"
+                 | "IFCVALVE"
+                 | "IFCCABLECARRIERSEGMENT"
+                 | "IFCCABLECARRIERFITTING"
+@@ -2633,6 +2634,8 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
+             | "DuctAccessory"
+             | "PlumbingEquipment"
+             | "CommunicationDevice"
++            | "SecurityDevice"
++            | "MechanicalControlDevice"
+     ) {
+         return None;
+     }
+diff --git a/src/ifc/step_writer.rs b/src/ifc/step_writer.rs
+index 882b25e..7117a49 100644
+--- a/src/ifc/step_writer.rs
++++ b/src/ifc/step_writer.rs
+@@ -452,6 +452,7 @@ pub(super) fn type_entity_for(
+         | "IFCBUILDINGELEMENTPROXY"
+         | "IFCAIRTERMINAL"
+         | "IFCALARM"
++        | "IFCCONTROLLER"
+         | "IFCDUCTFITTING"
+         | "IFCDUCTSEGMENT"
+         | "IFCELECTRICAPPLIANCE"
+diff --git a/src/research/partition_element_records.rs b/src/research/partition_element_records.rs
+index e4a27dd..1a7fcfe 100644
+--- a/src/research/partition_element_records.rs
++++ b/src/research/partition_element_records.rs
+@@ -172,6 +172,7 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
+     (-2_008_044, "Pipes"),
+     (-2_008_049, "Pipe Fittings"),
+     (-2_008_055, "Pipe Accessories"),
++    (-2_008_079, "Security Devices"),
+     (-2_008_087, "Lighting Devices"),
+     (-2_008_099, "Sprinklers"),
+     (-2_008_122, "Pipe Insulations"),
+@@ -179,6 +180,7 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
+     (-2_008_126, "Cable Tray Fittings"),
+     (-2_008_128, "Conduit Fittings"),
+     (-2_008_130, "Cable Trays"),
++    (-2_008_232, "Mechanical Control Devices"),
+     (-2_008_234, "Plumbing Equipment"),
+     (-2_008_132, "Conduits"),
+     (-2_009_000, "Structural Rebar"),
+@@ -267,7 +269,8 @@ pub const OST_MASS: i64 = -2_003_400;
+ 
+ /// Device categories whose shared nested components are element records of
+ /// their own that Revit's export leaves out (#96): a switch or receptacle
+-/// family nests a symbol of its own category.
++/// family nests a symbol of its own category. On Revit 2024 and later the
++/// file's own nesting link must say so too.
+ pub const NESTED_COMPONENT_CATEGORIES: [i64; 3] = [
+     OST_LIGHTING_DEVICES,
+     OST_ELECTRICAL_FIXTURES,
+@@ -348,6 +351,12 @@ pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
+ pub const OST_DUCT_ACCESSORY: i64 = -2_008_016;
+ /// Autodesk `BuiltInCategory.OST_CommunicationDevices` (RE-526).
+ pub const OST_COMMUNICATION_DEVICES: i64 = -2_008_081;
++/// Autodesk `BuiltInCategory.OST_SecurityDevices`: cameras, card readers, door
++/// contacts.
++pub const OST_SECURITY_DEVICES: i64 = -2_008_079;
++/// Autodesk `BuiltInCategory.OST_MechanicalControlDevices`: thermostats and
++/// other room sensors.
++pub const OST_MECHANICAL_CONTROL_DEVICES: i64 = -2_008_232;
+ /// Autodesk `BuiltInCategory.OST_PlumbingEquipment`: water heaters, pumps, the
+ /// connections of a building to its mains (RE-526). Revit has it since 2022.
+ pub const OST_PLUMBING_EQUIPMENT: i64 = -2_008_234;
+@@ -493,7 +502,7 @@ pub const OST_REBAR: i64 = -2_009_000;
+ ///
+ /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
+ /// insulates.
+-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
++pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 59] = [
+     (OST_FURNITURE, "Furniture"),
+     (OST_CASEWORK, "Casework"),
+     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
+@@ -546,6 +555,8 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
+     (OST_FIRE_ALARM_DEVICES, "FireAlarmDevice"),
+     (OST_DATA_DEVICES, "DataDevice"),
+     (OST_COMMUNICATION_DEVICES, "CommunicationDevice"),
++    (OST_SECURITY_DEVICES, "SecurityDevice"),
++    (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
+     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
+     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
+     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
+@@ -1547,7 +1558,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+ /// The categories the exporter recovers instances of, with the class name
+ /// each is decoded as: the architectural core plus
+ /// [`PRODUCT_RECORD_CATEGORIES`].
+-pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
++pub const RECOVERED_CATEGORIES: [(i64, &str); 67] = [
+     (OST_WALLS, "Wall"),
+     (OST_DOORS, "Door"),
+     (OST_WINDOWS, "Window"),
+@@ -1608,6 +1619,8 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
+     (OST_FIRE_ALARM_DEVICES, "FireAlarmDevice"),
+     (OST_DATA_DEVICES, "DataDevice"),
+     (OST_COMMUNICATION_DEVICES, "CommunicationDevice"),
++    (OST_SECURITY_DEVICES, "SecurityDevice"),
++    (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
+     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
+     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
+     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
+diff --git a/src/research/partition_schema_mvp/fields.rs b/src/research/partition_schema_mvp/fields.rs
+index 9660a58..a1f58c8 100644
+--- a/src/research/partition_schema_mvp/fields.rs
++++ b/src/research/partition_schema_mvp/fields.rs
+@@ -1308,7 +1308,7 @@ pub const DUCT_SHAPE_FIELD: &str = "m_duct_shape";
+ 
+ /// The classes of the family instances whose connectors are read for joins:
+ /// the MEP categories, whose families carry connectors.
+-pub(super) const JOINED_CLASSES: [&str; 20] = [
++pub(super) const JOINED_CLASSES: [&str; 22] = [
+     "DuctFitting",
+     "PipeFitting",
+     "DuctTerminal",
+@@ -1325,6 +1325,8 @@ pub(super) const JOINED_CLASSES: [&str; 20] = [
+     "FireAlarmDevice",
+     "DataDevice",
+     "CommunicationDevice",
++    "SecurityDevice",
++    "MechanicalControlDevice",
+     "CableTrayFitting",
+     "ConduitFitting",
+     "SpecialtyEquipment",
+diff --git a/src/research/partition_schema_mvp/records.rs b/src/research/partition_schema_mvp/records.rs
+index 2149c5a..6b9a72a 100644
+--- a/src/research/partition_schema_mvp/records.rs
++++ b/src/research/partition_schema_mvp/records.rs
+@@ -36,6 +36,7 @@ pub fn product_instances_from_partition_records(
+     )?;
+     let records = without_non_primary_options(rf, records);
+     let records = without_family_instances_in_terrain(rf, records);
++    let records = without_nested_components(rf, records);
+     let mut by_category: BTreeMap<i64, Vec<_>> = BTreeMap::new();
+     for record in records {
+         by_category
+@@ -223,6 +224,7 @@ pub fn instances_from_partition_category_records(
+         &declared,
+     )?;
+     let records = without_non_primary_options(rf, records);
++    let records = without_nested_components(rf, records);
+     Ok(instances_from_records(records, class, level_ids))
+ }
+ 
+@@ -563,7 +565,7 @@ pub(super) fn select_instance_records(
+             by_id.insert(record.element_id, record);
+         }
+     }
+-    without_nested_components(by_id)
++    by_id
+ }
+ 
+ /// How [`select_instance_records`] ranks the frames of one ElementId (RE-444):
+@@ -576,8 +578,79 @@ fn frame_rank(
+     (partition, z_extent_key(record), stream, offset)
+ }
+ 
+-/// `by_id` without the shared nested components of MEP devices (#96): a
+-/// nested device and its parent, in the same
++/// `records` without the shared nested components of MEP devices (#96), which
++/// the export diagnostics count. A candidate ([`nested_component_parents`]) is
++/// left out only where the file's own nesting link names the same parent
++/// ([`confirmed_nested_components`]): two devices that only touch list each
++/// other as well.
++///
++/// Where the native records do not read, nothing says that a device is nested,
++/// and it is written.
++fn without_nested_components(
++    rf: &mut RevitFile,
++    mut records: Vec<crate::partition_element_records::PartitionElementRecord>,
++) -> Vec<crate::partition_element_records::PartitionElementRecord> {
++    use crate::partition_element_records::{
++        LeftOutElement, NESTED_COMPONENT_CATEGORIES, recovered_class,
++    };
++    let devices = select_instance_records(
++        records
++            .iter()
++            .filter(|record| NESTED_COMPONENT_CATEGORIES.contains(&record.builtin_category))
++            .cloned()
++            .collect(),
++    );
++    let ids: BTreeSet<u64> = nested_component_parents(&devices)
++        .into_iter()
++        .flat_map(|(child, parents)| parents.into_iter().chain([child]))
++        .map(u64::from)
++        .collect();
++    if ids.is_empty() {
++        return records;
++    }
++    let outer = crate::native_nested_instances::outer_instances(rf, ids).unwrap_or_default();
++    let nested = confirmed_nested_components(&devices, &outer);
++    if !nested.is_empty() {
++        records.retain(|record| !nested.contains(&record.element_id));
++        rf.note_left_out(
++            "element_record_nested_component",
++            nested.iter().filter_map(|id| devices.get(id)).map(|record| {
++                let class = recovered_class(record.builtin_category).unwrap_or_default();
++                LeftOutElement::from_record(record, class)
++            }),
++        );
++    }
++    records
++}
++
++/// The candidates of `by_id` ([`nested_component_parents`]) that the file
++/// itself nests in one of the parents they are candidates for, by `outer`, the
++/// instance each is placed in
++/// ([`crate::native_nested_instances::outer_instances`]).
++///
++/// Measured against Revit's own exports: on RE1 Electrical
++/// the file names the parent of all 21 candidates, and Revit writes none of
++/// them. On a Revit 2025 electrical model 20 candidates are lengths of one
++/// conductor laid end to end, and on Autodesk's Japanese MEP sample of 2026 one
++/// is a panel beside another: the file names a parent for none of the 21, and
++/// Revit writes them all.
++fn confirmed_nested_components(
++    by_id: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
++    outer: &BTreeMap<u64, u64>,
++) -> BTreeSet<u32> {
++    nested_component_parents(by_id)
++        .into_iter()
++        .filter(|(child, parents)| {
++            outer
++                .get(&u64::from(*child))
++                .is_some_and(|of| parents.iter().any(|parent| u64::from(*parent) == *of))
++        })
++        .map(|(child, _)| child)
++        .collect()
++}
++
++/// The devices of `by_id` that look nested in another, each with the devices
++/// it may be nested in (#96): a nested device and its parent, in the same
+ /// [`crate::partition_element_records::NESTED_COMPONENT_CATEGORIES`]
+ /// category, each list the other among their references, and the nested
+ /// one, created after its parent, has the larger ElementId. On RE1
+@@ -585,39 +658,39 @@ fn frame_rank(
+ /// device is such a pair, and Revit's export leaves the nested one out
+ /// (21 of 21). Other categories are left alone: joined walls and connected
+ /// fittings reference each other too.
+-pub(super) fn without_nested_components(
+-    mut by_id: BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+-) -> BTreeMap<u32, crate::partition_element_records::PartitionElementRecord> {
+-    for id in nested_component_ids(&by_id) {
+-        by_id.remove(&id);
+-    }
+-    by_id
+-}
+-
+-/// The ElementIds [`without_nested_components`] leaves out of `by_id`.
+-pub(super) fn nested_component_ids(
++fn nested_component_parents(
+     by_id: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+-) -> Vec<u32> {
++) -> BTreeMap<u32, Vec<u32>> {
+     use crate::partition_element_records::NESTED_COMPONENT_CATEGORIES;
+     by_id
+         .values()
+         .filter(|child| NESTED_COMPONENT_CATEGORIES.contains(&child.builtin_category))
+-        .filter(|child| {
+-            child.references.iter().any(|&reference| {
+-                u32::try_from(reference)
+-                    .ok()
+-                    .filter(|&parent| parent < child.element_id)
+-                    .and_then(|parent| by_id.get(&parent))
+-                    .is_some_and(|parent| {
++        .filter_map(|child| {
++            let parents: Vec<u32> = child
++                .references
++                .iter()
++                .filter_map(|&reference| u32::try_from(reference).ok())
++                .filter(|&parent| parent < child.element_id)
++                .filter(|parent| {
++                    by_id.get(parent).is_some_and(|parent| {
+                         parent.builtin_category == child.builtin_category
+                             && parent.references.contains(&u64::from(child.element_id))
+                     })
+-            })
++                })
++                .collect();
++            (!parents.is_empty()).then_some((child.element_id, parents))
+         })
+-        .map(|child| child.element_id)
+         .collect()
+ }
+ 
++/// The ElementIds of the devices that look nested in another
++/// ([`nested_component_parents`]): what Revit 2008 to 2023 files are read by.
++pub(super) fn nested_component_ids(
++    by_id: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
++) -> Vec<u32> {
++    nested_component_parents(by_id).into_keys().collect()
++}
++
+ /// Vertical extent of a record's bounding box, quantised to 1e-4 ft
+ /// so two frames of the same element compare exactly.
+ pub(super) fn z_extent_key(
+@@ -722,3 +795,100 @@ mod frame_tests {
+         assert_eq!(kept, ("Partitions/374".to_string(), 100));
+     }
+ }
++
++#[cfg(test)]
++mod nested_component_tests {
++    use super::*;
++    use crate::partition_element_records::{
++        CONTAINER_NONE, OST_ELECTRICAL_FIXTURES, OST_LIGHTING_DEVICES, PLACEMENT_KIND_INSTANCE,
++        PRODUCT_RECORD_CATEGORIES, PartitionElementRecord, builtin_category_name, recovered_class,
++    };
++
++    /// A placed device `id` of `category` that lists `references`.
++    fn device(id: u32, category: i64, references: &[u64]) -> PartitionElementRecord {
++        PartitionElementRecord {
++            stream: "Partitions/1".to_string(),
++            offset: id as usize,
++            element_id: id,
++            flags: 0,
++            builtin_category: category,
++            container: CONTAINER_NONE,
++            placement_kind: PLACEMENT_KIND_INSTANCE,
++            class_tag: 0,
++            bbox_feet: [0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
++            preceding_reference: None,
++            owner_reference: None,
++            references: references.to_vec(),
++            second_references: Vec::new(),
++            id_from_enclosing_record: false,
++            design_option: None,
++        }
++    }
++
++    /// Three devices in a row, each listing the ones it touches, and two that
++    /// do so in different categories.
++    fn row() -> BTreeMap<u32, PartitionElementRecord> {
++        select_instance_records(vec![
++            device(10, OST_ELECTRICAL_FIXTURES, &[3, 12, 10]),
++            device(12, OST_ELECTRICAL_FIXTURES, &[3, 10, 14, 12]),
++            device(14, OST_ELECTRICAL_FIXTURES, &[3, 12, 14]),
++            device(20, OST_ELECTRICAL_FIXTURES, &[3, 22, 20]),
++            device(22, OST_LIGHTING_DEVICES, &[3, 20, 22]),
++        ])
++    }
++
++    // How a device could be lost: two that touch list each other as a device
++    // and its nested symbol do, and the later one was left out for it.
++    #[test]
++    fn devices_that_list_each_other_are_written_where_the_file_nests_none() {
++        let row = row();
++        assert_eq!(row.len(), 5, "selection itself leaves none out");
++        assert_eq!(nested_component_ids(&row), [12, 14], "the candidates");
++        assert!(confirmed_nested_components(&row, &BTreeMap::new()).is_empty());
++    }
++
++    // How a nested symbol could come in: the file names its parent, and that
++    // is not acted on.
++    #[test]
++    fn a_device_the_file_nests_in_its_candidate_parent_is_left_out() {
++        let outer = BTreeMap::from([(12, 10)]);
++        assert_eq!(
++            confirmed_nested_components(&row(), &outer),
++            BTreeSet::from([12])
++        );
++    }
++
++    // A device placed in a family of another category, or in one it does not
++    // touch, is an element of its own in Revit's export.
++    #[test]
++    fn a_device_the_file_nests_in_something_else_is_written() {
++        let outer = BTreeMap::from([(12, 99), (14, 10), (22, 20)]);
++        assert!(confirmed_nested_components(&row(), &outer).is_empty());
++    }
++
++    // How a category could be missed: in one table and not the other, or
++    // with no IFC class.
++    #[test]
++    fn security_and_mechanical_control_devices_are_products_of_their_own_class() {
++        for (category, class, name, ifc_type) in [
++            (
++                -2_008_079,
++                "SecurityDevice",
++                "Security Devices",
++                "IFCBUILDINGELEMENTPROXY",
++            ),
++            (
++                -2_008_232,
++                "MechanicalControlDevice",
++                "Mechanical Control Devices",
++                "IFCCONTROLLER",
++            ),
++        ] {
++            assert!(PRODUCT_RECORD_CATEGORIES.contains(&(category, class)));
++            assert_eq!(recovered_class(category), Some(class));
++            assert_eq!(builtin_category_name(category), Some(name));
++            let mapping = crate::ifc::category_map::lookup(class).expect("an IFC class");
++            assert_eq!(mapping.ifc_type, ifc_type);
++        }
++    }
++}
+diff --git a/tests/export_decisions_counts.rs b/tests/export_decisions_counts.rs
+index 7bc3f92..642b5b0 100644
+--- a/tests/export_decisions_counts.rs
++++ b/tests/export_decisions_counts.rs
+@@ -56,7 +56,7 @@ fn u64_at(buf: &[u8], at: usize) -> Option<u64> {
+ }
+ 
+ /// The reasons whose entries are frames of the element-record partitions.
+-const FRAME_REASONS: [&str; 14] = [
++const FRAME_REASONS: [&str; 15] = [
+     "element_record_without_element_id",
+     "element_record_without_volume",
+     "element_record_in_non_primary_design_option",
+@@ -68,6 +68,7 @@ const FRAME_REASONS: [&str; 14] = [
+     "element_record_curtain_host_panel",
+     "element_record_insulation_without_host",
+     "element_record_family_instance_in_terrain",
++    "element_record_nested_component",
+     "element_record_space_bounded_by_link",
+     "element_record_rebar_without_centre_line",
+     "element_record_steel_connection",

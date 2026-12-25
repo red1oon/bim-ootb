@@ -81,3 +81,25 @@ consumes them only for interoperability-verification testing and
 does not redistribute them (the phi-ag/rvt test corpus is pulled
 via LFS from their repo at `git clone` time; it is not vendored
 here).
+
+==============================================================================
+Files in this repository that others made
+==============================================================================
+
+`corpus/original-furniture-2020` holds two Revit 2020 projects, and
+`corpus/original-walls-2019` and `corpus/original-storeys-2019` two
+Revit 2019 ones each, all with their IFC exports, made for this
+project by WallanceLee. Copyright 2026
+WallanceLee, licensed under the Apache License, Version 2.0.
+So are the Revit 2019 and 2020 projects in `research/es-remap/golden`
+and the Revit 2020 project in `research/1117-viewports`, with the
+values that Revit's API gave for them.
+
+`research/witness/vitoria-ald26-before-p1-ea-dwg` holds a drawing
+and a picture of one floor plan, exported with Revit 2019 from the
+model `ALD26 Before` of "BIM-Speed Demonstration Projects - BIM and
+BEM models" (BIM-Speed, 2022, https://doi.org/10.14279/depositonce-16441).
+The model, the drawing and the picture are licensed under Creative
+Commons Attribution 4.0 International
+(https://creativecommons.org/licenses/by/4.0/). The README beside
+them says what was changed.
