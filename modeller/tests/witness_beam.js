@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PROVES: modeller/section_geom.js a drawn beam's section, solid and file
+// PROVES: modeller/section_geom.js a drawn beam's section and solid and file
 // PROVES: modeller/designer_wall.js the Beam tool and its column snap
 // PROVES: modeller/designer_palette.js the beam sections of a model as entries
 // PROVES: modeller/clipboard.js a copied column and beam
