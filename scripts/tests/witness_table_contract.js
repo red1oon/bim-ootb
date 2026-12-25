@@ -44,6 +44,9 @@ const key = j => JSON.stringify(j.pairs.map(p => p.table + '|' + p.file).sort())
   for (const t of J.newTables) say(`  NEW TABLE with no declared writer: ${t}. Add {"question":"${gen.questionOf(t)}","owners":[…]} to ${APP}/questions.json`);
   for (const s of J.stale) say('  stale (declared, no longer seen writing): ' + s);
   for (const d of J.dynamic) say('  run-time table name, not judged: ' + d);
+  // the second question kind (JASAD T1): "answers <fact>", judged by the same judgeWriters call
+  const CA = require('../lib/code_answers.js'), F = J.facts, factBad = F.pairs.filter(p => !p.declared);
+  CA.findings(F, bare.badAnswers).forEach(l => say('  ' + l));
 
   const Pair = { type: 'object', required: ['table', 'file', 'declared'], properties: { table: { type: 'string', minLength: 1 }, file: { type: 'string', pattern: '^' + APP + '/.+\\.m?js$' }, declared: { type: 'boolean' } } };
   const w = Witness('TABLE_CONTRACT')
@@ -51,6 +54,8 @@ const key = j => JSON.stringify(j.pairs.map(p => p.table + '|' + p.file).sort())
     .schema(Pair)
     .invariant('T1 every writer is declared', rs => rs.every(p => p.declared))
     .invariant('T2 every written table has its question', () => J.newTables.length === 0)
+    .invariant('T6 every tagged producer of a fact is on its line', () => factBad.length === 0)
+    .invariant('T7 one owner per fact', () => F.seconds.length + F.twice.length === 0)
     .invariant('every declared writer file exists', () => [...declared.values()].flat().every(f => fs.existsSync(path.join(ROOT, f))))
     .redControl(rs => { rs[0].declared = false; return rs; })
     .run(say);
@@ -75,7 +80,7 @@ const key = j => JSON.stringify(j.pairs.map(p => p.table + '|' + p.file).sort())
 
   const und = J.pairs.filter(p => !p.declared).length, dcl = [...declared.values()].reduce((n, a) => n + a.length, 0);
   const verdict = !J.pairs.length ? 'INCONCLUSIVE' : (w.fail === 0 && t5 !== 'N' && red === 3) ? 'PASS' : 'FAIL';
-  say(`§TABLE_CONTRACT app=${APP} written_tables=${J.tables} writers=${J.pairs.length} declared=${J.pairs.length - und}/${J.pairs.length} (lines in the file: ${declared.size} tables, ${dcl} owners) undeclared=${und} new_tables=${J.newTables.length} stale=${J.stale.length} dynamic=${J.dynamic.length} same_without_schema=${t5} red=${red}/3 verdict=${verdict}`);
+  say(`§TABLE_CONTRACT app=${APP} written_tables=${J.tables} writers=${J.pairs.length} declared=${J.pairs.length - und}/${J.pairs.length} (lines in the file: ${declared.size} tables, ${dcl} owners) undeclared=${und} new_tables=${J.newTables.length} stale=${J.stale.length} dynamic=${J.dynamic.length} same_without_schema=${t5} red=${red}/3 fact_producers=${F.pairs.length} fact_undeclared=${factBad.length} second_owners=${F.seconds.length + F.twice.length} verdict=${verdict}`);
   const logArg = process.argv.indexOf('--log'); if (logArg > 0) fs.writeFileSync(process.argv[logArg + 1], lines.join('\n') + '\n');
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
