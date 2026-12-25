@@ -435,7 +435,7 @@
   }
   // :1220-1230 — legacy asks with a null trxName, OUTSIDE the transaction: the line of a return saved and completed in ONE transaction is not found there, and the detail is not a vendor return
   function isVendorRMA(trx, r) {
-    if (!Y(r.issotrx) && nz(r.m_inoutline_id) && (RMA_BREAK === 'intrx' || trx.committed('m_inoutline', r.m_inoutline_id))) { var l = trx.get('m_inoutline', r.m_inoutline_id), io = l ? trx.get('m_inout', l.m_inout_id) : null, d = io ? T.dt(trx, io.c_doctype_id) : null; return !!d && d.docbasetype === 'MMS'; }
+    if (!Y(r.issotrx) && nz(r.m_inoutline_id) && (/intrx/.test(RMA_BREAK) || trx.committed('m_inoutline', r.m_inoutline_id))) { var l = trx.get('m_inoutline', r.m_inoutline_id), io = l ? trx.get('m_inout', l.m_inout_id) : null, d = io ? T.dt(trx, io.c_doctype_id) : null; return !!d && d.docbasetype === 'MMS'; }
     return false;
   }
   // MCostDetail.process(as, product, ce, Org_ID, M_ASI_ID) :1423-1830

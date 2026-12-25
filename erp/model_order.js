@@ -637,7 +637,7 @@
   }
   // MInOut.createConfirmation :1175-1227 — what the document type asks for: Pick/QA (PC), then, once that is processed, Ship/Receipt (SC); an existing one is kept (MInOutConfirm.create :64-93)
   function createConfirmation(trx, io, d) {
-    var pick = Y(d.ispickqaconfirm), ship = Y(d.isshipconfirm); if ((!pick && !ship) || RMA_BREAK === 'noconfirm') return;
+    var pick = Y(d.ispickqaconfirm), ship = Y(d.isshipconfirm); if ((!pick && !ship) || /noconfirm/.test(RMA_BREAK)) return;
     if (pick && ship) {
       var cs = trx.find('m_inoutconfirm', { m_inout_id: io.m_inout_id }), of = function (t) { return cs.filter(function (c) { return c.confirmtype === t; }); };
       if (of('PC').some(function (c) { return !Y(c.processed); })) return;
@@ -764,7 +764,7 @@
         if (left0.signum() > 0 && D(ng.qtyonhand).signum() < 0) { var take = left0.compareTo(D(ng.qtyonhand).negate()) > 0 ? D(ng.qtyonhand).negate() : left0; ma(ng.m_attributesetinstance_id, take, ng.datematerialpolicy); left0 = left0.subtract(take); }
       });
       var rmaLine = mt === 'C+' && nz(sl.m_rmaline_id) && left0.signum() > 0 ? trx.get('m_rmaline', sl.m_rmaline_id) : null;   // :2398-2420 a customer return goes back on the ORIGINAL shipment line's instances and dates
-      (rmaLine && nz(rmaLine.m_inoutline_id) && RMA_BREAK !== 'norows' ? nonReturned(trx, rmaLine.m_inoutline_id) : []).forEach(function (s) {
+      (rmaLine && nz(rmaLine.m_inoutline_id) && !/norows/.test(RMA_BREAK) ? nonReturned(trx, rmaLine.m_inoutline_id) : []).forEach(function (s) {
         if (left0.signum() === 0) return;
         var take = D(s.movementqty).compareTo(left0) > 0 ? left0 : D(s.movementqty);
         addOrCreate(s.m_attributesetinstance_id, take, String(s.datematerialpolicy).slice(0, 10) + ' 00:00:00'); left0 = left0.subtract(take);
