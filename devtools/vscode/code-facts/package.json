@@ -77,6 +77,10 @@
         "title": "Code Facts: Who touches this table (every reading and writing place)"
       },
       {
+        "command": "codeFacts.about",
+        "title": "Code Facts: What do we already have about… (ask before writing)"
+      },
+      {
         "command": "codeFacts.outlineHere",
         "title": "Code Facts: Outline of the function under the cursor (its steps in order, what each touches)"
       },

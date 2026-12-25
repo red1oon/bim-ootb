@@ -30,6 +30,7 @@ const VERBS = [
   ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
 const EXTRA = [
+  ['about', 'what do we already have about a word (ask before writing): about <word> [<word>]: rows of the Code Dictionary whose names hold it: facts, tables and columns, every function that writes those tables whatever its own name, § tags, functions, witnesses (--all, --limit N, --app, --json)', 'code-facts about storey floor'],
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
@@ -50,7 +51,7 @@ const EXTRA = [
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['about', 'where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -164,6 +165,7 @@ async function savedQuery(name, args) {
 if (require.main === module) (async () => {
   const [verb, ...rest] = pos;
   if (!verb || verb === 'help') { const t = help(rest[0]); if (t == null) { process.stderr.write(help()); process.exit(1); } process.stdout.write(t); return; }
+  if (verb === 'about') { process.exitCode = await require(path.join(__dirname, 'about.js')).cli(argv, S.ROOT, rest); return; }   // JASAD T0: devtools/code-facts/about.js (ONE lib)
   if (verb === 'pure') { process.exitCode = run(path.join(S.ROOT, 'erp', 'tests', 'witness_core_pure.js'), []); return; }
   if (verb === 'session') {   // §F.37 (owner F-26): local files only; --hook = the SessionEnd hook (stdin JSON; prints to stderr, exit 2 = shown to the user)
     const SS = require(path.join(__dirname, 'session.js'));

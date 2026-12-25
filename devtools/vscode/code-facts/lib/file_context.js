@@ -119,6 +119,13 @@ function build(root, rel, deps) {
 
   L.push('## Not in this block', '');
   L.push('Who owns this file, which witnesses prove it, and which project rules apply: those indexes do not exist yet (design parts D and E).');
+  // JASAD T0: the last section: the five nearest names of OTHER files (devtools/code-facts/about.js related(), given by the caller)
+  L.push('', '## Related by name', '');
+  const rel5 = deps.related; facts.related = rel5 ? rel5.rows : null;
+  if (!rel5) L.push('INCONCLUSIVE: no Code Dictionary (`code-facts dict`)');
+  else if (!rel5.rows.length) L.push('nothing in other files is named by this file\'s main words');
+  else { L.push('Main words: ' + rel5.words.join(', ') + '. Before you compute one of these, ask `code-facts about <word>`.', '');
+    rel5.rows.forEach(r => L.push('- ' + r.Kind + ' `' + r.Name + '` · ' + r.File + (r.Line ? ':' + r.Line : '') + ' · ' + r.Why)); }
   return { found: true, text: L.join('\n'), facts };
 }
 
