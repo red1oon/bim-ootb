@@ -29,14 +29,14 @@ function lensFor(Q, file) {
       tooltip: [a.Fact + (f && f.Means ? ': ' + f.Means : '')].concat(rows.map(r => producer(r) + (r.Note ? ' — ' + r.Note : ''))).join('\n') };
   });
 }
-/** The hover's lines (markdown) for a table that carries facts; [] for one that does not. link(rows) is the caller's: (file, line) -> a link or plain text. */
-function hoverLines(Q, table, link) {
+/** The hover's lines (markdown) for a table that carries facts; [] for one that does not. The producers are plain text: the hover's links stay its writers and readers; the lens and @answers jump. */
+function hoverLines(Q, table) {
   const out = [], seen = new Set();
   for (const d of factsOf(Q, table)) {
     out.push('', 'carries the fact *' + d.Fact + '*: owner `' + ownerText(factOf(Q, d.Fact)) + '`, ' + d.ProducerCount + ' producers',
       '- `' + d.ColumnName + (d.WhereText ? ' where ' + d.WhereText : '') + '`' + (d.Means ? ' means ' + d.Means : ''));
     if (d.Was) out.push('- meant before: ' + d.Was);
-    if (!seen.has(d.Fact)) answers(Q, d.Fact).forEach(a => out.push('- {' + a.Role + '} ' + (link ? link(a.File, a.Line || 1, place(a)) : place(a))));
+    if (!seen.has(d.Fact)) answers(Q, d.Fact).forEach(a => out.push('- ' + producer(a)));
     seen.add(d.Fact);
   }
   return out;
