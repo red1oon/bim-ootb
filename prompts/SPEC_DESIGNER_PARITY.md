@@ -340,7 +340,7 @@ paths meaningful (§3). A floor, a ceiling and a flat roof are the same shape (a
 | `boundary-open` | the boundary does not close |
 | `boundary-self-intersecting` | the boundary crosses itself |
 | `no-thickness` | no type and no typed value |
-| `roof-footprint-not-convex` | named, not clamped. The straight-skeleton roof for L / U footprints is a follow-up; the user splits the footprint into convex parts |
+| `roof-footprint-not-convex` | (until 2026-12-25; now drawn, §2c) named, not clamped. The straight-skeleton roof for L / U footprints is a follow-up; the user splits the footprint into convex parts |
 | `roof-pitch-out-of-range` | pitch is not in (0°, 75°] |
 | `roof-all-gable` | no edge slopes: that is a flat roof, use `kind:flatroof` |
 | `pick-walls-not-closed` | the picked walls do not form a closed chain |
@@ -352,7 +352,7 @@ paths meaningful (§3). A floor, a ceiling and a flat roof are the same shape (a
 - **C2 levels:** floor top z = level z; ceiling underside = level z + offset (≤1e-6).
 - **C3 hip maths:** on a rectangle a × b at pitch θ: ridge length = a − b (a ≥ b); ridge z = base.z + tan θ · b/2; volume = the
   closed form for a constant-thickness hip roof, computed IN the witness from a, b, θ, t (≤1e-6 relative). Gable: ridge = a.
-- **C4 refusals:** an L-shaped footprint is refused `roof-footprint-not-convex` with 0 rows.
+- **C4 refusals:** an L-shaped footprint is refused `roof-footprint-not-convex` with 0 rows. (Until 2026-12-25: §2c draws it.)
 - **C5 parity:** the W-FOLD-INCR-PARITY steps draw-slab / draw-roof / undo.
 
 ### §2 RESULT 2026-12-12 — GEOM_SLAB + GEOM_ROOF BUILT (floor, ceiling, flat roof; hip / gable / shed roof; pick walls) — bim-ootb PR #3971 (feat/designer-slab) (feat/designer-slab)
@@ -384,7 +384,7 @@ paths meaningful (§3). A floor, a ceiling and a flat roof are the same shape (a
   `IfcArbitraryClosedProfileDef` / `IfcPolyline`, extruded by t, placed at z0 + the §WALL-XF placement); `GEOM_ROOF` → `IfcRoof` with its own
   Body: the roof_geom triangles through the one tessellation writer (`triFaceSet`, exact: the faces are planar), PredefinedType from the
   edge marks; no IfcSlab decomposition (spec, decided). A cut on a slab / roof voids it (`productByFeature`). `§SLAB-EXPORT` line.
-- Not built (said): arc segments in a slab boundary (`boundary.arcs`); a non-convex roof (refused `roof-footprint-not-convex`); types (§4).
+- Not built (said): arc segments in a slab boundary (`boundary.arcs`); a non-convex roof (built 2026-12-25, §2c; until then refused `roof-footprint-not-convex`); types (§4).
 - **Refusals added to the spec table:** `zero-area` (< 1e-6 m², or 3 corners on one line / a repeated corner), `no-offset` (a ceiling / flat
   roof with no typed height), `roof-overhang-out-of-range` (< 0), `roof-gable-edge` (a gable index not an edge; the tool cannot produce it).
 
@@ -435,7 +435,7 @@ value with `WallGeom.validate` for walls only — add `RoofGeom.checkSlab` / `ch
 and a W-CLASSED-OPS C7 (a typed `pitch=40` on the hip roof: 1 row, ridge z = base + tan40°·b/2, the export's IfcRoof follows).
 **Open:** non-convex roofs (straight skeleton), arc segments in a slab boundary, types (§4), a storey / work level other than z = 0.
 
-### §2c OFFSET OF SLABS AND ROOFS, NON-CONVEX ROOFS (SPEC ONLY 2026-12-22, nothing built; MODELLER_MASTER sweep row 14)
+### §2c OFFSET OF SLABS AND ROOFS, NON-CONVEX ROOFS (spec 2026-12-22, BUILT 2026-12-25; MODELLER_MASTER sweep row 14)
 **Issue:** `o=0.5` moves a wall but does nothing for a floor, ceiling or roof; an L or U outline is refused `roof-footprint-not-convex`, so the user must split it.
 **A. Offset (`o=` with ONE drawn slab or roof selected).** Every edge of its outline moves out by d (d < 0: in), its corners are the crossings of the moved neighbours: the
 construction `roof_geom.js roof()` uses for the overhang, taken out as one function `offsetRing(ring, d)`.
@@ -451,6 +451,10 @@ For a convex outline that is today's `min` formula, and its faces must come out 
 no overlap), every region's plane contains its edge, neighbours agree on their common line, no local minimum inside (a roof drains) · C3 volume = area · D · C4 the solid sews closed (occt) and the
 IFC file reads back at that volume · C5 the refusals. **W-OUTLINE-OFFSET:** areas by the formula A + P·d + d²·Σ tan(turn / 2); undo, reopen, export; the refusals.
 **RED:** main: `o=` answers `not-a-straight-wall`; an L outline `roof-footprint-not-convex`. **Out of scope:** two pitches in one roof, dormers, an offset of one edge alone.
+**RESULT 2026-12-25: BUILT.** `modeller/tests/witness_roof_skeleton.js` holds both witnesses (PART=skeleton | offset, 27 s): `pass=28 fail=0 inconclusive=0 verdict=PASS`; red on main `fail=24`. Convex roofs
+equal main's in 1,000 of 1,000; L, U, T, plus and 1,200 random outlines (400 of them with gables) are whole, at the pitch and drain; the solids sew closed and the IFC file reads back at area x D.
+As built, beyond the text above: a corner on a straight line is refused `roof-corner-on-line`; an overhang that closes a notch is refused `outline-collapses`; a gable click beside an inward corner is
+refused at the click and the drawing goes on; `offset=2.8` on a ceiling now reaches its height (the wall's `o=` handler used to catch it and refuse); the Outliner shows the area as edited.
 
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
 
