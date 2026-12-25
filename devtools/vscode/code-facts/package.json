@@ -121,6 +121,10 @@
         "title": "Code Facts: Insert a read / write of a table… (copied from how this app already does it)"
       },
       {
+        "command": "codeFacts.findPort",
+        "title": "Code Facts: Find the port of a Java class… (where MInvoice, or MInvoice.completeIt, is here)"
+      },
+      {
         "command": "codeFacts.dictBuild",
         "title": "Code Facts: Build the Code Dictionary (about half a minute)"
       }
@@ -149,6 +153,11 @@
           "type": "string",
           "default": "",
           "description": "Path to the bim-compiler checkout, whose prompts/ and docs/ are also searched for \u00a7TAGs. Empty = a sibling folder ../bim-compiler next to bim-ootb."
+        },
+        "bimDevtools.legacyRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Path to an iDempiere source checkout. When set, a citation such as MInvoice.java:1234 in a comment is a link to that Java line. Empty = no links."
         },
         "bimDevtools.extraLogDirs": {
           "type": "array",

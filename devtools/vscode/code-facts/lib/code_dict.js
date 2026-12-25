@@ -54,7 +54,7 @@ function ask(st, name, args) {
   const S = require(path.join(st.root, 'devtools', 'code-facts', 'saved.js')), q = S.list().find(x => x.name === name);
   if (!q) return { ok: false, why: 'no saved question "@' + name + '"' };
   if ((args || []).length < S.arity(q)) return { ok: false, why: '@' + name + ' needs ' + S.arity(q) + ' argument(s)' };
-  const expr = S.expand(q, args); try { const v = S.run(expr, st.Query); return Array.isArray(v) ? { ok: true, rows: v, expr } : { ok: true, value: v, expr }; } catch (e) { return { ok: false, why: e.message, expr }; }
+  const expr = S.expand(q, args); try { const v = S.run(expr, st.Query, null, { legacy: st.legacy }); return Array.isArray(v) ? { ok: true, rows: v, expr, say: v.say } : { ok: true, value: v, expr }; } catch (e) { return { ok: false, why: e.message, expr }; }
 }
 const missingText = st => 'The Code Dictionary is not built yet (' + st.file + (st.why && st.why !== 'missing' ? ': ' + st.why : '') + '). Run ' + BUILD + ' (about 10 seconds), or in a terminal: node devtools/code-facts/code-facts.js dict';
 /** G9b: the innermost named function of a file that holds a line (1-based), or null. { Name, Line, EndLine } */

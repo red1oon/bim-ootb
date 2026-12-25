@@ -27,6 +27,9 @@
   {"name": "windows-of", "what": "where a user meets a table: menu entry, window, tab, tab level", "example": "@windows-of C_OrderLine", "query": "AD.windowsOf($1)", "needs": "ad"},
   {"name": "code-of-window", "what": "from a window to the code: each tab, its table, the statements on it (reads, writes, files, the file that writes most) and the code registered on its columns", "example": "@code-of-window \"Sales Order\"", "query": "AD.codeOfWindow($1)", "needs": "ad"},
   {"name": "window-of", "what": "from a file to the business: the dictionary tables it touches and the windows and tabs that show them", "example": "@window-of erp/model_order.js", "query": "AD.windowOf($1)", "needs": "ad"},
-  {"name": "unported", "what": "what the dictionary names and no JavaScript is registered for: callouts and button processes, X of N per kind (N from the dictionary alone), then each unported name with the columns that carry it", "example": "@unported", "query": "AD.unported()", "needs": "ad"}
+  {"name": "unported", "what": "what the dictionary names and no JavaScript is registered for: callouts and button processes, X of N per kind (N from the dictionary alone), then each unported name with the columns that carry it", "example": "@unported", "query": "AD.unported()", "needs": "ad"},
+  {"name": "ports-of", "what": "ask for the Java name: every place here that cites a legacy Java class with a line, and the function it is tied to; <Class>.<method> narrows to one method when a legacy checkout is given (--legacy <dir>), and says so when it cannot", "example": "@ports-of MInvoice.completeIt", "query": "PORTS.portsOf($1)"},
+  {"name": "port", "what": "which legacy Java lines one function here says it is a port of (with the Java method when a legacy checkout is given)", "example": "@port erp/doc_poster.js postInvoice", "query": "PORTS.port($1,$2)"},
+  {"name": "ported-twice", "what": "the legacy Java places that functions in more than one file cite (same class, overlapping lines): one row per place, the first function, the others under Also", "example": "@ported-twice", "query": "PORTS.portedTwice()"}
  ]
 }
