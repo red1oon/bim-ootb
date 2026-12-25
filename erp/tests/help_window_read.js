@@ -1,0 +1,14 @@
+// help_window_read.js — runs IN the page, legacy's or ours (the same reader for both sides): the open Help window's parts in order, its places and its looks. Used by oracle_legacy_windowbody.js (section help) and witness_lf_toolbar.js (H1).
+'use strict';
+module.exports = function (root) {
+  var w = Array.from(document.querySelectorAll(root)).filter(function (e) { return e.offsetParent !== null || e.getClientRects().length; })[0]; if (!w) return { parts: null };
+  var pref = ((w.querySelector('.help-window-title a[name]') || {}).name || w.querySelector('.help-window-title a[name]') && w.querySelector('.help-window-title a[name]').getAttribute('name')) || '\u0000';
+  var t = function (e) { return String(e.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim(); }, un = function (s) { return String(s || '').split(pref).join('W').replace(/^.*#/, '#'); };
+  var cls = function (e) { var c = e.closest('[class^="help-window-"]'); return c ? c.className : ''; }, parts = [];
+  w.querySelectorAll('a[name],a[href],h3,h4,h5,p').forEach(function (e) { if (e.tagName === 'P' && e.querySelector('a[href]')) return; parts.push([e.tagName.toLowerCase(), cls(e), e.hasAttribute('name') && !e.hasAttribute('href') ? un(e.getAttribute('name')) : e.hasAttribute('href') ? un(e.getAttribute('href')) : '', t(e), e.title || '']); });
+  var box = function (e) { var r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }, look = {}, SEL = { title: '.help-window-title h3', windowDescription: '.help-window-description p', windowHelp: '.help-window-help p', tabs: '.help-window-tabs h4', left: '.help-window-content-l', leftLink: '.help-window-content-l a',
+    right: '.help-window-content-r', tabBox: '.help-window-tab', tabName: '.help-window-tab-name h3', tabUp: '.help-window-tab-name a[href]', tabDescription: '.help-window-tab-description h5', tabHelp: '.help-window-tab-help p', fields: '.help-window-fields h4', fieldLinks: '.help-window-fields-link p', fieldLink: '.help-window-fields-link a', fieldBox: '.help-window-field', fieldName: '.help-window-field-name h4', fieldDescription: '.help-window-field-description p', fieldHelp: '.help-window-field-help p' };
+  Object.keys(SEL).forEach(function (k) { var e = w.querySelector(SEL[k]); if (!e) return; var c = getComputedStyle(e); look[k] = { box: box(e), css: [c.fontFamily.split(',')[0].replace(/["']/g, ''), c.fontSize, c.fontWeight, c.lineHeight, c.color, c.textDecorationLine, c.margin] }; });
+  var h = w.querySelector('.help-window-header'), s = h; while (s && !/auto|scroll/.test(getComputedStyle(s).overflowY)) s = s.parentElement;
+  return { box: box(w), scroller: s ? { box: box(s), height: s.scrollHeight, bg: getComputedStyle(w).backgroundColor } : null, elements: w.querySelectorAll('table,tr,td').length, look: look, parts: parts };
+};

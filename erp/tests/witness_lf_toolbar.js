@@ -1,14 +1,14 @@
 // ⚠ DO NOT REMOVE — W-LF-TOOLBAR (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §LF-TOOLBAR-STATE; CARDINAL RULE: the twin's look & feel == legacy). READ THE LOG (§LFT lines), not the exit code. No screenshots.
 // THE ISSUES (the comb's reading, 2026-12-24): T1 a rule of AbstractADWindowContent.dataStatusChanged read wrong in the source · T2 Save and Undo live on an unchanged record; New, Copy, Delete, ReQuery
 //   live while a change waits; Zoom Across and Process live on a new row · T3 our own text at the foot of the page where legacy has its status line under the path row · T4 the "Select Query" box is
-//   missing · T5 the toolbar is 39 px against 36, the buttons off legacy's places · S1 one window patched, the rest forgotten.
-// ORACLE: tests/fixtures/legacy_comb.json, recorded from the running legacy by `comb_window.js --legacy` (one record of one window in seven states, with sizes).
+//   missing · T5 the toolbar is 39 px against 36, the buttons off legacy's places · S1 one window patched, the rest forgotten · H1 Help (the button and Alt+H) opens nothing, or not legacy's Help window.
+// ORACLE: tests/fixtures/legacy_comb.json, recorded from the running legacy by `comb_window.js --legacy` (one record of one window in seven states, with sizes); H1: tests/fixtures/legacy_windowbody.json, section help (oracle_legacy_windowbody.js, LFB_SECT=help), both sides read by help_window_read.js.
 // The page's reading is the comb's own (it is run here, COMB_OUT); ONE more browser for T4 and S1. A row with nothing to judge says INCONCLUSIVE. LFT_BREAK=<row>[,<row>] breaks what that row watches -> it must FAIL.
-// LFT_SWEEP=<n> bounds S1 (default every window; 0 skips it).   Run: node erp/tests/witness_lf_toolbar.js 2>&1 | tee <log>
-// PROVES: erp/ad_toolbar.js states
+// LFT_SWEEP=<n> bounds S1 (default every window; 0 skips it). LFT_ONLY=H1 runs that row alone.   Run: node erp/tests/witness_lf_toolbar.js 2>&1 | tee <log>
+// PROVES: erp/ad_toolbar.js states, erp/ad_helpwindow.js html
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-const ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), BREAK = (process.env.LFT_BREAK || '').split(','), BK = r => BREAK.indexOf(r) >= 0, J = JSON.stringify;
+const ERP = path.join(__dirname, '..'), ROOT = path.join(ERP, '..'), BREAK = (process.env.LFT_BREAK || '').split(','), BK = r => BREAK.indexOf(r) >= 0, H_ONLY = process.env.LFT_ONLY === 'H1', J = JSON.stringify;
 const LEG = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_comb.json'), 'utf8')), T = require('../ad_toolbar.js'); let pass = 0, fail = 0, inc = 0;
 const ok = (id, name, c, d) => { console.log('§LFT ' + id + ' ' + (c === null ? 'INCONCLUSIVE' : c ? 'PASS' : 'FAIL') + ' ' + name + (d ? ' | ' + d : '')); c === null ? inc++ : c ? pass++ : fail++; };
 const name = t => String(t || '').split('    ')[0].replace(/\s+Alt\+\w+$/, '').trim();
@@ -18,13 +18,14 @@ const COMP = { 'Lookup Record': 'Find', 'New': 'New', 'Copy Record': 'Copy', 'Sa
 const UNPORTED = ['Report', 'Label / Tag'];   // Report needs a print format on the table (legacy makes a default one); Label / Tag is not ported: both stay off and are counted apart, never hidden
 const STATES = ['record', 'changed', 'ignored', 'new', 'newIgnored', 'requery', 'grid'].filter(k => LEG.states[k]);
 (async () => {
+  let S = null; if (!H_ONLY) {
   // T1: the rule alone against legacy's recording (what the recorded window is: rows, a pane with a selected tab, toolbar processes, no parent, not printed)
   { const rows = Number((/\/(\d+)/.exec(LEG.states.record.link) || [])[1]), base = { rowCount: rows, insertRecord: true, deleteRecord: true, hasKey: true, canHaveAttachment: true, hasDetail: true, toolbarProcesses: 1 }, bad = []; let n = 0, eq = 0;
     const input = { record: {}, ignored: {}, newIgnored: {}, requery: {}, grid: {}, changed: { changed: true, needSave: true }, new: { changed: true, isNew: true, hasKey: false, rowCount: rows + 1 } };
     STATES.forEach(k => { const st = T.states(Object.assign({}, base, input[k])); if (BK('T1') && k === 'changed') st.New = true; LEG.states[k].toolbar.forEach(b => { const c = COMP[name(b.tip)]; if (c == null) return; n++; if (st[c] === !b.dis) eq++; else bad.push(k + ':' + c + ' rule=' + st[c] + ' legacy=' + !b.dis); }); });
     ok('T1', 'the rule (AdToolbar.states) gives legacy\'s enabled state for every button in every recorded state', n ? eq === n : null, eq + ' of ' + n + ' button states, ' + STATES.length + ' states' + (bad.length ? ' bad=' + bad.slice(0, 5).join(' ') : '')); }
   // the page, read by the comb
-  const out = path.join(os.tmpdir(), 'lft_ours_' + process.pid + '.json'); let S = null;
+  const out = path.join(os.tmpdir(), 'lft_ours_' + process.pid + '.json');
   try { cp.execFileSync('node', [path.join(__dirname, 'comb_window.js')], { env: Object.assign({}, process.env, { COMB_OUT: out }), stdio: 'pipe', timeout: 300000 }); S = JSON.parse(fs.readFileSync(out, 'utf8')); } catch (e) { console.log('§LFT comb failed ' + String(e.message).slice(0, 200) + ' | ' + String((e.stdout || '')).slice(-400) + ' | ' + String((e.stderr || '')).slice(-300)); } finally { try { fs.unlinkSync(out); } catch (e) {} }
   // T2
   { let n = 0, eq = 0, un = 0; const bad = [], unp = {};
@@ -39,7 +40,8 @@ const STATES = ['record', 'changed', 'ignored', 'new', 'newIgnored', 'requery', 
   // T5
   { const o = S && S.record, l = LEG.states.record, ob = o ? o.toolbar.map(b => b.box.join(',')) : [], lb = l.toolbar.map(b => b.box.join(',')); if (BK('T5') && ob.length) ob[5] = 'x';
     ok('T5', 'the toolbar\'s row, the path row, each button\'s place and size = legacy\'s to the pixel', o ? J([o.toolbarBox, o.pathBox]) === J([l.toolbarBox, l.pathBox]) && J(ob) === J(lb) : null, 'rows ours=' + J(o && [o.toolbarBox, o.pathBox]) + ' legacy=' + J([l.toolbarBox, l.pathBox]) + ' buttons equal ' + ob.filter((x, i) => x === lb[i]).length + ' of ' + lb.length); }
-  // T4 + S1: one browser
+  }
+  // H1, T4, K1, S1: one browser
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.sql': 'text/plain' };
   const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.stat(f, (e, s) => { if (e || s.isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Content-Length': s.size }); fs.createReadStream(f).pipe(r); }); });
   await new Promise(r => srv.listen(0, r));
@@ -50,6 +52,26 @@ const STATES = ['record', 'changed', 'ignored', 'new', 'newIgnored', 'requery', 
     await pg.waitForFunction(() => document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 90000 });
     await pg.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('GardenWorld'))"); await pg.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await pg.selectOption('#idmp-login-role', '102').catch(() => {}); await pg.click('#idmp-login-ok'); await pg.waitForSelector('#idmp-west .fav-row', { state: 'attached' }); await wait(2500);
     const findOk = async () => { const k = pg.locator('#idmp-find-ov .fw-ok').first(); if (await k.count()) { await k.click(); await wait(1500); } }, sql = s => pg.evaluate(x => window.__tipRead.rows(x), s);
+    // H1: the Help window: Alt+H, then the same again by the More list's Help; its parts in order, places, looks and links, its tab, and how it closes
+    { const HL = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_windowbody.json'), 'utf8')).help || {}, READ = require('./help_window_read.js'), bad = [], out = []; let n = 0, eq = 0, entries = true;
+      const cmp = (w, what, a, l) => { n++; if (J(a) === J(l)) eq++; else bad.push(w + ' ' + what + ' ours=' + J(a === undefined ? null : a).slice(0, 220) + ' legacy=' + J(l).slice(0, 220)); }, near = (a, b) => !!a && a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+      const tabs = () => pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-wintabs .idmp-hometab, #idmp-wintabs .idmp-wintab')).map(e => (e.classList.contains('active') ? '>' : '') + e.querySelector('.lbl').textContent)), kind = (l, W) => (l || []).map(t => (t[0] === '>' ? '>' : '') + (/^>?Home/.test(t) ? 'Home' : /^>?\*?Help$/.test(t) ? 'Help' : t.replace(/^>?\*?/, '').indexOf(W) === 0 ? 'W' : t));
+      const top = () => pg.evaluate(() => Math.round(document.querySelector('.help-window .hw-scroll').scrollTop));
+      for (const W of Object.keys(HL)) { const L = HL[W], o = {}; await pg.click('#idmp-search'); await pg.fill('#idmp-search', W); await pg.locator('#idmp-gpop .gs-row .nm').filter({ hasText: new RegExp('^' + W + '$') }).first().click(); await wait(2500); await findOk();
+        const rec0 = await pg.evaluate(() => (document.getElementById('idmp-recinfo-link') || {}).textContent); await pg.keyboard.press('Alt+KeyH'); await wait(1200); o.tabs = await tabs(); if (BK('H1')) await pg.evaluate(() => { const e = document.querySelector('.help-window .help-window-field'); if (e) e.closest('.help-window-content-r > tbody > tr').remove(); });
+        Object.assign(o, await pg.evaluate(READ, '.help-window')); if (!o.parts) { n += L.parts.length; bad.push(W + ' no Help window'); entries = false; continue; }
+        const b0 = bad.length; L.parts.forEach((p, i) => cmp(W, 'part ' + i, o.parts[i], p)); if (o.parts.length !== L.parts.length) cmp(W, 'count of parts', o.parts.length, L.parts.length); cmp(W, 'rows and cells', o.elements, L.elements); const textBad = bad.length - b0;
+        cmp(W, 'scrolled height within 1 px', Math.abs(o.scroller.height - L.scroller.height) <= 1 || o.scroller.height, true); cmp(W, 'place', near(o.box, L.box) && near(o.scroller.box, L.scroller.box) || [o.box, o.scroller.box], true);
+        Object.keys(L.look).forEach(k => { const a = o.look[k] || {}; cmp(W, 'look ' + k, a.css, L.look[k].css); cmp(W, 'box ' + k, near(a.box, L.look[k].box) || a.box, near(a.box, L.look[k].box) || L.look[k].box); });
+        const go = async (l) => { await l.click(); await wait(300); return top(); }, t2 = await go(pg.locator('.help-window .help-window-content-l a').nth(1)), tl = await go(pg.locator('.help-window .help-window-fields-link a').last()); cmp(W, 'a tab link goes to the tab', Math.abs(t2 - L.scrollTab2) <= 1 || t2, true); cmp(W, 'a field link goes to the field', Math.abs(tl - L.scrollLastField) <= 1 || tl, true);
+        await pg.locator('#idmp-wintabs .idmp-wintab').first().click(); await wait(400); o.tabsBack = await tabs(); const rec1 = await pg.evaluate(() => (document.getElementById('idmp-recinfo-link') || {}).textContent);
+        await pg.click('#idmp-toolbar [data-tb="showmore"]'); await wait(300); await pg.click('#idmp-tb-more [data-tb-more="help"]'); await wait(600); o.tabsTwice = await tabs(); await pg.locator('#idmp-wintabs .idmp-wintab.active .x').click(); await wait(400); o.closed1 = await tabs();
+        ['tabs', 'tabsBack', 'tabsTwice', 'closed1'].forEach(k => cmp(W, k, kind(o[k], W), kind(L[k], W))); cmp(W, 'the window stands as it was', rec1, rec0);
+        const id = await pg.evaluate(() => Number((window.IdmpGridTab.snapshot() || {}).window)), D = (await sql('SELECT COUNT(DISTINCT t.ad_tab_id) AS t, COUNT(f.ad_field_id) AS f FROM ad_tab t LEFT JOIN ad_field f ON f.ad_tab_id=t.ad_tab_id AND f.isactive=\'Y\' AND f.isdisplayed=\'Y\' AND EXISTS (SELECT 1 FROM ad_column c WHERE c.ad_column_id=f.ad_column_id AND c.isactive=\'Y\') WHERE t.isactive=\'Y\' AND t.ad_window_id=' + id))[0];
+        const nt = o.parts.filter(p => p[0] === 'h3' && p[1] === 'help-window-tab-name').length, nf = o.parts.filter(p => p[0] === 'h4' && p[3] && /-field-name$/.test(p[1])).length; if (nt !== Number(D.t) || nf !== Number(D.f)) entries = false;
+        out.push(W + ': ' + L.parts.length + ' parts (' + textBad + ' differ), ' + nt + ' of ' + D.t + ' tabs, ' + nf + ' of ' + D.f + ' fields of the dictionary'); await pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-wintabs .idmp-wintab .x')).forEach(x => x.click())); await wait(300); }
+      ok('H1', 'Alt+H and the toolbar\'s Help open the Help window: title, parts in order, texts, places (1 px), looks, links, tab and closing = legacy\'s recording; its tabs and fields = the dictionary\'s', n ? eq === n && entries : null, eq + ' of ' + n + ' parts; ' + out.join('; ') + (bad.length ? ' bad=' + bad.slice(0, 12).join(' | ') : '')); }
+    if (!H_ONLY) {
     await pg.click('#idmp-search'); await pg.fill('#idmp-search', LEG.window); await pg.locator('#idmp-gpop .gs-row .nm').filter({ hasText: new RegExp('^' + LEG.window + '$') }).first().click(); await wait(2500); await findOk();
     const items = async () => { await pg.click('#idmp-toolbar .toolbar-searchbox input'); await wait(700); return pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-tb-query .more-row')).map(e => e.getAttribute('data-query'))); };
     const link = () => pg.evaluate(() => (document.getElementById('idmp-recinfo-link') || {}).textContent), pick = async t => { await pg.locator('#idmp-tb-query .more-row').filter({ hasText: t }).first().click(); await wait(1500); };
@@ -83,6 +105,7 @@ const STATES = ['record', 'changed', 'ignored', 'new', 'newIgnored', 'requery', 
         if (c) good++; else bad.push(w.n + ':' + J(d) + ' want save=' + want.Save + ' undo=' + want.Ignore + ' requery=' + want.Refresh + ' zoom=' + want.ZoomAcross);
         await pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-wintabs .idmp-wintab .x')).forEach(x => x.click())); await wait(150); }
       ok('S1', 'every window of the menu on opening: Save, Undo, ReQuery and Zoom Across as the rule gives them for its rows, the three rows stacked 36 / 32 / 22 px, the query box, the status line empty (Inserted on a new row)', max === 0 || !judged ? null : good === judged, good + ' of ' + judged + ' windows (' + unopened + ' of ' + Math.min(max, wins.length) + ' did not open a tab with a table) in ' + Math.round((Date.now() - t0) / 1000) + ' s' + (bad.length ? ' bad=' + bad.slice(0, 4).join(' ') : '')); }
+    }
     const real = errs.filter(e => !/ResizeObserver/.test(e)); ok('E', 'no page errors', real.length === 0, real.slice(0, 3).join(' | '));
   } catch (e) { console.log('§LFT ERR ' + String(e.stack || e).slice(0, 900)); fail++; } finally { await b.close(); srv.close(); }
   console.log('§LFT_VERDICT ' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + (BREAK[0] ? ' break=' + BREAK.join(',') : '')); process.exit(fail ? 1 : 0);
