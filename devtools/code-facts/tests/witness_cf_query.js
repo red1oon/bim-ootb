@@ -228,7 +228,8 @@ const str = v => JSON.stringify(v);
   // the dictionary the CLI asks is now the one `dict --app viewer` wrote under this run's HOME
   // JASAD V1: a question marked needs=ad asks the Application Dictionary (a started kernel), not this run's Code Dictionary: W-AD-REF judges those (tests/witness_ad_ref.js); here they must still be LISTED
   const SQALL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'queries.json'), 'utf8')).queries, SQ = SQALL.filter(q => q.needs !== 'ad'), dz = new SQL.Database(fs.readFileSync(path.join(dictAt, 'code_facts.db'))), Z = Query.on(dz);
-  const full = (q, a) => new Function('Query', '"use strict"; return (' + q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(a[+d - 1]))) + ');')(Z);
+  const PT = require('../ports.js').api(Z, process.env.CODE_FACTS_LEGACY || '');   // JASAD R6: the citation questions ask PORTS beside Query, as saved.js does
+  const full = (q, a) => new Function('Query', 'PORTS', '"use strict"; return (' + q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(a[+d - 1]))) + ');')(Z, PT);
   let sqOk = 0, sqRows = 0; const sqBad = [];
   for (const q of SQ) { const a = String(q.example).split(/\s+/).slice(1), r = cfx(['q', '@' + q.name, ...a, '--json']); let got = null; try { got = JSON.parse(r.stdout); } catch (e) { /* not JSON */ }
     const want = full(q, a); if (r.status === 0 && str(got) === str(want)) { sqOk++; sqRows += Array.isArray(want) ? want.length : 1; } else sqBad.push(q.name + ' exit=' + r.status + ' ' + String(r.stderr).slice(0, 80)); }
