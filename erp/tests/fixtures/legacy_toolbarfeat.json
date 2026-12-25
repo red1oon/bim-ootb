@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-24T17:15:16.473Z",
+ "capturedAt": "2026-12-25T01:23:08.852Z",
  "report": {
   "window": "Tax Rate",
   "table": "C_Tax",
@@ -8780,5 +8780,31 @@
    ],
    "assignment": []
   }
+ },
+ "exportTypes": {
+  "options": [
+   "ps - ps - Postscript file",
+   "xml - xml - XML file",
+   "pdf - pdf - Acrobat PDF file",
+   "html - html - HTML file",
+   "txt - txt - Tab delimited file",
+   "ssv - ssv - Semicolon Separated Values file",
+   "csv - csv - Excel Comma Separated Values file",
+   "xlsx - xlsx - Excel file",
+   "xls - xls - Excel file"
+  ],
+  "chosen": "xls - xls - Excel file",
+  "at": [
+   193,
+   85,
+   247,
+   24
+  ],
+  "box": [
+   749,
+   116,
+   450,
+   206
+  ]
  }
 }
