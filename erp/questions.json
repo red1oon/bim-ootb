@@ -39,6 +39,7 @@
   {"question":"writes ad_table","owners":["erp/ad_import_tables.js","erp/genesis_dict.js","erp/kds_core.js","erp/ninja_stage.js"]},
   {"question":"writes ad_table_scriptvalidator","owners":["erp/ad_rule.js"]},
   {"question":"writes ad_tree","owners":["erp/genesis_dict.js"]},
+  {"question":"writes ad_system","owners":["erp/ad_shell_overlay.js"]},
   {"question":"writes ad_tree_favorite","owners":["erp/ad_shell_overlay.js"]},
   {"question":"writes ad_tree_favorite_node","owners":["erp/ad_shell_overlay.js"]},
   {"question":"writes ad_treenode","owners":["erp/genesis_dict.js"]},

@@ -77,7 +77,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       where = where.replace(/@#AD_Client_ID@/g, s.client).replace(/@#AD_User_ID@/g, s.user).replace(/@#AD_Role_ID@/g, s.role).replace(/@#AD_Org_ID@/g, 0);
       var sql = dialect('SELECT COUNT(*) AS n FROM ' + tn + ' WHERE ' + where + accessWhere(s.access), s.now), n = null, err = null;
       try { n = Number(q(sql)[0].n); } catch (e) { err = String(e.message).slice(0, 100); }
-      out.push({ id: Number(ds.pa_documentstatus_id), name: ds.name, count: n, error: err, windowId: Number(ds.ad_window_id) || 0, formId: Number(ds.ad_form_id) || 0, table: tn, sql: sql });
+      out.push({ id: Number(ds.pa_documentstatus_id), name: ds.name, client: ds.ad_client_id, count: n, error: err, windowId: Number(ds.ad_window_id) || 0, formId: Number(ds.ad_form_id) || 0, table: tn, sql: sql });
     });
     return out;
   }
