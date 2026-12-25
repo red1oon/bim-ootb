@@ -1,0 +1,252 @@
+// ⚠ DO NOT REMOVE — W-RVT-FILM-READY. SCOPE: seven Viewer features on a building opened from Revit files (reader-made IFC) and merged. Read the § log after every run; the exit code is not evidence.
+// ISSUE IT EXPOSES: on a merged scene of reader-made models, which of these work: (F1) each open shows a moving bar and the merge ends complete;
+// (F2) Find: how long to its rows, its axes, and each Discipline row turns solid as many elements as it counts; (F3) the file's own rooms survive the merge
+// whatever the open order; (F4) one door path between two rooms; (F5) ground shadow; (F6) night from the models' own fittings; (F7) Time Machine: a schedule,
+// its drawers, and a scrub in which the count of elements shown never falls. A claim that judged nothing is INCONCLUSIVE, never PASS.
+// Data level only (log lines, renderer state, counts, ms, MB); no screenshot. Private inputs by env path; stdout carries counts only; the full page log goes to FILM_LOG (keep it outside the repo).
+// Route: each IFC is fetched into the page as a File flagged `_fromRvt` and handed to A._openIfcFiles: the route a .rvt takes after its conversion (viewer/rvt_open.js finish()).
+// NOT exercised: the reader, the local helper and its #rvt-progress bar.
+// Run: FILM_MODELS='Plumbing=/a.ifc|Electrical=/b.ifc|Structure=/c.ifc' [FILM_LOG=/x.log] [FILM_BREAK=scrub] node viewer/tests/witness_rvt_film_ready.js
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
+const { Witness } = require('../../witness_kit/contract');
+const ROOT = path.join(__dirname, '..', '..');
+const MODELS = (process.env.FILM_MODELS || '').split('|').filter(x => x.includes('=')).map(x => { const i = x.indexOf('='); return { label: x.slice(0, i), file: x.slice(i + 1) }; }).filter(m => fs.existsSync(m.file));
+const LOG = process.env.FILM_LOG || path.join(os.homedir(), '.cache/rvt_bridge/runs/film_ready/witness.full.log');
+const BREAK = process.env.FILM_BREAK || '';
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.db': 'application/octet-stream' };
+const TAG = '§W_RVT_FILM', sleep = ms => new Promise(r => setTimeout(r, ms));
+fs.mkdirSync(path.dirname(LOG), { recursive: true });
+const full = fs.openSync(LOG, 'w'), say = s => { console.log(s); fs.writeSync(full, s + '\n'); };
+
+// ── the judges: pure, so the red controls below run the same code as the claims ──
+const falls = a => a.some((v, i) => i > 0 && v < a[i - 1]);
+const J = {
+  F3: r => !r.fileRooms ? 'INCONCLUSIVE' : (r.kept === r.fileRooms && r.real === r.boxed && r.real > 0 ? 'PASS' : 'FAIL'),
+  F4: r => !r.fileRooms || !r.asked ? 'INCONCLUSIVE' : (r.found && r.metres > 0 && r.doors > 0 ? 'PASS' : 'FAIL'),
+  F7: r => !r.scheduled || r.drawn.length < 2 ? 'INCONCLUSIVE' : (!falls(r.drawn) && !falls(r.placed) && r.placed[r.placed.length - 1] >= r.scheduled && r.missingAtEnd === 0 && r.drawn[r.drawn.length - 1] === r.scheduled ? 'PASS' : 'FAIL'),
+};
+const claims = [];
+function claim(id, verdict, value) { claims.push({ claim: id, verdict, value }); say(`${TAG} ${id} ${verdict} | ${value}`); }
+
+function rendererRss(rootPid) { let best = 0;
+  for (const d of fs.readdirSync('/proc')) { if (!/^\d+$/.test(d)) continue;
+    try { const cmd = fs.readFileSync(`/proc/${d}/cmdline`, 'utf8'); if (!cmd.includes('--type=renderer')) continue; let p = +d, ok = false;
+      for (let i = 0; i < 6 && p > 1; i++) { p = +(/PPid:\s+(\d+)/.exec(fs.readFileSync(`/proc/${p}/status`, 'utf8')) || [])[1]; if (p === rootPid) { ok = true; break; } }
+      if (ok) best = Math.max(best, +(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${d}/status`, 'utf8')) || [0, 0])[1]); } catch (e) { /* gone */ } }
+  return Math.round(best / 1024); }
+
+(async () => {
+  if (MODELS.length < 2) { say(`${TAG}_VERDICT INCONCLUSIVE reason=fewer than two readable files in FILM_MODELS (${MODELS.length})`); process.exitCode = 2; return; }
+  const server = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]); const m = /^\/__film\/(\d+)$/.exec(p);
+    if (m) { r.writeHead(200, { 'Content-Type': 'application/x-step' }); fs.createReadStream(MODELS[+m[1]].file).pipe(r); return; }
+    fs.readFile(path.join(ROOT, p), (e, b) => { if (e) { r.writeHead(404); r.end('404'); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); const PORT = server.address().port;
+  const tag = '--rvt-witness-tag=' + process.pid;
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+    args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), tag] });
+  let pid = 0; for (const d of fs.readdirSync('/proc')) { if (!/^\d+$/.test(d)) continue; try { const c = fs.readFileSync(`/proc/${d}/cmdline`, 'utf8'); if (c.includes(tag) && !c.includes('--type=')) { pid = +d; break; } } catch (e) { } }
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 } });
+  // the page's own progress surfaces, read where they are drawn. BAR: a visible bar element (the IFC import's, or the .rvt reader's) and its width; each new (width, text) is one step.
+  // STATUS: the status line's "(N%)", which the Viewer writes where it has no bar element (viewer/import.js _pctText).
+  await ctx.addInitScript(() => { let lb = '', ls = ''; setInterval(() => {
+    const b = document.getElementById('import-progress-bar') || document.querySelector('#rvt-progress .rvt-progress-fill'), s = document.getElementById('status'), txt = s ? s.textContent : '';
+    if (b && b.offsetParent) { const k = b.style.width + ' ' + txt; if (k !== lb) { lb = k; console.log('§W_BAR width=' + b.style.width + ' text=' + txt); } }
+    const m = /\((\d+)%\)/.exec(txt); if (m && m[1] !== ls) { ls = m[1]; console.log('§W_STATUS pct=' + m[1] + ' text=' + txt); } }, 100); });
+  const page = await ctx.newPage(), lines = []; let peak = 0, now = 0, dead = false;
+  const timer = setInterval(() => { now = rendererRss(pid); peak = Math.max(peak, now); }, 500);
+  page.on('console', m => { const t = m.text(); if (t.includes('§')) { lines.push(t); fs.writeSync(full, t.slice(0, 1500) + '\n'); } });
+  page.on('crash', () => { dead = true; }); page.on('pageerror', e => { lines.push('§W_PAGEERROR ' + e.message); fs.writeSync(full, '§W_PAGEERROR ' + String(e.message).slice(0, 400) + '\n'); });
+  const since = (i, re) => lines.slice(i).find(l => re.test(l));
+  const waitLine = async (i, re, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms && !dead) { const l = since(i, re); if (l) return l; await sleep(250); } return null; };
+  const quiet = async (ms, max) => { const t0 = Date.now(); let n = lines.length, q = Date.now(); while (Date.now() - t0 < max && !dead) { await sleep(250); if (lines.length !== n) { n = lines.length; q = Date.now(); } else if (Date.now() - q >= ms) return; } };
+  const settled = async () => { let stable = 0; const t0 = Date.now(); while (stable < 5) { if (dead) throw new Error('tab died'); if (Date.now() - t0 > 2400e3) throw new Error('load did not settle');
+    let ok = false; try { ok = await page.evaluate(() => { const A = window.APP; return !!(A && A.db && A.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] > 0 && !A.streaming && !(A._mergePending || []).length && A.buildingsRendered && A.buildingsRendered.size >= Object.keys(A.buildingCentres).length); }); } catch (e) { /* navigating */ }
+    stable = ok ? stable + 1 : 0; await sleep(1000); } };
+  const q = sql => page.evaluate(s => { try { const r = window.APP.db.exec(s); return r.length ? r[0].values : []; } catch (e) { return null; } }, sql);
+  const one = async sql => { const r = await q(sql); return r && r.length ? r[0][0] : 0; };
+  const num = (l, re) => { const m = re.exec(l || ''); return m ? +m[1] : null; };
+  const frame = dirtyShadow => page.evaluate(d => { const A = window.APP, gl = A.renderer.getContext(), px = new Uint8Array(4), t = [];
+    for (let i = 0; i < 20; i++) { const t0 = performance.now(); if (d) A.renderer.shadowMap.needsUpdate = true; A.renderer.render(A.scene, A.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); }
+    t.sort((a, b) => a - b); return { ms: Math.round((t[9] + t[10]) / 2), tris: A.renderer.info.render.triangles }; }, dirtyShadow);
+  const section = async (id, fn) => { if (dead) { claim(id, 'INCONCLUSIVE', 'the tab is gone'); return; } try { await fn(); } catch (e) { claim(id, 'INCONCLUSIVE', 'harness: ' + String(e && e.message || e).split('\n')[0].slice(0, 200)); } };
+
+  try {
+    say(`${TAG} stage models=${MODELS.map(m => m.label).join('+')} ifc_mb=${MODELS.map(m => Math.round(fs.statSync(m.file).size / 1048576)).join(',')} break=${BREAK || 'none'}`);
+    await page.goto(`http://127.0.0.1:${PORT}/viewer/viewer.html?blank=1`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.APP && APP._SQL && typeof APP._openIfcFiles === 'function' && typeof APP.importMultiIFC === 'function', null, { timeout: 180e3 });
+    // ── F1 LOAD ──
+    const opens = []; let boxedExpected = 0, roomsExpected = 0;
+    for (let k = 0; k < MODELS.length; k++) {
+      const L0 = lines.length, t0 = Date.now(), before = k ? await one('SELECT COUNT(*) FROM elements_meta') : 0; peak = 0;
+      await page.evaluate(([i, name]) => { (async () => { const b = await (await fetch('/__film/' + i)).blob(); const f = new File([b], name + '.ifc', { type: 'application/x-step' }); f._fromRvt = true; await window.APP._openIfcFiles([f]); })().catch(e => console.log('§W_OPEN_FAIL ' + e.message)); }, [k, MODELS[k].label]);
+      if (k) { await page.waitForSelector('#merge-modal #merge-btn', { state: 'visible', timeout: 2400e3 }); await page.click('#merge-btn'); if (!await waitLine(L0, /§MERGE_DONE|§MERGE_FAIL|§MERGE_SPLIT_DONE|§MERGE_SPLIT_FAIL/, 2400e3)) throw new Error('no merge line'); }
+      else await page.waitForFunction(() => /[?&]db=/.test(location.search), null, { timeout: 2400e3, polling: 1000 });
+      await settled();
+      const secs = (Date.now() - t0) / 1000, heap = await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576));
+      const seg = lines.slice(L0), bars = new Set(seg.filter(l => l.startsWith('§W_BAR'))), widths = new Set([...bars].map(l => l.split(' text=')[0])), pcts = new Set(seg.filter(l => l.startsWith('§W_STATUS')).map(l => l.split(' text=')[0]));
+      const sp = seg.find(l => /§IMPORT_SPACES_DB/.test(l)); roomsExpected += num(sp, /spaces=(\d+)/) || 0;
+      const after = await one('SELECT COUNT(*) FROM elements_meta'), blds = await page.evaluate(() => Object.keys(window.APP.buildingCentres).length);
+      opens.push({ secs, widths: widths.size, pcts: pcts.size, added: after - before, blds });
+      say(`${TAG} F1 open=${k + 1}/${MODELS.length} model=${MODELS[k].label} secs=${secs.toFixed(1)} bar_positions=${widths.size} status_pct_steps=${pcts.size} elements=${before}->${after} buildings=${blds} heap_mb=${heap} peak_renderer_mb=${peak} rss_after_mb=${now} file_rooms=${num(sp, /spaces=(\d+)/) || 0}`);
+    }
+    const mc = [...lines].reverse().find(l => /§MERGE_CONTRACT buildings=/.test(l)) || '';
+    claim('F1', opens.every((o, k) => o.widths >= 3 && o.added > 0 && o.blds === k + 1) && /verdict=COMPLETE/.test(mc) ? 'PASS' : 'FAIL',
+      `opens=${opens.length} secs=${opens.map(o => o.secs.toFixed(0)).join(',')} bar_positions=${opens.map(o => o.widths).join(',')} status_pct_steps=${opens.map(o => o.pcts).join(',')} bar_element_in_viewer_html=${fs.readFileSync(path.join(ROOT, 'viewer/viewer.html'), 'utf8').includes('import-progress-bar')} buildings=${opens[opens.length - 1].blds} merge_contract=${(/verdict=(\w+)/.exec(mc) || [])[1] || 'NO LINE'}`);
+    say(`${TAG} tables_not_carried ${lines.filter(l => /§MERGE_TABLES notCarried/.test(l)).map(l => l.replace('§MERGE_TABLES ', '')).join(' ; ') || '(the tree logs no notCarried line)'}`);
+
+    // ── F3 ROOMS (before Find is ever opened: what the merge itself left in the scene) ──
+    await section('F3', async () => {
+      const kept = await one('SELECT COUNT(*) FROM ifc_spaces');
+      boxedExpected = await one('SELECT COUNT(*) FROM ifc_spaces WHERE center_x IS NOT NULL AND size_x>0 AND size_y>0');
+      const real = await one("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace' AND guid NOT LIKE 'RM\\_%' ESCAPE '\\'");
+      const compiled = await one("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace' AND guid LIKE 'RM\\_%' ESCAPE '\\'");
+      const r = { fileRooms: roomsExpected, kept, boxed: boxedExpected, real };
+      claim('F3', J.F3(r), `file_rooms_stated_by_imports=${roomsExpected} ifc_spaces_in_scene=${kept} with_a_box=${boxedExpected} real_rooms_in_scene=${real} compiled_rooms=${compiled}`);
+    });
+
+    // ── F2 FIND, with F4 PATH on its Room axis (the Phase axis is visited last, after F7: its first visit builds the 4D timeline) ──
+    let axes = [];
+    const axisNow = () => page.evaluate(() => { const b = document.getElementById('find-axis-toggle'); return b ? b.getAttribute('data-axis') : null; });
+    const rowsNow = () => page.evaluate(() => ({ all: document.querySelectorAll('.find-tree-row').length, top: document.querySelectorAll('.find-tree-row[data-find-parent]').length }));
+    const openFind = () => page.evaluate(async () => { const t0 = performance.now(); window.APP.openFindPanel(''); while (!document.querySelector('.find-tree-row') && performance.now() - t0 < 120e3) await new Promise(r => setTimeout(r, 5)); return { ms: Math.round(performance.now() - t0), rows: document.querySelectorAll('.find-tree-row').length }; });
+    const nextAxis = async () => { const L0 = lines.length, t0 = Date.now(); await page.evaluate(() => document.getElementById('find-axis-toggle').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+      const call = Date.now() - t0; const ax = await axisNow(); if (ax === 'room') await waitLine(L0, /§FIND_ENSURE_ROOMS/, 600e3); await quiet(2000, 120e3);
+      return { axis: ax, ms: num(since(L0, /_setTreeMode\(\w+\) total_ms=/), /total_ms=([\d.]+)/) || call, rows: await rowsNow() }; };
+    await section('F4', async () => {
+      const first = await openFind(); await quiet(1500, 60e3);
+      await page.evaluate(() => window.APP.openFindPanel('')); await quiet(1000, 30e3);
+      const second = await openFind(); await quiet(1500, 60e3);
+      axes = ((/available=([\w,]+)/.exec([...lines].reverse().find(l => /§LENS_AXES/.test(l)) || '') || [])[1] || '').split(',').filter(Boolean);
+      say(`${TAG} F2 find_open_ms first=${first.ms} (loads the Find code) second=${second.ms} rows=${second.rows} axes=${axes.join(',')} axis_now=${await axisNow()} top_rows=${(await rowsNow()).top}`);
+      let discRows = [], path4 = { fileRooms: roomsExpected, asked: false, found: false, metres: 0, doors: 0 }, pathNote = 'no Room axis';
+      for (let i = 1; i < axes.length && axes[i] !== 'phase'; i++) {
+        const a = await nextAxis();
+        say(`${TAG} F2 axis=${a.axis} switch_ms=${Math.round(a.ms)} rows=${a.rows.all} top_rows=${a.rows.top}`);
+        if (a.axis === 'disc') {
+          const discs = await page.evaluate(() => [...document.querySelectorAll('.find-tree-row[data-find-parent]')].map(r => ({ v: r.getAttribute('data-find-parent'), n: +((/\((\d+)\)\s*$/.exec(r.textContent) || [])[1] || 0) })));
+          for (const d of discs) {
+            const L0 = lines.length, t0 = Date.now();
+            await page.evaluate(v => { const r = [...document.querySelectorAll('.find-tree-row[data-find-parent]')].find(x => x.getAttribute('data-find-parent') === v); [...r.children].pop().dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, d.v);
+            const l = await waitLine(L0, /§DISC_SELECT /, 600e3);
+            const row = { disc: d.v, shown: d.n, focus: num(l, /focus=(\d+)/), solid: num(l, /solid=(\d+)/), ms: Date.now() - t0 };
+            discRows.push(row); say(`${TAG} F2 disc_row=${row.disc} count_shown=${row.shown} selected=${row.focus} solid=${row.solid} ms=${row.ms}${l ? '' : ' NO §DISC_SELECT'}`);
+            await quiet(1500, 60e3);
+          }
+        }
+        if (a.axis === 'room') {
+          const has = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Path' && x.offsetParent); if (!b) return false; b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); b.click(); return true; });
+          await quiet(3000, 600e3);
+          const pick = !has ? null : await page.evaluate(() => { const sel = document.getElementById('find-path-from'); if (!sel) return null; const q = s => (window.APP.dbQuery(s) || []);
+            const at = {}; q("SELECT guid, parent_guid, size_x*size_y FROM spatial_structure WHERE type='IfcSpace'").forEach(r => { at[r[0]] = { st: r[1], area: r[2] || 0 }; });
+            const rooms = [...sel.options].map(o => o.value).filter(v => at[v]).sort((x, y) => at[y].area - at[x].area || (x < y ? -1 : 1));
+            for (const a of rooms) { const b = rooms.find(r => r !== a && at[r].st === at[a].st); if (b) return { n: rooms.length, a, b, areaA: Math.round(at[a].area), areaB: Math.round(at[b].area) }; }
+            return { n: rooms.length }; });
+          if (pick && pick.a) {
+            const L0 = lines.length;
+            await page.evaluate(p => { const set = (id, v) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }; set('find-path-from', p.a); set('find-path-to', p.b);
+              const btn = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Find Path'); btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, pick);
+            const l = await waitLine(L0, /§ROOM_PATH(_NOT_FOUND|_ERR)? /, 600e3), found = !!l && / distance=/.test(l);
+            path4 = { fileRooms: roomsExpected, asked: !!l, found, metres: num(l, /distance=([\d.]+)m/) || 0, doors: num(l, /hops=(\d+)/) || 0 };
+            const g = [...lines].reverse().find(x => /§ROOM_GRAPH\b.*nodes=/.test(x)) || '';
+            pathNote = `rooms_offered=${pick.n} areas_m2=${pick.areaA},${pick.areaB} found=${found} length_m=${path4.metres} doors=${path4.doors} graph_nodes=${num(g, /nodes=(\d+)/)} graph_edges=${num(g, /edges=(\d+)/)}`;
+          } else pathNote = `no pair on one storey (path_tab=${has} rooms_offered=${pick ? pick.n : 0})`;
+          await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Storey' && x.offsetParent); if (b) { b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); b.click(); } });
+          await quiet(2000, 120e3);
+          say(`${TAG} F3 after_find_room_axis real=${await one("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace' AND guid NOT LIKE 'RM\\_%' ESCAPE '\\'")} compiled=${await one("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace' AND guid LIKE 'RM\\_%' ESCAPE '\\'")}`);
+        }
+      }
+      claim('F2', !discRows.length ? 'INCONCLUSIVE' : discRows.every(r => r.shown > 0 && r.solid === r.shown) ? 'PASS' : 'FAIL',
+        `open_ms=${first.ms}/${second.ms} axes=${axes.join(',')} disc_rows=${discRows.map(r => `${r.disc}:${r.shown}/${r.solid}`).join(' ') || 'none'} (count shown/solid)`);
+      claim('F4', J.F4(path4), `rooms_source=${roomsExpected ? 'file' : 'none stated by the files'} ${pathNote}`);
+      await page.evaluate(() => window.APP.openFindPanel('')); await quiet(2000, 120e3);
+    });
+
+    // ── F5 GROUND SHADOW ──
+    await section('F5', async () => {
+      const off = await frame(false), L0 = lines.length;
+      await page.evaluate(() => window.toggleShadow());
+      const done = await waitLine(L0, /§SHADOW_TRAVERSE done/, 600e3); await quiet(2000, 120e3);
+      const s = await page.evaluate(() => { const A = window.APP; let casters = 0; A.scene.traverse(o => { if ((o.isMesh || o.isInstancedMesh || o.isBatchedMesh) && o.castShadow) casters++; });
+        return { map: A.renderer.shadowMap.enabled, sun: A.sun.castShadow, ground: !!(A.ground && A.ground.visible), y: A.ground ? +A.ground.position.y.toFixed(2) : null, casters }; });
+      const on = await frame(false), redraw = await frame(true);
+      claim('F5', !off.tris ? 'INCONCLUSIVE' : (s.map && s.sun && s.ground && s.casters > 0 && done ? 'PASS' : 'FAIL'),
+        `shadow_map=${s.map} sun_casts=${s.sun} ground_visible=${s.ground} ground_y_m=${s.y} casters=${s.casters}/${num(done, /count=(\d+)/)} frame_ms off=${off.ms} on=${on.ms} on_with_shadow_redraw=${redraw.ms} triangles=${on.tris}`);
+      for (let i = 0; i < 3; i++) { await page.evaluate(() => window.toggleShadow()); await quiet(1500, 120e3); }
+    });
+
+    // ── F6 NIGHT ──
+    await section('F6', async () => {
+      const own = await one("SELECT COUNT(*) FROM elements_meta WHERE ifc_class='IfcLightFixture'"), off = await frame(false), L0 = lines.length;
+      await page.evaluate(() => window.toggleNightMode());
+      const l = await waitLine(L0, /§NIGHT_MODE on /, 600e3); await quiet(3000, 120e3);
+      const s = await page.evaluate(() => { const A = window.APP; return { fx: (A._nightFixtures || []).length, lights: (A._nightLights || []).length, glow: (A._nightGlowMats || []).length, sun: A.sun.intensity }; });
+      const on = await frame(false), src = (/source=(.*?) glowMats=/.exec(l || '') || [])[1] || 'none';
+      claim('F6', !own ? 'INCONCLUSIVE' : (l && src.startsWith('IFC') && s.fx > 0 && s.glow > 0 && s.lights > 0 ? 'PASS' : 'FAIL'),
+        `light_fixtures_in_scene=${own} fixtures_used=${s.fx} source=${src} live_point_lights=${s.lights} glow_materials=${s.glow} sun_intensity=${s.sun} frame_ms day=${off.ms} night=${on.ms}`);
+      await page.evaluate(() => window.toggleNightMode()); await quiet(2000, 120e3);
+    });
+
+    // ── F7 TIME MACHINE ──
+    await section('F7', async () => {
+      const L0 = lines.length, t0 = Date.now(), total = await one('SELECT COUNT(*) FROM elements_meta');
+      await page.evaluate(() => window.toggleTimeMachine());
+      let ops = 0; while (Date.now() - t0 < 1500e3 && !dead) { ops = await page.evaluate(() => (window.tmGetState && window.tmGetState().active) ? window.tmOpsSnapshot().length : 0); if (ops) break; await sleep(2000); }
+      if (!ops) { claim('F7', 'FAIL', `no timeline after ${Math.round((Date.now() - t0) / 1000)} s status="${await page.evaluate(() => (document.getElementById('tm-status') || {}).textContent || '')}"`); return; }
+      await quiet(4000, 600e3); const ready = (Date.now() - t0) / 1000;
+      const drawers = await page.evaluate(async () => { const out = [];
+        for (const [id, boxId] of [['tm-gantt', 'tm-gantt-box'], ['tm-dash', 'tm-dash-col']]) { const b = document.getElementById(id), box = () => document.getElementById(boxId);
+          if (!b || !box()) { out.push(id + '=missing'); continue; }
+          const tap = async () => { b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); await new Promise(r => setTimeout(r, 3000)); }, is = () => box().classList.contains('open');
+          const was = is(); await tap(); const after = is(); if (!after) await tap();
+          out.push(id + ' was_open=' + was + ' after_tap=' + after + ' open=' + is() + ' height_px=' + Math.round(box().getBoundingClientRect().height)); }
+        return out; });
+      const scheduled = await one("SELECT COUNT(DISTINCT output_guid) FROM kernel_ops WHERE op_type='ELEMENT_PLACE' AND undone=0");
+      const tasks = await one('SELECT COUNT(*) FROM tasks'), st = await page.evaluate(() => window.tmGetState());
+      const drawn = [], placed = []; let missingAtEnd = 0, notInScene = 0, noMeshWithGeometry = 0;
+      for (let i = 0; i < 20 && !dead; i++) {
+        const ms = st.projectStart + (st.projectEnd - st.projectStart) * i / 19;
+        const s = await page.evaluate(async ([ms, last]) => { window.tmSetCursor(ms); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const A = window.APP, v = window.__tmSnapshotVisible(), vis = new Set(v.mesh), all = new Set(v.mesh);
+          for (const m of [v.batched, v.instanced]) for (const id in m) for (const g in m[id]) { all.add(g); if (m[id][g]) vis.add(g); }
+          A.scene.traverse(o => { if (o.userData && o.userData.guid) all.add(o.userData.guid); });
+          const sch = (A.db.exec("SELECT DISTINCT output_guid FROM kernel_ops WHERE op_type='ELEMENT_PLACE' AND undone=0")[0] || { values: [] }).values.map(r => r[0]);
+          let n = 0, gone = 0, none = 0; const nm = []; for (const g of sch) { if (vis.has(g)) n++; else if (all.has(g)) gone++; else { none++; nm.push(g); } }
+          let withGeo = 0; if (last && nm.length) { const st = A.db.prepare('SELECT 1 FROM element_instances WHERE guid = ?'); nm.forEach(g => { st.bind([g]); if (st.step()) withGeo++; st.reset(); }); st.free(); }
+          return { n, placed: window.tmPlacedCount(ms), gone: last ? gone : 0, none: last ? none : 0, withGeo }; }, [ms, i === 19]);
+        drawn.push(s.n); placed.push(s.placed); if (i === 19) { missingAtEnd = s.gone; notInScene = s.none; noMeshWithGeometry = s.withGeo; }
+      }
+      if (BREAK === 'scrub' && drawn.length > 2) drawn[drawn.length >> 1] = -1;   // red control by env: one fall in the real series
+      say(`${TAG} F7 scrub_drawn=${drawn.join(',')}`); say(`${TAG} F7 scrub_placed=${placed.join(',')}`);
+      const seg = lines.slice(L0), pick = re => seg.filter(l => re.test(l));
+      const tpl = pick(/§TPL_MODEL/)[0], bands = pick(/§GANTT storey-bands/)[0], played = [...pick(/§TM_PLAYED_LAYER .*midairPlayed=/)].pop();
+      say(`${TAG} F7 build_order generator_template=${(/model=(\w+)/.exec(tpl || '') || [])[1] || 'no line'} storey_bands=${num(bands, /storey-bands:\s*(\d+)/)} midair_played=${num(played, /midairPlayed=(\d+)/)} judged=${(/judged=(\d+\/\d+)/.exec(played || '') || [])[1] || 'no line'} unmerge_lines=${pick(/§TM_UNMERGE/).length} nogeo_lines=${pick(/§4D_NOGEO/).length}`);
+      const r = { scheduled, drawn, placed, missingAtEnd };
+      claim('F7', J.F7(r), `tasks=${tasks} scheduled_elements=${scheduled}/${total} ready_s=${ready.toFixed(0)} days=${Math.round((st.projectEnd - st.projectStart) / 86400000)} drawers[${drawers.join(' ')}] drawn_first=${drawn[0]} drawn_last=${drawn[drawn.length - 1]} drawn_falls=${falls(drawn)} placed_last=${placed[placed.length - 1]} placed_falls=${falls(placed)} hidden_at_end=${missingAtEnd} no_mesh_in_scene=${notInScene} (of them with a geometry row=${noMeshWithGeometry})`);
+      await page.evaluate(() => window.toggleTimeMachine()); await quiet(3000, 300e3);
+    });
+
+    // ── F2 tail: the Phase axis ──
+    if (axes.indexOf('phase') >= 0) await section('F2-phase', async () => {
+      await openFind(); await quiet(2000, 60e3); let a = null; for (let i = 0; i < axes.length && (!a || a.axis !== 'phase'); i++) a = await nextAxis();
+      say(`${TAG} F2 axis=${a.axis} switch_ms=${Math.round(a.ms)} rows=${a.rows.all} top_rows=${a.rows.top}`);
+    });
+  } catch (e) { say(`${TAG} ERROR ${String(e && e.message || e).split('\n')[0].slice(0, 300)} dead=${dead} peak_renderer_mb=${peak}`); claim('RUN', dead ? 'FAIL' : 'INCONCLUSIVE', dead ? 'the tab died' : 'harness error'); }
+  finally {
+    clearInterval(timer); try { await browser.close(); } catch (e) { } server.close();
+    // red controls: each judge must refuse a population it has to refuse, on the same code as the claims
+    const red = [['F3 no rooms', J.F3({ fileRooms: 0, kept: 0, boxed: 0, real: 0 }), 'INCONCLUSIVE'], ['F3 rooms lost', J.F3({ fileRooms: 5, kept: 0, boxed: 0, real: 0 }), 'FAIL'],
+      ['F4 no rooms', J.F4({ fileRooms: 0, asked: false, found: false, metres: 0, doors: 0 }), 'INCONCLUSIVE'], ['F7 one fall', J.F7({ scheduled: 3, drawn: [1, 3, 2, 3], placed: [1, 2, 2, 3], missingAtEnd: 0 }), 'FAIL'], ['F7 one not shown at end', J.F7({ scheduled: 3, drawn: [1, 2], placed: [1, 3], missingAtEnd: 0 }), 'FAIL']];
+    red.forEach(([n, got, want]) => say(`${TAG} red_control "${n}" judged=${got} want=${want} ${got === want ? 'ok' : 'BROKEN'}`));
+    const res = Witness('RVT_FILM_READY').population(() => claims)
+      .schema({ type: 'object', required: ['claim', 'verdict', 'value'], properties: { verdict: { enum: ['PASS', 'FAIL', 'INCONCLUSIVE'] }, value: { type: 'string', minLength: 1 } } })
+      .invariant('no claim is FAIL', rs => rs.every(r => r.verdict !== 'FAIL'))
+      .invariant('the judges refuse what they must refuse', () => red.every(([, got, want]) => got === want))
+      .redControl(rs => { if (rs.length) rs[0].verdict = 'FAIL'; return rs; })
+      .run(say);
+    const n = v => claims.filter(c => c.verdict === v).length;
+    say(`${TAG}_VERDICT ${n('FAIL') || res.fail ? 'FAIL' : n('INCONCLUSIVE') ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} pass=${n('PASS')} fail=${n('FAIL')} inconclusive=${n('INCONCLUSIVE')} models=${MODELS.length} headless=software_GL`);
+    if (n('FAIL') || res.fail) process.exitCode = 1;
+  }
+})();
