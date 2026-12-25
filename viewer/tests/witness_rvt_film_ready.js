@@ -4,7 +4,7 @@
 // whatever the open order; (F4) one door path between two rooms; (F5) ground shadow; (F6) night from the models' own fittings; (F7) Time Machine: a schedule,
 // its drawers, and a scrub in which the count of elements shown never falls. A claim that judged nothing is INCONCLUSIVE, never PASS.
 // Data level only (log lines, renderer state, counts, ms, MB); no screenshot. Private inputs by env path; stdout carries counts only; the full page log goes to FILM_LOG (keep it outside the repo).
-// (F8) after Find is used and cleared, no more instances are hidden than
+// (F4b) the path's reported length is the length of the line drawn, on two room pairs. (F8) after Find is used and cleared, no more instances are hidden than
 // before it (hidden = zero-scale and not merely culled out of frame with its own matrix saved).
 // (M1) every table the import can create is declared in IMPORT_TABLE_MERGE and no merge names an undeclared table of an incoming model.
 // (M2) red control, FILM_BREAK=nomap: `ifc_spaces` taken out of the declaration before each merge: M1 and F3 must FAIL.
@@ -31,6 +31,7 @@ const J = {
   M1: r => !r.merges || !r.created ? 'INCONCLUSIVE' : (!r.absent.length && !r.undeclared.length && !r.failed.length ? 'PASS' : 'FAIL'),
   F3: r => !r.fileRooms ? 'INCONCLUSIVE' : (r.kept === r.fileRooms && r.real === r.boxed && r.real > 0 ? 'PASS' : 'FAIL'),
   F4: r => !r.fileRooms || !r.asked ? 'INCONCLUSIVE' : (r.found && r.metres > 0 && r.doors > 0 ? 'PASS' : 'FAIL'),
+  F4b: r => !r.pairs || r.pairs.length < 2 ? 'INCONCLUSIVE' : (r.pairs.every(p => p.drawn > 0 && Math.abs(p.reported - p.drawn) < 0.01) ? 'PASS' : 'FAIL'),
   F7: r => !r.scheduled || r.drawn.length < 2 ? 'INCONCLUSIVE' : (!falls(r.drawn) && !falls(r.placed) && r.placed[r.placed.length - 1] >= r.scheduled && r.missingAtEnd === 0 && r.drawn[r.drawn.length - 1] === r.scheduled ? 'PASS' : 'FAIL'),
   F8: r => !r.instances || !r.rowsChosen ? 'INCONCLUSIVE' : (r.after === r.before ? 'PASS' : 'FAIL'),
 };
@@ -143,7 +144,7 @@ function rendererRss(rootPid) { let best = 0;
     await section('F4', async () => {
       const h0 = await hiddenInstances();
       say(`${TAG} F8 before_find instances=${h0.n} zero_scale=${h0.zero} hidden=${h0.lost} dlod_on=${h0.dlod}`);
-      let rowsChosen = 0;
+      let rowsChosen = 0; const pairs = [];
       const first = await openFind(); await quiet(1500, 60e3);
       await page.evaluate(() => window.APP.openFindPanel('')); await quiet(1000, 30e3);
       const second = await openFind(); await quiet(1500, 60e3);
@@ -170,21 +171,25 @@ function rendererRss(rootPid) { let best = 0;
           const pick = !has ? null : await page.evaluate(() => { const sel = document.getElementById('find-path-from'); if (!sel) return null; const q = s => (window.APP.dbQuery(s) || []);
             const at = {}; q("SELECT guid, parent_guid, size_x*size_y FROM spatial_structure WHERE type='IfcSpace'").forEach(r => { at[r[0]] = { st: r[1], area: r[2] || 0 }; });
             const rooms = [...sel.options].map(o => o.value).filter(v => at[v]).sort((x, y) => at[y].area - at[x].area || (x < y ? -1 : 1));
-            for (const a of rooms) { const b = rooms.find(r => r !== a && at[r].st === at[a].st); if (b) return { n: rooms.length, a, b, areaA: Math.round(at[a].area), areaB: Math.round(at[b].area) }; }
-            return { n: rooms.length }; });
-          if (pick && pick.a) {
-            const L0 = lines.length;
+            const list = []; for (const a of rooms) { if (list.length >= 8) break; if (list.some(p => p.a === a || p.b === a)) continue; const b = rooms.find(r => r !== a && at[r].st === at[a].st && !list.some(p => p.a === r || p.b === r)); if (b) list.push({ a, b, areaA: Math.round(at[a].area), areaB: Math.round(at[b].area) }); }
+            return { n: rooms.length, list }; });
+          // one search through the panel; `drawn` is read off the line the page put in the scene, not off the graph
+          const search = async p => { const L0 = lines.length;
             await page.evaluate(p => { const set = (id, v) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }; set('find-path-from', p.a); set('find-path-to', p.b);
-              const btn = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Find Path'); btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, pick);
-            const l = await waitLine(L0, /§ROOM_PATH(_NOT_FOUND|_ERR)? /, 600e3), found = !!l && / distance=/.test(l);
-            const geo = await page.evaluate(p => { const A = window.APP, g = A.getRoomGraph && A.getRoomGraph(); if (!g) return null; const r = window.RoomGraph.shortestPath(g, p.a, p.b); if (!r) return null;
-              const d = (u, v) => Math.hypot((u.x !== undefined ? u.x : u.cx !== undefined ? u.cx : u[0]) - (v.x !== undefined ? v.x : v.cx !== undefined ? v.cx : v[0]), (u.y !== undefined ? u.y : u.cy !== undefined ? u.cy : u[1]) - (v.y !== undefined ? v.y : v.cy !== undefined ? v.cy : v[1]));
-              const pl = r.polyline || []; let len = 0; for (let i = 1; i < pl.length; i++) len += d(pl[i - 1], pl[i]);
-              return { line: +len.toFixed(2), centres: +d(g.nodesByGuid[p.a], g.nodesByGuid[p.b]).toFixed(2), points: pl.length }; }, pick);
-            say(`${TAG} F4 geometry reported_m=${num(l, /distance=([\d.]+)m/)} drawn_line_m=${geo && geo.line} room_centres_apart_m=${geo && geo.centres} line_points=${geo && geo.points}`);
-            path4 = { fileRooms: roomsExpected, asked: !!l, found, metres: num(l, /distance=([\d.]+)m/) || 0, doors: num(l, /hops=(\d+)/) || 0 };
-            const g = [...lines].reverse().find(x => /§ROOM_GRAPH\b.*nodes=/.test(x)) || '';
-            pathNote = `rooms_offered=${pick.n} areas_m2=${pick.areaA},${pick.areaB} found=${found} length_m=${path4.metres} doors=${path4.doors} graph_nodes=${num(g, /nodes=(\d+)/)} graph_edges=${num(g, /edges=(\d+)/)}`;
+              const btn = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Find Path'); btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, p);
+            const l = await waitLine(L0, /§ROOM_PATH(_NOT_FOUND|_ERR)? /, 600e3), found = !!l && / distance=/.test(l); await quiet(1000, 60e3);
+            const drawn = !found ? 0 : await page.evaluate(() => { let line = null; window.APP.scene.traverse(o => { if (o.isLine && o.userData && o.userData._routeOwner === 'room') line = o; }); if (!line) return 0;
+              const a = line.geometry.attributes.position; let len = 0; for (let i = 1; i < a.count; i++) len += Math.hypot(a.getX(i) - a.getX(i - 1), a.getY(i) - a.getY(i - 1), a.getZ(i) - a.getZ(i - 1)); return len; });
+            return { asked: !!l, found, reported: num(l, /distance=([\d.]+)m/) || 0, hops: num(l, /hops=(\d+)/) || 0, drawn }; };
+          if (pick && pick.list.length) {
+            for (let i = 0; i < pick.list.length && pairs.length < 2; i++) {
+              const r = await search(pick.list[i]);
+              say(`${TAG} F4 geometry pair=${i + 1} found=${r.found} reported_m=${r.reported} drawn_line_m=${r.drawn.toFixed(3)} doors=${r.hops}`);
+              if (r.found) pairs.push(r);
+              if (i === 0) { path4 = { fileRooms: roomsExpected, asked: r.asked, found: r.found, metres: r.reported, doors: r.hops };
+                const g = [...lines].reverse().find(x => /§ROOM_GRAPH\b.*nodes=/.test(x)) || '';
+                pathNote = `rooms_offered=${pick.n} areas_m2=${pick.list[0].areaA},${pick.list[0].areaB} found=${r.found} length_m=${r.reported} doors=${r.hops} graph_nodes=${num(g, /nodes=(\d+)/)} graph_edges=${num(g, /edges=(\d+)/)}`; }
+            }
           } else pathNote = `no pair on one storey (path_tab=${has} rooms_offered=${pick ? pick.n : 0})`;
           await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Storey' && x.offsetParent); if (b) { b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); b.click(); } });
           await quiet(2000, 120e3);
@@ -194,6 +199,7 @@ function rendererRss(rootPid) { let best = 0;
       claim('F2', !discRows.length ? 'INCONCLUSIVE' : discRows.every(r => r.shown > 0 && r.solid === r.shown) ? 'PASS' : 'FAIL',
         `open_ms=${first.ms}/${second.ms} axes=${axes.join(',')} disc_rows=${discRows.map(r => `${r.disc}:${r.shown}/${r.solid}`).join(' ') || 'none'} (count shown/solid)`);
       claim('F4', J.F4(path4), `rooms_source=${roomsExpected ? 'file' : 'none stated by the files'} ${pathNote}`);
+      claim('F4b', J.F4b({ pairs }), `pairs=${pairs.length} reported/drawn_m=${pairs.map(p => p.reported.toFixed(2) + '/' + p.drawn.toFixed(2)).join(' ') || 'none'}`);
       rowsChosen = discRows.filter(r => r.solid > 0).length;
       await page.evaluate(() => window.APP.openFindPanel('')); await quiet(2000, 120e3);
       // the view is turned a little, as a person would: whatever culls by view runs on the cleared model
@@ -293,6 +299,7 @@ function rendererRss(rootPid) { let best = 0;
     // red controls: each judge must refuse a population it has to refuse, on the same code as the claims
     const red = [['M1 one undeclared', J.M1({ merges: 1, created: 1, absent: [], undeclared: ['ifc_spaces'], failed: [] }), 'FAIL'], ['F3 no rooms', J.F3({ fileRooms: 0, kept: 0, boxed: 0, real: 0 }), 'INCONCLUSIVE'], ['F3 rooms lost', J.F3({ fileRooms: 5, kept: 0, boxed: 0, real: 0 }), 'FAIL'],
       ['F4 no rooms', J.F4({ fileRooms: 0, asked: false, found: false, metres: 0, doors: 0 }), 'INCONCLUSIVE'], ['F7 one fall', J.F7({ scheduled: 3, drawn: [1, 3, 2, 3], placed: [1, 2, 2, 3], missingAtEnd: 0 }), 'FAIL'], ['F7 one not shown at end', J.F7({ scheduled: 3, drawn: [1, 2], placed: [1, 3], missingAtEnd: 0 }), 'FAIL'],
+      ['F4b one pair off', J.F4b({ pairs: [{ reported: 2, drawn: 2 }, { reported: 0.05, drawn: 17.24 }] }), 'FAIL'], ['F4b one pair only', J.F4b({ pairs: [{ reported: 2, drawn: 2 }] }), 'INCONCLUSIVE'],
       ['F8 one more hidden', J.F8({ instances: 9, rowsChosen: 1, before: 0, after: 1 }), 'FAIL'], ['F8 no row chosen', J.F8({ instances: 9, rowsChosen: 0, before: 0, after: 0 }), 'INCONCLUSIVE']];
     red.forEach(([n, got, want]) => say(`${TAG} red_control "${n}" judged=${got} want=${want} ${got === want ? 'ok' : 'BROKEN'}`));
     const res = Witness('RVT_FILM_READY').population(() => claims)

@@ -395,7 +395,7 @@
       hdr.style.cssText = 'font-size:10px;color:#4fc3f7;padding:4px 2px 2px';
       hdr.textContent = nDoor + (nDoor === 1 ? ' door' : ' doors') +
         (nStair ? ' · ' + nStair + (nStair === 1 ? ' stair' : ' stairs') : '') +
-        ' · ' + res.distance.toFixed(1) + 'm';
+        ' · ' + res.lengthM.toFixed(1) + 'm';
       box.appendChild(hdr);
       var stopNo = 0, lastCorridorKey = null;
       res.path.forEach(function(guid) {
