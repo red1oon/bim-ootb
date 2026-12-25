@@ -27,6 +27,19 @@ function setupHelpers(A) {
     return result;
   };
 
+  // ── A.keepInstanceMatrix(mesh, entry, i) ──────────────────────────────────
+  // §INSTANCE_ORIGINAL: the one place an instance's own matrix is remembered for a later restore. A zero-scale live
+  // matrix means it is hidden right now: never recorded, so the saved one stays. A visible one is where the instance
+  // is now (it may have been moved since): recorded. Callers call it before they hide.
+  let _km = null;   // made on first use: THREE is loaded after this setup on some pages
+  A.keepInstanceMatrix = function(mesh, entry, index) {
+    if (!_km) _km = new THREE.Matrix4();
+    mesh.getMatrixAt(index, _km);
+    const k = _km.elements;
+    if (k[0] || k[1] || k[2] || k[4] || k[5] || k[6] || k[8] || k[9] || k[10]) (entry._origMatrix || (entry._origMatrix = new THREE.Matrix4())).copy(_km);
+    return entry._origMatrix || null;
+  };
+
   // ── A.filterInstancedMesh(mesh, filterFn) ─────────────────────────────────
   // Show/hide individual instances via zero-scale matrix (S232 pattern).
   // filterFn(meta) → true = visible, false = hidden
@@ -44,10 +57,7 @@ function setupHelpers(A) {
         if (meta[i]._origMatrix) mesh.setMatrixAt(i, meta[i]._origMatrix);
         anyVisible = true;
       } else {
-        if (!meta[i]._origMatrix) {
-          meta[i]._origMatrix = new THREE.Matrix4();
-          mesh.getMatrixAt(i, meta[i]._origMatrix);
-        }
+        A.keepInstanceMatrix(mesh, meta[i], i);
         mesh.setMatrixAt(i, _zero);
       }
     }
