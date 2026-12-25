@@ -29,7 +29,7 @@
     var t0 = performance.now(), h0 = heapMB(), bdb = null, gdb = null;
     try {
       bdb = new window.SQL.Database(new Uint8Array(buf)); gdb = window.__dwGeoBuf ? new window.SQL.Database(new Uint8Array(window.__dwGeoBuf)) : null;
-      var built = A.buildSeedOps(bdb, gdb || undefined, { rest: true, building: window.__dwName });
+      var built = A.buildSeedOps(bdb, gdb || undefined, { rest: true, building: window.__dwName, except: window.__arcFidByGuid || {} });   // §STR-HELD: what the scene holds leaves from the scene
       var rows = function (sql) { try { var r = bdb.exec(sql); return r.length ? r[0].values : []; } catch (e) { return []; } };
       var nameBy = {}; rows("SELECT guid, element_name FROM elements_meta").forEach(function (v) { nameBy[v[0]] = v[1]; });
       var added = []; built.geomAssets.forEach(function (a) { if (!L.hasRealGeometry(a.hash)) added.push(a.hash); });
