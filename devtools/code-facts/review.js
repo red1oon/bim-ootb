@@ -133,7 +133,7 @@ async function ratchetRows(c) {
   const r = c.all ? RT.run(o) : await RT.gate(o), rel = path.relative(TOOL, file).split(path.sep).join('/'), own = rel.startsWith('..') ? '' : rel, home = n => text.findIndex(l => l.includes('"name":"' + n + '"') || l.includes('"name": "' + n + '"')) + 1;
   return r.rows.filter(x => x.Verdict !== 'SAME').map(x => {
     if (!/^(?:WORSE|BETTER)$/.test(x.Verdict)) return row(own, home(x.Name), x.Name + ': not judged: ' + (x.Why || (/^manual:/.test(x.How) ? x.How : x.Verdict)), 'LOOK', '');
-    const w = x.Where || [], p = w.find(y => y.File) || { File: own, Line: home(x.Name) };
+    const w = Array.isArray(x.Where) ? x.Where : [], p = w.find(y => y.File) || { File: own, Line: home(x.Name) };
     return row(p.File, p.Line || 1, x.Name + ' ' + x.Baseline + ' -> ' + x.Now + (w.length ? ' · ' + w.slice(0, 5).map(y => (y.File ? y.File + (y.Line ? ':' + y.Line : '') + ' ' : '') + y.What).join(' · ') + (w.length > 5 ? ' · ' + (w.length - 5) + ' more' : '') : ''), x.Verdict,
       x.Verdict === 'BETTER' ? 'code-facts ratchet --write keeps it' : c.all ? '' : 'write it in a shape the dictionary reads, or code-facts ratchet --accept ' + x.Name + ' --why "<reason>"'); });
 }
