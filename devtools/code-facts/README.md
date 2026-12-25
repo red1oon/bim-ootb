@@ -173,7 +173,10 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - after you change a CREATE or an ALTER: `code-facts broken --tables` lists each SQL statement and `DictSave` call that SQLite accepted at the base commit and refuses now, with its message
   and the CREATE that changed (the button above shows these too). It judges what the Code Dictionary reads: app `.js` / `.mjs`, not pages, tests or a table name built at run time; a table that a
   reference database also holds is answered from that database, so its change is listed as `not judged`;
-- before you ask for a review: `code-facts impact --changed` lists the witnesses of the functions you changed, those that PROVE a changed file first and the ones that only name it counted in
+- before you ask for a review: `code-facts review` gives the review of your branch as rows (Kind, File, Line, What, Verdict, Do) against the commit it left `origin/main` at: new tables and writers and
+  whether they are declared, new saves, statements SQLite cannot read, fields, globals, § tags, witnesses, gated numbers that moved, and each changed file the dictionary did not read. `MOVE`, `DECLARE` and
+  `BROKEN` are yours to do, the rest is information. `--md` prints the same rows for the pull request, `--all` adds the ratchets no gate reads; in the editor: **Code Facts: Review my branch**. It gates nothing;
+- then `code-facts impact --changed` lists the witnesses of the functions you changed, those that PROVE a changed file first and the ones that only name it counted in
   one line; `--run` runs the fast ones (`tests/ci_fast_tier.json`) one at a time and reads each verdict from the witness's `§` line; every other one is listed with why it was not run (in the
   editor: **Code Facts: Run the witnesses of my change**). It gates nothing;
 - a witness that opens a building in a page serves it with `serveBuilding` of `witness_kit/serve.js`, under its real name: under another name the page never gets `buildings/patches/<file>.sql`
