@@ -49,6 +49,8 @@ function hand(db, words) {
   if (found.length) all("SELECT DISTINCT File, FunctionName FROM CF_TableAccess WHERE Mode <> 'R' AND TableName IN (" + found.map(t => "'" + String(t.Name).toLowerCase().replace(/'/g, "''") + "'").join(',') + ')').forEach(a => k.add('writes|' + a.FunctionName + '|' + a.File));
   hitTags.forEach(t => k.add('tag|' + t.TagName + '|' + t.File + '|' + t.FunctionName));
   hitFns.forEach(f => k.add('function|' + f.Name + '|' + f.File));
+  // T1's facts, by this file's own SQL: a fact whose name holds every word, one row per producer (a dictionary without the table has none)
+  if (all("SELECT name FROM sqlite_master WHERE name = 'CF_Answer'").length) all('SELECT Fact, File FROM CF_Answer').forEach(a => { if (every(split(a.Fact))) k.add('fact|' + a.Fact + '|' + a.File); });
   const files = new Set([...k].map(x => x.split('|')[2]).filter(Boolean));
   found.forEach(t => { const r = all("SELECT Source FROM CF_Table WHERE Name = '" + String(t.Name).replace(/'/g, "''") + "'")[0], m = /^code:(.*):\d+$/.exec((r && r.Source) || ''); if (m) files.add(m[1]); });
   all('SELECT WitnessFile, File FROM CF_WitnessProof').forEach(p => { if (files.has(p.File) || every(split(p.WitnessFile.split('/').pop()))) k.add('witness|' + p.WitnessFile.split('/').pop() + '|' + p.WitnessFile); });
