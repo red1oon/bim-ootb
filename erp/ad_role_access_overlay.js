@@ -36,8 +36,15 @@
     return added;
   }
   function has(db, table) { return db.exec('PRAGMA table_info(' + table + ')').length > 0; }
+  var GIVEN = {   // one literal statement per kind a role can have been given (window rows do not count, see the head); a plugin's staged rows carry ':role:' in their key
+    ad_process_access: "SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND coalesce(ad_process_access_uu,'') NOT LIKE '%:role:%' LIMIT 1",
+    ad_form_access: "SELECT 1 AS x FROM ad_form_access WHERE ad_role_id=? AND coalesce(ad_form_access_uu,'') NOT LIKE '%:role:%' LIMIT 1",
+    ad_workflow_access: "SELECT 1 AS x FROM ad_workflow_access WHERE ad_role_id=? AND coalesce(ad_workflow_access_uu,'') NOT LIKE '%:role:%' LIMIT 1",
+    ad_document_action_access: "SELECT 1 AS x FROM ad_document_action_access WHERE ad_role_id=? AND coalesce(ad_document_action_access_uu,'') NOT LIKE '%:role:%' LIMIT 1",
+    ad_infowindow_access: "SELECT 1 AS x FROM ad_infowindow_access WHERE ad_role_id=? AND coalesce(ad_infowindow_access_uu,'') NOT LIKE '%:role:%' LIMIT 1"
+  };
   function given(db, roleId) {
-    return KINDS.some(function (t) { return t !== 'ad_window_access' && has(db, t) && rows(db, 'SELECT 1 AS x FROM ' + t + " WHERE ad_role_id=? AND coalesce(" + t + "_uu,'') NOT LIKE '%:role:%' LIMIT 1", [roleId]).length > 0; });
+    return Object.keys(GIVEN).some(function (t) { return has(db, t) && rows(db, GIVEN[t], [roleId]).length > 0; });
   }
   // ensure(db, opts) - a sql.js Database. opts (witness falsifiers only): skip = no heal; all = also the roles already given access. Returns { roles, healed, added, ms }.
   function ensure(db, opts) {
