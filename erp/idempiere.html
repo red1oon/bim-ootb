@@ -7012,7 +7012,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   //   signed op-log after login and after every committed save, with legacy's write rule (crud_core.changeLogAll). It is outside
   //   db.export() and never synced. AD_ChangeLog_ID = the op (one save = one id, as legacy reuses the id across a save's columns);
   //   AD_Session_ID = the actor's latest AD_Session that started before the op. Not ported: Undo/Redo buttons, TrxName.
-  var _caTimer = null;
+  //   After a save only that save's rows are ADDED, as legacy inserts them; the table is built whole when the log was read anew, the rule's inputs changed or the temp table is gone (W-LEDGER-MEMORY M4).
+  var _caTimer = null, _caHeld = null;
   function _changeAuditRefresh(why) {
     var c = window.__crud, App = window.APP || {};
     if (!c || !c.core || typeof c.core.changeLogAll !== 'function' || typeof c.withSidecar !== 'function') return;
@@ -7025,28 +7026,31 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var ins = _sysConfig('SYSTEM_INSERT_CHANGELOG', App.clientId);
         var role = _sqlRows('SELECT ischangelog AS c FROM ad_role WHERE ad_role_id=' + Number(App.roleId))[0] || {};
         var seedRow = function (t, kc, id) { return /^-/.test(String(id)) || !_colExists(t, kc) ? null : (_baseRows('SELECT * FROM ' + t + ' WHERE ' + kc + '=' + _lit(id))[0] || null); };
-        var rows = c.core.changeLogAll(sdb, { insertLog: ins && ins.v, roleChangeLog: String(role.c || '').toUpperCase() === 'Y', baseRowOf: seedRow });
+        var by = [ins && ins.v, role.c, App.clientId, cols.length].join('|'), kept = 0; try { kept = Number(db.exec('SELECT COUNT(*) FROM temp.ad_changelog')[0].values[0][0]); } catch (e) { kept = -1; }
+        if (!_caHeld || _caHeld.by !== by || _caHeld.db !== db || _caHeld.rows !== kept) _caHeld = { by: by, db: db, rows: 0 };
+        var held = _caHeld, rows = c.core.changeLogAll(sdb, { insertLog: ins && ins.v, roleChangeLog: String(role.c || '').toUpperCase() === 'Y', baseRowOf: seedRow, held: held }), colIds = {};
+        var colOf = function (t, n) { var m = colIds[t]; if (!m) { m = colIds[t] = {}; _sqlRows('SELECT ad_column_id AS i, columnname AS n FROM ad_column WHERE ad_table_id=' + Number(t)).forEach(function (r) { var k = String(r.n).toLowerCase(); if (!(k in m)) m[k] = r.i; }); } return m[String(n).toLowerCase()]; };
         var baseS = _baseRows('SELECT ad_session_id, createdby, created FROM ad_session');
         var sess = c.core.listTip(sdb, 'ad_session', 'ad_session_id', baseS, null).rows;
         var fmtTs = c.fmtTs || function (x) { return x; };
-        db.run('DROP TABLE IF EXISTS temp.ad_changelog');
-        db.run('CREATE TEMP TABLE ad_changelog (' + cols.map(function (n) { return '"' + n + '"'; }).join(',') + ')');
+        if (held.anew) { held.rows = 0; db.run('DROP TABLE IF EXISTS temp.ad_changelog'); }
+        if (held.anew) db.run('CREATE TEMP TABLE ad_changelog (' + cols.map(function (n) { return '"' + n + '"'; }).join(',') + ')');
         var st = db.prepare('INSERT INTO temp.ad_changelog (' + cols.map(function (n) { return '"' + n + '"'; }).join(',') + ') VALUES (' + cols.map(function () { return '?'; }).join(',') + ')');
         rows.forEach(function (e) {
-          var ts = fmtTs(e.ts), actor = /^-?\d+$/.test(String(e.actor)) ? Number(e.actor) : null, colId = _sqlRows("SELECT c.ad_column_id AS i FROM ad_column c WHERE c.ad_table_id=" + Number(e.tableId) + " AND lower(c.columnname)='" + String(e.column).toLowerCase().replace(/'/g, "''") + "'")[0];
+          var ts = fmtTs(e.ts), actor = /^-?\d+$/.test(String(e.actor)) ? Number(e.actor) : null, colId = colOf(e.tableId, e.column);
           // compare INSTANTS: the op time is epoch ms, AD_Session.Created a local 'yyyy-MM-dd HH:mm:ss' (the twin stamps the op-log in UTC
           //   and _procNowTs in local time - finding §ADMIN-3, not changed here)
           var opMs = Number(e.ts) < 1e12 ? Number(e.ts) * 1000 : Number(e.ts), at = function (x) { var d = new Date(String(x.created).replace(' ', 'T')); return d.getTime(); };
           var s1 = sess.filter(function (x) { return String(x.createdby) === String(e.actor) && at(x) <= opMs; }).sort(function (a, b) { return at(b) - at(a); })[0];
           var v = { ad_changelog_id: e.opId, ad_changelog_uu: 'op' + e.opId + '-' + e.seq, ad_client_id: e.client == null ? App.clientId : e.client, ad_org_id: e.org == null ? 0 : e.org, isactive: 'Y',
-            created: ts, createdby: actor, updated: ts, updatedby: actor, ad_session_id: s1 ? s1.ad_session_id : null, ad_table_id: e.tableId, ad_column_id: colId ? colId.i : null,
+            created: ts, createdby: actor, updated: ts, updatedby: actor, ad_session_id: s1 ? s1.ad_session_id : null, ad_table_id: e.tableId, ad_column_id: colId == null ? null : colId,
             record_id: /^-?\d+$/.test(String(e.record)) ? Number(e.record) : null, record_uu: e.uu, oldvalue: e.old == null ? null : String(e.old), newvalue: e['new'] == null ? null : String(e['new']),
             eventchangelog: e.event, iscustomization: 'N', description: null, trxname: null, undo: null, redo: null };
           st.run(cols.map(function (n) { return v.hasOwnProperty(n) ? v[n] : null; }));
         });
-        st.free();
-        console.log('§ADMIN3-CHANGEAUDIT rebuilt rows=' + rows.length + ' from=' + why + ' ms=' + Math.round(performance.now() - t0) + ' (temp.ad_changelog, derived from the op-log, not exported)');
-      } catch (er) { console.log('§ADMIN3-CHANGEAUDIT failed ' + er.message); }
+        st.free(); held.rows += rows.length;
+        console.log('§ADMIN3-CHANGEAUDIT rebuilt rows=' + held.rows + ' added=' + rows.length + ' from=' + why + ' ms=' + Math.round(performance.now() - t0) + ' (temp.ad_changelog, derived from the op-log, not exported)');
+      } catch (er) { _caHeld = null; console.log('§ADMIN3-CHANGEAUDIT failed ' + er.message); }
     });
   }
   window.addEventListener('overlay:committed', function () { clearTimeout(_caTimer); _caTimer = setTimeout(function () { _changeAuditRefresh('commit'); }, 300); });

@@ -26,7 +26,7 @@
     function _deliverCommitted(rows, db) { return hooks.deliverCommitted ? hooks.deliverCommitted(rows, db) : Promise.resolve(); }
     function _sidecarTouches(sdb, t) {
       if (!sdb) return false;
-      try { return !!CORE.crudOps(sdb)[String(t).toLowerCase()]; } catch (e) { return false; }
+      try { return !!CORE.crudOps(sdb).by[String(t).toLowerCase()]; } catch (e) { return false; }
     }
     // §LOOKUP-IDLAW (MIGRATE_INSTALL_TENANT §LOOKUP-SPEC): an AD_Val_Rule / AD_Ref_Table.WhereClause is real SQL and routinely reads OTHER tables (rule 271: `... AND (SELECT COUNT(*) FROM
 
@@ -91,7 +91,7 @@
     function _tipShadowOff(db, done) { (done || []).forEach(function (t) { try { if (String(t).indexOf('view:') === 0) db.run('DROP VIEW IF EXISTS temp.' + t.slice(5)); else db.run('DROP TABLE IF EXISTS temp.' + t); } catch (e) {} }); }
 
     function _sideTables(sdb) {
-      try { return Object.keys(CORE.crudOps(sdb)).filter(function (t) { return t; }); } catch (e) { return []; }
+      try { return Object.keys(CORE.crudOps(sdb).by).filter(function (t) { return t; }); } catch (e) { return []; }
     }
     function _modelQuery(db) {
       return function (sql, params) {

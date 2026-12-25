@@ -415,23 +415,23 @@
     return out;
   }
 
-  // crudOps(db) -> { <table>: [{ id, type, p, ts, uuid, branch }] } — the log's row operations (create / update / delete, not undone), parsed ONCE and kept beside the database, in commit order. Every tip read asks
+  // crudOps(db) -> { all: [{ id, type, p, ts, uuid, branch }], by: { <table>: [the same] } } — the log's row operations (create / update / delete, not undone), parsed ONCE and kept beside the database, in commit order. Every tip read asks
   //   for them, some hundred times per window; parsing the whole log at each read made a click wait longer the longer the day (W-LEDGER-MEMORY M4). The stamp is SQLite's own count of changed rows on this
   //   connection plus the last row's id and hash: equal = nothing changed; as many changes as new ids = only appended, so only those are parsed; anything else (undo, reseal, compaction, restore) = read anew.
-  //   The parsed operations are shared: read them, never write to them.
+  //   The same object comes back while the log only grows, a new one when it was read anew. The parsed operations are shared: read them, never write to them.
   function _opStamp(db) { var v = db.exec('SELECT total_changes(), COALESCE(MAX(id),0), (SELECT op_hash FROM kernel_ops ORDER BY id DESC LIMIT 1) FROM kernel_ops')[0].values[0]; return { n: Number(v[0]), id: Number(v[1]), hash: v[2] }; }
   function crudOps(db) {
     var was = db.__crudOps || null, now = null; try { now = _opStamp(db); } catch (e) {}   // no op_hash column (an old or a hand-made log): read whole, keep nothing
-    if (was && now && now.n === was.at.n && now.id === was.at.id && now.hash === was.at.hash) return was.by;
-    var more = !!(was && now && now.id > was.at.id && now.n - was.at.n === now.id - was.at.id), by = more ? was.by : {}, r;
+    if (was && now && now.n === was.at.n && now.id === was.at.id && now.hash === was.at.hash) return was.ops;
+    var more = !!(was && now && now.id > was.at.id && now.n - was.at.n === now.id - was.at.id), ops = more ? was.ops : { all: [], by: {} }, r;
     var _w = " FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" + (more ? ' AND id > ' + was.at.id : '') + ' ORDER BY id ASC';
     try { r = db.exec('SELECT id, op_type, parameters, timestamp, op_uuid, branch_id' + _w); } catch (eU) { r = db.exec('SELECT id, op_type, parameters, timestamp' + _w); }
     if (r.length) r[0].values.forEach(function (v) {
       var p; try { p = JSON.parse(v[2]); } catch (e) { return; }
-      if (!p) return; var t = String(p.table || '').toLowerCase(); (by[t] || (by[t] = [])).push({ id: v[0], type: v[1], p: p, ts: v[3], uuid: v[4], branch: v[5] });
+      if (!p) return; var t = String(p.table || '').toLowerCase(); var o = { id: v[0], type: v[1], p: p, ts: v[3], uuid: v[4], branch: v[5] }; ops.all.push(o); (ops.by[t] || (ops.by[t] = [])).push(o);
     });
-    db.__crudOps = now ? { at: now, by: by } : null;
-    return by;
+    db.__crudOps = now ? { at: now, ops: ops } : null;
+    return ops;
   }
   // listTip — read-the-tip at the LIST level (SO_FULL_CRUD_GAP.md T2 / GAP 2 — Witness: W-CRUD-LIST).
   // PURE: the IMMUTABLE bundle rows for a table come in (baseRows, already read from glassbowl_data.db);
@@ -460,7 +460,7 @@
     var created = [], hidden = [], hiddenBy = [], updated = [], want = String(table || '').toLowerCase();
     if (!db) return { rows: rows, created: created, hidden: hidden, updated: updated };
     try {
-      var ops = (crudOps(db)[want] || []).filter(function (o) { return o.branch == null || (branch != null && String(o.branch) === String(branch)); });
+      var ops = (crudOps(db).by[want] || []).filter(function (o) { return o.branch == null || (branch != null && String(o.branch) === String(branch)); });
       ops.forEach(function (o) {
         var opId = o.id, type = o.type, opTs = o.ts, p = o.p;
         if (type === 'CRUD_CREATE') {
@@ -1162,10 +1162,13 @@
     return { tableId: t[0], logged: String(table).toLowerCase() !== 'ad_changelog' && (tableFlag || hasEntity || !!opts.roleChangeLog), tableChangeLog: tableFlag, loggable: loggable, key: key };
   }
   // _clFold — the legacy AD_ChangeLog rows a sequence of ops WOULD have written. want = a table name or null (every logged table),
-  //   rid = one record or null; opts.baseRowOf(table, keyCol, id) = the record's row before the first op (the seed row).
+  //   rid = one record or null; opts.baseRowOf(table, keyCol, id) = the record's row before the first op (the seed row). opts.held (an object the caller keeps, {} at first) = go on where the last call
+  //   ended: only the rows of the operations since come back; held.anew says the log was read anew, so the rows are all of them again.
   function _clFold(sideDb, mdb, want, rid, opts) {
     var rules = {}, rule = function (t) { if (!(t in rules)) rules[t] = changeRule(mdb, t, opts); return rules[t]; };
-    var ins = String(opts.insertLog || 'N').toUpperCase(), states = {}, entries = [];
+    var ins = String(opts.insertLog || 'N').toUpperCase(), ops = crudOps(sideDb), H = opts.held || {}, entries = [];
+    H.anew = H.ops !== ops; if (H.anew) { H.ops = ops; H.n = 0; H.states = {}; }
+    var states = H.states, todo = ops.all.slice(H.n); H.n = ops.all.length;
     var same = function (a, b) { return a != null && b != null && String(a) === String(b); };
     var stateOf = function (t, R, id) {
       var k = t + '|' + id; if (states[k]) return states[k];
@@ -1173,10 +1176,8 @@
       if (b) Object.keys(b).forEach(function (c) { st[c.toLowerCase()] = b[c]; });
       return (states[k] = st);
     };
-    var r = sideDb.exec("SELECT id, op_type, parameters, timestamp FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0 ORDER BY id ASC");
-    (r.length ? r[0].values : []).forEach(function (row) {
-      var opId = row[0], opType = row[1], ts = row[3], p;
-      try { p = JSON.parse(row[2]); } catch (e) { return; }
+    todo.forEach(function (o) {
+      var opId = o.id, opType = o.type, ts = o.ts, p = o.p;
       var t = p && String(p.table || '').toLowerCase(); if (!t || (want && t !== want)) return;
       var kk = opType === 'CRUD_CREATE' ? _keptKey(p, p.idCol || (t + '_id')) : null;   // §49: a keyKept create is logged under its own key (its idCol, as the door wrote it)
       var id = opType === 'CRUD_CREATE' ? String(kk != null ? kk : -opId) : String(p.id); if (rid !== null && id !== rid) return;
