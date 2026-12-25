@@ -652,7 +652,7 @@ function activate(context) {
     if (!sourceRoot) return Promise.resolve(null);
     if (dictLoading && !force && dictRoot === sourceRoot) return dictLoading;
     dictRoot = sourceRoot;
-    dictLoading = codeDict.open(sourceRoot).then(st => { if (dictState && dictState.ok && dictState.close) { try { dictState.close(); } catch (e) { /* already closed */ } } dictState = st; return st; }, e => { dictState = { ok: false, file: codeDict.dictFile(), why: String(e && e.message) }; return dictState; });
+    dictLoading = codeDict.open(sourceRoot).then(st => { if (dictState && dictState.ok && dictState.close) { try { dictState.close(); } catch (e) { /* already closed */ } } dictState = st; return st; }, e => { dictState = { ok: false, file: codeDict.dictFile(sourceRoot), why: String(e && e.message) }; return dictState; });
     return dictLoading;
   }
   dictLoad(false);

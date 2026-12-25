@@ -2,17 +2,53 @@
 //
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G7. Witness: devtools/vscode/code-facts/tests/witness_codefacts_dict.js (W-CODEFACTS-DICT).
 // ISSUE: the Code Dictionary (which function reads or writes which table) could be asked in a terminal and in ERP windows, not where a developer reads the code.
-// WHAT:  the add-on's reader of the SAME generated file the terminal asks (~/.cache/bim_code_facts/code_facts.db, built by `code-facts dict`), through the SAME Query class
+// WHAT:  the add-on's reader of the SAME generated file the terminal asks (one per checkout, see dictFile(), built by `code-facts dict`), through the SAME Query class
 //        (devtools/code-facts/query.js) and the SAME saved questions (devtools/code-facts/saved.js). Opened read-only from the file's bytes with the repo's own sql.js (erp/sqljs).
 //        No `vscode` here: extension.js does the wiring, a node witness can drive this file. No network. Nothing is written.
 'use strict';
-const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
-const dictFile = () => process.env.CODE_FACTS_DICT || path.join(os.homedir(), '.cache', 'bim_code_facts', 'code_facts.db');   // CODE_FACTS_DICT: a witness's own file
+const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
+// ── Where the dictionary lives (bim-compiler prompts/JASAD_ROADMAP.md B1b; witness devtools/code-facts/tests/witness_code_dict_home.js, W-CODE-DICT-HOME).
+//   One file per CHECKOUT: ~/.cache/bim_code_facts/<key>/code_facts.db, <key> = a short hash of the checkout's real top-level path, so a build in one tree never replaces
+//   another tree's. The tree is the one HANDED IN (the folder the editor opened, the tree a terminal verb reads), else the current folder's: never this file's own place
+//   (the installed add-on is a packed copy outside every tree). This is the only code that spells the path.
+const cacheHome = () => path.join(os.homedir(), '.cache', 'bim_code_facts');
+const real = p => { try { return fs.realpathSync(p); } catch (e) { return path.resolve(p); } };
+function git(dir, args) { const env = Object.assign({}, process.env); delete env.GIT_DIR; delete env.GIT_WORK_TREE;   // inside a git hook these would answer for the hook's tree
+  return cp.execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+/** The real top-level folder of the checkout that holds `root` (the current folder when none is handed in); a folder outside git is itself. */
+function treeTop(root) { const d = real(root || process.cwd()); try { return real(git(d, ['rev-parse', '--show-toplevel'])); } catch (e) { return d; } }
+const keyOf = top => crypto.createHash('sha1').update(top).digest('hex').slice(0, 12);
+/** The repository a checkout belongs to (all its worktrees answer the same); '' outside git. */
+function repoOf(top) { try { return real(path.resolve(top, git(top, ['rev-parse', '--git-common-dir']))); } catch (e) { return ''; } }
+/** Note beside a dictionary which tree it is for: sweep() reads it after the tree is gone. */
+function record(file, root) { const top = treeTop(root); fs.writeFileSync(path.join(path.dirname(file), 'tree.json'), JSON.stringify({ root: top, repo: repoOf(top) }) + '\n'); }
+const ROOT_OF = "const fs=require('fs');require(process.argv[1])({wasmBinary:fs.readFileSync(process.argv[2])}).then(S=>{const r=new S.Database(fs.readFileSync(process.argv[3])).exec(\"SELECT Value FROM CF_Meta WHERE Name='root'\");process.stdout.write(r[0]?String(r[0].values[0][0]):'')})";
+/** The one compatibility rule: the old machine-wide file is MOVED to the key of the tree it was built from (CF_Meta root), when that tree has none yet. */
+function adopt(file, top) {
+  const old = path.join(cacheHome(), 'code_facts.db'); if (fs.existsSync(file) || !fs.existsSync(old)) return;
+  let from = ''; try { from = cp.execFileSync(process.execPath, ['-e', ROOT_OF, path.join(top, 'erp', 'sqljs', 'sql-wasm.js'), path.join(top, 'erp', 'sqljs', 'sql-wasm.wasm'), old], { encoding: 'utf8', env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }), stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return; }   // a process of its own: sql.js starts asynchronously, this function does not
+  if (!from || real(from) !== top) return;
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.renameSync(old, file); record(file, top); } catch (e) { /* another process moved it first */ }
+}
+/** The dictionary of the checkout `root`. CODE_FACTS_DICT (a file of your own) still wins. */
+function dictFile(root) {
+  if (process.env.CODE_FACTS_DICT) return process.env.CODE_FACTS_DICT;
+  const top = treeTop(root), file = path.join(cacheHome(), keyOf(top), 'code_facts.db'); adopt(file, top); return file;
+}
+/** Remove the key folders of THIS repository's checkouts that are gone (`git worktree list` is the list of live ones). Another repository's folder is left. -> [{ dir, root }] */
+function sweep(root) {
+  const top = treeTop(root), repo = repoOf(top), home = cacheHome(), gone = []; if (!repo || !fs.existsSync(home)) return gone;
+  let live; try { live = new Set(git(top, ['worktree', 'list', '--porcelain']).split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9)).filter(p => fs.existsSync(p)).map(real)); } catch (e) { return gone; }
+  for (const k of fs.readdirSync(home)) { if (!/^[0-9a-f]{12}$/.test(k)) continue;
+    let t; try { t = JSON.parse(fs.readFileSync(path.join(home, k, 'tree.json'), 'utf8')); } catch (e) { continue; }
+    if (t.repo === repo && !live.has(t.root)) { fs.rmSync(path.join(home, k), { recursive: true, force: true }); gone.push({ dir: k, root: t.root }); } }
+  return gone;
+}
 const BUILD = 'Code Facts: Build the Code Dictionary';
 
 /** Open the dictionary. -> { ok, file, Query, tables:Map(lower name -> row), head, treeHead, stale, close } or { ok:false, file, why } */
 async function open(root) {
-  const file = dictFile();
+  const file = dictFile(root);
   if (!fs.existsSync(file)) return { ok: false, file, why: 'missing' };
   const js = path.join(root, 'erp', 'sqljs', 'sql-wasm.js'), wasm = path.join(root, 'erp', 'sqljs', 'sql-wasm.wasm'), qjs = path.join(root, 'devtools', 'code-facts', 'query.js');
   if (!fs.existsSync(js) || !fs.existsSync(qjs)) return { ok: false, file, why: 'this folder has no erp/sqljs or no devtools/code-facts/query.js' };
@@ -63,4 +99,4 @@ function functionAt(st, file, line) { return new st.Query('CF_Function', 'CF_Mod
 function outline(st, file, fn) { return new st.Query('CF_Step', 'File=? AND FunctionName=? AND FunctionLine=?').setParameters(file, fn.Name, fn.Line).setSelectColumns('File', 'Line', 'Step', 'Calls', 'Touches').setOrderBy('Seq').list(); }
 /** G10: every call that lands on one function (the rows of @callers, narrowed to this function's own file and line). */
 function callers(st, file, fn) { return new st.Query('CF_Call', 'TargetFile=? AND TargetFunction=? AND TargetLine=?').setParameters(file, fn.Name, fn.Line).setSelectColumns('File', 'Line', 'FunctionName', 'Callee', 'How', 'Certainty').setOrderBy('File, Line').list(); }
-module.exports = { open, tableAt, access, hover, references, ask, functionAt, outline, callers, inString, dictFile, missingText, BUILD };
+module.exports = { open, tableAt, access, hover, references, ask, functionAt, outline, callers, inString, dictFile, record, sweep, missingText, BUILD };

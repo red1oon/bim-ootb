@@ -36,7 +36,7 @@ Plain node, no npm, no network module, named by no page, loader or `sw.js`. Spec
 The codebase as tables, asked the iDempiere way. Generated, never stored; nothing here reaches a user.
 
 ```
-node devtools/code-facts/code-facts.js dict    # 10 s: viewer + modeller + erp into ~/.cache/bim_code_facts/code_facts.db (CF_App, CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable); --app viewer for one
+node devtools/code-facts/code-facts.js dict    # 10 s: viewer + modeller + erp into this checkout's own ~/.cache/bim_code_facts/<key>/code_facts.db, or $CODE_FACTS_DICT when set (CF_App, CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable); --app viewer for one
 node devtools/code-facts/code-facts.js q @     # the saved questions; e.g. q @writers element_transforms · q @tables-of viewer/scene.js · q @shared
                                                # your own: ~/.config/code-facts/queries.json (same shape as queries.json here; your name wins)
 node devtools/code-facts/code-facts.js q 'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").setOrderBy("Module, Line").list()'

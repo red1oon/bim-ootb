@@ -34,7 +34,7 @@ const EXTRA = [
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['ad', 'ask the Application Dictionary, live (never a copy): ad <Table> lists its columns (name, reference, a list\'s values or the table pointed at, the code registered on each) and where a user meets it; ad <Table>.<Column> gives that column\'s dictionary row, then every layer of code that fires on it with its line and Java file. The app\'s own dictionary is asked (the headless kernel: seed, patch file, boot overlays); --ad <file> asks a saved tenant. Saved questions: q @column, @columns, @list, @windows-of, @code-of-window, @window-of', 'code-facts ad C_Order.DocStatus'],
-  ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
+  ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else this checkout\'s own file under ~/.cache/bim_code_facts/; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your change should run, those that PROVE a changed file first, the ones that only name it counted; --changed --run runs the ones in tests/ci_fast_tier.json, one at a time, and says why each other one was not run). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
   ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
   ['sustain', 'the SUSTAIN numbers (how hard the code is to keep up), from the tree and 90 days of git: own files over 2,000 lines, the longest, vendored libraries in two versions, bytes of identical vendored copies, file pairs that always change together, files per commit (p90), the share of commits touching a sw.js. sustain <name> --value prints one number (a ratchet\'s how); --json the rows', 'code-facts sustain'],
@@ -72,7 +72,7 @@ async function askQuery(expr) {
   if (!expr) { process.stderr.write('code-facts q needs a Query expression\n' + help('q')); return 1; }
   // F2: --db starter = an in-memory database built from devtools/code-facts/starter/duplex_meta.sql (the Duplex sample's elements_meta), for a checkout with no building DB
   const starter = opt('--db') === 'starter';
-  const own = !opt('--db'), file = own ? require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile() : starter ? path.join(__dirname, 'starter', 'duplex_meta.sql') : path.resolve(opt('--db'));   // B1: the same file `dict` writes ($CODE_FACTS_DICT, else the shared one)
+  const own = !opt('--db'), file = own ? require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT) : starter ? path.join(__dirname, 'starter', 'duplex_meta.sql') : path.resolve(opt('--db'));   // B1: the same file `dict` writes ($CODE_FACTS_DICT, else this checkout's own)
   if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node devtools/code-facts/code-facts.js dict   (it runs scripts/gen_code_dict.js)\n' : '\n')); return 1; }
   const SQL = await require(P.nodeModule('sql.js'))(), db = starter ? await require(path.join(__dirname, 'starter', 'make_starter.js')).open() : new SQL.Database(fs.readFileSync(file));
   if (own) {
@@ -117,7 +117,7 @@ function printTable(list, cols) {
 async function impactVerb(args) {
   const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), IM = require(path.join(__dirname, 'impact.js')), Query = require(path.join(__dirname, 'query.js'));
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
-  const file = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  const file = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
   if (!fs.existsSync(file)) { process.stderr.write('code-facts impact: no Code Dictionary at ' + file + '. Run: node devtools/code-facts/code-facts.js dict\n'); return 1; }
   const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file)), Q = Query.on(db);
   try {
@@ -277,7 +277,7 @@ if (require.main === module) (async () => {
   }
   if (verb === 'drill') {   // JASAD H4: devtools/code-facts/drill.js (ONE lib); the last pick is kept in ~/.cache/bim_code_facts/drill_last.json for --answer
     const fs = require('fs'), os = require('os'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), DR = require(path.join(__dirname, 'drill.js'));
-    const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
     const last = path.join(os.homedir(), '.cache', 'bim_code_facts', 'drill_last.json');
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts drill: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile)), Q = Query.on(db);
@@ -302,7 +302,7 @@ if (require.main === module) (async () => {
   }
   if (verb === 'complete') {   // JASAD I1: devtools/code-facts/complete.js (ONE lib with the add-on's completion provider)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), CP = require(path.join(__dirname, 'complete.js'));
-    const a = rest.filter(x => !/^--/.test(x)), file = a[0], line = +a[1], col = +a[2], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const a = rest.filter(x => !/^--/.test(x)), file = a[0], line = +a[1], col = +a[2], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
     if (!file || !line || !col) { process.stderr.write('code-facts complete needs <file> <line> <col> (1-based)\n'); process.exitCode = 1; return; }
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts complete: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const text = fs.readFileSync(path.join(S.ROOT, file), 'utf8'), L = text.split('\n'); let off = 0; for (let i = 0; i < line - 1; i++) off += L[i].length + 1; off += col - 1;
@@ -315,7 +315,7 @@ if (require.main === module) (async () => {
   }
   if (verb === 'advise') {   // JASAD I2: devtools/code-facts/advise.js (ONE lib with the add-on's diagnostic collection code-facts-advise)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), AD = require(path.join(__dirname, 'advise.js'));
-    const file = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(), ri = argv.indexOf('--rules');
+    const file = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT), ri = argv.indexOf('--rules');
     if (!file) { process.stderr.write('code-facts advise needs <file>\n' + help('advise')); process.exitCode = 1; return; }
     if (!fs.existsSync(path.join(S.ROOT, file))) { process.stderr.write('code-facts advise: no file ' + file + ' in ' + S.ROOT + '\n'); process.exitCode = 1; return; }
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts advise: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
@@ -336,7 +336,7 @@ if (require.main === module) (async () => {
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), PT = require(path.join(__dirname, 'pattern.js'));
     const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, table = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], mode = String(opt('--mode') || '').toUpperCase();
     if (!table || !/^[RW]$/.test(mode)) { process.stderr.write('code-facts pattern needs <table> --mode R|W\n' + help('pattern')); process.exitCode = 1; return; }
-    const dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts pattern: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile)), t0 = Date.now();
     try {

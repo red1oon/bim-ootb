@@ -21,7 +21,7 @@ const sh = n => { const r = cp.spawnSync('sh', ['-c', 'command -v ' + n], { enco
 async function dictState(file) {
   if (!fs.existsSync(file)) return { state: 'missing' };
   let root = '', head = ''; try { const SQL = await require(require(path.join(ROOT, 'witness_kit', 'paths.js')).nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file)); const r = db.exec("SELECT Name, Value FROM CF_Meta WHERE Name IN ('root','head')")[0]; (r ? r.values : []).forEach(([k, v]) => { if (k === 'root') root = v; else head = v; }); db.close(); } catch (e) { return { state: 'stale-head' }; }
-  if (root && path.resolve(root) !== ROOT && !process.env.CODE_FACTS_DICT) return { state: 'another-tree', root };
+  if (root && path.resolve(root) !== ROOT && !process.env.CODE_FACTS_DICT) return { state: 'another-tree' };
   let now = ''; try { now = cp.execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
   if (now && head !== now) return { state: 'stale-head', head };
   const made = fs.statSync(file).mtimeMs; let files = []; try { files = cp.execFileSync('git', ['-C', ROOT, 'ls-files', 'viewer', 'modeller', 'erp', 'common'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter(f => /\.m?js$/.test(f)); } catch (e) { /* no git */ }
@@ -55,10 +55,9 @@ const getJson = (port, p) => new Promise(res => { const q = http.get({ host: '12
     if (b.status !== 0) say('§DEV_INDEX_SOFT trace index not written (the Modeller hover only): ' + (b.stderr || b.stdout).trim().slice(-120));
   }
   // D2b the Code Dictionary (bim-compiler prompts/JASAD_ROADMAP.md D2): built when missing or stale (another HEAD, or an app file changed after it); the file is
-  //   lib/code_dict.js dictFile() ($CODE_FACTS_DICT, else the shared one). The shared file built from ANOTHER tree is never replaced from here: set CODE_FACTS_DICT.
-  { const CD = require(path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')), dfile = CD.dictFile(), ds = await dictState(dfile);
+  //   lib/code_dict.js dictFile(tree) ($CODE_FACTS_DICT, else this checkout's own). A default file that names another tree (copied there by hand) is rebuilt (why=another-tree).
+  { const CD = require(path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')), dfile = CD.dictFile(ROOT), ds = await dictState(dfile);
     if (ds.state === 'fresh') say(`§DEV_DICT skipped=fresh file=${dfile} head=${ds.head.slice(0, 9)}`);
-    else if (ds.state === 'another-tree') say(`§DEV_DICT skipped=another-tree file=${dfile} built_from=${ds.root} fix=${JSON.stringify('CODE_FACTS_DICT=<a file of your own> node scripts/dev.js (the shared dictionary of ' + ds.root + ' is left as it is)')}`);
     else if (DRY) say(`§DEV_DICT would build (${ds.state}) file=${dfile}`);
     else { const t0 = Date.now(), g = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_code_dict.js')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }), ok = g.status === 0 && fs.existsSync(dfile);
       say(`§DEV_DICT ${ok ? 'built' : 'FAILED'} why=${ds.state} file=${dfile} ms=${Date.now() - t0}`); if (!ok) gap('D2b', 'the Code Dictionary was not built: ' + String(g.stderr || g.stdout).trim().slice(-160), 'run node devtools/code-facts/code-facts.js dict'); } }

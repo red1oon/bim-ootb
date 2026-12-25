@@ -93,7 +93,7 @@ const child = args => { const r = cp.spawnSync(process.execPath, [CLI, ...args],
   ok('A3 RED: the generated copy does not know it; the app\'s own dictionary does not either', copyKnows !== true && !ownKnows, 'generated_copy_knows=' + (copyKnows == null ? 'not there' : copyKnows ? 'Y' : 'N') + ' own_dictionary_knows=' + (ownKnows ? 'Y' : 'N'));
 
   // ── A4: from the window to the code and back = hand SQL ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-  const dictFile = require(path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  const dictFile = require(path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(ROOT);
   let a4 = 'not judged', dictOk = fs.existsSync(dictFile), copied = 'not judged';
   if (!dictOk) { inconclusive.push('A4, A5 (the typed expression), A6: the Code Dictionary is not built (' + dictFile + '): node devtools/code-facts/code-facts.js dict'); }
   else {
