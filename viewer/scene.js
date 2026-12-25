@@ -1138,17 +1138,51 @@ async function setupScene(A) {
     });
   };
 
-  // Which tables get folded in. meta/transforms/instances are the streaming contract; the rest are
-  // what rooms (rel_contained_in_space, spatial_structure) and 4D (tasks*) read. Folded only when the
-  // table exists on BOTH sides. Dedup is INSERT OR IGNORE — the already-proven rule
-  // (import_db_builder.js:45: same GUID twice collapses).
-  A._MERGE_META_TABLES = ['elements_meta', 'element_transforms', 'element_instances',
-    'rel_contained_in_space', 'spatial_structure', 'tasks', 'task_elements', 'task_sequences',
-    'schedules', 'bom_tree'];
-  A._MERGE_GEO_TABLES = ['component_geometries', 'base_geometries'];
-  // §MERGE_PSETS (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md): guid-keyed tables with NO unique key — folded only for the guids
-  // NEW to the live DB (A._mergeNewGuids, taken before the fold). Was absent: every merge dropped element properties.
-  A._MERGE_GUID_ROW_TABLES = ['element_psets'];
+  // WHICH tables a merge folds is declared beside the schema (import_tables.js IMPORT_TABLE_MERGE), not listed here.
+  function _carried(geo) {
+    var d = window.IMPORT_TABLE_MERGE;
+    return Object.keys(d).filter(function(t) { return d[t].how === 'carry' && !!d[t].geo === geo; });
+  }
+  // Fold every `carry` table: the metadata from srcMeta, the geometry from srcGeo (the same source for a single DB).
+  function _foldTables(srcMeta, srcGeo, newGuids) {
+    var stats = {}, d = window.IMPORT_TABLE_MERGE;
+    _carried(false).forEach(function(t) { var s = _mergeTable(srcMeta, A.db, t, d[t].guidRows ? newGuids : undefined); if (s) stats[t] = s; });
+    _carried(true).forEach(function(t) {
+      // A.libDb is null in several streaming modes (streaming.js): the geometry then goes into A.db.
+      var s = _mergeTable(srcGeo, A.libDb || A.db, t);
+      if (!s && A.libDb && A.libDb !== A.db) s = _mergeTable(srcGeo, A.db, t);
+      if (s) stats[t] = s;
+    });
+    return stats;
+  }
+  // The one line per merge. `undeclared` = a table of the incoming model the declaration does not know: it was NOT carried.
+  function _logTables(tag, srcs, stats) {
+    var d = window.IMPORT_TABLE_MERGE, seen = {}, n = { carry: 0, rebuild: 0, skip: 0 }, undeclared = [], failed = [];
+    srcs.forEach(function(src) {
+      try {
+        ((src.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")[0] || { values: [] }).values).forEach(function(v) {
+          var t = v[0]; if (seen[t]) return; seen[t] = 1;
+          if (!d[t]) { undeclared.push(t); return; }
+          if (d[t].how === 'carry' && !stats[t]) failed.push(t); else n[d[t].how]++;
+        });
+      } catch (e) { undeclared.push('unreadable(' + e.message + ')'); }
+    });
+    console.log(tag + ' folded=' + JSON.stringify(Object.keys(stats)) + ' carried=' + n.carry + ' rebuilt=' + n.rebuild + ' skipped=' + n.skip +
+      ' undeclared=' + JSON.stringify(undeclared) + ' failed=' + JSON.stringify(failed));
+  }
+  // The file's rooms of a merged model become real rooms, as at load (streaming.js §ROOM-OUTLINE); compiled rooms over them go.
+  function _mergeRooms(stats) {
+    if (!stats.ifc_spaces || !window.RoomOutline) return;
+    try { window.RoomOutline.materialise(A.db); } catch (e) { console.warn('§ROOM_RECORD_ERR ' + e.message); }
+    if (A._invalidateRoomGraph) A._invalidateRoomGraph();
+  }
+  // The incoming rooms move into the live frame with their elements. An outline is not moved: that room falls back to its (moved) box.
+  function _rebaseRooms(src, dx, dy, dz) {
+    var cols = _mergeCols(src, 'ifc_spaces');
+    if (!cols) return;
+    src.run('UPDATE ifc_spaces SET center_x = center_x + ?, center_y = center_y + ?, center_z = center_z + ?', [dx, dy, dz]);
+    if (cols.indexOf('outline_json') >= 0) src.run('UPDATE ifc_spaces SET outline_json = NULL');
+  }
 
   // ⚠ sql.js `exec` returns ONLY statements that produced rows, so `SELECT * … LIMIT 0` yields `[]`
   // and NOT a columns list — the first cut of this used that and silently merged nothing
@@ -1174,10 +1208,10 @@ async function setupScene(A) {
     // every incoming geometry BLOB whenever the two sides name that table differently: a server
     // split geo.db carries `base_geometries`, a client-side IFC import carries
     // `component_geometries` (import_db_builder.js:66). Neither name was ever on both sides, so
-    // _MERGE_GEO_TABLES folded NOTHING and the merged building saved with no geometry at all
+    // the geo fold took NOTHING and the merged building saved with no geometry at all
     // (W-MERGE-SAVE-ROUNDTRIP). The readers already accept either name (streaming.js:1162,1212), so
     // materialising the source's own table in the destination is what makes the fold lossless.
-    // Only ever reached for the fixed _MERGE_META_TABLES/_MERGE_GEO_TABLES whitelist.
+    // Only ever reached for a table declared `carry` (import_tables.js IMPORT_TABLE_MERGE).
     if (!dCols) {
       var ddl = null;
       try {
@@ -1313,6 +1347,7 @@ async function setupScene(A) {
     var SQL = A._SQL || A.citySQL || A._citySQL;
     if (!SQL) { console.log('§MERGE_FAIL reason=no_sql_factory'); if (A.status) A.status.textContent = 'Merge failed — sql.js not ready'; return false; }
     if (!A.db) { console.log('§MERGE_FAIL reason=no_live_db'); return false; }
+    if (!window.IMPORT_TABLE_MERGE) { console.log('§MERGE_FAIL reason=no_table_declaration'); return false; }
     var src;
     try { src = new SQL.Database(new Uint8Array(bytes)); }
     catch (e) { console.log('§MERGE_FAIL reason=open_src ' + e.message); return false; }
@@ -1339,6 +1374,7 @@ async function setupScene(A) {
       if (dx || dy || dz) {
         try {
           src.run('UPDATE element_transforms SET center_x = center_x + ?, center_y = center_y + ?, center_z = center_z + ?', [dx, dy, dz]);
+          _rebaseRooms(src, dx, dy, dz);
           console.log('§MERGE_GEOREF mode=rebase pin=(' + pin.join(',') + ') inc=(' + inc.join(',') + ') delta=(' + dx + ',' + dy + ',' + dz + ')');
         } catch (e) { console.log('§MERGE_GEOREF mode=rebase_fail ' + e.message); }
       } else {
@@ -1350,24 +1386,9 @@ async function setupScene(A) {
     }
 
     // ── §SM-7.1 step 3: fold the tables
-    var stats = {};
     _ensureBuildingCol(A.db, src);
-    A._MERGE_META_TABLES.forEach(function(t) { var s = _mergeTable(src, A.db, t); if (s) stats[t] = s; });
-    var _newSet = new Set(srcGuids);
-    A._MERGE_GUID_ROW_TABLES.forEach(function(t) { var s = _mergeTable(src, A.db, t, _newSet); if (s) stats[t] = s; });
-    if (A.libDb) {
-      A._MERGE_GEO_TABLES.forEach(function(t) {
-        var s = _mergeTable(src, A.libDb, t);
-        if (s) stats[t] = s;
-        else if (A.libDb !== A.db) { var s2 = _mergeTable(src, A.db, t); if (s2) stats[t] = s2; }
-      });
-    } else {
-      // A.libDb is null in several streaming modes (streaming.js:2302,2479). Without this branch the
-      // geometry fold was skipped outright — the split sibling below always had it, this one didn't.
-      A._MERGE_GEO_TABLES.forEach(function(t) { var s = _mergeTable(src, A.db, t); if (s) stats[t] = s; });
-    }
-    console.log('§MERGE_TABLES folded=' + JSON.stringify(Object.keys(stats)) +
-      ' skipped=' + JSON.stringify(A._MERGE_META_TABLES.concat(A._MERGE_GEO_TABLES).filter(function(t){ return !stats[t]; })));
+    var stats = _foldTables(src, src, new Set(srcGuids));
+    _logTables('§MERGE_TABLES', [src], stats);
     if (!stats.elements_meta) {
       console.error('§MERGE_FAIL reason=elements_meta_not_folded — schema read failed, nothing merged');
       try { src.close(); } catch (e) {}
@@ -1378,6 +1399,7 @@ async function setupScene(A) {
       console.log('§MERGE_WARN elements_meta added=0 — nothing new (all GUIDs already present)');
     }
     try { src.close(); } catch (e) {}   // §SM-5 memory: free the source DB immediately
+    _mergeRooms(stats);
 
     // ── §SM-7.1 step 5: register in the City shape for API symmetry (one DB now holds both)
     A.cityBuildingDbs = A.cityBuildingDbs || {};
@@ -1437,6 +1459,7 @@ async function setupScene(A) {
     var SQL = A._SQL || A.citySQL || A._citySQL;
     if (!SQL) { console.log('§MERGE_SPLIT_FAIL reason=no_sql_factory'); if (A.status) A.status.textContent = 'Merge failed — sql.js not ready'; return false; }
     if (!A.db) { console.log('§MERGE_SPLIT_FAIL reason=no_live_db'); return false; }
+    if (!window.IMPORT_TABLE_MERGE) { console.log('§MERGE_SPLIT_FAIL reason=no_table_declaration'); return false; }
     var srcMeta, srcGeo;
     try { srcMeta = new SQL.Database(new Uint8Array(metaBytes)); }
     catch (e) { console.log('§MERGE_SPLIT_FAIL reason=open_meta ' + e.message); return false; }
@@ -1464,6 +1487,7 @@ async function setupScene(A) {
       if (dx || dy || dz) {
         try {
           srcMeta.run('UPDATE element_transforms SET center_x = center_x + ?, center_y = center_y + ?, center_z = center_z + ?', [dx, dy, dz]);
+          _rebaseRooms(srcMeta, dx, dy, dz);
           console.log('§MERGE_SPLIT_GEOREF mode=rebase pin=(' + pin.join(',') + ') inc=(' + inc.join(',') + ') delta=(' + dx + ',' + dy + ',' + dz + ')');
         } catch (e) { console.log('§MERGE_SPLIT_GEOREF mode=rebase_fail ' + e.message); }
       } else {
@@ -1474,23 +1498,10 @@ async function setupScene(A) {
         ' inc=' + (inc ? '(' + inc.join(',') + ')' : 'absent') + ' — each DB keeps its own coordinates');
     }
 
-    // Fold tables: META_TABLES from srcMeta, GEO_TABLES from srcGeo — same _mergeTable helper, two sources.
-    var stats = {};
+    // Fold tables: metadata from srcMeta, geometry from srcGeo — same _foldTables, two sources.
     _ensureBuildingCol(A.db, srcMeta);
-    A._MERGE_META_TABLES.forEach(function(t) { var s = _mergeTable(srcMeta, A.db, t); if (s) stats[t] = s; });
-    var _newSet = new Set(srcGuids);
-    A._MERGE_GUID_ROW_TABLES.forEach(function(t) { var s = _mergeTable(srcMeta, A.db, t, _newSet); if (s) stats[t] = s; });
-    if (A.libDb) {
-      A._MERGE_GEO_TABLES.forEach(function(t) {
-        var s = _mergeTable(srcGeo, A.libDb, t);
-        if (s) stats[t] = s;
-        else if (A.libDb !== A.db) { var s2 = _mergeTable(srcGeo, A.db, t); if (s2) stats[t] = s2; }
-      });
-    } else {
-      A._MERGE_GEO_TABLES.forEach(function(t) { var s = _mergeTable(srcGeo, A.db, t); if (s) stats[t] = s; });
-    }
-    console.log('§MERGE_SPLIT_TABLES folded=' + JSON.stringify(Object.keys(stats)) +
-      ' skipped=' + JSON.stringify(A._MERGE_META_TABLES.concat(A._MERGE_GEO_TABLES).filter(function(t) { return !stats[t]; })));
+    var stats = _foldTables(srcMeta, srcGeo, new Set(srcGuids));
+    _logTables('§MERGE_SPLIT_TABLES', [srcMeta, srcGeo], stats);
     if (!stats.elements_meta) {
       console.error('§MERGE_SPLIT_FAIL reason=elements_meta_not_folded — schema read failed, nothing merged');
       try { srcMeta.close(); } catch (e) {}
@@ -1503,6 +1514,7 @@ async function setupScene(A) {
     }
     try { srcMeta.close(); } catch (e) {}
     try { srcGeo.close(); } catch (e) {}
+    _mergeRooms(stats);
 
     A.cityBuildingDbs = A.cityBuildingDbs || {};
     srcBlds.forEach(function(n) { A.cityBuildingDbs[n] = { db: A.db, libDb: A.libDb }; });

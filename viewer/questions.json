@@ -27,7 +27,7 @@
   {"question":"writes elements_meta","owners":["viewer/import_db_builder.js","viewer/measure.js","viewer/routewalker.js","viewer/scene.js","viewer/streaming.js","viewer/wizard_classify.js","viewer/wizard_storeys.js"]},
   {"question":"writes elements_rtree","owners":["viewer/measure.js"]},
   {"question":"writes ifc_grid_axis","owners":["viewer/import_db_builder.js"]},
-  {"question":"writes ifc_spaces","owners":["viewer/import_db_builder.js"]},
+  {"question":"writes ifc_spaces","owners":["viewer/import_db_builder.js","viewer/scene.js"]},
   {"question":"writes issue_snags","owners":["viewer/helpers.js"]},
   {"question":"writes kernel_ops","owners":["viewer/cpe_ledger_ticker.js","viewer/doc_canvas.js","viewer/tm_gantt_build.js","viewer/tm_gantt_edit.js","viewer/tm_lifecycle_api.js","viewer/tm_sched_xray.js"]},
   {"question":"writes light_field_cache","owners":["viewer/scene.js"]},

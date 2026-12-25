@@ -4,6 +4,8 @@
 // whatever the open order; (F4) one door path between two rooms; (F5) ground shadow; (F6) night from the models' own fittings; (F7) Time Machine: a schedule,
 // its drawers, and a scrub in which the count of elements shown never falls. A claim that judged nothing is INCONCLUSIVE, never PASS.
 // Data level only (log lines, renderer state, counts, ms, MB); no screenshot. Private inputs by env path; stdout carries counts only; the full page log goes to FILM_LOG (keep it outside the repo).
+// (M1) every table the import can create is declared in IMPORT_TABLE_MERGE and no merge names an undeclared table of an incoming model.
+// (M2) red control, FILM_BREAK=nomap: `ifc_spaces` taken out of the declaration before each merge: M1 and F3 must FAIL.
 // Route: each IFC is fetched into the page as a File flagged `_fromRvt` and handed to A._openIfcFiles: the route a .rvt takes after its conversion (viewer/rvt_open.js finish()).
 // NOT exercised: the reader, the local helper and its #rvt-progress bar.
 // Run: FILM_MODELS='Plumbing=/a.ifc|Electrical=/b.ifc|Structure=/c.ifc' [FILM_LOG=/x.log] [FILM_BREAK=scrub] node viewer/tests/witness_rvt_film_ready.js
@@ -23,6 +25,7 @@ const full = fs.openSync(LOG, 'w'), say = s => { console.log(s); fs.writeSync(fu
 // ── the judges: pure, so the red controls below run the same code as the claims ──
 const falls = a => a.some((v, i) => i > 0 && v < a[i - 1]);
 const J = {
+  M1: r => !r.merges || !r.created ? 'INCONCLUSIVE' : (!r.absent.length && !r.undeclared.length && !r.failed.length ? 'PASS' : 'FAIL'),
   F3: r => !r.fileRooms ? 'INCONCLUSIVE' : (r.kept === r.fileRooms && r.real === r.boxed && r.real > 0 ? 'PASS' : 'FAIL'),
   F4: r => !r.fileRooms || !r.asked ? 'INCONCLUSIVE' : (r.found && r.metres > 0 && r.doors > 0 ? 'PASS' : 'FAIL'),
   F7: r => !r.scheduled || r.drawn.length < 2 ? 'INCONCLUSIVE' : (!falls(r.drawn) && !falls(r.placed) && r.placed[r.placed.length - 1] >= r.scheduled && r.missingAtEnd === 0 && r.drawn[r.drawn.length - 1] === r.scheduled ? 'PASS' : 'FAIL'),
@@ -81,7 +84,9 @@ function rendererRss(rootPid) { let best = 0;
     for (let k = 0; k < MODELS.length; k++) {
       const L0 = lines.length, t0 = Date.now(), before = k ? await one('SELECT COUNT(*) FROM elements_meta') : 0; peak = 0;
       await page.evaluate(([i, name]) => { (async () => { const b = await (await fetch('/__film/' + i)).blob(); const f = new File([b], name + '.ifc', { type: 'application/x-step' }); f._fromRvt = true; await window.APP._openIfcFiles([f]); })().catch(e => console.log('§W_OPEN_FAIL ' + e.message)); }, [k, MODELS[k].label]);
-      if (k) { await page.waitForSelector('#merge-modal #merge-btn', { state: 'visible', timeout: 2400e3 }); await page.click('#merge-btn'); if (!await waitLine(L0, /§MERGE_DONE|§MERGE_FAIL|§MERGE_SPLIT_DONE|§MERGE_SPLIT_FAIL/, 2400e3)) throw new Error('no merge line'); }
+      if (k) { await page.waitForSelector('#merge-modal #merge-btn', { state: 'visible', timeout: 2400e3 });
+        if (BREAK === 'nomap') await page.evaluate(() => { delete window.IMPORT_TABLE_MERGE.ifc_spaces; });
+        await page.click('#merge-btn'); if (!await waitLine(L0, /§MERGE_DONE|§MERGE_FAIL|§MERGE_SPLIT_DONE|§MERGE_SPLIT_FAIL/, 2400e3)) throw new Error('no merge line'); }
       else await page.waitForFunction(() => /[?&]db=/.test(location.search), null, { timeout: 2400e3, polling: 1000 });
       await settled();
       const secs = (Date.now() - t0) / 1000, heap = await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576));
@@ -94,7 +99,15 @@ function rendererRss(rootPid) { let best = 0;
     const mc = [...lines].reverse().find(l => /§MERGE_CONTRACT buildings=/.test(l)) || '';
     claim('F1', opens.every((o, k) => o.widths >= 3 && o.added > 0 && o.blds === k + 1) && /verdict=COMPLETE/.test(mc) ? 'PASS' : 'FAIL',
       `opens=${opens.length} secs=${opens.map(o => o.secs.toFixed(0)).join(',')} bar_positions=${opens.map(o => o.widths).join(',')} status_pct_steps=${opens.map(o => o.pcts).join(',')} bar_element_in_viewer_html=${fs.readFileSync(path.join(ROOT, 'viewer/viewer.html'), 'utf8').includes('import-progress-bar')} buildings=${opens[opens.length - 1].blds} merge_contract=${(/verdict=(\w+)/.exec(mc) || [])[1] || 'NO LINE'}`);
-    say(`${TAG} tables_not_carried ${lines.filter(l => /§MERGE_TABLES notCarried/.test(l)).map(l => l.replace('§MERGE_TABLES ', '')).join(' ; ') || '(the tree logs no notCarried line)'}`);
+    // ── M1 every table declared ──
+    await section('M1', async () => {
+      const created = [...new Set([...fs.readFileSync(path.join(ROOT, 'viewer/import_db_builder.js'), 'utf8').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)/g)].map(m => m[1]))];
+      const declared = await page.evaluate(() => Object.keys(window.IMPORT_TABLE_MERGE || {}));
+      const ls = lines.filter(l => /§MERGE(_SPLIT)?_TABLES /.test(l) && / undeclared=/.test(l));
+      const list = key => [...new Set(ls.flatMap(l => JSON.parse((new RegExp(' ' + key + '=(\\[[^\\]]*\\])').exec(l) || [0, '[]'])[1])))];
+      const r = { merges: ls.length, created: created.length, absent: declared.length ? created.filter(t => declared.indexOf(t) < 0 && !(BREAK === 'nomap' && t === 'ifc_spaces')) : created, undeclared: list('undeclared'), failed: list('failed') };
+      claim('M1', J.M1(r), `merge_lines=${r.merges} created_by_import=${r.created} declared=${declared.length} absent=[${r.absent}] undeclared=[${r.undeclared}] carried_but_failed=[${r.failed}] per_merge=${ls.map(l => (/carried=(\d+) rebuilt=(\d+) skipped=(\d+)/.exec(l) || []).slice(1).join('/')).join(',')}`);
+    });
 
     // ── F3 ROOMS (before Find is ever opened: what the merge itself left in the scene) ──
     await section('F3', async () => {
@@ -213,9 +226,11 @@ function rendererRss(rootPid) { let best = 0;
           A.scene.traverse(o => { if (o.userData && o.userData.guid) all.add(o.userData.guid); });
           const sch = (A.db.exec("SELECT DISTINCT output_guid FROM kernel_ops WHERE op_type='ELEMENT_PLACE' AND undone=0")[0] || { values: [] }).values.map(r => r[0]);
           let n = 0, gone = 0, none = 0; const nm = []; for (const g of sch) { if (vis.has(g)) n++; else if (all.has(g)) gone++; else { none++; nm.push(g); } }
-          let withGeo = 0; if (last && nm.length) { const st = A.db.prepare('SELECT 1 FROM element_instances WHERE guid = ?'); nm.forEach(g => { st.bind([g]); if (st.step()) withGeo++; st.reset(); }); st.free(); }
-          return { n, placed: window.tmPlacedCount(ms), gone: last ? gone : 0, none: last ? none : 0, withGeo }; }, [ms, i === 19]);
-        drawn.push(s.n); placed.push(s.placed); if (i === 19) { missingAtEnd = s.gone; notInScene = s.none; noMeshWithGeometry = s.withGeo; }
+          let withGeo = 0; const byClass = {};   // the elements with no mesh: by IFC class, and whether each has a geometry row
+          if (last && nm.length) { const st = A.db.prepare('SELECT m.ifc_class, i.geometry_hash FROM elements_meta m LEFT JOIN element_instances i ON i.guid = m.guid WHERE m.guid = ?');
+            nm.forEach(g => { st.bind([g]); if (st.step()) { const r = st.get(), c = r[0] + (r[1] ? ':with_geometry_row' : ':no_geometry_row'); if (r[1]) withGeo++; byClass[c] = (byClass[c] || 0) + 1; } st.reset(); }); st.free(); }
+          return { n, placed: window.tmPlacedCount(ms), gone: last ? gone : 0, none: last ? none : 0, withGeo, byClass }; }, [ms, i === 19]);
+        drawn.push(s.n); placed.push(s.placed); if (i === 19) { missingAtEnd = s.gone; notInScene = s.none; noMeshWithGeometry = s.withGeo; say(`${TAG} F7 no_mesh_by_class ${JSON.stringify(s.byClass)}`); }
       }
       if (BREAK === 'scrub' && drawn.length > 2) drawn[drawn.length >> 1] = -1;   // red control by env: one fall in the real series
       say(`${TAG} F7 scrub_drawn=${drawn.join(',')}`); say(`${TAG} F7 scrub_placed=${placed.join(',')}`);
@@ -236,7 +251,7 @@ function rendererRss(rootPid) { let best = 0;
   finally {
     clearInterval(timer); try { await browser.close(); } catch (e) { } server.close();
     // red controls: each judge must refuse a population it has to refuse, on the same code as the claims
-    const red = [['F3 no rooms', J.F3({ fileRooms: 0, kept: 0, boxed: 0, real: 0 }), 'INCONCLUSIVE'], ['F3 rooms lost', J.F3({ fileRooms: 5, kept: 0, boxed: 0, real: 0 }), 'FAIL'],
+    const red = [['M1 one undeclared', J.M1({ merges: 1, created: 1, absent: [], undeclared: ['ifc_spaces'], failed: [] }), 'FAIL'], ['F3 no rooms', J.F3({ fileRooms: 0, kept: 0, boxed: 0, real: 0 }), 'INCONCLUSIVE'], ['F3 rooms lost', J.F3({ fileRooms: 5, kept: 0, boxed: 0, real: 0 }), 'FAIL'],
       ['F4 no rooms', J.F4({ fileRooms: 0, asked: false, found: false, metres: 0, doors: 0 }), 'INCONCLUSIVE'], ['F7 one fall', J.F7({ scheduled: 3, drawn: [1, 3, 2, 3], placed: [1, 2, 2, 3], missingAtEnd: 0 }), 'FAIL'], ['F7 one not shown at end', J.F7({ scheduled: 3, drawn: [1, 2], placed: [1, 3], missingAtEnd: 0 }), 'FAIL']];
     red.forEach(([n, got, want]) => say(`${TAG} red_control "${n}" judged=${got} want=${want} ${got === want ? 'ok' : 'BROKEN'}`));
     const res = Witness('RVT_FILM_READY').population(() => claims)
