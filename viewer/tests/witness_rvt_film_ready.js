@@ -213,6 +213,9 @@ function rendererRss(rootPid) { let best = 0;
     // ── F7 TIME MACHINE ──
     await section('F7', async () => {
       const L0 = lines.length, t0 = Date.now(), total = await one('SELECT COUNT(*) FROM elements_meta');
+      // instances that are already zero-scale before the Time Machine starts (the Find panel's own overlay meshes excluded)
+      const z = await page.evaluate(() => { const A = window.APP; let n = 0, zero = 0; A.scene.traverse(o => { if (!o.isInstancedMesh || (o.userData && (o.userData._shapeOverlay || o.userData._hlOverlay))) return; const t = A._instanceMeta && A._instanceMeta[o.id]; if (!t) return; const m = new THREE.Matrix4(); t.forEach((e, i) => { o.getMatrixAt(i, m); const k = m.elements; n++; if (Math.hypot(k[0], k[1], k[2], k[4], k[5], k[6], k[8], k[9], k[10]) === 0) zero++; }); }); return { n, zero }; });
+      say(`${TAG} F7 before_time_machine instances=${z.n} zero_scale=${z.zero}`);
       await page.evaluate(() => window.toggleTimeMachine());
       let ops = 0; while (Date.now() - t0 < 1500e3 && !dead) { ops = await page.evaluate(() => (window.tmGetState && window.tmGetState().active) ? window.tmOpsSnapshot().length : 0); if (ops) break; await sleep(2000); }
       if (!ops) { claim('F7', 'FAIL', `no timeline after ${Math.round((Date.now() - t0) / 1000)} s status="${await page.evaluate(() => (document.getElementById('tm-status') || {}).textContent || '')}"`); return; }
