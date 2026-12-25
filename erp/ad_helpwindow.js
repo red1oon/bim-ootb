@@ -11,7 +11,7 @@
   function row(inner, tdAttr, trAttr) { return '<tr' + (trAttr ? ' ' + trAttr : '') + '><td' + (tdAttr ? ' ' + tdAttr : '') + '>' + inner + '</td></tr>'; }
   function name(n) { return '<a name="' + n + '"></a> '; }
   function up(n) { return ' &nbsp; &nbsp; <a href="#' + n + '" title="Up one level">..</a>'; }
-  function tag(t, x) { return '<' + t + '>' + x + '</' + t + '>'; }
+  function tag(t, x) { return '<' + t + '>' + x + ' </' + t + '>'; }   // the blank: ECS writes the end tag on its own line
   var GAP = row('&nbsp;');
   // the fields of a tab in the grid tab's order, each with its place in it (GridTab.getField(j)); shown = GridField.isDisplayed(false) :1297: the display logic is not asked; no entry without a header
   function fields(tab) {
@@ -31,7 +31,7 @@
       right.push(row(table('help-window-tab', ['<tr class="help-window-tab-header"><td class="help-window-tab-name" width="40%">' + name(p + 'Tab' + i) + tag('h3', msg('Tab') + ': ' + s(t.name)) + up(p) + '</td><td class="help-window-tab-description" width="60%">' + (s(t.description) !== '' ? tag('h5', t.description) : '') + '</td></tr>']
         .concat(help, tech('help-window-tab-entitytype-help', t.entityType, ' ]'), [GAP]))));
       right.push(row(table('help-window-fields', [row(name(p + 'Fields' + i) + tag('h4', msg('Fields'))), GAP,
-        row(tag('p', fs.map(function (x) { return (x.j > 0 ? ' &nbsp; ' : '') + '<a href="#' + p + 'Field' + i + '-' + x.j + '">' + s(x.f.name) + '</a>'; }).join('')), '', 'class="help-window-fields-link"'), GAP])));
+        row(tag('p', fs.map(function (x) { return (x.j > 0 ? ' &nbsp; ' : '') + '<a href="#' + p + 'Field' + i + '-' + x.j + '">' + s(x.f.name) + ' </a>'; }).join('')), '', 'class="help-window-fields-link"'), GAP])));
       fs.forEach(function (x) {
         var sect = function (cls, v) { return s(v) !== '' ? [row(tag('p', v), '', 'class="' + cls + '"'), GAP] : []; };
         right.push(row(table('help-window-field', [row(name(p + 'Field' + i + '-' + x.j) + tag('h4', msg('Field') + ': ' + s(x.f.name)) + up(p + 'Tab' + i), '', 'class="help-window-field-name"'), GAP]
@@ -43,7 +43,7 @@
   var CSS = '#idmp-main.help-on > :not(#idmp-wintabs):not(.help-window){visibility:hidden}' +
     '.help-window{position:absolute;left:0;bottom:0;width:99%;box-sizing:border-box;padding:7px;background:#fff;color:rgba(0,0,0,.9);font:12px/normal -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji";line-height:12px}' +
     '.help-window .hw-scroll{width:100%;height:100%;overflow:auto}.help-window table{border-collapse:separate;font-size:12px;color:inherit;box-sizing:border-box}.help-window td{padding:0;vertical-align:middle}.help-window tr[valign=top]>td{vertical-align:top}' +
-    '.help-window p,.help-window h3,.help-window h4,.help-window h5{display:inline}.help-window p{margin:0}.help-window-header{padding:10px 0 10px 20px}.help-window .help-window-title{color:#f00}.help-window .help-window-tabs{color:#00c}' +
+    '.help-window p,.help-window h3,.help-window h4,.help-window h5{display:inline}.help-window p{margin:0}.help-window h3{margin:1em 0}.help-window h4{margin:1.33em 0}.help-window h5{margin:1.67em 0}.help-window-header{padding:10px 0 10px 20px}.help-window .help-window-title{color:#f00}.help-window .help-window-tabs{color:#00c}' +
     '.help-window-content{border-top:1px solid #ddd!important}.help-window-content-r{border-left:1px solid #ddd!important;padding:5px}.help-window-tab{border-bottom:1px solid #ddd!important}.help-window-tab-header{background-color:#e6e6fa}' +
     '.help-window .help-window-fields{border-bottom:1px solid #ddd!important;color:#60c;padding:5px 15px}.help-window-field{border-bottom:1px solid #ddd!important;padding:5px 15px}.help-window-field-name{color:#00c}' +
     '.help-window-content-r a{color:#3465a4;text-decoration:underline}.help-window-content-r a:hover{text-decoration:none}.help-window-content-l a{color:#000;text-decoration:none}' +

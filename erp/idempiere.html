@@ -2060,7 +2060,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _helps = [], _helpAt = null;   // the open Help tabs, the one on screen
   function _openHelpWindow() {
     var w = _curWin(); if (!w) return;
-    (window.AdHelpWindow ? Promise.resolve() : loadScript('ad_helpwindow.js?v=531aa92a')).then(function () {
+    (window.AdHelpWindow ? Promise.resolve() : loadScript('ad_helpwindow.js?v=8ceece45')).then(function () {
       var H = window.AdHelpWindow; if (!H) return; var tech = _helpTech(), et = {};
       if (tech) { _sqlRows('SELECT ad_tab_id AS id, entitytype AS e FROM ad_tab WHERE ad_window_id=' + Number(w.id)).forEach(function (r) { et[r.id] = r.e; }); et.w = (_sqlRows('SELECT entitytype AS e FROM ad_window WHERE ad_window_id=' + Number(w.id))[0] || {}).e; }
       var model = { name: w.name, description: w.description, help: w.help, entityType: et.w, tabs: (w.tabs || []).map(function (t) { return { name: t.name, description: t.description, help: t.help, entityType: et[t.id], fields: t.fields }; }) };
