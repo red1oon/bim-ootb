@@ -456,8 +456,6 @@
   // installMInOutSaveHooks(db) — faithful port of MInOut.beforeSave (MInOut.java:1304-1370).
   function installMInOutSaveHooks(db) {
     function d(info) { return (info.derived = info.derived || {}); }
-    function w(info) { return (info.warnings = info.warnings || []); }
-    function chg(info, col) { return !!(info.recordOld && info.record && String(info.recordOld[col]) !== String(info.record[col])); }
     var H = [
       ['MInOut.movementTypeFromWindow', function (ctx, info) {
         // Implementing ERP_P2P_INVOICE_MATCH.md §Fix 2 — Witness: W-RECEIPT-MOVEMENTTYPE. Mirrors
@@ -481,17 +479,6 @@
         if (!r.issotrx && /^[A-Z][+-]$/.test(mtEff)) d(info).issotrx = mtEff.charAt(0) === 'C' ? 'Y' : 'N';
         return null;
       }],
-      ['MInOut.movementTypeDerive', function (ctx, info) {   // :1306-1308 ∘ getMovementType:1275-1287
-        var r = info.record;
-        if (info.recordOld && !chg(info, 'c_doctype_id')) return null;   // fires on new record or doctype change
-        if (!(idSet(db, 'c_doctype_id', r.c_doctype_id))) { w(info).push('FillMandatory C_DocType_ID'); return null; }  // :1294-1297 logs, does not abort
-        var dt = db.prepare('SELECT docbasetype,issotrx FROM c_doctype WHERE c_doctype_id=?').get(Number(r.c_doctype_id));
-        var mt = null;
-        if (dt && dt.docbasetype === 'MMS') mt = dt.issotrx === 'Y' ? 'C-' : 'V-';        // :1281-1282 Delivery → CustomerShipment/VendorReturns
-        else if (dt && dt.docbasetype === 'MMR') mt = dt.issotrx === 'Y' ? 'C+' : 'V+';   // :1283-1284 Receipt → CustomerReturns/VendorReceipts
-        if (mt) d(info).movementtype = mt;
-        return null;
-      }],
       ['MInOut.warehouseOrgConflict', function (ctx, info) { // :1310-1318 NEW record only → reject
         if (info.recordOld) return null;
         var wh = db.prepare('SELECT ad_org_id FROM m_warehouse WHERE m_warehouse_id=?').get(Number(info.record.m_warehouse_id));
@@ -503,20 +490,8 @@
         var rule = r.deliveryrule;
         if ((wh && wh.isdisallownegativeinv === 'Y' && rule === 'F') || rule == null || rule === '') d(info).deliveryrule = 'A';
         return null;
-      }],
-      ['MInOut.orderXorRMA', function (ctx, info) {          // :1326-1331 Order and RMA are mutually exclusive
-        var r = info.record;
-        return (idSet(db, 'c_order_id', r.c_order_id) && idSet(db, 'm_rma_id', r.m_rma_id)) ? 'OrderOrRMA' : null;
-      }],
-      ['MInOut.salesRepFromOrder', function (ctx, info) {    // :1356-1366 SalesRep defaults from the order (RMA leg n/a in seed, named)
-        var r = info.record;
-        if (idSet(db, 'salesrep_id', r.salesrep_id) || !(idSet(db, 'c_order_id', r.c_order_id))) return null;
-        var o = db.prepare('SELECT salesrep_id FROM c_order WHERE c_order_id=?').get(Number(r.c_order_id));
-        if (o && idSet(db, 'salesrep_id', o.salesrep_id)) d(info).salesrep_id = Number(o.salesrep_id);
-        return null;
       }]
-      // :1333-1338 RMA→shipment-doctype derive + :1340-1355 shipper-account/freight = data-absent in seed (no m_rma,
-      // no CustomerAccount freightcostrule) — named-deferred, never synthesized.
+      // the movement type, Order / RMA exclusion, the RMA's document type and the sales rep (:1306-1366) = the model class (model_order.js registerModel 'm_inout'), which every save path runs
     ];
     H.forEach(function (h) { registerValidator('M_InOut', 'BEFORE_SAVE', h[0], h[1]); });
     return H.length;
@@ -928,47 +903,6 @@
     return H.length;
   }
 
-  // installMRMASaveHooks(db) — faithful port of MRMA.beforeSave (MRMA.java:256-297). The shipment
-  // (m_rma.inout_id → m_inout, captured FULL) is the derive source for BP/currency/salesrep.
-  function installMRMASaveHooks(db) {
-    function d(info) { return (info.derived = info.derived || {}); }
-    function shipment(r) { return idSet(db, 'inout_id', r.inout_id) ? db.prepare('SELECT c_bpartner_id,c_order_id,c_invoice_id,issotrx,salesrep_id FROM m_inout WHERE m_inout_id=?').get(Number(r.inout_id)) : null; }
-    var H = [
-      ['MRMA.orderCleared', function (ctx, info) {           // :258-259 a NEW RMA never carries C_Order_ID
-        if (!info.recordOld && Number(info.record.c_order_id) !== 0) d(info).c_order_id = 0;
-        return null;
-      }],
-      ['MRMA.bpFromShipment', function (ctx, info) {         // :262-266 BP ← shipment's
-        var r = info.record, io = shipment(r);
-        if (!(idSet(db, 'c_bpartner_id', r.c_bpartner_id)) && io && idSet(db, 'c_bpartner_id', io.c_bpartner_id)) d(info).c_bpartner_id = Number(io.c_bpartner_id);
-        return null;
-      }],
-      ['MRMA.currencyFromShipment', function (ctx, info) {   // :268-283 currency ← order else invoice (through the shipment)
-        var r = info.record, io = shipment(r);
-        if (idSet(db, 'c_currency_id', r.c_currency_id) || !io) return null;
-        if (idSet(db, 'c_order_id', io.c_order_id)) {
-          var o = db.prepare('SELECT c_currency_id FROM c_order WHERE c_order_id=?').get(Number(io.c_order_id));
-          if (o) d(info).c_currency_id = Number(o.c_currency_id);
-        } else if (idSet(db, 'c_invoice_id', io.c_invoice_id)) {
-          var inv = db.prepare('SELECT c_currency_id FROM c_invoice WHERE c_invoice_id=?').get(Number(io.c_invoice_id));
-          if (inv) d(info).c_currency_id = Number(inv.c_currency_id);
-        }
-        return null;
-      }],
-      ['MRMA.soTrxMatchesShipment', function (ctx, info) {   // :285-290 RMA.IsSOTrx must equal InOut.IsSOTrx → reject
-        var r = info.record, io = shipment(r);
-        return (io && io.issotrx !== r.issotrx) ? 'RMA.IsSOTrx <> InOut.IsSOTrx' : null;
-      }],
-      ['MRMA.salesRepFromShipment', function (ctx, info) {   // :292-295 SalesRep ← shipment's (when set there)
-        var r = info.record, io = shipment(r);
-        if (!(idSet(db, 'salesrep_id', r.salesrep_id)) && io && idSet(db, 'salesrep_id', io.salesrep_id)) d(info).salesrep_id = Number(io.salesrep_id);
-        return null;
-      }]
-    ];
-    H.forEach(function (h) { registerValidator('M_RMA', 'BEFORE_SAVE', h[0], h[1]); });
-    return H.length;
-  }
-
   // installMRequisitionSaveHooks(db) — faithful port of MRequisition.beforeSave (MRequisition.java:198-203
   // ∘ MPriceList.getDefault:111-140: IsDefault='Y' + IsSOPriceList=N first, FALLBACK to the SO default).
   // K=1 IS the whole override. (MTimeExpense has NO beforeSave override — no installer exists, stated.)
@@ -1046,7 +980,7 @@
     installMPaymentSaveHooks: installMPaymentSaveHooks, installMMovementSaveHooks: installMMovementSaveHooks,
     installMJournalSaveHooks: installMJournalSaveHooks, installMJournalBatchSaveHooks: installMJournalBatchSaveHooks,
     installMAllocationHdrSaveHooks: installMAllocationHdrSaveHooks, installMCashSaveHooks: installMCashSaveHooks,
-    installMBankStatementSaveHooks: installMBankStatementSaveHooks, installMRMASaveHooks: installMRMASaveHooks,
+    installMBankStatementSaveHooks: installMBankStatementSaveHooks,
     installMRequisitionSaveHooks: installMRequisitionSaveHooks, installMBPartnerLocationSaveHooks: installMBPartnerLocationSaveHooks
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;   // node witness

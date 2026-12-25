@@ -47,7 +47,7 @@ var TABLES = ['C_UOM', 'C_PaymentTerm', 'M_Product_Category', 'C_ElementValue', 
   var born = G.birthTenant({ clientName: 'Odoo Demo', currencyId: 100, currencyIso: 'USD', currencyPrecision: 2, adminUser: 'odooAdmin', dateAcct: '2026-11-09', countryId: 100 });
   var rb = G.rebandGenesis({ groups: born.groups, refs: born.refs, input: born.input, tip: born.tip }, { clientId: G.nextClientId(shim) });
   var merged = G.mergeGenesisInto(rb.groups, shim), R = rb.refs, CID = R.clientId;
-  G.grantFullAccess(shim, R.roleAdminId, CID, R.orgId);
+  require(path.join(ERP, 'ad_role_access_overlay.js')).rolesCreated(db, CID, R.orgId);
   var S = { clientId: CID, orgId: R.orgId, userId: R.userId || 100, roleId: R.roleAdminId, actor: 'witness:ninja-migrate' };
   say('§NM-TENANT client=' + CID + ' org=' + R.orgId + ' role=' + R.roleAdminId + ' rowsMerged=' + merged);
   check('TENANT', 'born', 'genesis birthed a tenant with its own client, org and admin role', CID > 11 && !!one('SELECT 1 AS x FROM ad_client WHERE ad_client_id=?', [CID]) && R.orgId > 0, { CID: CID, R: R });

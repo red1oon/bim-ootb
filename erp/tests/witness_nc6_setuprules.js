@@ -142,7 +142,7 @@ var VIEW = [['gl_journal', 'dateacct', null, true], ['c_projectissue', 'movement
   var N9p = path.join(path.dirname(LJ), 'nc9_legacy.json');
   if (fs.existsSync(N9p)) {
     var L9 = JSON.parse(fs.readFileSync(N9p, 'utf8')).cases, LV9 = { ' C ': "('7','6','3','2')", ' CO': "('7','6','3','2','1')", '  O': "('3','1','7')" };
-    function pred9(lv) { var al = LV9[lv], alw = lv === '  O' ? al + " AND w.name NOT LIKE '%(all)%'" : al, c = function (sql) { return one(sql).n; };
+    function pred9(lv) { var al = LV9[lv], alw = lv === '  O' ? al + " AND w.name NOT GLOB '*(all)*'" : al, c = function (sql) { return one(sql).n; };
       return { window: c("SELECT COUNT(DISTINCT w.ad_window_id) AS n FROM ad_window w JOIN ad_tab t ON w.ad_window_id=t.ad_window_id JOIN ad_table tt ON t.ad_table_id=tt.ad_table_id WHERE w.isactive='Y' AND t.seqno=(SELECT MIN(seqno) FROM ad_tab xt WHERE xt.ad_window_id=w.ad_window_id) AND tt.accesslevel IN " + alw),
         process: c("SELECT COUNT(DISTINCT p.ad_process_id) AS n FROM ad_process p WHERE p.isactive='Y' AND accesslevel IN " + al), form: c("SELECT COUNT(*) AS n FROM ad_form f WHERE f.isactive='Y' AND accesslevel IN " + al),
         docaction: c("SELECT COUNT(*) AS n FROM c_doctype d JOIN ad_ref_list a ON a.ad_reference_id=135 WHERE d.isactive='Y' AND d.ad_client_id=11"),
