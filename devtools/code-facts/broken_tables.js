@@ -84,7 +84,9 @@ function changedDdl(before, after, SQL) {
     const was = b.get(k) || [], now = a.get(k) || [], gone = was.filter(s => !now.some(x => x.sql === s.sql)), fresh = now.filter(s => !was.some(x => x.sql === s.sql));
     if (!gone.length && !fresh.length) continue;
     const have = new Set(cols(now, rawA)), [app, table, file] = k.split('|');
-    out.push({ app, table, file, gone, fresh, left: now.length > 0, lost: cols(was, rawB).filter(c => !have.has(c)) });
+    // hid: columns the changed statement itself lost while the file still gives them, by another CREATE of the table that stands beside it
+    const each = (list, text) => new Set(list.flatMap(s => cols([s], text))), keep = each(fresh, rawA);
+    out.push({ app, table, file, gone, fresh, left: now.length > 0, lost: cols(was, rawB).filter(c => !have.has(c)), hid: fresh.length ? [...each(gone, rawB)].filter(c => have.has(c) && !keep.has(c)) : [] });
   }
   // a table that has no CREATE left in the file, beside a new one the same function creates: a rename
   for (const c of out.filter(x => !x.left)) { const n = out.find(x => x.app === c.app && x.file === c.file && !x.gone.length && x.fresh.some(s => c.gone.some(g => g.fn === s.fn))); if (n) c.renamed = { table: n.table, line: n.fresh[0].line }; }
@@ -142,10 +144,11 @@ function unjudged(changed, before, after, plan) {
     let why = plan.why.get(c.app + '|' + c.table) || '';
     // another file's CREATE that this change did not touch makes the table: its readers were judged against that one. (A CREATE that this change moved to another file is judged.)
     if (!why && c.lost.length && file && file !== c.file && !changed.some(x => x.app === c.app && x.table === c.table && x.file === file && x.fresh.length)) why = 'the CREATE in ' + file + ' makes the table, and this change left it as it was, so its readers were judged against that one';
+    if (!why && !c.lost.length && c.hid.length && file === c.file) why = 'another CREATE of it in the same file (' + holder(src) + '), left as it was, makes the table, so its readers were judged against that one';
     if (!why && c.lost.length && !owned && fromDb(src)) why = holder(src) + ' holds a table of that name, so its readers were judged against that one';
     if (!why && c.lost.length && owned && n) why = n + ' statement(s) name something only ' + holder(plan.held.get(c.app + '|' + c.table)) + ' has, so the code\'s own CREATE does not judge them; the others were judged';
     const k = [c.table, c.file, why].join('|'); if (!why || seen.has(k)) continue; seen.add(k);   // a shared file's CREATE, once for the apps that say the same
-    out.push({ Table: c.table, App: c.app, File: c.file, Line: (c.fresh[0] || c.gone[0]).line, Lost: c.lost, HeldBy: holder(src || (plan.held && plan.held.get(c.app + '|' + c.table))) || 'nothing', Why: why });
+    out.push({ Table: c.table, App: c.app, File: c.file, Line: (c.fresh[0] || c.gone[0]).line, Lost: c.lost.length ? c.lost : c.hid, HeldBy: holder(src || (plan.held && plan.held.get(c.app + '|' + c.table))) || 'nothing', Why: why });
   }
   return out;
 }
