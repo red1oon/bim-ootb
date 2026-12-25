@@ -33,6 +33,7 @@
     GEOM_WALL: ['height', 'thickness', 'base.z', 'justify'],
     GEOM_SLAB: ['thickness', 'base.z', 'offset', 'outline'],
     GEOM_ROOF: ['pitchDeg', 'overhang', 'thickness', 'gable', 'outline'],   // outline (§2c A) = metres the drawn outline moves out, in total
+    GEOM_COLUMN: ['height', 'rot', 'base.z'],
     GEOM_EXTRUDE_POLY: ['depth']
   };
   // what the user types before '=' (h=3.2, t=0.25, z=0.1, j=left; or the path itself)
@@ -40,10 +41,11 @@
     GEOM_WALL: { h: 'height', height: 'height', t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', j: 'justify', justify: 'justify' },
     GEOM_SLAB: { t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', offset: 'offset', o: 'outline', outline: 'outline' },
     GEOM_ROOF: { pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang', t: 'thickness', thickness: 'thickness', gable: 'gable', o: 'outline', outline: 'outline' },
+    GEOM_COLUMN: { h: 'height', height: 'height', rot: 'rot', r: 'rot', z: 'base.z', 'base.z': 'base.z' },
     GEOM_EXTRUDE_POLY: { h: 'depth', height: 'depth', depth: 'depth' }
   };
-  var LABEL = { height: 'Height', thickness: 'Thickness', 'base.z': 'Base z', justify: 'Justification', depth: 'Height (depth)', offset: 'Offset', pitchDeg: 'Pitch', overhang: 'Overhang', gable: 'Gable edges', outline: 'Outline offset (from the drawn outline)' };
-  var POSITIVE = { height: 1, thickness: 1, depth: 1 }, NUMERIC = { height: 1, thickness: 1, 'base.z': 1, depth: 1, offset: 1, pitchDeg: 1, overhang: 1, outline: 1 };
+  var LABEL = { height: 'Height', thickness: 'Thickness', 'base.z': 'Base z', justify: 'Justification', depth: 'Height (depth)', offset: 'Offset', pitchDeg: 'Pitch', overhang: 'Overhang', gable: 'Gable edges', outline: 'Outline offset (from the drawn outline)', rot: 'Turned (degrees)' };
+  var POSITIVE = { height: 1, thickness: 1, depth: 1 }, NUMERIC = { height: 1, thickness: 1, 'base.z': 1, depth: 1, offset: 1, pitchDeg: 1, overhang: 1, outline: 1, rot: 1 };
   var JUSTIFY = { centre: 'centre', center: 'centre', left: 'left', right: 'right' };
   // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a GEOM_INSERT with a registered real mesh takes w= / h= (its OVERALL
   // local size) when family_flex.js finds a stretch plane on that axis. The row carries the measurement it was made against (mesh: {k, ext, s}),
@@ -57,14 +59,14 @@
   // (defaults; a value the instance's own row states wins, except a layered type's thickness), and what an "Edit type" may change.
   // base.z and justify are INSTANCE placement (set per element with GEOM_PARAM): on a type they are refused `type-param-not-editable` (decided).
   var TYPE_OPS = { GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
-  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' },
+  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' }, IfcColumnType: { ops: ['GEOM_COLUMN'], occ: 'IfcColumn' },
     // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): component types (palette / duplicated) over GEOM_INSERTs — retyped only among types of the SAME mesh
     IfcDoorType: { ops: ['GEOM_INSERT'], occ: 'IfcDoor', component: true }, IfcWindowType: { ops: ['GEOM_INSERT'], occ: 'IfcWindow', component: true },
     // §6b (SPEC_PALETTE_LIBRARY.md): parts that stand on a surface
     IfcFurnitureType: { ops: ['GEOM_INSERT'], occ: 'IfcFurniture', component: true }, IfcSystemFurnitureElementType: { ops: ['GEOM_INSERT'], occ: 'IfcSystemFurnitureElement', component: true },
     IfcSanitaryTerminalType: { ops: ['GEOM_INSERT'], occ: 'IfcSanitaryTerminal', component: true }, IfcElectricApplianceType: { ops: ['GEOM_INSERT'], occ: 'IfcElectricAppliance', component: true } };
-  var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'] };
-  var TYPE_EDIT = { IfcFurnitureType: ['name'], IfcSystemFurnitureElementType: ['name'], IfcSanitaryTerminalType: ['name'], IfcElectricApplianceType: ['name'], IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
+  var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'], GEOM_COLUMN: ['section'] };
+  var TYPE_EDIT = { IfcColumnType: ['name'], IfcFurnitureType: ['name'], IfcSystemFurnitureElementType: ['name'], IfcSanitaryTerminalType: ['name'], IfcElectricApplianceType: ['name'], IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
   var TYPE_ALIAS = { t: 'thickness', thickness: 'thickness', h: 'height', height: 'height', name: 'name', pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang',
     j: 'justify', justify: 'justify', z: 'base.z', 'base.z': 'base.z' };
 
@@ -97,7 +99,7 @@
       if (t === 'GEOM_TYPE_OVERRIDE') { var Q = par(o); if (Q.parent == null || !Q.path) continue; var kk = String(Q.parent), b = tov.get(kk); if (!b) tov.set(kk, b = []); b.push({ id: o.id, path: Q.path, value: Q.value, mesh: Q.mesh || null }); typeRows++; continue; }
       if (t === 'GEOM_RETYPE') { var R = par(o); typeRows++; if (R.parent != null && byId.has(String(R.parent))) { if (R.typeRef == null) of.delete(String(R.parent)); else of.set(String(R.parent), String(R.typeRef)); } continue; }
       var C = o.parameters; if (C && typeof C === 'object' && C.typeRef != null) of.set(String(o.id), String(C.typeRef));
-      if (t === 'GEOM_WALL' && C && typeof C === 'object' && C.top && C.top.level != null) { topBound++; topIds.add(String(o.id)); }   // §LEVEL: a wall whose top is up to a level
+      if ((t === 'GEOM_WALL' || t === 'GEOM_COLUMN') && C && typeof C === 'object' && C.top && C.top.level != null) { topBound++; topIds.add(String(o.id)); }   // §LEVEL: a wall whose top is up to a level
       // §3b.2 SPLIT (SPEC_LEVELS_JOINS.md §3b.2 — Witness: W-SPLIT): a wall row with split.of is the second piece of that wall: the wall ends at split.s
       if (t === 'GEOM_WALL' && C && typeof C === 'object' && C.split && C.split.of != null && isFinite(+C.split.s)) { splits++; var sk = String(C.split.of), sl = splitOf.get(sk); if (!sl) splitOf.set(sk, sl = []); sl.push({ id: o.id, s: +C.split.s }); }
     }
@@ -211,7 +213,7 @@
     });
     // §LEVEL (SPEC_LEVELS_JOINS.md §1.3 — Witness: W-LEVELS): a wall whose top is up to a level takes its height from the levels (level_geom.js
     // topHeight, the one owner of the levels over the log): it differs from the row only after a level edit, so only then is it in the digest
-    if (o.op_type === 'GEOM_WALL' && I.topIds && I.topIds.has(String(o.id))) {
+    if (I.topIds && I.topIds.has(String(o.id))) {
       var LG = LGeom(), th = LG ? LG.topHeight(ops, o) : null;
       if (th != null && isFinite(th)) {
         var tl = LG.level(ops, row.top.level); src.height = { source: 'level', key: String(row.top.level), name: tl ? tl.name : null };
@@ -404,6 +406,7 @@
       var bad = WG.validate(Object.assign({}, next, { _typed: true }));
       if (bad) return refuse('value-out-of-range', bad.reason + ': ' + bad.why);
     }
+    if (o.op_type === 'GEOM_COLUMN') { await B.wallGeom(); var badC = window.SectionGeom.checkColumn(next); if (badC) return refuse(badC.reason, badC.why); }
     if (o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF') {   // §2c: the outline's own refusals, the tool's rule (roof_geom.js)
       WG = await B.wallGeom();
       var RG = window.RoofGeom, bad3 = o.op_type === 'GEOM_ROOF' ? RG.checkRoof(next) : RG.checkSlab(next);

@@ -74,6 +74,8 @@
             let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
             const lab = op.op_type === 'GEOM_ROOF' ? 'Roof' : ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[P.kind] || 'Slab';
             return { id: op.id, label: lab, sub: Math.abs(a / 2).toFixed(2) + 'm²' + (op.op_type === 'GEOM_ROOF' ? ' ∠' + (+P.pitchDeg) + '°' : ' × ' + (+P.thickness).toFixed(2)) }; } },
+        { key: 'columns', label: 'Columns', match: op => op.op_type === 'GEOM_COLUMN',   // §2d: its section and height as edited
+          node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = P.section || {}; return { id: op.id, label: 'Column', sub: (+S.b).toFixed(2) + ' × ' + (+S.d).toFixed(2) + ' h ' + (+P.height).toFixed(2) + 'm' }; } },
         { key: 'openings', label: 'Openings', match: op => op.op_type === 'GEOM_CUT',
           node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ Wall ' + op.parent }) }
       ];

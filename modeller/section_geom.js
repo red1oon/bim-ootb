@@ -3,6 +3,8 @@
 // Read the log after every run. Pure: no DOM, no occt, no THREE. Metres.
 //   sectionOf(v, f)  a piece's mesh (flat vertices, triangle indices) → {ok, rings: [outer CCW, ...holes CW], b, d, len, axis} | {ok: false, reason, why}: the mesh cut square to
 //                    its length at mid-length, the cut's closed outlines turned so the smallest box round the outer one lies on x (b) and y (d), centred on that box
+//   parse(text)      a typed section: '0.3x0.5', '0.4' (square), 'd0.4' (round: 64 sides) → {rings, b, d} | {reason, why}
+//   column(P)        what a GEOM_COLUMN {section, at, rot, height, base:{z}} row MEANS: {rings (world plan), z0, z1, area, volume}; checkColumn(P) → {reason, why} | null
 //   pick(sections)   the sections of the pieces of one name → groups by shape (1 mm), the most common first, each with its count
 // The section is measured, never read from the name's text. Refusals: section-not-closed, no-length.
 // TRIPLE-EXPORT, the roof_geom.js pattern: CommonJS (node witnesses), window (the lazy <script>), self.
@@ -71,5 +73,24 @@
     list.forEach(function (s, i) { if (!s.ok) return; var h = g.find(function (x) { return Math.abs(x.s.b - s.b) <= MM && Math.abs(x.s.d - s.d) <= MM && Math.abs(x.s.area - s.area) <= MM * (s.b + s.d) * 2 && x.s.rings.length === s.rings.length; }); if (h) h.n++; else g.push({ s: s, n: 1, first: i }); });
     return g.sort(function (x, y) { return y.n - x.n || x.first - y.first; });
   }
-  return { sectionOf: sectionOf, pick: pick, box: box, area: area, MM: MM };
+  function parse(text) {
+    var t = String(text == null ? '' : text).trim().toLowerCase().replace(/,/g, '.'), m = /^[dø]\s*([\d.]+)$/.exec(t), n = /^([\d.]+)(?:\s*[x*×]\s*([\d.]+))?$/.exec(t);
+    if (!t) return no('no-section', 'pick a section, or type one: 0.3x0.5, 0.4 (square) or d0.4 (round)');
+    if (m && +m[1] > 0) { var r = +m[1] / 2, ring = []; for (var i = 0; i < 64; i++) ring.push([r * Math.cos(i * Math.PI / 32), r * Math.sin(i * Math.PI / 32)]); return { rings: [ring], b: 2 * r, d: 2 * r, name: 'round ' + m[1] }; }
+    var b = n ? +n[1] : NaN, d = n && n[2] != null ? +n[2] : b; if (!(b > 0 && d > 0)) return no('no-section', '"' + text + '" is not a section: 0.3x0.5, 0.4 or d0.4 (metres)');
+    return { rings: [[[-b / 2, -d / 2], [b / 2, -d / 2], [b / 2, d / 2], [-b / 2, d / 2]]], b: b, d: d, name: b + ' x ' + d };
+  }
+  function par(P) { return typeof P === 'string' ? JSON.parse(P) : (P || {}); }
+  function checkColumn(P0) {
+    var P = par(P0), R = P.section && P.section.rings;
+    if (!R || !R.length || !(area(R[0]) > 0)) return { reason: 'no-section', why: 'the column has no section' };
+    if (!(+P.height > 0)) return { reason: 'no-height', why: 'type a height, or choose the level its top goes up to' };
+    if (!P.at || !isFinite(P.at[0]) || !isFinite(P.at[1])) return { reason: 'no-target', why: 'click where it stands' };
+    return null;
+  }
+  function column(P0) {
+    var P = par(P0), a = (+P.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), z = (P.base && +P.base.z) || 0, A = P.section.rings.reduce(function (t, r) { return t + area(r); }, 0);
+    return { rings: P.section.rings.map(function (r) { return r.map(function (p) { return [P.at[0] + c * p[0] - s * p[1], P.at[1] + s * p[0] + c * p[1]]; }); }), z0: z, z1: z + +P.height, area: A, volume: A * +P.height };
+  }
+  return { parse: parse, checkColumn: checkColumn, column: column, sectionOf: sectionOf, pick: pick, box: box, area: area, MM: MM };
 });
