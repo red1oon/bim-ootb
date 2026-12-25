@@ -240,6 +240,15 @@
   #idmp-tb-more, #idmp-req-pop { position:fixed; z-index:9999; background:#fff; border:1px solid var(--idmp-border); box-shadow:0 2px 8px rgba(0,0,0,.2); padding:2px; display:flex; flex-direction:column; }
   #idmp-tb-more .more-row, #idmp-req-pop .more-row { display:flex; width:auto; height:28px; justify-content:flex-start; gap:6px; background:transparent; border:none; padding:1px 8px 1px 2px; font:inherit; cursor:pointer; text-align:left; }
   #idmp-tb-more .more-row:disabled { cursor:default; } #idmp-tb-more .more-row:disabled img { opacity:.2; } #idmp-req-pop .more-row { padding-left:8px; }
+  /* the popups of Report and Label / Tag (legacy's .toolbar-popup-window), places and colours as recorded */
+  #idmp-report-pop, #idmp-label-pop { position:fixed; z-index:9999; box-sizing:border-box; background:rgb(249,252,255); border:1px solid rgb(168,168,168); box-shadow:0 2px 8px rgba(0,0,0,.2); font-size:12px; color:#333; }
+  #idmp-report-pop { width:450px; height:206px; } #idmp-report-pop .rp-grid { display:grid; grid-template-columns:110px 1fr; grid-template-rows:37px; grid-auto-rows:40px; align-items:center; padding:0 9px; height:165px; box-sizing:border-box; } #idmp-report-pop .rp-grid > :nth-child(-n+2) { margin-top:5px; }
+  #idmp-report-pop select[data-report="format"] { width:320px; height:21px; background:rgb(255,255,204); font-size:12px; } #idmp-report-pop .rp-cell { display:flex; align-items:center; gap:4px; } #idmp-report-pop label { display:inline-flex; align-items:center; gap:4px; padding-left:4px; } #idmp-report-pop label input { width:18px; height:18px; margin:0; }
+  #idmp-report-pop .rp-foot { display:flex; justify-content:flex-end; gap:5px; padding:10px 9px 0; } #idmp-report-pop .rp-foot button { width:56px; height:24px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--idmp-border); border-radius:3px; background:rgb(241,241,241); color:rgb(17,17,17); padding:0; } #idmp-report-pop .rp-foot button.ok { background:rgb(0,147,249); color:#fff; }
+  #idmp-label-pop { width:200px; } #idmp-label-pop .lb-search { position:relative; margin:10px 13px 8px; height:24px; } #idmp-label-pop .lb-search input { width:172px; height:24px; box-sizing:border-box; font-size:12px; padding:0 28px 0 5px; border:1px solid var(--idmp-border); border-radius:3px; } #idmp-label-pop .lb-search input:focus { background:rgb(255,255,204); }
+  #idmp-label-pop .lb-btn { position:absolute; right:0; top:0; width:24px; min-width:24px; height:24px; padding:0; font-size:10px; background:#fff; } #idmp-label-pop .lb-list { position:absolute; left:0; top:24px; width:194px; height:118px; box-sizing:border-box; overflow:auto; background:#fff; border:1px solid var(--idmp-border); z-index:1; }
+  #idmp-label-pop .lb-row { display:flex; align-items:center; height:36px; box-sizing:border-box; padding:0 5px; cursor:pointer; } #idmp-label-pop .lb-row.sel { background:var(--idmp-hover); } #idmp-label-pop .lb-row.off { opacity:.5; cursor:default; } #idmp-label-pop .lb-count { color:#909090; margin-left:4px; } #idmp-label-pop .lb-ico { margin-left:auto; width:30px; text-align:center; }
+  #idmp-label-pop .lb-panel { padding:0 10px 5px; display:flow-root; line-height:17px; } #idmp-label-pop .lb-pill { float:left; height:26px; box-sizing:border-box; padding:3px 4px 0; } #idmp-label-pop .lb-x { cursor:pointer; margin:3px; font-size:10px; font-weight:bold; color:#909090; vertical-align:super; line-height:10px; }
   #idmp-toolbar .sep { flex:0 0 14px; width:14px; height:20px; background:transparent; margin:0; }
   /* the path row (adwindow-breadcrumb): the open tab's path at the left, the record buttons and the record link at the right */
   #idmp-breadcrumb { flex:0 0 32px; height:32px; box-sizing:border-box; align-items:center; justify-content:space-between; padding:0 0 0 5px; background:var(--idmp-panel); border-bottom:1px solid var(--idmp-border); font-size:12px; color:#333; }
@@ -663,7 +672,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=33a4f0d0"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="boot_overlays.js?v=124218e8"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="boot_overlays.js?v=54ceef19"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -756,7 +765,7 @@
 <!-- MIGRATE_ERP_PICKER.md §SPEC — still loaded: the login front-door tenant picker (ErpPicker.manifest). -->
 <script src="erp_picker.js?v=ca871157"></script>
 <!-- Kanban write path — engine seam (window.ERP) + the lens chrome + the reusable host (publish/persist). -->
-<script src="kernel_ops.js?v=606c45e2"></script>
+<script src="kernel_ops.js?v=b8f8bd72"></script>
 <script src="op_upcaster.js?v=45284870"></script><!-- D2 (prompts/D2_REMEDY_VERSIONING.md): schema_version stamp + read-time upcaster registry -->
 <script>/* D2: make schema_version stamping the default write seam. install() self-guards (logs SKIPPED if the
    kernel lacks setVersionStamper), so this is safe; stamping is forward-only + inert to every reducer
@@ -776,7 +785,7 @@
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
 <!-- report folds for the AD_Process registered handlers (foldReceipt) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=70323350"></script>
+<script src="report_overlay.js?v=c158d6a6"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -961,8 +970,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=d2dffba0"></script>
-<script src="ledger_core.js?v=55de6f07"></script>
+<script src="crud_core.js?v=1f037c8e"></script>
+<script src="ledger_core.js?v=46e1ca86"></script>
 <script src="crud_overlay.js?v=861a3ac2"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
@@ -2284,6 +2293,41 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var ts = w.tabs || [], n = ts.filter(function (t) { return AT.canHave(t); }).length;
     console.log('§ATT tabs window=' + _activeWin + ' eligible=' + n + ' of ' + ts.length);
   }
+  // §LF-TOOLBARFEAT the modules behind Report and Label / Tag, each loaded on first use (the toolbar is drawn again when one has come); their host seams. No table is named here.
+  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=ff1e0122' }, _tbWait = {};
+  function _tbLoad(name) { if (window[name]) return Promise.resolve(window[name]); return _tbWait[name] || (_tbWait[name] = new Promise(function (res) { var s = document.createElement('script'); s.src = _tbMods[name]; s.onload = function () { res(window[name]); }; s.onerror = function () { delete _tbWait[name]; res(null); }; document.head.appendChild(s); })); }
+  function _tbMod(name) { if (!window[name] && !_tbWait[name]) _tbLoad(name).then(function (m) { if (m) renderToolbar(); }); return window[name] || null; }
+  function _labelHost() { var h = _attHost(), c = Number((window.APP || {}).clientId) || 0, v = _sysConfig('LABEL_AUTOMATIC_COLOR', c); h.msg = _msgL; h.clientId = c; h.autoColor = !v || v.v !== 'N'; return h; }
+  function _tbButton(name) { return document.querySelector('#idmp-toolbar [data-tb="' + name + '"]') || document.querySelector('#idmp-toolbar [data-tb="showmore"]') || $('idmp-toolbar'); }
+  function _labelOpen() { var tab = _curTab(), rec = _records[_recIdx]; if (!tab || !rec) return; _tbLoad('AdLabels').then(function (L) { if (L) L.open(_labelHost(), _requestsCtx(tab, rec), _tbButton('label'), renderToolbar); }); }   // onLabel :1391
+  // onReport :3413-3434: the role's right, the save, then the popup (ReportAction)
+  function _reportOpen() {
+    var App = window.APP || {}, role = App.roleId != null ? _sqlRows('SELECT iscanreport AS r, iscanexport AS e FROM ad_role WHERE ad_role_id=' + Number(App.roleId))[0] || {} : {};
+    if (role.r === 'N') { _askDelete(null, _msgL('AccessCannotReport', 'You cannot create Reports for this Information.'), _winTitle()); return; }
+    _saveAndNavigate(function () { _tbLoad('AdPrintFormat').then(function (PF) {
+      var tab = _curTab(), cu = tab && _tabCust[String(tab.id)], pw = (_sqlRows("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)='ad_printformat'")[0] || {}).w; if (!PF || !tab) return;
+      var h = _attHost(); h.msg = _msgL; h.clientId = Number(App.clientId) || 0; h.collate = window.AdFind && AdFind.collate; h.canExport = role.e !== 'N'; h.canNew = !!(_session && _session.winSet && _session.winSet[Number(pw)]);
+      h.stamp = function () { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); };
+      h.nameOf = function (c) { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE columnname='" + c + "'")[0]; return r ? r.n : c; }; h.run = function (o) { _reportRun(PF, tab, o); };
+      PF.open(h, { tableId: _requestsCtx(tab, null).tableId, windowId: Number(_activeWin), fields: tab.fields || [], custom: cu && cu.custom }, function () { return _tbButton('report'); });
+    }); }, 'report');
+  }
+  function _reportRun(PF, tab, o) {   // ReportAction.validate :302-456: the tab's query or the current row, through the chosen format, into the one viewer (report_overlay.js printTab) or a file
+    var q = function (sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); };
+    if (!o.currentRow && _curQ && _curQ.tabIdx === _activeTabIdx && _curQ.noQuery) {   // legacy answers a database error here (measured: PSQLException at WHERE ()): same outcome, plain words
+      console.log('§REPORT_REFUSED table=' + tab.tableName + ' reason=no-query');
+      _askDelete(null, _msgL('Error', 'Error') + ': this tab runs no query, so there is no report. Use ' + _msgL('Find', 'Lookup Record').replace('&', '') + ' first, or tick ' + _msgL('CurrentRowOnly', 'Current Row Only') + '.', _winTitle()); return;
+    }
+    var yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No'), rows = o.currentRow ? [_records[_recIdx]] : _reportRows.length ? _reportRows : _records;
+    // a lookup into the report's OWN table: legacy's embedded SELECT names that table without an alias (MLookupFactory.getLookup_TableEmbed), so it reads "the row that is its own parent" whatever the row: measured, Tax Rate's Parent Tax is blank
+    var own = {}, self = function (f) { var k = f.columnName; if (!(k in own)) { own[k] = null; var i = null; try { i = ADD.lookupInfo(db, k, f.referenceId, f.referenceValueId); } catch (e) {} if (i && [18, 19, 30].indexOf(Number(f.referenceId)) >= 0 && String(i.table).toLowerCase() === String(tab.tableName).toLowerCase()) { var r = _sqlRows('SELECT ' + i.expr + ' AS x FROM ' + i.table + ' L0 WHERE L0.' + k + '=L0.' + i.key); own[k] = r.length === 1 && r[0].x != null ? String(r[0].x) : ''; } } return own[k]; };
+    var opts = { formatId: o.formatId, show: function (f, v) { var ref = Number(f.referenceId); if (ref === 20) return v === 'Y' || v === true ? yes : no; if (ref === 13) return String(v); var s = self(f); return s != null ? s : fmt(f, v); } };   // PrintDataElement.getValueDisplay :227-256
+    if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, opts); return; }
+    var d = { csv: ',', ssv: ';', txt: '\t' }[o.ext], r = d || o.ext === 'html' ? window.__report.foldTab(tab.tableName, rows, q, opts) : null;
+    if (!r) { console.log('§REPORT_EXPORT refused ext=' + o.ext + ' (no writer for this file type)'); _askDelete(null, _msgL('FileInvalidExtension', 'Invalid file extension'), _winTitle()); return; }
+    var text = d ? PF.delimited(r.manifest.heads, r.manifest.texts(), d) : '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + String(r.format.name).replace(/[&<]/g, '') + '</title></head><body>' + r.html + '</body></html>';
+    _download(new Blob([text], { type: 'application/octet-stream' }), r.format.name + '.' + o.ext); console.log('§REPORT_EXPORT ext=' + o.ext + ' format=' + r.format.ad_printformat_id + ' rows=' + rows.length + ' bytes=' + text.length);
+  }
   function _toggleMorePopup(anchor, btns) {
     var old = document.getElementById('idmp-tb-more'); if (old) { old.remove(); return; }
     var pop = el('div'); pop.id = 'idmp-tb-more';
@@ -2372,6 +2416,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       // §LF-TOOLBAR-STATE: which buttons are live is AdToolbar.states (AbstractADWindowContent.dataStatusChanged :2116-2286), fed with the open tab's state; while the pane's row is changed Save and Undo act on it (CompositeADTabbox.dataSave :1046, dataIgnore :1021)
       var canDel = (function () { var gm = _gtFor(tab); return (window.AdGridTab && gm ? AdGridTab.canDelete(gm, rec) : true) && !_tabReadOnly(tab, rec); })();
       var S = AdToolbar.states({ changed: !!_newMode || _formNeedsSave(), needSave: _formNeedsSave() || !!_paneDirty(), isNew: !!_newMode, rowCount: (_records || []).length, insertRecord: editable && canIns, deleteRecord: editable && canDel,
+        hasKey: hasRec && !_newMode && (function () { var c = _requestsCtx(tab, rec); return (c.recordId != null && c.recordId !== '') || !!c.recordUU; })(),   // GridTab.getRecord_ID / getRecord_UU (:2188-2231)
         toolbarProcesses: 1, hasParentLink: _parentIdx() >= 0 });
       var _tbw = _openWins[_activeWin] || {}; if (tab && tab.isSortTab) S = AdToolbar.onSortTab(_tbw.tbPrev, { changed: _formNeedsSave(), undone: !!(_sortOf() || {}).undone, hasParentLink: _parentIdx() >= 0 }); else _tbw.tbPrev = S;
       if (window.__tbBreak === 'states') S.Save = S.Ignore = true;   // W-LF-TOOLBAR negative control only
@@ -2410,14 +2455,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var ok = window.__report.printRecord(tn, recVal(rec, _keyCol(tab)));
         console.log('§TOOLBAR print table=' + tn + ' rec=' + recVal(rec, _keyCol(tab)) + ' printable=' + ok);
       }, 'tb.print', 'Print');
-      // Report — legacy's btnReport (AbstractADWindowContent.onReport; bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Item 3c"): the tab's rows through the table's AD_PrintFormat (window.__report.printTab, the ONE
-      //   foldPrint). Data-gated: enabled when the table HAS an active format; legacy would create a default one when there is none — not ported (logged by printTab). No per-window code.
-      var _qp = function (sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); };
-      var rfm = (tn && window.__report && window.__report.tabFormats) ? window.__report.tabFormats(tn, _qp) : [];
-      nbtn('Report', rfm.length > 0 && S.Report, function () {
-        var ok = window.__report.printTab(tn, _reportRows.length ? _reportRows : (_records || []), _qp);
-        console.log('§TOOLBAR report table=' + tn + ' formats=' + rfm.length + ' rows=' + (_reportRows.length || (_records || []).length) + ' printed=' + ok);
-      }, 'tb.report', 'Report');
+      // Report and Label / Tag (§LF-TOOLBARFEAT): live on every saved row (AdToolbar.states); the popups, and the formats the click makes, are ad_printformat.js / ad_labels.js, loaded on first use
+      nbtn('Report', S.Report && hasRec, function () { _reportOpen(); }, 'tb.report', 'Report');
+      var lb = nbtn('Label', S.Label, function () { _labelOpen(); }, null, null);
+      if (S.Label) { var LB = _tbMod('AdLabels'); if (LB) { var mark = function () { lb.classList.toggle('active', LB.has(_labelHost(), _requestsCtx(tab, rec))); }; mark(); if (window.__crud && window.__crud.withSidecar) window.__crud.withSidecar(mark); } }   // setPressed("Label", hasLabel) :2229
       // §ATT Attachment - ADWindowToolbar btnAttachment: enabled per GridTab.canHaveAttachment on a saved record (AbstractADWindowContent.onAttachment :1259 returns on "No Key"),
       //   pressed while GridTab.hasAttachment. ad_attachment.js is the one owner; it loads on first use, the button is drawn disabled until it has.
       var AT = _attMod(), acx = (AT && hasRec && !_newMode && AT.canHave(tab)) ? _attCtx(AT, tab, rec) : null;
@@ -3680,7 +3721,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _ob = AdGridTab.orderByOf(orderBy || '', _sf, false, (tab.tabLevel || 0) > 0);
       orderBy = (/^Created( DESC)?$/.test(_ob) && !_colExists(tab.tableName, 'Created')) ? orderBy : _ob;
     }
-    _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin, tabOrderBy: gq.orderBy || null };
+    // §LF-TOOLBARFEAT does the tab RUN a query (GridTable.getSQLFilter)? The access SQL is not part of that filter (createSelectSql :454); ReportAction :288-366 sends an empty one as WHERE () and legacy refuses
+    var noQuery = clauses.length === (gq.where ? 1 : 0) && !(tm && window.AdGridTab && AdGridTab.query(tm, _ctxGetFor(level), []).where) && !(level === 0 && _ow && _ow.onlyCurrentRows);
+    _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin, tabOrderBy: gq.orderBy || null, noQuery: noQuery };
     // §GT-TIPREAD: a tab whose WHERE reads ANOTHER table (a subquery in its WhereClause) is read over the tip as a VIEW tab is (§VIEW-TIP): its subquery must see the rows this session wrote and has
     //   not synced, as legacy's one database does (GridTable.createSelectSql). A WHERE with no subquery reads exactly as before.
     var _tipRead = _tableIsView(tab.tableName) || _whereReadsTables(where);
@@ -4569,6 +4612,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var nStatus = _applyDocTip(tab, rows, sdb, br);          // a created-then-processed row reads its signed CO
       if (created.length || hidden.length || updated.length || nStatus || rows.length !== recs.length) {
         _fillVirtual(tab, rows);   // §BIMDOC-ADPASS: the folded page (session rows) gets its virtual columns too
+        if (_reportRows === recs) _reportRows = rows; else _reportRows = rows.concat(_reportRows.slice(recs.length));   // the report prints the session's rows too
         _records = rows;
         var _ki = window.AdGridTab ? AdGridTab.indexOfKey(rows, pkCol, _curKeyByTab[_activeTabIdx]) : -1;   // §GT keep-by-key
         _recIdx = _ki >= 0 ? _ki : (_curKeyByTab[_activeTabIdx] == null ? 0 : Math.min(_recIdx, Math.max(0, rows.length - 1)));   // no current key on THIS tab yet (child tab just entered) → row 0 (GridTab.query → setCurrentRow(0)); never the previous tab's row index
@@ -7102,7 +7146,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   //   signed op-log after login and after every committed save, with legacy's write rule (crud_core.changeLogAll). It is outside
   //   db.export() and never synced. AD_ChangeLog_ID = the op (one save = one id, as legacy reuses the id across a save's columns);
   //   AD_Session_ID = the actor's latest AD_Session that started before the op. Not ported: Undo/Redo buttons, TrxName.
-  var _caTimer = null;
+  //   After a save only that save's rows are ADDED, as legacy inserts them; the table is built whole when the log was read anew, the rule's inputs changed or the temp table is gone (W-LEDGER-MEMORY M4).
+  var _caTimer = null, _caHeld = null;
   function _changeAuditRefresh(why) {
     var c = window.__crud, App = window.APP || {};
     if (!c || !c.core || typeof c.core.changeLogAll !== 'function' || typeof c.withSidecar !== 'function') return;
@@ -7115,28 +7160,31 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var ins = _sysConfig('SYSTEM_INSERT_CHANGELOG', App.clientId);
         var role = _sqlRows('SELECT ischangelog AS c FROM ad_role WHERE ad_role_id=' + Number(App.roleId))[0] || {};
         var seedRow = function (t, kc, id) { return /^-/.test(String(id)) || !_colExists(t, kc) ? null : (_baseRows('SELECT * FROM ' + t + ' WHERE ' + kc + '=' + _lit(id))[0] || null); };
-        var rows = c.core.changeLogAll(sdb, { insertLog: ins && ins.v, roleChangeLog: String(role.c || '').toUpperCase() === 'Y', baseRowOf: seedRow });
+        var by = [ins && ins.v, role.c, App.clientId, cols.length].join('|'), kept = 0; try { kept = Number(db.exec('SELECT COUNT(*) FROM temp.ad_changelog')[0].values[0][0]); } catch (e) { kept = -1; }
+        if (!_caHeld || _caHeld.by !== by || _caHeld.db !== db || _caHeld.rows !== kept) _caHeld = { by: by, db: db, rows: 0 };
+        var held = _caHeld, rows = c.core.changeLogAll(sdb, { insertLog: ins && ins.v, roleChangeLog: String(role.c || '').toUpperCase() === 'Y', baseRowOf: seedRow, held: held }), colIds = {};
+        var colOf = function (t, n) { var m = colIds[t]; if (!m) { m = colIds[t] = {}; _sqlRows('SELECT ad_column_id AS i, columnname AS n FROM ad_column WHERE ad_table_id=' + Number(t)).forEach(function (r) { var k = String(r.n).toLowerCase(); if (!(k in m)) m[k] = r.i; }); } return m[String(n).toLowerCase()]; };
         var baseS = _baseRows('SELECT ad_session_id, createdby, created FROM ad_session');
         var sess = c.core.listTip(sdb, 'ad_session', 'ad_session_id', baseS, null).rows;
         var fmtTs = c.fmtTs || function (x) { return x; };
-        db.run('DROP TABLE IF EXISTS temp.ad_changelog');
-        db.run('CREATE TEMP TABLE ad_changelog (' + cols.map(function (n) { return '"' + n + '"'; }).join(',') + ')');
+        if (held.anew) { held.rows = 0; db.run('DROP TABLE IF EXISTS temp.ad_changelog'); }
+        if (held.anew) db.run('CREATE TEMP TABLE ad_changelog (' + cols.map(function (n) { return '"' + n + '"'; }).join(',') + ')');
         var st = db.prepare('INSERT INTO temp.ad_changelog (' + cols.map(function (n) { return '"' + n + '"'; }).join(',') + ') VALUES (' + cols.map(function () { return '?'; }).join(',') + ')');
         rows.forEach(function (e) {
-          var ts = fmtTs(e.ts), actor = /^-?\d+$/.test(String(e.actor)) ? Number(e.actor) : null, colId = _sqlRows("SELECT c.ad_column_id AS i FROM ad_column c WHERE c.ad_table_id=" + Number(e.tableId) + " AND lower(c.columnname)='" + String(e.column).toLowerCase().replace(/'/g, "''") + "'")[0];
+          var ts = fmtTs(e.ts), actor = /^-?\d+$/.test(String(e.actor)) ? Number(e.actor) : null, colId = colOf(e.tableId, e.column);
           // compare INSTANTS: the op time is epoch ms, AD_Session.Created a local 'yyyy-MM-dd HH:mm:ss' (the twin stamps the op-log in UTC
           //   and _procNowTs in local time - finding §ADMIN-3, not changed here)
           var opMs = Number(e.ts) < 1e12 ? Number(e.ts) * 1000 : Number(e.ts), at = function (x) { var d = new Date(String(x.created).replace(' ', 'T')); return d.getTime(); };
           var s1 = sess.filter(function (x) { return String(x.createdby) === String(e.actor) && at(x) <= opMs; }).sort(function (a, b) { return at(b) - at(a); })[0];
           var v = { ad_changelog_id: e.opId, ad_changelog_uu: 'op' + e.opId + '-' + e.seq, ad_client_id: e.client == null ? App.clientId : e.client, ad_org_id: e.org == null ? 0 : e.org, isactive: 'Y',
-            created: ts, createdby: actor, updated: ts, updatedby: actor, ad_session_id: s1 ? s1.ad_session_id : null, ad_table_id: e.tableId, ad_column_id: colId ? colId.i : null,
+            created: ts, createdby: actor, updated: ts, updatedby: actor, ad_session_id: s1 ? s1.ad_session_id : null, ad_table_id: e.tableId, ad_column_id: colId == null ? null : colId,
             record_id: /^-?\d+$/.test(String(e.record)) ? Number(e.record) : null, record_uu: e.uu, oldvalue: e.old == null ? null : String(e.old), newvalue: e['new'] == null ? null : String(e['new']),
             eventchangelog: e.event, iscustomization: 'N', description: null, trxname: null, undo: null, redo: null };
           st.run(cols.map(function (n) { return v.hasOwnProperty(n) ? v[n] : null; }));
         });
-        st.free();
-        console.log('§ADMIN3-CHANGEAUDIT rebuilt rows=' + rows.length + ' from=' + why + ' ms=' + Math.round(performance.now() - t0) + ' (temp.ad_changelog, derived from the op-log, not exported)');
-      } catch (er) { console.log('§ADMIN3-CHANGEAUDIT failed ' + er.message); }
+        st.free(); held.rows += rows.length;
+        console.log('§ADMIN3-CHANGEAUDIT rebuilt rows=' + held.rows + ' added=' + rows.length + ' from=' + why + ' ms=' + Math.round(performance.now() - t0) + ' (temp.ad_changelog, derived from the op-log, not exported)');
+      } catch (er) { _caHeld = null; console.log('§ADMIN3-CHANGEAUDIT failed ' + er.message); }
     });
   }
   window.addEventListener('overlay:committed', function () { clearTimeout(_caTimer); _caTimer = setTimeout(function () { _changeAuditRefresh('commit'); }, 300); });

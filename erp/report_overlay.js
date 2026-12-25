@@ -573,7 +573,7 @@
   // ════════════════════════════════════════════════════════════════════════
   // REPORT ON A TAB — legacy's btnReport (AbstractADWindowContent.onReport; Print falls through to it when the tab has no document process, :3366-3372): the tab's rows printed
   //   through the table's AD_PrintFormat, by the ONE foldPrint (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Item 3c"). Witness: viewer/tests/witness_qr_print.js (W-QR-PRINT).
-  // tabFormats(tableName, q) -> the table's active formats, IsDefault first then lowest id (legacy's chooser for >1 is not ported: the first is used). q(sql, params) -> rows of objects.
+  // tabFormats(tableName, q) -> the table's active formats, IsDefault first then lowest id (the popup of ad_printformat.js lists what the tab may use). q(sql, params) -> rows of objects.
   // foldTab(tableName, rows, q, qrImg) -> { format, manifest, html, qr, barcodes } | null (no format). The items' columnname comes from AD_Column (the twin's items carry AD_Column_ID only).
   // printFormatHtml(m, qrImg) -> html. A form format (IsForm) = ONE block per row (a label); otherwise one table. A printed field with BarcodeType 'QRC' = a QR of the field's value
   //   (an ID column = its number, as legacy's PrintDataElement.getValueDisplay :234-236) with data-qr = the value; the value as text under it only when IsPrintBarcodeText.
@@ -587,12 +587,13 @@
       .map(function (f) { f.tablename = tableName; return f; })
       .sort(function (a, b) { return ((b.isdefault === 'Y') - (a.isdefault === 'Y')) || (Number(a.ad_printformat_id) - Number(b.ad_printformat_id)); });
   }
-  function printFormatHtml(m, qrImg, form) {
+  function printFormatHtml(m, qrImg, form, show) {   // show(field, value) -> the text of a cell as the screen shows it (absent: the value itself)
     var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
     var fs = m.fields.filter(function (f) { return f.type === 'F' && f.column; }), qr = 0, bars = 0;
+    var al = function (f, head) { return !show ? '' : ' style="text-align:' + (f.align === 'T' ? 'right' : head ? 'center' : 'left') + '"'; };   // the item's own alignment (a format's report on a tab)
     function cell(f, v) {
       if (v == null || v === '') return '';
-      var sv = String(v);
+      var sv = String(show && !f.barcode ? show(f, v) : v);
       if (f.barcode === 'QRC') { var img = qrImg ? qrImg(sv) : null; if (!img) return e(sv); qr++;
         return '<img alt="QR" data-qr="' + e(sv) + '" data-item="' + e(f.name) + '" src="' + e(img) + '" style="width:120px;height:120px;image-rendering:pixelated">' + (f.barcodeText ? '<div>' + e(sv) + '</div>' : ''); }
       if (f.barcode) { bars++; return '<span data-barcode="' + e(f.barcode) + '" data-item="' + e(f.name) + '">' + e(sv) + '</span>'; }
@@ -603,19 +604,22 @@
       return '<div class=rplabel style="display:inline-block;vertical-align:top;margin:6px;padding:10px;border:1px solid currentColor;border-radius:6px;min-width:150px;text-align:center;break-inside:avoid">' +
         fs.map(function (f) { var c = cell(f, r.cells[f.column]); return c ? '<div data-col="' + e(f.column) + '">' + (f.barcode ? '' : '<b>' + e(f.printName) + '</b> ') + c + '</div>' : ''; }).join('') + '</div>';
     }).join('');
-    else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      m.rows.map(function (r) { return '<tr>' + fs.map(function (f) { return '<td data-col="' + e(f.column) + '">' + cell(f, r.cells[f.column]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th' + al(f, true) + '>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      m.rows.map(function (r) { return '<tr>' + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + cell(f, r.cells[f.column]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function () { return m.rows.map(function (r) { return fs.map(function (f) { var v = r.cells[f.column]; return v == null || v === '' ? '' : String(show ? show(f, v) : v); }); }); };   // the same cells as text (a delimited file)
     m.qr = qr; m.barcodes = bars;
     return h;
   }
-  function foldTab(tableName, rows, q, qrImg) {
-    var fmts = tabFormats(tableName, q); if (!fmts.length) return null;
-    var f = fmts[0], formatsById = {}, itemsByFormat = {};
+  // opts = { formatId (the format chosen in the popup; absent = the first), show({ columnName, referenceId, referenceValueId }, value) -> a cell's text }
+  function foldTab(tableName, rows, q, qrImg, opts) {
+    opts = opts || {}; var fmts = tabFormats(tableName, q); if (!fmts.length) return null;
+    var f = opts.formatId == null ? fmts[0] : fmts.filter(function (x) { return Number(x.ad_printformat_id) === Number(opts.formatId); })[0], refs = {}; if (!f) return null; var formatsById = {}, itemsByFormat = {};
     formatsById[f.ad_printformat_id] = f;
-    itemsByFormat[f.ad_printformat_id] = _lcRows(q("SELECT i.*, c.columnname AS columnname FROM ad_printformatitem i LEFT JOIN ad_column c ON c.ad_column_id = i.ad_column_id WHERE i.ad_printformat_id = ? AND i.isactive = 'Y'", [f.ad_printformat_id]));
+    itemsByFormat[f.ad_printformat_id] = _lcRows(q("SELECT i.*, c.columnname AS columnname, c.ad_reference_id AS ref, c.ad_reference_value_id AS refval FROM ad_printformatitem i LEFT JOIN ad_column c ON c.ad_column_id = i.ad_column_id WHERE i.ad_printformat_id = ? AND i.isactive = 'Y'", [f.ad_printformat_id]));
+    itemsByFormat[f.ad_printformat_id].forEach(function (i) { if (i.columnname) refs[String(i.columnname).toLowerCase()] = { columnName: i.columnname, referenceId: i.ref, referenceValueId: i.refval }; });
     var low = _lcRows(rows);
     var m = foldPrint(f, formatsById, itemsByFormat, function () { return low; }, null);
-    var html = printFormatHtml(m, qrImg, f.isform === 'Y');
+    var html = printFormatHtml(m, qrImg, f.isform === 'Y', opts.show && function (x, v) { return opts.show(refs[x.column] || { columnName: x.column }, v); });
     return { format: f, formats: fmts.length, manifest: m, html: html, qr: m.qr, barcodes: m.barcodes };
   }
   var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldPnL: foldPnL,
@@ -1097,7 +1101,7 @@
       '#reportPanel{position:fixed;z-index:76;right:14px;top:64px;width:min(380px,94vw);max-height:78vh;overflow:auto;' +
         'background:#120d16;border:1px solid #4a2f44;border-radius:12px;padding:14px 16px;color:#ecdcea;' +
         'font:13px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.65);display:none}' +
-      '#reportPanel.open{display:block}' +
+      '#reportPanel.open{display:block}#reportPanel.wide{width:min(1200px,94vw)}' +
       '#reportPanel .rpx{position:absolute;right:11px;top:9px;color:#a07f99;cursor:pointer}' +
       '#reportPanel .rph{font-weight:600;font-size:15.5px;margin:0 22px 10px 0;color:#fbeaf7}' +
       '#reportPanel .rpglyph{color:#9fdfe8}' +
@@ -1148,19 +1152,18 @@
     return out;
   }
   // Item 3c: the Report button's host — the panel shows the folded tab; the panel's own ⎙ prints it (window.print). READ THE LOG: §REPORT_TAB table= format= rows= qr= barcodes=
-  function printTab(tableName, rows, q) {
-    var r = foldTab(tableName, rows, q, qrImg);
-    if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat; legacy creates a default format — not ported)'); return false; }
-    var h = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> ' + esc(r.format.name) +
-      ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + r.html +
-      '<div class=rpfoot>folded via AD_PrintFormat "' + esc(r.format.name) + '" over the tab\'s ' + rows.length + ' rows' + (r.formats > 1 ? ' (' + r.formats + ' formats; the chooser is not ported, the default is used)' : '') + '</div>';
-    panel.innerHTML = h; panel.className = 'open'; wirePicker();
+  //   The title is legacy's ("Report: <format>", ReportCtl.preview -> the report's tab). opts: see foldTab. -> what was shown ({ format, manifest, html }) | null
+  function printTab(tableName, rows, q, opts) {
+    var r = foldTab(tableName, rows, q, qrImg, opts);
+    if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat)'); return null; }
+    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + r.html;
+    panel.className = 'open wide'; wirePicker();
     var pb = panel.querySelector('#rp-tab-print'); if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) {} });
     if (r.barcodes) console.log('§REPORT_BARCODE table=' + tableName + ' n=' + r.barcodes + ' not drawn (a 1-D barcode type: no encoder in the twin, written as text)');
     console.log('§REPORT_TAB table=' + tableName + ' format=' + r.format.ad_printformat_id + ' "' + r.format.name + '" form=' + r.format.isform + ' rows=' + rows.length + ' qr=' + r.qr + ' barcodes=' + r.barcodes);
-    return true;
+    return r;
   }
-  global.__report = { show: show, statement: statement,fold: foldFor,  menu: openMenu, print: printDoc, printRecord: printRecord, printTab: printTab, tabFormats: tabFormats,
+  global.__report = { show: show, statement: statement,fold: foldFor,  menu: openMenu, print: printDoc, printRecord: printRecord, printTab: printTab, tabFormats: tabFormats, foldTab: function (t, rows, q, o) { return foldTab(t, rows, q, qrImg, o); },
                       core: CORE, panel: function () { return panel; }, close: close };
   console.log('§REPORT layer mounted (read face — ▤ Report)');
 })(typeof window !== 'undefined' ? window : this);

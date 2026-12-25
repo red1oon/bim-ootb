@@ -26,6 +26,7 @@
   {"question":"writes ad_package_imp_detail","owners":["erp/pipo_packin.js"]},
   {"question":"writes ad_package_imp_inst","owners":["erp/pipo_packin.js"]},
   {"question":"writes ad_package_uuid_map","owners":["erp/ad_import_tables.js","erp/pipo_packin.js"]},
+  {"question":"writes ad_printfont","owners":["erp/ad_printfont_overlay.js"]},
   {"question":"writes ad_printformat","owners":["erp/ad_site_task_overlay.js"]},
   {"question":"writes ad_printformatitem","owners":["erp/ad_site_task_overlay.js"]},
   {"question":"writes ad_process","owners":["erp/ad_ctxhelp_app_rows.js","erp/tools/build_help_pack.js"]},
