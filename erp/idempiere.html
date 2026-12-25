@@ -744,7 +744,7 @@
 <!-- MIGRATE_ERP_PICKER.md §SPEC — still loaded: the login front-door tenant picker (ErpPicker.manifest). -->
 <script src="erp_picker.js?v=ca871157"></script>
 <!-- Kanban write path — engine seam (window.ERP) + the lens chrome + the reusable host (publish/persist). -->
-<script src="kernel_ops.js?v=6a76a8eb"></script>
+<script src="kernel_ops.js?v=606c45e2"></script>
 <script src="op_upcaster.js?v=45284870"></script><!-- D2 (prompts/D2_REMEDY_VERSIONING.md): schema_version stamp + read-time upcaster registry -->
 <script>/* D2: make schema_version stamping the default write seam. install() self-guards (logs SKIPPED if the
    kernel lacks setVersionStamper), so this is safe; stamping is forward-only + inert to every reducer
@@ -948,7 +948,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=d2dffba0"></script>
-<script src="ledger_core.js?v=e5a62841"></script>
+<script src="ledger_core.js?v=55de6f07"></script>
 <script src="crud_overlay.js?v=72ac7fa4"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
