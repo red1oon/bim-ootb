@@ -27,9 +27,12 @@
   function occToDrawn(c) { return WALL_OCC[c] ? 'IfcWallType' : c === 'IfcSlab' ? 'IfcSlabType' : c === 'IfcCovering' ? 'IfcCoveringType' : c === 'IfcRoof' ? 'IfcRoofType' : null; }
   var TYPE_TO = { IfcWallType: 'IfcWallType', IfcSlabType: 'IfcSlabType', IfcCoveringType: 'IfcCoveringType', IfcRoofType: 'IfcRoofType',
     IfcDoorType: 'IfcDoorType', IfcDoorStyle: 'IfcDoorType', IfcWindowType: 'IfcWindowType', IfcWindowStyle: 'IfcWindowType' };
+  // §6b (SPEC_PALETTE_LIBRARY.md — Witness: W-PALETTE-FURNITURE): types whose parts stand on a surface, in no host's opening
+  var FREE = { IfcFurnitureType: 1, IfcSystemFurnitureElementType: 1, IfcSanitaryTerminalType: 1, IfcElectricApplianceType: 1 };
   var DRAWN = { IfcWallType: 1, IfcSlabType: 1, IfcCoveringType: 1, IfcRoofType: 1 }, COMP = { IfcDoorType: 'IfcDoor', IfcWindowType: 'IfcWindow' };
-  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcDoorType: 'Door types', IfcWindowType: 'Window types' };
-  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcDoorType', 'IfcWindowType'];
+  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcDoorType: 'Door types', IfcWindowType: 'Window types',
+    IfcFurnitureType: 'Furniture types', IfcSystemFurnitureElementType: 'System furniture types', IfcSanitaryTerminalType: 'Sanitary types', IfcElectricApplianceType: 'Appliance types' };
+  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcDoorType', 'IfcWindowType'].concat(Object.keys(FREE));
 
   function fnv(s, h) { h = h == null ? 0x811c9dc5 : h; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
   function keyOf(parts) { var s = JSON.stringify(parts); return 'p' + ('0000000' + fnv(s).toString(16)).slice(-8) + ('0000000' + fnv(s, 0x6c62272e).toString(16)).slice(-8); }
@@ -91,11 +94,12 @@
     });
     return { entries: out, skipped: skipped };
   }
-  // the door / window types the model states, with their occurrence guids (the scene half builds the entries)
-  function componentTypes(db) {
+  // the door / window types (free: the furniture and fixture types) the model states, with their occurrence guids (the scene half builds the entries)
+  function componentTypes(db, free) {
+    var clsOf = function (c) { return free ? (FREE[c] ? c : null) : (COMP[TYPE_TO[c]] ? TYPE_TO[c] : null); };
     if (!has(db, 'element_type_def') || !has(db, 'element_type')) return [];
-    return q(db, 'SELECT type_guid, type_class, name FROM element_type_def').filter(function (d) { return COMP[TYPE_TO[d[1]]]; }).map(function (d) {
-      return { cls: TYPE_TO[d[1]], type_guid: d[0], type_class: d[1], name: d[2] != null ? String(d[2]) : d[1] + ' ' + d[0],
+    return q(db, 'SELECT type_guid, type_class, name FROM element_type_def').filter(function (d) { return clsOf(d[1]); }).map(function (d) {
+      return { cls: clsOf(d[1]), type_guid: d[0], type_class: d[1], name: d[2] != null ? String(d[2]) : d[1] + ' ' + d[0],
         guids: q(db, "SELECT guid FROM element_type WHERE type_guid='" + esc(d[0]) + "' ORDER BY guid").map(function (v) { return v[0]; }) };
     }).filter(function (t) { return t.guids.length; });
   }
@@ -151,19 +155,41 @@
     return { entries: out, skipped: skipped };
   }
 
+  // the furniture / fixture entries: the first upright occurrence with a registered real mesh gives the mesh, colour, class and pose; none: greyed
+  function freeEntries(db, model) {
+    var types = componentTypes(db, true), ID = window.Bonsai && window.Bonsai.itemdrag, L = window.Bonsai && window.Bonsai.library, fbg = window.__arcFidByGuid || {}, box = types.length && ID ? ID._buildBoxByFid() : {}, nameOf = {};
+    if (types.length) q(db, 'SELECT guid, element_name FROM elements_meta').forEach(function (v) { nameOf[v[0]] = v[1]; });
+    return types.map(function (t) {
+      // the type's name is often a size alone ('800 mm'): its parts' own names state the family before it ('M_Tall Cabinet:800 mm:157200')
+      var en = String(nameOf[t.guids[0]] || ''), cut = en.indexOf(':' + t.name), fam = cut > 0 ? en.slice(0, cut) : null;
+      var e = { cls: t.cls, kind: 'component', free: true, name: fam && fam !== t.name ? fam + ':' + t.name : t.name, n: t.guids.length, params: {}, source: { model: model, type_guid: t.type_guid, type_class: t.type_class, type_name: t.name } }, tilted = 0, P = null, fb = null, mesh = null;
+      t.guids.some(function (g) {
+        var f = fbg[g], p = f != null && ID ? ID._insertParams(f) : null, m = p && p.realGeomHash ? L.realGeometryEntry(p.realGeomHash) : null; if (!m || !box[f] || !p.placement) return false;
+        if (p.placement.rotX || p.placement.rotY) { tilted++; return false; }
+        P = p; fb = box[f]; mesh = m; return true;
+      });
+      if (!P) { e.greyed = tilted ? 'entry-tilted' : 'type-not-in-scene'; e.why = tilted ? 'each of its parts here is tilted: no upright one to copy' : 'no part of it is drawn here with a real mesh (LOD400 or refuse)'; }
+      else {
+        e.mesh = { hash: mesh.hash, v: new Float32Array(mesh.v), f: new Uint32Array(mesh.f), bbox: mesh.bbox, anchorOffset: mesh.anchorOffset || [0, 0, 0], layers: mesh.layers || null, uncut: !!mesh.uncut };
+        e.params = { realGeomHash: P.realGeomHash, ifc_class: P.ifc_class || 'IfcFurnishingElement', bbox: P.bbox || null }; e.record = JSON.parse(JSON.stringify({ params: P, fillingBox: fb }));
+      }
+      e.key = keyOf([t.cls, e.name, e.mesh ? e.mesh.hash : null]); return e;
+    });
+  }
+
   // "Add this model's types to my palette"
   async function addModelTypes() {
     var t0 = performance.now(), OB = window.OpenBuildingDb, db = OB ? await OB.get() : null, model = window.__dwName || null;
     if (!db) { console.log(TAG + '-REFUSE reason=no-model (no opened building: open a model first)'); return { ok: false, reason: 'no-model', why: 'open a model first: its types are read from its own database' }; }
     var tp = [performance.now()], mark = function () { tp.push(performance.now()); };
-    var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries);
+    var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries, freeEntries(db, model)); mark();
     if (!all.length) { console.log(TAG + '-REFUSE reason=no-types-in-model model=' + model + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) + ' (nothing added)'); return { ok: false, reason: 'no-types-in-model', why: 'this model states no type, no layer set and no door / window type' }; }
     await ready();
     var had = {}; (_cache || []).forEach(function (e) { had[e.key] = 1; });
     var now = new Date().toISOString(); all.forEach(function (e) { e.added = now; });
     await tx('readwrite', function (s) { all.forEach(function (e) { s.put(e); }); return null; });
     _cache = null; _readyP = null; await ready(); mark();
-    console.log(TAG + '-ADD-PHASE model=' + model + ' open=' + Math.round(tp[0] - t0) + ' drawnEntries=' + Math.round(tp[1] - tp[0]) + ' componentEntries=' + Math.round(tp[2] - tp[1]) + ' store=' + Math.round(tp[3] - tp[2]) + ' (ms)');
+    console.log(TAG + '-ADD-PHASE model=' + model + ' open=' + Math.round(tp[0] - t0) + ' drawnEntries=' + Math.round(tp[1] - tp[0]) + ' componentEntries=' + Math.round(tp[2] - tp[1]) + ' freeEntries=' + Math.round(tp[3] - tp[2]) + ' store=' + Math.round(tp[4] - tp[3]) + ' (ms)');
     var byClass = {}, greyed = {}, fresh = 0, verts = 0;
     all.forEach(function (e) { byClass[e.cls] = (byClass[e.cls] || 0) + 1; if (e.greyed) greyed[e.greyed] = (greyed[e.greyed] || 0) + 1; if (!had[e.key]) fresh++; if (e.mesh) verts += e.mesh.v.length / 3; });
     var ms = Math.round(performance.now() - t0);
@@ -198,6 +224,28 @@
 
   // ── the door / window from a type: a click on a wall ──
   var _ui = null, _ctx = null, placing = null;
+  function meshOf(e) { var m = e.mesh; return { hash: m.hash, v: m.v instanceof Float32Array ? m.v : new Float32Array(m.v), f: m.f instanceof Uint32Array ? m.f : new Uint32Array(m.f), bbox: m.bbox, anchorOffset: m.anchorOffset, layers: m.layers, uncut: m.uncut }; }
+  // §6b: a part on a surface: its underside on the point, its plan centre at it, turned `rot` degrees from its source's pose. hit = {fid|null, point, normal|null}
+  async function placeFreeAt(key, hit, rot) {
+    var t0 = performance.now(), e = get(key), B = window.Bonsai, O = B.oplog, L = B.library;
+    function refuse(reason, why) { console.log(TAG + '-REFUSE reason=' + reason + ' entry=' + key + ' target=' + hit.fid + ' — ' + why + ' (nothing committed)'); if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + why); return { ok: false, reason: reason, why: why }; }
+    if (!e || !e.free) return refuse('no-entry', 'palette entry ' + key + ' is not a part placed on a surface');
+    if (e.greyed || !e.mesh) return refuse(e.greyed || 'entry-no-real-mesh', e.name + ': ' + e.why);
+    if (hit.normal && !(hit.normal[2] > 0.999)) return refuse('not-a-level-surface', 'click a level surface: ' + e.name + ' stands on it (a wall face or a slope cannot carry it)');
+    var DP = await B.paramLib(), typeKey = modelTypeOf(key), mesh = meshOf(e); if (!L.hasRealGeometry(mesh.hash)) L.registerRealGeometry([mesh]);
+    var b = e.record.fillingBox, id = await _ctx.nextOpId(), on = hit.fid != null ? DP.rowOf(hit.fid, DP.liveOps()) : null;
+    var row = B.itemdrag.placedCopy(e.record, [hit.point[0], hit.point[1], hit.point[2] + (b[5] - b[4]) / 2], rot || 0, on ? DP.par(on).level : null); row.provenance = 'palette:' + key;
+    var ops = [{ op_type: 'GEOM_INSERT', params: row }]; row.typeRef = typeKey != null ? +typeKey : id + 1;
+    if (typeKey == null) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: id + 1 }, typeRow(e).row) });
+    O.storeRealGeometry([mesh]);   // §L35, as a door: the log names this mesh
+    var r = await O.commitGesture(ops), ids = (r && r.ids) || [];
+    if (ids.length !== ops.length || ids[0] !== id) { await O.undo(); console.error(TAG + '-REFUSE ids ' + JSON.stringify(ids) + ' != [' + id + '..] — undone'); return { ok: false, reason: 'ids-not-contiguous' }; }
+    console.log(TAG + '-PART commit gid=' + r.gid + ' ids=' + ids.join(',') + ' type=' + (typeKey != null ? '#' + typeKey : 'new#' + (id + 1)) + ' entry=' + key + ' "' + e.name + '" from=' + (e.source && e.source.model) + ' on=' + (hit.fid != null ? '#' + hit.fid : 'ground') +
+      ' at=' + hit.point.map(function (v) { return (+v).toFixed(3); }).join(',') + ' rot=' + (rot || 0) + ' mesh=' + mesh.hash + ' ms=' + Math.round(performance.now() - t0) + ' verify=' + r.verify);
+    if (_ctx.syncHistory) _ctx.syncHistory();
+    if (_ctx.setStat) _ctx.setStat('placed ' + e.name + ' as #' + ids[0] + ' (click again for another, R turns it, Esc stops)');
+    return { ok: true, ids: ids, gid: r.gid, newType: typeKey == null };
+  }
   async function placeAt(key, targetFid, pick) {
     var t0 = performance.now(), e = get(key), B = window.Bonsai, O = B.oplog, L = B.library;
     function refuse(reason, why) { console.log(TAG + '-REFUSE reason=' + reason + ' entry=' + key + ' target=' + targetFid + ' — ' + why + ' (nothing committed)'); if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + why); return { ok: false, reason: reason, why: why }; }
@@ -205,7 +253,7 @@
     if (e.greyed === 'entry-no-real-mesh' || !e.mesh) return refuse('entry-no-real-mesh', e.name + ': no real mesh was extracted for it (LOD400 or refuse)');
     if (e.greyed === 'entry-no-opening' || !e.record) return refuse('entry-no-opening', e.name + ': no occurrence had its own opening — it can be placed free, not into a wall');
     await B.paramLib();
-    var typeKey = modelTypeOf(key), mesh = { hash: e.mesh.hash, v: e.mesh.v instanceof Float32Array ? e.mesh.v : new Float32Array(e.mesh.v), f: e.mesh.f instanceof Uint32Array ? e.mesh.f : new Uint32Array(e.mesh.f), bbox: e.mesh.bbox, anchorOffset: e.mesh.anchorOffset, layers: e.mesh.layers, uncut: e.mesh.uncut };
+    var typeKey = modelTypeOf(key), mesh = meshOf(e);
     var regNew = !L.hasRealGeometry(mesh.hash);
     if (regNew) L.registerRealGeometry([mesh]);
     var firstId = await _ctx.nextOpId(), rec = JSON.parse(JSON.stringify(e.record)); rec.from = { palette: key };
@@ -229,10 +277,10 @@
   function startPlacing(key) {
     var e = get(key); if (!e) return false;
     if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);   // one mode at a time: the Wall tool would take the wall click
-    placing = { key: key }; paint();
+    placing = { key: key, free: !!e.free, rot: 0 }; paint();
     if (_ctx && _ctx.applyCursor) _ctx.applyCursor();
     console.log(TAG + ' placing armed entry=' + key + ' "' + e.name + '"');
-    if (_ctx && _ctx.setStat) _ctx.setStat('Palette: click a wall to place ' + e.name + ' with its opening (Esc cancels)');
+    if (_ctx && _ctx.setStat) _ctx.setStat(e.free ? 'Palette: click a floor or other level surface to place ' + e.name + ' (R turns it, Esc stops)' : 'Palette: click a wall to place ' + e.name + ' with its opening (Esc cancels)');
     return true;
   }
   function stopPlacing(quiet) { if (!placing) return; placing = null; paint(); if (_ctx && _ctx.applyCursor) _ctx.applyCursor(); if (!quiet) { console.log(TAG + ' placing cancelled (nothing committed)'); if (_ctx && _ctx.setStat) _ctx.setStat('Palette: cancelled'); } }
@@ -300,21 +348,23 @@
       var row = ev.target.closest && ev.target.closest('.pal-row'); if (!row) return; var e = get(row.getAttribute('data-key')); if (!e) return;
       console.log(TAG + ' pick entry=' + e.key + ' cls=' + e.cls + ' "' + e.name + '"' + (e.greyed ? ' greyed=' + e.greyed : ''));
       if (DRAWN[e.cls]) { stopPlacing(true); if (_ctx && _ctx.useDrawnType) _ctx.useDrawnType(e.key, e.cls); return; }
-      if (COMP[e.cls]) { if (placing && placing.key === e.key) stopPlacing(); else if (e.greyed) { if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — ' + e.why); } else startPlacing(e.key); return; }
+      if (COMP[e.cls] || e.free) { if (placing && placing.key === e.key) stopPlacing(); else if (e.greyed) { if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — ' + e.why); } else startPlacing(e.key); return; }
     });
     return _ui;
   }
-  // toggle(on, ctx): ctx (first call) = { canvas, pickAt(x, y) → {fid, point}, nextOpId(), setStat, syncHistory, applyCursor, useDrawnType(key, cls), btn }
+  // toggle(on, ctx): ctx (first call) = { canvas, pickAt(x, y) → {fid, point, normal}, groundAt(x, y) → {fid: null, point}, nextOpId(), setStat, syncHistory, applyCursor, useDrawnType(key, cls), btn }
   function toggle(on, ctx) {
     if (ctx) {
       var first = !_ctx; _ctx = Object.assign(_ctx || {}, ctx);
       if (first && _ctx.canvas) _ctx.canvas.addEventListener('pointerdown', async function (ev) {
         if (!placing || ev.button !== 0 || ev.shiftKey) return;
         var h = _ctx.pickAt(ev.clientX, ev.clientY);
+        if (placing.free) { h = h || _ctx.groundAt(ev.clientX, ev.clientY); if (h) await placeFreeAt(placing.key, h, placing.rot); return; }
         if (!h || h.fid == null) { if (_ctx.setStat) _ctx.setStat('Palette: click ON a wall'); return; }
         await placeAt(placing.key, h.fid, h.point);
       });
-      if (first) document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && placing) stopPlacing(); });
+      if (first) document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && placing) stopPlacing();
+        if (/^r$/i.test(ev.key) && placing && placing.free && !ev.ctrlKey && !ev.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || '')) { placing.rot = (placing.rot + 90) % 360; console.log(TAG + ' turn rot=' + placing.rot); if (_ctx && _ctx.setStat) _ctx.setStat('Palette: turned ' + placing.rot + '°'); } });
     }
     mkUi();
     var vis = on == null ? _ui.panel.style.display === 'none' : !!on;
@@ -327,7 +377,7 @@
   var API = {
     TAG: TAG, keyOf: keyOf, layersOf: layersOf, commonHeight: commonHeight, drawnEntries: drawnEntries, componentTypes: componentTypes, typeRow: typeRow, occToDrawn: occToDrawn, TYPE_TO: TYPE_TO,
     ready: ready, cached: cached, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
-    placeAt: placeAt, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle, FIND: FIND, findQuery: findQuery, findOn: findOn,
+    placeAt: placeAt, placeFreeAt: placeFreeAt, _setCtx: function (c) { _ctx = Object.assign(_ctx || {}, c); }, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle, FIND: FIND, findQuery: findQuery, findOn: findOn,
     get placing() { return placing; }, get open() { return !!(_ui && _ui.panel.style.display !== 'none'); },
     _clearStore: function () { return tx('readwrite', function (s) { s.clear(); return null; }).then(function () { _cache = null; _readyP = null; return ready(); }); }
   };
