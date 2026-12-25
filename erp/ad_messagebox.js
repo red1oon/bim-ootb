@@ -31,6 +31,8 @@
     var ok = A.button({ key: 'Ok', title: zk ? '' : okText, label: zk ? okText : '', ico: zk ? null : 'check', on: function () { d.close('ok'); } }); ok.setAttribute('data-del-ok', '1'); d.foot.appendChild(ok);
     if (K.cancel) { var no = A.button({ key: 'Cancel', title: A.msg('Cancel', 'Cancel'), ico: 'xmark', on: function () { d.close('cancel'); } }); no.setAttribute('data-del-cancel', '1'); d.foot.appendChild(no); }
     if (!zk) d.win.style.width = 'max-content'; d.place(); if (zk) d.win.style.top = Math.min(100, parseInt(d.win.style.top, 10)) + 'px';   // a ZK window without a position stands 100 px down at most (Window.ts:304)
+    var m = d.el.querySelector('.idmp-dlg-mask'); m.style.zIndex = 100001; d.win.style.zIndex = 100002;   // above every surface of the page (the lens panels stand at 9000)
+    m.addEventListener('mousedown', function (e) { e.preventDefault(); });   // a click on the mask leaves the focus in the box, so Esc still answers
     d.win.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });   // measured: Enter on legacy's box does nothing, though OK holds the focus
     ok.focus(); console.log('§MSGBOX open kind=' + kind + ' title="' + (title || '') + '" text="' + t.textContent.replace(/\s+/g, ' ').slice(0, 200) + '"');
     return d;
