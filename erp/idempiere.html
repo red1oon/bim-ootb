@@ -665,7 +665,7 @@
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=4ed1153b"></script><script src="desktop_user.js?v=0296d195"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=4ed1153b"></script><script src="desktop_user.js?v=8774437d"></script>
 <script src="ad_toolbar.js?v=6a0f8469"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
@@ -717,7 +717,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=da996344"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="create_from.js?v=757c913d"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=e19ebbfe"></script><script src="ad_messagebox.js?v=b645122f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="create_from.js?v=757c913d"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=c3643dad"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -1674,7 +1674,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _leaveDesktop(then) {
     var dirty = _formNeedsSave() || !!(_other && _in(_frame === 'H' ? 'P' : 'H', _formNeedsSave)), go = function () { _newMode = null; _openWins = {}; _activeWin = null; renderWinTabs(); _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); then(); };
     if (!dirty) return go(); var m = _sqlRows("SELECT msgtext AS t, msgtip AS p FROM ad_message WHERE value='ProceedWithTask?'")[0] || {};
-    _askDelete(function (yes) { console.log('§PENDING-ASK proceed=' + yes); if (yes) go(); }, [m.t, m.p].filter(Boolean).join('\n'));
+    _askDelete(function (yes) { console.log('§PENDING-ASK proceed=' + yes); if (yes) go(); }, [m.t, m.p].filter(Boolean).join('\n'), _appTitle());
   }
   function _changeRole() { _leaveDesktop(function () { var s = _session; _loginUser = s.user; _loginClient = s.client; $('idmp-login').style.display = 'flex'; loginStep2(s.user, s); _syncPillStage(); console.log('§CHANGE-ROLE open role=' + s.role.id); }); }
   // §UDP-8 — AD_Session (bim-compiler prompts/ERP_DEPTH_FILM.md §UDP-8; Witness: W-UDP8-LIVE). Legacy writes one row per login
@@ -1886,7 +1886,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     openNew: function (n) { _dirtyGuard(function () { var w = Number(n.windowId); _needBundles(_windowTriggers(w), function () { _openWindowNow(w, n.name); _openCreate(); }); }); }, newable: function (w) { return _newable(Number(w)); },
     recentItems: function (cb) { _recentItems(cb); }, recentRemove: function (id, cb) { _recentRemove(id, cb); }, zoom: function (w, c, v) { _dirtyGuard(function () { _zoom(w, c, v, 'frame'); }); }, redrawHome: function () { if (window.OverlayHome) OverlayHome.redraw(); },
     windowAccess: function (w) { return !!(_session && _session.winSet && _session.winSet[Number(w)]); }, windowName: function (w) { var r = _sqlRows('SELECT name FROM ad_window WHERE ad_window_id=' + Number(w))[0]; return r ? (window.ErpI18n && ErpI18n.windowName ? ErpI18n.windowName(Number(w), r.name) : r.name) : ''; },
-    identify: function (t, id) { return ADD.resolveFK(db, t + '_ID', id) || String(id); }, msg: _msgL, session: function () { return _session; }, changeRole: _changeRole, logout: function () { _leaveDesktop(function () { showLogin('user'); }); }, tell: function (t) { _askDelete(null, t); $('idmp-delete-ov').style.zIndex = 150; },
+    identify: function (t, id) { return ADD.resolveFK(db, t + '_ID', id) || String(id); }, msg: _msgL, session: function () { return _session; }, changeRole: _changeRole, logout: function () { _leaveDesktop(function () { showLogin('user'); }); }, tell: function (t) { _askDelete(null, t, _appTitle()); },
     element: function (c) { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE lower(columnname)='" + c.toLowerCase() + "'")[0]; return r && r.n ? r.n : c; }, roleOrgs: function () { return SES.roleOrgAccess(db, _session.role.id); },
     canUpdate: function (t, lvl) { var rc = SES.roleContextFor(db, _session.role.id); return !!rc && rc.canUpdate(_session.client.id, Number((window.APP || {}).orgId) || 0, Number(t), lvl).allowed; },
     lookup: _lookupList, attach: function (t, id, files) { return _attLoad().then(function (AT) { return AT ? AT.save(_attHost(), { tableId: t, recordId: id }, null, files.map(function (f) { return { name: f.name, data: f.data, size: f.data.length }; }), '').then(function (r) { return r.ok; }) : false; }); },
@@ -1993,7 +1993,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ── Leg 4 (W-DIRTY-GATE) — iDempiere's dirty-exit prompt (AbstractADWindowContent.onExit → Dialog.ask
   //    "CloseUnSave?"). Any user navigation away from an inline New/Edit that carries REAL unsaved content is
-  //    gated: prompt [Cancel]/[Discard]. Cancel → stay on the form (still dirty); Discard → buffer the private
+  //    asked in legacy's box. Cancel → stay on the form (still dirty); OK → buffer the private
   //    draft (W-DRAFT-RESTORE restore-point survives) + drop the form + proceed. An UNTOUCHED New is clean
   //    (formNeedsSave=false) → no prompt, auto-discards (iDempiere parity). programmatic opens never call this.
   function _formNeedsSave() {
@@ -2013,24 +2013,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       proceed();
     });
   }
-  function _confirmDirty(cb) {
-    var old = document.getElementById('idmp-dirty-ov'); if (old) old.remove();
-    var ov = el('div', null); ov.id = 'idmp-dirty-ov';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
-    var box = el('div', null);
-    box.style.cssText = 'background:var(--idmp-panel,#fff);color:var(--idmp-fg,#1c1c1c);border:1px solid var(--idmp-border,#c9c9c9);border-radius:8px;padding:18px 20px;width:min(380px,92vw);box-shadow:0 10px 32px rgba(0,0,0,.4);font:13px system-ui';
-    var msg = el('div', null, 'This record has unsaved changes. Close without saving?');
-    msg.style.cssText = 'margin:0 0 16px;line-height:1.5';
-    var row = el('div', null); row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px';
-    var cancel = el('button', null, 'Cancel'); cancel.style.cssText = 'padding:6px 14px;border:1px solid var(--idmp-border,#bbb);border-radius:5px;background:#fff;cursor:pointer;font:inherit';
-    var discard = el('button', null, 'Close without saving'); discard.style.cssText = 'padding:6px 14px;border:none;border-radius:5px;background:var(--idmp-blue,#1c5fa8);color:#fff;cursor:pointer;font:inherit';
-    function done(d) { ov.remove(); cb(d); }
-    cancel.addEventListener('click', function () { done(false); });
-    discard.addEventListener('click', function () { done(true); });
-    ov.addEventListener('click', function (e) { if (e.target === ov) done(false); });
-    row.appendChild(cancel); row.appendChild(discard); box.appendChild(msg); box.appendChild(row);
-    ov.appendChild(box); document.body.appendChild(ov); cancel.focus();
-  }
+  function _confirmDirty(cb) { _askDelete(cb, _findMsg('CloseUnSave?', 'There are unsaved changes - are you sure to close?')); }
   function closeWindow(windowId) {
     _dropWindow(windowId);
     var ids = Object.keys(_openWins);
@@ -3076,22 +3059,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       });
     });
   }
-  function _askDelete(cb, msgText, titleText) {
-    var tell = !cb; cb = _bind(cb || function () {});   // no callback = a message with OK alone (Dialog.error)
-    var old = document.getElementById('idmp-delete-ov'); if (old) old.remove();
-    var ov = el('div', null); ov.id = 'idmp-delete-ov';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
-    var box = el('div', null);
-    box.style.cssText = 'background:var(--idmp-panel,#fff);color:var(--idmp-fg,#1c1c1c);border:1px solid var(--idmp-border,#c9c9c9);border-radius:8px;padding:18px 20px;width:min(380px,92vw);box-shadow:0 10px 32px rgba(0,0,0,.4);font:14px system-ui';
-    if (titleText) { var ttl = el('div', null, titleText); ttl.setAttribute('data-del-title', '1'); ttl.style.cssText = 'margin:0 0 8px;font-weight:600'; box.appendChild(ttl); }
-    var msg = el('div', null, msgText || _findMsg('DeleteRecord?', 'Do you want to delete the record?')); msg.setAttribute('data-del-msg', '1'); msg.style.cssText = 'margin:0 0 16px;line-height:1.5';
-    var row = el('div', null); row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px';
-    var btn = function (label, attr, primary) { var b = el('button', null, label); b.setAttribute(attr, '1'); b.style.cssText = primary ? 'padding:6px 14px;border:none;border-radius:5px;background:var(--idmp-blue,#1c5fa8);color:#fff;cursor:pointer;font:inherit' : 'padding:6px 14px;border:1px solid var(--idmp-border,#bbb);border-radius:5px;background:#fff;cursor:pointer;font:inherit'; return b; };
-    var cancel = btn(_findMsg('Cancel', 'Cancel'), 'data-del-cancel', false), ok = btn(_findMsg('OK', 'OK'), 'data-del-ok', true);
-    var close = function (yes) { ov.remove(); cb(yes); };
-    cancel.addEventListener('click', function () { close(false); }); ok.addEventListener('click', function () { close(true); });
-    if (!tell) row.appendChild(cancel); row.appendChild(ok); box.appendChild(msg); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov); ok.focus();
-  }
+  // legacy's message box (ad_messagebox.js): Dialog.ask with a callback, Dialog.error (OK alone) without one; no title given = the window's header (Dialog.getDialogTitle :146)
+  function _askDelete(cb, msgText, titleText) { AdMessageBox[cb ? 'ask' : 'error'](msgText || _findMsg('DeleteRecord?', 'Do you want to delete the record?'), titleText || _winTitle() || _appTitle(), cb ? _bind(cb) : null); }
   function _formSave() {        // = iDempiere Save: persist the open form. P2 — prefer the inline editor's Save; the
     if (_frame === 'H' && _paneDirty()) { _in('P', _formSave); return; }
     var im = _mount(), inlineSave = im && im.querySelector('.ic-vb[data-v="save"]');   // modal #cfSave only for the ring.
@@ -4622,7 +4591,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if ((it.value === 'CL' && ci.c === 'Y') || (/^(VO|RA|RC)$/.test(it.value) && ci.v === 'Y')) _askDelete(function (yes) { if (yes) run(); }, _findMsg('ConfirmOnDocAction', 'Do you want to {0} this Document?').replace('{0}', it.name), _winTitle());
     else run();
   }
-  function _winTitle() { var o = _openWins[_activeWin]; return (o && ((o.title && o.title.tip) || o.name)) || ''; }
+  function _winTitle() { var o = _openWins[_activeWin]; return String((o && ((o.title && o.title.tip) || o.name)) || '').replace(/^\*/, ''); }   // AEnv.getDialogHeader :764: without the tab's change mark
+  function _appTitle() { return (_sysConfig('ZK_BROWSER_TITLE', 0) || {}).v || 'iDempiere'; }   // the header of a box without a window (AEnv :790, ThemeManager.getBrowserTitle)
   // ── §AD-PROC-LIVE (UI_UNPARK_RESUME.md B-5 / MULTI_LANE_LAUNCH Lane A) — menu P/R leaf → AdProcess.dispatch
   //    Implementing UI_UNPARK_RESUME.md B-5 — Witness: W-AD-PROC-LIVE (scripts/poc_ad_process_live.js).
   //    The PROVEN dispatch spine (ad_process.js, W-PROC) runs over the live ad_seed.db via the SAME _b3 shim
@@ -8382,7 +8352,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       return { ok: true, async: true };
     };
     var _kbOnResult = function (res, dr) {
-      if (dr && dr.ok === false && dr.reason) status(dr.reason);   // §38: legacy's KDB_InvalidTransition text + the engine's reason; §38b: the save's own reason; the card is back where it was
+      if (dr && dr.ok === false && dr.reason) AdMessageBox.zk(dr.reason, _appTitle());   // WKanbanBoard.java:662 Messagebox.show(KDB_ErrorMessage), ZK's own box; §38: legacy's KDB_InvalidTransition text + the engine's reason; §38b: the save's own reason; the card is back where it was
       if (dr && dr.ok && !res.field && window.__crud && typeof window.__crud.withSidecar === 'function') {
         setTimeout(function () { window.__crud.withSidecar(function () {
           try { console.log('§KANBAN-WRITE settled ' + res.table + '#' + res.id +
