@@ -108,7 +108,7 @@ const METHODS = [['MTax', 340, 372, 'calculateTax'], ['MInOut', 1275, 1287, 'get
 
   // ── P6 ported twice, planted ──
   const T2 = tmp('twice'); put(T2, 'viewer/zz_a.js', '// ZzM.java:10-20\nfunction a1() { return 1; }\n// ZzM.java:15\nfunction a2() { return 1; }\n// ZzOne.java:5-9\nfunction a3() { return 1; }\n// ZzOne.java:6\nfunction a4() { return 1; }\n// ZzTouch.java:1-4\nfunction a5() { return 1; }\n// ZzLoose.java:7\n\nvar x = 1;\n');
-  put(T2, 'viewer/zz_b.js', '// ZzM.java:20-30\nfunction b1() { return 1; }\n// ZzTouch.java:5-8\nfunction b2() { return 1; }\n// ZzLoose.java:7\nfunction b3() { return 1; }\n');
+  put(T2, 'viewer/zz_b.js', '// ZzM.java:20-30\nfunction b1() { return 1; }\n// ZzTouch.java:5-8\nfunction b2() { return 1; }\n// ZzLoose.java:7\nfunction b3(db) { return db.exec("SELECT id FROM tasks"); }\n');   // one statement: writeDb needs a row to know the columns of CF_TableAccess
   const f2 = path.join(T2, 'cf.db'); await gen.writeDb(await gen.build({ root: T2, app: 'viewer', refs: [] }), f2); const d2 = openDb(f2), tw = ask(QueryLib.on(d2), 'ported-twice'); d2.close();
   ok('P6 @ported-twice, planted', tw.length === 1 && tw[0].JavaClass === 'ZzM' && tw[0].JavaLine === 10 && tw[0].JavaEndLine === 30 && tw[0].Files === 2 && tw[0].Functions === 3 && tw[0].FunctionName === 'a1', JSON.stringify(tw));
   const real = ask(Query, 'ported-twice', [], { legacy: LEGACY }); say(`§PORTED_TWICE rows=${real.length} functions=${real.reduce((n, r) => n + r.Functions, 0)}`);
