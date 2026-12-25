@@ -773,7 +773,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('change', function (ev) {
       var el = ev.target, m; if (!el || !el.getAttribute) return;
-      if (el.getAttribute('data-pick') != null) { m = el.parentNode.querySelector('[data-ed]'); m.value = global.AdDisplay.date(el.value); ev.stopPropagation(); }
+      if (el.getAttribute('data-pick') != null && (m = el.parentNode.querySelector('[data-ed]'))) { m.value = global.AdDisplay.date(el.value); ev.stopPropagation(); }
       else if (el.getAttribute('data-col-time') != null) { m = el.parentNode.querySelector('[data-ed]'); ev.stopPropagation(); }
       if (m) { m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); return; }
       if (el.getAttribute('data-ed')) { var v = _edGet(el), k = el.getAttribute('data-ed'); if (v === '' || (k === 'number' ? isFinite(Number(v)) : /^\d{4}-\d\d-\d\d/.test(v))) _edSet(el, v); }
@@ -2806,6 +2806,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // with the ACTOR's own scope via stdDefaults (buildOp Task 1), inherently self-consistent. CREATE-time
   // accesslevel gating is a named residual, not this pass.
   function _gateRecordAccess(op, cb) {
+    var ro = CORE.readOnlyRefusal(op.table); if (ro) { cb({ ok: false, reason: ro }); return; }
     if (op.op_type !== 'CRUD_UPDATE' && op.op_type !== 'CRUD_DELETE') { cb({ ok: true }); return; }
     // explicit op.id (not the no-arg curChain-guessing form _gateForOwnedWrite uses) — a write triggered
     // by a host call (hostUpdate/hostDelete) rather than a UI click never updates curChain, so the no-arg
@@ -3052,6 +3053,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // commits together or none do. cb(result) — result = {committed, gid?, ids?, sealed?, verifyOk?, reason?}.
 
   function applyOpGroup(ops, cb, observed) {   // observed (optional) = the post*/observe events of the model run that produced `ops` (ModelLayer.run().observed): delivered after this group commits
+    var ro = (ops || []).map(function (o) { return CORE.readOnlyRefusal(o.table || o.key); }).filter(Boolean)[0]; if (ro) { console.log('§READONLY-SESSION refused ' + ro); if (cb) cb({ committed: false, reason: ro }); return; }
     LC.applyOpGroup(ops, cb, function (res, groupOps) {
       _deliverObserved(observed, res, 0, groupOps);
       try { global.dispatchEvent(new CustomEvent('overlay:committed', { detail: { table: null, op_type: 'CREATE_GROUP', id: null, gid: res.gid } })); } catch (ev) {}

@@ -1108,6 +1108,9 @@
   // recordAccessGate(table, record) — record is the fetched row (crud_overlay.js's getRecord shape: keys
   // exposed both original-case and lower-case, per §ADORGID-CASING). Reads ad_org_id/ad_client_id lower-case
   // (this codebase's established convention throughout, ERP_BUSINESS_CYCLE_E2E.md §Fix 2026-07-22).
+  // PO.checkReadOnlySession (PO.java:2660-2682): in a read-only session only these five tables may be written; the refusal is legacy's message, or null
+  var RO_ALLOWED = { ad_changelog: 1, ad_preference: 1, ad_session: 1, ad_userpreference: 1, ad_wlistbox_customization: 1 };
+  function readOnlyRefusal(table) { var A = global.APP || (typeof globalThis !== 'undefined' && globalThis.APP); return A && A.readOnlySession && !RO_ALLOWED[String(table).toLowerCase()] ? 'Read-only session [' + table + ']' : null; }
   function recordAccessGate(table, record) {
     try {
       var fn = (global.APP && global.APP.gateRecordFor) ||
@@ -1424,7 +1427,7 @@
   CORE.sessionActor = sessionActor;     // §0.21 recorded-identity reads — buildOp/_gateCtxFor deps
   CORE.sessionClientId = sessionClientId;
   CORE.sessionOrgId = sessionOrgId;
-  CORE.recordAccessGate = recordAccessGate;   // T-0 item 4 — record-level canView + org/client scope
+  CORE.readOnlyRefusal = readOnlyRefusal; CORE.recordAccessGate = recordAccessGate;   // T-0 item 4 — record-level canView + org/client scope
 
   // dual-mode export (gantt_model.js pattern; footer binding preserved — see header note).
   global.CrudCore = CORE;

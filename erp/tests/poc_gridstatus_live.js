@@ -18,7 +18,7 @@ async function openSalesOrderGrid(page, port, mobile) {
   // ?client=garden may still show a user pick — log in as GardenAdmin if present.
   const ga = page.locator('text="GardenAdmin"').first();
   if (await ga.count() && await ga.isVisible().catch(() => false)) { await ga.click(); await page.waitForTimeout(1200);
-    const li = page.locator('text="Log In ›"').first(); if (await li.count()) await li.click().catch(() => {}); await page.waitForTimeout(2500); }
+    const li = page.locator('#idmp-login-ok'); if (await li.count()) await li.click().catch(() => {}); await page.waitForTimeout(2500); }
   const top = page.locator('input[placeholder*="Search menu" i]').first();
   if (await top.count() && await top.isVisible().catch(() => false)) { await top.click(); await top.fill('Sales Order'); await page.waitForTimeout(1200);
     await page.locator('text=/Sales Order$/i').first().click().catch(() => {}); await page.waitForTimeout(2500); }

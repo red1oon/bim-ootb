@@ -183,6 +183,27 @@
     return out;
   }
 
+  // ── the role page's lists (RolePanel.java) ──
+  // Login.getOrgs :208-285: the active organisations of the role's client and System the role reaches (all, its own list, or the user's list), summary ones left out, by name
+  function loginOrgs(db, roleId, userId) {
+    var os = rows(db, "SELECT o.AD_Org_ID AS id, o.Name AS name FROM AD_Org o JOIN AD_Role r ON r.AD_Role_ID=? WHERE o.IsActive='Y' AND COALESCE(o.IsSummary,'N')<>'Y' AND o.AD_Client_ID IN (0,r.AD_Client_ID) AND (r.IsAccessAllOrgs='Y' " +
+      "OR (COALESCE(r.IsUseUserOrgAccess,'N')='N' AND o.AD_Org_ID IN (SELECT AD_Org_ID FROM AD_Role_OrgAccess WHERE AD_Role_ID=r.AD_Role_ID AND IsActive='Y'))" + (hasTable(db, 'ad_user_orgaccess') ? " OR (r.IsUseUserOrgAccess='Y' AND o.AD_Org_ID IN (SELECT AD_Org_ID FROM AD_User_OrgAccess WHERE AD_User_ID=" + Number(userId) + " AND IsActive='Y'))" : '') + ')', [roleId]);
+    var out = os.map(function (o) { return { id: num(o.id), name: num(o.id) === 0 ? '*' : (o.name || '').trim() }; });
+    if (!out.some(function (o) { return o.id === 0; }) && orgsForRole(db, roleId).some(function (o) { return o.id === 0; })) out.push({ id: 0, name: '*' });   // the seed may lack the '*' organisation's row
+    return out.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  }
+  // Login.getWarehouses :375-427: the organisation's own active warehouses, not the in-transit ones, by name
+  function warehousesForOrg(db, orgId) {
+    if (!hasTable(db, 'm_warehouse')) return [];
+    return rows(db, "SELECT M_Warehouse_ID AS id, Name AS name FROM M_Warehouse WHERE AD_Org_ID=? AND IsActive='Y' AND COALESCE(IsInTransit,'N')='N' ORDER BY Name", [Number(orgId)]).map(function (w) { return { id: num(w.id), name: w.name }; });
+  }
+  // MRole.loadOrgAccess: the role's organisation rows as Role Info prints them
+  function roleOrgAccess(db, roleId) {
+    return rows(db, "SELECT oa.AD_Client_ID AS client, oa.AD_Org_ID AS id, o.Name AS name, oa.IsReadOnly AS ro FROM AD_Role_OrgAccess oa LEFT JOIN AD_Org o ON o.AD_Org_ID=oa.AD_Org_ID WHERE oa.AD_Role_ID=? AND oa.IsActive='Y' ORDER BY oa.AD_Org_ID", [roleId])
+      .map(function (o) { return { client: num(o.client), id: num(o.id), name: o.name, readOnly: o.ro === 'Y' }; });
+  }
+  function hasTable(db, t) { return rows(db, "SELECT 1 AS x FROM sqlite_master WHERE type IN ('table','view') AND lower(name)=?", [t]).length > 0; }
+
   // ── role-scope: the set of AD_Window_IDs the role may open (AD_Window_Access) ──
   // W-ACCESS-HARDEN: delegates to AdAccess.RoleContext.gateWindow (MRole.getWindowAccess-faithful:
   // IsReadWrite carried, no-row = not visible) instead of a presence-only local query. Return shape
@@ -320,7 +341,8 @@
     var role = roles.filter(function (r) { return r.id === opts.roleId; })[0] || roles[0];
     var client = clientFor(db, role.id);
     var orgs = orgsForRole(db, role.id);
-    var org = orgs.filter(function (o) { return o.id === opts.orgId; })[0] || orgs[0] || null;
+    var org = orgs.filter(function (o) { return o.id === opts.orgId; })[0] || (opts.orgId != null ? loginOrgs(db, role.id, userId).filter(function (o) { return o.id === opts.orgId; })[0] : null) || orgs[0] || null;
+    var warehouse = org ? warehousesForOrg(db, org.id).filter(function (w) { return opts.warehouseId == null || w.id === opts.warehouseId; })[0] || null : null;   // none picked (a sign-in by address) = the first of the organisation, as the page would show
     var users = listUsers(db);
     var user = users.filter(function (u) { return u.id === Number(userId); })[0] || { id: Number(userId), name: '#' + userId };
     var winSet = accessibleWindows(db, role.id);
@@ -336,7 +358,7 @@
     } catch (e) { role.isShowAcct = false; }
     console.log('§IDMP-SESSION acctGate role=' + role.id + ' isShowAcct=' + role.isShowAcct + ' source=ad_role.isshowacct');
     return {
-      user: user, role: role, client: client, org: org,
+      user: user, role: role, client: client, org: org, warehouse: warehouse,
       roles: roles, orgs: orgs, winSet: winSet, procSet: procSet, formSet: formSet, leafSets: leafSets
     };
   }
@@ -350,7 +372,7 @@
     usersForClient: usersForClient,
     rolesForUser: rolesForUser,
     clientFor: clientFor,
-    orgsForRole: orgsForRole,
+    orgsForRole: orgsForRole, loginOrgs: loginOrgs, warehousesForOrg: warehousesForOrg, roleOrgAccess: roleOrgAccess,
     accessibleWindows: accessibleWindows,
     accessibleProcesses: accessibleProcesses,
     accessibleForms: accessibleForms,

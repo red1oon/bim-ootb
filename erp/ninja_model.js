@@ -27,8 +27,8 @@
     Date: 15,
     DateTime: 16,
     List: 17,
-    TableDir: 18,
-    Table: 19,
+    Table: 18,
+    TableDir: 19,
     YesNo: 20,
     Button: 28,
     Quantity: 29
@@ -50,13 +50,13 @@
   var STD_COLS = [
     { nameSuffix: '_ID', refId: DT.ID },         // <Table>_ID  — PK
     { nameSuffix: '_UU', refId: DT.String },      // <Table>_UU
-    { name: 'AD_Client_ID', refId: DT.Table },
-    { name: 'AD_Org_ID',    refId: DT.Table },
+    { name: 'AD_Client_ID', refId: DT.TableDir },
+    { name: 'AD_Org_ID',    refId: DT.TableDir },
     { name: 'IsActive',     refId: DT.YesNo },
     { name: 'Created',      refId: DT.DateTime },
-    { name: 'CreatedBy',    refId: DT.TableDir },
+    { name: 'CreatedBy',    refId: DT.Table },
     { name: 'Updated',      refId: DT.DateTime },
-    { name: 'UpdatedBy',    refId: DT.TableDir }
+    { name: 'UpdatedBy',    refId: DT.Table }
   ];
 
   // WorkflowStructure columns (added when workflow=Y)
@@ -148,13 +148,13 @@
     return [
       { name: tableName + '_ID', refId: DT.ID, isStandard: true },
       { name: tableName + '_UU', refId: DT.String, isStandard: true },
-      { name: 'AD_Client_ID', refId: DT.Table, isStandard: true },
-      { name: 'AD_Org_ID', refId: DT.Table, isStandard: true },
+      { name: 'AD_Client_ID', refId: DT.TableDir, isStandard: true },
+      { name: 'AD_Org_ID', refId: DT.TableDir, isStandard: true },
       { name: 'IsActive', refId: DT.YesNo, isStandard: true },
       { name: 'Created', refId: DT.DateTime, isStandard: true },
-      { name: 'CreatedBy', refId: DT.TableDir, isStandard: true },
+      { name: 'CreatedBy', refId: DT.Table, isStandard: true },
       { name: 'Updated', refId: DT.DateTime, isStandard: true },
-      { name: 'UpdatedBy', refId: DT.TableDir, isStandard: true }
+      { name: 'UpdatedBy', refId: DT.Table, isStandard: true }
     ];
   }
 
