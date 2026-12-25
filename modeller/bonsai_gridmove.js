@@ -91,7 +91,7 @@
     //    NOT by being independently classified against the grid -- excluding them from elementData() does
     //    not affect their movement, only removes a redundant (and sometimes WRONG-tint) direct classification.
     _STRUCTURAL_CLASSES: ['IfcWall', 'IfcWallStandardCase', 'IfcSlab', 'IfcFooting', 'IfcColumn', 'IfcBeam',
-      'IfcRailing', 'IfcStairFlight', 'IfcRoof'],
+      'IfcRailing', 'IfcStairFlight', 'IfcRoof', 'IfcMember', 'IfcPlate'],
     // fid -> ifc_class, read from the REAL committed GEOM_INSERT op parameters (arc_editable.js's
     // buildSeedOps already writes params.ifc_class per seed op -- extracted, not invented). A synthetic/
     // hand-authored wall (GEOM_EXTRUDE_POLY etc.) has no ifc_class recorded at all -- treated as UNKNOWN,
@@ -136,7 +136,9 @@
     // present, not an invented constant. `draggedAxis` names the axis of the GRIPPED line ('x' or 'y') --
     // the orthogonal-axis lines (whose spacing defines the bay) are the OTHER grid axis.
     _localityRadius(draggedAxis) {
-      const G = window.Bonsai.grid; const lines = (draggedAxis === 'x' ? G.ys : G.xs) || [];
+      const G = window.Bonsai.grid, gi = G.source === 'columns' && window.swbGateInfo && window.swbGateInfo(), th = (gi && gi.theta) || 0;   // a frame turned against the page: its lines are only true near the middle (SPEC_MOVE_GRID.md §3b)
+      if (G.source !== 'default' && Math.abs(th) < 0.01) return Infinity;   // §GRID-CARRY (owner 2026-12-26, Q3): everything on the building's own line; near the hand only on the default lines, which are nobody's
+      const lines = (draggedAxis === 'x' ? G.ys : G.xs) || [];
       if (lines.length < 2) return Infinity;   // a single-line grid on the orthogonal axis has no "bay" to derive -- don't filter
       const sorted = lines.slice().sort((a, b) => a - b);
       let maxGap = 0;
@@ -177,19 +179,17 @@
     // The engine's gridLines = the authoring grid's x + y lines, with a back-map gridId -> {axis, index}.
     gridLines() {
       const G = window.Bonsai.grid; const lines = []; this._map = {};
-      G.xs.forEach((x, i) => { const id = 'gx' + i; lines.push({ id, axis: 'x', pos: x }); this._map[id] = { axis: 'x', index: i }; });
-      G.ys.forEach((y, j) => { const id = 'gy' + j; lines.push({ id, axis: 'y', pos: y }); this._map[id] = { axis: 'y', index: j }; });
+      G.xs.forEach((x, i) => { const id = 'gx' + i, r = G.xreach && G.xreach[i]; lines.push({ id, axis: 'x', pos: x, lo: r ? r[0] : null, hi: r ? r[1] : null }); this._map[id] = { axis: 'x', index: i }; });
+      G.ys.forEach((y, j) => { const id = 'gy' + j, r = G.yreach && G.yreach[j]; lines.push({ id, axis: 'y', pos: y, lo: r ? r[0] : null, hi: r ? r[1] : null }); this._map[id] = { axis: 'y', index: j }; });
       return lines;
     },
 
-    // Build a fresh engine + attach map (the pre-fix per-call cost). Extracted so both the cached session path
-    // (beginDragSession) and the uncached fallback (no session active) share ONE implementation.
+    // §GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3): what a drag asks about — every held element with its box, and the lines with their reach. The rule is grid_carry.js's.
     _buildEngine() {
-      const Eng = window.GridKinematics && window.GridKinematics.GridKinematicEngine;
-      if (!Eng) throw new Error('GridKinematics engine not loaded');
-      const eng = new Eng(this.elementData(), this.gridLines());
-      eng.attachGridToElements();
-      return eng;
+      if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
+      const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
+      const E = this.elementData().map(e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }));
+      return { E, L: this.gridLines(), turned: E.filter(e => e.turned).length };
     },
     // §SCALE_CHECK_FIX: call once on gridline-grab (pointerdown) — builds + CACHES the attach-map engine plus
     // the two sibling per-frame O(n) scans (mesh-by-fid for gmTint, box-by-fid for §STRETCH-RIDE) for the
@@ -211,8 +211,7 @@
       this._insertMapsCache = this._buildInsertMaps();
       console.log(TAG + ' §SCALE_CHECK_FIX drag-session begin — attach-map + mesh/box caches built ONCE (reused every pointermove frame)' +
         (this._dragAxis != null ? (' §GRIDSCOPE axis=' + this._dragAxis + ' orthoAt=' + this._dragOrthoAt.toFixed(3) + ' radius=' + this._localityRadius(this._dragAxis).toFixed(3)) : '') +
-        (this._engine.getYawSkipCount && this._engine.getYawSkipCount() ? ' §ROTATION-GUARD yawSkipped=' + this._engine.getYawSkipCount() + ' element-axis classification(s) (oblique yaw, AABB edges unreal — fell through to interior)' : '') +
-        (this._engine.getTiltSkipCount && this._engine.getTiltSkipCount() ? ' §ROTATION-GUARD-3AXIS tiltSkipped=' + this._engine.getTiltSkipCount() + ' element-axis classification(s) (non-negligible rotX/rotY — fell through to interior)' : ''));
+        (this._engine.turned ? ' §ROTATION-GUARD turned=' + this._engine.turned + ' (held by their centre: they move, never stretch)' : ''));
     },
     // Called on commit/cancel — the NEXT drag (or any non-session caller) rebuilds fresh off the post-commit
     // scene, so a scene edit between drags is never served a stale attach map.
@@ -232,7 +231,8 @@
       const maps = this._insertMapsCache || this._buildInsertMaps();
       const yawByFid = maps.yawRadByFid, tiltXByFid = maps.tiltXRadByFid, tiltYByFid = maps.tiltYRadByFid;
       // engine guid === our featureId; carry it forward as featureId so the worker fold is unambiguous.
-      return eng.dragGrid(gridId, delta).map(c => ({
+      const plan = window.GridCarry.plan(eng.E, eng.L, gridId, delta); this.lastRefused = plan.refused;
+      return plan.commands.map(c => ({
         featureId: c.guid, action: c.action, axis: c.axis,
         delta: c.delta, newScale: c.newScale, translateDelta: c.translateDelta, edge: c.edge,
         yawRad: yawByFid[c.guid], tiltXRad: tiltXByFid[c.guid], tiltYRad: tiltYByFid[c.guid] }));
@@ -354,6 +354,8 @@
     async commit(gridId, delta, extra) {
       const preview = this.previewCommands(gridId, delta);
       let commands = preview.commands, riders = preview.riders;
+      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = G0.source === 'stated' && m0 ? { grid: 'stated', label: (m0.axis === 'x' ? G0.xlabels : G0.ylabels)[m0.index] } : {};   // §GRID-OWN
+      if (this.lastRefused && this.lastRefused.length) { const f = this.lastRefused[0]; throw new Error('§GRID-CARRY refused: #' + f.guid + ' is ' + f.len.toFixed(2) + ' m long and would have nothing left' + (this.lastRefused.length > 1 ? ' [+' + (this.lastRefused.length - 1) + ' more]' : '') + ' — drag less'); }
       // §DAGEVU: an honest refusal is a hard stop, never a fabricated resolution — nothing is committed. The thrown
       // message lands in modeller.html's existing catch → status 'FAIL …' with the drag still armed, so the user
       // can shorten the drag or ctrl+click the opening to let it ride.
@@ -384,7 +386,7 @@
       // §GRID-SPAN-GATE: extra.ops = the "Add one more" GEOM_INSERT rows — they join THIS gesture (one Ctrl+Z).
       const extraOps = (extra && extra.ops) || [];
       if ((riders.length || cutRiders.length || extraOps.length) && window.Bonsai.oplog.commitGesture) {
-        const ops = [{ op_type: 'GEOM_GRID_MOVE', params: { gridId, delta, commands } }]
+        const ops = [{ op_type: 'GEOM_GRID_MOVE', params: Object.assign({ gridId, delta, commands }, own) }]
           .concat(riders.map(r => ({ op_type: 'GEOM_MOVE',
             params: { parent: r.featureId, dx: r.dx, dy: r.dy, dz: r.dz, induced: 'hosted-by' } })))
           .concat(cutRiders.map(c => ({ op_type: 'GEOM_CUT_MOVE',
@@ -403,7 +405,7 @@
         return { ...gres, commands, riders, cutRiders };
       }
       const res = await window.Bonsai.oplog.commit({ op_type: 'GEOM_GRID_MOVE',
-        parameters: { gridId, delta, commands } }, {});
+        parameters: Object.assign({ gridId, delta, commands }, own) }, {});
       // The authoring gridline advances via Grid.foldFromOplog — a FOLD of the op-log fired on this commit's
       // bonsai:oplog event — NOT mutated here, so undo/redo/scrub revert it deterministically (M1 fix).
       console.log(TAG + ' commit grid=' + gridId + ' delta=' + delta + ' cmds=' + commands.length +

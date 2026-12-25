@@ -772,6 +772,7 @@
       const active = this._allGeom().filter(o => !o.undone && !(own && own.has(o.id)));
       if (!active.length) return { undone: null };
       const topRow = active[active.length - 1], top = topRow.id;
+      if (/^(arcseed|strseed|strwalk)-/.test(String(topRow.gid || ''))) return { undone: null };   // the opened building itself is not an edit: nothing left to take back
       const ids = this._isGestureGid(topRow.gid) ? active.filter(o => o.gid === topRow.gid).map(o => o.id) : [top];
       this._setUndone(ids, 1);
       await this._foldUpto(); this._emit();

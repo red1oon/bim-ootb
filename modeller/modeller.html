@@ -245,7 +245,7 @@
 <script src="../common/dict_save.js?v=aebb7e3f" onerror="console.warn('§OPLOG LOAD_FAIL dict_save.js: saves through it are not stored')"></script>
 <script src="kernel_ops.js?v=38ed2612" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=eb9d22b6" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=ce6ca6bb" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -274,7 +274,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=5ec5ea9e" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=be7cd0c8" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
@@ -288,10 +288,11 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="viewer_db_export.js?v=0d8f5169" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=e4d92c05" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<script src="bonsai_grid.js?v=a9bef050" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
-<script src="bonsai_gridmove.js?v=8e2e0b4a" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="grid_carry.js?v=d645fde1" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="bonsai_gridmove.js?v=5ce6c2ec" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
@@ -326,7 +327,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=cd9cef57" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=509014a3" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=f4eaef39" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=01a19fbb" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -2558,6 +2559,7 @@ slider.addEventListener('input', async () => { await scrubToShared(+slider.value
 const bGrid = document.getElementById('b-grid');
 window.Bonsai.grid.define();   // default column grid A–D × 1–3
 bGrid.onclick = () => {
+  if (!window.Bonsai.grid.active) window.Bonsai.grid.layOwn();
   const on = window.Bonsai.grid.show(!window.Bonsai.grid.active);
   bGrid.classList.toggle('on', on);
   audioCue('tick');
@@ -2573,16 +2575,16 @@ const GM_CANCEL = _ico('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') + '<span>
 let gridMoving = false, _dragGrid = null, gmPreview = null;
 function nearestGridline(x, y) {
   const G = window.Bonsai.grid; let best = null, bd = 0.6;
-  G.xs.forEach((gx, i) => { const d = Math.abs(x - gx); if (d < bd) { bd = d; best = { id: 'gx' + i, axis: 'x', coord: gx }; } });
-  G.ys.forEach((gy, j) => { const d = Math.abs(y - gy); if (d < bd) { bd = d; best = { id: 'gy' + j, axis: 'y', coord: gy }; } });
+  const by = (ax, i, v) => { const r = (ax === 'x' ? G.xreach : G.yreach)[i]; return !r || (v >= r[0] - 0.6 && v <= r[1] + 0.6); };   // §GRID-OWN: a line is taken where it runs
+  G.xs.forEach((gx, i) => { const d = by('x', i, y) ? Math.abs(x - gx) : Infinity; if (d < bd) { bd = d; best = { id: 'gx' + i, axis: 'x', coord: gx }; } });
+  G.ys.forEach((gy, j) => { const d = by('y', j, x) ? Math.abs(y - gy) : Infinity; if (d < bd) { bd = d; best = { id: 'gy' + j, axis: 'y', coord: gy }; } });
   return best;
 }
-function gmPreviewLine(axis, coord) {
+function gmPreviewLine(axis, coord, i) {
   if (gmPreview) { scene.remove(gmPreview); gmPreview = null; }
   const G = window.Bonsai.grid;
   const gz = (G.z || 0) + 0.03;   // §GRID-SPAN-GATE: a column-derived grid sits at the columns' foot, not z=0
-  const a = axis === 'x' ? [new THREE.Vector3(coord, G.ys[0], gz), new THREE.Vector3(coord, G.ys[G.ys.length - 1], gz)]
-                         : [new THREE.Vector3(G.xs[0], coord, gz), new THREE.Vector3(G.xs[G.xs.length - 1], coord, gz)];
+  const sp = G.span(axis, i == null ? -1 : i), a = axis === 'x' ? [new THREE.Vector3(coord, sp[0], gz), new THREE.Vector3(coord, sp[1], gz)] : [new THREE.Vector3(sp[0], coord, gz), new THREE.Vector3(sp[1], coord, gz)];
   gmPreview = new THREE.Line(new THREE.BufferGeometry().setFromPoints(a), new THREE.LineBasicMaterial({ color: 0xffd24f }));
   scene.add(gmPreview);
 }
@@ -2597,6 +2599,21 @@ const GM_RED = 0xc81e1e;        // §DAGEVU: a refused host/opening pair (the dr
 function gmClearTints() {
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return;
   g.children.forEach(m => { if (m.isMesh && m.material && m.material.emissive) m.material.emissive.setHex(0x000000); });
+}
+// §GRID-LIVE (prompts/SPEC_MOVE_GRID.md §4 — Witness: W-GRID-LIVE): while the line is dragged each held mesh is SHOWN at the plan's result, by a transform on the mesh (its vertices are world positions,
+// so the transform is the fold's own arithmetic: bonsai_library.js foldInsert, TRANSLATE / SCALE about the least edge). Nothing is written. preview = null takes it off.
+let _gmLive = new Map(), _gmLiveMs = [];
+function gmLive(preview) {
+  const t0 = performance.now(), byFid = window.Bonsai.gridmove.meshByFid(), box = window.Bonsai.gridmove._boxByFid(), next = new Map();
+  if (preview) {
+    preview.commands.forEach(c => { const b = box[c.featureId]; if (!b || (c.axis !== 'x' && c.axis !== 'y')) return; const k = c.axis === 'x' ? 0 : 1, T = next.get(c.featureId) || { f: [1, 1], d: [0, 0] };
+      if (c.action === 'TRANSLATE') T.d[k] += c.delta || 0; else { const f = c.newScale != null ? c.newScale : 1, mn = b[2 * k] * T.f[k] + T.d[k]; T.d[k] = f * T.d[k] + mn * (1 - f) + (c.translateDelta || 0); T.f[k] *= f; } next.set(c.featureId, T); });
+    preview.riders.forEach(r => next.set(r.featureId, { f: [1, 1], d: [r.dx || 0, r.dy || 0] }));
+  }
+  _gmLive.forEach((T, f) => { if (next.has(f)) return; const m = T.mesh; m.scale.set(1, 1, 1); m.position.set(0, 0, m.position.z); m.updateMatrixWorld(true); });
+  next.forEach((T, f) => { const m = byFid[f]; if (!m) { next.delete(f); return; } T.mesh = m; m.scale.set(T.f[0], T.f[1], 1); m.position.set(T.d[0], T.d[1], m.position.z); m.updateMatrixWorld(true); });
+  _gmLive = next; if (preview) _gmLiveMs.push(performance.now() - t0);
+  if (window.A && A.requestRender) A.requestRender();
 }
 function gmTint(commands, riders, excludedFids, dagevu) {
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return { t: 0, s: 0, x: 0, h: 0, r: 0 };
@@ -2797,13 +2814,7 @@ async function gsgAddOne() {
   await commitGridMove({ ops: built.ops });
 }
 function enterGridMove() {
-  // §GRID-SPAN-GATE: measured on a real Open (HospitalGarage) the authoring grid was still the default A–D×1–3 while the walker
-  // had measured a 17×29 column lattice. When the walker is column-framed and the grid is the UNTOUCHED default, lay the building's
-  // own lattice lines as the grid (a user/witness-authored grid is never replaced).
-  if (window.Bonsai.grid._isDefault && window.swbGridSpec) {
-    const spec = window.swbGridSpec();
-    if (spec) { window.Bonsai.grid.define(spec); console.log('§GRID-SPAN grid=column-derived xs=' + spec.xs.length + ' ys=' + spec.ys.length + ' (the walker\'s measured lattice; was the default A–D×1–3)'); }
-  }
+  window.Bonsai.grid.layOwn();   // §GRID-OWN: the file's own lines, else the columns' lines, in place of the untouched default
   if (!window.Bonsai.grid.active) { window.Bonsai.grid.show(true); bGrid.classList.add('on'); }
   GROUND.constant = -(window.Bonsai.grid.z || 0);   // §GRID-SPAN-GATE: the drag plane IS the grid's plane (0 for every authored grid — unchanged)
   gridMoving = true; _dragGrid = null; bGridMove.innerHTML = GM_CANCEL; controls.enabled = false; applyModeCursor();   // grab gridlines, not the camera
@@ -2816,6 +2827,8 @@ function exitGridMove() {
   GROUND.constant = 0;
   gridMoving = false; _dragGrid = null; bGridMove.innerHTML = GM_MOVE; controls.enabled = true; applyModeCursor();
   if (gmPreview) { scene.remove(gmPreview); gmPreview = null; } gmClearTints();
+  if (_gmLiveMs.length) { const s = _gmLiveMs.slice().sort((a, b) => a - b); console.log('§GRID-LIVE frames=' + s.length + ' median_ms=' + s[s.length >> 1].toFixed(1) + ' max_ms=' + s[s.length - 1].toFixed(1)); _gmLiveMs = []; }
+  gmLive(null);
   if (window.Bonsai.gridmove && window.Bonsai.gridmove.resetOverrides) window.Bonsai.gridmove.resetOverrides();   // §GREEN-EXCLUDE: end of session
   // §SCALE_CHECK_FIX (Finding 1): drop the per-drag attach-map/mesh/box caches — covers BOTH exit paths (Escape
   // cancel mid-drag, and commitGridMove()'s own success call into exitGridMove()) so the NEXT drag always
@@ -2840,7 +2853,7 @@ canvas.addEventListener('pointerdown', (e) => {
         // reflected exactly as commit() would see it (riders + overrides), not just this one mesh.
         try {
           const preview = window.Bonsai.gridmove.previewCommands(_dragGrid.id, _dragGrid.delta);
-          const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
+          gmLive(preview); const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
           setStat(gmStatText(_dragGrid, r2, preview));
         } catch (err) { }
       } else {
@@ -2865,7 +2878,7 @@ canvas.addEventListener('pointerdown', (e) => {
     // fed to beginDragSession() so elementData() can scope governance to near that point, not the whole
     // building. Already had this data on hand (`hit`); only NEW work is passing it through.
     const orthoAt = gl.axis === 'x' ? hit.y : hit.x;
-    _dragGrid = { ...gl, downAt: gl.axis === 'x' ? hit.x : hit.y }; gmPreviewLine(gl.axis, gl.coord); setStat('drag grid ' + gl.id + ' (' + gl.axis + ')');
+    _dragGrid = { ...gl, downAt: gl.axis === 'x' ? hit.x : hit.y }; gmPreviewLine(gl.axis, gl.coord, +gl.id.slice(2)); setStat('drag grid ' + (gl.axis === 'x' ? window.Bonsai.grid.xlabels : window.Bonsai.grid.ylabels)[+gl.id.slice(2)] + ' · ' + gl.id + ' (' + gl.axis + ')');
     // §SCALE_CHECK_FIX (Finding 1): gridline-grab = the drag session boundary — cache the attach-map engine +
     // mesh/box maps ONCE here so every pointermove frame below reuses them instead of rebuilding from scratch.
     if (window.Bonsai.gridmove && window.Bonsai.gridmove.beginDragSession) window.Bonsai.gridmove.beginDragSession(gl.axis, orthoAt);
@@ -2882,17 +2895,18 @@ canvas.addEventListener('pointermove', (e) => {
   if (!raycaster.ray.intersectPlane(GROUND, hit)) return;
   if (!_dragGrid) {                                            // HOVER: highlight the grabbable gridline so it's discoverable
     const gl = nearestGridline(hit.x, hit.y);
-    if (gl) gmPreviewLine(gl.axis, gl.coord); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
+    if (gl) gmPreviewLine(gl.axis, gl.coord, +gl.id.slice(2)); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
     return;
   }
   const cur = _dragGrid.axis === 'x' ? hit.x : hit.y;
   _dragGrid.delta = cur - _dragGrid.downAt;
-  gmPreviewLine(_dragGrid.axis, _dragGrid.coord + _dragGrid.delta);
+  gmPreviewLine(_dragGrid.axis, _dragGrid.coord + _dragGrid.delta, +_dragGrid.id.slice(2));
   // PREVIEW which walls move/stretch — previewCommands() applies §STRETCH-RIDE (openings ride, never their own
   // raw command) AND §GREEN-EXCLUDE (opt-out) BEFORE tinting, so this can never disagree with commit() below
   // (both call the SAME bonsai_gridmove.js pipeline).
   let lbl = _dragGrid.id + ' Δ' + (_dragGrid.delta >= 0 ? '+' : '') + _dragGrid.delta.toFixed(2) + 'm';
   try { const preview = window.Bonsai.gridmove.previewCommands(_dragGrid.id, _dragGrid.delta);
+    gmLive(preview);
     const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
     setStat(gmStatText(_dragGrid, r2, preview));
     if (preview.dimLabel) lbl += ' · ' + preview.dimLabel;   // §DAGEVU: the engine's measured readout (wall w→w', held/ride/REFUSED) — the SAME string the status line carries
@@ -2988,7 +3002,7 @@ async function commitGridMove(extra) {
   const _erSpanBefore = _erSpanState();                        // §EDIT-REPORT: the span tally before the op enters the fold
   window.__lastGateDetail = null;                              // §EDIT-REPORT: _runGate can return before judging; never report the last edit's result
   try {
-    const res = await window.Bonsai.gridmove.commit(id, delta, extra);
+    const res = await window.Bonsai.gridmove.commit(id, delta, extra); gmLive(null);   // the fold has written what was shown
     // §STRETCH-1 (W-SDG-GATE): gate the STRETCH like a move — RED (a stretched wall now clashing, or a door fallen
     // out of its host) / ORANGE (clearance). The changed set = the engine's recompose commands' featureIds
     // PLUS §STRETCH-RIDE riders (RESUME_CASCADE_INTO_STRETCH.md §STRETCH-RIDE — Witness: W-STRETCH-RIDE): a rider's
@@ -5031,7 +5045,7 @@ async function doUndo() {
   const MH = window.ModellerHistory;
   if (MH && MH.undo) {
     if (MH.undo() === false) { const r0 = await window.Bonsai.oplog.undo(); if (r0.undone != null) { if (selectedId === r0.undone) highlight(null); audioCue('clear'); setStat('undo #' + r0.undone); _redrawAllDiscWalks(); syncHistory(); } return; }   // §L35 the history tree is per session: after a reload it is empty, the restored op-log still undoes
-    const r = await (MH.pending() || Promise.resolve({}));
+    const r = await (MH.pending() || window.Bonsai.oplog.undo());   // §ONE-UNDO: the step back over "Opened …" flips nothing, so the key takes back the last edit kept in the log
     if (r.undone != null) { if (selectedId === r.undone) highlight(null); audioCue('clear'); setStat('undo #' + r.undone); }
     _redrawAllDiscWalks();   // §WALK-GESTURE-DRAW: the fold rebuilt the group — restore (or hide) the walk layer
     syncHistory();
@@ -5043,7 +5057,7 @@ async function doRedo() {
   const MH = window.ModellerHistory;
   if (MH && MH.redo) {
     if (MH.redo() === false) { const r0 = await window.Bonsai.oplog.redo(); if (r0.redone != null) { audioCue('tick'); setStat('redo #' + r0.redone); _redrawAllDiscWalks(); syncHistory(); } return; }   // §L35 as undo
-    const r = await (MH.pending() || Promise.resolve({}));
+    const r = await (MH.pending() || window.Bonsai.oplog.redo());
     if (r.redone != null) { audioCue('tick'); setStat('redo #' + r.redone); }
     _redrawAllDiscWalks();   // §WALK-GESTURE-DRAW
     syncHistory();

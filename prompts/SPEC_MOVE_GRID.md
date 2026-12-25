@@ -26,6 +26,10 @@ Parent: BIMCompiler `prompts/MODELLER_MASTER.md` ▶▶ RESUME HERE (owner's dec
 - Classes held: the list as today, and IfcMember, IfcPlate.
 - Tried on the Structure model, C1 by 0.5 m, before it was wired: 65 moved, 44 stretched, 459 of 459 touching pairs still touch; −0.5 m: 456 (3 pairs of footings part); 26 ms.
 **Witness:** both ends judged on every bay line of a model, wider and narrower: no member's section changes, no touching pair parts but those named, the other end stays to 1 mm; red on main's engine.
+**RESULT of the rule (node, 2026-12-26):** `witness_grid_carry.js`: Hospital's 84 column lines, 168 pulls, no end moved by other than 0 or d, no section changed, 1 of 300 touching column / beam pairs parted; the old engine on a three-column frame parts a column from its beam.
+### §3b Frames turned against the page (OPEN)
+The Garage stands at 2 degrees: a line square to the page runs off its own columns with length (1.7 m in 50 m), so everything on such a line is not everything on the building's line. It keeps the near-the-hand limit of today. Same root as the slanted stated lines (§2): the plan has to be made in the
+line's own direction, and the stretch written as the HINGE command the block shift uses (`bay_add.js`), which the drawn solids' worker does not know yet.
 ## §4 The frame moves with the hand (W-GRID-LIVE)
 **Issue:** during the drag the elements are only coloured; they change on release.
 - While the line is dragged each held mesh is shown at the plan's result (a transform on the mesh, nothing written); on release the fold replaces it, on Esc it is taken off. One owner of the numbers: the same `previewCommands` the commit uses.
