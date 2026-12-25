@@ -169,7 +169,7 @@ const PRECACHE_ASSETS = [
   'theme/default/images/WorkFlow24.png',
   'theme/default/images/ZoomAcross24.png',
   'theme/default/images/Account16.png', 'theme/default/images/BPartner16.png', 'theme/default/images/Calculator16.png', 'theme/default/images/Calendar16.png', 'theme/default/images/Location16.png', 'theme/default/images/Locator16.png', 'theme/default/images/Online16.png', 'theme/default/images/PAttribute16.png', 'theme/default/images/PickOpen16.png', 'theme/default/images/Product16.png',   // §LF-FORMFIELDS the field editors' own buttons, default theme verbatim
-  'ad_recent.js', 'ad_form_layout.js', 'ad_userdef.js', 'desktop_frame.js', 'desktop_user.js', 'ad_display.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
+  'ad_recent.js', 'ad_form_layout.js', 'ad_userdef.js', 'desktop_frame.js', 'desktop_user.js', 'ad_display.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'ad_theme_icons.js', 'ad_sorttab.js', 'ad_treetab.js', 'ad_helpwindow.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
   'pg_view_sql.js',   // the Postgres->SQLite view translator (window.PgViewSql): core views + plugin packs (§24, W-PLUGIN-SQLFN)
   'pipo_packin.js',   // Pack In of a bundle's 2Packs (window.PipoPackIn), bim-compiler ERP_FRIENDLY_OPS_LENS.md §22, W-PLUGIN-PACKS
   'pipo_packout.js',  // Pack Out to a real 2Pack (window.PipoPackOut), §25, W-PACKOUT
@@ -188,7 +188,7 @@ const PRECACHE_ASSETS = [
   // module on every install that could never run. Dormant-by-design, per TRILOGY_STALE_CODE_AUDIT.md —
   // so the FILE stays; only the unconditional download goes. Whoever turns the bridge on has to add a
   // script tag anyway, and puts this line back in the same PR.
-  'db_export_safe.js', 'ad_infowin.js',   // Info Window engine (Info Product) — ERP_DEPTH_FILM.md §7
+  'db_export_safe.js', 'ad_dialog.js', 'ad_messagebox.js', 'ad_infowin.js', 'create_from.js', 'create_from_statement.js',   // Info Window engine (Info Product) — ERP_DEPTH_FILM.md §7
   'ad_gridtab.js',   // §GT — GridTab layer: one AD-driven tab contract (link/WhereClause/current row) for every window (W-GRIDTAB-LIVE)
   'ad_valrule.js',   // §P3 — AD_Val_Rule interpreter feeding the live FK pickers (W-PARITY-VALRULE)
   'seed_key.js',      // SEAM F10 — the ONE ERP seed IDB key owner (window.ERP_SEED_KEY)
@@ -234,6 +234,7 @@ const PRECACHE_ASSETS = [
   'doc_peek.js',
   'doc_poster.js',     // POSTING_PREVIEW_PANEL.md — per-doc GL derivation (UMD, window.DocPoster), == fact_acct(318)
   'erp_preview.js',    // Posting-Preview seam (window.ERPPreview) — sql.js facade + gate + reuse AcctsPosted renderer
+  'ad_tab_context.js',
   'ad_callout.js',
   'processes/AcctSchemaCopyAcct.js',
   'processes/PackOut.js',   // Pack Out process (org.adempiere.pipo.PackOut), §25

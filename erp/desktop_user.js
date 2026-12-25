@@ -33,11 +33,11 @@
     out.push('');
     q("SELECT t.tablename AS t, a.accesstyperule AS k, a.isreadonly AS ro, a.isexclude AS x FROM ad_table_access a JOIN ad_table t ON t.ad_table_id=a.ad_table_id WHERE a.isactive='Y' AND a.ad_role_id=" + Number(s.role.id)).forEach(function (a) {   // MTableAccess.toStringX :101-116
       out.push(E('AD_Table_ID') + '=' + a.t + ' - ' + (a.k === 'E' ? 'CanExport=' + (a.x !== 'Y') : a.k === 'R' ? 'CanReport=' + (a.x !== 'Y') : E('IsReadOnly') + '=' + (a.ro === 'Y')) + ' - ' + (a.x === 'Y' ? H().msg('Exclude', 'Exclude') : H().msg('Include', 'Include'))); });
-    return out.join('\n').replace(/\n+$/, '');
+    return out.join('\n').replace(/\n+$/, '') + '\n\n';   // MRole.toStringX :730-737 ends each block with an empty line
   }
   function clickLabel() {
     if (phone()) return phonePopup();
-    var d = F().dialog(H().msg('RoleInfo', 'Role Info')); d.box.id = 'idmp-roleinfo'; d.body.appendChild(el('div', 'df-text', roleInfo())); d.ok(function () {}, true); log('role info');
+    global.AdMessageBox.info(roleInfo(), H().msg('RoleInfo', 'Role Info')); log('role info');
   }
   function phonePopup() {   // openMobileUserPanelPopup: name <address>, role, tenant.organisation, warehouse, then the links
     var old = $('idmp-userpop'); if (old) { old.remove(); return; }

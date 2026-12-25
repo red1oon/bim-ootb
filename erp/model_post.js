@@ -266,7 +266,31 @@
     var cd = trx.find('m_costdetail', { c_acctschema_id: as.c_acctschema_id, m_attributesetinstance_id: ma.m_attributesetinstance_id || 0, m_inoutline_id: reversalLineId, m_product_id: productId })[0];
     return cd && LBL_BREAK !== 'nofind' ? D(cd.amt) : null;
   }
-  // Doc_InOut — loadDocumentDetails :84-113, loadLines :121-153, createFacts :185-1120 (MMS-SO, MMR-PO ported; MMR-SO / MMS-PO named)
+  // Doc_InOut :934-1006 — the cost of a vendor return line with an original order line: the RMA line's Amt less/plus that order line's tax, in the schema's currency, x qty. null = there is none
+  function vendorReturnCost(trx, io, as, dl) {
+    var rl = nz(dl.row.m_rmaline_id) ? trx.get('m_rmaline', dl.row.m_rmaline_id) : null, rio = rl && nz(rl.m_inoutline_id) ? trx.get('m_inoutline', rl.m_inoutline_id) : null, ol = rio && nz(rio.c_orderline_id) ? trx.get('c_orderline', rio.c_orderline_id) : null;
+    if (!ol) return null;
+    var c = D(rl.amt), o = trx.get('c_order', ol.c_order_id), pl = o ? trx.get('m_pricelist', o.m_pricelist_id) : null, tax = nz(ol.c_tax_id) ? T.tax(trx, ol.c_tax_id) : null, sp = T.precisionOf(trx, ol.c_currency_id);
+    var zero = function (t) { return D(t.rate).signum() === 0; }, addDistributed = function () { var base = c; trx.find('c_tax', { parent_tax_id: tax.c_tax_id }).forEach(function (t) { if (!zero(t) && Y(t.isdistributetaxwithlineitem)) c = c.add(T.calcTax(trx, t, base, false, sp)); }); };
+    if (tax && pl && Y(pl.istaxincluded)) {                                                      // Goodwill: correct included tax :946-970
+      var ct = T.calcTax(trx, tax, c, true, sp);
+      if (Y(tax.issummary)) { c = c.subtract(ct); addDistributed(); } else if (!zero(tax) && !Y(tax.isdistributetaxwithlineitem)) c = c.subtract(ct);
+    } else if (tax) { if (Y(tax.issummary)) addDistributed(); else if (Y(tax.isdistributetaxwithlineitem)) c = c.add(T.calcTax(trx, tax, c, false, sp)); }   // :971-991
+    if (String(ol.c_currency_id) !== String(as.c_currency_id)) {                                 // :993-999, conversion type = the original receipt's order (getC_ConversionType_ID :1254-1275)
+      var orma = nz(io.m_rma_id) ? trx.get('m_rma', io.m_rma_id) : null, oio = orma && nz(orma.inout_id) ? trx.get('m_inout', orma.inout_id) : null, oo = oio && nz(oio.c_order_id) ? trx.get('c_order', oio.c_order_id) : null;
+      c = convertCosting(trx, mc(), c, ol.c_currency_id, as.c_currency_id, io.dateacct, oo ? oo.c_conversiontype_id : null, io.ad_org_id);
+      if (c == null) return { err: 'No conversion from ' + ol.c_currency_id + ' to ' + as.c_currency_id };
+    }
+    return c.multiply(dl.qty).negate();
+  }
+  // Doc_InOut.createVendorRMACostDetail :1155-1225 — IsSOTrx=N, the amount signed as the qty; a Batch/Lot product without an instance: one detail per MA row (each with the WHOLE amount, as legacy)
+  function vendorReturnCostDetail(trx, as, ctx, dl, p, costs) {
+    var M = mc(), amt = costs.signum() !== dl.qty.signum() ? costs.negate() : costs, rev = nz(dl.reversalLine_ID) && (ML.isNewId(dl.id) || Number(dl.id) > Number(dl.reversalLine_ID));
+    var one = function (asi, q) { var o = rev ? M.getShipment(trx, as, dl.m_product_id, asi, dl.reversalLine_ID, 0) : null; return M.createShipment(trx, as, dl.ad_org_id, dl.m_product_id, asi, dl.id, 0, amt, q, dl.description, false, dl.dateAcct || ctx.dateAcct, o ? o.m_costdetail_id : 0); };
+    if (M.costingLevel(trx, p, as) !== 'B' || nz(dl.m_attributesetinstance_id)) return one(dl.m_attributesetinstance_id || 0, dl.qty);
+    return trx.find('m_inoutlinema', { m_inoutline_id: dl.id }).every(function (ma) { return one(ma.m_attributesetinstance_id || 0, D(ma.movementqty).negate()); });
+  }
+  // Doc_InOut — loadDocumentDetails :84-113, loadLines :121-153, createFacts :185-1120
   function Doc_InOut(trx, io, as, F) {
     var dt = T.dt(trx, docTypeIdOf(trx, 'm_inout', io)), so = Y(io.issotrx),   /* Doc.getC_DocType_ID :1911-1925 */ dbt = dt.docbasetype, M = mc();
     var ctx = Doc(trx, 'm_inout', io, { dateDoc: io.movementdate });
@@ -420,7 +444,34 @@
       }
       return true;
     }
-    F.err = 'Doc_InOut ' + dbt + (so ? ' SO' : ' PO (vendor return :922-1120)') + ' — §MODEL-UNPORTED-DEP not ported in this pass'; return false;
+    if (dbt === 'MMS' && !so) {                                                               // *** Purchasing - Return :922-1112
+      for (var v = 0; v < lines.length; v++) {
+        var vl = lines[v], vp = T.product(trx, vl.m_product_id), vrev = isReversalLine(vl), vcost = BigDecimal.ONE;   // :1057 a reversal starts from ONE, "update below"
+        if (!vrev) {
+          vcost = vendorReturnCost(trx, io, as, vl); if (vcost && vcost.err) { F.err = vcost.err; return false; }
+          if (vcost == null) {                                                                 // :1008-1052 no original order line: the current costs
+            var vmas = M.costingLevel(trx, vp, as) === 'B' && !nz(vl.m_attributesetinstance_id) ? trx.find('m_inoutlinema', { m_inoutline_id: vl.id }) : null;
+            if (vmas) { vcost = Z; vmas.forEach(function (ma) { vl.pcQty = D(ma.movementqty); vl.pcAsi = ma.m_attributesetinstance_id; vcost = vcost.add(lineProductCosts(trx, F, ctx, vl, true, true)); }); }
+            else vcost = lineProductCosts(trx, F, ctx, vl, false, false);
+            if (vcost == null || vcost.signum() === 0) { F.err = 'Resubmit - No Costs for ' + vp.name; return false; }
+          }
+        }
+        var vdr = createLine(F, ctx, vl, ACCT.nir(trx, io.c_bpartner_id, as.c_acctschema_id), as.c_currency_id, vcost, null);   // :1060-1062 DR NotInvoicedReceipts
+        if (!vdr) { F.err = 'CR not created: ' + vl.id; return false; }
+        vdr.m_locator_id = vl.m_locator_id; locFromBPartner(trx, vdr, io.c_bpartner_location_id, true); locFromLocator(trx, vdr, vl.m_locator_id, false); vdr.qty = N(vl.qty.negate());
+        if (vrev && !updateReverseLine(F, vdr, TABLE_ID.m_inout, revId, vl.reversalLine_ID, 1)) {   // :1074-1087
+          if (!T.isStocked(vp)) { removeLine(F, vdr); continue; }
+          F.err = 'Original Receipt not posted yet'; return false;
+        }
+        var vcr = createLine(F, ctx, vl, productAcct(trx, vl.m_product_id, isService(vp) ? 'p_expense_acct' : 'p_asset_acct', as), as.c_currency_id, null, vcost);   // :1090-1095 CR Product Asset
+        if (!vcr) { F.err = 'DR not created: ' + vl.id; return false; }
+        vcr.m_locator_id = vl.m_locator_id; locFromBPartner(trx, vcr, io.c_bpartner_location_id, true); locFromLocator(trx, vcr, vl.m_locator_id, false);
+        if (vrev && !updateReverseLine(F, vcr, TABLE_ID.m_inout, revId, vl.reversalLine_ID, 1, vdr)) { F.err = 'Original Receipt not posted yet'; return false; }   // :1106-1115
+        if (!vendorReturnCostDetail(trx, as, ctx, vl, vp, vcost)) { F.err = 'SaveError'; return false; }   // :1117-1122
+      }
+      return true;
+    }
+    F.err = 'DocumentType unknown: ' + dbt; return false;
   }
   function isBalancedAcct(F) { var s = Z; F.lines.forEach(function (l) { s = s.add(D(l.amtacctdr)).subtract(D(l.amtacctcr)); }); return s.signum() === 0; }
 
@@ -807,9 +858,9 @@
   // Doc_Inventory (acct/Doc_Inventory.java :40-520) - loadDocumentDetails :80-104, loadLines :111-187, createFacts :212-518. Physical Inventory / Internal Use / Cost Adjustment (spec §67).
   //   DR Product Asset / CR (the line's Charge expense | the warehouse Inventory Differences account | for a Cost Adjustment the product Cost Adjustment account) at the line's cost x signed Qty
   //   (Cost Adjustment: the NewCost-CurrentCost difference x the cost's current Qty); the cost detail (MCostDetail.createInventory) is written for every line.
-  function convertCosting(trx, M, amt, from, to, date) {   // MConversionRate.convert(.., isCosting=true) :126-148 - rate x amt, HALF_UP to the COSTING precision only when the scale exceeds it
+  function convertCosting(trx, M, amt, from, to, date, convType, org) {   // MConversionRate.convert(.., isCosting=true) :126-148 - rate x amt, HALF_UP to the COSTING precision only when the scale exceeds it
     if (String(from) === String(to) || D(amt).signum() === 0) return D(amt);
-    var r = rate(trx, from, to, date, 0); if (!r) return null; var v = r.multiply(D(amt)), p = M.costingPrecision(trx, { c_currency_id: to });
+    var r = rate(trx, from, to, date, convType || 0, org); if (!r) return null; var v = r.multiply(D(amt)), p = M.costingPrecision(trx, { c_currency_id: to });
     return v.scale() > p ? v.setScale(p, HU) : v;
   }
   function Doc_Inventory(trx, inv, as, F) {

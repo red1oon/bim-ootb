@@ -39,6 +39,7 @@ var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms);
       await pg.waitForSelector('#idmp-login-users .idmp-login-user', { timeout: 15000 });
       await pg.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('" + user + "'))"); await pg.waitForSelector('#idmp-login-step2:visible');
       if (role != null) { try { await pg.selectOption('#idmp-login-role', String(role)); } catch (e) {} }
+      await require('./signin_org.js').chooseOwnOrg(pg, client);
       await pg.click('#idmp-login-ok');
       await pg.waitForFunction(function () { return document.querySelector('#idmp-tree') && document.querySelector('#idmp-tree').children.length > 0; }, null, { timeout: 60000 }); await sleep(1500);
     }
