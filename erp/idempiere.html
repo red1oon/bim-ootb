@@ -670,7 +670,7 @@
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
 <script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="ad_message_overlay.js?v=a387d4b4"></script>
+<script src="ad_message_overlay.js?v=f0ebfcea"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
@@ -2072,7 +2072,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     document.querySelectorAll('#idmp-wintabs .idmp-wintab').forEach(function (t) { var b = el('button', 'df-link' + (t.classList.contains('active') ? ' sel' : ''), t.title); b.type = 'button'; b.addEventListener('click', function () { p.remove(); t.click(); }); p.appendChild(b); }); document.body.appendChild(p);
     setTimeout(function () { document.addEventListener('click', function f() { p.remove(); document.removeEventListener('click', f); }); }, 0);
   }
-  document.addEventListener('keydown', function (e) { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyW') { var b = document.querySelector('#idmp-wintabs .tt-list'); if (b && !document.body.classList.contains('idmp-signin')) { e.preventDefault(); b.click(); } } });
+  document.addEventListener('keydown', function (e) { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyW') { var b = document.querySelector('#idmp-wintabs .tt-list'); if (b && !document.body.classList.contains('idmp-signin')) { e.preventDefault(); b.click(); } }
+    if (e.altKey && !document.body.classList.contains('idmp-signin') && (e.key === 'PageUp' || e.key === 'PageDown')) { var ts = Array.from(document.querySelectorAll('#idmp-wintabs .idmp-hometab, #idmp-wintabs .idmp-wintab')), to = ts[ts.findIndex(function (t) { return t.classList.contains('active'); }) + (e.key === 'PageUp' ? -1 : 1)]; if (to) { e.preventDefault(); to.click(); } } });   // WindowContainer.onEvent :846-856: the tab before, the tab after
   function renderWinTabs() {
     var bar = $('idmp-wintabs'); bar.innerHTML = '';
     _howtoCtx();   // §10 H4 / §19.17 F4: the How To widget follows the place in view (legacy renderCtxHelp on window activation, ADWindowContent.java:164)
@@ -2300,7 +2301,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var pop = el('div'); pop.id = 'idmp-tb-query'; var items = AdToolbar.queryItems(list.map(function (q) { return q.name; }), _findMsg);
         items.forEach(function (t, i) { var b = el('button', 'more-row', t || '\u00a0'); b.type = 'button'; b.setAttribute('data-query', t);
           b.addEventListener('click', function () { pop.remove();
-            if (i === 0) { if (_queryDrop()) { console.log('§TB-QUERY none (query removed)'); _dataEvent('refreshed'); renderActiveTab(); } return; }   // :589 no query - refresh
+            if (i === 0) { if (_queryDrop()) { console.log('§TB-QUERY none (query removed)'); _dataEvent(null); renderActiveTab(); } return; }   // :589 no query - refresh
             if (i === items.length - 1) { _openFind(); return; }                                                                                    // :590-593 "** New Query **" opens the Find window
             _runUserQuery(tab, list[i - 1]); });
           pop.appendChild(b); });
@@ -2314,7 +2315,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var tabUU = (_sqlRows('SELECT AD_Tab_UU AS u FROM AD_Tab WHERE AD_Tab_ID=' + Number(tab.id))[0] || {}).u || '', p = AdFind.parseCode(e.code);
     var q = AdFind.advancedQuery(tab.tableName, p.rows, function (cn) { return byCol[cn] || null; }, { dialect: 'sqlite', tabUU: tabUU, history: p.history });
     _queryDrop(); _findByTab[_findKey()] = { where: q.where, code: e.code, name: e.name }; if (_openWins[_activeWin]) _openWins[_activeWin].onlyCurrentRows = false;
-    console.log('§TB-QUERY run name=' + JSON.stringify(e.name) + ' restrictions=' + q.restrictions.length + ' where=' + q.where); _dataEvent('refreshed'); renderActiveTab();
+    console.log('§TB-QUERY run name=' + JSON.stringify(e.name) + ' restrictions=' + q.restrictions.length + ' where=' + q.where); _dataEvent(null); renderActiveTab();
   }
   function renderToolbar() {
     if (_frame === 'P') { _paneBar(); if (!_paneLoading) _in('H', renderToolbar); return; }
@@ -3199,9 +3200,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _paneRelogic() { if (_frame === 'H' && _curWin() && _curTab() && _paneShown !== _paneVis(_paneList())) { renderPane(); renderToolbar(); } }   // a value typed in the header can show or hide a tab (IADTabbox.evaluate -> updateTabState)
   function _paneHide() { var b = $('idmp-detail-bar'), d = $('idmp-detail'); if (b) b.style.display = 'none'; if (d) { d.style.display = 'none'; d.innerHTML = ''; } _frameDrop(); }
   function _paneOpen(id) { var U = window.DesktopFrame, v = U && U.userPref ? (_sqlRows("SELECT value AS v FROM ad_preference WHERE attribute='" + id + "|DetailPane.IsOpen' AND ad_window_id=" + Number(_activeWin) + ' AND ad_user_id=' + Number((window.APP || {}).actor) + " AND isactive='Y'")[0] || {}).v : null; return window.innerWidth <= 760 ? false : v !== 'N'; }
-  function _paneHeight(ow, i) {   // the height the bar was dragged to; none = the theme's 35 %
-    var h = (ow.paneH || {})[i], d = $('idmp-detail'), c = $('idmp-content'), room = c.offsetHeight + d.offsetHeight + $('idmp-detail-bar').offsetHeight - 8; if (h != null) h = ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room));
-    d.style.flex = h != null ? '0 0 ' + h + 'px' : ''; c.style.padding = h != null && room - h < 28 ? '0 14px' : '';
+  function _paneHeight(ow, i) {   // the height the bar was dragged to; none = the theme's 35 %, for a child tab opened as the window's tab its least height (recorded in 12 of 12 states)
+    var h = (ow.paneH || {})[i], own = h == null && ((ow.win.tabs[i] || {}).tabLevel || 0) > 0 ? PANE_MIN : h, d = $('idmp-detail'), c = $('idmp-content'), room = c.offsetHeight + d.offsetHeight + $('idmp-detail-bar').offsetHeight - 8; if (h != null) h = ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room));
+    d.style.flex = own != null ? '0 0 ' + own + 'px' : ''; c.style.padding = h != null && room - h < 28 ? '0 14px' : '';
   }
   // ADTabpanel.onPageDetached :2327-2341: when a window is closed, the height of each open pane that was given one, and the width of each tree panel, become the user's preferences
   function _keepSizes(windowId) {
@@ -6587,7 +6588,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_frame === 'P') { _paneBar(); return; }
     var w = _curWin();
     // AbstractADWindowContent.dataStatusChanged :1974-2079: the data event's message, nothing for plain navigation. The position is the path row's link.
-    var sk = _newMode ? 'inserted' : _statusKey; status(sk ? _findMsg(AdToolbar.STATUS[sk], AdToolbar.STATUS[sk]) : '');
+    var sk = _newMode ? (_newMode.copyFrom != null ? 'copied' : 'inserted') : _statusKey; status(sk ? _findMsg(AdToolbar.STATUS[sk], AdToolbar.STATUS[sk]) : '');
     // FUNDAMENTAL LAW — iDempiere's status bar shows record info, not the storage engine. Provenance kept in the
     //   title (non-invent honesty) but OFF the visible bar (the "folded from SQLite WASM" tell is a dev artifact).
     var src = $('idmp-status-src'); if (src) { src.textContent = ''; src.title = 'folded from ad_seed.db via SQLite WASM (no server)'; }
