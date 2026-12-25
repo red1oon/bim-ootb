@@ -14,7 +14,7 @@
   "common/door/assist_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CLI_ERP_IVR.md"},
   "common/drag.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},
   "common/file_store.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/BIMDOC_OPEN_FILE_STORE.md"},
-  "common/grid_axes.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_MOVE_GRID.md"},
+  "common/grid_axes.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
   "common/help/help_dym.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/door/assist_core.js"],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md"]},
   "common/help/help_grammar.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/VOCAB_MESSAGE_CATALOG.md","prompts/HELP_QUERY_CORE_DESIGN.md"]},
   "common/help/help_guid.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},

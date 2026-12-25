@@ -161,7 +161,7 @@ const relKeys = (t, moved, boxes) => t.pg.evaluate((mv) => { const r = window.__
     const setup = await pg.evaluate((J) => { const G = window.Bonsai.grid; const cx = (G.xs[0] + G.xs[G.xs.length - 1]) / 2, cy = (G.ys[0] + G.ys[G.ys.length - 1]) / 2; window.__e2e.overhead(cx, cy, G.z + 215); return { z: G.z, xm: (G.xs[6] + G.xs[7]) / 2, y0: G.ys[J] }; }, 8);
     await t.sleep(500);
     const P = (x, y) => pg.evaluate((a, b, c) => window.__e2e.proj(a, b, c), x, y, setup.z);
-    const down = await P(setup.xm, setup.y0);
+    let down = await P(setup.xm, setup.y0); for (let i = 0; i < 40; i++) { await pg.evaluate((s) => { const G = window.Bonsai.grid; window.__e2e.overhead((G.xs[0] + G.xs[G.xs.length - 1]) / 2, (G.ys[0] + G.ys[G.ys.length - 1]) / 2, s.z + 215); }, setup); await t.sleep(300); const q = await P(setup.xm, setup.y0), still = Math.abs(q[0] - down[0]) + Math.abs(q[1] - down[1]) < 0.5; down = q; if (still && i > 1) break; }   // aim once the view stands still (software drawing)
     const reports = () => t.slog.filter(l => /§EDIT_REPORT \{/.test(l)).length, n0 = reports(), o0 = await t.oplog();
     await pg.mouse.move(down[0], down[1]); await t.sleep(80); await pg.mouse.down(); await t.sleep(120); await pg.mouse.up(); await t.sleep(800);
     const o1 = await t.oplog();

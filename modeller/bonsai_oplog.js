@@ -659,7 +659,7 @@
       const doVerify = opts.verify !== false;
       const v = doVerify ? await this._verifyAfterCommit(db) : { ok: res.committed, tip: res.tip, skipped: true };   // §2 V-INCR
       this._lastTip = v.tip;
-      await this._foldUpto();                                 // redraw the chain → the seeded boxes appear, gizmo-ready
+      if (opts.fold !== false) await this._foldUpto();        // redraw the chain → the seeded boxes appear, gizmo-ready (fold: false = more of the same building follows at once)
       this._emit();                                           // persist mo_<building> + notify (autosave)
       if (doVerify) this._scheduleIdleVerify();
       console.log(TAG + ' commitSeedGroup gid=' + gid + ' ops=' + res.ids.length + ' verify=' + (doVerify ? v.ok : 'SKIPPED(trusted commitGroup, tip=' + String(v.tip).slice(0, 12) + '…)') + ' idempotent=' + !!res.idempotent);
