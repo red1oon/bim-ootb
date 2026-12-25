@@ -651,7 +651,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=9b46adb1"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="boot_overlays.js?v=be03abf9"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=6347678b"></script><script src="boot_overlays.js?v=124218e8"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -719,16 +719,16 @@
 <script src="ad_gridtab.js?v=da996344"></script>
 <script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
-<script src="plugin_registry.js?v=9ec1b73a"></script>
+<script src="plugin_registry.js?v=c3643dad"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
      Engine == bim-compiler build/erp source (headless-proven W-NINJA-PILL). Load order: model→stage→bundle→create
      (bundle/create capture their deps at module-load) →starter, BEFORE plugin_overlay.js (the DOM host). -->
-<script src="ninja_model.js?v=be6c686b"></script>
-<script src="ninja_stage.js?v=13424a3c"></script>
+<script src="ninja_model.js?v=bd1ff3e6"></script>
+<script src="ninja_stage.js?v=06142123"></script>
 <script src="ninja_bundle.js?v=8e2a3057"></script>
 <script src="ninja_create.js?v=18f8159d"></script>
 <script src="ninja_starter.js?v=4edaa207"></script>
-<script src="ninja_export.js?v=1f94291c"></script>
+<script src="ninja_export.js?v=424a3260"></script>
 <script src="pg_view_sql.js?v=11ee8ab5"></script>  <!-- ONE Postgres->SQLite view translator (core views + plugin packs), ERP_FRIENDLY_OPS_LENS.md §24 -->
 <script src="pipo_packin.js?v=1c155a53"></script>
 <script src="pipo_packout.js?v=1c6b7b7b"></script>  <!-- Pack Out to a real 2Pack (ERP_FRIENDLY_OPS_LENS.md §25) -->  <!-- Pack In of a bundle's 2Packs (bim-compiler ERP_FRIENDLY_OPS_LENS.md §20.A/§22) -->
@@ -778,14 +778,14 @@
 <script src="ad_ddl_notnull.js?v=1ac81663"></script><script src="model_layer.js?v=f2958e4d"></script>
 <script src="doc_peek.js?v=559271cc"></script>
 <script src="model_initial_defaults.js?v=6b32d6e4"></script><!-- GENERATED setInitialDefaults of every model class (bim-compiler MIGRATE_INSTALL_TENANT.md §G1-SPEC, W-GENESIS-COMPLETE) -->
-<script src="model_trade.js?v=5fbcf1e4"></script>
+<script src="model_trade.js?v=fd084138"></script>
 <script src="model_ctor.js?v=7fea3ca7"></script>
 <script src="model_cost.js?v=5916c1d5"></script>
 <script src="model_match.js?v=3c75280a"></script>
 <script src="model_order.js?v=943e66d9"></script>
 <script src="model_invoice.js?v=1af94a53"></script>
 <script src="request_changed.js?v=4bd94938"></script>
-<script src="model_master.js?v=e06b9cb0"></script>
+<script src="model_master.js?v=3f6642d3"></script>
 <script src="model_rma.js?v=d8e96d21"></script>
 <script src="model_project.js?v=e3457624"></script>
 <script src="model_projectissue.js?v=7d97ffc0"></script>
@@ -801,7 +801,7 @@
 <script src="model_depositbatch.js?v=c084831b"></script><!-- MDepositBatch + line hooks DocAction, W-DOCACTION-4 -->
 <script src="model_inoutconfirm.js?v=a5f57b3e"></script><!-- MInOutConfirm + line hooks DocAction, W-DOCACTION-4 -->
 <script src="invoice_open.js?v=26030368"></script><script src="goal_engine.js?v=2ef1fc0f"></script><script src="model_pa.js?v=6078d8d3"></script><!-- CAPEX_DASHBOARD.md §5.24: the PA engine is CORE (MGoal); model_pa.js = the PA_Goal model class (MGoal.afterSave), W-PA-EDITOR -->
-<script src="model_post.js?v=ae8305d1"></script>
+<script src="model_post.js?v=e2cbb3d1"></script>
 <!-- §CP-SCRIPTS (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP) — the callout runtime + verbatim callout/process ports.
      Generated by bim-compiler scripts/pilot/cp_sync_tags.py; after bigdecimal.js + model_layer.js. -->
 <script src="ad_callout.js?v=4b128a8c"></script>
@@ -949,7 +949,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=d2dffba0"></script>
 <script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=3dadc013"></script>
+<script src="crud_overlay.js?v=72ac7fa4"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1179,6 +1179,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         mTbl++;
       });
       sdb.close();
+      window.BootOverlays.arrived(db);   // the arrived roles' access, before the persist below (legacy PackInHandler.updateRoleAccess)
       var clAfter = (SES && db) ? SES.listClients(db).length : -1;
       console.log('§IDEMPIERE shard-in ' + shardFile + ' tables=' + mTbl + ' rows=' + mRow + ' clients=' + clBefore + '→' + clAfter);
       // INSTALL = make it STICK: persist the merged tenant into the resident cache so the migrated client survives
@@ -3115,9 +3116,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     if (ctx && ctx.legal.length) {
       if (items.length) { var sp = el('div', null); sp.style.cssText = 'border-top:1px solid #4a2f44;margin:6px 0'; box.appendChild(sp); }
-      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr);
+      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr); var off = _docActionOff(tab, rec);
       _docActionItems(tab, rec, ctx).items.forEach(function (it) {   // ProcessButtonPopup.onEvent: the item is chosen in the same panel and its OK runs
-        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value);
+        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value); if (off) { b.disabled = true; b.style.opacity = '.5'; b.style.cursor = 'default'; }
         b.addEventListener('click', _bind(function () { ov.remove(); console.log('§FORM-PILL process record=' + ctx.recId + ' act=' + it.value); _docActionOk(tab, ctx, it); }));
         box.appendChild(b);
       });
@@ -4179,7 +4180,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     lead.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + gear + '</svg> ' + sel.length + ' selected';
     bar.appendChild(lead);
     // legal-action INTERSECTION across the selected DOC records (only tid 259 / DOC_FAMILY records contribute)
-    var ctxs = sel.map(function (r) { return _fsmCtx(tab, r); }).filter(Boolean);
+    var ctxs = sel.map(function (r) { var c = _fsmCtx(tab, r); return c && _docActionOff(tab, r) ? { legal: [] } : c; }).filter(Boolean);
     var inter = null;
     ctxs.forEach(function (c) { inter = (inter === null) ? c.legal.slice() : inter.filter(function (a) { return c.legal.indexOf(a) >= 0; }); });
     inter = inter || [];
@@ -4580,6 +4581,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // the record's document actions for the toolbar's Process list: only a tab whose DocAction button is flagged for the toolbar (ADTabpanel.getToolbarButtons :2153, GridField.isToolbarButton)
   function _gearCtx(tab, rec) { return (tab.fields || []).some(function (f) { return /^docaction$/i.test(f.columnName) && f.isDisplayed && /^[YB]$/.test(f.toolbarButton); }) ? _fsmCtx(tab, rec) : null; }
+  function _docActionOff(tab, rec) {   // the DocAction button is disabled: then its actions in the Process list are too (ProcessButtonPopup.render: menu.setDisabled), and no batch runs them
+    var f = (tab.fields || []).filter(function (x) { return /^docaction$/i.test(x.columnName); })[0], p = f ? _sqlRows('SELECT ad_process_id AS pid FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] : null;
+    return !!f && (_btnNoRun(Number(p && p.pid) || 0, 0) || recVal(rec, 'IsActive') === 'N');
+  }
   function _docActionName() { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE columnname='DocAction'")[0]; return r && r.n ? String(r.n) : 'Document Action'; }
   function _docActionItems(tab, rec, ctx) { return window.DocActions.dialog(_b3(window.__idmpDb), ctx.legal, recVal(rec, 'DocAction'), function (v) { return _famLbl(ctx.tid, 'action', v); }); }
   // WDocActionPanel: the list, the description under it, OK / Cancel. No valid action = no dialog (AbstractADWindowContent.actionButton0 :3764-3768).
@@ -6334,6 +6339,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // Record_ID = this record.
   // §NC1-BUTTON — Witness: W-NC1-UI (Year tab "Create Periods", AD_Process 100).
   var _procRecord = null;   // {recordId, table} of the button that opened the process pane; consumed by runProcess calls from the param form
+  // GridField.isEditable :524-537 — a button of a process, else of an info window, the role may not run is off
+  function _btnNoRun(pid, iw) { var rc = (pid || iw) && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null; return !!(rc && (pid ? !rc.gateProcess(pid).allowed : rc.info && !rc.info.has(iw))); }
   // _buttonCell(field) - the one button of a Button field in its own form cell (WButtonEditor). rec null = a new record, or a tab with no record (then it is off).
   var BTN_ICO = { docaction: 'settings', posted: 'bookOpen', record_id: 'search' };
   function _buttonText(f, v) {   // AdDisplay.buttonText with the dictionary's names behind it
@@ -6344,11 +6351,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _buttonCell(tab, rec, pk, f) {
     if (Number(f.referenceId) !== 28) return null;
     var col = f.columnName, lc = col.toLowerCase(), fld = el('div', 'idmp-fld idmp-btn-fld'), wrap = el('div', 'val'), v = rec ? recVal(rec, col) : null, nm = _buttonText(f, v), b = el('button', 'idmp-procbtn');
-    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0, role = pid && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null;
+    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0;
     if (lc === 'posted') { fld.classList.add('idmp-posted-fld'); b.classList.add('idmp-posted-btn'); if (v === 'Y') b.classList.add('is-posted'); }
     b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = f.description || ''; b.innerHTML = BTN_ICO[lc] && window.OverlayKit && OverlayKit.ico ? OverlayKit.ico(BTN_ICO[lc], 13) : ''; b.appendChild(el('span', null, nm));
     fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col); wrap.appendChild(b); fld.appendChild(wrap);
-    fld._noRun = !!(role && !role.gateProcess(pid).allowed); fld._off = !rec && !_newMode;
+    fld._noRun = _btnNoRun(pid, iw); fld._off = !rec && !_newMode;
     b.addEventListener('click', _bind(function () {   // actionButton :3658: save first, then by kind on the saved record
       _saveAndNavigate(function () {
         var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null, c = { recordId: id, table: tab.tableName, tableId: tab.tableId || null, row: r }; if (id == null || String(id) === '') return;
@@ -7126,9 +7133,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ── Leg 3 (RESUME_IDMP_FIDELITY §POSTED COLUMN) — surface iDempiere's AD `Posted` Button field as the
   //    native Posted COLUMN/button, ROLE-GATED to accounting roles. NON-INVENT: the gate reuses the existing
-  //    §AD-GATE posting-doc answer (table carries the AD Posted col) AND the role's MRole.isShowAcct; the status
-  //    label folds from the _Posted Status ref-list (AD_Reference 234); the click reuses the EXISTING accounting
-  //    seams (openPostedFor for actual GL facts when posted, openPreviewFor for the dry-run otherwise). No new verb.
+  //    §AD-GATE posting-doc answer (table carries the AD Posted col) AND the role's MRole.isShowAcct; the text
+  //    is the form button's (_buttonText, AD_Reference 234) and the click is legacy's (_postedClick). The dry-run preview (openPreviewFor) stays on window.IdmpPosting.
   function _acctRole() { return !!(_session && _session.role && _session.role.isShowAcct); }   // MRole.isShowAcct
   function _showPostedAffordance() { return _curPostingDoc && _acctRole(); }
   // the Posted button's click (AbstractADWindowContent.actionButton0 :3851-3931): a document neither processed nor CO / CL / RE / VO is refused (one without a status is not asked); Posted = Y opens the Account Viewer on it;

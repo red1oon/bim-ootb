@@ -773,7 +773,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('change', function (ev) {
       var el = ev.target, m; if (!el || !el.getAttribute) return;
-      if (el.getAttribute('data-pick') != null) { m = el.parentNode.querySelector('[data-ed]'); m.value = global.AdDisplay.date(el.value); ev.stopPropagation(); }
+      if (el.getAttribute('data-pick') != null && (m = el.parentNode.querySelector('[data-ed]'))) { m.value = global.AdDisplay.date(el.value); ev.stopPropagation(); }
       else if (el.getAttribute('data-col-time') != null) { m = el.parentNode.querySelector('[data-ed]'); ev.stopPropagation(); }
       if (m) { m.dispatchEvent(new Event('input', { bubbles: true })); m.dispatchEvent(new Event('change', { bubbles: true })); return; }
       if (el.getAttribute('data-ed')) { var v = _edGet(el), k = el.getAttribute('data-ed'); if (v === '' || (k === 'number' ? isFinite(Number(v)) : /^\d{4}-\d\d-\d\d/.test(v))) _edSet(el, v); }
