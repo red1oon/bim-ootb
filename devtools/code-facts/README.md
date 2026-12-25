@@ -174,8 +174,9 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 - a new field of the shared object is plain-named and has a reader: `code-facts broken` after a change lists every line that reads a field nothing sets any more (as an editor lists compile
   errors), and `code-facts unread` lists the fields set for nobody (`unread --reasons` says why each stays; `--cut --write` removes the ones safe by rule; `fences.json` names the files it never edits; a field set on purpose for nobody in the code, such as a console probe, carries `// KEEP: <why>` on the line of its write and is then listed as kept, never cut; `unread --twice` lists the functions defined in two files of one app); in the editor: **Code Facts: What did my change break?** puts the same rows in the Problems list, and **Code Facts: Fields this file sets that no app code reads** marks them in the open file);
 - after you change a CREATE or an ALTER: `code-facts broken --tables` lists each SQL statement and `DictSave` call that SQLite accepted at the base commit and refuses now, with its message
-  and the CREATE that changed (the button above shows these too). It judges what the Code Dictionary reads: app `.js` / `.mjs`, not pages, tests or a table name built at run time; a table that a
-  reference database also holds is answered from that database, so its change is listed as `not judged`;
+  and the CREATE that changed (the button above shows these too). It judges what the Code Dictionary reads: app `.js` / `.mjs`, not pages, tests or a table name built at run time; a changed
+  table is judged against the code's own CREATE, also when a reference database holds a table of that name; what still cannot be judged is listed as `not judged` with the reason
+  (a CREATE put together at run time, another file's CREATE left as it was, a table only the ERP's start creates);
 - before you ask for a review: `code-facts impact --changed` lists the witnesses of the functions you changed, those that PROVE a changed file first and the ones that only name it counted in
   one line; `--run` runs the fast ones (`tests/ci_fast_tier.json`) one at a time and reads each verdict from the witness's `§` line; every other one is listed with why it was not run (in the
   editor: **Code Facts: Run the witnesses of my change**). It gates nothing;
