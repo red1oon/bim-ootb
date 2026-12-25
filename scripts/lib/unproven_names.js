@@ -16,7 +16,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { namesIn, declaresOf } = require('../../witness_kit/proves.js'), { workingFiles, trackedFiles } = require('./tracked_files.js');
-const espree = () => require(require('../../witness_kit/paths.js').nodeModule('espree'));
+let _espree = null; const espree = () => _espree || (_espree = require(require('../../witness_kit/paths.js').nodeModule('espree')));
 const JS = /\.(?:js|mjs|cjs)$/, IN_TESTS = /(?:^|\/)tests\//;
 const isWitnessFile = f => JS.test(f) && (/(?:^|\/)(?:tests?|witness)\//.test(f) || /^(?:probe|poc)_|witness/.test(path.basename(f)));
 const filesOf = root => workingFiles(root) || trackedFiles(root);
@@ -28,10 +28,10 @@ function parse(src) {
   for (const o of [{ sourceType: 'script', ecmaFeatures: { globalReturn: true } }, { sourceType: 'module' }]) try { return espree().parse(text, Object.assign({}, opt, o)); } catch (e) { /* the next kind */ }
   return null;
 }
-const isNode = v => !!v && typeof v.type === 'string';
-function walk(node, visit, parents) {
-  parents = parents || []; visit(node, parents); parents.push(node);
-  for (const k of Object.keys(node)) { if (k === 'comments' || k === 'loc' || k === 'range') continue; const v = node[k]; if (Array.isArray(v)) { for (const c of v) if (isNode(c)) walk(c, visit, parents); } else if (isNode(v)) walk(v, visit, parents); }
+/** Every node with the nodes it stands in, by the parser's own table of child keys. */
+function walk(node, visit, parents, keys) {
+  parents = parents || []; keys = keys || espree().VisitorKeys; visit(node, parents); parents.push(node);
+  for (const k of keys[node.type] || []) { const v = node[k]; if (Array.isArray(v)) { for (const c of v) if (c) walk(c, visit, parents, keys); } else if (v) walk(v, visit, parents, keys); }
   parents.pop();
 }
 /** The names a file's own strings hold: what it prints. */
