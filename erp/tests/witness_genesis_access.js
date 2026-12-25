@@ -5,8 +5,9 @@
 // THE ISSUES: A1 a role of a client made by genesis lacks an access row MRole.updateAccessRecords gives it, or holds one beyond the level rule (or its flags / org / user rows are not MSetup's)
 //   · A2 it differs from the role legacy's own Initial Client Setup made on the pilot · A3 the second implementation (grantFullAccess) is still in the code · A4 a workflow-bound or an
 //   info-window-bound menu entry stays closed to it (the two kinds the old copy skipped).
-// ORACLES: A1 = the level rule of MRole.java:529-640 written out HERE, not taken from the port; A2 = fixtures/genesis_roles_pilot_1000000.json, the pilot's client 1000000 (GA_RECORD=1 reads it again, read only).
-// GA_BREAK=A1 | A2 | A3 | A4 turns that row FAIL. Run: node erp/tests/witness_genesis_access.js 2>&1 | tee <log>
+//   · A5 the role page offers it other organisations, or stands on another one, than legacy's does at the first sign-in.
+// ORACLES: A5 = fixtures/legacy_signin_org.json (oracle_legacy_signin_org.js) · A1 = the level rule of MRole.java:529-640 written out HERE, not taken from the port; A2 = fixtures/genesis_roles_pilot_1000000.json, the pilot's client 1000000 (GA_RECORD=1 reads it again, read only).
+// GA_BREAK=A1 | A2 | A3 | A4 | A5 turns that row FAIL. Run: node erp/tests/witness_genesis_access.js 2>&1 | tee <log>
 // PROVES: erp/ad_role_access_overlay.js rolesCreated · erp/model_master.js roleAfterNew · erp/genesis.js birthTenant
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -124,6 +125,15 @@ function record() {
       if (sets.workflow && sets.info) judgedGate++; if (J(got) === J(admit)) right++; if (got.length) some++; txt.push(r.short + ' ' + got.length + ' of ' + mine.length + ' (rule ' + admit.length + ')'); });
     const none = shown({ workflow: {}, info: {}, task: null }).length;   // a role without a row of these kinds, as genesis left it
     ok('A4', 'both roles open exactly the ' + label + '-bound menu entries their level admits (without the rows: ' + none + ')', mine.length && judgedGate === 2 ? right === 2 && some === 2 && none === 0 : null, txt.join(' · ')); });
+
+  // ── A5: the role page of a first sign-in (no stored preference = the first of the list, RolePanel.java:679-727) ──
+  const LO = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy_signin_org.json'), 'utf8')).users, a5 = []; let a5ok = 0, a5n = 0;
+  if (BREAK === 'A5') db.run('DELETE FROM ad_role_orgaccess WHERE ad_org_id=0 AND ad_role_id=' + roles[0].ad_role_id);
+  roles.forEach(r => { const u = Object.keys(LO).filter(x => x.slice(-r.short.length) === r.short)[0], leg = u && LO[u].filter(c => c.row === 'Org')[0]; if (!leg || !leg.items.length) return; a5n++;
+    const name = x => x === '*' ? '*' : 'org', want = { items: leg.items.map(name), on: name(leg.value) }, list = S.loginOrgs(db, r.ad_role_id, R.userId), got = { items: list.map(o => o.id === R.orgId ? 'org' : o.name), on: list.length ? (list[0].id === R.orgId ? 'org' : list[0].name) : null };
+    if (J(got) === J(want)) a5ok++; a5.push(r.short + ' ' + J(got) + (J(got) === J(want) ? '' : ' legacy ' + J(want))); });
+  const firstOfList = /syncOrg = function \(\) \{ fill\(sel\.org, SES\.loginOrgs\(/.test(page) && !q("SELECT 1 AS x FROM ad_preference WHERE attribute='Organization' AND ad_user_id=" + R.userId).length;
+  ok('A5', 'the first sign-in of a new client\'s roles offers the organisations legacy offers, in its order, and stands on the same one', a5n ? a5n === 2 && a5ok === 2 && firstOfList : null, a5ok + ' of ' + a5n + ' · ' + a5.join(' · ') + ' pageTakesFirst=' + firstOfList);
 
   say('§GA_VERDICT ' + (fail ? 'FAIL' : inc ? 'INCONCLUSIVE' : 'PASS') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + (BREAK ? ' break=' + BREAK : ''));
   process.exit(fail ? 1 : inc ? 3 : 0);
