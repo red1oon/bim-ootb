@@ -180,7 +180,7 @@ var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
     check('ORDER', 'line-saved', 'the line SAVES (no ProductNotOnPriceList): 1 C_OrderLine of the new order, net = 2 x the raw list_price ' + money(LISTP) + ' = ' + money(2 * LISTP) + '', Array.isArray(ln) && ln[0].n === 1 && cents(ln[0].net) === 2 * LISTP, ln);
     logs.filter(function (l) { return /ProductNotOnPriceList/.test(l); }).slice(-2).forEach(function (l) { say('   page> ' + l.slice(0, 240)); });
     await pg.getByText('Order', { exact: true }).first().click({ timeout: 8000, force: true }).catch(function () {}); await sleep(2500);
-    say('§LOOKUP-SET complete=' + await pg.click('#idmp-content [data-doc-action="CO"]', { timeout: 15000 }).then(function () { return 'clicked'; }, function (e) { return String(e.message).split('\n')[0]; })); await sleep(4000);   // DocStatus is read-only (AD_Field.IsReadOnly); its document action is the way
+    say('§LOOKUP-SET complete=' + await require('./doc_action.js').run(pg, 'CO').then(function (r) { return r ? 'clicked' : 'not offered'; }, function (e) { return String(e.message).split('\n')[0]; })); await sleep(4000);   // DocStatus is read-only (AD_Field.IsReadOnly); its document action is the way
     var done = await Q(pg, "SELECT docstatus AS s, grandtotal AS t FROM c_order WHERE c_order_id=?", [ord[0] && ord[0].id]);
     check('ORDER', 'completed', 'the order COMPLETES in the window (DocStatus CO, GrandTotal > 0)', Array.isArray(done) && done[0] && done[0].s === 'CO' && Number(done[0].t) > 0, done);
     // ── ship, invoice, pay: the shipped Generate Shipments (118) / Generate Invoices (119) and the Payment document action, run in the page over the same tip the window wrote

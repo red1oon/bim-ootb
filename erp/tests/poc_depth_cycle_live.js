@@ -77,7 +77,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   if (!(await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form')))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }   // §OPEN-MODE: the header tab already remembers its form view
 
   // ── D2/D3 · Complete
-  n0 = logs.length; await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  n0 = logs.length; await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const c = logs.slice(n0), da = c.filter(l => /§MODEL-DOCACTION table=c_order/.test(l)).pop() || '';
   ok('D2', 'Complete on an order typed this session reaches the model layer and succeeds (not "no lines")', /ok=true status=CO/.test(da), da.slice(0, 160));
   const tables = (da.match(/tables=(\{.*?\})(?: msg|$)/) || [])[1] || '', has = t => new RegExp('"' + t + ':CREATE"').test(tables) || new RegExp('"' + t + ':UPDATE"').test(tables);
@@ -91,7 +91,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   // ── D5 · drill into the Shipment
   await pg.locator('#idmp-zoom-ov >> text=Shipment (Customer)').first().click(); await pg.waitForTimeout(2000);
   if ((await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form')))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }   // §OPEN-MODE: a one-record zoom opens as a form
-  const st = await pg.$eval('#idmp-status', e => e.innerText).catch(() => ''), row = await pg.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.innerText.replace(/\s+/g, ' ')));
+  const st = await pg.$eval('#idmp-wintabs .idmp-wintab.active', e => e.innerText).catch(() => ''), row = await pg.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.innerText.replace(/\s+/g, ' ')));
   ok('D5', 'the Shipment window opens filtered to this order: 1 record, Completed, Posted button', /Shipment \(Customer\)/.test(st) && row.length === 1 && /Completed/.test(row[0]) && /Posted/.test(row[0]), st + ' | ' + (row[0] || '').slice(0, 90));
 
   // ── D7 · the Posted button on the generated Shipment shows its books (was source=none coverage=absent: readPostings folds the older POST journal)
@@ -112,7 +112,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   // ── D7b · Zoom Across acts on the record CURRENT at click time (was the record the toolbar was last drawn for: after Last/▶ it zoomed the first record)
   const ordId = Number((/id=(-?\d+) action=CO/.exec(da) || [])[1]);
   await pg.evaluate(() => { const o = document.querySelector('#posted-overlay'); if (o) o.remove(); });
-  await hc('.idmp-wintab:has(.lbl:text-is("Sales Order"))'); await pg.waitForTimeout(900);
+  await hc('.idmp-wintab[data-window-id="143"] .lbl'); await pg.waitForTimeout(900);
   if (/Grid/.test(await pg.$eval('#idmp-toolbar [data-tb="toggle"]', e => e.innerText).catch(() => ''))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(700); }
   await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Last record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(700);
   n0 = logs.length; await hc('#idmp-toolbar [data-tb="zoomacross"]'); await pg.waitForTimeout(1500);
@@ -125,7 +125,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   await hc('#idmp-tree .idmp-row.leaf[data-menu-id="' + mid + '"]'); await pg.waitForSelector(NEWB); await pg.waitForTimeout(800);
   await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
   await pick('c_doctypetarget_id', /^POS Order/); await pick('c_bpartner_id', /Joe Block/); await pick('ad_org_id', /^HQ/);
-  await pg.fill(F('paymentrule'), 'P'); await pg.locator(F('paymentrule')).first().blur().catch(() => {}); await pg.waitForTimeout(400);
+  await pg.selectOption(F('paymentrule', 'select'), 'P'); await pg.waitForTimeout(400);
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800);
   await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200);
   await hc(NEWB); await pg.waitForTimeout(900); await pick('m_product_id', /Mulch/); await pg.waitForTimeout(800);
@@ -133,7 +133,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000);
   await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
   if (!(await pg.evaluate(() => !!document.querySelector('#idmp-content #idmp-form, #idmp-content .idmp-form')))) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }   // §OPEN-MODE: the header tab already remembers its form view
-  n0 = logs.length; await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  n0 = logs.length; await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const d8 = logs.slice(n0).filter(l => /§MODEL-DOCACTION table=c_order/.test(l)).pop() || '';
   await hc('#idmp-toolbar [data-tb="zoomacross"]'); await pg.waitForTimeout(1800);
   const z8 = logs.filter(l => /§ZOOM-ACROSS table=C_Order/.test(l)).pop() || '';
@@ -147,7 +147,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   //        invoice 12110 DR −3 / 41000 CR −3 (negative amounts), shipment 14120 DR 2.70 / 51100 CR 2.70 (swapped).
   const oh8a = await onhand();
   n0 = logs.length; await pg.evaluate(() => { const o = document.querySelector('#idmp-zoom-ov'); if (o) o.remove(); });
-  await hc('[data-doc-action="VO"]'); await pg.waitForTimeout(4500);
+  await require('./doc_action.js').run(pg, 'VO', { click: hc }); await pg.waitForTimeout(4500);
   const vo = logs.slice(n0).filter(l => /§MODEL-DOCACTION table=c_order/.test(l)).pop() || '';
   ok('D9a', 'Void succeeds through the model layer', /action=VO ok=true status=VO/.test(vo), vo.slice(0, 100));
   const invs = await tip("SELECT c_invoice_id AS id,docstatus,grandtotal AS gt,reversal_id FROM c_invoice WHERE c_invoice_id<0 AND paymentrule='P' ORDER BY c_invoice_id DESC");

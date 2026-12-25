@@ -56,6 +56,14 @@
   function buttonImage(ref, table) { ref = Number(ref); return ref === 31 ? 'Locator' : ref === 25 ? 'Account' : SEARCH_IMG[String(table || '').toLowerCase()] || 'PickOpen'; }
   function editor(ref) { return KIND[Number(ref)] || 'text'; }
   function starred(ref, mandatory) { var k = editor(ref); return !!mandatory && k !== 'check' && k !== 'button'; }   // a Yes-No carries its name in the box and a blank label, a button has none
+  // buttonText — WButtonEditor.setValue :268-300. env = { docAction: the element's name, null when DOCACTIONBUTTON_SHOWACTIONNAME = Y; list(referenceId, value) and lookup(value) -> name | null }
+  var BUTTON_LIST = { paymentrule: 195, docaction: 135, posted: 234 };
+  function buttonText(column, header, v, env) {
+    var c = String(column).toLowerCase(); if (v == null || v === '') return header;
+    if (c === 'record_id') return header + ' (' + v + ')';
+    if (c === 'docaction' && env.docAction) return env.docAction;
+    return BUTTON_LIST[c] ? env.list(BUTTON_LIST[c], v) || '' : env.lookup(v) || header;
+  }
   // text — a value as the form and the grid show it; null for a type whose text is a lookup's, a list's or the value itself
   function text(ref, v, lang) { switch (editor(ref)) { case 'number': return number(ref, v, lang); case 'date': return date(v, lang); case 'datetime': return v == null || v === '' ? '' : date(v, lang) + ' ' + (time(v) || '12:00:00 AM'); case 'time': return time(v); } return null; }
   // calc — the calculator's "=" (web/js/org/idempiere/commons/calc.js evaluate): + - * / ( ), "%" = /100; a text that is no sum -> null
@@ -67,6 +75,6 @@
     function sum() { var v = prod(); while (k[i] === '+' || k[i] === '-') v = k[i++] === '+' ? v + prod() : v - prod(); return v; }
     var r = sum(); return bad || i < k.length || !isFinite(r) ? null : String(r).replace('.', L.dec);
   }
-  var api = { locale: locale, decimal: decimal, numberFormat: numberFormat, number: number, parseNumber: parseNumber, date: date, parseDate: parseDate, time: time, parseTime: parseTime, editor: editor, starred: starred, text: text, calc: calc, buttonImage: buttonImage };
+  var api = { locale: locale, decimal: decimal, numberFormat: numberFormat, number: number, parseNumber: parseNumber, date: date, parseDate: parseDate, time: time, parseTime: parseTime, editor: editor, starred: starred, text: text, calc: calc, buttonImage: buttonImage, buttonText: buttonText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AdDisplay = api;
 })(typeof window !== 'undefined' ? window : globalThis);

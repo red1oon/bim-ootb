@@ -69,8 +69,10 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   // Period tab, first period, form; run Open/Close All with an action; return {summary, params}
   await require('./tab_nav.js').goTab(pg, 'Period'); await pg.waitForTimeout(1300); await toForm();
   let optsSeen = null;
+  // both buttons are IsToolbarButton = Y: in legacy they stand in the toolbar's Process list, not on the form (ADTabpanel.getToolbarButtons)
+  const gear = async () => { await hc('#idmp-toolbar [data-tb="process"]'); await hc('#idmp-proc-ov [data-tbb="Processing"]'); };
   const openCloseAll = async (act) => {
-    await hc('[data-proc-btn]'); await pg.waitForSelector('[data-proc-param="PeriodAction"]', { timeout: 8000 });
+    await gear(); await pg.waitForSelector('[data-proc-param="PeriodAction"]', { timeout: 8000 });
     if (!optsSeen) optsSeen = await pg.$$eval('[data-proc-param="PeriodAction"] option', o => o.map(x => ({ v: x.value, t: x.textContent.trim() }))).catch(() => null);
     const tag = await pg.$eval('[data-proc-param="PeriodAction"]', e => e.tagName);
     if (tag === 'SELECT') await pg.selectOption('[data-proc-param="PeriodAction"]', act); else await pg.fill('[data-proc-param="PeriodAction"]', act);
@@ -107,7 +109,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1500);
   const preset = await ac(P[1]); const wp = L.cases['NC2.4-preset'].actions;
   ok('NC2.4-preset', 'PeriodAction=O saved on ONE row (legacy ' + JSON.stringify(wp) + ')', JSON.stringify(preset) === JSON.stringify(wp), JSON.stringify(preset));
-  await hc('[data-proc-btn]'); await pg.waitForSelector('[data-proc-run], [data-procdlg-ok]', { timeout: 8000 });
+  await gear(); await pg.waitForSelector('[data-proc-run], [data-procdlg-ok]', { timeout: 8000 });
   if (await pg.locator('[data-proc-run]').count()) await hc('[data-proc-run]');
   await pg.waitForSelector('[data-procdlg-ok]', { timeout: 15000 });
   const msg4 = await pg.$eval('#idmp-procdlg .msg', e => e.textContent).catch(() => '?'); await hc('[data-procdlg-ok]'); await pg.waitForTimeout(600);

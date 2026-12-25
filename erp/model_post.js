@@ -1313,6 +1313,19 @@
   // ── previewFacts — the Posting-Preview's data source (W-PREVIEW-IS-POSTING; replaces doc_poster.derivePostings in erp_preview.js): the REAL post() above, run on the
   //   caller's Trx, which is NEVER committed (the host seam crud_overlay.withModelTrx / a witness hands a Trx that is dropped afterwards - nothing reaches the db, no Posted flag,
   //   no fact_acct row, no AD_Note). facts = the fact_acct CREATEs of the group = exactly what Complete writes; refusal = the text post() itself logged (or threw) when it posts nothing.
+  function _refusal(say) {   // the text post() itself logged
+    var ln = say.filter(function (l) { return /^§MODEL-POST table=\S+ id=\S+ posted=\S+ (reason|error)="/.test(l); })[0] || say.filter(function (l) { return /^§MODEL-POST table=/.test(l); })[0] || '';
+    var m = ln.match(/(?:reason|error)="([^"]*)"/); return m ? m[1] : (ln.replace(/^§MODEL-POST table=\S+ id=\S+ /, '') || 'not posted');
+  }
+  // manualPosting — Doc.manualPosting (acct/Doc.java:261-330): a shipment's / receipt's unposted M_MatchPO first, the document, then an invoice's unposted M_MatchInv. -> null, or the first error's text (the caller drops the run: trx.rollback)
+  function manualPosting(trx, table, id) {
+    var err = null, one = function (t, k) { if (err != null) return; var mark = trx.log.length; try { if (post(trx, t, trx.get(t, k), { repost: true }) !== true) err = _refusal(trx.log.slice(mark)); } catch (e) { err = String(e && e.message || e); } };
+    table = String(table).toLowerCase();
+    if (table === 'm_inout') trx.q("SELECT m.m_matchpo_id AS k FROM m_matchpo m JOIN m_inoutline l ON m.m_inoutline_id=l.m_inoutline_id WHERE l.m_inout_id=? AND COALESCE(m.posted,'N')<>'Y'", [id]).forEach(function (r) { one('m_matchpo', r.k); });
+    one(table, id);
+    if (table === 'c_invoice' && err == null) trx.q("SELECT m.m_matchinv_id AS k FROM m_matchinv m JOIN c_invoiceline l ON m.c_invoiceline_id=l.c_invoiceline_id WHERE l.c_invoice_id=? AND COALESCE(m.posted,'N')<>'Y'", [id]).forEach(function (r) { one('m_matchinv', r.k); });
+    return err;
+  }
   function hasDocClass(table) { var plug = _DP() && _DP().docClassFor(String(table).toLowerCase()); return !!(DOC[String(table).toLowerCase()] || (plug && typeof plug.createFacts === 'function')); }
   function previewFacts(trx, table, id) {
     table = String(table).toLowerCase();
@@ -1323,9 +1336,7 @@
     var say = trx.log.slice(mark), facts = [], refusal = null;
     if (res === true) trx.groupOps().forEach(function (o) { if (o && o.table === 'fact_acct' && o.op_type === 'CRUD_CREATE') facts.push(o.fields); });
     else {
-      var ln = say.filter(function (l) { return /^§MODEL-POST table=\S+ id=\S+ posted=\S+ (reason|error)="/.test(l); })[0] || say.filter(function (l) { return /^§MODEL-POST table=/.test(l); })[0] || '';
-      var m = ln.match(/(?:reason|error)="([^"]*)"/);
-      refusal = exc || (m ? m[1] : (ln.replace(/^§MODEL-POST table=\S+ id=\S+ /, '') || 'not posted'));
+      refusal = exc || _refusal(say);
     }
     say.push('§PREVIEW-POST table=' + table + ' id=' + id + ' posted=' + (res === true ? 'Y' : 'N') + ' facts=' + facts.length + (refusal ? ' refusal="' + String(refusal).slice(0, 160) + '"' : '') + ' committed=N');
     /*PREVIEW-END*/
@@ -1333,5 +1344,5 @@
   }
   function _DP() { try { return (typeof module !== 'undefined' && module.exports) ? require('./doc_poster') : (typeof window !== 'undefined' ? window : globalThis).DocPoster; } catch (e) { return null; } }
   ML.setPoster(post);
-  return { post: post, previewFacts: previewFacts, hasDocClass: hasDocClass, DOC: DOC, rate: rate, schemas: schemas, Doc: Doc, DocLine: DocLine, createLine: createLine, updateReverseLine: updateReverseLine };
+  return { post: post, manualPosting: manualPosting, previewFacts: previewFacts, hasDocClass: hasDocClass, DOC: DOC, rate: rate, schemas: schemas, Doc: Doc, DocLine: DocLine, createLine: createLine, updateReverseLine: updateReverseLine };
 });

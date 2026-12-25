@@ -345,14 +345,14 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       if (p2 && on('D2')) await guard('D2', 'complete', 'the window\'s own Complete', async function () {
         var EQT2 = erpQT(p2), n0 = p2.__log.length;
         var shown = await p2.evaluate(function (w, id) { return window.IdmpHost.zoom(w, null, id); }, WIN, id2); await waitLog(p2, /^§ZOOM window=/, n0, 60000); await sleep(1500);
-        var legal = await p2.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('[data-doc-action]'), function (b) { return b.getAttribute('data-doc-action'); }); }), nC = p2.__log.length;
-        await p2.evaluate(function () { var b = document.querySelector('[data-doc-action="CO"]'); if (b) b.click(); });
+        var legal = ((await require('./doc_action.js').list(p2)) || []), nC = p2.__log.length;
+        await require('./doc_action.js').run(p2, 'CO');
         var committed = await waitLog(p2, /^§CRUD process committed key=c_invoice/, nC, 60000).catch(function () { return '(no signed commit line within 60 s)'; }); await sleep(1500);
         var wf = logOf(p2, /^§MODEL-DOCACTION table=c_invoice/, nC)[0] || '', post = logOf(p2, /^§MODEL-POST table=c_invoice/, nC)[0] || '', sC = await snap(p2);
         var tipInv = (await EQT2('SELECT docstatus, posted, processed FROM c_invoice WHERE c_invoice_id=?', [id2]))[0] || {};
         var facts = (await EQT2('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=? ORDER BY account_id, amtacctdr, amtacctcr', [id2])).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
         say('  page: ' + wf.slice(0, 220)); say('  page: ' + post);
-        check('D2', 'complete', 'the window (zoomed to the draft: ' + shown + ') offers its OWN Complete (data-doc-action CO among ' + J(legal) + '); pressing it: DocStatus CO, Posted Y, Processed Y and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS_CO.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
+        check('D2', 'complete', 'the window (zoomed to the draft: ' + shown + ') offers its OWN Complete (Document Action dialog: CO among ' + J(legal) + '); pressing it: DocStatus CO, Posted Y, Processed Y and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS_CO.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
           shown === true && legal.indexOf('CO') >= 0 && /action=CO ok=true status=CO/.test(wf) && /verifyChain=ok/.test(committed) && sC.form.docstatus === 'CO' && tipInv.docstatus === 'CO' && tipInv.posted === 'Y' && tipInv.processed === 'Y' && FACTS_CO.length === 6 && J(facts) === J(FACTS_CO), { legal: legal, wf: wf.slice(0, 160), committed: committed.slice(0, 120), form: sC.form.docstatus, tip: tipInv, facts: facts, oracle: FACTS_CO });
         if (on('D8')) {
           await closeWindow(p2); var u3 = await homeCount(p2, 'Unprocessed Documents');
@@ -578,13 +578,13 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
           check('P2', 'lines', 'tab "' + dictTabsA[1] + '" shows the 2 lines WITHOUT any Save: 2 grid rows whose ids are the books\' C_InvoiceLine ids of the draft; no save happened in the page', gl.rows.length === 2 && lDb.length === 2 && J(gl.rows.map(function (r) { return Number(r.id); }).sort()) === J(lDb.map(function (r) { return Number(r.c_invoiceline_id); }).sort()) && logOf(pa, /^§CRUD-(PERSIST|GROUP-PERSIST)/).length === saves0, { rows: gl.rows.map(function (r) { return [r.table, r.id]; }), db: lDb });
           await tab(pa, dictTabsA[0]);
           var n0z = pa.__log.length; await pa.evaluate(function (w, id) { return window.IdmpHost.zoom(w, null, id); }, WINA, idA); await waitLog(pa, /^§ZOOM window=/, n0z, 60000); await sleep(1500);   // back to the form of the draft (the grid view has no document action bar)
-          var legal = await pa.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('[data-doc-action]'), function (b) { return b.getAttribute('data-doc-action'); }); }), nC = pa.__log.length;
-          await pa.evaluate(function () { var b = document.querySelector('[data-doc-action="CO"]'); if (b) b.click(); });
+          var legal = ((await require('./doc_action.js').list(pa)) || []), nC = pa.__log.length;
+          await require('./doc_action.js').run(pa, 'CO');
           var committed = await waitLog(pa, /^§CRUD process committed key=c_invoice/, nC, 60000).catch(function () { return '(no signed commit line within 60 s)'; }); await sleep(1500);
           var tipInv = (await qa('SELECT docstatus, posted, processed FROM c_invoice WHERE c_invoice_id=?', [idA]))[0] || {};
           var facts = (await qa('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=? ORDER BY account_id, amtacctdr, amtacctcr', [idA])).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
           var oc = await K.load(), cRun = oracleRun(oc, 'PCO-1', 'CO'), FACTS = oc.q('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=(SELECT c_invoice_id FROM c_invoice WHERE documentno=?) ORDER BY account_id, amtacctdr, amtacctcr', ['PCO-1']).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
-          check('P2', 'complete', 'the window\'s OWN Complete (data-doc-action CO among ' + J(legal) + ') completes it: DocStatus CO, Posted Y, and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
+          check('P2', 'complete', 'the window\'s OWN Complete (Document Action dialog: CO among ' + J(legal) + ') completes it: DocStatus CO, Posted Y, and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
             legal.indexOf('CO') >= 0 && cRun.ok && /verifyChain=ok/.test(committed) && tipInv.docstatus === 'CO' && tipInv.posted === 'Y' && tipInv.processed === 'Y' && FACTS.length === 6 && J(facts) === J(FACTS), { legal: legal, committed: String(committed).slice(0, 120), tip: tipInv, facts: facts, oracle: FACTS });
         });
         // P1b: the marks alone (no history inside): the ERP reads the PRINTED page - it has nothing else to read from
