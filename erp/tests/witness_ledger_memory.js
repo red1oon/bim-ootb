@@ -9,7 +9,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), nodeCrypto = require('crypto');
 const ROOT = path.join(__dirname, '..', '..'), BREAK = process.env.LMEM_BREAK || '', ONLY = (process.env.LMEM_ONLY || 'M1,M2,M3').split(','), BASE = process.env.LMEM_BASE || '';
-const ROWS = 40, N1 = Number(process.env.LMEM_N1) || 200, N3 = Number(process.env.LMEM_N3) || 148, N2 = 30, BOUND1 = 64, BOUND3 = 128;   // MB; from the measure, see the spec
+const ROWS = 40, N1 = Number(process.env.LMEM_N1) || 200, N3 = Number(process.env.LMEM_N3) || 148, N2 = 30, BOUND1 = 64, BOUND3 = 64;   // MB. The page starts at 16; released, 200 commits end at 19.3; the old holding passes 64 before commit 40 (mem_probe_before_commits.log)
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.sql': 'text/plain' };
 let pass = 0, fail = 0, inc = 0;
 const ok = (id, name, c, d) => { console.log('§LMEM ' + id + ' ' + (c === null ? 'INCONCLUSIVE' : c ? 'PASS' : 'FAIL') + ' ' + name + ' | ' + d); c === null ? inc++ : c ? pass++ : fail++; };
