@@ -1226,9 +1226,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var nowTs = d0.getFullYear() + '-' + pad(d0.getMonth() + 1) + '-' + pad(d0.getDate()) + ' ' + pad(d0.getHours()) + ':' + pad(d0.getMinutes()) + ':' + pad(d0.getSeconds());
     var setupUser = (typeof _session !== 'undefined' && _session && _session.user && _session.user.id != null) ? Number(_session.user.id) : 100;
     var rows = window.Genesis.mergeGenesisInto(rb.groups, dbw, { now: nowTs, user: setupUser, initialDefaults: window.ModelLayer && window.ModelLayer.initialDefaultsOf });
-    // GRANT the born admin role access to the shared System dictionary — else it logs in to an EMPTY menu. Same
-    // setup-default the headless witness proves (W-GENESIS-RESIDENT): read the System windows, grant them.
-    var grants = window.Genesis.grantFullAccess(dbw, rb.refs.roleAdminId, newId, rb.refs.orgId);
+    // MSetup saves its roles through the model: MRole.afterSave gives each its SuperUser row and its access rows (W-GENESIS-ACCESS)
+    var grants = window.AdRoleAccessOverlay.rolesCreated(db, newId, rb.refs.orgId).rows;
     var clAfter = (SES && db) ? SES.listClients(db).length : -1;
     console.log('§GENESIS-RESIDENT-LIVE install name=' + name + ' client=' + newId + ' rows=' + rows + ' grants=' + grants + ' clients→' + clAfter);
     var persisted = false;
