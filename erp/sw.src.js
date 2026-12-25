@@ -233,6 +233,7 @@ const PRECACHE_ASSETS = [
   'doc_peek.js',
   'doc_poster.js',     // POSTING_PREVIEW_PANEL.md — per-doc GL derivation (UMD, window.DocPoster), == fact_acct(318)
   'erp_preview.js',    // Posting-Preview seam (window.ERPPreview) — sql.js facade + gate + reuse AcctsPosted renderer
+  'ad_tab_context.js',
   'ad_callout.js',
   'processes/AcctSchemaCopyAcct.js',
   'processes/PackOut.js',   // Pack Out process (org.adempiere.pipo.PackOut), §25
