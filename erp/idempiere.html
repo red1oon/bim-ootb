@@ -271,8 +271,8 @@
   .idmp-copied { position:fixed; z-index:1900; background:#333; color:#fff; padding:3px 8px; border-radius:3px; font:12px system-ui; }
   /* the pane under the form (adwindow-gridview-detail / adwindow-detailpane, iceblue_c adwindow.css.dsp :108-210): bar 8px, 35% high, at least 200px */
   #idmp-center { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; }
-  #idmp-detail-bar { flex:0 0 8px; height:8px; box-sizing:border-box; border:none; border-top:1px solid var(--idmp-border); border-bottom:1px solid var(--idmp-border); background:var(--idmp-panel); padding:0; cursor:pointer; position:relative; font:bold 12px system-ui; color:#333; text-align:left; }
-  #idmp-detail-bar.shut { flex-basis:22px; height:22px; padding-left:4px; }
+  #idmp-detail-bar { touch-action:none; cursor:ns-resize; flex:0 0 8px; height:8px; box-sizing:border-box; border:none; border-top:1px solid var(--idmp-border); border-bottom:1px solid var(--idmp-border); background:var(--idmp-panel); padding:0; position:relative; font:bold 12px system-ui; color:#333; text-align:left; }
+  #idmp-detail-bar.shut { cursor:pointer; flex-basis:22px; height:22px; padding-left:4px; }
   #idmp-detail { flex:0 0 35%; min-height:200px; box-sizing:border-box; padding:2px 3px 3px; background:#fff; display:flex; flex-direction:column; overflow:hidden; }
   #idmp-detail .dp-tabs { flex:0 0 32px; height:32px; display:flex; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; border-bottom:1px solid var(--idmp-border); }
   .idmp-dtab { flex:0 0 auto; height:32px; box-sizing:border-box; padding:3px 13px 0; line-height:24px; border:1px solid var(--idmp-border); border-left-width:0; background:#fff; color:#333; font-size:12px; white-space:nowrap; cursor:pointer; position:relative; }
@@ -295,6 +295,18 @@
   .idmp-adtab.active { background:#fff; color:var(--idmp-blue); font-weight:600; border-bottom:1px solid #fff; }
   /* body */
   #idmp-content { flex:1; overflow:auto; padding:14px; min-height:0; }
+  /* a sort tab (ADSortTab.java): two lists side by side, 5 px apart, filling the pane or the whole body; heads 29 px, rows 34 px */
+  #idmp-content:has(> .idmp-sorthost) { padding:0; overflow:hidden; } .idmp-sorthost { height:100%; } #idmp-detail-grid .idmp-sorthost { height:182px; height:calc(100% - 3px); }
+  .idmp-sorttab { display:flex; gap:5px; height:100%; margin-right:-1px; font-size:12px; color:#333; } .idmp-sorttab .st-list { flex:1 1 0; min-width:0; display:flex; flex-direction:column; border:1px solid #cfcfcf; background:#fff; box-sizing:border-box; }
+  .idmp-sorttab .st-head { flex:0 0 29px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; background:#e0f2ff; border-bottom:1px solid #ccc; border-left:1px solid #ccc; padding:0 3px 0 5px; } .idmp-sorttab .st-btns { display:flex; gap:5px; }
+  .idmp-sorttab .st-btns button { width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; background:#f1f1f1; color:#555; border:1px solid #bbb; border-radius:4px; box-shadow:0 0 4px #bbb; cursor:pointer; } .idmp-sorttab .st-btns button:disabled { opacity:.5; cursor:default; }
+  /* the tree beside a tree tab (ADTreePanel.java): search row, nodes, Expand Tree; a bar to the form or grid at its right */
+  #idmp-content:has(> .idmp-treewrap) { padding:0; overflow:hidden; } .idmp-treewrap { display:flex; height:100%; min-height:0; } #idmp-detail-grid .idmp-treewrap { height:calc(100% - 3px); } .idmp-tree-side { flex:0 0 auto; min-width:0; overflow:hidden; } .idmp-tree-bar { flex:0 0 8px; background:#f9fcff; border:1px solid #cfcfcf; border-width:0 1px; box-sizing:border-box; cursor:ew-resize; } .idmp-tree-main { flex:1; min-width:0; overflow:auto; box-sizing:border-box; } #idmp-content .idmp-tree-main { padding:14px; }
+  .idmp-tree-panel { box-sizing:border-box; padding:3px; display:flex; flex-direction:column; height:100%; font-size:12px; color:#333; background:#fff; } .idmp-tree-panel .tp-search { flex:0 0 32px; display:flex; align-items:center; gap:5px; padding:0 7px 0 10px; line-height:17px; } .idmp-tree-panel .tp-box { flex:0 0 210px; height:24px; box-sizing:border-box; display:flex; border:1px solid #cfcfcf; border-radius:4px; background:#fff; } .idmp-tree-panel .tp-box input { flex:1; min-width:0; border:none; outline:none; background:transparent; font:inherit; }
+  .idmp-tree-panel .tp-dd { flex:0 0 24px; padding:0; border:none; border-left:1px solid #cfcfcf; background:transparent; cursor:pointer; } .idmp-tree-panel .tp-body { flex:1; min-height:0; overflow:auto; } .idmp-tree-panel .tp-foot { flex:0 0 28px; padding:4px 10px; box-sizing:border-box; } .idmp-tree-panel .tp-expand { box-sizing:border-box; height:20px; min-width:95px; font:inherit; color:inherit; border:1px solid transparent; border-radius:4px; background:transparent; padding:2px 6px; cursor:pointer; } .idmp-tree-panel .tp-expand.on { background:#7ac8ff; color:#fff; }
+  .idmp-tree-panel .tp-row { display:flex; align-items:center; box-sizing:border-box; height:26px; border-top:1px solid #f2f2f2; white-space:nowrap; cursor:pointer; } .idmp-tree-panel .tp-row.sum { font-weight:bold; } .idmp-tree-panel .tp-row.sel { background:#7ac8ff; color:#000; } .idmp-tree-panel .tp-arrow { flex:0 0 16px; display:inline-flex; justify-content:center; }
+  .idmp-treepop { position:fixed; z-index:130; max-height:320px; overflow:auto; background:#fff; border:1px solid #cfcfcf; box-shadow:0 2px 8px rgba(0,0,0,.25); font-size:12px; } .idmp-treepop button { display:block; width:100%; padding:4px 10px; border:none; background:transparent; font:inherit; text-align:left; cursor:pointer; } .idmp-treepop button:hover { background:var(--idmp-hover); }
+  .idmp-sorttab .st-body { flex:1; min-height:0; overflow-y:auto; } .idmp-sorttab .st-row { height:34px; line-height:33px; box-sizing:border-box; padding:0 6px; border-bottom:1px solid #cfcfcf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:default; user-select:none; } .idmp-sorttab .st-row.sel { background:#dbeafe; } .idmp-sorttab.off .st-row { opacity:.6; }
   #idmp-placeholder, #idmp-notable { color:var(--idmp-muted); text-align:center; margin-top:14vh; font-size:14px; }
   #idmp-placeholder .big, #idmp-notable .big { font-size:34px; margin-bottom:10px; opacity:.5; }
   /* form */
@@ -658,15 +670,15 @@
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
 <script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="ad_message_overlay.js?v=ad7c90bd"></script>
+<script src="ad_message_overlay.js?v=f0ebfcea"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=4ed1153b"></script><script src="desktop_user.js?v=8774437d"></script>
-<script src="ad_toolbar.js?v=6a0f8469"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=594e4134"></script><script src="desktop_user.js?v=8774437d"></script>
+<script src="ad_toolbar.js?v=1b8b95a4"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
 <script src="ad_detailpane.js?v=73c9a9a0"></script>
@@ -716,7 +728,7 @@
      to the lookup query, exactly as MLookupFactory:122-125 does. 61 displayed fields on the five document
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
-<script src="ad_gridtab.js?v=da996344"></script>
+<script src="ad_gridtab.js?v=037178b0"></script>
 <script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=e19ebbfe"></script><script src="ad_messagebox.js?v=b645122f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="create_from.js?v=757c913d"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=c3643dad"></script>
@@ -778,7 +790,7 @@
 <script src="ad_ddl_notnull.js?v=1ac81663"></script><script src="model_layer.js?v=f2958e4d"></script>
 <script src="doc_peek.js?v=559271cc"></script>
 <script src="model_initial_defaults.js?v=6b32d6e4"></script><!-- GENERATED setInitialDefaults of every model class (bim-compiler MIGRATE_INSTALL_TENANT.md §G1-SPEC, W-GENESIS-COMPLETE) -->
-<script src="model_trade.js?v=fd084138"></script>
+<script src="model_trade.js?v=cfaa753d"></script>
 <script src="model_ctor.js?v=7fea3ca7"></script>
 <script src="model_cost.js?v=aaea2d8d"></script>
 <script src="model_match.js?v=3c75280a"></script>
@@ -806,7 +818,7 @@
 <!-- §CP-SCRIPTS (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP) — the callout runtime + verbatim callout/process ports.
      Generated by bim-compiler scripts/pilot/cp_sync_tags.py; after bigdecimal.js + model_layer.js. -->
 <script src="ad_tab_context.js?v=91fb33f7"></script>
-<script src="ad_callout.js?v=27d7da46"></script>
+<script src="ad_callout.js?v=38347194"></script>
 <script>/* A-5 (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part A, A2-EDGE): the EDGE installs the one clock + id source ONCE; core modules (rule_fold.js, processes/PackIn.js) ask
    AdCallout.Env.edge() and never call Date / crypto themselves. uuid: crypto.randomUUID where the page is a secure context, else an RFC 4122 v4 id from getRandomValues (unique either way). */
 (function () {
@@ -951,7 +963,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=d2dffba0"></script>
 <script src="ledger_core.js?v=55de6f07"></script>
-<script src="crud_overlay.js?v=dd9e5efe"></script>
+<script src="crud_overlay.js?v=861a3ac2"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1027,6 +1039,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _loginClient = null;   // the tenant picked at login step 0 (filters steps 1/2; null = no/single tenant)
   var _lastMenu = { visible: 0, total: 0 };  // last scopeMenu counts (for the §witness)
   var _pendingWid = null;    // ?window=<id> deep link, opened AFTER login
+  var _pendingZoom = null;   // ?Action=Zoom&TableName=&Record_ID= - legacy's own permanent link
   var _pendingRid = null;    // ?record=<pk> deep link — land on this record post-login (blank if wrong client/role)
   var _pendingPid = null;    // ?process=<id> deep link — launch this process post-login (§AD-PROC-LIVE, procSet-gated)
 
@@ -1393,6 +1406,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 
     // Menu builds only AFTER login — it is role-scoped (docs §3b). Defer the deep link too.
     _pendingWid = new URLSearchParams(location.search).get('window');
+    _pendingZoom = (function (u) { var z = String(u.get('Action') || '').toLowerCase() === 'zoom', t = u.get('TableName'), r = u.get('Record_ID'); return z && /^\w+$/.test(t || '') && /^-?\d+$/.test(r || '') ? { t: t, id: Number(r) } : null; })(new URLSearchParams(location.search));   // AEnv.getZoomUrlTableID: ?Action=Zoom&TableName=..&Record_ID=..
     _pendingRid = new URLSearchParams(location.search).get('record');  // §DEEPLINK — set by erp.html globe long-press
     _pendingPid = new URLSearchParams(location.search).get('process'); // §AD-PROC-LIVE — process deep link (mirrors ?window=)
     $('idmp-loading').style.display = 'none';
@@ -1416,7 +1430,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }
     else _loginFallback();
   }
-  function _isDeepLink() { var u = new URLSearchParams(location.search); return u.has('record') || u.has('window') || u.has('process'); }
+  function _isDeepLink() { var u = new URLSearchParams(location.search); return u.has('record') || u.has('window') || u.has('process') || u.has('Action'); }
   // the device's signed-in user → that user, role and org (validated against the dictionary, as the login screen would); the deep link's own ?client= must be that user's client
   function _tryDeviceLogin(dl) {
     if (!dl || dl.actor == null) { console.log('§IDEMPIERE-DEVICELOGIN none -> login screen'); return false; }
@@ -1671,7 +1685,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // UserPanel.onEvent :205-275: Log Out and Change Role ask first when a window holds unsaved changes (DefaultDesktop.isPendingWindow :1106)
   function _leaveDesktop(then) {
-    var dirty = _formNeedsSave() || !!(_other && _in(_frame === 'H' ? 'P' : 'H', _formNeedsSave)), go = function () { _newMode = null; _openWins = {}; _activeWin = null; renderWinTabs(); _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); then(); };
+    var dirty = _formNeedsSave() || !!(_other && _in(_frame === 'H' ? 'P' : 'H', _formNeedsSave)), go = function () { _newMode = null; _openWins = {}; _activeWin = null; _helps = []; _helpAt = null; renderWinTabs(); _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); then(); };
     if (!dirty) return go(); var m = _sqlRows("SELECT msgtext AS t, msgtip AS p FROM ad_message WHERE value='ProceedWithTask?'")[0] || {};
     _askDelete(function (yes) { console.log('§PENDING-ASK proceed=' + yes); if (yes) go(); }, [m.t, m.p].filter(Boolean).join('\n'), _appTitle());
   }
@@ -1747,7 +1761,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _buildUserNameMap();   // Task 2 — AD_User_ID → Name for the change-log (iDempiere shows names, not ids)
     _helpPanelBind();      // §7 P1b — the East Tool Tip panel (W-FIELD-HELP F3)
     // a role change can revoke window access — close any open windows, reset to placeholder
-    _openWins = {}; _activeWin = null; renderWinTabs();
+    _openWins = {}; _activeWin = null; _helps = []; _helpAt = null; renderWinTabs();
     $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
     $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '<br>Menu + data scoped to <b>' + _session.role.name + '</b>.</div>';
     buildMenu();   // role-scoped
@@ -1759,6 +1773,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       ' source=ad_user/ad_role/ad_window_access handAuthored=0');
     _syncPillStage();   // §C — a client context is now committed → hide Install/Migrate from the primary rail
     var _wOpened = false;
+    if (_pendingZoom) { var pz = _pendingZoom, pt = _sqlRows("SELECT ad_table_id AS id FROM ad_table WHERE lower(tablename)='" + pz.t.toLowerCase() + "'")[0]; _pendingZoom = null; var zwid = pt ? _zoomWindowFor(pt.id, pz.id) : 0; if (zwid) _wOpened = _zoom(zwid, null, pz.id, 'permalink'); }
     if (_pendingWid) { var w = Number(_pendingWid); _pendingWid = null; if (_session.winSet[w]) {
       // §UDP-4 a record link is a ZOOM (AEnv.zoom -> MQuery on the key): the window opens on that record only - no Find-first, no
       //   only-current-rows (initialQuery :901-905 returns the zoom query; initTab :777-779 turns onlyCurrentRows off)
@@ -1985,7 +2000,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       console.log('§IDEMPIERE window=' + win.name + '(' + windowId + ') tabs=' + (win.tabs ? win.tabs.length : 0) + ' source=sqlite');
     }
     if (zoom) { _dropFind(_openWins[windowId]); _openWins[windowId].zoom = zoom; _openWins[windowId].onlyCurrentRows = false; _openWins[windowId].autoNewCheck = false; }   // a (re-)zoom is a new ADWindow with that query (initTab :775-779: m_onlyCurrentRows = false)
-    _hostFind(windowId);
+    _hostFind(windowId); _helpAt = null;
     _activeWin = windowId; _activeTabIdx = 0; _viewMode = _openModeFor(0); _selByLevel = {}; _recByLevel = {}; _curKeyByTab = {}; _curQ = null;
     _frameDrop(); renderWinTabs(); renderToolbar(); renderActiveTab();
     _histPush('window');   // §B — window opened / window-tab switched (this is the single activation choke point)
@@ -1996,6 +2011,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   //    draft (W-DRAFT-RESTORE restore-point survives) + drop the form + proceed. An UNTOUCHED New is clean
   //    (formNeedsSave=false) → no prompt, auto-discards (iDempiere parity). programmatic opens never call this.
   function _formNeedsSave() {
+    if ((_curTab() || {}).isSortTab) return !!(_sortOf() || {}).changed;   // ADSortTab.needSave :1072
     var m = _mount(); if (!m) return false;
     try { return !!(window.__crud && typeof window.__crud.formNeedsSave === 'function' && _onEditor(m, window.__crud.formNeedsSave)); }
     catch (e) { return false; }
@@ -2014,23 +2030,50 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   function _confirmDirty(cb) { _askDelete(cb, _findMsg('CloseUnSave?', 'There are unsaved changes - are you sure to close?')); }
   function closeWindow(windowId) {
+    var help = _helpAt; _keepSizes(windowId);
     _dropWindow(windowId);
     var ids = Object.keys(_openWins);
     if (windowId === _activeWin) {
       if (ids.length) openWindow(Number(ids[ids.length - 1]));
       else { _goHome(); _mobileSurfaceMenu(false); }
     } else renderWinTabs();
+    if (help) _helpShow(help);   // a tab closed from behind the Help window leaves it on screen
+  }
+  // The Help window (AbstractADWindowContent.onHelp :2437, HelpWindow.java; ad_helpwindow.js): a tab of the desktop, added at the end (TabbedDesktop.showEmbedded :282), one more at each press.
+  //   The window it was opened from keeps its state behind it. Closing it goes back to the tab it was opened from.
+  var _helps = [], _helpAt = null;   // the open Help tabs, the one on screen
+  function _openHelpWindow() {
+    var w = _curWin(); if (!w) return;
+    (window.AdHelpWindow ? Promise.resolve() : loadScript('ad_helpwindow.js?v=8ceece45')).then(function () {
+      var H = window.AdHelpWindow; if (!H) return; var tech = _helpTech(), et = {};
+      if (tech) { _sqlRows('SELECT ad_tab_id AS id, entitytype AS e FROM ad_tab WHERE ad_window_id=' + Number(w.id)).forEach(function (r) { et[r.id] = r.e; }); et.w = (_sqlRows('SELECT entitytype AS e FROM ad_window WHERE ad_window_id=' + Number(w.id))[0] || {}).e; }
+      var model = { name: w.name, description: w.description, help: w.help, entityType: et.w, tabs: (w.tabs || []).map(function (t) { return { name: t.name, description: t.description, help: t.help, entityType: et[t.id], fields: t.fields }; }) };
+      var h = { title: _msgL('Help', 'Help').replace(/&/g, ''), back: null };
+      h.el = H.element(model, { prefix: 'Win' + Date.now(), msg: function (v) { return v === 'EntityType' ? String((_sqlRows("SELECT name AS n FROM ad_element WHERE columnname='EntityType'")[0] || {}).n || v) : _msgL(v, v); },
+        tech: tech ? function (e) { return (_sqlRows('SELECT name AS n FROM ad_entitytype WHERE entitytype=' + _lit(e))[0] || {}).n || e; } : null });
+      _helps.push(h); _helpShow(h);
+      console.log('§HELPWIN window=' + w.id + ' tabs=' + model.tabs.length + ' fields=' + model.tabs.reduce(function (n, t) { return n + H.fields(t).length; }, 0) + ' open=' + _helps.length);
+    });
+  }
+  function _helpShow(h) { _helpAt = h; renderWinTabs(); }
+  function _helpClose(h) { _helps.splice(_helps.indexOf(h), 1); if (_helpAt === h) _helpAt = null; renderWinTabs(); }
+  function _helpTabs(bar) {   // the Help tabs after the windows', and the one on screen over the window it leaves as it was
+    var main = $('idmp-main'); main.classList.toggle('help-on', !!_helpAt); Array.from(main.querySelectorAll('.help-window')).forEach(function (e) { if (!_helpAt || e !== _helpAt.el) { e._top = e.firstChild.scrollTop; e.remove(); } });
+    _helps.forEach(function (h) {
+      var t = el('div', 'idmp-wintab' + (h === _helpAt ? ' active' : '')), x = el('span', 'x', '×'); t.appendChild(el('span', 'lbl', h.title)); t.title = h.title; t.appendChild(x);
+      x.addEventListener('click', function (e) { e.stopPropagation(); _helpClose(h); }); t.addEventListener('click', function () { _helpShow(h); }); bar.appendChild(t); });
+    if (_helpAt && !_helpAt.el.isConnected) { _helpAt.el.style.top = bar.offsetHeight + 'px'; main.appendChild(_helpAt.el); _helpAt.el.firstChild.scrollTop = _helpAt.el._top || 0; }
   }
   // the Home tab (DefaultDesktop.java:384): Home on screen, the open windows stay open behind their tabs
   function _goHome() {
-    _activeWin = null; _frameDrop(); _hostFind(null); renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
+    _activeWin = null; _helpAt = null; _frameDrop(); _hostFind(null); renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
     $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready');
   }
   var _homeN = null;   // the number in the Home tab's title (DefaultDesktop.updateUI :905): none until the gadget has counted
   function _homeTitle() { return _msgL('Home', 'Home').replace(/&/g, '') + (_homeN == null ? '' : ' (' + _homeN + ')'); }
   function _homeTab(bar) {   // the first tab, never closable, and at the bar's right end the Home button and the list of the open windows (WindowContainer.java:207-243, 300-337)
-    if (!_session) return; var go = function () { if (_activeWin != null) _dirtyGuard(_goHome); }, t = el('div', 'idmp-hometab' + (_activeWin == null ? ' active' : '')); t.appendChild(el('span', 'lbl', _homeTitle())); t.title = _homeTitle(); t.addEventListener('click', go); bar.insertBefore(t, bar.firstChild);
-    var n = Object.keys(_openWins).length, box = el('span', 'idmp-tabtools'), hb = el('button', 'tt-home'), cfg = function (k) { return (_sysConfig(k, (window.APP || {}).clientId) || {}).v !== 'N'; }; hb.type = 'button'; hb.title = _msgL('Home', 'Home').replace(/&/g, ''); hb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L.8 7.6l1 1.1L3 7.6V14h4v-4h2v4h4V7.6l1.2 1.1 1-1.1z"/></svg>'; hb.addEventListener('click', go);
+    if (!_session) return; var go = function () { if (_activeWin != null) _dirtyGuard(_goHome); else if (_helpAt) _helpShow(null); }, t = el('div', 'idmp-hometab' + (_activeWin == null && !_helpAt ? ' active' : '')); t.appendChild(el('span', 'lbl', _homeTitle())); t.title = _homeTitle(); t.addEventListener('click', go); bar.insertBefore(t, bar.firstChild);
+    var n = Object.keys(_openWins).length + _helps.length, box = el('span', 'idmp-tabtools'), hb = el('button', 'tt-home'), cfg = function (k) { return (_sysConfig(k, (window.APP || {}).clientId) || {}).v !== 'N'; }; hb.type = 'button'; hb.title = _msgL('Home', 'Home').replace(/&/g, ''); hb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L.8 7.6l1 1.1L3 7.6V14h4v-4h2v4h4V7.6l1.2 1.1 1-1.1z"/></svg>'; hb.addEventListener('click', go);
     if (cfg('ZK_DESKTOP_SHOW_HOME_BUTTON')) box.appendChild(hb);
     if (n && cfg('ZK_DESKTOP_SHOW_TAB_LIST_BUTTON')) { var lb = el('button', 'tt-list', '\u25be ' + n); lb.type = 'button'; lb.title = _msgL('ShowAllWindow', 'Show All Windows') + '   Alt+W'; lb.addEventListener('click', function (e) { e.stopPropagation(); _tabList(lb); }); box.appendChild(lb); } bar.appendChild(box);
   }
@@ -2039,20 +2082,22 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     document.querySelectorAll('#idmp-wintabs .idmp-wintab').forEach(function (t) { var b = el('button', 'df-link' + (t.classList.contains('active') ? ' sel' : ''), t.title); b.type = 'button'; b.addEventListener('click', function () { p.remove(); t.click(); }); p.appendChild(b); }); document.body.appendChild(p);
     setTimeout(function () { document.addEventListener('click', function f() { p.remove(); document.removeEventListener('click', f); }); }, 0);
   }
-  document.addEventListener('keydown', function (e) { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyW') { var b = document.querySelector('#idmp-wintabs .tt-list'); if (b && !document.body.classList.contains('idmp-signin')) { e.preventDefault(); b.click(); } } });
+  document.addEventListener('keydown', function (e) { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyW') { var b = document.querySelector('#idmp-wintabs .tt-list'); if (b && !document.body.classList.contains('idmp-signin')) { e.preventDefault(); b.click(); } }
+    if (e.altKey && !document.body.classList.contains('idmp-signin') && (e.key === 'PageUp' || e.key === 'PageDown')) { var ts = Array.from(document.querySelectorAll('#idmp-wintabs .idmp-hometab, #idmp-wintabs .idmp-wintab')), to = ts[ts.findIndex(function (t) { return t.classList.contains('active'); }) + (e.key === 'PageUp' ? -1 : 1)]; if (to) { e.preventDefault(); to.click(); } } });   // WindowContainer.onEvent :846-856: the tab before, the tab after
   function renderWinTabs() {
     var bar = $('idmp-wintabs'); bar.innerHTML = '';
     _howtoCtx();   // §10 H4 / §19.17 F4: the How To widget follows the place in view (legacy renderCtxHelp on window activation, ADWindowContent.java:164)
     Object.keys(_openWins).forEach(function (idStr) {
       var id = Number(idStr), o = _openWins[id];
-      var t = el('div', 'idmp-wintab' + (id === _activeWin ? ' active' : ''));
+      var t = el('div', 'idmp-wintab' + (id === _activeWin && !_helpAt ? ' active' : ''));
       t.appendChild(el('span', 'lbl', o.title ? o.title.text : o.name)); t.title = o.title ? o.title.tip : o.name; t.setAttribute('data-window-id', id);
       var x = el('span', 'x', '×');
       x.addEventListener('click', function (e) { e.stopPropagation(); _dirtyGuard(function () { closeWindow(id); }); });
       t.appendChild(x);
-      t.addEventListener('click', function () { _dirtyGuard(function () { openWindow(id); }); });
+      t.addEventListener('click', function () { if (_helpAt && id === _activeWin) { _helpShow(null); return; } _dirtyGuard(function () { openWindow(id); }); });
       bar.appendChild(t);
     });
+    _helpTabs(bar);
     _homeTab(bar);
   }
   // §LF-SHELL item 4 - the window tab's title, refreshed at every status event (AbstractADWindowContent.dataStatusChanged :1900-1961); the text itself is AdRecent.tabTitle.
@@ -2267,7 +2312,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var pop = el('div'); pop.id = 'idmp-tb-query'; var items = AdToolbar.queryItems(list.map(function (q) { return q.name; }), _findMsg);
         items.forEach(function (t, i) { var b = el('button', 'more-row', t || '\u00a0'); b.type = 'button'; b.setAttribute('data-query', t);
           b.addEventListener('click', function () { pop.remove();
-            if (i === 0) { if (_queryDrop()) { console.log('§TB-QUERY none (query removed)'); _dataEvent('refreshed'); renderActiveTab(); } return; }   // :589 no query - refresh
+            if (i === 0) { if (_queryDrop()) { console.log('§TB-QUERY none (query removed)'); _dataEvent(null); delete _curKeyByTab[_activeTabIdx]; _recIdx = 0; renderActiveTab(); } return; }   // :589 no query - refresh
             if (i === items.length - 1) { _openFind(); return; }                                                                                    // :590-593 "** New Query **" opens the Find window
             _runUserQuery(tab, list[i - 1]); });
           pop.appendChild(b); });
@@ -2281,7 +2326,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var tabUU = (_sqlRows('SELECT AD_Tab_UU AS u FROM AD_Tab WHERE AD_Tab_ID=' + Number(tab.id))[0] || {}).u || '', p = AdFind.parseCode(e.code);
     var q = AdFind.advancedQuery(tab.tableName, p.rows, function (cn) { return byCol[cn] || null; }, { dialect: 'sqlite', tabUU: tabUU, history: p.history });
     _queryDrop(); _findByTab[_findKey()] = { where: q.where, code: e.code, name: e.name }; if (_openWins[_activeWin]) _openWins[_activeWin].onlyCurrentRows = false;
-    console.log('§TB-QUERY run name=' + JSON.stringify(e.name) + ' restrictions=' + q.restrictions.length + ' where=' + q.where); _dataEvent('refreshed'); renderActiveTab();
+    console.log('§TB-QUERY run name=' + JSON.stringify(e.name) + ' restrictions=' + q.restrictions.length + ' where=' + q.where); _dataEvent(null); delete _curKeyByTab[_activeTabIdx]; _recIdx = 0; renderActiveTab();
   }
   function renderToolbar() {
     if (_frame === 'P') { _paneBar(); if (!_paneLoading) _in('H', renderToolbar); return; }
@@ -2306,6 +2351,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       named[name] = b; return b;
     }
     nbtn('Refresh', true, function () { _dataEvent('refreshed'); renderActiveTab(); }, 'tb.refresh', 'Refresh');
+    nbtn('Help', true, _openHelpWindow, null, null);   // always live (ADWindowToolbar :301-302)
     // §UDP-3 Find (ADWindowToolbar btnFind :255-256, Alt+F :519) -> FindWindow over the selected tab
     var _fb = nbtn('Find', !!(window.AdFind && _curTab() && _curTab().tableName && _tableExists(_curTab().tableName)), function () { _openFind(); }, 'tb.find', 'Lookup Record');
     if (_queryActive()) _fb.classList.add('active');   // toolbar.setPressed("Find", isQueryActive) :2276
@@ -2327,20 +2373,22 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var canDel = (function () { var gm = _gtFor(tab); return (window.AdGridTab && gm ? AdGridTab.canDelete(gm, rec) : true) && !_tabReadOnly(tab, rec); })();
       var S = AdToolbar.states({ changed: !!_newMode || _formNeedsSave(), needSave: _formNeedsSave() || !!_paneDirty(), isNew: !!_newMode, rowCount: (_records || []).length, insertRecord: editable && canIns, deleteRecord: editable && canDel,
         toolbarProcesses: 1, hasParentLink: _parentIdx() >= 0 });
+      var _tbw = _openWins[_activeWin] || {}; if (tab && tab.isSortTab) S = AdToolbar.onSortTab(_tbw.tbPrev, { changed: _formNeedsSave(), undone: !!(_sortOf() || {}).undone, hasParentLink: _parentIdx() >= 0 }); else _tbw.tbPrev = S;
       if (window.__tbBreak === 'states') S.Save = S.Ignore = true;   // W-LF-TOOLBAR negative control only
       var editing = S.Save; if (named.Refresh) named.Refresh.disabled = !S.Refresh;
       var sig = [S.New, S.Copy, S.Save, S.Delete, S.Ignore, S.Refresh, S.ZoomAcross].map(function (x) { return x ? '+' : '-'; }).join(''); if (tb._sig !== sig) { tb._sig = sig; console.log('§TB-STATE window=' + _activeWin + ' tab=' + _activeTabIdx + ' new,copy,save,delete,undo,requery,zoom=' + sig + ' changed=' + (!!_newMode || _formNeedsSave()) + ' rows=' + (_records || []).length); }
-      nbtn('New', S.New, function () { _openCreate(); }, 'tb.new', 'New');
-      nbtn('Copy', S.Copy && hasRec, function () {
+      var noRow = tab && tab.isSortTab ? function () { console.log('§SORTTAB New, Copy, Delete: a sort tab holds no row to act on'); } : null;
+      nbtn('New', S.New, noRow || function () { _openCreate(); }, 'tb.new', 'New');
+      nbtn('Copy', S.Copy && (hasRec || !!noRow), noRow || function () {
         var id = recVal(rec, _keyCol(tab)); _startInlineNew(id); console.log('§TOOLBAR copy from=' + id); }, 'tb.copy', 'Copy Record');
       nbtn('Save', editing, function () { _formSave(); }, 'tb.save', 'Save Changes');
       nbtn('SaveCreate', S.SaveCreate, function () {
         if (!_newMode && !_formNeedsSave() && !_paneDirty()) { _openCreate(); return; }   // nothing to save: Save and Create New is New (onSaveCreate)
         if (_paneDirty()) { _in('P', function () { _paneVerb('savenew'); }); return; } var b = document.querySelector('#idmp-inline-mount .ic-vb[data-v="savenew"]'); if (b) b.click(); else _formSave(); }, 'tb.saveNew', 'Save and Create New');
-      nbtn('Delete', S.Delete && hasRec, function () { _openDelete(); }, 'tb.delete', 'Delete Record');   // §DEL AbstractADWindowContent:2134-2136
-      nbtn('Ignore', editing, function () {
-        _dataEvent('refreshed');   // legacy's line after Undo Changes reads "Data requeried" (recorded)
-        if (_paneDirty()) { _in('P', function () { _paneVerb('ignore'); }); return; } var b = document.querySelector('#idmp-inline-mount .ic-vb[data-v="ignore"]'); if (b) b.click();
+      nbtn('Delete', S.Delete && (hasRec || !!noRow), noRow || function () { _openDelete(); }, 'tb.delete', 'Delete Record');   // §DEL AbstractADWindowContent:2134-2136
+      nbtn('Ignore', noRow ? S.Ignore : editing, function () {
+        if (!noRow) _dataEvent('refreshed');   // legacy's line after Undo Changes reads "Data requeried" (recorded)
+        if (_paneDirty()) { _in('P', function () { _paneVerb('ignore'); }); return; } if (tab.isSortTab) { _paneVerb('ignore'); return; } var b = document.querySelector('#idmp-inline-mount .ic-vb[data-v="ignore"]'); if (b) b.click();
         else { status('Nothing to ignore'); } }, 'tb.ignore', 'Undo Changes');
       // Process — iDempiere's GEAR (cog) button (verified vs iDempiere theme Process24.png). Always present,
       //   DISABLED (grey) when the current table/record has NO runnable process (no legal DocAction) — iDempiere
@@ -2397,7 +2445,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }, 'tb.grid', 'Grid Toggle');
     nbtn('ParentRecord', _parentIdx() >= 0, function () { _gotoTab(_parentIdx()); }, null, null);   // onParentRecord = a click on the path's last link; onDetailRecord = the pane's selected tab becomes the open one (CompositeADTabbox :959-972)
     nbtn('DetailRecord', _paneList().some(function (t) { return t.live && !t.hidden; }), function () { _paneEdit(null); }, null, null);
-    nbtn('Customize', !!(_curTab() && _curTab().id), function () { _openCustomize(); }, 'tb.customize', 'Customize');   // §GRID-CUSTOM AD_ToolBarButton 200058
+    nbtn('Customize', !!(_curTab() && _curTab().id && !_curTab().isSortTab && _viewMode === 'grid'), function () { _openCustomize(); }, 'tb.customize', 'Customize');   // ADTabpanel.isEnableCustomizeButton :2453: the grid view only; §GRID-CUSTOM AD_ToolBarButton 200058
     _queryBox(tb);
     _drawToolbarBar(tb, named); tb._named = named;   // by name, for the accelerators (a button of the More list is not in the bar)
     tb.appendChild(ex);
@@ -2838,7 +2886,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return { inserting: !!_newMode, changed: changed, row: _newMode ? (n ? _recIdx + 1 : 0) : (n ? _recIdx : -1), total: n + (_newMode ? 1 : 0), queryActive: _queryActive() };
   }
   function _bcGo(name) {
-    _saveAndNavigate(function () { _dataEvent(null); var n = _records.length; if (name === 'First') _recIdx = 0; else if (name === 'Previous') { if (_recIdx > 0) _recIdx--; } else if (name === 'Next') { if (_recIdx < n - 1) _recIdx++; } else _recIdx = Math.max(0, n - 1); refreshForm(); });
+    var left = _newMode && !_formNeedsSave() ? (name === 'Last' ? 'ignored' : 'refreshed') : null;   // a new row left with nothing typed: saveAndNavigate :1712 refreshes, onLast :1118 only ignores it (navigate :2577)
+    _saveAndNavigate(function () { _dataEvent(left); var n = _records.length; if (name === 'First') _recIdx = 0; else if (name === 'Previous') { if (_recIdx > 0) _recIdx--; } else if (name === 'Next') { if (_recIdx < n - 1) _recIdx++; } else _recIdx = Math.max(0, n - 1); refreshForm(); });
   }
   function renderBreadcrumb() {
     if (_frame === 'P') { _in('H', renderBreadcrumb); return; }
@@ -2867,7 +2916,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var ri = el('button', 'breadcrumb-record-info link', txt); ri.type = 'button'; ri.id = 'idmp-recinfo-link'; ri.title = String(_msgRaw('Who') || 'Record Info ').replace(/&/g, '');
     ri.addEventListener('click', function () { _showRecordInfo(); }); tb.appendChild(ri);
     nb(B.BUTTONS[2]); nb(B.BUTTONS[3]);
-    bc.appendChild(tb);
+    if (!tab.isSortTab) bc.appendChild(tb);   // setNavigationToolbarVisibility(!isSortTab), AbstractADWindowContent :1822
     var sig = txt + '|' + paths.map(function (p) { return p.label; }).join('>') + '|' + [en.First, en.Next].join(',');
     if (bc._sig !== sig) { bc._sig = sig; console.log('§BREADCRUMB window=' + _activeWin + ' tab=' + _activeTabIdx + ' path=' + JSON.stringify(paths.map(function (p) { return p.label; })) + ' text=' + JSON.stringify(txt) + ' first=' + en.First + ' next=' + en.Next + ' links=' + links.length); }
   }
@@ -2950,7 +2999,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var foot = el('div', 'dialog-footer');
     var copy = function (txt, b) { try { navigator.clipboard.writeText(txt); } catch (er) {} var n = el('div', 'idmp-copied', msg('Copied', 'Copied')), r = b.getBoundingClientRect(); n.style.left = r.right + 4 + 'px'; n.style.top = r.top + 'px'; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 1000); };
     var perm = el('button', 'ri-tbb', msg('Permalink', 'Permalink')); perm.type = 'button'; perm.title = msg('Permalink_tooltip', 'Click to copy a permanent link to this record'); perm.setAttribute('data-ri', 'permalink');
-    perm.onclick = function () { copy(location.origin + location.pathname + '?window=' + _activeWin + '&record=' + encodeURIComponent(pk), perm); };
+    perm.onclick = function () { copy(location.origin + location.pathname + '?Action=Zoom&TableName=' + (trow.tn || tn) + '&Record_ID=' + encodeURIComponent(pk), perm); };
     var sel = el('button', 'ri-tbb', msg('CopySelect', 'Copy SELECT')); sel.type = 'button'; sel.title = msg('CopySelect_tooltip', 'Click to copy a SELECT SQL query pointing to this record'); sel.setAttribute('data-ri', 'copyselect');
     sel.onclick = function () { copy('SELECT * FROM ' + (trow.tn || tn) + ' WHERE ' + kc + '=' + _lit(pk), sel); };
     var okb = el('button', 'img-btn btn-ok'); okb.type = 'button'; okb.title = msg('OK', 'OK'); var oki = el('img'); oki.src = AdToolbar.IMAGE_DIR + 'Ok24.png'; oki.alt = ''; okb.appendChild(oki); okb.onclick = close;
@@ -3062,6 +3111,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _askDelete(cb, msgText, titleText) { AdMessageBox[cb ? 'ask' : 'error'](msgText || _findMsg('DeleteRecord?', 'Do you want to delete the record?'), titleText || _winTitle() || _appTitle(), cb ? _bind(cb) : null); }
   function _formSave() {        // = iDempiere Save: persist the open form. P2 — prefer the inline editor's Save; the
     if (_frame === 'H' && _paneDirty()) { _in('P', _formSave); return; }
+    if ((_curTab() || {}).isSortTab) { _sortSave(); return; }
     var im = _mount(), inlineSave = im && im.querySelector('.ic-vb[data-v="save"]');   // modal #cfSave only for the ring.
     if (inlineSave && !inlineSave.disabled) { inlineSave.click(); console.log('§FORM-PILL save=clicked(inline)'); return; }
     var sv = document.getElementById('cfSave');
@@ -3106,6 +3156,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   //   CompositeADTabbox.java); this is the host. The page's tab engine keeps its state in the variables below; the pane is a SECOND FRAME of the same variables: 'H' = the open (header) tab,
   //   'P' = the tab selected in the pane. _in(frame, fn) runs fn with that frame's state, _bind(fn) keeps the frame a handler or a late answer was made in. One engine, no second one.
   var _frame = 'H', _other = null, _paneLoading = false, _paneMsg = null, _paneWas = false, _paneSig = '', _enterTab = null, _paneTwice = false, _enterNew = false, _paneShown = '';
+  var PANE_MIN = 200;   // adwindow.css.dsp :190
   var _paneBtns = {}; window.addEventListener('overlay:committed', function (e) { if (/^ad_toolbarbutton/i.test(String((e.detail || {}).table || ''))) _paneBtns = {}; });
   function _swap() {
     var o = _other; _other = { i: _activeTabIdx, rec: _records, rep: _reportRows, ri: _recIdx, vm: _viewMode, nm: _newMode, q: _curQ, sel: _gridSel, pd: _curPostingDoc };
@@ -3122,14 +3173,15 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _mountId() { return _frame === 'P' ? 'idmp-pane-mount' : 'idmp-inline-mount'; }
   function _mount() { return document.getElementById(_mountId()); }
   function _onEditor(m, fn) { var c = window.__crud, was = c.inlineHost(), r; if (!c.useInline(m)) return false; r = fn(); if (was && was !== m) c.useInline(was); return r; }   // ask the editor standing in m, leave the current one current
-  function _paneDirty() { return _frame === 'H' && _other ? _in('P', function () { return !!_mount() && (!!_newMode || _formNeedsSave()); }) : false; }
-  function _paneVerb(v) { var m = _mount(), b = m && m.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.click(); }
+  function _paneDirty() { return _frame === 'H' && _other ? _in('P', function () { return (_curTab() || {}).isSortTab ? _formNeedsSave() : !!_mount() && (!!_newMode || _formNeedsSave()); }) : false; }
+  // CompositeADTabbox.dataIgnore :1002-1015 reads only a sort tab in the PANE again; on the open tab the lists stay, Undo goes off, Save stays on (recorded)
+  function _paneVerb(v) { if ((_curTab() || {}).isSortTab) { if (v !== 'ignore') _sortSave(); else if (_frame === 'P') renderActiveTab(); else { _sortOf().undone = true; renderToolbar(); } return; } var m = _mount(), b = m && m.querySelector('.ic-vb[data-v="' + v + '"]'); if (b) b.click(); }
   // the tabs of a window this role is shown (GridTabVO.checkAccessAndShowPreference), with what the pane needs of AD_Tab
   function _paneTabs(win) {
     var D = window.AdDetailPane, by = {}, App = window.APP || {}; if (!D || !win.tabs) return;
-    _sqlRows('SELECT t.ad_tab_id AS id, t.ad_tab_uu AS uu, t.istranslationtab AS tr, t.isadvancedtab AS ad, t.isinfotab AS inf, t.issorttab AS so, t.displaylogic AS dl, t.readonlylogic AS ro, tb.accesslevel AS al FROM ad_tab t LEFT JOIN ad_table tb ON tb.ad_table_id=t.ad_table_id WHERE t.ad_window_id=' + Number(win.id)).forEach(function (r) { by[r.id] = r; });
+    _sqlRows('SELECT t.ad_tab_id AS id, t.ad_tab_uu AS uu, t.istranslationtab AS tr, t.isadvancedtab AS ad, t.isinfotab AS inf, t.issorttab AS so, t.displaylogic AS dl, t.readonlylogic AS ro, t.hastree AS ht, t.treedisplayedon AS td, t.ad_columnsortorder_id AS so1, t.ad_columnsortyesno_id AS so2, tb.accesslevel AS al FROM ad_tab t LEFT JOIN ad_table tb ON tb.ad_table_id=t.ad_table_id WHERE t.ad_window_id=' + Number(win.id)).forEach(function (r) { by[r.id] = r; });
     var ml = (_sqlRows('SELECT ismultilingualdocument AS m FROM ad_client WHERE ad_client_id=' + Number(App.clientId))[0] || {}).m === 'Y', rc = App.roleId != null ? _roleCtxFor(Number(App.roleId)) : null, all = win.tabs.length;
-    win.tabs = win.tabs.filter(function (t) { var r = by[t.id]; if (!r) return true; t.uu = r.uu; t.isSortTab = r.so === 'Y'; t.displayLogic = r.dl; t.readOnlyLogic = r.ro;
+    win.tabs = win.tabs.filter(function (t) { var r = by[t.id]; if (!r) return true; t.uu = r.uu; t.isSortTab = r.so === 'Y'; t.displayLogic = r.dl; t.readOnlyLogic = r.ro; t.accessLevel = r.al; t.hasTree = r.ht === 'Y'; t.treeOn = r.td || 'B'; t.sortOrderCol = r.so1; t.sortYesNoCol = r.so2;
       return D.tabShown({ translation: r.tr, advanced: r.ad, info: r.inf, table: t.tableName }, { showAdvanced: App.showAdvanced !== 'N', showAcct: _acctRole(), multiLingual: ml, tableAccess: rc && rc.isTableAccess ? rc.isTableAccess(Number(t.tableId), r.al, true) : true }); });
     if (win.tabs.length !== all) console.log('§DETAILPANE window=' + win.id + ' tabs shown to this role ' + win.tabs.length + ' of ' + all);
   }
@@ -3147,6 +3199,16 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _paneRelogic() { if (_frame === 'H' && _curWin() && _curTab() && _paneShown !== _paneVis(_paneList())) { renderPane(); renderToolbar(); } }   // a value typed in the header can show or hide a tab (IADTabbox.evaluate -> updateTabState)
   function _paneHide() { var b = $('idmp-detail-bar'), d = $('idmp-detail'); if (b) b.style.display = 'none'; if (d) { d.style.display = 'none'; d.innerHTML = ''; } _frameDrop(); }
   function _paneOpen(id) { var U = window.DesktopFrame, v = U && U.userPref ? (_sqlRows("SELECT value AS v FROM ad_preference WHERE attribute='" + id + "|DetailPane.IsOpen' AND ad_window_id=" + Number(_activeWin) + ' AND ad_user_id=' + Number((window.APP || {}).actor) + " AND isactive='Y'")[0] || {}).v : null; return window.innerWidth <= 760 ? false : v !== 'N'; }
+  function _paneHeight(ow, i) {   // the height the bar was dragged to; none = the theme's 35 %, for a child tab opened as the window's tab its least height (recorded in 12 of 12 states)
+    var h = (ow.paneH || {})[i], d = $('idmp-detail'), c = $('idmp-content'), room = c.offsetHeight + d.offsetHeight + $('idmp-detail-bar').offsetHeight - 8; if (h != null) h = ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room));
+    var own = h == null && ((ow.win.tabs[i] || {}).tabLevel || 0) > 0 ? PANE_MIN : h; d.style.flex = own != null ? '0 0 ' + own + 'px' : ''; c.style.padding = h != null && room - h < 28 ? '0 14px' : '';
+  }
+  // ADTabpanel.onPageDetached :2327-2341: when a window is closed, the height of each open pane that was given one, and the width of each tree panel, become the user's preferences
+  function _keepSizes(windowId) {
+    var ow = _openWins[windowId], U = window.DesktopFrame; if (!ow || !U || !U.setUserPref) return; var tabs = ow.win.tabs || [];
+    Object.keys(ow.paneH || {}).forEach(function (i) { if (ow.paneH[i] != null && (ow.paneOpen || {})[i]) U.setUserPref(tabs[i].id + '|DetailPane.Height', ow.paneH[i] + 'px', Number(windowId)); });
+    Object.keys(ow.treeW || {}).forEach(function (i) { if (ow.treeW[i] > 0) U.setUserPref(tabs[i].id + '|TreePanel.Width', ow.treeW[i] + 'px', Number(windowId)); });
+  }
   // renderPane — draw the pane for the header's current record: called whenever the header's view was drawn, so the lines always belong to the record on screen (SyncDataStatusListener :909-957)
   function renderPane() {
     if (_frame === 'P') return;
@@ -3159,7 +3221,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (ow.paneOpen[_activeTabIdx] === undefined) ow.paneOpen[_activeTabIdx] = _paneOpen(tab.id);
     var bar = $('idmp-detail-bar'), box = $('idmp-detail'), open = ow.paneOpen[_activeTabIdx];
     bar.style.display = ''; bar.classList.toggle('shut', !open); bar.textContent = open ? '' : String(_findMsg('Detail', 'Detail record')).replace(/&/g, ''); bar.setAttribute('aria-expanded', String(!!open));
-    bar.onclick = function () { var o = ow.paneOpen[_activeTabIdx] = !ow.paneOpen[_activeTabIdx]; if (window.DesktopFrame && DesktopFrame.setUserPref) DesktopFrame.setUserPref(tab.id + '|DetailPane.IsOpen', o ? 'Y' : 'N', Number(_activeWin)); console.log('§DETAILPANE open=' + o); renderPane(); };
+    var flip = function () { var o = ow.paneOpen[_activeTabIdx] = !ow.paneOpen[_activeTabIdx]; if (window.DesktopFrame && DesktopFrame.setUserPref) DesktopFrame.setUserPref(tab.id + '|DetailPane.IsOpen', o ? 'Y' : 'N', Number(_activeWin)); console.log('§DETAILPANE open=' + o); renderPane(); };
+    if (!bar._drag) { bar._drag = true; _dragBar(bar, function () { var o = _openWins[_activeWin], k = _activeTabIdx, h0 = box.offsetHeight; if (!o.paneOpen[k]) return null; return function (dx, dy) { (o.paneH = o.paneH || {})[k] = Math.round(h0 - dy); _paneHeight(o, k); }; }, function (e) { var r = bar.getBoundingClientRect(); if (bar.classList.contains('shut') || Math.abs(e.clientX - r.left - r.width / 2) <= 25) bar._flip(); }); }   // the splitter's own button in its middle opens and closes; beside it a click does nothing (recorded)
+    bar._flip = flip; bar.onclick = function (e) { if (e.detail === 0) flip(); };   // by the keyboard; the pointer's click comes from _dragBar
+    if (ow.paneH === undefined || ow.paneH[_activeTabIdx] === undefined) { var ph0 = parseInt(_winPref(tab.id + '|DetailPane.Height'), 10); (ow.paneH = ow.paneH || {})[_activeTabIdx] = ph0 > 0 && ph0 <= window.innerHeight - (Number((_sysConfig('TOP_MARGIN_PIXELS_FOR_HEADER', (window.APP || {}).clientId) || {}).v) || 222) ? ph0 : null; }   // ADTabpanel.setDetailPane :396-411
+    _paneHeight(ow, _activeTabIdx);
     box.style.display = open ? '' : 'none'; if (!open) { box.innerHTML = ''; _frameDrop(); return; }
     var child = sel >= 0 ? w.tabs[sel] : null, same = sig === _paneSig, sx = 0, sy = 0, g0 = $('idmp-detail-grid'); if (same && g0) { sx = g0.scrollLeft; sy = g0.scrollTop; }
     if (!g0) { box.innerHTML = ''; ['dp-tabs', 'dp-toolbar'].forEach(function (c) { box.appendChild(el('div', c)); }); g0 = el('div'); g0.id = 'idmp-detail-grid'; box.appendChild(g0); }
@@ -3231,6 +3297,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // _paneEdit — ON_EDIT_EVENT (CompositeADTabbox :119-141, onEditDetail :396-436): the pane's tab becomes the open one at the same row; mode null = the tab's own (isSingleRow)
   function _paneEdit(mode) {
+    if (_in('H', function () { return !!_newMode && !_formNeedsSave(); })) return;   // CompositeADTabbox :120: no way into a child of a new header with nothing typed
     if (_frame !== 'P') { if (!_other) { var l = _paneList().filter(function (p) { return p.live && !p.hidden; })[0]; if (l) _gotoTab(l.index, mode || (_paneSingle(_curWin().tabs[l.index]) ? 'form' : 'grid')); return; } _in('P', function () { _paneEdit(mode); }); return; }
     _saveAndNavigate(function () { var tab = _curTab(), i = _activeTabIdx; _setSel(tab); _in('H', function () { _showTab(i, mode || (_paneSingle(tab) ? 'form' : 'grid')); _histPush('tab'); }); console.log('§DETAILPANE edit tab=' + tab.name + ' key=' + _curKeyByTab[i]); }, 'pane-edit');
   }
@@ -3242,6 +3309,75 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var ow = _openWins[_activeWin], i = _activeTabIdx;
     _saveAndNavigate(function () { _viewMode = _viewMode === 'grid' ? 'form' : 'grid'; ow.paneView[i] = ow.tabView[i] = _viewMode; ow.paneCust[i] = true; if (_viewMode === 'grid') (ow.panePaged = ow.panePaged || {})[i] = 1; renderBody(); renderToolbar(); }, 'pane-toggle');
   }
+  // ── §LF-WINDOWBODY — a sort tab's two lists (ad_sorttab.js) and the tree beside a tree tab (ad_treetab.js): the rules and the drawing are theirs, loaded on first use; this is the host.
+  var _tabMods = {};
+  function _tabMod(name, src) {   // the module, or null while it loads: the body is drawn again when it is there
+    if (window[name]) return window[name];
+    if (!_tabMods[name]) _tabMods[name] = Promise.all([window.AdThemeIcons ? null : loadScript('ad_theme_icons.js?v=b60cddf6'), loadScript(src)]).then(function () { console.log('§TABMOD ' + name + ' loaded=' + !!window[name]); if (window[name] && _curTab()) { renderBody(); renderToolbar(); } });
+    return null;
+  }
+  function _own(kind) { var ow = _openWins[_activeWin]; return ow ? (ow[kind] = ow[kind] || {}) : {}; }
+  function _winCtxNum(col) { for (var L = (_curTab().tabLevel || 0); L >= 0; L--) { var r = L === (_curTab().tabLevel || 0) ? _records[_recIdx] : _recByLevel[L], v = r ? recVal(r, col) : null; if (v != null && v !== '') return Number(v) || 0; } return 0; }   // Env.getContextAsInt(window, column)
+  function _sortOf() { return _own('sortTabs')[_activeTabIdx] || null; }
+  function _sortRead(tab, S) {   // ADSortTab.loadData
+    var App = window.APP || {}, d = S.describe(_sqlRows(S.metaSql(tab.tableId, tab.sortOrderCol, tab.sortYesNoCol)), tab.sortOrderCol, tab.sortYesNoCol), rc = App.roleId != null ? _roleCtxFor(Number(App.roleId)) : null;
+    var pid = !d.parent ? 1 : /^ad_client_id$/i.test(d.parent) ? Number(App.clientId) : (function () { for (var L = (tab.tabLevel || 0) - 1; L >= 0; L--) { var v = _recByLevel[L] ? recVal(_recByLevel[L], d.parent) : null; if (v != null && v !== '') return Number(v); } return 0; })();
+    var rows = d.key && d.order ? _sqlRows(S.rowsSql(d, { parentId: pid, clientId: App.clientId, sep: (_sysConfig('IDENTIFIER_SEPARATOR', App.clientId) || {}).v || '_', reportViewId: _recByLevel[0] ? recVal(_recByLevel[0], 'AD_ReportView_ID') : 0 })) : [];
+    var st = S.load(d, rows, function (c, o) { return !rc || !rc.canUpdate || rc.canUpdate(c, o, Number(tab.tableId), tab.accessLevel).allowed; }, window.AdFind ? AdFind.collate : null);
+    st.off = (tab.tabLevel || 0) > 0 && !pid; console.log('§SORTTAB tab=' + tab.name + ' table=' + d.table + ' parent=' + d.parent + '=' + pid + ' order=' + d.order + ' yesno=' + d.yesNo + ' available=' + st.no.length + ' chosen=' + st.yes.length + ' readWrite=' + st.readWrite);
+    return st;
+  }
+  function _sortPanel(tab) {
+    var S = _tabMod('AdSortTab', 'ad_sorttab.js?v=72942c31'), box = el('div', 'idmp-sorthost'), all = _own('sortTabs'), i = _activeTabIdx; if (!S) return box;
+    var st = all[i]; if (!st || st.stale) st = all[i] = _sortRead(tab, S);
+    S.draw(box, st, { available: _findMsg('Available', 'Available Choices'), off: st.off, icon: function (n) { return _glyph(n); }, changed: _bind(function () { st.undone = false; _dirtyTurned(); }) }); return box;
+  }
+  function _dirtyTurned() { if (_frame === 'P') { _paneBar(); _in('H', function () { renderToolbar(); _refreshTitle(); }); } else { renderToolbar(); updateStatus(_curTab()); } }
+  function _sortSave(done) {   // ADSortTab.saveData: one transaction, each changed row through its model; a refusal takes all back and says which row
+    var S = window.AdSortTab, tab = _curTab(), st = _sortOf(), C = window.__crud, tn = String(tab.tableName).toLowerCase(), list = S ? S.changes(st) : [], bad = null, end = _bind(function (ok, why) {
+      console.log('§SORTTAB save table=' + tn + ' rows=' + list.length + ' saved=' + ok + (why ? ' error=' + JSON.stringify(why) : '')); if (ok) { S.saved(st, list); _dataEvent('saved'); if (_frame === 'P') _paneMsg = _findMsg(AdToolbar.STATUS.saved, 'Record saved'); } else C.statusError(_findMsg('SaveError', 'Could not save changes: ') + why); _dirtyTurned(); if (done) done(ok); });
+    if (!list.length) { end(true); return; }
+    C.modelRun({ table: tn, timing: 'PROCESS', id: list[0].key, fn: function (trx) { for (var i = 0; i < list.length; i++) { var po = window.ModelLayer.po(trx, tn, list[i].key), c = list[i].changes; if (!po) { bad = list[i].name; break; } Object.keys(c).forEach(function (k) { po.set(k, c[k]); }); if (!po.save()) { bad = list[i].name + (po.error ? ' (' + po.error + ')' : ''); break; } } return { ok: bad == null, msg: bad }; } }, function (r) {
+      if (bad != null || !r || r.ok === false) { end(false, bad || (r && r.msg) || tn); return; }
+      C.applyOpGroup(r.ops, function (cr) { end(!!(cr && cr.committed), cr && cr.committed ? null : (cr && cr.reason) || 'not committed'); }, r.observed); });
+  }
+  // the tree of the open tab, or null: AD_Tree_ID of the window's context, else the client's tree of the tab's key (ADTabpanel :442-447, :996-1012)
+  function _treeOf(tab) {
+    if (!tab.hasTree || (_frame === 'P' ? tab.treeOn === 'M' : tab.treeOn === 'D')) return null; var T = _tabMod('AdTreeTab', 'ad_treetab.js?v=2b782641'); if (!T) return null;
+    var App = window.APP || {}, dflt = T.defaultTree(_sqlRows, App.clientId, _keyCol(tab)); if (!dflt) return null;
+    var all = _own('trees'), i = _activeTabIdx, id = _winCtxNum('AD_Tree_ID') || dflt, o = all[i]; if (o && o.id === id && !o.stale) return o;
+    var t = T.tree(_sqlRows, id); if (!t) return null; var was = o && o.id === id ? o : null, n = 0;
+    var access = _tabAccessClauses(t.table).map(function (c) { return c.replace(/^(\(?)(?=[A-Za-z_]+\s*(=|IN\b|IS\b))/i, '$1st.'); }), root = T.build(t, _sqlRows(T.sql(t, access, t.linkCol ? _winCtxNum(t.linkCol) : 0)));
+    T.each(root, function (k) { n++; if (was) { var w = T.find(was.root, k.id); if (w) k.open = w.open; } });
+    o = all[i] = { id: id, t: t, root: root, el: null, ctl: null, expanded: was ? was.expanded : false }; console.log('§TREETAB tab=' + tab.name + ' tree=' + id + ' type=' + t.type + ' nodes=' + n + ' table=' + t.node); return o;
+  }
+  function _withTree(tab, node) {   // the panel at the left of the form or grid, its own width (a preference, 300 px), a bar between
+    var o = tab.hasTree ? _treeOf(tab) : null; if (!o) return node; var T = window.AdTreeTab, m = function (v, e) { return String(_findMsg(v, e)).replace(/&/g, ''); }, widths = _own('treeW'), i = _activeTabIdx;
+    if (widths[i] == null) widths[i] = parseInt(_winPref(tab.id + '|TreePanel.Width'), 10) || 300;
+    var box = el('div', 'idmp-treewrap'), side = el('div', 'idmp-tree-side'), bar = el('div', 'idmp-tree-bar'), main = el('div', 'idmp-tree-main'), rec = _newMode ? null : _records[_recIdx]; side.style.width = widths[i] + 'px'; main.appendChild(node);
+    if (rec) { var hit = T.reveal(o.t, o.root, { id: recVal(rec, _keyCol(tab)), name: recVal(rec, 'Name'), value: recVal(rec, 'Value'), descr: recVal(rec, 'Description'), sum: recVal(rec, 'IsSummary') }); o.sel = hit ? hit.id : null; }
+    if (!o.el) { o.el = el('div', 'idmp-tree-panel'); o.ctl = T.draw(o.el, o.t, o.root, { label: m('TreeSearch', 'Lookup'), tip: m('TreeSearchText', 'Enter text to search for in tree'), expand: m('ExpandTree', 'Expand Tree'), insertAfter: m('InsertAfter', 'Insert after'), moveInto: m('MoveInto', 'Move into'), sel: o.sel, expanded: o.expanded, icon: _glyph,
+      toggled: function (x) { o.expanded = x; }, pick: _bind(function (n) { _treePick(tab, n); }), moved: _bind(function (list, n) { _treeMoved(o, list, n); }) }); }
+    side.appendChild(o.el); box.appendChild(side); box.appendChild(bar); box.appendChild(main); setTimeout(function () { if (o.ctl) o.ctl.select(o.sel); }, 0);
+    _dragBar(bar, function () { var w0 = side.offsetWidth; return function (dx) { side.style.width = (widths[i] = Math.max(0, Math.min(box.offsetWidth - 8, w0 + dx))) + 'px'; }; }); return box;
+  }
+  function _treePick(tab, n) {   // ADTabpanel.navigateTo :1662-1690, AbstractADWindowContent.onTreeNavigate
+    var i = AdGridTab.indexOfKey(_records, _keyCol(tab), n.id); console.log('§TREETAB pick node=' + n.id + ' ' + JSON.stringify(n.name) + ' row=' + i);
+    if (i < 0) { var tr = _treeOf(tab); if (tr && tr.ctl) tr.ctl.select(null); window.__crud.statusError(_findMsg('RecordIsNotInCurrentSearch', 'Record is not in current search')); return; }
+    _saveAndNavigate(function () { _dataEvent(null); _recIdx = i; _setSel(tab); if (_frame === 'P') { renderBody(); renderToolbar(); } else if (_viewMode === 'form') { refreshForm(); renderToolbar(); } else { renderBody(); renderToolbar(); } }, 'tree');
+  }
+  function _treeMoved(o, list, n) {   // updateNodePO :235-245: Parent_ID and SeqNo of each node that changed, one transaction
+    var C = window.__crud, tn = o.t.node, bad = null, wrote = 0, tab = _curTab(), end = _bind(function (why) { console.log('§TREETAB moved node=' + n.id + ' table=' + tn + ' rows=' + wrote + (why ? ' error=' + JSON.stringify(why) : ' saved=true')); if (why) { o.stale = true; C.statusError(_findMsg('TreeUpdateError', 'TreeUpdateError') + ' ' + why); } o.ctl = null; o.el = null; renderBody(); });
+    C.modelRun({ table: tn, timing: 'PROCESS', id: o.id, fn: function (trx) { list.forEach(function (x) { if (bad) return; var r = trx.find(tn, { ad_tree_id: o.id, node_id: x.id })[0]; if (!r) { bad = 'node ' + x.id; return; } if (Number(r.parent_id) === x.parent && Number(r.seqno) === x.seq && r.parent_id != null && r.seqno != null) return; var po = window.ModelLayer.po(trx, tn, r); po.set('parent_id', x.parent); po.set('seqno', x.seq); if (!po.save()) { bad = po.error || 'node ' + x.id; return; } wrote++; }); return { ok: !bad, msg: bad }; } }, function (r) {
+      if (bad || !r || r.ok === false) { end(bad || (r && r.msg) || 'not saved'); return; } if (!r.ops || !r.ops.length) { end(null); return; }
+      C.applyOpGroup(r.ops, function (cr) { end(cr && cr.committed ? null : 'not committed'); }, r.observed); });
+  }
+  function _winPref(attr) { return (_sqlRows('SELECT value AS v FROM ad_preference WHERE attribute=' + _lit(attr) + ' AND ad_window_id=' + Number(_activeWin) + ' AND ad_user_id=' + Number((window.APP || {}).actor) + " AND isactive='Y'")[0] || {}).v; }
+  function _dragBar(bar, start, click) {   // a splitter: start() -> fn(dx, dy); under 3 px it is a click
+    bar.addEventListener('pointerdown', function (e) { if (e.button) return; e.preventDefault(); var x = e.clientX, y = e.clientY, mv = null, go = function (v) { if (!mv && Math.abs(v.clientX - x) + Math.abs(v.clientY - y) < 3) return; if (!mv) mv = start() || function () {}; mv(v.clientX - x, v.clientY - y); };
+      var up = function () { document.removeEventListener('pointermove', go); document.removeEventListener('pointerup', up); if (!mv && click) click(e); }; document.addEventListener('pointermove', go); document.addEventListener('pointerup', up); });
+  }
+  function _glyph(n) { var g = window.AdThemeIcons ? AdThemeIcons.el(document, n) : null; if (g) return g; var s = el('span', 'idmp-glyph', { MoveLeft: '◂', MoveRight: '▸', MoveUp: '▴', MoveDown: '▾', Caret: '▾', CaretDown: '▾', CaretRight: '▸' }[n] || ''); return s; }
   // _rowEditor — a row's editors in the grid (GridTabRowRenderer.editCurrentRow): the form's inline editor with its fields laid in the row's cells. rec null = a new row
   function _rowEditor(tab, after, cols, rec, focusCol, old) {
     var tr = el('tr', 'idmp-grid-cur'), tn = String(tab.tableName).toLowerCase(); tr.id = 'idmp-pane-mount'; tr.setAttribute('data-ad-table', tab.tableName);
@@ -3260,8 +3396,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _saveAndNavigate(function () { var tr = td.closest('tr'); if (tr && document.contains(tr)) _rowEditor(tab, null, _gridCols(tab), rec, col, tr); }, 'pane-row');
   }
   document.addEventListener('keydown', function (e) {   // DetailPane.onCtrlKeyEvent :1170-1218 (Shift+Alt), ADWindowToolbar altKeyMap :517-518 (Alt+Up / Alt+Down)
-    if (!e.altKey || e.ctrlKey || $('idmp-toolbar').style.display === 'none') return; var b = null, D = window.AdDetailPane; if (!D) return;
-    if (e.shiftKey) { Object.keys(D.CATALOG).forEach(function (k) { if (D.CATALOG[k].key && e.code === 'Key' + D.CATALOG[k].key) b = document.querySelector('#idmp-detail [data-dp="' + k.toLowerCase() + '"]'); }); D.RECORD.forEach(function (r) { if (e.key === r[2]) b = document.querySelector('#idmp-detail [data-dpn="' + r[0].toLowerCase() + '"]'); }); }
+    if (!e.altKey || e.ctrlKey || _helpAt || $('idmp-toolbar').style.display === 'none') return; var b = null, D = window.AdDetailPane; if (!D) return;
+    if (e.shiftKey) { Object.keys(D.CATALOG).forEach(function (k) { if (D.CATALOG[k].key && e.code === 'Key' + D.CATALOG[k].key) b = document.querySelector('#idmp-detail [data-dp="' + k.toLowerCase() + '"]'); }); D.RECORD.forEach(function (r) { if (e.key === r[2]) { b = document.querySelector('#idmp-detail [data-dpn="' + r[0].toLowerCase() + '"]'); if (!b || !b.offsetParent) b = document.querySelector('#idmp-breadcrumb [data-bc="' + r[0].toLowerCase() + '"]'); } }); }   // BreadCrumb.onEvent :365 takes any Alt chord: with no record buttons in the pane the header moves
     else {   // the window toolbar's accelerators (altKeyMap :509-526) and the record buttons' (BreadCrumb.onEvent :365-381), also while a field has the focus
       var k = e.code && e.code.indexOf('Key') === 0 ? e.code.slice(3) : ({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End' })[e.key], nm = k ? AdToolbar.byAlt('Alt+' + k) : null, tbn = $('idmp-toolbar')._named || {};
       if (nm) b = document.querySelector('#idmp-toolbar [data-tb="' + nm.toLowerCase() + '"]') || tbn[nm] || null;
@@ -3417,6 +3553,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _isPrefWindow(w) { return Number(w) === 200073; }   // SystemIDs.WINDOW_USER_PREFERENCE
   function _saveFrame(proceed, what, asked) {
     var tn = (_curTab() && _curTab().tableName) || '?';
+    if ((_curTab() || {}).isSortTab) { if (_formNeedsSave()) _sortSave(function (ok) { if (ok) proceed(); }); else proceed(); return; }
     if (!_mount()) { proceed(); return; }
     if (_formNeedsSave() && window.__crud && typeof window.__crud.saveInline === 'function') {
       // onSaveCallback :2903-2925: Save on Navigate off, or a tab with a commit warning -> ask first; no = stay on the changed record
@@ -3449,6 +3586,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function renderActiveTab() {
     _newMode = null;   // P3 — any tab switch / grid reload exits new-record mode (untouched New auto-discards, nothing committed)
     var inPane = _frame === 'P', _entered = !inPane && _enterTab === _activeTabIdx; if (!inPane) { _enterTab = null; _drillSaved = null; _drillActive = false; }   // a real reload supersedes any dashboard drill-narrowing
+    [_own('sortTabs')[_activeTabIdx], _own('trees')[_activeTabIdx]].forEach(function (o) { if (o) o.stale = true; });   // query(): the lists and the tree are read again
     if (!inPane) { _ctxProc = null; _howtoCtx(); }   // §19.17 F4: every tab change passes here; legacy updateHelpContext(T, selected tab) (AbstractADWindowContent.java:1564)
     var tab = _curTab(); if (!tab) return;
     if (!tab.tableName) { _records = []; _recIdx = 0; _host().innerHTML = '<div id="idmp-notable">Tab has no table.</div>'; renderPane(); return; }
@@ -3518,9 +3656,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _gm = (_sysConfig('GLOBAL_MAX_QUERY_RECORDS', _session && _session.client ? _session.client.id : 0) || {}).v;
       var _dec = AdGridTab.initialDecision({ isTransaction: _w0 && _w0.windowType === 'T', isHighVolume: _hv.h === 'Y', tabMax: _hv.m, roleMax: _rl.m, globalMax: _gm, roleConfirm: _rl.c,
         countAll: function () { try { var r = db.exec('SELECT count(*) FROM ' + tab.tableName + (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '')); return r.length ? Number(r[0].values[0][0]) : 0; } catch (e) { return -1; } } });
-      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = _ow.auto.isNew;   // Env.isAutoNew of this window (initQueryOnNew :726)
-      console.log('§UDP4-INITIAL window=' + _activeWin + ' type=' + (_w0 && _w0.windowType) + ' highVolume=' + (_hv.h === 'Y') + ' onlyCurrentRows=' + _dec.onlyCurrentRows + ' findFirst=' + _dec.findFirst + (_dec.countAll != null ? ' rows=' + _dec.countAll : ''));
-      if (_dec.findFirst) {   // the window shows nothing until the Find answers; Cancel closes it (initTab callback :765-768)
+      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = !_dec.findShown && _ow.auto.isNew;   // Env.isAutoNew of this window (initQueryOnNew :720-745): no query given, no row -> a new one
+      console.log('§UDP4-INITIAL window=' + _activeWin + ' type=' + (_w0 && _w0.windowType) + ' highVolume=' + (_hv.h === 'Y') + ' onlyCurrentRows=' + _dec.onlyCurrentRows + ' findFirst=' + _dec.findFirst + ' findShown=' + _dec.findShown + (_dec.countAll != null ? ' rows=' + _dec.countAll : ''));
+      if (_dec.findShown) {   // the window shows nothing until the Find answers; Cancel closes it (initTab callback :765-768)
         _records = []; _recIdx = 0; $('idmp-content').innerHTML = ''; _paneHide(); var _wid = _activeWin;
         _openFind({ initial: true, onCancel: function () { console.log('§UDP4-INITIAL find cancelled -> window ' + _wid + ' closed'); closeWindow(_wid); } });
         return;
@@ -3561,7 +3699,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var _autoNew = function () {
       if (_entered && !_records.length && !_newMode && _curQ && _activeWin === _curQ.win && _activeTabIdx === _curQ.tabIdx) {   // setActiveTab0 :1814: a tab entered with no row starts on a new one (the user's AutoNew preference, on by default)
         _entered = false;
-        if ((_openWins[_activeWin] || { auto: {} }).auto.isNew && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
+        if ((_openWins[_activeWin] || { auto: {} }).auto.isNew && !tab.isSortTab && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
       }
       if (!(level === 0 && _ow && _ow.autoNewCheck) || !_curQ || _activeWin !== _curQ.win || _activeTabIdx !== _curQ.tabIdx) return;
       _ow.autoNewCheck = false;
@@ -3854,10 +3992,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // _helpPanelBind — the legacy East panel's Tool Tip widget. Shown unless the user's HelpCollapsed preference is Y
   //   (UserPreference.P_HELP_COLLAPSED, DEFAULT 'N'; DefaultDesktop.java e.setVisible(!helpCollapsed)); title = AD_Message ToolTip;
   //   with no field focused = PlaceCursorIntoField; entity type only with P|IsShowTechnicalInfOnHelp (Env.java:887-898).
+  function _helpPref(attr) { try { var r = _sqlRows("SELECT value FROM ad_preference WHERE attribute='" + attr + "' AND isactive='Y' AND ad_user_id=" + Number(_session.user.id) + " AND ad_window_id IS NULL")[0]; return r ? String(r.value) : null; } catch (e) { return null; } }
+  function _helpTech() { return _helpPref('IsShowTechnicalInfOnHelp') === 'Y'; }   // Env.IsShowTechnicalInfOnHelp
   function _helpPanelBind() {
     var aside = $('idmp-help'); if (!aside || !window.FieldHelp) return;
-    var pref = function (attr) { try { var r = _sqlRows("SELECT value FROM ad_preference WHERE attribute='" + attr + "' AND isactive='Y' AND ad_user_id=" + Number(_session.user.id) + " AND ad_window_id IS NULL")[0]; return r ? String(r.value) : null; } catch (e) { return null; } };
-    var tech = pref('IsShowTechnicalInfOnHelp') === 'Y';
+    var pref = _helpPref, tech = _helpTech();
     // §12: the panel's own words are AD_Message rows, in the screen language when its pack has them (legacy Msg.getMsg(ctx, …) reads AD_Message_Trl); English otherwise, as legacy
     var helpWords = function () { $('idmp-help-title').textContent = _msgL('ToolTip', 'Tool Tip'); FieldHelp.bindPanel($('idmp-help-tooltip'), document.body, { tech: tech, ignore: aside, hoverFor: _hoverMenu, place: _msgL('PlaceCursorIntoField', 'Place your cursor into a field on the screen') }); };
     helpWords();
@@ -4118,12 +4257,12 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   function renderBody() {
     var tab = _curTab(); if (!tab) return;
-    if (_frame === 'P') { var ph = _host(); ph.innerHTML = ''; ph.appendChild(_viewMode === 'grid' ? buildGrid(tab) : buildForm(tab)); _paneBar(); return; }
+    if (_frame === 'P') { var ph = _host(); ph.innerHTML = ''; ph.appendChild(_withTree(tab, _viewMode === 'grid' ? buildGrid(tab) : buildForm(tab))); _paneBar(); return; }
     var host = $('idmp-content'); host.innerHTML = '';
     var _ow0 = _openWins[_activeWin]; if (_ow0) { (_ow0.view = _ow0.view || {})[_activeTabIdx] = _viewMode; (_ow0.tabView = _ow0.tabView || {})[_activeTabIdx] = _viewMode; }   // §OPEN-MODE
     if (_drillActive && _drillSaved) host.appendChild(_drillBanner());   // DASH_DRILL — "show all" to restore the full set
     if (_viewMode === 'grid') {
-      host.appendChild(buildGrid(tab));
+      host.appendChild(_withTree(tab, buildGrid(tab)));
       // MOBILE_CARDS.md §5 — whitebox witness: cards rendered, table hidden ≤760, table shown on desktop.
       var mq = window.matchMedia('(max-width:760px)').matches;
       var tbl = host.querySelector('.idmp-grid'), cds = host.querySelector('.idmp-cards');
@@ -4187,6 +4326,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     renderBody();   // re-render grid: DocStatus chips advance, still-selected rows persist by PK, batch bar re-folds
   }
   function buildGrid(tab) {
+    if (tab.isSortTab) return _sortPanel(tab);
     var cols = _gridCols(tab), inPane = _frame === 'P', pg = inPane ? _panePage() : AdDetailPane.page(_recIdx, _records.length, 200);   // a child tab keeps every row (the pane pages through them); its own grid draws the 200 around the current one
     var batchbar = el('div'); if (!inPane) batchbar.id = 'idmp-batchbar'; batchbar.style.display = 'none';   // item 4 — the gear/batch toolbar
     var table = el('table', inPane ? 'idmp-pgrid' : 'idmp-grid');
@@ -6405,6 +6545,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       });
   }
   function buildForm(tab) {
+    if (tab.isSortTab) return _sortPanel(tab);
     var rec = _records[_recIdx];
     var tn = tab.tableName ? String(tab.tableName).toLowerCase() : null;
     // P3 — NEW / COPY: mount a blank (or cloned) inline create form (no modal, no record loaded).
@@ -6440,7 +6581,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function refreshNavOnly() { renderBreadcrumb(); }
   function refreshForm() {
     renderBreadcrumb();
-    if (_viewMode === 'form') { var tab = _curTab(); if (tab) { var h = _host(); h.innerHTML = ''; h.appendChild(buildForm(tab)); } }
+    if (_viewMode === 'form') { var tab = _curTab(); if (tab) { var h = _host(); h.innerHTML = ''; h.appendChild(_withTree(tab, buildForm(tab))); } }
     renderPane();
     var t = _curTab(); if (t) { _setSel(t); updateStatus(t); }
     _emitRecordSeam();
@@ -6471,7 +6612,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_frame === 'P') { _paneBar(); return; }
     var w = _curWin();
     // AbstractADWindowContent.dataStatusChanged :1974-2079: the data event's message, nothing for plain navigation. The position is the path row's link.
-    var sk = _newMode ? 'inserted' : _statusKey; status(sk ? _findMsg(AdToolbar.STATUS[sk], AdToolbar.STATUS[sk]) : '');
+    var sk = _newMode ? (_newMode.copyFrom != null ? 'copied' : 'inserted') : _statusKey; status(sk ? _findMsg(AdToolbar.STATUS[sk], AdToolbar.STATUS[sk]) : '');
     // FUNDAMENTAL LAW — iDempiere's status bar shows record info, not the storage engine. Provenance kept in the
     //   title (non-invent honesty) but OFF the visible bar (the "folded from SQLite WASM" tell is a dev artifact).
     var src = $('idmp-status-src'); if (src) { src.textContent = ''; src.title = 'folded from ad_seed.db via SQLite WASM (no server)'; }
@@ -6484,8 +6625,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var el = $('idmp-status-info'); if (!el || !window.AdStatusLine) return;
     var html = '';
     try {
-      if (_activeTabIdx === 0 && !_newMode && _records && _records[_recIdx]) {
-        var rec = _records[_recIdx], rows = function (sql) { var r = window.__idmpDb.exec(sql); return r.length ? r[0].values : []; };
+      if (_activeTabIdx === 0 && (_newMode || (_records && _records[_recIdx]))) {   // on a new row the key reads 0 in the window's context
+        var m = _newMode ? _mount() : null, rec = _newMode ? Object.assign({}, m && _onEditor(m, window.__crud.formValues) || {}) : _records[_recIdx]; if (_newMode) rec[String(_keyCol(tab)).toLowerCase()] = 0; var rows = function (sql) { var r = window.__idmpDb.exec(sql); return r.length ? r[0].values : []; };
         var tb = rows('SELECT ad_table_id FROM ad_tab WHERE ad_tab_id=' + Number(tab.id));
         html = window.AdStatusLine.line({ rows: rows, windowId: _activeWin, tabId: tab.id, tableId: tb.length ? tb[0][0] : 0, ctx: function (n) { var v = recVal(rec, n); return v === '' ? undefined : v; } }) || '';
       }
@@ -9020,23 +9161,15 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       window.WholeHistory.consumeRestore('idempiere', function (ref) { if (ref) _histRestore({ kind: ref.recordId != null ? 'record' : 'window', windowId: ref.window, tabIdx: ref.tab, table: ref.table, recordId: ref.recordId, view: ref.view, label: '' }); });
     }
     _wireErpTap();   // §HISTORY_TAP — depth axis: field()s make a moment restore the LOOK + sniffer = free total recording
-    // common-HMI keyboard: arrow keys navigate records. Ignored while typing in a field. The ',' shortcut is
-    //   REVIVED (was the retired red-pill key) → Zoom Across, but only when a cross-surface target is available.
+    // The ',' shortcut (outside a field): Zoom Across, only when a cross-surface target is available. The bare arrows, Home and End do nothing, as in legacy (AdempiereWebUI :339 sends only their Alt chords).
     document.addEventListener('keydown', function (e) {
       var t = e.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
       if ($('idmp-login') && $('idmp-login').style.display !== 'none') return;   // not while the login overlay is up
       if (e.altKey || e.ctrlKey || e.metaKey) return;   // the Alt chords are the toolbar's and the path row's (altKeyMap, BreadCrumb.onEvent)
-      if (!_session || !_records.length) return;
+      if (!_session || !_records.length || _helpAt) return;
       // ',' → Zoom Across (red-pill shortcut), gated to a focused record with an available destination.
       if (e.key === ',') { if (window.IdmpPillZoomGate && window.IdmpPillZoomGate() && window.IdmpPillActions && window.IdmpPillActions.zoomacross) { e.preventDefault(); window.IdmpPillActions.zoomacross(); } return; }
-      var n = _records.length, moved = true;
-      if (e.key === 'ArrowRight') { if (_recIdx < n - 1) _recIdx++; }
-      else if (e.key === 'ArrowLeft') { if (_recIdx > 0) _recIdx--; }
-      else if (e.key === 'Home') { _recIdx = 0; }
-      else if (e.key === 'End') { _recIdx = n - 1; }
-      else moved = false;
-      if (moved) { e.preventDefault(); refreshForm(); _histPush('record'); }
     });
     // §P3-REOPENED — the header '?' help button is gone; ShowMe is driven by the 'showme' pill (toggleShowMe). No listener here.
     // Login overlay wiring (docs §3b): Back→pick another user (logout), Log In→commit session,

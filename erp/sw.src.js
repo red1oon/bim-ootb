@@ -168,7 +168,7 @@ const PRECACHE_ASSETS = [
   'theme/default/images/WorkFlow24.png',
   'theme/default/images/ZoomAcross24.png',
   'theme/default/images/Account16.png', 'theme/default/images/BPartner16.png', 'theme/default/images/Calculator16.png', 'theme/default/images/Calendar16.png', 'theme/default/images/Location16.png', 'theme/default/images/Locator16.png', 'theme/default/images/Online16.png', 'theme/default/images/PAttribute16.png', 'theme/default/images/PickOpen16.png', 'theme/default/images/Product16.png',   // §LF-FORMFIELDS the field editors' own buttons, default theme verbatim
-  'ad_recent.js', 'ad_form_layout.js', 'ad_userdef.js', 'desktop_frame.js', 'desktop_user.js', 'ad_display.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
+  'ad_recent.js', 'ad_form_layout.js', 'ad_userdef.js', 'desktop_frame.js', 'desktop_user.js', 'ad_display.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'ad_theme_icons.js', 'ad_sorttab.js', 'ad_treetab.js', 'ad_helpwindow.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
   'pg_view_sql.js',   // the Postgres->SQLite view translator (window.PgViewSql): core views + plugin packs (§24, W-PLUGIN-SQLFN)
   'pipo_packin.js',   // Pack In of a bundle's 2Packs (window.PipoPackIn), bim-compiler ERP_FRIENDLY_OPS_LENS.md §22, W-PLUGIN-PACKS
   'pipo_packout.js',  // Pack Out to a real 2Pack (window.PipoPackOut), §25, W-PACKOUT
