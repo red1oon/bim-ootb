@@ -187,7 +187,7 @@ const PRECACHE_ASSETS = [
   // module on every install that could never run. Dormant-by-design, per TRILOGY_STALE_CODE_AUDIT.md —
   // so the FILE stays; only the unconditional download goes. Whoever turns the bridge on has to add a
   // script tag anyway, and puts this line back in the same PR.
-  'db_export_safe.js', 'ad_infowin.js',   // Info Window engine (Info Product) — ERP_DEPTH_FILM.md §7
+  'db_export_safe.js', 'ad_infowin.js', 'create_from.js', 'create_from_statement.js',   // Info Window engine (Info Product) — ERP_DEPTH_FILM.md §7
   'ad_gridtab.js',   // §GT — GridTab layer: one AD-driven tab contract (link/WhereClause/current row) for every window (W-GRIDTAB-LIVE)
   'ad_valrule.js',   // §P3 — AD_Val_Rule interpreter feeding the live FK pickers (W-PARITY-VALRULE)
   'seed_key.js',      // SEAM F10 — the ONE ERP seed IDB key owner (window.ERP_SEED_KEY)

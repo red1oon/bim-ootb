@@ -717,7 +717,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=da996344"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="create_from.js?v=757c913d"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=c3643dad"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -795,6 +795,7 @@
 <script src="model_inventory.js?v=7226b04c"></script>
 <script src="model_journal.js?v=5a4ee43a"></script><!-- MJournal / MJournalBatch DocAction (Prepare, Complete, Close), W-IMPORT-GLJOURNAL -->
 <script src="model_bankstatement.js?v=54ca47ce"></script><!-- MBankStatement DocAction (Prepare, Complete, Void, Close, ReActivate) + MBankStatementLine hooks, W-BANKSTATEMENT -->
+<script src="create_from_statement.js?v=b3015978"></script><!-- "Create lines from" of the bank statement, on the hook of create_from.js, W-BUTTON-ROUTES -->
 <script src="model_cash.js?v=c239d1e9"></script><!-- MCash DocAction (Prepare, Complete, Void, Close, Reverse, ReActivate) + MCashLine hooks, W-CASH-JOURNAL -->
 <script src="model_requisition.js?v=d8d42eaa"></script><!-- MRequisition DocAction, W-DOCACTION-4 -->
 <script src="model_banktransfer.js?v=bf1bbbf5"></script><!-- MBankTransfer DocAction, W-DOCACTION-4 -->
@@ -1899,11 +1900,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // a column's lookup as legacy lists it (MLookup.loadData): active rows of the session's client and System, the reference's own WHERE, by display text -> [{ id, name }]
   function _lookupList(table, column) {
-    var c = _sqlRows("SELECT c.ad_reference_id AS r, c.ad_reference_value_id AS v FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)='" + table + "' AND lower(c.columnname)='" + column.toLowerCase() + "'")[0]; if (!c) return [];
-    var rs, byText = function (a, b) { return window.AdFind ? AdFind.collate(String(a.name), String(b.name)) : String(a.name).localeCompare(String(b.name)); };
+    var c = _sqlRows("SELECT c.ad_reference_id AS r, c.ad_reference_value_id AS v, c.ad_val_rule_id AS vr FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)='" + table + "' AND lower(c.columnname)='" + column.toLowerCase() + "'")[0]; if (!c) return [];
+    var rs, vr = c.vr ? _sqlRows('SELECT code FROM ad_val_rule WHERE ad_val_rule_id=' + Number(c.vr))[0] : null, sub = vr && vr.code && window.AdValRule ? AdValRule.substitute(vr.code, { '#AD_Client_ID': (window.APP || {}).clientId }) : null, byText = function (a, b) { return window.AdFind ? AdFind.collate(String(a.name), String(b.name)) : String(a.name).localeCompare(String(b.name)); };
     if (Number(c.r) === 17) rs = _sqlRows("SELECT value AS id, name FROM ad_ref_list WHERE isactive='Y' AND ad_reference_id=" + Number(c.v));
     else { var i = ADD.lookupInfo(db, column, c.r, c.v); if (!i) return []; var w = c.v ? (_sqlRows('SELECT whereclause AS w FROM ad_ref_table WHERE ad_reference_id=' + Number(c.v))[0] || {}).w : null;
-      rs = _sqlRows('SELECT ' + i.table + '.[' + i.key + '] AS id, ' + i.expr.replace(/\bL0\./g, i.table + '.') + ' AS name FROM ' + i.table + ' WHERE ' + i.table + ".isactive='Y' AND " + i.table + '.ad_client_id IN (0,' + Number((window.APP || {}).clientId) + ')' + (w ? ' AND (' + w + ')' : '')); }
+      rs = _sqlRows('SELECT ' + i.table + '.[' + i.key + '] AS id, ' + i.expr.replace(/\bL0\./g, i.table + '.') + ' AS name FROM ' + i.table + ' WHERE ' + i.table + ".isactive='Y' AND " + i.table + '.ad_client_id IN (0,' + Number((window.APP || {}).clientId) + ')' + (w ? ' AND (' + w + ')' : '') + (sub && !sub.unresolved.length ? ' AND (' + sub.sql + ')' : '')); }   // the column's AD_Val_Rule, when the session alone resolves it
     return rs.sort(byText);
   }
   // MToolBarButtonRestrict.isNewButtonRestricted: the menu offers New unless a row takes the window toolbar's New from this role (one read per role)
@@ -5527,8 +5528,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (tab.id) {   // Button fields flagged for the toolbar (IsToolbarButton Y = gear only, B = form and gear)
       // a flagged Button that carries an AD_InfoWindow_ID (no process) is listed too: ADTabpanel.getToolbarButtons takes every flagged WButtonEditor, actionButton then opens the info window (ERP_FRIENDLY_OPS_LENS.md §52)
       _sqlRows("SELECT f.name AS fname, c.columnname AS col, c.ad_process_id AS pid, c.ad_infowindow_id AS iw FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ad_tab_id=" + Number(tab.id) +
-        " AND COALESCE(f.isactive,'Y')='Y' AND COALESCE(f.isdisplayed,'Y')='Y' AND c.ad_reference_id=28 AND (c.ad_process_id IS NOT NULL OR c.ad_infowindow_id IS NOT NULL) AND c.columnname NOT IN ('DocAction','Posted')" +
-        " AND COALESCE(NULLIF(f.istoolbarbutton,''), NULLIF(c.istoolbarbutton,''), 'N') IN ('Y','B') ORDER BY f.seqno").forEach(function (bt) { out.push({ comp: bt.col, pid: Number(bt.pid) || 0, iw: Number(bt.iw) || 0, label: String(bt.fname).trim(), title: Number(bt.pid) ? 'AD_Process ' + bt.pid : 'AD_InfoWindow ' + bt.iw, disabled: !(rec && pk != null) }); });   // no saved record: listed, disabled (ProcessButtonPopup: button.isDisabled)
+        " AND COALESCE(f.isactive,'Y')='Y' AND COALESCE(f.isdisplayed,'Y')='Y' AND c.ad_reference_id=28 AND c.columnname<>'DocAction'" +
+        " AND COALESCE(NULLIF(f.istoolbarbutton,''), NULLIF(c.istoolbarbutton,''), 'N') IN ('Y','B') ORDER BY f.seqno").forEach(function (bt) { out.push({ comp: bt.col, col: bt.col, pid: Number(bt.pid) || 0, iw: Number(bt.iw) || 0, label: String(bt.fname).trim(), title: Number(bt.pid) ? 'AD_Process ' + bt.pid : Number(bt.iw) ? 'AD_InfoWindow ' + bt.iw : '', disabled: !(rec && pk != null) }); });   // no saved record: listed, disabled (ProcessButtonPopup: button.isDisabled)
     }
     _tabProcessButtons(tab).forEach(function (r) {
       if (r.dl && /^@SQL=/i.test(String(r.dl).trim()) && rec) { if (window.__frBreak !== 'nosql' && !_sqlLogicShows(r.dl, rec)) return; }
@@ -5542,7 +5543,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _runProcessItem(it) {
     var tab = _curTab(), kc = _keyCol(tab), rr0 = _records[_recIdx] || null, pk = (rr0 && kc && !_newMode) ? recVal(rr0, kc) : null;
     console.log('§AD-TBB click comp=' + it.comp + ' process=' + it.pid + ' table=' + tab.tableName + ' record=' + pk + ' via=gear');
-    _saveAndNavigate(function () { var rr = _records[_recIdx] || null; if (!it.pid && it.iw) { _runButtonInfoWindow(it.iw, it.label, { recordId: rr && kc ? recVal(rr, kc) : pk, table: tab.tableName, tableId: tab.tableId || null, row: rr }); return; } _runButtonProcess(it.pid, it.label, { recordId: rr && kc ? recVal(rr, kc) : pk, table: tab.tableName, tableId: tab.tableId || null, row: rr }); }, 'process');
+    _saveAndNavigate(function () { var rr = _records[_recIdx] || null; if (it.col && rr) _runButton(tab, { col: it.col, pid: it.pid, iw: it.iw, name: it.label }, rr); else _runButtonProcess(it.pid, it.label, { recordId: rr && kc ? recVal(rr, kc) : pk, table: tab.tableName, tableId: tab.tableId || null, row: rr }); }, 'process');
   }
   // openProcess — the entry for menu P/R leaves + the ?process= deep link (procSet-gated in applySession).
   function openProcess(processId, name, rec) {
@@ -6341,6 +6342,25 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   var _procRecord = null;   // {recordId, table} of the button that opened the process pane; consumed by runProcess calls from the param form
   // GridField.isEditable :524-537 — a button of a process, else of an info window, the role may not run is off
   function _btnNoRun(pid, iw) { var rc = (pid || iw) && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null; return !!(rc && (pid ? !rc.gateProcess(pid).allowed : rc.info && !rc.info.has(iw))); }
+  // _runButton(tab, { col, pid, iw, name }, row) - what a click on a dictionary button opens, for the form's button and the Process list alike, in legacy's order (AbstractADWindowContent.java:3658 Record_ID, :3719 actionButton0,
+  //   :4080 executeButtonProcess): no form for a CreateFrom, or a role without accounting on Posted, goes on to the column's info window or process; a button with neither does nothing, and says nothing.
+  function _runButton(tab, b, r) {
+    var lc = b.col.toLowerCase(), form = lc === 'createfrom' && window.CreateFrom ? CreateFrom.get(tab.tableName) : null, c = { recordId: recVal(r, _keyCol(tab)), table: tab.tableName, tableId: tab.tableId || null, row: r };
+    if (lc === 'docaction') _docActionDialog(tab, r);
+    else if (form) _openCreateFrom(form, tab, r);
+    else if (lc === 'posted' && _acctRole()) _postedClick();
+    else if (lc === 'record_id') { var tid = Number(recVal(r, 'AD_Table_ID')), rid = recVal(r, 'Record_ID'), wid = tid && rid ? _zoomWindowFor(tid, rid) : null; if (wid) _zoom(wid, null, rid, 'button'); }
+    else if (b.iw) _runButtonInfoWindow(b.iw, b.name, c);
+    else if (b.pid) _runButtonProcess(b.pid, b.name, c);
+  }
+  // the create-from form of the tab's table, opened on the record; OK = its save in one model run signed as one group, then the refresh legacy does (onRefresh), Cancel = nothing
+  function _openCreateFrom(form, tab, r) {
+    var C = window.__crud, tn = String(tab.tableName).toLowerCase(), id = recVal(r, _keyCol(tab)), done = _bind(function (cancelled, error) { if (cancelled) return; _dataEvent('refreshed'); renderActiveTab(); renderToolbar(); if (error) C.statusError(String(error)); });
+    CreateFrom.open(form, { get: function (col) { return recVal(r, col); }, query: function (sql, args) { return C.withModelTrx(function (q) { return q(sql, args); }, { sql: sql }) || []; }, msg: _findMsg, lookup: _lookupList, done: done,
+      element: function (col) { var e = _sqlRows("SELECT name AS n FROM ad_element WHERE lower(columnname)='" + col.toLowerCase() + "'")[0]; return e && e.n ? String(e.n).trim() : col; },
+      commit: function (fn, cb) { C.modelRun({ table: tn, timing: 'PROCESS', id: id, fn: function (trx) { fn(trx); return { ok: true }; } }, function (x) {
+        if (!x || x.ok === false) cb((x && (x.error || x.msg)) || 'not saved'); else if (!x.ops.length) cb(null); else C.applyOpGroup(x.ops, function (cr) { cb(cr && cr.committed ? null : 'not committed'); }, x.observed); }); } });
+  }
   // _buttonCell(field) - the one button of a Button field in its own form cell (WButtonEditor). rec null = a new record, or a tab with no record (then it is off).
   var BTN_ICO = { docaction: 'settings', posted: 'bookOpen', record_id: 'search' };
   function _buttonText(f, v) {   // AdDisplay.buttonText with the dictionary's names behind it
@@ -6358,14 +6378,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     fld._noRun = _btnNoRun(pid, iw); fld._off = !rec && !_newMode;
     b.addEventListener('click', _bind(function () {   // actionButton :3658: save first, then by kind on the saved record
       _saveAndNavigate(function () {
-        var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null, c = { recordId: id, table: tab.tableName, tableId: tab.tableId || null, row: r }; if (id == null || String(id) === '') return;
+        var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null; if (id == null || String(id) === '') return;
         console.log('§AD-BUTTON click col=' + col + ' proc=' + (pid || '') + ' infowindow=' + (iw || '') + ' table=' + tab.tableName + ' record=' + id);
-        if (lc === 'docaction') _docActionDialog(tab, r);
-        else if (lc === 'posted') _postedClick();
-        else if (lc === 'record_id') { var tid = Number(recVal(r, 'AD_Table_ID')), rid = recVal(r, 'Record_ID'), wid = tid && rid ? _zoomWindowFor(tid, rid) : null; if (wid) _zoom(wid, null, rid, 'button'); }
-        else if (iw) _runButtonInfoWindow(iw, nm, c);
-        else if (pid) _runButtonProcess(pid, nm, c);
-        else { console.log('§AD-BUTTON unported col=' + col + ' table=' + tab.tableName + ' (no process, no info window)'); status(nm + ': not available here yet'); }
+        _runButton(tab, { col: col, pid: pid, iw: iw, name: nm }, r);
       }, 'process');
     }));
     return fld;
