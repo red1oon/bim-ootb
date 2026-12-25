@@ -198,7 +198,8 @@
     function _sidePersist(K, db, ids) {
       if (!db || !_IDB || !K || !ids || !ids.length) return Promise.resolve();
       try {
-        var rows = K.rowsByIds(db, ids), at = SYNC, stored = at && at.db === db && _changes(db) - at.n === rows.length;   // stored = these rows are the only change since the last read
+        var rows = K.rowsByIds(db, ids);
+        var at = SYNC, stored = at && at.db === db && _changes(db) - at.n === rows.length;   // stored = these rows are the only change since the last read
         var _app = LEDGER ? _LF().appendRows(LEDGER.dir, LEDGER.name, rows, { tip: rows[0].prev_hash, locked: true }).then(function (r) { if (!r.ok) throw new Error('ledger file append refused: ' + r.why); return rows.map(function (x) { return 'file:' + x.id; }); })
                           : K.appendOpsRecords(_IDB, OPS_STORE, rows);
         return _app.then(function (keys) {
