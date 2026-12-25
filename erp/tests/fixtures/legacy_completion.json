@@ -1,0 +1,86 @@
+{
+ "source": "legacy pilot `idempiere_pilot`, documents not in `idempiere`, updated since 2026-01-01",
+ "recorded": "2026-12-24",
+ "docs": {
+  "a_asset_addition": { "CO": { "processed": { "Y": 457 }, "isapproved": { "Y": 457 }, "docaction": { "CL": 457 } }
+  },
+  "a_asset_disposed": { "CO": { "processed": { "Y": 70 }, "isapproved": { "Y": 70 }, "docaction": { "CL": 70 } }
+  },
+  "a_asset_reval": { "CO": { "processed": { "Y": 36 }, "docaction": { "CL": 36 } }
+  },
+  "a_asset_transfer": { "CO": { "processed": { "Y": 42 }, "docaction": { "CL": 42 } }
+  },
+  "a_depreciation_entry": { "CO": { "processed": { "Y": 274 }, "isapproved": { "Y": 274 }, "docaction": { "CL": 274 } }
+  },
+  "c_allocationhdr": { "RE": { "processed": { "Y": 213 }, "isapproved": { "Y": 213 }, "docaction": { "--": 213 } }, "CO": { "processed": { "Y": 2463 }, "isapproved": { "Y": 2463 }, "docaction": { "CL": 2463 } }
+  },
+  "c_bankstatement": { "CO": { "processed": { "Y": 351 }, "isapproved": { "Y": 351 }, "docaction": { "CL": 351 } }
+  },
+  "c_banktransfer": { "IP": { "processed": { "N": 3 }, "docaction": { "PR": 3 } }, "CO": { "processed": { "Y": 44 }, "docaction": { "CL": 44 } }, "CL": { "processed": { "Y": 4 }, "docaction": { "CL": 4 } }, "VO": { "processed": { "Y": 5 }, "docaction": { "--": 5 } }
+  },
+  "c_cash": { "CO": { "processed": { "Y": 905 }, "isapproved": { "Y": 905 }, "docaction": { "CL": 905 } }, "DR": { "processed": { "N": 168 }, "isapproved": { "N": 168 }, "docaction": { "CO": 168 } }
+  },
+  "c_depositbatch": { "CO": { "processed": { "Y": 6 }, "docaction": { "CL": 6 } }, "CL": { "processed": { "Y": 3 }, "docaction": { "--": 3 } }, "IP": { "processed": { "N": 3 }, "docaction": { "RE": 3 } }, "VO": { "processed": { "Y": 6 }, "docaction": { "--": 6 } }, "DR": { "processed": { "N": 4 }, "docaction": { "CO": 4 } }
+  },
+  "c_invoice": { "RE": { "processed": { "Y": 1908 }, "isapproved": { "Y": 1908 }, "docaction": { "--": 1908 } }, "DR": { "processed": { "N": 260 }, "isapproved": { "N": 260 }, "docaction": { "CO": 260 } }, "CO": { "processed": { "Y": 6296 }, "isapproved": { "Y": 6296 }, "docaction": { "CL": 6296 } }
+  },
+  "c_order": { "IP": { "processed": { "N": 14 }, "isapproved": { "Y": 4, "N": 10 }, "docaction": { "CO": 4, "PR": 10 } }, "DR": { "processed": { "N": 234 }, "isapproved": { "N": 234 }, "docaction": { "PR": 234 } }, "CO": { "processed": { "Y": 6329 }, "isapproved": { "Y": 6329 }, "docaction": { "CL": 6329 } }, "CL": { "processed": { "Y": 19 }, "isapproved": { "Y": 19 }, "docaction": { "--": 19 } }, "VO": { "processed": { "Y": 761 }, "isapproved": { "N": 17, "Y": 744 }, "docaction": { "--": 761 } }, "RE": { "processed": { "Y": 13 }, "isapproved": { "Y": 13 }, "docaction": { "--": 13 } }
+  },
+  "c_payment": { "RE": { "processed": { "Y": 4 }, "isapproved": { "Y": 4 }, "docaction": { "--": 4 } }, "CO": { "processed": { "Y": 1261 }, "isapproved": { "Y": 1261 }, "docaction": { "CL": 1261 } }
+  },
+  "c_projectissue": { "CO": { "processed": { "Y": 351 }, "isapproved": { "Y": 351 }, "docaction": { "CL": 351 } }
+  },
+  "dd_order": { "CO": { "processed": { "Y": 82 }, "isapproved": { "Y": 82 }, "docaction": { "CL": 82 } }
+  },
+  "gl_journal": { "CO": { "processed": { "Y": 543 }, "isapproved": { "Y": 543 }, "docaction": { "CL": 543 } }, "DR": { "processed": { "N": 2 }, "isapproved": { "N": 2 }, "docaction": { "CO": 2 } }
+  },
+  "m_inout": { "RE": { "processed": { "Y": 1910 }, "isapproved": { "Y": 1910 }, "docaction": { "--": 1910 } }, "DR": { "processed": { "N": 76 }, "isapproved": { "N": 76 }, "docaction": { "CO": 76 } }, "CO": { "processed": { "Y": 5016 }, "isapproved": { "Y": 5016 }, "docaction": { "CL": 5016 } }
+  },
+  "m_inoutconfirm": { "CL": { "processed": { "Y": 2 }, "isapproved": { "Y": 2 }, "docaction": { "--": 2 } }, "IP": { "processed": { "N": 2 }, "isapproved": { "N": 2 }, "docaction": { "CO": 2 } }, "CO": { "processed": { "Y": 6 }, "isapproved": { "Y": 6 }, "docaction": { "CL": 6 } }, "DR": { "processed": { "N": 6 }, "isapproved": { "N": 6 }, "docaction": { "CO": 6 } }
+  },
+  "m_inventory": { "CO": { "processed": { "Y": 795 }, "isapproved": { "Y": 795 }, "docaction": { "CL": 795 } }, "DR": { "processed": { "N": 4 }, "isapproved": { "N": 4 }, "docaction": { "CO": 4 } }
+  },
+  "m_movement": { "CO": { "processed": { "Y": 625 }, "isapproved": { "Y": 625 }, "docaction": { "CL": 625 } }, "DR": { "processed": { "N": 2 }, "isapproved": { "N": 2 }, "docaction": { "CO": 2 } }
+  },
+  "m_movementconfirm": { "CO": { "processed": { "Y": 50 }, "isapproved": { "Y": 50 }, "docaction": { "CL": 50 } }
+  },
+  "m_requisition": { "DR": { "processed": { "N": 47 }, "isapproved": { "N": 47 }, "docaction": { "CO": 47 } }, "CL": { "processed": { "Y": 7 }, "isapproved": { "Y": 7 }, "docaction": { "CL": 7 } }, "VO": { "processed": { "N": 4, "Y": 4 }, "isapproved": { "N": 4, "Y": 4 }, "docaction": { "VO": 8 } }, "CO": { "processed": { "Y": 383 }, "isapproved": { "Y": 383 }, "docaction": { "CL": 383 } }
+  },
+  "m_rma": { "CO": { "processed": { "Y": 1 }, "isapproved": { "Y": 1 }, "docaction": { "CL": 1 } }
+  }
+ },
+ "children": {
+  "c_bankstatementline": { "parent": "c_bankstatement", "states": { "CO": { "Y": 351 } }
+  },
+  "c_cashline": { "parent": "c_cash", "states": { "CO": { "Y": 905 }, "DR": { "N": 168 } }
+  },
+  "c_depositbatchline": { "parent": "c_depositbatch", "states": { "IP": { "N": 6 }, "VO": { "Y": 12 }, "CL": { "Y": 6 }, "CO": { "Y": 12 } }
+  },
+  "c_invoiceline": { "parent": "c_invoice", "states": { "CO": { "Y": 6296 }, "DR": { "N": 298 }, "RE": { "Y": 1908 } }
+  },
+  "c_invoicetax": { "parent": "c_invoice", "states": { "CO": { "Y": 6296 }, "DR": { "N": 258 }, "RE": { "Y": 1908 } }
+  },
+  "c_orderline": { "parent": "c_order", "states": { "IP": { "N": 14 }, "DR": { "N": 450 }, "RE": { "Y": 13 }, "VO": { "Y": 761 }, "CL": { "Y": 19 }, "CO": { "Y": 6330 } }
+  },
+  "c_ordertax": { "parent": "c_order", "states": { "CL": { "N": 19 }, "IP": { "N": 14 }, "DR": { "N": 18 }, "RE": { "Y": 13 }, "VO": { "Y": 744 }, "CO": { "Y": 6329 } }
+  },
+  "dd_orderline": { "parent": "dd_order", "states": { "CO": { "Y": 82 } }
+  },
+  "gl_journalline": { "parent": "gl_journal", "states": { "CO": { "Y": 1086 }, "DR": { "N": 4 } }
+  },
+  "m_inoutline": { "parent": "m_inout", "states": { "CO": { "Y": 5017 }, "DR": { "N": 107 }, "RE": { "Y": 1910 } }
+  },
+  "m_inoutlineconfirm": { "parent": "m_inoutconfirm", "states": { "CL": { "Y": 2 }, "CO": { "Y": 6 }, "IP": { "N": 2 }, "DR": { "N": 11 } }
+  },
+  "m_inventoryline": { "parent": "m_inventory", "states": { "CO": { "Y": 799 }, "DR": { "N": 19, "Y": 4 } }
+  },
+  "m_movementline": { "parent": "m_movement", "states": { "CO": { "Y": 636 }, "DR": { "N": 2 } }
+  },
+  "m_movementlineconfirm": { "parent": "m_movementconfirm", "states": { "CO": { "Y": 61 } }
+  },
+  "m_rmaline": { "parent": "m_rma", "states": { "CO": { "Y": 1 } }
+  },
+  "m_rmatax": { "parent": "m_rma", "states": { "CO": { "N": 1 } }
+  }
+ }
+}

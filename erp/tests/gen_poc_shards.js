@@ -5,7 +5,7 @@
 //   Emits THREE master-only overlay shards proving "master tables can be matched" for sources that have no
 //   delegate agent yet: erp/14-sap.db · erp/15-oracle.db · erp/16-dynamics.db. The AD frame recipe (stamp7,
 //   clone/ins, SystemAdmin frame, tenant Client/Org/Role/User frame, SCOPE=CL*1000 / DOC=CL*100000 banding,
-//   role-102 window grants) is CLONED VERBATIM from tests/gen_ad_odoo.js — the proven 12-odoo.db generator.
+//   no access rows: erp/ad_role_access_overlay.js gives them at load) is CLONED VERBATIM from tests/gen_ad_odoo.js — the proven 12-odoo.db generator.
 //
 //   ⚠ PoC SOURCING (honest, labeled in the UI too): no live SAP/Oracle/Dynamics exists here, so each shard
 //   carries that vendor's DOCUMENTED PUBLIC DEMO MODEL — reference data, not a live extraction:
@@ -118,14 +118,7 @@ function tableCols(db, t) { return exec(db, "SELECT name FROM pragma_table_info(
     clone('AD_User', 'AD_User_ID=101', { AD_User_ID: USER, Name: TENANT + ' Admin' }, CL, 0);
     ins('AD_User_Roles', stamp7({ AD_User_ID: USER, AD_Role_ID: ROLE }, CL, 0));
     ins('AD_Role_OrgAccess', stamp7({ AD_Role_ID: ROLE, AD_Org_ID: ORG }, CL, ORG));
-    var waCols = tableCols(base, 'AD_Window_Access');
-    var waRows = exec(base, 'SELECT ' + waCols.join(',') + ' FROM AD_Window_Access WHERE AD_Role_ID=102');
-    var nWA = 0;
-    if (waRows.length) waRows[0].values.forEach(function (vals) {
-      var o = {}; waCols.forEach(function (c, i) { o[c] = vals[i]; });
-      ins('AD_Window_Access', stamp7(Object.assign({}, o, { AD_Role_ID: ROLE }), CL, 0)); nWA++;
-      ins('AD_Window_Access', stamp7(Object.assign({}, o, { AD_Role_ID: SAROLE }), 0, 0));
-    });
+    // No access rows here: the arriving tenant's roles get them at load, as legacy does after an import (erp/ad_role_access_overlay.js, MRole.updateAccessRecords against the user's own dictionary).
 
     // master payload — the def maps its documented model into AD master tables
     var counts = def.masters({ ins: ins, stamp7: stamp7, CL: CL, ORG: ORG, DOC: DOC, SCOPE: SCOPE });
@@ -135,7 +128,7 @@ function tableCols(db, t) { return exec(db, "SELECT name FROM pragma_table_info(
     fs.writeFileSync(out, buf);
     shard.close();
     L('§GEN-POC shard=' + def.file + ' client=' + CL + ' "' + TENANT + '" source="' + def.source + '"'
-      + ' frame=ok window-grants=' + nWA + 'x2 masters={' + Object.keys(counts).map(function (k) { return k + ':' + counts[k]; }).join(' ') + '}'
+      + ' frame=ok masters={' + Object.keys(counts).map(function (k) { return k + ':' + counts[k]; }).join(' ') + '}'
       + ' bytes=' + buf.length);
     return counts;
   }

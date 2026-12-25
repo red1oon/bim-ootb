@@ -37,7 +37,7 @@ const MIME = { '.html':'text/html', '.js':'text/javascript', '.json':'applicatio
   '.db':'application/octet-stream', '.png':'image/png', '.css':'text/css', '.wasm':'application/wasm' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/idempiere.html';
-  fs.readFile(path.join(ROOT, p), (e, buf) => {
+  fs.readFile(path.join(p.startsWith('/common/') ? path.join(ROOT, '..') : ROOT, p), (e, buf) => {
     if (e) { res.writeHead(404); res.end('404 ' + p); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(buf);
   });
@@ -116,7 +116,7 @@ async function closePosted(page) {
 
   await openRecord(page, inv ? inv.id : 0);
   await page.waitForTimeout(700);
-  const tabLog = lastLog(/§IDEMPIERE .*table=C_Invoice/i);
+  const tabLog = lastLog(/§IDEMPIERE .*table=C_Invoice /);
   const btnPresent = await page.evaluate(() => !!document.querySelector('.idmp-posted-fld .idmp-posted-btn'));
   console.log('§CRITIC-POST ACT1 tabLog="' + tabLog + '" postedButtonInForm=' + btnPresent);
   ok('the open document is a POSTING doc (AD `Posted`-column gate true)', /postingDoc=true/.test(tabLog), tabLog);

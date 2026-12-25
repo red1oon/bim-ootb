@@ -177,6 +177,7 @@ function rowsOf(db, sql, params) {
 }
 // guardEntry: may this entry be applied to a database that is not the seed it was made on? Reads the ops only (no table is named): a created key must be free; an updated row
 //   must exist and hold the `old` value the op recorded (a value the entry itself set earlier counts). Throws with the table, the key and both values.
+//   One old NULL is not a difference: legacy declares the column NOT NULL and the cell holds exactly what the start-up step gives it (ad_seed_equal_overlay.js written; W-GUARD-NOTNULL) - the entry was recorded before that step.
 function guardEntry(db, colsOf, e) {
   const set = {}, made = {}, same = function (a, b) { if (a == null || a === '') return b == null || b === ''; if (b == null || b === '') return false; return (typeof a === 'number' || typeof b === 'number') ? Number(a) === Number(b) : String(a) === String(b); };
   e.payload.ops.forEach(function (o) {
@@ -192,7 +193,7 @@ function guardEntry(db, colsOf, e) {
       if (!row) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' is not in these books');
       Object.keys(o.changes || {}).forEach(function (k) {
         const c = o.changes[k], key = t + '|' + o.id + '|' + k; if (!c || cs.indexOf(k) < 0) return;
-        if (Object.prototype.hasOwnProperty.call(c, 'old') && !(c.old && typeof c.old === 'object')) { const now = Object.prototype.hasOwnProperty.call(set, key) ? set[key] : row[k]; if (!same(now, c.old)) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' ' + k + ' is ' + now + ' in these books, the ledger started from ' + c.old); }
+        if (Object.prototype.hasOwnProperty.call(c, 'old') && !(c.old && typeof c.old === 'object')) { const now = Object.prototype.hasOwnProperty.call(set, key) ? set[key] : row[k]; if (!same(now, c.old) && !(c.old === null && same(now, require('./ad_seed_equal_overlay.js').written(db, t, kc, o.id, k)))) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' ' + k + ' is ' + now + ' in these books, the ledger started from ' + c.old); }
         set[key] = c.new;
       });
     }

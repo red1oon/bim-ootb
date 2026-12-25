@@ -80,19 +80,8 @@
     return null;
   }
 
-  // MAcctSchema.getClientAcctSchema(ctx, AD_Client_ID) MAcctSchema.java:132-186: the AD_ClientInfo.C_AcctSchema1 schema FIRST (added when it exists, unfiltered :152-154),
-  // then every ACTIVE schema of the client that has BOTH a C_AcctSchema_GL and a C_AcctSchema_Default row (:156-162), ORDER BY C_AcctSchema_ID, skipping the primary (:172-179).
-  function clientAcctSchemas(trx, client) {
-    var out = [], prim = 0;
-    try { var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [client])[0]; prim = ci ? Number(ci.a || 0) : 0; } catch (e) { prim = 0; }
-    if (prim) { var p = trx.get('c_acctschema', prim); if (p) out.push(p); }
-    var has = function (t, id) { try { return trx.q('SELECT 1 AS x FROM ' + t + ' WHERE c_acctschema_id=?', [id]).length > 0; } catch (e) { return false; } };
-    trx.find('c_acctschema', { ad_client_id: client, isactive: 'Y' }, ['c_acctschema_id']).forEach(function (a) {
-      if (Number(a.c_acctschema_id) === prim) return;
-      if (has('c_acctschema_gl', a.c_acctschema_id) && has('c_acctschema_default', a.c_acctschema_id)) out.push(a);
-    });
-    return out;
-  }
+  // MAcctSchema.getClientAcctSchema: the one port is model_trade.js clientAcctSchemas (the poster needs it where this file is not loaded, genesis.html)
+  function clientAcctSchemas(trx, client) { return (typeof module !== 'undefined' && module.exports ? require('./model_trade') : (typeof window !== 'undefined' ? window : globalThis).ModelTrade).clientAcctSchemas(trx, client); }
 
   // MCost.create(MProduct) MCost.java:775-852 + createCostingRecord :881-896 + MCost.get/ctor :1442-1455, :1649-1661. Standard-costing
   // element = the client's active Material element with CostingMethod 'S' (MCostElement.getCostingMethods :148-159). Per client acct schema:
@@ -297,6 +286,42 @@
   // ── THE REGISTRY: one entry per model class, each hook citing its Java. Order inside afterNew = the order in the Java afterSave. ──────────
   // init = X_*(ctx,0) / M*.setInitialDefaults (applied by newPO and by BEFORE_SAVE of a new record); before = M*.beforeSave piece (returns an error string to refuse);
   // afterNew = afterSave(newRecord) steps; afterChange = afterSave steps for a changed record. A step returning a string refuses the save.
+  // ── MColumn / MField / MMenu.beforeSave: the values they derive. Not ported, and said here: the refusals (identifier syntax, a second key column, two identifiers with one SeqNo, a Table reference
+  //    without its AD_Reference_Value_ID, logic and format checks) and the encryption rule.
+  var STD_COL = /^(AD_Client_ID|AD_Org_ID|IsActive|Processing|Created|CreatedBy|Updated|UpdatedBy)$/;              // MColumn.isStandardColumn :277-291
+  function DTYPE() { return ((typeof module !== 'undefined' && module.exports) ? require('./ad_callout.js') : (typeof window !== 'undefined' ? window : globalThis).AdCallout).DisplayType; }
+  function isUU(trx, r) { var t = trx.get('ad_table', r.ad_table_id); return !!t && String(r.columnname).toUpperCase() === (t.tablename + '_UU').toUpperCase(); }
+  function terms(r, el) { if (el) { r.name = el.name; r.description = el.description; r.help = el.help; } return el; }
+  function columnBefore(trx, r, isNew, old) {
+    var DT = DTYPE(), ref = Number(r.ad_reference_id), sql = r.columnsql, virt = sql != null && sql !== '', no = function (c) { if (r[c] === 'Y') r[c] = 'N'; };
+    if (ref === DT.Binary || ref === DT.TextLong || ref === DT.JSON) { if (nz(r.fieldlength)) r.fieldlength = 0; }                                                              // :381-385
+    else if (!nz(r.fieldlength) && ref !== DT.Text) { if (DT.isID(ref)) r.fieldlength = 10; else if (DT.isNumeric(ref)) r.fieldlength = 14; else if (DT.isDate(ref)) r.fieldlength = 7; }   // :386-394
+    if (ref !== DT.Button) r.istoolbarbutton = 'N';                                                                                                                                // :408-414
+    if (virt) { no('ismandatory'); no('isupdateable'); if (/^@SQL(FIND)?=/.test(sql)) no('isidentifier'); }                                                                        // :447-455
+    if (r.isparent === 'Y' || r.iskey === 'Y') no('isupdateable');                                                                                                                 // :457-458
+    if (r.isupdateable === 'N') no('isalwaysupdateable');                                                                                                                          // :459-460
+    if ((isNew || changed(old, r, 'ad_element_id')) && nz(r.ad_element_id)) { var el = terms(r, trx.get('ad_element', r.ad_element_id)); if (el) r.columnname = el.columnname; }    // :479-487
+    if (r.iskey === 'Y' || virt || STD_COL.test(r.columnname) || isUU(trx, r)) no('isallowcopy');                                                 // :490-497 (an unset one is not Y yet: the DEFAULT fills it)
+    if (r.issecure === 'Y') no('isallowlogging');                                                                                                                                  // :524-526
+    return null;
+  }
+  function fieldBefore(trx, r, isNew, old) {
+    var c = trx.get('ad_column', r.ad_column_id); if (!c) return null;
+    if ((isNew || changed(old, r, 'ad_column_id')) && r.iscentrallymaintained === 'Y' && nz(c.ad_element_id)) terms(r, trx.get('ad_element', c.ad_element_id));                    // :200-207
+    var virt = c.columnsql != null && c.columnsql !== '';
+    if (r.isallowcopy && (c.iskey === 'Y' || virt || (STD_COL.test(c.columnname) && c.columnname !== 'AD_Org_ID') || isUU(trx, c))) r.isallowcopy = null;                          // :211-218
+    if (!r.isallowcopy && c.columnname === 'AD_Org_ID') r.isallowcopy = 'Y';                                                                                                       // :219-223
+    if (!nz(r.ad_reference_id)) { ['ad_reference_value_id', 'ad_val_rule_id', 'istoolbarbutton'].forEach(function (k) { if (r[k] != null && r[k] !== '') r[k] = null; }); }        // :225-232
+    if (r.isdisplayed === 'Y' && virt && /^@SQLFIND=/.test(c.columnsql)) { r.isdisplayed = 'N'; r.isdisplayedgrid = 'N'; }                                                         // :235-240
+    return null;
+  }
+  var MENU_TARGET = { ad_window_id: 'W', ad_form_id: 'X', ad_workflow_id: 'F', ad_task_id: 'T', ad_process_id: 'PR', ad_infowindow_id: 'I' };                                     // X_AD_Menu.ACTION_*
+  function menuBefore(trx, r) {
+    if (r.issummary === 'Y') { if (r.action) r.action = null; if (r.iscentrallymaintained === 'Y') r.iscentrallymaintained = 'N'; }
+    Object.keys(MENU_TARGET).forEach(function (c) { if (nz(r[c]) && (!r.action || MENU_TARGET[c].indexOf(r.action) < 0)) r[c] = null; });
+    return null;
+  }
+
   var MASTER = {
     c_bpartner: {
       init: { iscustomer: 'Y', isprospect: 'Y', sendemail: 'N', isonetime: 'N', isvendor: 'N', issummary: 'N', isemployee: 'N', issalesrep: 'N', istaxexempt: 'N', ispotaxexempt: 'N', isdiscountprinted: 'N',   // MBPartner.setInitialDefaults :276-304
@@ -378,6 +403,12 @@
     // routing + planning save hooks (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-WORKFLOW-SAVE) - W-WFSAVE
     ad_workflow: { before: workflowBefore, afterNew: [workflowAfterNew], afterChange: [workflowAfterChange] },   // MWorkflow.beforeSave (validate) / afterSave
     ad_wf_node: { before: wfNodeBefore },                                                                        // MWFNode.beforeSave
+    // the dictionary's own classes (W-NINJA-ROWS: a staged module's rows are saved by these; a window save of the same tables reads them too)
+    ad_table: { before: function (trx, r) { if (r.isview === 'Y' && r.isdeleteable === 'Y') r.isdeleteable = 'N'; return null; } },   // MTable.beforeSave :881-884
+    ad_column: { before: columnBefore },                                                                         // MColumn.beforeSave :361-526
+    ad_tab: { before: function (trx, r, isNew, old) { if (r.isreadonly === 'Y' && r.isinsertrecord === 'Y') r.isinsertrecord = 'N'; if (isNew || changed(old, r, 'ad_tabtype')) r.issorttab = r.ad_tabtype === 'SORT' ? 'Y' : 'N'; return null; } },   // MTab.beforeSave :236-239
+    ad_field: { before: fieldBefore },                                                                           // MField.beforeSave :197-240
+    ad_menu: { before: menuBefore },                                                                             // MMenu.beforeSave :181-206
     ad_wf_nodenext: { before: wfNodeNextBefore },                                                                // MWFNodeNext.beforeSave
     pp_product_planning: { before: productPlanningBefore },                                                      // MPPProductPlanning.beforeSave :190-215
     pp_product_bomline: { before: bomLineBefore, afterNew: [bomLineAfterSave], afterChange: [bomLineAfterSave] },   // MPPProductBOMLine.beforeSave :224-243 / afterSave :245-294 (LowLevel + parent IsVerified; LIBERO_MRP_SPEC L1)
@@ -560,13 +591,15 @@
       .forEach(function (x) { if (!has('ad_process_access', { col: 'ad_process_id', id: x.id })) { ins('ad_process_access', { ad_org_id: r.ad_org_id, ad_process_id: x.id, ad_role_id: r.ad_role_id, isreadwrite: 'Y' }); n.process++; } }); }
     if (tab('ad_form_access')) { n.form = 0; trx.q("SELECT f.ad_form_id AS id FROM ad_form f WHERE f.isactive='Y' AND accesslevel IN " + al + ' ORDER BY f.ad_form_id')
       .forEach(function (x) { if (!has('ad_form_access', { col: 'ad_form_id', id: x.id })) { ins('ad_form_access', { ad_org_id: r.ad_org_id, ad_form_id: x.id, ad_role_id: r.ad_role_id, isreadwrite: 'Y' }); n.form++; } }); }
+    if (tab('ad_workflow_access') && tab('ad_workflow')) { n.workflow = 0; trx.q("SELECT w.ad_workflow_id AS id FROM ad_workflow w WHERE w.isactive='Y' AND w.ad_client_id IN (0,?) AND accesslevel IN " + al + ' ORDER BY w.ad_workflow_id', [r.ad_client_id])   // MRole sqlWorkflow
+      .forEach(function (x) { if (!has('ad_workflow_access', { col: 'ad_workflow_id', id: x.id })) { ins('ad_workflow_access', { ad_org_id: r.ad_org_id, ad_workflow_id: x.id, ad_role_id: r.ad_role_id, isreadwrite: 'Y' }); n.workflow++; } }); }
     if (tab('ad_document_action_access')) { n.docaction = 0;
       trx.q("SELECT d.c_doctype_id AS dt, a.ad_ref_list_id AS act FROM c_doctype d JOIN ad_ref_list a ON a.ad_reference_id=135 WHERE d.isactive='Y' AND d.ad_client_id=? ORDER BY d.c_doctype_id, a.ad_ref_list_id", [r.ad_client_id])
         .forEach(function (x) { if (del.ad_document_action_access !== undefined || !trx.q('SELECT 1 AS x FROM ad_document_action_access WHERE ad_role_id=? AND c_doctype_id=? AND ad_ref_list_id=?', [r.ad_role_id, x.dt, x.act]).length) { ins('ad_document_action_access', { ad_org_id: 0, c_doctype_id: x.dt, ad_ref_list_id: x.act, ad_role_id: r.ad_role_id }); n.docaction++; } }); }
     if (tab('ad_infowindow_access')) { n.info = 0; trx.q("SELECT i.ad_infowindow_id AS id FROM ad_infowindow i JOIN ad_table tt ON i.ad_table_id=tt.ad_table_id WHERE i.isactive='Y' AND i.ad_client_id IN (0,?) AND tt.accesslevel IN " + al + ' ORDER BY i.ad_infowindow_id', [r.ad_client_id])
       .forEach(function (x) { if (!has('ad_infowindow_access', { col: 'ad_infowindow_id', id: x.id })) { ins('ad_infowindow_access', { ad_org_id: r.ad_org_id, ad_infowindow_id: x.id, ad_role_id: r.ad_role_id }); n.info++; } }); }
-    trx.say('§MASTER-ROLE-ACCESS role=' + r.ad_role_id + ' level=' + lv + (reset ? ' reset=' + JSON.stringify(del) : '') + ' ' + JSON.stringify(n) + ' (AD_Workflow_Access not in this bundle)');
-    return '@AD_Window_ID@ #' + (n.window || 0) + ' -  @AD_Process_ID@ #' + (n.process || 0) + ' -  @AD_Form_ID@ #' + (n.form || 0) + ' -  @AD_Workflow_ID@ #0 -  @DocAction@ #' + (n.docaction || 0) + ' -  @AD_InfoWindow_ID@ #' + (n.info || 0);
+    trx.say('§MASTER-ROLE-ACCESS role=' + r.ad_role_id + ' level=' + lv + (reset ? ' reset=' + JSON.stringify(del) : '') + ' ' + JSON.stringify(n));
+    return '@AD_Window_ID@ #' + (n.window || 0) + ' -  @AD_Process_ID@ #' + (n.process || 0) + ' -  @AD_Form_ID@ #' + (n.form || 0) + ' -  @AD_Workflow_ID@ #' + (n.workflow || 0) + ' -  @DocAction@ #' + (n.docaction || 0) + ' -  @AD_InfoWindow_ID@ #' + (n.info || 0);
   }
 
   // MProduct.beforeSave - PORTED: "Reset IsStocked to false if not Item product type". NOT PORTED (logged NP-4 when its trigger fires, never silent):

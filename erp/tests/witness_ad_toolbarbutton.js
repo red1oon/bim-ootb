@@ -62,7 +62,7 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { f
     const roleProcs = new Set(pg('select ad_process_id from ad_process_access where isactive=\'Y\' and ad_role_id=' + Number(role)));
     // @SQL= DisplayLogic buttons are shown or hidden by the record on screen (Evaluator.parseSQLLogic, 2026-10-17 ERP_FRIENDLY_OPS_LENS.md §42): judged by W-FRIENDLY-ROWS A2/A3 both ways, not by this tab-level list
     const sqlLogic = new Set(pg("select componentname from ad_toolbarbutton where isactive='Y' and displaylogic like '@SQL=%'").map(l => l.split('|')[0]));
-    let t2judged = 0, t2bad = [], t2skip = [], hiddenByAccess = 0;
+    let t2none = [], t2judged = 0, t2bad = [], t2skip = [], hiddenByAccess = 0;
     for (const t of tabs) {
       const want = pg("select b.componentname, b.ad_process_id from ad_toolbarbutton b join ad_process p on p.ad_process_id=b.ad_process_id and p.isactive='Y' where b.ad_tab_id=" + t.id + " and b.action='W' and b.ad_process_id is not null and b.isactive='Y' order by case when coalesce(b.seqno,0)=0 then b.ad_toolbarbutton_id else b.seqno end")
         .map(l => l.split('|')).filter(([, pid]) => { const ok = roleProcs.has(pid); if (!ok) hiddenByAccess++; return ok; }).map(([c]) => c).filter(c => !sqlLogic.has(c));
@@ -76,12 +76,15 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { f
       const onTab = await page.evaluate(tn => { const a = window.IdmpGridTab.tabs().filter(t => t.active)[0]; return a ? 'TabLevel ' + a.level + ' · ' + a.table : null; }, t.table);
       const notInMenu = PAGELOG.slice(n0).some(l => /not in this menu/.test(l)) || await page.evaluate(() => /not in this menu/.test((document.getElementById('idmp-status') || {}).textContent || ''));
       if (notInMenu || !onTab || onTab.indexOf(t.table) < 0) { t2skip.push(t.win + '/' + t.table + (notInMenu ? ' (not in the role\'s menu)' : ' (tab not reached: ' + onTab + ')')); continue; }
+      // legacy's Process button is off on a tab without a record (ADWindowToolbar by dataStatusChanged, W-LF-TOOLBAR): the list is read on a record, reached as a user reaches it
+      await require('./legacy_open.js').showAllRows(page, { settle: 0 }).catch(() => {});
+      if (await page.evaluate(() => (window.IdmpGridTab.snapshot() || {}).currentKey == null) && await page.$eval('#idmp-toolbar [data-tb="process"]', e => e.disabled).catch(() => false)) { t2none.push(t.win + '/' + t.table); continue; }
       const got = (await gearItems(false)).filter(c => !sqlLogic.has(c));
       t2judged++; if (JSON.stringify(got) !== JSON.stringify(want)) t2bad.push({ tab: t.id, win: t.win, table: t.table, got, want });
       console.log('§TBB tab ' + t.id + ' ' + t.win + '/' + t.table + ' got=' + JSON.stringify(got) + ' want=' + JSON.stringify(want));
     }
     console.log('§TBB T2 tabs=' + tabs.length + ' judged=' + t2judged + ' skipped=' + t2skip.length + ' ' + JSON.stringify(t2skip) + ' hiddenByAccessInLegacy=' + hiddenByAccess);
-    verdict('T2', 'process buttons per tab: ' + (t2judged - t2bad.length) + ' of ' + t2judged + ' reachable tabs equal legacy for role ' + role + ' (' + t2skip.length + ' tabs outside the role\'s menu)', t2judged > 0 && !t2bad.length, { t2bad }, !t2judged);
+    verdict('T2', 'process buttons per tab: ' + (t2judged - t2bad.length) + ' of ' + t2judged + ' reachable tabs equal legacy for role ' + role + ' (' + t2skip.length + ' tabs outside the role\'s menu, ' + t2none.length + ' without a record in the seed: button off: ' + t2none.join(', ') + ')', t2judged > 0 && !t2bad.length, { t2bad }, !t2judged);
     // T3 the Libero rows on the Manufacturing Order
     // seed order 50000 (Fertilizer #50, DR): a transaction window now opens like legacy (only current rows, auto-New - origin/main #2042), so the order is reached as legacy reaches it, by zoom (AEnv.zoom)
     const openOrder = async () => { await page.evaluate(() => window.IdmpHost.zoom(53009, null, 50000)); await page.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 20000 }); await hold(1500);

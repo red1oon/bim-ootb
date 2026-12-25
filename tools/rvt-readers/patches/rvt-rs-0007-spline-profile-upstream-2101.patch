@@ -1,0 +1,276 @@
+# ⚠ DO NOT REMOVE — patch 0007 of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0), applied after 0004, 0005, 0006. We do not fork: we pin + patch.
+# UPSTREAM'S, NOT OURS: this is the text of rvt-rs's own draft pull request #2101 ("a NURBS spline profile of a ruled surface or a surface of
+#        revolution is read, as a Hermite one is"; author DrunkOnJava; head 9aed1ca3, last changed 2026-11-27; open and unmerged on 2026-12-24).
+#        Not a line is changed. It is carried here because upstream has not merged it.
+# WHAT:  research/native_parametric_surface.rs, native_parametric_mesh.rs, native_saved_scene.rs (+ one probe example): a rational B-spline of
+#        degree 1 to 5 is evaluated as the profile curve of a ruled surface or a surface of revolution, where the reader refused it before
+#        ("unsupported parametric profile curve GNurbSpline") and the element stayed a stand-in box.
+# WHY HERE: its author measured it on his own files and nothing newly drew there (every body stopped at a later refusal). On models with
+#        lettering and signs it does draw, and what it draws is judged against Revit's own export of the same model.
+# MEASURED: prompts/RVT_LANE.md §RVT-SPLINE-PROFILE RESULT (witness W-RVT-SPLINE-PROFILE; counts only for private models).
+# COST:  a face with such a profile is cut into many more triangles than Revit's own export has (the grid the reader lays over a face, not the
+#        outline); the figures are in that RESULT. Not cured here.
+# UPSTREAM: DROP THIS PATCH at the pin move that follows upstream merging #2101 (or drawing these profiles another way).
+diff --git a/probes/examples/probe_1683_ruled_grids.rs b/probes/examples/probe_1683_ruled_grids.rs
+index c76ea676..28c0927d 100644
+--- a/probes/examples/probe_1683_ruled_grids.rs
++++ b/probes/examples/probe_1683_ruled_grids.rs
+@@ -47,7 +47,7 @@ fn range_steps(curve: &Curve) -> f64 {
+         Curve::Ellipse { x_len, y_len, .. } => {
+             ((r[1] - r[0]).abs() / angular(x_len.max(*y_len))).ceil()
+         }
+-        Curve::Hermite { .. } => curve.spline_steps(r[0], r[1], CHORD) as f64,
++        Curve::Hermite { .. } | Curve::Nurbs { .. } => curve.spline_steps(r[0], r[1], CHORD) as f64,
+     }
+ }
+ 
+@@ -75,6 +75,16 @@ fn kind(curve: &Curve) -> String {
+             nodes.len(),
+             (range[1] - range[0]).abs()
+         ),
++        Curve::Nurbs {
++            degree,
++            control,
++            range,
++            ..
++        } => format!(
++            "nurbs spline of degree {degree} and {} control points over {:.3}",
++            control.len(),
++            (range[1] - range[0]).abs()
++        ),
+     }
+ }
+ 
+diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
+index baba598d..6052ffc0 100644
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -1263,7 +1263,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+             // A spline profile (RE-311) is cut into the equal steps its largest
+             // second difference asks for, and a step around the axis takes the
+             // farthest the profile reaches.
+-            Curve::Hermite { .. } => {
++            Curve::Hermite { .. } | Curve::Nurbs { .. } => {
+                 let steps = profile.spline_steps(min[1], max[1], CHORD);
+                 let speed = profile.speed(min[1], max[1]);
+                 (
+@@ -1338,7 +1338,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+                             Curve::Ellipse { x_len, y_len, .. } => {
+                                 ((r[1] - r[0]).abs() / angular(x_len.max(*y_len))).ceil()
+                             }
+-                            Curve::Hermite { .. } => c.spline_steps(r[0], r[1], CHORD) as f64,
++                            Curve::Hermite { .. } | Curve::Nurbs { .. } => {
++                                c.spline_steps(r[0], r[1], CHORD) as f64
++                            }
+                         };
+                         (chord, steps)
+                     };
+@@ -1371,7 +1373,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+                         Curve::Ellipse { x_len, y_len, .. } => {
+                             ((r[1] - r[0]).abs() / angular(x_len.max(*y_len))).ceil()
+                         }
+-                        Curve::Hermite { .. } => c.spline_steps(r[0], r[1], CHORD) as f64,
++                        Curve::Hermite { .. } | Curve::Nurbs { .. } => {
++                            c.spline_steps(r[0], r[1], CHORD) as f64
++                        }
+                     }
+                 };
+                 let corner = |u: f64, v: f64| surface.evaluate(u, v);
+diff --git a/src/research/native_parametric_surface.rs b/src/research/native_parametric_surface.rs
+index e2408682..57fd2736 100644
+--- a/src/research/native_parametric_surface.rs
++++ b/src/research/native_parametric_surface.rs
+@@ -123,6 +123,39 @@ fn spline_segment(nodes: &[SplineNode], t: f64) -> (SplineNode, SplineNode) {
+     (nodes[i], nodes[i + 1])
+ }
+ 
++/// The point of a saved `GNurbSpline` (RE-311) at `t` in homogeneous
++/// coordinates, by de Boor's algorithm. `control` holds more than `degree`
++/// points and `knots` their count plus `degree + 1`, never falling (a
++/// clamped spline repeats its end knots), as [`Curve::read`] checks. The knot span is found by halving, for the reason
++/// [`spline_segment`] gives.
++fn nurbs_homogeneous(degree: usize, knots: &[f64], control: &[[f64; 4]], t: f64) -> [f64; 4] {
++    let n = control.len();
++    // The last knot at or before `t`, kept within the curve's domain
++    // `knots[degree]..knots[n]`.
++    let span = knots[..n]
++        .partition_point(|knot| *knot <= t)
++        .saturating_sub(1)
++        .clamp(degree, n - 1);
++    let mut d: Vec<[f64; 4]> = (0..=degree).map(|j| control[span - degree + j]).collect();
++    for r in 1..=degree {
++        for j in (r..=degree).rev() {
++            let i = span - degree + j;
++            let denominator = knots[i + degree - r + 1] - knots[i];
++            // A repeated knot leaves a span of no length, which takes no share.
++            let a = if denominator.abs() < 1e-300 {
++                0.
++            } else {
++                (t - knots[i]) / denominator
++            };
++            let previous = d[j - 1];
++            for (value, before) in d[j].iter_mut().zip(previous) {
++                *value = (1. - a) * before + a * *value;
++            }
++        }
++    }
++    d[degree]
++}
++
+ #[derive(Debug, Clone)]
+ pub enum Curve {
+     /// RE-443: a null ruled-profile pointer's separately saved point.
+@@ -156,6 +189,14 @@ pub enum Curve {
+         nodes: Vec<SplineNode>,
+         range: [f64; 2],
+     },
++    /// Revit's `GNurbSpline` (RE-311): a rational B-spline of degree 1 to 5,
++    /// its control points held as `(w x, w y, w z, w)`.
++    Nurbs {
++        degree: usize,
++        knots: Vec<f64>,
++        control: Vec<[f64; 4]>,
++        range: [f64; 2],
++    },
+ }
+ 
+ impl Curve {
+@@ -255,6 +296,51 @@ impl Curve {
+                 );
+                 Ok(Self::Hermite { nodes, range })
+             }
++            "GNurbSpline" => {
++                let degree = o.fields["m_Degree"].as_u64().context("spline degree")?;
++                ensure!((1..=5).contains(&degree), "unsupported spline degree");
++                let degree = degree as usize;
++                // A closed spline is unmeasured, so it is refused.
++                ensure!(
++                    o.fields["m_Closed"].as_bool() == Some(false),
++                    "closed spline profile is unmeasured"
++                );
++                let knots = o.fields["m_Knots"]
++                    .as_array()
++                    .context("spline knots")?
++                    .iter()
++                    .map(|k| k.as_f64().filter(|k| k.is_finite()).context("spline knot"))
++                    .collect::<Result<Vec<_>>>()?;
++                let points = o.fields["m_ctrlPoints"]
++                    .as_array()
++                    .context("spline control points")?;
++                let mut control = Vec::with_capacity(points.len());
++                for c in points {
++                    let q = p(&c["m_Point"], "spline control point")?;
++                    let w = c["m_w"].as_f64().context("spline weight")?;
++                    ensure!(w.is_finite() && w > 0., "invalid spline weight");
++                    control.push([q[0] * w, q[1] * w, q[2] * w, w]);
++                }
++                ensure!(
++                    control.len() > degree && knots.len() == control.len() + degree + 1,
++                    "spline knot count"
++                );
++                ensure!(
++                    knots.windows(2).all(|w| w[1] >= w[0]),
++                    "spline knots decrease"
++                );
++                let range = range(&o.fields["m_endParams"], "spline range")?;
++                ensure!(
++                    range[0] >= knots[degree] - 1e-9 && range[1] <= knots[control.len()] + 1e-9,
++                    "spline range outside its knots"
++                );
++                Ok(Self::Nurbs {
++                    degree,
++                    knots,
++                    control,
++                    range,
++                })
++            }
+             name => bail!("unsupported parametric profile curve {name}"),
+         }
+     }
+@@ -303,6 +389,18 @@ impl Curve {
+                         + h11 * d * b.tangent[k]
+                 })
+             }
++            Self::Nurbs {
++                degree,
++                knots,
++                control,
++                range,
++            } => {
++                let t = t.clamp(range[0], range[1]);
++                // The weight is a sum of positive weights with shares that
++                // sum to one, so it is never zero.
++                let h = nurbs_homogeneous(*degree, knots, control, t);
++                [h[0] / h[3], h[1] / h[3], h[2] / h[3]]
++            }
+         }
+     }
+     /// The parameter range.
+@@ -312,7 +410,8 @@ impl Curve {
+             Self::Line { range, .. }
+             | Self::Arc { range, .. }
+             | Self::Ellipse { range, .. }
+-            | Self::Hermite { range, .. } => *range,
++            | Self::Hermite { range, .. }
++            | Self::Nurbs { range, .. } => *range,
+         }
+     }
+     fn derivative(&self, t: f64) -> Point {
+@@ -341,13 +440,20 @@ impl Curve {
+                         + h11 * b.tangent[k]
+                 })
+             }
++            // A central difference over a millionth of the range, kept inside it.
++            Self::Nurbs { range, .. } => {
++                let [lo, hi] = *range;
++                let h = (hi - lo) * 1e-6;
++                let (a, b) = ((t - h).max(lo), (t + h).min(hi));
++                mul(sub(self.eval(b), self.eval(a)), 1. / (b - a).max(1e-300))
++            }
+         }
+     }
+     /// How many equal parameter steps between `lo` and `hi` hold a spline's
+     /// chord error to `chord` feet (one for any other curve): by the largest
+     /// second difference of 64 samples, at most 128 (`SPLINE_STEP_CAP`).
+     pub fn spline_steps(&self, lo: f64, hi: f64, chord: f64) -> usize {
+-        if !matches!(self, Self::Hermite { .. }) {
++        if !matches!(self, Self::Hermite { .. } | Self::Nurbs { .. }) {
+             return 1;
+         }
+         const SAMPLES: usize = 64;
+diff --git a/src/research/native_saved_scene.rs b/src/research/native_saved_scene.rs
+index a7e468aa..42a4757e 100644
+--- a/src/research/native_saved_scene.rs
++++ b/src/research/native_saved_scene.rs
+@@ -35,11 +35,15 @@ use std::sync::Mutex;
+ /// 2022 declare exactly those three, and no export reads that route).
+ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
+     "m_3x3",
++    "m_Closed",
++    "m_Degree",
+     "m_Envelope",
+     "m_GInfo",
+     "m_GRepId",
++    "m_Knots",
+     "m_NodeArray",
+     "m_Periodic",
++    "m_Point",
+     "m_Point1",
+     "m_Point2",
+     "m_Trf",
+@@ -49,6 +53,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
+     "m_center",
+     "m_comp",
+     "m_corners",
++    "m_ctrlPoints",
+     "m_dir",
+     "m_dirVec",
+     "m_elementId",
+@@ -106,6 +111,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
+     "m_uParams",
+     "m_vParams",
+     "m_value",
++    "m_w",
+     "m_xLen",
+     "m_xVec",
+     "m_yLen",

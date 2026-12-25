@@ -51,8 +51,8 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { c
   async function fillOrder(o) { o = o || {};
     await click(NEWB, false); await page.waitForSelector('#idmp-inline-mount .cfrow', { timeout: 10000 }); await hold(600);
     await select(F('c_doctypetarget_id', 'select'), await optBy('c_doctypetarget_id', /^Manufacturing Order/), false);
-    await select(F('ad_org_id', 'select'), await optBy('ad_org_id', /^Fertilizer \(/), false);
-    await select(F('m_warehouse_id', 'select'), await optBy('m_warehouse_id', /^Fertilizer \(/), false);
+    await select(F('ad_org_id', 'select'), await optBy('ad_org_id', /^Fertilizer$/), false);
+    await select(F('m_warehouse_id', 'select'), await optBy('m_warehouse_id', /^Fertilizer$/), false);
     await select(F('s_resource_id', 'select'), await optBy('s_resource_id', /Fertilizer Plant/), false);
     await select(F('m_product_id', 'select'), await optBy('m_product_id', /Fertilizer #70/), false); await hold(800);
     await select(F('priorityrule', 'select'), await optBy('priorityrule', /Medium/), false); await type(F('qtyentered'), '100', false);
@@ -103,7 +103,7 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { c
     verdict('F6', 'Preview == Save: the ' + pN.length + ' rows the preview showed are the rows Save then wrote (tables ' + JSON.stringify(pv.ops.reduce((m, x) => { m[x.table] = (m[x.table] || 0) + 1; return m; }, {})) + ')', pN.length === sN.length && pd < 0,
       { previewN: pN.length, savedN: sN.length, firstDiff: pd < 0 ? null : { at: pd, preview: pN[pd], saved: sN[pd] }, savedTables: saved.map(o => o.table) }, !pN.length);
     if (!(await page.locator('#idmp-inline-mount [data-col]').count())) await click('#idmp-toolbar [data-tb="toggle"]');
-    await hold(600); await require('./doc_action.js').run(pg, 'CO', { click: click }); const oP = await waitStatus('CO'); await hold(1500);
+    await hold(600); await require('./doc_action.js').run(page, 'CO', { click: click }); const oP = await waitStatus('CO'); await hold(1500);
     const gPc = gReset(), seqPc = seqSince(nP0);
     const f1b = await page.evaluate(() => !!document.getElementById('idmp-lensbar'));
     verdict('F1', 'lens not installed: no lens bar while editing a new order and on the saved order (the toolbar is the twin\'s)', !f1 && !f1b, { whileEditing: f1, onSaved: f1b });

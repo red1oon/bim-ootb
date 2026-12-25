@@ -3,15 +3,7 @@
 // ninja_stage.js — Phase B: AD staging into sql.js (stageModels / rollbackModel)
 //
 // Implementing NINJA_MODE_LANE.md §Phase B — Witness: W-NINJA-STAGE
-// Uses the browser ERP's simplified ad_seed schema (post_poc/ad_seed.db):
-//   AD_Menu(ID,Name,Description,IsSummary,Action,AD_Window_ID,IsActive)
-//   AD_Table(ID,TableName,Name,Description,AD_Window_ID,IsActive)
-//   AD_Column(ID,AD_Table_ID,ColumnName,Name,Description,AD_Reference_ID,FieldLength,
-//             IsMandatory,IsKey,IsIdentifier,DefaultValue,IsActive)
-//   AD_Tab(ID,AD_Window_ID,Name,Description,AD_Table_ID,TabLevel,SeqNo,IsSingleRow,IsActive)
-//   AD_Field(ID,AD_Tab_ID,AD_Column_ID,Name,SeqNo,IsDisplayed,IsMandatory,IsReadOnly,IsActive)
-//   AD_Window(ID,Name,Description,WindowType,IsActive)
-//   AD_TreeNodeMM(AD_Tree_ID,Node_ID,Parent_ID,SeqNo,IsActive)
+// Every dictionary row is written by rowOf() below: the class's first values, its beforeSave, the column DEFAULTs, the path a window save takes (bim-compiler prompts/SQLiteIDEMPIERE.md, W-NINJA-ROWS).
 //
 // §GT-NINJA (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md): a DETAIL table (model.master names ANOTHER table staged in the
 // same model, and that table has the `<Master>_ID` FK column) is staged the iDempiere way — a TabLevel = master+1 AD_Tab INSIDE
@@ -34,11 +26,6 @@
   var XBREAK = (typeof process !== 'undefined' && process.env && process.env.NINJAEXEC_BREAK) || '';   // W-NINJA-EXEC falsifier noattach
   var NINJA_TREE_ID = 10;       // AD_TreeNodeMM tree (10 = menu tree in seed db)
 
-  // Stock iDempiere DefaultValue of the standard columns (verified against ad_seed C_Order: IsActive 'Y', AD_Org_ID/AD_Client_ID
-  // @#..@, Created/Updated SYSDATE). Without IsActive='Y' a NEW record is "inactive" and GridField.isEditable (:565-585) makes every
-  // other field read-only — the staged window opened with a dead form.
-  var STD_DEFAULTS = { IsActive: 'Y', AD_Org_ID: '@#AD_Org_ID@', AD_Client_ID: '@#AD_Client_ID@', Created: 'SYSDATE', Updated: 'SYSDATE' };
-
   // ── tiny helpers ────────────────────────────────────────────────────────────────────────
   function q(s) { return String(s == null ? '' : s).replace(/'/g, "''"); }
 
@@ -52,13 +39,44 @@
     return !Number(val(db, 'SELECT COUNT(*) FROM ' + table + ' WHERE ' + where));
   }
 
-  // ensure(db, table, idCol, id) — reactivate-or-insert. Returns true if the row is MISSING (caller inserts);
-  // if it already exists (e.g. a prior bundle that was rolled back to IsActive='N'), reactivates it and
-  // returns false. This makes re-Create (edit sheet → re-emit) restore the model, not leave it deactivated.
-  function ensure(db, table, idCol, id) {
-    if (isMissing(db, table, idCol + '=' + id)) return true;
-    db.run('UPDATE ' + table + " SET IsActive='Y' WHERE " + idCol + '=' + id);
-    return false;
+  // ── the ONE writer of a staged dictionary row (W-NINJA-ROWS): `new M<Class>(ctx, 0)` + beforeSave + PO.saveNew, as ModelLayer does them for every save ──
+  //   ModelLayer.newPO (model_initial_defaults.js) -> the registered beforeSave (model_master.js) -> Trx.insert with the key kept (ad_ddl_default). Created / Updated = the moment of the insert.
+  var RBREAK = (typeof process !== 'undefined' && process.env && process.env.NJ_BREAK) || '';   // W-NINJA-ROWS falsifiers: short | ddl | nofields | again
+  var NODE = typeof module !== 'undefined' && !!module.exports, SEQ = 0, WRITER = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function layer() {
+    if (NODE) { var M = require('./model_layer.js'); require('./model_initial_defaults.js'); require('./model_master.js'); return M; }
+    if (!global.ModelLayer) throw new Error('Ninja: the model layer (model_layer.js) is not loaded on this page, so a module cannot be staged'); return global.ModelLayer;
+  }
+  function stamp(ms) { var d = ms ? new Date(ms) : new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); }
+  function writer(db, fresh) {   // fresh: a new run reads the dictionary's lists again (ModelLayer keeps them per database key)
+    var w = WRITER && WRITER.get(db); if (w && !fresh) return w;
+    var key = 'ninja:' + (++SEQ);
+    var q = function (sql, p) { var st = db.prepare(sql), out = []; try { st.bind(p || []); while (st.step()) out.push(st.getAsObject()); } finally { st.free(); } return out; };
+    w = { ML: layer(), trx: function () { return new w.ML.Trx(q, { db: key, client: 0, org: 0, user: 100, uuid: function () { return null; } }); } };
+    if (WRITER) WRITER.set(db, w); return w;
+  }
+  // rowOf(db, table, fields, after) - the row legacy's class would save for these fields (after: what a second save sets over beforeSave, NewEmptyTable.addColumn "double save"). Nothing is written.
+  function rowOf(db, table, fields, after) {
+    var w = writer(db), ML = w.ML, trx = w.trx(), t = table.toLowerCase(), cols = ML.columnsOf(trx, t), row = Object.assign({ isactive: 'Y' }, fields), M = ML.MODEL[t], out = {};
+    if (RBREAK !== 'short') {
+      row = RBREAK === 'ddl' ? Object.assign({ ad_client_id: 0, ad_org_id: 0 }, fields) : ML.newPO(trx, t, fields);
+      var e = M && M.beforeSave && RBREAK !== 'ddl' ? M.beforeSave(trx, row, true, null) : null; if (e) throw new Error('Ninja: ' + table + ' refused: ' + e);
+      row = trx.insert(t, Object.assign(row, after || {}), { keepKey: true }); if (ML.isNewId(row[t + '_id'])) delete row[t + '_id'];   // a row without its key yet (the door gives it one)
+      if (row.created == null) row.created = row.updated = w.now || stamp(); if (row.createdby == null) row.createdby = row.updatedby = 100;
+    }
+    Object.keys(row).forEach(function (c) { if (row[c] != null && row[c] !== '' && cols[c]) out[c] = row[c]; });
+    return out;
+  }
+  function put(db, table, fields, after) {
+    var r = rowOf(db, table, fields, after), cs = Object.keys(r);
+    db.run('INSERT INTO ' + table + ' (' + cs.join(',') + ') VALUES (' + cs.map(function () { return '?'; }).join(',') + ')', cs.map(function (c) { return r[c]; }));
+  }
+  // save(db, table, idCol, id, fields) - insert, or reactivate the row that is there (a model rolled back to IsActive='N' and staged again). Returns true when the row is new.
+  function save(db, table, idCol, id, fields, after) {
+    if (!isMissing(db, table, idCol + '=' + id)) {
+      db.run('UPDATE ' + table + ' SET ' + (RBREAK === 'again' ? "Updated='again', " : '') + "IsActive='Y' WHERE " + idCol + '=' + id); return false;
+    }
+    fields[idCol.toLowerCase()] = id; put(db, table, fields, after); return true;
   }
 
   function ensureKernelOps(db) {
@@ -79,7 +97,7 @@
   // ts    : optional deterministic timestamp (integer)
   // dataTableSql(name, columns[{name, refId}]) — THE rule for a staged table's physical table (seed convention: NUMERIC / TEXT, PRIMARY KEY on <Table>_ID; IF NOT EXISTS, so rows
   // already entered are never touched). stageModels runs it; the door's boot step (common/door/erp_cli.js ensureTables, bim-compiler prompts/ERP_MIS_WINDOW_FROM_CSV.md §10) runs the same text.
-  var NUMERIC_REFS = { 11: 1, 12: 1, 13: 1, 18: 1, 19: 1, 29: 1 };
+  var NUMERIC_REFS = { 11: 1, 12: 1, 13: 1, 18: 1, 19: 1, 29: 1, 30: 1 };
   function dataTableSql(name, columns) {
     var ddl = columns.map(function (col) { return '"' + String(col.name).replace(/"/g, '') + '" ' + (NUMERIC_REFS[col.refId] ? 'NUMERIC' : 'TEXT'); });
     var hasPk = columns.some(function (col) { return col.name === name + '_ID'; });
@@ -105,58 +123,73 @@
     if (tb.length && tb[0].values.length) { out.tab = Number(tb[0].values[0][0]); out.lvl = Number(tb[0].values[0][1]) || 0; }
     return out;
   }
-  // §NINJA-GRID (bim-ootb #4162): the grid's columns of a staged tab. Legacy "Create Fields" (TabCreateFields.java :147-197) leaves IsDisplayedGrid at its
-  // dictionary default 'Y', except: the key column and the <Table>_UU column (:147-150), AD_Org_ID on a client / system level table (:166-173), AD_Client_ID unless
-  // the table's level is All or System+Client (:174-179); the Created* / Updated* columns get no field there at all (:99), so here they stay out of the grid;
-  // a field shown in the grid takes the next SeqNoGrid, in steps of 10 (:121-123, :196-199), in the order Create Fields reads the columns (:107-117). The stage wrote
-  // neither column, so the generic grid (ad_gridtab.js gridFields, GridView.setupFields) showed a staged window with NO columns. Only a field whose
-  // IsDisplayedGrid is still NULL is set: a value a person chose (Customize, or an edited field) is never overwritten, and a re-stage heals windows staged before this.
-  function gridFlags(db, tabId) {
-    var r = db.exec('SELECT f.AD_Field_ID, c.ColumnName, c.IsKey, f.IsDisplayedGrid, b.TableName, b.AccessLevel, c.IsParent, c.AD_Column_ID FROM AD_Field f JOIN AD_Column c ON c.AD_Column_ID=f.AD_Column_ID ' +
-      'JOIN AD_Tab t ON t.AD_Tab_ID=f.AD_Tab_ID JOIN AD_Table b ON b.AD_Table_ID=t.AD_Table_ID WHERE f.AD_Tab_ID=' + tabId);
-    if (!r.length) return 0;
-    // the order "Create Fields" reads the columns in (:107-117): client, org, the parent link, Value, Name, Description, Help, the rest by column id, IsActive last
-    var rank = function (v) { var c = String(v[1]); return c === 'AD_Client_ID' ? -100 : c === 'AD_Org_ID' ? -90 : v[6] === 'Y' ? -85 : c === 'Value' ? -80 : c === 'Name' ? -70 : c === 'Description' ? -60 : c === 'Help' ? -50 : c === 'IsActive' ? 1000000000 : Number(v[7]); };
-    var rows = r[0].values.slice().sort(function (a, b) { return rank(a) - rank(b) || Number(a[7]) - Number(b[7]); });
-    var seq = Number(val(db, 'SELECT COALESCE(MAX(SeqNoGrid),0) FROM AD_Field WHERE AD_Tab_ID=' + tabId)) || 0, n = 0;
-    rows.forEach(function (v) {
-      if (v[3] != null && v[3] !== '') return;
-      var col = String(v[1]), lvl = v[5] == null ? '' : String(v[5]);
-      var hide = v[2] === 'Y' || col.toUpperCase() === (String(v[4]) + '_UU').toUpperCase() || /^(Created|Updated)/.test(col) ||   // :99 no field at all for the Created* / Updated* columns
-        (col === 'AD_Org_ID' && (lvl === '2' || lvl === '4' || lvl === '6')) || (col === 'AD_Client_ID' && !(lvl === '7' || lvl === '6'));
-      if (hide) db.run("UPDATE AD_Field SET IsDisplayedGrid='N' WHERE AD_Field_ID=" + v[0]);
-      else { seq += 10; db.run("UPDATE AD_Field SET IsDisplayedGrid='Y', SeqNoGrid=" + seq + ' WHERE AD_Field_ID=' + v[0]); }
-      n++;
+  // The fields of a staged tab = legacy "Create Fields" (TabCreateFields.doIt :82-240): no field for the Created* / Updated* columns (:99), the order (:107-117), what is displayed, in the grid, read
+  // only, and its place on the form. idOf: AD_Column_ID -> the field's id (only those columns get one). A field that is there is reactivated and keeps what a person set; one whose IsDisplayedGrid is
+  // still NULL (staged before that was written) takes its grid values.
+  function createFields(db, tabId, tableId, idOf, counts) {
+    var r = db.exec('SELECT c.AD_Column_ID, c.ColumnName, c.Name, c.Description, c.Help, c.FieldLength, c.AD_Reference_ID, c.IsKey, c.IsParent, c.EntityType, b.TableName, b.AccessLevel FROM AD_Column c JOIN AD_Table b ON b.AD_Table_ID=c.AD_Table_ID ' +
+      "WHERE c.IsActive='Y' AND c.AD_Table_ID=" + tableId);
+    if (!r.length || RBREAK === 'nofields') return;
+    var cols = r[0].values.map(function (v) { return { id: Number(v[0]), col: String(v[1]), name: v[2], description: v[3], help: v[4], length: Number(v[5]) || 0, ref: Number(v[6]), key: v[7] === 'Y', parent: v[8] === 'Y', entity: v[9], uu: String(v[1]).toUpperCase() === (String(v[10]) + '_UU').toUpperCase(), lvl: String(v[11] == null ? '' : v[11]) }; })
+      .filter(function (c) { return idOf[c.id] && !/^(Created|Updated)/.test(c.name); });
+    var FIRST = { AD_Client_ID: -100, AD_Org_ID: -90, Value: -80, Name: -70, Description: -60, Help: -50, IsActive: 1000000000 };
+    var rank = function (c) { return c.parent && c.col !== 'AD_Client_ID' && c.col !== 'AD_Org_ID' ? -85 : FIRST[c.col] || c.id; };
+    cols.sort(function (a, b) { return rank(a) - rank(b) || a.id - b.id; });
+    var top = function (c) { return Number(val(db, 'SELECT COALESCE(MAX(' + c + '),0) FROM AD_Field WHERE AD_Tab_ID=' + tabId)) || 0; }, seq = top('SeqNo'), grid = top('SeqNoGrid');
+    cols.forEach(function (c) {
+      var id = idOf[c.id], shown = !(c.key || c.uu), isOrg = c.col === 'AD_Org_ID';
+      var inGrid = shown && !(isOrg && /^[246]$/.test(c.lvl)) && !(c.col === 'AD_Client_ID' && !/^[67]$/.test(c.lvl));   // :147-150, :166-179
+      var there = db.exec('SELECT IsDisplayedGrid FROM AD_Field WHERE AD_Field_ID=' + id), g = { isdisplayedgrid: inGrid ? 'Y' : 'N' };
+      if (!there.length || !there[0].values[0][0]) { if (inGrid) { g.seqnogrid = grid += 10; } counts.gridFields = (counts.gridFields || 0) + 1; }
+      if (there.length) {
+        if (!there[0].values[0][0]) db.run('UPDATE AD_Field SET IsDisplayedGrid=?, SeqNoGrid=? WHERE AD_Field_ID=?', [g.isdisplayedgrid, g.seqnogrid || null, id]);
+        save(db, 'AD_Field', 'AD_Field_ID', id); counts.skipped++; return;
+      }
+      if (shown) seq += 10;
+      save(db, 'AD_Field', 'AD_Field_ID', id, Object.assign(g, { ad_tab_id: tabId, ad_column_id: c.id, name: String(c.name).replace(/_/g, ' '), description: c.description, help: c.help, displaylength: c.length,
+        entitytype: c.entity === 'D' ? 'U' : c.entity, iscentrallymaintained: 'N', isdisplayed: shown ? 'Y' : 'N', seqno: shown ? seq : null,   // MField.setColumn :186-192; the legacy Ninja's fields keep their own names (AddTable.createTabFields)
+        xposition: isOrg ? 4 : c.ref === 28 || c.ref === 20 ? 2 : null, columnspan: c.length >= 60 ? 5 : 2, numlines: c.ref === 14 ? 3 : c.ref === 36 || c.ref === 200267 ? 5 : c.ref === 34 ? 8 : null,
+        isreadonly: /^(IsApproved|DocStatus|Processed|ProcessedOn|Processing)$/i.test(c.col) ? 'Y' : 'N', displaylogic: ACCT_DIM[c.col.toUpperCase()] ? '@$Element_' + ACCT_DIM[c.col.toUpperCase()] + '@=Y' : null }));
+      counts.fields++;
     });
-    return n;
+  }
+  var ACCT_DIM = { AD_ORGTRX_ID: 'OT', C_CAMPAIGN_ID: 'MC', C_ACTIVITY_ID: 'AY', C_PROJECT_ID: 'PJ', USER1_ID: 'U1', USER2_ID: 'U2', C_COSTCENTER_ID: 'CC', C_DEPARTMENT_ID: 'DP' };   // TabCreateFields :201-218
+  // The AD_Column fields of one model column. The standard ones are PO.copyValues of AD_Reference's own (legacy Ninja NewEmptyTable.createColumns, table 102): name, reference, length, mandatory, default.
+  function columnFields(db, t, col, tableId, isParent) {
+    var w = writer(db), trx = w.trx(), nm = col.name, key = nm === t.name + '_ID', uu = nm === t.name + '_UU', f = { ad_table_id: tableId, entitytype: 'U', callout: col.callout };
+    var src = col.isStandard && !key ? trx.q('SELECT * FROM ad_column WHERE ad_table_id=102 AND columnname=?', [uu ? 'AD_Reference_UU' : nm])[0] : null;
+    if (src) {
+      w.ML.copyValues(trx, 'ad_column', src, { set: function (c, v) { if (f[c] == null) f[c] = v; } }, 0, 0);
+      if (uu) { f.columnname = nm; f.name = nm.replace(/_/g, ' '); f.ad_element_id = null; f.isallowcopy = 'N'; }
+      return { f: f, after: { description: null, help: null } };
+    }
+    var el = trx.q('SELECT ad_element_id AS id FROM ad_element WHERE upper(columnname)=?', [nm.toUpperCase()])[0];   // M_Element.get (NewEmptyTable.addColumn :163); a new name has no element here
+    var len = { 20: 1, 12: 11, 29: 11, 15: 7, 16: 7, 14: 2000 }[col.refId] || 22;   // YesNo, Amount / Qty, Date / DateTime, Text
+    Object.assign(f, { columnname: nm, name: nm.replace(/_/g, ' '), ad_reference_id: col.refId, fieldlength: col.length || len, isparent: isParent, iskey: key ? 'Y' : 'N', ad_element_id: el ? el.id : null,
+      ismandatory: key || col.mandatory ? 'Y' : 'N', isidentifier: nm === 'Name' || col.identifier ? 'Y' : 'N', defaultvalue: col.defaultValue, isallowcopy: key ? 'N' : null });   // key: NewEmptyTable :87-90
+    return { f: f, after: Object.assign({ columnname: nm }, col.help ? { help: col.help } : null) };
   }
   // §NINJA-ACCESS (bim-ootb #4162): who may open a staged window. Legacy MWindow.afterSave (MWindow.java :238-246) gives a NEW window one AD_Window_Access row
-  // per automatic role (MRole.getOf "IsManual='N'"; MWindowAccess takes the role's client and org, read-write). The stage writes the window by SQL, so it does
+  // per automatic role (MRole.getOf "IsManual='N'"; MWindowAccess takes the role's client and org, read-write). The stage writes the window itself, so it does
   // the same here. Also for a staged window that holds NO access row at all (staged before this: nobody could open it). A window that has any row is left as it is.
   function windowAccess(db, windowId) {
     if (Number(val(db, 'SELECT COUNT(*) FROM AD_Window_Access WHERE AD_Window_ID=' + windowId)) > 0) return 0;
     var r = db.exec("SELECT AD_Role_ID, AD_Client_ID, AD_Org_ID FROM AD_Role WHERE IsManual='N' ORDER BY AD_Role_ID"), n = 0;
     (r.length ? r[0].values : []).forEach(function (v) {
-      db.run("INSERT INTO AD_Window_Access (AD_Window_ID, AD_Role_ID, AD_Client_ID, AD_Org_ID, IsActive, Created, CreatedBy, Updated, UpdatedBy, IsReadWrite, AD_Window_Access_UU)" +
-        ' VALUES (' + windowId + ',' + Number(v[0]) + ',' + Number(v[1]) + ',' + Number(v[2]) + ",'Y',datetime('now'),100,datetime('now'),100,'Y','ninja-wa-" + windowId + '-' + Number(v[0]) + "')");
+      put(db, 'AD_Window_Access', { ad_window_id: windowId, ad_role_id: v[0], ad_client_id: v[1], ad_org_id: v[2], ad_window_access_uu: 'ninja-wa-' + windowId + '-' + Number(v[0]) });
       n++;
     });
     return n;
   }
+  function node(db, id, parent, seqNo) { put(db, 'AD_TreeNodeMM', { ad_tree_id: NINJA_TREE_ID, node_id: id, parent_id: parent, seqno: seqNo }); }   // PO.insert_Tree, PO.java :5043-5058
   function stageModels(db, model, ts) {
     ts = ts != null ? ts : 0;
+    writer(db, true).now = stamp(ts);   // Created / Updated of this run's rows
     var bundleName = model.bundleName || 'Ninja';
     var tables = model.tables || [];
     var counts = { tables: 0, cols: 0, windows: 0, tabs: 0, fields: 0, menus: 0, skipped: 0, callouts: 0, reused: [], leftAlone: [] };
     var ext = tables.map(function (t) { return existingTable(db, t.name); });
     var leave = tables.map(function (t, i) { return !!ext[i] && !t.master && ext[i].entity !== 'U'; });
-
-    // ensure AD_Column.Callout exists (additive — ad_seed.db omits it; ALTER is safe if missing)
-    var hasCalloutCol = db.exec("SELECT name FROM pragma_table_info('AD_Column') WHERE lower(name)='callout'").length > 0;
-    if (!hasCalloutCol) db.run('ALTER TABLE AD_Column ADD COLUMN Callout TEXT');
-    // same for AD_Column.IsParent (§GT-NINJA) — the simplified post_poc seed omits it; the full ad_seed has it
-    var hasParentCol = db.exec("SELECT name FROM pragma_table_info('AD_Column') WHERE lower(name)='isparent'").length > 0;
-    if (!hasParentCol) db.run("ALTER TABLE AD_Column ADD COLUMN IsParent TEXT DEFAULT 'N'");
 
     // ID sub-ranges (each table gets 200 column/field slots)
     var tBase  = NINJA_BASE;
@@ -176,15 +209,8 @@
     var summaryMenuId = BREAK === 'onenode' ? mBase : (Number(val(db, "SELECT MIN(AD_Menu_ID) FROM AD_Menu WHERE IsSummary='Y' AND AD_Menu_ID>=" + sBase +
       ' AND AD_Menu_ID<' + sEnd + " AND Name='" + q(bundleName) + "'")) || 0);
     if (!summaryMenuId) summaryMenuId = Math.max(sBase - 1, Number(val(db, 'SELECT MAX(AD_Menu_ID) FROM AD_Menu WHERE AD_Menu_ID>=' + sBase + ' AND AD_Menu_ID<' + sEnd)) || 0) + 1;
-    if (ensure(db, 'AD_Menu', 'AD_Menu_ID', summaryMenuId)) {
-      db.run("INSERT INTO AD_Menu (AD_Menu_ID, Name, Description, IsSummary, IsActive)" +
-        " VALUES (" + summaryMenuId + ",'" + q(bundleName) + "','Ninja bundle: " + q(bundleName) + "','Y','Y')");
-      counts.menus++;
-    } else { counts.skipped++; }
-    if (parentMenuId && isMissing(db, 'AD_TreeNodeMM', 'AD_Tree_ID=' + NINJA_TREE_ID + ' AND Node_ID=' + summaryMenuId)) {
-      db.run('INSERT INTO AD_TreeNodeMM (AD_Tree_ID, Node_ID, Parent_ID, SeqNo, IsActive)' +
-        ' VALUES (' + NINJA_TREE_ID + ',' + summaryMenuId + ',' + parentMenuId + ',1000,"Y")');
-    }
+    counts[save(db, 'AD_Menu', 'AD_Menu_ID', summaryMenuId, { name: bundleName, description: 'Ninja bundle: ' + bundleName, issummary: 'Y' }) ? 'menus' : 'skipped']++;
+    if (parentMenuId && isMissing(db, 'AD_TreeNodeMM', 'AD_Tree_ID=' + NINJA_TREE_ID + ' AND Node_ID=' + summaryMenuId)) node(db, summaryMenuId, parentMenuId, 1000);
     counts.node = summaryMenuId;
 
     // ── §GT-NINJA master/detail resolution — from the model only (t.master + the staged table set) ──
@@ -270,21 +296,11 @@
       if (isDetail) {
         db.run("UPDATE AD_Window SET IsActive='N' WHERE AD_Window_ID=" + ownWinId);
         db.run("UPDATE AD_Menu SET IsActive='N' WHERE AD_Menu_ID=" + menuId);
-      } else if (ensure(db, 'AD_Window', 'AD_Window_ID', windowId)) {
-        db.run("INSERT INTO AD_Window (AD_Window_ID, Name, Description, WindowType, IsActive)" +
-          " VALUES (" + windowId + ",'" + q(t.windowName || t.name.replace(/_/g, ' ')) + "'," +
-          "'Ninja: " + q(t.name) + "','M','Y')");
-        counts.windows++;
-      } else { counts.skipped++; }
+      } else counts[save(db, 'AD_Window', 'AD_Window_ID', windowId, { name: t.windowName || t.name.replace(/_/g, ' '), description: 'Ninja: ' + t.name, windowtype: 'M' }) ? 'windows' : 'skipped']++;
 
       // AD_Table (a reused table keeps its own row untouched)
-      if (E) { /* reused */ }
-      else if (ensure(db, 'AD_Table', 'AD_Table_ID', tableId)) {
-        db.run("INSERT INTO AD_Table (AD_Table_ID, TableName, Name, Description, AD_Window_ID, IsActive)" +
-          " VALUES (" + tableId + ",'" + q(t.name) + "','" + q(t.name.replace(/_/g, ' ')) + "'," +
-          "'Ninja: " + q(t.name) + "'," + windowId + ",'Y')");
-        counts.tables++;
-      } else { counts.skipped++; }
+      if (!E) counts[save(db, 'AD_Table', 'AD_Table_ID', tableId, { tablename: t.name, name: t.name.replace(/_/g, ' '), description: 'Ninja: ' + t.name, ad_window_id: windowId,
+        accesslevel: '3', isdeleteable: 'Y', isview: t.isView ? 'Y' : 'N' }) ? 'tables' : 'skipped']++;   // Client + Organisation, records may be deleted: MRO_ModelMaker :128-129
       if (!E) db.run('UPDATE AD_Table SET AD_Window_ID=' + windowId + ' WHERE AD_Table_ID=' + tableId);   // re-stage corrects the shape
       // a model table that is a VIEW of something else (t.isView, ninja_model IsView): AD_Table.IsView, which makes every tab on it read-only
       // (GridTab.java:155, erp/ad_gridtab.js); a reused dictionary table keeps its own
@@ -292,63 +308,23 @@
       if (!isDetail && !A && t.windowName) { db.run("UPDATE AD_Window SET Name='" + q(t.windowName) + "' WHERE AD_Window_ID=" + windowId); db.run("UPDATE AD_Menu SET Name='" + q(t.windowName) + "' WHERE AD_Menu_ID=" + menuId); }
 
       // AD_Tab
-      if (ensure(db, 'AD_Tab', 'AD_Tab_ID', tabId)) {
-        db.run("INSERT INTO AD_Tab (AD_Tab_ID, AD_Window_ID, Name, AD_Table_ID, TabLevel, SeqNo, IsActive)" +
-          " VALUES (" + tabId + "," + windowId + ",'" + q(t.tabName || t.name.replace(/_/g, ' ')) + "'," +
-          tableId + "," + tabLevel + "," + tabSeq + ",'Y')");
-        counts.tabs++;
-      } else { counts.skipped++; }
+      counts[save(db, 'AD_Tab', 'AD_Tab_ID', tabId, { ad_window_id: windowId, name: t.tabName || t.name.replace(/_/g, ' '), ad_table_id: tableId, tablevel: tabLevel, seqno: tabSeq }) ? 'tabs' : 'skipped']++;
       db.run('UPDATE AD_Tab SET AD_Window_ID=' + windowId + ', TabLevel=' + tabLevel + ', SeqNo=' + tabSeq + ' WHERE AD_Tab_ID=' + tabId);
       if (t.tabName) db.run("UPDATE AD_Tab SET Name='" + q(t.tabName) + "' WHERE AD_Tab_ID=" + tabId);
 
       // AD_Columns + AD_Fields
-      // a reused table's other columns get a field too, first, in their own order (legacy createTabFields: every column of the table, by AD_Column_ID)
-      others.forEach(function (o, k) {
-        var fid = fieldStart + 100 + k;
-        if (ensure(db, 'AD_Field', 'AD_Field_ID', fid)) {
-          db.run("INSERT INTO AD_Field (AD_Field_ID, AD_Tab_ID, AD_Column_ID, Name, SeqNo, IsDisplayed, IsReadOnly, IsActive)" +
-            " VALUES (" + fid + "," + tabId + "," + o.id + ",'" + q(String(o.name).replace(/_/g, ' ')) + "'," + ((k + 1) * 10) + ",'Y','N','Y')");
-          counts.fields++;
-        } else { counts.skipped++; }
-      });
-      var newCols = [];
+      // a reused table's other columns get a field too (legacy createTabFields: every column of the table)
+      var idOf = {};
+      others.forEach(function (o, k) { idOf[o.id] = fieldStart + 100 + k; });
       t.columns.forEach(function (col, ci) {
-        var old     = E ? have[col.name.toUpperCase()] : 0;
-        var colId   = old || (colStart + ci);
-        var fieldId = fieldStart + ci;
-        var fieldLen = 22;
-        if (col.refId === 20) fieldLen = 1;                   // YesNo
-        else if (col.refId === 12 || col.refId === 29) fieldLen = 11; // Amount/Qty
-        else if (col.refId === 15 || col.refId === 16) fieldLen = 7;  // Date/DateTime
-        else if (col.refId === 14) fieldLen = 2000;           // Text
-
-        var isKey = col.name === (t.name + '_ID') ? 'Y' : 'N';
-        var isId  = (col.name === 'Name' || isKey === 'Y') ? 'Y' : 'N';
-        var stdDef = Object.prototype.hasOwnProperty.call(STD_DEFAULTS, col.name) && col.isStandard ? "'" + q(STD_DEFAULTS[col.name]) + "'" : 'NULL';
-        var isParent = (isDetail && col.name === t.master + '_ID') ? 'Y' : 'N';   // §GT-NINJA — iDempiere's link-column marker
-
-        if (old) { /* the table has this column already: it is left as it is */ }
-        else if (ensure(db, 'AD_Column', 'AD_Column_ID', colId)) {
-          newCols.push(col);
-          var calloutVal = col.callout ? "'" + q(col.callout) + "'" : 'NULL';
-          db.run("INSERT INTO AD_Column (AD_Column_ID, AD_Table_ID, ColumnName, Name, Description," +
-            " AD_Reference_ID, FieldLength, IsMandatory, IsKey, IsParent, IsIdentifier, Callout, DefaultValue, IsActive)" +
-            " VALUES (" + colId + "," + tableId + ",'" + q(col.name) + "'," +
-            "'" + q(col.name.replace(/_/g, ' ')) + "','Ninja col'," +
-            col.refId + "," + fieldLen + ",'N','" + isKey + "','" + isParent + "','" + isId + "'," + calloutVal + "," + stdDef + ",'Y')");
-          counts.cols++;
-          if (col.callout) counts.callouts++;
-        } else { counts.skipped++; }
-        if (!old) db.run("UPDATE AD_Column SET IsParent='" + isParent + "'" + (stdDef !== 'NULL' ? ', DefaultValue=COALESCE(DefaultValue,' + stdDef + ')' : '') + ' WHERE AD_Column_ID=' + colId);
-
-        if (ensure(db, 'AD_Field', 'AD_Field_ID', fieldId)) {
-          db.run("INSERT INTO AD_Field (AD_Field_ID, AD_Tab_ID, AD_Column_ID, Name," +
-            " SeqNo, IsDisplayed, IsReadOnly, IsActive)" +
-            " VALUES (" + fieldId + "," + tabId + "," + colId + "," +
-            "'" + q(col.name.replace(/_/g, ' ')) + "'," + ((others.length + ci + 1) * 10) + ",'Y','N','Y')");
-          counts.fields++;
-        } else { counts.skipped++; }
+        var old = E ? have[col.name.toUpperCase()] : 0, colId = old || (colStart + ci);
+        idOf[colId] = fieldStart + ci;
+        if (old) return;                                      // the table has this column already: it is left as it is
+        var isParent = (isDetail && col.name === t.master + '_ID') ? 'Y' : 'N', c = columnFields(db, t, col, tableId, isParent);   // §GT-NINJA — iDempiere's link-column marker
+        if (save(db, 'AD_Column', 'AD_Column_ID', colId, c.f, c.after)) { counts.cols++; if (col.callout) counts.callouts++; }
+        else { counts.skipped++; db.run('UPDATE AD_Column SET IsParent=?' + (isParent === 'Y' ? ", IsUpdateable='N'" : '') + ' WHERE AD_Column_ID=? AND IsParent IS NOT ?', [isParent, colId, isParent]); }   // a re-stage corrects the link
       });
+      createFields(db, tabId, tableId, idOf, counts);
 
       // Data table (iDempiere: Synchronize Column / "Create Table in DB"). Without it the window renders "table not in this seed"
       // (idempiere.html renderActiveTab) and neither tab has a row source — AD alone is not a module. Seed convention: NUMERIC / TEXT,
@@ -366,25 +342,17 @@
 
       // AD_Menu leaf — one per WINDOW (a detail is a tab of its master's window, not a menu entry)
       if (isDetail) { /* §GT-NINJA no menu leaf */ }
-      else if (ensure(db, 'AD_Menu', 'AD_Menu_ID', menuId)) {
-        db.run("INSERT INTO AD_Menu (AD_Menu_ID, Name, Description, IsSummary, Action, AD_Window_ID, IsActive)" +
-          " VALUES (" + menuId + ",'" + q(t.windowName || t.name.replace(/_/g, ' ')) + "'," +
-          "'Ninja: " + q(t.name) + "','N','W'," + windowId + ",'Y')");
+      else if (save(db, 'AD_Menu', 'AD_Menu_ID', menuId, { name: t.windowName || t.name.replace(/_/g, ' '), description: 'Ninja: ' + t.name, action: 'W', ad_window_id: windowId })) {
         counts.menus++;
-        if (isMissing(db, 'AD_TreeNodeMM',
-          'AD_Tree_ID=' + NINJA_TREE_ID + ' AND Node_ID=' + menuId)) {
-          db.run('INSERT INTO AD_TreeNodeMM (AD_Tree_ID, Node_ID, Parent_ID, SeqNo, IsActive)' +
-            ' VALUES (' + NINJA_TREE_ID + ',' + menuId + ',' + summaryMenuId + ',' + (ti + 1) + ',"Y")');
-        }
+        if (isMissing(db, 'AD_TreeNodeMM', 'AD_Tree_ID=' + NINJA_TREE_ID + ' AND Node_ID=' + menuId)) node(db, menuId, summaryMenuId, ti + 1);
       } else { counts.skipped++; }
       if (!isDetail) db.run('UPDATE AD_TreeNodeMM SET Parent_ID=' + summaryMenuId + ' WHERE AD_Tree_ID=' + NINJA_TREE_ID + ' AND Node_ID=' + menuId);   // a re-stage moves the leaf under its bundle's own node
     });
-    // §NINJA-GRID + §NINJA-ACCESS: every tab of the model gets its grid columns; every window that holds one of them can be opened by the automatic roles
+    // §NINJA-ACCESS: every window that holds a tab of the model can be opened by the automatic roles
     var seenWin = {};
     tables.forEach(function (t) {
       var tr = db.exec("SELECT tb.AD_Tab_ID, tb.AD_Window_ID FROM AD_Tab tb JOIN AD_Table b ON b.AD_Table_ID=tb.AD_Table_ID WHERE b.TableName='" + q(t.name) + "' AND tb.IsActive='Y' AND tb.AD_Tab_ID>=" + tabBase);
       (tr.length ? tr[0].values : []).forEach(function (v) {
-        counts.gridFields = (counts.gridFields || 0) + gridFlags(db, Number(v[0]));
         if (v[1] != null && Number(v[1]) >= wBase && !seenWin[v[1]]) { seenWin[v[1]] = 1; counts.windowAccess = (counts.windowAccess || 0) + windowAccess(db, Number(v[1])); }
       });
     });
@@ -449,6 +417,23 @@
       " VALUES (0,'NINJA_ROLLBACK','" +
       q(JSON.stringify(Object.assign({ bundle: name || 'unknown' }, counts))) + "')");
     return counts;
+  }
+
+  // completeSeedRows(db) - the seed carries the rows of ONE old stage run (C_Attendance, retired to IsActive='N', and its fields) with the short lists it wrote. Their empty cells take what rowOf gives;
+  //   Created = the stamp scripts/seed_hba_erp.js (NOW) gives that run. Rows from 7,800,000 up are another script's, which records no stamp: their Created stays empty (W-G11-NOTNULL lists it).
+  function completeSeedRows(db) {
+    var n = 0, T = ['AD_Window', 'AD_Table', 'AD_Tab', 'AD_Column', 'AD_Field', 'AD_Menu', 'AD_TreeNodeMM'], w = null;
+    T.forEach(function (t) {
+      var key = t === 'AD_TreeNodeMM' ? 'node_id' : t.toLowerCase() + '_id', r = db.exec('SELECT * FROM ' + t + ' WHERE ' + key + '>=' + NINJA_BASE + ' AND CreatedBy IS NULL'); if (!r.length) return;
+      w = w || writer(db, true); w.now = '2026-07-03 00:00:00';
+      var cs = r[0].columns.map(function (c) { return c.toLowerCase(); });
+      r[0].values.forEach(function (v) {
+        var have = {}; cs.forEach(function (c, i) { if (v[i] != null) have[c] = v[i]; });
+        var full = rowOf(db, t, Object.assign({}, have)), add = cs.filter(function (c) { return have[c] == null && full[c] != null && !(/^(created|updated)$/.test(c) && have[key] >= NINJA_BASE + 800000); });
+        db.run('UPDATE ' + t + ' SET ' + add.map(function (c) { return c + '=?'; }).join(',') + ' WHERE ' + key + '=?', add.map(function (c) { return full[c]; }).concat([have[key]])); n += add.length;
+      });
+    });
+    if (w) w.now = null; return n;
   }
 
   // ── extractModel(db, AD_Window_ID) — INVERSE of stageModels. Implementing NINJA_MODE_LANE.md §1.
@@ -533,7 +518,7 @@
     return { bundleName: bundleName, tables: modelTables };
   }
 
-  var API = { stageModels: stageModels, dataTableSql: dataTableSql, columnSql: columnSql, existingTable: existingTable, outsideMaster: outsideMaster, rollbackModel: rollbackModel, extractModel: extractModel, NINJA_BASE: NINJA_BASE };
+  var API = { stageModels: stageModels, dataTableSql: dataTableSql, columnSql: columnSql, existingTable: existingTable, outsideMaster: outsideMaster, rollbackModel: rollbackModel, extractModel: extractModel, rowOf: rowOf, completeSeedRows: completeSeedRows, NINJA_BASE: NINJA_BASE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else global.NinjaStage = API;
 

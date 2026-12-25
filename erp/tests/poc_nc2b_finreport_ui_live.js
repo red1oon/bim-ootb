@@ -85,7 +85,8 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   // R1 default period
   const d = await runReport(null);
   console.log('§NC2B-UI default: C_Period_ID control=' + d.periodCtl + ' msg=' + (d.st && d.st.msg));
-  ok('R1', 'no period chosen -> TODAY\'s period ' + L.today.name + ' (legacy default == today: ' + L.defaultIsToday + ')', !!d.st && L.defaultIsToday && new RegExp('Period ' + L.today.name + '\\b').test(d.st.msg), d.st ? d.st.msg : 'no statement');
+  const today = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][new Date().getMonth()] + '-' + String(new Date().getFullYear()).slice(2);   // legacy was recorded in L.today: its rule is today's period, whatever the month
+  ok('R1', 'no period chosen -> TODAY\'s period ' + today + ' (legacy default == today: ' + L.defaultIsToday + ')', !!d.st && L.defaultIsToday && new RegExp('Period ' + today + '\\b').test(d.st.msg), d.st ? d.st.msg : 'no statement');
   ok('R1b', 'C_Period_ID parameter is a picker (SELECT)', d.periodCtl === 'SELECT');
   // R2 Jan-03 cells vs legacy T_Report
   const j = await runReport('Jan-03');
