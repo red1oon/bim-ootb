@@ -2285,6 +2285,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   function _reportRun(PF, tab, o) {   // ReportAction.validate :302-456: the tab's query or the current row, through the chosen format, into the one viewer (report_overlay.js printTab) or a file
     var q = function (sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); };
+    if (!o.currentRow && _curQ && _curQ.tabIdx === _activeTabIdx && _curQ.noQuery) {   // legacy answers a database error here (measured: PSQLException at WHERE ()): same outcome, plain words
+      console.log('§REPORT_REFUSED table=' + tab.tableName + ' reason=no-query');
+      _askDelete(null, _msgL('Error', 'Error') + ': this tab runs no query, so there is no report. Use ' + _msgL('Find', 'Lookup Record').replace('&', '') + ' first, or tick ' + _msgL('CurrentRowOnly', 'Current Row Only') + '.', _winTitle()); return;
+    }
     var yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No'), rows = o.currentRow ? [_records[_recIdx]] : _reportRows.length ? _reportRows : _records;
     // a lookup into the report's OWN table: legacy's embedded SELECT names that table without an alias (MLookupFactory.getLookup_TableEmbed), so it reads "the row that is its own parent" whatever the row: measured, Tax Rate's Parent Tax is blank
     var own = {}, self = function (f) { var k = f.columnName; if (!(k in own)) { own[k] = null; var i = null; try { i = ADD.lookupInfo(db, k, f.referenceId, f.referenceValueId); } catch (e) {} if (i && [18, 19, 30].indexOf(Number(f.referenceId)) >= 0 && String(i.table).toLowerCase() === String(tab.tableName).toLowerCase()) { var r = _sqlRows('SELECT ' + i.expr + ' AS x FROM ' + i.table + ' L0 WHERE L0.' + k + '=L0.' + i.key); own[k] = r.length === 1 && r[0].x != null ? String(r[0].x) : ''; } } return own[k]; };
@@ -3603,7 +3607,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _ob = AdGridTab.orderByOf(orderBy || '', _sf, false, (tab.tabLevel || 0) > 0);
       orderBy = (/^Created( DESC)?$/.test(_ob) && !_colExists(tab.tableName, 'Created')) ? orderBy : _ob;
     }
-    _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin, tabOrderBy: gq.orderBy || null };
+    // §LF-TOOLBARFEAT does the tab RUN a query (GridTable.getSQLFilter)? The access SQL is not part of that filter (createSelectSql :454); ReportAction :288-366 sends an empty one as WHERE () and legacy refuses
+    var noQuery = clauses.length === (gq.where ? 1 : 0) && !(tm && window.AdGridTab && AdGridTab.query(tm, _ctxGetFor(level), []).where) && !(level === 0 && _ow && _ow.onlyCurrentRows);
+    _curQ = { tm: tm, q: gq, where: where, tabIdx: _activeTabIdx, win: _activeWin, tabOrderBy: gq.orderBy || null, noQuery: noQuery };
     // §GT-TIPREAD: a tab whose WHERE reads ANOTHER table (a subquery in its WhereClause) is read over the tip as a VIEW tab is (§VIEW-TIP): its subquery must see the rows this session wrote and has
     //   not synced, as legacy's one database does (GridTable.createSelectSql). A WHERE with no subquery reads exactly as before.
     var _tipRead = _tableIsView(tab.tableName) || _whereReadsTables(where);

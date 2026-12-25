@@ -8806,5 +8806,17 @@
    450,
    206
   ]
- }
+ },
+ "noQuery": [
+  {
+   "window": "Business Partner",
+   "record": "1/20",
+   "refused": "iDempiere\norg.postgresql.util.PSQLException: ERROR: syntax error at or near \")\"\nPosition: 4666[SQL: 0, 42601]\nOK",
+   "tabs": [
+    "Home (812)",
+    "Business Partner: 10000016 ..."
+   ],
+   "formatsMade": 0
+  }
+ ]
 }
