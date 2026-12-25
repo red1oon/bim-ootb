@@ -46,7 +46,7 @@ async function run(base, browser, lens) {
   await pick('m_product_id', /Mulch/); await pg.waitForTimeout(800);
   GT.type++; await pg.fill(F('qtyentered'), '1'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
   { await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000); }
-  await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const nChain = logs.length, g0 = GT.click + GT.select + GT.type;
   const openMenu = async (mid2) => {
     const ch = await pg.evaluate(id => { const leaf = document.querySelector('#idmp-tree .idmp-row.leaf[data-menu-id="' + id + '"]'); const out = []; let n = leaf.parentElement.parentElement; while (n && n.id !== 'idmp-tree') { if (n.classList.contains('idmp-node')) out.unshift(n.querySelector(':scope > .idmp-row').getAttribute('data-menu-id')); n = n.parentElement; } return out; }, mid2);
@@ -76,7 +76,7 @@ async function run(base, browser, lens) {
       const from = logs.length; await hc(sel);
       await pg.waitForFunction(() => { const e = document.querySelector('#idmp-inline-mount [data-col="c_invoice_id"]'); return e && e.value; }, null, { timeout: 40000 }).catch(() => {}); await pg.waitForTimeout(3000);
       payForm = await pg.evaluate(() => ({ inv: (document.querySelector('#idmp-inline-mount [data-col="c_invoice_id"]') || {}).value, amt: (document.querySelector('#idmp-inline-mount [data-col="payamt"]') || {}).value }));
-      await hc('#idmp-toolbar [title^="Save"]'); await pg.waitForTimeout(2000); await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(5000);
+      await hc('#idmp-toolbar [title^="Save"]'); await pg.waitForTimeout(2000); await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(5000);
       payDa = logs.slice(from).filter(l => /§MODEL-DOCACTION table=c_payment/.test(l)).pop() || ''; }
   } else {
     for (const [mn, id] of [[193, 118], [192, 119]]) {
@@ -93,7 +93,7 @@ async function run(base, browser, lens) {
       const io = (await pg.$$eval('#idmp-inline-mount select[data-col="c_invoice_id"] option', x => x.map(y => ({ v: y.value, t: y.text })))).find(x => x.v && Number(x.v) < 0);
       GT.select++; await pg.selectOption(F('c_invoice_id', 'select'), io.v); await pg.waitForTimeout(2500);
       payForm = await pg.evaluate(() => ({ inv: (document.querySelector('#idmp-inline-mount [data-col="c_invoice_id"]') || {}).value, amt: (document.querySelector('#idmp-inline-mount [data-col="payamt"]') || {}).value }));
-      await hc('#idmp-toolbar [title^="Save"]'); await pg.waitForTimeout(2000); const from = logs.length; await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(5000);
+      await hc('#idmp-toolbar [title^="Save"]'); await pg.waitForTimeout(2000); const from = logs.length; await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(5000);
       payDa = logs.slice(from).filter(l => /§MODEL-DOCACTION table=c_payment/.test(l)).pop() || ''; }
   }
   const chainGestures = GT.click + GT.select + GT.type - g0;

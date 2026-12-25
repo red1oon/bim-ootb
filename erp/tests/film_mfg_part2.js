@@ -175,7 +175,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
 
     // ═══ Q4 Save, then Complete (the legacy toolbar and DocAction - §40: no lens bar) ═══
     await beat('q4', 'Save, then Complete');
-    const nSC = PAGELOG.length; await hclick('#idmp-toolbar [data-tb="save"]'); await page.waitForSelector('[data-doc-action="CO"]', { timeout: 20000 }); await pace(1200); await hclick('[data-doc-action="CO"]');
+    const nSC = PAGELOG.length; await hclick('#idmp-toolbar [data-tb="save"]'); await page.waitForSelector(require('./doc_action.js').BTN, { timeout: 20000 }); await pace(1200); await require('./doc_action.js').run(page, 'CO', { click: hclick });
     let o = null; for (let i = 0; i < 60; i++) { o = (await tip('SELECT pp_order_id AS id, documentno, qtyordered, docstatus FROM pp_order WHERE pp_order_id<0 ORDER BY pp_order_id ASC LIMIT 1'))[0]; if (o && o.docstatus === 'CO') break; await page.waitForTimeout(200); }
     await hold(DRY ? 600 : 1500);
     fact('order.complete', JSON.stringify(o) + ' | ' + (PAGELOG.slice(nSC).filter(l => /§MODEL-DOCACTION table=pp_order/.test(l)).pop() || ''));

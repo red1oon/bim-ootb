@@ -21,8 +21,8 @@ function check(name, ok, info) { judged++; if (!ok) fails++; log('  §SL-CHECK '
   if (cid == null) cid = q("SELECT MAX(ad_client_id) AS c FROM ad_client")[0].c;
   log('§SL born client=' + cid + ' rowsMerged=' + n);
   var r0 = L.compute(q, cid, TODAY), miss0 = r0.rows.filter(function (r) { return r.status === 'MISSING'; }).map(function (r) { return r.id; });
-  check('SL0 a freshly merged tenant WITHOUT access grants: the lens names exactly the access line (the real gap grantFullAccess closes)', JSON.stringify(miss0) === JSON.stringify(['access']), { missing: miss0 });
-  var gr = G.grantFullAccess(shim, rb.refs.roleAdminId, cid, rb.refs.orgId); log('§SL grantFullAccess -> ' + JSON.stringify(gr));
+  check('SL0 a freshly merged tenant WITHOUT access grants: the lens names exactly the access line (the gap MRole.afterSave closes)', JSON.stringify(miss0) === JSON.stringify(['access']), { missing: miss0 });
+  var gr = require(path.join(ERP, 'ad_role_access_overlay.js')).rolesCreated(db, cid, rb.refs.orgId); log('§SL rolesCreated -> ' + JSON.stringify(gr));
   var before = Buffer.from(db.export()).toString('base64').length, r1 = L.compute(q, cid, TODAY), after = Buffer.from(db.export()).toString('base64').length;
   r1.rows.forEach(function (r) { log('  §SL-LINE born ' + r.status + ' ' + r.id + ' — ' + r.detail); });
   check('SL1 lens judged all 10 lines on the born tenant (population not vacuous)', r1.judged === 10 && r1.rows.length === 10, { judged: r1.judged, inconclusive: r1.rows.filter(function (r) { return r.status === 'INCONCLUSIVE'; }).map(function (r) { return r.id; }) });

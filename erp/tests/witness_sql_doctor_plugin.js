@@ -65,7 +65,7 @@ function verdict(cs) { var c = CASES[cs] || { judged: 0, failed: 0 }, v = !c.jud
   var shim = { prepare: function (sql) { return { all: function () { return q(sql); }, run: function (row) { var b = {}; Object.keys(row || {}).forEach(function (x) { b['@' + x] = row[x] == null ? null : row[x]; }); var st = db.prepare(sql); try { st.bind(b); st.step(); } finally { st.free(); } } }; } };
   var born = G.birthTenant({ clientName: 'Access Probe', currencyId: 100, currencyIso: 'USD', currencyPrecision: 2, adminUser: 'accAdmin', dateAcct: '2026-12-03', countryId: 100 });
   var rb = G.rebandGenesis({ groups: born.groups, refs: born.refs, input: born.input, tip: born.tip }, { clientId: G.nextClientId(shim) });
-  G.mergeGenesisInto(rb.groups, shim); var R = rb.refs; G.grantFullAccess(shim, R.roleAdminId, R.clientId, R.orgId);
+  G.mergeGenesisInto(rb.groups, shim); var R = rb.refs; require(path.join(ERP, 'ad_role_access_overlay.js')).rolesCreated(db, R.clientId, R.orgId);
   var role = R.roleAdminId, lvl = one('SELECT userlevel AS u FROM ad_role WHERE ad_role_id=?', [role]), AL = lvl && lvl.u === 'S  ' ? ['4', '7', '6'] : lvl && lvl.u === ' C ' ? ['7', '6', '3', '2'] : [ '7', '6', '3', '2', '1'];
   var grantedDoc = one('SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND ad_process_id=9550001', [role]), grantedSeq = one('SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND ad_process_id=258', [role]);
   var judgeA2 = function (r) { return !one('SELECT 1 AS x FROM ad_process_access WHERE ad_role_id=? AND ad_process_id=9550001', [r]); };

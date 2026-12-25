@@ -99,7 +99,7 @@ const PAGELOG = [];
         const c = NinjaStage.stageModels(db, model, 0);
         const hdr = model.tables.find(t => !t.master).name;
         const w = db.exec("SELECT AD_Window_ID FROM AD_Table WHERE TableName='" + hdr + "'")[0].values[0][0];
-        db.run("INSERT INTO AD_Window_Access (AD_Window_ID,AD_Role_ID,AD_Client_ID,AD_Org_ID,IsActive,IsReadWrite) VALUES (" + w + ",102,11,0,'Y','Y')");
+        db.run("INSERT OR IGNORE INTO AD_Window_Access (AD_Window_ID,AD_Role_ID,AD_Client_ID,AD_Org_ID,IsActive,IsReadWrite) VALUES (" + w + ",102,11,0,'Y','Y')");
         return { counts: c, wid: w };
       }, W.ninja.model);
       PL.push('§NINJA-GT-LIVE staged-in-page window=' + st.wid + ' counts=' + JSON.stringify(st.counts));

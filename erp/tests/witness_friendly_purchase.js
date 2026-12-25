@@ -42,7 +42,7 @@ async function run(base, browser, lens) {
   await pick('m_product_id', /Mulch/);
   await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
-  await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const bars = async () => (await gearItems(pg)).filter(c => /^FO_Order_/.test(c));
   const gearClick = async (comp) => { await hc('#idmp-toolbar [data-tb="process"]'); await hc('#idmp-proc-ov [data-tbb="' + comp + '"]'); };
   const po = (await tip("SELECT c_order_id AS i, docstatus AS s, issotrx AS t FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];

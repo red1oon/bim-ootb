@@ -64,7 +64,7 @@ async function ringSale(st, base, relayUrl, qty) {
   await p.evaluate(i => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => Number(x.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, oid);
   await sleep(900);
   n0 = st.L.length;
-  await p.click('[data-doc-action="CO"]', { timeout: 15000 });
+  await require('./doc_action.js').run(p, 'CO');
   const co = await waitLog(st, /§CRUD process committed key=c_order .*to=CO/, n0, 20000);
   const gl = await waitLog(st, /§GL-POST-COMMIT .*committed=true/, n0, 20000);
   await sleep(1200);   // let the fire-and-forget relay push land

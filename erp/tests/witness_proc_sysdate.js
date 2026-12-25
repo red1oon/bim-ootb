@@ -75,7 +75,7 @@ const SESSION = { clientId: 11, orgId: 11, userId: 100, roleId: 102, warehouseId
   NOW += 3600000;                                              // one hour later on the wall clock
   const pageAfter = T();
   say('§PROC_SYSDATE_S2 page_before=' + pageBefore + ' page_after_1h=' + pageAfter);
-  check('S2', 'one hour after a stand-alone process, the page\'s SQL clock reads 01:30 local (the live clock), not the process\'s frozen instant', /^2026-11-13 01:30:\d\d$/.test(pageAfter), pageAfter);
+  check('S2', 'one hour after a stand-alone process, the page\'s SQL clock reads 01:3x local (the live clock; the fake clock moves 1 ms per read), not the process\'s frozen instant', /^2026-11-13 01:3\d:\d\d$/.test(pageAfter), pageAfter);
 
   // S3: the two "today" fallbacks take the LOCAL day (legacy: currentTimeMillis in the JVM's zone).
   NOW = new Real(2026, 10, 13, 0, 30, 0).getTime();

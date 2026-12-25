@@ -57,6 +57,7 @@
           rows.forEach(function (r) {
             var lower = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) lower[String(k).toLowerCase()] = r[k];
             try { st.run(cols.map(function (c) { var v = (r[c] !== undefined) ? r[c] : lower[String(c).toLowerCase()]; return v === undefined ? null : v; })); } catch (ei) {}
+            _freeBound(st);
           });
           st.free(); done.push(t);
           console.log('§MV-TIP-SHADOW table=' + t + ' base=' + base.length + ' tip=' + rows.length + ' created=' + ((folded && folded.created) || []).length);
@@ -104,7 +105,7 @@
         var st = db.prepare(sql), out = [];
         try { if (params && params.length) st.bind(params.map(function (v) { return v === undefined ? null : v; }));
           while (st.step()) { var o = st.getAsObject(), r = {}; for (var k in o) r[String(k).toLowerCase()] = o[k]; out.push(r); } }
-        finally { st.free(); }
+        finally { _freeBound(st); st.free(); }
         return out;
       };
     }
@@ -136,6 +137,16 @@
     var OPS_STORE = 'ops', SIDE_DBVERSION = 2, MIGRATE_MARKER_KEY = 'migrated-from-blob';
     var SIDE_LOCK_NAME = 'erp-sidecar-commit';
     function kernel() { return env.kernel ? env.kernel() : null; }   // the page's KernelOps, or the viewer's OWN instance (KernelOps.create)
+    function _freeBound(st) { var K = kernel(); if (K && K.freeBound) K.freeBound(st); }   // W-LEDGER-MEMORY: the one rule is KernelOps.freeBound
+    // _setSide — the ONLY place SIDE changes (W-LEDGER-MEMORY): every commit hydrates a new sidecar, and one that is replaced keeps its page cache in wasm and its file in memory until it is closed.
+    //   A replaced copy is closed when no _withFreshSide task works on it AND a newer replaced copy exists: a reader that took the handle outside the lock (period close, backup, undo's hand-over) finishes on it.
+    var RETIRED = [];
+    function _setSide(db) { if (SIDE && SIDE !== db) RETIRED.push(SIDE); SIDE = db; _closeRetired(); }
+    function _closeRetired() {
+      var last = RETIRED.length - 1;
+      RETIRED = RETIRED.filter(function (d, i) { if (d.__ledgerTask || i === last) return true; try { d.close(); } catch (e) { console.warn('§LEDGER sidecar close error', e && e.message); } return false; });
+    }
+    function _runTask(db, task, done) { _setSide(db); db.__ledgerTask = true; task(db, function () { db.__ledgerTask = false; _closeRetired(); done(); }); }
     function _flushSideCbs(arg) { var cbs = SIDE_CBS; SIDE_CBS = []; SIDE_PENDING = false; cbs.forEach(function (f) { try { f(arg); } catch (e) {} }); }
 
     // _sideIdb — open the DEDICATED sidecar database (NEVER glassbowl_data.db's cache key). v1→v2 (F1):
@@ -288,11 +299,11 @@
             try { idbDb.transaction(SIDE_STORE, 'readwrite').objectStore(SIDE_STORE).put(true, MIGRATE_MARKER_KEY); } catch (e) {}
             var n = keys ? keys.length : 0;   // appendOpsRecords resolves with the assigned autoKeys array, not a count
             Promise.resolve(K.verifyChain(legacyDb)).then(function (v) {
-              console.log('§OPLOG-MIGRATE legacyOps=' + legacyRows.length + ' migratedOps=' + n + ' chainValid=' + !!(v && v.ok));
+              console.log('§OPLOG-MIGRATE legacyOps=' + legacyRows.length + ' migratedOps=' + n + ' chainValid=' + !!(v && v.ok)); legacyDb.close();
               console.log('§OPLOG-BLOB-PRESERVED unchanged=true');   // F10: old key was only READ, never put()/deleted
               readAllAndBuild();
             }).catch(function () {
-              console.log('§OPLOG-MIGRATE legacyOps=' + legacyRows.length + ' migratedOps=' + n + ' chainValid=false');
+              console.log('§OPLOG-MIGRATE legacyOps=' + legacyRows.length + ' migratedOps=' + n + ' chainValid=false'); legacyDb.close();
               readAllAndBuild();
             });
           }).catch(function (e) {
@@ -385,7 +396,7 @@
         if (_ROSTER.indexOf(kid) < 0) _ROSTER.push(kid);
         _ADMIT = {};   // a pinned key re-admits the rows it signed: forget every cached refusal
         console.log('§LEDGER pinned key ' + kid.slice(0, 16) + '...');
-        _hydrateSide(_IDB, _SQL, K, function (db) { SIDE = db; resolve({ ok: true, roster: _ROSTER.slice() }); });
+        _hydrateSide(_IDB, _SQL, K, function (db) { _setSide(db); resolve({ ok: true, roster: _ROSTER.slice() }); });
       });
     }
     // ledgerUnpin — §62 (bim-compiler prompts/CLI_ERP_IVR.md, W-LEDGER-ROSTER): take trust back. The key leaves the roster AND the signer's peers, the sidecar is re-read from the file, so its rows stop counting
@@ -397,7 +408,7 @@
         _ROSTER = _ROSTER.filter(function (k) { return k !== kid; }); _ADMIT = {};
         var SG = env.signer ? env.signer() : global.ErpSigner; if (SG && SG.removePeer) SG.removePeer(kid);
         console.log('§LEDGER untrusted key ' + kid.slice(0, 16) + '...');
-        _hydrateSide(_IDB, _SQL, K, function (db) { SIDE = db; resolve({ ok: true, roster: _ROSTER.slice() }); });
+        _hydrateSide(_IDB, _SQL, K, function (db) { _setSide(db); resolve({ ok: true, roster: _ROSTER.slice() }); });
       });
     }
     function ledgerRoster() { return _ROSTER.slice(); }
@@ -416,11 +427,11 @@
         if (!_IDB || !_SQL) { task(SIDE, done); return; }
         if (LEDGER && _ledgerBreak() !== 'nolock') {   // §55 rule 2: the file lock spans hydrate -> seal -> append, so the door cannot land a line in between
           _LF().lockAcquire(LEDGER.dir, LEDGER.name).then(function (lk) {
-            _hydrateSide(_IDB, _SQL, K, function (freshDb) { SIDE = freshDb; task(SIDE, function () { Promise.resolve(lk.release()).then(done, done); }); });
+            _hydrateSide(_IDB, _SQL, K, function (freshDb) { _runTask(freshDb, task, function () { Promise.resolve(lk.release()).then(done, done); }); });
           }, function (e) { console.warn('§LEDGER lock error', e && e.message); toast('The ledger file is busy - nothing was saved. Try again.'); done(); });
           return;
         }
-        _hydrateSide(_IDB, _SQL, K, function (freshDb) { SIDE = freshDb; task(SIDE, done); });
+        _hydrateSide(_IDB, _SQL, K, function (freshDb) { _runTask(freshDb, task, done); });
       }
       if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) {
         return navigator.locks.request(SIDE_LOCK_NAME, function () {
@@ -449,7 +460,7 @@
             _flushSideCbs(SIDE); return;
           }
           _SQL = SQL; _IDB = idbDb;   // remembered for the cross-tab refresh (F3) and future persists
-          _hydrateSide(idbDb, SQL, K, function (db) { SIDE = db; _flushSideCbs(SIDE); });
+          _hydrateSide(idbDb, SQL, K, function (db) { _setSide(db); _flushSideCbs(SIDE); });
         });
       }).catch(function () { _flushSideCbs(null); });
     }
@@ -471,18 +482,19 @@
               var fileRows = res[0], tmp = new _SQL.Database(); K.ensureTable(tmp); K.replayRowsInto(tmp, res[1]);
               var have = {}; fileRows.forEach(function (r) { have[r.op_uuid] = 1; });
               var todo = _ledgerBreak() === 'nojoin' ? [] : K.allRowsPlain(tmp).filter(function (r) { return !have[r.op_uuid]; }).sort(function (a, b) { return Number(a.id) - Number(b.id); });
+              tmp.close();
               var tip = fileRows.length ? fileRows[fileRows.length - 1].op_hash : LF.GENESIS, rows = todo;
               var made = Promise.resolve();
               if (todo.length && fileRows.length) {   // rebase onto the file's tip
                 var base = Number(fileRows[fileRows.length - 1].id), jdb = new _SQL.Database(); K.ensureTable(jdb); K.replayRowsInto(jdb, fileRows);
                 var shifted = todo.map(function (r, i) { var t = {}; for (var k in r) t[k] = r[k]; t.id = base + i + 1; t.prev_hash = null; t.op_hash = null; if (!K._isV2(r.parameters)) t.sig = null; return t; });
                 K.replayRowsInto(jdb, shifted);
-                made = Promise.resolve(K.sealFrom(jdb)).then(function () { rows = K.rowsByIds(jdb, shifted.map(function (r) { return r.id; })); });
+                made = Promise.resolve(K.sealFrom(jdb)).then(function () { rows = K.rowsByIds(jdb, shifted.map(function (r) { return r.id; })); jdb.close(); });
               }
               return made.then(function () { return rows.length ? LF.appendRows(dir, name, rows, { tip: tip, locked: true }) : { ok: true }; }).then(function (r) {
                 if (!r.ok) { console.warn('§LEDGER attach append refused: ' + r.why); fin({ ok: false, reason: 'append ' + r.why }); return; }
                 LEDGER = { dir: dir, name: name };
-                _hydrateSide(_IDB, _SQL, K, function (db) { SIDE = db; console.log('§LEDGER attached name=' + name + ' fileRows=' + fileRows.length + ' joined=' + rows.length + ' rebased=' + (todo.length && fileRows.length ? 'Y' : 'N')); fin({ ok: true, joined: rows.length, fileRows: fileRows.length }); });
+                _hydrateSide(_IDB, _SQL, K, function (db) { _setSide(db); console.log('§LEDGER attached name=' + name + ' fileRows=' + fileRows.length + ' joined=' + rows.length + ' rebased=' + (todo.length && fileRows.length ? 'Y' : 'N')); fin({ ok: true, joined: rows.length, fileRows: fileRows.length }); });
               });
             }).catch(function (e) { console.warn('§LEDGER attach error', e && e.message); fin({ ok: false, reason: e && e.message }); });
           }, function (e) { resolve({ ok: false, reason: 'lock: ' + (e && e.message) }); });
@@ -490,7 +502,7 @@
       });
     }
     // detachLedger — back to the IndexedDB sidecar. Rows written to the file after the attach stay in the file (the page does not copy them back).
-    function detachLedger() { LEDGER = null; SIDE = null; SIDE_PENDING = false; _UNPINNED = []; _EXCLUDED = { rows: 0, ids: [] }; console.log('§LEDGER detached (rows made while attached stay in the file)'); return true; }
+    function detachLedger() { LEDGER = null; _setSide(null); SIDE_PENDING = false; _UNPINNED = []; _EXCLUDED = { rows: 0, ids: [] }; console.log('§LEDGER detached (rows made while attached stay in the file)'); return true; }
     function ledgerInfo() { return { attached: !!LEDGER, name: LEDGER && LEDGER.name, unpinned: _UNPINNED.slice(), roster: _ROSTER.length, excluded: { rows: _EXCLUDED.rows, ids: _EXCLUDED.ids.slice() }, rows: SIDE ? (SIDE.exec('SELECT COUNT(*) FROM kernel_ops')[0] || { values: [[0]] }).values[0][0] : null }; }
 
     // _serializeCommit — run a signed commit EXCLUSIVELY. commitGroup is async (it awaits crypto.subtle.digest to

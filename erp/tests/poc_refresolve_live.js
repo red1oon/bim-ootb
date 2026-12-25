@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => { let p = decodeURIComponent(req.
 
   // (2) RENDER: log in, open Sales Order, open the POS Order record (doc 80000) into form. Scrape by data-ad-column.
   await page.locator('text="GardenAdmin"').first().click(); await page.waitForTimeout(1200);
-  await page.locator('text="Log In ›"').first().click().catch(async () => { await page.locator('button:has-text("Log In")').first().click(); });
+  await page.click('#idmp-login-ok');
   await page.waitForTimeout(2500);
   const top = page.locator('input[placeholder*="Search menu" i]').first();
   await top.click(); await top.fill('Sales Order'); await page.waitForTimeout(1200);

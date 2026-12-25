@@ -133,16 +133,8 @@ function nextFreeClient(db) { var r = exec(db, 'SELECT COALESCE(MAX(AD_Client_ID
   clone('AD_User', 'AD_User_ID=101', { AD_User_ID: USER, Name: TENANT + ' Admin' }, CL, 0);
   ins('AD_User_Roles', stamp7({ AD_User_ID: USER, AD_Role_ID: ROLE }, CL, 0));
   ins('AD_Role_OrgAccess', stamp7({ AD_Role_ID: ROLE, AD_Org_ID: ORG }, CL, ORG));
-  // window access: clone every role-102 grant onto BOTH new roles (Odoo Admin + System Administrator)
-  var waCols = tableCols(base, 'AD_Window_Access');
-  var waRows = exec(base, 'SELECT ' + waCols.join(',') + ' FROM AD_Window_Access WHERE AD_Role_ID=102');
-  var nWA = 0;
-  if (waRows.length) waRows[0].values.forEach(function (vals) {
-    var o = {}; waCols.forEach(function (c, i) { o[c] = vals[i]; });
-    ins('AD_Window_Access', stamp7(Object.assign({}, o, { AD_Role_ID: ROLE }), CL, 0)); nWA++;
-    ins('AD_Window_Access', stamp7(Object.assign({}, o, { AD_Role_ID: SAROLE }), 0, 0));
-  });
-  L('   frame: System(0)+SysAdmin role, Client ' + CL + ' "' + TENANT + '", window-grants=' + nWA + '×2');
+  // No access rows here: the arriving tenant's roles get them at load, as legacy does after an import (erp/ad_role_access_overlay.js, MRole.updateAccessRecords against the user's own dictionary).
+  L('   frame: System(0)+SysAdmin role, Client ' + CL + ' "' + TENANT + '" (access rows: at load)');
 
   // ── 5. real Odoo DATA (7-field enforced) ──
   var catId = {}, nextCat = SCOPE + 1;

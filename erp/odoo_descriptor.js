@@ -138,7 +138,7 @@
   global.OdooStructure = { init: init, getMenuTree: getMenuTree, getWindow: getWindow };
   global.OdooData = { readRecords: readRecords, resolveFK: resolveFK };
   global.OdooSession = { listClients: listClients, listUsers: listUsers, usersForClient: usersForClient,
-    rolesForUser: rolesForUser, clientFor: clientFor, orgsForRole: orgsForRole, deleteClient: deleteClient,
+    rolesForUser: rolesForUser, clientFor: clientFor, orgsForRole: orgsForRole, loginOrgs: orgsForRole, warehousesForOrg: function () { return []; }, roleOrgAccess: function () { return []; }, deleteClient: deleteClient,
     scopeMenu: scopeMenu, buildContext: buildContext };
 
   global.ErpDescriptor.register('odoo', {

@@ -45,7 +45,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
     await pick('m_product_id', /Mulch/); await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
     await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
-    await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const po = (await tip("SELECT c_order_id AS i, documentno AS d, docstatus AS s FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
     if (!po || po.s !== 'CO') { incon++; console.log('  INCONCLUSIVE no Purchase Order reached CO ' + JSON.stringify(po)); return; }
     const pol = await tip("SELECT c_orderline_id AS id, qtyordered AS q FROM c_orderline WHERE c_order_id=" + po.i);

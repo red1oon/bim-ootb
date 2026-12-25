@@ -65,6 +65,11 @@ function makeKernelOps() {
     }
   }
 
+  // freeBound / _runBound (W-LEDGER-MEMORY): the ERP page's sql.js build (erp/lib/sql-wasm-fts5.js) never calls its own Statement.freemem(), so a text bound to a `?` stays allocated in wasm for the page's
+  //   life, even after the database is closed; the ledger binds its whole history again at each hydrate. These two are where a ledger statement gives its bound texts back (after the step: the bind does not copy).
+  function freeBound(st) { if (st && typeof st.freemem === 'function') st.freemem(); }
+  function _runBound(st) { try { st.step(); } finally { freeBound(st); st.free(); } }
+
   /**
    * Commit an operation to the kernel_ops log.
    * @param {Object} db       sql.js database
@@ -95,13 +100,13 @@ function makeKernelOps() {
     // byte-stable period-close replay depends on it. See prompts/ERP_SUBSTRATE_INTEGRATION.md §ARCHIVE.
     var stamp = (ts != null) ? ts : Date.now();
     var vParams = _stampSigv(_stamp(opType, params));      // D2 schema version + T2 `_sigv:2` (both signed facts)
-    db.run(
+    _runBound(db.prepare(
       'INSERT INTO kernel_ops (op_uuid, timestamp, op_type, parameters, input_guids, output_guid) ' +
       'VALUES (?, ?, ?, ?, ?, ?)',
       [uuid, stamp, opType, JSON.stringify(vParams),
        inputGuids ? JSON.stringify(inputGuids) : null,
        outputGuid || null]
-    );
+    ));
     var r = db.exec('SELECT last_insert_rowid()');
     var opId = r[0].values[0][0];
     console.log('§KERNEL_OP committed id=' + opId + ' uuid=' + (uuid ? uuid.slice(0, 8) : 'null') +
@@ -377,7 +382,7 @@ function makeKernelOps() {
       var sig = rows[i][6];
       var h = await _sha256(prev + '|' + _canonical(op));
       if (_signer && !sig) { try { sig = await _signer.sign(await _sigBase(op, h)); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      _runBound(db.prepare('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]));
       prev = h; sealed++;
     }
     console.log('§KRN_CHAIN sealed=' + sealed + ' tip=' + prev.slice(0, 12) + '…' + (_signer ? ' signed' : ''));
@@ -422,7 +427,7 @@ function makeKernelOps() {
       var sig = full ? null : rows[i][6];   // full re-seal never trusts a stale existing sig either
       var h = await _sha256(prev + '|' + _canonical(op));
       if (_signer && !sig) { try { sig = await _signer.sign(await _sigBase(op, h)); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      _runBound(db.prepare('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]));
       prev = h; sealed++;
     }
     console.log('§KRN_SEAL_FROM mode=' + (full ? 'full' : 'incremental') + ' fromId=' + (full ? 1 : tip.id) +
@@ -470,8 +475,8 @@ function makeKernelOps() {
     var ph = OPS_ROW_COLS.map(function () { return '?'; }).join(',');
     for (var i = 0; i < rows.length; i++) {
       var o = rows[i];
-      db.run('INSERT OR REPLACE INTO kernel_ops (' + OPS_ROW_COLS.join(',') + ') VALUES (' + ph + ')',
-             OPS_ROW_COLS.map(function (c) { return o[c] !== undefined ? o[c] : null; }));
+      _runBound(db.prepare('INSERT OR REPLACE INTO kernel_ops (' + OPS_ROW_COLS.join(',') + ') VALUES (' + ph + ')',
+             OPS_ROW_COLS.map(function (c) { return o[c] !== undefined ? o[c] : null; })));
     }
   }
   // appendOpsRecords(idbDb, storeName, rows) -> Promise<Array<autoKey>> — add() each row into storeName
@@ -652,12 +657,12 @@ function makeKernelOps() {
       db.run('BEGIN');
       for (var j = 0; j < staged.length; j++) {
         var s = staged[j];
-        db.run(
+        _runBound(db.prepare(
           'INSERT INTO kernel_ops (id, op_uuid, timestamp, op_type, parameters, input_guids, output_guid, prev_hash, op_hash, sig, gid, branch_id) ' +
           'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [s.id, s.op_uuid, s.timestamp, s.op_type, s.parameters, s.input_guids, s.output_guid,
            s.prev_hash, s.op_hash, s.sig, gid, branchId]
-        );
+        ));
         ids.push(s.id);
       }
       db.run('COMMIT');
@@ -981,7 +986,7 @@ function makeKernelOps() {
   function discardBranch(db, branchId) {
     ensureTable(db);
     var before = branchOps(db, branchId).length;
-    db.run('UPDATE kernel_ops SET undone = 1 WHERE branch_id = ? AND undone = 0', [String(branchId)]);
+    _runBound(db.prepare('UPDATE kernel_ops SET undone = 1 WHERE branch_id = ? AND undone = 0', [String(branchId)]));
     console.log('§BLUE-DISCARD branch=' + branchId + ' folded=' + before + ' (official tip untouched)');
     _persistToIdb(db);
     return { discarded: before };
@@ -995,8 +1000,8 @@ function makeKernelOps() {
     ensureTable(db);
     var ops = branchOps(db, branchId);
     var toAccept = ops.filter(function (o) { return o.id <= uptoId; });
-    db.run('UPDATE kernel_ops SET branch_id = NULL WHERE branch_id = ? AND id <= ? AND undone = 0',
-           [String(branchId), uptoId]);
+    _runBound(db.prepare('UPDATE kernel_ops SET branch_id = NULL WHERE branch_id = ? AND id <= ? AND undone = 0',
+           [String(branchId), uptoId]));
     var remaining = branchOps(db, branchId).length;
     var chain = await verifyChain(db);   // chain must STILL verify — accept did not touch any hashed field
     console.log('§BLUE-ACCEPT branch=' + branchId + ' uptoId=' + uptoId + ' accepted=' + toAccept.length +
@@ -1033,6 +1038,7 @@ function makeKernelOps() {
     _canonicalV2: _canonicalV2,           // T2: content-addressed signable payload (no id/prev — merge-safe)
     _contentHash: _contentHash,           // T2: sha256('cs2|' + _canonicalV2) — what a v2 sig attests (async)
     _isV2: _isV2,                         // T2: is this row content-signed? (reads the SIGNED _sigv marker)
+    freeBound:         freeBound,         // W-LEDGER-MEMORY: give a statement's bound texts back to wasm
     rowsByIds:         rowsByIds,         // F1/F10 (W-OPLOG-APPEND): snapshot specific rows as plain objects
     allRowsPlain:       allRowsPlain,     // F10 (W-OPLOG-MIGRATE): snapshot the whole table (legacy-blob explode)
     replayRowsInto:     replayRowsInto,   // F2 (W-OPLOG-APPEND): INSERT OR REPLACE rows verbatim, in order

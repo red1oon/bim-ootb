@@ -30,12 +30,12 @@ const OUT = []; const say = (s) => { OUT.push(s); console.log(s); };
     const mounted = !!(await page.$('#idmp-inline-mount [data-col]')), d1 = await saveDis();
     const nav = await page.$eval('#idmp-recinfo-link', e => e.textContent).catch(() => '');
     // the redrawn toolbar must keep the record counter (regression caught by W-ERP-I18N "kept": nav went "" after the redraw)
-    judge('T1-toggle-enables-save', recs ? (mounted && d0 === true && d1 === false && /\d+\D+\d+/.test(nav)) : null, 'gridRecords=' + recs + ' saveDisabled grid=' + d0 + ' →form=' + d1 + ' formMounted=' + mounted + ' recnav=' + JSON.stringify(nav));
+    judge('T1-toggle-enables-save', recs ? (mounted && d0 === true && d1 === true && /\d+\D+\d+/.test(nav)) : null,   /* §LF-TOOLBAR-STATE: Save is live only after a change (dataStatusChanged :2167); the toggle mounts the form, the click below turns Save on (T2) */ 'gridRecords=' + recs + ' saveDisabled grid=' + d0 + ' →form=' + d1 + ' formMounted=' + mounted + ' recnav=' + JSON.stringify(nav));
     const cb = '#idmp-inline-mount input[data-col="issopricelist"]'; const was = await page.isChecked(cb);
-    await page.click(cb); await page.waitForTimeout(400);
+    await page.click(cb); await page.waitForTimeout(400); const d1b = await saveDis();
     const n0 = LOG.length; await page.click(SAVE, { timeout: 5000 }).catch(e => LOG.push('CLICKFAIL ' + e.message)); await page.waitForTimeout(1500);
     const v = LOG.slice(n0).filter(l => /§CRUD validate key=m_pricelist /.test(l)).pop() || '';
-    judge('T2-save-persists-edit', /verb=update ok/.test(v), 'issopricelist ' + was + '→' + !was + ' ' + (v || 'no §CRUD validate line') + ' ' + (LOG.slice(n0).find(l => /CLICKFAIL/.test(l)) || ''));
+    judge('T2-save-persists-edit', d1b === false && /verb=update ok/.test(v), 'saveDisabled after the change=' + d1b + ' ' + 'issopricelist ' + was + '→' + !was + ' ' + (v || 'no §CRUD validate line') + ' ' + (LOG.slice(n0).find(l => /CLICKFAIL/.test(l)) || ''));
     await page.click('#idmp-toolbar [data-tb="toggle"]'); await page.waitForTimeout(900);
     const mounted2 = !!(await page.$('#idmp-inline-mount [data-col]')), d2 = await saveDis();
     judge('T3-neg-grid-disables-save', !mounted2 && d2 === true, 'back to grid: formMounted=' + mounted2 + ' saveDisabled=' + d2);

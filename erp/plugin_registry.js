@@ -240,8 +240,14 @@
         // insert(table, idCol, rows): INSERT rows (plain objects) whose id is absent; the rows are deleted when the LAST bundle that inserted (or shares) them stops.
         insert: function (table, idCol, rows) {
           if (!SAFE_ID.test(table) || !SAFE_ID.test(idCol)) throw new Error('plugin ctx.dict: bad identifier');
-          var d = wdb(), n = 0;
-          (rows || []).forEach(function (r) {
+          var d = wdb(), n = 0, dd = {}, phys = {};
+          // legacy's PackIn saves through PO: a null column is left out of the INSERT and the column DEFAULT fills it (the same ad_ddl_default rows as Trx.insert; the M class's own first value wins, as `new MXxx(ctx, 0)` sets it before; a host without them fills nothing) - W-G11-NOTNULL N7c
+          try { d.query('SELECT name AS c FROM pragma_table_info(?)', [table]).forEach(function (x) { phys[String(x.c).toLowerCase()] = 1; });
+            d.query('SELECT columnname AS c, defaultvalue AS v FROM ad_ddl_default WHERE tablename=?', [table.toLowerCase()]).forEach(function (x) { if (phys[x.c]) dd[x.c] = /^-?\d+(\.\d+)?$/.test(x.v) ? Number(x.v) : x.v; });
+            var ini = host.docAction && host.docAction.initialDefaultsOf ? host.docAction.initialDefaultsOf(table) : {}; Object.keys(dd).forEach(function (c) { if (ini[c] != null) dd[c] = ini[c]; }); } catch (e) { dd = {}; }
+          (rows || []).forEach(function (r0) {
+            var r = Object.assign({}, r0), low = {}; Object.keys(r).forEach(function (k) { low[k.toLowerCase()] = k; });
+            Object.keys(dd).forEach(function (c) { var k = low[c] || c; if (r[k] == null) r[k] = dd[c]; });
             var key = Object.keys(r).filter(function (k) { return k.toLowerCase() === idCol.toLowerCase(); })[0], rid = key != null ? r[key] : null;
             if (rid == null) throw new Error('plugin ctx.dict.insert: row without ' + idCol);
             var cols = Object.keys(r); cols.forEach(function (c) { if (!SAFE_ID.test(c)) throw new Error('plugin ctx.dict: bad column ' + c); });

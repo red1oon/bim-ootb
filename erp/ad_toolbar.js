@@ -98,6 +98,38 @@
   }
   var requests = { WINDOW: REQUESTS_WINDOW, TABLE: REQUEST_TABLE, COUNT_OR: REQUEST_COUNT_OR, PREFILL: REQUEST_PREFILL, PREFILL_FROM_ROW: REQUEST_PREFILL_FROM_ROW, enabled: requestsEnabled, where: requestWhere,
     countSql: requestCountSql, counts: requestCounts, menu: requestMenu, filter: requestFilter, newValues: requestNewValues };
-  var api = { CATALOG: CATALOG, layout: layout, tooltip: tooltip, imageFile: imageFile, IMAGE_DIR: 'theme/default/images/', requests: requests };
+  // states — which buttons are live: AbstractADWindowContent.dataStatusChanged :2116-2286 (after every data event of the open tab), IADTabpanel.isEnableProcessButton :255-258,
+  //   ADWindowToolbar.enableSave :689-693. s = { changed (the row is changed or being inserted), needSave (the open tab or the pane has something to save), isNew, detailNew (the open tab /
+  //   the pane's tab stands on a new row), rowCount, insertRecord, deleteRecord (the tab takes inserts / deletes: read-only already counted), sortTab, processed, canHaveAttachment,
+  //   hasKey (the row has a key), isPrinted, hasParentLink, hasDetail, toolbarProcesses (count) }. Returns ComponentName -> true | false (a name not listed is not decided here).
+  function states(s) {
+    var changed = !!s.changed, sort = !!s.sortTab, rows = Number(s.rowCount) || 0, o = {};
+    o.New = !changed && !!s.insertRecord && !sort;                                   // :2127
+    o.Copy = !changed && !!s.insertRecord && !sort && rows > 0;                      // :2128
+    o.Refresh = !changed;                                                            // :2129
+    o.Delete = !changed && !!s.deleteRecord && !sort && !s.processed;                // :2134
+    var editing = !!s.needSave || !!s.isNew || !!s.detailNew;                        // :2145-2147
+    o.Ignore = editing; o.Save = editing;                                            // :2148, :2167-2169
+    if (rows === 0 && s.insertRecord && !sort) { o.New = true; o.Copy = false; o.Delete = false; }   // :2172-2177
+    o.SaveCreate = o.New || o.Save;                                                  // ADWindowToolbar.enableSave :692
+    o.Attachment = !!s.canHaveAttachment && !!s.hasKey;                              // :2188-2207
+    o.Chat = o.PostIt = o.Label = !!s.hasKey;                                        // :2208-2231
+    var newRow = rows === 0 || !!s.isNew;                                            // :2269
+    o.Archive = o.ZoomAcross = o.ActiveWorkflows = o.Requests = o.Report = !newRow;  // :2270-2273, :2281
+    o.Print = !!s.isPrinted && !newRow;                                              // :2280
+    o.Export = !newRow && !sort;                                                     // :2282
+    o.FileImport = o.New; o.CSVImport = false;                                       // :2283-2284 (a template is needed for the second)
+    o.ParentRecord = !!s.hasParentLink; o.DetailRecord = !!s.hasDetail;              // :2285
+    o.Process = (Number(s.toolbarProcesses) || 0) > 0 && !newRow;                    // :2287, IADTabpanel :255-258
+    o.Find = true; o.Toggle = true;
+    return o;
+  }
+  // The data event's message shown at the left of the status line (:1974-2079): empty for plain navigation (GridTab.DEFAULT_STATUS_MESSAGE), else the AD_Message of the event.
+  var STATUS = { inserted: 'Inserted', refreshed: 'Refreshed', ignored: 'Ignored', saved: 'Saved', copied: 'UpdateCopied' };   // GridTable.DATA_*_MESSAGE
+  // The "Select Query" box's items (ADWindowToolbar :1511-1530): an empty one, the tab's saved queries, then "** New Query **" (:231).
+  function queryItems(names, msg) { return [''].concat(names || []).concat(['** ' + msg('New Query', 'New Query') + ' **']); }
+  // byAlt — the button an accelerator belongs to (ADWindowToolbar altKeyMap :509-526): 'Alt+N' -> 'New'.
+  function byAlt(k) { for (var n in CATALOG) if (CATALOG[n].alt === k) return n; return null; }
+  var api = { byAlt: byAlt, states: states, STATUS: STATUS, queryItems: queryItems, CATALOG: CATALOG, layout: layout, tooltip: tooltip, imageFile: imageFile, IMAGE_DIR: 'theme/default/images/', requests: requests };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AdToolbar = api;
 })(typeof window !== 'undefined' ? window : globalThis);

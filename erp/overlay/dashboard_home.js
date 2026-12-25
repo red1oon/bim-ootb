@@ -40,13 +40,15 @@
     // the user's own PA_DashboardPreference rows (DashboardController.renderColumns :268-300: place, side and on/off come from the preference; a gadget without a row stands as its content row says, which is what
     //   createDashboardPreference :1302-1320 would copy). `allowed` = every gadget the role may see: the two lists of Manage Gadgets.
     var allowed = items; (prefs || []).forEach(function (p) { items = items.map(function (g) { if (g.id !== Number(p.content)) return g; if (p.isactive === 'N') return null; var o = {}; for (var k in g) o[k] = g[k];
+      if (Number(p.flexgrow) > 0) o.grow = Number(p.flexgrow);
       o.col = Number(p.columnno); o.line = Number(p.line); o.main = p.isshowindashboard === 'Y'; o.collapsed = p.iscollapsedbydefault === 'Y'; return o; }).filter(Boolean); });
     var main = items.filter(function (g) { return g.main; }), side = items.filter(function (g) { return !g.main; });
-    var order = function (a, b) { return a.col - b.col || a.line - b.line; };
+    var byRow = s.orientation === 'R', order = byRow ? function (a, b) { return a.line - b.line || a.col - b.col; } : function (a, b) { return a.col - b.col || a.line - b.line; };   // AD_SysConfig DASHBOARD_LAYOUT_ORIENTATION (DashboardController.render :203): R = one row per Line (renderRows :540-720), else columns
     main.sort(order); side.sort(order);
     var cols = main.map(function (g) { return g.col; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length;
     main.forEach(function (g) { g.effColumn = Math.min(g.col, Math.max(cols, 1) - 1); });
-    return { ok: true, selected: uniq, main: main, side: side, cols: cols, allowed: allowed };
+    var rows = byRow ? main.reduce(function (a, g) { var l = a[a.length - 1]; if (l && l[0].line === g.line) l.push(g); else a.push([g]); return a; }, []) : null;
+    return { ok: true, rows: rows, selected: uniq, main: main, side: side, cols: cols, allowed: allowed };
   }
   var api = { select: select, kindOf: kindOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.DashboardHome = api;

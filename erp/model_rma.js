@@ -83,6 +83,20 @@
     return null;
   }
 
+  // MRMA.beforeSave :256-297 - a new RMA carries no order; partner, currency (the shipment's order, else its invoice) and sales rep come from the shipment; IsSOTrx must be the shipment's
+  function rmaBeforeSave(trx, rma, isNew) {
+    if (isNew) rma.c_order_id = null;
+    var io = shipmentOf(trx, rma); if (!io) return null;
+    if (!nz(rma.c_bpartner_id)) rma.c_bpartner_id = io.c_bpartner_id;
+    if (!nz(rma.c_currency_id)) {
+      var src = nz(io.c_order_id) ? trx.get('c_order', io.c_order_id) : nz(io.c_invoice_id) ? trx.get('c_invoice', io.c_invoice_id) : null;
+      if (src) rma.c_currency_id = src.c_currency_id;
+    }
+    if (Y(io.issotrx) !== Y(rma.issotrx)) return 'RMA.IsSOTrx <> InOut.IsSOTrx';
+    if (!nz(rma.salesrep_id) && nz(io.salesrep_id)) rma.salesrep_id = io.salesrep_id;
+    return null;
+  }
+
   // MRMA.prepareIt :347-386 + calculateTaxTotal :392-410 (StandardTaxProvider.calculateRMATaxTotal :293-364) -> E.completeRMA
   var MRMA = {
     prepareIt: function (trx, rma) {
@@ -158,7 +172,7 @@
     getSummary: function (trx, rma) { return (rma.documentno || '') + ': Amt=' + rma.amt + ' (#' + rmaLines(trx, rma.m_rma_id).length + ')'; }   // :865-872
   };
 
-  ML.registerModel('m_rma', { initialDefaults: { docaction: 'CO', docstatus: 'DR', isapproved: 'N', processed: 'N', amt: 0 } });     // MRMA.setInitialDefaults :81-86
+  ML.registerModel('m_rma', { initialDefaults: { docaction: 'CO', docstatus: 'DR', isapproved: 'N', processed: 'N', amt: 0 }, beforeSave: rmaBeforeSave });     // MRMA.setInitialDefaults :81-86
   ML.registerModel('m_rmaline', { initialDefaults: { qty: 1, qtydelivered: 0, qtyinvoiced: 0 }, beforeSave: MRMALine.beforeSave, afterSave: MRMALine.afterSave, afterDelete: MRMALine.afterDelete });   // :86-89
   ML.registerDocAction('m_rma', MRMA);
   return { MRMA: MRMA, MRMALine: MRMALine, isTaxIncluded: isTaxIncluded };
