@@ -309,7 +309,7 @@ if (require.main === module) (async () => {
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile));
     try { const Q = Query.on(db), r = CP.complete({ root: S.ROOT, file, text, offset: off, Q });
       if (r.ad) {   // JASAD V2: a SQL column or list value: Detail and the values from the Application Dictionary, asked here (--ad / CODE_FACTS_AD = a saved tenant)
-        const AE = require(path.join(__dirname, 'ad_editor.js')), D = await require(path.join(__dirname, 'ad_ref.js')).open({ root: S.ROOT, ad: opt('--ad') || process.env.CODE_FACTS_AD });
+        const AE = require(path.join(__dirname, 'ad_editor.js')), ai = argv.indexOf('--ad'), D = await require(path.join(__dirname, 'ad_ref.js')).open({ root: S.ROOT, ad: (ai >= 0 ? argv[ai + 1] : null) || process.env.CODE_FACTS_AD });
         Object.assign(r, await AE.complete(r.ad, AE.inProcess(D), AE.physicalOf(Q)(r.ad.table))); }
       if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n', () => process.exit(0)); return; }   // the kernel's modules may keep a timer
       if (r.rows.length) printTable(r.rows, ['Label', 'Kind', 'Detail', 'From']); else process.stdout.write('nothing offered: ' + r.why + '\n');

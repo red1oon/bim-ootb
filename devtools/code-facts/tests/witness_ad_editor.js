@@ -136,7 +136,8 @@ const low = s => String(s).toLowerCase(), same = (a, b) => JSON.stringify(a) ===
     if (j && items.length && same(items.map(i => i.label), j.rows.map(x => x.Label)) && items.every((i, n) => i.detail.startsWith(j.rows[n].Detail))) agreed++; else say('  E4 differ complete ' + p.file + ':' + p.line + ' addon=' + items.length + ' verb=' + (j && j.rows.length));
   }
   for (const p of [hovers[0], hovers[hovers.length - 1], lists[0]].filter(Boolean)) {
-    asked++; const j = verb(['ad', p.table + '.' + p.column, '--json']), h = await hoverAt(docOf(p.file, src(p.file).join('\n')), { line: p.line - 1, character: p.ch });
+    asked++; const j = verb(['ad', p.table + '.' + p.column, '--json']), on = p.kind === 'values' ? src(p.file)[p.line - 1].slice(0, p.ch).toLowerCase().lastIndexOf(low(p.column)) + 1 : p.ch;   // the hover stands on the column's name, not in its value
+    const h = await hoverAt(docOf(p.file, src(p.file).join('\n')), { line: p.line - 1, character: on });
     const all = j && j.every(r => r.Kind === 'dictionary' ? h.includes(r.Note) : r.Step === 'field' ? h.includes(r.Name) || r.Kind === 'shown on' : h.includes('`' + r.Name + '`') && (!r.At || h.includes('[' + r.At + '](')));
     if (all) agreed++; else say('  E4 differ ad ' + p.table + '.' + p.column);
   }
