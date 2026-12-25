@@ -152,7 +152,7 @@
       const maps = this._buildInsertMaps();
       const classByFid = maps.classByFid, yawRadByFid = maps.yawRadByFid;
       const tiltXRadByFid = maps.tiltXRadByFid, tiltYRadByFid = maps.tiltYRadByFid;
-      const allow = this._STRUCTURAL_CLASSES;
+      const own = window.Bonsai.grid.source !== 'default', allow = own ? this._STRUCTURAL_CLASSES : this._STRUCTURAL_CLASSES.filter(c => c !== 'IfcMember' && c !== 'IfcPlate');   // the default lines ask what they always asked
       const draggedAxis = this._dragAxis, orthoAt = this._dragOrthoAt;   // set by beginDragSession(); null outside a session (unchanged/global behavior for direct computeCommands() callers, e.g. discovery-sweep tests)
       const radius = draggedAxis != null ? this._localityRadius(draggedAxis) : Infinity;
       return g.children.filter(o => {
