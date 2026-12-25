@@ -247,7 +247,7 @@ async function partPage() {
     const E = await expectedFromDb(pg);
     const got = await pg.evaluate(() => window.DesignerPalette.cached().map(e => ({ key: e.key, cls: e.cls, name: e.name, greyed: e.greyed || null, src: e.source, t: e.params && e.params.thickness, layers: e.params && e.params.layers, h: e.params && e.params.height, hf: e.heightFrom,
       verts: e.mesh ? e.mesh.v.length / 3 : 0, hash: e.mesh && e.mesh.hash, opening: e.params && e.params.opening, rec: !!e.record, fid: null })));
-    const mine = got.filter(e => e.src && e.src.model === E.model), byc = {}; mine.forEach(e => { byc[e.cls] = (byc[e.cls] || 0) + 1; });
+    const mine = got.filter(e => e.src && e.src.model === E.model), byc = {}; mine.filter(e => ['IfcRoofType', 'IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcDoorType', 'IfcWindowType'].includes(e.cls)).forEach(e => { byc[e.cls] = (byc[e.cls] || 0) + 1; });
     const clsOk = Object.keys(E.byClass).every(k => byc[k] === E.byClass[k]) && Object.keys(byc).every(k => byc[k] === E.byClass[k]);
     A('Q2a entries per class = what the model\'s DB states (counted here by SQL)', Object.keys(E.byClass).length > 0 && clsOk, 'palette=' + JSON.stringify(byc) + ' db=' + JSON.stringify(E.byClass));
     const walls = mine.filter(e => e.cls === 'IfcWallType'), wl = walls.filter(e => e.layers);
@@ -326,6 +326,15 @@ async function partPage() {
     const rels = (ex.match(/IFCRELDEFINESBYTYPE\(/g) || []).length, doors = (ex.match(/=IFCDOOR\(/g) || []).length;
     console.log('  Q4 export bytes=' + ex.length + ' IfcWallType "' + W.name + '"=' + wt + ' IfcDoorType "' + D.name + '"=' + dt + ' IfcRelDefinesByType=' + rels + ' IfcDoor=' + doors);
     A('Q4e the export carries IfcWallType + IfcDoorType named as the palette types, each related by an IfcRelDefinesByType; 2 IfcDoor', wt && dt && rels >= 2 && doors === 2, 'wallType=' + wt + ' doorType=' + dt + ' rels=' + rels + ' doors=' + doors);
+    // Q5 (SPEC_PALETTE_LIBRARY.md §6b): a furniture entry is armed by a click on its row, R turns it, a click on empty ground places it; Esc stops
+    const F = await pg.evaluate(() => { const e = window.DesignerPalette.cached().find(x => x.free && !x.greyed); return e ? { key: e.key, name: e.name } : null; });
+    if (!F) { A('Q5 a furniture entry', false, 'none'); return; }
+    await pg.evaluate(k => document.querySelector('#pal-list .pal-row[data-key="' + k + '"]').scrollIntoView(), F.key); await sleep(200); await pg.click('#pal-list .pal-row[data-key="' + F.key + '"]');
+    await pg.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); window.__wp.plan(2, -12, 18); }); await sleep(200); await pg.keyboard.press('r'); m = t.slog.length; const n5 = await pg.evaluate(() => window.__wp.len());
+    await pageClick(pg, 2, -12, 0); const l5 = await waitLine(t.slog, /^§PALETTE-PART commit |^§PALETTE-REFUSE/, m, 30000); await settle(pg, t.slog, m, 30000);
+    const r5 = await pg.evaluate(n => { const R = window.__wp.rows(n), i = R.find(r => r.op_type === 'GEOM_INSERT'); return { ops: R.map(r => r.op_type), gids: new Set(R.map(r => r.gid)).size, box: i ? window.__wp.box(i.id) : null }; }, n5);
+    await pg.keyboard.press('Escape'); const idle = await pg.evaluate(() => !window.DesignerPalette.placing);
+    A('Q5 furniture: its row, R, a click on empty ground = one gesture, turned 90, standing on the ground at the click; Esc stops', / rot=90 /.test(l5 || '') && r5.ops.join() === 'GEOM_INSERT,GEOM_TYPE' && r5.gids === 1 && r5.box && Math.abs(r5.box[2]) < 1e-4 && Math.abs((r5.box[0] + r5.box[3]) / 2 - 2) < 0.05 && Math.abs((r5.box[1] + r5.box[4]) / 2 + 12) < 0.05 && idle, (l5 || '(no line)').slice(0, 230) + ' rows=' + r5.ops + ' box=' + JSON.stringify(r5.box && r5.box.map(v => +v.toFixed(3))));
   }, { protocolTimeout: 1800000, noExit: true });
   if (process.env.Q3 === '0') { say('Q3 skipped (Q3=0)'); return; }
   if (!keep.W || !keep.D) { say('Q3 INCONCLUSIVE (no palette types from the online run)'); inconc++; return; }

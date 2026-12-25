@@ -235,7 +235,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ed0f5d8e" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=aab5e4f2" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=b54f030e" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -278,7 +278,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=a7d2c94f" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=1fa94a30" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
@@ -349,7 +349,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=0d1758be" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=de08a979" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=29a2d33e" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1215,11 +1215,13 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=6b0caa80'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=e163779f'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
-  pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z] }; },
+  pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
+  groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -(W && W.ctx ? W._planeZ() : 0)), v) ? { fid: null, point: v.toArray(), normal: null } : null; },   // §6b: empty ground = the active level
   // §P1 (SPEC_PALETTE_LIBRARY.md §6a): a drawn type opens its own tool: wall, slab (floor / ceiling), roof
   useDrawnType: async (key, cls) => { const T = { IfcWallType: 'wall', IfcSlabType: 'slab', IfcCoveringType: 'slab', IfcRoofType: 'roof' }[cls], W = await _wallTool(); if (!(W.active && W.tool === T)) await _drawTool(T, T[0].toUpperCase() + T.slice(1))();
     if (T === 'slab' && W._typeCls() !== cls) W.cycleKind(cls === 'IfcCoveringType' ? 'ceiling' : 'floor'); await W.usePaletteType(key); } });
