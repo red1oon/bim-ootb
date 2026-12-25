@@ -1684,7 +1684,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // UserPanel.onEvent :205-275: Log Out and Change Role ask first when a window holds unsaved changes (DefaultDesktop.isPendingWindow :1106)
   function _leaveDesktop(then) {
-    var dirty = _formNeedsSave() || !!(_other && _in(_frame === 'H' ? 'P' : 'H', _formNeedsSave)), go = function () { _newMode = null; _openWins = {}; _activeWin = null; renderWinTabs(); _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); then(); };
+    var dirty = _formNeedsSave() || !!(_other && _in(_frame === 'H' ? 'P' : 'H', _formNeedsSave)), go = function () { _newMode = null; _openWins = {}; _activeWin = null; _helps = []; _helpAt = null; renderWinTabs(); _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); then(); };
     if (!dirty) return go(); var m = _sqlRows("SELECT msgtext AS t, msgtip AS p FROM ad_message WHERE value='ProceedWithTask?'")[0] || {};
     _askDelete(function (yes) { console.log('§PENDING-ASK proceed=' + yes); if (yes) go(); }, [m.t, m.p].filter(Boolean).join('\n'));
   }
@@ -1760,7 +1760,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _buildUserNameMap();   // Task 2 — AD_User_ID → Name for the change-log (iDempiere shows names, not ids)
     _helpPanelBind();      // §7 P1b — the East Tool Tip panel (W-FIELD-HELP F3)
     // a role change can revoke window access — close any open windows, reset to placeholder
-    _openWins = {}; _activeWin = null; renderWinTabs();
+    _openWins = {}; _activeWin = null; _helps = []; _helpAt = null; renderWinTabs();
     $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
     $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '<br>Menu + data scoped to <b>' + _session.role.name + '</b>.</div>';
     buildMenu();   // role-scoped
@@ -1999,7 +1999,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       console.log('§IDEMPIERE window=' + win.name + '(' + windowId + ') tabs=' + (win.tabs ? win.tabs.length : 0) + ' source=sqlite');
     }
     if (zoom) { _dropFind(_openWins[windowId]); _openWins[windowId].zoom = zoom; _openWins[windowId].onlyCurrentRows = false; _openWins[windowId].autoNewCheck = false; }   // a (re-)zoom is a new ADWindow with that query (initTab :775-779: m_onlyCurrentRows = false)
-    _hostFind(windowId);
+    _hostFind(windowId); _helpAt = null;
     _activeWin = windowId; _activeTabIdx = 0; _viewMode = _openModeFor(0); _selByLevel = {}; _recByLevel = {}; _curKeyByTab = {}; _curQ = null;
     _frameDrop(); renderWinTabs(); renderToolbar(); renderActiveTab();
     _histPush('window');   // §B — window opened / window-tab switched (this is the single activation choke point)
@@ -2046,24 +2046,50 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     ov.appendChild(box); document.body.appendChild(ov); cancel.focus();
   }
   function closeWindow(windowId) {
-    _keepSizes(windowId);
+    var help = _helpAt; _keepSizes(windowId);
     _dropWindow(windowId);
     var ids = Object.keys(_openWins);
     if (windowId === _activeWin) {
       if (ids.length) openWindow(Number(ids[ids.length - 1]));
       else { _goHome(); _mobileSurfaceMenu(false); }
     } else renderWinTabs();
+    if (help) _helpShow(help);   // a tab closed from behind the Help window leaves it on screen
+  }
+  // The Help window (AbstractADWindowContent.onHelp :2437, HelpWindow.java; ad_helpwindow.js): a tab of the desktop, added at the end (TabbedDesktop.showEmbedded :282), one more at each press.
+  //   The window it was opened from keeps its state behind it. Closing it goes back to the tab it was opened from.
+  var _helps = [], _helpAt = null;   // the open Help tabs, the one on screen
+  function _openHelpWindow() {
+    var w = _curWin(); if (!w) return;
+    (window.AdHelpWindow ? Promise.resolve() : loadScript('ad_helpwindow.js?v=531aa92a')).then(function () {
+      var H = window.AdHelpWindow; if (!H) return; var tech = _helpTech(), et = {};
+      if (tech) { _sqlRows('SELECT ad_tab_id AS id, entitytype AS e FROM ad_tab WHERE ad_window_id=' + Number(w.id)).forEach(function (r) { et[r.id] = r.e; }); et.w = (_sqlRows('SELECT entitytype AS e FROM ad_window WHERE ad_window_id=' + Number(w.id))[0] || {}).e; }
+      var model = { name: w.name, description: w.description, help: w.help, entityType: et.w, tabs: (w.tabs || []).map(function (t) { return { name: t.name, description: t.description, help: t.help, entityType: et[t.id], fields: t.fields }; }) };
+      var h = { title: _msgL('Help', 'Help').replace(/&/g, ''), back: null };
+      h.el = H.element(model, { prefix: 'Win' + Date.now(), msg: function (v) { return v === 'EntityType' ? String((_sqlRows("SELECT name AS n FROM ad_element WHERE columnname='EntityType'")[0] || {}).n || v) : _msgL(v, v); },
+        tech: tech ? function (e) { return (_sqlRows('SELECT name AS n FROM ad_entitytype WHERE entitytype=' + _lit(e))[0] || {}).n || e; } : null });
+      _helps.push(h); _helpShow(h);
+      console.log('§HELPWIN window=' + w.id + ' tabs=' + model.tabs.length + ' fields=' + model.tabs.reduce(function (n, t) { return n + H.fields(t).length; }, 0) + ' open=' + _helps.length);
+    });
+  }
+  function _helpShow(h) { _helpAt = h; renderWinTabs(); }
+  function _helpClose(h) { _helps.splice(_helps.indexOf(h), 1); if (_helpAt === h) _helpAt = null; renderWinTabs(); }
+  function _helpTabs(bar) {   // the Help tabs after the windows', and the one on screen over the window it leaves as it was
+    var main = $('idmp-main'); main.classList.toggle('help-on', !!_helpAt); Array.from(main.querySelectorAll('.help-window')).forEach(function (e) { if (!_helpAt || e !== _helpAt.el) { e._top = e.firstChild.scrollTop; e.remove(); } });
+    _helps.forEach(function (h) {
+      var t = el('div', 'idmp-wintab' + (h === _helpAt ? ' active' : '')), x = el('span', 'x', '×'); t.appendChild(el('span', 'lbl', h.title)); t.title = h.title; t.appendChild(x);
+      x.addEventListener('click', function (e) { e.stopPropagation(); _helpClose(h); }); t.addEventListener('click', function () { _helpShow(h); }); bar.appendChild(t); });
+    if (_helpAt && !_helpAt.el.isConnected) { _helpAt.el.style.top = bar.offsetHeight + 'px'; main.appendChild(_helpAt.el); _helpAt.el.firstChild.scrollTop = _helpAt.el._top || 0; }
   }
   // the Home tab (DefaultDesktop.java:384): Home on screen, the open windows stay open behind their tabs
   function _goHome() {
-    _activeWin = null; _frameDrop(); _hostFind(null); renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
+    _activeWin = null; _helpAt = null; _frameDrop(); _hostFind(null); renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
     $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready');
   }
   var _homeN = null;   // the number in the Home tab's title (DefaultDesktop.updateUI :905): none until the gadget has counted
   function _homeTitle() { return _msgL('Home', 'Home').replace(/&/g, '') + (_homeN == null ? '' : ' (' + _homeN + ')'); }
   function _homeTab(bar) {   // the first tab, never closable, and at the bar's right end the Home button and the list of the open windows (WindowContainer.java:207-243, 300-337)
-    if (!_session) return; var go = function () { if (_activeWin != null) _dirtyGuard(_goHome); }, t = el('div', 'idmp-hometab' + (_activeWin == null ? ' active' : '')); t.appendChild(el('span', 'lbl', _homeTitle())); t.title = _homeTitle(); t.addEventListener('click', go); bar.insertBefore(t, bar.firstChild);
-    var n = Object.keys(_openWins).length, box = el('span', 'idmp-tabtools'), hb = el('button', 'tt-home'), cfg = function (k) { return (_sysConfig(k, (window.APP || {}).clientId) || {}).v !== 'N'; }; hb.type = 'button'; hb.title = _msgL('Home', 'Home').replace(/&/g, ''); hb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L.8 7.6l1 1.1L3 7.6V14h4v-4h2v4h4V7.6l1.2 1.1 1-1.1z"/></svg>'; hb.addEventListener('click', go);
+    if (!_session) return; var go = function () { if (_activeWin != null) _dirtyGuard(_goHome); else if (_helpAt) _helpShow(null); }, t = el('div', 'idmp-hometab' + (_activeWin == null && !_helpAt ? ' active' : '')); t.appendChild(el('span', 'lbl', _homeTitle())); t.title = _homeTitle(); t.addEventListener('click', go); bar.insertBefore(t, bar.firstChild);
+    var n = Object.keys(_openWins).length + _helps.length, box = el('span', 'idmp-tabtools'), hb = el('button', 'tt-home'), cfg = function (k) { return (_sysConfig(k, (window.APP || {}).clientId) || {}).v !== 'N'; }; hb.type = 'button'; hb.title = _msgL('Home', 'Home').replace(/&/g, ''); hb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L.8 7.6l1 1.1L3 7.6V14h4v-4h2v4h4V7.6l1.2 1.1 1-1.1z"/></svg>'; hb.addEventListener('click', go);
     if (cfg('ZK_DESKTOP_SHOW_HOME_BUTTON')) box.appendChild(hb);
     if (n && cfg('ZK_DESKTOP_SHOW_TAB_LIST_BUTTON')) { var lb = el('button', 'tt-list', '\u25be ' + n); lb.type = 'button'; lb.title = _msgL('ShowAllWindow', 'Show All Windows') + '   Alt+W'; lb.addEventListener('click', function (e) { e.stopPropagation(); _tabList(lb); }); box.appendChild(lb); } bar.appendChild(box);
   }
@@ -2079,14 +2105,15 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _howtoCtx();   // §10 H4 / §19.17 F4: the How To widget follows the place in view (legacy renderCtxHelp on window activation, ADWindowContent.java:164)
     Object.keys(_openWins).forEach(function (idStr) {
       var id = Number(idStr), o = _openWins[id];
-      var t = el('div', 'idmp-wintab' + (id === _activeWin ? ' active' : ''));
+      var t = el('div', 'idmp-wintab' + (id === _activeWin && !_helpAt ? ' active' : ''));
       t.appendChild(el('span', 'lbl', o.title ? o.title.text : o.name)); t.title = o.title ? o.title.tip : o.name; t.setAttribute('data-window-id', id);
       var x = el('span', 'x', '×');
       x.addEventListener('click', function (e) { e.stopPropagation(); _dirtyGuard(function () { closeWindow(id); }); });
       t.appendChild(x);
-      t.addEventListener('click', function () { _dirtyGuard(function () { openWindow(id); }); });
+      t.addEventListener('click', function () { if (_helpAt && id === _activeWin) { _helpShow(null); return; } _dirtyGuard(function () { openWindow(id); }); });
       bar.appendChild(t);
     });
+    _helpTabs(bar);
     _homeTab(bar);
   }
   // §LF-SHELL item 4 - the window tab's title, refreshed at every status event (AbstractADWindowContent.dataStatusChanged :1900-1961); the text itself is AdRecent.tabTitle.
@@ -2340,6 +2367,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       named[name] = b; return b;
     }
     nbtn('Refresh', true, function () { _dataEvent('refreshed'); renderActiveTab(); }, 'tb.refresh', 'Refresh');
+    nbtn('Help', true, _openHelpWindow, null, null);   // always live (ADWindowToolbar :301-302)
     // §UDP-3 Find (ADWindowToolbar btnFind :255-256, Alt+F :519) -> FindWindow over the selected tab
     var _fb = nbtn('Find', !!(window.AdFind && _curTab() && _curTab().tableName && _tableExists(_curTab().tableName)), function () { _openFind(); }, 'tb.find', 'Lookup Record');
     if (_queryActive()) _fb.classList.add('active');   // toolbar.setPressed("Find", isQueryActive) :2276
@@ -3398,7 +3426,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _saveAndNavigate(function () { var tr = td.closest('tr'); if (tr && document.contains(tr)) _rowEditor(tab, null, _gridCols(tab), rec, col, tr); }, 'pane-row');
   }
   document.addEventListener('keydown', function (e) {   // DetailPane.onCtrlKeyEvent :1170-1218 (Shift+Alt), ADWindowToolbar altKeyMap :517-518 (Alt+Up / Alt+Down)
-    if (!e.altKey || e.ctrlKey || $('idmp-toolbar').style.display === 'none') return; var b = null, D = window.AdDetailPane; if (!D) return;
+    if (!e.altKey || e.ctrlKey || _helpAt || $('idmp-toolbar').style.display === 'none') return; var b = null, D = window.AdDetailPane; if (!D) return;
     if (e.shiftKey) { Object.keys(D.CATALOG).forEach(function (k) { if (D.CATALOG[k].key && e.code === 'Key' + D.CATALOG[k].key) b = document.querySelector('#idmp-detail [data-dp="' + k.toLowerCase() + '"]'); }); D.RECORD.forEach(function (r) { if (e.key === r[2]) { b = document.querySelector('#idmp-detail [data-dpn="' + r[0].toLowerCase() + '"]'); if (!b || !b.offsetParent) b = document.querySelector('#idmp-breadcrumb [data-bc="' + r[0].toLowerCase() + '"]'); } }); }   // BreadCrumb.onEvent :365 takes any Alt chord: with no record buttons in the pane the header moves
     else {   // the window toolbar's accelerators (altKeyMap :509-526) and the record buttons' (BreadCrumb.onEvent :365-381), also while a field has the focus
       var k = e.code && e.code.indexOf('Key') === 0 ? e.code.slice(3) : ({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End' })[e.key], nm = k ? AdToolbar.byAlt('Alt+' + k) : null, tbn = $('idmp-toolbar')._named || {};
@@ -3988,10 +4016,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // _helpPanelBind — the legacy East panel's Tool Tip widget. Shown unless the user's HelpCollapsed preference is Y
   //   (UserPreference.P_HELP_COLLAPSED, DEFAULT 'N'; DefaultDesktop.java e.setVisible(!helpCollapsed)); title = AD_Message ToolTip;
   //   with no field focused = PlaceCursorIntoField; entity type only with P|IsShowTechnicalInfOnHelp (Env.java:887-898).
+  function _helpPref(attr) { try { var r = _sqlRows("SELECT value FROM ad_preference WHERE attribute='" + attr + "' AND isactive='Y' AND ad_user_id=" + Number(_session.user.id) + " AND ad_window_id IS NULL")[0]; return r ? String(r.value) : null; } catch (e) { return null; } }
+  function _helpTech() { return _helpPref('IsShowTechnicalInfOnHelp') === 'Y'; }   // Env.IsShowTechnicalInfOnHelp
   function _helpPanelBind() {
     var aside = $('idmp-help'); if (!aside || !window.FieldHelp) return;
-    var pref = function (attr) { try { var r = _sqlRows("SELECT value FROM ad_preference WHERE attribute='" + attr + "' AND isactive='Y' AND ad_user_id=" + Number(_session.user.id) + " AND ad_window_id IS NULL")[0]; return r ? String(r.value) : null; } catch (e) { return null; } };
-    var tech = pref('IsShowTechnicalInfOnHelp') === 'Y';
+    var pref = _helpPref, tech = _helpTech();
     // §12: the panel's own words are AD_Message rows, in the screen language when its pack has them (legacy Msg.getMsg(ctx, …) reads AD_Message_Trl); English otherwise, as legacy
     var helpWords = function () { $('idmp-help-title').textContent = _msgL('ToolTip', 'Tool Tip'); FieldHelp.bindPanel($('idmp-help-tooltip'), document.body, { tech: tech, ignore: aside, hoverFor: _hoverMenu, place: _msgL('PlaceCursorIntoField', 'Place your cursor into a field on the screen') }); };
     helpWords();
@@ -9145,7 +9174,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
       if ($('idmp-login') && $('idmp-login').style.display !== 'none') return;   // not while the login overlay is up
       if (e.altKey || e.ctrlKey || e.metaKey) return;   // the Alt chords are the toolbar's and the path row's (altKeyMap, BreadCrumb.onEvent)
-      if (!_session || !_records.length) return;
+      if (!_session || !_records.length || _helpAt) return;
       // ',' → Zoom Across (red-pill shortcut), gated to a focused record with an available destination.
       if (e.key === ',') { if (window.IdmpPillZoomGate && window.IdmpPillZoomGate() && window.IdmpPillActions && window.IdmpPillActions.zoomacross) { e.preventDefault(); window.IdmpPillActions.zoomacross(); } return; }
     });
