@@ -30,9 +30,9 @@ function judge(r, base, now) {
   if (up ? now > base + tol || (tol === 0 && now > base) : now < base - tol || (tol === 0 && now < base)) return 'BETTER';
   return 'SAME';
 }
-/** Run every ratchet. A `how` shared by several ratchets runs once. -> { rows:[{Name, Baseline, Now, Verdict, What, How, Where, Seconds}], stats } */
+/** Run every ratchet. A `how` shared by several ratchets runs once; o.outs: a Map how -> { text, status, seconds } of commands whose output the caller already holds (review.js). -> { rows:[{Name, Baseline, Now, Verdict, What, How, Where, Seconds}], stats } */
 function run(o) {
-  const root = o.root, doc = load(o.file), cache = new Map(), rows = [], dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfratchet-run-'));
+  const root = o.root, doc = load(o.file), cache = new Map(o.outs || []), rows = [], dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfratchet-run-'));
   const env = Object.assign({}, process.env, o.env || {}, { RATCHET_DIR: dir });   // C2: ONE private folder per run: one dictionary build, one surface index, shared by the ratchets that read them
   try { const res = runIn(o, root, doc, cache, rows, dir, env); res.dir = dir; res.outs = cache; return res; } finally { if (!o.keepDir) try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* temp */ } }
 }
@@ -88,6 +88,7 @@ function whereOf(o, r, dir, out, SQL) {
 async function gate(o) {
   const res = run(Object.assign({}, o, { gate: true, keepDir: true }));
   try {
+    if (o.writeDict && res.rows.some(x => x.Verdict === 'WORSE')) await o.writeDict(path.join(res.dir, 'code_facts.db'));   // the caller's own dictionary of this tree (review.js), when its text came in o.outs
     if (res.rows.some(x => x.Verdict === 'WORSE')) { const SQL = await require(require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')).nodeModule('sql.js'))();
       for (const row of res.rows) if (row.Verdict === 'WORSE') { const r = res.doc.ratchets.find(x => x.name === row.Name); row.Where = whereOf(o, r, res.dir, res.outs.get(r.how), SQL); } }
     return res;

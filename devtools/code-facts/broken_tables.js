@@ -19,41 +19,48 @@ const TOOL = path.join(__dirname, '..', '..');
 const F = require('./fields.js');
 const G = () => require(path.join(TOOL, 'scripts', 'gen_code_dict.js'));
 const OK = c => c === 'EXACT' || c === 'PARTIAL';
-const GEN_FILES = ['scripts/gen_code_dict.js', 'scripts/lib/erp_schema.js', 'scripts/lib/data_names.js', 'common/dict_save.js', 'devtools/code-facts/broken_tables.js'];
+const GEN_FILES = ['scripts/gen_code_dict.js', 'scripts/lib/erp_schema.js', 'scripts/lib/data_names.js', 'common/dict_save.js', 'devtools/code-facts/broken_tables.js', 'devtools/code-facts/comb.js', 'scripts/gen_app_surface.js', 'scripts/lib/js_scan.js', 'scripts/lib/shared_object_binding.js', 'scripts/lib/global_binding.js'];
 
 /** What the dictionary may read of a tree: the apps' and common's own .js / .mjs, and their module lists. Which of these it does read is build()'s own rule. */
 const wanted = f => (G().APPS.includes(f.split('/')[0]) || f.startsWith('common/')) && (/\.m?js$/.test(f) || /\/modules\.json$/.test(f));
 
-/** Write the files to `dir`; returns the digest of their names and bytes. */
-function snapshot(dir, files, read) {
+/** Write the files to `dir`; returns the digest of their names and bytes. sites = the tree's field index (fields.js): the dictionary build is handed it, it does not read the fields again. */
+function snapshot(dir, files, read, sites) {
   const h = crypto.createHash('sha1');
   for (const f of files.filter(wanted).sort()) { const buf = read(f); if (!buf) continue; const p = path.join(dir, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, buf); h.update(f + '\0' + buf.length + '\0').update(buf); }
-  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true }); fs.writeFileSync(path.join(dir, 'scripts', 'gen_app_surface.js'), '// empty on purpose: the field index is fields.js\' side; the dictionary build then runs without it\n');
-  return h.digest('hex');
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true }); const text = JSON.stringify({ fields: sites || {} }); fs.writeFileSync(path.join(dir, 'scripts', 'sites.json'), text);
+  fs.writeFileSync(path.join(dir, 'scripts', 'gen_app_surface.js'), "// the field index is fields.js' side: this one hands its answer over\nrequire('fs').copyFileSync(__dirname + '/sites.json', process.env.APPSURF_OUT + '/APP_SITES.json');\n");
+  return h.update(text).digest('hex');
 }
 
-/** The statements of a snapshot, app by app: { st: [{ app, file, line, pos, fn, handle, sql, cert, detail, tables, ddl }], source: { 'app|table': where the reference schema has it from }, parse } */
-async function statements(dir, refsOf) {
-  const out = { st: [], source: {}, parse: [] };
-  for (const app of G().APPS) {
-    if (!fs.existsSync(path.join(dir, app))) continue;
-    const r = await G().build({ root: dir, app, refs: refsOf(app) }), by = new Map();
+/** One side: the dictionary of a snapshot (ONE build), cut down to what the two readers ask, `broken --tables` and `review`:
+ *  st: the statements, app by app [{ app, file, line, fn, handle, sql, cert, detail, tables, acc: [[table, mode]], loadedBy, ddl }] · source: { 'app|table': where the reference schema has it from } ·
+ *  parse: the files that do not parse · modules [[app, file]] · tags [[tag, file, line]] · globals [[name, file, line]] · twice: comb.js definedTwice · said: the lines the generator prints for its totals.
+ *  res: the whole build, for the caller that made it (never kept on disk). */
+async function statements(dir, refsOf, sites) {
+  const apps = G().APPS.filter(a => fs.existsSync(path.join(dir, a))), out = { st: [], source: {}, parse: [], modules: [], tags: [], globals: [], twice: [], said: [] };
+  if (!apps.length) return out;
+  const res = await G().buildAll({ root: dir, apps, refsOf });
+  for (const r of res.parts || [res]) {
+    const app = r.app, by = new Map();
     for (const a of r.access) {   // one access row per table: put a statement together again
       const k = [a.file, a.line, a.pos, a.fn, a.handle, a.sql].join('\0'); let s = by.get(k);
-      if (!s) by.set(k, s = { app, file: a.file, line: a.line, fn: a.fn, handle: a.handle, sql: a.sql, cert: a.certainty, detail: a.detail || a.why || '', tables: [], ddl: a.mode === 'DDL' });
-      if (a.table !== '(none)') s.tables.push(a.table);
+      if (!s) by.set(k, s = { app, file: a.file, line: a.line, fn: a.fn, handle: a.handle, sql: a.sql, cert: a.certainty, detail: a.detail || a.why || '', tables: [], acc: [], loadedBy: a.loadedBy || '', ddl: a.mode === 'DDL' });
+      if (a.table !== '(none)') { s.tables.push(a.table); s.acc.push([a.table, a.mode]); }
     }
     out.st.push(...by.values()); r.tables.forEach(t => { out.source[app + '|' + t.name] = t.source; }); out.parse.push(...r.parseErrors);
+    out.modules.push(...r.modules.map(m => [app, m.file])); out.tags.push(...r.tagSites.map(t => [t.tag, t.file, t.line])); out.globals.push(...r.globalSites.map(g => [g.name, g.file, g.line]));
   }
-  return out;
+  out.said = [G().statLine(res), G().callsLine(res), G().outlineLine(res)]; out.twice = require(path.join(__dirname, 'comb.js')).definedTwice(dir, sites || {});
+  return Object.defineProperty(out, 'res', { value: res });   // not enumerable: JSON.stringify leaves it out of the kept file
 }
 
-async function inSnapshot(files, read, use) {
+async function inSnapshot(files, read, sites, use) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf_tables_'));
-  try { return await use(dir, snapshot(dir, files, read)); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  try { return await use(dir, snapshot(dir, files, read, sites)); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** The base commit's side, built once and kept. */
+/** The base commit's side, built once and kept (its field index too: fields.js baseSites). */
 async function baseStatements(root, ref, refsOf) {
   const io = require(path.join(TOOL, 'scripts', 'lib', 'manifest_source.js')).gitIo(root, ref), h = crypto.createHash('sha1');
   GEN_FILES.forEach(f => h.update(fs.readFileSync(path.join(TOOL, f))));
@@ -62,7 +69,7 @@ async function baseStatements(root, ref, refsOf) {
   const file = path.join(F.cacheDir(), io.sha + '_' + h.digest('hex').slice(0, 10) + '.tables.json');
   if (fs.existsSync(file)) return Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), { sha: io.sha, cached: true });
   const names = io.list('').filter(wanted); io.prefetch(names);
-  const out = await inSnapshot(names, io.read, async (dir, digest) => Object.assign(await statements(dir, refsOf), { digest }));
+  const sites = F.baseSites(root, io.sha).fields, out = await inSnapshot(names, io.read, sites, async (dir, digest) => Object.assign(await statements(dir, refsOf, sites), { digest }));
   fs.mkdirSync(F.cacheDir(), { recursive: true }); fs.writeFileSync(file, JSON.stringify(out));
   return Object.assign(out, { sha: io.sha, cached: false });
 }
@@ -120,16 +127,18 @@ function judge(before, after, SQL) {
     verdict: app ? 'BROKEN' : rows.length ? 'TESTS-ONLY' : !judged || hidden.length || after.parse.length > before.parse.length ? 'INCONCLUSIVE' : 'CLEAN' } };
 }
 
-/** @param {{root:string, base?:string, refs?:string[]}} o  refs: the reference databases (default: the dictionary's own, the same files for both sides) */
-async function brokenTables(o) {
+/** The two sides, each built once: { base, after, same, sites: the tree's field index, SQL, seconds }. `review` asks this too.
+ *  @param {{root:string, base?:string, refs?:string[], sites?:object}} o  refs: the reference databases (default: the dictionary's own, the same files for both sides) */
+async function sides(o) {
   const t0 = Date.now(), root = path.resolve(o.root), kept = {}, refsOf = app => kept[app] || (kept[app] = o.refs || G().defaultRefs(root, app));
   const P = require(path.join(TOOL, 'witness_kit', 'paths.js')), SQL = await require(P.nodeModule('sql.js'))();
   const base = await baseStatements(root, o.base || 'HEAD', refsOf), files = require(path.join(TOOL, 'scripts', 'lib', 'tracked_files.js')).workingFiles(root);
   if (!files) throw new Error(root + ' is not a git working tree');
-  let same = false;
-  const after = await inSnapshot(files, f => fs.readFileSync(path.join(root, f)), async (dir, digest) => (same = digest === base.digest) ? base : statements(dir, refsOf));
-  return Object.assign(judge(base, after, SQL), { base: base.sha, cached: base.cached, same, seconds: Math.round((Date.now() - t0) / 100) / 10 });
+  let same = false; const sites = o.sites || F.sitesOf(root);
+  const after = await inSnapshot(files, f => fs.readFileSync(path.join(root, f)), sites, async (dir, digest) => (same = digest === base.digest) ? base : statements(dir, refsOf, sites));
+  return { base, after, same, sites, SQL, seconds: Math.round((Date.now() - t0) / 100) / 10 };
 }
+async function brokenTables(o) { const s = await sides(o); return Object.assign(judge(s.base, s.after, s.SQL), { base: s.base.sha, cached: s.base.cached, same: s.same, seconds: s.seconds }); }
 
 const line = r => { const s = r.stats; return '§BROKEN_TABLES base=' + r.base.slice(0, 9) + ' statements=' + s.statements_before + '->' + s.statements_after + ' prepared_at_base=' + s.prepared_before + ' refused_now=' + s.sites + ' (app=' + s.app + ' tests=' + s.tests + '; edited=' + s.edited + ' dict_save=' + s.dict_save + ')' +
   ' already_unknown=' + s.already_unknown + ' new_unknown=' + s.new_unknown + ' ddl_changed=' + s.ddl_changed + ' not_judged=' + s.not_judged + ' parse_errors=' + s.parse_errors + ' tree=' + (r.same ? 'same_as_base' : 'read') + ' base_dict=' + (r.cached ? 'kept' : 'built') + ' seconds=' + r.seconds + ' verdict=' + s.verdict; };
@@ -140,4 +149,4 @@ const message = r => (/^DictSave\./.test(r.Handle) ? r.Handle + ' writes ' : '')
 const say = r => r.File + ':' + r.Line + ': ' + (r.Where === 'app' ? 'error' : 'warning (a test)') + ': ' + message(r);
 const sayHidden = h => h.File + ':' + h.Line + ': not judged: ' + h.Table + ' lost ' + h.Lost.join(', ') + ' here, but ' + h.HeldBy + ' holds a table of that name, so its readers were judged against that one';
 
-module.exports = { brokenTables, judge, changedDdl, line, message, say, sayHidden };
+module.exports = { brokenTables, sides, judge, changedDdl, line, message, say, sayHidden };
