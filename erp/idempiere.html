@@ -6352,6 +6352,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     else if (lc === 'record_id') { var tid = Number(recVal(r, 'AD_Table_ID')), rid = recVal(r, 'Record_ID'), wid = tid && rid ? _zoomWindowFor(tid, rid) : null; if (wid) _zoom(wid, null, rid, 'button'); }
     else if (b.iw) _runButtonInfoWindow(b.iw, b.name, c);
     else if (b.pid) _runButtonProcess(b.pid, b.name, c);
+    else if (lc === 'createfrom') status(b.name + ': not available here yet');   // legacy has a form for each such table; ours is not ported
   }
   // the create-from form of the tab's table, opened on the record; OK = its save in one model run signed as one group, then the refresh legacy does (onRefresh), Cancel = nothing
   function _openCreateFrom(form, tab, r) {
