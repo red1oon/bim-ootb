@@ -37,7 +37,7 @@
   }
   function clickLabel() {
     if (phone()) return phonePopup();
-    var d = F().dialog(H().msg('RoleInfo', 'Role Info')); d.box.id = 'idmp-roleinfo'; d.body.appendChild(el('div', 'df-text', roleInfo())); d.ok(function () {}, true); log('role info');
+    global.AdMessageBox.info(roleInfo(), H().msg('RoleInfo', 'Role Info')); log('role info');
   }
   function phonePopup() {   // openMobileUserPanelPopup: name <address>, role, tenant.organisation, warehouse, then the links
     var old = $('idmp-userpop'); if (old) { old.remove(); return; }

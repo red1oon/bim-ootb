@@ -665,7 +665,7 @@
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=4ed1153b"></script><script src="desktop_user.js?v=0296d195"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=4ed1153b"></script><script src="desktop_user.js?v=7618ecc3"></script>
 <script src="ad_toolbar.js?v=6a0f8469"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
@@ -717,7 +717,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=da996344"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=e19ebbfe"></script><script src="ad_messagebox.js?v=236d0131"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=e19ebbfe"></script><script src="ad_messagebox.js?v=0186780a"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=c3643dad"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -1991,7 +1991,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ── Leg 4 (W-DIRTY-GATE) — iDempiere's dirty-exit prompt (AbstractADWindowContent.onExit → Dialog.ask
   //    "CloseUnSave?"). Any user navigation away from an inline New/Edit that carries REAL unsaved content is
-  //    gated: prompt [Cancel]/[Discard]. Cancel → stay on the form (still dirty); Discard → buffer the private
+  //    asked in legacy's box. Cancel → stay on the form (still dirty); OK → buffer the private
   //    draft (W-DRAFT-RESTORE restore-point survives) + drop the form + proceed. An UNTOUCHED New is clean
   //    (formNeedsSave=false) → no prompt, auto-discards (iDempiere parity). programmatic opens never call this.
   function _formNeedsSave() {
@@ -2011,24 +2011,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       proceed();
     });
   }
-  function _confirmDirty(cb) {
-    var old = document.getElementById('idmp-dirty-ov'); if (old) old.remove();
-    var ov = el('div', null); ov.id = 'idmp-dirty-ov';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
-    var box = el('div', null);
-    box.style.cssText = 'background:var(--idmp-panel,#fff);color:var(--idmp-fg,#1c1c1c);border:1px solid var(--idmp-border,#c9c9c9);border-radius:8px;padding:18px 20px;width:min(380px,92vw);box-shadow:0 10px 32px rgba(0,0,0,.4);font:13px system-ui';
-    var msg = el('div', null, 'This record has unsaved changes. Close without saving?');
-    msg.style.cssText = 'margin:0 0 16px;line-height:1.5';
-    var row = el('div', null); row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px';
-    var cancel = el('button', null, 'Cancel'); cancel.style.cssText = 'padding:6px 14px;border:1px solid var(--idmp-border,#bbb);border-radius:5px;background:#fff;cursor:pointer;font:inherit';
-    var discard = el('button', null, 'Close without saving'); discard.style.cssText = 'padding:6px 14px;border:none;border-radius:5px;background:var(--idmp-blue,#1c5fa8);color:#fff;cursor:pointer;font:inherit';
-    function done(d) { ov.remove(); cb(d); }
-    cancel.addEventListener('click', function () { done(false); });
-    discard.addEventListener('click', function () { done(true); });
-    ov.addEventListener('click', function (e) { if (e.target === ov) done(false); });
-    row.appendChild(cancel); row.appendChild(discard); box.appendChild(msg); box.appendChild(row);
-    ov.appendChild(box); document.body.appendChild(ov); cancel.focus();
-  }
+  function _confirmDirty(cb) { _askDelete(cb, _findMsg('CloseUnSave?', 'There are unsaved changes - are you sure to close?')); }
   function closeWindow(windowId) {
     _dropWindow(windowId);
     var ids = Object.keys(_openWins);

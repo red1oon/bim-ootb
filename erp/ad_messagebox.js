@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // ad_messagebox.js — legacy's message box, once (bim-compiler prompts/SQLiteIDEMPIERE.md G2; Witness W-MESSAGEBOX). Numbers measured on the running legacy (tests/fixtures/legacy_messagebox.json).
-//   Ports org.adempiere.webui: window/Dialog.java:130 (warn), :212 (error), :291 (ask: OK | Cancel, true on OK alone), :579 (info) over component/Messagebox.java:147-269 (icon, text, buttons right in the foot), :325-406 (centred, closable, masked), :483 (Esc = Cancel).
+//   Ports org.adempiere.webui: window/Dialog.java:130 (warn), :212 (error), :291 (ask: OK | Cancel, true on OK alone), :579 (info) over component/Messagebox.java:147-269 (icon, text, buttons right in the foot), :325-406 (centred, closable, masked), :483 (Esc = Cancel; Enter does nothing).
 //   zk() is ZK's own org.zkoss.zul.Messagebox.show(text), which a plugin may call instead (Kanban, WKanbanBoard.java:663): the application's name as title, an OK button with its text.
 //   The window it stands in is ad_dialog.js; texts and titles are the caller's (AD_Message through the page's _findMsg). No table and no window is named here.
 (function (g) {
@@ -31,6 +31,7 @@
     var ok = A.button({ key: 'Ok', title: zk ? '' : okText, label: zk ? okText : '', ico: zk ? null : 'check', on: function () { d.close('ok'); } }); ok.setAttribute('data-del-ok', '1'); d.foot.appendChild(ok);
     if (K.cancel) { var no = A.button({ key: 'Cancel', title: A.msg('Cancel', 'Cancel'), ico: 'xmark', on: function () { d.close('cancel'); } }); no.setAttribute('data-del-cancel', '1'); d.foot.appendChild(no); }
     if (!zk) d.win.style.width = 'max-content'; d.place(); if (zk) d.win.style.top = Math.min(100, parseInt(d.win.style.top, 10)) + 'px';   // a ZK window without a position stands 100 px down at most (Window.ts:304)
+    d.win.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });   // measured: Enter on legacy's box does nothing, though OK holds the focus
     ok.focus(); console.log('§MSGBOX open kind=' + kind + ' title="' + (title || '') + '" text="' + t.textContent.replace(/\s+/g, ' ').slice(0, 200) + '"');
     return d;
   }

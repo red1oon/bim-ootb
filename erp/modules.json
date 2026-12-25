@@ -130,7 +130,7 @@
   "erp/ctx_help.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},
   "erp/db_export_safe.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/FINANCIALS_GROUNDING.md"},
   "erp/desktop_frame.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/desktop_user.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
-  "erp/desktop_user.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/about_window.js","erp/desktop_frame.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
+  "erp/desktop_user.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/about_window.js","erp/ad_messagebox.js","erp/desktop_frame.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md"},
   "erp/doc_actions.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_access.js","erp/ad_docfsm.js"],"uses":[],"notDeps":[],"owner":"prompts/NEURO_SYMBOLIC_ORDER_CONTRACT.md"},
   "erp/doc_cycle_validator.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/doc_peek.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/model_layer.js"],"notDeps":[],"owner":"prompts/VOCAB_MESSAGE_CATALOG.md"},
