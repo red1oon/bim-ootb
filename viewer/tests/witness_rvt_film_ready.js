@@ -87,7 +87,7 @@ function rendererRss(rootPid) { let best = 0;
       await page.evaluate(([i, name]) => { (async () => { const b = await (await fetch('/__film/' + i)).blob(); const f = new File([b], name + '.ifc', { type: 'application/x-step' }); f._fromRvt = true; await window.APP._openIfcFiles([f]); })().catch(e => console.log('§W_OPEN_FAIL ' + e.message)); }, [k, MODELS[k].label]);
       if (k) { await page.waitForSelector('#merge-modal #merge-btn', { state: 'visible', timeout: 2400e3 });
         if (BREAK === 'nomap') await page.evaluate(() => { delete window.IMPORT_TABLE_MERGE.ifc_spaces; });
-        await page.click('#merge-btn'); if (!await waitLine(L0, /§MERGE_DONE|§MERGE_FAIL|§MERGE_SPLIT_DONE|§MERGE_SPLIT_FAIL/, 2400e3)) throw new Error('no merge line'); }
+        await page.click('#merge-btn', { timeout: 1200e3 }); /* a click waits for two stable frames: ~15 s each on software GL with three models in */ if (!await waitLine(L0, /§MERGE_DONE|§MERGE_FAIL|§MERGE_SPLIT_DONE|§MERGE_SPLIT_FAIL/, 2400e3)) throw new Error('no merge line'); }
       else await page.waitForFunction(() => /[?&]db=/.test(location.search), null, { timeout: 2400e3, polling: 1000 });
       await settled();
       const secs = (Date.now() - t0) / 1000, heap = await page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576));
