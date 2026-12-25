@@ -12,7 +12,7 @@
   var D = global.document, $ = function (id) { return D.getElementById(id); };
   function F() { return global.DesktopFrame; }
   function H() { return F().host(); }
-  function _sqlRows(sql) { return H().rows(sql); }   // the page's own reader under its own name (the code dictionary knows this handle)
+  function q(sql) { return H().rows(sql); }   // the host's reader under the name desktop_frame.js and ad_userdef.js read through (a handle the code dictionary knows)
   function app() { return global.APP || {}; }
   function log(m) { console.log('§USERPANEL ' + m); }
   function el(tag, cls, txt) { var e = D.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -27,11 +27,11 @@
     var m = H().config('ZK_DESKTOP_HEADER_MESSAGE_VALUE'); $('idmp-sysmsg').textContent = m && String(m).trim() ? H().msg(m, m) : '';   // header.zul: the message after the Menu button
   }
   function roleInfo() {
-    var s = H().session(), r = _sqlRows('SELECT iscanexport AS x, iscanreport AS p FROM ad_role WHERE ad_role_id=' + Number(s.role.id))[0] || {}, yn = function (v) { return H().msg(v === 'Y' ? 'Yes' : 'No', v === 'Y' ? 'Yes' : 'No'); }, E = H().element;
+    var s = H().session(), r = q('SELECT iscanexport AS x, iscanreport AS p FROM ad_role WHERE ad_role_id=' + Number(s.role.id))[0] || {}, yn = function (v) { return H().msg(v === 'Y' ? 'Yes' : 'No', v === 'Y' ? 'Yes' : 'No'); }, E = H().element;
     var out = [E('AD_Role_ID') + '=' + s.role.name + ' - ' + E('IsCanExport') + '=' + yn(r.x) + ' - ' + E('IsCanReport') + '=' + yn(r.p), ''];
     H().roleOrgs().forEach(function (o) { out.push(E('AD_Client_ID') + '=' + (Number(o.client) ? s.client.name : 'System') + ' - ' + E('AD_Org_ID') + '=' + (Number(o.id) ? o.name : '*') + (o.readOnly ? ' r/o' : '')); });
     out.push('');
-    _sqlRows("SELECT t.tablename AS t, a.accesstyperule AS k, a.isreadonly AS ro, a.isexclude AS x FROM ad_table_access a JOIN ad_table t ON t.ad_table_id=a.ad_table_id WHERE a.isactive='Y' AND a.ad_role_id=" + Number(s.role.id)).forEach(function (a) {   // MTableAccess.toStringX :101-116
+    q("SELECT t.tablename AS t, a.accesstyperule AS k, a.isreadonly AS ro, a.isexclude AS x FROM ad_table_access a JOIN ad_table t ON t.ad_table_id=a.ad_table_id WHERE a.isactive='Y' AND a.ad_role_id=" + Number(s.role.id)).forEach(function (a) {   // MTableAccess.toStringX :101-116
       out.push(E('AD_Table_ID') + '=' + a.t + ' - ' + (a.k === 'E' ? 'CanExport=' + (a.x !== 'Y') : a.k === 'R' ? 'CanReport=' + (a.x !== 'Y') : E('IsReadOnly') + '=' + (a.ro === 'Y')) + ' - ' + (a.x === 'Y' ? H().msg('Exclude', 'Exclude') : H().msg('Include', 'Include'))); });
     return out.join('\n').replace(/\n+$/, '');
   }
@@ -41,7 +41,7 @@
   }
   function phonePopup() {   // openMobileUserPanelPopup: name <address>, role, tenant.organisation, warehouse, then the links
     var old = $('idmp-userpop'); if (old) { old.remove(); return; }
-    var s = H().session(), u = _sqlRows('SELECT email AS e FROM ad_user WHERE ad_user_id=' + Number(s.user.id))[0] || {}, p = el('div', 'df-pop'), r = $('idmp-ctx').getBoundingClientRect(); p.id = 'idmp-userpop'; p.style.right = '4px'; p.style.top = r.bottom + 4 + 'px';
+    var s = H().session(), u = q('SELECT email AS e FROM ad_user WHERE ad_user_id=' + Number(s.user.id))[0] || {}, p = el('div', 'df-pop'), r = $('idmp-ctx').getBoundingClientRect(); p.id = 'idmp-userpop'; p.style.right = '4px'; p.style.top = r.bottom + 4 + 'px';
     [s.user.name + (u.e ? ' <' + u.e + '>' : ''), s.role.name, where(s), s.warehouse && s.warehouse.name].filter(Boolean).forEach(function (t) { p.appendChild(el('div', 'df-line', t)); });
     D.querySelectorAll('#idmp-user-links button').forEach(function (b) { var c = el('button', 'df-link', b.textContent); c.type = 'button'; c.addEventListener('click', function () { p.remove(); b.click(); }); p.appendChild(c); }); D.body.appendChild(p);
   }
@@ -70,7 +70,7 @@
     inp.addEventListener('change', function () { var f = inp.files[0]; if (f) f.arrayBuffer().then(function (a) { files.push({ name: f.name, data: new Uint8Array(a), removable: true }); fill(); inp.value = ''; }); }); foot.prepend(b, inp, el('span', 'df-gap'));
   }
   function createRequest() { gather(function (files) {   // FeedbackRequestWindow
-    var t = _sqlRows("SELECT ad_table_id AS id, accesslevel AS a FROM ad_table WHERE lower(tablename)='r_request'")[0]; if (!t || !H().canUpdate(t.id, t.a)) { H().tell(H().msg('AccessTableNoUpdate', 'With your current role, you cannot update this information')); return; }
+    var t = q("SELECT ad_table_id AS id, accesslevel AS a FROM ad_table WHERE lower(tablename)='r_request'")[0]; if (!t || !H().canUpdate(t.id, t.a)) { H().tell(H().msg('AccessTableNoUpdate', 'With your current role, you cannot update this information')); return; }
     var d = F().dialog(H().msg('RequestNew', 'Create New Request')), E = H().element, f = {}; d.box.id = 'idmp-request'; d.box.classList.add('df-request');
     var field = function (col, tag) { d.body.appendChild(el('label', 'df-l', E(col))); var i = el(tag); i.setAttribute('data-col', col.toLowerCase()); d.body.appendChild(i); return (f[col] = i); };
     var pick = function (col, first) { var s = field(col, 'select'), ls = H().lookup('r_request', col); ls.forEach(function (o) { var p = el('option', null, o.name); p.value = o.id; s.appendChild(p); }); if (first != null) s.value = String(first); else s.selectedIndex = ls.length > 1 ? 1 : -1; };   // the context value, else getItemAtIndex(1), as legacy
@@ -92,13 +92,13 @@
   var EDIT = [['Undo (Ctrl+Z)', 'undo', '\u21b6'], ['Redo (Ctrl+Y)', 'redo', '\u21b7'], ['Select All', 'selectAll', '\u25a3'], ['Bold (Ctrl+B)', 'bold', 'B'], ['Italic (Ctrl+I)', 'italic', 'I'], ['Underline (Ctrl+U)', 'underline', 'U'], ['Strikethrough', 'strikeThrough', 'S'], ['Subscript', 'subscript', 'x\u2082'], ['Superscript', 'superscript', 'x\u00b2'], ['Remove Format', 'removeFormat', 'T\u2093'],
     ['Insert/Remove Numbered List', 'insertOrderedList', '1.'], ['Insert/Remove Bulleted List', 'insertUnorderedList', '\u2022'], ['Decrease Indent', 'outdent', '\u21e4'], ['Increase Indent', 'indent', '\u21e5'], ['Align Left', 'justifyLeft', '\u2261'], ['Center', 'justifyCenter', '\u2263'], ['Align Right', 'justifyRight', '\u2262'], ['Justify', 'justifyFull', '\u2630'], ['Unlink', 'unlink', '\u2702'], ['Insert Horizontal Line', 'insertHorizontalRule', '\u2015']];
   function emailSupport() { gather(function (files) {   // DefaultFeedbackService.EmailSupportAction -> WEMailDialog
-    var s = H().session(), u = _sqlRows('SELECT email AS e, emailuser AS u FROM ad_user WHERE ad_user_id=' + Number(s.user.id))[0] || {}, sys = _sqlRows('SELECT name AS n, supportemail AS e FROM ad_system')[0] || {}, d = F().dialog(H().msg('EMailSupport', 'EMail to Support')), g = el('div', 'df-mail'); d.box.id = 'idmp-email'; d.box.classList.add('df-email'); d.body.appendChild(g);
+    var s = H().session(), u = q('SELECT email AS e, emailuser AS u FROM ad_user WHERE ad_user_id=' + Number(s.user.id))[0] || {}, sys = q('SELECT name AS n, supportemail AS e FROM ad_system')[0] || {}, d = F().dialog(H().msg('EMailSupport', 'EMail to Support')), g = el('div', 'df-mail'); d.box.id = 'idmp-email'; d.box.classList.add('df-email'); d.body.appendChild(g);
     var valid = function (a) { return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(a || '')); }, line = function (lab, c) { g.appendChild(el('span', 'df-ml', lab)); g.appendChild(c); return c; }, text = function (lab, col, v) { var i = el('input'); i.type = 'text'; i.value = v || ''; i.setAttribute('data-col', col); return line(lab, i); }, M = function (v, en) { return H().msg(v, en) + ':'; };
     text(M('From', 'From'), 'from', valid(u.e) && u.u ? u.e : '').disabled = true;   // MUser.isEMailValid and isCanSendEMail
     var person = function (lab, col) {   // the user search; a picked user's address goes in front of what is there (addTo / addCC, first = true)
-      var w = el('span', 'df-search'), q = el('input'), b = el('button', null, '\u22ef'), ls = el('datalist'); ls.id = 'idmp-mail-' + col; q.setAttribute('list', ls.id); q.setAttribute('data-col', col + '_user'); b.type = 'button'; b.addEventListener('click', function () { q.focus(); if (q.showPicker) q.showPicker(); });
-      var us = _sqlRows("SELECT name AS n, email AS e FROM ad_user WHERE isactive='Y' AND email IS NOT NULL AND ad_client_id IN (0," + Number(app().clientId) + ') ORDER BY name'); us.forEach(function (x) { var o = el('option'); o.value = x.n; ls.appendChild(o); }); w.appendChild(q); w.appendChild(b); w.appendChild(ls); line(lab, w); var t = text('', col, '');
-      q.addEventListener('change', function () { var x = us.filter(function (y) { return y.n === q.value; })[0]; if (x) t.value = t.value ? x.e + ',' + t.value : x.e; }); return t; };
+      var w = el('span', 'df-search'), box = el('input'), b = el('button', null, '\u22ef'), ls = el('datalist'); ls.id = 'idmp-mail-' + col; box.setAttribute('list', ls.id); box.setAttribute('data-col', col + '_user'); b.type = 'button'; b.addEventListener('click', function () { box.focus(); if (box.showPicker) box.showPicker(); });
+      var us = q("SELECT name AS n, email AS e FROM ad_user WHERE isactive='Y' AND email IS NOT NULL AND ad_client_id IN (0," + Number(app().clientId) + ') ORDER BY name'); us.forEach(function (x) { var o = el('option'); o.value = x.n; ls.appendChild(o); }); w.appendChild(box); w.appendChild(b); w.appendChild(ls); line(lab, w); var t = text('', col, '');
+      box.addEventListener('change', function () { var x = us.filter(function (y) { return y.n === box.value; })[0]; if (x) t.value = t.value ? x.e + ',' + t.value : x.e; }); return t; };
     var to = person(M('To', 'To'), 'to'), cc = person(M('Cc', 'Cc'), 'cc'), list = function (n) { return String(H().config(n) || '').split(',').map(function (x) { return x.trim(); }).filter(valid).join(','); };
     to.value = list('FEEDBACK_EMAIL_TO') || sys.e || ''; cc.value = list('FEEDBACK_EMAIL_CC');
     var rr = el('label', 'df-chk'), rc = el('input'); rc.type = 'checkbox'; rr.appendChild(rc); rr.appendChild(D.createTextNode(' ' + H().msg('RequestReadReceipt', 'Request a Read Receipt'))); line('', rr);
@@ -114,14 +114,14 @@
 
   // ---- what a sign-in writes ----
   function signinRows(choice) {
-    var A = app(), user = Number(A.actor), u = _sqlRows('SELECT ad_client_id AS c FROM ad_user WHERE ad_user_id=' + user)[0], own = Number(u ? u.c : A.clientId), ops = [], n = {};
-    var have = {}; _sqlRows("SELECT ad_preference_id AS id, attribute AS a, value AS v FROM ad_preference WHERE preferencefor='W' AND ad_window_id IS NULL AND ad_process_id IS NULL AND ad_user_id=" + user + ' AND ad_client_id=' + own).forEach(function (r) { have[r.a] = r; });
+    var A = app(), user = Number(A.actor), u = q('SELECT ad_client_id AS c FROM ad_user WHERE ad_user_id=' + user)[0], own = Number(u ? u.c : A.clientId), ops = [], n = {};
+    var have = {}; q("SELECT ad_preference_id AS id, attribute AS a, value AS v FROM ad_preference WHERE preferencefor='W' AND ad_window_id IS NULL AND ad_process_id IS NULL AND ad_user_id=" + user + ' AND ad_client_id=' + own).forEach(function (r) { have[r.a] = r; });
     var DEF = { MenuCollapsed: 'N', HelpCollapsed: 'N', HeaderCollapsed: 'N', RecordInfoDefaultTab: 'C' };   // UserPreference.VALUES
     ['Language', 'Role', 'Client', 'Organization', 'Warehouse', 'MenuCollapsed', 'HelpCollapsed', 'HeaderCollapsed', 'RecordInfoDefaultTab'].forEach(function (a) {
       var r = have[a], v = a in DEF ? (r && r.v != null ? String(r.v) : DEF[a]) : String(choice[a]); if (v === '' || (r && String(r.v) === v)) return;
       ops.push(r ? H().op('update', 'ad_preference', { id: r.id, changes: { value: { old: r.v, new: v } } }) : H().op('create', 'ad_preference', { fields: { ad_client_id: own, ad_org_id: 0, ad_user_id: user, attribute: a, value: v, preferencefor: 'W', isactive: 'Y' } }));
     }); n.preference = ops.length;
-    if (!_sqlRows('SELECT ad_userpreference_id AS id FROM ad_userpreference WHERE ad_user_id=' + user + ' AND ad_client_id=' + Number(A.clientId)).length) ops.push(H().op('create', 'ad_userpreference', { fields: { ad_org_id: 0, ad_user_id: user, autocommit: 'Y', autonew: 'Y', automaticdecimalplacesforamoun: 0, toggleondoubleclick: 'N', isdetailedzoomacross: 'N', isusesimilarto: 'N', viewfindresult: '0', isreadonlysession: 'N', isshowtechnicalinfonhelp: 'N', isactive: 'Y' } }));
+    if (!q('SELECT ad_userpreference_id AS id FROM ad_userpreference WHERE ad_user_id=' + user + ' AND ad_client_id=' + Number(A.clientId)).length) ops.push(H().op('create', 'ad_userpreference', { fields: { ad_org_id: 0, ad_user_id: user, autocommit: 'Y', autonew: 'Y', automaticdecimalplacesforamoun: 0, toggleondoubleclick: 'N', isdetailedzoomacross: 'N', isusesimilarto: 'N', viewfindresult: '0', isreadonlysession: 'N', isshowtechnicalinfonhelp: 'N', isactive: 'Y' } }));
     n.userpreference = ops.length - n.preference;
     var g = F().gadgets(), ps = F().prefs(), at = ops.length;
     if (g) { g.allowed.forEach(function (x) { if (!ps.some(function (p) { return Number(p.content) === Number(x.id); })) ops.push(H().op('create', 'pa_dashboardpreference', { fields: F().gadgetRow(x, 'Y') })); });
