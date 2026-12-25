@@ -29,7 +29,10 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     // twin-only fixture (§62: the pilot has no in-transit doctype and legacy config is not changed): a copy of Material Movement with IsInTransit=Y
     await pg.evaluate(() => { const db = window.__idmpDb; const cols = db.exec('PRAGMA table_info(c_doctype)')[0].values.map(r => r[1]).filter(c => c !== 'c_doctype_id' && c !== 'c_doctype_uu');
       db.run('INSERT INTO c_doctype (c_doctype_id,' + cols.join(',') + ') SELECT 9100143,' + cols.join(',') + ' FROM c_doctype WHERE c_doctype_id=143');
-      db.run("UPDATE c_doctype SET isintransit='Y', name='Inventory Move (in transit)' WHERE c_doctype_id=9100143"); });
+      db.run("UPDATE c_doctype SET isintransit='Y', name='Inventory Move (in transit)' WHERE c_doctype_id=9100143");
+      // MDocType.afterSave gives every role its document actions for a new type; a role without them is offered none (MRole.checkActionAccess)
+      const ac = db.exec('PRAGMA table_info(ad_document_action_access)')[0].values.map(r => r[1]).filter(c => c !== 'c_doctype_id' && c !== 'ad_document_action_access_uu');
+      db.run('INSERT INTO ad_document_action_access (c_doctype_id,' + ac.join(',') + ') SELECT 9100143,' + ac.join(',') + ' FROM ad_document_action_access WHERE c_doctype_id=143'); });
     await pg.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('GardenWorld'))"); await pg.waitForSelector('#idmp-login-step1:visible');
     await pg.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await pg.waitForSelector('#idmp-login-step2:visible'); await pg.click('#idmp-login-ok');
     await pg.waitForFunction(() => document.querySelector('#idmp-tree') && document.querySelector('#idmp-tree').children.length > 0);

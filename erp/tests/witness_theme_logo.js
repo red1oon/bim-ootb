@@ -52,9 +52,9 @@ async function look(base, name) {
     await page.goto(base + '/erp/idempiere.html' + (SEEDS[name] === SEED ? '' : '?seed=' + name + '.db'), { waitUntil: 'networkidle' });
     await page.waitForFunction(() => document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 60000 });
     await page.waitForTimeout(800);
-    const r = await page.evaluate(() => { const h = document.querySelector('#idmp-logo img'), l = document.querySelector('.idmp-login-mark img'), t = document.getElementById('idmp-title');
+    const r = await page.evaluate(() => { const h = document.querySelector('#idmp-logo img'), l = document.querySelector('.idmp-login-mark img'), t = document.getElementById('idmp-logo').nextElementSibling;
       return { header: h && h.getAttribute('src'), headerLoaded: !!(h && h.complete && h.naturalWidth > 0), login: l && l.getAttribute('src'), loginLoaded: !!(l && l.complete && l.naturalWidth > 0),
-        titleShown: !!t && getComputedStyle(t).display !== 'none' }; });
+        titleShown: !!t && t.id !== 'idmp-gsearch' }; });
     r.log = (PL.find(l => /§THEME_LOGO /.test(l)) || '').trim(); r.fb = (PL.find(l => /§THEME_LOGO_FALLBACK/.test(l)) || '').trim(); r.errs = PL.filter(l => /^PAGEERR/.test(l)).length;
     return r;
   } finally { await browser.close(); }
@@ -66,11 +66,11 @@ const base_ = s => String(s || '').split('?')[0];
   SEEDS.tl_default = SEED; const D = await look(base, 'tl_default'); say('  §TL-FACT DEFAULT ' + JSON.stringify(D));
   check('DEFAULT-HEADER', 'no key: the header logo is theme/default/images/header-logo.png and it loads', base_(D.header) === 'theme/default/images/header-logo.png' && D.headerLoaded, D.header);
   check('DEFAULT-LOGIN', 'no key: the sign-in logo is theme/default/images/login-logo.png and it loads', base_(D.login) === 'theme/default/images/login-logo.png' && D.loginLoaded, D.login);
-  check('DEFAULT-TITLE', 'no key: the Kernel-ERP header text shows', D.titleShown);
+  check('DEFAULT-TITLE', 'no key: the logo stands alone, no product name beside it (header.zul; §LF-SHELL H1)', !D.titleShown);
   const S = await look(base, seedWith('tl_small', [['ZK_LOGO_SMALL', 'favicon.png', 0], ['ZK_LOGO_LARGE', 'aplus.png', 0]])); say('  §TL-FACT SMALL ' + JSON.stringify(S));
   check('SMALL-HEADER', 'ZK_LOGO_SMALL (system) is the header logo', base_(S.header) === 'favicon.png' && S.headerLoaded, S.header);
   check('LARGE-LOGIN', 'ZK_LOGO_LARGE (system) is the sign-in logo', base_(S.login) === 'aplus.png' && S.loginLoaded, S.login);
-  check('SMALL-TITLE', 'an installation logo hides the Kernel-ERP header text', !S.titleShown);
+  check('SMALL-TITLE', 'an installation logo stands alone too', !S.titleShown);
   const F = await look(base, seedWith('tl_fallback', [['WEBUI_LOGOURL', 'redpill.png', 0]])); say('  §TL-FACT FALLBACK ' + JSON.stringify(F));
   check('FALLBACK-HEADER', 'without ZK_LOGO_SMALL, WEBUI_LOGOURL is the header logo (getSmallLogo second key)', base_(F.header) === 'redpill.png' && F.headerLoaded, F.header);
   const C = await look(base, seedWith('tl_scope', [['ZK_LOGO_SMALL', 'favicon.png', 11]])); say('  §TL-FACT SCOPE ' + JSON.stringify(C));

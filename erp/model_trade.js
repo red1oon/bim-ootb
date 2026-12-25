@@ -944,7 +944,20 @@
     var ln = trx.q("SELECT name FROM ad_ref_list WHERE ad_reference_id=183 AND value=?", [dbt])[0];
     throw new Error('@PeriodClosed@ @Date@=' + tsMidnight(date) + ', @DocBaseType@=' + (ln ? ln.name : dbt));
   }
-  return Object.assign({}, PXT, PXS, { testPeriodOpen: testPeriodOpen, tsMidnight: tsMidnight, rate: rate, convert: convert, currencyBase: currencyBase, msgText: msgText, addDescription: addDescription, D: D, N: N, Y: Y, id: id, nz: nz, one: one, msg: msg, dt: dt, product: product, isItem: isItem, isStocked: isStocked, isCreateAsset: isCreateAsset, assetGroupId: assetGroupId, assetGroupIsFixed: assetGroupIsFixed,
+  // MAcctSchema.getClientAcctSchema(ctx, AD_Client_ID) MAcctSchema.java:132-186: the AD_ClientInfo.C_AcctSchema1 schema FIRST (added when it exists, unfiltered :152-154),
+  // then every ACTIVE schema of the client that has BOTH a C_AcctSchema_GL and a C_AcctSchema_Default row (:156-162), ORDER BY C_AcctSchema_ID, skipping the primary (:172-179).
+  function clientAcctSchemas(trx, client) {
+    var out = [], prim = 0;
+    try { var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [client])[0]; prim = ci ? Number(ci.a || 0) : 0; } catch (e) { prim = 0; }
+    if (prim) { var p = trx.get('c_acctschema', prim); if (p) out.push(p); }
+    var has = function (t, id) { try { return trx.q('SELECT 1 AS x FROM ' + t + ' WHERE c_acctschema_id=?', [id]).length > 0; } catch (e) { return false; } };
+    trx.find('c_acctschema', { ad_client_id: client, isactive: 'Y' }, ['c_acctschema_id']).forEach(function (a) {
+      if (Number(a.c_acctschema_id) === prim) return;
+      if (has('c_acctschema_gl', a.c_acctschema_id) && has('c_acctschema_default', a.c_acctschema_id)) out.push(a);
+    });
+    return out;
+  }
+  return Object.assign({}, PXT, PXS, { clientAcctSchemas: clientAcctSchemas, testPeriodOpen: testPeriodOpen, tsMidnight: tsMidnight, rate: rate, convert: convert, currencyBase: currencyBase, msgText: msgText, addDescription: addDescription, D: D, N: N, Y: Y, id: id, nz: nz, one: one, msg: msg, dt: dt, product: product, isItem: isItem, isStocked: isStocked, isCreateAsset: isCreateAsset, assetGroupId: assetGroupId, assetGroupIsFixed: assetGroupIsFixed,
     precisionOf: precisionOf, tax: tax, calcTax: calcTax, taxGet: taxGet, periodOpen: periodOpen, nextDocNo: nextDocNo, getDocumentNoByDocType: getDocumentNoByDocType, getDocumentNoByTable: getDocumentNoByTable, getDocumentNoFromSeq: getDocumentNoFromSeq, parseVariable: parseVariable, decimalFormat: decimalFormat, storageAdd: storageAdd,
     reservationAdd: reservationAdd, invoiceOpen: invoiceOpen, paymentAvailable: paymentAvailable, bpOpenBalance: bpOpenBalance,
     creditStatus: creditStatus, toBase: toBase, setTotalOpenBalance: setTotalOpenBalance, HU: HU, Z: Z, periodOf: periodOf });

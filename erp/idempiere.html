@@ -34,8 +34,6 @@
   :lang(zh) body, body:lang(zh) { font-family:'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', system-ui, sans-serif; }
   :lang(th) body, body:lang(th) { font-family:'Leelawadee UI', 'Noto Sans Thai', 'Tahoma', system-ui, sans-serif; }
   :lang(ar) body, body:lang(ar) { font-family:'Segoe UI', 'Noto Sans Arabic', 'Noto Naskh Arabic', 'Tahoma', system-ui, sans-serif; }
-  .idmp-lang-sel { height:26px; border-radius:4px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); color:#fff; font:inherit; font-size:12px; padding:0 4px; cursor:pointer; max-width:130px; }
-  .idmp-lang-sel option { color:#1c1c1c; background:#fff; }
   .idmp-login-lang { display:flex; align-items:center; gap:8px; justify-content:flex-end; margin:0 0 4px; font-size:12px; color:var(--idmp-muted); }
   .idmp-login-lang select { height:26px; border:1px solid var(--idmp-border); border-radius:4px; font:inherit; padding:0 4px; background:#fff; }
   [dir=rtl] #idmp-menu { border-right:none; border-left:1px solid var(--idmp-border); }
@@ -48,25 +46,19 @@
   @media (min-width:761px){ [dir=rtl] body.idmp-menu-collapsed #idmp-menu { transform:translateX(100%); border-left:none; } }
   /* ── Header bar ── */
   #idmp-header {
-    flex:0 0 auto; height:46px; display:flex; align-items:center; gap:12px; padding:0 12px;
-    background:linear-gradient(180deg,var(--idmp-header),var(--idmp-header2)); color:#fff;
-    box-shadow:0 1px 4px rgba(0,0,0,0.25); z-index:30;
+    flex:0 0 auto; height:46px; display:flex; align-items:center; gap:3.6px; padding:0 5.4px 0 5px;
+    background:rgb(199,232,255); color:rgb(51,51,51); z-index:30; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
   }
-  /* Glass-bubble client logo (our "kernel within a kernel" mark) — NOT the trademarked iDempiere logo.
-     The image carries its own light surface, so it fills the rounded chip edge-to-edge (no white box on the bar). */
-  #idmp-logo { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px;
-    border-radius:6px; overflow:hidden; background:#eef0f2; box-shadow:0 0 0 1px rgba(255,255,255,0.25) inset; }
-  /* W-THEME-LOGO: the logo keeps its proportions (an installation's wordmark is not cropped to a square); a wide one gets a margin inside the chip */
-  #idmp-logo img { height:100%; width:auto; max-width:220px; object-fit:contain; display:block; }
-  #idmp-logo.wide { padding:0 8px; } #idmp-logo.wide img { height:30px; }
-  #idmp-title { font-size:15px; font-weight:600; letter-spacing:.2px; }
-  #idmp-gsearch { position:relative; flex:0 1 300px; }
-  #idmp-search { width:100%; height:28px; border:none; border-radius:4px; padding:0 10px; font-size:13px; background:rgba(255,255,255,0.92); color:#2b333d; }
+  /* the installation's logo (theme/default/images/header-logo.png, our own mark, not iDempiere's trademark; or AD_SysConfig ZK_LOGO_SMALL), 20 px high in legacy's place */
+  #idmp-logo { display:inline-flex; align-items:center; min-width:100px; height:20px; } #idmp-logo img { height:100%; width:auto; max-width:220px; object-fit:contain; display:block; }
+  #idmp-gsearch { position:relative; flex:0 1 300px; height:24px; } #idmp-search-btn { position:absolute; right:0; top:0; width:24px; height:24px; border:none; background:none; color:rgba(0,0,0,.9); cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
+  #idmp-search { width:100%; height:24px; border:1px solid var(--idmp-border); border-radius:4px; padding:0 26px 0 5px; font-size:12px; background:#fff; color:rgba(0,0,0,.9); display:block; }
   #idmp-gpop, #idmp-menupop { position:absolute; top:32px; left:0; z-index:60; width:600px; max-width:96vw; background:#fff; color:var(--idmp-text); border:1px solid var(--idmp-border); border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.18); display:flex; flex-direction:column; }
   #idmp-gpop { max-height:calc(100vh - 100px); } #idmp-menupop { position:fixed; top:46px; left:var(--menupop-x, 250px); height:calc(90vh - 0px); max-height:calc(100vh - 50px); }
   #idmp-gpop[hidden], #idmp-menupop[hidden] { display:none; }
-  #idmp-menubtn, #idmp-pref-btn { height:28px; border:none; border-radius:4px; background:transparent; color:#fff; cursor:pointer; padding:0 8px; font-size:15px; } #idmp-pref-btn { font-size:12px; }
-  #idmp-menubtn:hover, #idmp-pref-btn:hover { background:rgba(255,255,255,.18); }
+  #idmp-menubtn { width:28px; height:24px; border:none; border-radius:4px; background:rgb(0,147,249); color:#fff; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
+  #idmp-user { align-self:stretch; display:flex; flex-direction:column; align-items:flex-end; font-size:12px; white-space:nowrap; } #idmp-ctx { margin-top:4.2px; height:17px; line-height:17px; cursor:pointer; padding:0 4px; } #idmp-user-links { display:flex; align-items:center; margin-top:3.6px; height:18px; }
+  #idmp-user-links button { border:none; background:none; color:inherit; font:inherit; padding:0 2px 0 4px; height:18px; cursor:pointer; } #idmp-user-links button:hover { text-decoration:underline; } #idmp-user-links i { width:1px; height:13px; margin:0 4.5px; background:rgba(0,0,0,.25); }
   #idmp-tree-bar { border-top:1px solid var(--idmp-border); padding:4px 8px; } #idmp-tree-expand { border:1px solid var(--idmp-border); border-radius:4px; background:#fff; padding:3px 10px; cursor:pointer; } #idmp-tree-expand.on { background:var(--idmp-sel); }
   .gs-tabs { display:flex; border-bottom:1px solid var(--idmp-border); } .gs-tab { border:none; background:none; height:32px; padding:3px 13px; cursor:pointer; font:inherit; } .gs-tab.sel { border-bottom:2px solid var(--idmp-blue); }
   .gs-list { overflow:auto; min-height:40px; } .gs-row { display:flex; align-items:center; gap:7px; min-height:32px; padding:2px 8px; cursor:pointer; font-size:13px; } .gs-row:hover, .gs-row.sel { background:var(--idmp-hover); } .gs-row .nm { flex:1; } .gs-row b { color:#c0392b; }
@@ -76,16 +68,14 @@
   .fav-row { display:flex; align-items:center; gap:6px; padding:3px; cursor:pointer; } .fav-row:hover, .fav-row.sel { background:var(--idmp-hover); } .fav-row .nm { flex:1; } .fav-kids { padding-left:14px; } .fav-kids[hidden] { display:none; } #idmp-west .ri-item { display:block; padding:3px; color:var(--idmp-text); text-decoration:none; overflow-wrap:anywhere; } #idmp-west .ri-item:hover { background:var(--idmp-hover); }
   .df-mask { position:fixed; inset:0; background:rgba(0,0,0,.3); z-index:140; display:flex; align-items:center; justify-content:center; } .df-box { background:#fff; min-width:325px; max-width:94vw; border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.3); } .df-head { display:flex; justify-content:space-between; font-weight:600; padding:8px 12px; border-bottom:1px solid var(--idmp-border); } .df-head button, .df-mid button { border:none; background:none; font-size:18px; cursor:pointer; }
   .df-body { padding:12px; font-size:13px; } .df-body input:not([type=checkbox]) { width:100%; height:28px; } .df-chk { display:block; margin:6px 0; } .df-foot { display:flex; justify-content:flex-end; gap:6px; padding:8px 12px; border-top:1px solid var(--idmp-border); } .df-foot button { padding:4px 20px; cursor:pointer; } .df-lists { display:flex; gap:8px; align-items:center; } .df-lists select { width:240px; } .df-h { font-weight:600; padding-bottom:4px; }
+  .df-text { white-space:pre-line; line-height:17px; } .df-l { display:block; margin:10px 0 6px; } .df-gap { flex:1; } .df-line { padding:3px 10px; } .df-file { display:inline-flex; align-items:center; gap:4px; margin-right:10px; } .df-filex { border:none; background:none; cursor:pointer; color:#c0392b; font-size:14px; } .df-files { min-height:26px; }
+  .df-request { width:400px; height:600px; max-height:94vh; display:flex; flex-direction:column; } .df-request .df-body { flex:1; overflow:auto; } .df-request select { width:200px; height:24px; } .df-request textarea { width:95%; height:150px; }
+  .df-email { width:80vw; height:80vh; display:flex; flex-direction:column; } .df-email .df-body { flex:1; min-height:0; display:flex; flex-direction:column; } .df-mail { display:grid; grid-template-columns:10% 90%; gap:6px 0; align-items:center; } .df-mail .df-ml { text-align:right; padding-right:8px; } .df-search { display:flex; } .df-search input { flex:1; } .df-mail .df-chk { margin:0; }
+  .df-edbar { display:flex; flex-wrap:wrap; gap:2px; border:1px solid var(--idmp-border); border-bottom:none; padding:4px; margin-top:8px; } .df-edbar button { min-width:28px; height:26px; border:none; background:none; cursor:pointer; } .df-edbar button:hover { background:var(--idmp-hover); } .df-editor { flex:1; min-height:80px; border:1px solid var(--idmp-border); overflow:auto; padding:8px; }
+  #idmp-pref { width:230px; padding:5px 4px; } #idmp-pref .df-chk { margin:4px 9px; height:17px; line-height:17px; display:flex; align-items:center; gap:4px; cursor:pointer; } #idmp-pref .df-chk input { width:18px; height:18px; margin:0; } #idmp-pref .df-link { padding:2.5px 6px; height:22px; } #idmp-pref .df-space { height:20px; } #idmp-pref .df-save { align-self:flex-end; font-size:16px; margin-top:5px; } .df-notes { padding:0 9px; } .df-notes input { width:100%; height:24px; } .df-notes[hidden] { display:none; }
   .df-pop { position:fixed; z-index:141; background:#fff; color:var(--idmp-text); border:1px solid var(--idmp-border); border-radius:4px; box-shadow:0 8px 32px rgba(0,0,0,.18); display:flex; flex-direction:column; min-width:160px; padding:4px; } .df-pop button { text-align:left; border:none; background:none; padding:7px 10px; cursor:pointer; font:inherit; } .df-pop button:hover { background:var(--idmp-hover); }
   body.idmp-signin #idmp-menu, body.idmp-signin #idmp-help, body.idmp-signin .idmp-split, body.idmp-signin #idmp-help-btn { display:none !important; }
   #idmp-header .spacer { flex:1; }
-  #idmp-header .ctx { font-size:12px; opacity:.92; white-space:nowrap; }
-  #idmp-header .hbtns { display:flex; gap:2px; }
-  #idmp-header .hbtns button {
-    width:32px; height:32px; border:none; background:transparent; color:#fff; cursor:pointer;
-    border-radius:4px; display:flex; align-items:center; justify-content:center;
-  }
-  #idmp-header .hbtns button:hover { background:rgba(255,255,255,0.18); }
   /* §P3-REOPENED: ShowMe/Help is the clean 'showme' side-strip pill on THIS surface, so suppress the shared
      help_overlay.js floating 'NeedHelp?' checkbox here (the pill drives #needHelpCk; the checkbox still exists in
      the DOM, just hidden — toggling it programmatically keeps working). Scoped to idempiere.html; erp.html keeps it. */
@@ -205,7 +195,10 @@
     flex:0 0 auto; display:flex; align-items:flex-end; gap:2px; padding:6px 8px 0; background:var(--idmp-bg);
     border-bottom:1px solid var(--idmp-border); overflow-x:auto; min-height:34px;
   }
-  .idmp-wintab {
+  #idmp-menu, #idmp-help { min-width:0; overflow:hidden; } #idmp-help { overflow-y:auto; }
+  .idmp-tabtools { position:sticky; right:0; margin-left:auto; display:flex; gap:2px; align-self:center; } .idmp-tabtools button { border:none; background:var(--idmp-bg); color:var(--idmp-text); cursor:pointer; height:24px; padding:0 6px; font-size:12px; white-space:nowrap; } body.idmp-help-off .idmp-tabtools { margin-right:28px; } #idmp-tablist .sel { font-weight:600; }
+  .idmp-hometab.active { background:var(--idmp-panel); color:var(--idmp-text); font-weight:600; } #idmp-tree.flat .idmp-children .idmp-node:has(> .idmp-children) { display:none; } .idmp-split { touch-action:none; cursor:col-resize; } .idmp-split .arrow { cursor:pointer; }
+  .idmp-wintab, .idmp-hometab { white-space:nowrap;
     display:flex; align-items:center; gap:6px; padding:6px 12px; background:#dde4ec; cursor:pointer;
     border:1px solid var(--idmp-border); border-bottom:none; border-radius:6px 6px 0 0; font-size:13px; color:var(--idmp-muted);
   }
@@ -472,6 +465,7 @@
   .idmp-login-info .idmp-info-creator { margin-top:7px; padding-top:7px; border-top:1px solid #f3f5f8; color:#9aa4b1; }
   .idmp-login-info .idmp-info-creator a { color:#5a6675; text-decoration:none; font-weight:600; }
   .idmp-login-info .idmp-info-creator a:hover { text-decoration:underline; }
+  .idmp-login-defaults { font-size:12px; font-weight:600; margin:13px 0 0; } #idmp-login-langslot .idmp-login-lang { justify-content:space-between; margin:13px 0 5px; }
   .idmp-login-label { font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:var(--idmp-muted); margin:13px 0 5px; }
   .idmp-login-list { display:flex; flex-direction:column; gap:6px; max-height:48vh; overflow:auto; }
   .idmp-login-user { display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--idmp-border);
@@ -525,7 +519,7 @@
   /* ── Mobile adaptation (desktop is exact; mobile may adapt) ── */
   @media (max-width:760px) {
     #idmp-header #idmp-burger { display:flex; }
-    #idmp-title { display:none; } #idmp-gsearch { flex:1 1 60px; min-width:0; } #idmp-pref-btn { padding:0 3px; font-size:11px; } #idmp-lang { max-width:64px; } #idmp-gpop { position:fixed; top:46px; left:2vw; } #idmp-menupop { left:2vw; }
+    #idmp-logo { min-width:20px; } #idmp-gsearch { flex:1 1 60px; min-width:0; } #idmp-user { justify-content:center; } #idmp-ctx { margin-top:0; } #idmp-user-links { display:none; } #idmp-gpop { position:fixed; top:46px; left:2vw; } #idmp-menupop { left:2vw; }
     #idmp-menu {
       position:fixed; top:46px; bottom:0; left:0; z-index:25; flex-basis:80vw; max-width:320px;
       transform:translateX(-105%); transition:transform .22s ease; box-shadow:2px 0 12px rgba(0,0,0,0.2);
@@ -537,7 +531,6 @@
     .idmp-fld label { flex-basis:110px; }
     /* the header breadcrumb (#idmp-ctx) is nowrap and shoved the role/home/help buttons off the right edge at
        390px; it duplicates the bottom status bar, so drop it on mobile and keep the buttons reachable. */
-    #idmp-header .ctx { display:none; }
     /* MOBILE_CARDS.md §2 — the multi-column grid is the DESKTOP surface; on phone show the .acc cards instead. */
     .idmp-grid { display:none; }
     .idmp-cards { display:block; }
@@ -577,15 +570,21 @@
       </div>
     </div>
     <div id="idmp-login-step2" style="display:none">
-      <div class="idmp-login-label" data-i18n="login.role">Role</div>
+      <!-- RolePanel.java:300-440: Tenant, Role, Defaults: Org, Warehouse, Language (the card's own language box moves in here); the same page serves the sign-in and Change Role -->
+      <div class="idmp-login-label" data-i18n="login.client" data-msg="Client">Tenant</div>
+      <select id="idmp-login-client"></select>
+      <div class="idmp-login-label" data-i18n="login.role" data-msg="Role">Role</div>
       <select id="idmp-login-role"></select>
-      <div class="idmp-login-label" data-i18n="login.client">Client</div>
-      <input id="idmp-login-client" readonly>
-      <div class="idmp-login-label" data-i18n="login.org">Organisation</div>
+      <div class="idmp-login-defaults" data-msg="Defaults">Defaults</div>
+      <div class="idmp-login-label" data-i18n="login.org" data-msg="Organization">Org</div>
       <select id="idmp-login-org"></select>
+      <div class="idmp-login-label" data-msg="Warehouse">Warehouse</div>
+      <select id="idmp-login-warehouse"></select>
+      <div id="idmp-login-langslot"></div>
       <div class="idmp-login-actions">
-        <button id="idmp-login-back" class="ghost" data-i18n="login.back">&lsaquo; Back</button>
-        <button id="idmp-login-ok" class="primary" data-i18n="login.ok">Log In &rsaquo;</button>
+        <button id="idmp-login-ok" class="primary" data-msg="OK">OK</button>
+        <button id="idmp-login-back" class="ghost" data-msg="Cancel">Cancel</button>
+        <button id="idmp-login-help" class="ghost" data-msg="Help">Help</button>
       </div>
       <div id="idmp-login-note" class="idmp-login-note"></div>
     </div>
@@ -609,18 +608,15 @@
 <div id="idmp-header">
   <button id="idmp-burger" class="hbtns" title="Menu" data-i18n-title="hdr.menu">&#9776;</button>
   <span id="idmp-logo"><img src="theme/default/images/header-logo.png" alt=""></span>
-  <span id="idmp-title">Kernel-ERP</span>
-  <span id="idmp-gsearch"><input id="idmp-search" type="text" autocomplete="off"><div id="idmp-gpop" hidden></div></span>
-  <button id="idmp-menubtn" type="button" title="Menu Alt+M" aria-label="Menu Alt+M">&#9776;</button>
+  <span id="idmp-gsearch"><input id="idmp-search" type="text" autocomplete="off"><button id="idmp-search-btn" type="button" tabindex="-1" aria-label="Search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4.5 4.5"/></svg></button><div id="idmp-gpop" hidden></div></span>
+  <button id="idmp-menubtn" type="button" title="Menu Alt+M" aria-label="Menu Alt+M"><svg width="14" height="12" viewBox="0 0 14 12" fill="currentColor"><path d="M5 0h4v3.4H7.6V5.3h4.8v3.1H14V12h-4V8.4h1.2V6.5H7.6v1.9H9V12H5V8.4h1.4V6.5H2.8v1.9H4V12H0V8.4h1.6V5.3h4.8V3.4H5z"/></svg></button>
+  <span id="idmp-sysmsg"></span>
   <span class="spacer"></span>
-  <span class="ctx" id="idmp-ctx">&mdash;</span>
-  <span class="hbtns">
-    <!-- FUNDAMENTAL LAW (2026-06-18): the iDempiere surface is indistinguishable from real iDempiere — zero
-         learning curve. The header keeps ONLY iDempiere-native bits (menu · logo · search · role/client ctx ·
-         role-switch/logout). Non-iDempiere controls (Share, Home/engine-view, etc.) live in the pill rail. -->
-    <select id="idmp-lang" class="idmp-lang-sel" title="Language" aria-label="Language"></select><!-- UI locale switch (ERP_UI_LOCALES.md §L4): in place, keeps session + open window + record -->
-    <button id="idmp-pref-btn" type="button" style="width:auto">Preference</button>
-    <button id="idmp-switch-btn" title="Log out" data-i18n-title="hdr.logout">&#8676;</button>
+  <span id="idmp-user">
+    <!-- FUNDAMENTAL LAW (2026-06-18): the iDempiere surface is indistinguishable from real iDempiere: header.zul's user panel, nothing more (§LF-SHELL). Non-iDempiere controls live in the pill rail;
+         the language is chosen on the sign-in page and in Change Role, as legacy. The texts are AD_Message rows (desktop_user.js). -->
+    <span id="idmp-ctx"></span>
+    <span id="idmp-user-links"><button id="idmp-feedback-btn" type="button"></button><i></i><button id="idmp-pref-btn" type="button"></button><i></i><button id="idmp-role-btn" type="button"></button><i></i><button id="idmp-switch-btn" type="button"></button></span>
   </span>
 </div>
 
@@ -667,21 +663,21 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=9b46adb1"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_seed_equal_overlay.js?v=3c812ade"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="boot_overlays.js?v=be03abf9"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=3bd5e013"></script><script src="ad_shell_overlay.js?v=ea811406"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=fc218f89"></script><script src="boot_overlays.js?v=124218e8"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
 <script src="clog.js?v=4d2686d0"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
-<script src="ad_message_overlay.js?v=d2d60153"></script>
+<script src="ad_message_overlay.js?v=a387d4b4"></script>
 <script src="about_window.js?v=9a685150"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
 <script src="ad_process.js?v=fb970a29"></script>
 <script src="ad_find.js?v=3926552f"></script>
-<script src="ad_recent.js?v=ab413e04"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=9a35f082"></script>
+<script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=594e4134"></script><script src="desktop_user.js?v=0296d195"></script>
 <script src="ad_toolbar.js?v=1b8b95a4"></script>
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
@@ -692,7 +688,7 @@
      decisions to window.AdAccess instead of computing them independently. -->
 <script src="ad_access.js?v=f43f4372"></script>
 <script src="doc_actions.js?v=f9432707"></script><!-- the ONE getValidActions + checkActionAccess join (page, seam, door) -->
-<script src="idmp_session.js?v=809754b7"></script>
+<script src="idmp_session.js?v=90279b7e"></script>
 <!-- DESCRIPTOR SEAM (IDEMPIERE_2.md §pivot, renderer #2) — one chrome, N dictionaries. AD = first descriptor
      (facets ARE ADParser/ADData/IdmpSession above, verbatim). MUST load after those three. -->
 <script src="erp_descriptor.js?v=8032944a"></script>
@@ -735,16 +731,16 @@
 <script src="ad_gridtab.js?v=037178b0"></script>
 <script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
-<script src="plugin_registry.js?v=9ec1b73a"></script>
+<script src="plugin_registry.js?v=c3643dad"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
      Engine == bim-compiler build/erp source (headless-proven W-NINJA-PILL). Load order: model→stage→bundle→create
      (bundle/create capture their deps at module-load) →starter, BEFORE plugin_overlay.js (the DOM host). -->
-<script src="ninja_model.js?v=be6c686b"></script>
-<script src="ninja_stage.js?v=13424a3c"></script>
+<script src="ninja_model.js?v=bd1ff3e6"></script>
+<script src="ninja_stage.js?v=06142123"></script>
 <script src="ninja_bundle.js?v=8e2a3057"></script>
 <script src="ninja_create.js?v=18f8159d"></script>
 <script src="ninja_starter.js?v=4edaa207"></script>
-<script src="ninja_export.js?v=1f94291c"></script>
+<script src="ninja_export.js?v=424a3260"></script>
 <script src="pg_view_sql.js?v=11ee8ab5"></script>  <!-- ONE Postgres->SQLite view translator (core views + plugin packs), ERP_FRIENDLY_OPS_LENS.md §24 -->
 <script src="pipo_packin.js?v=1c155a53"></script>
 <script src="pipo_packout.js?v=1c6b7b7b"></script>  <!-- Pack Out to a real 2Pack (ERP_FRIENDLY_OPS_LENS.md §25) -->  <!-- Pack In of a bundle's 2Packs (bim-compiler ERP_FRIENDLY_OPS_LENS.md §20.A/§22) -->
@@ -794,14 +790,14 @@
 <script src="ad_ddl_notnull.js?v=1ac81663"></script><script src="model_layer.js?v=f2958e4d"></script>
 <script src="doc_peek.js?v=559271cc"></script>
 <script src="model_initial_defaults.js?v=6b32d6e4"></script><!-- GENERATED setInitialDefaults of every model class (bim-compiler MIGRATE_INSTALL_TENANT.md §G1-SPEC, W-GENESIS-COMPLETE) -->
-<script src="model_trade.js?v=5fbcf1e4"></script>
+<script src="model_trade.js?v=fd084138"></script>
 <script src="model_ctor.js?v=7fea3ca7"></script>
 <script src="model_cost.js?v=5916c1d5"></script>
 <script src="model_match.js?v=3c75280a"></script>
 <script src="model_order.js?v=943e66d9"></script>
 <script src="model_invoice.js?v=1af94a53"></script>
 <script src="request_changed.js?v=4bd94938"></script>
-<script src="model_master.js?v=e06b9cb0"></script>
+<script src="model_master.js?v=3f6642d3"></script>
 <script src="model_rma.js?v=d8e96d21"></script>
 <script src="model_project.js?v=e3457624"></script>
 <script src="model_projectissue.js?v=7d97ffc0"></script>
@@ -817,7 +813,7 @@
 <script src="model_depositbatch.js?v=c084831b"></script><!-- MDepositBatch + line hooks DocAction, W-DOCACTION-4 -->
 <script src="model_inoutconfirm.js?v=a5f57b3e"></script><!-- MInOutConfirm + line hooks DocAction, W-DOCACTION-4 -->
 <script src="invoice_open.js?v=26030368"></script><script src="goal_engine.js?v=2ef1fc0f"></script><script src="model_pa.js?v=6078d8d3"></script><!-- CAPEX_DASHBOARD.md §5.24: the PA engine is CORE (MGoal); model_pa.js = the PA_Goal model class (MGoal.afterSave), W-PA-EDITOR -->
-<script src="model_post.js?v=ae8305d1"></script>
+<script src="model_post.js?v=e2cbb3d1"></script>
 <!-- §CP-SCRIPTS (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP) — the callout runtime + verbatim callout/process ports.
      Generated by bim-compiler scripts/pilot/cp_sync_tags.py; after bigdecimal.js + model_layer.js. -->
 <script src="ad_callout.js?v=4b128a8c"></script>
@@ -963,9 +959,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=9b2a92ef"></script>
+<script src="crud_core.js?v=d2dffba0"></script>
 <script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=c661cc83"></script>
+<script src="crud_overlay.js?v=72ac7fa4"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -1006,7 +1002,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // <script> append (odoo_descriptor.js itself loads its two JSON artifacts the same synchronous way, for
   // the same reason: structure.init(db) is called un-awaited at boot). A failed fetch is logged and the
   // chrome falls through to AD — never a blank screen.
-  var LAZY_DICTS = { odoo: 'odoo_descriptor.js?v=dc7e7062' };
+  var LAZY_DICTS = { odoo: 'odoo_descriptor.js?v=d51473b3' };
   function _ensureDictionary(name) {
     var src = LAZY_DICTS[name];
     if (!src) return false;                                   // not a lazy dictionary (e.g. 'ad') — nothing to do
@@ -1196,6 +1192,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         mTbl++;
       });
       sdb.close();
+      window.BootOverlays.arrived(db);   // the arrived roles' access, before the persist below (legacy PackInHandler.updateRoleAccess)
       var clAfter = (SES && db) ? SES.listClients(db).length : -1;
       console.log('§IDEMPIERE shard-in ' + shardFile + ' tables=' + mTbl + ' rows=' + mRow + ' clients=' + clBefore + '→' + clAfter);
       // INSTALL = make it STICK: persist the merged tenant into the resident cache so the migrated client survives
@@ -1342,10 +1339,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         img.setAttribute('src', pick.url);
       }
       function apply(d) {
-        d = d || window.__idmpDb; var s = small(d), l = large(d), t = document.getElementById('idmp-title');
+        d = d || window.__idmpDb; var s = small(d), l = large(d);
         put(document.querySelector('#idmp-logo img'), document.getElementById('idmp-logo'), s, SMALL_DEF, 'small');
         put(document.querySelector('.idmp-login-mark img'), document.querySelector('.idmp-login-mark'), l, LARGE_DEF, 'large');
-        if (t) t.style.display = s.src === 'theme' ? '' : 'none';   // an installation's own logo stands alone, as the legacy header shows it
         console.log('§THEME_LOGO small=' + s.url + ' (' + s.src + ') large=' + l.url + ' (' + l.src + ')');
       }
       return { apply: apply, smallLogo: small, largeLogo: large };
@@ -1398,7 +1394,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       try {
         ErpI18n.bindDb(db);
         await ErpI18n.loadCatalogue();
-        ErpI18n.picker($('idmp-login-lang')); ErpI18n.picker($('idmp-lang'));
+        ErpI18n.picker($('idmp-login-lang'));
         ErpI18n.onChange(_i18nRerender);
         var _lang0 = ErpI18n.initial();
         if (_lang0 !== ErpI18n.BASE) await ErpI18n.set(_lang0, { noPersist: true });
@@ -1504,7 +1500,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   var _loginStepNow = null;   // which login step is on screen — the locale switch re-renders it in place (§L4)
   function loginStep0(tenants, demos) {
-    _loginStepNow = 0;
+    _loginStepNow = 0; _loginHead();
     $('idmp-login-step1').style.display = 'none';
     $('idmp-login-step2').style.display = 'none';
     $('idmp-login-step0').style.display = '';
@@ -1619,7 +1615,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     };
   }
   function loginStep1() {
-    _loginStepNow = 1;
+    _loginStepNow = 1; _loginHead();
     $('idmp-login-step0').style.display = 'none';
     $('idmp-login-step2').style.display = 'none';
     $('idmp-login-step1').style.display = '';
@@ -1633,39 +1629,66 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       row.appendChild(el('span', 'av', (u.name || '?').charAt(0).toUpperCase()));
       row.appendChild(el('span', 'nm', u.name));
       if (!u.hasRoles) row.appendChild(el('span', 'tag', _T('login.noRoles', '(no roles)')));   // seed reality — named, not dropped
-      else row.addEventListener('click', function () { _loginUser = u; loginStep2(u); });
+      else row.addEventListener('click', function () { _loginUser = u; _loginLanguage(u.id); loginStep2(u); });
       host.appendChild(row);
     });
   }
-  function loginStep2(u) {
-    _loginStepNow = 2;
+  // The role page (RolePanel.java): the sign-in's second step and Change Role are ONE page. `back` = the session Change Role came from (RolePanel.changeRole :860-875): it stands on that session's
+  //   role, organisation and warehouse, and Cancel signs in with them again (onEvent A_CANCEL). Else it stands on what the user's last sign-in stored, or on the first of each list (updateRoleList :536-583).
+  var _loginBack = null;
+  function loginStep2(u, back) {
+    _loginStepNow = 2; _loginBack = back || null;
     $('idmp-login-step0').style.display = 'none';
     $('idmp-login-step1').style.display = 'none';
     $('idmp-login-step2').style.display = '';
-    var roleSel = $('idmp-login-role'); roleSel.innerHTML = '';
-    var roles = SES.rolesForUser(db, u.id);
-    // tenant chosen → show only that client's roles (so the readonly Client field matches the picked tenant)
-    if (_loginClient) { var f = roles.filter(function (r) { return r.clientId === _loginClient.id; }); if (f.length) roles = f; }
-    roles.forEach(function (r) { var o = el('option', null, r.name); o.value = r.id; roleSel.appendChild(o); });
-    function syncRole() {
-      var rid = Number(roleSel.value);
-      var client = SES.clientFor(db, rid);
-      $('idmp-login-client').value = client ? (client.name + ' (' + client.id + ')') : '';
-      var orgSel = $('idmp-login-org'); orgSel.innerHTML = '';
-      SES.orgsForRole(db, rid).forEach(function (o) { var op = el('option', null, o.name); op.value = o.id; orgSel.appendChild(op); });
-    }
-    roleSel.onchange = syncRole; syncRole();
-    $('idmp-login-note').textContent = u.name + ' · ' + roles.length + ' role(s) — context selection, not authentication';
+    $('idmp-login-langslot').appendChild(document.querySelector('.idmp-login-lang')); document.querySelector('.idmp-login-sub').style.display = 'none';
+    var sel = { client: $('idmp-login-client'), role: $('idmp-login-role'), org: $('idmp-login-org'), wh: $('idmp-login-warehouse') }, all = SES.rolesForUser(db, u.id);
+    var kept = back ? { Client: back.client.id, Role: back.role.id, Organization: back.org ? back.org.id : 0, Warehouse: back.warehouse ? back.warehouse.id : '' } : _signinPrefs(u.id);
+    var fill = function (s, list, want) { s.innerHTML = ''; list.forEach(function (o) { var op = el('option', null, o.name); op.value = o.id; s.appendChild(op); }); if (list.some(function (o) { return String(o.id) === String(want); })) s.value = String(want); s.disabled = list.length === 1; };
+    var syncWh = function () { fill(sel.wh, SES.warehousesForOrg(db, Number(sel.org.value)), kept.Warehouse); sel.wh.disabled = false; };
+    var syncOrg = function () { fill(sel.org, SES.loginOrgs(db, Number(sel.role.value), u.id), kept.Organization); syncWh(); };
+    var syncRole = function () { fill(sel.role, all.filter(function (r) { return r.clientId === Number(sel.client.value); }), kept.Role); syncOrg(); };
+    var clients = {}, cl = []; all.forEach(function (r) { if (!clients[r.clientId]) { clients[r.clientId] = 1; cl.push(SES.clientFor(db, r.id)); } });
+    fill(sel.client, cl, back ? kept.Client : _loginClient ? _loginClient.id : kept.Client); sel.client.onchange = syncRole; sel.role.onchange = syncOrg; sel.org.onchange = syncWh; syncRole();
+    _loginLabels(); $('idmp-login-note').textContent = '';
+    console.log('§LOGIN-ROLEPAGE user=' + u.id + ' change=' + !!back + ' role=' + sel.role.value + ' org=' + sel.org.value + ' warehouse=' + sel.wh.value + ' stored=' + JSON.stringify(kept));
+  }
+  function _loginLabels() {   // the role page's texts are AD_Message rows; in another language Tenant, Role and Org are the catalogue's (the same elements), the rest the pack's messages
+    var base = !window.ErpI18n || ErpI18n.lang === ErpI18n.BASE, step2 = _loginStepNow === 2, tt = document.querySelector('.idmp-login-title');
+    document.querySelectorAll('#idmp-login-step2 [data-msg]').forEach(function (n) { var v = n.getAttribute('data-msg'), t = base ? _findMsg(v, n.textContent) : n.hasAttribute('data-i18n') ? null : ErpI18n.msg(v); if (t) n.textContent = String(t).trim(); });
+    if (step2) tt.textContent = _msgL('SelectRole', 'Select Role');
+  }
+  function _loginHead() { var tt = document.querySelector('.idmp-login-title'), l = document.querySelector('.idmp-login-lang'); if (l.parentNode.id === 'idmp-login-langslot') { tt.parentNode.insertBefore(l, tt); document.querySelector('.idmp-login-sub').style.display = ''; if (window.ErpI18n) ErpI18n.applyDom(tt.parentNode); } }   // back on the first steps: the card's own head
+  function _loginLanguage(uid) {   // LoginPanel.onUserIdChange :622-640: the page takes the language of the user's last sign-in
+    var l = _signinPrefs(uid).Language, s = $('idmp-login-lang'); if (!window.ErpI18n || !l) return;
+    var o = [].slice.call(s.options).filter(function (x) { return x.value === l; })[0]; if (o && o.value !== ErpI18n.lang) { s.value = o.value; ErpI18n.set(o.value); }
+  }
+  function _signinPrefs(uid) {   // UserPreference.loadPreference: the user's own rows (client = the user's), no window
+    var o = {}; _sqlRows("SELECT p.attribute AS a, p.value AS v FROM ad_preference p JOIN ad_user u ON u.ad_user_id=p.ad_user_id AND u.ad_client_id=p.ad_client_id WHERE p.ad_user_id=" + Number(uid) + " AND p.isactive='Y' AND p.preferencefor='W' AND p.ad_window_id IS NULL AND p.ad_process_id IS NULL").forEach(function (r) { o[r.a] = r.v; }); return o;
   }
   function doLogin() {
     var rid = Number($('idmp-login-role').value);
     var oid = Number($('idmp-login-org').value);
-    _session = SES.buildContext(db, _loginUser.id, { roleId: rid, orgId: oid });
+    _signIn(_loginUser, { roleId: rid, orgId: oid, warehouseId: Number($('idmp-login-warehouse').value) || 0 });
+  }
+  function _signIn(u, choice) {
+    _session = SES.buildContext(db, u.id, choice);
     if (!_session) { $('idmp-login-note').textContent = 'That user has no roles — cannot log in.'; return; }
-    $('idmp-login').style.display = 'none';
+    _loginBack = null; $('idmp-login').style.display = 'none';
     if (window.PluginRelease) window.PluginRelease.close();   // F5: the Plugins & Releases modal was opened from the sign-in page; it must not float over the next screen
     applySession();
   }
+  function _loginCancel() {   // Cancel: from Change Role back into the role as it was; from the sign-in back to its first page
+    var s = _loginBack; if (!s) return loginStep1(); console.log('§CHANGE-ROLE cancel -> role=' + s.role.id);
+    _signIn(s.user, { roleId: s.role.id, orgId: s.org ? s.org.id : 0, warehouseId: s.warehouse ? s.warehouse.id : 0 });
+  }
+  // UserPanel.onEvent :205-275: Log Out and Change Role ask first when a window holds unsaved changes (DefaultDesktop.isPendingWindow :1106)
+  function _leaveDesktop(then) {
+    var dirty = _formNeedsSave() || !!(_other && _in(_frame === 'H' ? 'P' : 'H', _formNeedsSave)), go = function () { _newMode = null; _openWins = {}; _activeWin = null; renderWinTabs(); _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); then(); };
+    if (!dirty) return go(); var m = _sqlRows("SELECT msgtext AS t, msgtip AS p FROM ad_message WHERE value='ProceedWithTask?'")[0] || {};
+    _askDelete(function (yes) { console.log('§PENDING-ASK proceed=' + yes); if (yes) go(); }, [m.t, m.p].filter(Boolean).join('\n'));
+  }
+  function _changeRole() { _leaveDesktop(function () { var s = _session; _loginUser = s.user; _loginClient = s.client; $('idmp-login').style.display = 'flex'; loginStep2(s.user, s); _syncPillStage(); console.log('§CHANGE-ROLE open role=' + s.role.id); }); }
   // §UDP-8 — AD_Session (bim-compiler prompts/ERP_DEPTH_FILM.md §UDP-8; Witness: W-UDP8-LIVE). Legacy writes one row per login
   //   (AdempiereWebUI.java:317 -> MSession(ctx, Remote_Addr, Remote_Host, WebSession) :194-210: ServerName, Remote_Addr/Host, WebSession,
   //   Description = version, AD_Role_ID, LoginDate = #Date) and logout() sets Processed='Y' (:314-320); the Session Audit window and
@@ -1729,21 +1752,19 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // T-0 item 4 (prompts/RESUME_ERP_T0_TRUTH_MAINTENANCE.md) — record-level access gate seam for
     // crud_core.js's recordAccessGate (canView AccessLevel + org/client scope, W-ACCESS-HARDEN-proven
     // headless). A closure over THIS session's db + role so crud_core.js never needs a raw db handle.
+    window.APP.readOnlySession = _userPreference().isreadonlysession === 'Y';   // PO.checkReadOnlySession :2660-2682, asked by crud_core.readOnlyRefusal
     window.APP.gateRecordFor = function (tableAccessLevel, record) {
       return SES.gateRecordFor(db, _session.role.id, tableAccessLevel, record);
     };
     console.log('§ACTOR login user=' + _session.user.id + ' app.actor=' + window.APP.actor + ' client=' + window.APP.clientId + ' org=' + window.APP.orgId + ' role=' + window.APP.roleId);
     _buildUserNameMap();   // Task 2 — AD_User_ID → Name for the change-log (iDempiere shows names, not ids)
     _helpPanelBind();      // §7 P1b — the East Tool Tip panel (W-FIELD-HELP F3)
-    // header context bar — live Client · Role · Org (replaces the old static string)
-    var orgLabel = _session.org ? _session.org.name.replace(/\s*\(.*\)/, '') : '—';
-    $('idmp-ctx').textContent = _session.client.name + ' · ' + _session.role.name + ' · ' + orgLabel;
     // a role change can revoke window access — close any open windows, reset to placeholder
     _openWins = {}; _activeWin = null; renderWinTabs();
     $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
     $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '<br>Menu + data scoped to <b>' + _session.role.name + '</b>.</div>';
     buildMenu();   // role-scoped
-    if (window.DesktopFrame) DesktopFrame.login();
+    if (window.DesktopFrame) DesktopFrame.login({ Language: window.ErpI18n ? ErpI18n.lang : 'en_US', Role: _session.role.id, Client: _session.client.id, Organization: _session.org ? _session.org.id : 0, Warehouse: _session.warehouse ? _session.warehouse.id : 0 });
     console.log('§IDEMPIERE-LOGIN user=' + _session.user.name + ' roles=' + (_session.roles ? _session.roles.length : '?') +
       ' client=' + _session.client.name + '(' + _session.client.id + ')' +
       ' org=' + (_session.org ? _session.org.name.replace(/\s.*/, '') : '-') +
@@ -1787,6 +1808,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var loginOn = $('idmp-login') && $('idmp-login').style.display !== 'none';
     if (loginOn && _loginStepNow === 0) loginStep0(SES.listClients(db), _demoTenants());
     else if (loginOn && _loginStepNow === 1) loginStep1();
+    else if (loginOn && _loginStepNow === 2) _loginLabels();
+    if (_session && window.DesktopUser) DesktopUser.draw();
     var body = 'none';
     if (_session) {
       // keep the menu tree exactly as the user left it: open folders, active leaf, scroll, filter text
@@ -1876,7 +1899,28 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     openNew: function (n) { _dirtyGuard(function () { var w = Number(n.windowId); _needBundles(_windowTriggers(w), function () { _openWindowNow(w, n.name); _openCreate(); }); }); }, newable: function (w) { return _newable(Number(w)); },
     recentItems: function (cb) { _recentItems(cb); }, recentRemove: function (id, cb) { _recentRemove(id, cb); }, zoom: function (w, c, v) { _dirtyGuard(function () { _zoom(w, c, v, 'frame'); }); }, redrawHome: function () { if (window.OverlayHome) OverlayHome.redraw(); },
     windowAccess: function (w) { return !!(_session && _session.winSet && _session.winSet[Number(w)]); }, windowName: function (w) { var r = _sqlRows('SELECT name FROM ad_window WHERE ad_window_id=' + Number(w))[0]; return r ? (window.ErpI18n && ErpI18n.windowName ? ErpI18n.windowName(Number(w), r.name) : r.name) : ''; },
-    identify: function (t, id) { return ADD.resolveFK(db, t + '_ID', id) || String(id); }, msg: _msgL, config: function (n) { return (_sysConfig(n, (window.APP || {}).clientId) || {}).v; } }); });
+    identify: function (t, id) { return ADD.resolveFK(db, t + '_ID', id) || String(id); }, msg: _msgL, session: function () { return _session; }, changeRole: _changeRole, logout: function () { _leaveDesktop(function () { showLogin('user'); }); }, tell: function (t) { _askDelete(null, t); $('idmp-delete-ov').style.zIndex = 150; },
+    element: function (c) { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE lower(columnname)='" + c.toLowerCase() + "'")[0]; return r && r.n ? r.n : c; }, roleOrgs: function () { return SES.roleOrgAccess(db, _session.role.id); },
+    canUpdate: function (t, lvl) { var rc = SES.roleContextFor(db, _session.role.id); return !!rc && rc.canUpdate(_session.client.id, Number((window.APP || {}).orgId) || 0, Number(t), lvl).allowed; },
+    lookup: _lookupList, attach: function (t, id, files) { return _attLoad().then(function (AT) { return AT ? AT.save(_attHost(), { tableId: t, recordId: id }, null, files.map(function (f) { return { name: f.name, data: f.data, size: f.data.length }; }), '').then(function (r) { return r.ok; }) : false; }); },
+    save: _saveModel, prefWindow: function () { return 200073; }, prefSaved: function (v) { window.APP.readOnlySession = v.isreadonlysession === 'Y'; console.log('§USERPREF autocommit=' + v.autocommit + ' autonew=' + v.autonew + ' readonly=' + v.isreadonlysession); }, config: function (n) { return (_sysConfig(n, (window.APP || {}).clientId) || {}).v; } }); });
+  // one new record through the model layer (PO.saveEx: defaults, beforeSave, DocumentNo), one signed group: cb({ ok, id, error })
+  function _saveModel(table, fields, cb) {
+    var c = window.__crud, ML = window.ModelLayer; if (!c || !ML) { cb({ ok: false, error: 'no kernel' }); return; }
+    c.modelRun({ table: table, timing: 'PROCESS', fn: function (trx) { return ML.save(trx, table, null, ML.newPO(trx, table, fields)); } }, function (r) {
+      if (!r || !r.ok) { cb({ ok: false, error: r && (r.error || r.msg) }); return; } var at = r.ops.map(function (o) { return o.op_type === 'CRUD_CREATE' && o.table === table; }).indexOf(true);
+      c.applyOpGroup(r.ops, function (cr) { var ok = !!(cr && cr.committed); cb({ ok: ok, id: ok ? -Number(cr.ids[at]) : null, error: ok ? null : cr && cr.reason }); }, r.observed);
+    });
+  }
+  // a column's lookup as legacy lists it (MLookup.loadData): active rows of the session's client and System, the reference's own WHERE, by display text -> [{ id, name }]
+  function _lookupList(table, column) {
+    var c = _sqlRows("SELECT c.ad_reference_id AS r, c.ad_reference_value_id AS v FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)='" + table + "' AND lower(c.columnname)='" + column.toLowerCase() + "'")[0]; if (!c) return [];
+    var rs, byText = function (a, b) { return window.AdFind ? AdFind.collate(String(a.name), String(b.name)) : String(a.name).localeCompare(String(b.name)); };
+    if (Number(c.r) === 17) rs = _sqlRows("SELECT value AS id, name FROM ad_ref_list WHERE isactive='Y' AND ad_reference_id=" + Number(c.v));
+    else { var i = ADD.lookupInfo(db, column, c.r, c.v); if (!i) return []; var w = c.v ? (_sqlRows('SELECT whereclause AS w FROM ad_ref_table WHERE ad_reference_id=' + Number(c.v))[0] || {}).w : null;
+      rs = _sqlRows('SELECT ' + i.table + '.[' + i.key + '] AS id, ' + i.expr.replace(/\bL0\./g, i.table + '.') + ' AS name FROM ' + i.table + ' WHERE ' + i.table + ".isactive='Y' AND " + i.table + '.ad_client_id IN (0,' + Number((window.APP || {}).clientId) + ')' + (w ? ' AND (' + w + ')' : '')); }
+    return rs.sort(byText);
+  }
   // MToolBarButtonRestrict.isNewButtonRestricted: the menu offers New unless a row takes the window toolbar's New from this role (one read per role)
   var _newOff = null; function _newable(w) {
     var role = Number((window.APP || {}).roleId); if (!_newOff || _newOff.role !== role) _newOff = { role: role, rows: _tableExists('AD_ToolBarButtonRestrict') ? _sqlRows("SELECT r.ad_window_id AS w FROM ad_toolbarbuttonrestrict r JOIN ad_toolbarbutton b ON b.ad_toolbarbutton_id=r.ad_toolbarbutton_id WHERE r.isactive='Y' AND b.componentname='New' AND r.ad_tab_id IS NULL AND (r.ad_role_id IS NULL OR r.ad_role_id=" + role + ')') : [] };
@@ -1945,8 +1989,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var win = ADP.getWindow(db, windowId);
       if (!win) { status('Window ' + windowId + ' not found'); return; }
       if (window.ErpI18n) ErpI18n.applyWindow(win);   // AD_Window/AD_Tab/AD_Field _Trl (§L1); English kept on ._en
+      if (window.AdUserDef && AdUserDef.apply(win, _sqlRows, { client: (window.APP || {}).clientId, org: (window.APP || {}).orgId, role: (window.APP || {}).roleId, user: (window.APP || {}).actor, lang: window.ErpI18n ? ErpI18n.lang : 'en_US' })) name = win.name;   // AD_UserDef_*: the user's, role's or organisation's own version of the window
       _paneTabs(win);
-      _openWins[windowId] = { win: win, name: name || win.name, zoom: null, find: null };
+      var up = _userPreference(), ro = up.isreadonlysession === 'Y' && !_isPrefWindow(windowId) || !(_session && _session.winSet[windowId] && _session.winSet[windowId].rw !== false);   // MRole.getWindowAccess :1687-1692
+      if (ro && win.tabs) win.tabs.forEach(function (t) { t.isReadOnly = true; });   // a window the role (or the session) may only read: every tab is read-only (GridWindowVO.create -> GridTabVO)
+      _openWins[windowId] = { win: win, name: name || win.name, zoom: null, find: null, auto: { commit: up.autocommit !== 'N', isNew: up.autonew !== 'N' || win.windowType === 'T' } };   // taken when the window opens (AbstractADWindowContent :404-420)
       Object.keys(_findByTab).forEach(function (k) { if (k.indexOf(windowId + ':') === 0) delete _findByTab[k]; });   // §UDP-3 a Find query lives on its tab while the window stays open (GridTab.setQuery)
       _openWins[windowId].initialQuery = true;   // §UDP-4 first open: AbstractADWindowContent.initTab(0) -> initialQuery
       console.log('§IDEMPIERE window=' + win.name + '(' + windowId + ') tabs=' + (win.tabs ? win.tabs.length : 0) + ' source=sqlite');
@@ -2004,10 +2051,28 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var ids = Object.keys(_openWins);
     if (windowId === _activeWin) {
       if (ids.length) openWindow(Number(ids[ids.length - 1]));
-      else { _activeWin = null; renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
-        $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready'); _mobileSurfaceMenu(false); }
+      else { _goHome(); _mobileSurfaceMenu(false); }
     } else renderWinTabs();
   }
+  // the Home tab (DefaultDesktop.java:384): Home on screen, the open windows stay open behind their tabs
+  function _goHome() {
+    _activeWin = null; _frameDrop(); _hostFind(null); renderWinTabs(); $('idmp-toolbar').style.display = 'none'; $('idmp-breadcrumb').style.display = 'none'; $('idmp-status').style.display = 'none'; _paneHide();
+    $('idmp-content').innerHTML = '<div id="idmp-placeholder"><div class="big">&#128193;</div>' + _T('main.placeholder', 'Select a menu item to open a window.') + '</div>'; status('Ready');
+  }
+  var _homeN = null;   // the number in the Home tab's title (DefaultDesktop.updateUI :905): none until the gadget has counted
+  function _homeTitle() { return _msgL('Home', 'Home').replace(/&/g, '') + (_homeN == null ? '' : ' (' + _homeN + ')'); }
+  function _homeTab(bar) {   // the first tab, never closable, and at the bar's right end the Home button and the list of the open windows (WindowContainer.java:207-243, 300-337)
+    if (!_session) return; var go = function () { if (_activeWin != null) _dirtyGuard(_goHome); }, t = el('div', 'idmp-hometab' + (_activeWin == null ? ' active' : '')); t.appendChild(el('span', 'lbl', _homeTitle())); t.title = _homeTitle(); t.addEventListener('click', go); bar.insertBefore(t, bar.firstChild);
+    var n = Object.keys(_openWins).length, box = el('span', 'idmp-tabtools'), hb = el('button', 'tt-home'), cfg = function (k) { return (_sysConfig(k, (window.APP || {}).clientId) || {}).v !== 'N'; }; hb.type = 'button'; hb.title = _msgL('Home', 'Home').replace(/&/g, ''); hb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L.8 7.6l1 1.1L3 7.6V14h4v-4h2v4h4V7.6l1.2 1.1 1-1.1z"/></svg>'; hb.addEventListener('click', go);
+    if (cfg('ZK_DESKTOP_SHOW_HOME_BUTTON')) box.appendChild(hb);
+    if (n && cfg('ZK_DESKTOP_SHOW_TAB_LIST_BUTTON')) { var lb = el('button', 'tt-list', '\u25be ' + n); lb.type = 'button'; lb.title = _msgL('ShowAllWindow', 'Show All Windows') + '   Alt+W'; lb.addEventListener('click', function (e) { e.stopPropagation(); _tabList(lb); }); box.appendChild(lb); } bar.appendChild(box);
+  }
+  function _tabList(anchor) {
+    var old = $('idmp-tablist'); if (old) { old.remove(); return; } var p = el('div', 'df-pop'), r = anchor.getBoundingClientRect(); p.id = 'idmp-tablist'; p.style.right = Math.max(0, window.innerWidth - r.right) + 'px'; p.style.top = r.bottom + 'px';
+    document.querySelectorAll('#idmp-wintabs .idmp-wintab').forEach(function (t) { var b = el('button', 'df-link' + (t.classList.contains('active') ? ' sel' : ''), t.title); b.type = 'button'; b.addEventListener('click', function () { p.remove(); t.click(); }); p.appendChild(b); }); document.body.appendChild(p);
+    setTimeout(function () { document.addEventListener('click', function f() { p.remove(); document.removeEventListener('click', f); }); }, 0);
+  }
+  document.addEventListener('keydown', function (e) { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyW') { var b = document.querySelector('#idmp-wintabs .tt-list'); if (b && !document.body.classList.contains('idmp-signin')) { e.preventDefault(); b.click(); } } });
   function renderWinTabs() {
     var bar = $('idmp-wintabs'); bar.innerHTML = '';
     _howtoCtx();   // §10 H4 / §19.17 F4: the How To widget follows the place in view (legacy renderCtxHelp on window activation, ADWindowContent.java:164)
@@ -2021,6 +2086,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       t.addEventListener('click', function () { _dirtyGuard(function () { openWindow(id); }); });
       bar.appendChild(t);
     });
+    _homeTab(bar);
   }
   // §LF-SHELL item 4 - the window tab's title, refreshed at every status event (AbstractADWindowContent.dataStatusChanged :1900-1961); the text itself is AdRecent.tabTitle.
   //   A value = the window context's: the shallowest tab on the way down that HAS the column (GridField.isParentTabField :2664-2676), the open form's own value for the tab being edited.
@@ -3070,9 +3136,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     if (ctx && ctx.legal.length) {
       if (items.length) { var sp = el('div', null); sp.style.cssText = 'border-top:1px solid #4a2f44;margin:6px 0'; box.appendChild(sp); }
-      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr);
+      var hdr = el('div', null, _docActionName()); hdr.style.cssText = 'font-weight:700;margin:2px 4px 4px;color:#fbeaf7'; box.appendChild(hdr); var off = _docActionOff(tab, rec);
       _docActionItems(tab, rec, ctx).items.forEach(function (it) {   // ProcessButtonPopup.onEvent: the item is chosen in the same panel and its OK runs
-        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value);
+        var b = el('button', null, it.name); b.style.cssText = itemCss; b.setAttribute('data-docact', it.value); if (off) { b.disabled = true; b.style.opacity = '.5'; b.style.cursor = 'default'; }
         b.addEventListener('click', _bind(function () { ov.remove(); console.log('§FORM-PILL process record=' + ctx.recId + ' act=' + it.value); _docActionOk(tab, ctx, it); }));
         box.appendChild(b);
       });
@@ -3476,11 +3542,16 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_in(o, function () { return !!_newMode || _formNeedsSave(); })) { _in(o, function () { _saveFrame(function () { _in(f, function () { _saveFrame(proceed, what); }); }, what); }); return; }
     _saveFrame(proceed, what);
   }
-  function _saveFrame(proceed, what) {
+  function _userPreference() { return _sqlRows('SELECT autocommit, autonew, isreadonlysession FROM ad_userpreference WHERE ad_user_id=' + Number((window.APP || {}).actor) + ' AND ad_client_id=' + Number((window.APP || {}).clientId))[0] || {}; }   // MUserPreference.getUserPreference
+  function _isPrefWindow(w) { return Number(w) === 200073; }   // SystemIDs.WINDOW_USER_PREFERENCE
+  function _saveFrame(proceed, what, asked) {
     var tn = (_curTab() && _curTab().tableName) || '?';
     if ((_curTab() || {}).isSortTab) { if (_formNeedsSave()) _sortSave(function (ok) { if (ok) proceed(); }); else proceed(); return; }
     if (!_mount()) { proceed(); return; }
     if (_formNeedsSave() && window.__crud && typeof window.__crud.saveInline === 'function') {
+      // onSaveCallback :2903-2925: Save on Navigate off, or a tab with a commit warning -> ask first; no = stay on the changed record
+      var ow = _openWins[_activeWin], warn = (_sqlRows('SELECT commitwarning AS w FROM ad_tab WHERE ad_tab_id=' + Number((_curTab() || {}).id))[0] || {}).w;
+      if (!asked && ow && (!ow.auto.commit || warn)) { _askDelete(function (yes) { console.log('§GT-NAV ask table=' + tn + ' save=' + yes); if (yes) _saveFrame(proceed, what, true); }, [_findMsg('SaveChanges?', 'Do you want to save changes?'), warn].filter(Boolean).join('\n')); return; }
       console.log('§GT-NAV autosave table=' + tn + ' on=' + (what || 'nav') + ' newRecord=' + !!_newMode);
       window.__crud.useInline(_mount()); window.__crud.saveInline(_bind(function (res) {
         if (res && res.ok) {
@@ -3505,8 +3576,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_newMode) { console.log('§GT-NAV ignore-new table=' + tn + ' on=' + (what || 'nav') + ' (nothing typed → dataIgnore)'); _newMode = null; if (_frame === 'P') renderBody(); }
     proceed();
   }
-  // AbstractADWindowContent.java:405-420 — the window's AutoNew: always on in a transaction window, else the user's AD_UserPreference.AutoNew (MUserPreference.fillPreferences :155; a user without a row has the default, Y)
-  function _autoNewOn(win) { if (win && win.windowType === 'T') return true; var App = window.APP || {}, r = _sqlRows("SELECT autonew AS a FROM ad_userpreference WHERE isactive='Y' AND ad_user_id=" + Number(App.actor) + ' AND ad_client_id=' + Number(App.clientId))[0]; return !(r && r.a === 'N'); }
   function renderActiveTab() {
     _newMode = null;   // P3 — any tab switch / grid reload exits new-record mode (untouched New auto-discards, nothing committed)
     var inPane = _frame === 'P', _entered = !inPane && _enterTab === _activeTabIdx; if (!inPane) { _enterTab = null; _drillSaved = null; _drillActive = false; }   // a real reload supersedes any dashboard drill-narrowing
@@ -3580,7 +3649,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var _gm = (_sysConfig('GLOBAL_MAX_QUERY_RECORDS', _session && _session.client ? _session.client.id : 0) || {}).v;
       var _dec = AdGridTab.initialDecision({ isTransaction: _w0 && _w0.windowType === 'T', isHighVolume: _hv.h === 'Y', tabMax: _hv.m, roleMax: _rl.m, globalMax: _gm, roleConfirm: _rl.c,
         countAll: function () { try { var r = db.exec('SELECT count(*) FROM ' + tab.tableName + (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '')); return r.length ? Number(r[0].values[0][0]) : 0; } catch (e) { return -1; } } });
-      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = !_dec.findShown && _autoNewOn(_w0);   // initQueryOnNew :720-745: no query given, no row -> a new one
+      _ow.onlyCurrentRows = _dec.onlyCurrentRows; _ow.autoNewCheck = !_dec.findShown && _ow.auto.isNew;   // Env.isAutoNew of this window (initQueryOnNew :720-745): no query given, no row -> a new one
       console.log('§UDP4-INITIAL window=' + _activeWin + ' type=' + (_w0 && _w0.windowType) + ' highVolume=' + (_hv.h === 'Y') + ' onlyCurrentRows=' + _dec.onlyCurrentRows + ' findFirst=' + _dec.findFirst + ' findShown=' + _dec.findShown + (_dec.countAll != null ? ' rows=' + _dec.countAll : ''));
       if (_dec.findShown) {   // the window shows nothing until the Find answers; Cancel closes it (initTab callback :765-768)
         _records = []; _recIdx = 0; $('idmp-content').innerHTML = ''; _paneHide(); var _wid = _activeWin;
@@ -3621,9 +3690,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     _fillVirtual(tab, _records);     // §BIMDOC-ADPASS: (ColumnSQL) AS ColumnName, as GridTable.createSelectSql
     // §FB3 (ERP_IDEMPIERE_UX_PARITY.md) initQueryOnNew (:721-740) judges curTab.getRowCount(): the rows of the query, session rows included -> decided once the fold has landed
     var _autoNew = function () {
-      if (_entered && !_records.length && !_newMode && _curQ && _activeWin === _curQ.win && _activeTabIdx === _curQ.tabIdx) {   // setActiveTab0 :1814: a tab entered with no row starts on a new one
+      if (_entered && !_records.length && !_newMode && _curQ && _activeWin === _curQ.win && _activeTabIdx === _curQ.tabIdx) {   // setActiveTab0 :1814: a tab entered with no row starts on a new one (the user's AutoNew preference, on by default)
         _entered = false;
-        if (_autoNewOn(_curWin()) && !tab.isSortTab && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
+        if ((_openWins[_activeWin] || { auto: {} }).auto.isNew && !tab.isSortTab && AdGridTab.canInsert(_curQ.tm, _curQ.q) && !_tabReadOnly(tab, null)) { console.log('§UDP4-AUTONEW tab=' + tab.name + ' entered with no row -> New'); setTimeout(function () { _in('H', function () { if (!_newMode && _curTab() === tab && !_records.length) _openCreate(); }); }, 0); return; }
       }
       if (!(level === 0 && _ow && _ow.autoNewCheck) || !_curQ || _activeWin !== _curQ.win || _activeTabIdx !== _curQ.tabIdx) return;
       _ow.autoNewCheck = false;
@@ -4218,7 +4287,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     lead.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + gear + '</svg> ' + sel.length + ' selected';
     bar.appendChild(lead);
     // legal-action INTERSECTION across the selected DOC records (only tid 259 / DOC_FAMILY records contribute)
-    var ctxs = sel.map(function (r) { return _fsmCtx(tab, r); }).filter(Boolean);
+    var ctxs = sel.map(function (r) { var c = _fsmCtx(tab, r); return c && _docActionOff(tab, r) ? { legal: [] } : c; }).filter(Boolean);
     var inter = null;
     ctxs.forEach(function (c) { inter = (inter === null) ? c.legal.slice() : inter.filter(function (a) { return c.legal.indexOf(a) >= 0; }); });
     inter = inter || [];
@@ -4620,6 +4689,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // the record's document actions for the toolbar's Process list: only a tab whose DocAction button is flagged for the toolbar (ADTabpanel.getToolbarButtons :2153, GridField.isToolbarButton)
   function _gearCtx(tab, rec) { return (tab.fields || []).some(function (f) { return /^docaction$/i.test(f.columnName) && f.isDisplayed && /^[YB]$/.test(f.toolbarButton); }) ? _fsmCtx(tab, rec) : null; }
+  function _docActionOff(tab, rec) {   // the DocAction button is disabled: then its actions in the Process list are too (ProcessButtonPopup.render: menu.setDisabled), and no batch runs them
+    var f = (tab.fields || []).filter(function (x) { return /^docaction$/i.test(x.columnName); })[0], p = f ? _sqlRows('SELECT ad_process_id AS pid FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] : null;
+    return !!f && (_btnNoRun(Number(p && p.pid) || 0, 0) || recVal(rec, 'IsActive') === 'N');
+  }
   function _docActionName() { var r = _sqlRows("SELECT name AS n FROM ad_element WHERE columnname='DocAction'")[0]; return r && r.n ? String(r.n) : 'Document Action'; }
   function _docActionItems(tab, rec, ctx) { return window.DocActions.dialog(_b3(window.__idmpDb), ctx.legal, recVal(rec, 'DocAction'), function (v) { return _famLbl(ctx.tid, 'action', v); }); }
   // WDocActionPanel: the list, the description under it, OK / Cancel. No valid action = no dialog (AbstractADWindowContent.actionButton0 :3764-3768).
@@ -6374,6 +6447,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   // Record_ID = this record.
   // §NC1-BUTTON — Witness: W-NC1-UI (Year tab "Create Periods", AD_Process 100).
   var _procRecord = null;   // {recordId, table} of the button that opened the process pane; consumed by runProcess calls from the param form
+  // GridField.isEditable :524-537 — a button of a process, else of an info window, the role may not run is off
+  function _btnNoRun(pid, iw) { var rc = (pid || iw) && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null; return !!(rc && (pid ? !rc.gateProcess(pid).allowed : rc.info && !rc.info.has(iw))); }
   // _buttonCell(field) - the one button of a Button field in its own form cell (WButtonEditor). rec null = a new record, or a tab with no record (then it is off).
   var BTN_ICO = { docaction: 'settings', posted: 'bookOpen', record_id: 'search' };
   function _buttonText(f, v) {   // AdDisplay.buttonText with the dictionary's names behind it
@@ -6384,11 +6459,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _buttonCell(tab, rec, pk, f) {
     if (Number(f.referenceId) !== 28) return null;
     var col = f.columnName, lc = col.toLowerCase(), fld = el('div', 'idmp-fld idmp-btn-fld'), wrap = el('div', 'val'), v = rec ? recVal(rec, col) : null, nm = _buttonText(f, v), b = el('button', 'idmp-procbtn');
-    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0, role = pid && window.APP && window.APP.roleId != null ? _roleCtxFor(Number(window.APP.roleId)) : null;
+    var bt = _sqlRows('SELECT ad_process_id AS pid, ad_infowindow_id AS iw FROM ad_column WHERE ad_column_id=' + Number(f.columnId))[0] || {}, pid = Number(bt.pid) || 0, iw = Number(bt.iw) || 0;
     if (lc === 'posted') { fld.classList.add('idmp-posted-fld'); b.classList.add('idmp-posted-btn'); if (v === 'Y') b.classList.add('is-posted'); }
     b.type = 'button'; b.setAttribute('data-proc-btn', col); b.title = f.description || ''; b.innerHTML = BTN_ICO[lc] && window.OverlayKit && OverlayKit.ico ? OverlayKit.ico(BTN_ICO[lc], 13) : ''; b.appendChild(el('span', null, nm));
     fld.setAttribute('data-ad-table', tab.tableName); fld.setAttribute('data-ad-column', col); wrap.appendChild(b); fld.appendChild(wrap);
-    fld._noRun = !!(role && !role.gateProcess(pid).allowed); fld._off = !rec && !_newMode;
+    fld._noRun = _btnNoRun(pid, iw); fld._off = !rec && !_newMode;
     b.addEventListener('click', _bind(function () {   // actionButton :3658: save first, then by kind on the saved record
       _saveAndNavigate(function () {
         var r = _records[_recIdx] || null, id = r ? recVal(r, _keyCol(tab)) : null, c = { recordId: id, table: tab.tableName, tableId: tab.tableId || null, row: r }; if (id == null || String(id) === '') return;
@@ -6554,6 +6629,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return false;
   }
   window.IdmpHost = {
+    homeCount: function (n) { if (n === _homeN) return; _homeN = n; var t = document.querySelector('#idmp-wintabs .idmp-hometab'); if (t) { t.title = _homeTitle(); t.querySelector('.lbl').textContent = _homeTitle(); } console.log('§HOME-TAB title="' + _homeTitle() + '"'); },
     // trace(on): enter/leave the record's flow view (a soft view hint — idempiere has no separate flow pane).
     trace: function (on) { document.body.classList.toggle('idmp-tracing', !!on); },
     // focus(key, map): open the keymap window BY NAME, then select the tab whose tableName matches. Record-level
@@ -7166,9 +7242,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ── Leg 3 (RESUME_IDMP_FIDELITY §POSTED COLUMN) — surface iDempiere's AD `Posted` Button field as the
   //    native Posted COLUMN/button, ROLE-GATED to accounting roles. NON-INVENT: the gate reuses the existing
-  //    §AD-GATE posting-doc answer (table carries the AD Posted col) AND the role's MRole.isShowAcct; the status
-  //    label folds from the _Posted Status ref-list (AD_Reference 234); the click reuses the EXISTING accounting
-  //    seams (openPostedFor for actual GL facts when posted, openPreviewFor for the dry-run otherwise). No new verb.
+  //    §AD-GATE posting-doc answer (table carries the AD Posted col) AND the role's MRole.isShowAcct; the text
+  //    is the form button's (_buttonText, AD_Reference 234) and the click is legacy's (_postedClick). The dry-run preview (openPreviewFor) stays on window.IdmpPosting.
   function _acctRole() { return !!(_session && _session.role && _session.role.isShowAcct); }   // MRole.isShowAcct
   function _showPostedAffordance() { return _curPostingDoc && _acctRole(); }
   // the Posted button's click (AbstractADWindowContent.actionButton0 :3851-3931): a document neither processed nor CO / CL / RE / VO is refused (one without a status is not asked); Posted = Y opens the Account Viewer on it;
@@ -9066,14 +9141,16 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var t = e.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
       if ($('idmp-login') && $('idmp-login').style.display !== 'none') return;   // not while the login overlay is up
-      if (e.altKey || e.ctrlKey || e.metaKey || !_session || !_records.length) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;   // the Alt chords are the toolbar's and the path row's (altKeyMap, BreadCrumb.onEvent)
+      if (!_session || !_records.length) return;
       // ',' → Zoom Across (red-pill shortcut), gated to a focused record with an available destination.
       if (e.key === ',') { if (window.IdmpPillZoomGate && window.IdmpPillZoomGate() && window.IdmpPillActions && window.IdmpPillActions.zoomacross) { e.preventDefault(); window.IdmpPillActions.zoomacross(); } return; }
     });
     // §P3-REOPENED — the header '?' help button is gone; ShowMe is driven by the 'showme' pill (toggleShowMe). No listener here.
     // Login overlay wiring (docs §3b): Back→pick another user (logout), Log In→commit session,
     // switch-role→reopen at the Role step, backdrop click→dismiss only if already logged in.
-    $('idmp-login-back').addEventListener('click', loginStep1);
+    $('idmp-login-back').addEventListener('click', _loginCancel);
+    $('idmp-login-help').addEventListener('click', function () { var u = (_sysConfig('LOGIN_SELECT_ROLE_HELP_URL', 0) || {}).v || 'https://wiki.idempiere.org/{lang}/Login_Select_Role_Help'; window.open(u.replace('{lang}', String((window.ErpI18n && ErpI18n.lang) || 'en').slice(0, 2)), '_blank', 'noopener'); });   // RolePanel.openLoginHelp
     // ERP_CRITIC_UX_LANE.md P2/J8 — the in-session "‹ Tenants" rail surfaces the SAME front-door set: resident
     // tenants AND the demo manifest (lazy-install on pick via _enterDemoTenant). Without the demos here, a
     // logged-in user could only switch BETWEEN already-installed tenants — never reach a not-yet-installed demo
@@ -9097,16 +9174,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       fillVer();   // SW may not control yet on a first cold load → retry when it takes control / is ready
       try { if (navigator.serviceWorker) { navigator.serviceWorker.addEventListener('controllerchange', fillVer); navigator.serviceWorker.ready.then(fillVer); } } catch (e) {}
     })();
-    // Header LOGOUT button (RESUME_IDMP_FIDELITY leg 2): iDempiere's UserPanel exposes a single "Logout" (→ login
-    // page); ours mirrors it — the door-arrow log-out glyph (icons.js logOut) + click → showLogin('user') (back to
-    // the login overlay / pick user). Role-switch is NOT lost: it is the "Back" step inside that overlay. (Exit-to-
-    // landing is the ⋯ "Exit" pill, an app-shell action that stays off the iDempiere-native header per the LAW.)
-    (function () { var lsb = $('idmp-switch-btn'); if (!lsb) return;
-      if (window.ICONS && window.ICONS.logOut) lsb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.ICONS.logOut.svg + '</svg>';
-      lsb.title = 'Log out';
-      lsb.addEventListener('click', function () { _sessionClose(); if (window.PluginRelease) window.PluginRelease.close(); showLogin('user'); });   // §UDP-8 MSession.logout (:314-320)
-    })();
-    $('idmp-login').addEventListener('click', function (e) { if (e.target === $('idmp-login') && _session) $('idmp-login').style.display = 'none'; });
+    if (window.DesktopUser) DesktopUser.init();   // the header's user panel: label, Feedback, Preference, Change Role, Log Out (UserPanel.java)
     boot().catch(function (e) { console.error('§IDEMPIERE boot error: ' + e.message); $('idmp-load-msg').textContent = 'Boot error: ' + e.message; });
   });
 })();

@@ -36,7 +36,7 @@
     16: 'd#',  // DateTime
     14: 'T#',  // Text
     17: 'L#'   // List
-    // 10 String, 18 TableDir, 19 Table → '' (bare)
+    // 10 String, 18 Table, 19 TableDir → '' (bare)
   };
 
   // ── colDef(col) — one user column {name, refId} → its field-def token ─────────────────────────────
