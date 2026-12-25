@@ -186,9 +186,14 @@
 
     // §GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3): what a drag asks about — every held element with its box, and the lines with their reach. The rule is grid_carry.js's.
     _buildEngine() {
+      if (window.Bonsai.grid.source === 'default') {   // the app's own A–D × 1–3 lines belong to no building: the shipped engine and its near-the-hand limit, as before (SPEC_MOVE_GRID.md §3)
+        const Eng = window.GridKinematics && window.GridKinematics.GridKinematicEngine; if (!Eng) throw new Error('GridKinematics engine not loaded');
+        const eng = new Eng(this.elementData(), this.gridLines()); eng.attachGridToElements(); return { eng, turned: eng.getYawSkipCount() + eng.getTiltSkipCount() };
+      }
       if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
       const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
       const E = this.elementData().map(e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }));
+      const joined = window.GridCarry.runs(E); if (joined) console.log(TAG + ' §GRID-CARRY short pieces joined into runs=' + joined);
       return { E, L: this.gridLines(), turned: E.filter(e => e.turned).length };
     },
     // §SCALE_CHECK_FIX: call once on gridline-grab (pointerdown) — builds + CACHES the attach-map engine plus
@@ -211,7 +216,7 @@
       this._insertMapsCache = this._buildInsertMaps();
       console.log(TAG + ' §SCALE_CHECK_FIX drag-session begin — attach-map + mesh/box caches built ONCE (reused every pointermove frame)' +
         (this._dragAxis != null ? (' §GRIDSCOPE axis=' + this._dragAxis + ' orthoAt=' + this._dragOrthoAt.toFixed(3) + ' radius=' + this._localityRadius(this._dragAxis).toFixed(3)) : '') +
-        (this._engine.turned ? ' §ROTATION-GUARD turned=' + this._engine.turned + ' (held by their centre: they move, never stretch)' : ''));
+        (this._engine.turned ? ' §ROTATION-GUARD turned=' + this._engine.turned + ' (their box is not their shape: never stretched)' : ''));
     },
     // Called on commit/cancel — the NEXT drag (or any non-session caller) rebuilds fresh off the post-commit
     // scene, so a scene edit between drags is never served a stale attach map.
@@ -231,7 +236,7 @@
       const maps = this._insertMapsCache || this._buildInsertMaps();
       const yawByFid = maps.yawRadByFid, tiltXByFid = maps.tiltXRadByFid, tiltYByFid = maps.tiltYRadByFid;
       // engine guid === our featureId; carry it forward as featureId so the worker fold is unambiguous.
-      const plan = window.GridCarry.plan(eng.E, eng.L, gridId, delta); this.lastRefused = plan.refused;
+      const plan = eng.eng ? { commands: eng.eng.dragGrid(gridId, delta), refused: [] } : window.GridCarry.plan(eng.E, eng.L, gridId, delta); this.lastRefused = plan.refused;
       return plan.commands.map(c => ({
         featureId: c.guid, action: c.action, axis: c.axis,
         delta: c.delta, newScale: c.newScale, translateDelta: c.translateDelta, edge: c.edge,

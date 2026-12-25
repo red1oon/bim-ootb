@@ -291,8 +291,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="bonsai_grid.js?v=a9bef050" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
-<script src="grid_carry.js?v=d645fde1" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
-<script src="bonsai_gridmove.js?v=5ce6c2ec" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="grid_carry.js?v=94c92b45" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="bonsai_gridmove.js?v=f732554d" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
@@ -309,7 +309,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="clipboard.js?v=153ab97c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
-<script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
+<script src="dagevu_engine.js?v=5e8bcedd" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
 <!-- §SAVE-1/2 (MODELLER_SAVE_COMPLETEIT.md): Save = validated snapshot promotion. sdg_save.js = pure
      classify/plan-op core (auto-heal planning); save_catalog.js = the shared landing-page IndexedDB
      versions[]/latestVersion catalog writer (same store import_own.js reads/writes). -->
@@ -2604,7 +2604,7 @@ function gmClearTints() {
 // so the transform is the fold's own arithmetic: bonsai_library.js foldInsert, TRANSLATE / SCALE about the least edge). Nothing is written. preview = null takes it off.
 let _gmLive = new Map(), _gmLiveMs = [];
 function gmLive(preview) {
-  const t0 = performance.now(), byFid = window.Bonsai.gridmove.meshByFid(), box = window.Bonsai.gridmove._boxByFid(), next = new Map();
+  const byFid = window.Bonsai.gridmove.meshByFid(), box = window.Bonsai.gridmove._boxByFid(), next = new Map();
   if (preview) {
     preview.commands.forEach(c => { const b = box[c.featureId]; if (!b || (c.axis !== 'x' && c.axis !== 'y')) return; const k = c.axis === 'x' ? 0 : 1, T = next.get(c.featureId) || { f: [1, 1], d: [0, 0] };
       if (c.action === 'TRANSLATE') T.d[k] += c.delta || 0; else { const f = c.newScale != null ? c.newScale : 1, mn = b[2 * k] * T.f[k] + T.d[k]; T.d[k] = f * T.d[k] + mn * (1 - f) + (c.translateDelta || 0); T.f[k] *= f; } next.set(c.featureId, T); });
@@ -2612,7 +2612,7 @@ function gmLive(preview) {
   }
   _gmLive.forEach((T, f) => { if (next.has(f)) return; const m = T.mesh; m.scale.set(1, 1, 1); m.position.set(0, 0, m.position.z); m.updateMatrixWorld(true); });
   next.forEach((T, f) => { const m = byFid[f]; if (!m) { next.delete(f); return; } T.mesh = m; m.scale.set(T.f[0], T.f[1], 1); m.position.set(T.d[0], T.d[1], m.position.z); m.updateMatrixWorld(true); });
-  _gmLive = next; if (preview) _gmLiveMs.push(performance.now() - t0);
+  _gmLive = next;
   if (window.A && A.requestRender) A.requestRender();
 }
 function gmTint(commands, riders, excludedFids, dagevu) {
@@ -2898,7 +2898,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (gl) gmPreviewLine(gl.axis, gl.coord, +gl.id.slice(2)); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
     return;
   }
-  const cur = _dragGrid.axis === 'x' ? hit.x : hit.y;
+  const cur = _dragGrid.axis === 'x' ? hit.x : hit.y, _live0 = performance.now();
   _dragGrid.delta = cur - _dragGrid.downAt;
   gmPreviewLine(_dragGrid.axis, _dragGrid.coord + _dragGrid.delta, +_dragGrid.id.slice(2));
   // PREVIEW which walls move/stretch — previewCommands() applies §STRETCH-RIDE (openings ride, never their own
@@ -2909,6 +2909,7 @@ canvas.addEventListener('pointermove', (e) => {
     gmLive(preview);
     const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
     setStat(gmStatText(_dragGrid, r2, preview));
+    _gmLiveMs.push(performance.now() - _live0);   // the whole step: what follows, where, its colour
     if (preview.dimLabel) lbl += ' · ' + preview.dimLabel;   // §DAGEVU: the engine's measured readout (wall w→w', held/ride/REFUSED) — the SAME string the status line carries
   } catch (err) { }
   if (typeof dimLabelShow === 'function') dimLabelShow(lbl, hit);   // §V7

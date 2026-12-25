@@ -51,10 +51,12 @@ runE2E('W-GRID-SPAN-GATE', async (t) => {
   const info = await pg.evaluate(() => { const i = window.swbGateInfo(); return { depth: i.section.depth }; });
   const R = SW.SW_SPAN_RULES.RC, T1 = info.depth * R.depthRatio, T2 = R.maxBeamSpan;
   L('setup line=gy' + J + ' bays(before)=' + setup.gap.map(x => x.toFixed(3)) + ' measuredBeamDepth=' + info.depth.toFixed(4) + ' T1(ORANGE>)=' + T1.toFixed(4) + ' T2(RED>)=' + T2);
-  const down = await P(setup.xm, setup.y0);
+  // the view may still be gliding after Open (software drawing, dpr 2): aim only once the point stands still
+  let down = await P(setup.xm, setup.y0); for (let i = 0; i < 40; i++) { await pg.evaluate(() => { const G = window.Bonsai.grid; window.__e2e.overhead((G.xs[0] + G.xs[G.xs.length - 1]) / 2, (G.ys[0] + G.ys[G.ys.length - 1]) / 2, G.z + 215); }); await t.sleep(300); const q = await P(setup.xm, setup.y0); const still = Math.abs(q[0] - down[0]) + Math.abs(q[1] - down[1]) < 0.5; down = q; if (still && i > 1) break; }
   await pg.mouse.move(down[0], down[1]); await t.sleep(80); await pg.mouse.down(); await t.sleep(80);
   const cl = (q, w, h) => ({ x: Math.max(0, q[0] - w / 2), y: Math.max(0, q[1] - h / 2), width: w, height: h });
   await shot('span-grab', cl(down, 420, 260));
+  await pg.waitForFunction(() => !!window.Bonsai.gridspan.session, { timeout: 8000, polling: 50 }).catch(() => 0);   // the grab is answered when the page gets to it
   const sess = await pg.evaluate(() => window.Bonsai.gridspan.session);
   const matLine = t.slog.find(l => /§GRID-SPAN material=/.test(l)) || '';
   t.assert('G2 material read from the building\'s own STR names = RC (not guessed)', !!sess && sess.material === 'RC' && /beams rc=166 steel=29 unnamed=0 of 195/.test(matLine) && /mixed=true/.test(matLine), matLine.slice(0, 200));

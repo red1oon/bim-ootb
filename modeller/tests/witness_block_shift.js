@@ -133,7 +133,7 @@ const sameBoxes = (a, b) => { const bad = []; Object.keys(a).forEach(k => { if (
       await openGarage(t);
       const res = await t.pg.evaluate(async () => { const out = []; for (let k = 9; k <= 14; k++) { const b = window.__lastEditReport; await window.__gridStretch('gy' + k, 1.51); out.push({ line: 'gy' + k, report: window.__lastEditReport !== b, stat: (document.getElementById('stat').textContent || '').slice(0, 70) }); } return out; });
       L('line by line ' + JSON.stringify(res.map(r => [r.line, r.report ? 'report' : 'refused'])));
-      t.assert('F1 the §12 flaw is real: line by line, the same shift is refused part way', res.some(r => !r.report), res.filter(r => !r.report).map(r => r.line).join(','));
+      t.assert('F1 line by line the same shift now goes through (it was refused part way, §12, while an element followed one line only: SPEC_MOVE_GRID.md §3)', res.every(r => r.report), 'refused=' + res.filter(r => !r.report).map(r => r.line + ' ' + r.stat).join(','));
     });
     await run('W-BLOCK-SHIFT-WIDEN', async (t) => {
       await openGarage(t);
