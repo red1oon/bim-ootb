@@ -704,7 +704,9 @@
       // §PALETTE: the same planner with a stored SOURCE record (a palette type) instead of a scene instance
       planInsertWithOpeningFrom: function (record, targetFid, pick, nextId) { return planInsertWithOpening(this._insCtx({ source: record, targetFid: targetFid, pick: pick, nextId: nextId })); },
       // §PALETTE: a scene door / window as the planner's SOURCE record (the checks of Copy into wall), for the palette to keep
-      sourceRecordAt: function (sourceFid) { return sourceRecord(this._insCtx({ sourceFid: sourceFid })); },
+      sourceRecordAt: function (sourceFid) { return this.sourceReader()(sourceFid); },
+      // the same for many sources: the context (every row, every scene box) is built once. A snapshot: use it at once, never keep it over a commit
+      sourceReader: function () { var ctx = this._insCtx({}); return function (sourceFid) { ctx.sourceFid = sourceFid; return sourceRecord(ctx); }; },
       _insCtx: function (o) {
         var ops = this._geomOps(), ins = {}, byId = {};
         ops.forEach(function (o) { byId[o.id] = o; if (o.op_type === 'GEOM_INSERT') ins[o.id] = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters; });
