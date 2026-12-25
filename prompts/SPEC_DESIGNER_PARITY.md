@@ -470,6 +470,10 @@ extrudes its rings, the writer writes the same rings). `GEOM_PARAM` paths: heigh
 **Refused:** `no-section`, `zero-length`, `no-height`, `section-self-intersecting`.
 **Witness W-COLUMN-BEAM (node):** K1 the sections above, read off the meshes, against the sizes measured by an independent smallest box · K2 volume = section area x length, holes counted · K3 a level move changes the column's height ·
 K4 two beams of one section: one type row · K5 undo, save, reopen · K6 the IFC file reads back at the same volumes and classes · K7 refusals; and one real-page run by clicks. **Red on main:** no such tool.
+**K1 RESULT 2026-12-26: the section is readable; the maths is BUILT, nothing is wired yet.** `modeller/section_geom.js` (`sectionOf`, `pick`), W-SECTION-GEOM `pass=13 fail=0 verdict=PASS`: Garage `24 x 24` 0.6096 square on 120 of 120,
+precast `15 x 28` 0.381 x 0.711 on 63 of 64 (the box round the whole piece had read 0.922 x 0.943: the mid-length cut is the right measure), the steel tubes with their hole, the I-beams to the millimetre. Hospital is YELLOW: walls cut its
+columns, 31 of 167 of `475 x 475mm` and 5 of 56 of `500 x 500mm` are whole; they still win over every cut shape. Pieces refused: Hospital 155 of 349 (132 in separate parts, 23 open), Garage 31 of 335 (open, 30 of them the `8" x 8"w` beam: cause not looked at).
+**▶ NEXT:** the entries in `designer_palette.js` (the meshes are in `window.__dwGeoBuf` after Open, or in the opened database itself for a user's IFC: `RealGeometry.resolveHashes`), then `GEOM_COLUMN`; `section_geom.js` gets its row in `modules.json` with its loader.
 **Order:** A, then the column, then the beam, one pull request each. **Out of scope:** sloped beams, connections, reinforcement, joining a beam's end to its column.
 
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
