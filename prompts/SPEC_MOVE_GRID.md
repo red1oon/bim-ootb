@@ -10,6 +10,25 @@ Parent: BIMCompiler `prompts/MODELLER_MASTER.md` ▶▶ RESUME HERE (owner's dec
 - **Limit:** 10,000 elements in the scene (one draw call each). Hospital (14,400: a frame 75 → 108 ms) stays as it is until its members are drawn together; the log says `reason=too-many-to-draw`.
 - Export › Viewer database: what the scene holds leaves from the scene, the rest is carried as before; nothing twice.
 **Witness (node):** S1 every STR row held, or named as refused · S2 ARC ids and rows identical to a seed without it · S3 each stands where the file puts it (its box against the file's own) · S4 a beam moved, undone, saved, reopened · S5 kept logs: untouched → whole, edited → as saved · S6 over the limit: as before · S7 the rest carried by the export and what is held never overlap, and together are the file. In the page: Garage opens with its own frame and no skeleton.
+**RESULT 2026-12-26: BUILT.** `witness_structure_held.js` `pass=12 fail=0 verdict=PASS` (Garage 756 of 756, Duplex 19 of 19, worst corner 0.008 mm off the file's own; Hospital over the limit, as before), `witness_structure_held_page.js` 5 / 0. A number pinned with the stand-ins in the scene changed: W-EDIT-SHAPES N1, 25 box pairs → 23 with the real frame.
+**Two follow-ups:** Hospital (above) · a file whose structure is over the limit gets no message on screen, only the log line.
 
-## §2 The file's own grid · §3 everything on the line · §4 the frame moves with the hand · §5 the export keeps it
-To be specified, each before its code, in this file.
+## §2 The file's own grid (W-GRID-OWN)
+**Issue:** Move Grid lays lines derived from the columns, or a fixed default; a file that states its own grid is not asked. On the Structure model 44 derived lines, none within 1 cm of the 29 stated.
+- `Bonsai.grid.layOwn()` (one owner, called by the Grid button and by Move Grid): the stated lines first (`common/grid_axes.js`, the 2D plans' owner: `ifc_grid_axis`), else the walker's column lines, else the default as today. A grid the user made is never replaced.
+- A stated line keeps its label and its own reach (`lo`, `hi`); each is drawn over that reach, not across the whole building. Only lines square to the page are laid (19 of the 29); the others are drawn faint, not draggable, and counted in the log: moving along a slant is not in this step.
+- Rows: `GEOM_GRID_MOVE {…, grid: 'stated', label}`. A log whose moves were made on other lines keeps those lines (their ids are positions in a list).
+- After a reopen the line stands where it was moved to at once (the fold runs when the grid is laid).
+## §3 Everything on the line (W-GRID-CARRY)
+**Issue (read 2026-12-26):** `grid_kinematics.js` ties an element to ONE line per axis, so a beam between two lines follows only one of them; a bay made narrower pushes the beam through its neighbour instead of shortening it; and only what is near the hand is asked.
+- `grid_carry.js` `plan(elements, lines, id, d)`, pure, the one owner: an element is held by its ENDS, each by the line it stands on (0.5 m, or the face of the column on that line; beyond the outermost line the end is that line's). Both ends: it moves whole. One: that end moves, the other stays. None: it stays. Columns, pads and what is seen across are held by their centre and never stretch.
+- Asked of everything along the line's own reach; nothing in another wing (Q8). The near-the-hand limit goes for a building's own lines; it stays for the untouched default grid, whose lines are nobody's.
+- Classes held: the list as today, and IfcMember, IfcPlate.
+- Tried on the Structure model, C1 by 0.5 m, before it was wired: 65 moved, 44 stretched, 459 of 459 touching pairs still touch; −0.5 m: 456 (3 pairs of footings part); 26 ms.
+**Witness:** both ends judged on every bay line of a model, wider and narrower: no member's section changes, no touching pair parts but those named, the other end stays to 1 mm; red on main's engine.
+## §4 The frame moves with the hand (W-GRID-LIVE)
+**Issue:** during the drag the elements are only coloured; they change on release.
+- While the line is dragged each held mesh is shown at the plan's result (a transform on the mesh, nothing written); on release the fold replaces it, on Esc it is taken off. One owner of the numbers: the same `previewCommands` the commit uses.
+**Witness:** in the page, mid-drag, a stretched beam's drawn box = its box after the commit (1 mm); after Esc = before; the time of one drag frame logged.
+## §5 The export keeps it
+To be specified before its code.
