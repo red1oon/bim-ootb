@@ -17,6 +17,7 @@ const paths = require('../witness_kit/paths.js');
 const GB = require('./lib/global_binding.js');   // JASAD R2: which module global a local name stands for, per declaration
 const DN = require('./lib/data_names.js');   // JASAD L1: property-set / property names in data roles (CF_DataName)
 const ERP = require('./lib/erp_schema.js');   // JASAD V1b: the ERP's reference schema = the started kernel's own database
+const EngineLit = require('./lib/engine_literals.js');   // §AD-ALIGN J2: table names compared or listed in a file of layer engine (CF_EngineLiteral)
 const DictSave = require('../common/dict_save.js');   // JASAD G2a: the ONE save engine; its sqlOf() is the text of a DictSave call (no second builder here)
 
 const MARK = '\u0001';                       // stands for a run-time part (${…} or a non-literal '+' operand)
@@ -598,6 +599,7 @@ async function buildAll(o) {
   const apps = o.apps || APPS, parts = [], scans = new Map();
   for (const app of apps) parts.push(await build({ root: o.root, app, refs: o.refs, log: o.log, scans }));
   const proof = proofRows(path.resolve(o.root), parts);
+  if (apps.includes('erp')) proof.engine = await EngineLit.build(path.resolve(o.root));
   if (parts.length === 1) return Object.assign(parts[0], proof);
   const tables = new Map(), stats = { unknown_by: {} };
   for (const p of parts) {
@@ -609,6 +611,7 @@ async function buildAll(o) {
     functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort(),
     fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), dataNames: cat('dataNames'), dataMs: parts.reduce((m, p) => m + (p.dataMs || 0), 0), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     outlineStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.outlineStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
+    engine: proof.engine,
     globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),
     witnesses: proof.witnesses, proofs: proof.proofs, witnessStats: proof.witnessStats, badProofs: proof.badProofs,
     stateStats: (() => { const fa = cat('fieldAccess'), ts = cat('tagSites'), gu = cat('globalUses'), gn = new Set(parts.flatMap(p => p.globals.map(g => g.name))); return { fields: new Set(fa.map(a => a.field)).size, field_sites: fa.length, tags: new Set(ts.map(a => a.tag)).size, tag_sites: ts.length, globals: gn.size, global_uses: gu.length, surface: parts[0].stateStats.surface }; })() };
@@ -655,11 +658,12 @@ function tablesOf(res) {
     WitnessFile: x.witness, File: x.file, Rules: x.rules, Strength: x.strength }));
   // JASAD L1: a property-set / property NAME in a data role (WRITE | READ | KEEP | DROP | TEST); Gate = 1: a KEEP that lists everything that passes at its Stmt (the others of that Kind are dropped there)
   const CF_DataName = (res.dataNames || []).slice().sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((a, i) => ({ CF_DataName_ID: i + 1, CF_Module_ID: modId.get(a.file), Name: a.name, Kind: a.kind, Of: a.of || '', File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine, Role: a.role, Certainty: a.cert, Form: a.form, Gate: a.gate ? 1 : 0, Stmt: a.stmt || a.line, TableName: a.table || '' }));
-  return { CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName };
+  const CF_EngineLiteral = EngineLit.tableRows(res.engine, modId);
+  return { CF_EngineLiteral, CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName };
 }
 const NUMERIC = /(_ID|Line|Lines|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth|Gate|Stmt)$/;
 // the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
-const EMPTY_COLS = { CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
+const EMPTY_COLS = { CF_EngineLiteral: EngineLit.COLS, CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
@@ -843,6 +847,7 @@ if (require.main === module) (async () => {
   await writeDb(res, out);
   if (own) { CD.record(out, root); for (const g of CD.sweep(root)) console.log(`§CODE_DICT_HOME_SWEEP removed=${g.dir} tree=${g.root} (gone)`); }
   console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(dataLine(res)); console.log(witnessLine(res));
+  if (res.engine) console.log(EngineLit.line(res.engine));
   for (const b of res.badProofs || []) console.log(`§CODE_DICT_WITNESS_BAD witness=${b.witness} names=${b.file} (no such file)`);
   for (const u of (res.unplaced || []).slice(0, 40)) console.log('§CODE_DICT_OUTLINE_UNPLACED ' + u);
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
