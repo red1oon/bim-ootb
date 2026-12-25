@@ -803,7 +803,11 @@
         // bug). OutlinePass is desktop-only → mobile falls back to a faint yellow fill.
         var _before = NF._shapeOverlays.length;
         var _clip = opts.clipPlanes || null;
-        var solid = NF._buildShapeMeshes(focusSet, null, 1.0, null, _clip);          // focus solid, real material (clipped for rooms)
+        // §SELECT_WHOLE (W-RVT-FILM-READY F2): a group row turns solid what it counts; the 4000 cap stays on phones and on everything else.
+        var _solidT0 = performance.now();
+        var solid = NF._buildShapeMeshes(focusSet, null, 1.0, null, _clip, !isItem && !window._isMobile);          // focus solid, real material (clipped for rooms)
+        console.log('§SELECT_COST elements=' + solid + ' selected=' + focusN + ' ms=' + (performance.now() - _solidT0).toFixed(0) +
+          ' heap_mb=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a'));
         var hl = 0;
         // §ROOM_HIGHLIGHT: caller already drew its own primary highlight (the purple room cuboid) and
         // only wants the ancestor-dim/zoom-to-fit side effects from this focusSet — skip the per-element

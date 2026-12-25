@@ -144,8 +144,8 @@ function rendererRss(rootPid) { let best = 0;
             const L0 = lines.length, t0 = Date.now();
             await page.evaluate(v => { const r = [...document.querySelectorAll('.find-tree-row[data-find-parent]')].find(x => x.getAttribute('data-find-parent') === v); [...r.children].pop().dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, d.v);
             const l = await waitLine(L0, /§DISC_SELECT /, 600e3);
-            const row = { disc: d.v, shown: d.n, focus: num(l, /focus=(\d+)/), solid: num(l, /solid=(\d+)/), ms: Date.now() - t0 };
-            discRows.push(row); say(`${TAG} F2 disc_row=${row.disc} count_shown=${row.shown} selected=${row.focus} solid=${row.solid} ms=${row.ms}${l ? '' : ' NO §DISC_SELECT'}`);
+            const cost = since(L0, /§SELECT_COST /), row = { disc: d.v, shown: d.n, focus: num(l, /focus=(\d+)/), solid: num(l, /solid=(\d+)/), ms: Date.now() - t0, buildMs: num(cost, /ms=(\d+)/), heap: num(cost, /heap_mb=(\d+)/) };
+            discRows.push(row); say(`${TAG} F2 disc_row=${row.disc} count_shown=${row.shown} selected=${row.focus} solid=${row.solid} ms=${row.ms} build_ms=${row.buildMs} heap_mb=${row.heap}${l ? '' : ' NO §DISC_SELECT'}`);
             await quiet(1500, 60e3);
           }
         }
