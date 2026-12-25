@@ -18,10 +18,11 @@ let pass = 0, fail = 0, inc = 0;
 const ok = (id, name, c, d) => { say('§GA ' + id + ' ' + (c === null ? 'INCONCLUSIVE' : c ? 'PASS' : 'FAIL') + ' ' + name + (d ? ' | ' + d : '')); c === null ? inc++ : c ? pass++ : fail++; };
 
 const KINDS = ['window', 'process', 'form', 'workflow', 'document_action', 'infowindow'];
+// (GLOB: Postgres LIKE is case-sensitive, SQLite's is not)
 const LEVEL = { 'S  ': "'4','7','6'", ' C ': "'7','6','3','2'", ' CO': "'7','6','3','2','1'", '  O': "'3','1','7'" };
 // the rows the rule admits, as text keys; a document action is keyed by the type's NAME (each client has its own C_DocType_ID)
 const RULE = (kind, level, client) => { const al = '(' + LEVEL[level] + ')'; return {
-  window: "SELECT DISTINCT w.ad_window_id AS k FROM ad_window w JOIN ad_tab t ON t.ad_window_id=w.ad_window_id JOIN ad_table tt ON tt.ad_table_id=t.ad_table_id WHERE w.isactive='Y' AND t.seqno=(SELECT min(seqno) FROM ad_tab x WHERE x.ad_window_id=w.ad_window_id) AND tt.accesslevel IN " + al + (level === '  O' ? " AND w.name NOT LIKE '%(all)%'" : ''),
+  window: "SELECT DISTINCT w.ad_window_id AS k FROM ad_window w JOIN ad_tab t ON t.ad_window_id=w.ad_window_id JOIN ad_table tt ON tt.ad_table_id=t.ad_table_id WHERE w.isactive='Y' AND t.seqno=(SELECT min(seqno) FROM ad_tab x WHERE x.ad_window_id=w.ad_window_id) AND tt.accesslevel IN " + al + (level === '  O' ? " AND w.name NOT GLOB '*(all)*'" : ''),
   process: "SELECT ad_process_id AS k FROM ad_process WHERE isactive='Y' AND accesslevel IN " + al,
   form: "SELECT ad_form_id AS k FROM ad_form WHERE isactive='Y' AND accesslevel IN " + al,
   workflow: "SELECT ad_workflow_id AS k FROM ad_workflow WHERE isactive='Y' AND ad_client_id IN (0," + client + ') AND accesslevel IN ' + al,
@@ -45,24 +46,30 @@ function record() {
     FLAGS.forEach(f => { r.flags[f] = pg('SELECT ' + f + ' FROM ad_role WHERE ad_role_id=' + id)[0]; });
     r.orgs = pg("SELECT CASE WHEN ad_org_id=0 THEN '0' ELSE 'org' END FROM ad_role_orgaccess WHERE ad_role_id=" + id).sort();
     r.users = pg("SELECT CASE WHEN ad_user_id=100 THEN 'SuperUser' WHEN ad_user_id=1000000 THEN 'client user' ELSE 'org user' END || ' @' || CASE WHEN ad_org_id=0 THEN '0' ELSE 'org' END FROM ad_user_roles WHERE ad_role_id=" + id).sort(); });
+  // the workflows of the menu's 'F' entries: the twin's dictionary does not hold them (A4 puts them in its own copy)
+  o.menuWorkflows = pg("SELECT DISTINCT w.ad_workflow_id, w.value, w.name, w.accesslevel, w.workflowtype, w.isactive FROM ad_menu m JOIN ad_workflow w ON w.ad_workflow_id=m.ad_workflow_id WHERE m.isactive='Y' AND m.action='F' ORDER BY 1").map(l => l.split('|'));
   fs.writeFileSync(FIX, J(o) + '\n'); say('§GA-RECORD ' + path.relative(ROOT, FIX));
 }
 
 (async function main() {
   if (process.env.GA_RECORD) record();
   const K = require(path.join(ERP, 'ws_kernel.js')), k = await K.load(), db = k.db, G = require(path.join(ERP, 'genesis.js')), O = require(path.join(ERP, 'ad_role_access_overlay.js')), S = require(path.join(ERP, 'idmp_session.js'));
+  global.window.AdAccess = require(path.join(ERP, 'ad_access.js'));
   const q = sql => k.q(sql, []), keys = sql => q(sql).map(r => String(r.k)).sort();
   // the page's own install (idempiere.html installGenesis): birth, re-band, merge with the save defaults, then the roles' afterSave
-  const shim = G.b3(db), born = G.birthTenant({ clientName: 'Access Co', currencyId: 100, currencyIso: 'USD', currencyPrecision: 2, adminUser: 'accessAdmin', dateAcct: '2026-12-25', countryId: 100 });
-  const rb = G.rebandGenesis(born, { clientId: G.nextClientId(shim) }), R = rb.refs, CID = R.clientId;
-  G.mergeGenesisInto(rb.groups, shim, { now: '2026-12-25 09:00:00', user: 100, initialDefaults: k.ML.initialDefaultsOf });
+  const shim = G.b3(db);
+  function birth(name) {
+    const born = G.birthTenant({ clientName: name, currencyId: 100, currencyIso: 'USD', currencyPrecision: 2, adminUser: 'accessAdmin', dateAcct: '2026-12-25', countryId: 100 });
+    const rb = G.rebandGenesis(born, { clientId: G.nextClientId(shim) });
+    G.mergeGenesisInto(rb.groups, shim, { now: '2026-12-25 09:00:00', user: 100, initialDefaults: k.ML.initialDefaultsOf });
+    O.rolesCreated(db, rb.refs.clientId, rb.refs.orgId);
+    return { R: rb.refs, roles: q('SELECT * FROM ad_role WHERE ad_client_id=' + rb.refs.clientId + ' ORDER BY ad_role_id').map(r => Object.assign(r, { short: r.name.replace(name + ' ', '') })) };
+  }
+  const { R, roles } = birth('Access Co'), CID = R.clientId;
   const page = fs.readFileSync(path.join(ERP, 'idempiere.html'), 'utf8'), wired = /mergeGenesisInto\([\s\S]{0,600}AdRoleAccessOverlay\.rolesCreated\(db, newId, rb\.refs\.orgId\)/.test(page);
-  O.rolesCreated(db, CID, R.orgId);
-  const roles = q('SELECT * FROM ad_role WHERE ad_client_id=' + CID + ' ORDER BY ad_role_id').map(r => Object.assign(r, { short: r.name.replace('Access Co ', '') }));
   const cut = (kind, role) => db.run('DELETE FROM ad_' + kind + '_access WHERE rowid=(SELECT min(rowid) FROM ad_' + kind + '_access WHERE ad_role_id=' + role + ')');
   if (BREAK === 'A1') { cut('workflow', roles[0].ad_role_id); db.run("INSERT INTO ad_process_access (ad_process_id, ad_role_id, ad_client_id, ad_org_id, isactive) SELECT ad_process_id," + roles[1].ad_role_id + ',' + CID + ",0,'Y' FROM ad_process WHERE isactive='Y' AND accesslevel='4' LIMIT 1"); }
   if (BREAK === 'A2') cut('window', roles[1].ad_role_id);
-  if (BREAK === 'A4') roles.forEach(r => ['workflow', 'infowindow'].forEach(t => db.run('DELETE FROM ad_' + t + '_access WHERE ad_role_id=' + r.ad_role_id)));
 
   // ── A1 ──
   let n = 0, x = 0, beyond = 0, equal = 0, dup = 0, judged = 0; const bad = [];
@@ -104,13 +111,19 @@ function record() {
   ok('A3', word + ' is gone from erp/ and scripts/', files > 100 ? hits.length === 0 && G[word] === undefined : null, hits.length + ' references in ' + files + ' files ' + J(hits));
 
   // ── A4: the menu's own gate (idmp_session.js accessibleLeaves + scopeMenu) ──
+  // every 'F' menu entry points to a workflow the twin's dictionary does not hold; the pilot's rows go into this copy, then a second client is born
+  const absent = (L && L.menuWorkflows || []).filter(w => !q('SELECT 1 AS x FROM ad_workflow WHERE ad_workflow_id=' + w[0]).length);
+  absent.forEach(w => db.run("INSERT INTO ad_workflow (ad_workflow_id, value, name, accesslevel, workflowtype, isactive, ad_client_id, ad_org_id) VALUES (?,?,?,?,?,?,0,0)", w));
+  say('§GA-OPEN workflows of the menu that the shipped dictionary does not hold, put into this copy from the pilot for A4: ' + absent.length + ' ' + J(absent.map(w => Number(w[0]))));
+  const two = birth('Access Two').roles;
+  if (BREAK === 'A4') two.forEach(r => ['workflow', 'infowindow'].forEach(t => db.run('DELETE FROM ad_' + t + '_access WHERE ad_role_id=' + r.ad_role_id)));
   const leaves = q("SELECT m.ad_menu_id AS id, m.name, m.action, m.ad_workflow_id AS wf, m.ad_infowindow_id AS iw, coalesce(w.accesslevel, t.accesslevel) AS lv FROM ad_menu m LEFT JOIN ad_workflow w ON w.ad_workflow_id=m.ad_workflow_id LEFT JOIN ad_infowindow i ON i.ad_infowindow_id=m.ad_infowindow_id LEFT JOIN ad_table t ON t.ad_table_id=i.ad_table_id WHERE m.isactive='Y' AND ((m.action='F' AND m.ad_workflow_id>0) OR (m.action='I' AND m.ad_infowindow_id>0))");
-  const nodes = leaves.map(m => ({ name: m.name, action: m.action, workflowId: m.wf, infoWindowId: m.iw })), open = [], empty = { F: 0, I: 0 };
-  let right = 0; roles.forEach(r => { const L4 = S.accessibleLeaves(db, r.ad_role_id), got = S.scopeMenu(nodes, {}, null, null, L4).tree.map(t => t.name), admit = leaves.filter(m => LEVEL[r.userlevel].indexOf(m.lv) >= 0);
-    const f = leaves.filter(m => m.action === 'F' && got.indexOf(m.name) >= 0).length, i = leaves.filter(m => m.action === 'I' && got.indexOf(m.name) >= 0).length; if (!f) empty.F++; if (!i) empty.I++;
-    if (J(got.slice().sort()) === J(admit.map(m => m.name).sort())) right++; open.push(r.short + ' workflows ' + f + ' of ' + leaves.filter(m => m.action === 'F').length + ', info windows ' + i + ' of ' + leaves.filter(m => m.action === 'I').length); });
-  const before = S.scopeMenu(nodes, {}, null, null, { workflow: {}, info: {}, task: null }).tree.length;   // what the role had: no row of either kind
-  ok('A4', 'both roles open the workflow-bound and info-window-bound menu entries their level admits (with no row of these kinds the menu shows ' + before + ')', leaves.length && roles.length ? right === 2 && !empty.F && !empty.I && before === 0 : null, open.join(' · '));
+  const nodes = leaves.map(m => ({ name: m.name, action: m.action, workflowId: m.wf, infoWindowId: m.iw })), shown = sets => S.scopeMenu(nodes, {}, null, null, sets).tree.map(t => t.name).sort();
+  [['F', 'workflow'], ['I', 'info window']].forEach(([act, label]) => { const mine = leaves.filter(m => m.action === act), names = new Set(mine.map(m => m.name)); let right = 0, some = 0, judgedGate = 0; const txt = [];
+    two.forEach(r => { const sets = S.accessibleLeaves(db, r.ad_role_id), got = shown(sets).filter(x => names.has(x)), admit = mine.filter(m => m.lv != null && LEVEL[r.userlevel].indexOf(m.lv) >= 0).map(m => m.name).sort();
+      if (sets.workflow && sets.info) judgedGate++; if (J(got) === J(admit)) right++; if (got.length) some++; txt.push(r.short + ' ' + got.length + ' of ' + mine.length + ' (rule ' + admit.length + ')'); });
+    const none = shown({ workflow: {}, info: {}, task: null }).length;   // a role without a row of these kinds, as genesis left it
+    ok('A4', 'both roles open exactly the ' + label + '-bound menu entries their level admits (without the rows: ' + none + ')', mine.length && judgedGate === 2 ? right === 2 && some === 2 && none === 0 : null, txt.join(' · ')); });
 
   say('§GA_VERDICT ' + (fail ? 'FAIL' : inc ? 'INCONCLUSIVE' : 'PASS') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + (BREAK ? ' break=' + BREAK : ''));
   process.exit(fail ? 1 : inc ? 3 : 0);
