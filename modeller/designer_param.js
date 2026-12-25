@@ -31,19 +31,19 @@
   // the whitelist, spec §3 (GEOM_SLAB / GEOM_ROOF arrive with §2; their paths are listed so the rule is one table)
   var WHITELIST = {
     GEOM_WALL: ['height', 'thickness', 'base.z', 'justify'],
-    GEOM_SLAB: ['thickness', 'base.z', 'offset'],
-    GEOM_ROOF: ['pitchDeg', 'overhang', 'thickness', 'gable'],
+    GEOM_SLAB: ['thickness', 'base.z', 'offset', 'outline'],
+    GEOM_ROOF: ['pitchDeg', 'overhang', 'thickness', 'gable', 'outline'],   // outline (§2c A) = metres the drawn outline moves out, in total
     GEOM_EXTRUDE_POLY: ['depth']
   };
   // what the user types before '=' (h=3.2, t=0.25, z=0.1, j=left; or the path itself)
   var ALIAS = {
     GEOM_WALL: { h: 'height', height: 'height', t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', j: 'justify', justify: 'justify' },
-    GEOM_SLAB: { t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', offset: 'offset' },
-    GEOM_ROOF: { pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang', t: 'thickness', thickness: 'thickness', gable: 'gable' },
+    GEOM_SLAB: { t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', offset: 'offset', o: 'outline', outline: 'outline' },
+    GEOM_ROOF: { pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang', t: 'thickness', thickness: 'thickness', gable: 'gable', o: 'outline', outline: 'outline' },
     GEOM_EXTRUDE_POLY: { h: 'depth', height: 'depth', depth: 'depth' }
   };
-  var LABEL = { height: 'Height', thickness: 'Thickness', 'base.z': 'Base z', justify: 'Justification', depth: 'Height (depth)', offset: 'Offset', pitchDeg: 'Pitch', overhang: 'Overhang', gable: 'Gable edges' };
-  var POSITIVE = { height: 1, thickness: 1, depth: 1 }, NUMERIC = { height: 1, thickness: 1, 'base.z': 1, depth: 1, offset: 1, pitchDeg: 1, overhang: 1 };
+  var LABEL = { height: 'Height', thickness: 'Thickness', 'base.z': 'Base z', justify: 'Justification', depth: 'Height (depth)', offset: 'Offset', pitchDeg: 'Pitch', overhang: 'Overhang', gable: 'Gable edges', outline: 'Outline offset (from the drawn outline)' };
+  var POSITIVE = { height: 1, thickness: 1, depth: 1 }, NUMERIC = { height: 1, thickness: 1, 'base.z': 1, depth: 1, offset: 1, pitchDeg: 1, overhang: 1, outline: 1 };
   var JUSTIFY = { centre: 'centre', center: 'centre', left: 'left', right: 'right' };
   // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a GEOM_INSERT with a registered real mesh takes w= / h= (its OVERALL
   // local size) when family_flex.js finds a stretch plane on that axis. The row carries the measurement it was made against (mesh: {k, ext, s}),
@@ -390,7 +390,7 @@
       if (path === 'base.z' && RP.level != null) return refuse('level-bound', '#' + fid + ' stands on level #' + RP.level + ': its base follows the level — change the level\'s height (z= in the level field) instead');
       if (path === 'height' && RP.top && RP.top.level != null) return refuse('level-bound', 'the top of #' + fid + ' is up to level #' + RP.top.level + ': its height follows the levels — change that level instead'); }
     if (POSITIVE[path] && !(+value > 0)) return refuse('value-out-of-range', path + ' must be > 0 (typed ' + value + ')');
-    var e = effectiveOf(o, ops), cur = getPath(e.params, path); if (path === 'justify' && cur == null) cur = 'centre';
+    var e = effectiveOf(o, ops), cur = getPath(e.params, path); if (path === 'justify' && cur == null) cur = 'centre'; if (path === 'outline' && cur == null) cur = 0;
     if (path === 'justify') value = JUSTIFY[String(value).toLowerCase()];
     if (!viaType && (cur === value || (typeof cur === 'number' && typeof value === 'number' && Math.abs(cur - value) < 1e-12))) return refuse('value-unchanged', path + ' is already ' + fmt(cur));
     if (!viaType && e.params.layers && path === 'thickness') return refuse('layered-thickness', 'the type of #' + fid + (e.type && e.type.name ? ' ("' + e.type.name + '")' : '') + ' has layers: thickness = Σ layers — edit a layer on the TYPE (e.g. layer1=0.12 in the type field)');
@@ -400,6 +400,11 @@
       WG = await B.wallGeom();
       var bad = WG.validate(Object.assign({}, next, { _typed: true }));
       if (bad) return refuse('value-out-of-range', bad.reason + ': ' + bad.why);
+    }
+    if (o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF') {   // §2c: the outline's own refusals, the tool's rule (roof_geom.js)
+      WG = await B.wallGeom();
+      var RG = window.RoofGeom, bad3 = o.op_type === 'GEOM_ROOF' ? RG.checkRoof(next) : RG.checkSlab(next);
+      if (bad3) return refuse(bad3.reason, bad3.why);
     }
     // openings in this element: its active cuts, and its fillings (each cut's tied filling + what rides it in the ONE relation index)
     var cuts = opt.cutsOf ? (opt.cutsOf.get(String(fid)) || []) : ops.filter(function (c) { return c.op_type === 'GEOM_CUT' && String(par(c).parent) === String(fid); });
@@ -412,7 +417,7 @@
       if (fixed.length) return refuse('thickness-fixed-cut', '#' + fid + ' has cut #' + fixed.map(function (c) { return c.id; }).join(',#') + ' made as a fixed box (not through its host): a ' + path + ' change would stop it going through — re-cut it, or keep the ' + path);
     }
     if (path === 'base.z' && (cuts.length || fills.size)) return refuse('base-z-with-openings', '#' + fid + ' holds ' + cuts.length + ' opening(s) / ' + fills.size + ' filling(s): its holes would stay behind — use Move, which carries them');
-    var needXf = (path === 'height' || path === 'depth') ? (cuts.length || fills.size) : (thick && fills.size);
+    var needXf = (path === 'height' || path === 'depth') ? (cuts.length || fills.size) : path === 'outline' ? cuts.length : (thick && fills.size);
     var q = null;
     if (needXf && B.queryFeatures) { try { q = await B.queryFeatures([fid], { xf: true }); } catch (err) { q = null; } }
     var xf = q && q.xf ? q.xf[String(fid)] : null;
@@ -425,6 +430,15 @@
         var z = Math.max(v.c1[2], v.c2[2]) + ((xf && at) ? (xf.tz - at.tz) : 0); if (z > hi) { hi = z; who = 'cut #' + c.id; } });
       fills.forEach(function (f) { var b = aabb(B.meshFor(+f) || B.meshFor(f)); if (b && b[5] > hi) { hi = b[5]; who = 'filling #' + f; } });
       if (top < hi - 1e-6) return refuse('opening-above-top', 'the new top z = ' + top.toFixed(3) + ' is below ' + who + ' (top z = ' + hi.toFixed(3) + ')');
+    }
+    if (path === 'outline' && cuts.length) {   // §2c: a hole that lies in the slab now must still lie in it
+      var pts2 = function (P) { return (P.boundary || P.footprint).points; }, plc = function (r) { return r.map(function (p) { return WG.place(xf, p); }); }, r2 = plc(window.RoofGeom.outlineRing(pts2(next), next.outline)), r1b = plc(window.RoofGeom.outlineRing(pts2(e.params), e.params.outline));
+      var out = cuts.filter(function (c) {
+        var v = par(c).void, at = q && q.cutAt ? q.cutAt[String(c.id)] : null, dx = xf && at ? xf.tx - at.tx : 0, dy = xf && at ? xf.ty - at.ty : 0; if (!v || !v.c1 || !v.c2) return false;
+        var bx = [[v.c1[0] + dx, v.c1[1] + dy], [v.c2[0] + dx, v.c1[1] + dy], [v.c2[0] + dx, v.c2[1] + dy], [v.c1[0] + dx, v.c2[1] + dy]];
+        return window.RoofGeom.ringHolds(r1b, bx) && !window.RoofGeom.ringHolds(r2, bx);
+      });
+      if (out.length) return refuse('opening-outside', 'the hole of cut #' + out.map(function (c) { return c.id; }).join(',#') + ' would no longer lie inside #' + fid);
     }
     if (thick && fills.size && WG && next.axis && next.axis.line) {
       // a filling must not stick out of its wall further than it did: its protrusion past the band along the thin axis, old band vs new
