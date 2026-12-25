@@ -78,7 +78,11 @@ const low = s => String(s).toLowerCase(), same = (a, b) => JSON.stringify(a) ===
   vscodeStub.workspace.getConfiguration = () => ({ get: k => (k === 'adDatabase' ? adSetting : '') });
   const api = require(path.join(EXT, 'extension.js')).activate({ subscriptions: [], extensionPath: EXT, storageUri: { fsPath: path.join(tmp, 'store') } }); await api.whenDict();
   const docOf = (file, text) => { const L = text.split('\n'); return { uri: { fsPath: path.join(ROOT, file) }, getText: () => text, lineAt: i => ({ text: L[i] || '' }), lineCount: L.length }; };
-  const hoverAt = async (doc, pos) => (await Promise.all(reg.hover.map(h => h.p.provideHover(doc, pos)))).filter(Boolean).map(h => h.contents.value).filter(v => /Application Dictionary|which table\?|not in the AD/.test(v)).join('\n');
+  const hoverNow = (doc, pos) => reg.hover.map(h => h.p.provideHover(doc, pos)).filter(Boolean).map(h => h.contents.value).filter(v => /Application Dictionary|which table\?|not in the AD|asking the business dictionary|\(Code Dictionary\)/.test(v)).join('\n');   // the providers answer at once
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const AD_SAID = /Application Dictionary|which table\?|not in the AD/;
+  // hover until the dictionary's answer is kept: what a second and third hover of a person shows
+  const hoverAt = async (doc, pos) => { for (let n = 0; n < 1800; n++) { const h = hoverNow(doc, pos); if (AD_SAID.test(h) && !h.includes('asking the business dictionary')) return h; await wait(100); } return hoverNow(doc, pos); };
   const completeAt = async (doc, pos) => (await Promise.all(reg.completion.map(c => c.p.provideCompletionItems(doc, pos)))).flat().filter(Boolean);
   const defineAt = async (doc, pos) => (await Promise.all(reg.definition.map(d => d.p.provideDefinition(doc, pos)))).filter(l => l && /^code-facts-ad:/.test(l.uri.fsPath))[0] || null;
   const page = async loc => reg.content[0].p.provideTextDocumentContent(loc.uri);
@@ -162,6 +166,32 @@ const low = s => String(s).toLowerCase(), same = (a, b) => JSON.stringify(a) ===
   const seen = [same(cols.map(i => i.label), ['ZZ_Kind']), cols[0] && cols[0].detail.startsWith('Kind · List'), same(vals.map(i => i.label), ['A — Alpha', 'B — Beta', 'C — Gamma']), hov.includes('**ZZ_Staged.ZZ_Kind**') && hov.includes('The kind of staged thing'), tab.includes('ZZ Staged Window > Staged'), before.length === 0];
   say('  E5 ' + (seen.every(Boolean) ? 'PASS' : 'FAIL') + ' staged, nothing rebuilt: ' + seen.filter(Boolean).length + '/' + seen.length + ' columns=' + cols.map(i => i.label) + ' values=' + vals.length + ' before=' + before.length);
 
+  // ── E7: a hover never waits for a kernel start; a child that never answers is said and killed ───────────────────────────────────────────────────
+  adSetting = path.join(ROOT, 'erp', 'ad_seed.db');   // another setting = nothing kept yet
+  const hasCode = v => /\(Code Dictionary\)/.test(v), hasWin = v => /^Windows \(Application Dictionary\)/m.test(v);
+  const f1 = at('var g = q("SELECT * FROM c_dunn\u00a6ing");\n', '\u00a6');
+  let t1 = Date.now(); const first = hoverNow(f1.doc, f1.pos), firstMs = Date.now() - t1, S1 = api.adStats(), running = S1.running.size, ran = S1.ran;
+  hoverNow(f1.doc, f1.pos); const oneChild = S1.ran === ran && ran === 1;
+  const later = await hoverAt(f1.doc, f1.pos);
+  const atOnce = hasCode(first) && !hasWin(first) && firstMs < 1000 && running === 1, lineThere = hasCode(later) && hasWin(later);
+  const f2 = at('var h = q("SELECT DocSt\u00a6atus FROM C_Dunning");\n', '\u00a6'); t1 = Date.now(); const col1 = hoverNow(f2.doc, f2.pos), colMs = Date.now() - t1;
+  const colAtOnce = colMs < 1000 && col1.includes('asking the business dictionary');
+  const sleeper = path.join(tmp, 'never_answers.js'); fs.writeFileSync(sleeper, 'setInterval(() => {}, 1000);\n');
+  process.env.CODE_FACTS_AD_VERB = sleeper; process.env.CODE_FACTS_AD_TIMEOUT_MS = '1500'; adSetting = sleeper;
+  const n1 = hoverNow(f1.doc, f1.pos), pid = [...api.adStats().running][0]; t1 = Date.now();
+  const noRows = await completeAt(s2.doc, s2.pos), waited = Date.now() - t1;   // completion may wait: it must come back at the limit
+  const n2 = hoverNow(f1.doc, f1.pos); await wait(300);
+  let alive = false; try { process.kill(pid, 0); alive = true; } catch (e) { /* gone */ }
+  const timedOut = !hasWin(n1) && !!pid && noRows.length === 0 && waited < 20000 && n2.includes('the business dictionary did not answer in 1.5 s') && !alive;
+  await wait(2000); const left = api.adStats().running.size;
+  delete process.env.CODE_FACTS_AD_VERB; delete process.env.CODE_FACTS_AD_TIMEOUT_MS; adSetting = '';
+  // RED: the version that waits for the answer before it shows anything fails the same "under a second" row
+  const blocking = require(path.join(CF, 'ad_editor.js')).child(ROOT, null); t1 = Date.now(); const bt = await blocking.table('c_dunning'), blockMs = Date.now() - t1; const red2 = bt.windows && blockMs >= 1000 ? 1 : 0;
+  const neverWaits = atOnce && oneChild && lineThere && colAtOnce && timedOut && left === 0;
+  say('  E7 ' + (neverWaits ? 'PASS' : 'FAIL') + ' first_table_hover_ms=' + firstMs + ' child_running=' + running + ' code_text=' + hasCode(first) + ' windows_line=' + hasWin(first) + ' one_child=' + oneChild + ' line_after=' + lineThere +
+    ' first_column_hover_ms=' + colMs + ' timeout_said=' + n2.includes('did not answer in 1.5 s') + ' completion_back_ms=' + waited + ' planted_pid_alive=' + alive + ' running_left=' + left);
+  say('  E7 ' + (red2 ? 'PASS' : 'FAIL') + ' RED: the blocking version shows nothing for ' + blockMs + ' ms');
+
   // ── E6: no dictionary is said ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   adSetting = path.join(tmp, 'no_such.db');
   const gone = await hoverAt(s3.doc, s3.pos), noItems = await completeAt(s2.doc, s2.pos), said = /no answer \(no dictionary file at /.test(gone) && noItems.length === 0;
@@ -169,8 +199,8 @@ const low = s => String(s).toLowerCase(), same = (a, b) => JSON.stringify(a) ===
   adSetting = ''; dd.close(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* temp */ }
 
   const all = count('hover') === 10 && count('values') === 10 && count('f12') === 10 && count('table') === 10;
-  const ok = all && judged.hover === 10 && judged.values === 10 && judged.f12 === 10 && judged.table === 10 && untiedOk && addonSame && seen.every(Boolean) && said && red === 1;
+  const ok = all && judged.hover === 10 && judged.values === 10 && judged.f12 === 10 && judged.table === 10 && untiedOk && addonSame && seen.every(Boolean) && said && neverWaits && red === 1 && red2 === 1;
   say('§AD_EDITOR_W places=' + places.length + ' hover_same=' + judged.hover + '/' + count('hover') + ' values_same=' + judged.values + '/' + count('values') + ' f12_same=' + judged.f12 + '/' + count('f12') + ' table_same=' + judged.table + '/' + count('table') +
-    ' offered_untied=' + offeredUntied + ' addon_same=' + agreed + '/' + asked + ' staged_seen=' + seen.filter(Boolean).length + '/' + seen.length + ' planted=' + [untiedOk, said].filter(Boolean).length + '/2 red=' + red + '/1 verdict=' + (!places.length ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
+    ' offered_untied=' + offeredUntied + ' addon_same=' + agreed + '/' + asked + ' staged_seen=' + seen.filter(Boolean).length + '/' + seen.length + ' never_waits=' + (neverWaits ? 'Y' : 'N') + ' first_hover_ms=' + firstMs + ' planted=' + [untiedOk, said, timedOut].filter(Boolean).length + '/3 red=' + (red + red2) + '/2 verdict=' + (!places.length ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

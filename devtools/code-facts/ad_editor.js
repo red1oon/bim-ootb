@@ -190,24 +190,40 @@ function inProcess(D) {
     column: async (t, c) => { if (!D.ok) return { error: D.why }; const rows = R.column(D, t, c); return rows.length ? { rows } : none; }
   };
 }
-/** In a child process (the add-on): `code-facts ad … --json`; each answer is kept for the session, a failure is not. */
+/** In a child process (the add-on): `code-facts ad … --json`. One ask per (table, column); an answer is kept for the session, a failure is not. At most
+ *  two children at once (each starts a kernel; the latest hover goes first), each killed after TIMEOUT. table() / column() wait for the answer (completion,
+ *  F12); peekTable() / peekColumn() never do (hover): the kept answer, else undefined with the ask started behind it; a failure is handed over once.
+ *  CODE_FACTS_AD_VERB / CODE_FACTS_AD_TIMEOUT_MS: the witness's planted child that never answers. */
+const TIMEOUT = 60000;   // a kernel start measured 7.4 to 8.4 s on a loaded machine (1.6 s on a quiet one): seven times that
 function child(root, ad) {
-  const kept = new Map(), stats = { asked: 0, ran: 0 };
-  const ask = (arg, shape) => {
-    stats.asked++; let p = kept.get(arg.toLowerCase()); if (p) return p;
-    stats.ran++; p = new Promise(res => {
-      const args = [path.join(root, 'devtools', 'code-facts', 'code-facts.js'), 'ad', arg, '--json', '--root', root].concat(ad ? ['--ad', ad] : []);
-      const ch = cp.spawn(process.execPath, args, { cwd: root, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let out = '', err = '';
-      ch.stdout.on('data', d => { out += d; }); ch.stderr.on('data', d => { err += d; });
-      const fail = why => { kept.delete(arg.toLowerCase()); res({ error: why }); };
-      ch.on('error', e => fail('could not start node: ' + e.message));
-      ch.on('close', code => { if (/the dictionary has no (column|table) /.test(err)) return res({ none: true });
-        if (code !== 0) return fail(String(err).trim().split('\n').pop().replace(/^code-facts ad: /, '') || 'exit ' + code);
-        try { res(shape(JSON.parse(out))); } catch (e) { fail('not JSON: ' + e.message); } });
-    });
-    kept.set(arg.toLowerCase(), p); return p;
+  const kept = new Map(), got = new Map(), failed = new Map(), queue = [], live = new Set(), stats = { asked: 0, ran: 0, running: new Set() };
+  const verb = process.env.CODE_FACTS_AD_VERB || path.join(root, 'devtools', 'code-facts', 'code-facts.js'), limit = Number(process.env.CODE_FACTS_AD_TIMEOUT_MS) || TIMEOUT;
+  const next = () => { while (live.size < 2 && queue.length) queue.pop().go(); };
+  const run = (arg, shape, done) => {
+    stats.ran++;
+    const args = [verb, 'ad', arg, '--json', '--root', root].concat(ad ? ['--ad', ad] : []);
+    const ch = cp.spawn(process.execPath, args, { cwd: root, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let out = '', err = '', late = false;
+    live.add(ch); stats.running.add(ch.pid);
+    const timer = setTimeout(() => { late = true; ch.kill('SIGKILL'); }, limit);
+    let over = false; const end = v => { if (over) return; over = true; clearTimeout(timer); live.delete(ch); stats.running.delete(ch.pid); done(v); next(); };
+    ch.stdout.on('data', d => { out += d; }); ch.stderr.on('data', d => { err += d; });
+    ch.on('error', e => end({ error: 'could not start node: ' + e.message }));
+    ch.on('close', code => {
+      if (late) return end({ error: 'the business dictionary did not answer in ' + limit / 1000 + ' s' });
+      if (/the dictionary has no (column|table) /.test(err)) return end({ none: true });
+      if (code !== 0) return end({ error: String(err).trim().split('\n').pop().replace(/^code-facts ad: /, '') || 'exit ' + code });
+      try { end(shape(JSON.parse(out))); } catch (e) { end({ error: 'not JSON: ' + e.message }); } });
   };
-  return { stats, table: t => ask(t, j => j), column: (t, c) => ask(t + '.' + c, rows => ({ rows })) };
+  const ask = (arg, shape) => {
+    stats.asked++; const k = arg.toLowerCase(); let p = kept.get(k); if (p) return p;
+    failed.delete(k); p = new Promise(res => { const done = v => { if (v.error) { kept.delete(k); failed.set(k, v); } else got.set(k, v); res(v); };
+      queue.push({ go: () => run(arg, shape, done), drop: () => done({ error: 'asked no more: the dictionary setting changed or the window closed' }) }); });
+    kept.set(k, p); next(); return p;
+  };
+  const peek = (arg, shape) => { const k = arg.toLowerCase(), v = got.get(k) || failed.get(k); if (v) { failed.delete(k); return v; } ask(arg, shape); return undefined; };
+  const asT = j => j, asC = rows => ({ rows });
+  return { stats, table: t => ask(t, asT), column: (t, c) => ask(t + '.' + c, asC), peekTable: t => peek(t, asT), peekColumn: (t, c) => peek(t + '.' + c, asC),
+    dispose: () => { queue.splice(0).forEach(q => q.drop()); live.forEach(c => c.kill('SIGKILL')); } };
 }
 
 // ── what the editor shows ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -260,12 +276,15 @@ function windowsLine(a) {
   const w = [...new Set(a.windows.map(x => x.Window + ' > ' + x.Tab))];
   return 'Windows (Application Dictionary): ' + (w.length ? w.slice(0, 8).join(' · ') + (w.length > 8 ? ' · and ' + (w.length - 8) + ' more' : '') : 'on no window');
 }
-/** The hover of a spot, or null when there is nothing to say. holds as in spot(). */
-async function hover(sp, provider, link, holds) {
+const ASKING = 'asking the business dictionary…';
+/** The dictionary's part of a hover, at once: never waits (the provider's peek). null = nothing to say (yet).
+ *  holds as in spot(); shown = the hover already has its own text (a table's Code Dictionary text): no "asking" line under it. */
+function hover(sp, provider, link, holds, shown) {
   if (sp.kind === 'untied') return sp.why;
-  if (sp.kind === 'table') return windowsLine(await provider.table(sp.table));
+  if (sp.kind === 'table') { const a = provider.peekTable(sp.table); return a ? windowsLine(a) : shown ? null : ASKING; }
   if (sp.kind !== 'column') return null;
-  const a = await provider.column(sp.table, sp.column);
+  const a = provider.peekColumn(sp.table, sp.column);
+  if (!a) return ASKING;
   if (a.rows) return columnHover(a.rows, link);
   if (a.error) return 'Application Dictionary: no answer (' + a.error + ')';
   const set = holds(sp.table);   // said only of a real column: a word the table does not hold is an alias or a piece of SQL, not a column
@@ -282,4 +301,4 @@ function columnsText(table, a) {
 const physicalOf = Q => t => { const r = Q && new Q('CF_Table', 'Name=?').setParameters(String(t).toLowerCase()).setSelectColumns('Columns').first(); return String((r && r.Columns) || '').split(/,\s*/).filter(Boolean); };
 const holdsOf = Q => { const of = physicalOf(Q); return t => { const a = of(t); return a.length ? new Set(a.map(c => c.toLowerCase())) : null; }; };
 
-module.exports = { spot, statementAt, inProcess, child, complete, hover, columnHover, windowsLine, columnsText, physicalOf, holdsOf, NOT_IN_AD };
+module.exports = { TIMEOUT, ASKING, spot, statementAt, inProcess, child, complete, hover, columnHover, windowsLine, columnsText, physicalOf, holdsOf, NOT_IN_AD };

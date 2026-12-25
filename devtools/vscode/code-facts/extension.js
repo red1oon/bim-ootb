@@ -665,9 +665,10 @@ function activate(context) {
   const adHolds = lib => (dictState && dictState.ok ? lib.holdsOf(dictState.Query) : () => null);
   function adProvider(root) {
     const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, ad = String((cfg && cfg.get('adDatabase')) || process.env.CODE_FACTS_AD || '');
-    if (adKeptFor !== root + '|' + ad) { adKeptFor = root + '|' + ad; adKept = adLib(root).child(root, ad || null); }
+    if (adKeptFor !== root + '|' + ad) { if (adKept) adKept.dispose(); adKeptFor = root + '|' + ad; adKept = adLib(root).child(root, ad || null); }
     return adKept;
   }
+  context.subscriptions.push({ dispose: () => { if (adKept) adKept.dispose(); } });   // no child outlives the window
   /** The SQL place under the cursor, or null (not SQL, no file of this folder, or a folder without the lib). No child process is started here. */
   function adSpot(document, position) {
     const root = findSourceRoot(context);
@@ -678,7 +679,7 @@ function activate(context) {
   }
   function adDefinition(document, position) {
     const at = adSpot(document, position); if (!at || at.sp.kind !== 'column') return null;
-    return adProvider(at.root).column(at.sp.table, at.sp.column).then(a => { const to = a.rows && a.rows.find(r => r.Kind === 'points at');
+    return adProvider(at.root).column(at.sp.table, at.sp.column).then(a => { const to = a.rows && a.rows.find(r => r.Kind === 'points at'); if (a.error) vscode.window.showInformationMessage('Code Facts: ' + a.error);
       return to ? new vscode.Location(vscode.Uri.parse('code-facts-ad:/' + to.Name), new vscode.Position(0, 0)) : null; });
   }
   if (vscode.workspace.registerTextDocumentContentProvider) context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('code-facts-ad', {
@@ -688,8 +689,8 @@ function activate(context) {
       const t = dictTableAt(document, position), code = t ? codeDict.hover(dictState, t, link) : null, plain = () => (code ? new vscode.Hover(new vscode.MarkdownString(code)) : null);
       const at = adSpot(document, position);   // JASAD V2: a column says what the dictionary says of it; a table's hover gains the windows that show it
       if (!at) return plain();
-      return at.lib.hover(at.sp, adProvider(at.root), (f, line) => link(path.join(at.root, f), line), adHolds(at.lib))
-        .then(md => (md == null ? plain() : new vscode.Hover(new vscode.MarkdownString(code && at.sp.kind === 'table' ? code + '\n\n' + md : md))));
+      const md = at.lib.hover(at.sp, adProvider(at.root), (f, line) => link(path.join(at.root, f), line), adHolds(at.lib), !!code);   // never waits for a kernel start
+      return md == null ? plain() : new vscode.Hover(new vscode.MarkdownString(code && at.sp.kind === 'table' ? code + '\n\n' + md : md));
     }
   }));
   context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
@@ -985,7 +986,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    adStats: () => (adKept ? adKept.stats : null), completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
