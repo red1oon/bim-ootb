@@ -2433,7 +2433,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }, 'tb.grid', 'Grid Toggle');
     nbtn('ParentRecord', _parentIdx() >= 0, function () { _gotoTab(_parentIdx()); }, null, null);   // onParentRecord = a click on the path's last link; onDetailRecord = the pane's selected tab becomes the open one (CompositeADTabbox :959-972)
     nbtn('DetailRecord', _paneList().some(function (t) { return t.live && !t.hidden; }), function () { _paneEdit(null); }, null, null);
-    nbtn('Customize', !!(_curTab() && _curTab().id), function () { _openCustomize(); }, 'tb.customize', 'Customize');   // §GRID-CUSTOM AD_ToolBarButton 200058
+    nbtn('Customize', !!(_curTab() && _curTab().id && !_curTab().isSortTab && _viewMode === 'grid'), function () { _openCustomize(); }, 'tb.customize', 'Customize');   // ADTabpanel.isEnableCustomizeButton :2453: the grid view only; §GRID-CUSTOM AD_ToolBarButton 200058
     _queryBox(tb);
     _drawToolbarBar(tb, named); tb._named = named;   // by name, for the accelerators (a button of the More list is not in the bar)
     tb.appendChild(ex);
