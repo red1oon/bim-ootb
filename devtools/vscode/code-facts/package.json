@@ -109,6 +109,10 @@
         "title": "Code Facts: What did my change break? (each line that reads a field nothing sets now, each SQL statement SQLite refuses now, in the Problems list)"
       },
       {
+        "command": "codeFacts.review",
+        "title": "Code Facts: Review my branch (new writers, saves, statements, fields, tags, witnesses and numbers, in the Problems list; a few minutes)"
+      },
+      {
         "command": "codeFacts.unreadHere",
         "title": "Code Facts: Fields this file sets that no app code reads"
       },

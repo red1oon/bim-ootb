@@ -354,7 +354,7 @@ function scanFile(espree, src, TAG_RE) {
   // JASAD R2: the published name a require() of this file gives: the one whose object is the module's exports, by the same expression (or a call of the same factory: `module.exports = factory(…)`, else `root.NAME = factory(…)`)
   const text = e => e.type === 'CallExpression' && e.callee.type === 'Identifier' ? e.callee.name + '()' : src.slice(e.range[0], e.range[1]), exportsAs = own[0] || published.find(n => rootPubs.has(n) && exported.some(e => text(e) === text(rootPubs.get(n)))) || null;
   const topFns = ast.body.filter(st => st.type === 'FunctionDeclaration' && nodeFn.has(st)).map(st => nodeFn.get(st));   // a classic script's top-level functions are globals
-  return { functions, units, tags, members, published, exportsAs, calls, nodeFn, topFns, dataNames: DN.collect(ast), tagged: CA.collect(ast, comments, src, fnName), ports: PORTS.read(src, comments, functions), parseError: null };
+  return { functions, units, tags, members, published, publishedAt: new Map(published.map(n => [n, (pubs.get(n) || rootPubs.get(n)).loc.start.line])), exportsAs, calls, nodeFn, topFns, dataNames: DN.collect(ast), tagged: CA.collect(ast, comments, src, fnName), ports: PORTS.read(src, comments, functions), parseError: null };
 }
 
 // The shared object's field sites, from scripts/gen_app_surface.js run privately (APPSURF_SITES=1, its own APPSURF_ROOT / APPSURF_OUT): one run per root, reused for every app.
@@ -583,7 +583,7 @@ async function build(o) {
   schemas.forEach(sc => sc.db.close());
   if (stack) SQL.stackRestore(stack);   // sql.js keeps the stack space of every exec that throws (a CREATE of a table that is there): given back, or a process that builds often (an editor) runs out of it
   return { app, apps: [app], root, refs, ddl, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
-    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, answers, badAnswers, ports: scanned.flatMap(s => s.ports ? s.ports.rows.map(p => Object.assign({ file: s.file }, p)) : []), portStats: scanned.reduce((m, s) => PORTS.addStats(m, s.ports && s.ports.stats), null), dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
+    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), globalSites: scanned.flatMap(s => s.published.map(n => ({ name: n, file: s.file, line: s.publishedAt.get(n) }))), stateStats, steps, unplaced, outlineStats, callRows, callStats, answers, badAnswers, ports: scanned.flatMap(s => s.ports ? s.ports.rows.map(p => Object.assign({ file: s.file }, p)) : []), portStats: scanned.reduce((m, s) => PORTS.addStats(m, s.ports && s.ports.stats), null), dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
 }
 
 // JASAD A1: which witness proves which file. The SAME readers the proof map uses (scripts/gen_proof_map.js provesIndex = witness_kit/proves.js
@@ -605,7 +605,7 @@ function proofRows(root, parts) {
 /** Several apps as ONE dictionary: a table is one row whatever app touches it; a module keeps its app. */
 async function buildAll(o) {
   const apps = o.apps || APPS, parts = [], scans = new Map();
-  for (const app of apps) parts.push(await build({ root: o.root, app, refs: o.refs, log: o.log, scans }));
+  for (const app of apps) parts.push(await build({ root: o.root, app, refs: o.refsOf ? o.refsOf(app) : o.refs, own: o.ownOf && o.ownOf(app), log: o.log, scans }));   // refsOf: the reference files per app, when the tree read is a snapshot of another folder (broken_tables.js)
   const proof = proofRows(path.resolve(o.root), parts);
   if (apps.includes('erp')) proof.engine = await EngineLit.build(path.resolve(o.root));
   proof.unproven = UN.unproven(path.resolve(o.root), parts.flatMap(p => p.modules.map(m => m.file)));   // JASAD T4
@@ -618,7 +618,7 @@ async function buildAll(o) {
   const cat = k => parts.flatMap(p => p[k]);
   return { app: apps.join('+'), apps, parts, root: parts[0].root, refs: [...new Set(cat('refs'))], modules: cat('modules'), tables: [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort(),
-    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), answers: cat('answers'), badAnswers: cat('badAnswers'), ports: cat('ports'), portStats: parts.reduce((m, p) => PORTS.addStats(m, p.portStats), null), dataNames: cat('dataNames'), dataMs: parts.reduce((m, p) => m + (p.dataMs || 0), 0), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
+    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), answers: cat('answers'), badAnswers: cat('badAnswers'), ports: cat('ports'), portStats: parts.reduce((m, p) => PORTS.addStats(m, p.portStats), null), globalSites: cat('globalSites'), dataNames: cat('dataNames'), dataMs: parts.reduce((m, p) => m + (p.dataMs || 0), 0), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     outlineStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.outlineStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     engine: proof.engine,
     globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),

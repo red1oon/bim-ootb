@@ -796,6 +796,18 @@ function activate(context) {
     return mine;
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whatBroke', whatBroke));
+  // JASAD R3: Code Facts: Review my branch = the terminal's `code-facts review` (ONE lib, devtools/code-facts/review.js); its rows in the Problems list, a row with no file in the output
+  const reviewDiag = vscode.languages.createDiagnosticCollection('code-facts-review'); context.subscriptions.push(reviewDiag);
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.review', async () => {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    vscode.window.showInformationMessage('Code Facts: reading your branch and the commit it left origin/main at (a few minutes)');
+    const r = await runVerb(sourceRoot, ['review']);
+    if (!r.j) { out.appendLine('§CODEFACTS_REVIEW gave no rows: ' + r.err); vscode.window.showInformationMessage('Code Facts: the review did not run: ' + r.err); return null; }
+    reviewDiag.clear(); const by = new Map(); for (const x of r.j.rows) if (x.File) (by.get(x.File) || by.set(x.File, []).get(x.File)).push(x); else out.appendLine('  ' + x.Message);
+    for (const [f, xs] of by) reviewDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), xs.map(x => lineOf(Math.max(1, x.Line), x.Message, x.Severity, 'code-facts.review.' + x.Kind)));
+    out.appendLine(r.j.line); vscode.window.showInformationMessage('Code Facts: ' + (r.j.rows.length ? r.j.rows.length + ' row(s), ' + r.j.stats.to_do + ' to do: see the Problems list' : 'nothing to say about this branch'));
+    return r.j;
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.unreadHere', unreadHere));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFile', () => { const ed = vscode.window.activeTextEditor; return ed && ed.document ? adviseNow(ed.document) : null; }));
   context.subscriptions.push(vscode.languages.registerCodeActionsProvider(JS, {
