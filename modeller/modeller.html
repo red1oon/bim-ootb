@@ -280,15 +280,15 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=f655dab2" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=ddccf2e2" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=0d8f5169" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=d331ce37" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=a9bef050" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<script src="bonsai_grid.js?v=16f57d9a" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
 <script src="grid_carry.js?v=94c92b45" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
@@ -327,7 +327,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=cd9cef57" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=5abb2e21" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=ad35895d" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=01a19fbb" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -3050,7 +3050,7 @@ window.__gridShift = async (id, delta) => {
   const travel = window.__blockShiftBreak ? 1.1 : 1;   // falsifier (W-BLOCK-SHIFT SHIFT_BREAK=1): the elements travel a different distance from the lines
   if (travel !== 1) { P.ops.forEach(o => { if (o.op_type === 'GEOM_MOVE') { o.params.dx *= travel; o.params.dy *= travel; } }); P.commands.forEach(c => { c.dx *= travel; c.dy *= travel; }); }
   const gridIds = world.map((_, i) => 'g' + m.axis + i).slice(m.index);
-  const ops = gridIds.map((g, i) => ({ op_type: 'GEOM_GRID_MOVE', params: { gridId: g, delta, commands: i === 0 ? P.commands : [], induced: 'block-shift' } })).concat(P.ops);   // the hinges ride the first line's op: one gesture, one order
+  const ops = gridIds.map((g, i) => ({ op_type: 'GEOM_GRID_MOVE', params: Object.assign({ gridId: g, delta, commands: i === 0 ? P.commands : [], induced: 'block-shift' }, G.source === 'stated' ? { grid: 'stated', label: (m.axis === 'x' ? G.xlabels : G.ylabels)[m.index + i] } : {}) })).concat(P.ops);   // the hinges ride the first line's op: one gesture, one order
   setStat('recomposing…');
   const gateBefore = _gateBoxes(), spanBefore = _erSpanState(); window.__lastGateDetail = null;
   try {

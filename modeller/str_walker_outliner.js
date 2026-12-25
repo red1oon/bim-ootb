@@ -722,9 +722,10 @@
   // byte-identical to pre-existing behaviour.
   // §GRID-OWN (prompts/SPEC_MOVE_GRID.md §2): the grid the file states, kept for the Grid button and Move Grid (bonsai_grid.js layOwn). common/grid_axes.js loads only for a file that has one.
   function _readStatedGrid(db, key) {
-    var G = window.Bonsai && window.Bonsai.grid; if (!G) return; if (G.source === 'stated' || G.source === 'columns') G.define(); G.stated = null;
+    var G = window.Bonsai && window.Bonsai.grid; if (!G) return; if (G.source === 'stated' || G.source === 'columns') G.define(); G.stated = null; G.statedRows = null;
     var L0 = 0; try { var q = db.exec('SELECT COUNT(*) FROM ifc_grid_axis'); L0 = q[0].values[0][0]; } catch (e) { return; } if (!L0) return;
-    var rows = db.exec('SELECT tag, storey, x0, y0, x1, y1 FROM ifc_grid_axis ORDER BY rowid')[0];
+    var rows = db.exec('SELECT tag, storey, x0, y0, x1, y1 FROM ifc_grid_axis ORDER BY rowid')[0], full = db.exec('SELECT * FROM ifc_grid_axis ORDER BY rowid')[0];
+    G.statedRows = full.values.map(function (v) { var o = {}; full.columns.forEach(function (c, i) { o[c] = v[i]; }); return o; });   // every storey's own axes, for the export
     var use = function () { var GA = window.GridAxes, spec = G.statedSpec(GA.lines({ exec: function () { return [rows]; } }), GA); G.stated = spec; console.log(TAG + ' §GRID-OWN ' + key + ' states ' + (spec ? spec.xs.length + ' + ' + spec.ys.length + ' lines, ' + spec.slanted.length + ' slanted' : 'no line square to the page')); };
     if (window.GridAxes) { use(); return; }
     var s = document.createElement('script'); s.src = '../common/grid_axes.js?v=c4d79b9f'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §GRID-OWN grid_axes.js did not load: the derived lines are used'); }; document.head.appendChild(s);

@@ -45,7 +45,7 @@
 
     // §GRID-OWN (prompts/SPEC_MOVE_GRID.md §2 — Witness: W-GRID-OWN): the building's own lines in place of the untouched default: the file's stated grid (`stated`, set when the building is
     // opened), else the walker's column lines. A grid a person made is never replaced; a log whose moves were made on other lines keeps those lines (a gx / gy id is a place in a list).
-    stated: null,
+    stated: null, statedRows: null,
     layOwn() {
       if (!this._isDefault) return this.source;
       const O = window.Bonsai && window.Bonsai.oplog, other = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.gridId && o.parameters.grid !== 'stated').length : 0;
@@ -63,6 +63,17 @@
       const pick = ax => lines.filter(l => GA.axisOf(l) === ax).map(l => { const k = ax === 'X' ? 0 : 1, j = 1 - k; return { v: (l.a[k] + l.b[k]) / 2, r: [Math.min(l.a[j], l.b[j]), Math.max(l.a[j], l.b[j])], label: l.label }; }).sort((p, q) => p.v - q.v);
       const X = pick('X'), Y = pick('Y'); if (!X.length && !Y.length) return null;
       return { source: 'stated', xs: X.map(l => l.v), ys: Y.map(l => l.v), xlabels: X.map(l => l.label), ylabels: Y.map(l => l.label), xreach: X.map(l => l.r), yreach: Y.map(l => l.r), slanted: lines.filter(l => !GA.axisOf(l)).map(l => ({ a: l.a, b: l.b, label: l.label })) };
+    },
+
+    // §GRID-EXPORT (prompts/SPEC_MOVE_GRID.md §5 — Witness: W-GRID-EXPORT): the file's axis rows (`statedRows`, kept at Open, every storey's own) with each line where the log's moves have put it
+    exportRows() {
+      const st = this.stated, rows = this.statedRows; if (!rows || !rows.length) return null;
+      const O = window.Bonsai && window.Bonsai.oplog, all = O && O.db && O._geomOps ? O._geomOps() : [], by = {}; let moved = 0;
+      if (st) all.slice(0, typeof O.cursor === 'number' ? O.cursor : all.length).forEach(o => { const p = o.parameters, m = o.op_type === 'GEOM_GRID_MOVE' && p.grid === 'stated' && /^g([xy])(\d+)$/.exec(p.gridId || ''); if (m) by[p.gridId] = (by[p.gridId] || 0) + (p.delta || 0); });
+      const L = Object.keys(by).map(id => { const x = id[1] === 'x', i = +id.slice(2); return { k: x ? 0 : 1, v: (x ? st.xs : st.ys)[i], label: (x ? st.xlabels : st.ylabels)[i], d: by[id] }; });
+      const out = rows.map(r => { const q = Object.assign({}, r), h = L.find(l => l.label === (r.tag == null ? '' : String(r.tag).trim()) && (l.k ? Math.abs(r.y0 - l.v) < 0.02 && Math.abs(r.y1 - l.v) < 0.02 : Math.abs(r.x0 - l.v) < 0.02 && Math.abs(r.x1 - l.v) < 0.02));
+        if (h) { moved++; if (h.k) { q.y0 += h.d; q.y1 += h.d; } else { q.x0 += h.d; q.x1 += h.d; } } return q; });
+      return { rows: out, moved, lines: L };
     },
 
     // M1 fix: the authoring gridline positions are a FOLD of the op-log — the defined base + the delta of every
