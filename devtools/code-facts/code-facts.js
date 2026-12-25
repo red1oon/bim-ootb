@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert', '--ad']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--legacy', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert', '--ad']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -33,7 +33,7 @@ const EXTRA = [
   ['about', 'what do we already have about a word (ask before writing): about <word> [<word>]: rows of the Code Dictionary whose names hold it: facts, tables and columns, every function that writes those tables whatever its own name, § tags, functions, witnesses (--all, --limit N, --app, --json)', 'code-facts about storey floor'],
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
-  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
+  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only; --legacy <dir> or $CODE_FACTS_LEGACY = an iDempiere source checkout, so @ports-of MInvoice.completeIt can name the Java method)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['ad', 'ask the Application Dictionary, live (never a copy): ad <Table> lists its columns (name, reference, a list\'s values or the table pointed at, the code registered on each) and where a user meets it; ad <Table>.<Column> gives that column\'s dictionary row, then every layer of code that fires on it with its line and Java file. The app\'s own dictionary is asked (the headless kernel: seed, patch file, boot overlays); --ad <file> asks a saved tenant. Saved questions: q @column, @columns, @list, @windows-of, @code-of-window, @window-of', 'code-facts ad C_Order.DocStatus'],
   ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else this checkout\'s own file under ~/.cache/bim_code_facts/; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your change should run, those that PROVE a changed file first, the ones that only name it counted; --changed --run runs the ones in tests/ci_fast_tier.json, one at a time, and says why each other one was not run). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_drag.js onPointerUp'],
@@ -93,7 +93,7 @@ async function askQuery(expr) {
     AD = R.api(D, QD);
   }
   let v;
-  try { v = SAVED.run(expr, Bound, AD); }
+  try { v = SAVED.run(expr, Bound, AD, { legacy: opt('--legacy') || opt('--legacy-root') }); if (v && v.say) process.stderr.write('code-facts q: ' + v.say + '\n'); }
   catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
   db.close();
   if (!argv.includes('--json') && Array.isArray(v) && v.length && v[0] && v[0].WitnessFile != null && v[0].LastVerdict === undefined) { const IM = require(path.join(__dirname, 'impact.js')); v = v.map(r => Object.assign({}, r, { LastVerdict: IM.lastVerdict(r.WitnessFile) })); }   // A1: a witness's last verdict is read live, never stored; only in the printed table: --json stays the Query's own rows

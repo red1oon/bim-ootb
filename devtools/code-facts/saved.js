@@ -21,9 +21,11 @@ function expand(q, args) { return String(q.query).replace(/\$(\d)/g, (m, d) => J
 function needsAd(expr) { const t = String(expr); if (/\bAD\s*\./.test(t)) return true; const re = /\bQuery\s*\(\s*(["'])([A-Za-z_][A-Za-z0-9_]*)\1/g; let m; while ((m = re.exec(t))) if (!/^CF_/i.test(m[2])) return true; return false; }
 const NO_AD = 'this question asks the Application Dictionary: ask it in a terminal (node devtools/code-facts/code-facts.js q …), where the kernel is started for it';
 /** Run a Query expression (a person's own JS, or an expanded saved question) with `Query` bound to one database, and `AD` (devtools/code-facts/ad_ref.js api()) when the caller has
- *  opened the Application Dictionary; without it, a question that names AD says where to ask instead of failing on an undefined name. */
-function run(expr, BoundQuery, AD) {
+ *  opened the Application Dictionary; without it, a question that names AD says where to ask instead of failing on an undefined name.
+ *  `PORTS` (JASAD R6: devtools/code-facts/ports.js api()) = the questions on the legacy Java citations; opt.legacy = a legacy checkout, else $CODE_FACTS_LEGACY, else none. */
+function run(expr, BoundQuery, AD, opt) {
   const ad = AD || new Proxy({}, { get: function () { return function () { throw new Error(NO_AD); }; } });
-  return new Function('Query', 'AD', '"use strict"; return (' + expr + ');')(BoundQuery, ad);
+  const ports = /\bPORTS\s*\./.test(String(expr)) ? require('./ports.js').api(BoundQuery, (opt && opt.legacy) || process.env.CODE_FACTS_LEGACY || '') : null;
+  return new Function('Query', 'AD', 'PORTS', '"use strict"; return (' + expr + ');')(BoundQuery, ad, ports);
 }
 module.exports = { list, arity, expand, run, needsAd, NO_AD };

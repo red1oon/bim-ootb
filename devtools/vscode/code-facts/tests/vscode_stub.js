@@ -17,6 +17,7 @@ function install(ROOT) {
       registerCodeActionsProvider(sel, p, meta) { reg.actions = (reg.actions || []).concat([{ sel, p, meta }]); return { dispose() {} }; },
       registerReferenceProvider(sel, p) { reg.refs = (reg.refs || []).concat([{ sel, p }]); return { dispose() {} }; },
       registerCodeLensProvider(sel, p) { reg.lens = (reg.lens || []).concat([{ sel, p }]); return { dispose() {} }; },
+      registerDocumentLinkProvider(sel, p) { reg.links = (reg.links || []).concat([{ sel, p }]); return { dispose() {} }; },
       registerCompletionItemProvider(sel, p, ...triggers) { reg.completion = (reg.completion || []).concat([{ sel, p, triggers }]); return { dispose() {} }; }
     },
     workspace: {
@@ -39,6 +40,7 @@ function install(ROOT) {
     tasks: { fetchTasks: async () => [{ name: 'Serve repo (http://localhost:8000)' }], executeTask: async t => { reg.taskRun = t.name; } },
     StatusBarAlignment: { Left: 1, Right: 2 },
     EventEmitter: function () { this.event = function () {}; this.fire = function () {}; this.dispose = function () {}; },
+    DocumentLink: function (range, target) { this.range = range; this.target = target; },
     CodeLens: function (range, command) { this.range = range; this.command = command; },
     Diagnostic: function (range, message, severity) { this.range = range; this.message = message; this.severity = severity; },
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },

@@ -855,8 +855,9 @@ function activate(context) {
     const q = list.find(x => x.name === name); if (!q) return { ok: false, why: 'no saved question "@' + name + '"' };
     args = (args || []).slice();
     for (let i = args.length; i < S.arity(q); i++) { const v = await vscode.window.showInputBox({ title: '@' + q.name + ': ' + q.what, prompt: 'argument ' + (i + 1) + ' (e.g. ' + String(q.example || '').split(/\s+/)[i + 1] + ')', value: i === 0 ? wordUnderCursor() : '' }); if (v == null) return { ok: false, why: 'cancelled' }; args.push(v); }
-    const r = codeDict.ask(st, name, args);
+    st.legacy = legacyRoot(); const r = codeDict.ask(st, name, args);
     if (!r.ok) { vscode.window.showWarningMessage('Code Facts: ' + r.why); return r; }
+    if (r.say) out.appendLine('@' + name + ': ' + r.say);
     if (show !== false) await dictShow('@' + name + (args.length ? ' ' + args.join(' ') : ''), r.rows, r.value);
     return r;
   }
@@ -990,6 +991,24 @@ function activate(context) {
     if (file.startsWith('..')) return;
     clearTimeout(touchTimer); touchTimer = setTimeout(() => { touchPost(file, line).catch(() => {}); }, 150);   // the cursor moves often: one answer after it rests
   }));
+  // JASAD R6: a comment's legacy citation (`MInvoice.java:1234`) is a link into the checkout the setting bimDevtools.legacyRoot names; without it there is no link and the hover says so.
+  //   All logic: lib/port_links.js (the reader is the dictionary's own, scripts/lib/ports.js). Code Facts: Find the port of a Java class… = the terminal's `q @ports-of`.
+  const portLinks = require('./lib/port_links');
+  function legacyRoot() { return String(vscode.workspace.getConfiguration('bimDevtools').get('legacyRoot') || ''); }
+  if (vscode.languages.registerDocumentLinkProvider) context.subscriptions.push(vscode.languages.registerDocumentLinkProvider(JS, {
+    provideDocumentLinks(document) { const root = findSourceRoot(context); if (!root) return [];
+      return portLinks.links(root, document.getText(), legacyRoot()).map(x => { const l = new vscode.DocumentLink(new vscode.Range(x.line - 1, x.col, x.line - 1, x.endCol), vscode.Uri.file(x.abs).with({ fragment: 'L' + x.javaLine })); l.tooltip = x.tip; return l; }); }
+  }));
+  context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
+    provideHover(document, position) { if (!/\.java:\d/.test(document.lineAt(position.line).text)) return null;
+      const root = findSourceRoot(context), t = root && portLinks.hover(root, document.getText(), position.line + 1, position.character, legacyRoot()); return t ? new vscode.Hover(new vscode.MarkdownString(t)) : null; }
+  }));
+  // findPort(name?, show?) -> { ok, rows, say }
+  async function findPort(name, show) {
+    name = name || await vscode.window.showInputBox({ title: 'Code Facts: find the port of a Java class', prompt: 'a Java class, or Class.method (e.g. MInvoice.completeIt)' }); if (!name) return { ok: false, why: 'cancelled' };
+    const r = await askSaved('ports-of', [name], show); if (r.ok && r.say && show !== false) vscode.window.showInformationMessage('Code Facts: ' + r.say); return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.findPort', findPort));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
@@ -997,7 +1016,7 @@ function activate(context) {
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    about: (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word), adStats: () => (adKept ? adKept.stats : null), completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    about: (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word), adStats: () => (adKept ? adKept.stats : null), completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, findPort, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

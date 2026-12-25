@@ -4,7 +4,7 @@
 // # ⚠ DO NOT REMOVE — WITNESS §CODEFACTS_ACTIVATE (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.4 "Glue check",
 // issue #2920). Read the log after every run: exit code is not evidence.
 // ISSUE THIS PROVES OR DISPROVES: "the pure modules are right but the extension never wires them into VS Code" —
-//   activate() must register exactly 2 definition providers and 3 hover providers for `javascript` (F-19 added one of each, §F.28), and those
+//   activate() must register exactly 2 definition providers and 5 hover providers for `javascript` (F-19 added one of each, §F.28), and those
 //   providers, called the way VS Code calls them on a document, must give the answers the pure modules give.
 // HOW: a fixture-side stub of the few `vscode` calls extension.js uses (no VS Code, no npm). The workspace folder
 //   is this real checkout, so the providers read the real internal/APP_SURFACE.md and the real specs.
@@ -47,7 +47,7 @@ const committedFile = api.indexFile();
 const isJs = r => r.sel && r.sel.language === 'javascript';
 const nDef = reg.definition.filter(isJs).length, nHover = reg.hover.filter(isJs).length;
 check('activate() registered 2 definition providers for javascript (n=' + nDef + '; APP field + F-19 catalog, §F.28)', nDef === 2 && reg.definition.length === 2);
-check('activate() registered 4 hover providers for javascript (n=' + nHover + '; APP field + F-19 catalog + §TAG, §F.28 + the Code Dictionary table hover, PART G G7)', nHover === 4 && reg.hover.length === 4);
+check('activate() registered 5 hover providers for javascript (n=' + nHover + '; APP field + F-19 catalog + §TAG, §F.28 + the Code Dictionary table hover, PART G G7 + the legacy-citation hover, JASAD R6)', nHover === 5 && reg.hover.length === 5);
 
 // Call the providers the way VS Code does. The sample lines are assembled from pieces so this file adds no
 // field to the real index (scripts/gen_app_surface.js reads string literals too).

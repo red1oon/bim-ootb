@@ -16,6 +16,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const paths = require('../witness_kit/paths.js');
 const GB = require('./lib/global_binding.js');   // JASAD R2: which module global a local name stands for, per declaration
 const DN = require('./lib/data_names.js');   // JASAD L1: property-set / property names in data roles (CF_DataName)
+const PORTS = require('./lib/ports.js');   // JASAD R6: the legacy Java citations in the comments (CF_Port)
 const ERP = require('./lib/erp_schema.js');   // JASAD V1b: the ERP's reference schema = the started kernel's own database
 const EngineLit = require('./lib/engine_literals.js');   // §AD-ALIGN J2: table names compared or listed in a file of layer engine (CF_EngineLiteral)
 const CA = require('./lib/code_answers.js');   // JASAD T1: @answers tags and fact rows (CF_Answer, CF_Fact, CF_FactData)
@@ -353,7 +354,7 @@ function scanFile(espree, src, TAG_RE) {
   // JASAD R2: the published name a require() of this file gives: the one whose object is the module's exports, by the same expression (or a call of the same factory: `module.exports = factory(…)`, else `root.NAME = factory(…)`)
   const text = e => e.type === 'CallExpression' && e.callee.type === 'Identifier' ? e.callee.name + '()' : src.slice(e.range[0], e.range[1]), exportsAs = own[0] || published.find(n => rootPubs.has(n) && exported.some(e => text(e) === text(rootPubs.get(n)))) || null;
   const topFns = ast.body.filter(st => st.type === 'FunctionDeclaration' && nodeFn.has(st)).map(st => nodeFn.get(st));   // a classic script's top-level functions are globals
-  return { functions, units, tags, members, published, exportsAs, calls, nodeFn, topFns, dataNames: DN.collect(ast), tagged: CA.collect(ast, comments, src, fnName), parseError: null };
+  return { functions, units, tags, members, published, exportsAs, calls, nodeFn, topFns, dataNames: DN.collect(ast), tagged: CA.collect(ast, comments, src, fnName), ports: PORTS.read(src, comments, functions), parseError: null };
 }
 
 // The shared object's field sites, from scripts/gen_app_surface.js run privately (APPSURF_SITES=1, its own APPSURF_ROOT / APPSURF_OUT): one run per root, reused for every app.
@@ -579,7 +580,7 @@ async function build(o) {
   schemas.forEach(sc => sc.db.close());
   if (stack) SQL.stackRestore(stack);   // sql.js keeps the stack space of every exec that throws (a CREATE of a table that is there): given back, or a process that builds often (an editor) runs out of it
   return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
-    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, answers, badAnswers, dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
+    fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, answers, badAnswers, ports: scanned.flatMap(s => s.ports ? s.ports.rows.map(p => Object.assign({ file: s.file }, p)) : []), portStats: scanned.reduce((m, s) => PORTS.addStats(m, s.ports && s.ports.stats), null), dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
 }
 
 // JASAD A1: which witness proves which file. The SAME readers the proof map uses (scripts/gen_proof_map.js provesIndex = witness_kit/proves.js
@@ -614,7 +615,7 @@ async function buildAll(o) {
   const cat = k => parts.flatMap(p => p[k]);
   return { app: apps.join('+'), apps, parts, root: parts[0].root, refs: [...new Set(cat('refs'))], modules: cat('modules'), tables: [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1),
     functions: cat('functions'), access: cat('access'), units: cat('units'), stats, diffs: cat('diffs'), parseErrors: cat('parseErrors'), appFunctions: [...new Set(cat('appFunctions'))].sort(),
-    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), answers: cat('answers'), badAnswers: cat('badAnswers'), dataNames: cat('dataNames'), dataMs: parts.reduce((m, p) => m + (p.dataMs || 0), 0), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
+    fieldAccess: cat('fieldAccess'), tagSites: cat('tagSites'), globalUses: cat('globalUses'), steps: cat('steps'), unplaced: cat('unplaced'), callRows: cat('callRows'), answers: cat('answers'), badAnswers: cat('badAnswers'), ports: cat('ports'), portStats: parts.reduce((m, p) => PORTS.addStats(m, p.portStats), null), dataNames: cat('dataNames'), dataMs: parts.reduce((m, p) => m + (p.dataMs || 0), 0), callStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.callStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     outlineStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.outlineStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     engine: proof.engine,
     globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),
@@ -666,11 +667,12 @@ function tablesOf(res) {
   const CF_DataName = (res.dataNames || []).slice().sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((a, i) => ({ CF_DataName_ID: i + 1, CF_Module_ID: modId.get(a.file), Name: a.name, Kind: a.kind, Of: a.of || '', File: a.file, Line: a.line, FunctionName: a.fn, FunctionLine: a.fnLine, Role: a.role, Certainty: a.cert, Form: a.form, Gate: a.gate ? 1 : 0, Stmt: a.stmt || a.line, TableName: a.table || '' }));
   const CF_EngineLiteral = EngineLit.tableRows(res.engine, modId);
   const un = UN.rowsOf(res.unproven, modId, witId);   // JASAD T4
-  return { CF_EngineLiteral, CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName, ...CA.tables(res, modId), CF_WitnessName: un.CF_WitnessName, CF_TestNeed: un.CF_TestNeed };
+  const CF_Port = PORTS.table(res.ports, modId);   // JASAD R6: where a Java class and line is cited, and the function the citation is tied to
+  return { CF_EngineLiteral, CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName, ...CA.tables(res, modId), CF_WitnessName: un.CF_WitnessName, CF_TestNeed: un.CF_TestNeed, CF_Port };
 }
 const NUMERIC = /(_ID|Line|Lines|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth|Gate|Stmt)$/;
 // the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
-const EMPTY_COLS = { ...UN.COLS, CF_EngineLiteral: EngineLit.COLS, ...CA.EMPTY_COLS, CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
+const EMPTY_COLS = { CF_Port: PORTS.COLS, ...UN.COLS, CF_EngineLiteral: EngineLit.COLS, ...CA.EMPTY_COLS, CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
@@ -846,14 +848,14 @@ if (require.main === module) (async () => {
   const CD = require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js'));
   const own = !arg('--out') && !process.env.CODE_FACTS_DICT, out = path.resolve(arg('--out') || CD.dictFile(root));
   const res = await buildAll({ root, apps, log: l => console.log(l) });
-  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); console.log(callsLine(p)); console.log(dataLine(p)); }
+  if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); console.log(callsLine(p)); console.log(dataLine(p)); console.log(PORTS.line(p)); }
   if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
   for (const p of res.parseErrors) console.log('§CODE_DICT_PARSE_ERROR ' + p);
   for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
   for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
   await writeDb(res, out);
   if (own) { CD.record(out, root); for (const g of CD.sweep(root)) console.log(`§CODE_DICT_HOME_SWEEP removed=${g.dir} tree=${g.root} (gone)`); }
-  console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(dataLine(res)); console.log(witnessLine(res));
+  console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(dataLine(res)); console.log(PORTS.line(res)); console.log(witnessLine(res));
   if (res.engine) console.log(EngineLit.line(res.engine));
   console.log(CA.line(res, res.app)); for (const b of res.badAnswers || []) console.log(`§CODE_DICT_ANSWERS_BAD ${b.file}:${b.line} ${b.why}`);
   if (res.unproven) console.log(UN.unprovenLine(res.app, res.unproven));
