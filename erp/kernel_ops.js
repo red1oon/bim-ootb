@@ -506,17 +506,22 @@ function makeKernelOps() {
   // readAllOpsRecords(idbDb, storeName) -> Promise<Array<row>> — cursor-scan the WHOLE store in key
   // order (autoIncrement key order = append order = the canonical total order this fix's hydration
   // replays in, F2).
-  function readAllOpsRecords(idbDb, storeName) {
+  function readAllOpsRecords(idbDb, storeName) { return readOpsRecordsAfter(idbDb, storeName, null).then(function (r) { return r.rows; }); }
+  // readOpsRecordsAfter(idbDb, storeName, after) -> Promise<{ rows, key, held }> — the records behind key `after` (null = the whole store), the last key of the store as read, and whether `after` is still
+  //   there: a store that was cleared and written anew has lost it (its keys go on counting), so what was read before no longer holds.
+  function readOpsRecordsAfter(idbDb, storeName, after) {
     return new Promise(function (resolve, reject) {
       try {
-        var out = [];
+        var out = [], key = after, held = after == null;
         var tx = idbDb.transaction(storeName, 'readonly');
-        var req = tx.objectStore(storeName).openCursor();
+        var req = tx.objectStore(storeName).openCursor(after == null ? null : IDBKeyRange.lowerBound(after));
         req.onsuccess = function (e) {
           var cur = e.target.result;
-          if (cur) { out.push(cur.value); cur.continue(); } else { resolve(out); }
+          if (!cur) { resolve({ rows: out, key: key, held: held }); return; }
+          if (after != null && cur.key === after) held = true; else { out.push(cur.value); key = cur.key; }
+          cur.continue();
         };
-        req.onerror = function () { reject(req.error || new Error('readAllOpsRecords cursor error')); };
+        req.onerror = function () { reject(req.error || new Error('readOpsRecordsAfter cursor error')); };
       } catch (e) { reject(e); }
     });
   }
@@ -1043,6 +1048,7 @@ function makeKernelOps() {
     allRowsPlain:       allRowsPlain,     // F10 (W-OPLOG-MIGRATE): snapshot the whole table (legacy-blob explode)
     replayRowsInto:     replayRowsInto,   // F2 (W-OPLOG-APPEND): INSERT OR REPLACE rows verbatim, in order
     appendOpsRecords:   appendOpsRecords, // F1: add() rows into an IDB store, resolves assigned autoKeys
+    readOpsRecordsAfter: readOpsRecordsAfter, // W-LEDGER-MEMORY M4: only the records behind a key
     readAllOpsRecords:  readAllOpsRecords // F2: cursor-scan a whole IDB store in key order
   };
 

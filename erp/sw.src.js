@@ -96,7 +96,7 @@ const PRECACHE_ASSETS = [
   'ad_official_indexes.js',   // HS3: legacy's official dictionary indexes (generated list)
   'ad_ddl_notnull.js',   // CAPEX_DASHBOARD §5.73 G2: legacy's NOT NULL columns (generated list), read by model_layer.js notNullError
   'ad_index_overlay.js',
-  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_fact_date_overlay.js', 'ad_notnull_rows.js', 'ad_seed_equal_overlay.js', 'ad_tables_overlay.js', 'ad_views_overlay.js', 'ad_role_access_overlay.js', 'boot_overlays.js', 'ad_site_task_overlay.js', 'ad_mfg_routing_overlay.js', 'ad_dashboard_overlay.js', 'ad_shell_rows.js', 'ad_shell_overlay.js', 'ad_search_definitions.js', 'ad_search_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
+  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_fact_date_overlay.js', 'ad_notnull_rows.js', 'ad_seed_equal_overlay.js', 'ad_tables_overlay.js', 'ad_printfont_overlay.js', 'ad_views_overlay.js', 'ad_role_access_overlay.js', 'boot_overlays.js', 'ad_site_task_overlay.js', 'ad_mfg_routing_overlay.js', 'ad_dashboard_overlay.js', 'ad_shell_rows.js', 'ad_shell_overlay.js', 'ad_search_definitions.js', 'ad_search_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
   'seed_patch.js',   // F1: the one applier of patches/ad_seed.db.sql, heals duplicate rows
   // SHEET_FRONT_DOOR §10 (W-DOOR-ERP): the sheet door's hand-over + the journal verifier it loads; idempiere.html fetches them only when a hand-over is kept
   'ad_import_tables.js',   // TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER
@@ -124,6 +124,7 @@ const PRECACHE_ASSETS = [
   '../common/door/assist_core.js', // the ONE suggester AssistCore.nearest, loaded by the page for §19.5
   'ad_form_generic.js', // generic AD_Form engine (window.AdFormGeneric): a bundle describes a form, ONE renderer draws it
   'ad_lens.js',         // opt-in operations lens registry (window.AdLens): a bundle contributes record actions, ONE lens bar (bim-compiler ERP_FRIENDLY_OPS_LENS.md §15)
+  'ad_printformat.js', 'ad_labels.js', // §LF-TOOLBARFEAT the toolbar's Report formats (window.AdPrintFormat) and Label / Tag (window.AdLabels), loaded on first use, W-LF-TOOLBARFEAT
   'ad_attachment.js', // §ATT window Attachment (window.AdAttachment), loaded on first use, W-ATTACH
   '../common/file_store.js', // §ATT phase 2: the shared browser file store (window.FileStore), loaded on first use by ad_attachment.js
   'ad_toolbar.js',    // §TB-ICONS window toolbar layout (window.AdToolbar)
