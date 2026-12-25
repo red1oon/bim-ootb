@@ -961,7 +961,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=d2dffba0"></script>
 <script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=72ac7fa4"></script>
+<script src="crud_overlay.js?v=0e60bf8b"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -2301,7 +2301,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         var pop = el('div'); pop.id = 'idmp-tb-query'; var items = AdToolbar.queryItems(list.map(function (q) { return q.name; }), _findMsg);
         items.forEach(function (t, i) { var b = el('button', 'more-row', t || '\u00a0'); b.type = 'button'; b.setAttribute('data-query', t);
           b.addEventListener('click', function () { pop.remove();
-            if (i === 0) { if (_queryDrop()) { console.log('§TB-QUERY none (query removed)'); _dataEvent(null); renderActiveTab(); } return; }   // :589 no query - refresh
+            if (i === 0) { if (_queryDrop()) { console.log('§TB-QUERY none (query removed)'); _dataEvent(null); delete _curKeyByTab[_activeTabIdx]; _recIdx = 0; renderActiveTab(); } return; }   // :589 no query - refresh
             if (i === items.length - 1) { _openFind(); return; }                                                                                    // :590-593 "** New Query **" opens the Find window
             _runUserQuery(tab, list[i - 1]); });
           pop.appendChild(b); });
@@ -2315,7 +2315,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var tabUU = (_sqlRows('SELECT AD_Tab_UU AS u FROM AD_Tab WHERE AD_Tab_ID=' + Number(tab.id))[0] || {}).u || '', p = AdFind.parseCode(e.code);
     var q = AdFind.advancedQuery(tab.tableName, p.rows, function (cn) { return byCol[cn] || null; }, { dialect: 'sqlite', tabUU: tabUU, history: p.history });
     _queryDrop(); _findByTab[_findKey()] = { where: q.where, code: e.code, name: e.name }; if (_openWins[_activeWin]) _openWins[_activeWin].onlyCurrentRows = false;
-    console.log('§TB-QUERY run name=' + JSON.stringify(e.name) + ' restrictions=' + q.restrictions.length + ' where=' + q.where); _dataEvent(null); renderActiveTab();
+    console.log('§TB-QUERY run name=' + JSON.stringify(e.name) + ' restrictions=' + q.restrictions.length + ' where=' + q.where); _dataEvent(null); delete _curKeyByTab[_activeTabIdx]; _recIdx = 0; renderActiveTab();
   }
   function renderToolbar() {
     if (_frame === 'P') { _paneBar(); if (!_paneLoading) _in('H', renderToolbar); return; }
@@ -2874,7 +2874,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return { inserting: !!_newMode, changed: changed, row: _newMode ? (n ? _recIdx + 1 : 0) : (n ? _recIdx : -1), total: n + (_newMode ? 1 : 0), queryActive: _queryActive() };
   }
   function _bcGo(name) {
-    _saveAndNavigate(function () { _dataEvent(null); var n = _records.length; if (name === 'First') _recIdx = 0; else if (name === 'Previous') { if (_recIdx > 0) _recIdx--; } else if (name === 'Next') { if (_recIdx < n - 1) _recIdx++; } else _recIdx = Math.max(0, n - 1); refreshForm(); });
+    var left = _newMode && !_formNeedsSave() ? (name === 'Last' ? 'ignored' : 'refreshed') : null;   // a new row left with nothing typed: saveAndNavigate :1712 refreshes, onLast :1118 only ignores it (navigate :2577)
+    _saveAndNavigate(function () { _dataEvent(left); var n = _records.length; if (name === 'First') _recIdx = 0; else if (name === 'Previous') { if (_recIdx > 0) _recIdx--; } else if (name === 'Next') { if (_recIdx < n - 1) _recIdx++; } else _recIdx = Math.max(0, n - 1); refreshForm(); });
   }
   function renderBreadcrumb() {
     if (_frame === 'P') { _in('H', renderBreadcrumb); return; }
@@ -3298,6 +3299,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // _paneEdit — ON_EDIT_EVENT (CompositeADTabbox :119-141, onEditDetail :396-436): the pane's tab becomes the open one at the same row; mode null = the tab's own (isSingleRow)
   function _paneEdit(mode) {
+    if (_in('H', function () { return !!_newMode && !_formNeedsSave(); })) return;   // CompositeADTabbox :120: no way into a child of a new header with nothing typed
     if (_frame !== 'P') { if (!_other) { var l = _paneList().filter(function (p) { return p.live && !p.hidden; })[0]; if (l) _gotoTab(l.index, mode || (_paneSingle(_curWin().tabs[l.index]) ? 'form' : 'grid')); return; } _in('P', function () { _paneEdit(mode); }); return; }
     _saveAndNavigate(function () { var tab = _curTab(), i = _activeTabIdx; _setSel(tab); _in('H', function () { _showTab(i, mode || (_paneSingle(tab) ? 'form' : 'grid')); _histPush('tab'); }); console.log('§DETAILPANE edit tab=' + tab.name + ' key=' + _curKeyByTab[i]); }, 'pane-edit');
   }
@@ -3397,7 +3399,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   document.addEventListener('keydown', function (e) {   // DetailPane.onCtrlKeyEvent :1170-1218 (Shift+Alt), ADWindowToolbar altKeyMap :517-518 (Alt+Up / Alt+Down)
     if (!e.altKey || e.ctrlKey || $('idmp-toolbar').style.display === 'none') return; var b = null, D = window.AdDetailPane; if (!D) return;
-    if (e.shiftKey) { Object.keys(D.CATALOG).forEach(function (k) { if (D.CATALOG[k].key && e.code === 'Key' + D.CATALOG[k].key) b = document.querySelector('#idmp-detail [data-dp="' + k.toLowerCase() + '"]'); }); D.RECORD.forEach(function (r) { if (e.key === r[2]) b = document.querySelector('#idmp-detail [data-dpn="' + r[0].toLowerCase() + '"]'); }); }
+    if (e.shiftKey) { Object.keys(D.CATALOG).forEach(function (k) { if (D.CATALOG[k].key && e.code === 'Key' + D.CATALOG[k].key) b = document.querySelector('#idmp-detail [data-dp="' + k.toLowerCase() + '"]'); }); D.RECORD.forEach(function (r) { if (e.key === r[2]) { b = document.querySelector('#idmp-detail [data-dpn="' + r[0].toLowerCase() + '"]'); if (!b || !b.offsetParent) b = document.querySelector('#idmp-breadcrumb [data-bc="' + r[0].toLowerCase() + '"]'); } }); }   // BreadCrumb.onEvent :365 takes any Alt chord: with no record buttons in the pane the header moves
     else {   // the window toolbar's accelerators (altKeyMap :509-526) and the record buttons' (BreadCrumb.onEvent :365-381), also while a field has the focus
       var k = e.code && e.code.indexOf('Key') === 0 ? e.code.slice(3) : ({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End' })[e.key], nm = k ? AdToolbar.byAlt('Alt+' + k) : null, tbn = $('idmp-toolbar')._named || {};
       if (nm) b = document.querySelector('#idmp-toolbar [data-tb="' + nm.toLowerCase() + '"]') || tbn[nm] || null;

@@ -1612,6 +1612,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                   '] derived=[' + reqCols.filter(function (c) { return derivedCols.indexOf(c) >= 0; }).join(',') + '] missing=[' + missing.join(',') + ']');
       if (!res.ok) {
         res.errors.forEach(function (er) { var s = fhost.querySelector('.cfe[data-col="' + er.col + '"]'); if (s) s.textContent = er.why; });
+        if (missing.length && global.AdCallout && AdCallout.Msg) _statusLineError(String(AdCallout.Msg.getMsg(null, 'FillMandatory')) + (e.fields || []).filter(function (f) { return missing.indexOf(f.col) >= 0; }).map(function (f) { return f.label || f.col; }).join(', '));   // GridTable.dataSave :1647, getMandatory :1973
         console.log('§CRUD validate key=' + e.key + ' verb=' + verb + ' REJECT errors=' + JSON.stringify(res.errors));
         _settleSave({ ok: false, reason: 'validate', error: res.errors.map(function (er) { return er.col + ':' + er.why; }).join(', ') });
         return;
