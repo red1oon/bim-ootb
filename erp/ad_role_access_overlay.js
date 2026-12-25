@@ -19,6 +19,7 @@
     ad_infowindow_access: 'INSERT INTO ad_infowindow_access (ad_infowindow_id, ad_role_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_infowindow_access_uu) VALUES (?,?,?,?,?,?,?,?,?,?)'
   };
   var KINDS = Object.keys(INSERT);
+  INSERT.ad_user_roles = 'INSERT INTO ad_user_roles (ad_user_id, ad_role_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_user_roles_uu) VALUES (?,?,?,?,?,?,?,?,?,?)';   // SuperUser's row of a new role
   function rows(db, sql, p) { var st = db.prepare(sql), out = []; try { if (p && p.length) st.bind(p); while (st.step()) { var o = st.getAsObject(), l = {}; for (var k in o) l[k.toLowerCase()] = o[k]; out.push(l); } } finally { st.free(); } return out; }
   function uuid() { var c = global.crypto; return c && c.randomUUID ? c.randomUUID() : null; }
   // the statement's values, in its column order; Created / By are the role's own (legacy writes these rows in the role's creation)
@@ -28,12 +29,24 @@
     return cols.map(function (c) { return v[c] == null ? null : v[c]; });
   }
   // grant(read, write, role, reset): the port against a host. read = sql.js db with the dictionary, write = db the rows go to. reset=true is MRole.afterSave's call for a new role (the generators). -> { <table>: added }
-  function grant(read, write, role, reset) {
-    var added = {};
-    var trx = { env: { uuid: uuid() ? uuid : null }, q: function (sql, p) { return rows(read, sql, p); }, find: function () { return []; }, del: function () {}, say: function () {},
+  function grant(read, write, role, reset) { var added = {}; master().updateAccessRecords(hostTrx(read, write, role, added), role, !!reset); return added; }
+  // hostTrx: what the port needs of a Trx, its inserts counted in `added` and written with the role's own Created / By
+  function hostTrx(read, write, role, added, org) {
+    return { env: { uuid: uuid() ? uuid : null, org: org }, q: function (sql, p) { return rows(read, sql, p); }, find: function () { return []; }, del: function () {}, say: function () {},
       insert: function (t, f) { write.run(INSERT[t], values(t, f, role)); added[t] = (added[t] || 0) + 1; } };
-    master().updateAccessRecords(trx, role, !!reset);
-    return added;
+  }
+  // rolesCreated(db, clientId, orgId): MRole.afterSave (MRole.java:480-505) for every role of a client that genesis just made (MSetup.java:255-303 saves Admin and User through the model).
+  //   db = the sql.js Database the rows were merged into; orgId = the new org, the context's org at that moment in MSetup. -> { roles, rows, added }
+  function rolesCreated(db, clientId, orgId) {
+    var out = { roles: 0, rows: 0, added: {} };
+    db.run('SAVEPOINT roles_created');
+    try {
+      rows(db, 'SELECT * FROM ad_role WHERE ad_client_id=? ORDER BY ad_role_id', [clientId]).forEach(function (r) { master().roleAfterNew(hostTrx(db, db, r, out.added, orgId), r); out.roles++; });
+      db.run('RELEASE roles_created');
+    } catch (e) { db.run('ROLLBACK TO roles_created'); db.run('RELEASE roles_created'); throw e; }
+    Object.keys(out.added).forEach(function (t) { out.rows += out.added[t]; });
+    log('§GENESIS-ROLES client=' + clientId + ' roles=' + out.roles + ' ' + Object.keys(out.added).map(function (t) { return t.replace(/^ad_|_access$/g, '') + '=+' + out.added[t]; }).join(' ') + ' (MRole.afterSave)');
+    return out;
   }
   function has(db, table) { return db.exec('PRAGMA table_info(' + table + ')').length > 0; }
   var GIVEN = {   // one literal statement per kind a role can have been given (window rows do not count, see the head); a plugin's staged rows carry ':role:' in their key
@@ -62,7 +75,7 @@
     log('§ROLE-ACCESS-HEAL roles=' + out.roles + ' healed=' + out.healed + ' ' + KINDS.map(function (t) { return t.replace(/^ad_|_access$/g, '') + '=+' + (out.added[t] || 0); }).join(' ') + ' ms=' + out.ms + ' (MRole.updateAccessRecords(false), active non-manual roles never given access)');
     return out;
   }
-  var API = { ensure: ensure, grant: grant };
+  var API = { ensure: ensure, grant: grant, rolesCreated: rolesCreated };
   if (NODE) module.exports = API;
   global.AdRoleAccessOverlay = API;
 })(typeof window !== 'undefined' ? window : globalThis);

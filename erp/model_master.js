@@ -565,9 +565,10 @@
   // MRole.afterSave (new role) :480-505 + updateAccessRecords :529-640: assign the role to SuperUser (100), then INSERT the window / process / form / workflow / document-action / info-window
   // access rows the role's User Level allows (the six SELECTs of the Java, evaluated on the twin's dictionary; each access row is a CRUD op in the role's own op group).
   // AD_Workflow is not in the slim seed (named). Pilot counts for ' CO' (331 / 383 / 41 / 40 / 840 / 15) equal the same predicates evaluated on the pilot (nc9_legacy.js predicateEqualsMeasured).
+  // The SuperUser row's org is the context's (new MUserRoles -> PO.setStandardDefaults PO.java:1973-2001); the pilot's Initial Client Setup left the new org there.
   function roleAfterNew(trx, r) {
     if (r.ismasterrole === 'Y') return;
-    var u = { ad_org_id: 0, ad_user_id: 100, ad_role_id: r.ad_role_id, ad_client_id: r.ad_client_id, isactive: 'Y' }; if (trx.env.uuid) u.ad_user_roles_uu = trx.env.uuid(); trx.insert('ad_user_roles', u);
+    var u = { ad_org_id: Number(trx.env.org) || 0, ad_user_id: 100, ad_role_id: r.ad_role_id, ad_client_id: r.ad_client_id, isactive: 'Y' }; if (trx.env.uuid) u.ad_user_roles_uu = trx.env.uuid(); trx.insert('ad_user_roles', u);
     updateAccessRecords(trx, r, false);
   }
   // MRole.updateAccessRecords(reset) :529-640 — shared by a new role (afterSave, reset=false) and the Role Access Update process (processes/RoleAccessUpdate.js, §HARDEN-SPEC H8):
@@ -797,5 +798,5 @@
   }
   var installed = install(MASTER);
 
-  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, paymentTermValidate: paymentTermValidate, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
+  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, roleAfterNew: roleAfterNew, paymentTermValidate: paymentTermValidate, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
 });
