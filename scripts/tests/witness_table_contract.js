@@ -46,12 +46,7 @@ const key = j => JSON.stringify(j.pairs.map(p => p.table + '|' + p.file).sort())
   for (const d of J.dynamic) say('  run-time table name, not judged: ' + d);
   // the second question kind (JASAD T1): "answers <fact>", judged by the same judgeWriters call
   const CA = require('../lib/code_answers.js'), F = J.facts, factBad = F.pairs.filter(p => !p.declared);
-  for (const p of factBad) say('  FAIL UNDECLARED producer: ' + CA.undeclaredText(p) + ' in <app>/questions.json');
-  for (const s of F.seconds) say('  FAIL SECOND OWNER: ' + s + ' (one {owner} per fact)');
-  for (const t of F.twice) say('  FAIL SECOND OWNER: two rows "answers ' + t + '"');
-  for (const g of F.gone) say('  stale fact owner (no such function): ' + g);
-  for (const b of res.badAnswers || []) say(`  @answers not read: ${b.file}:${b.line} ${b.why}`);
-  for (const n of F.undecided) say('  owner undecided: ' + n);
+  CA.findings(F, bare.badAnswers).forEach(l => say('  ' + l));
 
   const Pair = { type: 'object', required: ['table', 'file', 'declared'], properties: { table: { type: 'string', minLength: 1 }, file: { type: 'string', pattern: '^' + APP + '/.+\\.m?js$' }, declared: { type: 'boolean' } } };
   const w = Witness('TABLE_CONTRACT')

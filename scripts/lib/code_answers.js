@@ -99,6 +99,13 @@ function judge(res, app) {
 /** The message of one producer that is not on its fact's line. */
 const undeclaredText = p => p.file + ':' + p.line + ' ' + p.fn + ' answers "' + p.fact + '"' + (p.owner ? ', already answered by ' + p.owner + ': call it, or add "' + p.file + '" to the owners of {"question":"answers ' + p.fact + '"}' : ': add {"question":"answers ' + p.fact + '","owners":["' + p.file + '"]} to questions.json');
 
+/** What the contract prints about one judgement: a line that starts FAIL is one CI refuses (its step greps "  FAIL "), the others are findings. */
+function findings(j, bad) {
+  return j.pairs.filter(p => !p.declared).map(p => 'FAIL UNDECLARED producer: ' + undeclaredText(p))
+    .concat(j.seconds.map(s => 'FAIL SECOND OWNER: ' + s + ' (one {owner} per fact)'), j.twice.map(t => 'FAIL SECOND OWNER: two rows "answers ' + t + '"'),
+      j.gone.map(g => 'stale fact owner (no such function): ' + g), (bad || []).map(b => '@answers not read: ' + b.file + ':' + b.line + ' ' + b.why), j.undecided.map(n => 'owner undecided: ' + n));
+}
+
 /** CF_Answer (every producer: the tags, plus the ones a fact row names that carry no tag: Source = row), CF_Fact, CF_FactData. modId(file) = CF_Module_ID. */
 function tables(res, modId) {
   const { facts } = factRows(res.root), tags = res.answers || [];
@@ -135,4 +142,4 @@ function line(res, app) {
   const T = tables(res), tags = res.answers || [];
   return `§CODE_DICT_ANSWERS app=${app} facts=${T.CF_Fact.length} tagged=${tags.length} producers=${T.CF_Answer.length} owners=${T.CF_Fact.filter(f => f.Status === 'owner').length} undecided=${T.CF_Fact.filter(f => f.Status === 'owner undecided').length} derives=${tags.filter(a => a.role === 'derives').length} bad=${(res.badAnswers || []).length}`;
 }
-module.exports = { ROLES, collect, factRows, judge, undeclaredText, tables, EMPTY_COLS, line };
+module.exports = { ROLES, APPS, collect, factRows, judge, undeclaredText, findings, tables, EMPTY_COLS, line };
