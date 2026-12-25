@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=537b82a6', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=d9cfa794', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -62,10 +62,10 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=547fbaa1', 'WallGeom'), one('roof_geom.js?v=e370efe4', 'RoofGeom'), one('level_geom.js?v=34d59e82', 'LevelGeom'), one('section_geom.js?v=24937a92', 'SectionGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=4fd71a49', 'WallGeom'), one('roof_geom.js?v=e370efe4', 'RoofGeom'), one('level_geom.js?v=fff1ea26', 'LevelGeom'), one('section_geom.js?v=fcfadd8b', 'SectionGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
-    _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
+    _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
     _needsWallGeom(ops) { return !(window.WallGeom && window.RoofGeom && window.LevelGeom && window.SectionGeom) && (ops || []).some(o => o && (this._DRAWN[o.op_type] || o.op_type === 'GEOM_LEVEL' || o.op_type === 'GEOM_LEVEL_SET')); },
     // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 GEOM_PARAM — Witness: W-PARAM-EDIT): designer_param.js (Bonsai.params.effective, the ONE owner of an
     // element's parameters now) loads on first use — the first fold / export that meets a GEOM_PARAM row, or the first edit. Loader copied from wallGeom().
@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=232fed6c', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=d7f89e47', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
@@ -128,6 +128,7 @@
       if (o.op_type === 'GEOM_SLAB') { const s = window.RoofGeom.slab(P); fp = { ring: s.ring, z0: s.z0, z1: s.z1 }; }
       else if (o.op_type === 'GEOM_ROOF') fp = { faces: window.RoofGeom.roof(P).faces };
       else if (o.op_type === 'GEOM_COLUMN') { const c = window.SectionGeom.column(P); fp = { rings: c.rings, z0: c.z0, z1: c.z1 }; }   // §2d: its section's rings where it stands
+      else if (o.op_type === 'GEOM_BEAM') { const b = window.SectionGeom.beam(P); fp = { rings: b.rings, vec: b.vec, z0: b.z0 }; }
       else fp = { segs: window.WallGeom.footprint(P).segs };
       return Object.assign({}, o, { parameters: Object.assign({}, P, { _fp: fp }) });
     },
@@ -760,7 +761,7 @@
           t.top.forEach(f => out.add(f));
           return [...out];
         }
-        case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': case 'GEOM_COLUMN': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1) / §SLAB/§ROOF (§2): a drawn element touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
+        case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': case 'GEOM_COLUMN': case 'GEOM_BEAM': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1) / §SLAB/§ROOF (§2): a drawn element touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
       }
@@ -769,7 +770,7 @@
     // branches + applyFeature leaves). A changed row of one of these re-runs the worker fold (op_hash-cached: only what changed is rebuilt)
     // and replaces only the worker meshes whose shape key changed; host insert meshes stay. Any other type → the full replay.
     _WORKER_OPS: new Set(['GEOM_CUT', 'GEOM_CUT_MOVE', 'GEOM_CUT_RESIZE', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE',
-      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_COLUMN', 'GEOM_PARAM']),
+      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_COLUMN', 'GEOM_BEAM', 'GEOM_PARAM']),
     async _foldIncremental(ops, promoted, opts, seeds) {
       const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
       const t0 = now();

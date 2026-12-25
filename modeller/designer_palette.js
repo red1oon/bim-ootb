@@ -29,10 +29,10 @@
     IfcDoorType: 'IfcDoorType', IfcDoorStyle: 'IfcDoorType', IfcWindowType: 'IfcWindowType', IfcWindowStyle: 'IfcWindowType' };
   // §6b (SPEC_PALETTE_LIBRARY.md — Witness: W-PALETTE-FURNITURE): types whose parts stand on a surface, in no host's opening
   var FREE = { IfcFurnitureType: 1, IfcSystemFurnitureElementType: 1, IfcSanitaryTerminalType: 1, IfcElectricApplianceType: 1 };
-  var DRAWN = { IfcColumnType: 1, IfcWallType: 1, IfcSlabType: 1, IfcCoveringType: 1, IfcRoofType: 1 }, COMP = { IfcDoorType: 'IfcDoor', IfcWindowType: 'IfcWindow' };
-  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcColumnType: 'Column sections', IfcDoorType: 'Door types', IfcWindowType: 'Window types',
+  var DRAWN = { IfcColumnType: 1, IfcBeamType: 1, IfcWallType: 1, IfcSlabType: 1, IfcCoveringType: 1, IfcRoofType: 1 }, COMP = { IfcDoorType: 'IfcDoor', IfcWindowType: 'IfcWindow' };
+  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcColumnType: 'Column sections', IfcBeamType: 'Beam sections', IfcDoorType: 'Door types', IfcWindowType: 'Window types',
     IfcFurnitureType: 'Furniture types', IfcSystemFurnitureElementType: 'System furniture types', IfcSanitaryTerminalType: 'Sanitary types', IfcElectricApplianceType: 'Appliance types' };
-  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcColumnType', 'IfcDoorType', 'IfcWindowType'].concat(Object.keys(FREE));
+  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcColumnType', 'IfcBeamType', 'IfcDoorType', 'IfcWindowType'].concat(Object.keys(FREE));
 
   function fnv(s, h) { h = h == null ? 0x811c9dc5 : h; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
   function keyOf(parts) { var s = JSON.stringify(parts); return 'p' + ('0000000' + fnv(s).toString(16)).slice(-8) + ('0000000' + fnv(s, 0x6c62272e).toString(16)).slice(-8); }
@@ -177,19 +177,19 @@
     });
   }
 
-  // §2d A (SPEC_DESIGNER_PARITY.md — Witness: W-COLUMN-BEAM): the column sections the model holds, by family and size name (the files write one type per piece). Each
+  // §2d A (SPEC_DESIGNER_PARITY.md — Witness: W-COLUMN-BEAM): the column and beam sections the model holds, by family and size name (the files write one type per piece). Each
   // piece's mesh is cut at mid-length (section_geom.js); the shape most pieces of the name share is the section; fewer than half: YELLOW. The meshes: the served geometry
   // file kept since Open, else the opened database itself (a user's own IFC).
   function sectionEntries(db, model) {
     var SG = window.SectionGeom, RG = window.RealGeometry, out = [], skipped = {}, by = {}, g = null;
     if (!SG || !RG || !has(db, 'element_instances')) return { entries: out, skipped: skipped };
-    q(db, "SELECT m.element_name, i.geometry_hash FROM elements_meta m JOIN element_instances i ON i.guid = m.guid WHERE m.ifc_class = 'IfcColumn' ORDER BY m.guid").forEach(function (v) { var n = String(v[0] || 'Column').replace(/:\d+$/, ''); (by[n] = by[n] || []).push(v[1]); });
+    q(db, "SELECT m.element_name, i.geometry_hash, m.ifc_class FROM elements_meta m JOIN element_instances i ON i.guid = m.guid WHERE m.ifc_class IN ('IfcColumn', 'IfcBeam') ORDER BY m.guid").forEach(function (v) { var n = v[2] + '|' + String(v[0] || v[2].slice(3)).replace(/:\d+$/, ''); (by[n] = by[n] || []).push(v[1]); });
     var names = Object.keys(by).sort(); if (!names.length) return { entries: out, skipped: skipped };
     if (window.__dwGeoBuf) g = new window.SQL.Database(new Uint8Array(window.__dwGeoBuf));
     var all = {}, geo, memo = {}; names.forEach(function (n) { by[n].forEach(function (h) { if (h) all[h] = 1; }); });
     try { geo = RG.resolveHashes(g || db, Object.keys(all)); } finally { if (g) g.close(); }
-    names.forEach(function (n) {
-      var L = by[n].map(function (h) { return memo[h] || (memo[h] = geo[h] ? SG.sectionOf(geo[h].positions, geo[h].faces, 2) : { ok: false, reason: 'no-mesh' }); }), G = SG.pick(L), e = { cls: 'IfcColumnType', kind: 'section', name: n, n: L.length, params: {}, source: { model: model, type_name: n } };
+    names.forEach(function (k) {
+      var beam = k.indexOf('IfcBeam|') === 0, n = k.slice(k.indexOf('|') + 1), L = by[k].map(function (h) { var m = (beam ? 'b' : 'c') + h; return memo[m] || (memo[m] = geo[h] ? (beam ? SG.beamSection(geo[h].positions, geo[h].faces) : SG.sectionOf(geo[h].positions, geo[h].faces, 2)) : { ok: false, reason: 'no-mesh' }); }), G = SG.pick(L), e = { cls: beam ? 'IfcBeamType' : 'IfcColumnType', kind: 'section', name: n, n: L.length, params: {}, source: { model: model, type_name: n } };
       if (!G.length) { e.greyed = L.every(function (s) { return s.reason === 'no-mesh'; }) ? 'entry-no-real-mesh' : 'section-not-closed'; e.why = 'no piece of it gives a closed section when cut at mid-length'; }
       else { var s = G[0].s; e.params.section = { name: n, b: r6(s.b), d: r6(s.d), rings: s.rings.map(function (r) { return r.map(function (p) { return [r6(p[0]), r6(p[1])]; }); }) }; e.agree = G[0].n; if (2 * e.agree < L.length) e.yellow = true; }
       e.key = keyOf([e.cls, n, e.params.section || null]); out.push(e);
