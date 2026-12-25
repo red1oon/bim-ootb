@@ -53,7 +53,6 @@
   {"file":"modeller/lod/lod_ui.js","line":59,"commit":"e0d1bc237","fn":"syncTables","table":"element_parts","verb":"replace","via":"run","sql":"INSERT OR REPLACE INTO element_parts VALUES (?,?,?,?)","args":["p[0]","p[1]","meta[p[0]] ? meta[p[0]].cls : null","p[2]"]},
   {"file":"modeller/lod/lod_ui.js","line":63,"commit":"e0d1bc237","fn":"syncTables","table":"upgrade_changes","verb":"insert","via":"run","sql":"INSERT INTO upgrade_changes VALUES (?,?,?,?,?,?,?)","args":["++seq","c.kind","c.guid","c.cls","c.host","c.rule","c.detail"]},
   {"file":"modeller/routewalker.js","line":1416,"commit":"e0d1bc237","fn":"_rwInsertElement","table":"elements_meta","verb":"insertIgnore","via":"run","sql":"INSERT OR IGNORE INTO elements_meta (guid, ifc_class, element_name, building, storey, discipline, material_rgba) VALUES (?, ?, ?, ?, ?, ?, ?)","args":["guid","ifcClass","name","building","storey","disc","rgba"]},
-  {"file":"modeller/source_shape.js","line":87,"commit":"e0d1bc237","fn":"writeTables","table":"source_shape_line","verb":"replace","via":"prepare","sql":"INSERT OR REPLACE INTO source_shape_line VALUES (?,?,?,?,?)","args":["id","l.type","l.ctx ? 1 : 0","l.args ? JSON.stringify(pack(l.args)) : null","l.st ? JSON.stringify(l.st) : null"]},
   {"file":"modeller/source_shape.js","line":89,"commit":"e0d1bc237","fn":"writeTables","table":"element_source_shape","verb":"replace","via":"prepare","sql":"INSERT OR REPLACE INTO element_source_shape VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)","args":["r.guid","r.cls","r.body","r.o[0]","r.o[1]","r.o[2]","r.x[0]","r.x[1]","r.x[2]","r.z[0]","r.z[1]","r.z[2]","r.scale"]},
   {"file":"modeller/tools/mains_to_db.js","line":60,"commit":"e0d1bc237","fn":"storeEquip","table":"drawn_sheet_meta","verb":"remove","via":"run","sql":"DELETE FROM drawn_sheet_meta WHERE sheet_number=?","args":["s.sheet"]},
   {"file":"modeller/tools/mains_to_db.js","line":61,"commit":"e0d1bc237","fn":"storeEquip","table":"drawn_sheet_meta","verb":"insert","via":"run","sql":"INSERT INTO drawn_sheet_meta VALUES(?,?,?)","args":["s.sheet","s.revision || ''","st"]},
@@ -121,7 +120,8 @@
  ],
  "new": [
   {"file":"viewer/grid_overlay.js","line":65,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"remove","via":"run","cols":["source"],"where":[]},
-  {"file":"viewer/grid_overlay.js","line":68,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"insert","via":"run","cols":["view_id","name","kind","source","scale","ox","oy","oz","rx","ry","rz","ux","uy","uz","lx","ly","lz","cut_z","depth","crop","camera","storey","source_ref","source_sha","read_at","confidence"],"where":[]}
+  {"file":"viewer/grid_overlay.js","line":68,"commit":"d0fe019dd","fn":"saveComputedRows","table":"model_views","verb":"insert","via":"run","cols":["view_id","name","kind","source","scale","ox","oy","oz","rx","ry","rz","ux","uy","uz","lx","ly","lz","cut_z","depth","crop","camera","storey","source_ref","source_sha","read_at","confidence"],"where":[]},
+  {"file":"modeller/source_shape.js","line":87,"commit":"5a4c302bb","fn":"writeTables","table":"source_shape_line","verb":"replace","via":"prepare","cols":["id","type","ctx","args","st"],"where":[]}
  ],
  "stays": [
   {"file":"viewer/find_erp_push.js","line":496,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","sql":"UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?","why":"no schema to prove against: the column BIM_ViewerURL is added at run time by erp/ad_bim_link_overlay.js, the ERP seed does not hold it"},

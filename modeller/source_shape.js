@@ -28,7 +28,7 @@
     return a; }); }
   function remap(args, map) { return (args || []).map(function (a) { return Array.isArray(a) ? remap(a, map) : (a && a.type === 5 && a.value ? { type: 5, value: map(a.value) } : a); }); }
 
-  // capture(m): m = the extractor's hook argument { api, modelID, WebIFC, elements, placement, uScale, georefOffset, log } → { lines: Map(id -> {type, args}), rows: [], stats }
+  // capture(m): m = the extractor's hook argument { api, modelID, WebIFC, elements, placement, uScale, georefOffset, log } → { lines: Map(id -> {type, args}), rows: [], stats }; args = the packed text writeTables stores: web-ifc's object tree held for every line needs ~10 x the memory (9.7 GB on a 566 MB file)
   function capture(m) {
     var t0 = Date.now(), api = m.api, mid = m.modelID, W = m.WebIFC, lines = new Map(), ctxType = {}, rows = [], why = {};
     Object.keys(CTX).forEach(function (k) { if (W[k] != null) ctxType[W[k]] = 1; });
@@ -40,7 +40,7 @@
       while (stack.length) { var id = stack.pop(); if (lines.has(id)) continue; var r = raw(id); if (!r) continue;
         if (ctxType[r.type]) { lines.set(id, { type: r.type, ctx: 1 }); continue; }
         var st = styledBy.get(id) || null;
-        lines.set(id, { type: r.type, args: r.arguments, st: st }); refsOf(r.arguments, []).forEach(function (x) { if (!lines.has(x)) stack.push(x); });
+        lines.set(id, { type: r.type, args: JSON.stringify(pack(r.arguments)), st: st }); refsOf(r.arguments, []).forEach(function (x) { if (!lines.has(x)) stack.push(x); });
         (st || []).forEach(function (sid) { if (!lines.has(sid)) stack.push(sid); }); }
     };
     // the source's plane-angle unit (a trimmed arc's parameters, a revolve's angle are in it): kept verbatim, so the export can state the same unit instead of radians
@@ -71,7 +71,7 @@
       } catch (e) { why1 = 'error'; }
       if (why1) why[why1] = (why[why1] || 0) + 1;
     });
-    var bytes = 0; lines.forEach(function (l, id) { bytes += 12 + (l.args ? JSON.stringify(pack(l.args)).length : 0) + (l.st ? 8 * l.st.length : 0); });
+    var bytes = 0; lines.forEach(function (l, id) { bytes += 12 + (l.args ? l.args.length : 0) + (l.st ? 8 * l.st.length : 0); });
     var stats = { angleUnit: angleUnit, elements: rows.length, lines: lines.size, bytes: bytes, refused: why, ms: Date.now() - t0 };
     if (m.log) m.log('§SRC-SHAPE elements=' + rows.length + ' lines=' + lines.size + ' bytes=' + bytes + ' (' + (rows.length ? Math.round(bytes / rows.length) : 0) + ' per element) refused=' + JSON.stringify(why) + ' angleUnitLine=' + angleUnit + ' ms=' + stats.ms);
     return { lines: lines, rows: rows, angleUnit: angleUnit, stats: stats };
@@ -85,7 +85,7 @@
     db.run('BEGIN');
     if (cap.angleUnit != null) db.run("INSERT OR REPLACE INTO source_shape_meta VALUES ('angle_unit', ?)", [String(cap.angleUnit)]);
     var a = DictSave.prepare(db, 'replace', 'source_shape_line', ['id', 'type', 'ctx', 'args', 'st']);
-    cap.lines.forEach(function (l, id) { a.run([id, l.type, l.ctx ? 1 : 0, l.args ? JSON.stringify(pack(l.args)) : null, l.st ? JSON.stringify(l.st) : null]); }); a.free();
+    cap.lines.forEach(function (l, id) { a.run([id, l.type, l.ctx ? 1 : 0, l.args || null, l.st ? JSON.stringify(l.st) : null]); }); a.free();
     var b = DictSave.prepare(db, 'replace', 'element_source_shape', ['guid', 'ifc_class', 'body', 'ox', 'oy', 'oz', 'xx', 'xy', 'xz', 'zx', 'zy', 'zz', 'scale']);
     cap.rows.forEach(function (r) { b.run([r.guid, r.cls, r.body, r.o[0], r.o[1], r.o[2], r.x[0], r.x[1], r.x[2], r.z[0], r.z[1], r.z[2], r.scale]); }); b.free();
     db.run('COMMIT');
