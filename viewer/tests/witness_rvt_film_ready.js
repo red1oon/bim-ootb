@@ -260,6 +260,7 @@ function rendererRss(rootPid) { let best = 0;
       .invariant('the judges refuse what they must refuse', () => red.every(([, got, want]) => got === want))
       .redControl(rs => { if (rs.length) rs[0].verdict = 'FAIL'; return rs; })
       .run(say);
+    const inputs = [...new Set(lines.filter(l => /§FEATURE_INPUT /.test(l)))]; inputs.forEach(l => say(`${TAG} feature_input ${l.slice(l.indexOf('feature='))}`)); say(`${TAG} feature_input_lines=${inputs.length}`);
     const n = v => claims.filter(c => c.verdict === v).length;
     say(`${TAG}_VERDICT ${n('FAIL') || res.fail ? 'FAIL' : n('INCONCLUSIVE') ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} pass=${n('PASS')} fail=${n('FAIL')} inconclusive=${n('INCONCLUSIVE')} models=${MODELS.length} headless=software_GL`);
     if (n('FAIL') || res.fail) process.exitCode = 1;
