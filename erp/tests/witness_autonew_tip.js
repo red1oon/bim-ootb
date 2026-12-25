@@ -35,8 +35,8 @@ const verdict = (id, v, info) => { if (v === 'PASS') pass++; else if (v === 'FAI
   const dq = sql => page.evaluate(s => { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; }, sql);
   const snap = () => page.evaluate(() => (window.IdmpGridTab ? window.IdmpGridTab.snapshot() : null));
   const newOpen = async () => { const s = await snap(); return !!(s && s.newMode) && !!(await page.$('#idmp-inline-mount')); };
-  const gridIds = async () => { for (let k = 0; k < 2; k++) { if (await page.$('tr[data-ad-record]')) break; await page.click('#idmp-toolbar button[data-tb="toggle"]').catch(() => {}); await sleep(900); }
-    return page.evaluate(() => [...document.querySelectorAll('tr[data-ad-record]')].map(t => t.getAttribute('data-ad-record'))); };
+  const gridIds = async () => { for (let k = 0; k < 2; k++) { if (await page.$('#idmp-content tr[data-ad-record]')) break; await page.click('#idmp-toolbar button[data-tb="toggle"]').catch(() => {}); await sleep(900); }
+    return page.evaluate(() => [...document.querySelectorAll('#idmp-content tr[data-ad-record]')].map(t => t.getAttribute('data-ad-record'))); };
   const CUR_INV = "SELECT c_invoice_id AS id FROM c_invoice WHERE issotrx='Y' AND ad_client_id IN (0,11) AND (processed='N' OR updated>datetime('now','localtime','-1 day'))";
 
   // ── R0 red control: with no current invoice the window DOES open a New record (the witness can see a New)
@@ -59,10 +59,11 @@ const verdict = (id, v, info) => { if (v === 'PASS') pass++; else if (v === 'FAI
   let inv = [];
   if (ord) {
     await open(143); await gridIds();
-    for (let k = 0; k < 3; k++) { await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, ord.id); await sleep(1200);
-      const s = await snap(); if (s && s.currentKey == ord.id && await page.$('.idmp-docfsm')) break; }
+    for (let k = 0; k < 3; k++) { if (!(await page.$('tr[data-ad-record="' + ord.id + '"]'))) { await page.click('#idmp-toolbar [data-tb="toggle"]').catch(() => {}); await sleep(900); }   // a single-row tab opens as a form
+      await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, ord.id); await sleep(1200);
+      const s = await snap(); if (s && s.currentKey == ord.id && await page.$(require('./doc_action.js').BTN)) break; }
     const n1 = LOG.length;
-    if (await page.$('.idmp-docfsm [data-doc-action="CO"]')) { await page.click('.idmp-docfsm [data-doc-action="CO"]'); for (let i = 0; i < 100 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(2000); }
+    if (await require('./doc_action.js').run(page, 'CO')) { for (let i = 0; i < 100 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(2000); }
     inv = await rd("SELECT c_invoice_id AS id, documentno, docstatus, processed, updated FROM c_invoice WHERE c_order_id=" + ord.id);
     say('fixture order=' + ord.id + ' commit=' + (cm && cm.committed) + ' ' + (since(n1, /^§ORDER-CREATEINVOICE /)[0] || 'no §ORDER-CREATEINVOICE') + ' invoice=' + JSON.stringify(inv));
   }

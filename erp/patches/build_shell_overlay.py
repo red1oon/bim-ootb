@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 # SPDX-License-Identifier: MIT
-# GENERATES erp/ad_shell_rows.js from legacy's dictionary (read-only): AD_FieldGroup (the form's group headers; the seed has no such table) and the System user's favourites (AD_Tree_Favorite, AD_Tree_Favorite_Node of client 0).
+# GENERATES erp/ad_shell_rows.js from legacy's dictionary (read-only): AD_FieldGroup (the form's group headers; the seed has no such table) the System user's favourites (AD_Tree_Favorite, AD_Tree_Favorite_Node of client 0) and AD_System (its name is @#System_Name@).
 # bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §LF-SHELL. Run: python3 erp/patches/build_shell_overlay.py [database]    (default idempiere; docker container `postgres`)
 import json, os, subprocess, sys
 DB = sys.argv[1] if len(sys.argv) > 1 else 'idempiere'
@@ -10,9 +10,11 @@ def q(sql):
     if r.returncode: sys.exit('§SHELL_ROWS ERR ' + r.stderr)
     return r.stdout.strip()
 out = []
-for table, where in (('ad_fieldgroup', 'true'), ('ad_tree_favorite', 'ad_client_id=0'), ('ad_tree_favorite_node', 'ad_client_id=0')):
+for table, where in (('ad_fieldgroup', 'true'), ('ad_tree_favorite', 'ad_client_id=0'), ('ad_tree_favorite_node', 'ad_client_id=0'), ('ad_system', 'true')):
     cols = [c.split('|') for c in q("select column_name, data_type from information_schema.columns where table_schema='adempiere' and table_name='%s' order by ordinal_position" % table).split('\n')]
     rows = json.loads(q("select coalesce(json_agg(rw), '[]') from (select %s from adempiere.%s where %s order by %s_id) rw" % (', '.join(("to_char(%s,'YYYY-MM-DD HH24:MI:SS') as %s" % (c, c)) if t.startswith('timestamp') else c for c, t in cols), table, where, table)))
+    for r in rows if table == 'ad_system' else []:   # the server's own address, login and counters are that installation's, not the dictionary's
+        r.update({c: None for c in ('username', 'info', 'password', 'dbaddress', 'dbinstance', 'noprocessors', 'statisticsinfo', 'profileinfo', 'lastbuildinfo', 'lastmigrationscriptapplied', 'encryptionkey')})
     out.append({'table': table, 'columns': [[c, 'NUMERIC' if t == 'numeric' else 'TEXT'] for c, t in cols], 'rows': [[r[c] for c, _ in cols] for r in rows]})
     print('§SHELL_ROWS table=%s rows=%d' % (table, len(rows)))
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ad_shell_rows.js')

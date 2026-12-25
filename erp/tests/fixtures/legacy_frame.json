@@ -1,0 +1,8450 @@
+{
+ "header": {
+  "box": [
+   2,
+   2,
+   1436,
+   46
+  ],
+  "bg": "rgb(199, 232, 255) none",
+  "border": "0px none rgba(0, 0, 0, 0.9)",
+  "items": [
+   {
+    "tag": "img",
+    "cls": "z-image",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "/webui/zkau/web/bc2e5cd2/theme/iceblue_c/images/header-logo.png",
+    "dis": false,
+    "box": [
+     7,
+     16,
+     100,
+     20
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-bandbox-input",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "Alt+G",
+    "tip": "Alt+G",
+    "src": "",
+    "dis": false,
+    "box": [
+     110.6,
+     14,
+     300,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-bandbox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Alt+G",
+    "src": "",
+    "dis": false,
+    "box": [
+     386.6,
+     14,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-bandbox-icon z-icon-search",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Alt+G",
+    "src": "",
+    "dis": false,
+    "box": [
+     390.6,
+     17,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "btn-small z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Menu Alt+M",
+    "src": "",
+    "dis": false,
+    "box": [
+     414.2,
+     14,
+     28,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-sitemap",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Menu Alt+M",
+    "src": "",
+    "dis": false,
+    "box": [
+     421.2,
+     20,
+     14,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "desktop-header-font desktop-header-username z-label",
+    "type": "",
+    "text": "GardenAdmin@GardenWorld.*/GardenWorld Admin",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1130.4,
+     6.2,
+     302.2,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "desktop-header-font link z-toolbarbutton",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1147.9,
+     26.8,
+     59.4,
+     18
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-toolbarbutton-content",
+    "type": "",
+    "text": "Feedback",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1151.9,
+     28.8,
+     53.4,
+     12
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "div",
+    "cls": "z-separator z-separator-vertical-bar",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1207.3,
+     28.3,
+     10,
+     13
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "desktop-header-font link z-toolbarbutton",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1217.3,
+     26.8,
+     67.1,
+     18
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-toolbarbutton-content",
+    "type": "",
+    "text": "Preference",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1221.3,
+     28.8,
+     61.1,
+     12
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "div",
+    "cls": "z-separator z-separator-vertical-bar",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1284.4,
+     28.3,
+     10,
+     13
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "desktop-header-font link z-toolbarbutton",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1294.4,
+     26.8,
+     77,
+     18
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-toolbarbutton-content",
+    "type": "",
+    "text": "Change Role",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1298.4,
+     28.8,
+     71,
+     12
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "div",
+    "cls": "z-separator z-separator-vertical-bar",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1371.4,
+     28.3,
+     10,
+     13
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "desktop-header-font link z-toolbarbutton",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1381.4,
+     26.8,
+     51.2,
+     18
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-toolbarbutton-content",
+    "type": "",
+    "text": "Log Out",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1385.4,
+     28.8,
+     45.2,
+     12
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   }
+  ]
+ },
+ "userinfo": {
+  "box": [
+   501.5,
+   290,
+   436.6,
+   320.3
+  ],
+  "bg": "rgb(249, 252, 255) none",
+  "border": "1px solid rgb(168, 168, 168)",
+  "items": [
+   {
+    "tag": "div",
+    "cls": "z-window-header z-window-header-move",
+    "type": "",
+    "text": "Role Info",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     502.5,
+     291,
+     434.6,
+     32.7
+    ],
+    "font": "12px 700 -apple-system",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "move",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-window-icon z-window-close",
+    "type": "submit",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Close",
+    "src": "",
+    "dis": false,
+    "box": [
+     902.1,
+     295.7,
+     28,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-times",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Close",
+    "src": "",
+    "dis": false,
+    "box": [
+     910.1,
+     301.7,
+     12,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "",
+    "type": "",
+    "text": "Role=GardenWorld Admin - Can Export=Yes - Can Report=Yes Tenant=GardenWorld - Organization=* Tenant=GardenWorld - Organization=HQ Tenant=GardenWorld - Organization=Store Central Tenant=GardenWorld - Organization=Furniture Tenant=GardenWorld - Organization=Fertilizer Tenant=GardenWorld - Organization=Store North Tenant=GardenWorld - Organization=Store South Tenant=GardenWorld - Organization=Store East Tenant=GardenWorld - Organization=Store West Tenant=GardenWorld - Organization=Stores",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     586.1,
+     331.7,
+     342.9,
+     204
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "img-btn btn-ok font-icon-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "OK",
+    "src": "",
+    "dis": false,
+    "box": [
+     862.5,
+     577.3,
+     56,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Ok",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "OK",
+    "src": "",
+    "dis": false,
+    "box": [
+     884.5,
+     583.3,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   }
+  ],
+  "title": "Role Info",
+  "html": "Role Info\n\t\t\nRole=GardenWorld Admin - Can Export=Yes - Can Report=Yes\n\nTenant=GardenWorld - Organization=*\nTenant=GardenWorld - Organization=HQ\nTenant=GardenWorld - Organization=Store Central\nTenant=GardenWorld - Organization=Furniture\nTenant=GardenWorld - Organization=Fertilizer\nTenant=GardenWorld - Organization=Store North\nTenant=GardenWorld - Organization=Store South\nTenant=GardenWorld - Organization=Store East\nTenant=GardenWorld - Organization=Store West\nTenant=GardenWorld - Organization=Stores\n\n\n\n\n\n\t"
+ },
+ "feedback": {
+  "box": [
+   1148,
+   43,
+   164.1,
+   58
+  ],
+  "bg": "rgb(255, 255, 255) none",
+  "border": "1px solid rgb(217, 217, 217)",
+  "items": [
+   {
+    "tag": "button",
+    "cls": "z-focus-a",
+    "type": "submit",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1149,
+     44,
+     1,
+     1
+    ],
+    "font": "0px 400 -apple-system",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-menuitem-content",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1153,
+     48,
+     154.1,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-comment",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1160,
+     52.3,
+     18,
+     13
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-menuitem-text",
+    "type": "",
+    "text": "Create New Request",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1186,
+     51.8,
+     114.1,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-menuitem-content",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1153,
+     72,
+     154.1,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-envelope",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1160,
+     76.8,
+     18,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-menuitem-text",
+    "type": "",
+    "text": "EMail to Support",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1186,
+     75.8,
+     93.6,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   }
+  ],
+  "title": ""
+ },
+ "newrequest": {
+  "box": [
+   520,
+   150,
+   400,
+   600
+  ],
+  "bg": "rgb(249, 252, 255) none",
+  "border": "1px solid rgb(168, 168, 168)",
+  "items": [
+   {
+    "tag": "div",
+    "cls": "z-window-header z-window-header-move",
+    "type": "",
+    "text": "Create New Request",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     521,
+     151,
+     398,
+     32.7
+    ],
+    "font": "12px 700 -apple-system",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "move",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-window-icon z-window-maximize",
+    "type": "submit",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Maximize",
+    "src": "",
+    "dis": false,
+    "box": [
+     854,
+     155.7,
+     28,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-expand",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Maximize",
+    "src": "",
+    "dis": false,
+    "box": [
+     862,
+     161.7,
+     12,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-window-icon z-window-close",
+    "type": "submit",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Close",
+    "src": "",
+    "dis": false,
+    "box": [
+     884,
+     155.7,
+     28,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-times",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Close",
+    "src": "",
+    "dis": false,
+    "box": [
+     892,
+     161.7,
+     12,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Request Type",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     204.7,
+     75.7,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "Request for Quotation",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     234.5,
+     200,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 204)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     718,
+     234.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     722,
+     237.5,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Priority",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     277.5,
+     41.1,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "Low",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     307.3,
+     200,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     718,
+     307.3,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     722,
+     310.3,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Summary",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     350.3,
+     54.3,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "textarea",
+    "cls": "z-textbox",
+    "type": "textarea",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     379.3,
+     340.1,
+     150
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Sales Representative",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     548.3,
+     116.4,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "GardenAdmin",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     578.1,
+     200,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     718,
+     578.1,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     722,
+     581.1,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Attachment",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     542,
+     621.1,
+     66,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-attachment-item-text z-label",
+    "type": "",
+    "text": "idempiere-log.txt",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     548,
+     654.1,
+     97,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-attachment-item-text z-label",
+    "type": "",
+    "text": "screenshot.png",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     662,
+     654.1,
+     87.3,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-attachment-item-del-button z-a",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     749.4,
+     651.1,
+     21,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgb(245, 245, 245)",
+    "cursor": "pointer",
+    "deco": "underline"
+   },
+   {
+    "tag": "img",
+    "cls": "",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "/webui/zkau/web/bc2e5cd2/theme/iceblue_c/images/X8.png",
+    "dis": false,
+    "box": [
+     749.4,
+     653.3,
+     21,
+     21
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Attachment",
+    "src": "",
+    "dis": false,
+    "box": [
+     540,
+     712.7,
+     55,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Attachment",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Attachment",
+    "src": "",
+    "dis": false,
+    "box": [
+     562,
+     718.7,
+     11,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "img-btn btn-ok font-icon-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "OK",
+    "src": "",
+    "dis": false,
+    "box": [
+     782,
+     713.7,
+     56,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Ok",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "OK",
+    "src": "",
+    "dis": false,
+    "box": [
+     804,
+     719.7,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "img-btn btn-cancel font-icon-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Cancel",
+    "src": "",
+    "dis": false,
+    "box": [
+     843,
+     713.7,
+     56,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgb(241, 241, 241)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Cancel",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Cancel",
+    "src": "",
+    "dis": false,
+    "box": [
+     865,
+     719.7,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   }
+  ],
+  "title": "Create New Request"
+ },
+ "email": {
+  "box": [
+   144,
+   90,
+   1152,
+   720
+  ],
+  "bg": "rgb(249, 252, 255) none",
+  "border": "1px solid rgb(168, 168, 168)",
+  "items": [
+   {
+    "tag": "div",
+    "cls": "z-window-header z-window-header-move",
+    "type": "",
+    "text": "EMail to Support",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     145,
+     91,
+     1150,
+     32.7
+    ],
+    "font": "12px 700 -apple-system",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "move",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-window-icon z-window-maximize",
+    "type": "submit",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Maximize",
+    "src": "",
+    "dis": false,
+    "box": [
+     1230,
+     95.7,
+     28,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-expand",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Maximize",
+    "src": "",
+    "dis": false,
+    "box": [
+     1238,
+     101.7,
+     12,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-window-icon z-window-close",
+    "type": "submit",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Close",
+    "src": "",
+    "dis": false,
+    "box": [
+     1260,
+     95.7,
+     28,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-times",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Close",
+    "src": "",
+    "dis": false,
+    "box": [
+     1268,
+     101.7,
+     12,
+     12
+    ],
+    "font": "12px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.57)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "From:",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     230.4,
+     142.1,
+     32.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-textbox z-textbox-disabled z-textbox-readonly",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": true,
+    "box": [
+     273,
+     139.5,
+     1007,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgb(240, 240, 240)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "To:",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     246.7,
+     175.9,
+     16.3,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input z-combobox-input-full",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     273,
+     173.3,
+     983,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 204)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "editor-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1256,
+     173.3,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-More",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1262,
+     179.8,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-textbox",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     273,
+     207.1,
+     1007,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Cc:",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     246.4,
+     243.5,
+     16.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input z-combobox-input-full",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     273,
+     240.8,
+     983,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "editor-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1256,
+     240.8,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-More",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1262,
+     247.3,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-textbox",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     273,
+     274.6,
+     1007,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "",
+    "type": "checkbox",
+    "text": "",
+    "val": "on",
+    "chk": false,
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     277,
+     310.4,
+     18,
+     18
+    ],
+    "font": "16px 400 ZK85Icons",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "label",
+    "cls": "z-checkbox-content",
+    "type": "",
+    "text": "Request a Read Receipt",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     299,
+     310.6,
+     131.9,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Subject:",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     218.4,
+     344,
+     44.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-textbox",
+    "type": "text",
+    "text": "",
+    "val": "iDempiere Trace Information",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     273,
+     341.4,
+     1007,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Attachment:",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     158,
+     376.7,
+     107,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-attachment-item-text z-label",
+    "type": "",
+    "text": "idempiere-log.txt",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     279,
+     378.4,
+     97,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-attachment-item-text z-label",
+    "type": "",
+    "text": "screenshot.png",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     393,
+     378.4,
+     87.3,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-attachment-item-del-button z-a",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     480.4,
+     375.4,
+     21,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgb(245, 245, 245)",
+    "cursor": "pointer",
+    "deco": "underline"
+   },
+   {
+    "tag": "img",
+    "cls": "",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "/webui/zkau/web/bc2e5cd2/theme/iceblue_c/images/X8.png",
+    "dis": false,
+    "box": [
+     480.4,
+     377.7,
+     21,
+     21
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_combo_button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Formatting Styles",
+    "src": "",
+    "dis": false,
+    "box": [
+     164,
+     436.7,
+     97,
+     28
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "cke_combo_text cke_combo_inlinelabel",
+    "type": "",
+    "text": "Styles",
+    "val": "",
+    "ph": "",
+    "tip": "Formatting Styles",
+    "src": "",
+    "dis": false,
+    "box": [
+     165,
+     437.7,
+     70,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_combo_button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Paragraph Format",
+    "src": "",
+    "dis": false,
+    "box": [
+     261,
+     436.7,
+     97,
+     28
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "cke_combo_text cke_combo_inlinelabel",
+    "type": "",
+    "text": "Format",
+    "val": "",
+    "ph": "",
+    "tip": "Paragraph Format",
+    "src": "",
+    "dis": false,
+    "box": [
+     262,
+     437.7,
+     70,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_combo_button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Font Name",
+    "src": "",
+    "dis": false,
+    "box": [
+     358,
+     436.7,
+     97,
+     28
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "cke_combo_text cke_combo_inlinelabel",
+    "type": "",
+    "text": "Font",
+    "val": "",
+    "ph": "",
+    "tip": "Font Name",
+    "src": "",
+    "dis": false,
+    "box": [
+     359,
+     437.7,
+     70,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_combo_button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Font Size",
+    "src": "",
+    "dis": false,
+    "box": [
+     455,
+     436.7,
+     97,
+     28
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "cke_combo_text cke_combo_inlinelabel",
+    "type": "",
+    "text": "Size",
+    "val": "",
+    "ph": "",
+    "tip": "Font Size",
+    "src": "",
+    "dis": false,
+    "box": [
+     456,
+     437.7,
+     70,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__textcolor cke_button_expandable cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Text Color",
+    "src": "",
+    "dis": false,
+    "box": [
+     554,
+     437.7,
+     35,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__bgcolor cke_button_expandable cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Background Color",
+    "src": "",
+    "dis": false,
+    "box": [
+     589,
+     437.7,
+     35,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__maximize cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Maximize",
+    "src": "",
+    "dis": false,
+    "box": [
+     629,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__about cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "About CKEditor 4",
+    "src": "",
+    "dis": false,
+    "box": [
+     662,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__undo cke_button_disabled ",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Undo (Ctrl+Z)",
+    "src": "",
+    "dis": false,
+    "box": [
+     695,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__redo cke_button_disabled ",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Redo (Ctrl+Y)",
+    "src": "",
+    "dis": false,
+    "box": [
+     723,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__find cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Find",
+    "src": "",
+    "dis": false,
+    "box": [
+     756,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__replace cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Replace",
+    "src": "",
+    "dis": false,
+    "box": [
+     784,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__selectall cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Select All",
+    "src": "",
+    "dis": false,
+    "box": [
+     817,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__bold cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Bold (Ctrl+B)",
+    "src": "",
+    "dis": false,
+    "box": [
+     850,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__italic cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Italic (Ctrl+I)",
+    "src": "",
+    "dis": false,
+    "box": [
+     878,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__underline cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Underline (Ctrl+U)",
+    "src": "",
+    "dis": false,
+    "box": [
+     906,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__strike cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Strikethrough",
+    "src": "",
+    "dis": false,
+    "box": [
+     934,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__subscript cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Subscript",
+    "src": "",
+    "dis": false,
+    "box": [
+     962,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__superscript cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Superscript",
+    "src": "",
+    "dis": false,
+    "box": [
+     990,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__removeformat cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Remove Format",
+    "src": "",
+    "dis": false,
+    "box": [
+     1023,
+     437.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__numberedlist cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Insert/Remove Numbered List",
+    "src": "",
+    "dis": false,
+    "box": [
+     164,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__bulletedlist cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Insert/Remove Bulleted List",
+    "src": "",
+    "dis": false,
+    "box": [
+     192,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__outdent cke_button_disabled ",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Decrease Indent",
+    "src": "",
+    "dis": false,
+    "box": [
+     225,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__indent cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Increase Indent",
+    "src": "",
+    "dis": false,
+    "box": [
+     253,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__blockquote cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Block Quote",
+    "src": "",
+    "dis": false,
+    "box": [
+     286,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__justifyleft cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Align Left",
+    "src": "",
+    "dis": false,
+    "box": [
+     319,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__justifycenter cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Center",
+    "src": "",
+    "dis": false,
+    "box": [
+     347,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__justifyright cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Align Right",
+    "src": "",
+    "dis": false,
+    "box": [
+     375,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__justifyblock cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Justify",
+    "src": "",
+    "dis": false,
+    "box": [
+     403,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__link cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Link (Ctrl+K)",
+    "src": "",
+    "dis": false,
+    "box": [
+     436,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__unlink cke_button_disabled ",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Unlink",
+    "src": "",
+    "dis": false,
+    "box": [
+     464,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__image cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Image",
+    "src": "",
+    "dis": false,
+    "box": [
+     497,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__table cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Table",
+    "src": "",
+    "dis": false,
+    "box": [
+     525,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__horizontalrule cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Insert Horizontal Line",
+    "src": "",
+    "dis": false,
+    "box": [
+     553,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_button cke_button__specialchar cke_button_off",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Insert Special Character",
+    "src": "",
+    "dis": false,
+    "box": [
+     581,
+     470.7,
+     28,
+     26
+    ],
+    "font": "12px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "cke_toolbox_collapser",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Collapse Toolbar",
+    "src": "",
+    "dis": false,
+    "box": [
+     1262,
+     480.7,
+     14,
+     13
+    ],
+    "font": "0px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "cke_arrow",
+    "type": "",
+    "text": "▲",
+    "val": "",
+    "ph": "",
+    "tip": "Collapse Toolbar",
+    "src": "",
+    "dis": false,
+    "box": [
+     1266,
+     482.7,
+     6,
+     6
+    ],
+    "font": "0px 400 Arial",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "iframe",
+    "cls": "cke_wysiwyg_frame cke_reset",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Rich Text Editor, bIcIoq1-cnt",
+    "src": "",
+    "dis": false,
+    "box": [
+     156,
+     505.7,
+     1128,
+     215
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Attachment",
+    "src": "",
+    "dis": false,
+    "box": [
+     164,
+     772.7,
+     55,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Attachment",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Attachment",
+    "src": "",
+    "dis": false,
+    "box": [
+     186,
+     778.7,
+     11,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "img-btn btn-ok font-icon-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "OK",
+    "src": "",
+    "dis": false,
+    "box": [
+     1158,
+     773.7,
+     56,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Ok",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "OK",
+    "src": "",
+    "dis": false,
+    "box": [
+     1180,
+     779.7,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "img-btn btn-cancel font-icon-button z-button",
+    "type": "button",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Cancel",
+    "src": "",
+    "dis": false,
+    "box": [
+     1219,
+     773.7,
+     56,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgb(241, 241, 241)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Cancel",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Cancel",
+    "src": "",
+    "dis": false,
+    "box": [
+     1241,
+     779.7,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   }
+  ],
+  "title": "EMail to Support"
+ },
+ "prefpop": {
+  "box": [
+   1210,
+   45,
+   230,
+   265
+  ],
+  "bg": "rgb(249, 252, 255) none",
+  "border": "1px solid rgb(168, 168, 168)",
+  "items": [
+   {
+    "tag": "input",
+    "cls": "",
+    "type": "checkbox",
+    "text": "",
+    "val": "on",
+    "chk": true,
+    "ph": "",
+    "tip": "Automatically save changes to the current record upon user navigation.",
+    "src": "",
+    "dis": false,
+    "box": [
+     1225,
+     51,
+     18,
+     18
+    ],
+    "font": "16px 400 ZK85Icons",
+    "color": "rgb(255, 255, 8)",
+    "bg": "rgb(122, 200, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "label",
+    "cls": "z-checkbox-content",
+    "type": "",
+    "text": "Save on Navigate",
+    "val": "",
+    "ph": "",
+    "tip": "Automatically save changes to the current record upon user navigation.",
+    "src": "",
+    "dis": false,
+    "box": [
+     1247,
+     51.2,
+     97.4,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "",
+    "type": "checkbox",
+    "text": "",
+    "val": "on",
+    "chk": true,
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1225,
+     76,
+     18,
+     18
+    ],
+    "font": "16px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(122, 200, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "label",
+    "cls": "z-checkbox-content",
+    "type": "",
+    "text": "Automatic New Record",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1247,
+     76.2,
+     128.5,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "",
+    "type": "checkbox",
+    "text": "",
+    "val": "on",
+    "chk": false,
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1225,
+     101,
+     18,
+     18
+    ],
+    "font": "16px 400 ZK85Icons",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "label",
+    "cls": "z-checkbox-content",
+    "type": "",
+    "text": "Read Only Session",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1247,
+     101.2,
+     103.2,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-a",
+    "type": "",
+    "text": "More Preferences",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1221,
+     126,
+     99.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "underline"
+   },
+   {
+    "tag": "a",
+    "cls": "z-a",
+    "type": "",
+    "text": "My Profile",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1221,
+     148,
+     56.5,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "underline"
+   },
+   {
+    "tag": "a",
+    "cls": "z-a",
+    "type": "",
+    "text": "Manage Gadgets",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1221,
+     170,
+     96.1,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "underline"
+   },
+   {
+    "tag": "div",
+    "cls": "z-separator z-separator-vertical",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1216,
+     192,
+     10,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "",
+    "type": "checkbox",
+    "text": "",
+    "val": "on",
+    "chk": false,
+    "ph": "",
+    "tip": "Only for internal iDempiere Dictionary Maintenance - DO NOT SELECT",
+    "src": "",
+    "dis": false,
+    "box": [
+     1225,
+     218,
+     18,
+     18
+    ],
+    "font": "16px 400 ZK85Icons",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "label",
+    "cls": "z-checkbox-content",
+    "type": "",
+    "text": "Dictionary Maintenance",
+    "val": "",
+    "ph": "",
+    "tip": "Only for internal iDempiere Dictionary Maintenance - DO NOT SELECT",
+    "src": "",
+    "dis": false,
+    "box": [
+     1247,
+     218.2,
+     134,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "",
+    "type": "checkbox",
+    "text": "",
+    "val": "on",
+    "chk": false,
+    "ph": "",
+    "tip": "Log Migration Script - Save migration scripts file in %TEMP%/migration_script_*.sql",
+    "src": "",
+    "dis": false,
+    "box": [
+     1225,
+     243,
+     18,
+     18
+    ],
+    "font": "16px 400 ZK85Icons",
+    "color": "rgb(0, 0, 0)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "label",
+    "cls": "z-checkbox-content",
+    "type": "",
+    "text": "Log Migration Script",
+    "val": "",
+    "ph": "",
+    "tip": "Log Migration Script - Save migration scripts file in %TEMP%/migration_script_*.sql",
+    "src": "",
+    "dis": false,
+    "box": [
+     1247,
+     243.2,
+     114.2,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "large-toolbarbutton z-toolbarbutton",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Save Changes",
+    "src": "",
+    "dis": false,
+    "box": [
+     1375,
+     272,
+     46,
+     28
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Save",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Save Changes",
+    "src": "",
+    "dis": false,
+    "box": [
+     1388,
+     276,
+     20,
+     20
+    ],
+    "font": "20px 400 ZK85Icons",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   }
+  ],
+  "title": ""
+ },
+ "changerole": {
+  "box": [
+   0,
+   0,
+   1440,
+   900
+  ],
+  "bg": "rgb(212, 227, 244) none",
+  "border": "0px none rgb(51, 51, 51)",
+  "items": [
+   {
+    "tag": "span",
+    "cls": "login-box-header-txt z-label",
+    "type": "",
+    "text": "Select Role",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     584,
+     180.5,
+     660,
+     47
+    ],
+    "font": "19.2px 700 -apple-system",
+    "color": "rgb(72, 72, 72)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "img",
+    "cls": "z-image",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "/webui/zkau/web/bc2e5cd2/theme/iceblue_c/images/login-logo.png",
+    "dis": false,
+    "box": [
+     840.5,
+     232.5,
+     142,
+     133
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Tenant",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     813.2,
+     401,
+     38.5,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "GardenWorld",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": true,
+    "box": [
+     860.7,
+     397.5,
+     220,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.7)",
+    "bg": "rgb(242, 242, 242)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1056.7,
+     397.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.34)",
+    "bg": "rgb(242, 242, 242)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1060.7,
+     400.5,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.34)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "default",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Role",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     827.1,
+     434,
+     24.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "GardenWorld Admin",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     860.7,
+     430.5,
+     220,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 204)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1056.7,
+     430.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1060.7,
+     433.5,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Defaults",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     804.8,
+     463.5,
+     47,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Org",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     830.1,
+     493,
+     21.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "*",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     860.7,
+     489.5,
+     220,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1056.7,
+     489.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1060.7,
+     492.5,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Warehouse",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     788,
+     526,
+     63.8,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     860.7,
+     522.5,
+     220,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1056.7,
+     522.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1060.7,
+     525.5,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Language",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     795.6,
+     559,
+     56.1,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-combobox-input",
+    "type": "text",
+    "text": "",
+    "val": "English",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     860.7,
+     555.5,
+     220,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-combobox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1056.7,
+     555.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-combobox-icon z-icon-caret-down",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1060.7,
+     558.5,
+     16,
+     16
+    ],
+    "font": "16px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "Date",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     825.1,
+     592,
+     26.6,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "input",
+    "cls": "z-datebox-input",
+    "type": "text",
+    "text": "",
+    "val": "12/25/2026",
+    "ph": "",
+    "tip": "Date",
+    "src": "",
+    "dis": false,
+    "box": [
+     860.7,
+     588.5,
+     220,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "text",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-datebox-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Date",
+    "src": "",
+    "dis": false,
+    "box": [
+     1080.7,
+     588.5,
+     24,
+     24
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgb(255, 255, 255)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-datebox-icon z-icon-calendar",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "Date",
+    "src": "",
+    "dis": false,
+    "box": [
+     1085.7,
+     588.5,
+     14,
+     24
+    ],
+    "font": "14px 900 ZK85Icons",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "txt-btn btn-ok font-icon-button login-btn z-button",
+    "type": "button",
+    "text": "OK",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     937.7,
+     680.5,
+     77.8,
+     29
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 147, 249)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Ok",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     959.7,
+     689,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(255, 255, 255)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "txt-btn btn-cancel font-icon-button login-btn z-button",
+    "type": "button",
+    "text": "Cancel",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1020.5,
+     680.5,
+     98.4,
+     29
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgb(241, 241, 241)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Cancel",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1042.5,
+     689,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "button",
+    "cls": "txt-btn btn-help font-icon-button login-btn z-button",
+    "type": "button",
+    "text": "Help",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1123.9,
+     680.5,
+     87.1,
+     29
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgb(241, 241, 241)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-icon-Help",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     1145.9,
+     689,
+     12,
+     12
+    ],
+    "font": "12px 400 ZK85Icons",
+    "color": "rgb(17, 17, 17)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "a",
+    "cls": "z-a",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     7,
+     39.7,
+     90.8,
+     17
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "underline"
+   },
+   {
+    "tag": "img",
+    "cls": "z-image",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "/webui/zkau/web/bc2e5cd2/theme/iceblue_c/images/login-logo.png",
+    "dis": false,
+    "box": [
+     7,
+     7,
+     90.8,
+     85
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(0, 147, 249)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-label",
+    "type": "",
+    "text": "iDempiere 13 Dev Build Online Demonstration",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     116.3,
+     31.5,
+     223.5,
+     36
+    ],
+    "font": "15.6px 700 -apple-system",
+    "color": "rgb(87, 139, 184)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "Version",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     12,
+     120,
+     86.7,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": ":",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     100.7,
+     120,
+     5.2,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "13.0.0.202601182106",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     107.9,
+     120,
+     261.1,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "Database Version",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     12,
+     136,
+     86.7,
+     26
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": ":",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     100.7,
+     136,
+     5.2,
+     26
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "202611141000_CAPEX-FORECAST-PROJECTS.sql",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     107.9,
+     136,
+     261.1,
+     26
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "Vendor",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     12,
+     164,
+     86.7,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": ":",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     100.7,
+     164,
+     5.2,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "Supported by iDempiere community",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     107.9,
+     164,
+     261.1,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "JVM",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     12,
+     180,
+     86.7,
+     26
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": ":",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     100.7,
+     180,
+     5.2,
+     26
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "OpenJDK 64-Bit Server VM 17.0.21.1+2-1-24.04.1-Ubuntu",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     107.9,
+     180,
+     261.1,
+     26
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "OS",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     12,
+     208,
+     86.7,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": ":",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     100.7,
+     208,
+     5.2,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "Linux 7.0.0-44-generic null",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     107.9,
+     208,
+     261.1,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "Host",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     12,
+     224,
+     86.7,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": ":",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     100.7,
+     224,
+     5.2,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "td",
+    "cls": "",
+    "type": "",
+    "text": "127.0.0.1",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     107.9,
+     224,
+     261.1,
+     14
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.9)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "auto",
+    "deco": "none"
+   },
+   {
+    "tag": "div",
+    "cls": "z-west-splitter",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     380,
+     0,
+     8,
+     900
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgb(51, 51, 51)",
+    "bg": "rgb(249, 252, 255)",
+    "cursor": "ew-resize",
+    "deco": "none"
+   },
+   {
+    "tag": "span",
+    "cls": "z-west-splitter-button",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     380,
+     435,
+     8,
+     30
+    ],
+    "font": "12px 400 -apple-system",
+    "color": "rgba(0, 0, 0, 0.34)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-west-icon z-icon-ellipsis-v",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     378,
+     414,
+     10,
+     12
+    ],
+    "font": "10px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.34)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "ew-resize",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-west-icon z-icon-caret-left",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     377,
+     443,
+     10,
+     12
+    ],
+    "font": "10px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.34)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "pointer",
+    "deco": "none"
+   },
+   {
+    "tag": "i",
+    "cls": "z-west-icon z-icon-ellipsis-v",
+    "type": "",
+    "text": "",
+    "val": "",
+    "ph": "",
+    "tip": "",
+    "src": "",
+    "dis": false,
+    "box": [
+     378,
+     474,
+     10,
+     12
+    ],
+    "font": "10px 900 ZK85Icons",
+    "color": "rgba(0, 0, 0, 0.34)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "cursor": "ew-resize",
+    "deco": "none"
+   }
+  ],
+  "combos": [
+   "GardenWorld",
+   "GardenWorld",
+   "GardenWorld Admin",
+   "BIM Push Test",
+   "GardenWorld Admin",
+   "GardenWorld Admin Not Advanced",
+   "GardenWorld User",
+   "WsfIncluding",
+   "*",
+   "*",
+   "Fertilizer",
+   "Furniture",
+   "HQ",
+   "Store Central",
+   "Store East",
+   "Store North",
+   "Store South",
+   "Store West",
+   "",
+   "English",
+   "English",
+   "Español (Colombia)"
+  ]
+ },
+ "capturedAt": "2026-12-24T16:17:35.983Z",
+ "first": {
+  "user": 102,
+  "role": 103,
+  "preference": [
+   {
+    "attribute": "Client",
+    "value": "11",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "HeaderCollapsed",
+    "value": "N",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "HelpCollapsed",
+    "value": "N",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "Language",
+    "value": "en_US",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "MenuCollapsed",
+    "value": "N",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "Organization",
+    "value": "50001",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "RecordInfoDefaultTab",
+    "value": "C",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "Role",
+    "value": "103",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   },
+   {
+    "attribute": "Warehouse",
+    "value": "50002",
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "preferencefor": "W",
+    "isactive": "Y"
+   }
+  ],
+  "userpreference": [
+   {
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "autocommit": "Y",
+    "autonew": "Y",
+    "automaticdecimalplacesforamoun": 0,
+    "toggleondoubleclick": "N",
+    "isdetailedzoomacross": "N",
+    "isusesimilarto": "N",
+    "viewfindresult": "0",
+    "gridafterfindthreshold": null,
+    "migrationscriptcomment": null,
+    "isreadonlysession": "N",
+    "isshowtechnicalinfonhelp": "N",
+    "isactive": "Y"
+   }
+  ],
+  "dashboard": [
+   {
+    "pa_dashboardcontent_id": 50001,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 0,
+    "line": 1,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "N",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 50002,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 1,
+    "line": 0,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 50003,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 4,
+    "line": 0,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 50004,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 3,
+    "line": 0,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 200000,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 0,
+    "line": 2,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "N",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 200002,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 2,
+    "line": 1,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 200003,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 0,
+    "line": 0,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 200018,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 0,
+    "line": 1,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   },
+   {
+    "pa_dashboardcontent_id": 200019,
+    "ad_client_id": 11,
+    "ad_org_id": 0,
+    "ad_role_id": 103,
+    "columnno": 1,
+    "line": 1,
+    "isactive": "Y",
+    "iscollapsedbydefault": "N",
+    "isshowindashboard": "Y",
+    "flexgrow": 1
+   }
+  ],
+  "touched": 0
+ },
+ "prefs": {
+  "before": {
+   "autocommit": "Y",
+   "autonew": "Y",
+   "isreadonlysession": "N"
+  },
+  "newOn": {
+   "stored": {
+    "autocommit": "Y",
+    "autonew": "Y",
+    "isreadonlysession": "N"
+   },
+   "Activity (ABC)": {
+    "title": "*Activity (ABC)",
+    "record": "+*1/1",
+    "status": "Inserted",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "Cash Plan": {
+    "title": "*Cash Plan",
+    "record": "+*1/1",
+    "status": "Inserted",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   }
+  },
+  "newOff": {
+   "stored": {
+    "autocommit": "Y",
+    "autonew": "N",
+    "isreadonlysession": "N"
+   },
+   "Activity (ABC)": {
+    "title": "Activity (ABC)",
+    "record": "0/0",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      true
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "Cash Plan": {
+    "title": "*Cash Plan",
+    "record": "+*1/1",
+    "status": "Inserted",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   }
+  },
+  "navOff": {
+   "stored": {
+    "autocommit": "N",
+    "autonew": "Y",
+    "isreadonlysession": "N"
+   },
+   "open": {
+    "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      true
+     ],
+     [
+      "z-icon-Copy",
+      true
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      true
+     ]
+    ]
+   },
+   "typed": {
+    "title": "*Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "?1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "ask": {
+    "box": [
+     519.9,
+     386,
+     400.3,
+     127.7
+    ],
+    "bg": "rgb(249, 252, 255) none",
+    "border": "1px solid rgb(168, 168, 168)",
+    "items": [
+     {
+      "tag": "div",
+      "cls": "z-window-header z-window-header-move",
+      "type": "",
+      "text": "Payment Term: 2%10 Net 30  2%10 Net 30",
+      "val": "",
+      "ph": "",
+      "tip": "",
+      "src": "",
+      "dis": false,
+      "box": [
+       520.9,
+       387,
+       398.3,
+       32.7
+      ],
+      "font": "12px 700 -apple-system",
+      "color": "rgb(72, 72, 72)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "move",
+      "deco": "none"
+     },
+     {
+      "tag": "button",
+      "cls": "z-window-icon z-window-close",
+      "type": "submit",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Close",
+      "src": "",
+      "dis": false,
+      "box": [
+       884.1,
+       391.7,
+       28,
+       24
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgba(0, 0, 0, 0.57)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "i",
+      "cls": "z-icon-times",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Close",
+      "src": "",
+      "dis": false,
+      "box": [
+       892.1,
+       397.7,
+       12,
+       12
+      ],
+      "font": "12px 900 ZK85Icons",
+      "color": "rgba(0, 0, 0, 0.57)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "span",
+      "cls": "z-icon-QuestionMessageBox z-label",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "",
+      "src": "",
+      "dis": false,
+      "box": [
+       548.9,
+       427.7,
+       32,
+       32
+      ],
+      "font": "12px 400 \"Helvetica Neue\"",
+      "color": "rgb(51, 51, 51)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "auto",
+      "deco": "none"
+     },
+     {
+      "tag": "span",
+      "cls": "",
+      "type": "",
+      "text": "Do you want to save changes?",
+      "val": "",
+      "ph": "",
+      "tip": "",
+      "src": "",
+      "dis": false,
+      "box": [
+       604.5,
+       433.4,
+       169.7,
+       17
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgba(0, 0, 0, 0.9)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "auto",
+      "deco": "none"
+     },
+     {
+      "tag": "button",
+      "cls": "img-btn btn-ok font-icon-button z-button",
+      "type": "button",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "OK",
+      "src": "",
+      "dis": false,
+      "box": [
+       784.9,
+       480.7,
+       56,
+       24
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgb(255, 255, 255)",
+      "bg": "rgb(0, 147, 249)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "i",
+      "cls": "z-icon-Ok",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "OK",
+      "src": "",
+      "dis": false,
+      "box": [
+       806.9,
+       486.7,
+       12,
+       12
+      ],
+      "font": "12px 400 ZK85Icons",
+      "color": "rgb(255, 255, 255)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "button",
+      "cls": "img-btn btn-cancel font-icon-button z-button",
+      "type": "button",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Cancel",
+      "src": "",
+      "dis": false,
+      "box": [
+       844.5,
+       480.7,
+       56,
+       24
+      ],
+      "font": "12px 400 -apple-system",
+      "color": "rgb(17, 17, 17)",
+      "bg": "rgb(241, 241, 241)",
+      "cursor": "pointer",
+      "deco": "none"
+     },
+     {
+      "tag": "i",
+      "cls": "z-icon-Cancel",
+      "type": "",
+      "text": "",
+      "val": "",
+      "ph": "",
+      "tip": "Cancel",
+      "src": "",
+      "dis": false,
+      "box": [
+       866.5,
+       486.7,
+       12,
+       12
+      ],
+      "font": "12px 400 ZK85Icons",
+      "color": "rgb(17, 17, 17)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer",
+      "deco": "none"
+     }
+    ],
+    "title": "Payment Term: 2%10 Net 30 2%10 Net 30"
+   },
+   "askText": "Payment Term: 2%10 Net 30 2%10 Net 30\n\t\t\nDo you want to save changes?\n\n\n\n\t\t\n\t",
+   "afterNo": {
+    "title": "*Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "?1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      true
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   },
+   "ignored": {
+    "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "1/5",
+    "status": "Data requeried",
+    "buttons": [
+     [
+      "z-icon-New",
+      true
+     ],
+     [
+      "z-icon-Copy",
+      true
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      true
+     ]
+    ]
+   }
+  },
+  "roOn": {
+   "stored": {
+    "autocommit": "Y",
+    "autonew": "Y",
+    "isreadonlysession": "Y"
+   },
+   "win": {
+    "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "record": "1/5",
+    "status": "",
+    "buttons": [
+     [
+      "z-icon-New",
+      false
+     ],
+     [
+      "z-icon-Copy",
+      false
+     ],
+     [
+      "z-icon-Save",
+      false
+     ],
+     [
+      "z-icon-Delete",
+      false
+     ]
+    ]
+   }
+  },
+  "after": {
+   "autocommit": "Y",
+   "autonew": "Y",
+   "isreadonlysession": "N"
+  },
+  "at": 1798132998820
+ },
+ "flat": {
+  "tree": [
+   [
+    "System Admin",
+    "",
+    true
+   ],
+   [
+    "Application Dictionary",
+    "",
+    true
+   ],
+   [
+    "Partner Relations",
+    "",
+    true
+   ],
+   [
+    "Quote-to-Invoice (Sales)",
+    "",
+    true
+   ],
+   [
+    "Requisition-to-Invoice (Purchasing)",
+    "",
+    true
+   ],
+   [
+    "Returns",
+    "",
+    true
+   ],
+   [
+    "Open Items (Financial Movements and Aging)",
+    "",
+    true
+   ],
+   [
+    "Invoice Tax",
+    "Report",
+    false
+   ],
+   [
+    "Open Items (Aging)",
+    "Report",
+    false
+   ],
+   [
+    "Aging",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Not Realized Gain/Loss",
+    "Report",
+    false
+   ],
+   [
+    "Dunning Run",
+    "New",
+    false
+   ],
+   [
+    "Print Dunning Letters",
+    "Process",
+    false
+   ],
+   [
+    "Payment Transaction",
+    "New",
+    false
+   ],
+   [
+    "Payment and Receipt",
+    "New",
+    false
+   ],
+   [
+    "Payment Details",
+    "Report",
+    false
+   ],
+   [
+    "Payment Allocation",
+    "Form",
+    false
+   ],
+   [
+    "View Allocation",
+    "New",
+    false
+   ],
+   [
+    "Allocation",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Invoices",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Payments",
+    "Report",
+    false
+   ],
+   [
+    "Reset Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Auto Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Receivables Write-Off",
+    "Process",
+    false
+   ],
+   [
+    "Payment Selection",
+    "New",
+    false
+   ],
+   [
+    "Payment Selection (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Payment Print/Export",
+    "Form",
+    false
+   ],
+   [
+    "Payment Batch",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Statement",
+    "New",
+    false
+   ],
+   [
+    "Payments into Batch",
+    "New",
+    false
+   ],
+   [
+    "UnReconciled Payments",
+    "Report",
+    false
+   ],
+   [
+    "Cash Plan",
+    "New",
+    false
+   ],
+   [
+    "Cash Flow Report",
+    "Report",
+    false
+   ],
+   [
+    "Bank/Cash Transfer Process",
+    "Process",
+    false
+   ],
+   [
+    "Bank/Cash Transfer",
+    "New",
+    false
+   ],
+   [
+    "Bank Register Report",
+    "Report",
+    false
+   ],
+   [
+    "1099 Box",
+    "New",
+    false
+   ],
+   [
+    "1099 Extract",
+    "Report",
+    false
+   ],
+   [
+    "Online Transaction History",
+    "New",
+    false
+   ],
+   [
+    "Material Management and Pricing",
+    "",
+    true
+   ],
+   [
+    "Project Management",
+    "",
+    true
+   ],
+   [
+    "Performance Analysis and Accounting",
+    "",
+    true
+   ],
+   [
+    "Accounting Rules",
+    "",
+    true
+   ],
+   [
+    "Accounting Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Calendar Year and Period",
+    "New",
+    false
+   ],
+   [
+    "Period Control Management",
+    "Info",
+    false
+   ],
+   [
+    "Document Base Type Group",
+    "New",
+    false
+   ],
+   [
+    "Account Element (Chart of Accounts)",
+    "New",
+    false
+   ],
+   [
+    "Accounting Dimensions",
+    "New",
+    false
+   ],
+   [
+    "Accounting Schema",
+    "New",
+    false
+   ],
+   [
+    "Account Combination",
+    "New",
+    false
+   ],
+   [
+    "GL Category",
+    "New",
+    false
+   ],
+   [
+    "Currency Type",
+    "New",
+    false
+   ],
+   [
+    "Currency",
+    "New",
+    false
+   ],
+   [
+    "Currency Rate",
+    "New",
+    false
+   ],
+   [
+    "Tax Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Document Type",
+    "New",
+    false
+   ],
+   [
+    "Counter Document",
+    "New",
+    false
+   ],
+   [
+    "Verify Document Types",
+    "Process",
+    false
+   ],
+   [
+    "Document Sequence",
+    "New",
+    false
+   ],
+   [
+    "GL Distribution",
+    "New",
+    false
+   ],
+   [
+    "Tax Category",
+    "New",
+    false
+   ],
+   [
+    "Tax Rate",
+    "New",
+    false
+   ],
+   [
+    "Charge Type",
+    "New",
+    false
+   ],
+   [
+    "Charge",
+    "New",
+    false
+   ],
+   [
+    "Generate Charges",
+    "Form",
+    false
+   ],
+   [
+    "Activity (ABC)",
+    "New",
+    false
+   ],
+   [
+    "GL Budget",
+    "New",
+    false
+   ],
+   [
+    "Resubmit Posting",
+    "Process",
+    false
+   ],
+   [
+    "C_Invoice Calculate Tax",
+    "Process",
+    false
+   ],
+   [
+    "UnPosted Documents",
+    "New",
+    false
+   ],
+   [
+    "Reset Accounting",
+    "Process",
+    false
+   ],
+   [
+    "Tenant Accounting Processor",
+    "Process",
+    false
+   ],
+   [
+    "Financial Reporting",
+    "",
+    true
+   ],
+   [
+    "Performance Measurement",
+    "",
+    true
+   ],
+   [
+    "Costing",
+    "",
+    true
+   ],
+   [
+    "GL Journal",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Batch",
+    "New",
+    false
+   ],
+   [
+    "Automatic account reconciliation",
+    "Process",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Reconciliation (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "Report",
+    false
+   ],
+   [
+    "Unreconciled accounting facts",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Balances",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Daily",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Period",
+    "Report",
+    false
+   ],
+   [
+    "Simple Fact View",
+    "Report",
+    false
+   ],
+   [
+    "GL Journal Generator",
+    "New",
+    false
+   ],
+   [
+    "Revenue Recognition Run",
+    "Process",
+    false
+   ],
+   [
+    "Assets",
+    "",
+    true
+   ],
+   [
+    "Manufacturing",
+    "",
+    true
+   ],
+   [
+    "Manufacturing Management",
+    "",
+    true
+   ],
+   [
+    "Maintenance Request",
+    "",
+    true
+   ],
+   [
+    "Department",
+    "New",
+    false
+   ],
+   [
+    "Cost Center",
+    "New",
+    false
+   ]
+  ],
+  "panel": {
+   "box": [
+    538,
+    647,
+    135.3,
+    171.6
+   ],
+   "bg": "rgba(0, 0, 0, 0) none",
+   "border": "0px none rgb(51, 51, 51)",
+   "items": [
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      652,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Report",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      652.2,
+      53.3,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Report",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      655.2,
+      12,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      675.6,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Process",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      675.8,
+      58.4,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Process",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      678.8,
+      12,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      699.2,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Workflow",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      699.4,
+      67.3,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Workflow",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      702.4,
+      11,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      722.8,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Window",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      723,
+      62.6,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Window",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      726,
+      14,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      746.4,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Special Form",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      746.6,
+      87.3,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Form",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      749.6,
+      12,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": true,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      770,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(255, 255, 255)",
+     "bg": "rgb(122, 200, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Info Window",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      770.2,
+      83.6,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "i",
+     "cls": "z-icon-Info",
+     "type": "",
+     "text": "",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      773.2,
+      9,
+      12
+     ],
+     "font": "12px 400 ZK85Icons",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "input",
+     "cls": "",
+     "type": "checkbox",
+     "text": "",
+     "val": "on",
+     "chk": false,
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      553,
+      793.6,
+      18,
+      18
+     ],
+     "font": "16px 400 ZK85Icons",
+     "color": "rgb(0, 0, 0)",
+     "bg": "rgb(255, 255, 255)",
+     "cursor": "pointer",
+     "deco": "none"
+    },
+    {
+     "tag": "label",
+     "cls": "z-checkbox-content",
+     "type": "",
+     "text": "Flat View",
+     "val": "",
+     "ph": "",
+     "tip": "",
+     "src": "",
+     "dis": false,
+     "box": [
+      575,
+      793.8,
+      49.8,
+      17
+     ],
+     "font": "12px 400 -apple-system",
+     "color": "rgba(0, 0, 0, 0.9)",
+     "bg": "rgba(0, 0, 0, 0)",
+     "cursor": "pointer",
+     "deco": "none"
+    }
+   ],
+   "title": ""
+  },
+  "flat": [
+   [
+    "System Admin",
+    "",
+    true
+   ],
+   [
+    "Application Dictionary",
+    "",
+    true
+   ],
+   [
+    "Partner Relations",
+    "",
+    true
+   ],
+   [
+    "Quote-to-Invoice (Sales)",
+    "",
+    true
+   ],
+   [
+    "Requisition-to-Invoice (Purchasing)",
+    "",
+    true
+   ],
+   [
+    "Returns",
+    "",
+    true
+   ],
+   [
+    "Open Items (Financial Movements and Aging)",
+    "",
+    true
+   ],
+   [
+    "Payment Allocation",
+    "Form",
+    false
+   ],
+   [
+    "Payment Print/Export",
+    "Form",
+    false
+   ],
+   [
+    "Payment Selection (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Auto Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Bank/Cash Transfer Process",
+    "Process",
+    false
+   ],
+   [
+    "Print Dunning Letters",
+    "Process",
+    false
+   ],
+   [
+    "Receivables Write-Off",
+    "Process",
+    false
+   ],
+   [
+    "Reset Allocation",
+    "Process",
+    false
+   ],
+   [
+    "1099 Extract",
+    "Report",
+    false
+   ],
+   [
+    "Aging",
+    "Report",
+    false
+   ],
+   [
+    "Allocation",
+    "Report",
+    false
+   ],
+   [
+    "Bank Register Report",
+    "Report",
+    false
+   ],
+   [
+    "Cash Flow Report",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Not Realized Gain/Loss",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Tax",
+    "Report",
+    false
+   ],
+   [
+    "Open Items (Aging)",
+    "Report",
+    false
+   ],
+   [
+    "Payment Details",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Invoices",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Payments",
+    "Report",
+    false
+   ],
+   [
+    "UnReconciled Payments",
+    "Report",
+    false
+   ],
+   [
+    "1099 Box",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Statement",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Transfer",
+    "New",
+    false
+   ],
+   [
+    "Cash Plan",
+    "New",
+    false
+   ],
+   [
+    "Dunning Run",
+    "New",
+    false
+   ],
+   [
+    "Online Transaction History",
+    "New",
+    false
+   ],
+   [
+    "Payment Batch",
+    "New",
+    false
+   ],
+   [
+    "Payment Selection",
+    "New",
+    false
+   ],
+   [
+    "Payment Transaction",
+    "New",
+    false
+   ],
+   [
+    "Payment and Receipt",
+    "New",
+    false
+   ],
+   [
+    "Payments into Batch",
+    "New",
+    false
+   ],
+   [
+    "View Allocation",
+    "New",
+    false
+   ],
+   [
+    "Material Management and Pricing",
+    "",
+    true
+   ],
+   [
+    "Project Management",
+    "",
+    true
+   ],
+   [
+    "Performance Analysis and Accounting",
+    "",
+    true
+   ],
+   [
+    "Accounting Fact Reconciliation (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Generate Charges",
+    "Form",
+    false
+   ],
+   [
+    "Performance Indicators",
+    "Form",
+    false
+   ],
+   [
+    "Period Control Management",
+    "Info",
+    false
+   ],
+   [
+    "Automatic account reconciliation",
+    "Process",
+    false
+   ],
+   [
+    "C_Invoice Calculate Tax",
+    "Process",
+    false
+   ],
+   [
+    "Create Costing Records",
+    "Process",
+    false
+   ],
+   [
+    "Recalculate Cube",
+    "Process",
+    false
+   ],
+   [
+    "Reset Accounting",
+    "Process",
+    false
+   ],
+   [
+    "Resubmit Posting",
+    "Process",
+    false
+   ],
+   [
+    "Revenue Recognition Run",
+    "Process",
+    false
+   ],
+   [
+    "Standard Cost Update",
+    "Process",
+    false
+   ],
+   [
+    "Tenant Accounting Processor",
+    "Process",
+    false
+   ],
+   [
+    "Verify Document Types",
+    "Process",
+    false
+   ],
+   [
+    "Accounting Fact Daily",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Period",
+    "Report",
+    false
+   ],
+   [
+    "Product Cost",
+    "Report",
+    false
+   ],
+   [
+    "Product Cost Detail",
+    "Report",
+    false
+   ],
+   [
+    "Product Cost Summary",
+    "Report",
+    false
+   ],
+   [
+    "Simple Fact View",
+    "Report",
+    false
+   ],
+   [
+    "Statement of Accounts",
+    "Report",
+    false
+   ],
+   [
+    "Trial Balance",
+    "Report",
+    false
+   ],
+   [
+    "Unreconciled accounting facts",
+    "Report",
+    false
+   ],
+   [
+    "Account Combination",
+    "New",
+    false
+   ],
+   [
+    "Account Element (Chart of Accounts)",
+    "New",
+    false
+   ],
+   [
+    "Accounting Dimensions",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Balances",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "New",
+    false
+   ],
+   [
+    "Accounting Schema",
+    "New",
+    false
+   ],
+   [
+    "Activity (ABC)",
+    "New",
+    false
+   ],
+   [
+    "Alert",
+    "New",
+    false
+   ],
+   [
+    "Calendar Year and Period",
+    "New",
+    false
+   ],
+   [
+    "Charge",
+    "New",
+    false
+   ],
+   [
+    "Charge Type",
+    "New",
+    false
+   ],
+   [
+    "Chart",
+    "New",
+    false
+   ],
+   [
+    "Cost Element",
+    "New",
+    false
+   ],
+   [
+    "Cost Type",
+    "New",
+    false
+   ],
+   [
+    "Counter Document",
+    "New",
+    false
+   ],
+   [
+    "Currency",
+    "New",
+    false
+   ],
+   [
+    "Currency Rate",
+    "New",
+    false
+   ],
+   [
+    "Currency Type",
+    "New",
+    false
+   ],
+   [
+    "Document Base Type Group",
+    "New",
+    false
+   ],
+   [
+    "Document Sequence",
+    "New",
+    false
+   ],
+   [
+    "Document Type",
+    "New",
+    false
+   ],
+   [
+    "Financial Report",
+    "New",
+    false
+   ],
+   [
+    "GL Budget",
+    "New",
+    false
+   ],
+   [
+    "GL Category",
+    "New",
+    false
+   ],
+   [
+    "GL Distribution",
+    "New",
+    false
+   ],
+   [
+    "GL Journal",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Batch",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Generator",
+    "New",
+    false
+   ],
+   [
+    "Performance Benchmark",
+    "New",
+    false
+   ],
+   [
+    "Performance Color Schema",
+    "New",
+    false
+   ],
+   [
+    "Performance Goal",
+    "New",
+    false
+   ],
+   [
+    "Performance Measure",
+    "New",
+    false
+   ],
+   [
+    "Performance Measure Calculation",
+    "New",
+    false
+   ],
+   [
+    "Performance Ratio",
+    "New",
+    false
+   ],
+   [
+    "Product Costs",
+    "New",
+    false
+   ],
+   [
+    "Report Column Set",
+    "New",
+    false
+   ],
+   [
+    "Report Cube",
+    "New",
+    false
+   ],
+   [
+    "Report Line Set",
+    "New",
+    false
+   ],
+   [
+    "Reporting Hierarchy",
+    "New",
+    false
+   ],
+   [
+    "Tax Category",
+    "New",
+    false
+   ],
+   [
+    "Tax Rate",
+    "New",
+    false
+   ],
+   [
+    "UnPosted Documents",
+    "New",
+    false
+   ],
+   [
+    "Accounting Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Performance Measurement Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Tax Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Assets",
+    "",
+    true
+   ],
+   [
+    "Manufacturing",
+    "",
+    true
+   ],
+   [
+    "Manufacturing Management",
+    "",
+    true
+   ],
+   [
+    "Maintenance Request",
+    "",
+    true
+   ],
+   [
+    "Department",
+    "New",
+    false
+   ],
+   [
+    "Cost Center",
+    "New",
+    false
+   ]
+  ],
+  "back": [
+   [
+    "System Admin",
+    "",
+    true
+   ],
+   [
+    "Application Dictionary",
+    "",
+    true
+   ],
+   [
+    "Partner Relations",
+    "",
+    true
+   ],
+   [
+    "Quote-to-Invoice (Sales)",
+    "",
+    true
+   ],
+   [
+    "Requisition-to-Invoice (Purchasing)",
+    "",
+    true
+   ],
+   [
+    "Returns",
+    "",
+    true
+   ],
+   [
+    "Open Items (Financial Movements and Aging)",
+    "",
+    true
+   ],
+   [
+    "Invoice Tax",
+    "Report",
+    false
+   ],
+   [
+    "Open Items (Aging)",
+    "Report",
+    false
+   ],
+   [
+    "Aging",
+    "Report",
+    false
+   ],
+   [
+    "Invoice Not Realized Gain/Loss",
+    "Report",
+    false
+   ],
+   [
+    "Dunning Run",
+    "New",
+    false
+   ],
+   [
+    "Print Dunning Letters",
+    "Process",
+    false
+   ],
+   [
+    "Payment Transaction",
+    "New",
+    false
+   ],
+   [
+    "Payment and Receipt",
+    "New",
+    false
+   ],
+   [
+    "Payment Details",
+    "Report",
+    false
+   ],
+   [
+    "Payment Allocation",
+    "Form",
+    false
+   ],
+   [
+    "View Allocation",
+    "New",
+    false
+   ],
+   [
+    "Allocation",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Invoices",
+    "Report",
+    false
+   ],
+   [
+    "UnAllocated Payments",
+    "Report",
+    false
+   ],
+   [
+    "Reset Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Auto Allocation",
+    "Process",
+    false
+   ],
+   [
+    "Receivables Write-Off",
+    "Process",
+    false
+   ],
+   [
+    "Payment Selection",
+    "New",
+    false
+   ],
+   [
+    "Payment Selection (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Payment Print/Export",
+    "Form",
+    false
+   ],
+   [
+    "Payment Batch",
+    "New",
+    false
+   ],
+   [
+    "Bank/Cash Statement",
+    "New",
+    false
+   ],
+   [
+    "Payments into Batch",
+    "New",
+    false
+   ],
+   [
+    "UnReconciled Payments",
+    "Report",
+    false
+   ],
+   [
+    "Cash Plan",
+    "New",
+    false
+   ],
+   [
+    "Cash Flow Report",
+    "Report",
+    false
+   ],
+   [
+    "Bank/Cash Transfer Process",
+    "Process",
+    false
+   ],
+   [
+    "Bank/Cash Transfer",
+    "New",
+    false
+   ],
+   [
+    "Bank Register Report",
+    "Report",
+    false
+   ],
+   [
+    "1099 Box",
+    "New",
+    false
+   ],
+   [
+    "1099 Extract",
+    "Report",
+    false
+   ],
+   [
+    "Online Transaction History",
+    "New",
+    false
+   ],
+   [
+    "Material Management and Pricing",
+    "",
+    true
+   ],
+   [
+    "Project Management",
+    "",
+    true
+   ],
+   [
+    "Performance Analysis and Accounting",
+    "",
+    true
+   ],
+   [
+    "Accounting Rules",
+    "",
+    true
+   ],
+   [
+    "Accounting Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Calendar Year and Period",
+    "New",
+    false
+   ],
+   [
+    "Period Control Management",
+    "Info",
+    false
+   ],
+   [
+    "Document Base Type Group",
+    "New",
+    false
+   ],
+   [
+    "Account Element (Chart of Accounts)",
+    "New",
+    false
+   ],
+   [
+    "Accounting Dimensions",
+    "New",
+    false
+   ],
+   [
+    "Accounting Schema",
+    "New",
+    false
+   ],
+   [
+    "Account Combination",
+    "New",
+    false
+   ],
+   [
+    "GL Category",
+    "New",
+    false
+   ],
+   [
+    "Currency Type",
+    "New",
+    false
+   ],
+   [
+    "Currency",
+    "New",
+    false
+   ],
+   [
+    "Currency Rate",
+    "New",
+    false
+   ],
+   [
+    "Tax Setup",
+    "Workflow",
+    false
+   ],
+   [
+    "Document Type",
+    "New",
+    false
+   ],
+   [
+    "Counter Document",
+    "New",
+    false
+   ],
+   [
+    "Verify Document Types",
+    "Process",
+    false
+   ],
+   [
+    "Document Sequence",
+    "New",
+    false
+   ],
+   [
+    "GL Distribution",
+    "New",
+    false
+   ],
+   [
+    "Tax Category",
+    "New",
+    false
+   ],
+   [
+    "Tax Rate",
+    "New",
+    false
+   ],
+   [
+    "Charge Type",
+    "New",
+    false
+   ],
+   [
+    "Charge",
+    "New",
+    false
+   ],
+   [
+    "Generate Charges",
+    "Form",
+    false
+   ],
+   [
+    "Activity (ABC)",
+    "New",
+    false
+   ],
+   [
+    "GL Budget",
+    "New",
+    false
+   ],
+   [
+    "Resubmit Posting",
+    "Process",
+    false
+   ],
+   [
+    "C_Invoice Calculate Tax",
+    "Process",
+    false
+   ],
+   [
+    "UnPosted Documents",
+    "New",
+    false
+   ],
+   [
+    "Reset Accounting",
+    "Process",
+    false
+   ],
+   [
+    "Tenant Accounting Processor",
+    "Process",
+    false
+   ],
+   [
+    "Financial Reporting",
+    "",
+    true
+   ],
+   [
+    "Performance Measurement",
+    "",
+    true
+   ],
+   [
+    "Costing",
+    "",
+    true
+   ],
+   [
+    "GL Journal",
+    "New",
+    false
+   ],
+   [
+    "GL Journal Batch",
+    "New",
+    false
+   ],
+   [
+    "Automatic account reconciliation",
+    "Process",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Reconciliation (manual)",
+    "Form",
+    false
+   ],
+   [
+    "Accounting Fact Details",
+    "Report",
+    false
+   ],
+   [
+    "Unreconciled accounting facts",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Balances",
+    "New",
+    false
+   ],
+   [
+    "Accounting Fact Daily",
+    "Report",
+    false
+   ],
+   [
+    "Accounting Fact Period",
+    "Report",
+    false
+   ],
+   [
+    "Simple Fact View",
+    "Report",
+    false
+   ],
+   [
+    "GL Journal Generator",
+    "New",
+    false
+   ],
+   [
+    "Revenue Recognition Run",
+    "Process",
+    false
+   ],
+   [
+    "Assets",
+    "",
+    true
+   ],
+   [
+    "Manufacturing",
+    "",
+    true
+   ],
+   [
+    "Manufacturing Management",
+    "",
+    true
+   ],
+   [
+    "Maintenance Request",
+    "",
+    true
+   ],
+   [
+    "Department",
+    "New",
+    false
+   ],
+   [
+    "Cost Center",
+    "New",
+    false
+   ]
+  ],
+  "at": 1798132659172
+ },
+ "resize": {
+  "before": {
+   "widths": [
+    200,
+    200,
+    1024
+   ],
+   "kept": []
+  },
+  "westPlus60": {
+   "widths": [
+    259,
+    200,
+    965
+   ],
+   "kept": [
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "eastPlus60": {
+   "widths": [
+    259,
+    261,
+    904
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "westTiny": {
+   "widths": [
+    1,
+    261,
+    1162
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=1px client=11 org=0 win="
+   ]
+  },
+  "westHuge": {
+   "widths": [
+    1163,
+    261,
+    0
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=1163px client=11 org=0 win="
+   ],
+   "after": [
+    1163,
+    261,
+    0
+   ]
+  },
+  "west260": {
+   "widths": [
+    259,
+    261,
+    904
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "nextLogin": {
+   "widths": [
+    259,
+    261,
+    904
+   ],
+   "kept": [
+    "HelpController.Width=261px client=11 org=0 win=",
+    "SideController.Width=259px client=11 org=0 win="
+   ]
+  },
+  "restored": {
+   "widths": [
+    199,
+    201,
+    1024
+   ],
+   "kept": [
+    "HelpController.Width=201px client=11 org=0 win=",
+    "SideController.Width=199px client=11 org=0 win="
+   ]
+  },
+  "at": 1798132715422
+ },
+ "favdrag": {
+  "before": [
+   "200017:129:p0:s0",
+   "200018:110:p0:s0",
+   "200019:126:p0:s0"
+  ],
+  "added": {
+   "rows": [
+    "1000000:SHA:p0:s0",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s0",
+    "200018:110:p0:s0",
+    "200019:126:p0:s0"
+   ],
+   "shown": [
+    "SHB",
+    "SHA",
+    "Sales Order",
+    "Business Partner",
+    "Product"
+   ]
+  },
+  "ask1": {
+   "items": [
+    "Insert after",
+    "Move into"
+   ],
+   "box": [
+    14,
+    126,
+    113,
+    58
+   ]
+  },
+  "insertAfter": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s3",
+    "200018:110:p0:s4",
+    "200019:126:p0:s2"
+   ],
+   "shown": [
+    "SHB",
+    "SHA",
+    "Product",
+    "Sales Order",
+    "Business Partner"
+   ]
+  },
+  "ask2": {
+   "items": [
+    "Insert after",
+    "Move into"
+   ],
+   "box": [
+    14,
+    101,
+    113,
+    58
+   ]
+  },
+  "moveInto": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s2",
+    "200018:110:p0:s3",
+    "200019:126:p1000001:s0"
+   ],
+   "shown": [
+    "SHB",
+    "Product",
+    "SHA",
+    "Sales Order",
+    "Business Partner"
+   ]
+  },
+  "ask3": {
+   "items": [
+    "Insert after",
+    "Move into"
+   ],
+   "box": [
+    14,
+    101,
+    113,
+    58
+   ]
+  },
+  "folderAfter": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s2",
+    "200018:110:p0:s3",
+    "200019:126:p1000001:s0"
+   ],
+   "shown": [
+    "SHB",
+    "Product",
+    "SHA",
+    "Sales Order",
+    "Business Partner"
+   ]
+  },
+  "leaf": null,
+  "leafAfter": {
+   "rows": [
+    "1000000:SHA:p0:s1",
+    "1000001:SHB:p0:s0",
+    "200017:129:p0:s3",
+    "200018:110:p0:s2",
+    "200019:126:p1000001:s0"
+   ],
+   "shown": [
+    "SHB",
+    "Product",
+    "SHA",
+    "Business Partner",
+    "Sales Order"
+   ]
+  },
+  "after": [
+   "200017:129:p0:s0",
+   "200018:110:p0:s0",
+   "200019:126:p0:s0"
+  ],
+  "at": 1798132743829
+ },
+ "userdef": {
+  "rows": {
+   "win": {
+    "name": "Terms of Payment",
+    "description": "W-LF-SHELL"
+   },
+   "tab": {
+    "ad_tab_id": 184,
+    "name": "Terms"
+   },
+   "fields": [
+    {
+     "ad_field_id": 1067,
+     "name": "Explained",
+     "xposition": 4,
+     "columnspan": 2,
+     "seqno": 35
+    },
+    {
+     "ad_field_id": 3080,
+     "columnspan": 2,
+     "numlines": 1
+    },
+    {
+     "ad_field_id": 7365,
+     "isdisplayed": "N"
+    }
+   ]
+  },
+  "window": 141,
+  "plain": {
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Search Key",
+       "col": 1
+      },
+      {
+       "id": "Value",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Name*",
+       "col": 1
+      },
+      {
+       "id": "Name",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Description",
+       "col": 1
+      },
+      {
+       "id": "Description",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsActive",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsDefault",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsDueFixed",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "AfterDelivery",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsNextBusinessDay",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month day*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthDay",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Fix month cutoff*",
+       "col": 4
+      },
+      {
+       "id": "FixMonthCutoff",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month offset*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthOffset",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Net Days*",
+       "col": 1
+      },
+      {
+       "id": "NetDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Net Day",
+       "col": 4
+      },
+      {
+       "id": "NetDay",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount %*",
+       "col": 4
+      },
+      {
+       "id": "Discount",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days 2*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays2",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount 2 %*",
+       "col": 4
+      },
+      {
+       "id": "Discount2",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 12,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Grace Days*",
+       "col": 1
+      },
+      {
+       "id": "GraceDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Note",
+       "col": 1
+      },
+      {
+       "id": "DocumentNote",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 14,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment Term Usage*",
+       "col": 1
+      },
+      {
+       "id": "PaymentTermUsage",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": true,
+     "cells": [
+      {
+       "id": "Processing",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsValid",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    }
+   ]
+  },
+  "plainWin": {
+   "title": "Payment Term: 2%10 Net 30  2%10 Net 30",
+   "record": "1/5",
+   "status": "",
+   "buttons": [
+    [
+     "z-icon-New",
+     true
+    ],
+    [
+     "z-icon-Copy",
+     true
+    ],
+    [
+     "z-icon-Save",
+     false
+    ],
+    [
+     "z-icon-Delete",
+     true
+    ]
+   ]
+  },
+  "saved": [
+   "W-LF-SHELL 2"
+  ],
+  "custom": {
+   "rows": [
+    {
+     "row": 0,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Tenant*",
+       "col": 1
+      },
+      {
+       "id": "AD_Client_ID",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Organization*",
+       "col": 4
+      },
+      {
+       "id": "AD_Org_ID",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 1,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Search Key",
+       "col": 1
+      },
+      {
+       "id": "Value",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 2,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Explained",
+       "col": 4
+      },
+      {
+       "id": "Description",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 3,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Name*",
+       "col": 1
+      },
+      {
+       "id": "Name",
+       "col": 2,
+       "span": 5,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 4,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsActive",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsDefault",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 5,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsDueFixed",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "AfterDelivery",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 6,
+     "shown": true,
+     "cells": [
+      {
+       "id": "IsNextBusinessDay",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 7,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month day*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthDay",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      },
+      {
+       "label": "Fix month cutoff*",
+       "col": 4
+      },
+      {
+       "id": "FixMonthCutoff",
+       "col": 5,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 8,
+     "shown": false,
+     "cells": [
+      {
+       "label": "Fix month offset*",
+       "col": 1
+      },
+      {
+       "id": "FixMonthOffset",
+       "col": 2,
+       "span": 2,
+       "vis": false
+      }
+     ]
+    },
+    {
+     "row": 9,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Net Days*",
+       "col": 1
+      },
+      {
+       "id": "NetDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 10,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount %*",
+       "col": 4
+      },
+      {
+       "id": "Discount",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 11,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Discount Days 2*",
+       "col": 1
+      },
+      {
+       "id": "DiscountDays2",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "label": "Discount 2 %*",
+       "col": 4
+      },
+      {
+       "id": "Discount2",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 12,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Grace Days*",
+       "col": 1
+      },
+      {
+       "id": "GraceDays",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 13,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Document Note",
+       "col": 1
+      },
+      {
+       "id": "DocumentNote",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 14,
+     "shown": true,
+     "cells": [
+      {
+       "label": "Payment Term Usage*",
+       "col": 1
+      },
+      {
+       "id": "PaymentTermUsage",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    },
+    {
+     "row": 15,
+     "shown": true,
+     "cells": [
+      {
+       "id": "Processing",
+       "col": 2,
+       "span": 2,
+       "vis": true
+      },
+      {
+       "id": "IsValid",
+       "col": 5,
+       "span": 2,
+       "vis": true
+      }
+     ]
+    }
+   ]
+  },
+  "customWin": {
+   "title": "Terms of Payment: 2%10 Net 30  2%10 Net 30",
+   "record": "1/5",
+   "status": "",
+   "buttons": [
+    [
+     "z-icon-New",
+     true
+    ],
+    [
+     "z-icon-Copy",
+     true
+    ],
+    [
+     "z-icon-Save",
+     false
+    ],
+    [
+     "z-icon-Delete",
+     true
+    ]
+   ]
+  },
+  "tabName": "Terms\n1/5",
+  "left": "0",
+  "again": true,
+  "at": 1798132870242
+ },
+ "home": {
+  "note": "from sh_oracle2.log 2026-12-25; the recorder had left the window Activity (ABC) open, so its tab is not Home's; the gadgets' boxes were not recorded",
+  "leftover": "Activity (ABC)",
+  "window": [
+   {
+    "text": "Home (802)",
+    "tip": "Home (802)",
+    "sel": false,
+    "close": false,
+    "icon": [],
+    "box": [
+     208,
+     52,
+     91,
+     32
+    ]
+   },
+   {
+    "text": "Activity (ABC)",
+    "tip": "Activity (ABC)",
+    "sel": false,
+    "close": true,
+    "icon": [
+     "z-icon-times z-tab-icon",
+     "z-icon-Window"
+    ],
+    "box": [
+     299,
+     52,
+     125,
+     32
+    ]
+   },
+   {
+    "text": "Payment Term: 2%10 Net 30 ...",
+    "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
+    "sel": true,
+    "close": true,
+    "icon": [
+     "z-icon-times z-tab-icon",
+     "z-icon-Window"
+    ],
+    "box": [
+     424,
+     52,
+     223,
+     32
+    ]
+   }
+  ],
+  "again": {
+   "tabs": [
+    {
+     "text": "Home (802)",
+     "tip": "Home (802)",
+     "sel": true,
+     "close": false,
+     "icon": [],
+     "box": [
+      208,
+      52,
+      91,
+      32
+     ]
+    },
+    {
+     "text": "Activity (ABC)",
+     "tip": "Activity (ABC)",
+     "sel": false,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      299,
+      52,
+      125,
+      32
+     ]
+    },
+    {
+     "text": "Payment Term: 2%10 Net 30 ...",
+     "tip": "Payment Term: 2%10 Net 30  2%10 Net 30",
+     "sel": false,
+     "close": true,
+     "icon": [
+      "z-icon-times z-tab-icon",
+      "z-icon-Window"
+     ],
+     "box": [
+      424,
+      52,
+      223,
+      32
+     ]
+    }
+   ],
+   "n": 8
+  },
+  "closed": [
+   {
+    "text": "Home (802)",
+    "tip": "Home (802)",
+    "sel": true,
+    "close": false,
+    "icon": [],
+    "box": [
+     208,
+     52,
+     91,
+     32
+    ]
+   }
+  ]
+ }
+}

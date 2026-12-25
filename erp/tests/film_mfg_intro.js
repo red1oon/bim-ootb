@@ -159,14 +159,14 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     beat('b5b', 'Complete the order');
     await require('./tab_nav.js').goTab(page, { table: 'PP_Order' }, { click: hclick }); await pace(1000);
     if (!(await page.locator('#idmp-inline-mount [data-col]').count())) { await hclick('#idmp-toolbar [data-tb="toggle"]'); await pace(900); }
-    fact('order.docActions', JSON.stringify(await page.$$eval('[data-doc-action]', e => e.map(x => x.getAttribute('data-doc-action')))));
+    fact('order.docActions', JSON.stringify(((await require('./doc_action.js').list(page)) || [])));
     fact('order.docstatusSelect', await page.$eval('#idmp-inline-mount select[data-col="docstatus"]', e => e.value + ' disabled=' + e.disabled).catch(() => 'absent'));
 
-    const nC = PAGELOG.length; await hclick('[data-doc-action="CO"]'); await page.waitForTimeout(DRY ? 3500 : 4500);
+    const nC = PAGELOG.length; await require('./doc_action.js').run(page, 'CO', { click: hclick }); await page.waitForTimeout(DRY ? 3500 : 4500);
     fact('order.complete', lastLog(nC, /§MODEL-DOCACTION table=pp_order/)); fact('order.completeRefusal', lastLog(nC, /refused|rolled|NOT|DEFERRED|MODEL-ERR/));
     const o2 = (await tip("SELECT docstatus, docaction, isapproved, qtyreserved FROM pp_order WHERE pp_order_id<0 ORDER BY pp_order_id DESC LIMIT 1"))[0];
     fact('order.afterComplete', JSON.stringify(o2) + ' PP_Order_Cost rows=' + (await tip("SELECT COUNT(*) AS n FROM pp_order_cost WHERE pp_order_id<0"))[0].n);
-    fact('order.docActionsAfter', JSON.stringify(await page.$$eval('[data-doc-action]', e => e.map(x => x.getAttribute('data-doc-action'))))); await hold(DRY ? 200 : 2000);
+    fact('order.docActionsAfter', JSON.stringify(((await require('./doc_action.js').list(page)) || []))); await hold(DRY ? 200 : 2000);
     await hold(DRY ? 200 : 1500);
 
     // ═══ B6 stock before: Info Product (the toolbar Product Info window) for the two components and the finished product ═══
