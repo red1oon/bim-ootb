@@ -195,13 +195,14 @@ const str = v => JSON.stringify(v);
   const expr = 'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").setOrderBy("File, Line, CF_TableAccess_ID").list()';
   const missing = cli([expr]);
   const m1 = missing.status === 1 && /gen_code_dict\.js/.test(missing.stderr) && missing.stdout === '';
-  const dictAt = path.join(home, '.cache', 'bim_code_facts'); fs.mkdirSync(dictAt, { recursive: true }); fs.copyFileSync(cfFile, path.join(dictAt, 'code_facts.db'));
+  const dictKeyed = cp.spawnSync(process.execPath, ['-e', 'process.stdout.write(require(process.argv[1]).dictFile(process.argv[2]))', path.join(ROOT, 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js'), ROOT], { encoding: 'utf8', env }).stdout;   // where this HOME keeps this tree's dictionary (B1b)
+  fs.mkdirSync(path.dirname(dictKeyed), { recursive: true }); fs.copyFileSync(cfFile, dictKeyed);
   const fresh = cli([expr, '--json']);
   const wantRows = new C('CF_TableAccess', 'TableName=? AND Mode=?').setParameters('tasks', 'W').setOrderBy('File, Line, CF_TableAccess_ID').list();
   let m2 = false; try { m2 = fresh.status === 0 && str(JSON.parse(fresh.stdout)) === str(wantRows) && wantRows.length > 0 && !/stale/.test(fresh.stderr); } catch (e) { /* not JSON */ }
   const table = cli([expr, '--limit', '3']);
   const m3 = table.status === 0 && new RegExp('^' + wantRows.length + ' row\\(s\\), ' + (wantRows.length - 3) + ' more not shown', 'm').test(table.stdout) && table.stdout.split('\n').filter(Boolean).length === 5;
-  const old = new SQL.Database(fs.readFileSync(cfFile)); old.run("UPDATE CF_Meta SET Value='0000000000000000000000000000000000000000' WHERE Name='head'"); fs.writeFileSync(path.join(dictAt, 'code_facts.db'), Buffer.from(old.export())); old.close();
+  const old = new SQL.Database(fs.readFileSync(cfFile)); old.run("UPDATE CF_Meta SET Value='0000000000000000000000000000000000000000' WHERE Name='head'"); fs.writeFileSync(dictKeyed, Buffer.from(old.export())); old.close();
   const stale = cli(['new Query("CF_App").count()']);
   const hasHead = !!one(cf, "SELECT Value FROM CF_Meta WHERE Name='head'");
   const m4 = stale.status === 0 && stale.stdout.trim() === '1' && (hasHead ? /stale/.test(stale.stderr) : true);
@@ -218,7 +219,7 @@ const str = v => JSON.stringify(v);
   const lastLine = (txt, re) => txt.split('\n').filter(l => re.test(l)).pop() || '';
   const dv = cfx(['dict', '--app', 'viewer']), dOwn = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_code_dict.js'), '--app', 'viewer', '--out', path.join(tmp, 'own.db')], { encoding: 'utf8', env, maxBuffer: 64 << 20 });   // the same HOME as the verb: the reference schemas found depend on it
   const cv = cfx(['contract', '--app', 'viewer']), cOwn = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'tests', 'witness_table_contract.js'), '--app', 'viewer'], { encoding: 'utf8', env, maxBuffer: 64 << 20 });
-  const q10 = dv.status === 0 && lastLine(dv.stdout, /^§CODE_DICT app=viewer /) !== '' && lastLine(dv.stdout, /^§CODE_DICT app=viewer /) === lastLine(dOwn.stdout, /^§CODE_DICT app=viewer /) && fs.existsSync(path.join(dictAt, 'code_facts.db')) &&
+  const q10 = dv.status === 0 && lastLine(dv.stdout, /^§CODE_DICT app=viewer /) !== '' && lastLine(dv.stdout, /^§CODE_DICT app=viewer /) === lastLine(dOwn.stdout, /^§CODE_DICT app=viewer /) && fs.existsSync(dictKeyed) &&
     cv.status === cOwn.status && lastLine(cv.stdout, /^§TABLE_CONTRACT app=viewer/) !== '' && lastLine(cv.stdout, /^§TABLE_CONTRACT app=viewer/) === lastLine(cOwn.stdout, /^§TABLE_CONTRACT app=viewer/);
   say(`  ${q10 ? 'PASS' : 'FAIL'} Q10 verbs: dict prints the generator's own total line and writes the dictionary; contract prints the witness's own verdict line (exit ${cv.status} = ${cOwn.status})`);
   const CFM = require(CLI), allVerbs = CFM.VERBS.map(v => v[0]).concat(CFM.EXTRA.map(e => e[0])), grouped = CFM.GROUPS.flatMap(g => g[1]);
@@ -227,7 +228,7 @@ const str = v => JSON.stringify(v);
   say(`  ${q11 ? 'PASS' : 'FAIL'} Q11 help: verbs=${allVerbs.length}, each under exactly one of ${heads.length} headings (${heads.map(h => h + '=' + under(h)).join(', ')})`);
   // the dictionary the CLI asks is now the one `dict --app viewer` wrote under this run's HOME
   // JASAD V1: a question marked needs=ad asks the Application Dictionary (a started kernel), not this run's Code Dictionary: W-AD-REF judges those (tests/witness_ad_ref.js); here they must still be LISTED
-  const SQALL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'queries.json'), 'utf8')).queries, SQ = SQALL.filter(q => q.needs !== 'ad'), dz = new SQL.Database(fs.readFileSync(path.join(dictAt, 'code_facts.db'))), Z = Query.on(dz);
+  const SQALL = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'queries.json'), 'utf8')).queries, SQ = SQALL.filter(q => q.needs !== 'ad'), dz = new SQL.Database(fs.readFileSync(dictKeyed)), Z = Query.on(dz);
   const full = (q, a) => new Function('Query', '"use strict"; return (' + q.query.replace(/\$(\d)/g, (m, d) => JSON.stringify(String(a[+d - 1]))) + ');')(Z);
   let sqOk = 0, sqRows = 0; const sqBad = [];
   for (const q of SQ) { const a = String(q.example).split(/\s+/).slice(1), r = cfx(['q', '@' + q.name, ...a, '--json']); let got = null; try { got = JSON.parse(r.stdout); } catch (e) { /* not JSON */ }

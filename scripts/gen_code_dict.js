@@ -831,9 +831,9 @@ module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witn
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
   const apps = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), root = arg('--root') || paths.ootb();
-  // JASAD B1: the file the add-on and `code-facts q` read (lib/code_dict.js dictFile(): $CODE_FACTS_DICT, else ~/.cache/bim_code_facts/code_facts.db), or --out. A worktree build with
-  // CODE_FACTS_DICT set never replaces the ONE shared dictionary every VS Code window reads.
-  const out = path.resolve(arg('--out') || require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile());
+  // JASAD B1 / B1b: the file the add-on and `code-facts q` read for THIS tree (lib/code_dict.js dictFile(root): $CODE_FACTS_DICT, else the checkout's own file), or --out.
+  const CD = require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js'));
+  const own = !arg('--out') && !process.env.CODE_FACTS_DICT, out = path.resolve(arg('--out') || CD.dictFile(root));
   const res = await buildAll({ root, apps, log: l => console.log(l) });
   if (res.parts) for (const p of res.parts) { console.log(statLine(p)); console.log(stateLine(p)); console.log(outlineLine(p)); console.log(callsLine(p)); console.log(dataLine(p)); }
   if (res.appFunctions.length) console.log('§CODE_DICT_APP_FUNCTIONS stand-ins used to prepare (never run): ' + res.appFunctions.join(', '));
@@ -841,6 +841,7 @@ if (require.main === module) (async () => {
   for (const d of res.diffs) console.log('§CODE_DICT_DIFF ' + d);
   for (const a of res.access) if (a.certainty === 'UNKNOWN' || a.certainty === 'DYNAMIC') console.log(`§CODE_DICT_${a.certainty} ${a.file}:${a.line} ${a.mode} ${a.table} why=${a.why || '-'}${a.detail ? ' (' + a.detail + ')' : ''} :: ${a.sql.slice(0, 150)}`);
   await writeDb(res, out);
+  if (own) { CD.record(out, root); for (const g of CD.sweep(root)) console.log(`§CODE_DICT_HOME_SWEEP removed=${g.dir} tree=${g.root} (gone)`); }
   console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(dataLine(res)); console.log(witnessLine(res));
   for (const b of res.badProofs || []) console.log(`§CODE_DICT_WITNESS_BAD witness=${b.witness} names=${b.file} (no such file)`);
   for (const u of (res.unplaced || []).slice(0, 40)) console.log('§CODE_DICT_OUTLINE_UNPLACED ' + u);

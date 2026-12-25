@@ -62,12 +62,14 @@ const cf = args => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROO
   const net = /require\(\s*['"](node:)?(http|https|net|tls|dgram|http2)['"]/.test(fs.readFileSync(CF_FILE, 'utf8'));
   say(`  §CODEFACTS_CLI_ISOLATION pages_naming_it=${named} network_require=${net ? 'Y' : 'N'}`);
   // B1 (bim-compiler prompts/JASAD_ROADMAP.md B1): `dict` honours a private output path. ISSUE: run from a /tmp/wt-* worktree with CODE_FACTS_DICT set it still wrote
-  //   ~/.cache/bim_code_facts/code_facts.db, the ONE dictionary every VS Code window of the owner reads. Judged on the file's mtime AND bytes (sha256), before and after.
+  //   the machine's one dictionary, which every VS Code window of the owner read. Judged on the file's mtime AND bytes (sha256), before and after.
   const os = require('os'), crypto = require('crypto'), tmpB = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-cli-b1-'));
   const stamp = f => fs.existsSync(f) ? fs.statSync(f).mtimeMs + ':' + crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16) : 'absent';
   const cfEnv = (args, env) => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, env: Object.assign({}, process.env, env) });
   const isDict = f => { try { const b = fs.readFileSync(f); return b.length > 1e5 && b.slice(0, 15).toString() === 'SQLite format 3'; } catch (e) { return false; } };
-  const unset = { CODE_FACTS_DICT: '' }, shared = path.join(os.homedir(), '.cache', 'bim_code_facts', 'code_facts.db'), privA = path.join(tmpB, 'env.db'), privB = path.join(tmpB, 'out.db');
+  // B1b: the default is this checkout's own file; asked of the one function, under the env of the run it judges
+  const cfDefault = env => cp.spawnSync(process.execPath, ['-e', 'process.stdout.write(require(process.argv[1]).dictFile(process.argv[2]))', path.join(__dirname, '..', '..', 'vscode', 'code-facts', 'lib', 'code_dict.js'), ROOT], { encoding: 'utf8', env: Object.assign({}, process.env, env, { CODE_FACTS_DICT: '' }) }).stdout;
+  const unset = { CODE_FACTS_DICT: '' }, defaultOf = env => cfDefault(env), shared = defaultOf({}), privA = path.join(tmpB, 'env.db'), privB = path.join(tmpB, 'out.db');
   const s0 = stamp(shared), rA = cfEnv(['dict', '--app', 'viewer'], { CODE_FACTS_DICT: privA }), s1 = stamp(shared);
   const rB = cfEnv(['dict', '--app', 'viewer', '--out', privB], unset), s2 = stamp(shared);
   const qA = cfEnv(['q', '@functions-of', 'viewer/scene.js', '--limit', '1'], { CODE_FACTS_DICT: privA }), qRows = +((/^(\d+) row\(s\)/m.exec(qA.stdout) || [])[1] || 0);
@@ -76,7 +78,7 @@ const cf = args => cp.spawnSync(process.execPath, [CF_FILE, ...args], { cwd: ROO
   const b1q = qA.status === 0 && qRows > 0;
   say(`  §CODEFACTS_CLI_DICT_OUT env=${b1env ? 'Y' : 'N'} out_flag=${b1out ? 'Y' : 'N'} q_reads_it=${b1q ? 'Y' : 'N'} (${qRows} rows) shared_unchanged=${s1 === s0 && s2 === s0 ? 'Y' : 'N'} (${s0 === 'absent' ? 'no shared file on this machine' : 'mtime+sha ' + s0.split(':')[1]})`);
   // red: a run that writes the default path (what the old code did with CODE_FACTS_DICT set) is caught by the same mtime+bytes judge, on a FAKE home's shared file
-  const fakeHome = path.join(tmpB, 'home'), fakeShared = path.join(fakeHome, '.cache', 'bim_code_facts', 'code_facts.db'); fs.mkdirSync(path.dirname(fakeShared), { recursive: true }); fs.writeFileSync(fakeShared, 'placeholder');
+  const fakeHome = path.join(tmpB, 'home'), fakeShared = defaultOf({ HOME: fakeHome }); fs.mkdirSync(path.dirname(fakeShared), { recursive: true }); fs.writeFileSync(fakeShared, 'placeholder');
   const f0 = stamp(fakeShared), rR = cfEnv(['dict', '--app', 'viewer'], { HOME: fakeHome, CODE_FACTS_DICT: '' }), f1 = stamp(fakeShared), red3 = rR.status === 0 && f1 !== f0 && isDict(fakeShared);
   say(`  §CODEFACTS_CLI_DICT_OUT_RED default_path_writer_detected=${red3 ? 'Y' : 'N'} (fake shared file ${f0 === f1 ? 'unchanged' : 'changed'})`);
   try { fs.rmSync(tmpB, { recursive: true, force: true }); } catch (e) { /* temp */ }
