@@ -80,19 +80,8 @@
     return null;
   }
 
-  // MAcctSchema.getClientAcctSchema(ctx, AD_Client_ID) MAcctSchema.java:132-186: the AD_ClientInfo.C_AcctSchema1 schema FIRST (added when it exists, unfiltered :152-154),
-  // then every ACTIVE schema of the client that has BOTH a C_AcctSchema_GL and a C_AcctSchema_Default row (:156-162), ORDER BY C_AcctSchema_ID, skipping the primary (:172-179).
-  function clientAcctSchemas(trx, client) {
-    var out = [], prim = 0;
-    try { var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [client])[0]; prim = ci ? Number(ci.a || 0) : 0; } catch (e) { prim = 0; }
-    if (prim) { var p = trx.get('c_acctschema', prim); if (p) out.push(p); }
-    var has = function (t, id) { try { return trx.q('SELECT 1 AS x FROM ' + t + ' WHERE c_acctschema_id=?', [id]).length > 0; } catch (e) { return false; } };
-    trx.find('c_acctschema', { ad_client_id: client, isactive: 'Y' }, ['c_acctschema_id']).forEach(function (a) {
-      if (Number(a.c_acctschema_id) === prim) return;
-      if (has('c_acctschema_gl', a.c_acctschema_id) && has('c_acctschema_default', a.c_acctschema_id)) out.push(a);
-    });
-    return out;
-  }
+  // MAcctSchema.getClientAcctSchema: the one port is model_trade.js clientAcctSchemas (the poster needs it where this file is not loaded, genesis.html)
+  function clientAcctSchemas(trx, client) { return (typeof module !== 'undefined' && module.exports ? require('./model_trade') : (typeof window !== 'undefined' ? window : globalThis).ModelTrade).clientAcctSchemas(trx, client); }
 
   // MCost.create(MProduct) MCost.java:775-852 + createCostingRecord :881-896 + MCost.get/ctor :1442-1455, :1649-1661. Standard-costing
   // element = the client's active Material element with CostingMethod 'S' (MCostElement.getCostingMethods :148-159). Per client acct schema:
