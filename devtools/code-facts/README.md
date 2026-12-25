@@ -144,6 +144,7 @@ follows these lines as it follows any project rule; a person follows them for th
 
 **1. Look before you change.**
 ```
+node devtools/code-facts/code-facts.js about <noun> [<noun>]       # what we already have: tables, EVERY function that writes them (whatever its name), § tags, witnesses
 node devtools/code-facts/code-facts.js context <file>              # what the indexes say about the file
 node devtools/code-facts/code-facts.js impact <file> <function>    # what you must re-check if you change it
 ```

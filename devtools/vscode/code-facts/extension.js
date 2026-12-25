@@ -350,7 +350,8 @@ function activate(context) {
       return null;
     }
     const rel = path.relative(sourceRoot, editor.document.uri.fsPath).split(path.sep).join('/');
-    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs() });
+    const st = await dictLoad(false), related = st && st.ok ? require(path.join(sourceRoot, 'devtools', 'code-facts', 'about.js')).related(st.Query, rel) : null;   // JASAD T0
+    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs(), related });
     try {
       await vscode.env.clipboard.writeText(r.text);
       const doc = await vscode.workspace.openTextDocument({ content: r.text, language: 'markdown' });
@@ -947,10 +948,11 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.about', (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word)));   // JASAD T0: "What do we already have about…"
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    about: (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word), completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
