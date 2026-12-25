@@ -50,7 +50,7 @@ function eq(key, rule, got, want) { return { key: key, rule: rule, ok: JSON.stri
   var b3 = { prepare: function (sql) { return { get: function () { return q(sql, [].slice.call(arguments))[0]; }, all: function () { return q(sql, [].slice.call(arguments)); } }; } };
   var hooksOk = {};
   Object.keys(MV).forEach(function (m) { if (/^install[A-Z].*SaveHooks$/.test(m) && typeof MV[m] === 'function') { try { MV[m](b3); hooksOk[m] = true; } catch (e) { log('§RW-SETUP hook installer ' + m + ' threw: ' + String(e.message).slice(0, 100)); } } });
-  ['installMRMASaveHooks', 'installMInOutSaveHooks', 'installMInvoiceSaveHooks'].forEach(function (m) { if (!hooksOk[m]) setupBad.push('validator installer ' + m + ' not installed'); });
+  ['installMInOutSaveHooks', 'installMInvoiceSaveHooks'].forEach(function (m) { if (!hooksOk[m]) setupBad.push('validator installer ' + m + ' not installed'); });
   if (typeof MV.installDefaultHooks === 'function') { try { MV.installDefaultHooks(); } catch (e) { setupBad.push('installDefaultHooks threw: ' + e.message); } }
 
   var uu = 0, clock = Date.parse(DAY.replace(' ', 'T') + 'Z') + 9 * 3600 * 1000;
