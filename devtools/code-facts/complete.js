@@ -44,7 +44,7 @@ function staleFor(Q, root, file) {
   return null;
 }
 const appOf = file => String(file).split('/')[0];
-const SQLKW = /\b(FROM|JOIN|INTO|UPDATE|TABLE)\s+([A-Za-z_][\w]*)?$/i, COLKW = /(?:\bSELECT\s+(?:[\w.]+\s*,\s*)*|\bWHERE\s+(?:[\s\S]*?\b(?:AND|OR)\s+)?|\bSET\s+(?:[\w]+\s*=\s*\?\s*,\s*)*|,\s*|\(\s*)([A-Za-z_]\w*)?$/i;
+const SQLKW = /\b(FROM|JOIN|INTO|UPDATE|TABLE)\s+([A-Za-z_][\w]*)?$/i;
 
 /**
  * @param {{root:string, file:string, text:string, offset:number, Q:Function, stale?:boolean}} o  Q = a Query bound to the Code Dictionary
@@ -65,6 +65,18 @@ function complete(o) {
         out.rows.push({ Label: t.Name, Kind: 'tag', Detail: t.mine ? 'printed in this file' : 'printed in ' + app + ' (' + t.Sites + ' places)', Insert: t.Name.slice(1), From: 'CF_TagSite / CF_Tag' }); }
       return out;
     }
+    // JASAD V2: a column or a list value. The place and its ONE table come from ad_editor.js (the statement's own aliases; "which table? a, b" otherwise);
+    //   out.ad asks the caller to fill Detail / the list's values from the Application Dictionary (ad_editor.complete).
+    //   Asked BEFORE the single string is judged: ad_editor reads the whole '+' statement, so a piece such as " AND docstatus='" is SQL too.
+    const AE = require('./ad_editor.js'), ad = AE.spot(o.text, o.offset, AE.holdsOf(Q), 'type');
+    if (ad && ad.table) out.ad = ad;
+    if (ad && ad.kind === 'value') { out.where = 'sql value'; out.why = ad.table ? 'the values come from the Application Dictionary' : ad.why; return out; }
+    if (ad && (ad.kind === 'column' || ad.kind === 'untied')) {
+      out.where = 'sql column'; if (!ad.table) { out.why = ad.why; return out; }
+      const partial = ad.partial.toLowerCase(), cols = AE.physicalOf(Q)(ad.table);
+      for (const col of cols) if (col.toLowerCase().startsWith(partial)) out.rows.push({ Label: col, Kind: 'column', Detail: 'a column of ' + ad.table, Insert: col, From: 'CF_Table.Columns' });
+      if (!out.rows.length) out.why = cols.length ? 'no column of ' + ad.table + ' starts so' : 'the columns of ' + ad.table + ' are not in a reference database here'; return out;
+    }
     // SQL = the extractor's START, with the first keyword in UPPER case (measured 2026-12-21: 1,390 of the code's SQL strings start so; the one
     // that does not is the prose "Select design to open:"); the same choice as the extractor's CONTROL list: prose says "Select", SQL says SELECT
     const isSql = x => G().START.test(x) && /^\s*[A-Z]+\b/.test(x);
@@ -77,13 +89,7 @@ function complete(o) {
         if (t.Name.toLowerCase().startsWith(partial)) out.rows.push({ Label: t.Name, Kind: 'table', Detail: t.Writers + ' writers, ' + t.Readers + ' readers', Insert: t.Name, From: 'CF_Table' });
       out.where = 'sql table'; return out;
     }
-    const c = COLKW.exec(before), named = G().tokenize(whole.replace(/\$\{[^}]*\}/g, '?')).acc.filter(a => !a.dynamic && a.table !== '(none)').map(a => a.table);
-    if (c && named.length === 1) {   // a column, the statement's one table known
-      const t = new Q('CF_Table', 'Name=?').setParameters(named[0]).setSelectColumns('Name', 'Columns').first(), partial = (c[1] || '').toLowerCase();
-      for (const col of String(t && t.Columns || '').split(/,\s*/).filter(Boolean)) if (col.toLowerCase().startsWith(partial)) out.rows.push({ Label: col, Kind: 'column', Detail: 'a column of ' + named[0], Insert: col, From: 'CF_Table.Columns' });
-      out.where = 'sql column'; if (!out.rows.length) out.why = t && t.Columns ? 'no column of ' + named[0] + ' starts so' : 'the columns of ' + named[0] + ' are not in a reference database here'; return out;
-    }
-    out.why = named.length > 1 ? 'the statement names ' + named.length + ' tables: which one the column belongs to is not known' : 'not a place for a table or a column';
+    out.why = 'not a place for a table or a column';
     return out;
   }
   // member: the shared object (tied in this file) or a published module

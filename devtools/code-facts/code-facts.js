@@ -182,12 +182,12 @@ if (require.main === module) (async () => {
   if (verb === 'ad') {   // JASAD V1: the short form of q @columns / q @column, with where a user meets the table
     const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0] || '', m = /^([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?$/.exec(a);
     if (!m) { process.stderr.write('code-facts ad needs <Table> or <Table>.<Column>\n' + help('ad')); process.exit(1); }
-    const R = require(path.join(__dirname, 'ad_ref.js')), ai = argv.indexOf('--ad'), D = await R.open({ root: S.ROOT, ad: ai >= 0 ? argv[ai + 1] : null });
+    const R = require(path.join(__dirname, 'ad_ref.js')), ai = argv.indexOf('--ad'), D = await R.open({ root: S.ROOT, ad: (ai >= 0 ? argv[ai + 1] : null) || process.env.CODE_FACTS_AD });
     if (!D.ok) { process.stderr.write('code-facts ad: ' + D.why + '\n'); process.exit(1); }
     process.stderr.write(D.line + '\n');
     const rows = m[2] ? R.column(D, m[1], m[2]) : R.columns(D, m[1]), json = argv.includes('--json');
     if (!rows.length) { process.stderr.write('code-facts ad: the dictionary has no ' + (m[2] ? 'column ' + m[1] + '.' + m[2] : 'table ' + m[1]) + ' (a BIM or a tool table is not in it: code-facts q @writers ' + m[1] + ')\n'); process.exit(1); }
-    if (json) { process.stdout.write(JSON.stringify(m[2] ? rows : { columns: rows, windows: R.windowsOf(D, m[1]) }, null, 1) + '\n'); process.exit(0); }
+    if (json) { process.stdout.write(JSON.stringify(m[2] ? rows : { columns: rows, windows: R.windowsOf(D, m[1]) }, null, 1) + '\n', () => process.exit(0)); return; }   // the add-on reads this through a pipe: leave only when it is flushed
     printTable(rows);
     if (!m[2]) { const w = R.windowsOf(D, m[1]); process.stdout.write('\nwhere a user meets it:\n'); if (w.length) printTable(w); else process.stdout.write('on no window\n');
       process.stdout.write('\nthe code on it: code-facts q @writers ' + m[1].toLowerCase() + ' · q @readers ' + m[1].toLowerCase() + ' · one column: code-facts ad ' + m[1] + '.<Column>\n'); }
@@ -309,11 +309,14 @@ if (require.main === module) (async () => {
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts complete: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const text = fs.readFileSync(path.join(S.ROOT, file), 'utf8'), L = text.split('\n'); let off = 0; for (let i = 0; i < line - 1; i++) off += L[i].length + 1; off += col - 1;
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile));
-    try { const r = CP.complete({ root: S.ROOT, file, text, offset: off, Q: Query.on(db) });
-      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n'); return; }
+    try { const Q = Query.on(db), r = CP.complete({ root: S.ROOT, file, text, offset: off, Q });
+      if (r.ad) {   // JASAD V2: a SQL column or list value: Detail and the values from the Application Dictionary, asked here (--ad / CODE_FACTS_AD = a saved tenant)
+        const AE = require(path.join(__dirname, 'ad_editor.js')), ai = argv.indexOf('--ad'), D = await require(path.join(__dirname, 'ad_ref.js')).open({ root: S.ROOT, ad: (ai >= 0 ? argv[ai + 1] : null) || process.env.CODE_FACTS_AD });
+        Object.assign(r, await AE.complete(r.ad, AE.inProcess(D), AE.physicalOf(Q)(r.ad.table))); }
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n', () => process.exit(0)); return; }   // the kernel's modules may keep a timer
       if (r.rows.length) printTable(r.rows, ['Label', 'Kind', 'Detail', 'From']); else process.stdout.write('nothing offered: ' + r.why + '\n');
       process.stdout.write('§COMPLETE file=' + file + ' line=' + line + ' col=' + col + ' where=' + JSON.stringify(r.where) + ' rows=' + r.rows.length + '\n');
-    } finally { db.close(); } return;
+    } finally { db.close(); } process.stdout.write('', () => process.exit(0)); return;
   }
   if (verb === 'advise') {   // JASAD I2: devtools/code-facts/advise.js (ONE lib with the add-on's diagnostic collection code-facts-advise)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), AD = require(path.join(__dirname, 'advise.js'));
