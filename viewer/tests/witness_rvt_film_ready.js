@@ -55,7 +55,7 @@ function rendererRss(rootPid) { let best = 0;
   // STATUS: the status line's "(N%)", which the Viewer writes where it has no bar element (viewer/import.js _pctText).
   await ctx.addInitScript(() => { let lb = '', ls = ''; setInterval(() => {
     const b = document.getElementById('import-progress-bar') || document.querySelector('#rvt-progress .rvt-progress-fill'), s = document.getElementById('status'), txt = s ? s.textContent : '';
-    if (b && b.offsetParent) { const k = b.style.width + ' ' + txt; if (k !== lb) { lb = k; console.log('§W_BAR width=' + b.style.width + ' text=' + txt); } }
+    if (b && b.getBoundingClientRect().width + b.parentElement.getBoundingClientRect().width > 0) { const k = b.style.width + ' ' + txt; if (k !== lb) { lb = k; console.log('§W_BAR width=' + b.style.width + ' text=' + txt); } }
     const m = /\((\d+)%\)/.exec(txt); if (m && m[1] !== ls) { ls = m[1]; console.log('§W_STATUS pct=' + m[1] + ' text=' + txt); } }, 100); });
   const page = await ctx.newPage(), lines = []; let peak = 0, now = 0, dead = false;
   const timer = setInterval(() => { now = rendererRss(pid); peak = Math.max(peak, now); }, 500);
@@ -93,12 +93,13 @@ function rendererRss(rootPid) { let best = 0;
       const seg = lines.slice(L0), bars = new Set(seg.filter(l => l.startsWith('§W_BAR'))), widths = new Set([...bars].map(l => l.split(' text=')[0])), pcts = new Set(seg.filter(l => l.startsWith('§W_STATUS')).map(l => l.split(' text=')[0]));
       const sp = seg.find(l => /§IMPORT_SPACES_DB/.test(l)); roomsExpected += num(sp, /spaces=(\d+)/) || 0;
       const after = await one('SELECT COUNT(*) FROM elements_meta'), blds = await page.evaluate(() => Object.keys(window.APP.buildingCentres).length);
-      opens.push({ secs, widths: widths.size, pcts: pcts.size, added: after - before, blds });
+      const barLeft = await page.evaluate(() => { const b = document.getElementById('import-progress-bar'); return !!(b && b.parentElement.getBoundingClientRect().width > 0); });
+      opens.push({ barLeft, secs, widths: widths.size, pcts: pcts.size, added: after - before, blds });
       say(`${TAG} F1 open=${k + 1}/${MODELS.length} model=${MODELS[k].label} secs=${secs.toFixed(1)} bar_positions=${widths.size} status_pct_steps=${pcts.size} elements=${before}->${after} buildings=${blds} heap_mb=${heap} peak_renderer_mb=${peak} rss_after_mb=${now} file_rooms=${num(sp, /spaces=(\d+)/) || 0}`);
     }
     const mc = [...lines].reverse().find(l => /§MERGE_CONTRACT buildings=/.test(l)) || '';
-    claim('F1', opens.every((o, k) => o.widths >= 3 && o.added > 0 && o.blds === k + 1) && /verdict=COMPLETE/.test(mc) ? 'PASS' : 'FAIL',
-      `opens=${opens.length} secs=${opens.map(o => o.secs.toFixed(0)).join(',')} bar_positions=${opens.map(o => o.widths).join(',')} status_pct_steps=${opens.map(o => o.pcts).join(',')} bar_element_in_viewer_html=${fs.readFileSync(path.join(ROOT, 'viewer/viewer.html'), 'utf8').includes('import-progress-bar')} buildings=${opens[opens.length - 1].blds} merge_contract=${(/verdict=(\w+)/.exec(mc) || [])[1] || 'NO LINE'}`);
+    claim('F1', opens.every((o, k) => o.widths >= 3 && !o.barLeft && o.added > 0 && o.blds === k + 1) && /verdict=COMPLETE/.test(mc) ? 'PASS' : 'FAIL',
+      `opens=${opens.length} secs=${opens.map(o => o.secs.toFixed(0)).join(',')} bar_positions=${opens.map(o => o.widths).join(',')} status_pct_steps=${opens.map(o => o.pcts).join(',')} bar_left_on_screen=${opens.map(o => o.barLeft).join(',')} bar_element_in_viewer_html=${fs.readFileSync(path.join(ROOT, 'viewer/viewer.html'), 'utf8').includes('import-progress-bar')} buildings=${opens[opens.length - 1].blds} merge_contract=${(/verdict=(\w+)/.exec(mc) || [])[1] || 'NO LINE'}`);
     // ── M1 every table declared ──
     await section('M1', async () => {
       const created = [...new Set([...fs.readFileSync(path.join(ROOT, 'viewer/import_db_builder.js'), 'utf8').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)/g)].map(m => m[1]))];

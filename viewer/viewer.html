@@ -1041,6 +1041,8 @@ function _desk(i) {
   if (i === _DESK.length - 1) console.log('§DESK_GATE phone=' + phone + ' runs=' + _DESK.length + ' files=' + _DESK.reduce(function (n, r) { return n + r.length; }, 0) + ' written=' + _deskWritten);
 }
 </script>
+<!-- §IMPORT_BAR (W-RVT-FILM-READY F1): viewer/import.js moves this bar while it reads a file opened in the Viewer (it was only on the landing page); the status line names the file and step. -->
+<div role="progressbar" aria-label="Reading the file" style="display:none;position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:9400;width:min(560px,92vw);height:6px;background:rgba(128,128,128,.35);border-radius:3px;overflow:hidden;pointer-events:none"><div id="import-progress-bar" style="height:100%;width:0;background:#3b82f6"></div></div>
 <script>_desk(0)</script>
 <script src="light_law.js?v=66f4fbf6" onerror="console.warn('§LOAD_FAIL light_law.js — §LIGHT_LAW_MODULE values missing')"></script>
 <script>_desk(1)</script>
@@ -1067,7 +1069,7 @@ function _desk(i) {
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§LOAD_FAIL help_panel.js')"></script>
 <script src="import_tables.js?v=1e75aeda" onerror="console.warn('§LOAD_FAIL import_tables.js — Open→Merge disabled')"></script>
-<script src="scene.js?v=8be77da4" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
+<script src="scene.js?v=41aef651" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
 <script src="panel_nav.js?v=4d42aec1" onerror="console.warn('§LOAD_FAIL panel_nav.js')"></script>
 <script src="helpers.js?v=3487b30b" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
 <script src="silhouette_refine.js?v=b2d62a5f" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>

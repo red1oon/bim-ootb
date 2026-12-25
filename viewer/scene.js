@@ -1673,6 +1673,7 @@ async function setupScene(A) {
     }
     console.log('§OPEN_IFC files=' + files.length + ' names=' + Array.prototype.map.call(files, function(f){ return f.name; }).join(','));
     var out = await A.importMultiIFC(files);
+    var bar = document.getElementById('import-progress-bar'); if (bar) bar.parentElement.style.display = 'none';   // §IMPORT_BAR: the read is over (the Viewer never hid it)
     if (!out || !out.record) { console.log('§OPEN_IFC_FAIL reason=no_record_returned'); return; }
     // §BUG 2026-08-29: a split-mode result (large building, e.g. LTU_AHouse 8-file merge) carries
     // metaDb+geoDb as SEPARATE blobs — this used to take metaDb alone (`extractedDb || metaDb`) and
