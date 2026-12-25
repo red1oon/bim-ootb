@@ -145,7 +145,7 @@
     var S = q('SELECT * FROM m_attributeset WHERE m_attributeset_id=?', [fm.setId])[0]; if (!pw && S.isinstanceattribute !== 'Y') { DL().tell(m('PAttributeNoInstanceAttribute')); return null; }
     if (!fm.lot && !fm.serno && !fm.guaranteedate && !fm.attributes.length) { DL().tell(m('PAttributeNoInfo')); return null; }
     var d = DL().open({ id: 'idmp-asi', cls: 'pattribute-dialog', title: t('M_AttributeSetInstance_ID'), width: 500, max: true, closable: false, onOk: ok, onClose: function (w) { if (w !== 'ok' && o.onCancel) o.onCancel(); } });
-    var nb = grid(d, '29% minmax(0,1fr)'), gr = grid(d), ck = el('input'), cl = el('label'), I = {}, newLot = false, newSer = false, cur = {}; nb.style.paddingBottom = '0'; ck.type = 'checkbox'; ck.setAttribute('data-fd', 'newedit'); cl.style.textAlign = 'left'; cl.appendChild(ck); nb.appendChild(cl);
+    var nb = grid(d, '29% minmax(0,1fr)'), gr = grid(d), ck = el('input'), cl = el('label'), I = {}, newLot = false, newSer = false, cur = {}; nb.style.padding = '17px 15px'; nb.style.rowGap = '13px'; gr.style.padding = '15px 15px 27px'; gr.style.rowGap = '9px'; ck.type = 'checkbox'; ck.setAttribute('data-fd', 'newedit'); cl.style.textAlign = 'left'; cl.appendChild(ck); nb.appendChild(cl);
     var say = function (k, en) { cl.lastChild !== ck && cl.lastChild.remove(); cl.appendChild(document.createTextNode(' ' + m(k, en))); }, ex = null, bNew = null;
     if (pw) {
       say('EditRecord', 'Edit Record'); ex = select('existing', [['', '']].concat(q("SELECT asi.m_attributesetinstance_id AS k, asi.description AS n FROM m_attributesetinstance asi WHERE asi.isactive='Y' AND asi.m_attributeset_id=? AND EXISTS (SELECT 1 FROM m_attributeinstance i JOIN m_attribute a ON a.m_attribute_id=i.m_attribute_id WHERE i.m_attributesetinstance_id=asi.m_attributesetinstance_id AND a.isinstanceattribute='N') ORDER BY 2", [fm.setId]).map(function (x) { return [x.k, x.n]; })), id || ''); nb.appendChild(ex);
@@ -164,6 +164,7 @@
       if (I.lot) { I.lot.value = cur.lot || ''; I.m_lot_id.value = cur.m_lot_id || ''; } if (I.serno) I.serno.value = cur.serno || ''; if (I.guaranteedate) I.guaranteedate.value = id ? D().date(cur.guaranteedate) : fm.guaranteeDays > 0 ? D().date(new Date(Date.parse(today + 'T00:00:00Z') + fm.guaranteeDays * 86400000).toISOString().slice(0, 10)) : ''; ds.value = cur.description || '';
     }
     function edit(on) { Object.keys(I).forEach(function (k) { var x = I[k]; if (/^(SELECT|BUTTON)$/.test(x.tagName)) x.disabled = !on; else x.readOnly = !on || (k === 'lot' && !!I.m_lot_id.value); }); }   // cmd_newEdit :1016-1040
+    d.body.querySelectorAll('.dgrid>button').forEach(function (b) { b.style.height = '29px'; });   // the running legacy's rows: 33 px apart, its text buttons 29 high (fixture legacy_fielddialogs.json: 500 x 339, 500 x 304)
     load(); if (pw) { ck.checked = false; ck.disabled = bNew.disabled = !id; edit(!id); } else { ck.checked = !id; edit(!id); } d.place();
     function ok() {
       var attrs = {}; fm.attributes.forEach(function (a) { var v = I['attr' + a.id].value; attrs[a.id] = a.type === 'N' ? D().parseNumber(v, 22) : a.type === 'D' ? D().parseDate(v) : v; });
