@@ -456,22 +456,6 @@ equal main's in 1,000 of 1,000; L, U, T, plus and 1,200 random outlines (400 of 
 As built, beyond the text above: a corner on a straight line is refused `roof-corner-on-line`; an overhang that closes a notch is refused `outline-collapses`; a gable click beside an inward corner is
 refused at the click and the drawing goes on; `offset=2.8` on a ceiling now reaches its height (the wall's `o=` handler used to catch it and refuse); the Outliner shows the area as edited.
 
-### §2d COLUMNS AND BEAMS BY SECTION (spec 2026-12-25, before any code; MODELLER_MASTER row 28, SPEC_PALETTE_LIBRARY P5)
-**Issue:** a frame cannot be drawn: there is no column or beam tool, and the Palette does not list the sections a model holds.
-**Measured 2026-12-25** (served geometry files, smallest box round each mesh's section): every column and beam has its real mesh (Hospital 349 columns, Garage 140 columns + 195 beams, Duplex 8 beams). The files write one TYPE per
-piece (Hospital: 349 types for 349 columns), so a type list is useless; by family and size name there are 14, 9 + 10 and 2. The section is in the mesh: `475 x 475mm` = 0.475 x 0.475, `24 x 24` = 0.610 x 0.610, `HSS8X8X1/4` = 0.203
-square, `W410X60` = 0.178 x 0.407. Pieces cut by a floor or a wall read smaller (`475 x 475mm`: 0.288 x 0.475 on 18 of 167), so one piece is not evidence of the size: the commonest section of a name is.
-**A. The section entry (Palette).** Per family and size name: every piece's mesh is cut square to its length at mid-length; the outline(s) of the cut, holes included, is that piece's section. The entry takes the section most pieces of the
-name share (1 mm); `n of N` is shown. Under half of the pieces: YELLOW, the next ones offered. No closed cut: greyed `section-not-closed`. Never read from the name's text.
-**B. The tool.** Column: pick a section (or type `b x d` or a diameter), click a point; it stands on the active level and its top follows the level above, as a wall's; no level above: the typed height. Beam: two clicks, its top at the
-level's height plus a typed offset. R turns a column 90 degrees. Snaps: the grid and wall ends, the ones the Wall tool has.
-**C. Rows.** `GEOM_COLUMN {section, at, rot, height, base, top?}` and `GEOM_BEAM {section, line, base, offset}`, `section = {rings: [outer, ...holes], name}`; the type row as for a wall (§4). One owner of the shape: `section_geom.js` (the fold
-extrudes its rings, the writer writes the same rings). `GEOM_PARAM` paths: height, rot, base.z. Export: IfcColumn / IfcBeam, an IfcArbitraryProfileDefWithVoids (or closed) extrusion, IfcColumnType / IfcBeamType.
-**Refused:** `no-section`, `zero-length`, `no-height`, `section-self-intersecting`.
-**Witness W-COLUMN-BEAM (node):** K1 the sections above, read off the meshes, against the sizes measured by an independent smallest box · K2 volume = section area x length, holes counted · K3 a level move changes the column's height ·
-K4 two beams of one section: one type row · K5 undo, save, reopen · K6 the IFC file reads back at the same volumes and classes · K7 refusals; and one real-page run by clicks. **Red on main:** no such tool.
-**Order:** A, then the column, then the beam, one pull request each. **Out of scope:** sloped beams, connections, reinforcement, joining a beam's end to its column.
-
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
 
 **User-visible.** Select a drawn wall, slab or roof. The Properties panel shows each editable value with its SOURCE: row,

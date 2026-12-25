@@ -59,9 +59,12 @@
   var TYPE_OPS = { GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
   var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' },
     // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): component types (palette / duplicated) over GEOM_INSERTs — retyped only among types of the SAME mesh
-    IfcDoorType: { ops: ['GEOM_INSERT'], occ: 'IfcDoor', component: true }, IfcWindowType: { ops: ['GEOM_INSERT'], occ: 'IfcWindow', component: true } };
+    IfcDoorType: { ops: ['GEOM_INSERT'], occ: 'IfcDoor', component: true }, IfcWindowType: { ops: ['GEOM_INSERT'], occ: 'IfcWindow', component: true },
+    // §6b (SPEC_PALETTE_LIBRARY.md): parts that stand on a surface
+    IfcFurnitureType: { ops: ['GEOM_INSERT'], occ: 'IfcFurniture', component: true }, IfcSystemFurnitureElementType: { ops: ['GEOM_INSERT'], occ: 'IfcSystemFurnitureElement', component: true },
+    IfcSanitaryTerminalType: { ops: ['GEOM_INSERT'], occ: 'IfcSanitaryTerminal', component: true }, IfcElectricApplianceType: { ops: ['GEOM_INSERT'], occ: 'IfcElectricAppliance', component: true } };
   var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'] };
-  var TYPE_EDIT = { IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
+  var TYPE_EDIT = { IfcFurnitureType: ['name'], IfcSystemFurnitureElementType: ['name'], IfcSanitaryTerminalType: ['name'], IfcElectricApplianceType: ['name'], IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
   var TYPE_ALIAS = { t: 'thickness', thickness: 'thickness', h: 'height', height: 'height', name: 'name', pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang',
     j: 'justify', justify: 'justify', z: 'base.z', 'base.z': 'base.z' };
 

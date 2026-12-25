@@ -216,11 +216,14 @@
     if (maxQ > 0 && n > maxQ) return true;
     return n > ((Number(confirm) || 0) === 0 ? 500 : Number(confirm));
   }
+  var FIND_MIN_RECORDS = 10;   // AbstractADWindowContent.java:946
   // o = { isTransaction, isHighVolume, tabMax, roleMax, globalMax, roleConfirm, countAll: fn -> n (or -1 on failure) }
   function initialDecision(o) {
     var require = !!o.isHighVolume, n = null;
     if (!require && !o.isTransaction) { n = o.countAll ? o.countAll() : -1; require = n === -1 ? true : isQueryRequire(n, maxQueryRecords(o.tabMax, o.roleMax, o.globalMax), o.roleConfirm); }
-    return { onlyCurrentRows: !!o.isTransaction, findFirst: require, countAll: n };
+    var shown = require;   // FindWindow.initialize :420: with fewer records than its minimum the required Find window is not shown
+    if (require && n !== -1 && o.countAll) { if (n == null) n = o.countAll(); if (n >= 0 && n < FIND_MIN_RECORDS) shown = false; }
+    return { onlyCurrentRows: !!o.isTransaction, findFirst: require, findShown: shown, countAll: n };
   }
 
   // ── §GRID-COLS the grid's columns (bim-compiler prompts/ERP_DEPTH_FILM.md §GRID-COLS; Witnesses: W-GRID-COLS-ENGINE, W-GRID-COLS-LIVE).

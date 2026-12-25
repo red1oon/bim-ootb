@@ -260,7 +260,7 @@
       .filter(function (r) { return String(r.datematerialpolicy || '').slice(0, 10) === String(dmp || '').slice(0, 10); })[0];
     var loc = trx.get('m_locator', locatorId);
     if (!s) s = trx.insert('m_storageonhand', { ad_org_id: loc ? loc.ad_org_id : trx.env.org, m_locator_id: locatorId, m_product_id: productId,
-      m_attributesetinstance_id: asi || 0, datematerialpolicy: dmp, qtyonhand: 0, m_warehouse_id: loc ? loc.m_warehouse_id : null });   // getCreate :~600
+      m_attributesetinstance_id: asi || 0, datematerialpolicy: dmp, qtyonhand: 0 });   // getCreate :~600
     var nq = D(s.qtyonhand).add(qty);
     if (nq.signum() < 0 && loc) { var wh = trx.get('m_warehouse', loc.m_warehouse_id); if (wh && Y(wh.isdisallownegativeinv)) return msg(trx, 'NegativeInventoryDisallowed product=' + productId + ' locator=' + locatorId); }
     trx.update('m_storageonhand', s, { qtyonhand: N(nq) });
