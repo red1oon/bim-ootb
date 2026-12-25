@@ -47,7 +47,7 @@
   {"question":"writes ad_style","owners":["erp/ad_lookup_overlay.js"]},
   {"question":"writes ad_sysconfig","owners":["erp/ws_server.js"]},
   {"question":"writes ad_tab","owners":["erp/ad_ctxhelp_app_rows.js","erp/ninja_stage.js","erp/tools/build_help_pack.js"]},
-  {"question":"writes ad_table","owners":["erp/ad_import_tables.js","erp/genesis_dict.js","erp/kds_core.js","erp/ninja_stage.js"]},
+  {"question":"writes ad_table","owners":["erp/ad_import_tables.js","erp/ad_lookup_overlay.js","erp/genesis_dict.js","erp/kds_core.js","erp/ninja_stage.js"]},
   {"question":"writes ad_table_scriptvalidator","owners":["erp/ad_rule.js"]},
   {"question":"writes ad_tree","owners":["erp/genesis_dict.js"]},
   {"question":"writes ad_system","owners":["erp/ad_shell_overlay.js"]},

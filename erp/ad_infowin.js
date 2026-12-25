@@ -213,7 +213,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var crit = def.cols.filter(function (c) { return c.isquerycriteria === 'Y'; }).sort(function (a, b) { return (Number(a.seqnoselection) || 0) - (Number(b.seqnoselection) || 0); });
     var keySel = (def.alias + '.' + def.keycol).toLowerCase();
     var disp = def.cols.filter(function (c) { return selMode ? c.selectclause !== '0' : c.isdisplayed === 'Y' && logic(c.displaylogic, ctx) && !(Number(c.ad_reference_id) === 13 && stripAs(String(c.selectclause)).trim().toLowerCase() === keySel); });   // selection mode reads every column: the process gets the hidden ones (C_OrderLine_ID) too
-    var shown = function (d) { return d.isdisplayed === 'Y'; }, editable = function (d) { return selMode && d.isreadonly === 'N' && shown(d); };
+    var shown = function (d) { return d.isdisplayed === 'Y' && logic(d.displaylogic, ctx); }, editable = function (d) { return selMode && d.isreadonly === 'N' && shown(d); };
     log('§INFOWIN open table=' + tableName + ' infowindow=' + def.iw.ad_infowindow_id + ' "' + def.iw.name + '" mode=' + (look ? 'lookup' : 'window') + (def.general ? ' general' : '') + ' criteria=' + crit.length + ' displayed=' + disp.length + ' ctx=' + JSON.stringify(ctx).slice(0, 600));
     if (!doc.getElementById('idmp-iw-css')) { var st = doc.createElement('style'); st.id = 'idmp-iw-css'; st.textContent = IWCSS; doc.head.appendChild(st); }
 

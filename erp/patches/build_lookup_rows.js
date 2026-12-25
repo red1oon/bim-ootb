@@ -16,6 +16,8 @@ const out = { tables: {}, rows: {} }; TABLES.forEach(t => { out.tables[t] = cols
 const val = (c, v) => v == null ? null : /timestamp|date/.test(c[2]) ? String(v).replace('T', ' ').replace(/\.\d+$/, '') : v;
 const take = (t, where) => { const C = colsOf(t).filter(c => c[2] !== 'bytea' && !/^(passwordinfo|account|host|port)$/.test(c[0]) && !(t === 'r_requestprocessor' && /^frequency/.test(c[0]))), R = pg('SELECT * FROM ' + t + (where || '') + ' ORDER BY 1'), used = C.filter(c => R.some(r => r[c[0]] != null)); return { cols: used.map(c => c[0]), rows: R.map(r => used.map(c => val(c, r[c[0]]))) }; };
 ROWS.forEach(t => { out.rows[t] = take(t); });
+// the dictionary's row of a table a shipped table reference names (AD_Ref_Table.AD_Table_ID), where the seed is cut short of it
+out.rows.ad_table = take('ad_table', ' WHERE lower(tablename) IN (' + TABLES.concat('cm_container', 'cm_cstage').map(t => "'" + t + "'").join(',') + ')');
 // the first tab of each table whose info window is the general one
 const gen = Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'legacy_fielddialogs.json'), 'utf8')).tables).filter(e => e[1].kind === 'general').map(e => "'" + e[0] + "'").join(',');
 out.rows.ad_field = take('ad_field', " WHERE isactive='N' AND isdisplayed='Y' AND ad_tab_id IN (SELECT (SELECT min(mt.ad_tab_id) FROM ad_tab mt WHERE mt.ad_window_id=t.ad_window_id AND mt.ad_table_id=t.ad_table_id AND mt.isactive='Y' AND mt.issorttab='N') FROM ad_table t WHERE t.tablename IN (" + gen + '))');
