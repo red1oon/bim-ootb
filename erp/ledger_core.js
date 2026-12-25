@@ -26,11 +26,7 @@
     function _deliverCommitted(rows, db) { return hooks.deliverCommitted ? hooks.deliverCommitted(rows, db) : Promise.resolve(); }
     function _sidecarTouches(sdb, t) {
       if (!sdb) return false;
-      try {
-        var r = sdb.exec("SELECT 1 FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" +
-                         " AND lower(parameters) LIKE '%\"table\":\"" + String(t).toLowerCase() + "\"%' LIMIT 1");
-        return !!(r.length && r[0].values.length);
-      } catch (e) { return false; }
+      try { return !!CORE.crudOps(sdb)[String(t).toLowerCase()]; } catch (e) { return false; }
     }
     // §LOOKUP-IDLAW (MIGRATE_INSTALL_TENANT §LOOKUP-SPEC): an AD_Val_Rule / AD_Ref_Table.WhereClause is real SQL and routinely reads OTHER tables (rule 271: `... AND (SELECT COUNT(*) FROM
 
@@ -95,10 +91,7 @@
     function _tipShadowOff(db, done) { (done || []).forEach(function (t) { try { if (String(t).indexOf('view:') === 0) db.run('DROP VIEW IF EXISTS temp.' + t.slice(5)); else db.run('DROP TABLE IF EXISTS temp.' + t); } catch (e) {} }); }
 
     function _sideTables(sdb) {
-      var out = {};
-      try { var r = sdb.exec("SELECT parameters FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0");
-        if (r.length) r[0].values.forEach(function (v) { try { var p = JSON.parse(v[0]); if (p && p.table) out[String(p.table).toLowerCase()] = 1; } catch (e) {} }); } catch (e) {}
-      return Object.keys(out);
+      try { return Object.keys(CORE.crudOps(sdb)).filter(function (t) { return t; }); } catch (e) { return []; }
     }
     function _modelQuery(db) {
       return function (sql, params) {
@@ -205,10 +198,11 @@
     function _sidePersist(K, db, ids) {
       if (!db || !_IDB || !K || !ids || !ids.length) return Promise.resolve();
       try {
-        var rows = K.rowsByIds(db, ids);
+        var rows = K.rowsByIds(db, ids), at = SYNC, stored = at && at.db === db && _changes(db) - at.n === rows.length;   // stored = these rows are the only change since the last read
         var _app = LEDGER ? _LF().appendRows(LEDGER.dir, LEDGER.name, rows, { tip: rows[0].prev_hash, locked: true }).then(function (r) { if (!r.ok) throw new Error('ledger file append refused: ' + r.why); return rows.map(function (x) { return 'file:' + x.id; }); })
                           : K.appendOpsRecords(_IDB, OPS_STORE, rows);
         return _app.then(function (keys) {
+          if (stored && SYNC === at && !LEDGER) { at.n += rows.length; if (keys.every(function (k, i) { return k === at.key + 1 + i; })) at.key = keys[keys.length - 1]; }   // keys in between are another tab's: leave them to the next _catchUp
           rows.forEach(function (r, i) { console.log('§OPLOG-APPEND key=' + keys[i] + ' id=' + r.id + ' op_uuid=' + (r.op_uuid || 'null')); });
           _bimStoreSync(rows);
           return _stampUndelivered(rows).then(function () { return _relayPush(rows); }).then(function () { return _deliverCommitted(rows, db); });
@@ -263,10 +257,10 @@
     function _hydrateSide(idbDb, SQL, K, cb) {
       if (LEDGER) { _hydrateFromFile(SQL, K, cb); return; }
       function readAllAndBuild() {
-        K.readAllOpsRecords(idbDb, OPS_STORE).then(function (rows) {
-          var db = new SQL.Database();
+        K.readOpsRecordsAfter(idbDb, OPS_STORE, null).then(function (rd) {
+          var rows = rd.rows, db = new SQL.Database();
           K.ensureTable(db);
-          K.replayRowsInto(db, rows);
+          K.replayRowsInto(db, rows); _markSync(db, rd.key);
           Promise.resolve(K.verifyChain(db)).then(function (v) {
             console.log('§OPLOG-HYDRATE ops=' + rows.length + ' tip=' + (v && v.tip ? v.tip : 'GENESIS') +
                         ' source=readAll' + (v && v.ok === false ? ' verifyChain=FAIL(' + v.why + ')' : ''));
@@ -412,6 +406,23 @@
       });
     }
     function ledgerRoster() { return _ROSTER.slice(); }
+    // _catchUp — what _withFreshSide needs is the store's CURRENT rows, not a rebuild: the store only grows, so a sidecar that still equals the store as last read takes the records behind that key (another
+    //   tab's), checks those, and is current. Before, every commit read, inserted and verified the whole history again, so a save took longer the longer the ledger (W-LEDGER-MEMORY M4).
+    //   SYNC = { db, key, n }: this sidecar, the last key read, and SQLite's count of changed rows on it at that moment. Any change that was not also stored (a failed append, a rolled back group, a compaction, a
+    //   branch accepted in memory) moves the count, and the sidecar is rebuilt whole as before; so are the ledger-file mode (admission), a store written anew, a task still running, a chain that did not verify.
+    var SYNC = null;
+    function _changes(db) { return Number(db.exec('SELECT total_changes()')[0].values[0][0]); }
+    function _markSync(db, key) { SYNC = key == null ? null : { db: db, key: key, n: _changes(db) }; }
+    function _catchUp(K) {
+      var at = SYNC, db = SIDE, ok = function () { return !!(at && db && SIDE === db && SYNC === at && at.db === db && !LEDGER && !db.__ledgerTask && db.__krnVerifiedTip && _changes(db) === at.n); };
+      if (!ok()) return Promise.resolve(null);
+      return K.readOpsRecordsAfter(_IDB, OPS_STORE, at.key).then(function (rd) {
+        if (!rd.held || !ok()) return null;
+        var had = 0; rd.rows.forEach(function (r) { var m = K.rowsByIds(db, [r.id])[0]; if (m && Object.keys(m).every(function (c) { return m[c] === (r[c] === undefined ? null : r[c]); })) had++; else K.replayRowsInto(db, [r]); });
+        _markSync(db, rd.key);
+        return Promise.resolve(K.verifyChainIncremental(db)).then(function (v) { console.log('§OPLOG-HYDRATE ops=' + (v && v.len) + ' tip=' + (v && v.tip) + ' source=catchUp new=' + (rd.rows.length - had) + (v && v.ok === false ? ' verifyChain=FAIL(' + v.why + ')' : '')); return v && v.ok ? db : null; });
+      }).catch(function (e) { console.warn('§OPLOG-HYDRATE catchUp error', e && e.message); return null; });
+    }
     // _withFreshSide — Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F3/F4 — Witness: W-COMMIT-LOCK.
     // Re-hydrates SIDE from the ops store's CURRENT contents (a full read-all + replay via _hydrateSide —
     // correctness over micro-perf for this CORE pass; §Cross-tab coordination: "either is correct, the
@@ -431,7 +442,7 @@
           }, function (e) { console.warn('§LEDGER lock error', e && e.message); toast('The ledger file is busy - nothing was saved. Try again.'); done(); });
           return;
         }
-        _hydrateSide(_IDB, _SQL, K, function (freshDb) { _runTask(freshDb, task, done); });
+        _catchUp(K).then(function (db) { if (db) _runTask(db, task, done); else _hydrateSide(_IDB, _SQL, K, function (freshDb) { _runTask(freshDb, task, done); }); });
       }
       if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) {
         return navigator.locks.request(SIDE_LOCK_NAME, function () {

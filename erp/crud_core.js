@@ -415,6 +415,24 @@
     return out;
   }
 
+  // crudOps(db) -> { <table>: [{ id, type, p, ts, uuid, branch }] } — the log's row operations (create / update / delete, not undone), parsed ONCE and kept beside the database, in commit order. Every tip read asks
+  //   for them, some hundred times per window; parsing the whole log at each read made a click wait longer the longer the day (W-LEDGER-MEMORY M4). The stamp is SQLite's own count of changed rows on this
+  //   connection plus the last row's id and hash: equal = nothing changed; as many changes as new ids = only appended, so only those are parsed; anything else (undo, reseal, compaction, restore) = read anew.
+  //   The parsed operations are shared: read them, never write to them.
+  function _opStamp(db) { var v = db.exec('SELECT total_changes(), COALESCE(MAX(id),0), (SELECT op_hash FROM kernel_ops ORDER BY id DESC LIMIT 1) FROM kernel_ops')[0].values[0]; return { n: Number(v[0]), id: Number(v[1]), hash: v[2] }; }
+  function crudOps(db) {
+    var was = db.__crudOps || null, now = null; try { now = _opStamp(db); } catch (e) {}   // no op_hash column (an old or a hand-made log): read whole, keep nothing
+    if (was && now && now.n === was.at.n && now.id === was.at.id && now.hash === was.at.hash) return was.by;
+    var more = !!(was && now && now.id > was.at.id && now.n - was.at.n === now.id - was.at.id), by = more ? was.by : {}, r;
+    var _w = " FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" + (more ? ' AND id > ' + was.at.id : '') + ' ORDER BY id ASC';
+    try { r = db.exec('SELECT id, op_type, parameters, timestamp, op_uuid, branch_id' + _w); } catch (eU) { r = db.exec('SELECT id, op_type, parameters, timestamp' + _w); }
+    if (r.length) r[0].values.forEach(function (v) {
+      var p; try { p = JSON.parse(v[2]); } catch (e) { return; }
+      if (!p) return; var t = String(p.table || '').toLowerCase(); (by[t] || (by[t] = [])).push({ id: v[0], type: v[1], p: p, ts: v[3], uuid: v[4], branch: v[5] });
+    });
+    db.__crudOps = now ? { at: now, by: by } : null;
+    return by;
+  }
   // listTip — read-the-tip at the LIST level (SO_FULL_CRUD_GAP.md T2 / GAP 2 — Witness: W-CRUD-LIST).
   // PURE: the IMMUTABLE bundle rows for a table come in (baseRows, already read from glassbowl_data.db);
   // replay the signed op-log filtered to that table — CRUD_CREATE rows are UNIONed (surfacing newly raised
@@ -442,13 +460,9 @@
     var created = [], hidden = [], hiddenBy = [], updated = [], want = String(table || '').toLowerCase();
     if (!db) return { rows: rows, created: created, hidden: hidden, updated: updated };
     try {
-      var _w = " FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" + _branchClause(branch) + " ORDER BY id ASC", r;
-      try { r = db.exec("SELECT id, op_type, parameters, timestamp, op_uuid" + _w); } catch (eU) { r = db.exec("SELECT id, op_type, parameters, timestamp" + _w); }
-      if (!r.length || !r[0].values.length) return { rows: rows, created: created, hidden: hidden, updated: updated };
-      r[0].values.forEach(function (row) {
-        var opId = row[0], type = row[1], opTs = row[3], p;
-        try { p = JSON.parse(row[2]); } catch (e) { return; }
-        if (!p || String(p.table || '').toLowerCase() !== want) return;
+      var ops = (crudOps(db)[want] || []).filter(function (o) { return o.branch == null || (branch != null && String(o.branch) === String(branch)); });
+      ops.forEach(function (o) {
+        var opId = o.id, type = o.type, opTs = o.ts, p = o.p;
         if (type === 'CRUD_CREATE') {
           var synth = _keptKey(p, pkCol); if (synth == null) synth = -opId;   // synthetic, collision-free, durable pk for the new row; a host-resolved op (keyKept, the door) keeps its own key (bim-compiler prompts/CLI_ERP_IVR.md §49)
           var nr = {}; var f = p.fields || {}; for (var c in f) if (f.hasOwnProperty(c)) nr[c] = f[c];
@@ -487,7 +501,7 @@
           nr[pkCol] = synth;
           // §GT: PO.saveNew:3546-3555 stamps <Table>_UU when empty — the op's own uuid is that record's UU (a UU-linked child tab needs it).
           var uuCol = want + '_uu';
-          if (row[4] && _getTableCols(want)[uuCol] && (nr[uuCol] == null || nr[uuCol] === '')) nr[uuCol] = row[4];
+          if (o.uuid && _getTableCols(want)[uuCol] && (nr[uuCol] == null || nr[uuCol] === '')) nr[uuCol] = o.uuid;
           var prevRow = byId[String(synth)], prevAt = prevRow ? rows.indexOf(prevRow) : -1;
           byId[String(synth)] = nr;
           if (prevAt >= 0) rows[prevAt] = nr; else rows.push(nr);
@@ -1410,7 +1424,7 @@
     listOptions: listOptions, splitStatusChange: splitStatusChange,
     docPolicyFor: docPolicyFor, tipDocs: tipDocs,                              // T1: fan-out policy + created-doc tip
     foldBackGroup: foldBackGroup, foldForwardGroup: foldForwardGroup,          // T1 Part B: group-aware Z fold
-    listTip: listTip, gateOp: gateOp,                                           // T2: list read-the-tip · T4: owner-gate/CAS pre-check
+    listTip: listTip, crudOps: crudOps, gateOp: gateOp,                                           // T2: list read-the-tip · T4: owner-gate/CAS pre-check
     changeLog: changeLog, changeLogAll: changeLogAll, changeRule: changeRule, recordInfo: recordInfo, fmtKernelTs: _fmtKernelTs, localDay: localDay,     // Task 2: per-record AD-filtered change trail + iDempiere ts format · Item 3a (W-RECINFO): always-on record-level last-touch
     fieldLineage: fieldLineage,                                                  // Item 3b (W-FIELD-LINEAGE): always-on per-field value history (kills AD_ChangeLog)
     draftPut: draftPut, draftGet: draftGet, draftClear: draftClear, draftList: draftList,
