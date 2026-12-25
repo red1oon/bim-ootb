@@ -63,7 +63,8 @@ asked once (one implementation). The context is a snapshot: a reader lives insid
 P1 Add ≤ 1 s · P2 every occurrence's record from the shared context = the record from a context built for it alone (Hospital: every 20th) ·
 P3 the context is built once per Add, whatever the occurrence count · P4 the phase line is there. Red control: `MODELLER_SRC=<main>/modeller`.
 **L0a RESULT 2026-12-25: DONE.** Hospital 59,067 → 216 ms (79 entries), SampleCastle 7,736 → 95 (132), Clinic 2,903 → 37 (29), Duplex 81 → 21 (27); the stored
-entries are byte-identical before and after (same sha per building). Terminal is not timed: Add refuses it, it states no types (§0 point 4).
+entries are byte-identical before and after (same sha per building). Real page, headless, real IndexedDB: Hospital 246 ms
+(drawnEntries 42, componentEntries 187, store 12). Terminal is not timed: Add refuses it, it states no types (§0 point 4).
 **L0b The work plane follows the level.** Walls stand on z = 0 (`designer_wall.js` `_ground`, Plane z = 0); Hospital's Level 1 is ~165 m up. Owner
 already listed it as an order item. Needed before the library is used on Hospital-class models. Witness: W-WALL-SNAP on Hospital with the drawn wall's
 base = the snapped wall's base (≤1e-3 m).
