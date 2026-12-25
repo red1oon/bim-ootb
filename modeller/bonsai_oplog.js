@@ -659,7 +659,7 @@
       const doVerify = opts.verify !== false;
       const v = doVerify ? await this._verifyAfterCommit(db) : { ok: res.committed, tip: res.tip, skipped: true };   // §2 V-INCR
       this._lastTip = v.tip;
-      await this._foldUpto();                                 // redraw the chain → the seeded boxes appear, gizmo-ready
+      if (opts.fold !== false) await this._foldUpto();        // redraw the chain → the seeded boxes appear, gizmo-ready (fold: false = more of the same building follows at once)
       this._emit();                                           // persist mo_<building> + notify (autosave)
       if (doVerify) this._scheduleIdleVerify();
       console.log(TAG + ' commitSeedGroup gid=' + gid + ' ops=' + res.ids.length + ' verify=' + (doVerify ? v.ok : 'SKIPPED(trusted commitGroup, tip=' + String(v.tip).slice(0, 12) + '…)') + ' idempotent=' + !!res.idempotent);
@@ -772,6 +772,7 @@
       const active = this._allGeom().filter(o => !o.undone && !(own && own.has(o.id)));
       if (!active.length) return { undone: null };
       const topRow = active[active.length - 1], top = topRow.id;
+      if (/^(arcseed|strseed|strwalk)-/.test(String(topRow.gid || ''))) return { undone: null };   // the opened building itself is not an edit: nothing left to take back
       const ids = this._isGestureGid(topRow.gid) ? active.filter(o => o.gid === topRow.gid).map(o => o.id) : [top];
       this._setUndone(ids, 1);
       await this._foldUpto(); this._emit();

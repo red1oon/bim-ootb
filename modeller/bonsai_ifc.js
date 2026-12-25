@@ -393,6 +393,8 @@
           if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (c && c.featureId != null) _edited.add(String(c.featureId)); }); });
       }
       const _guidByFid = (typeof window !== 'undefined' && window.__arcGuidByFid) || {};
+      const _own = { used: new Set(), name: {} };
+      if (Object.keys(_guidByFid).length && window.__dwBuf && window.SQL) { let d = null; try { d = new window.SQL.Database(new Uint8Array(window.__dwBuf)); const q = d.exec("SELECT guid, element_name FROM elements_meta WHERE element_name IS NOT NULL AND element_name <> ''"); if (q.length) q[0].values.forEach(v => { _own.name[v[0]] = String(v[1]); }); } catch (e) { console.log(TAG + ' §OWN-ID names not read: ' + e.message); } finally { if (d) d.close(); } }
       const _isEd = (id, g) => _edited.has(String(id)) || (g != null && _fidByGuid[g] != null && _edited.has(String(_fidByGuid[g])));
       const _meshBox = (mesh) => { const p = mesh.geometry.attributes.position, b = [1e300, 1e300, 1e300, -1e300, -1e300, -1e300];
         for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; for (let k = 0; k < 3; k++) { if (v[k] < b[k]) b[k] = v[k]; if (v[k] > b[k + 3]) b[k + 3] = v[k]; } } return b; };
@@ -500,7 +502,9 @@
             const gp = mesh.geometry.attributes.position, vv = []; for (let i = 0; i < gp.count; i++) vv.push([gp.getX(i), gp.getY(i), gp.getZ(i)]);
             pdx = window.Dxf2Ifc.openingAttrs(ent, window.Dxf2Ifc.bboxOf(vv), { api, T, mID, enumOf }, tp && tp.PredefinedType);
           }
-          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : gn++, pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
+          // §OWN-ID (prompts/SPEC_MOVE_GRID.md §5): an element of the opened file leaves as itself: its own GlobalId and Name, edited or not (each once)
+          const _og = op.carried ? null : _guidByFid[op.id], _ownId = _og && /^[0-9A-Za-z_$]{22}$/.test(_og) && !_own.used.has(_og) ? _og : null; if (_ownId) _own.used.add(_ownId);
+          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : (_own.name[_ownId] || (P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : (_ownId || gn++), pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
           if (_sg) productByGuid.set(_sg, prodE);
           if (srcRep && _src.openingsOf(_sg).length) _srcHosts.push([prodE, _sg]);
           if (tp) seedTyped++;
@@ -689,6 +693,21 @@
       });
       console.log(TAG + ' §IFC-WALKSET sets=' + wsN + ' fixtures=' + walkFixtures + ' provisional=' + walkProvisional + (window.__ifcNoWalkSet ? ' OFF(witness switch)' : '') + ' ms=' + (Date.now() - _ws0) +
         ' heapDeltaMB=' + (_wsHeap0 ? ((performance.memory.usedJSHeapSize - _wsHeap0) / 1048576).toFixed(1) : 'n/a'));
+      // §GRID-EXPORT (prompts/SPEC_MOVE_GRID.md §5 — Witness: W-GRID-EXPORT): the opened file's own grid, each line where it stands now: one IfcGrid per grid of the file, its axes as straight lines in world
+      // metres, in the storey it was in. Written only with the opened building's own elements (as its storeys are).
+      const _gx = _fidByGuid && Object.keys(_fidByGuid).length && window.Bonsai && window.Bonsai.grid && window.Bonsai.grid.exportRows ? window.Bonsai.grid.exportRows() : null;
+      if (_gx) {
+        const G = new Map(); _gx.rows.forEach(r => { (G.get(r.grid_guid) || G.set(r.grid_guid, []).get(r.grid_guid)).push(r); }); let n = 0, ax = 0, short = 0;
+        G.forEach((L, gg) => {
+          const set = (k) => L.filter(r => (r.axis_set || 'U') === k).map(r => { ax++; return api.CreateIfcEntity(mID, T.IFCGRIDAXIS, r.tag == null ? null : label(String(r.tag)), api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2([r.x0, r.y0]), pt2([r.x1, r.y1])]), api.CreateIfcType(mID, T.IFCBOOLEAN, true)); });
+          let U = set('U'), V = set('V'); const W = set('W');
+          if (!V.length && U.length > 1) { const of = L.filter(r => (r.axis_set || 'U') === 'U'), dir = r => Math.atan2(r.y1 - r.y0, r.x1 - r.x0), par = r => Math.abs(Math.sin(dir(r) - dir(of[0]))) < 0.02, all = U; U = all.filter((_, i) => par(of[i])); V = all.filter((_, i) => !par(of[i])); }   // a file that names one family only: split by direction
+          if (!U.length || !V.length) { short++; return; }   // IFC wants both families
+          const id = /^[0-9A-Za-z_$]{22}$/.test(String(gg)) ? gg : guid(gn++), e = api.CreateIfcEntity(mID, T.IFCGRID, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, id), null, L[0].grid_name == null ? null : label(String(L[0].grid_name)), null, null, worldPl, null, U, V, W.length ? W : null, null);
+          api.WriteLine(mID, e); const st = L[0].storey != null && storeys.get('§M:' + L[0].storey); (st ? st.products : buildingProducts).push(e); n++;
+        });
+        console.log(TAG + ' §GRID-EXPORT grids=' + n + ' axes=' + ax + ' moved=' + _gx.moved + ' ' + JSON.stringify(_gx.lines.map(l => [l.label, +l.d.toFixed(4)])) + (short ? ' notWritten=' + short + ' (one family of lines only)' : ''));
+      }
       // §IFC-SPATIAL: aggregation + containment, then one log line with the counts (read it).
       const rel = (type, a, b) => api.WriteLine(mID, api.CreateIfcEntity(mID, type, spatialGid(500000 + (gn++)), null, null, null, a, b));
       rel(T.IFCRELAGGREGATES, project, [site]);

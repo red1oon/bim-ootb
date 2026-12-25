@@ -587,7 +587,8 @@
     }
     var gid = 'arcseed-' + name;
     var groupOps = built.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; });
-    var res = await io.commitGroup(groupOps, gid);
+    var S = _structureOf(buildingDb, io, name, built), later = S.ops ? { fold: false } : undefined;   // §STR-HELD: read first and drawn with the architecture, so nobody can take hold of half a building
+    var res = await io.commitGroup(groupOps, gid, later);
     var ids = (res && res.ids) || [];
     var bridge = buildBridge(built.ops, ids);
     // §SLIDE-SEED (§SLIDE-REAL-WALLS Phase B): one GEOM_CUT per authored opening whose host seeded as an UNCUT body — its
@@ -601,14 +602,14 @@
         cutOps.push({ op_type: 'GEOM_CUT', params: { parent: hf, void: { c1: o.c1, c2: o.c2 }, slide: { opening: o.opening, filling: o.filling, fillingFid: ff == null ? null : ff }, provenance: 'ifc:opening-box' }, outputGuid: o.opening });
       });
       if (cutOps.length) {
-        try { var cr = await io.commitGroup(cutOps, 'arcseed-cuts-' + name); cutIds = (cr && cr.ids) || []; }
+        try { var cr = await io.commitGroup(cutOps, 'arcseed-cuts-' + name, later); cutIds = (cr && cr.ids) || []; }
         catch (e) { _log(TAG + ' §SLIDE-SEED cut commit failed — ' + (e && e.message)); }
       }
       _log(TAG + ' §SLIDE-SEED building=' + name + ' uncutHosts=' + built.slide.hosts + '/' + built.slide.tableHosts + ' openings=' + built.slide.openings.length +
         ' cuts=' + cutIds.length + ' layeredHosts=' + built.slide.layeredHosts + ' layerRefused=' + built.slide.layerRefused +
         ' (uncut body + one GEOM_CUT per authored opening; the hole rides the door via §CUT-MOVE)');
     }
-    var held = await _seedStructure(buildingDb, io, name, built, bridge, !(res && res.idempotent));
+    var held = await _seedStructure(S, io, name, bridge);
     if (io.fold) { try { await io.fold(); } catch (e) { _log(TAG + ' fold after seed failed ' + (e && e.message)); } }
     built.skipped.forEach(function (s) { _log(TAG + ' §ARC-SEED skip guid=' + s.guid + ' class=' + s.ifc_class + ' reason=' + s.reason); });
     // §ANCHOR: every seed/element count below is over the NORMAL ops only — anchors are excluded from
@@ -645,24 +646,27 @@
   // §STR-HELD: the file's own columns, beams, footings and members, editable like the architecture (owner 2026-12-26). Their own group AFTER the ARC rows, so every ARC fid is what it was. A log
   // saved before this keeps the rows it was saved with (fresh = the ARC group was written just now, or this group is in the log already).
   var STR_HELD_MAX = 10000;   // elements in the scene, one draw call each: Hospital (14,400) costs +44% a frame (measured 2026-12-26), so it stays as it was until its members are drawn together
-  async function _seedStructure(db, io, name, arc, bridge, fresh) {
-    var gid = 'strseed-' + name, out = { held: 0, reason: null };
+  function _structureOf(db, io, name, arc) {
+    var gid = 'strseed-' + name, out = { gid: gid, n: 0, reason: null, ops: null };
     if (!io.structure || arc.discipline !== 'ARC') { out.reason = io.structure ? 'no-discipline' : 'not-asked'; return out; }
-    var n = db.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0];
-    if (!n) out.reason = 'none-in-file';
-    else if (!fresh && !(io.hasGroup && io.hasGroup(gid))) out.reason = 'saved-before';
-    else if (arc.ops.length + n > STR_HELD_MAX) out.reason = 'too-many-to-draw';
-    if (!out.reason) {
-      var S = buildSeedOps(db, io.geoDb, { structure: true, building: name, geoIndex: io.geoIndex });
-      if (io.registerGeometry && S.geomAssets.length) io.registerGeometry(S.geomAssets);
-      if (S.ops.length) {
-        var r = await io.commitGroup(S.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; }), gid);
-        for (var i = 0; i < r.ids.length && i < S.ops.length; i++) { bridge.fidByGuid[S.ops[i].outputGuid] = r.ids[i]; bridge.guidByFid[r.ids[i]] = S.ops[i].outputGuid; }
-        out.held = r.ids.length; out.ids = r.ids;
-      }
-      out.byClass = {}; S.ops.forEach(function (o) { out.byClass[o.params.ifc_class] = (out.byClass[o.params.ifc_class] || 0) + 1; }); out.refused = S.skipped.length;
+    out.n = db.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0];
+    if (!out.n) out.reason = 'none-in-file';
+    else if (io.hasGroup && io.hasGroup('arcseed-' + name) && !io.hasGroup(gid)) out.reason = 'saved-before';
+    else if (arc.ops.length + out.n > STR_HELD_MAX) out.reason = 'too-many-to-draw';
+    if (out.reason) return out;
+    var B = buildSeedOps(db, io.geoDb, { structure: true, building: name, geoIndex: io.geoIndex });
+    out.ops = B.ops.length ? B.ops : null; out.refused = B.skipped.length; out.byClass = {}; B.ops.forEach(function (o) { out.byClass[o.params.ifc_class] = (out.byClass[o.params.ifc_class] || 0) + 1; });
+    if (io.registerGeometry && B.geomAssets.length) io.registerGeometry(B.geomAssets);
+    return out;
+  }
+  async function _seedStructure(S, io, name, bridge) {
+    var out = { held: 0, reason: S.reason, refused: S.refused, byClass: S.byClass };
+    if (S.ops) {
+      var r = await io.commitGroup(S.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; }), S.gid);
+      for (var i = 0; i < r.ids.length && i < S.ops.length; i++) { bridge.fidByGuid[S.ops[i].outputGuid] = r.ids[i]; bridge.guidByFid[r.ids[i]] = S.ops[i].outputGuid; }
+      out.held = r.ids.length; out.ids = r.ids;
     }
-    _log(TAG + ' §STR-HELD building=' + name + ' rows=' + n + ' held=' + out.held + (out.reason ? ' reason=' + out.reason : ' refused=' + out.refused + ' byClass=' + JSON.stringify(out.byClass)));
+    _log(TAG + ' §STR-HELD building=' + name + ' rows=' + S.n + ' held=' + out.held + (out.reason ? ' reason=' + out.reason : ' refused=' + out.refused + ' byClass=' + JSON.stringify(out.byClass)));
     return out;
   }
 

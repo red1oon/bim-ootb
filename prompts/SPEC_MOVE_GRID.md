@@ -26,9 +26,22 @@ Parent: BIMCompiler `prompts/MODELLER_MASTER.md` ▶▶ RESUME HERE (owner's dec
 - Classes held: the list as today, and IfcMember, IfcPlate.
 - Tried on the Structure model, C1 by 0.5 m, before it was wired: 65 moved, 44 stretched, 459 of 459 touching pairs still touch; −0.5 m: 456 (3 pairs of footings part); 26 ms.
 **Witness:** both ends judged on every bay line of a model, wider and narrower: no member's section changes, no touching pair parts but those named, the other end stays to 1 mm; red on main's engine.
+**The app's own default grid (A–D × 1–3) keeps the old engine and its near-the-hand limit:** its lines belong to no building, and the published examples (AI Proposer Guide, `edit_cli`) are pinned to it. Two engines until that grid goes; that is a debt, not a design.
+**RESULT of the rule (node, 2026-12-26):** `witness_grid_carry.js`: Hospital's 84 column lines, 168 pulls, no end moved by other than 0 or d, no section changed, 1 of 300 touching column / beam pairs parted; the old engine on a three-column frame parts a column from its beam.
+**In the real page (2026-12-26), a private steel model of 4,020 elements that states its own grid:** a drag of one outer line by 0.5 m: the bay 9,400 → 9,900.0 mm; 9 moved whole, 20 stretched; 0 red, 3 amber (three pairs of pads that stood side by side); one Ctrl+Z → 9,400.0. A drag step 21 ms (all of it: what follows, where, its colour),
+the release 0.4 s. Two faults found by it and fixed: 3,508 of its 3,760 "beams" are 0.3 m bars of a lattice that runs THROUGH the line, and the few near it were pushed into their neighbours (56 red) → `runs()`: short pieces joined to each other answer as one; `dagevu_engine.js` compared the whole building once per neighbouring pair, on every
+step (6 s at the release) → the pair's own boxes only.
+### §3b Frames turned against the page (OPEN)
+The Garage stands at 2 degrees: a line square to the page runs off its own columns with length (1.7 m in 50 m), so everything on such a line is not everything on the building's line. It keeps the near-the-hand limit of today. Same root as the slanted stated lines (§2): the plan has to be made in the
+line's own direction, and the stretch written as the HINGE command the block shift uses (`bay_add.js`), which the drawn solids' worker does not know yet.
 ## §4 The frame moves with the hand (W-GRID-LIVE)
 **Issue:** during the drag the elements are only coloured; they change on release.
 - While the line is dragged each held mesh is shown at the plan's result (a transform on the mesh, nothing written); on release the fold replaces it, on Esc it is taken off. One owner of the numbers: the same `previewCommands` the commit uses.
+**RESULT §2 to §4: BUILT.** `witness_grid_own_page.js` 9 / 0 by real drags on the Duplex with a stated grid served to the page. One Ctrl+Z takes a pull back (it took two: the walker's answer was a step of its own), also after a reopen; Ctrl+Z on a building with no edit left takes nothing off it.
 **Witness:** in the page, mid-drag, a stretched beam's drawn box = its box after the commit (1 mm); after Esc = before; the time of one drag frame logged.
-## §5 The export keeps it
-To be specified before its code.
+## §5 The export keeps it (W-GRID-EXPORT)
+**Issue:** a moved line did not leave the Modeller. The file's grid was not written at all; 44 moved columns left at their old place (2026-12-24: what moved was a stand-in, what left was the file's own column; §1 ended that); no exported element kept its GlobalId or its name.
+- `bonsai_grid.js` `exportRows()`: the file's axis rows, every storey's own, each line where the log's moves have put it. `bonsai_ifc.js` writes one IfcGrid per grid of the file (its GlobalId, name, storey, tags, families), and the Viewer database is read from that file by the one reader (`common/ifc_grid_read.js`).
+- An element of the opened file leaves with its own GlobalId and Name, edited or not.
+**RESULT 2026-12-26: BUILT.** `witness_grid_export_page.js` 4 / 0: Duplex with a stated grid, one line pulled 0.5 m: six lines back by name, that one moved, the slanted one too as it was; 215 of 215 elements in the file where they stand on the screen and by their own ids, 48 moved ones among them.
+**Not here:** a line added by "add a bay" is not written into the file's grid; other lines' ends are not lengthened when an outer line moves out.

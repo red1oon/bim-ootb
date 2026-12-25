@@ -80,7 +80,7 @@ async function runE2E(NAME, body, opts) {
       else await pg.click('#m-open-panel .mo-row[data-key="' + key + '"]');
       await pg.waitForFunction(() => !!window.__dwBuf, { timeout: 30000 }).catch(() => {});
       await sleep(2200);
-      for (let i = 0; i < 150 && !slog.slice(m0).some(l => /§STR-HELD building=/.test(l)); i++) await sleep(100);   // §STR-HELD: the file's structure is a second seed group; a witness that counts rows starts after it
+      for (let i = 0; i < 600 && !slog.slice(m0).some(l => /§STR-HELD building=/.test(l)); i++) await sleep(100);   // §STR-HELD: the file's structure is a second seed group; a witness that counts rows starts after it (the shapes may come over the network: up to a minute)
       if (!oo.noFit) { const fit = await pg.$('#b-fit'); if (fit) { await fit.click(); await sleep(600); } }
       await pg.evaluate(() => {
         window.__e2e = {

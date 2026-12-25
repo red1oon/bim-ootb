@@ -320,6 +320,7 @@
         // one node for the WHOLE gesture — label off its first op, gid carries the group for restore's
         // undo()/redo() (which already treats a gesture-grp gid as one atomic LIFO step, §P8).
         var first = (opsArray || []).find(function (o) { return o.op_type !== 'GEOM_LEVEL'; }) || (opsArray && opsArray[0]) || {};   // a storey's level row never labels the edit it came with (SPEC_LEVELS_JOINS.md §1.9)
+        if (opsArray.length && opsArray.every(function (o) { return /^STR_/.test(o.op_type); }) && r && r.ids) { attachDerived(r.ids, [], 'STR re-walk'); return r; }   // §ONE-UNDO: the walker's answer to a grid move rides that move's node
         var meta = _gestureMeta; _gestureMeta = null;      // §THREADS step 2: a scoped revert tags its own node
         _push(first.op_type || 'GEOM_MOVE', first.params, { gid: r && r.gid, opId: r && r.id, ids: (r && r.ids) || null,
           opsum: _summarize(opsArray, r && r.ids), scoped: meta && meta.scoped, revertOf: meta && meta.revertOf, label: meta && meta.label });
