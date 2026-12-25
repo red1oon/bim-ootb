@@ -672,7 +672,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=33a4f0d0"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=fc218f89"></script><script src="boot_overlays.js?v=124218e8"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="boot_overlays.js?v=54ceef19"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -765,7 +765,7 @@
 <!-- MIGRATE_ERP_PICKER.md §SPEC — still loaded: the login front-door tenant picker (ErpPicker.manifest). -->
 <script src="erp_picker.js?v=ca871157"></script>
 <!-- Kanban write path — engine seam (window.ERP) + the lens chrome + the reusable host (publish/persist). -->
-<script src="kernel_ops.js?v=606c45e2"></script>
+<script src="kernel_ops.js?v=b8f8bd72"></script>
 <script src="op_upcaster.js?v=45284870"></script><!-- D2 (prompts/D2_REMEDY_VERSIONING.md): schema_version stamp + read-time upcaster registry -->
 <script>/* D2: make schema_version stamping the default write seam. install() self-guards (logs SKIPPED if the
    kernel lacks setVersionStamper), so this is safe; stamping is forward-only + inert to every reducer
@@ -806,8 +806,8 @@
 <script src="model_order.js?v=7a81ad86"></script>
 <script src="model_invoice.js?v=1af94a53"></script>
 <script src="request_changed.js?v=4bd94938"></script>
-<script src="model_master.js?v=3f6642d3"></script>
-<script src="model_rma.js?v=d8e96d21"></script>
+<script src="model_master.js?v=add4422c"></script>
+<script src="model_rma.js?v=d633de83"></script>
 <script src="model_project.js?v=e3457624"></script>
 <script src="model_projectissue.js?v=7d97ffc0"></script>
 <script src="model_asi.js?v=b7cc9c4c"></script>
@@ -970,9 +970,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <script src="tip_fold.js?v=f020abc1"></script>
 <script src="erp_shard.js?v=393c765c"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=d2dffba0"></script>
-<script src="ledger_core.js?v=55de6f07"></script>
-<script src="crud_overlay.js?v=72ac7fa4"></script>
+<script src="crud_core.js?v=1f037c8e"></script>
+<script src="ledger_core.js?v=46e1ca86"></script>
+<script src="crud_overlay.js?v=861a3ac2"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
