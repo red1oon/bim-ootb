@@ -165,6 +165,11 @@ function rendererRss(rootPid) { let best = 0;
             await page.evaluate(p => { const set = (id, v) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }; set('find-path-from', p.a); set('find-path-to', p.b);
               const btn = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Find Path'); btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, pick);
             const l = await waitLine(L0, /§ROOM_PATH(_NOT_FOUND|_ERR)? /, 600e3), found = !!l && / distance=/.test(l);
+            const geo = await page.evaluate(p => { const A = window.APP, g = A.getRoomGraph && A.getRoomGraph(); if (!g) return null; const r = window.RoomGraph.shortestPath(g, p.a, p.b); if (!r) return null;
+              const d = (u, v) => Math.hypot((u.x !== undefined ? u.x : u.cx !== undefined ? u.cx : u[0]) - (v.x !== undefined ? v.x : v.cx !== undefined ? v.cx : v[0]), (u.y !== undefined ? u.y : u.cy !== undefined ? u.cy : u[1]) - (v.y !== undefined ? v.y : v.cy !== undefined ? v.cy : v[1]));
+              const pl = r.polyline || []; let len = 0; for (let i = 1; i < pl.length; i++) len += d(pl[i - 1], pl[i]);
+              return { line: +len.toFixed(2), centres: +d(g.nodesByGuid[p.a], g.nodesByGuid[p.b]).toFixed(2), points: pl.length }; }, pick);
+            say(`${TAG} F4 geometry reported_m=${num(l, /distance=([\d.]+)m/)} drawn_line_m=${geo && geo.line} room_centres_apart_m=${geo && geo.centres} line_points=${geo && geo.points}`);
             path4 = { fileRooms: roomsExpected, asked: !!l, found, metres: num(l, /distance=([\d.]+)m/) || 0, doors: num(l, /hops=(\d+)/) || 0 };
             const g = [...lines].reverse().find(x => /§ROOM_GRAPH\b.*nodes=/.test(x)) || '';
             pathNote = `rooms_offered=${pick.n} areas_m2=${pick.areaA},${pick.areaB} found=${found} length_m=${path4.metres} doors=${path4.doors} graph_nodes=${num(g, /nodes=(\d+)/)} graph_edges=${num(g, /edges=(\d+)/)}`;
@@ -233,8 +238,13 @@ function rendererRss(rootPid) { let best = 0;
           let withGeo = 0; const byClass = {};   // the elements with no mesh: by IFC class, and whether each has a geometry row
           if (last && nm.length) { const st = A.db.prepare('SELECT m.ifc_class, i.geometry_hash FROM elements_meta m LEFT JOIN element_instances i ON i.guid = m.guid WHERE m.guid = ?');
             nm.forEach(g => { st.bind([g]); if (st.step()) { const r = st.get(), c = r[0] + (r[1] ? ':with_geometry_row' : ':no_geometry_row'); if (r[1]) withGeo++; byClass[c] = (byClass[c] || 0) + 1; } st.reset(); }); st.free(); }
-          return { n, placed: window.tmPlacedCount(ms), gone: last ? gone : 0, none: last ? none : 0, withGeo, byClass }; }, [ms, i === 19]);
-        drawn.push(s.n); placed.push(s.placed); if (i === 19) { missingAtEnd = s.gone; notInScene = s.none; noMeshWithGeometry = s.withGeo; say(`${TAG} F7 no_mesh_by_class ${JSON.stringify(s.byClass)}`); }
+          const hid = {};   // hidden at the last step although scheduled and in the scene: by building, class, mesh kind, and whether the instance matrix is all zero
+          if (last && gone) { const kind = {}; A.scene.traverse(o => { const t = o.isInstancedMesh ? A._instanceMeta && A._instanceMeta[o.id] : o.isBatchedMesh ? A._batchMeta && A._batchMeta[o.id] : null; if (!t) return;
+              t.forEach((e, i) => { let z = ''; if (o.isInstancedMesh) { const m = new THREE.Matrix4(); o.getMatrixAt(i, m); const k = m.elements; z = Math.hypot(k[0], k[1], k[2], k[4], k[5], k[6], k[8], k[9], k[10]) === 0 ? ':matrix_zero' : ':matrix_set'; } (kind[e.guid] = kind[e.guid] || []).push((o.isInstancedMesh ? 'instanced' : 'batched') + z + (o.visible ? '' : ':mesh_off')); }); });
+            const st = A.db.prepare('SELECT building, ifc_class FROM elements_meta WHERE guid = ?');
+            sch.filter(g => !vis.has(g) && all.has(g)).forEach(g => { st.bind([g]); st.step(); const r = st.get(); st.reset(); const k = r[0] + '|' + r[1] + '|' + (kind[g] || ['mesh']).join('+'); hid[k] = (hid[k] || 0) + 1; }); st.free(); }
+          return { n, placed: window.tmPlacedCount(ms), gone: last ? gone : 0, none: last ? none : 0, withGeo, byClass, hid }; }, [ms, i === 19]);
+        drawn.push(s.n); placed.push(s.placed); if (i === 19) { missingAtEnd = s.gone; notInScene = s.none; noMeshWithGeometry = s.withGeo; say(`${TAG} F7 no_mesh_by_class ${JSON.stringify(s.byClass)}`); say(`${TAG} F7 hidden_at_end_by ${JSON.stringify(Object.entries(s.hid).sort((a, b) => b[1] - a[1]).slice(0, 14))}`); }
       }
       if (BREAK === 'scrub' && drawn.length > 2) drawn[drawn.length >> 1] = -1;   // red control by env: one fall in the real series
       say(`${TAG} F7 scrub_drawn=${drawn.join(',')}`); say(`${TAG} F7 scrub_placed=${placed.join(',')}`);
