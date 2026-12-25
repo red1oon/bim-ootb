@@ -55,6 +55,15 @@ git (library content ships as generated text + the self-heal loader, or via OCI)
 Step 0 = measure where the 58 s goes (a `§PALETTE-ADD-PHASE` line per phase: drawnEntries / componentTypes / commonHeight / mesh copy / store write),
 then fix the slow phase only. Witness **W-PALETTE-SCALE**: Add on Hospital, Clinic, SampleCastle, Terminal — entries and ms per building, RED on main
 (Hospital > 10 s), green ≤ 1 s each; the entries unchanged (same keys before and after the fix).
+*Step 0 measured 2026-12-25 (node, real page modules, Hospital: 6,929 rows, 57 door / window types, 571 occurrences):* drawnEntries 36 ms, componentTypes
+38 ms, `sourceRecordAt` **101 ms per occurrence** (every mesh's bounding box 75 ms + every insert row parsed 23 ms, thrown away and built again 571 times)
+= 57.8 s, the whole cost. *Fix:* `itemdrag.sourceReader()` builds the planner's context ONCE and answers per occurrence; `sourceRecordAt(f)` is that reader
+asked once (one implementation). The context is a snapshot: a reader lives inside one synchronous Add and is never kept. `§PALETTE-ADD-PHASE` logs each phase.
+*Witness* `modeller/tests/witness_palette_scale.js` (node; the store's IndexedDB is stood in, so its disk time is NOT measured): per building
+P1 Add ≤ 1 s · P2 every occurrence's record from the shared context = the record from a context built for it alone (Hospital: every 20th) ·
+P3 the context is built once per Add, whatever the occurrence count · P4 the phase line is there. Red control: `MODELLER_SRC=<main>/modeller`.
+**L0a RESULT 2026-12-25: DONE.** Hospital 59,067 → 216 ms (79 entries), SampleCastle 7,736 → 95 (132), Clinic 2,903 → 37 (29), Duplex 81 → 21 (27); the stored
+entries are byte-identical before and after (same sha per building). Terminal is not timed: Add refuses it, it states no types (§0 point 4).
 **L0b The work plane follows the level.** Walls stand on z = 0 (`designer_wall.js` `_ground`, Plane z = 0); Hospital's Level 1 is ~165 m up. Owner
 already listed it as an order item. Needed before the library is used on Hospital-class models. Witness: W-WALL-SNAP on Hospital with the drawn wall's
 base = the snapped wall's base (≤1e-3 m).

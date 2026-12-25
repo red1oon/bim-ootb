@@ -125,12 +125,14 @@
   function componentEntries(db, model) {
     var out = [], skipped = {}, skip = function (k) { skipped[k] = (skipped[k] || 0) + 1; };
     var ID = window.Bonsai && window.Bonsai.itemdrag, L = window.Bonsai && window.Bonsai.library, fbg = window.__arcFidByGuid || {};
+    var read = null, noPlanner = { ok: false, refusal: { kind: 'no-planner' } };   // one planner context for every occurrence (SPEC_PALETTE_LIBRARY.md §1 L0a)
     componentTypes(db).forEach(function (t) {
       var fids = t.guids.map(function (g) { return fbg[g]; }).filter(function (f) { return f != null; });
       if (!fids.length) { skip('type-not-in-scene'); return; }
       var rec = null, firstRefusal = null, sameBox = 0, otherBox = 0, base = null;
       fids.forEach(function (f) {
-        var r = ID && ID.sourceRecordAt ? ID.sourceRecordAt(f) : { ok: false, refusal: { kind: 'no-planner' } };
+        if (!read) read = ID && ID.sourceReader ? ID.sourceReader() : function () { return noPlanner; };
+        var r = read(f);
         if (!r.ok) { if (!firstRefusal) firstRefusal = r.refusal; return; }
         var d = dimsOf(r.record.openingBox);
         if (!rec) { rec = r.record; base = d; sameBox++; } else if (Math.abs(d[0] - base[0]) <= 1e-3 && Math.abs(d[1] - base[1]) <= 1e-3) sameBox++; else otherBox++;
@@ -153,13 +155,15 @@
   async function addModelTypes() {
     var t0 = performance.now(), OB = window.OpenBuildingDb, db = OB ? await OB.get() : null, model = window.__dwName || null;
     if (!db) { console.log(TAG + '-REFUSE reason=no-model (no opened building: open a model first)'); return { ok: false, reason: 'no-model', why: 'open a model first: its types are read from its own database' }; }
-    var D = drawnEntries(db, model), C = componentEntries(db, model), all = D.entries.concat(C.entries);
+    var tp = [performance.now()], mark = function () { tp.push(performance.now()); };
+    var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries);
     if (!all.length) { console.log(TAG + '-REFUSE reason=no-types-in-model model=' + model + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) + ' (nothing added)'); return { ok: false, reason: 'no-types-in-model', why: 'this model states no type, no layer set and no door / window type' }; }
     await ready();
     var had = {}; (_cache || []).forEach(function (e) { had[e.key] = 1; });
     var now = new Date().toISOString(); all.forEach(function (e) { e.added = now; });
     await tx('readwrite', function (s) { all.forEach(function (e) { s.put(e); }); return null; });
-    _cache = null; _readyP = null; await ready();
+    _cache = null; _readyP = null; await ready(); mark();
+    console.log(TAG + '-ADD-PHASE model=' + model + ' open=' + Math.round(tp[0] - t0) + ' drawnEntries=' + Math.round(tp[1] - tp[0]) + ' componentEntries=' + Math.round(tp[2] - tp[1]) + ' store=' + Math.round(tp[3] - tp[2]) + ' (ms)');
     var byClass = {}, greyed = {}, fresh = 0, verts = 0;
     all.forEach(function (e) { byClass[e.cls] = (byClass[e.cls] || 0) + 1; if (e.greyed) greyed[e.greyed] = (greyed[e.greyed] || 0) + 1; if (!had[e.key]) fresh++; if (e.mesh) verts += e.mesh.v.length / 3; });
     var ms = Math.round(performance.now() - t0);
