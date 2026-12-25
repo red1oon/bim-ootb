@@ -83,7 +83,7 @@ function api(Query, dir) {
       const ms = j.methodsOf(cls); if (!ms) return classOnly(j.fileOf(cls, '').why);
       const mine = ms.filter(x => x.name === method); if (!mine.length) return said([], cls + '.java has no method ' + method + ' in this checkout (an inherited one is in its parent class)');
       const hit = rows.filter(r => { const p = j.place(cls, r.JavaPath, r.JavaLine, r.JavaEndLine); return p.ok && p.methods.includes(method); }).map(r => show(r, j));
-      return said(hit, hit.length ? '' : 'no citation falls in ' + cls + '.' + method + ' (line ' + mine.map(x => x.from + '-' + x.to).join(', ') + '); the class is cited ' + rows.length + ' time(s): @ports-of ' + cls);
+      return said(hit, hit.length ? '' : 'no citation falls in ' + cls + '.' + method + ' (line ' + mine.map(x => x.from + '-' + x.to).join(', ') + '); the class is cited ' + rows.length + ' time(s): @ports-of ' + cls + ' (a comment that goes on with further lines, `X.java:12/40`, is read for its first one only)');
     },
     /** What one function here says it is a port of. */
     port(file, fn) { const j = java(), rows = rowsOf('File=? AND FunctionName=?', [file, fn]).map(r => show(r, j)); return said(rows, !rows.length ? fn + ' of ' + file + ' cites no Java line' : j.ok ? '' : 'the Java method of each line is not known: ' + j.why); },

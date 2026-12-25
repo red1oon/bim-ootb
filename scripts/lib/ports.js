@@ -6,8 +6,8 @@
 //         scripts/gen_code_dict.js (the table CF_Port) and the VS Code add-on (the links). Dev-side only; nothing here is named by a page, a loader or sw.js.
 // FORM:   [<path>/]<Class>.java:<line>[-<line>]. Every other mention is counted by why it is no row, never guessed:
 //         no_line = the class alone · other_form = a line written another way (`X.java :12`, `X.java L12`) · more_lines = a row whose text goes on with further lines (`X.java:12, :40`): the first is the row.
-// TIE:    1 `above`: the comment block stands directly above a function (no blank line, no code between; the next line starts that function) · 2 `in`: else the innermost NAMED function
-//         that holds the comment · 3 else no function (FunctionName is empty): a file header, top-level code.
+// TIE:    1 `above`: the comment block stands directly above a function (no blank line, no code between; the next line starts that function) · 2 `beside`: it stands at the end of
+//         a line that is one whole function · 3 `in`: else the innermost NAMED function that holds the comment · 4 else no function (FunctionName is empty): a file header, top-level code.
 'use strict';
 
 const CITE = /(?<![\w$])((?:[\w.$~-]+\/)*)([A-Za-z_$][\w$]*)\.java(?![\w$])(?::(\d+)(?:-(\d+))?)?/g;
@@ -44,10 +44,13 @@ function read(src, comments, functions) {
     for (const f of functions || []) if (f.line === L && f.a >= list[k].range[1] && (!best || f.a < best.a)) best = f;
     return best && !/[({,;?]/.test(src.slice(list[k].range[1], best.a)) ? best : null;    // the line starts this function; it is not an argument inside another statement
   };
+  const beside = c => { const L = c.loc.start.line, from = c.range[0] - c.loc.start.column; if (own(c)) return null;   // `function f() { … }   // X.java:12`
+    return (functions || []).filter(f => f.line === L && f.a >= from && f.b <= c.range[0] && !/[({,;?]/.test(src.slice(from, f.a)) && !/[^\s;,)}\]]/.test(src.slice(f.b, c.range[0]))).sort((x, y) => x.a - y.a)[0] || null; };
   list.forEach((c, i) => {
     if (c.value.indexOf('.java') < 0) return;
     const hits = inComment(c.value, stats); if (!hits.length) return;
     let tie = 'above', f = above(i);
+    if (!f && (f = beside(c))) tie = 'beside';
     if (!f) { tie = 'in'; for (const x of functions || []) if (x.a <= c.range[0] && c.range[0] < x.b && (!f || x.a >= f.a)) f = x; }
     for (const h of hits) {
       const before = c.value.slice(0, h.index), nl = before.lastIndexOf('\n'), line = c.loc.start.line + (before.match(/\n/g) || []).length;
@@ -76,6 +79,6 @@ const addStats = (a, b) => { const s = newStats(); for (const k of Object.keys(s
 /** The build's own line. */
 function line(res) {
   const p = res.ports || [], s = res.portStats || newStats(), tie = t => p.filter(x => x.tie === t).length;
-  return `§CODE_DICT_PORT app=${res.app} citations=${p.length} files=${new Set(p.map(x => x.file)).size} classes=${new Set(p.map(x => x.cls)).size} tied=${p.length - tie('')} (above=${tie('above')} in=${tie('in')}) no_function=${tie('')} not_a_row=${s.no_line + s.other_form} (no_line=${s.no_line} other_form=${s.other_form}) more_lines=${s.more_lines}`;
+  return `§CODE_DICT_PORT app=${res.app} citations=${p.length} files=${new Set(p.map(x => x.file)).size} classes=${new Set(p.map(x => x.cls)).size} tied=${p.length - tie('')} (above=${tie('above')} beside=${tie('beside')} in=${tie('in')}) no_function=${tie('')} not_a_row=${s.no_line + s.other_form} (no_line=${s.no_line} other_form=${s.other_form}) more_lines=${s.more_lines}`;
 }
 module.exports = { CITE, inComment, read, ofText, table, COLS, newStats, addStats, line };
