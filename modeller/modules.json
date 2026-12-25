@@ -47,7 +47,7 @@
   "modeller/bonsai_roommove.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_oplog.js","modeller/sdg_cascade.js"],"notDeps":[],"owner":"prompts/Modeller/ROOM_MOVE_AND_ITEM_DRAG_SPEC.md"},
   "modeller/bonsai_sketch.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_grid.js","modeller/bonsai_oplog.js"],"notDeps":[],"owner":"prompts/BONSAI_KERNEL_RESEARCH.md"},
   "modeller/building_parts_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_outliner.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/BUILDING_PARTS_TAXONOMY.md"},
-  "modeller/clipboard.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/designer_param.js"],"notDeps":[],"owner":"prompts/MODELLER_CLIPBOARD_COPY_PASTE.md"},
+  "modeller/clipboard.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/designer_param.js","modeller/level_geom.js"],"notDeps":[],"owner":"prompts/MODELLER_CLIPBOARD_COPY_PASTE.md"},
   "modeller/cross_edges.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/real_geometry.js"],"notDeps":[],"owner":""},
   "modeller/cut_move.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_GEOM_CUT_MOVE.md"},
   "modeller/dagevu_engine.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DAGEVU_ENGINE.md"},

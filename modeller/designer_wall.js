@@ -23,6 +23,7 @@
 //   overhang; once the outline closes each edge is a slope — a click on an edge makes it a gable (click again: slope), Enter places the roof.
 // COLUMN (§2d — Witness: W-COLUMN-BEAM): a section (a palette / model type, or typed: 0.3x0.5, 0.4, d0.4), then a click where it stands; R turns the next one 90 degrees.
 //   Its top: the chosen level, else the typed h, else the next level above the chosen one (no level chosen: a height is typed).
+// BEAM (§2d): a section the same way, then its two ends (a click by a column takes its centre); its top = the level + the typed offset.
 // Typed length + angle (#dim-wall-len / #dim-wall-ang, Enter): the next point at that distance and direction (degrees from +x) from the last one.
 // One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js / roof_geom.js own every number; a refusal is logged §WALL-REFUSE /
 // §SLAB-REFUSE / §ROOF-REFUSE and nothing is written.
@@ -36,12 +37,12 @@
 (function () {
   'use strict';
   const TAG = '§WALL';   // the Wall tool's own lines (§TYPE rows are wall types)
-  const TAGS = { wall: '§WALL', slab: '§SLAB', roof: '§ROOF', column: '§COLUMN' };
-  const MODES = { wall: ['line', 'polyline', 'rect', 'arc'], slab: ['polygon', 'rect', 'pick'], roof: ['polygon', 'rect', 'pick'], column: ['point'] };
+  const TAGS = { wall: '§WALL', slab: '§SLAB', roof: '§ROOF', column: '§COLUMN', beam: '§BEAM' };
+  const MODES = { wall: ['line', 'polyline', 'rect', 'arc'], slab: ['polygon', 'rect', 'pick'], roof: ['polygon', 'rect', 'pick'], column: ['point'], beam: ['line'] };
   const LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc', polygon: 'Outline', pick: 'Pick walls', point: 'Point' };
   const KINDS = ['floor', 'ceiling', 'flatroof', 'room'], KLABEL = { floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' };   // §ROOM (§9b): a room is the 4th kind
   const W = {
-    active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect', column: 'point' }, rot: 0,
+    active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect', column: 'point', beam: 'line' }, rot: 0,
     get WG() { return window.WallGeom; },
     get RG() { return window.RoofGeom; },
     get TAG() { return TAGS[this.tool]; },
@@ -66,7 +67,7 @@
       const rp = inp('dim-roof-pitch', '∠ pitch°', 'Roof pitch (degrees, 0 < pitch ≤ 75)'); rp.step = '1';
       const ro = inp('dim-roof-oh', 'over m', 'Roof overhang beyond the outline (m; empty = none)');
       const rz = inp('dim-roof-z', 'eaves m', 'Height of the roof top at the outline above the level (m; empty = at the level)');
-      const cs = document.createElement('input'); cs.id = 'dim-col-sec'; cs.type = 'text'; cs.placeholder = '0.3x0.5'; cs.title = 'Column section (m): 0.3x0.5, 0.4 (square) or d0.4 (round); or pick one from the list'; cs.style.cssText = css.replace('width:58px', 'width:78px'); cs.style.display = 'none'; row.appendChild(cs);
+      const cs = document.createElement('input'); cs.id = 'dim-col-sec'; cs.type = 'text'; cs.placeholder = '0.3x0.5'; cs.title = 'Section of the column or beam (m, width x depth): 0.3x0.5, 0.4 (square) or d0.4 (round); or pick one from the list'; cs.style.cssText = css.replace('width:58px', 'width:78px'); cs.style.display = 'none'; row.appendChild(cs);
       // §TYPE: what the walls are drawn with (a type of this model, a new type, or none) — the Wall tool only
       const ty = document.createElement('select'); ty.id = 'dim-wall-type'; ty.title = 'Draw with a type of this model or the palette (everything of a type follows an Edit type), a new type, or no type (the typed values)';
       ty.style.cssText = css.replace('width:58px', 'width:118px'); ty.style.display = 'none'; row.appendChild(ty);
@@ -120,13 +121,13 @@
     _paintMode() { const u = this._ui; if (!u) return; u.mode.querySelector('span').textContent = LABEL[this.mode]; u.kind.querySelector('span').textContent = KLABEL[this.kind]; },
     // §TYPE: the type list (this model's types, from the one owner) and which fields the choice needs. §P1 (SPEC_PALETTE_LIBRARY.md §6a — Witness: W-SLAB-TYPE):
     // one list for the three tools, holding the class being drawn (null = it takes no type: a room)
-    _typeCls() { return this.tool === 'wall' ? 'IfcWallType' : this.tool === 'roof' ? 'IfcRoofType' : this.tool === 'column' ? 'IfcColumnType' : { floor: 'IfcSlabType', flatroof: 'IfcSlabType', ceiling: 'IfcCoveringType' }[this.kind] || null; },
-    _types() { const DP = window.DesignerParam, c = this._typeCls(); return DP && c ? DP.typesFor({ wall: 'GEOM_WALL', slab: 'GEOM_SLAB', roof: 'GEOM_ROOF', column: 'GEOM_COLUMN' }[this.tool]).filter(T => T.cls === c) : []; },
+    _typeCls() { return this.tool === 'wall' ? 'IfcWallType' : this.tool === 'roof' ? 'IfcRoofType' : this.tool === 'column' ? 'IfcColumnType' : this.tool === 'beam' ? 'IfcBeamType' : { floor: 'IfcSlabType', flatroof: 'IfcSlabType', ceiling: 'IfcCoveringType' }[this.kind] || null; },
+    _types() { const DP = window.DesignerParam, c = this._typeCls(); return DP && c ? DP.typesFor({ wall: 'GEOM_WALL', slab: 'GEOM_SLAB', roof: 'GEOM_ROOF', column: 'GEOM_COLUMN', beam: 'GEOM_BEAM' }[this.tool]).filter(T => T.cls === c) : []; },
     _fillTypes() {
       const u = this._ui; if (!u) return; const cur = u.ty.value, L = this._types();
       // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette's types not yet used in this model (value 'pal:<key>'; the first element drawn with one writes its GEOM_TYPE)
       const PL = this._palTypes(), esc = (x) => String(x).replace(/[<&"]/g, '');
-      if (this.tool === 'column') {   // a section each: no thickness, and a new one is typed in its own field
+      if (this.tool === 'column' || this.tool === 'beam') {   // a section each: no thickness, and a new one is typed in its own field
         u.ty.innerHTML = '<option value="">typed section</option>' + L.map(T => '<option value="' + T.key + '">' + esc(T.name) + '</option>').join('') + PL.map(e => '<option value="pal:' + e.key + '">◆ ' + esc(e.name) + ' · palette</option>').join('');
         u.ty.value = Array.from(u.ty.options).some(o => o.value === cur) ? cur : ''; this._paintType(); return;
       }
@@ -138,7 +139,7 @@
     _paintType() {
       const u = this._ui; if (!u || !this.active) return; const v = u.ty.value, wall = this.tool === 'wall', E = this._palEntry(v), T = v && v !== 'new' && !E ? this._types().find(x => String(x.key) === v) : null;
       u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
-      u[{ wall: 't', slab: 'st', roof: 'rt', column: 'cs' }[this.tool]].style.display = T || (E && (E.params.thickness > 0 || E.params.section)) ? 'none' : '';
+      u[{ wall: 't', slab: 'st', roof: 'rt', column: 'cs', beam: 'cs' }[this.tool]].style.display = T || (E && (E.params.thickness > 0 || E.params.section)) ? 'none' : '';
       if (this.tool === 'column') u.h.style.display = u.top && u.top.value ? 'none' : '';
       if (wall) u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) || (u.top && u.top.value) ? 'none' : '';   // §LEVEL: a wall up to a level takes no h
     },
@@ -182,16 +183,17 @@
     },
     _show() {   // the typed fields of the active tool only
       const u = this._ui, on = this.active, T = this.tool;
-      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && (T === 'wall' || T === 'column'), cs: on && T === 'column', st: on && T === 'slab', so: on && T === 'slab' && this.kind !== 'floor' && this.kind !== 'room',
+      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && (T === 'wall' || T === 'column'), cs: on && (T === 'column' || T === 'beam'), st: on && T === 'slab', so: on && (T === 'beam' || T === 'slab' && this.kind !== 'floor' && this.kind !== 'room'),
         rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on && T !== 'column', ang: on && T !== 'column', ty: on && !!this._typeCls(), tname: false, tlay: false,
         lv: on, lname: false, lz: false, lset: false, top: on && (T === 'wall' || T === 'column') };
+      u.so.title = T === 'beam' ? 'Beam: height of its top above the level (m; empty = at the level, below it: -0.15)' : 'Ceiling / flat roof: height of its underside above the level (m)';
       Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
       if (on) this._paintLevel();
       if (on && this._typeCls()) this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
     },
 
     // toggle(on, ctx, tool): ctx (first call) = { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, clearSelection, applyCursor, btn, btns }.
-    // tool = 'wall' | 'slab' | 'roof' (default 'wall'): a click on another tool's button while active switches to it; on its own button turns it off.
+    // tool = 'wall' | 'slab' | 'roof' | 'column' | 'beam' (default 'wall'): a click on another tool's button while active switches to it; on its own button turns it off.
     toggle(on, ctx, tool) {
       if (ctx) this.ctx = Object.assign(this.ctx || {}, ctx);
       this._mkUi();
@@ -418,26 +420,27 @@
     // classes (bonsai_itemdrag.js: inserts + drawn GEOM_WALL rows). Rebuilt when the op-log or the scene changed; the cost is logged.
     _snapIndex() {
       const B = window.Bonsai, O = B && B.oplog, g = B && B.group ? B.group() : null; if (!g || !O || !B.itemdrag) return [];
-      const key = O.length + ':' + O.cursor + ':' + g.children.length;
+      const beam = this.tool === 'beam', key = O.length + ':' + O.cursor + ':' + g.children.length + (beam ? ':b' : '');
       if (this._snapIdx && this._snapIdx.key === key) return this._snapIdx.index;
-      const t0 = performance.now(), ID = B.itemdrag, cls = ID._buildInsertMaps().classByFid, WALL = ID.HOST_CLASSES.WALL, v = new this.ctx.THREE.Vector3(), index = [];
-      let verts = 0, corners = 0;
+      const t0 = performance.now(), ID = B.itemdrag, cls = ID._buildInsertMaps().classByFid, WALL = ID.HOST_CLASSES.WALL, cols = beam ? new Set(O._geomOps().filter(o => o.op_type === 'GEOM_COLUMN').map(o => o.id)) : null, v = new this.ctx.THREE.Vector3(), index = [];
+      let verts = 0, corners = 0, ncol = 0;
       for (const m of g.children) {
-        if (!m.isMesh || m.userData.featureId == null || !m.visible || m.userData.anchor || WALL.indexOf(cls[m.userData.featureId]) < 0) continue;
+        const f = m.userData.featureId, col = beam && f != null && (cols.has(f) || /^IfcColumn/.test(cls[f] || ''));
+        if (!m.isMesh || f == null || !m.visible || m.userData.anchor || (!col && WALL.indexOf(cls[f]) < 0)) continue;
         const pa = m.geometry && m.geometry.attributes.position; if (!pa) continue;
         m.updateMatrixWorld(true); const pts = new Array(pa.count);
         for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pts[i] = [v.x, v.y]; }
         const hull = this.WG.planHull(pts); if (!hull.length) continue;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of hull) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
-        index.push({ fid: m.userData.featureId, hull, box: [x0, y0, x1, y1] }); verts += pa.count; corners += hull.length;
+        index.push(Object.assign({ fid: f, hull, box: [x0, y0, x1, y1] }, col ? { at: [(x0 + x1) / 2, (y0 + y1) / 2] } : {})); ncol += col ? 1 : 0; verts += pa.count; corners += hull.length;
       }
       this._snapIdx = { key, index };
-      console.log('§WALL-SNAP index walls=' + index.length + ' verts=' + verts + ' corners=' + corners + ' ms=' + Math.round(performance.now() - t0));
+      console.log('§WALL-SNAP index walls=' + (index.length - ncol) + (beam ? ' columns=' + ncol : '') + ' verts=' + verts + ' corners=' + corners + ' ms=' + Math.round(performance.now() - t0));
       return index;
     },
     _marker() {   // Move's snap marker (modeller.html showSnapMarker / clearSnapMarker, passed in ctx) on a wall corner / face
       const C = this.ctx, s = this._lastSnap; if (!C || !C.showSnapMarker) return;
-      if (s && (s.kind === 'corner' || s.kind === 'edge')) C.showSnapMarker(new C.THREE.Vector3(s.x, s.y, this._planeZ())); else if (C.clearSnapMarker) C.clearSnapMarker();
+      if (s && (s.kind === 'corner' || s.kind === 'edge' || s.kind === 'column')) C.showSnapMarker(new C.THREE.Vector3(s.x, s.y, this._planeZ())); else if (C.clearSnapMarker) C.clearSnapMarker();
     },
     _pickFid(cx, cy) {   // the drawn element under the click (the scene's own meshes; the first hit)
       const THREE = this.ctx.THREE, cv = this.ctx.canvas, r = cv.getBoundingClientRect(), rc = new THREE.Raycaster();
@@ -452,13 +455,13 @@
       if (this.edges) { const p = this._ground(cx, cy, true); return p ? this.toggleEdge(p[0], p[1]) : null; }
       const p = this._ground(cx, cy); if (!p) { this._say(this.tool + ': click on the work plane'); return null; }
       { const s = this._lastSnap || {}; console.log('§WALL-SNAP kind=' + (s.kind || 'none') + (s.fid != null ? ' fid=' + s.fid : '') + ' at=' + p[0].toFixed(6) + ',' + p[1].toFixed(6) + ' d=' + (s.d != null ? s.d.toFixed(4) : '-') + ' tool=' + this.tool); }
-      return this.tool === 'column' ? this.addColumn(p[0], p[1]) : this.tool === 'wall' ? this.addPoint(p[0], p[1], false) : this.addCorner(p[0], p[1], false);
+      return this.tool === 'column' ? this.addColumn(p[0], p[1]) : this.tool === 'beam' ? this.addBeam(p[0], p[1]) : this.tool === 'wall' ? this.addPoint(p[0], p[1], false) : this.addCorner(p[0], p[1], false);
     },
     typedPoint(L, angDeg) {
       if (!this.pts.length) { this._say(this.tool + ': click the first point, then type a length and an angle'); return null; }
       if (!(L > 0) || !isFinite(angDeg)) return this._refuse('zero-length', 'a typed length must be > 0 with an angle');
       const a = angDeg * Math.PI / 180, last = this.pts[this.pts.length - 1];
-      return this.tool === 'wall' ? this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true) : this.addCorner(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
+      return this.tool === 'wall' ? this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true) : this.tool === 'beam' ? this.addBeam(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a)) : this.addCorner(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
     },
     _refuse(reason, why) {
       console.log(this.TAG + '-REFUSE reason=' + reason + ' mode=' + this.mode + (this.tool === 'slab' ? ' kind=' + this.kind : '') + ' — ' + why + ' (nothing committed)');
@@ -549,15 +552,26 @@
     },
 
     // ── §COLUMN (SPEC_DESIGNER_PARITY.md §2d — Witness: W-COLUMN-BEAM) ──
+    // the chosen section (a palette entry, a type of this model, or typed), its type noted on o; or a refusal
+    _section(o) {
+      const u = this._ui, DP = window.DesignerParam, PL = window.DesignerPalette, v = u.ty.value, E = this._palEntry(v), key = E ? PL.modelTypeOf(E.key) : v || null;
+      if (E && key == null) { const n = PL.typeRow(E); if (n.ok) o.newType = n.row; return n.ok ? n.row.params.section : n; }
+      if (key == null) return window.SectionGeom.parse(u.cs.value);
+      const T = DP.typeEffective(key); if (!T) return { reason: 'no-target', why: 'type #' + key + ' is no longer in this model' };
+      o.typeKey = T.key; o.typeName = T.name; return T.params.section;
+    },
     async addColumn(x, y) {
-      const u = this._ui, DP = window.DesignerParam, PL = window.DesignerPalette, v = u.ty.value, E = this._palEntry(v), h = parseFloat(u.h.value), o = { height: h > 0 ? h : undefined };
-      let S = null, key = E ? PL.modelTypeOf(E.key) : v || null;
-      if (E && key == null) { const n = PL.typeRow(E); if (!n.ok) return this._refuse(n.reason, n.why); o.newType = n.row; S = n.row.params.section; }
-      else if (key != null) { const T = DP.typeEffective(key); if (!T) return this._refuse('no-target', 'type #' + key + ' is no longer in this model'); o.typeKey = T.key; o.typeName = T.name; S = T.params.section; }
-      else { S = window.SectionGeom.parse(u.cs.value); if (S.reason) return this._refuse(S.reason, S.why); }
+      const h = parseFloat(this._ui.h.value), o = { height: h > 0 ? h : undefined }, S = this._section(o); if (S.reason) return this._refuse(S.reason, S.why);
       const lv = this._levelOpts(o); if (lv) return this._refuse(lv.reason, lv.why);
       const P = { section: { rings: S.rings, b: S.b, d: S.d, name: S.name }, at: [x, y], rot: this.rot, height: o.height, base: { z: o.baseZ }, ifc_class: 'IfcColumn', predefined_type: 'COLUMN' }, bad = window.SectionGeom.checkColumn(P);
       return bad ? this._refuse(bad.reason, bad.why) : this._commitDrawn('GEOM_COLUMN', P, 'point', o);
+    },
+    async addBeam(x, y) {   // §BEAM: the second point places it; its top at the level plus the typed offset
+      const o = {}, S = this._section(o); if (S.reason) { this.pts = []; this._preview(); return this._refuse(S.reason, S.why); }
+      this.pts.push([x, y]); this._preview(); if (this.pts.length < 2) { this._say('beam: 1 point, ' + this._hint()); return { ok: true, pending: 1 }; }
+      const line = this.pts; this.pts = []; this._preview();
+      const P = { section: { rings: S.rings, b: S.b, d: S.d, name: S.name }, line, base: { z: this._planeZ() }, offset: this._num(this._ui.so) || 0, ifc_class: 'IfcBeam', predefined_type: 'BEAM' }, bad = window.SectionGeom.checkBeam(P);
+      return bad ? this._refuse(bad.reason, bad.why) : this._commitDrawn('GEOM_BEAM', P, 'line', o);
     },
 
     // ── §SLAB / §ROOF (SPEC_DESIGNER_PARITY.md §2) ──
@@ -671,12 +685,12 @@
       if (o.newType) this._typeWritten(o, r.ids[1], typeAt, 1);
       this._levelWritten(lk, r); this._fillLevels();
       const ms = performance.now() - t0;
-      const what = opType === 'GEOM_COLUMN' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' at=' + P.at.map(q => q.toFixed(4)) + ' rot=' + P.rot + ' h=' + P.height + (lk.top != null ? ' top=level ' + lk.top : '') : opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
+      const what = opType === 'GEOM_COLUMN' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' at=' + P.at.map(q => q.toFixed(4)) + ' rot=' + P.rot + ' h=' + P.height + (lk.top != null ? ' top=level ' + lk.top : '') : opType === 'GEOM_BEAM' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' line=' + P.line.map(q => q.map(c => c.toFixed(4)).join(',')).join(' to ') + ' top=' + (P.base.z + P.offset).toFixed(4) : opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
       console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).slice(0, 1).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type +
         (key != null ? ' typeRef=' + key : '') + (lk.base != null ? ' level=' + lk.base + ' z=' + P.base.z : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
-      this._say('placed ' + (opType === 'GEOM_COLUMN' ? 'a column' : opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');
+      this._say('placed ' + (opType === 'GEOM_COLUMN' ? 'a column' : opType === 'GEOM_BEAM' ? 'a beam' : opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');
       return Object.assign({ ok: true, rows: 1, ms }, r);
     },
     _preview() {

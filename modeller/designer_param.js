@@ -34,6 +34,7 @@
     GEOM_SLAB: ['thickness', 'base.z', 'offset', 'outline'],
     GEOM_ROOF: ['pitchDeg', 'overhang', 'thickness', 'gable', 'outline'],   // outline (§2c A) = metres the drawn outline moves out, in total
     GEOM_COLUMN: ['height', 'rot', 'base.z'],
+    GEOM_BEAM: ['offset', 'base.z'],
     GEOM_EXTRUDE_POLY: ['depth']
   };
   // what the user types before '=' (h=3.2, t=0.25, z=0.1, j=left; or the path itself)
@@ -41,6 +42,7 @@
     GEOM_WALL: { h: 'height', height: 'height', t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', j: 'justify', justify: 'justify' },
     GEOM_SLAB: { t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', offset: 'offset', o: 'outline', outline: 'outline' },
     GEOM_ROOF: { pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang', t: 'thickness', thickness: 'thickness', gable: 'gable', o: 'outline', outline: 'outline' },
+    GEOM_BEAM: { o: 'offset', offset: 'offset', z: 'base.z', 'base.z': 'base.z' },
     GEOM_COLUMN: { h: 'height', height: 'height', rot: 'rot', r: 'rot', z: 'base.z', 'base.z': 'base.z' },
     GEOM_EXTRUDE_POLY: { h: 'depth', height: 'depth', depth: 'depth' }
   };
@@ -59,14 +61,14 @@
   // (defaults; a value the instance's own row states wins, except a layered type's thickness), and what an "Edit type" may change.
   // base.z and justify are INSTANCE placement (set per element with GEOM_PARAM): on a type they are refused `type-param-not-editable` (decided).
   var TYPE_OPS = { GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1 };
-  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' }, IfcColumnType: { ops: ['GEOM_COLUMN'], occ: 'IfcColumn' },
+  var TYPE_CLS = { IfcWallType: { ops: ['GEOM_WALL'], occ: 'IfcWall' }, IfcSlabType: { ops: ['GEOM_SLAB'], occ: 'IfcSlab' }, IfcCoveringType: { ops: ['GEOM_SLAB'], occ: 'IfcCovering' }, IfcRoofType: { ops: ['GEOM_ROOF'], occ: 'IfcRoof' }, IfcColumnType: { ops: ['GEOM_COLUMN'], occ: 'IfcColumn' }, IfcBeamType: { ops: ['GEOM_BEAM'], occ: 'IfcBeam' },
     // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): component types (palette / duplicated) over GEOM_INSERTs — retyped only among types of the SAME mesh
     IfcDoorType: { ops: ['GEOM_INSERT'], occ: 'IfcDoor', component: true }, IfcWindowType: { ops: ['GEOM_INSERT'], occ: 'IfcWindow', component: true },
     // §6b (SPEC_PALETTE_LIBRARY.md): parts that stand on a surface
     IfcFurnitureType: { ops: ['GEOM_INSERT'], occ: 'IfcFurniture', component: true }, IfcSystemFurnitureElementType: { ops: ['GEOM_INSERT'], occ: 'IfcSystemFurnitureElement', component: true },
     IfcSanitaryTerminalType: { ops: ['GEOM_INSERT'], occ: 'IfcSanitaryTerminal', component: true }, IfcElectricApplianceType: { ops: ['GEOM_INSERT'], occ: 'IfcElectricAppliance', component: true } };
-  var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'], GEOM_COLUMN: ['section'] };
-  var TYPE_EDIT = { IfcColumnType: ['name'], IfcFurnitureType: ['name'], IfcSystemFurnitureElementType: ['name'], IfcSanitaryTerminalType: ['name'], IfcElectricApplianceType: ['name'], IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
+  var INHERIT = { GEOM_WALL: ['thickness', 'height', 'layers'], GEOM_SLAB: ['thickness', 'layers'], GEOM_ROOF: ['thickness', 'pitchDeg', 'overhang'], GEOM_COLUMN: ['section'], GEOM_BEAM: ['section'] };
+  var TYPE_EDIT = { IfcColumnType: ['name'], IfcBeamType: ['name'], IfcFurnitureType: ['name'], IfcSystemFurnitureElementType: ['name'], IfcSanitaryTerminalType: ['name'], IfcElectricApplianceType: ['name'], IfcDoorType: ['w', 'h', 'name'], IfcWindowType: ['w', 'h', 'name'], IfcWallType: ['thickness', 'height', 'layers', 'name'], IfcSlabType: ['thickness', 'layers', 'name'], IfcCoveringType: ['thickness', 'layers', 'name'], IfcRoofType: ['thickness', 'pitchDeg', 'overhang', 'name'] };
   var TYPE_ALIAS = { t: 'thickness', thickness: 'thickness', h: 'height', height: 'height', name: 'name', pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang',
     j: 'justify', justify: 'justify', z: 'base.z', 'base.z': 'base.z' };
 
@@ -406,7 +408,7 @@
       var bad = WG.validate(Object.assign({}, next, { _typed: true }));
       if (bad) return refuse('value-out-of-range', bad.reason + ': ' + bad.why);
     }
-    if (o.op_type === 'GEOM_COLUMN') { await B.wallGeom(); var badC = window.SectionGeom.checkColumn(next); if (badC) return refuse(badC.reason, badC.why); }
+    if (o.op_type === 'GEOM_COLUMN' || o.op_type === 'GEOM_BEAM') { await B.wallGeom(); var badC = window.SectionGeom[o.op_type === 'GEOM_BEAM' ? 'checkBeam' : 'checkColumn'](next); if (badC) return refuse(badC.reason, badC.why); }
     if (o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF') {   // §2c: the outline's own refusals, the tool's rule (roof_geom.js)
       WG = await B.wallGeom();
       var RG = window.RoofGeom, bad3 = o.op_type === 'GEOM_ROOF' ? RG.checkRoof(next) : RG.checkSlab(next);

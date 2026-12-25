@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var TAG = '§LEVEL';
-  var BOUND = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_INSERT: 1 };   // the element rows that can record a level
+  var BOUND = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1, GEOM_INSERT: 1 };   // the element rows that can record a level
   function par(o) { var P = o && o.parameters; return typeof P === 'string' ? JSON.parse(P) : (P || {}); }
   function k(v) { return v == null ? null : String(v); }
   function num(v) { return v != null && !isNaN(+v) ? +v : v; }

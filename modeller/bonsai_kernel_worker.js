@@ -231,9 +231,9 @@ function applyFeature(kernel, op) {
     const out = kernel.translate(body, 0, 0, fp.z0); kernel.release(body);
     return out;
   }
-  if (op.op_type === 'GEOM_COLUMN') {             // §COLUMN (prompts/SPEC_DESIGNER_PARITY.md §2d — Witness: W-COLUMN-BEAM): the section's rings (section_geom.js column()) extruded; its holes cut out
-    const fp = P._fp; if (!fp || !fp.rings || !fp.rings.length) throw new Error('GEOM_COLUMN ' + op.id + ' reached the worker without its resolved section (section_geom.js not loaded on the host)');
-    const prism = (ring) => { const v = (p) => ({ x: p[0], y: p[1], z: 0 }), edges = ring.map((a, i) => kernel.makeLineEdge(v(a), v(ring[(i + 1) % ring.length]))), wire = kernel.makeWire(edges), face = kernel.makeFace(wire), b = kernel.extrude(face, 0, 0, fp.z1 - fp.z0);
+  if (op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM') {   // §COLUMN / §BEAM (prompts/SPEC_DESIGNER_PARITY.md §2d — Witness: W-COLUMN-BEAM): the section's rings (section_geom.js column() / beam()) extruded up, or along the beam; its holes cut out
+    const fp = P._fp; if (!fp || !fp.rings || !fp.rings.length) throw new Error(op.op_type + ' ' + op.id + ' reached the worker without its resolved section (section_geom.js not loaded on the host)');
+    const V = fp.vec || [0, 0, fp.z1 - fp.z0], prism = (ring) => { const v = (p) => ({ x: p[0], y: p[1], z: p[2] || 0 }), edges = ring.map((a, i) => kernel.makeLineEdge(v(a), v(ring[(i + 1) % ring.length]))), wire = kernel.makeWire(edges), face = kernel.makeFace(wire), b = kernel.extrude(face, V[0], V[1], V[2]);
       edges.forEach(e => kernel.release(e)); kernel.release(wire); kernel.release(face); return b; };
     let body = prism(fp.rings[0]);
     for (const r of fp.rings.slice(1)) { const h = prism(r.slice().reverse()), c = kernel.cut(body, h); kernel.release(body); kernel.release(h); body = c; }

@@ -476,7 +476,20 @@ columns, 31 of 167 of `475 x 475mm` and 5 of 56 of `500 x 500mm` are whole; they
 **COLUMN RESULT 2026-12-26: BUILT (A and the column; the beam is next).** `modeller/tests/witness_column.js` `pass=24 fail=0 verdict=PASS` (Hospital, Garage), `witness_column_page.js` 6 / 0 by clicks in the real page. As built: the Column button
 beside Roof; a section from the Palette ("Column sections", one line per family and size, `31 of 167 agree` in yellow where walls cut most of them) or typed (`0.3x0.5`, `0.4`, `d0.4` = 64 sides); R turns the next one; its top = the chosen level,
 else the typed height, else the next level above the chosen one. With NO level chosen the height must be typed: an opened model's first storey can stand 160 m above z 0. A round section is a 64-sided outline, not a true circle.
-**▶ NEXT:** `GEOM_BEAM` (two clicks) on the same section entries: `sectionEntries` reads IfcColumn only today.
+**D. THE BEAM (refined 2026-12-26, before its code).** Measured on the Garage's 195 and Duplex's 8 beams:
+- **A beam's section keeps its own up.** The column's rule (short side = width) is wrong for a beam that lies flat: `24 x 12` is 0.610 wide and 0.305 deep, `8" x 15"w` 0.381 wide and 0.203 deep. So the cut stands upright: x = across the beam, y = up. The
+  piece is first turned in plan to its own length (the smallest box round its plan outline), so a beam at any angle is cut square.
+- **Why 30 of the 51 `8" x 8"w` pieces gave nothing:** each is two stubs, one at each end, with a gap at mid-length: the cut meets no material. When a cut meets nothing it is made again at 1/4, then 1/10 of the length. Only then; a cut that meets material is kept.
+- **Row:** `GEOM_BEAM {section, line: [[x, y], [x, y]], base: {z}, offset}`: its TOP is at `base.z + offset` (the level's height plus a typed offset, empty = 0); it runs level from point to point. `section_geom.js` `beam(P)` owns the shape.
+- **Tool:** two clicks, or one and a typed length and angle. A click on or beside a column takes the column's CENTRE (drawn or the opened model's), before a wall corner; else the snaps the other tools have. Nothing is joined: the beam ends on the point.
+- **Paths:** `offset`, `base.z`. **Refused:** `no-section`, `zero-length` (under 10 mm).
+- **The clipboard carries columns and beams** (it refused them): each is shifted as a wall is.
+- **Witness W-COLUMN-BEAM, the beam half** (`witness_beam.js`, node): B1 entries of both classes, the flat beam's width and depth, the stubs read · B2 volume = section x length, top at the level + offset, at 0 / 90 / 30 degrees, hollow and I · B3 a level move carries it ·
+  B4 one type row for two · B5 undo, redo, reopen, a copy · B6 the IFC file: IfcBeam, same volumes and same world boxes, IfcBeamType, also after a mirror · B7 refusals · B8 the column snap. Clicks: `witness_beam_page.js`.
+**BEAM RESULT 2026-12-26: BUILT.** `witness_beam.js` `pass=54 fail=0 verdict=PASS` (Garage, Duplex; red on main: `pass=0`, no beam entries), `witness_beam_page.js` by clicks: a typed beam in an empty model; in the Garage a Palette section and a click beside each of
+two of its columns = one beam, centre to centre, top at the storey, one Ctrl+Z. The Garage's 10 beam sections are all readable now, none yellow (`8" x 8"w` 50 of 51, it was 20 of 51 with 30 unread). The file: every beam an IfcBeam at the same place and volume, a mirrored one too.
+**Found and fixed with it, on main for walls too:** an element whose level was moved after it was drawn was copied to the level's OLD height (a wall at 4.60 m, its copy at 4.00 m). `clipboard.js` now lifts the copy, its fillings and its cuts by the level edits that came after each.
+**Not here:** a drawn slab or roof is still not copied; the beam's own turn about its length; a beam trimmed at a column's face (it ends at the centre, the two solids overlap).
 **Order:** A, then the column, then the beam, one pull request each. **Out of scope:** sloped beams, connections, reinforcement, joining a beam's end to its column.
 
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
