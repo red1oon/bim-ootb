@@ -452,7 +452,7 @@ function activate(context) {
     const st = dictState; if (!st || !st.ok || !document.uri || !document.uri.fsPath.startsWith(st.root + path.sep)) return [];
     try {
       const rel = path.relative(st.root, document.uri.fsPath).split(path.sep).join('/'), F = require(path.join(st.root, 'devtools', 'code-facts', 'facts.js')); if (!F.has(st.Query)) return [];
-      return F.lensFor(st.Query, rel).filter(l => l.line <= document.lineCount && document.lineAt(l.line - 1).text.includes(l.fn))   // the text moved since the dictionary was built: no lens on a wrong line
+      return F.lensFor(st.Query, rel).filter(l => l.line <= document.lineCount && document.lineAt(l.line - 1).text.includes(l.fn.split('.').pop()))   // the text moved since the dictionary was built: no lens on a wrong line
         .map(l => new vscode.CodeLens(new vscode.Range(l.line - 1, 0, l.line - 1, 0), { title: l.title, tooltip: l.tooltip, command: 'codeFacts.askSaved', arguments: ['answers', [l.fact]] }));
     } catch (e) { return []; }
   }

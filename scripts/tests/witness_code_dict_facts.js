@@ -50,7 +50,7 @@ function scratch(files) {
   const build = files => gen.build({ root: scratch(files), app: 'viewer', refs: [] });
   const judge = b => gen.judgeWriters(b, gen.declaredWriters(gen.readQuestions(b.root, 'viewer').doc), 'viewer');
   const fx = await build(FIX), got = fx.answers.map(a => [a.file, a.line, a.role, a.fn, a.note].join('|')).sort();
-  const want = ['viewer/zz_owner.js|2|owner|zzOwner|the one others call', 'viewer/zz_shapes.js|2|asks|askIt|', 'viewer/zz_shapes.js|5|states|zzStates|read, not computed'];
+  const want = ['viewer/zz_owner.js|2|owner|zzOwner|the one others call', 'viewer/zz_shapes.js|2|asks|api.askIt|', 'viewer/zz_shapes.js|5|states|zzStates|read, not computed'];
   const p1 = pass(JSON.stringify(got) === JSON.stringify(want), 'P1 planted tags read: ' + got.join(' · ') + ' (a tag in a string, in a template, above a variable, in a line comment: no row)');
   const p2 = pass(fx.badAnswers.length === 2 && fx.badAnswers.some(b => b.line === 1 && /precedes no named function/.test(b.why)) && fx.badAnswers.some(b => b.line === 6 && /unknown role/.test(b.why)), 'P2 a doc tag that is not read is listed with its reason: ' + fx.badAnswers.map(b => b.file + ':' + b.line + ' ' + b.why).join(' · '));
   const byRegex = [...FIX['viewer/zz_string.js'].matchAll(/@answers \{(\w+)\} ([a-z ]+)/g)].length;
@@ -62,7 +62,7 @@ function scratch(files) {
   const undeclaredCaught = pass(said.length === 1 && undecl.facts.pairs.filter(p => !p.declared).length === 1, 'P4 a tagged function in an undeclared file is caught, the owner named: ' + (said[0] || CA.findings(undecl.facts).join(' | ')));
   const red2 = pass(undecl.pairs.length > 0 && undecl.pairs.every(p => p.declared) && !undecl.newTables.length, 'red: a contract that reads only "writes <table>" passes that tree');
   const two = judge(await build(Object.assign({}, FIX, { 'viewer/zz_shapes.js': FIX['viewer/zz_shapes.js'].replace('{asks}', '{owner}') })));
-  const p5 = pass(two.facts.seconds.length === 1 && CA.findings(two.facts).some(l => /^FAIL SECOND OWNER: zz level: /.test(l) && l.includes('zz_owner.js zzOwner') && l.includes('zz_shapes.js askIt')), 'P5 a second {owner} is refused: ' + two.facts.seconds.join());
+  const p5 = pass(two.facts.seconds.length === 1 && CA.findings(two.facts).some(l => /^FAIL SECOND OWNER: zz level: /.test(l) && l.includes('zz_owner.js zzOwner') && l.includes('zz_shapes.js api.askIt')), 'P5 a second {owner} is refused: ' + two.facts.seconds.join());
   const gone = judge(await build(Object.assign({}, FIX, { 'viewer/zz_owner.js': FIX['viewer/zz_owner.js'].replace(/zzOwner/g, 'renamed').replace('{owner}', '{asks}') })));
   const p6 = pass(gone.facts.gone.join() === 'zz level: viewer/zz_owner.js zzOwner', 'P6 a fact row whose owner function is gone is listed: ' + gone.facts.gone.join());
 
