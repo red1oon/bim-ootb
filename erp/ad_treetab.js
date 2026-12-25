@@ -69,8 +69,8 @@
   // draw — ADTreePanel.init :100-138. o = { label, tip, expand, insertAfter, moveInto: texts; width; sel: node id; pick: fn(node); moved: fn(list); widthDone: fn(px); icon }
   function draw(host, t, rt, o) {
     var D = host.ownerDocument, el = function (g, c, x) { var e = D.createElement(g); if (c) e.className = c; if (x != null) e.textContent = x; return e; }; host.innerHTML = '';
-    var bar = el('div', 'tp-search'), lab = el('span', 'tp-label', o.label + ':'), inp = el('input'), dd = el('button', 'tp-dd'), body = el('div', 'tp-body'), foot = el('div', 'tp-foot'), tog = el('button', 'tp-expand' + (o.expanded ? ' on' : ''), o.expand); lab.title = o.tip; inp.type = 'text'; inp.setAttribute('data-tree-search', '1'); dd.type = 'button'; dd.appendChild(o.icon('Caret'));
-    bar.appendChild(lab); bar.appendChild(inp); bar.appendChild(dd); tog.type = 'button'; tog.setAttribute('data-tree-expand', '1'); foot.appendChild(tog); host.appendChild(bar); host.appendChild(body); host.appendChild(foot);
+    var bar = el('div', 'tp-search'), lab = el('span', 'tp-label', o.label + ':'), cb = el('span', 'tp-box'), inp = el('input'), dd = el('button', 'tp-dd'), body = el('div', 'tp-body'), foot = el('div', 'tp-foot'), tog = el('button', 'tp-expand' + (o.expanded ? ' on' : ''), o.expand); lab.title = o.tip; inp.type = 'text'; inp.setAttribute('data-tree-search', '1'); dd.type = 'button'; dd.appendChild(o.icon('Caret'));
+    bar.appendChild(lab); cb.appendChild(inp); cb.appendChild(dd); bar.appendChild(cb); tog.type = 'button'; tog.setAttribute('data-tree-expand', '1'); foot.appendChild(tog); host.appendChild(bar); host.appendChild(body); host.appendChild(foot);
     var drag = null, popup = function (id, items, x, y, w) { var old = D.getElementById(id); if (old) old.remove(); if (!items.length) return; var p = el('div', 'idmp-treepop'); p.id = id; p.style.left = x + 'px'; p.style.top = y + 'px'; if (w) p.style.minWidth = w + 'px'; items.forEach(function (i) { var b = el('button', null, i[0]); b.type = 'button'; b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('click', function () { p.remove(); i[1](); }); p.appendChild(b); }); D.body.appendChild(p);
         setTimeout(function () { D.addEventListener('click', function f(e) { if (p.contains(e.target) || e.target === inp || dd.contains(e.target)) return; D.removeEventListener('click', f); p.remove(); }); }, 0); };
     var drop = function (n, to, into) { var ch = move(rt, n, to, into); if (ch) { rows(); o.moved(ch, n); } };
@@ -87,7 +87,7 @@
           var b = r.getBoundingClientRect(); popup('idmp-tree-drop', [[o.insertAfter, function () { drop(m, n, false); }], [o.moveInto, function () { drop(m, n, true); }]], b.left, b.bottom); });
       });
     }
-    var list = function (all) { var b = inp.getBoundingClientRect(); popup('idmp-tree-found', matches(rt, all ? '' : inp.value).map(function (n) { return [n.name, function () { inp.value = n.name; show(n); o.pick(n); }]; }), b.left, b.bottom, b.width); };
+    var list = function (all) { var b = cb.getBoundingClientRect(); popup('idmp-tree-found', matches(rt, all ? '' : inp.value).map(function (n) { return [n.name, function () { inp.value = n.name; show(n); o.pick(n); }]; }), b.left, b.bottom, b.width); };
     inp.addEventListener('input', function () { list(false); }); dd.addEventListener('click', function () { list(true); });
     inp.addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; var m = matches(rt, inp.value).filter(function (n) { return n.name === inp.value; })[0], p = D.getElementById('idmp-tree-found'); if (p) p.remove(); if (m) { show(m); o.pick(m); } });
     tog.addEventListener('click', function () { o.expanded = !o.expanded; tog.classList.toggle('on', o.expanded); setAll(rt, o.expanded); rows(); if (o.toggled) o.toggled(o.expanded); });
