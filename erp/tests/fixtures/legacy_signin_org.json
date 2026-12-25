@@ -1,0 +1,91 @@
+{
+ "source": "running pilot, role page, client 1000000 (legacy Initial Client Setup)",
+ "capturedAt": "2026-12-25T08:46:12.410Z",
+ "users": {
+  "ShopDay1012142417Admin": [
+   {
+    "row": "Tenant",
+    "value": "ShopDay1012142417",
+    "items": [
+     "ShopDay1012142417"
+    ],
+    "off": true
+   },
+   {
+    "row": "Role",
+    "value": "ShopDay1012142417 Admin",
+    "items": [
+     "ShopDay1012142417 Admin",
+     "ShopDay1012142417 User"
+    ],
+    "off": false
+   },
+   {
+    "row": "Org",
+    "value": "*",
+    "items": [
+     "*",
+     "Shop"
+    ],
+    "off": false
+   },
+   {
+    "row": "Warehouse",
+    "items": [],
+    "off": false
+   },
+   {
+    "row": "Language",
+    "value": "English",
+    "items": [
+     "English",
+     "Español (Colombia)"
+    ],
+    "off": false
+   }
+  ],
+  "ShopDay1012142417User": [
+   {
+    "row": "Tenant",
+    "value": "ShopDay1012142417",
+    "items": [
+     "ShopDay1012142417"
+    ],
+    "off": true
+   },
+   {
+    "row": "Role",
+    "value": "ShopDay1012142417 User",
+    "items": [
+     "ShopDay1012142417 User"
+    ],
+    "off": true
+   },
+   {
+    "row": "Org",
+    "value": "Shop",
+    "items": [
+     "Shop"
+    ],
+    "off": true
+   },
+   {
+    "row": "Warehouse",
+    "value": "Standard",
+    "items": [
+     "Standard"
+    ],
+    "off": false
+   },
+   {
+    "row": "Language",
+    "value": "English",
+    "items": [
+     "English",
+     "Español (Colombia)"
+    ],
+    "off": false
+   }
+  ]
+ }
+}
