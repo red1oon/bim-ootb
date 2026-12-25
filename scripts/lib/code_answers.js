@@ -79,8 +79,10 @@ function ownersOf(name, row, answers) {
 }
 
 /** The writers contract's second question kind (gen_code_dict.js judgeWriters calls it): every tagged producer's file is on its fact's line, and one fact has one owner.
- *  -> { pairs: [{fact, file, fn, line, declared, owner}], seconds: ['fact: a | b'], twice, undecided: [fact], gone: ['fact: owner not found'] } */
+ *  -> { pairs: [{fact, file, fn, line, declared, owner}], seconds: ['fact: a | b'], twice, undecided: [fact], gone: ['fact: owner not found'] }; null when the caller holds no tree */
 function judge(res, app) {
+  if (!res.root) return null;   // a one-file reading (advise) judges its writers only
+  app = app || (res.apps && res.apps.length === 1 ? res.apps[0] : undefined);
   const { facts, twice } = factRows(res.root), all = res.answers || [], mine = all.filter(a => !app || a.file.split('/')[0] === app);
   const pairs = mine.map(a => { const row = facts.get(a.fact), o = ownersOf(a.fact, row, all)[0] || ''; return { fact: a.fact, file: a.file, fn: a.fn, line: a.line, declared: !!row && row.files.includes(a.file), owner: o }; });
   const names = [...new Set([...facts.keys()].concat(all.map(a => a.fact)))].sort(), seconds = [], undecided = [], gone = [];

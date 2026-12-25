@@ -15,14 +15,18 @@ const factsOf = (Q, table) => new Q('CF_FactData', 'TableName=?').setParameters(
 
 const ownerText = f => f && f.Owner ? f.Owner : 'undecided';
 const place = a => a.File + (a.Line ? ':' + a.Line : '') + (a.FunctionName ? ' ' + a.FunctionName : '');
+/** Does this dictionary hold the fact tables? One built before T1 does not: the caller says so instead of showing nothing. */
+const has = Q => { try { new Q('CF_Fact').first(); new Q('CF_FactData').first(); new Q('CF_Answer').first(); return true; } catch (e) { return false; } };
 const producer = a => '{' + a.Role + '} ' + place(a);
 
-/** One entry per tagged function of a file and fact: { line (1-based, the function's), fn, fact, title, others, rows (all producers of the fact) }. */
+/** One entry per tagged function of a file and fact: { line (1-based, the function's), fn, fact, title, others, rows (all producers of the fact), tooltip (the same rows, one a line) }. */
 function lensFor(Q, file) {
   return new Q('CF_Answer', 'File=? AND Source=?').setParameters(file, 'tag').setSelectColumns(...COLS).setOrderBy('FunctionLine, Fact').list().map(a => {
     const rows = answers(Q, a.Fact), others = rows.length - 1;
+    const f = factOf(Q, a.Fact);
     return { line: a.FunctionLine, tagLine: a.Line, fn: a.FunctionName, fact: a.Fact, others, rows,
-      title: 'answers: ' + a.Fact + ' · ' + others + ' other producer' + (others === 1 ? '' : 's') + ' · owner ' + ownerText(factOf(Q, a.Fact)) };
+      title: 'answers: ' + a.Fact + ' · ' + others + ' other producer' + (others === 1 ? '' : 's') + ' · owner ' + ownerText(f),
+      tooltip: [a.Fact + (f && f.Means ? ': ' + f.Means : '')].concat(rows.map(r => producer(r) + (r.Note ? ' — ' + r.Note : ''))).join('\n') };
   });
 }
 /** The hover's lines (markdown) for a table that carries facts; [] for one that does not. link(rows) is the caller's: (file, line) -> a link or plain text. */
@@ -49,4 +53,4 @@ function contextLines(Q, file) {
   }
   return L;
 }
-module.exports = { answers, factOf, factsOf, lensFor, hoverLines, contextLines, place };
+module.exports = { has, answers, factOf, factsOf, lensFor, hoverLines, contextLines, place };

@@ -36,12 +36,17 @@ function tableAt(st, lineText, ch) {
 }
 /** Every reading and writing place of a table, writers first: every row that names it, as the CF_Table window counts them (a statement that also holds a run-time name still names this table). */
 function access(st, name) { return new st.Query('CF_TableAccess', 'TableName=?').setParameters(String(name).toLowerCase()).setSelectColumns('File', 'Line', 'FunctionName', 'Mode', 'Certainty').setOrderBy("CASE Mode WHEN 'R' THEN 1 ELSE 0 END, File, Line").list(); }
+/** JASAD T1 / T2: the facts a table carries (devtools/code-facts/facts.js of the tree); none from a tree or a dictionary older than the fact tables. */
+function factLines(st, table, link) {
+  let F; try { F = require(path.join(st.root, 'devtools', 'code-facts', 'facts.js')); } catch (e) { return []; }
+  return F.has(st.Query) ? F.hoverLines(st.Query, table, (file, line, text) => '[' + text + '](' + link(path.join(st.root, file), line) + ')') : [];
+}
 /** The hover text (markdown). link(abs, line) makes a file link. */
 function hover(st, t, link) {
   const rows = access(st, t.Name), w = rows.filter(r => r.Mode !== 'R'), r = rows.filter(x => x.Mode === 'R'), MAX = 8;
   const li = x => '- [' + x.File + ':' + x.Line + '](' + link(path.join(st.root, x.File), x.Line) + ') `' + x.FunctionName + '` · ' + (x.Mode === 'W' ? 'writes' : x.Mode === 'DDL' ? 'creates / alters' : 'reads') + (x.Certainty === 'EXACT' ? '' : ' · ' + x.Certainty);
   return ['**' + t.Name + '** · a table of ' + t.Apps + ' (Code Dictionary)', '', '**' + w.length + '** writing place' + (w.length === 1 ? '' : 's') + ' · **' + r.length + '** reading place' + (r.length === 1 ? '' : 's'), '']
-    .concat(w.slice(0, MAX).map(li)).concat(w.length > MAX ? ['- … and ' + (w.length - MAX) + ' more writers'] : []).concat(['', 'Shift+F12 lists every place · or *Code Facts: Who touches this table*'])
+    .concat(w.slice(0, MAX).map(li)).concat(w.length > MAX ? ['- … and ' + (w.length - MAX) + ' more writers'] : []).concat(factLines(st, t.Name, link)).concat(['', 'Shift+F12 lists every place · or *Code Facts: Who touches this table*'])
     .concat(st.stale ? ['', '_The dictionary was built at ' + st.head.slice(0, 9) + ', this folder is at ' + st.treeHead.slice(0, 9) + ': run ' + BUILD + '._'] : []).join('\n');
 }
 /** Where the table's name stands on a line of its file (for a reference location). */

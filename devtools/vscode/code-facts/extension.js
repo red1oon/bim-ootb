@@ -350,7 +350,7 @@ function activate(context) {
       return null;
     }
     const rel = path.relative(sourceRoot, editor.document.uri.fsPath).split(path.sep).join('/');
-    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs() });
+    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs(), dict: await dictLoad(false) });
     try {
       await vscode.env.clipboard.writeText(r.text);
       const doc = await vscode.workspace.openTextDocument({ content: r.text, language: 'markdown' });
@@ -447,12 +447,21 @@ function activate(context) {
       return [new vscode.CodeLens(new vscode.Range(at, 0, at, 0), { title: RW.lensTitle(p), tooltip: 'From the PROVES: lines of the witnesses and their last recorded runs on this machine' + (p.names ? '; ' + p.names + ' more only name the file' : '') + '. Click: the impact of the first function.', command: 'codeFacts.impactHere', arguments: [rel, at + 1] })];
     } catch (e) { return []; }
   }
+  // JASAD T1: above a function tagged @answers, the fact, how many others produce it and its owner (devtools/code-facts/facts.js); Enter lists them, each a jump.
+  function answersLens(document) {
+    const st = dictState; if (!st || !st.ok || !document.uri || !document.uri.fsPath.startsWith(st.root + path.sep)) return [];
+    try {
+      const rel = path.relative(st.root, document.uri.fsPath).split(path.sep).join('/'), F = require(path.join(st.root, 'devtools', 'code-facts', 'facts.js')); if (!F.has(st.Query)) return [];
+      return F.lensFor(st.Query, rel).filter(l => l.line <= document.lineCount && document.lineAt(l.line - 1).text.includes(l.fn))   // the text moved since the dictionary was built: no lens on a wrong line
+        .map(l => new vscode.CodeLens(new vscode.Range(l.line - 1, 0, l.line - 1, 0), { title: l.title, tooltip: l.tooltip, command: 'codeFacts.askSaved', arguments: ['answers', [l.fact]] }));
+    } catch (e) { return []; }
+  }
   const lensChanged = new vscode.EventEmitter();
   context.subscriptions.push(lensChanged);
   context.subscriptions.push(vscode.languages.registerCodeLensProvider(JS, {
     onDidChangeCodeLenses: lensChanged.event,
     provideCodeLenses(document) {
-      return proofLens(document).concat(lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
+      return proofLens(document).concat(answersLens(document)).concat(lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
         { title: lensIndex.title(l), tooltip: 'From ' + l.logName + ' line ' + l.logLine + ', made at commit ' + l.commit + '. This file is unchanged since.', command: 'codeFacts.openLogLine', arguments: [l.log, l.logLine] })));
     }
   }));
