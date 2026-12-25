@@ -1,6 +1,6 @@
 {
  "app": "erp", "schema": 1, "sw": "erp/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
- "depsReview": {"by":"parity lane (one new row re-read: PaymentTermValidate.js needs ad_process.js at load)","on":"2026-12-24","tool":"80ec4a585318250d3bdb7255b343a7944453f49c3fdb0d6e3b866e521d0f7cce"},
+ "depsReview": {"by":"parity lane (five new rows re-read: create_from.js takes LayeredRegistry and AdDisplay at load, create_from_statement.js takes CreateFrom, ModelTrade and AdDisplay at load)","on":"2026-12-25","tool":"00c3dfe9b3bd915b96c803c0cf9da3ebc4bb8b08a5e2e059393bc4277d04723e"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
   "capex/dash.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["capex/adapters.js","capex/tiles.js"],"uses":["capex/pa_tiles.js","erp/ad_callout.js","erp/goal_engine.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
