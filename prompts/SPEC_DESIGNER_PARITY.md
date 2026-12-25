@@ -456,6 +456,29 @@ equal main's in 1,000 of 1,000; L, U, T, plus and 1,200 random outlines (400 of 
 As built, beyond the text above: a corner on a straight line is refused `roof-corner-on-line`; an overhang that closes a notch is refused `outline-collapses`; a gable click beside an inward corner is
 refused at the click and the drawing goes on; `offset=2.8` on a ceiling now reaches its height (the wall's `o=` handler used to catch it and refuse); the Outliner shows the area as edited.
 
+### §2d COLUMNS AND BEAMS BY SECTION (spec 2026-12-25, before any code; MODELLER_MASTER row 28, SPEC_PALETTE_LIBRARY P5)
+**Issue:** a frame cannot be drawn: there is no column or beam tool, and the Palette does not list the sections a model holds.
+**Measured 2026-12-25** (served geometry files, smallest box round each mesh's section): every column and beam has its real mesh (Hospital 349 columns, Garage 140 columns + 195 beams, Duplex 8 beams). The files write one TYPE per
+piece (Hospital: 349 types for 349 columns), so a type list is useless; by family and size name there are 14, 9 + 10 and 2. The section is in the mesh: `475 x 475mm` = 0.475 x 0.475, `24 x 24` = 0.610 x 0.610, `HSS8X8X1/4` = 0.203
+square, `W410X60` = 0.178 x 0.407. Pieces cut by a floor or a wall read smaller (`475 x 475mm`: 0.288 x 0.475 on 18 of 167), so one piece is not evidence of the size: the commonest section of a name is.
+**A. The section entry (Palette).** Per family and size name: every piece's mesh is cut square to its length at mid-length; the outline(s) of the cut, holes included, is that piece's section. The entry takes the section most pieces of the
+name share (1 mm); `n of N` is shown. Under half of the pieces: YELLOW (the user can type a section instead). No closed cut: greyed `section-not-closed`. Never read from the name's text.
+**B. The tool.** Column: pick a section (or type `b x d` or a diameter), click a point; it stands on the active level and its top follows the level above, as a wall's; no level above: the typed height. Beam: two clicks, its top at the
+level's height plus a typed offset. R turns a column 90 degrees. Snaps: the grid and wall ends, the ones the Wall tool has.
+**C. Rows.** `GEOM_COLUMN {section, at, rot, height, base, top?}` and `GEOM_BEAM {section, line, base, offset}`, `section = {rings: [outer, ...holes], name}`; the type row as for a wall (§4). One owner of the shape: `section_geom.js` (the fold
+extrudes its rings, the writer writes the same rings). `GEOM_PARAM` paths: height, rot, base.z. Export: IfcColumn / IfcBeam, an IfcArbitraryProfileDefWithVoids (or closed) extrusion, IfcColumnType / IfcBeamType.
+**Refused:** `no-section`, `zero-length`, `no-height`, `section-self-intersecting`.
+**Witness W-COLUMN-BEAM (node):** K1 the sections above, read off the meshes, against the sizes measured by an independent smallest box · K2 volume = section area x length, holes counted · K3 a level move changes the column's height ·
+K4 two beams of one section: one type row · K5 undo, save, reopen · K6 the IFC file reads back at the same volumes and classes · K7 refusals; and one real-page run by clicks. **Red on main:** no such tool.
+**K1 RESULT 2026-12-26: the section is readable; the maths is BUILT, nothing is wired yet.** `modeller/section_geom.js` (`sectionOf`, `pick`), W-SECTION-GEOM `pass=13 fail=0 verdict=PASS`: Garage `24 x 24` 0.6096 square on 120 of 120,
+precast `15 x 28` 0.381 x 0.711 on 63 of 64 (the box round the whole piece had read 0.922 x 0.943: the mid-length cut is the right measure), the steel tubes with their hole, the I-beams to the millimetre. Hospital is YELLOW: walls cut its
+columns, 31 of 167 of `475 x 475mm` and 5 of 56 of `500 x 500mm` are whole; they still win over every cut shape. Pieces refused: Hospital 155 of 349 (132 in separate parts, 23 open), Garage 31 of 335 (open, 30 of them the `8" x 8"w` beam: cause not looked at).
+**COLUMN RESULT 2026-12-26: BUILT (A and the column; the beam is next).** `modeller/tests/witness_column.js` `pass=24 fail=0 verdict=PASS` (Hospital, Garage), `witness_column_page.js` 6 / 0 by clicks in the real page. As built: the Column button
+beside Roof; a section from the Palette ("Column sections", one line per family and size, `31 of 167 agree` in yellow where walls cut most of them) or typed (`0.3x0.5`, `0.4`, `d0.4` = 64 sides); R turns the next one; its top = the chosen level,
+else the typed height, else the next level above the chosen one. With NO level chosen the height must be typed: an opened model's first storey can stand 160 m above z 0. A round section is a 64-sided outline, not a true circle.
+**▶ NEXT:** `GEOM_BEAM` (two clicks) on the same section entries: `sectionEntries` reads IfcColumn only today.
+**Order:** A, then the column, then the beam, one pull request each. **Out of scope:** sloped beams, connections, reinforcement, joining a beam's end to its column.
+
 ## §3 Change a dimension after placing — `GEOM_PARAM` · size S–M · order 2
 
 **User-visible.** Select a drawn wall, slab or roof. The Properties panel shows each editable value with its SOURCE: row,

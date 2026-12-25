@@ -71,7 +71,7 @@ async function skeleton() {
     'gable beside the inward corner=' + re({ gable: [2] }) + ' gable elsewhere=' + re({ gable: [0] }) + ' corner on a line=' + re({}, [[0, 0], [2, 0], [4, 0], [4, 3], [0, 3]]) + ' notch closed by the overhang=' + re({ overhang: 3 }, SHAPES.U) + ' drawn clockwise=' + re({}, [...L].reverse()));
   // the solid and the file, through the real tool
   const NP = require('./node_page.js'), P = await NP.page({ src: SRC }), O = P.O, B = window.Bonsai, u = {}, W = await P.tool(); await O.setModelKey('roofsk');
-  ['mode', 'kind', 't', 'h', 'st', 'so', 'rt', 'rp', 'ro', 'rz', 'len', 'ang', 'ty', 'tname', 'tlay', 'lv', 'lname', 'lz', 'lset', 'top'].forEach(k => { u[k] = { value: '', style: {}, options: [], querySelector: () => ({ textContent: '' }) }; }); W._ui = u;
+  ['mode', 'kind', 't', 'h', 'st', 'so', 'rt', 'rp', 'ro', 'rz', 'cs', 'len', 'ang', 'ty', 'tname', 'tlay', 'lv', 'lname', 'lz', 'lset', 'top'].forEach(k => { u[k] = { value: '', style: {}, options: [], querySelector: () => ({ textContent: '' }) }; }); W._ui = u;
   W.toggle(true, { btns: {} }, 'roof'); W.cycleMode('polygon'); u.rt.value = '0.2'; u.rp.value = '30'; u.ro.value = '0.4'; u.rz.value = '3';
   const want = {}; let k = 0;
   for (const name of ['L', 'L equal legs', 'U', 'T', 'plus']) {

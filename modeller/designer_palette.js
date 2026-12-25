@@ -29,10 +29,10 @@
     IfcDoorType: 'IfcDoorType', IfcDoorStyle: 'IfcDoorType', IfcWindowType: 'IfcWindowType', IfcWindowStyle: 'IfcWindowType' };
   // §6b (SPEC_PALETTE_LIBRARY.md — Witness: W-PALETTE-FURNITURE): types whose parts stand on a surface, in no host's opening
   var FREE = { IfcFurnitureType: 1, IfcSystemFurnitureElementType: 1, IfcSanitaryTerminalType: 1, IfcElectricApplianceType: 1 };
-  var DRAWN = { IfcWallType: 1, IfcSlabType: 1, IfcCoveringType: 1, IfcRoofType: 1 }, COMP = { IfcDoorType: 'IfcDoor', IfcWindowType: 'IfcWindow' };
-  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcDoorType: 'Door types', IfcWindowType: 'Window types',
+  var DRAWN = { IfcColumnType: 1, IfcWallType: 1, IfcSlabType: 1, IfcCoveringType: 1, IfcRoofType: 1 }, COMP = { IfcDoorType: 'IfcDoor', IfcWindowType: 'IfcWindow' };
+  var LABEL = { IfcWallType: 'Wall types', IfcSlabType: 'Slab types', IfcCoveringType: 'Covering types', IfcRoofType: 'Roof types', IfcColumnType: 'Column sections', IfcDoorType: 'Door types', IfcWindowType: 'Window types',
     IfcFurnitureType: 'Furniture types', IfcSystemFurnitureElementType: 'System furniture types', IfcSanitaryTerminalType: 'Sanitary types', IfcElectricApplianceType: 'Appliance types' };
-  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcDoorType', 'IfcWindowType'].concat(Object.keys(FREE));
+  var ORDER = ['IfcWallType', 'IfcSlabType', 'IfcCoveringType', 'IfcRoofType', 'IfcColumnType', 'IfcDoorType', 'IfcWindowType'].concat(Object.keys(FREE));
 
   function fnv(s, h) { h = h == null ? 0x811c9dc5 : h; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
   function keyOf(parts) { var s = JSON.stringify(parts); return 'p' + ('0000000' + fnv(s).toString(16)).slice(-8) + ('0000000' + fnv(s, 0x6c62272e).toString(16)).slice(-8); }
@@ -177,19 +177,39 @@
     });
   }
 
+  // §2d A (SPEC_DESIGNER_PARITY.md — Witness: W-COLUMN-BEAM): the column sections the model holds, by family and size name (the files write one type per piece). Each
+  // piece's mesh is cut at mid-length (section_geom.js); the shape most pieces of the name share is the section; fewer than half: YELLOW. The meshes: the served geometry
+  // file kept since Open, else the opened database itself (a user's own IFC).
+  function sectionEntries(db, model) {
+    var SG = window.SectionGeom, RG = window.RealGeometry, out = [], skipped = {}, by = {}, g = null;
+    if (!SG || !RG || !has(db, 'element_instances')) return { entries: out, skipped: skipped };
+    q(db, "SELECT m.element_name, i.geometry_hash FROM elements_meta m JOIN element_instances i ON i.guid = m.guid WHERE m.ifc_class = 'IfcColumn' ORDER BY m.guid").forEach(function (v) { var n = String(v[0] || 'Column').replace(/:\d+$/, ''); (by[n] = by[n] || []).push(v[1]); });
+    var names = Object.keys(by).sort(); if (!names.length) return { entries: out, skipped: skipped };
+    if (window.__dwGeoBuf) g = new window.SQL.Database(new Uint8Array(window.__dwGeoBuf));
+    var all = {}, geo, memo = {}; names.forEach(function (n) { by[n].forEach(function (h) { if (h) all[h] = 1; }); });
+    try { geo = RG.resolveHashes(g || db, Object.keys(all)); } finally { if (g) g.close(); }
+    names.forEach(function (n) {
+      var L = by[n].map(function (h) { return memo[h] || (memo[h] = geo[h] ? SG.sectionOf(geo[h].positions, geo[h].faces, 2) : { ok: false, reason: 'no-mesh' }); }), G = SG.pick(L), e = { cls: 'IfcColumnType', kind: 'section', name: n, n: L.length, params: {}, source: { model: model, type_name: n } };
+      if (!G.length) { e.greyed = L.every(function (s) { return s.reason === 'no-mesh'; }) ? 'entry-no-real-mesh' : 'section-not-closed'; e.why = 'no piece of it gives a closed section when cut at mid-length'; }
+      else { var s = G[0].s; e.params.section = { name: n, b: r6(s.b), d: r6(s.d), rings: s.rings.map(function (r) { return r.map(function (p) { return [r6(p[0]), r6(p[1])]; }); }) }; e.agree = G[0].n; if (2 * e.agree < L.length) e.yellow = true; }
+      e.key = keyOf([e.cls, n, e.params.section || null]); out.push(e);
+    });
+    return { entries: out, skipped: skipped };
+  }
+
   // "Add this model's types to my palette"
   async function addModelTypes() {
     var t0 = performance.now(), OB = window.OpenBuildingDb, db = OB ? await OB.get() : null, model = window.__dwName || null;
     if (!db) { console.log(TAG + '-REFUSE reason=no-model (no opened building: open a model first)'); return { ok: false, reason: 'no-model', why: 'open a model first: its types are read from its own database' }; }
     var tp = [performance.now()], mark = function () { tp.push(performance.now()); };
-    var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries, freeEntries(db, model)); mark();
+    var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries, freeEntries(db, model)); mark(); if (window.Bonsai.wallGeom) await window.Bonsai.wallGeom(); all = all.concat(sectionEntries(db, model).entries); mark();
     if (!all.length) { console.log(TAG + '-REFUSE reason=no-types-in-model model=' + model + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) + ' (nothing added)'); return { ok: false, reason: 'no-types-in-model', why: 'this model states no type, no layer set and no door / window type' }; }
     await ready();
     var had = {}; (_cache || []).forEach(function (e) { had[e.key] = 1; });
     var now = new Date().toISOString(); all.forEach(function (e) { e.added = now; });
     await tx('readwrite', function (s) { all.forEach(function (e) { s.put(e); }); return null; });
     _cache = null; _readyP = null; await ready(); mark();
-    console.log(TAG + '-ADD-PHASE model=' + model + ' open=' + Math.round(tp[0] - t0) + ' drawnEntries=' + Math.round(tp[1] - tp[0]) + ' componentEntries=' + Math.round(tp[2] - tp[1]) + ' freeEntries=' + Math.round(tp[3] - tp[2]) + ' store=' + Math.round(tp[4] - tp[3]) + ' (ms)');
+    console.log(TAG + '-ADD-PHASE model=' + model + ' open=' + Math.round(tp[0] - t0) + ' drawnEntries=' + Math.round(tp[1] - tp[0]) + ' componentEntries=' + Math.round(tp[2] - tp[1]) + ' freeEntries=' + Math.round(tp[3] - tp[2]) + ' sections=' + Math.round(tp[4] - tp[3]) + ' store=' + Math.round(tp[5] - tp[4]) + ' (ms)');
     var byClass = {}, greyed = {}, fresh = 0, verts = 0;
     all.forEach(function (e) { byClass[e.cls] = (byClass[e.cls] || 0) + 1; if (e.greyed) greyed[e.greyed] = (greyed[e.greyed] || 0) + 1; if (!had[e.key]) fresh++; if (e.mesh) verts += e.mesh.v.length / 3; });
     var ms = Math.round(performance.now() - t0);
@@ -204,7 +224,8 @@
   function typeRow(e, typed) {
     typed = typed || {};
     var P = {};
-    if (e.kind === 'drawn') {
+    if (e.kind === 'section') { if (!e.params.section) return { ok: false, reason: e.greyed || 'no-section', why: e.name + ': ' + e.why }; P.section = e.params.section; }
+    else if (e.kind === 'drawn') {
       if (e.params.layers) P.layers = e.params.layers.map(function (l) { return { material: l.material, thickness: l.thickness }; });
       else if (+typed.thickness > 0) P.thickness = +typed.thickness;
       else return { ok: false, reason: 'no-thickness', why: e.name + ' states no layers: type a thickness first' };
@@ -288,6 +309,7 @@
   // ── the panel ──
   function fmt(v) { return (Math.round(v * 1000) / 1000).toString(); }
   function describe(e) {
+    if (e.kind === 'section') return (e.params.section ? fmt(e.params.section.b) + ' × ' + fmt(e.params.section.d) + ' m' + (e.params.section.rings.length > 1 ? ' hollow' : '') + ' · ' + e.agree + ' of ' + e.n + ' agree' + (e.yellow ? ': check it, or type one' : '') : e.n + ' pieces') + ' · in ' + (e.source && e.source.model || '?');
     if (e.kind === 'drawn') return (e.params.layers ? fmt(e.params.thickness) + ' m · ' + e.params.layers.length + ' layer' + (e.params.layers.length > 1 ? 's' : '') : 'no layers') + (e.params.height ? ' · h ' + fmt(e.params.height) + ' (from ' + e.heightFrom + ')' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?');
     return (e.params && e.params.opening ? fmt(e.params.opening[0]) + ' × ' + fmt(e.params.opening[1]) + ' m' : '') + (e.mesh ? ' · mesh ' + (e.mesh.v.length / 3) + ' v' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?') + (e.openingOther ? ' · ' + e.openingOther + ' with another opening' : '');
   }
@@ -298,7 +320,7 @@
     L.forEach(function (e) {
       if (e.cls !== cur) { cur = e.cls; h += '<div class="pal-h" style="margin:8px 0 3px;font-weight:600;opacity:.85">' + (LABEL[cur] || cur) + '</div>'; }
       var on = placing && placing.key === e.key;
-      h += '<div class="pal-row" data-key="' + e.key + '" data-cls="' + e.cls + '" title="' + String(e.greyed ? e.why : e.name).replace(/"/g, '&quot;') + '" style="padding:4px 6px;border-radius:5px;cursor:pointer;' + (e.greyed ? 'opacity:.45;' : '') + (on ? 'background:#2d5a8a;' : '') + '">' +
+      h += '<div class="pal-row" data-key="' + e.key + '" data-cls="' + e.cls + '" title="' + String(e.greyed ? e.why : e.name).replace(/"/g, '&quot;') + '" style="padding:4px 6px;border-radius:5px;cursor:pointer;' + (e.greyed ? 'opacity:.45;' : '') + (on ? 'background:#2d5a8a;' : '') + (e.yellow ? 'color:#e6c84f;' : '') + '">' +
         '<div>' + String(e.name).replace(/[<&]/g, '') + '</div><div style="font-size:11px;opacity:.7">' + describe(e).replace(/[<&]/g, '') + (e.greyed ? ' · ' + e.greyed : '') + '</div></div>';
     });
     _ui.list.innerHTML = h;
@@ -347,7 +369,7 @@
     _ui.list.addEventListener('click', function (ev) {
       var row = ev.target.closest && ev.target.closest('.pal-row'); if (!row) return; var e = get(row.getAttribute('data-key')); if (!e) return;
       console.log(TAG + ' pick entry=' + e.key + ' cls=' + e.cls + ' "' + e.name + '"' + (e.greyed ? ' greyed=' + e.greyed : ''));
-      if (DRAWN[e.cls]) { stopPlacing(true); if (_ctx && _ctx.useDrawnType) _ctx.useDrawnType(e.key, e.cls); return; }
+      if (DRAWN[e.cls]) { if (e.kind === 'section' && e.greyed) { if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — ' + e.why); return; } stopPlacing(true); if (_ctx && _ctx.useDrawnType) _ctx.useDrawnType(e.key, e.cls); return; }
       if (COMP[e.cls] || e.free) { if (placing && placing.key === e.key) stopPlacing(); else if (e.greyed) { if (_ctx && _ctx.setStat) _ctx.setStat('Palette: ' + e.name + ' — ' + e.why); } else startPlacing(e.key); return; }
     });
     return _ui;
