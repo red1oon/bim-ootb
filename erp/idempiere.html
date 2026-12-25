@@ -3202,8 +3202,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _paneHide() { var b = $('idmp-detail-bar'), d = $('idmp-detail'); if (b) b.style.display = 'none'; if (d) { d.style.display = 'none'; d.innerHTML = ''; } _frameDrop(); }
   function _paneOpen(id) { var U = window.DesktopFrame, v = U && U.userPref ? (_sqlRows("SELECT value AS v FROM ad_preference WHERE attribute='" + id + "|DetailPane.IsOpen' AND ad_window_id=" + Number(_activeWin) + ' AND ad_user_id=' + Number((window.APP || {}).actor) + " AND isactive='Y'")[0] || {}).v : null; return window.innerWidth <= 760 ? false : v !== 'N'; }
   function _paneHeight(ow, i) {   // the height the bar was dragged to; none = the theme's 35 %, for a child tab opened as the window's tab its least height (recorded in 12 of 12 states)
-    var h = (ow.paneH || {})[i], own = h == null && ((ow.win.tabs[i] || {}).tabLevel || 0) > 0 ? PANE_MIN : h, d = $('idmp-detail'), c = $('idmp-content'), room = c.offsetHeight + d.offsetHeight + $('idmp-detail-bar').offsetHeight - 8; if (h != null) h = ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room));
-    d.style.flex = own != null ? '0 0 ' + own + 'px' : ''; c.style.padding = h != null && room - h < 28 ? '0 14px' : '';
+    var h = (ow.paneH || {})[i], d = $('idmp-detail'), c = $('idmp-content'), room = c.offsetHeight + d.offsetHeight + $('idmp-detail-bar').offsetHeight - 8; if (h != null) h = ow.paneH[i] = Math.max(PANE_MIN, Math.min(h, room));
+    var own = h == null && ((ow.win.tabs[i] || {}).tabLevel || 0) > 0 ? PANE_MIN : h; d.style.flex = own != null ? '0 0 ' + own + 'px' : ''; c.style.padding = h != null && room - h < 28 ? '0 14px' : '';
   }
   // ADTabpanel.onPageDetached :2327-2341: when a window is closed, the height of each open pane that was given one, and the width of each tree panel, become the user's preferences
   function _keepSizes(windowId) {
