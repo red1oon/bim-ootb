@@ -123,10 +123,17 @@
       // MRole.setInitialDefaults USERLEVEL_Organization '  O' (MRole.java:339). Were '  C' / '   O' — not iDempiere values:
       // ad_access.canView reads char 1 = C, char 2 = O, so '  C' could not write any Client+Org (AccessLevel 3) table
       // (§CRUD-GATE … reason=wrong-accesslevel on M_PriceList update, measured).
-      create('ad_role', { ad_role_id: roleAdminId, ad_client_id: clientId, name: clientName + ' Admin', userlevel: ' CO' }),
-      create('ad_role', { ad_role_id: roleUserId, ad_client_id: clientId, name: clientName + ' User', userlevel: '  O' }),
+      create('ad_role', { ad_role_id: roleAdminId, ad_client_id: clientId, name: clientName + ' Admin', userlevel: ' CO',
+        preferencetype: 'C', isshowacct: 'Y', isaccessadvanced: 'Y', isclientadministrator: 'Y' }),   // MSetup.java:258-262
+      create('ad_role', { ad_role_id: roleUserId, ad_client_id: clientId, name: clientName + ' User', userlevel: '  O',
+        isaccessadvanced: 'N', isclientadministrator: 'N' }),   // MSetup.java:289-290
+      // MSetup.java:273-303 MRoleOrgAccess: Admin on org 0 and the org, User on the org. The rows of MRole.afterSave (SuperUser, the access rows) come at the install, where the dictionary is: ad_role_access_overlay.js rolesCreated
+      create('ad_role_orgaccess', { ad_role_id: roleAdminId, ad_client_id: clientId, ad_org_id: 0, isreadonly: 'N' }),
+      create('ad_role_orgaccess', { ad_role_id: roleAdminId, ad_client_id: clientId, ad_org_id: orgId, isreadonly: 'N' }),
+      create('ad_role_orgaccess', { ad_role_id: roleUserId, ad_client_id: clientId, ad_org_id: orgId, isreadonly: 'N' }),
       adminUserOp = create('ad_user', { ad_user_id: userId, ad_client_id: clientId, name: adminUser }),   // c_bpartner_id set by G8 (MSetup.java:1410 UPDATE AD_User SET C_BPartner_ID)
-      create('ad_user_roles', { ad_user_id: userId, ad_role_id: roleAdminId, ad_client_id: clientId }),
+      create('ad_user_roles', { ad_user_id: userId, ad_role_id: roleAdminId, ad_client_id: clientId }),   // MSetup "ClientUser - Admin & User"
+      create('ad_user_roles', { ad_user_id: userId, ad_role_id: roleUserId, ad_client_id: clientId }),
       // FS-12: MSetup.java:1286-1292 — an MLocation(country, region, city) and UPDATE AD_OrgInfo SET C_Location_ID (Tax.get's bill-from).
       // The row's table is AD_OrgInfo (MOrgInfo); it was emitted as 'ad_org_info', which no resident schema carries, so
       // mergeGenesisInto skipped it (honest skip) — a born org had NO AD_OrgInfo row at all (Tax.get: TaxCriteriaNotFound).
@@ -431,7 +438,7 @@
     return {
       input: { clientName: clientName, currencyId: ccyId, currencyPrecision: ccyPrec, currencyIso: ccyIso, adminUser: adminUser, dateAcct: dateAcct, countryId: countryId },
       groups: groups, tip: parent, trees: treeIds,
-      refs: { clientId: clientId, orgId: orgId, roleAdminId: roleAdminId, userId: userId, salesRepBpartnerId: bpSrId,
+      refs: { clientId: clientId, orgId: orgId, roleAdminId: roleAdminId, roleUserId: roleUserId, userId: userId, salesRepBpartnerId: bpSrId,
               acctSchemaId: asId, bpartnerId: bpId, productId: prodId, priceListId: plId, priceListVersionId: plvId, bpLocationId: bpLocId,
               taxId: taxId, taxCategoryId: taxCatId, paymentTermId: payTermId, doctypeAriId: dtAriId, doctypes: doctypes, warehouseId: whId, periodId: periodId,
               ev: evByValue, vc: vcByColumn }
@@ -646,42 +653,6 @@
     return n;
   }
 
-  // ── grantFullAccess — grant the born admin role access to the SHARED (System/client-0) dictionary ────────────
-  //   A born tenant SHARES client-0's AD_Window/Process/Form, but the menu is role-scoped via AD_*_Access — with
-  //   none, the tenant logs in to an EMPTY menu (can't work). iDempiere's InitialClientSetup grants the new client
-  //   admin role access to the dictionary; this replicates that at INSTALL time (where the resident db with the
-  //   System dictionary is available — genesis has no db at birth). NON-INVENT: we read the EXISTING System rows
-  //   and grant them (IsActive='Y'), exactly the setup default; INSERT OR IGNORE on the composite PK = idempotent.
-  function grantFullAccess(db, roleId, clientId, orgId) {
-    var n = 0;
-    function grant(srcTbl, accTbl, idCol, extra, andWhere) {
-      var src; try { src = db.prepare('SELECT ' + idCol + ' AS id FROM ' + srcTbl + " WHERE IsActive='Y'" + (andWhere ? ' AND ' + andWhere : '')).all(); } catch (e) { src = []; }
-      src.forEach(function (r) {
-        if (r.id == null) return;
-        var cols = ['AD_Client_ID', 'AD_Org_ID', 'AD_Role_ID', idCol, 'IsActive'].concat(Object.keys(extra || {}));
-        var vals = { c: clientId, o: orgId || 0, r: roleId, k: r.id };
-        var ph = ['@c', '@o', '@r', '@k', "'Y'"]; Object.keys(extra || {}).forEach(function (e) { ph.push("'" + extra[e] + "'"); });
-        try { db.prepare('INSERT OR IGNORE INTO ' + accTbl + ' (' + cols.join(',') + ') VALUES (' + ph.join(',') + ')').run(vals); n++; } catch (e) {}
-      });
-    }
-    grant('AD_Window', 'AD_Window_Access', 'AD_Window_ID', { IsReadWrite: 'Y' });
-    // a process is granted only when its AccessLevel is one the role's UserLevel allows: MRole.updateAccessRecords, ported in model_master.js:518-525 (' CO' -> 7,6,3,2,1; 'S  ' -> 4,7,6; ' C ' -> 7,6,3,2). Before this every active process went to the born role, System-level ones (4) included (bim-compiler prompts/SQL_DOCTOR.md §D10.17).
-    var _rl; try { _rl = db.prepare('SELECT UserLevel AS u FROM AD_Role WHERE AD_Role_ID = ' + Number(roleId)).all()[0]; } catch (e) { _rl = null; }
-    var _lv = _rl && _rl.u, _al = _lv === 'S  ' ? ['4', '7', '6'] : _lv === ' C ' ? ['7', '6', '3', '2'] : _lv === ' CO' ? ['7', '6', '3', '2', '1'] : null;
-    if (_al) grant('AD_Process', 'AD_Process_Access', 'AD_Process_ID', {}, "AccessLevel IN ('" + _al.join("','") + "')");
-    else grant('AD_Process', 'AD_Process_Access', 'AD_Process_ID', {});   // a role with no known UserLevel keeps the old behaviour (named gap: the born role's level was not readable)
-    grant('AD_Form', 'AD_Form_Access', 'AD_Form_ID', {});
-    try { db.prepare("INSERT OR IGNORE INTO AD_Role_OrgAccess (AD_Client_ID,AD_Org_ID,AD_Role_ID,IsActive) VALUES (@c,@o,@r,'Y')")
-      .run({ c: clientId, o: orgId || 0, r: roleId }); } catch (e) {}
-    // MRole.updateAccessRecords' sqlDocAction (MRole.java:582-598): the role may run every Document Action on every active DocType of its client. Without these rows the host's DocAction list
-    //   (MRole.checkActionAccess over the login role, WDocActionPanel.java:185-205; study 2.5) offers NOTHING, so a born tenant could not Complete any document (W-ERP-FIRST-SETUP S15b, found 2026-10-28).
-    try { db.prepare("INSERT OR IGNORE INTO AD_Document_Action_Access (AD_Client_ID,AD_Org_ID,IsActive,C_DocType_ID,AD_Ref_List_ID,AD_Role_ID) " +
-      "SELECT @c,0,'Y',d.C_DocType_ID,a.AD_Ref_List_ID,@r FROM C_DocType d, AD_Ref_List a WHERE d.AD_Client_ID=@c AND d.IsActive='Y' AND a.AD_Reference_ID=135")
-      .run({ c: clientId, r: roleId }); } catch (e) { console.log('§GENESIS-DOCACTION-ACCESS role=' + roleId + ' FAILED ' + (e && e.message)); }
-    try { var nd = db.prepare('SELECT count(*) AS n FROM AD_Document_Action_Access WHERE AD_Role_ID=@r').get({ r: roleId }); console.log('§GENESIS-DOCACTION-ACCESS role=' + roleId + ' client=' + clientId + ' rows=' + (nd && nd.n)); } catch (e) {}
-    return n;
-  }
-
   // ── signHead — sign the genesis head tip (the signed bundle); isomorphic webcrypto (node + browser) ─────────
   async function signHead(groups) {
     if (typeof global.crypto === 'undefined' || !global.crypto.subtle) {
@@ -759,7 +730,7 @@
   function treeTypesFrom(db) { try { return (db.prepare("SELECT value AS v, name AS n FROM ad_ref_list WHERE ad_reference_id=120 AND isactive='Y' ORDER BY value").all() || []).map(function (r) { return [r.v, r.n]; }); } catch (e) { return []; } }
   var _api = { treeTypesFrom: treeTypesFrom, birthTenant: birthTenant, parseCoA: parseCoA, foldGenesis: foldGenesis, signHead: signHead, IdGen: IdGen, sha256: sha256,
     rebandGenesis: rebandGenesis, mergeGenesisInto: mergeGenesisInto, nextClientId: nextClientId,
-    grantFullAccess: grantFullAccess, b3: b3, buildPostingDb: buildPostingDb, postSampleInvoice: postSampleInvoice };
+    b3: b3, buildPostingDb: buildPostingDb, postSampleInvoice: postSampleInvoice };
   if (typeof module !== 'undefined' && module.exports) module.exports = _api;
   else global.Genesis = _api;
 
