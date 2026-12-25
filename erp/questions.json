@@ -31,7 +31,7 @@
   {"question":"writes ad_process","owners":["erp/ad_ctxhelp_app_rows.js","erp/tools/build_help_pack.js"]},
   {"question":"writes ad_process_access","owners":["erp/ad_role_access_overlay.js","erp/pipo_packin.js"]},
   {"question":"writes ad_role","owners":["erp/genesis_dict.js","erp/ws_agent.js","erp/ws_policy.js"]},
-  {"question":"writes ad_role_orgaccess","owners":["erp/genesis.js","erp/ws_agent.js"]},
+  {"question":"writes ad_role_orgaccess","owners":["erp/genesis_dict.js","erp/ws_agent.js"]},
   {"question":"writes ad_rule","owners":["erp/ad_rule.js"]},
   {"question":"writes ad_sequence","owners":["erp/genesis_dict.js","erp/pipo_packin.js","erp/team_docno.js"]},
   {"question":"writes ad_sysconfig","owners":["erp/ws_server.js"]},
