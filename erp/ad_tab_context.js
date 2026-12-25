@@ -25,6 +25,14 @@
     return store;
   }
 
+  // row — the record as the window's context has it: a stored column that is no field of the tab never reaches the context (GridField.updateContext), so it must not hide the value set here
+  //   (c_order holds an unused OrderType column). ctx: the names set, any case; isField(name) -> the tab has it as a field.
+  function row(rec, ctx, isField) {
+    var set = names().filter(function (n) { return (n in ctx || n.toLowerCase() in ctx) && !isField(n); }).map(function (n) { return n.toLowerCase(); }), o = {}, k; if (!rec || !set.length) return rec;
+    for (k in rec) if (set.indexOf(k.toLowerCase()) < 0) o[k] = rec[k];
+    return o;
+  }
+
   // GridTab.java:2092-2124 "Load Order Type from C_DocTypeTarget_ID"
   define('C_Order', { sets: ['OrderType'], load: function (get, q) {
     var target = Number(get('C_DocTypeTarget_ID')) || 0; if (target === 0) return null;
@@ -37,7 +45,7 @@
     return { vformat: { Phone: f, Phone2: f, Fax: f } };
   } });
 
-  var API = { define: define, entryFor: entryFor, names: names, load: load, forWindow: forWindow, ENTRIES: ENTRIES };
+  var API = { define: define, entryFor: entryFor, names: names, load: load, row: row, forWindow: forWindow, ENTRIES: ENTRIES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.AdTabContext = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

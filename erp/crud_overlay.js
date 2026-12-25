@@ -725,7 +725,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     for (k in _lgCtx) out[k] = _lgCtx[k]; if (app.showAdvanced != null) out['#ShowAdvanced'] = app.showAdvanced;
     if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k];
     // what the form's own GridTab set beside its columns (loadDependentInfo, then a callout: CalloutOrder.java:114) is the window's value now
-    if (_co && _co.form === _formCtx && global.AdTabContext) global.AdTabContext.names().forEach(function (n) { out[n.toLowerCase()] = _co.tab.ctx.getProperty(_co.tab.windowNo + '|' + n); });
+    if (_co && _co.form === _formCtx && global.AdTabContext) global.AdTabContext.names().forEach(function (n) { var v = _co.tab.ctx.getProperty(_co.tab.windowNo + '|' + n); if (v != null || n.toLowerCase() in out) out[n.toLowerCase()] = v; });
     return out;
   }
   function applyAdLogic(e) {
@@ -736,6 +736,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     // GridField.get_ValueAsString -> Env.getContext(WindowNo, TabNo, name): the row, then the window, i.e. the shallower tabs' current rows. Row values win (ad_evaluator resolveVar reads the record first).
     //   Only the row was passed, so a field's DisplayLogic on a parent column (Task Line @IsCommitment@) never saw it (W-DELETE-PO C14).
     var ctx = _logicCtx(), link = _formCtx && _formCtx.inline && _inlineOpts && _inlineOpts.linkColumn ? String(_inlineOpts.linkColumn() || '').toLowerCase() : '';
+    if (global.AdTabContext) rec = global.AdTabContext.row(rec, ctx, function (n) { return (e.fields || []).some(function (f) { return String(f.col).toLowerCase() === n.toLowerCase(); }); });
     (e.fields || []).forEach(function (f) {
       var hasLogic = [f.displaylogic, f.readonlylogic, f.mandatorylogic].some(function (s) { return s != null && String(s).trim() !== ''; });
       if (hasLogic) withLogic++;
