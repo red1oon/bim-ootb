@@ -9,7 +9,7 @@ const OUT = process.env.LEGR_OUT || path.join(__dirname, 'fixtures', 'legacy_but
 const PG = (process.env.LEGR_PG || 'docker exec postgres psql -U adempiere -d idempiere_pilot').split(' '), psql = q => execFileSync(PG[0], PG.slice(1).concat(['-At', '-c', q]), { maxBuffer: 1e8 }).toString(), pg = q => JSON.parse(psql("SELECT coalesce(json_agg(zz),'[]') FROM (" + q + ') zz'));
 const ONLY = process.env.LEGR_ONLY || '';
 // one recorded example per route kind; via = the form's button or an item of the toolbar's Process list
-const ROUTES = [['nothing', 'Test', 200003, 'form', 'Process Now'], ['process', 'C_Year', 107, 'form', 'Create Periods'], ['info window', 'M_InOut', 1005106, 'form', 'Create lines from'], ['form', 'C_BankStatement', 101, 'list', 'Bank Statement Create From Batch'],
+const ROUTES = [['nothing', 'Test', 200003, 'form', 'Process Now'], ['nothing', 'M_Forecast', 50000, 'list', 'Process Now'], ['process', 'C_Year', 107, 'form', 'Create Periods'], ['info window', 'M_InOut', 1005106, 'form', 'Create lines from'], ['form', 'C_BankStatement', 101, 'list', 'Bank Statement Create From Batch'],
   ['create from', 'C_BankStatement', 101, 'form', 'Create lines from'], ['create from', 'C_DepositBatch', 1009100, 'list', 'Create lines from']];
 const STMT = [{ id: 1990100, account: 100, date: '2026-10-14', criteria: [{}, { DocumentNo: '40000' }, { AmtFrom: '10', AmtTo: '300' }, { DateFrom: '10/14/2026' }, {}], picks: ['400004', '400022', '700000', 'fx'] }, { id: 1990101, account: 101, date: '2026-11-25', criteria: [{}], picks: ['pay', 'batch'] }];
 // what stands open on top: a dialog / overlapped window, or the desktop tab
@@ -26,8 +26,8 @@ const LIST = () => { const w = Array.from(document.querySelectorAll('.create-fro
     await p.waitForSelector('.adwindow-toolbar', { timeout: 60000 }); await wait(3000); await idle(); if (!(await p.locator('.adwindow-form').filter({ visible: true }).count())) { await p.locator('.adwindow-toolbar .toolbar-button[title^="Grid Toggle"]').filter({ visible: true }).first().click(); await wait(1500); await idle(); }
     return { p, cx, wait, idle }; };
   const press = async (s, via, text) => { let list = null; const re = new RegExp('^\\s*' + text + '\\s*$');
-    if (via === 'list') { await s.p.locator('.adwindow-toolbar .toolbar-button[title^="Process"]').filter({ visible: true }).first().click(); await s.wait(900); await s.idle(); list = await s.p.evaluate(() => Array.from(document.querySelectorAll('.z-popup button, .toolbar-popup button, .z-popup .z-menuitem, .toolbar-popup a')).filter(e => e.offsetParent || e.getBoundingClientRect().width).map(e => ({ text: e.innerText.trim(), dis: !!e.disabled })));
-      await s.p.locator('.z-popup button, .toolbar-popup button, .toolbar-popup a').filter({ visible: true, hasText: re }).first().click({ timeout: 8000 }); }
+    if (via === 'list') { await s.p.locator('.adwindow-toolbar .toolbar-button[title^="Process"]').filter({ visible: true }).first().click(); await s.wait(900); await s.idle(); list = await s.p.evaluate(() => Array.from(document.querySelectorAll('.z-menupopup .z-menuitem, .z-menupopup .z-menu')).filter(e => e.getBoundingClientRect().width).map(e => ({ text: e.innerText.trim(), dis: /disabled/.test(e.className) })));
+      await s.p.locator('.z-menupopup .z-menuitem').filter({ visible: true, hasText: re }).first().click({ timeout: 8000 }); }
     else await s.p.locator('.adwindow-form button').filter({ visible: true, hasText: re }).first().click({ timeout: 8000 });
     await s.wait(1800); await s.idle(); return list; };
   try {
