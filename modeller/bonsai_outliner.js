@@ -70,7 +70,7 @@
             return { id: op.id, label: 'Wall', sub: (a && b) ? a + '·' + b : '#' + op.id }; } },
         // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2): a drawn floor / ceiling / flat roof / pitched roof — its kind and plan area, from its own row
         { key: 'slabs', label: 'Floors, ceilings & roofs', match: op => op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF',
-          node: op => { const P = op.parameters, pts = ((op.op_type === 'GEOM_SLAB' ? P.boundary : P.footprint) || {}).points || [];
+          node: op => { const DP = window.DesignerParam, RG = window.RoofGeom, E = DP ? DP.effective(op.id) : null, P = E ? E.params : op.parameters, own = ((op.op_type === 'GEOM_SLAB' ? P.boundary : P.footprint) || {}).points || [], pts = (RG && +P.outline && RG.outlineRing(own, P.outline)) || own;   // as edited
             let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
             const lab = op.op_type === 'GEOM_ROOF' ? 'Roof' : ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[P.kind] || 'Slab';
             return { id: op.id, label: lab, sub: Math.abs(a / 2).toFixed(2) + 'm²' + (op.op_type === 'GEOM_ROOF' ? ' ∠' + (+P.pitchDeg) + '°' : ' × ' + (+P.thickness).toFixed(2)) }; } },

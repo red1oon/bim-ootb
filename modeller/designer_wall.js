@@ -14,7 +14,7 @@
 //   Polyline   each click adds a wall; Enter ends the chain; a click on the first point closes it (mitred all round).
 //   Rectangle  2 opposite corners → 4 walls, mitred.
 //   Arc        centre, start, end (the sketch arc's click order) → 1 curved wall (an annular sector).
-// SLAB (kind button: Floor / Ceiling / Flat roof — one row type, the class is a field) and ROOF (pitched, convex outline): a boundary by
+// SLAB (kind button: Floor / Ceiling / Flat roof — one row type, the class is a field) and ROOF (pitched): a boundary by
 //   Outline    click the corners; a click on the first corner closes it (Enter on an open outline is refused boundary-open);
 //   Rectangle  2 opposite corners;
 //   Pick walls click a wall of a closed, drawn chain: the boundary is its inner face line (floor, ceiling) or its outer face line (flat roof,
@@ -619,6 +619,7 @@
       }
       if (!(bd <= this.WG.SNAP_TOL)) { this._say('roof: click ON an edge (nearest is ' + bd.toFixed(2) + ' m away), or Enter to place'); return { ok: true, edge: null }; }
       const G = this.edges.gable; if (G.has(best)) G.delete(best); else G.add(best);
+      const T = this.RG.turns(ring); if (G.has(best) && (T[best] < 0 || T[(best + 1) % n] < 0)) { G.delete(best); this._refuse('roof-gable-at-reflex', 'edge ' + (best + 1) + ' is beside a corner that turns inward: it has to slope'); return { ok: true, edge: null }; }
       this._preview();
       console.log('§ROOF edge=' + best + ' ' + (G.has(best) ? 'gable' : 'slope') + ' gables=[' + Array.from(G).sort((a, b) => a - b) + ']');
       this._say('roof: edge ' + (best + 1) + ' is a ' + (G.has(best) ? 'gable' : 'slope') + ' — Enter places the roof');
