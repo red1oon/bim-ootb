@@ -491,7 +491,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // _coOpen — bind the open form to a GridTab. cc (host opts.calloutCtx()) = {AD_Tab_ID, tabNo, isSOTrx, parents:[{AD_Tab_ID, tabNo, row}]}
   function _coOpen(verb, e, vals, orig, opts) {
     _coOpen0(verb, e, vals, orig, opts);
-    if (_co && verb === 'create') _coLookupReset(e, _coLookupCols(e, null));   // ZK editors get the New row's values the same way
+    if (_co) _co.form = _formCtx;
+    if (_co && verb === 'create') { _coLookupReset(e, _coLookupCols(e, null)); applyAdLogic(e); }   // ZK editors get the New row's values the same way, then the logic reads them (ADTabpanel.dynamicDisplay after dataNew)
   }
   function _coOpen0(verb, e, vals, orig, opts) {
     _co = null;
@@ -723,6 +724,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (_lgKey !== key && app.clientId != null) _coDb(function (A) { var c = _coLoginCtx(A), m = {}; c.keys().forEach(function (n) { if (n.charAt(0) === '$') m[n] = c.getProperty(n); }); try { var ra = A.RUNTIME.DB.query('SELECT isshowacct AS s FROM ad_role WHERE ad_role_id=?', [Number(app.roleId) || 0])[0]; if (ra && ra.s === 'Y') m['#ShowAcct'] = 'Y'; } catch (er) {} _lgCtx = m; _lgKey = key; });
     for (k in _lgCtx) out[k] = _lgCtx[k]; if (app.showAdvanced != null) out['#ShowAdvanced'] = app.showAdvanced;
     if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k];
+    // what the form's own GridTab set beside its columns (loadDependentInfo, then a callout: CalloutOrder.java:114) is the window's value now
+    if (_co && _co.form === _formCtx && global.AdTabContext) global.AdTabContext.names().forEach(function (n) { out[n.toLowerCase()] = _co.tab.ctx.getProperty(_co.tab.windowNo + '|' + n); });
     return out;
   }
   function applyAdLogic(e) {
