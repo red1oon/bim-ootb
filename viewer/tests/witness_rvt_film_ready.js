@@ -17,6 +17,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const MODELS = (process.env.FILM_MODELS || '').split('|').filter(x => x.includes('=')).map(x => { const i = x.indexOf('='); return { label: x.slice(0, i), file: x.slice(i + 1) }; }).filter(m => fs.existsSync(m.file));
 const LOG = process.env.FILM_LOG || path.join(os.homedir(), '.cache/rvt_bridge/runs/film_ready/witness.full.log');
 const BREAK = process.env.FILM_BREAK || '';
+const ONLY = (process.env.FILM_ONLY || '').split(',').filter(Boolean);   // claims to judge after F1 (red runs); empty = all. F2 is judged with F4
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.db': 'application/octet-stream' };
 const TAG = '§W_RVT_FILM', sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(path.dirname(LOG), { recursive: true });
@@ -71,9 +72,9 @@ function rendererRss(rootPid) { let best = 0;
   const one = async sql => { const r = await q(sql); return r && r.length ? r[0][0] : 0; };
   const num = (l, re) => { const m = re.exec(l || ''); return m ? +m[1] : null; };
   const frame = dirtyShadow => page.evaluate(d => { const A = window.APP, gl = A.renderer.getContext(), px = new Uint8Array(4), t = [];
-    for (let i = 0; i < 20; i++) { const t0 = performance.now(); if (d) A.renderer.shadowMap.needsUpdate = true; A.renderer.render(A.scene, A.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); }
-    t.sort((a, b) => a - b); return { ms: Math.round((t[9] + t[10]) / 2), tris: A.renderer.info.render.triangles }; }, dirtyShadow);
-  const section = async (id, fn) => { if (dead) { claim(id, 'INCONCLUSIVE', 'the tab is gone'); return; } try { await fn(); } catch (e) { claim(id, 'INCONCLUSIVE', 'harness: ' + String(e && e.message || e).split('\n')[0].slice(0, 200)); } };
+    const start = performance.now(); for (let i = 0; i < 20 && (i < 3 || performance.now() - start < 60e3); i++) { const t0 = performance.now(); if (d) A.renderer.shadowMap.needsUpdate = true; A.renderer.render(A.scene, A.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); }
+    t.sort((a, b) => a - b); return { n: t.length, ms: Math.round((t[(t.length - 1) >> 1] + t[t.length >> 1]) / 2), tris: A.renderer.info.render.triangles }; }, dirtyShadow);
+  const section = async (id, fn) => { if (ONLY.length && ONLY.indexOf(id) < 0) return; if (dead) { claim(id, 'INCONCLUSIVE', 'the tab is gone'); return; } try { await fn(); } catch (e) { claim(id, 'INCONCLUSIVE', 'harness: ' + String(e && e.message || e).split('\n')[0].slice(0, 200)); } };
 
   try {
     say(`${TAG} stage models=${MODELS.map(m => m.label).join('+')} ifc_mb=${MODELS.map(m => Math.round(fs.statSync(m.file).size / 1048576)).join(',')} break=${BREAK || 'none'}`);
@@ -100,6 +101,8 @@ function rendererRss(rootPid) { let best = 0;
     const mc = [...lines].reverse().find(l => /§MERGE_CONTRACT buildings=/.test(l)) || '';
     claim('F1', opens.every((o, k) => o.widths >= 3 && !o.barLeft && o.added > 0 && o.blds === k + 1) && /verdict=COMPLETE/.test(mc) ? 'PASS' : 'FAIL',
       `opens=${opens.length} secs=${opens.map(o => o.secs.toFixed(0)).join(',')} bar_positions=${opens.map(o => o.widths).join(',')} status_pct_steps=${opens.map(o => o.pcts).join(',')} bar_left_on_screen=${opens.map(o => o.barLeft).join(',')} bar_element_in_viewer_html=${fs.readFileSync(path.join(ROOT, 'viewer/viewer.html'), 'utf8').includes('import-progress-bar')} buildings=${opens[opens.length - 1].blds} merge_contract=${(/verdict=(\w+)/.exec(mc) || [])[1] || 'NO LINE'}`);
+    const rows = async t => (await q('SELECT COUNT(*) FROM "' + t + '"') || [['no table']])[0][0];
+    say(`${TAG} scene_tables rel_fills_host=${await rows('rel_fills_host')} storey_elevation=${await rows('storey_elevation')} element_surfaces=${await rows('element_surfaces')} element_pset_common=${await rows('element_pset_common')} ifc_spaces=${await rows('ifc_spaces')}`);
     // ── M1 every table declared ──
     await section('M1', async () => {
       const created = [...new Set([...fs.readFileSync(path.join(ROOT, 'viewer/import_db_builder.js'), 'utf8').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)/g)].map(m => m[1]))];
@@ -186,7 +189,7 @@ function rendererRss(rootPid) { let best = 0;
         return { map: A.renderer.shadowMap.enabled, sun: A.sun.castShadow, ground: !!(A.ground && A.ground.visible), y: A.ground ? +A.ground.position.y.toFixed(2) : null, casters }; });
       const on = await frame(false), redraw = await frame(true);
       claim('F5', !off.tris ? 'INCONCLUSIVE' : (s.map && s.sun && s.ground && s.casters > 0 && done ? 'PASS' : 'FAIL'),
-        `shadow_map=${s.map} sun_casts=${s.sun} ground_visible=${s.ground} ground_y_m=${s.y} casters=${s.casters}/${num(done, /count=(\d+)/)} frame_ms off=${off.ms} on=${on.ms} on_with_shadow_redraw=${redraw.ms} triangles=${on.tris}`);
+        `shadow_map=${s.map} sun_casts=${s.sun} ground_visible=${s.ground} ground_y_m=${s.y} casters=${s.casters}/${num(done, /count=(\d+)/)} frame_ms off=${off.ms} on=${on.ms} on_with_shadow_redraw=${redraw.ms} frames=${off.n}/${on.n}/${redraw.n} triangles=${on.tris}`);
       for (let i = 0; i < 3; i++) { await page.evaluate(() => window.toggleShadow()); await quiet(1500, 120e3); }
     });
 
@@ -198,7 +201,7 @@ function rendererRss(rootPid) { let best = 0;
       const s = await page.evaluate(() => { const A = window.APP; return { fx: (A._nightFixtures || []).length, lights: (A._nightLights || []).length, glow: (A._nightGlowMats || []).length, sun: A.sun.intensity }; });
       const on = await frame(false), src = (/source=(.*?) glowMats=/.exec(l || '') || [])[1] || 'none';
       claim('F6', !own ? 'INCONCLUSIVE' : (l && src.startsWith('IFC') && s.fx > 0 && s.glow > 0 && s.lights > 0 ? 'PASS' : 'FAIL'),
-        `light_fixtures_in_scene=${own} fixtures_used=${s.fx} source=${src} live_point_lights=${s.lights} glow_materials=${s.glow} sun_intensity=${s.sun} frame_ms day=${off.ms} night=${on.ms}`);
+        `light_fixtures_in_scene=${own} fixtures_used=${s.fx} source=${src} live_point_lights=${s.lights} glow_materials=${s.glow} sun_intensity=${s.sun} frame_ms day=${off.ms} night=${on.ms} frames=${off.n}/${on.n}`);
       await page.evaluate(() => window.toggleNightMode()); await quiet(2000, 120e3);
     });
 
@@ -238,6 +241,7 @@ function rendererRss(rootPid) { let best = 0;
       const seg = lines.slice(L0), pick = re => seg.filter(l => re.test(l));
       const tpl = pick(/§TPL_MODEL/)[0], bands = pick(/§GANTT storey-bands/)[0], played = [...pick(/§TM_PLAYED_LAYER .*midairPlayed=/)].pop();
       say(`${TAG} F7 build_order generator_template=${(/model=(\w+)/.exec(tpl || '') || [])[1] || 'no line'} storey_bands=${num(bands, /storey-bands:\s*(\d+)/)} midair_played=${num(played, /midairPlayed=(\d+)/)} judged=${(/judged=(\d+\/\d+)/.exec(played || '') || [])[1] || 'no line'} unmerge_lines=${pick(/§TM_UNMERGE/).length} nogeo_lines=${pick(/§4D_NOGEO/).length}`);
+      pick(/§(S18_STOREY_MERGE|STOREY_DATUM|STOREY_DATUM_FRAME|GANTT_STOREY_Z|TPL_PHASE_COVERAGE|4D_BAND_MONOTONIC|TPL_CAPACITY_LEVEL|TPL_LADDER_BRIDGE)\b/).slice(0, 12).forEach(l => say(`${TAG} F7 tm_line ${/§\w+/.exec(l)[0]} ${(l.match(/\b\w+=-?[\d.]+(\/\d+)?\b/g) || []).join(' ')}`));
       const r = { scheduled, drawn, placed, missingAtEnd };
       claim('F7', J.F7(r), `tasks=${tasks} scheduled_elements=${scheduled}/${total} ready_s=${ready.toFixed(0)} days=${Math.round((st.projectEnd - st.projectStart) / 86400000)} drawers[${drawers.join(' ')}] drawn_first=${drawn[0]} drawn_last=${drawn[drawn.length - 1]} drawn_falls=${falls(drawn)} placed_last=${placed[placed.length - 1]} placed_falls=${falls(placed)} hidden_at_end=${missingAtEnd} no_mesh_in_scene=${notInScene} (of them with a geometry row=${noMeshWithGeometry})`);
       await page.evaluate(() => window.toggleTimeMachine()); await quiet(3000, 300e3);
