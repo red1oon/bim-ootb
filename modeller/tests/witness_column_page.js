@@ -21,8 +21,9 @@ runE2E('W-COLUMN-PAGE-' + PART.toUpperCase(), async (t) => {
     n() { return window.Bonsai.oplog.length; }, rows(n) { return window.Bonsai.oplog._geomOps().slice(n).map(o => ({ id: o.id, t: o.op_type, p: o.parameters })); },
     box(f) { const m = window.Bonsai.meshFor(f); if (!m) return null; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; } }; });
   const type = async (sel, v) => { await pg.click(sel, { clickCount: 3 }); await pg.keyboard.press('Backspace'); if (v) await pg.keyboard.type(v); await pg.evaluate(() => document.activeElement.blur()); };
+  // the first solid starts the geometry kernel: 0.4 s, but 20 to 35 s seen on a loaded machine, so a click is given 120 s
   const at = async (x, y, z) => { const m = t.slog.length, n = await pg.evaluate(() => window.__c.n()), p = await pg.evaluate((a, b, c) => window.__c.px(a, b, c), x, y, z); await pg.mouse.move(p[0], p[1]); await sleep(60); await pg.mouse.down(); await sleep(40); await pg.mouse.up();
-    const l = await line(/^§COLUMN commit |^§COLUMN-REFUSE /, m); if (l && / commit /.test(l)) await t.foldSettled(m, 60000); return { l: l || '(no line)', rows: await pg.evaluate(k => window.__c.rows(k), n) }; };
+    const l = await line(/^§COLUMN commit |^§COLUMN-REFUSE /, m, 120000); if (l && / commit /.test(l)) await t.foldSettled(m, 60000); return { l: l || '(no line)', rows: await pg.evaluate(k => window.__c.rows(k), n) }; };
   let m = t.slog.length; if (!await pg.$('#b-column')) { t.assert('P1 the Column button', false, 'there is none (main)'); return; }
   if (PART === 'typed') {
   await t.clickSel('#b-column'); await line(/^§COLUMN tool on/, m); await sleep(500); await pg.evaluate(() => window.__c.plan(3, 2, 0, 16)); await type('#dim-col-sec', '0.3x0.5');
