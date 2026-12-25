@@ -394,7 +394,7 @@ function manifests(root) {
 
 /**
  * Build the dictionary rows for one app.
- * @param {{root:string, app:string, refs?:string[], log?:(l:string)=>void, surfaceEnv?:object, ddl?:{file:string,line:number,text:string}[], scans?:Map<string,object>}} o  scans: common/ files already parsed (buildAll: one scan per file)
+ * @param {{root:string, app:string, refs?:string[], own?:string[], log?:(l:string)=>void, surfaceEnv?:object, ddl?:{file:string,line:number,text:string}[], scans?:Map<string,object>}} o  scans: common/ files already parsed (buildAll: one scan per file)
  * @returns {Promise<object>} { modules, tables, functions, access, units, stats, refs }
  */
 async function build(o) {
@@ -408,8 +408,10 @@ async function build(o) {
   const tableSrc = new Map(), schemaOf = f => { const d = new SQL.Database(fs.readFileSync(f)); const r = d.exec("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 ELSE 2 END"); d.close(); return r[0] ? r[0].values : []; };
   // JASAD V1b: the ERP seed is asked through the app's own start (scripts/lib/erp_schema.js). The tables the seed file has join here; the ones only the start adds, and the indexes, join after
   // the code's own CREATEs (below): a page may run an overlay the headless kernel does not, and its CREATE is then the table's shape.
-  const erp = await ERP.ofRefs(refs), stack = SQL.stackSave && SQL.stackSave(), isSeed = f => !!erp && f === erp.file, atSeed = r => ERP.isTable(r) && erp.seedNames.has(ERP.nameOf(r)), bootRows = erp ? erp.rows.filter(r => !atSeed(r)) : [];
-  const perFile = refs.map(f => ({ f, rows: isSeed(f) ? erp.rows.filter(atSeed) : schemaOf(f) }));
+  // o.own (JASAD R5b, `broken --tables`): tables judged by the code's own CREATE: a reference database's copy of them is left out. Not given: nothing is.
+  const own = new Set(o.own || []), notOwn = r => !(ERP.isTable(r) && own.has(ERP.nameOf(r)));
+  const erp = await ERP.ofRefs(refs), stack = SQL.stackSave && SQL.stackSave(), isSeed = f => !!erp && f === erp.file, atSeed = r => ERP.isTable(r) && erp.seedNames.has(ERP.nameOf(r)), bootRows = erp ? erp.rows.filter(r => !atSeed(r) && notOwn(r)) : [];
+  const perFile = refs.map(f => ({ f, rows: (isSeed(f) ? erp.rows.filter(atSeed) : schemaOf(f)).filter(notOwn) }));
   const load = (db, rows, src) => { let n = 0; for (const [type, name, sql] of rows) { try { db.exec(sql); n++; if (src && (type === 'table' || type === 'view')) tableSrc.set(String(name).toLowerCase(), src); } catch (e) { /* already there, or a module sql.js lacks */ } } return n; };
   const ref = new SQL.Database(), schemas = [{ name: 'union', db: ref }];
   for (const { f, rows } of perFile) log(`§CODE_DICT_REF file=${path.basename(f)} objects=${rows.length} added_to_union=${load(ref, rows, 'db:' + path.basename(f))}${isSeed(f) ? ' ' + ERP.say(erp) : ''}`);
@@ -453,6 +455,7 @@ async function build(o) {
   ddlUnits.sort((a, b) => shared(a.file) - shared(b.file) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
   const ddlRuns = ddlUnits.flatMap(u => splitStatements(u.text).filter(st => /^\s*(?:CREATE\s|ALTER\s+TABLE\s+\S+\s+ADD\b)/i.test(st)).map(st => ({ u, st })));
   //    an ALTER is run again after every CREATE: one may add a column to a table that a file later in this order creates
+  const ddl = ddlRuns.map(({ u, st }) => ({ table: (tokenize(st).acc.find(a => a.mode === 'DDL') || {}).table, file: u.file, line: u.line, text: st })).filter(d => d.table && /^\s*(?:CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)|ALTER)/i.test(d.text));   // JASAD R5b: the tables the code itself makes, for `broken --tables`
   const runDdl = list => { for (const { u, st } of list) {
     const t = tokenize(st).acc.find(a => a.mode === 'DDL');
     schemas.forEach((sc, i) => { try { sc.db.exec(st); if (i === 0 && t && /^\s*CREATE\s+(?:TEMP\w*\s+)?(?:VIRTUAL\s+)?(?:TABLE|VIEW)/i.test(st) && !tableSrc.has(t.table)) tableSrc.set(t.table, 'code:' + u.file + ':' + u.line); } catch (e) { /* exists already or unsupported module */ } });
@@ -573,7 +576,7 @@ async function build(o) {
     return { app, file: f, inManifest: (app === 'common' ? by.length : m) ? 'Y' : 'N', load: m ? m.load || '' : '', owner: m ? m.owner || '' : '', deps: m ? (m.deps || []).length : 0, loadedBy: by.join(', ') }; });
   schemas.forEach(sc => sc.db.close());
   if (stack) SQL.stackRestore(stack);   // sql.js keeps the stack space of every exec that throws (a CREATE of a table that is there): given back, or a process that builds often (an editor) runs out of it
-  return { app, apps: [app], root, refs, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
+  return { app, apps: [app], root, refs, ddl, modules, tables, functions, access, units: unitRows, stats, diffs, parseErrors, appFunctions: [...stubbed].sort(),
     fieldAccess, tagSites, globalUses, globals: [...publishers].map(([name, fl]) => ({ name, files: fl })), stateStats, steps, unplaced, outlineStats, callRows, callStats, dataNames, dataMs: Math.round((DN.ms() - dnMs0) * 100) / 100 };
 }
 

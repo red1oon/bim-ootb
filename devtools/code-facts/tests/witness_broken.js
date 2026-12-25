@@ -4,6 +4,7 @@
 //   Read the log after every run: exit code is not evidence. Verdict line: §BROKEN_W … verdict=PASS|FAIL|INCONCLUSIVE. Issue: bim-ootb #4268.
 // R5 + R9a (bim-ootb #4313): the table cases (`broken --tables`), and the index's file list (an ignored file is not code).
 // PROVES: devtools/code-facts/broken_tables.js [a statement a table change broke is reported at its line with the CREATE that changed]
+// PROVES: devtools/code-facts/broken_tables.js [a changed table that a reference database also holds is judged against the CREATE in the code; what cannot be judged says why]
 // PROVES: devtools/code-facts/fields.js [a field that lost its writer is reported at each line that reads it; a field nobody reads goes clean]
 // ISSUE it proves or disproves: removing the line that sets a shared-object field said nothing about the lines that still read it.
 // HOW:   (1) a planted tree in a temp git repo, one change per case, each judged by `broken` against the commit; the reader lines it reports are
@@ -95,7 +96,7 @@ const CASES = [
     { name: 'a CREATE gains a column: an INSERT that names none has the wrong count', edit: swap('viewer/db.js', 'area REAL)', 'area REAL, level TEXT)'), verdict: 'BROKEN', want: f => names(f, 'VALUES'), n: 1, ddl: 'viewer/db.js:3', saidRe: /3 columns but 2 values/ },
     { name: 'a CREATE moves to a new file (not yet added), a reader\'s file is deleted', edit: f => { const g = swap('viewer/db.js', "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');\n", '')(f); g['viewer/db2.js'] = q('function makeRooms(db) {', "  db.run('CREATE TABLE zzw_room (guid TEXT, area REAL)');", '}'); return g; }, drop: ['viewer/extra.js'], verdict: 'CLEAN', want: () => [] },
     { name: 'another file\'s own CREATE of the table is left as it was', edit: swap('viewer/db.js', 'zzw_two (guid TEXT, level TEXT)', 'zzw_two (guid TEXT)'), verdict: 'INCONCLUSIVE', want: () => [], hidden: 1 },
-    { name: 'a reference database holds the table the CREATE changed', edit: noCost, refs: [holds], verdict: 'INCONCLUSIVE', want: () => [], hidden: 1 }
+    { name: 'a reference database holds the table the CREATE changed: judged against the code\'s own CREATE (R5b)', edit: noCost, refs: [holds], verdict: 'BROKEN', want: f => names(f, 'cost'), n: 4, ddl: 'viewer/db.js:2', ddlSays: 'lost: cost', dictSave: 1 }
   ];
   const tRows = [];
   for (const c of TCASES) {
@@ -108,6 +109,50 @@ const CASES = [
     r.rows.forEach(x => say('    ' + BT.say(x))); r.hidden.forEach(x => say('    ' + BT.sayHidden(x))); say('  table case ' + JSON.stringify(row)); tRows.push(row);
   }
   const tablesOk = tRows.every(r => r.verdict === r.want_verdict && r.same_lines && r.ddl_ok && r.counts_ok), tablesRed = tRows[1].field_side === 'CLEAN';   // red: the field-only `broken` sees nothing of a lost column
+
+  // R5b: a tree of its own, every table of it held by a planted reference database too (`only_ref` stands in that copy alone). The lines wanted: the same plain text search
+  const treeH = path.join(tmp, 'treeH'), putH = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(treeH, f)), { recursive: true }); fs.writeFileSync(path.join(treeH, f), text); } }, refH = path.join(tmp, 'ref'), heldDb = path.join(refH, 'held.db');
+  const HELD = { 'viewer/db.js': q("function makeAll(db) {", "  db.run('CREATE TABLE zzh_task (guid TEXT, name TEXT, cost REAL)');", "  db.run('CREATE TABLE zzh_quiet (guid TEXT, level TEXT)');", "  db.run('CREATE TABLE zzh_twice (guid TEXT, level TEXT)');", "  db.run('CREATE TABLE zzh_copy AS SELECT guid, level FROM zzh_quiet');", "  db.run('ALTER TABLE zzh_alter ADD COLUMN level TEXT');", "}",
+      "function makeGone(db) {", "  db.run('CREATE TABLE zzh_gone (guid TEXT)');", "}", "function makeRun(db, cols) {", "  db.run('CREATE TABLE zzh_run (guid TEXT, level TEXT, ' + cols + ')');", "}", "function makeBoot(db, cols) {", "  db.run('CREATE TABLE zzh_boot (guid TEXT, level TEXT, ' + cols + ')');", "}"),
+    'viewer/a0.js': q("function makeTwice(db) {", "  db.run('CREATE TABLE zzh_twice (guid TEXT, level TEXT)');", "}"),
+    'common/shared.js': q("function makeShared(db) {", "  db.run('CREATE TABLE zzh_shared (guid TEXT, colour TEXT)');", "}"),
+    'viewer/modules.json': JSON.stringify({ modules: { 'viewer/q.js': { owner: 'w', deps: ['common/shared.js'] } } }) + '\n',
+    'viewer/q.js': q("function readTask(db) {", "  db.exec('SELECT name, cost FROM zzh_task');", "  db.exec('SELECT guid FROM zzh_task');", "  db.run('UPDATE zzh_task SET cost = ? WHERE guid = ?', [1, 'a']);", "}", "function saveTask(db) {", "  DictSave.insert(db, 'zzh_task', { guid: 'a', cost: 2 });", "}",
+      "function others(db) {", "  db.exec('SELECT level FROM zzh_quiet');", "  db.exec('SELECT level FROM zzh_twice');", "  db.exec('SELECT level FROM zzh_copy');", "  db.exec('SELECT level FROM zzh_alter');", "  db.exec('SELECT guid FROM zzh_gone');", "  db.exec('SELECT level FROM zzh_run');", "  db.exec('SELECT level FROM zzh_boot');", "  db.exec('SELECT colour FROM zzh_shared');", "}"),
+    'viewer/extra.js': q("function onlyRef(db) {", "  db.exec('SELECT only_ref FROM zzh_task');", "}") };
+  { const SQL = await require(require(path.join(ROOT, 'witness_kit', 'paths.js')).nodeModule('sql.js'))(), d = new SQL.Database(); fs.mkdirSync(path.join(refH, 'erp'), { recursive: true });
+    d.exec('CREATE TABLE zzh_task (guid TEXT, name TEXT, cost REAL, only_ref TEXT); CREATE TABLE zzh_quiet (guid TEXT, level TEXT); CREATE TABLE zzh_twice (guid TEXT, level TEXT); CREATE TABLE zzh_copy (guid TEXT, level TEXT); CREATE TABLE zzh_alter (guid TEXT, level TEXT); CREATE TABLE zzh_gone (guid TEXT); CREATE TABLE zzh_run (guid TEXT, level TEXT); CREATE TABLE zzh_shared (guid TEXT, colour TEXT)'); fs.writeFileSync(heldDb, Buffer.from(d.export())); d.close();
+    const seed = new SQL.Database(); seed.exec('CREATE TABLE zzh_seed (pad BLOB); INSERT INTO zzh_seed VALUES (zeroblob(200000))'); fs.writeFileSync(path.join(refH, 'erp', 'ad_seed.db'), Buffer.from(seed.export())); seed.close();
+    fs.writeFileSync(path.join(refH, 'erp', 'ws_kernel.js'), "module.exports = { load: async () => { const SQL = await require(process.env.SQLJS)(), d = new SQL.Database(); d.exec('CREATE TABLE zzh_seed (pad BLOB); CREATE TABLE zzh_boot (guid TEXT, level TEXT)'); return { q: s => { const r = d.exec(s)[0]; return r.values.map(v => Object.fromEntries(r.columns.map((c, i) => [c, v[i]]))); } }; } };\n"); }
+  const refs = [heldDb, path.join(refH, 'erp', 'ad_seed.db')], less = swap('viewer/db.js', ', cost REAL', '');
+  // own = tables judged by the code's own CREATE · refuses = statements that keep the reference's word · why = the one `not judged` row's reason (null = no such row)
+  const HCASES = [
+    { name: 'nothing changed', edit: f => f, verdict: 'CLEAN', word: null, own: 0 },
+    { name: 'a table nobody created before is added: no held table is touched', edit: f => Object.assign({}, f, { 'viewer/new.js': q("function makeNew(db) {", "  db.run('CREATE TABLE zzh_new (guid TEXT)');", "}") }), drop: 'viewer/new.js', verdict: 'CLEAN', word: null, own: 0 },
+    { name: 'a held table loses a column three statements name; a fourth names what only the reference has', edit: less, verdict: 'BROKEN', word: 'cost', n: 3, own: 1, refuses: 1, why: /1 statement\(s\) name something only held\.db has/ },
+    { name: 'the same held table is renamed: every reader', edit: swap('viewer/db.js', 'zzh_task (', 'zzh_job ('), verdict: 'BROKEN', word: 'zzh_task', n: 5, own: 1, refuses: 0, why: null },
+    { name: 'one of the three is fixed in the same change', edit: f => swap('viewer/q.js', 'SELECT name, cost FROM', 'SELECT name FROM')(less(f)), verdict: 'BROKEN', word: 'cost', n: 2, own: 1, refuses: 1, why: /only held\.db has/ },
+    { name: 'the statement that names what only the reference has is edited too: not this change\'s', edit: f => swap('viewer/extra.js', 'SELECT only_ref FROM', 'SELECT only_ref, guid FROM')(less(f)), verdict: 'BROKEN', word: 'cost', n: 3, own: 1, refuses: 0, why: null },
+    { name: 'a held table gains a column: its readers stand', edit: swap('viewer/db.js', 'cost REAL)', 'cost REAL, unit TEXT)'), verdict: 'CLEAN', word: null, own: 1, refuses: 1, why: null },
+    { name: 'a shared file\'s CREATE loses a column an app reads', edit: swap('common/shared.js', ', colour TEXT', ''), verdict: 'BROKEN', word: 'colour', n: 1, own: 2, refuses: 0, why: null },
+    { name: 'two files create it and one is left as it was', edit: swap('viewer/db.js', 'zzh_twice (guid TEXT, level TEXT)', 'zzh_twice (guid TEXT)'), verdict: 'INCONCLUSIVE', word: null, own: 1, why: /the CREATE in viewer\/a0\.js makes the table/ },
+    { name: 'a CREATE put together at run time', edit: swap('viewer/db.js', 'zzh_run (guid TEXT, level TEXT,', 'zzh_run (guid TEXT,'), verdict: 'INCONCLUSIVE', word: null, own: 0, why: /put together at run time/ },
+    { name: 'a table only the ERP\'s start creates', edit: swap('viewer/db.js', 'zzh_boot (guid TEXT, level TEXT,', 'zzh_boot (guid TEXT,'), verdict: 'INCONCLUSIVE', word: null, own: 0, why: /only the ERP's start creates it/ },
+    { name: 'a CREATE … AS SELECT', edit: swap('viewer/db.js', 'AS SELECT guid, level FROM', 'AS SELECT guid FROM'), verdict: 'INCONCLUSIVE', word: null, own: 0, why: /cannot run its CREATE on its own/ },
+    { name: 'a table the code only alters', edit: swap('viewer/db.js', "  db.run('ALTER TABLE zzh_alter ADD COLUMN level TEXT');\n", ''), verdict: 'INCONCLUSIVE', word: null, own: 0, why: /only an ALTER/ },
+    { name: 'the CREATE is taken out and the reference still holds the table', edit: swap('viewer/db.js', "  db.run('CREATE TABLE zzh_gone (guid TEXT)');\n", ''), verdict: 'INCONCLUSIVE', word: null, own: 0, why: /creates it no more/ }
+  ];
+  fs.mkdirSync(treeH); putH(HELD); { const g = (...a) => cp.execFileSync('git', ['-C', treeH, ...a], { encoding: 'utf8' }); g('init', '-q'); g('add', '-A'); g('-c', 'user.name=w', '-c', 'user.email=w@w', 'commit', '-q', '-m', 'base'); }
+  const hRows = [], seen = r => r.rows.map(x => x.File + ':' + x.Line).sort().join(' ');
+  for (const c of HCASES) {
+    const files = c.edit(Object.assign({}, HELD)); putH(files); const r = await BT.brokenTables({ root: treeH, base: 'HEAD', refs });
+    process.env.BROKEN_TABLES_OWN = '0'; const old = c.own ? await BT.brokenTables({ root: treeH, base: 'HEAD', refs }) : null; delete process.env.BROKEN_TABLES_OWN;   // red: the rule before R5b
+    putH(HELD); if (c.drop) fs.rmSync(path.join(treeH, c.drop));
+    const want = c.word ? names(files, c.word) : [], s = r.stats, row = { case: c.name, verdict: s.verdict, reported: seen(r), text_search: want.join(' '), not_judged: r.hidden.map(h => h.Table + ': ' + h.Why), old_rule: old ? old.stats.verdict + ' sites=' + old.stats.sites : '',
+      ok: s.verdict === c.verdict && seen(r) === want.join(' ') && want.length === (c.n || 0) && s.own_judged === c.own && (c.refuses == null || s.own_refuses === c.refuses) && (c.why ? r.hidden.length === 1 && c.why.test(r.hidden[0].Why) : r.hidden.length === 0), old_blind: !old || old.stats.sites === 0 };
+    r.rows.forEach(x => say('    ' + BT.say(x))); r.hidden.forEach(x => say('    ' + BT.sayHidden(x))); say('  held case ' + JSON.stringify(row)); say('    ' + BT.line(r)); hRows.push(row);
+  }
+  const heldOk = hRows.length === HCASES.length && hRows.every(r => r.ok), heldRed = hRows.every(r => r.old_blind) && hRows[2].old_rule.startsWith('INCONCLUSIVE');
 
   // the comb on a planted tree of its own: one field per class, then the cut is written and judged by `broken`
   const C = require('../comb.js'), tree2 = path.join(tmp, 'tree2'), put2 = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree2, f)), { recursive: true }); fs.writeFileSync(path.join(tree2, f), text); } };
@@ -192,12 +237,14 @@ const CASES = [
     .invariant('a file git ignores adds no field, a new one git does not ignore does; the folder walk reads the ignored one (red)', () => listOk && listRed)
     .invariant('each table case gives its verdict, its lines, the CREATE that changed and its counts', () => tablesOk)
     .invariant('red: the field-only check says CLEAN on a lost column', () => tablesRed)
+    .invariant('R5b: a changed table a reference database also holds is judged against the code\'s own CREATE; what stays unjudged says why', () => heldOk)
+    .invariant('R5b red: the rule before it lists none of those lines and says INCONCLUSIVE on the lost column', () => heldRed)
     .invariant('the button and the terminal verb show the table side\'s lines, and nothing once the change is put back', () => tablesAddon && cliTOk)
     .redControl(rs => { rs[1].same_lines = false; return rs; })
     .run(say);
-  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk && aliasRed && listOk && listRed && tablesOk && tablesRed && tablesAddon && cliTOk;
+  const ok = res.fail === 0 && rows.length === CASES.length && !!pick && combOk && redCut && cliOk && addonOk && keepOk && keepRed && twiceOk && aliasRed && listOk && listRed && tablesOk && tablesRed && heldOk && heldRed && tablesAddon && cliTOk;
   say('§BROKEN_W cases=' + rows.length + ' same_lines=' + rows.filter(r => r.same_lines).length + '/' + rows.length + ' verdicts=' + rows.filter(r => r.verdict === r.want_verdict).length + '/' + rows.length +
-    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' alias_reader_red=' + (aliasRed ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' ignored_file=' + (listOk ? 'not_read' : 'READ') + ' ignored_file_red=' + (listRed ? 'Y' : 'N') + ' table_cases=' + tRows.filter(r => r.verdict === r.want_verdict && r.same_lines && r.ddl_ok && r.counts_ok).length + '/' + TCASES.length + ' table_red_fields_only=' + tRows[1].field_side + ' addon_tables=' + shownSql.length + '/' + wantSql.length + ' cli_tables=' + (cliTOk ? 'Y' : 'N') + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
+    ' unread_planted=' + (unreadOk ? 'Y' : 'N') + ' alias_reader_red=' + (aliasRed ? 'Y' : 'N') + ' real_field=' + (pick || '-') + ' real_sites=' + (realRow ? realRow.reported + '/' + realRow.read_sites_raw : '-') + ' comb_classes=' + Object.keys(WANT).filter(k => classOf[k] === WANT[k]).length + '/' + Object.keys(WANT).length + ' comb_cut_clean=' + (combOk ? 'Y' : 'N') + ' wrong_cut_caught=' + (redCut ? 'Y' : 'N') + ' keep_classes=' + Object.keys(WANT3).filter(k => class3[k] === WANT3[k]).length + '/' + Object.keys(WANT3).length + ' keep_mark=' + (keepOk ? 'Y' : 'N') + ' keep_red=' + (keepRed ? 'Y' : 'N') + ' defined_twice_planted=' + (twiceOk ? 'Y' : 'N') + ' cli_path_narrows=' + (cliOk ? 'Y' : 'N') + ' addon_problems=' + shown.length + '/' + libLines.length + ' addon_cleared=' + (shownAfter.length === 0 ? 'Y' : 'N') + ' addon_unread_hints=' + hints.length + ' ignored_file=' + (listOk ? 'not_read' : 'READ') + ' ignored_file_red=' + (listRed ? 'Y' : 'N') + ' table_cases=' + tRows.filter(r => r.verdict === r.want_verdict && r.same_lines && r.ddl_ok && r.counts_ok).length + '/' + TCASES.length + ' table_red_fields_only=' + tRows[1].field_side + ' held_cases=' + hRows.filter(r => r.ok).length + '/' + HCASES.length + ' held_red_old_rule=' + hRows[2].old_rule.replace(' ', ':') + ' addon_tables=' + shownSql.length + '/' + wantSql.length + ' cli_tables=' + (cliTOk ? 'Y' : 'N') + ' blind_compare_sees=0:' + (blind ? 'Y' : 'N') +
     ' verdict=' + (!pick ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL'));
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exitCode = !pick ? 2 : ok ? 0 : 1;
