@@ -14,9 +14,9 @@ function list() {
   return [...by.values()];
 }
 /** How many arguments a saved question takes ($1 … $9). */
-function arity(q) { return Math.max(0, ...(String(q.query).match(/\$(\d)/g) || []).map(m => +m.slice(1))); }
+function arity(q) { return Math.max(0, ...(String(q.query).match(/\$(\d)/g) || []).map(m => +m.slice(1))) - (q.optional || 0); }   // `optional`: the last N arguments may be left out (put in as '')
 /** The Query expression with the arguments put in as quoted strings. */
-function expand(q, args) { return String(q.query).replace(/\$(\d)/g, (m, d) => JSON.stringify(String((args || [])[+d - 1]))); }
+function expand(q, args) { return String(q.query).replace(/\$(\d)/g, (m, d) => JSON.stringify(String((args || [])[+d - 1] ?? ''))); }
 /** Does the expression ask the Application Dictionary (JASAD V1)? It names AD.<something>, or a Query on a table that is not a CF_ table. */
 function needsAd(expr) { const t = String(expr); if (/\bAD\s*\./.test(t)) return true; const re = /\bQuery\s*\(\s*(["'])([A-Za-z_][A-Za-z0-9_]*)\1/g; let m; while ((m = re.exec(t))) if (!/^CF_/i.test(m[2])) return true; return false; }
 const NO_AD = 'this question asks the Application Dictionary: ask it in a terminal (node devtools/code-facts/code-facts.js q …), where the kernel is started for it';

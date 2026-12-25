@@ -23,11 +23,15 @@ const MOD_KEYS = ['load', 'lazyGroup', 'precache', 'deps', 'uses', 'notDeps', 'o
 // WO-1 (bim-compiler prompts/MOBILE_PERF.md "WO-1"): two OPTIONAL module fields, both or neither: `"phone": false` = a phone must not load this file; `"phoneGroup"` = which desktop-only
 //   feature group it belongs to (scripts/phone_census.js reads them; no page, loader or sw.js list changes because of them in WO-1).
 const PHONE_GROUPS = ['film', 'still', 'filmsound', 'import', 'export', 'fourd', 'grid2d', 'civil', 'rules', 'section', 'hq'];
-const MOD_KEYS_OUT = MOD_KEYS.concat(['phone', 'phoneGroup']);
+// §AD-ALIGN J1 (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md): `layer` = what the file IS, the ONE declaration a checker reads (scripts/lib/engine_literals.js: the
+//   engine files). OPTIONAL (a row without it is counted, never refused), on a module row or a page's inline row. No page, loader or sw.js list changes because of it.
+const LAYERS = ['engine', 'model', 'callout', 'process', 'overlay', 'plugin', 'dev'];
+const MOD_KEYS_OUT = MOD_KEYS.concat(['phone', 'phoneGroup', 'layer']);
 // B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC" §2): NO `v` at module or site level. The `?v=` code of a file is computed when the
 //   lists are written (the first 8 hex of the SHA-256 of the file's bytes) and the pages hold it; `pin` (the service-worker register lines) keeps the literal the file has.
 const SITE_KEYS = ['kind', 'as', 'onerror', 'q', 'pin', 'keep'];   // B3-OUT-Q1: `keep` = the tag's other attributes, verbatim
 const INLINE_KEYS = ['deps', 'uses', 'notDeps'];
+const INLINE_KEYS_OUT = INLINE_KEYS.concat(['layer']);
 const FORCING = new Set(['load', 'load-guarded', 'import']);
 const BEGIN_TAGS = /<!-- §MANIFEST:BEGIN (\S+) tags\b[^\n]*-->/, END_TAGS = /<!-- §MANIFEST:END (\S+) tags -->/;
 const BEGIN_TAGS_G = new RegExp(BEGIN_TAGS.source, 'g'), END_TAGS_G = new RegExp(END_TAGS.source, 'g');
@@ -43,10 +47,10 @@ const SCHEMA = { type: 'object', additionalProperties: false,
       load: { enum: ['boot', 'lazy'] }, lazyGroup: { type: ['string', 'null'] }, precache: { type: 'boolean' },
       deps: { type: 'array', items: { type: 'string' } }, uses: { type: 'array', items: { type: 'string' } }, notDeps: { type: 'array', items: { type: 'string' } },
       owner: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 2 }] },
-      phone: { const: false }, phoneGroup: { enum: PHONE_GROUPS } },
+      phone: { const: false }, phoneGroup: { enum: PHONE_GROUPS }, layer: { enum: LAYERS } },
       dependencies: { phone: ['phoneGroup'], phoneGroup: ['phone'] } } },
     inline: { type: 'object', additionalProperties: { type: 'object', additionalProperties: false, required: INLINE_KEYS, properties: {
-      deps: { type: 'array', items: { type: 'string' } }, uses: { type: 'array', items: { type: 'string' } }, notDeps: { type: 'array', items: { type: 'string' } } } } },
+      deps: { type: 'array', items: { type: 'string' } }, uses: { type: 'array', items: { type: 'string' } }, notDeps: { type: 'array', items: { type: 'string' } }, layer: { enum: LAYERS } } } },
     order: { type: 'object', additionalProperties: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['kind', 'as'], properties: {
       kind: { enum: ['tag', 'asset', 'inline', 'lazy', 'desk', 'hint'] }, as: { type: 'string', minLength: 1 }, onerror: { type: 'string' }, q: { enum: ['"', '`'] }, pin: { const: true }, keep: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2 } } } } },
     precacheOrder: { type: 'array', minItems: 1, items: { type: 'string' } } } };
@@ -68,7 +72,7 @@ function serialize(m) {
     L.push(' }' + (last ? '' : ','));
   };
   block('modules', m.modules, MOD_KEYS_OUT);
-  block('inline', m.inline, INLINE_KEYS);
+  block('inline', m.inline, INLINE_KEYS_OUT);
   const fs_ = sortKeys(m.order); L.push(' "order": {');
   fs_.forEach((f, i) => { L.push(`  ${JSON.stringify(f)}: [`); m.order[f].forEach((s, j) => L.push(`   ${JSON.stringify(pick(s, SITE_KEYS))}${j < m.order[f].length - 1 ? ',' : ''}`)); L.push('  ]' + (i < fs_.length - 1 ? ',' : '')); });
   L.push(' },');
