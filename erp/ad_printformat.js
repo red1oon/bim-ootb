@@ -28,9 +28,13 @@
   // the new format's own row: everything a fresh AD_PrintFormat holds (the model's initial defaults and the column defaults, as the running legacy stores it)
   function header(host, tableId) {
     var C = Number(host.clientId) || 0, t = host.rows('SELECT tablename AS n FROM ad_table WHERE ad_table_id=' + Number(tableId))[0]; if (!t) return null;
-    var def = function (table) { var r = host.rows('SELECT ' + table + '_id AS id, ad_client_id AS c FROM ' + table + " WHERE isdefault='Y' AND ad_client_id IN (0," + C + ') ORDER BY ad_client_id DESC')[0]; return r ? Number(r.id) : null; };
+    // one literal statement per table (the code dictionary reads them): the default of the tenant, else the System's
+    var one = function (r) { return r[0] ? Number(r[0].id) : null; };
+    var paper = one(host.rows("SELECT ad_printpaper_id AS id FROM ad_printpaper WHERE isdefault='Y' AND ad_client_id IN (0," + C + ') ORDER BY ad_client_id DESC'));
+    var color = one(host.rows("SELECT ad_printcolor_id AS id FROM ad_printcolor WHERE isdefault='Y' AND ad_client_id IN (0," + C + ') ORDER BY ad_client_id DESC'));
+    var font = one(host.rows("SELECT ad_printfont_id AS id FROM ad_printfont WHERE isdefault='Y' AND ad_client_id IN (0," + C + ') ORDER BY ad_client_id DESC'));
     var key = t.n + '_ID', base = key; if (key !== 'T_Report_ID') { base = translate(host, key); if (base === key) base = translate(host, t.n); }
-    var f = { ad_client_id: C, ad_org_id: 0, isactive: 'Y', name: uniqueName(host, base), istablebased: 'Y', isform: 'N', ad_table_id: Number(tableId), ad_printpaper_id: def('ad_printpaper'), ad_printcolor_id: def('ad_printcolor'), ad_printfont_id: def('ad_printfont'),
+    var f = { ad_client_id: C, ad_org_id: 0, isactive: 'Y', name: uniqueName(host, base), istablebased: 'Y', isform: 'N', ad_table_id: Number(tableId), ad_printpaper_id: paper, ad_printcolor_id: color, ad_printfont_id: font,
       isstandardheaderfooter: 'Y', headermargin: 0, footermargin: 0, isdefault: 'N', isbreakpageperrecord: 'Y' };
     return f.ad_printpaper_id && f.ad_printcolor_id && f.ad_printfont_id ? f : null;   // :781 "No info found" -> no format
   }
