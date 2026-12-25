@@ -5,7 +5,7 @@
 // its drawers, and a scrub in which the count of elements shown never falls. A claim that judged nothing is INCONCLUSIVE, never PASS.
 // Data level only (log lines, renderer state, counts, ms, MB); no screenshot. Private inputs by env path; stdout carries counts only; the full page log goes to FILM_LOG (keep it outside the repo).
 // (F4b) the path's reported length is the length of the line drawn, on two room pairs. (F8) after Find is used and cleared, no more instances are hidden than
-// before it (hidden = zero-scale and not merely culled out of frame with its own matrix saved).
+// before it (hidden = zero-scale and not merely culled out of frame with its own matrix saved). F7 judges the last step against scheduled minus the elements the page hides on purpose (§TM_HIDDEN_BY_DESIGN).
 // (M1) every table the import can create is declared in IMPORT_TABLE_MERGE and no merge names an undeclared table of an incoming model.
 // (M2) red control, FILM_BREAK=nomap: `ifc_spaces` taken out of the declaration before each merge: M1 and F3 must FAIL.
 // Route: each IFC is fetched into the page as a File flagged `_fromRvt` and handed to A._openIfcFiles: the route a .rvt takes after its conversion (viewer/rvt_open.js finish()).
@@ -32,7 +32,7 @@ const J = {
   F3: r => !r.fileRooms ? 'INCONCLUSIVE' : (r.kept === r.fileRooms && r.real === r.boxed && r.real > 0 ? 'PASS' : 'FAIL'),
   F4: r => !r.fileRooms || !r.asked ? 'INCONCLUSIVE' : (r.found && r.metres > 0 && r.doors > 0 ? 'PASS' : 'FAIL'),
   F4b: r => !r.pairs || r.pairs.length < 2 ? 'INCONCLUSIVE' : (r.pairs.every(p => p.drawn > 0 && Math.abs(p.reported - p.drawn) < 0.01) ? 'PASS' : 'FAIL'),
-  F7: r => !r.scheduled || r.drawn.length < 2 ? 'INCONCLUSIVE' : (!falls(r.drawn) && !falls(r.placed) && r.placed[r.placed.length - 1] >= r.scheduled && r.missingAtEnd === 0 && r.drawn[r.drawn.length - 1] === r.scheduled ? 'PASS' : 'FAIL'),
+  F7: r => !r.scheduled ? 'VACUOUS' : r.drawn.length < 2 ? 'INCONCLUSIVE' : (!falls(r.drawn) && !falls(r.placed) && r.placed[r.placed.length - 1] >= r.scheduled && r.missingAtEnd === 0 && r.drawn[r.drawn.length - 1] === r.scheduled - r.hidden ? 'PASS' : 'FAIL'),
   F8: r => !r.instances || !r.rowsChosen ? 'INCONCLUSIVE' : (r.after === r.before ? 'PASS' : 'FAIL'),
 };
 const claims = [];
@@ -275,16 +275,16 @@ function rendererRss(rootPid) { let best = 0;
       if (BREAK === 'scrub' && drawn.length > 2) drawn[drawn.length >> 1] = -1;   // red control by env: one fall in the real series
       say(`${TAG} F7 scrub_drawn=${drawn.join(',')}`); say(`${TAG} F7 scrub_placed=${placed.join(',')}`);
       const seg = lines.slice(L0), pick = re => seg.filter(l => re.test(l));
-      const tpl = pick(/§TPL_MODEL/)[0], bands = pick(/§GANTT storey-bands/)[0], played = [...pick(/§TM_PLAYED_LAYER .*midairPlayed=/)].pop();
-      say(`${TAG} F7 build_order generator_template=${(/model=(\w+)/.exec(tpl || '') || [])[1] || 'no line'} storey_bands=${num(bands, /storey-bands:\s*(\d+)/)} midair_played=${num(played, /midairPlayed=(\d+)/)} judged=${(/judged=(\d+\/\d+)/.exec(played || '') || [])[1] || 'no line'} unmerge_lines=${pick(/§TM_UNMERGE/).length} nogeo_lines=${pick(/§4D_NOGEO/).length}`);
+      const tpl = pick(/§TPL_MODEL/)[0], bands = pick(/§GANTT storey-bands/)[0];
+      say(`${TAG} F7 build_order generator_template=${(/model=(\w+)/.exec(tpl || '') || [])[1] || 'no line'} storey_bands=${num(bands, /storey-bands:\s*(\d+)/)} unmerge_lines=${pick(/§TM_UNMERGE/).length} nogeo_lines=${pick(/§4D_NOGEO/).length}`);
       pick(/§(S18_STOREY_MERGE|STOREY_DATUM|STOREY_DATUM_FRAME|GANTT_STOREY_Z|TPL_PHASE_COVERAGE|4D_BAND_MONOTONIC|TPL_CAPACITY_LEVEL|TPL_LADDER_BRIDGE)\b/).slice(0, 12).forEach(l => say(`${TAG} F7 tm_line ${/§\w+/.exec(l)[0]} ${(l.match(/\b\w+=-?[\d.]+(\/\d+)?\b/g) || []).join(' ')}`));
       const byDesign = {}; lines.forEach(l => { const m = /§TM_HIDDEN_BY_DESIGN n=(\d+) bld=(.*)$/.exec(l); if (m) byDesign[m[2]] = +m[1]; });   // one line per building streamed
       const hidden = Object.values(byDesign).reduce((a, b) => a + b, 0);
       const cpm = [...pick(/§CPM_DISPLAY on .*midair=/)].pop();
       say(`${TAG} F7 midair_played=not emitted by the page (§TM_PLAYED_LAYER is written only by scripts/lib/tm_played_layer.js:224, a node script no viewer page loads); the page's own display judge §CPM_DISPLAY midair=${num(cpm, /midair=(\d+)/)}`);
       say(`${TAG} F7 at_last_step instances_hidden=${lastHidden}`);
-      const r = { scheduled, drawn, placed, missingAtEnd };
-      claim('F7', J.F7(r), `tasks=${tasks} scheduled_elements=${scheduled}/${total} ready_s=${ready.toFixed(0)} days=${Math.round((st.projectEnd - st.projectStart) / 86400000)} drawers[${drawers.join(' ')}] drawn_first=${drawn[0]} drawn_last=${drawn[drawn.length - 1]} drawn_falls=${falls(drawn)} placed_last=${placed[placed.length - 1]} placed_falls=${falls(placed)} hidden_at_end=${missingAtEnd} no_mesh_in_scene=${notInScene} (of them with a geometry row=${noMeshWithGeometry})`);
+      const r = { scheduled, drawn, placed, missingAtEnd, hidden };
+      claim('F7', J.F7(r), `tasks=${tasks} scheduled_elements=${scheduled}/${total} ready_s=${ready.toFixed(0)} days=${Math.round((st.projectEnd - st.projectStart) / 86400000)} drawers[${drawers.join(' ')}] hidden_by_design=${hidden}${Object.keys(byDesign).length ? '' : ' (NO §TM_HIDDEN_BY_DESIGN line)'} scheduled_minus_hidden_by_design=${scheduled - hidden} drawn_first=${drawn[0]} drawn_last=${drawn[drawn.length - 1]} drawn_falls=${falls(drawn)} placed_last=${placed[placed.length - 1]} placed_falls=${falls(placed)} hidden_at_end=${missingAtEnd} no_mesh_in_scene=${notInScene} (of them with a geometry row=${noMeshWithGeometry})`);
       await page.evaluate(() => window.toggleTimeMachine()); await quiet(3000, 300e3);
     });
 
@@ -298,19 +298,20 @@ function rendererRss(rootPid) { let best = 0;
     clearInterval(timer); try { await browser.close(); } catch (e) { } server.close();
     // red controls: each judge must refuse a population it has to refuse, on the same code as the claims
     const red = [['M1 one undeclared', J.M1({ merges: 1, created: 1, absent: [], undeclared: ['ifc_spaces'], failed: [] }), 'FAIL'], ['F3 no rooms', J.F3({ fileRooms: 0, kept: 0, boxed: 0, real: 0 }), 'INCONCLUSIVE'], ['F3 rooms lost', J.F3({ fileRooms: 5, kept: 0, boxed: 0, real: 0 }), 'FAIL'],
-      ['F4 no rooms', J.F4({ fileRooms: 0, asked: false, found: false, metres: 0, doors: 0 }), 'INCONCLUSIVE'], ['F7 one fall', J.F7({ scheduled: 3, drawn: [1, 3, 2, 3], placed: [1, 2, 2, 3], missingAtEnd: 0 }), 'FAIL'], ['F7 one not shown at end', J.F7({ scheduled: 3, drawn: [1, 2], placed: [1, 3], missingAtEnd: 0 }), 'FAIL'],
+      ['F4 no rooms', J.F4({ fileRooms: 0, asked: false, found: false, metres: 0, doors: 0 }), 'INCONCLUSIVE'], ['F7 one fall', J.F7({ scheduled: 3, hidden: 0, drawn: [1, 3, 2, 3], placed: [1, 2, 2, 3], missingAtEnd: 0 }), 'FAIL'], ['F7 one not shown at end', J.F7({ scheduled: 3, hidden: 0, drawn: [1, 2], placed: [1, 3], missingAtEnd: 0 }), 'FAIL'],
+      ['F7 more missing than hidden by design', J.F7({ scheduled: 4, hidden: 1, drawn: [1, 2], placed: [1, 4], missingAtEnd: 0 }), 'FAIL'], ['F7 nothing scheduled', J.F7({ scheduled: 0, hidden: 0, drawn: [], placed: [], missingAtEnd: 0 }), 'VACUOUS'],
       ['F4b one pair off', J.F4b({ pairs: [{ reported: 2, drawn: 2 }, { reported: 0.05, drawn: 17.24 }] }), 'FAIL'], ['F4b one pair only', J.F4b({ pairs: [{ reported: 2, drawn: 2 }] }), 'INCONCLUSIVE'],
       ['F8 one more hidden', J.F8({ instances: 9, rowsChosen: 1, before: 0, after: 1 }), 'FAIL'], ['F8 no row chosen', J.F8({ instances: 9, rowsChosen: 0, before: 0, after: 0 }), 'INCONCLUSIVE']];
     red.forEach(([n, got, want]) => say(`${TAG} red_control "${n}" judged=${got} want=${want} ${got === want ? 'ok' : 'BROKEN'}`));
     const res = Witness('RVT_FILM_READY').population(() => claims)
-      .schema({ type: 'object', required: ['claim', 'verdict', 'value'], properties: { verdict: { enum: ['PASS', 'FAIL', 'INCONCLUSIVE'] }, value: { type: 'string', minLength: 1 } } })
+      .schema({ type: 'object', required: ['claim', 'verdict', 'value'], properties: { verdict: { enum: ['PASS', 'FAIL', 'INCONCLUSIVE', 'VACUOUS'] }, value: { type: 'string', minLength: 1 } } })
       .invariant('no claim is FAIL', rs => rs.every(r => r.verdict !== 'FAIL'))
       .invariant('the judges refuse what they must refuse', () => red.every(([, got, want]) => got === want))
       .redControl(rs => { if (rs.length) rs[0].verdict = 'FAIL'; return rs; })
       .run(say);
     const inputs = [...new Set(lines.filter(l => /§FEATURE_INPUT /.test(l)))]; inputs.forEach(l => say(`${TAG} feature_input ${l.slice(l.indexOf('feature='))}`)); say(`${TAG} feature_input_lines=${inputs.length}`);
     const n = v => claims.filter(c => c.verdict === v).length;
-    say(`${TAG}_VERDICT ${n('FAIL') || res.fail ? 'FAIL' : n('INCONCLUSIVE') ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} pass=${n('PASS')} fail=${n('FAIL')} inconclusive=${n('INCONCLUSIVE')} models=${MODELS.length} headless=software_GL`);
+    say(`${TAG}_VERDICT ${n('FAIL') || res.fail ? 'FAIL' : n('INCONCLUSIVE') || n('VACUOUS') ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} pass=${n('PASS')} fail=${n('FAIL')} inconclusive=${n('INCONCLUSIVE')} vacuous=${n('VACUOUS')} models=${MODELS.length} headless=software_GL`);
     if (n('FAIL') || res.fail) process.exitCode = 1;
   }
 })();
