@@ -81,6 +81,10 @@
         out.push({ guid: v[0], name: nm, storey: stn, footprint: fp });
       });
     } catch (e) { /* no type/size columns → no rooms (graceful, same as bom_tree.js) */ }
+    try {   // §MODEL-NOW (SPEC_MOVE_GRID.md §10.2): where a room went along with its walls
+      var nq = db.exec('SELECT guid, center_x, center_y, size_x, size_y FROM ifc_spaces WHERE center_x IS NOT NULL'), at = {};
+      if (nq.length) nq[0].values.forEach(function (v) { at[v[0]] = [v[1] - v[3] / 2, v[1] + v[3] / 2, v[2] - v[4] / 2, v[2] + v[4] / 2]; }); out.forEach(function (r) { if (at[r.guid]) r.footprint = at[r.guid]; });
+    } catch (e) { /* no such table: as the file states them */ }
     return out;
   }
 

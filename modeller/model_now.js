@@ -37,12 +37,19 @@
     var room = function (v, put, drop) {   // v: [key, cx, cy, cz, sx, sy, sz]
       if (v[1] == null || !(v[4] > 0) || !(v[5] > 0)) return; var z = v[3] || 0, h = v[6] || 0, r = [v[1] - v[4] / 2, v[1] + v[4] / 2, v[2] - v[5] / 2, v[2] + v[5] / 2, z - h / 2, z + h / 2], n = follow(r, H); if (same(r, n)) return;
       if (n[1] - n[0] < 0.1 || n[3] - n[2] < 0.1) { drop(v[0]); st.roomsClosed++; return; } put([(n[0] + n[1]) / 2, (n[2] + n[3]) / 2, n[1] - n[0], n[3] - n[2], v[0]]); st.rooms++; };
-    if (has(db, 'spatial_structure', 'size_x')) rows(db, "SELECT guid, center_x, center_y, center_z, size_x, size_y, size_z FROM spatial_structure WHERE type='IfcSpace'").forEach(function (v) {
-      room(v, function (n) { DictSave.update(db, 'spatial_structure', { center_x: n[0], center_y: n[1], size_x: n[2], size_y: n[3] }, { guid: n[4] }); }, function (g) { DictSave.remove(db, 'spatial_structure', { guid: g }); }); });
     if (has(db, 'ifc_spaces', 'size_x')) rows(db, 'SELECT guid, center_x, center_y, center_z, size_x, size_y, size_z FROM ifc_spaces').forEach(function (v) {
       room(v, function (n) { DictSave.update(db, 'ifc_spaces', { center_x: n[0], center_y: n[1], size_x: n[2], size_y: n[3] }, { guid: n[4] }); }, function (g) { DictSave.remove(db, 'ifc_spaces', { guid: g }); }); });
     rows(db, "SELECT m.guid, t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.ifc_class = 'IfcSpace'").forEach(function (v) {
       if (was[v[0]]) return; room(v, function (n) { DictSave.update(db, 'element_transforms', { center_x: n[0], center_y: n[1], bbox_x: n[2], bbox_y: n[3] }, { guid: n[4] }); }, function (g) { DictSave.remove(db, 'element_transforms', { guid: g }); }); });
+    // rooms the file keeps in spatial_structure (a resident's): brought along into ifc_spaces, the table a walk asks first (disc_walker.js spacesOf); what the walker made itself ('RM_', '≈') is no stated room
+    if (!has(db, 'ifc_spaces', 'guid') && has(db, 'spatial_structure', 'size_x')) {
+      var stay = st.rooms + st.roomsClosed, keep = []; rows(db, "SELECT s.guid, s.center_x, s.center_y, s.center_z, s.size_x, s.size_y, s.size_z, s.name, s.object_type, p.name FROM spatial_structure s LEFT JOIN spatial_structure p ON p.guid = s.parent_guid WHERE s.type='IfcSpace' AND s.center_x IS NOT NULL").forEach(function (v) {
+        if (/^RM_/.test(v[0]) || /≈/.test(v[7] || '')) return; var r = v.slice(1, 7), out = false; room(v, function (n) { r = [n[0], n[1], v[3], n[2], n[3], v[6]]; }, function () { out = true; }); if (!out) keep.push([v[0], v[7], v[9] || 'Unknown', v[8]].concat(r)); });
+      if (st.rooms + st.roomsClosed > stay && keep.length) {
+        db.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)');
+        var put = DictSave.prepare(db, 'insert', 'ifc_spaces', ['guid', 'name', 'storey', 'object_type', 'center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z']); keep.forEach(function (k) { put.run(k); }); put.free();
+      }
+    }
     return st;
   }
   // ── §10.3 / §10.4: over the active rows of the log ([{id, op_type, gid, parameters}], oldest first) ──

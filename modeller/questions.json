@@ -46,7 +46,7 @@
   {"question":"writes schedules","owners":["modeller/dxf2bim/ifc_extract_core.js"]},
   {"question":"writes source_shape_line","owners":["modeller/source_shape.js"]},
   {"question":"writes source_shape_meta","owners":["modeller/source_shape.js"]},
-  {"question":"writes spatial_structure","owners":["modeller/dxf2bim/ifc_extract_core.js","modeller/model_now.js","modeller/tools/extract_ifc2db.js"]},
+  {"question":"writes spatial_structure","owners":["modeller/dxf2bim/ifc_extract_core.js","modeller/tools/extract_ifc2db.js"]},
   {"question":"writes storey_elevation","owners":["modeller/dxf2bim/ifc_extract_core.js","modeller/tools/extract_ifc2db.js"]},
   {"question":"writes task_elements","owners":["modeller/dxf2bim/ifc_extract_core.js"]},
   {"question":"writes task_sequences","owners":["modeller/dxf2bim/ifc_extract_core.js"]},
