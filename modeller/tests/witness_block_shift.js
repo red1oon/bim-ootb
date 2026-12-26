@@ -74,7 +74,8 @@ const sameBoxes = (a, b) => { const bad = []; Object.keys(a).forEach(k => { if (
     await openGarage(t);
     const pg = t.pg, D = 1.51, LINE = 9;
     const info = await pg.evaluate(() => { const i = window.swbGateInfo(); return { theta: i.theta, depth: i.section.depth, base0: { grid: { xLines: i.base0.grid.xLines, yLines: i.base0.grid.yLines }, girders: i.base0.girders.map(g => ({ axis: g.axis, fromDatum: g.fromDatum, toDatum: g.toDatum })) } }; });
-    const ys0 = await pg.evaluate(() => window.Bonsai.grid.ys.slice()), n0 = await pg.evaluate(() => window.Bonsai.oplog._geomOps().length);
+    const ysOf = () => pg.evaluate(() => { const G = window.Bonsai.grid; return G.ys.map((_, j) => G.lineOf('y', j).pos); });   // where each line stands along the building's own direction (it is turned 2 degrees: SPEC_MOVE_GRID.md §12), not where it crosses the page
+    const ys0 = await ysOf(), n0 = await pg.evaluate(() => window.Bonsai.oplog._geomOps().length);
     await pg.evaluate(() => { const v = {}; window.Bonsai.group().children.forEach(m => { if (m.isMesh && m.userData.featureId != null) v[m.userData.featureId] = m.geometry.attributes.position.array.slice(); }); window.__v0 = v; });   // this witness's own copy, every vertex before the edit
     const lazy0 = await pg.evaluate(() => ({ loaded: !!window.BayAdd, tag: !!document.querySelector('script[src^="bay_add.js"]') }));
     t.assert('Z1 §14.6 bay_add.js is not in the page until a shift is asked for', !lazy0.loaded && !lazy0.tag, JSON.stringify(lazy0));
@@ -85,7 +86,7 @@ const sameBoxes = (a, b) => { const bad = []; Object.keys(a).forEach(k => { if (
     L('line ' + t.slog.filter(l => /§BLOCK-SHIFT/.test(l)).pop());
 
     // ---- L the lines ----
-    const ys1 = await pg.evaluate(() => window.Bonsai.grid.ys.slice());
+    const ys1 = await ysOf();
     t.assert('L1 the widened bay reaches its goal', near(ys1[LINE] - ys1[LINE - 1], ys0[LINE] - ys0[LINE - 1] + D, 1e-9), (ys1[LINE] - ys1[LINE - 1]).toFixed(4));
     t.assert('L2 every other bay on the axis keeps its width', ys1.every((v, i) => i === 0 || i === LINE || near(v - ys1[i - 1], ys0[i] - ys0[i - 1], 1e-9)));
     t.assert('L3 lines before stay, lines from it on all moved by exactly the move', ys1.every((v, i) => near(v, ys0[i] + (i >= LINE ? D : 0), 1e-9)));
@@ -131,9 +132,10 @@ const sameBoxes = (a, b) => { const bad = []; Object.keys(a).forEach(k => { if (
   if (!BREAK) {
     await run('W-BLOCK-SHIFT-LINEWISE', async (t) => {
       await openGarage(t);
-      const res = await t.pg.evaluate(async () => { const out = []; for (let k = 9; k <= 14; k++) { const b = window.__lastEditReport; await window.__gridStretch('gy' + k, 1.51); out.push({ line: 'gy' + k, report: window.__lastEditReport !== b, stat: (document.getElementById('stat').textContent || '').slice(0, 70) }); } return out; });
+      const res = await t.pg.evaluate(async () => { const out = [], n = () => window.Bonsai.oplog._geomOps().length; for (let k = 9; k <= 14; k++) { const b = window.__lastEditReport, n0 = n(); await window.__gridStretch('gy' + k, 1.51); out.push({ line: 'gy' + k, report: window.__lastEditReport !== b, wrote: n() - n0, stat: (document.getElementById('stat').textContent || '').slice(0, 160) }); } return out; });
       L('line by line ' + JSON.stringify(res.map(r => [r.line, r.report ? 'report' : 'refused'])));
-      t.assert('F1 line by line the same shift now goes through (it was refused part way, §12, while an element followed one line only: SPEC_MOVE_GRID.md §3)', res.every(r => r.report), 'refused=' + res.filter(r => !r.report).map(r => r.line + ' ' + r.stat).join(','));
+      // until 2026-12-26 all six went through: a line square to the page missed most of what stands on it. Turned with the building it meets a door that would leave its wall, or a piece that would vanish (SPEC_MOVE_GRID.md §12)
+      const no = res.filter(r => !r.report); t.assert('F1 line by line the same shift goes through or is refused by name with nothing written; the block shift is what does it whole', res.some(r => r.report) && no.length > 0 && no.every(r => r.wrote === 0 && /FAIL .*refused: .*#\d+/.test(r.stat)), 'refused=' + no.map(r => r.line + ' ' + r.stat.slice(0, 70) + ' wrote=' + r.wrote).join(' ; '));
     });
     await run('W-BLOCK-SHIFT-WIDEN', async (t) => {
       await openGarage(t);

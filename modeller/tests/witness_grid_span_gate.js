@@ -42,7 +42,7 @@ runE2E('W-GRID-SPAN-GATE', async (t) => {
   const mat = t.slog.find(l => /§GRID-SPAN material=/.test(l));
   // material is read at grab time; assert after the grab below
   // ---- camera: plan view over the grid plane ----
-  const J = 8;
+  const J = 4;   // pulled down, away from gy5: the bay above it (5.486 m, 5 girders) widens past both limits. (gy8 pulled up 6.6 m, used until 2026-12-26, runs over gy9: since the lines run turned with the building, SPEC_MOVE_GRID.md §12, that pull meets the walls between and is refused by name.)
   await t.sleep(300);
   const setup = await pg.evaluate((J) => { const G = window.Bonsai.grid; const cx = (G.xs[0] + G.xs[G.xs.length - 1]) / 2, cy = (G.ys[0] + G.ys[G.ys.length - 1]) / 2;
     window.__e2e.overhead(cx, cy, G.z + 215); return { z: G.z, xm: (G.xs[6] + G.xs[7]) / 2, y0: G.ys[J], gap: [G.ys[J] - G.ys[J - 1], G.ys[J + 1] - G.ys[J]] }; }, J);
@@ -64,7 +64,7 @@ runE2E('W-GRID-SPAN-GATE', async (t) => {
   // ---- drag in +y by 0.25 m of world target per step; record every frame ----
   const frames = []; let reachedRed = false, shotO = false;
   for (let d = 0.1; d <= 9 && !reachedRed; d += 0.1) {
-    const q = await P(setup.xm, setup.y0 + d); await pg.mouse.move(q[0], q[1], { steps: 2 }); await t.sleep(60);
+    const q = await P(setup.xm, setup.y0 - d); await pg.mouse.move(q[0], q[1], { steps: 2 }); await t.sleep(60);
     const f = await pg.evaluate(() => { const B = window.Bonsai.gridspan, w = B.last && B.last.worst; return { delta: window.__dg().delta, worst: w ? { signal: w.signal, span: w.span, span0: w.span0, n: w.n } : null,
       all: B.last ? B.last.bays.map(b => ({ a: b.a, b: b.b, signal: b.signal, span: b.span, n: b.n })) : [], hover: B.hover, tip: document.getElementById('gsg-tip') ? { disp: document.getElementById('gsg-tip').style.display, text: (document.getElementById('gsg-text') || {}).textContent } : null }; });
     frames.push(f);
@@ -74,8 +74,8 @@ runE2E('W-GRID-SPAN-GATE', async (t) => {
   global.__frames = frames;
   // G3: every frame's signal == the independent table rule on the frame's own span; monotone GREEN->ORANGE->RED; transitions bracket T1/T2
   const exp = (sp) => sp > T2 ? 'RED' : (info.depth < sp / R.depthRatio - 1e-9 ? 'ORANGE' : 'GREEN');
-  const bad = frames.filter(f => !f.worst || f.worst.signal !== exp(f.worst.span) || Math.abs(f.worst.span - (f.worst.span0 + f.delta)) > 1e-9 || Math.abs(f.worst.span0 - 5.4864) > 1e-3);
-  t.assert('G3a every frame: signal == table rule(span) and span == 5.486 + drag delta (' + frames.length + ' frames)', frames.length > 10 && bad.length === 0, bad.length ? JSON.stringify(bad[0]) : 'ok');
+  const bad = frames.filter(f => !f.worst || f.worst.signal !== exp(f.worst.span) || Math.abs(f.worst.span - (f.worst.span0 + Math.abs(f.delta))) > 1e-9 || Math.abs(f.worst.span0 - 5.4864) > 1e-3);
+  t.assert('G3a every frame: signal == table rule(span) and span == 5.486 + the pull (' + frames.length + ' frames)', frames.length > 10 && bad.length === 0, bad.length ? JSON.stringify(bad[0]) : 'ok');
   const lastG = frames.filter(f => f.worst && f.worst.signal === 'GREEN').pop(), firstO = frames.find(f => f.worst && f.worst.signal === 'ORANGE');
   const lastO = frames.filter(f => f.worst && f.worst.signal === 'ORANGE').pop(), firstR = frames.find(f => f.worst && f.worst.signal === 'RED');
   const seq = frames.map(f => f.worst && f.worst.signal).join('');
@@ -98,7 +98,7 @@ runE2E('W-GRID-SPAN-GATE', async (t) => {
   const ol1 = await t.oplog();
   t.assert('G5a release on RED opens the prompt and commits NOTHING (op-log unchanged ' + ol0.len + '->' + ol1.len + ')', !!pr.p && pr.p.open && pr.add && pr.cancel && ol1.len === ol0.len, JSON.stringify(pr.p && { bay: pr.p.bay, delta: pr.p.delta, clamp: pr.p.clamp }));
   // independent expectations from the walker's pristine base (not from the gate)
-  const exp5 = await pg.evaluate((J) => { const i = window.swbGateInfo(), g = i.base0.grid, yv = [g.yLines[J - 1], g.yLines[J]];
+  const exp5 = await pg.evaluate((J) => { const i = window.swbGateInfo(), g = i.base0.grid, yv = [g.yLines[J], g.yLines[J + 1]];
     const gs = i.base0.girders.filter(x => x.axis === 'Xline@' && x.fromDatum === yv[0] && x.toDatum === yv[1]);
     return { n: gs.length, from: gs.map(x => [x.from[0], x.from[1]]), srcs: gs.map(x => i.base0.walked.find(w => w.x === x.from[0] && w.y === x.from[1]).srcGuid) }; }, J);
   const bayBefore = pr.p ? pr.p.bay.span : null;
@@ -134,11 +134,11 @@ runE2E('W-GRID-SPAN-GATE', async (t) => {
   const nIns2 = await pg.evaluate(() => window.Bonsai.oplog._geomOps().filter(o => o.op_type === 'GEOM_INSERT').length);
   await pg.keyboard.down('Control'); await pg.keyboard.press('z'); await pg.keyboard.up('Control'); for (let i = 0; i < 90; i++) { const a = await pg.evaluate(() => { const O = window.Bonsai.oplog; return O._geomOps().slice(0, O.cursor).filter(o => o.op_type === 'GEOM_INSERT' && o.parameters.spanSplit).length; }); if (a === 0) break; await t.sleep(500); }
   await t.sleep(1000);
-  const undo = await pg.evaluate(() => { const O = window.Bonsai.oplog, i = window.swbGateInfo(), st = window.GridSpanGate.fold(i, O._geomOps(), O.cursor);
+  const undo = await pg.evaluate((J) => { const O = window.Bonsai.oplog, i = window.swbGateInfo(), st = window.GridSpanGate.fold(i, O._geomOps(), O.cursor);
     const act = O._geomOps().slice(0, O.cursor).filter(o => o.op_type === 'GEOM_INSERT' && o.parameters.spanSplit).length;
-    return { act, ys: window.Bonsai.grid.ys.length, split: st.pieces.filter(p => /#[12]$/.test(p.guid)).length, y8: window.Bonsai.grid.ys[8], y7: window.Bonsai.grid.ys[7] }; });
+    return { act, ys: window.Bonsai.grid.ys.length, split: st.pieces.filter(p => /#[12]$/.test(p.guid)).length, y8: window.Bonsai.grid.ys[J + 1], y7: window.Bonsai.grid.ys[J] }; }, J);
   await shot('span-undone', cl(midPx, 420, 260));
-  t.assert('G7a ONE Ctrl+Z removes the added columns, restores the grid line count and the bay spans', undo.act === 0 && undo.ys === grid0 && undo.split === 0 && Math.abs((undo.y8 - undo.y7) - setup.gap[0]) < 1e-6, JSON.stringify(undo));
+  t.assert('G7a ONE Ctrl+Z removes the added columns, restores the grid line count and the bay spans', undo.act === 0 && undo.ys === grid0 && undo.split === 0 && Math.abs((undo.y8 - undo.y7) - setup.gap[1]) < 1e-6, JSON.stringify(undo));
   await pg.keyboard.down('Control'); await pg.keyboard.press('y'); await pg.keyboard.up('Control');
   for (let i = 0; i < 90; i++) { const a = await pg.evaluate(() => { const O = window.Bonsai.oplog; return O._geomOps().slice(0, O.cursor).filter(o => o.op_type === 'GEOM_INSERT' && o.parameters.spanSplit).length; }); if (a === exp5.n) break; await t.sleep(500); }
   await t.sleep(1000);
