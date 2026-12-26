@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-RVT-REFUSE-MERGE. SPEC: bim-ootb prompts/RVT_LANE.md §RVT-REFUSE-AFTER-MERGE. Read the § log after every run; exit 0 is not evidence.
 // ISSUE IT EXPOSES: a second .rvt merged into the open model draws the reader's stand-in boxes, because the refused list still belongs to the first file.
-// PROVES: viewer/standin_box.js
+// PROVES: viewer/standin_box.js, viewer/nf_room.js
 //   M1 first model refused · M2 rows added to the SAME database are judged at the next pass · M3 no change = the table is not read again
 //   M4 another database / one without the table answer for themselves · RED the old key (the object only) misses the second model · WIRED streaming.js calls the rule
 'use strict';
@@ -25,6 +25,12 @@ let fail = 0, judged = 0; const check = (id, ok, d) => { judged++; if (!ok) fail
   const old = one.db === db ? one : two; check('RED', names(old) === 'pipe', 'keyed on the object only the roof is missed: refused=' + names(old));
   const d2 = mk(); put(d2, 'slab', BOX, 'partial: x'); const three = SB.refusedOf(d2, q(d2), two), d3 = new SQL.Database(), four = SB.refusedOf(d3, q(d3), three);
   check('M4', names(three) === 'slab' && four.rf === null, 'another database refused=' + names(three) + ' ; no table refused=' + names(four));
+  // F1: Find's highlight asks the same rule, for a refused element and for a giant stand-in the stream dropped; a drawn element stays
+  const rows = [['giant', 'h', 0, 0, 0, 0, 0, 0, 0, 0, 0, 'IfcProxy', 'X', 100, 100, 100]]; for (let i = 0; i < 30; i++) rows.push(['e' + i, 'n', 0, 0, i / 10, i / 10, 0, 0, 0, 0, 0, 'IfcWall', 'W', 1, 1, 1]);
+  const ql = console.log; console.log = () => {}; const kept = SB.filterRows(rows, h => h === 'h', 'B'); console.log = ql;
+  check('F1', kept.length === 30 && SB.leftOut('giant', two) && SB.leftOut('roof', two) && !SB.leftOut('wall', two) && !SB.leftOut('e3', two) && !SB.leftOut('roof', old), 'left out: giant, roof ; drawn: wall, e3 ; with the first file\'s list the roof would be lit');
+  const room = fs.readFileSync(path.join(ROOT, 'viewer', 'nf_room.js'), 'utf8');
+  check('F1_WIRED', /SB\.leftOut\(r\[0\], A\._rvtRefusedCache\)/.test(room), 'nf_room.js _buildShapeMeshes (every Find highlight) asks leftOut');
   const src = fs.readFileSync(path.join(ROOT, 'viewer', 'streaming.js'), 'utf8');
   check('WIRED', /_rvtRefusedCache = window\.StandinBox\.refusedOf\(A\.db, A\.dbQuery, A\._rvtRefusedCache\)/.test(src) && !/_rc\.db !== A\.db/.test(src), 'streaming.js asks refusedOf on every pass');
   console.log('§W_RVT_REFUSE_MERGE VERDICT ' + (fail ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fail); process.exitCode = fail ? 1 : 0;

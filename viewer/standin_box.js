@@ -72,7 +72,13 @@
     var rows = last ? query("SELECT guid, name, value FROM element_psets WHERE pset = 'RvtElementRecordGeometry'") || [] : [];
     return { db: db, last: last, n: rows.length, rf: rows.length ? refusedFromPsets(rows) : null };
   }
+  // §RVT-REFUSE-FIND: is this element one the stream left out on purpose (refused, or a giant stand-in)? Whoever builds a mesh of its own asks this. `held` = refusedOf's answer.
+  function leftOut(guid, held) {
+    if (held && held.rf && held.rf.refused[guid]) return true;
+    var by = root.StandinBox.byBuilding || {};
+    return Object.keys(by).some(function (k) { return by[k].standins.some(function (s) { return s.guid === guid; }); });
+  }
   root.StandinBox = { find: find, filterRows: filterRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE,
-    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets, refusedOf: refusedOf };
+    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets, refusedOf: refusedOf, leftOut: leftOut };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.StandinBox;
 })(typeof window !== 'undefined' ? window : globalThis);
