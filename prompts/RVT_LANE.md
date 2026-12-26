@@ -2565,3 +2565,19 @@ Measured on column 1557574 against Revit's own export (private `runs/roof2/col_a
 **Reach on S12 (results table, all "saved_graphics_mesh", not right):** 24 columns HE 120 B (volume 1.007 to 1.010 of Revit's), 27 beams HE 120 B (0.95), 12 beams HE 100 B (0.71), 36 flat bars 30 x 6. The beams and bars are NOT yet shown to be the same cause: one of each to be looked at the same way.
 **What it is not:** a mesh fault, or a loss of this lane. The plates and bolts have no id in Revit's export, so the board cannot count them as missing.
 **Next:** find where the file keeps a connection's cut on its members (the reader knows the category `StructuralConnection`, `partition_element_records.rs`), on this public sample; then one beam and one flat bar.
+
+## §RVT-INDEX-LIGHT — the index that points into the original `.rvt`, no unpacked copy (2026-12-27; owner: *"proceed with rvt knowledge graph work"* = his index idea; the "better form, not built" of §RVT-RECORD-INDEX). A study probe, nothing shipped (private: `runs/index2/NOTE.txt`, source kept in `~/rvt_luggage/index_light/`)
+A partition is stored as many separately packed members. Two tables: one row per member (stream, place in the stored stream, place in the unpacked bytes) and one row per record as before. USE opens the `.rvt`, reads only the stream a record sits in and inflates only the members that hold it.
+| Architecture, 1.1 GB | copy-based index (§RVT-RECORD-INDEX) | pointing into the `.rvt` |
+|---|---|---|
+| kept on disk | 4.8 GB | **142 MB** (as one SQLite file: 212 MB) |
+| build | 392 s | **22 s** |
+| the 2 roofs | 0.61 s, 154 MB | 1.31 s, 1.76 GB |
+| the 51 refused | 22.8 s, 2.7 GB | 24.2 s, 4.1 GB |
+- **IL1 PASS:** every pointer gives its record back through the `.rvt` alone: 2,112,593 of 2,112,593 (public S08: 88,462 of 88,462); moved by one byte, none does.
+- **IL2 PASS:** the same result rows as the copy-based form, row for row: 51 of 51 (S08: 42 of 42).
+- **IL3, where the memory goes now:** not the index. The reader's own open loads the whole file (1.1 GB), and a whole stored stream is read (251 MB) to inflate ONE member of 0.1 MB for the two roofs. The build's peak is unchanged (7.9 GB: it unpacks everything once).
+- **IL4, public S08:** 6.6 MB kept instead of 407 MB; its 42 refused in 1.2 s.
+- **As tables (`il_db.py`, one SQLite file a model, asked beside the results table of §RVT-FACTS-DB):** the saved-graphics records of 162 not-drawn elements of Architecture sit in members that take 3.1 MB packed in all, in 26 streams.
+- **Next form, not built:** read only a member's own bytes from the stored stream (the gaps of a chunked stream must be mapped first) and open without loading the whole file: USE would then cost megabytes, not the file.
+- **What it is not:** a faster first open, or the Viewer's store (`LargeRVT.md` R4).
