@@ -6,7 +6,7 @@
 import { OcctKernel } from './lib/kernel/index.js';
 // §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE's meaning — a classic triple-export
 // script evaluated here as a module (it binds `self.CutMove`; the main thread's <script> binds window.CutMove).
-import './cut_move.js?v=ed0f5d8e';
+import './cut_move.js?v=ab53884c';
 const CutMove = self.CutMove;
 
 let kernelPromise = null;
@@ -726,14 +726,15 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
     } else if (op.op_type === 'GEOM_GRID_MOVE') {     // one op recomposes N features → cache per (op_hash, featureId)
       for (const c of (P.commands || [])) {
         const pe = solids.get(c.featureId); if (!pe) continue;
-        if (track) { if (c.action === 'TRANSLATE') { const d = c.delta || 0; _xfMove(track, c.featureId, c.axis === 'x' ? d : 0, c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0); } else _xfOf(track, c.featureId).nonRigid = true; }
+        const nd = c.axis === 'n' ? c.n : null;   // §12 SPEC_MOVE_GRID.md (W-GRID-TURNED): along the line's own direction
+        if (track) { if (c.action === 'TRANSLATE') { const d = c.delta || 0; _xfMove(track, c.featureId, nd ? d * nd[0] : c.axis === 'x' ? d : 0, nd ? d * nd[1] : c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0); } else _xfOf(track, c.featureId).nonRigid = true; }
         const ckey = key0 + sufOf(c.featureId) + ':' + c.featureId;   // §CUT-MOVE-KEY: the suffix of the feature this command writes
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(c.featureId, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
         _stats.rebuilt++;
         let out;
         if (c.action === 'TRANSLATE') {
           const d = c.delta || 0;
-          out = kernel.translate(pe.shape, c.axis === 'x' ? d : 0, c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0);
+          out = kernel.translate(pe.shape, nd ? d * nd[0] : c.axis === 'x' ? d : 0, nd ? d * nd[1] : c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0);
         } else {                                       // SCALE: non-uniform axis-stretch about the stationary (min) edge
           // §SCALE-YAW-GUARD — Implementing GRID_ROTATED_SCALE_HARDENING.md §1 — Witness: W-GRID-SCALE-YAW-HARDENING.
           // A world-axis stretch of a yawed solid is a SHEAR, not a stretch (no world axis is a local axis of the
@@ -765,6 +766,10 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
           let M;
           if (tilted) {
             out = pe.shape;   // REFUSE: no-op, shape stays as-is (skips shapeCache/generalTransform below)
+          } else if (nd) {   // I + (f−1)·n·nᵀ, anchored at the low edge along n (read on a copy turned so that n lies on x)
+            const q = kernel.rotate(pe.shape, { point: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 1 } }, -Math.atan2(nd[1], nd[0])), mn = kernel.getBoundingBox(q, false).xmin; kernel.release(q);
+            const t = mn * (1 - f) + (c.translateDelta || 0), g = f - 1;
+            M = [1 + g * nd[0] * nd[0], g * nd[0] * nd[1], 0, t * nd[0], g * nd[0] * nd[1], 1 + g * nd[1] * nd[1], 0, t * nd[1], 0, 0, 1, 0];
           } else if (oblique && (c.axis === 'x' || c.axis === 'y')) {
             // L = R(yaw)·S·R(−yaw) in-plan (2D about Z): L = [[sx·c²+sy·s², (sx−sy)·c·s], [(sx−sy)·c·s, sx·s²+sy·c²]]
             const cs = Math.cos(c.yawRad), sn = Math.sin(c.yawRad);

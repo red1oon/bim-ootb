@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=d9cfa794', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=3bc7d2e7', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -154,7 +154,7 @@
         else if (o.op_type === 'GEOM_ROTATE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, rot: (P.drot != null ? P.drot : (P.deg || 0)) * Math.PI / 180, row: o.id }); }   // §2c: the worker's own angle
         else if (o.op_type === 'GEOM_SCALE') skip.add(String(P.parent));
         // §2b (SPEC_LEVELS_JOINS.md §2b): a grid move's TRANSLATE and a room move are translations — the same moves (a grid SCALE stretches: skipped)
-        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (!c || c.featureId == null) return; const w = walls.get(String(c.featureId)); if (c.action === 'TRANSLATE' && w) { const dd = +c.delta || 0; w.moves.push({ at: i, dx: c.axis === 'x' ? dd : 0, dy: c.axis === 'y' ? dd : 0, dz: c.axis === 'z' ? dd : 0 }); } else skip.add(String(c.featureId)); });
+        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (!c || c.featureId == null) return; const w = walls.get(String(c.featureId)); if (c.action === 'TRANSLATE' && w) { const dd = +c.delta || 0; w.moves.push({ at: i, dx: c.axis === 'n' ? dd * c.n[0] : c.axis === 'x' ? dd : 0, dy: c.axis === 'n' ? dd * c.n[1] : c.axis === 'y' ? dd : 0, dz: c.axis === 'z' ? dd : 0 }); } else skip.add(String(c.featureId)); });
         else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (!m || m.featureId == null) return; const w = walls.get(String(m.featureId)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); });
       });
       const list = [...walls.values()].map(w => Object.assign(w, { skip: skip.has(String(w.id)) }));
