@@ -273,3 +273,7 @@ the first four.
 `prompts/RVT_LANE.md`: owner decisions (top), the resume block, "Where the detail lives" (a table from topic to section), "Tools and
 caches", "HARD PARTS" · `tools/rvt-vault/README.md` (the instrument, for users) · `RVT/README.md` (the private files) ·
 the BIM User Guide (bim-compiler) for users.
+
+## The concept map (rooms, storeys, grids end to end)
+
+`concepts.json` ties one concept across the route: Revit's category, the reader's rule, the IFC class, the Viewer's tables, the derived layer, the witnesses. `python3 tools/rvt-readers/concept_map.py --show room` prints the chain (a table's writers come live from the Code Dictionary: pass `--dict <file>` or set `CODE_FACTS_DICT`); `--touched <files>` names the concepts a change belongs to; `--check` is its witness (W-CONCEPT-MAP). Spec: `prompts/RVT_LANE.md` §RVT-CONCEPT-MAP.
