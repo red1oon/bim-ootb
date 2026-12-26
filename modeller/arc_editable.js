@@ -645,14 +645,12 @@
 
   // §STR-HELD: the file's own columns, beams, footings and members, editable like the architecture (owner 2026-12-26). Their own group AFTER the ARC rows, so every ARC fid is what it was. A log
   // saved before this keeps the rows it was saved with (fresh = the ARC group was written just now, or this group is in the log already).
-  var STR_HELD_MAX = 10000;   // elements in the scene, one draw call each: Hospital (14,400) costs +44% a frame (measured 2026-12-26), so it stays as it was until its members are drawn together
   function _structureOf(db, io, name, arc) {
     var gid = 'strseed-' + name, out = { gid: gid, n: 0, reason: null, ops: null };
     if (!io.structure || arc.discipline !== 'ARC') { out.reason = io.structure ? 'no-discipline' : 'not-asked'; return out; }
     out.n = db.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0];
     if (!out.n) out.reason = 'none-in-file';
     else if (io.hasGroup && io.hasGroup('arcseed-' + name) && !io.hasGroup(gid)) out.reason = 'saved-before';
-    else if (arc.ops.length + out.n > STR_HELD_MAX) out.reason = 'too-many-to-draw';
     if (out.reason) return out;
     var B = buildSeedOps(db, io.geoDb, { structure: true, building: name, geoIndex: io.geoIndex });
     out.ops = B.ops.length ? B.ops : null; out.refused = B.skipped.length; out.byClass = {}; B.ops.forEach(function (o) { out.byClass[o.params.ifc_class] = (out.byClass[o.params.ifc_class] || 0) + 1; });

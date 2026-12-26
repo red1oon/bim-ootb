@@ -164,7 +164,7 @@ const sumTally = (t) => t.clash + t.touching + t['box only, shapes clear'] + t['
     if (r5.refused) claim('N5a', 'BVH blocked: edit reported', null, r5.refused);
     else {
       const row5 = clashRow(r5.rep), sh5 = r5.rep.shapes;
-      claim('N5a', 'BVH file blocked: the edit still reports, the row keeps the 25-pair box count, the report states "shape check unavailable", the box stop applies', sh5.state === 'FALLBACK' && row5.count === 25 && /shape check unavailable/.test(row5.shape_note) && r5.verdict.stop === true && /box stop apply/.test(r5.verdict.reasons.join(' ') + row5.shape_note) && s5.slog.some(l => /§EDIT_SHAPES LOAD_FAIL/.test(l)), 'state=' + sh5.state + ' count=' + row5.count + ' note=' + row5.shape_note + ' reasons=' + JSON.stringify(r5.verdict.reasons));
+      claim('N5a', 'BVH file blocked: the edit still reports, the row keeps the 23-pair box count, the report states "shape check unavailable", the box stop applies', sh5.state === 'FALLBACK' && row5.count === 23 && /shape check unavailable/.test(row5.shape_note) && r5.verdict.stop === true && /box stop apply/.test(r5.verdict.reasons.join(' ') + row5.shape_note) && s5.slog.some(l => /§EDIT_SHAPES LOAD_FAIL/.test(l)), 'state=' + sh5.state + ' count=' + row5.count + ' note=' + row5.shape_note + ' reasons=' + JSON.stringify(r5.verdict.reasons));
     }
     await s5.pg.close();
     // ---- N9: offline. Non-localhost refused and counted; the OCI geometry URL is answered from the local cache file ----
@@ -173,7 +173,7 @@ const sumTally = (t) => t.clash + t.touching + t['box only, shapes clear'] + t['
     const leaks = s9.blocked.filter(u => !/^BLOCKED-LOCAL/.test(u)), cdn = s9.seen.filter(u => /jsdelivr|unpkg|cdnjs|esm\.sh/.test(u));
     L('§W-EDIT-SHAPES N9 data non-localhost refused=' + leaks.length + ' ' + JSON.stringify(leaks.slice(0, 5)) + ' cdnRequests=' + cdn.length);
     if (r9.refused) claim('N9', 'offline run produced a report', null, r9.refused);
-    else claim('N9', 'OFFLINE: no request reached a CDN, the shape check still ran, tally equals the online run', cdn.length === 0 && r9.rep.shapes.state === 'JUDGED' && r9.rep.shapes.judged === 25 && clashRow(r9.rep).count === 5 && r9.rep.shapes.tally.clash === 5, 'cdn=' + cdn.length + ' refused=' + leaks.length + ' state=' + r9.rep.shapes.state + ' tally=' + JSON.stringify(r9.rep.shapes.tally));
+    else claim('N9', 'OFFLINE: no request reached a CDN, the shape check still ran, tally equals the online run', cdn.length === 0 && r9.rep.shapes.state === 'JUDGED' && r9.rep.shapes.judged === 23 && clashRow(r9.rep).count === 5 && r9.rep.shapes.tally.clash === 5, 'cdn=' + cdn.length + ' refused=' + leaks.length + ' state=' + r9.rep.shapes.state + ' tally=' + JSON.stringify(r9.rep.shapes.tally));
     await s9.pg.close();
     const s9f = await openFresh({ offline: true, blockLocal: ['three-mesh-bvh.module.js'] });
     const r9f = await doShift(s9f, 'gy10', 1.49);

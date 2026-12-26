@@ -7,11 +7,11 @@ Parent: BIMCompiler `prompts/MODELLER_MASTER.md` ▶▶ RESUME HERE (owner's dec
 - `arc_editable.js`: after the ARC group, a second seed group `strseed-<building>`: every STR row the ARC seed leaves out, by the same resolve and refuse rules (its own mesh, or refused and counted). After it, never mixed in: every ARC feature id stays what it was.
 - The walker's skeleton (`strwalk-`) is not laid when the structure is held. The walker still READS the columns (derived grid, span gate).
 - A kept log: no edit in it → seeded again, whole. An edit in it → left as saved, and said on screen.
-- **Limit:** 10,000 elements in the scene (one draw call each). Hospital (14,400: a frame 75 → 108 ms) stays as it is until its members are drawn together; the log says `reason=too-many-to-draw`.
+- ~~Limit: 10,000 elements in the scene~~ gone with §6: small elements are drawn together.
 - Export › Viewer database: what the scene holds leaves from the scene, the rest is carried as before; nothing twice.
-**Witness (node):** S1 every STR row held, or named as refused · S2 ARC ids and rows identical to a seed without it · S3 each stands where the file puts it (its box against the file's own) · S4 a beam moved, undone, saved, reopened · S5 kept logs: untouched → whole, edited → as saved · S6 over the limit: as before · S7 the rest carried by the export and what is held never overlap, and together are the file. In the page: Garage opens with its own frame and no skeleton.
+**Witness (node):** S1 every STR row held, or named as refused · S2 ARC ids and rows identical to a seed without it · S3 each stands where the file puts it (its box against the file's own) · S4 a beam moved, undone, saved, reopened · S5 kept logs: untouched → whole, edited → as saved · S7 the rest carried by the export and what is held never overlap, and together are the file. In the page: Garage opens with its own frame and no skeleton.
 **RESULT 2026-12-26: BUILT.** `witness_structure_held.js` `pass=12 fail=0 verdict=PASS` (Garage 756 of 756, Duplex 19 of 19, worst corner 0.008 mm off the file's own; Hospital over the limit, as before), `witness_structure_held_page.js` 5 / 0. A number pinned with the stand-ins in the scene changed: W-EDIT-SHAPES N1, 25 box pairs → 23 with the real frame.
-**Two follow-ups:** Hospital (above) · a file whose structure is over the limit gets no message on screen, only the log line.
+**Its two follow-ups (Hospital; no message over the limit) are closed by §6:** no limit is left.
 
 ## §2 The file's own grid (W-GRID-OWN)
 **Issue:** Move Grid lays lines derived from the columns, or a fixed default; a file that states its own grid is not asked. On the Structure model 44 derived lines, none within 1 cm of the 29 stated.
@@ -45,3 +45,21 @@ line's own direction, and the stretch written as the HINGE command the block shi
 - An element of the opened file leaves with its own GlobalId and Name, edited or not.
 **RESULT 2026-12-26: BUILT.** `witness_grid_export_page.js` 4 / 0: Duplex with a stated grid, one line pulled 0.5 m: six lines back by name, that one moved, the slanted one too as it was; 215 of 215 elements in the file where they stand on the screen and by their own ids, 48 moved ones among them.
 **Not here:** a line added by "add a bay" is not written into the file's grid; other lines' ends are not lengthened when an outer line moves out.
+## §6 Small elements are drawn together (W-DRAW-TOGETHER)
+**Issue:** one draw call for each element. Hospital with its structure is 14,400 elements, so §1 left its frame out (`too-many-to-draw`).
+**Measured 2026-12-26 (node, the real seed, no limit):** Hospital 14,400 drawn, 12.35 M vertices, 34 colours; 13,177 elements hold under 1,000 vertices each; 1,442 are glass.
+- `draw_together.js`, one owner, called by the page's paint loop only: for the length of one paint the small opaque elements are switched off and merged meshes, one per colour and place, stand in for them; then all is put back. Picking, selecting, hiding, snapping, the export and every other reader see the same separate elements as today.
+- An element whose look or place is not the one it was merged with (selected, tinted, hidden, dragged, x-ray, folded again) is drawn by itself from that same paint. Nobody has to tell the module: it compares before each paint.
+- Glass and elements over the size limit stay as they are.
+- The merged copy is not a second copy: each element's own positions and normals become a view into the merged buffer.
+- `STR_HELD_MAX` and `too-many-to-draw` go.
+**Witness (node):** D1 every visible element is painted exactly once, by itself or merged, and the merged triangles are its own · D2 select, tint, hide, move, remove: right on the next paint, and back · D3 outside a paint the scene is as it was · D4 memory: no second copy · D5 Hospital: 14,400 held, draw calls under today's 8,315.
+**In the page:** the same view painted with and without: calls, CPU time of a paint, and the count of pixels that differ.
+**RESULT 2026-12-26: BUILT.** `witness_draw_together.js` 20 / 0 (red with the compare switched off: 4 FAIL); `witness_draw_together_page.js` (software drawing, the machine busy, so read the two columns against each other):
+| Hospital, 14,400 held | alone: calls, ms a paint | together | pixels that differ |
+|---|---|---|---|
+| the whole building | 15,845, 238 | 3,959, 52 | 471 of 1,079,481 (faces of two elements in one plane) |
+| close by, one member selected | 175, 88 | 59, 44 | 96 |
+| x-ray | 28,804, 483 | 2,110, 83 | 0 |
+Before §1 the architecture alone took 8,315 calls. Heap 698 MB with the frame held (701 measured before, one draw call each). The compare before a paint: 1 to 2 ms for 5,400 elements in node.
+**Not here:** what a drag of a grid line costs on Hospital with its frame (seconds at the release?) is not measured; the merge waits ten quiet paints, so the first paints after an open or a big fold are one call each.
