@@ -190,6 +190,14 @@ parted (all beam to beam); a page-square line takes 65 of the 261 columns that s
 - **§14.2 One rule:** every line, the default ones too, is asked by `GridCarry`; the near-the-hand limit goes with the old engine.
 - **§14.3 The guards and the tolerance move to their users' owner** (`grid_carry.js`: it already owns "turned"), then `grid_kinematics.js` and the witnesses that prove only it are removed, with the lines of `modules.json`, `sw.src.js`, `eslint.globals.json`; the lines removed are counted in the pull request.
 **Before any of it is built, to measure (§14.1 first):** on the walls' lines of SampleHouse, Duplex, Clinic and HHS, each pull judged as §12's T2 on walls: every end moves by 0 or the pull, no thickness changes, the walls that touch stay joined or are named, doors and windows stay in their walls. `GridCarry` was written for frames (a line's band is its columns'); a wall "seen across" is held by its centre. If the walls' lines fail this, the rule is taught first.
-**The owner's, one question, when §14.1 is measured:** the published examples (AI Proposer Guide, `edit_cli` on SampleHouse `gx1`, Duplex) are pinned to the default lines and their numbers; with §14.1 their line ids and results change. Re-pin them in the same step, or keep a named switch for the old lines until the guide is rewritten.
+**MEASURED the same day (§14.1's first step; node, the real meshes, `GridCarry.plan` on `swbSemiGridSpec`'s lines, every line 0.5 m both ways, walls judged):**
+| model | lines | pulls, moving nothing | wall commands | wrong ends | thickness changed | touching wall pairs, parted |
+|---|---|---|---|---|---|---|
+| SampleHouse | 5 | 10, 0 | 30 | 0 | 0 | 52, 0 |
+| Duplex | 15 | 30, 0 | 338 | 0 | 0 | 1,260, 0 |
+| Clinic | 46 | 92, 0 | 3,336 | 0 | 0 | 7,740, 154 (2.0 %) |
+| HHS | 50 | 100, 0 | 628 | 0 | 0 | 1,086, 0 |
+  So the rule needs no teaching for walls: no pull moves nothing, every end goes by 0 or the pull, no wall changes thickness. Not measured here: doors and windows in their walls (the page's own cascade moves them; a page witness's to judge), Clinic's 154 parted pairs by name, SampleCastle and Terminal.
+**The owner's, one question, now that §14.1 is measured:** the published examples (AI Proposer Guide, `edit_cli` on SampleHouse `gx1`, Duplex) are pinned to the default lines and their numbers; with §14.1 their line ids and results change. Re-pin them in the same step, or keep a named switch for the old lines until the guide is rewritten.
 **Witness (W-GRID-ONE-ENGINE):** every resident's lines come from the building (none on `app-default`) · the walls' lines pass the judge above · a blank model's default lines answer by `GridCarry` · no file loads `grid_kinematics.js` · the item-drag and worker guards answer as before, value for value, on W-GRID-ROTATION-GUARD's and W-GRID-TILT-GUARD's own cases.
 
