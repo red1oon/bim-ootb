@@ -7,7 +7,7 @@
 // (F4b) the path's reported length is the length of the line drawn, on two room pairs. (F8) after Find is used and cleared, no more instances are hidden than
 // before it (hidden = zero-scale and not merely culled out of frame with its own matrix saved). (F9) the same count after: a Find discipline row chosen,
 // the Time Machine opened with it still chosen, scrubbed to the end, closed, Find cleared. (F9b) the other order: Find cleared while the Time Machine is open. (F9c) a discipline filter left on across the Time Machine. F7 judges the last step against scheduled minus the elements the page hides on purpose (§TM_HIDDEN_BY_DESIGN).
-// (F10) the Clash Matrix on the merged scene: pairs counted, the smallest pair with clashes opened, its first row tapped, and the camera moved to that clash.
+// (F10) the Clash Matrix on the merged scene: pairs counted, the smallest pairs opened until one holds a clash of the shapes themselves (not only of their boxes), its first row tapped, and the camera moved to that clash.
 // (F11) with a Find discipline row chosen, the "> ERP" button is on screen beside a cost, and nothing was pushed (the button is never pressed here).
 // (M1) every table the import can create is declared in IMPORT_TABLE_MERGE and no merge names an undeclared table of an incoming model.
 // (M2) red control, FILM_BREAK=nomap: `ifc_spaces` taken out of the declaration before each merge: M1 and F3 must FAIL.
@@ -40,7 +40,7 @@ const J = {
   F4b: r => !r.pairs || r.pairs.length < 2 ? 'INCONCLUSIVE' : (r.pairs.every(p => p.drawn > 0 && Math.abs(p.reported - p.drawn) < 0.01) ? 'PASS' : 'FAIL'),
   F7: r => !r.scheduled ? 'VACUOUS' : r.drawn.length < 2 ? 'INCONCLUSIVE' : (!falls(r.drawn) && !falls(r.placed) && r.placed[r.placed.length - 1] >= r.scheduled && r.missingAtEnd === 0 && r.drawn[r.drawn.length - 1] === r.scheduled - r.hidden ? 'PASS' : 'FAIL'),
   F8: r => !r.instances || !r.rowsChosen ? 'INCONCLUSIVE' : (r.after === r.before ? 'PASS' : 'FAIL'),
-  F10: r => !r.pairs ? 'INCONCLUSIVE' : !r.withClashes ? 'VACUOUS' : (r.rows > 0 && r.detail && r.moved > 0 ? 'PASS' : 'FAIL'),
+  F10: r => !r.pairs ? 'INCONCLUSIVE' : !r.withClashes ? 'VACUOUS' : (r.rows > 0 && r.detail && r.moved > 0 && r.meshTrue > 0 ? 'PASS' : 'FAIL'),
   F11: r => !r.length ? 'INCONCLUSIVE' : (r.every(x => x.button && x.cost && !x.pushed) ? 'PASS' : 'FAIL'),
   F9: r => !r.instances || !r.hiddenByRow ? 'INCONCLUSIVE' : (r.after === r.before ? 'PASS' : 'FAIL'),
 };
@@ -71,9 +71,10 @@ function rendererRss(rootPid) { let best = 0;
     const b = document.getElementById('import-progress-bar') || document.querySelector('#rvt-progress .rvt-progress-fill'), s = document.getElementById('status'), txt = s ? s.textContent : '';
     if (b && b.getBoundingClientRect().width + b.parentElement.getBoundingClientRect().width > 0) { const k = b.style.width + ' ' + txt; if (k !== lb) { lb = k; console.log('§W_BAR width=' + b.style.width + ' text=' + txt); } }
     const m = /\((\d+)%\)/.exec(txt); if (m && m[1] !== ls) { ls = m[1]; console.log('§W_STATUS pct=' + m[1] + ' text=' + txt); } }, 100); });
+  let vault = null;
   if (RVT) {
     if (!fs.existsSync(VAULT)) { say(`${TAG}_VERDICT INCONCLUSIVE reason=no instrument at VAULT_BIN`); process.exitCode = 2; await browser.close(); server.close(); return; }
-    const lg = fs.openSync(LOG + '.vault', 'w'), vault = cp.spawn(VAULT, ['--allow-origin', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', lg, lg] }); process.on('exit', () => vault.kill()); await sleep(1500);
+    const lg = fs.openSync(LOG + '.vault', 'w'); vault = cp.spawn(VAULT, ['--allow-origin', `http://127.0.0.1:${PORT}`], { stdio: ['ignore', lg, lg] }); process.on('exit', () => vault.kill()); await sleep(1500);
     await ctx.addInitScript(h => { delete window.showOpenFilePicker; try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { /* opaque origin */ } }, require('../../common/rvt_affirm.js').TEXT_HASH);
   }
   const page = await ctx.newPage(), lines = []; let peak = 0, now = 0, dead = false, nextPick = null;
@@ -302,12 +303,14 @@ function rendererRss(rootPid) { let best = 0;
       say(`${TAG} F7 build_order generator_template=${(/model=(\w+)/.exec(tpl || '') || [])[1] || 'no line'} storey_bands=${num(bands, /storey-bands:\s*(\d+)/)} unmerge_lines=${pick(/§TM_UNMERGE/).length} nogeo_lines=${pick(/§4D_NOGEO/).length}`);
       pick(/§(S18_STOREY_MERGE|STOREY_DATUM|STOREY_DATUM_FRAME|GANTT_STOREY_Z|TPL_PHASE_COVERAGE|4D_BAND_MONOTONIC|TPL_CAPACITY_LEVEL|TPL_LADDER_BRIDGE)\b/).slice(0, 12).forEach(l => say(`${TAG} F7 tm_line ${/§\w+/.exec(l)[0]} ${(l.match(/\b\w+=-?[\d.]+(\/\d+)?\b/g) || []).join(' ')}`));
       const byDesign = {}; lines.forEach(l => { const m = /§TM_HIDDEN_BY_DESIGN n=(\d+) bld=(.*)$/.exec(l); if (m) byDesign[m[2]] = +m[1]; });   // one line per building streamed
-      const hidden = Object.values(byDesign).reduce((a, b) => a + b, 0);
+      // §RVT_REFUSED_STANDIN: the reader could not read these saved shapes, and the page refuses to draw a box for them and says so on its card
+      const refusedBy = {}; lines.forEach(l => { const m = /§RVT_REFUSED_STANDIN bld=(.*?) rows=\d+ refused=(\d+)/.exec(l); if (m) refusedBy[m[1]] = +m[2]; });
+      const design = Object.values(byDesign).reduce((a, b) => a + b, 0), refused = Object.values(refusedBy).reduce((a, b) => a + b, 0), hidden = design + refused;
       const cpm = [...pick(/§CPM_DISPLAY on .*midair=/)].pop();
       say(`${TAG} F7 midair_played=not emitted by the page (§TM_PLAYED_LAYER is written only by scripts/lib/tm_played_layer.js:224, a node script no viewer page loads); the page's own display judge §CPM_DISPLAY midair=${num(cpm, /midair=(\d+)/)}`);
       say(`${TAG} F7 at_last_step instances_hidden=${lastHidden}`);
       const r = { scheduled, drawn, placed, missingAtEnd, hidden };
-      claim('F7', J.F7(r), `tasks=${tasks} scheduled_elements=${scheduled}/${total} ready_s=${ready.toFixed(0)} days=${Math.round((st.projectEnd - st.projectStart) / 86400000)} drawers[${drawers.join(' ')}] hidden_by_design=${hidden}${Object.keys(byDesign).length ? '' : ' (NO §TM_HIDDEN_BY_DESIGN line)'} scheduled_minus_hidden_by_design=${scheduled - hidden} drawn_first=${drawn[0]} drawn_last=${drawn[drawn.length - 1]} drawn_falls=${falls(drawn)} placed_last=${placed[placed.length - 1]} placed_falls=${falls(placed)} hidden_at_end=${missingAtEnd} no_mesh_in_scene=${notInScene} (of them with a geometry row=${noMeshWithGeometry})`);
+      claim('F7', J.F7(r), `tasks=${tasks} scheduled_elements=${scheduled}/${total} ready_s=${ready.toFixed(0)} days=${Math.round((st.projectEnd - st.projectStart) / 86400000)} drawers[${drawers.join(' ')}] hidden_by_design=${design}${Object.keys(byDesign).length ? '' : ' (NO §TM_HIDDEN_BY_DESIGN line)'} refused_by_the_page=${refused} expected_at_the_end=${scheduled - hidden} drawn_first=${drawn[0]} drawn_last=${drawn[drawn.length - 1]} drawn_falls=${falls(drawn)} placed_last=${placed[placed.length - 1]} placed_falls=${falls(placed)} hidden_at_end=${missingAtEnd} no_mesh_in_scene=${notInScene} (of them with a geometry row=${noMeshWithGeometry})`);
       await page.evaluate(() => window.toggleTimeMachine()); await quiet(3000, 300e3);
     });
 
@@ -321,7 +324,7 @@ function rendererRss(rootPid) { let best = 0;
       const L0 = lines.length;   // the smallest discipline row: it hides the most
       const v = await page.evaluate(() => { const rows = [...document.querySelectorAll('.find-tree-row[data-find-parent]')].map(r => ({ r, n: +((/\((\d+)\)\s*$/.exec(r.textContent) || [])[1] || 0) })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
         if (!rows.length) return null; [...rows[0].r.children].pop().dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return { disc: rows[0].r.getAttribute('data-find-parent'), n: rows[0].n }; });
-      if (v) await waitLine(L0, /§DISC_SELECT /, 600e3);
+      if (v) { const h = (await hiddenInstances()).lost, t0 = Date.now(); await waitLine(L0, /§DISC_SELECT /, 600e3); while ((await hiddenInstances()).lost === h && Date.now() - t0 < 120e3 && !dead) await sleep(1000); }
       await quiet(2000, 120e3); return v; };
     const clearFind = async () => { if (!await visibleFind()) { await page.evaluate(() => window.APP.openFindPanel('')); await quiet(2000, 120e3); }
       await page.evaluate(() => window.APP.openFindPanel('')); await quiet(3000, 120e3); };
@@ -360,12 +363,15 @@ function rendererRss(rootPid) { let best = 0;
       const shown = await waitLine(L0, /§CLASH_MATRIX shown/, 300e3); await waitLine(L0, /§CLASH_MATRIX_COUNT /, 900e3); await quiet(8000, 1200e3);
       const pairs = [...new Map(lines.slice(L0).map(l => /§CLASH_MATRIX_COUNT (\S+) = (\d+)/.exec(l)).filter(Boolean).map(m => [m[1], +m[2]]))], hit = pairs.filter(x => x[1] > 0).sort((a, b) => a[1] - b[1]);
       say(`${TAG} F10 matrix discs=${(/discs=(\S+)/.exec(shown || '') || [])[1]} counts=${pairs.map(x => x.join(':')).join(' ')}`);
-      const r = { pairs: pairs.length, withClashes: hit.length, rows: 0, detail: false, moved: 0 };
-      if (hit.length) { const L1 = lines.length, cam = () => page.evaluate(() => window.APP.camera.position.toArray());
-        await page.click(`[data-pair="${hit[0][0]}"]`, { timeout: 1200e3 }); await waitLine(L1, /§CLASH_MATRIX_FILTER /, 900e3); await quiet(5000, 900e3);
-        r.rows = await page.evaluate(() => document.querySelectorAll('#clash-list-body [data-clash-idx]').length); const c0 = await cam();
+      const r = { pairs: pairs.length, withClashes: hit.length, rows: 0, detail: false, moved: 0, meshTrue: 0 };
+      let opened = null; const tried = [];
+      for (const p of hit) { if (r.meshTrue || tried.length >= 8 || dead) break; const L1 = lines.length, cam = () => page.evaluate(() => window.APP.camera.position.toArray());
+        await page.evaluate(k => document.querySelector(`[data-pair="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), p[0]); const np = await waitLine(L1, /§CLASH_NARROWPHASE pair=/, 300e3); await quiet(2000, 300e3);
+        const mt = num(np, /meshTrue=(\d+)/); tried.push(p[0] + ':' + p[1] + '/' + mt); if (!mt && r.rows) continue;
+        r.rows = await page.evaluate(() => document.querySelectorAll('#clash-list-body [data-clash-idx]').length); const c0 = await cam(); opened = p; r.meshTrue = mt || 0;
         if (r.rows) { await page.click('#clash-list-body [data-clash-idx]', { timeout: 1200e3 }); r.detail = !!await waitLine(L1, /§CLASH_DETAIL /, 600e3); await quiet(4000, 300e3); const c1 = await cam(); r.moved = Math.hypot(...c1.map((v, i) => v - c0[i])); } }
-      claim('F10', J.F10(r), `pairs_counted=${r.pairs} pairs_with_clashes=${r.withClashes} opened=${hit.length ? hit[0].join(':') : 'none'} rows_listed=${r.rows} detail=${r.detail} camera_moved_m=${r.moved.toFixed(1)}`);
+      say(`${TAG} F10 tried pair:boxes_overlap/shapes_clash ${tried.join(' ')}`);
+      claim('F10', J.F10(r), `pairs_counted=${r.pairs} pairs_with_clashes=${r.withClashes} opened=${opened ? opened.join(':') : 'none'} shapes_clash=${r.meshTrue} rows_listed=${r.rows} detail=${r.detail} camera_moved_m=${r.moved.toFixed(1)}`);
       await page.evaluate(() => { if (window.APP._dismissClashes) window.APP._dismissClashes(); if (window.APP._clashMatrixDiv) window._shortcuts['c'](); }); await quiet(3000, 300e3);
     });
 
@@ -376,14 +382,14 @@ function rendererRss(rootPid) { let best = 0;
     });
   } catch (e) { say(`${TAG} ERROR ${String(e && e.message || e).split('\n')[0].slice(0, 300)} dead=${dead} peak_renderer_mb=${peak}`); claim('RUN', dead ? 'FAIL' : 'INCONCLUSIVE', dead ? 'the tab died' : 'harness error'); }
   finally {
-    clearInterval(timer); try { await browser.close(); } catch (e) { } server.close();
+    clearInterval(timer); try { await browser.close(); } catch (e) { } server.close(); if (vault) vault.kill();
     // red controls: each judge must refuse a population it has to refuse, on the same code as the claims
     const red = [['M1 one undeclared', J.M1({ merges: 1, created: 1, absent: [], undeclared: ['ifc_spaces'], failed: [] }), 'FAIL'], ['F3 no rooms', J.F3({ fileRooms: 0, kept: 0, boxed: 0, real: 0 }), 'INCONCLUSIVE'], ['F3 rooms lost', J.F3({ fileRooms: 5, kept: 0, boxed: 0, real: 0 }), 'FAIL'],
       ['F4 no rooms', J.F4({ fileRooms: 0, asked: false, found: false, metres: 0, doors: 0 }), 'INCONCLUSIVE'], ['F7 one fall', J.F7({ scheduled: 3, hidden: 0, drawn: [1, 3, 2, 3], placed: [1, 2, 2, 3], missingAtEnd: 0 }), 'FAIL'], ['F7 one not shown at end', J.F7({ scheduled: 3, hidden: 0, drawn: [1, 2], placed: [1, 3], missingAtEnd: 0 }), 'FAIL'],
       ['F7 more missing than hidden by design', J.F7({ scheduled: 4, hidden: 1, drawn: [1, 2], placed: [1, 4], missingAtEnd: 0 }), 'FAIL'], ['F7 nothing scheduled', J.F7({ scheduled: 0, hidden: 0, drawn: [], placed: [], missingAtEnd: 0 }), 'VACUOUS'],
       ['F4b one pair off', J.F4b({ pairs: [{ reported: 2, drawn: 2 }, { reported: 0.05, drawn: 17.24 }] }), 'FAIL'], ['F4b one pair only', J.F4b({ pairs: [{ reported: 2, drawn: 2 }] }), 'INCONCLUSIVE'],
       ['F8 one more hidden', J.F8({ instances: 9, rowsChosen: 1, before: 0, after: 1 }), 'FAIL'], ['F8 no row chosen', J.F8({ instances: 9, rowsChosen: 0, before: 0, after: 0 }), 'INCONCLUSIVE'],
-      ['F10 list stays empty', J.F10({ pairs: 3, withClashes: 1, rows: 0, detail: false, moved: 0 }), 'FAIL'], ['F10 no clash anywhere', J.F10({ pairs: 3, withClashes: 0 }), 'VACUOUS'], ['F11 a push happened', J.F11([{ button: true, cost: true, pushed: true }]), 'FAIL'], ['F11 no row', J.F11([]), 'INCONCLUSIVE'],
+      ['F10 list stays empty', J.F10({ pairs: 3, withClashes: 1, rows: 0, detail: false, moved: 0 }), 'FAIL'], ['F10 boxes only', J.F10({ pairs: 3, withClashes: 1, rows: 4, detail: true, moved: 9, meshTrue: 0 }), 'FAIL'], ['F10 no clash anywhere', J.F10({ pairs: 3, withClashes: 0 }), 'VACUOUS'], ['F11 a push happened', J.F11([{ button: true, cost: true, pushed: true }]), 'FAIL'], ['F11 no row', J.F11([]), 'INCONCLUSIVE'],
       ['F1r a silent bar', J.F1r([{ secs: 9, steps: 1 }]), 'FAIL'], ['F1r no .rvt', J.F1r([]), 'INCONCLUSIVE'], ['F9 one stays hidden', J.F9({ instances: 9, hiddenByRow: 3, before: 0, after: 1 }), 'FAIL'], ['F9 row hid nothing', J.F9({ instances: 9, hiddenByRow: 0, before: 0, after: 0 }), 'INCONCLUSIVE']];
     red.forEach(([n, got, want]) => say(`${TAG} red_control "${n}" judged=${got} want=${want} ${got === want ? 'ok' : 'BROKEN'}`));
     const res = Witness('RVT_FILM_READY').population(() => claims)
