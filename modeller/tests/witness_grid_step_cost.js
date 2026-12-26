@@ -18,16 +18,17 @@ function where(P, n) {
 runE2E('W-GRID-STEP-COST', async (t) => {
   const pg = t.pg, sleep = t.sleep; await t.open('Hospital'); at('opened'); await sleep(4000); await t.clickSel('#b-gridmove'); await sleep(500);
   // an inner line that carries much, and a place on it where the pointer reaches it
-  const L = await pg.evaluate(() => { const G = window.Bonsai.grid, GM = window.Bonsai.gridmove, best = [];
-    GM.beginDragSession('x', 0); const inner = G.xs.map((x, i) => i).slice(1, -1), step = Math.max(1, Math.floor(inner.length / 3));   // a few lines across the building, one session
-    inner.filter((v, k) => k % step === 0).forEach(i => best.push({ i, x: G.xs[i], n: GM.previewCommands('gx' + i, 0.5).commands.length })); GM.endDragSession();
-    best.sort((a, b) => b.n - a.n); const b = best[0], r = G.span('x', b.i), c = window.A.camera, k = window.A.controls, y = (r[0] + r[1]) / 2, z = G.z || 0;
-    c.position.set(b.x, y - 1, z + 60); k.target.set(b.x, y, z); k.update(); c.updateMatrixWorld(true);
-    return { id: 'gx' + b.i, x: b.x, y, z, n: b.n, source: G.source, lines: G.xs.length + G.ys.length }; });
+  const L = await pg.evaluate(() => { const G = window.Bonsai.grid, GM = window.Bonsai.gridmove, best = [], all = G.allLines();   // where a line runs: Bonsai.grid.lineOf (square, turned, or of a wing: SPEC_MOVE_GRID §13)
+    GM.beginDragSession(all[0].axis, 0); const step = Math.max(1, Math.floor(all.length / 6));   // a few lines across the building, one session
+    all.filter((v, k) => k % step === 0).forEach(l => best.push({ l, n: GM.previewCommands(l.id, 0.5).commands.length })); GM.endDragSession();
+    best.sort((a, b) => b.n - a.n); const l = best[0].l, O = all.filter(q => q.id !== l.id), c = window.A.camera, k = window.A.controls, z = G.z || 0; let at = null, bd = -1;
+    for (let i = 1; i < 40; i++) { const x = l.a[0] + (l.b[0] - l.a[0]) * i / 40, y = l.a[1] + (l.b[1] - l.a[1]) * i / 40, d = Math.min(...O.map(o => { const w = y * o.n[0] - x * o.n[1]; return (o.lo != null && w < o.lo - 2) || (o.hi != null && w > o.hi + 2) ? 99 : Math.abs(x * o.n[0] + y * o.n[1] - o.pos); })); if (d > bd) { bd = d; at = [x, y]; } }   // a place on it with no other line near
+    c.position.set(at[0], at[1] - 1, z + 60); k.target.set(at[0], at[1], z); k.update(); c.updateMatrixWorld(true);
+    return { id: l.id, x: at[0], y: at[1], nx: l.n[0], ny: l.n[1], z, n: best[0].n, source: G.source, lines: all.length }; });
   at('line chosen'); console.log('§GRID-STEP line=' + JSON.stringify(L));
   // the pointer meets the plane z = 0 (GROUND), so that is where the line is taken
-  const px = (x) => pg.evaluate((x, y) => { const v = new window.THREE.Vector3(x, y, 0).project(window.A.camera), r = window.A.renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, x, L.y);
-  await sleep(1500); const a = await px(L.x), b = await px(L.x + 0.6);
+  const px = (x, y) => pg.evaluate((x, y) => { const v = new window.THREE.Vector3(x, y, 0).project(window.A.camera), r = window.A.renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, x, y);
+  await sleep(1500); const a = await px(L.x, L.y), b = await px(L.x + 0.6 * L.nx, L.y + 0.6 * L.ny);
   const cdp = await pg.createCDPSession(); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
   await pg.mouse.move(a[0], a[1]); await sleep(300); await pg.mouse.down(); await sleep(800);
   at('line held'); await cdp.send('Profiler.start'); const N = 8; for (let i = 1; i <= N; i++) { await pg.mouse.move(a[0] + (b[0] - a[0]) * i / N, a[1] + (b[1] - a[1]) * i / N); await sleep(30); }

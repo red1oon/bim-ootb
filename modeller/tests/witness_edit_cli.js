@@ -20,7 +20,8 @@
  *   C11 a refused shift reads as success: a crossing wall carrying a cut gives refused, the reason, exit 3
  *   C17 a bay read from --lines is not the bay the check measures (§17): on the rotated Garage pos(gx6)-pos(gx5) = the span check's own before-value, and rotation_deg is stated
  *   C18 the move is not in the frame of pos (§17): --shift gx6 --move (13 - that bay) gives the span check an after-value of 13 m
- *   C19 the fix moved a building that is not rotated (§17): on the Hospital every pos equals world, rotation 0
+ *   C19 RETIRED 2026-12-26: it asked "a building that is not rotated keeps pos = world" of the Hospital, which was measured to be a fan of five wings; no other resident opens column-framed and unrotated in this page (SampleHouse, Clinic, HHS, SampleCastle, Terminal: wall-bearing here), so nothing is left to judge it on
+ *   C19b the Hospital lists its lines wing by wing (SPEC_MOVE_GRID.md §13)
  *   Falsifier LINES_BREAK=1 (the old world pos) must fail C17 and C18.
  */
 'use strict';
@@ -111,8 +112,8 @@ const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--mo
   L('§17 Garage --lines bay gx5-gx6=' + bay + ' rotation_deg=' + (gm && gm.rotation_deg) + ' frame=' + (gm && gm.frame) + ' | span check before=' + (ol && ol.before) + ' after=' + (ol && ol.after) + ' for --move ' + (+(13 - bay).toFixed(3)));
   chk('C17 on the rotated Garage the --lines bay is the span check\'s own bay, and the rotation is stated', !!ol && near(bay, ol.before) && Math.abs(gm.rotation_deg + 2) <= 0.001 && gm.frame === 'building', 'bay=' + bay + ' check=' + (ol && ol.before));
   chk('C18 a move computed from --lines lands on its target: 13 m asked, 13 m measured', !!ol && near(ol.after, 13), 'after=' + (ol && ol.after));
-  const hl = await call('--building', 'Hospital', '--lines'), hm = hl.json && hl.json.model;
-  chk('C19 a building that is not rotated keeps its positions: every pos equals world, rotation 0', !!hm && hm.lines.length > 0 && hm.lines.every(l => l.pos === l.world) && hm.rotation_deg === 0 && hm.frame === 'world', hm && ('lines=' + hm.lines.length + ' rot=' + hm.rotation_deg));
+  const wl = await call('--building', 'Hospital', '--lines'), wm = wl.json && wl.json.model;
+  chk('C19b a building of several turns (Hospital) lists its lines wing by wing: each with its label, its wing and its own normal (SPEC_MOVE_GRID §13)', !!wm && wm.grid_source === 'wings' && wm.frame === 'wing' && wm.lines.length >= 20 && wm.lines.every(l => l.axis === 'n' && l.label && l.wing != null && Math.abs(Math.hypot(l.n[0], l.n[1]) - 1) < 1e-5) && new Set(wm.lines.map(l => l.wing)).size === 5, wm && ('source=' + wm.grid_source + ' frame=' + wm.frame + ' lines=' + wm.lines.length + ' first=' + JSON.stringify(wm.lines[0])));
   L('time quiet SampleHouse ms=' + s1.json.ms + ',' + s2.json.ms + ' Garage ms=' + g1.json.ms + ' | four at once ms=' + conc.map(c => c.json && c.json.ms).join(','));
   chk('C7 a time is reported per run', s1.json.ms > 0 && g1.json.ms > 0);
   const total = a.fail + b.fail + c.fail + fail;

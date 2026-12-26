@@ -161,6 +161,23 @@
     return out;
   }
 
+  // §GRID-WINGS (prompts/SPEC_MOVE_GRID.md §13): the world points (x y z …) of the elements named in `want` {guid: 1}, by the formula of _realAabb. An element
+  // that is tilted, or has no real mesh, is not in the answer. For who must read how an element RUNS in plan (its box on the page does not say).
+  function _readWorldPoints(db, geoDb, geoIndex, want) {
+    var RealGeometry = _getRealGeometry(), idx = geoIndex, out = {};
+    if (!idx) { if (!RealGeometry || !RealGeometry.buildGeometryIndex) return out; try { idx = RealGeometry.buildGeometryIndex(db, geoDb); } catch (e) { return out; } }
+    if (!idx || !idx.table) return out;
+    var r; try { r = db.exec("SELECT guid, center_x, center_y, center_z, rotation_x, rotation_y, rotation_z FROM element_transforms"); } catch (e) { return out; }
+    if (r.length) r[0].values.forEach(function (v) {
+      if (!want[v[0]] || Math.abs(v[4] || 0) >= 1e-9 || Math.abs(v[5] || 0) >= 1e-9) return;
+      var hash = idx.byGuid[v[0]], rc = hash != null ? idx.resolved[hash] : null; if (!rc) return;
+      var ao = rc.anchorOffset, p = rc.positions, cs = Math.cos(v[6] || 0), sn = Math.sin(v[6] || 0), w = new Float32Array(p.length);
+      for (var i = 0; i < p.length; i += 3) { var x = p[i] + ao[0], y = p[i + 1] + ao[1]; w[i] = cs * x - sn * y + v[1]; w[i + 1] = sn * x + cs * y + v[2]; w[i + 2] = p[i + 2] + ao[2] + v[3]; }
+      out[v[0]] = w;
+    });
+    return out;
+  }
+
   // Is the AABB pair (a,b) a FACE-TOUCH? Returns {axis, gap_m, contact_m2} or null. Exact port of the
   // witnessed Python _face_touch — references NO IFC class. a,b = [minX,maxX,minY,maxY,minZ,maxZ].
   function faceTouch(a, b, tol, minOverlap) {
@@ -383,7 +400,7 @@
     // §ROW7-TRUE-CENTRE — the ONE box reader every derived family already uses, exported so the STR walker
     // bridge reads the same true world boxes instead of re-deriving a transform ("never re-derive a transform
     // you can read", MODELLER_MASTER §RESUME 2026-09-21). Returns [{ guid, aabb:[minX,maxX,minY,maxY,minZ,maxZ], real }].
-    readBoxes: _readBoxes,
+    readBoxes: _readBoxes, readWorldPoints: _readWorldPoints,
     lastTiltedReal: function () { return _lastTiltedReal; } };
   window.CrossEdges = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
