@@ -62,4 +62,5 @@ line's own direction, and the stretch written as the HINGE command the block shi
 | close by, one member selected | 175, 88 | 59, 44 | 96 |
 | x-ray | 28,804, 483 | 2,110, 83 | 0 |
 Before §1 the architecture alone took 8,315 calls. Heap 698 MB with the frame held (701 measured before, one draw call each). The compare before a paint: 1 to 2 ms for 5,400 elements in node.
-**Not here:** what a drag of a grid line costs on Hospital with its frame (seconds at the release?) is not measured; the merge waits ten quiet paints, so the first paints after an open or a big fold are one call each.
+**Move Grid on Hospital with its frame** (one drag of an inner column line by 0.5 m, software drawing, machine busy): 108 pieces move whole, 26 stretch, 1 held, 5 gaps told; the release 1.1 s. A drag step takes 0.5 to 0.7 s: OPEN, too slow to look smooth (what is asked again for 14,400 elements at every step is to be found).
+**Known:** the merge waits ten quiet paints, so the first paints after an open or a big fold are one call each.
