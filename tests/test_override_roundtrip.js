@@ -4,7 +4,7 @@
  *   -> loadJsonWithOverrides(url, storageKey) deep-merges it over the shipped file
  *   -> the consumer receives the EDITED value.
  *
- * Issue proved: Settings edits actually reach consumers (print_sheet/grid_drag/measure),
+ * Issue proved: Settings edits actually reach consumers (print_sheet/grid_overlay/measure),
  * not just the editor. SETTINGS_JSON_EDITOR.md §Persistence. Runs headless with a fetch
  * shim that reads the real viewer/*.json from disk. exit 0 = pass.
  */

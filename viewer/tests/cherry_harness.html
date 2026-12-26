@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- ⚠ DO NOT REMOVE — headless harness for the MODEL cherry-pick witness (poc_cherry_pick.js).
      Loads the REAL modules (kernel_ops · history_tap · history_bar · universal_history) with a minimal
-     window.A holding a real sql.js db + GridDrag stub, so combineFromId→_cherryPick→KernelOps.commitOp
-     runs EXACTLY as in the viewer. The 3D geometry side (applyReplayedMove) is stubbed — it is a separate,
+     window.A holding a real sql.js db + replayGridMove stub, so combineFromId→_cherryPick→KernelOps.commitOp
+     runs EXACTLY as in the viewer. The 3D geometry side (replayGridMove) is stubbed — it is a separate,
      already-tested concern (T_2029); the UNWITNESSED claim is the signed-op graft across branches. -->
 <html><head><meta charset="utf-8"><title>cherry-pick harness</title></head>
 <body>
@@ -12,11 +12,9 @@
 <script src="../../common/history_tap.js"></script>
 <script src="../../common/history_bar.js"></script>
 <script>
-  // GridDrag stub — the geometry move is not the claim; record that the replay reached it.
-  window.GridDrag = { applyReplayedMove: function (axis, label, pos, cascade, dir) {
-    console.log('§HARNESS GridDrag.applyReplayedMove axis=' + axis + ' label=' + label + ' pos=' + pos + ' dir=' + dir); } };
+  // replayGridMove stub — the geometry move is not the claim; record that the replay reached it.
   // Minimal viewer-app stub: only what _restore/_applyOp/_cherryPick read.
-  window.A = { db: null, markDirty: function () {}, focusElement: function () {}, clearFocusElement: function () {} };
+  window.A = { replayGridMove: function (axis, label, pos, cascade, dir) { console.log('§HARNESS replayGridMove axis=' + axis + ' label=' + label + ' pos=' + pos + ' dir=' + dir); }, db: null, markDirty: function () {}, focusElement: function () {}, clearFocusElement: function () {} };
   window._isMobile = false;
   window.__ready = (async function () {
     var SQL = await initSqlJs({ locateFile: function (f) { return '../lib/' + f; } });

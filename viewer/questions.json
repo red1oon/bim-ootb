@@ -23,7 +23,7 @@
   {"question":"writes element_pset_common","owners":["viewer/import_db_builder.js"]},
   {"question":"writes element_psets","owners":["viewer/import_db_builder.js"]},
   {"question":"writes element_surfaces","owners":["viewer/import_db_builder.js"]},
-  {"question":"writes element_transforms","owners":["viewer/grid_drag.js","viewer/grid_overlay.js","viewer/import_db_builder.js","viewer/measure.js","viewer/routewalker.js","viewer/scene.js","viewer/streaming.js","viewer/wizard_orientation.js"]},
+  {"question":"writes element_transforms","owners":["viewer/grid_overlay.js","viewer/import_db_builder.js","viewer/measure.js","viewer/routewalker.js","viewer/scene.js","viewer/streaming.js","viewer/wizard_orientation.js"]},
   {"question":"writes elements_meta","owners":["viewer/import_db_builder.js","viewer/measure.js","viewer/routewalker.js","viewer/scene.js","viewer/streaming.js","viewer/wizard_classify.js","viewer/wizard_storeys.js"]},
   {"question":"writes elements_rtree","owners":["viewer/measure.js"]},
   {"question":"writes ifc_grid_axis","owners":["viewer/import_db_builder.js"]},

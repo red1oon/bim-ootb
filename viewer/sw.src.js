@@ -1257,7 +1257,6 @@ const PRECACHE_ASSETS = [
   'grid_contours.js',
   'grid_dim_chains.js',
   'grid_dims.js',
-  'grid_drag.js',
   'grid_scissors.js',
   'grid_overlay.js',
   'grid_assembler.js',

@@ -19,9 +19,6 @@
   {"file":"viewer/blue_fold.js","line":62,"commit":"ac63bee2f","fn":"discardBlue","table":"c_projectphase","verb":"remove","via":"run","sql":"DELETE FROM C_ProjectPhase WHERE C_Project_ID=?","args":["pid"]},
   {"file":"viewer/blue_fold.js","line":63,"commit":"ac63bee2f","fn":"discardBlue","table":"c_project","verb":"remove","via":"run","sql":"DELETE FROM C_Project WHERE C_Project_ID=?","args":["pid"]},
   {"file":"viewer/find_erp_push.js","line":489,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","verb":"update","via":"run","sql":"UPDATE C_Project SET Note=? WHERE C_Project_ID=?","args":["_lb.note","r.projectId"]},
-  {"file":"viewer/grid_drag.js","line":682,"commit":"ac63bee2f","fn":"onPointerUp","table":"element_transforms","verb":"update","via":"run","sql":"UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?","args":["cm.newX","cm.newY","cm.guid"]},
-  {"file":"viewer/grid_drag.js","line":773,"commit":"ac63bee2f","fn":"undo","table":"element_transforms","verb":"update","via":"run","sql":"UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?","args":["el.oldX","el.oldY","el.guid"]},
-  {"file":"viewer/grid_drag.js","line":902,"commit":"ac63bee2f","fn":"_replayCascade","table":"element_transforms","verb":"update","via":"run","sql":"UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?","args":["tx","ty","cm.guid"]},
   {"file":"viewer/grid_overlay.js","line":1676,"commit":"ac63bee2f","fn":"A.toggleGridOverlay","table":"element_transforms","verb":"update","via":"run","sql":"UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?","args":["cm.newX","cm.newY","cm.guid"]},
   {"file":"viewer/routewalker.js","line":1239,"commit":"ac63bee2f","fn":"_rwInsertElement","table":"elements_meta","verb":"insertIgnore","via":"run","sql":"INSERT OR IGNORE INTO elements_meta (guid, ifc_class, element_name, building, storey, discipline, material_rgba) VALUES (?, ?, ?, ?, ?, ?, ?)","args":["guid","ifcClass","name","building","storey","disc","rgba"]},
   {"file":"viewer/wizard_classify.js","line":276,"commit":"ac63bee2f","fn":"classifyYes","table":"elements_meta","verb":"update","via":"prepare","sql":"UPDATE elements_meta SET ifc_class = ?, discipline = ? WHERE guid = ?","args":["guess.ifcClass","guess.disc","guess.guids[i]"]},
@@ -129,7 +126,8 @@
   {"file":"modeller/model_now.js","line":43,"commit":"7778bda4d","fn":"apply","table":"ifc_spaces","verb":"remove","via":"run","cols":["guid"],"where":[]},
   {"file":"modeller/model_now.js","line":45,"commit":"7778bda4d","fn":"apply","table":"element_transforms","verb":"update","via":"run","cols":["center_x","center_y","bbox_x","bbox_y"],"where":["guid"]},
   {"file":"modeller/model_now.js","line":45,"commit":"7778bda4d","fn":"apply","table":"element_transforms","verb":"remove","via":"run","cols":["guid"],"where":[]},
-  {"file":"modeller/model_now.js","line":50,"commit":"1d0c13a7b","fn":"apply","table":"ifc_spaces","verb":"insert","via":"prepare","cols":["guid","name","storey","object_type","center_x","center_y","center_z","size_x","size_y","size_z"],"where":[]}
+  {"file":"modeller/model_now.js","line":50,"commit":"1d0c13a7b","fn":"apply","table":"ifc_spaces","verb":"insert","via":"prepare","cols":["guid","name","storey","object_type","center_x","center_y","center_z","size_x","size_y","size_z"],"where":[]},
+  {"file":"viewer/grid_overlay.js","line":2002,"commit":"59623713a","fn":"A.replayGridMove","table":"element_transforms","verb":"update","via":"run","cols":["center_x","center_y"],"where":["guid"]}
  ],
  "stays": [
   {"file":"viewer/find_erp_push.js","line":496,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","sql":"UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?","why":"no schema to prove against: the column BIM_ViewerURL is added at run time by erp/ad_bim_link_overlay.js, the ERP seed does not hold it"},
