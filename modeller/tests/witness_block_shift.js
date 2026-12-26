@@ -120,7 +120,7 @@ const sameBoxes = (a, b) => { const bad = []; Object.keys(a).forEach(k => { if (
 
     // ---- U one gesture ----
     await pg.keyboard.down('Control'); await pg.keyboard.press('z'); await pg.keyboard.up('Control'); await t.sleep(1500);
-    const un = await boxes(t), ysU = await pg.evaluate(() => window.Bonsai.grid.ys.slice());
+    const un = await boxes(t), ysU = await ysOf();
     t.assert('U1 one Ctrl+Z restores every box', sameBoxes(bx.before, un).length === 0, 'different=' + sameBoxes(bx.before, un).length);
     t.assert('U2 one Ctrl+Z restores every line', ysU.every((v, i) => near(v, ys0[i], 1e-9)));
     await pg.keyboard.down('Control'); await pg.keyboard.press('y'); await pg.keyboard.up('Control'); await t.sleep(1500);
