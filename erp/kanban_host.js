@@ -78,7 +78,8 @@
     // admissionRules (gated lifecycle): the editable, signed L1 rule "an order may Complete iff GrandTotal ≤ T"
     // gates the C_Order CO transition engine-side. No rule set → ungated (existing completes unaffected).
     var admissionRules = { 'C_Order:CO': { ruleId: 'maycomplete', table: 'C_Order', key: 'C_Order_ID', col: 'GrandTotal', cmp: 'lte' } };
-    var seam = Seam.makeSeam({ projDb: projDb, adQ: adQ, factQ: gbQ, wfmc: cfg.wfmc, admissionRules: admissionRules, newDb: function () { return new cfg.SQL.Database(); } });
+    var seam = Seam.makeSeam({ projDb: projDb, adQ: adQ, factQ: gbQ, wfmc: cfg.wfmc, admissionRules: admissionRules, newDb: function () { return new cfg.SQL.Database(); },
+      chainVerify: function (db) { return (global.KernelOps.verifyChainIncremental || global.KernelOps.verifyChain)(db); } });
     var ctx = { actor: 'device:' + (localStorage.kanbanActor || (localStorage.kanbanActor = 'k' + Math.floor(performance.now()))),
       pubKey: (global.ErpSigner && global.ErpSigner.pubKeyHex) || null, roleId: cfg.roleId || null,
       role: { id: cfg.roleId || null, actions: grants }, allowOrgs: (cfg.allowOrgs && cfg.allowOrgs.length) ? cfg.allowOrgs : '*' };
@@ -86,7 +87,7 @@
     // op-log db + seal/chainVerify so a write through dispatch becomes a SIGNED op (W-CHAIN+W-SIGN), and so
     // OTHER op producers on this page (the ⚖ rule edit) append to the SAME chain. seal() is async (ECDSA).
     global.ERP = {
-      dispatch: seam.dispatch, ctx: ctx, read: seam.read, verify: seam.verify,
+      dispatch: seam.dispatch, ctx: ctx, read: seam.read, verify: seam.verify, verifyAsync: seam.verifyAsync,
       opDb: projDb,
       // T7 (W-T7-INC): the HOT paths (POS SEND, kitchen, replenish — every sale) seal + verify
       // INCREMENTALLY — O(new ops), not O(whole history) with per-op ECDSA. First verify of a session
