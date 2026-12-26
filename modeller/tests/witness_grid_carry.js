@@ -3,7 +3,7 @@
 /**
  * # ⚠ DO NOT REMOVE — W-GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3). Read the log after every run.
  * ISSUE: an element followed ONE line only, so a beam between two lines stayed behind when the other was pulled; a narrower bay pushed it through its neighbour instead of shortening it.
- * Node, pure: a drawn-up frame whose answer is known, then Hospital's own elements (it stands square to the page; the Garage is turned 2 degrees: SPEC §3b) on its columns' own lines (the walker's), every line, wider and narrower. The rule is judged by a second reading:
+ * Node, pure: a drawn-up frame whose answer is known, then Hospital's own elements (judged on page boxes; it is a fan of wings at -20 to +10 degrees, found 2026-12-26: SPEC §12) on its columns' own lines (the walker's), every line, wider and narrower. The rule is judged by a second reading:
  * which ends lie on the moved line, and which touching pairs part. RED control: the old engine (grid_kinematics.js) on the same frame must fail the same judge.
  */
 'use strict';
