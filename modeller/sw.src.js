@@ -101,6 +101,7 @@ const PRECACHE_ASSETS = [
   'patches/terminal_rules.db.sql',   // §12 (DISC_WALK_BAND_NO_HOST.md): borrowed-band source floors, self-heal rules patch
   '../common/georef_frame.js',   // §ONE-FRAME the one rebase rule + site facts (open worker, dxf export; shared with the Viewer import)
   '../common/ifc_grid_read.js',   // §4.2a the one IFC grid reader (open worker + Viewer import)   // P-X a raw .ifc opened: the shared extractor in a worker
+  '../common/grid_axes.js',   // §GRID-OWN: the file's stated grid
   '../common/ifc_storey_of.js',
   'ifc_open_db.js',   // P-X the residents' rule over the extractor's DB (the one owner of IFC -> building DB)
   'source_shape.js',
@@ -112,6 +113,7 @@ const PRECACHE_ASSETS = [
   'modeller_history.js',
   'cut_move.js',
   'bonsai_grid.js',
+  'grid_carry.js',
   'bonsai_gridmove.js',
   'bonsai_outliner.js',
   'bonsai_library.js',
@@ -217,6 +219,7 @@ const PRECACHE_ASSETS = [
   'wall_geom.js',
   'roof_geom.js',
   'level_geom.js',
+  'section_geom.js',
   'designer_param.js',
   '../viewer/bom_engine/bom_strategies.js',
   'family_flex.js',

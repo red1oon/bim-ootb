@@ -295,7 +295,10 @@
     if (hasGenSrc) where = '(' + where + " OR COALESCE(t.transform_source, '') LIKE 'generated:%')";
     var seedWhere = where;
     var hostSql = hasParts ? "SELECT p.parent_guid FROM element_parts p JOIN elements_meta c ON c.guid = p.child_guid WHERE p.parent_guid IS NOT NULL" : null;   // parents with >= 1 child present
-    var rest = !!opts.rest; if (rest) where = 'NOT (' + seedWhere + ')'; else if (hostSql) where = seedWhere + ' AND m.guid NOT IN (' + hostSql + ')';
+    // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1 — Witness: W-STRUCTURE-HELD): opts.structure = the file's own structure (STR rows the seed above leaves out), seeded as a second group
+    var rest = !!opts.rest || !!opts.structure;
+    if (opts.structure) where = "m.discipline='STR' AND NOT (" + seedWhere + ')' + (hostSql ? ' AND m.guid NOT IN (' + hostSql + ')' : '');
+    else if (rest) where = 'NOT (' + seedWhere + ')'; else if (hostSql) where = seedWhere + ' AND m.guid NOT IN (' + hostSql + ')';
     var hasId = _hasIdColumn(db);
     if (!hasId) _log(TAG + ' §ARC-SEED-SCHEMA elements_meta has no id column — ORDER BY guid fallback (stable, guid-keyed bridge unaffected)');
     // §ANCHOR: select the is_anchor flag when the column exists (else a constant 0 — identical SQL shape,
@@ -317,6 +320,7 @@
     var anchorOps = [];   // §ANCHOR — collected SEPARATELY, appended AFTER the normal ops (see below)
     var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0, slideLayerRefused = 0;   // §SLIDE-SEED (ARC walls only)
     if (r.length) r[0].values.forEach(function (v) {
+      if (opts.except && opts.except[v[0]] != null) return;   // held already (carryRest)
       var guid = v[0], cls = v[1], cx = v[2], cy = v[3], cz = v[4], bx = v[5], by = v[6], bz = v[7], rx = v[8] || 0, ry = v[9] || 0, rz = v[10] || 0, rgba = v[11], isAnchor = v[12] === 1;
       // §ANCHOR branch — BEFORE every count/audit/hardfail below (the user's binding condition: anchors are
       // excluded from EVERY count, pick, and audit). A void-consumed host has NO element_instances row by
@@ -583,7 +587,8 @@
     }
     var gid = 'arcseed-' + name;
     var groupOps = built.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; });
-    var res = await io.commitGroup(groupOps, gid);
+    var S = _structureOf(buildingDb, io, name, built), later = S.ops ? { fold: false } : undefined;   // §STR-HELD: read first and drawn with the architecture, so nobody can take hold of half a building
+    var res = await io.commitGroup(groupOps, gid, later);
     var ids = (res && res.ids) || [];
     var bridge = buildBridge(built.ops, ids);
     // §SLIDE-SEED (§SLIDE-REAL-WALLS Phase B): one GEOM_CUT per authored opening whose host seeded as an UNCUT body — its
@@ -597,13 +602,14 @@
         cutOps.push({ op_type: 'GEOM_CUT', params: { parent: hf, void: { c1: o.c1, c2: o.c2 }, slide: { opening: o.opening, filling: o.filling, fillingFid: ff == null ? null : ff }, provenance: 'ifc:opening-box' }, outputGuid: o.opening });
       });
       if (cutOps.length) {
-        try { var cr = await io.commitGroup(cutOps, 'arcseed-cuts-' + name); cutIds = (cr && cr.ids) || []; }
+        try { var cr = await io.commitGroup(cutOps, 'arcseed-cuts-' + name, later); cutIds = (cr && cr.ids) || []; }
         catch (e) { _log(TAG + ' §SLIDE-SEED cut commit failed — ' + (e && e.message)); }
       }
       _log(TAG + ' §SLIDE-SEED building=' + name + ' uncutHosts=' + built.slide.hosts + '/' + built.slide.tableHosts + ' openings=' + built.slide.openings.length +
         ' cuts=' + cutIds.length + ' layeredHosts=' + built.slide.layeredHosts + ' layerRefused=' + built.slide.layerRefused +
         ' (uncut body + one GEOM_CUT per authored opening; the hole rides the door via §CUT-MOVE)');
     }
+    var held = await _seedStructure(S, io, name, bridge);
     if (io.fold) { try { await io.fold(); } catch (e) { _log(TAG + ' fold after seed failed ' + (e && e.message)); } }
     built.skipped.forEach(function (s) { _log(TAG + ' §ARC-SEED skip guid=' + s.guid + ' class=' + s.ifc_class + ' reason=' + s.reason); });
     // §ANCHOR: every seed/element count below is over the NORMAL ops only — anchors are excluded from
@@ -632,9 +638,36 @@
       ' (geomTable=' + (built.geomTable || 'none') + ' realResolved=' + built.realResolved + '/' + normalN + ')');
     if (built.noSubstrate) console.error(TAG + ' §GEOM-HARDFAIL building=' + name + ' NO geometry substrate — ' + built.noSubstrate +
       ' element(s) refused, NOTHING seeded as a box (§GEO-SERVED-DEGRADED / §WALK-LOD400-ONLY: LOD400 or fail hard)');
-    return { committed: committedNormal, skipped: built.skipped.length, ids: ids, bridge: bridge, ops: built.ops, slideCutIds: cutIds, slideCutOps: cutOps, slide: built.slide,
+    return { structure: held, committed: committedNormal, skipped: built.skipped.length, ids: ids, bridge: bridge, ops: built.ops, slideCutIds: cutIds, slideCutOps: cutOps, slide: built.slide,
       matched: built.matched, unmatched: built.unmatched, tilted: built.tilted, realResolved: built.realResolved, hardfail: built.hardfail,
       geomap: built.geomap, anchorN: anchorN, layerGate: built.layerGate, layerRefused: built.layerRefused, noSubstrate: built.noSubstrate };
+  }
+
+  // §STR-HELD: the file's own columns, beams, footings and members, editable like the architecture (owner 2026-12-26). Their own group AFTER the ARC rows, so every ARC fid is what it was. A log
+  // saved before this keeps the rows it was saved with (fresh = the ARC group was written just now, or this group is in the log already).
+  var STR_HELD_MAX = 10000;   // elements in the scene, one draw call each: Hospital (14,400) costs +44% a frame (measured 2026-12-26), so it stays as it was until its members are drawn together
+  function _structureOf(db, io, name, arc) {
+    var gid = 'strseed-' + name, out = { gid: gid, n: 0, reason: null, ops: null };
+    if (!io.structure || arc.discipline !== 'ARC') { out.reason = io.structure ? 'no-discipline' : 'not-asked'; return out; }
+    out.n = db.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0];
+    if (!out.n) out.reason = 'none-in-file';
+    else if (io.hasGroup && io.hasGroup('arcseed-' + name) && !io.hasGroup(gid)) out.reason = 'saved-before';
+    else if (arc.ops.length + out.n > STR_HELD_MAX) out.reason = 'too-many-to-draw';
+    if (out.reason) return out;
+    var B = buildSeedOps(db, io.geoDb, { structure: true, building: name, geoIndex: io.geoIndex });
+    out.ops = B.ops.length ? B.ops : null; out.refused = B.skipped.length; out.byClass = {}; B.ops.forEach(function (o) { out.byClass[o.params.ifc_class] = (out.byClass[o.params.ifc_class] || 0) + 1; });
+    if (io.registerGeometry && B.geomAssets.length) io.registerGeometry(B.geomAssets);
+    return out;
+  }
+  async function _seedStructure(S, io, name, bridge) {
+    var out = { held: 0, reason: S.reason, refused: S.refused, byClass: S.byClass };
+    if (S.ops) {
+      var r = await io.commitGroup(S.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; }), S.gid);
+      for (var i = 0; i < r.ids.length && i < S.ops.length; i++) { bridge.fidByGuid[S.ops[i].outputGuid] = r.ids[i]; bridge.guidByFid[r.ids[i]] = S.ops[i].outputGuid; }
+      out.held = r.ids.length; out.ids = r.ids;
+    }
+    _log(TAG + ' §STR-HELD building=' + name + ' rows=' + S.n + ' held=' + out.held + (out.reason ? ' reason=' + out.reason : ' refused=' + out.refused + ' byClass=' + JSON.stringify(out.byClass)));
+    return out;
   }
 
   function _log(m) { if (typeof console !== 'undefined') console.log(m); }

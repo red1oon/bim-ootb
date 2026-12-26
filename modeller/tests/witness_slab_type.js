@@ -22,7 +22,7 @@ function field() {   // a form field: value, style, and for a <select> the optio
   const load = k => { const db = new w.SQL.Database(fs.readFileSync(path.join(P.MOD, k + '_ARC.db'))), f = path.join(P.MOD, 'patches', k + '_ARC.db.sql'); if (fs.existsSync(f)) P.applyPatch(db, fs.readFileSync(f, 'utf8')); return db; };
   const store = PL.drawnEntries(op.db, 'Duplex').entries, grey = PL.drawnEntries(load('SampleCastle'), 'SampleCastle').entries.find(e => e.greyed && e.cls === 'IfcSlabType'); if (grey) store.push(grey);
   PL.ready = async () => store; PL.cached = c => store.filter(e => !c || e.cls === c); PL.get = k => store.find(e => e.key === k) || null; B.paletteLib = async () => PL;
-  const W = await P.tool(), u = {}; ['mode', 'kind', 't', 'h', 'st', 'so', 'rt', 'rp', 'ro', 'rz', 'len', 'ang', 'ty', 'tname', 'tlay', 'lv', 'lname', 'lz', 'lset', 'top'].forEach(k => { u[k] = field(); }); W._ui = u;
+  const W = await P.tool(), u = {}; ['mode', 'kind', 't', 'h', 'st', 'so', 'rt', 'rp', 'ro', 'rz', 'cs', 'len', 'ang', 'ty', 'tname', 'tlay', 'lv', 'lname', 'lz', 'lset', 'top'].forEach(k => { u[k] = field(); }); W._ui = u;
   const act = () => O._geomOps().slice(0, O.cursor), n = () => act().length, tick = () => new Promise(r => setTimeout(r, 20)), vol = async f => (await B.queryFeatures([f], { volume: true })).volumes[f];
   const tool = async (t, kind) => { if (!(W.active && W.tool === t)) W.toggle(true, { btns: {} }, t); if (kind) W.cycleKind(kind); W.cycleMode('rect'); await tick(); }, rect = async (x, y, a, b) => { W.addCorner(x, y, true); return W.addCorner(x + a, y + b, true); };
   // the oracle: Σ layer thickness of a type's layer set, straight from the database

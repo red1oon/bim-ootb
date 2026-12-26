@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var TAG = '§LEVEL';
-  var BOUND = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_INSERT: 1 };   // the element rows that can record a level
+  var BOUND = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1, GEOM_INSERT: 1 };   // the element rows that can record a level
   function par(o) { var P = o && o.parameters; return typeof P === 'string' ? JSON.parse(P) : (P || {}); }
   function k(v) { return v == null ? null : String(v); }
   function num(v) { return v != null && !isNaN(+v) ? +v : v; }
@@ -62,7 +62,7 @@
         levelOf.set(String(o.id), k(P.level));
         if (Lb) { zAtRow.set(String(o.id), Lb.z); push(bound, Lb.key, num(o.id)); }
       }
-      if (t === 'GEOM_WALL' && P.top && P.top.level != null) { top.set(String(o.id), { key: k(P.top.level), offset: +(P.top.offset || 0) }); push(topBound, k(P.top.level), num(o.id)); }
+      if ((t === 'GEOM_WALL' || t === 'GEOM_COLUMN') && P.top && P.top.level != null) { top.set(String(o.id), { key: k(P.top.level), offset: +(P.top.offset || 0) }); push(topBound, k(P.top.level), num(o.id)); }
     }
     levels.forEach(function (L) { L.elevation = L.elevation0 + (L.z - L.z0); });   // the stated attribute moved by the user's edits (spec §1.6)
     var tl = { levels: levels, zAtRow: zAtRow, levelOf: levelOf, top: top, bound: bound, topBound: topBound, moveAt: moveAt, sets: sets };
@@ -147,7 +147,7 @@
     for (var i = 0; i < walls.length; i++) {
       var o = byId.get(String(walls[i])); if (!o) continue;
       var h = topHeight(ops, o, { key: L.key, z: +value }); heights[String(walls[i])] = h;
-      if (!(h > 1e-9)) return refuse('top-not-above-base', 'wall #' + walls[i] + ' is up to a level: at ' + value + ' its height would be ' + (h == null ? '?' : h.toFixed(3)) + ' m', { fid: walls[i] });
+      if (!(h > 1e-9)) return refuse('top-not-above-base', (o.op_type === 'GEOM_COLUMN' ? 'column #' : 'wall #') + walls[i] + ' is up to a level: at ' + value + ' its height would be ' + (h == null ? '?' : h.toFixed(3)) + ' m', { fid: walls[i] });
     }
     return { ok: true, level: L, heights: heights, walls: walls };
   }

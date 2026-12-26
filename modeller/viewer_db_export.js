@@ -13,7 +13,7 @@
     // §ONE-FRAME: the extractor takes the site facts (true_north_*, site_*) from common/georef_frame.js, a global it finds only when loaded BEFORE it (dxf_export_ui, reg_report_ui and the open worker all do);
     // without it the export said "§GEOREF unavailable" and wrote 4 project_metadata rows where the Node extractor on the same IFC writes 10 (nightly 2026-12-12, W-VIEWERDB V1b).
     var one = function (u, fail) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL(u, _base).href; s.onload = res; s.onerror = function () { _core = null; rej(new Error(fail)); }; document.head.appendChild(s); }); };
-    _core = (window.GeorefFrame ? Promise.resolve() : one('../common/georef_frame.js', 'load failed common/georef_frame.js')).then(function () { return window.IfcStoreyOf ? null : one('../common/ifc_storey_of.js', 'load failed common/ifc_storey_of.js'); }).then(function () { return one('dxf2bim/ifc_extract_core.js?v=1d72396b', 'load failed dxf2bim/ifc_extract_core.js'); });
+    _core = (window.GeorefFrame ? Promise.resolve() : one('../common/georef_frame.js', 'load failed common/georef_frame.js')).then(function () { return window.IfcStoreyOf ? null : one('../common/ifc_storey_of.js', 'load failed common/ifc_storey_of.js'); }).then(function () { return window.IfcGridRead ? null : one('../common/ifc_grid_read.js', 'load failed common/ifc_grid_read.js'); }).then(function () { return one('dxf2bim/ifc_extract_core.js?v=1d72396b', 'load failed dxf2bim/ifc_extract_core.js'); });
     return _core;
   }
   function nameOf() {   // the drawing set's own @SET when a DXF set was converted (a person typed it), else the open model's name
@@ -29,7 +29,7 @@
     var t0 = performance.now(), h0 = heapMB(), bdb = null, gdb = null;
     try {
       bdb = new window.SQL.Database(new Uint8Array(buf)); gdb = window.__dwGeoBuf ? new window.SQL.Database(new Uint8Array(window.__dwGeoBuf)) : null;
-      var built = A.buildSeedOps(bdb, gdb || undefined, { rest: true, building: window.__dwName });
+      var built = A.buildSeedOps(bdb, gdb || undefined, { rest: true, building: window.__dwName, except: window.__arcFidByGuid || {} });   // §STR-HELD: what the scene holds leaves from the scene
       var rows = function (sql) { try { var r = bdb.exec(sql); return r.length ? r[0].values : []; } catch (e) { return []; } };
       var nameBy = {}; rows("SELECT guid, element_name FROM elements_meta").forEach(function (v) { nameBy[v[0]] = v[1]; });
       var added = []; built.geomAssets.forEach(function (a) { if (!L.hasRealGeometry(a.hash)) added.push(a.hash); });

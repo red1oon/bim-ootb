@@ -67,8 +67,8 @@ runE2E('W-GRIDMOVE-SMARTSCOPE', async (t) => {
   const commandCount = gridMoveRow ? gridMoveRow.commands.length : -1;
   const hasSyntheticWall = gridMoveRow ? gridMoveRow.commands.some(c => c.featureId === wallId) : false;
 
-  t.assert('S2 MASS-SWEEP FIXED (bounded command count, not the ~50-100 the unfixed code produced)',
-    commandCount >= 1 && commandCount <= 10, 'commandCount=' + commandCount + ' (unfixed baseline was ~54)');
+  t.assert('S2 MASS-SWEEP FIXED (a grid a person drew carries what ends on its line, all along it, owner 2026-12-26: 25; the unfixed code took ~54, by nearness)',
+    commandCount >= 1 && commandCount <= 30, 'commandCount=' + commandCount + ' (unfixed baseline was ~54)');
   t.assert('S2b synthetic wall itself still governed (its own command present)', hasSyntheticWall, 'wallId=' + wallId);
   t.assert('S2c op-log grew by a bounded amount (grid-move + at most a few riders/rewalk, not 9+)',
     (after.len - before.len) >= 1 && (after.len - before.len) <= 4, 'delta=' + (after.len - before.len));

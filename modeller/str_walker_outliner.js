@@ -720,6 +720,17 @@
   // element's real mesh against IT instead of `bdb` (which, for Terminal, carries no geometry tables at all).
   // Absent/null (every other resident) → io.geoDb stays undefined, buildSeedOps falls back to `bdb` itself —
   // byte-identical to pre-existing behaviour.
+  // §GRID-OWN (prompts/SPEC_MOVE_GRID.md §2): the grid the file states, kept for the Grid button and Move Grid (bonsai_grid.js layOwn). common/grid_axes.js loads only for a file that has one.
+  function _readStatedGrid(db, key) {
+    var G = window.Bonsai && window.Bonsai.grid; if (!G) return; if (G.source === 'stated' || G.source === 'columns') G.define(); G.stated = null; G.statedRows = null;
+    var L0 = 0; try { var q = db.exec('SELECT COUNT(*) FROM ifc_grid_axis'); L0 = q[0].values[0][0]; } catch (e) { return; } if (!L0) return;
+    var rows = db.exec('SELECT tag, storey, x0, y0, x1, y1 FROM ifc_grid_axis ORDER BY rowid')[0], full = db.exec('SELECT * FROM ifc_grid_axis ORDER BY rowid')[0];
+    G.statedRows = full.values.map(function (v) { var o = {}; full.columns.forEach(function (c, i) { o[c] = v[i]; }); return o; });   // every storey's own axes, for the export
+    var use = function () { var GA = window.GridAxes, spec = G.statedSpec(GA.lines({ exec: function () { return [rows]; } }), GA); G.stated = spec; console.log(TAG + ' §GRID-OWN ' + key + ' states ' + (spec ? spec.xs.length + ' + ' + spec.ys.length + ' lines, ' + spec.slanted.length + ' slanted' : 'no line square to the page')); };
+    if (window.GridAxes) { use(); return; }
+    var s = document.createElement('script'); s.src = '../common/grid_axes.js?v=c4d79b9f'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §GRID-OWN grid_axes.js did not load: the derived lines are used'); }; document.head.appendChild(s);
+  }
+
   function _seedArcEditable(O, key, geoBuf, geoIndex) {
     var settle = function (why) { if (window.__arcSeedDone) window.__arcSeedDone(why); };
     if (!(window.ArcEditable && window.__dwBuf && window.SQL && window.KernelOps && O && O.commitSeedGroup)) { settle('not-seedable'); return; }
@@ -730,14 +741,24 @@
         try { gdb = new window.SQL.Database(new Uint8Array(geoBuf)); }
         catch (e) { console.error(TAG + ' §GEOM-HARDFAIL geoDb open failed for ' + key + ' — falling back to meta-only (no real geometry)', e && e.message); gdb = null; }
       }
+      _readStatedGrid(bdb, key);
       _dbIdentity(key, bdb, gdb, geoBuf);   // §S2 — declare the resolved pair BEFORE seeding (log-only, never blocks)
+      // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1): a building only ever looked at (its log holds nothing but seed groups) and seeded before its structure was held is seeded afresh; one with an edit in it is kept as saved
+      var hasGroup = function (g) { try { var q = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE gid='" + String(g).replace(/'/g, "''") + "'"); return q[0].values[0][0] > 0; } catch (e) { return false; } };
+      if (O.db && hasGroup('arcseed-' + key) && !hasGroup('strseed-' + key)) {
+        var own = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE COALESCE(gid, '') NOT LIKE 'arcseed-%' AND COALESCE(gid, '') NOT LIKE 'strwalk-%'")[0].values[0][0], str = 0;
+        try { str = bdb.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0]; } catch (e) { }
+        if (str && !own) { O.clear(); console.log(TAG + ' §STR-HELD ' + key + ' seeded again: the kept log held no edit'); }
+        else if (str) { console.log(TAG + ' §STR-HELD ' + key + ' kept as saved: ' + own + ' row(s) of edits were made before the structure could be edited'); if (window.toast) window.toast('This saved model was made before its columns and beams could be edited. They stay fixed here; Clear, then Open, gives the whole building.', 'info'); }
+      }
       window.ArcEditable.seedArc(bdb, {
+        structure: true, hasGroup: hasGroup,
         // §LOD400-STALL: skip commitSeedGroup's default full verifyChain() for the ARC seed — it always seeds
         // into a FRESH mo_<building> instance (nothing pre-existing to lose coverage on), so the redundant
         // re-hash of every just-sealed row buys nothing here (see bonsai_oplog.js commitSeedGroup comment).
         // A Terminal-scale seed (35,552 ops) this alone saves ~half the wall-clock; other commitSeedGroup
         // callers (e.g. the disc-walk trunk commit in modeller.html) are untouched — still opt-in, still verify.
-        commitGroup: function (ops, gid) { return O.commitSeedGroup(ops, gid, { verify: false }); },
+        commitGroup: function (ops, gid, o) { return O.commitSeedGroup(ops, gid, Object.assign({ verify: false }, o)); },
         // §REAL-GEOM (2026-07-02, "no silent box fallback"): register the per-element real meshes ArcEditable
         // resolved from THIS SAME db (component_geometries/base_geometries) into the render layer BEFORE
         // commit/fold, so the very first fold already picks up real geometry instead of a raw-bbox proxy.
@@ -773,7 +794,7 @@
           window.__gmSeedAudit[key] = r.geomap;
         }
         if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
-        _seedStrWalk(O, key);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
+        _seedStrWalk(O, key, r.structure);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
       // §LOD400-STALL: a seed failure here used to be console.warn-only — easy to miss (no pageerror, no UI
       // hint) and the exact way Terminal silently never loaded any geometry. console.error makes it a loud,
       // impossible-to-miss line in devtools/CI logs (still just a log line — no new UI surface, per scope).
@@ -786,13 +807,14 @@
   // (mirror of _seedArcEditable, for STR). The walk is ALREADY held by swbInit (_state.base); swbRenderOps turns it
   // into renderable ops. IDEMPOTENT by 'strwalk-<key>' → safe every open. NON-INVENT: column size = measured bbox,
   // girder length = derived bay span, girder section = measured IfcBeam median. No-op for wall-bearing (0 columns).
-  function _seedStrWalk(O, key) {
+  function _seedStrWalk(O, key, structure) {
     // §SAVE-BASELINE (MODELLER_SAVE_COMPLETEIT.md): this is the LAST step of a full Open (ARC seed → STR
     // skeleton), so it's the right moment to arm the Save gate's "before" AABB snapshot — every exit path
     // below arms it, whether or not an STR skeleton was actually rendered (wall-bearing/ARC-only buildings
     // still need a baseline). window.__saveGateInit is defined in modeller.html; guarded, so a load-order
     // change or a pure-node witness (no modeller.html loaded) never throws.
     if (!(window.swbRenderOps && O && O.commitSeedGroup)) { if (window.__saveGateInit) window.__saveGateInit(); return; }
+    if (structure && structure.held) { console.log(TAG + ' §STRWALK-RENDER-WIRE ' + key + ' skeleton not laid: the building\'s own structure is held (' + structure.held + ')'); if (window.__saveGateInit) window.__saveGateInit(); return; }
     try {
       var rr = window.swbRenderOps();
       if (!rr || !rr.ops.length) {

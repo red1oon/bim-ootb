@@ -3,7 +3,7 @@
  * # ⚠ DO NOT REMOVE — W-EDIT-REPORT-SHAPES (bim-compiler prompts/NEURO_SYMBOLIC_ORDER_CONTRACT.md §20.2.10). READ THE §-LOG after every run
  * (`node modeller/tests/witness_edit_shapes.js > build/edit_shapes.log 2>&1`, then read it; the exit code is not evidence).
  * ISSUE: the edit report's overlap row counts bounding boxes, so a pair whose shapes never touch stopped an edit. Each claim names what it proves or disproves:
- *   N1  a box-only pair still stops an edit, or a pair is dropped from the count (gy10 +1.49: 25 box pairs, the stop must read the clash + not-judged share)
+ *   N1  a box-only pair still stops an edit, or a pair is dropped from the count (gy10 +1.49: 23 box pairs; 25 before the file's own frame stood in for the stand-ins, the stop must read the clash + not-judged share)
  *   N2  a witness that cannot tell a working narrow phase from a broken one (stub CLEAR-for-all must flip N1; a throwing stub must keep every pair as a stop)
  *   N3  boxes mistaken for shapes (an L-profile and a block in its notch)
  *   N4  a forked narrow phase (clash_narrow.js unchanged, no second intersectsGeometry in modeller/)
@@ -101,8 +101,8 @@ const sumTally = (t) => t.clash + t.touching + t['box only, shapes clear'] + t['
       else {
         const box = row.box_count, t = sh.tally, hasBoxOnly = t['box only, shapes clear'] > 0;
         L('§W-EDIT-SHAPES N1 data box_count=' + box + ' tally=' + JSON.stringify(t) + ' row.count(stop)=' + row.count + ' verdict.stop=' + r1.verdict.stop + ' reasons=' + JSON.stringify(r1.verdict.reasons));
-        const n1 = (sumTally(t) === box) && (box === 25) && (row.count === t.clash + t['not judged']) && (row.count < box) && hasBoxOnly && r1.verdict.stop === true;
-        claim('N1', 'gy10 +1.49 HospitalGarage: 25 box pairs = ' + sumTally(t) + ' judged; the stop reads ' + row.count + ' (clash ' + t.clash + ' + not judged ' + t['not judged'] + '), not 25; box-only ' + t['box only, shapes clear'] + ' no longer count', hasBoxOnly ? n1 : null, hasBoxOnly ? 'sum=' + sumTally(t) + ' box=' + box : 'no box-only pair: nothing proves the stop dropped one');
+        const n1 = (sumTally(t) === box) && (box === 23) && (row.count === t.clash + t['not judged']) && (row.count < box) && hasBoxOnly && r1.verdict.stop === true;
+        claim('N1', 'gy10 +1.49 HospitalGarage: 23 box pairs = ' + sumTally(t) + ' judged; the stop reads ' + row.count + ' (clash ' + t.clash + ' + not judged ' + t['not judged'] + '), not 23; box-only ' + t['box only, shapes clear'] + ' no longer count', hasBoxOnly ? n1 : null, hasBoxOnly ? 'sum=' + sumTally(t) + ' box=' + box : 'no box-only pair: nothing proves the stop dropped one');
         // the fields §20.2.9 item 4 asks for, on every pair
         const p0 = sh.pairs[0], fieldsOk = sh.pairs.every(p => p.a && p.b && 'name' in p.a && 'cls' in p.a && 'disc' in p.a && 'storey' in p.a && typeof p.depth_mm === 'number' && p.tol_mm === 20 && p.verdict && (p.status === 'new' || p.status === 'deeper'));
         const named = sh.pairs.filter(p => p.a.name && p.b.name && p.a.cls && p.a.storey).length;

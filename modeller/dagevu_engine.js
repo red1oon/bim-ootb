@@ -129,7 +129,8 @@
     propagate(state) {
       this.refusal = null;
       if (!state || !state.before || !state.after || !Array.isArray(state.moved)) return null;
-      const g = this.gate.evaluate(state.before, state.after, state.moved, { related: () => false, hostOf: {}, abuts: [{ a: this.a, b: this.b }] }, {});
+      const two = (m) => { const o = {}; [this.a, this.b].forEach(f => { if (m[f]) o[f] = m[f]; }); return o; };   // the pair's own boxes: the gate would otherwise sort the whole building once per pair
+      const g = this.gate.evaluate(two(state.before), two(state.after), state.moved.filter(f => String(f) === String(this.a) || String(f) === String(this.b)), { related: () => false, hostOf: {}, abuts: [{ a: this.a, b: this.b }] }, {});
       const hit = g.orange.find(o => o.kind === 'abuts-realign');
       if (!hit) return null;
       const p = hit.proposedDelta;
