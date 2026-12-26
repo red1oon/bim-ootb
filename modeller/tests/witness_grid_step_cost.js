@@ -9,6 +9,12 @@
 'use strict';
 const T0 = Date.now(), at = w => console.log('§GRID-STEP at ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s: ' + w);
 const { runE2E } = require('./e2e_harness');
+// a CPU profile → the functions that hold the time, by themselves and with what they call, in ms (over n)
+function where(P, n) {
+  const node = {}, up = {}, self = {}, tot = {}; P.nodes.forEach(x => { node[x.id] = x; (x.children || []).forEach(c => { up[c] = x.id; }); });
+  P.samples.forEach((id, i) => { const seen = {}; let first = true; for (let k = id; k; k = up[k]) { const f = node[k].callFrame, key = f.functionName + ' ' + f.url.split('/').pop().split('?')[0] + ':' + (f.lineNumber + 1); if (first) self[key] = (self[key] || 0) + P.timeDeltas[i]; if (!seen[key]) { tot[key] = (tot[key] || 0) + P.timeDeltas[i]; seen[key] = 1; } first = false; } });
+  return [self, tot].map(o => Object.entries(o).sort((x, y) => y[1] - x[1]).filter(e => !/^\((root|program|idle)/.test(e[0])).slice(0, 22).map(e => (e[1] / 1000 / n).toFixed(1) + ' ' + e[0]).join(' | '));
+}
 runE2E('W-GRID-STEP-COST', async (t) => {
   const pg = t.pg, sleep = t.sleep; await t.open('Hospital'); at('opened'); await sleep(4000); await t.clickSel('#b-gridmove'); await sleep(500);
   // an inner line that carries much, and a place on it where the pointer reaches it
@@ -29,10 +35,17 @@ runE2E('W-GRID-STEP-COST', async (t) => {
   at('dragged'); const fp = await pg.evaluate(id => { const p = window.Bonsai.gridmove.previewCommands(id, 0.5), s = JSON.stringify([p.commands, p.riders, p.excluded, p.held, p.refusals, p.cutRiders, p.dimLabel]); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return { h: h.toString(16), n: p.commands.length, riders: p.riders.length, held: p.held.length }; }, L.id);
   let m = t.slog.length; await pg.keyboard.press('Escape'); await pg.mouse.up(); await sleep(500);
   const live = t.slog.slice(m).find(l => /§GRID-LIVE frames=/.test(l)) || '', med = +((/median_ms=([\d.]+)/.exec(live) || [])[1]);
-  const node = {}, kids = {}; P.nodes.forEach(n => { node[n.id] = n; (n.children || []).forEach(c => { kids[c] = n.id; }); }); const self = {}, tot = {}; const dt = P.timeDeltas;
-  P.samples.forEach((id, i) => { const seen = {}; let n = id, first = true; while (n) { const f = node[n].callFrame, key = f.functionName + ' ' + f.url.split('/').pop().split('?')[0] + ':' + (f.lineNumber + 1); if (first) self[key] = (self[key] || 0) + dt[i]; if (!seen[key]) { tot[key] = (tot[key] || 0) + dt[i]; seen[key] = 1; } first = false; n = kids[n]; } });
-  const top = o => Object.entries(o).sort((x, y) => y[1] - x[1]).filter(e => !/^\((root|program|idle)/.test(e[0])).slice(0, 14).map(e => (e[1] / 1000 / N).toFixed(1) + ' ' + e[0]).join(' | ');
-  console.log('§GRID-STEP fingerprint=' + JSON.stringify(fp)); console.log('§GRID-STEP ' + live); console.log('§GRID-STEP self ms/step: ' + top(self)); console.log('§GRID-STEP total ms/step: ' + top(tot));
+  const [self, tot] = where(P, N);
+  console.log('§GRID-STEP fingerprint=' + JSON.stringify(fp)); console.log('§GRID-STEP ' + live); console.log('§GRID-STEP self ms/step: ' + self); console.log('§GRID-STEP total ms/step: ' + tot);
   t.assert('T1 the drag was real: steps measured, elements carried', med > 0 && fp.n > 20, live);
   t.assert('T2 a step answers within 50 ms (median, software drawing, the whole of Hospital held)', med <= 50, 'median_ms=' + med);
+  // the release: the line is pulled again and let go
+  await t.clickSel('#b-gridmove'); await sleep(300); await pg.mouse.move(a[0], a[1]); await sleep(200); await pg.mouse.down(); await sleep(500); await pg.mouse.move(b[0], b[1], { steps: 2 }); await sleep(400);
+  await pg.evaluate(() => { const w = window, L = w.__longTasks = []; new PerformanceObserver(l => l.getEntries().forEach(e => L.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] }); w.addEventListener('pointerup', () => { w.__upAt = performance.now(); }, { capture: true, once: true }); });
+  m = t.slog.length; await cdp.send('Profiler.start'); await pg.mouse.up(); for (let i = 0; i < 100 && !t.slog.slice(m).some(l => /§EDIT_REPORT_COST/.test(l)); i++) await sleep(100); await sleep(700);
+  const R = where((await cdp.send('Profiler.stop')).profile, 1), lt = await pg.evaluate(() => ({ up: Math.round(window.__upAt), long: window.__longTasks.map(e => [e[0] - Math.round(window.__upAt), e[1]]) }));
+  at('released'); t.slog.slice(m).filter(l => /\bms=|§\S*MS\b|_ms=|verify=/.test(l)).slice(0, 30).forEach(l => console.log('§GRID-RELEASE log ' + l.slice(0, 330)));
+  const busy = lt.long.filter(e => e[0] > -20).reduce((x, e) => x + e[1], 0), last = lt.long.reduce((x, e) => Math.max(x, e[0] + e[1]), 0);
+  console.log('§GRID-RELEASE blocks (start after release, ms): ' + JSON.stringify(lt.long) + ' busy_ms=' + busy + ' last_ends_ms=' + last); console.log('§GRID-RELEASE self ms: ' + R[0]); console.log('§GRID-RELEASE total ms: ' + R[1]);
+  t.assert('T3 the release was real: the edit is in the log and reported', t.slog.slice(m).some(l => /§GRIDMOVE commit grid=/.test(l)) && busy > 0, 'busy_ms=' + busy);
 }, { protocolTimeout: 600000 });
