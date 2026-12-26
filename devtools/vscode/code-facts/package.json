@@ -17,7 +17,7 @@
     "onLanguage:javascript",
     "onView:codeFactsRunShip"
   ],
-  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"0f84a3f8f056","page_commit":"2ac87e6b48e8171acfcd344a7e432d7f9ae4a5a5"},
+  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"4376479ac3f4","page_commit":"0ae11f565bd8669b606f5535e96ed3cbbce5f697"},
   "contributes": {
     "commands": [
       {
@@ -259,7 +259,7 @@
           {
             "id": "step40",
             "title": "40 · Outline of the function under the cursor",
-            "description": "`node devtools/code-facts/code-facts.js q @outline viewer/grid_drag.js onPointerUp`; then in VS Code, cursor inside `onPointerUp`, Ctrl+Shift+P → \"Outline of the function\"\n[Outline of the function under the cursor](command:codeFacts.outlineHere)",
+            "description": "`node devtools/code-facts/code-facts.js q @outline viewer/grid_overlay.js A.replayGridMove`; then in VS Code, cursor inside `A.replayGridMove`, Ctrl+Shift+P → \"Outline of the function\"\n[Outline of the function under the cursor](command:codeFacts.outlineHere)",
             "media": {
               "markdown": "walkthrough/step_40.md"
             },
@@ -270,7 +270,7 @@
           {
             "id": "step41",
             "title": "41 · Who calls the function under the cursor",
-            "description": "`node devtools/code-facts/code-facts.js q @callers cascadeElements`; `node devtools/code-facts/code-facts.js q @calls-of viewer/grid_drag.js onPointerUp`; in VS Code inside `cascadeElements`: \"Who calls the function\"\n[Who calls the function under the cursor](command:codeFacts.callersHere)",
+            "description": "`node devtools/code-facts/code-facts.js q @callers buildPanel`; `node devtools/code-facts/code-facts.js q @calls-of viewer/grid_overlay.js A.replayGridMove`; in VS Code inside `buildPanel`: \"Who calls the function\"\n[Who calls the function under the cursor](command:codeFacts.callersHere)",
             "media": {
               "markdown": "walkthrough/step_41.md"
             },
@@ -281,7 +281,7 @@
           {
             "id": "step42",
             "title": "42 · Show what this function touches",
-            "description": "Pack and install the add-on again (step 0b), Reload Window; in `viewer/grid_drag.js`, cursor inside `onPointerUp`, Ctrl+Shift+P → \"Show what this function touches\"\n[Show what this function touches](command:codeFacts.touchPanel)",
+            "description": "Pack and install the add-on again (step 0b), Reload Window; in `viewer/grid_overlay.js`, cursor inside `A.replayGridMove`, Ctrl+Shift+P → \"Show what this function touches\"\n[Show what this function touches](command:codeFacts.touchPanel)",
             "media": {
               "markdown": "walkthrough/step_42.md"
             },
