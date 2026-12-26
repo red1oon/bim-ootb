@@ -142,3 +142,19 @@ exported at its new place, 1,252 elements where the screen has them, reopened, u
 **Open:** furniture (§8) and rooms (§10.2) do not follow a turned line · "shift everything beyond" is refused in words on a slanted one · a walk is not marked anew by the walker for a slanted line of the file · Hospital's wings. On the Garage many bays stand over the span rule before any pull (16 of the first pulls asked): the app asks "Add one more?", as before.
 **RESULT, the rule and the two folds, 2026-12-26: BUILT.** `witness_grid_turned.js` 7 / 0: a frame turned by 2 and 30 degrees answered as the square one; the Garage, 33 column lines, 66 pulls, 1,294 elements changed, 0 ends wrong, 0 sections changed, 22 of 1,700 touching pairs
 parted (all beam to beam); a page-square line takes 65 of the 261 columns that stand on those lines, the turned one all 261; a real beam and a drawn wall lengthen along themselves, undo, redo and reopen exact. How an element runs is read from its outline (`GridCarry.way`), never from a stored angle.
+## §13 A building of several turns: lines wing by wing (W-GRID-WINGS; SPEC ONLY, nothing built)
+**Issue:** Hospital is a fan. The walker looks for ONE turn, finds -5.0 degrees, sees that the columns do not support it and falls back to lines square to the page, which run through no wing.
+**Measured 2026-12-26 (its own shapes; a first reading, the assignment below is a probe, not the rule):** wall metres by direction: -5.0 3,780 · 2.5 1,252 · 10.0 1,176 · -20.0 963 · -12.5 634; the next, 17.5, has 85. Each of the 349 held columns, given to the direction of the walls near it, falls into one of five wings:
+| wing | columns | rows across (three columns or more), holding | rows along, holding | doubtful (a second wing over 0.6 as near) |
+|---|---|---|---|---|
+| -20.0 | 65 | 7, 58 | 10, 52 | 10 |
+| -12.5 | 16 | 2, 16 | 2, 8 | 0 |
+| -5.0 | 138 | 15, 113 | 17, 120 | 17 |
+| 2.5 | 34 | 3, 31 | 6, 27 | 12 |
+| 10.0 | 96 | 9, 87 | 15, 79 | 25 |
+- **§13.1 The wings** are read from the building: directions that carry a real share of its wall length, and the columns that stand in rows along them. A column in doubt goes to the wing in whose rows it stands exactly (5 mm), else to none. No number of wings is typed in.
+- **§13.2 Lines per wing:** each row of three columns or more is a line of §12 (`lineOf`, its own normal), with the reach of its own columns: it ends where its wing ends. Families do not mix: the neighbours of a line are of its own wing.
+- **§13.3 A pull acts in its wing only** (owner's Q8: "acts only along its own length: nothing in another wing moves"). An element that runs neither along nor across the wing is moved by its centre or not at all (§12). What stands where two wings meet: held by the row it stands on; the pairs that part there are named in the edit's report, not hidden.
+- **§13.4 One turn stays as it is:** a building the walker's single turn describes (Garage, Terminal, Duplex) gets the lines of today.
+**To settle in the build, by measuring:** the names of the lines (a wing's letter with the row, or running numbers) · the span rule and "shift everything beyond", which know one lattice: refused in words on a wing until they are taught.
+**Witness:** the wings found = the five above, with no angle given to it · every line runs through its columns (5 mm) and through no other wing's · every line pulled both ways: 0 ends wrong, 0 sections changed, 0 elements of another wing moved · Garage and Duplex: the lines of today, number for number · the real page as §12.
