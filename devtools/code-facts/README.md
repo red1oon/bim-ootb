@@ -153,9 +153,15 @@ the list cannot drift; the browser job cannot be run locally). A few minutes und
 ```
 node devtools/code-facts/code-facts.js check --ci                  # CI's fast checks, here: §CI_LOCAL ... verdict=PASS before you push
 node devtools/code-facts/code-facts.js impact --changed            # the witnesses your change should run: run them
+node devtools/code-facts/code-facts.js run <witness> [<witness>…]   # start a witness the one way (a browser one too): module folders set, its own § line read, the run recorded
+node devtools/code-facts/code-facts.js impact --changed --gate     # BEFORE YOU MERGE: every witness that proves a changed function has a recorded PASS on this state of the files, else BLOCKED
 node devtools/code-facts/code-facts.js contract                    # every table writer is declared
 node devtools/code-facts/code-facts.js advise <file>               # what CI would say about this file (the add-on shows it on save); --fix declares a new writer
 ```
+The gate (`§IMPACT_GATE … verdict=PASS`) runs nothing: it reads the records that `code-facts run` writes, and prints the command for what is missing. A run made before a later edit of a changed file is STALE.
+Witnesses known to be red on main are rows of `tests/known_red.json`, each with its reason; the gate lists them every time and does not block on them. Paste the `§IMPACT_GATE` line in the pull request.
+*Why: a change passed every check with 45 witnesses listed and none run, and broke a published guide whose witness was on that list (bim-ootb #4387).*
+
 A new writer of a table needs its line in `<app>/questions.json` (`node scripts/gen_code_dict.js --app <app> --declare` adds it). CI fails without it.
 
 **3. Write in the shapes the dictionary reads.** Copy how the app already does it (`code-facts q @writers <table>` shows the

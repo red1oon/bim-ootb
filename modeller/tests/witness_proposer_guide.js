@@ -1,16 +1,19 @@
 #!/usr/bin/env node
+// PROVES: modeller/tools/edit_cli.js the published commands and their output, modeller/bonsai_grid.js the line ids the guide names, modeller/bonsai_gridmove.js the figures the guide prints, modeller/grid_carry.js the figures the guide prints, modeller/arc_editable.js the count of held elements the guide prints, modeller/str_walker_bridge.js the lines and girders the guide prints
 /**
  * # ⚠ DO NOT REMOVE — W-PROPOSER-GUIDE (bim-compiler prompts/NEURO_SYMBOLIC_ORDER_CONTRACT.md §14.3). READ THE §-LOG after every run.
  * ISSUE: the public guide's commands may not work for an outsider, or its numbers may have gone stale. §15.1: red edits now come back stopped, exit 3.
  * Every command runs as the guide prints it: one edit_cli.js downloaded from the live site, from an empty folder, against the live Modeller. Every number must match, and must appear on the published page.
  *   node witness_proposer_guide.js            all of it
  *   node witness_proposer_guide.js --no-page  before publishing: the commands only, the page is reported as not checked
+ *   node witness_proposer_guide.js --local    BEFORE A MERGE (JASAD Y1's gate asks for it): the same commands and figures against THIS checkout's edit_cli.js and page, nothing downloaded; the published page is not checked.
+ *                                             `code-facts run` starts every witness with WITNESS_GATE=1, which is the same.
  * Falsifier: GUIDE_BREAK=1 (one expected number is wrong) must fail. A site that cannot be reached prints INCONCLUSIVE and exits 2, never a pass.
  */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), https = require('https'), { spawn } = require('child_process');
 const LIVE_CLI = 'https://red1oon.github.io/bim-ootb/modeller/tools/edit_cli.js', PAGE = 'https://red1oon.github.io/BIMCompiler/ProposerGuide/';
-const NO_PAGE = process.argv.indexOf('--no-page') >= 0, BREAK = process.env.GUIDE_BREAK === '1';
+const LOCAL = process.argv.indexOf('--local') >= 0 || process.env.WITNESS_GATE === '1', NO_PAGE = LOCAL || process.argv.indexOf('--no-page') >= 0, BREAK = process.env.GUIDE_BREAK === '1';
 const L = (m) => console.log('§W-PROPOSER-GUIDE ' + m);
 const get = (u) => new Promise((res, rej) => https.get(u + '?nc=' + Date.now(), (r) => { if (r.statusCode !== 200) { rej(new Error('HTTP ' + r.statusCode + ' ' + u)); r.resume(); return; } let b = ''; r.setEncoding('utf8'); r.on('data', d => { b += d; }); r.on('end', () => res(b)); }).on('error', rej));
 const row = (e, id) => e.rows.filter(x => x.id === id)[0];
@@ -37,10 +40,10 @@ const CLAIMS = [
 ];
 
 (async () => {
-  let cli;
-  try { cli = await get(LIVE_CLI); } catch (e) { L('verdict=INCONCLUSIVE reason=' + e.message); process.exit(2); }
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proposer_guide_')); fs.writeFileSync(path.join(dir, 'edit_cli.js'), cli);
-  L('edit_cli.js from the live site, ' + cli.length + ' bytes, run from ' + dir);
+  let cli; const HERE = path.join(__dirname, '..', 'tools', 'edit_cli.js');
+  if (LOCAL) cli = fs.readFileSync(HERE, 'utf8'); else try { cli = await get(LIVE_CLI); } catch (e) { L('verdict=INCONCLUSIVE reason=' + e.message); process.exit(2); }
+  const dir = LOCAL ? path.dirname(HERE) : fs.mkdtempSync(path.join(os.tmpdir(), 'proposer_guide_')); if (!LOCAL) fs.writeFileSync(path.join(dir, 'edit_cli.js'), cli);   // in its own folder the tool drives this checkout's page; in an empty one, the live site
+  L('edit_cli.js from ' + (LOCAL ? 'THIS checkout (--local: its own page, not the live site)' : 'the live site') + ', ' + cli.length + ' bytes, run from ' + dir);
   let pass = 0, fail = 0; const chk = (n, c, d) => { if (c) pass++; else fail++; console.log((c ? '  ✅ ' : '  ❌ ') + n + (d ? '  ' + d : '')); };
   const run = (args) => new Promise((res) => { let o = ''; const p = spawn('node', ['edit_cli.js'].concat(args.split(' ')), { cwd: dir, env: process.env, stdio: ['ignore', 'pipe', 'ignore'] }); p.stdout.on('data', d => { o += d; }); p.on('close', c => { let j = null; try { j = JSON.parse(o); } catch (e) {} res({ code: c, json: j }); }); });
   for (const c of CLAIMS) {

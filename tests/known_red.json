@@ -1,0 +1,8 @@
+{"note": "Witnesses known to be red on main. `code-facts impact --changed --gate` lists each of them every time and does not block on them. A row needs a reason and goes when the witness is green: the count may only fall (W-IMPACT-GATE checks it against `max`).",
+ "max": 4,
+ "rows": [
+  {"witness": "modeller/tests/witness_proposer_guide.js", "since": "2026-12-26", "reason": "five of the published guide's eight commands (G3 G4 G5 G6 G8) print figures that went stale when the file's structure became held (bim-ootb #4359); the owner's to re-measure and republish. G1 G2 G7 pass."},
+  {"witness": "modeller/tests/witness_e2e_layers_residents.js", "since": "2026-12-26", "reason": "ends with 'duplicate column name: type_guid'; the same on the commit before bim-ootb #4387; cause not looked into"},
+  {"witness": "modeller/tests/witness_grid_tilt_guard.js", "since": "2026-12-26", "reason": "ends with 'grid_carry.js not loaded'; the same on the commit before bim-ootb #4387; the test page does not load the file Move Grid now needs"},
+  {"witness": "modeller/tests/witness_grid_online.js", "since": "2026-12-26", "reason": "exits 2 with no verdict line; the same on the commit before bim-ootb #4387; cause not looked into"}
+ ]}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PROVES: modeller/tools/edit_cli.js its options and what it prints, modeller/bonsai_grid.js the lines the tool lists and takes
 /**
  * # ⚠ DO NOT REMOVE — W-EDIT-CLI (bim-compiler prompts/NEURO_SYMBOLIC_ORDER_CONTRACT.md §11). READ THE §-LOG after every run.
  * ISSUE: no proposer or macro can be measured because no call takes an edit and returns the proof. Each claim names what it proves or disproves:
