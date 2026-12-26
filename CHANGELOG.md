@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.5](https://github.com/red1oon/bim-ootb/compare/v1.99.4...v1.99.5) (2026-12-26)
+
+
+### 🐛 Fixes
+
+* **viewer:** the 4D box view is made again after a save, so the Time Machine opens after Find has priced a model (W-ELEMENT-BOX-AFTER-SAVE) ([#4368](https://github.com/red1oon/bim-ootb/issues/4368)) ([6e9dcbe](https://github.com/red1oon/bim-ootb/commit/6e9dcbebaa7b440c186a5cc1977c5eaebc3ba21a))
+
 ## [1.99.4](https://github.com/red1oon/bim-ootb/compare/v1.99.3...v1.99.4) (2026-12-21)
 
 
