@@ -3,7 +3,7 @@
 # WHAT:  research/native_parametric_mesh.rs `ruled_surface_component`: an edge that names fewer than two faces no longer refuses the body when it
 #        borders a ruled face. The component is `narrowed`, as it already is for a plane: each ruled face takes the grid its own surface needs.
 # WHY:   such an edge has no second face to leave a gap to. The whole body was dropped for it ("malformed ruled-surface edge is connected to face").
-# MEASURED against Revit's own export, 19 models: six elements change, all six were wrong before, no other line of any export moves.
+# MEASURED against Revit's own export, 19 models: six elements change, all six were wrong before, no other body of any export moves (nine walls of one sample gain a centre line).
 #        Private roof (2,876 m3 as a box): area 1,700.13 of Revit's 1,700.12 m2, volume 191.336 of 191.340 m3, farthest point 1.2 mm.
 #        Snowdon Towers Architectural, five walls, volume m3, Revit's stated NetVolume / before / now: 1054763 22.8309 / 91.1732 / 22.8309 ;
 #        1054757 4.8147 / 5.3730 / 4.8147 ; 1054768 2.5194 / 2.7010 / 2.5194 ; 1055888 0.6708 / 0.7210 / 0.6708 ; 1055451 2.4793 / 2.8731 / 2.3112.
