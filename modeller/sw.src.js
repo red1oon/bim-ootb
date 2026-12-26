@@ -115,6 +115,7 @@ const PRECACHE_ASSETS = [
   'bonsai_grid.js',
   'draw_together.js',
   'grid_carry.js',
+  'model_now.js',
   'bonsai_gridmove.js',
   'bonsai_outliner.js',
   'bonsai_library.js',
