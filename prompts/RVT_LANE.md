@@ -2612,3 +2612,17 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014; 16 ke
 - **⚖ For the owner:** Rodeo's code is AGPL-3.0. Its ideas and limits may be learnt from and credited; copying its patch into our reader is a licence decision, not taken here.
 - **Tried the same day, the maintainer's own option `--family-extrusions`** (off by default) on Electrical, the fifth service model, Signage and Mechanical: 77 elements are drawn from their family's sketch, every one of them an element that already had its saved mesh; the boxes stay 67, 33, 36 and 18. It frees none (`runs/boxes2/fe_*.log`).
 - **Also measured and dropped:** loosening "shared edge surface samples disagree" like 0013's limit frees ONE box on 19 models (`all19.log`); the other 65 show another reason. A companion, not a cause.
+
+### After §RVT-POINT-NORMALS (2026-12-27): patch 0014 is MERGED and LIVE (#4386, main `d4a4518c8`; Pages deployed by hand; live wasm `5b75272f9bdd96d8` checked)
+
+## §RVT-RING-JOIN — TRIAL 2026-12-27, no product change (the largest group of Jebel's boxes: 61 with "disconnected UV boundary" alone; private `runs/boxes2/NOTE.txt`, `ring_*.log`, `allring_r3.log`, `allring_r4.log`)
+**Measured from the copy-free index:** a trim loop's edges do not meet end to end. Per box, its worst loop is open by 1e-5 to 1e-4 ft (0.003 to 0.03 mm) on 21, by 1e-4 to 1e-3 ft (to 0.3 mm) on 39, and by a real gap on 1. The reader joins ends within 1e-5 ft (`RING_TOUCHING`); its own comment says the band above was not read and that from 1e-4 ft "a piece of edge looks missing"; the maintainer chose to join no wider (2026-11-21, rvt-rs #2085). Rodeo joins within 1e-3 ft, behind an admission rule (§RVT-DOWNSTREAM).
+**Trial reader (the limit read from the environment), all 19 models read, hardened board against Revit's own export:**
+| limit | newly right on its own bar | lost |
+|---|---|---|
+| 1e-3 ft | **89** (Mechanical 18, Electrical 28, Architecture 11, Structure 1; public S07 2, S08 6, S11 2, S12 21) | **1** |
+| 1e-4 ft | Mechanical 18, S08 6, S12 6 (the other models not judged) | the same 1 |
+- **Second measure:** the surface of all 89 is within 1 % of Revit's (0.9995 to 1.0067). 88 of the 89 have open edges: "unproven" by the lane's own word, not right-by-both.
+- **The one lost:** a room of public S12 (1381217). Its body from its record was right. With the wider join its saved mesh decodes whole, replaces the record body, and is 0.21 m short (86.91 of 87.46 m2).
+- **So the limit alone does not ship.** Next, spec first: an admission rule of our own (the idea is Rodeo's, to be credited): a body whose loop needed the wider join is kept only where it fills the element's record box; else the element keeps what it had.
+- **⚖ OWNER 2026-12-27, on learning from other projects (verbatim):** *"If we learn by adapting from LGPL we credit them and open to adopt same licensing if imposed"*. Told the same hour: Rodeo is AGPL-3.0 (stronger than LGPL; bim-ootb is MIT). No Rodeo code is copied; its ideas are credited; adapting its code waits for his word on the AGPL case.
