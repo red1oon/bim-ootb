@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4452 |
+| files scanned | 4455 |
 | distinct fields | 2105 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 133 |
@@ -1495,7 +1495,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.camMove` | `viewer/scene.js:2645` *(as `A.`)* | 1 | 3 |
 | `APP.camMoveStop` | `viewer/scene.js:2638` *(as `A.`)* | 1 | 14 |
 | `APP.camMoving` | `viewer/scene.js:2637` *(as `A.`)* | 1 | 9 |
-| `APP.camera` | `viewer/grid_views.js:370` *(as `A.`)* | 4 | 1623 |
+| `APP.camera` | `viewer/grid_views.js:370` *(as `A.`)* | 4 | 1624 |
 | `APP.cancelMaxQualityOrbit` | `viewer/maxq_start.js:2708` | 1 | 4 |
 | `APP.cancelWalkAnchor` | `viewer/walk.js:62` *(as `A.`)* | 1 | 2 |
 | `APP.canvas` | `viewer/scene.js:10` *(as `A.`)* | 1 | 110 |
@@ -1974,7 +1974,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.refreshSectionModes` | `viewer/tools.js:493` *(as `A.`)* | 1 | 8 |
 | `APP.registerHudDevice` | `viewer/hud_cue.js:191` *(as `A.`)* | 1 | 6 |
 | `APP.renderImportCards` | `viewer/import.js:629` *(as `A.`)* | 1 | 10 |
-| `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 808 |
+| `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 809 |
 | `APP.replayTeamWalk` | `viewer/issues.js:533` *(as `A.`)* | 1 | 2 |
 | `APP.reportBug` | `viewer/helpers.js:214` *(as `A.`)* | 1 | 6 |
 | `APP.reportError` | `viewer/error_reporter.js:112` *(as `A.`)* | 2 | 10 |
@@ -2028,7 +2028,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.saveModelDb` | `viewer/scene.js:1040` *(as `A.`)* | 1 | 16 |
 | `APP.saveSectionFromScissors` | `viewer/grid_overlay.js:1797` *(as `A.`)* | 1 | 1 |
 | `APP.savedStreams` | `viewer/streaming.js:17` *(as `A.`)* | 1 | 8 |
-| `APP.scene` | `viewer/scene.js:161` *(as `A.`)* | 1 | 1092 |
+| `APP.scene` | `viewer/scene.js:161` *(as `A.`)* | 1 | 1093 |
 | `APP.sceneScopeBuilding` | `viewer/streaming.js:323` *(as `A.`)* | 1 | 5 |
 | `APP.scheduleKindChoice` | `viewer/export_menu.js:14` *(as `A.`)* | 1 | 1 |
 | `APP.screenshot` | `viewer/tools.js:632` *(as `A.`)* | 2 | 6 |
