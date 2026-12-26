@@ -244,7 +244,7 @@ function runHistoryLane(moved, db, rows, TOL_MM, preCenters) {
 
   // The restore callback mirrors universal_history._applyOp: a GRID_MOVE undo replays the cascade
   // in reverse (-1) and writes the pre-centers back to element_transforms — the SAME group-fold path
-  // GridDrag.applyReplayedMove drives. This is what HB.undo() invokes via _applyEntry → _cfg.restore.
+  // A.replayGridMove drives. This is what HB.undo() invokes via _applyEntry → _cfg.restore.
   var restoreCalls = [];
   function restore(entry, forward) {
     restoreCalls.push({ type: entry && entry.type, forward: forward });

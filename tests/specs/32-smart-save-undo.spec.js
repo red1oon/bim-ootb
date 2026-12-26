@@ -28,9 +28,6 @@
 //   T_3226: grid_dims.js commits GRID_DETECT to kernel_ops — detection auditable
 //   T_3227: grid_dims.js dead snapToNearestFace removed — no stale code
 //   T_3228: grid_door_arcs.js has connecting dimension line — opening mini dim lines present
-//   T_3229: grid_drag.js exports applyReplayedMove — undo buttons can call it
-//   T_3230: grid_drag.js has drag status hints — A.status updated during drag
-//   T_3231: grid_drag.js has red ghost + blue proposed — drag visual feedback
 //   T_3232: grid_contours.js has buildRibbon function — adaptive wall outline for large buildings
 //   T_3233: grid_contours.js computes minOutlineW from camera — wall thickness scales with zoom
 //   T_3234: grid_overlay.js smart save badge shows dwell count — UI indicator present
@@ -259,26 +256,6 @@ test.describe('Smart Save + Undo/Redo + Band Filter + Wall Outline + Drag UX', (
     expect(s).toContain('isDimLine');
     expect(s).toContain('dimOffset');
     expect(s).toContain('Connecting dimension line');
-  });
-
-  // ── grid_drag.js — drag UX ─────────────────────────────────────
-
-  test('T_3229: grid_drag.js exports applyReplayedMove — undo buttons can call it', () => {
-    const s = src('grid_drag.js');
-    expect(s).toContain('applyReplayedMove: applyReplayedMove');
-  });
-
-  test('T_3230: grid_drag.js has drag status hints — A.status updated during drag', () => {
-    const s = src('grid_drag.js');
-    expect(s).toContain("A.status.textContent = 'Dragging grid");
-    expect(s).toContain("A.status.textContent = 'Grid ' + dragLabel");
-  });
-
-  test('T_3231: grid_drag.js has red ghost + blue proposed — drag visual feedback', () => {
-    const s = src('grid_drag.js');
-    expect(s).toContain('function showDragGhost');
-    expect(s).toContain('0xcc2222'); // red ghost
-    expect(s).toContain('0x2266cc'); // blue proposed
   });
 
   // ── grid_contours.js — adaptive wall outline ────────────────────

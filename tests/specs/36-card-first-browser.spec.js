@@ -620,19 +620,6 @@ test.describe('Card-First Complete Suite', () => {
     console.log('§P6 ' + log.join(' | '));
   });
 
-  // ── P7: Panel dimensions update on drag ───────────────────────
-  test('P7: grid_drag.js rebuilds panel on drag — bay widths update', () => {
-    const drag = src('grid_drag.js');
-    const log = [];
-    const has = (tag, str) => { const ok = drag.includes(str); log.push(tag + (ok ? ' ✓' : ' ✗')); return ok; };
-
-    expect(has('rebuildPanel', 'rebuildPanel')).toBe(true);
-    expect(has('rebuildAnnotations', 'rebuildAnnotations') || has('rebuild', 'rebuild')).toBe(true);
-    // Must update grid positions during drag
-    expect(has('position_update', 'position') && has('delta', 'delta')).toBe(true);
-    console.log('§P7 ' + log.join(' | '));
-  });
-
   // ── P8: Wall outline on large buildings ───────────────────────
   test('P8: grid_contours.js has adaptive wall outline — minOutlineW for large buildings', () => {
     const gc = src('grid_contours.js');

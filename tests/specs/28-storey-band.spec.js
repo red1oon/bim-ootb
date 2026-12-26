@@ -14,7 +14,7 @@
 //   T_2028_12: detectGrids signature accepts rules param — §3.4 rules wired into detectGrids
 //   T_2028_13: detectGridsAtPlane signature accepts rules param — §3.4 rules wired into plane detect
 //   T_2028_14: grid_overlay.js passes window._gridRules to detectGrids — §5.1 single rules load
-//   T_2028_15: grid_drag.js stores window._gridRules on load — §5.1 shared rules cache
+//   T_2028_15: grid_overlay.js stores window._gridRules on load — §5.1 shared rules cache
 
 const { test, expect } = require('@playwright/test');
 const fs   = require('fs');
@@ -25,7 +25,6 @@ const DEV = path.resolve(__dirname, '../..');
 const GRID_DIMS_SRC     = path.join(DEV, 'grid_dims.js');
 const SECTION_CUT_SRC   = path.join(DEV, 'section_cut.js');
 const GRID_OVERLAY_SRC  = path.join(DEV, 'grid_overlay.js');
-const GRID_DRAG_SRC     = path.join(DEV, 'grid_drag.js');
 const GRID_RULES_PATH   = path.join(DEV, 'grid_rules.json');
 
 test.describe('2D_028 — Storey Band Filter + Opportunity-Vote Grid Detection', () => {
@@ -166,10 +165,10 @@ test.describe('2D_028 — Storey Band Filter + Opportunity-Vote Grid Detection',
     expect(src).toContain('detectGrids(A.db, null, rules)');
   });
 
-  test('T_2028_15: grid_drag.js stores window._gridRules on load — §5.1 shared rules cache', () => {
-    // Issue: rules loaded by grid_drag.js were private; other modules had no access.
-    // Fix: window._gridRules = json stored in the fetch callback alongside loadRules(json).
-    const src = fs.readFileSync(GRID_DRAG_SRC, 'utf8');
+  test('T_2028_15: grid_overlay.js stores window._gridRules on load — §5.1 shared rules cache', () => {
+    // Issue: rules loaded by one file were private; other modules had no access.
+    // Fix: window._gridRules = json stored in the fetch callback.
+    const src = fs.readFileSync(GRID_OVERLAY_SRC, 'utf8');
     expect(src).toContain('window._gridRules = json');
     expect(src).toContain('§GRID_RULES loaded');
   });

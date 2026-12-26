@@ -34,7 +34,6 @@
   "GridConfig": "readonly",
   "GridContours": "readonly",
   "GridDims": "readonly",
-  "GridDrag": "readonly",
   "GridKinematics": "readonly",
   "GridScissors": "readonly",
   "GridViews": "readonly",

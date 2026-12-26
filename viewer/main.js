@@ -1540,7 +1540,7 @@ async function initViewer() {
   // Order across rows is the caller's job (APP.lazy('a').then(() => APP.lazy('b'))). One promise per name; a failed load can be retried.
   // Next moves ADD ROWS here, never a second loader.
   var _LAZY = {
-    cpe: { src: ['cinema_path_editor.js?v=84efc4be'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
+    cpe: { src: ['cinema_path_editor.js?v=b57a2cb7'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
     // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): `tasks` = the shared mission loader (any walk); the site mission's own arrival rule + task card (`sitetasks`) load only for a site
     // mission (viewer/task_mission.js loadMission), never for a pick mission
     tasks: { src: ['route_line.js?v=451335d6', 'task_mission.js?v=1e1e1c04'],

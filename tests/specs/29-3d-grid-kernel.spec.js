@@ -7,16 +7,10 @@
 //   T_2029_05: kernel_ops.js has replayOps function — §2.4 crash recovery path
 //   T_2029_06: kernel_ops.js has §KERNEL_OP log tag — §2.5 operations observable
 //   T_2029_07: kernel_ops.js has CREATE TABLE kernel_ops DDL — §2.1 schema present
-//   T_2029_08: grid_overlay.js has renderGridPlanesIn3D — §3.2 3D planes function present
-//   T_2029_09: grid_overlay.js has removeGridPlanes3D — §3.2 cleanup function present
-//   T_2029_10: grid_overlay.js has §GRID_3D_PLANES log tag — §3.4 3D planes observable
-//   T_2029_11: grid_drag.js has §GRID_3D_DRAG log tag — §4.5 3D drag observable
-//   T_2029_12: grid_drag.js calls KernelOps.commitOp — §4.3 drag commits to log
 //   T_2029_13: grid_door_arcs.js has addOpeningLabel — §1.3 label function present
 //   T_2029_14: grid_door_arcs.js has §DOOR_ARC_LABEL log tag — §1.4 labels observable
 //   T_2029_15: cost_panel.js exposes window.CostPanel — §5.2 cost panel available
 //   T_2029_16: cost_panel.js has §GRID_3D_BOQ log tag — §5.3 cost query observable
-//   T_2029_17: grid_rules.json has plane_3d block — §8 3D plane config externalised
 //   T_2029_18: grid_rules.json has opening_label_offset_m — §8 label config externalised
 //   T_2029_19: grid_overlay.js has §GRID_3D_BAND_VIS log tag — §6.4 band visibility observable
 //   T_2029_20: grid_overlay.js calls KernelOps.replayOps — §2.4 replay wired on init
@@ -30,7 +24,6 @@ const DEV = path.resolve(__dirname, '../..');
 const KERNEL_OPS_SRC    = path.join(DEV, 'kernel_ops.js');
 const COST_PANEL_SRC    = path.join(DEV, 'cost_panel.js');
 const GRID_OVERLAY_SRC  = path.join(DEV, 'grid_overlay.js');
-const GRID_DRAG_SRC     = path.join(DEV, 'grid_drag.js');
 const GRID_DOOR_ARCS    = path.join(DEV, 'grid_door_arcs.js');
 const GRID_RULES_PATH   = path.join(DEV, 'grid_rules.json');
 
@@ -83,40 +76,6 @@ test.describe('2D_029 — 3D Grid Planes + kernel_ops + Opening Labels', () => {
     expect(src).toContain('undone INTEGER DEFAULT 0');
   });
 
-  // ── §3 3D Planes in grid_overlay.js ────────────────────────────
-
-  test('T_2029_08: grid_overlay.js has renderGridPlanesIn3D — §3.2 3D planes function present', () => {
-    const src = fs.readFileSync(GRID_OVERLAY_SRC, 'utf8');
-    expect(src).toContain('function renderGridPlanesIn3D');
-    expect(src).toContain('PlaneGeometry');
-    expect(src).toContain('gridPlanes3D');
-  });
-
-  test('T_2029_09: grid_overlay.js has removeGridPlanes3D — §3.2 cleanup function present', () => {
-    const src = fs.readFileSync(GRID_OVERLAY_SRC, 'utf8');
-    expect(src).toContain('function removeGridPlanes3D');
-    expect(src).toContain('.geometry.dispose()');
-  });
-
-  test('T_2029_10: grid_overlay.js has §GRID_3D_PLANES log tag — §3.4 3D planes observable', () => {
-    const src = fs.readFileSync(GRID_OVERLAY_SRC, 'utf8');
-    expect(src).toContain('§GRID_3D_PLANES count=');
-  });
-
-  // ── §4 3D drag in grid_drag.js ────────────────────────────────
-
-  test('T_2029_11: grid_drag.js has §GRID_3D_DRAG log tag — §4.5 3D drag observable', () => {
-    const src = fs.readFileSync(GRID_DRAG_SRC, 'utf8');
-    expect(src).toContain('§GRID_3D_DRAG axis=');
-    expect(src).toContain('§GRID_3D_DRAG_END');
-  });
-
-  test('T_2029_12: grid_drag.js calls KernelOps.commitOp — §4.3 drag commits to log', () => {
-    const src = fs.readFileSync(GRID_DRAG_SRC, 'utf8');
-    expect(src).toContain('KernelOps.commitOp');
-    expect(src).toContain("'GRID_MOVE'");
-  });
-
   // ── §1 Opening labels in grid_door_arcs.js ────────────────────
 
   test('T_2029_13: grid_door_arcs.js has addOpeningLabel — §1.3 label function present', () => {
@@ -150,16 +109,6 @@ test.describe('2D_029 — 3D Grid Planes + kernel_ops + Opening Labels', () => {
   });
 
   // ── §8 Rules extension ────────────────────────────────────────
-
-  test('T_2029_17: grid_rules.json has plane_3d block — §8 3D plane config externalised', () => {
-    const raw = fs.readFileSync(GRID_RULES_PATH, 'utf8');
-    const rules = JSON.parse(raw);
-    expect(rules).toHaveProperty('plane_3d');
-    expect(rules.plane_3d).toHaveProperty('plane_opacity');
-    expect(rules.plane_3d).toHaveProperty('plane_color_x');
-    expect(rules.plane_3d).toHaveProperty('plane_color_y');
-    expect(rules.plane_3d).toHaveProperty('show_on_drag');
-  });
 
   test('T_2029_18: grid_rules.json has opening_label_offset_m — §8 label config externalised', () => {
     const raw = fs.readFileSync(GRID_RULES_PATH, 'utf8');
