@@ -9,7 +9,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process'), SRC = process.env.MODELLER_SRC, T = '§STRUCTURE-W ', key = process.argv[2];
 let pass = 0, fail = 0, inc = 0; const chk = (n, c, e) => { if (c) pass++; else fail++; console.log(T + (c ? 'PASS ' : 'FAIL ') + key + ' ' + n + ' | ' + e); return !!c; }, J = JSON.stringify;
-const DBF = { HospitalGarage: 'Garage', Duplex: 'Duplex', Hospital: 'Hospital' }, OVER = { Hospital: 1 };
+const DBF = { HospitalGarage: 'Garage', Duplex: 'Duplex', Hospital: 'Hospital' };
 async function one() {
   const P = await require('./node_page.js').page({ src: SRC }), w = window, O = P.O, A = w.ArcEditable, geo = await P.geoFile(key); if (!geo) { inc++; console.log(T + 'INCONCLUSIVE ' + key + ' | no geometry file'); return; }
   const db = new w.SQL.Database(fs.readFileSync(path.join(P.MOD, DBF[key] + '_ARC.db'))), g = new w.SQL.Database(fs.readFileSync(geo)), pf = path.join(P.MOD, 'patches', DBF[key] + '_ARC.db.sql'); if (fs.existsSync(pf)) P.applyPatch(db, fs.readFileSync(pf, 'utf8'));
@@ -19,12 +19,11 @@ async function one() {
   await O.setModelKey('sh0_' + key); await seed(false); const arc = rows();
   await O.setModelKey('sh1_' + key); const r = await seed(true), now = rows(), H = r.structure || { held: 0 }, fid = w.__arcFidByGuid;
   chk('S2 the architecture is what it was: same rows, same ids', J(now.slice(0, arc.length)) === J(arc), 'arc rows=' + arc.length + ' all rows=' + now.length);
-  if (OVER[key]) { chk('S6 over the limit: nothing held, and said', H.held === 0 && H.reason === 'too-many-to-draw' && now.length === arc.length, J(H)); return; }
   chk('S1 every structural row of the file is held or refused by name', str.length > 0 && H.held + H.refused === str.length && str.filter(x => fid[x] != null).length === H.held, 'file=' + str.length + ' held=' + H.held + ' refused=' + H.refused + ' ' + J(H.byClass || {})); if (!H.held) return;
   // where the file puts it: the box the Modeller drew against the box of the file's own mesh and placement, computed by the reader the walker uses
   const own = {}, strSet = new Set(str); w.CrossEdges.readBoxes(db, g).forEach(b => { if (b.real && strSet.has(b.guid)) own[b.guid] = b.aabb; }); let worst = 0, n = 0; str.forEach(x => { const a = own[x], b = fid[x] != null && P.box(fid[x]); if (!a || !b) return; n++; a.forEach((v, i) => { worst = Math.max(worst, Math.abs(v - b[i])); }); });
   chk('S3 each stands where the file puts it', n === H.held && worst < 2e-3, 'judged=' + n + ' worst corner ' + worst.toExponential(2) + ' m');
-  const cls = Object.fromEntries(q("SELECT guid, ifc_class FROM elements_meta WHERE discipline='STR'")), beam = fid[str.find(x => cls[x] === 'IfcBeam' && fid[x] != null)], b0 = P.box(beam);
+  const cls = Object.fromEntries(q("SELECT guid, ifc_class FROM elements_meta WHERE discipline='STR'")), beam = fid[str.find(x => /^Ifc(Beam|Member)$/.test(cls[x]) && fid[x] != null)], b0 = P.box(beam);
   await O.commit({ op_type: 'GEOM_MOVE', parameters: { parent: beam, dx: 1, dy: 0, dz: 0 } }); const b1 = P.box(beam); await O.undo(); const b2 = P.box(beam); await O.redo(); const v = await P.reopen(), b3 = P.box(beam), near = (a, b, d) => a.every((x, i) => Math.abs(x + (i < 2 ? d : 0) - b[i]) < 1e-3);
   const len = O.length, again = await seed(true); chk('S4 a beam of the file moved, undone, redone, saved, reopened; the open after it adds nothing', near(b0, b1, 1) && near(b0, b2, 0) && near(b0, b3, 1) && v.ok && again.structure.held === H.held && O.length === len, 'x ' + [b0, b1, b2, b3].map(b => b[0].toFixed(3)) + ' chain ok=' + v.ok + ' rows=' + len);
   const rest = A.buildSeedOps(db, g, { rest: true, building: key, except: w.__arcFidByGuid }), carried = rest.ops.map(o => o.outputGuid), both = carried.filter(x => w.__arcFidByGuid[x] != null).length, before = A.buildSeedOps(db, g, { rest: true, building: key }).ops.length;

@@ -119,7 +119,7 @@
         ' anchors={' + Object.keys(counts).map(function(k) { return k + ':' + counts[k]; }).join(' ') + '}' +
         ' polyPts=' + ((result.polyline || []).length) +
         ' stops=[' + stopNames.join(',') + '] via=[' + viaNames.join(',') + ']' +
-        ' doors=[' + doorGuids.join(',') + '] distance=' + result.distance.toFixed(2) + 'm' +
+        ' doors=[' + doorGuids.join(',') + '] distance=' + result.lengthM.toFixed(2) + 'm' +
         (repeated.length ? ' repeatedPortals=[' + repeated.map(function(g) { return g + 'x' + distinctDoors[g]; }).join(',') + ']' : ''));
       _drawPathHighlight(graph, result);
       return result;

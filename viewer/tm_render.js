@@ -426,8 +426,10 @@
           TMS._savedInstanceMatrices[meshId] = {};
           var tmpM = new THREE.Matrix4();
           for (var mi = 0; mi < metas.length; mi++) {
-            obj.getMatrixAt(mi, tmpM);
-            TMS._savedInstanceMatrices[meshId][mi] = tmpM.clone();
+            // §INSTANCE_ORIGINAL: an instance Find hides right now is zero-scaled; its own matrix is the one to show and to put back
+            var _own = app.keepInstanceMatrix(obj, metas[mi], mi);
+            if (!_own) obj.getMatrixAt(mi, tmpM);
+            TMS._savedInstanceMatrices[meshId][mi] = (_own || tmpM).clone();
           }
         }
 

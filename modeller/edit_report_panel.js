@@ -24,6 +24,7 @@
     document.head.appendChild(s);
   }
   function fmtDelta(d) { return d > 0 ? '+' + d : d < 0 ? '−' + (-d) : '0'; }
+  function lineName(id) { var G = window.Bonsai && window.Bonsai.grid; return G && G.nameOf && /^g[xy]\d+$/.test(id) ? G.nameOf(id) : id; }   // the bubble's name (C1), as the status line says it
   function render(r) {
     css();
     if (!el) { el = make('div'); el.id = 'edit-report'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -32,10 +33,10 @@
     left.appendChild(make('div', 'er-title', 'WHAT THIS EDIT DID'));
     var dtxt = (c.delta >= 0 ? '+' : '−') + Math.abs(c.delta).toFixed(2) + ' m';
     if (c.kind === 'block-shift') {
-      left.appendChild(make('div', 'er-what', 'Grid ' + c.grid + ' and the ' + (c.lines - 1) + ' lines after it moved ' + dtxt));
+      left.appendChild(make('div', 'er-what', 'Grid ' + lineName(c.grid) + ' and the ' + (c.lines - 1) + ' lines after it moved ' + dtxt));
       left.appendChild(make('div', 'er-scope', c.moved + ' moved, ' + c.stretched + ' stretched, ' + c.riders + ' carried along, ' + c.left.count + ' crossing the line did not follow. One change, can undo.'));
     } else {
-      left.appendChild(make('div', 'er-what', 'Grid ' + c.grid + ' moved ' + dtxt));
+      left.appendChild(make('div', 'er-what', 'Grid ' + lineName(c.grid) + ' moved ' + dtxt));
       left.appendChild(make('div', 'er-scope', c.recomposed + ' recomposed, ' + c.riders + ' carried along. One change, can undo.'));
     }
     var x = make('button', 'er-x', '×'); x.title = 'Close'; x.setAttribute('aria-label', 'Close report'); x.onclick = hide;

@@ -1171,6 +1171,7 @@ const PRECACHE_ASSETS = [
   'input_registry.js',
   'panel_controls.js',
   'wind_flip.js',
+  'import_tables.js',
   'scene.js',
   'streaming.js',
   'panels.js',

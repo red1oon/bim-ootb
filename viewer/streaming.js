@@ -487,6 +487,7 @@ function setupStreaming(A) {
           AND i.geometry_hash IS NOT NULL
           AND m.ifc_class != 'IfcOpeningElement'
       `, _bldOk ? [nearest] : []));
+      const _nAll = rows.length;   // before the two hide-on-purpose filters below
       // §DUP_SHELL (bim-compiler MODELLER_MASTER §G4 SPEC): one place, one class, one material: show one. Display only, in DB order, before the camera sort.
       if (window.DupShell) rows = window.DupShell.filterRows(rows, function (h) {
         var g = A.dbQuery('SELECT vertices FROM component_geometries WHERE geometry_hash = ?', [h]);
@@ -500,6 +501,7 @@ function setupStreaming(A) {
         rows = window.StandinBox.filterRows(rows, function (h) { return !!_boxH[h]; }, nearest);
         var _sl = window.StandinBox.byBuilding && window.StandinBox.byBuilding[nearest]; if (_sl && _sl.standins.length && A._rvtYellowStandins) A._rvtYellowStandins(nearest, _sl.standins);
       } catch (e) { console.warn('§RVT_STANDIN_BOXES_ERR ' + (e && e.message || e)); } }
+      console.log('§TM_HIDDEN_BY_DESIGN n=' + (_nAll - rows.length) + ' bld=' + nearest);   // rows the two filters above hide on purpose: a schedule still counts them
       // §RVT-REFUSE-STANDIN (bim-ootb prompts/RVT_LANE.md): the file holds this element's mesh but the reader could not read it and wrote a box:
       // REFUSED, not drawn, said loudly (the IFC-era §GEOM-HARDFAIL rule). Only a .rvt-converted building has these rows; any other: no query result, no change.
       if (window.StandinBox && window.StandinBox.refusedFromPsets) { try {
