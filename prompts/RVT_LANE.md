@@ -2626,3 +2626,17 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014; 16 ke
 - **The one lost:** a room of public S12 (1381217). Its body from its record was right. With the wider join its saved mesh decodes whole, replaces the record body, and is 0.21 m short (86.91 of 87.46 m2).
 - **So the limit alone does not ship.** Next, spec first: an admission rule of our own (the idea is Rodeo's, to be credited): a body whose loop needed the wider join is kept only where it fills the element's record box; else the element keeps what it had.
 - **⚖ OWNER 2026-12-27, on learning from other projects (verbatim):** *"If we learn by adapting from LGPL we credit them and open to adopt same licensing if imposed"*. Told the same hour: Rodeo is AGPL-3.0 (stronger than LGPL; bim-ootb is MIT). No Rodeo code is copied; its ideas are credited; adapting its code waits for his word on the AGPL case.
+
+## §RVT-CONCEPT-MAP — SPEC 2026-12-27 (owner: *"Do we have a knowledge graph to avoid losing track of the ontology of rooms etc? And it's supposed to be marked by JASAD protocol."*, then *"Ok"* to the proposal). Written before the code.
+**The hole:** the Code Dictionary (JASAD) knows the apps' tables and who writes them; nothing ties ONE CONCEPT end to end. A room is a Revit category, a reader rule, an IFC class, three Viewer tables, a Find-panel layer and a set of witnesses; a reader change that touched rooms (§RVT-RING-JOIN: one room lost) was seen by the board alone.
+**Form:** `tools/rvt-readers/concepts.json`, one row per concept per stage: `concept`, `stage` (1 revit, 2 reader, 3 ifc, 4 table, 5 derived, 6 judge), `kind`, `name`, `where`, `note`. Nothing in it is a copy of what the dictionary already holds: a `table` row names the table only, and its writers and readers are read LIVE from the Code Dictionary; a `symbol` row names a file and a symbol, never a line.
+**Tool:** `tools/rvt-readers/concept_map.py`: `--show room` prints the chain (tables with the dictionary's writers of the day); `--touched FILE…` lists the concepts a changed file belongs to; `--check` is the witness.
+**Claims, W-CONCEPT-MAP (`--check`):**
+- CM1 every `symbol` row: the file exists in the pinned, patched reader tree and holds the symbol.
+- CM2 every `table` row: the Code Dictionary holds the table with at least one writer.
+- CM3 every `witness` / `tool` row: the file is in the repository.
+- CM4 every `ifc_class` row: the reader's own category map names it.
+- CM5 every concept has a row at every stage, or a row that says why a stage has none.
+- RED: a symbol, a table and a file that do not exist are each refused.
+- INCONCLUSIVE, never PASS, for the rows whose source is not on the machine (the reader tree is fetched, not committed; the dictionary is generated).
+**First slice:** room, storey, grid. **Not in this change:** the map as a table INSIDE the Code Dictionary with a saved question (`code-facts q @concept room`): that is the dictionary generator, the JASAD lane's file; the request is written to that lane.
