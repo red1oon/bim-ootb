@@ -2529,3 +2529,14 @@ Unpack the file once, keep a table of where every record sits (id, class, partit
 - **IX3 cost of building it:** 7.9 GB peak, 4.8 GB on disk, 392 s on a disk that was 95 % full, 86 C and writing 8 MB/s: those seconds measure the disk (22 s of processor at the moment it was looked at).
 - **A better form, not built:** the file is 877 packed pieces, half of them under 0.15 MB unpacked. A table that points into the original `.rvt` needs no unpacked copy; the 51 sit in 18 pieces, 1.1 of 4.8 GB, one piece being nearly all of it.
 - **What it is not:** it does not make the first open faster, and it is not the Viewer's store (`LargeRVT.md` R4, not built).
+
+## §RVT-PLANE-EDGE-LIMIT — patch 0013, SPEC 2026-12-26 night (the 2 roofs of Architecture still refused; written before the product patch)
+**Fault, measured from the record index (private `runs/roof2/`, `per_*.out`):** both roofs are refused with one reason, "shared curved edge leaves adjacent plane". The stop (`native_saved_mesh.rs` `refined_plane_edge`) asks that a saved sample of a curved face's edge lie within 1e-7 ft (0.00003 mm) of the neighbour plane. The roofs' samples lie 0.0003 to 0.0023 mm off: rounding in the file, not a gap.
+**Who names this stop, 19 models:** 26 elements on five models (Architecture 5, S08 1, S10 4, S11 3, S12 13). With the stop lifted altogether 15 draw whole, and those 15 are all within 0.0023 mm; the other 11 (0.00006 to 0.126 mm) are stopped by another check of the reader.
+**Rule:** the limit becomes a tenth of the reader's own chord bar (`EDGE_SAGITTA / 10` = 2.5e-5 ft = 0.0076 mm). The next check, that the projected samples equal the plane's own saved ones, is untouched. At this limit the index gives the same 15 as with no limit.
+**Claims, witness W-RVT-PLANE-EDGE-LIMIT (whole reads; the index is not the judge):**
+- PE1 each of the 15 leaves the refused list and is right by the hardened board against Revit's export, or is counted apart with its measure.
+- PE2 no element that was right is not right after, on the five models.
+- PE3 the other 14 models: the IFC text equals the reader's before but for the run stamps.
+- RED: the reader before the patch refuses all 15.
+- INCONCLUSIVE, never PASS, where nothing was judged.
