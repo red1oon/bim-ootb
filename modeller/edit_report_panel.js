@@ -88,7 +88,7 @@
   // SPEC_MOVE_GRID §9: the rooms the edit closed, added when they are counted, above the list of what was not checked
   function rooms(R) {
     if (!el || el.style.display === 'none') return;
-    var box = make('div'), foot = el.querySelector('.er-nc'); box.dataset.row = 'rooms'; box.appendChild(make('div', 'er-sec', 'ROOMS'));
+    var box = make('div'), foot = el.querySelector(':scope > .er-nc'); box.dataset.row = 'rooms'; box.appendChild(make('div', 'er-sec', 'ROOMS'));
     if (R.state !== 'JUDGED') box.appendChild(make('div', 'er-note', 'Not judged: ' + R.reason));
     else {
       box.appendChild(make('div', 'er-note', 'Closed rooms ' + R.before + ' → ' + R.after + (R.lost.length ? '' : ', none lost') + (R.gained.length ? ', new: ' + R.gained.length : '')));
@@ -97,6 +97,14 @@
     }
     el.insertBefore(box, foot);
   }
+  // SPEC_MOVE_GRID §10.4: the services the edit left behind, with the ONE button that walks them again
+  function stale(list, again) {
+    if (!el || el.style.display === 'none') return;
+    var box = make('div'), b = make('button', 'er-nc', 'Walk them again'); box.dataset.row = 'stale'; box.appendChild(make('div', 'er-sec', 'OUT OF DATE'));
+    list.forEach(function (s) { var d = make('div', 'er-new orange'); d.appendChild(make('span', '', s.disc + ': placed before this edit')); d.appendChild(make('b', '', String(s.n))); box.appendChild(d); });
+    b.id = 'er-walk-again'; b.title = 'Places these services on the building as it stands now, in place of the ones before. One Ctrl+Z puts them back.'; b.onclick = function () { b.disabled = true; again(); };
+    box.appendChild(b); el.insertBefore(box, el.querySelector(':scope > .er-nc'));
+  }
   function hide() { if (el) el.style.display = 'none'; }
-  window.EditReportPanel = { show: render, rooms: rooms, hide: hide };
+  window.EditReportPanel = { show: render, rooms: rooms, stale: stale, hide: hide };
 })();

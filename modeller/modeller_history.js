@@ -368,11 +368,12 @@
       return r;
     };
     O.__mhistInWalk = function () { return !!_walkGesture; };
-    O.__mhistBeginWalk = function (label) { _walkGesture = { label: label, rows: [] }; };
+    O.__mhistBeginWalk = function (label) { _walkGesture = { label: label, rows: [], off: [] }; };
+    O.__mhistWalkOff = function (ids) { if (_walkGesture) _walkGesture.off = _walkGesture.off.concat(ids); };   // SPEC_MOVE_GRID §10.3: the rows of the walk this one replaces
     O.__mhistEndWalk = function () {
       var g = _walkGesture; _walkGesture = null;
       if (g && g.rows.length) {
-        _push('DISC_WALK', { label: g.label, n: g.rows.length }, { rows: g.rows.slice(), gid: 'walkgesture-' + g.rows[0] });
+        _push('DISC_WALK', { label: g.label, n: g.rows.length }, { rows: g.rows.slice(), offRows: g.off.slice(), gid: 'walkgesture-' + g.rows[0] });
         console.log('§WALK-GESTURE recorded "' + g.label + '" rows=' + g.rows.length + ' (one Ctrl+Z undoes it all)');
       }
     };

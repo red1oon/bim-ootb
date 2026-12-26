@@ -274,7 +274,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=be7cd0c8" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=bbe3bd78" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
@@ -293,6 +293,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
 <script src="grid_carry.js?v=1811a0f8" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
 <script src="bonsai_gridmove.js?v=1274b5ba" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
@@ -352,7 +353,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      bonsai_roommove.js CALLS sdg_cascade.js (loaded above) for its second hop; bonsai_itemdrag.js CALLS
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
-<script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
+<script src="bonsai_roommove.js?v=d60bf7e5" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
 <script src="bonsai_itemdrag.js?v=de08a979" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
@@ -2947,7 +2948,7 @@ let _erModsP = null;
 function _ensureEditReport() {
   if (window.EditReport && window.EditReportPanel) return Promise.resolve(true);
   const one = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' did not load')); document.head.appendChild(s); });
-  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=686669dc')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
+  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=a7dde750')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
   return _erModsP;
 }
 // §20.2.10 the real-shape check loads with the report, on the first committed grid move (never at open): edit_shapes.js, then clash_narrow.js + the vendored BVH. Resolves true/false, never throws.
@@ -2999,6 +3000,7 @@ async function _erEmit(e) {
     console.log('§EDIT_REPORT ' + JSON.stringify(report));
     if (window.EditReportPanel) window.EditReportPanel.show(report);
     _erRooms(e.gateBefore, after);
+    { const S = window.dwStale(); console.log('§DW-STALE after edit ' + JSON.stringify(S)); if (S.length && window.EditReportPanel) window.EditReportPanel.stale(S, () => window.discWalkStale()); if (S.length && window.Bonsai.outliner) window.Bonsai.outliner.refresh(); }
     const pm = performance.memory;
     console.log('§EDIT_REPORT_COST ms=' + (performance.now() - t0).toFixed(1) + ' moved=' + moved.length + ' elements=' + Object.keys(after).length + ' heapMB=' + (pm ? (pm.usedJSHeapSize / 1048576).toFixed(0) : '?') + ' verts=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.verts : 0) + ' shape_ms=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_ms : 0) + ' shape_pairs=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_pairs : 0) + ' bvh_heap_mb=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.bvh_heap_mb : 0) + ' shapes=' + shapes.state);
   } catch (err) { console.warn('§EDIT_REPORT FAIL ' + (err && err.message || err) + ' — the edit stands, no report'); }
@@ -3243,7 +3245,7 @@ window.__armRoomMove = function (spaceGuid) {
   if (roomMoving) exitRoomMove();                                 // grabbing a new room cancels any prior arm
   if (!window.__dwBuf || !window.SQL) { console.warn('§ROOMMOVE-UI no building open — cannot grab a room'); setStat('room move: open a building first'); return; }
   let db, session;
-  try { db = new window.SQL.Database(new Uint8Array(window.__dwBuf)); }
+  try { db = _dwNowDb(); }
   catch (e) { console.warn('§ROOMMOVE-UI db open failed ' + (e && e.message)); return; }
   try { session = window.Bonsai.roommove.beginRoomDragSession(spaceGuid, { db: db }); }
   finally { db.close(); }                                          // §ROOMMOVE-UI: transient re-open, mirrors disc_walker.js's own __dwBuf re-open idiom
@@ -5327,6 +5329,33 @@ async function _dwLod400Only(disc, w) {
   if (!kept.length) { w.refused = true; w.reason = 'no LOD400 mesh for any of ' + nRef + ' placement(s) — refused, never a box (§WALK-LOD400-ONLY)'; }
   return w;
 }
+// SPEC_MOVE_GRID §10: the building as it stands after the edits (model_now.js), a copy the caller closes. No edit in the log = the file as opened, byte for byte.
+let _nowWas = { buf: null, box: {} };
+function _logRows() { const O = window.Bonsai.oplog; return O._rowsGet ? O._rowsGet().all.filter(r => !r.undone).map(r => ({ id: r.id, op_type: r.op.op_type, gid: r.gid, parameters: r.op.parameters })) : []; }
+function _dwNowDb() {
+  const db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), O = window.Bonsai.oplog, G = window.__arcGuidByFid;
+  if (!window.ModelNow || !G || !O || !O._rowsGet) return db;
+  const all = O._rowsGet().all, seed = r => /^(arc|str)seed-/.test(r.gid || ''), gone = all.filter(r => r.undone && seed(r) && G[r.id] != null).map(r => G[r.id]);
+  if (!gone.length && !all.some(r => !r.undone && !seed(r) && !window.ModelNow.discOf(r.gid) && r.op.op_type !== 'GEOM_CUT')) return db;
+  const t0 = performance.now(), was = {}, now = {}; if (_nowWas.buf !== window.__dwBuf) _nowWas = { buf: window.__dwBuf, box: {} };
+  all.forEach(r => { const g = G[r.id], P = r.op.parameters; if (r.undone || g == null || r.op.op_type !== 'GEOM_INSERT' || P.anchorOnly) return; const m = window.Bonsai.meshFor(r.id); if (!m) return;
+    let b = _nowWas.box[r.id]; if (!b) { let f; try { f = window.Bonsai.library.foldInsert({ id: r.id, op_type: 'GEOM_INSERT', parameters: P }, null, null); } catch (e) { return; } const p = f.positions; b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { const v = p[i + k]; if (v < b[2 * k]) b[2 * k] = v; if (v > b[2 * k + 1]) b[2 * k + 1] = v; } _nowWas.box[r.id] = b; }
+    m.geometry.computeBoundingBox(); const q = m.geometry.boundingBox; was[g] = b; now[g] = [q.min.x, q.max.x, q.min.y, q.max.y, q.min.z, q.max.z]; });
+  const st = window.ModelNow.apply(db, was, now, gone); console.log('§MODEL-NOW held=' + Object.keys(was).length + ' ' + JSON.stringify(st) + ' ms=' + Math.round(performance.now() - t0));
+  return db;
+}
+// §10.4 the services whose walk is older than an edit of the building, and the one button that walks them again (one history step)
+window.dwStale = function () { try { return window.ModelNow ? window.ModelNow.stale(_logRows()) : []; } catch (e) { console.warn('§DW-STALE ' + (e && e.message)); return []; } };
+window.discWalkStale = async function () {
+  const L = window.dwStale().map(s => s.disc), ctx = { building: window.__dwName }, MH = window.ModellerHistory, out = []; if (!L.length || (MH && MH.inWalk && MH.inWalk())) return out;
+  await _awaitArcSeed('Walk again'); setStat('Walking again: ' + L.join(', ') + '…'); if (MH && MH.beginWalk) MH.beginWalk('again ' + L.join(', '));
+  try { for (const d of L) { const r = await _discWalkOne(d, ctx, {}); _dwRevealRelease(d, 'walk-end'); out.push({ disc: d, placed: r && r.placed || 0, refused: !!(r && r.refused), reason: r && r.reason }); } }
+  finally { if (MH && MH.endWalk) { MH.endWalk(); syncHistory(); } L.forEach(d => { if (window.__dwChains[d] && window.__dwChains[d].length) _dwStampRouteSig(d); }); }
+  const no = out.filter(r => r.refused); setStat('Walked again: ' + out.filter(r => !r.refused).map(r => r.disc + ' ' + r.placed).join(', ') + (no.length ? ' · left as they were: ' + no.map(r => r.disc + ' (' + r.reason + ')').join(', ') : '') + ' · one Ctrl+Z puts the walk before back');
+  console.log('§DW-STALE walked again ' + JSON.stringify(out) + ' still=' + JSON.stringify(window.dwStale())); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+  return out;
+};
 async function _discWalkOne(disc, ctx, opts) {   // §D66.1 every caller: the reveals are armed when the walk ends, refused or not
   try { return await _discWalkOneBody(disc, ctx, opts); } finally { _dwArmReveals(disc); }
 }
@@ -5362,7 +5391,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
     var _patDiscs = (window.DiscWalker && window.DiscWalker.patternDiscs) ? window.DiscWalker.patternDiscs() : ['PLB'];
     if (_patDiscs.indexOf(disc) >= 0) { try { await _rwReadyOnce(); } catch (e) { /* routePattern refuses cleanly if this never resolves */ } }
     if (!window.__dwBuf) { setStat(disc + ' — open a building first'); console.log('§DISC-WALK ' + disc + ' no-building (open a resident first)'); return { refused: true, reason: 'no building open', placed: 0 }; }
-    var bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));   // read-only re-open of the open building
+    var bdb = _dwNowDb(), _partial = false;   // §10.1 a copy of the open building as it stands now
     // §ANCHOR-BLIND (W-E2E-VOID-ANCHOR): the disc-walkers must see the PRE-ANCHOR substrate — a void-anchor
     // transform row is ride plumbing for the ARC seed ONLY, never a wall a walk may route along/count.
     try { bdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); var _abn = bdb.getRowsModified(); if (_abn) console.log('§ANCHOR blind: ' + _abn + ' anchor transform(s) hidden from disc-walk substrate'); } catch (e) { }
@@ -5406,7 +5435,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
       if (_uf) {
         var _runs = (w.chainSegs && w.chainSegs.length) || 0;
         console.log(_uf.stats.line.replace('§DW-UNFINISHED ', '§DW-UNFINISHED disc=' + disc + ' ') + ' runs_not_drawn=' + _runs);
-        w.placements = _uf.keep; w.chainSegs = []; w.chains = []; w.placed = _uf.keep.filter(function (p) { return !p.provisional; }).length; w.provisional = _uf.keep.length - w.placed;
+        _partial = true; w.placements = _uf.keep; w.chainSegs = []; w.chains = []; w.placed = _uf.keep.filter(function (p) { return !p.provisional; }).length; w.provisional = _uf.keep.length - w.placed;
         if (!_uf.keep.length) { setStat(disc + ' — nothing to fill: every scheduled room already holds one'); return { refused: true, reason: 'every scheduled room already holds one', placed: 0 }; }
       }
     }
@@ -5436,7 +5465,11 @@ async function _discWalkOneBody(disc, ctx, opts) {
     console.log('§DISC-WALK ' + disc + ' placed=' + w.placed + ' provisional=' + (w.provisional || 0) + ' storeys=' + w.storeys + ' chains=' + (w.chains ? w.chains.length : 0) + ' chainSegs=' + nSeg + ' gated=' + gatedN + ' clash=' + clashN + ' (DiscWalker/' + ((window.DiscWalker.loadedFile && window.DiscWalker.loadedFile()) || 'rules') + ')');
     try { await _dwYieldPass(disc, 'before'); } catch (e) { console.warn('§DW-YIELD ' + (e && e.message)); }   // §D72 this walk's fixtures clear what other discs already drew
     // Tack placements into the signed op-log as GEOM_INSERT — undoable + enterprise-foldable (W-DW-OPLOG)
-    await _commitDiscWalk(disc, w.placements);
+    // §10.3 the walk before this one goes as this one comes, in the same step; a partial fill replaces nothing
+    var _O = window.Bonsai.oplog, _off = [], _W = !_partial && window.ModelNow ? window.ModelNow.walked(_logRows())[disc] : null; if (_W) { _off = _W.rows; _O._setUndone(_off, 1); }
+    var _put = await _commitDiscWalk(disc, w.placements);
+    if (_off.length && !_put) { _O._setUndone(_off, 0); await _O.scrubTo(_O.length); console.warn('§DW-REPLACE ' + disc + ' nothing was committed: the walk before stays'); _off = []; }
+    if (_off.length) { _O._treeOwned = _O._treeOwned || new Set(); _off.forEach(function (id) { _O._treeOwned.add(id); }); if (_O.__mhistWalkOff) _O.__mhistWalkOff(_off); console.log('§DW-REPLACE disc=' + disc + ' superseded=' + _off.length + ' committed=' + _put); }
     if (w.drawn) await _commitDrawnMains(disc, w.drawn); else if (window.__dwDrawn) delete window.__dwDrawn[disc];   // §DRAWN-WALK: the sheet-drawn runs, as line ops
     _dwRevealRelease(disc, 'commit-done');
     // ROUTER LIVE (§ROUTER-NNCHAIN): real nn-chain network → render ALL as 3D lines, fold a bounded sample to op-log
@@ -5460,7 +5493,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
     var asmN = 0;
     try {
       if (window.DiscWalker.assemble) {
-        var abdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
+        var abdb = _dwNowDb();
         try { abdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }   // §ANCHOR-BLIND — see disc-walk note
         var _bomNet = nSeg && w.chainSegs[0] && w.chainSegs[0].mode === 'bom-tree';   // §D66 the walk's own BOM-tree network carries the joint mini-BOMs; any other network: assemble reads routeChains, as before
         var asm = _bomNet ? window.DiscWalker.assemble(disc, abdb, { network: w.chainSegs }) : window.DiscWalker.assemble(disc, abdb);
@@ -6606,7 +6639,7 @@ async function _reRouteMovedWalks() {
     var d = discs[i];
     var pl = _dwOplogPlacements(d); if (!pl || !pl.length) continue;   // walk undone / nothing committed → leave
     var sig = _dwSig(pl); if (sig === window.__dwRouteSig[d]) continue;
-    var bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
+    var bdb = _dwNowDb();
     try { bdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }   // §ANCHOR-BLIND, as the walk
     var r, asm = null, bomNet = false;
     try {
@@ -6799,7 +6832,7 @@ window.seedTrunk = async function (disc) {
   var fixtures = (window.__dwWalks && window.__dwWalks[disc]) || [];
   if (!fixtures.length) { alert('Walk ' + disc + ' first — there are no placed fixtures to route a trunk through.'); return; }
   if (!window.__dwBuf) { alert('Open a building first.'); return; }
-  var bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
+  var bdb = _dwNowDb();
   try { bdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }   // §ANCHOR-BLIND — trunk grid derives from REAL walls only, see disc-walk note
   try {
     var seedInfo = window.DiscWalker.defaultSeed(bdb);
@@ -6958,12 +6991,14 @@ function _registerDiscRoster() {
         // (DiscWalker.disciplines() never returns it) — onWalk below special-cases it.
         // §WALKALL-MEP-ONLY: the row walks the SERVICES only; STR/roof keep their own rows below.
         var absentMep = absent.filter(function (d) { return d !== 'STR' && d !== 'roof'; });
+        var _stale = {}; window.dwStale().forEach(function (s) { _stale[s.disc] = s; });   // §10.4
         var allNode = { id: 'dw-all', label: '▶▶ Walk ALL Services', kind: 'disc', disc: '__ALL__', sub: absentMep.length + ' services not extracted · x-ray reveal' };
         // §ROOF-PREFAB (red1 2026-09-26): the tiled roof is prefab ARC/STR the user reshapes along its axis like any other
         // element (grid drag — W-E2E-GRIDMOVE-ROOF); walkers FILL IN services. So no roof walk row (it could only ever say
         // "already present" or refuse — §ROOF-PATTERN). The engine keeps that verdict; only the Outliner button goes.
         var rosterNode = { id: 'dw-root', label: 'Not extracted — walk from ' + rf, kind: 'group', children: [allNode].concat(absent.filter(function (d) { return d !== 'roof'; }).map(function (d) {
           var L = (window.__dwWalks && window.__dwWalks[d]) || [], pv = L.filter(function (p) { return p.provisional; }).length, n = L.length - pv;   // §11
+          if (_stale[d]) return { id: 'dw-' + d, label: d, kind: 'disc', disc: d, sub: _stale[d].n + ' placed · OUT OF DATE, the building moved since ▶ walk again' };
           return { id: 'dw-' + d, label: d, kind: 'disc', disc: d, sub: L.length ? (n + ' placed' + (pv ? ' · ' + pv + ' provisional' : '') + ' ▶') : '▶ walk' };
         })) };
         return roots.concat(heldNode ? [rosterNode, heldNode] : [rosterNode]);
