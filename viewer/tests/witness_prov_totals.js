@@ -32,7 +32,7 @@ const NOT_TOTALS = {
   'helpers.js': [1, 'load plumbing'], 'main.js': [1, 'diff DB presence'], 'scene.js': [3, 'merge plumbing: per-building count and centroid'],
   'tour.js': [3, 'cache key'], 'nf_highlight_cost.js': [1, 'large-building perf threshold'], 'nf_tree_lens.js': [2, 'presence of elements / materials'],
   'nf_panel_search.js': [1, 'main entrance: storey with the most doors'], 'fx_props_staffage.js': [3, 'presence of real people/trees/cars'],
-  'cpe_road_panels.js': [3, 'presence'], 'wh_walk.js': [2, 'presence'], 'doc_canvas.js': [1, 'presence of a roof'], 'cpe_linear_beat.js': [1, 'presence'],
+  'cpe_road_panels.js': [3, 'presence'], 'wh_walk.js': [2, 'presence'], 'cpe_linear_beat.js': [1, 'presence'],
   'cpe_resource_panel.js': [1, 'COUNT(DISTINCT storey): levels, not elements'], 'cpe_sun_compass.js': [3, 'geometry statistics'],
   'boq_charts.html': [4, 'largest building, presence, and COUNT(DISTINCT geometry_hash)'], 'mep_report.html': [1, 'largest building'],
   'measure.js': [5, 'clash: provisional devices are still geometry that can clash'], 'clash_matrix.js': [1, 'clash'], 'clash_report.js': [1, 'clash'],
