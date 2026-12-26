@@ -30,12 +30,13 @@ const VERBS = [
   ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
 const EXTRA = [
+  ['run', 'start a witness the one way (JASAD Y3): any kind, a browser one too, one at a time, with the repo\'s own module folders on NODE_PATH; its own § verdict line is the verdict (a missing module is NOT-STARTED, never a FAIL), and the run is recorded with the state of the changed files, which is what `impact --changed --gate` reads', 'code-facts run modeller/tests/witness_grid_wings.js'],
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
   ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['ad', 'ask the Application Dictionary, live (never a copy): ad <Table> lists its columns (name, reference, a list\'s values or the table pointed at, the code registered on each) and where a user meets it; ad <Table>.<Column> gives that column\'s dictionary row, then every layer of code that fires on it with its line and Java file. The app\'s own dictionary is asked (the headless kernel: seed, patch file, boot overlays); --ad <file> asks a saved tenant. Saved questions: q @column, @columns, @list, @windows-of, @code-of-window, @window-of', 'code-facts ad C_Order.DocStatus'],
   ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
-  ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed [--base origin/main] = the witnesses your change should run, those that PROVE a changed file first, the ones that only name it counted; --changed --run runs the ones in tests/ci_fast_tier.json, one at a time, and says why each other one was not run). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_overlay.js A.replayGridMove'],
+  ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed --gate = every PROVES witness of your change must have a recorded PASS on this state of the changed files, else BLOCKED with the command to run (it runs nothing; known reds: tests/known_red.json); --changed [--base origin/main] = the witnesses your change should run, those that PROVE a changed file first, the ones that only name it counted; --changed --run runs the ones in tests/ci_fast_tier.json, one at a time, and says why each other one was not run). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_overlay.js A.replayGridMove'],
   ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
   ['sustain', 'the SUSTAIN numbers (how hard the code is to keep up), from the tree and 90 days of git: own files over 2,000 lines, the longest, vendored libraries in two versions, bytes of identical vendored copies, file pairs that always change together, files per commit (p90), the share of commits touching a sw.js. sustain <name> --value prints one number (a ratchet\'s how); --json the rows', 'code-facts sustain'],
   ['scale', 'the SCALE numbers, HARVESTED from saved bake / witness logs (runs nothing): heap per million vertices, the largest model loaded, geometry released off screen; a table of each building found (heap peak, log, code stamp, STALE when older than 60 days). scale <name> --value prints one number, or NOT MEASURED and why', 'code-facts scale'],
@@ -50,7 +51,7 @@ const EXTRA = [
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'run', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -114,6 +115,18 @@ function printTable(list, cols) {
 }
 
 // `impact` (JASAD A2 / A3): the where-used chain, from devtools/code-facts/impact.js (ONE lib with the VS Code add-on)
+// `run` (JASAD Y3): ONE way to start a witness, any kind: the repo's module folders on NODE_PATH, its own § verdict line read, the run recorded with the state of the changed files
+async function runVerb(files) {
+  const fs = require('fs'), GT = require(path.join(__dirname, 'gate.js'));
+  if (!files.length) { process.stderr.write('code-facts run needs one witness file or more\n'); return 1; }
+  let tree = ''; const dict = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  if (fs.existsSync(dict)) { try { const P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dict)), IM = require(path.join(__dirname, 'impact.js')), base = (() => { const i = argv.indexOf('--base'); return i >= 0 ? argv[i + 1] : 'origin/main'; })();
+    const r = IM.changed(require(path.join(__dirname, 'query.js')).on(db), { root: S.ROOT, base }); db.close(); if (r.ok) tree = GT.tree(S.ROOT, r.functions.map(f => f.file)); else process.stderr.write('code-facts run: the run is recorded without the state of the changed files (' + r.why + ')\n'); } catch (e) { process.stderr.write('code-facts run: no tree (' + e.message + ')\n'); } }
+  else process.stderr.write('code-facts run: no Code Dictionary, so the run is recorded without the state of the changed files (the gate will call it STALE). Run: node devtools/code-facts/code-facts.js dict\n');
+  const out = await GT.run({ root: S.ROOT, witnesses: files, tree, onStart: (w, i, n) => process.stdout.write('running ' + i + '/' + n + ' ' + w + '\n') });
+  out.forEach(r => process.stdout.write(r.Verdict.padEnd(12) + ' ' + r.Witness + ' (' + r.Seconds + ' s) ' + r.Said + '\n' + GT.ranLine(r) + '\n'));
+  const bad = out.filter(r => r.Verdict !== 'PASS').length; process.stdout.write('§WITNESS_RUN_ONE ran=' + out.length + ' pass=' + (out.length - bad) + ' not_pass=' + bad + ' tree=' + (tree || '-') + ' verdict=' + (bad ? 'FAIL' : 'PASS') + '\n'); return bad ? 1 : 0;
+}
 async function impactVerb(args) {
   const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), IM = require(path.join(__dirname, 'impact.js')), Query = require(path.join(__dirname, 'query.js'));
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -124,6 +137,13 @@ async function impactVerb(args) {
     if (argv.includes('--changed')) {
       const r = IM.changed(Q, { root: S.ROOT, base: opt('--base') || 'origin/main', all: argv.includes('--all') });
       if (!r.ok) { process.stderr.write('code-facts impact --changed: ' + r.why + '\n'); return 1; }
+      if (argv.includes('--gate')) {   // JASAD Y1: it runs nothing; every PROVES witness of the change must have a recorded PASS on this state of the changed files
+        const GT = require(path.join(__dirname, 'gate.js')), g = GT.gate({ root: S.ROOT, rows: r.rows, functions: r.functions, base: r.base });
+        if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats) }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
+        if (g.rows.length) printTable(g.rows, ['Witness', 'State', 'Said']);
+        const todo = g.rows.filter(x => x.Command); if (todo.length) process.stdout.write('run, then ask again:\n  node devtools/code-facts/code-facts.js run ' + todo.map(x => x.Witness).join(' ') + '\n');
+        process.stdout.write(IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
+      }
       const RW = require(path.join(__dirname, 'run_witnesses.js')), json = argv.includes('--json'), all = argv.includes('--all'), COLS = ['Witness', 'Strength', 'Because', 'LastVerdict', 'NotRun'];   // R7: ranked and cut; --run runs the fast-tier ones
       const run = argv.includes('--run') ? await RW.run({ root: S.ROOT, rows: r.rows, all, onStart: json ? null : (w, i, n) => process.stdout.write('running ' + i + '/' + n + ' ' + w.Witness + '\n') }) : null;
       const code = !run || !r.functions.length ? 0 : run.stats.verdict === 'FAIL' ? 1 : run.stats.verdict === 'PASS' ? 0 : 2;
@@ -358,6 +378,7 @@ if (require.main === module) (async () => {
     if (r.witness && !r.refused) process.stdout.write('then run: ' + r.witness + (r.write ? '' : '   (this was a dry run: add --write)') + '\n');
     process.stdout.write(r.line + '\n'); process.exitCode = r.refused ? 1 : 0; return;
   }
+  if (verb === 'run') { process.exitCode = await runVerb(rest.filter(x => !/^--/.test(x))); return; }
   if (verb === 'impact') { process.exitCode = await impactVerb(rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))); return; }
   if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
   if (verb === 'contract') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
