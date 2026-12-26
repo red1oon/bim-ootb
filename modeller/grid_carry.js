@@ -4,6 +4,7 @@
 //   plan(elements, lines, id, d)  → {commands: [{guid, action: 'TRANSLATE'|'SCALE', axis, delta | newScale, translateDelta, edge}], refused: [{guid, reason}], counts}
 //     element  {guid, box: [x0, x1, y0, y1, z0, z1], cls, turned}   turned = its box is not its shape in plan (oblique yaw, tilt): it can move, never stretch
 //     line     {id, axis: 'x'|'y', pos, lo, hi}                     lo / hi = its reach along itself (absent: endless)
+//   stand(furniture, elements) + follow(sets, commands, lines, id, d)   §8: furniture goes whole with the wall it stands against
 //   runs(elements)  marks short pieces joined to each other (a lattice of bars, the parts of a connection) with ONE box, `run`: they are asked as one element and answer together, each keeping
 //                   its place in it. Called once per drag; plan() reads e.run where it is set.
 // THE RULE: an element is held by its ENDS, each end by the line it stands on. Both ends on the moved line: it moves whole. One end: that end moves, the other stays, so a member gets longer or
@@ -44,5 +45,32 @@
     });
     return out;
   }
-  return { plan: plan, runs: runs, REACH: REACH, MIN_LEFT: MIN_LEFT };
+  // §8 furniture (Witness: W-GRID-FURNITURE). across(b, a): the box is seen across axis a (its thickness lies along it, THIN at most: the box of a slanting wall is wide both ways and is no place to stand against), as a wall that a line on that axis moves whole.
+  var TOGETHER = 0.3, HOLD = 1.5, THIN = 1, HOLDS = /^Ifc(Wall|Column)/;
+  function gap(p, q) { return Math.max(q[0] - p[1], p[0] - q[1], q[2] - p[3], p[2] - q[3]); }
+  function level(p, q) { return Math.min(p[5], q[5]) - Math.max(p[4], q[4]); }
+  function across(b, a) { return b[a + 1] - b[a] <= THIN && b[a + 1] - b[a] <= b[(a + 2) % 4 + 1] - b[(a + 2) % 4]; }
+  // stand(furniture, elements) → sets [{of: [pieces], hold: {x: guid|null, y: guid|null}}]: which pieces stand together, and the wall or column each set stands against, on each axis.
+  function stand(furniture, elements) {
+    var up = furniture.map(function (_, i) { return i; }), root = function (i) { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, by = {}, H = elements.filter(function (e) { return HOLDS.test(e.cls || '') && !e.turned; });
+    furniture.forEach(function (f, i) { for (var j = 0; j < i; j++) { var g = gap(f.box, furniture[j].box), l = level(f.box, furniture[j].box); if ((l > 0 && g <= TOGETHER) || (l > -0.05 && g < 0)) up[root(i)] = root(j); } });
+    furniture.forEach(function (f, i) { (by[root(i)] = by[root(i)] || []).push(f); });
+    return Object.keys(by).map(function (r) { var S = { of: by[r], hold: { x: null, y: null } };
+      ['x', 'y'].forEach(function (ax, n) { var bd = HOLD; S.of.forEach(function (f) { H.forEach(function (e) { if (level(f.box, e.box) <= 0.05 || !across(e.box, 2 * n)) return; var g = Math.max(0, gap(f.box, e.box)); if (g < bd) { bd = g; S.hold[ax] = e.guid; } }); }); });
+      return S; });
+  }
+  // follow(sets, commands, lines, id, d) → the furniture's own commands for the plan's: each set whole, with its hold; in open floor with the nearest line that passes it; across two lines or more it stays.
+  function follow(sets, commands, lines, id, d) {
+    var L = lines.find(function (l) { return l.id === id; }), out = []; if (!L || Math.abs(d) < 1e-3) return out;
+    var a = L.axis === 'x' ? 0 : 2, o = L.axis === 'x' ? 2 : 0, went = {}; commands.forEach(function (c) { if (c.axis === L.axis && c.action === 'TRANSLATE') went[c.guid] = c.delta; });
+    sets.forEach(function (S) { var h = S.hold[L.axis], s = 0, b = [Infinity, -Infinity, Infinity, -Infinity], best = null, bd = Infinity, over = 0;
+      S.of.forEach(function (f) { for (var k = 0; k < 4; k += 2) { b[k] = Math.min(b[k], f.box[k]); b[k + 1] = Math.max(b[k + 1], f.box[k + 1]); } });
+      lines.forEach(function (l) { if (l.axis !== L.axis || (l.lo != null && b[o + 1] < l.lo - REACH) || (l.hi != null && b[o] > l.hi + REACH)) return;
+        if (l.pos > b[a] && l.pos < b[a + 1]) over++; var q = Math.abs((b[a] + b[a + 1]) / 2 - l.pos); if (q < bd) { bd = q; best = l; } });
+      if (over > 1) return;   // it stands in several bays (a 25 m counter): it cannot go with one of them and stay whole
+      s = h != null ? went[h] || 0 : best === L ? d : 0;
+      if (s) S.of.forEach(function (f) { out.push({ guid: f.guid, action: 'TRANSLATE', axis: L.axis, delta: s }); }); });
+    return out;
+  }
+  return { plan: plan, runs: runs, stand: stand, follow: follow, REACH: REACH, MIN_LEFT: MIN_LEFT };
 });

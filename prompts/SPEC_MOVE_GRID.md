@@ -70,3 +70,20 @@ Before §1 the architecture alone took 8,315 calls. Heap 698 MB with the frame h
 - A pair of which neither element moved has nothing to propose. The engine keeps, for each element, its pairs (built once with the engine, two numbers a pair) and asks only the pairs of what moved, in the same order.
 - The boxes after the move are held as the few that changed over the boxes as they were, not as a copy of all 14,400.
 **RESULT 2026-12-26: BUILT.** The same drag: **853 → 27 ms a step** (worst of 8: 902 → 51), the plan's fingerprint the same (`ac5bc07e`, 427 pieces, 5 held). `witness_grid_step_pairs.js` (node, Hospital, 12 pulls): the same proposals in the same order as asking every pair; red when moved elements are missing from the index.
+**The release (measured, not changed, 2026-12-26):** on Hospital the model stands in its new place 0.5 s after the hand lets go; the rest (0.7 s in four blocks: the edit report, its shape check, the cost ledger, the paints) fills in after it. No one place holds it, as the drag step had (`§GRID-RELEASE` in W-GRID-STEP-COST prints it).
+## §8 Furniture goes along (W-GRID-FURNITURE; owner's Q4: "follows its bay, moved whole, never stretched")
+**Issue:** a line moves its walls and leaves the furniture: a cupboard ends inside the wall, or away from it.
+**Which rule (tried on Hospital, Clinic and Duplex, 482 pieces, 140 pulls of 0.6 m, before any code):**
+| rule | pushed into a wall | left the wall it stood at | a set pulled apart |
+|---|---|---|---|
+| stays, as today | 246 | 434 | 0 |
+| keeps its share of the bay (the Viewer plan's rule for furniture) | 861 | 1,057 | 2,940 |
+| goes with the nearer line | 301 | 629 | 386 |
+| **pieces that stand together go with the wall they stand against** | **52** | **105** | **0** |
+**Rule:** `grid_carry.js`, beside `plan`, pure:
+- `stand(furniture, elements)`, once a drag: pieces within 0.3 m of each other (or one on top of the other) are one set; the set's hold is the wall or column seen across the drag axis (at most 1 m thick: the box of a slanting wall is not its shape) that is nearest to any of its pieces, within 1.5 m, at the same height.
+- `follow(furniture, commands, lines, id, d)`, each step: a set goes where its hold goes. A set with no hold goes with the line if that is the nearest of the lines that pass it, else it stays. A set that lies across two lines or more stands in several bays and stays (Hospital's three nurse stations, one piece each, up to 25 m: they alone made Hospital worse); what it then overlaps is told by the report. Always whole (TRANSLATE), never stretched.
+- Classes: furniture (IfcFurnishingElement, IfcFurniture, IfcSystemFurnitureElement) and what is fixed like it (IfcSanitaryTerminal, IfcFlowTerminal) among the held elements: a basin left behind is the same fault.
+- The moves join the same `GEOM_GRID_MOVE` row: one Ctrl+Z, the same colours, the same ctrl+click to leave a piece out, the same report. The app's default grid is as before.
+**Witness:** node: a drawn-up room whose answer is known; the three models, the counts above; no piece stretched; a set never parts; red with `follow` left out. In the page: a real pull on Duplex moves furniture, mid-drag and after, and one Ctrl+Z puts it back.
+**RESULT 2026-12-26: BUILT.** `witness_grid_furniture.js`, faults of ordinary pieces, staying → going along: Duplex 98 → 14 (14 pulls), Clinic 603 → 111 (58 pulls), Hospital 1 → 2 in 542 moves (92 pulls): Hospital's furniture stands in open floor, so there is little to gain there and the table's totals above come from the other two. Its four pieces over 5 m are counted apart, unchanged at 21. Reading who stands where: 1 to 20 ms once a drag; each step 0.1 ms.

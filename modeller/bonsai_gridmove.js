@@ -92,6 +92,7 @@
     //    not affect their movement, only removes a redundant (and sometimes WRONG-tint) direct classification.
     _STRUCTURAL_CLASSES: ['IfcWall', 'IfcWallStandardCase', 'IfcSlab', 'IfcFooting', 'IfcColumn', 'IfcBeam',
       'IfcRailing', 'IfcStairFlight', 'IfcRoof', 'IfcMember', 'IfcPlate'],
+    _FURNITURE: ['IfcFurnishingElement', 'IfcFurniture', 'IfcSystemFurnitureElement', 'IfcSanitaryTerminal', 'IfcFlowTerminal'],   // SPEC_MOVE_GRID.md §8: goes whole with the wall it stands against
     // fid -> ifc_class, read from the REAL committed GEOM_INSERT op parameters (arc_editable.js's
     // buildSeedOps already writes params.ifc_class per seed op -- extracted, not invented). A synthetic/
     // hand-authored wall (GEOM_EXTRUDE_POLY etc.) has no ifc_class recorded at all -- treated as UNKNOWN,
@@ -147,7 +148,7 @@
     },
 
     // The engine's elementData = each authored solid's centre + bbox extents (the geometry it must recompose).
-    elementData() {
+    elementData(only) {   // only = a class list to read instead (§8: the furniture; an element of no known class is not in it)
       const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return [];
       const maps = this._buildInsertMaps();
       const classByFid = maps.classByFid, yawRadByFid = maps.yawRadByFid;
@@ -157,7 +158,7 @@
       const radius = draggedAxis != null ? this._localityRadius(draggedAxis) : Infinity;
       return g.children.filter(o => {
         if (!(o.isMesh && o.userData.featureId != null)) return false;
-        const cls = classByFid[o.userData.featureId];
+        const cls = classByFid[o.userData.featureId]; if (only) return only.indexOf(cls) !== -1;
         if (cls != null && allow.indexOf(cls) === -1) return false;   // known class, not structural/enclosure -> exclude
         return true;
       }).map(m => {
@@ -192,9 +193,10 @@
       }
       if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
       const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
-      const E = this.elementData().map(e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }));
+      const flat = e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }), E = this.elementData().map(flat), sets = window.GridCarry.stand(this.elementData(this._FURNITURE).map(flat), E);
       const joined = window.GridCarry.runs(E); if (joined) console.log(TAG + ' §GRID-CARRY short pieces joined into runs=' + joined);
-      return { E, L: this.gridLines(), turned: E.filter(e => e.turned).length };
+      if (sets.length) console.log(TAG + ' §GRID-FURNITURE pieces=' + sets.reduce((n, S) => n + S.of.length, 0) + ' sets=' + sets.length + ' against a wall x=' + sets.filter(S => S.hold.x != null).length + ' y=' + sets.filter(S => S.hold.y != null).length);
+      return { E, sets, L: this.gridLines(), turned: E.filter(e => e.turned).length };
     },
     // §SCALE_CHECK_FIX: call once on gridline-grab (pointerdown) — builds + CACHES the attach-map engine plus
     // the two sibling per-frame O(n) scans (mesh-by-fid for gmTint, box-by-fid for §STRETCH-RIDE) for the
@@ -237,6 +239,7 @@
       const yawByFid = maps.yawRadByFid, tiltXByFid = maps.tiltXRadByFid, tiltYByFid = maps.tiltYRadByFid;
       // engine guid === our featureId; carry it forward as featureId so the worker fold is unambiguous.
       const plan = eng.eng ? { commands: eng.eng.dragGrid(gridId, delta), refused: [] } : window.GridCarry.plan(eng.E, eng.L, gridId, delta); this.lastRefused = plan.refused;
+      if (eng.sets) plan.commands = plan.commands.concat(window.GridCarry.follow(eng.sets, plan.commands, eng.L, gridId, delta));   // §8
       return plan.commands.map(c => ({
         featureId: c.guid, action: c.action, axis: c.axis,
         delta: c.delta, newScale: c.newScale, translateDelta: c.translateDelta, edge: c.edge,
