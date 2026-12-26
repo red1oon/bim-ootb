@@ -12,11 +12,13 @@
 //   An edit that adds new red is STOPPED (§15.1): undone, a recount checks Before is back, and it comes back as {refused, stopped_by_gate, reason, report}, exit 3.
 //   --report-only  no stop: every edit stands and is reported (diagnosis, and comparing with the page byte for byte)
 //   --url <modeller.html>  drive that page. Default: this repo's own files when this script stands in one, otherwise the live site below. One file plus puppeteer is all it needs.
+//   --wings  on a building of several turns (Hospital), use its lines wing by wing (ids gn…, SPEC_MOVE_GRID.md §13), as a person's Move Grid does. Without it the lines are the column lines square to the page
+//            (gx… / gy…), the ids every published example uses; the span check and --shift know only those.
 //   --own-grid  on a wall-bearing building, use the lines derived from its walls, not the app's default grid (§13.2). Refused if the building has none.
 // stdout: JSON only, {ok, building, edits:[report | {refused,grid,move,reason}], ms}. Logs: stderr. Exit: 0 every edit reported · 3 an edit refused · 2 usage · 1 failed.
 'use strict';
 const path = require('path');
-const args = process.argv.slice(2), edits = []; let building = null, localFile = null, bad = null, wantLines = false, wantOpen = false, ownGrid = false, latticeBoxes = false, url = null, reportOnly = false;
+const args = process.argv.slice(2), edits = []; let building = null, localFile = null, bad = null, wantLines = false, wantOpen = false, ownGrid = false, latticeBoxes = false, url = null, reportOnly = false, wantWings = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--building') building = args[++i];
   else if (args[i] === '--file') { localFile = args[++i]; if (!building) building = require('path').basename(String(localFile)).replace(/_extracted\.db$|\.db$/i, ''); }   // a building that is a .db on this computer: opened the way the page's "Open local .db" row opens it
@@ -25,6 +27,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--url') url = args[++i];
   else if (args[i] === '--report-only') reportOnly = true;
   else if (args[i] === '--own-grid') ownGrid = true;
+  else if (args[i] === '--wings') wantWings = true;
   else if (args[i] === '--lattice-boxes') latticeBoxes = true;
   else if (args[i] === '--grid') edits.push({ grid: args[++i] });
   else if (args[i] === '--shift') edits.push({ grid: args[++i], shift: true });
@@ -84,6 +87,7 @@ function serveRepo() {
     if (framed) {   // same readiness and arming a person's Move Grid gives: the walker's lattice becomes the grid
       for (let i = 0; i < 120 && !slog.some(l => /§STRWALK-OL §GEO-SERVED/.test(l)); i++) await sleep(500);
       await sleep(5000);
+      if (!wantWings) await pg.evaluate(() => { window.Bonsai.grid.keepSquare = true; });
       await pg.click('#b-gridmove'); await sleep(600);
     } else await sleep(1500);
     if (latticeBoxes) await pg.evaluate(() => { window.__gateLatticeBoxes = true; });
