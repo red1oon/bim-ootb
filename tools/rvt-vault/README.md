@@ -34,7 +34,7 @@ Viewer ever asks for, and only for large Revit files.
 Your browser may ask once whether this site may reach devices on your computer: allow it, or the page cannot talk to
 the instrument.
 
-**Build it yourself** (Rust 1.88 or newer): first `bash ../rvt-readers/patch_rvt_rs.sh` (makes the pinned reader plus our six small patches, see `../rvt-readers/README-RVT.md` "Patched reader"), then `cargo build --release` in this folder; the program is
+**Build it yourself** (Rust 1.88 or newer): first `bash ../rvt-readers/patch_rvt_rs.sh` (makes the pinned reader plus our seven small patches, see `../rvt-readers/README-RVT.md` "Patched reader"), then `cargo build --release` in this folder; the program is
 `target/release/rvt-vault`.
 
 **Save back uses RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `14db78c`). The release carries it

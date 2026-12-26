@@ -1,0 +1,181 @@
+# ⚠ DO NOT REMOVE — patch 0015 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005, 0012, 0013 and 0014 (same files, other lines).
+# WHAT:  research/native_saved_mesh.rs joined_ring_keeping: a trim loop whose edge ends do not meet is joined, as before, where they touch exactly, then
+#        within RING_TOUCHING (1e-5 ft) with upstream's coordinated join. NEW, only where both leave the loop open: a third try joins ends within
+#        RING_WIDE = 1e-3 ft (0.3 mm), under the guard the touching join has at its own limit (every edge of the loop is longer than the limit).
+#        A loop that joined before joins exactly as it did; RING_TOUCHING does not move. The mesh carries a mark (wide_ring_join; needed_recovery is set
+#        too, so the railing stop of 0005 holds), and ifc/saved_meshes.rs wall_mesh_partial takes a marked mesh as it takes a partial one: a wall keeps
+#        its own solid (one wall of a public sample was worse by the mesh: 622 mm off against 311 mm).
+# WHY:   measured first: of the stand-in boxes held by "disconnected UV boundary" alone, the worst gap of a loop is 1e-5 to 1e-4 ft on 21 and 1e-4 to
+#        1e-3 ft on 39 of 61 on one building; upstream joins no wider than 1e-5 ft by choice (rvt-rs #2085).
+# MEASURED against Revit's own export (hardened board; all 19 models read with and without the patch):
+#        95 elements change their drawing: 92 stand-in boxes held by that refusal are drawn, 2 beams go from their record body to the saved mesh
+#        (both from off to right), 1 room's mesh changes (its volume stays Revit's own NetVolume). 88 elements newly right on their own bar, every
+#        one with Revit's surface area within 1 % (0.9995 to 1.0067); all 88 have open edges (counted "unproven"). Lost: none (a room that leaves
+#        "right" on the mesh measure, 1381217 of a public sample, now has Revit's own NetVolume to six digits; its record body was 0.5 % too large).
+#        Ten models are unchanged element for element.
+# COST:  two terrain surfaces of a public sample are drawn with 51,262 and 178,629 triangles (Revit's own export: 11,852 and 6,622).
+# CREDIT: trying a wider join behind a check is an idea seen in Rodeo (rodeobuild/rodeo, AGPL-3.0). No code of theirs is used here.
+# TEST:  viewer/tests/witness_rvt_ring_wide.py (W-RVT-RING-WIDE), on a public sample; upstream bans new unit tests (CONTRIBUTING.md).
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index 29a5677d..905c828a 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -300,7 +300,10 @@ fn without_rendered_content(
+ /// measured wall leaves the wall's own solid whole (#2020), on Revit 2015 to 2022
+ /// too (RE-593). Bodies, beams and columns keep [`partial_refusal`]'s wider test.
+ fn wall_mesh_partial(meshes: &GraphicsMeshes) -> bool {
+-    meshes.diagnostics.iter().any(|diagnostic| {
++    // bim-ootb patch 0015: a mesh whose trim loop joined only at the wide limit is not taken
++    // for a wall: one wall of a public sample is worse by it than by its own solid.
++    meshes.wide_ring_join
++        || meshes.diagnostics.iter().any(|diagnostic| {
+         leaves_partial(diagnostic, false)
+             && !diagnostic
+                 .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC)
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 05ab9f06..445b72f9 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -1976,15 +1976,25 @@ fn joined_ring_keeping(
+         segments.iter().all(|s: &Vec<_>| !s.is_empty()),
+         "empty boundary edge"
+     );
+-    let mut output = joined_within(&segments, None, keeps);
++    let mut output = joined_within(&segments, None, keeps, RING_TOUCHING);
+     if output.is_none() {
+         // A surface whose steps cannot be measured keeps the strict join's refusal.
+         if let Ok(length) = length() {
+-            if segments
+-                .iter()
+-                .all(|s| length(s[0], s[s.len() - 1]) >= RING_TOUCHING)
+-            {
+-                output = joined_within(&segments, Some(&*length), keeps);
++            // The touching join first; where it leaves the ring open, the same join at
++            // `RING_WIDE`, under the same guard at its own limit.
++            for touching in [RING_TOUCHING, RING_WIDE] {
++                if output.is_none()
++                    && segments
++                        .iter()
++                        .all(|s| length(s[0], s[s.len() - 1]) >= touching)
++                {
++                    output = joined_within(&segments, Some(&*length), keeps, touching);
++                    if touching > RING_TOUCHING && output.is_some() {
++                        // bim-ootb patch 0015: a step the default reader does not take.
++                        recovery::note_needed();
++                        recovery::note_wide_ring();
++                    }
++                }
+             }
+         }
+     }
+@@ -2003,6 +2013,12 @@ fn joined_ring_keeping(
+ /// refused: from 1e-4 ft up a piece of edge looks missing, and those between 1e-5 and
+ /// 1e-4 ft are not read.
+ const RING_TOUCHING: f64 = 1e-5;
++/// The widest gap of a ring's edges that is still one point, in feet (0.3 mm), tried only
++/// where the ring stays open at [`RING_TOUCHING`]: on seven models of one building and
++/// twelve public samples, 89 bodies held back by such a gap alone then have Revit's
++/// surface area within 1%, and a room its `NetVolume`. A ring that joined before joins
++/// as it did.
++const RING_WIDE: f64 = 1e-3;
+ /// How a gap's step along the surface is measured, where the ring joins touching ends.
+ type Loose<'a> = Option<&'a dyn Fn([f64; 2], [f64; 2]) -> f64>;
+ /// The ring `segments` make, each edge joined at its end within 1e-7 of the ring's last
+@@ -2014,6 +2030,7 @@ fn joined_within(
+     segments: &[Vec<[f64; 2]>],
+     loose: Loose<'_>,
+     keeps: &BTreeMap<usize, Keep>,
++    touching: f64,
+ ) -> Option<Vec<[f64; 2]>> {
+     for reverse in [false, true] {
+         let mut out = segments[0].clone();
+@@ -2033,17 +2050,23 @@ fn joined_within(
+                 let (near, far) = (head_step.min(tail_step), head_step.max(tail_step));
+                 // With no coordinated join this is the touching join's own test, unchanged.
+                 let keep = keeps.get(&k).copied();
++                let coordinated = near >= RING_TOUCHING
++                    && keep.is_some()
++                    && near < COORDINATED_LIMIT
++                    && far >= COORDINATED_LIMIT;
+                 let joins = if near < RING_TOUCHING {
+                     far >= RING_TOUCHING
+                 } else {
+-                    keep.is_some() && near < COORDINATED_LIMIT && far >= COORDINATED_LIMIT
++                    // A gap the coordinated join takes keeps its own end; any other joins
++                    // as a touching one does, at this try's limit.
++                    coordinated || (near < touching && far >= touching)
+                 };
+                 if !joins {
+                     valid = false;
+                     break;
+                 }
+                 // Keeping Q drops the ring's own last point instead of the next edge's end.
+-                let skip = if near >= RING_TOUCHING && keep == Some(Keep::Next) {
++                let skip = if coordinated && keep == Some(Keep::Next) {
+                     out.pop();
+                     0
+                 } else {
+@@ -2082,6 +2105,10 @@ fn joined_within(
+                 return Some(out);
+             }
+         }
++        if loose.is_some_and(|length| length(last, first) < touching) {
++            out.pop();
++            return Some(out);
++        }
+     }
+     None
+ }
+@@ -4378,6 +4405,10 @@ pub struct GraphicsMeshes {
+     /// looks at the owning element: its category and the box it would replace.
+     #[serde(default, skip_serializing_if = "is_false")]
+     pub needed_recovery: bool,
++    /// bim-ootb patch 0015: a trim loop of this mesh joined only at the wide limit
++    /// (`RING_WIDE`). A wall keeps its own solid then, as it does beside a partial mesh.
++    #[serde(default, skip_serializing_if = "is_false")]
++    pub wide_ring_join: bool,
+     pub primitives: Vec<Primitive>,
+     pub diagnostics: Vec<String>,
+     pub unbounded_faces: usize,
+@@ -4515,6 +4546,7 @@ pub(crate) fn graphics_impl<'a>(
+     let mut empty_trims = BTreeMap::new();
+     let recover_hermite = hermite_recovery_enabled();
+     recovery::take_needed(); // bim-ootb patch 0005: this element starts clean
++    recovery::take_wide_ring(); // bim-ootb patch 0015: likewise
+     let recover_planar_corner = recovery::planar_corner_enabled();
+     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
+     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
+@@ -4798,6 +4830,7 @@ pub(crate) fn graphics_impl<'a>(
+             .push("Hermite surface outside the coordinated repair scope".into());
+     }
+     out.needed_recovery = recovery::take_needed() || !hermite_perimeters.is_empty();
++    out.wide_ring_join = recovery::take_wide_ring();
+     out
+ }
+ fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
+diff --git a/src/research/native_saved_mesh/recovery.rs b/src/research/native_saved_mesh/recovery.rs
+index 5082f4c1..5af732a9 100644
+--- a/src/research/native_saved_mesh/recovery.rs
++++ b/src/research/native_saved_mesh/recovery.rs
+@@ -36,6 +36,20 @@ pub(crate) fn take_needed() -> bool {
+     NEEDED.replace(false)
+ }
+ 
++// bim-ootb patch 0015: whether a trim loop of the mesh being decoded on this thread joined
++// only at the wide limit (`RING_WIDE`).
++thread_local! {
++    static WIDE_RING: Cell<bool> = const { Cell::new(false) };
++}
++
++pub(crate) fn note_wide_ring() {
++    WIDE_RING.set(true);
++}
++
++pub(crate) fn take_wide_ring() -> bool {
++    WIDE_RING.replace(false)
++}
++
+ pub(crate) fn switch_enabled(read_environment: impl FnOnce() -> bool) -> bool {
+     #[cfg(feature = "unstable-research")]
+     if let Some(recovery) = RECOVERY.get() {
