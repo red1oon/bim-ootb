@@ -85,6 +85,18 @@
     el.appendChild(btn); el.appendChild(ul);
     el.style.display = 'block';
   }
+  // SPEC_MOVE_GRID §9: the rooms the edit closed, added when they are counted, above the list of what was not checked
+  function rooms(R) {
+    if (!el || el.style.display === 'none') return;
+    var box = make('div'), foot = el.querySelector('.er-nc'); box.dataset.row = 'rooms'; box.appendChild(make('div', 'er-sec', 'ROOMS'));
+    if (R.state !== 'JUDGED') box.appendChild(make('div', 'er-note', 'Not judged: ' + R.reason));
+    else {
+      box.appendChild(make('div', 'er-note', 'Closed rooms ' + R.before + ' → ' + R.after + (R.lost.length ? '' : ', none lost') + (R.gained.length ? ', new: ' + R.gained.length : '')));
+      R.lost.slice(0, 8).forEach(function (q) { var d = make('div', 'er-new orange'); d.appendChild(make('span', '', 'Lost: ' + q.name)); d.appendChild(make('b', '', q.area + ' m²')); box.appendChild(d); });
+      if (R.lost.length > 8) box.appendChild(make('div', 'er-note', (R.lost.length - 8) + ' more rooms lost.'));
+    }
+    el.insertBefore(box, foot);
+  }
   function hide() { if (el) el.style.display = 'none'; }
-  window.EditReportPanel = { show: render, hide: hide };
+  window.EditReportPanel = { show: render, rooms: rooms, hide: hide };
 })();
