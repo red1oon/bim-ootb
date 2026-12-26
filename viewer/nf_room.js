@@ -39,16 +39,18 @@
       // (a storey) still use the cached full join. Threshold keeps the IN-list SQL small.
       var rows = (set.size <= 1500) ? NF._instRowsForSet(set) : NF._getInstanceRows();
       if (!rows.length) return 0;
-      var groups = {}, total = 0, missing = 0;
+      var groups = {}, total = 0, missing = 0, leftOut = 0, SB = window.StandinBox;
       for (var i = 0; i < rows.length && (whole || total < NF._HL_CAP); i++) {
         var r = rows[i];
         if (r[2] == null || !set.has(r[0])) continue;
+        if (SB && SB.leftOut && SB.leftOut(r[0], A._rvtRefusedCache)) { leftOut++; continue; }   // a box the stream refused is not a shape to light up (§RVT-REFUSE-FIND)
         var hash = r[1];
         if (!hash || !A.geoFor(hash)) { missing++; continue; }   // §MC_SLOT
         var key = color != null ? hash : (hash + '|' + (r[8] || '_'));
         if (!groups[key]) groups[key] = { hash: hash, rgba: r[8], ifc: r[9], els: [] };
         groups[key].els.push(r); total++;
       }
+      if (leftOut) console.log('[RP-C] §FIND_LEFT_OUT n=' + leftOut + ' of=' + set.size + ' — the stream refused these boxes, the highlight does not draw them');
       // colorOpacity set → see-through highlight that SHINES THROUGH occluders (depthTest off) so the
       // small final item stays visible even zoomed-out / behind other geometry.
       var cyan = color != null ? new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide,
