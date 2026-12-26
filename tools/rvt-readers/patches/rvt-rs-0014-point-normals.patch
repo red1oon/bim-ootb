@@ -1,0 +1,111 @@
+# ⚠ DO NOT REMOVE — patch 0014 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005, 0012 and 0013 (same file, other lines).
+# WHAT:  research/native_saved_mesh.rs, the GPolyMesh branch: a faceted mesh that binds one normal to each POINT (m_normalsFlag 0, as many normals as
+#        points) in a class other than FacetedTopology0 is drawn with those normals. It was refused with "unsupported normal binding 0 of FacetedTopology##".
+#        The safeguard the reader has for one normal a facet, fitted to points (`point_normals_follow_winding`): at every corner of a facet the stored
+#        normal lies within a right angle of the winding normal; a facet of no area is not asked; at most one facet in a hundred may disagree.
+# WHY:   measured before the rule (classes FacetedTopology12, 44, 45): every corner of every such mesh agrees, but for 6 of 5,192 facets of one mesh;
+#        up to 327 facets a mesh have no area. A mesh read with the wrong layout would agree on about half.
+# MEASURED against Revit's own export (hardened board; all 19 models read, no other body moves):
+#        Snowdon Towers Sample Facades: 998941 and 998942, from a stand-in box to right (surface 0.8132 of 0.8132 m2, volume 0.0102 of 0.0102 m3).
+#        A private signage model: 24 elements from a box to right on their own bar (surface 0.9974 to 1.0000 of Revit's); 61 -> 85 right of 121.
+# SCOPE: a body refused for more than this keeps its other reasons (one element of a private structural model).
+# TEST:  viewer/tests/witness_rvt_point_normals.py (W-RVT-POINT-NORMALS), on the public sample; upstream bans new unit tests (CONTRIBUTING.md).
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -152,6 +152,41 @@
+                     >= limit
+         })
+ }
++/// Whether a mesh's normals, one stored for each point, lie on the side its facets wind
++/// to: at every corner of a facet the stored normal is within a right angle of the
++/// winding normal. A facet of no area has no side and is not asked. At most one facet in
++/// a hundred may disagree (6 of 5,192 on a contributor's signage mesh do, 0 on the other
++/// meshes met); a mesh read with the wrong layout agrees on about half.
++fn point_normals_follow_winding(
++    points: &[[f64; 3]],
++    facets: &[[u32; 3]],
++    normals: &[[f64; 3]],
++) -> bool {
++    if points.len() != normals.len() {
++        return false;
++    }
++    let (mut asked, mut against) = (0usize, 0usize);
++    for facet in facets {
++        let corner = |i: u32| points.get(i as usize).copied();
++        let (Some(a), Some(b), Some(c)) = (corner(facet[0]), corner(facet[1]), corner(facet[2]))
++        else {
++            return false;
++        };
++        let winding =
++            crate::vector_math::cross(crate::vector_math::sub(b, a), crate::vector_math::sub(c, a));
++        if crate::vector_math::dot(winding, winding).sqrt() <= 1e-12 {
++            continue;
++        }
++        asked += 1;
++        if !facet
++            .iter()
++            .all(|&i| crate::vector_math::dot(winding, normals[i as usize]) > 0.)
++        {
++            against += 1;
++        }
++    }
++    asked > 0 && against * 100 <= asked
++}
+ fn close(a: [f64; 2], b: [f64; 2]) -> bool {
+     (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-7
+ }
+@@ -4607,8 +4642,18 @@
+                     .collect::<Result<Vec<_>>>()?;
+                 let binding = f["m_normalsFlag"].as_u64();
+                 let one_a_facet = binding == Some(2);
++                // A mesh of a later class that binds one normal to each point (0, as many
++                // normals as points) is read too, where every corner's normal lies on its
++                // triangle's side: Signage and steel connections of a contributor's models,
++                // and two bodies of a public sample, were boxes for it.
++                let one_a_point = binding == Some(0)
++                    && topology_class != "FacetedTopology0"
++                    && !normals.is_empty()
++                    && normals.len() == vertices.len();
+                 ensure!(
+-                    one_a_facet || (topology_class == "FacetedTopology0" && binding == Some(0)),
++                    one_a_facet
++                        || one_a_point
++                        || (topology_class == "FacetedTopology0" && binding == Some(0)),
+                     "unsupported normal binding {} of {topology_class}",
+                     binding.map_or_else(|| "unread".to_string(), |flag| flag.to_string())
+                 );
+@@ -4632,6 +4677,11 @@
+                         normals_follow_winding(&vertices, &triangles, &normals),
+                         "stored normals of {topology_class} do not follow the winding"
+                     );
++                } else if one_a_point {
++                    ensure!(
++                        point_normals_follow_winding(&vertices, &triangles, &normals),
++                        "stored normals of {topology_class} do not follow the winding"
++                    );
+                 } else {
+                     ensure!(
+                         normals.is_empty() || normals.len() == triangles.len(),
+@@ -4664,7 +4714,7 @@
+                     });
+                     return transform(&mut decoded[0], selected.world_transform);
+                 }
+-                let facet_normals = !normals.is_empty();
++                let facet_normals = !normals.is_empty() && !one_a_point;
+ 
+                 let mut expanded_vertices = Vec::new();
+                 let mut expanded_normals = Vec::new();
+@@ -4687,7 +4737,11 @@
+                     };
+                     for idx in t {
+                         expanded_vertices.push(vertices[*idx as usize]);
+-                        expanded_normals.push(normal);
++                        expanded_normals.push(if one_a_point {
++                            normals[*idx as usize]
++                        } else {
++                            normal
++                        });
+                     }
+                     expanded_triangles.push([base, base + 1, base + 2]);
+                 }

@@ -2581,3 +2581,34 @@ A partition is stored as many separately packed members. Two tables: one row per
 - **As tables (`il_db.py`, one SQLite file a model, asked beside the results table of §RVT-FACTS-DB):** the saved-graphics records of 162 not-drawn elements of Architecture sit in members that take 3.1 MB packed in all, in 26 streams.
 - **Next form, not built:** read only a member's own bytes from the stored stream (the gaps of a chunked stream must be mapped first) and open without loading the whole file: USE would then cost megabytes, not the file.
 - **What it is not:** a faster first open, or the Viewer's store (`LargeRVT.md` R4).
+
+## §RVT-POINT-NORMALS — patch 0014, SPEC 2026-12-27 (Jebel's 243 stand-in boxes, worked by the reason that holds each; written before the product patch)
+**How the reason was chosen (private `runs/boxes2/`):** "shared edge surface samples disagree" is named by the most boxes (66) but is a companion: loosened like patch 0013's limit, in a whole read of all 19 models, it frees ONE box and the others show another reason (`all19.log`). No patch from it. By the reason that stands alone, the first with a plain cause is "unsupported normal binding 0 of FacetedTopology##": 25 boxes on Jebel (Signage, Structure).
+**Fault, measured from the copy-free index (`fb_*.log`):** these are saved FACETED meshes (points, triangles) that carry ONE NORMAL A POINT (binding 0, as many normals as points; classes FacetedTopology12, 44 and 45). The reader draws a faceted mesh only when it carries one normal a facet (binding 2), where it checks that each follows its triangle's winding, or none at all in the first class.
+**Rule:** a mesh with binding 0, in a class other than the first, with exactly one normal a point, is drawn with those normals. The same safeguard against a misread mesh, fitted to normals at points: at every corner of a triangle the stored normal must lie on the winding's side (within 90 degrees); a triangle of no area is not asked; at most 1 triangle in 100 may disagree (measured before the rule was fixed, `pn_*.log`: on the 26 meshes' shapes every corner agrees, but for 6 of 5,192 triangles of one signage mesh, and up to 327 triangles a mesh have no area); a misread layout agrees on about half. Else it stays refused with "stored normals of … do not follow the winding".
+**Claims, witness W-RVT-POINT-NORMALS (whole reads, the hardened board against Revit's export):**
+- PN1 each element that named this stop alone leaves the refused list and is right on its own bar, or is counted apart with its measure.
+- PN2 no element that was right is not right after, on the models that change.
+- PN3 the models with no such mesh: the same refusals and the same bodies.
+- RED: the reader before the patch refuses every one of them.
+- INCONCLUSIVE, never PASS, where nothing was judged.
+
+### RESULT §RVT-POINT-NORMALS 2026-12-27 — W-RVT-POINT-NORMALS **PASS** on a public sample (private logs `runs/boxes2/`: `all19_14.log`, `all19_14b.log`, `hard14.log`, `db14.log`, `w14_*.log`, `page14_open.log`)
+All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014; 16 keep the same refusals; the three that change, on the hardened board against Revit's own export:
+| model | drawing changed | before -> now | right on its own bar |
+|---|---|---|---|
+| Signage (private) | 24 elements | stand-in box -> right (surface 0.9974 to 1.0000 of Revit's) | 61 -> 85 of 121 |
+| S06 (public, Snowdon Towers Facades) | 998941, 998942 | stand-in box -> right (0.8132 of 0.8132 m2, 0.0102 of 0.0102 m3) | 309 -> 311 |
+| Structure (private) | none | one element loses this reason and keeps its other | 3,983 -> 3,983 |
+- **PN1** 26 of 26 right. **PN2** lost 0; exactly these 26 drawings change. **PN3** the other 16 models: the same refusals. **RED** the reader before the patch fails 2 of 2 on the public sample; one changed line is seen.
+- **The first cut of the safeguard refused all 26** (every corner, no exception). Measured before it was changed: the reading is right (71,037 corners agree, 0 against, on the largest mesh) and only triangles of no area (up to 327 a mesh) and 6 of 5,192 triangles of one mesh fail it. The spec was corrected before the code.
+- **In the page:** the rebuilt wasm (`5b75272f9bdd96d8`, patch set `48ef6f0b63d7f213`) on S06 in a headless tab: 19,233 entities, equal to the native output (W-RVT-OPEN PASS partial).
+- **Jebel's stand-in boxes: 243 -> 219.** Jebel right 13,499 -> 13,523 of 14,265. Not done: the released instrument (the owner's call).
+
+## §RVT-DOWNSTREAM — how other projects use rvt-rs (2026-12-27; owner: *"Perhaps we can look at how projects that uses rvt-rs to parse?"*). Read from their public READMEs and build scripts only; none of their code was run or copied
+- **Plain pin, no patch:** openBIMstudio (browser viewer, MIT), OpenArchBIM (families, AGPL-3.0), reviter, a small PWA viewer, an MCP wrapper (the one reverse dependency on crates.io). Mitcad, cadmpeg, BIMCraft and ConstructCraft carry their own Revit crates in their trees (not read).
+- **Rodeo (`rodeobuild/rodeo`, AGPL-3.0) pins + patches, as we do, against the same fault: elements left as boxes.** Its `web/vendor/rvt-rs/README.md` lists what its patch (285 KB) adds on rvt-rs v0.27.0: saved meshes asked for every boxed element; `--family-extrusions`; a RETRY for each element still boxed (trim loops joined within 1e-3 ft; a curved edge up to 1e-4 ft off the plane beside it; a face the grid refuses meshed inside its trim loops by a constrained Delaunay triangulation; Hermite surfaces from the shared edge samples); and an ADMISSION rule instead of all-or-nothing: the retried body is kept only where it fills its record box and its open edges lie on one rim. It says upstream has since taken over part of what its older patch did.
+- **Where it meets our list:** "disconnected UV boundary" is our largest group standing alone (61 boxes): Rodeo joins such loops within 1e-3 ft, the figure the maintainer's own #2085 thread measured. Patch 0013's limit (2.5e-5 ft) is four times tighter than Rodeo's 1e-4 ft for the same stop.
+- **⚖ For the owner:** Rodeo's code is AGPL-3.0. Its ideas and limits may be learnt from and credited; copying its patch into our reader is a licence decision, not taken here.
+- **Tried the same day, the maintainer's own option `--family-extrusions`** (off by default) on Electrical, the fifth service model, Signage and Mechanical: 77 elements are drawn from their family's sketch, every one of them an element that already had its saved mesh; the boxes stay 67, 33, 36 and 18. It frees none (`runs/boxes2/fe_*.log`).
+- **Also measured and dropped:** loosening "shared edge surface samples disagree" like 0013's limit frees ONE box on 19 models (`all19.log`); the other 65 show another reason. A companion, not a cause.
