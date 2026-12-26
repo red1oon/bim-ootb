@@ -145,7 +145,7 @@
     constructor({ guidByFid, fidByGuid, fills, abuts, cascade, gate, rideFids }) {
       this.guidByFid = guidByFid || {}; this.fidByGuid = fidByGuid || {};
       this.cascade = cascade; this.gate = gate;
-      this.edges = []; this.byFilling = {}; this.byHost = {};
+      this.edges = []; this.byFilling = {}; this.byHost = {}; this.abuts = []; this.abutsOf = {};   // abutsOf: element → its places in abuts
       const ride = new Set(rideFids || []);
       for (const e of fills || []) {
         const h = this.fidByGuid[e.host_guid], f = this.fidByGuid[e.filling_guid];
@@ -159,7 +159,8 @@
       for (const e of abuts || []) {
         const a = this.fidByGuid[e.a], b = this.fidByGuid[e.b];
         if (a == null || b == null || !gate) continue;
-        this.edges.push(new AbutsEdge({ a, b, gate }));
+        const edge = new AbutsEdge({ a, b, gate }), at = this.abuts.push(edge) - 1; this.edges.push(edge);
+        [a, b].forEach(f => { (this.abutsOf[f] = this.abutsOf[f] || []).push(at); });
       }
     }
     isFilling(fid) { return !!this.byFilling[fid]; }
@@ -203,15 +204,16 @@
       }
       if (Object.keys(strip).length) out.commands = commands.filter(c => !(c && c.featureId != null && strip[c.featureId]));
       // abuts proposals: image every commanded box + rider through the fold, ask each AbutsEdge (report-only)
-      if (this.edges.some(e => e instanceof AbutsEdge)) {
-        const after = Object.assign({}, geo.boxByFid), moved = [];
-        Object.keys(byFid).forEach(f => { if (geo.boxByFid[f] && !strip[f]) { after[f] = RelationEdge.foldBox(geo.boxByFid[f], byFid[f]); moved.push(+f); } });
-        out.riders.forEach(r => { const b = geo.boxByFid[r.featureId]; if (b) { after[r.featureId] = RelationEdge.foldBox(b, [{ action: 'TRANSLATE', axis: 'x', delta: r.dx }, { action: 'TRANSLATE', axis: 'y', delta: r.dy }, { action: 'TRANSLATE', axis: 'z', delta: r.dz }]); moved.push(r.featureId); } });
-        for (const edge of this.edges) {
-          if (!(edge instanceof AbutsEdge)) continue;
-          const p = edge.propagate({ before: geo.boxByFid, after, moved });
-          if (p) out.proposals.push(p.dependentDeltas[0]);
-        }
+      // §GRID-STEP: only the pairs with an element that moved, in the pairs' own order (a pair that did not move has nothing to propose; a building has
+      // tens of thousands, and this runs at every step of a drag). `after` holds what changed over the boxes as they were.
+      if (this.abuts.length) {
+        const after = Object.create(geo.boxByFid), place = new Map(), put = (f, b) => { after[f] = b; if (!place.has(+f)) place.set(+f, place.size); };
+        Object.keys(byFid).forEach(f => { if (geo.boxByFid[f] && !strip[f]) put(f, RelationEdge.foldBox(geo.boxByFid[f], byFid[f])); });
+        out.riders.forEach(r => { const b = geo.boxByFid[r.featureId]; if (b) put(r.featureId, RelationEdge.foldBox(b, [{ action: 'TRANSLATE', axis: 'x', delta: r.dx }, { action: 'TRANSLATE', axis: 'y', delta: r.dy }, { action: 'TRANSLATE', axis: 'z', delta: r.dz }])); });
+        const ask = new Set(); place.forEach((_, f) => (this.abutsOf[f] || []).forEach(i => ask.add(i)));
+        Array.from(ask).sort((x, y) => x - y).forEach(i => { const edge = this.abuts[i];
+          const p = edge.propagate({ before: geo.boxByFid, after, moved: [+edge.a, +edge.b].filter(f => place.has(f)).sort((x, y) => place.get(x) - place.get(y)) });
+          if (p) out.proposals.push(p.dependentDeltas[0]); });
       }
       if (firstScaleLabel) labels.push(firstScaleLabel);
       if (out.held.length) labels.push(out.held.length + ' held');
