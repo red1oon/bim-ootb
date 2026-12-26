@@ -67,12 +67,13 @@
     // §GRID-OWN (prompts/SPEC_MOVE_GRID.md §2 — Witness: W-GRID-OWN): the building's own lines in place of the untouched default: the file's stated grid (`stated`, set when the building is
     // opened), else the walker's column lines. A grid a person made is never replaced; a log whose moves were made on other lines keeps those lines (a gx / gy id is a place in a list).
     stated: null, statedRows: null,
+    keepSquare: false,   // set by a caller whose published line ids are the page-square column lines (tools/edit_cli.js without --wings: the AI Proposer Guide's gx38 … on Hospital, W-PROPOSER-GUIDE): the wings' lines are not laid
     layOwn() {
       if (!this._isDefault) return this.source;
       const O = window.Bonsai && window.Bonsai.oplog, other = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.gridId && o.parameters.grid !== 'stated').length : 0;
       const cols = window.swbGridSpec ? window.swbGridSpec() : null, st = this.stated;
       // §13 (W-GRID-WINGS): a building of several turns gets its lines wing by wing; a log with moves made on the page-square lines keeps those lines
-      const wings = window.swbWingSpec ? window.swbWingSpec() : null, onWings = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.grid === 'wings').length : 0, plain = other - onWings;
+      const wings = !this.keepSquare && window.swbWingSpec ? window.swbWingSpec() : null, onWings = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.grid === 'wings').length : 0, plain = other - onWings;
       if (wings && !plain && (!st || onWings)) { this.define(wings); console.log(TAG + '-OWN source=wings lines=' + wings.slanted.length + ' wings=' + new Set(wings.slanted.map(l => l.wing)).size + ' (each pulled along its own direction, in its own wing)' + (cols ? ' — in place of ' + cols.xs.length + ' + ' + cols.ys.length + ' lines square to the page' : '')); }
       else if (st && !other) {
         let z = cols ? cols.z : null; if (z == null) { const g = window.Bonsai.group && window.Bonsai.group(), b = g && g.children.length ? new window.THREE.Box3().setFromObject(g) : null; z = b && isFinite(b.min.z) ? b.min.z : 0; }

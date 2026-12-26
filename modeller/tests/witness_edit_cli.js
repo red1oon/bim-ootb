@@ -21,7 +21,7 @@
  *   C17 a bay read from --lines is not the bay the check measures (§17): on the rotated Garage pos(gx6)-pos(gx5) = the span check's own before-value, and rotation_deg is stated
  *   C18 the move is not in the frame of pos (§17): --shift gx6 --move (13 - that bay) gives the span check an after-value of 13 m
  *   C19 RETIRED 2026-12-26: it asked "a building that is not rotated keeps pos = world" of the Hospital, which was measured to be a fan of five wings; no other resident opens column-framed and unrotated in this page (SampleHouse, Clinic, HHS, SampleCastle, Terminal: wall-bearing here), so nothing is left to judge it on
- *   C19b the Hospital lists its lines wing by wing (SPEC_MOVE_GRID.md §13)
+ *   C19b with --wings the Hospital lists its lines wing by wing (SPEC_MOVE_GRID.md §13)   C19c without it: the page-square column lines of the published guide
  *   Falsifier LINES_BREAK=1 (the old world pos) must fail C17 and C18.
  */
 'use strict';
@@ -112,8 +112,9 @@ const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--mo
   L('§17 Garage --lines bay gx5-gx6=' + bay + ' rotation_deg=' + (gm && gm.rotation_deg) + ' frame=' + (gm && gm.frame) + ' | span check before=' + (ol && ol.before) + ' after=' + (ol && ol.after) + ' for --move ' + (+(13 - bay).toFixed(3)));
   chk('C17 on the rotated Garage the --lines bay is the span check\'s own bay, and the rotation is stated', !!ol && near(bay, ol.before) && Math.abs(gm.rotation_deg + 2) <= 0.001 && gm.frame === 'building', 'bay=' + bay + ' check=' + (ol && ol.before));
   chk('C18 a move computed from --lines lands on its target: 13 m asked, 13 m measured', !!ol && near(ol.after, 13), 'after=' + (ol && ol.after));
-  const wl = await call('--building', 'Hospital', '--lines'), wm = wl.json && wl.json.model;
+  const wl = await call('--building', 'Hospital', '--wings', '--lines'), wm = wl.json && wl.json.model, ql = await call('--building', 'Hospital', '--lines'), qm = ql.json && ql.json.model;
   chk('C19b a building of several turns (Hospital) lists its lines wing by wing: each with its label, its wing and its own normal (SPEC_MOVE_GRID §13)', !!wm && wm.grid_source === 'wings' && wm.frame === 'wing' && wm.lines.length >= 20 && wm.lines.every(l => l.axis === 'n' && l.label && l.wing != null && Math.abs(Math.hypot(l.n[0], l.n[1]) - 1) < 1e-5) && new Set(wm.lines.map(l => l.wing)).size === 5, wm && ('source=' + wm.grid_source + ' frame=' + wm.frame + ' lines=' + wm.lines.length + ' first=' + JSON.stringify(wm.lines[0])));
+  chk('C19c without --wings the Hospital lists the column lines square to the page, the ids the published guide uses (W-PROPOSER-GUIDE G1: 124 lines, column-derived, 84 girders, gx38 - gx37 = 5.707)', !!qm && qm.grid_source === 'column-derived' && qm.lines.length === 124 && qm.girders === 84 && Math.abs(qm.lines.filter(l => l.id === 'gx38')[0].pos - qm.lines.filter(l => l.id === 'gx37')[0].pos - 5.707) < 0.001, qm && ('source=' + qm.grid_source + ' lines=' + qm.lines.length + ' girders=' + qm.girders));
   L('time quiet SampleHouse ms=' + s1.json.ms + ',' + s2.json.ms + ' Garage ms=' + g1.json.ms + ' | four at once ms=' + conc.map(c => c.json && c.json.ms).join(','));
   chk('C7 a time is reported per run', s1.json.ms > 0 && g1.json.ms > 0);
   const total = a.fail + b.fail + c.fail + fail;
