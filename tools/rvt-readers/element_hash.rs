@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The two hashes of every element of one IFC the reader wrote, for `after_patch.py --db` (SPEC: prompts/RVT_LANE.md §RVT-FACTS-DB, §RVT-PRESTAGE).
 //! ISSUE IT EXPOSES: "this patch changed these elements and no other" can not be read off two IFC texts: one new element renumbers every line after it.
-//! DRAWING = the representation with its styles, the placement in the world to 0.01 mm, the holes cut in it. FULL = the element's line, the drawing and every relation it stands in.
+//! DRAWING = the representation with its styles (a wall's centre line, 'Axis', is not drawn: it counts in FULL only), the placement in the world to 0.01 mm, the holes cut in it. FULL = the element's line, the drawing and every relation it stands in.
 //! Both follow every reference to its end; entity numbers and the owner history are left out. Lifted from the study's probe (2026-12-24), where it was witnessed; std only.
 //! build: rustc -O --edition 2021 element_hash.rs     usage: element_hash FILE.ifc   -> one line per element: entity number, key (Tag, else GlobalId; ~n for a repeat), class, drawing, full
 use std::collections::hash_map::DefaultHasher;
@@ -125,6 +125,19 @@ impl<'a> Step<'a> {
         let v = s.finish();
         self.memo[id] = Some(v);
         v
+    }
+    /// The representations of a product that are drawn: every one but its centre line.
+    fn drawn(&mut self, shape: usize) -> u64 {
+        let Some(("IFCPRODUCTDEFINITIONSHAPE", args)) = self.get(shape) else { return self.hash(shape) };
+        let shown: Vec<usize> = split_top(args)
+            .get(2)
+            .map(|r| list(r))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|&r| !self.get(r).is_some_and(|(_, a)| split_top(a).get(1).is_some_and(|n| text(n) == "Axis")))
+            .collect();
+        let v: Vec<u64> = shown.into_iter().map(|r| self.hash(r)).collect();
+        h(&v)
     }
     fn floats(&self, id: usize) -> Vec<f64> {
         self.get(id)
@@ -251,7 +264,7 @@ fn elements(ifc: &str) -> BTreeMap<String, El> {
         let (_, args) = step.get(id).expect("a product line");
         let a = split_top(args);
         let at = step.world_key(list(a[5]).first().copied().unwrap_or(0));
-        let rep = step.hash(list(a[6]).first().copied().unwrap_or(0));
+        let rep = step.drawn(list(a[6]).first().copied().unwrap_or(0));
         holes[i].sort_unstable();
         related[i].sort_unstable();
         let draw = h(&(rep, at, &holes[i]));
