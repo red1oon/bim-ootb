@@ -125,8 +125,8 @@
 <link rel="preload" as="script" href="zone_index.js?v=83db7db4" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="support_sweep.js?v=630afe68" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="tm_core.js?v=88a832af" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="tm_render.js?v=9c2dc95f" media="(min-device-width: 1024px)">
-<link rel="preload" as="script" href="tm_panel.js?v=5721defd" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="tm_render.js?v=7ff477cf" media="(min-device-width: 1024px)">
+<link rel="preload" as="script" href="tm_panel.js?v=37bc3f01" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="tm_sched_xray.js?v=b78cf9ad" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="tm_gantt_build.js?v=23c6193e" media="(min-device-width: 1024px)">
 <link rel="preload" as="script" href="tm_gantt_edit.js?v=b44a4f36" media="(min-device-width: 1024px)">
@@ -1026,7 +1026,7 @@ var _DESK = [
   ['print_sheet.js?v=a94a2862'],
   ['wizard_orientation.js?v=ca2dfd97', 'wizard_storeys.js?v=6558c1c2', 'wizard_classify.js?v=f0d0ef31'],
   ['schedule_gate.js?v=6394adef'],
-  ['cpm_schedule.js?v=7340283f', 'shim_bonds.js?v=e86f0e8c', 'gantt_model.js?v=504eb163', 'zone_index.js?v=83db7db4', 'support_sweep.js?v=630afe68', 'tm_core.js?v=88a832af', 'tm_render.js?v=9c2dc95f', 'tm_panel.js?v=5721defd', 'tm_sched_xray.js?v=b78cf9ad', 'tm_gantt_build.js?v=23c6193e', 'tm_gantt_edit.js?v=b44a4f36', 'tm_dash.js?v=76577267', 'tm_lifecycle_api.js?v=9e4db84b', 'time_machine.js?v=467e154e'],
+  ['cpm_schedule.js?v=7340283f', 'shim_bonds.js?v=e86f0e8c', 'gantt_model.js?v=504eb163', 'zone_index.js?v=83db7db4', 'support_sweep.js?v=630afe68', 'tm_core.js?v=88a832af', 'tm_render.js?v=7ff477cf', 'tm_panel.js?v=37bc3f01', 'tm_sched_xray.js?v=b78cf9ad', 'tm_gantt_build.js?v=23c6193e', 'tm_gantt_edit.js?v=b44a4f36', 'tm_dash.js?v=76577267', 'tm_lifecycle_api.js?v=9e4db84b', 'time_machine.js?v=467e154e'],
   ['schedule_read_4d.js?v=3a7e603b'],
   ['info_4d_panel.js?v=ce5e49f4'],
   ['schedule_inject.js?v=dc14d395', 'schedule_sync.js?v=cdc8090c', 'schedule_author_ui.js?v=fd0e2d74'],
@@ -1041,6 +1041,8 @@ function _desk(i) {
   if (i === _DESK.length - 1) console.log('§DESK_GATE phone=' + phone + ' runs=' + _DESK.length + ' files=' + _DESK.reduce(function (n, r) { return n + r.length; }, 0) + ' written=' + _deskWritten);
 }
 </script>
+<!-- §IMPORT_BAR (W-RVT-FILM-READY F1): viewer/import.js moves this bar while it reads a file opened in the Viewer (it was only on the landing page); the status line names the file and step. -->
+<div role="progressbar" aria-label="Reading the file" style="display:none;position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:9400;width:min(560px,92vw);height:6px;background:rgba(128,128,128,.35);border-radius:3px;overflow:hidden;pointer-events:none"><div id="import-progress-bar" style="height:100%;width:0;background:#3b82f6"></div></div>
 <script>_desk(0)</script>
 <script src="light_law.js?v=66f4fbf6" onerror="console.warn('§LOAD_FAIL light_law.js — §LIGHT_LAW_MODULE values missing')"></script>
 <script>_desk(1)</script>
@@ -1066,16 +1068,17 @@ function _desk(i) {
 <script src="../common/help/help_grammar.js?v=1f6eeb69" onerror="console.warn('§LOAD_FAIL help_grammar.js')"></script>
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§LOAD_FAIL help_panel.js')"></script>
-<script src="scene.js?v=8f8a35bf" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
+<script src="import_tables.js?v=1e75aeda" onerror="console.warn('§LOAD_FAIL import_tables.js — Open→Merge disabled')"></script>
+<script src="scene.js?v=41aef651" onerror="console.warn('§LOAD_FAIL scene.js')"></script>
 <script src="panel_nav.js?v=4d42aec1" onerror="console.warn('§LOAD_FAIL panel_nav.js')"></script>
-<script src="helpers.js?v=3487b30b" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
+<script src="helpers.js?v=463c6b2a" onerror="console.warn('§LOAD_FAIL helpers.js')"></script>
 <script src="silhouette_refine.js?v=b2d62a5f" onerror="console.warn('§LOAD_FAIL silhouette_refine.js')"></script>
 <script>_desk(4)</script>
 <script src="surface_r10.js?v=0dced81c" onerror="console.warn('§LOAD_FAIL surface_r10.js — §SURFACE_R10 opening split disabled')"></script>
 <script src="dup_shell.js?v=b89ae7b9" onerror="console.warn('§LOAD_FAIL dup_shell.js')"></script>
 <script src="standin_box.js?v=a2baff61" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
-<script src="streaming.js?v=c1bc5c42" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
-<script src="dlod.js?v=55a1c81e" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
+<script src="streaming.js?v=a6f8210e" onerror="console.warn('§LOAD_FAIL streaming.js')"></script>
+<script src="dlod.js?v=27725f63" onerror="console.warn('§LOAD_FAIL dlod.js')"></script>
 <script src="lod400_upgrade.js?v=6f9d8745" onerror="console.warn('§LOAD_FAIL lod400_upgrade.js')"></script>
 <script src="panels.js?v=895e17e9" onerror="console.warn('§LOAD_FAIL panels.js')"></script>
 <script src="tools.js?v=f36f243f" onerror="console.warn('§LOAD_FAIL tools.js')"></script>
@@ -1241,7 +1244,7 @@ function _desk(i) {
 <script src="info_dxf2bim.js?v=df27caab" onerror="console.warn('§LOAD_FAIL info_dxf2bim.js')"></script>
 <script src="info_class_help.js?v=c1eb833f" onerror="console.warn('§LOAD_FAIL info_class_help.js')"></script>
 <script>_desk(29)</script>
-<script src="schedule_author.js?v=50341e26" onerror="console.warn('§LOAD_FAIL schedule_author.js')"></script>
+<script src="schedule_author.js?v=4dc92543" onerror="console.warn('§LOAD_FAIL schedule_author.js')"></script>
 <!-- §S7-INJECT (TM_4D5D_VARIANCE_LANE §S7-INJECT): "generate the programme once, on the fly" trigger
      + honest progress/persist reporting. Depends on ScheduleAuthor (loaded above) and, lazily at
      call time, window.tm4DTemplate (time_machine.js) / window._4dTemplate — never loads a second
@@ -1294,7 +1297,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=0e9962c0"></script>
+<script src="main.js?v=97e4bffe"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=f11b4da1" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

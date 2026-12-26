@@ -32,7 +32,7 @@
     // colorOpacity (optional, color path): render the highlight colour SEE-THROUGH at this opacity
     // (transparent, depthWrite off) instead of flat opaque — the "usual mesh highlight" look so the
     // item's real material reads through it. null → opaque (legacy).
-    function _buildShapeMeshes(set, color, solidOpacity, colorOpacity, clipPlanes) {
+    function _buildShapeMeshes(set, color, solidOpacity, colorOpacity, clipPlanes, whole) {   // whole: a group selection, every element it counts (§SELECT_WHOLE)
       if (!A.scene || typeof THREE === 'undefined' || !A.ifc2three || !A.meshCache || !set || !set.size) return 0;
       // §PERF: a room/item is a handful of guids — fetch ONLY those (instant) instead of marshalling the
       // whole 122k join through sql.js (the multi-second freeze on the first sub-panel click). Big groups
@@ -40,7 +40,7 @@
       var rows = (set.size <= 1500) ? NF._instRowsForSet(set) : NF._getInstanceRows();
       if (!rows.length) return 0;
       var groups = {}, total = 0, missing = 0;
-      for (var i = 0; i < rows.length && total < NF._HL_CAP; i++) {
+      for (var i = 0; i < rows.length && (whole || total < NF._HL_CAP); i++) {
         var r = rows[i];
         if (r[2] == null || !set.has(r[0])) continue;
         var hash = r[1];

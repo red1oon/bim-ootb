@@ -103,6 +103,7 @@
   // ── Scene state save/restore ──
   var _savedInstanceState = {}; // meshId → { vis, matrices: { idx → Matrix4 } }
   var _savedBatchState = {};    // §S260b: meshId → { vis, slots: [bool, ...] }
+  var _savedVisGen = 0;         // the visibility filters' generation (panels.js) when the state was saved
 
   function saveVisibility() {
     TMS._savedVisibility = [];
@@ -110,6 +111,7 @@
     _savedBatchState = {};
     var app = TMS.A();
     if (!app || !app.scene) return;
+    _savedVisGen = app._visibilityGen | 0;
     app.scene.traverse(function(obj) {
       if (obj.userData && obj.userData.guid) {
         TMS._savedVisibility.push({ obj: obj, vis: obj.visible });
@@ -176,6 +178,13 @@
       s.obj.visible = s.vis;
     });
     TMS._savedVisibility = [];
+    // §TM_FILTER_REAPPLY: what is hidden now is the filters' to say, not the snapshot's (a Find row may have been cleared or chosen while the timeline was open)
+    if (app && app.filterByGuids) {
+      var _gf = app.activeGuidFilter || null, _changed = (app._visibilityGen | 0) !== _savedVisGen;
+      if (_gf || _changed) app.filterByGuids(_gf);
+      if (!_gf && app._applyDiscVisibility && ((app.hiddenDiscs && app.hiddenDiscs.size) || app.activeStoreyFilter)) app._applyDiscVisibility();
+      if (_gf || _changed) console.log('§TM_FILTER_REAPPLY guid_filter=' + (_gf ? _gf.size : 'none') + ' changed_while_open=' + _changed);
+    }
     // §S260b: Restore shadow flags to Sunglass state (not blindly clear)
     var app = TMS.A();
     if (app && app.scene) {
