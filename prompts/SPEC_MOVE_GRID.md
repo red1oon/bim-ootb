@@ -168,3 +168,28 @@ parted (all beam to beam); a page-square line takes 65 of the 261 columns that s
 - `witness_grid_wings_page.js` 6 / 0 (real page, real mouse, Hospital): line C4 pulled 0.5 m: 893 elements moved, 0 wrong ends, 0 moved across, its 24 columns all went, 0 of another wing; Ctrl+Z, redo, reopen exact; "shift everything beyond" refused in words. Break `GWP_BREAK=nowing` fails P3 (a slab of another wing moves).
 - Who else read Hospital's lines as page-square, mended with it: W-GRID-STEP-COST takes a line where `lineOf` says it runs (a step on a wing's line: 43 ms median, was 27 ms on the page-square one; its limit is 50) · `edit_cli --lines` names a wing's lines (`grid_source: 'wings'`, label, wing, normal; W-EDIT-CLI C19b) and C19 is retired: it judged "not rotated" on Hospital and no other resident opens column-framed and unrotated in the page.
 **Open:** what has no direction of its own (670 of the 14,896 commands: slabs, short pieces) is asked by where it stands, so a square slab of a neighbouring wing that reaches under a line is not told apart · the span rule and "shift everything beyond" are refused in words on a wing's line · a walk is not marked anew after a pull (as §12) · furniture and rooms do not follow (as §12) · the 12 places in no wing are held by no line · a wing with few columns in rows gets few lines (A: 3 for 24 places).
+## §14 The default grid and the old engine (W-GRID-ONE-ENGINE; SPEC ONLY, nothing built)
+**Issue:** §3 left two engines: a building's own lines are asked by `grid_carry.js`, the app's A–D × 1–3 lines by `grid_kinematics.js` (787 lines) with its near-the-hand limit. §3 called that a debt. And the default lines are not only a blank model's: **every resident without structural columns opens on them.**
+**Measured 2026-12-26:**
+- In the page (`edit_cli --lines`): SampleHouse, Clinic, HHS, SampleCastle and Terminal answer `system: wall-bearing, grid_source: app-default`, 4 + 3 lines that belong to no wall of theirs. Only the Garage (column lines) and Hospital (wings, §13) get lines of their own. The walls' own lines exist (`swbSemiGridSpec`) and are laid only on request (`edit_cli --own-grid`).
+- The two engines on the same lines, every line pulled 0.5 m both ways, held structural classes (node, the real meshes):
+| model | lines | pulls | same answer | old: commands, pulls that move nothing | new: commands, pulls that move nothing |
+|---|---|---|---|---|---|
+| SampleHouse | default 4 + 3 | 14 | 3 | 22, 8 | 24, 6 |
+| SampleHouse | its walls' 2 + 3 | 10 | 0 | 32, 0 | 54, 0 |
+| Duplex | default 4 + 3 | 14 | 4 | 280, 4 | 306, 6 |
+| Duplex | its walls' 9 + 6 | 30 | 0 | 384, 0 | 606, 0 |
+| Clinic | default 4 + 3 | 14 | 6 | 196, 6 | 2,244, 6 |
+| Clinic | its walls' 21 + 25 | 92 | 0 | 3,410, 0 | 3,400, 0 |
+| HHS | default 4 + 3 | 14 | 0 | 290, 0 | 506, 0 |
+| HHS | its walls' 31 + 19 | 100 | 20 | 702, 0 | 1,084, 0 |
+  The engines agree on almost no pull, on either set of lines (the old ties an element to one line, the new holds it by its two ends: §3's Issue). On the default lines about half the pulls of the small models move nothing at all: the lines stand where no wall is. This counts only that the answers differ; which is right on a wall-bearing building is NOT measured yet (the first step below).
+- Who names the old engine: `bonsai_gridmove.js` (the default lines' drag), `bonsai_itemdrag.js` and the kernel worker (only its two guards, `_isObliqueYaw` / `_hasTilt`), `modeller.html` and `bay_add.js` (only `EDGE_TOL`), `tests/node_page.js`, ten witnesses (six of them prove the engine itself), `modules.json`, `sw.src.js`, `eslint.globals.json`; in the Viewer's tests `poc_redpill_governed_drag.js`, which cannot run since #4369.
+**Direction, from what is already decided (Q2: "lines are derived only when the file states none"; Q3: everything on the line; §3: two engines are a debt):**
+- **§14.1 A wall-bearing building gets its walls' lines** from `layOwn` (source `walls`), after stated and columns / wings; the default lines stay for a model with no building in it.
+- **§14.2 One rule:** every line, the default ones too, is asked by `GridCarry`; the near-the-hand limit goes with the old engine.
+- **§14.3 The guards and the tolerance move to their users' owner** (`grid_carry.js`: it already owns "turned"), then `grid_kinematics.js` and the witnesses that prove only it are removed, with the lines of `modules.json`, `sw.src.js`, `eslint.globals.json`; the lines removed are counted in the pull request.
+**Before any of it is built, to measure (§14.1 first):** on the walls' lines of SampleHouse, Duplex, Clinic and HHS, each pull judged as §12's T2 on walls: every end moves by 0 or the pull, no thickness changes, the walls that touch stay joined or are named, doors and windows stay in their walls. `GridCarry` was written for frames (a line's band is its columns'); a wall "seen across" is held by its centre. If the walls' lines fail this, the rule is taught first.
+**The owner's, one question, when §14.1 is measured:** the published examples (AI Proposer Guide, `edit_cli` on SampleHouse `gx1`, Duplex) are pinned to the default lines and their numbers; with §14.1 their line ids and results change. Re-pin them in the same step, or keep a named switch for the old lines until the guide is rewritten.
+**Witness (W-GRID-ONE-ENGINE):** every resident's lines come from the building (none on `app-default`) · the walls' lines pass the judge above · a blank model's default lines answer by `GridCarry` · no file loads `grid_kinematics.js` · the item-drag and worker guards answer as before, value for value, on W-GRID-ROTATION-GUARD's and W-GRID-TILT-GUARD's own cases.
+
