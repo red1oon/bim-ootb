@@ -113,6 +113,7 @@ const PRECACHE_ASSETS = [
   'modeller_history.js',
   'cut_move.js',
   'bonsai_grid.js',
+  'draw_together.js',
   'grid_carry.js',
   'bonsai_gridmove.js',
   'bonsai_outliner.js',
