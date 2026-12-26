@@ -431,6 +431,55 @@ function swDetectRotation(columns, opts) {
   return out;
 }
 
+// ─── §GRID-WINGS (prompts/SPEC_MOVE_GRID.md §13 — Witness: W-GRID-WINGS): a building of several turns ──
+// ISSUE: swDetectRotation looks for ONE turn. A fan of wings (Hospital: five, at -20 to +10 degrees) has none, so its lines fell back to
+// the page's x and y and ran through no wing. Here the wings are READ: the directions that carry a real share of the wall length (mod 90),
+// each plan position of a column given to the wing whose wall is nearest, and in each wing the lines of swClusterAxis (the same gap and fit as
+// every other building's) in that wing's own frame. No number of wings and no angle is given to it.
+//   walls   [{ d: [dx, dy] unit, len, x, y }]   the run of each wall in plan and its middle (the bridge reads them from the walls' own points)
+//   columns [{ guid, x, y }]                     every column; those of several storeys at one place are ONE position
+// Returns { wings: [{ deg, theta, n, share, walls, positions, columns, lines }], lines: [{ wing, fam, n, pos, lo, hi, a, b, label, on, exact }],
+//           wingOf: { guid: wing }, positions, none, doubt, settled, peaks }.   A line: pos along its unit normal n, lo / hi along [-ny, nx] (Bonsai.grid's slanted shape).
+var SW_WING_BIN_DEG = 0.5;    // the directions are read in half-degree bins; a wing's own angle is the length-weighted mean of its bin and the two beside it
+var SW_WING_SHARE = 0.05;     // a direction is a wing when it carries this share of the wall length (Hospital: the fifth wing 7.6 %, the next direction 1.7 %)
+var SW_WING_DOUBT = 0.6;      // a second wing's wall over 0.6 as near: the position is in doubt, and goes only to the wing on whose line it stands exactly
+var SW_WING_ROW_MIN = 3;      // a line needs three plan positions
+var SW_WING_SAME_PLACE = 0.05;
+function swFindWings(walls, columns, opts) {
+  opts = opts || {};
+  var bin = SW_WING_BIN_DEG, K = Math.round(90 / bin), H = {}, tot = 0, out = { wings: [], lines: [], wingOf: {}, positions: 0, none: 0, doubt: 0, settled: 0, peaks: [] };
+  var wrap = function (k) { return ((k + K / 2) % K + K) % K - K / 2; };
+  var ang = walls.map(function (w) { var a = Math.atan2(w.d[1], w.d[0]) * 180 / Math.PI; return ((a + 45) % 90 + 90) % 90 - 45; });
+  walls.forEach(function (w, i) { var k = wrap(Math.round(ang[i] / bin)); H[k] = (H[k] || 0) + w.len; tot += w.len; });
+  if (!(tot > 0)) return out;
+  var keys = Object.keys(H).map(Number).sort(function (p, q) { return H[q] - H[p] || Math.abs(p) - Math.abs(q) || p - q; }), used = {};
+  keys.forEach(function (k) { if (used[k]) return; var s = 0, m = 0; [-1, 0, 1].forEach(function (j) { var q = wrap(k + j); if (!used[q] && H[q]) { s += H[q]; m += H[q] * j; used[q] = 1; } }); out.peaks.push({ deg: (k + m / s) * bin, len: s, share: s / tot }); });
+  var W = out.peaks.filter(function (p) { return p.share >= SW_WING_SHARE; }).sort(function (p, q) { return p.deg - q.deg; });
+  var off = function (a, b) { var d = Math.abs(a - b) % 90; return Math.min(d, 90 - d); };
+  W.forEach(function (g, i) { var th = g.deg * Math.PI / 180; out.wings.push({ deg: g.deg, theta: th, n: [Math.cos(th), Math.sin(th)], share: g.share, walls: walls.filter(function (_, j) { return off(ang[j], g.deg) <= 2 * bin; }), positions: 0, columns: 0, lines: 0 }); });
+  if (out.wings.length < 2) { out.wings.forEach(function (g) { g.walls = g.walls.length; }); return out; }
+  var P = []; columns.forEach(function (c) { var p = null; for (var i = 0; i < P.length && !p; i++) if (Math.abs(P[i].x - c.x) < SW_WING_SAME_PLACE && Math.abs(P[i].y - c.y) < SW_WING_SAME_PLACE) p = P[i]; if (!p) { p = { x: c.x, y: c.y, guids: [], wing: -1, doubt: false }; P.push(p); } p.guids.push(c.guid); });
+  out.positions = P.length;
+  var segd = function (p, w) { var t = Math.max(-w.len / 2, Math.min(w.len / 2, (p.x - w.x) * w.d[0] + (p.y - w.y) * w.d[1])); return Math.hypot(p.x - w.x - t * w.d[0], p.y - w.y - t * w.d[1]); };
+  P.forEach(function (p) { var d = out.wings.map(function (g) { var m = Infinity; g.walls.forEach(function (w) { var q = segd(p, w); if (q < m) m = q; }); return m; }), o = d.map(function (_, i) { return i; }).sort(function (a, b) { return d[a] - d[b] || a - b; });
+    if (!isFinite(d[o[0]])) return; p.doubt = d[o[1]] > 0 ? d[o[0]] / d[o[1]] > SW_WING_DOUBT : true; if (p.doubt) out.doubt++; else p.wing = o[0]; });
+  var gap = opts.gapTol != null ? opts.gapTol : SW_GRID_GAP_TOL, spanMax = opts.spanMax != null ? opts.spanMax : SW_GRID_SPAN_MAX;
+  out.wings.forEach(function (g, gi) { [g.n, [-g.n[1], g.n[0]]].forEach(function (n, fam) {
+    var al = [-n[1], n[0]], mine = P.filter(function (p) { return p.wing === gi; }).map(function (p) { return { p: p, u: p.x * n[0] + p.y * n[1] }; }).sort(function (a, b) { return a.u - b.u; });
+    var at = 0; swClusterAxis(mine.map(function (q) { return q.u; }), gap, spanMax, 'median').forEach(function (c) { var M = mine.slice(at, at + c.members.length); at += c.members.length; if (M.length < SW_WING_ROW_MIN) return;
+      var v = M.map(function (q) { return q.p.x * al[0] + q.p.y * al[1]; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v); if (hi - lo < 2 * gap) return;
+      out.lines.push({ wing: gi, fam: fam, n: n, al: al, pos: c.value, lo: lo, hi: hi, on: M.length, exact: M.filter(function (q) { return Math.abs(q.u - c.value) < SW_GRID_EXACT_TOL; }).length, span: c.span }); }); }); });
+  // a position in doubt: to the one wing on whose line it stands exactly, within that line's reach; else to none
+  P.forEach(function (p) { if (!p.doubt) return; var hit = {}, n = 0; out.lines.forEach(function (l) { var u = p.x * l.n[0] + p.y * l.n[1], v = p.x * l.al[0] + p.y * l.al[1]; if (Math.abs(u - l.pos) < SW_GRID_EXACT_TOL && v > l.lo - spanMax && v < l.hi + spanMax && !hit[l.wing]) { hit[l.wing] = 1; n++; } });
+    if (n === 1) { p.wing = +Object.keys(hit)[0]; out.settled++; } });
+  var nth = {}; out.lines.forEach(function (l) { var k = l.wing + ':' + l.fam, i = nth[k] = (nth[k] || 0) + 1, g = out.wings[l.wing]; g.lines++;
+    l.label = String.fromCharCode(65 + l.wing) + (l.fam ? (i <= 26 ? String.fromCharCode(96 + i) : String.fromCharCode(96 + Math.floor((i - 1) / 26)) + String.fromCharCode(97 + (i - 1) % 26)) : String(i));
+    l.a = [l.pos * l.n[0] + l.lo * l.al[0], l.pos * l.n[1] + l.lo * l.al[1]]; l.b = [l.pos * l.n[0] + l.hi * l.al[0], l.pos * l.n[1] + l.hi * l.al[1]]; delete l.al; });
+  P.forEach(function (p) { if (p.wing < 0) { out.none++; return; } var g = out.wings[p.wing]; g.positions++; g.columns += p.guids.length; p.guids.forEach(function (x) { out.wingOf[x] = p.wing; }); });
+  out.wings.forEach(function (g) { g.walls = g.walls.length; });
+  return out;
+}
+
 // ─── Convenience: derive + walk in one call ──────────────────
 // §ROW7-ROT: when a rotation is measured AND supported, the column list is rotated into the lattice frame and the
 // EXISTING derive/walk/girder steps run unchanged there — walked x/y and every girder datum are then FRAME coordinates
@@ -451,7 +500,7 @@ function swWalkSkeleton(columns, opts) {
 var _swApi = {
   SW_PREFIX: SW_PREFIX, SW_GRID_GAP_TOL: SW_GRID_GAP_TOL, SW_GRID_SPAN_MAX: SW_GRID_SPAN_MAX,
   SW_GRID_ROT_BIN_DEG: SW_GRID_ROT_BIN_DEG, SW_GRID_ROT_MIN_DEG: SW_GRID_ROT_MIN_DEG, SW_GRID_EXACT_TOL: SW_GRID_EXACT_TOL,
-  swToFrame: swToFrame, swToWorld: swToWorld, swDetectRotation: swDetectRotation,
+  swToFrame: swToFrame, swToWorld: swToWorld, swDetectRotation: swDetectRotation, swFindWings: swFindWings, SW_WING_SHARE: SW_WING_SHARE,
   swClusterAxis: swClusterAxis, swDeriveGrid: swDeriveGrid, swDeriveSemiGrid: swDeriveSemiGrid, swNearest: swNearest,
   swWalkColumns: swWalkColumns, swWalkGirders: swWalkGirders, swWalkSkeleton: swWalkSkeleton,
   SW_SPAN_RULES: SW_SPAN_RULES, swCheckGirder: swCheckGirder, swConforms: swConforms,

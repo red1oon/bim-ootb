@@ -180,7 +180,7 @@
     // The engine's gridLines = the authoring grid's x + y lines, with a back-map gridId -> {axis, index}.
     gridLines() {
       const G = window.Bonsai.grid; this._map = {};   // where each runs: Bonsai.grid.lineOf, the one owner; n only when it is not square to the page (§12)
-      const lines = G.allLines().map(l => { this._map[l.id] = { axis: l.axis, index: +l.id.slice(2) }; const o = { id: l.id, axis: l.axis, pos: l.pos, lo: l.lo, hi: l.hi }; if (G.theta || l.axis === 'n') o.n = l.n; return o; });
+      const lines = G.allLines().map(l => { this._map[l.id] = { axis: l.axis, index: +l.id.slice(2) }; const o = { id: l.id, axis: l.axis, pos: l.pos, lo: l.lo, hi: l.hi }; if (G.theta || l.axis === 'n') o.n = l.n; if (l.wing != null) o.wing = l.wing; return o; });
       return lines;
     },
 
@@ -194,6 +194,7 @@
       const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
       const flat = e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }), E = this.elementData().map(flat), sets = window.GridCarry.stand(this.elementData(this._FURNITURE).map(flat), E);
       const L = this.gridLines(); if (L.some(l => l.n)) { const M = this._buildMeshByFid(); E.forEach(e => { const m = M[e.guid]; if (m) e.pts = m.geometry.attributes.position.array; e.tilted = e.turned; }); }   // §12: a turned line reads the points
+      const WO = window.Bonsai.grid.wingOf, GB = window.__arcGuidByFid; if (WO && GB) E.forEach(e => { const g = GB[e.guid]; if (g != null && WO[g] != null) e.wing = WO[g]; });   // §13: a column knows its wing
       const joined = window.GridCarry.runs(E); if (joined) console.log(TAG + ' §GRID-CARRY short pieces joined into runs=' + joined);
       if (sets.length) console.log(TAG + ' §GRID-FURNITURE pieces=' + sets.reduce((n, S) => n + S.of.length, 0) + ' sets=' + sets.length + ' against a wall x=' + sets.filter(S => S.hold.x != null).length + ' y=' + sets.filter(S => S.hold.y != null).length);
       return { E, sets, L, turned: E.filter(e => e.turned).length };
@@ -365,7 +366,7 @@
     async commit(gridId, delta, extra) {
       const preview = this.previewCommands(gridId, delta);
       let commands = preview.commands, riders = preview.riders;
-      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = G0.source === 'stated' && m0 ? { grid: 'stated', label: G0.lineById(gridId).label } : {};   // §GRID-OWN
+      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = (G0.source === 'stated' || G0.source === 'wings') && m0 ? { grid: G0.source, label: G0.lineById(gridId).label } : {};   // §GRID-OWN
       if (this.lastRefused && this.lastRefused.length) { const f = this.lastRefused[0]; throw new Error('§GRID-CARRY refused: #' + f.guid + ' is ' + f.len.toFixed(2) + ' m long and would have nothing left' + (this.lastRefused.length > 1 ? ' [+' + (this.lastRefused.length - 1) + ' more]' : '') + ' — drag less'); }
       // §DAGEVU: an honest refusal is a hard stop, never a fabricated resolution — nothing is committed. The thrown
       // message lands in modeller.html's existing catch → status 'FAIL …' with the drag still armed, so the user

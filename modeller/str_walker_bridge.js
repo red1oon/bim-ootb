@@ -125,6 +125,27 @@
     return walls;
   }
 
+  // §GRID-WINGS (prompts/SPEC_MOVE_GRID.md §13 — Witness: W-GRID-WINGS): the wings of a building of several turns, or null. How a wall runs is read from its own
+  // points (GridCarry.way, the one reader of "which way does it run"); the finding is str_walker.js swFindWings. Without the walls' real points nothing is found, and that is said.
+  function _readWings(db, opts, cols) {
+    var C = _getCrossEdges(), GC = (typeof window !== 'undefined' && window.GridCarry) || (typeof require === 'function' ? (function () { try { return require('./grid_carry.js'); } catch (e) { return null; } })() : null);
+    if (!C || !C.readWorldPoints || !GC || !SW.swFindWings) return null;
+    var res = db.exec("SELECT guid FROM elements_meta WHERE ifc_class IN ('IfcWall','IfcWallStandardCase')");
+    if (!res.length) return null;
+    var want = {}; res[0].values.forEach(function (r) { want[r[0]] = 1; });
+    var pts = C.readWorldPoints(db, opts && opts.geoDb, opts && opts.geoIndex, want), walls = [];
+    Object.keys(pts).forEach(function (g) { var p = pts[g], d = GC.way(p); if (!d) return; var u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (var i = 0; i + 1 < p.length; i += 3) { var u = p[i] * d[0] + p[i + 1] * d[1], v = p[i + 1] * d[0] - p[i] * d[1]; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+      var um = (u0 + u1) / 2, vm = (v0 + v1) / 2; walls.push({ d: d, len: u1 - u0, x: um * d[0] - vm * d[1], y: um * d[1] + vm * d[0] }); });
+    if (!walls.length) { console.log('§STRWALK-WINGS not judged: no wall with real points (' + res[0].values.length + ' walls in the file)'); return null; }
+    var f = SW.swFindWings(walls, cols, opts);
+    console.log('§STRWALK-WINGS walls read=' + walls.length + ' of ' + res[0].values.length + ' directions with a real share=' + f.wings.length + ' [' + f.wings.map(function (g) { return g.deg.toFixed(1) + '° ' + (100 * g.share).toFixed(1) + '%'; }).join(', ') + ']' +
+      ' next=' + (f.peaks.filter(function (p) { return p.share < SW.SW_WING_SHARE; }).slice(0, 1).map(function (p) { return p.deg.toFixed(1) + '° ' + (100 * p.share).toFixed(1) + '%'; })[0] || 'none') +
+      (f.wings.length < 2 ? ' — one turn: the lines of today' : ' positions=' + f.positions + ' (of ' + cols.length + ' columns) in doubt=' + f.doubt + ' settled by an exact line=' + f.settled + ' in no wing=' + f.none + ' lines=' + f.lines.length +
+        ' per wing ' + f.wings.map(function (g, i) { return String.fromCharCode(65 + i) + ':' + g.positions + 'pos/' + g.lines + 'lines'; }).join(' ') + ' columns on a line exactly (5 mm)=' + f.lines.reduce(function (n, l) { return n + l.exact; }, 0) + ' of ' + f.lines.reduce(function (n, l) { return n + l.on; }, 0)));
+    return f.wings.length >= 2 && f.lines.length ? f : null;
+  }
+
   // Init the walker state from the opened building. AUTO-PICK the grid source (the noted follow-up):
   //   • STR columns present  → column-framed: swWalkSkeleton (grid from columns, walk girders).
   //   • no STR columns       → wall-bearing (ARC-only drop): swDeriveSemiGrid from ARC walls = the
@@ -155,6 +176,7 @@
         (base.grid.lineFit && base.grid.lineFit !== 'mean' ? ' lineFit=' + base.grid.lineFit : '') +
         (base.grid.theta ? ' rot=' + base.grid.thetaDeg.toFixed(3) + '°' : ''));
       _logRotation(base.grid.rotation, cols.length);
+      _state.wings = _readWings(db, opts, cols);   // §GRID-WINGS: null for a building of one turn
       return _state;
     }
     // ARC-only / wall-bearing: derive the SEMI-GRID from ARC walls, fabricate no column skeleton.
@@ -369,6 +391,15 @@
     return { xs: xs, ys: ys, xlabels: lab(xs.length, true), ylabels: lab(ys.length, false), columnDerived: true, z: isFinite(z) ? z : 0, theta: t, centroid: { x: c0.x, y: c0.y } };   // theta: the lines run turned with the building (SPEC_MOVE_GRID.md §12)
   }
 
+  // §GRID-WINGS (SPEC_MOVE_GRID.md §13): the lines of a building of several turns, wing by wing, as a spec of Bonsai.grid: every line is one of its `slanted` kind (its own normal, its own reach).
+  // null for every other building: its lines are swbGridSpec's.
+  function swbWingSpec() {
+    if (!_state || !_state.wings) return null;
+    var f = _state.wings, z = Infinity; _state.base0.walked.forEach(function (w) { var bb = _state.colBbox[w.srcGuid]; var q = w.z - (bb ? bb.bz / 2 : 0); if (q < z) z = q; });
+    return { source: 'wings', xs: [], ys: [], xlabels: [], ylabels: [], z: isFinite(z) ? z : 0, wingOf: f.wingOf,
+             slanted: f.lines.map(function (l) { return { n: l.n, pos: l.pos, lo: l.lo, hi: l.hi, a: l.a, b: l.b, label: l.label, wing: l.wing }; }) };
+  }
+
   // A wall-bearing building's own lines: the semi-grid swbInit derived from its walls (swDeriveSemiGrid). Not laid automatically: a person's Move Grid on a wall-bearing building keeps
   // the app's default grid, which existing edits and witnesses rely on. A caller that must not call a default grid the building's own asks for this (edit_cli --own-grid). null otherwise.
   function swbSemiGridSpec() {
@@ -377,7 +408,7 @@
     return { xs: g.xLines.slice(), ys: g.yLines.slice(), source: _state.gridSource };
   }
 
-  var api = { swbGateInfo: swbGateInfo, swbGridSpec: swbGridSpec, swbSemiGridSpec: swbSemiGridSpec, swbInit: swbInit, swbOnGridMove: swbOnGridMove, swbReplay: swbReplay, swbRenderOps: swbRenderOps, swbCanopyOps: swbCanopyOps, swbTabData: swbTabData };
+  var api = { swbGateInfo: swbGateInfo, swbGridSpec: swbGridSpec, swbWingSpec: swbWingSpec, swbSemiGridSpec: swbSemiGridSpec, swbInit: swbInit, swbOnGridMove: swbOnGridMove, swbReplay: swbReplay, swbRenderOps: swbRenderOps, swbCanopyOps: swbCanopyOps, swbTabData: swbTabData };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 })();

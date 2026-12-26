@@ -288,20 +288,20 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="viewer_db_export.js?v=4cc9886e" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=67fb4415" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<script src="bonsai_grid.js?v=7502bb79" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
-<script src="grid_carry.js?v=c078f76f" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="grid_carry.js?v=8a06e6fd" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
-<script src="bonsai_gridmove.js?v=2aa7fa36" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="bonsai_gridmove.js?v=ca141948" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
 <script src="bom_tree.js?v=1a2e7fb0" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree.js')"></script>
 <script src="bom_tree_outliner.js?v=1469245d" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
 <!-- Cross-edges: the typed SDG lateral edges (abuts/...) derived on-the-fly from the bbox substrate. -->
-<script src="cross_edges.js?v=1b92b819" onerror="console.warn('§XEDGE LOAD_FAIL cross_edges.js')"></script>
+<script src="cross_edges.js?v=b30abf04" onerror="console.warn('§XEDGE LOAD_FAIL cross_edges.js')"></script>
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
@@ -319,17 +319,17 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="save_catalog.js?v=77435247" onerror="console.warn('§SAVE LOAD_FAIL save_catalog.js')"></script>
 <!-- STR Walker (STR_ROUTEWALKING_SPEC.md): STR is a WALKED discipline. Open an STR building → walk the structure
      (skeleton f(grid) + tessellated systems); a grid drag re-walks + surfaces a cited structural exception. -->
-<script src="str_walker.js?v=6632b620" onerror="console.warn('§STRWALK LOAD_FAIL str_walker.js')"></script>
+<script src="str_walker.js?v=58bd9aae" onerror="console.warn('§STRWALK LOAD_FAIL str_walker.js')"></script>
 <script src="walker_confidence.js?v=8ecd4f4e" onerror="console.warn('§STRWALK LOAD_FAIL walker_confidence.js')"></script>
 <!-- §GEOMAP-WIRE (RESUME_IFC_BOM_GEOMAPPING.md §WIRE-SPEC): IFC→BOM classifier + bridge — AUDIT-ONLY channel
      (op substrate provably untouched, W-GEOMAP-WIRE W1). Load-failure tolerant: the ARC seed gates on
      window.GeomapBridge && gmReady(), so a missing/failed script just means "no audit", never a broken seed. -->
 <script src="../geomapping/classify_geom.js?v=fd414332" onerror="console.warn('§GEOMAP LOAD_FAIL classify_geom.js')"></script>
 <script src="../geomapping/geomap_bridge.js?v=b3b134e8" onerror="console.warn('§GEOMAP LOAD_FAIL geomap_bridge.js')"></script>
-<script src="str_walker_bridge.js?v=821ba8b5" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
+<script src="str_walker_bridge.js?v=17aff675" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=68d60597" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=a5fd207f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -2696,6 +2696,7 @@ function gsgBegin(gl) {
   const GS = window.GridSpanGate; if (!GS || !window.swbGateInfo) return;
   const info = window.swbGateInfo();
   if (!info || info.system !== 'column-framed' || !info.base0) { console.log('§GRID-SPAN system=' + (info ? info.system : 'none') + ' skip — a wall-bearing grid has no beam span rule'); return; }
+  if (window.Bonsai.grid.source === 'wings') { console.log('§GRID-SPAN grid=wings skip — the span rule knows one lattice; on lines laid wing by wing it is not judged (SPEC_MOVE_GRID.md §13)'); return; }
   if (!window.Bonsai.grid._columnDerived) { console.log('§GRID-SPAN grid=authored skip — the span gate judges a COLUMN-derived grid only'); return; }
   const m = window.Bonsai.gridmove._map && window.Bonsai.gridmove._map[gl.id]; if (!m) return;
   const mi = gsgMaterial();
@@ -2936,6 +2937,7 @@ function _erSpanState() {
   const GS = window.GridSpanGate, info = window.swbGateInfo && window.swbGateInfo();
   if (!GS) return { refused: 'the span check did not load' };
   if (!info || info.system !== 'column-framed' || !info.base0) return { refused: 'no column frame: this grid has no walked girders to judge' };
+  if (window.Bonsai.grid.source === 'wings') return { refused: 'lines laid wing by wing: the span rule knows one lattice and is not judged here yet' };
   if (!window.Bonsai.grid._columnDerived) return { refused: 'an authored grid: spans are judged on a column-derived grid only' };
   const mi = gsgMaterial();
   if (!mi.material) return { refused: 'the material could not be read from the building, and is not guessed' };
@@ -3061,7 +3063,7 @@ window.__gridShift = async (id, delta) => {
   try { await _ensureBayAdd(); } catch (e) { setStat('FAIL ' + e.message); return null; }
   const GM = window.Bonsai.gridmove, G = window.Bonsai.grid, t0 = performance.now(); GM.gridLines(); const m = GM._map[id];
   if (!m) { setStat('FAIL no grid line ' + id); return null; }
-  if (m.axis === 'n') { setStat('FAIL ' + G.nameOf(id) + ' runs at a slant: shifting everything beyond it is not built, drag it with Move Grid'); return null; }
+  if (m.axis === 'n') { setStat('FAIL ' + G.nameOf(id) + (G.source === 'wings' ? ' is a line of one wing' : ' runs at a slant') + ': shifting everything beyond it is not built, drag it with Move Grid'); return null; }
   if (Math.abs(delta || 0) < 0.05) { console.log('§EDIT_REPORT NO-OP delta=' + (delta || 0).toFixed(3) + ' — nothing committed, nothing judged'); return null; }
   const info = window.swbGateInfo && window.swbGateInfo(), th = (info && info.theta) || 0, c0 = (info && info.centroid) || { x: 0, y: 0 }, world = m.axis === 'x' ? G.xs : G.ys;
   const lines = world.map(w => (m.axis === 'x' ? window.swToFrame(w, c0.y, th)[0] : window.swToFrame(c0.x, w, th)[1]));   // the same world-to-lattice projection as the walker (_frameDatum)

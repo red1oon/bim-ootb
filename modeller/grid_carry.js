@@ -71,9 +71,11 @@
   function along(elements, lines, id, d) {
     var L = lines.find(function (l) { return l.id === id; }); if (!L) return { commands: [], refused: [], moved: 0, stretched: 0 };
     var n = L.n, key = n[0].toFixed(6) + ',' + n[1].toFixed(6), run = {}, low = {};
-    var fam = lines.filter(function (l) { return l.n && l.n[0] * n[0] + l.n[1] * n[1] > 1 - 1e-6; }).map(function (l) { return { id: l.id, axis: 'x', pos: l.pos, lo: l.lo, hi: l.hi }; });
+    var fam = lines.filter(function (l) { return l.n && l.n[0] * n[0] + l.n[1] * n[1] > 1 - 1e-6 && (L.wing == null || l.wing === L.wing); }).map(function (l) { return { id: l.id, axis: 'x', pos: l.pos, lo: l.lo, hi: l.hi }; });   // §13: a wing's line has its neighbours in its own wing
     var E = elements.map(function (e) { if (!e.fr || e.frKey !== key) { e.fr = frame(e, n); e.frKey = key; } var f = e.fr, b = f.box; low[e.guid] = b[0]; var g = { guid: e.guid, cls: e.cls, box: b, turned: !!e.tilted || (f.oblique && !FLAT.test(e.cls || '')) };
       if (e.runKey != null) { var r = run[e.runKey] = run[e.runKey] || b.slice(); for (var k = 0; k < 6; k += 2) { r[k] = Math.min(r[k], b[k]); r[k + 1] = Math.max(r[k + 1], b[k + 1]); } g.run = r; } return g; });
+    // §13 (Witness: W-GRID-WINGS): a line of a wing acts in its wing only. A column given to a wing is that wing's, however it is shaped; anything else that runs neither along nor across the wing is another wing's (or a true diagonal). Neither is asked.
+    if (L.wing != null) { var skip = {}; elements.forEach(function (e) { if (e.wing != null ? e.wing !== L.wing : e.fr && e.fr.oblique) skip[e.guid] = 1; }); E = E.filter(function (g) { return !skip[g.guid]; }); }
     var out = plan(E, fam, id, d); out.commands.forEach(function (c) { c.axis = 'n'; c.n = [n[0], n[1]]; if (c.action === 'SCALE') c.low = low[c.guid]; }); return out;   // low: the element's own low edge along n, for who shows or judges the stretch without its points
   }
   // §8 furniture (Witness: W-GRID-FURNITURE). across(b, a): the box is seen across axis a (its thickness lies along it, THIN at most: the box of a slanting wall is wide both ways and is no place to stand against), as a wall that a line on that axis moves whole.

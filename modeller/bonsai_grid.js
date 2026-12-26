@@ -32,7 +32,7 @@
     theta: 0, centroid: { x: 0, y: 0 },
     lineOf(axis, i, offset) {
       const o = offset || 0;
-      if (axis === 'n') { const L = this.slanted[i]; if (!L) return null; return { id: 'gn' + i, axis, n: L.n, pos: L.pos + o, lo: L.lo, hi: L.hi, a: [L.a[0] + o * L.n[0], L.a[1] + o * L.n[1]], b: [L.b[0] + o * L.n[0], L.b[1] + o * L.n[1]], label: L.label }; }
+      if (axis === 'n') { const L = this.slanted[i]; if (!L) return null; return { id: 'gn' + i, axis, wing: L.wing, n: L.n, pos: L.pos + o, lo: L.lo, hi: L.hi, a: [L.a[0] + o * L.n[0], L.a[1] + o * L.n[1]], b: [L.b[0] + o * L.n[0], L.b[1] + o * L.n[1]], label: L.label }; }
       const X = axis === 'x', v = (X ? this.xs : this.ys)[i]; if (v == null) return null;
       const label = (X ? this.xlabels : this.ylabels)[i], id = 'g' + axis + i;
       if (!this.theta) { const r = this.span(axis, i), own = (X ? this.xreach : this.yreach)[i]; return { id, axis, n: X ? [1, 0] : [0, 1], pos: v + o, lo: own ? own[0] : null, hi: own ? own[1] : null, a: X ? [v + o, r[0]] : [r[0], v + o], b: X ? [v + o, r[1]] : [r[1], v + o], label }; }
@@ -53,6 +53,7 @@
       this.z = (spec.z != null) ? spec.z : 0;
       this._isDefault = !given;   // §GRID-SPAN-GATE: true only for the untouched no-arg default (modeller.html boot) — a user/witness-authored grid is never replaced
       this.source = spec.source || (given ? (spec.columnDerived ? 'columns' : 'authored') : 'default');   // §GRID-OWN
+      this.wingOf = spec.wingOf || null;   // §13: file guid -> its wing, on a grid of wings
       this.xreach = spec.xreach || this.xs.map(() => null); this.yreach = spec.yreach || this.ys.map(() => null);   // a stated line's own [from, to]; null = across the whole grid
       this._baseXreach = this.xreach.slice(); this._baseYreach = this.yreach.slice(); this._baseSlanted = spec.slanted || []; this.slanted = this._baseSlanted.slice(); this.theta = Math.abs(spec.theta || 0) > 1e-9 ? spec.theta : 0; this.centroid = spec.centroid || { x: 0, y: 0 };
       this._columnDerived = !!spec.columnDerived;            // §GRID-SPAN-GATE: lines were measured from the building's own columns (swbGridSpec)
@@ -70,11 +71,14 @@
       if (!this._isDefault) return this.source;
       const O = window.Bonsai && window.Bonsai.oplog, other = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.gridId && o.parameters.grid !== 'stated').length : 0;
       const cols = window.swbGridSpec ? window.swbGridSpec() : null, st = this.stated;
-      if (st && !other) {
+      // §13 (W-GRID-WINGS): a building of several turns gets its lines wing by wing; a log with moves made on the page-square lines keeps those lines
+      const wings = window.swbWingSpec ? window.swbWingSpec() : null, onWings = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.grid === 'wings').length : 0, plain = other - onWings;
+      if (wings && !plain && (!st || onWings)) { this.define(wings); console.log(TAG + '-OWN source=wings lines=' + wings.slanted.length + ' wings=' + new Set(wings.slanted.map(l => l.wing)).size + ' (each pulled along its own direction, in its own wing)' + (cols ? ' — in place of ' + cols.xs.length + ' + ' + cols.ys.length + ' lines square to the page' : '')); }
+      else if (st && !other) {
         let z = cols ? cols.z : null; if (z == null) { const g = window.Bonsai.group && window.Bonsai.group(), b = g && g.children.length ? new window.THREE.Box3().setFromObject(g) : null; z = b && isFinite(b.min.z) ? b.min.z : 0; }
         this.define(Object.assign({}, st, { z }));
         console.log(TAG + '-OWN source=stated xs=' + st.xs.length + ' ys=' + st.ys.length + ' slanted=' + st.slanted.length + (st.slanted.length ? ' (pulled along their own direction)' : '') + ' labels=' + st.xlabels.concat(st.ylabels).join(','));
-      } else if (cols) { this.define(cols); console.log('§GRID-SPAN grid=column-derived xs=' + cols.xs.length + ' ys=' + cols.ys.length + ' (the walker\'s measured lattice; was the default A–D×1–3)' + (st ? ' — the file states a grid, but ' + other + ' move(s) in this log were made on these lines' : '')); }
+      } else if (cols) { this.define(cols); if (wings) console.log(TAG + '-OWN the building has wings, but ' + plain + ' move(s) in this log were made on the lines square to the page: those lines are kept'); console.log('§GRID-SPAN grid=column-derived xs=' + cols.xs.length + ' ys=' + cols.ys.length + ' (the walker\'s measured lattice; was the default A–D×1–3)' + (st ? ' — the file states a grid, but ' + other + ' move(s) in this log were made on these lines' : '')); }
       this.foldFromOplog();   // a moved line stands where it was moved to
       return this.source;
     },
