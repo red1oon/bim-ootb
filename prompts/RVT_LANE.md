@@ -2581,3 +2581,14 @@ A partition is stored as many separately packed members. Two tables: one row per
 - **As tables (`il_db.py`, one SQLite file a model, asked beside the results table of §RVT-FACTS-DB):** the saved-graphics records of 162 not-drawn elements of Architecture sit in members that take 3.1 MB packed in all, in 26 streams.
 - **Next form, not built:** read only a member's own bytes from the stored stream (the gaps of a chunked stream must be mapped first) and open without loading the whole file: USE would then cost megabytes, not the file.
 - **What it is not:** a faster first open, or the Viewer's store (`LargeRVT.md` R4).
+
+## §RVT-POINT-NORMALS — patch 0014, SPEC 2026-12-27 (Jebel's 243 stand-in boxes, worked by the reason that holds each; written before the product patch)
+**How the reason was chosen (private `runs/boxes2/`):** "shared edge surface samples disagree" is named by the most boxes (66) but is a companion: loosened like patch 0013's limit, in a whole read of all 19 models, it frees ONE box and the others show another reason (`all19.log`). No patch from it. By the reason that stands alone, the first with a plain cause is "unsupported normal binding 0 of FacetedTopology##": 25 boxes on Jebel (Signage, Structure).
+**Fault, measured from the copy-free index (`fb_*.log`):** these are saved FACETED meshes (points, triangles) that carry ONE NORMAL A POINT (binding 0, as many normals as points; classes FacetedTopology12 and FacetedTopology45). The reader draws a faceted mesh only when it carries one normal a facet (binding 2), where it checks that each follows its triangle's winding, or none at all in the first class.
+**Rule:** a mesh with binding 0, in a class other than the first, with exactly one normal a point, is drawn with those normals. The same safeguard against a misread mesh, fitted to normals at points: at every corner of every triangle the stored normal must lie on the winding's side (within 90 degrees); else it stays refused with "stored normals of … do not follow the winding".
+**Claims, witness W-RVT-POINT-NORMALS (whole reads, the hardened board against Revit's export):**
+- PN1 each element that named this stop alone leaves the refused list and is right on its own bar, or is counted apart with its measure.
+- PN2 no element that was right is not right after, on the models that change.
+- PN3 the models with no such mesh: the same refusals and the same bodies.
+- RED: the reader before the patch refuses every one of them.
+- INCONCLUSIVE, never PASS, where nothing was judged.
