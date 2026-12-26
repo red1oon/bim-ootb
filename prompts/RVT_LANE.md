@@ -2529,3 +2529,30 @@ Unpack the file once, keep a table of where every record sits (id, class, partit
 - **IX3 cost of building it:** 7.9 GB peak, 4.8 GB on disk, 392 s on a disk that was 95 % full, 86 C and writing 8 MB/s: those seconds measure the disk (22 s of processor at the moment it was looked at).
 - **A better form, not built:** the file is 877 packed pieces, half of them under 0.15 MB unpacked. A table that points into the original `.rvt` needs no unpacked copy; the 51 sit in 18 pieces, 1.1 of 4.8 GB, one piece being nearly all of it.
 - **What it is not:** it does not make the first open faster, and it is not the Viewer's store (`LargeRVT.md` R4, not built).
+
+## §RVT-PLANE-EDGE-LIMIT — patch 0013, SPEC 2026-12-26 night (the 2 roofs of Architecture still refused; written before the product patch)
+**Fault, measured from the record index (private `runs/roof2/`, `per_*.out`):** both roofs are refused with one reason, "shared curved edge leaves adjacent plane". The stop (`native_saved_mesh.rs` `refined_plane_edge`) asks that a saved sample of a curved face's edge lie within 1e-7 ft (0.00003 mm) of the neighbour plane. The roofs' samples lie 0.0003 to 0.0023 mm off: rounding in the file, not a gap.
+**Who names this stop, 19 models:** 26 elements on five models (Architecture 5, S08 1, S10 4, S11 3, S12 13). With the stop lifted altogether 15 draw whole, and those 15 are all within 0.0023 mm; the other 11 (0.00006 to 0.126 mm) are stopped by another check of the reader.
+**Rule:** the limit becomes a tenth of the reader's own chord bar (`EDGE_SAGITTA / 10` = 2.5e-5 ft = 0.0076 mm). The next check, that the projected samples equal the plane's own saved ones, is untouched. At this limit the index gives the same 15 as with no limit.
+**Claims, witness W-RVT-PLANE-EDGE-LIMIT (whole reads; the index is not the judge):**
+- PE1 each of the 15 leaves the refused list and is right by the hardened board against Revit's export, or is counted apart with its measure.
+- PE2 no element that was right is not right after, on the five models.
+- PE3 the other 14 models: the IFC text equals the reader's before but for the run stamps.
+- RED: the reader before the patch refuses all 15.
+- INCONCLUSIVE, never PASS, where nothing was judged.
+
+### RESULT §RVT-PLANE-EDGE-LIMIT 2026-12-26 night — W-RVT-PLANE-EDGE-LIMIT **PASS** on two public samples (private logs `runs/roof2/`: `all19.log`, `board13_*.log`, `db13.log`, `w13_*.log`, `page13_open.log`)
+All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013, judged by the hardened board against Revit's own export and by `after_patch.py --changed`.
+| model | elements whose drawing changed | before -> now | right on its own bar |
+|---|---|---|---|
+| Architecture (private) | 2 roofs | body off its bar -> right (19.338 of 19.338 m2, 0.30851 of 0.30851 m3 each) | 2,078 -> 2,080 |
+| S10 (public, Golden Nugget building services) | 3 sanitary fixtures | stand-in box -> right (2.0117 of 2.0066 m2) | 5,447 -> 5,450 |
+| S12 (public, Golden Nugget architecture) | 9 of the same fixture | stand-in box -> right | 2,307 -> 2,316 |
+| S11 (public, Snowdon Towers Architectural) | 1 railing | no body -> a body, 4.497 of 4.482 m2, over its own 1.3 mm bar: **not right, counted apart** | 5,621 -> 5,621 |
+- **PE1:** 14 of the 15 are right; the railing is counted apart. **PE2:** lost 0 on the four models; exactly these 15 drawings change. **PE3:** the other 15 models hold no changed body; four elements change only the reason they state (Architecture 4046648, S11 1135940, S12 1447401, one of S06), and nine WC rooms of S12 change in values that are not drawn.
+- **RED:** the reader before the patch fails 12 of 12 fixtures (surface 3.29 % off as boxes); one changed line is seen.
+- **Not judged by the witness:** the railing (Revit's reference export gives it no body to mesh) and the two private roofs (board only).
+- **In the page:** the rebuilt wasm (`171ef105b9a6dfe6`, patch set `318ed0717f276003`) on S10 in a headless tab: 380,722 entities, equal to the native output (W-RVT-OPEN PASS partial: A, C).
+- **Still refused with this stop:** 8 elements whose samples lie 0.006 to 0.126 mm off (2 on Architecture, 1 on S08, 1 on S10, 2 on S11 with other reasons, 2 on S12): a real gap or another fault, not rounding.
+- **Not done:** the released instrument is not rebuilt (the owner's call, as for 0012). Patch 0012's header is corrected in this change ("no other body", not "no other line").
+- **Architecture now has no refused roof.** The method was the record index: each try on the two roofs took 0.6 s instead of a 130 s read; the judge stayed the whole read.
