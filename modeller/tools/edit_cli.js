@@ -93,13 +93,14 @@ function serveRepo() {
     }
     if (wantLines) {
       info = await pg.evaluate((breakLines) => { const i = window.swbGateInfo && window.swbGateInfo(), m = window.GridSpanGate && window.__dwBuf ? (() => { const d = new window.SQL.Database(new Uint8Array(window.__dwBuf)); const v = window.GridSpanGate.readMaterial(d); d.close(); return v; })() : {};
-        const G = window.Bonsai.grid; return { grid_source: G._columnDerived ? 'column-derived' : (window.__ownGridSource || 'app-default'), system: i ? i.system : null, material: m.material || null, mixed: !!m.mixed, girders: i && i.base0 ? i.base0.girders.length : 0, ...(() => { const g0 = i && i.base0 && i.base0.grid, own = !!(G._columnDerived && g0), th = own ? (g0.theta || 0) : 0;
+        const G = window.Bonsai.grid; return { grid_source: G.source === 'wings' ? 'wings' : G._columnDerived ? 'column-derived' : (window.__ownGridSource || 'app-default'), system: i ? i.system : null, material: m.material || null, mixed: !!m.mixed, girders: i && i.base0 ? i.base0.girders.length : 0, ...(() => { const g0 = i && i.base0 && i.base0.grid, own = !!(G._columnDerived && g0), th = own ? (g0.theta || 0) : 0;
           // §17 (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md): pos is the line's position ACROSS the lattice, the frame a --move and the span check use. On a rotated
           // building the app's world-axis line (kept as world) reads every bay 1/cos(theta) long. At theta 0 the two are equal. breakLines = the witness's falsifier.
-          const lines = window.Bonsai.gridmove.gridLines().map(l => { const w = +(+l.pos).toFixed(3); if (!own) return { id: l.id, axis: l.axis, pos: w };
+          const lines = window.Bonsai.gridmove.gridLines().map(l => { const w = +(+l.pos).toFixed(3); if (l.wing != null) return { id: l.id, axis: l.axis, pos: w, label: G.nameOf(l.id), wing: l.wing, n: l.n.map(v => +v.toFixed(6)) };   // SPEC_MOVE_GRID.md §13: a wing's line, pos along its own normal n
+            if (!own) return { id: l.id, axis: l.axis, pos: w };
             const mm = /^g([xy])(\d+)$/.exec(l.id), arr = mm && (mm[1] === 'x' ? g0.xLines : g0.yLines), u = arr ? arr[+mm[2]] : null;
             return { id: l.id, axis: l.axis, pos: (u == null || breakLines) ? w : +(+u).toFixed(3), world: w }; });
-          return { rotation_deg: +(th * 180 / Math.PI).toFixed(3), frame: own && Math.abs(th) > 1e-9 ? 'building' : 'world', lines: lines }; })() }; }, process.env.LINES_BREAK === '1');
+          return { rotation_deg: +(th * 180 / Math.PI).toFixed(3), frame: G.source === 'wings' ? 'wing' : own && Math.abs(th) > 1e-9 ? 'building' : 'world', lines: lines }; })() }; }, process.env.LINES_BREAK === '1');
     }
     for (const e of edits) {
       const res = await pg.evaluate(async (grid, move, shift) => {
