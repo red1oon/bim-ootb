@@ -42,6 +42,11 @@
     static foldBox(box, commands) {
       const b = box.slice();
       for (const cmd of commands || []) {
+        if (cmd.axis === 'n') {                                           // SPEC_MOVE_GRID.md §12: the page box of the box's corners, each mapped along n
+          const f = cmd.action === 'TRANSLATE' || cmd.newScale == null ? 1 : cmd.newScale, t = cmd.action === 'TRANSLATE' ? cmd.delta || 0 : cmd.translateDelta || 0, low = cmd.low || 0, X = [], Y = [];
+          [0, 1].forEach(i => [2, 3].forEach(j => { const by = (f - 1) * (b[i] * cmd.n[0] + b[j] * cmd.n[1] - low) + t; X.push(b[i] + by * cmd.n[0]); Y.push(b[j] + by * cmd.n[1]); }));
+          b[0] = Math.min(...X); b[1] = Math.max(...X); b[2] = Math.min(...Y); b[3] = Math.max(...Y); continue;
+        }
         const k = AX[cmd.axis]; if (k == null) continue;                  // axis-less command (ROOF_LIFT) → no plan-axis image
         if (cmd.action === 'TRANSLATE') { const d = cmd.delta || 0; b[2 * k] += d; b[2 * k + 1] += d; }
         else {
@@ -107,6 +112,14 @@
       else {
         d = this._ride(hostCommands.filter(c => c.action === 'TRANSLATE'), geo);   // anchor: only the rigid part carries
         const fAfter = [fb[0] + d[0], fb[1] + d[0], fb[2] + d[1], fb[3] + d[1], fb[4] + d[2], fb[5] + d[2]];
+        for (const c of hostCommands) {                                           // §12 a wall stretched along a turned line: the same check on the extents along n, from the points (geo.along)
+          if (c.axis !== 'n' || c.action === 'TRANSLATE' || !geo.along) continue;
+          const h = geo.along(this.hostFid, c.n), o = geo.along(this.fillingFid, c.n); if (!h || !o) continue;
+          const h1 = [h[0] + (c.translateDelta || 0), h[0] + (h[1] - h[0]) * c.newScale + (c.translateDelta || 0)], by = d[0] * c.n[0] + d[1] * c.n[1];
+          if (o[0] >= h[0] - FIT_TOL && o[1] <= h[1] + FIT_TOL && (o[0] + by < h1[0] - FIT_TOL || o[1] + by > h1[1] + FIT_TOL)) {
+            this.refusal = { kind: 'anchor-no-free-end', hostFid: this.hostFid, fillingFid: this.fillingFid, axis: 'the line\'s direction', hostAfter: h1, filling: [o[0] + by, o[1] + by] }; return null;
+          }
+        }
         for (const k of scaleAxes) {                                              // free-end check = the gate's door-crush rule
           if (RelationEdge.fitsOnAxis(fb, hb, k) && !RelationEdge.fitsOnAxis(fAfter, hostAfter, k)) {
             this.refusal = { kind: 'anchor-no-free-end', hostFid: this.hostFid, fillingFid: this.fillingFid, axis: 'xyz'[k],
@@ -187,7 +200,7 @@
       if (!Array.isArray(commands) || !commands.length) return out;
       const byFid = {};
       commands.forEach(c => { if (c && c.featureId != null) (byFid[c.featureId] = byFid[c.featureId] || []).push(c); });
-      const geo = { boxByFid: boxByFid || {}, guidByFid: this.guidByFid, fidByGuid: this.fidByGuid };
+      const geo = { boxByFid: boxByFid || {}, guidByFid: this.guidByFid, fidByGuid: this.fidByGuid, along: opts.along };
       const strip = {}, labels = [], ridden = {};
       let firstScaleLabel = null;
       for (const edge of this.edges) {
