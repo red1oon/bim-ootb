@@ -63,7 +63,22 @@
     });
     return { refused: refused, outside: outside };
   }
+  // §RVT-REFUSE-AFTER-MERGE: the refused list of the open database. `held` is what the last call returned: good while the database is the same object AND
+  // its element_psets ends at the same row (a merge adds rows to the SAME database). query(sql) -> rows; a database without the table answers rf: null.
+  function refusedOf(db, query, held) {
+    var last = 0;
+    try { var q = query('SELECT MAX(rowid) FROM element_psets'); last = (q && q[0] && q[0][0]) || 0; } catch (e) { last = 0; }   // no table (IFC-only resident)
+    if (held && held.db === db && held.last === last) return held;
+    var rows = last ? query("SELECT guid, name, value FROM element_psets WHERE pset = 'RvtElementRecordGeometry'") || [] : [];
+    return { db: db, last: last, n: rows.length, rf: rows.length ? refusedFromPsets(rows) : null };
+  }
+  // §RVT-REFUSE-FIND: is this element one the stream left out on purpose (refused, or a giant stand-in)? Whoever builds a mesh of its own asks this. `held` = refusedOf's answer.
+  function leftOut(guid, held) {
+    if (held && held.rf && held.rf.refused[guid]) return true;
+    var by = root.StandinBox.byBuilding || {};
+    return Object.keys(by).some(function (k) { return by[k].standins.some(function (s) { return s.guid === guid; }); });
+  }
   root.StandinBox = { find: find, filterRows: filterRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE,
-    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets };
+    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets, refusedOf: refusedOf, leftOut: leftOut };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.StandinBox;
 })(typeof window !== 'undefined' ? window : globalThis);

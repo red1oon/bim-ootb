@@ -504,11 +504,8 @@ function setupStreaming(A) {
       console.log('§TM_HIDDEN_BY_DESIGN n=' + (_nAll - rows.length) + ' bld=' + nearest);   // rows the two filters above hide on purpose: a schedule still counts them
       // §RVT-REFUSE-STANDIN (bim-ootb prompts/RVT_LANE.md): the file holds this element's mesh but the reader could not read it and wrote a box:
       // REFUSED, not drawn, said loudly (the IFC-era §GEOM-HARDFAIL rule). Only a .rvt-converted building has these rows; any other: no query result, no change.
-      if (window.StandinBox && window.StandinBox.refusedFromPsets) { try {
-        var _rc = A._rvtRefusedCache; if (!_rc || _rc.db !== A.db) {   // one query per opened DB, not per stream pass
-          var _rq = []; try { _rq = A.dbQuery("SELECT guid, name, value FROM element_psets WHERE pset = 'RvtElementRecordGeometry'") || []; } catch (e) { _rq = []; }   // no element_psets table (IFC-only resident): nothing to judge
-          _rc = A._rvtRefusedCache = { db: A.db, n: _rq.length, rf: _rq.length ? window.StandinBox.refusedFromPsets(_rq) : null };
-        }
+      if (window.StandinBox && window.StandinBox.refusedOf) { try {
+        var _rc = A._rvtRefusedCache = window.StandinBox.refusedOf(A.db, A.dbQuery, A._rvtRefusedCache);   // read again only when the database or its last element_psets row changed (a merge)
         if (_rc.rf) {
           var _rf = _rc.rf, _n0 = rows.length, _byC = {}, _byR = {};
           rows = rows.filter(function (r) { var x = _rf.refused[r[0]]; if (!x) return true; _byC[r[11]] = (_byC[r[11]] || 0) + 1; _byR[x.reason] = (_byR[x.reason] || 0) + 1; return false; });
