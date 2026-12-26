@@ -2379,3 +2379,51 @@ Asked whether upstream's latest changes were influenced by ours: NO by the publi
 3. **The pin pull request.** Local branch `feat/rvt-pin-caf4e529` (`/tmp/wt-rvt-pin-caf`; pin `caf4e529` + six patches 0005 0006 0007 0008 0009 0011). The release read of the six-patch tree: 18 models done (`runs/pin_caf_release/`, rows `r6`), Architecture queued at the close. Then: merge the w-branches (file-disjoint), the witnesses' verdicts on `r6`, fast checks, ONE pull request; any FAIL = no push. **Upstream main moved 6 commits past `caf4e529` on 2026-12-25 and has a branch with his spline reader re-done: before the pull request, decide by the measure whether the pin should be his newer commit and whether his `feat/spline-profiles` replaces our 0007 / 0008 (owner: always pull and update from rvt-rs).**
 4. **The IFC side, the owner's decision, with one table to put in front of him:** the leak fix + its three-edit companion change (`runs/leakfix_open2/RESULT.md`): in the real Modeller page the 566 MB Terminal file does NOT open on main (error to the console only), crashes the tab with the leak fix alone, and opens whole (48,428 elements, 144 s, tab peak 7.1 GB) with both; the 205 MB file opens on both, tab peak 6.6 -> 3.6 GB. The agent is merging main into the branch, correcting the witness's one unfair check, and sweeping every project IFC again. Nothing of it is pushed.
 5. **A rule learnt that day:** every Code Facts command run from a `/tmp/wt-*` tree carries `CODE_FACTS_DICT=$HOME/.cache/rvt_dict/code_facts.db CODE_FACTS_CACHE=$HOME/.cache/rvt_dict/cache` (one of our agents replaced the owner's shared dictionary at 15:40; the JASAD session rebuilt it). And: a worktree that is clean and merged may be removed by another session's cleanup at any time: `cd <tree> || exit 1` before any write.
+
+## ⚖ OWNER 2026-12-25 night (verbatim)
+- "u may use Sonnet agents on cheaper tasks to reduce token usage in this Fable session" = routine collecting / kit runs go to Sonnet agents; the coordinator keeps the reply and the pin decision.
+- On the reply to rvt-rs #2547 with a gist for the attachments: "I am not familiar with secret gist. But if that is the practice, proceed. Do advice next."
+- On the leak fix of the shared IFC import (he asked what there was to decide; answer: nothing, it is a bug fix whose proof was unfinished): "It is a good catch. Of course proceed to fix it."
+- On the 2025 class skip list for IFC files: "Leave the device list as is for IFC" = DECIDED: the list stays for IFC files; it is off only for a file our reader wrote (#4343). Not to be raised again.
+
+## Upstream, state at 21:40
+- No new comment on #2547 after his reply of 09:56 UTC. His branches since: `feat/grids-categories-and-kinds` 17fee4b5d (17 commits, several naming #2547: grids on the later Level, curved grid lines, families of any category, one more faceted mesh), `feat/spline-profiles` c930d536a, `feat/spline-shapes` 349e1d14b, `feat/faceted-topologies` 504e573de. His main 5c3982764. His scorer = open pull request #2549 (417a66eb).
+- Material for the reply: `~/.cache/rvt_bridge/runs/upstream_2547/` (RESULT.md by section A-G, kits rd1/rd2/rd5/rd7/cmp6, chain_u1.sh, chain_g.sh, facts2/3/3b.py, attach/ = what goes into the gist, private/ = never leaves). Draft: `~/rvt_luggage/UPSTREAM_2547_REPLY_2_DRAFT.md`.
+- Measured: his new branch on the seven: 13,217 -> 13,341 matched, 124 won, 0 lost; security devices 78/78 written (63 right), mechanical control devices 37/37 right; grid storey now Revit's on PL / EL / LC; NOT moved: grid axis counts (Revit has straight B1 + B4 he lacks, he has BA Revit lacks), the 20 electrical fixtures, signage faceted 24. His spline branch: signage 10 -> 64 (ours 61), ELV unchanged. Architecture: uh 2,018, ug 2,030, r6 2,072; his own scorer on A: 1,497 of 2,161 right.
+
+## Pin
+- DECIDED by the coordinator (told to the owner, who said "Do advice next"): the pin pull request at caf4e529 + six is HELD until his branches land on his main; then pin his main and keep only what he still lacks (recovery 0005, beams 0006, Level slot 0009, the closed-mesh rule for open spline shapes). W1 / W3 witness agents wait for that; their uncommitted witness edits are in /tmp/wt-rvt-pin-w1 and -w3.
+- Done this session: W4 RESULT (runs/pin_caf_w4/RESULT.md: tab, cache, key, instrument all PASS on a public sample; upstream tests: 7 fail on plain too (corpus absent), 1 ours (0005 on by default), proposed test change not applied), W6 RESULT (runs/pin_caf_w6/RESULT.md: 19 models, won 1,602, lost 26, none from dropping 0004), Architecture r6 read + board (2,072), lane notes PR #4347 merged.
+
+## §RVT-PIN-CAEB7008E — SPEC (written 2026-12-25 23:40, before any re-cut; supersedes the pull request planned at caf4e529 + six)
+ISSUE: upstream merged #2561 at 14:45 UTC (main `caeb7008e`): families of 22 more categories with Revit's class, grids on the later of two Levels at one elevation, curved grid lines, one more faceted mesh. Its summary credits our report #2547. Our devices patch 0011 no longer applies and is no longer needed by the measure of his branch (security devices 78/78 written, 63 right; mechanical control devices 37/37 right; nothing lost on the seven). OWNER 2026-12-25 night, verbatim: "proceed with the pin move."
+THE STACK on `caeb7008e`, each kept only with a measured reason on HIS new main (rows `um` = his plain main):
+- 0005 recovery (applies as it is), 0006 beams (applies as it is), 0007 his own draft #2101 (applies as it is), 0008 closed-mesh rule (applies after 0005 + 0007: to be shown), 0009 Level slot (does NOT apply: re-cut; still needed: public sample S08 reads 0 storeys and 0 grid axes on his main, 14 and 219 with ours). 0011 DROPPED (credit rvt-rs #2561). 0007 + 0008 are dropped the day his `feat/spline-profiles` is on main (it now holds the closed-mesh rule itself, his commit 6599f08cc).
+CLAIMS (witness = the pin witnesses re-aimed; board rows of the stack = suffix `v5`):
+- PC1 the five apply in number order on a clean `caeb7008e` and the unit suite passes but for the one test 0005 is known to turn (W4: `saved_hermite_recovery::generated_hermite_graph_requires_perimeter_repair`).
+- PC2 each patch moves what it is for, against `um`: 0009 S08 storeys 0 -> 14; 0006 S05 and S12 beams (25 + 13 at the old pin); 0005 Structure (+36 at the old pin); 0007 + 0008 Signage (10 -> 61 at the old pin). A patch that moves nothing on his new main is DROPPED, not carried.
+- PC3 nothing right on `um` is lost on `v5`, on any of the 19 (lost = 0; a loss is a FAIL and stops the push).
+- PC4 the rebuilt wasm and instrument read a public sample to the same text as the reader binary (as W4 did at caf4e529).
+Any FAIL = no push.
+
+## §RVT-PIN-BA1790F — RESULT (2026-12-26; the target moved on from `caeb7008e` to upstream `ba1790f9f` with THREE patches 0005, 0006, 0009)
+Upstream merged #2565 (spline profiles with the closed-mesh rule), #2569 (nested devices), #2570, #2571 after the spec above, so 0007, 0008 and 0011 are dropped. Read with a release build, all 19 models, each element against Revit's own export (`runs/pin_ba17_release/judge.log`, private):
+
+| elements right | reader before this move | plain upstream (`caeb7008e`) | this pin + three patches | of |
+|---|---|---|---|---|
+| the team's seven | 13,159 | 13,341 | **13,496** | 14,265 |
+| twelve Autodesk samples | 34,858 | 36,334 | **36,428** | 41,823 |
+| all 19 | 48,017 | 49,675 | **49,924** | 56,088 |
+
+PC3 against plain upstream: won 251, lost 2. Against the reader before this move: won 1,935, **lost 28**. The tab's wasm is 19,021,247 bytes (15.96 MB before).
+
+### ▶ THE 28 LOST — OPEN WORK OF THIS LANE (owner, 2026-12-26, on accepting them, verbatim: *"If they are not visible and we are attending to it as part of our lane."* · on the stringers: *"2 stringers as long they not part of the film"*)
+"Hidden" on the board means the outer box is right and a face inside it is not. It does NOT mean invisible.
+| # | what | where | measured | first step |
+|---|---|---|---|---|
+| L1 | 1 floor | the team's Architecture (the film's model) | 0.09 m2 of 98 m2: one 0.30 x 0.30 m notch at the slab's edge is not cut; box and height right | find what cuts it in the file (no Structure column stands there); plain upstream has the same |
+| L2 | 2 stair supports | S08 | Revit draws them once, ours 5 times. In BOTH repeating stairs of the file it is the LAST support | test "the last support does not repeat" on other samples with repeating stairs |
+| L3 | 16 walls, layer ends | S08 (2), S11 (14) | box right; a face inside is off by 23 to 85 mm | compare the layer order at the joint; report to upstream |
+| L4 | 8 walls, larger | S11 | outside off by 54 to 86 mm, six of them at 0.74 to 0.77 of Revit's volume (0.87 before) | same joint code; the six look like one type |
+| L5 | 1 room | S12 | a face off by 0.15 m | the saved shape replaced the record's box: compare the two |
+26 of the 28 (all but L2) are the same on plain upstream, so they go to rvt-rs as a report once the owner has read its full text.
