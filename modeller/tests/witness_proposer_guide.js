@@ -52,7 +52,7 @@ const CLAIMS = [
     chk(c.name, ok, 'exit=' + r.code + ' ms=' + (r.json && r.json.ms));
     if (!ok) L('got ' + JSON.stringify(r.json && (r.json.edits || r.json.model)).slice(0, 900));
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  if (!LOCAL) fs.rmSync(dir, { recursive: true, force: true });   // only the empty folder made for the download: with --local, dir is this checkout's modeller/tools (bim-ootb #4393 removed it, found the same day)
   if (NO_PAGE) L('the published page was NOT checked (--no-page)');
   else {
     let html = null; try { html = await get(PAGE); } catch (e) { L('verdict=INCONCLUSIVE page: ' + e.message); process.exit(2); }
