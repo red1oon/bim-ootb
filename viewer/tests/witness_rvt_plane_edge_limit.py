@@ -18,7 +18,8 @@ import ifcopenshell, ifcopenshell.geom, ifcopenshell.util.element as el
 E = os.environ
 IDS = [t for t in E.get('PE_IDS', '1963137,1963141,1965161').split(',') if t]
 BAR = 1.0   # percent
-STOP = 'shared curved edge leaves adjacent plane'
+STOP = E.get('PE_STOP', 'shared curved edge leaves adjacent plane')   # the refusal the element carried before
+NAME = E.get('PE_NAME', 'W_RVT_PLANE_EDGE_LIMIT')
 fails, judged, open_ = [], 0, []
 KERNEL = ifcopenshell.geom.settings()
 
@@ -27,7 +28,7 @@ def say(claim, text, verdict):
     global judged
     judged += verdict != 'INCONCLUSIVE'
     (fails if verdict == 'FAIL' else open_ if verdict == 'INCONCLUSIVE' else []).append(claim)
-    print('§W_RVT_PLANE_EDGE_LIMIT_%s %s → %s' % (claim, text, verdict), flush=True)
+    print('§%s_%s %s → %s' % (NAME, claim, text, verdict), flush=True)
 
 
 def by_tag(f):
@@ -89,5 +90,5 @@ for n, item in enumerate(filter(None, E.get('PE_SAME', '').split(';'))):
         k = next(iter(x)); z = dict(x); z[k] -= 1; z[k ^ 1] = z.get(k ^ 1, 0) + 1
         say('RED3', 'one line changed is seen', 'PASS' if z != y else 'FAIL')
 v = 'FAIL' if fails else 'INCONCLUSIVE' if not judged or 'PE1' in open_ else 'PASS'
-print('§W_RVT_PLANE_EDGE_LIMIT verdict=%s judged=%d fail=%d inconclusive=%d' % (v, judged, len(fails), len(open_)))
+print('§%s verdict=%s judged=%d fail=%d inconclusive=%d' % (NAME, v, judged, len(fails), len(open_)))
 sys.exit({'PASS': 0, 'FAIL': 1}.get(v, 2))

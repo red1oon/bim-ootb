@@ -2592,3 +2592,23 @@ A partition is stored as many separately packed members. Two tables: one row per
 - PN3 the models with no such mesh: the same refusals and the same bodies.
 - RED: the reader before the patch refuses every one of them.
 - INCONCLUSIVE, never PASS, where nothing was judged.
+
+### RESULT §RVT-POINT-NORMALS 2026-12-27 — W-RVT-POINT-NORMALS **PASS** on a public sample (private logs `runs/boxes2/`: `all19_14.log`, `all19_14b.log`, `hard14.log`, `db14.log`, `w14_*.log`, `page14_open.log`)
+All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014; 16 keep the same refusals; the three that change, on the hardened board against Revit's own export:
+| model | drawing changed | before -> now | right on its own bar |
+|---|---|---|---|
+| Signage (private) | 24 elements | stand-in box -> right (surface 0.9974 to 1.0000 of Revit's) | 61 -> 85 of 121 |
+| S06 (public, Snowdon Towers Facades) | 998941, 998942 | stand-in box -> right (0.8132 of 0.8132 m2, 0.0102 of 0.0102 m3) | 309 -> 311 |
+| Structure (private) | none | one element loses this reason and keeps its other | 3,983 -> 3,983 |
+- **PN1** 26 of 26 right. **PN2** lost 0; exactly these 26 drawings change. **PN3** the other 16 models: the same refusals. **RED** the reader before the patch fails 2 of 2 on the public sample; one changed line is seen.
+- **The first cut of the safeguard refused all 26** (every corner, no exception). Measured before it was changed: the reading is right (71,037 corners agree, 0 against, on the largest mesh) and only triangles of no area (up to 327 a mesh) and 6 of 5,192 triangles of one mesh fail it. The spec was corrected before the code.
+- **In the page:** the rebuilt wasm (`5b75272f9bdd96d8`, patch set `48ef6f0b63d7f213`) on S06 in a headless tab: 19,233 entities, equal to the native output (W-RVT-OPEN PASS partial).
+- **Jebel's stand-in boxes: 243 -> 219.** Jebel right 13,499 -> 13,523 of 14,265. Not done: the released instrument (the owner's call).
+
+## §RVT-DOWNSTREAM — how other projects use rvt-rs (2026-12-27; owner: *"Perhaps we can look at how projects that uses rvt-rs to parse?"*). Read from their public READMEs and build scripts only; none of their code was run or copied
+- **Plain pin, no patch:** openBIMstudio (browser viewer, MIT), OpenArchBIM (families, AGPL-3.0), reviter, a small PWA viewer, an MCP wrapper (the one reverse dependency on crates.io). Mitcad, cadmpeg, BIMCraft and ConstructCraft carry their own Revit crates in their trees (not read).
+- **Rodeo (`rodeobuild/rodeo`, AGPL-3.0) pins + patches, as we do, against the same fault: elements left as boxes.** Its `web/vendor/rvt-rs/README.md` lists what its patch (285 KB) adds on rvt-rs v0.27.0: saved meshes asked for every boxed element; `--family-extrusions`; a RETRY for each element still boxed (trim loops joined within 1e-3 ft; a curved edge up to 1e-4 ft off the plane beside it; a face the grid refuses meshed inside its trim loops by a constrained Delaunay triangulation; Hermite surfaces from the shared edge samples); and an ADMISSION rule instead of all-or-nothing: the retried body is kept only where it fills its record box and its open edges lie on one rim. It says upstream has since taken over part of what its older patch did.
+- **Where it meets our list:** "disconnected UV boundary" is our largest group standing alone (61 boxes): Rodeo joins such loops within 1e-3 ft, the figure the maintainer's own #2085 thread measured. Patch 0013's limit (2.5e-5 ft) is four times tighter than Rodeo's 1e-4 ft for the same stop.
+- **⚖ For the owner:** Rodeo's code is AGPL-3.0. Its ideas and limits may be learnt from and credited; copying its patch into our reader is a licence decision, not taken here.
+- **Tried the same day, the maintainer's own option `--family-extrusions`** (off by default) on Electrical, the fifth service model, Signage and Mechanical: 77 elements are drawn from their family's sketch, every one of them an element that already had its saved mesh; the boxes stay 67, 33, 36 and 18. It frees none (`runs/boxes2/fe_*.log`).
+- **Also measured and dropped:** loosening "shared edge surface samples disagree" like 0013's limit frees ONE box on 19 models (`all19.log`); the other 65 show another reason. A companion, not a cause.

@@ -26,7 +26,7 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 | **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
-(Our builds of rvt-rs carry five small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
+(Our builds of rvt-rs carry six small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
 
 ## Patched reader: the changes we carry on rvt-rs (2026-12-26)
 
@@ -41,6 +41,7 @@ We pin rvt-rs and do not fork it: the pin is upstream `ba1790f9f` (v0.31.0 + 73 
 | `rvt-rs-0009-level-slot.patch` | a Level is read when the last slot before its name holds -3, as well as unset; one such Level left the whole file without storeys | a public sample: storeys 0 -> 14 of Revit's 14, grid axes 0 -> 219; 21 elements won and 2 lost (two stair supports: with the storeys read, upstream's own rule repeats their stair on each storey). -3 is seen on this one file only; what it means is not known | ours, inside rvt-rs's Level reader |
 | `rvt-rs-0012-ruled-open-edge.patch` | a body with a curved (ruled) face whose edge names one face only is drawn from its saved shape; it was dropped whole | at `ba1790f9f`: a roof that was a 2,876 m3 box reads 191.336 of Revit's 191.340 m3; five walls of a public sample, four now equal to the volume Revit states (one was 91.17 for 22.83 m3), the fifth closer; nothing else moves on 19 models | ours, carrying on rvt-rs's own step for flat faces (#1683). §RVT-RULED-OPEN-EDGE |
 | `rvt-rs-0013-plane-edge-limit.patch` | a body is no longer dropped because a saved edge point of a curved face lies a few thousandths of a millimetre off the flat face beside it (the limit was 0.00003 mm; it is now 0.0076 mm, a tenth of the reader's own chord bar) | at `ba1790f9f`, 19 models read: 12 sanitary fixtures of two public samples (Golden Nugget) leave their stand-in box and are right against Revit's export (surface 2.0117 of 2.0066 m2); 2 roofs of a private model right (19.338 of 19.338 m2); one railing of Snowdon Towers gets a body, not yet within its bar; no other body moves | ours. §RVT-PLANE-EDGE-LIMIT |
+| `rvt-rs-0014-point-normals.patch` | a saved faceted mesh that carries one normal for each point (not one for each triangle) is drawn; it was refused and the element shown as a box. The reader's own safeguard is kept, fitted to points: the normals must lie on the side the triangles wind to | at `ba1790f9f`, 19 models read: two bodies of a public sample (Snowdon Towers Facades) leave their box and equal Revit's export (0.8132 of 0.8132 m2); 24 elements of a private signage model right, 61 -> 85 of 121; no other body moves | ours. §RVT-POINT-NORMALS |
 
 ### Dropped, with thanks
 

@@ -21,9 +21,9 @@ memchr = "=2.8.4"
 [build-dependencies]
 sha2 = "=0.11.3"
 
-# §RVT-PIN-CAEB7008E (bim-ootb prompts/RVT_LANE.md): the pinned reader + our five patches (tools/rvt-readers/patches/: 0005 upstream's own
+# §RVT-PIN-CAEB7008E (bim-ootb prompts/RVT_LANE.md): the pinned reader + our six patches (tools/rvt-readers/patches/: 0005 upstream's own
 # saved-mesh recovery turned on, with a railing stop, §RVT-HERMITE-ON-PIN; 0006 a beam's curved saved shape, §RVT-BEAM-SHAPE; 0009 a Level
-# whose last slot reads -3; 0012 a ruled face's edge that names one face, §RVT-RULED-OPEN-EDGE; 0013 the off-plane limit of a shared edge, §RVT-PLANE-EDGE-LIMIT; drop each when upstream covers it. 0001 GFlipControl, 0002 the graph-value limit and 0003 unscaled flagged
+# whose last slot reads -3; 0012 a ruled face's edge that names one face, §RVT-RULED-OPEN-EDGE; 0013 the off-plane limit of a shared edge, §RVT-PLANE-EDGE-LIMIT; 0014 a faceted mesh with one normal a point, §RVT-POINT-NORMALS; drop each when upstream covers it. 0001 GFlipControl, 0002 the graph-value limit and 0003 unscaled flagged
 # instances + GText are upstream since earlier pins: DrunkOnJava/rvt-rs #2379, #2410; 0004 door holes, 0007 and 0008 spline profiles are
 # covered by upstream's own work at this pin). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
 # (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.

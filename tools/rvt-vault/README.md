@@ -34,7 +34,7 @@ Viewer ever asks for, and only for large Revit files.
 Your browser may ask once whether this site may reach devices on your computer: allow it, or the page cannot talk to
 the instrument.
 
-**Build it yourself** (Rust 1.88 or newer): first `bash ../rvt-readers/patch_rvt_rs.sh` (makes the pinned reader plus our five small patches, see `../rvt-readers/README-RVT.md` "Patched reader"), then `cargo build --release` in this folder; the program is
+**Build it yourself** (Rust 1.88 or newer): first `bash ../rvt-readers/patch_rvt_rs.sh` (makes the pinned reader plus our six small patches, see `../rvt-readers/README-RVT.md` "Patched reader"), then `cargo build --release` in this folder; the program is
 `target/release/rvt-vault`.
 
 **Save back uses RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `14db78c`). The release carries it
@@ -43,7 +43,7 @@ channel and telemetry switched off, in a private temporary folder; the instrumen
 connects nowhere. (Developers building from source: `--rvtio <path to RvtIO.Cli>`, or the lane's traced wrapper
 `--rvtio-nonet <rvtio_nonet.sh>`; `--rvtmove <path>` for the move / type / delete writer built from `rvtmove/`.) Without RvtIO, Save back answers `no_rvtio` and writes nothing.
 
-**The reader inside** is rvt-rs 0.31.0 at upstream commit `ba1790f` (73 commits after the v0.31.0 tag; it holds our three fixes that upstream merged: `GFlipControl` #2379, the saved-mesh graph-value limit and unscaled flagged instances + `GText` #2410), plus five small patches of ours: rvt-rs's own saved-mesh recovery turned on (shapes with spline surfaces are drawn instead of boxes; railings held back), a beam's curved saved shape (a round bar is drawn round, not as the square around it), a Level block that reads -3, a curved face whose edge names one face only, and a looser limit (0.0076 mm) on how far a saved edge point may lie off the flat face beside it. Apache-2.0, a clean-room Revit reader by its own authors
+**The reader inside** is rvt-rs 0.31.0 at upstream commit `ba1790f` (73 commits after the v0.31.0 tag; it holds our three fixes that upstream merged: `GFlipControl` #2379, the saved-mesh graph-value limit and unscaled flagged instances + `GText` #2410), plus six small patches of ours: rvt-rs's own saved-mesh recovery turned on (shapes with spline surfaces are drawn instead of boxes; railings held back), a beam's curved saved shape (a round bar is drawn round, not as the square around it), a Level block that reads -3, a curved face whose edge names one face only, a looser limit (0.0076 mm) on how far a saved edge point may lie off the flat face beside it, and saved faceted meshes that carry one normal for each point. Apache-2.0, a clean-room Revit reader by its own authors
 (https://github.com/DrunkOnJava/rvt-rs). What it reads well and what it does not was measured against Revit's own IFC
 export: bim-compiler `prompts/MODELLER_MASTER.md` §RVT-BRIDGE RESULT. The Viewer shows that as a yellow line after
 opening.
