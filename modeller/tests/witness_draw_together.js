@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PROVES: modeller/draw_together.js every element painted once and rightly, by itself or merged
+// PROVES: modeller/draw_together.js every element painted once and rightly by itself or merged
 /**
  * # ⚠ DO NOT REMOVE — W-DRAW-TOGETHER (prompts/SPEC_MOVE_GRID.md §6). Read the log after every run.
  * ISSUE: one draw call for each element kept Hospital's 7,471 structural elements out of the Modeller. Merged painting may lose, double or misplace an element, or keep an old look.

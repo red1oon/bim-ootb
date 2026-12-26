@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PROVES: modeller/modeller.html the paint loop draws small elements together and the picture stays the same
+// PROVES: modeller/draw_together.js in the real page the picture stays the same with fewer calls
 /**
  * # ⚠ DO NOT REMOVE — W-DRAW-TOGETHER-PAGE (prompts/SPEC_MOVE_GRID.md §6; the maths: witness_draw_together.js). Read the log after every run.
  * ISSUE: the merged paint may look different, cost more than it saves, or leave a click without its element.
