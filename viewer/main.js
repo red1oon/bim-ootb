@@ -209,7 +209,7 @@ async function initViewer() {
         // rooms are tagged too (the door-exempt display default missed them); exclude CORRIDOR_ROOM nodes.
         // v8 (ROOM_GRAPH_REAL_AABB.md §4 item 3, 2026-09-18): buildGraph() gains an OPTIONAL
         // opts.doorRealXY — no behaviour change unless a caller passes one (see below).
-        '../common/room_graph.js?v=537ec531',
+        '../common/room_graph.js?v=95c711e1',
         // ROOM_GRAPH_REAL_AABB.md §4 item 3 — real_geometry.js is the SAME module cross_edges.js
         // (modeller) already uses; the Viewer never loaded it before this. Pure DB read, no THREE/DOM
         // dep (see its own header) — safe alongside room_graph.js's lazy-load discipline. Must load
@@ -249,9 +249,9 @@ async function initViewer() {
         'nf_ui_history.js?v=cdb3cfaa',
         'nf_tree_lens.js?v=3843eda5',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=37c151d1',
+        'nf_highlight_cost.js?v=e248cebc',
         'nf_room.js?v=ecb45e69',
-        'nf_trees.js?v=1437dcf0',
+        'nf_trees.js?v=178ba335',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=988eeaf0',
         'nf_panel_search.js?v=0b0918c5',
