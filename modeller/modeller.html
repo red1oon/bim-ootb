@@ -288,13 +288,13 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="viewer_db_export.js?v=4cc9886e" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=3cdeacf6" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<script src="bonsai_grid.js?v=67fb4415" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
-<script src="grid_carry.js?v=7a6b5870" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="grid_carry.js?v=c078f76f" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
-<script src="bonsai_gridmove.js?v=1274b5ba" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="bonsai_gridmove.js?v=2aa7fa36" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
@@ -307,11 +307,11 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="../viewer/standin_box.js?v=f295679f" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
 <script src="arc_editable.js?v=741e292c" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
-<script src="sdg_cascade.js?v=b9a31803" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
+<script src="sdg_cascade.js?v=69171377" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
 <script src="clipboard.js?v=153ab97c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
-<script src="dagevu_engine.js?v=ef5d1c0e" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
+<script src="dagevu_engine.js?v=e49b76c1" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
 <!-- §SAVE-1/2 (MODELLER_SAVE_COMPLETEIT.md): Save = validated snapshot promotion. sdg_save.js = pure
      classify/plan-op core (auto-heal planning); save_catalog.js = the shared landing-page IndexedDB
      versions[]/latestVersion catalog writer (same store import_own.js reads/writes). -->
@@ -326,10 +326,10 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      window.GeomapBridge && gmReady(), so a missing/failed script just means "no audit", never a broken seed. -->
 <script src="../geomapping/classify_geom.js?v=fd414332" onerror="console.warn('§GEOMAP LOAD_FAIL classify_geom.js')"></script>
 <script src="../geomapping/geomap_bridge.js?v=b3b134e8" onerror="console.warn('§GEOMAP LOAD_FAIL geomap_bridge.js')"></script>
-<script src="str_walker_bridge.js?v=cd9cef57" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
+<script src="str_walker_bridge.js?v=821ba8b5" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=ad35895d" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=68d60597" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -2578,16 +2578,16 @@ const GM_CANCEL = _ico('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') + '<span>
 let gridMoving = false, _dragGrid = null, gmPreview = null;
 function nearestGridline(x, y) {
   const G = window.Bonsai.grid; let best = null, bd = 0.6;
-  const by = (ax, i, v) => { const r = (ax === 'x' ? G.xreach : G.yreach)[i]; return !r || (v >= r[0] - 0.6 && v <= r[1] + 0.6); };   // §GRID-OWN: a line is taken where it runs
-  G.xs.forEach((gx, i) => { const d = by('x', i, y) ? Math.abs(x - gx) : Infinity; if (d < bd) { bd = d; best = { id: 'gx' + i, axis: 'x', coord: gx }; } });
-  G.ys.forEach((gy, j) => { const d = by('y', j, x) ? Math.abs(y - gy) : Infinity; if (d < bd) { bd = d; best = { id: 'gy' + j, axis: 'y', coord: gy }; } });
+  // §GRID-OWN: a line is taken where it runs; §12: measured along its own normal, whatever way it runs
+  G.allLines().forEach(l => { if (l.lo != null) { const L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) || 1, v = ((x - l.a[0]) * (l.b[0] - l.a[0]) + (y - l.a[1]) * (l.b[1] - l.a[1])) / L; if (v < -0.6 || v > L + 0.6) return; }
+    const d = Math.abs(x * l.n[0] + y * l.n[1] - l.pos); if (d < bd) { bd = d; best = { id: l.id, axis: l.axis, n: l.n }; } });
   return best;
 }
-function gmPreviewLine(axis, coord, i) {
+function gmPreviewLine(id, delta) {
   if (gmPreview) { scene.remove(gmPreview); gmPreview = null; }
   const G = window.Bonsai.grid;
   const gz = (G.z || 0) + 0.03;   // §GRID-SPAN-GATE: a column-derived grid sits at the columns' foot, not z=0
-  const sp = G.span(axis, i == null ? -1 : i), a = axis === 'x' ? [new THREE.Vector3(coord, sp[0], gz), new THREE.Vector3(coord, sp[1], gz)] : [new THREE.Vector3(sp[0], coord, gz), new THREE.Vector3(sp[1], coord, gz)];
+  const l = G.lineById(id, delta), a = [new THREE.Vector3(l.a[0], l.a[1], gz), new THREE.Vector3(l.b[0], l.b[1], gz)];
   gmPreview = new THREE.Line(new THREE.BufferGeometry().setFromPoints(a), new THREE.LineBasicMaterial({ color: 0xffd24f }));
   scene.add(gmPreview);
 }
@@ -2609,12 +2609,14 @@ let _gmLive = new Map(), _gmLiveMs = [];
 function gmLive(preview) {
   const byFid = window.Bonsai.gridmove.meshByFid(), box = window.Bonsai.gridmove._boxByFid(), next = new Map();
   if (preview) {
+    preview.commands.forEach(c => { if (c.axis !== 'n') return;   // §12: the fold's own mapping along the line's direction, as one matrix
+      const f = c.action === 'TRANSLATE' || c.newScale == null ? 1 : c.newScale, g = f - 1, t = c.action === 'TRANSLATE' ? c.delta || 0 : -g * c.low + (c.translateDelta || 0), [nx, ny] = c.n; next.set(c.featureId, { m4: [1 + g * nx * nx, g * nx * ny, 0, t * nx, g * nx * ny, 1 + g * ny * ny, 0, t * ny, 0, 0, 1, 0, 0, 0, 0, 1] }); });
     preview.commands.forEach(c => { const b = box[c.featureId]; if (!b || (c.axis !== 'x' && c.axis !== 'y')) return; const k = c.axis === 'x' ? 0 : 1, T = next.get(c.featureId) || { f: [1, 1], d: [0, 0] };
       if (c.action === 'TRANSLATE') T.d[k] += c.delta || 0; else { const f = c.newScale != null ? c.newScale : 1, mn = b[2 * k] * T.f[k] + T.d[k]; T.d[k] = f * T.d[k] + mn * (1 - f) + (c.translateDelta || 0); T.f[k] *= f; } next.set(c.featureId, T); });
     preview.riders.forEach(r => next.set(r.featureId, { f: [1, 1], d: [r.dx || 0, r.dy || 0] }));
   }
-  _gmLive.forEach((T, f) => { if (next.has(f)) return; const m = T.mesh; m.scale.set(1, 1, 1); m.position.set(0, 0, m.position.z); m.updateMatrixWorld(true); });
-  next.forEach((T, f) => { const m = byFid[f]; if (!m) { next.delete(f); return; } T.mesh = m; m.scale.set(T.f[0], T.f[1], 1); m.position.set(T.d[0], T.d[1], m.position.z); m.updateMatrixWorld(true); });
+  _gmLive.forEach((T, f) => { if (next.has(f)) return; const m = T.mesh; m.matrixAutoUpdate = true; m.scale.set(1, 1, 1); m.position.set(0, 0, m.position.z); m.updateMatrixWorld(true); });
+  next.forEach((T, f) => { const m = byFid[f]; if (!m) { next.delete(f); return; } T.mesh = m; if (T.m4) { m.matrixAutoUpdate = false; m.matrix.set(...T.m4); m.matrix.elements[14] = m.position.z; m.updateMatrixWorld(true); return; } m.matrixAutoUpdate = true; m.scale.set(T.f[0], T.f[1], 1); m.position.set(T.d[0], T.d[1], m.position.z); m.updateMatrixWorld(true); });
   _gmLive = next;
   if (window.A && A.requestRender) A.requestRender();
 }
@@ -2881,7 +2883,7 @@ canvas.addEventListener('pointerdown', (e) => {
     // fed to beginDragSession() so elementData() can scope governance to near that point, not the whole
     // building. Already had this data on hand (`hit`); only NEW work is passing it through.
     const orthoAt = gl.axis === 'x' ? hit.y : hit.x;
-    _dragGrid = { ...gl, downAt: gl.axis === 'x' ? hit.x : hit.y }; gmPreviewLine(gl.axis, gl.coord, +gl.id.slice(2)); setStat('drag grid ' + (gl.axis === 'x' ? window.Bonsai.grid.xlabels : window.Bonsai.grid.ylabels)[+gl.id.slice(2)] + ' · ' + gl.id + ' (' + gl.axis + ')');
+    _dragGrid = { ...gl, downAt: hit.x * gl.n[0] + hit.y * gl.n[1] }; gmPreviewLine(gl.id); setStat('drag grid ' + window.Bonsai.grid.nameOf(gl.id) + ' · ' + gl.id + ' (' + gl.axis + ')');
     // §SCALE_CHECK_FIX (Finding 1): gridline-grab = the drag session boundary — cache the attach-map engine +
     // mesh/box maps ONCE here so every pointermove frame below reuses them instead of rebuilding from scratch.
     if (window.Bonsai.gridmove && window.Bonsai.gridmove.beginDragSession) window.Bonsai.gridmove.beginDragSession(gl.axis, orthoAt);
@@ -2898,12 +2900,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (!raycaster.ray.intersectPlane(GROUND, hit)) return;
   if (!_dragGrid) {                                            // HOVER: highlight the grabbable gridline so it's discoverable
     const gl = nearestGridline(hit.x, hit.y);
-    if (gl) gmPreviewLine(gl.axis, gl.coord, +gl.id.slice(2)); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
+    if (gl) gmPreviewLine(gl.id); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
     return;
   }
-  const cur = _dragGrid.axis === 'x' ? hit.x : hit.y, _live0 = performance.now();
+  const cur = hit.x * _dragGrid.n[0] + hit.y * _dragGrid.n[1], _live0 = performance.now();
   _dragGrid.delta = cur - _dragGrid.downAt;
-  gmPreviewLine(_dragGrid.axis, _dragGrid.coord + _dragGrid.delta, +_dragGrid.id.slice(2));
+  gmPreviewLine(_dragGrid.id, _dragGrid.delta);
   // PREVIEW which walls move/stretch — previewCommands() applies §STRETCH-RIDE (openings ride, never their own
   // raw command) AND §GREEN-EXCLUDE (opt-out) BEFORE tinting, so this can never disagree with commit() below
   // (both call the SAME bonsai_gridmove.js pipeline).
@@ -3059,6 +3061,7 @@ window.__gridShift = async (id, delta) => {
   try { await _ensureBayAdd(); } catch (e) { setStat('FAIL ' + e.message); return null; }
   const GM = window.Bonsai.gridmove, G = window.Bonsai.grid, t0 = performance.now(); GM.gridLines(); const m = GM._map[id];
   if (!m) { setStat('FAIL no grid line ' + id); return null; }
+  if (m.axis === 'n') { setStat('FAIL ' + G.nameOf(id) + ' runs at a slant: shifting everything beyond it is not built, drag it with Move Grid'); return null; }
   if (Math.abs(delta || 0) < 0.05) { console.log('§EDIT_REPORT NO-OP delta=' + (delta || 0).toFixed(3) + ' — nothing committed, nothing judged'); return null; }
   const info = window.swbGateInfo && window.swbGateInfo(), th = (info && info.theta) || 0, c0 = (info && info.centroid) || { x: 0, y: 0 }, world = m.axis === 'x' ? G.xs : G.ys;
   const lines = world.map(w => (m.axis === 'x' ? window.swToFrame(w, c0.y, th)[0] : window.swToFrame(c0.x, w, th)[1]));   // the same world-to-lattice projection as the walker (_frameDatum)

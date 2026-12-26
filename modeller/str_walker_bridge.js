@@ -366,7 +366,7 @@
     var ys = g.yLines.map(function (v) { return (v + c0.x * s) / c; });
     function lab(n, alpha) { var o = []; for (var i = 0; i < n; i++) o.push(alpha ? (i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26))) : String(i + 1)); return o; }
     var z = Infinity; _state.base0.walked.forEach(function (w) { var bb = _state.colBbox[w.srcGuid]; var f = w.z - (bb ? bb.bz / 2 : 0); if (f < z) z = f; });   // the columns' foot (measured)
-    return { xs: xs, ys: ys, xlabels: lab(xs.length, true), ylabels: lab(ys.length, false), columnDerived: true, z: isFinite(z) ? z : 0 };
+    return { xs: xs, ys: ys, xlabels: lab(xs.length, true), ylabels: lab(ys.length, false), columnDerived: true, z: isFinite(z) ? z : 0, theta: t, centroid: { x: c0.x, y: c0.y } };   // theta: the lines run turned with the building (SPEC_MOVE_GRID.md §12)
   }
 
   // A wall-bearing building's own lines: the semi-grid swbInit derived from its walls (swDeriveSemiGrid). Not laid automatically: a person's Move Grid on a wall-bearing building keeps

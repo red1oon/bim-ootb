@@ -137,8 +137,8 @@
     // present, not an invented constant. `draggedAxis` names the axis of the GRIPPED line ('x' or 'y') --
     // the orthogonal-axis lines (whose spacing defines the bay) are the OTHER grid axis.
     _localityRadius(draggedAxis) {
-      const G = window.Bonsai.grid, gi = G.source === 'columns' && window.swbGateInfo && window.swbGateInfo(), th = (gi && gi.theta) || 0;   // a frame turned against the page: its lines are only true near the middle (SPEC_MOVE_GRID.md §3b)
-      if (G.source !== 'default' && Math.abs(th) < 0.01) return Infinity;   // §GRID-CARRY (owner 2026-12-26, Q3): everything on the building's own line; near the hand only on the default lines, which are nobody's
+      const G = window.Bonsai.grid;
+      if (G.source !== 'default') return Infinity;   // §GRID-CARRY (owner 2026-12-26, Q3): everything on the building's own line, a turned one too (§12); near the hand only on the default lines, which are nobody's
       const lines = (draggedAxis === 'x' ? G.ys : G.xs) || [];
       if (lines.length < 2) return Infinity;   // a single-line grid on the orthogonal axis has no "bay" to derive -- don't filter
       const sorted = lines.slice().sort((a, b) => a - b);
@@ -179,9 +179,8 @@
 
     // The engine's gridLines = the authoring grid's x + y lines, with a back-map gridId -> {axis, index}.
     gridLines() {
-      const G = window.Bonsai.grid; const lines = []; this._map = {};
-      G.xs.forEach((x, i) => { const id = 'gx' + i, r = G.xreach && G.xreach[i]; lines.push({ id, axis: 'x', pos: x, lo: r ? r[0] : null, hi: r ? r[1] : null }); this._map[id] = { axis: 'x', index: i }; });
-      G.ys.forEach((y, j) => { const id = 'gy' + j, r = G.yreach && G.yreach[j]; lines.push({ id, axis: 'y', pos: y, lo: r ? r[0] : null, hi: r ? r[1] : null }); this._map[id] = { axis: 'y', index: j }; });
+      const G = window.Bonsai.grid; this._map = {};   // where each runs: Bonsai.grid.lineOf, the one owner; n only when it is not square to the page (§12)
+      const lines = G.allLines().map(l => { this._map[l.id] = { axis: l.axis, index: +l.id.slice(2) }; const o = { id: l.id, axis: l.axis, pos: l.pos, lo: l.lo, hi: l.hi }; if (G.theta || l.axis === 'n') o.n = l.n; return o; });
       return lines;
     },
 
@@ -194,9 +193,10 @@
       if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
       const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
       const flat = e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }), E = this.elementData().map(flat), sets = window.GridCarry.stand(this.elementData(this._FURNITURE).map(flat), E);
+      const L = this.gridLines(); if (L.some(l => l.n)) { const M = this._buildMeshByFid(); E.forEach(e => { const m = M[e.guid]; if (m) e.pts = m.geometry.attributes.position.array; e.tilted = e.turned; }); }   // §12: a turned line reads the points
       const joined = window.GridCarry.runs(E); if (joined) console.log(TAG + ' §GRID-CARRY short pieces joined into runs=' + joined);
       if (sets.length) console.log(TAG + ' §GRID-FURNITURE pieces=' + sets.reduce((n, S) => n + S.of.length, 0) + ' sets=' + sets.length + ' against a wall x=' + sets.filter(S => S.hold.x != null).length + ' y=' + sets.filter(S => S.hold.y != null).length);
-      return { E, sets, L: this.gridLines(), turned: E.filter(e => e.turned).length };
+      return { E, sets, L, turned: E.filter(e => e.turned).length };
     },
     // §SCALE_CHECK_FIX: call once on gridline-grab (pointerdown) — builds + CACHES the attach-map engine plus
     // the two sibling per-frame O(n) scans (mesh-by-fid for gmTint, box-by-fid for §STRETCH-RIDE) for the
@@ -238,10 +238,11 @@
       const maps = this._insertMapsCache || this._buildInsertMaps();
       const yawByFid = maps.yawRadByFid, tiltXByFid = maps.tiltXRadByFid, tiltYByFid = maps.tiltYRadByFid;
       // engine guid === our featureId; carry it forward as featureId so the worker fold is unambiguous.
-      const plan = eng.eng ? { commands: eng.eng.dragGrid(gridId, delta), refused: [] } : window.GridCarry.plan(eng.E, eng.L, gridId, delta); this.lastRefused = plan.refused;
-      if (eng.sets) plan.commands = plan.commands.concat(window.GridCarry.follow(eng.sets, plan.commands, eng.L, gridId, delta));   // §8
+      const plan = eng.eng ? { commands: eng.eng.dragGrid(gridId, delta), refused: [] } : (eng.L.find(l => l.id === gridId) || {}).n ? window.GridCarry.along(eng.E, eng.L, gridId, delta) : window.GridCarry.plan(eng.E, eng.L.filter(l => !l.n), gridId, delta); this.lastRefused = plan.refused;
+      if (eng.sets && !(eng.L.find(l => l.id === gridId) || {}).n)   // furniture beside a turned line: §12, open
+        plan.commands = plan.commands.concat(window.GridCarry.follow(eng.sets, plan.commands, eng.L, gridId, delta));   // §8
       return plan.commands.map(c => ({
-        featureId: c.guid, action: c.action, axis: c.axis,
+        featureId: c.guid, action: c.action, axis: c.axis, n: c.n, low: c.low,
         delta: c.delta, newScale: c.newScale, translateDelta: c.translateDelta, edge: c.edge,
         yawRad: yawByFid[c.guid], tiltXRad: tiltXByFid[c.guid], tiltYRad: tiltYByFid[c.guid] }));
     },
@@ -266,6 +267,8 @@
         out[m.userData.featureId] = [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; } });
       return out;
     },
+    // an element's extent along n, from its points (§12)
+    _along(fid, n) { const m = this.meshByFid()[fid]; if (!m) return null; const p = m.geometry.attributes.position.array; let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.length; i += 3) { const u = p[i] * n[0] + p[i + 1] * n[1]; if (u < lo) lo = u; if (u > hi) hi = u; } return [lo, hi]; },
     _boxByFid() { return this._boxCache || this._buildBoxByFid(); },
 
     // §PREDRAG shared pipeline (GRID_PREDRAG_GREENORANGE_PREVIEW.md): computeCommands → stretchRide (hosted-
@@ -283,7 +286,7 @@
       // itself is still sdg_cascade.stretchRide, called by the engine — one implementation.
       const dagevu = this._dagevu();
       if (dagevu) {
-        const out = dagevu.propagateCommands(commands, this._boxByFid());
+        const out = dagevu.propagateCommands(commands, this._boxByFid(), { along: (fid, n) => this._along(fid, n) });
         commands = out.commands; riders = out.riders; held = out.held; refusals = out.refusals; proposals = out.proposals; dimLabel = out.dimLabel;
         const applied = this.applyOverrides(commands, riders);
         // §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md §4): a carved void (active GEOM_CUT on the host, overlapping an
@@ -362,7 +365,7 @@
     async commit(gridId, delta, extra) {
       const preview = this.previewCommands(gridId, delta);
       let commands = preview.commands, riders = preview.riders;
-      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = G0.source === 'stated' && m0 ? { grid: 'stated', label: (m0.axis === 'x' ? G0.xlabels : G0.ylabels)[m0.index] } : {};   // §GRID-OWN
+      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = G0.source === 'stated' && m0 ? { grid: 'stated', label: G0.lineById(gridId).label } : {};   // §GRID-OWN
       if (this.lastRefused && this.lastRefused.length) { const f = this.lastRefused[0]; throw new Error('§GRID-CARRY refused: #' + f.guid + ' is ' + f.len.toFixed(2) + ' m long and would have nothing left' + (this.lastRefused.length > 1 ? ' [+' + (this.lastRefused.length - 1) + ' more]' : '') + ' — drag less'); }
       // §DAGEVU: an honest refusal is a hard stop, never a fabricated resolution — nothing is committed. The thrown
       // message lands in modeller.html's existing catch → status 'FAIL …' with the drag still armed, so the user
