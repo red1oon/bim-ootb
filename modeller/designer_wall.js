@@ -261,7 +261,7 @@
       let M = none, db = null;
       try { db = new window.SQL.Database(new Uint8Array(buf)); M = this.LG.modelStoreys(db); } catch (e) { console.warn('§LEVEL model storeys not read: ' + e.message); } finally { try { if (db) db.close(); } catch (e) { /* closed */ } }
       this._msMemo = { buf, M };
-      console.log(TAG + ' §LEVEL model storeys=' + M.list.length + ' from=' + (window.__dwName || 'the open model') + ' ' + JSON.stringify(M.list.map(m => [m.name, m.z])));
+      console.log(TAG + ' §LEVEL model storeys=' + M.list.length + ' basis=' + M.basis + (M.reason ? ' not-used=' + M.reason : '') + ' from=' + (window.__dwName || 'the open model') + ' ' + JSON.stringify(M.list.map(m => [m.name, m.z])));
       return M;
     },
     // what the level list offers: the log's levels, then the model storeys not yet written as a level (by their GlobalId)
@@ -274,7 +274,7 @@
       const u = this._ui; if (!u || !u.lv) return;
       const C = this._levelChoices(), cur = u.lv.value, curTop = u.top.value, f = (z) => (+z).toFixed(3) + ' m', esc = (x) => String(x).replace(/[<&"]/g, '');
       const opts = C.rows.map(L => '<option value="' + L.key + '">' + esc(L.name) + ' · ' + f(L.z) + (L.source && L.source.model ? ' · model' : '') + '</option>')
-        .concat(C.model.map(m => '<option value="m:' + esc(m.guid) + '">' + esc(m.name) + ' · ' + f(m.z) + ' · model</option>'));
+        .concat(C.model.map(m => '<option value="m:' + esc(m.guid) + '">' + esc(m.name) + ' · ' + f(m.z) + ' · model' + (m.stated ? ', stated height' : '') + '</option>'));
       u.lv.innerHTML = '<option value="">no level (z 0)</option>' + opts.join('') + '<option value="new">+ new level…</option>';
       u.top.innerHTML = '<option value="">top: height h</option>' + C.rows.map(L => '<option value="' + L.key + '">up to ' + esc(L.name) + '</option>').concat(C.model.map(m => '<option value="m:' + esc(m.guid) + '">up to ' + esc(m.name) + '</option>')).join('');
       const keep = (sel, v) => { if (Array.from(sel.options).some(o => o.value === v)) { sel.value = v; return; }
@@ -292,7 +292,7 @@
     _levelDesc(v) {
       if (!v || v === 'new') return null;
       const C = this._levelChoices();
-      if (/^m:/.test(v)) { const m = C.model.find(x => x.guid === v.slice(2)); return m ? { key: null, guid: m.guid, name: m.name, z: m.z, elevation: m.elevation, model: true } : null; }
+      if (/^m:/.test(v)) { const m = C.model.find(x => x.guid === v.slice(2)); return m ? { key: null, guid: m.guid, name: m.name, z: m.z, elevation: m.elevation, model: true, stated: !!m.stated } : null; }
       const L = C.rows.find(x => x.key === String(v)); return L ? { key: L.key, guid: L.source && L.source.guid || null, name: L.name, z: L.z, elevation: L.elevation, model: !!(L.source && L.source.model) } : null;
     },
     _activeLevel() { return this._ui && this._ui.lv ? this._levelDesc(this._ui.lv.value) : null; },
@@ -321,7 +321,7 @@
       const keyOf = (d) => { if (!d) return null; if (d.key != null) return isNaN(+d.key) ? d.key : +d.key;
         if (made.has(d.guid)) return made.get(d.guid);
         const k = nx++; made.set(d.guid, k); out.at.push({ key: k, d });
-        out.rows.push({ op_type: 'GEOM_LEVEL', params: { name: d.name, z: d.z, elevation: d.elevation, source: { model: window.__dwName || 'model', guid: d.guid, placement_z_m: d.z, elevation_attr_m: d.elevation } } });
+        out.rows.push({ op_type: 'GEOM_LEVEL', params: { name: d.name, z: d.z, elevation: d.elevation, source: { model: window.__dwName || 'model', guid: d.guid, placement_z_m: d.stated ? null : d.z, elevation_attr_m: d.elevation } } });
         return k; };
       out.base = keyOf(o.lvBase); out.top = keyOf(o.lvTop);
       return out;

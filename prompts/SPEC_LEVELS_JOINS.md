@@ -124,7 +124,7 @@ of the wall's solid). So `bonsai_kernel.js _rideExpand` — the one expansion bo
   generator REFUSES a resident whose frame it cannot prove equal: it places a sample of the resident's own elements with IfcOpenShell and
   compares their world bbox centres with the `element_transforms` centres of the same GUIDs (≤ 1e-3 m); a mismatch writes nothing for it.
   Idempotent (`CREATE TABLE IF NOT EXISTS`, `INSERT OR IGNORE`), applied by the existing loader. No binary DB is committed.
-- The level list reads `storey_elevation.placement_z_m` as `z` and `elevation_attr_m` as `elevation`. A storey whose z is NULL is not offered.
+- The level list reads `storey_elevation.placement_z_m` as `z` and `elevation_attr_m` as `elevation`. A storey whose z is NULL is not offered. (Since 2026-12-26: unless §1.10 lets the stated height stand in.)
 
 ### §1.6 IFC export
 - One `IfcBuildingStorey` per `GEOM_LEVEL` row (a level the user or the model declared — never a guessed one, never one for an unused model
@@ -254,6 +254,33 @@ room move) is not in its report; `rvt_delta.js` lists it as not applied (`v1_kin
 - **O9 IFC** the exported file has the storey at the new elevation, and its elements' placements moved with it (read back by web-ifc).
 - **O10 COST** heap / vertices: no geometry is added (`verts` equal before and after). Hospital's largest storey: the edit's ms, logged, not asserted.
 **RED control:** the same witness with `MODELLER_SRC=<main's modeller>` must say FAIL (`level-from-model`, 0 rows).
+
+### §1.10 A STATED HEIGHT STANDS IN FOR A POSITION (spec 2026-12-26, before the build; MODELLER_MASTER ▶▶ RESUME HERE, PENDING 1)
+**Issue:** a model whose `storey_elevation` rows state a height (`elevation_attr_m`) but no measured position (`placement_z_m` empty: the Viewer's import and
+older conversions write it so) loses EVERY storey on export: all elements leave as 'Unknown', the Viewer has no floor plan. The Level list is empty too.
+**Measured first (9 models with both numbers or a patch, + the steel model that showed the fault):**
+- Where the file's heights are in the geometry's frame, stated and measured agree (Duplex, SampleCastle, Clinic, HHS, Terminal: equal; Garage: 1.2 mm).
+- They are not always: Hospital states Level 1 at 0.0 and it stands at 165.81. So a stated height is never taken unasked.
+- "The storey's own elements reach its height" is the wrong test: steel hangs under its floor (stated 4.00, highest element 3.65), it refuses the very model.
+**Rule (the frame test the 4D lane already owns, `ScheduleAuthor._chooseStoreyDatum`; same test, no second tolerance):**
+1. If ANY storey of the model has a measured position, nothing changes: the measured ones are used, the others are not offered.
+2. If none has, the stated heights stand in when they are IN FRAME: at least two different heights, and the span [lowest, highest] contains the median base
+   height (`center_z - bbox_z / 2`) of the model's elements.
+3. Otherwise the storeys are not used, as before, and the reason is said: `out-of-frame` | `too-few-heights` | `no-elements`.
+**Limit, said:** the test finds a model standing somewhere else (a site height), not a shift smaller than the building's own height. Hence "stated" is shown.
+**One owner:** `LevelGeom.modelStoreys(db)` (Level list, level edit, IFC writer all ask it). It adds `basis: 'measured' | 'stated' | null`, `reason`, and
+`stated: true` on each storey. A `GEOM_LEVEL` row made from such a storey records `placement_z_m: null` (never a measured value that was not measured).
+**Shown:** Level list `· model, stated height`; the status line after an export: "storeys at their stated heights", or "storeys left out: …" with the reason.
+**Unchanged:** a name with two heights is ambiguous, its elements stay in the building.
+**Witness W-STATED-STOREY** (`modeller/tests/witness_stated_storey.js`, node, real page modules):
+S1 Duplex with every position emptied: the export, read back by web-ifc, has the same storeys (GlobalId, name, height) and the same elements in each as with
+the positions · S2 the list says stated · S3 a level row records `placement_z_m: null` · S4 Hospital's rows with positions emptied: refused `out-of-frame`,
+no storey · S5 one position left: only that one is used, basis measured · S6 the verdict equals `ScheduleAuthor._chooseStoreyDatum` on every resident with a
+patch · S7 one height: `too-few-heights` · S8 the export's answer carries the basis and the reason for the status line ·
+S9 the Viewer's database extracted from that file has every element in the same storey as with the positions. RED: `MODELLER_SRC=<main>/modeller`.
+**RESULT 2026-12-26: BUILT.** W-STATED-STOREY `pass=9 fail=0 inconclusive=0 verdict=PASS`; RED on the old code `pass=0 fail=9` (S9: 232 of 232 elements
+'Unknown'). W-LEVELS (real page) 35 / 0, W-OPENED-LEVEL 12 / 0. The steel model that showed the fault: 3,997 of 4,020 elements now name a storey (was 0),
+read by `modelStoreys` on its database, its own export not run again. W-VIEWERDB judged nothing here (its drawing set is not on this machine's disk).
 
 ---
 

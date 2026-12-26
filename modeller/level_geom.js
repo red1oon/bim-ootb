@@ -108,15 +108,37 @@
     if (z === '' || z == null || !isFinite(+z)) return refuse('value-out-of-range', 'the height must be a number (typed ' + z + ')');
     return null;
   }
+  // §1.10: are the STATED heights in the geometry's frame? null = yes, else the reason. The test is ScheduleAuthor._chooseStoreyDatum's (viewer/
+  //   schedule_author.js, the owner; W-STATED-STOREY S6 holds the two together): the span of the heights contains the median element base.
+  function statedFrame(said, bases) {
+    var lo = said[0].z, hi = said[said.length - 1].z; if (!(hi - lo >= 1e-6)) return 'too-few-heights';
+    if (!bases.length) return 'no-elements';
+    var s = bases.slice().sort(function (a, b) { return a - b; }), med = s[Math.floor(s.length / 2)];
+    return lo <= med && med <= hi ? null : 'out-of-frame';
+  }
+  // §1.10: the words an export adds to its status line; '' when the storeys are measured, or the model states none.
+  var NOT_USED = { 'out-of-frame': 'the stated heights are not at the building\'s own height', 'too-few-heights': 'the model states only one height', 'no-elements': 'no element to check the stated heights against' };
+  function storeySay(m) { return !m ? '' : m.basis === 'stated' ? '  storeys at their stated heights (no measured ones)' : m.reason ? '  storeys left out: ' + NOT_USED[m.reason] : ''; }
   // §1.9: modelStoreys(db) — the ONE reader of an opened building's own storeys (the Level list, the level edit and the IFC writer ask it):
   //   list: every storey with a height, lowest first [{guid, name, elevation, z}] · byName: name → storey, only a name with ONE height ·
-  //   of: element guid → storey name (elements_meta.storey, only a name in byName) · ambiguous: the names given two heights (never guessed).
+  //   of: element guid → storey name (elements_meta.storey, only a name in byName) · ambiguous: the names given two heights (never guessed) ·
+  //   basis: 'measured' | 'stated' | null (§1.10: with no measured position at all, the stated heights stand in when they are in the geometry's
+  //   frame; each such storey says stated: true) · reason: why the stated heights were not used.
   function modelStoreys(db) {
     var rows = function (q) { var r = db.exec(q); return r.length ? r[0].values : []; }, has = function (t) { return rows("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0; };
-    var out = { list: [], byName: {}, of: {}, ambiguous: [] }, zOf = {};
+    var out = { list: [], byName: {}, of: {}, ambiguous: [], basis: null, reason: null }, zOf = {};
     if (!has('storey_elevation')) return out;
     out.list = rows('SELECT guid, name, elevation_attr_m, placement_z_m FROM storey_elevation WHERE placement_z_m IS NOT NULL ORDER BY placement_z_m, guid')
       .map(function (v) { return { guid: String(v[0]), name: v[1] == null ? '' : String(v[1]), elevation: v[2] == null ? +v[3] : +v[2], z: +v[3] }; });
+    if (out.list.length) out.basis = 'measured';
+    else {
+      var said = rows('SELECT guid, name, elevation_attr_m FROM storey_elevation WHERE elevation_attr_m IS NOT NULL ORDER BY elevation_attr_m, guid')
+        .map(function (v) { return { guid: String(v[0]), name: v[1] == null ? '' : String(v[1]), elevation: +v[2], z: +v[2], stated: true }; });
+      if (!said.length) return out;
+      out.reason = statedFrame(said, has('element_transforms') ? rows('SELECT center_z - bbox_z / 2 FROM element_transforms WHERE center_z IS NOT NULL AND bbox_z IS NOT NULL').map(function (v) { return +v[0]; }) : []);
+      if (out.reason) return out;
+      out.list = said; out.basis = 'stated';
+    }
     out.list.forEach(function (m) { if (m.name) zOf[m.name] = (m.name in zOf && !(Math.abs(zOf[m.name] - m.z) <= 1e-9)) ? NaN : m.z; });
     out.list.forEach(function (m) { if (m.name && !isNaN(zOf[m.name]) && !(m.name in out.byName)) out.byName[m.name] = m; });
     out.ambiguous = Object.keys(zOf).filter(function (n) { return isNaN(zOf[n]); });
@@ -152,5 +174,5 @@
     return { ok: true, level: L, heights: heights, walls: walls };
   }
   return { TAG: TAG, BOUND: BOUND, isLevelRow: isLevelRow, hasLevelRows: hasLevelRows, timeline: timeline, levels: levels, level: level, zFinal: zFinal,
-    topHeight: topHeight, touchOf: touchOf, checkName: checkName, checkNew: checkNew, checkSet: checkSet, modelStoreys: modelStoreys, openedOn: openedOn };
+    topHeight: topHeight, touchOf: touchOf, checkName: checkName, checkNew: checkNew, checkSet: checkSet, modelStoreys: modelStoreys, storeySay: storeySay, openedOn: openedOn };
 });

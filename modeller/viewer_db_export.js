@@ -126,6 +126,6 @@
       catch (e) { console.warn(TAG + ' download failed ' + e); }
     }
     sdb.close();
-    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, evidence: evidence, exLog: exLog, ifcBytes: built.bytes };
+    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, evidence: evidence, exLog: exLog, ifcBytes: built.bytes, storeySay: built.storeySay };
   };
 })();
