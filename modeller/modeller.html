@@ -2947,7 +2947,7 @@ let _erModsP = null;
 function _ensureEditReport() {
   if (window.EditReport && window.EditReportPanel) return Promise.resolve(true);
   const one = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' did not load')); document.head.appendChild(s); });
-  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=b1ecda8c')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
+  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=686669dc')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
   return _erModsP;
 }
 // §20.2.10 the real-shape check loads with the report, on the first committed grid move (never at open): edit_shapes.js, then clash_narrow.js + the vendored BVH. Resolves true/false, never throws.
@@ -2956,6 +2956,19 @@ function _ensureEditShapes() {
   if (!_erShapeP) _erShapeP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_shapes.js?v=f999d5fb'; s.onload = res; s.onerror = () => res(); document.head.appendChild(s); })
     .then(() => window.EditShapes ? window.EditShapes.load() : (window.__editShapesLoadError = 'edit_shapes.js did not load', false)).catch(() => false);
   return _erShapeP;
+}
+// SPEC_MOVE_GRID §9: which rooms the edit closed. After the report is on the screen (the walker takes 0.1 to 1.7 s), on a copy; shown only while that report still speaks for the model.
+let _erRoomsP = null;
+function _erRooms(before, after) {
+  if (!_erRoomsP) _erRoomsP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_rooms.js?v=581bcdee'; s.onload = res; s.onerror = () => { _erRoomsP = null; res(); }; document.head.appendChild(s); });
+  const mine = _erLast;
+  return _erRoomsP.then(() => new Promise(r => setTimeout(r, 300))).then(() => {
+    if (!mine || mine !== _erLast || mine.stale || mine.tok !== _erTok()) { console.log('§EDIT_ROOMS dropped: the model has changed since'); return; }
+    const t0 = performance.now(), drawn = {}; _activeOps().forEach(o => { const c = o.op_type === 'GEOM_WALL' ? 'IfcWall' : o.op_type === 'GEOM_INSERT' && o.parameters && /^Ifc(Wall|Door)/.test(o.parameters.ifc_class || '') ? o.parameters.ifc_class : null; if (c) drawn[o.id] = c; });
+    const R = window.EditRooms ? window.EditRooms.compare({ SQL: window.SQL, bytes: window.__dwBuf, before, after, guidOf: window.__arcGuidByFid, drawn, walker: window.RoomWalker }) : { state: 'NOT_JUDGED', reason: 'edit_rooms.js did not load' };
+    mine.report.rooms = R; console.log('§EDIT_ROOMS ' + JSON.stringify(R) + ' ms=' + Math.round(performance.now() - t0));
+    if (window.EditReportPanel) window.EditReportPanel.rooms(R);
+  }).catch(e => console.warn('§EDIT_ROOMS FAIL ' + (e && e.message || e)));
 }
 window.__ensureEditShapes = _ensureEditShapes;
 window.__ensureEditReport = _ensureEditReport;   // edit_cli reads EditReport.gateVerdict after a report
@@ -2985,6 +2998,7 @@ async function _erEmit(e) {
     if (window.__editReportKeepBoxes) window.__editReportBoxes = { before: e.gateBefore, after, moved };
     console.log('§EDIT_REPORT ' + JSON.stringify(report));
     if (window.EditReportPanel) window.EditReportPanel.show(report);
+    _erRooms(e.gateBefore, after);
     const pm = performance.memory;
     console.log('§EDIT_REPORT_COST ms=' + (performance.now() - t0).toFixed(1) + ' moved=' + moved.length + ' elements=' + Object.keys(after).length + ' heapMB=' + (pm ? (pm.usedJSHeapSize / 1048576).toFixed(0) : '?') + ' verts=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.verts : 0) + ' shape_ms=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_ms : 0) + ' shape_pairs=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_pairs : 0) + ' bvh_heap_mb=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.bvh_heap_mb : 0) + ' shapes=' + shapes.state);
   } catch (err) { console.warn('§EDIT_REPORT FAIL ' + (err && err.message || err) + ' — the edit stands, no report'); }

@@ -152,6 +152,7 @@ const PRECACHE_ASSETS = [
   'edit_report.js',
   'edit_report_panel.js',
   'edit_shapes.js',   // §NARROW_BUILD the real-shape check glue (lazy-loaded; stored so it works offline)
+  'edit_rooms.js',
   'edit_report_coverage.json',
   'str_walker_outliner.js',
   'walker_confidence.js',
