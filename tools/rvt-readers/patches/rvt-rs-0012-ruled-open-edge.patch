@@ -1,0 +1,49 @@
+# ⚠ DO NOT REMOVE — patch 0012 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. It carries the maintainer's own step for flat faces (#1683: four roofs of Snowdon Towers Architectural) on to ruled ones.
+# WHAT:  research/native_parametric_mesh.rs `ruled_surface_component`: an edge that names fewer than two faces no longer refuses the body when it
+#        borders a ruled face. The component is `narrowed`, as it already is for a plane: each ruled face takes the grid its own surface needs.
+# WHY:   such an edge has no second face to leave a gap to. The whole body was dropped for it ("malformed ruled-surface edge is connected to face").
+# MEASURED against Revit's own export, 19 models: six elements change, all six were wrong before, no other line of any export moves.
+#        Private roof (2,876 m3 as a box): area 1,700.13 of Revit's 1,700.12 m2, volume 191.336 of 191.340 m3, farthest point 1.2 mm.
+#        Snowdon Towers Architectural, five walls, volume m3, Revit's stated NetVolume / before / now: 1054763 22.8309 / 91.1732 / 22.8309 ;
+#        1054757 4.8147 / 5.3730 / 4.8147 ; 1054768 2.5194 / 2.7010 / 2.5194 ; 1055888 0.6708 / 0.7210 / 0.6708 ; 1055451 2.4793 / 2.8731 / 2.3112.
+# SCOPE: a body refused for more than this keeps its other reasons and stays refused (23 of the 26 elements that named this one).
+# TEST:  viewer/tests/witness_rvt_ruled_open_edge.py (W-RVT-RULED-OPEN-EDGE), on the public sample; upstream bans new unit tests (CONTRIBUTING.md).
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -152,30 +152,11 @@
+             }
+         }
+     }
+-    // An edge that names fewer than two faces leaves a face's neighbours unknown
+-    // only where it borders a ruled face. The shared grid sizes the ruled faces
+-    // of a component alike, a ruled face's neighbours are the faces its own
+-    // edges name, and an edge of a plane or a cylinder that names one face (a
+-    // boundary of the faces the graph holds, as on four roofs of Snowdon Towers
+-    // Architectural, #1683) cannot join two ruled faces.
+-    let ruled = |face: usize| {
+-        g.objects
+-            .get(face)
+-            .and_then(|object| object.fields.get("m_pSurf"))
+-            .and_then(|value| {
+-                crate::native_saved_mesh::pointer(g, face, value)
+-                    .ok()
+-                    .flatten()
+-            })
+-            .and_then(|surface| g.objects.get(surface))
+-            .is_some_and(|surface| surface.class_name == "RuledSurf")
+-    };
+-    if let Some(face) = component
+-        .iter()
+-        .find(|face| ruled(**face) && invalid_by_face.contains(face))
+-    {
+-        anyhow::bail!("malformed ruled-surface edge is connected to face {face}");
+-    }
++    // An edge that names fewer than two faces has no second face to meet, on a plane
++    // or on a ruled face alike: it is a boundary of the faces the graph holds, as on
++    // four roofs of Snowdon Towers Architectural (#1683). A component with one is
++    // `narrowed`: each ruled face takes the grid its own surface needs, and since its
++    // generators are straight, a neighbour's finer grid opens no gap.
+     let refused_before = component.iter().any(|face| invalid_by_face.contains(face));
+     Ok((component, refused_before))
+ }

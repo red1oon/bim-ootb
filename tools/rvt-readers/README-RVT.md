@@ -26,7 +26,7 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 | **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
-(Our builds of rvt-rs carry three small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
+(Our builds of rvt-rs carry four small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
 
 ## Patched reader: the changes we carry on rvt-rs (2026-12-26)
 
@@ -39,6 +39,7 @@ We pin rvt-rs and do not fork it: the pin is upstream `ba1790f9f` (v0.31.0 + 73 
 | `rvt-rs-0005-hermite-shapes.patch` | rvt-rs's own experimental saved-mesh recovery is ON, where upstream ships it off for its own reasons; a railing whose mesh needed it keeps its stop. An element whose saved shape needs the recovery is drawn as that shape, not as a box | a structure model: 28 beams won; a public sample: 18 proxies and 1 column won | the recovery is rvt-rs's; switching it on is our local choice, at our own risk. §RVT-HERMITE-ON-PIN |
 | `rvt-rs-0006-beam-curved-saved-shape.patch` | a beam the reader draws as a plain rectangle along its line is drawn from the shape Revit saved for it, where that shape decodes whole and has a face that is not a plane; a beam with a section of its own is left alone | two public samples: 25 and 13 beams won; a structure model: 8 | ours, inside rvt-rs's beam code. §RVT-BEAM-SHAPE |
 | `rvt-rs-0009-level-slot.patch` | a Level is read when the last slot before its name holds -3, as well as unset; one such Level left the whole file without storeys | a public sample: storeys 0 -> 14 of Revit's 14, grid axes 0 -> 219; 21 elements won and 2 lost (two stair supports: with the storeys read, upstream's own rule repeats their stair on each storey). -3 is seen on this one file only; what it means is not known | ours, inside rvt-rs's Level reader |
+| `rvt-rs-0012-ruled-open-edge.patch` | a body with a curved (ruled) face whose edge names one face only is drawn from its saved shape; it was dropped whole | at `ba1790f9f`: a roof that was a 2,876 m3 box reads 191.336 of Revit's 191.340 m3; five walls of a public sample, four now equal to the volume Revit states (one was 91.17 for 22.83 m3), the fifth closer; nothing else moves on 19 models | ours, carrying on rvt-rs's own step for flat faces (#1683). §RVT-RULED-OPEN-EDGE |
 
 ### Dropped, with thanks
 
