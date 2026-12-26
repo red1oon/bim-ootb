@@ -22,7 +22,7 @@ const { Witness } = require('../../witness_kit/contract');
 const ROOT = path.join(__dirname, '..', '..');
 const MODELS = (process.env.FILM_MODELS || '').split('|').filter(x => x.includes('=')).map(x => { const i = x.indexOf('='); return { label: x.slice(0, i), file: x.slice(i + 1) }; }).filter(m => fs.existsSync(m.file));
 const LOG = process.env.FILM_LOG || path.join(os.homedir(), '.cache/rvt_bridge/runs/film_ready/witness.full.log');
-const BREAK = process.env.FILM_BREAK || '';
+const BREAK = process.env.FILM_BREAK || '', GPU = process.env.FILM_GL === 'gpu';   // default: software drawing
 const isRvt = m => /\.rvt$/i.test(m.file), RVT = MODELS.some(isRvt), VAULT = process.env.VAULT_BIN || path.join(os.homedir(), '.cache/rvt_bridge/vault-target/release/rvt-vault');
 const ONLY = (process.env.FILM_ONLY || '').split(',').filter(Boolean);   // claims to judge after F1 (red runs); empty = all. F2 is judged with F4
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.db': 'application/octet-stream' };
@@ -62,7 +62,8 @@ function rendererRss(rootPid) { let best = 0;
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const PORT = server.address().port;
   const tag = '--rvt-witness-tag=' + process.pid;
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-    args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), tag] });
+    env: GPU ? Object.assign({}, process.env, { __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/10_nvidia.json' }) : undefined,
+    args: [...(GPU ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), tag] });
   let pid = 0; for (const d of fs.readdirSync('/proc')) { if (!/^\d+$/.test(d)) continue; try { const c = fs.readFileSync(`/proc/${d}/cmdline`, 'utf8'); if (c.includes(tag) && !c.includes('--type=')) { pid = +d; break; } } catch (e) { } }
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 } });
   // the page's own progress surfaces, read where they are drawn. BAR: a visible bar element (the IFC import's, or the .rvt reader's) and its width; each new (width, text) is one step.
@@ -106,6 +107,7 @@ function rendererRss(rootPid) { let best = 0;
     say(`${TAG} stage models=${MODELS.map(m => m.label).join('+')} ifc_mb=${MODELS.map(m => Math.round(fs.statSync(m.file).size / 1048576)).join(',')} break=${BREAK || 'none'}`);
     await page.goto(`http://127.0.0.1:${PORT}/viewer/viewer.html?blank=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.APP && APP._SQL && typeof APP._openIfcFiles === 'function' && typeof APP.importMultiIFC === 'function', null, { timeout: 180e3 });
+    say(`${TAG} renderer=${await page.evaluate(() => { const g = window.APP.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown'; })}`);
     // ── F1 LOAD ──
     const opens = [], rvtOpens = []; let boxedExpected = 0, roomsExpected = 0;
     for (let k = 0; k < MODELS.length; k++) {
@@ -400,7 +402,7 @@ function rendererRss(rootPid) { let best = 0;
       .run(say);
     const inputs = [...new Set(lines.filter(l => /§FEATURE_INPUT /.test(l)))]; inputs.forEach(l => say(`${TAG} feature_input ${l.slice(l.indexOf('feature='))}`)); say(`${TAG} feature_input_lines=${inputs.length}`);
     const n = v => claims.filter(c => c.verdict === v).length;
-    say(`${TAG}_VERDICT ${n('FAIL') || res.fail ? 'FAIL' : n('INCONCLUSIVE') || n('VACUOUS') ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} pass=${n('PASS')} fail=${n('FAIL')} inconclusive=${n('INCONCLUSIVE')} vacuous=${n('VACUOUS')} models=${MODELS.length} headless=software_GL`);
+    say(`${TAG}_VERDICT ${n('FAIL') || res.fail ? 'FAIL' : n('INCONCLUSIVE') || n('VACUOUS') ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} pass=${n('PASS')} fail=${n('FAIL')} inconclusive=${n('INCONCLUSIVE')} vacuous=${n('VACUOUS')} models=${MODELS.length} headless=${GPU ? 'graphics_card' : 'software_GL'}`);
     if (n('FAIL') || res.fail) process.exitCode = 1;
   }
 })();
