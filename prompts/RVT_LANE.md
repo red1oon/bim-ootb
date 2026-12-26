@@ -2417,7 +2417,7 @@ Upstream merged #2565 (spline profiles with the closed-mesh rule), #2569 (nested
 
 PC3 against plain upstream: won 251, lost 2. Against the reader before this move: won 1,935, **lost 28**. The tab's wasm is 19,021,247 bytes (15.96 MB before).
 
-### ▶ THE 28 LOST — OPEN WORK OF THIS LANE (owner, 2026-12-26, on accepting them, verbatim: *"If they are not visible and we are attending to it as part of our lane."* · on the stringers: *"2 stringers as long they not part of the film"*)
+### (ANSWERED 2026-12-26: none was lost by the pin move, read §RVT-LOST-28 at the end) THE 28 LOST — OPEN WORK OF THIS LANE (owner, 2026-12-26, on accepting them, verbatim: *"If they are not visible and we are attending to it as part of our lane."* · on the stringers: *"2 stringers as long they not part of the film"*)
 "Hidden" on the board means the outer box is right and a face inside it is not. It does NOT mean invisible.
 | # | what | where | measured | first step |
 |---|---|---|---|---|
@@ -2427,3 +2427,22 @@ PC3 against plain upstream: won 251, lost 2. Against the reader before this move
 | L4 | 8 walls, larger | S11 | outside off by 54 to 86 mm, six of them at 0.74 to 0.77 of Revit's volume (0.87 before) | same joint code; the six look like one type |
 | L5 | 1 room | S12 | a face off by 0.15 m | the saved shape replaced the record's box: compare the two |
 26 of the 28 (all but L2) are the same on plain upstream, so they go to rvt-rs as a report once the owner has read its full text.
+
+## §RVT-LOST-28 — RESULT (2026-12-26 evening; it CORRECTS the table "THE 28 LOST" above)
+**None of the 28 was lost by the pin move.** Each was compared with Revit's exported body, with Revit's own stated quantity figure, and with ids ignored where that was the question. Private run folder `~/.cache/rvt_bridge/runs/lost28/` (`NOTE.txt`).
+
+| # | what it really is | evidence |
+|---|---|---|
+| L1, 1 floor | an OLD fault, still open: the 0.30 x 0.30 m notch was missing with the old reader too (same outline, same volume); the old board's sample points missed it | old 9.81449, new 9.81449, Revit 9.80549 m3 |
+| L2, 2 stair supports | Revit's exporter skips one support without a body per stair, then files each later COPY under the id of the support before it | ids ignored: 80 of 80 and 85 of 85 bodies match (RED: one body moved = 1 unmatched); the shift holds in 18 of 18 pairs; 18 board cells of S08 are this |
+| L3, 16 walls | 15 are a SEAM: ours cuts every layer flat at the height where a neighbouring wall ends, so two touching pieces meet inside solid material; the outer surface is Revit's within the bar. The 16th (S11 1518161) is 8 % larger than Revit's body, open | outer-surface test below |
+| L4, 8 walls | ours equals Revit's own NetVolume; Revit's exported BODY does not | 0.56645 / 0.56644, 0.46092 / 0.46092, 0.65631 / 0.65631, 0.55467 / 0.55467, 0.72317 / 0.72317, 0.47626 / 0.47626, 1.31282 / 1.31282, 0.54284 / 0.54307 m3 (Revit's figure / ours). In the six 9 1/4" soffits Revit's soffit and exterior wall both fill the same 54 mm strip (100 % / 100 % of test points); on the lower floors Revit writes the same joint cut, as ours |
+| L5, 1 room | ours equals Revit's own Volume | Revit's figure 30.68797, ours 30.68797, Revit's body 30.74872 m3 |
+
+So nothing goes upstream as a fault report. A short note of use to the maintainer's scorer is drafted, NOT posted: `~/rvt_luggage/UPSTREAM_2547_REPLY_4_DRAFT.md`.
+
+**All 3,062 `real_hidden` cells of the 19 boards, by the outer surface** (`over2.py`; RED: stacked boxes = SEAM, 60 mm too long = REAL, filled hole = REAL, PASS on every run): SEAM 231, REAL 294, VOLUME differs over 2.5 % 1,889, OPEN mesh (no verdict) 644, not judged for time 4.
+- 1,694 of the VOLUME cells are pipe elbows (S04, S10): ours carry about 2.5 times Revit's triangles and lie 2 to 5 mm off its flats, 1.08 to 1.25 of its volume. INFERENCE: Revit's export facets them coarsely; Revit states no volume for them.
+- The board's cells and the figure 49,924 of 56,088 are UNCHANGED: these are measured reasons, not a new score. Whether a seam, or a body that equals Revit's stated volume, should count as right is a rule for the board: spec it with its RED before changing any count.
+
+**Next here:** the REAL cells: 24 columns (S12), 53 air terminals (S09), the layered walls of S08 and S11; then S11 1518161 and L1.
