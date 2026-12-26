@@ -2693,3 +2693,18 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014; 16 ke
 - **Cost (`§RING_WIDE_COST`):** two terrain surfaces of public S07 are drawn with 51,262 and 178,629 triangles (Revit's export: 11,852 and 6,622); that file's IFC text grows 22.6 -> 31.9 MB. By the lane's measure (0.17 GB of heap a million vertices) about 0.12 GB in a tab for the two. The other models grow under 1 %, S12 9 %. The triangle cost of saved meshes (one shared shape per type, a weld on import) stays the open item it was.
 - **Credit:** a wider join tried behind a check is an idea seen in Rodeo (AGPL-3.0); none of its code is used; said in the patch header and README-RVT.md.
 - **NEXT by count (Jebel's 163 boxes):** "surface coordinates outside envelope" 24, "missing rectangular trim side" 22 (Electrical), "boundary sample was discarded by triangulation" 19 (Lighting); and §RVT-ROOM-FIGURE's 16 Architecture rooms off Revit's own volume.
+
+### §RVT-ROOM-FIGURE step 2 — TRIAL 2026-12-27, no product change: Jebel Architecture's 16 rooms off Revit's own volume (private `runs/boxes2/rooms_A.log`, `room_fig_ra.log`, `runs/index2/il_A_rooms.log`)
+**Issue:** 16 of Architecture's 62 rooms with a Revit `NetVolume` are drawn from their record and are off that figure (9 are 0.4 to 1.6 % too large, 6 from 0.7 to 75 % too small, 1 hidden). Is a better body in the file?
+- **Their saved meshes exist and decode whole** (results table: each of the 16 has a graphics record, 3.7 to 38.9 KB; four probed from the index: 11 to 16 pieces, no diagnostic).
+- **Why they were never offered:** the reader offers a room its saved mesh only where it finds the room's floor or ceiling stepped or sloped (upstream RE-529, `solids_are_uneven`). None of the 16 is found so. No refusal is stated for them.
+- **Trial reader (every room offered its mesh; a switch read from the environment, not product), four models, judged by rule RF:**
+| model | rooms with a figure | equal to Revit's figure, product | with every room offered |
+|---|---|---|---|
+| public S12 | 86 | 86 (after patch 0015) | 86 |
+| public S11 | 99 | 99 | 99 |
+| public S08 | 113 | 113 | 113 |
+| Jebel Architecture | 62 | 46 | **46: the same 16 off, each by the same ratio** |
+- **So the mesh is no better than the record for these 16: the two agree with each other and both differ from Revit's export.** Revit's exported body equals its own figure on all 60 of them that have one. What the file holds for these rooms is not what Revit 2026 wrote out. The export was made by Revit 2026.1 opening the 2025 file; rooms are recomputed on open. This is the "not in the file" class, as a candidate: it is stated from the agreement of two stored forms, not from a Revit check.
+- **Decision:** no product change (offering every room gains nothing on four models). The 16 are counted apart from the reader's shape gap as "stored room differs from Revit's recomputed one", 16, candidate.
+- **NEXT in the lane, by count of Jebel's 163 boxes:** "surface coordinates outside envelope" 24, "missing rectangular trim side" 22 (Electrical), "boundary sample was discarded by triangulation" 19 (Lighting).
