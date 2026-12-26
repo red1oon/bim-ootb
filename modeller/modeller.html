@@ -288,7 +288,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="viewer_db_export.js?v=d331ce37" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=16f57d9a" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<script src="bonsai_grid.js?v=3cdeacf6" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
@@ -2906,7 +2906,7 @@ canvas.addEventListener('pointermove', (e) => {
   // PREVIEW which walls move/stretch — previewCommands() applies §STRETCH-RIDE (openings ride, never their own
   // raw command) AND §GREEN-EXCLUDE (opt-out) BEFORE tinting, so this can never disagree with commit() below
   // (both call the SAME bonsai_gridmove.js pipeline).
-  let lbl = _dragGrid.id + ' Δ' + (_dragGrid.delta >= 0 ? '+' : '') + _dragGrid.delta.toFixed(2) + 'm';
+  let lbl = window.Bonsai.grid.nameOf(_dragGrid.id) + ' Δ' + (_dragGrid.delta >= 0 ? '+' : '') + _dragGrid.delta.toFixed(2) + 'm';
   try { const preview = window.Bonsai.gridmove.previewCommands(_dragGrid.id, _dragGrid.delta);
     gmLive(preview);
     const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
@@ -2920,7 +2920,7 @@ canvas.addEventListener('pointermove', (e) => {
 // §DAGEVU: ONE status-line composer for the pointermove frame AND the mid-drag ctrl+click recompute (both print
 // the engine's dimLabel verbatim — never a second math path, per §V7's own rule).
 function gmStatText(dg, r2, preview) {
-  return 'grid ' + dg.id + ' Δ' + dg.delta.toFixed(2) + ' — ' + r2.t + ' move, ' + r2.s + ' stretch' +
+  return 'grid ' + window.Bonsai.grid.nameOf(dg.id) + ' Δ' + dg.delta.toFixed(2) + ' — ' + r2.t + ' move, ' + r2.s + ' stretch' +
     (r2.x ? ', ' + r2.x + ' excluded(green)' : '') + (r2.h ? ', ' + r2.h + ' held' : '') +
     (r2.r ? ', ' + r2.r + ' REFUSED(red)' : '') + (preview.dimLabel ? ' · ' + preview.dimLabel : '');
 }
@@ -3014,7 +3014,7 @@ async function commitGridMove(extra) {
     const gateMsg = _runGate(_gateBefore, (res.commands || []).map(c => c.featureId).filter(f => f != null)
       .concat((res.riders || []).map(r => r.featureId)), _latticeGateOpts(delta));
     window.__lastGate = gateMsg;
-    setStat('grid ' + id + ' moved ' + delta.toFixed(2) + '  recomposed=' + res.commands.length +
+    setStat('grid ' + window.Bonsai.grid.nameOf(id) + ' moved ' + delta.toFixed(2) + '  recomposed=' + res.commands.length +
       (res.riders && res.riders.length ? ('  §STRETCH-RIDE riders=' + res.riders.length) : '') +
       '  verify=' + res.verify + (gateMsg ? '  ' + gateMsg : ''));
     audioCue('commit'); exitGridMove(); syncHistory();
@@ -3060,7 +3060,7 @@ window.__gridShift = async (id, delta) => {
     const byCls = {}; P.left.forEach(l => { byCls[l.cls] = (byCls[l.cls] || 0) + 1; }); const stCls = {}, clsOf = {}; rows.forEach(q => { clsOf[q.id] = q.cls; }); P.stretched.forEach(f => { stCls[clsOf[f]] = (stCls[clsOf[f]] || 0) + 1; });
     const change = { kind: 'block-shift', grid: id, through: gridIds[gridIds.length - 1], lines: gridIds.length, delta: +delta.toFixed(6), moved: P.moved.length, stretched: P.stretched.length, stretched_by_class: stCls, riders: P.riders.length, stayed: P.stayed, left: { count: P.left.length, by_class: byCls }, verify: r.verify };
     console.log('§BLOCK-SHIFT grid=' + id + ' through=' + change.through + ' lines=' + gridIds.length + ' delta=' + delta + ' band=' + P.band.toFixed(3) + ' moved=' + P.moved.length + ' stretched=' + P.stretched.length + ' riders=' + P.riders.length + ' stayed=' + P.stayed + ' left=' + P.left.length + ' ' + JSON.stringify(byCls) + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean') + ' ms=' + (performance.now() - t0).toFixed(0));
-    setStat('grid ' + id + ' and ' + (gridIds.length - 1) + ' after it moved ' + delta.toFixed(2) + '  moved=' + P.moved.length + ' stretched=' + P.stretched.length + '  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
+    setStat('grid ' + window.Bonsai.grid.nameOf(id) + ' and ' + (gridIds.length - 1) + ' after it moved ' + delta.toFixed(2) + '  moved=' + P.moved.length + ' stretched=' + P.stretched.length + '  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
     syncHistory();
     await _erEmit({ id, delta, res: { commands: changed.map(f => ({ featureId: f })), riders: P.riders.map(f => ({ featureId: f })), verify: r.verify }, gateBefore, spanBefore, change, plainTol: true });
     return change;

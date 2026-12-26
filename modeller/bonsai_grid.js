@@ -23,6 +23,9 @@
     // xs/ys = gridline coordinates; xlabels/ylabels = their architectural refs (A.. / 1..).
     xs: [], ys: [], xlabels: [], ylabels: [], active: false, _group: null, snapTol: 0.4, z: 0,   // z = the plane the grid is drawn/dragged on (0 = the sketch plane; a column-derived grid sits at the columns' foot — §GRID-SPAN-GATE)
 
+    // the name on a line's bubble (C1), for what the user reads; the id (gx3 = its place in the list) stays in rows and logs
+    nameOf(id) { const l = (id[1] === 'x' ? this.xlabels : this.ylabels)[+id.slice(2)]; return l == null || l === '' ? id : String(l); },
+
     define(spec) {
       const given = !!spec; spec = spec || {};
       this.xs = spec.xs || [0, 4, 8, 12];
