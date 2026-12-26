@@ -2648,3 +2648,33 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014; 16 ke
 - **Where it is used:** before a reader change is judged, `--touched <the files of the patch>` names the concepts whose witnesses and board rows must be read; the rule goes into this lane's START HERE with the next rewrite.
 - **REQUEST to the JASAD lane (its file: bim-compiler `prompts/CODE_ARCHITECTURE_DESIGN.md`; not edited from here):** take `concepts.json` into the Code Dictionary as a table (`CF_Concept`: Concept, Stage, Kind, Name, Where, Note) with a saved question `code-facts q @concept room` that joins a `table` row to `CF_TableAccess`, and let `code-facts impact` name the concepts of a changed file. The data file is already in the shape of a dictionary source (rows, no logic). Until then the lane's own tool reads the dictionary; nothing is copied out of it.
 - **Not done:** concepts beyond the three (wall, door, device, stair …); the Viewer's Find-panel layers as rows of their own; the Python judge tools described to the dictionary.
+
+## §RVT-ROOM-FIGURE — RESULT 2026-12-27 (why the ring-join trial "lost" a room; private `runs/boxes2/room_fig.py`, `room_fig.sh`, `room_fig.log`)
+**Issue:** §RVT-RING-JOIN lost one element, a room of public S12 (1381217), and the limit was held back for it. Why did the room pass the reader's own room rule (`ifc/saved_meshes.rs room_mesh_refusal`), and is its new body wrong?
+- **How it passed:** the rule (upstream's, RE-529) lets a room's saved mesh stand where the room's outline is exact OR the mesh is closed. This room has both: outline `stored_solid`, and the mesh is closed (0 open edges once ends 0.01 mm apart are one point).
+- **What the mesh is:** same floor as the record body (16.2038 m2), a smaller ceiling (15.2665 m2): a step under the ceiling. Volume 41.9117 m3 against the record body's 42.1300.
+- **Revit's own figure, from its export of the same save:** `NetVolume` = **41.911681 m3** = our mesh to six digits. Revit's exported BODY for the room is the outline straight up (42.13): its body disagrees with its own figure by 0.5 %.
+- **So the room was not lost: it was made right.** The mesh board called it off because its reference body is the plain extrusion.
+**The same measure on every model with rooms (a text read; the join is the board's own: a room's ElementId is its type's Tag; each file's own volume unit is read):**
+| model | rooms judged | drawn from the saved mesh: equal to Revit's figure (0.1 %) | of those, Revit's exported body is off its own figure | drawn from the record: equal to Revit's figure |
+|---|---|---|---|---|
+| public S12 | 86 | **17 of 17** (the trial: 18 of 18) | 16 | 68 of 69 (the one off = this room; the trial: 68 of 68) |
+| public S11 | 99 | **42 of 42** | 37 | 57 of 57 |
+| public S08 | 113 | none drawn so | (all 113 of Revit's bodies are off its figure) | 113 of 113 |
+| Jebel Architecture | 62 | none drawn so | 0 | **46 of 62** |
+- **Board correction:** the mesh board's 56 "off" saved-mesh rooms on S11 + S12 and the 113 "off" rooms of S08 are right by Revit's own number: the error is in Revit's exported body. From now a room is judged by Revit's `NetVolume` where the exported body disagrees with that figure (rule RF below). This is STEP 11's second measure, extended to rooms (STEP 11 had no figure for them: the join by Tag missed spaces).
+- **New open item (Jebel):** 16 rooms of Architecture drawn from their record are off Revit's figure (9 of them 0.4 to 1.6 % too large, "within" on the mesh board; 6 from 0.7 to 75 % too small; 1 hidden). Their saved meshes did not stand. Next after the ring join: read each one's refusal.
+- **Rule RF (the judge of a room):** right = equal to Revit's `NetVolume` within 0.1 % where Revit's export states one; the mesh distance is used only where it states none. A room with no figure and no body in Revit's export is INCONCLUSIVE, never right.
+
+## §RVT-RING-WIDE — SPEC 2026-12-27, written before the code (reader patch 0015: a third, wider try of a trim loop's join)
+**Issue:** 61 of Jebel's 219 stand-in boxes (and 28 more elements on public samples) are held by "disconnected UV boundary" alone: a trim loop's edge ends lie 1e-5 to 1e-3 ft apart (0.003 to 0.3 mm). The reader joins ends that touch exactly, then ends within 1e-5 ft (`RING_TOUCHING`), then upstream's coordinated join (a chair family, to 3.75e-4 ft). §RVT-RING-JOIN measured the limit moved to 1e-3 ft: 89 elements newly right, surface within 1 % of Revit's on all 89; the one loss is withdrawn by §RVT-ROOM-FIGURE.
+**Change (one function, `research/native_saved_mesh.rs joined_ring_keeping`):** after the two existing tries fail, a THIRD try joins ends within `RING_WIDE` = 1e-3 ft, under the same guard the touching join has at its own limit (every edge of the loop is longer than the limit, so no edge can join at either end). The first two tries are untouched, so a loop that joined before joins exactly as before. `RING_TOUCHING` itself does not move. The wider limit as a later try behind a check is an idea seen in Rodeo (rodeobuild/rodeo, AGPL-3.0): credited in the patch header and README-RVT.md; no code of theirs is used; this code is ours on upstream's own function.
+**Claims, witness W-RVT-RING-WIDE (all 19 models read once with the patched reader; control = the same stack without 0015):**
+- RW1 **nothing else moves:** every element whose body differs from the control's had "disconnected UV boundary" among its refusal reasons in the control. Any other changed element = FAIL.
+- RW2 **boxes leave:** Jebel's stand-in boxes fall by at least 55 (the trial: 58); the count is printed per model, per reason.
+- RW3 **lost 0:** no element right on the control's board is not right with the patch; a room is judged by rule RF.
+- RW4 **second measure:** each newly drawn body's surface is within 1 % of Revit's own; open-edged ones are counted as UNPROVEN (the lane's word), never as right-by-both.
+- RW5 **unit tests in the patch:** a square with a gap of 3e-4 ft joins by the third try; a gap of 1.001e-3 ft stays refused; a loop with an edge shorter than 1e-3 ft stays refused; upstream's own tests of the touching join pass unchanged.
+- **RED:** the control reader on the same files gives none of the newly drawn bodies (the refusal is still there).
+- A witness that judged no element prints INCONCLUSIVE. Any FAIL = no push.
+**Cost stated before the run:** the newly drawn bodies' triangles and bytes are printed per model (`§RING_WIDE_COST`); the trial's files grew 9 % on S12 (57.2 -> 62.4 MB of IFC text).
