@@ -1,42 +1,38 @@
-# ⚠ DO NOT REMOVE — patch 0005 of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0). We do not fork: we pin + patch.
-# OURS, NOT UPSTREAM'S: upstream keeps this recovery off (three railings it checked were not Revit's bodies). Every body this draws is judged.
-#        Not reported upstream (on hold; the owner decides that).
-# WHAT:  the reader's own experimental saved-mesh recovery is ON by default, with one stop kept.
-#        (1) research/native_saved_mesh.rs: the recovery (a Hermite surface is read; a trim loop that does not close is joined loosely on any
-#            surface; a narrow strip is left out) is ON unless RVT_NO_HERMITE_RECOVERY is set (upstream: on only with RVT_2085_HERMITE_RECOVERY).
-#        (2) research/native_parametric_mesh.rs: a trimmed face's area check agrees to 1e-6 of the enclosed area, not 1e-9 (at 1e-9 it reports
-#            loops as crossing that differ by rounding).
+# ⚠ DO NOT REMOVE — patch 0005 of our build on top of the pinned rvt-rs (ba1790f9fa7a618a0f380797ff83938e6a8b974e, Apache-2.0). We do not fork: we pin + patch.
+# THE RECOVERY IS rvt-rs's OWN WORK (DrunkOnJava/rvt-rs and its contributors). Upstream ships it experimental and OFF
+#        (RVT_2085_HERMITE_RECOVERY) for its own reasons; turning it on is our local choice, at our own risk. Every body it draws is judged.
+# WHAT:  (1) research/native_saved_mesh.rs: the recovery is ON unless RVT_NO_HERMITE_RECOVERY is set.
+#        (2) research/native_parametric_mesh.rs: a trimmed face's area check agrees to 1e-6 of the enclosed area, not 1e-9.
 #        (3) research/native_saved_mesh.rs: the "Hermite surface outside the coordinated repair scope" stop is kept only with
-#            RVT_HERMITE_SCOPE_GUARD set, or where the element's mesh passes HERMITE_UNREPAIRED_TRIANGLES_MAX (1,000,000: one constant of ours,
-#            a stopgap; measured at the old pin: the largest right shape 31,956 triangles, one runaway shape about 64,600,000).
-#        (4) research/native_saved_mesh/recovery.rs + the two files above: a mesh whose decoding took a step the default reader does not take
-#            carries `needed_recovery` (noted at the four places such a step is taken).
-#        (5) ifc/saved_meshes.rs: a RAILING whose mesh needed the recovery keeps its stop ("saved-mesh recovery on a railing"), the way the
-#            reader already admits a collapsed ruled profile by measured category. Measured on two public samples against Revit's own export:
-#            of six such railings three are over the bar of their own thickness and two carry 5 % more surface.
-# WHY:   an element whose saved shape needs the recovery stays a bounding-box block.
-# MEASURED: prompts/RVT_LANE.md §RVT-HERMITE-ON-PIN RESULT (counts only; the first cut at the old pin: §RVT-HERMITE-SHAPES).
+#            RVT_HERMITE_SCOPE_GUARD set, or where the element's mesh passes 1,000,000 triangles (our stopgap constant).
+#        (4) research/native_saved_mesh{.rs,/recovery.rs}: a mesh whose decoding took a step the default reader does not take
+#            carries `needed_recovery`.
+#        (5) ifc/saved_meshes.rs: a RAILING whose mesh needed the recovery keeps its stop ("saved-mesh recovery on a railing").
+# WHY:   an element whose saved shape needs the recovery otherwise stays a bounding-box block.
+# AT THE PIN ba1790f9f: all three patches together, 19 models, 49,924 of 56,088 elements right (README-RVT.md). The lines below are the earlier per-patch figures, each with the commit it was measured at.
+# MEASURED at caf4e529, all three patches together, each element against Revit's own IFC export (right = on its own thickness bar):
+#        a structure model 3,935 -> 3,971 of 4,029, no element lost (32 "unsupported surface HermiteSurf" refusals gone);
+#        a public sample 4,368 -> 4,368, no element lost, 39 railings unchanged. A signage model is unmoved by this patch (see 0007).
 # UPSTREAM: DROP THIS PATCH when upstream draws these by default.
-# Witness: bim-ootb viewer/tests/witness_rvt_hermite_shapes.py (W-RVT-HERMITE-SHAPES, OLD = without this patch).
-# Applied by tools/rvt-readers/patch_rvt_rs.sh in file-name order (0004, 0005, 0006); its text was cut on top of 0004 + 0006 and applies before 0006 too.
+# Applied first of the three (0005, 0006, 0009), with `git apply` on plain e7d741a94.
+# RE-CUT at e7d741a94: the two hunks next to upstream's new B-spline items are placed as upstream's branch try/2547-hermite-patch places them; the changes are the same five.
 diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
-index 9a111780..a1556763 100644
+index d66ba1a..603117e 100644
 --- a/src/ifc/saved_meshes.rs
 +++ b/src/ifc/saved_meshes.rs
-@@ -132,6 +132,12 @@ pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
- const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
-     "collapsed ruled profile outside the measured duct fittings";
+@@ -155,6 +155,11 @@ const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
+ /// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
+ const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
  
 +/// bim-ootb patch 0005: a railing whose mesh needed the recovery keeps its stop. Measured on
 +/// two public samples against Revit's own export: of six such railings three
 +/// are over the bar of their own thickness and two have 5 % more surface.
-+const HERMITE_RAILING_REFUSAL: &str =
-+    "saved-mesh recovery on a railing";
++const HERMITE_RAILING_REFUSAL: &str = "saved-mesh recovery on a railing";
 +
  /// How far above its base a wall's saved mesh must start, and below its top,
  /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
  /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
-@@ -1145,6 +1151,22 @@ fn attach_impl(
+@@ -1338,6 +1343,22 @@ fn attach_impl(
              }
              return Ok(());
          }
@@ -58,9 +54,9 @@ index 9a111780..a1556763 100644
 +        }
          let mut mesh_body: Option<[usize; 1]> = None;
          if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
-             let held = wall_openings.get(index);
+             let id = u32::try_from(element.identity.element_id).ok();
 diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
-index 11dc8453..0e7b03e9 100644
+index fcc3da5..fb550c6 100644
 --- a/src/research/native_parametric_mesh.rs
 +++ b/src/research/native_parametric_mesh.rs
 @@ -1274,6 +1274,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
@@ -71,7 +67,7 @@ index 11dc8453..0e7b03e9 100644
                  (bound, Keeps::new())
              } else {
                  // The gaps the coordinated join takes; the polygon still refuses the loop if any
-@@ -2194,6 +2195,7 @@ fn trimmed_cells_on(
+@@ -2198,6 +2199,7 @@ fn trimmed_cells_on(
              && (crate::native_saved_mesh::hermite_recovery_enabled()
                  || switch_enabled(|| std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some()))
          {
@@ -79,7 +75,7 @@ index 11dc8453..0e7b03e9 100644
              active.retain(|s| s.u0 <= middle && middle < s.u1);
          }
          active.sort_by(|a, b| a.at(middle).total_cmp(&b.at(middle)));
-@@ -2282,9 +2284,12 @@ fn trimmed_cells_on(
+@@ -2286,9 +2288,12 @@ fn trimmed_cells_on(
          }
      }
      ensure!(
@@ -94,10 +90,10 @@ index 11dc8453..0e7b03e9 100644
  }
  
 diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
-index 0f045e31..010d652d 100644
+index 0b4f3ec..2eac382 100644
 --- a/src/research/native_saved_mesh.rs
 +++ b/src/research/native_saved_mesh.rs
-@@ -981,7 +981,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
+@@ -982,7 +982,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
  pub(crate) fn hermite_recovery_enabled() -> bool {
      static ON: OnceLock<bool> = OnceLock::new();
      recovery::switch_enabled(|| {
@@ -106,10 +102,10 @@ index 0f045e31..010d652d 100644
      })
  }
  
-@@ -4085,6 +4085,12 @@ pub struct GraphicsMeshes {
-     /// Body admission still requires the owning element's measured category.
+@@ -4331,6 +4331,12 @@ pub struct GraphicsMeshes {
+     /// only where its mesh closes.
      #[serde(default, skip_serializing_if = "is_false")]
-     pub has_collapsed_ruled_profile: bool,
+     pub has_spline_profile: bool,
 +    /// bim-ootb patch 0005: decoding this mesh took a step the default reader
 +    /// does not take (a Hermite face, a loosely joined trim loop, a strip left
 +    /// out, an area check passed only at the wider limit). Body admission still
@@ -119,15 +115,15 @@ index 0f045e31..010d652d 100644
      pub primitives: Vec<Primitive>,
      pub diagnostics: Vec<String>,
      pub unbounded_faces: usize,
-@@ -4212,6 +4218,7 @@ pub(crate) fn graphics_impl<'a>(
+@@ -4467,6 +4473,7 @@ pub(crate) fn graphics_impl<'a>(
      // for each unbounded face cost faces × objects (#1833).
      let mut empty_trims = BTreeMap::new();
      let recover_hermite = hermite_recovery_enabled();
 +    recovery::take_needed(); // bim-ootb patch 0005: this element starts clean
-     #[cfg(feature = "unstable-research")]
      let recover_planar_corner = recovery::planar_corner_enabled();
      // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
-@@ -4482,10 +4489,18 @@ pub(crate) fn graphics_impl<'a>(
+     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
+@@ -4719,10 +4726,18 @@ pub(crate) fn graphics_impl<'a>(
              Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
          }
      }
@@ -148,7 +144,7 @@ index 0f045e31..010d652d 100644
  }
  fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
 diff --git a/src/research/native_saved_mesh/recovery.rs b/src/research/native_saved_mesh/recovery.rs
-index c3d933da..d571f309 100644
+index 493c5aa..5082f4c 100644
 --- a/src/research/native_saved_mesh/recovery.rs
 +++ b/src/research/native_saved_mesh/recovery.rs
 @@ -1,4 +1,3 @@

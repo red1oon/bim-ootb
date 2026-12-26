@@ -395,7 +395,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvt"
-version = "0.29.0"
+version = "0.31.0"
 dependencies = [
  "anyhow",
  "cfb",
