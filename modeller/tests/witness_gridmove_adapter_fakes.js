@@ -72,7 +72,7 @@ function fakeMesh(fid) {
 window.Bonsai = {
   group() { return { children: [1, 2, 3, 4, 5].map(fakeMesh) }; },
   oplog: { db: fakeDb },
-  grid: { xs: [0, 4, 8], ys: [0, 2, 6] } // ys gaps: 2-0=2, 6-2=4 -> maxGap=4 (unambiguous single max)
+  grid: { source: 'default', xs: [0, 4, 8], ys: [0, 2, 6] } // ys gaps: 2-0=2, 6-2=4 -> maxGap=4 (unambiguous single max)
 };
 
 const path = require('path');

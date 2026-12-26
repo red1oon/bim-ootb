@@ -62,5 +62,11 @@ line's own direction, and the stretch written as the HINGE command the block shi
 | close by, one member selected | 175, 88 | 59, 44 | 96 |
 | x-ray | 28,804, 483 | 2,110, 83 | 0 |
 Before §1 the architecture alone took 8,315 calls. Heap 698 MB with the frame held (701 measured before, one draw call each). The compare before a paint: 1 to 2 ms for 5,400 elements in node.
-**Move Grid on Hospital with its frame** (one drag of an inner column line by 0.5 m, software drawing, machine busy): 108 pieces move whole, 26 stretch, 1 held, 5 gaps told; the release 1.1 s. A drag step takes 0.5 to 0.7 s: OPEN, too slow to look smooth (what is asked again for 14,400 elements at every step is to be found).
+**Move Grid on Hospital with its frame** (one drag of an inner column line by 0.5 m, software drawing, machine busy): 108 pieces move whole, 26 stretch, 1 held, 5 gaps told; the release 1.1 s. A drag step took 0.5 to 0.7 s: closed by §7.
 **Known:** the merge waits ten quiet paints, so the first paints after an open or a big fold are one call each.
+## §7 A drag step asks only what moved (W-GRID-STEP-COST, W-GRID-STEP-PAIRS)
+**Issue:** a drag step on Hospital took 0.5 to 0.7 s (853 ms on the profiled run, software drawing).
+**Measured (CPU profile of a real drag, 8 steps):** 761 of the 853 ms in one place: `dagevu_engine.js` asked the gate about every touching pair of the building, 28,784 of them, at every step, and compared each with the whole list of what moved. The plan itself is about 10 ms, the colours and the display the rest.
+- A pair of which neither element moved has nothing to propose. The engine keeps, for each element, its pairs (built once with the engine, two numbers a pair) and asks only the pairs of what moved, in the same order.
+- The boxes after the move are held as the few that changed over the boxes as they were, not as a copy of all 14,400.
+**RESULT 2026-12-26: BUILT.** The same drag: **853 → 27 ms a step** (worst of 8: 902 → 51), the plan's fingerprint the same (`ac5bc07e`, 427 pieces, 5 held). `witness_grid_step_pairs.js` (node, Hospital, 12 pulls): the same proposals in the same order as asking every pair; red when moved elements are missing from the index.
