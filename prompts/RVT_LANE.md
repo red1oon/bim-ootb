@@ -2556,3 +2556,12 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013, judged by 
 - **Still refused with this stop:** 8 elements whose samples lie 0.006 to 0.126 mm off (2 on Architecture, 1 on S08, 1 on S10, 2 on S11 with other reasons, 2 on S12): a real gap or another fault, not rounding.
 - **Not done:** the released instrument is not rebuilt (the owner's call, as for 0012). Patch 0012's header is corrected in this change ("no other body", not "no other line").
 - **Architecture now has no refused roof.** The method was the record index: each try on the two roofs took 0.6 s instead of a 130 s read; the judge stayed the whole read.
+
+### After §RVT-PLANE-EDGE-LIMIT (2026-12-26 night): patch 0013 is MERGED and LIVE (#4380, main `4515e082a`; Pages deployed by hand; live wasm `171ef105b9a6dfe6` checked)
+
+## §RVT-STEEL-CONNECTION — FINDING 2026-12-26 night (the 24 columns "HE 120 B" of public S12, 14 mm off; no code, a cause only)
+Measured on column 1557574 against Revit's own export (private `runs/roof2/col_above.log`, `runs/lost28/NOTE.txt`): same footprint and base to 0.1 mm; our top is z = 0.640 m, Revit's 0.626 m, a flat cut over the whole section.
+**Cause: a steel connection.** At that joint Revit's export holds, as separate parts with no element id, an end plate 0.626 to 0.640, a second one 0.640 to 0.654, two bolts, their holes and a gusset; the column above starts at 0.654. Revit ends the column where the plate begins. Our reader draws the column's saved shape uncut and none of the connection's parts.
+**Reach on S12 (results table, all "saved_graphics_mesh", not right):** 24 columns HE 120 B (volume 1.007 to 1.010 of Revit's), 27 beams HE 120 B (0.95), 12 beams HE 100 B (0.71), 36 flat bars 30 x 6. The beams and bars are NOT yet shown to be the same cause: one of each to be looked at the same way.
+**What it is not:** a mesh fault, or a loss of this lane. The plates and bolts have no id in Revit's export, so the board cannot count them as missing.
+**Next:** find where the file keeps a connection's cut on its members (the reader knows the category `StructuralConnection`, `partition_element_records.rs`), on this public sample; then one beam and one flat bar.
