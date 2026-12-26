@@ -191,9 +191,10 @@
       // and Elevation; a seed element is contained in the storey its source row names (elements_meta.storey). A name the model gives two
       // different heights, a storey with no height, an element whose storey is not declared ('Unknown'): the building, as before — never guessed.
       // A GEOM_LEVEL row made from a model storey (source.guid) IS that storey: one entity, not two.
+      let _msBasis = null;   // §1.10: measured | stated, or why the stated heights were not used (the status line says it)
       const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL || !LGm) return null; let d = null;
         try { d = new window.SQL.Database(new Uint8Array(buf));
-          const M = LGm.modelStoreys(d); return M.list.length ? Object.assign(M, { list: M.list.filter(m => M.byName[m.name] === m) }) : null;   // level_geom.js, the one reader
+          const M = LGm.modelStoreys(d); _msBasis = { basis: M.basis, reason: M.reason }; return M.list.length ? Object.assign(M, { list: M.list.filter(m => M.byName[m.name] === m) }) : null;   // level_geom.js, the one reader
         } catch (e) { console.log(TAG + ' §RT-STOREYS model storeys not read: ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
       const _msStat = { written: 0, contained: 0, notDeclared: 0, viaLevel: 0 };
       // the open model's storeys are written only when its own elements are in this export (a stale __dwBuf after New / a DXF convert writes none)
@@ -201,6 +202,7 @@
         const gbf = (typeof window !== 'undefined' && window.__arcGuidByFid) || {}, fbg = (typeof window !== 'undefined' && window.__arcFidByGuid) || {};
         const fid = op.outputGuid != null && fbg[op.outputGuid] != null ? fbg[op.outputGuid] : op.id; return gbf[op.id] != null ? gbf[op.id] : (gbf[fid] != null ? gbf[fid] : null); };
       const _msUsed = !!_ms && ops.some(o => { const g = _seedGuidOf(o); return g != null && _ms.of[g] != null; });
+      if (_msBasis && _msBasis.reason) console.log(TAG + ' §RT-STOREYS written=0 stated heights not used reason=' + _msBasis.reason);
       if (_ms && !_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=0 (none of the open model\'s elements is in this export)');
       if (_msUsed) _ms.list.forEach(m => {
         const lv = _lvT ? [...storeys.values()].find(s => s.level && s.level.source && s.level.source.guid === m.guid) : null;
@@ -735,7 +737,7 @@
       Object.keys(matProducts).sort().forEach(name => { const mat = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(name), null, null); api.WriteLine(mID, mat); rel(T.IFCRELASSOCIATESMATERIAL, matProducts[name], mat); });
       if (Object.keys(matProducts).length) console.log(TAG + ' §IFC-MATERIAL ' + JSON.stringify(Object.keys(matProducts).sort().map(n => [n, matProducts[n].length])));
       if (_lvT) console.log(TAG + ' §LEVEL-IFC storeys=' + LGm.levels(ops).length + ' contained=' + _lvStat.contained + ' byLevel=' + JSON.stringify(_lvStat.by) + ' ' + JSON.stringify(LGm.levels(ops).map(L => [L.name, L.z, L.elevation])));
-      if (_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=' + _msStat.written + ' viaLevel=' + _msStat.viaLevel + ' contained=' + _msStat.contained + ' notDeclared=' + _msStat.notDeclared + ' ambiguousNames=' + JSON.stringify(_ms.ambiguous) + ' ' + JSON.stringify(_ms.list.map(m => [m.name, m.z, m.elevation])));
+      if (_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=' + _msStat.written + ' viaLevel=' + _msStat.viaLevel + ' contained=' + _msStat.contained + ' notDeclared=' + _msStat.notDeclared + ' basis=' + _ms.basis + ' ambiguousNames=' + JSON.stringify(_ms.ambiguous) + ' ' + JSON.stringify(_ms.list.map(m => [m.name, m.z, m.elevation])));
       console.log(TAG + ' §IFC-SPATIAL storeys=' + stList.length + ' ' + JSON.stringify(stList.map(s => [s.e.Name && s.e.Name.value, s.elev, s.products.length])) +
         ' inBuilding=' + buildingProducts.length + ' contexts=1');
       let bytes = window.Dxf2Ifc ? window.Dxf2Ifc.fixHeader(api.SaveModel(mID)) : api.SaveModel(mID);
@@ -760,7 +762,8 @@
       console.log(TAG + ' §IFC-SEED seeded=' + seeded + ' tris=' + seedTris + ' anchorsExcluded=' + seedAnchors +
         ' noMeshSkipped=' + seedNoMesh + ' proxyTyped=' + seedProxy + ' typed=' + seedTyped + ' coloured=' + seedColoured + ' glass=' + seedGlass + ' psets=' + seedPsets + ' byClass=' + JSON.stringify(seedByClass));
       return { bytes, walls, openings, rels, arrays, arrayMembers, firstWall, firstArray, slabs: slabCls,
-               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null };
+               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null,
+               storeySay: LGm && LGm.storeySay ? LGm.storeySay(_msUsed || (_msBasis && _msBasis.reason) ? _msBasis : null) : '' };
     },
 
     // Build + trigger a browser download of the .ifc file.
