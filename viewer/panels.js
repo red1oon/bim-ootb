@@ -115,7 +115,7 @@ var ICONS = {
 
 // §OUTLINER_TAXONOMY_REDESIGN.md §2 Layer 1: DISPLAY-ONLY word mapping for the raw discipline
 // CODE (ACMV/ELEC/PLB/FP/MEP/STR/ARC) as stored in elements_meta.discipline / BOM discipline
-// names. Every filter/query/DocCanvas.setActiveDisc still runs on the raw code — this only
+// names. Every filter/query still runs on the raw code — this only
 // swaps rendered text. Fixed list, unmapped code falls back to itself (never blank/invented).
 var DISC_LABELS = {
   ACMV: 'Air-Conditioning', ELEC: 'Electrical', PLB: 'Plumbing', PLMB: 'Plumbing',
@@ -1317,198 +1317,6 @@ function setupPanels(A) {
     }
   }
 
-  // ── S266: Doc Pill — swap icon-pill between main mode and doc (red) mode ──
-  var _docMode = false;
-  window._docMode = false; // §S281: exposed for InputReg isActive callback
-  var _mainPillHTML = ''; // stash main pill innerHTML for restore
-  window.toggleDocPill = function() {
-    var pill = document.getElementById('mobile-pill');
-    if (!pill) pill = document.getElementById('icon-pill'); // fallback
-    if (!pill) return;
-    if (_docMode) {
-      // restore main pill via _buildPill + deactivate canvas
-      if (window.DocCanvas) DocCanvas.deactivate(A);
-      pill.classList.remove('doc-mode');
-      if (A._buildPill) A._buildPill(); // rebuild _actions-based pill
-      else pill.innerHTML = _mainPillHTML; // fallback
-      _docMode = false; window._docMode = false;
-      console.log('§DOC_PILL mode=main');
-    } else {
-      // stash and swap to doc mode
-      _mainPillHTML = pill.innerHTML;
-      pill.innerHTML = '';
-      pill.classList.add('doc-mode');
-      pill.style.display = 'block'; // ensure visible
-      // 1. Home — return to main pill
-      var btnHome = A.icon('home', { size: 24, title: 'Home', onClick: function() { toggleDocPill(); } });
-      btnHome.id = 'doc-home-btn';
-      pill.appendChild(btnHome);
-      // 2. Grid — 2D grid + lengths + bubbles toggle
-      var _gridOn = true;  // grid starts ON
-      var btnGrid = A.icon('grid', { size: 24, title: 'Grid', onClick: function() {
-        if (window.DocCanvas) _gridOn = DocCanvas.toggleGrid();
-        else _gridOn = !_gridOn;
-        btnGrid.classList.toggle('active', _gridOn);
-      }});
-      btnGrid.classList.add('active');  // starts ON
-      btnGrid.id = 'doc-grid-btn';
-      pill.appendChild(btnGrid);
-      // §S273: TM removed from doc pill — timeline slider is permanent, TM goes back to main pill
-      // 4. Next — advance one construction phase
-      var btnNext = A.icon('next', { size: 24, title: 'Next Phase', onClick: function() {
-        if (window.DocCanvas) DocCanvas.nextPhase(A);
-      }});
-      btnNext.id = 'doc-next-btn';
-      pill.appendChild(btnNext);
-      // 5. Discipline selector — replaces MEP icon. Hub icon opens popup with all
-      //    disciplines in the building. Selected disc drives what Next reveals.
-      //    Active disc shown in top-right status badge.
-      var _discPopup = null;
-      var _discIconMap = {
-        STR: 'discSTR', ARC: 'discARC', MEP: 'discMEP',
-        FP: 'discFP', ELEC: 'discELEC', ACMV: 'discACMV', PLMB: 'discPLMB'
-      };
-      var _discColorMap = {
-        STR: '#e57373', ARC: '#64b5f6', MEP: '#81c784',
-        FP: '#ff8a65', ELEC: '#fff176', ACMV: '#4dd0e1', PLMB: '#ba68c8'
-      };
-      var btnDisc = A.icon('disciplines', { size: 24, title: 'Disciplines', onClick: function() {
-        if (_discPopup) { _discPopup.remove(); _discPopup = null; return; }
-        // Build popup from BOM disciplines
-        var discs = [];
-        if (A._bom && A._bom.storeys) {
-          var seen = {};
-          for (var si = 0; si < A._bom.storeys.length; si++) {
-            for (var di = 0; di < A._bom.storeys[si].disciplines.length; di++) {
-              var dn = A._bom.storeys[si].disciplines[di].name;
-              if (!seen[dn]) { seen[dn] = true; discs.push(dn); }
-            }
-          }
-        }
-        if (!discs.length) { APP.status.textContent = 'No disciplines found'; return; }
-        _discPopup = document.createElement('div');
-        _discPopup.className = 'bim-panel';
-        _discPopup.style.cssText = 'position:fixed;top:60px;right:10px;z-index:1100;padding:8px;min-width:140px;';
-        var activeDisc = window.DocCanvas ? DocCanvas.getActiveDisc() : 'ARC';
-        for (var k = 0; k < discs.length; k++) {
-          (function(d) {
-            var row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 8px;cursor:pointer;border-radius:6px;' +
-              (d === activeDisc ? 'background:rgba(255,255,255,0.15);' : '');
-            // Discipline icon
-            var ic = A.icon(_discIconMap[d] || 'discMEP', { size: 20 });
-            ic.style.color = _discColorMap[d] || '#aaa';
-            ic.style.minWidth = '24px';
-            row.appendChild(ic);
-            // Label
-            var lbl = document.createElement('span');
-            lbl.textContent = friendlyDisc(d);
-            lbl.style.cssText = 'color:' + (_discColorMap[d] || '#ccc') + ';font:bold 13px monospace;';
-            row.appendChild(lbl);
-            // Active indicator
-            if (d === activeDisc) {
-              var dot = document.createElement('span');
-              dot.textContent = ' \u25CF';
-              dot.style.color = '#4caf50';
-              row.appendChild(dot);
-            }
-            row.onpointerup = function() {
-              if (window.DocCanvas) DocCanvas.setActiveDisc(d, A);
-              btnDisc.style.color = _discColorMap[d] || '';
-              _discPopup.remove(); _discPopup = null;
-              console.log('§DOC_DISC selected=' + d);
-            };
-            _discPopup.appendChild(row);
-          })(discs[k]);
-        }
-        document.body.appendChild(_discPopup);
-        // Auto-close on outside tap
-        setTimeout(function() {
-          document.addEventListener('pointerup', function _closeDisc(ev) {
-            if (_discPopup && !_discPopup.contains(ev.target) && ev.target !== btnDisc) {
-              _discPopup.remove(); _discPopup = null;
-              document.removeEventListener('pointerup', _closeDisc);
-            }
-          });
-        }, 100);
-      }});
-      btnDisc.id = 'doc-disc-btn';
-      btnDisc.style.color = _discColorMap['ARC'];  // default ARC color
-      pill.appendChild(btnDisc);
-      // 6. Open — list saved designs and restore selected
-      var btnOpen = A.icon('folderOpen', { size: 24, title: 'Open Design', onClick: function() {
-        if (!window.DocCanvas || !DocCanvas.listDesigns) return;
-        DocCanvas.listDesigns(function(err, list) {
-          if (err || !list.length) {
-            if (window.APP && APP.status) {
-              APP.status.textContent = err ? 'Error listing designs' : 'No saved designs found';
-            }
-            console.log('§DOC_OPEN ' + (err ? 'ERROR: ' + err : 'no_designs'));
-            return;
-          }
-          // Show picker: most recent first
-          list.sort(function(a, b) { return b.savedAt - a.savedAt; });
-          var names = list.map(function(d, i) {
-            var date = new Date(d.savedAt).toLocaleString();
-            return (i + 1) + '. ' + d.key + ' (' + date + ', ' + d.ops + ' ops)';
-          });
-          var choice = prompt('Select design to open:\\n' + names.join('\\n') + '\\n\\nEnter number or name:');
-          if (!choice) return;
-          var idx = parseInt(choice) - 1;
-          var key = (idx >= 0 && idx < list.length) ? list[idx].key : choice;
-          DocCanvas.openDesign(A, key);
-        });
-      }});
-      btnOpen.id = 'doc-open-btn';
-      pill.appendChild(btnOpen);
-      // 7. Save — serialize grid state + kernel_ops to IndexedDB
-      var btnSave = A.icon('save', { size: 24, title: 'Save Design', onClick: function() {
-        if (!window.DocCanvas || !DocCanvas.saveDesign) return;
-        var key = prompt('Design name:', 'Design_' + new Date().toISOString().slice(0, 10));
-        if (!key) return;
-        DocCanvas.saveDesign(A, key);
-      }});
-      btnSave.id = 'doc-save-btn';
-      pill.appendChild(btnSave);
-      // 8. UBBL — compliance check
-      var btnUBBL = A.icon('checkList', { size: 24, title: 'UBBL Compliance', onClick: function() {
-        console.log('§DOC_UBBL compliance check');
-        // TODO S266: wire to ubbl_rules.json checker
-      }});
-      btnUBBL.id = 'doc-ubbl-btn';
-      pill.appendChild(btnUBBL);
-      // 9. Rosetta Stone — grid calibration mode
-      var _rosettaOn = false;
-      var btnRosetta = A.icon('rosetta', { size: 24, title: 'Rosetta Stone', onClick: function() {
-        _rosettaOn = !_rosettaOn;
-        btnRosetta.classList.toggle('active', _rosettaOn);
-        if (window.DocCanvas) DocCanvas.setCalibrationMode(_rosettaOn);
-        console.log('§DOC_ROSETTA calibration=' + _rosettaOn);
-      }});
-      btnRosetta.id = 'doc-rosetta-btn';
-      pill.appendChild(btnRosetta);
-      _docMode = true; window._docMode = true;
-      console.log('§DOC_PILL mode=doc icons=9');
-      // S266: extract BOM on Doc pill entry, then activate canvas
-      if (window.BOMExtract && A.db) {
-        var bld = A.activeBuilding || 'unknown';
-        BOMExtract.loadCached(bld, function(cached) {
-          if (cached) {
-            A._bom = cached;
-            console.log('§DOC_BOM cached building=' + bld + ' storeys=' + cached.storeys.length);
-          } else {
-            A._bom = BOMExtract.extract(A);
-            if (A._bom) BOMExtract.applySTDMEP(A._bom);
-          }
-          // Activate Doc canvas after BOM is ready
-          if (A._bom && window.DocCanvas) DocCanvas.activate(A);
-          // §S267: Lazy-fetch BOM.db for verb expansion (OOTB fleet only)
-          _fetchBomDb(A, bld);
-        });
-      }
-    }
-  };
-
   // §S280: HUD removed — no-op stubs
   window.resetHudAutoCollapse = function() {};
 
@@ -2237,7 +2045,7 @@ function setupPanels(A) {
     }
     // §S281 fix: expose so the '=' shortcut calls the action directly (pill buttons
     // wire pointerup, not click — a synthetic btn.click() never fired this). Idiomatic
-    // window export like _revealChip / toggleDocPill.
+    // window export like _revealChip.
     window._openSettingsPanel = _openSettingsPanel;
 
     // §9 Cache Info — three deliberately-separate storage tiers (HISTORY_SCRUB_FIX §9):
@@ -2777,7 +2585,7 @@ function setupPanels(A) {
 
     window.addEventListener('trl-ready', function() { _relabelPill(); if (_sched4dHas !== null) _syncSched4dTitle(_sched4dHas); if (_mainPill && _mainPill.build) _mainPill.build(); console.log('§TRL_PILL relabelled n=' + _actions.length); });   // S226 §R2c: the 4D pill's state-dependent title is re-resolved too (it was cached in the first language)
 
-    // Expose for toggleDocPill restore + keyboard shortcut
+    // Exposed for the keyboard shortcut
     A._buildPill = _mainPill.build;
     window._syncPillHighlights = _mainPill.sync;
     window.toggleMobilePill = _mainPill.toggle;
@@ -2923,97 +2731,6 @@ function setupPanels(A) {
   })();
 
   // Register static panels immediately (don't wait for building to load)
-  // §S267: Lazy-fetch BOM.db for OOTB fleet buildings (verb expansion)
-  // BOM.db lives at buildings/{PREFIX}_BOM.db alongside the extracted DB.
-  // Fetched once on Red Pill press, opened via sql.js, stored on A._bomDb.
-  // IFC Drop buildings won't have BOM.db — 404 is expected, silently ignored.
-  var BOM_IDB_STORE = 'bim_ootb_bomdb';
-  function _fetchBomDb(A, buildingName) {
-    if (A._bomDb) return; // already loaded
-    if (!buildingName || !window.initSqlJs) return;
-
-    // Derive BOM name: strip IFC schema prefix + _extracted/_meta suffixes
-    // Ifc2x3_SampleCastle → SampleCastle, HITOS_extracted → HITOS
-    var bomName = buildingName
-      .replace(/^Ifc2x3_/i, '').replace(/^Ifc4_/i, '')
-      .replace(/_extracted$/, '').replace(/_meta$/, '');
-
-    // Try IndexedDB cache first
-    _idbGet(BOM_IDB_STORE, bomName + '_BOM', function(cached) {
-      if (cached) {
-        _openBomDb(A, cached, bomName, 'cache');
-        return;
-      }
-      // Resolve URL: same base as building DB, replace _extracted.db → _BOM.db
-      var dbUrl = A.DB_URL || '';
-      var bomUrl = '';
-      if (dbUrl.indexOf('_extracted.db') !== -1) {
-        // Direct replacement: SampleCastle_extracted.db → SampleCastle_BOM.db
-        bomUrl = dbUrl.replace(/_extracted\.db.*$/, '_BOM.db');
-      } else if (dbUrl.indexOf('buildings/') !== -1) {
-        bomUrl = dbUrl.replace(/\/[^/]+$/, '/' + bomName + '_BOM.db');
-      } else {
-        bomUrl = 'buildings/' + bomName + '_BOM.db';
-      }
-      console.log('§BOM_DB_FETCH url=' + bomUrl);
-      fetch(bomUrl).then(function(resp) {
-        if (!resp.ok) {
-          console.log('§BOM_DB_FETCH 404 — no BOM.db for ' + prefix + ' (IFC Drop path)');
-          return;
-        }
-        return resp.arrayBuffer();
-      }).then(function(buf) {
-        if (!buf) return;
-        // Cache in IndexedDB
-        _idbPut(BOM_IDB_STORE, bomName + '_BOM', new Uint8Array(buf));
-        _openBomDb(A, new Uint8Array(buf), bomName, 'fetch');
-      }).catch(function(e) {
-        console.log('§BOM_DB_FETCH err=' + e.message);
-      });
-    });
-  }
-
-  function _openBomDb(A, buf, bomName, source) {
-    initSqlJs({ locateFile: function(f) { return (f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f; } }).then(function(SQL) {
-      A._bomDb = new SQL.Database(buf);
-      console.log('§BOM_DB_READY name=' + bomName + ' source=' + source +
-        ' size=' + (buf.byteLength / 1024).toFixed(0) + 'KB');
-      // §S267: BOM.db loaded after Doc canvas activated — reload phases
-      if (window.DocCanvas && DocCanvas.isActive()) {
-        // Deactivate and reactivate to rebuild envelope + phases from BOM
-        DocCanvas.deactivate(A);
-        DocCanvas.activate(A);
-        console.log('§BOM_DB_RELOAD reactivated Doc canvas with BOM.db');
-      }
-    }).catch(function(e) {
-      console.warn('§BOM_DB_OPEN err=' + e.message);
-    });
-  }
-
-  // Minimal IndexedDB get/put for BOM.db cache
-  function _idbGet(store, key, cb) {
-    try {
-      var req = indexedDB.open(store, 1);
-      req.onupgradeneeded = function(e) { e.target.result.createObjectStore('data'); };
-      req.onsuccess = function(e) {
-        var tx = e.target.result.transaction('data', 'readonly');
-        var get = tx.objectStore('data').get(key);
-        get.onsuccess = function() { cb(get.result || null); };
-        get.onerror = function() { cb(null); };
-      };
-      req.onerror = function() { cb(null); };
-    } catch(e) { cb(null); }
-  }
-  function _idbPut(store, key, val) {
-    try {
-      var req = indexedDB.open(store, 1);
-      req.onupgradeneeded = function(e) { e.target.result.createObjectStore('data'); };
-      req.onsuccess = function(e) {
-        var tx = e.target.result.transaction('data', 'readwrite');
-        tx.objectStore('data').put(val, key);
-      };
-    } catch(e) { /* ignore */ }
-  }
 
   // §WH-HOME — if the viewer was opened with ?home=<url>, render a back button in the top-left HUD.
   if (A.HOME_URL) {

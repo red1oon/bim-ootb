@@ -1265,7 +1265,6 @@ const PRECACHE_ASSETS = [
   'bom_extract.js',
   'verb_expand.js',
   'bom_walker.js',
-  'grid_state.js',
   'bom_engine/bom_strategies.js',
   'bom_engine/bom_constraints.js',
   'bom_engine/bom_diff.js',
@@ -1273,10 +1272,7 @@ const PRECACHE_ASSETS = [
   'bom_engine/bom_tree.js',
   'bom_engine/bom_grid.js',
   'bom_engine/bom_rules.js',
-  'grid_kinematics.js',
-  'grid_recompose.js',
   'materialize.js',
-  'doc_canvas.js',
   // Feature modules loaded by index.html
   '../erp/kernel_ops.js',   // the ONE kernel_ops (v13) — viewer-local copy no longer loaded by viewer.html
   'cost_panel.js',

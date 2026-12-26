@@ -123,7 +123,6 @@ const EXCLUDED = {
   'common/comm/team_people_ui.js': 'Enter/Space on a person row inside the Team panel (panel-local)',
   'viewer/cinema_path_editor.js': 'keys while the Cinema Path Editor is open (mode-local, capture listener)',
   'viewer/cpe_walk.js': 'walk keys while a CPE walk is active (mode-local)',
-  'viewer/doc_canvas.js': 'Escape deselects inside the document canvas (panel-local)',
   'viewer/fx_still_refine.js': 'Escape cancels a still in progress (mode-local lock)',
   'viewer/grid_drag.js': 'Ctrl+Z/Y only while the 2D grid drag is active (`st.active`), routed to UniversalHistory',
   'viewer/main.js': 'any key restarts the render loop (_startLoop); no action',
