@@ -1542,7 +1542,9 @@
       for (i = 0; i < cols[0].values.length; i++) if (cols[0].values[i][1] === 'transform_source') hasSrc = true;
       db.exec('CREATE TABLE IF NOT EXISTS element_box_offset (guid TEXT PRIMARY KEY, ox REAL NOT NULL, oy REAL NOT NULL, oz REAL NOT NULL)');
       var sig = (hasSrc ? 's' : '-');
-      if (!_ebSeen || _ebSeen.get(db) !== sig) {
+      // a save (db.export()) drops the TEMP view of an open database: ask the database, not only our memory of having made it (W-ELEMENT-BOX-AFTER-SAVE)
+      var there = db.exec("SELECT name FROM sqlite_temp_master WHERE type = 'view' AND name = 'element_box'").length > 0;
+      if (!there || !_ebSeen || _ebSeen.get(db) !== sig) {
         db.exec('DROP VIEW IF EXISTS temp.element_box');
         db.exec('CREATE TEMP VIEW element_box AS SELECT t.guid AS guid, ' +
           't.center_x + COALESCE(o.ox, 0) AS center_x, t.center_y + COALESCE(o.oy, 0) AS center_y, t.center_z + COALESCE(o.oz, 0) AS center_z, ' +
