@@ -74,6 +74,11 @@ bash tools/rvt-readers/patch_rvt_rs.sh        # fetch.sh rvt-rs, then src/rvt-rs
 To move the pin or drop a patch: edit `fetch.sh` (pin), delete the patch file (all of them: also the `[patch]` block of `tools/rvt-vault/Cargo.toml`
 then `cargo update -p rvt` rewrites the lock), rebuild the wasm, re-run W-RVT-FLIP-DOORS and W-RVT-BLOCKS (their F3 then needs the unpatched build to pass on its own).
 
+### After every patch: one command
+`python3 tools/rvt-readers/after_patch.py --rows DIR --set A_x,S_x,... --base A_v,S_v,...` (the top of the script lists the options; each is also an environment variable) reads KEPT files only: the parity board's
+rows, the reader's IFC and diagnostics, the witness logs. It prints, in counts: what is still a block and the reason the reader writes on it, whose error each wrong body is, one row per use of the model, what is not
+a shape gap, and with `--base` the difference between two reader outputs. `--selftest` runs the controls that must fail. `after_patch_lists.json` holds its data (labels and counts, never an id): the "not in the file" list, and the kept totals.
+
 ## The picture to hold in your head
 
 A `.rvt` is not one document. It is a **container of streams** (the old Microsoft compound-file format, the same idea as a `.doc`),
