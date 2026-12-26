@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # rvt-vault — the local instrument that opens the vault (bim-compiler prompts/MODELLER_MASTER.md §RVT-VAULT-HELPER).
-# Its reader is pinned to the commit W-RVT-BRIDGE measured (rvt-rs v0.29.0, Apache-2.0).
+# Its reader is pinned to the commit W-RVT-BRIDGE measured (rvt-rs, Apache-2.0; the commit is below).
 [package]
 name = "rvt-vault"
 version = "0.4.0"
@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 # §RVT-BIG-TWIN: unstable-research = the same reader modules the tab's wasm build enables (savedParameters)
-rvt = { git = "https://github.com/DrunkOnJava/rvt-rs", rev = "10a3c6ae0f30bf851806a6f31d58c70178d778b1", features = ["unstable-research"] }
+rvt = { git = "https://github.com/DrunkOnJava/rvt-rs", rev = "ba1790f9fa7a618a0f380797ff83938e6a8b974e", features = ["unstable-research"] }
 # §RVT-ROUNDTRIP-TOUR T-G5 (/v1/apply): already in the lock as the reader's own dependencies (no new crate downloaded)
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"
@@ -21,9 +21,11 @@ memchr = "=2.8.4"
 [build-dependencies]
 sha2 = "=0.11.3"
 
-# §RVT-PIN-10A3C6AE (bim-ootb prompts/RVT_LANE.md): the pinned reader + our three patches (tools/rvt-readers/patches/: 0004 door holes,
-# prompts/RVT_DOOR_HOLES.md; 0005 the saved-mesh recovery with a railing stop, §RVT-HERMITE-ON-PIN; 0006 a beam's curved saved shape, §RVT-BEAM-SHAPE; 0007 upstream's own draft #2101 (a spline profile) and 0008 its closed-mesh rule, §RVT-SPLINE-PROFILE; drop each when upstream fixes it. 0001 GFlipControl, 0002 the graph-value limit and 0003 unscaled flagged instances + GText
-# are upstream since earlier pins: DrunkOnJava/rvt-rs #2379, #2410). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
+# §RVT-PIN-CAEB7008E (bim-ootb prompts/RVT_LANE.md): the pinned reader + our three patches (tools/rvt-readers/patches/: 0005 upstream's own
+# saved-mesh recovery turned on, with a railing stop, §RVT-HERMITE-ON-PIN; 0006 a beam's curved saved shape, §RVT-BEAM-SHAPE; 0009 a Level
+# whose last slot reads -3; drop each when upstream covers it. 0001 GFlipControl, 0002 the graph-value limit and 0003 unscaled flagged
+# instances + GText are upstream since earlier pins: DrunkOnJava/rvt-rs #2379, #2410; 0004 door holes, 0007 and 0008 spline profiles are
+# covered by upstream's own work at this pin). The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
 # (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
 [patch."https://github.com/DrunkOnJava/rvt-rs"]
 rvt = { path = "../rvt-readers/src/rvt-rs-patched" }

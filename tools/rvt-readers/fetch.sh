@@ -7,7 +7,7 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd); SRC=$HERE/src; mkdir -p "$SRC"
 MIRROR=${RVT_READERS_MIRROR:-$HOME/.cache/rvt_bridge/src}
 declare -A URL=( [rvt-rs]=https://github.com/DrunkOnJava/rvt-rs.git [RvtIO]=https://github.com/mahach666/RvtIO.git [NwcIO]=https://github.com/IOExtend/NwcIO.git )
-declare -A PIN=( [rvt-rs]=10a3c6ae0f30bf851806a6f31d58c70178d778b1 [RvtIO]=14db78c024f45a62e5e6e41e7cf9b592e586948d [NwcIO]=421d248c1b3a3079d2a93604f07df0b0c8ee5155 )
+declare -A PIN=( [rvt-rs]=ba1790f9fa7a618a0f380797ff83938e6a8b974e [RvtIO]=14db78c024f45a62e5e6e41e7cf9b592e586948d [NwcIO]=421d248c1b3a3079d2a93604f07df0b0c8ee5155 )
 declare -A LIC=( [rvt-rs]=Apache-2.0 [RvtIO]=MIT [NwcIO]=MIT )
 ok=0; bad=0
 for n in ${@:-rvt-rs RvtIO NwcIO}; do

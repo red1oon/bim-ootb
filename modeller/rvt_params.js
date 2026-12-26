@@ -191,7 +191,7 @@
   // ── §RVT-ROUNDTRIP-TOUR T-G6 (Witness: W-RVT-HANDBACK-UI): "Save back to Revit…" — the change file (RvtDelta, engine rvtio) + the kept .rvt
   // bytes → the local instrument's POST /v1/apply → one result row per op (applied / YELLOW refused + reason) and one YELLOW row per
   // not_applied_here entry → downloads <stem>.edited.rvt + <stem>.rvtdelta.result.json. Oracle for the witness: window.__rvtHandback.
-  var READER = 'rvt-rs 0.29.0 @ 10a3c6a';
+  var READER = 'rvt-rs 0.31.0 @ ba1790f';
   function vaultUrl() { return 'http://127.0.0.1:' + (window.__rvtVaultPort || 47800); }   // the port is fixed (47800); the hook is the witness's only
   async function hello() {
     // a page busy drawing a big scene answers a fetch late (LargeRVT §4i / §4j: the Viewer's reach took 4.7 s with three models and gave up at 0.3 s). An ABSENT instrument refuses at once, so only a TIMEOUT is retried: once, with a long wait.

@@ -12,7 +12,7 @@
  ],
  "engine_pins": {
   "rvtio": "14db78c",
-  "rvt-rs": "v0.29.0@10a3c6a"
+  "rvt-rs": "v0.31.0@ba1790f"
  },
  "registry_sources": [
   {

@@ -22,24 +22,43 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 
 | Library | Language | Licence | Pinned at | What we use it for |
 |---|---|---|---|---|
-| **rvt-rs** (Griffin Long) | Rust | Apache-2.0 | `10a3c6ae0f30` (v0.29.0 + 62 commits) | READ: in the browser tab (compiled to WebAssembly, `viewer/lib/rvt-0.29.0/`) and in the local instrument |
+| **rvt-rs** (Griffin Long) | Rust | Apache-2.0 | `ba1790f9fa7a` (v0.31.0 + 73 commits) | READ: in the browser tab (compiled to WebAssembly, `viewer/lib/rvt-0.29.0/`) and in the local instrument |
 | **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
-(rvt-rs carries three small patches of ours: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
+(Our builds of rvt-rs carry three small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
 
-## Patched reader: the changes we carry on rvt-rs (2026-12-23)
+## Patched reader: the changes we carry on rvt-rs (2026-12-26)
 
 **A note from the author (red1):** AI assisted. My domain is not BIM but ERP.
 
-We pin rvt-rs and do not fork it, but our builds of it carry five small patches (**each dropped when upstream fixes it**; one of the five, 0007, is upstream's own unmerged work). Three earlier ones are upstream now and no longer carried: `rvt-rs-0002-saved-mesh-graph-values.patch` (the field values read from one saved-graphics graph, 1,000,000 → 8,000,000) and `rvt-rs-0003-unscaled-instance-gtext.patch` (a flagged `GInstance` whose matrix is a pure rotation is drawn on 2023+ files; `GText` skipped) were DROPPED 2026-12-22: upstream merged both under our name (DrunkOnJava/rvt-rs #2410, commit `c696cd4d`), and the pin moved to that commit (§RVT-PIN-C696CD4). Upstream keeps 1,000,000 for a 32-bit build, which is the browser tab's; no file the tab can hold needed more (W-RVT-PIN-MOVE PM6). Before them, `rvt-rs-0001-gflipcontrol.patch` (`GFlipControl`, a door / window's one-way flip grip, skipped like `GBiFlipControl`), was DROPPED 2026-12-22: upstream merged the same line (DrunkOnJava/rvt-rs #2373 → #2379, commit `ac16c88a`, our measurements credited), and the pin moved to that commit (§RVT-PIN-AC16C88). On 2026-12-22 night the pin moved on to upstream `10a3c6ae` (25 more commits: cable trays, flexible ducts, accessories, insulation, grids, the classes Revit gives plumbing fixtures), with 0004 kept (§RVT-PIN-10A3C6AE).
-| patch | what | measured | spec + witness |
+We pin rvt-rs and do not fork it: the pin is upstream `ba1790f9f` (v0.31.0 + 73 commits; `prompts/RVT_LANE.md` §RVT-PIN-CAEB7008E), and our builds carry three small patches on it, **each dropped when upstream covers it**. "Right" below = the element agrees with Revit's own IFC export of the same model, within the bar of its own thickness. The per-patch figures were measured at upstream `e7d741a94`, four commits before the pin: its plain build -> the same build with all three patches. **At the pin itself, with the three patches, 19 models (seven of a team, twelve Autodesk samples), 2026-12-26:** 49,924 of 56,088 elements right; plain upstream 49,675; the reader before this move 48,017. Against that earlier reader 1,935 are won and 28 lost: 24 walls, 2 stair supports, 1 floor, 1 room. 26 of the 28 are the same on plain upstream; most keep Revit's outer size and volume and differ by 2 to 14 cm on a face inside it. The 2 stair supports come with patch 0009 (its row below).
+
+| patch | what it is for | measured at `e7d741a94` | whose work |
 |---|---|---|---|
-| `rvt-rs-0004-door-hole-symbol-outline.patch` | a door's hole is the outline its symbol cuts, also where the door's box (its leaf drawn open) reaches over 0.5 ft past it; without it the wall is cut as wide as the box | architecture file, against Revit's own IFC: 42 of 52 door holes were cut too wide, 0 now; worst edge, median of 41: 816.5 → 0.85 mm; no wall further from Revit. At pin `10a3c6ae`, against Revit's export of the same save: 816.4 → 0.00 mm (max 5.31), 28 host walls nearer, 4 the same, 0 further | `prompts/RVT_DOOR_HOLES.md` §RVT-DOOR-HOLES, W-RVT-DOOR-HOLES |
-| `rvt-rs-0005-hermite-shapes.patch` | rvt-rs's own experimental saved-mesh recovery (a Hermite surface is read, a trim outline that does not close is joined, one rounding limit is wider) is ON, where upstream ships it off; a railing keeps its stop. An element whose saved shape needs it is drawn as that shape, not as a box | 19 models against Revit's own export: 96 elements leave their box, none worse; 95 have open seams and are counted as unproven (within the bar of their own thickness, Revit's surface area within 1 %); 6 railings held back | `prompts/RVT_LANE.md` §RVT-HERMITE-ON-PIN, W-RVT-HERMITE-SHAPES |
-| `rvt-rs-0006-beam-curved-saved-shape.patch` | a beam the reader draws as a plain rectangle along its line (its type gives it no section) is drawn from the shape Revit saved for it, where that shape decodes whole and has a face that is not a plane (a round bar). A beam with a section of its own is left alone. (0005 is a number held by a patch that is not shipped) | structure file, against Revit's export of the same save: 3,461 of 3,472 such beams moved to their saved shape, all within their own bar and at Revit's volume (0.999; before: 1.27); nothing else changed. Two public samples: 66 of 66 and 11 of 13 right (2 unproven: open seams). A public control with I-section beams: output unchanged. Cost on the structure file: 464,229 → 960,029 triangles | `prompts/RVT_LANE.md` §RVT-BEAM-SHAPE, W-RVT-BEAM-SHAPE |
-| `rvt-rs-0007-spline-profile-upstream-2101.patch` | **rvt-rs's own work, not ours:** the text of its draft pull request #2101 (author DrunkOnJava; a spline profile of a ruled surface or a surface of revolution is read), unchanged, carried because upstream has not merged it. An element whose saved shape has such a face is drawn as that shape, not as a box | with 0008: a signage model, against Revit's own export of it: 51 of 81 such boxes become their shape, every one within the bar of its own thickness and with Revit's volume; nothing else changes on 20 models (12 public samples among them hold no such element: their output is unchanged). Cost: about 12 times Revit's own triangle count on those shapes | `prompts/RVT_LANE.md` §RVT-SPLINE-PROFILE, W-RVT-SPLINE-PROFILE |
-| `rvt-rs-0008-spline-profile-closed-only.patch` | ours, beside 0007: a mesh that read a spline profile is drawn only when it closes (no open edge); otherwise the element keeps its box, with the reason written on it | of 62 such meshes the 51 that close are right by both measures; the 11 that do not close are held back (8 of them read over the bar of a thin part; the measured cause is Revit's export cutting a small round with one straight edge, which our judge cannot yet tell from a fault) | the same section, its THIRD CUT |
+| `rvt-rs-0005-hermite-shapes.patch` | rvt-rs's own experimental saved-mesh recovery is ON, where upstream ships it off for its own reasons; a railing whose mesh needed it keeps its stop. An element whose saved shape needs the recovery is drawn as that shape, not as a box | a structure model: 28 beams won; a public sample: 18 proxies and 1 column won | the recovery is rvt-rs's; switching it on is our local choice, at our own risk. §RVT-HERMITE-ON-PIN |
+| `rvt-rs-0006-beam-curved-saved-shape.patch` | a beam the reader draws as a plain rectangle along its line is drawn from the shape Revit saved for it, where that shape decodes whole and has a face that is not a plane; a beam with a section of its own is left alone | two public samples: 25 and 13 beams won; a structure model: 8 | ours, inside rvt-rs's beam code. §RVT-BEAM-SHAPE |
+| `rvt-rs-0009-level-slot.patch` | a Level is read when the last slot before its name holds -3, as well as unset; one such Level left the whole file without storeys | a public sample: storeys 0 -> 14 of Revit's 14, grid axes 0 -> 219; 21 elements won and 2 lost (two stair supports: with the storeys read, upstream's own rule repeats their stair on each storey). -3 is seen on this one file only; what it means is not known | ours, inside rvt-rs's Level reader |
+
+### Dropped, with thanks
+
+Each of these is covered by rvt-rs's own later work (credit: DrunkOnJava/rvt-rs):
+- `rvt-rs-0004-door-hole-symbol-outline.patch` (a door's hole cut as wide as the box of its open leaf): a wall takes its cuts from the shape Revit saved, pull request #2506 (`f9c387d7`), and a door or window cuts the second wall too, #2479 (`fc0bbeff`).
+- `rvt-rs-0007-spline-profile-upstream-2101.patch` (the text of rvt-rs's own draft #2101, a spline profile): merged in pull request #2565 (`5e4d8021`).
+- `rvt-rs-0008-spline-profile-closed-only.patch` (such a mesh is drawn only when it closes): upstream holds the same rule in #2565.
+- 0010, written and never shipped (a roof of sloped glazing as its panels and mullions): #2468 / #2475 (`2e729446`).
+- 0011, written and never shipped (two device categories and a rule for nested devices): the categories in #2561 (`caeb7008`), the nested devices in #2569 (`5e1eb023`).
+- Also written and never shipped, two storeys at one elevation: #2500 / #2514 (`cab16840`).
+
+Dropped at earlier pin moves, merged upstream from our reports: 0001 `GFlipControl` (#2373 -> #2379, `ac16c88a`), 0002 the limit on the field values of one saved-graphics graph and 0003 unscaled flagged instances with `GText` skipped (#2410, `c696cd4d`). Upstream keeps the 1,000,000 limit for a 32-bit build, which is the browser tab's.
+
+### Upstream trail
+
+- The report: https://github.com/DrunkOnJava/rvt-rs/issues/2547
+- Pull request #2561, whose summary credits that report.
+- Pull requests #2565 (spline bodies), #2569 (nested devices), #2570 (grid lines in no grid are counted) and #2571 (a saved mesh of any class).
+- The contributor `puzzbobb` found the cause of the missing electrical fixtures.
+- Adithya S (India) and Syafiee MF (Malaysia), BIM engineers, for sharing valuable project work experience.
 
 Every build that compiles rvt-rs goes through the patched tree, which one script makes from the pin:
 ```
