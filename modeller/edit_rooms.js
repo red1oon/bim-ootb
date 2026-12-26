@@ -4,9 +4,9 @@
 // The ONE room walker (viewer/lib/room_walker.js) is asked twice on a throwaway copy of the open database, with the elements where they stood before and after the
 // edit. It counts; it never writes a room into the model. Pure: no DOM, no scene. Metres.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('../common/dict_save.js'));
-  else root.EditRooms = factory(root.DictSave);
-})(typeof self !== 'undefined' ? self : this, function (DictSave) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.EditRooms = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var ROOM_MIN = 1.4;   // m²: the smallest room measured in room_templates.json (a utility room of Duplex). Below it are ducts and corners, which come and go with the walker's 0.2 m cells
   function area(q) { return q.sx * q.sy; }
