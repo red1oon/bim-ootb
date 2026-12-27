@@ -265,3 +265,31 @@ board rows `x9` (and `x8` where the two cuts give one output).
 - **In the page:** the rebuilt wasm (`ae1db8c0ae9620d4`, patch set `d523826e05ca7e80`) on public S06 in a headless tab: equal to the native
   output (W-RVT-OPEN PASS partial: A, C). `page18_open.log`.
 - **Not done:** the released instrument (the owner's call, as for 0012 to 0017).
+
+## §RVT-GRID-LEFT — COUNT 2026-12-28 and one trial, no product change (where our triangles still exceed Revit's)
+**Measured from the kept board rows of all 19 models (0018 stack; elements with a body on both sides; private
+`runs/boxes3/tris_where.log`):** ours 42.8 million triangles, Revit's 27.8 million: 1.54 times, 15.0 million more.
+| where the excess is | share | ours / Revit's |
+|---|---|---|
+| pipe fittings | 22 % | 1.82 |
+| light fixtures | 22 % | 2.17 |
+| duct fittings | 19 % | 5.70 |
+| beams | 9 % | 2.09 |
+| slabs | 7 % | 7.33 |
+| furniture | 7 % | 1.75 |
+| cable trays (segments and fittings) | 7 % | 11.2 and 4.6 |
+- It is spread: the 100 heaviest elements hold 23 % of the excess, the 2,000 heaviest 82 %. All of it is in bodies
+  drawn from the saved mesh. By model the largest are public S11, S05, S03, S09 (2.2 to 3.3 million each).
+- **Revit is the heavier one** on air terminals, alarms, walls and windows, and on the whole Architecture model
+  (ours 2.67 million, Revit's 5.97).
+- **One element looked at:** a straight cable tray run of 31.8 m, section 100 x 100 mm: ours 13,532 triangles in one
+  face set with 51 facet directions, Revit's 108. Its four flat end faces have 48 outline points (184 triangles);
+  none of its faces goes through the ruled / Hermite grid (`§GRID_DBG`: 0 lines). So the rest comes from another
+  part of the reader, by the code the cylinder-face path (the rounded corners of the section, along the run).
+- **Trial, negative (trial reader, Lighting read whole, board rows `t1`):** the older ruled branch gives a straight
+  profile one step a foot; set to one step, NOTHING changes on Lighting (0 bodies, 740,607 triangles before and
+  after; the trays 307,400). That line is not the trays' cause. No patch from it.
+- **Not known:** how the cylinder-face path chooses its steps along the axis; whether part of the excess is detail
+  Revit's export leaves out (a tray's rounded section against Revit's plain box) and so no fault at all.
+- **Next step for it, when taken:** a `§` line in the study reader's `cylinder_face` (points round, rows along,
+  triangles), on that tray from the copy-free index; then the same on one pipe elbow and one duct fitting.
