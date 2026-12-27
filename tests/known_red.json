@@ -2,7 +2,5 @@
  "max": 4,
  "rows": [
   {"witness": "modeller/tests/witness_e2e_layers_residents.js", "since": "2026-12-26", "reason": "ends with 'duplicate column name: type_guid'; the same on the commit before bim-ootb #4387; cause not looked into"},
-  {"witness": "modeller/tests/witness_grid_tilt_guard.js", "since": "2026-12-26", "reason": "ends with 'grid_carry.js not loaded'; the same on the commit before bim-ootb #4387; the test page does not load the file Move Grid now needs"},
-  {"witness": "modeller/tests/witness_grid_online.js", "since": "2026-12-26", "reason": "exits 2 with no verdict line; the same on the commit before bim-ootb #4387; cause not looked into"},
   {"witness": "modeller/tests/witness_gridmove_smart_scope.js", "since": "2026-12-27", "reason": "S2 expects at most 30 commands for one drag on the opened Duplex and gets 42; the same on main before SPEC_MOVE_GRID 14.2 (run on main's bonsai_gridmove.js and modeller.html the same day). Not looked into: whether the 42 all end on the line since the file's structure is held."}
  ]}

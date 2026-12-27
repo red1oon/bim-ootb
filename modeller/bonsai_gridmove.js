@@ -1,6 +1,5 @@
-// bonsai_gridmove.js — Bonsai modeller adapter for the shipped Grid Kinematics engine (§S270).
-// prompts/BONSAI_KERNEL_RESEARCH.md §NEXT depth-track leg 4. The viewer's GridKinematicEngine.dragGrid is a
-// PURE fn (positions, delta) -> recompose commands [{guid, action:TRANSLATE|SCALE, axis, ...}]; grid_recompose
+// bonsai_gridmove.js — the Modeller's adapter of a grid move. The rule is grid_carry.js's (SPEC_MOVE_GRID.md §3, §14): a PURE fn
+// (elements, lines, the line, delta) -> recompose commands [{guid, action:TRANSLATE|SCALE, axis, ...}]. It replaced the old engine (§S270) on 2026-12-27; grid_recompose
 // is the VIEWER-coupled glue (mutates THREE instance matrices). The modeller is decoupled, so this adapter feeds
 // the AUTHORED solids as the engine's elementData, runs the pure engine, and commits ONE signed GEOM_GRID_MOVE
 // op carrying the engine's commands — the worker fold then translates/stretches the attached solids. Drag a
@@ -11,7 +10,7 @@
   const GM = {
     _map: {},
     // §SCALE_CHECK_FIX (SCALE_CHECK_TERMINAL_FINDINGS_2026-07-05.md Finding 1): previewCommands() used to build
-    // a BRAND-NEW GridKinematicEngine from elementData() (every authored mesh) + call attachGridToElements()
+    // a BRAND-NEW engine from elementData() (every authored mesh) + call attachGridToElements()
     // (an O(n) reclassification of ALL scene elements against ALL grid lines) on EVERY pointermove frame of a
     // drag — measured ~1.2-1.5s/frame at Terminal scale (35,818 elements), sustained across all 15 sampled
     // frames. attachGridToElements()'s result does NOT change during a single drag (only dragGrid(gridId,delta)'s

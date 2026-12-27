@@ -142,7 +142,7 @@ console.log('═══ W-GRID-SCALE-YAW-HARDENING — Part B: bonsai_gridmove.js
     computeBoundingBox() { }, boundingBox: { min: { x: 0, y: ycen - 0.1, z: 0 }, max: { x: 4, y: ycen + 0.1, z: 1 } } } });
   const fakeGroup = { children: [mesh(1, 0.1), mesh(2, 1.0), mesh(3, 2.0)] };
   window.Bonsai.group = () => fakeGroup;
-  window.GridKinematics = require(path.join(MOD, 'grid_kinematics.js'));
+  window.GridCarry = require(path.join(MOD, 'grid_carry.js'));   // the guards' owner (SPEC_MOVE_GRID.md §14.3)
   require(path.join(MOD, 'bonsai_gridmove.js'));
   const GM = window.Bonsai.gridmove;
 

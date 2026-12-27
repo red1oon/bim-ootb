@@ -293,7 +293,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
 <script src="grid_carry.js?v=3315bd20" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
-<script src="bonsai_gridmove.js?v=acff7604" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="bonsai_gridmove.js?v=50a95444" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
@@ -2570,7 +2570,7 @@ bGrid.onclick = () => {
 
 // ── GRID MOVE (gridline-drag recompose) ───────────────────────────────────────────────────────────
 // The §S270 parametric-grid payoff: drag a gridline and the attached walls RECOMPOSE (ATTACH→translate,
-// SPAN/EDGE→stretch) via the pure GridKinematicEngine, committed as ONE signed GEOM_GRID_MOVE op.
+// SPAN/EDGE→stretch) by the one rule (grid_carry.js), committed as ONE signed GEOM_GRID_MOVE op.
 const bGridMove = document.getElementById('b-gridmove');
 const GM_MOVE = _ico('<path d="M12 2v20"/><path d="m15 5-3-3-3 3"/><path d="m15 19-3 3-3-3"/><path d="M2 12h20"/>') + '<span>Move Grid</span>';
 const GM_CANCEL = _ico('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') + '<span>Cancel</span>';

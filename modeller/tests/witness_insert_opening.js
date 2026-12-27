@@ -32,7 +32,7 @@ var ROOT = path.join(__dirname, '..');
 var ArcEditable = require(path.join(ROOT, 'arc_editable.js'));
 var ItemDrag = require(path.join(ROOT, 'bonsai_itemdrag.js'));
 var CutMove = require(path.join(ROOT, 'cut_move.js'));
-var GK = require(path.join(ROOT, 'grid_kinematics.js'));
+var GK = require(path.join(ROOT, 'grid_carry.js'));   // the guards' owner (SPEC_MOVE_GRID.md §14.3)
 var kernelLoaded = false;
 try { require(path.join(ROOT, 'bonsai_kernel.js')); kernelLoaded = !!(global.window.Bonsai && global.window.Bonsai.canCut); } catch (e) { kernelLoaded = false; }
 require(path.join(ROOT, 'kernel_ops.js'));

@@ -4,7 +4,7 @@
  * # ⚠ DO NOT REMOVE — W-GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3). Read the log after every run.
  * ISSUE: an element followed ONE line only, so a beam between two lines stayed behind when the other was pulled; a narrower bay pushed it through its neighbour instead of shortening it.
  * Node, pure: a drawn-up frame whose answer is known, then Hospital's own elements (judged on page boxes; it is a fan of wings at -20 to +10 degrees, found 2026-12-26: SPEC §12) on its columns' own lines (the walker's), every line, wider and narrower. The rule is judged by a second reading:
- * which ends lie on the moved line, and which touching pairs part. RED control: the old engine (grid_kinematics.js) on the same frame must fail the same judge.
+ * which ends lie on the moved line, and which touching pairs part. (The RED control on the old engine went with that engine, §14.3.)
  */
 'use strict';
 const fs = require('fs'), path = require('path'), GC = require('../grid_carry.js'), T = '§CARRY-W ';
@@ -30,8 +30,7 @@ chk('C6 what is turned moves by its centre and never stretches', J(GC.plan([Obje
   const bar = (n, x0, y) => Array.from({ length: n }, (_, i) => B('p' + y + '_' + i, 'IfcBeam', x0 + .3 * i, x0 + .3 * i + .3, y, y + .05, 1, 1.05)), Q = bar(14, 4, 1).concat(bar(10, 3, 2)); GC.runs(Q);
   const p = GC.plan(Q, FL, 'x1', 0.5), q = judge(Q, p.commands.filter(c => /^p1_/.test(c.guid)), FL[1], 0.5), w = {}; p.commands.forEach(c => { const e = Q.find(x => x.guid === c.guid); w[c.guid] = apply(e.box, [c]); }); const G = Q.filter(e => /^p2_/.test(e.guid)).map(e => w[e.guid]);
   chk('C7 a run of short bars answers as one: through the line it stays, ending on it it stretches as a whole, bar to bar still joined', q.changed === 0 && G.every(Boolean) && G.every((b, i) => !i || Math.abs(b[0] - G[i - 1][1]) < 1e-9) && Math.abs(G[0][0] - 3) < 1e-9 && Math.abs(G[9][1] - 6.5) < 1e-9, 'through: changed=' + q.changed + ' ending: ' + (G[0] && G[0][0]) + ' to ' + (G[9] && G[9][1])); }
-{ const K = require('../grid_kinematics.js'), eng = new K.GridKinematicEngine(F.map(e => { const b = e.box; return { guid: e.guid, x: (b[0] + b[1]) / 2, y: (b[2] + b[3]) / 2, z: (b[4] + b[5]) / 2, bboxX: b[1] - b[0], bboxY: b[3] - b[2], bboxZ: b[5] - b[4], ifcClass: 'IfcWall', realClass: e.cls }; }), FL); eng.attachGridToElements();
-  const old = eng.dragGrid('x0', -0.5), q = judge(F, old, FL[0], -0.5); chk('RED the old engine on the same frame parts what touched', q.parted.length > 0, 'parted=' + J(q.parted)); }
+// The RED control that ran the old engine (grid_kinematics.js) on this frame and showed it part what touched went with that engine (SPEC_MOVE_GRID.md §14.3, 2026-12-27): its last result, "parted" > 0, is in §3.
 (async () => {
   const P = await require('./node_page.js').page({}), w = window, geo = await P.geoFile('Hospital'); if (!geo) { inc++; console.log(T + 'INCONCLUSIVE Hospital | no geometry file'); return; }
   const db = new w.SQL.Database(fs.readFileSync(path.join(P.MOD, 'Hospital_ARC.db'))), g = new w.SQL.Database(fs.readFileSync(geo)), cls = Object.fromEntries(db.exec('SELECT guid, ifc_class FROM elements_meta')[0].values), allow = /^Ifc(Wall|Slab|Footing|Column|Beam|Railing|StairFlight|Roof|Member|Plate)/;
