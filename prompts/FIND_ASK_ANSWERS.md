@@ -279,3 +279,9 @@ log `~/.cache/film_viewer_ask/logs/take.log`.
 - **Happened:** "Loading Find…" stays at the bottom through opening Find, Ask and the first answer, until another message ("Spatial index ready", from the clash run) replaces it.
 - **Reproduce:** open Terminal, wait for DONE, press F, watch the status line.
 - **Where:** `viewer/main.js` `_navProxy` sets `ui_loading_find` and neither it nor the real `openFindPanel` writes the status again.
+
+### F3 — a long element name runs out of the answer card
+- **Expected:** the whole answer is readable on the card.
+- **Happened:** the exit card's second line is cut at the panel's right edge: "Side_opening_ElevatorLift_Door_with_Call_but…" (the name has no spaces, so it does not wrap).
+- **Reproduce:** open Terminal, Ask, run "Find path to exit (worst-case room)"; answer text is `§ASK_ANSWER id=exit_path … "exit":"Side_opening_ElevatorLift_Door_with_Call_buttons_9478:12000 x 2290 Opening:1245884"`.
+- **Where:** card markup in `viewer/find_ask.js` `_render()` (no `overflow-wrap`).
