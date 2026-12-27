@@ -207,3 +207,30 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014 0015 0
 - **In the page:** the rebuilt wasm (`627889ef0f5c5d18`, patch set `59693e47502fe275`) on public S06 in a headless tab: equal to the native
   output (W-RVT-OPEN PASS partial: A, C). `page17_open.log`.
 - **Not done:** the released instrument (the owner's call, as for 0012 to 0016).
+
+## §RVT-RULED-V-GRID — SPEC 2026-12-28, written before the code (reader patch 0018; the first slice of "the face grid")
+**Issue:** patch 0017's 13 Signage bodies carry 1,511,728 triangles where Revit's have 66,052 (23 times). Where are they?
+**Measured (kept outputs and the copy-free index; private `runs/boxes3/`, `grid_where.log`, `grid_AG.log`):**
+- The 13 are 4 shapes, each written once in the IFC text. Two shapes hold about 137,000 triangles each on 156 curved
+  faces; Revit's have 6,460 and 6,448.
+- Every curved face is a RULED surface: the edge band of a letter, 22 to 44 mm along its outline and **1 mm across
+  (0.48 and 5 mm on the two small shapes)**. The reader cuts the outline direction into 36 to 42 steps, and the
+  straight 1 mm direction into **18** (14 and 10 on the small shapes). Median triangle edge 0.35 mm.
+- **Cause, in the reader (`research/native_parametric_mesh.rs`, the ruled branch of `face_grid`):** a component of
+  ruled faces that upstream's older guard accepts takes ONE step count `n` for both directions, `(1/n, 1/n)`: the
+  largest any profile of the component needs along its own curve, or the twist needs. Upstream's newer branch (a
+  "narrowed" component, #1683: a roof of 1.1 million triangles where Revit has 1,259) already cuts across the rail
+  only as the twist asks; the older branch was left as it was "so that no export drawn before changes".
+**Rule (patch 0018, that older branch only):** along the profiles the step stays `1/n`, untouched. Across the rail it
+becomes `1/n_v`, `n_v` = the cells the component's largest twist asks (`mixed / CHORD`, the branch's own term)
+divided by `n`, at least 1: ONE value for the whole component, so two ruled faces that share a straight generator
+still put the same points on it. A ruled surface is a straight line across its rail: with no twist one cell is exact.
+**Claims, witness W-RVT-RULED-V-GRID (control = the same stack without 0018):**
+- RG1 the triangles of the 13 fall at least tenfold; printed per shape beside Revit's.
+- RG2 every body that closed before still closes (the admission of patches 0017 and upstream's spline rule must not
+  turn a drawn body back into a box): refused elements per model not more than the control's.
+- RG3 lost 0 on the hardened board; no body right before is not right after; the changed ones that stay off are read.
+- RG4 same shape: each changed body's surface within 0.1 % of its own before the patch.
+- RG5 cost table: triangles per model, before and after, all 19.
+- RED the control has the old counts. INCONCLUSIVE where nothing was judged. Any FAIL = no push.
+**Order (to spend little):** Signage alone first (one read, one board); the other 18 only if it holds.
