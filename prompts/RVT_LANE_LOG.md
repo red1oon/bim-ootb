@@ -383,3 +383,91 @@ itself reports no fall); INCONCLUSIVE on a file the patch does not change.
   no big file given), the tab's entities 19,217 = the native reader's.
 - **For the board (lane §6 item 6):** 400 points a body is too few for a long thin body; a count can move by
   the sample alone. Not changed here: a change of the judge needs its own spec and RED.
+
+## §RVT-CYL-ROUND — SPEC 2026-12-28 of a measure and a trial, written before the trial (the steps round a cylinder)
+**Issue:** §RVT-CYL-GRID found the cylinder grid makes 1.5 to 5.9 times the steps round its axis that its chord
+bar asks. Read in the reader: the points on an arc edge are the FILE's own (the edge's stored points, Revit's);
+the grid then adds its own even steps over the whole arc, and takes the union. A file point and a grid step that
+fall close together make a sliver each.
+**Step 0, measured (study probe, the 30 heaviest of four classes, patch 0019 on; private `cyl_round2.log`):**
+triangles of the cylinder grid faces under three rules, as a share of the element's whole body saved:
+| rule | pipe fittings | duct fittings | light fixtures | cable trays |
+|---|---|---|---|---|
+| A: keep the file's points; add even steps only inside a file span wider than the bar | 5.4 % | 13.2 % | 0.0 % | 16.9 % |
+| B: the bar's even steps only; the file's points on the arc dropped | 16.0 % | 18.0 % | 62.8 % | 35.2 % |
+- The light fixtures are one half cylinder of radius 0.83 mm with 12 file points: all of their steps are the
+  file's own, so rule A changes nothing there. Rule B would draw it with 2.
+- Rule B drops data the file holds; rule A drops only what the reader added. **Rule B is not taken here: it is a
+  choice for the owner** (it trades Revit's own edge points for the reader's 0.3 mm chord bar).
+- A third rule, the file's points alone, is refused: its error grows with the radius (15 degrees a step is 0.57 mm
+  on a 67 mm pipe and 86 mm on a 10 m curved wall).
+**Trial (rule A, product stack, no ship yet):** one function gives the steps round at every place that asks
+(the grid, the strips, the bands, the flat face beside), reader `rvt-ifc-20t`, rows `z1`, on four Jebel service
+models and one public sample. Read: triangles before and after, refusals, drawings changed.
+- Worth a patch if the whole-model saving is 3 % or more on at least two of the five AND no element is newly
+  refused. Then its own spec (all 19, the board, lost 0, none farther from Revit's body, surface within 0.1 %).
+- Under that: recorded as a finding, no patch; the lane moves to its next item.
+- Unlike 0019 the surface is NOT the same point set: chords fall elsewhere, inside the same 0.3 mm bar.
+**TRIAL RESULT 2026-12-28 (rule A, reader `rvt-ifc-20t`, rows `z1` against `y0`; private `all20t.log`, `tris20t.log`).**
+Triangles in each file's face sets (a shape counted once, however many elements show it): HVAC 297,715 -> 253,888
+(14.7 % fewer), Plumbing 1,349,239 -> 1,266,584 (6.1 %), public S05 3.2 %, Lighting 2.6 %, Electrical 2.5 %.
+Refusals the same on all five. Three of five pass 3 %: worth a patch.
+
+## §RVT-CYL-STEPS — SPEC 2026-12-28, written before the full run (reader patch 0020, rule A of §RVT-CYL-ROUND)
+**Change (rvt-rs `src/research/native_saved_mesh.rs`, `tessellation_axis`, the one function all four cylinder
+callers use):** the axis is the outline's own points, each span of theirs cut evenly into as many steps as the
+caller's step asks (at least one). It was: even steps over the whole axis, and the outline's points beside them.
+Along the axis (patch 0019) nothing changes: one step a span already.
+**Pass rule, all 19 models, rows `z1` against `y0` (the 0019 stack):**
+- CS1 lost 0 on the board. A body the board prints as lost is a loss, unless 400,000 points of its mesh BEFORE
+  the patch are over its bar too (the board's 400 points: §RVT-CYL-V-ROWS); each such case is named in the result.
+- CS2 no changed body lies farther from Revit's body than before by more than 0.05 mm on the board's corner
+  measure; each changed body's surface within 0.1 % of its own before; a body closed before is closed after.
+- CS3 none newly refused; no element appears or goes.
+- CS4 the triangles fall in total. Elements with MORE triangles than before are counted and printed (two spans
+  each just over the step take four steps where three even ones did): a count, not a fail, if the total falls.
+- A model with no changed drawing = NO-OP, never a pass.
+**Witness W-RVT-CYL-STEPS** (`viewer/tests/witness_rvt_cyl_steps.py`): the judge of W-RVT-RULED-V-GRID under this
+name on a public sample, with one difference stated in it: an element with more triangles is counted, not failed.
+Then the wasm, the page witness, README and script rows.
+**RESULT 2026-12-28: patch 0020 FAILS its own rule CS2 and is NOT shipped** (reader `rvt-ifc-20t`, all 19 models,
+rows `z1` against `y0`; private `runs/boxes3/`: `all20t.log`, `chg20.log`, `board20.log`, `cs3.log`). The patched
+tree is back at the eleven patches; no witness file was added.
+- CS1 holds: lost 0. CS3 holds: the same refusals on all 19, no element appears or goes.
+- CS4 holds: 38.37 -> 37.02 million triangles (3.5 % fewer; 1.38 -> 1.33 times Revit's); 3 elements take more.
+- **CS2 fails, three ways:**
+  - **1,882 bodies that were closed are open-edged after it** (136 that were open close): pipe fittings 1,174,
+    cable tray fittings 321, furniture 113, doors 109. Cause by the code, not yet measured: a cylinder's round
+    edge is shared with a revolved or cone face (an elbow, a reducer), whose grid still takes the old steps, so the
+    two sides of the edge no longer hold the same points.
+  - surface over 0.1 % from its own before on 1,873 bodies (largest 0.32 %; one body of public S06 14 %, the one
+    that takes 1,060 more triangles: not looked at).
+  - the corner measure moves away from Revit's body by more than 0.05 mm on 620 bodies (largest 0.23 mm).
+- **Not a gain, though the board prints it:** 53 air terminals of public S09 become "right". Their farthest point
+  goes 1.42 -> 1.28 mm against a bar of 1.32 mm: where the chords fall, by 0.04 mm. They are the 53 of lane §6
+  item 3, still 1.3 mm from Revit's body.
+- **What a patch would need:** the same rule on both sides of every edge a cylinder shares (the revolved and cone
+  grids of `native_parametric_mesh.rs`), judged closed for closed; and a surface bar set from the chord bar, not
+  0.1 %. For 3.5 %. The larger part of the excess is elsewhere: the file's own 12 points on a 0.83 mm half
+  cylinder (light fixtures, rule B, the owner's choice) and the revolved faces (48 % of a pipe fitting, not read).
+
+## §RVT-REV-GRID — MEASURE 2026-12-28, no product change (the revolved faces of pipe fittings)
+**Issue:** §RVT-CYL-GRID left the revolved faces unread: 48 % of the triangles of the 30 heaviest pipe fittings.
+**Measured (study probe, switch `RVT_ENV_DBG=1`, new line `§AXIS_DBG` in `native_parametric_mesh.rs` `face_grid`;
+private `runs/boxes3/rev_axis.log`):** 60 revolved faces (elbows), 59,136 triangles, every one a plain grid.
+| the commonest face (44 of 60) | steps made | the chord bar's even steps | outline points inside |
+|---|---|---|---|
+| along the bend (197 mm) | 12 | 9 | 3 |
+| round the tube (123.5 mm) | 40 | 16 | 27 |
+- **Round the tube the face makes 2.5 times what its own bar asks.** The 27 outline points are the steps of the
+  cylinder beside it, handed over on their shared edge (the file's 12 points and the cylinder's own even steps);
+  the revolved face then adds its 16 even steps to them. Each face adds its own steps to what its neighbour made.
+- The grids' triangles under three rules: made 59,136; the bar's even steps alone 18,288; the outline's spans cut
+  only where wider than the bar 42,432.
+- **So the fault is one, not two:** no one owns the points of a shared round edge. §RVT-CYL-STEPS failed for the
+  same reason from the other side (the cylinder changed its steps, the revolved face did not, 1,882 bodies opened).
+- **Next, its own spec (not written here):** the points of a round edge are set ONCE, from the file's points cut to
+  the chord bar, and every face on that edge takes them and adds none: cylinder, revolved, cone, and the flat face.
+  Estimate from the two measures, for a pipe fitting: the revolved faces 40 -> 24 steps round, the cylinders
+  28 -> 24: about a quarter of its triangles. An estimate until built. Pass rule to write then: closed for closed,
+  lost 0, the surface bar taken from the chord bar.
