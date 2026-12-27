@@ -89,32 +89,32 @@ as shown in early rvt film"*.
   Revit 2026 recomputed the rooms when it opened the 2025 file. Counted apart as "stored room differs", candidate.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
-## 5. State (2026-12-27)
-- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + seven patches: 0005 saved-mesh recovery,
+## 5. State (2026-12-28)
+- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eight patches: 0005 saved-mesh recovery,
   0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
-  join. Live wasm `e77a5dd51abd0777`. Upstream `main` is 1 commit past the pin (`eb968d76b`).
-- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,580 of 14,265 right
-  on the part's own bar; stand-in boxes 163 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
+  join, 0016 envelope slack. Wasm `6a4924e3f3673da6`. Upstream `main` is 1 commit past the pin (`eb968d76b`).
+- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,604 of 14,265 right
+  on the part's own bar; stand-in boxes 139 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
   the patches since add to it; the public twelve are not re-summed.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC. The five service models had no
   storey or grid on our route: causes addressed by patch 0009 and upstream #2561; the measure is not re-taken since.
 - **Write-back:** set_param, move, retype, delete go through ONE apply path (instrument 0.4.0); a walk is
   written into a copy and found on reopen (school copy). Every result line says `revit=not_opened` unless a
   visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
-- **The instrument release** is behind the reader (patches 0012 to 0015 not in it): the owner's call.
+- **The instrument release** is behind the reader (patches 0012 to 0016 not in it): the owner's call.
 - **Upstream:** rvt-rs #2547 (our report) open; our third post of 2026-12-26 unanswered. He merged #2561,
   #2565, #2569 crediting it. Drafts held by the owner in `~/rvt_luggage/`: `UPSTREAM_2547_REPLY_4_DRAFT.md`,
   `UPSTREAM_PLANE_EDGE_LIMIT_DRAFT.md`, `UPSTREAM_RULED_OPEN_EDGE_DRAFT.md`. Send nothing; next time one point.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **Jebel's 163 boxes, by the reason that stands alone:** "surface coordinates outside envelope" 24;
-   "missing rectangular trim side" 22 (Electrical); "boundary sample was discarded by triangulation" 19
-   (Lighting). Kit: `~/.cache/rvt_bridge/runs/boxes2/`; a shape is tried from the copy-free index
-   (`runs/index2/light_<M>`, seconds), and judged only by a whole read.
+1. **Jebel's 139 boxes, by the reason that stands alone:** "missing rectangular trim side" 22 (Electrical);
+   "boundary sample was discarded by triangulation" 19 (Lighting); then re-count the rest by reason.
+   Kit: `~/.cache/rvt_bridge/runs/boxes3/` (`NOTE.txt`; `boxes2/` before it); a shape is tried from the
+   copy-free index (`runs/index2/light_<M>`, seconds), and judged only by a whole read.
 2. **Re-take the Find layers measure** on the five service models with today's reader (`runs/find_layers/`).
-3. **Real bodies not right** (§RVT-LOST-28): S12's 24 columns cut by a steel connection (§RVT-STEEL-CONNECTION,
-   then one beam and one flat bar), S09's 53 air terminals, the layered walls of S08 and S11, the floor notch.
+3. **Real bodies not right** (§RVT-LOST-28): a member Revit cuts by its neighbour while the saved shape is uncut
+   (S12's 24 columns at a steel connection, §RVT-STEEL-CONNECTION; S06's pilaster at a wall, §RVT-ENVELOPE-SLACK), S09's 53 air terminals, the layered walls of S08 and S11, the floor notch.
 4. **The Modeller's Viewer-database export** loses the grid table, the length unit and 169 names
    (W-RVT-SAVEDB-REOPEN fails on it). Local branch `fix/modeller-viewerdb-export-keeps-model`, never pushed.
 5. **The overlay's first slice** (`BimOotb_RvtFamilyParams` + `BimOotb_RvtFlip`, witness W-RVT-OVERLAY-TRAVEL),
@@ -167,6 +167,11 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | user guides | bim-compiler `docs/BIMUserGuide.md` (Open a Revit .rvt file), `docs/RvtWriteBack.md` |
 | scripts of the first weeks (page seals, A0, census) | bim-compiler `scripts/rvt_bridge/` |
 | new specs and results from 2026-12-28 | `prompts/RVT_LANE_LOG.md` |
+
+**Sections of `prompts/RVT_LANE_LOG.md`:**
+| section | outcome |
+|---|---|
+| §RVT-ENVELOPE-SLACK (0016) | 24 Jebel boxes right (unproven: open edges), lost 0; a public pilaster drawn, not right |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
