@@ -8,6 +8,7 @@
 //                          the base], the profile on the flight's left edge), vec (across the width), z0, zTop (the solid's top), top (the floor it reaches), footprint (plan,
 //                          CCW), along, across, area, volume}
 //   checkStair(P)          → {reason, why} | null. Refusals: no-rise, no-direction, value-out-of-range
+//   fit(S, parts)          decision 6: the walls the flight passes through, its foot off its floor, no floor to arrive on (reports only)
 //   defaultsOf(ref)        the table's values for a stair with no type: {max_riser, going, width, waist} (element_defaults.json `defaults`)
 // A flight has n risers and n − 1 treads: the last riser steps onto the upper floor. The underside is the line through the steps' inner corners lowered by
 // `waist` square to the slope.
@@ -53,5 +54,47 @@
     return { n: n, riser: r, going: g, run: run, width: w, profile: prof, rings: [prof.map(function (p) { return [ax + ux * p[0], ay + uy * p[0], p[1]]; })], vec: [-lx * w, -ly * w, 0],
       z0: z0, zTop: z0 + zr, top: z0 + H, footprint: [at(0, -1), at(run, -1), at(run, 1), at(0, 1)], along: [ux, uy], across: [lx, ly], area: A, volume: A * w };
   }
-  return { KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
+  // ── fit(S, parts): decision 6 of SPEC_STAIRS.md, "placed and flagged". A PURE check: it changes nothing and stops nothing. ──
+  //   S = stair(P) · parts = [{fid, kind: 'wall' | 'floor', pos (flat world x, y, z), idx (triangle indices, or null: every three points)}]
+  //   → {through: [fid of each wall the flight passes through], footOff, topOff, covered (a floor of the level above lies over the flight), walls, floorsBelow, floorsAbove}
+  //   through: a wall that shares height with the flight and whose plan overlaps the flight's plan drawn IN by SKIN (standing against a wall is not through it).
+  //   footOff: a corner of the flight's plan has no floor under it · topOff: the place stepped onto (half a tread past the top) has no floor.
+  //   A floor counts for a level when its top is within FLOOR_UNDER below that level and FLOOR_OVER above it.
+  var SKIN = 0.02, FLOOR_UNDER = 0.5, FLOOR_OVER = 0.05, Z_SHARE = 0.05;
+  function overlap(A, B) {   // two convex plan polygons: do their insides meet (separating axis)
+    var polys = [A, B];
+    for (var k = 0; k < 2; k++) for (var i = 0; i < polys[k].length; i++) {
+      var p = polys[k][i], q = polys[k][(i + 1) % polys[k].length], nx = q[1] - p[1], ny = p[0] - q[0], a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      if (!nx && !ny) continue;
+      A.forEach(function (v) { var d = v[0] * nx + v[1] * ny; a0 = Math.min(a0, d); a1 = Math.max(a1, d); });
+      B.forEach(function (v) { var d = v[0] * nx + v[1] * ny; b0 = Math.min(b0, d); b1 = Math.max(b1, d); });
+      if (a1 <= b0 + 1e-9 || b1 <= a0 + 1e-9) return false;
+    }
+    return true;
+  }
+  function inTri(p, a, b, c) { var d = function (u, v, w) { return (u[0] - w[0]) * (v[1] - w[1]) - (v[0] - w[0]) * (u[1] - w[1]); }, x = d(p, a, b), y = d(p, b, c), z = d(p, c, a); return !((x < -1e-9 || y < -1e-9 || z < -1e-9) && (x > 1e-9 || y > 1e-9 || z > 1e-9)); }
+  function tris(part, each) {
+    var v = part.pos, ix = part.idx, n = ix ? ix.length : v.length / 3, at = function (k) { var j = 3 * (ix ? ix[k] : k); return [v[j], v[j + 1], v[j + 2]]; };
+    for (var i = 0; i + 2 < n; i += 3) { var a = at(i), b = at(i + 1), c = at(i + 2); if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) < 1e-9) continue; if (each(a, b, c) === true) return true; }
+    return false;
+  }
+  function zOf(part) { var lo = Infinity, hi = -Infinity; for (var i = 2; i < part.pos.length; i += 3) { lo = Math.min(lo, part.pos[i]); hi = Math.max(hi, part.pos[i]); } return [lo, hi]; }
+  function fit(S, parts) {
+    var u = S.along, l = S.across, mid = [(S.footprint[0][0] + S.footprint[3][0]) / 2, (S.footprint[0][1] + S.footprint[3][1]) / 2], h = S.width / 2;
+    var pt = function (s, side) { return [mid[0] + u[0] * s + l[0] * side, mid[1] + u[1] * s + l[1] * side]; };
+    var inner = [pt(SKIN, -h + SKIN), pt(S.run - SKIN, -h + SKIN), pt(S.run - SKIN, h - SKIN), pt(SKIN, h - SKIN)], land = S.run + S.going / 2;
+    var out = { through: [], footOff: false, topOff: false, covered: false, walls: 0, floorsBelow: 0, floorsAbove: 0 }, below = [], above = [];
+    (parts || []).forEach(function (p) {
+      var z = zOf(p);
+      if (p.kind === 'wall') { out.walls++; if (z[0] < S.zTop - Z_SHARE && z[1] > S.z0 + Z_SHARE && tris(p, function (a, b, c) { return overlap(inner, [a, b, c]); })) out.through.push(p.fid); }
+      else if (p.kind === 'floor') { if (z[1] >= S.z0 - FLOOR_UNDER && z[1] <= S.z0 + FLOOR_OVER) below.push(p); if (z[1] >= S.top - FLOOR_UNDER && z[1] <= S.top + FLOOR_OVER) above.push(p); }
+    });
+    var over = function (F, q) { return F.some(function (p) { return tris(p, function (a, b, c) { return inTri(q, a, b, c); }); }); };
+    out.floorsBelow = below.length; out.floorsAbove = above.length;
+    out.footOff = !inner.every(function (q) { return over(below, q); });
+    out.topOff = ![pt(land, -h + SKIN), pt(land, h - SKIN)].every(function (q) { return over(above, q); });
+    out.covered = inner.some(function (q) { return over(above, q); });   // decision 3 is not built: a floor above the flight has no opening cut for it
+    return out;
+  }
+  return { fit: fit, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
 });

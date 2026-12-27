@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=597e268c', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=158732cd', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -62,7 +62,7 @@
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=4fd71a49', 'WallGeom'), one('roof_geom.js?v=e370efe4', 'RoofGeom'), one('level_geom.js?v=438caf32', 'LevelGeom'), one('section_geom.js?v=fcfadd8b', 'SectionGeom'), one('stair_geom.js?v=00000000', 'StairGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=4fd71a49', 'WallGeom'), one('roof_geom.js?v=e370efe4', 'RoofGeom'), one('level_geom.js?v=37db3fde', 'LevelGeom'), one('section_geom.js?v=fcfadd8b', 'SectionGeom'), one('stair_geom.js?v=307b71f4', 'StairGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
     _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1, GEOM_STAIR: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=d7f89e47', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=dc186a08', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });

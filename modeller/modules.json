@@ -110,6 +110,7 @@
   "modeller/section_plane.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
   "modeller/seed_trunk.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/source_shape.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["common/dict_save.js"],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_EXPORT_ROUNDTRIP.md"},
+  "modeller/stair_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_STAIRS.md"},
   "modeller/str_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/STR_ROUTEWALKING_SPEC.md"},
   "modeller/str_walker_bridge.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/cross_edges.js","modeller/grid_carry.js"],"notDeps":[],"owner":""},
   "modeller/str_walker_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["geomapping/geomap_bridge.js"],"uses":["common/grid_axes.js","modeller/arc_editable.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/cross_edges.js","modeller/kernel_ops.js","modeller/modeller_history.js","modeller/real_geometry.js"],"notDeps":[],"owner":""},
@@ -157,6 +158,7 @@
    {"kind":"lazy","as":"roof_geom.js"},
    {"kind":"lazy","as":"level_geom.js"},
    {"kind":"lazy","as":"section_geom.js"},
+   {"kind":"lazy","as":"stair_geom.js"},
    {"kind":"lazy","as":"../viewer/bom_engine/bom_strategies.js"},
    {"kind":"lazy","as":"family_flex.js"},
    {"kind":"lazy","as":"designer_param.js"}
@@ -492,6 +494,7 @@
   "roof_geom.js",
   "level_geom.js",
   "section_geom.js",
+  "stair_geom.js",
   "designer_param.js",
   "../viewer/bom_engine/bom_strategies.js",
   "family_flex.js",

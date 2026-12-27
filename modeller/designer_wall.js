@@ -622,7 +622,30 @@
       const R = this._stairPlan(a, b, o); if (R.reason) return this._refuse(R.reason, R.why);
       const S = R.S;
       o.stairSay = 'at=' + R.P.at.map(q => q.toFixed(4)) + ' dir=' + R.P.dir.map(q => q.toFixed(6)) + ' rise=' + R.P.height.toFixed(4) + ' risers=' + S.n + ' riser=' + S.riser.toFixed(6) + ' treads=' + (S.n - 1) + ' going=' + S.going + ' run=' + S.run.toFixed(4) + ' width=' + S.width + ' waist=' + R.P.waist + ' volume=' + S.volume.toFixed(6) + ' from-table=[' + R.P.defaults + '] top=level ' + JSON.stringify(R.top.name);
-      return this._commitDrawn('GEOM_STAIR', R.row, 'line', o);
+      const r = await this._commitDrawn('GEOM_STAIR', R.row, 'line', o);
+      if (r && r.ok) r.fit = this._stairFit(r.ids[0], S);
+      return r;
+    },
+    // decision 6: placed and flagged. The walls and floors as they stand on screen (their meshes), judged by stair_geom.js fit(); it says, and stops nothing
+    _stairFit(fid, S) {
+      const B = window.Bonsai, O = B && B.oplog, g = B && B.group ? B.group() : null; if (!g || !O) return null;
+      const t0 = performance.now(), ops = O._geomOps().slice(0, O.cursor), drawn = new Map(ops.map(o => [o.id, o])), cls = B.itemdrag ? B.itemdrag._buildInsertMaps().classByFid : {}, v = new this.ctx.THREE.Vector3(), parts = [];
+      for (const m of g.children) {
+        const f = m.userData && m.userData.featureId; if (!m.isMesh || f == null || f === fid || !m.visible || m.userData.anchor) continue;
+        const o = drawn.get(f), c = String(cls[f] || ''), kind = (o && o.op_type === 'GEOM_WALL') || /^IfcWall/.test(c) ? 'wall' : (o && o.op_type === 'GEOM_SLAB' && (o.parameters.kind === 'floor' || o.parameters.kind === 'flatroof')) || /^IfcSlab/.test(c) ? 'floor' : null;
+        const pa = kind && m.geometry && m.geometry.attributes.position; if (!pa) continue;
+        m.updateMatrixWorld(true); const pos = new Float64Array(pa.count * 3);
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
+        parts.push({ fid: f, kind, pos, idx: m.geometry.index ? m.geometry.index.array : null });
+      }
+      const F = window.StairGeom.fit(S, parts), said = [];
+      if (F.through.length) said.push('it passes through wall' + (F.through.length > 1 ? 's' : '') + ' #' + F.through.join(', #'));
+      if (F.footOff) said.push(F.floorsBelow ? 'part of it stands off the floor of its level' : 'there is no floor under it on its level');
+      if (F.topOff) said.push(F.floorsAbove ? 'its top arrives where the level above has no floor' : 'the level above has no floor to arrive on');
+      if (F.covered) said.push('the floor above lies over it: the opening for it is not cut by the program yet');
+      console.log('§STAIR-FIT fid=' + fid + ' through-wall=[' + F.through + '] foot-off-floor=' + F.footOff + ' top-off-floor=' + F.topOff + ' floor-above-over-it=' + F.covered + ' judged walls=' + F.walls + ' floors-below=' + F.floorsBelow + ' floors-above=' + F.floorsAbove + ' ms=' + Math.round(performance.now() - t0) + (said.length ? ' FLAGGED (the stair stands as placed)' : ' fits'));
+      if (said.length) { const msg = 'stair #' + fid + ' is placed, but ' + said.join('; '); this._say(msg + ' (Ctrl+Z undoes it)'); if (window.toast) window.toast('⚠ ' + msg, 'warn'); }
+      F.said = said; return F;
     },
     _stairGhost(p) {   // the true outline under the hand: the flight's plan at the size it will have
       const C = this.ctx; if (!C || !C.scene || !this._grp || this.pts.length !== 1 || !this._stRef) return;

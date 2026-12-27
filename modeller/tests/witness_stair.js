@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PROVES: modeller/stair_geom.js a drawn stair's count, solid and file
+// PROVES: modeller/stair_geom.js a drawn stair's count and solid and file
 // PROVES: modeller/designer_wall.js the Stair tool
 // PROVES: modeller/level_geom.js a stair's rise follows its levels
 // PROVES: modeller/designer_param.js a stair's width and its type
@@ -87,5 +87,18 @@ async function main() {
   const said = flights.map(c => api.GetLine(id, c)).map(l => [l.NumberOfRisers && l.NumberOfRisers.value, l.NumberOfTreads && l.NumberOfTreads.value, l.RiserHeight && +l.RiserHeight.value.toFixed(6), l.TreadLength && l.TreadLength.value].join('/')).sort();
   chk('S10 each flight states its count: risers / treads / riser height / tread length', J(said) === J(['15/14/0.2/0.25', '15/14/0.2/0.25', '15/14/0.2/0.25', '18/17/0.166667/0.25']), J(said));
   chk('S10 one IfcStairType over the three stairs drawn with it', types.filter(q => q[0] === 'IfcStairType').length === 1 && types.filter(q => q[0] === 'IfcStairType')[0][1] === 3, J(types));
+
+  // S11 placed and flagged (decision 6). Last, so that its floors and walls are in no other check. A floor at each level with the stair on it: fits. A wall across it, a stair with no floor, a stair arriving past the upper floor's edge: each said, each still placed.
+  chk('S11 a stair with no floor under it and none to arrive on is placed and says so', (await (async () => { const F = W._stairFit(got[0], SG.stair(DP.effective(got[0]).params)); return F && F.footOff && F.topOff && F.floorsBelow === 0 && F.floorsAbove === 0 && F.through.length === 0 && F.said.length === 2; })()), 'see the §STAIR-FIT line above');
+  u.ty.value = ''; u.cs.value = '0.2x0.25x0.914';   // the levels stand at 0.5 and 3.5 now: 15 risers, a run of 3.5
+  const slab = (pts, z) => ({ op_type: 'GEOM_SLAB', params: { boundary: { points: pts }, thickness: 0.2, base: { z: z - 0.2 }, kind: 'floor', ifc_class: 'IfcSlab', predefined_type: 'FLOOR' } });
+  const fl = (await O.commitGesture([slab([[58, -2], [70, -2], [70, 2], [58, 2]], 0.5), slab([[63.5, -2], [70, -2], [70, 2], [63.5, 2]], 3.5), slab([[58, 8], [70, 8], [70, 12], [58, 12]], 0.5), slab([[64.5, 8], [70, 8], [70, 12], [64.5, 12]], 3.5)])).ids;
+  const good = await draw([60, 0], [61, 0]), wl = (await O.commitGesture([{ op_type: 'GEOM_WALL', params: { axis: { line: [[62, -3], [62, 3]] }, thickness: 0.2, height: 2.5, base: { z: 0.5 }, ifc_class: 'IfcWall' } }, { op_type: 'GEOM_WALL', params: { axis: { line: [[59, 0.557], [64, 0.557]] }, thickness: 0.2, height: 2.5, base: { z: 0.5 }, ifc_class: 'IfcWall' } }])).ids;
+  const Fg = good.fit, Fw = good.ok ? W._stairFit(good.ids[0], SG.stair(DP.effective(good.ids[0]).params)) : null, short = await draw([60, 10], [61, 10]), Fs = short.fit;
+  chk('S11 on its floor, arriving on the floor above: nothing said', good.ok && Fg && !Fg.footOff && !Fg.topOff && !Fg.through.length && Fg.floorsBelow === 2 && Fg.floorsAbove === 2 && Fg.said.length === 0, J(Fg));
+  chk('S11 a wall across it is named; a wall it stands against is not', Fw && J(Fw.through) === J([wl[0]]) && Fw.walls >= 2, 'through=' + J(Fw && Fw.through) + ' the wall across=#' + wl[0] + ' the wall alongside=#' + wl[1] + ' walls judged=' + (Fw && Fw.walls));
+  chk('S11 a top that arrives before the upper floor begins: said, and the stair stands', short.ok && Fs && Fs.topOff && !Fs.footOff && Fs.floorsAbove === 2 && !!row(short.ids[0]), J(Fs));
+  const lid = (await O.commitGesture([slab([[58, 18], [70, 18], [70, 22], [58, 22]], 0.5), slab([[58, 18], [70, 18], [70, 22], [58, 22]], 3.5)])).ids, cov = await draw([60, 20], [61, 20]), Fc = cov.fit;
+  chk('S11 a floor above that lies over the flight: said (the program does not cut the opening yet)', cov.ok && Fc && Fc.covered && !Fc.topOff && !Fc.footOff && Fc.said.length === 1 && !Fg.covered, J(Fc && { covered: Fc.covered, said: Fc.said }) + ' the fitting stair covered=' + Fg.covered);
 }
 main().catch(e => { console.log(T + 'FAIL ERROR | ' + String(e && e.stack || e).slice(0, 900).replace(/\n/g, ' ')); fail++; }).then(() => { console.log(T + 'RESULT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE')); process.exit(fail ? 1 : 0); });
