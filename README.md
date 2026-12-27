@@ -19,6 +19,8 @@ No server, no installer.
                               └──────────── one signed operation log ────────────┘
 ```
 
+**Digital sovereignty and cross-border resilience:** your data stays on your own machine, in open SQLite files, with no cloud account. Host the MIT-licensed code yourself, and no vendor, border or cut line elsewhere can switch you off.
+
 **The Trilogy (Viewer, Modeller, ERP) is the main line.** It is being checked for Beta on the [Beta check sheet](https://red1oon.github.io/BIMCompiler/BetaCheckSheet/); none is Beta yet. Everything else is Alpha.
 
 ## Start by what you want to do
