@@ -63,6 +63,74 @@
     return r[0].values.map(function (x) { return { seq: x[0], op_uuid: x[1], timestamp: x[2], op_type: x[3], parameters: x[4], input_guids: x[5], output_guid: x[6] }; });
   }
 
+  // ── COMPANIES (§FS2o-2, bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md; witness erp/tests/witness_backup_tenant.js). A company made or
+  //    installed on this device is ROWS of the dictionary database, never ops, so the op-log alone cannot bring it back. Carried: every row
+  //    of every AD_Client_ID table (IdmpSession.clientTables: from the database, no table list) of the companies from TENANT_FLOOR up.
+  //    Below it are the shipped ones (genesis.js nextClientId floor; system_monitor.js SEED_FLOOR).
+  var TENANT_FLOOR = 17;
+  function _base() { return (global.IdmpBaseDb && global.IdmpSession && global.IdmpSession.clientTables) ? global.IdmpBaseDb : null; }
+  function _b64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return global.btoa(s); }
+  function _enc(v) { return v instanceof Uint8Array ? { $b64: _b64(v) } : v; }
+  function _dec(v) { if (!v || typeof v !== 'object' || typeof v.$b64 !== 'string') return v; var s = global.atob(v.$b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function _objects(db, sql, params) {   // rows as {lowercase column: value}
+    var r = db.exec(sql, params || []); if (!r.length) return [];
+    return r[0].values.map(function (v) { var o = {}; r[0].columns.forEach(function (c, i) { o[String(c).toLowerCase()] = v[i]; }); return o; });
+  }
+  // null = this page holds no dictionary database (the backup then says it is incomplete)
+  function _exportTenants() {
+    var base = _base(); if (!base) return null;
+    return base.read(function (db) {
+      var clients = _objects(db, 'SELECT * FROM AD_Client WHERE AD_Client_ID>=? ORDER BY AD_Client_ID', [TENANT_FLOOR])
+        .map(function (c) { return { id: Number(c.ad_client_id), name: c.name, created: c.created, uu: c.ad_client_uu || null }; });
+      var tables = [];
+      global.IdmpSession.clientTables(db).forEach(function (t) {
+        var r = db.exec('SELECT * FROM "' + t + '" WHERE AD_Client_ID>=' + TENANT_FLOOR);
+        if (r.length && r[0].values.length) tables.push({ table: t, cols: r[0].columns, rows: r[0].values.map(function (v) { return v.map(_enc); }) });
+      });
+      return { floor: TENANT_FLOOR, clients: clients, tables: tables };
+    });
+  }
+  // a company of the backup that is already here: the same one (kept as it is) or another one holding its number (the restore is refused)
+  function _residents(db, pack) {
+    var out = { here: {}, clash: [] };
+    pack.clients.forEach(function (c) {
+      var r = _objects(db, 'SELECT * FROM AD_Client WHERE AD_Client_ID=?', [c.id])[0];
+      if (!r) return;
+      if (r.name === c.name && r.created === c.created && (r.ad_client_uu || null) === c.uu) out.here[c.id] = true;
+      else out.clash.push('"' + r.name + '" already has number ' + c.id + ', which is "' + c.name + '" in the backup');
+    });
+    return out;
+  }
+  // write the backup's company rows, then COUNT them back per table and company; returns what did not land
+  function _importTenants(db, pack, here) {
+    var missing = [], written = 0;
+    pack.tables.forEach(function (t) {
+      var info = db.exec('PRAGMA table_info("' + t.table + '")');
+      if (!info.length) { missing.push(t.table + ' (' + t.rows.length + ' rows: no such table here)'); return; }
+      var have = {}; info[0].values.forEach(function (c) { have[String(c[1]).toLowerCase()] = c[1]; });
+      var idx = [], cols = [], lost = [], at = -1;
+      t.cols.forEach(function (c, i) { var k = have[String(c).toLowerCase()]; if (String(c).toLowerCase() === 'ad_client_id') at = i;
+        if (k) { idx.push(i); cols.push('"' + k + '"'); } else if (t.rows.some(function (r) { return r[i] != null; })) lost.push(c); });
+      if (lost.length) missing.push(t.table + ' (columns not here: ' + lost.join(', ') + ')');
+      var want = {}, sql = 'INSERT OR IGNORE INTO "' + t.table + '" (' + cols.join(',') + ') VALUES (' + cols.map(function () { return '?'; }).join(',') + ')';
+      t.rows.forEach(function (r) {
+        var id = Number(r[at]); if (here[id]) return;
+        want[id] = (want[id] || 0) + 1;
+        try { db.run(sql, idx.map(function (i) { return _dec(r[i]); })); } catch (e) { console.log(TAG + ' restore row refused table=' + t.table + ' ' + (e && e.message)); }
+      });
+      Object.keys(want).forEach(function (id) {
+        var got = db.exec('SELECT COUNT(*) FROM "' + t.table + '" WHERE AD_Client_ID=' + Number(id))[0].values[0][0];
+        written += Math.min(got, want[id]);
+        if (got < want[id]) missing.push(t.table + ' (' + (want[id] - got) + ' of ' + want[id] + ' rows)');
+      });
+    });
+    return { rows: written, missing: missing };
+  }
+  // the second signature covers the companies and ties them to this op-log
+  function _dataHash(tip, tenants) {
+    return global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(tip + '|' + JSON.stringify(tenants))).then(_hex);
+  }
+
   // ── BACKUP — seal the live op-log, sign the tip with the user's edge key, build the signed snapshot.
   //    Returns the snapshot object; renderInto wraps it in a file download. ────────────────────────────
   function backup() {
@@ -78,11 +146,13 @@
                 .then(function () { return global.KernelOps.verifyChain(db); })
                 .then(function (v) {
                   var rows = _selectRows(db);
-                  return signer.sign(v.tip).then(function (sig) {
-                    var snap = { schema: 'erp-replica/v1', len: v.len, tip: v.tip, sig: sig, alg: 'ES256',
-                                 signed_by: 'edge', pub_jwk: pubJwk, fp: fp, ops: rows };
+                  var tenants = _exportTenants();
+                  return Promise.all([signer.sign(v.tip), _dataHash(v.tip, tenants).then(function (h) { return signer.sign(h); })]).then(function (sigs) {
+                    var snap = { schema: 'erp-replica/v1', len: v.len, tip: v.tip, sig: sigs[0], alg: 'ES256',
+                                 signed_by: 'edge', pub_jwk: pubJwk, fp: fp, ops: rows, tenants: tenants, data_sig: sigs[1] };
                     console.log(TAG + ' backup ops=' + rows.length + ' tip=' + (v.tip || '').slice(0, 12) +
-                                '… signed=Y fp=' + fp);
+                                '… signed=Y fp=' + fp + ' companies=' + (tenants ? tenants.clients.length : 'NOT-READABLE') +
+                                ' companyTables=' + (tenants ? tenants.tables.length : 0) + ' companyRows=' + (tenants ? tenants.tables.reduce(function (n, t) { return n + t.rows.length; }, 0) : 0));
                     resolve(snap);
                   });
                 }).catch(reject);
@@ -106,7 +176,13 @@
     // verify the embedded pubkey signs the advertised tip (ownership + tamper-proof).
     function verifySig() {
       return global.crypto.subtle.importKey('jwk', snap.pub_jwk, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify'])
-        .then(function (pub) { return global.ErpSigner.makeSigner({ publicKey: pub }).verify(snap.tip, snap.sig); })
+        .then(function (pub) {
+          var signer = global.ErpSigner.makeSigner({ publicKey: pub });
+          return Promise.resolve(signer.verify(snap.tip, snap.sig)).then(function (ok) {
+            if (!ok || !snap.tenants) return ok;
+            return _dataHash(snap.tip, snap.tenants).then(function (h) { return signer.verify(h, snap.data_sig); });
+          });
+        })
         .catch(function () { return false; });
     }
     return Promise.all([_freshDb(), verifySig(), _fp(snap.pub_jwk || {})]).then(function (out) {
@@ -118,8 +194,23 @@
           return { ok: false, tipOk: tipOk, sigOk: sigOk, fp: fp,
                    reason: !tipOk ? 'chain does not match the signed tip (corrupt/tampered)' : 'signature invalid (not signed by this key)' };
         }
+        // COMPANIES first: refused or written before the op-log is replaced.
+        var base = _base(), pack = snap.tenants, missing = [], companies = [], wrote = Promise.resolve(true), rows = 0;
+        if (pack === undefined) missing.push('companies, their users, accounts and masters: this backup was made before backups carried them. Make a new backup on the device that still has them');
+        else if (pack === null) missing.push('companies: the page that made this backup could not read them. Make the backup on the ERP page');
+        else if (pack.clients.length && !base) missing.push('companies (' + pack.clients.map(function (c) { return c.name; }).join(', ') + '): this page cannot write them. Restore on the ERP page');
+        else if (pack.clients.length) {
+          var held = base.read(function (db) { return _residents(db, pack); });
+          if (held.clash.length) return { ok: false, tipOk: true, sigOk: true, fp: fp, reason: held.clash.join('; ') };
+          var put = base.read(function (db) { return _importTenants(db, pack, held.here); });
+          rows = put.rows; missing = put.missing; companies = pack.clients.map(function (c) { return c.name; });
+          if (rows) wrote = base.persist();
+        }
         // ADOPT — replay into the live sidecar (replaces the current op-log) + persist.
-        return new Promise(function (resolve, reject) {
+        return wrote.then(function (kept) {
+          if (!kept) missing.push('companies: the browser refused to save them (storage full or blocked)');
+          console.log(TAG + ' restore companies=' + JSON.stringify(companies) + ' rows=' + rows + ' saved=' + kept + ' missing=' + JSON.stringify(missing));
+          return new Promise(function (resolve, reject) {
           _withDb(function (db) {
             if (!db) { reject(new Error('restore: no sidecar db')); return; }
             rc.replayAndVerify(db, global.KernelOps, snap).then(function () {
@@ -128,9 +219,10 @@
               try { books = global.ErpPeriodClose ? (global.ErpPeriodClose.foldBalances(global.KernelOps.replayOps(db), null).bal || {}) : {}; } catch (e) {}
               console.log(TAG + ' restored len=' + snap.len + ' tip=' + (snap.tip || '').slice(0, 12) + '… fp=' + fp +
                           ' accounts=' + Object.keys(books).length + ' books=' + JSON.stringify(books));
-              resolve({ ok: true, tipOk: true, sigOk: true, fp: fp, len: snap.len, books: books });
+              resolve({ ok: true, complete: !missing.length, missing: missing, companies: companies, tipOk: true, sigOk: true, fp: fp, len: snap.len, books: books });
             }).catch(reject);
           });
+        });
         });
       });
     });
@@ -147,7 +239,7 @@
     (d.head || d.documentElement).appendChild(s);
   }
   function _download(d, snap) {
-    var blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify(snap)], { type: 'application/json' });
     var a = d.createElement('a');
     a.href = global.URL.createObjectURL(blob);
     a.download = 'erp-backup-' + (snap.tip || '0').slice(0, 8) + '.json';
@@ -171,22 +263,29 @@
       bBtn.disabled = true; bBtn.textContent = '⤓ Backing up…';
       backup().then(function (snap) {
         _download(d, snap);
-        read.textContent = 'Backed up ' + snap.ops.length + ' ops · tip ' + (snap.tip || '').slice(0, 8) + ' · key ' + snap.fp;
-        bBtn.textContent = '⤓ Backup (signed) ✓'; bBtn.disabled = false;
+        var said = snap.ops.length + ' ops · tip ' + (snap.tip || '').slice(0, 8) + ' · key ' + snap.fp;
+        read.textContent = !snap.tenants ? 'INCOMPLETE backup: the transaction log only (' + said + '). Your companies are NOT in this file; back up on the ERP page.'
+          : 'Backed up ' + said + (snap.tenants.clients.length ? ' · companies: ' + snap.tenants.clients.map(function (c) { return c.name; }).join(', ') : ' · no companies of your own') +
+            '. Not in the file: installed plugins, project orders pushed from the BIM viewer, attachment files kept outside the database, unsaved drafts. The file holds user accounts: keep it private.';
+        bBtn.textContent = snap.tenants ? '⤓ Backup (signed) ✓' : '⤓ Backup (signed)'; bBtn.disabled = false;
       }).catch(function (e) { bBtn.textContent = '⤓ Backup (signed)'; bBtn.disabled = false; console.warn(TAG + ' backup failed', e && e.message); });
     });
     rIn.addEventListener('change', function () {
       var f = rIn.files && rIn.files[0]; if (!f) return;
-      if (!global.confirm('Restore replaces the current op-log with this backup. Continue?')) { rIn.value = ''; return; }
       var fr = new FileReader();
       fr.onload = function () {
+        var carried = false; try { carried = !!JSON.parse(fr.result).tenants; } catch (e) {}
+        if (!global.confirm(carried ? 'Restore replaces the current op-log with this backup. Continue?'
+          : 'This backup holds the transaction log only. Companies, their users and setup are NOT in it and will not come back.\n\nRestore the log anyway (it replaces the current one)?')) { rIn.value = ''; return; }
         rLbl.textContent = '⤒ Restoring…';
         restore(fr.result).then(function (res) {
-          if (res.ok) { read.textContent = 'Restored ' + res.len + ' ops · key ' + res.fp + ' · ' + Object.keys(res.books).length + ' accounts'; rLbl.textContent = '⤒ Restored ✓';
-            if (typeof opts.onRestored === 'function') opts.onRestored(res); }
-          else { read.textContent = 'Restore REJECTED — ' + res.reason; rLbl.textContent = '⤒ Restore…'; }
-        }).catch(function (e) { rLbl.textContent = '⤒ Restore…'; read.textContent = 'Restore error — ' + (e && e.message); console.warn(TAG + ' restore failed', e && e.message); });
-        rIn.value = '';
+          if (!res.ok) { read.textContent = 'Restore REJECTED — ' + res.reason; rLbl.textContent = '⤒ Restore…'; rIn.value = ''; return; }
+          var said = res.len + ' ops · key ' + res.fp + ' · ' + Object.keys(res.books).length + ' accounts';
+          if (res.complete) { read.textContent = 'Restored ' + said + (res.companies.length ? ' · companies: ' + res.companies.join(', ') + '. Reload the page to sign in.' : ''); rLbl.textContent = '⤒ Restored ✓'; }
+          else { read.textContent = 'INCOMPLETE restore: the transaction log is back (' + said + '). NOT restored: ' + res.missing.join('; ') + '.'; rLbl.textContent = '⤒ Restore…'; }
+          rLbl.appendChild(rIn); rIn.value = '';
+          if (typeof opts.onRestored === 'function') opts.onRestored(res);
+        }).catch(function (e) { rLbl.textContent = '⤒ Restore…'; rLbl.appendChild(rIn); read.textContent = 'Restore error — ' + (e && e.message); console.warn(TAG + ' restore failed', e && e.message); rIn.value = ''; });
       };
       fr.readAsText(f);
     });
