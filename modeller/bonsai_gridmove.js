@@ -366,7 +366,7 @@
     async commit(gridId, delta, extra) {
       const preview = this.previewCommands(gridId, delta);
       let commands = preview.commands, riders = preview.riders;
-      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = (G0.source === 'stated' || G0.source === 'wings') && m0 ? { grid: G0.source, label: G0.lineById(gridId).label } : {};   // §GRID-OWN
+      const G0 = window.Bonsai.grid, m0 = this._map[gridId], own = (G0.source === 'stated' || G0.source === 'wings' || G0.source === 'walls') && m0 ? { grid: G0.source, label: G0.lineById(gridId).label } : {};   // §GRID-OWN
       if (this.lastRefused && this.lastRefused.length) { const f = this.lastRefused[0]; throw new Error('§GRID-CARRY refused: #' + f.guid + ' is ' + f.len.toFixed(2) + ' m long and would have nothing left' + (this.lastRefused.length > 1 ? ' [+' + (this.lastRefused.length - 1) + ' more]' : '') + ' — drag less'); }
       // §DAGEVU: an honest refusal is a hard stop, never a fabricated resolution — nothing is committed. The thrown
       // message lands in modeller.html's existing catch → status 'FAIL …' with the drag still armed, so the user

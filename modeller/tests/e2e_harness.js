@@ -455,6 +455,8 @@ async function runE2E(NAME, body, opts) {
   // that runs more than one must pass `opts.noExit` and own the exit itself (see smoke_arc_only.js):
   // runE2E then RESOLVES with {name, pass, fail} instead. Single-run callers are byte-unchanged.
   if (opts.noExit) return { name: NAME, pass: pass, fail: fail };
+  // the one verdict line of a single-run witness, for `code-facts run` and the change gate (JASAD Y1, Y3): without it the gate reads NO-VERDICT. No assert made = nothing judged = INCONCLUSIVE, never PASS.
+  console.log('§WITNESS_E2E ' + NAME + ' pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE'));
   process.exit(fail ? 1 : 0);
 }
 

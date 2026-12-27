@@ -72,6 +72,8 @@
       if (!this._isDefault) return this.source;
       const O = window.Bonsai && window.Bonsai.oplog, other = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.gridId && o.parameters.grid !== 'stated').length : 0;
       const cols = window.swbGridSpec ? window.swbGridSpec() : null, st = this.stated;
+      // §14.1 (W-GRID-WALLS): a wall-bearing building has no column lines; its lines are the ones the walker derived from its walls. A log with moves made on the default lines keeps the default lines
+      const walls = !cols && window.swbSemiGridSpec ? window.swbSemiGridSpec() : null, onWalls = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.grid === 'walls').length : 0;
       // §13 (W-GRID-WINGS): a building of several turns gets its lines wing by wing; a log with moves made on the page-square lines keeps those lines
       const wings = !this.keepSquare && window.swbWingSpec ? window.swbWingSpec() : null, onWings = O && O.db && O._geomOps ? O._geomOps().filter(o => o.op_type === 'GEOM_GRID_MOVE' && o.parameters.grid === 'wings').length : 0, plain = other - onWings;
       if (wings && !plain && (!st || onWings)) { this.define(wings); console.log(TAG + '-OWN source=wings lines=' + wings.slanted.length + ' wings=' + new Set(wings.slanted.map(l => l.wing)).size + ' (each pulled along its own direction, in its own wing)' + (cols ? ' — in place of ' + cols.xs.length + ' + ' + cols.ys.length + ' lines square to the page' : '')); }
@@ -80,6 +82,12 @@
         this.define(Object.assign({}, st, { z }));
         console.log(TAG + '-OWN source=stated xs=' + st.xs.length + ' ys=' + st.ys.length + ' slanted=' + st.slanted.length + (st.slanted.length ? ' (pulled along their own direction)' : '') + ' labels=' + st.xlabels.concat(st.ylabels).join(','));
       } else if (cols) { this.define(cols); if (wings) console.log(TAG + '-OWN the building has wings, but ' + plain + ' move(s) in this log were made on the lines square to the page: those lines are kept'); console.log('§GRID-SPAN grid=column-derived xs=' + cols.xs.length + ' ys=' + cols.ys.length + ' (the walker\'s measured lattice; was the default A–D×1–3)' + (st ? ' — the file states a grid, but ' + other + ' move(s) in this log were made on these lines' : '')); }
+      else if (walls && walls.xs.length + walls.ys.length && other === onWalls) {
+        const g = window.Bonsai.group && window.Bonsai.group(), b = g && g.children.length ? new window.THREE.Box3().setFromObject(g) : null, z = b && isFinite(b.min.z) ? b.min.z : 0;
+        const lab = (n, alpha) => Array.from({ length: n }, (_, i) => alpha ? (i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(64 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26))) : String(i + 1));
+        this.define({ xs: walls.xs, ys: walls.ys, xlabels: lab(walls.xs.length, true), ylabels: lab(walls.ys.length, false), source: 'walls', z }); this.wallsFrom = walls.source;
+        console.log(TAG + '-OWN source=walls xs=' + walls.xs.length + ' ys=' + walls.ys.length + ' (' + walls.source + ': the lines of the building\'s own walls; was the default A–D×1–3)');
+      } else if (walls && other !== onWalls) console.log(TAG + '-OWN the building has lines of its walls, but ' + (other - onWalls) + ' move(s) in this log were made on the default lines: those lines are kept');
       this.foldFromOplog();   // a moved line stands where it was moved to
       return this.source;
     },
