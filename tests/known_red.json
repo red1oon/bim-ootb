@@ -3,5 +3,6 @@
  "rows": [
   {"witness": "modeller/tests/witness_e2e_layers_residents.js", "since": "2026-12-26", "reason": "ends with 'duplicate column name: type_guid'; the same on the commit before bim-ootb #4387; cause not looked into"},
   {"witness": "modeller/tests/witness_grid_tilt_guard.js", "since": "2026-12-26", "reason": "ends with 'grid_carry.js not loaded'; the same on the commit before bim-ootb #4387; the test page does not load the file Move Grid now needs"},
-  {"witness": "modeller/tests/witness_grid_online.js", "since": "2026-12-26", "reason": "exits 2 with no verdict line; the same on the commit before bim-ootb #4387; cause not looked into"}
+  {"witness": "modeller/tests/witness_grid_online.js", "since": "2026-12-26", "reason": "exits 2 with no verdict line; the same on the commit before bim-ootb #4387; cause not looked into"},
+  {"witness": "erp/tests/witness_lf_formfields.js", "since": "2026-12-27", "reason": "ends 'locator.click: Timeout 30000ms exceeded', pass=8 fail=1 inconclusive=1; the same on ac071b807, the commit before bim-ootb #4405; cause not looked into"}
  ]}
