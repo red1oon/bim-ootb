@@ -35,7 +35,7 @@
     GEOM_ROOF: ['pitchDeg', 'overhang', 'thickness', 'gable', 'outline'],   // outline (§2c A) = metres the drawn outline moves out, in total
     GEOM_COLUMN: ['height', 'rot', 'base.z'],
     GEOM_BEAM: ['offset', 'base.z'],
-    GEOM_STAIR: ['width', 'base.z', 'height'],   // SPEC_STAIRS.md decision 10: the rise follows the levels; riser limit, tread and under-step thickness through the type
+    GEOM_STAIR: ['width', 'base.z', 'height', 'max_riser', 'going', 'waist'],   // SPEC_STAIRS.md decision 10: the rise follows the levels; riser limit, tread and under-step thickness through the type
     GEOM_EXTRUDE_POLY: ['depth']
   };
   // what the user types before '=' (h=3.2, t=0.25, z=0.1, j=left; or the path itself)
@@ -44,7 +44,7 @@
     GEOM_SLAB: { t: 'thickness', thickness: 'thickness', z: 'base.z', 'base.z': 'base.z', offset: 'offset', o: 'outline', outline: 'outline' },
     GEOM_ROOF: { pitch: 'pitchDeg', pitchdeg: 'pitchDeg', overhang: 'overhang', t: 'thickness', thickness: 'thickness', gable: 'gable', o: 'outline', outline: 'outline' },
     GEOM_BEAM: { o: 'offset', offset: 'offset', z: 'base.z', 'base.z': 'base.z' },
-    GEOM_STAIR: { w: 'width', width: 'width', z: 'base.z', 'base.z': 'base.z', h: 'height', height: 'height' },   // h= is refused level-bound: a stair's top is always up to a level
+    GEOM_STAIR: { w: 'width', width: 'width', riser: 'max_riser', max_riser: 'max_riser', tread: 'going', going: 'going', waist: 'waist', z: 'base.z', 'base.z': 'base.z', h: 'height', height: 'height' },   // h= is refused level-bound: a stair's top is always up to a level
     GEOM_COLUMN: { h: 'height', height: 'height', rot: 'rot', r: 'rot', z: 'base.z', 'base.z': 'base.z' },
     GEOM_EXTRUDE_POLY: { h: 'depth', height: 'depth', depth: 'depth' }
   };

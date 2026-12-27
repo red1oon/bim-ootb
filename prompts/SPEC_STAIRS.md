@@ -28,7 +28,7 @@ Owner 2026-12-27, one detail at a time, then: "decide for me, as your logic is a
 | 7 | The top is bound to the level above, as a column's is: a level height edit changes the rise, and the steps are counted again by rule 2 | decided here |
 | 8 | A flight has `count` risers and `count − 1` treads: the last riser steps onto the upper floor, so the solid's top is one riser below it and its length is `(count − 1) × tread` | decided here (Duplex: 16 risers, 15 treads of 250 = 3.75 m against the file's 3.772) |
 | 9 | The foot click is the middle of the first riser; the flight lies half its width to each side of the line | decided here |
-| 10 | Edited after: `w=` width, `z=` base. Riser limit, tread and under-step thickness change through the type. The rise is not typed (it follows the levels) | decided here |
+| 10 | Edited after, on the stair: `w=` width, `riser=` its limit, `tread=`, `waist=`, `z=` base (one stair alone). On its type ("Edit type"): the same four, and every stair of the type follows. The rise is not typed (it follows the levels) | decided here |
 | 11 | A type is typed in the tool's own field: `0.2x0.25` (highest riser x tread), `0.2x0.25x0.9` (+ width); it is written as an IfcStairType with the first stair drawn with it. Stair types read from an opened file: later (assembled stairs give no clean measure, §0) | decided here |
 
 ## §2 The row and its meaning — `modeller/stair_geom.js`, the ONE owner
@@ -49,13 +49,13 @@ Owner 2026-12-27, one detail at a time, then: "decide for me, as your logic is a
 | Export: IfcStair (no body) holding one IfcStairFlight (the solid; risers, treads, riser height, tread length stated) | BUILT · S10 |
 | Decision 6, placed and flagged: through a wall, foot off its floor, no floor to arrive on. Said in the status line, a toast and `§STAIR-FIT`; judged on the meshes on screen | BUILT · S11. NOT in the "What this edit did" panel (that panel is the grid move's); a wall is named by its number, not yet by its name |
 | Decision 3, the hole in the slab above | **NOT BUILT.** Until it is, a floor above that lies over the flight is SAID (`floor-above-over-it`, S11). What it needs: a cut whose void is turned with the flight (`void.yaw` is made for walls: check it on a slab first), written in the stair's gesture, and a rule that the cut follows the stair when it moves or goes (a door's cut follows through `slide.fillingFid`; see `bonsai_itemdrag.js copyRows`) |
-| The type's values edited after (riser limit, tread, thickness through "Edit type") | wired (`TYPE_EDIT`), NOT witnessed |
+| "Edit type": riser limit and tread on the type, every stair of it follows; the same typed on one stair | BUILT · S12 (the first run of S12 was red: the type edit was refused, the stair's own list of editable values lacked them) |
 | Mirror of a stair; copy and paste of a stair; rails, landings, turns; stair types read from an opened file; the ModellerGuide's words | NOT in this step |
 
 The fit check's four distances are decided here, not measured: a wall counts when its plan reaches more than 0.02 m into the flight's and they share more than 0.05 m of height; a floor serves a level when its top is within 0.5 m below it and 0.05 m above it.
 
 ## §4 Results (2026-12-27, local commits on `feat/stairs-straight-flight`, not pushed)
-- **W-STAIR** `modeller/tests/witness_stair.js`: 24 / 0. RED control `MODELLER_SRC=<main>/modeller`: 0 / 1 (S0). The witness's volumes come from its own arithmetic, not from `stair_geom.js`.
+- **W-STAIR** `modeller/tests/witness_stair.js`: 28 / 0. RED control `MODELLER_SRC=<main>/modeller`: 0 / 1 (S0). The witness's volumes come from its own arithmetic, not from `stair_geom.js`.
 - **W-STAIR-PAGE** `modeller/tests/witness_stair_page.js`: 5 / 0 on the Duplex as opened (Level 1 to Level 2, rise 3.1: 16 risers of 193.75, run 3.75).
 - The change gate (`code-facts impact --changed --gate`): see MODELLER_MASTER's RESUME block for the count at the close.
 - `witness_clipboard.js` printed no `verdict=` word, so the one runner read its pass as NO-VERDICT (on main too): the word is added.

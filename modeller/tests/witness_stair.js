@@ -100,5 +100,16 @@ async function main() {
   chk('S11 a top that arrives before the upper floor begins: said, and the stair stands', short.ok && Fs && Fs.topOff && !Fs.footOff && Fs.floorsAbove === 2 && !!row(short.ids[0]), J(Fs));
   const lid = (await O.commitGesture([slab([[58, 18], [70, 18], [70, 22], [58, 22]], 0.5), slab([[58, 18], [70, 18], [70, 22], [58, 22]], 3.5)])).ids, cov = await draw([60, 20], [61, 20]), Fc = cov.fit;
   chk('S11 a floor above that lies over the flight: said (the program does not cut the opening yet)', cov.ok && Fc && Fc.covered && !Fc.topOff && !Fc.footOff && Fc.said.length === 1 && !Fg.covered, J(Fc && { covered: Fc.covered, said: Fc.said }) + ' the fitting stair covered=' + Fg.covered);
+
+  // S12 "Edit type": the riser limit and the tread changed on the TYPE; every stair of the type follows, the one with no type does not
+  const tv0 = await vol(t.ids[0]), nT = n(), z0 = await DP.commitTypeTyped(got[1], 'riser=0', {}), e1 = await DP.commitTypeTyped(got[1], 'riser=0.18', {}), T1 = calc(3.0, 0.18, 0.25, TAB.waist), a1 = [await vol(got[1]), await vol(got[2]), await vol(got[0])];
+  chk('S12 riser=0.18 on the type: one row, 15 risers become 17 on every stair of it (the widened one too); riser=0 is refused', z0.ok === false && e1.ok && n() === nT + 1 && T1.n === 17 && close(a1[0], T1.area * 0.914, 1e-5) && close(a1[1], T1.area * 0.914, 1e-5) && close(a1[2], T1.area * 1.2, 1e-5),
+    'riser=0: ' + z0.reason + ' rows=' + (n() - nT) + ' risers=' + T1.n + ' volumes=' + a1.map(v => v.toFixed(6)) + ' want=' + [T1.area * 0.914, T1.area * 0.914, T1.area * 1.2].map(v => v.toFixed(6)) + ' ' + (e1.reason || ''));
+  const e2 = await DP.commitTypeTyped(got[1], 'tread=0.28', {}), T2 = calc(3.0, 0.18, 0.28, TAB.waist), a2 = await vol(got[1]), b12 = P.box(got[1]), tv1 = await vol(t.ids[0]);
+  chk('S12 tread=0.28 on the type: the run grows to 16 treads of 280; the stair with no type is as it was', e2.ok && close(a2, T2.area * 0.914, 1e-5) && close(b12[3] - b12[2], 16 * 0.28, 1e-5) && close(tv1, tv0), 'volume=' + a2.toFixed(6) + ' want=' + (T2.area * 0.914).toFixed(6) + ' run=' + (b12[3] - b12[2]).toFixed(4) + ' no-type stair ' + tv0.toFixed(6) + ' → ' + tv1.toFixed(6) + ' ' + (e2.reason || ''));
+  const i1 = await DP.commitTyped(t.ids[0], 'riser=0.2', {}), I1 = calc(3.0, 0.2, TAB.going, TAB.waist), tv2 = await vol(t.ids[0]); await O.undo();
+  chk('S12 riser=0.2 typed on the stair with no type: that stair alone, 18 risers become 15', i1.ok && I1.n === 15 && close(tv2, I1.area * TAB.width, 1e-5) && close(await vol(got[1]), a2), 'volume=' + tv2.toFixed(6) + ' want=' + (I1.area * TAB.width).toFixed(6) + ' ' + (i1.reason || ''));
+  await O.undo(); const a3 = await vol(got[1]);
+  chk('S12 one Ctrl+Z takes the tread back', close(a3, T1.area * 0.914, 1e-5), 'volume=' + a3.toFixed(6) + ' want=' + (T1.area * 0.914).toFixed(6));
 }
 main().catch(e => { console.log(T + 'FAIL ERROR | ' + String(e && e.stack || e).slice(0, 900).replace(/\n/g, ' ')); fail++; }).then(() => { console.log(T + 'RESULT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE')); process.exit(fail ? 1 : 0); });
