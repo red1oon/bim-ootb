@@ -1,6 +1,6 @@
-// bonsai_gridmove.js — Bonsai modeller adapter for the shipped Grid Kinematics engine (§S270).
-// prompts/BONSAI_KERNEL_RESEARCH.md §NEXT depth-track leg 4. The viewer's GridKinematicEngine.dragGrid is a
-// PURE fn (positions, delta) -> recompose commands [{guid, action:TRANSLATE|SCALE, axis, ...}]; grid_recompose
+// bonsai_gridmove.js — the Modeller's adapter of a grid move.
+// prompts/BONSAI_KERNEL_RESEARCH.md §NEXT depth-track leg 4 (where it began). The rule is grid_carry.js's (SPEC_MOVE_GRID.md §3, §14): a PURE fn
+// (elements, lines, the line, delta) -> recompose commands [{guid, action:TRANSLATE|SCALE, axis, ...}]. It replaced the old engine (§S270) on 2026-12-27; grid_recompose
 // is the VIEWER-coupled glue (mutates THREE instance matrices). The modeller is decoupled, so this adapter feeds
 // the AUTHORED solids as the engine's elementData, runs the pure engine, and commits ONE signed GEOM_GRID_MOVE
 // op carrying the engine's commands — the worker fold then translates/stretches the attached solids. Drag a
@@ -11,7 +11,7 @@
   const GM = {
     _map: {},
     // §SCALE_CHECK_FIX (SCALE_CHECK_TERMINAL_FINDINGS_2026-07-05.md Finding 1): previewCommands() used to build
-    // a BRAND-NEW GridKinematicEngine from elementData() (every authored mesh) + call attachGridToElements()
+    // a BRAND-NEW engine from elementData() (every authored mesh) + call attachGridToElements()
     // (an O(n) reclassification of ALL scene elements against ALL grid lines) on EVERY pointermove frame of a
     // drag — measured ~1.2-1.5s/frame at Terminal scale (35,818 elements), sustained across all 15 sampled
     // frames. attachGridToElements()'s result does NOT change during a single drag (only dragGrid(gridId,delta)'s
@@ -81,10 +81,7 @@
       return { commands: commands2, riders: riders2, excluded };
     },
 
-    // §GRIDSCOPE (prompts/GRID_SMART_ELEMENT_SCOPE.md, 2026-07-09 — decided direction, built here):
-    // TWO independent narrowings of grid governance, both applied here, neither touching the shared
-    // (Viewer-used) grid_kinematics.js engine itself:
-    //
+    // §GRIDSCOPE (prompts/GRID_SMART_ELEMENT_SCOPE.md, 2026-07-09): which elements a grid move may take.
     // 1. CLASS ALLOWLIST — furniture/coverings/openings never participate in DIRECT grid attachment (a
     //    couch sitting in a room doesn't drag when the room's wall stretches). Doors/windows are excluded
     //    here too -- they ride via §STRETCH-RIDE (resolved off REAL rel_fills_host edges, sdg_cascade.js),
@@ -160,7 +157,7 @@
     // §GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3): what a drag asks about — every held element with its box, and the lines with their reach. The rule is grid_carry.js's.
     _buildEngine() {
       if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
-      const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
+      const GK = window.GridCarry, turned = e => !!(GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad));
       const flat = e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }), E = this.elementData().map(flat), sets = window.GridCarry.stand(this.elementData(this._FURNITURE).map(flat), E);
       const L = this.gridLines(); if (L.some(l => l.n)) { const M = this._buildMeshByFid(); E.forEach(e => { const m = M[e.guid]; if (m) e.pts = m.geometry.attributes.position.array; e.tilted = e.turned; }); }   // §12: a turned line reads the points
       const WO = window.Bonsai.grid.wingOf, GB = window.__arcGuidByFid; if (WO && GB) E.forEach(e => { const g = GB[e.guid]; if (g != null && WO[g] != null) e.wing = WO[g]; });   // §13: a column knows its wing

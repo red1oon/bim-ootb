@@ -17,7 +17,22 @@
   else root.GridCarry = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var REACH = 0.5, MIN_LEFT = 0.1, EPS = 1e-6, FLAT = /^Ifc(Slab|Roof|Covering|Plate)/, POINT = /^IfcColumn/;   // REACH: the engine's ATTACH_TOL
+  var REACH = 0.5, MIN_LEFT = 0.1, EPS = 1e-6, FLAT = /^Ifc(Slab|Roof|Covering|Plate)/, POINT = /^IfcColumn/;   // REACH: the old engine's ATTACH_TOL
+  var EDGE_TOL = 0.1, YAW_TOL = 0.01;   // metres: how near an end counts as on a line (bay_add.js, the block shift) · radians (~0.57 degrees): how far off square before a box is not its shape
+  // The two guards of an element that is turned (SPEC_MOVE_GRID.md §14.3: moved here, unchanged, from the old engine; their users are the grid move, the item drag and the slide).
+  // _isObliqueYaw: yaw is stated and further than YAW_TOL from every multiple of 90 degrees: the world box's sides are then not the element's own.
+  function _isObliqueYaw(yawRad) {
+    if (yawRad === undefined || yawRad === null) return false;
+    var m = yawRad % (Math.PI / 2);
+    if (m < 0) m += Math.PI / 2;
+    return Math.min(m, Math.PI / 2 - m) > YAW_TOL;
+  }
+  // _hasTilt: a tilt about X or Y beyond YAW_TOL of ZERO (not of a multiple of 90 degrees: a tilt of 90 lays the element down, and its box is another's).
+  function _hasTilt(tiltXRad, tiltYRad) {
+    var tx = (typeof tiltXRad === 'number' && isFinite(tiltXRad)) ? Math.abs(tiltXRad) : 0;
+    var ty = (typeof tiltYRad === 'number' && isFinite(tiltYRad)) ? Math.abs(tiltYRad) : 0;
+    return tx > YAW_TOL || ty > YAW_TOL;
+  }
   function runs(elements) {
     var S = elements.filter(function (e) { return !e.turned && /^Ifc(Beam|Member|Plate)/.test(e.cls || '') && Math.max(e.box[1] - e.box[0], e.box[3] - e.box[2], e.box[5] - e.box[4]) <= 2 * REACH; }), up = S.map(function (_, i) { return i; }), cell = {}, JOIN = 0.02;
     var root = function (i) { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, touch = function (p, q) { return p[0] <= q[1] + JOIN && q[0] <= p[1] + JOIN && p[2] <= q[3] + JOIN && q[2] <= p[3] + JOIN && p[4] <= q[5] + JOIN && q[4] <= p[5] + JOIN; };
@@ -105,5 +120,5 @@
       if (s) S.of.forEach(function (f) { out.push({ guid: f.guid, action: 'TRANSLATE', axis: L.axis, delta: s }); }); });
     return out;
   }
-  return { plan: plan, along: along, way: way, runs: runs, stand: stand, follow: follow, REACH: REACH, MIN_LEFT: MIN_LEFT };
+  return { plan: plan, along: along, way: way, runs: runs, stand: stand, follow: follow, REACH: REACH, MIN_LEFT: MIN_LEFT, EDGE_TOL: EDGE_TOL, YAW_TOL: YAW_TOL, _isObliqueYaw: _isObliqueYaw, _hasTilt: _hasTilt };
 });

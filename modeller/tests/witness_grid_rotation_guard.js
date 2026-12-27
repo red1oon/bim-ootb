@@ -1,33 +1,27 @@
 #!/usr/bin/env node
 /**
  * # ⚠ DO NOT REMOVE — W-GRID-ROTATION-GUARD: prompts/GRID_ROTATION_GUARD.md §3's witness. Pure node, same
- * style as witness_grid_kinematics_pure.js — hand-computed fixtures, exact assertions, every expected number
+ * style — hand-computed fixtures, exact assertions, every expected number
  * worked out in the comments BEFORE the assertion. No browser, no THREE, no screenshots.
  *
- * THE GAP UNDER TEST (spec §0): _findBestGrid treats an element's world-AABB lo/hi as its real physical
- * edges. For yaw = a 90°-multiple, AABB edge == real edge (exact). For ANY other yaw the AABB only touches
- * the true rotated body at corners, so EDGE/SPAN/ATTACH classification against lo/hi is fabricated. The fix
- * is a GUARD only: an element with a defined, oblique yawRad (> YAW_TOL=0.01 rad off every 90°-multiple) is
- * skipped on the plan axes x/z (NOT y — height, yaw-invariant) and falls through to the center-only (hence
- * rotation-safe) bay-proportional interior path.
+ * THE GAP UNDER TEST (spec §0): a grid move reads an element's WORLD box as its real ends. For a yaw that is a multiple of 90 degrees the box IS the
+ * element; for any other yaw the box only touches the turned body at corners, so stretching it is a fabrication. The fix is a GUARD only: an element
+ * with a stated yaw more than YAW_TOL = 0.01 rad off every multiple of 90 degrees is `turned`, and a turned element is never stretched.
+ * PORTED 2026-12-27 (SPEC_MOVE_GRID.md §14.3): the guards moved from the old engine (grid_kinematics.js, removed) to grid_carry.js, unchanged; sections
+ * (a) to (c) now ask the one rule (`plan`) as bonsai_gridmove.js does. The old engine's attach map, interior list and skip count went with it.
  *
  * SECTIONS:
- *  (a) R1-R2  — 90°/180°/270°/-90° yaws classify + drag BYTE-IDENTICAL to no-yaw (the regression bar).
- *  (b) R3-R5  — a 45° wall at positions that WOULD produce EDGE_LEFT / SPAN / ATTACH under the old
- *               unguarded math (proven by running the same fixture WITHOUT yawRad) instead produces NO
- *               attach-map entry and lands in the interior list.
- *      R6     — §AXIS-SCOPE (§8, updated 2026-07-10): the guard now ALSO covers y (the Modeller's real
- *               second plan axis, Z-up) — an oblique element no longer ATTACHes on y either.
- *  (c) R7     — yawRad undefined everywhere ⇒ zero skips, classifications match the engine's documented
- *               rules exactly (existing callers unaffected).
- *  (d) R8     — adapter boundary (bonsai_gridmove.js): GEOM_INSERT placement.rot (DEGREES) → elementData
- *               yawRad (RADIANS); absent placement / §ARC-3AXIS rotZRad-shape rows → yawRad undefined.
- *      R9     — _isObliqueYaw tolerance arithmetic at the YAW_TOL=0.01 rad boundary.
+ *  (a) R1-R2  — the fixture answers as worked out by hand; 90 / 180 / 270 / -90 degrees answer BYTE-IDENTICAL to no yaw (the regression bar).
+ *  (b) R3-R5  — a wall turned 10 degrees: with no yaw stated its world box IS stretched (the fabrication); with the yaw stated it never is; a yaw inside
+ *               the tolerance is not turned.   R6 — the same along y, the Modeller's second plan axis.
+ *  (c) R7     — no yaw stated anywhere: nothing is turned, the hand-worked answers hold.
+ *  (d) R8     — adapter boundary (bonsai_gridmove.js): GEOM_INSERT placement.rot (DEGREES) → elementData yawRad (RADIANS); absent placement /
+ *               §ARC-3AXIS rotZRad-shape rows → yawRad undefined.
+ *      R9     — _isObliqueYaw tolerance arithmetic at the YAW_TOL = 0.01 rad boundary.
  */
 'use strict';
 var path = require('path');
-var GK = require(path.join(__dirname, '..', 'grid_kinematics.js'));
-var GridKinematicEngine = GK.GridKinematicEngine;
+var GK = require(path.join(__dirname, '..', 'grid_carry.js'));   // the guards' owner since SPEC_MOVE_GRID.md §14.3 (they were the old engine's)
 
 var _pass = 0, _fail = 0;
 function assert(cond, msg) {
@@ -38,127 +32,75 @@ function section(name) { console.log('\n── ' + name + ' ──'); }
 
 console.log('═══ W-GRID-ROTATION-GUARD — oblique-yaw guard (GRID_ROTATION_GUARD.md §3) ═══');
 
-// ═══ (a) 90°-multiple yaws: BYTE-IDENTICAL to unrotated ═════════════════════════════════════════════════
-// Fixture (grid A: x=10, grid Zg: z=5) — each element's expected relation hand-derived from the engine's
-// own documented tolerances (ATTACH_TOL=0.5, EDGE_TOL=0.1):
-//   WA x=10.1  bboxX=0.08 → |10.1-10|=0.1<0.5 ⇒ ATTACH on A;  z=5, bboxZ=0.08 → |5-5|=0<0.5 ⇒ ATTACH on Zg
-//   WL x=11.25 bboxX=2.5  → lo=11.25-1.25=10.0, |10.0-10|=0<0.1 ⇒ EDGE_LEFT on A
-//   WR x=8.5   bboxX=3.0  → hi=8.5+1.5=10.0,   |10.0-10|=0<0.1 ⇒ EDGE_RIGHT on A
-//   WS x=11.0  bboxX=3.0  → lo=9.5 hi=12.5; center dist 1.0>0.5 (no ATTACH), edge dists 0.5/2.5>0.1
-//               (no EDGE), 10 ∈ (9.51,12.49) ⇒ SPAN on A
-//   WI x=15    bboxX=0.3  → nothing within any tolerance ⇒ interior
-// The yawed twin feeds the SAME world AABBs (the contract: bbox fields ARE the world AABB) with yaws that
-// are exact 90°-multiples — the guard must not fire, so every map entry, interior record, and drag command
-// must be byte-identical.
+// ═══ (a)-(c) PORTED 2026-12-27 (SPEC_MOVE_GRID.md §14.3) from the old engine's attach map to the one rule (grid_carry.js `plan`), the way
+// bonsai_gridmove.js asks it: an element is `turned` when a guard says so, its box is its WORLD box, the plan axes are x and y (the Modeller is Z-up).
+// What the cases prove is unchanged: a turned element's box is not its shape, so it is never stretched.
+// Lines P x=6, A x=10, B x=14 (and G y=0, H y=4). REACH = 0.5: an end within it of a line stands on that line.
+var LINES = [{ id: 'P', axis: 'x', pos: 6, lo: null, hi: null }, { id: 'A', axis: 'x', pos: 10, lo: null, hi: null }, { id: 'B', axis: 'x', pos: 14, lo: null, hi: null },
+             { id: 'G', axis: 'y', pos: 0, lo: null, hi: null }, { id: 'H', axis: 'y', pos: 4, lo: null, hi: null }];
+function flat(e) { return { guid: e.guid, cls: e.ifcClass, turned: !!(GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)),
+  box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }; }
+function plan(els, id, d) { return GK.plan(els.map(flat), LINES, id, d).commands; }
+function acts(cmds) { var o = {}; cmds.forEach(function (c) { o[c.guid] = c.action; }); return o; }
+// Fixture, each answer worked out by hand from the rule (a column on the line rides it; a wall ending on the line stretches; a wall through it stays; a wall on no line stays):
+//   WC column 0.3 x 0.3 centred on A                       -> TRANSLATE
+//   WL wall x 10..14 (ends on A and B)                     -> SCALE (its A end goes, its B end stays: 4 m -> 3.5 m at +0.5, factor 0.875)
+//   WR wall x 6..10  (ends on P and A)                     -> SCALE (factor 1.125)
+//   WS wall x 6..14  (through A, ends on P and B)          -> no command
+//   WI 0.3 x 0.3 at x=12, on no line                       -> no command
 function fixtureA(yaws) {
   yaws = yaws || {};
   return [
-    { guid: 'WA', x: 10.1,  y: 1.5, z: 5, bboxX: 0.08, bboxY: 3, bboxZ: 0.08, ifcClass: 'IfcColumn', yawRad: yaws.WA },
-    { guid: 'WL', x: 11.25, y: 1.5, z: 3, bboxX: 2.5,  bboxY: 3, bboxZ: 0.2,  ifcClass: 'IfcWall',   yawRad: yaws.WL },
-    { guid: 'WR', x: 8.5,   y: 1.5, z: 3, bboxX: 3.0,  bboxY: 3, bboxZ: 0.2,  ifcClass: 'IfcWall',   yawRad: yaws.WR },
-    { guid: 'WS', x: 11.0,  y: 1.5, z: 3, bboxX: 3.0,  bboxY: 3, bboxZ: 0.2,  ifcClass: 'IfcWall',   yawRad: yaws.WS },
-    { guid: 'WI', x: 15.0,  y: 1.5, z: 3, bboxX: 0.3,  bboxY: 3, bboxZ: 0.3,  ifcClass: 'IfcWall',   yawRad: yaws.WI }
+    { guid: 'WC', x: 10, y: 1.5, z: 1.5, bboxX: 0.3, bboxY: 0.3, bboxZ: 3, ifcClass: 'IfcColumn', yawRad: yaws.WC },
+    { guid: 'WL', x: 12, y: 1.5, z: 1.5, bboxX: 4,   bboxY: 0.2, bboxZ: 3, ifcClass: 'IfcWall',   yawRad: yaws.WL },
+    { guid: 'WR', x: 8,  y: 1.5, z: 1.5, bboxX: 4,   bboxY: 0.2, bboxZ: 3, ifcClass: 'IfcWall',   yawRad: yaws.WR },
+    { guid: 'WS', x: 10, y: 3.5, z: 1.5, bboxX: 8,   bboxY: 0.2, bboxZ: 3, ifcClass: 'IfcWall',   yawRad: yaws.WS },
+    { guid: 'WI', x: 12, y: 5,   z: 1.5, bboxX: 0.3, bboxY: 0.3, bboxZ: 3, ifcClass: 'IfcWall',   yawRad: yaws.WI }
   ];
 }
-var GRIDS_A = [{ id: 'A', axis: 'x', pos: 10 }, { id: 'Zg', axis: 'z', pos: 5 }];
+var Y90 = { WC: Math.PI / 2, WL: Math.PI, WR: 3 * Math.PI / 2, WS: -Math.PI / 2, WI: Math.PI / 2 };
 
-section('R1 — attach map + interior byte-identical for 90°-multiple yaws');
+section('R1 — the fixture answers as worked out by hand, with no yaw stated');
 (function () {
-  var e0 = new GridKinematicEngine(fixtureA(), GRIDS_A);                      // no yawRad anywhere (old world)
-  var e90 = new GridKinematicEngine(fixtureA({                                // exact 90°-multiples
-    WA: Math.PI / 2, WL: Math.PI, WR: 3 * Math.PI / 2, WS: -Math.PI / 2, WI: Math.PI / 2 }), GRIDS_A);
-  e0.attachGridToElements(); e90.attachGridToElements();
-  assert(JSON.stringify(e0.getAttachMap()) === JSON.stringify(e90.getAttachMap()),
-    'attach map byte-identical (90°/180°/270°/-90° vs no yaw)');
-  assert(JSON.stringify(e0.getInteriorElements()) === JSON.stringify(e90.getInteriorElements()),
-    'interior list byte-identical');
-  assert(e90.getYawSkipCount() === 0, 'zero yaw-skips at exact 90°-multiples (got ' + e90.getYawSkipCount() + ')');
-  // sanity: the fixture really exercises all four relations (hand-derivation above holds)
-  var rel = {}; (e0.getAttachMap()['A'] || []).forEach(function (it) { rel[it.guid] = it.relation; });
-  assert(rel.WA === 'ATTACH' && rel.WL === 'EDGE_LEFT' && rel.WR === 'EDGE_RIGHT' && rel.WS === 'SPAN',
-    'fixture covers ATTACH/EDGE_LEFT/EDGE_RIGHT/SPAN as hand-derived (got ' + JSON.stringify(rel) + ')');
-
-  section('R2 — dragGrid commands byte-identical for 90°-multiple yaws');
-  // delta=0.5 on A and on Zg — full command arrays (TRANSLATE/SCALE math included) must match byte-for-byte.
-  assert(JSON.stringify(e0.dragGrid('A', 0.5)) === JSON.stringify(e90.dragGrid('A', 0.5)),
-    'dragGrid(A, +0.5) commands byte-identical');
-  assert(JSON.stringify(e0.dragGrid('Zg', -0.25)) === JSON.stringify(e90.dragGrid('Zg', -0.25)),
-    'dragGrid(Zg, -0.25) commands byte-identical');
+  var c = plan(fixtureA(), 'A', 0.5), a = acts(c), wl = c.filter(function (x) { return x.guid === 'WL'; })[0], wr = c.filter(function (x) { return x.guid === 'WR'; })[0];
+  assert(a.WC === 'TRANSLATE' && a.WL === 'SCALE' && a.WR === 'SCALE' && a.WS === undefined && a.WI === undefined && c.length === 3, 'column rides, the two walls ending on the line stretch, the wall through it and the one on no line stay (got ' + JSON.stringify(a) + ')');
+  assert(wl && Math.abs(wl.newScale - 0.875) < 1e-12 && wr && Math.abs(wr.newScale - 1.125) < 1e-12, 'factors 0.875 and 1.125 (got ' + (wl && wl.newScale) + ', ' + (wr && wr.newScale) + ')');
 })();
 
-// ═══ (b) 45° yaw: old math fabricates EDGE/SPAN/ATTACH, guard yields none ═══════════════════════════════
-// Wall 4.0m long × 0.3m thick (local half-dims hx=2.0, hz=0.15), yawed 45°. World-AABB half-extent on x
-// (and z): hx·cos45 + hz·sin45 = (2.0+0.15)·√2/2 = 2.15·0.70710678 = 1.52028 → bboxX = bboxZ = 3.04056.
-// Height 3m (bboxY=3). Grid A at x=10; no z/y grids (so the fall-through-to-interior claim is unambiguous).
-var HALF45 = 2.15 * Math.SQRT1_2;        // 1.5202795…
-var BBOX45 = 2 * HALF45;                 // 3.0405591…
-var GRID_X10 = [{ id: 'A', axis: 'x', pos: 10 }];
-function wall45(cx, yawRad) {
-  return [{ guid: 'B1', x: cx, y: 1.5, z: 3, bboxX: BBOX45, bboxY: 3, bboxZ: BBOX45, ifcClass: 'IfcWall', yawRad: yawRad }];
-}
-// Each case: (i) UNGUARDED (yawRad undefined) run proves the position WOULD misclassify — the "old math"
-// verdict; (ii) GUARDED (yawRad=π/4) run must produce NO attach-map entry + an interior record + 3 skips
-// (axes x, y AND z — §AXIS-SCOPE, GRID_ROTATION_GUARD.md §8: this Modeller-only copy's real second plan
-// axis is y, not z; the fixture's own y:1.5 now also skips, same as x and the always-dead z).
-function caseB(name, cx, expectedOldRelation) {
-  section(name);
-  var eOld = new GridKinematicEngine(wall45(cx, undefined), GRID_X10);
-  eOld.attachGridToElements();
-  var itemsOld = eOld.getAttachMap()['A'] || [];
-  assert(itemsOld.length === 1 && itemsOld[0].relation === expectedOldRelation,
-    'UNGUARDED (yawRad undefined): old math classifies ' + expectedOldRelation +
-    ' (got ' + (itemsOld.length ? itemsOld[0].relation : 'none') + ') — the fabrication this guard kills');
-  var eNew = new GridKinematicEngine(wall45(cx, Math.PI / 4), GRID_X10);
-  eNew.attachGridToElements();
-  var itemsNew = eNew.getAttachMap()['A'] || [];
-  assert(itemsNew.length === 0, 'GUARDED (yawRad=45°): NO attach-map entry on axis x');
-  assert(eNew.getInteriorElements().length === 1 && eNew.getInteriorElements()[0].guid === 'B1',
-    'GUARDED: falls through to the interior (bay-proportional, center-only) list');
-  assert(eNew.getYawSkipCount() === 3, 'exactly 3 skips (axes x+y+z, post-§AXIS-SCOPE) — got ' + eNew.getYawSkipCount());
-}
-// R3 false EDGE_LEFT: cx=11.5 → AABB lo = 11.5-1.52028 = 9.97972; |9.97972-10| = 0.02028 < EDGE_TOL(0.1).
-//   But the true 45° wall has NO edge at x=10 — its min-x is a single CORNER at 9.97972; the wall's real
-//   edge lines run at 45° to the grid. (Center dist 1.5 > 0.5, so EDGE_LEFT is the old verdict.)
-caseB('R3 — false EDGE_LEFT at cx=11.5 (AABB lo=9.980 within 0.1 of grid 10)', 11.5, 'EDGE_LEFT');
-// R4 false SPAN: cx=11.4 → lo = 9.87972, hi = 12.92028. Center dist 1.4 > 0.5 (no ATTACH); edge dists
-//   0.12028 and 2.92028, both > 0.1 (no EDGE); 10 ∈ (lo+0.01, hi-0.01) = (9.890, 12.910) ⇒ SPAN.
-//   SPAN's axis-aligned stretch math is meaningless across a 45° body.
-caseB('R4 — false SPAN at cx=11.4 (10 strictly inside AABB 9.880..12.920)', 11.4, 'SPAN');
-// R5 false ATTACH: cx=10.3 → center dist 0.3 < 0.5 ⇒ ATTACH. An "attached centerline" assumes the wall
-//   runs ALONG the grid; this one crosses it at 45°.
-caseB('R5 — false ATTACH at cx=10.3 (center within 0.5 of grid 10)', 10.3, 'ATTACH');
-
-section('R6 — §AXIS-SCOPE (GRID_ROTATION_GUARD.md §8): guard now covers y too — oblique element no longer ATTACHes on y either');
+section('R2 — a yaw that is a multiple of 90 degrees answers BYTE-IDENTICAL to no yaw (the regression bar)');
 (function () {
-  // CORRECTED 2026-07-10 (Watchdog finding): this test used to assert the OPPOSITE — that y "is height,
-  // yaw-invariant" and survives the guard. That was true for the VIEWER's Y-up convention this engine was
-  // originally written for, but this file is the Modeller-ONLY copy, and the Modeller is Z-up: its real
-  // second plan axis is y (bonsai_gridmove.js._buildEngine() only ever emits axis:'x'/axis:'y' grid lines,
-  // never axis:'z'). An oblique yaw corrupts the AABB on y exactly as it does on x for this file's one real
-  // caller — so y must now ALSO be skipped. (z stays in the guard condition too — harmless dead code, see
-  // grid_kinematics.js's own §AXIS-SCOPE comment — but no gridline is ever defined on z here to demonstrate.)
-  // y-grid at 0; element center y=0.2 → |0.2-0| = 0.2 < ATTACH_TOL(0.5) ⇒ WOULD ATTACH on y absent the guard.
-  var eng = new GridKinematicEngine(
-    [{ guid: 'BY', x: 10.3, y: 0.2, z: 3, bboxX: BBOX45, bboxY: 3, bboxZ: BBOX45, ifcClass: 'IfcWall', yawRad: Math.PI / 4 }],
-    [{ id: 'A', axis: 'x', pos: 10 }, { id: 'Gy', axis: 'y', pos: 0 }]);
-  eng.attachGridToElements();
-  var yItems = eng.getAttachMap()['Gy'] || [];
-  assert(yItems.length === 0, 'y-axis ATTACH NO LONGER survives (got ' + JSON.stringify(yItems.map(function (i) { return i.relation; })) + ')');
-  assert((eng.getAttachMap()['A'] || []).length === 0, 'x-axis still guarded on the same element');
-  assert(eng.getInteriorElements().some(function (ie) { return ie.guid === 'BY'; }), 'falls through to interior (both x and y ungoverned)');
-  assert(eng.getYawSkipCount() === 3, 'skips are x+y+z (got ' + eng.getYawSkipCount() + ')');
+  assert(JSON.stringify(plan(fixtureA(), 'A', 0.5)) === JSON.stringify(plan(fixtureA(Y90), 'A', 0.5)), 'plan(A, +0.5) byte-identical (90 / 180 / 270 / -90 degrees vs no yaw)');
+  assert(JSON.stringify(plan(fixtureA(), 'A', -0.25)) === JSON.stringify(plan(fixtureA(Y90), 'A', -0.25)), 'plan(A, -0.25) byte-identical');
+  assert(fixtureA(Y90).map(flat).every(function (e) { return e.turned === false; }), 'no element is called turned at an exact multiple of 90 degrees');
 })();
 
-// ═══ (c) yawRad undefined everywhere ⇒ completely unaffected ═══════════════════════════════════════════
-section('R7 — no yawRad anywhere: zero skips, documented classifications hold');
+// ═══ (b) an oblique wall: its world box would be stretched; the guard forbids it ═════════════════════════════════════
+// A wall 4.0 m long x 0.2 m thick, turned 10 degrees about Z. Its WORLD box: x = 4 cos10 + 0.2 sin10 = 3.9740, y = 4 sin10 + 0.2 cos10 = 0.8916.
+// Centred at x = 12 the box runs 10.013 .. 13.987: both ends within REACH of A and B, and longer than twice its width, so it reads as a wall ending on A.
+var T10 = 10 * Math.PI / 180, BX = 4 * Math.cos(T10) + 0.2 * Math.sin(T10), BY = 4 * Math.sin(T10) + 0.2 * Math.cos(T10);
+function wall10(yawRad, tiltXRad) { return [{ guid: 'B1', x: 12, y: 1.5, z: 1.5, bboxX: BX, bboxY: BY, bboxZ: 3, ifcClass: 'IfcWall', yawRad: yawRad, tiltXRad: tiltXRad }]; }
+section('R3 — UNGUARDED (no yaw stated): the oblique wall\'s world box is stretched — the fabrication the guard kills');
+assert(Math.abs(BX - 3.9740) < 1e-4 && Math.abs(BY - 0.8916) < 1e-4, 'world box 3.9740 x 0.8916 as worked out (got ' + BX.toFixed(4) + ' x ' + BY.toFixed(4) + ')');
+assert(acts(plan(wall10(undefined), 'A', 0.5)).B1 === 'SCALE', 'with no yaw stated the box is stretched');
+section('R4 — GUARDED (yaw 10 degrees): never stretched');
+assert(plan(wall10(T10), 'A', 0.5).every(function (c) { return c.action !== 'SCALE'; }) && flat(wall10(T10)[0]).turned === true, 'turned = true, and no SCALE for it (got ' + JSON.stringify(acts(plan(wall10(T10), 'A', 0.5))) + ')');
+section('R5 — a yaw inside the tolerance (0.005 rad) is not turned: stretched as the unrotated wall is');
+assert(acts(plan(wall10(0.005), 'A', 0.5)).B1 === 'SCALE' && flat(wall10(0.005)[0]).turned === false, 'not turned, stretched');
+
+section('R6 — the guard covers the y axis too (the Modeller\'s second plan axis)');
 (function () {
-  var eng = new GridKinematicEngine(fixtureA(), GRIDS_A);
-  eng.attachGridToElements();
-  assert(eng.getYawSkipCount() === 0, 'yawSkipCount stays 0 for yaw-less callers');
-  var rel = {}; (eng.getAttachMap()['A'] || []).forEach(function (it) { rel[it.guid] = it.relation; });
-  assert(rel.WA === 'ATTACH' && rel.WL === 'EDGE_LEFT' && rel.WR === 'EDGE_RIGHT' && rel.WS === 'SPAN' &&
-    eng.getInteriorElements().some(function (ie) { return ie.guid === 'WI'; }),
-    'all hand-derived relations + interior unchanged (got ' + JSON.stringify(rel) + ')');
+  // the same wall running along y: box x 0.8916, y 3.9740, centred at y = 2: 0.013 .. 3.987, ends within REACH of G (y=0) and H (y=4)
+  function wallY(yawRad) { return [{ guid: 'B2', x: 1.5, y: 2, z: 1.5, bboxX: BY, bboxY: BX, bboxZ: 3, ifcClass: 'IfcWall', yawRad: yawRad }]; }
+  assert(acts(plan(wallY(undefined), 'G', 0.5)).B2 === 'SCALE', 'with no yaw stated the box is stretched along y');
+  assert(plan(wallY(80 * Math.PI / 180), 'G', 0.5).every(function (c) { return c.action !== 'SCALE'; }), 'at 80 degrees (10 off a multiple of 90) it is never stretched along y');
+})();
+
+// ═══ (c) no yaw anywhere: nothing is called turned ═════════════════════════════════════════════════════════════════════
+section('R7 — no yaw stated anywhere: no element is turned, the hand-worked answers hold');
+(function () {
+  var E = fixtureA().map(flat), a = acts(plan(fixtureA(), 'A', 0.5));
+  assert(E.every(function (e) { return e.turned === false; }), 'turned stays false for callers that state no yaw');
+  assert(a.WC === 'TRANSLATE' && a.WL === 'SCALE' && a.WR === 'SCALE' && a.WS === undefined && a.WI === undefined, 'answers unchanged (got ' + JSON.stringify(a) + ')');
 })();
 
 // ═══ (d) adapter boundary: placement.rot DEGREES → yawRad RADIANS ══════════════════════════════════════
@@ -215,4 +157,5 @@ section('R9 — _isObliqueYaw tolerance arithmetic (YAW_TOL=0.01 rad)');
 })();
 
 console.log('\nW-GRID-ROTATION-GUARD: ' + _pass + ' PASS / ' + _fail + ' FAIL');
+console.log('§WITNESS_GRID_ROTATION_GUARD pass=' + _pass + ' fail=' + _fail + ' verdict=' + (_fail ? 'FAIL' : 'PASS'));
 process.exit(_fail ? 1 : 0);
