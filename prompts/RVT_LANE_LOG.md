@@ -293,3 +293,93 @@ board rows `x9` (and `x8` where the two cuts give one output).
   Revit's export leaves out (a tray's rounded section against Revit's plain box) and so no fault at all.
 - **Next step for it, when taken:** a `§` line in the study reader's `cylinder_face` (points round, rows along,
   triangles), on that tray from the copy-free index; then the same on one pipe elbow and one duct fitting.
+
+## §RVT-CYL-GRID — SPEC 2026-12-28, a measure only, written before the run (the next slice of "the face grid")
+**Issue it proves or disproves:** §RVT-GRID-LEFT left one thing not known: how the cylinder-face path chooses its
+steps along the axis. Read in the reader at the pin (`src/research/native_saved_mesh.rs`, `cylinder_face_with_shared_edges`):
+round the axis the step comes from the chord bar (0.001 ft); ALONG the axis the grid takes one row a foot
+(`CylinderTessellationProfile.max_v_edge = 1.0`) plus one row for each outline point. A cylinder is straight along its
+axis, so a row there adds triangles and no shape. Claim to test: on a long straight run, the rows along the axis are
+the excess.
+**Measure (study tree `src/rvt-rs-roof` only, switch `RVT_ENV_DBG=1`, no product change):** one line a cylinder face,
+`§CYL_DBG path=<grid|strips|bands> radius_mm arc_deg len_v_mm nu nv outline_points triangles`, where nu = steps round,
+nv = rows along. Elements, from the copy-free index: the 31.8 m cable tray of §RVT-GRID-LEFT, then one pipe elbow and
+one duct fitting among the heaviest of `tris_where.log`.
+**Reading it:** for each element, the triangles of its cylinder faces as a share of its whole body; and what the same
+faces would hold with ONE row along the axis between outline points (computed from nu and the outline, not built).
+- Claim holds if the cylinder faces are most of the body's triangles AND nv is near len_v in feet.
+- Claim fails if nv is small (the excess is then round the axis, or in another face kind): say which.
+- An element with no `§CYL_DBG` line = NO-OP for this measure, never a pass: its excess is elsewhere.
+- Not judged here: whether fewer rows keep each body right against Revit's export. That is a patch's spec
+  (all 19 models, lost 0, surfaces unchanged), written only if the claim holds.
+**RESULT 2026-12-28 (study probe from the copy-free index; private `runs/boxes3/cyl_read.log`, `cyl_round.log`).**
+The 30 heaviest elements of four classes, triangles by the kind of face that made them:
+| class (model) | cylinder grid | flat | other | rows along (median) | one row would remove |
+|---|---|---|---|---|---|
+| cable tray runs (Lighting) | 99.7 % | 0.3 % | 0 | 87, on runs of 86.9 ft | 98.5 % |
+| pipe fittings (Plumbing) | 38.1 % | 14.0 % | 47.8 % revolved | 1 | 0 |
+| duct fittings (HVAC) | 57.6 % | 30.3 % | 12.0 % cone | 1 | 0 |
+| light fixtures (Electrical) | 75.7 % | 23.6 % | 0.7 % revolved | 1 | 0 |
+- **The claim HOLDS on the trays only.** The 31.8 m run is a round tube, radius 50 mm, as four quarter cylinders:
+  each 16 steps round and 105 rows along (104.4 ft), 3,360 triangles; four of them and two flat ends = the 13,532.
+  With one row along: 4 x 32 + 92 = 220 (Revit's 108). The 30 runs: 270,336 on the board, Revit's 3,240.
+- **The claim FAILS on fittings and fixtures** (their cylinders are shorter than a foot: one row already). There
+  the count is ROUND the axis: the grid takes every outline point as a step beside the steps its chord bar asks.
+  Steps made against steps the bar asks: light fixtures 5.87 times, cable trays 1.79, pipe fittings 1.72, duct
+  fittings 1.45. The light fixtures: 16,620 lines are one half cylinder of radius 0.83 mm, 0.8 mm long, in 12 steps
+  where the bar asks 2 (its two arcs come with 12 points each).
+- A face's line is printed about three times an element (the reader meshes a face again for each flat face beside
+  it), so the shares are sound and the absolute sums are not: the board's own figures are used for those.
+- Not judged: the revolved faces of the pipe fittings (48 %); who sets the points of an arc edge.
+- **Next:** patch 0019, the rows along the axis (§RVT-CYL-V-ROWS below). After it, its own spec: the points of an
+  arc edge (the steps round), which the flat face beside it shares, so both sides change together.
+
+## §RVT-CYL-V-ROWS — SPEC 2026-12-28, written before the code (reader patch 0019)
+**Issue:** a cylinder is straight along its axis, yet the reader's cylinder grid takes a row every foot along it
+(`CylinderTessellationProfile.max_v_edge = 1.0`): a 31.8 m tube holds 13,532 triangles for Revit's 108. The reader's
+own strip path already says it: *"V, along which the cylinder is straight, needs no division"*.
+**Change (rvt-rs `src/research/native_saved_mesh.rs`, two places that must stay equal):** the rows along the axis
+are the outline's own points and nothing more: (1) `cylinder_face_with_shared_edges`, the grid's `v_values`;
+(2) `refined_plane_edge`, where the flat face beside a cylinder takes the cylinder's rows for their shared edge.
+The steps round the axis, the strip path and the band path are not touched.
+**Pass rule, all 19 models against the 0018 stack (rows `y0` against `x9` / `x8`):**
+- CV1 no element right before is not right after (lost 0); none lies farther from Revit's body than before.
+- CV2 each changed body: surface and extents its own before within 0.1 %; a body closed before is closed after.
+- CV3 the same elements carry a refusal before and after: no body is traded for a box, none gained by chance
+  without being judged on the board.
+- CV4 triangles fall on the changed bodies; no element has more than before.
+- A model with no changed drawing = NO-OP, printed as such, never a pass.
+**Witness W-RVT-CYL-V-ROWS** (`viewer/tests/witness_rvt_cyl_v_rows.py`): CV2 to CV4 on a public sample read before
+and after, with the RED controls of W-RVT-RULED-V-GRID (one surface changed by 1 % must fail; a file against
+itself reports no fall); INCONCLUSIVE on a file the patch does not change.
+**Then:** the tab's wasm rebuilt, the page witness on a public sample, `README-RVT.md` and `patch_rvt_rs.sh` rows.
+**RESULT 2026-12-28 (reader `rvt-ifc-19` = the pin + 0005 to 0019; rows `y0` against each model's latest; private
+`runs/boxes3/`: `all19.log`, `chg19.log`, `cv3.log`, `cv_same.log`, `cv_rail.log`, `w19_S02.log`, `page19_open.log`).**
+- **Read:** 19 models; 18 change, one (Signage) is a NO-OP. No element appears or goes; the refused are the same
+  elements on every model.
+- **CV4:** 41.63 -> 37.19 million triangles on the 18 (Revit's 27.11); all 19: 42.8 -> 38.4, 1.38 times Revit's
+  (was 1.54). Largest: public S05 3.05 -> 1.36 million, Jebel Structure 1.14 -> 0.88, Lighting 0.74 -> 0.44
+  (Revit's 0.62), Architecture 2.67 -> 2.20. No element has more.
+- **CV2, added because of CV1 below (sample-free, `cv_same.py`):** each of the 7,392 bodies whose triangle count
+  changed is the SAME SURFACE: every corner of the old mesh on the new and of the new on the old within 0.0014 mm.
+  The bar is 0.002 mm, the rounding of the IFC's coordinates (0.001 mm a value, both sides). My first bar, 0.001 mm,
+  sat inside that rounding and read 81 bodies as "not the same" at 0.0010 to 0.0014 mm: kept as `cv_same.bar1.log`.
+  RED: one body moved 0.1 mm is seen, on each model. Closed stays closed; 16 open bodies now close.
+- **CV1: the board prints lost 1, and it is not a loss.** 17 models keep their count; public S11 reads 5,623 -> 5,622,
+  one railing from "within" to "hidden", its surface unchanged (CV2), its corner measure the same 0.24 mm. The board
+  judges our surface by 400 random points a body. 400,000 points of the mesh BEFORE the patch lie up to 4.63 mm
+  from Revit's body (three seeds: 4.62 to 4.64), after it 4.55 to 4.65; its bar is 4.41 mm; 0.01 % of its surface is
+  over. So it was not right before either: the earlier count was one too high. Jebel's seven: 13,628, unchanged.
+  The rule as written (lost 0) is not met by the board's own print; the two measures above are why it ships.
+- **CV3:** none newly refused. 12 flow terminals of public S08, boxes before and after, name a second reason
+  ("boundary sample was discarded by triangulation") beside their first; drawing unchanged. One flat face of
+  theirs has a point 1.8e-7 ft from its neighbour; with the foot rows it happened to triangulate.
+- **Rooms** (the concept map names this file): 97, 86, 201, 193 and 7 rooms on five models, right 79, 68, 154, 0
+  and 2 before and after.
+- **W-RVT-CYL-V-ROWS** on public S02: PASS, 48 bodies with fewer triangles, largest change of surface or extent
+  0.00009 %, face sets 224,208 -> 203,974, newly refused 0, both RED controls pass; the file against itself:
+  INCONCLUSIVE. W-RVT-RULED-V-GRID run again: PASS.
+- **The tab:** wasm rebuilt from the eleven patches, `bf4ddd80eaced4f2`; W-RVT-OPEN on public S06 PASS (partial:
+  no big file given), the tab's entities 19,217 = the native reader's.
+- **For the board (lane §6 item 6):** 400 points a body is too few for a long thin body; a count can move by
+  the sample alone. Not changed here: a change of the judge needs its own spec and RED.

@@ -90,28 +90,32 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-28)
-- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + ten patches: 0005 saved-mesh recovery,
+- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches: 0005 saved-mesh recovery,
   0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
   join, 0016 envelope slack, 0017 wide shared edge,
-  0018 ruled v grid. Wasm `ae1db8c0ae9620d4`. Upstream `main` is 1 commit past the pin (`eb968d76b`).
+  0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`. Upstream `main` is 1 commit past the pin
+  (`eb968d76b`, its CI only).
 - **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,628 of 14,265 right
   on the part's own bar; stand-in boxes 115 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
-  the patches since add to it; the public twelve are not re-summed.
+  the patches since add to it; the public twelve are not re-summed. 0019 changes no body's surface; public S11
+  counts one less (5,622): a railing 0.2 mm over its bar all along, missed by the board's 400 points.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC. The five service models had no
   storey or grid on our route: causes addressed by patch 0009 and upstream #2561; the measure is not re-taken since.
 - **Write-back:** set_param, move, retype, delete go through ONE apply path (instrument 0.4.0); a walk is
   written into a copy and found on reopen (school copy). Every result line says `revit=not_opened` unless a
   visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
-- **The instrument release** is behind the reader (patches 0012 to 0018 not in it): the owner's call.
+- **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
 - **Upstream:** rvt-rs #2547 (our report) open; our third post of 2026-12-26 unanswered. He merged #2561,
   #2565, #2569 crediting it. Drafts held by the owner in `~/rvt_luggage/`: `UPSTREAM_2547_REPLY_4_DRAFT.md`,
   `UPSTREAM_PLANE_EDGE_LIMIT_DRAFT.md`, `UPSTREAM_RULED_OPEN_EDGE_DRAFT.md`. Send nothing; next time one point.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **The face grid, what is left:** patch 0018 took the rows across a ruled face (Signage 4.10 -> 1.18 million
-   triangles). Our bodies are still 1.54 times Revit's (§RVT-GRID-LEFT: pipe and duct fittings, light fixtures,
-   cable trays). Next: a `§` line in the study reader's `cylinder_face` on one tray, one elbow, one duct fitting.
+1. **The face grid, what is left:** 0018 took the rows across a ruled face, 0019 the rows along a cylinder
+   (all 19 models: 42.8 -> 38.4 million triangles, Revit's 27.8: 1.38 times). Left, measured (§RVT-CYL-GRID): the
+   steps ROUND a cylinder, where every outline point becomes a step (light fixtures 5.9 times what the chord bar
+   asks; fittings 1.5 to 1.7). Next: spec it; the flat face beside shares the arc's points, so both change together.
+   Not looked at: the revolved faces of pipe fittings (48 % of their triangles).
 1b. **Jebel's 115 boxes** (§RVT-BOXES-LEFT, less the 24 of 0017 and 0018): 22 three-sided patches
    (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
    4-corner face against Revit's exact face); 12 open trim loops. Each its own spec, none a limit.
@@ -122,8 +126,8 @@ as shown in early rvt film"*.
    (W-RVT-SAVEDB-REOPEN fails on it). Local branch `fix/modeller-viewerdb-export-keeps-model`, never pushed.
 5. **The overlay's first slice** (`BimOotb_RvtFamilyParams` + `BimOotb_RvtFlip`, witness W-RVT-OVERLAY-TRAVEL),
    after 4: an overlay written through a save that loses tables proves nothing. Design: §RVT-RICH-DATA.
-6. **The board's rule for a seam and for a body that equals Revit's stated volume** (spec with its RED before
-   any count changes); then the face grid (one cause of 2 to 14 times Revit's triangles).
+6. **The board's rules** (spec with its RED before any count changes): a seam; a body that equals Revit's stated
+   volume; and its 400 sample points a body, which missed a railing 0.2 mm over its bar (§RVT-CYL-V-ROWS).
 7. **The record index, next form:** read one member's bytes without loading the file (§RVT-INDEX-LIGHT).
 8. Carried, not started or paused (status as archived: test before quoting): hosting wall moved with its doors
    (H-X2), wall stretch (H-X1), RESOLVE LIST R1 to R21, glazed roofs (97), walls / openings
@@ -182,6 +186,8 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | §RVT-SAMPLES-WIDE (0017) | 13 Signage boxes right by both measures (closed), lost 0; kept only where the mesh closes |
 | §RVT-RULED-V-GRID (0018) | a ruled face cut across only as its twist asks: 4.5 million triangles fewer, 11 more right |
 | §RVT-GRID-LEFT | where the 1.54 times is, by class; a straight-line trial changed nothing; the cylinder path next |
+| §RVT-CYL-GRID | measure: rows along the axis are the trays' excess (98.5 %); fittings and fixtures are round it |
+| §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |

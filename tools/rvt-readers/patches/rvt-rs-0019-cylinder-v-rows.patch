@@ -1,0 +1,48 @@
+# ⚠ DO NOT REMOVE — patch 0019 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005 to 0018 (same file as 0005, 0013, 0015, other lines).
+# WHAT:  research/native_saved_mesh.rs, two places that must stay equal: `cylinder_face_with_shared_edges` (the grid of a cylinder face whose
+#        outline runs round its UV box) and `refined_plane_edge` (the flat face beside it, which takes the cylinder's rows for their shared
+#        edge). The rows ALONG the axis were one a foot (`CylinderTessellationProfile::max_v_edge`) plus the outline's own points; they are
+#        now the outline's own points only. The steps ROUND the axis, the strip path and the band path are not touched.
+# WHY:   a cylinder is straight along its axis: a row there adds triangles and no shape. A round cable tray run of 31.8 m held 13,532
+#        triangles where Revit's own body has 108. The reader's strip path already says it ("V, along which the cylinder is straight, needs
+#        no division").
+# MEASURED against Revit's own export of each model (hardened board; all 19 models read):
+#        7,392 bodies on 18 models take fewer triangles: 41.6 -> 37.2 million on those models (Revit's 27.1); one model does not change.
+#        Every one of the 7,392 is the SAME SURFACE as before: each corner of the old mesh lies on the new and each of the new on the old
+#        within 0.0014 mm, which is the rounding of the IFC's coordinates (0.001 mm). No element appears, goes, or is newly refused.
+#        The board's count of "right" is the same on 17 models and one lower on one public sample: a railing whose surface did not change.
+#        400,000 points of its mesh BEFORE the patch lie up to 4.63 mm from Revit's body against a bar of 4.41 mm; the board's 400 points
+#        had missed that. It was not right before either: the earlier count was one too high.
+#        12 flow terminals of one public sample, boxes before and after, name a second reason beside the first; their drawing is unchanged.
+# TEST:  viewer/tests/witness_rvt_cyl_v_rows.py (W-RVT-CYL-V-ROWS), on a public sample; upstream bans new unit tests (CONTRIBUTING.md).
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -1093,10 +1093,12 @@
+                 .asin())
+         .min(std::f64::consts::FRAC_PI_2);
+         let us = tessellation_axis(min[0], max[0], step, mesh.trim_uv.iter().map(|p| p[0]))?;
++        // bim-ootb patch 0019: the cylinder's rows along its axis are its outline's
++        // own points (see `cylinder_face_with_shared_edges`); the two must stay equal.
+         let vs = tessellation_axis(
+             min[1],
+             max[1],
+-            profile.max_v_edge,
++            max[1] - min[1],
+             mesh.trim_uv.iter().map(|p| p[1]),
+         )?;
+         let eval = Box::new(move |uv: [f64; 2]| {
+@@ -3840,10 +3842,12 @@
+         trim_uv.iter().map(|p| p[0]),
+     )
+     .context("cylinder tessellation grid too large")?;
++    // bim-ootb patch 0019: a cylinder is straight along its axis, so a row there adds
++    // triangles and no shape: the rows are the outline's own points, not one a foot.
+     let v_values = tessellation_axis(
+         trim_min[1],
+         trim_max[1],
+-        profile.max_v_edge,
++        trim_max[1] - trim_min[1],
+         trim_uv.iter().map(|p| p[1]),
+     )
+     .context("cylinder tessellation grid too large")?;
