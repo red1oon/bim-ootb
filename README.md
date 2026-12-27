@@ -26,7 +26,7 @@ No server, no installer.
 | I want to... | Open | Guide | Code |
 |:--|:--|:--|:--|
 | View a building, find things, check clashes ([watch film](https://youtu.be/F9U6qZWBWVE)) | [Viewer](https://red1oon.github.io/bim-ootb/) | [Viewer guide](https://red1oon.github.io/BIMCompiler/BIMUserGuide/) · ask it ([watch film](https://youtu.be/ijcETbx-8Sc)) | [`viewer/`](viewer/) |
-| Draw or change a building ([watch film](https://youtu.be/3ZQDB-TriD4)) | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) | [`modeller/`](modeller/) |
+| Draw or change a building ([watch film](https://youtu.be/3ZQDB-TriD4)) | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) · first steps ([watch film](https://youtu.be/dQnQ6wZISa0)) | [`modeller/`](modeller/) |
 | Turn 2D drawings or scans into 3D ([watch film](https://youtu.be/rUUIiJK1zIk)) | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) | [`modeller/`](modeller/) |
 | Schedule and cost the building ([watch film](https://youtu.be/PGslV8dOSrc)) | Viewer ▸ Time Machine | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) | [`viewer/`](viewer/) |
 | Run a business (orders, stock, invoices, books) ([watch film](https://youtu.be/A3RM2Uk0QMU)) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) | [`erp/`](erp/) |

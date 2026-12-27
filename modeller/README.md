@@ -6,6 +6,8 @@ Author and change a building in the browser. Each edit is a row in the operation
 
 Films: [modelling in the browser](https://youtu.be/3ZQDB-TriD4) · [2D scans to 3D](https://youtu.be/rUUIiJK1zIk) · [2D plans from a model](https://youtu.be/j7pKWFsGDOQ)
 
+First steps film: [open in the Modeller](https://youtu.be/dQnQ6wZISa0) (1:55)
+
 ## Where to start reading
 
 | Job | Files |
