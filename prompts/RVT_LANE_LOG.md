@@ -293,3 +293,22 @@ board rows `x9` (and `x8` where the two cuts give one output).
   Revit's export leaves out (a tray's rounded section against Revit's plain box) and so no fault at all.
 - **Next step for it, when taken:** a `§` line in the study reader's `cylinder_face` (points round, rows along,
   triangles), on that tray from the copy-free index; then the same on one pipe elbow and one duct fitting.
+
+## §RVT-CYL-GRID — SPEC 2026-12-28, a measure only, written before the run (the next slice of "the face grid")
+**Issue it proves or disproves:** §RVT-GRID-LEFT left one thing not known: how the cylinder-face path chooses its
+steps along the axis. Read in the reader at the pin (`src/research/native_saved_mesh.rs`, `cylinder_face_with_shared_edges`):
+round the axis the step comes from the chord bar (0.001 ft); ALONG the axis the grid takes one row a foot
+(`CylinderTessellationProfile.max_v_edge = 1.0`) plus one row for each outline point. A cylinder is straight along its
+axis, so a row there adds triangles and no shape. Claim to test: on a long straight run, the rows along the axis are
+the excess.
+**Measure (study tree `src/rvt-rs-roof` only, switch `RVT_ENV_DBG=1`, no product change):** one line a cylinder face,
+`§CYL_DBG path=<grid|strips|bands> radius_mm arc_deg len_v_mm nu nv outline_points triangles`, where nu = steps round,
+nv = rows along. Elements, from the copy-free index: the 31.8 m cable tray of §RVT-GRID-LEFT, then one pipe elbow and
+one duct fitting among the heaviest of `tris_where.log`.
+**Reading it:** for each element, the triangles of its cylinder faces as a share of its whole body; and what the same
+faces would hold with ONE row along the axis between outline points (computed from nu and the outline, not built).
+- Claim holds if the cylinder faces are most of the body's triangles AND nv is near len_v in feet.
+- Claim fails if nv is small (the excess is then round the axis, or in another face kind): say which.
+- An element with no `§CYL_DBG` line = NO-OP for this measure, never a pass: its excess is elsewhere.
+- Not judged here: whether fewer rows keep each body right against Revit's export. That is a patch's spec
+  (all 19 models, lost 0, surfaces unchanged), written only if the claim holds.
