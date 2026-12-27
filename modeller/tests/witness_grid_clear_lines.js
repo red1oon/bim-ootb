@@ -6,6 +6,7 @@
  * Real page, real buttons, one page for both kinds of building:
  *   C1 SampleHouse (no columns): Move Grid lays its walls' lines        C2 after Clear: no element left, and Move Grid lays the app's default lines (RED on main: the walls' lines again)
  *   C3 HospitalGarage (columns): Move Grid lays its column lines        C4 after Clear: the default lines (RED on main: the column lines again)
+ *   C5 SampleHouse, then the Garage opened over it with no Clear: the Garage's column lines (RED on main since §14.1: SampleHouse's walls' lines stayed)
  * VACUOUS: C2 / C4 fail when Clear left an element, or when C1 / C3 did not lay the building's lines first.
  */
 'use strict';
@@ -21,5 +22,8 @@ runE2E('W-GRID-CLEAR-LINES', async (t) => {
   const c = await lay(); t.assert('C3 the Garage is laid on its column lines', c.source === 'columns' && c.left > 0, JSON.stringify(c));
   await t.clickSel('#b-clear'); await t.sleep(800);
   const d = await lay(); t.assert('C4 after Clear nothing is left and the lines are the app\'s default ones', c.source === 'columns' && d.left === 0 && d.source === 'default' && d.n === '4+3', JSON.stringify(d));
+  m = t.slog.length; await t.open('SampleHouse'); await served(m); const e = await lay();
+  m = t.slog.length; await t.open('HospitalGarage'); await served(m); const f = await lay();
+  t.assert('C5 a building opened over another, with no Clear between, gets its OWN lines (RED on main since §14.1: the Garage kept SampleHouse\'s walls\' lines)', e.source === 'walls' && f.source === 'columns' && f.n === c.n, JSON.stringify([e, f]));
   console.log('§GRID-CLEAR-LINES SampleHouse ' + a.source + ' ' + a.n + ' -> ' + b.source + ' ' + b.n + ' | Garage ' + c.source + ' ' + c.n + ' -> ' + d.source + ' ' + d.n);
 }, { protocolTimeout: 300000 });
