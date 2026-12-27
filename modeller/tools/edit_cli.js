@@ -14,7 +14,7 @@
 //   --url <modeller.html>  drive that page. Default: this repo's own files when this script stands in one, otherwise the live site below. One file plus puppeteer is all it needs.
 //   --wings  on a building of several turns (Hospital), use its lines wing by wing (ids gn…, SPEC_MOVE_GRID.md §13), as a person's Move Grid does. Without it the lines are the column lines square to the page
 //            (gx… / gy…), the ids every published example uses; the span check and --shift know only those.
-//   --own-grid  on a wall-bearing building, use the lines derived from its walls, not the app's default grid (§13.2). Refused if the building has none.
+//   --own-grid  accepted and no longer needed: a wall-bearing building opens on the lines derived from its walls (SPEC_MOVE_GRID.md §14.1). Refused if the building has no lines of its own.
 // stdout: JSON only, {ok, building, edits:[report | {refused,grid,move,reason}], ms}. Logs: stderr. Exit: 0 every edit reported · 3 an edit refused · 2 usage · 1 failed.
 'use strict';
 const path = require('path');
@@ -83,8 +83,8 @@ function serveRepo() {
     for (let i = 0; i < 480 && !settled; i++) { settled = await pg.evaluate(() => !!window.__saveGateBaseline && Object.keys(window.__saveGateBaseline).length > 0); if (!settled) await sleep(500); }
     if (!settled) throw new Error('the building did not finish opening within 240 s');
     opened = true;
-    const framed = await pg.evaluate(() => { const i = window.swbGateInfo && window.swbGateInfo(); return !!(i && i.system === 'column-framed'); });
-    if (framed) {   // same readiness and arming a person's Move Grid gives: the walker's lattice becomes the grid
+    const framed = await pg.evaluate(() => { const i = window.swbGateInfo && window.swbGateInfo(); return !!(i && (i.system === 'column-framed' || i.system === 'wall-bearing')); });
+    if (framed) {   // same readiness and arming a person's Move Grid gives: the building's own lines become the grid (its columns', or its walls': SPEC_MOVE_GRID.md §14.1)
       for (let i = 0; i < 120 && !slog.some(l => /§STRWALK-OL §GEO-SERVED/.test(l)); i++) await sleep(500);
       await sleep(5000);
       if (!wantWings) await pg.evaluate(() => { window.Bonsai.grid.keepSquare = true; });
@@ -92,12 +92,12 @@ function serveRepo() {
     } else await sleep(1500);
     if (latticeBoxes) await pg.evaluate(() => { window.__gateLatticeBoxes = true; });
     if (ownGrid) {
-      const laid = await pg.evaluate(() => { const s = window.swbSemiGridSpec && window.swbSemiGridSpec(); if (!s) return window.Bonsai.grid._columnDerived ? 'column-derived' : null; window.Bonsai.grid.define({ xs: s.xs, ys: s.ys }); window.__ownGridSource = s.source; return s.source; });
+      const laid = await pg.evaluate(() => { const G = window.Bonsai.grid; return G.source === 'default' ? null : G.source; });
       if (!laid) throw new Error('--own-grid: this building has no grid derived from itself');
     }
     if (wantLines) {
       info = await pg.evaluate((breakLines) => { const i = window.swbGateInfo && window.swbGateInfo(), m = window.GridSpanGate && window.__dwBuf ? (() => { const d = new window.SQL.Database(new Uint8Array(window.__dwBuf)); const v = window.GridSpanGate.readMaterial(d); d.close(); return v; })() : {};
-        const G = window.Bonsai.grid; return { grid_source: G.source === 'wings' ? 'wings' : G._columnDerived ? 'column-derived' : (window.__ownGridSource || 'app-default'), system: i ? i.system : null, material: m.material || null, mixed: !!m.mixed, girders: i && i.base0 ? i.base0.girders.length : 0, ...(() => { const g0 = i && i.base0 && i.base0.grid, own = !!(G._columnDerived && g0), th = own ? (g0.theta || 0) : 0;
+        const G = window.Bonsai.grid; return { grid_source: G.source === 'wings' ? 'wings' : G._columnDerived ? 'column-derived' : (G.source === 'walls' ? G.wallsFrom : G.source === 'default' ? 'app-default' : G.source), system: i ? i.system : null, material: m.material || null, mixed: !!m.mixed, girders: i && i.base0 ? i.base0.girders.length : 0, ...(() => { const g0 = i && i.base0 && i.base0.grid, own = !!(G._columnDerived && g0), th = own ? (g0.theta || 0) : 0;
           // §17 (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md): pos is the line's position ACROSS the lattice, the frame a --move and the span check use. On a rotated
           // building the app's world-axis line (kept as world) reads every bay 1/cos(theta) long. At theta 0 the two are equal. breakLines = the witness's falsifier.
           const lines = window.Bonsai.gridmove.gridLines().map(l => { const w = +(+l.pos).toFixed(3); if (l.wing != null) return { id: l.id, axis: l.axis, pos: w, label: G.nameOf(l.id), wing: l.wing, n: l.n.map(v => +v.toFixed(6)) };   // SPEC_MOVE_GRID.md §13: a wing's line, pos along its own normal n
