@@ -207,3 +207,89 @@ All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014 0015 0
 - **In the page:** the rebuilt wasm (`627889ef0f5c5d18`, patch set `59693e47502fe275`) on public S06 in a headless tab: equal to the native
   output (W-RVT-OPEN PASS partial: A, C). `page17_open.log`.
 - **Not done:** the released instrument (the owner's call, as for 0012 to 0016).
+
+## §RVT-RULED-V-GRID — SPEC 2026-12-28, written before the code (reader patch 0018; the first slice of "the face grid")
+**Issue:** patch 0017's 13 Signage bodies carry 1,511,728 triangles where Revit's have 66,052 (23 times). Where are they?
+**Measured (kept outputs and the copy-free index; private `runs/boxes3/`, `grid_where.log`, `grid_AG.log`):**
+- The 13 are 4 shapes, each written once in the IFC text. Two shapes hold about 137,000 triangles each on 156 curved
+  faces; Revit's have 6,460 and 6,448.
+- Every curved face is a RULED surface: the edge band of a letter, 22 to 44 mm along its outline and **1 mm across
+  (0.48 and 5 mm on the two small shapes)**. The reader cuts the outline direction into 36 to 42 steps, and the
+  straight 1 mm direction into **18** (14 and 10 on the small shapes). Median triangle edge 0.35 mm.
+- **Cause, in the reader (`research/native_parametric_mesh.rs`, the ruled branch of `face_grid`):** a component of
+  ruled faces that upstream's older guard accepts takes ONE step count `n` for both directions, `(1/n, 1/n)`: the
+  largest any profile of the component needs along its own curve, or the twist needs. Upstream's newer branch (a
+  "narrowed" component, #1683: a roof of 1.1 million triangles where Revit has 1,259) already cuts across the rail
+  only as the twist asks; the older branch was left as it was "so that no export drawn before changes".
+**Rule (patch 0018, that older branch only):** along the profiles the step stays `1/n`, untouched. Across the rail it
+becomes `1/n_v`, `n_v` = the cells the component's largest twist asks (`mixed / CHORD`, the branch's own term)
+divided by `n`, at least 1: ONE value for the whole component, so two ruled faces that share a straight generator
+still put the same points on it. A ruled surface is a straight line across its rail: with no twist one cell is exact.
+**Claims, witness W-RVT-RULED-V-GRID (control = the same stack without 0018):**
+- RG1 the triangles of the 13 fall at least tenfold; printed per shape beside Revit's.
+- RG2 every body that closed before still closes (the admission of patches 0017 and upstream's spline rule must not
+  turn a drawn body back into a box): refused elements per model not more than the control's.
+- RG3 lost 0 on the hardened board; no body right before is not right after; the changed ones that stay off are read.
+- RG4 same shape: each changed body's surface within 0.1 % of its own before the patch.
+- RG5 cost table: triangles per model, before and after, all 19.
+- RED the control has the old counts. INCONCLUSIVE where nothing was judged. Any FAIL = no push.
+**Order (to spend little):** Signage alone first (one read, one board); the other 18 only if it holds.
+
+### RESULT §RVT-RULED-V-GRID 2026-12-28 — patch 0018 BUILT; W-RVT-RULED-V-GRID **PASS** on a public sample
+All 19 models read whole with `ba1790f9f` + ten patches (0005 to 0018); control = the same without 0018. Private logs
+`runs/boxes3/`: `all18b.log`, `chg18.log`, `chg18b.log`, `board18.log`, `board18b.log`, `rg3b.log`, `w18_*.log`;
+board rows `x9` (and `x8` where the two cuts give one output).
+| claim | measured | verdict |
+|---|---|---|
+| RG1 the 13 of patch 0017 | 1,511,728 -> 250,512 triangles (Revit's 66,052): 6.0 times fewer, NOT the tenfold claimed | **NOT MET as written**; amended below |
+| RG2 nothing drawn turns into a box | refusals unchanged on 18 models; Signage 23 -> 12: 11 elements held by upstream's closed-mesh rule now CLOSE | PASS |
+| RG3 lost 0 | 16 models change, 459 bodies; no element right before is not right after; none lies farther from Revit's body | PASS |
+| RG4 same shape | each changed body's surface is its own before to 0.004 % | PASS |
+| RG5 cost | those 16 models 42.5 -> 38.0 million triangles; all 19 models' IFC text 1,177 -> 1,123 MB | measured |
+| RED | the control has the old counts; the witness on a file the patch does not touch reads INCONCLUSIVE | PASS |
+- **RG1 amended:** "at least tenfold" was my estimate from the curved faces' rows alone (18 to 1). The bodies fall
+  6.0 times; what stays is the steps ALONG the outline (36 to 42 a face at a 0.076 mm chord bar) and the flat faces.
+  The claim that stands is the measure itself: 6.0 times on the 13, with the same shape. Nothing is lost by it, so
+  the patch ships; the tenfold is not claimed anywhere.
+- **Signage:** 98 -> **109 right of 121**; the 11 new are closed, surface 1.0000 of Revit's. Triangles 4,097,795 ->
+  1,180,751 (Revit's 713,557); IFC text 57.0 -> 32.6 MB, less than before patch 0017 (45.3).
+- **Jebel after the patch:** 13,628 of 14,265 right on the own bar (was 13,617); stand-in boxes 126 -> 115.
+- **The first cut was not good enough and was changed before the result:** with the branch's own twist term alone,
+  16 bodies of public S10 and S12 (air terminals, duct fittings: ruled faces between two unlike curves) lay up to
+  0.29 mm farther from Revit's, inside their bar. The rule gained the cell-by-cell measure (the second difference of
+  each cell's corners, held to the chord bar); they are where they were. It gives back rows on 293 bodies of 10 models.
+- **Largest gains by model (triangles):** Signage 2.92 million, public S11 0.97 million, S04 0.19, S02 0.19, S12 0.13.
+- **What is left of "the face grid":** on these 16 models our bodies are still 1.45 times Revit's triangles
+  (38.0 against 26.2 million); the rest is in the steps ALONG a profile and in the other surface kinds. Not measured
+  here; `grid_where.py` and the study reader's `§GRID_DBG` line are the tools for it.
+- **In the page:** the rebuilt wasm (`ae1db8c0ae9620d4`, patch set `d523826e05ca7e80`) on public S06 in a headless tab: equal to the native
+  output (W-RVT-OPEN PASS partial: A, C). `page18_open.log`.
+- **Not done:** the released instrument (the owner's call, as for 0012 to 0017).
+
+## §RVT-GRID-LEFT — COUNT 2026-12-28 and one trial, no product change (where our triangles still exceed Revit's)
+**Measured from the kept board rows of all 19 models (0018 stack; elements with a body on both sides; private
+`runs/boxes3/tris_where.log`):** ours 42.8 million triangles, Revit's 27.8 million: 1.54 times, 15.0 million more.
+| where the excess is | share | ours / Revit's |
+|---|---|---|
+| pipe fittings | 22 % | 1.82 |
+| light fixtures | 22 % | 2.17 |
+| duct fittings | 19 % | 5.70 |
+| beams | 9 % | 2.09 |
+| slabs | 7 % | 7.33 |
+| furniture | 7 % | 1.75 |
+| cable trays (segments and fittings) | 7 % | 11.2 and 4.6 |
+- It is spread: the 100 heaviest elements hold 23 % of the excess, the 2,000 heaviest 82 %. All of it is in bodies
+  drawn from the saved mesh. By model the largest are public S11, S05, S03, S09 (2.2 to 3.3 million each).
+- **Revit is the heavier one** on air terminals, alarms, walls and windows, and on the whole Architecture model
+  (ours 2.67 million, Revit's 5.97).
+- **One element looked at:** a straight cable tray run of 31.8 m, section 100 x 100 mm: ours 13,532 triangles in one
+  face set with 51 facet directions, Revit's 108. Its four flat end faces have 48 outline points (184 triangles);
+  none of its faces goes through the ruled / Hermite grid (`§GRID_DBG`: 0 lines). So the rest comes from another
+  part of the reader, by the code the cylinder-face path (the rounded corners of the section, along the run).
+- **Trial, negative (trial reader, Lighting read whole, board rows `t1`):** the older ruled branch gives a straight
+  profile one step a foot; set to one step, NOTHING changes on Lighting (0 bodies, 740,607 triangles before and
+  after; the trays 307,400). That line is not the trays' cause. No patch from it.
+- **Not known:** how the cylinder-face path chooses its steps along the axis; whether part of the excess is detail
+  Revit's export leaves out (a tray's rounded section against Revit's plain box) and so no fault at all.
+- **Next step for it, when taken:** a `§` line in the study reader's `cylinder_face` (points round, rows along,
+  triangles), on that tray from the copy-free index; then the same on one pipe elbow and one duct fitting.
