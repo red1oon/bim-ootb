@@ -28,7 +28,9 @@ runE2E('W-GRID-DEFAULT-ONE-RULE', async (t) => {
   t.assert('D1 a model with no building stands on the app\'s default lines', G.source === 'default' && G.xs.join() === '0,4,8,12' && G.ys.join() === '0,3,6', JSON.stringify(G));
   const maxX = id => t.pg.evaluate(f => { const m = window.Bonsai.group().children.find(o => o.isMesh && o.userData.featureId === f); m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.x; }, id);
   const DX = 1.5, n0 = await maxX(made.near), f0 = await maxX(made.far), before = await t.oplog();
-  const down = await t.proj(4, 1.5, 0), up = await t.proj(4 + DX, 1.5, 0);   // the hand takes line B beside the near wall
+  // no building is opened here, so the harness's own projection is not installed: the same sum, on the page's camera
+  const proj = (x, y, z) => t.pg.evaluate((a, b, c) => { const v = new window.THREE.Vector3(a, b, c).project(window.A.camera), r = window.A.renderer.domElement.getBoundingClientRect(); return [(v.x * 0.5 + 0.5) * r.width + r.left, (-v.y * 0.5 + 0.5) * r.height + r.top]; }, x, y, z);
+  const down = await proj(4, 1.5, 0), up = await proj(4 + DX, 1.5, 0);   // the hand takes line B beside the near wall
   await t.drag(down, up, 12); await t.sleep(900);
   const n1 = await maxX(made.near), f1 = await maxX(made.far), after = await t.oplog();
   const row = await t.pg.evaluate(() => { const r = window.Bonsai.oplog.db.exec("SELECT parameters FROM kernel_ops WHERE op_type='GEOM_GRID_MOVE' ORDER BY id DESC LIMIT 1"); return r.length ? JSON.parse(r[0].values[0][0]) : null; });
