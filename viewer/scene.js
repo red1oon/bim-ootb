@@ -1895,6 +1895,7 @@ async function setupScene(A) {
   };
 
   A.cachedFetch = async function(url) {
+    (A._openedData || (A._openedData = {}))[url] = 1;   // §GUARANTEE: the data the offline check must find
     // §CACHE_KEY (W-DB-CACHE-KEY — prompts/HISTORY_PERSIST_RECALL.md §VERIFY-FIRST ITEM 1): look the
     // blob up under the CANONICAL key, not the raw url. The landing opens a building with the absolute
     // OCI url and the ERP red pill opens the SAME building with '../buildings/<file>' — keyed raw, the
@@ -3271,178 +3272,81 @@ async function setupScene(A) {
     };
   }
 
+  // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): a purposeful choice (button, install, installed app) stores everything and checks it by name.
+  //   The worker half is common/offline_set.js.
+  function _askWorker(msg, onProgress) {
+    if (!navigator.serviceWorker) return Promise.reject(new Error('this browser has no service worker'));
+    return navigator.serviceWorker.ready.then(function(reg) {
+      var worker = navigator.serviceWorker.controller || reg.active;
+      return new Promise(function(resolve) {
+        var ch = new MessageChannel();
+        ch.port1.onmessage = function(ev) { if (ev.data.finished) resolve(ev.data); else if (onProgress) onProgress(ev.data); };
+        worker.postMessage(msg, [ch.port2]);
+      });
+    });
+  }
+  // the open building: its databases must be in IndexedDB; the data files fetched beside them go to the worker
+  async function _openData() {
+    var urls = Object.keys(A._openedData || {}), missing = [];
+    if (A.DB_URL && urls.indexOf(A.DB_URL) === -1) urls.push(A.DB_URL);
+    for (var i = 0; i < urls.length; i++) if (!await A._checkCache(urls[i])) missing.push(urls[i].split('/').pop());
+    var extra = performance.getEntriesByType('resource').map(function(e) { return e.name.split('?')[0]; })
+      .filter(function(u) { return /\/buildings\/.*\.(sql|bin|json)$/.test(u); });
+    return { files: urls.length, missing: missing, extra: Array.from(new Set(extra)) };
+  }
+  async function _offlineState(choose, onProgress) {
+    var data = await _openData();
+    var res = await _askWorker(choose ? { type: 'OFFLINE_CHOOSE', extra: data.extra } : { type: 'OFFLINE_CHECK' }, onProgress);
+    if (choose) data = await _openData();
+    var kept = !!(navigator.storage && navigator.storage.persisted) && await navigator.storage.persisted();
+    var st = { chosen: res.chosen, total: res.total, missing: res.missing, data: data, persisted: kept,
+      ready: res.chosen && !res.missing.length && !data.missing.length };
+    console.log('§OFFLINE_STATE chosen=' + st.chosen + ' files=' + (st.total - st.missing.length) + '/' + st.total + ' data_missing=' + data.missing.length + ' persisted=' + kept + ' ready=' + st.ready);
+    return st;
+  }
+  function _offlineText(st) {
+    var out = st.ready ? 'Ready offline: ' + st.total + ' of ' + st.total + ' app files' + (st.data.files ? ' and this building.' : '. No building is open, so no building is stored.')
+      : 'NOT ready offline: ' + st.missing.length + ' of ' + st.total + ' app files missing' + (st.data.missing.length ? '; building data missing: ' + st.data.missing.join(', ') : '') +
+        (st.missing.length ? ' (' + st.missing.slice(0, 3).map(function(u) { return u.split('/').pop(); }).join(', ') + (st.missing.length > 3 ? ', …' : '') + ')' : '');
+    if (!st.persisted) out += ' The browser has not promised to keep it: it may clear it when storage is low.';
+    return out;
+  }
+  A.offlineStatus = function() { return _offlineState(false).then(function(st) { st.text = _offlineText(st); return st; }); };
+
   // §S283 1.3: Main offline download entry point
-  function _startOfflineDownload() {
-    if (_isStandalone) {
-      if (A.status) A.status.textContent = 'Already installed';
-      return;
-    }
+  async function _startOfflineDownload() {
     var ov = _createProgressOverlay();
-    ov.setText('Fetching asset list from service worker...');
-    if (!navigator.serviceWorker) {
-      ov.setText('Service worker not supported in this browser.');
-      console.log('§OFFLINE_DL no_sw_api');
-      return;
-    }
-    // Use serviceWorker.ready to get the active worker even when controller is null
-    // (controller=null on first visit before clients.claim fires, but reg.active is the running SW)
-    navigator.serviceWorker.ready.then(function(reg) {
-      var ctrl = navigator.serviceWorker.controller || reg.active;
-      if (!ctrl) {
-        ov.setText('Service worker not ready. Reload and try again.');
-        console.log('§OFFLINE_DL no_controller');
-        return;
-      }
-      console.log('§OFFLINE_DL ctrl_via=' + (navigator.serviceWorker.controller ? 'controller' : 'active'));
-      var ch = new MessageChannel();
-      ch.port1.onmessage = function(ev) {
-        var assets = (ev.data.assets || []).concat(ev.data.libs || []);
-        var version = ev.data.version || 'v515';
-        window._pwaVersion = version; // stash for cache name
-        _cacheAllAssets(assets, ov);
-      };
-      ctrl.postMessage({ type: 'GET_PRECACHE' }, [ch.port2]);
-    });
-  }
-
-  // §S283 1.4: Force-cache every asset with progress
-  function _cacheAllAssets(assets, ov) {
-    ov.setText('Downloading ' + assets.length + ' files...');
-    var cacheName = 'bim-ootb-' + (window._pwaVersion || 'v515');
-    var _skipped = [];
-    caches.open(cacheName).then(function(cache) {
-      var done = 0;
-      var total = assets.length;
-      var queue = assets.slice();
-      function batch() {
-        var chunk = queue.splice(0, 6);
-        if (chunk.length === 0) {
-          // §S283: Verify — read cache back, count actual entries
-          _verifyCacheWrite(cacheName, total, _skipped, ov);
-          return;
-        }
-        Promise.all(chunk.map(function(url) {
-          return cache.add(url).then(function() {
-            done++;
-            ov.setProgress(done / total * 80);
-            ov.setText('Cached ' + done + '/' + total + '  ' + url.split('/').pop());
-          }).catch(function(err) {
-            done++;
-            _skipped.push(url.split('/').pop());
-            console.warn('§PWA_CACHE skip ' + url, err.message);
-          });
-        })).then(batch);
-      }
-      batch();
-    });
-  }
-
-  // §S283: Verify cache write — read back and count
-  function _verifyCacheWrite(cacheName, expected, skipped, ov) {
-    ov.setProgress(82);
-    ov.setText('Verifying cache...');
-    caches.open(cacheName).then(function(cache) {
-      return cache.keys();
-    }).then(function(keys) {
-      var actual = keys.length;
-      var ok = actual >= (expected - skipped.length);
-      console.log('§PWA_VERIFY cache=' + cacheName + ' expected=' + expected +
-        ' actual=' + actual + ' skipped=' + skipped.length + ' ok=' + ok);
-      if (skipped.length > 0) {
-        console.warn('§PWA_VERIFY skipped: ' + skipped.join(', '));
-      }
-      // Store result for display in the install overlay
-      window._pwaCacheResult = { expected: expected, actual: actual, skipped: skipped, ok: ok };
-      _ensureBuildingCached(ov);
-    });
-  }
-
-  // §S283 1.5: Ensure current building DB is fully in IndexedDB
-  function _ensureBuildingCached(ov) {
-    ov.setProgress(85);
-    ov.setText('Verifying building data...');
-    // Building DBs are already cached in IndexedDB by A.cachedFetch() during normal viewing.
-    // Just verify the current building exists in cache.
-    var buildingName = '';
     try {
-      if (A.db) {
-        var r = A.dbQueryFirst("SELECT value FROM project_metadata WHERE key='building_name'");
-        if (r) buildingName = r[0];
-      }
-    } catch(e) {}
-    if (buildingName) {
-      console.log('§PWA_CACHE building=' + buildingName);
+      ov.setText('Storing the app on this device (about 95 MB the first time)...');
+      if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+      var st = await _offlineState(true, function(p) { ov.setProgress(p.count / p.total * 100); ov.setText('Stored ' + p.count + ' of ' + p.total); });
+      ov.setProgress(100);
+      ov.setText(_offlineText(st));
+    } catch (e) {
+      console.warn('§OFFLINE_DL_FAIL', e.message);
+      ov.setText('NOT ready offline: ' + e.message);
     }
-    ov.setProgress(95);
-    // Request persistent storage
-    if (navigator.storage && navigator.storage.persist) {
-      navigator.storage.persist().then(function(granted) {
-        console.log('§PWA_PERSIST granted=' + granted);
-      });
-    }
-    ov.setProgress(100);
-    ov.setText('All files cached!');
-    // Trigger install prompt after short delay
-    setTimeout(function() { _triggerInstall(ov); }, 500);
+    var install = window._installPrompt;
+    ov.showButtons((install ? '<button id="pwa-install" style="padding:8px 24px;margin-right:8px;border:0;border-radius:8px;cursor:pointer">Install app</button>' : '') +
+      '<button id="pwa-done-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>');
+    document.getElementById('pwa-done-ok').addEventListener('click', function() { ov.close(); if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !_isStandalone) _showIOSGuide(); });
+    if (install) document.getElementById('pwa-install').addEventListener('click', function() {
+      install.prompt();
+      install.userChoice.then(function(r) { console.log('§PWA_INSTALL choice=' + r.outcome); window._installPrompt = null; if (r.outcome === 'accepted') window._pwaAccepted = true; });
+      ov.close();
+    });
   }
 
-  // §S283 1.6: Trigger native install prompt or show iOS guide
-  function _triggerInstall(ov) {
-    if (window._installPrompt) {
-      ov.setText('Confirm the install prompt to add to home screen.');
-      window._installPrompt.prompt();
-      window._installPrompt.userChoice.then(function(r) {
-        console.log('§PWA_INSTALL choice=' + r.outcome);
-        window._installPrompt = null;
-        if (r.outcome === 'accepted') {
-          window._pwaAccepted = true;  // §S283: badge turns green on next Help open
-          ov.setText('Installed! Find it on your home screen.');
-        } else {
-          ov.setText('Cancelled. Files are still cached for offline use.');
-        }
-        ov.showButtons(
-          '<button id="pwa-done-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;' +
-          'border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>'
-        );
-        document.getElementById('pwa-done-ok').addEventListener('click', function() { ov.close(); });
-      });
-      return;
-    }
-    // iOS — show guided overlay
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-      ov.close();
-      _showIOSGuide();
-      return;
-    }
-    // No prompt available — prompt was consumed or browser doesn't support install
-    console.log('§PWA_INSTALL no_prompt available. consumed=' + !window._installPrompt + ' iOS=false');
-    var cr = window._pwaCacheResult || {};
-    var statusEl = document.getElementById('pwa-status');
-    if (statusEl) {
-      var verifyLine = cr.ok
-        ? '<div style="color:#4caf50;font-size:11px;margin-bottom:8px">\u2714 ' + cr.actual + ' files cached' +
-          (cr.skipped && cr.skipped.length ? ', ' + cr.skipped.length + ' skipped' : '') + '</div>'
-        : (cr.actual != null
-          ? '<div style="color:#ff8a65;font-size:11px;margin-bottom:8px">\u26A0 ' + cr.actual + '/' + cr.expected + ' files cached</div>'
-          : '');
-      var _isFirefox = /Firefox\//.test(navigator.userAgent);
-      var instructionHtml = _isFirefox
-        ? '<div style="color:#4caf50;font-weight:700;margin-bottom:8px">Works offline in this tab!</div>' +
-          '<div style="font-size:12px;color:#ccc;line-height:1.6">' +
-          'Firefox does not support home screen install.<br>' +
-          'For home screen shortcut, open in <b style="color:#4fc3f7">Chrome</b> or <b style="color:#4fc3f7">Edge</b>.</div>'
-        : '<div style="color:#4caf50;font-weight:700;margin-bottom:8px">Ready for offline use!</div>' +
-          '<div style="font-size:12px;color:#ccc;line-height:1.6">' +
-          'Look for the install icon <b style="color:#4fc3f7;font-size:16px">\u229E</b> in your browser\'s address bar.<br>' +
-          'Or close this tab, wait 30 seconds, and revisit to get the install prompt.</div>';
-      statusEl.innerHTML = verifyLine + instructionHtml;
-    }
-    ov.showButtons(
-      '<button id="pwa-fallback-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;' +
-      'border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>'
-    );
-    document.getElementById('pwa-fallback-ok').addEventListener('click', function() { ov.close(); });
-  }
+  // installing is the choice; an installed app that has not stored yet stores; a chosen device repairs what is missing while online
+  window.addEventListener('appinstalled', function() { console.log('§OFFLINE_CHOICE by=appinstalled'); _startOfflineDownload(); });
+  if (navigator.serviceWorker) (function(run) { if (document.readyState === 'complete') run(); else window.addEventListener('load', run); })(function() {
+    setTimeout(function() {
+      _offlineState(false).then(function(st) {
+        if (!st.chosen && _isStandalone) { console.log('§OFFLINE_CHOICE by=installed-app'); _startOfflineDownload(); }
+        else if (st.chosen && st.missing.length && navigator.onLine) _askWorker({ type: 'OFFLINE_CHOOSE' });
+      }).catch(function(e) { console.warn('§OFFLINE_STATE_FAIL', e.message); });
+    }, 4000);
+  });
 
   // §S283 1.7: iOS guided install overlay
   function _showIOSGuide() {

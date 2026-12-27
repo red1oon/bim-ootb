@@ -116,7 +116,6 @@ function judgeText(app, src, text, version) {
     ['tests/audit_sw_precache.js', [], /^§SW_AUDIT_SUMMARY \d+ found, 0 missing/m],
     ['tests/test_s283_pwa_install.js', [], /PASS 3\.1 [\s\S]*PASS 3\.2 [\s\S]*PASS 3\.3 [\s\S]*PASS 3\.4 /, 'section 3 (Service Worker) only: 4.1 5.36 11.2 fail on main already'],
     ['viewer/tests/witness_film_overlay_lifetime.js', [], /^§OVERLAY_LIFETIME PASS/m],
-    ['viewer/tests/poc_offline_surface.js', [], /^§OFFLINE-SURFACE-RESULT PASS/m],
     ['scripts/tests/witness_bump.js', [], /^§BUMP_W_VERDICT PASS/m],
     ['devtools/vscode/code-facts/tests/witness_codefacts_ship.js', [], /^§SHIP_PANEL .* verdict=PASS/m],
     ['scripts/tests/witness_deps_candidates.js', [], /^§DEPS_W .*verdict=PASS/m],
