@@ -427,6 +427,16 @@ function _scalar(db, sql, params) {
       projAmt = projAmt.add(phAmt);
     });
 
+    // §S13.2 (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md): the header's line level must say where the lines are. Legacy shows the Project Line tab only
+    // on level P (and never a line with a phase or task), Phase only on A|T, Task / Task Line only on T (AD_Tab.DisplayLogic): a fold left on the default P
+    // hides its own lines from every tab. Raised from the default only, and never while the project holds a project-level line of its own.
+    var lv = _scalar(db, "SELECT ProjectLineLevel FROM C_Project WHERE C_Project_ID=?", [projId]);
+    var at = function (w) { return Number(_scalar(db, "SELECT COUNT(*) FROM C_ProjectLine WHERE c_project_id=? AND " + w, [projId]) || 0); };
+    var nTask = at("COALESCE(c_projecttask_id,0)>0"), nPhase = at("COALESCE(c_projectphase_id,0)>0"), nOwn = at("COALESCE(c_projecttask_id,0)=0 AND COALESCE(c_projectphase_id,0)=0");
+    var level = (nTask || nPhase) && !nOwn && (lv == null || lv === 'P') ? (nTask ? 'T' : 'A') : lv;
+    if (level !== lv) DictSave.update(db, 'C_Project', { ProjectLineLevel: level }, { C_Project_ID: projId });
+    notes.push('§PROJ_LINE_LEVEL project=' + building + ' level=' + level + ' was=' + lv + ' taskLines=' + nTask + ' phaseLines=' + nPhase + ' projectLines=' + nOwn);
+
     // roll up project — legacy's own rule set (line amount, margin, defaults, updateHeader) replaces the fold's rounded per-phase sums (§12.1 D2)
     var LR = _legacyProjectRules(db, projId, notes);
     if (projAmt.toString() !== LR.plannedAmt) notes.push('LEGACY_LINE_RULE plannedAmt fold=' + projAmt.toString() + ' legacy=' + LR.plannedAmt + ' (PlannedQty x PlannedPrice, unrounded); plannedQty elements=' + projQty + ' legacy=' + LR.plannedQty);
