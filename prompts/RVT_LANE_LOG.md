@@ -408,3 +408,25 @@ models and one public sample. Read: triangles before and after, refusals, drawin
   refused. Then its own spec (all 19, the board, lost 0, none farther from Revit's body, surface within 0.1 %).
 - Under that: recorded as a finding, no patch; the lane moves to its next item.
 - Unlike 0019 the surface is NOT the same point set: chords fall elsewhere, inside the same 0.3 mm bar.
+**TRIAL RESULT 2026-12-28 (rule A, reader `rvt-ifc-20t`, rows `z1` against `y0`; private `all20t.log`, `tris20t.log`).**
+Triangles in each file's face sets (a shape counted once, however many elements show it): HVAC 297,715 -> 253,888
+(14.7 % fewer), Plumbing 1,349,239 -> 1,266,584 (6.1 %), public S05 3.2 %, Lighting 2.6 %, Electrical 2.5 %.
+Refusals the same on all five. Three of five pass 3 %: worth a patch.
+
+## §RVT-CYL-STEPS — SPEC 2026-12-28, written before the full run (reader patch 0020, rule A of §RVT-CYL-ROUND)
+**Change (rvt-rs `src/research/native_saved_mesh.rs`, `tessellation_axis`, the one function all four cylinder
+callers use):** the axis is the outline's own points, each span of theirs cut evenly into as many steps as the
+caller's step asks (at least one). It was: even steps over the whole axis, and the outline's points beside them.
+Along the axis (patch 0019) nothing changes: one step a span already.
+**Pass rule, all 19 models, rows `z1` against `y0` (the 0019 stack):**
+- CS1 lost 0 on the board. A body the board prints as lost is a loss, unless 400,000 points of its mesh BEFORE
+  the patch are over its bar too (the board's 400 points: §RVT-CYL-V-ROWS); each such case is named in the result.
+- CS2 no changed body lies farther from Revit's body than before by more than 0.05 mm on the board's corner
+  measure; each changed body's surface within 0.1 % of its own before; a body closed before is closed after.
+- CS3 none newly refused; no element appears or goes.
+- CS4 the triangles fall in total. Elements with MORE triangles than before are counted and printed (two spans
+  each just over the step take four steps where three even ones did): a count, not a fail, if the total falls.
+- A model with no changed drawing = NO-OP, never a pass.
+**Witness W-RVT-CYL-STEPS** (`viewer/tests/witness_rvt_cyl_steps.py`): the judge of W-RVT-RULED-V-GRID under this
+name on a public sample, with one difference stated in it: an element with more triangles is counted, not failed.
+Then the wasm, the page witness, README and script rows.
