@@ -158,3 +158,27 @@ own export; rows `d1`, `d2`):**
   19 models, lost 0, the changed-but-still-off read too. Whether a public sample holds such an element is not yet
   known: the four other Jebel models and the public twelve were not run.
 - **The 11 held by the closed-mesh rule** are upstream's deliberate stop; not touched.
+
+## §RVT-SAMPLES-WIDE — SPEC 2026-12-28, written before the code (reader patch 0017)
+**Issue:** §RVT-SAMPLES-DISAGREE: 34 Jebel boxes stand on "shared edge surface samples disagree" alone. On Signage
+the two faces' samples of one edge differ by 0.17 to 0.22 mm on 24 elements; a trial at 0.25 mm made 13 right by
+both measures, lost 0, and a trial at 1.5 mm drew one body that is not right.
+**Change (`research/native_saved_mesh.rs`, the shared edge of a curved face and a flat one):** where a sample fails
+the strict test (1e-7 ft), it is accepted when the two lie within `SHARED_EDGE_WIDE` = 1e-3 ft (0.3 mm, the stack's
+one wide figure, patch 0015's `RING_WIDE`), and the mesh is MARKED. The strict test is tried first and is untouched,
+so an edge that agreed before reads as before.
+**Admission (`ifc/saved_meshes.rs`):** a marked mesh is kept only where it CLOSES (the test upstream's own spline
+rule uses); else the element keeps what it had, with the reason "a mesh whose shared edge agrees only at the wide
+limit doesn't close". A wall keeps its own solid where its mesh is marked (as patch 0015 has it).
+**Claims, witness W-RVT-SAMPLES-WIDE (all 19 models read once; control = the same stack without 0017):**
+- SW1 nothing else moves: every element whose drawing changes named "shared edge surface samples disagree" in the
+  control. Else FAIL.
+- SW2 Signage: at least 13 leave their box (the trial's count at 0.25 mm); the count printed per model.
+- SW3 lost 0 on the hardened board (a room by rule RF); the changed elements that stay "off" are read too, and none
+  is farther from Revit's body than before.
+- SW4 every newly drawn body is closed and its surface is within 1 % of Revit's.
+- RED the control reader refuses every one of them. A witness that judged nothing prints INCONCLUSIVE.
+- Public witness: a public element with this stop, if the 19 hold one; if none, the witness says so (NO-OP on public
+  files, not PASS) and the proof is the private board, counts only.
+- Cost printed per changed model: triangles and IFC bytes, before and after.
+Any FAIL = no push.
