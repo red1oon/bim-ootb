@@ -42,12 +42,22 @@ Owner 2026-12-27, one detail at a time, then: "decide for me, as your logic is a
 ## §3 Built / not built (rewrite at each close)
 | part | state |
 |---|---|
-| `stair_geom.js`; the row folded, undone, saved; history, outliner, labels; `w=` and `z=`; level edit recounts | see §4 |
-| The Stair tool: two clicks, the outline under the hand, the type field | see §4 |
-| Export: IfcStair holding IfcStairFlight | see §4 |
-| The hole in the slab above (decision 3) | see §4 |
-| The three "does not fit" flags (decision 6) | see §4 |
-| Rails, landings, turns, stair types from a file, copy and paste of a stair | NOT in this step |
+| `stair_geom.js`: the count, the outline, the solid, the refusals | BUILT · W-STAIR S1 S2 S3 S7 |
+| The row `GEOM_STAIR`: folded, undone, saved and reopened; history, outliner, labels; `w=`; `h=` refused; a level edit counts the steps again | BUILT · S6 S8 S9 |
+| The Stair tool: two clicks, the true outline under the hand, the type field, the table's values named on the row (`defaults`) | BUILT · S4 S5 · W-STAIR-PAGE P1 to P4 |
+| An IfcStairType written with its first stair; the next stair typed the same uses it | BUILT · S4 S10 |
+| Export: IfcStair (no body) holding one IfcStairFlight (the solid; risers, treads, riser height, tread length stated) | BUILT · S10 |
+| Decision 6, placed and flagged: through a wall, foot off its floor, no floor to arrive on. Said in the status line, a toast and `§STAIR-FIT`; judged on the meshes on screen | BUILT · S11. NOT in the "What this edit did" panel (that panel is the grid move's); a wall is named by its number, not yet by its name |
+| Decision 3, the hole in the slab above | **NOT BUILT.** Until it is, a floor above that lies over the flight is SAID (`floor-above-over-it`, S11). What it needs: a cut whose void is turned with the flight (`void.yaw` is made for walls: check it on a slab first), written in the stair's gesture, and a rule that the cut follows the stair when it moves or goes (a door's cut follows through `slide.fillingFid`; see `bonsai_itemdrag.js copyRows`) |
+| The type's values edited after (riser limit, tread, thickness through "Edit type") | wired (`TYPE_EDIT`), NOT witnessed |
+| Mirror of a stair; copy and paste of a stair; rails, landings, turns; stair types read from an opened file; the ModellerGuide's words | NOT in this step |
 
-## §4 Results
-(written when the witnesses have run)
+The fit check's four distances are decided here, not measured: a wall counts when its plan reaches more than 0.02 m into the flight's and they share more than 0.05 m of height; a floor serves a level when its top is within 0.5 m below it and 0.05 m above it.
+
+## §4 Results (2026-12-27, local commits on `feat/stairs-straight-flight`, not pushed)
+- **W-STAIR** `modeller/tests/witness_stair.js`: 24 / 0. RED control `MODELLER_SRC=<main>/modeller`: 0 / 1 (S0). The witness's volumes come from its own arithmetic, not from `stair_geom.js`.
+- **W-STAIR-PAGE** `modeller/tests/witness_stair_page.js`: 5 / 0 on the Duplex as opened (Level 1 to Level 2, rise 3.1: 16 risers of 193.75, run 3.75).
+- The change gate (`code-facts impact --changed --gate`): see MODELLER_MASTER's RESUME block for the count at the close.
+- `witness_clipboard.js` printed no `verdict=` word, so the one runner read its pass as NO-VERDICT (on main too): the word is added.
+- Seen and not caused here as far as measured: the page error `Cannot read properties of null (reading 'exec')` in the TYPED part of W-COLUMN-PAGE and W-BEAM-PAGE when their two pages run side by side (2 of 3 runs, then 1 of 2); 0 of 2 on main and 0 of 2 here when the part runs alone. It is the untraced error MODELLER_MASTER lists. Not traced here.
+- On this machine `~/.cache/puppeteer` is gone: page witnesses ran with `PUPPETEER_EXECUTABLE_PATH` set to the Playwright Chromium already on disk.
