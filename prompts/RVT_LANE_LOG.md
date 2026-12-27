@@ -383,3 +383,28 @@ itself reports no fall); INCONCLUSIVE on a file the patch does not change.
   no big file given), the tab's entities 19,217 = the native reader's.
 - **For the board (lane §6 item 6):** 400 points a body is too few for a long thin body; a count can move by
   the sample alone. Not changed here: a change of the judge needs its own spec and RED.
+
+## §RVT-CYL-ROUND — SPEC 2026-12-28 of a measure and a trial, written before the trial (the steps round a cylinder)
+**Issue:** §RVT-CYL-GRID found the cylinder grid makes 1.5 to 5.9 times the steps round its axis that its chord
+bar asks. Read in the reader: the points on an arc edge are the FILE's own (the edge's stored points, Revit's);
+the grid then adds its own even steps over the whole arc, and takes the union. A file point and a grid step that
+fall close together make a sliver each.
+**Step 0, measured (study probe, the 30 heaviest of four classes, patch 0019 on; private `cyl_round2.log`):**
+triangles of the cylinder grid faces under three rules, as a share of the element's whole body saved:
+| rule | pipe fittings | duct fittings | light fixtures | cable trays |
+|---|---|---|---|---|
+| A: keep the file's points; add even steps only inside a file span wider than the bar | 5.4 % | 13.2 % | 0.0 % | 16.9 % |
+| B: the bar's even steps only; the file's points on the arc dropped | 16.0 % | 18.0 % | 62.8 % | 35.2 % |
+- The light fixtures are one half cylinder of radius 0.83 mm with 12 file points: all of their steps are the
+  file's own, so rule A changes nothing there. Rule B would draw it with 2.
+- Rule B drops data the file holds; rule A drops only what the reader added. **Rule B is not taken here: it is a
+  choice for the owner** (it trades Revit's own edge points for the reader's 0.3 mm chord bar).
+- A third rule, the file's points alone, is refused: its error grows with the radius (15 degrees a step is 0.57 mm
+  on a 67 mm pipe and 86 mm on a 10 m curved wall).
+**Trial (rule A, product stack, no ship yet):** one function gives the steps round at every place that asks
+(the grid, the strips, the bands, the flat face beside), reader `rvt-ifc-20t`, rows `z1`, on four Jebel service
+models and one public sample. Read: triangles before and after, refusals, drawings changed.
+- Worth a patch if the whole-model saving is 3 % or more on at least two of the five AND no element is newly
+  refused. Then its own spec (all 19, the board, lost 0, none farther from Revit's body, surface within 0.1 %).
+- Under that: recorded as a finding, no patch; the lane moves to its next item.
+- Unlike 0019 the surface is NOT the same point set: chords fall elsewhere, inside the same 0.3 mm bar.
