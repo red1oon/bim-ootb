@@ -11,7 +11,7 @@ const find = m => { for (const b of [ROOT, process.env.HOME + '/bim-compiler', p
 const SB = require(path.join(ROOT, 'viewer', 'standin_box.js')), initSql = find('sql.js');
 let fail = 0, judged = 0; const check = (id, ok, d) => { judged++; if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + id + ' | ' + d); };
 (async () => {
-  if (!initSql) { console.log('§W_RVT_REFUSE_MERGE VERDICT INCONCLUSIVE sql.js not found'); process.exitCode = 2; return; }
+  if (!initSql) { console.log('§W_RVT_REFUSE_MERGE_VERDICT INCONCLUSIVE sql.js not found'); process.exitCode = 2; return; }
   const SQL = await initSql(), BOX = 'partition_element_record_bbox', PS = 'RvtElementRecordGeometry';
   const mk = () => { const d = new SQL.Database(); d.run('CREATE TABLE element_psets (guid TEXT, pset TEXT, name TEXT, value TEXT)'); return d; };
   const put = (d, g, src, why) => { d.run('INSERT INTO element_psets VALUES (?,?,?,?)', [g, PS, 'BodySource', src]); if (why) d.run('INSERT INTO element_psets VALUES (?,?,?,?)', [g, PS, 'SavedMeshRefusal', why]); };
@@ -33,5 +33,5 @@ let fail = 0, judged = 0; const check = (id, ok, d) => { judged++; if (!ok) fail
   check('F1_WIRED', /SB\.leftOut\(r\[0\], A\._rvtRefusedCache\)/.test(room), 'nf_room.js _buildShapeMeshes (every Find highlight) asks leftOut');
   const src = fs.readFileSync(path.join(ROOT, 'viewer', 'streaming.js'), 'utf8');
   check('WIRED', /_rvtRefusedCache = window\.StandinBox\.refusedOf\(A\.db, A\.dbQuery, A\._rvtRefusedCache\)/.test(src) && !/_rc\.db !== A\.db/.test(src), 'streaming.js asks refusedOf on every pass');
-  console.log('§W_RVT_REFUSE_MERGE VERDICT ' + (fail ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fail); process.exitCode = fail ? 1 : 0;
+  console.log('§W_RVT_REFUSE_MERGE_VERDICT ' + (fail ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fail); process.exitCode = fail ? 1 : 0;
 })();
