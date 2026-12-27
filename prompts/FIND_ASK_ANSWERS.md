@@ -262,3 +262,38 @@ open state, left alone.
   Docs page `AskFirstSteps` now carries the cost step (BIMCompiler #165 + safe deploy).
   - Side observation, NOT this lane: Terminal ARC vs MEP clashes read 114 live vs 107 on the local split
     files — consistent with the repo-vs-OCI `Terminal_meta.db.sql` transform drift noted in §K.1.
+
+## §FILM-ASK-FINDINGS (2026-12-27) — seen while filming "Viewer Ask, first steps" on the live Viewer (not fixed; film take only)
+Live page `viewer.html?db=…Terminal_extracted.db&ghost=1`, desktop 1600×700, fresh profile; builder bim-compiler `scripts/film_viewer_ask_first_steps/`,
+log `~/.cache/film_viewer_ask/logs/take.log`.
+
+### F1 — a new answer card lands below the visible list
+- **Expected:** after a question runs, its answer card is on screen (guide `docs/AskFirstSteps.md`: "A second card: …", "A third card: …").
+- **Happened:** the list keeps its scroll at the top; from the second answer on, the newest card is partly or wholly hidden until the user scrolls the list.
+- **Logged:** `§TAKE_STEP clash … newest_card_visible_before_scroll=false`, same for `exit` and `sched` (`cost`, the first card: true).
+- **Reproduce:** open Terminal, press F, Ask, run `cost MEP` (materials), then `clash ARC MEP`, then `exit`: the third card is not visible.
+- **Where:** `viewer/find_ask.js` `_render()` replaces `ui.answers.innerHTML` and never scrolls to the new child (`#find-ask-answers`, max-height 40vh).
+
+### F2 — the status line keeps "Loading Find…" after Find is open
+- **Expected:** the message goes once the Find panel is up.
+- **Happened:** "Loading Find…" stays at the bottom through opening Find, Ask and the first answer, until another message ("Spatial index ready", from the clash run) replaces it.
+- **Reproduce:** open Terminal, wait for DONE, press F, watch the status line.
+- **Where:** `viewer/main.js` `_navProxy` sets `ui_loading_find` and neither it nor the real `openFindPanel` writes the status again.
+
+### F3 — a long element name runs out of the answer card
+- **Expected:** the whole answer is readable on the card.
+- **Happened:** the exit card's second line is cut at the panel's right edge: "Side_opening_ElevatorLift_Door_with_Call_but…" (the name has no spaces, so it does not wrap).
+- **Reproduce:** open Terminal, Ask, run "Find path to exit (worst-case room)"; answer text is `§ASK_ANSWER id=exit_path … "exit":"Side_opening_ElevatorLift_Door_with_Call_buttons_9478:12000 x 2290 Opening:1245884"`.
+- **Where:** card markup in `viewer/find_ask.js` `_render()` (no `overflow-wrap`).
+
+## §FILM-ASK-FIX (2026-12-27) — the three findings above; Witness: `viewer/tests/witness_ask_cards.js` (W-ASK-CARDS)
+- **F1** A run that adds an answer scrolls the list so the NEW card is on screen (its whole height, or its top when taller than the list). Only an added answer
+  scrolls: a redraw of the suggestions or of the same answers leaves the user's scroll where it is.
+- **F2** `Loading Find…` goes once Find is open: the status line says again what it said before the key — only while it still holds the loading text
+  (a later message is not overwritten).
+- **F3** A card wraps a word longer than its width (`overflow-wrap:anywhere`): no line of a card is wider than the card.
+- Witness claims, on Terminal at 1600×700: F1 visible height / card height of each new card (materials, clash ARC MEP, exit) = 1; F1-keep scrollTop set by
+  the user is unchanged by a suggestion redraw; F2 status after Find is open ≠ `Loading Find…` (and it DID show it: else INCONCLUSIVE); F3 widest
+  (scrollWidth − clientWidth) over every card node = 0, on an exit card that holds a word of ≥ 40 characters (else INCONCLUSIVE).
+- **Measured** (real GPU, headless): before the fix F1 178/181 and 0/260 px, F2 status `Loading Find…`, F3 114 px cut off (6 claims: 4 fail); after, 181/181 and
+  277/277 px, the earlier `DONE — …` line, 0 px (verdict PASS 6/0).
