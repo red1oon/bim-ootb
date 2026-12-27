@@ -41,6 +41,7 @@ No server, no installer.
 | [Talk / Ask](https://red1oon.github.io/bim-ootb/nl/) ([watch film](https://youtu.be/j6opaFR-0d4)) | Typed or spoken questions, no AI model ([guide](https://red1oon.github.io/BIMCompiler/NLGuide/)) | [`nl/`](nl/) |
 | [PDF editor](https://red1oon.github.io/bim-ootb/pdf/) ([watch film](https://youtu.be/s5vebdFe3qw)) | Edit a PDF in place, nothing uploaded | [`pdf/`](pdf/) |
 | [Light spreadsheet](https://red1oon.github.io/bim-ootb/xls/) ([watch film](https://youtu.be/mYgU-SNeZn4)) | Edit an .xlsx where it stands | [`xls/`](xls/) |
+| [OplogPic, light photo editor](https://red1oon.github.io/bim-ootb/oplogpic/) ([watch film](https://youtu.be/55Ae_aNpzTw)) | Paint with layers in the browser, every stroke undoable; PNG and PSD export | [`oplogpic/`](oplogpic/) |
 | [CAPEX dashboard](https://red1oon.github.io/bim-ootb/capex/) ([watch film](https://youtu.be/wkA_szYgABw)) | Project capital spending, executive view | [`capex/`](capex/) |
 | [e-Invois check](https://red1oon.github.io/bim-ootb/einvois/) ([watch film](https://youtu.be/oiYojCa6eQg)) | Malaysian e-invoicing: does it apply to me? | [`einvois/`](einvois/) |
 | [OpenBIM readiness](https://red1oon.github.io/bim-ootb/readiness/) | Assessment toolkit (research instrument) | [`readiness/`](readiness/) |
