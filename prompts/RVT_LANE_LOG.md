@@ -450,3 +450,24 @@ tree is back at the eleven patches; no witness file was added.
   grids of `native_parametric_mesh.rs`), judged closed for closed; and a surface bar set from the chord bar, not
   0.1 %. For 3.5 %. The larger part of the excess is elsewhere: the file's own 12 points on a 0.83 mm half
   cylinder (light fixtures, rule B, the owner's choice) and the revolved faces (48 % of a pipe fitting, not read).
+
+## §RVT-REV-GRID — MEASURE 2026-12-28, no product change (the revolved faces of pipe fittings)
+**Issue:** §RVT-CYL-GRID left the revolved faces unread: 48 % of the triangles of the 30 heaviest pipe fittings.
+**Measured (study probe, switch `RVT_ENV_DBG=1`, new line `§AXIS_DBG` in `native_parametric_mesh.rs` `face_grid`;
+private `runs/boxes3/rev_axis.log`):** 60 revolved faces (elbows), 59,136 triangles, every one a plain grid.
+| the commonest face (44 of 60) | steps made | the chord bar's even steps | outline points inside |
+|---|---|---|---|
+| along the bend (197 mm) | 12 | 9 | 3 |
+| round the tube (123.5 mm) | 40 | 16 | 27 |
+- **Round the tube the face makes 2.5 times what its own bar asks.** The 27 outline points are the steps of the
+  cylinder beside it, handed over on their shared edge (the file's 12 points and the cylinder's own even steps);
+  the revolved face then adds its 16 even steps to them. Each face adds its own steps to what its neighbour made.
+- The grids' triangles under three rules: made 59,136; the bar's even steps alone 18,288; the outline's spans cut
+  only where wider than the bar 42,432.
+- **So the fault is one, not two:** no one owns the points of a shared round edge. §RVT-CYL-STEPS failed for the
+  same reason from the other side (the cylinder changed its steps, the revolved face did not, 1,882 bodies opened).
+- **Next, its own spec (not written here):** the points of a round edge are set ONCE, from the file's points cut to
+  the chord bar, and every face on that edge takes them and adds none: cylinder, revolved, cone, and the flat face.
+  Estimate from the two measures, for a pipe fitting: the revolved faces 40 -> 24 steps round, the cylinders
+  28 -> 24: about a quarter of its triangles. An estimate until built. Pass rule to write then: closed for closed,
+  lost 0, the surface bar taken from the chord bar.

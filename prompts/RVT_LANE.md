@@ -113,9 +113,11 @@ as shown in early rvt film"*.
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
 1. **The face grid, what is left** (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
    The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
-   bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. Left, in this order:
-   read the revolved faces (48 % of a pipe fitting's triangles); then one rule for both sides of a shared round
-   edge. Light fixtures (22 % of the excess) are the file's own edge points: see "Waiting on the owner".
+   bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
+   were then read (§RVT-REV-GRID): round the tube an elbow makes 40 steps where its bar asks 16, the cylinder's
+   steps plus its own. ONE fault: no one owns the points of a shared round edge. Next: spec that rule (the edge's
+   points set once from the file's, every face on it takes them); estimate a quarter of a pipe fitting's triangles.
+   Light fixtures (22 % of the excess) are the file's own edge points: see "Waiting on the owner".
 1b. **Jebel's 115 boxes** (§RVT-BOXES-LEFT, less the 24 of 0017 and 0018): 22 three-sided patches
    (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
    4-corner face against Revit's exact face); 12 open trim loops. Each its own spec, none a limit.
@@ -190,6 +192,7 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | §RVT-CYL-GRID | measure: rows along the axis are the trays' excess (98.5 %); fittings and fixtures are round it |
 | §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
+| §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
