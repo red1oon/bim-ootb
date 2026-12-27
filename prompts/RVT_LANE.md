@@ -125,7 +125,7 @@ as shown in early rvt film"*.
 3. **Real bodies not right** (§RVT-LOST-28): a member Revit cuts by its neighbour while the saved shape is uncut
    (S12's 24 columns at a steel connection, §RVT-STEEL-CONNECTION; S06's pilaster at a wall, §RVT-ENVELOPE-SLACK), S09's 53 air terminals, the layered walls of S08 and S11, the floor notch.
 4. **The Modeller's Viewer-database export** loses the grid table, the length unit and 169 names
-   (W-RVT-SAVEDB-REOPEN fails on it). Local branch `fix/modeller-viewerdb-export-keeps-model`, never pushed.
+   (W-RVT-SAVEDB-REOPEN fails on it). Branch `fix/modeller-viewerdb-export-keeps-model`, no pull request yet.
 5. **The overlay's first slice** (`BimOotb_RvtFamilyParams` + `BimOotb_RvtFlip`, witness W-RVT-OVERLAY-TRAVEL),
    after 4: an overlay written through a save that loses tables proves nothing. Design: §RVT-RICH-DATA.
 6. **The board's rules** (spec with its RED before any count changes): a seam; a body that equals Revit's stated
@@ -139,10 +139,11 @@ as shown in early rvt film"*.
 reader may drop the file's own points on a tiny arc where its 0.3 mm chord bar asks fewer (§RVT-CYL-ROUND rule B);
 the concept map as a table of the Code Dictionary is a request left with the JASAD lane.
 
-**Local branches never pushed (look before pruning; `git worktree list`):** `fix/import-free-meshes` (the IFC
-import's leak fix, owner said proceed), `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
-`rvt/extruded-parity`, `feat/rvt-import-weld`; and `feat/rvt-pin-caf4e529` + `rvt/pin-caf-w1..w4`, superseded
-by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
+**Lane branches with no pull request (uploaded 2026-12-28 for the move, so both sides can fetch them):**
+`fix/import-free-meshes` (the IFC import's leak fix, owner said proceed), `fix/import-skip-geom-by-body`,
+`feat/rvt-hermite-shapes`, `rvt/extruded-parity`, `feat/rvt-import-weld`,
+`fix/modeller-viewerdb-export-keeps-model` (item 4); and `feat/rvt-pin-caf4e529` + `rvt/pin-caf-w1..w4`,
+superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the luggage, `windows_move/uncommitted/`).
 
 ## 7. This machine: rules that each cost a session
 - A reader run on a file over 500 MB: `flock ~/.cache/rvt_bridge/bigfile.lock systemd-run --user --scope -q
