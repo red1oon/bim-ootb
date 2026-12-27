@@ -1424,7 +1424,7 @@ self.addEventListener('install', (event) => {
             .catch(err => console.warn('§SW_PRECACHE_SKIP', url, err.message))
         )
       )
-    ).then(() => OfflineSet.onInstall(_installSet)).then(() => self.skipWaiting())
+    ).then(() => self.OfflineSet.onInstall(_installSet)).then(() => self.skipWaiting())
   );
 });
 
