@@ -312,3 +312,44 @@ faces would hold with ONE row along the axis between outline points (computed fr
 - An element with no `§CYL_DBG` line = NO-OP for this measure, never a pass: its excess is elsewhere.
 - Not judged here: whether fewer rows keep each body right against Revit's export. That is a patch's spec
   (all 19 models, lost 0, surfaces unchanged), written only if the claim holds.
+**RESULT 2026-12-28 (study probe from the copy-free index; private `runs/boxes3/cyl_read.log`, `cyl_round.log`).**
+The 30 heaviest elements of four classes, triangles by the kind of face that made them:
+| class (model) | cylinder grid | flat | other | rows along (median) | one row would remove |
+|---|---|---|---|---|---|
+| cable tray runs (Lighting) | 99.7 % | 0.3 % | 0 | 87, on runs of 86.9 ft | 98.5 % |
+| pipe fittings (Plumbing) | 38.1 % | 14.0 % | 47.8 % revolved | 1 | 0 |
+| duct fittings (HVAC) | 57.6 % | 30.3 % | 12.0 % cone | 1 | 0 |
+| light fixtures (Electrical) | 75.7 % | 23.6 % | 0.7 % revolved | 1 | 0 |
+- **The claim HOLDS on the trays only.** The 31.8 m run is a round tube, radius 50 mm, as four quarter cylinders:
+  each 16 steps round and 105 rows along (104.4 ft), 3,360 triangles; four of them and two flat ends = the 13,532.
+  With one row along: 4 x 32 + 92 = 220 (Revit's 108). The 30 runs: 270,336 on the board, Revit's 3,240.
+- **The claim FAILS on fittings and fixtures** (their cylinders are shorter than a foot: one row already). There
+  the count is ROUND the axis: the grid takes every outline point as a step beside the steps its chord bar asks.
+  Steps made against steps the bar asks: light fixtures 5.87 times, cable trays 1.79, pipe fittings 1.72, duct
+  fittings 1.45. The light fixtures: 16,620 lines are one half cylinder of radius 0.83 mm, 0.8 mm long, in 12 steps
+  where the bar asks 2 (its two arcs come with 12 points each).
+- A face's line is printed about three times an element (the reader meshes a face again for each flat face beside
+  it), so the shares are sound and the absolute sums are not: the board's own figures are used for those.
+- Not judged: the revolved faces of the pipe fittings (48 %); who sets the points of an arc edge.
+- **Next:** patch 0019, the rows along the axis (§RVT-CYL-V-ROWS below). After it, its own spec: the points of an
+  arc edge (the steps round), which the flat face beside it shares, so both sides change together.
+
+## §RVT-CYL-V-ROWS — SPEC 2026-12-28, written before the code (reader patch 0019)
+**Issue:** a cylinder is straight along its axis, yet the reader's cylinder grid takes a row every foot along it
+(`CylinderTessellationProfile.max_v_edge = 1.0`): a 31.8 m tube holds 13,532 triangles for Revit's 108. The reader's
+own strip path already says it: *"V, along which the cylinder is straight, needs no division"*.
+**Change (rvt-rs `src/research/native_saved_mesh.rs`, two places that must stay equal):** the rows along the axis
+are the outline's own points and nothing more: (1) `cylinder_face_with_shared_edges`, the grid's `v_values`;
+(2) `refined_plane_edge`, where the flat face beside a cylinder takes the cylinder's rows for their shared edge.
+The steps round the axis, the strip path and the band path are not touched.
+**Pass rule, all 19 models against the 0018 stack (rows `y0` against `x9` / `x8`):**
+- CV1 no element right before is not right after (lost 0); none lies farther from Revit's body than before.
+- CV2 each changed body: surface and extents its own before within 0.1 %; a body closed before is closed after.
+- CV3 the same elements carry a refusal before and after: no body is traded for a box, none gained by chance
+  without being judged on the board.
+- CV4 triangles fall on the changed bodies; no element has more than before.
+- A model with no changed drawing = NO-OP, printed as such, never a pass.
+**Witness W-RVT-CYL-V-ROWS** (`viewer/tests/witness_rvt_cyl_v_rows.py`): CV2 to CV4 on a public sample read before
+and after, with the RED controls of W-RVT-RULED-V-GRID (one surface changed by 1 % must fail; a file against
+itself reports no fall); INCONCLUSIVE on a file the patch does not change.
+**Then:** the tab's wasm rebuilt, the page witness on a public sample, `README-RVT.md` and `patch_rvt_rs.sh` rows.
