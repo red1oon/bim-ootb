@@ -434,7 +434,7 @@ function _scalar(db, sql, params) {
     var at = function (w) { return Number(_scalar(db, "SELECT COUNT(*) FROM C_ProjectLine WHERE c_project_id=? AND " + w, [projId]) || 0); };
     var nTask = at("COALESCE(c_projecttask_id,0)>0"), nPhase = at("COALESCE(c_projectphase_id,0)>0"), nOwn = at("COALESCE(c_projecttask_id,0)=0 AND COALESCE(c_projectphase_id,0)=0");
     var level = (nTask || nPhase) && !nOwn && (lv == null || lv === 'P') ? (nTask ? 'T' : 'A') : lv;
-    if (level !== lv) DictSave.update(db, 'C_Project', { ProjectLineLevel: level }, { C_Project_ID: projId });
+    if (level !== lv) DictSave.update(db, 'c_project', { projectlinelevel: level }, { c_project_id: projId });
     notes.push('§PROJ_LINE_LEVEL project=' + building + ' level=' + level + ' was=' + lv + ' taskLines=' + nTask + ' phaseLines=' + nPhase + ' projectLines=' + nOwn);
 
     // roll up project — legacy's own rule set (line amount, margin, defaults, updateHeader) replaces the fold's rounded per-phase sums (§12.1 D2)
