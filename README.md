@@ -19,6 +19,8 @@ No server, no installer.
                               └──────────── one signed operation log ────────────┘
 ```
 
+**The Trilogy (Viewer, Modeller, ERP) is the main line.** It is being checked for Beta on the [Beta check sheet](https://red1oon.github.io/BIMCompiler/BetaCheckSheet/); none is Beta yet. Everything else is Alpha.
+
 ## Start by what you want to do
 
 | I want to... | Open | Guide | Code |
