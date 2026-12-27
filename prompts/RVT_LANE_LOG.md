@@ -69,3 +69,60 @@ Private logs `runs/boxes3/`: `all16.log`, `chg16.log`, `board16.log`, `es3.log`,
 - **In the page:** the rebuilt wasm (`6a4924e3f3673da6`, patch set `3589478c909db814`) on S06 in a headless tab:
   19,217 entities, equal to the native output (W-RVT-OPEN PASS partial: A, C). `page16_open.log`.
 - **Not done:** the released instrument (the owner's call, as for 0012 to 0015).
+
+## §RVT-TRIM-SIDE — TRIAL 2026-12-28, no product change ("missing rectangular trim side": 22 Jebel boxes, Electrical)
+**Issue:** 22 Electrical boxes (19 alarms of two types, 3 light fixtures of one type) and 4 light fixtures of public
+S12 name "missing rectangular trim side". Is it one limit, as patches 0013 and 0016 were?
+**Measured from the copy-free index (study reader, line `§TRIM_DBG`; private `runs/boxes3/`, `trim_*.log`):** in every
+case the face has three edges, and the side with no edge is ONE POINT of the surface (its length reads 0 to 2e-14 ft):
+a three-sided patch. Kinds: a ruled surface whose two profiles start at one point, a Hermite surface, a cone at its
+tip. The reader accepts a side with no edge only on a surface of revolution at its pole, or on a ruled surface whose
+profile is saved as a point.
+**It is a chain, not a limit (study reader, each stop lifted in turn; nothing of it is product):**
+| stop lifted | what shows next |
+|---|---|
+| a side with no edge is accepted where the surface is one point along it (checked at three places) | "surface normal is singular": the normal is asked at that point |
+| the normal there is taken from just inside the face | S12: "trim outside surface envelope". Electrical: "noncollapsed degenerate parametric triangle" and "shared curved edge leaves adjacent plane" on 19 |
+| S12 only: the trim allowed past the envelope | the 3 decode, but the trim lies 2.9e-4 past a range of 9.3e-4, a third of it: NOT rounding, and the reader then moves it onto the edge. Not judged against Revit |
+- **None of the 22 stands on this reason alone:** all 22 also name "shared edge surface samples disagree" (measured
+  on 2026-12-27 as a companion), 19 of them "too many trim loops".
+- **So no patch from it.** What these elements need is the mesher's support for a three-sided patch on any surface
+  kind (the side, its normal, its triangles), which is a piece of work with its own spec, not a tolerance.
+- **For upstream, when the owner wishes (nothing drafted):** public S12 shows it alone on 3 light fixtures.
+- **Counted for the queue:** Jebel's 139 boxes hold 22 of this kind. They stay boxes.
+
+## §RVT-DISCARDED-SAMPLE — FINDING 2026-12-28, no product change ("boundary sample was discarded by triangulation")
+**Issue:** 20 Jebel boxes stand on this reason alone (Lighting 19: 18 of one type and 1 furniture; Structure 1), and
+4 public elements (S08 3, S11 1). Is it rounding?
+**Measured from the copy-free index (study reader, lines `§DISCARD_DBG`, `§DISCARD_SHAPE`; private `runs/boxes3/`,
+`disc_*.log`):** no. The stop is in the triangulation of a FLAT face: a corner of the outline is in no triangle and
+cannot be put back on an edge. In every case judged (Lighting 19, S08 3, S11 1) **the outline crosses itself as the
+reader builds it**, so the triangulator can not cover it:
+| model | outline | crossings | the corner left out lies off the nearest triangle edge by |
+|---|---|---|---|
+| public S08 (3) | 4 corners, a bow-tie: 1 triangle where 2 are due | 1 | 3.6 mm |
+| public S11 (1) | 7 corners; the closing edge cuts another | 1 | 31.8 mm |
+| Lighting (18, one shape) | 172 corners, 152 triangles, 17 corners left out | 3 | 0.05 mm |
+| Lighting (1) | 72 corners | 1 | 20 mm |
+- **So it is a decoding question, not a tolerance:** which corners the outline of that face has, and in what order
+  (or whether the face is flat as assumed). Loosening the put-back test would cover a crossed outline with wrong
+  triangles. Not tried.
+- **Next step for it, when taken:** on public S08 (4 corners), compare the face's saved edge records with Revit's own
+  exact face in the Design Transfer View of the same model: which corner or which order differs.
+- Structure's 1 was not run (it names the same reason alone).
+
+## §RVT-BOXES-LEFT — COUNT 2026-12-28: what holds Jebel's remaining stand-in boxes (results tables of the 0016 stack)
+252 elements of the seven models carry a refusal. 111 are no box ("whole drawn by its parts"). The other 141, by the
+reasons each states (the board counts 139 boxes; the two counts are not reconciled):
+| elements | reasons | what is known |
+|---|---|---|
+| 34 | "shared edge surface samples disagree" alone | loosening its limit freed 1 box on 19 models (2026-12-27): another reason shows behind it |
+| 22 | "missing rectangular trim side" with others | three-sided patches, §RVT-TRIM-SIDE |
+| 20 | "boundary sample was discarded by triangulation" | a flat face's outline crosses itself, §RVT-DISCARDED-SAMPLE |
+| 12 | "a trim loop is open or crosses itself" | not looked at |
+| 12 | "a mesh with a B-spline profile doesn't close" | upstream's closed-mesh rule holds them back by design |
+| 12 | "noncollapsed degenerate parametric triangle", "disconnected parametric trim in model coordinates", alone or together | not looked at |
+| 29 | sixteen other reasons, 1 to 5 elements each | not looked at |
+**Reading:** the rounding class is used up (patches 0013 and 0016). What is left are gaps in how a face's outline is
+decoded or meshed, each a piece of work with its own spec. By the objective they rank by count, but none is a
+one-session limit.
