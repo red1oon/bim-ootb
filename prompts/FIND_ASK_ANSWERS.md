@@ -262,3 +262,20 @@ open state, left alone.
   Docs page `AskFirstSteps` now carries the cost step (BIMCompiler #165 + safe deploy).
   - Side observation, NOT this lane: Terminal ARC vs MEP clashes read 114 live vs 107 on the local split
     files — consistent with the repo-vs-OCI `Terminal_meta.db.sql` transform drift noted in §K.1.
+
+## §FILM-ASK-FINDINGS (2026-12-27) — seen while filming "Viewer Ask, first steps" on the live Viewer (not fixed; film take only)
+Live page `viewer.html?db=…Terminal_extracted.db&ghost=1`, desktop 1600×700, fresh profile; builder bim-compiler `scripts/film_viewer_ask_first_steps/`,
+log `~/.cache/film_viewer_ask/logs/take.log`.
+
+### F1 — a new answer card lands below the visible list
+- **Expected:** after a question runs, its answer card is on screen (guide `docs/AskFirstSteps.md`: "A second card: …", "A third card: …").
+- **Happened:** the list keeps its scroll at the top; from the second answer on, the newest card is partly or wholly hidden until the user scrolls the list.
+- **Logged:** `§TAKE_STEP clash … newest_card_visible_before_scroll=false`, same for `exit` and `sched` (`cost`, the first card: true).
+- **Reproduce:** open Terminal, press F, Ask, run `cost MEP` (materials), then `clash ARC MEP`, then `exit`: the third card is not visible.
+- **Where:** `viewer/find_ask.js` `_render()` replaces `ui.answers.innerHTML` and never scrolls to the new child (`#find-ask-answers`, max-height 40vh).
+
+### F2 — the status line keeps "Loading Find…" after Find is open
+- **Expected:** the message goes once the Find panel is up.
+- **Happened:** "Loading Find…" stays at the bottom through opening Find, Ask and the first answer, until another message ("Spatial index ready", from the clash run) replaces it.
+- **Reproduce:** open Terminal, wait for DONE, press F, watch the status line.
+- **Where:** `viewer/main.js` `_navProxy` sets `ui_loading_find` and neither it nor the real `openFindPanel` writes the status again.
