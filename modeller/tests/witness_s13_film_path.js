@@ -78,6 +78,6 @@ runE2E('W-S13-LIVE', async (t) => {
   await ep.close();
 }, { width: 1600, height: 850, noExit: true }).then(r => {
   const c = s => verdict.filter(v => v === s).length;
-  console.log('§S13_LIVE SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE pageErrors=' + ((r && r.errs) || 'see harness'));
+  console.log('§S13_LIVE SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE verdict=' + (c('FAIL') ? 'FAIL' : c('INCONCLUSIVE') || !verdict.length ? 'INCONCLUSIVE' : 'PASS'));
   process.exit(c('FAIL') || c('INCONCLUSIVE') || !verdict.length ? 1 : 0);
 });

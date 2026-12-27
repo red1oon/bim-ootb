@@ -62,6 +62,6 @@ const NOW = '2026-12-27 09:00:00', BUILD = 'Duplex';
     erp.close();
   }
   const n = s => out.filter(v => v === s).length;
-  console.log('§S13_PURE SUMMARY ' + n('PASS') + ' PASS / ' + n('FAIL') + ' FAIL');
+  console.log('§S13_PURE SUMMARY ' + n('PASS') + ' PASS / ' + n('FAIL') + ' FAIL verdict=' + (n('FAIL') || !out.length ? 'FAIL' : n('INCONCLUSIVE') ? 'INCONCLUSIVE' : 'PASS'));
   process.exit(n('FAIL') || !out.length ? 1 : 0);
 })().catch(e => { console.log('§S13_PURE FAIL ' + e.stack); process.exit(1); });
