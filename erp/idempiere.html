@@ -655,7 +655,7 @@
 </div>
 
 <!-- §MANIFEST:BEGIN erp tags (script tags here are written by scripts/gen_manifest.js from erp/modules.json; comments are yours) -->
-<script src="../common/sw_backfill.js?v=1fa2c5b4"></script>
+<script src="../common/sw_backfill.js?v=48804f3a"></script>
 <script src="error_beacon.js?v=9901eb58" onerror="console.warn('§LOAD_FAIL error_beacon.js — field-error capture disabled')"></script><!-- SYSTEM_MONITOR_WIDGETS §H — minimal field-error beacon (G2 seed); loads early to catch boot errors -->
 <script src="vfs_detect.js?v=41669193"></script>
 <script src="seed_key.js?v=cad9fe70"></script><!-- SEAM F10 — the ONE seed IDB key owner (window.ERP_SEED_KEY); before first idb use + system_monitor -->
@@ -762,7 +762,7 @@
 <script src="ad_modelval_bridge.js?v=16aaba98"></script>
 <!-- ABOUT_BOX_CONSOLIDATE.md — the ONE shared About/DIY modal (supersedes migrate_showme + the Install/Migrate
      pills). Mounted from the `showme` pill → AboutDIY.open(). icons.js + overlay_kit loaded above. -->
-<script src="../common/about_diy.js?v=d56737e5"></script>
+<script src="../common/about_diy.js?v=0d419909"></script>
 <!-- MIGRATE_ERP_PICKER.md §SPEC — still loaded: the login front-door tenant picker (ErpPicker.manifest). -->
 <script src="erp_picker.js?v=ca871157"></script>
 <!-- Kanban write path — engine seam (window.ERP) + the lens chrome + the reusable host (publish/persist). -->
@@ -1128,6 +1128,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       } catch (e) { resolve(false); }
     });
   }
+  // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): offline, the ERP needs its books on the device (the cached bundle under the one seed key).
+  window.OFFLINE_DATA = async function () {
+    var books = await idbGet(window.ERP_SEED_KEY), ok = !!books && books.byteLength > 1000;
+    return { label: 'your books', files: 1, missing: ok ? [] : ['the ERP database'], extra: [] };
+  };
   // §PROJ (W-BUNDLE-PROJECTION; TEAMWORK_FRAMEWORK.md §41.2 L4b) - PROJECTED rows are not base data. A module that overlays the in-memory bundle (Team's executor map sets IsActive='N' on Document Action Access rows) registers
   //   {name, unproject(db), reproject(db)}: both SYNCHRONOUS, unproject returns the rows to their base value, reproject puts the overlay back. _persistBundle() is the ONE way the host writes the bundle to the resident cache:
   //   unproject -> export -> reproject (in one synchronous block, so nothing observes the base state), so a snapshot taken under an overlay persists the BASE, never the projection. No table is named here.

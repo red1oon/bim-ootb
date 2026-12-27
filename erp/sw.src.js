@@ -509,6 +509,9 @@ const PRECACHE_ASSETS = [
   // §MANIFEST:END precache
 ];
 
+// §GUARANTEE (OFFLINE_HUB_SW_SCOPE_GAP.md): the whole set a chosen offline device holds; the list is written here by gen_manifest --sw.
+const OFFLINE_SET = [];
+
 // §FIRST-VISIT (OFFLINE_HUB_SW_SCOPE_GAP.md): keep what the page loaded before this worker controlled it (message KEEP_LOADED).
 importScripts('../common/sw_backfill.js');
 
@@ -520,7 +523,7 @@ self.addEventListener('install', (event) => {
           cache.add(url).catch(err => console.warn('§SW_PRECACHE_SKIP', url, err.message))
         )
       )
-    )
+    ).then(() => self.OfflineSet.onInstall([...PRECACHE_ASSETS, ...LOCAL_LIBS]))   // §GUARANTEE: a chosen device takes a version only whole
   );
   // SYSTEM_ADMIN_LANE §6 — GATED RELEASES (no auto-adopt-latest). We DON'T skipWaiting() here: a new deploy
   // installs but STAYS in `waiting` until the System admin clicks Apply in the Release page (→ SKIP_WAITING

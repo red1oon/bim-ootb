@@ -3240,113 +3240,20 @@ async function setupScene(A) {
 
   // ── §S283: PWA Offline Install + CI-Gated Update ──────────────────────────
 
-  // §S283 1.3: Create progress overlay (reuses reportBug styling)
-  function _createProgressOverlay() {
-    var overlay = document.createElement('div');
-    overlay.id = 'pwa-overlay';
-    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:10000;' +
-      'background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:center';
-    var dialog = document.createElement('div');
-    dialog.style.cssText = 'background:rgba(10,10,30,0.97);border-radius:14px;padding:24px 28px;' +
-      'border:1px solid rgba(79,195,247,0.4);font-family:\'Segoe UI\',sans-serif;color:#e0e0e0;' +
-      'max-width:400px;width:90%;text-align:center';
-    dialog.innerHTML =
-      '<div style="font-size:16px;font-weight:700;color:#4fc3f7;margin-bottom:12px">Download \xB7 Run Offline</div>' +
-      '<div id="pwa-status" style="color:#aaa;font-size:13px;margin-bottom:12px">Preparing...</div>' +
-      '<div style="background:#333;border-radius:6px;height:8px;margin-bottom:12px;overflow:hidden">' +
-      '<div id="pwa-bar" style="background:#4fc3f7;height:100%;width:0%;transition:width 0.3s;border-radius:6px"></div></div>' +
-      '<div id="pwa-buttons" style="display:none"></div>';
-    overlay.appendChild(dialog);
-    overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
-    document.body.appendChild(overlay);
-    return {
-      setText: function(t) { document.getElementById('pwa-status').textContent = t; },
-      setProgress: function(p) { document.getElementById('pwa-bar').style.width = Math.min(100, p) + '%'; },
-      close: function() { overlay.remove(); },
-      showButtons: function(html) {
-        var el = document.getElementById('pwa-buttons');
-        el.innerHTML = html;
-        el.style.display = '';
-      },
-      el: overlay
-    };
-  }
-
-  // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): a purposeful choice (button, install, installed app) stores everything and checks it by name.
-  //   The worker half is common/offline_set.js.
-  function _askWorker(msg, onProgress) {
-    if (!navigator.serviceWorker) return Promise.reject(new Error('this browser has no service worker'));
-    return navigator.serviceWorker.ready.then(function(reg) {
-      var worker = navigator.serviceWorker.controller || reg.active;
-      return new Promise(function(resolve) {
-        var ch = new MessageChannel();
-        ch.port1.onmessage = function(ev) { if (ev.data.finished) resolve(ev.data); else if (onProgress) onProgress(ev.data); };
-        worker.postMessage(msg, [ch.port2]);
-      });
-    });
-  }
-  // the open building: its databases must be in IndexedDB; the data files fetched beside them go to the worker
-  async function _openData() {
+  // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): the button, the check and the overlay are common/sw_backfill.js, one for every app.
+  //   The Viewer only says what its data is: the open building's databases must be in IndexedDB; the data files fetched beside them go to the worker.
+  window.OFFLINE_DATA = async function() {
     var urls = Object.keys(A._openedData || {}), missing = [];
     if (A.DB_URL && urls.indexOf(A.DB_URL) === -1) urls.push(A.DB_URL);
     for (var i = 0; i < urls.length; i++) if (!await A._checkCache(urls[i])) missing.push(urls[i].split('/').pop());
     var extra = performance.getEntriesByType('resource').map(function(e) { return e.name.split('?')[0]; })
       .filter(function(u) { return /\/buildings\/.*\.(sql|bin|json)$/.test(u); });
-    return { files: urls.length, missing: missing, extra: Array.from(new Set(extra)) };
-  }
-  async function _offlineState(choose, onProgress) {
-    var data = await _openData();
-    var res = await _askWorker(choose ? { type: 'OFFLINE_CHOOSE', extra: data.extra } : { type: 'OFFLINE_CHECK' }, onProgress);
-    if (choose) data = await _openData();
-    var kept = !!(navigator.storage && navigator.storage.persisted) && await navigator.storage.persisted();
-    var st = { chosen: res.chosen, total: res.total, missing: res.missing, data: data, persisted: kept,
-      ready: res.chosen && !res.missing.length && !data.missing.length };
-    console.log('§OFFLINE_STATE chosen=' + st.chosen + ' files=' + (st.total - st.missing.length) + '/' + st.total + ' data_missing=' + data.missing.length + ' persisted=' + kept + ' ready=' + st.ready);
-    return st;
-  }
-  function _offlineText(st) {
-    var out = st.ready ? 'Ready offline: ' + st.total + ' of ' + st.total + ' app files' + (st.data.files ? ' and this building.' : '. No building is open, so no building is stored.')
-      : 'NOT ready offline: ' + st.missing.length + ' of ' + st.total + ' app files missing' + (st.data.missing.length ? '; building data missing: ' + st.data.missing.join(', ') : '') +
-        (st.missing.length ? ' (' + st.missing.slice(0, 3).map(function(u) { return u.split('/').pop(); }).join(', ') + (st.missing.length > 3 ? ', …' : '') + ')' : '');
-    if (!st.persisted) out += ' The browser has not promised to keep it: it may clear it when storage is low.';
-    return out;
-  }
-  A.offlineStatus = function() { return _offlineState(false).then(function(st) { st.text = _offlineText(st); return st; }); };
-
-  // §S283 1.3: Main offline download entry point
-  async function _startOfflineDownload() {
-    var ov = _createProgressOverlay();
-    try {
-      ov.setText('Storing the app on this device (about 95 MB the first time)...');
-      if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
-      var st = await _offlineState(true, function(p) { ov.setProgress(p.count / p.total * 100); ov.setText('Stored ' + p.count + ' of ' + p.total); });
-      ov.setProgress(100);
-      ov.setText(_offlineText(st));
-    } catch (e) {
-      console.warn('§OFFLINE_DL_FAIL', e.message);
-      ov.setText('NOT ready offline: ' + e.message);
-    }
-    var install = window._installPrompt;
-    ov.showButtons((install ? '<button id="pwa-install" style="padding:8px 24px;margin-right:8px;border:0;border-radius:8px;cursor:pointer">Install app</button>' : '') +
-      '<button id="pwa-done-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>');
-    document.getElementById('pwa-done-ok').addEventListener('click', function() { ov.close(); if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !_isStandalone) _showIOSGuide(); });
-    if (install) document.getElementById('pwa-install').addEventListener('click', function() {
-      install.prompt();
-      install.userChoice.then(function(r) { console.log('§PWA_INSTALL choice=' + r.outcome); window._installPrompt = null; if (r.outcome === 'accepted') window._pwaAccepted = true; });
-      ov.close();
-    });
-  }
-
-  // installing is the choice; an installed app that has not stored yet stores; a chosen device repairs what is missing while online
-  window.addEventListener('appinstalled', function() { console.log('§OFFLINE_CHOICE by=appinstalled'); _startOfflineDownload(); });
-  if (navigator.serviceWorker) (function(run) { if (document.readyState === 'complete') run(); else window.addEventListener('load', run); })(function() {
-    setTimeout(function() {
-      _offlineState(false).then(function(st) {
-        if (!st.chosen && _isStandalone) { console.log('§OFFLINE_CHOICE by=installed-app'); _startOfflineDownload(); }
-        else if (st.chosen && st.missing.length && navigator.onLine) _askWorker({ type: 'OFFLINE_CHOOSE' });
-      }).catch(function(e) { console.warn('§OFFLINE_STATE_FAIL', e.message); });
-    }, 4000);
-  });
+    return { label: 'this building', files: urls.length, missing: missing, extra: Array.from(new Set(extra)) };
+  };
+  if (window.Offline) window.Offline.afterChoose = function() { if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !_isStandalone) _showIOSGuide(); };
+  function _createProgressOverlay() { return window.Offline.overlay(); }
+  A.offlineStatus = function() { return window.Offline.status(); };
+  function _startOfflineDownload() { return window.Offline.choose(); }
 
   // §S283 1.7: iOS guided install overlay
   function _showIOSGuide() {
