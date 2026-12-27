@@ -69,3 +69,24 @@ Private logs `runs/boxes3/`: `all16.log`, `chg16.log`, `board16.log`, `es3.log`,
 - **In the page:** the rebuilt wasm (`6a4924e3f3673da6`, patch set `3589478c909db814`) on S06 in a headless tab:
   19,217 entities, equal to the native output (W-RVT-OPEN PASS partial: A, C). `page16_open.log`.
 - **Not done:** the released instrument (the owner's call, as for 0012 to 0015).
+
+## §RVT-TRIM-SIDE — TRIAL 2026-12-28, no product change ("missing rectangular trim side": 22 Jebel boxes, Electrical)
+**Issue:** 22 Electrical boxes (19 alarms of two types, 3 light fixtures of one type) and 4 light fixtures of public
+S12 name "missing rectangular trim side". Is it one limit, as patches 0013 and 0016 were?
+**Measured from the copy-free index (study reader, line `§TRIM_DBG`; private `runs/boxes3/`, `trim_*.log`):** in every
+case the face has three edges, and the side with no edge is ONE POINT of the surface (its length reads 0 to 2e-14 ft):
+a three-sided patch. Kinds: a ruled surface whose two profiles start at one point, a Hermite surface, a cone at its
+tip. The reader accepts a side with no edge only on a surface of revolution at its pole, or on a ruled surface whose
+profile is saved as a point.
+**It is a chain, not a limit (study reader, each stop lifted in turn; nothing of it is product):**
+| stop lifted | what shows next |
+|---|---|
+| a side with no edge is accepted where the surface is one point along it (checked at three places) | "surface normal is singular": the normal is asked at that point |
+| the normal there is taken from just inside the face | S12: "trim outside surface envelope". Electrical: "noncollapsed degenerate parametric triangle" and "shared curved edge leaves adjacent plane" on 19 |
+| S12 only: the trim allowed past the envelope | the 3 decode, but the trim lies 2.9e-4 past a range of 9.3e-4, a third of it: NOT rounding, and the reader then moves it onto the edge. Not judged against Revit |
+- **None of the 22 stands on this reason alone:** all 22 also name "shared edge surface samples disagree" (measured
+  on 2026-12-27 as a companion), 19 of them "too many trim loops".
+- **So no patch from it.** What these elements need is the mesher's support for a three-sided patch on any surface
+  kind (the side, its normal, its triangles), which is a piece of work with its own spec, not a tolerance.
+- **For upstream, when the owner wishes (nothing drafted):** public S12 shows it alone on 3 light fixtures.
+- **Counted for the queue:** Jebel's 139 boxes hold 22 of this kind. They stay boxes.

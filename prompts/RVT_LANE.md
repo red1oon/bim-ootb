@@ -108,8 +108,9 @@ as shown in early rvt film"*.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **Jebel's 139 boxes, by the reason that stands alone:** "missing rectangular trim side" 22 (Electrical);
-   "boundary sample was discarded by triangulation" 19 (Lighting); then re-count the rest by reason.
+1. **Jebel's 139 boxes, by the reason that stands alone:** "boundary sample was discarded by triangulation" 19
+   (Lighting); then re-count the rest by reason. The 22 of "missing rectangular trim side" are three-sided
+   patches: a chain of stops, no limit to move (§RVT-TRIM-SIDE); they wait for a spec of their own.
    Kit: `~/.cache/rvt_bridge/runs/boxes3/` (`NOTE.txt`; `boxes2/` before it); a shape is tried from the
    copy-free index (`runs/index2/light_<M>`, seconds), and judged only by a whole read.
 2. **Re-take the Find layers measure** on the five service models with today's reader (`runs/find_layers/`).
@@ -172,6 +173,7 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | section | outcome |
 |---|---|
 | §RVT-ENVELOPE-SLACK (0016) | 24 Jebel boxes right (unproven: open edges), lost 0; a public pilaster drawn, not right |
+| §RVT-TRIM-SIDE | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
