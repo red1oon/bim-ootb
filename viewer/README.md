@@ -4,6 +4,8 @@ Open a building (IFC, Revit or a model database) in the browser and look, ask, c
 
 **[Open it](https://red1oon.github.io/bim-ootb/viewer/viewer.html)** · [Viewer guide](https://red1oon.github.io/BIMCompiler/BIMUserGuide/) · [Back to the suite](../README.md)
 
+Film: [ask the building](https://youtu.be/ijcETbx-8Sc) (1:35)
+
 ## Where to start reading
 
 | Job | Files |
