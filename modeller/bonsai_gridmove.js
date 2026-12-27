@@ -81,10 +81,7 @@
       return { commands: commands2, riders: riders2, excluded };
     },
 
-    // §GRIDSCOPE (prompts/GRID_SMART_ELEMENT_SCOPE.md, 2026-07-09 — decided direction, built here):
-    // TWO independent narrowings of grid governance, both applied here, neither touching the shared
-    // (Viewer-used) grid_kinematics.js engine itself:
-    //
+    // §GRIDSCOPE (prompts/GRID_SMART_ELEMENT_SCOPE.md, 2026-07-09): which elements a grid move may take.
     // 1. CLASS ALLOWLIST — furniture/coverings/openings never participate in DIRECT grid attachment (a
     //    couch sitting in a room doesn't drag when the room's wall stretches). Doors/windows are excluded
     //    here too -- they ride via §STRETCH-RIDE (resolved off REAL rel_fills_host edges, sdg_cascade.js),
@@ -160,7 +157,7 @@
     // §GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3): what a drag asks about — every held element with its box, and the lines with their reach. The rule is grid_carry.js's.
     _buildEngine() {
       if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
-      const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
+      const GK = window.GridCarry, turned = e => !!(GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad));
       const flat = e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }), E = this.elementData().map(flat), sets = window.GridCarry.stand(this.elementData(this._FURNITURE).map(flat), E);
       const L = this.gridLines(); if (L.some(l => l.n)) { const M = this._buildMeshByFid(); E.forEach(e => { const m = M[e.guid]; if (m) e.pts = m.geometry.attributes.position.array; e.tilted = e.turned; }); }   // §12: a turned line reads the points
       const WO = window.Bonsai.grid.wingOf, GB = window.__arcGuidByFid; if (WO && GB) E.forEach(e => { const g = GB[e.guid]; if (g != null && WO[g] != null) e.wing = WO[g]; });   // §13: a column knows its wing

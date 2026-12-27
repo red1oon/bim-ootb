@@ -118,7 +118,7 @@
   // §BLOCK-SHIFT (bim-compiler prompts/NEURO_SYMBOLIC_ORDER_CONTRACT.md §14.1, W-BLOCK-SHIFT): line `index` and every later line on `axis` move together, so only the bay before the line
   // changes width. One plane, at = line - band: every vertex at or beyond it travels the vector, every vertex before it stays. Built from plan's helpers, no second mover. Pure.
   // rows: [{ id, cls, params, lo, hi }], lo/hi = the element's extent on the lattice axis, measured from its vertices.
-  // s: { axis, index, lines: lattice positions on the axis, delta, theta (rad), follow: classes that follow when crossing, edgeTol: the engine's own (grid_kinematics.js) }; cascade as plan.
+  // s: { axis, index, lines: lattice positions on the axis, delta, theta (rad), follow: classes that follow when crossing, edgeTol: grid_carry.js's EDGE_TOL }; cascade as plan.
   function shift(rows, s, cascade, ops) {
     var out = { ok: false, why: null, ops: [], commands: [], moved: [], riders: [], stretched: [], stayed: 0, left: [], band: null, at: null };
     if (!(s.index >= 0 && s.index < s.lines.length)) { out.why = 'no line ' + s.index + ' on axis ' + s.axis; return out; }

@@ -237,7 +237,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=d5c7a781" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=57d5e58a" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -288,13 +288,12 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="viewer_db_export.js?v=4cc9886e" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=5dfd8e2b" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
-<!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
-<script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
+<script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<!-- The one rule of a grid move (grid_carry.js) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
-<script src="grid_carry.js?v=8a06e6fd" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="grid_carry.js?v=3315bd20" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
-<script src="bonsai_gridmove.js?v=705c986a" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="bonsai_gridmove.js?v=acff7604" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
@@ -354,7 +353,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=d60bf7e5" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=de08a979" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=2d5a389c" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=29a2d33e" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -3051,7 +3050,7 @@ function _shiftRows(axis, th) {
 let _bayAddP = null;
 function _ensureBayAdd() {
   if (window.BayAdd) return Promise.resolve(true);
-  if (!_bayAddP) _bayAddP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bay_add.js?v=15afe07f'; s.onload = () => { console.log('§BLOCK-SHIFT bay_add.js loaded on first use'); res(true); }; s.onerror = () => { _bayAddP = null; rej(new Error('bay_add.js did not load')); }; document.head.appendChild(s); });
+  if (!_bayAddP) _bayAddP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bay_add.js?v=8791a411'; s.onload = () => { console.log('§BLOCK-SHIFT bay_add.js loaded on first use'); res(true); }; s.onerror = () => { _bayAddP = null; rej(new Error('bay_add.js did not load')); }; document.head.appendChild(s); });
   return _bayAddP;
 }
 window.__gridShift = async (id, delta) => {
@@ -3062,7 +3061,7 @@ window.__gridShift = async (id, delta) => {
   if (Math.abs(delta || 0) < 0.05) { console.log('§EDIT_REPORT NO-OP delta=' + (delta || 0).toFixed(3) + ' — nothing committed, nothing judged'); return null; }
   const info = window.swbGateInfo && window.swbGateInfo(), th = (info && info.theta) || 0, c0 = (info && info.centroid) || { x: 0, y: 0 }, world = m.axis === 'x' ? G.xs : G.ys;
   const lines = world.map(w => (m.axis === 'x' ? window.swToFrame(w, c0.y, th)[0] : window.swToFrame(c0.x, w, th)[1]));   // the same world-to-lattice projection as the walker (_frameDatum)
-  const rows = _shiftRows(m.axis, th), cx = await window.Bonsai.copyCtx(), GK = window.GridKinematics;
+  const rows = _shiftRows(m.axis, th), cx = await window.Bonsai.copyCtx(), GK = window.GridCarry;
   const P = window.BayAdd.shift(rows, { axis: m.axis, index: m.index, lines, delta, theta: th, follow: GM._STRUCTURAL_CLASSES.concat(['IfcMember', 'IfcCovering', 'IfcBuildingElementProxy']), edgeTol: GK.EDGE_TOL }, cx.cascade, cx.ops);
   if (!P.ok) { console.log('§BLOCK-SHIFT refused grid=' + id + ' reason=' + P.why); setStat('FAIL ' + P.why); return null; }
   const travel = window.__blockShiftBreak ? 1.1 : 1;   // falsifier (W-BLOCK-SHIFT SHIFT_BREAK=1): the elements travel a different distance from the lines

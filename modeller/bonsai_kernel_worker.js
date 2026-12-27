@@ -756,7 +756,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
           // no safe correction here — composing a correct rotate→scale→rotate-back for an arbitrary 3-axis
           // tilt is real design work (this file's own §3 "genuinely open question", explicitly out of scope).
           // REFUSE instead: leave the solid UNCHANGED rather than shear it. Tolerance is distance from ZERO
-          // (not the nearest 90°-multiple like yaw above) — see grid_kinematics.js's _hasTilt for why a pure
+          // (not the nearest 90°-multiple like yaw above) — see grid_carry.js's _hasTilt for why a pure
           // roll/pitch has no "safe at 90°" exemption the way in-plane yaw does. Found live-reachable:
           // SampleCastle_ARC.db fids 933/1291/2514/3055 (GRID_ROTATION_GUARD.md §5) — this is defense in
           // depth for those exact fids should a future caller ever route them into a SCALE command.

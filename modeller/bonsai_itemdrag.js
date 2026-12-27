@@ -50,7 +50,7 @@
 //      proximity) and the dims are the filling's OWN measured pre-drag AABB — the very boxByFid snapshot
 //      sdg_cascade.js stretchRide already rides on (extent never changes in a slide; a rigid translate needs no
 //      catalog). Refusals (session → null, logged `§ITEMDRAG §SLIDE REFUSED`): host not WALL-class; host obliquely
-//      yawed/tilted per GridKinematics' OWN _isObliqueYaw/_hasTilt (an oblique host's AABB long edge is not its
+//      yawed/tilted per grid_carry.js's _isObliqueYaw/_hasTilt (an oblique host's AABB long edge is not its
 //      plane — the same §ROTATION-GUARD gridmove applies); host body not a plain axis-aligned box — for a
 //      GEOM_INSERT per Bonsai._insertCutBox's OWN vertex test (a real LOD-300 wall mesh carries its door holes BAKED
 //      IN — no op can translate them; measured 2026-09-10: EVERY real SampleHouse host refuses here, honestly), for
@@ -288,8 +288,8 @@
     if (!hb) return refuse('host has no pre-drag AABB in the session snapshot');
     var hcls = (ctx.classByFid || {})[fe.hostFid];
     if (hcls != null && HOST_CLASSES.WALL.indexOf(hcls) === -1) return refuse('host class ' + hcls + ' is not a WALL (HOST_CLASSES.WALL) — only the wall-face slide is defined');   // unrecorded class (sketched) stays eligible, as in gridmove
-    var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
-    if (!GK || !GK._isObliqueYaw || !GK._hasTilt) return refuse('GridKinematics yaw guard unavailable — cannot verify the host plane is AABB-representable');
+    var GK = _dep(ctx.kinematics, 'GridCarry', './grid_carry.js');
+    if (!GK || !GK._isObliqueYaw || !GK._hasTilt) return refuse('the yaw guard (grid_carry.js) is unavailable — cannot verify the host plane is AABB-representable');
     var pose = hostPose((ctx.placementByFid || {})[fe.hostFid]);
     if (GK._isObliqueYaw(pose.yawRad) || GK._hasTilt(pose.tiltX, pose.tiltY))
       return refuse('host is obliquely yawed / tilted (§ROTATION-GUARD, yaw=' + pose.yawRad + ') — its AABB long edge is not its plane; refusing rather than sliding along an unreal axis');
@@ -548,7 +548,7 @@
     var dw = (ctx.wallByFid || {})[tf] || null, WG = dw ? _dep(ctx.wallGeom, 'WallGeom', './wall_geom.js') : null;
     if (dw && !WG) return refuse('target-unmeasured', 'target #' + tf + ' is a drawn wall but wall_geom.js is not loaded');
     if (dw && dw.P.axis && dw.P.axis.arc) return planIntoArc(ctx, S, dw, WG, CM);   // §8b
-    var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
+    var GK = _dep(ctx.kinematics, 'GridCarry', './grid_carry.js');
     var tpose = dw ? { yawRad: (Math.atan2(dw.P.axis.line[1][1] - dw.P.axis.line[0][1], dw.P.axis.line[1][0] - dw.P.axis.line[0][0]) + (dw.drot || 0) * Math.PI / 180) } : hostPose((ctx.placementByFid || {})[tf]);
     if (GK && (GK._isObliqueYaw(tpose.yawRad) || GK._hasTilt(tpose.tiltX, tpose.tiltY))) return refuse('target-oblique', 'target #' + tf + (dw ? ' is a drawn wall at ' + (tpose.yawRad * 180 / Math.PI).toFixed(1) + '° — the opening box (GEOM_CUT void) is axis-aligned, so an oblique wall would get a skewed hole' : ' is obliquely yawed / tilted (§ROTATION-GUARD) — its AABB is not its plane'));
     if (typeof ctx.canCut !== 'function' || !ctx.canCut(tf)) return refuse('target-not-cuttable', 'target #' + tf + ' cannot take a GEOM_CUT (Bonsai.canCut: not a box, layered or uncut real wall)');
