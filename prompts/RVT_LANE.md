@@ -108,8 +108,10 @@ as shown in early rvt film"*.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **Jebel's 139 boxes, by the reason that stands alone:** "missing rectangular trim side" 22 (Electrical);
-   "boundary sample was discarded by triangulation" 19 (Lighting); then re-count the rest by reason.
+1. **Jebel's 139 boxes: the rounding class is used up** (0013, 0016). What is left, by count (§RVT-BOXES-LEFT):
+   34 "shared edge surface samples disagree" alone (find the reason behind it, per type); 22 three-sided patches
+   (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
+   4-corner face against Revit's exact face); 12 open trim loops. Each needs its own spec, none is a limit.
    Kit: `~/.cache/rvt_bridge/runs/boxes3/` (`NOTE.txt`; `boxes2/` before it); a shape is tried from the
    copy-free index (`runs/index2/light_<M>`, seconds), and judged only by a whole read.
 2. **Re-take the Find layers measure** on the five service models with today's reader (`runs/find_layers/`).
@@ -172,6 +174,9 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | section | outcome |
 |---|---|
 | §RVT-ENVELOPE-SLACK (0016) | 24 Jebel boxes right (unproven: open edges), lost 0; a public pilaster drawn, not right |
+| §RVT-TRIM-SIDE | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding |
+| §RVT-DISCARDED-SAMPLE | finding, no patch: the flat face's outline crosses itself as built (23 of 23 judged) |
+| §RVT-BOXES-LEFT | what holds the remaining boxes, by reason |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
