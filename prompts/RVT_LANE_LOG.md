@@ -90,3 +90,39 @@ profile is saved as a point.
   kind (the side, its normal, its triangles), which is a piece of work with its own spec, not a tolerance.
 - **For upstream, when the owner wishes (nothing drafted):** public S12 shows it alone on 3 light fixtures.
 - **Counted for the queue:** Jebel's 139 boxes hold 22 of this kind. They stay boxes.
+
+## §RVT-DISCARDED-SAMPLE — FINDING 2026-12-28, no product change ("boundary sample was discarded by triangulation")
+**Issue:** 20 Jebel boxes stand on this reason alone (Lighting 19: 18 of one type and 1 furniture; Structure 1), and
+4 public elements (S08 3, S11 1). Is it rounding?
+**Measured from the copy-free index (study reader, lines `§DISCARD_DBG`, `§DISCARD_SHAPE`; private `runs/boxes3/`,
+`disc_*.log`):** no. The stop is in the triangulation of a FLAT face: a corner of the outline is in no triangle and
+cannot be put back on an edge. In every case judged (Lighting 19, S08 3, S11 1) **the outline crosses itself as the
+reader builds it**, so the triangulator can not cover it:
+| model | outline | crossings | the corner left out lies off the nearest triangle edge by |
+|---|---|---|---|
+| public S08 (3) | 4 corners, a bow-tie: 1 triangle where 2 are due | 1 | 3.6 mm |
+| public S11 (1) | 7 corners; the closing edge cuts another | 1 | 31.8 mm |
+| Lighting (18, one shape) | 172 corners, 152 triangles, 17 corners left out | 3 | 0.05 mm |
+| Lighting (1) | 72 corners | 1 | 20 mm |
+- **So it is a decoding question, not a tolerance:** which corners the outline of that face has, and in what order
+  (or whether the face is flat as assumed). Loosening the put-back test would cover a crossed outline with wrong
+  triangles. Not tried.
+- **Next step for it, when taken:** on public S08 (4 corners), compare the face's saved edge records with Revit's own
+  exact face in the Design Transfer View of the same model: which corner or which order differs.
+- Structure's 1 was not run (it names the same reason alone).
+
+## §RVT-BOXES-LEFT — COUNT 2026-12-28: what holds Jebel's remaining stand-in boxes (results tables of the 0016 stack)
+252 elements of the seven models carry a refusal. 111 are no box ("whole drawn by its parts"). The other 141, by the
+reasons each states (the board counts 139 boxes; the two counts are not reconciled):
+| elements | reasons | what is known |
+|---|---|---|
+| 34 | "shared edge surface samples disagree" alone | loosening its limit freed 1 box on 19 models (2026-12-27): another reason shows behind it |
+| 22 | "missing rectangular trim side" with others | three-sided patches, §RVT-TRIM-SIDE |
+| 20 | "boundary sample was discarded by triangulation" | a flat face's outline crosses itself, §RVT-DISCARDED-SAMPLE |
+| 12 | "a trim loop is open or crosses itself" | not looked at |
+| 12 | "a mesh with a B-spline profile doesn't close" | upstream's closed-mesh rule holds them back by design |
+| 12 | "noncollapsed degenerate parametric triangle", "disconnected parametric trim in model coordinates", alone or together | not looked at |
+| 29 | sixteen other reasons, 1 to 5 elements each | not looked at |
+**Reading:** the rounding class is used up (patches 0013 and 0016). What is left are gaps in how a face's outline is
+decoded or meshed, each a piece of work with its own spec. By the objective they rank by count, but none is a
+one-session limit.
