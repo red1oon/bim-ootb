@@ -157,7 +157,6 @@ const PRECACHE_ASSETS = [
   'edit_report_coverage.json',
   'str_walker_outliner.js',
   'walker_confidence.js',
-  'grid_kinematics.js',
   'kernel_ops.js',
   'real_placement_resolver.js',   // WalkerDoctrine.md §10 — shared real-placement gate (routewalker.js's first call site)
   'bonsai_roommove.js',           // ROOM_MOVE_AND_ITEM_DRAG_SPEC.md §2 — whole-room move (GEOM_ROOM_MOVE)

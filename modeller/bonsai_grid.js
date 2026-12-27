@@ -3,8 +3,7 @@
 // DETECTED from a BIM db (grid_dims.js GridDims.detectGrids); in the MODELLER the grid is the INPUT
 // you author against — define a column grid (A/B/C × 1/2/3), render it on the XY sketch plane, and
 // SNAP sketch clicks to gridlines so every authored wall corner carries a grid reference (A-1, B-1…).
-// This is the lean authoring counterpart to the shipped grid overlay; gridline-drag recomposition via
-// grid_kinematics is a follow-on leg.
+// This is the lean authoring counterpart to the shipped grid overlay; a gridline drag is bonsai_gridmove.js, by the rule in grid_carry.js.
 (function () {
   'use strict';
   const TAG = '§GRID';

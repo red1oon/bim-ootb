@@ -73,23 +73,9 @@ runE2E('W-GRIDMOVE-SMARTSCOPE', async (t) => {
   t.assert('S2c op-log grew by a bounded amount (grid-move + at most a few riders/rewalk, not 9+)',
     (after.len - before.len) >= 1 && (after.len - before.len) <= 4, 'delta=' + (after.len - before.len));
 
-  // S3: every OTHER (real, non-synthetic) element governed must be within the derived locality radius of
-  // the grab point (orthoAt=1.5 on the y axis, since we dragged an x-line) -- prove this directly, not assume it.
-  const radius = await t.pg.evaluate(() => window.Bonsai.gridmove._localityRadius('x'));
+  // S3 RETIRED 2026-12-27 (SPEC_MOVE_GRID.md §14.2): it asked that every governed element lie within the near-the-hand radius. Since the owner's Q3 (2026-12-26) a line takes
+  // everything on it, and on a grid a person drew the radius had been Infinity since then: the claim judged nothing. What bounds a drag now is S2's count.
   const realGoverned = gridMoveRow ? gridMoveRow.commands.filter(c => c.featureId !== wallId) : [];
-  const localityCheck = await t.pg.evaluate((fids) => {
-    const g = window.Bonsai.group();
-    return fids.map(fid => {
-      const m = g.children.find(o => o.isMesh && o.userData.featureId === fid);
-      if (!m) return null;
-      m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox;
-      return (b.min.y + b.max.y) / 2;
-    });
-  }, realGoverned.map(c => c.featureId));
-  const allWithinRadius = localityCheck.every(cy => cy != null && Math.abs(cy - 1.5) <= radius);
-  t.assert('S3 LOCALITY HONEST (every real governed element is within the derived bay radius of the grab point)',
-    allWithinRadius, 'radius=' + radius.toFixed(3) + ' cys=' + JSON.stringify(localityCheck));
-
   console.log('§GRIDMOVE-SMARTSCOPE last_op=' + (last && last.op_type) + ' oplog ' + before.len + '->' + after.len +
     ' grid_move_commands=' + commandCount + ' real_governed=' + realGoverned.length);
 }, { width: 1200, height: 850, dpr: 2 });
