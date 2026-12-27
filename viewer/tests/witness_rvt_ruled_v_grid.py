@@ -14,7 +14,7 @@ import os, re, sys
 import numpy as np
 import ifcopenshell, ifcopenshell.geom, ifcopenshell.util.element as el
 
-E = os.environ; NAME = 'W_RVT_RULED_V_GRID'; BAR = 0.1
+E = os.environ; NAME = E.get('VG_NAME', 'W_RVT_RULED_V_GRID'); BAR = 0.1   # VG_NAME: the same judge under another patch's name (W-RVT-CYL-V-ROWS)
 fails, judged, open_ = [], 0, []
 
 

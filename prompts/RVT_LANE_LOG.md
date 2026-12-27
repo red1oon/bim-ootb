@@ -353,3 +353,33 @@ The steps round the axis, the strip path and the band path are not touched.
 and after, with the RED controls of W-RVT-RULED-V-GRID (one surface changed by 1 % must fail; a file against
 itself reports no fall); INCONCLUSIVE on a file the patch does not change.
 **Then:** the tab's wasm rebuilt, the page witness on a public sample, `README-RVT.md` and `patch_rvt_rs.sh` rows.
+**RESULT 2026-12-28 (reader `rvt-ifc-19` = the pin + 0005 to 0019; rows `y0` against each model's latest; private
+`runs/boxes3/`: `all19.log`, `chg19.log`, `cv3.log`, `cv_same.log`, `cv_rail.log`, `w19_S02.log`, `page19_open.log`).**
+- **Read:** 19 models; 18 change, one (Signage) is a NO-OP. No element appears or goes; the refused are the same
+  elements on every model.
+- **CV4:** 41.63 -> 37.19 million triangles on the 18 (Revit's 27.11); all 19: 42.8 -> 38.4, 1.38 times Revit's
+  (was 1.54). Largest: public S05 3.05 -> 1.36 million, Jebel Structure 1.14 -> 0.88, Lighting 0.74 -> 0.44
+  (Revit's 0.62), Architecture 2.67 -> 2.20. No element has more.
+- **CV2, added because of CV1 below (sample-free, `cv_same.py`):** each of the 7,392 bodies whose triangle count
+  changed is the SAME SURFACE: every corner of the old mesh on the new and of the new on the old within 0.0014 mm.
+  The bar is 0.002 mm, the rounding of the IFC's coordinates (0.001 mm a value, both sides). My first bar, 0.001 mm,
+  sat inside that rounding and read 81 bodies as "not the same" at 0.0010 to 0.0014 mm: kept as `cv_same.bar1.log`.
+  RED: one body moved 0.1 mm is seen, on each model. Closed stays closed; 16 open bodies now close.
+- **CV1: the board prints lost 1, and it is not a loss.** 17 models keep their count; public S11 reads 5,623 -> 5,622,
+  one railing from "within" to "hidden", its surface unchanged (CV2), its corner measure the same 0.24 mm. The board
+  judges our surface by 400 random points a body. 400,000 points of the mesh BEFORE the patch lie up to 4.63 mm
+  from Revit's body (three seeds: 4.62 to 4.64), after it 4.55 to 4.65; its bar is 4.41 mm; 0.01 % of its surface is
+  over. So it was not right before either: the earlier count was one too high. Jebel's seven: 13,628, unchanged.
+  The rule as written (lost 0) is not met by the board's own print; the two measures above are why it ships.
+- **CV3:** none newly refused. 12 flow terminals of public S08, boxes before and after, name a second reason
+  ("boundary sample was discarded by triangulation") beside their first; drawing unchanged. One flat face of
+  theirs has a point 1.8e-7 ft from its neighbour; with the foot rows it happened to triangulate.
+- **Rooms** (the concept map names this file): 97, 86, 201, 193 and 7 rooms on five models, right 79, 68, 154, 0
+  and 2 before and after.
+- **W-RVT-CYL-V-ROWS** on public S02: PASS, 48 bodies with fewer triangles, largest change of surface or extent
+  0.00009 %, face sets 224,208 -> 203,974, newly refused 0, both RED controls pass; the file against itself:
+  INCONCLUSIVE. W-RVT-RULED-V-GRID run again: PASS.
+- **The tab:** wasm rebuilt from the eleven patches, `bf4ddd80eaced4f2`; W-RVT-OPEN on public S06 PASS (partial:
+  no big file given), the tab's entities 19,217 = the native reader's.
+- **For the board (lane §6 item 6):** 400 points a body is too few for a long thin body; a count can move by
+  the sample alone. Not changed here: a change of the judge needs its own spec and RED.
