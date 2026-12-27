@@ -137,7 +137,7 @@ console.log('═══ W-GRID-SCALE-YAW-HARDENING — Part B: bonsai_gridmove.js
   window.Bonsai.oplog = { db: { exec(sql) { return /kernel_ops/.test(sql) ? [{ columns: ['id', 'parameters'], values: INSERT_ROWS }] : []; } } };
   // grid xs=[0,4,8], ys=[0,3] → gridLines gx0(0) gx1(4) gx2(8), gy0(0) gy1(3). All three walls span
   // x:[0,4] (lo=0=gx0, hi=4=gx1 ⇒ SPAN) at distinct y so dragging gx1 emits a SCALE per wall.
-  window.Bonsai.grid = { xs: [0, 4, 8], ys: [0, 3] };
+  window.Bonsai.grid = { xs: [0, 4, 8], ys: [0, 3], allLines() { return this.xs.map((v, i) => ({ id: 'gx' + i, axis: 'x', pos: v, lo: null, hi: null })).concat(this.ys.map((v, i) => ({ id: 'gy' + i, axis: 'y', pos: v, lo: null, hi: null }))); } };   // the adapter reads the lines through allLines since SPEC_MOVE_GRID.md §3
   const mesh = (fid, ycen) => ({ isMesh: true, userData: { featureId: fid }, geometry: {
     computeBoundingBox() { }, boundingBox: { min: { x: 0, y: ycen - 0.1, z: 0 }, max: { x: 4, y: ycen + 0.1, z: 1 } } } });
   const fakeGroup = { children: [mesh(1, 0.1), mesh(2, 1.0), mesh(3, 2.0)] };
@@ -154,8 +154,8 @@ console.log('═══ W-GRID-SCALE-YAW-HARDENING — Part B: bonsai_gridmove.js
 
   const cmds = GM.computeCommands('gx1', 1);
   const byFid = {}; cmds.forEach(c => { byFid[c.featureId] = c; });
-  chk('B2 dragGrid produced commands for all 3 spanning walls', !!(byFid[1] && byFid[2] && byFid[3]), 'cmds=' + JSON.stringify(cmds.map(c => ({ fid: c.featureId, a: c.action, yaw: c.yawRad }))));
-  chk('B2 fid1 command carries yawRad ≈ 0.5235988 (radians, NOT 30)', !!byFid[1] && approx(byFid[1].yawRad, 0.5235987755982988, 1e-12));
+  chk('B2 the two square walls are stretched; the wall turned 30 degrees gets NO command (the one rule never stretches a turned element: SPEC_MOVE_GRID.md §3; the old engine sent a SCALE for the kernel to refuse)', !!(!byFid[1] && byFid[2] && byFid[3] && byFid[2].action === 'SCALE' && byFid[3].action === 'SCALE'), 'cmds=' + JSON.stringify(cmds.map(c => ({ fid: c.featureId, a: c.action, yaw: c.yawRad }))));
+  chk('B2 fid1 reaches the rule as turned, with its yaw in RADIANS (0.5235988, NOT 30)', (() => { const e = GM.elementData().filter(x => x.guid === 1)[0]; return !!e && approx(e.yawRad, 0.5235987755982988, 1e-12) && GM._buildEngine().E.filter(x => x.guid === 1)[0].turned === true; })());
   chk('B2 fid2 command yawRad undefined (placement w/o rot)', !!byFid[2] && byFid[2].yawRad === undefined);
   chk('B2 fid3 command yawRad undefined (synthetic, no row)', !!byFid[3] && byFid[3].yawRad === undefined);
 }
