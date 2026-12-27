@@ -24,6 +24,8 @@
 // COLUMN (§2d — Witness: W-COLUMN-BEAM): a section (a palette / model type, or typed: 0.3x0.5, 0.4, d0.4), then a click where it stands; R turns the next one 90 degrees.
 //   Its top: the chosen level, else the typed h, else the next level above the chosen one (no level chosen: a height is typed).
 // BEAM (§2d): a section the same way, then its two ends (a click by a column takes its centre); its top = the level + the typed offset.
+// STAIR (prompts/SPEC_STAIRS.md — Witness: W-STAIR): a type of this model, or typed (0.2x0.25: highest riser x tread; 0.2x0.25x0.9: + width), or the table's values; then the foot and
+//   the direction. It rises from the active level to the next level above; its length follows from the count of steps.
 // Typed length + angle (#dim-wall-len / #dim-wall-ang, Enter): the next point at that distance and direction (degrees from +x) from the last one.
 // One gesture = ONE commitGesture group (one Ctrl+Z). wall_geom.js / roof_geom.js own every number; a refusal is logged §WALL-REFUSE /
 // §SLAB-REFUSE / §ROOF-REFUSE and nothing is written.
@@ -37,12 +39,12 @@
 (function () {
   'use strict';
   const TAG = '§WALL';   // the Wall tool's own lines (§TYPE rows are wall types)
-  const TAGS = { wall: '§WALL', slab: '§SLAB', roof: '§ROOF', column: '§COLUMN', beam: '§BEAM' };
-  const MODES = { wall: ['line', 'polyline', 'rect', 'arc'], slab: ['polygon', 'rect', 'pick'], roof: ['polygon', 'rect', 'pick'], column: ['point'], beam: ['line'] };
+  const TAGS = { wall: '§WALL', slab: '§SLAB', roof: '§ROOF', column: '§COLUMN', beam: '§BEAM', stair: '§STAIR' };
+  const MODES = { wall: ['line', 'polyline', 'rect', 'arc'], slab: ['polygon', 'rect', 'pick'], roof: ['polygon', 'rect', 'pick'], column: ['point'], beam: ['line'], stair: ['line'] };
   const LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc', polygon: 'Outline', pick: 'Pick walls', point: 'Point' };
   const KINDS = ['floor', 'ceiling', 'flatroof', 'room'], KLABEL = { floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' };   // §ROOM (§9b): a room is the 4th kind
   const W = {
-    active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect', column: 'point', beam: 'line' }, rot: 0,
+    active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect', column: 'point', beam: 'line', stair: 'line' }, rot: 0,
     get WG() { return window.WallGeom; },
     get RG() { return window.RoofGeom; },
     get TAG() { return TAGS[this.tool]; },
@@ -99,7 +101,7 @@
       cv.addEventListener('pointerdown', (e) => { if (!this.active || e.button !== 0 || e.shiftKey) return; e.stopImmediatePropagation(); e.preventDefault(); this.clickAt(e.clientX, e.clientY); }, true);
       // the shipped floating dimension (modeller.html dimLabelShow, §V7): the length of the wall / edge the next click would make
       // §1b WALL-SNAP: the hover shows where a click would land (Move's marker on a wall corner / face); the floating dimension once a point exists
-      cv.addEventListener('pointermove', (e) => { if (!this.active || this.edges || e.buttons || (this.tool !== 'wall' && this.mode === 'pick')) return; const p = this._ground(e.clientX, e.clientY); this._marker(); if (!p || !this.pts.length) return; this._floatDim(p); });
+      cv.addEventListener('pointermove', (e) => { if (!this.active || this.edges || e.buttons || (this.tool !== 'wall' && this.mode === 'pick')) return; const p = this._ground(e.clientX, e.clientY); this._marker(); if (!p || !this.pts.length) return; this._floatDim(p); if (this.tool === 'stair') this._stairGhost(p); });
       window.addEventListener('keydown', (e) => {
         if (!this.active || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
         if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); this.finish(); }
@@ -121,12 +123,16 @@
     _paintMode() { const u = this._ui; if (!u) return; u.mode.querySelector('span').textContent = LABEL[this.mode]; u.kind.querySelector('span').textContent = KLABEL[this.kind]; },
     // §TYPE: the type list (this model's types, from the one owner) and which fields the choice needs. §P1 (SPEC_PALETTE_LIBRARY.md §6a — Witness: W-SLAB-TYPE):
     // one list for the three tools, holding the class being drawn (null = it takes no type: a room)
-    _typeCls() { return this.tool === 'wall' ? 'IfcWallType' : this.tool === 'roof' ? 'IfcRoofType' : this.tool === 'column' ? 'IfcColumnType' : this.tool === 'beam' ? 'IfcBeamType' : { floor: 'IfcSlabType', flatroof: 'IfcSlabType', ceiling: 'IfcCoveringType' }[this.kind] || null; },
-    _types() { const DP = window.DesignerParam, c = this._typeCls(); return DP && c ? DP.typesFor({ wall: 'GEOM_WALL', slab: 'GEOM_SLAB', roof: 'GEOM_ROOF', column: 'GEOM_COLUMN', beam: 'GEOM_BEAM' }[this.tool]).filter(T => T.cls === c) : []; },
+    _typeCls() { return this.tool === 'wall' ? 'IfcWallType' : this.tool === 'roof' ? 'IfcRoofType' : this.tool === 'column' ? 'IfcColumnType' : this.tool === 'beam' ? 'IfcBeamType' : this.tool === 'stair' ? 'IfcStairType' : { floor: 'IfcSlabType', flatroof: 'IfcSlabType', ceiling: 'IfcCoveringType' }[this.kind] || null; },
+    _types() { const DP = window.DesignerParam, c = this._typeCls(); return DP && c ? DP.typesFor({ wall: 'GEOM_WALL', slab: 'GEOM_SLAB', roof: 'GEOM_ROOF', column: 'GEOM_COLUMN', beam: 'GEOM_BEAM', stair: 'GEOM_STAIR' }[this.tool]).filter(T => T.cls === c) : []; },
     _fillTypes() {
       const u = this._ui; if (!u) return; const cur = u.ty.value, L = this._types();
       // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette's types not yet used in this model (value 'pal:<key>'; the first element drawn with one writes its GEOM_TYPE)
       const PL = this._palTypes(), esc = (x) => String(x).replace(/[<&"]/g, '');
+      if (this.tool === 'stair') {   // a type of this model, else what is typed, else the table's values
+        u.ty.innerHTML = '<option value="">typed, or the table</option>' + L.map(T => '<option value="' + T.key + '">' + esc(T.name) + '</option>').join('');
+        u.ty.value = Array.from(u.ty.options).some(o => o.value === cur) ? cur : ''; this._paintType(); return;
+      }
       if (this.tool === 'column' || this.tool === 'beam') {   // a section each: no thickness, and a new one is typed in its own field
         u.ty.innerHTML = '<option value="">typed section</option>' + L.map(T => '<option value="' + T.key + '">' + esc(T.name) + '</option>').join('') + PL.map(e => '<option value="pal:' + e.key + '">◆ ' + esc(e.name) + ' · palette</option>').join('');
         u.ty.value = Array.from(u.ty.options).some(o => o.value === cur) ? cur : ''; this._paintType(); return;
@@ -139,7 +145,7 @@
     _paintType() {
       const u = this._ui; if (!u || !this.active) return; const v = u.ty.value, wall = this.tool === 'wall', E = this._palEntry(v), T = v && v !== 'new' && !E ? this._types().find(x => String(x.key) === v) : null;
       u.tname.style.display = u.tlay.style.display = v === 'new' ? '' : 'none';
-      u[{ wall: 't', slab: 'st', roof: 'rt', column: 'cs', beam: 'cs' }[this.tool]].style.display = T || (E && (E.params.thickness > 0 || E.params.section)) ? 'none' : '';
+      u[{ wall: 't', slab: 'st', roof: 'rt', column: 'cs', beam: 'cs', stair: 'cs' }[this.tool]].style.display = T || (E && (E.params.thickness > 0 || E.params.section)) ? 'none' : '';
       if (this.tool === 'column') u.h.style.display = u.top && u.top.value ? 'none' : '';
       if (wall) u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) || (u.top && u.top.value) ? 'none' : '';   // §LEVEL: a wall up to a level takes no h
     },
@@ -183,10 +189,11 @@
     },
     _show() {   // the typed fields of the active tool only
       const u = this._ui, on = this.active, T = this.tool;
-      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && (T === 'wall' || T === 'column'), cs: on && (T === 'column' || T === 'beam'), st: on && T === 'slab', so: on && (T === 'beam' || T === 'slab' && this.kind !== 'floor' && this.kind !== 'room'),
+      const vis = { mode: on, kind: on && T === 'slab', t: on && T === 'wall', h: on && (T === 'wall' || T === 'column'), cs: on && (T === 'column' || T === 'beam' || T === 'stair'), st: on && T === 'slab', so: on && (T === 'beam' || T === 'slab' && this.kind !== 'floor' && this.kind !== 'room'),
         rt: on && T === 'roof', rp: on && T === 'roof', ro: on && T === 'roof', rz: on && T === 'roof', len: on && T !== 'column', ang: on && T !== 'column', ty: on && !!this._typeCls(), tname: false, tlay: false,
         lv: on, lname: false, lz: false, lset: false, top: on && (T === 'wall' || T === 'column') };
       u.so.title = T === 'beam' ? 'Beam: height of its top above the level (m; empty = at the level, below it: -0.15)' : 'Ceiling / flat roof: height of its underside above the level (m)';
+      u.cs.placeholder = T === 'stair' ? '0.2x0.25' : '0.3x0.5'; u.cs.title = T === 'stair' ? 'Stair (m): highest riser x tread, or with the width: 0.2x0.25x0.9; empty = the values of the defaults table' : 'Section of the column or beam (m, width x depth): 0.3x0.5, 0.4 (square) or d0.4 (round); or pick one from the list';
       Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
       if (on) this._paintLevel();
       if (on && this._typeCls()) this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
@@ -455,13 +462,13 @@
       if (this.edges) { const p = this._ground(cx, cy, true); return p ? this.toggleEdge(p[0], p[1]) : null; }
       const p = this._ground(cx, cy); if (!p) { this._say(this.tool + ': click on the work plane'); return null; }
       { const s = this._lastSnap || {}; console.log('§WALL-SNAP kind=' + (s.kind || 'none') + (s.fid != null ? ' fid=' + s.fid : '') + ' at=' + p[0].toFixed(6) + ',' + p[1].toFixed(6) + ' d=' + (s.d != null ? s.d.toFixed(4) : '-') + ' tool=' + this.tool); }
-      return this.tool === 'column' ? this.addColumn(p[0], p[1]) : this.tool === 'beam' ? this.addBeam(p[0], p[1]) : this.tool === 'wall' ? this.addPoint(p[0], p[1], false) : this.addCorner(p[0], p[1], false);
+      return this.tool === 'column' ? this.addColumn(p[0], p[1]) : this.tool === 'beam' ? this.addBeam(p[0], p[1]) : this.tool === 'stair' ? this.addStair(p[0], p[1]) : this.tool === 'wall' ? this.addPoint(p[0], p[1], false) : this.addCorner(p[0], p[1], false);
     },
     typedPoint(L, angDeg) {
       if (!this.pts.length) { this._say(this.tool + ': click the first point, then type a length and an angle'); return null; }
       if (!(L > 0) || !isFinite(angDeg)) return this._refuse('zero-length', 'a typed length must be > 0 with an angle');
       const a = angDeg * Math.PI / 180, last = this.pts[this.pts.length - 1];
-      return this.tool === 'wall' ? this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true) : this.tool === 'beam' ? this.addBeam(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a)) : this.addCorner(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
+      return this.tool === 'wall' ? this.addPoint(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true) : this.tool === 'beam' ? this.addBeam(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a)) : this.tool === 'stair' ? this.addStair(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a)) : this.addCorner(last[0] + L * Math.cos(a), last[1] + L * Math.sin(a), true);
     },
     _refuse(reason, why) {
       console.log(this.TAG + '-REFUSE reason=' + reason + ' mode=' + this.mode + (this.tool === 'slab' ? ' kind=' + this.kind : '') + ' — ' + why + ' (nothing committed)');
@@ -574,6 +581,80 @@
       return bad ? this._refuse(bad.reason, bad.why) : this._commitDrawn('GEOM_BEAM', P, 'line', o);
     },
 
+    // ── §STAIR (prompts/SPEC_STAIRS.md — Witness: W-STAIR) ──
+    // the defaults table's stair values (element_defaults.json), read once
+    async _stairRef() {
+      if (this._stRef) return this._stRef;
+      const j = await (await fetch(new URL('element_defaults.json', document.baseURI).href)).json();
+      return (this._stRef = window.StairGeom.defaultsOf(j));
+    },
+    // the four values of the stair about to be drawn and where each comes from: a type of this model, what is typed (a new type, or the model's type of that name), the table
+    _stairVals(o) {
+      const u = this._ui, SG = window.StairGeom, DP = window.DesignerParam, D = this._stRef || {}, NAMES = ['max_riser', 'going', 'width', 'waist'], v = u.ty.value;
+      let given = {};
+      if (v) { const T = DP.typeEffective(v); if (!T) return { reason: 'no-target', why: 'type #' + v + ' is no longer in this model' }; o.typeKey = T.key; o.typeName = T.name; given = T.params; }
+      else { const t = SG.parse(u.cs.value); if (t && t.reason) return t;
+        if (t) { const same = this._types().find(x => x.name === t.name), T = same ? DP.typeEffective(same.key) : null;
+          if (T) { o.typeKey = T.key; o.typeName = T.name; given = T.params; }
+          else { given = { max_riser: t.max_riser, going: t.going }; if (t.width) given.width = t.width; o.newType = { cls: 'IfcStairType', kind: 'drawn', name: t.name, params: Object.assign({}, given), source: { typed: true } }; } } }
+      const vals = {}, defaults = [], typed = [];
+      NAMES.forEach(k => { if (+given[k] > 0) { vals[k] = +given[k]; typed.push(k); } else if (+D[k] > 0) { vals[k] = +D[k]; defaults.push(k); } });
+      const missing = NAMES.filter(k => !(vals[k] > 0)); if (missing.length) return { reason: 'no-defaults', why: 'the defaults table gives no ' + missing.join(', ') + ' for a stair' };
+      return { vals, defaults, typed };
+    },
+    // the stair the two points and the levels give: {P (every value), row (as written: without what its type gives)} or a refusal. b = the direction point
+    _stairPlan(a, b, o) {
+      const SG = window.StairGeom, V = this._stairVals(o); if (V.reason) return V;
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (!(l >= 0.01)) return { reason: 'no-direction', why: 'the second click gives the direction: it is on the foot' };
+      const base = this._activeLevel(); if (!base) return { reason: 'no-rise', why: 'choose the level the stair stands on: it rises to the next level above it' };
+      const top = this._nextLevel(base.z); if (!top) return { reason: 'no-rise', why: 'there is no level above "' + base.name + '" for the stair to rise to' };
+      const r9 = (x) => Math.round(x * 1e9) / 1e9, P = Object.assign({ at: [a[0], a[1]], dir: [r9(dx / l), r9(dy / l)], height: top.z - base.z, base: { z: base.z } }, V.vals, { defaults: V.defaults, ifc_class: 'IfcStair', predefined_type: 'STRAIGHT_RUN_STAIR' });
+      const bad = SG.checkStair(P); if (bad) return bad;
+      const row = Object.assign({}, P); if (o.typeKey != null || o.newType) V.typed.forEach(k => { delete row[k]; });
+      Object.assign(o, { lvBase: base, lvTop: top, baseZ: base.z, top: true });
+      return { P, row, S: SG.stair(P), base, top };
+    },
+    async addStair(x, y) {   // the second point gives the direction and places it
+      await this._stairRef();
+      if (!this.pts.length) { const t = this._stairVals({}); if (t.reason) return this._refuse(t.reason, t.why); }
+      this.pts.push([x, y]); this._preview(); if (this.pts.length < 2) { this._say('stair: the foot is set, click the direction it rises in'); return { ok: true, pending: 1 }; }
+      const a = this.pts[0], b = this.pts[1], o = {}; this.pts = []; this._preview();
+      const R = this._stairPlan(a, b, o); if (R.reason) return this._refuse(R.reason, R.why);
+      const S = R.S;
+      o.stairSay = 'at=' + R.P.at.map(q => q.toFixed(4)) + ' dir=' + R.P.dir.map(q => q.toFixed(6)) + ' rise=' + R.P.height.toFixed(4) + ' risers=' + S.n + ' riser=' + S.riser.toFixed(6) + ' treads=' + (S.n - 1) + ' going=' + S.going + ' run=' + S.run.toFixed(4) + ' width=' + S.width + ' waist=' + R.P.waist + ' volume=' + S.volume.toFixed(6) + ' from-table=[' + R.P.defaults + '] top=level ' + JSON.stringify(R.top.name);
+      const r = await this._commitDrawn('GEOM_STAIR', R.row, 'line', o);
+      if (r && r.ok) r.fit = this._stairFit(r.ids[0], S);
+      return r;
+    },
+    // decision 6: placed and flagged. The walls and floors as they stand on screen (their meshes), judged by stair_geom.js fit(); it says, and stops nothing
+    _stairFit(fid, S) {
+      const B = window.Bonsai, O = B && B.oplog, g = B && B.group ? B.group() : null; if (!g || !O) return null;
+      const t0 = performance.now(), ops = O._geomOps().slice(0, O.cursor), drawn = new Map(ops.map(o => [o.id, o])), cls = B.itemdrag ? B.itemdrag._buildInsertMaps().classByFid : {}, v = new this.ctx.THREE.Vector3(), parts = [];
+      for (const m of g.children) {
+        const f = m.userData && m.userData.featureId; if (!m.isMesh || f == null || f === fid || !m.visible || m.userData.anchor) continue;
+        const o = drawn.get(f), c = String(cls[f] || ''), kind = (o && o.op_type === 'GEOM_WALL') || /^IfcWall/.test(c) ? 'wall' : (o && o.op_type === 'GEOM_SLAB' && (o.parameters.kind === 'floor' || o.parameters.kind === 'flatroof')) || /^IfcSlab/.test(c) ? 'floor' : null;
+        const pa = kind && m.geometry && m.geometry.attributes.position; if (!pa) continue;
+        m.updateMatrixWorld(true); const pos = new Float64Array(pa.count * 3);
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
+        parts.push({ fid: f, kind, pos, idx: m.geometry.index ? m.geometry.index.array : null });
+      }
+      const F = window.StairGeom.fit(S, parts), said = [];
+      if (F.through.length) said.push('it passes through wall' + (F.through.length > 1 ? 's' : '') + ' #' + F.through.join(', #'));
+      if (F.footOff) said.push(F.floorsBelow ? 'part of it stands off the floor of its level' : 'there is no floor under it on its level');
+      if (F.topOff) said.push(F.floorsAbove ? 'its top arrives where the level above has no floor' : 'the level above has no floor to arrive on');
+      if (F.covered) said.push('the floor above lies over it: the opening for it is not cut by the program yet');
+      console.log('§STAIR-FIT fid=' + fid + ' through-wall=[' + F.through + '] foot-off-floor=' + F.footOff + ' top-off-floor=' + F.topOff + ' floor-above-over-it=' + F.covered + ' judged walls=' + F.walls + ' floors-below=' + F.floorsBelow + ' floors-above=' + F.floorsAbove + ' ms=' + Math.round(performance.now() - t0) + (said.length ? ' FLAGGED (the stair stands as placed)' : ' fits'));
+      if (said.length) { const msg = 'stair #' + fid + ' is placed, but ' + said.join('; '); this._say(msg + ' (Ctrl+Z undoes it)'); if (window.toast) window.toast('⚠ ' + msg, 'warn'); }
+      F.said = said; return F;
+    },
+    _stairGhost(p) {   // the true outline under the hand: the flight's plan at the size it will have
+      const C = this.ctx; if (!C || !C.scene || !this._grp || this.pts.length !== 1 || !this._stRef) return;
+      const R = this._stairPlan(this.pts[0], p, {}); this._preview(); if (R.reason) return;
+      const THREE = C.THREE, z = this._planeZ() + 0.02, F = R.S.footprint.concat([R.S.footprint[0]]).map(q => new THREE.Vector3(q[0], q[1], z));
+      this._grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(F), new THREE.LineBasicMaterial({ color: 0xf0b45a })));
+      if (window.A && window.A.requestRender) window.A.requestRender();
+    },
+
     // ── §SLAB / §ROOF (SPEC_DESIGNER_PARITY.md §2) ──
     _slabVals() {   // the typed fields, the thickness from the chosen type when there is one (§P1)
       const u = this._ui;
@@ -675,7 +756,7 @@
     },
     async _commitDrawn(opType, P, how, o) {
       const O = window.Bonsai.oplog, t0 = performance.now(); o = o || {};
-      const lo = opType === 'GEOM_COLUMN' ? null : this._levelOpts(o); if (lo) return this._refuse(lo.reason, lo.why);   // §LEVEL: the floor / roof records the active level (a column's are read already)
+      const lo = opType === 'GEOM_COLUMN' || opType === 'GEOM_STAIR' ? null : this._levelOpts(o); if (lo) return this._refuse(lo.reason, lo.why);   // §LEVEL: the floor / roof records the active level (a column's are read already)
       // §P1: the type's row after the element, then the level rows; keys predicted as in _commit
       let nx = o.newType || this._pendingLevels(o).length ? await this._nextId(1) : null; const typeAt = o.newType ? nx++ : null, key = typeAt != null ? typeAt : o.typeKey != null ? (isNaN(+o.typeKey) ? o.typeKey : +o.typeKey) : null;
       const lk = this._levelKeys(o, nx), ops = [{ op_type: opType, params: this._leveled(this._typed([P], o, key), lk)[0] }];
@@ -685,12 +766,12 @@
       if (o.newType) this._typeWritten(o, r.ids[1], typeAt, 1);
       this._levelWritten(lk, r); this._fillLevels();
       const ms = performance.now() - t0;
-      const what = opType === 'GEOM_COLUMN' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' at=' + P.at.map(q => q.toFixed(4)) + ' rot=' + P.rot + ' h=' + P.height + (lk.top != null ? ' top=level ' + lk.top : '') : opType === 'GEOM_BEAM' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' line=' + P.line.map(q => q.map(c => c.toFixed(4)).join(',')).join(' to ') + ' top=' + (P.base.z + P.offset).toFixed(4) : opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
+      const what = opType === 'GEOM_STAIR' ? o.stairSay : opType === 'GEOM_COLUMN' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' at=' + P.at.map(q => q.toFixed(4)) + ' rot=' + P.rot + ' h=' + P.height + (lk.top != null ? ' top=level ' + lk.top : '') : opType === 'GEOM_BEAM' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' line=' + P.line.map(q => q.map(c => c.toFixed(4)).join(',')).join(' to ') + ' top=' + (P.base.z + P.offset).toFixed(4) : opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
       console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).slice(0, 1).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type +
         (key != null ? ' typeRef=' + key : '') + (lk.base != null ? ' level=' + lk.base + ' z=' + P.base.z : '') + (lk.rows.length ? ' +levels=' + lk.rows.length : '') + ' verify=' + r.verify);
       if (this.ctx.syncHistory) this.ctx.syncHistory();
       if (this.ctx.audioCue) this.ctx.audioCue('commit');
-      this._say('placed ' + (opType === 'GEOM_COLUMN' ? 'a column' : opType === 'GEOM_BEAM' ? 'a beam' : opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');
+      this._say('placed ' + (opType === 'GEOM_STAIR' ? 'a stair' : opType === 'GEOM_COLUMN' ? 'a column' : opType === 'GEOM_BEAM' ? 'a beam' : opType === 'GEOM_ROOF' ? 'a roof' : 'a ' + KLABEL[P.kind].toLowerCase()) + ' #' + (r.ids || []).join(',#') + (P.kind === 'room' ? ', area ' + Math.abs(this.RG.area(P.boundary.points)).toFixed(2) + ' m²' : '') + ' (Ctrl+Z undoes it)');
       return Object.assign({ ok: true, rows: 1, ms }, r);
     },
     _preview() {

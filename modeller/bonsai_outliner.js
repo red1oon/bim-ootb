@@ -78,6 +78,8 @@
           node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = P.section || {}; return { id: op.id, label: 'Column', sub: (+S.b).toFixed(2) + ' × ' + (+S.d).toFixed(2) + ' h ' + (+P.height).toFixed(2) + 'm' }; } },
         { key: 'beams', label: 'Beams', match: op => op.op_type === 'GEOM_BEAM',
           node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = P.section || {}, L = P.line; return { id: op.id, label: 'Beam', sub: (+S.b).toFixed(2) + ' × ' + (+S.d).toFixed(2) + ' L ' + Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]).toFixed(2) + 'm' }; } },
+        { key: 'stairs', label: 'Stairs', match: op => op.op_type === 'GEOM_STAIR',   // SPEC_STAIRS.md: its count as the levels stand now
+          node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = window.StairGeom ? window.StairGeom.stair(P) : null; return { id: op.id, label: 'Stair', sub: S ? S.n + ' risers of ' + (S.riser * 1000).toFixed(0) + ' mm, ' + (+P.width).toFixed(2) + ' m wide' : '' }; } },
         { key: 'openings', label: 'Openings', match: op => op.op_type === 'GEOM_CUT',
           node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ Wall ' + op.parent }) }
       ];
