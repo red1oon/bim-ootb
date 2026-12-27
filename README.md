@@ -12,7 +12,7 @@ BIM OOTB is a suite of browser apps that share one kernel. A building is opened 
 held once as a SQLite database, planned, costed, and turned into ERP documents and books.
 No server, no installer.
 
-**[Open the app](https://red1oon.github.io/bim-ootb/)** · [Film](https://youtu.be/hnLYNcRihzs) · [Docs](https://red1oon.github.io/BIMCompiler/)
+**[Open the app](https://red1oon.github.io/bim-ootb/)** · [Film: a Revit file in the browser, to 4D and ERP (2 min)](https://youtu.be/F9U6qZWBWVE) · [Docs](https://red1oon.github.io/BIMCompiler/)
 
 ```
  drawings / IFC / .rvt  →  model (SQLite)  →  4D time · 5D cost  →  ERP orders  →  accounts
@@ -24,10 +24,10 @@ No server, no installer.
 | I want to... | Open | Guide | Code |
 |:--|:--|:--|:--|
 | View a building, find things, check clashes | [Viewer](https://red1oon.github.io/bim-ootb/) | [Viewer guide](https://red1oon.github.io/BIMCompiler/BIMUserGuide/) | [`viewer/`](viewer/) |
-| Draw or change a building | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) | [`modeller/`](modeller/) |
-| Turn 2D drawings or scans into 3D | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) | [`modeller/`](modeller/) |
+| Draw or change a building | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) · [film](https://youtu.be/3ZQDB-TriD4) | [`modeller/`](modeller/) |
+| Turn 2D drawings or scans into 3D | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) · films: [scan to 3D](https://youtu.be/rUUIiJK1zIk), [plans from a model](https://youtu.be/j7pKWFsGDOQ) | [`modeller/`](modeller/) |
 | Schedule and cost the building | Viewer ▸ Time Machine | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) | [`viewer/`](viewer/) |
-| Run a business (orders, stock, invoices, books) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) | [`erp/`](erp/) |
+| Run a business (orders, stock, invoices, books) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · [film](https://youtu.be/A3RM2Uk0QMU) | [`erp/`](erp/) |
 | Run a shop till and kitchen | [Till](https://red1oon.github.io/bim-ootb/erp/till.html) | [Till guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/) | [`erp/`](erp/) |
 | Move from Odoo, Business Central or SAP B1 | | [Migration guide](https://red1oon.github.io/BIMCompiler/MigrationGuide/) | [`erp/odoo_agent/`](erp/odoo_agent/) |
 | Run civil works | | [Civil Works guide](https://red1oon.github.io/BIMCompiler/CivilWorksGuide/) | [`erp/`](erp/) |
@@ -127,7 +127,7 @@ It won't replace Autodesk or SAP this year. It already does things they were nev
 
 **This README is the doorway, not the house.** The works — the proofs, the changes, the arguments — are in the docs and the commit log below. Scour them, break the thing, send a fix.
 
-- ▶️ [Open the live app](https://red1oon.github.io/bim-ootb/) · [Watch the film](https://youtu.be/hnLYNcRihzs)
+- ▶️ [Open the live app](https://red1oon.github.io/bim-ootb/) · [Film: a Revit file in the browser, to 4D and ERP (2 min)](https://youtu.be/F9U6qZWBWVE)
 - 🧭 [What's landed vs the frontier](https://red1oon.github.io/BIMCompiler/StrategicIndustryPositioning/)
 - 📜 [How it got here — Federation → Compiler → Browser](https://red1oon.github.io/BIMCompiler/PROJECT_CHRONOLOGY/)
 - 🌱 [Push it further (start here)](https://red1oon.github.io/BIMCompiler/CONTRIBUTING/)
@@ -201,7 +201,7 @@ The BOM algebra, IFC extraction pipeline, Rosetta Stone verification, and buildi
 | **Morpheus front door** | [red1oon.github.io/bim-ootb/index2.html](https://red1oon.github.io/bim-ootb/index2.html) |
 | **DAGeVu authoring modeller** | [red1oon.github.io/bim-ootb/modeller/modeller.html](https://red1oon.github.io/bim-ootb/modeller/modeller.html) |
 | **Scanned German house → 3D (proof sheets + how to check)** | [samples/german_house_scan](samples/german_house_scan/) |
-| **Film — BIM and ERP, one engine** | [youtu.be/hnLYNcRihzs](https://youtu.be/hnLYNcRihzs) |
+| **Film: a Revit file in the browser, to 4D and ERP (2 min)** | [youtu.be/F9U6qZWBWVE](https://youtu.be/F9U6qZWBWVE) |
 | **BIM feature paper** | [red1oon.github.io/BIMCompiler/FeatureComparison](https://red1oon.github.io/BIMCompiler/FeatureComparison/) |
 | **ERP migrate & compare paper** | [red1oon.github.io/BIMCompiler/MigrateComparisonPaper](https://red1oon.github.io/BIMCompiler/MigrateComparisonPaper/) |
 | **Op-Log ERP abstract** | [erp/OpLogERP.md](erp/OpLogERP.md) |

@@ -4,6 +4,8 @@ An ERP that runs in the browser. Windows are drawn from the iDempiere Applicatio
 
 **[Open it](https://red1oon.github.io/bim-ootb/erp/erp.html)** · [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · [Till guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/) · [Back to the suite](../README.md)
 
+[Film: a purchase, legacy iDempiere beside our twin (6 min)](https://youtu.be/A3RM2Uk0QMU)
+
 | Page | What it is |
 |:--|:--|
 | [`erp.html`](https://red1oon.github.io/bim-ootb/erp/erp.html) | The Application Dictionary app |

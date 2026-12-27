@@ -4,6 +4,8 @@ Author and change a building in the browser. Each edit is a row in the operation
 
 **[Open it](https://red1oon.github.io/bim-ootb/modeller/modeller.html)** · [First steps](https://red1oon.github.io/BIMCompiler/ModellerFirstSteps/) · [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) · [2D drawings guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [Back to the suite](../README.md)
 
+Films: [modelling in the browser](https://youtu.be/3ZQDB-TriD4) · [2D scans to 3D](https://youtu.be/rUUIiJK1zIk) · [2D plans from a model](https://youtu.be/j7pKWFsGDOQ)
+
 ## Where to start reading
 
 | Job | Files |
