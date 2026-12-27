@@ -1,6 +1,6 @@
 {
  "app": "erp", "schema": 1, "sw": "erp/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
- "depsReview": {"by":"parity lane (five new rows re-read: create_from.js takes LayeredRegistry and AdDisplay at load, create_from_statement.js takes CreateFrom, ModelTrade and AdDisplay at load); 2026-12-27 AI session, offline fix (bim-compiler OFFLINE_HUB_SW_SCOPE_GAP.md §FIRST-VISIT): + sw.js -> common/sw_backfill.js (importScripts in the worker, no page order)","on":"2026-12-27","tool":"9366a6064d2a718022ddeb7e640f74c1a4a36a026c6ac94424ad48cebe2073c0"},
+ "depsReview": {"by":"parity lane (five new rows re-read: create_from.js takes LayeredRegistry and AdDisplay at load, create_from_statement.js takes CreateFrom, ModelTrade and AdDisplay at load); 2026-12-27 AI session, offline fix (bim-compiler OFFLINE_HUB_SW_SCOPE_GAP.md §FIRST-VISIT): + sw.js -> common/sw_backfill.js (importScripts in the worker, no page order); 2026-12-27 AI session, §GUARANTEE: the worker half of common/sw_backfill.js reads its worker constants (no page order)","on":"2026-12-27","tool":"09fad20253f0b9b88e86eaed1306776a9dbdd9f14fb5cb3f4349222d223e0399"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
   "capex/dash.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["capex/adapters.js","capex/tiles.js"],"uses":["capex/pa_tiles.js","erp/ad_callout.js","erp/goal_engine.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -27,7 +27,7 @@
   "common/history_tap.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/HISTORY_KNOB_SIGNAL_TAP.md"},
   "common/i18n/lang_choice.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TRL_TRILOGY_STANDARD.md"},
   "common/pill_builder.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
-  "common/sw_backfill.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/OFFLINE_HUB_SW_SCOPE_GAP.md"},
+  "common/sw_backfill.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/overlay/boot.js","erp/sw.js"],"notDeps":[],"owner":"prompts/OFFLINE_HUB_SW_SCOPE_GAP.md"},
   "common/talk/talk_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "common/whole_history.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/icons.js"],"notDeps":[],"owner":""},
   "erp/about_window.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/clog.js"],"notDeps":[],"owner":"prompts/SQL_DOCTOR.md"},
