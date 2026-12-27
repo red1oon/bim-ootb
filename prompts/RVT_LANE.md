@@ -165,11 +165,10 @@ superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the l
 
 ## 9. On the Windows partition (owner 2026-12-28; detail: `RVT_LANE_LOG.md` §RVT-WINDOWS-MOVE)
 Owner: *"move to Windows partition so you can work directly with Revit ... it need not return back to this side
-until Revit parity is achieved."* This file and the log are complete for that side; the private half is the USB.
+until Revit parity is achieved."* The private half is the USB.
 - **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
   `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
-- **First there:** the USB folder `rvt_luggage/`: `README.md`, then `windows_move/README_WINDOWS_MOVE.md` (the order).
-  GitHub: `windows_move/SETUP_GIT.sh`; the owner types one browser code, no token is made by hand.
+- **First there:** the USB folder `rvt_luggage/`: `windows_move/README_WINDOWS_MOVE.md` (the order), `SETUP_GIT.sh`.
 - **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks):
   in WSL they hold as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
 - **Before any new work, re-baseline:** build the reader from the pin + the eleven patches, read the 19 models,
