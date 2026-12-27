@@ -3,7 +3,11 @@ Scope: every element of a model, our reading of the .rvt against Revit's own IFC
 Read the log after every run: an exit code is not evidence. PRIVACY: counts and millimetres only in this file. Ids, names, paths, scripts and logs are in
 `~/.cache/rvt_bridge/runs/board/` (`NOTE.txt`, private).
 
-# ▶ RESUME HERE (CONSOLIDATED 2026-12-23; this file is now on `main`; the lane's entry is `prompts/RVT_LANE.md` "▶ RESUME HERE", read that first)
+# ▶ RESUME HERE (CONSOLIDATED 2026-12-23; the lane's entry is `prompts/RVT_LANE.md`, read that first)
+**CURRENT FIGURES ARE NOT IN THIS BLOCK (note of 2026-12-27).** The pin, the patches and the score of today are `prompts/RVT_LANE.md` §5; the next work is its §6.
+The figures below are those of 2026-12-23 (pin `10a3c6ae`): they stay as the record of STEP 1 to 13. This file owns the board's RULES and its steps; add a step here, never a state line.
+**Rule added since STEP 13:** a room is judged by Revit's `NetVolume` (rule RF, `RVT_LANE.md` §4; archive §RVT-ROOM-FIGURE).
+
 **What this board is:** every element of a model, our reading of the `.rvt` against Revit's own IFC export of the same file, one row each, then what is not right grouped by cause. Since 2026-12-22 night it has TRUE twins:
 Revit 2026.1's export of 7 Jebel models and 12 public Autodesk samples, in the reader's own coordinates. Scripts, logs, private ids: `~/.cache/rvt_bridge/runs/board_twin/` (`NOTE.txt`).
 

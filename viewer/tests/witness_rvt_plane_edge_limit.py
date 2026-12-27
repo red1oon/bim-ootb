@@ -8,6 +8,7 @@
 #   PE3 files the patch must not move: the IFC text equals the reader's before the patch but for the stamps written at run time
 #   RED PE1 on the output of the reader before the patch must FAIL for every element; PE3 with one line changed must FAIL
 # INCONCLUSIVE, never PASS: no element judged, an id absent on a side, or a pair that is one and the same run.
+#   PE_MEASURE=covers: PE1 asks only that every corner of Revit's body lie on ours within PE_COVER_MM (1); what ours has beyond is printed, NOT claimed.
 # usage: PE_NEW=/ours.ifc PE_OLD=/before.ifc PE_REVIT=/revit.ifc [PE_IDS="id,id"] [PE_SAME="label=/before.ifc|/ours.ifc;…"] python3 viewer/tests/witness_rvt_plane_edge_limit.py
 # It starts no reader: every .rvt run is its own capped command, made before it. Default ids = three sanitary fixtures of the public
 # sample "BIM_Projekt_Golden_Nugget-Gebaeudetechnik" (Autodesk's Revit 2026 sample set).
@@ -20,6 +21,7 @@ IDS = [t for t in E.get('PE_IDS', '1963137,1963141,1965161').split(',') if t]
 BAR = 1.0   # percent
 STOP = E.get('PE_STOP', 'shared curved edge leaves adjacent plane')   # the refusal the element carried before
 NAME = E.get('PE_NAME', 'W_RVT_PLANE_EDGE_LIMIT')
+COVERS = E.get('PE_MEASURE') == 'covers'   # PE1 asks only that every corner of Revit's body lie on our body (bar PE_COVER_MM); what ours has beyond it is printed, not claimed
 fails, judged, open_ = [], 0, []
 KERNEL = ifcopenshell.geom.settings()
 
@@ -41,6 +43,28 @@ def measure(e):
     v = np.array(s.geometry.verts).reshape(-1, 3); f = np.array(s.geometry.faces).reshape(-1, 3)
     area = 0.5 * np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum()
     return area, sorted(v.max(0) - v.min(0))
+
+
+def world(e):
+    w = ifcopenshell.geom.settings(); w.set('use-world-coords', True)
+    s = ifcopenshell.geom.create_shape(w, e)
+    return np.array(s.geometry.verts).reshape(-1, 3), np.array(s.geometry.faces).reshape(-1, 3)
+
+
+def farthest(points, v, f):
+    """the largest distance (m) from any of the points to the triangle mesh (v, f)"""
+    a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; ab, ac = b - a, c - a; worst = 0.
+    for p in points:
+        ap = p - a; d1, d2 = (ab * ap).sum(1), (ac * ap).sum(1); d00, d01, d11 = (ab * ab).sum(1), (ab * ac).sum(1), (ac * ac).sum(1)
+        den = np.where(d00 * d11 - d01 * d01 == 0, 1, d00 * d11 - d01 * d01)
+        s, t = (d11 * d1 - d01 * d2) / den, (d00 * d2 - d01 * d1) / den
+        inside = (s >= 0) & (t >= 0) & (s + t <= 1); q = a + ab * s[:, None] + ac * t[:, None]
+        best = np.linalg.norm(p - q, axis=1)[inside].min() if inside.any() else np.inf
+        for x, y in ((a, b), (b, c), (c, a)):   # the nearest point may be on an edge
+            e = y - x; u = np.clip(((p - x) * e).sum(1) / np.where((e * e).sum(1) == 0, 1, (e * e).sum(1)), 0, 1)
+            best = min(best, np.linalg.norm(p - (x + e * u[:, None]), axis=1).min())
+        worst = max(worst, best)
+    return worst
 
 
 def off(a, b):
@@ -68,6 +92,14 @@ if all(os.path.exists(E.get(k, '')) for k in ('PE_NEW', 'PE_OLD', 'PE_REVIT')):
     for tag in IDS:
         if tag not in tn or tag not in to or tag not in tr:
             say('PE1', 'id=%s is not on all three sides' % tag, 'INCONCLUSIVE'); continue
+        if COVERS:
+            bar = float(E.get('PE_COVER_MM', '1')); rv = world(tr[tag])[0]; now_, was_ = (1000 * farthest(rv, *world(x[tag])) for x in (tn, to))
+            area = measure(tn[tag])[0] / measure(tr[tag])[0]; red += was_ > bar; seen += 1
+            say('PE1', 'id=%s corners of Revit\'s body=%d farthest from our body mm=%.3f (before %.1f) bar=%.1f; our surface / Revit\'s=%.3f NOT CLAIMED' % (tag, len(rv), now_, was_, bar, area),
+                'PASS' if now_ <= bar else 'FAIL')
+            was, now = refusal(to[tag]), refusal(tn[tag])
+            say('PE2', 'id=%s refusal before="%s" now="%s"' % (tag, was[:70], now[:70]), 'INCONCLUSIVE' if STOP not in was else 'FAIL' if now else 'PASS')
+            continue
         try:
             r, a, b = measure(tr[tag]), measure(tn[tag]), measure(to[tag])
         except Exception as x:
