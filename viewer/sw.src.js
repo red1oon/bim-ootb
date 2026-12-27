@@ -1106,6 +1106,7 @@ const CDN_ASSETS = [
 const PRECACHE_ASSETS = [
   // §MANIFEST:BEGIN precache (entries here are written by scripts/gen_manifest.js from viewer/modules.json; comments are yours)
   // Entry points
+  '../common/sw_backfill.js',
   'viewer.html',
   'boq_charts.html',
   'mep_report.html','model_check_report.html',
@@ -1393,6 +1394,9 @@ const PRECACHE_ASSETS = [
   'proj_claim.js',
   // §MANIFEST:END precache
 ];
+
+// §FIRST-VISIT (OFFLINE_HUB_SW_SCOPE_GAP.md): keep what the page loaded before this worker controlled it (message KEEP_LOADED).
+importScripts('../common/sw_backfill.js');
 
 self.addEventListener('install', (event) => {
   // §PRECACHE-TRIM: auto-precache the SHELL only (not the deferred IFC/Excel giants). The deferred

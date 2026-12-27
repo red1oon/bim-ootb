@@ -1,6 +1,6 @@
 {
  "app": "erp", "schema": 1, "sw": "erp/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
- "depsReview": {"by":"parity lane (five new rows re-read: create_from.js takes LayeredRegistry and AdDisplay at load, create_from_statement.js takes CreateFrom, ModelTrade and AdDisplay at load)","on":"2026-12-25","tool":"00c3dfe9b3bd915b96c803c0cf9da3ebc4bb8b08a5e2e059393bc4277d04723e"},
+ "depsReview": {"by":"parity lane (five new rows re-read: create_from.js takes LayeredRegistry and AdDisplay at load, create_from_statement.js takes CreateFrom, ModelTrade and AdDisplay at load); 2026-12-27 AI session, offline fix (bim-compiler OFFLINE_HUB_SW_SCOPE_GAP.md §FIRST-VISIT): + sw.js -> common/sw_backfill.js (importScripts in the worker, no page order)","on":"2026-12-27","tool":"9366a6064d2a718022ddeb7e640f74c1a4a36a026c6ac94424ad48cebe2073c0"},
  "modules": {
   "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
   "capex/dash.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["capex/adapters.js","capex/tiles.js"],"uses":["capex/pa_tiles.js","erp/ad_callout.js","erp/goal_engine.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md"},
@@ -27,6 +27,7 @@
   "common/history_tap.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/HISTORY_KNOB_SIGNAL_TAP.md"},
   "common/i18n/lang_choice.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TRL_TRILOGY_STANDARD.md"},
   "common/pill_builder.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
+  "common/sw_backfill.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/OFFLINE_HUB_SW_SCOPE_GAP.md"},
   "common/talk/talk_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/NLP_GUIDED_CATEGORIES.md"},
   "common/whole_history.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/icons.js"],"notDeps":[],"owner":""},
   "erp/about_window.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/clog.js"],"notDeps":[],"owner":"prompts/SQL_DOCTOR.md"},
@@ -152,7 +153,7 @@
   "erp/erp_i18n.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["common/i18n/lang_choice.js"],"uses":["erp/menu_name.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/ERP_UI_LOCALES.md"},
   "erp/erp_kernel.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/kernel_ops.js"],"notDeps":[],"owner":""},
   "erp/erp_period_close.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/PERIOD_CLOSE_FOLD_POC.md"},
-  "erp/erp_persist_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/crud_overlay.js","erp/erp_period_close.js","erp/erp_replica_client.js","erp/erp_signer.js","erp/genesis.js","erp/kernel_ops.js"],"notDeps":[],"owner":"prompts/ERP_SUBSTRATE_INTEGRATION.md"},
+  "erp/erp_persist_ui.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["erp/crud_overlay.js","erp/erp_period_close.js","erp/erp_replica_client.js","erp/erp_signer.js","erp/genesis.js","erp/idmp_session.js","erp/kernel_ops.js"],"notDeps":[],"owner":"prompts/ERP_SUBSTRATE_INTEGRATION.md"},
   "erp/erp_picker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/overlay_kit.js"],"uses":["erp/erp_kernel.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/MIGRATE_ERP_PICKER.md"},
   "erp/erp_pills.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/about_diy.js","common/pill_builder.js","erp/ad_ui.js","erp/doc_cycle_validator.js","erp/erp_picker.js","erp/icons.js","erp/kernel_ops.js","erp/overlay/boot.js"],"notDeps":[],"owner":""},
   "erp/erp_postings.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -340,7 +341,7 @@
   "erp/slipverify/slipverify.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
   "erp/soda_core.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/POS_PLUGIN_LOCAL_FIRST.md"},
   "erp/sql_lens.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SQL_DOCTOR.md"},
-  "erp/sw.js": {"load":"lazy","lazyGroup":"erp/idempiere.html","precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":""},
+  "erp/sw.js": {"load":"lazy","lazyGroup":"erp/idempiere.html","precache":false,"deps":["common/sw_backfill.js"],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":""},
   "erp/system_monitor.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/seed_key.js"],"uses":["erp/error_beacon.js","erp/field_health.js","erp/idmp_session.js","erp/overlay/boot.js","erp/rule_fold.js","erp/vfs_detect.js"],"notDeps":[],"owner":""},
   "erp/system_tenant.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "erp/team_docno.js": {"load":"lazy","lazyGroup":"erp/idempiere.html","precache":true,"deps":[],"uses":["erp/model_trade.js"],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -492,6 +493,7 @@
    {"kind":"inline","as":"pills_gravity.json"}
   ],
   "erp/idempiere.html": [
+   {"kind":"tag","as":"../common/sw_backfill.js"},
    {"kind":"tag","as":"error_beacon.js","onerror":"console.warn('§LOAD_FAIL error_beacon.js — field-error capture disabled')"},
    {"kind":"tag","as":"vfs_detect.js"},
    {"kind":"tag","as":"seed_key.js"},
@@ -890,6 +892,7 @@
   ]
  },
  "precacheOrder": [
+  "../common/sw_backfill.js",
   "erp.html",
   "idempiere.html",
   "ad_charts.js",

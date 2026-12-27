@@ -83,6 +83,7 @@ const CDN_ASSETS = [
 // ERP files resident in erp/. ad_seed.db is NOT here — .db skips the SW (fetched directly).
 const PRECACHE_ASSETS = [
   // §MANIFEST:BEGIN precache (entries here are written by scripts/gen_manifest.js from erp/modules.json; comments are yours)
+  '../common/sw_backfill.js',
   'erp.html',
   'idempiere.html',
   'ad_charts.js',
@@ -507,6 +508,9 @@ const PRECACHE_ASSETS = [
   '../common/lib/sql-wasm.wasm',
   // §MANIFEST:END precache
 ];
+
+// §FIRST-VISIT (OFFLINE_HUB_SW_SCOPE_GAP.md): keep what the page loaded before this worker controlled it (message KEEP_LOADED).
+importScripts('../common/sw_backfill.js');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
