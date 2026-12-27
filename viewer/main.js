@@ -243,7 +243,7 @@ async function initViewer() {
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
-        'find_ask.js?v=ab39000a',
+        'find_ask.js?v=22988f97',
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
@@ -292,11 +292,14 @@ async function initViewer() {
   }
   var _navProxy = function(searchTerm) {
     console.log('[S275] §FIND_PROXY loading navigate modules…');
-    if (APP.status) APP.status.textContent = _trlD('ui_loading_find', null, 'Loading Find…');
+    var loading = _trlD('ui_loading_find', null, 'Loading Find…'), before = APP.status ? APP.status.textContent : '';
+    if (APP.status) APP.status.textContent = loading;
     APP.loadNavigate().then(function() {
       // After load, APP.openFindPanel is the real function (set by setupNavigate)
       if (APP.openFindPanel !== _navProxy) APP.openFindPanel(searchTerm);
       else console.warn('[S275] §FIND_PROXY_FAIL openFindPanel still proxy after load');
+      // §FILM-ASK-FIX F2: the loading message goes once Find is up — the line says again what it said before, unless something newer has been written.
+      if (APP.status && APP.status.textContent === loading) APP.status.textContent = before === loading ? '' : before;
     }).catch(function(e) {
       console.warn('[S275] §FIND_PROXY_ERR', e);
       if (APP.status) APP.status.textContent = _trlD('ui_find_load_failed', null, 'Find failed to load');
