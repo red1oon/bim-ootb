@@ -294,7 +294,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
 <script src="grid_carry.js?v=8a06e6fd" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
-<script src="bonsai_gridmove.js?v=6be2f354" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="bonsai_gridmove.js?v=705c986a" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
 <script src="bonsai_outliner.js?v=9b1310f1" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
@@ -326,10 +326,10 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      window.GeomapBridge && gmReady(), so a missing/failed script just means "no audit", never a broken seed. -->
 <script src="../geomapping/classify_geom.js?v=fd414332" onerror="console.warn('§GEOMAP LOAD_FAIL classify_geom.js')"></script>
 <script src="../geomapping/geomap_bridge.js?v=b3b134e8" onerror="console.warn('§GEOMAP LOAD_FAIL geomap_bridge.js')"></script>
-<script src="str_walker_bridge.js?v=17aff675" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
+<script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=a5fd207f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=e714bdbf" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -2879,15 +2879,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!raycaster.ray.intersectPlane(GROUND, hit)) return;
   const gl = nearestGridline(hit.x, hit.y);
   if (gl) {
-    // §GRIDSCOPE (GRID_SMART_ELEMENT_SCOPE.md): orthoAt = the hit's coordinate on the OTHER axis from the
-    // gripped line (hit.y for an x-axis line grip) — "where along the line's length did the user grab it,"
-    // fed to beginDragSession() so elementData() can scope governance to near that point, not the whole
-    // building. Already had this data on hand (`hit`); only NEW work is passing it through.
-    const orthoAt = gl.axis === 'x' ? hit.y : hit.x;
     _dragGrid = { ...gl, downAt: hit.x * gl.n[0] + hit.y * gl.n[1] }; gmPreviewLine(gl.id); setStat('drag grid ' + window.Bonsai.grid.nameOf(gl.id) + ' · ' + gl.id + ' (' + gl.axis + ')');
     // §SCALE_CHECK_FIX (Finding 1): gridline-grab = the drag session boundary — cache the attach-map engine +
     // mesh/box maps ONCE here so every pointermove frame below reuses them instead of rebuilding from scratch.
-    if (window.Bonsai.gridmove && window.Bonsai.gridmove.beginDragSession) window.Bonsai.gridmove.beginDragSession(gl.axis, orthoAt);
+    if (window.Bonsai.gridmove && window.Bonsai.gridmove.beginDragSession) window.Bonsai.gridmove.beginDragSession();
     try { gsgBegin(gl); } catch (err) { console.error('§GRID-SPAN begin failed ' + (err && err.message)); }   // §GRID-SPAN-GATE
   }
 });

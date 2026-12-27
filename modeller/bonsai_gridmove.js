@@ -124,28 +124,7 @@
       return maps;
     },
     _buildClassByFid() { return this._buildInsertMaps().classByFid; },
-    // 2. GRAB-LOCALITY — a gridline is otherwise infinite (grid_kinematics.js's _findBestGrid classifies
-    // purely by along-axis centerline distance, §ATTACH_TOL=0.5m, with NO awareness of position along the
-    // line's own length). Fine for a small authored scene; genuinely wrong for a real, dense building where
-    // dozens of walls at completely different rooms can all coincidentally sit within 0.5m of the SAME x or
-    // y coordinate (confirmed real: Duplex, one gridline drag, ~50 real elements swept into one commit).
-    // Scope candidates to elements near WHERE THE USER ACTUALLY GRABBED the line (the pointerdown hit's
-    // ORTHOGONAL coordinate — e.g. hit.y for an x-axis line) — matches how a user actually thinks about it
-    // ("I grabbed THIS stretch"), not a re-derivation of "architectural convenience" via face tolerance.
-    // Radius is DERIVED from the grid's own orthogonal-axis line spacing (one bay, +50% margin so an
-    // element right at a bay boundary still qualifies) — extracted from the real grid definition already
-    // present, not an invented constant. `draggedAxis` names the axis of the GRIPPED line ('x' or 'y') --
-    // the orthogonal-axis lines (whose spacing defines the bay) are the OTHER grid axis.
-    _localityRadius(draggedAxis) {
-      const G = window.Bonsai.grid;
-      if (G.source !== 'default') return Infinity;   // §GRID-CARRY (owner 2026-12-26, Q3): everything on the building's own line, a turned one too (§12); near the hand only on the default lines, which are nobody's
-      const lines = (draggedAxis === 'x' ? G.ys : G.xs) || [];
-      if (lines.length < 2) return Infinity;   // a single-line grid on the orthogonal axis has no "bay" to derive -- don't filter
-      const sorted = lines.slice().sort((a, b) => a - b);
-      let maxGap = 0;
-      for (let i = 1; i < sorted.length; i++) maxGap = Math.max(maxGap, sorted[i] - sorted[i - 1]);
-      return maxGap * 1.5;
-    },
+    // Every line takes everything that stands on it, the app's default lines too (SPEC_MOVE_GRID.md §14.2; owner 2026-12-26, Q3). The near-the-hand limit went with the old engine.
 
     // The engine's elementData = each authored solid's centre + bbox extents (the geometry it must recompose).
     elementData(only) {   // only = a class list to read instead (§8: the furniture; an element of no known class is not in it)
@@ -153,9 +132,7 @@
       const maps = this._buildInsertMaps();
       const classByFid = maps.classByFid, yawRadByFid = maps.yawRadByFid;
       const tiltXRadByFid = maps.tiltXRadByFid, tiltYRadByFid = maps.tiltYRadByFid;
-      const own = window.Bonsai.grid.source !== 'default', allow = own ? this._STRUCTURAL_CLASSES : this._STRUCTURAL_CLASSES.filter(c => c !== 'IfcMember' && c !== 'IfcPlate');   // the default lines ask what they always asked
-      const draggedAxis = this._dragAxis, orthoAt = this._dragOrthoAt;   // set by beginDragSession(); null outside a session (unchanged/global behavior for direct computeCommands() callers, e.g. discovery-sweep tests)
-      const radius = draggedAxis != null ? this._localityRadius(draggedAxis) : Infinity;
+      const allow = this._STRUCTURAL_CLASSES;
       return g.children.filter(o => {
         if (!(o.isMesh && o.userData.featureId != null)) return false;
         const cls = classByFid[o.userData.featureId]; if (only) return only.indexOf(cls) !== -1;
@@ -170,10 +147,6 @@
           yawRad: yawRadByFid[m.userData.featureId],   // §ROTATION-GUARD: undefined when unrecorded ⇒ engine behavior unchanged
           tiltXRad: tiltXRadByFid[m.userData.featureId],   // §ROTATION-GUARD-3AXIS: ditto
           tiltYRad: tiltYRadByFid[m.userData.featureId] };
-      }).filter(elem => {
-        if (draggedAxis == null || !isFinite(radius)) return true;
-        const orthoPos = draggedAxis === 'x' ? elem.y : elem.x;   // draggedAxis names the GRIPPED line's axis; the element's ORTHOGONAL coordinate is the OTHER one
-        return Math.abs(orthoPos - orthoAt) <= radius;
       });
     },
 
@@ -186,10 +159,6 @@
 
     // §GRID-CARRY (prompts/SPEC_MOVE_GRID.md §3): what a drag asks about — every held element with its box, and the lines with their reach. The rule is grid_carry.js's.
     _buildEngine() {
-      if (window.Bonsai.grid.source === 'default') {   // the app's own A–D × 1–3 lines belong to no building: the shipped engine and its near-the-hand limit, as before (SPEC_MOVE_GRID.md §3)
-        const Eng = window.GridKinematics && window.GridKinematics.GridKinematicEngine; if (!Eng) throw new Error('GridKinematics engine not loaded');
-        const eng = new Eng(this.elementData(), this.gridLines()); eng.attachGridToElements(); return { eng, turned: eng.getYawSkipCount() + eng.getTiltSkipCount() };
-      }
       if (!window.GridCarry) throw new Error('grid_carry.js not loaded');
       const GK = window.GridKinematics, turned = e => !!(GK && (GK._isObliqueYaw(e.yawRad) || GK._hasTilt(e.tiltXRad, e.tiltYRad)));
       const flat = e => ({ guid: e.guid, cls: e.realClass, turned: turned(e), box: [e.x - e.bboxX / 2, e.x + e.bboxX / 2, e.y - e.bboxY / 2, e.y + e.bboxY / 2, e.z - e.bboxZ / 2, e.z + e.bboxZ / 2] }), E = this.elementData().map(flat), sets = window.GridCarry.stand(this.elementData(this._FURNITURE).map(flat), E);
@@ -203,13 +172,7 @@
     // the two sibling per-frame O(n) scans (mesh-by-fid for gmTint, box-by-fid for §STRETCH-RIDE) for the
     // duration of this ONE drag session. Logged so the cache lifecycle is visible in the console, not just
     // inferred from timing.
-    // §GRIDSCOPE: draggedAxis/orthoAt (OPTIONAL, both new params) are the grabbed line's axis + the
-    // pointerdown hit's orthogonal-axis coordinate (modeller.html's pointerdown handler) — feeds
-    // elementData()'s grab-locality filter above. Omitted (any pre-existing caller) ⇒ draggedAxis stays
-    // null ⇒ locality filtering is skipped entirely (byte-identical to before this change for those callers).
-    beginDragSession(draggedAxis, orthoAt) {
-      this._dragAxis = draggedAxis != null ? draggedAxis : null;
-      this._dragOrthoAt = orthoAt != null ? orthoAt : null;
+    beginDragSession() {
       this._engine = this._buildEngine();
       this._meshCache = this._buildMeshByFid();
       this._boxCache = this._buildBoxByFid();
@@ -218,7 +181,6 @@
       // (§SCALE_CHECK_FIX invariant). One shared cache object (one query) for all three optional fields.
       this._insertMapsCache = this._buildInsertMaps();
       console.log(TAG + ' §SCALE_CHECK_FIX drag-session begin — attach-map + mesh/box caches built ONCE (reused every pointermove frame)' +
-        (this._dragAxis != null ? (' §GRIDSCOPE axis=' + this._dragAxis + ' orthoAt=' + this._dragOrthoAt.toFixed(3) + ' radius=' + this._localityRadius(this._dragAxis).toFixed(3)) : '') +
         (this._engine.turned ? ' §ROTATION-GUARD turned=' + this._engine.turned + ' (their box is not their shape: never stretched)' : ''));
     },
     // Called on commit/cancel — the NEXT drag (or any non-session caller) rebuilds fresh off the post-commit
@@ -226,7 +188,6 @@
     endDragSession() {
       if (this._engine) console.log(TAG + ' §SCALE_CHECK_FIX drag-session end — caches cleared');
       this._engine = null; this._meshCache = null; this._boxCache = null; this._insertMapsCache = null; this._dagevuCache = null;
-      this._dragAxis = null; this._dragOrthoAt = null;
     },
     // PURE recompose: use the cached attached engine if a drag session is active, else build-and-discard
     // (unchanged fallback behavior for any caller outside a session, e.g. tests).
@@ -239,7 +200,7 @@
       const maps = this._insertMapsCache || this._buildInsertMaps();
       const yawByFid = maps.yawRadByFid, tiltXByFid = maps.tiltXRadByFid, tiltYByFid = maps.tiltYRadByFid;
       // engine guid === our featureId; carry it forward as featureId so the worker fold is unambiguous.
-      const plan = eng.eng ? { commands: eng.eng.dragGrid(gridId, delta), refused: [] } : (eng.L.find(l => l.id === gridId) || {}).n ? window.GridCarry.along(eng.E, eng.L, gridId, delta) : window.GridCarry.plan(eng.E, eng.L.filter(l => !l.n), gridId, delta); this.lastRefused = plan.refused;
+      const plan = (eng.L.find(l => l.id === gridId) || {}).n ? window.GridCarry.along(eng.E, eng.L, gridId, delta) : window.GridCarry.plan(eng.E, eng.L.filter(l => !l.n), gridId, delta); this.lastRefused = plan.refused;
       if (eng.sets && !(eng.L.find(l => l.id === gridId) || {}).n)   // furniture beside a turned line: §12, open
         plan.commands = plan.commands.concat(window.GridCarry.follow(eng.sets, plan.commands, eng.L, gridId, delta));   // §8
       return plan.commands.map(c => ({
