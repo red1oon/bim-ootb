@@ -471,3 +471,54 @@ private `runs/boxes3/rev_axis.log`):** 60 revolved faces (elbows), 59,136 triang
   Estimate from the two measures, for a pipe fitting: the revolved faces 40 -> 24 steps round, the cylinders
   28 -> 24: about a quarter of its triangles. An estimate until built. Pass rule to write then: closed for closed,
   lost 0, the surface bar taken from the chord bar.
+
+## §RVT-WINDOWS-MOVE — 2026-12-28: the lane carries on from the Windows partition, where Revit is at hand
+Owner, verbatim: *"I am thinking to move to Windows partition so you can work directly with Revit. I only need to
+authenticate GitHub access to Claude there. Update the rvt prompt sufficiently so that it need not return back to this
+side until Revit parity is achieved. Push all context files but heavy files to the USB."* · *"instruct the Claude
+Code terminal on Window side to first pull latest from GH"*. (An earlier plan of 2026-12-16 is in the full archive,
+§MIGRATION TO THE WINDOWS PARTITION; the lane stayed on Linux then. This section replaces it.)
+
+**Two halves.** Public, in git: `prompts/RVT_LANE.md` (§9 is the entry there), this log, the readers' patches and
+witnesses. Private, on the owner's USB, folder `rvt_luggage/` (staged by `restage.sh` + `restage_move.sh`, 8 GB):
+| carried | what it is for |
+|---|---|
+| `windows_move/README_WINDOWS_MOVE.md` | the order on that side, and where each carried folder goes |
+| `windows_move/SETUP_GIT.sh` | identity, the no-LFS settings and guard, sign-in, clone, pull the latest; five `§SETUP_GIT` lines |
+| `claude/` + `windows_move/claude_extra/` | Claude's global rules, hooks, settings and a COPY of the memory folder |
+| `windows_move/runs_kit/` | 8,189 files: every script and note of every run folder (what each number was made with) |
+| `windows_move/board_rows/` · `board_ref/` | the board's kept rows of all 19 models · Revit's own bodies, read once |
+| `windows_move/baseline_y0/` | the live reader's output of the 19 models with hashes, and the last result logs |
+| `windows_move/study_tree/` | the study reader's switches (`§CYL_DBG`, `§AXIS_DBG`, `§ENV_DBG`, the trials) as one patch on the pin |
+| `trip_twins_2026-12-22/` | the referee: Revit 2026.1's exports of the 19 models, and the 12 public samples |
+Not carried: 88 GB of run outputs and build targets (remade there); the seven private models (already on that disk,
+found by hash).
+
+**The route: WSL2.** The lane's kit is bash, capped `systemd-run` scopes, a file lock, hooks and cron. Inside WSL2
+(Ubuntu, systemd on, memory capped in `.wslconfig`) it runs as written; Revit runs on the Windows side and files cross
+under `/mnt/c/`. A native Windows port of the kit is NOT asked and not planned.
+
+**Order there:** pull the latest; WSL2; the luggage copied into WSL's own disk; `SETUP_GIT.sh`; Claude Code with its
+rules, hooks and memory copy; toolchains; the carried folders into `~/.cache/rvt_bridge/`; then the re-baseline.
+
+**Re-baseline (the first run there, before any new work; it is also the kit's own witness):**
+- build the reader from the pin + the eleven patches, read the 19 models, compare each IFC's SHA-256 with the carried
+  list. Equal on 19 = whole. A model that differs is named with its triangle count and refusals against the carried
+  ones: a Windows finding, written here, never re-baselined in silence. Nothing read = INCONCLUSIVE.
+- W-RVT-CYL-V-ROWS and W-RVT-RULED-V-GRID on public S02; the board on one small model: the carried rows must come back.
+
+**What Revit at hand is for** (the JUDGE, layer 7; `RVT_LANE.md` §2 stands whole):
+- a fresh export of one model after a reader change, where today the referee is the export of 2026-12-22;
+- a written copy opened: the result lines that say `revit=not_opened` get a real verdict;
+- questions the files alone left open, each already named in the lane: Jebel's 16 rooms that Revit 2026 recomputed
+  (open the same file in Revit 2025, both are installed), the steel connection that cuts S12's columns, the floor
+  notch, what Revit states for a body the board calls a seam.
+- Not for: any Autodesk code or SDK in the product; the add-in stays PARKED. The export helper of the trips is the
+  judge's tool and is never shipped.
+
+**Not verified from the Linux side (check first there, say what is found):** that WSL2 can be installed on that
+Windows (virtualisation on, disk free for about 40 GB); that the seven models on that disk are the same files (the
+hash list decides); that a Windows build of the reader gives the same bytes.
+
+**Coming back** is not planned before parity (lane rule 10). State is written to git only, so the Linux side resumes
+by `resume rvt` and a pull; the memory folder on Windows is a copy and nothing in it needs carrying back.
