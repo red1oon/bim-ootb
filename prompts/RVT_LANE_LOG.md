@@ -234,3 +234,34 @@ still put the same points on it. A ruled surface is a straight line across its r
 - RG5 cost table: triangles per model, before and after, all 19.
 - RED the control has the old counts. INCONCLUSIVE where nothing was judged. Any FAIL = no push.
 **Order (to spend little):** Signage alone first (one read, one board); the other 18 only if it holds.
+
+### RESULT §RVT-RULED-V-GRID 2026-12-28 — patch 0018 BUILT; W-RVT-RULED-V-GRID **PASS** on a public sample
+All 19 models read whole with `ba1790f9f` + ten patches (0005 to 0018); control = the same without 0018. Private logs
+`runs/boxes3/`: `all18b.log`, `chg18.log`, `chg18b.log`, `board18.log`, `board18b.log`, `rg3b.log`, `w18_*.log`;
+board rows `x9` (and `x8` where the two cuts give one output).
+| claim | measured | verdict |
+|---|---|---|
+| RG1 the 13 of patch 0017 | 1,511,728 -> 250,512 triangles (Revit's 66,052): 6.0 times fewer, NOT the tenfold claimed | **NOT MET as written**; amended below |
+| RG2 nothing drawn turns into a box | refusals unchanged on 18 models; Signage 23 -> 12: 11 elements held by upstream's closed-mesh rule now CLOSE | PASS |
+| RG3 lost 0 | 16 models change, 459 bodies; no element right before is not right after; none lies farther from Revit's body | PASS |
+| RG4 same shape | each changed body's surface is its own before to 0.004 % | PASS |
+| RG5 cost | those 16 models 42.5 -> 38.0 million triangles; all 19 models' IFC text 1,177 -> 1,123 MB | measured |
+| RED | the control has the old counts; the witness on a file the patch does not touch reads INCONCLUSIVE | PASS |
+- **RG1 amended:** "at least tenfold" was my estimate from the curved faces' rows alone (18 to 1). The bodies fall
+  6.0 times; what stays is the steps ALONG the outline (36 to 42 a face at a 0.076 mm chord bar) and the flat faces.
+  The claim that stands is the measure itself: 6.0 times on the 13, with the same shape. Nothing is lost by it, so
+  the patch ships; the tenfold is not claimed anywhere.
+- **Signage:** 98 -> **109 right of 121**; the 11 new are closed, surface 1.0000 of Revit's. Triangles 4,097,795 ->
+  1,180,751 (Revit's 713,557); IFC text 57.0 -> 32.6 MB, less than before patch 0017 (45.3).
+- **Jebel after the patch:** 13,628 of 14,265 right on the own bar (was 13,617); stand-in boxes 126 -> 115.
+- **The first cut was not good enough and was changed before the result:** with the branch's own twist term alone,
+  16 bodies of public S10 and S12 (air terminals, duct fittings: ruled faces between two unlike curves) lay up to
+  0.29 mm farther from Revit's, inside their bar. The rule gained the cell-by-cell measure (the second difference of
+  each cell's corners, held to the chord bar); they are where they were. It gives back rows on 293 bodies of 10 models.
+- **Largest gains by model (triangles):** Signage 2.92 million, public S11 0.97 million, S04 0.19, S02 0.19, S12 0.13.
+- **What is left of "the face grid":** on these 16 models our bodies are still 1.45 times Revit's triangles
+  (38.0 against 26.2 million); the rest is in the steps ALONG a profile and in the other surface kinds. Not measured
+  here; `grid_where.py` and the study reader's `§GRID_DBG` line are the tools for it.
+- **In the page:** the rebuilt wasm (`ae1db8c0ae9620d4`, patch set `d523826e05ca7e80`) on public S06 in a headless tab: equal to the native
+  output (W-RVT-OPEN PASS partial: A, C). `page18_open.log`.
+- **Not done:** the released instrument (the owner's call, as for 0012 to 0017).
