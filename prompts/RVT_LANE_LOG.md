@@ -430,3 +430,23 @@ Along the axis (patch 0019) nothing changes: one step a span already.
 **Witness W-RVT-CYL-STEPS** (`viewer/tests/witness_rvt_cyl_steps.py`): the judge of W-RVT-RULED-V-GRID under this
 name on a public sample, with one difference stated in it: an element with more triangles is counted, not failed.
 Then the wasm, the page witness, README and script rows.
+**RESULT 2026-12-28: patch 0020 FAILS its own rule CS2 and is NOT shipped** (reader `rvt-ifc-20t`, all 19 models,
+rows `z1` against `y0`; private `runs/boxes3/`: `all20t.log`, `chg20.log`, `board20.log`, `cs3.log`). The patched
+tree is back at the eleven patches; no witness file was added.
+- CS1 holds: lost 0. CS3 holds: the same refusals on all 19, no element appears or goes.
+- CS4 holds: 38.37 -> 37.02 million triangles (3.5 % fewer; 1.38 -> 1.33 times Revit's); 3 elements take more.
+- **CS2 fails, three ways:**
+  - **1,882 bodies that were closed are open-edged after it** (136 that were open close): pipe fittings 1,174,
+    cable tray fittings 321, furniture 113, doors 109. Cause by the code, not yet measured: a cylinder's round
+    edge is shared with a revolved or cone face (an elbow, a reducer), whose grid still takes the old steps, so the
+    two sides of the edge no longer hold the same points.
+  - surface over 0.1 % from its own before on 1,873 bodies (largest 0.32 %; one body of public S06 14 %, the one
+    that takes 1,060 more triangles: not looked at).
+  - the corner measure moves away from Revit's body by more than 0.05 mm on 620 bodies (largest 0.23 mm).
+- **Not a gain, though the board prints it:** 53 air terminals of public S09 become "right". Their farthest point
+  goes 1.42 -> 1.28 mm against a bar of 1.32 mm: where the chords fall, by 0.04 mm. They are the 53 of lane §6
+  item 3, still 1.3 mm from Revit's body.
+- **What a patch would need:** the same rule on both sides of every edge a cylinder shares (the revolved and cone
+  grids of `native_parametric_mesh.rs`), judged closed for closed; and a surface bar set from the chord bar, not
+  0.1 %. For 3.5 %. The larger part of the excess is elsewhere: the file's own 12 points on a 0.83 mm half
+  cylinder (light fixtures, rule B, the owner's choice) and the revolved faces (48 % of a pipe fitting, not read).
