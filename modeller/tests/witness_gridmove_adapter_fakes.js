@@ -28,14 +28,12 @@
  * orthoAt = 0 (the grab point) -> fid=4 y-center = 6 - 0.1 = 5.9 (inside), fid=5 y-center = 6 + 0.1 = 6.1 (outside)
  *
  *   Q1 CLASS-MAP EXACT   — _buildClassByFid() returns EXACTLY the 3 recorded fids, no more/no less.
- *   Q2 LOCALITY-RADIUS EXACT — _localityRadius('x') === 6.0 exactly, from the one unambiguous max gap.
+ *   Q2 RETIRED 2026-12-27 with the near-the-hand limit (SPEC_MOVE_GRID.md §14.2).
  *   Q3 CLASS-ALONE (no session) — elementData() with no drag session excludes ONLY fid=2 (furniture); the
  *                        rest (1,3,4,5) stay regardless of position (locality inactive when draggedAxis==null,
  *                        matching bonsai_gridmove.js's own documented behavior for non-session callers).
- *   Q4 COMBINED (class AND locality) — with a session active (draggedAxis='x', orthoAt=0), elementData()
- *                        returns EXACTLY {1,4} — fid=2 excluded by class, fid=3 and fid=5 excluded by
- *                        locality (fid=3 despite being class-UNKNOWN/eligible, fid=5 despite being a KNOWN
- *                        structural class), fid=4 included (inside radius, boundary case).
+ *   Q4 NO NEAR-THE-HAND LIMIT — with a grab point set, elementData() returns the same four as Q3 (it was {1,4}
+ *                        while the default lines asked only what was near the hand).
  */
 'use strict';
 
@@ -97,20 +95,18 @@ chk('Q1 CLASS-MAP EXACT (only the 3 recorded fids, exact classes)',
   Object.keys(classMap).length === 3 && classMap[1] === 'IfcWall' && classMap[2] === 'IfcFurnishingElement' && classMap[4] === 'IfcWallStandardCase',
   JSON.stringify(classMap));
 
-// Q2 — locality radius exact
-const radius = GM._localityRadius('x');
-chk('Q2 LOCALITY-RADIUS EXACT (maxGap=4 * 1.5 = 6.0)', radius === 6.0, 'radius=' + radius);
+// Q2 RETIRED 2026-12-27 (SPEC_MOVE_GRID.md §14.2): it asked the near-the-hand radius of the default lines; that limit is gone (owner's Q3: a line takes everything on it).
 
 // Q3 — class filter alone (no drag session: _dragAxis stays null)
 GM._dragAxis = null; GM._dragOrthoAt = null;
 const q3fids = GM.elementData().map(e => e.guid);
 chk('Q3 CLASS-ALONE (no session): excludes ONLY fid=2 (furniture)', sameSet(q3fids, [1, 3, 4, 5]), 'got=' + JSON.stringify(q3fids));
 
-// Q4 — combined class + locality (session active: draggedAxis='x', orthoAt=0, matching beginDragSession's own
-// field-setting contract — bonsai_gridmove.js:150-151 — without needing the full engine-building session start)
+// Q4 — a grab point no longer narrows anything (§14.2): with the old session fields set, the answer is Q3's, the far ones too
 GM._dragAxis = 'x'; GM._dragOrthoAt = 0;
 const q4fids = GM.elementData().map(e => e.guid);
-chk('Q4 COMBINED (class AND locality): EXACTLY {1,4}', sameSet(q4fids, [1, 4]), 'got=' + JSON.stringify(q4fids));
+chk('Q4 NO NEAR-THE-HAND LIMIT: a grab point set changes nothing, EXACTLY {1,3,4,5} (was {1,4})', sameSet(q4fids, [1, 3, 4, 5]) && typeof GM._localityRadius === 'undefined', 'got=' + JSON.stringify(q4fids));
 
 console.log('W-GRIDMOVE-ADAPTER-FAKES: ' + pass + ' PASS / ' + fail + ' FAIL');
+console.log('§WITNESS_GRIDMOVE_ADAPTER_FAKES pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : 'PASS'));
 process.exit(fail ? 1 : 0);
