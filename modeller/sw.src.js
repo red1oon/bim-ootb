@@ -222,6 +222,7 @@ const PRECACHE_ASSETS = [
   'roof_geom.js',
   'level_geom.js',
   'section_geom.js',
+  'stair_geom.js',
   'designer_param.js',
   '../viewer/bom_engine/bom_strategies.js',
   'family_flex.js',

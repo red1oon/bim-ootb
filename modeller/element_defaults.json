@@ -430,6 +430,18 @@
     1.2
    ]
   },
+  "stair.waist": {
+   "element": "IfcStair",
+   "value": 0.15,
+   "unit": "m",
+   "kind": "guess",
+   "basis": "thickness between the steps' inner corners and the sloped underside, square to the slope; measured 0.150 on Clinic 'Monolithic Concrete Stair', the one solid concrete flight in the building files (prompts/SPEC_STAIRS.md §0)",
+   "options": [
+    0.12,
+    0.15,
+    0.2
+   ]
+  },
   "railing.height": {
    "element": "IfcRailing",
    "value": 1.0,
