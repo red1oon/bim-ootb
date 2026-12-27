@@ -23,27 +23,27 @@ No server, no installer.
 
 | I want to... | Open | Guide | Code |
 |:--|:--|:--|:--|
-| View a building, find things, check clashes | [Viewer](https://red1oon.github.io/bim-ootb/) | [Viewer guide](https://red1oon.github.io/BIMCompiler/BIMUserGuide/) | [`viewer/`](viewer/) |
-| Draw or change a building | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) · [film](https://youtu.be/3ZQDB-TriD4) | [`modeller/`](modeller/) |
-| Turn 2D drawings or scans into 3D | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) · films: [scan to 3D](https://youtu.be/rUUIiJK1zIk), [plans from a model](https://youtu.be/j7pKWFsGDOQ) | [`modeller/`](modeller/) |
-| Schedule and cost the building | Viewer ▸ Time Machine | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) | [`viewer/`](viewer/) |
-| Run a business (orders, stock, invoices, books) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · [film](https://youtu.be/A3RM2Uk0QMU) | [`erp/`](erp/) |
+| View a building, find things, check clashes ([watch film](https://youtu.be/F9U6qZWBWVE)) | [Viewer](https://red1oon.github.io/bim-ootb/) | [Viewer guide](https://red1oon.github.io/BIMCompiler/BIMUserGuide/) | [`viewer/`](viewer/) |
+| Draw or change a building ([watch film](https://youtu.be/3ZQDB-TriD4)) | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) | [`modeller/`](modeller/) |
+| Turn 2D drawings or scans into 3D ([watch film](https://youtu.be/rUUIiJK1zIk)) | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) | [`modeller/`](modeller/) |
+| Schedule and cost the building ([watch film](https://youtu.be/PGslV8dOSrc)) | Viewer ▸ Time Machine | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) | [`viewer/`](viewer/) |
+| Run a business (orders, stock, invoices, books) ([watch film](https://youtu.be/A3RM2Uk0QMU)) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) | [`erp/`](erp/) |
 | Run a shop till and kitchen | [Till](https://red1oon.github.io/bim-ootb/erp/till.html) | [Till guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/) | [`erp/`](erp/) |
-| Move from Odoo, Business Central or SAP B1 | | [Migration guide](https://red1oon.github.io/BIMCompiler/MigrationGuide/) | [`erp/odoo_agent/`](erp/odoo_agent/) |
-| Run civil works | | [Civil Works guide](https://red1oon.github.io/BIMCompiler/CivilWorksGuide/) | [`erp/`](erp/) |
+| Move from Odoo, Business Central or SAP B1 ([watch film](https://youtu.be/jju8jPw0q28)) | | [Migration guide](https://red1oon.github.io/BIMCompiler/MigrationGuide/) | [`erp/odoo_agent/`](erp/odoo_agent/) |
+| Run civil works ([watch film](https://youtu.be/ljf5w9jGvNY)) | | [Civil Works guide](https://red1oon.github.io/BIMCompiler/CivilWorksGuide/) | [`erp/`](erp/) |
 
 ## Also in the suite
 
 | Project | What it is | Code |
 |:--|:--|:--|
-| [Talk / Ask](https://red1oon.github.io/bim-ootb/nl/) | Typed or spoken questions, no AI model ([guide](https://red1oon.github.io/BIMCompiler/NLGuide/)) | [`nl/`](nl/) |
-| [PDF editor](https://red1oon.github.io/bim-ootb/pdf/) | Edit a PDF in place, nothing uploaded | [`pdf/`](pdf/) |
-| [Light spreadsheet](https://red1oon.github.io/bim-ootb/xls/) | Edit an .xlsx where it stands | [`xls/`](xls/) |
-| [CAPEX dashboard](https://red1oon.github.io/bim-ootb/capex/) | Project capital spending, executive view | [`capex/`](capex/) |
-| [e-Invois check](https://red1oon.github.io/bim-ootb/einvois/) | Malaysian e-invoicing: does it apply to me? | [`einvois/`](einvois/) |
+| [Talk / Ask](https://red1oon.github.io/bim-ootb/nl/) ([watch film](https://youtu.be/j6opaFR-0d4)) | Typed or spoken questions, no AI model ([guide](https://red1oon.github.io/BIMCompiler/NLGuide/)) | [`nl/`](nl/) |
+| [PDF editor](https://red1oon.github.io/bim-ootb/pdf/) ([watch film](https://youtu.be/s5vebdFe3qw)) | Edit a PDF in place, nothing uploaded | [`pdf/`](pdf/) |
+| [Light spreadsheet](https://red1oon.github.io/bim-ootb/xls/) ([watch film](https://youtu.be/mYgU-SNeZn4)) | Edit an .xlsx where it stands | [`xls/`](xls/) |
+| [CAPEX dashboard](https://red1oon.github.io/bim-ootb/capex/) ([watch film](https://youtu.be/wkA_szYgABw)) | Project capital spending, executive view | [`capex/`](capex/) |
+| [e-Invois check](https://red1oon.github.io/bim-ootb/einvois/) ([watch film](https://youtu.be/oiYojCa6eQg)) | Malaysian e-invoicing: does it apply to me? | [`einvois/`](einvois/) |
 | [OpenBIM readiness](https://red1oon.github.io/bim-ootb/readiness/) | Assessment toolkit (research instrument) | [`readiness/`](readiness/) |
-| HR and tenancy (demonstrator) | The building's operate phase ([guide](https://red1oon.github.io/BIMCompiler/HRBIMAssetGuide/)) | [`hr_bim_asset/`](hr_bim_asset/) |
-| Teams overlay | Offline collaboration over the signed log ([guide](https://red1oon.github.io/BIMCompiler/TeamsOverlayGuide/)) | [`teams/`](teams/) |
+| HR and tenancy (demonstrator) ([watch film](https://youtu.be/xIJ9WaDtlzc)) | The building's operate phase ([guide](https://red1oon.github.io/BIMCompiler/HRBIMAssetGuide/)) | [`hr_bim_asset/`](hr_bim_asset/) |
+| Teams overlay ([watch film](https://youtu.be/1SQgi18XkaQ)) | Offline collaboration over the signed log ([guide](https://red1oon.github.io/BIMCompiler/TeamsOverlayGuide/)) | [`teams/`](teams/) |
 | Standards packs | Clause-by-clause building rules, advisory only | [`standards/`](standards/) |
 | Revit and Navisworks tools | Readers, local vault, history scrub | [`tools/`](tools/) |
 
@@ -52,7 +52,7 @@ No server, no installer.
 | Part | Where |
 |:--|:--|
 | Shared kernel pieces used by all apps | [`common/`](common/) |
-| How this code is described and changed, with or without AI | [JASAD.md](JASAD.md) · [Developer guide](https://red1oon.github.io/BIMCompiler/DeveloperGuide/) |
+| How this code is described and changed, with or without AI ([watch film](https://youtu.be/8E6TDQD5vs0)) | [JASAD.md](JASAD.md) · [Developer guide](https://red1oon.github.io/BIMCompiler/DeveloperGuide/) |
 | Code Facts: ask the code questions (terminal and VS Code) | [`devtools/`](devtools/) |
 | Witness framework | [`witness_kit/`](witness_kit/) |
 | Specs, parity runner, original Java compiler, docs site | [BIMCompiler](https://github.com/red1oon/BIMCompiler) |
