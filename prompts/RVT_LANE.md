@@ -90,31 +90,30 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-28)
-- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eight patches: 0005 saved-mesh recovery,
+- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + nine patches: 0005 saved-mesh recovery,
   0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
-  join, 0016 envelope slack. Wasm `6a4924e3f3673da6`. Upstream `main` is 1 commit past the pin (`eb968d76b`).
-- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,604 of 14,265 right
-  on the part's own bar; stand-in boxes 139 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
+  join, 0016 envelope slack, 0017 wide shared edge. Wasm `627889ef0f5c5d18`. Upstream `main` is 1 commit past the pin (`eb968d76b`).
+- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,617 of 14,265 right
+  on the part's own bar; stand-in boxes 126 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
   the patches since add to it; the public twelve are not re-summed.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC. The five service models had no
   storey or grid on our route: causes addressed by patch 0009 and upstream #2561; the measure is not re-taken since.
 - **Write-back:** set_param, move, retype, delete go through ONE apply path (instrument 0.4.0); a walk is
   written into a copy and found on reopen (school copy). Every result line says `revit=not_opened` unless a
   visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
-- **The instrument release** is behind the reader (patches 0012 to 0016 not in it): the owner's call.
+- **The instrument release** is behind the reader (patches 0012 to 0017 not in it): the owner's call.
 - **Upstream:** rvt-rs #2547 (our report) open; our third post of 2026-12-26 unanswered. He merged #2561,
   #2565, #2569 crediting it. Drafts held by the owner in `~/rvt_luggage/`: `UPSTREAM_2547_REPLY_4_DRAFT.md`,
   `UPSTREAM_PLANE_EDGE_LIMIT_DRAFT.md`, `UPSTREAM_RULED_OPEN_EDGE_DRAFT.md`. Send nothing; next time one point.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **Jebel's 139 boxes: the rounding class is used up** (0013, 0016). What is left, by count (§RVT-BOXES-LEFT):
-   34 "shared edge surface samples disagree" alone: **NEXT = spec and build patch 0017** (§RVT-SAMPLES-DISAGREE:
-   a trial at 0.25 mm makes 13 Signage elements right by both measures, lost 0); 22 three-sided patches
-   (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
-   4-corner face against Revit's exact face); 12 open trim loops. Each needs its own spec, none is a limit.
-   Kit: `~/.cache/rvt_bridge/runs/boxes3/` (`NOTE.txt`; `boxes2/` before it); a shape is tried from the
-   copy-free index (`runs/index2/light_<M>`, seconds), and judged only by a whole read.
+1. **The face grid:** one cause of 2 to 14 times Revit's triangles on every shape gain; patch 0017's 13 bodies
+   carry 116,000 triangles each. The owner's direction stands: the reader gives the exact shape only, one
+   tessellator, the importer reuses (§ABSTRACT-LAYER in the 2026-12-18_to_23 archive). Spec first.
+1b. **Jebel's 126 boxes** (§RVT-BOXES-LEFT, less the 13 of 0017): 22 three-sided patches (§RVT-TRIM-SIDE); 20 flat
+   faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's 4-corner face against Revit's
+   exact face); 12 open trim loops; 11 + 12 held by upstream's closed-mesh rule. Each its own spec, none a limit.
 2. **Re-take the Find layers measure** on the five service models with today's reader (`runs/find_layers/`).
 3. **Real bodies not right** (§RVT-LOST-28): a member Revit cuts by its neighbour while the saved shape is uncut
    (S12's 24 columns at a steel connection, §RVT-STEEL-CONNECTION; S06's pilaster at a wall, §RVT-ENVELOPE-SLACK), S09's 53 air terminals, the layered walls of S08 and S11, the floor notch.
@@ -178,7 +177,8 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | §RVT-TRIM-SIDE | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding |
 | §RVT-DISCARDED-SAMPLE | finding, no patch: the flat face's outline crosses itself as built (23 of 23 judged) |
 | §RVT-BOXES-LEFT | what holds the remaining boxes, by reason |
-| §RVT-SAMPLES-DISAGREE | trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm; patch 0017 proposed, not built |
+| §RVT-SAMPLES-DISAGREE | trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm |
+| §RVT-SAMPLES-WIDE (0017) | 13 Signage boxes right by both measures (closed), lost 0; kept only where the mesh closes |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
