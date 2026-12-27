@@ -6,7 +6,7 @@
 // (Floreant, Chromis). After a write it runs ONE Visit (the batch); between writes it PEEKS the branch box with ONE list request per poll period and Visits only when another device wrote (kds_link.js, §19.5).
 (function () {
   'use strict';
-  var E = null, K = window.KdsCore, S = { cfg: null, set: { amber: null, red: null, pollMs: 10000, station: '' }, cards: [], lastBumped: null, kid: null, link: null, draws: 0 };
+  var E = null, K = window.KdsCore, S = { cfg: null, set: { amber: null, red: null, pollMs: 10000, station: '' }, cards: [], lastBumped: null, kid: null, link: null, draws: 0, joined: false };
   var $ = function (s) { return document.querySelector(s); };
   var q = function (s) { return "'" + String(s == null ? '' : s).replace(/'/g, "''") + "'"; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -27,22 +27,38 @@
     var all = K.fold(d.o, d.s, { now: now, amber: S.set.amber, red: S.set.red, station: S.set.station === '' ? null : Number(S.set.station) });
     S.cards = all; S.raw = d; S.draws++;
     var open = all.filter(function (c) { return c.state === 'W'; });
-    $('#k-cards').innerHTML = open.map(function (c) {
-      return '<div class="kcard" data-ref="' + esc(c.ref) + '" data-till="' + esc(c.till) + '" data-seq="' + c.seq + '" data-age="' + c.age + '" data-state="W" data-modified="' + (c.modified ? 1 : 0) + '" data-cancelled="' + (c.cancelled ? 1 : 0) + '">' +
-        '<div class="khead"><span class="kref">' + esc(c.ref) + '</span><span class="kclock">' + c.clock + '</span></div>' +
-        (c.cancelled ? '<div class="kflag cancel">Cancelled by the till</div>' : c.modified ? '<div class="kflag">Modified (send ' + c.seq + ')</div>' : '') +
-        '<div class="kbody">' + c.lines.map(function (l) { return '<div class="kline" data-line="' + l.line + '" data-state="' + l.state + '" data-mark="' + (l.mark ? l.mark.m : '') + '">' + (l.qty > 1 ? l.qty + ' x ' : '') + esc(l.details) + (l.mark && l.mark.m === 'changed' ? ' (was ' + l.mark.was + ')' : '') + '</div>'; }).join('') +
-        c.removed.map(function (r) { return '<div class="kline removed" data-mark="removed">' + (r.qty > 1 ? r.qty + ' x ' : '') + esc(r.details) + ' (removed)</div>'; }).join('') + '</div>' +
-        '<div class="kact"><button class="go" data-act="D">Bump</button><button data-act="V">Void</button></div></div>';
-    }).join('');
+    if (!S.joined && E.TeamSync.store()) S.joined = !!(await E.TeamSync.pairState()).enrolled;   // §KDS-PRESS: only a joined screen hears from another page without a reload (kds_link.js peekBranch)
+    paint(open);
     $('#k-count').textContent = open.length + ' open';
-    { var ke = $('#k-empty'); if (ke) { ke.hidden = open.length > 0; ke.textContent = 'No orders yet. Orders appear here when a till presses Send Order.'; } }
+    { var ke = $('#k-empty'); if (ke) { ke.hidden = open.length > 0; ke.textContent = S.joined ? 'No orders yet. Orders appear here when a till presses Send Order.' : 'No orders here yet. This screen has not joined the branch team: an order sent from a till in this browser shows after you reload this page.'; } }
     var bumped = all.filter(function (c) { return c.state === 'D' || c.state === 'V'; }).sort(function (a, b) { return a.bumpedAt < b.bumpedAt ? 1 : -1; });
     S.lastBumped = bumped[0] || null; $('#k-recall').disabled = !S.lastBumped;
     var st = {}; d.o.forEach(function (r) { st[r.displayid] = 1; }); st[1] = 1;
     var sel = $('#k-station'), want = Object.keys(st).sort(function (a, b) { return a - b; });
     if (sel.options.length !== want.length + 1) sel.innerHTML = '<option value="">All</option>' + want.map(function (w) { return '<option value="' + w + '">' + w + '</option>'; }).join(''); sel.value = S.set.station;
     return open;
+  }
+  // §KDS-PRESS: a redraw never replaces a control whose content did not change - a press that spans the 1 s clock redraw must still be a click. One node per (till, order); the tick writes only clock and age into it.
+  function cardHtml(c) {   // everything but the clock and the age colour
+    return '<div class="kcard" data-ref="' + esc(c.ref) + '" data-till="' + esc(c.till) + '" data-seq="' + c.seq + '" data-state="W" data-modified="' + (c.modified ? 1 : 0) + '" data-cancelled="' + (c.cancelled ? 1 : 0) + '">' +
+      '<div class="khead"><span class="kref">' + esc(c.ref) + '</span><span class="kclock"></span></div>' +
+      (c.cancelled ? '<div class="kflag cancel">Cancelled by the till</div>' : c.modified ? '<div class="kflag">Modified (send ' + c.seq + ')</div>' : '') +
+      '<div class="kbody">' + c.lines.map(function (l) { return '<div class="kline" data-line="' + l.line + '" data-state="' + l.state + '" data-mark="' + (l.mark ? l.mark.m : '') + '">' + (l.qty > 1 ? l.qty + ' x ' : '') + esc(l.details) + (l.mark && l.mark.m === 'changed' ? ' (was ' + l.mark.was + ')' : '') + '</div>'; }).join('') +
+      c.removed.map(function (r) { return '<div class="kline removed" data-mark="removed">' + (r.qty > 1 ? r.qty + ' x ' : '') + esc(r.details) + ' (removed)</div>'; }).join('') + '</div>' +
+      '<div class="kact"><button class="go" data-act="D">Bump</button><button data-act="V">Void</button></div></div>';
+  }
+  function paint(open) {
+    var box = $('#k-cards'), had = new Map(), t = document.createElement('template');
+    Array.prototype.forEach.call(box.children, function (el) { had.set(el.kkey, el); });
+    var want = open.map(function (c) {
+      var key = c.till + '\u0001' + c.ref, html = cardHtml(c), el = had.get(key);
+      if (!el || el.khtml !== html) { t.innerHTML = html; el = t.content.firstChild; el.kkey = key; el.khtml = html; }
+      var clock = el.querySelector('.kclock'); if (clock.textContent !== c.clock) clock.textContent = c.clock;
+      if (el.getAttribute('data-age') !== c.age) el.setAttribute('data-age', c.age);
+      return el;
+    });
+    Array.prototype.slice.call(box.children).forEach(function (el) { if (want.indexOf(el) < 0) box.removeChild(el); });   // gone or rebuilt cards first, so the kept ones need no move
+    want.forEach(function (el, i) { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
   }
   function cardOf(ref, till) { return S.cards.filter(function (c) { return c.ref === ref && c.till === till; })[0]; }
   // one status write (bump / void / recall / item): one new status row, ONE atomic group, then ONE Visit (the batch, §19.5)

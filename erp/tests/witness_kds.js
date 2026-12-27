@@ -103,6 +103,11 @@ var MUTS = {
     check('K0-enrolled', enr[0] === true && enr[1] === true, 'the till and the kitchen are both enrolled (role 50004, Bound to Org 12)', enr);
   }
   var pg = Tl.pg, pk = Kt && Kt.pg;
+  if (setupOk) {   // §KDS-PRESS: a JOINED kitchen keeps the live promise in its empty text
+    await pk.evaluate(function () { return window.Kitchen.render(); });
+    var ke = await pk.$eval('#k-empty', function (e) { return [e.hidden, e.textContent]; }); ARM = 'branch';
+    check('K0-joined-empty-text', !ke[0] && ke[1] === 'No orders yet. Orders appear here when a till presses Send Order.', 'the joined kitchen says orders appear when a till presses Send Order', ke);
+  }
   async function clickProduct(pid) { await pg.evaluate(function (id) { var T = window.Till, p = T.state().prods.filter(function (x) { return x.pid === id; })[0]; T.addLine(p, 1); }, pid); return true; }       // a catalog tap = Till.addLine (the tile click handler's own call)
 
   var PIDS = [];
