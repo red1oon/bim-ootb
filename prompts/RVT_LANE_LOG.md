@@ -126,3 +126,35 @@ reasons each states (the board counts 139 boxes; the two counts are not reconcil
 **Reading:** the rounding class is used up (patches 0013 and 0016). What is left are gaps in how a face's outline is
 decoded or meshed, each a piece of work with its own spec. By the objective they rank by count, but none is a
 one-session limit.
+
+## §RVT-SAMPLES-DISAGREE — TRIAL 2026-12-28, no product change (the 34 boxes of "shared edge surface samples disagree" alone)
+**Issue:** 34 Jebel boxes stand on this reason alone: 30 on Signage (Specialty Equipment, 8 types), 1 each on four
+other models. On 2026-12-27 the limit loosened to patch 0013's 0.0076 mm freed one box on 19 models and the reason was
+set aside as a companion. What is behind it, per type?
+**Measured from the copy-free index (Signage, 30 elements; study reader, `§DISAGREE_DBG`; private `runs/boxes3/`,
+`dis_AG.log`):** the stop compares a curved (ruled) face's edge sample, put onto the flat face beside it, with that
+flat face's own saved sample; they must agree to 1e-7 ft. Here they differ by tenths of a millimetre:
+| types | elements | samples off | largest gap |
+|---|---|---|---|
+| five types | 24 | 1 to 3 an element | 0.17 to 0.22 mm |
+| one type | 1 | 6 | 0.45 mm |
+| two types | 5 | 3 to 7 | 1.4 to 1.5 mm |
+So it was never a companion for these: the 2026-12-27 limit was 20 times too small to reach them.
+**Trial reader (the limit from the environment; NOT product; Signage read whole twice, hardened board against Revit's
+own export; rows `d1`, `d2`):**
+| limit | pass this stop | then held by "a mesh with a B-spline profile doesn't close" | newly right | lost | new bodies against Revit's |
+|---|---|---|---|---|---|
+| 0.25 mm | 24 | 11 | **13** (Signage 85 -> 98 of 121) | 0 | surface 1.0000 to 1.0001, volume 1.000, all 13 CLOSED: right by both measures |
+| 1.5 mm | 29 | 11 | 17 (-> 102) | 0 | the 4 more: surface 1.0009, volume 1.0014; 1 more is drawn and NOT right (a hidden face, volume 0.998) |
+- **Reading:** up to about 0.2 mm the two faces' samples name the same edge and the body is Revit's to four digits;
+  wider, the body drifts (0.1 %) and one is wrong. A limit near the tight end, with an admission, is safe; a wide one
+  is not.
+- **Cost, large:** Signage's triangles 2,586,223 -> 4,097,795 for 13 elements (Revit's whole model: 713,557); the IFC
+  text 45.3 -> 57.0 MB. About 116,000 triangles an element: the face grid, not this change. The file is 464 MB and is
+  opened through the instrument, not the tab.
+- **Proposed patch 0017 (spec to write before code; not built):** where the strict test fails, accept a gap up to
+  1e-3 ft (0.3 mm: the one "wide" figure the stack already has, patch 0015's join); mark the body; keep it only where
+  its mesh closes (the admission upstream's own spline rule uses), else the element keeps what it had. Witness on all
+  19 models, lost 0, the changed-but-still-off read too. Whether a public sample holds such an element is not yet
+  known: the four other Jebel models and the public twelve were not run.
+- **The 11 held by the closed-mesh rule** are upstream's deliberate stop; not touched.

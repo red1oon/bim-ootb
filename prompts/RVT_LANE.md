@@ -109,7 +109,8 @@ as shown in early rvt film"*.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
 1. **Jebel's 139 boxes: the rounding class is used up** (0013, 0016). What is left, by count (§RVT-BOXES-LEFT):
-   34 "shared edge surface samples disagree" alone (find the reason behind it, per type); 22 three-sided patches
+   34 "shared edge surface samples disagree" alone: **NEXT = spec and build patch 0017** (§RVT-SAMPLES-DISAGREE:
+   a trial at 0.25 mm makes 13 Signage elements right by both measures, lost 0); 22 three-sided patches
    (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
    4-corner face against Revit's exact face); 12 open trim loops. Each needs its own spec, none is a limit.
    Kit: `~/.cache/rvt_bridge/runs/boxes3/` (`NOTE.txt`; `boxes2/` before it); a shape is tried from the
@@ -177,6 +178,7 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | §RVT-TRIM-SIDE | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding |
 | §RVT-DISCARDED-SAMPLE | finding, no patch: the flat face's outline crosses itself as built (23 of 23 judged) |
 | §RVT-BOXES-LEFT | what holds the remaining boxes, by reason |
+| §RVT-SAMPLES-DISAGREE | trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm; patch 0017 proposed, not built |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
