@@ -408,7 +408,10 @@
     return { xs: g.xLines.slice(), ys: g.yLines.slice(), source: _state.gridSource };
   }
 
-  var api = { swbGateInfo: swbGateInfo, swbGridSpec: swbGridSpec, swbWingSpec: swbWingSpec, swbSemiGridSpec: swbSemiGridSpec, swbInit: swbInit, swbOnGridMove: swbOnGridMove, swbReplay: swbReplay, swbRenderOps: swbRenderOps, swbCanopyOps: swbCanopyOps, swbTabData: swbTabData };
+  // Clear: the building is gone, so are its lines (SPEC_MOVE_GRID.md §14.2; the §GRID-CLEAR-LEAK family). Without this a cleared model's Move Grid laid the former building's lines.
+  function swbClear() { _state = null; }
+
+  var api = { swbGateInfo: swbGateInfo, swbGridSpec: swbGridSpec, swbWingSpec: swbWingSpec, swbSemiGridSpec: swbSemiGridSpec, swbClear: swbClear, swbInit: swbInit, swbOnGridMove: swbOnGridMove, swbReplay: swbReplay, swbRenderOps: swbRenderOps, swbCanopyOps: swbCanopyOps, swbTabData: swbTabData };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') Object.keys(api).forEach(function (k) { window[k] = api[k]; });
 })();

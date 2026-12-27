@@ -1202,6 +1202,9 @@
     // stale entry and get incorrectly excluded (caught by witness_e2e_gridstretch.js going from commands=1
     // to commands=0 the moment that exclusion landed).
     window.__arcGuidByFid = null; window.__arcFidByGuid = null;
+    // the building's lines go with it (SPEC_MOVE_GRID.md §14.2): the walker forgets it, and a grid laid from it returns to the app's default; a grid a person drew stays
+    if (window.swbClear) window.swbClear();
+    var G = window.Bonsai && window.Bonsai.grid; if (G) { if (G.source === 'stated' || G.source === 'columns' || G.source === 'wings' || G.source === 'walls') G.define(); G.stated = null; G.statedRows = null; }
     if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
     console.log(TAG + ' §GRID-CLEAR-LEAK onClear — ready=false, __dwBuf cleared, swXEdges cleared, arc bridge cleared');
   }
