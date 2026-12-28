@@ -105,10 +105,9 @@ as shown in early rvt film"*.
   visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
 - **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
 - **Upstream:** rvt-rs #2547 open. 2026-12-28 he takes 0009 and 0006 in (0006 with two more checks: mesh closed,
-  sloping beam cut square), us as co-author; the owner's yes to Apache-2.0 is posted. Next is his: when they land,
-  move the pin, measure, drop ours. Also his: insulated pipes (61 on Plumbing), point normals on `feat/terrain`
-  (our 0014). He asks a Revit 2025 export for grid lines B1, B4, BA. `main` is 6 past the pin. Three drafts held
-  in `~/rvt_luggage/` (`UPSTREAM_*_DRAFT.md`): nothing is sent without the owner; one point a message.
+  sloping beam cut square); the owner's yes to Apache-2.0 is posted. His next; when they land: move the pin, measure,
+  drop ours. Also his: insulated pipes (61 on Plumbing), point normals (`feat/terrain`, our 0014). He asks a Revit 2025
+  export for grids B1, B4, BA. `main` is 6 past the pin. Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
