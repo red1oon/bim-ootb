@@ -529,5 +529,15 @@ node, the `--hash` switch lost): fixed before it was carried.
 Windows (virtualisation on, disk free for about 40 GB); that the seven models on that disk are the same files (the
 hash list decides); that a Windows build of the reader gives the same bytes.
 
+**The Modeller lane comes along (owner 2026-12-28: *"ready to move to Revit partition, Modeller need in tow"*).** Its
+own session answered: nothing unpushed or uncommitted, either side works. Carried for it on the stick, folder
+`windows_move/modeller_tow/`: the 11 extracted building DBs (774 MB, with hashes) and its geometry cache (118 MB). The
+readiness check has five `modeller_` lines; a missing piece there reads INCONCLUSIVE and does not stop this lane. Its
+page harness loads puppeteer from a fixed path under the bim-compiler clone: `npm ci` there once. It starts there with
+`resume Modeller` (index: bim-compiler `prompts/MODELLER_MASTER.md`, pulled fresh).
+
+**Closed on the Linux side 2026-12-28.** All lane work is on `main`; the lane's worktrees under `/tmp` are removed
+except two that hold uncommitted edits (saved as diffs in the luggage). Last upstream state: `RVT_LANE.md` §5.
+
 **Coming back** is not planned before parity (lane rule 10). State is written to git only, so the Linux side resumes
 by `resume rvt` and a pull; the memory folder on Windows is a copy and nothing in it needs carrying back.
