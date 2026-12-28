@@ -12,6 +12,11 @@ BIM OOTB is a suite of browser apps that share one kernel. A building is opened 
 held once as a SQLite database, planned, costed, and turned into ERP documents and books.
 No server, no installer.
 
+**What it is for: BIM assurance.** Many tools help you make a model; few help you trust one. This suite is an open,
+independent check on the building's data and on every change to it, whoever made the change: a person, a script or an AI.
+The app decides by fixed rules, shows its working, and says what it did not check.
+[Seven questions, and where each is answered](https://red1oon.github.io/BIMCompiler/MCPUserGuide/#bim-assurance-seven-questions-and-where-each-is-answered) · [Film: your AI on the building and the books (1:27)](https://youtu.be/CsBhdMtfaPw)
+
 **[Open the app](https://red1oon.github.io/bim-ootb/)** · [Film: a Revit file in the browser, to 4D and ERP (2 min)](https://youtu.be/F9U6qZWBWVE) · [Docs](https://red1oon.github.io/BIMCompiler/)
 
 ```
@@ -31,6 +36,7 @@ No server, no installer.
 | Draw or change a building ([watch film](https://youtu.be/3ZQDB-TriD4)) | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) · first steps ([watch film](https://youtu.be/dQnQ6wZISa0)) | [`modeller/`](modeller/) |
 | Turn 2D drawings or scans into 3D ([watch film](https://youtu.be/rUUIiJK1zIk)) | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) | [`modeller/`](modeller/) |
 | Schedule and cost the building ([watch film](https://youtu.be/PGslV8dOSrc)) | Viewer ▸ Time Machine | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) | [`viewer/`](viewer/) |
+| Let your own AI work on the building and the books, with the app as the judge ([watch film](https://youtu.be/CsBhdMtfaPw)) | | [MCP User Guide](https://red1oon.github.io/BIMCompiler/MCPUserGuide/) · [AI Proposer Guide](https://red1oon.github.io/BIMCompiler/ProposerGuide/) | [`common/door/`](common/door/) · [`modeller/tools/`](modeller/tools/) |
 | Run a business (orders, stock, invoices, books) ([watch film](https://youtu.be/A3RM2Uk0QMU)) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · new company ([watch film](https://youtu.be/k_zsoNGxqnw)) | [`erp/`](erp/) |
 | Run a shop till and kitchen | [Till](https://red1oon.github.io/bim-ootb/erp/till.html) | [Till guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/) ([watch film](https://youtu.be/JjRiZ4BBcCM)) | [`erp/`](erp/) |
 | Move from Odoo, Business Central or SAP B1 ([watch film](https://youtu.be/jju8jPw0q28)) | | [Migration guide](https://red1oon.github.io/BIMCompiler/MigrationGuide/) | [`erp/odoo_agent/`](erp/odoo_agent/) |
