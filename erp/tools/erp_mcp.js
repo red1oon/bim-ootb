@@ -41,6 +41,7 @@ for (const t of CFG.tools || []) {
     props.values = { type: 'object', description: 'Column values. Only these columns are allowed: ' + t.inputs.join(', ') + '. Dates: yyyy-mm-dd hh:mm:ss.', properties: Object.fromEntries(t.inputs.map(c => [c, {}])), additionalProperties: false };
     required.push('values');
   }
+  if (m.data || t.method === 'setDocAction') props.expect = { type: 'object', description: 'What you expect the system to compute, e.g. {"GrandTotal": 120, "DocStatus": "IP"}. It is compared, never stored.' };
   const tail = t.action ? ' The action is fixed to ' + t.action + '; it cannot be changed.' : m.read && t.outputs.length ? ' Returns: ' + t.outputs.join(', ') + '.' : '';
   const tool = { name, description: m.say + ' in ' + t.table + ' (service type ' + t.serviceType + ').' + tail, inputSchema: { type: 'object', properties: props, required, additionalProperties: false },
     annotations: { readOnlyHint: !!m.read, destructiveHint: t.method === 'deleteData' } };
@@ -63,15 +64,20 @@ async function call(name, args) {
   if (!hit) return answer('unknown tool: ' + name + '. Tools: ' + TOOLS.map(x => x.name).join(', '), true);
   const t0 = Date.now(), url = CFG.url + '/ADInterface/services/rest/model_adservice/' + hit.m.path;
   let res, body;
-  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request(hit.t, hit.m, args || {})) }); body = await res.text(); }
+  const headers = { 'Content-Type': 'application/json' };
+  if (args && args.expect) headers['x-expect'] = JSON.stringify(args.expect);
+  try { res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(request(hit.t, hit.m, args || {})) }); body = await res.text(); }
   catch (e) { say('call ' + name + ' host unreachable ' + (e.cause && e.cause.code || e.message)); return answer('The web-service host did not answer at ' + CFG.url + '. Start it: node erp/ws_server.js', true); }
   if (res.status === 404) return answer('The host serves nothing: the Web Services plugin is stopped.', true);
   const bad = res.status !== 200 || /"(?:@?Error|IsError)"\s*:\s*(?:"(?!false")[^"]|true)/.test(body);
   say('call ' + name + ' -> http=' + res.status + ' error=' + bad + ' ms=' + (Date.now() - t0));
-  return answer(body || ('HTTP ' + res.status), bad);
+  const out = answer(body || ('HTTP ' + res.status), bad), checked = res.headers.get('x-expect-result');
+  if (checked) out.content.push({ type: 'text', text: JSON.parse(checked).map(c => !c.checked ? c.column + ': not compared' : c.column + ': you expected ' + c.expected + ', the system has ' + c.actual + (c.match ? ' (same)' : ' (DIFFERENT: tell the user)')).join('\n') });
+  return out;
 }
 
 const INSTRUCTIONS = 'These tools read and write a real ERP through its web service. The ERP, not you, checks every request and keeps an audit journal under your identity. ' +
+  'You give only source values; the system computes totals, status and postings. Say what you expect in "expect" and report any difference. ' +
   'You can only do what these tools offer. A refusal is an answer: report it, do not look for another way. Writes may be held for a person to approve: say so and wait.';
 
 const send = (m) => process.stdout.write(JSON.stringify(m) + '\n');

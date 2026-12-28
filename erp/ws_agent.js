@@ -18,6 +18,7 @@
 //         node erp/ws_agent.js approve --dir <agentsDir> --id <n> --digest <first 12 chars> [--approver <name>]   run that request, once, as the agent
 //         node erp/ws_agent.js reject  --dir <agentsDir> --id <n> [--approver <name>]
 //         --mcp [--url http://127.0.0.1:8089]  also write mcp-<agent>.json (holds the password, owner-only) for erp/tools/erp_mcp.js: the grant offered to an AI as tools
+//         --allow-outputs              let this identity write columns the system computes (status, totals, ledger rows). Off unless given: an AI gives sources only
 //         --hash-password              store only the salted hash of the agent's password (host must run with --hash-passwords; iDempiere's USER_PASSWORD_HASH is system-wide)
 //         --principals alice,bob       register the people who may stand behind this agent; each gets a signing key (printed once)
 //         --require-principal          refuse any call that is not signed on behalf of a registered person (journal then names who asked)
@@ -62,6 +63,9 @@ async function create(o) {
     `INSERT INTO ad_user (ad_user_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, name, password, description, salt, passwordhashalgorithm, saltalgorithm) VALUES (${uid}, ${client}, 0, 'Y', datetime('now'), 100, datetime('now'), 100, ${lit(name)}, ${lit(storedPass)}, 'web-service identity (ws_agent.js)', ${lit(hp ? hp.salt : null)}, ${lit(hp ? hp.alg : null)}, ${lit(hp ? 'DRBG' : null)});`,
     `CREATE TABLE IF NOT EXISTS ws_agent_policy (ad_user_id INTEGER, max_calls_per_minute INTEGER, max_writes_per_hour INTEGER, expires_at TEXT, approve_writes TEXT, require_principal TEXT);`,
     `CREATE TABLE IF NOT EXISTS ws_agent_principal (ad_user_id INTEGER, principal TEXT, key TEXT);`,
+    // §14 O1: sources only is the default; --allow-outputs is the one way to turn it off, on purpose
+    `CREATE TABLE IF NOT EXISTS ws_agent_outputs (ad_user_id INTEGER);`,
+    ...(o['allow-outputs'] ? [`INSERT INTO ws_agent_outputs (ad_user_id) VALUES (${uid});`] : []),
     `INSERT INTO ws_agent_policy (ad_user_id, max_calls_per_minute, max_writes_per_hour, expires_at, approve_writes, require_principal) VALUES (${uid}, ${pol.calls}, ${pol.writes}, ${lit(pol.expires)}, ${lit(pol.approve ? 'Y' : 'N')}, ${lit(o['require-principal'] ? 'Y' : 'N')});`,
     ...principals.map(pn => `INSERT INTO ws_agent_principal (ad_user_id, principal, key) VALUES (${uid}, ${lit(pn.name)}, ${lit(pn.key)});`),
     `INSERT INTO ad_user_roles (ad_user_id, ad_role_id, ad_client_id, isactive, created, createdby, updated, updatedby) VALUES (${uid}, ${rid}, ${client}, 'Y', datetime('now'), 100, datetime('now'), 100);`]

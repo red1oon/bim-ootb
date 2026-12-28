@@ -25,8 +25,8 @@ function client(cfg) {
   const server = await start(0, [], { agentsDir: dir, journal: jr, config }), url = 'http://127.0.0.1:' + server.address().port, K = server.kernel;
   const made = await Agent.create({ dir, name: 'ai-mcp', client: 11, org: 11, write: true, mcp: true, url,
     read: ['C_BPartner:Value,Name', 'C_Order:DocumentNo,DocStatus,GrandTotal'],
-    create: ['C_Order:AD_Org_ID,C_BPartner_ID,C_BPartner_Location_ID,C_DocTypeTarget_ID,M_Warehouse_ID,M_PriceList_ID,C_Currency_ID,C_PaymentTerm_ID,SalesRep_ID,DateOrdered,DateAcct,DatePromised,Description',
-      'C_OrderLine:AD_Org_ID,C_Order_ID,Line,M_Product_ID,QtyEntered,QtyOrdered,C_UOM_ID,PriceEntered,PriceActual,PriceList,C_Tax_ID'],
+    create: ['C_Order:AD_Org_ID,C_BPartner_ID,C_BPartner_Location_ID,C_DocTypeTarget_ID,M_Warehouse_ID,M_PriceList_ID,C_PaymentTerm_ID,SalesRep_ID,DateOrdered,DatePromised,Description',
+      'C_OrderLine:C_Order_ID,Line,M_Product_ID,QtyEntered,C_UOM_ID,PriceEntered,PriceActual,PriceList,C_Tax_ID'],
     docaction: ['C_Order:PR'] });
   await wait(900);
   claim('M0', !!made.mcp && (fs.statSync(made.mcp).mode & 0o077) === 0, 'identity file written, readable by its owner only');
@@ -37,20 +37,49 @@ function client(cfg) {
   const want = ['erp_create_c_order', 'erp_create_c_orderline', 'erp_docaction_c_order_pr', 'erp_query_c_bpartner', 'erp_query_c_order'];
   claim('M2', JSON.stringify(names) === JSON.stringify(want), 'tools are exactly the grant: ' + names.join(','));
   const act = tools.find(t => t.name === 'erp_docaction_c_order_pr');
-  claim('M3', !!act && Object.keys(act.inputSchema.properties).join() === 'record_id', 'the document action is fixed: no action argument');
+  claim('M3', !!act && Object.keys(act.inputSchema.properties).join() === 'record_id,expect', 'the document action is fixed: no action argument');
   const q = await mcp.tool('erp_query_c_bpartner', { filter: "value='C&W'" });
   claim('M4', !q.isError && /C&W Construction/.test(q.text), 'query returns the known partner: ' + q.text.slice(0, 120));
   const day = '2006-12-15 00:00:00';
-  const o = await mcp.tool('erp_create_c_order', { values: { AD_Org_ID: 11, C_BPartner_ID: 117, C_BPartner_Location_ID: 112, C_DocTypeTarget_ID: 133, M_Warehouse_ID: 103, M_PriceList_ID: 101, C_Currency_ID: 100, C_PaymentTerm_ID: 106, SalesRep_ID: 101, DateOrdered: day, DateAcct: day, DatePromised: day, Description: 'by MCP' } });
+  const o = await mcp.tool('erp_create_c_order', { values: { AD_Org_ID: 11, C_BPartner_ID: 117, C_BPartner_Location_ID: 112, C_DocTypeTarget_ID: 133, M_Warehouse_ID: 103, M_PriceList_ID: 101, C_PaymentTerm_ID: 106, SalesRep_ID: 101, DateOrdered: day, DatePromised: day, Description: 'by MCP' } });
   const id = Number((/"@RecordID"\s*:\s*(\d+)/.exec(o.text) || [])[1]);
   claim('M5', !o.isError && id > 0, 'order created: ' + o.text.slice(0, 120));
-  const l = await mcp.tool('erp_create_c_orderline', { values: { AD_Org_ID: 11, C_Order_ID: id, Line: 10, M_Product_ID: 134, QtyEntered: 2, QtyOrdered: 2, C_UOM_ID: 100, PriceEntered: 60, PriceActual: 60, PriceList: 60, C_Tax_ID: 104 } });
+  const l = await mcp.tool('erp_create_c_orderline', { values: { C_Order_ID: id, Line: 10, M_Product_ID: 134, QtyEntered: 2, C_UOM_ID: 100, PriceEntered: 60, PriceActual: 60, PriceList: 60, C_Tax_ID: 104 } });
+  console.log('§EMCP_MADE line=' + JSON.stringify(K.one('SELECT ad_org_id, qtyordered, qtyentered, linenetamt FROM c_orderline WHERE c_order_id=?', [id])) + ' answer=' + l.text.slice(0, 160));
   const pr = await mcp.tool('erp_docaction_c_order_pr', { record_id: id, docAction: 'CO' });
   const st = K.one('SELECT docstatus AS s FROM c_order WHERE c_order_id=?', [id]);
+  const made6 = K.one('SELECT c_currency_id AS cur, dateacct, totallines, grandtotal FROM c_order WHERE c_order_id=?', [id]), line6 = K.one('SELECT ad_org_id, qtyordered, qtyentered, linenetamt FROM c_orderline WHERE c_order_id=?', [id]);
+  console.log('§EMCP_MADE order=' + JSON.stringify(made6) + ' line=' + JSON.stringify(line6));
   claim('M6', !l.isError && !pr.isError && st && st.s === 'IP', `line added, prepare run, a smuggled docAction=CO ignored: status=${st && st.s} ${pr.text.slice(0, 100)}`);
   const no = await mcp.tool('erp_create_c_order', { values: { AD_Org_ID: 11, IsSOTrx: 'N' } });
   claim('M7', no.isError && /IsSOTrx/i.test(no.text), 'a column outside the grant is refused: ' + no.text.slice(0, 140));
-  const last = K.journal[K.journal.length - 1];
+  // §14 sources only: the two writes measured open on 2026-12-28
+  const rows0 = K.one('SELECT count(*) n FROM fact_acct').n;
+  const bad = await Agent.create({ dir, name: 'ai-wide', client: 11, org: 11, write: true, mcp: true, url,
+    create: ['Fact_Acct:AD_Org_ID,C_AcctSchema_ID,Account_ID,DateTrx,DateAcct,C_Currency_ID,AD_Table_ID,Record_ID,PostingType,AmtAcctDr', 'C_Order:AD_Org_ID,C_BPartner_ID,GrandTotal,DocStatus,Posted'] });
+  await wait(900);
+  const wide = client(bad.mcp);
+  const f1 = await wide.tool('erp_create_fact_acct', { values: { AD_Org_ID: 11, C_AcctSchema_ID: 101, Account_ID: 620, DateTrx: day, DateAcct: day, C_Currency_ID: 100, AD_Table_ID: 318, Record_ID: 1, PostingType: 'A', AmtAcctDr: 999 } });
+  claim('M11', f1.isError && /Sources only/.test(f1.text) && K.one('SELECT count(*) n FROM fact_acct').n === rows0, `a ledger row is refused though granted: rows ${rows0} -> ${K.one('SELECT count(*) n FROM fact_acct').n} :: ${f1.text.slice(0, 140)}`);
+  const f2 = await wide.tool('erp_create_c_order', { values: { AD_Org_ID: 11, C_BPartner_ID: 117, GrandTotal: 12345, DocStatus: 'CO', Posted: 'Y' } });
+  claim('M12', f2.isError && /GrandTotal/.test(f2.text) && /DocStatus/.test(f2.text) && /Posted/.test(f2.text), 'a ready-completed order is refused: ' + f2.text.slice(0, 160));
+  wide.close();
+  const opened = await Agent.create({ dir, name: 'ai-open', client: 11, org: 11, write: true, mcp: true, url, 'allow-outputs': true, create: ['Fact_Acct:AD_Org_ID,C_AcctSchema_ID,Account_ID,DateTrx,DateAcct,C_Currency_ID,AD_Table_ID,Record_ID,PostingType,AmtAcctDr'] });
+  await wait(900);
+  const open = client(opened.mcp);
+  const f3 = await open.tool('erp_create_fact_acct', { values: { AD_Org_ID: 11, C_AcctSchema_ID: 101, Account_ID: 620, DateTrx: day, DateAcct: day, C_Currency_ID: 100, AD_Table_ID: 318, Record_ID: 1, PostingType: 'A', AmtAcctDr: 999 } });
+  claim('M13', !f3.isError && K.one('SELECT count(*) n FROM fact_acct').n === rows0 + 1, 'control: with --allow-outputs the same row goes in, so M11 is the guard and not something else');
+  open.close();
+  // expected against actual
+  const total = K.one('SELECT grandtotal AS g FROM c_order WHERE c_order_id=?', [id]).g;
+  const e1 = await mcp.rpc('tools/call', { name: 'erp_docaction_c_order_pr', arguments: { record_id: id, expect: { GrandTotal: total } } });
+  const e2 = await mcp.rpc('tools/call', { name: 'erp_docaction_c_order_pr', arguments: { record_id: id, expect: { GrandTotal: 999999, Description: 'x' } } });
+  const said = (r) => r.result.content.map(c => c.text).join(' | ');
+  claim('M14', /\(same\)/.test(said(e1)) && !/DIFFERENT/.test(said(e1)), 'a right expectation reads same: ' + said(e1).slice(-90));
+  claim('M15', /DIFFERENT/.test(said(e2)) && /Description: not compared/.test(said(e2)) && K.one('SELECT grandtotal AS g FROM c_order WHERE c_order_id=?', [id]).g === total, 'a wrong one is flagged and not stored: ' + said(e2).slice(-150));
+  const calls = fs.readFileSync(jr + '.calls.jsonl', 'utf8').trim().split('\n').map(JSON.parse);
+  claim('M16', calls.some(c => c.method === 'query_data' && !c.error) && calls.some(c => /Sources only/.test(c.error || '')) && !fs.readFileSync(jr + '.calls.jsonl', 'utf8').includes(JSON.parse(fs.readFileSync(made.mcp, 'utf8')).pass), `reads and refusals are logged, no password: ${calls.length} calls`);
+  const last = K.journal.filter(e => /^ws:ai-mcp\//.test(e.actor)).pop();
   claim('M8', !!last && /^ws:ai-mcp\//.test(last.actor), 'the journal names the agent: ' + (last && last.actor));
   Agent.revoke({ dir, name: 'ai-mcp' }); await wait(900);
   const r = await mcp.tool('erp_query_c_bpartner', {});
