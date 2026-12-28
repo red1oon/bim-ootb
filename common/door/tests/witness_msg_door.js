@@ -149,7 +149,8 @@ function cliRuns(which) {
   newOut = await corpus(require(sib.new)); newOut = newOut.concat(cliRuns('new'));
   // What the door was CHANGED to say since DOOR_BASE, on purpose, each with its reason. Applied to the old answers before the compare, counted, and a rule that matched
   // nothing is stale (INCONCLUSIVE, never a silent pass). Everything else must still be byte for byte.
-  const SINCE = [[/allows read\/trial verbs/g, 'allows read/trial/draft verbs', '§ONE-PATH (NEURO_SYMBOLIC_ORDER_CONTRACT.md): an AI may also draft, harm level draft']];
+  const SINCE = [[/allows read\/trial verbs/g, 'allows read/trial/draft verbs', '§ONE-PATH (NEURO_SYMBOLIC_ORDER_CONTRACT.md): an AI may also draft, harm level draft'],
+    [/\[--json\|--list\|--csv\] \[--out FILE\]/g, '[--json|--list|--csv|--html] [--out FILE]', '§ONE-PATH step 3: the answer as a page, one more rendering']];
   if (oldOut) SINCE.forEach(([re, to, why]) => { let n = 0; oldOut = oldOut.map(([l, v]) => [l, v.replace(re, () => { n++; return to; })]); k.L('D1 SINCE-BASE ' + re + ' -> ' + JSON.stringify(to) + ' hits=' + n + ' (' + why + ')'); if (!n) k.incon('D1', 'a since-base rule matched nothing: ' + re); });
   const diffs = [];
   if (oldOut) newOut.forEach(([l, v], i) => { const o = oldOut[i]; if (!o || o[0] !== l || o[1] !== v) { let c = 0; const a = o ? o[1] : ''; while (c < a.length && a[c] === v[c]) c++; diffs.push(l + ' at char ' + c + ' old=…' + a.slice(Math.max(0, c - 40), c + 60) + ' new=…' + v.slice(Math.max(0, c - 40), c + 60)); } });
