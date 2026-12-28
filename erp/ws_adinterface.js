@@ -344,6 +344,7 @@
       var cur = rid ? one('SELECT * FROM ' + t.t + ' WHERE ' + t.t + '_id=?', [rid]) : null, row = cur ? Object.assign({}, cur) : K.ML.newPO({ q: q, env: K.env(l.session) }, t.t, {});
       p.crud.fields.forEach(function (f) { var c = f.column.toLowerCase(); if (c in holder) row[c] = holder[c]; });                                                      // holder -> persistent PO (set_ValueNoCheck)
       err = invokeV(a.type, TIMING.BEFORE_SAVE, row, p.crud.fields); if (err) return std(null, true, err);
+      screenFill(l.session, t.t, row, p.crud.fields, cur);
       err = fkError(t.t, row); if (err) return std(null, true, 'Cannot save record in ' + tname + ': ' + err);
       var r = K.inTrx(l.session, { ws: 'create_update_data', type: a.type.value, id: rid || undefined }, function (trx, ML) {
         if (cur) { var ch = {}; Object.keys(row).forEach(function (k) { if (row[k] !== cur[k]) ch[k] = row[k]; }); var sv = ML.save(trx, t.t, trx.get(t.t, rid), ch); if (!sv.ok) return { ok: false, error: sv.error }; var va1 = invokeV(a.type, TIMING.AFTER_SAVE, sv.row, p.crud.fields); return va1 ? { ok: false, error: va1, plain: true } : { ok: true, row: sv.row }; }
@@ -458,6 +459,15 @@
       return one("SELECT 1 AS x FROM ad_tab tb JOIN ad_table t ON t.ad_table_id=tb.ad_table_id WHERE lower(t.tablename)=lower(?) AND tb.isactive='Y' AND tb.isreadonly='N'", [table]) ? null : 'Sources only: records of ' + table + ' are made by the system and are not deleted by this identity';
     }
     var cols = function (fields) { return fields.map(function (f) { return f.column; }); };
+    // §14 O4: a sources-only identity gets what the screen gives a person (defaults and callouts), erp/ws_screen.js. A legacy user is saved as sent, as legacy does.
+    var screen = null;
+    function screenFill(session, table, row, fields, current) {
+      if (!sourcesOnly(session.userId)) return;
+      screen = screen || require('./ws_screen.js').create({ q: q });
+      var given = {}; cols(fields).forEach(function (c) { var k = c.toLowerCase(); if (row[k] !== undefined) given[k] = row[k]; });
+      var more = screen.fill(K.env(session), table, given, current || null);
+      if (more) Object.keys(more).forEach(function (k) { row[k] = more[k]; });
+    }
 
     // §14 O2: what the caller expected against what the engine stored. Numbers and status only (no text leaves this way); nothing expected is stored.
     function expectCheck(table, id, expect) {
@@ -478,6 +488,7 @@
       var oe = outputError(pre.session, t.t, cols(p.crud.fields), true); if (oe) return std(viaUpdate ? 0 : null, true, oe);
       var row = K.ML.newPO({ q: q, env: K.env(pre.session) }, t.t, {}), err = invokeV(pre.type, TIMING.BEFORE_PARSE, row, p.crud.fields) || scanFields(pre.type, row, p.crud.fields, t.t, false) || invokeV(pre.type, TIMING.AFTER_PARSE, row, p.crud.fields) || invokeV(pre.type, TIMING.BEFORE_SAVE, row, p.crud.fields);
       if (err) return std(viaUpdate ? 0 : null, true, err);
+      screenFill(pre.session, t.t, row, p.crud.fields, null);
       err = (K.breakMode === 'nofk') ? null : fkError(t.t, row); if (err) return std(viaUpdate ? 0 : null, true, 'Cannot save record in ' + tn + ': ' + err);   // breakMode: W-WS-DIFF-WRITE negative control only                                                         // :823-825
       var r = K.inTrx(pre.session, { ws: viaUpdate ? 'update_data' : 'create_data', type: pre.type.value }, function (trx, ML) { var sv = ML.save(trx, t.t, null, row); if (!sv.ok) return { ok: false, error: sv.error }; var va = invokeV(pre.type, TIMING.AFTER_SAVE, sv.row, p.crud.fields); return va ? { ok: false, error: va, plain: true } : { ok: true, row: sv.row }; });   // the DB checks see the row AFTER PO.saveNew numbering (DocumentNo); AFTER_SAVE refusing = rollbackAndSetError (nothing committed)
       if (!r.ok) return std(viaUpdate ? 0 : null, true, r.plain ? r.error : 'Cannot save record in ' + tn + ': ' + (r.error || 'SaveError'));                                                                // :828
@@ -493,6 +504,7 @@
       var oe = outputError(pre.session, t.t, cols(p.crud.fields), false); if (oe) return std(id, true, oe);
       var proc = cur.processed === 'Y', row = Object.assign({}, cur), err = invokeV(pre.type, TIMING.BEFORE_PARSE, row, p.crud.fields) || scanFields(pre.type, row, p.crud.fields, t.t, proc) || invokeV(pre.type, TIMING.AFTER_PARSE, row, p.crud.fields) || invokeV(pre.type, TIMING.BEFORE_SAVE, row, p.crud.fields);
       if (err) return std(id, true, err);
+      screenFill(pre.session, t.t, row, p.crud.fields, cur);
       err = fkError(t.t, row); if (err) return std(id, true, 'Cannot save record in ' + tn + ': ' + err);
       var r = K.inTrx(pre.session, { ws: 'update_data', type: pre.type.value, id: id }, function (trx, ML) { var ch = {}; Object.keys(row).forEach(function (k) { if (row[k] !== cur[k]) ch[k] = row[k]; }); var sv = ML.save(trx, t.t, trx.get(t.t, id), ch); if (!sv.ok) return { ok: false, error: sv.error }; var va = invokeV(pre.type, TIMING.AFTER_SAVE, sv.row, p.crud.fields); return va ? { ok: false, error: va, plain: true } : { ok: true, row: sv.row }; });
       if (!r.ok) return std(id, true, r.plain ? r.error : 'Cannot save record in ' + tn + ': ' + (r.error || 'SaveError'));

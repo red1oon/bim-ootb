@@ -53,8 +53,25 @@ function client(cfg) {
   claim('M6', !l.isError && !pr.isError && st && st.s === 'IP', `line added, prepare run, a smuggled docAction=CO ignored: status=${st && st.s} ${pr.text.slice(0, 100)}`);
   const no = await mcp.tool('erp_create_c_order', { values: { AD_Org_ID: 11, IsSOTrx: 'N' } });
   claim('M7', no.isError && /IsSOTrx/i.test(no.text), 'a column outside the grant is refused: ' + no.text.slice(0, 140));
+  // §14 O4: the screen's rules run for the AI identity
+  const ln = K.one('SELECT qtyordered, qtyentered, linenetamt FROM c_orderline WHERE c_order_id=?', [id]);
+  claim('M17', ln && Number(ln.qtyordered) === 2 && Number(ln.qtyentered) === 2, 'the ordered quantity is filled as on screen: ' + JSON.stringify(ln));
+  const o2 = await mcp.tool('erp_create_c_order', { values: { AD_Org_ID: 11, C_BPartner_ID: 117, M_Warehouse_ID: 103, DateOrdered: day } });
+  const id2 = Number((/"@RecordID"\s*:\s*(\d+)/.exec(o2.text) || [])[1]);
+  const l2 = await mcp.tool('erp_create_c_orderline', { values: { C_Order_ID: id2, M_Product_ID: 134, QtyEntered: 3 } });
+  const h2 = K.one('SELECT c_bpartner_location_id AS loc, c_paymentterm_id AS term, m_pricelist_id AS pl, salesrep_id AS rep, grandtotal FROM c_order WHERE c_order_id=?', [id2]) || {};
+  const d2 = K.one('SELECT qtyordered, priceentered, priceactual, pricelist, c_uom_id, c_tax_id, linenetamt FROM c_orderline WHERE c_order_id=?', [id2]) || {};
+  console.log('§EMCP_MIN order=' + JSON.stringify(h2) + ' line=' + JSON.stringify(d2) + ' answers=' + (o2.isError ? o2.text.slice(0, 200) : 'ok') + ' / ' + (l2.isError ? l2.text.slice(0, 200) : 'ok'));
+  claim('M18', !o2.isError && !l2.isError && h2.loc > 0 && h2.term > 0 && h2.pl > 0 && Number(d2.priceactual) > 0 && d2.c_tax_id > 0 && d2.c_uom_id > 0 && Number(d2.qtyordered) === 3 && Math.abs(Number(d2.linenetamt) - 3 * Number(d2.priceactual)) < 1e-9, 'only partner, warehouse, date, product and quantity sent: location, terms, price list, price, unit and tax are filled');
+
   // §14 sources only: the two writes measured open on 2026-12-28
   const rows0 = K.one('SELECT count(*) n FROM fact_acct').n;
+  const builtin = await Agent.create({ dir, name: 'ai-builtin', client: 11, org: 11, mcp: true, url, types: 'QueryBPartner,ReadBPartner' });   // the guide's own command
+  await wait(900);
+  const bi = client(builtin.mcp), biNames = (await bi.rpc('tools/list', {})).result.tools.map(t => t.name).sort(), biList = (await bi.rpc('tools/list', {})).result.tools.find(t => t.name === 'erp_query_c_bpartner'), biQ = await bi.tool('erp_query_c_bpartner', {});
+  console.log('§EMCP_SHIPPED ' + biList.description + ' args=' + Object.keys(biList.inputSchema.properties).join(','));
+  claim('M19', biNames.length === 2 && !biQ.isError && /"@NumRows":9,/.test(biQ.text) && !biList.inputSchema.properties.filter && /only ever returns rows where/.test(biList.description), 'shipped service types become tools, with their fixed filter said and not offered as an argument: ' + biNames.join(',') + ' :: ' + biQ.text.slice(0, 90));
+  bi.close();
   const bad = await Agent.create({ dir, name: 'ai-wide', client: 11, org: 11, write: true, mcp: true, url,
     create: ['Fact_Acct:AD_Org_ID,C_AcctSchema_ID,Account_ID,DateTrx,DateAcct,C_Currency_ID,AD_Table_ID,Record_ID,PostingType,AmtAcctDr', 'C_Order:AD_Org_ID,C_BPartner_ID,GrandTotal,DocStatus,Posted'] });
   await wait(900);

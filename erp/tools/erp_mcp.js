@@ -36,14 +36,16 @@ for (const t of CFG.tools || []) {
   while (BY[name]) name += '_2';
   const props = {}, required = [];
   if (m.id) { props.record_id = { type: 'integer', description: 'ID of the ' + t.table + ' record' }; required.push('record_id'); }
-  if (m.verb === 'query') props.filter = { type: 'string', description: "SQL condition on the columns, e.g. value='C&W'" };
+  if (m.verb === 'query' && t.filter) props.filter = { type: 'string', description: "SQL condition on the columns, e.g. value='C&W'" };
+  if (m.verb === 'query' && t.inputs.length) props.match = { type: 'object', description: 'Find by column values. Columns: ' + t.inputs.join(', ') + '.', properties: Object.fromEntries(t.inputs.map(c => [c, {}])), additionalProperties: false };
   if (m.data) {
     props.values = { type: 'object', description: 'Column values. Only these columns are allowed: ' + t.inputs.join(', ') + '. Dates: yyyy-mm-dd hh:mm:ss.', properties: Object.fromEntries(t.inputs.map(c => [c, {}])), additionalProperties: false };
     required.push('values');
   }
   if (m.data || t.method === 'setDocAction') props.expect = { type: 'object', description: 'What you expect the system to compute, e.g. {"GrandTotal": 120, "DocStatus": "IP"}. It is compared, never stored.' };
   const tail = t.action ? ' The action is fixed to ' + t.action + '; it cannot be changed.' : m.read && t.outputs.length ? ' Returns: ' + t.outputs.join(', ') + '.' : '';
-  const tool = { name, description: m.say + ' in ' + t.table + ' (service type ' + t.serviceType + ').' + tail, inputSchema: { type: 'object', properties: props, required, additionalProperties: false },
+  const only = t.fixedFilter ? ' This service type only ever returns rows where ' + t.fixedFilter + '.' : '';
+  const tool = { name, description: m.say + ' in ' + t.table + ' (service type ' + t.serviceType + ').' + tail + only, inputSchema: { type: 'object', properties: props, required, additionalProperties: false },
     annotations: { readOnlyHint: !!m.read, destructiveHint: t.method === 'deleteData' } };
   TOOLS.push(tool); BY[name] = { t, m };
 }
@@ -54,7 +56,8 @@ function request(t, m, a) {
   if (t.method === 'setDocAction') return { ModelSetDocActionRequest: { ModelSetDocAction: { serviceType: t.serviceType, tableName: t.table, recordID: a.record_id, docAction: t.action }, ADLoginRequest: login } };
   const crud = { serviceType: t.serviceType, TableName: t.table, RecordID: a.record_id || 0, Action: m.verb === 'query' || m.verb === 'read' ? 'Read' : m.verb[0].toUpperCase() + m.verb.slice(1) };
   if (a.filter) crud.Filter = a.filter;
-  if (m.data) crud.DataRow = { field: Object.entries(a.values || {}).map(([c, v]) => ({ '@column': c, val: v })) };
+  const sent = m.data ? a.values : m.verb === 'query' ? a.match : null;
+  if (sent) crud.DataRow = { field: Object.entries(sent).map(([c, v]) => ({ '@column': c, val: v })) };
   return { ModelCRUDRequest: { ModelCRUD: crud, ADLoginRequest: login } };
 }
 

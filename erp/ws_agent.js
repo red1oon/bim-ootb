@@ -91,10 +91,10 @@ async function create(o) {
     const granted = rows.map(r => {
       const para = (nm) => (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername=? AND isactive='Y'", [r.id, nm]) || {}).v;
       const cols = (t) => K.q('SELECT c.columnname AS c FROM ' + t + " f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y' ORDER BY c.columnname", [r.id]).map(x => x.c);
-      return { serviceType: r.value, method: (K.one('SELECT value AS v FROM ws_webservicemethod WHERE ws_webservicemethod_id=?', [r.m]) || {}).v, table: para('TableName') || para('tableName') || '', action: para('docAction') || null,
-        inputs: cols('ws_webservicefieldinput'), outputs: cols('ws_webservicefieldoutput') };
+      return { serviceType: r.value, method: ({ 50024: 'createData', 50025: 'updateData', 50026: 'deleteData', 50027: 'readData', 50028: 'queryData', 50021: 'setDocAction', 50022: 'runProcess', 50023: 'getList' })[r.m], table: para('TableName') || para('tableName') || '', action: para('docAction') || null,
+        filter: !!K.one("SELECT 1 AS x FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='F' AND isactive='Y'", [r.id]), fixedFilter: (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='C' AND isactive='Y'", [r.id]) || {}).v || null, inputs: cols('ws_webservicefieldinput'), outputs: cols('ws_webservicefieldoutput') };
     }).concat(mk.map(m => ({ serviceType: m.value, method: m.kind === 'read' ? 'queryData' : m.kind === 'create' ? 'createData' : 'setDocAction', table: m.table, action: m.act || null,
-      inputs: m.kind === 'docaction' ? [] : m.cols, outputs: m.kind === 'read' ? m.cols : [] })));
+      filter: m.kind === 'read', inputs: m.kind === 'docaction' ? [] : m.cols, outputs: m.kind === 'read' ? m.cols : [] })));
     mcp = path.join(dir, 'mcp-' + name.replace(/\W+/g, '_') + '.json');
     fs.writeFileSync(mcp, JSON.stringify({ url: typeof o.url === 'string' ? o.url : 'http://127.0.0.1:8089', user: name, pass, clientId: client, roleId: rid, orgId: org, warehouseId: wh ? wh.id : 0, tools: granted }, null, 2), { mode: 0o600 });
   }
