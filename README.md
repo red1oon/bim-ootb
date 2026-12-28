@@ -41,6 +41,7 @@ The app decides by fixed rules, shows its working, and says what it did not chec
 | Run a shop till and kitchen | [Till](https://red1oon.github.io/bim-ootb/erp/till.html) | [Till guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/) ([watch film](https://youtu.be/JjRiZ4BBcCM)) | [`erp/`](erp/) |
 | Move from Odoo, Business Central or SAP B1 ([watch film](https://youtu.be/jju8jPw0q28)) | | [Migration guide](https://red1oon.github.io/BIMCompiler/MigrationGuide/) | [`erp/odoo_agent/`](erp/odoo_agent/) |
 | Run civil works ([watch film](https://youtu.be/ljf5w9jGvNY)) | | [Civil Works guide](https://red1oon.github.io/BIMCompiler/CivilWorksGuide/) | [`erp/`](erp/) |
+| Keep working with the network off ([watch film](https://youtu.be/W9bqVeErmTE)) | [Viewer](https://red1oon.github.io/bim-ootb/) · [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) | [Offline install guide](https://red1oon.github.io/BIMCompiler/OFFLINE_INSTALL_GUIDE/) | [`viewer/`](viewer/) · [`erp/`](erp/) |
 
 ## Also in the suite
 
