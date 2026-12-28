@@ -143,12 +143,16 @@ function buildArgv(entry, args) {   // the argv template: strings with {input} h
   if (entry.calls.rest) Object.keys(args).filter(k => !entry.inputs.some(i => i.name === k)).forEach(k => out.push(entry.calls.rest.flag, k + '=' + args[k]));
   return out;
 }
-function mcpTools(vocab) {   // the connector's tools/list, generated: legacy names, descriptions and schemas byte for byte (W-VOCAB-FRESH)
-  return vocab.verbs.filter(e => e.mcp_name).map(e => ({
+// A tool is offered when its program can run here, or when the door can say how to fetch it (the published download: FETCHABLE). An ERP tool in a folder
+// without erp_cli.js is not offered: it could only answer "needs a checkout" (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md §ONE-PATH step 1; W-MCP-DOWNLOAD D1).
+const FETCHABLE = { edit_cli: ['edit_cli.js'], viewer_verbs: ['viewer_verbs.js', 'viewer_driver.js'] };
+const canOffer = (e, cli) => !e.calls || !!FETCHABLE[e.calls.cli] || (!!cli[e.calls.cli] && fs.existsSync(cli[e.calls.cli]));
+function mcpTools(vocab, cli) {   // the connector's tools/list, generated: legacy names, descriptions and schemas byte for byte (W-VOCAB-FRESH)
+  return vocab.verbs.filter(e => e.mcp_name && canOffer(e, cli || CLI_TABLE)).map(e => ({
     name: e.mcp_name, description: e.description,
     // a verb that takes more than its named inputs (calls.rest, e.g. column=value) says so, so a client sends them
     inputSchema: Object.assign({ type: 'object', properties: Object.fromEntries(e.inputs.map(i => [i.name, { type: jsType(i.type), description: i.description }])), required: e.inputs.filter(i => i.required).map(i => i.name) },
-      e.calls && e.calls.rest ? { additionalProperties: { type: 'string', description: 'Further arguments, one per value: ' + e.calls.rest.what } } : {})
+      e.calls && e.calls.rest ? { additionalProperties: { type: 'string', description: e.calls.rest.what } } : {})
   }));
 }
 
@@ -259,7 +263,7 @@ function createDoor(opts) {
   const vocab = opts.vocab || loadVocab(opts.vocabFile), cli = Object.assign({}, CLI_TABLE, opts.cli || {});
   const journalFile = opts.journal || process.env.BIM_DOOR_JOURNAL || path.join(os.homedir(), '.cache', 'bim_door', 'journal.jsonl');
   const say = opts.say || ((s) => process.stderr.write('§DOOR ' + s + '\n'));
-  const inflight = new Map(), door = { vocab, spawned: 0, journalFile, validate: (v, a) => validate(vocab.byVerb.get(v), a), mcpTools: () => mcpTools(vocab) };
+  const inflight = new Map(), door = { vocab, spawned: 0, journalFile, validate: (v, a) => validate(vocab.byVerb.get(v), a), mcpTools: () => mcpTools(vocab, cli) };
   let seq = 0;
   checkComposed();
 
@@ -294,7 +298,7 @@ function createDoor(opts) {
   function spawnCli(key, argv) {
     return new Promise((res) => {
       const file = cli[key];
-      if (!file || !fs.existsSync(file)) return res({ code: 1, out: '', err: key === 'edit_cli' ? M('door.cli_missing_edit', key, file, curlFor(['edit_cli.js'])) : key === 'viewer_verbs' ? M('door.cli_missing_viewer', key, file, curlFor(['viewer_verbs.js', 'viewer_driver.js'])) : M('door.cli_missing_checkout', key, file) });
+      if (!file || !fs.existsSync(file)) return res({ code: 1, out: '', err: key === 'edit_cli' ? M('door.cli_missing_edit', key, file, curlFor(FETCHABLE.edit_cli)) : key === 'viewer_verbs' ? M('door.cli_missing_viewer', key, file, curlFor(FETCHABLE.viewer_verbs)) : M('door.cli_missing_checkout', key, file) });
       door.spawned++;
       let out = '', err = '';
       const p = spawn(process.execPath, [file].concat(argv), { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
