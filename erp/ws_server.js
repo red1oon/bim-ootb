@@ -41,6 +41,8 @@ async function start(port, extraSql, opts) {
       if (asJson) { try { body = JsonBinding.toXml(body); } catch (e) { res.writeHead(400); res.end('{"Error":"Bad JSON request"}'); return; } }
       let out, status = 200; try { out = ad.handle(m[1], body, { onBehalf: onBehalf }); savePending(); if (out && typeof out === 'object') { status = out.status; out = out.body; } } catch (e) { out = '<?xml version="1.0" encoding="UTF-8"?><_0:WindowTabData xmlns:_0="http://idempiere.org/ADInterface/1_0"><_0:Error>' + String(e.message).replace(/</g, '&lt;') + '</_0:Error></_0:WindowTabData>'; }
       kernel.ctxMeta.v = null;
+      // §14 O5: what the engine filled for a sources-only identity, in a header (the body stays legacy's)
+      const filled = ad.takeFilled(); if (filled && status === 200 && !/IsError="true"|<_0:Error>/.test(out)) res.setHeader('x-filled', encodeURIComponent(JSON.stringify(filled)));
       const fault = (/<_0:Error>([^<]*)/.exec(out) || [])[1] || null, pick = (re) => (re.exec(body) || [])[1] || null;
       // §14 O3: every call, reads and refusals too (never a password): <journal>.calls.jsonl
       if (opts.journal) { try { fs.appendFileSync(opts.journal + '.calls.jsonl', JSON.stringify({ at: new Date().toISOString(), user: pick(/<(?:\w+:)?user>([^<]*)</), method: m[1], serviceType: pick(/<(?:\w+:)?serviceType>([^<]*)</), status: status, error: fault }) + '\n'); } catch (e) { console.log('§WS calls log failed ' + e.message); } }

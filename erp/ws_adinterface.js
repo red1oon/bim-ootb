@@ -460,13 +460,15 @@
     }
     var cols = function (fields) { return fields.map(function (f) { return f.column; }); };
     // §14 O4: a sources-only identity gets what the screen gives a person (defaults and callouts), erp/ws_screen.js. A legacy user is saved as sent, as legacy does.
-    var screen = null;
+    var screen = null, lastFilled = null;
     function screenFill(session, table, row, fields, current) {
       if (!sourcesOnly(session.userId)) return;
       screen = screen || require('./ws_screen.js').create({ q: q });
       var given = {}; cols(fields).forEach(function (c) { var k = c.toLowerCase(); if (row[k] !== undefined) given[k] = row[k]; });
       var more = screen.fill(K.env(session), table, given, current || null);
       if (more) Object.keys(more).forEach(function (k) { row[k] = more[k]; });
+      // told back to the caller (§14 O5): the columns a person could have typed that the screen rules filled, non-empty and non-zero
+      if (more) { lastFilled = {}; Object.keys(more).forEach(function (k) { var v = more[k]; if (v !== 0 && v !== 'N' && v !== '0' && typable(table, k, true)) lastFilled[k] = v; }); }
     }
 
     // §14 O2: what the caller expected against what the engine stored. Numbers and status only (no text leaves this way); nothing expected is stored.
@@ -589,6 +591,7 @@
     }
     var API = {
       typeOf: typeOf,
+      takeFilled: function () { var f = lastFilled; lastFilled = null; return f; },   // §14 O5
       expectCheck: expectCheck,   // §14 O2
       handle: function (method, xml, hopts) {
         hopts = hopts || {}; if (!hopts.composite) rctx = {};   // HttpServletRequest attribute "RequestCtx": one map per request, shared by the operations of a composite
