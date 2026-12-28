@@ -12,6 +12,10 @@ BIM OOTB is a suite of browser apps that share one kernel. A building is opened 
 held once as a SQLite database, planned, costed, and turned into ERP documents and books.
 No server, no installer.
 
+**What it is for: BIM assurance.** Many tools help you make a model; few help you trust one. This suite is an open,
+independent check on the building's data and on every change to it, whoever made the change: a person, a script or an AI.
+The app decides by fixed rules, shows its working, and says what it did not check. [How, in seven questions](#bim-assurance-seven-questions-and-where-each-is-answered).
+
 **[Open the app](https://red1oon.github.io/bim-ootb/)** · [Film: a Revit file in the browser, to 4D and ERP (2 min)](https://youtu.be/F9U6qZWBWVE) · [Docs](https://red1oon.github.io/BIMCompiler/)
 
 ```
@@ -23,6 +27,22 @@ No server, no installer.
 
 **The Trilogy (Viewer, Modeller, ERP) is the main line.** It is being checked for Beta on the [Beta check sheet](https://red1oon.github.io/BIMCompiler/BetaCheckSheet/); none is Beta yet. Everything else is Alpha.
 
+## BIM assurance: seven questions, and where each is answered
+
+| The question | How it is answered here | Read it, or run it |
+|:--|:--|:--|
+| Is our copy the same as the source file? | The model is a twin of the authoring file, judged by counts per class against it. A difference is fixed on our side, never excused | [What the `.rvt` mapping adds](#what-the-revit-rvt-mapping-adds-over-using-ifc-alone) · [BIM feature paper](https://red1oon.github.io/BIMCompiler/FeatureComparison/) |
+| Did this change break something? | The Modeller makes the change on a copy, counts the problems before and after, and stops a change that adds new ones. The report lists what was checked and what was not | [AI Proposer Guide](https://red1oon.github.io/BIMCompiler/ProposerGuide/) |
+| Can an AI be let near the model and the books? | Your AI asks through one connector; the app does the work and judges it. An AI may read, try on a copy and draft. Anything that writes or posts is held until a person confirms | [MCP User Guide](https://red1oon.github.io/BIMCompiler/MCPUserGuide/) · [AI advisory](https://red1oon.github.io/BIMCompiler/ERP_AI_ADVISORY/) |
+| Do the disciplines collide? | Clash detection in the Viewer, on the real geometry, with the count a person sees | [Clash Detection](https://red1oon.github.io/BIMCompiler/CLASH_DETECTION/) |
+| Do time and cost trace to the model? | 4D dates and 5D costs hang on the same element key as the geometry, and the ERP links by that key | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) |
+| Who changed what, and when? | Every change is one entry in one signed, hash-chained log. A changed line breaks the chain | [Distributed ERP](https://red1oon.github.io/BIMCompiler/DistributedERP/) |
+| Can I check the checker? | Each claim has a test you can run, with a deliberately broken case that must fail. A test that judged nothing says so | [`witness_kit/`](witness_kit/) · [How to verify the terms](https://red1oon.github.io/BIMCompiler/TermsHowToVerify/) · [Beta check sheet](https://red1oon.github.io/BIMCompiler/BetaCheckSheet/) |
+
+**What assurance here does not mean.** It is not a certificate. Nothing checks load capacity, and the standards packs are advisory.
+A report with no red never means safe, compliant or good: the engineer or professional of record has the last word.
+This is alpha software and some of its own tests are red today; the ones known and accepted are listed in [`tests/known_red.json`](tests/known_red.json).
+
 ## Start by what you want to do
 
 | I want to... | Open | Guide | Code |
@@ -31,6 +51,7 @@ No server, no installer.
 | Draw or change a building ([watch film](https://youtu.be/3ZQDB-TriD4)) | [Modeller](https://red1oon.github.io/bim-ootb/modeller/modeller.html) | [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/) · first steps ([watch film](https://youtu.be/dQnQ6wZISa0)) | [`modeller/`](modeller/) |
 | Turn 2D drawings or scans into 3D ([watch film](https://youtu.be/rUUIiJK1zIk)) | Modeller ▸ Open 2D drawings | [2D guide](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/) · [sample](samples/german_house_scan/) | [`modeller/`](modeller/) |
 | Schedule and cost the building ([watch film](https://youtu.be/PGslV8dOSrc)) | Viewer ▸ Time Machine | [4D](https://red1oon.github.io/BIMCompiler/TimeMachine/) · [4D/5D](https://red1oon.github.io/BIMCompiler/4D5DAnalysis/) | [`viewer/`](viewer/) |
+| Let your own AI work on the building and the books, with the app as the judge | | [MCP User Guide](https://red1oon.github.io/BIMCompiler/MCPUserGuide/) · [AI Proposer Guide](https://red1oon.github.io/BIMCompiler/ProposerGuide/) | [`common/door/`](common/door/) · [`modeller/tools/`](modeller/tools/) |
 | Run a business (orders, stock, invoices, books) ([watch film](https://youtu.be/A3RM2Uk0QMU)) | [ERP](https://red1oon.github.io/bim-ootb/erp/erp.html) · [iDempiere-style client](https://red1oon.github.io/bim-ootb/erp/idempiere.html) | [ERP guide](https://red1oon.github.io/BIMCompiler/ERPUserGuide/) · new company ([watch film](https://youtu.be/k_zsoNGxqnw)) | [`erp/`](erp/) |
 | Run a shop till and kitchen | [Till](https://red1oon.github.io/bim-ootb/erp/till.html) | [Till guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/) ([watch film](https://youtu.be/JjRiZ4BBcCM)) | [`erp/`](erp/) |
 | Move from Odoo, Business Central or SAP B1 ([watch film](https://youtu.be/jju8jPw0q28)) | | [Migration guide](https://red1oon.github.io/BIMCompiler/MigrationGuide/) | [`erp/odoo_agent/`](erp/odoo_agent/) |
