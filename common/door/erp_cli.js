@@ -29,6 +29,12 @@ const refuse = (m) => { throw new Refused(m); };
 // §28 a GAP: the system lacks something (not the person's mistake); marked at the source so red1 can offer `report`, never guessed from the text
 const refuseGap = (m, kind) => { const e = new Refused(m); e.gap = kind; throw e; };
 
+// the callout classes a window's New and edit fire (the ported runtime's own files): loaded once by every host that enters a record as a person does (the door; the web service for a sources-only identity)
+function loadCallouts() {
+  const E = path.join(ROOT, 'erp');
+  ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(m => { try { require(path.join(E, 'callouts', m + '.js')); } catch (e) { say('LOAD-SKIP callouts/' + m + ': ' + e.message); } });
+  fs.readdirSync(path.join(E, 'callouts')).filter(f => /^(Callout|CostAdj|InOutFreight)/.test(f)).forEach(f => { try { require(path.join(E, 'callouts', f)); } catch (e) { say('LOAD-SKIP callouts/' + f + ': ' + e.message); } });
+}
 // ── the host glue every ERP host needs once: model classes, callout runtime, SQL functions ──
 function loadEngine(O) {
   const E = path.join(ROOT, 'erp');
@@ -41,8 +47,7 @@ function loadEngine(O) {
     // A-5 (code-design lane, bim-ootb #3110): the door is the SHELL here, so it installs the ONE edge (clock, id, perf timer) the core asks; without it §LOGINCTX prints ms=? (the page installs its own, idempiere.html:686)
     let hasEdge = false; try { hasEdge = !!(A.Env && A.Env.edge && A.Env.edge()); } catch (e) { hasEdge = false; }   // Env.edge() throws when none is installed
     if (A.Env && typeof A.Env.setEdge === 'function' && !hasEdge) A.Env.setEdge({ nowMs: Date.now, uuid: () => require('crypto').randomUUID(), perfMs: () => require('perf_hooks').performance.now() });
-    ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(m => { try { require(path.join(E, 'callouts', m + '.js')); } catch (e) { say('LOAD-SKIP callouts/' + m + ': ' + e.message); } });
-    fs.readdirSync(path.join(E, 'callouts')).filter(f => /^(Callout|CostAdj|InOutFreight)/.test(f)).forEach(f => { try { require(path.join(E, 'callouts', f)); } catch (e) { say('LOAD-SKIP callouts/' + f + ': ' + e.message); } });
+    loadCallouts();
     let udf = 0; require(path.join(E, 'db_export_safe.js')).register(O.db, 'core-udf', d => A.RUNTIME.registerSqlFunctions((nm, f) => { d.create_function(nm, f); udf++; }));   // §EXPORTSAFE: re-bound after every db.export() (the snapshot below)   // the page does the same (idempiere.html :1175); sql.js takes the arity from f.length
     A.bind((s, p) => O.rows(s, p), { log: () => {} });
     O.udf = udf;
@@ -582,8 +587,8 @@ function listValueCheck(O, A, st, f, v) {
   const valid = O.rows("SELECT value FROM ad_ref_list WHERE ad_reference_id=? AND isactive='Y' ORDER BY value", [f.vo.AD_Reference_Value_ID]).map(r => r.value);
   refuse(f.vo.ColumnName + ' Invalid value - ' + v + ' - Reference_ID=' + f.vo.AD_Reference_Value_ID + valid.map(x => ' - ' + x).join('') + '; nothing was written');
 }
-function parseGiven(a) {   // the column=value pairs of a line (--where, repeated): shared by new and update
-  const given = {}; (Array.isArray(a.where) ? a.where : (a.where ? [a.where] : [])).forEach(w => { const m = /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(w); if (!m) refuse('a column is column=value, got "' + w + '"'); if (m[1].toLowerCase() in given) refuse('column ' + m[1] + ' given twice'); given[m[1].toLowerCase()] = m[2]; });
+function parseGiven(a) {   // the column=value pairs of a line (--where, repeated): shared by new and update. a.given: the same pairs as an object (the web service)
+  const given = {}; if (a.given) { Object.keys(a.given).forEach(k => { given[k.toLowerCase()] = a.given[k] == null ? '' : String(a.given[k]); }); return given; } (Array.isArray(a.where) ? a.where : (a.where ? [a.where] : [])).forEach(w => { const m = /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(w); if (!m) refuse('a column is column=value, got "' + w + '"'); if (m[1].toLowerCase() in given) refuse('column ' + m[1] + ' given twice'); given[m[1].toLowerCase()] = m[2]; });
   return given;
 }
 // ── the session a new record is made in (bim-compiler prompts/CLI_ERP_IVR.md §31): legacy's login sets #AD_Client_ID = the role's client, #AD_Org_ID and #M_Warehouse_ID = the ones picked.
@@ -605,7 +610,10 @@ function loginOf(O, roleId) {
   const whs = O.rows("SELECT m_warehouse_id AS id FROM m_warehouse WHERE ad_org_id=? AND isactive='Y' AND isintransit='N' ORDER BY name", [org]).map(w => Number(w.id));
   return { client: Number(r.c), org, wh: whs.indexOf(STAND.wh) >= 0 ? STAND.wh : (whs[0] || 0), orgs: list.join(',') };
 }
-function createRecord(O, a) {
+// prepareNew: the window's New for a kind, up to the row to save (the tab, the parents, the defaults, the callouts, each given value as an edit, what a person cannot type refused).
+// ONE function for every entrance (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md §ONE-PATH step 2): createRecord saves its row to the op-log, the web service saves it in its own
+// transaction for a sources-only identity. a.login {client, org, wh, role, user}: the caller's own session instead of the door's standing one.
+function prepareNew(O, a) {
   if (!a.kind) refuse('--kind is required');
   const t0 = Date.now(), K = kindRef(O, a.kind), R = roleOf(O, K, a), tab = tabFor(O, K, R, a), A = require(path.join(ROOT, 'erp', 'ad_callout.js'));
   const given = parseGiven(a);
@@ -613,8 +621,8 @@ function createRecord(O, a) {
   const log = console.log; console.log = () => {};   // the engine prints its own § lines to stdout; stdout here carries only the answer
   try {
     A.bind((sql, p) => O.rows(sql, p));
-    const S = loginOf(O, a.role), day = (a.date || today()), client = S.client, org = Number(given.ad_org_id || S.org), holder = {};
-    const ctx = A.sessionContext({ client, org, role: Number(a.role || 102), user: Number(a.user || 101), wh: S.wh, date: day, session: holder });
+    const S = a.login || loginOf(O, a.role), day = (a.date || today()), client = S.client, org = Number(given.ad_org_id || S.org), holder = {};
+    const ctx = A.sessionContext({ client, org, role: Number(S.role || a.role || 102), user: Number(S.user || a.user || 101), wh: S.wh, date: day, session: holder });
     say('new login role=' + (a.role == null ? '-' : a.role) + ' client=' + client + ' org=' + org + ' wh=' + S.wh + ' orgs=' + S.orgs);
     const W = 1; let parent = null;
     const field0 = A.openTab(tab.id, { ctx, windowNo: W, tabNo: 0 });   // the target tab, to know its columns before choosing parents
@@ -637,6 +645,8 @@ function createRecord(O, a) {
     if (unknown.length) refuse(OC.noProperty(K.name, unknown[0], st.fields.map(f => f.vo.ColumnName)) + alsoIn(O, K, tab));
     // a window that opens as Sales or Purchase takes IsSOTrx from the menu; "Order" alone does not say which
     const dry = String(a.dry || '').toUpperCase() === 'Y', needs = [];   // dry=Y (CLI_ERP_IVR §15): everything but the save; what the engine cannot fill is REPORTED instead of refused
+    // a document type given by its key says the side itself (C_DocType.IsSOTrx, the column CalloutOrder.docType reads, CalloutOrder.java:78-80)
+    if (bycol.issotrx && !('issotrx' in given)) { const dtv = given.c_doctypetarget_id || given.c_doctype_id, dt = dtv && DEC_ID.test(String(dtv).trim()) ? O.rows('SELECT issotrx AS s FROM c_doctype WHERE c_doctype_id=?', [Number(dtv)])[0] : null; if (dt && (dt.s === 'Y' || dt.s === 'N')) given.issotrx = dt.s; }
     const iso = bycol.issotrx; if (iso && /@IsSOTrx@/i.test(iso.vo.DefaultValue || '') && !('issotrx' in given)) { if (!dry) refuse('kind ' + K.name + ' is a Sales or a Purchase document: say issotrx=Y or issotrx=N'); needs.push({ name: 'IsSOTrx', why: 'Sales (Y) or Purchase (N): the menu entry decides in the window' }); given.issotrx = 'Y'; }
     if ('issotrx' in given) A.Env.setContext(ctx, W, 'IsSOTrx', given.issotrx);
     // GridField.isEditable (L455) for a NEW record: what a person cannot type on the screen cannot be given here (status, totals, a ledger row); a Button (ref 28) is pressed, never typed.
@@ -658,6 +668,13 @@ function createRecord(O, a) {
     const fkBad = FK_BREAK === 'nofk' ? null : O.ML.validForeignKeys(O.rows, K.table, fkRow, null, client); if (fkBad) refuse('Cannot save record in ' + ((O.rows('SELECT tablename AS t FROM ad_table WHERE ad_table_id=?', [K.id])[0] || {}).t || K.table) + ': ' + fkBad + '; nothing was written');
     if (empty.length && NEW_BREAK !== 'nomandatory' && !dry) refuse('mandatory and still empty after the defaults and callouts: ' + empty.join(', ') + ' (give them as column=value)');
     const row = {}; st.fields.forEach(f => { const c = f.vo.ColumnName, v = snap[c]; if (f.isKey() || v == null || v === '') return; row[c.toLowerCase()] = (A.DisplayType.isNumeric(f.getDisplayType()) && !A.DisplayType.isID(f.getDisplayType()) && DEC_ID.test(String(v).replace('.', '')) ) ? Number(v) : v; });
+    return { K, R, tab, set, row, empty, needs, dry, client, org, day, t0 };
+  } finally { console.log = log; }
+}
+function createRecord(O, a) {
+  const P = prepareNew(O, a), { K, R, tab, set, row, empty, needs, dry, client, org, day, t0 } = P;
+  const log = console.log; console.log = () => {};
+  try {
     if (dry) { console.log = log; say('new DRY kind=' + K.name + ' given=' + set.join(',') + ' mandatory_empty=' + empty.join(',') + ' needs=' + needs.map(n => n.name).join(',') + ' defaulted=' + (Object.keys(row).length - set.length) + ' ms=' + (Date.now() - t0));
       return { dry: true, kind: K.name, table: K.table, mandatory: empty.filter(c => !needs.some(n => n.name.toLowerCase() === c.toLowerCase())), needs, given: set.filter(c => !(c.toLowerCase() === 'issotrx' && needs.length)), defaulted: Object.keys(row).length - set.length, filled: Object.keys(row).filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0), ops: [] }; }
     roleMayUpdate(R, K, row.ad_client_id == null ? client : row.ad_client_id, row.ad_org_id == null ? org : row.ad_org_id, null, 'created');   // GridTable.dataSave: canUpdate on the row's own client and organisation
@@ -698,7 +715,8 @@ function notEditable(O, tabId, f, rec) {
   if (col !== 'IsActive' && rec.isactive === 'N') return 'the record is not Active (GridField.isEditable L580)';
   return null;
 }
-function updateRecord(O, a) {
+// prepareEdit: the window's edit of a saved record, up to the columns that changed (GridField.isEditable per given column, the callouts, the mandatory and foreign-key checks). ONE function, as prepareNew.
+function prepareEdit(O, a) {
   if (!a.kind) refuse('--kind is required');
   const t0 = Date.now(), K = kindRef(O, a.kind), R = roleOf(O, K, a), r = recordOf(O, K, a, R), tab = tabFor(O, K, R, a), A = require(path.join(ROOT, 'erp', 'ad_callout.js')), given = parseGiven(a);
   if (!Object.keys(given).length) refuse('nothing to change: give column=value');
@@ -706,8 +724,8 @@ function updateRecord(O, a) {
   const log = console.log; console.log = () => {};
   try {
     A.bind((sql, p) => O.rows(sql, p));
-    const day = today(), client = r.ad_client_id == null ? 11 : r.ad_client_id, org = r.ad_org_id == null ? 11 : r.ad_org_id, holder = {};
-    const ctx = A.sessionContext({ client, org, role: Number(a.role || 102), user: Number(a.user || 101), wh: 103, date: day, session: holder });
+    const L = a.login || {}, day = today(), client = r.ad_client_id == null ? 11 : r.ad_client_id, org = r.ad_org_id == null ? 11 : r.ad_org_id, holder = {};
+    const ctx = A.sessionContext({ client, org, role: Number(L.role || a.role || 102), user: Number(L.user || a.user || 101), wh: L.wh || 103, date: day, session: holder });
     const W = 1, probe = A.openTab(tab.id, { ctx, windowNo: W, tabNo: 0 });
     let parent = null;   // a line's callouts read its document: the parent record, by the tab's own link column
     probe.fields.filter(f => f.vo.IsParent).forEach(f => {
@@ -732,6 +750,13 @@ function updateRecord(O, a) {
     const empty = st.fields.filter(f => f.isMandatory() && !f.isKey() && (after[f.vo.ColumnName] == null || after[f.vo.ColumnName] === '') && Object.prototype.hasOwnProperty.call(changes, f.vo.ColumnName.toLowerCase())).map(f => f.vo.ColumnName);
     const fkBad = FK_BREAK === 'nofk' ? null : O.ML.validForeignKeys(O.rows, K.table, changes, Object.keys(changes), client); if (fkBad) refuse('Cannot save record in ' + ((O.rows('SELECT tablename AS t FROM ad_table WHERE ad_table_id=?', [K.id])[0] || {}).t || K.table) + ': ' + fkBad + '; nothing was written');   // an update checks the columns it changes (is_ValueChanged)
     if (empty.length) refuse('mandatory and left empty: ' + empty.join(', ') + '; nothing was written');
+    return { K, r, set, changes, client, org, day, t0 };
+  } finally { console.log = log; }
+}
+function updateRecord(O, a) {
+  const P = prepareEdit(O, a), { K, r, set, changes, client, org, day, t0 } = P;
+  const log = console.log; console.log = () => {};
+  try {
     const tx = O.trx(); Object.assign(tx.env, { client, org, date: day + ' 00:00:00', now: stamp(), user: Number(a.user || 101) });
     const live = tx.get(K.table, r[K.key]), sv = O.ML.save(tx, K.table, live, changes); if (!sv.ok) refuse('the model layer refused the save: ' + sv.error + '; nothing was written');
     const res = persistGroup(O, tx.groupOps()), saved = O.rows('SELECT * FROM ' + K.table + ' WHERE ' + K.key + '=?', [r[K.key]])[0] || {};
@@ -740,13 +765,18 @@ function updateRecord(O, a) {
     return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id: r[K.key], noop: res.length === 0, given: set, changed, derived, record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })) };
   } finally { console.log = log; }
 }
+// what the window answers to Delete before it tries: the tab read-only, the table not deleteable. Returns the reason, or null. ONE function (the door and the web service).
+function notDeletable(O, K, tab) {
+  const tq = O.rows('SELECT t.isreadonly AS tro, x.isdeleteable AS del FROM ad_tab t JOIN ad_table x ON x.ad_table_id=t.ad_table_id WHERE t.ad_tab_id=?', [tab.id])[0] || {};
+  if (tq.tro === 'Y') return K.name + ' is not deleted: the tab is read-only (GridTable.dataDelete L2170: AccessCannotDelete)';
+  if (tq.del === 'N') return K.name + ' is not deleted: the table is not deleteable (GridTable.dataDelete L2177: AccessNotDeleteable)';
+  return null;
+}
 function deleteRecord(O, a) {
   if (!a.kind) refuse('--kind is required');
   const t0 = Date.now(), K = kindRef(O, a.kind), R = roleOf(O, K, a), r = recordOf(O, K, a, R), tab = tabFor(O, K, R, a), id = r[K.key];
   roleMayWrite(R, K, 'deleted'); roleMayUpdate(R, K, r.ad_client_id == null ? 0 : r.ad_client_id, r.ad_org_id == null ? 0 : r.ad_org_id, null, 'deleted');   // GridTable.dataDelete L2199: canUpdate(client, org, table, 0): the role cannot update that client/org -> AccessCannotDelete (Record_ID 0: no record-access question, as legacy)
-  const tq = O.rows('SELECT t.isreadonly AS tro, x.isdeleteable AS del FROM ad_tab t JOIN ad_table x ON x.ad_table_id=t.ad_table_id WHERE t.ad_tab_id=?', [tab.id])[0] || {};
-  if (tq.tro === 'Y') refuse(K.name + ' is not deleted: the tab is read-only (GridTable.dataDelete L2170: AccessCannotDelete)');
-  if (tq.del === 'N') refuse(K.name + ' is not deleted: the table is not deleteable (GridTable.dataDelete L2177: AccessNotDeleteable)');
+  const nd = notDeletable(O, K, tab); if (nd) refuse(nd);
   const env = { db: O.dbId, client: r.ad_client_id, org: r.ad_org_id, date: today() + ' 00:00:00', now: stamp(), uuid: () => require('crypto').randomUUID() };
   const log = console.log; console.log = () => {};
   let run; try { run = O.ML.run((s, p) => O.rows(s, p), env, { table: K.table, timing: 'DELETE', id, force: MIS_BREAK === 'noprocessed' }); } finally { console.log = log; }
@@ -1332,4 +1362,4 @@ async function main(argv) {
   }
 }
 if (require.main === module) main(process.argv.slice(2)).then(c => process.exit(c));
-module.exports = { ask, misDiff, ninjaRollback, ninjaExport, ninjaWorkflow, workflowOn, ninjaExec, stageAtDoor, runLoader, sheetGrid, addWindow, ensureTables, tabFor, main, boot, loadRecords, find, search, actions, complete, act, ACT, describe, read, persistGroup, resolveOne, docKind, kindRef, byNumber, recordOf, loadEngine, b3 };
+module.exports = { prepareNew, prepareEdit, notDeletable, loadCallouts, Refused, ask, misDiff, ninjaRollback, ninjaExport, ninjaWorkflow, workflowOn, ninjaExec, stageAtDoor, runLoader, sheetGrid, addWindow, ensureTables, tabFor, main, boot, loadRecords, find, search, actions, complete, act, ACT, describe, read, persistGroup, resolveOne, docKind, kindRef, byNumber, recordOf, loadEngine, b3 };
