@@ -17,6 +17,7 @@
 //         node erp/ws_agent.js pending --dir <agentsDir>                          list staged requests (id, method, digest)
 //         node erp/ws_agent.js approve --dir <agentsDir> --id <n> --digest <first 12 chars> [--approver <name>]   run that request, once, as the agent
 //         node erp/ws_agent.js reject  --dir <agentsDir> --id <n> [--approver <name>]
+//         --mcp [--url http://127.0.0.1:8089]  also write mcp-<agent>.json (holds the password, owner-only) for erp/tools/erp_mcp.js: the grant offered to an AI as tools
 //         --hash-password              store only the salted hash of the agent's password (host must run with --hash-passwords; iDempiere's USER_PASSWORD_HASH is system-wide)
 //         --principals alice,bob       register the people who may stand behind this agent; each gets a signing key (printed once)
 //         --require-principal          refuse any call that is not signed on behalf of a registered person (journal then names who asked)
@@ -79,7 +80,21 @@ async function create(o) {
   const file = path.join(dir, 'agent-' + String(n).padStart(3, '0') + '-' + name.replace(/\W+/g, '_') + '.sql'); fs.writeFileSync(file, sql.join('\n') + '\n');
   fs.writeFileSync(path.join(dir, '.agent-' + name.replace(/\W+/g, '_') + '.json'), JSON.stringify({ name, userId: uid, roleId: rid, client, org }));
   const creds = { typePrefix: tp, agent: String(name).replace(/\W+/g, '_'), user: name, pass, clientId: client, roleId: rid, orgId: org, warehouseId: wh ? wh.id : 0, serviceTypes: rows.map(r => r.value).concat(mk.map(m => m.value)), canWrite: writes.length > 0, policy: { maxCallsPerMinute: pol.calls, maxWritesPerHour: pol.writes, expiresAt: pol.expires, approveWrites: pol.approve, requirePrincipal: !!o['require-principal'] }, principals: principals };   // principals[].key = the PERSON's signing key (HMAC-SHA256 of sha256(body), headers X-On-Behalf-Of / X-On-Behalf-Sig); give it to the person, NOT to the agent
-  return { file, creds };
+  // --mcp (bim-compiler prompts/ERP_WS_API.md §13): the identity file erp/tools/erp_mcp.js reads; one entry per granted type, FROM THE DICTIONARY. It holds the password: owner-only.
+  let mcp = null;
+  if (o.mcp) {
+    const typed = (table, col) => (K.one('SELECT columnname AS c FROM ad_column WHERE ad_column_id=?', [col]) || {}).c;
+    const granted = rows.map(r => {
+      const para = (nm) => (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername=? AND isactive='Y'", [r.id, nm]) || {}).v;
+      const cols = (t) => K.q('SELECT c.columnname AS c FROM ' + t + " f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y' ORDER BY c.columnname", [r.id]).map(x => x.c);
+      return { serviceType: r.value, method: (K.one('SELECT value AS v FROM ws_webservicemethod WHERE ws_webservicemethod_id=?', [r.m]) || {}).v, table: para('TableName') || para('tableName') || '', action: para('docAction') || null,
+        inputs: cols('ws_webservicefieldinput'), outputs: cols('ws_webservicefieldoutput') };
+    }).concat(mk.map(m => ({ serviceType: m.value, method: m.kind === 'read' ? 'queryData' : m.kind === 'create' ? 'createData' : 'setDocAction', table: m.table, action: m.act || null,
+      inputs: m.kind === 'docaction' ? [] : m.cols, outputs: m.kind === 'read' ? m.cols : [] })));
+    mcp = path.join(dir, 'mcp-' + name.replace(/\W+/g, '_') + '.json');
+    fs.writeFileSync(mcp, JSON.stringify({ url: typeof o.url === 'string' ? o.url : 'http://127.0.0.1:8089', user: name, pass, clientId: client, roleId: rid, orgId: org, warehouseId: wh ? wh.id : 0, tools: granted }, null, 2), { mode: 0o600 });
+  }
+  return { file, creds, mcp };
 }
 function revoke(o) {
   const meta = JSON.parse(fs.readFileSync(path.join(o.dir, '.agent-' + String(o.name).replace(/\W+/g, '_') + '.json'), 'utf8'));
@@ -91,7 +106,7 @@ module.exports = { create, revoke, args };
 if (require.main === module) {
   const o = args(process.argv.slice(2)), cmd = o._[0];
   (async () => {
-    if (cmd === 'create') { const r = await create(o); console.log('§WS-AGENT created ' + r.file); console.log(JSON.stringify(r.creds, null, 2)); console.log('Store the password now as a secret; it is not shown again.'); }
+    if (cmd === 'create') { const r = await create(o); console.log('§WS-AGENT created ' + r.file); if (r.mcp) console.log('§WS-AGENT mcp ' + r.mcp); console.log(JSON.stringify(r.creds, null, 2)); console.log('Store the password now as a secret; it is not shown again.'); }
     else if (cmd === 'pending') { let l = []; try { l = JSON.parse(fs.readFileSync(path.join(o.dir, 'pending.json'), 'utf8')); } catch (e) { /* none yet */ } console.log('§WS-PENDING ' + JSON.stringify(l)); }
     else if (cmd === 'approve' || cmd === 'reject') {
       if (!o.id || (cmd === 'approve' && !o.digest)) throw new Error(cmd + ' needs --id' + (cmd === 'approve' ? ' and --digest (the first 12 characters shown by `pending`: an approval is bound to the exact request)' : ''));
