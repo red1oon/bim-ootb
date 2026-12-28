@@ -44,10 +44,10 @@ const M = function () {
 };
 // The ONLY programs a verb may call. A vocabulary entry names one of these keys; it never names a path or a program (W-VOCAB-NOESCAPE).
 const CLI_TABLE = { edit_cli: locate('edit_cli.js'), model_session: locate('model_session.js'), viewer_verbs: locate('viewer_verbs.js'), film_path_vis: locate('film_path_vis.js'), schedule_verbs: locate('schedule_verbs.js'), object_cli: locate('object_cli.js'), erp_cli: locate('erp_cli.js'), walk_cli: locate('walk_cli.js'), ops_cli: locate('ops_cli.js'), legacy_cli: locate('legacy_cli.js') };
-const HARM = ['read', 'trial', 'writes', 'posts', 'sends'];
+const HARM = ['read', 'trial', 'draft', 'writes', 'posts', 'sends'];   // draft (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT §ONE-PATH): a document or a line added to an open draft; posts nothing
 const STATUS = ['ok', 'refused', 'claim', 'error', 'inconclusive'];
 // §0.6 detail 4. Only the local actors are wired; any other name (email, mobile, device, an outside system) has no proof here: read only, the rest is a claim.
-const ACTORS = { human: { proof: 'local-session', allow: HARM }, ai: { proof: 'local-user', allow: ['read', 'trial'] } };
+const ACTORS = { human: { proof: 'local-session', allow: HARM }, ai: { proof: 'local-user', allow: ['read', 'trial', 'draft'] } };
 const NO_PROOF = { proof: 'none', allow: ['read'] };
 const BREAK = () => process.env.DOOR_BREAK || '';   // the witnesses' falsifiers: shape | float | halve | confirm_ai | confirm_twice | continue | dry_real
 // §12.14 S4: the programs that keep every write in the op-log (their headers: "Writes never touch the .db: each op is appended to an op-log"), so a dry run on a copy of that log holds their writes back
@@ -146,7 +146,9 @@ function buildArgv(entry, args) {   // the argv template: strings with {input} h
 function mcpTools(vocab) {   // the connector's tools/list, generated: legacy names, descriptions and schemas byte for byte (W-VOCAB-FRESH)
   return vocab.verbs.filter(e => e.mcp_name).map(e => ({
     name: e.mcp_name, description: e.description,
-    inputSchema: { type: 'object', properties: Object.fromEntries(e.inputs.map(i => [i.name, { type: jsType(i.type), description: i.description }])), required: e.inputs.filter(i => i.required).map(i => i.name) }
+    // a verb that takes more than its named inputs (calls.rest, e.g. column=value) says so, so a client sends them
+    inputSchema: Object.assign({ type: 'object', properties: Object.fromEntries(e.inputs.map(i => [i.name, { type: jsType(i.type), description: i.description }])), required: e.inputs.filter(i => i.required).map(i => i.name) },
+      e.calls && e.calls.rest ? { additionalProperties: { type: 'string', description: 'Further arguments, one per value: ' + e.calls.rest.what } } : {})
   }));
 }
 

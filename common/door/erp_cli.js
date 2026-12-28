@@ -639,6 +639,10 @@ function createRecord(O, a) {
     const dry = String(a.dry || '').toUpperCase() === 'Y', needs = [];   // dry=Y (CLI_ERP_IVR §15): everything but the save; what the engine cannot fill is REPORTED instead of refused
     const iso = bycol.issotrx; if (iso && /@IsSOTrx@/i.test(iso.vo.DefaultValue || '') && !('issotrx' in given)) { if (!dry) refuse('kind ' + K.name + ' is a Sales or a Purchase document: say issotrx=Y or issotrx=N'); needs.push({ name: 'IsSOTrx', why: 'Sales (Y) or Purchase (N): the menu entry decides in the window' }); given.issotrx = 'Y'; }
     if ('issotrx' in given) A.Env.setContext(ctx, W, 'IsSOTrx', given.issotrx);
+    // GridField.isEditable (L455) for a NEW record: what a person cannot type on the screen cannot be given here (status, totals, a ledger row); a Button (ref 28) is pressed, never typed.
+    const shut = Object.keys(given).filter(k => k !== 'issotrx' && notTypable(O, tab.id, bycol[k]));
+    if (shut.length) refuse('the system makes ' + shut.map(k => bycol[k].vo.ColumnName).join(', ') + ' of ' + K.name + ', it is not entered (read-only on its window, GridField.isEditable L455)');
+    if (String(a.draft || '').toUpperCase() === 'Y') mustBeDraft(O, K, parentRow);
     st.load({}, true); if (NEW_BREAK !== 'nocallouts') st.dataNewCallouts();
     const set = [];
     Object.keys(given).forEach(k => {   // each given column is an edit, in the order given: its callouts fire as on screen
@@ -667,6 +671,18 @@ function createRecord(O, a) {
 }
 // ── mis.update / mis.delete (bim-compiler prompts/CLI_ERP_IVR.md §12): the WINDOW's edit and delete, never a raw UPDATE/DELETE ──
 const MIS_BREAK = process.env.MIS_BREAK || '';   // W-MIS-CRUD falsifiers: nocallouts | noeditcheck | noprocessed
+// the two helpers of createRecord (§ONE-PATH): what a window never lets a person type, and what an AI's `erp.draft` may make
+function notTypable(O, tabId, f) {
+  if (f.vo.IsParent) return false;
+  const q = O.rows('SELECT t.isreadonly AS tro, fl.isreadonly AS fro, cl.ad_reference_id AS ref FROM ad_tab t LEFT JOIN ad_column cl ON cl.ad_column_id=? LEFT JOIN ad_field fl ON fl.ad_tab_id=t.ad_tab_id AND fl.ad_column_id=cl.ad_column_id WHERE t.ad_tab_id=?', [f.vo.AD_Column_ID, tabId])[0] || {};
+  return q.tro === 'Y' || q.fro === 'Y' || Number(q.ref) === 28;
+}
+// a draft = a document (a table with DocAction) that does not exist yet, or a line of a document still drafted or in progress. Nothing else: master data stays a held call.
+function mustBeDraft(O, K, parent) {
+  const has = (t) => O.rows("SELECT 1 AS x FROM ad_column c JOIN ad_table tb ON tb.ad_table_id=c.ad_table_id WHERE lower(tb.tablename)=lower(?) AND lower(c.columnname)='docaction'", [t]).length > 0;
+  if (parent) { if (parent.docstatus == null || /^(DR|IP|IN)$/.test(parent.docstatus)) return; refuse('the document is ' + parent.docstatus + ', not a draft; nothing was written'); }
+  if (!has(K.table)) refuse(K.name + ' is not a document or a line of one: use mis.new, which a person runs. Nothing was written');
+}
 // GridField.isEditable (iDempiere GridField.java:443-585), in its order, for a SAVED record: tab or field read-only; always-updateable; not IsUpdateable; the tab's link column; ReadOnlyLogic;
 // a Processed/Processing record; an inactive record (IsActive itself stays editable). Returns the reason a person would be refused, or null.
 function notEditable(O, tabId, f, rec) {
