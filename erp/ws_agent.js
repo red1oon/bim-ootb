@@ -87,12 +87,13 @@ async function create(o) {
   // --mcp (bim-compiler prompts/ERP_WS_API.md §13): the identity file erp/tools/erp_mcp.js reads; one entry per granted type, FROM THE DICTIONARY. It holds the password: owner-only.
   let mcp = null;
   if (o.mcp) {
-    const typed = (table, col) => (K.one('SELECT columnname AS c FROM ad_column WHERE ad_column_id=?', [col]) || {}).c;
     const granted = rows.map(r => {
       const para = (nm) => (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername=? AND isactive='Y'", [r.id, nm]) || {}).v;
-      const cols = (t) => K.q('SELECT c.columnname AS c FROM ' + t + " f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y' ORDER BY c.columnname", [r.id]).map(x => x.c);
+      const names = (row) => String((row && row.c) || '').split(',').filter(Boolean).sort();
+      const inCols = names(K.one("SELECT group_concat(c.columnname) AS c FROM ws_webservicefieldinput f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y'", [r.id]));
+      const outCols = names(K.one("SELECT group_concat(c.columnname) AS c FROM ws_webservicefieldoutput f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y'", [r.id]));
       return { serviceType: r.value, method: ({ 50024: 'createData', 50025: 'updateData', 50026: 'deleteData', 50027: 'readData', 50028: 'queryData', 50021: 'setDocAction', 50022: 'runProcess', 50023: 'getList' })[r.m], table: para('TableName') || para('tableName') || '', action: para('docAction') || null,
-        filter: !!K.one("SELECT 1 AS x FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='F' AND isactive='Y'", [r.id]), fixedFilter: (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='C' AND isactive='Y'", [r.id]) || {}).v || null, inputs: cols('ws_webservicefieldinput'), outputs: cols('ws_webservicefieldoutput') };
+        filter: !!K.one("SELECT 1 AS x FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='F' AND isactive='Y'", [r.id]), fixedFilter: (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='C' AND isactive='Y'", [r.id]) || {}).v || null, inputs: inCols, outputs: outCols };
     }).concat(mk.map(m => ({ serviceType: m.value, method: m.kind === 'read' ? 'queryData' : m.kind === 'create' ? 'createData' : 'setDocAction', table: m.table, action: m.act || null,
       filter: m.kind === 'read', inputs: m.kind === 'docaction' ? [] : m.cols, outputs: m.kind === 'read' ? m.cols : [] })));
     mcp = path.join(dir, 'mcp-' + name.replace(/\W+/g, '_') + '.json');
