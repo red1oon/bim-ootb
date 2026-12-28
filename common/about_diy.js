@@ -134,6 +134,15 @@
     });
     _$('adq-body').innerHTML = (_tab === 'diy') ? _diyHtml() : _aboutHtml();
     if (_tab === 'diy') _wireDIY();
+    // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): a page that loads common/sw_backfill.js offers the offline choice here.
+    if (_tab === 'diy' && window.Offline) {
+      var off = document.createElement('div'); off.setAttribute('data-offline', '1');
+      off.innerHTML = '<h4 style="margin:14px 0 4px">Work offline</h4><button type="button" data-offline-go>Make available offline</button> <span data-offline-state></span>';
+      _$('adq-body').appendChild(off);
+      off.querySelector('[data-offline-go]').onclick = function () { close(); window.Offline.choose(); };
+      window.Offline.status().then(function (st) { off.querySelector('[data-offline-state]').textContent = st.ready ? 'Ready offline' : (st.chosen ? st.text : 'Not stored'); })
+        .catch(function (e) { off.querySelector('[data-offline-state]').textContent = e.message; });
+    }
     // FS-17 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2o): a page that loads erp_persist_ui.js (idempiere.html) shows the
     // signed Backup / Restore of its work under "Run it yourself" — the data-out half of DIY. Other pages: nothing changes.
     if (_tab === 'diy' && window.ErpPersist && typeof window.ErpPersist.renderInto === 'function') {

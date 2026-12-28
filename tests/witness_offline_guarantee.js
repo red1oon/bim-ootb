@@ -2,7 +2,7 @@
 // W-OFFLINE-GUARANTEE — spec: bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md §GUARANTEE. Read the §OFFG lines after every run.
 // ISSUE: choosing to go offline did not guarantee it: modules left out, "ready" unchecked, an update emptied the store.
 // HOW: fresh profile, one building, the user's own call (APP.startOfflineDownload), nothing else opened. Own server: it can go down, serve a changed sw.js, or break one file.
-// PROVES: common/sw_backfill.js, viewer/scene.js
+// PROVES: common/sw_backfill.js, common/about_diy.js, viewer/scene.js
 'use strict';
 const path = require('path'), os = require('os'), fs = require('fs'), http = require('http');
 const ROOT = path.resolve(__dirname, '..');
@@ -91,6 +91,26 @@ const claim = (id, ok, text) => { if (!ok) fails++; console.log('§OFFG ' + id +
   await pg2.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
   let said2 = ''; try { await pg2.waitForFunction(() => /ready offline/i.test((document.getElementById('pwa-status') || {}).textContent || ''), null, { timeout: 400000 }); said2 = await pg2.evaluate(() => document.getElementById('pwa-status').textContent); } catch (e) { said2 = 'nothing within 400 s'; }
   claim('G2', /^Ready offline: /.test(said2), 'installed, nothing pressed: ' + said2.slice(0, 120));
+
+  // ERP: the same guarantee, on a fresh device
+  {
+    const erpSet = JSON.parse(fs.readFileSync(path.join(ROOT, 'erp/sw.js'), 'utf8').match(/const OFFLINE_SET = (\[.*?\]);\n/)[1]);
+    const c = await br.newContext(), p = await c.newPage(); srv.sw = null; srv.down = false; srv.broken.clear();
+    const login = () => p.waitForSelector('#idmp-login-clients .nm', { timeout: 180000 });
+    await p.goto(base + '/erp/idempiere.html'); await login(); await sleep(6000);
+    await p.evaluate(() => window.AboutDIY.open('diy'));
+    const btn = await p.$('[data-offline-go]'), shown = !!btn && await btn.isVisible();
+    claim('E0', shown, 'ERP: About, Run it yourself shows the button: ' + shown);
+    await btn.click();
+    let t = ''; try { await p.waitForFunction(() => /ready offline/i.test((document.getElementById('pwa-status') || {}).textContent || ''), null, { timeout: 500000 }); t = await p.evaluate(() => document.getElementById('pwa-status').textContent); } catch (e) { t = 'nothing within 500 s'; }
+    claim('E1', /^Ready offline: .*your books/.test(t), 'ERP says: ' + t.slice(0, 160));
+    srv.down = true; await (await c.newCDPSession(p)).send('Network.clearBrowserCache');
+    await p.reload(); await login();
+    const bad = await p.evaluate(async list => { const bad = []; let i = 0; await Promise.all(Array.from({ length: 8 }, async () => { while (i < list.length) { const f = list[i++]; try { const r = await fetch(f); if (r.status !== 200) bad.push(f); } catch (e) { bad.push(f); } } })); return bad; }, erpSet.map(e => e[0]));
+    claim('E2', erpSet.length > 500 && bad.length === 0, `ERP, server down: sign-in shown again, files_asked=${erpSet.length} failed=${bad.length} ${bad.slice(0, 8).join(' ')}`);
+    const st = await p.evaluate(() => window.Offline.status());
+    claim('E3', st.ready === true && st.data.files === 1 && st.data.missing.length === 0, `ERP offline status: ready=${st.ready} files_missing=${st.missing.length} data_missing=${JSON.stringify(st.data.missing)}`);
+  }
 
   console.log('§OFFG_STATE ' + log.filter(l => /§OFFLINE_(STATE|DL_FAIL)/.test(l)).slice(0, 4).join(' | '));
   await br.close(); server.close();
