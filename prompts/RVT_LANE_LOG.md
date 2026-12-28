@@ -541,3 +541,56 @@ except two that hold uncommitted edits (saved as diffs in the luggage). Last ups
 
 **Coming back** is not planned before parity (lane rule 10). State is written to git only, so the Linux side resumes
 by `resume rvt` and a pull; the memory folder on Windows is a copy and nothing in it needs carrying back.
+
+## §RVT-WINDOWS-ARRIVAL — 2026-12-29: the Windows side set up, and the kit's re-baseline (counts only)
+Spec = §RVT-WINDOWS-MOVE (its order, its re-baseline, its "not verified from the Linux side" list). This section is
+the result. Every run's log is under `~/.cache/rvt_bridge/runs/boxes3/` in WSL (`*_win.log`), the setup scripts and
+their logs under the Windows home, `.cache\rvt_windows\`.
+
+**The three things not verified from Linux, now measured:**
+| question | found |
+|---|---|
+| can WSL2 be installed | yes, with no restart: WSL 3.0.5, Ubuntu 24.04, systemd on, 23 GB seen, a capped scope runs |
+| are the seven models the same files | yes: 7 of 7 SHA-256 equal the carried list (hashed on Windows and again in WSL) |
+| does a build here give the same bytes | the reader's OUTPUT is the same but for the run's clock; see the table below |
+
+**Tools, same versions as the Linux side:** node 18.19, Python 3.12, rustc 1.88.0, wasm-bindgen 0.2.118, numpy 2.4,
+ifcopenshell 0.8.4, gh 2.45. `SETUP_GIT.sh`: its five lines read, sign-in by the carried key, both clones at the
+latest, guard hooks in, dry push OK.
+
+**Re-baseline (built here: pin `ba1790f9f` + the eleven patches, `§RVT_PATCH verdict=PASS`):**
+| check | result |
+|---|---|
+| the 19 models read (carried outputs moved aside first, so a match can only come from a new read) | 19 of 19 read, no refusal of a run |
+| each IFC against the carried one | same byte count and line count on 19; 2 lines differ on each, both the run's time |
+| each diagnostics file against the carried one | identical on 19 of 19 |
+| SHA-256 against `baseline_y0/SHA256SUMS.txt` | 0 of 19 equal: `§BASELINE_WIN verdict=FAIL`, cause below |
+| the board on public S02 against the carried rows | 1,318 elements, 0 cells differ; numbers differ by 0.000013 mm at most |
+| W-RVT-CYL-V-ROWS on S02 (readers without 0019 and without 0018 built here too) | PASS 5 of 5, § lines equal the carried log |
+| W-RVT-RULED-V-GRID on S02 | PASS 5 of 5, § lines equal the carried log |
+
+**Findings (each a fault of the kit or of this side, none of the reader):**
+1. **The carried hash list cannot pass anywhere, Linux included.** The reader writes the time of the run into the IFC
+   (`FILE_NAME` and the owner history's creation time), so a second read of the same file never has the same hash.
+   The two time lines are the ONLY difference on all 19. Next: a hash list made with those two lines left out
+   (`sha256` of the file less the two), so the check can say PASS and still say FAIL on a real change.
+2. **The readiness check says NOT READY: 2 fails, both the same cause.** `misc/models_sha256.txt` names 10 files; 7
+   are here. The other three (the school `.rvt`, its `.nwd` and `.nwc`) are on neither this disk nor the stick. The
+   19-model work does not read them; school and Navisworks work cannot start here until they are brought.
+3. **`/tmp` does not last in WSL.** The WSL machine stops when no session is open and empties `/tmp` at each start:
+   the lane's `/tmp/wt-rvt-envelope` vanished between two runs. Now: the worktree is `~/wt/wt-rvt-envelope`, and
+   `/etc/tmpfiles.d/rvt-lane.conf` remakes the `/tmp` link at every start, so the kit's scripts hold as written.
+   The same stop means the daily upstream watch (cron 09:23) runs only while a session is open.
+4. **Not carried, needed by the board:** the folder `runs/board_twin/ours/` (made now, empty), and
+   `runs/trimtol/frame.json`, which `board.py` reads through the walls-and-slabs judge and then replaces with its
+   own frame. A placeholder with null values stands there, so the board runs and any OTHER reader of it fails loudly.
+   Bring the real file from the Linux disk before any `extruded/` or `trimtol/` run.
+5. **`all19.sh` prints a traceback per model** (its control `x9_*` of the 0018 stack is not carried). The read itself
+   is whole; only the refusal comparison against the control is missing. On S02 the control was rebuilt here.
+6. **The Modeller's tow holds 10 extracted building DBs, the note says 11** (hashes of the 10 pass).
+7. Claude Code is not installed inside WSL (`npm i -g` asks for root); the session runs from Windows and drives WSL.
+   The carried hooks are placed in WSL but do not guard a Windows session: §7's capped scope and big-file lock are
+   kept by hand (every run above went through `systemd-run --user --scope`; the big reads through `all19.sh`).
+
+**Revit seen:** 2023, 2025 and 2026 installed; not started in this session. **Study tree:** set up from the carried
+patch on the pin (3 files changed). **Not done here:** the public twelve were not re-summed; no board but S02's.
