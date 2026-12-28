@@ -2751,6 +2751,73 @@
    ],
    "witness": "common/door/tests/witness_erp_draft.js",
    "mcp_name": "erp_draft"
+  },
+  {
+   "verb": "erp.view",
+   "app": "erp",
+   "title": "Open the ERP page on the door's data",
+   "description": "Start the ERP page on this machine over the same data the door works on, so a person can see a record an answer names: after this, the `link` of an answer about a record is an address a browser opens (the page asks for a sign-in, then lands on the record). Answers the page's address. A second call answers the view that is already up; stop=Y ends it. It is a view: what is typed in that page stays in that page. Reachable from this machine only. Changes no data.",
+   "inputs": [
+    {
+     "name": "stop",
+     "description": "Optional: Y stops the view.",
+     "required": false,
+     "type": "string",
+     "example": "Y"
+    },
+    {
+     "name": "port",
+     "description": "Optional: the port to listen on (any free one when left out).",
+     "required": false,
+     "type": "string",
+     "example": "8377"
+    }
+   ],
+   "harm": "read",
+   "calls": {
+    "cli": "erp_cli",
+    "who": "the ERP engine",
+    "argv": [
+     "view",
+     {
+      "if": "stop",
+      "args": [
+       "--stop",
+       "{stop}"
+      ]
+     },
+     {
+      "if": "port",
+      "args": [
+       "--port",
+       "{port}"
+      ]
+     }
+    ]
+   },
+   "returns": {
+    "shape": "erp_cli JSON {up,started,url,page,pid} or {up:false,stopped}",
+    "fields": [
+     {
+      "path": "up",
+      "type": "boolean"
+     },
+     {
+      "path": "url",
+      "type": "string"
+     },
+     {
+      "path": "page",
+      "type": "string"
+     }
+    ]
+   },
+   "actors": [
+    "human",
+    "ai"
+   ],
+   "witness": "common/door/tests/witness_erp_link.js",
+   "mcp_name": "erp_view"
   }
  ]
 }

@@ -488,7 +488,7 @@ if (require.main === module) {
     for (let i = 0; i < a.length; i++) {
       if (a[i] === '--actor') o.actor = a[++i]; else if (a[i] === '--request') o.request = a[++i]; else if (a[i] === '--journal') o.journal = a[++i];
       else if (a[i] === '--script') script = a[++i]; else if (a[i] === '--dry') o.dry = true; else if (a[i] === '--confirm') o.confirm = a[++i]; else if (a[i] === '--claims') o.claims = true;
-      else if (a[i] === '--list') form = 'list'; else if (a[i] === '--csv') form = 'csv'; else if (a[i] === '--json') form = 'json'; else if (a[i] === '--out') outFile = a[++i]; else rest.push(a[i]);
+      else if (a[i] === '--list') form = 'list'; else if (a[i] === '--csv') form = 'csv'; else if (a[i] === '--html') form = 'html'; else if (a[i] === '--json') form = 'json'; else if (a[i] === '--out') outFile = a[++i]; else rest.push(a[i]);
     }
     { const miss = missingFiles(CATALOG); if (miss.length) { console.error('§DOOR FAIL ' + catalogMissing(miss)); process.exit(1); } }   // every answer's text is in the catalog (§6 P2b)
     // the readable forms live in render.js (beside this file in a download, else in the repo); a missing one is named with its curl line

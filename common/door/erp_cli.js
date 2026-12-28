@@ -610,6 +610,38 @@ function loginOf(O, roleId) {
   const whs = O.rows("SELECT m_warehouse_id AS id FROM m_warehouse WHERE ad_org_id=? AND isactive='Y' AND isintransit='N' ORDER BY name", [org]).map(w => Number(w.id));
   return { client: Number(r.c), org, wh: whs.indexOf(STAND.wh) >= 0 ? STAND.wh : (whs[0] || 0), orgs: list.join(',') };
 }
+// ── the record as a person sees it (§ONE-PATH step 3): an answer about one record carries `link`, the page's own deep link (idempiere.html ?window=&record=).
+// While the view is up (erp.view: erp/tools/erp_view.js serves the page over this same record of changes) the link is a full address a browser opens; else it is the relative one.
+const VIEW_DB = 'door_view.db';
+function viewState() {
+  const seed = process.env.ERP_SEED_DB || path.join(ROOT, 'erp', 'ad_seed.db'), oplog = path.resolve(OC.oplogFile({}, seed));
+  const file = path.join(process.env.ERP_SNAPSHOT_DIR || path.join(require('os').homedir(), '.cache', 'bim_erp'), 'view-' + require('crypto').createHash('sha256').update(oplog).digest('hex').slice(0, 16) + '.json');
+  let live = null; try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); process.kill(j.pid, 0); if (j.oplog === oplog) live = j; } catch (e) { live = null; }
+  return { file, oplog, live };
+}
+const LINK_BREAK = process.env.LINK_BREAK || '';   // W-ERP-LINK falsifier: wrongid (the link names the next record)
+// the record the page lands on: the record itself on its window's first tab; for a line, its document (the tab's parent link column, AD_Column.IsParent)
+function headOf(O, tab, row, K) {
+  const lvl = (O.rows('SELECT tablevel AS l FROM ad_tab WHERE ad_tab_id=?', [tab.id])[0] || {}).l;
+  if (!Number(lvl)) return row[K.key];
+  const pc = O.rows("SELECT lower(columnname) AS c FROM ad_column WHERE ad_table_id=? AND isparent='Y' AND isactive='Y'", [K.id]).filter(x => Number(row[x.c]) > 0)[0];
+  return pc ? row[pc.c] : row[K.key];
+}
+function linkOf(win, id) {
+  if (win == null || id == null) return null;
+  if (LINK_BREAK === 'wrongid') id = Number(id) + 1;
+  const rel = 'idempiere.html?window=' + win + '&record=' + id, v = viewState().live;
+  return v ? v.url + '/erp/' + rel.replace('?', '?seed=' + VIEW_DB + '&') : rel;
+}
+// erp.view: start the view (once; a second call answers the one that runs), or stop it. Changes no data.
+async function view(O, a) {
+  const st = viewState();
+  if (String(a.stop || '').toUpperCase() === 'Y') { if (st.live) { try { process.kill(st.live.pid); } catch (e) { /* gone */ } try { fs.unlinkSync(st.file); } catch (e) { /* gone */ } } say('view stop was_up=' + !!st.live); return { up: false, stopped: !!st.live, ops: [] }; }
+  if (st.live) { say('view already up url=' + st.live.url); return { up: true, started: false, url: st.live.url, page: st.live.url + '/erp/idempiere.html?seed=' + VIEW_DB, pid: st.live.pid, ops: [] }; }
+  const cp = require('child_process'), p = cp.spawn(process.execPath, [path.join(ROOT, 'erp', 'tools', 'erp_view.js'), String(a.port || 0)], { detached: true, stdio: 'ignore', env: process.env }); p.unref();
+  for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 100)); const now = viewState().live; if (now && now.pid === p.pid) { say('view started url=' + now.url + ' pid=' + now.pid); return { up: true, started: true, url: now.url, page: now.url + '/erp/idempiere.html?seed=' + VIEW_DB, pid: now.pid, ops: [] }; } }
+  refuse('the view did not start within 10 s (node erp/tools/erp_view.js says why)');
+}
 // prepareNew: the window's New for a kind, up to the row to save (the tab, the parents, the defaults, the callouts, each given value as an edit, what a person cannot type refused).
 // ONE function for every entrance (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md §ONE-PATH step 2): createRecord saves its row to the op-log, the web service saves it in its own
 // transaction for a sources-only identity. a.login {client, org, wh, role, user}: the caller's own session instead of the door's standing one.
@@ -683,7 +715,7 @@ function createRecord(O, a) {
     const res = persistGroup(O, tx.groupOps()), main = res.filter(o => o.table === K.table)[0] || res[res.length - 1], id = main.fields ? main.fields[K.key] : main.id;
     const saved = O.rows('SELECT * FROM ' + K.table + ' WHERE ' + K.key + '=?', [id])[0] || {};
     console.log = log; say('new kind=' + K.name + ' tab=' + tab.id + ' given=' + set.join(',') + ' fields=' + Object.keys(row).length + ' id=' + id + ' number=' + (K.numCol ? saved[K.numCol] : '') + ' ms=' + (Date.now() - t0));
-    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id, docStatus: saved.docstatus == null ? null : saved.docstatus, given: set, defaulted: Object.keys(row).length - set.length, filled: Object.keys(row).filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0), record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })), ...(R ? { role: R.info } : {}) };
+    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id, link: linkOf(tab.win, headOf(O, tab, saved, K)), docStatus: saved.docstatus == null ? null : saved.docstatus, given: set, defaulted: Object.keys(row).length - set.length, filled: Object.keys(row).filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0), record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })), ...(R ? { role: R.info } : {}) };
   } finally { console.log = log; }
 }
 // ── mis.update / mis.delete (bim-compiler prompts/CLI_ERP_IVR.md §12): the WINDOW's edit and delete, never a raw UPDATE/DELETE ──
@@ -750,11 +782,11 @@ function prepareEdit(O, a) {
     const empty = st.fields.filter(f => f.isMandatory() && !f.isKey() && (after[f.vo.ColumnName] == null || after[f.vo.ColumnName] === '') && Object.prototype.hasOwnProperty.call(changes, f.vo.ColumnName.toLowerCase())).map(f => f.vo.ColumnName);
     const fkBad = FK_BREAK === 'nofk' ? null : O.ML.validForeignKeys(O.rows, K.table, changes, Object.keys(changes), client); if (fkBad) refuse('Cannot save record in ' + ((O.rows('SELECT tablename AS t FROM ad_table WHERE ad_table_id=?', [K.id])[0] || {}).t || K.table) + ': ' + fkBad + '; nothing was written');   // an update checks the columns it changes (is_ValueChanged)
     if (empty.length) refuse('mandatory and left empty: ' + empty.join(', ') + '; nothing was written');
-    return { K, r, set, changes, client, org, day, t0 };
+    return { K, r, tab, set, changes, client, org, day, t0 };
   } finally { console.log = log; }
 }
 function updateRecord(O, a) {
-  const P = prepareEdit(O, a), { K, r, set, changes, client, org, day, t0 } = P;
+  const P = prepareEdit(O, a), { K, r, tab, set, changes, client, org, day, t0 } = P;
   const log = console.log; console.log = () => {};
   try {
     const tx = O.trx(); Object.assign(tx.env, { client, org, date: day + ' 00:00:00', now: stamp(), user: Number(a.user || 101) });
@@ -762,7 +794,7 @@ function updateRecord(O, a) {
     const res = persistGroup(O, tx.groupOps()), saved = O.rows('SELECT * FROM ' + K.table + ' WHERE ' + K.key + '=?', [r[K.key]])[0] || {};
     console.log = log; const changed = Object.keys(changes), derived = changed.filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0);
     say('update kind=' + K.name + ' id=' + r[K.key] + ' given=' + set.join(',') + ' changed=' + changed.join(',') + ' derived=' + derived.join(',') + (res.length ? '' : ' NO-OP') + ' ms=' + (Date.now() - t0));
-    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id: r[K.key], noop: res.length === 0, given: set, changed, derived, record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })) };
+    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id: r[K.key], link: linkOf(tab.win, headOf(O, tab, saved, K)), noop: res.length === 0, given: set, changed, derived, record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })) };
   } finally { console.log = log; }
 }
 // what the window answers to Delete before it tries: the tab read-only, the table not deleteable. Returns the reason, or null. ONE function (the door and the web service).
@@ -1351,10 +1383,10 @@ function projectStatus(O, a) {
 async function main(argv) {
   const cmd = argv[0], a = {};
   for (let i = 1; i < argv.length; i++) { const m = /^--(\w+)$/.exec(argv[i]); if (!m || i + 1 >= argv.length) { say('FAIL usage: ' + argv[i]); return 2; } if (m[1] === 'where') (a.where = a.where || []).push(argv[++i]); else a[m[1]] = argv[++i]; }
-  if (['find', 'search', 'actions', 'describe', 'ask', 'read', 'list', 'sum', 'group', 'new', 'update', 'delete', 'load', 'add_window', 'ninja_exec', 'ninja_workflow', 'ninja_rollback', 'ninja_export', 'diff', 'menu', 'process', 'lookup', 'order_state', 'project_status'].concat(Object.keys(ACT)).indexOf(cmd) < 0) { say('FAIL usage: erp_cli.js find|actions|complete|void|close|reverse|describe|read|list|sum|group --kind K (--number N | --id I) [--role R]'); return 2; }
+  if (['find', 'search', 'actions', 'describe', 'ask', 'read', 'list', 'sum', 'group', 'new', 'update', 'delete', 'load', 'add_window', 'ninja_exec', 'ninja_workflow', 'ninja_rollback', 'ninja_export', 'diff', 'menu', 'process', 'lookup', 'order_state', 'project_status', 'view'].concat(Object.keys(ACT)).indexOf(cmd) < 0) { say('FAIL usage: erp_cli.js find|actions|complete|void|close|reverse|describe|read|list|sum|group --kind K (--number N | --id I) [--role R]'); return 2; }
   try {
     const O = await boot(a); O.actor = a.user != null ? Number(a.user) : (process.env.BIM_DOOR_USER ? Number(process.env.BIM_DOOR_USER) : 101);   // the session user: stated, else red1's login (§30 L4, BIM_DOOR_USER), else 101 (the default the callout context takes)
-    const out = await (ACT[cmd] ? act(O, a, ACT[cmd]) : ({ find, search, actions, describe, ask, read, list: OC.list, sum: OC.sum, group: OC.group, new: createRecord, update: updateRecord, delete: deleteRecord, load: loadRecords, add_window: addWindow, ninja_exec: ninjaExec, ninja_workflow: ninjaWorkflow, ninja_rollback: ninjaRollback, ninja_export: ninjaExport, diff: misDiff, menu: menuOf, process: runProcess, lookup, order_state: orderState, project_status: projectStatus })[cmd](O, a));
+    const out = await (ACT[cmd] ? act(O, a, ACT[cmd]) : ({ find, search, actions, describe, ask, read, list: OC.list, sum: OC.sum, group: OC.group, new: createRecord, update: updateRecord, delete: deleteRecord, load: loadRecords, add_window: addWindow, ninja_exec: ninjaExec, ninja_workflow: ninjaWorkflow, ninja_rollback: ninjaRollback, ninja_export: ninjaExport, diff: misDiff, menu: menuOf, process: runProcess, lookup, order_state: orderState, project_status: projectStatus, view })[cmd](O, a));
     process.stdout.write(JSON.stringify(out) + '\n'); return 0;
   } catch (e) {
     if (e instanceof Refused || e instanceof OC.Refused) { say('REFUSED ' + e.message); process.stdout.write(JSON.stringify(Object.assign({ refused: true, reason: e.message }, e.gap ? { gap: true, gapKind: e.gap } : {})) + '\n'); return 3; }
@@ -1362,4 +1394,4 @@ async function main(argv) {
   }
 }
 if (require.main === module) main(process.argv.slice(2)).then(c => process.exit(c));
-module.exports = { prepareNew, prepareEdit, notDeletable, loadCallouts, Refused, ask, misDiff, ninjaRollback, ninjaExport, ninjaWorkflow, workflowOn, ninjaExec, stageAtDoor, runLoader, sheetGrid, addWindow, ensureTables, tabFor, main, boot, loadRecords, find, search, actions, complete, act, ACT, describe, read, persistGroup, resolveOne, docKind, kindRef, byNumber, recordOf, loadEngine, b3 };
+module.exports = { viewState, linkOf, VIEW_DB, view, prepareNew, prepareEdit, notDeletable, loadCallouts, Refused, ask, misDiff, ninjaRollback, ninjaExport, ninjaWorkflow, workflowOn, ninjaExec, stageAtDoor, runLoader, sheetGrid, addWindow, ensureTables, tabFor, main, boot, loadRecords, find, search, actions, complete, act, ACT, describe, read, persistGroup, resolveOne, docKind, kindRef, byNumber, recordOf, loadEngine, b3 };

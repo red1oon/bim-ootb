@@ -503,7 +503,7 @@
    "en": "menu needs mis.js beside door.js (a bim-ootb checkout)"
   },
   "door.usage": {
-   "en": "usage: node common/door/door.js [--actor human|ai] [--request ID] [--journal FILE] [--json|--list|--csv] [--out FILE] 'app.verb key=value …'   |   --script FILE|- [--dry]   |   --claims   |   --confirm REQUEST_ID   |   'help'"
+   "en": "usage: node common/door/door.js [--actor human|ai] [--request ID] [--journal FILE] [--json|--list|--csv|--html] [--out FILE] 'app.verb key=value …'   |   --script FILE|- [--dry]   |   --claims   |   --confirm REQUEST_ID   |   'help'"
   },
   "door.dry_needs_script": {
    "en": "--dry is for a file of lines (--script FILE --dry); one line takes its verb's own dry=Y"
