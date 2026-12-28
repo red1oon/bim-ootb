@@ -168,12 +168,11 @@ Owner: *"move to Windows partition so you can work directly with Revit ... it ne
 until Revit parity is achieved."* The private half is the USB.
 - **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
   `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
-- **First there:** the USB folder `rvt_luggage/`: `windows_move/README_WINDOWS_MOVE.md` (the order), `SETUP_GIT.sh`.
+- **Set up 2026-12-29** (log §RVT-WINDOWS-ARRIVAL). The readiness check fails on 3 school files not brought; worktrees live in `~/wt/` (`/tmp` is emptied at each WSL start).
 - **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks):
   in WSL they hold as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
-- **Before any new work, re-baseline:** build the reader from the pin + the eleven patches, read the 19 models,
-  compare with the carried hashes (`windows_move/baseline_y0/SHA256SUMS.txt`). A difference is a Windows finding,
-  written in the log, never re-baselined in silence.
+- **Re-baselined 2026-12-29:** the 19 outputs equal the carried ones but for two time lines each (so the carried
+  hash list cannot pass: make a time-free one); board and two witnesses on S02 equal the carried. Repeat after a pin move.
 - **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
   verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
   in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
@@ -211,6 +210,7 @@ until Revit parity is achieved."* The private half is the USB.
 | §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
+| §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
