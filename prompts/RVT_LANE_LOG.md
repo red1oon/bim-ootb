@@ -572,8 +572,10 @@ latest, guard hooks in, dry push OK.
 **Findings (each a fault of the kit or of this side, none of the reader):**
 1. **The carried hash list cannot pass anywhere, Linux included.** The reader writes the time of the run into the IFC
    (`FILE_NAME` and the owner history's creation time), so a second read of the same file never has the same hash.
-   The two time lines are the ONLY difference on all 19. Next: a hash list made with those two lines left out
-   (`sha256` of the file less the two), so the check can say PASS and still say FAIL on a real change.
+   The two time lines are the ONLY difference on all 19. **Done the same day (W-RVT-BASELINE-NOTIME,
+   `runs/boxes3/notime.sh make|check [DIR]`, list `SHA256SUMS_notime.txt`):** the hash of each IFC less those two
+   lines. The carried outputs against the list made from the outputs read here: 19 of 19 same, and its RED (one digit
+   of one point changed) is seen: PASS. Use this list after a rebuild; the carried `SHA256SUMS.txt` is retired.
 2. **The readiness check says NOT READY: 2 fails, both the same cause.** `misc/models_sha256.txt` names 10 files; 7
    are here. The other three (the school `.rvt`, its `.nwd` and `.nwc`) are on neither this disk nor the stick. The
    19-model work does not read them; school and Navisworks work cannot start here until they are brought.

@@ -172,7 +172,7 @@ until Revit parity is achieved."* The private half is the USB.
 - **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks):
   in WSL they hold as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
 - **Re-baselined 2026-12-29:** the 19 outputs equal the carried ones but for two time lines each (so the carried
-  hash list cannot pass: make a time-free one); board and two witnesses on S02 equal the carried. Repeat after a pin move.
+  hash list cannot pass; `runs/boxes3/notime.sh check` is the one that can: 19 of 19); board and two witnesses on S02 the same.
 - **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
   verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
   in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
