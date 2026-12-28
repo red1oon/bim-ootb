@@ -1,0 +1,133 @@
+# ⚠ DO NOT REMOVE — patch 0017 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005, 0012, 0013, 0014 and 0015 (same files, other lines).
+# WHAT:  research/native_saved_mesh.rs, the shared edge of a curved face and a flat one: a sample that fails the strict test (1e-7 ft) is taken
+#        where the curved face's sample, put onto the plane, and the plane's own saved sample lie within SHARED_EDGE_WIDE = 1e-3 ft (0.3 mm,
+#        patch 0015's RING_WIDE), and the mesh is marked. ifc/saved_meshes.rs: a marked mesh is kept only where it CLOSES (the test upstream's
+#        own spline rule uses); else the element keeps what it had, with the reason "a mesh whose shared edge agrees only at the wide limit
+#        doesn't close". A wall keeps its own solid where its mesh is marked. The strict test comes first and is untouched.
+# WHY:   measured on a signage model: 24 bodies held back by "shared edge surface samples disagree" alone differ there by 0.17 to 0.22 mm.
+#        A trial at 1.5 mm drew one body that is not Revit's, so the limit sits at the tight end and the admission stands behind it.
+# MEASURED against Revit's own export of each model (hardened board; all 19 models read):
+#        A private signage model: 13 elements from a stand-in box to right, every one closed, surface 1.0000 to 1.0001 and volume 0.9997 to
+#        1.0000 of Revit's; lost 0. No drawing changes on any other model: 8 elements (6 of them on two public samples) pass at the wide
+#        limit, do not close, and keep their box with the admission's reason; 11 models identical.
+# COST:  the 13 bodies carry about 116,000 triangles each (the reader's face grid): that model's IFC text grows 45.3 -> 57.0 MB.
+# TEST:  viewer/tests/witness_rvt_samples_wide.py (W-RVT-SAMPLES-WIDE): on a public sample it judges the admission only (no public body is
+#        drawn by this patch; said as NO-OP); upstream bans new unit tests (CONTRIBUTING.md).
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -154,6 +154,9 @@
+     "collapsed ruled profile outside the measured duct fittings";
+ /// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
+ const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
++// bim-ootb patch 0017
++const OPEN_WIDE_EDGE_MESH_REFUSAL: &str =
++    "a mesh whose shared edge agrees only at the wide limit doesn't close";
+ 
+ /// bim-ootb patch 0005: a railing whose mesh needed the recovery keeps its stop. Measured on
+ /// two public samples against Revit's own export: of six such railings three
+@@ -303,6 +306,7 @@
+     // bim-ootb patch 0015: a mesh whose trim loop joined only at the wide limit is not taken
+     // for a wall: one wall of a public sample is worse by it than by its own solid.
+     meshes.wide_ring_join
++        || meshes.wide_shared_edge // bim-ootb patch 0017: likewise
+         || meshes.diagnostics.iter().any(|diagnostic| {
+         leaves_partial(diagnostic, false)
+             && !diagnostic
+@@ -1328,6 +1332,10 @@
+         } else if element.meshes.has_spline_profile {
+             let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+             (!closes(&vertices, &triangles)).then_some(OPEN_SPLINE_MESH_REFUSAL)
++        } else if element.meshes.wide_shared_edge {
++            // bim-ootb patch 0017
++            let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
++            (!closes(&vertices, &triangles)).then_some(OPEN_WIDE_EDGE_MESH_REFUSAL)
+         } else {
+             None
+         };
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -1236,10 +1236,16 @@
+         if (i == 0 && anchors[0].is_some()) || (i == last && anchors[1].is_some()) {
+             continue;
+         }
+-        ensure!(
+-            close(project(*uv)?, *expected),
+-            "shared edge surface samples disagree"
+-        );
++        // bim-ootb patch 0017: a sample that fails the strict test is taken where the two
++        // lie within `SHARED_EDGE_WIDE`, and the mesh is marked: it is kept only where it closes.
++        let on_plane = project(*uv)?;
++        if !close(on_plane, *expected) {
++            ensure!(
++                (on_plane[0] - expected[0]).hypot(on_plane[1] - expected[1]) < SHARED_EDGE_WIDE,
++                "shared edge surface samples disagree"
++            );
++            recovery::note_wide_shared_edge();
++        }
+     }
+     if let Some(mesh) = chord_mesh {
+         let saved = original
+@@ -2019,6 +2025,12 @@
+ /// surface area within 1%, and a room its `NetVolume`. A ring that joined before joins
+ /// as it did.
+ const RING_WIDE: f64 = 1e-3;
++/// How far apart, in feet (0.3 mm, [`RING_WIDE`]), a curved face's sample of a shared edge,
++/// put onto the plane beside it, and that plane's own saved sample may lie where they fail
++/// the strict test. On a signage model 24 bodies held back by this alone differ by 0.17 to
++/// 0.22 mm; the 13 of them that then close have Revit's surface area and volume to 0.01 %.
++/// At 1.5 mm one body is drawn that is not Revit's.
++const SHARED_EDGE_WIDE: f64 = RING_WIDE;
+ /// How a gap's step along the surface is measured, where the ring joins touching ends.
+ type Loose<'a> = Option<&'a dyn Fn([f64; 2], [f64; 2]) -> f64>;
+ /// The ring `segments` make, each edge joined at its end within 1e-7 of the ring's last
+@@ -4409,6 +4421,10 @@
+     /// (`RING_WIDE`). A wall keeps its own solid then, as it does beside a partial mesh.
+     #[serde(default, skip_serializing_if = "is_false")]
+     pub wide_ring_join: bool,
++    /// bim-ootb patch 0017: a shared edge of this mesh agreed with the plane beside it only
++    /// at the wide limit (`SHARED_EDGE_WIDE`). The mesh is kept only where it closes.
++    #[serde(default, skip_serializing_if = "is_false")]
++    pub wide_shared_edge: bool,
+     pub primitives: Vec<Primitive>,
+     pub diagnostics: Vec<String>,
+     pub unbounded_faces: usize,
+@@ -4547,6 +4563,7 @@
+     let recover_hermite = hermite_recovery_enabled();
+     recovery::take_needed(); // bim-ootb patch 0005: this element starts clean
+     recovery::take_wide_ring(); // bim-ootb patch 0015: likewise
++    recovery::take_wide_shared_edge(); // bim-ootb patch 0017: likewise
+     let recover_planar_corner = recovery::planar_corner_enabled();
+     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
+     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
+@@ -4831,6 +4848,7 @@
+     }
+     out.needed_recovery = recovery::take_needed() || !hermite_perimeters.is_empty();
+     out.wide_ring_join = recovery::take_wide_ring();
++    out.wide_shared_edge = recovery::take_wide_shared_edge();
+     out
+ }
+ fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
+--- a/src/research/native_saved_mesh/recovery.rs
++++ b/src/research/native_saved_mesh/recovery.rs
+@@ -50,6 +50,20 @@
+     WIDE_RING.replace(false)
+ }
+ 
++// bim-ootb patch 0017: whether a shared edge of the mesh being decoded on this thread
++// agreed with the plane beside it only at the wide limit (`SHARED_EDGE_WIDE`).
++thread_local! {
++    static WIDE_SHARED_EDGE: Cell<bool> = const { Cell::new(false) };
++}
++
++pub(crate) fn note_wide_shared_edge() {
++    WIDE_SHARED_EDGE.set(true);
++}
++
++pub(crate) fn take_wide_shared_edge() -> bool {
++    WIDE_SHARED_EDGE.replace(false)
++}
++
+ pub(crate) fn switch_enabled(read_environment: impl FnOnce() -> bool) -> bool {
+     #[cfg(feature = "unstable-research")]
+     if let Some(recovery) = RECOVERY.get() {

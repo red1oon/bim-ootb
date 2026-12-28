@@ -735,7 +735,7 @@ const CACHE_VERSION = 'v0';   // J6-L3 (bim-ootb #4243): 'v0' in sw.src.js is th
 // v1633 (rebase of PR #255 onto origin/main) §OFFLINE-SURFACE: GET_OFFLINE_STATUS message handler reports
 // which DEFERRED_LIBS are actually cached (honest offline status for the new Settings panel row);
 // _startOfflineDownload's controller-null race on first visit fixed via serviceWorker.ready + reg.active
-// fallback (scene.js). Witness: viewer/tests/poc_offline_surface.js.
+// fallback (scene.js). Replaced by §GUARANTEE (2026-12-27).
 // MERGE NOTE (2026-09-01, third of the day, same standing rule: KEEP BOTH notes, take the HIGHER
 // version, each separate change gets its OWN bump):
 // v1119 (2026-09-01) §WALL_SIDE_AND_LIGHT_FLOOR: streaming.js class-keyed material.side (census-
@@ -1106,6 +1106,7 @@ const CDN_ASSETS = [
 const PRECACHE_ASSETS = [
   // §MANIFEST:BEGIN precache (entries here are written by scripts/gen_manifest.js from viewer/modules.json; comments are yours)
   // Entry points
+  '../common/sw_backfill.js',
   'viewer.html',
   'boq_charts.html',
   'mep_report.html','model_check_report.html',
@@ -1394,6 +1395,12 @@ const PRECACHE_ASSETS = [
   // §MANIFEST:END precache
 ];
 
+// §GUARANTEE (OFFLINE_HUB_SW_SCOPE_GAP.md): the whole set a chosen offline device holds; the list is written here by gen_manifest --sw.
+const OFFLINE_SET = [];
+
+// §FIRST-VISIT (OFFLINE_HUB_SW_SCOPE_GAP.md): keep what the page loaded before this worker controlled it (message KEEP_LOADED).
+importScripts('../common/sw_backfill.js');
+
 self.addEventListener('install', (event) => {
   // §PRECACHE-TRIM: auto-precache the SHELL only (not the deferred IFC/Excel giants). The deferred
   // libs cache on first use (cacheFirst) or via the offline-download button (GET_PRECACHE = full set).
@@ -1417,9 +1424,8 @@ self.addEventListener('install', (event) => {
             .catch(err => console.warn('§SW_PRECACHE_SKIP', url, err.message))
         )
       )
-    )
+    ).then(() => self.OfflineSet.onInstall(_installSet)).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -1559,20 +1565,5 @@ self.addEventListener('message', (event) => {
     // Return the full precache list so the install flow can force-cache all assets
     event.ports[0].postMessage({ assets: PRECACHE_ASSETS, libs: LOCAL_LIBS, version: CACHE_VERSION });
   }
-  if (event.data && event.data.type === 'GET_OFFLINE_STATUS') {
-    // Report which DEFERRED_LIBS are actually in the cache (honest offline status)
-    caches.open(CACHE_NAME).then(cache =>
-      Promise.all(DEFERRED_LIBS.map(url =>
-        cache.match(url).then(r => ({ url, cached: !!r }))
-      ))
-    ).then(results => {
-      const status = {};
-      results.forEach(r => { status[r.url] = r.cached; });
-      event.ports[0].postMessage({
-        deferred: status,
-        allDeferred: results.every(r => r.cached),
-        version: CACHE_VERSION,
-      });
-    });
-  }
+
 });

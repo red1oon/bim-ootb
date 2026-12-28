@@ -124,7 +124,7 @@
       // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
       // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).
       // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2): a drawn floor / ceiling / roof is placed the same way (its ring / faces from roof_geom.js)
-      const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF' || t === 'GEOM_COLUMN' || t === 'GEOM_BEAM';
+      const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF' || t === 'GEOM_COLUMN' || t === 'GEOM_BEAM' || t === 'GEOM_STAIR';
       const _ownOps = ops, _xfFids = _ownOps.filter(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
       let _XF = {}, _CUTAT = {}, _xfWhy = null;
       if (window.__dwBuf || _ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();   // level_geom.js too: an opened building's storeys (§RT-STOREYS)
@@ -314,12 +314,12 @@
       // §ROOF: GEOM_ROOF → IfcRoof with its own Body: roof_geom.js roof()'s planar faces, triangulated (exact: they are planar), written by the one
       // tessellation writer (triFaceSet), PredefinedType from the edge marks. No IfcSlab-ROOF decomposition under it (spec §2, decided).
       const slabStat = { floor: 0, ceiling: 0, flatroof: 0, room: 0, roof: 0, moved: 0, tess: 0 }, slabCls = {};
-      const _PDT = { IFCSLAB: 'IfcSlabTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCROOF: 'IfcRoofTypeEnum', IFCCOLUMN: 'IfcColumnTypeEnum', IFCBEAM: 'IfcBeamTypeEnum' };
+      const _PDT = { IFCSLAB: 'IfcSlabTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCROOF: 'IfcRoofTypeEnum', IFCCOLUMN: 'IfcColumnTypeEnum', IFCBEAM: 'IfcBeamTypeEnum', IFCSTAIR: 'IfcStairTypeEnum' };
       const drawnProduct = (op) => {
-        const P = op.parameters, RG = window.RoofGeom, x = _XF[String(op.id)], roofOp = op.op_type === 'GEOM_ROOF', colOp = op.op_type === 'GEOM_COLUMN', beamOp = op.op_type === 'GEOM_BEAM';
-        const cls = beamOp ? 'IfcBeam' : colOp ? 'IfcColumn' : roofOp ? 'IfcRoof' : (P.ifc_class || (RG.KINDS[P.kind] || {}).ifc_class || 'IfcSlab'), ent = String(cls).toUpperCase();
-        const pdt = beamOp ? 'BEAM' : colOp ? 'COLUMN' : roofOp ? RG.predefinedType(P.footprint.points.length, P.gable) : (P.predefined_type || (RG.KINDS[P.kind] || {}).predefined_type || 'NOTDEFINED');
-        const PDT = ent === 'IFCSPACE' ? null : enumOf(_PDT[ent], pdt), name = (beamOp ? 'Beam ' : colOp ? 'Column ' : roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ', room: 'Room ' })[P.kind] || 'Slab ') + op.id;
+        const P = op.parameters, RG = window.RoofGeom, x = _XF[String(op.id)], roofOp = op.op_type === 'GEOM_ROOF', colOp = op.op_type === 'GEOM_COLUMN', beamOp = op.op_type === 'GEOM_BEAM', stairOp = op.op_type === 'GEOM_STAIR';
+        const cls = stairOp ? 'IfcStair' : beamOp ? 'IfcBeam' : colOp ? 'IfcColumn' : roofOp ? 'IfcRoof' : (P.ifc_class || (RG.KINDS[P.kind] || {}).ifc_class || 'IfcSlab'), ent = String(cls).toUpperCase();
+        const pdt = stairOp ? 'STRAIGHT_RUN_STAIR' : beamOp ? 'BEAM' : colOp ? 'COLUMN' : roofOp ? RG.predefinedType(P.footprint.points.length, P.gable) : (P.predefined_type || (RG.KINDS[P.kind] || {}).predefined_type || 'NOTDEFINED');
+        const PDT = ent === 'IFCSPACE' ? null : enumOf(_PDT[ent], pdt), name = (stairOp ? 'Stair ' : beamOp ? 'Beam ' : colOp ? 'Column ' : roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ', room: 'Room ' })[P.kind] || 'Slab ') + op.id;
         let rep, pl;
         if (x && x.nonRigid) {   // a GRID SCALE stretched it: its folded triangles, said (as §WALL-EXPORT)
           const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null; if (!fs) return null;
@@ -331,6 +331,12 @@
           if (_flip(x)) { rp = Array.from(rp); for (let i = 1; i < rp.length; i += 3) rp[i] = -rp[i]; ri = Array.from(ri); for (let i = 0; i + 2 < ri.length; i += 3) { const k = ri[i + 1]; ri[i + 1] = ri[i + 2]; ri[i + 2] = k; } }   // §3b.1: flipped, each triangle's turn kept
           const fs = triFaceSet(_arrMesh(rp, ri)); if (!fs) return null;
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = xfPlacement(x, 0);
+        } else if (stairOp) {   // §STAIR (prompts/SPEC_STAIRS.md §2 — Witness: W-STAIR): the side outline the fold sweeps, as a profile standing along the flight (x = along, y = up), swept across the width
+          const s = window.StairGeom.stair(P), dir = (a) => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(a[0]), real(a[1]), real(0)]), q = s.profile.map(pt2); q.push(q[0]);
+          const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Stair flight'), api.CreateIfcEntity(mID, T.IFCPOLYLINE, q));
+          const pos = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(s.rings[0][0][0]), len(s.rings[0][0][1]), len(0)]), dir([-s.across[0], -s.across[1]]), dir(s.along));
+          const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, pos, z3(), plm(s.width));
+          rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, s.z0);
         } else if (colOp || beamOp) {   // §2d: the same rings the fold extrudes, its holes as voids of the profile. A beam's profile stands across it (x = its left, y = up) and is swept along it; mirrored: the line is flipped, its left with it
           const f = _flip(x) ? -1 : 1, c = beamOp ? window.SectionGeom.beam(P) : window.SectionGeom.column(P), dir = (a) => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(a[0]), real(a[1]), real(0)]);
           const line = (r) => { const q = (beamOp ? (f < 0 ? r.map(p => [-p[0], p[1]]).reverse() : r) : flipRing(x, r)).map(pt2); q.push(q[0]); return api.CreateIfcEntity(mID, T.IFCPOLYLINE, q); }, area = T.IFC4.IfcProfileTypeEnum.AREA, nm = label(String((P.section && P.section.name) || cls.slice(3))), R = beamOp ? P.section.rings : c.rings;
@@ -345,7 +351,7 @@
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, sb.z0);
         }
         if (_isMoved(x)) slabStat.moved++;
-        { const sk = beamOp ? 'beam' : colOp ? 'column' : roofOp ? 'roof' : P.kind; slabStat[sk] = (slabStat[sk] || 0) + 1; } slabCls[cls + ' ' + pdt] = (slabCls[cls + ' ' + pdt] || 0) + 1;
+        { const sk = stairOp ? 'stair' : beamOp ? 'beam' : colOp ? 'column' : roofOp ? 'roof' : P.kind; slabStat[sk] = (slabStat[sk] || 0) + 1; } slabCls[cls + ' ' + pdt] = (slabCls[cls + ' ' + pdt] || 0) + 1;
         const pds = api.CreateIfcEntity(mID, T.IFCPRODUCTDEFINITIONSHAPE, null, null, [rep]);
         if (ent === 'IFCSPACE') {   // §ROOM (SPEC_DESIGNER_PARITY.md §9b — Witness: W-ROOM-AREA): a space is a SPATIAL element: aggregated (never contained), its area stated
           const sb = RG.slab(P), area = Math.abs(sb.area), height = sb.z1 - sb.z0;
@@ -358,6 +364,15 @@
           api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYPROPERTIES, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, [e], eq));
           console.log(TAG + ' §ROOM-EXPORT fid=' + op.id + ' "' + name + '" NetFloorArea=' + area.toFixed(6) + ' Height=' + height.toFixed(6) + ' corners=' + sb.ring.length);
           return e;
+        }
+        if (stairOp) {   // one IfcStair (no body of its own, contained in its storey) holding one IfcStairFlight (the solid): the two rows an opened stair has
+          const s = window.StairGeom.stair(P), int = (v) => api.CreateIfcType(mID, T.IFCINTEGER, v);
+          const fl = api.CreateIfcEntity(mID, T.IFCSTAIRFLIGHT, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label('Stair flight ' + op.id), null, null, pl, pds, null, int(s.n), int(s.n - 1), plm(s.riser), plm(s.going), enumOf('IfcStairFlightTypeEnum', 'STRAIGHT'));
+          const st = api.CreateIfcEntity(mID, T.IFCSTAIR, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, xfPlacement(x, s.z0), null, null, PDT);
+          api.WriteLine(mID, fl); api.WriteLine(mID, st); contain(st, T.IFCSTAIR);
+          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELAGGREGATES, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, st, [fl]));
+          console.log(TAG + ' §STAIR-EXPORT fid=' + op.id + ' IfcStair holding 1 IfcStairFlight risers=' + s.n + ' treads=' + (s.n - 1) + ' riser=' + s.riser.toFixed(6) + ' tread=' + s.going + ' width=' + s.width + ' volume=' + s.volume.toFixed(6));
+          return st;
         }
         const e = api.CreateIfcEntity(mID, T[ent], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, pl, pds, null, PDT);
         api.WriteLine(mID, e); contain(e, T[ent]);
@@ -520,7 +535,7 @@
           seeded++;
           continue;
         }
-        if (op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF' || op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM') {   // §SLAB/§ROOF: a product a cut can void (productByFeature), not a wall
+        if (op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF' || op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM' || op.op_type === 'GEOM_STAIR') {   // §SLAB/§ROOF: a product a cut can void (productByFeature), not a wall
           const pe = drawnProduct(op);
           if (pe) productByFeature.set(op.id, pe);
           else console.log(TAG + ' §SLAB-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
@@ -646,7 +661,7 @@
       // instance through an IfcMaterialLayerSetUsage at that wall's own offset), and ONE IfcRelDefinesByType over its instances — the same relation
       // the array writer makes above (IfcMemberType), one pattern. A typed GlobalId would come from an extracted type (§5); a typed-by-hand type gets a new one.
       if (_types) {
-        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE', IfcColumnType: 'IFCCOLUMNTYPE', IfcBeamType: 'IFCBEAMTYPE', IfcDoorType: 'IFCDOORTYPE', IfcWindowType: 'IFCWINDOWTYPE', IfcFurnitureType: 'IFCFURNITURETYPE', IfcSystemFurnitureElementType: 'IFCSYSTEMFURNITUREELEMENTTYPE', IfcSanitaryTerminalType: 'IFCSANITARYTERMINALTYPE', IfcElectricApplianceType: 'IFCELECTRICAPPLIANCETYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum', IfcDoorType: 'IfcDoorTypeEnum', IfcWindowType: 'IfcWindowTypeEnum' };
+        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE', IfcColumnType: 'IFCCOLUMNTYPE', IfcBeamType: 'IFCBEAMTYPE', IfcStairType: 'IFCSTAIRTYPE', IfcDoorType: 'IFCDOORTYPE', IfcWindowType: 'IFCWINDOWTYPE', IfcFurnitureType: 'IFCFURNITURETYPE', IfcSystemFurnitureElementType: 'IFCSYSTEMFURNITUREELEMENTTYPE', IfcSanitaryTerminalType: 'IFCSANITARYTERMINALTYPE', IfcElectricApplianceType: 'IFCELECTRICAPPLIANCETYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum', IfcDoorType: 'IfcDoorTypeEnum', IfcWindowType: 'IfcWindowTypeEnum' };
         // §PALETTE (SPEC_DESIGNER_PARITY.md §5): a door / window type (a palette component type) adds its operation / partitioning enum (IFC4: NOTDEFINED, the
         // file states nothing more here); an EXTRACTED type keeps its source GlobalId when no element of this file already carries it (the §M3B-CARRY reserve rule)
         const TEXTRA = { IfcDoorType: () => [enumOf('IfcDoorTypeOperationEnum', 'NOTDEFINED'), null, null], IfcWindowType: () => [enumOf('IfcWindowTypePartitioningEnum', 'NOTDEFINED'), null, null] }, usedTypeGuid = new Set();

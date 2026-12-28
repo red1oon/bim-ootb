@@ -1,0 +1,72 @@
+# ⚠ DO NOT REMOVE — patch 0018 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005 (same file, other lines).
+# WHAT:  research/native_parametric_mesh.rs `face_grid`, the ruled branch for a component upstream's older guard accepts: the step ALONG the
+#        profiles stays `1 / n`; the step ACROSS the rail was `1 / n` too and is now `1 / n_v`, where `n_v` is what the twist asks: the larger of
+#        the branch's own twist cells over `n` and the largest second difference of any cell's corners over CHORD, at least 1, never more than
+#        `n`, one value for the whole component (two ruled faces that share a generator keep the same points on it).
+# WHY:   a ruled surface is a straight line across its rail. The edge band of a sign letter, 1 mm across, was cut into 18 rows there:
+#        137,000 triangles a letter where Revit's own body has 6,460. Upstream's newer branch (a "narrowed" component, #1683) already cuts
+#        across only as the twist asks; the older branch was left as it was so that no earlier export changed.
+# MEASURED against Revit's own export of each model (hardened board; all 19 models read):
+#        459 bodies on 16 models take fewer triangles: 42.5 -> 38.0 million on those models; a private signage model 4.10 -> 1.18 million
+#        (Revit's 0.71), Snowdon Towers Sample Architectural 7.70 -> 6.73 million. No element right before is not right after; none lies
+#        farther from Revit's body; each changed body's surface is its own before to 0.004 %. On the signage model 11 elements that upstream's
+#        closed-mesh rule held back now close and are right (surface 1.0000 of Revit's).
+#        The first cut used the branch's twist term alone and left 16 bodies of two public samples up to 0.29 mm farther from Revit's (inside
+#        their bar): the cell-by-cell measure was added for them, and they are where they were.
+# TEST:  viewer/tests/witness_rvt_ruled_v_grid.py (W-RVT-RULED-V-GRID), on a public sample; upstream bans new unit tests (CONTRIBUTING.md).
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -1426,6 +1426,10 @@
+                 // A shared normalized grid across ruled patches preserves their
+                 // common straight generator edges even when profile lengths differ.
+                 let mut n = 1.0_f64;
++                // bim-ootb patch 0018: the cells the component's largest twist asks, and its
++                // ruled faces' profiles, to measure the twist of each cell along them.
++                let mut twist_cells = 0.0_f64;
++                let mut profiles = Vec::new();
+                 for i in component.into_iter().filter(|i| {
+                     g.objects
+                         .get(*i)
+@@ -1480,8 +1484,40 @@
+                     let (db, nb) = profile_steps(&profile2);
+                     let mixed = length(std::array::from_fn(|k| da[k] - db[k]));
+                     n = n.max((mixed / CHORD).sqrt().ceil()).max(na).max(nb);
++                    twist_cells = twist_cells.max(mixed / CHORD);
++                    profiles.push((profile1, profile2));
+                 }
+-                (1. / n, 1. / n)
++                // bim-ootb patch 0018: across the rail a ruled surface is a straight line, so
++                // only the twist asks for cells there: what is left of them after the `n`
++                // along the profiles, one value for the whole component (two faces that share
++                // a generator keep the same points on it). It was `1 / n` both ways.
++                //
++                // A cell between two steps along the profiles is a bilinear patch: cut into
++                // `n_v` across, its two triangles leave it by a quarter of its corners' second
++                // difference over `n_v`. The largest such difference of any cell of the
++                // component is held to `CHORD` (a quarter of it off the surface, as the grid
++                // before held a face between two lines), and never more steps than `n`.
++                let mut cell_twist = 0.0_f64;
++                let steps = n as usize;
++                for (a, b) in &profiles {
++                    let at = |c: &Curve, i: usize| {
++                        let r = c.range();
++                        c.eval(r[0] + (r[1] - r[0]) * i as f64 / steps as f64)
++                    };
++                    let (mut pa, mut pb) = (at(a, 0), at(b, 0));
++                    for i in 1..=steps {
++                        let (qa, qb) = (at(a, i), at(b, i));
++                        cell_twist = cell_twist.max(length(std::array::from_fn(|k| {
++                            pa[k] - qa[k] - pb[k] + qb[k]
++                        })));
++                        (pa, pb) = (qa, qb);
++                    }
++                }
++                let n_v = (twist_cells / n)
++                    .max(cell_twist / CHORD)
++                    .ceil()
++                    .clamp(1., n);
++                (1. / n, 1. / n_v)
+             } else {
+                 // Each face takes the grid its own surface needs. Its generators are
+                 // straight, so a neighbour's finer grid along a shared generator

@@ -15,7 +15,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 - Everything before this rewrite is kept word for word: `prompts/archive/RVT_LANE_full_2026-12-16_to_27.md`
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
-## 1. On "resume rvt", in this order
+## 1. On "resume rvt", in this order (on the Windows partition: §9 first)
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -90,52 +90,60 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-28)
-- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eight patches: 0005 saved-mesh recovery,
+- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches: 0005 saved-mesh recovery,
   0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
-  join, 0016 envelope slack. Wasm `6a4924e3f3673da6`. Upstream `main` is 1 commit past the pin (`eb968d76b`).
-- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,604 of 14,265 right
-  on the part's own bar; stand-in boxes 139 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
-  the patches since add to it; the public twelve are not re-summed.
+  join, 0016 envelope slack, 0017 wide shared edge,
+  0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`.
+- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,628 of 14,265 right
+  on the part's own bar; stand-in boxes 115 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
+  the patches since add to it; the public twelve are not re-summed. 0019 changes no body's surface; public S11
+  counts one less (5,622): a railing 0.2 mm over its bar all along, missed by the board's 400 points.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC. The five service models had no
   storey or grid on our route: causes addressed by patch 0009 and upstream #2561; the measure is not re-taken since.
 - **Write-back:** set_param, move, retype, delete go through ONE apply path (instrument 0.4.0); a walk is
   written into a copy and found on reopen (school copy). Every result line says `revit=not_opened` unless a
   visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
-- **The instrument release** is behind the reader (patches 0012 to 0016 not in it): the owner's call.
-- **Upstream:** rvt-rs #2547 (our report) open; our third post of 2026-12-26 unanswered. He merged #2561,
-  #2565, #2569 crediting it. Drafts held by the owner in `~/rvt_luggage/`: `UPSTREAM_2547_REPLY_4_DRAFT.md`,
-  `UPSTREAM_PLANE_EDGE_LIMIT_DRAFT.md`, `UPSTREAM_RULED_OPEN_EDGE_DRAFT.md`. Send nothing; next time one point.
+- **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
+- **Upstream:** rvt-rs #2547 open. 2026-12-28 he takes 0009 and 0006 in (0006 with two more checks: mesh closed,
+  sloping beam cut square); the owner's yes to Apache-2.0 is posted. His next; when they land: move the pin, measure,
+  drop ours. Also his: insulated pipes (61 on Plumbing), point normals (`feat/terrain`, our 0014). He asks a Revit 2025
+  export for grids B1, B4, BA. `main` is 6 past the pin. Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **Jebel's 139 boxes: the rounding class is used up** (0013, 0016). What is left, by count (§RVT-BOXES-LEFT):
-   34 "shared edge surface samples disagree" alone: **NEXT = spec and build patch 0017** (§RVT-SAMPLES-DISAGREE:
-   a trial at 0.25 mm makes 13 Signage elements right by both measures, lost 0); 22 three-sided patches
+1. **The face grid, what is left** (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
+   The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
+   bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
+   were then read (§RVT-REV-GRID): round the tube an elbow makes 40 steps where its bar asks 16, the cylinder's
+   steps plus its own. ONE fault: no one owns the points of a shared round edge. Next: spec that rule (the edge's
+   points set once from the file's, every face on it takes them); estimate a quarter of a pipe fitting's triangles.
+   Light fixtures (22 % of the excess) are the file's own edge points: see "Waiting on the owner".
+1b. **Jebel's 115 boxes** (§RVT-BOXES-LEFT, less the 24 of 0017 and 0018): 22 three-sided patches
    (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
-   4-corner face against Revit's exact face); 12 open trim loops. Each needs its own spec, none is a limit.
-   Kit: `~/.cache/rvt_bridge/runs/boxes3/` (`NOTE.txt`; `boxes2/` before it); a shape is tried from the
-   copy-free index (`runs/index2/light_<M>`, seconds), and judged only by a whole read.
+   4-corner face against Revit's exact face); 12 open trim loops. Each its own spec, none a limit.
 2. **Re-take the Find layers measure** on the five service models with today's reader (`runs/find_layers/`).
 3. **Real bodies not right** (§RVT-LOST-28): a member Revit cuts by its neighbour while the saved shape is uncut
    (S12's 24 columns at a steel connection, §RVT-STEEL-CONNECTION; S06's pilaster at a wall, §RVT-ENVELOPE-SLACK), S09's 53 air terminals, the layered walls of S08 and S11, the floor notch.
 4. **The Modeller's Viewer-database export** loses the grid table, the length unit and 169 names
-   (W-RVT-SAVEDB-REOPEN fails on it). Local branch `fix/modeller-viewerdb-export-keeps-model`, never pushed.
+   (W-RVT-SAVEDB-REOPEN fails on it). Branch `fix/modeller-viewerdb-export-keeps-model`, no pull request yet.
 5. **The overlay's first slice** (`BimOotb_RvtFamilyParams` + `BimOotb_RvtFlip`, witness W-RVT-OVERLAY-TRAVEL),
    after 4: an overlay written through a save that loses tables proves nothing. Design: §RVT-RICH-DATA.
-6. **The board's rule for a seam and for a body that equals Revit's stated volume** (spec with its RED before
-   any count changes); then the face grid (one cause of 2 to 14 times Revit's triangles).
+6. **The board's rules** (spec with its RED before any count changes): a seam; a body that equals Revit's stated
+   volume; and its 400 sample points a body, which missed a railing 0.2 mm over its bar (§RVT-CYL-V-ROWS).
 7. **The record index, next form:** read one member's bytes without loading the file (§RVT-INDEX-LIGHT).
 8. Carried, not started or paused (status as archived: test before quoting): hosting wall moved with its doors
    (H-X2), wall stretch (H-X1), RESOLVE LIST R1 to R21, glazed roofs (97), walls / openings
    (`rvt/extruded-parity`), the import weld, the scrubber, large files (`LargeRVT.md` R1 to R6), Navisworks.
 
-**Waiting on the owner (none blocks item 1):** releasing the instrument; the three held drafts;
+**Waiting on the owner (none blocks item 1):** releasing the instrument; the three held drafts; whether the
+reader may drop the file's own points on a tiny arc where its 0.3 mm chord bar asks fewer (§RVT-CYL-ROUND rule B);
 the concept map as a table of the Code Dictionary is a request left with the JASAD lane.
 
-**Local branches never pushed (look before pruning; `git worktree list`):** `fix/import-free-meshes` (the IFC
-import's leak fix, owner said proceed), `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
-`rvt/extruded-parity`, `feat/rvt-import-weld`; and `feat/rvt-pin-caf4e529` + `rvt/pin-caf-w1..w4`, superseded
-by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
+**Lane branches with no pull request (uploaded 2026-12-28 for the move, so both sides can fetch them):**
+`fix/import-free-meshes` (the IFC import's leak fix, owner said proceed), `fix/import-skip-geom-by-body`,
+`feat/rvt-hermite-shapes`, `rvt/extruded-parity`, `feat/rvt-import-weld`,
+`fix/modeller-viewerdb-export-keeps-model` (item 4); and `feat/rvt-pin-caf4e529` + `rvt/pin-caf-w1..w4`,
+superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the luggage, `windows_move/uncommitted/`).
 
 ## 7. This machine: rules that each cost a session
 - A reader run on a file over 500 MB: `flock ~/.cache/rvt_bridge/bigfile.lock systemd-run --user --scope -q
@@ -154,6 +162,23 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
   `node devtools/code-facts/code-facts.js check --ci` passes locally. RvtIO only through `rvtio_nonet.sh`.
 - The referee: Revit 2026.1's own exports of 19 models (7 Jebel, 12 public Autodesk samples), Reference View
   and Design Transfer View, `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; scripts `runs/board_twin/`.
+
+## 9. On the Windows partition (owner 2026-12-28; detail: `RVT_LANE_LOG.md` §RVT-WINDOWS-MOVE)
+Owner: *"move to Windows partition so you can work directly with Revit ... it need not return back to this side
+until Revit parity is achieved."* The private half is the USB.
+- **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
+  `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
+- **First there:** the USB folder `rvt_luggage/`: `windows_move/README_WINDOWS_MOVE.md` (the order), `SETUP_GIT.sh`.
+- **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks):
+  in WSL they hold as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
+- **Before any new work, re-baseline:** build the reader from the pin + the eleven patches, read the 19 models,
+  compare with the carried hashes (`windows_move/baseline_y0/SHA256SUMS.txt`). A difference is a Windows finding,
+  written in the log, never re-baselined in silence.
+- **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
+  verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
+  in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
+- **State goes to git only** (this file, the log); the memory there is a copy. **Parity = rule 10:** no stand-in
+  box, and every element not right has a named cause that is not the reader's.
 
 ## 8. Where each thing lives
 **One owner a topic (do not copy between them):**
@@ -178,7 +203,14 @@ by the pin `ba1790f9f` (w1 holds 4 uncommitted witness edits, w3 one).
 | §RVT-TRIM-SIDE | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding |
 | §RVT-DISCARDED-SAMPLE | finding, no patch: the flat face's outline crosses itself as built (23 of 23 judged) |
 | §RVT-BOXES-LEFT | what holds the remaining boxes, by reason |
-| §RVT-SAMPLES-DISAGREE | trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm; patch 0017 proposed, not built |
+| §RVT-SAMPLES-DISAGREE | trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm |
+| §RVT-SAMPLES-WIDE (0017) | 13 Signage boxes right by both measures (closed), lost 0; kept only where the mesh closes |
+| §RVT-RULED-V-GRID (0018) | a ruled face cut across only as its twist asks: 4.5 million triangles fewer, 11 more right |
+| §RVT-GRID-LEFT | where the 1.54 times is, by class; a straight-line trial changed nothing; the cylinder path next |
+| §RVT-CYL-GRID | measure: rows along the axis are the trays' excess (98.5 %); fittings and fixtures are round it |
+| §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
+| §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
+| §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |

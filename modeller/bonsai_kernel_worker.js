@@ -231,7 +231,7 @@ function applyFeature(kernel, op) {
     const out = kernel.translate(body, 0, 0, fp.z0); kernel.release(body);
     return out;
   }
-  if (op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM') {   // §COLUMN / §BEAM (prompts/SPEC_DESIGNER_PARITY.md §2d — Witness: W-COLUMN-BEAM): the section's rings (section_geom.js column() / beam()) extruded up, or along the beam; its holes cut out
+  if (op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM' || op.op_type === 'GEOM_STAIR') {   // §COLUMN / §BEAM (prompts/SPEC_DESIGNER_PARITY.md §2d — Witness: W-COLUMN-BEAM): the section's rings (section_geom.js column() / beam()) extruded up, or along the beam; its holes cut out
     const fp = P._fp; if (!fp || !fp.rings || !fp.rings.length) throw new Error(op.op_type + ' ' + op.id + ' reached the worker without its resolved section (section_geom.js not loaded on the host)');
     const V = fp.vec || [0, 0, fp.z1 - fp.z0], prism = (ring) => { const v = (p) => ({ x: p[0], y: p[1], z: p[2] || 0 }), edges = ring.map((a, i) => kernel.makeLineEdge(v(a), v(ring[(i + 1) % ring.length]))), wire = kernel.makeWire(edges), face = kernel.makeFace(wire), b = kernel.extrude(face, V[0], V[1], V[2]);
       edges.forEach(e => kernel.release(e)); kernel.release(wire); kernel.release(face); return b; };
@@ -756,7 +756,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
           // no safe correction here — composing a correct rotate→scale→rotate-back for an arbitrary 3-axis
           // tilt is real design work (this file's own §3 "genuinely open question", explicitly out of scope).
           // REFUSE instead: leave the solid UNCHANGED rather than shear it. Tolerance is distance from ZERO
-          // (not the nearest 90°-multiple like yaw above) — see grid_kinematics.js's _hasTilt for why a pure
+          // (not the nearest 90°-multiple like yaw above) — see grid_carry.js's _hasTilt for why a pure
           // roll/pitch has no "safe at 90°" exemption the way in-plane yaw does. Found live-reachable:
           // SampleCastle_ARC.db fids 933/1291/2514/3055 (GRID_ROTATION_GUARD.md §5) — this is defense in
           // depth for those exact fids should a future caller ever route them into a SCALE command.

@@ -1895,6 +1895,7 @@ async function setupScene(A) {
   };
 
   A.cachedFetch = async function(url) {
+    (A._openedData || (A._openedData = {}))[url] = 1;   // §GUARANTEE: the data the offline check must find
     // §CACHE_KEY (W-DB-CACHE-KEY — prompts/HISTORY_PERSIST_RECALL.md §VERIFY-FIRST ITEM 1): look the
     // blob up under the CANONICAL key, not the raw url. The landing opens a building with the absolute
     // OCI url and the ERP red pill opens the SAME building with '../buildings/<file>' — keyed raw, the
@@ -3239,210 +3240,20 @@ async function setupScene(A) {
 
   // ── §S283: PWA Offline Install + CI-Gated Update ──────────────────────────
 
-  // §S283 1.3: Create progress overlay (reuses reportBug styling)
-  function _createProgressOverlay() {
-    var overlay = document.createElement('div');
-    overlay.id = 'pwa-overlay';
-    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:10000;' +
-      'background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:center';
-    var dialog = document.createElement('div');
-    dialog.style.cssText = 'background:rgba(10,10,30,0.97);border-radius:14px;padding:24px 28px;' +
-      'border:1px solid rgba(79,195,247,0.4);font-family:\'Segoe UI\',sans-serif;color:#e0e0e0;' +
-      'max-width:400px;width:90%;text-align:center';
-    dialog.innerHTML =
-      '<div style="font-size:16px;font-weight:700;color:#4fc3f7;margin-bottom:12px">Download \xB7 Run Offline</div>' +
-      '<div id="pwa-status" style="color:#aaa;font-size:13px;margin-bottom:12px">Preparing...</div>' +
-      '<div style="background:#333;border-radius:6px;height:8px;margin-bottom:12px;overflow:hidden">' +
-      '<div id="pwa-bar" style="background:#4fc3f7;height:100%;width:0%;transition:width 0.3s;border-radius:6px"></div></div>' +
-      '<div id="pwa-buttons" style="display:none"></div>';
-    overlay.appendChild(dialog);
-    overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
-    document.body.appendChild(overlay);
-    return {
-      setText: function(t) { document.getElementById('pwa-status').textContent = t; },
-      setProgress: function(p) { document.getElementById('pwa-bar').style.width = Math.min(100, p) + '%'; },
-      close: function() { overlay.remove(); },
-      showButtons: function(html) {
-        var el = document.getElementById('pwa-buttons');
-        el.innerHTML = html;
-        el.style.display = '';
-      },
-      el: overlay
-    };
-  }
-
-  // §S283 1.3: Main offline download entry point
-  function _startOfflineDownload() {
-    if (_isStandalone) {
-      if (A.status) A.status.textContent = 'Already installed';
-      return;
-    }
-    var ov = _createProgressOverlay();
-    ov.setText('Fetching asset list from service worker...');
-    if (!navigator.serviceWorker) {
-      ov.setText('Service worker not supported in this browser.');
-      console.log('§OFFLINE_DL no_sw_api');
-      return;
-    }
-    // Use serviceWorker.ready to get the active worker even when controller is null
-    // (controller=null on first visit before clients.claim fires, but reg.active is the running SW)
-    navigator.serviceWorker.ready.then(function(reg) {
-      var ctrl = navigator.serviceWorker.controller || reg.active;
-      if (!ctrl) {
-        ov.setText('Service worker not ready. Reload and try again.');
-        console.log('§OFFLINE_DL no_controller');
-        return;
-      }
-      console.log('§OFFLINE_DL ctrl_via=' + (navigator.serviceWorker.controller ? 'controller' : 'active'));
-      var ch = new MessageChannel();
-      ch.port1.onmessage = function(ev) {
-        var assets = (ev.data.assets || []).concat(ev.data.libs || []);
-        var version = ev.data.version || 'v515';
-        window._pwaVersion = version; // stash for cache name
-        _cacheAllAssets(assets, ov);
-      };
-      ctrl.postMessage({ type: 'GET_PRECACHE' }, [ch.port2]);
-    });
-  }
-
-  // §S283 1.4: Force-cache every asset with progress
-  function _cacheAllAssets(assets, ov) {
-    ov.setText('Downloading ' + assets.length + ' files...');
-    var cacheName = 'bim-ootb-' + (window._pwaVersion || 'v515');
-    var _skipped = [];
-    caches.open(cacheName).then(function(cache) {
-      var done = 0;
-      var total = assets.length;
-      var queue = assets.slice();
-      function batch() {
-        var chunk = queue.splice(0, 6);
-        if (chunk.length === 0) {
-          // §S283: Verify — read cache back, count actual entries
-          _verifyCacheWrite(cacheName, total, _skipped, ov);
-          return;
-        }
-        Promise.all(chunk.map(function(url) {
-          return cache.add(url).then(function() {
-            done++;
-            ov.setProgress(done / total * 80);
-            ov.setText('Cached ' + done + '/' + total + '  ' + url.split('/').pop());
-          }).catch(function(err) {
-            done++;
-            _skipped.push(url.split('/').pop());
-            console.warn('§PWA_CACHE skip ' + url, err.message);
-          });
-        })).then(batch);
-      }
-      batch();
-    });
-  }
-
-  // §S283: Verify cache write — read back and count
-  function _verifyCacheWrite(cacheName, expected, skipped, ov) {
-    ov.setProgress(82);
-    ov.setText('Verifying cache...');
-    caches.open(cacheName).then(function(cache) {
-      return cache.keys();
-    }).then(function(keys) {
-      var actual = keys.length;
-      var ok = actual >= (expected - skipped.length);
-      console.log('§PWA_VERIFY cache=' + cacheName + ' expected=' + expected +
-        ' actual=' + actual + ' skipped=' + skipped.length + ' ok=' + ok);
-      if (skipped.length > 0) {
-        console.warn('§PWA_VERIFY skipped: ' + skipped.join(', '));
-      }
-      // Store result for display in the install overlay
-      window._pwaCacheResult = { expected: expected, actual: actual, skipped: skipped, ok: ok };
-      _ensureBuildingCached(ov);
-    });
-  }
-
-  // §S283 1.5: Ensure current building DB is fully in IndexedDB
-  function _ensureBuildingCached(ov) {
-    ov.setProgress(85);
-    ov.setText('Verifying building data...');
-    // Building DBs are already cached in IndexedDB by A.cachedFetch() during normal viewing.
-    // Just verify the current building exists in cache.
-    var buildingName = '';
-    try {
-      if (A.db) {
-        var r = A.dbQueryFirst("SELECT value FROM project_metadata WHERE key='building_name'");
-        if (r) buildingName = r[0];
-      }
-    } catch(e) {}
-    if (buildingName) {
-      console.log('§PWA_CACHE building=' + buildingName);
-    }
-    ov.setProgress(95);
-    // Request persistent storage
-    if (navigator.storage && navigator.storage.persist) {
-      navigator.storage.persist().then(function(granted) {
-        console.log('§PWA_PERSIST granted=' + granted);
-      });
-    }
-    ov.setProgress(100);
-    ov.setText('All files cached!');
-    // Trigger install prompt after short delay
-    setTimeout(function() { _triggerInstall(ov); }, 500);
-  }
-
-  // §S283 1.6: Trigger native install prompt or show iOS guide
-  function _triggerInstall(ov) {
-    if (window._installPrompt) {
-      ov.setText('Confirm the install prompt to add to home screen.');
-      window._installPrompt.prompt();
-      window._installPrompt.userChoice.then(function(r) {
-        console.log('§PWA_INSTALL choice=' + r.outcome);
-        window._installPrompt = null;
-        if (r.outcome === 'accepted') {
-          window._pwaAccepted = true;  // §S283: badge turns green on next Help open
-          ov.setText('Installed! Find it on your home screen.');
-        } else {
-          ov.setText('Cancelled. Files are still cached for offline use.');
-        }
-        ov.showButtons(
-          '<button id="pwa-done-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;' +
-          'border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>'
-        );
-        document.getElementById('pwa-done-ok').addEventListener('click', function() { ov.close(); });
-      });
-      return;
-    }
-    // iOS — show guided overlay
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-      ov.close();
-      _showIOSGuide();
-      return;
-    }
-    // No prompt available — prompt was consumed or browser doesn't support install
-    console.log('§PWA_INSTALL no_prompt available. consumed=' + !window._installPrompt + ' iOS=false');
-    var cr = window._pwaCacheResult || {};
-    var statusEl = document.getElementById('pwa-status');
-    if (statusEl) {
-      var verifyLine = cr.ok
-        ? '<div style="color:#4caf50;font-size:11px;margin-bottom:8px">\u2714 ' + cr.actual + ' files cached' +
-          (cr.skipped && cr.skipped.length ? ', ' + cr.skipped.length + ' skipped' : '') + '</div>'
-        : (cr.actual != null
-          ? '<div style="color:#ff8a65;font-size:11px;margin-bottom:8px">\u26A0 ' + cr.actual + '/' + cr.expected + ' files cached</div>'
-          : '');
-      var _isFirefox = /Firefox\//.test(navigator.userAgent);
-      var instructionHtml = _isFirefox
-        ? '<div style="color:#4caf50;font-weight:700;margin-bottom:8px">Works offline in this tab!</div>' +
-          '<div style="font-size:12px;color:#ccc;line-height:1.6">' +
-          'Firefox does not support home screen install.<br>' +
-          'For home screen shortcut, open in <b style="color:#4fc3f7">Chrome</b> or <b style="color:#4fc3f7">Edge</b>.</div>'
-        : '<div style="color:#4caf50;font-weight:700;margin-bottom:8px">Ready for offline use!</div>' +
-          '<div style="font-size:12px;color:#ccc;line-height:1.6">' +
-          'Look for the install icon <b style="color:#4fc3f7;font-size:16px">\u229E</b> in your browser\'s address bar.<br>' +
-          'Or close this tab, wait 30 seconds, and revisit to get the install prompt.</div>';
-      statusEl.innerHTML = verifyLine + instructionHtml;
-    }
-    ov.showButtons(
-      '<button id="pwa-fallback-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;' +
-      'border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>'
-    );
-    document.getElementById('pwa-fallback-ok').addEventListener('click', function() { ov.close(); });
-  }
+  // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): the button, the check and the overlay are common/sw_backfill.js, one for every app.
+  //   The Viewer only says what its data is: the open building's databases must be in IndexedDB; the data files fetched beside them go to the worker.
+  window.OFFLINE_DATA = async function() {
+    var urls = Object.keys(A._openedData || {}), missing = [];
+    if (A.DB_URL && urls.indexOf(A.DB_URL) === -1) urls.push(A.DB_URL);
+    for (var i = 0; i < urls.length; i++) if (!await A._checkCache(urls[i])) missing.push(urls[i].split('/').pop());
+    var extra = performance.getEntriesByType('resource').map(function(e) { return e.name.split('?')[0]; })
+      .filter(function(u) { return /\/buildings\/.*\.(sql|bin|json)$/.test(u); });
+    return { label: 'this building', files: urls.length, missing: missing, extra: Array.from(new Set(extra)) };
+  };
+  if (window.Offline) window.Offline.afterChoose = function() { if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !_isStandalone) _showIOSGuide(); };
+  function _createProgressOverlay() { return window.Offline.overlay(); }
+  A.offlineStatus = function() { return window.Offline.status(); };
+  function _startOfflineDownload() { return window.Offline.choose(); }
 
   // §S283 1.7: iOS guided install overlay
   function _showIOSGuide() {

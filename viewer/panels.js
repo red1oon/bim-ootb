@@ -2125,7 +2125,7 @@ function setupPanels(A) {
       addRow('Imported buildings (IndexedDB)', _idbInfo, _clearImportedDbs, true);
       addRow('Offline app cache (SW)', _swCacheInfo, _clearSwCaches, true);
 
-      // §OFFLINE_SURFACE: "Make available offline" row — honest status from GET_OFFLINE_STATUS
+      // §OFFLINE_SURFACE: "Make available offline" row — status checked by name (§GUARANTEE)
       (function() {
         var offRow = document.createElement('div');
         offRow.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
@@ -2138,23 +2138,11 @@ function setupPanels(A) {
         offRow.appendChild(offL); offRow.appendChild(offSt); offRow.appendChild(offBtn);
         box.appendChild(offRow);
         function _refreshOfflineStatus() {
-          if (!navigator.serviceWorker) { offSt.textContent = 'SW not supported'; offBtn.style.display = 'none'; return; }
-          navigator.serviceWorker.ready.then(function(reg) {
-            var ctrl = navigator.serviceWorker.controller || reg.active;
-            if (!ctrl) { offSt.textContent = 'SW not active'; return; }
-            var ch = new MessageChannel();
-            ch.port1.onmessage = function(ev) {
-              var d = ev.data;
-              if (d.allDeferred) {
-                offSt.textContent = '✓ Fully offline ready'; offSt.style.color = '#4caf50'; offBtn.style.display = 'none';
-                console.log('§OFFLINE-SURFACE row=Y button=wired status=full');
-              } else {
-                offSt.textContent = 'Core: ✓ cached · Full libs: not yet'; offSt.style.color = '#8ab4ff'; offBtn.style.display = '';
-                console.log('§OFFLINE-SURFACE row=Y button=wired status=core');
-              }
-            };
-            ctrl.postMessage({ type: 'GET_OFFLINE_STATUS' }, [ch.port2]);
-          });
+          if (!A.offlineStatus) return;
+          A.offlineStatus().then(function(st) {
+            offSt.textContent = st.ready ? '\u2713 Ready offline' : (st.chosen ? st.text : 'Not stored');
+            offSt.style.color = st.ready ? '#4caf50' : '#8ab4ff'; offSt.title = st.text; offBtn.style.display = st.ready ? 'none' : '';
+          }).catch(function(e) { offSt.textContent = 'Not available: ' + e.message; offBtn.style.display = 'none'; });
         }
         _refreshOfflineStatus();
         offBtn.addEventListener('pointerup', function() { setTimeout(_refreshOfflineStatus, 3000); });

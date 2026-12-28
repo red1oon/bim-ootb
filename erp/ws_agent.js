@@ -17,6 +17,8 @@
 //         node erp/ws_agent.js pending --dir <agentsDir>                          list staged requests (id, method, digest)
 //         node erp/ws_agent.js approve --dir <agentsDir> --id <n> --digest <first 12 chars> [--approver <name>]   run that request, once, as the agent
 //         node erp/ws_agent.js reject  --dir <agentsDir> --id <n> [--approver <name>]
+//         --mcp [--url http://127.0.0.1:8089]  also write mcp-<agent>.json (holds the password, owner-only) for erp/tools/erp_mcp.js: the grant offered to an AI as tools
+//         --allow-outputs              let this identity write columns the system computes (status, totals, ledger rows). Off unless given: an AI gives sources only
 //         --hash-password              store only the salted hash of the agent's password (host must run with --hash-passwords; iDempiere's USER_PASSWORD_HASH is system-wide)
 //         --principals alice,bob       register the people who may stand behind this agent; each gets a signing key (printed once)
 //         --require-principal          refuse any call that is not signed on behalf of a registered person (journal then names who asked)
@@ -61,6 +63,9 @@ async function create(o) {
     `INSERT INTO ad_user (ad_user_id, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, name, password, description, salt, passwordhashalgorithm, saltalgorithm) VALUES (${uid}, ${client}, 0, 'Y', datetime('now'), 100, datetime('now'), 100, ${lit(name)}, ${lit(storedPass)}, 'web-service identity (ws_agent.js)', ${lit(hp ? hp.salt : null)}, ${lit(hp ? hp.alg : null)}, ${lit(hp ? 'DRBG' : null)});`,
     `CREATE TABLE IF NOT EXISTS ws_agent_policy (ad_user_id INTEGER, max_calls_per_minute INTEGER, max_writes_per_hour INTEGER, expires_at TEXT, approve_writes TEXT, require_principal TEXT);`,
     `CREATE TABLE IF NOT EXISTS ws_agent_principal (ad_user_id INTEGER, principal TEXT, key TEXT);`,
+    // §14 O1: sources only is the default; --allow-outputs is the one way to turn it off, on purpose
+    `CREATE TABLE IF NOT EXISTS ws_agent_outputs (ad_user_id INTEGER);`,
+    ...(o['allow-outputs'] ? [`INSERT INTO ws_agent_outputs (ad_user_id) VALUES (${uid});`] : []),
     `INSERT INTO ws_agent_policy (ad_user_id, max_calls_per_minute, max_writes_per_hour, expires_at, approve_writes, require_principal) VALUES (${uid}, ${pol.calls}, ${pol.writes}, ${lit(pol.expires)}, ${lit(pol.approve ? 'Y' : 'N')}, ${lit(o['require-principal'] ? 'Y' : 'N')});`,
     ...principals.map(pn => `INSERT INTO ws_agent_principal (ad_user_id, principal, key) VALUES (${uid}, ${lit(pn.name)}, ${lit(pn.key)});`),
     `INSERT INTO ad_user_roles (ad_user_id, ad_role_id, ad_client_id, isactive, created, createdby, updated, updatedby) VALUES (${uid}, ${rid}, ${client}, 'Y', datetime('now'), 100, datetime('now'), 100);`]
@@ -79,7 +84,22 @@ async function create(o) {
   const file = path.join(dir, 'agent-' + String(n).padStart(3, '0') + '-' + name.replace(/\W+/g, '_') + '.sql'); fs.writeFileSync(file, sql.join('\n') + '\n');
   fs.writeFileSync(path.join(dir, '.agent-' + name.replace(/\W+/g, '_') + '.json'), JSON.stringify({ name, userId: uid, roleId: rid, client, org }));
   const creds = { typePrefix: tp, agent: String(name).replace(/\W+/g, '_'), user: name, pass, clientId: client, roleId: rid, orgId: org, warehouseId: wh ? wh.id : 0, serviceTypes: rows.map(r => r.value).concat(mk.map(m => m.value)), canWrite: writes.length > 0, policy: { maxCallsPerMinute: pol.calls, maxWritesPerHour: pol.writes, expiresAt: pol.expires, approveWrites: pol.approve, requirePrincipal: !!o['require-principal'] }, principals: principals };   // principals[].key = the PERSON's signing key (HMAC-SHA256 of sha256(body), headers X-On-Behalf-Of / X-On-Behalf-Sig); give it to the person, NOT to the agent
-  return { file, creds };
+  // --mcp (bim-compiler prompts/ERP_WS_API.md §13): the identity file erp/tools/erp_mcp.js reads; one entry per granted type, FROM THE DICTIONARY. It holds the password: owner-only.
+  let mcp = null;
+  if (o.mcp) {
+    const granted = rows.map(r => {
+      const para = (nm) => (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername=? AND isactive='Y'", [r.id, nm]) || {}).v;
+      const names = (row) => String((row && row.c) || '').split(',').filter(Boolean).sort();
+      const inCols = names(K.one("SELECT group_concat(c.columnname) AS c FROM ws_webservicefieldinput f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y'", [r.id]));
+      const outCols = names(K.one("SELECT group_concat(c.columnname) AS c FROM ws_webservicefieldoutput f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE f.ws_webservicetype_id=? AND f.isactive='Y'", [r.id]));
+      return { serviceType: r.value, method: ({ 50024: 'createData', 50025: 'updateData', 50026: 'deleteData', 50027: 'readData', 50028: 'queryData', 50021: 'setDocAction', 50022: 'runProcess', 50023: 'getList' })[r.m], table: para('TableName') || para('tableName') || '', action: para('docAction') || null,
+        filter: !!K.one("SELECT 1 AS x FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='F' AND isactive='Y'", [r.id]), fixedFilter: (K.one("SELECT constantvalue AS v FROM ws_webservice_para WHERE ws_webservicetype_id=? AND parametername='Filter' AND parametertype='C' AND isactive='Y'", [r.id]) || {}).v || null, inputs: inCols, outputs: outCols };
+    }).concat(mk.map(m => ({ serviceType: m.value, method: m.kind === 'read' ? 'queryData' : m.kind === 'create' ? 'createData' : 'setDocAction', table: m.table, action: m.act || null,
+      filter: m.kind === 'read', inputs: m.kind === 'docaction' ? [] : m.cols, outputs: m.kind === 'read' ? m.cols : [] })));
+    mcp = path.join(dir, 'mcp-' + name.replace(/\W+/g, '_') + '.json');
+    fs.writeFileSync(mcp, JSON.stringify({ url: typeof o.url === 'string' ? o.url : 'http://127.0.0.1:8089', user: name, pass, clientId: client, roleId: rid, orgId: org, warehouseId: wh ? wh.id : 0, tools: granted }, null, 2), { mode: 0o600 });
+  }
+  return { file, creds, mcp };
 }
 function revoke(o) {
   const meta = JSON.parse(fs.readFileSync(path.join(o.dir, '.agent-' + String(o.name).replace(/\W+/g, '_') + '.json'), 'utf8'));
@@ -91,7 +111,7 @@ module.exports = { create, revoke, args };
 if (require.main === module) {
   const o = args(process.argv.slice(2)), cmd = o._[0];
   (async () => {
-    if (cmd === 'create') { const r = await create(o); console.log('§WS-AGENT created ' + r.file); console.log(JSON.stringify(r.creds, null, 2)); console.log('Store the password now as a secret; it is not shown again.'); }
+    if (cmd === 'create') { const r = await create(o); console.log('§WS-AGENT created ' + r.file); if (r.mcp) console.log('§WS-AGENT mcp ' + r.mcp); console.log(JSON.stringify(r.creds, null, 2)); console.log('Store the password now as a secret; it is not shown again.'); }
     else if (cmd === 'pending') { let l = []; try { l = JSON.parse(fs.readFileSync(path.join(o.dir, 'pending.json'), 'utf8')); } catch (e) { /* none yet */ } console.log('§WS-PENDING ' + JSON.stringify(l)); }
     else if (cmd === 'approve' || cmd === 'reject') {
       if (!o.id || (cmd === 'approve' && !o.digest)) throw new Error(cmd + ' needs --id' + (cmd === 'approve' ? ' and --digest (the first 12 characters shown by `pending`: an approval is bound to the exact request)' : ''));

@@ -6,6 +6,8 @@ An ERP that runs in the browser. Windows are drawn from the iDempiere Applicatio
 
 [Film: a purchase, legacy iDempiere beside our twin (6 min)](https://youtu.be/A3RM2Uk0QMU)
 
+Films: [a new company](https://youtu.be/k_zsoNGxqnw) · [till and kitchen](https://youtu.be/JjRiZ4BBcCM)
+
 | Page | What it is |
 |:--|:--|
 | [`erp.html`](https://red1oon.github.io/bim-ootb/erp/erp.html) | The Application Dictionary app |

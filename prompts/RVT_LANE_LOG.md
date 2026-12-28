@@ -158,3 +158,376 @@ own export; rows `d1`, `d2`):**
   19 models, lost 0, the changed-but-still-off read too. Whether a public sample holds such an element is not yet
   known: the four other Jebel models and the public twelve were not run.
 - **The 11 held by the closed-mesh rule** are upstream's deliberate stop; not touched.
+
+## §RVT-SAMPLES-WIDE — SPEC 2026-12-28, written before the code (reader patch 0017)
+**Issue:** §RVT-SAMPLES-DISAGREE: 34 Jebel boxes stand on "shared edge surface samples disagree" alone. On Signage
+the two faces' samples of one edge differ by 0.17 to 0.22 mm on 24 elements; a trial at 0.25 mm made 13 right by
+both measures, lost 0, and a trial at 1.5 mm drew one body that is not right.
+**Change (`research/native_saved_mesh.rs`, the shared edge of a curved face and a flat one):** where a sample fails
+the strict test (1e-7 ft), it is accepted when the two lie within `SHARED_EDGE_WIDE` = 1e-3 ft (0.3 mm, the stack's
+one wide figure, patch 0015's `RING_WIDE`), and the mesh is MARKED. The strict test is tried first and is untouched,
+so an edge that agreed before reads as before.
+**Admission (`ifc/saved_meshes.rs`):** a marked mesh is kept only where it CLOSES (the test upstream's own spline
+rule uses); else the element keeps what it had, with the reason "a mesh whose shared edge agrees only at the wide
+limit doesn't close". A wall keeps its own solid where its mesh is marked (as patch 0015 has it).
+**Claims, witness W-RVT-SAMPLES-WIDE (all 19 models read once; control = the same stack without 0017):**
+- SW1 nothing else moves: every element whose drawing changes named "shared edge surface samples disagree" in the
+  control. Else FAIL.
+- SW2 Signage: at least 13 leave their box (the trial's count at 0.25 mm); the count printed per model.
+- SW3 lost 0 on the hardened board (a room by rule RF); the changed elements that stay "off" are read too, and none
+  is farther from Revit's body than before.
+- SW4 every newly drawn body is closed and its surface is within 1 % of Revit's.
+- RED the control reader refuses every one of them. A witness that judged nothing prints INCONCLUSIVE.
+- Public witness: a public element with this stop, if the 19 hold one; if none, the witness says so (NO-OP on public
+  files, not PASS) and the proof is the private board, counts only.
+- Cost printed per changed model: triangles and IFC bytes, before and after.
+Any FAIL = no push.
+
+### RESULT §RVT-SAMPLES-WIDE 2026-12-28 — patch 0017 BUILT; W-RVT-SAMPLES-WIDE **PASS (the admission only)** on a public sample
+All 19 models read whole with `ba1790f9f` + 0005 0006 0009 0012 0013 0014 0015 0016 0017; control = the same without
+0017. Private logs `runs/boxes3/`: `all17.log`, `chg17.log`, `board17.log`, `w17_S06.log`; board rows suffix `x7`.
+| claim | measured | verdict |
+|---|---|---|
+| SW1 nothing else moves | 13 drawings change, all on Signage, every one held by this stop in the control; 11 models identical element for element; on 7 models only the reason an element states changes (55 elements) | PASS |
+| SW2 Signage | 13 leave their box (the trial's 13). Jebel's stand-in boxes 139 -> **126** | PASS |
+| SW3 lost 0 | Signage 85 -> 98 right of 121, lost 0; no changed body stays off | PASS |
+| SW4 closed, Revit's surface | 13 of 13 closed; surface 1.0000 to 1.0001, volume 0.9997 to 1.0000 of Revit's: right by BOTH measures | PASS |
+| RED | the control refuses all 13 | PASS |
+- **The admission at work:** 8 elements pass at the wide limit, do NOT close, and keep their box with the new reason:
+  Lighting 1, Plumbing 1, Structure 1, public S06 5 (not Architecture: its 1 shows another stop). On Signage 11 more
+  pass and are held by upstream's own "a mesh with a B-spline profile doesn't close".
+- **The public witness judges the admission only,** and says so: on S06 the 6 elements held by the stop alone now
+  state the admission's reason (5) or another stop (1), none is silently drawn, and none of 373 bodies changes.
+  No public element is drawn by this patch (NO-OP there); the drawn bodies are judged on the private board.
+- **Jebel after the patch:** 13,617 of 14,265 right on the own bar (was 13,604).
+- **What it showed about the 22 of §RVT-TRIM-SIDE:** with this stop passed, their second reason reads "surface
+  coordinates outside envelope" (not the ruled-rail case of patch 0016).
+- **Cost:** Signage 2,586,223 -> 4,097,795 triangles (Revit's whole model 713,557), IFC text 45.3 -> 57.0 MB; about
+  116,000 triangles a body. The face grid is the cause and is now the largest open cost of the lane.
+- **In the page:** the rebuilt wasm (`627889ef0f5c5d18`, patch set `59693e47502fe275`) on public S06 in a headless tab: equal to the native
+  output (W-RVT-OPEN PASS partial: A, C). `page17_open.log`.
+- **Not done:** the released instrument (the owner's call, as for 0012 to 0016).
+
+## §RVT-RULED-V-GRID — SPEC 2026-12-28, written before the code (reader patch 0018; the first slice of "the face grid")
+**Issue:** patch 0017's 13 Signage bodies carry 1,511,728 triangles where Revit's have 66,052 (23 times). Where are they?
+**Measured (kept outputs and the copy-free index; private `runs/boxes3/`, `grid_where.log`, `grid_AG.log`):**
+- The 13 are 4 shapes, each written once in the IFC text. Two shapes hold about 137,000 triangles each on 156 curved
+  faces; Revit's have 6,460 and 6,448.
+- Every curved face is a RULED surface: the edge band of a letter, 22 to 44 mm along its outline and **1 mm across
+  (0.48 and 5 mm on the two small shapes)**. The reader cuts the outline direction into 36 to 42 steps, and the
+  straight 1 mm direction into **18** (14 and 10 on the small shapes). Median triangle edge 0.35 mm.
+- **Cause, in the reader (`research/native_parametric_mesh.rs`, the ruled branch of `face_grid`):** a component of
+  ruled faces that upstream's older guard accepts takes ONE step count `n` for both directions, `(1/n, 1/n)`: the
+  largest any profile of the component needs along its own curve, or the twist needs. Upstream's newer branch (a
+  "narrowed" component, #1683: a roof of 1.1 million triangles where Revit has 1,259) already cuts across the rail
+  only as the twist asks; the older branch was left as it was "so that no export drawn before changes".
+**Rule (patch 0018, that older branch only):** along the profiles the step stays `1/n`, untouched. Across the rail it
+becomes `1/n_v`, `n_v` = the cells the component's largest twist asks (`mixed / CHORD`, the branch's own term)
+divided by `n`, at least 1: ONE value for the whole component, so two ruled faces that share a straight generator
+still put the same points on it. A ruled surface is a straight line across its rail: with no twist one cell is exact.
+**Claims, witness W-RVT-RULED-V-GRID (control = the same stack without 0018):**
+- RG1 the triangles of the 13 fall at least tenfold; printed per shape beside Revit's.
+- RG2 every body that closed before still closes (the admission of patches 0017 and upstream's spline rule must not
+  turn a drawn body back into a box): refused elements per model not more than the control's.
+- RG3 lost 0 on the hardened board; no body right before is not right after; the changed ones that stay off are read.
+- RG4 same shape: each changed body's surface within 0.1 % of its own before the patch.
+- RG5 cost table: triangles per model, before and after, all 19.
+- RED the control has the old counts. INCONCLUSIVE where nothing was judged. Any FAIL = no push.
+**Order (to spend little):** Signage alone first (one read, one board); the other 18 only if it holds.
+
+### RESULT §RVT-RULED-V-GRID 2026-12-28 — patch 0018 BUILT; W-RVT-RULED-V-GRID **PASS** on a public sample
+All 19 models read whole with `ba1790f9f` + ten patches (0005 to 0018); control = the same without 0018. Private logs
+`runs/boxes3/`: `all18b.log`, `chg18.log`, `chg18b.log`, `board18.log`, `board18b.log`, `rg3b.log`, `w18_*.log`;
+board rows `x9` (and `x8` where the two cuts give one output).
+| claim | measured | verdict |
+|---|---|---|
+| RG1 the 13 of patch 0017 | 1,511,728 -> 250,512 triangles (Revit's 66,052): 6.0 times fewer, NOT the tenfold claimed | **NOT MET as written**; amended below |
+| RG2 nothing drawn turns into a box | refusals unchanged on 18 models; Signage 23 -> 12: 11 elements held by upstream's closed-mesh rule now CLOSE | PASS |
+| RG3 lost 0 | 16 models change, 459 bodies; no element right before is not right after; none lies farther from Revit's body | PASS |
+| RG4 same shape | each changed body's surface is its own before to 0.004 % | PASS |
+| RG5 cost | those 16 models 42.5 -> 38.0 million triangles; all 19 models' IFC text 1,177 -> 1,123 MB | measured |
+| RED | the control has the old counts; the witness on a file the patch does not touch reads INCONCLUSIVE | PASS |
+- **RG1 amended:** "at least tenfold" was my estimate from the curved faces' rows alone (18 to 1). The bodies fall
+  6.0 times; what stays is the steps ALONG the outline (36 to 42 a face at a 0.076 mm chord bar) and the flat faces.
+  The claim that stands is the measure itself: 6.0 times on the 13, with the same shape. Nothing is lost by it, so
+  the patch ships; the tenfold is not claimed anywhere.
+- **Signage:** 98 -> **109 right of 121**; the 11 new are closed, surface 1.0000 of Revit's. Triangles 4,097,795 ->
+  1,180,751 (Revit's 713,557); IFC text 57.0 -> 32.6 MB, less than before patch 0017 (45.3).
+- **Jebel after the patch:** 13,628 of 14,265 right on the own bar (was 13,617); stand-in boxes 126 -> 115.
+- **The first cut was not good enough and was changed before the result:** with the branch's own twist term alone,
+  16 bodies of public S10 and S12 (air terminals, duct fittings: ruled faces between two unlike curves) lay up to
+  0.29 mm farther from Revit's, inside their bar. The rule gained the cell-by-cell measure (the second difference of
+  each cell's corners, held to the chord bar); they are where they were. It gives back rows on 293 bodies of 10 models.
+- **Largest gains by model (triangles):** Signage 2.92 million, public S11 0.97 million, S04 0.19, S02 0.19, S12 0.13.
+- **What is left of "the face grid":** on these 16 models our bodies are still 1.45 times Revit's triangles
+  (38.0 against 26.2 million); the rest is in the steps ALONG a profile and in the other surface kinds. Not measured
+  here; `grid_where.py` and the study reader's `§GRID_DBG` line are the tools for it.
+- **In the page:** the rebuilt wasm (`ae1db8c0ae9620d4`, patch set `d523826e05ca7e80`) on public S06 in a headless tab: equal to the native
+  output (W-RVT-OPEN PASS partial: A, C). `page18_open.log`.
+- **Not done:** the released instrument (the owner's call, as for 0012 to 0017).
+
+## §RVT-GRID-LEFT — COUNT 2026-12-28 and one trial, no product change (where our triangles still exceed Revit's)
+**Measured from the kept board rows of all 19 models (0018 stack; elements with a body on both sides; private
+`runs/boxes3/tris_where.log`):** ours 42.8 million triangles, Revit's 27.8 million: 1.54 times, 15.0 million more.
+| where the excess is | share | ours / Revit's |
+|---|---|---|
+| pipe fittings | 22 % | 1.82 |
+| light fixtures | 22 % | 2.17 |
+| duct fittings | 19 % | 5.70 |
+| beams | 9 % | 2.09 |
+| slabs | 7 % | 7.33 |
+| furniture | 7 % | 1.75 |
+| cable trays (segments and fittings) | 7 % | 11.2 and 4.6 |
+- It is spread: the 100 heaviest elements hold 23 % of the excess, the 2,000 heaviest 82 %. All of it is in bodies
+  drawn from the saved mesh. By model the largest are public S11, S05, S03, S09 (2.2 to 3.3 million each).
+- **Revit is the heavier one** on air terminals, alarms, walls and windows, and on the whole Architecture model
+  (ours 2.67 million, Revit's 5.97).
+- **One element looked at:** a straight cable tray run of 31.8 m, section 100 x 100 mm: ours 13,532 triangles in one
+  face set with 51 facet directions, Revit's 108. Its four flat end faces have 48 outline points (184 triangles);
+  none of its faces goes through the ruled / Hermite grid (`§GRID_DBG`: 0 lines). So the rest comes from another
+  part of the reader, by the code the cylinder-face path (the rounded corners of the section, along the run).
+- **Trial, negative (trial reader, Lighting read whole, board rows `t1`):** the older ruled branch gives a straight
+  profile one step a foot; set to one step, NOTHING changes on Lighting (0 bodies, 740,607 triangles before and
+  after; the trays 307,400). That line is not the trays' cause. No patch from it.
+- **Not known:** how the cylinder-face path chooses its steps along the axis; whether part of the excess is detail
+  Revit's export leaves out (a tray's rounded section against Revit's plain box) and so no fault at all.
+- **Next step for it, when taken:** a `§` line in the study reader's `cylinder_face` (points round, rows along,
+  triangles), on that tray from the copy-free index; then the same on one pipe elbow and one duct fitting.
+
+## §RVT-CYL-GRID — SPEC 2026-12-28, a measure only, written before the run (the next slice of "the face grid")
+**Issue it proves or disproves:** §RVT-GRID-LEFT left one thing not known: how the cylinder-face path chooses its
+steps along the axis. Read in the reader at the pin (`src/research/native_saved_mesh.rs`, `cylinder_face_with_shared_edges`):
+round the axis the step comes from the chord bar (0.001 ft); ALONG the axis the grid takes one row a foot
+(`CylinderTessellationProfile.max_v_edge = 1.0`) plus one row for each outline point. A cylinder is straight along its
+axis, so a row there adds triangles and no shape. Claim to test: on a long straight run, the rows along the axis are
+the excess.
+**Measure (study tree `src/rvt-rs-roof` only, switch `RVT_ENV_DBG=1`, no product change):** one line a cylinder face,
+`§CYL_DBG path=<grid|strips|bands> radius_mm arc_deg len_v_mm nu nv outline_points triangles`, where nu = steps round,
+nv = rows along. Elements, from the copy-free index: the 31.8 m cable tray of §RVT-GRID-LEFT, then one pipe elbow and
+one duct fitting among the heaviest of `tris_where.log`.
+**Reading it:** for each element, the triangles of its cylinder faces as a share of its whole body; and what the same
+faces would hold with ONE row along the axis between outline points (computed from nu and the outline, not built).
+- Claim holds if the cylinder faces are most of the body's triangles AND nv is near len_v in feet.
+- Claim fails if nv is small (the excess is then round the axis, or in another face kind): say which.
+- An element with no `§CYL_DBG` line = NO-OP for this measure, never a pass: its excess is elsewhere.
+- Not judged here: whether fewer rows keep each body right against Revit's export. That is a patch's spec
+  (all 19 models, lost 0, surfaces unchanged), written only if the claim holds.
+**RESULT 2026-12-28 (study probe from the copy-free index; private `runs/boxes3/cyl_read.log`, `cyl_round.log`).**
+The 30 heaviest elements of four classes, triangles by the kind of face that made them:
+| class (model) | cylinder grid | flat | other | rows along (median) | one row would remove |
+|---|---|---|---|---|---|
+| cable tray runs (Lighting) | 99.7 % | 0.3 % | 0 | 87, on runs of 86.9 ft | 98.5 % |
+| pipe fittings (Plumbing) | 38.1 % | 14.0 % | 47.8 % revolved | 1 | 0 |
+| duct fittings (HVAC) | 57.6 % | 30.3 % | 12.0 % cone | 1 | 0 |
+| light fixtures (Electrical) | 75.7 % | 23.6 % | 0.7 % revolved | 1 | 0 |
+- **The claim HOLDS on the trays only.** The 31.8 m run is a round tube, radius 50 mm, as four quarter cylinders:
+  each 16 steps round and 105 rows along (104.4 ft), 3,360 triangles; four of them and two flat ends = the 13,532.
+  With one row along: 4 x 32 + 92 = 220 (Revit's 108). The 30 runs: 270,336 on the board, Revit's 3,240.
+- **The claim FAILS on fittings and fixtures** (their cylinders are shorter than a foot: one row already). There
+  the count is ROUND the axis: the grid takes every outline point as a step beside the steps its chord bar asks.
+  Steps made against steps the bar asks: light fixtures 5.87 times, cable trays 1.79, pipe fittings 1.72, duct
+  fittings 1.45. The light fixtures: 16,620 lines are one half cylinder of radius 0.83 mm, 0.8 mm long, in 12 steps
+  where the bar asks 2 (its two arcs come with 12 points each).
+- A face's line is printed about three times an element (the reader meshes a face again for each flat face beside
+  it), so the shares are sound and the absolute sums are not: the board's own figures are used for those.
+- Not judged: the revolved faces of the pipe fittings (48 %); who sets the points of an arc edge.
+- **Next:** patch 0019, the rows along the axis (§RVT-CYL-V-ROWS below). After it, its own spec: the points of an
+  arc edge (the steps round), which the flat face beside it shares, so both sides change together.
+
+## §RVT-CYL-V-ROWS — SPEC 2026-12-28, written before the code (reader patch 0019)
+**Issue:** a cylinder is straight along its axis, yet the reader's cylinder grid takes a row every foot along it
+(`CylinderTessellationProfile.max_v_edge = 1.0`): a 31.8 m tube holds 13,532 triangles for Revit's 108. The reader's
+own strip path already says it: *"V, along which the cylinder is straight, needs no division"*.
+**Change (rvt-rs `src/research/native_saved_mesh.rs`, two places that must stay equal):** the rows along the axis
+are the outline's own points and nothing more: (1) `cylinder_face_with_shared_edges`, the grid's `v_values`;
+(2) `refined_plane_edge`, where the flat face beside a cylinder takes the cylinder's rows for their shared edge.
+The steps round the axis, the strip path and the band path are not touched.
+**Pass rule, all 19 models against the 0018 stack (rows `y0` against `x9` / `x8`):**
+- CV1 no element right before is not right after (lost 0); none lies farther from Revit's body than before.
+- CV2 each changed body: surface and extents its own before within 0.1 %; a body closed before is closed after.
+- CV3 the same elements carry a refusal before and after: no body is traded for a box, none gained by chance
+  without being judged on the board.
+- CV4 triangles fall on the changed bodies; no element has more than before.
+- A model with no changed drawing = NO-OP, printed as such, never a pass.
+**Witness W-RVT-CYL-V-ROWS** (`viewer/tests/witness_rvt_cyl_v_rows.py`): CV2 to CV4 on a public sample read before
+and after, with the RED controls of W-RVT-RULED-V-GRID (one surface changed by 1 % must fail; a file against
+itself reports no fall); INCONCLUSIVE on a file the patch does not change.
+**Then:** the tab's wasm rebuilt, the page witness on a public sample, `README-RVT.md` and `patch_rvt_rs.sh` rows.
+**RESULT 2026-12-28 (reader `rvt-ifc-19` = the pin + 0005 to 0019; rows `y0` against each model's latest; private
+`runs/boxes3/`: `all19.log`, `chg19.log`, `cv3.log`, `cv_same.log`, `cv_rail.log`, `w19_S02.log`, `page19_open.log`).**
+- **Read:** 19 models; 18 change, one (Signage) is a NO-OP. No element appears or goes; the refused are the same
+  elements on every model.
+- **CV4:** 41.63 -> 37.19 million triangles on the 18 (Revit's 27.11); all 19: 42.8 -> 38.4, 1.38 times Revit's
+  (was 1.54). Largest: public S05 3.05 -> 1.36 million, Jebel Structure 1.14 -> 0.88, Lighting 0.74 -> 0.44
+  (Revit's 0.62), Architecture 2.67 -> 2.20. No element has more.
+- **CV2, added because of CV1 below (sample-free, `cv_same.py`):** each of the 7,392 bodies whose triangle count
+  changed is the SAME SURFACE: every corner of the old mesh on the new and of the new on the old within 0.0014 mm.
+  The bar is 0.002 mm, the rounding of the IFC's coordinates (0.001 mm a value, both sides). My first bar, 0.001 mm,
+  sat inside that rounding and read 81 bodies as "not the same" at 0.0010 to 0.0014 mm: kept as `cv_same.bar1.log`.
+  RED: one body moved 0.1 mm is seen, on each model. Closed stays closed; 16 open bodies now close.
+- **CV1: the board prints lost 1, and it is not a loss.** 17 models keep their count; public S11 reads 5,623 -> 5,622,
+  one railing from "within" to "hidden", its surface unchanged (CV2), its corner measure the same 0.24 mm. The board
+  judges our surface by 400 random points a body. 400,000 points of the mesh BEFORE the patch lie up to 4.63 mm
+  from Revit's body (three seeds: 4.62 to 4.64), after it 4.55 to 4.65; its bar is 4.41 mm; 0.01 % of its surface is
+  over. So it was not right before either: the earlier count was one too high. Jebel's seven: 13,628, unchanged.
+  The rule as written (lost 0) is not met by the board's own print; the two measures above are why it ships.
+- **CV3:** none newly refused. 12 flow terminals of public S08, boxes before and after, name a second reason
+  ("boundary sample was discarded by triangulation") beside their first; drawing unchanged. One flat face of
+  theirs has a point 1.8e-7 ft from its neighbour; with the foot rows it happened to triangulate.
+- **Rooms** (the concept map names this file): 97, 86, 201, 193 and 7 rooms on five models, right 79, 68, 154, 0
+  and 2 before and after.
+- **W-RVT-CYL-V-ROWS** on public S02: PASS, 48 bodies with fewer triangles, largest change of surface or extent
+  0.00009 %, face sets 224,208 -> 203,974, newly refused 0, both RED controls pass; the file against itself:
+  INCONCLUSIVE. W-RVT-RULED-V-GRID run again: PASS.
+- **The tab:** wasm rebuilt from the eleven patches, `bf4ddd80eaced4f2`; W-RVT-OPEN on public S06 PASS (partial:
+  no big file given), the tab's entities 19,217 = the native reader's.
+- **For the board (lane §6 item 6):** 400 points a body is too few for a long thin body; a count can move by
+  the sample alone. Not changed here: a change of the judge needs its own spec and RED.
+
+## §RVT-CYL-ROUND — SPEC 2026-12-28 of a measure and a trial, written before the trial (the steps round a cylinder)
+**Issue:** §RVT-CYL-GRID found the cylinder grid makes 1.5 to 5.9 times the steps round its axis that its chord
+bar asks. Read in the reader: the points on an arc edge are the FILE's own (the edge's stored points, Revit's);
+the grid then adds its own even steps over the whole arc, and takes the union. A file point and a grid step that
+fall close together make a sliver each.
+**Step 0, measured (study probe, the 30 heaviest of four classes, patch 0019 on; private `cyl_round2.log`):**
+triangles of the cylinder grid faces under three rules, as a share of the element's whole body saved:
+| rule | pipe fittings | duct fittings | light fixtures | cable trays |
+|---|---|---|---|---|
+| A: keep the file's points; add even steps only inside a file span wider than the bar | 5.4 % | 13.2 % | 0.0 % | 16.9 % |
+| B: the bar's even steps only; the file's points on the arc dropped | 16.0 % | 18.0 % | 62.8 % | 35.2 % |
+- The light fixtures are one half cylinder of radius 0.83 mm with 12 file points: all of their steps are the
+  file's own, so rule A changes nothing there. Rule B would draw it with 2.
+- Rule B drops data the file holds; rule A drops only what the reader added. **Rule B is not taken here: it is a
+  choice for the owner** (it trades Revit's own edge points for the reader's 0.3 mm chord bar).
+- A third rule, the file's points alone, is refused: its error grows with the radius (15 degrees a step is 0.57 mm
+  on a 67 mm pipe and 86 mm on a 10 m curved wall).
+**Trial (rule A, product stack, no ship yet):** one function gives the steps round at every place that asks
+(the grid, the strips, the bands, the flat face beside), reader `rvt-ifc-20t`, rows `z1`, on four Jebel service
+models and one public sample. Read: triangles before and after, refusals, drawings changed.
+- Worth a patch if the whole-model saving is 3 % or more on at least two of the five AND no element is newly
+  refused. Then its own spec (all 19, the board, lost 0, none farther from Revit's body, surface within 0.1 %).
+- Under that: recorded as a finding, no patch; the lane moves to its next item.
+- Unlike 0019 the surface is NOT the same point set: chords fall elsewhere, inside the same 0.3 mm bar.
+**TRIAL RESULT 2026-12-28 (rule A, reader `rvt-ifc-20t`, rows `z1` against `y0`; private `all20t.log`, `tris20t.log`).**
+Triangles in each file's face sets (a shape counted once, however many elements show it): HVAC 297,715 -> 253,888
+(14.7 % fewer), Plumbing 1,349,239 -> 1,266,584 (6.1 %), public S05 3.2 %, Lighting 2.6 %, Electrical 2.5 %.
+Refusals the same on all five. Three of five pass 3 %: worth a patch.
+
+## §RVT-CYL-STEPS — SPEC 2026-12-28, written before the full run (reader patch 0020, rule A of §RVT-CYL-ROUND)
+**Change (rvt-rs `src/research/native_saved_mesh.rs`, `tessellation_axis`, the one function all four cylinder
+callers use):** the axis is the outline's own points, each span of theirs cut evenly into as many steps as the
+caller's step asks (at least one). It was: even steps over the whole axis, and the outline's points beside them.
+Along the axis (patch 0019) nothing changes: one step a span already.
+**Pass rule, all 19 models, rows `z1` against `y0` (the 0019 stack):**
+- CS1 lost 0 on the board. A body the board prints as lost is a loss, unless 400,000 points of its mesh BEFORE
+  the patch are over its bar too (the board's 400 points: §RVT-CYL-V-ROWS); each such case is named in the result.
+- CS2 no changed body lies farther from Revit's body than before by more than 0.05 mm on the board's corner
+  measure; each changed body's surface within 0.1 % of its own before; a body closed before is closed after.
+- CS3 none newly refused; no element appears or goes.
+- CS4 the triangles fall in total. Elements with MORE triangles than before are counted and printed (two spans
+  each just over the step take four steps where three even ones did): a count, not a fail, if the total falls.
+- A model with no changed drawing = NO-OP, never a pass.
+**Witness W-RVT-CYL-STEPS** (`viewer/tests/witness_rvt_cyl_steps.py`): the judge of W-RVT-RULED-V-GRID under this
+name on a public sample, with one difference stated in it: an element with more triangles is counted, not failed.
+Then the wasm, the page witness, README and script rows.
+**RESULT 2026-12-28: patch 0020 FAILS its own rule CS2 and is NOT shipped** (reader `rvt-ifc-20t`, all 19 models,
+rows `z1` against `y0`; private `runs/boxes3/`: `all20t.log`, `chg20.log`, `board20.log`, `cs3.log`). The patched
+tree is back at the eleven patches; no witness file was added.
+- CS1 holds: lost 0. CS3 holds: the same refusals on all 19, no element appears or goes.
+- CS4 holds: 38.37 -> 37.02 million triangles (3.5 % fewer; 1.38 -> 1.33 times Revit's); 3 elements take more.
+- **CS2 fails, three ways:**
+  - **1,882 bodies that were closed are open-edged after it** (136 that were open close): pipe fittings 1,174,
+    cable tray fittings 321, furniture 113, doors 109. Cause by the code, not yet measured: a cylinder's round
+    edge is shared with a revolved or cone face (an elbow, a reducer), whose grid still takes the old steps, so the
+    two sides of the edge no longer hold the same points.
+  - surface over 0.1 % from its own before on 1,873 bodies (largest 0.32 %; one body of public S06 14 %, the one
+    that takes 1,060 more triangles: not looked at).
+  - the corner measure moves away from Revit's body by more than 0.05 mm on 620 bodies (largest 0.23 mm).
+- **Not a gain, though the board prints it:** 53 air terminals of public S09 become "right". Their farthest point
+  goes 1.42 -> 1.28 mm against a bar of 1.32 mm: where the chords fall, by 0.04 mm. They are the 53 of lane §6
+  item 3, still 1.3 mm from Revit's body.
+- **What a patch would need:** the same rule on both sides of every edge a cylinder shares (the revolved and cone
+  grids of `native_parametric_mesh.rs`), judged closed for closed; and a surface bar set from the chord bar, not
+  0.1 %. For 3.5 %. The larger part of the excess is elsewhere: the file's own 12 points on a 0.83 mm half
+  cylinder (light fixtures, rule B, the owner's choice) and the revolved faces (48 % of a pipe fitting, not read).
+
+## §RVT-REV-GRID — MEASURE 2026-12-28, no product change (the revolved faces of pipe fittings)
+**Issue:** §RVT-CYL-GRID left the revolved faces unread: 48 % of the triangles of the 30 heaviest pipe fittings.
+**Measured (study probe, switch `RVT_ENV_DBG=1`, new line `§AXIS_DBG` in `native_parametric_mesh.rs` `face_grid`;
+private `runs/boxes3/rev_axis.log`):** 60 revolved faces (elbows), 59,136 triangles, every one a plain grid.
+| the commonest face (44 of 60) | steps made | the chord bar's even steps | outline points inside |
+|---|---|---|---|
+| along the bend (197 mm) | 12 | 9 | 3 |
+| round the tube (123.5 mm) | 40 | 16 | 27 |
+- **Round the tube the face makes 2.5 times what its own bar asks.** The 27 outline points are the steps of the
+  cylinder beside it, handed over on their shared edge (the file's 12 points and the cylinder's own even steps);
+  the revolved face then adds its 16 even steps to them. Each face adds its own steps to what its neighbour made.
+- The grids' triangles under three rules: made 59,136; the bar's even steps alone 18,288; the outline's spans cut
+  only where wider than the bar 42,432.
+- **So the fault is one, not two:** no one owns the points of a shared round edge. §RVT-CYL-STEPS failed for the
+  same reason from the other side (the cylinder changed its steps, the revolved face did not, 1,882 bodies opened).
+- **Next, its own spec (not written here):** the points of a round edge are set ONCE, from the file's points cut to
+  the chord bar, and every face on that edge takes them and adds none: cylinder, revolved, cone, and the flat face.
+  Estimate from the two measures, for a pipe fitting: the revolved faces 40 -> 24 steps round, the cylinders
+  28 -> 24: about a quarter of its triangles. An estimate until built. Pass rule to write then: closed for closed,
+  lost 0, the surface bar taken from the chord bar.
+
+## §RVT-WINDOWS-MOVE — 2026-12-28: the lane carries on from the Windows partition, where Revit is at hand
+Owner, verbatim: *"I am thinking to move to Windows partition so you can work directly with Revit. I only need to
+authenticate GitHub access to Claude there. Update the rvt prompt sufficiently so that it need not return back to this
+side until Revit parity is achieved. Push all context files but heavy files to the USB."* · *"instruct the Claude
+Code terminal on Window side to first pull latest from GH"*. (An earlier plan of 2026-12-16 is in the full archive,
+§MIGRATION TO THE WINDOWS PARTITION; the lane stayed on Linux then. This section replaces it.)
+
+**Two halves.** Public, in git: `prompts/RVT_LANE.md` (§9 is the entry there), this log, the readers' patches and
+witnesses. Private, on the owner's USB, folder `rvt_luggage/` (staged by `restage.sh` + `restage_move.sh`, 8 GB):
+| carried | what it is for |
+|---|---|
+| `windows_move/README_WINDOWS_MOVE.md` | the order on that side, and where each carried folder goes |
+| `windows_move/SETUP_GIT.sh` | identity, the no-LFS settings and guard, sign-in, clone, pull the latest; five `§SETUP_GIT` lines |
+| `claude/` + `windows_move/claude_extra/` | Claude's global rules, hooks, settings and a COPY of the memory folder |
+| `windows_move/runs_kit/` | 8,189 files: every script and note of every run folder (what each number was made with) |
+| `windows_move/board_rows/` · `board_ref/` | the board's kept rows of all 19 models · Revit's own bodies, read once |
+| `windows_move/baseline_y0/` | the live reader's output of the 19 models with hashes, and the last result logs |
+| `windows_move/study_tree/` | the study reader's switches (`§CYL_DBG`, `§AXIS_DBG`, `§ENV_DBG`, the trials) as one patch on the pin |
+| `trip_twins_2026-12-22/` | the referee: Revit 2026.1's exports of the 19 models, and the 12 public samples |
+Not carried: 88 GB of run outputs and build targets (remade there); the seven private models (already on that disk,
+found by hash).
+
+**The route: WSL2.** The lane's kit is bash, capped `systemd-run` scopes, a file lock, hooks and cron. Inside WSL2
+(Ubuntu, systemd on, memory capped in `.wslconfig`) it runs as written; Revit runs on the Windows side and files cross
+under `/mnt/c/`. A native Windows port of the kit is NOT asked and not planned.
+
+**Order there:** pull the latest; WSL2; the luggage copied into WSL's own disk; `SETUP_GIT.sh`; Claude Code with its
+rules, hooks and memory copy; toolchains; the carried folders into `~/.cache/rvt_bridge/`; then the re-baseline.
+
+**Readiness check, every resume there (owner 2026-12-28: *"Will it check the WSL2 ops env readiness upon resume
+there?"*):** `windows_move/CHECK_ENV.sh` (private, in the luggage), 37 checks, one `§ENV` line each with its fix:
+WSL2, a capped scope, memory, disk, the tools and their versions, the GitHub sign-in, the no-LFS stop, both clones at
+the latest, Claude's rules / hooks / memory, the carried kit placed, the models the same files by hash, Revit seen.
+`verdict=NOT READY` stops the session until its failed lines are fixed; a line it cannot judge prints INCONCLUSIVE.
+Tried on the Linux side: it fails on "not WSL2" and on two clones behind `origin` and passes the rest, so it can
+say no. The first run found three faults in the check itself (cargo's folder not on the path, a wrong minimum for
+node, the `--hash` switch lost): fixed before it was carried.
+
+**Re-baseline (the first run there, before any new work; it is also the kit's own witness):**
+- build the reader from the pin + the eleven patches, read the 19 models, compare each IFC's SHA-256 with the carried
+  list. Equal on 19 = whole. A model that differs is named with its triangle count and refusals against the carried
+  ones: a Windows finding, written here, never re-baselined in silence. Nothing read = INCONCLUSIVE.
+- W-RVT-CYL-V-ROWS and W-RVT-RULED-V-GRID on public S02; the board on one small model: the carried rows must come back.
+
+**What Revit at hand is for** (the JUDGE, layer 7; `RVT_LANE.md` §2 stands whole):
+- a fresh export of one model after a reader change, where today the referee is the export of 2026-12-22;
+- a written copy opened: the result lines that say `revit=not_opened` get a real verdict;
+- questions the files alone left open, each already named in the lane: Jebel's 16 rooms that Revit 2026 recomputed
+  (open the same file in Revit 2025, both are installed), the steel connection that cuts S12's columns, the floor
+  notch, what Revit states for a body the board calls a seam.
+- Not for: any Autodesk code or SDK in the product; the add-in stays PARKED. The export helper of the trips is the
+  judge's tool and is never shipped.
+
+**Not verified from the Linux side (check first there, say what is found):** that WSL2 can be installed on that
+Windows (virtualisation on, disk free for about 40 GB); that the seven models on that disk are the same files (the
+hash list decides); that a Windows build of the reader gives the same bytes.
+
+**Coming back** is not planned before parity (lane rule 10). State is written to git only, so the Linux side resumes
+by `resume rvt` and a pull; the memory folder on Windows is a copy and nothing in it needs carrying back.

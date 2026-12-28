@@ -318,6 +318,15 @@ function swOutsideNames(app, src) {
  * @returns {{file:string, src:string, text:string, version:string, keys:string[], outside:string[], fails:string[]}}
  *   keys = the "<file> <code>" lines the version is the hash of (sorted); outside = the files outside the folder among them.
  */
+// §OFFLINE_SET (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md §GUARANTEE G1): what a person who chose offline must hold, taken from the tree (no hand list):
+//   every file the app can serve under its folder and common/, plus the modules.json targets outside them. Not: tests, docs, databases, a building's patches (data), workers, dictionaries.
+const OFFLINE_SLOT = 'const OFFLINE_SET = [];';
+const OFFLINE_EXT = /\.(m?js|css|json|wasm|html|png|jpe?g|svg|hdr|gz|tsv|csv|xml|xlsx|txt|ttf|webmanifest|bin|sql)$/i;
+const OFFLINE_SKIP = /(^|\/)tests?\/|witness|(^|\/)buildings\/patches\/|(^|\/)sw(\.src)?\.js$|(^|\/)(modules|questions)\.json$/;
+function offlineFiles(app, m, io) {
+  const all = new Set(io.list(app + '/').concat(io.list('common/'), Object.keys(m.modules)));
+  return [...all].filter(f => !/^(https?:)?\/\//.test(f) && OFFLINE_EXT.test(f) && !OFFLINE_SKIP.test(f)).sort();
+}
 function swGenerate(root, app, io) {
   io = io || fsIo(root);
   const res = { file: swServed(app), src: null, text: null, version: null, keys: [], outside: [], fails: [] };
@@ -334,13 +343,17 @@ function swGenerate(root, app, io) {
   const outside = swOutsideNames(app, src);
   if (io.prefetch) io.prefetch(own.concat(outside));
   const line = f => { const b = io.read(f); return b ? f + ' ' + hash8(b) : null; };
-  const keys = own.map(line).filter(Boolean).concat(outside.map(line).filter(Boolean), [m.sw + ' ' + hash8(sb)]).sort();
+  const offline = src.includes(OFFLINE_SLOT) ? offlineFiles(app, m, io).map(f => { const b = io.read(f); return b ? [P.relative(app, f), hash8(b)] : null; }).filter(Boolean) : null;
+  res.offline = offline;
+  const extra = offline ? offline.map(e => 'offline ' + e[0] + ' ' + e[1]) : [];
+  const keys = own.map(line).filter(Boolean).concat(outside.map(line).filter(Boolean), [m.sw + ' ' + hash8(sb)], extra).sort();
   res.outside = outside.filter(f => io.read(f) != null);
   res.keys = keys;
   res.version = 'v' + crypto.createHash('sha256').update(keys.join('\n')).digest('hex').slice(0, 8);
   let text = '', pos = 0;
   for (const sl of sf.slots) { text += src.slice(pos, sl.start) + (sl.sw === 'cv' ? "'" + res.version + "'" : "'" + m.precacheOrder[sl.i] + "'"); pos = sl.end; }
   res.text = text + src.slice(pos);
+  if (offline) res.text = res.text.replace(OFFLINE_SLOT, () => 'const OFFLINE_SET = ' + JSON.stringify(offline) + ';');
   return res;
 }
 

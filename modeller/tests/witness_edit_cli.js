@@ -11,7 +11,7 @@
  *   C6 a refusal reads as success or crashes: unknown line and engine refusal give refused, the reason, exit 3
  *   C7 "fast" without a number: time per run is printed
  *   C8 a block shift through the CLI is a second answer (§13.1): byte for byte against the page, twice identical
- *   C9 a default grid passed off as the building's (§13.2): --lines states its source, --own-grid lays the derived lines, the default-grid answers stay as they were
+ *   C9 a wall-bearing building's lines are its walls' (§13.2, SPEC_MOVE_GRID.md §14.1): --lines states their source; --own-grid is accepted and changes nothing
  *   C10 the measuring switch leaks (§13.6): no effect at theta 0, an effect on the rotated Garage, off unless asked
  *   C12 the CLI needs this repo (§14.2): run from outside it against --url, it must give the same bytes
  *   C13 the stop lets red through (§15.1): a red edit is stopped, exit 3, with the page's own report inside
@@ -32,7 +32,7 @@ const CLI = path.join(__dirname, '..', 'tools', 'edit_cli.js');
 const call = (...a) => new Promise((res) => { let o = ''; const p = spawn('node', [CLI, ...a], { env: process.env, stdio: ['ignore', 'pipe', 'ignore'] }); p.stdout.on('data', d => { o += d; }); p.on('close', c => { let j = null; try { j = JSON.parse(o); } catch (e) {} res({ code: c, raw: o, json: j }); }); });
 const edits = (r) => r.json && JSON.stringify(r.json.edits);
 const L = (m) => console.log('§W-EDIT-CLI ' + m);
-const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--move', '1'], J2 = ['--building', 'HospitalGarage', '--report-only', '--grid', 'gy8', '--move', '1.5'];   // --report-only: C1 compares with the page, which never stops
+const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx0', '--move', '1'], J2 = ['--building', 'HospitalGarage', '--report-only', '--grid', 'gy8', '--move', '1.5'];   // --report-only: C1 compares with the page, which never stops
 
 (async () => {
   let inPageSH = null, inPageG = null;
@@ -40,7 +40,10 @@ const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--mo
     await t.open('SampleHouse', {});
     for (let i = 0; i < 240; i++) { if (await t.pg.evaluate(() => !!window.__saveGateBaseline && Object.keys(window.__saveGateBaseline).length > 0)) break; await t.sleep(500); }
     await t.sleep(1500);
-    inPageSH = await t.pg.evaluate(async () => { await window.__gridStretch('gx1', 1); return JSON.stringify(window.__lastEditReport); });
+    for (let i = 0; i < 60 && !t.slog.some(l => /§STRWALK-OL §GEO-SERVED/.test(l)); i++) await t.sleep(500);
+    await t.sleep(5000);
+    await t.clickSel('#b-gridmove'); await t.sleep(600);   // a person's Move Grid: the building's own lines are laid (SPEC_MOVE_GRID.md §14.1: its walls'; gx0 is the first of them)
+    inPageSH = await t.pg.evaluate(async () => { await window.__gridStretch('gx0', 1); return JSON.stringify(window.__lastEditReport); });
     t.assert('the page produced a report', !!inPageSH);
   }, { noExit: true });
   const b = await runE2E('W-EDIT-CLI-PAGE-G', async (t) => {
@@ -71,7 +74,7 @@ const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--mo
   chk('C2 the same call twice: identical edits', edits(s1) === edits(s2));
   const conc = await Promise.all([call(...J1), call(...J1), call(...J2), call(...J2)]);
   chk('C3 four at once, under load: same bytes as the quiet runs', edits(conc[0]) === edits(s1) && edits(conc[1]) === edits(s1) && edits(conc[2]) === edits(g1) && edits(conc[3]) === edits(g1), 'ms=' + conc.map(c => c.json && c.json.ms).join(','));
-  const other = await call('--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--move', '0.5');
+  const other = await call('--building', 'SampleHouse', '--report-only', '--grid', 'gx0', '--move', '0.5');
   chk('C4 control: a different move gives a different report', !!edits(other) && edits(other) !== edits(s1));
   const un = await call('--building', 'SampleHouse', '--grid', 'nope', '--move', '1');
   chk('C6a unknown line: refused, the reason, exit 3', un.code === 3 && un.json.ok === false && un.json.edits[0].refused === true && /no grid line nope/.test(un.json.edits[0].reason), JSON.stringify(un.json && un.json.edits[0]));
@@ -83,12 +86,12 @@ const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--mo
   chk('C8a a shift through the CLI = the page, byte for byte', edits(sa) === '[' + inPageShift + ']', 'bytes=' + (inPageShift || '').length);
   chk('C8b the same shift twice: identical edits', edits(sa) === edits(sb));
   const ld = await call('--building', 'SampleHouse', '--lines'), lo = await call('--building', 'SampleHouse', '--own-grid', '--lines'), lg = await call('--building', 'HospitalGarage', '--own-grid', '--lines');
-  chk('C9a without --own-grid a wall-bearing building says its lines are the app default', ld.json.model.grid_source === 'app-default', ld.json.model.grid_source);
-  chk('C9b --own-grid lays the lines derived from the walls and says so', lo.json.model.grid_source === 'derived:arc-semigrid' && lo.json.model.lines.map(l => l.id).join() === 'gx0,gx1,gy0,gy1,gy2', JSON.stringify(lo.json.model.lines));
+  chk('C9a without --own-grid a wall-bearing building is on the lines of its own walls and says so (SPEC_MOVE_GRID.md §14.1; was app-default)', ld.json.model.grid_source === 'derived:arc-semigrid' && JSON.stringify(ld.json.model.lines) === JSON.stringify(lo.json.model.lines), ld.json.model.grid_source);
+  chk('C9b with --own-grid the same lines, derived from the walls, and it says so', lo.json.model.grid_source === 'derived:arc-semigrid' && lo.json.model.lines.map(l => l.id).join() === 'gx0,gx1,gy0,gy1,gy2', JSON.stringify(lo.json.model.lines));
   chk('C9c a column-framed building is already on its own grid', lg.json.model.grid_source === 'column-derived');
-  const own = await call('--building', 'SampleHouse', '--report-only', '--own-grid', '--grid', 'gx1', '--move', '1');
-  chk('C9d --own-grid changes the answer, and the default-grid answer stays as C1a pinned it', !!edits(own) && edits(own) !== edits(s1) && edits(s1) === '[' + inPageSH + ']');
-  const lb0 = await call('--building', 'SampleHouse', '--report-only', '--lattice-boxes', '--grid', 'gx1', '--move', '1'), lb1 = await call('--building', 'HospitalGarage', '--report-only', '--lattice-boxes', '--grid', 'gy8', '--move', '1.5');
+  const own = await call('--building', 'SampleHouse', '--report-only', '--own-grid', '--grid', 'gx0', '--move', '1');
+  chk('C9d --own-grid is accepted and changes nothing: the answer is the one without it, byte for byte, and the page\'s (§14.1; it used to lay other lines)', !!edits(own) && edits(own) === edits(s1) && edits(s1) === '[' + inPageSH + ']');
+  const lb0 = await call('--building', 'SampleHouse', '--report-only', '--lattice-boxes', '--grid', 'gx0', '--move', '1'), lb1 = await call('--building', 'HospitalGarage', '--report-only', '--lattice-boxes', '--grid', 'gy8', '--move', '1.5');
   chk('C10a the switch has no effect at theta 0', edits(lb0) === edits(s1));
   chk('C10b the switch has an effect on the rotated Garage, and C1b shows it is off unless asked', !!edits(lb1) && edits(lb1) !== edits(g1));
   const rf = await call('--building', 'SampleHouse', '--own-grid', '--shift', 'gy1', '--move', '1.355');
@@ -99,9 +102,9 @@ const J1 = ['--building', 'SampleHouse', '--report-only', '--grid', 'gx1', '--mo
   const viaUrl = await new Promise((res) => { let o = ''; const p = spawn('node', [alone, '--url', 'http://localhost:' + srv.address().port + '/modeller/modeller.html', ...J1], { cwd: dir, env: process.env, stdio: ['ignore', 'pipe', 'ignore'] }); p.stdout.on('data', d => { o += d; }); p.on('close', z => { let j = null; try { j = JSON.parse(o); } catch (e) {} res({ code: z, json: j }); }); });
   srv.close(); fs.rmSync(dir, { recursive: true, force: true });
   chk('C12 one copied file, run from an empty folder against --url = the repo run, byte for byte', edits(viaUrl) === edits(s1), 'exit=' + viaUrl.code);
-  const st = await call('--building', 'SampleHouse', '--grid', 'gx1', '--move', '1'), e0 = st.json && st.json.edits[0];
-  chk('C13 a red edit is stopped: exit 3, the reason, and the page\'s own report inside', st.code === 3 && !!e0 && e0.stopped_by_gate === true && /Driven into a wall it touches: 2/.test(e0.reason) && JSON.stringify(e0.report) === inPageSH, (e0 && e0.reason || '').slice(0, 90));
-  const two = await call('--building', 'SampleHouse', '--grid', 'gx1', '--move', '1', '--grid', 'gx1', '--move', '0.5');
+  const st = await call('--building', 'SampleHouse', '--grid', 'gx0', '--move', '1'), e0 = st.json && st.json.edits[0];
+  chk('C13 a red edit is stopped: exit 3, the reason, and the page\'s own report inside', st.code === 3 && !!e0 && e0.stopped_by_gate === true && /Driven into a wall it touches: 8/.test(e0.reason) && JSON.stringify(e0.report) === inPageSH, (e0 && e0.reason || '').slice(0, 90));
+  const two = await call('--building', 'SampleHouse', '--grid', 'gx0', '--move', '1', '--grid', 'gx0', '--move', '0.5');
   chk('C14 after a stop the next edit starts from Before: it equals that edit made alone', two.code === 3 && two.json.edits[0].stopped_by_gate === true && JSON.stringify(two.json.edits[1].stopped_by_gate ? two.json.edits[1].report : two.json.edits[1]) === JSON.stringify(other.json.edits[0]), JSON.stringify(two.json.gate));
   const cleanArgs = ['--building', 'HospitalGarage', '--lattice-boxes', '--grid', 'gy8', '--move', '-1.51'], cg = await call(...cleanArgs), co = await call(...cleanArgs, '--report-only');
   chk('C15 an edit with no red passes the stop byte for byte', cg.code === 0 && !!edits(cg) && edits(cg) === edits(co) && cg.json.gate[0].stopped === false, JSON.stringify(cg.json && cg.json.gate));
