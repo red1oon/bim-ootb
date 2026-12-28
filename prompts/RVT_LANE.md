@@ -165,10 +165,10 @@ superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the l
 
 ## 9. On the Windows partition (owner 2026-12-28; detail: `RVT_LANE_LOG.md` §RVT-WINDOWS-MOVE)
 Owner: *"move to Windows partition so you can work directly with Revit ... it need not return back to this side
-until Revit parity is achieved."* This file and the log are complete for that side; the private half is the USB.
-- **Every session there starts by pulling the latest from GitHub** (fast-forward only): a clone from the trips is old.
-- **First there:** the USB folder `rvt_luggage/`: `README.md`, then `windows_move/README_WINDOWS_MOVE.md` (the order).
-  GitHub: `windows_move/SETUP_GIT.sh`; the owner types one browser code, no token is made by hand.
+until Revit parity is achieved."* The private half is the USB.
+- **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
+  `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
+- **First there:** the USB folder `rvt_luggage/`: `windows_move/README_WINDOWS_MOVE.md` (the order), `SETUP_GIT.sh`.
 - **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks):
   in WSL they hold as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
 - **Before any new work, re-baseline:** build the reader from the pin + the eleven patches, read the 19 models,
@@ -177,8 +177,8 @@ until Revit parity is achieved."* This file and the log are complete for that si
 - **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
   verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
   in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
-- **State goes to git only** (this file, the log): Claude's memory there is a copy, never the record.
-- **Parity = rule 10:** no stand-in box, and every element not right has a named cause that is not the reader's.
+- **State goes to git only** (this file, the log); the memory there is a copy. **Parity = rule 10:** no stand-in
+  box, and every element not right has a named cause that is not the reader's.
 
 ## 8. Where each thing lives
 **One owner a topic (do not copy between them):**

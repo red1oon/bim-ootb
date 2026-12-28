@@ -501,6 +501,15 @@ under `/mnt/c/`. A native Windows port of the kit is NOT asked and not planned.
 **Order there:** pull the latest; WSL2; the luggage copied into WSL's own disk; `SETUP_GIT.sh`; Claude Code with its
 rules, hooks and memory copy; toolchains; the carried folders into `~/.cache/rvt_bridge/`; then the re-baseline.
 
+**Readiness check, every resume there (owner 2026-12-28: *"Will it check the WSL2 ops env readiness upon resume
+there?"*):** `windows_move/CHECK_ENV.sh` (private, in the luggage), 37 checks, one `§ENV` line each with its fix:
+WSL2, a capped scope, memory, disk, the tools and their versions, the GitHub sign-in, the no-LFS stop, both clones at
+the latest, Claude's rules / hooks / memory, the carried kit placed, the models the same files by hash, Revit seen.
+`verdict=NOT READY` stops the session until its failed lines are fixed; a line it cannot judge prints INCONCLUSIVE.
+Tried on the Linux side: it fails on "not WSL2" and on two clones behind `origin` and passes the rest, so it can
+say no. The first run found three faults in the check itself (cargo's folder not on the path, a wrong minimum for
+node, the `--hash` switch lost): fixed before it was carried.
+
 **Re-baseline (the first run there, before any new work; it is also the kit's own witness):**
 - build the reader from the pin + the eleven patches, read the 19 models, compare each IFC's SHA-256 with the carried
   list. Equal on 19 = whole. A model that differs is named with its triangle count and refusals against the carried
