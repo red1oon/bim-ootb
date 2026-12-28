@@ -487,8 +487,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | `viewer/cinema_path_editor.js:2277` *(as `a.`)* | 1 | 16 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:6579` | 1 | 7 |
-| `APP._createMovementType` | `erp/idempiere.html:6587` | 1 | 3 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:6584` | 1 | 7 |
+| `APP._createMovementType` | `erp/idempiere.html:6592` | 1 | 3 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -1082,7 +1082,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._refusedStandins` | `viewer/streaming.js:513` *(as `A.`)* | 1 | 4 |
 | `APP._registerBatchSlot` | `viewer/streaming.js:3232` *(as `A.`)* | 1 | 4 |
 | `APP._registerInstanceSlot` | `viewer/streaming.js:3308` *(as `A.`)* | 1 | 3 |
-| `APP._registerPanel` | `viewer/scene.js:3621` *(as `A.`)* | 1 | 1 |
+| `APP._registerPanel` | `viewer/scene.js:3528` *(as `A.`)* | 1 | 1 |
 | `APP._renderClashList` | `viewer/measure.js:751` *(as `A.`)* | 1 | 6 |
 | `APP._renderIssueList` | `viewer/issues.js:95` *(as `A.`)* | 1 | 11 |
 | `APP._renderPass` | `viewer/fx_composer.js:199` *(as `A.`)* | 1 | 1 |
@@ -1407,7 +1407,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._whGate` | `viewer/panels.js:2644` *(as `A.`)* | 1 | 13 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 10 |
 | `APP._whiteBg` | `viewer/tools.js:1206` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6856` | 1 | 5 |
+| `APP._winCtx` | `erp/idempiere.html:6861` | 1 | 5 |
 | `APP._windBuckets` | `viewer/streaming.js:1674` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1674` *(as `A.`)* | 1 | 4 |
@@ -1426,7 +1426,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.activeBuildingTotal` | `viewer/city.js:793` *(as `A.`)* | 9 | 20 |
 | `APP.activeGuidFilter` | `viewer/panels.js:1163` *(as `A.`)* | 1 | 33 |
 | `APP.activeStoreyFilter` | `viewer/main.js:1296` | 4 | 31 |
-| `APP.actor` | `erp/idempiere.html:1766` | 4 | 126 |
+| `APP.actor` | `erp/idempiere.html:1771` | 4 | 126 |
 | `APP.addClashReplyFile` | `viewer/clash_reply.js:114` *(as `A.`)* | 1 | 2 |
 | `APP.addQRBorder` | `viewer/helpers.js:422` *(as `A.`)* | 1 | 2 |
 | `APP.added` | — *phantom* | 0 | 4 |
@@ -1499,7 +1499,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.canvas` | `viewer/scene.js:10` *(as `A.`)* | 1 | 110 |
 | `APP.caps` | `viewer/config.js:24` *(as `A.`)* | 1 | 4 |
 | `APP.chainage` | `viewer/chainage_grid.js:519` *(as `A.`)* | 1 | 35 |
-| `APP.checkUpdate` | `viewer/scene.js:3545` *(as `A.`)* | 1 | 1 |
+| `APP.checkUpdate` | `viewer/scene.js:3452` *(as `A.`)* | 1 | 1 |
 | `APP.cinemaBandFlow` | `viewer/fx_cpe_reveal_bands.js:737` *(as `A.`)* | 1 | 14 |
 | `APP.cinemaBandWaypoints` | `viewer/fx_cpe_reveal_bands.js:664` *(as `A.`)* | 1 | 2 |
 | `APP.cinemaFan` | `viewer/fx_cinema_orbit.js:310` *(as `A.`)* | 1 | 7 |
@@ -1566,7 +1566,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.clearRouteCache` | `viewer/navigate_grid.js:252` *(as `A.`)* | 1 | 3 |
 | `APP.clearRoutePoints` | `viewer/route_line.js:22` *(as `A.`)* | 1 | 12 |
 | `APP.clearStreamed` | `viewer/streaming.js:4840` *(as `A.`)* | 1 | 6 |
-| `APP.clientId` | `erp/idempiere.html:1767` | 2 | 129 |
+| `APP.clientId` | `erp/idempiere.html:1772` | 2 | 129 |
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:159` *(as `A.`)* | 2 | 12 |
 | `APP.closeGoThereRoute` | `viewer/go_there.js:544` *(as `A.`)* | 1 | 15 |
@@ -1775,7 +1775,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.freezePerfCompositeOntoCanvas` | `viewer/cpe_freeze_perf.js:136` *(as `A.`)* | 1 | 3 |
 | `APP.friendlyName` | `viewer/nf_panel_search.js:869` *(as `A.`)* | 1 | 24 |
 | `APP.fromCell` | `viewer/navigate_grid.js:531` *(as `A.`)* | 1 | 2 |
-| `APP.gateRecordFor` | `erp/idempiere.html:1779` | 1 | 1 |
+| `APP.gateRecordFor` | `erp/idempiere.html:1784` | 1 | 1 |
 | `APP.gazeAcquireCap` | `viewer/fx_cpe_reveal_bands.js:1122` *(as `A.`)* | 1 | 6 |
 | `APP.gazeAcquireStep` | `viewer/fx_cpe_reveal_bands.js:1123` *(as `A.`)* | 1 | 3 |
 | `APP.generateQR` | `viewer/helpers.js:401` *(as `A.`)* | 1 | 4 |
@@ -1915,7 +1915,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.nlpMissLog` | `viewer/nlp.js:266` *(as `A.`)* | 1 | 2 |
 | `APP.nlpUseLog` | `viewer/find_ask.js:462` *(as `A.`)* *(probable)* | 1 | 1 |
 | `APP.obj` | — *phantom* | 0 | 1 |
-| `APP.offlineStatus` | `viewer/scene.js:3314` *(as `A.`)* | 1 | 4 |
+| `APP.offlineStatus` | `viewer/scene.js:3255` *(as `A.`)* | 1 | 4 |
 | `APP.onSectionOff` | `viewer/grid_scissors.js:525` *(as `A.`)* | 1 | 3 |
 | `APP.onSectionSliderChange` | `viewer/grid_scissors.js:524` *(as `A.`)* | 1 | 3 |
 | `APP.onTaskArrive` | `viewer/task_mission.js:88` *(as `A.`)* | 2 | 10 |
@@ -1933,7 +1933,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.openSiteCamera` | `viewer/sitecam.js:73` *(as `A.`)* | 1 | 10 |
 | `APP.openTab` | — *phantom* | 0 | 2 |
 | `APP.order` | — *phantom* | 0 | 1 |
-| `APP.orgId` | `erp/idempiere.html:1768` | 1 | 46 |
+| `APP.orgId` | `erp/idempiere.html:1773` | 1 | 46 |
 | `APP.page` | — *phantom* | 0 | 4 |
 | `APP.partsView` | `viewer/parts_view.js:55` *(as `A.`)* | 1 | 3 |
 | `APP.partsViewRows` | `viewer/parts_view.js:69` *(as `A.`)* | 1 | 1 |
@@ -1968,7 +1968,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.railMembers` | `viewer/panels.js:1947` *(as `A.`)* | 1 | 3 |
 | `APP.railOnScreen` | `viewer/panels.js:2581` *(as `A.`)* | 1 | 3 |
 | `APP.raycaster` | `viewer/scene.js:519` *(as `A.`)* | 1 | 27 |
-| `APP.readOnlySession` | `erp/idempiere.html:1778` | 2 | 3 |
+| `APP.readOnlySession` | `erp/idempiere.html:1783` | 2 | 3 |
 | `APP.receiveConstruction` | `viewer/mission_processor.js:727` *(as `A.`)* | 1 | 2 |
 | `APP.refreshSectionModes` | `viewer/tools.js:493` *(as `A.`)* | 1 | 8 |
 | `APP.registerHudDevice` | `viewer/hud_cue.js:191` *(as `A.`)* | 1 | 6 |
@@ -2000,8 +2000,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.roadStandardsOpen` | `viewer/road_standards.js:125` *(as `A.`)* | 1 | 4 |
 | `APP.roadworksPanelOpen` | `viewer/earthworks_overlay.js:191` *(as `A.`)* | 1 | 4 |
 | `APP.role` | — *phantom* | 0 | 4 |
-| `APP.roleId` | `erp/idempiere.html:1769` | 7 | 96 |
-| `APP.roleOrgWhere` | `erp/idempiere.html:3544` | 1 | 2 |
+| `APP.roleId` | `erp/idempiere.html:1774` | 7 | 96 |
+| `APP.roleOrgWhere` | `erp/idempiere.html:3549` | 1 | 2 |
 | `APP.roomTitleApplyHold` | `viewer/cpe_room_title.js:799` *(as `A.`)* | 1 | 10 |
 | `APP.roomTitleApplyLead` | `viewer/cpe_room_title.js:747` *(as `A.`)* | 1 | 12 |
 | `APP.roomTitleBandSize` | `viewer/cpe_room_title.js:859` *(as `A.`)* | 1 | 1 |
@@ -2053,11 +2053,11 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.setSectionAxis` | `viewer/tools.js:532` *(as `A.`)* | 1 | 7 |
 | `APP.setWalkAnchor` | `viewer/walk.js:87` *(as `A.`)* | 1 | 23 |
 | `APP.shard` | `viewer/main.js:1618` | 1 | 8 |
-| `APP.shareProject` | `viewer/scene.js:3546` *(as `A.`)* | 1 | 1 |
+| `APP.shareProject` | `viewer/scene.js:3453` *(as `A.`)* | 1 | 1 |
 | `APP.shareSitePhoto` | `viewer/sitecam.js:483` *(as `A.`)* | 3 | 7 |
 | `APP.shareUrl` | `viewer/share.js:294` *(as `A.`)* | 1 | 5 |
 | `APP.sheets` | `viewer/panels.js:375` *(as `A.`)* | 1 | 41 |
-| `APP.showAdvanced` | `erp/idempiere.html:1771` | 2 | 9 |
+| `APP.showAdvanced` | `erp/idempiere.html:1776` | 2 | 9 |
 | `APP.showCommandPalette` | `viewer/scene.js:3238` *(as `A.`)* | 1 | 1 |
 | `APP.showDiffSummary` | `viewer/diff.js:293` *(as `A.`)* | 1 | 4 |
 | `APP.showEarthworksPanel` | `viewer/earthworks_overlay.js:170` *(as `A.`)* | 1 | 3 |
@@ -2099,7 +2099,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.startMaxQ` | — *phantom* | 0 | 2 |
 | `APP.startMaxQualityOrbit` | `viewer/maxq_start.js:2707` | 1 | 86 |
 | `APP.startNavigation` | `viewer/navigate_engine.js:473` *(as `A.`)* | 1 | 7 |
-| `APP.startOfflineDownload` | `viewer/scene.js:3547` *(as `A.`)* | 1 | 4 |
+| `APP.startOfflineDownload` | `viewer/scene.js:3454` *(as `A.`)* | 1 | 4 |
 | `APP.startStepDetection` | `viewer/walk.js:417` *(as `A.`)* | 1 | 1 |
 | `APP.startStillRefine` | `viewer/fx_still_refine.js:927` *(as `A.`)* | 1 | 58 |
 | `APP.startStillSSGIPhase` | `viewer/effects_gi_poc.js:542` *(as `A.`)* | 1 | 3 |
