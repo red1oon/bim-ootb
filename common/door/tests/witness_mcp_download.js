@@ -36,6 +36,14 @@ function runConn(dir, calls) {
   const r = await runConn(dir, [{ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'witness_mcp_download' } } }, { id: 2, method: 'tools/list', params: {} }, { id: 3, method: 'tools/call', params: { name: 'bim_lines', arguments: { building: 'HospitalGarage' } } }]);
   const names = r.got[2] && r.got[2].result ? r.got[2].result.tools.map(t => t.name).join(',') : '';
   k.chk('D1 flat download: initialize + tools/list give the 4 published tools', !!r.got[1] && names === 'bim_lines,bim_try_shift,viewer_counts,viewer_clashes', 'tools=' + names + ' exit=' + r.code + (names ? '' : ' stderr=' + r.err.split('\n').slice(0, 2).join(' | ')));
+  // §ONE-PATH step 1: the ERP tools joined the one connector. ISSUE: the flat folder has no erp_cli.js, so an erp_* tool listed there could only answer "needs a checkout".
+  // D1b: the same connector in THIS checkout offers them (so D1's 4 is the filter at work, not a vocabulary without ERP), and the flat folder's instructions do not speak of them.
+  const tree = await runConn(path.join(ROOT, 'modeller', 'tools'), [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} }]);
+  const tnames = tree.got[2] && tree.got[2].result ? tree.got[2].result.tools.map(t => t.name) : [], nErp = tnames.filter(n => /^erp_/.test(n)).length;
+  const insFlat = (r.got[1] && r.got[1].result && r.got[1].result.instructions) || '', insTree = (tree.got[1] && tree.got[1].result && tree.got[1].result.instructions) || '';
+  k.L('D1b checkout tools=' + tnames.join(',') + ' erp=' + nErp + ' instructions name erp_: flat=' + /erp_/.test(insFlat) + ' checkout=' + /erp_/.test(insTree));
+  if (!nErp) k.incon('D1b', 'this checkout offers no erp_* tool, so the flat list proves nothing about the filter');
+  else k.chk('D1b the checkout offers the ERP tools the flat folder leaves out (' + nErp + '), and only the checkout\'s instructions speak of them', tnames.indexOf('bim_lines') >= 0 && /erp_/.test(insTree) && insFlat.length > 0 && !/erp_/.test(insFlat), 'flat=' + names);
   let lj = null; try { lj = JSON.parse(r.got[3].result.content[0].text); } catch (e) {}
   k.chk('D2 flat download: bim_lines answers from the live Modeller (ok, grid lines)', !!lj && lj.ok === true && lj.model && lj.model.lines.length > 5 && r.got[3].result.isError === false, 'lines=' + (lj && lj.model && lj.model.lines.length) + (lj ? '' : ' result=' + JSON.stringify(r.got[3] && r.got[3].result).slice(0, 200) + ' err=' + r.err.split('\n').slice(-3).join(' | ')));
   for (const rel of ['common/door/door.js', 'common/door/verbs.json', 'modeller/tools/edit_cli.js', 'common/door/msg_core.js', 'common/door/vocab/messages.json']) {
