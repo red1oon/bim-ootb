@@ -93,8 +93,7 @@ as shown in early rvt film"*.
 - **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches: 0005 saved-mesh recovery,
   0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
   join, 0016 envelope slack, 0017 wide shared edge,
-  0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`. Upstream `main` is 1 commit past the pin
-  (`eb968d76b`, its CI only).
+  0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`.
 - **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,628 of 14,265 right
   on the part's own bar; stand-in boxes 115 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
   the patches since add to it; the public twelve are not re-summed. 0019 changes no body's surface; public S11
@@ -105,9 +104,11 @@ as shown in early rvt film"*.
   written into a copy and found on reopen (school copy). Every result line says `revit=not_opened` unless a
   visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
 - **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
-- **Upstream:** rvt-rs #2547 (our report) open; our third post of 2026-12-26 unanswered. He merged #2561,
-  #2565, #2569 crediting it. Drafts held by the owner in `~/rvt_luggage/`: `UPSTREAM_2547_REPLY_4_DRAFT.md`,
-  `UPSTREAM_PLANE_EDGE_LIMIT_DRAFT.md`, `UPSTREAM_RULED_OPEN_EDGE_DRAFT.md`. Send nothing; next time one point.
+- **Upstream:** rvt-rs #2547 open. 2026-12-28 he asked to take 0009 and 0006 in (0006 with two more checks: the
+  mesh closed, a sloping beam cut square), us as co-author; the owner's yes to Apache-2.0 is posted. Next is his:
+  when they land, move the pin, measure, drop ours. Also his: insulated pipes (61 on Plumbing), point normals on
+  `feat/terrain` (our 0014). He asks a Revit 2025 export for grid lines B1, B4, BA. `main` is 6 past the pin.
+  Three drafts held in `~/rvt_luggage/` (`UPSTREAM_*_DRAFT.md`). Send nothing without the owner; one point a message.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
