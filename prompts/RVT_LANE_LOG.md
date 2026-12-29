@@ -1059,3 +1059,13 @@ step, a region's point outside the parent's outline. My guess was a curved edge 
 Wrong: on all 22 faces the parent is one ring of 4 points, 819 x 610 mm, the region has 2 rings and 28 points, and
 2 of them lie 31.75 mm outside the parent. One family type. That is not a tolerance: as stored, the regions do not
 tile the face, and the fail-closed rule is right to refuse. Left refused; no allowance added.
+
+### §RVT-BOX-REGIONS-HOLES RESULT on 19 models: PASS (rows `u7`, reader `rvt-ifc-h6`, sha 3a4b057e…)
+19 of 19 read, 19 of 19 boards `§BOARD_HARD verdict=PASS`. Logs: private `allh6.log`, `boardh6.log`, `boardh6_lost.log`.
+| against | right | lost | won | verdict |
+|---|---|---|---|---|
+| `u6` (six patches) | 50,108 -> 50,130 | 0 | 22 | PASS lost 0 |
+| `y0` (the live pin) | 50,099 -> 50,130 | 38 (all beams, as before) | 69 | PASS but for the beams |
+Refused 318 -> 296, boxes 361 -> 339. NO-OP on 16 models: same refusals, same boxes, same output size to the byte.
+The change is the seventh in the stack. Whole diff on the head: private `runs/boxes3/h6_whole.diff`.
+Not done: cut as a patch file with its number; `rustfmt`; offered upstream (held: owner's triple-sure rule).
