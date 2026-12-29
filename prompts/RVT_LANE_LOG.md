@@ -623,25 +623,25 @@ private `allup.log`, `tris_up.log`): MEASURED, 19 of 19 read, every exit 0. No p
 | read | our live stack `y0` | plain upstream head `u1` |
 |---|---|---|
 | refusals, all 19 (the "whole drawn by its parts" lines left out, as the kit does) | 331 | 496 |
-| stand-in boxes, all 19 (the reader's own count) | 337 | 417 |
+| stand-in boxes, all 19 (the reader's own count) | 401 | 481 |
 | triangles in the files' face sets, a shape counted once | 15.97 million | 16.32 million (2.2 % more) |
 | the 19 files' size | 1,046 MB | 711 MB (32 % less) |
 - **Where upstream is ahead without us:** "disconnected parametric trim in model coordinates" 46 -> 0; the trim-side
-  and envelope group of §RVT-TRIM-SIDE 19 -> 0 under that name (the same 19 now stop on "malformed ruled-surface
-  edge" beside the Hermite stop: not cleared, renamed); S09's 10 boxes -> 0; LC's 3 -> 0; S12 32 -> 22; S08 50 -> 33.
+  and envelope group of §RVT-TRIM-SIDE 19 -> 0 under that name (19 appear on "malformed ruled-surface
+  edge" beside the Hermite stop: the same count, not matched by element); S09's 10 boxes -> 0; LC's 3 -> 0; S12 32 -> 22; S08 50 -> 33.
   The file size is #2609's shared corners.
 - **Where our patches are missed, by the reason printed:** "unsupported surface HermiteSurf" 0 -> 195 alone and in
-  27 more beside another reason (patch 0005, the recovery upstream ships off); "unsupported normal binding" 0 -> 27
+  41 more beside another reason (patch 0005, the recovery upstream ships off); "unsupported normal binding" 0 -> 27
   (0014); "shared edge surface samples disagree" 6 -> 31 (0015, 0017); beams 0 -> 38 under upstream's two new beam
   reasons (0006: "open mesh does not cover the beam" 27, "sloped beam with a curved face cut at a slant" 11).
 - **Triangles, per model, are NOT like for like** (a body that became a box has few): from 67 % fewer (AG, where
-  59 bodies are boxes again) to 55 % more (public S03, no refusal either side) and 48 % more on LC, the tray model
+  59 are refused and 12 were) to 55 % more (public S03, no refusal either side) and 48 % more on LC, the tray model
   of 0019, at the same file size. So #2609 does not cover 0018 and 0019 on these files as they stand: neither is
   dropped on this evidence.
 - **One count to read before step 1, cause not read:** public S08 on plain head has 0 storeys (14 on `y0`), 172
   fewer building elements and 244 fewer with geometry. 0009 is the patch that owns storeys; whether the head lost
   them or 0009 gave them is not known from this run.
 - **Decided by the spec's own rule:** no patch is tried as dropped first. Step 1 (its own spec, next): re-cut 0005
-  and 0014 on the head (they answer 222 + 27 of the new refusals and are a switch and one binding), read the 19
+  and 0014 on the head (they answer 236 and 27 of the new refusals and are a switch and one binding), read the 19
   again as rows `u2`, then 0006, 0015, 0017, 0018 one at a time, each judged on the board against `y0`: lost 0.
   0009, 0012, 0016, 0019 apply as cut; each still needs its own witness on the head before it is kept.
