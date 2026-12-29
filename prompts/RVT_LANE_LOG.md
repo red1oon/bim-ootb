@@ -877,3 +877,16 @@ design options and the export phase are applied for 2016 to 2023 saves (`ifc/mod
 **Other files on the machine (reader of step 2d, read-only, counts only):** 42 Autodesk samples (saves of 2021, 2023, 2025,
 2026) all read, exit 0: 142,872 elements, 141,906 with a body, 581 stand-in boxes. Not judged: no Revit export of them.
 147 project files were not read: cloud-only, and the cloud provider did not serve them.
+**QUERY RESULT 2026-12-29 (run after the owner allowed the add-in; Revit 2026.1, 3,584 ids asked, 3,584 found, nothing saved):
+verdict=PASS, the cause is named.**
+| asked of Revit | n | in a design option that is not the primary | in the primary, or in none |
+|---|---|---|---|
+| the 873 only ours draws | 873 | **872** | 1 |
+| control: same classes, in both files | 2,643 | **0** | 2,643 (996 in the primary, 1,647 in none) |
+- 99.9 % against 0 %: Revit's export leaves out a non-primary design option, and the reader does not on this 2026 save
+  (its filter is applied for 2016 to 2023 saves). Phases and groups do not separate the two (all one phase, none in a group).
+- Worth 872 of 56,088 on the board. The code is upstream's: a finding for them, on the owner's word.
+- The 68 only Revit holds: 51 model lines, 13 text notes, 2 other, 1 property line, 1 family instance: no solid to draw.
+- The add-in now also writes a facts table for EVERY element of a model (`facts|<rvt>|<out>`: class, category, design
+  option, phases, group, level, host, family, type, box, its solids with volume and area at fine detail), so the next
+  such question is read from disk. First run: the same sample, 23,765 rows, 0 failed, 8 s. Tables are private (USB).
