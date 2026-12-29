@@ -910,3 +910,20 @@ PASS = `§TWIN_EXPORT ok=True` for both views of all 8 and `saved=false` on ever
 FAIL = any `ok=False`, `FAILED`, or a missing file; that model is then stated as not judged, not retried blind.
 Limit stated up front: Revit 2026 upgrades a 2023 file in memory before it exports, so this referee is
 "2026's view of a 2023 save", the same as for the 5 that match.
+
+### §RVT-FACTS-JOIN: Revit's facts against the board (u6, 19 models; counts only)
+Join by ElementId, every board row found in the facts (`not_in_facts` 0). Log: private `runs/boxes3/facts_join_u6.log`.
+| board says | count | what Revit says they are |
+|---|---|---|
+| only in Revit's IFC | 642 | 594 have no solid: 349 text notes, 166 lines, 27 fabric sheets (curves), 22 rebar, 18 foundations, 7 property lines, 5 other. 48 have a solid: 18 mass floors, 8 sub-divisions, 6 ceilings, 5 masses, 4 mullions, 3 soffits, 2 fascias, 1 panel, 1 flex pipe |
+| only in ours | 910 | 872 in a non-primary design option (one model); 33 with no geometry in Revit (23 curtain panels, 5 walls, 3 areas, 1 room, 1 support); 5 with a solid (4 site, 1 room) |
+| right shape, another class | 374 | 138 curtain panels (Revit IfcPlate, ours IfcCurtainWall); 188 equipment ours calls proxy (88 unitary, 40 heat recovery, 34 fans, 17 dampers, 9 boards); 37 framing (IfcMember vs IfcBeam); 11 other |
+Reading: of 642 "missing" elements only 48 are things with a body. The 594 are notes and lines Revit writes as
+annotation; a board rule can set them aside (spec it with a control first). The class group needs Revit's
+"Export to IFC As" settings, asked in the second facts pass below.
+(The 642 / 910 here are by board shape; the cause table's 624 / 904 puts refused and roof rows in other groups.)
+
+### §RVT-REF-2023 RUN 1: stalled
+`§TWIN_SETUP` for the first model, then nothing for 2 minutes: Revit idle, main window disabled, no dialog listed.
+Stopped that Revit (ours). Run 2: same 8, that model last, and a guard: no log line and no CPU for 6 minutes =
+stop, name the model as not judged, go on with the rest.
