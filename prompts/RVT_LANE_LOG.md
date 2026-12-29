@@ -1018,3 +1018,29 @@ Unit test, with the controls that can fail: a region laid over the opening must 
 NOT tile; a band with its hole filled in must NOT tile; two C shapes, the face itself, band plus inner must tile.
 PASS on the models = fewer elements refused for this reason on the 3 models, 0 elements newly refused, 0 new boxes;
 then the 19-model board with nothing lost. NO-OP = the 48 stay (the regions do not tile even with holes): then stated so.
+
+### §RVT-UPSTREAM-AUDIT: what we posted upstream, re-checked (owner 2026-12-29: "Better withhold upstream until triple sure")
+Owner's rule from now: nothing goes upstream until triple sure. Posted in all: 2 issues (#2373 closed, #2547 open),
+10 posts of ours, 0 pull requests. Private `runs/upstream_audit/` holds both threads and the logs.
+**One error found, in this morning's grid-line post on #2547:** it says "the same ELV model"; the file exported was
+the ELECTRICAL model (two short file names mixed up). Its numbers are the electrical model's and are true.
+No reply and no commit upstream names the post yet. Correction not posted: owner's word first.
+Both models now exported by Revit 2025.4 itself (`§TWIN_EXPORT ok=True`, `saved=false`); model named by file size
+and storey count at run time, not from memory. Log `grid_el_lc.log`:
+| model | source | storeys | grids | axes | B1 | B4 | BA |
+|---|---|---|---|---|---|---|---|
+| electrical (167 MB) | Revit 2025.4 | 7 | 18 | 120 | 0 | 0 | 6 |
+| | Revit 2026.1 | 7 | 18 | 126 | 6 | 6 | 0 |
+| | rvt-rs main `1778255e` | 7 | 18 | 120 | 0 | 0 | 6 |
+| ELV (173 MB) | Revit 2025.4 | 6 | 15 | 100 | 0 | 0 | 5 |
+| | Revit 2026.1 | 6 | 15 | 105 | 5 | 5 | 0 |
+| | rvt-rs main `1778255e` | 6 | 15 | 100 | 0 | 0 | 5 |
+On both: the only tags the two Revit exports do not share are B1, B4, BA; no shared tag has another count; rvt-rs
+(plain head, the live pin and the six-patch stack alike) has Revit 2025's count for every tag. The post's conclusion holds on both.
+**Posted numbers that Revit's own facts (pass 2, made after the posts) now confirm:** plumbing 1,511 pipes, 61 with
+13 mm insulation and 1,450 with none; electrical fixtures 293; security devices 78 on ELV; mechanical control
+devices 37; storeys 8, 11, 8, 8, 7, 6, 6; the seven file sizes; the 38 beams (25 + 13) of patch 0006 on today's board.
+**Not re-checked:** the matched / box tables measured on older upstream commits; thread #2373; the saved release of the
+seven (the reader's note that names it was not found in the 2025 diagnostics).
+Rule kept from here: three legs for a claim (our output, Revit's export, Revit's facts), the model named by a check
+run when the post is written, and the text shown to the owner first.
