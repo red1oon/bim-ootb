@@ -1101,3 +1101,22 @@ Decision: the one-vertex rule is right by Revit's own tolerance and loses nothin
 the tree is back at the seven-change state (`h6_whole.diff`, hash checked). Kept privately as `h7_whole.diff`.
 Lesson for the rows below: a "partial:" reason names only the FIRST check a face fails. Before a fix, find what the
 face fails next (the diagnostic that prints past the first refusal), or the fix moves a count and no element.
+
+### §RVT-BOX-UVRING: group 3 measured (29 pipe-insulation boxes, one model); left refused
+All 29 "disconnected UV boundary" come from one check (the ring's edges do not join; 28 lines printed).
+Every ring has 2 edges that meet at one end. At the other end the two ends have the same `u` and differ in `v` only.
+On the surface that gap is 33.0 to 102.2 mm (8 distinct values): a straight piece along the axis that the loop
+does not store. Not a seam (0 turns in `u`), not a tolerance (upstream joins up to 0.16 mm and chose no wider).
+Two guesses of mine were wrong on the way (a one-turn seam; a point that is one place in space) and two diagnostic
+builds printed nothing through slips in my own script; the tree hash was the same before and after every build.
+Left refused. 20 of the 29 are already within the bar as a box.
+
+### §RVT-BOX-LEFT, state at the end of 2026-12-29 (274 real boxes at the start, u6)
+| group | elements | outcome |
+|---|---|---|
+| face regions need subdivision | 45 | **22 drawn and right** (seventh change, board lost 0); 2 stop at a later check; 21 refused for cause (one type, region 31.75 mm outside its face) |
+| boundary sample discarded | 37 | one-vertex rule tried: lost 0, won 0, NOT carried; 18 fold over themselves (area 139 % over), 12 stop at a curved edge, 4 stray points |
+| disconnected UV boundary | 29 | refused for cause: a 33 to 102 mm piece of the loop is not stored |
+| the other 18 reasons | 163 | not looked at |
+Method that held: tag the message (letters, the diagnostics mask digits), read ONE model, measure the distance
+in millimetres BEFORE writing a fix, and find the next check a face fails before counting on the first.
