@@ -1086,3 +1086,18 @@ Nothing else: the area check after it still refuses a face its triangles do not 
 Unit test, controls that can fail: a sample 0.43 mm off stays refused; a sample beside a point no triangle keeps stays refused.
 PASS = fewer refused for this reason, 0 newly refused, and the 19-model board against `u7` with 0 lost.
 Watch: a point dropped on one face but kept on the face beside it can leave the body open; the board's lost column shows it.
+
+### §RVT-BOX-SAMPLE RESULT: NO-OP on the board; NOT carried (rows `u8`, reader `rvt-ifc-h7`)
+Module tests 66 of 66. 19 of 19 read, 19 of 19 boards PASS. Against `u7`: right 50,130 -> 50,130, lost 0, won 0; boxes 339 -> 338.
+The faces pass the relaxed check and stop at the next one:
+| model | before | after |
+|---|---|---|
+| S08 | 12 x discarded sample; shared curved edge leaves adjacent plane | 12 x shared curved edge leaves adjacent plane |
+| LC | 19 x discarded sample | 18 x triangulated area mismatch, 1 x discarded sample |
+| A | 2 x discarded sample | 1 drawn (`box_off` -> `real_hidden`), 1 x trim segments cross inside a strip |
+The 18 measured (diagnostic build, tree hash kept): triangles 28,199 mm2 against the outline's 11,801 mm2, 139 % over,
+172 points. That is an outline that folds over itself, not a tolerance. One family type; left refused.
+Decision: the one-vertex rule is right by Revit's own tolerance and loses nothing, but it wins nothing. Not carried:
+the tree is back at the seven-change state (`h6_whole.diff`, hash checked). Kept privately as `h7_whole.diff`.
+Lesson for the rows below: a "partial:" reason names only the FIRST check a face fails. Before a fix, find what the
+face fails next (the diagnostic that prints past the first refusal), or the fix moves a count and no element.
