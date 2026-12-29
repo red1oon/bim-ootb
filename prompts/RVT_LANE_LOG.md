@@ -989,3 +989,18 @@ with regions, a parametric face with regions). Which check stops the 45?
 Run: a diagnostic build whose only change is the source line added to that message; the tree is restored after
 (hash of the diff before and after printed); 3 models read. No board, no output kept.
 Result wanted: elements per check. INCONCLUSIVE if the tagged message appears on none of them.
+
+### §RVT-OPT-2023: the design-option gap is NOT a 2026 gap (check + withdrawal; counts only)
+Withdrawn: "rvt-rs applies that filter for 2016 to 2023 saves, not this 2026 save" (§RVT-GAP QUERY RESULT). I had not run it.
+Check: the same public model exists as a Revit-2023 save (ids 99.8 % shared). Read with the six-patch reader, then
+counted products whose Tag is an ElementId that Revit puts in a non-primary design option. Log: private `opt2023_strict.log`.
+Control that can fail: the 2026 output must find the known 872. It finds 869 (3 carry no id in the name): the count works.
+| save | products with an id | in a non-primary option | in the primary option |
+|---|---|---|---|
+| Revit 2026 | 5,050 | 869 | 995 |
+| Revit 2023 | 5,094 | 869 | 995 |
+Same 869 on both: 425 mullions, 299 curtain panels, 109 walls, 36 air terminals. The reader's own note on the 2023
+save says "design options are applied for 2023" and names `in_non_primary_design_option` 8 times; on the 2026 save
+the note and the reason are absent. Same count on plain upstream head (`u1`), on the live pin (`y0`), on `u2` to `u6`.
+Reading: the rule exists and misses these on any release; on the 2026 save it is not applied at all. Not our patches.
+Not yet known: why these kinds pass (not looked for in the code). Upstream: #319 (closed) is the rule's issue; nothing posted.
