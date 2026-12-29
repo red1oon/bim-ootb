@@ -794,3 +794,35 @@ Rule: the claim holds if 2025 writes `BA` and not `B1`, `B4`, and 2026 the other
 | Revit 2026.1 | 18 | 126 | 6 | 6 | 0 |
 **verdict=PASS: the maintainer's account holds.** The two releases leave out different lines of the same file.
 Our output for this model is in the private tally (`§GRID25` lines); to be posted upstream on the owner's word.
+
+**STEP 2D SPEC 2026-12-29, written before the build (the 10 left: read from their refusal first).**
+Read first, from the board rows and the head's code:
+- **The 10 lost and not beams (8 AG, 2 S06) all carry one refusal: "stored normals do not follow the winding".** They
+  are the 10 meshes of step 1's R2 finding, not 0018's. Step 2c's line "the 8 AG are what 0018 closes" is withdrawn.
+- **0018 is upstream's now:** #2609 cuts the rows across a ruled component by its own walk (`ruled_rows`, up to
+  `ROW_STEPS`), in the branch 0018 changed. Triangles on the head with seven patches are under live's (15.85 against
+  15.97 million). 0018 is dropped, not re-cut.
+- Upstream's check (#2611): EVERY facet has a corner whose normal is on its winding side. Ours on live let one facet
+  in a hundred be against. Re-cut: upstream's facet test stays; a later class (not `FacetedTopology0`) may have at
+  most one facet in a hundred turned over. `FacetedTopology0`, upstream's own ground, keeps the whole rule.
+**Run:** reader `rvt-ifc-h4` = the seven-patch tree + this; 19 models, rows `u5`, against `u4`; then the board of all 19
+against live (`y0`). Private: `buildh4.log`, `allh4.log`, `boardh4.log`, `boardh4_lost.log`.
+**Rules (each can fail):**
+- R1 the 10 come back right: lost against live = the 38 beams and no other ("PASS but for the beams"); else FAIL, listed.
+- R2 no element right on `u4` is lost on `u5`: lost `u4` -> `u5` = 0.
+- R3 "stored normals do not follow the winding" 11 -> 1 over the 19 (live has 1). Any other count is stated.
+- R4 all 19 read, every exit 0, every board verdict PASS; a model with the same refusals and boxes = NO-OP for it.
+**STEP 2D RESULT 2026-12-29 (reader `rvt-ifc-h4`; rows `u5`; private `allh4.log`, `boardh4.log`, `boardh4_lost.log`):
+R1 PASS, R2 PASS, R3 PASS, R4 PASS. No product change yet: the pin and the eleven patches on `main` stand.**
+| all 19 models, 56,088 elements | live `y0` | seven patches `u4` | + this `u5` |
+|---|---|---|---|
+| right against Revit (the board) | 50,099 | 50,098 | **50,108** |
+| refusals | 331 | 328 | 318 |
+| stand-in boxes | 401 | 363 | 361 |
+| "stored normals do not follow the winding" | 1 | 11 | 1 |
+- **Against live: lost 38, all beams (S05 25, S12 13), won 47. verdict=PASS but for the beams.** Against `u4`: lost 0,
+  won 10 (8 AG, 2 S06). 17 models are NO-OP between `u4` and `u5`; 19 of 19 read, every exit 0, 19 boards PASS.
+- The stack on the head is seven: 0005, 0009, 0012, 0014 (with its tolerance), 0016, 0017, 0019. Not carried, and the
+  board lost nothing for want of them: 0013, 0015, 0018 (upstream's #2622, #2609 cover them). 0006 waits for upstream's.
+- **Next (step 2e, spec first):** 0016 judged by a board WITHOUT it (it moved no refusal count); then the pin, the wasm,
+  the witnesses, with the 38 beams stated as the one known loss or waited for.
