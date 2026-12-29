@@ -890,3 +890,23 @@ verdict=PASS, the cause is named.**
 - The add-in now also writes a facts table for EVERY element of a model (`facts|<rvt>|<out>`: class, category, design
   option, phases, group, level, host, family, type, box, its solids with volume and area at fine detail), so the next
   such question is read from disk. First run: the same sample, 23,765 rows, 0 failed, 8 s. Tables are private (USB).
+
+### §RVT-FACTS-2026-12-29: what Revit itself says about every element (Windows only; counts only here)
+DONE. Add-in TwinQuery (ours, Revit 2026.1, opens detached, never saves) wrote one row per element for 44 models:
+the 19 referee models and 25 older saves of Autodesk's samples (13 saved in 2023, 12 in 2025).
+`§FACTS_ROWS` 44 of 44, `failed=0` on every one, `isModified=False`, `saved=false`; 1,563,437 rows in all.
+Columns: class, category, design option and whether primary, phases, group, level, host, family, type, box,
+solids, volume, area, faces. The tables stay on the private disk and the luggage stick.
+Use: the Revit-only and class-differs gaps can now be asked of these tables on any machine; no return to Windows.
+
+Older saves against the 2026 saves (same ElementIds?): all 12 of the 2025 set and 5 of the 13 of the 2023 set
+are the same models as a referee model (95.1% to 100% of ids shared), so the referee exports we hold judge them.
+8 of the 2023 set are other models and have no referee.
+
+### §RVT-REF-2023 SPEC: Revit's own IFC for those 8 (written before the run)
+Question: can the board judge our read of the 8 Revit-2023 sample models that have no referee?
+Run: the trip's TwinExport add-in, unchanged, in Revit 2026.1, same `ifc_options.txt` as the 19; 8 job lines.
+PASS = `§TWIN_EXPORT ok=True` for both views of all 8 and `saved=false` on every close.
+FAIL = any `ok=False`, `FAILED`, or a missing file; that model is then stated as not judged, not retried blind.
+Limit stated up front: Revit 2026 upgrades a 2023 file in memory before it exports, so this referee is
+"2026's view of a 2023 save", the same as for the 5 that match.
