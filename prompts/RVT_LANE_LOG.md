@@ -778,3 +778,19 @@ against live (`y0`). Private: `buildh3.log`, `allh3.log`, `tris_h3.log`, `boardh
 - R4 **PASS**. R5 **FAIL lost 48**: 38 beams (upstream's 0006 to come) + 10 other (AG 8, S06 2).
 - One mesh passes at the wide limit and does not close: it keeps its box with that reason (live: 9).
 - Next (step 2d, spec first): re-cut 0018; read S06's 2; then 0013, 0015, 0016 each judged by a board WITHOUT it.
+
+## §RVT-GRID-2025 (2026-12-29): the three grid lines, exported by Revit 2025 itself
+**Spec, before the run.** Upstream #2547 (maintainer, 2026-12-28): a grid line alone in its direction is left out of a
+grid, and Revit 2025 and 2026 take the directions in a different order, so each leaves out other lines; "if you ever
+export that model with Revit 2025 itself, `B1`, `B4` and `BA` would settle it." The model is a Revit 2025 save; our
+referee export is Revit 2026.1's. Run: Revit 2025.4 (25.4.10.45, on this machine) opens the same file detached,
+exports IFC4 Reference View, closes without saving, by a 2025 build of the trip's add-in (Revit 2025 has no
+`IFCParameterTemplate`: the switches go as named options, by the exporter's source, tag IFC_v25.4.0, `UpdateOptions`).
+Rule: the claim holds if 2025 writes `BA` and not `B1`, `B4`, and 2026 the other way; any other outcome = it does not.
+**Result (the add-in's log: open 13 s, export ok=True 25 s, no dialog line, nothing saved):**
+| export | grids | axes | `B1` | `B4` | `BA` |
+|---|---|---|---|---|---|
+| Revit 2025.4 | 18 | 120 | 0 | 0 | 6 |
+| Revit 2026.1 | 18 | 126 | 6 | 6 | 0 |
+**verdict=PASS: the maintainer's account holds.** The two releases leave out different lines of the same file.
+Our output for this model is in the private tally (`§GRID25` lines); to be posted upstream on the owner's word.
