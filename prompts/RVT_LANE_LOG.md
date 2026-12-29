@@ -1004,3 +1004,17 @@ save says "design options are applied for 2023" and names `in_non_primary_design
 the note and the reason are absent. Same count on plain upstream head (`u1`), on the live pin (`y0`), on `u2` to `u6`.
 Reading: the rule exists and misses these on any release; on the 2026 save it is not applied at all. Not our patches.
 Not yet known: why these kinds pass (not looked for in the code). Upstream: #319 (closed) is the rule's issue; nothing posted.
+
+### §RVT-BOX-REGIONS RESULT (measure) and §RVT-BOX-REGIONS-HOLES SPEC (written before the code)
+Measure: on the 3 models, 48 of 48 "face regions need subdivision" come from ONE check: a plane face with regions
+whose parent or region has a second loop (an opening). (The first try printed `####`: the diagnostics mask digits;
+the tag was re-cut in letters. Tree hash the same before and after both builds.)
+Upstream already draws a plane face whole when its regions tile its single outline (RE-329); a face with a hole is
+refused before the tiling test is tried.
+Change (one file, the reader's `native_saved_mesh.rs`): read every loop of the parent and of each region; the tiling
+test runs on outline-less-holes areas (earcut with holes); the four tests of RE-329 are kept as they are.
+Fail closed as before: regions that do not tile keep the face refused.
+Unit test, with the controls that can fail: a region laid over the opening must NOT tile; half the face missing must
+NOT tile; a band with its hole filled in must NOT tile; two C shapes, the face itself, band plus inner must tile.
+PASS on the models = fewer elements refused for this reason on the 3 models, 0 elements newly refused, 0 new boxes;
+then the 19-model board with nothing lost. NO-OP = the 48 stay (the regions do not tile even with holes): then stated so.
