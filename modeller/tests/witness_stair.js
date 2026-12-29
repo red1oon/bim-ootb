@@ -99,7 +99,7 @@ async function main() {
   chk('S11 a wall across it is named; a wall it stands against is not', Fw && J(Fw.through) === J([wl[0]]) && Fw.walls >= 2, 'through=' + J(Fw && Fw.through) + ' the wall across=#' + wl[0] + ' the wall alongside=#' + wl[1] + ' walls judged=' + (Fw && Fw.walls));
   chk('S11 a top that arrives before the upper floor begins: said, and the stair stands', short.ok && Fs && Fs.topOff && !Fs.footOff && Fs.floorsAbove === 2 && !!row(short.ids[0]), J(Fs));
   const lid = (await O.commitGesture([slab([[58, 18], [70, 18], [70, 22], [58, 22]], 0.5), slab([[58, 18], [70, 18], [70, 22], [58, 22]], 3.5)])).ids, cov = await draw([60, 20], [61, 20]), Fc = cov.fit;
-  chk('S11 a floor above that lies over the flight: said (the program does not cut the opening yet)', cov.ok && Fc && Fc.covered && !Fc.topOff && !Fc.footOff && Fc.said.length === 1 && !Fg.covered, J(Fc && { covered: Fc.covered, said: Fc.said }) + ' the fitting stair covered=' + Fg.covered);
+  chk('S11 a floor above that lies over the flight: its opening is cut with the stair (witness_stair_hole.js), nothing said', cov.ok && Fc && J(cov.holes) === J([lid[1]]) && !Fc.covered && !Fc.topOff && !Fc.footOff && Fc.said.length === 0 && !Fg.covered && J(good.holes) === '[]', J(Fc && { covered: Fc.covered, said: Fc.said }) + ' the fitting stair covered=' + Fg.covered);
 
   // S12 "Edit type": the riser limit and the tread changed on the TYPE; every stair of the type follows, the one with no type does not
   const tv0 = await vol(t.ids[0]), nT = n(), z0 = await DP.commitTypeTyped(got[1], 'riser=0', {}), e1 = await DP.commitTypeTyped(got[1], 'riser=0.18', {}), T1 = calc(3.0, 0.18, 0.25, TAB.waist), a1 = [await vol(got[1]), await vol(got[2]), await vol(got[0])];
