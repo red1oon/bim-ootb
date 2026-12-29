@@ -826,3 +826,23 @@ R1 PASS, R2 PASS, R3 PASS, R4 PASS. No product change yet: the pin and the eleve
   board lost nothing for want of them: 0013, 0015, 0018 (upstream's #2622, #2609 cover them). 0006 waits for upstream's.
 - **Next (step 2e, spec first):** 0016 judged by a board WITHOUT it (it moved no refusal count); then the pin, the wasm,
   the witnesses, with the 38 beams stated as the one known loss or waited for.
+
+**STEP 2E SPEC 2026-12-29, written before the build (0016 judged by a board WITHOUT it).**
+0016 (envelope slack) applies on the head as cut, and in step 2a moved no refusal count (0 -> 0). A refusal count is
+not a body: the board judges. **Run:** reader `rvt-ifc-h5` = the step 2d tree with 0016 taken out (`git apply -R` of
+the patch as cut); 19 models, rows `u6`, against `u5`; the board of all 19. Private: `buildh5.log`, `allh5.log`,
+`boardh5.log`, `boardh5_lost.log`.
+**Rules (each can fail):**
+- R1 lost `u5` -> `u6` = 0 and lost against live = the 38 beams only: 0016 is dropped. Any element lost: 0016 stays.
+- R2 won `u5` -> `u6`: counted; an element right only WITHOUT the patch is a finding against it.
+- R3 all 19 read, every exit 0, every board verdict PASS. All 19 the same refusals and boxes and no row moved = NO-OP.
+**STEP 2E RESULT 2026-12-29 (reader `rvt-ifc-h5`; rows `u6`; private `allh5.log`, `boardh5.log`, `boardh5_lost.log`):
+R1 PASS, R2 none won, R3 PASS. 0016 is dropped. No product change yet.**
+- Without 0016: lost `u5` -> `u6` = 0, won 0; against live lost 38 (all beams), won 47, right 50,108, as with it.
+- All 19 models have the same refusals and boxes. 17 outputs are the same file but for the header; on the other two
+  (S10, S12) one body's volume moves in the 7th digit, same triangles, same verdict. So not a strict NO-OP: 2 rows of
+  56,088 move, none changes its verdict.
+- **The stack on the head is six: 0005, 0009, 0012, 0014 (with its tolerance), 0017, 0019.** Of the live eleven, five are
+  not carried: 0013, 0015, 0016, 0018 (the board lost nothing for want of them) and 0006 (upstream's is awaited).
+- **Next (step 3, spec first):** the six cut as patch files against `1778255e`; the pin; the wasm; the witnesses re-run;
+  the 38 beams stated as the one known loss, or 0006 re-cut if upstream's has not landed.

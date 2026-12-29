@@ -110,7 +110,7 @@ as shown in early rvt film"*.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-0. **Move the pin to upstream `1778255e`** (§RVT-PIN-1778255E; steps 0 to 2d done: seven patches, board lost 38 (all beams) won 47). Step 2e: judge 0016.
+0. **Move the pin to upstream `1778255e`** (§RVT-PIN-1778255E; steps 0 to 2e done: six patches, board lost 38 (all beams) won 47). Step 3: the pin itself.
 1. **The face grid, what is left** (WAITS on item 0: upstream #2609 rewrote this code) (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
    The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
    bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
@@ -209,7 +209,7 @@ until Revit parity is achieved."* The private half is the USB.
 | §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
-| §RVT-PIN-1778255E (steps 0 to 2d) | seven patches on the head: board right 50,099 -> 50,108, lost 38 (all beams), won 47 |
+| §RVT-PIN-1778255E (steps 0 to 2e) | six patches on the head: board right 50,099 -> 50,108, lost 38 (all beams), won 47 |
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
