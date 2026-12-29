@@ -209,7 +209,7 @@ until Revit parity is achieved."* The private half is the USB.
 | §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
-| §RVT-PIN-1778255E (steps 0 to 2e) · §RVT-GAP · §RVT-FACTS | six patches: right 50,099 -> 50,108, lost 38 (all beams), won 47 · the gap by cause · Revit's facts, 44 models |
+| §RVT-PIN-1778255E (0 to 2e) · §RVT-GAP · §RVT-FACTS · §RVT-BOX-REGIONS-HOLES | six patches 50,099 -> 50,108 · gap by cause · Revit's facts · 7th change 50,130. Log: ▶ RESUME ON UBUNTU |
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
