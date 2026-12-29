@@ -472,9 +472,9 @@ function _xfRot(track, fid, cx, cy, rad) {
 // push in the GEOM_CUT branch then takes it 1 cm past both faces, as for any flush void.
 function _planCentre(kernel, shape) { const b = kernel.getBoundingBox(shape, false); return [(b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2]; }
 function _throughVoid(kernel, shape, vd, k) {
-  const hb = kernel.getBoundingBox(shape, false), lo = k ? hb.ymin : hb.xmin, hi = k ? hb.ymax : hb.xmax;
+  const hb = kernel.getBoundingBox(shape, false), lo = [hb.xmin, hb.ymin, hb.zmin][k], hi = [hb.xmax, hb.ymax, hb.zmax][k];
   const a = vd.c1.slice(), b = vd.c2.slice(); if (a[k] <= b[k]) { a[k] = lo; b[k] = hi; } else { a[k] = hi; b[k] = lo; }
-  return { c1: a, c2: b };
+  return vd.yaw != null ? { c1: a, c2: b, yaw: vd.yaw } : { c1: a, c2: b };
 }
 function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyDrop) {
   const solids = new Map();
@@ -575,17 +575,17 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
     const key = key0 + sufOf(op.parent);                          // (+ §CUT-MOVE-KEY suffix of the feature this row writes)
     if (op.op_type === 'GEOM_CUT') {
       const pe = solids.get(op.parent); if (!pe) throw new Error('GEOM_CUT parent ' + op.parent + ' not found');
-      const ov = cutMoves.byCut[String(op.id)], thru = !!(P.void && P.void.through === 'host' && (P.void.k === 0 || P.void.k === 1));
+      const ov = cutMoves.byCut[String(op.id)], thru = !!(P.void && P.void.through === 'host' && (P.void.k === 0 || P.void.k === 1 || P.void.k === 2)), ck = P.void && P.void.late ? key + '@' + pe.hash : key;   // §STAIR-HOLE (SPEC_STAIRS.md §3a): a late cut is keyed by the solid it cuts
       if (track) {   // §WALL-XF: the host's placement when it was cut (+ §PARAM-THROUGH: the void this fold subtracts, for the IFC opening)
         const rec = Object.assign({ parent: op.parent }, _xfOf(track, op.parent));
         if (thru) rec.void = _throughVoid(kernel, pe.shape, ov ? CutMove.applyOverrides(P.void, ov) : P.void, P.void.k);
         track.at.set(String(op.id), rec);
       }
-      if (shapeCache.has(key)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(key), hash: key }); continue; }
+      if (shapeCache.has(ck)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(ck), hash: ck }); continue; }
       _stats.rebuilt++;
       const v = (a) => ({ x: a[0], y: a[1], z: a[2] });
       let vd = ov ? CutMove.applyOverrides(P.void, ov) : P.void;   // §CUT-MOVE/§CUT-RESIZE: the void at its net-overridden place
-      if (thru) { vd = _throughVoid(kernel, pe.shape, vd, P.void.k); console.log('§PARAM-THROUGH cut=' + op.id + ' parent=' + op.parent + ' k=' + 'xy'[P.void.k] + ' extent=[' + vd.c1[P.void.k].toFixed(6) + ',' + vd.c2[P.void.k].toFixed(6) + ']'); }
+      if (thru) { vd = _throughVoid(kernel, pe.shape, vd, P.void.k); console.log('§PARAM-THROUGH cut=' + op.id + ' parent=' + op.parent + ' k=' + 'xyz'[P.void.k] + ' extent=[' + vd.c1[P.void.k].toFixed(6) + ',' + vd.c2[P.void.k].toFixed(6) + ']'); }
       // §CUT-THROUGH (MODELLER_MASTER §SESSION 2026-09-30b — Witness: W-E2E-SLIDE-REAL E3): a void face FLUSH with the parent's
       // bounding face (|Δ| < 0.1 mm — an authored IFC opening is exactly as deep as its wall; a door starts at the wall base)
       // is pushed 1 cm OUTWARD before the boolean. The removed region INSIDE the parent is identical (the push is outside
@@ -605,7 +605,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
       }
       const cut = kernel.cut(pe.shape, void_);
       kernel.release(void_);                          // local intermediate (parent is cached → NOT released)
-      shapeCache.set(key, cut); solids.set(op.parent, { shape: cut, hash: key });
+      shapeCache.set(ck, cut); solids.set(op.parent, { shape: cut, hash: ck });
     } else if (op.op_type === 'GEOM_CUT_MOVE') {       // §CUT-MOVE: folded at ITS CUT's position via the pre-scan above
       continue;                                        // (a no-op here; never a leaf, never a parent lookup)
     } else if (op.op_type === 'GEOM_CUT_RESIZE') {     // §CUT-RESIZE: folded at ITS CUT's position via the pre-scan above

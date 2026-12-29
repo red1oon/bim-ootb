@@ -714,10 +714,10 @@
       const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : null, fbg = window.__arcFidByGuid || null;
       const feats = new Set(sel.map(S));
       sel.forEach(s => (R && R.rideClosure ? R.rideClosure(s) : []).forEach(k => { if (creating.has(S(k)) && !feats.has(S(k))) { feats.add(S(k)); out.fillings.push(k); } }));
-      const cuts = new Set(), tied = active.filter(o => o.op_type === 'GEOM_CUT' && o.p && o.p.slide && o.p.slide.fillingFid != null);
+      const cuts = new Set(), tieOf = c => !c.p ? null : c.p.stair != null ? c.p.stair : c.p.slide ? c.p.slide.fillingFid : null, tied = active.filter(o => o.op_type === 'GEOM_CUT' && tieOf(o) != null);   // §STAIR-HOLE (SPEC_STAIRS.md §3a): a stair takes its holes
       const isActive = id => activeIds.has(S(id));   // §COMMIT-TAIL: a set, not a scan per lookup
       Array.from(feats).forEach(f => {
-        tied.forEach(c => { if (S(c.p.slide.fillingFid) === f) cuts.add(S(c.id)); });
+        tied.forEach(c => { if (S(tieOf(c)) === f) cuts.add(S(c.id)); });
         const via = idx && idx.viaOf ? idx.viaOf[f] : null;
         if (via != null && isActive(via)) cuts.add(S(via));
         if (idx && idx.pairs && fbg) idx.pairs.forEach(p => {

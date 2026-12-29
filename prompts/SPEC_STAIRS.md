@@ -48,11 +48,31 @@ Owner 2026-12-27, one detail at a time, then: "decide for me, as your logic is a
 | An IfcStairType written with its first stair; the next stair typed the same uses it | BUILT · S4 S10 |
 | Export: IfcStair (no body) holding one IfcStairFlight (the solid; risers, treads, riser height, tread length stated) | BUILT · S10 |
 | Decision 6, placed and flagged: through a wall, foot off its floor, no floor to arrive on. Said in the status line, a toast and `§STAIR-FIT`; judged on the meshes on screen | BUILT · S11. NOT in the "What this edit did" panel (that panel is the grid move's); a wall is named by its number, not yet by its name |
-| Decision 3, the hole in the slab above | **NOT BUILT.** Until it is, a floor above that lies over the flight is SAID (`floor-above-over-it`, S11). What it needs: a cut whose void is turned with the flight (`void.yaw` is made for walls: check it on a slab first), written in the stair's gesture, and a rule that the cut follows the stair when it moves or goes (a door's cut follows through `slide.fillingFid`; see `bonsai_itemdrag.js copyRows`) |
+| Decision 3, the hole in the slab above (§3a) | BUILT 2026-12-30 · W-STAIR-HOLE H1 to H10 · W-STAIR-PAGE P5 P6. Where the floor cannot be cut (an opened file's floor that is not a plain box) the stair stands and the floor is named |
 | "Edit type": riser limit and tread on the type, every stair of it follows; the same typed on one stair | BUILT · S12 (the first run of S12 was red: the type edit was refused, the stair's own list of editable values lacked them) |
 | Mirror of a stair; copy and paste of a stair; rails, landings, turns; stair types read from an opened file; the ModellerGuide's words | NOT in this step |
 
 The fit check's four distances are decided here, not measured: a wall counts when its plan reaches more than 0.02 m into the flight's and they share more than 0.05 m of height; a floor serves a level when its top is within 0.5 m below it and 0.05 m above it.
+
+## §3a The hole in the slab above (decision 3) — spec, 2026-12-30
+**Rule: the hole is not a shape of its own. It is the flight's plan, read from the stair on every fold.** So it cannot be left behind: whatever changes the stair (its width, riser limit or tread, its type, a level, a move, a turn, a mirror) changes the hole with no row of its own.
+- **The row:** one `GEOM_CUT { parent: <floor>, stair: <stair id>, void: {c1, c2, yaw?, through:'host', k:2} }` per floor cut, in the stair's own gesture (one undo). `void` is the hole as placed; the fold replaces it. The tie is `stair`, NOT `slide.fillingFid`: that one makes a host / filling pair (a door rides its wall, goes with it when it is deleted); a stair does not ride the floor above it.
+- **What it is:** `stair_geom.js hole(P, moves)`: the footprint (run x width) of the stair's effective parameters, carried through the stair's own moves in order; a quarter turn gives a plain box, any other a box with `yaw`. A motion that leaves no rectangle (a slanted stretch) returns null: the hole stays as placed, and the log says so.
+- **Its height:** through the floor whatever its thickness (`through:'host'` on z, the worker's own rule for a wall's thickness).
+- **When it is cut:** LAST, after every move of the floor, in world coordinates (`bonsai_kernel.js stairHoles`, beside `splitReorder`). A floor that is moved or stretched later keeps its hole over the stair, with no inverse frame to compute. Its cache key names the solid it cuts. Exception: a later row that picks an edge or a face of that floor by number (fillet, shell, draft, array): the cut then stays at its place in the log, or the numbers would mean other edges.
+- **Which floors:** every floor of the level above (`fit()`'s own rule: its top within 0.5 m below the level and 0.05 above) whose plan lies over the flight's. A structural slab and its finish are both cut. A floor that already has its opening there is not.
+- **Where it cannot cut** (`Bonsai.canCut` says no: an opened file's floor that is not a plain box): the stair is placed and the floor is named.
+- **Deleting:** the stair takes its holes; the floor takes the cut and leaves the stair.
+- **In the file:** one IfcOpeningElement + IfcRelVoidsElement per floor; no IfcRelFillsElement.
+- **Not in this step:** a floor drawn, or a stair moved under another floor, AFTER the stair was placed gets no hole by itself; copy and paste of a stair.
+- **Found on the way, mended (every drawing tool):** the first element drawn on a storey, or with a new type, writes that level / type row; Ctrl+Z took the row and the two lists still named it, so the next click was refused (`no-rise`, `no-target`). The lists are filled again when the log loses what they name (`designer_wall.js _dropGone`); a storey of the opened model stays chosen.
+- **Witness: W-STAIR-HOLE** `modeller/tests/witness_stair_hole.js`. ISSUE: a stair led up to a closed floor.
+
+## §4a Results of the hole (2026-12-30, branch `feat/stair-slab-hole`, on the Windows machine's WSL)
+- **W-STAIR-HOLE** 23 / 0; RED control `MODELLER_SRC=<main>/modeller`: 0 / 20. Floor volume 28.170000 against 28.170000 at 0, 90 and 30 degrees; after a type edit, a move, a turn of 40 degrees, a move of the floor, a level raised to 3.6; saved and reopened; 5 openings in the file.
+- **W-STAIR-PAGE** 7 / 0: under the Duplex's own upper floor the slab and its two finishes are opened (`cut=[48,118,121]`), one Ctrl+Z closes them.
+- **W-STAIR** 28 / 0 (its S11 "not cut yet" now reads "cut").
+- **Measured:** of an opened file's floors, those the program can cut: Duplex 18 of 21, SampleHouse 1 of 2 (`Bonsai.canCut`: plain boxes and layered bodies). The others are named, not cut.
 
 ## §4 Results (2026-12-27, local commits on `feat/stairs-straight-flight`, not pushed)
 - **W-STAIR** `modeller/tests/witness_stair.js`: 28 / 0. RED control `MODELLER_SRC=<main>/modeller`: 0 / 1 (S0). The witness's volumes come from its own arithmetic, not from `stair_geom.js`.
