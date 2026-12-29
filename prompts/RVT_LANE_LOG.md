@@ -1069,3 +1069,20 @@ tile the face, and the fail-closed rule is right to refuse. Left refused; no all
 Refused 318 -> 296, boxes 361 -> 339. NO-OP on 16 models: same refusals, same boxes, same output size to the byte.
 The change is the seventh in the stack. Whole diff on the head: private `runs/boxes3/h6_whole.diff`.
 Not done: cut as a patch file with its number; `rustfmt`; offered upstream (held: owner's triple-sure rule).
+
+### §RVT-BOX-SAMPLE: measure, then SPEC (written before the code)
+Group 2 of the boxes: "boundary sample was discarded by triangulation" (37 elements, 7 types). After earcut, an
+outline point that no triangle keeps must lie on a triangle's edge, or be the twin (within 1e-7 ft) of a kept point.
+Measure (diagnostic build, tree hash the same before and after; 2 models, 46 faces):
+| faces | the left-out point is | from the nearest kept point |
+|---|---|---|
+| 24 | a second copy of a corner | 0.056 micrometres (1.8e-7 ft: just past the 1e-7 twin rule) |
+| 18 | a point beside a 1.2 mm edge, on a face of 172 points with 17 left out | 0.052 mm |
+| 4 | a stray point | 3.6 to 20 mm |
+Upstream already names the distance under which two points are one vertex to Revit: `SAME_VERTEX_FEET`, 0.16 mm,
+`Application.VertexTolerance` (#2622). 42 of 46 are within it; the 4 are far outside.
+Change (one line of logic): a left-out sample within `SAME_VERTEX_FEET` of a kept point is there already.
+Nothing else: the area check after it still refuses a face its triangles do not cover.
+Unit test, controls that can fail: a sample 0.43 mm off stays refused; a sample beside a point no triangle keeps stays refused.
+PASS = fewer refused for this reason, 0 newly refused, and the 19-model board against `u7` with 0 lost.
+Watch: a point dropped on one face but kept on the face beside it can leave the body open; the board's lost column shows it.
