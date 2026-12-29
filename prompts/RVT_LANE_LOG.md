@@ -968,3 +968,24 @@ re-saved copy. Not yet boarded; no Revit needed for that.
 | design-option answer for one model | 1 | luggage stick |
 | grid-line answer, Revit 2025 against 2026 | 1 | posted upstream |
 Not obtained: 147 project files that live only in a former colleague's cloud folder (not signed in; left alone).
+
+### §RVT-BOX-LEFT: the elements still drawn as a box (u6, 19 models; counts only)
+Owner 2026-12-29: "Can we continue resolving still blocky here?" Logs: private `runs/boxes3/box_causes_u6.log`, `box_types_u6.log`.
+431 rows carry the box flag. 157 are roof and stair wholes drawn by their parts (Revit gives them no body either: right).
+**274 are real boxes**, every one found in Revit's facts, from **62 distinct Revit types**. By the reader's first reason:
+| reason | elements | types | largest type | mostly |
+|---|---|---|---|---|
+| face regions need subdivision | 45 | 4 | 21 | specialty equipment, one model has 42 |
+| boundary sample was discarded by triangulation | 37 | 7 | 18 | communication devices, plumbing fixtures |
+| disconnected UV boundary | 29 | 5 | 15 | pipe insulation (20 of them already within the bar as a box) |
+| missing rectangular trim side | 26 | 6 | 14 | fire alarm devices, light fixtures |
+| disconnected parametric trim in model coordinates | 24 | 1 | 24 | one generic family |
+| unqualified collapsed ruled profiles | 23 | 5 | 12 | plumbing fixtures |
+| 15 other reasons | 90 | 38 | 8 | mixed (a type can fall under two reasons: 66 by row, 62 distinct) |
+
+### §RVT-BOX-REGIONS SPEC (measure only, written before the run)
+Question: the same words are raised at about 20 checks (a plane face whose regions do not tile, a cylinder face
+with regions, a parametric face with regions). Which check stops the 45?
+Run: a diagnostic build whose only change is the source line added to that message; the tree is restored after
+(hash of the diff before and after printed); 3 models read. No board, no output kept.
+Result wanted: elements per check. INCONCLUSIVE if the tagged message appears on none of them.
