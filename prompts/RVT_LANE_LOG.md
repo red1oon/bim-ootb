@@ -1138,3 +1138,15 @@ TRIAL change (one check, `native_parametric_mesh.rs`): a side with no edge passe
 (the same 1e-9 ft test upstream uses), on any surface and either axis; anything else is refused as before.
 Lesson applied: this is the "what does it fail next" step. Result wanted from the trial: on the 2 models, how many
 leave the refusal, and what stops them next. Only a gain there earns the unit test and the 19-model board.
+
+### §RVT-BOX-TRIMSIDE TRIAL RESULT: the check passes for all 26, and all 26 stop at the next one. Not carried; next step named
+Trial reader `rvt-ifc-t8` (tree restored after, hash kept). Against `u7`:
+| model | before | after |
+|---|---|---|
+| EL | 22 x missing rectangular trim side (19 of them also: too many trim loops) | 22 x surface normal is singular (19 also: too many trim loops) |
+| S12 | 4 x missing rectangular trim side | 4 x surface normal is singular |
+0 drawn. As the lesson said: where a side is one point, the surface's normal at that point has no direction, and
+the mesher refuses it. Upstream draws a revolution's pole, so a rule for a normal at a collapsed point exists
+for that kind; the pair to bring together is (a) this trial's check and (b) that pole rule for a cone's apex, a ruled
+patch whose profiles start at one point, and a Hermite patch pinched at one end. Then the 19 with "too many trim
+loops" need that looked at as well. Whole trial diff: private `runs/boxes3/t8_whole.diff`. Needs no Revit.
