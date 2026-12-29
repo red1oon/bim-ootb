@@ -727,3 +727,21 @@ against `u2` (step 1) and `y0` (live). Private `runs/boxes3/`: `buildh2.log`, `a
 - Elements now equal live on all 19. Still open against live: beams refused 38 (waits for upstream's 0006),
   "samples disagree" 31 alone (0015, 0017), "shared curved edge leaves adjacent plane" 12 (0013), AG boxes 18 of 3.
 - verdict=MEASURED. No board yet: a count of boxes is not a judgement of bodies.
+
+**STEP 2B 2026-12-29: the board of all 19 on the six-patch output (`u3`) against live (`y0`).**
+Spec, written before the run: the hardened board (`boardx.sh`, Revit 2026.1's own export as referee) on each `u3` output;
+an element is LOST where live has it right on its own bar and `u3` does not, WON the other way. Rule: lost 0 = PASS;
+any lost = FAIL, each named by model, class and what it is now, so the patch still owed is read from the losses,
+not guessed. A model with no rows on either side = INCONCLUSIVE. Private: `boardh2.log`, `boardh2_lost.log`.
+**Result (19 of 19 judged, every board verdict PASS, 56,088 elements):** right 50,099 live -> 50,074; **lost 72, won 47.
+verdict=FAIL lost 72**, and the 72 are three known things:
+| lost | where | now | owed |
+|---|---|---|---|
+| 38 | beams, S05 25 + S12 13 | a body off its bar | 0006: accepted upstream, lands there changed; not re-cut by us |
+| 32 | AG, proxies | a box | 0017 (with 0015's mark): "samples disagree", 0.17 to 0.22 mm, over upstream's vertex tolerance |
+| 2 | S06, proxies | a box | to be read: 0015 or 0017 |
+Won 47: S12 11, S09 10, S08 9, S06 6, LC 6, S 2, S10 1, A 1, AG 1. 13 models: lost 0, won 0 or more.
+- **0013 and 0018 show no loss without them** (upstream #2622 takes a sample within one vertex tolerance, #2609 cuts a
+  straight generator once): candidates to DROP, not re-cut. 0016 stays until a board without it says the same.
+- Next (step 2c, spec first): re-cut 0017 with 0015's mark for AG's 32 and S06's 2; board again; then the pin, the
+  wasm and the witnesses with the beams' 38 either waited for or stated as the one known loss.
