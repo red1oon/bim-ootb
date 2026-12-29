@@ -692,3 +692,38 @@ The two re-cut patches are private until then (`runs/boxes3/pin1778/`, and on th
 **Kept off this machine too (2026-12-29, owner: *"move to USB all valuables and findings with summarised prompts only to
 GitHub"*):** the USB's `rvt_luggage/windows_side_2026-12-29/` holds this side's kit, logs, the re-cut patches, both
 readers and the `u1` / `u2` outputs, with a hash list and a README. Git holds this log and the lane index, counts only.
+
+**STEP 2A SPEC 2026-12-29, written before the build (the four patches that apply as cut; no product change yet).**
+Upstream first (rule 14): head is still `1778255e`. In #2547 the maintainer accepted two of ours, to land changed and
+co-authored: the Level (0009) and the beams (0006, with two more checks: the mesh closes, a sloping beam is cut square).
+Neither is on `main` yet. So: **0009 is carried as cut until it lands; 0006 is NOT re-cut by us**, the 38 beams wait for
+upstream's own version (dropped from this move, counted each run as "beams refused").
+**Run:** reader `rvt-ifc-h2` = `1778255e` + re-cut 0005, 0014 + 0009, 0012, 0016, 0019 as cut; the 19 models, rows `u3`,
+against `u2` (step 1) and `y0` (live). Private `runs/boxes3/`: `buildh2.log`, `allh2.log`, `tris_h2.log`.
+**Rules (each can fail):**
+- R1 (0009) public S08 storeys: 0 on `u2` -> 14 on `u3`, as on `y0`. Element count of S08 printed beside it.
+- R2 (0012) refusals naming "malformed ruled-surface edge": 26 on `u2`; counted on `u3`. Same count = NO-OP.
+- R3 (0016) refusals naming "surface coordinates outside envelope": counted on `u2` and `u3`; 0 on both = NO-OP here
+  (upstream's own change may already cover it: then 0016 is a candidate to drop, decided on the board, not here).
+- R4 (0019) triangles of all 19: 17.88 million on `u2`; lower on `u3`, with no refusal changed by it. Same = NO-OP.
+- R5 no model refused, every exit 0.
+- Boxes of all 19 printed for `y0` / `u2` / `u3`: not a pass rule. Whether a body is RIGHT is the board's, step 3.
+
+**STEP 2A RESULT 2026-12-29 (read from `tris_h2.log`; reader `rvt-ifc-h2`, six of our patches on `1778255e`).**
+| all 19 | `y0` live | `u2` step 1 | `u3` six patches |
+|---|---|---|---|
+| refusals | 331 | 354 | 352 |
+| stand-in boxes | 401 | 372 | 379 |
+| elements / with geometry | 55,713 / 55,260 | 55,541 / 55,016 | 55,713 / 55,261 |
+| triangles | 15.97 M | 17.88 M | 15.85 M |
+| size | 1,046 MB | 756 MB | 696 MB |
+- R1 (0009) **PASS**: S08 storeys 0 -> 14, as live; its elements 5,910 -> 6,082, as live. No other model's storeys move.
+  Boxes rise 372 -> 379 for it: S08 33 -> 41, the elements that came back bring their boxes (live has 50 there).
+- R2 (0012) **MOVED** 26 -> 0. The 19 keep their other reason ("missing rectangular trim side; too many trim loops").
+- R3 (0016) **NO-OP on the refusal count** (0 -> 0): the head never states "outside envelope" for these (live: 25).
+  Whether 0016 still changes a body is the board's to say; until then it stays in the stack.
+- R4 (0019) **LOWER**: 17.88 -> 15.85 million, under live's 15.97. One model rises (S07: one body newly drawn).
+- R5 **PASS**: 19 of 19 read, every exit 0. 14 models have the same refusals and boxes as step 1.
+- Elements now equal live on all 19. Still open against live: beams refused 38 (waits for upstream's 0006),
+  "samples disagree" 31 alone (0015, 0017), "shared curved edge leaves adjacent plane" 12 (0013), AG boxes 18 of 3.
+- verdict=MEASURED. No board yet: a count of boxes is not a judgement of bodies.
