@@ -1120,3 +1120,21 @@ Left refused. 20 of the 29 are already within the bar as a box.
 | the other 18 reasons | 163 | not looked at |
 Method that held: tag the message (letters, the diagnostics mask digits), read ONE model, measure the distance
 in millimetres BEFORE writing a fix, and find the next check a face fails before counting on the first.
+
+### §RVT-BOX-TRIMSIDE: group 4 measured (26 boxes: fire alarm devices, light fixtures), then a TRIAL spec
+"missing rectangular trim side": a face whose edges all lie on the sides of its parameter rectangle, with one side
+that has no edge. Upstream lets that pass only for a horizontal side of a surface of revolution, or of a ruled
+surface with a point profile, and then checks the side is one point in space.
+Measure (diagnostic build, tree hash kept; 2 models, 56 faces), the side with no edge sampled at 9 places:
+| faces | surface | side | length of that side in space | to the side across |
+|---|---|---|---|---|
+| 19 | ruled | u = max | 0.0000 mm | 9.0 mm |
+| 6 | ruled | u = min | 0.0000 mm | 42.4 mm |
+| 19 | Hermite | u = min | 0.0000 mm | 13.6 mm |
+| 12 | cone | v = min (its apex) | 0.0000 mm | 2.9 mm |
+56 of 56: the side is ONE POINT in space. So no edge is missing; the kind of surface and the side are simply not on
+upstream's list. Not a seam: the side across is millimetres away.
+TRIAL change (one check, `native_parametric_mesh.rs`): a side with no edge passes where it is one point in space
+(the same 1e-9 ft test upstream uses), on any surface and either axis; anything else is refused as before.
+Lesson applied: this is the "what does it fail next" step. Result wanted from the trial: on the 2 models, how many
+leave the refusal, and what stops them next. Only a gain there earns the unit test and the 19-model board.
