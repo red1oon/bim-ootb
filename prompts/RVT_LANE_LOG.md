@@ -943,3 +943,28 @@ The control that can fail: if a copy stalls too, the "upgraded in memory" cause 
 shows 2 models that opened in 292 s and 1,003 s (an upgrade in memory) and then exported `ok=True`. So an upgrade
 in memory does not by itself hang the export. What stands: a re-saved copy exported once where the original
 hung twice. Run 4 is therefore a workaround under test, cause unknown; its control (a copy that hangs) is unchanged.
+
+### §RVT-FACTS pass 2: RESULT
+27 of 27 models (the 19 referee models and the 8 Revit-2023 samples), `failed=0`, nothing saved; 1,226,567 rows.
+49 parameter columns, looked up on the element, then on its type. Filled values, a few of the 49:
+`Export Type to IFC As` 1,472, `Type IFC Predefined Type` 750, `Export to IFC` 336,954, wall `Base Constraint` 4,677,
+`Structural Usage` 11,636, room `Upper Limit` 1,354, `System Classification` 54,276. `Export to IFC As` and
+`IFC Predefined Type` on the instance: 0 (not set on any instance in these models).
+
+### §RVT-REF-2023 RUN 4: RESULT, PASS
+`§RESAVE_SAVED` 8 of 8 (copies in the kit folder). Source files: SHA-256 the same before and after, 13 of 13 in the
+folder, file dates unchanged. (The run's own line printed `same=False`: the "before" list had been written in a
+code page that turned three Japanese file names into question marks. Re-compared by hash: 13 of 13 equal.)
+`§TWIN_EXPORT ok=True` 16 of 16 (two views each), `§TWIN_DONE`, no dialog, no failure line. Copies open in 0 to 2 s.
+So the workaround holds 9 times of 9 (these 8 and the one on 2026-12-22); the cause of the stall is still not known.
+For the board: our reader reads the ORIGINAL Revit-2023 file; the referee is Revit 2026's export of its own
+re-saved copy. Not yet boarded; no Revit needed for that.
+
+### Windows side: what is in hand, so the fixing needs no return
+| thing only Revit could give | models | where |
+|---|---|---|
+| Revit's IFC, two views | 19 referee + 8 Revit-2023 samples | luggage stick |
+| facts table, one row per element | 44 (pass 1), 27 with 49 parameters (pass 2) | luggage stick |
+| design-option answer for one model | 1 | luggage stick |
+| grid-line answer, Revit 2025 against 2026 | 1 | posted upstream |
+Not obtained: 147 project files that live only in a former colleague's cloud folder (not signed in; left alone).
