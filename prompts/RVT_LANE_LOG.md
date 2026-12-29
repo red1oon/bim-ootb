@@ -645,3 +645,50 @@ private `allup.log`, `tris_up.log`): MEASURED, 19 of 19 read, every exit 0. No p
   and 0014 on the head (they answer 236 and 27 of the new refusals and are a switch and one binding), read the 19
   again as rows `u2`, then 0006, 0015, 0017, 0018 one at a time, each judged on the board against `y0`: lost 0.
   0009, 0012, 0016, 0019 apply as cut; each still needs its own witness on the head before it is kept.
+
+**STEP 1 SPEC 2026-12-29, written before the build (re-cut 0005 and 0014 on the head; no product change yet).**
+Read in the head's code first:
+- 0005: three of its four files take the patch as cut. In `native_parametric_mesh.rs` the area check (1e-6) lands;
+  the mark on a loosely joined Hermite loop is placed again by hand, the same line; **the mark on "a narrow strip
+  left out" is dropped**: upstream #2622 made that step the default reader's own, so it is no recovery any more.
+- 0014: upstream #2611 now reads one normal a point with its own check (`point_normals_follow_winding`, every facet
+  with at least one corner on its winding side) and keeps the points shared, but lets only `FacetedTopology0` past
+  the binding stop. **Ours shrinks to one condition:** a later class with one normal a point passes the stop and
+  takes upstream's path and upstream's check. Our own check (at most one facet in a hundred against) goes.
+**Run:** reader `rvt-ifc-h1` = `1778255e` + these two, the 19 models, rows `u2`, against `u1` (plain head) and `y0`
+(live). Private `runs/boxes3/`: `buildh1.log`, `allh1.log`, `tris_h1.log`; the two re-cut patches `pin1778/`.
+**Rules (each can fail):**
+- R1 the Hermite stop: "unsupported surface HermiteSurf" 236 on `u1` -> 0 on `u2`, as on `y0`. Any left is counted.
+- R2 the binding stop: "unsupported normal binding" 27 -> 0. A mesh upstream's check now refuses where ours let it
+  through shows as "stored normals do not follow the winding": counted, a finding, since the check is not ours now.
+- R3 no model is refused, no exit but 0; a model whose refusals are the same on `u1` and `u2` = NO-OP for it.
+- R4 boxes of all 19: printed for `y0`, `u1`, `u2`. Expected under `u1`'s 481; under `y0`'s 401 only if upstream's
+  own gains hold beside our two. Not a pass rule: the board judges a body, a count of boxes does not.
+- Not judged here: whether a body drawn is RIGHT. That is the board against `y0`, lost 0, once the stack is whole.
+**STEP 1 RESULT 2026-12-29 (reader `rvt-ifc-h1`; rows `u2`; private `allh1.log`, `tris_h1.log`): R1 PASS, R2 PASS with a
+finding, R3 PASS (19 of 19 read, every exit 0). No product change: the pin and the eleven patches on `main` stand.**
+| all 19 models | live `y0` (old pin + 11) | plain head `u1` | head + 0005 + 0014 `u2` |
+|---|---|---|---|
+| refusals | 331 | 496 | 354 |
+| stand-in boxes (the reader's own count) | 401 | 481 | **372** |
+| the Hermite stop | 0 | 236 | 0 |
+| the binding stop | 0 | 27 | 0 |
+| "stored normals do not follow the winding" | 1 | 1 | 11 |
+| the files' size | 1,046 MB | 711 MB | 756 MB |
+- **With two of the eleven patches the head already has fewer boxes than the live stack** (372 against 401): upstream's
+  own gains hold beside ours. Fewer than `y0`: public S08 50 -> 33, S09 10 -> 0, S12 32 -> 22, S06 20 -> 17, LC 3 -> 0,
+  S 14 -> 12. More than `y0`: AG 3 -> 18 (the ground of 0015 and 0017, not re-cut yet), A 137 -> 138. Same: the rest.
+- **R2's finding:** of the 27 meshes past the binding stop, 17 are drawn and 10 are refused by upstream's own check
+  (every facet must have a corner on its winding side; ours let one facet in a hundred be against). The check is
+  upstream's now. Whether to bring our looser rule back for these 10 is step 2's question, with the board.
+- 9 models are NO-OP between `u1` and `u2` (same refusals, same boxes); no element appears or goes on any of the 19.
+- The 6 railings keep their stop, as 0005 means them to. Triangles rise 16.32 -> 17.88 million: bodies drawn again.
+- **Still open on `u2`, each a patch not re-cut yet:** beams 38 under upstream's two beam reasons (0006); "shared edge
+  surface samples disagree" 34 against 6 (0015, 0017); public S08 still has 0 storeys (0009 applies as cut: try first).
+- **Not judged:** whether the bodies drawn are RIGHT. No board was run in steps 0 and 1; "372" is a count of boxes.
+**Step 2 (its own spec, next):** 0009, 0012, 0016, 0019 as cut (one build, read, S08's storeys), then 0006, 0013, 0015,
+0017, 0018 re-cut one at a time; then the board of all 19 against `y0`, lost 0; then the pin, the wasm, the witnesses.
+The two re-cut patches are private until then (`runs/boxes3/pin1778/`, and on the owner's USB, see below).
+**Kept off this machine too (2026-12-29, owner: *"move to USB all valuables and findings with summarised prompts only to
+GitHub"*):** the USB's `rvt_luggage/windows_side_2026-12-29/` holds this side's kit, logs, the re-cut patches, both
+readers and the `u1` / `u2` outputs, with a hash list and a README. Git holds this log and the lane index, counts only.
