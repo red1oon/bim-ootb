@@ -107,11 +107,13 @@ as shown in early rvt film"*.
 - **Upstream:** rvt-rs #2547 open. 2026-12-28 he takes 0009 and 0006 in (0006 with two more checks: mesh closed,
   sloping beam cut square); the owner's yes to Apache-2.0 is posted. His next; when they land: move the pin, measure,
   drop ours. Also his: insulated pipes (61 on Plumbing), point normals (`feat/terrain`, our 0014). He asks a Revit 2025
-  export for grids B1, B4, BA. `main` is 6 past the pin. Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
+  export for grids B1, B4, BA. `main` is 22 past the pin (§6 item 0). Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **The face grid, what is left** (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
+0. **Move the pin to upstream `1778255e`** (rule 14; §RVT-PIN-1778255E). Step 0 done: plain head reads 19 of 19, refusals
+   331 -> 496, files 32 % smaller, 7 of our 11 patches no longer apply. Step 1, spec first: re-cut 0005 and 0014, read again.
+1. **The face grid, what is left** (WAITS on item 0: upstream #2609 rewrote this code) (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
    The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
    bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
    were then read (§RVT-REV-GRID): round the tube an elbow makes 40 steps where its bar asks 16, the cylinder's
@@ -211,6 +213,7 @@ until Revit parity is achieved."* The private half is the USB.
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
+| §RVT-PIN-1778255E (step 0) | plain upstream head against our stack: boxes 337 -> 417, no patch dropped, re-cut next |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
