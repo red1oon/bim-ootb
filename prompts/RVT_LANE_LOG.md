@@ -938,3 +938,8 @@ SPEC run 4: job `resave|<rvt>|<copy under the kit folder>` (TwinQuery v5): open 
 Refuses a target outside the kit folder, an existing target, a workshared model. Then TwinExport, unchanged, on the copies.
 PASS = `§RESAVE_SAVED` 8 of 8, the 8 source files' SHA-256 the same before and after, `§TWIN_EXPORT ok=True` 16 of 16.
 The control that can fail: if a copy stalls too, the "upgraded in memory" cause is wrong and is withdrawn here.
+
+**Withdrawn (same day): "common factor in 3 of 3: upgraded only in memory" is not a cause.** The 2026-12-22 log
+shows 2 models that opened in 292 s and 1,003 s (an upgrade in memory) and then exported `ok=True`. So an upgrade
+in memory does not by itself hang the export. What stands: a re-saved copy exported once where the original
+hung twice. Run 4 is therefore a workaround under test, cause unknown; its control (a copy that hangs) is unchanged.
