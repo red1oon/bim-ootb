@@ -596,3 +596,52 @@ latest, guard hooks in, dry push OK.
 
 **Revit seen:** 2023, 2025 and 2026 installed; not started in this session. **Study tree:** set up from the carried
 patch on the pin (3 files changed). **Not done here:** the public twelve were not re-summed; no board but S02's.
+
+## §RVT-PIN-1778255E — SPEC 2026-12-29, step 0 only: plain upstream at its head, measured before any re-cut
+**Issue:** rvt-rs `main` is 22 commits past our pin `ba1790f9f` (head `1778255e`, 2026-12-28). Three of them stand on
+the ground of our patches and of lane §6 item 1:
+- #2609, written on our report #2547: a cylinder, a cone and a ruled face take ONE step along a straight line unless
+  the face twists past the chord bar "or a curved neighbour shares a grid-crossing edge". That is the claim of our
+  0018 and 0019, and it touches the shared-edge rule item 1 was to spec.
+- #2622: saved outlines joined at Revit's own vertex tolerance (0.16 mm). The ground of our 0015 and 0017.
+- #2600 (a beam says why its saved mesh is not used) and #2610 (levels of walls, columns, beams): beside 0006, 0009.
+The two files item 1 would patch changed by 329 and 260 lines. **Trial apply of the eleven patches on the head
+(scratch tree, nothing built): 4 apply as cut (0009, 0012, 0016, 0019), 7 do not (0005, 0006, 0013, 0014, 0015,
+0017, 0018).** By lane rule 14 the pin moves before anything is measured or specced on the old one: item 1 waits.
+**Step 0, a measure, no product change:** reader `rvt-ifc-up` = upstream `1778255e` with NO patch of ours, the 19
+models, rows `u1`, against our live rows `y0` (pin + eleven patches). Private `runs/boxes3/`: `buildup.log`,
+`allup.log`, `tris_up.log`.
+- read: models read of 19; per model the triangles `y0` -> `u1` (`tris_ifc.py`: face sets as the file holds them)
+  and the refusals by reason (`refdiff.py`), the file's size.
+- It has no pass rule: it says where plain upstream now stands against our stack, per model. A model not read is
+  named with its exit; none read = INCONCLUSIVE. The board is NOT run in step 0.
+- **What it decides:** the order of step 1 (its own spec, after this result): which patch is tried as DROPPED first
+  (0018, 0019 if `u1` has no more triangles than `y0` on the tray and ruled models; 0015, 0017 if the refusals they
+  cleared stay cleared), and which are re-cut. Each drop is then judged on the board: lost 0 against `y0`.
+**STEP 0 RESULT 2026-12-29 (reader `rvt-ifc-up`, built here from `1778255e` with no patch; rows `u1` against `y0`;
+private `allup.log`, `tris_up.log`): MEASURED, 19 of 19 read, every exit 0. No product change.**
+| read | our live stack `y0` | plain upstream head `u1` |
+|---|---|---|
+| refusals, all 19 (the "whole drawn by its parts" lines left out, as the kit does) | 331 | 496 |
+| stand-in boxes, all 19 (the reader's own count) | 401 | 481 |
+| triangles in the files' face sets, a shape counted once | 15.97 million | 16.32 million (2.2 % more) |
+| the 19 files' size | 1,046 MB | 711 MB (32 % less) |
+- **Where upstream is ahead without us:** "disconnected parametric trim in model coordinates" 46 -> 0; the trim-side
+  and envelope group of §RVT-TRIM-SIDE 19 -> 0 under that name (19 appear on "malformed ruled-surface
+  edge" beside the Hermite stop: the same count, not matched by element); S09's 10 boxes -> 0; LC's 3 -> 0; S12 32 -> 22; S08 50 -> 33.
+  The file size is #2609's shared corners.
+- **Where our patches are missed, by the reason printed:** "unsupported surface HermiteSurf" 0 -> 195 alone and in
+  41 more beside another reason (patch 0005, the recovery upstream ships off); "unsupported normal binding" 0 -> 27
+  (0014); "shared edge surface samples disagree" 6 -> 31 (0015, 0017); beams 0 -> 38 under upstream's two new beam
+  reasons (0006: "open mesh does not cover the beam" 27, "sloped beam with a curved face cut at a slant" 11).
+- **Triangles, per model, are NOT like for like** (a body that became a box has few): from 67 % fewer (AG, where
+  59 are refused and 12 were) to 55 % more (public S03, no refusal either side) and 48 % more on LC, the tray model
+  of 0019, at the same file size. So #2609 does not cover 0018 and 0019 on these files as they stand: neither is
+  dropped on this evidence.
+- **One count to read before step 1, cause not read:** public S08 on plain head has 0 storeys (14 on `y0`), 172
+  fewer building elements and 244 fewer with geometry. 0009 is the patch that owns storeys; whether the head lost
+  them or 0009 gave them is not known from this run.
+- **Decided by the spec's own rule:** no patch is tried as dropped first. Step 1 (its own spec, next): re-cut 0005
+  and 0014 on the head (they answer 236 and 27 of the new refusals and are a switch and one binding), read the 19
+  again as rows `u2`, then 0006, 0015, 0017, 0018 one at a time, each judged on the board against `y0`: lost 0.
+  0009, 0012, 0016, 0019 apply as cut; each still needs its own witness on the head before it is kept.

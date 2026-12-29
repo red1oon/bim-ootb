@@ -92,8 +92,7 @@ as shown in early rvt film"*.
 ## 5. State (2026-12-28)
 - **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches: 0005 saved-mesh recovery,
   0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
-  join, 0016 envelope slack, 0017 wide shared edge,
-  0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`.
+  join, 0016 envelope slack, 0017 wide shared edge, 0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`.
 - **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,628 of 14,265 right
   on the part's own bar; stand-in boxes 115 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
   the patches since add to it; the public twelve are not re-summed. 0019 changes no body's surface; public S11
@@ -107,11 +106,12 @@ as shown in early rvt film"*.
 - **Upstream:** rvt-rs #2547 open. 2026-12-28 he takes 0009 and 0006 in (0006 with two more checks: mesh closed,
   sloping beam cut square); the owner's yes to Apache-2.0 is posted. His next; when they land: move the pin, measure,
   drop ours. Also his: insulated pipes (61 on Plumbing), point normals (`feat/terrain`, our 0014). He asks a Revit 2025
-  export for grids B1, B4, BA. `main` is 6 past the pin. Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
+  export for grids B1, B4, BA. `main` is 22 past the pin (§6 item 0). Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-1. **The face grid, what is left** (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
+0. **Move the pin to upstream `1778255e`** (rule 14; §RVT-PIN-1778255E, step 0 done). Step 1, spec first: re-cut 0005, 0014; read the 19.
+1. **The face grid, what is left** (WAITS on item 0: upstream #2609 rewrote this code) (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
    The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
    bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
    were then read (§RVT-REV-GRID): round the tube an elbow makes 40 steps where its bar asks 16, the cylinder's
@@ -169,10 +169,9 @@ until Revit parity is achieved."* The private half is the USB.
 - **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
   `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
 - **Set up 2026-12-29** (log §RVT-WINDOWS-ARRIVAL). The readiness check fails on 3 school files not brought; worktrees live in `~/wt/` (`/tmp` is emptied at each WSL start).
-- **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks):
-  in WSL they hold as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
-- **Re-baselined 2026-12-29:** the 19 outputs equal the carried ones but for two time lines each (so the carried
-  hash list cannot pass; `runs/boxes3/notime.sh check` is the one that can: 19 of 19); board and two witnesses on S02 the same.
+- **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks): in WSL they hold
+  as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
+- **Re-baselined 2026-12-29:** 19 outputs equal the carried ones but for two time lines each (check: `runs/boxes3/notime.sh check`).
 - **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
   verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
   in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
@@ -210,6 +209,7 @@ until Revit parity is achieved."* The private half is the USB.
 | §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
+| §RVT-PIN-1778255E (step 0) | plain upstream head against our stack: boxes 401 -> 481, no patch dropped, re-cut next |
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
