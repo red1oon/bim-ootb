@@ -1044,3 +1044,18 @@ devices 37; storeys 8, 11, 8, 8, 7, 6, 6; the seven file sizes; the 38 beams (25
 seven (the reader's note that names it was not found in the 2025 diagnostics).
 Rule kept from here: three legs for a claim (our output, Revit's export, Revit's facts), the model named by a check
 run when the post is written, and the text shown to the owner first.
+
+### §RVT-BOX-REGIONS-HOLES RESULT on the 3 models (the 19-model board is running; not closed yet)
+Reader `rvt-ifc-h6` = the six-patch tree + this change (one file, `native_saved_mesh.rs`). The reader's own tests of that
+module: 65 of 65 pass, the new one with its three must-not-tile controls among them. (`rustfmt` is not installed here: not formatted.)
+| model | refused for face regions | right on the board | lost | won | boxes |
+|---|---|---|---|---|---|
+| S11 | 42 -> 21 | 5,622 -> 5,643 | 0 | 21 | 59 -> 38 |
+| S12 | 2 -> 0 (both stop next at `surface normal is singular`) | 2,334 -> 2,334 | 0 | 0 | 17 -> 17 |
+| S06 | 1 -> 0 | 317 -> 318 | 0 | 1 | 25 -> 24 |
+All 22 that moved went `box_off` -> `real_within`: within the bar of Revit's own body.
+**The 21 left (measured twice more, diagnostic builds, tree hash the same before and after):** all stop at the same
+step, a region's point outside the parent's outline. My guess was a curved edge sampled at other points, a hair off.
+Wrong: on all 22 faces the parent is one ring of 4 points, 819 x 610 mm, the region has 2 rings and 28 points, and
+2 of them lie 31.75 mm outside the parent. One family type. That is not a tolerance: as stored, the regions do not
+tile the face, and the fail-closed rule is right to refuse. Left refused; no allowance added.
