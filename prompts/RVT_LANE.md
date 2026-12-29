@@ -110,8 +110,7 @@ as shown in early rvt film"*.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-0. **Move the pin to upstream `1778255e`** (rule 14; §RVT-PIN-1778255E; step 0 done: plain head has boxes 401 -> 481, 7 of our
-   11 patches do not apply). Step 1, spec first: re-cut 0005 and 0014 on the head, read the 19 again.
+0. **Move the pin to upstream `1778255e`** (rule 14; §RVT-PIN-1778255E, step 0 done). Step 1, spec first: re-cut 0005, 0014; read the 19.
 1. **The face grid, what is left** (WAITS on item 0: upstream #2609 rewrote this code) (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
    The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
    bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
