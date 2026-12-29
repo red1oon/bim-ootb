@@ -745,3 +745,36 @@ Won 47: S12 11, S09 10, S08 9, S06 6, LC 6, S 2, S10 1, A 1, AG 1. 13 models: lo
   straight generator once): candidates to DROP, not re-cut. 0016 stays until a board without it says the same.
 - Next (step 2c, spec first): re-cut 0017 with 0015's mark for AG's 32 and S06's 2; board again; then the pin, the
   wasm and the witnesses with the beams' 38 either waited for or stated as the one known loss.
+
+**STEP 2C SPEC 2026-12-29, written before the build (0017 re-cut, alone: without 0015).**
+Read in the head's code first: upstream #2622 takes a shared-edge sample where the two faces hold it less than one
+vertex tolerance apart (0.16 mm), and only past that says "samples disagree". Ours is placed there, past upstream's
+step: a sample ON the plane (upstream's 1e-7 test, kept) whose point and the plane's own lie within 1e-3 ft (0.3 mm)
+is taken, the mesh is marked, and a marked mesh is kept only where it CLOSES (else its box, with the reason "a mesh
+whose shared edge agrees only at the wide limit doesn't close"); a wall keeps its own solid. As cut before, but the
+limit is its own constant: 0015's `RING_WIDE` is not brought over, since the board lost nothing for want of 0015.
+**Run:** reader `rvt-ifc-h3` = the six-patch tree + this; 19 models, rows `u4`, against `u3`; then the board of all 19
+against live (`y0`). Private: `buildh3.log`, `allh3.log`, `tris_h3.log`, `boardh3.log`, `boardh3_lost.log`.
+**Rules (each can fail):**
+- R1 AG: the board's lost 32 -> 0. Any left is counted by what it is now.
+- R2 S06's lost 2: counted; if still lost, the cause is read from their refusal, not guessed.
+- R3 no element right on `u3` is lost on `u4` (the patch must not cost a body): lost `u3` -> `u4` = 0.
+- R4 all 19 read, every exit 0, every board verdict PASS; a model with the same refusals and boxes = NO-OP for it.
+- R5 the whole: lost against live = the 38 beams and no other -> "PASS but for the beams"; else FAIL with the list.
+
+**STEP 2C RESULT 2026-12-29 (read from `boardh3_lost.log`; reader `rvt-ifc-h3`, seven of ours on `1778255e`).**
+19 of 19 read, every exit 0, every board verdict PASS. Against live (`y0`), 56,088 elements:
+| | `y0` live | `u3` six | `u4` seven |
+|---|---|---|---|
+| right on its own bar | 50,099 | 50,074 | 50,098 |
+| lost / won against live | | 72 / 47 | 48 / 47 |
+| refusals · boxes | 331 · 401 | 352 · 379 | 328 · 363 |
+| "samples disagree" | 6 | 34 | 6 |
+- R1 AG **FAIL, 8 left of 32**: 24 come back right (AG boxes 18 -> 2, live 3). The 8 are drawn but held as a box by
+  upstream's closed-mesh rule: what 0018's own note says it closes on this model. So **0018 is NOT droppable**
+  (step 2b's reading of it is withdrawn); it is the next re-cut.
+- R2 S06's 2: still lost, a box, same on `u3` and `u4`: not 0017's. To be read from their refusal.
+- R3 **PASS**: against `u3`, lost 0, won 24. 16 models NO-OP.
+- R4 **PASS**. R5 **FAIL lost 48**: 38 beams (upstream's 0006 to come) + 10 other (AG 8, S06 2).
+- One mesh passes at the wide limit and does not close: it keeps its box with that reason (live: 9).
+- Next (step 2d, spec first): re-cut 0018; read S06's 2; then 0013, 0015, 0016 each judged by a board WITHOUT it.
