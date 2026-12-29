@@ -927,3 +927,14 @@ annotation; a board rule can set them aside (spec it with a control first). The 
 `§TWIN_SETUP` for the first model, then nothing for 2 minutes: Revit idle, main window disabled, no dialog listed.
 Stopped that Revit (ours). Run 2: same 8, that model last, and a guard: no log line and no CPU for 6 minutes =
 stop, name the model as not judged, go on with the rest.
+
+### §RVT-REF-2023 RUN 2 and 3: stalled the same way; cause read; SPEC for run 4
+Run 2 (another model first) and run 3 (query add-in moved aside): `§TWIN_SETUP`, then Revit idle, 0 files. So not
+the model and not our second add-in. The code logs SETUP immediately before Revit's export call: the stall is
+inside the export. Same picture as 2026-12-22, when one workshared model hung until it was re-saved in 2026.
+Common factor in 3 of 3: the file was saved in an older release and upgraded only in memory.
+Owner 2026-12-29, asked whether the add-in may save Revit-2026 copies of the 8 public samples: "Whatever it takes."
+SPEC run 4: job `resave|<rvt>|<copy under the kit folder>` (TwinQuery v5): open detached, SaveAs a copy, close.
+Refuses a target outside the kit folder, an existing target, a workshared model. Then TwinExport, unchanged, on the copies.
+PASS = `§RESAVE_SAVED` 8 of 8, the 8 source files' SHA-256 the same before and after, `§TWIN_EXPORT ok=True` 16 of 16.
+The control that can fail: if a copy stalls too, the "upgraded in memory" cause is wrong and is withdrawn here.
