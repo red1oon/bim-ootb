@@ -846,3 +846,34 @@ R1 PASS, R2 none won, R3 PASS. 0016 is dropped. No product change yet.**
   not carried: 0013, 0015, 0016, 0018 (the board lost nothing for want of them) and 0006 (upstream's is awaited).
 - **Next (step 3, spec first):** the six cut as patch files against `1778255e`; the pin; the wasm; the witnesses re-run;
   the 38 beams stated as the one known loss, or 0006 re-cut if upstream's has not landed.
+
+## §RVT-GAP-2026-12-29: what is not right on the six-patch head, by cause (rows `u6`, the board's own `groups.py`)
+All 19 models, 56,088 elements, 5,980 not right, every one in exactly one group (`§BOARD_GROUPS_ADD_UP` PASS on 19 of 19):
+| n | share | group | mostly on |
+|---|---|---|---|
+| 2,694 | 45.1 % | drawn from the saved shape, another size than Revit's | S04 1,007, S10 914 |
+| 904 | 15.1 % | ours draws it, Revit's IFC has no such element | S08 873 |
+| 660 | 11.0 % | walls | S08 254, S11 253 |
+| 624 | 10.4 % | in Revit's IFC, not in ours (placed family, or lines only) | HV 176, S12 104 |
+| 374 | 6.3 % | right shape, another class | S09 196, S08 104 |
+| 301 | 5.0 % | saved shape refused (spline edge, open trim, helix, ruled) | spread |
+| 276 | 4.6 % | spaces | S08 193 |
+| 147 | 2.5 % | from the record (stairs 38, beams 21), slabs 49, the rest | spread |
+- **Pipe fittings are 1,919 of the first group** (S04 1,007 of 2,651; S10 912 of 1,965), all `hidden`: every corner within the bar
+  both ways (median 0.7 to 1.0 mm), a facet's middle past it (median 2.3 to 3.4 mm against a bar of 2.0 to 2.3 mm); Revit's
+  body has about a third of ours' triangles (154 against 428; 518 against 1,332). Reads as Revit cutting a curved fitting
+  coarsely. NOT yet a rule of the board: a rule needs its own spec and a control that can fail.
+**SPEC, before the run: S08's 873 that only ours draws (asked of Revit itself).** They are mullions 425, panels 215, walls 108,
+curtain walls 85, air terminals 36, others 4. The board rows do not say why Revit's export leaves them out. Run: Revit
+2026.1 opens the public sample detached, and a query add-in (new, `TwinQuery`, local) writes for each id its design option,
+created and demolished phase, group and category; nothing saved. Asked: the 873, and as control the 2,643 elements of the
+same four classes that BOTH files hold. **Rule:** a cause is named only if one property holds for at least 95 % of the 873
+and at most 5 % of the control. Otherwise: "not found by these properties", and nothing is concluded.
+**QUERY NOT RUN 2026-12-29 (no answer yet, nothing concluded).** Revit 2026 stopped at its own prompt "Security - Unsigned
+Add-In" for the new add-in (Revit's journal: `TaskDialog_Security_Unsigned_File_Loading`). That answer is the owner's: the
+Revit started for it was stopped, the add-in unregistered and staged with its job. Read meanwhile in the reader's code:
+design options and the export phase are applied for 2016 to 2023 saves (`ifc/mod.rs`, RE-315, RE-372); the sample is a
+2026 save, and its diagnostics name no element left out for either. So "a design option or a phase" stays a guess.
+**Other files on the machine (reader of step 2d, read-only, counts only):** 42 Autodesk samples (saves of 2021, 2023, 2025,
+2026) all read, exit 0: 142,872 elements, 141,906 with a body, 581 stand-in boxes. Not judged: no Revit export of them.
+147 project files were not read: cloud-only, and the cloud provider did not serve them.
