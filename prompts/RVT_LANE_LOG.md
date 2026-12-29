@@ -1150,3 +1150,41 @@ the mesher refuses it. Upstream draws a revolution's pole, so a rule for a norma
 for that kind; the pair to bring together is (a) this trial's check and (b) that pole rule for a cone's apex, a ruled
 patch whose profiles start at one point, and a Hermite patch pinched at one end. Then the 19 with "too many trim
 loops" need that looked at as well. Whole trial diff: private `runs/boxes3/t8_whole.diff`. Needs no Revit.
+
+### §RVT-REF-2025: Revit 2025's own IFC of all seven private models (the release that saved them)
+Why: the referee so far was Revit 2026's export of files saved in 2025, and the grid lines showed the two releases
+do not write the same thing. Run: the 2025 copy of TwinExport, unchanged, same options. `§TWIN_EXPORT ok=True` for
+both views of 6 models and the Reference View of the 7th (exported earlier), `saved=false` on every close, no dialog.
+Opens 8 to 41 s (no upgrade). The structural model, which hung twice in Revit 2026 until re-saved, exported at once.
+Not yet boarded against these: no Revit needed. Also copied: Revit's category-to-IFC-class tables, 2023 to 2026.
+
+### §RVT-FILM-REVIT: a turn round the architecture model, drawn by Revit itself (private frames)
+Owner 2026-12-29: "If you can record that, go ahead of the Jebel", then "you have to frame it maximum".
+Add-in TwinFilm (ours, Revit 2025, source on the stick): opens detached, makes its own 3D view with annotation,
+import and analytical categories hidden (no names, tags or sheets), frames the building by its own elements through
+the whole turn, exports each step with Revit's image export. Never saves.
+`§FILM_TAKE_DONE written=360 of=360`, 1920 x 1080, shaded with edges, site shown, 3.5 s a frame.
+Three tries before the framing held; the faults were mine: (1) framed on every element, so the site shrank the
+building; (2) a window fitted to one box, so a 45 m tower left the top third empty; (3) the view's template let go
+too early, so 26 worksets and the site were not shown. A second take meant as "building only" came out the same
+(the site is not in the six site categories I hid): deleted, not kept as if it were another shot.
+The add-in answers ONE dialog, "Unresolved References", as the owner answered it by hand on the first run.
+Owner, on seeing it: Revit shows more detail than our Modeller or Viewer. Not measured. Measurable without Revit:
+per category, elements with a solid in the facts tables against elements we draw. A second session (owner's, same
+machine) is testing the Modeller on these files; its result belongs beside that count.
+
+### ▶ RESUME ON UBUNTU (written 2026-12-30, at the end of the Windows stay)
+Everything only Revit could give is on the luggage stick, `windows_side_2026-12-29/` (README, SHA256SUMS):
+referee IFCs (19 scored models from Revit 2026; all 7 private ones also from Revit 2025; 8 Revit-2023 samples),
+facts tables (44 models; 27 with 49 parameters), the Revit-2023 and Revit-2025 sample originals, the seven-change
+reader diff on upstream `1778255e` (`h6_whole.diff`), all commits of this branch as patches, the film frames.
+State: stack = seven changes; board right 50,130 of 56,088, lost 38 (beams) against the live pin.
+Next, none needs Revit, in this order:
+1. Board the 8 Revit-2023 samples and re-board the 7 private models against their Revit-2025 referee.
+2. The cheap gap rules, each with a control that can fail: notes and lines set aside; the design-option hole (same
+   on the 2023 and 2026 save); pipe-fitting faceting; labels from `Export Type to IFC As` and the class tables.
+3. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not yet looked at (137).
+4. Step 3 of the pin move (cut the seven as patch files, wasm, witnesses).
+5. The count behind "Revit shows more detail", and the film.
+Held for the owner's word (rule 2026-12-29, "triple sure"): anything to upstream. Ready when he says: the label
+correction on #2547 with both models' rows; the design-option finding (new issue, refer #319); the 22-box change.
