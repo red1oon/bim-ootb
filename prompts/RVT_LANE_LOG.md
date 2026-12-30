@@ -1986,3 +1986,18 @@ lost 0 of 49,360. The tab against the native reader: S08, S10, S12, 14,804 eleme
 - **Owner's words of this session:** *"we already agreed not to overthink on small typos as we may still be in error later. Note it so. Release, yes, always release early, update often. The rest admin work u can handle"*.
 - **Upstream:** nothing sent; the text on the mislabelled table is dropped. First in the queue: design options, after he has put 0006 and 0009 in.
 - **On this machine (private):** `runs/picture/`, `runs/roofrun/`, `runs/colour/`, rows `v6`; source trees `src/rvt-rs-0024` to `-0026`, study tree `src/rvt-rs-pic`.
+
+### ▶ THE NEXT SESSION'S JOB, 2026-12-30 (owner, after the close above; it replaces that block's order)
+**Owner, verbatim:** *"when we solve all those, we will need an update to the release suitcase or else they won't appear when tried? OK got it. Then new session we chase all those gaps before issuing a film to show the Jebel model with
+the swipe comparison parity between them."* So: gaps first, then the instrument's release, then the film. No film before that.
+**What the swipe shows, so what must be closed first (the private architecture model, Revit's own frames beside ours, §RVT-PICTURE is the judge):**
+1. The two shapes left: the upper floor's enclosure and the roof's edge piece (end of §RVT-POINTED-FACE). Then the two cable sets and the loudspeaker (1,125 px of 2.3 million together).
+2. The site's roads, an imported CAD drawing (§RVT-IMPORT-SYMBOL, spec written): 4 to 12 % of each frame is ink no export holds and we do not draw.
+3. **How it looks, not only what is there:** Revit's frames have black edge lines and its shading; ours have none, so a swipe would flicker on every edge though the shapes agree. A display matter of the Viewer, on for the film's view at least.
+   Not measured yet: PC3 judged colour only.
+4. **The user is not told that the instrument is old.** The page reads its version (`viewer/rvt_open.js`, `modeller/rvt_params.js`) and only logs it. A user with 0.5.0 would open this 1.1 GB model and still miss the roof. Wanted: one line in
+   the page when the running instrument's patch hash is older than the page's own reader, with the download link. Without it, "release" does not reach the people who already have one.
+**Proposed by me, to be kept unless he says otherwise:** the drawing set (sheets, notes, dimensions), the 273 walls and the two sample beams do NOT hold the film back: none is in these pictures, and the drawing set is a long piece of work of
+its own. The film says so in one line, as the last one did.
+**Limits of the swipe:** Revit's frames in hand are of the ARCHITECTURE model only (360, parallel projection, one degree a frame, camera fitted: `runs/picture/cam.json`); the other six models have Revit's export, no picture. No Revit visit is proposed.
+**Before it is shown outside:** the building is a private project's. Outside views only and the reference caption, as in the last film; the owner sees it first and decides. Last card thanks the two BIM engineers.
