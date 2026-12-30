@@ -162,7 +162,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     }
     registerHandler('report:c_payment', voucherHandler('c_payment'), { kind: 'report', reportKey: 'c_payment' });
     registerAging();                                                   // FS-14 (§FS2l)
-    registerOpenItemsView();                                           // §OPENITEMS-SPEC: AD_Process 145 (report view RV_OpenItem)
     registerImportBPartner();                                          // FS-16 (§FS2n)
 
     registerTrialBalance();                                            // §G4: org.compiere.report.TrialBalance, ported (one Trial Balance)
@@ -598,31 +597,6 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     });
     rows.forEach(function (r) { delete r._n; delete r._sum; ['invoicedamt', 'openamt'].concat(AGING_BUCKETS).forEach(function (k) { r[k] = _agRound(r[k], 2); }); });
     return rows;
-  }
-  // AD_Process 145 "Open Items (Aging)" = AD_ReportView 117 over the view RV_OpenItem (§OPENITEMS-SPEC). The rows ARE openItems() — the ONE RV_OpenItem
-  // transcription Aging (238) reads. Parameters = the process's own AD_Process_Para columns applied to view columns, exactly as a report view's where clause:
-  // C_BPartner_ID, IsSOTrx, InvoiceCollectionType = equality; DaysDue = the range (-99999..99999, either bound optional). An absent parameter filters nothing.
-  var OPENITEM_COLS = ['documentno', 'c_invoice_id', 'c_invoicepayschedule_id', 'c_bpartner_id', 'issotrx', 'dateinvoiced', 'dateacct', 'netdays', 'duedate', 'daysdue', 'grandtotal', 'openamt',
-    'c_currency_id', 'c_paymentterm_id', 'invoicecollectiontype', 'ad_org_id'];
-  function _pv(p, k) { var v = p[k]; return (v && typeof v === 'object' && !Array.isArray(v)) ? v : { v: v, vTo: null }; }
-  function registerOpenItemsView() {
-    registerHandler('reportview:rv_openitem', function (ctx, info) {
-      var p = (info && info.params) || {}, q = ctx.query;
-      if (typeof q !== 'function') return { ok: false, message: 'RV_OpenItem: no data accessor', rows: 0 };
-      var today = ctx.today; if (!today) return { ok: false, message: '§ENV_NO_DATE no ctx.today (the host passes the session day; core never reads a wall clock)', rows: 0 };
-      var has = function (x) { return x != null && x !== ''; };
-      var bp = _pv(p, 'C_BPartner_ID').v, so = _pv(p, 'IsSOTrx').v, ict = _pv(p, 'InvoiceCollectionType').v, dd = _pv(p, 'DaysDue');
-      var rows = openItems(q, { today: today, clientId: ctx.clientId }).filter(function (oi) {
-        if (has(bp) && Number(bp) > 0 && Number(oi.c_bpartner_id) !== Number(bp)) return false;
-        if (has(so) && String(oi.issotrx) !== String(so)) return false;
-        if (has(ict) && String(oi.invoicecollectiontype) !== String(ict)) return false;
-        if (has(dd.v) && Number(oi.daysdue) < Number(dd.v)) return false;
-        if (has(dd.vTo) && Number(oi.daysdue) > Number(dd.vTo)) return false;
-        return true;
-      }).map(function (oi) { var o = {}; OPENITEM_COLS.forEach(function (c) { o[c] = oi[c]; }); return o; });
-      if (typeof console !== 'undefined') console.log('§OPENITEMS-VIEW today=' + today + ' bp=' + (has(bp) ? bp : '-') + ' isSOTrx=' + (has(so) ? so : '-') + ' collection=' + (has(ict) ? ict : '-') + ' daysDue=' + (has(dd.v) ? dd.v : '') + '..' + (has(dd.vTo) ? dd.vTo : '') + ' rows=' + rows.length + ' (RV_OpenItem view over openItems())');
-      return { ok: true, message: 'RV_OpenItem: ' + rows.length + ' open item(s)', rows: rows.length, result: { view: { table: 'RV_OpenItem', cols: OPENITEM_COLS, rows: rows } } };
-    }, { kind: 'report' });
   }
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════
   // org.compiere.report.TrialBalance (AD_Process 310, AD_Menu 502) — bim-compiler prompts/SQLiteIDEMPIERE.md §G4-SPEC, Witness W-TB1.
@@ -1385,7 +1359,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     validateParams: validateParams, dispatch: dispatch,
     pickUsedProcesses: pickUsedProcesses,
     refType: refType, typeOk: typeOk, REF_TYPE: REF_TYPE,
-    openItems: openItems, agingFold: agingFold, OPENITEM_COLS: OPENITEM_COLS, AGING_BUCKETS: AGING_BUCKETS, importBPartner: importBPartner,
+    openItems: openItems, agingFold: agingFold, AGING_BUCKETS: AGING_BUCKETS, importBPartner: importBPartner,
     download: download, lastDownload: function () { return _lastDownload; },
     SvrProcess: SvrProcess, ProcessInfoParameter: ProcessInfoParameter, defineProcess: defineProcess, undefineProcess: undefineProcess, unregisterHandler: unregisterHandler, removeOwner: removeOwner, describe: describe, runJava: runJava, runInTrx: runInTrx, JAVA: JAVA, typedParam: typedParam, processDB: processDB
   };

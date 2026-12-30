@@ -91,17 +91,7 @@ function cmpAging(got, want) {   // got: {key:row(twin)}, want: oracle map; retu
   var wantGR = oracleAging(offs, 'Y', false, ' AND bp.c_bp_group_id=' + bpRow[1]), gotGR = {}; offs.forEach(function (off) { Object.assign(gotGR, twinAging(off, 'Y', false, { C_BP_Group_ID: Number(bpRow[1]) })); });
   var bGR = cmpAging(gotGR, wantGR); check('AGING', 'group-filter', 'C_BP_Group_ID=' + bpRow[1] + ' (Aging.java :160-163)', Object.keys(wantGR).length > 0 && !bGR.length, bGR.slice(0, 6));
   verdict('AGING');
-  // P145: the report view with each parameter
-  function oracleView(where) { return pg("SELECT c_invoice_id, coalesce(c_invoicepayschedule_id,0), round(openamt*100)::bigint, daysdue, to_char(duedate,'YYYY-MM-DD'), documentno, coalesce(invoicecollectiontype,'') FROM rv_openitem oi WHERE ad_client_id=" + CLIENT + (where || '') + ' ORDER BY 1,2').map(function (r) { return r.join('|'); }); }
-  function twinView(params) { var r = AP.REGISTRY['reportview:rv_openitem'].fn(ctx, { params: params }); return r.result.view.rows.map(function (x) { return [x.c_invoice_id, x.c_invoicepayschedule_id || 0, cents(x.openamt), x.daysdue, String(x.duedate).slice(0, 10), x.documentno, x.invoicecollectiontype || ''].join('|'); }).sort(function (a, b) { var p = a.split('|'), q = b.split('|'); return (p[0] - q[0]) || (p[1] - q[1]); }); }
-  var minD = Math.min.apply(null, items0.map(function (r) { return Number(r[2]); })), maxD = Math.max.apply(null, items0.map(function (r) { return Number(r[2]); })), midD = Math.floor((minD + maxD) / 2);
-  [['none', {}, ''], ['IsSOTrx=Y', { IsSOTrx: 'Y' }, " AND issotrx='Y'"], ['IsSOTrx=N', { IsSOTrx: 'N' }, " AND issotrx='N'"], ['C_BPartner_ID', { C_BPartner_ID: Number(bpRow[0]) }, ' AND c_bpartner_id=' + bpRow[0]],
-   ['InvoiceCollectionType=' + 'D', { InvoiceCollectionType: 'D' }, " AND invoicecollectiontype='D'"],
-   ['DaysDue range', { DaysDue: { v: midD, vTo: maxD } }, ' AND daysdue BETWEEN ' + midD + ' AND ' + maxD], ['DaysDue lower only', { DaysDue: { v: midD, vTo: null } }, ' AND daysdue>=' + midD]].forEach(function (c) {
-    var w = oracleView(c[2]), g = twinView(c[1]);
-    if (!w.length) { say('§OPENITEMS-VACUOUS case=P145 key=' + c[0] + ' legacy has no row for this filter: not judged (INCONCLUSIVE, not PASS)'); return; }
-    check('P145', c[0], 'process 145 rows == legacy rv_openitem rows for the parameter (' + w.length + ' rows)', J(g) === J(w), { twin: g.slice(0, 3), legacy: w.slice(0, 3) }); });
-  verdict('P145');
+  // process 145 is a report on RV_OpenItem now, run from the dictionary (ad_report.js): its rows are judged by bim-compiler scripts/bridge/report_bridge.js and witness_views_parity.js
   // VACUOUS control: a customer with no open item must NOT verify
   var none = pg("SELECT c_bpartner_id FROM c_bpartner WHERE ad_client_id=" + CLIENT + " AND c_bpartner_id NOT IN (SELECT c_bpartner_id FROM rv_openitem) ORDER BY 1 LIMIT 1")[0][0];
   var wantV = oracleAging([0], 'Y', false, ' AND oi.c_bpartner_id=' + none), gotV = twinAging(0, 'Y', false, { C_BPartner_ID: Number(none) });
