@@ -121,11 +121,10 @@ function witnessRows(c) {
 }
 /** What the ratchets' own commands would print for this tree, from the build in hand; every other command is run by ratchet.js as it stands. */
 function ratchetOuts(c, doc) {
-  const w = c.all ? [G.witnessLine(Object.assign({ app: G.APPS.join('+') }, c.proof()))] : [], K = contract(c), outs = new Map();
-  const dict = c.after.said.concat(w, c.after.parse.map(p => '§CODE_DICT_PARSE_ERROR ' + p)).join('\n'), bare = K.pairs.filter(p => !p.declared).map(p => '  UNDECLARED writer: ' + p.file + ' writes ' + p.table + '. ').concat([...K.undeclared].map(([app, n]) => '§TABLE_CONTRACT app=' + app + ' undeclared=' + n)).join('\n');
+  const w = c.all ? [G.witnessLine(Object.assign({ app: G.APPS.join('+') }, c.proof()))] : [], outs = new Map();
+  const dict = c.after.said.concat(w, c.after.parse.map(p => '§CODE_DICT_PARSE_ERROR ' + p), G.contractLines(c.root, c.access, [...new Set(c.after.st.map(s => s.app))])).join('\n');
   for (const r of doc.ratchets || []) { const how = r.how || '';
-    if (/^node scripts\/gen_code_dict\.js --out "\$RATCHET_DIR\/code_facts\.db"$/.test(how)) outs.set(how, { text: dict, status: 0, seconds: 0 });
-    else if (how === 'node scripts/tests/witness_table_contract.js') outs.set(how, { text: bare, status: 0, seconds: 0 }); }
+    if (/^node scripts\/gen_code_dict\.js --out "\$RATCHET_DIR\/code_facts\.db"$/.test(how)) outs.set(how, { text: dict, status: 0, seconds: 0 }); }
   return outs;
 }
 async function ratchetRows(c) {
