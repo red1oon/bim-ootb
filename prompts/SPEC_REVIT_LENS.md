@@ -90,16 +90,17 @@ Next slice of the screen: move the first two that only need another place (Optio
 - L3 every grey command says why on hover, and clicking it changes nothing in the model (op-log length unchanged).
 - L4 the count printed on the screen ("X of N") equals the table's own count.
 - L5 the lens off: no lens file is fetched, nothing of the interface has moved, and switching on then off puts every control back where it was. The one thing added is the switch.
-- L6 the lens on: no control of the Modeller lies under the ribbon (the point at the middle of each visible one belongs to it).
+- L6 the lens on: no control of the Modeller lies under the ribbon (the point at the middle of each visible one belongs to it). L6b: Help and Schedule, opened, stand clear of the ribbon and of our buttons (both were wrong in the first build: Help covered the first commands, Schedule took the top row of buttons for the right-hand rail).
 - VACUOUS, not PASS, when the table is empty or N is 0.
 
 ## §6 Order of work, and its state (2026-12-30)
 1. ✅ **The list of commands** (§2a): 415 on the 14 main tabs, 50 of them on Architecture.
 2. ✅ **The table builder** `modeller/tools/build_revit_lens.js` (`--fetch`, `--extract`, build, `--check`).
 3. ✅ **The 12 parts mapped** (§4b).
-4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 12 / 0 (`LENS_BREAK=1`: 3 fail).
+4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 14 / 0 (`LENS_BREAK=1`: 3 fail).
    How strict: `have` only where our tool does the command's main act with no named lack (Wall: Architectural, Structural Column, Floor: Architectural). Everything with a lack is `partly` and names it.
 5. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+   **Not done in this slice:** the ribbon's words and the button's title are English only; `shortcut` is empty (§2a); on a screen narrower than the ribbon its panels scroll sideways.
 6. Each new Modeller tool, in any lane, sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
 
 ## §7 Not in this lane
