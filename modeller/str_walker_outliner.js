@@ -311,7 +311,7 @@
     var name = file.name.replace(/\.ifc$/i, ''), what = 'Model (' + (file.size / 1048576 < 10 ? (file.size / 1048576).toFixed(1) : Math.round(file.size / 1048576)) + ' MB)';
     openProgress(what + ': starting the model reader');
     file.arrayBuffer().then(function (arrayBuffer) {
-      var worker = new Worker(new URL('ifc_open_worker.js?v=2b5688fe', location.href).href);
+      var worker = new Worker(new URL('ifc_open_worker.js?v=c60d3f5d', location.href).href);
       worker.onmessage = function (e) {
         var msg = e.data;
         if (msg && msg.type === 'progress') { openProgress(what + ': ' + msg.text, msg.total ? msg.done / msg.total : null); return; }   // §OPEN-PROGRESS: the reader's own stages
