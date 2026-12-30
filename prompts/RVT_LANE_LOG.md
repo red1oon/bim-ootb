@@ -1327,14 +1327,15 @@ also the other Revit toolings that we may not covered yet."
 `runs/back_on_ubuntu/census.py`, `census.tsv` (by class), `census_cat.tsv` (by category). `§CENSUS` line in its output.
 **The model itself:** 73,299 elements hold drawn geometry in Revit. Ours carries 54,593 of them; Revit's own IFC export
 carries 53,765. (Carried = the element is in the file; right = the board: 50,099 of the 56,088 both files name.)
-Of the 18,706 we do not carry, Revit's export does not carry them either, but for 30 (18 mass floors, 8 toposolids,
-2 fascias, 1 flex pipe, 1 ceiling group of 9 short): 8,602 mullions and 29 panels outside the primary design option,
-3,719 energy-analysis surfaces and spaces, 1,430 parts, 647 analytical panels, 3,442 family instances not exported
-(nested or not drawn), 270 rail and stair sub-parts drawn as their whole.
+Of the 18,706 we do not carry, Revit's export carries only 38 (18 mass floors, 9 ceilings, 8 toposolids, 2 fascias,
+1 flex pipe). The rest are in neither file: 8,602 mullions and 29 panels (on the one model checked, all but 4 of its
+mullions are outside the primary design option), 3,719 energy-analysis surfaces, openings and spaces, 3,442 family
+instances (cause not read), 1,430 parts, 647 analytical panels, 270 top rails and handrails (drawn with their railing),
+116 ducts, 105 floors, 103 rooms, 84 walls, the rest under 60 in all. Ours carries 866 that Revit's export leaves out.
 | Revit tooling | what the 19 files hold (rows) | ours today | state |
 |---|---|---|---|
 | Walls, floors, roofs, ceilings, stairs, railings, curtain walls, columns, beams, placed families | 73,299 with geometry | read: 89.3 % right against Revit's export; edited in the Modeller; move, retype, delete, set a value written into a copy | HAVE |
-| Pipes, ducts, conduit, cable tray, insulation, fittings | 13,078 runs, all carried but 116 ducts | bodies read | HAVE |
+| Pipes, ducts, conduit, cable tray, insulation, fittings | 13,054 with geometry; all carried but 116 ducts and 1 flex pipe | bodies read | HAVE |
 | MEP systems, circuits, zones, panel schedules, wires | 1,969 systems; 638 wires; 282 panel-schedule rows | not read as systems (bodies only) | NOT YET |
 | Rooms, spaces | 696 rooms (418 placed), 414 spaces | rooms read from the file, equal to Revit's stated volume on the public samples | HAVE |
 | Areas, area schemes, colour fills | 244 areas, 50 schemes, 299 fill schemes | not read | NOT YET |
