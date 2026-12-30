@@ -686,7 +686,7 @@
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
-<script src="ad_process.js?v=85f80e24"></script><script src="ad_process_options.js?v=7236cd7d"></script>
+<script src="ad_process.js?v=85f80e24"></script><script src="ad_process_options.js?v=e6cb3aa5"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=594e4134"></script><script src="desktop_user.js?v=8774437d"></script>
 <script src="ad_toolbar.js?v=1b8b95a4"></script>
@@ -2313,7 +2313,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§ATT tabs window=' + _activeWin + ' eligible=' + n + ' of ' + ts.length);
   }
   // §LF-TOOLBARFEAT the modules behind Report and Label / Tag, each loaded on first use (the toolbar is drawn again when one has come); their host seams. No table is named here.
-  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=f3221057', AdReport: 'ad_report.js?v=b017df90', AdReportViews: 'ad_report_views.js?v=d1acddbb', XLSX: 'xlsx.mini.min.js?v=3120abba' }, _tbWait = {};
+  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=f3221057', AdReport: 'ad_report.js?v=69cb4e01', AdReportViews: 'ad_report_views.js?v=d1acddbb', XLSX: 'xlsx.mini.min.js?v=3120abba' }, _tbWait = {};
   function _tbLoad(name) { if (window[name]) return Promise.resolve(window[name]); return _tbWait[name] || (_tbWait[name] = new Promise(function (res) { var s = document.createElement('script'); s.src = _tbMods[name]; s.onload = function () { res(window[name]); }; s.onerror = function () { delete _tbWait[name]; res(null); }; document.head.appendChild(s); })); }
   function _tbMod(name) { if (!window[name] && !_tbWait[name]) _tbLoad(name).then(function (m) { if (m) renderToolbar(); }); return window[name] || null; }
   function _labelHost() { var h = _attHost(), c = Number((window.APP || {}).clientId) || 0, v = _sysConfig('LABEL_AUTOMATIC_COLOR', c); h.msg = _msgL; h.clientId = c; h.autoColor = !v || v.v !== 'N'; return h; }
