@@ -118,8 +118,8 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
-3. First: the two shapes left in the picture (§RVT-POINTED-FACE, last lines: twin points, "trim segments cross inside a strip"), then a second
-   building's frames. Then the 273 walls off (§RVT-GAPLIST): is the saved shape of 215 of them right? Then 84 beams.
+3. **First (owner, 2026-12-30): what the Jebel swipe film needs** (log, last section): the two shapes left, the site's roads (item 7), edge lines, a notice
+   that the instrument is old. Then its release, then the film. After it: the 273 walls off (§RVT-GAPLIST), 84 beams.
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
