@@ -3842,7 +3842,7 @@ function enterMove() {
   setStat('move: click a start point, then an end point; or drag a handle (G: hold to nearby edges, on or off), or arrow keys by ' + moveStep().toFixed(2) + 'm — Esc to exit');
 }
 function exitMove() {
-  moving = false; _moveDrag = null; _move2 = null; bMove.innerHTML = MV_MOVE; bMove.classList.remove('on'); controls.enabled = true; applyModeCursor();
+  moving = false; _moveDrag = null; _move2 = null; _mvDown = null; bMove.innerHTML = MV_MOVE; bMove.classList.remove('on'); controls.enabled = true; applyModeCursor();
   armedSub = null; window.__rsArm = null;                       // §V8: leaving Move always clears the T/S arm
   dimLabelHide();                                               // §V7
   if (dimMove) dimMove.style.display = 'none';
@@ -3917,10 +3917,11 @@ function _zWorldPerPixel(c0) {                                 // perspective: w
 function zScreenDelta(downPx, curPx, c0) { return (downPx - curPx) * _zWorldPerPixel(c0); }   // screen↑ (smaller Y) ⇒ +Z
 // §MOVE_CLICKS (prompts/SPEC_REVIT_LENS.md §4f.4 — Witness: W-MODIFY-TAB M5): with Move on, a click beside the handles is the start point, the next the end point;
 // or, after the start, a direction by the hand and a typed distance, Enter. The way is level, from click to click, to the centimetre (the handles, not this, hold to nearby edges); Shift keeps to one axis.
-let _move2 = null;   // { p0, c0, dx, dy, typed }
+let _move2 = null, _mvDown = null;   // { p0, c0, dx, dy, typed } · where the button went down: a press that is dragged away is no click
 function _moveClick(e, ndc) {
   if (!_move2) { const h = pickAt(e.clientX, e.clientY), c0 = selCentre(); if (!c0) return; const at = h ? h.point.clone() : moveDragPoint('xy', ndc, c0); if (!at) return;
-    _move2 = { p0: at, c0, dx: 0, dy: 0, typed: '' }; setStat('move: now click the end point, or point the way and type the distance, then Enter'); console.log('§MOVE_CLICKS start=' + at.x.toFixed(3) + ',' + at.y.toFixed(3)); return; }
+    _move2 = { p0: at, c0, dx: 0, dy: 0, typed: '' }; if (moveGizmo) moveGizmo.visible = false;   // the handles step aside: the next click is the end point
+    setStat('move: now click the end point, or point the way and type the distance, then Enter'); console.log('§MOVE_CLICKS start=' + at.x.toFixed(3) + ',' + at.y.toFixed(3)); return; }
   _moveTo(e, ndc); _moveDone(_move2.dx, _move2.dy, 'click');
 }
 function _moveTo(e, ndc) {
@@ -3932,6 +3933,7 @@ async function _moveDone(dx, dy, how) {
   dimLabelHide(); clearSnapMarker(); clearMoveGhost(); if (Math.hypot(dx, dy) < 0.005) { setStat('move: the end point is the start point; click the end point'); return; }
   _move2 = null; console.log('§MOVE_CLICKS commit by=' + how + ' dx=' + dx.toFixed(4) + ' dy=' + dy.toFixed(4)); await commitMove(+dx.toFixed(4), +dy.toFixed(4), 0); exitMove();   // one move, and the tool is done
 }
+canvas.addEventListener('pointerup', (e) => { const d = _mvDown; _mvDown = null; if (!moving || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return; const r = canvas.getBoundingClientRect(); _moveClick(e, new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)); });
 canvas.addEventListener('pointermove', (e) => { if (!moving || !_move2 || _moveDrag) return; const r = canvas.getBoundingClientRect(); _moveTo(e, new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)); });
 window.addEventListener('keydown', (e) => {   // before the page's own keys: a digit is the distance
   if (!moving || !_move2 || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return; const m = _move2;
@@ -3947,7 +3949,7 @@ canvas.addEventListener('pointerdown', (e) => {
   raycaster.setFromCamera(ndc, camera);
   moveGizmo.updateMatrixWorld(true);                           // ensure handle world-matrices are fresh before raycast (no frame may have rendered yet)
   const hit = raycaster.intersectObjects(moveGizmo.children, true)[0];
-  if (_move2 || !hit) { _moveClick(e, ndc); return; }          // not on a handle, or the second click of the two: Move by two clicks
+  if (_move2 || !hit) { _mvDown = { x: e.clientX, y: e.clientY }; return; }   // not on a handle, or the second of the two clicks: counted on the release, if the hand stayed (§MOVE_CLICKS)
   const axis = hit.object.userData.moveAxis || 'xy';
   const c0 = selCentre(); if (!c0) return;
   if (axis === 'rotZ') {                                        // H3 yaw drag: track the pointer's ANGLE about the centre on the ground plane
