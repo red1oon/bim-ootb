@@ -12,7 +12,7 @@
  ],
  "engine_pins": {
   "rvtio": "14db78c",
-  "rvt-rs": "v0.31.0@ba1790f"
+  "rvt-rs": "v0.31.0@1778255"
  },
  "registry_sources": [
   {
@@ -55,7 +55,7 @@
     {
      "witness": "W-RVT-HANDBACK-UI H2 (the file written for the Revit open test; its sha256 is reproduced on every run)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-PARITY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-PARITY",
      "date": "2026-12-16",
      "file_sha256": "67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557",
      "source_sha256": "c805df445d613b408e37337765572021265e3f5dfdc7d1fa53b22ba1600b8014",
@@ -338,20 +338,20 @@
     {
      "witness": "W-RVT-APPLY G1 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, every planned coordinate copy = old + d, header box = old + d, RvtIO --inspect box moved by d, 0 other elements changed)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18"
     },
     {
      "witness": "W-RVT-APPLY G0 GOLDEN (the shipped move of column 20391 by (6, 1.5, 0.5) ft on Revit 2026's re-save of the sample = the POC bundle file byte for byte)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18",
      "file_sha256": "6691c2b98cbc174bb813c0e28088237a692f9156d82a649b864c8916e57a55d3"
     },
     {
      "witness": "W-RVT-MOVE-LEARN --tuples through the shipped writer (L3-L7 PASS, RED = the unedited file judged FAILS L4)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18",
      "file_sha256": "e5070cae837ca46a8d1da55f0bdb617bfaef5bc44995e2a73d3b764af31835b3"
     }
@@ -369,18 +369,24 @@
     {
      "witness": "W-RVT-APPLY G1b (POST /v1/apply on the PUBLIC sample, wall 20847 moved (-0.6, 1.3, 0) ft; the judge reopens with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, all 19 + 19 + 19 placement copies and the header box = old + d, RvtIO --inspect box moved by d, 0 other elements changed)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18"
     },
     {
      "witness": "W-RVT-MOVE-LEARN --tuples through the shipped writer, wall 20847 (L3-L7 PASS)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18",
      "file_sha256": "5cadc192dd8fe139bbc293ce91e9af2e17f820593b5115e5d8a8e056b5a43c97"
+    },
+    {
+     "witness": "W-RVT-HOST-MOVE (viewer/tests/witness_rvt_host_move.py: nine walls of the PUBLIC sample, one of each kind, each moved with the doors / windows it holds; every field of wall and opening changes as in Revit's own moved file, no other element changes)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W6-WALL-WITH-OPENINGS",
+     "date": "2026-12-30"
     }
    ],
-   "note": "Wall move for a wall that hosts NOTHING (the writer refuses a wall with doors / windows: they would stay behind, reason hosts_others). Revit took a wall move written at file level with its box following (visit 3, wall 20847, the group-learning writer); this writer patches the same element's copies.",
+   "note": "A wall moves with the doors and windows it holds, as one write: all of them or none. Points of the walls and columns it meets stay where they are. Refused: a slanted wall with openings (not measured). Revit took a wall move written at file level with its box following (visit 3, wall 20847, the group-learning writer); a wall moved with its openings has not been opened in Revit.",
    "since": "2026-12-18"
   },
   {
@@ -393,13 +399,13 @@
     {
      "witness": "W-RVT-APPLY G2 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, rvt-rs ELEM_TYPE_PARAM = the new type AND RvtIO TypeId = the new type, 0 other elements changed)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18"
     },
     {
      "witness": "W-RVT-RETYPE through the shipped writer (T2-T5 PASS, RED = the unedited file reads the old type)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18",
      "file_sha256": "6a4ee479006e1098c5e65e012d0238af45b40c702525d1ff7fc91af050005dc1"
     }
@@ -417,13 +423,13 @@
     {
      "witness": "W-RVT-APPLY G3 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, rvt-rs: the id gone, count - 1, others unchanged; RvtIO: its ElemTable one row shorter)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18"
     },
     {
      "witness": "W-RVT-DELETE through the shipped writer (D2-D6 PASS, RED = the unedited file still holds the element)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
      "date": "2026-12-18",
      "file_sha256": "ada00598da7e1d9537327cfaa216182bfded8b396e6570c7c8b20e2169a85577"
     }
@@ -483,13 +489,13 @@
     {
      "witness": "W-RVT-CREATE-INSERT (bim-compiler scripts/rvt_bridge/w_rvt_create_insert.py: insert ops through rvt-vault --apply-file on a COPY of a Revit 2025 team file, counts only: every op applied or refused by name, rvt-rs + N with each new element displaced from its template by the planned vector within 1e-6 ft, RvtIO's scene transform the same within 1e-3 m with the template's rotation, 0 other elements changed, format gate incl. RvtIO save-as --check; RED: a template another record names and a point on another storey are refused by name)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-CREATE-INSERT",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-CREATE-INSERT",
      "date": "2026-12-19"
     },
     {
      "witness": "W-RVT-CREATE-REFS (bim-compiler scripts/rvt_bridge/w_rvt_create_refs.py: the new ids sit in exactly the Global/Latest id sets their template sits in, no other record names them, RvtIO's element count + N; RED: a clone left out of those sets is rejected; the rule measured on 39 Revit-saved files: 67,116 instances of 326 tracked categories, 0 top-level instances missing from their set)",
      "verdict": "GREEN",
-     "ref": "prompts/RVT_LANE.md §RVT-CREATE-REFS",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-CREATE-REFS",
      "date": "2026-12-19"
     }
    ],
@@ -726,6 +732,27 @@
    "evidence": [],
    "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
    "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_COLUMN",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-30"
+  },
+  {
+   "op_kind": "GEOM_BEAM",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-30"
+  },
+  {
+   "op_kind": "GEOM_STAIR",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-30"
   }
  ]
 }

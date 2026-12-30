@@ -27,6 +27,7 @@ try {
 console.log('[S220] §WORKER_LOADED web-ifc IIFE loaded, WebIFC=' + typeof WebIFC);
 importScripts('../common/ifc_storey_of.js');   // the owner of "on which storey": without it the import stops, it never gives a model with every storey 'Unknown'
 try { importScripts('ifc_declared_storeys.js'); } catch (eDS) { console.warn('§IFC_STOREYS_FAIL load ' + eDS.message); }   // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC)
+try { importScripts('standin_box.js'); } catch (eSB) { console.warn('§RVT_DECISIONS unavailable: standin_box.js failed to load ' + eSB.message); }   // §RVT-DECISION-LOG
 try { importScripts('../common/room_outline.js'); } catch (eRO) { console.warn('§IMPORT_SPACES room_outline.js failed to load ' + eRO.message + ' (rooms keep their box only)'); }   // §ROOM-OUTLINE
 try { importScripts('../common/georef_frame.js'); } catch (eGF) { console.warn('§GEOREF unavailable route=import: georef_frame.js failed to load ' + eGF.message); }   // §ONE-FRAME: the rebase rule + site facts, shared with the Modeller open route (required: the import refuses to run without it rather than silently skip the rebase)
 try { importScripts('../common/ifc_grid_read.js'); } catch (eGR) { console.warn('§IFC-GRID unavailable route=import: reader failed to load ' + eGR.message); }   // prompts/DISC_WALK_DRAWN_MAINS.md §4.2a
@@ -1070,6 +1071,11 @@ self.onmessage = async function(e) {
         }
       } catch (psErr) { console.warn('§CIVIL_PSETS_ERR ' + psErr.message); }
       if (_psRvt) console.log('§RVT_PSETS file=' + filename + ' kept=' + psets.length + ' (pset RvtSavedParameters + RvtElementRecordGeometry BodySource/SavedMeshRefusal)');
+      if (_psRvt && self.StandinBox && self.StandinBox.decisions) { try {   // §RVT-DECISION-LOG: what the reader decided, by class, for whoever reads this console
+        var _clsOf = {}; renderableElements.forEach(function (e) { _clsOf[e.guid] = e.ifcClass; });
+        var _dc = self.StandinBox.decisions(filename, psets, function (g) { return _clsOf[g]; });
+        if (_dc) _dc.lines.forEach(function (l) { (/ FAIL /.test(l) ? console.error : console.log)(l); });
+      } catch (eDc) { console.error('§RVT_DECISIONS_ERR ' + eDc.message); } }
       console.log('§CIVIL_PSETS file=' + filename + ' disc=' + _psDisc + ' rels=' + _psRels + ' psets=' + _psSets +
         ' values=' + psets.length + ' ms=' + (Date.now() - _psT0) + (psets.length ? '' : ' VACUOUS — no non-empty property values'));
     }

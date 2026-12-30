@@ -40,7 +40,7 @@ function fromText(txt) {
     const mm = /\(([#\d,]+)\),#(\d+)\s*$/.exec(a); if (!mm || !pset[mm[2]]) continue;
     const kv = {}; pset[mm[2]].forEach(p => { if (val[p]) kv[val[p][0]] = val[p][1]; });
     mm[1].split(',').forEach(o => { const g = (/^'([0-9A-Za-z_$]{22})'/.exec((ent[o.replace('#', '')] || [])[1] || '') || [])[1]; if (!g) return;
-      if (SB.isReaderBox(kv.BodySource) && /^partial\b/.test(kv.SavedMeshRefusal || '')) refused.add(g); if (kv.BodySource === 'saved_graphics_mesh') sg.add(g); });
+      if (SB.isReaderBox(kv.BodySource) && kv.SavedMeshRefusal && !/^(no_saved_|no_triangles|not_a_candidate|not_offered)/.test(kv.SavedMeshRefusal)) refused.add(g); if (kv.BodySource === 'saved_graphics_mesh') sg.add(g); });
   }
   return { refused, sg };
 }

@@ -1,0 +1,22 @@
+# ⚠ DO NOT REMOVE — patch 0022 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. One entry in upstream's own list. Not reported upstream yet.
+# WHAT:  src/ifc/saved_meshes.rs `is_replaceable_box`: a beam's record box cut back at the column its record names (body source
+#        `partition_element_record_column_cut`, RE-122, Revit 2015 to 2023 files) is a stand-in for the saved mesh like any other record box.
+# WHY:   the source was not in the list, so Revit's own saved shape of such a beam was never looked at, and no refusal was written. The trimmed box
+#        ends at the column's box and runs up to 400 mm too high, under the floor.
+# SCOPE: the trim itself stays as the fallback, now with the reason written where the saved mesh is refused. Files saved by Revit 2024 and later hold
+#        no such beam.
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index 6191da5..68cc54e 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -428,6 +428,9 @@ fn is_replaceable_box(ifc_type: &str, properties: &[Property]) -> bool {
+                 | BEAM_BOX_BODY_SOURCE
+                 | INSTANCE_TURNED_BODY_SOURCE
+                 | INSTANCE_ORIENTED_BODY_SOURCE
++                // bim-ootb patch 0022: a beam's record box cut back at the column it names
++                // is a record box all the same.
++                | crate::element_record_beam_cuts::BEAM_BODY_COLUMN_CUT
+         )
+     ) && !(profile_resolved && !roof)
+ }
