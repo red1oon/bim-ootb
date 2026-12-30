@@ -71,8 +71,8 @@ SQLite DB, but outside the IFC schema"* (2026-12-18).
 - Every field has ONE owner (R = the `.rvt`, O = our overlay, E = the ERP, M = a regenerated mirror):
   bim-compiler `prompts/RVT_FIELDSET.md` Part B. Our IFC and DB are a TWIN of the `.rvt`, judged against it.
 - A lesson from `.rvt` reaches IFC-only buildings only as a rule that passes a held-out building, with its source.
-- One concept, end to end: `python3 tools/rvt-readers/concept_map.py --show room` (room, storey, grid so far).
-  **Before a reader change is judged, run `--touched <the patch's files>`** and read each named concept's witnesses.
+- One concept, end to end: `python3 tools/rvt-readers/concept_map.py --show room` (room, storey, grid so far), or
+  `code-facts q @concept room` once bim-ootb #4445 is in. **Before a reader change is judged, run `--touched <its files>`.**
 
 ## 4. Rooms (the lane's clearest gain over IFC; keep it in sight)
 Owner, 2026-12-27: *"room info from rvt was great in School rvt and came out more accurate than IFC room data
@@ -143,7 +143,7 @@ the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; hosting 
 stretch (H-X1); RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
 
 **Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
-drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B); the concept map as a Code Dictionary table (JASAD lane).
+drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
 **Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
 `rvt/extruded-parity`, `feat/rvt-import-weld`, `fix/modeller-viewerdb-export-keeps-model`; the `pin-caf` ones are superseded.
 
