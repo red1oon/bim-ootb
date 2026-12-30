@@ -15,6 +15,10 @@
   //   invoice line carry C_Project_ID though the order line holds none. VP(trx, line, 'c_order', col) = that getter.
   var DIM6 = /^(c_project_id|c_activity_id|c_campaign_id|user1_id|user2_id|ad_orgtrx_id)$/;
   function VP(trx, x, parentTable, c) { var v = V(x, c); if (nz(v) || !DIM6.test(c)) return v; var pid = V(x, parentTable + '_id'), p = nz(pid) ? trx.get(parentTable, pid) : null; return p && p[c] != null ? p[c] : v; }
+  // X_ setters of the dimension ids (e.g. X_C_InvoiceLine.setAD_OrgTrx_ID :186-192): a value below 1 is stored as NULL. A Material Receipt typed in the window holds AD_OrgTrx_ID 0 (GridTab,
+  //   no setter); copying it through a setter must not carry the 0 onto the invoice (W-P2P-UI P3).
+  var DIMID = /^(ad_orgtrx_id|c_project_id|c_projectphase_id|c_projecttask_id|c_activity_id|c_campaign_id|user1_id|user2_id|c_costcenter_id|c_department_id)$/;
+  function X_(c, v) { return DIMID.test(c) && v != null && !(Number(v) >= 1) ? null : v; }
   function V(x, c) { return x instanceof ML.PO ? x.get(c) : (x ? x[c] : null); }               // read a PO handle or a plain row alike
   function row(x) { return x instanceof ML.PO ? x.values() : x; }
   function today(trx) { return trx.env.date; }
@@ -47,7 +51,7 @@
     r.set('dateacct', r.get('movementdate'));
     ['c_order_id', 'deliveryrule', 'deliveryviarule', 'm_shipper_id', 'freightcostrule', 'freightamt', 'salesrep_id', 'c_activity_id', 'c_campaign_id', 'c_charge_id', 'chargeamt',
      'c_project_id', 'dateordered', 'description', 'poreference', 'ad_orgtrx_id', 'user1_id', 'user2_id', 'c_costcenter_id', 'c_department_id', 'priorityrule',
-     'isdropship', 'dropship_bpartner_id', 'dropship_location_id', 'dropship_user_id'].forEach(function (c) { r.set(c, V(order, c)); });
+     'isdropship', 'dropship_bpartner_id', 'dropship_location_id', 'dropship_user_id'].forEach(function (c) { r.set(c, X_(c, V(order, c))); });
     return r;
   }
   // MInOut.setC_DocType_ID(String DocBaseType) :1107-1125 / setC_DocType_ID() :1131-1137
@@ -117,7 +121,7 @@
       else r.set('m_locator_id', null);
     }
     ['c_charge_id', 'description', 'isdescription', 'c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_activity_id', 'c_campaign_id', 'ad_orgtrx_id', 'user1_id', 'user2_id',
-     'c_costcenter_id', 'c_department_id'].forEach(function (c) { r.set(c, VP(trx, oLine, 'c_order', c)); });
+     'c_costcenter_id', 'c_department_id'].forEach(function (c) { r.set(c, X_(c, VP(trx, oLine, 'c_order', c))); });
   }
   // MInOutLine.setInvoiceLine(MInvoiceLine iLine, int M_Locator_ID, BigDecimal Qty) :272-307
   function ioSetInvoiceLine(trx, r, iLine, M_Locator_ID, qty) {
@@ -148,7 +152,7 @@
     r.set('c_order_id', V(order, 'c_order_id'));
     ['issotrx', 'isdiscountprinted', 'isselfservice', 'sendemail', 'm_pricelist_id', 'istaxincluded', 'c_currency_id', 'c_conversiontype_id', 'paymentrule', 'c_paymentterm_id',
      'poreference', 'description', 'dateordered', 'ad_orgtrx_id', 'c_project_id', 'c_campaign_id', 'c_activity_id', 'user1_id', 'user2_id', 'c_costcenter_id', 'c_department_id']
-      .forEach(function (c) { r.set(c, V(order, c)); });
+      .forEach(function (c) { r.set(c, X_(c, V(order, c))); });
   }
   // MInvoice.setBPartner(MBPartner) :631-679
   function invSetBPartner(trx, r, bp) {
@@ -170,7 +174,7 @@
     r.set('issotrx', V(ship, 'issotrx'));
     invSetBPartner(trx, r, trx.get('c_bpartner', V(ship, 'c_bpartner_id')));
     ['ad_user_id', 'sendemail', 'poreference', 'description', 'dateordered', 'ad_orgtrx_id', 'c_project_id', 'c_campaign_id', 'c_activity_id', 'user1_id', 'user2_id',
-     'c_costcenter_id', 'c_department_id'].forEach(function (c) { r.set(c, V(ship, c)); });
+     'c_costcenter_id', 'c_department_id'].forEach(function (c) { r.set(c, X_(c, V(ship, c))); });
     if (nz(V(ship, 'c_order_id'))) {
       r.set('c_order_id', V(ship, 'c_order_id'));
       var o = trx.get('c_order', V(ship, 'c_order_id'));
@@ -231,7 +235,7 @@
     if (!nz(V(oLine, 'm_product_id'))) r.set('c_charge_id', V(oLine, 'c_charge_id'));
     ['m_product_id', 'm_attributesetinstance_id', 's_resourceassignment_id', 'c_uom_id', 'priceentered', 'priceactual', 'pricelimit', 'pricelist', 'c_tax_id', 'linenetamt',
      'c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_activity_id', 'c_campaign_id', 'ad_orgtrx_id', 'user1_id', 'user2_id', 'c_costcenter_id', 'c_department_id',
-     'rramt', 'rrstartdate'].forEach(function (c) { r.set(c, VP(trx, oLine, 'c_order', c)); });
+     'rramt', 'rrstartdate'].forEach(function (c) { r.set(c, X_(c, VP(trx, oLine, 'c_order', c))); });
   }
   // MInOutLine.sameOrderLineUOM — same UOM as its order line (no order line → true)
   function sameOrderLineUOM(trx, sLine) { if (!nz(V(sLine, 'c_orderline_id'))) return true; var ol = trx.get('c_orderline', V(sLine, 'c_orderline_id')); return !ol || String(ol.c_uom_id) === String(V(sLine, 'c_uom_id')); }
@@ -253,7 +257,7 @@
       r.set('c_tax_id', rl.c_tax_id).set('linenetamt', rl.linenetamt);
     } else trx.say('§MODEL-UNPORTED-DEP MInvoiceLine.setPrice()/setTax() → MProductPricing + Tax.get (MInvoiceLine.java:384-385) — shipment line without order line');
     ['c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_activity_id', 'c_campaign_id', 'ad_orgtrx_id', 'user1_id', 'user2_id', 'c_costcenter_id', 'c_department_id']
-      .forEach(function (c) { r.set(c, VP(trx, sLine, 'm_inout', c)); });
+      .forEach(function (c) { r.set(c, X_(c, VP(trx, sLine, 'm_inout', c))); });
   }
   // setQtyEntered (UOM precision :611-619) / setQtyInvoiced (product UOM precision :626-635) / setQty :600-604
   function ilSetQtyEntered(trx, r, q) { q = D(q); if (nz(r.get('c_uom_id'))) q = q.setScale(uomPrecision(trx, r.get('c_uom_id')), HU); r.set('qtyentered', q); }

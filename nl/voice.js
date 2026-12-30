@@ -11,14 +11,14 @@
   var LETTER_OF = {}; NATO.forEach(function (w, i) { LETTER_OF[w] = String.fromCharCode(97 + i); });
   var VOCAB = {
     answer: ['yes', 'no', 'next', 'more', 'repeat', 'back', 'stop'],       // answering the app (next = no)
-    anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you'], // any time
+    anytime: ['help', 'menu', 'clear', 'shutdown', 'thanks', 'thank you', 'off'], // any time ('off' = Talk off, owner 2026-12-12: "Should be 'Off' one word for ease")
     sound: ['louder', 'softer', 'slower', 'faster'],                       // "please" is ignored
     digits: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],   // after "number"
     letters: NATO, letterCtl: ['back', 'done', 'stop']                      // only when offered
   };
   var DROPPED = ['go', 'reset', 'start over', 'what can i say', 'close all',   // the owner's five (D1): multi-word or sound-alike, gone from SPEECH (typing keeps them)
     'help me'];   // + one found by the D2 confusable-pair measurement (witness_voice_pkg_vosk.js Q2): the NL tab's own term "help me" was heard for "help" (2 of 8 voices); typed it still works. ⛔ the owner names a single word for it (NL_VOICE.md RESULT)
-  var MENU_OFF = ['off', 'close'];
+  var MENU_OFF = ['close'];   // 'off' is the any-time Talk off (2026-12-12); 'close' closes the Menu
   var MOMENT_DEAF = ['clear'];   // HUD Step 1d follow-up (owner 2026-12-07: "Remove clear"): in a CLOSED moment (core.momentNow()) the any-time word 'clear' is neither listened for nor acted on — it is no alias of "reset" there
   var ANYTIME_ASK = { help: 'what can I say', menu: 'Menu', clear: 'reset', shutdown: 'shutdown' };   // the typed keyword each spoken any-time word asks the core (talk_core.js keywordOf)
   // D3 + D8 + D4 + D6: the lines. Spoken AND shown, the same words on every surface.
@@ -166,7 +166,7 @@
     async function refresh() { if (o.engine && !A.native && A.phase === 'listening' && o.engine.setPhrases) { var p = phrasesNow(); await o.engine.setPhrases(p); log('§NL_VOICE phrases n=' + p.length + ' set=true turn'); } }
     function stop() { clearTimeout(A.sil); if (o.engine && !A.native && o.engine.stop) { try { o.engine.stop(); } catch (e) { /* already stopped */ } } if (A.rec) { try { A.rec.stop(); } catch (e) { /* already stopped */ } } if (A.phase === 'listening') A.phase = 'idle'; }
     // Part D D8: whenever the microphone goes off, the reason's line is shown and spoken — so the person is told how to turn it on again. Audio-only surfaces fold back to the Talk pill FIRST (onState 'mic-off').
-    var END = { tap: 'tapOff', thanks: 'welcome', timeout: 'timeout', mic: 'mic' };
+    var END = { tap: 'tapOff', off: 'tapOff', thanks: 'welcome', timeout: 'timeout', mic: 'mic' };
     async function endMic(why) { var id = END[why]; if (!id) return; clearTimeout(A.sil); onState({ kind: 'mic-off', why: why, line: LINES[id] }); log('§NL_VOICE mic off why=' + why); await lineSay(id); }
     // D3 line 3 / D8 time-out: silence after listening starts → "I didn't hear anything."; a longer silence → the mic stops (with its line). Never while the walk or the app's own voice runs.
     function armSilence() { clearTimeout(A.sil); A.silOn = false; if (A.phase !== 'listening' || A.walk || A.muted || A.held || A.busy) return;   // Talk film finding 1: never while the app is busy (a turn it runs has not answered) or speaking
@@ -349,6 +349,7 @@
       if (A.walk && WALK_WORDS.indexOf(plain) >= 0 && !(plain === 'next' && listNow().indexOf('next') >= 0 && o.mut !== 'nextIsNo')) {   // a LIST word wins over the walk's alias: "next" frames the next clash row, it is not the walk's "no"
          var ww = plain, wm = o.mut === 'nextAsYes' && ww === 'next' ? 'yes' : (WALK_ALIAS[ww] || ww); ok(); log('§NL_VOICE walk heard ' + JSON.stringify(ww) + (wm !== ww ? ' as ' + JSON.stringify(wm) : '')); await walkHeard(wm); return { kind: 'walk', word: ww }; }
       if (plain === 'stop') { log('§NL_VOICE stop (no offers running)'); if (core.stopIdle) core.stopIdle(); return { kind: 'stop-idle' }; }   // D8: "stop" ends the offers only, the mic stays on, no hint
+      if (plain === 'off' && o.mut !== 'offIgnored') { ok(); log('§NL_VOICE off-word'); walkEnd('off'); stop(); await endMic('off'); return { kind: 'off-word' }; }   // = a tap on the Talk icon
       if (plain === 'thanks' || plain === 'thank you') { ok(); log('§NL_VOICE thanks'); walkEnd('thanks'); stop(); await endMic('thanks'); return { kind: 'thanks' }; }
       if (VOCAB.sound.indexOf(w1) >= 0) { ok(); return soundHeard(w1); }
       if (ANYTIME_ASK[plain] && !(MOMENT_DEAF.indexOf(plain) >= 0 && momentNow() && o.mut !== 'clearResets')) { ok(); walkEnd('any-time'); if (plain === 'menu') A.offered = null;   // Menu = a new context: every offer may be made again

@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => { const f = path.join(ROOT, decod
   await new Promise(r => server.listen(0, r));
   const url = 'http://localhost:' + server.address().port, browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), ctx = await browser.newContext();
   let pg, logs = [], errs = [];
-  const open = async () => { pg = await ctx.newPage(); logs = []; errs = []; pg.on('console', m => { const t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); pg.on('pageerror', e => errs.push(String(e)));
+  const open = async () => { pg = await require('../../erp/tests/pin_tree.js')(ctx.newPage()); logs = []; errs = []; pg.on('console', m => { const t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); pg.on('pageerror', e => errs.push(String(e)));
     await pg.goto(url + '/erp/idempiere.html', { waitUntil: 'networkidle' }); await pg.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 }); };
   const signIn = async (c, u) => { await pg.waitForFunction(() => document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 20000 });
     await pg.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('" + c + "'))"); await pg.waitForSelector('#idmp-login-step1:visible');
@@ -82,8 +82,8 @@ const server = http.createServer((req, res) => { const f = path.join(ROOT, decod
     const gid = (await q("SELECT PA_Goal_ID FROM PA_Goal WHERE Name='" + GOAL + "' AND AD_Client_ID=11"))[0][0];
     await openWin(212);
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
-    await hc('#idmp-toolbar button[title^="First record"]');
-    for (let i = 0; i < 80; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(gid)) break; await hc('#idmp-toolbar button[title^="Next record"]'); }
+    await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); });
+    for (let i = 0; i < 80; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(gid)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     const at = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey);
     const F = (c) => '#idmp-inline-mount [data-col="' + c + '"]';
     const before = await pg.evaluate(() => { const o = {}; ['measuretarget', 'measureactual', 'goalperformance', 'datelastrun'].forEach(c => { const e = document.querySelector('#idmp-inline-mount [data-col="' + c + '"]'); o[c] = e ? (e.value !== undefined ? e.value : e.textContent) : null; }); return o; });

@@ -11,6 +11,7 @@
 //      MEASURED LIMIT (2026-12-11): client 13's documents are a clone of GardenWorld's and carry the SAME DocumentNos, so M2 cannot see them (the falsifier run shows 18 rows,
 //      stray=[]); M1's header count is the discriminating check. Also seen in the falsifier run: client 12's 4 invoices with NO doctype pass the page's base filter
 //      (`base != null &&`), where legacy's INNER JOIN C_DocType drops them — recorded in FINANCIALS_GROUNDING §MATCHSCOPE RESULT, not changed here.
+//   M4 a completed vendor invoice of this client whose document type row does not exist is not listed: legacy's list INNER JOINs C_DocType (MInvoice.java:95). Fixture made in the page's database.
 //   M3 control: S>I (m_inout, only GardenWorld holds receipts) shows the same header count as the independent count — the fix changes nothing where there is no other tenant.
 //   Premise: client 13 holds ≥1 header that passes the status/base filter in I>S and O>S (else the witness cannot discriminate → INCONCLUSIVE).
 // FALSIFIER: MATCHSCOPE_BREAK=1 (the access clauses dropped) must FAIL M1.
@@ -57,6 +58,17 @@ const docnos = (dir) => new Set(sq('SELECT h.documentno FROM ' + DIRS[dir].table
     const opened = await page.evaluate(() => { const r = Array.from(document.querySelectorAll('.idmp-row.leaf')).find(e => /^matching po-receipt-invoice/.test(e.dataset.name || '')); if (!r) return false; r.click(); return true; });
     if (!opened) { incon('open', 'no "Matching PO-Receipt-Invoice" leaf in this role\'s menu'); return; }
     await page.waitForSelector('[data-match-from]', { timeout: 15000 });
+    // M4 fixture (bim-compiler prompts/SQLiteIDEMPIERE.md G8): a completed vendor invoice of THIS client whose document type row does not exist. Legacy never lists it:
+    //   MInvoice.MATCH_TO_RECEIPT_SQL (MInvoice.java:95) INNER JOINs C_DocType. Made in the page's own database from a real completed vendor invoice, before any direction is read.
+    const fx = await page.evaluate(() => { const db = window.__idmpDb; if (!db) return { err: 'no page database' };
+      try { const src = db.exec("SELECT i.c_invoice_id FROM c_invoice i JOIN c_doctype d ON d.c_doctype_id=i.c_doctype_id WHERE i.ad_client_id=11 AND i.docstatus='CO' AND d.docbasetype='API' ORDER BY 1 LIMIT 1");
+        if (!src.length) return { err: 'no completed vendor invoice to copy' };
+        db.run('CREATE TEMP TABLE _g8 AS SELECT * FROM c_invoice WHERE c_invoice_id=' + src[0].values[0][0]);
+        db.run("UPDATE _g8 SET c_invoice_id=9990801, c_doctype_id=9990899, documentno='G8-NODOCTYPE', c_invoice_uu='00000000-0000-4000-8000-0000000g8001'");
+        db.run('INSERT INTO c_invoice SELECT * FROM _g8'); db.run('DROP TABLE _g8');
+        return { n: db.exec("SELECT COUNT(*) FROM c_invoice WHERE c_invoice_id=9990801 AND docstatus='CO' AND ad_client_id=11")[0].values[0][0], dt: db.exec('SELECT COUNT(*) FROM c_doctype WHERE c_doctype_id=9990899')[0].values[0][0] };
+      } catch (e) { return { err: String(e && e.message) }; } });
+    console.log('§MATCHSCOPE-FIXTURE doctype-less completed vendor invoice ' + JSON.stringify(fx));
     for (const dir of Object.keys(DIRS)) {
       const n0 = logs.length;
       await page.evaluate((d) => { const f = document.querySelector('[data-match-from]'), t = document.querySelector('[data-match-to]');
@@ -69,6 +81,8 @@ const docnos = (dir) => new Set(sq('SELECT h.documentno FROM ' + DIRS[dir].table
       if (dir !== 'S>I' && !(other[dir] > 0)) { incon('M1 ' + dir, 'client 13 has no header that passes the filter: cannot discriminate'); continue; }
       if (dir === 'S>I') chk('M3 ' + dir, 'control: headers in scope == independent count of client {0,11} (no other tenant holds receipts)', got === want[dir], { got, want: want[dir] });
       else chk('M1 ' + dir, 'headers in scope == the CO/CL ' + DIRS[dir].table + ' headers of client {0,11} only (Match.java:372 addAccessSQL)', got === want[dir], { got, want: want[dir], allTenants: want[dir] + other[dir] });
+      if (dir === 'I>S') { if (fx.err || fx.n !== 1 || fx.dt !== 0) incon('M4 ' + dir, 'the doctype-less fixture could not be made: ' + JSON.stringify(fx));
+        else chk('M4 ' + dir, 'a completed vendor invoice whose document type row does not exist is not listed (MInvoice.java:95 INNER JOIN C_DocType)', got === want[dir] && rows.indexOf('G8-NODOCTYPE') < 0, { got, want: want[dir], shown: rows.indexOf('G8-NODOCTYPE') >= 0 }); }
       const own = docnos(dir), stray = rows.filter(r => r && !own.has(r));
       if (rows.length) chk('M2 ' + dir, 'every document shown belongs to client {0,11}', stray.length === 0, { rows: rows.length, stray });
       else console.log('§MATCHSCOPE-NOTE ' + dir + ' no result rows in the default mode: M2 not judged here');

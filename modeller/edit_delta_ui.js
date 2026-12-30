@@ -7,7 +7,7 @@
 // Events come from two additive dispatchEvent lines in modeller.html (setHover -> 'dagevu:hover', setSelectionIds -> 'dagevu:select').
 (function () {
   'use strict';
-  var SRC = ['../viewer/rates.js?v=edfb8f13', '../viewer/locale_loader.js?v=aa9e070a', '../erp/bigdecimal.js', '../viewer/schedule_author.js?v=e99c5572', '../viewer/edit_delta.js?v=f11b4da1'];
+  var SRC = ['../viewer/rates.js?v=97d0c79f', '../viewer/locale_loader.js?v=aa9e070a', '../erp/bigdecimal.js', '../viewer/schedule_author.js?v=4dc92543', '../viewer/edit_delta.js?v=ca494844'];
   var _loading = null, _mx = 0, _my = 0, _hoverFid = null, _selFid = null, _seenEdited = {};
 
   function _load(src) {
@@ -76,6 +76,7 @@
     if (fid !== _selFid) return;
     if (!r) { box.style.display = 'none'; return; }
     box.textContent = r.line; box.style.display = 'block';
+    if (window.__stackBottom) window.__stackBottom();   // §9e.b (SPEC_DESIGNER_PARITY.md): modeller.html places the pin above the ledger and the dimension row
   }
 
   window.addEventListener('pointermove', function (e) { _mx = e.clientX; _my = e.clientY; var b = document.getElementById('s8-delta-label'); if (b && b.style.display === 'block') { b.style.left = Math.min(_mx + 14, window.innerWidth - 480) + 'px'; b.style.top = (_my + 16) + 'px'; } });

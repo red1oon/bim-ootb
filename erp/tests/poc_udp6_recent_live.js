@@ -19,7 +19,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(e.message));
   const hc = async (sel) => { const l = pg.locator(sel).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.click(); await pg.waitForTimeout(350); };
   const seed = (sql) => pg.evaluate(s => { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; }, sql);
@@ -52,8 +52,8 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
   const editName = async (pk) => {   // reach record `pk` with the toolbar's record navigation (First / Next), then edit its Name in the form
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
     if (pk != null) {
-      await hc('#idmp-toolbar button[title^="First record"]'); await pg.waitForTimeout(400);
-      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await hc('#idmp-toolbar button[title^="Next record"]'); await pg.waitForTimeout(300); }
+      await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(400);
+      for (let i = 0; i < 60; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(pk)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(300); }
     }
     const v = await pg.$eval(F('name'), e => e.value); await pg.fill(F('name'), v + ' .'); await pg.locator(F('name')).blur().catch(() => {});
     const from = logs.length; await hc('#idmp-toolbar [data-tb="save"]');

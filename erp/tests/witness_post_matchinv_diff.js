@@ -95,8 +95,11 @@ var r2 = function (v) { return (Math.round(Number(v || 0) * 100) / 100).toFixed(
     var same = legSt === twSt && JSON.stringify(lf) === JSON.stringify(tf); bt.judged++; if (same) bt.match++; else bt.diffs.push(d.id);
     log('§WPI doc=' + d.id + ' ' + d.dbt + ' ' + (same ? 'EQUAL' : 'DIFF') + ' legacy=' + legSt + '/' + lf.length + ' twin=' + twSt + '/' + tf.length + (same ? '' : '\n      legacy: ' + lf.join(' ') + '\n      twin:   ' + tf.join(' ') + (T.why ? '\n      why: ' + T.why.slice(-200) : '')));
   }
-  ['API', 'APC', 'ARI', 'ARC'].forEach(function (t) { var v = byType[t]; if (!v) { ok('T-' + t, t + ': a shared M_MatchInv of ' + t + ' invoice to judge', null, 'none shared between the pilot and the twin seed'); return; }
+  ['API', 'APC'].forEach(function (t) {   // purchase side only: legacy creates an M_MatchInv for a vendor invoice line alone (MInvoice.java:2085 !isSOTrx())
+    var v = byType[t]; if (!v) { ok('T-' + t, t + ': a shared M_MatchInv of ' + t + ' invoice to judge', null, 'none shared between the pilot and the twin seed'); return; }
     ok('T-' + t, t + ': twin books == legacy on ' + v.judged + ' shared invoice(s)', v.match === v.judged, v.diffs.slice(0, 6).join(' | ')); });
+  var PD = Object.keys(byType).filter(function (t) { return true; }).reduce(function (m, t) { m.j += byType[t].judged; m.e += byType[t].match; return m; }, { j: 0, e: 0 });
+  log(require('./dd_common.js').postdiffLine('M_MatchInv', PD.j, PD.e, docs.length));
   log('§WPI-SUMMARY ' + (fail ? 'FAIL' : inc ? 'INCONCLUSIVE' : 'PASS') + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc);
   process.exit(fail ? 1 : inc ? 3 : 0);
 })().catch(function (e) { log('§WPI-ERROR ' + e.stack); process.exit(2); });

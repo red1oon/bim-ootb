@@ -217,7 +217,7 @@ function setupPicking(A) {
 
     // 2D mode: also pick contour Lines/LineSegments (door arcs, wall outlines, furniture)
     const isFloor2D = typeof GridViews !== 'undefined' &&
-      (GridViews.activeView() === 'floor' || GridViews.activeView() === 'floor1');
+      GridViews.isCutPlan();
     if (isFloor2D) {
       A.raycaster.params.Line = { threshold: 0.3 };
     }
@@ -367,7 +367,7 @@ function setupPicking(A) {
       const ud = hit.object.userData;
       // In floor plan view, constrain Z to near the cut plane so we pick furniture not roof
       const isFloorView = typeof GridViews !== 'undefined' &&
-        (GridViews.activeView() === 'floor' || GridViews.activeView() === 'floor1');
+        GridViews.isCutPlan();
       const zConstraint = isFloorView ? 'AND ABS(t.center_z - ?) < 2.0' : '';
       const params = [ix, ix, iy, iy, iz, iz, ud.storey || '', ud.disc || ''];
       if (isFloorView) params.push(iz);
@@ -650,6 +650,7 @@ function setupPicking(A) {
       // option 1 of §S7-OPEN). Info4DPanel is eagerly loaded (viewer.html) and self-hides on a miss.
       try { if (window.Info4DPanel) window.Info4DPanel.render(A, g || guid); } catch (e) { console.log('§4D_INFO_PANEL_ERR ' + e.message); }
       try { if (window.InfoDxf2Bim) window.InfoDxf2Bim.render(A, g || guid); } catch (e) { console.log('§DXF2BIM_INFO_ERR ' + e.message); }   // §L28
+      try { if (A._rvtInfo) A._rvtInfo(g || guid); } catch (e) { console.log('§RVT_INFO_ERR ' + e.message); }   // §RVT-ROUNDTRIP-TOUR T-G7
       try { if (window.InfoClassHelp) window.InfoClassHelp.render(A, g || guid); } catch (e) { console.log('§CLASS_HELP_ERR ' + e.message); }   // VOCAB_MESSAGE_CATALOG §14.1
       try { if (window.EditDeltaViewer) window.EditDeltaViewer.renderInfo(A, g || guid); } catch (e) { console.log('§S8-INFO_ERR ' + e.message); }   // §S8
       // BIM_EMBED_WINDOW_SESSION §B3 — when docked inside an ERP window (A.EMBEDDED), a pick broadcasts

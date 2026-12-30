@@ -273,7 +273,7 @@
     var db = wizState.db;
     if (!db) return;
 
-    var stmt = db.prepare("UPDATE elements_meta SET ifc_class = ?, discipline = ? WHERE guid = ?");
+    var stmt = DictSave.prepare(db, 'update', 'elements_meta', ['ifc_class', 'discipline'], ['guid']);
     for (var i = 0; i < guess.guids.length; i++) {
       stmt.run([guess.ifcClass, guess.disc, guess.guids[i]]);
     }
@@ -512,8 +512,7 @@
     var newDisc = discSel.value;
     var newClass = classSel.value;
 
-    wizState.db.run("UPDATE elements_meta SET discipline = ?, ifc_class = ? WHERE guid = ?",
-      [newDisc === 'NONE' ? null : newDisc, newClass, guid]);
+    DictSave.update(wizState.db, 'elements_meta', { discipline: newDisc === 'NONE' ? null : newDisc, ifc_class: newClass }, { guid: guid });
 
     console.log('[S230b] §WIZARD_PICKER_APPLY guid=' + guid + ' disc=' + newDisc + ' class=' + newClass);
 

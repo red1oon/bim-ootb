@@ -1,0 +1,758 @@
+{
+ "schema_version": 1,
+ "min_status_to_apply": "two_reader_proven",
+ "status_ladder": [
+  "untested",
+  "engine_refuses",
+  "two_reader_proven",
+  "revit_opened"
+ ],
+ "side_statuses": [
+  "revit_refused"
+ ],
+ "engine_pins": {
+  "rvtio": "14db78c",
+  "rvt-rs": "v0.31.0@1778255"
+ },
+ "registry_sources": [
+  {
+   "file": "modeller/modeller_history.js",
+   "symbol": "OP_TYPES"
+  },
+  {
+   "file": "modeller/bonsai_kernel.js",
+   "symbol": "_WORKER_OPS"
+  },
+  {
+   "file": "modeller/bonsai_kernel.js",
+   "symbol": "fold: case 'X'"
+  }
+ ],
+ "non_edit_kinds": [
+  "BUILDING_OPEN"
+ ],
+ "cells": [
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWindow",
+   "param": "ALL_MODEL_MARK",
+   "revit_release": "2024",
+   "engine": "rvtio",
+   "status": "revit_opened",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G5",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-WRITE-NUM (five checks on a window Mark, public file)",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H2 (the file written for the Revit open test; its sha256 is reproduced on every run)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-PARITY",
+     "date": "2026-12-16",
+     "file_sha256": "67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557",
+     "source_sha256": "c805df445d613b408e37337765572021265e3f5dfdc7d1fa53b22ba1600b8014",
+     "expect": {
+      "element_id": 20898,
+      "param": "ALL_MODEL_MARK",
+      "value": "W-01",
+      "original": "93"
+     }
+    },
+    {
+     "witness": "a person opened it in Revit 2026 (owner)",
+     "verdict": "OPENED",
+     "ref": "feedback 2026-12-17 419b0a005e7b",
+     "date": "2026-12-17",
+     "feedback_id": "419b0a005e7bb8888465f8b7082badf3086e2beaf1f11f1de6bb4aa930309e20",
+     "file_sha256": "67c806a19af3dd2e9453bce8f0024b7192b5683ecdd4dac7987f094c0c567557",
+     "opened_in": "2026",
+     "why": "opened in Revit 2026 with no warning (upgrade prompt only)",
+     "dialog_kind": "upgrade",
+     "dialog_text": "Your model is being upgraded",
+     "audit_messages": "",
+     "saveas_ok": true,
+     "notes": "Public MIT sample, edited without Revit (window 20898 Mark 93 -> W-01). Revit 2026 trial (unregistered) opened it; journal journal.0037 shows the 2024->2026 upgrade and no error / corrupt / repair / audit line. Save As ok (sha256 6d807124171f7791bbcdf9271298cc13601190f747b43a77f0eee23d7495188f). mark_seen was read from Revit's re-saved file by our reader (rvt-rs), not by eye: element 20898, parameter -1001203, value W-01. No Audit pass was run (audit_messages empty = not run). Re-save: 1056/1056 element ids kept, 0 class / parameter / typed differences vs the edited file."
+    }
+   ],
+   "note": "Window Mark: written by RvtIO and re-read by rvt-rs on a Revit 2024 file. Opened and re-saved by Revit 2026 (owner feedback 2026-12-17); Mark W-01 read back from Revit's re-saved file.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWindow",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2025",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-WRITE-NUM (window Comments, an architecture file saved by Revit 2025)",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "Window Comments: written by RvtIO and re-read by rvt-rs on a Revit 2025 file. Not yet opened in Revit.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2025",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-WRITE-NUM (wall Comments, a structure file saved by Revit 2025)",
+     "verdict": "GREEN",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "Wall Comments: written by RvtIO and re-read by rvt-rs on a Revit 2025 file; RvtIO still refuses a wall saved in many increments, per file. Not yet opened in Revit.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcDoor",
+   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcFurniture|IfcFurnishingElement",
+   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcBuildingElementProxy",
+   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "WALL_USER_HEIGHT_PARAM",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "wall height sweep: 0 of 110 accepted",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO accepted 0 of 110 wall height / offset edits (\"no verified layout\"): not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "WALL_BASE_OFFSET",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "wall height sweep: 0 of 110 accepted",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO accepted 0 of 110 wall height / offset edits (\"no verified layout\"): not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "WALL_TOP_OFFSET",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "witness": "wall height sweep: 0 of 110 accepted",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO accepted 0 of 110 wall height / offset edits (\"no verified layout\"): not written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "ref": "RvtIO docs/writing.md @14db78c: write scope is parameters only; no general move, delete or insert",
+     "verdict": "REFUSED",
+     "witness": "RvtIO documented scope",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G6",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO has no move / delete / insert: listed as not applied (rvtio_unsupported).",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "ref": "RvtIO docs/writing.md @14db78c: write scope is parameters only; no general move, delete or insert",
+     "verdict": "REFUSED",
+     "witness": "RvtIO documented scope",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G6",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO has no move / delete / insert: listed as not applied (rvtio_unsupported).",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_INSERT",
+   "engine": "rvtio",
+   "status": "engine_refuses",
+   "evidence": [
+    {
+     "ref": "RvtIO docs/writing.md @14db78c: write scope is parameters only; no general move, delete or insert",
+     "verdict": "REFUSED",
+     "witness": "RvtIO documented scope",
+     "date": "2026-12-16"
+    },
+    {
+     "witness": "W-RVT-HANDBACK-UI H1 (a move is listed YELLOW, rvtio_unsupported)",
+     "verdict": "REFUSED",
+     "ref": "prompts/MODELLER_MASTER.md §RVT-ROUNDTRIP-TOUR T-G6",
+     "date": "2026-12-16"
+    }
+   ],
+   "note": "RvtIO has no move / delete / insert: listed as not applied (rvtio_unsupported).",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_EXTRUDE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_EXTRUDE_POLY",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SWEEP",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CUT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_FILLET",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_GRID_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "element_class": "IfcColumn",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G1 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, every planned coordinate copy = old + d, header box = old + d, RvtIO --inspect box moved by d, 0 other elements changed)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-APPLY G0 GOLDEN (the shipped move of column 20391 by (6, 1.5, 0.5) ft on Revit 2026's re-save of the sample = the POC bundle file byte for byte)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "6691c2b98cbc174bb813c0e28088237a692f9156d82a649b864c8916e57a55d3"
+    },
+    {
+     "witness": "W-RVT-MOVE-LEARN --tuples through the shipped writer (L3-L7 PASS, RED = the unedited file judged FAILS L4)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "e5070cae837ca46a8d1da55f0bdb617bfaef5bc44995e2a73d3b764af31835b3"
+    }
+   ],
+   "note": "Column move (the tuple writer: every placement copy of every record + the header box), planned in the instrument, written by RvtIO's public writer; reopened by rvt-rs and RvtIO on a Revit 2024 file. Revit itself took a column's Location from the body copies at file level (visit 3, older writer); whether its box follows with this writer is not asked (decision 11 withdrew the visit).",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G1b (POST /v1/apply on the PUBLIC sample, wall 20847 moved (-0.6, 1.3, 0) ft; the judge reopens with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, all 19 + 19 + 19 placement copies and the header box = old + d, RvtIO --inspect box moved by d, 0 other elements changed)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-MOVE-LEARN --tuples through the shipped writer, wall 20847 (L3-L7 PASS)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "5cadc192dd8fe139bbc293ce91e9af2e17f820593b5115e5d8a8e056b5a43c97"
+    },
+    {
+     "witness": "W-RVT-HOST-MOVE (viewer/tests/witness_rvt_host_move.py: nine walls of the PUBLIC sample, one of each kind, each moved with the doors / windows it holds; every field of wall and opening changes as in Revit's own moved file, no other element changes)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W6-WALL-WITH-OPENINGS",
+     "date": "2026-12-30"
+    }
+   ],
+   "note": "A wall moves with the doors and windows it holds, as one write: all of them or none. Points of the walls and columns it meets stay where they are. Refused: a slanted wall with openings (not measured). Revit took a wall move written at file level with its box following (visit 3, wall 20847, the group-learning writer); a wall moved with its openings has not been opened in Revit.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_RETYPE",
+   "element_class": "IfcDoor",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G2 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, rvt-rs ELEM_TYPE_PARAM = the new type AND RvtIO TypeId = the new type, 0 other elements changed)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-RETYPE through the shipped writer (T2-T5 PASS, RED = the unedited file reads the old type)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "6a4ee479006e1098c5e65e012d0238af45b40c702525d1ff7fc91af050005dc1"
+    }
+   ],
+   "note": "Door retype to a type the file already has (no creation): the type id in the instance's records, read back by BOTH readers. Revit took a door retype written this way at file level (visit 3, door 20810).",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "element_class": "IfcColumn",
+   "revit_release": "2024",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-APPLY G3 (bim-compiler scripts/rvt_bridge/w_rvt_apply.py: POST /v1/apply on the PUBLIC sample, then the op's own judge reopens the file with rvt-rs AND RvtIO: format gate incl. RvtIO save-as --check, rvt-rs: the id gone, count - 1, others unchanged; RvtIO: its ElemTable one row shorter)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18"
+    },
+    {
+     "witness": "W-RVT-DELETE through the shipped writer (D2-D6 PASS, RED = the unedited file still holds the element)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-ONE-APPLY",
+     "date": "2026-12-18",
+     "file_sha256": "ada00598da7e1d9537327cfaa216182bfded8b396e6570c7c8b20e2169a85577"
+    }
+   ],
+   "note": "Delete = the element's row removed from Global/ElemTable, referrers left (as Revit opened it at file level, visit 3); refused when other elements are hosted by it. Columns only: other classes are not measured.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "engine": "rvt-vault",
+   "status": "untested",
+   "note": "The instrument's move is proven on columns and on walls that host nothing; other classes are not measured: listed, not written.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_RETYPE",
+   "engine": "rvt-vault",
+   "status": "untested",
+   "note": "The instrument's retype is proven on doors only; other classes are not measured: listed, not written.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "engine": "rvt-vault",
+   "status": "untested",
+   "note": "The instrument's delete is proven on columns only (a leaf element); other classes are not measured: listed, not written.",
+   "since": "2026-12-18"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ROTATE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SCALE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_INSERT",
+   "element_class": "IfcSanitaryTerminal",
+   "revit_release": "2025",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-CREATE-INSERT (bim-compiler scripts/rvt_bridge/w_rvt_create_insert.py: insert ops through rvt-vault --apply-file on a COPY of a Revit 2025 team file, counts only: every op applied or refused by name, rvt-rs + N with each new element displaced from its template by the planned vector within 1e-6 ft, RvtIO's scene transform the same within 1e-3 m with the template's rotation, 0 other elements changed, format gate incl. RvtIO save-as --check; RED: a template another record names and a point on another storey are refused by name)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-CREATE-INSERT",
+     "date": "2026-12-19"
+    },
+    {
+     "witness": "W-RVT-CREATE-REFS (bim-compiler scripts/rvt_bridge/w_rvt_create_refs.py: the new ids sit in exactly the Global/Latest id sets their template sits in, no other record names them, RvtIO's element count + N; RED: a clone left out of those sets is rejected; the rule measured on 39 Revit-saved files: 67,116 instances of 326 tracked categories, 0 top-level instances missing from their set)",
+     "verdict": "GREEN",
+     "ref": "prompts/archive/RVT_LANE_full_2026-12-16_to_27.md §RVT-CREATE-REFS",
+     "date": "2026-12-19"
+    }
+   ],
+   "note": "A walked plumbing fixture written as a COPY of an existing fixture of the same family in the file (Revit creates the family; this adds an instance of it): only a template no other record names, top-level, listed in the file's own category sets; the copy keeps its template's level, mounting height and rotation and is moved in plan. Written into a copy of the .rvt, never the original. Reopened by rvt-rs and RvtIO; Revit itself has not opened such a file (decision 11).",
+   "since": "2026-12-19"
+  },
+  {
+   "op_kind": "GEOM_INSERT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_OPENING",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_WALK_EDIT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "DISC_WALK",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_DELETE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CUT_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CUT_RESIZE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "MEP_REROUTE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LINK",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_UNLINK",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_WALL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SLAB",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ROOF",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_TYPE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_TYPE_OVERRIDE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_RETYPE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LEVEL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LEVEL_SET",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_JOIN",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_MIRROR",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_SHELL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_OFFSET",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_FILLET_VARIABLE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_CHAMFER_DIST_ANGLE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_DRAFT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ARRAY",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_LOFT",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_REVOLVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_ROOM_MOVE",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_REANCHOR",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_RESPAN",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "STR_SIGNAL",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-16"
+  },
+  {
+   "op_kind": "GEOM_COLUMN",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-30"
+  },
+  {
+   "op_kind": "GEOM_BEAM",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-30"
+  },
+  {
+   "op_kind": "GEOM_STAIR",
+   "status": "untested",
+   "evidence": [],
+   "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
+   "since": "2026-12-30"
+  }
+ ]
+}

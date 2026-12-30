@@ -64,5 +64,13 @@
     }
     return out;
   }
-  return { legal: legal, periodOpen: periodOpen, periodOf: periodOf };
+  // dialog — what WDocActionPanel shows (dynInit :150-262): the offered actions that reference 135 names, in their order; chosen = the first, or the record's own DocAction when it is listed, and only then the description is
+  //   filled at the start. nameOf(value) (optional) = the name in the page's language.
+  function dialog(b, offered, docAction, nameOf) {
+    var by = {}; b.prepare('SELECT value, name, description FROM ad_ref_list WHERE ad_reference_id=135').all().forEach(function (r) { by[r.value] = r; });
+    var items = offered.filter(function (v) { return by[v]; }).map(function (v) { return { value: v, name: (nameOf && nameOf(v)) || by[v].name, description: by[v].description || '' }; });
+    var own = items.filter(function (i) { return i.value === docAction; })[0];
+    return { items: items, chosen: (own || items[0] || {}).value || null, description: own ? own.description : '' };
+  }
+  return { legal: legal, dialog: dialog, periodOpen: periodOpen, periodOf: periodOf };
 });

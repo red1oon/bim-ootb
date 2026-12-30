@@ -64,7 +64,11 @@
     E.start = async function (h) {
       E.handlers = h; var AC = w.AudioContext || w.webkitAudioContext;
       E.ctx = new AC();
-      try { E.stream = await w.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); } catch (e) { throw new Error('microphone:' + (e && e.name || e)); }
+      // echoCancellation OFF (prompts/NLP_GUIDED_CATEGORIES.md "VOLUME + HOLD WHILE SPEAKING"): an echo-cancelled capture puts Android Chrome in
+      //   voice-CALL audio mode (volume keys on the call stream, speech at call level); Talk is half-duplex, so AEC buys nothing. ?aec=1 = the old way.
+      var aec = /[?&]aec=1(&|$)/.test((w.location && w.location.search) || '');
+      log('§NL_VOICE mic aec=' + (aec ? 1 : 0));
+      try { E.stream = await w.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: aec, noiseSuppression: true, channelCount: 1 } }); } catch (e) { throw new Error('microphone:' + (e && e.name || e)); }
       build(h.phrases);
       var src = E.ctx.createMediaStreamSource(E.stream), node = E.ctx.createScriptProcessor(4096, 1, 1);   // ScriptProcessor: one code path in every browser; the chunk is posted to the recogniser as-is
       node.onaudioprocess = function (e) { var ch = e.inputBuffer.getChannelData(0), q = 0; for (var i = 0; i < ch.length; i += 16) q += ch[i] * ch[i]; E.lvl = Math.min(1, 4 * Math.sqrt(q / (ch.length / 16)));   // G18 (5): the mic level (RMS, every 16th sample, x4 so speech fills the range) drives the Talk pill's waveform

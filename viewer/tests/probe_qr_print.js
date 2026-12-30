@@ -38,9 +38,9 @@ async function erp(br, base) {
     const si = await pg.evaluate(() => { const vis = e => e && e.getBoundingClientRect().width > 0, s2 = document.getElementById('idmp-login-step2'), ok = document.getElementById('idmp-login-ok');
       if (s2 && s2.style.display !== 'none' && vis(ok)) { ok.click(); return 1; }
       const u = Array.from(document.querySelectorAll('.idmp-login-user')).filter(vis).find(r => /GardenAdmin/.test(r.textContent)); if (u) { u.click(); return 1; }
-      return document.querySelectorAll('.idmp-adtab').length ? 2 : 0; }).catch(() => 0);
+      return (window.IdmpGridTab ? window.IdmpGridTab.tabs().length : 0) ? 2 : 0; }).catch(() => 0);
     if (si === 2) return true; } return false; };
-  const tab = async n => { await pg.evaluate(n => { const t = Array.from(document.querySelectorAll('.idmp-adtab')).find(e => e.textContent.trim() === n); t && t.click(); }, n); await sleep(3000); };
+  const tab = async n => { await require('../../erp/tests/tab_nav.js').goTab(pg, n); await sleep(3000); };
   const rep = () => pg.evaluate(() => { const b = document.querySelector('#idmp-toolbar button[data-tb="report"]'); return b ? { exists: true, enabled: !b.disabled } : { exists: false, enabled: false }; });
   const press = async () => { const n = logs.length; await pg.evaluate(() => document.querySelector('#idmp-toolbar button[data-tb="report"]').click()); for (let i = 0; i < 40 && !logs.slice(n).some(l => /^§REPORT_TAB /.test(l)); i++) await sleep(250);
     const line = logs.slice(n).find(l => /^§REPORT_TAB /.test(l)) || null;

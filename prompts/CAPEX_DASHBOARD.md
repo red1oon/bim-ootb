@@ -471,3 +471,33 @@ Not asked of the owner: the Kernel `NO_CONV_RATE` note and the English-bound UAT
 **Spec.** `UAT_RATE_PACK=<id>` pins that pack in BOTH V pages (T and P) before the Viewer loads, by writing localStorage `bim_5d_pack` (the key Settings' select writes, `viewer/panels.js _rate5dBody`, read first by `rates.js initRateTemplate`). Unset = behaviour unchanged. V prints `§UATCH <T|P> rate pack: asked=… active=… (CUR)` and, when set, one more check per page: the active pack equals the one asked for and the cost line starts with that pack's currency (a pack that silently did not load FAILS). `UAT_CHAIN_BREAK=1` still makes M, C, D and V fail. The Dry Run (`instruments/B.js`) passes it, taken from the guide's own note; the tester's real Settings select is driven as a person in the Dry Run's Viewer sessions (not here: this witness is the script route, `B:ACT`).
 **Falsifier / run both ways:** without the variable the V line carries the US figure and no pack check; with `UAT_RATE_PACK=pwd2024_bd` both V lines read `BDT 15,342,507.97 (USD 127,854) — total building cost`; with a pack id that does not exist the pack check FAILS. Results are in the RESULT below.
 **RESULT (2026-11-25, read from the logs).** `UAT_RATE_PACK=pwd2024_bd`: `§UATCH T rate pack: asked=pwd2024_bd active=pwd2024_bd (BDT)`, same for P, T and P total cost `BDT 15,342,507.97 (USD 127,854) — total building cost`, `§UATCH_VERDICT PASS judged=8 fails=0` (6 + the two pack checks). No variable: `USD 361,437.82 (RM 1,390,145)`, `PASS judged=6 fails=0` (as before). `UAT_RATE_PACK=nope_pack`: `active=hardcoded_cidb2024 ($)`, both pack checks FAIL, `§UATCH_VERDICT FAIL judged=8 fails=3` (the third is V's equal-cost check: no cost line). Lines +9/-1 in the witness; nothing deleted (an added option).
+
+## §LOGIN-CLIENT (2026-12-18) — Source A runs for the login's client, as legacy does; spec, then `capex/tests/witness_dash_client.js`
+**Issue (found making the Civil Works film; owner chose "Fix twin, CW only"):** Source A (`adapters.js fromSqlite`) read EVERY tenant's rows. On a store
+with two tenants (the film DB: GardenWorld-style demo 15 projects + Civil Works 1) the dashboard summed both tenants' projects, and `tiles.js fx()` could not
+name the login's accounting currency (two AD_ClientInfo rows -> `fx.client=null` -> every money tile reads NO_ACCT "the accounting currency of this client is
+not readable"). Legacy (Source B) logs in as ONE client (`adapters.js:65 meta.client = login ClientID`) and its WS reads are the role's: that client's rows
+plus System's (client 0).
+**Rule:** the page takes the login's client as `?client=<AD_Client_ID>` (what a caller that knows the session passes, the way Source B's `cfg.login.ClientID`
+is passed); `loadSqlite(SQL, url, { client })` / `fromSqlite(db, { client })` then read every entity whose table has `AD_Client_ID` with
+`AD_Client_ID IN (0, client)` and set `meta.client` (so `fx()` picks that client's accounting schema, as for legacy). No `client` = today's behaviour
+(a single-tenant store is unchanged); a multi-tenant store without it logs `§DASH_SCOPE all-clients (no login client: not what legacy shows)`.
+§-log: `§DASH_SCOPE client=<id> rows: projects=<n> ...` once per load.
+**Witness (node, pure):** a two-tenant store built from rows (tenant 11 USD with 2 projects, tenant 17 MYR with 1; System currencies at client 0):
+(1) client=17 -> projects = 1 (17's), currencies still readable (client 0 rows kept), `fx.acct` = 17's MYR schema, the MYR tile status `acct`;
+(2) client=11 -> 2 projects, USD; (3) no client -> 3 projects, `fx.client` null (NO_ACCT) = the defect reproduced; BREAK=noscope ignores `client` -> (1) FAILs.
+
+## §SYSTEM-DEFS (2026-12-18) — the CAPEX tile definitions live at System, so every tenant has its dashboard; spec, then `capex/tests/witness_capex_system_defs.js`
+**Issue (follows §LOGIN-CLIENT; owner chose "System level, all tenants"):** the 49 CAPEX `PA_MeasureCalc` rows (the tile definitions, bound by fixed UUs in
+`pa_tiles.js BIND`) were written as GardenWorld rows (client 11) by the CAPEX migration scripts. With Source A scoped to the login's client, any other
+tenant (the film's Civil Works, client 17) reads none of them: every tile says "CAPEX PA rows not installed on this source". A per-tenant copy is impossible
+with fixed UUs (2Pack refuses another tenant's UU, `pipo_packin.js:176`).
+**Legacy:** `AD_Table.AccessLevel` of PA_MeasureCalc = 6 (System+Client): a System row is legal and readable by every client (stock iDempiere already ships its
+measure calcs at client 0). A calc's SQL is restricted to the login at run time (`MMeasureCalc.addRestrictions -> MRole.addAccessSQL`, cited in CAPEX-R0); the
+twin's equivalent is Source A's (0, client) scope (§LOGIN-CLIENT): `pa_tiles` evaluates over the scoped rows.
+**Rule:** one new legacy migration script `202612181700_CAPEX-SYSTEM-DEFINITIONS.sql`: `UPDATE PA_MeasureCalc SET AD_Client_ID=0, AD_Org_ID=0` for the CAPEX
+calcs (UU prefix `5a0c3e1e-0b7d-4c1e-9f3a-cafe`, AD_Client_ID=11). PA_Measure / PA_Goal stay per client (user data, the Home goals). Released to the twin as
+plugin pack 1.0.9 (`capex/plugin/capex_2pack_source.mjs` PACKS, `node erp/tools/gen_2pack.js`), legacy applies it by SyncDB.
+**Witness (node):** the twin kernel DB (`erp/tests/dd_common.js` boot) + every CAPEX script in name order + a second tenant (17, MYR schema, 1 project):
+before the new script, client 17 -> PA errors "not installed" (the defect); after it, client 17 -> PA judged > 0, 0 errors, Total Projects = 1; client 11
+-> its own project count, unchanged. BREAK=skip leaves the new script out -> FAIL.

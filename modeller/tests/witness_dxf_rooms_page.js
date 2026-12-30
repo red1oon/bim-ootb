@@ -2,7 +2,7 @@
 // ⚠ DO NOT REMOVE — W-L52-PAGE (prompts/DXF2BIM_MODELLER_LANE.md §L52). Read the § lines after EVERY run; exit code alone is not evidence.
 // ISSUE THIS PROVES OR DISPROVES: a converted drawing set carried no room, so the MEP walker placed nothing by room. On the REAL page (CPU GL): the public sample sheets, with
 // TEST rings added in memory to the two plans (they are NOT this house's real rooms), must convert with the same bodies, export a DB with ifc_spaces, and walk into those rooms.
-// F (falsifier) the untouched sheets: no table, nothing placed by room.
+// F (falsifier) the untouched sheets: none of the test rings; only the sample's own (since #3916) inferred rooms.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_rooms_page.js
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
@@ -13,7 +13,9 @@ let fails = 0, judged = 0; const ok = (id, c, m) => { judged++; console.log((c ?
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.db': 'application/octet-stream' };
 // name, x0, y0, x1, y1 in the sheet's mm
-const TEST = { 'plan_eg.dxf': [['Küche', 500, -4000, 4000, -500], ['Bad / Dusche / WC', 4500, -4000, 7000, -500], ['Schlafzimmer', 7500, -5000, 11500, -500], ['Diele', 500, -8000, 4000, -4500]], 'plan_og.dxf': [['Kinderzimmer 1', 500, -5000, 5000, -500]] };
+// Since bim-ootb #3916 the sample CARRIES its own 8 inferred rooms (A-AREA-DFLT; plan_og's 7 tile the whole upper floor). A test ring whose name point falls inside one of them is read as a second name of THAT room
+// (nightly 2026-12-12: 'ZIMMER/Kinderzimmer 1', the ring itself unnamed). The OG test ring therefore stands clear of the sample's rings (east of x = 12140 mm); the EG ones' name points were checked clear of its one ring.
+const TEST = { 'plan_eg.dxf': [['Küche', 500, -4000, 4000, -500], ['Bad / Dusche / WC', 4500, -4000, 7000, -500], ['Schlafzimmer', 7500, -5000, 11500, -500], ['Diele', 500, -8000, 4000, -4500]], 'plan_og.dxf': [['Kinderzimmer 1', 13000, -5000, 17500, -500]] };
 const g = (c, v) => c + '\n' + v + '\n';
 function withRooms(txt, rooms) {
   // the sample sheets are minimal DXF (no handles, no subclass markers): the added entities are written the same way
@@ -59,15 +61,18 @@ function withRooms(txt, rooms) {
   ok('P2 same bodies, cuts, drawn meshes and exported elements as without rooms', JSON.stringify([A.last, A.elements]) === JSON.stringify([B.last, B.elements]), JSON.stringify([A.last, A.elements]) + ' vs ' + JSON.stringify([B.last, B.elements]));
   const rows = q(A.buf, "select long_name, storey, round(size_x,3), round(size_y,3), round(center_z - size_z/2, 3), round(size_z,3) from ifc_spaces order by long_name");
   rows.forEach(r => console.log('§ROOM_ROW ' + JSON.stringify(r)));
-  ok('P3 one ifc_spaces row per ring, its drawn size, standing on its storey with a height', rows.length === want.length && want.every(w => rows.some(r => r[0] === w[0] && Math.abs(r[2] - (w[3] - w[1]) / 1000) < 0.002 && Math.abs(r[3] - (w[4] - w[2]) / 1000) < 0.002 && r[5] > 2)), rows.length + ' rows for ' + want.length + ' rings');
+  const rowsB = q(B.buf, "select long_name, storey, round(size_x,3), round(size_y,3) from ifc_spaces order by long_name");
+  const keyR = r => r[0] + '|' + r[1] + '|' + r[2] + '|' + r[3], A4 = rows.map(r => keyR(r.slice(0, 4))), restB = rowsB.map(keyR).filter(k => { const i = A4.indexOf(k); if (i >= 0) { A4.splice(i, 1); return false; } return true; });
+  ok('P3 the sample\'s own rooms are unchanged (' + rowsB.length + ' rows) and there is one NEW ifc_spaces row per ring, its drawn size, standing on its storey with a height', rowsB.length > 0 && restB.length === 0 && rows.length === rowsB.length + want.length && want.every(w => rows.some(r => r[0] === w[0] && Math.abs(r[2] - (w[3] - w[1]) / 1000) < 0.002 && Math.abs(r[3] - (w[4] - w[2]) / 1000) < 0.002 && r[5] > 2)),
+    rows.length + ' rows = ' + rowsB.length + ' of the sample + ' + want.length + ' rings; sample rows missing from the with-rings table: ' + restB.length);
   const walk = async buf => { const logs = [], log0 = console.log; console.log = (...a) => logs.push(a.join(' ')); const res = {};
     try { const S = await H.loadStack(SQL); H.openBuildingRules(SQL, S, 'GermanHouse_SH'); for (const d of ['PLB', 'ELEC']) res[d] = H.summarize(H.walkLive(SQL, S, d, buf, 'GermanHouse_SH', [])); } finally { console.log = log0; }
     logs.filter(l => /§DW-SPACE-SOURCE|§DW-SPACE-TYPE|rules=duplex/.test(l)).forEach(l => console.log('  ' + l.slice(0, 220))); return { res, logs }; };
   console.log('§WALK with rooms'); const wa = await walk(A.buf); console.log('§WALK_RESULT with ' + JSON.stringify(wa.res).slice(0, 400));
   console.log('§WALK without rooms'); const wb = await walk(B.buf); console.log('§WALK_RESULT without ' + JSON.stringify(wb.res).slice(0, 400));
-  ok('P4 the walker reads the record and places devices in the rooms', wa.logs.some(l => /§DW-SPACE-SOURCE source=ifc_spaces rooms=5/.test(l)) && wa.res.PLB.placed > 0 && wa.res.ELEC.placed > 0, 'PLB=' + wa.res.PLB.placed + ' ELEC=' + wa.res.ELEC.placed);
+  ok('P4 the walker reads the record (the sample\'s rooms + the rings) and places MORE devices than without the rings', wa.logs.some(l => new RegExp('§DW-SPACE-SOURCE source=ifc_spaces rooms=' + rows.length + ' ').test(l)) && wa.res.PLB.placed > wb.res.PLB.placed && wa.res.ELEC.placed > wb.res.ELEC.placed, 'PLB=' + wa.res.PLB.placed + ' (without ' + wb.res.PLB.placed + ') ELEC=' + wa.res.ELEC.placed + ' (without ' + wb.res.ELEC.placed + ')');
   ok('U undo removes the rooms with the Convert', A.left === 0, 'left=' + A.left);
-  ok('F untouched sheets: no room table, nothing placed by room', q(B.buf, "select count(*) from sqlite_master where name='ifc_spaces'")[0][0] === 0 && wb.res.PLB.placed === 0 && wb.res.ELEC.placed === 0);
+  ok('F falsifier: the untouched sheets hold none of the test rings (only the sample\'s own inferred rooms), and the walker\'s room count there = that table', want.every(w => !rowsB.some(r => r[0] === w[0])) && wb.logs.some(l => new RegExp('§DW-SPACE-SOURCE source=ifc_spaces rooms=' + rowsB.length + ' ').test(l)), 'rows without rings=' + rowsB.length);
   ok('E 0 page errors', errs.length === 0, errs.join(' | ').slice(0, 300));
   console.log('§RESULT W-L52-PAGE judged=' + judged + ' fails=' + fails + ' ' + (fails ? 'FAIL' : 'PASS')); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('§FAIL W-L52-PAGE crashed ' + String(e && e.stack || e).slice(0, 700)); process.exit(1); });

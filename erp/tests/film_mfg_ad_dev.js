@@ -27,7 +27,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
   const port = server.address().port, base = 'http://localhost:' + port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3 }); await ctx.addInitScript(CURSOR);
-  let page = await ctx.newPage(); const pA = page, pB = await ctx.newPage();
+  let page = await require('./pin_tree.js')(ctx.newPage()); const pA = page, pB = await require('./pin_tree.js')(ctx.newPage());
   for (const p of [pA, pB]) { p.on('console', m => PAGELOG.push(m.text())); p.on('pageerror', e => PAGELOG.push('PAGEERR ' + e)); p.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); }); }
   const fact = (k, v) => say('§ERP_FILM_FACT ' + k + '=' + String(v).replace(/\s+/g, ' ').slice(0, 400));
   const lastLog = (n, re) => PAGELOG.slice(n).filter(l => re.test(l)).pop() || '';
@@ -183,7 +183,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     await findByName('Order Receipt & Issue');
     fact('process.record', JSON.stringify({ name: await fieldVal('Name'), value: await fieldVal('Value'), form: await fieldVal('AD_Form_ID'), entity: await fieldVal('EntityType'), id: await sql("SELECT ad_process_id FROM ad_process WHERE ad_process_uu='6f1f9b8e-1d0a-4c55-9a3e-18c2b1f00a01'") }));
     await pace(1500);
-    await hclick('#idmp-tabstrip .idmp-adtab[title$="· AD_Process_Access"]'); await pace(1800);
+    await require('./tab_nav.js').goTab(page, { table: 'AD_Process_Access' }, { click: hclick }); await pace(1800);
     fact('process.access', JSON.stringify({ grid: await page.$$eval('.idmp-grid tbody tr', e => e.length), all: await sql("SELECT COUNT(*) FROM ad_process_access a JOIN ad_process p ON p.ad_process_id=a.ad_process_id WHERE p.ad_process_uu='6f1f9b8e-1d0a-4c55-9a3e-18c2b1f00a01'"), autoRoles: await sql("SELECT COUNT(*) FROM ad_role WHERE ismanual='N'") }));
     fact('callouts.adColumn', JSON.stringify(await sql("SELECT COUNT(*) FROM ad_column WHERE callout LIKE 'org.eevolution.model%'")));
     await pace(3000);

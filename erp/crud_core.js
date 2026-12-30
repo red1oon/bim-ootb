@@ -109,8 +109,9 @@
     if (E) {
       try {
         if (dl != null && String(dl).trim() !== '') { visible  = E.evaluate(dl, record || {}, context || {}); logicHit.push('display'); }
-        if (rl != null && String(rl).trim() !== '') { readonly = E.evaluate(rl, record || {}, context || {}); logicHit.push('readonly'); }
-        if (ml != null && String(ml).trim() !== '') { required = E.evaluate(ml, record || {}, context || {}); logicHit.push('mandatory'); }
+        if (rl != null && String(rl).trim() !== '') { readonly = readonly || E.evaluate(rl, record || {}, context || {}); logicHit.push('readonly'); }
+        if (ml != null && String(ml).trim() !== '') { required = required || E.evaluate(ml, record || {}, context || {}); logicHit.push('mandatory'); }
+        // the logic ADDS to the flag, it does not replace it (GridField.isEditable: IsReadOnly / IsUpdateable return before the rule; isMandatory :352-389: the rule, else IsMandatory)
       } catch (e) { /* parse error → keep flat fallback for that attr (non-invent: never guess a verdict) */ }
     }
     if (logicHit.length && typeof console !== 'undefined') {
@@ -173,7 +174,7 @@
         if (String(val) !== 'Y' && String(val) !== 'N') return 'yesno:not-Y/N';
         break;
       case 'fk':
-        if (!isFinite(Number(val))) return 'type:fk';
+        if (!isFinite(Number(val)) && !(f.refkey && !/_id$/i.test(f.refkey))) return 'type:fk';
         // §P3 (ERP_IDEMPIERE_UX_PARITY.md §P3-SPEC P3.6 — W-PARITY-VALRULE): the save-side half of the
         // AD_Val_Rule. f.admitted is the id-set the interpreter's own where-clause returned when the picker
         // was built (crud_overlay.populateRefs), so the OFFERED set and the ACCEPTED set are the same set by
@@ -207,6 +208,7 @@
   // coerce a raw form value to its stored shape (number -> Number) for the op payload.
   function coerce(type, val) {
     if (val == null || val === '') return null;
+    if (type === 'fk' && !isFinite(Number(val))) return String(val);   // a lookup whose key is a text (AD_Language)
     if (type === 'number' || type === 'fk' || type === 'location' || type === 'pattribute') return Number(val);   // FS-13: a C_Location_ID; AS-1: an M_AttributeSetInstance_ID
     return String(val);
   }
@@ -413,6 +415,24 @@
     return out;
   }
 
+  // crudOps(db) -> { all: [{ id, type, p, ts, uuid, branch }], by: { <table>: [the same] } } — the log's row operations (create / update / delete, not undone), parsed ONCE and kept beside the database, in commit order. Every tip read asks
+  //   for them, some hundred times per window; parsing the whole log at each read made a click wait longer the longer the day (W-LEDGER-MEMORY M4). The stamp is SQLite's own count of changed rows on this
+  //   connection plus the last row's id and hash: equal = nothing changed; as many changes as new ids = only appended, so only those are parsed; anything else (undo, reseal, compaction, restore) = read anew.
+  //   The same object comes back while the log only grows, a new one when it was read anew. The parsed operations are shared: read them, never write to them.
+  function _opStamp(db) { var v = db.exec('SELECT total_changes(), COALESCE(MAX(id),0), (SELECT op_hash FROM kernel_ops ORDER BY id DESC LIMIT 1) FROM kernel_ops')[0].values[0]; return { n: Number(v[0]), id: Number(v[1]), hash: v[2] }; }
+  function crudOps(db) {
+    var was = db.__crudOps || null, now = null; try { now = _opStamp(db); } catch (e) {}   // no op_hash column (an old or a hand-made log): read whole, keep nothing
+    if (was && now && now.n === was.at.n && now.id === was.at.id && now.hash === was.at.hash) return was.ops;
+    var more = !!(was && now && now.id > was.at.id && now.n - was.at.n === now.id - was.at.id), ops = more ? was.ops : { all: [], by: {} }, r;
+    var _w = " FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" + (more ? ' AND id > ' + was.at.id : '') + ' ORDER BY id ASC';
+    try { r = db.exec('SELECT id, op_type, parameters, timestamp, op_uuid, branch_id' + _w); } catch (eU) { r = db.exec('SELECT id, op_type, parameters, timestamp' + _w); }
+    if (r.length) r[0].values.forEach(function (v) {
+      var p; try { p = JSON.parse(v[2]); } catch (e) { return; }
+      if (!p) return; var t = String(p.table || '').toLowerCase(); var o = { id: v[0], type: v[1], p: p, ts: v[3], uuid: v[4], branch: v[5] }; ops.all.push(o); (ops.by[t] || (ops.by[t] = [])).push(o);
+    });
+    db.__crudOps = now ? { at: now, ops: ops } : null;
+    return ops;
+  }
   // listTip — read-the-tip at the LIST level (SO_FULL_CRUD_GAP.md T2 / GAP 2 — Witness: W-CRUD-LIST).
   // PURE: the IMMUTABLE bundle rows for a table come in (baseRows, already read from glassbowl_data.db);
   // replay the signed op-log filtered to that table — CRUD_CREATE rows are UNIONed (surfacing newly raised
@@ -440,13 +460,9 @@
     var created = [], hidden = [], hiddenBy = [], updated = [], want = String(table || '').toLowerCase();
     if (!db) return { rows: rows, created: created, hidden: hidden, updated: updated };
     try {
-      var _w = " FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0" + _branchClause(branch) + " ORDER BY id ASC", r;
-      try { r = db.exec("SELECT id, op_type, parameters, timestamp, op_uuid" + _w); } catch (eU) { r = db.exec("SELECT id, op_type, parameters, timestamp" + _w); }
-      if (!r.length || !r[0].values.length) return { rows: rows, created: created, hidden: hidden, updated: updated };
-      r[0].values.forEach(function (row) {
-        var opId = row[0], type = row[1], opTs = row[3], p;
-        try { p = JSON.parse(row[2]); } catch (e) { return; }
-        if (!p || String(p.table || '').toLowerCase() !== want) return;
+      var ops = (crudOps(db).by[want] || []).filter(function (o) { return o.branch == null || (branch != null && String(o.branch) === String(branch)); });
+      ops.forEach(function (o) {
+        var opId = o.id, type = o.type, opTs = o.ts, p = o.p;
         if (type === 'CRUD_CREATE') {
           var synth = _keptKey(p, pkCol); if (synth == null) synth = -opId;   // synthetic, collision-free, durable pk for the new row; a host-resolved op (keyKept, the door) keeps its own key (bim-compiler prompts/CLI_ERP_IVR.md §49)
           var nr = {}; var f = p.fields || {}; for (var c in f) if (f.hasOwnProperty(c)) nr[c] = f[c];
@@ -485,7 +501,7 @@
           nr[pkCol] = synth;
           // §GT: PO.saveNew:3546-3555 stamps <Table>_UU when empty — the op's own uuid is that record's UU (a UU-linked child tab needs it).
           var uuCol = want + '_uu';
-          if (row[4] && _getTableCols(want)[uuCol] && (nr[uuCol] == null || nr[uuCol] === '')) nr[uuCol] = row[4];
+          if (o.uuid && _getTableCols(want)[uuCol] && (nr[uuCol] == null || nr[uuCol] === '')) nr[uuCol] = o.uuid;
           var prevRow = byId[String(synth)], prevAt = prevRow ? rows.indexOf(prevRow) : -1;
           byId[String(synth)] = nr;
           if (prevAt >= 0) rows[prevAt] = nr; else rows.push(nr);
@@ -694,7 +710,7 @@
     if (c !== '' && keys.indexOf(c) < 0) keys.unshift(c);
     return keys.map(function (k) {
       var n = labelOf(k);
-      return { value: k, label: k + (n ? ' · ' + n : ''), selected: c !== '' && k === c };
+      return { value: k, label: n || '', selected: c !== '' && k === c };   // the name alone (MLookupFactory.getLookup_List); a code the list does not hold shows nothing, its value is kept
     });
   }
 
@@ -760,13 +776,14 @@
       // `string` here, which is why C_OrderLine's mandatory PriceEntered/PriceActual/PriceList rendered as
       // un-defaulted text boxes instead of the `0` GridField.defaultFromDatatype:1044-1047 gives them.
       case 11: case 12: case 22: case 29: case 37: return 'number';
-      case 15: case 16: case 24: return 'date';
+      case 15: case 16: case 24: case 200133: return 'date';
       case 18: case 19: case 30: return 'fk';
+      case 25: return 'fk';   // Account = WAccountEditor over MAccountLookup (C_ValidCombination.Combination), not the raw id
       case 31: return 'fk';   // Locator = WLocatorEditor over MLocatorLookup (M_Locator): a lookup, not free text - ref/refkey fixed in the fold below. 47 dictionary columns carry it (ERP_FRIENDLY_OPS_LENS.md §71)
       case 13: return 'id'; case 28: return 'button';
-      case 17: return 'list'; case 20: return 'yesno';
+      case 17: case 200012: return 'list'; case 20: return 'yesno';   // 200012 Payment = WPaymentEditor: the list with a button
       // string-rendered ids — MUST be enumerated so a known id never falls through to the coarse referenceType
-      // fallback: 10 String · 14 Text · 23 Binary · 25 Account · 32 Image · 33 Assignment
+      // fallback: 10 String · 14 Text · 23 Binary · 32 Image · 33 Assignment
       // · 34 Memo · 38 PrinterName.   (35 PAttribute has its own editor, below)
       // FS-13 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2k — Witness: W-ERP-FIRST-SETUP S10b): 21 Location is its own
       // editor (WLocationEditor) — an address dialog that saves an MLocation and sets the id — not free text.
@@ -776,7 +793,7 @@
       // §8.10 (bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md — Witness: W-BIM-LINK-KERNEL): 40 URL is its own editor (WUrlEditor -> Urlbox.java:67-68): a text box + an
       //   <a target="_blank"> button whose href is the value (Urlbox.setText :98-111). By display type, for every URL field. ERP_BREAK=nourl (witness falsifier) leaves it a plain string.
       case 40: return (typeof globalThis !== 'undefined' && globalThis.ERP_BREAK === 'nourl') ? 'string' : 'url';
-      case 10: case 14: case 23: case 25: case 32: case 33: case 34: case 38: return 'string';
+      case 10: case 14: case 23: case 32: case 33: case 34: case 38: return 'string';
       default: return null;   // truly unknown id → caller falls back to the referenceType string
     }
   }
@@ -847,6 +864,8 @@
       if (exempt) exemptLog.push(String(f.columnName) + ':' + exempt);
       var spec = { col: String(f.columnName).toLowerCase(), label: f.name || f.columnName, type: type,
                    required: !!f.isMandatory && !exempt, readonly: readonly };
+      if (f.referenceId != null) spec.displaytype = Number(f.referenceId);   // §LF-FORMFIELDS: how the value is shown (ad_display.js, ADData.lookupInfo)
+      if (f.referenceValueId != null) spec.refvalueid = f.referenceValueId;
       if (exempt) spec.mandatoryexempt = exempt;
       if (f.isAlwaysUpdateable) spec.alwaysupdateable = true;
       // DEFAULTS: resolve the well-known AD context variables iDempiere's Env fills on New (@#AD_Client_ID@,
@@ -860,7 +879,7 @@
         if (ds === '@#AD_Client_ID@' && ctx.clientId != null) spec.default = ctx.clientId;
         else if (ds === '@#AD_Org_ID@' && ctx.orgId != null) spec.default = ctx.orgId;
         else if (ds === '@#Date@' && ctx.today) spec.default = ctx.today;
-        else if (!/[@()]/.test(ds)) spec.default = d;
+        else if (!/[@()]/.test(ds)) spec.default = ds.indexOf("'") >= 0 ? ds.replace(/'/g, ' ').trim() : d;   // 'DR' -> DR (GridField.defaultFromExpression :892-893)
         else {
           // §P7 P7.7 — GridField.defaultFromExpression():875-913, the DefaultValue-expression stage (3) of
           // getDefault()'s "123457" chain, now resolved against the WINDOW context instead of dropped.
@@ -922,6 +941,7 @@
         // PURE — the host injects opts.refTable(refValueId), exactly as §P2.7 injects opts.refList.
         // No AD_Ref_Table row (or no resolver) → keep the convention verbatim, unchanged behaviour.
         spec.ref = String(f.columnName).toLowerCase().replace(/_id$/, '');
+        if (Number(f.referenceId) === 25) { spec.ref = 'c_validcombination'; spec.refkey = 'c_validcombination_id'; spec.refsource = 'DisplayType:25 Account'; }
         if (Number(f.referenceId) === 31) { spec.ref = 'm_locator'; spec.refkey = 'm_locator_id'; spec.refsource = 'DisplayType:31 Locator (MLocatorLookup -> M_Locator)'; refTblLog.push(spec.col + '→m_locator(Locator)'); }   // M_LocatorTo_ID, PP's, A_Asset's ...: the TARGET is M_Locator whatever the column is called
         var rt = (typeof opts.refTable === 'function' && f.referenceValueId != null) ? opts.refTable(f.referenceValueId) : null;
         if (rt && rt.tableName) {
@@ -988,7 +1008,8 @@
         var ds = String(d);
         if (ds === '@#AD_Client_ID@') v = ctx.clientId; else if (ds === '@#AD_Org_ID@') v = ctx.orgId;
         else if (ds === '@#Date@') v = ctx.today; else if (!/[@()]/.test(ds)) v = ds.replace(/^'(.*)'$/, '$1');
-      } else v = gridFieldDatatypeDefault(f.columnName, f.referenceId, type);
+      } else if (ctx.sysPref && ctx.sysPref[col] != null && String(ctx.sysPref[col]) !== '') v = ctx.sysPref[col];   // GridField stage 5 (#ColumnName, Login.loadDefault) before the datatype default, hidden fields too (e.g. C_Payment.C_CashBook_ID)
+      else v = gridFieldDatatypeDefault(f.columnName, f.referenceId, type);
       if (v != null && String(v) !== '') { hiddenDefaults[col] = v; hdLog.push(col + '=' + v); }
     });
     if (typeof console !== 'undefined') console.log('§GRIDFIELD-HIDDEN-DEFAULT key=' + (opts.key || '?') + ' n=' + hdLog.length + ' [' + hdLog.join(',') + '] (GridTable.dataNew: every field, displayed or not)');
@@ -1041,10 +1062,12 @@
         // one of the 18, so without this the fix would miss the very column §MEASURED lists. This is the
         // §P3-RESULT-DEFECT-2 lesson (a curated pin swallowed the rule) applied in advance rather than after.
         ['displaylogic', 'readonlylogic', 'mandatorylogic', 'valruleid',
-         'refkey', 'refwhere', 'reforder', 'refsource'].forEach(function (lk) {
+         'refkey', 'refwhere', 'reforder', 'refsource', 'displaytype', 'refvalueid', 'alwaysupdateable', 'mandatoryexempt'].forEach(function (lk) {
           if ((o[lk] == null || String(o[lk]).trim() === '') && ad[lk] != null && String(ad[lk]).trim() !== '') o[lk] = ad[lk];
         });
         if (ad.refsource && ad.ref && o.type === 'fk' && String(o.ref || '') !== String(ad.ref)) o.ref = ad.ref;
+        // §LF-FORMFIELDS: the window shows the DICTIONARY's label, star and read-only state (GridField.getHeader / isMandatory / isEditable), never the hand list's
+        o.label = ad.label; o.required = ad.required; o.readonly = ad.readonly;
         if (o.seq == null && ad.seq != null) o.seq = ad.seq;
         // FS-12 (§FS2j): a curated pin with NO default of its own takes the fold's GridField stage-5 (#ColumnName)
         // default — additive (no curated pin with a default changes); c_order.M_PriceList_ID is such a pin.
@@ -1099,6 +1122,9 @@
   // recordAccessGate(table, record) — record is the fetched row (crud_overlay.js's getRecord shape: keys
   // exposed both original-case and lower-case, per §ADORGID-CASING). Reads ad_org_id/ad_client_id lower-case
   // (this codebase's established convention throughout, ERP_BUSINESS_CYCLE_E2E.md §Fix 2026-07-22).
+  // PO.checkReadOnlySession (PO.java:2660-2682): in a read-only session only these five tables may be written; the refusal is legacy's message, or null
+  var RO_ALLOWED = { ad_changelog: 1, ad_preference: 1, ad_session: 1, ad_userpreference: 1, ad_wlistbox_customization: 1 };
+  function readOnlyRefusal(table) { var A = global.APP || (typeof globalThis !== 'undefined' && globalThis.APP); return A && A.readOnlySession && !RO_ALLOWED[String(table).toLowerCase()] ? 'Read-only session [' + table + ']' : null; }
   function recordAccessGate(table, record) {
     try {
       var fn = (global.APP && global.APP.gateRecordFor) ||
@@ -1136,10 +1162,13 @@
     return { tableId: t[0], logged: String(table).toLowerCase() !== 'ad_changelog' && (tableFlag || hasEntity || !!opts.roleChangeLog), tableChangeLog: tableFlag, loggable: loggable, key: key };
   }
   // _clFold — the legacy AD_ChangeLog rows a sequence of ops WOULD have written. want = a table name or null (every logged table),
-  //   rid = one record or null; opts.baseRowOf(table, keyCol, id) = the record's row before the first op (the seed row).
+  //   rid = one record or null; opts.baseRowOf(table, keyCol, id) = the record's row before the first op (the seed row). opts.held (an object the caller keeps, {} at first) = go on where the last call
+  //   ended: only the rows of the operations since come back; held.anew says the log was read anew, so the rows are all of them again.
   function _clFold(sideDb, mdb, want, rid, opts) {
     var rules = {}, rule = function (t) { if (!(t in rules)) rules[t] = changeRule(mdb, t, opts); return rules[t]; };
-    var ins = String(opts.insertLog || 'N').toUpperCase(), states = {}, entries = [];
+    var ins = String(opts.insertLog || 'N').toUpperCase(), ops = crudOps(sideDb), H = opts.held || {}, entries = [];
+    H.anew = H.ops !== ops; if (H.anew) { H.ops = ops; H.n = 0; H.states = {}; }
+    var states = H.states, todo = ops.all.slice(H.n); H.n = ops.all.length;
     var same = function (a, b) { return a != null && b != null && String(a) === String(b); };
     var stateOf = function (t, R, id) {
       var k = t + '|' + id; if (states[k]) return states[k];
@@ -1147,10 +1176,8 @@
       if (b) Object.keys(b).forEach(function (c) { st[c.toLowerCase()] = b[c]; });
       return (states[k] = st);
     };
-    var r = sideDb.exec("SELECT id, op_type, parameters, timestamp FROM kernel_ops WHERE op_type IN ('CRUD_CREATE','CRUD_UPDATE','CRUD_DELETE') AND undone=0 ORDER BY id ASC");
-    (r.length ? r[0].values : []).forEach(function (row) {
-      var opId = row[0], opType = row[1], ts = row[3], p;
-      try { p = JSON.parse(row[2]); } catch (e) { return; }
+    todo.forEach(function (o) {
+      var opId = o.id, opType = o.type, ts = o.ts, p = o.p;
       var t = p && String(p.table || '').toLowerCase(); if (!t || (want && t !== want)) return;
       var kk = opType === 'CRUD_CREATE' ? _keptKey(p, p.idCol || (t + '_id')) : null;   // §49: a keyKept create is logged under its own key (its idCol, as the door wrote it)
       var id = opType === 'CRUD_CREATE' ? String(kk != null ? kk : -opId) : String(p.id); if (rid !== null && id !== rid) return;
@@ -1398,7 +1425,7 @@
     listOptions: listOptions, splitStatusChange: splitStatusChange,
     docPolicyFor: docPolicyFor, tipDocs: tipDocs,                              // T1: fan-out policy + created-doc tip
     foldBackGroup: foldBackGroup, foldForwardGroup: foldForwardGroup,          // T1 Part B: group-aware Z fold
-    listTip: listTip, gateOp: gateOp,                                           // T2: list read-the-tip · T4: owner-gate/CAS pre-check
+    listTip: listTip, crudOps: crudOps, gateOp: gateOp,                                           // T2: list read-the-tip · T4: owner-gate/CAS pre-check
     changeLog: changeLog, changeLogAll: changeLogAll, changeRule: changeRule, recordInfo: recordInfo, fmtKernelTs: _fmtKernelTs, localDay: localDay,     // Task 2: per-record AD-filtered change trail + iDempiere ts format · Item 3a (W-RECINFO): always-on record-level last-touch
     fieldLineage: fieldLineage,                                                  // Item 3b (W-FIELD-LINEAGE): always-on per-field value history (kills AD_ChangeLog)
     draftPut: draftPut, draftGet: draftGet, draftClear: draftClear, draftList: draftList,
@@ -1415,7 +1442,7 @@
   CORE.sessionActor = sessionActor;     // §0.21 recorded-identity reads — buildOp/_gateCtxFor deps
   CORE.sessionClientId = sessionClientId;
   CORE.sessionOrgId = sessionOrgId;
-  CORE.recordAccessGate = recordAccessGate;   // T-0 item 4 — record-level canView + org/client scope
+  CORE.readOnlyRefusal = readOnlyRefusal; CORE.recordAccessGate = recordAccessGate;   // T-0 item 4 — record-level canView + org/client scope
 
   // dual-mode export (gantt_model.js pattern; footer binding preserved — see header note).
   global.CrudCore = CORE;

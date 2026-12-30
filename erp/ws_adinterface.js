@@ -339,9 +339,11 @@
       var tname = (one('SELECT tablename FROM ad_table WHERE lower(tablename)=lower(?)', [tn]) || {}).tablename || tn;
       if (!isCreate && rid === 0) return std(null, true, 'No Record to update for ' + tname + ' with ([' + keys.map(function (k) { return k.c; }).join(', ') + ']) = ([' + resolved.join(', ') + '])');
       if (rid > 0 && !isUpdate) return std(null, true, 'Record already presents with ' + tname + '_ID = ' + rid);
+      var keyCols = keys.map(function (k) { return String(k.c).toLowerCase(); });
       var cur = rid ? one('SELECT * FROM ' + t.t + ' WHERE ' + t.t + '_id=?', [rid]) : null, row = cur ? Object.assign({}, cur) : K.ML.newPO({ q: q, env: K.env(l.session) }, t.t, {});
       p.crud.fields.forEach(function (f) { var c = f.column.toLowerCase(); if (c in holder) row[c] = holder[c]; });                                                      // holder -> persistent PO (set_ValueNoCheck)
       err = invokeV(a.type, TIMING.BEFORE_SAVE, row, p.crud.fields); if (err) return std(null, true, err);
+      err = entry(l.session, t.t, row, p.crud.fields, cur, cur ? keyCols : null); if (err) return std(null, true, err);
       err = fkError(t.t, row); if (err) return std(null, true, 'Cannot save record in ' + tname + ': ' + err);
       var r = K.inTrx(l.session, { ws: 'create_update_data', type: a.type.value, id: rid || undefined }, function (trx, ML) {
         if (cur) { var ch = {}; Object.keys(row).forEach(function (k) { if (row[k] !== cur[k]) ch[k] = row[k]; }); var sv = ML.save(trx, t.t, trx.get(t.t, rid), ch); if (!sv.ok) return { ok: false, error: sv.error }; var va1 = invokeV(a.type, TIMING.AFTER_SAVE, sv.row, p.crud.fields); return va1 ? { ok: false, error: va1, plain: true } : { ok: true, row: sv.row }; }
@@ -433,11 +435,55 @@
     // the DB's NOT NULL refusal is not here either: ModelLayer.save refuses the INSERT / UPDATE itself (ML.notNullError over ad_ddl_notnull.js, bim-ootb prompts/CAPEX_DASHBOARD.md §5.73) and returns the saved error "DBExecuteError:ERROR: null value in column ...".
     function requireKernel() { return K ? null : 'Web service write side is not enabled on this host'; }
 
+    // §SOURCES-ONLY (bim-compiler prompts/ERP_WS_API.md §14 O1): an identity ws_agent.js made gives sources; the engine makes the outputs. What it may write is what a person can
+    //   type on a screen, by the dictionary. A legacy user (no ws_agent_policy row) is untouched.
+    function sourcesOnly(userId) {
+      try { if (!one('SELECT 1 AS x FROM ws_agent_policy WHERE ad_user_id=?', [userId])) return false; } catch (e) { return false; }
+      try { return !one('SELECT 1 AS x FROM ws_agent_outputs WHERE ad_user_id=?', [userId]); } catch (e) { return true; }
+    }
+    // §ONE-PATH step 2 (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md): a sources-only identity enters a record as a person does on the window, through the door's own
+    // prepareNew / prepareEdit (common/door/erp_cli.js): the tab, the defaults, the callouts, and the refusal of what a person cannot type. No copy of those rules here.
+    // A legacy user (no ws_agent_policy row) never reaches this: saved as sent, as legacy does. Returns the refusal text, or null with `row` filled.
+    var door = null;
+    function doorOf(session) { if (!door) { door = require('../common/door/erp_cli.js'); var lg = console.log; console.log = function () {}; try { door.loadCallouts(); } finally { console.log = lg; } } var e = K.env(session); return { O: { rows: q, ML: K.ML }, login: { client: e.client, org: e.org, wh: session.warehouseId, role: e.role, user: e.user }, date: String(e.date).slice(0, 10) }; }
+    function entry(session, table, row, fields, current, skip) {
+      if (!sourcesOnly(session.userId) || K.breakMode === 'noentry') return null;   // breakMode: W-WS-SCREEN negative control only (saved as sent)
+      var d = doorOf(session), given = {};
+      cols(fields).forEach(function (c) { var k = c.toLowerCase(); if (row[k] !== undefined && row[k] !== null && !(skip && skip.indexOf(k) >= 0)) given[c] = row[k]; });
+      try {
+        if (current) { var pe = door.prepareEdit(d.O, { kind: table, id: current[table + '_id'], given: given, login: d.login }); Object.keys(pe.changes).forEach(function (k) { row[k] = pe.changes[k]; }); console.log('§WS_ENTRY ' + table + ' edit sent=' + Object.keys(given).length + ' changed=' + Object.keys(pe.changes).length); return null; }
+        var pn = door.prepareNew(d.O, { kind: table, given: given, login: d.login, date: d.date }), sent = Object.keys(given).map(function (c) { return c.toLowerCase(); }), filled = 0;
+        Object.keys(pn.row).forEach(function (k) { if (sent.indexOf(k) < 0 && !/^(ad_client_id|created|createdby|updated|updatedby|isactive|.*_uu)$/.test(k)) { row[k] = pn.row[k]; filled++; } });
+        console.log('§WS_ENTRY ' + table + ' new tab=' + pn.tab.id + ' sent=' + sent.length + ' filled=' + filled);
+        return null;
+      } catch (x) { if (x instanceof door.Refused) return 'Sources only: ' + x.message; throw x; }
+    }
+    function deleteError(session, table) {
+      if (!sourcesOnly(session.userId)) return null;
+      var d = doorOf(session);
+      try { var kd = door.kindRef(d.O, table), why = door.notDeletable(d.O, kd, door.tabFor(d.O, kd, null, {})); return why ? 'Sources only: ' + why : null; } catch (x) { if (x instanceof door.Refused) return 'Sources only: ' + x.message; throw x; }
+    }
+    var cols = function (fields) { return fields.map(function (f) { return f.column; }); };
+
+    // §14 O2: what the caller expected against what the engine stored. Numbers and status only (no text leaves this way); nothing expected is stored.
+    function expectCheck(table, id, expect) {
+      var t = tableOf(table); if (!t || !id) return null;
+      var row = one('SELECT * FROM ' + t.t + ' WHERE ' + t.t + '_id=?', [id]); if (!row) return null;
+      return Object.keys(expect).map(function (col) {
+        var c = one('SELECT c.ad_reference_id AS ref, c.columnname AS n FROM ad_column c JOIN ad_table tb ON tb.ad_table_id=c.ad_table_id WHERE lower(tb.tablename)=lower(?) AND lower(c.columnname)=lower(?)', [table, col]);
+        var num = c && [11, 12, 22, 29, 37].indexOf(Number(c.ref)) >= 0, status = c && /^docstatus$/i.test(c.n);
+        if (!num && !status) return { column: col, checked: false };
+        var actual = row[col.toLowerCase()], same = num ? actual != null && Math.abs(Number(actual) - Number(expect[col])) < 1e-9 : String(actual) === String(expect[col]);
+        return { column: c.n, checked: true, expected: expect[col], actual: actual, match: same };
+      });
+    }
+
     function createData(p, viaUpdate) {   // viaUpdate: RecordID=0 on update_data -> table.getPO(0) is a NEW blank PO, the fields are set and it is SAVED = a create (ModelADServiceImpl :1285, observed on the pilot)
       var pre = prelude(viaUpdate ? 'updateData' : 'createData', p); if (pre.err) return std(viaUpdate ? 0 : null, true, pre.err);
       var tn = pre.crud.tableName, t = tn && tableOf(tn); if (!t) return std(viaUpdate ? 0 : null, true, 'No table ' + tn);                                                          // :794
       var row = K.ML.newPO({ q: q, env: K.env(pre.session) }, t.t, {}), err = invokeV(pre.type, TIMING.BEFORE_PARSE, row, p.crud.fields) || scanFields(pre.type, row, p.crud.fields, t.t, false) || invokeV(pre.type, TIMING.AFTER_PARSE, row, p.crud.fields) || invokeV(pre.type, TIMING.BEFORE_SAVE, row, p.crud.fields);
       if (err) return std(viaUpdate ? 0 : null, true, err);
+      err = entry(pre.session, t.t, row, p.crud.fields, null); if (err) return std(viaUpdate ? 0 : null, true, err);
       err = (K.breakMode === 'nofk') ? null : fkError(t.t, row); if (err) return std(viaUpdate ? 0 : null, true, 'Cannot save record in ' + tn + ': ' + err);   // breakMode: W-WS-DIFF-WRITE negative control only                                                         // :823-825
       var r = K.inTrx(pre.session, { ws: viaUpdate ? 'update_data' : 'create_data', type: pre.type.value }, function (trx, ML) { var sv = ML.save(trx, t.t, null, row); if (!sv.ok) return { ok: false, error: sv.error }; var va = invokeV(pre.type, TIMING.AFTER_SAVE, sv.row, p.crud.fields); return va ? { ok: false, error: va, plain: true } : { ok: true, row: sv.row }; });   // the DB checks see the row AFTER PO.saveNew numbering (DocumentNo); AFTER_SAVE refusing = rollbackAndSetError (nothing committed)
       if (!r.ok) return std(viaUpdate ? 0 : null, true, r.plain ? r.error : 'Cannot save record in ' + tn + ': ' + (r.error || 'SaveError'));                                                                // :828
@@ -452,6 +498,7 @@
       var cur = one('SELECT * FROM ' + t.t + ' WHERE ' + t.t + '_id=?', [id]); if (!cur) return std(id, true, 'No Record ' + id + ' in ' + tn);                           // :1272
       var proc = cur.processed === 'Y', row = Object.assign({}, cur), err = invokeV(pre.type, TIMING.BEFORE_PARSE, row, p.crud.fields) || scanFields(pre.type, row, p.crud.fields, t.t, proc) || invokeV(pre.type, TIMING.AFTER_PARSE, row, p.crud.fields) || invokeV(pre.type, TIMING.BEFORE_SAVE, row, p.crud.fields);
       if (err) return std(id, true, err);
+      err = entry(pre.session, t.t, row, p.crud.fields, cur); if (err) return std(id, true, err);
       err = fkError(t.t, row); if (err) return std(id, true, 'Cannot save record in ' + tn + ': ' + err);
       var r = K.inTrx(pre.session, { ws: 'update_data', type: pre.type.value, id: id }, function (trx, ML) { var ch = {}; Object.keys(row).forEach(function (k) { if (row[k] !== cur[k]) ch[k] = row[k]; }); var sv = ML.save(trx, t.t, trx.get(t.t, id), ch); if (!sv.ok) return { ok: false, error: sv.error }; var va = invokeV(pre.type, TIMING.AFTER_SAVE, sv.row, p.crud.fields); return va ? { ok: false, error: va, plain: true } : { ok: true, row: sv.row }; });
       if (!r.ok) return std(id, true, r.plain ? r.error : 'Cannot save record in ' + tn + ': ' + (r.error || 'SaveError'));
@@ -463,6 +510,7 @@
       var tn = pre.crud.tableName, id = pre.crud.recordId, t = tn && tableOf(tn); if (!t) return std(id, true, 'No table ' + tn);
       if (id === 0) return std(0, true, 'Cannot commit transaction after delete record -1 in ' + tn);   // getPO(0) is a blank PO: delete() answers true, its get_ID() is -1, the commit then fails (pilot)
       if (!one('SELECT 1 AS x FROM ' + t.t + ' WHERE ' + t.t + '_id=?', [id])) return std(id, true, 'No Record ' + id + ' in ' + tn);                                    // :719
+      var de = deleteError(pre.session, t.t); if (de) return std(id, true, de);
       var r = K.inTrx(pre.session, { ws: 'delete_data', type: pre.type.value, id: id }, function (trx, ML) { return ML.remove(trx, t.t, trx.get(t.t, id)); });
       if (!r.ok) return std(id, true, 'Cannot delete record ' + id + ' in ' + tn + ': ' + (r.error || 'DeleteError'));                                                   // :722
       return std(id, false);
@@ -535,6 +583,7 @@
     }
     var API = {
       typeOf: typeOf,
+      expectCheck: expectCheck,   // §14 O2
       handle: function (method, xml, hopts) {
         hopts = hopts || {}; if (!hopts.composite) rctx = {};   // HttpServletRequest attribute "RequestCtx": one map per request, shared by the operations of a composite
         try { if (method === 'composite_operation') return composite(xml, hopts); return API.handleOne(method, xml, hopts); } catch (e) { if (e && e.isFault) return fault(e.message); throw e; }

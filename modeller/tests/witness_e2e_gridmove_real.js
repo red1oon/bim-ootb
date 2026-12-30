@@ -141,7 +141,9 @@ runE2E('W-E2E-GRIDMOVE-REAL', async (t) => {
   // (no screenshot here — this camera exists only to keep the ground plane raycastable for the gesture; see
   // §FRAME-CHECK-1/2/3 above. The "before"/"after" pair below is closeCam, taken with the gesture NOT live.)
   await t.pg.mouse.move(up[0], up[1], { steps: 8 }); await t.sleep(250);
-  await t.pg.mouse.up(); await t.sleep(700);
+  const markG = t.slog.length;
+  await t.pg.mouse.up();
+  { const fsG = await t.foldSettled(markG); console.log('  §E2E-GRID fold-after-drag settled=' + fsG.ok + ' waitedMs=' + fsG.waitedMs); }   // 2026-12-11: wait on the fold (18 layered slide hosts re-seed), not 700 ms
 
   const after = await t.oplog(); const last = await t.lastOp(); const chain = await t.verifyChain();
   let ext1 = await yext(t, WALL_FID);
@@ -154,7 +156,10 @@ runE2E('W-E2E-GRIDMOVE-REAL', async (t) => {
   await t.shot('grid-editor-result');
 
   // G5 COMMIT: exactly one GEOM_GRID_MOVE landed (gesture group if riders, else a single op).
-  const isGesture = last && last.op_type === 'GEOM_MOVE' && last.parameters && last.parameters.induced === 'hosted-by';
+  // §7 (SPEC_DAGEVU_SLIDE.md, 2026-12-11): since the Duplex slide seed every hosted opening is a real GEOM_CUT, so the stretch
+  // gesture also carries GEOM_CUT_RESIZE / GEOM_CUT_MOVE riders (the holes ride the stretch) — the grid row is then not the last
+  // row either. Any gesture (last row not the grid row) → find the grid row in the log.
+  const isGesture = last && last.op_type !== 'GEOM_GRID_MOVE';
   const gridOp = isGesture ? (await t.pg.evaluate(() => { const ops = window.Bonsai.oplog._geomOps(); for (let i = ops.length - 1; i >= 0; i--) if (ops[i].op_type === 'GEOM_GRID_MOVE') return { op_type: ops[i].op_type, parameters: ops[i].parameters }; return null; })) : last;
   t.assert('G5 COMMIT (one signed GEOM_GRID_MOVE, real drag)',
     gridOp && gridOp.op_type === 'GEOM_GRID_MOVE' && gridOp.parameters && Array.isArray(gridOp.parameters.commands) && gridOp.parameters.commands.length >= 1,
@@ -193,7 +198,9 @@ runE2E('W-E2E-GRIDMOVE-REAL', async (t) => {
   t.assert('G8 CHAIN-OK (verifyChain)', chain === true, 'verifyChain=' + chain);
 
   // G9 UNDO: one scrub back restores cursor AND wall106's exact original extent (gesture = one Ctrl+Z per §P8).
+  const markGU = t.slog.length;
   await t.undoToCursor(before.cur);
+  { const fsGU = await t.foldSettled(markGU); console.log('  §E2E-GRID fold-after-undo settled=' + fsGU.ok + ' waitedMs=' + fsGU.waitedMs); }
   const undo = await t.oplog(); const ext2 = await yext(t, WALL_FID);
   await t.shot('grid-editor-undone');
   t.assert('G9 UNDO (one scrub restores cursor + wall106 Y-extent, byte-exact)',

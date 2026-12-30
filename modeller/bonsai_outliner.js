@@ -53,8 +53,13 @@
     // Default categories — extensible. A category = { key, label, match(op)->bool, node(op)->{id,label,sub} }.
     _defaults() {
       return [
-        { key: 'walls', label: 'Walls', match: op => op.op_type === 'GEOM_EXTRUDE_POLY',
-          node: op => { const prof = op.parameters.profile;
+        { key: 'walls', label: 'Walls', match: op => op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_WALL',
+          node: op => {
+            // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall — its length along the axis (an arc wall: r·sweep) and thickness, from its own row
+            if (op.op_type === 'GEOM_WALL') { const E = window.Bonsai && window.Bonsai.params ? window.Bonsai.params.effective(op.id) : null, P = E ? E.params : op.parameters, ax = P.axis || {};   // §PARAM: its thickness NOW
+              if (ax.arc) { const sw = ((ax.arc.a1 - ax.arc.a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); return { id: op.id, label: 'Wall (arc)', sub: (ax.arc.r * sw).toFixed(2) + 'm × ' + (+P.thickness).toFixed(2) }; }
+              const l = ax.line || [[0, 0], [0, 0]]; return { id: op.id, label: 'Wall', sub: Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]).toFixed(2) + 'm × ' + (+P.thickness).toFixed(2) }; }
+            const prof = op.parameters.profile;
             // circle profile (W-E2E-SKETCH-CIRCLE): profile.circle {cx,cy,r} sibling key — no point ring to gridRef
             if (prof.circle) return { id: op.id, label: 'Column', sub: '⌀' + (2 * prof.circle.r).toFixed(2) + 'm' };
             // arc profile (W-E2E-SKETCH-ARC): profile.arc {cx,cy,r,startAngle,endAngle} sibling key — the
@@ -63,8 +68,20 @@
               return { id: op.id, label: 'Wedge', sub: '⌀' + (2 * prof.arc.r).toFixed(2) + 'm ∠' + (sw * 180 / Math.PI).toFixed(0) + '°' }; }
             const p = prof.points; const a = gridRef(p[0]), b = gridRef(p[1]);
             return { id: op.id, label: 'Wall', sub: (a && b) ? a + '·' + b : '#' + op.id }; } },
+        // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2): a drawn floor / ceiling / flat roof / pitched roof — its kind and plan area, from its own row
+        { key: 'slabs', label: 'Floors, ceilings & roofs', match: op => op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF',
+          node: op => { const DP = window.DesignerParam, RG = window.RoofGeom, E = DP ? DP.effective(op.id) : null, P = E ? E.params : op.parameters, own = ((op.op_type === 'GEOM_SLAB' ? P.boundary : P.footprint) || {}).points || [], pts = (RG && +P.outline && RG.outlineRing(own, P.outline)) || own;   // as edited
+            let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; });
+            const lab = op.op_type === 'GEOM_ROOF' ? 'Roof' : ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[P.kind] || 'Slab';
+            return { id: op.id, label: lab, sub: Math.abs(a / 2).toFixed(2) + 'm²' + (op.op_type === 'GEOM_ROOF' ? ' ∠' + (+P.pitchDeg) + '°' : ' × ' + (+P.thickness).toFixed(2)) }; } },
+        { key: 'columns', label: 'Columns', match: op => op.op_type === 'GEOM_COLUMN',   // §2d: its section and height as edited
+          node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = P.section || {}; return { id: op.id, label: 'Column', sub: (+S.b).toFixed(2) + ' × ' + (+S.d).toFixed(2) + ' h ' + (+P.height).toFixed(2) + 'm' }; } },
+        { key: 'beams', label: 'Beams', match: op => op.op_type === 'GEOM_BEAM',
+          node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = P.section || {}, L = P.line; return { id: op.id, label: 'Beam', sub: (+S.b).toFixed(2) + ' × ' + (+S.d).toFixed(2) + ' L ' + Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]).toFixed(2) + 'm' }; } },
+        { key: 'stairs', label: 'Stairs', match: op => op.op_type === 'GEOM_STAIR',   // SPEC_STAIRS.md: its count as the levels stand now
+          node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = window.StairGeom ? window.StairGeom.stair(P) : null; return { id: op.id, label: 'Stair', sub: S ? S.n + ' risers of ' + (S.riser * 1000).toFixed(0) + ' mm, ' + (+P.width).toFixed(2) + ' m wide' : '' }; } },
         { key: 'openings', label: 'Openings', match: op => op.op_type === 'GEOM_CUT',
-          node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ Wall ' + op.parent }) }
+          node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ ' + (op.parameters && op.parameters.stair != null ? (op.parameters.host_kind === 'ceiling' ? 'Ceiling ' : 'Floor ') : 'Wall ') + op.parent }) }
       ];
     },
     addCategory(cat) { this._categories.push(cat); this.refresh(); return this; },   // seam for Room/Phase/ERP

@@ -15,13 +15,13 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
       const s2 = document.getElementById('idmp-login-step2'), ok = document.getElementById('idmp-login-ok');
       if (s2 && s2.style.display !== 'none' && vis(ok)) { ok.click(); return 1; }
       const u = Array.from(document.querySelectorAll('.idmp-login-user')).filter(vis).find(r => /GardenAdmin/.test(r.textContent)); if (u) { u.click(); return 1; }
-      return document.querySelectorAll('.idmp-adtab').length ? 2 : 0; });
+      return (window.IdmpGridTab ? window.IdmpGridTab.tabs().length : 0) ? 2 : 0; });
     if (si === 2) break; }
   await page.waitForTimeout(3000);
-  await page.evaluate(() => { const t = Array.from(document.querySelectorAll('.idmp-adtab')).find(e => e.textContent.trim() === 'Task Line'); t && t.click(); });
+  await require('./tab_nav.js').goTab(page, 'Task Line');
   await page.waitForTimeout(3000);
   log.push('--- CASE B: Phase → Task → Task Line');
-  for (const n of ['Phase','Task','Task Line']) { await page.evaluate((n) => { const t = Array.from(document.querySelectorAll('.idmp-adtab')).find(e => e.textContent.trim() === n); t && t.click(); }, n); await page.waitForTimeout(2500); }
+  for (const n of ['Phase','Task','Task Line']) { await require('./tab_nav.js').goTab(page, n); await page.waitForTimeout(2500); }
   log.push('--- CASE C: GridTab model forced to fail (window re-opened), Task Line');
   await page.evaluate(() => { const o = window.AdGridTab.open; window.AdGridTab.open = function (d, tabs, i) { if (tabs[i] && tabs[i].tabLevel > 0) throw new Error('forced'); return o.apply(this, arguments); }; });
   await page.goto('http://127.0.0.1:8433/erp/idempiere.html?client=garden&window=130&record=990001');
@@ -30,10 +30,10 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
       const s2 = document.getElementById('idmp-login-step2'), ok = document.getElementById('idmp-login-ok');
       if (s2 && s2.style.display !== 'none' && vis(ok)) { ok.click(); return 1; }
       const u = Array.from(document.querySelectorAll('.idmp-login-user')).filter(vis).find(r => /GardenAdmin/.test(r.textContent)); if (u) { u.click(); return 1; }
-      return document.querySelectorAll('.idmp-adtab').length ? 2 : 0; });
+      return (window.IdmpGridTab ? window.IdmpGridTab.tabs().length : 0) ? 2 : 0; });
     if (si === 2) break; }
   await page.evaluate(() => { const o = window.AdGridTab.open; window.AdGridTab.open = function (d, tabs, i) { if (tabs[i] && tabs[i].tabLevel > 0) throw new Error('forced'); return o.apply(this, arguments); }; });
-  await page.evaluate(() => { const t = Array.from(document.querySelectorAll('.idmp-adtab')).find(e => e.textContent.trim() === 'Task Line'); t && t.click(); });
+  await require('./tab_nav.js').goTab(page, 'Task Line');
   await page.waitForTimeout(3000);
   fs.writeFileSync(path.join(__dirname, 'erp_md_probe.log'), log.join('\n')); console.log(log.join('\n'));
   await ctx.close(); server.close();

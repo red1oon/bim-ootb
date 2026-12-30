@@ -265,7 +265,7 @@
   // checkActionAccess — port of MRole.checkActionAccess (MRole.java:2685-2778), called by the DocAction list after getValidActions
   //   (WDocActionPanel.java:185-205). Starts EMPTY; for each role in the walk, the rows for the offered values — a tenant role by client + doctype, a
   //   master role on System by the doctype's DocBaseType (+ DocSubTypeSO for SOO, for POO when set, DocSubTypeInv for MMI) — DISTINCT (value, IsActive):
-  //   'Y' adds, 'N' removes. A value with no row is not offered. The getValidActions order is kept (the legacy SQL result order is an open oracle check, §38.5).
+  //   'Y' adds, 'N' removes. A value with no row is not offered. The list comes back in the order the rows were added, i.e. by value (13 dialogs read on the pilot, W-LF-FORMBUTTONS B2).
   //   The team's executor map reaches this function only as 'N' rows (team_sync projectExecutorRows, §38.5 E2b / study 2.5): there is no other input.
   RoleContext.prototype.checkActionAccess = function (clientId, docTypeId, options) {
     var opt = (options || []).slice(); if (!opt.length) return opt;
@@ -287,7 +287,7 @@
       pairs.sort(function (a, b) { return a.v < b.v ? -1 : a.v > b.v ? 1 : (a.act < b.act ? -1 : a.act > b.act ? 1 : 0); });
       pairs.forEach(function (r) { var v = r.v, act = r.act; if (act === 'N') delete valid[v]; else valid[v] = 1; });
     });
-    return opt.filter(function (v) { return valid[v]; });
+    return Object.keys(valid);
   };
 
   function hasTable(db, t) { try { return !!db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND lower(name)=?").get(t); } catch (e) { return false; } }

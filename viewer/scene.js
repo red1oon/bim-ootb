@@ -777,8 +777,10 @@ async function setupScene(A) {
         });
       };
       const cached = await get(key);
-      if (cached) return cached;
-      return (key !== url) ? await get(url) : null;   // legacy raw-url entry, pre-fix profiles
+      if (cached) { (A._cachedOk || (A._cachedOk = {}))[url] = true; return cached; }   // §GEO_DB: re-open can be local
+      var legacy = (key !== url) ? await get(url) : null;   // legacy raw-url entry, pre-fix profiles
+      if (legacy) (A._cachedOk || (A._cachedOk = {}))[url] = true;
+      return legacy;
     } catch(e) { return null; }
   };
 
@@ -865,7 +867,9 @@ async function setupScene(A) {
              // save, so an older .db upgrades to this shape the first time it is saved from this build.
              "load_path INTEGER, visual_panel INTEGER, audio_panel INTEGER, escape_route INTEGER, " +
              "sun_compass INTEGER, sun_date TEXT, bake_res TEXT, film_bounce INTEGER)");
-      var stmt = db.prepare("INSERT INTO cinema_path VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      var stmt = DictSave.prepare(db, 'insert', 'cinema_path', ['seq', 'ifc_x', 'ifc_y', 'ifc_z', 'dir_x', 'dir_y', 'dir_z', 'len',
+        'total_sec', 'dive_sec', 'spin_sec', 'out_sec', 'rise_sec', 'hold_sec', 'buildup', 'room_title', 'reveal', 'day_counter',
+        'clash', 'measure', 'storey_reveal', 'load_path', 'visual_panel', 'audio_panel', 'escape_route', 'sun_compass', 'sun_date', 'bake_res', 'film_bounce']);
       ov.bands.forEach(function(b, i) {
         var p = A.three2ifc(b.c.x, b.c.y, b.c.z);
         var d = A.three2ifcDir(b.d.x, b.d.y, b.d.z);
@@ -914,7 +918,8 @@ async function setupScene(A) {
       db.run("CREATE TABLE scene_state (cam_ifc_x REAL, cam_ifc_y REAL, cam_ifc_z REAL, " +
              "tgt_ifc_x REAL, tgt_ifc_y REAL, tgt_ifc_z REAL, xray_on INTEGER, dlod_on INTEGER, " +
              "walk_mode INTEGER, focused_panel TEXT, find_guids TEXT, tm_on INTEGER)");
-      var stmt = db.prepare("INSERT INTO scene_state VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+      var stmt = DictSave.prepare(db, 'insert', 'scene_state', ['cam_ifc_x', 'cam_ifc_y', 'cam_ifc_z', 'tgt_ifc_x', 'tgt_ifc_y', 'tgt_ifc_z',
+        'xray_on', 'dlod_on', 'walk_mode', 'focused_panel', 'find_guids', 'tm_on']);
       stmt.run([p.ix, p.iy, p.iz, t.ix, t.iy, t.iz, A.xrayOn ? 1 : 0, A._dlodEnabled ? 1 : 0,
                 A.walkModeActive ? 1 : 0, fp ? fp.id : null, findGuids, A._tmOn ? 1 : 0]);
       stmt.free();
@@ -965,7 +970,7 @@ async function setupScene(A) {
       }
       db.run("DROP TABLE IF EXISTS light_field_cache");
       db.run("CREATE TABLE light_field_cache (key TEXT, bld TEXT, fp TEXT, bytes INTEGER, raw_bytes INTEGER, blob BLOB, created TEXT)");
-      var stmt = db.prepare("INSERT INTO light_field_cache VALUES (?,?,?,?,?,?,?)");
+      var stmt = DictSave.prepare(db, 'insert', 'light_field_cache', ['key', 'bld', 'fp', 'bytes', 'raw_bytes', 'blob', 'created']);
       stmt.run([rec.key, rec.bld, rec.fp, rec.bytes, rec.rawBytes, rec.blob, rec.created]); stmt.free();
       console.log('§LIGHT_FIELD_DB save key=' + rec.key + ' bld=' + rec.bld + ' bytes=' + rec.bytes + ' raw=' + rec.rawBytes + ' src=' + rec.src + ' packMs=' + rec.packMs + ' gzipMs=' + rec.gzipMs + ' created=' + rec.created);
     } catch (e) { console.warn('§LIGHT_FIELD_DB_SAVE_FAIL ' + e.message); }
@@ -1049,26 +1054,41 @@ async function setupScene(A) {
         console.warn('§SAVE_PICKER_FAIL ' + e.name + ': ' + e.message + ' -> download fallback');
       }
     }
+    var _saveT0 = performance.now();   // W-RVT-MERGE-SAVEDB-REOPEN: the film shows the seconds this line records
+    // §RVT-FILM-V2 F3 (owner 2026-12-20: "can give progress bar during Save"): the ONE bar of the .rvt reads (rvt_saved_params.js bar), four real steps,
+    // each painted BEFORE its blocking work (the export is synchronous: a bar set and not yielded to would never be seen). No percentage is invented: step k of 4.
+    var _bar = function() {}, _barN = 0;
+    try { if (!window.RvtSavedParams) { await A._loadRvtOpen(); if (A._rvtSavedParamsLib) await A._rvtSavedParamsLib(); }   // the bar lives in rvt_saved_params.js; its ONE load site stays rvt_open.js
+      if (!window.RvtSavedParams) throw new Error('rvt_saved_params.js not loaded');
+      _bar = function(t, k) { _barN++; window.RvtSavedParams.bar(t === null ? null : 'Saving ' + (handle ? handle.name : name) + ': ' + t + ' · step ' + k + ' of 4', t === null ? false : k / 4);
+        return new Promise(function(r) { var d = 0, f = function() { if (!d) { d = 1; r(); } }; requestAnimationFrame(function() { setTimeout(f, 30); }); setTimeout(f, 300); }); };   // a paint when the tab can paint; NEVER wait on one (a hidden tab gets no animation frame: the save must not hang on its bar)
+    } catch (eBar) { console.warn('§SAVE_BAR unavailable ' + (eBar && eBar.message || eBar)); }
+    await _bar('packing the light', 1);
     // §LIGHT_FIELD_DB S5: pack + gzip the light field first (async, ~1-2 s on Hospital); _exportBuildingDb writes it synchronously
     if (window.LightZones && window.LightZones.dbPack) { try { await window.LightZones.dbPack(A); } catch (eLF) { console.warn('§LIGHT_FIELD_DB pack failed: ' + eLF.message); } }
+    if (A.ensureLibDb) await A.ensureLibDb('save');   // §GEO_DB: the save folds the geometry tables in
+    await _bar('gathering the model (the long step)', 2);
     try { bytes = A._exportBuildingDb(); }
-    catch (e) { if (A.status) A.status.textContent = 'Save failed: ' + e.message; console.log('§SAVE_ERR ' + e.message); return; }
-    if (!bytes) { console.log('§SAVE_SKIP export null'); return; }
+    catch (e) { _bar(null); if (A.status) A.status.textContent = 'Save failed: ' + e.message; console.log('§SAVE_ERR ' + e.message); return; }
+    if (!bytes) { _bar(null); console.log('§SAVE_SKIP export null'); return; }
+    await _bar('writing ' + Math.round(bytes.byteLength / 1048576) + ' MB to the file', 3);
     var blob = new Blob([bytes], { type: 'application/x-sqlite3' });
     // Native Save As… (Chromium FSA) — the traditional desktop dialog. Fallback = download.
     if (handle) {
       try {
         var w = await handle.createWritable(); await w.write(blob); await w.close();
+        await _bar('done', 4); setTimeout(function() { _bar(null); }, 1500); console.log('§SAVE_BAR steps=' + _barN);   // the last step stays readable for a moment
         if (A.status) A.status.textContent = 'Saved ' + handle.name;
-        console.log('§SAVE_DONE mode=fsa name=' + handle.name + ' bytes=' + bytes.byteLength);
+        console.log('§SAVE_DONE mode=fsa name=' + handle.name + ' bytes=' + bytes.byteLength + ' ms=' + Math.round(performance.now() - _saveT0));
         return;
       } catch (e) { console.warn('§SAVE_WRITE_FAIL ' + e.name + ': ' + e.message + ' -> download fallback'); }
     }
+    await _bar('done', 4); setTimeout(function() { _bar(null); }, 1500); console.log('§SAVE_BAR steps=' + _barN);   // the last step stays readable for a moment
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
     if (A.status) A.status.textContent = 'Saved ' + name + ' (download)';
-    console.log('§SAVE_DONE mode=download name=' + name + ' bytes=' + bytes.byteLength);
+    console.log('§SAVE_DONE mode=download name=' + name + ' bytes=' + bytes.byteLength + ' ms=' + Math.round(performance.now() - _saveT0));
   };
 
   // ── §SCENE_MERGE — the merge-or-replace prompt ────────────────────────────────────────────────
@@ -1118,17 +1138,51 @@ async function setupScene(A) {
     });
   };
 
-  // Which tables get folded in. meta/transforms/instances are the streaming contract; the rest are
-  // what rooms (rel_contained_in_space, spatial_structure) and 4D (tasks*) read. Folded only when the
-  // table exists on BOTH sides. Dedup is INSERT OR IGNORE — the already-proven rule
-  // (import_db_builder.js:45: same GUID twice collapses).
-  A._MERGE_META_TABLES = ['elements_meta', 'element_transforms', 'element_instances',
-    'rel_contained_in_space', 'spatial_structure', 'tasks', 'task_elements', 'task_sequences',
-    'schedules', 'bom_tree'];
-  A._MERGE_GEO_TABLES = ['component_geometries', 'base_geometries'];
-  // §MERGE_PSETS (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md): guid-keyed tables with NO unique key — folded only for the guids
-  // NEW to the live DB (A._mergeNewGuids, taken before the fold). Was absent: every merge dropped element properties.
-  A._MERGE_GUID_ROW_TABLES = ['element_psets'];
+  // WHICH tables a merge folds is declared beside the schema (import_tables.js IMPORT_TABLE_MERGE), not listed here.
+  function _carried(geo) {
+    var d = window.IMPORT_TABLE_MERGE;
+    return Object.keys(d).filter(function(t) { return d[t].how === 'carry' && !!d[t].geo === geo; });
+  }
+  // Fold every `carry` table: the metadata from srcMeta, the geometry from srcGeo (the same source for a single DB).
+  function _foldTables(srcMeta, srcGeo, newGuids) {
+    var stats = {}, d = window.IMPORT_TABLE_MERGE;
+    _carried(false).forEach(function(t) { var s = _mergeTable(srcMeta, A.db, t, d[t].guidRows ? newGuids : undefined); if (s) stats[t] = s; });
+    _carried(true).forEach(function(t) {
+      // A.libDb is null in several streaming modes (streaming.js): the geometry then goes into A.db.
+      var s = _mergeTable(srcGeo, A.libDb || A.db, t);
+      if (!s && A.libDb && A.libDb !== A.db) s = _mergeTable(srcGeo, A.db, t);
+      if (s) stats[t] = s;
+    });
+    return stats;
+  }
+  // The one line per merge. `undeclared` = a table of the incoming model the declaration does not know: it was NOT carried.
+  function _logTables(tag, srcs, stats) {
+    var d = window.IMPORT_TABLE_MERGE, seen = {}, n = { carry: 0, rebuild: 0, skip: 0 }, undeclared = [], failed = [];
+    srcs.forEach(function(src) {
+      try {
+        ((src.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")[0] || { values: [] }).values).forEach(function(v) {
+          var t = v[0]; if (seen[t]) return; seen[t] = 1;
+          if (!d[t]) { undeclared.push(t); return; }
+          if (d[t].how === 'carry' && !stats[t]) failed.push(t); else n[d[t].how]++;
+        });
+      } catch (e) { undeclared.push('unreadable(' + e.message + ')'); }
+    });
+    console.log(tag + ' folded=' + JSON.stringify(Object.keys(stats)) + ' carried=' + n.carry + ' rebuilt=' + n.rebuild + ' skipped=' + n.skip +
+      ' undeclared=' + JSON.stringify(undeclared) + ' failed=' + JSON.stringify(failed));
+  }
+  // The file's rooms of a merged model become real rooms, as at load (streaming.js §ROOM-OUTLINE); compiled rooms over them go.
+  function _mergeRooms(stats) {
+    if (!stats.ifc_spaces || !window.RoomOutline) return;
+    try { window.RoomOutline.materialise(A.db); } catch (e) { console.warn('§ROOM_RECORD_ERR ' + e.message); }
+    if (A._invalidateRoomGraph) A._invalidateRoomGraph();
+  }
+  // The incoming rooms move into the live frame with their elements. An outline is not moved: that room falls back to its (moved) box.
+  function _rebaseRooms(src, dx, dy, dz) {
+    var cols = _mergeCols(src, 'ifc_spaces');
+    if (!cols) return;
+    src.run('UPDATE ifc_spaces SET center_x = center_x + ?, center_y = center_y + ?, center_z = center_z + ?', [dx, dy, dz]);
+    if (cols.indexOf('outline_json') >= 0) src.run('UPDATE ifc_spaces SET outline_json = NULL');
+  }
 
   // ⚠ sql.js `exec` returns ONLY statements that produced rows, so `SELECT * … LIMIT 0` yields `[]`
   // and NOT a columns list — the first cut of this used that and silently merged nothing
@@ -1154,10 +1208,10 @@ async function setupScene(A) {
     // every incoming geometry BLOB whenever the two sides name that table differently: a server
     // split geo.db carries `base_geometries`, a client-side IFC import carries
     // `component_geometries` (import_db_builder.js:66). Neither name was ever on both sides, so
-    // _MERGE_GEO_TABLES folded NOTHING and the merged building saved with no geometry at all
+    // the geo fold took NOTHING and the merged building saved with no geometry at all
     // (W-MERGE-SAVE-ROUNDTRIP). The readers already accept either name (streaming.js:1162,1212), so
     // materialising the source's own table in the destination is what makes the fold lossless.
-    // Only ever reached for the fixed _MERGE_META_TABLES/_MERGE_GEO_TABLES whitelist.
+    // Only ever reached for a table declared `carry` (import_tables.js IMPORT_TABLE_MERGE).
     if (!dCols) {
       var ddl = null;
       try {
@@ -1288,10 +1342,12 @@ async function setupScene(A) {
   };
 
   A._mergeDbIntoScene = async function(fileName, bytes) {
+    if (A.ensureLibDb) await A.ensureLibDb('merge');   // §GEO_DB
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
     var SQL = A._SQL || A.citySQL || A._citySQL;
     if (!SQL) { console.log('§MERGE_FAIL reason=no_sql_factory'); if (A.status) A.status.textContent = 'Merge failed — sql.js not ready'; return false; }
     if (!A.db) { console.log('§MERGE_FAIL reason=no_live_db'); return false; }
+    if (!window.IMPORT_TABLE_MERGE) { console.log('§MERGE_FAIL reason=no_table_declaration'); return false; }
     var src;
     try { src = new SQL.Database(new Uint8Array(bytes)); }
     catch (e) { console.log('§MERGE_FAIL reason=open_src ' + e.message); return false; }
@@ -1318,6 +1374,7 @@ async function setupScene(A) {
       if (dx || dy || dz) {
         try {
           src.run('UPDATE element_transforms SET center_x = center_x + ?, center_y = center_y + ?, center_z = center_z + ?', [dx, dy, dz]);
+          _rebaseRooms(src, dx, dy, dz);
           console.log('§MERGE_GEOREF mode=rebase pin=(' + pin.join(',') + ') inc=(' + inc.join(',') + ') delta=(' + dx + ',' + dy + ',' + dz + ')');
         } catch (e) { console.log('§MERGE_GEOREF mode=rebase_fail ' + e.message); }
       } else {
@@ -1329,24 +1386,9 @@ async function setupScene(A) {
     }
 
     // ── §SM-7.1 step 3: fold the tables
-    var stats = {};
     _ensureBuildingCol(A.db, src);
-    A._MERGE_META_TABLES.forEach(function(t) { var s = _mergeTable(src, A.db, t); if (s) stats[t] = s; });
-    var _newSet = new Set(srcGuids);
-    A._MERGE_GUID_ROW_TABLES.forEach(function(t) { var s = _mergeTable(src, A.db, t, _newSet); if (s) stats[t] = s; });
-    if (A.libDb) {
-      A._MERGE_GEO_TABLES.forEach(function(t) {
-        var s = _mergeTable(src, A.libDb, t);
-        if (s) stats[t] = s;
-        else if (A.libDb !== A.db) { var s2 = _mergeTable(src, A.db, t); if (s2) stats[t] = s2; }
-      });
-    } else {
-      // A.libDb is null in several streaming modes (streaming.js:2302,2479). Without this branch the
-      // geometry fold was skipped outright — the split sibling below always had it, this one didn't.
-      A._MERGE_GEO_TABLES.forEach(function(t) { var s = _mergeTable(src, A.db, t); if (s) stats[t] = s; });
-    }
-    console.log('§MERGE_TABLES folded=' + JSON.stringify(Object.keys(stats)) +
-      ' skipped=' + JSON.stringify(A._MERGE_META_TABLES.concat(A._MERGE_GEO_TABLES).filter(function(t){ return !stats[t]; })));
+    var stats = _foldTables(src, src, new Set(srcGuids));
+    _logTables('§MERGE_TABLES', [src], stats);
     if (!stats.elements_meta) {
       console.error('§MERGE_FAIL reason=elements_meta_not_folded — schema read failed, nothing merged');
       try { src.close(); } catch (e) {}
@@ -1357,6 +1399,7 @@ async function setupScene(A) {
       console.log('§MERGE_WARN elements_meta added=0 — nothing new (all GUIDs already present)');
     }
     try { src.close(); } catch (e) {}   // §SM-5 memory: free the source DB immediately
+    _mergeRooms(stats);
 
     // ── §SM-7.1 step 5: register in the City shape for API symmetry (one DB now holds both)
     A.cityBuildingDbs = A.cityBuildingDbs || {};
@@ -1411,10 +1454,12 @@ async function setupScene(A) {
   // logic as _mergeDbIntoScene line-for-line, just META_TABLES read from srcMeta and GEO_TABLES from
   // srcGeo instead of one shared src — _mergeTable/_georefPin are already source-agnostic, reused as-is.
   A._mergeSplitDbIntoScene = async function(fileName, metaBytes, geoBytes) {
+    if (A.ensureLibDb) await A.ensureLibDb('merge');   // §GEO_DB
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
     var SQL = A._SQL || A.citySQL || A._citySQL;
     if (!SQL) { console.log('§MERGE_SPLIT_FAIL reason=no_sql_factory'); if (A.status) A.status.textContent = 'Merge failed — sql.js not ready'; return false; }
     if (!A.db) { console.log('§MERGE_SPLIT_FAIL reason=no_live_db'); return false; }
+    if (!window.IMPORT_TABLE_MERGE) { console.log('§MERGE_SPLIT_FAIL reason=no_table_declaration'); return false; }
     var srcMeta, srcGeo;
     try { srcMeta = new SQL.Database(new Uint8Array(metaBytes)); }
     catch (e) { console.log('§MERGE_SPLIT_FAIL reason=open_meta ' + e.message); return false; }
@@ -1442,6 +1487,7 @@ async function setupScene(A) {
       if (dx || dy || dz) {
         try {
           srcMeta.run('UPDATE element_transforms SET center_x = center_x + ?, center_y = center_y + ?, center_z = center_z + ?', [dx, dy, dz]);
+          _rebaseRooms(srcMeta, dx, dy, dz);
           console.log('§MERGE_SPLIT_GEOREF mode=rebase pin=(' + pin.join(',') + ') inc=(' + inc.join(',') + ') delta=(' + dx + ',' + dy + ',' + dz + ')');
         } catch (e) { console.log('§MERGE_SPLIT_GEOREF mode=rebase_fail ' + e.message); }
       } else {
@@ -1452,23 +1498,10 @@ async function setupScene(A) {
         ' inc=' + (inc ? '(' + inc.join(',') + ')' : 'absent') + ' — each DB keeps its own coordinates');
     }
 
-    // Fold tables: META_TABLES from srcMeta, GEO_TABLES from srcGeo — same _mergeTable helper, two sources.
-    var stats = {};
+    // Fold tables: metadata from srcMeta, geometry from srcGeo — same _foldTables, two sources.
     _ensureBuildingCol(A.db, srcMeta);
-    A._MERGE_META_TABLES.forEach(function(t) { var s = _mergeTable(srcMeta, A.db, t); if (s) stats[t] = s; });
-    var _newSet = new Set(srcGuids);
-    A._MERGE_GUID_ROW_TABLES.forEach(function(t) { var s = _mergeTable(srcMeta, A.db, t, _newSet); if (s) stats[t] = s; });
-    if (A.libDb) {
-      A._MERGE_GEO_TABLES.forEach(function(t) {
-        var s = _mergeTable(srcGeo, A.libDb, t);
-        if (s) stats[t] = s;
-        else if (A.libDb !== A.db) { var s2 = _mergeTable(srcGeo, A.db, t); if (s2) stats[t] = s2; }
-      });
-    } else {
-      A._MERGE_GEO_TABLES.forEach(function(t) { var s = _mergeTable(srcGeo, A.db, t); if (s) stats[t] = s; });
-    }
-    console.log('§MERGE_SPLIT_TABLES folded=' + JSON.stringify(Object.keys(stats)) +
-      ' skipped=' + JSON.stringify(A._MERGE_META_TABLES.concat(A._MERGE_GEO_TABLES).filter(function(t) { return !stats[t]; })));
+    var stats = _foldTables(srcMeta, srcGeo, new Set(srcGuids));
+    _logTables('§MERGE_SPLIT_TABLES', [srcMeta, srcGeo], stats);
     if (!stats.elements_meta) {
       console.error('§MERGE_SPLIT_FAIL reason=elements_meta_not_folded — schema read failed, nothing merged');
       try { srcMeta.close(); } catch (e) {}
@@ -1481,6 +1514,7 @@ async function setupScene(A) {
     }
     try { srcMeta.close(); } catch (e) {}
     try { srcGeo.close(); } catch (e) {}
+    _mergeRooms(stats);
 
     A.cityBuildingDbs = A.cityBuildingDbs || {};
     srcBlds.forEach(function(n) { A.cityBuildingDbs[n] = { db: A.db, libDb: A.libDb }; });
@@ -1543,6 +1577,7 @@ async function setupScene(A) {
   // §SCENE_MERGE: a building already open → ASK (merge into this scene / replace). Replace is
   // today's path, byte-for-byte: stash bytes in the cache store, navigate with ?db=import://…
   A._openDbBytes = async function(fileName, bytes) {
+    var _openT0 = Date.now();
     var open = Object.keys(A.buildingCentres || {});
     if (A.db && open.length) {
       var target = (A.activeBuilding && A.buildingCentres[A.activeBuilding]) ? A.activeBuilding : open[0];
@@ -1551,6 +1586,16 @@ async function setupScene(A) {
       if (choice.action === 'merge') { await A._mergeDbIntoScene(fileName, bytes); return; }
     } else {
       console.log('§MERGE_SKIP reason=no_building_open — replace path');
+    }
+    // §IMPORT_DB_TOO_LARGE_FOR_IDB (LargeRVT.md §4d): the same limit as the URL path's §CACHE_WRITE_HANG_GATE —
+    // a put() this large froze the renderer (726 MB); never attempt it, say so instead of wedging the tab.
+    if (A._CACHE_MAX_BLOB_BYTES == null) A._CACHE_MAX_BLOB_BYTES = 400 * 1024 * 1024;
+    if (bytes.byteLength > A._CACHE_MAX_BLOB_BYTES) {
+      var mb = (bytes.byteLength / 1024 / 1024).toFixed(1), maxMb = (A._CACHE_MAX_BLOB_BYTES / 1024 / 1024).toFixed(0);
+      console.warn('§IMPORT_DB_TOO_LARGE_FOR_IDB file=' + fileName + ' size=' + mb + 'MB max=' + maxMb + 'MB — not written, not opened');
+      if (A.status) A.status.textContent = 'This model\'s database is ' + mb + ' MB, more than the browser can keep (' + maxMb +
+        ' MB). Opening it needs the store on your machine, which is planned but not built yet.';
+      return;
     }
     var key = fileName.replace(/\.(db|sqlite)$/i, '') + '.db';
     var dbUrl = window.ImportKey.importUrl(key, 'monolith');   // SEAM-W3A: ImportKey owns the shape (== import://key/v0)
@@ -1561,6 +1606,7 @@ async function setupScene(A) {
       tx.objectStore(A.CACHE_STORE).put(bytes, dbUrl);
       tx.oncomplete = resolve; tx.onerror = resolve;
     });
+    try { sessionStorage.setItem('bim_open_db_t0', JSON.stringify({ t: _openT0, key: key })); } catch (e) {}   // read by streaming.js §DB_REOPEN
     console.log('§OPEN_DB cached key=' + key + ' bytes=' + bytes.byteLength + ' → navigate');
     location.assign('viewer.html?db=' + encodeURIComponent(dbUrl) + '&lib=' + encodeURIComponent(dbUrl) + '&ghost=1' + A._erpParams());
   };
@@ -1613,6 +1659,12 @@ async function setupScene(A) {
   // so say so out loud rather than hiding it behind a merge prompt.
   A._openIfcFiles = async function(files) {
     if (!A.importMultiIFC) { console.log('§OPEN_IFC_FAIL reason=no_importMultiIFC'); if (A.status) A.status.textContent = 'IFC import unavailable'; return; }
+    // §RVT-VAULT-HELPER (trial flag on): an IFC over 100 MB gets the Vault dialog; over 900 MB the browser no longer imports a PARTIAL model.
+    // A file converted from a .rvt (_fromRvt) already passed its own gate.
+    if (A.rvtOpenOn && Array.prototype.some.call(files, function(f) { return !f._fromRvt && f.size > 100 * 1048576; })) {
+      var gate = (await A._loadRvtOpen()) && A._vaultGateIfc ? await A._vaultGateIfc(files) : 'browser';
+      if (gate !== 'browser') { console.log('§OPEN_IFC_VAULT choice=' + gate); if (A.status) A.status.textContent = gate === 'cancel' ? 'Cancelled.' : ''; return; }
+    }
     var big = [];
     for (var i = 0; i < files.length; i++) if (files[i].size > 900 * 1048576) big.push(files[i].name + '=' + (files[i].size / 1048576).toFixed(0) + 'MB');
     if (big.length) {
@@ -1621,6 +1673,7 @@ async function setupScene(A) {
     }
     console.log('§OPEN_IFC files=' + files.length + ' names=' + Array.prototype.map.call(files, function(f){ return f.name; }).join(','));
     var out = await A.importMultiIFC(files);
+    var bar = document.getElementById('import-progress-bar'); if (bar) bar.parentElement.style.display = 'none';   // §IMPORT_BAR: the read is over (the Viewer never hid it)
     if (!out || !out.record) { console.log('§OPEN_IFC_FAIL reason=no_record_returned'); return; }
     // §BUG 2026-08-29: a split-mode result (large building, e.g. LTU_AHouse 8-file merge) carries
     // metaDb+geoDb as SEPARATE blobs — this used to take metaDb alone (`extractedDb || metaDb`) and
@@ -1638,6 +1691,86 @@ async function setupScene(A) {
     await A._openDbBytes(out.buildingName + '.db', new Uint8Array(bytes));
   };
 
+  // bim-compiler prompts/MODELLER_MASTER.md §RVT-OPEN-VIEWER (W-RVT-OPEN): "Open .rvt". ON since §RVT-ROUNDTRIP-TOUR T-G2 (2026-12-16); kill switch:
+  // ?rvt=0, or localStorage rvt_off=1 (the owner's switch with no deploy). The reader and the
+  // conversion live in rvt_open.js, fetched only when a .rvt is picked; here only the switch, the route, and the YELLOW line that has
+  // to survive the reload opening a model does (rvt_open.js keeps it in sessionStorage; shown once, within 15 min).
+  A.rvtOpenOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();
+  A._loadRvtOpen = function() {
+    if (A._rvtOpenLoaded) return A._rvtOpenLoaded;
+    A._rvtOpenLoaded = new Promise(function(resolve) {
+      var sc = document.createElement('script'); sc.src = 'rvt_open.js?v=2fc9cc5f';
+      sc.onload = function() { resolve(true); };
+      sc.onerror = function() { console.warn('§LOAD_FAIL rvt_open.js'); if (A.status) A.status.textContent = 'Could not load the Revit reader'; A._rvtOpenLoaded = null; resolve(false); };
+      document.head.appendChild(sc);
+    });
+    return A._rvtOpenLoaded;
+  };
+  A._openRvtFiles = function(files) {
+    var stub = A._openRvtFiles;
+    return A._loadRvtOpen().then(function(ok) { return ok && A._openRvtFiles !== stub ? A._openRvtFiles(files) : undefined; });
+  };
+  A._rvtRefuseOff = function(f) {
+    console.log('§RVT_OPEN_REFUSE reason=flag_off name=' + f.name + ' bytes=' + f.size);
+    if (A.status) A.status.textContent = 'Revit (.rvt) files cannot be opened here yet. Export an IFC from Revit and open that.';
+  };
+  A._rvtShowPendingYellow = function(where) {
+    var raw = null, p = null;
+    try { raw = sessionStorage.getItem('rvt_yellow_pending'); sessionStorage.removeItem('rvt_yellow_pending'); } catch (e) { return; }
+    if (!raw) return;
+    try { p = JSON.parse(raw); } catch (e) { p = null; }
+    if (!p || !(Date.now() - p.t < 15 * 60000)) { console.log('§RVT_OPEN_YELLOW_STALE'); return; }
+    var el = document.getElementById('rvt-yellow') || document.createElement('div');
+    el.id = 'rvt-yellow';
+    el.style.cssText = 'position:fixed;left:12px;bottom:12px;max-width:min(720px,90vw);z-index:9000;background:#fff3b0;color:#3a3000;' +
+      'border:1px solid #d9b300;border-radius:6px;padding:8px 32px 8px 10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)';
+    el.textContent = p.text;
+    var x = document.createElement('button'); x.textContent = '×'; x.title = 'Close';
+    x.style.cssText = 'position:absolute;right:6px;top:4px;border:0;background:none;font-size:16px;cursor:pointer;color:#3a3000';
+    x.onclick = function() { el.remove(); };
+    el.appendChild(x);
+    document.body.appendChild(el);
+    if (A._standinNotes || A._refusedStandins) A._rvtYellowStandins();
+    console.log('§RVT_OPEN_YELLOW_SHOWN where=' + (where || 'after_reload') + ' stem=' + p.stem + ' chars=' + p.text.length);
+  };
+  // §RVT-FILM-V3 F6 (prompts/RVT_LANE.md): stand-in boxes are SAID on the card (they are not drawn: viewer/standin_box.js). Streaming knows them only
+  // after the card was written, so the note is kept per building and added whenever the card is on screen (now, or when it appears later).
+  A._rvtYellowStandins = function(bld, list) {
+    if (bld && list) (A._standinNotes || (A._standinNotes = {}))[bld] = list;
+    var el = document.getElementById('rvt-yellow'), notes = A._standinNotes || {}, keys = Object.keys(notes).filter(function(k) { return notes[k].length; });
+    // §RVT-REFUSE-STANDIN: the refused stand-ins are said in RED on the same card (a fault, not a note)
+    var rf = A._refusedStandins || {}, rn = 0; Object.keys(rf).forEach(function(k) { rn += rf[k].n; });
+    if (el && rn) {
+      var rs = el.querySelector('.rvt-refused') || el.insertBefore(document.createElement('span'), el.querySelector('button'));
+      rs.className = 'rvt-refused'; rs.style.color = '#ff5a5a'; rs.style.fontWeight = '600';
+      rs.textContent = ' ' + rn + ' element' + (rn === 1 ? ' is' : 's are') + ' NOT drawn: the file holds ' + (rn === 1 ? 'its' : 'their') + ' shape but the reader could not read it (a fault to fix, see the console).';
+      console.log('§RVT_REFUSED_STANDIN_CARD refused=' + rn + ' chars=' + rs.textContent.length);
+    }
+    if (!el || !keys.length) return;
+    var n = 0, names = [];
+    keys.forEach(function(k) { n += notes[k].length; notes[k].forEach(function(s) { if (names.indexOf(s.name) < 0) names.push(s.name); }); });
+    var sp = el.querySelector('.rvt-standins') || el.insertBefore(document.createElement('span'), el.querySelector('button'));
+    sp.className = 'rvt-standins';
+    sp.textContent = ' ' + n + ' element' + (n === 1 ? ' has' : 's have') + ' no shape in this file and ' + (n === 1 ? 'is' : 'are') + ' not drawn (their boxes would hide the model): ' + names.slice(0, 6).join(', ') + (names.length > 6 ? ', …' : '') + '.';
+    console.log('§RVT_YELLOW_STANDINS buildings=' + keys.length + ' standins=' + n + ' chars=' + sp.textContent.length);
+  };
+  if (new URLSearchParams(location.search).get('db')) setTimeout(function() { A._rvtShowPendingYellow('after_reload'); }, 0);
+  // §RVT-ROUNDTRIP-TOUR T-G7 (bim-compiler MODELLER_MASTER — W-RVT-REOPEN): a building opened from a .rvt keeps the reader's Mark / Comments
+  // (element_psets, pset RvtSavedParameters); the info panel shows them for the picked element. Any other building: no table rows, nothing shown.
+  A._rvtInfo = function(guid) {
+    var old = document.getElementById('info-rvt'); if (old) old.remove();
+    var rows = [];
+    try { rows = A.dbQuery("SELECT name, value FROM element_psets WHERE guid = ? AND pset = 'RvtSavedParameters' ORDER BY name", [guid]); } catch (e) { return null; }
+    if (!rows.length) return null;
+    var box = document.createElement('div'); box.id = 'info-rvt'; box.style.cssText = 'margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,.12)';
+    box.innerHTML = '<div style="font-size:10px;letter-spacing:.12em;opacity:.65">REVIT (read from the .rvt)</div>' + rows.map(function(r) {
+      return '<div data-rvt-info="' + String(r[0]).replace(/"/g, '') + '"><span style="opacity:.7">' + String(r[0]).replace(/</g, '&lt;') + ':</span> <b>' + String(r[1]).replace(/</g, '&lt;') + '</b></div>'; }).join('');
+    var P = document.getElementById('info-panel'); if (P) P.appendChild(box);
+    var out = {}; rows.forEach(function(r) { out[r[0]] = r[1]; });
+    console.log('§RVT_INFO guid=' + String(guid).slice(0, 12) + ' ' + rows.map(function(r) { return r[0] + '=' + JSON.stringify(r[1]); }).join(' '));
+    return out;
+  };
+
   // bim-compiler prompts/FILM_UAT_GUIDE.md §5.18 L4: opening a file reloads the Viewer at ?db=…; the iDempiere sign-in context it was opened with (erp, erpUser, erpClient,
   // erpRole, erpOrg, erpWarehouse: config.js LEGACY_ERP_CTX, never the password) is carried across, else › ERP asks for ids nobody knows (measured: the window came up empty).
   A._erpParams = function() {
@@ -1651,11 +1784,13 @@ async function setupScene(A) {
     if (window.showOpenFilePicker) {
       try {
         var picks = await window.showOpenFilePicker({ multiple: true,
-          types: [{ description: 'Building database or IFC', accept: { 'application/x-sqlite3': ['.db', '.sqlite'], 'application/x-step': ['.ifc'] } }] });
+          types: [{ description: 'Building database or IFC' + (A.rvtOpenOn ? ', or a Revit file (trial)' : ''), accept: Object.assign({ 'application/x-sqlite3': ['.db', '.sqlite'], 'application/x-step': ['.ifc'] },
+            A.rvtOpenOn ? { 'application/octet-stream': ['.rvt'] } : {}) }] });
         var fsaFiles = [];
         for (var pi = 0; pi < picks.length; pi++) fsaFiles.push(await picks[pi].getFile());
         console.log('§OPEN_PICK mode=fsa n=' + fsaFiles.length + ' name=' + fsaFiles[0].name + ' bytes=' + fsaFiles[0].size);
         if (/\.ifc$/i.test(fsaFiles[0].name)) { await A._openIfcFiles(fsaFiles); return; }
+        if (/\.rvt$/i.test(fsaFiles[0].name)) { if (A.rvtOpenOn) await A._openRvtFiles(fsaFiles); else A._rvtRefuseOff(fsaFiles[0]); return; }
         // §BUG 2026-08-29: selecting a meta.db + geo.db pair together used to silently drop everything
         // past fsaFiles[0] — picker return order isn't guaranteed alphabetical-by-role, so "geo.db"
         // (no elements_meta at all) could load ALONE while meta.db (the actual data) was discarded.
@@ -1674,13 +1809,14 @@ async function setupScene(A) {
         return;
       } catch (e) { if (e.name === 'AbortError') { console.log('§OPEN_CANCEL user'); return; } /* fall through */ }
     }
-    var input = document.createElement('input'); input.type = 'file'; input.accept = '.db,.sqlite,.ifc';
+    var input = document.createElement('input'); input.type = 'file'; input.accept = '.db,.sqlite,.ifc' + (A.rvtOpenOn ? ',.rvt' : '');
     input.multiple = true; input.style.display = 'none';
     input.addEventListener('change', async function(){
       if (!input.files.length) return;
       var file = input.files[0];
       console.log('§OPEN_PICK mode=input n=' + input.files.length + ' name=' + file.name + ' bytes=' + file.size);
       if (/\.ifc$/i.test(file.name)) { await A._openIfcFiles(input.files); }
+      else if (/\.rvt$/i.test(file.name)) { if (A.rvtOpenOn) await A._openRvtFiles(input.files); else A._rvtRefuseOff(file); }
       else {
         var files2 = Array.prototype.slice.call(input.files);
         var metaFile2 = files2.filter(function(f) { return /_meta\.db$/i.test(f.name); })[0];
@@ -1759,6 +1895,7 @@ async function setupScene(A) {
   };
 
   A.cachedFetch = async function(url) {
+    (A._openedData || (A._openedData = {}))[url] = 1;   // §GUARANTEE: the data the offline check must find
     // §CACHE_KEY (W-DB-CACHE-KEY — prompts/HISTORY_PERSIST_RECALL.md §VERIFY-FIRST ITEM 1): look the
     // blob up under the CANONICAL key, not the raw url. The landing opens a building with the absolute
     // OCI url and the ERP red pill opens the SAME building with '../buildings/<file>' — keyed raw, the
@@ -1927,7 +2064,7 @@ async function setupScene(A) {
               tx.objectStore('revalidation').put({ etag: resp.headers.get('ETag') || null, contentLength: resp.headers.get('Content-Length') || null }, key);
             }
             const req = tx.objectStore(A.CACHE_STORE).put(buf, key);
-            req.onsuccess = function() { _writeOk = true; console.log(`[S203] §CACHE_WRITE_OK url=${url.split('/').pop()} size=${(buf.byteLength/1024/1024).toFixed(1)}MB`); };
+            req.onsuccess = function() { _writeOk = true; (A._cachedOk || (A._cachedOk = {}))[url] = true; console.log(`[S203] §CACHE_WRITE_OK url=${url.split('/').pop()} size=${(buf.byteLength/1024/1024).toFixed(1)}MB`); };
             req.onerror = function() {
               console.warn(`[S203] §CACHE_WRITE_ERR url=${url.split('/').pop()} err=${req.error}`);
             };
@@ -2114,7 +2251,7 @@ async function setupScene(A) {
         var hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, hl))), blob = new Uint8Array(ab, 8 + hl);
         if (blob.byteLength !== H.bytes) { console.warn('§LIGHT_FIELD_BY_BUILDING blob ' + blob.byteLength + ' != header ' + H.bytes); continue; }
         A.db.run("CREATE TABLE IF NOT EXISTS light_field_cache (key TEXT, bld TEXT, fp TEXT, bytes INTEGER, raw_bytes INTEGER, blob BLOB, created TEXT)");
-        var st = A.db.prepare("INSERT INTO light_field_cache VALUES (?,?,?,?,?,?,?)"); st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); st.free();
+        var st = DictSave.prepare(A.db, 'insert', 'light_field_cache', ['key', 'bld', 'fp', 'bytes', 'raw_bytes', 'blob', 'created']); st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); st.free();
         console.log('§LIGHT_FIELD_BY_BUILDING found bld=' + bld + ' opened=' + own + ' sidecar=' + names[i] + ' key=' + H.key + ' bytes=' + H.bytes + ' ms=' + Math.round(performance.now() - t0) + ' (row put into the live db; LightZones.primeDb checks key + fp)');
         return;
       }
@@ -2190,7 +2327,7 @@ async function setupScene(A) {
           else {
             var lr = step(function(d) {
               d.run("DROP TABLE IF EXISTS light_field_cache"); d.run("CREATE TABLE light_field_cache (key TEXT, bld TEXT, fp TEXT, bytes INTEGER, raw_bytes INTEGER, blob BLOB, created TEXT)");
-              var st = d.prepare("INSERT INTO light_field_cache VALUES (?,?,?,?,?,?,?)"); try { st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); } finally { st.free(); }
+              var st = DictSave.prepare(d, 'insert', 'light_field_cache', ['key', 'bld', 'fp', 'bytes', 'raw_bytes', 'blob', 'created']); try { st.run([H.key, H.bld, H.fp, H.bytes, H.raw_bytes, blob, H.created]); } finally { st.free(); }
             });
             if (lr.err) throw lr.err;
             console.log('§LIGHT_FIELD_PATCH applied ' + dbFile + ' key=' + H.key + ' bytes=' + H.bytes + ' raw=' + H.raw_bytes + ' created=' + H.created + ' ms=' + Math.round(performance.now() - t0) + ' from ' + lfUrl);
@@ -2356,7 +2493,7 @@ async function setupScene(A) {
     } catch (e) { /* no table: live count */ }
     return A._windTable;
   };
-  A.blobToGeometry = function(vBlob, fBlob, nBlob, knownFlip) {
+  A.blobToGeometry = function(vBlob, fBlob, nBlob, knownFlip, silMode) {   // silMode: undefined = stream rule · 'replay' = refine, no budget · 'skip' (WI-1 §MC_SLOT)
     try {
       const vArr = new Float32Array(vBlob.buffer, vBlob.byteOffset, vBlob.byteLength / 4);
       const fArr = new Uint32Array(fBlob.buffer, fBlob.byteOffset, fBlob.byteLength / 4);
@@ -2420,8 +2557,8 @@ async function setupScene(A) {
       // the proof that a non-curve surface is not moved.
       // §P3 SPEC 2 (bim-compiler MOBILE_PERF): not on a phone — outline-only refinement (+ vertices) cost ~0.3 s at
       // CPU 4x before the first frame, and it cannot run later (the batch slot is sized here). Shading is untouched.
-      if (window.SilhouetteRefine && !(window._caps && window._caps.phone)) {
-        try { window.SilhouetteRefine.refineGeometry(geo, THREE); } catch (e) { /* never block a load */ }
+      if (window.SilhouetteRefine && !(window._caps && window._caps.phone) && silMode !== 'skip') {
+        try { if (window.SilhouetteRefine.refineGeometry(geo, THREE, silMode === 'replay' ? { replay: true } : undefined)) geo.userData.silRefined = true; } catch (e) { /* never block a load */ }
       } else if (window.SilhouetteRefine && !window.__silSkipLogged) { window.__silSkipLogged = true; console.log('§DUCT_SILHOUETTE_SKIP phone'); }
       geo.computeBoundingSphere();
       // §S258: BVH deferred — don't build during streaming (86K builds = ~9s lag).
@@ -3103,210 +3240,20 @@ async function setupScene(A) {
 
   // ── §S283: PWA Offline Install + CI-Gated Update ──────────────────────────
 
-  // §S283 1.3: Create progress overlay (reuses reportBug styling)
-  function _createProgressOverlay() {
-    var overlay = document.createElement('div');
-    overlay.id = 'pwa-overlay';
-    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:10000;' +
-      'background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:center';
-    var dialog = document.createElement('div');
-    dialog.style.cssText = 'background:rgba(10,10,30,0.97);border-radius:14px;padding:24px 28px;' +
-      'border:1px solid rgba(79,195,247,0.4);font-family:\'Segoe UI\',sans-serif;color:#e0e0e0;' +
-      'max-width:400px;width:90%;text-align:center';
-    dialog.innerHTML =
-      '<div style="font-size:16px;font-weight:700;color:#4fc3f7;margin-bottom:12px">Download \xB7 Run Offline</div>' +
-      '<div id="pwa-status" style="color:#aaa;font-size:13px;margin-bottom:12px">Preparing...</div>' +
-      '<div style="background:#333;border-radius:6px;height:8px;margin-bottom:12px;overflow:hidden">' +
-      '<div id="pwa-bar" style="background:#4fc3f7;height:100%;width:0%;transition:width 0.3s;border-radius:6px"></div></div>' +
-      '<div id="pwa-buttons" style="display:none"></div>';
-    overlay.appendChild(dialog);
-    overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
-    document.body.appendChild(overlay);
-    return {
-      setText: function(t) { document.getElementById('pwa-status').textContent = t; },
-      setProgress: function(p) { document.getElementById('pwa-bar').style.width = Math.min(100, p) + '%'; },
-      close: function() { overlay.remove(); },
-      showButtons: function(html) {
-        var el = document.getElementById('pwa-buttons');
-        el.innerHTML = html;
-        el.style.display = '';
-      },
-      el: overlay
-    };
-  }
-
-  // §S283 1.3: Main offline download entry point
-  function _startOfflineDownload() {
-    if (_isStandalone) {
-      if (A.status) A.status.textContent = 'Already installed';
-      return;
-    }
-    var ov = _createProgressOverlay();
-    ov.setText('Fetching asset list from service worker...');
-    if (!navigator.serviceWorker) {
-      ov.setText('Service worker not supported in this browser.');
-      console.log('§OFFLINE_DL no_sw_api');
-      return;
-    }
-    // Use serviceWorker.ready to get the active worker even when controller is null
-    // (controller=null on first visit before clients.claim fires, but reg.active is the running SW)
-    navigator.serviceWorker.ready.then(function(reg) {
-      var ctrl = navigator.serviceWorker.controller || reg.active;
-      if (!ctrl) {
-        ov.setText('Service worker not ready. Reload and try again.');
-        console.log('§OFFLINE_DL no_controller');
-        return;
-      }
-      console.log('§OFFLINE_DL ctrl_via=' + (navigator.serviceWorker.controller ? 'controller' : 'active'));
-      var ch = new MessageChannel();
-      ch.port1.onmessage = function(ev) {
-        var assets = (ev.data.assets || []).concat(ev.data.libs || []);
-        var version = ev.data.version || 'v515';
-        window._pwaVersion = version; // stash for cache name
-        _cacheAllAssets(assets, ov);
-      };
-      ctrl.postMessage({ type: 'GET_PRECACHE' }, [ch.port2]);
-    });
-  }
-
-  // §S283 1.4: Force-cache every asset with progress
-  function _cacheAllAssets(assets, ov) {
-    ov.setText('Downloading ' + assets.length + ' files...');
-    var cacheName = 'bim-ootb-' + (window._pwaVersion || 'v515');
-    var _skipped = [];
-    caches.open(cacheName).then(function(cache) {
-      var done = 0;
-      var total = assets.length;
-      var queue = assets.slice();
-      function batch() {
-        var chunk = queue.splice(0, 6);
-        if (chunk.length === 0) {
-          // §S283: Verify — read cache back, count actual entries
-          _verifyCacheWrite(cacheName, total, _skipped, ov);
-          return;
-        }
-        Promise.all(chunk.map(function(url) {
-          return cache.add(url).then(function() {
-            done++;
-            ov.setProgress(done / total * 80);
-            ov.setText('Cached ' + done + '/' + total + '  ' + url.split('/').pop());
-          }).catch(function(err) {
-            done++;
-            _skipped.push(url.split('/').pop());
-            console.warn('§PWA_CACHE skip ' + url, err.message);
-          });
-        })).then(batch);
-      }
-      batch();
-    });
-  }
-
-  // §S283: Verify cache write — read back and count
-  function _verifyCacheWrite(cacheName, expected, skipped, ov) {
-    ov.setProgress(82);
-    ov.setText('Verifying cache...');
-    caches.open(cacheName).then(function(cache) {
-      return cache.keys();
-    }).then(function(keys) {
-      var actual = keys.length;
-      var ok = actual >= (expected - skipped.length);
-      console.log('§PWA_VERIFY cache=' + cacheName + ' expected=' + expected +
-        ' actual=' + actual + ' skipped=' + skipped.length + ' ok=' + ok);
-      if (skipped.length > 0) {
-        console.warn('§PWA_VERIFY skipped: ' + skipped.join(', '));
-      }
-      // Store result for display in the install overlay
-      window._pwaCacheResult = { expected: expected, actual: actual, skipped: skipped, ok: ok };
-      _ensureBuildingCached(ov);
-    });
-  }
-
-  // §S283 1.5: Ensure current building DB is fully in IndexedDB
-  function _ensureBuildingCached(ov) {
-    ov.setProgress(85);
-    ov.setText('Verifying building data...');
-    // Building DBs are already cached in IndexedDB by A.cachedFetch() during normal viewing.
-    // Just verify the current building exists in cache.
-    var buildingName = '';
-    try {
-      if (A.db) {
-        var r = A.dbQueryFirst("SELECT value FROM project_metadata WHERE key='building_name'");
-        if (r) buildingName = r[0];
-      }
-    } catch(e) {}
-    if (buildingName) {
-      console.log('§PWA_CACHE building=' + buildingName);
-    }
-    ov.setProgress(95);
-    // Request persistent storage
-    if (navigator.storage && navigator.storage.persist) {
-      navigator.storage.persist().then(function(granted) {
-        console.log('§PWA_PERSIST granted=' + granted);
-      });
-    }
-    ov.setProgress(100);
-    ov.setText('All files cached!');
-    // Trigger install prompt after short delay
-    setTimeout(function() { _triggerInstall(ov); }, 500);
-  }
-
-  // §S283 1.6: Trigger native install prompt or show iOS guide
-  function _triggerInstall(ov) {
-    if (window._installPrompt) {
-      ov.setText('Confirm the install prompt to add to home screen.');
-      window._installPrompt.prompt();
-      window._installPrompt.userChoice.then(function(r) {
-        console.log('§PWA_INSTALL choice=' + r.outcome);
-        window._installPrompt = null;
-        if (r.outcome === 'accepted') {
-          window._pwaAccepted = true;  // §S283: badge turns green on next Help open
-          ov.setText('Installed! Find it on your home screen.');
-        } else {
-          ov.setText('Cancelled. Files are still cached for offline use.');
-        }
-        ov.showButtons(
-          '<button id="pwa-done-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;' +
-          'border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>'
-        );
-        document.getElementById('pwa-done-ok').addEventListener('click', function() { ov.close(); });
-      });
-      return;
-    }
-    // iOS — show guided overlay
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-      ov.close();
-      _showIOSGuide();
-      return;
-    }
-    // No prompt available — prompt was consumed or browser doesn't support install
-    console.log('§PWA_INSTALL no_prompt available. consumed=' + !window._installPrompt + ' iOS=false');
-    var cr = window._pwaCacheResult || {};
-    var statusEl = document.getElementById('pwa-status');
-    if (statusEl) {
-      var verifyLine = cr.ok
-        ? '<div style="color:#4caf50;font-size:11px;margin-bottom:8px">\u2714 ' + cr.actual + ' files cached' +
-          (cr.skipped && cr.skipped.length ? ', ' + cr.skipped.length + ' skipped' : '') + '</div>'
-        : (cr.actual != null
-          ? '<div style="color:#ff8a65;font-size:11px;margin-bottom:8px">\u26A0 ' + cr.actual + '/' + cr.expected + ' files cached</div>'
-          : '');
-      var _isFirefox = /Firefox\//.test(navigator.userAgent);
-      var instructionHtml = _isFirefox
-        ? '<div style="color:#4caf50;font-weight:700;margin-bottom:8px">Works offline in this tab!</div>' +
-          '<div style="font-size:12px;color:#ccc;line-height:1.6">' +
-          'Firefox does not support home screen install.<br>' +
-          'For home screen shortcut, open in <b style="color:#4fc3f7">Chrome</b> or <b style="color:#4fc3f7">Edge</b>.</div>'
-        : '<div style="color:#4caf50;font-weight:700;margin-bottom:8px">Ready for offline use!</div>' +
-          '<div style="font-size:12px;color:#ccc;line-height:1.6">' +
-          'Look for the install icon <b style="color:#4fc3f7;font-size:16px">\u229E</b> in your browser\'s address bar.<br>' +
-          'Or close this tab, wait 30 seconds, and revisit to get the install prompt.</div>';
-      statusEl.innerHTML = verifyLine + instructionHtml;
-    }
-    ov.showButtons(
-      '<button id="pwa-fallback-ok" style="padding:8px 24px;background:#4fc3f7;color:#000;border:none;' +
-      'border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">OK</button>'
-    );
-    document.getElementById('pwa-fallback-ok').addEventListener('click', function() { ov.close(); });
-  }
+  // §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md): the button, the check and the overlay are common/sw_backfill.js, one for every app.
+  //   The Viewer only says what its data is: the open building's databases must be in IndexedDB; the data files fetched beside them go to the worker.
+  window.OFFLINE_DATA = async function() {
+    var urls = Object.keys(A._openedData || {}), missing = [];
+    if (A.DB_URL && urls.indexOf(A.DB_URL) === -1) urls.push(A.DB_URL);
+    for (var i = 0; i < urls.length; i++) if (!await A._checkCache(urls[i])) missing.push(urls[i].split('/').pop());
+    var extra = performance.getEntriesByType('resource').map(function(e) { return e.name.split('?')[0]; })
+      .filter(function(u) { return /\/buildings\/.*\.(sql|bin|json)$/.test(u); });
+    return { label: 'this building', files: urls.length, missing: missing, extra: Array.from(new Set(extra)) };
+  };
+  if (window.Offline) window.Offline.afterChoose = function() { if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !_isStandalone) _showIOSGuide(); };
+  function _createProgressOverlay() { return window.Offline.overlay(); }
+  A.offlineStatus = function() { return window.Offline.status(); };
+  function _startOfflineDownload() { return window.Offline.choose(); }
 
   // §S283 1.7: iOS guided install overlay
   function _showIOSGuide() {
@@ -3358,17 +3305,19 @@ async function setupScene(A) {
     }
 
     localVerPromise.then(function(localVersionStr) {
-      var localVer = parseInt(localVersionStr.replace('v', ''));
+      // J6-L3 (bim-ootb #4243): CACHE_VERSION is 'v' + 8 hex derived from the files the worker serves (it was a counted number), so it is never compared as a number:
+      // the same string = up to date, any other = an update.
+      var localVer = String(localVersionStr || 'v0');
       return fetch('sw.js', { cache: 'no-store' })
         .then(function(r) { return r.text(); })
         .then(function(text) {
-          var match = text.match(/CACHE_VERSION\s*=\s*['"]v(\d+)['"]/);
+          var match = text.match(/CACHE_VERSION\s*=\s*['"](v[0-9a-z]+)['"]/);
           if (!match) throw new Error('Cannot read remote version');
-          var remoteVer = parseInt(match[1]);
+          var remoteVer = match[1];
           ov.setProgress(30);
 
-        if (remoteVer <= localVer) {
-          ov.setText('You are up to date (v' + localVer + ')');
+        if (remoteVer === localVer) {
+          ov.setText('You are up to date (' + localVer + ')');
           ov.setProgress(100);
           setTimeout(function() { ov.close(); }, 2000);
           return;
@@ -3410,15 +3359,15 @@ async function setupScene(A) {
         for (var i = 0; i < commits.length; i++) {
           var msg = commits[i].commit.message.split('\n')[0]; // first line only
           changes.push(msg);
-          // Stop at the commit that bumped to our installed version
-          if (msg.indexOf('v' + localVer) !== -1) break;
+          // Stop at a commit that names our installed version (old numbered versions only; a derived one is named by no commit)
+          if (msg.indexOf(localVer) !== -1) break;
         }
         console.log('§PWA_UPDATE changelog=' + changes.length + ' items');
 
         // Render changelog
         var statusEl = document.getElementById('pwa-status');
-        statusEl.innerHTML = '<div style="color:#4fc3f7;font-weight:700;margin-bottom:8px">Update Available: v' +
-          localVer + ' \u2192 v' + remoteVer + '</div>' +
+        statusEl.innerHTML = '<div style="color:#4fc3f7;font-weight:700;margin-bottom:8px">Update Available: ' +
+          localVer + ' \u2192 ' + remoteVer + '</div>' +
           '<div style="text-align:left;max-height:180px;overflow-y:auto;margin-bottom:12px">' +
           changes.map(function(c) {
             return '<div style="font-size:12px;color:#ccc;padding:3px 0;border-bottom:1px solid #222">\u2022 ' +
@@ -3435,7 +3384,7 @@ async function setupScene(A) {
         );
 
         document.getElementById('pwa-update-ok').addEventListener('click', function() {
-          console.log('§PWA_UPDATE confirmed v' + remoteVer);
+          console.log('§PWA_UPDATE confirmed ' + remoteVer);
           _applyUpdate(ov);
         });
         document.getElementById('pwa-update-cancel').addEventListener('click', function() {

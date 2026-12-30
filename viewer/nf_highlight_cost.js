@@ -119,7 +119,7 @@
         ' anchors={' + Object.keys(counts).map(function(k) { return k + ':' + counts[k]; }).join(' ') + '}' +
         ' polyPts=' + ((result.polyline || []).length) +
         ' stops=[' + stopNames.join(',') + '] via=[' + viaNames.join(',') + ']' +
-        ' doors=[' + doorGuids.join(',') + '] distance=' + result.distance.toFixed(2) + 'm' +
+        ' doors=[' + doorGuids.join(',') + '] distance=' + result.lengthM.toFixed(2) + 'm' +
         (repeated.length ? ' repeatedPortals=[' + repeated.map(function(g) { return g + 'x' + distinctDoors[g]; }).join(',') + ']' : ''));
       _drawPathHighlight(graph, result);
       return result;
@@ -475,10 +475,15 @@
       }
       var priced = [], elements = 0;
       Object.keys(agg).forEach(function (k) {
-        var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty;
-        if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : 'EA'; qty = a.cnt; }
+        var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty, unpriced = false;
+        // §CIVIL_RATES (re-landed; #1915 lost it in the ONE-cost refactor, W-CIVIL-FIND-ERP FAIL 9): a civil discipline prices by DISCIPLINE (rates.js civilPricing), never by the proxy class's building rate
+        var cp = (typeof window !== 'undefined' && window.civilPricing) ? window.civilPricing(a.disc) : null;
+        if (cp) { rt = null; unit = cp.unit; rate = cp.rate; unpriced = cp.unpriced; }
+        if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : (cp ? cp.unit : 'EA'); qty = a.cnt; }
         elements += a.cnt;
-        priced.push({ disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) });
+        var prow = { disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) };
+        if (unpriced) prow.unpriced = true;
+        priced.push(prow);
       });
       return { capped: false, elements: elements, rows: priced };
     }

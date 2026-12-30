@@ -49,13 +49,14 @@ function buildImportDBs(SQL, data) {
   // of Guinea; writing it would turn "we do not know" into "we know, and it is there" — a sun
   // path drawn from it would be confidently, invisibly wrong.
   var _gr = (data.meta && data.meta.georef) || {};
-  db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?),(?,?),(?,?),(?,?),(?,?),(?,?)',
+  db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?),(?,?),(?,?),(?,?),(?,?),(?,?),(?,?)',
     ['true_north_angle', String(_gr.trueNorthAngle == null ? 0 : _gr.trueNorthAngle),
      'true_north_source', String(_gr.trueNorthSource || 'default_zero'),
      'site_latitude', _gr.latitude == null ? '' : String(_gr.latitude),
      'site_longitude', _gr.longitude == null ? '' : String(_gr.longitude),
      'site_elevation_m', _gr.elevationM == null ? '' : String(_gr.elevationM),
-     'site_latlong_source', String(_gr.latLongSource || 'unknown')]);
+     'site_latlong_source', String(_gr.latLongSource || 'unknown'),
+     'length_unit_m', data.meta && data.meta.lengthUnitM ? String(data.meta.lengthUnitM) : '']);   // metres per length unit of the file ('' = not stated): the base scale of a plan follows it (common/model_views.js)
   // §ONE-FRAME: IfcMapConversion (IFC4), recorded as the file states it (keys named by common/georef_frame.js readSite); written only when the file has one
   if (_gr.mapConversion) Object.keys(_gr.mapConversion).forEach(function (k) { db.run('INSERT OR REPLACE INTO project_metadata VALUES (?,?)', [k, _gr.mapConversion[k]]); });
 
@@ -238,18 +239,19 @@ function buildImportDBs(SQL, data) {
   }
 
   // §IMPORT_SPACES (prompts/IMPORT_KEEPS_IFCSPACE.md): what the file states about its rooms, kept as a record beside the model.
-  // NEVER spatial_structure or rel_contained_in_space: those belong to the Find panel room injection, and a row there would switch its needle off.
+  // The builder never writes spatial_structure or rel_contained_in_space (W0). Since §ROOM-OUTLINE (2026-12-18, REAL ROOMS WIN) the LOAD makes the
+  // record real rooms of the in-memory DB (common/room_outline.js materialise, streaming.js), which keeps the room injection off by its own rule.
   if (data.spaces && data.spaces.length) {
-    db.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)');
-    var stmtSp = db.prepare('INSERT OR IGNORE INTO ifc_spaces VALUES (?,?,?,?,?,?, ?,?,?, ?,?,?)');
-    data.spaces.forEach(function (r) { stmtSp.run([r.guid, r.name, r.longName, r.storey, r.objectType, r.predefinedType, r.cx, r.cy, r.cz, r.sx, r.sy, r.sz]); });
+    db.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL, outline_json TEXT)');   // outline_json: §ROOM-OUTLINE (IMPORT_KEEPS_IFCSPACE.md), NULL = box only
+    var stmtSp = db.prepare('INSERT OR IGNORE INTO ifc_spaces VALUES (?,?,?,?,?,?, ?,?,?, ?,?,?, ?)');
+    data.spaces.forEach(function (r) { stmtSp.run([r.guid, r.name, r.longName, r.storey, r.objectType, r.predefinedType, r.cx, r.cy, r.cz, r.sx, r.sy, r.sz, r.outline || null]); });
     stmtSp.free();
     // Same table as the shared extractor (ifc_extract_core.js), read by the Modeller's open_building_db.js. Rooms only here.
     db.run('CREATE TABLE IF NOT EXISTS element_pset_common (guid TEXT, pset TEXT, name TEXT, value TEXT, source TEXT, PRIMARY KEY (guid, pset, name))');
     var stmtSpp = db.prepare("INSERT OR IGNORE INTO element_pset_common VALUES (?,?,?,?,'occurrence')");
     (data.spaceProps || []).forEach(function (r) { stmtSpp.run(r); });
     stmtSpp.free();
-    console.log('§IMPORT_SPACES_DB spaces=' + data.spaces.length + ' props=' + (data.spaceProps || []).length);
+    console.log('§IMPORT_SPACES_DB spaces=' + data.spaces.length + ' outlines=' + data.spaces.filter(function (r) { return r.outline; }).length + ' props=' + (data.spaceProps || []).length);
   }
 
   db.run('COMMIT');

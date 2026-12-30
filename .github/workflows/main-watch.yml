@@ -1,0 +1,54 @@
+name: Main watch
+
+# Every hour, about 15 seconds: is the shared base red, and did its head get its runs? (scripts/ci/main_watch.sh, W-MAIN-WATCH; scripts/ci/main_heal.sh, W-MAIN-HEAL.)
+# A red run on a feature branch is its own session's to read. A red run on the default branch, or a failed deploy, has no owner, so
+# this run FAILS then, and GitHub's own "run failed" mail for THIS workflow is the one mail worth reading:
+#   "Run failed: Main watch - main"  = bim-ootb main or BIMCompiler master is red (the step's error line names which, with the link).
+# It HEALS one thing: a merge made by the CI bot (ci.yml's auto-merge step, GITHUB_TOKEN) starts no CI and no deploy, because events caused by
+# that token start no workflow. When bim-ootb main's head commit (older than 10 minutes) has no run at all of ci.yml or deploy-pages.yml,
+# the second step dispatches it: `workflow_dispatch` IS started by the built-in token. It can start nothing else and cannot loop (a dispatched run
+# is a run on the head). BIMCompiler is only watched: another repo's workflows cannot be started with this token. The clean cure is a personal
+# token for the auto-merge step (owner item K3, bim-compiler prompts/JASAD_ROADMAP.md); this stays as the backstop.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # only for `gh workflow run` in the heal step (scripts/ci/main_heal.sh)
+
+concurrency:
+  group: main-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci
+      - name: The default branches' last runs (W-MAIN-WATCH)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # exit 1 = a watched workflow's last finished run failed: this run fails and mails. exit 2 = nothing could be judged
+          # (GitHub did not answer): a warning on this run, no mail, the next run tries again.
+          set -u; red=0
+          watch() { rc=0; bash scripts/ci/main_watch.sh "$@" || rc=$?
+            if [ "$rc" -eq 1 ]; then red=1; elif [ "$rc" -ne 0 ]; then echo "::warning title=Main watch could not judge $1::see the §MAIN_WATCH lines"; fi; }
+          watch red1oon/bim-ootb main "CI" "Deploy to GitHub Pages"
+          watch red1oon/BIMCompiler master "CI — system-is-real smoke gate"
+          if [ "$red" -eq 1 ]; then echo "§MAIN_WATCH_ALL verdict=FAIL"; exit 1; fi
+          echo "§MAIN_WATCH_ALL verdict=PASS"
+      - name: Heal the head of main, dispatch a workflow it never got (W-MAIN-HEAL)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # exit 2 = nothing could be judged (GitHub did not answer, or a dispatch failed): a warning on this run, no mail, the next run tries again.
+          # Runs after the watch even when the watch went red (a red main with an un-run head is still worth healing).
+          rc=0; bash scripts/ci/main_heal.sh red1oon/bim-ootb main ci.yml deploy-pages.yml || rc=$?
+          if [ "$rc" -ne 0 ]; then echo "::warning title=Main heal could not judge::see the §MAIN_HEAL lines"; fi

@@ -13,7 +13,7 @@ export const DEFERRED = [
   'MPPMRP.deleteMRP: voiding draft Requisitions and MResourceAssignment cleanup (no requisition/resource-assignment port yet)'
 ];
 // the three constants the SEED-vs-SOURCE decision rests on (spec "DECISION RECORDED"); LIBERO_BREAK flips them to prove the witness sees them.
-export const SOURCE = { ferryStatic: false, voidNodes: true, voidGuard: true, closeVariances: true, closeActivities: true, explodeOnce: true, uomPrecision: true, bomUseCopied: true, mrpFinishFromOrder: true, mrpDelete: true, cyclesRounded: true, orderStock: 'reservation' };
+export const SOURCE = { ferryStatic: false, voidNodes: true, voidGuard: true, closeVariances: true, closeActivities: true, explodeOnce: true, uomPrecision: true, bomUseCopied: true, mrpFinishFromOrder: true, mrpDelete: true, voidDeletesMrp: true, cyclesRounded: true, orderStock: 'reservation' };
 
 export function create(ctx) {
   const ML = ctx.docAction;                                  // the ModelLayer facade (D, N, registerModel inherited)
@@ -158,10 +158,13 @@ export function create(ctx) {
     for (const pl of lines) {
       if (!isValidFromTo(pl.validfrom, pl.validto, start)) continue;       // log.fine("BOM Line skiped")
       // new MPPOrderBOMLine(PP_Product_BOMline, PP_Order_ID, PP_Order_BOM_ID, M_Warehouse_ID) :73-102 - NOTE: `line` is NOT copied; beforeSave assigns MAX+10
-      const l = { pp_order_bom_id: hrow.pp_order_bom_id, pp_order_id: rec.pp_order_id, m_warehouse_id: rec.m_warehouse_id, m_changenotice_id: pl.m_changenotice_id, description: pl.description, help: pl.help,
-        assay: pl.assay, qtybatch: pl.qtybatch, qtybom: pl.qtybom, isqtypercentage: pl.isqtypercentage, componenttype: pl.componenttype, c_uom_id: pl.c_uom_id, forecast: pl.forecast,
-        iscritical: pl.iscritical, issuemethod: pl.issuemethod, leadtimeoffset: pl.leadtimeoffset, m_attributesetinstance_id: pl.m_attributesetinstance_id, m_product_id: pl.m_product_id,
-        scrap: pl.scrap, validfrom: pl.validfrom, validto: pl.validto, backflushgroup: pl.backflushgroup, ad_org_id: rec.ad_org_id };
+      // the copy goes through the Java GETTERS: a null BigDecimal answers Env.ZERO (X_*.getQtyBatch etc.), a null boolean false, a null int 0 - so PP_Order_BOMLine.QtyBatch / QtyBOM
+      //   (NOT NULL) hold when the product BOM line left them empty (legacy measured, W-LIBERO-BUNDLE L3n); an id getter of 0 is set back as no value (set_Value(null) for id < 1)
+      const bd0 = (v) => (v == null ? 0 : v), yn = (v) => (v === 'Y' ? 'Y' : 'N'), int0 = (v) => (v == null ? 0 : v), id0 = (v) => (v == null || Number(v) < 1 ? null : v);
+      const l = { pp_order_bom_id: hrow.pp_order_bom_id, pp_order_id: rec.pp_order_id, m_warehouse_id: rec.m_warehouse_id, m_changenotice_id: id0(pl.m_changenotice_id), description: pl.description, help: pl.help,
+        assay: bd0(pl.assay), qtybatch: bd0(pl.qtybatch), qtybom: bd0(pl.qtybom), isqtypercentage: yn(pl.isqtypercentage), componenttype: pl.componenttype, c_uom_id: pl.c_uom_id, forecast: bd0(pl.forecast),
+        iscritical: yn(pl.iscritical), issuemethod: pl.issuemethod, leadtimeoffset: int0(pl.leadtimeoffset), m_attributesetinstance_id: int0(pl.m_attributesetinstance_id), m_product_id: pl.m_product_id,
+        scrap: bd0(pl.scrap), validfrom: pl.validfrom, validto: pl.validto, backflushgroup: pl.backflushgroup, ad_org_id: rec.ad_org_id };
       try { setQtyPlusScrap(trx, l, parentQty); } catch (e) { return e.message; }
       l.qtyrequiered = l.qtyrequiered == null ? null : num(l.qtyrequiered);
       const ob = ML.newRecord(trx, 'pp_order_bomline', l);
@@ -318,7 +321,7 @@ export function create(ctx) {
   }
   function mrpDeleteOrder(trx, o) {
     const w = { pp_order_id: o.pp_order_id, ad_client_id: o.ad_client_id };
-    let set = trx.find('pp_mrp', w).filter((m) => m.ordertype === 'SOP');
+    let set = trx.find('pp_mrp', w).filter((m) => m.ordertype === 'SOO');   // MPPMRP.ORDERTYPE_SalesOrder = "SOO" (:521-523): a Make-to-Order order's SALES row is detached, its own supply row then goes with the deletes below
     if (!set.length) set = trx.find('pp_mrp', w).filter((m) => m.ordertype === 'MOP' && m.typemrp === 'S');   // "MO created manually"
     set.forEach((m) => { trx.update('pp_mrp', m, { pp_order_id: null }); });                                       // mrp.setPP_Order_ID(0): the supply row is KEPT, detached
     trx.find('pp_mrp', w).filter((m) => m.docstatus === 'DR' || m.docstatus === 'VO').forEach((m) => trx.del('pp_mrp', m));
@@ -327,6 +330,10 @@ export function create(ctx) {
   }
   const validator = (table, fn) => (c, info) => {
     const trx = c && c.trx; if (!trx || !info || !info.record) return null;
+    // MFG_Validator.doHandleEvent :168-172 comes FIRST: a Voided document (DocAction po: the order; a BOM line has no doc) or an inactive record -> MPPMRP.deleteMRP(po), never the sync.
+    //   Measured on the pilot 2026-12-19 (CO then VO of a GardenWorld order): the BOM-line demand rows are gone, ONE supply row stays, detached (PP_Order_ID NULL), In Progress, Qty 0,
+    //   "** Voided Ordered Quantity : (100)" - the Qty-0 save inside voidIt had copied the order's description onto every row, so the delete of :580-582 finds the demand rows.
+    if (SOURCE.voidDeletesMrp && ((table === 'pp_order' && info.record.docstatus === 'VO') || info.record.isactive === 'N')) return table === 'pp_order' ? mrpDeleteOrder(trx, info.record) : mrpDeleteBomLine(trx, info.record);
     const isNew = !info.recordOld; if (!isChanged(table, info.record, info.recordOld, isNew)) return null;
     return fn(trx, info.record);
   };
@@ -664,8 +671,9 @@ export async function activate(ctx) {
   // the document-action FSM entry (ad_docfsm DOC_FAMILY) of AD_Table PP_Order 53027: prepare/complete are ported; void/close/reverse/re-activate are DEFERRED (MPPOrder.voidIt/closeIt/reActivateIt), so no Void arm is offered (vo: {}).
   if (ctx.docFsm) ctx.docFsm.register(53027, { name: 'PP_Order', reActivate: true, rc: true, ra: false, vo: { DR: 'VO', IP: 'VO', IN: 'VO', AP: 'VO', NA: 'VO' } });
   m.validators.forEach((v) => ctx.modelval.registerValidator(v[0], v[1], v[2], v[3]));
-  // Doc_PPOrder (Libero, via MFG_DocFactory :46-70): loadDocumentDetails returns STATUS_Posted as p_Error, so Doc.post returns before any fact (Doc.java:611-613) - registered so model_post's
+  // Doc_PPOrder (Libero, via MFG_DocFactory :46-70): loadDocumentDetails returns STATUS_Posted as p_Error, so Doc.post returns before any fact (Doc.java:611-613) and Posted is saved E (the same Java line as
+  //   Doc_DDOrder, whose E is measured on the pilot, SQLiteIDEMPIERE §G6-n.5; the pilot holds no completed PP_Order to measure) - registered so model_post's
   //   "Doc Class invalid" rule (DefaultDocumentFactory) finds a class for PP_Order while the bundle is active
-  if (ctx.docClass) ctx.docClass.register('pp_order', { createFacts(trx, doc, as, F) { F.err = 'Doc_PPOrder.loadDocumentDetails returns STATUS_Posted as p_Error and Doc.post returns it before any fact (Doc.java:611-613): nothing posted - named'; return false; }, basis: 'pp_order' });
+  if (ctx.docClass) ctx.docClass.register('pp_order', { createFacts(trx, doc, as, F) { F.loadError = 'P'; return false; }, basis: 'pp_order' });
 }
 export async function deactivate() {}

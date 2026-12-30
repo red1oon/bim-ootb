@@ -79,10 +79,10 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const rd = sql => page.evaluate(s => window.__tipRead.rows(s), sql);       // THE reader: base + signed tip
   const dq = sql => page.evaluate(s => { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; }, sql);   // the dictionary as the page holds it
   const snap = () => page.evaluate(() => window.IdmpGridTab.snapshot());
-  const setv = (col, v) => page.evaluate(([c, v]) => { const e = document.querySelector('#idmp-inline-mount select[data-col="' + c + '"], #idmp-inline-mount input[data-col="' + c + '"]'); if (!e) return 'nofield';
+  const setv = (col, v) => page.evaluate(([c, v]) => { const e = document.querySelector('#idmp-inline-mount select[data-col="' + c + '"], #idmp-inline-mount input[data-col="' + c + '"], #idmp-inline-mount textarea[data-col="' + c + '"]'); if (!e) return 'nofield';
     e.value = String(v); if (e.tagName !== 'SELECT') { e.dispatchEvent(new Event('change', { bubbles: true })); e.dispatchEvent(new Event('input', { bubbles: true })); } return e.value; }, [col, v]);   // no change event on a picker: its dependents refilter and empty a key the picker does not list yet
 
-  const tabClick = async name => { await page.evaluate(n => { const t = [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].find(x => x.textContent.trim() === n); if (t) t.click(); }, name); await sleep(1500); };
+  const tabClick = async name => { await require('./tab_nav.js').goTab(page, name); await sleep(1500); };
   // the gear (ProcessButtonPopup): open it, list its items, click one by its component (the Button column name)
   async function gearRun(comp, waitPopup) {
     const on = await page.$eval('#idmp-toolbar [data-tb="process"]', e => !e.disabled).catch(() => false);
@@ -119,14 +119,14 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const commitOps = ops => page.evaluate(o => new Promise(res => { const A = window.APP || {}, std = { actor: A.actor, clientId: A.clientId, orgId: A.orgId || 0 }; o.forEach(x => { if (x.stdDefaults === null) x.stdDefaults = std; }); window.__crud.applyOpGroup(o, r => res(r)); }), ops);
   // the two projects: the sheet-set project (billable: partner, warehouse, price list version of the public GardenWorld seed) and a non-Service one (red control)
   const BILL = { c_bpartner_id: 117, c_bpartner_location_id: 112, m_warehouse_id: 103, m_pricelist_version_id: 104, c_currency_id: 100 };
-  const fxp = await commitOps([mkOp('c_project', Object.assign({ value: 'DUPLEX-SHEETS', name: FIX.project, isactive: 'Y' }, BILL)), mkOp('c_project', Object.assign({ value: 'DUPLEX-GENERAL', name: 'Duplex General Project', isactive: 'Y' }, BILL))]);
+  const fxp = await commitOps([mkOp('c_project', Object.assign({ value: 'DUPLEX-SHEETS', name: FIX.project, projectlinelevel: 'T', isactive: 'Y' }, BILL)), mkOp('c_project', Object.assign({ value: 'DUPLEX-GENERAL', name: 'Duplex General Project', isactive: 'Y' }, BILL))]);
   await sleep(1200);
   const PRJ = (await rd("SELECT c_project_id FROM c_project WHERE name='" + FIX.project + "'"))[0], PRJ2 = (await rd("SELECT c_project_id FROM c_project WHERE name='Duplex General Project'"))[0];
 
   // ════════ B-1 beat 1: a project from its type. ProjectSetType (AD_Process 215) driven from the Project window's button; the hand count is read from the dictionary's own C_Phase/C_Task rows ════════
   async function runSetType(projId, typeId) {
     await boot('&window=130'); await selectRow(projId); await sleep(800);
-    const n0 = mark(); const btn = await page.$('[data-proc-btn="C_ProjectType_ID"]'); if (!btn) return { noButton: true, lines: [] };
+    const n0 = mark(); const btn = await page.$('[data-proc-btn="C_ProjectType_ID"]'); if (!btn) return { noButton: true, lines: [] }; if (await btn.isDisabled()) return { off: true, lines: [] };
     await btn.click(); await page.waitForSelector('[data-proc-param="C_ProjectType_ID"]', { timeout: 15000 });
     await setProc('C_ProjectType_ID', typeId); await page.click('[data-proc-run]');
     for (let i = 0; i < 60 && !(await page.$('#idmp-procdlg .idmp-procresult')); i++) await sleep(250);
@@ -156,9 +156,9 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
     verdict('B-1 project from its Service type', hp === 0 ? 'INCONCLUSIVE' : (fail.length ? 'FAIL' : 'PASS'), fail.length ? fail.join(' ; ') : 'phases=' + hp + ' tasks=' + ht + ' copied, category ' + catS + ' (hand count from C_Phase/C_Task)');
     // R-7 red: a project that already has a type is refused, nothing copied
     const r2 = await runSetType(PRJ.c_project_id, TYPE_S), after2 = await projRows(PRJ.c_project_id), rf = [];
-    if (!r2.res || !/Failed/i.test(r2.res.chip || '') || !/already has Type/.test(r2.res.msg || '')) rf.push('not refused: ' + JSON.stringify(r2.res));
+    if (!r2.off) rf.push('the button is live: ' + JSON.stringify(r2.res));   // AD_Column.ReadOnlyLogic @C_ProjectType_ID@!0: legacy greys it, the process is not reached
     if (Number(after2.ph) !== Number(after.ph) || Number(after2.tk) !== Number(after.tk)) rf.push('rows changed on a refused run ' + JSON.stringify(after2));
-    verdict('R-7 red type already set is refused', rf.length ? 'FAIL' : 'PASS', rf.length ? rf.join(' ; ') : 'message "' + (r2.res && r2.res.msg) + '", rows unchanged');
+    verdict('R-7 red type already set is refused', rf.length ? 'FAIL' : 'PASS', rf.length ? rf.join(' ; ') : 'the button is off (ReadOnlyLogic @C_ProjectType_ID@!0), rows unchanged');
     // R-8 red: a non-Service type copies nothing but still types the project
     const b3 = await projRows(PRJ2.c_project_id), r3 = await runSetType(PRJ2.c_project_id, TYPE_N), a3 = await projRows(PRJ2.c_project_id), l3 = r3.lines[0] || null, f3 = [];
     if (catN === 'S') f3.push('population: type ' + TYPE_N + ' is a Service type');
@@ -202,18 +202,18 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   async function selectRow(id) {
     for (let k = 0; k < 2; k++) { if (await page.$('tr[data-ad-record="' + id + '"]')) break; await page.click('#idmp-toolbar button[data-tb="toggle"]').catch(() => {}); await sleep(900); }   // form view -> grid view
     await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, id); await sleep(900);
-    for (let k = 0; k < 3; k++) { const has = await page.$('.idmp-docfsm, #idmp-inline-mount .cfrow'); if (has && (await snap()).currentKey == id) break;
+    for (let k = 0; k < 3; k++) { const has = await page.$('#idmp-inline-mount .cfrow'); if (has && (await snap()).currentKey == id) break;
       await page.evaluate(i => { const tr = document.querySelector('tr[data-ad-record="' + i + '"]'); const c = tr && tr.querySelector('.idmp-rowind'); if (c) c.click(); }, id); await sleep(1200); }
     return (await snap()).currentKey;
   }
   async function openDoc(key) { await boot('&window=' + W_ID); const cur = await selectRow(ID[key]); if (String(cur) !== String(ID[key])) say('§W-BIMDOC openDoc ' + key + ' wanted=' + ID[key] + ' current=' + cur); await sleep(800); }
-  const barActs = () => page.evaluate(() => [...document.querySelectorAll('.idmp-docfsm [data-doc-action]')].map(b => b.getAttribute('data-doc-action')));
-  const chip = () => page.evaluate(() => (document.querySelector('.idmp-docfsm .chip') || {}).textContent || null);
+  const barActs = async () => (await require('./doc_action.js').list(page)) || [];
+  const chip = () => page.evaluate(() => { const e = document.querySelector('#idmp-content [data-col="docstatus"]'); return !e ? null : e.selectedOptions && e.selectedOptions[0] ? e.selectedOptions[0].text : e.value; });
   const status = async key => ((await rd("SELECT docstatus, reversal_id, processed FROM bim_document WHERE bim_document_id=" + ID[key]))[0]) || null;
   async function act(key, a) {
     await openDoc(key); const n0 = mark(); const bar = await barActs();
     if (bar.indexOf(a) < 0) return { ok: false, bar, why: 'not offered' };
-    await page.click('.idmp-docfsm [data-doc-action="' + a + '"]');
+    await require('./doc_action.js').run(page, a);
     for (let i = 0; i < 60 && !since(n0, /^§CRUD process committed key=bim_document|REFUSED by the model|PROCESS BIM/).length; i++) await sleep(250);
     await sleep(1200); return { ok: true, bar, lines: since(n0, /./) };
   }
@@ -450,16 +450,19 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
   const stateLog = [];
   {
     const fail = [];
+    // the chip names are the dictionary's (AD_Ref_List 'BIM Document Status', SPEC_COORDINATION §C5: ISO 19650 names), read from the plugin, never typed here
+    const NAME = Object.fromEntries((await import(path.join(REPO, 'erp', 'plugins', 'bim_document.mjs'))).STATES.map((x) => [x[0], x[1]]));
+    const has = (c, code) => (c || '').indexOf(NAME[code]) >= 0;
     await openDoc('A-101/1'); let bar = await barActs(), c0 = await chip(); stateLog.push('DR bar=' + bar + ' chip=' + c0);
-    if (JSON.stringify(bar.slice().sort()) !== JSON.stringify(['CO', 'PR'])) fail.push('Draft bar ' + JSON.stringify(bar)); if (!/Draft/.test(c0 || '')) fail.push('Draft chip ' + c0);
+    if (JSON.stringify(bar.slice().sort()) !== JSON.stringify(['CO', 'PR'])) fail.push('Draft bar ' + JSON.stringify(bar)); if (!has(c0, 'DR')) fail.push('Draft chip ' + c0);
     let r = await act('A-101/1', 'PR'); let st = await status('A-101/1'); stateLog.push('after PR docstatus=' + (st && st.docstatus));
     if (!st || st.docstatus !== 'IP') fail.push('after Issue-for-review docstatus=' + (st && st.docstatus));
     await openDoc('A-101/1'); bar = await barActs(); c0 = await chip(); stateLog.push('IP bar=' + bar + ' chip=' + c0);
-    if (JSON.stringify(bar) !== JSON.stringify(['CO'])) fail.push('Issued-for-review bar ' + JSON.stringify(bar)); if (!/Issued for review/.test(c0 || '')) fail.push('IP chip ' + c0);
+    if (JSON.stringify(bar) !== JSON.stringify(['CO'])) fail.push('Issued-for-review bar ' + JSON.stringify(bar)); if (!has(c0, 'IP')) fail.push('IP chip ' + c0);
     r = await act('A-101/1', 'CO'); st = await status('A-101/1'); stateLog.push('after CO docstatus=' + (st && st.docstatus) + ' processed=' + (st && st.processed));
     if (!st || st.docstatus !== 'CO' || st.processed !== 'Y') fail.push('after Issue-for-construction ' + JSON.stringify(st));
     await openDoc('A-101/1'); bar = await barActs(); c0 = await chip(); stateLog.push('CO bar=' + bar + ' chip=' + c0);
-    if (bar.length !== 0) fail.push('Issued-for-construction bar not empty ' + JSON.stringify(bar)); if (!/Issued for construction/.test(c0 || '')) fail.push('CO chip ' + c0);
+    if (bar.length !== 0) fail.push('Issued-for-construction bar not empty ' + JSON.stringify(bar)); if (!has(c0, 'CO')) fail.push('CO chip ' + c0);
     // A-102: only to Issued for review
     r = await act('A-102/1', 'PR'); st = await status('A-102/1'); if (!st || st.docstatus !== 'IP') fail.push('A-102 docstatus=' + (st && st.docstatus));
     say('§W-BIMDOC-STATES ' + JSON.stringify(stateLog));
@@ -479,7 +482,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
     if (!a101 || a101.docstatus !== 'CO') fail.push('an unrelated deliverable changed: A-101 ' + (a101 && a101.docstatus));
     if (sup.length !== 1) fail.push('§BIMDOC-SUPERSEDE lines=' + sup.length);
     say('§W-BIMDOC-SUPERSEDE rev1=' + JSON.stringify(s1b) + ' rev2=' + JSON.stringify(s2) + ' line=' + (sup[0] || 'none'));
-    await openDoc('A-201/1'); const bar = await barActs(), c1 = await chip(); if (bar.length) fail.push('Superseded bar not empty ' + bar); if (!/Superseded/.test(c1 || '')) fail.push('Superseded chip ' + c1);
+    await openDoc('A-201/1'); const bar = await barActs(), c1 = await chip(); if (bar.length) fail.push('Superseded bar not empty ' + bar); const reName = (await import(path.join(REPO, 'erp', 'plugins', 'bim_document.mjs'))).STATES.find((x) => x[0] === 'RE')[1]; if ((c1 || '').indexOf(reName) < 0) fail.push('Superseded chip ' + c1);
     verdict('C-1 supersede', fail.length ? 'FAIL' : 'PASS', fail.length ? fail.join(' ; ') : 'rev 2 completed -> rev 1 Superseded (RE), Reversal_ID=' + ID['A-201/2'] + ', A-101 untouched, chip "' + c1 + '"');
     // R-1 (UI): the Superseded row's bar offered nothing (above) - the refusal needs no click. R-2: an OLDER revision completed after a newer one is issued
     const dup = ['A-201', 1, 'Duplex section AA (stale copy)', 'STR', 'IFC', 12, 'Sections'];
@@ -611,7 +614,7 @@ const DXF = Buffer.from('0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n0.0\n20
       await boot('&window=143'); await selectRow(orderId); await sleep(800);
       const n1 = mark(); const bar = await barActs();
       if (bar.indexOf('CO') < 0) f2.push('Complete not offered on the order: ' + bar);
-      else { await page.click('.idmp-docfsm [data-doc-action="CO"]'); for (let i = 0; i < 80 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(1500); }
+      else { await require('./doc_action.js').run(page, 'CO'); for (let i = 0; i < 80 && !since(n1, /^§CRUD process committed key=c_order|REFUSED by the model|REJECTED/).length; i++) await sleep(250); await sleep(1500); }
       const od = (await rd("SELECT docstatus FROM c_order WHERE c_order_id=" + orderId))[0];
       if (!od || od.docstatus !== 'CO') f2.push('order docstatus ' + (od && od.docstatus) + ' ' + JSON.stringify(since(n1, /REFUSED|REJECTED|SEVERE/).slice(0, 3)));
       { const dr = (await rd("SELECT docstatus, isactive, c_doctype_id, c_doctypetarget_id, invoicerule, issotrx, c_bpartner_id, processed FROM c_order WHERE c_order_id=" + orderId))[0], dl = await rd("SELECT qtyordered, qtyinvoiced FROM c_orderline WHERE c_order_id=" + orderId), dt = dr ? await rd("SELECT docbasetype, docsubtypeso FROM c_doctype WHERE c_doctype_id=" + Number(dr.c_doctype_id || 0)) : [];

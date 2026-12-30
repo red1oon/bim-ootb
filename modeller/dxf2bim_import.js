@@ -492,7 +492,7 @@
       if (SO) { var nso = dWin.filter(function (o) { return o.params.sill_source === 'schedule'; }).length; if (nso) { SO.n += nso; SO.sheets[st.sheet] = nso; console.log('§DXF-SCHED-SILL ' + st.sheet + ' windows=' + nso + ' sill=schedule height=window.height ' + SO.win + ' (' + SO.df.source('window.height') + ')'); } }
       // §L55 item 5: a lower storey's walls stop synth.slab.thickness under the next @LEVEL (the slab above sits on them); the top storey's run wall.height
       if (PO && ST[si + 1]) PO.used['synth.slab.thickness'] = 1;
-      ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
+      ops = E.applyWallHeights(ops, elevs.map(function (e) { return { face: e.face, walls: e.walls }; }), CFG, { level: st.level, marked: st.sh.desc.walltop_walls || [], defaultWall: PO ? r6(nxt - st.level - (ST[si + 1] ? PO.slab : 0)) : null }).ops;
       var dh = E.applyDoorHeights(ops, elevs.map(function (e) { return { face: e.face, doors: e.doors }; }), CFG, doorOpts(st.before, st.kindEv));
       ops = dh.ops; st.doorRep = dh.report; if (PO && dh.report.dflt) PO.used['door.height'] = 1;
       if (SO && dh.report.switched_dflt) { SO.used['door.height'] = 1; SO.usedAt['door.height'] = st.sheet; }   // §L58 a switched door: door.height yellow
@@ -525,6 +525,29 @@
       var wb = S.applyWallBases(st.after, { level: st.level, lowerLevel: lower ? lower.level : undefined,
         lowerPieces: lower ? lower.before.filter(function (o) { return o.op_type === 'DXF_WALL' && o.params.rect; }).map(function (o) { return o.params.rect; }) : [], section: sec, tol: CFG.snap_tol });
       st.after = wb.ops; st.baseAdv = wb.advisories; st.baseRep = wb.report;
+    });
+    // SPEC_SHEETS §10.24 (G8.4): each @VOID (an empty opening the writer marks at its box centre) becomes ONE DXF_OPENING kind 'void' in the wall gap it stands in, bridged
+    // as a window is (the wall above and below it); the gap: on each axis the pieces whose band holds the mark, the nearest before / after it (one band), the shorter of the two axes
+    ST.forEach(function (st) {
+      st.voidGaps = []; var vs = (st.sh.desc && st.sh.desc.voids) || []; if (!vs.length) return;
+      var k = st.sh.factor, tol = CFG.snap_tol, ws = st.after.filter(function (o) { return o.op_type === 'DXF_WALL' && o.params.rect && !o.params.infill; });
+      vs.forEach(function (vm) {
+        var p = [vm.x * k, vm.y * k], best = null;
+        [0, 1].forEach(function (ai) { var ci = 1 - ai, cand = ws.filter(function (w) { var r = w.params.rect; return r[ci] - tol <= p[ci] && p[ci] <= r[ci + 2] + tol; }), bands = {};
+          cand.forEach(function (w) { var r = w.params.rect, key = Object.keys(bands).find(function (b) { var c = b.split(',').map(Number); return Math.abs(c[0] - r[ci]) <= tol && Math.abs(c[1] - r[ci + 2]) <= tol; }) || (r6(r[ci]) + ',' + r6(r[ci + 2])); (bands[key] = bands[key] || []).push(w); });   // per band (equal within the snap tolerance, as gapOpenings): a crossing wall in the gap is not a jamb
+          Object.keys(bands).sort().forEach(function (key) { var bw = bands[key];
+            if (bw.some(function (w) { var r = w.params.rect; return r[ai] < p[ai] - tol && r[ai + 2] > p[ai] + tol; })) return;
+            var A = null, B = null; bw.forEach(function (w) { var r = w.params.rect; if (r[ai + 2] <= p[ai] + tol && (!A || r[ai + 2] > A.params.rect[ai + 2])) A = w; if (r[ai] >= p[ai] - tol && (!B || r[ai] < B.params.rect[ai])) B = w; });
+            if (!A || !B) return; var ra = A.params.rect, rb = B.params.rect, g = rb[ai] - ra[ai + 2];
+            if (ra[ai + 2] < p[ai] - vm.width / 2 - tol || rb[ai] > p[ai] + vm.width / 2 + tol) return;   // the gap lies within the opening's own extent along the wall
+            if (!best || Math.abs(g - vm.width) < Math.abs(best.g - vm.width)) best = { g: g, ai: ai, A: A, B: B, bbox: ai === 0 ? [ra[2], ra[1], rb[0], ra[3]] : [ra[0], ra[3], ra[2], rb[1]] }; }); });
+        if (!best) { st.voidGaps.push({ code: 'GAP:void_no_gap', handle: vm.handle, reason: 'no wall gap holds the @VOID mark at (' + vm.x + ',' + vm.y + ')' }); console.log('§DXF-VOID storey=' + st.name + ' mark=(' + vm.x + ',' + vm.y + ') none (GAP:void_no_gap)'); return; }
+        if (best.g < vm.width / 2 - tol) { st.voidGaps.push({ code: 'GAP:void_gap_mismatch', handle: vm.handle, gap: r6(best.g), width: vm.width, reason: 'the wall gap at the @VOID mark is ' + r6(best.g) + ' m, under half the ' + vm.width + ' m the mark states' }); console.log('§DXF-VOID storey=' + st.name + ' mark=(' + vm.x + ',' + vm.y + ') gap=' + r6(best.g) + ' width=' + vm.width + ' (GAP:void_gap_mismatch)'); return; }
+        var bb = best.bbox.map(r6), q = { kind: 'void', handle: vm.handle, layer: 'DXF2BIM-MARK', bbox: bb, centre: [r6((bb[0] + bb[2]) / 2), r6((bb[1] + bb[3]) / 2)], width: r6(best.g), depth: r6(best.ai === 0 ? bb[3] - bb[1] : bb[2] - bb[0]),
+          angle_deg: best.ai === 0 ? 0 : 90, sill: r6(vm.z0 - st.level), height: r6(vm.z1 - vm.z0), height_source: 'void_mark', members: [] };
+        st.after.push({ op_type: 'DXF_OPENING', params: q, input_guids: [], output_guid: 'dxf-' + hashHex('void|' + st.name + '|' + J(bb) + '|' + vm.z0).slice(0, 32) });
+        console.log('§DXF-VOID storey=' + st.name + ' mark=(' + vm.x + ',' + vm.y + ') gap=' + q.width + ' sill=' + q.sill + ' h=' + q.height + ' (' + best.A.params.handle + ',' + best.B.params.handle + ') (@VOID, §10.24)');
+      });
     });
     ST.forEach(function (st) { st.ringBridges = S.bridgeOpenings(st.after, CFG, { level: st.level, hashHex: hashHex }).infill; st.ring = S.innerRing(st.after, CFG, { bridges: st.ringBridges }); });   // §D44 the bridges count as face cover
     // §D70.1 the plan's drawn slab edge (A-FLOR-OTLN) is READ: it supersedes the §D44 rectangle and the §D51 estimate on that storey; a plan without it behaves as before
@@ -611,7 +634,8 @@
     } else {
       // §L3 fills STOPPED: the Modeller has no reachable LOD400 library rows. Every cut opening needs a fill → one hard GAP each, no box.
       ST.forEach(function (st) {
-        var need = [].concat.apply([], st.bridge.voids.map(function (v) { return v.openings; }));
+        var vk = {}; st.after.forEach(function (o) { if (o.op_type === 'DXF_OPENING' && o.params.kind === 'void') vk[o.params.handle] = 1; });   // §10.24 an empty opening needs no fill
+        var need = [].concat.apply([], st.bridge.voids.map(function (v) { return v.openings; })).filter(function (h) { return !vk[h]; });
         st.fills = { elements: [], gaps: need.map(function (h) { return { code: 'GAP:lod400_library_unreachable', handle: h, storey: st.name }; }) };
         st.hard = need.length ? 'GAP:lod400_library_unreachable x' + need.length : null;
         if (need.length) R.fillHard.push(st.name + ': ' + st.hard);
@@ -621,10 +645,12 @@
     // L2.8 (2): one wall per footprint across consecutive plans, on the final element set
     var msk = S.mergeStacked(ST.map(function (st) { return { name: st.name, level: st.level, ops: st.after.filter(function (o) { return o.op_type === 'DXF_WALL'; }) }; }), CFG.snap_tol, CFG.elev_tol);
     msk.storeys.forEach(function (x, i) { ST[i].meshWalls = x.ops; }); R.merged = msk.merged;
+    // SPEC_SHEETS §10.14: a plan whose @STAIR marks carry positions and that draws A-FLOR-STRS-OVHD is read per flight (the writer's slab edge already holds the stairwell)
+    var positioned = function (st) { return !!(L.STR && st.sh.desc && st.sh.desc.stairs && st.sh.desc.stairs.length && st.sh.dxf && (st.sh.dxf.entities || []).some(function (e) { return e.layer === 'A-FLOR-STRS-OVHD'; })); };
     // §L44 the stairwell: a storey whose LOWER storey states a stair gets that stair's drawn outline as a hole in its slab
     ST.forEach(function (st, si) {
       st.stairHoles = [];
-      var lo = ST[si - 1]; if (!lo || !(lo.sh.desc && lo.sh.desc.stair) || !L.STR || !L.STR.outline) return;
+      var lo = ST[si - 1]; if (!lo || !(lo.sh.desc && lo.sh.desc.stair) || positioned(lo) || !L.STR || !L.STR.outline) return;
       var ring = L.STR.outline(lo.sh.dxf && lo.sh.dxf.entities, lo.sh.factor);
       if (ring) { st.stairHoles.push(ring); st.stairFrom = lo.name; var a_ = 0; for (var i = 0; i < ring.length; i++) { var p = ring[i], q = ring[(i + 1) % ring.length]; a_ += p[0] * q[1] - q[0] * p[1]; }
         console.log('§DXF-STAIRWELL storey=' + st.name + ' from=' + lo.name + ' area_m2=' + Math.round(Math.abs(a_ / 2) * 1e6) / 1e6 + ' (the stair outline of the storey below, a hole in this storey\'s slab, §L44)'); }
@@ -637,6 +663,16 @@
       console.log('§DXF-VOID storey=' + st.name + ' rings=' + vr.length + ' area_m2=' + Math.round(a_ * 1e6) / 1e6 + ' (closed rings on A-FLOR-VOID: holes in this storey\'s slab, §L49)');
     });
     var holesIn = function (st, outer) { return (st.stairHoles || []).filter(function (h) { var c = h.reduce(function (m, p) { return [m[0] + p[0] / h.length, m[1] + p[1] / h.length]; }, [0, 0]); var ins = false; for (var i = 0, j = outer.length - 1; i < outer.length; j = i++) { var a = outer[i], b = outer[j]; if (((a[1] > c[1]) !== (b[1] > c[1])) && (c[0] < (b[0] - a[0]) * (c[1] - a[1]) / (b[1] - a[1]) + a[0])) ins = !ins; } return ins; }); };   // the hole's centre inside the slab outline
+    // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): a plan that states its footings (@BODYZ=footing) and draws no slab edge is a FOUNDATION plan: there is no floor slab at its
+    // level, and the drawing says so twice (no slab edge on the plan, no slab at that level in the section). The slab derivation gaps of that storey leave the verdict, named.
+    ST.forEach(function (st) {
+      if (!(st.sh.desc.bodyz || []).some(function (q) { return q.kind === 'footing'; }) || (st.edge && st.edge.pieces.length)) return;
+      var codes = [], keep = function (x) { var drop = /^GAP:slab_(no_top|no_underside|outline_)/.test(x.code); if (drop) codes.push(x.code); return !drop; };
+      st.ring = Object.assign({}, st.ring, { gaps: (st.ring.gaps || []).filter(keep) });
+      if (R.slabZ[st.name]) R.slabZ[st.name] = Object.assign({}, R.slabZ[st.name], { gaps: (R.slabZ[st.name].gaps || []).filter(keep) });
+      if (R.section && R.section.gaps) R.section.gaps = R.section.gaps.filter(function (x) { var drop = x.code === 'GAP:section_no_slab' && Math.abs(x.level - st.level) <= CFG.elev_tol; if (drop) codes.push(x.code); return !drop; });
+      console.log('§DXF-FDN storey=' + st.name + ' level=' + st.level + ' no floor slab (a foundation plan: @BODYZ=footing, no slab edge, no section slab at the level) gaps_dropped=[' + codes.join(',') + ']');
+    });
     var els = [];
     ST.forEach(function (st) {
       var wallOps = st.meshWalls.concat(st.infill);
@@ -672,6 +708,12 @@
     ST.forEach(function (st) { var bz = (st.sh.desc.bodyz || []).filter(function (q) { return q.kind === 'column'; })[0]; if (!bz) return; ((st.sh.dxf && st.sh.dxf.entities) || []).forEach(function (e) {
       if ((e.layer !== 'A-COLS' && e.layer !== 'S-COLS') || e.type !== 'LWPOLYLINE' || !e.shape) return; var k = st.sh.factor, xs = e.vertices.map(function (v) { return v.x * k; }), ys = e.vertices.map(function (v) { return v.y * k; }), a0 = Math.min.apply(null, xs), a1 = Math.max.apply(null, xs), b0 = Math.min.apply(null, ys), b1 = Math.max.apply(null, ys);
       var pc = S.prismRect([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], [], bz.z0, bz.z1); if (pc) els.push(_trace('dxf2bim_import:column', { guid: hashHex('column|' + J([a0, b0, a1, b1, bz.z0])).slice(0, 32), class: 'IfcColumn', handle: e.handle, layer: e.layer, piece: 0, vertices: pc.vertices, faces: pc.faces, storey: st.name, sheet: st.sheet })); }); });
+    // §FDN_PLAN (SPEC_SHEETS §ROUND-TRIP-CLOSING G5): @BODYZ=footing,z0,z1 on a plan: its closed outlines on S-FNDN are footings (IfcFooting, the outline as drawn, z from the mark).
+    // Without the mark they stay unread, as before (the same rule as §L36 columns)
+    ST.forEach(function (st) { var bz = (st.sh.desc.bodyz || []).filter(function (q) { return q.kind === 'footing'; })[0]; if (!bz) return; var nF = 0; ((st.sh.dxf && st.sh.dxf.entities) || []).forEach(function (e) {
+      if (e.layer !== 'S-FNDN' || e.type !== 'LWPOLYLINE' || !e.shape || e.vertices.length < 3) return; var k = st.sh.factor, ring = e.vertices.map(function (v) { return [r6(v.x * k), r6(v.y * k)]; });
+      var pf = S.prismPoly(ring, [], bz.z0, bz.z1); if (pf) { nF++; els.push(_trace('dxf2bim_import:footing', { guid: hashHex('footing|' + J(ring) + '|' + bz.z0).slice(0, 32), class: 'IfcFooting', handle: e.handle, layer: e.layer, piece: 0, vertices: pf.vertices, faces: pf.faces, storey: st.name, sheet: st.sheet })); } });
+      console.log('§DXF-FOOTING storey=' + st.name + ' footings=' + nF + ' z=' + bz.z0 + '..' + bz.z1 + ' (@BODYZ=footing, S-FNDN outlines)'); });
     R.roofForm = null;
     if (typeof roofSh.desc.pitch === 'number' && R.roofPlan.ok) {   // §L36 the sheet states a pitched roof: the highest plane at every point; no @PITCH = the prism below, exactly as before
       var rT = Number(settingOf(sheets, opts, 'synth.roof.sheet_thickness', 0.05));
@@ -693,6 +735,22 @@
       var rpm = S.prismRect(R.roofPlan.overhang ? [[R.roofPlan.rect[0], R.roofPlan.rect[1]], [R.roofPlan.rect[2], R.roofPlan.rect[1]], [R.roofPlan.rect[2], R.roofPlan.rect[3]], [R.roofPlan.rect[0], R.roofPlan.rect[3]]] : TOP.ring.outline, R.roofPlan.holes.map(function (h) { return h.ring; }), R.roofZ.bottom, R.roofZ.top);   // §L51 an overhang: the prism takes the roof rectangle
       if (rpm) els.push(_trace('dxf2bim_import:roof', { guid: hashHex('roof|' + J(TOP.ring.outline)).slice(0, 32), class: 'IfcRoof', handle: R.roofPlan.roof_handle, layer: 'A-ROOF', piece: 0, vertices: rpm.vertices, faces: rpm.faces, storey: 'Roof', sheet: roofSh.name }));
     }
+    // SPEC_SHEETS §10.16 (G4): a roof hole (the skylight's drawn rectangle, already cut from the roof body by roofPlan) is a WINDOW: one DXF_OPENING op, host_kind 'roof',
+    // on the top plan storey's ops AFTER the wall bridge and the fills (its void is the roof hole). Size: the @TAG=window inside the hole binds its @SCHEDULE entry; none = YELLOW.
+    R.roofWindows = [];
+    if (R.roofPlan && R.roofPlan.ok && R.roofPlan.holes.length && TOP) {
+      var rd = roofSh.desc || {}, rk = roofSh.factor, rLevel = typeof rd.level === 'number' ? rd.level : null;
+      R.roofPlan.holes.forEach(function (h) {
+        var r = h.rect, cx = r6((r[0] + r[2]) / 2), cy = r6((r[1] + r[3]) / 2), alongX = (r[2] - r[0]) >= (r[3] - r[1]);
+        var tg = (rd.tags || []).filter(function (t) { return t.class === 'window' && t.x * rk >= r[0] - CFG.snap_tol && t.x * rk <= r[2] + CFG.snap_tol && t.y * rk >= r[1] - CFG.snap_tol && t.y * rk <= r[3] + CFG.snap_tol; });
+        var se = tg.length === 1 ? (rd.schedule || []).find(function (q) { return q.class === 'window' && q.text === tg[0].text && typeof q.h === 'number' && typeof q.sill === 'number'; }) : null;
+        var p = { kind: 'window', host_kind: 'roof', handle: h.handle, layer: 'A-GLAZ', centre: [cx, cy], angle_deg: alongX ? 0 : 90, bbox: r.map(r6), depth: r6(alongX ? r[3] - r[1] : r[2] - r[0]) };
+        if (se && rLevel !== null) { p.width = r6(se.w * rk); p.sill = r6(rLevel + se.sill * rk - TOP.level); p.height = r6(se.h * rk); p.height_source = 'schedule'; p.label = se.text; }
+        else { var dh = Number(settingOf(sheets, opts, 'window.height', NaN)); p.width = r6(Math.max(r[2] - r[0], r[3] - r[1])); p.sill = typeof R.roofZ.bottom === 'number' ? r6(R.roofZ.bottom - TOP.level) : null; p.height = isFinite(dh) ? dh : null; p.height_source = 'default'; }   // YELLOW: window.height default, sill = the roof underside (stated method)
+        TOP.after.push({ op_type: 'DXF_OPENING', params: p }); R.roofWindows.push(p);
+        console.log('§DXF-ROOF-WINDOW handle=' + h.handle + ' centre=' + cx + ',' + cy + ' w=' + p.width + ' sill=' + p.sill + ' (above ' + TOP.name + ' ' + TOP.level + ') h=' + p.height + ' src=' + p.height_source + (tg.length > 1 ? ' tags=' + tg.length + ' (two tags in one hole: YELLOW)' : '') + ' (SPEC_SHEETS §10.16; body not placed: fills take wall voids)');
+      });
+    }
     els.forEach(function (e) { if (e.volume === undefined) { e.volume = r6(M.volume(e)); e.watertight = M.watertight(e); } });
     applyMaterials(els, opts);   // §D53 best-effort materials (reference by class, a firm catalogue by thickness)
     R.els = els;
@@ -700,8 +758,41 @@
     // infill identity: the mesh guid meshFromOps gives each infill op (asked of the module, not re-derived)
     // §L43 a stair the plan states (@STAIR + its outline, holes and walk line on A-FLOR-STRS): one IfcStairFlight on this storey, rising to the next; a plan without the mark: nothing (as before)
     R.stairs = [];
+    var OVHD_STRS = 'A-FLOR-STRS-OVHD', STAIR_AT = 0.00625;   // §10.14: a walk line starts AT its mark within the plan tolerance (0.125 mm x 1:50)
+    var inPoly = function (pt, r, tol) { var c = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[i], b = r[j]; if (((a[1] > pt[1]) !== (b[1] > pt[1])) && (pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0])) c = !c; } if (c) return true;
+      for (var q = 0, w = r.length - 1; q < r.length; w = q++) { var A = r[w], B = r[q], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((pt[0] - A[0]) * dx + (pt[1] - A[1]) * dy) / L2)) : 0; if (Math.hypot(A[0] + t * dx - pt[0], A[1] + t * dy - pt[1]) <= tol) return true; } return false; };   // on the edge counts: the mark stands where the walk line meets the outline
     ST.forEach(function (st, si) {
       var sd = st.sh.desc && st.sh.desc.stair; st.stairGaps = [];
+      if (positioned(st)) {   // SPEC_SHEETS §10.14 (G1): one flight per positioned @STAIR, each from its own subset of A-FLOR-STRS-OVHD (the ring holding the mark + the walk line starting at it)
+        var k_ = st.sh.factor, ov = (st.sh.dxf.entities || []).filter(function (e) { return e.layer === OVHD_STRS && (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && e.vertices && e.vertices.length >= 2; }), up_ = ST[si + 1];
+        // SPEC_SHEETS §10.22 (G8.3): each @LANDING = the smallest closed OVHD ring holding it strictly -> one IfcSlab, z from the mark; such a ring is never a flight's
+        // (an upper flight's mark stands on the edge it shares with its landing)
+        var lRings = new Set(), ringPts = function (e) { return e.vertices.map(function (v) { return [v.x, v.y]; }); };
+        (st.sh.desc.landings || []).forEach(function (lm) {
+          var lr = ov.filter(function (e) { return e.shape && inPoly([lm.x, lm.y], ringPts(e), -1); }).map(function (e) { var p = ringPts(e), a = 0; for (var i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); return { e: e, a: Math.abs(a / 2) }; }).sort(function (a, b) { return a.a - b.a; })[0];
+          if (!lr) { st.stairGaps.push({ code: 'GAP:landing_outline', reason: 'no closed ' + OVHD_STRS + ' ring holds the @LANDING mark at (' + lm.x + ',' + lm.y + ')' }); console.log('§DXF-LANDING storey=' + st.name + ' mark=(' + lm.x + ',' + lm.y + ') none (GAP:landing_outline)'); return; }
+          lRings.add(lr.e); var lring = ringPts(lr.e).map(function (q) { return [r6(q[0] * k_), r6(q[1] * k_)]; }), lp = S.prismPoly(lring, [], lm.z0, lm.z1);
+          console.log('§DXF-LANDING storey=' + st.name + ' mark=(' + lm.x + ',' + lm.y + ') ring=' + lr.e.handle + ' z=' + lm.z0 + '..' + lm.z1 + ' area_m2=' + r6(lr.a * k_ * k_) + ' (@LANDING, §10.22)');
+          if (lp) els.push(_trace('dxf2bim_import:landing', { guid: hashHex('landing|' + st.name + '|' + J(lring) + '|' + lm.z0).slice(0, 32), class: 'IfcSlab', ifc: { PredefinedType: 'LANDING' }, handle: lr.e.handle, layer: OVHD_STRS, piece: 0, vertices: lp.vertices, faces: lp.faces, storey: st.name, sheet: st.sheet }));
+        });
+        st.sh.desc.stairs.forEach(function (mk) {
+          var ring = ov.filter(function (e) { return e.shape && !lRings.has(e) && inPoly([mk.x, mk.y], e.vertices.map(function (v) { return [v.x, v.y]; }), STAIR_AT / k_); })[0];
+          var walk = ov.filter(function (e) { return !e.shape && Math.hypot(e.vertices[0].x - mk.x, e.vertices[0].y - mk.y) * k_ <= STAIR_AT; });
+          var sub = (ring ? [ring] : []).concat(walk).map(function (e) { return Object.assign({}, e, { layer: 'A-FLOR-STRS' }); });
+          var zr = typeof mk.z0 === 'number', b0 = zr ? mk.z0 : st.level, b1 = zr ? mk.z0 + mk.risers * mk.rise_mm / 1000 : (up_ ? up_.level : st.level);   // the flight's stated z range, else this storey to the next (§L43)
+          var r = L.STR.build(sub, k_, mk, b0, b1, { sagitta: Number(settingOf(sheets, opts, 'slab.edge_arc_sagitta', 0.005)), fill: true, top: zr ? mk.z1 : undefined });
+          if (!ring) r.gaps.push({ code: 'GAP:stair_outline', reason: 'no closed ' + OVHD_STRS + ' ring holds the @STAIR mark at (' + mk.x + ',' + mk.y + ')' });
+          st.stairGaps = st.stairGaps.concat(r.gaps);
+          console.log('§DXF-STAIR storey=' + st.name + ' mark=(' + mk.x + ',' + mk.y + ') risers=' + mk.risers + ' rise_label=' + mk.rise_mm + ' going=' + mk.going_mm + (r.info ? ' rise_model=' + r.info.rise_model_mm + ' walk_m=' + r.info.walk_m + ' start_m=' + r.info.start_m : '') +
+            ' z=' + b0 + '..' + (zr ? mk.z1 : b1) + ' treads=' + r.treads + ' top_riser=' + !!r.top_riser + ' verts=' + (r.body ? r.body.vertices.length : 0) + (r.gaps.length ? ' gaps=' + r.gaps.map(function (g) { return g.code; }).join(',') : '') + ' (§10.14 positioned, fill)');
+          if (r.body) {
+            els.push(_trace('dxf2bim_import:stair-mark', { guid: hashHex('stair|' + st.name + '|' + JSON.stringify(mk) + '|' + r.info.outline_handle).slice(0, 32), class: 'IfcStairFlight', ifc: { PredefinedType: r.info.turns ? 'WINDER' : 'STRAIGHT' }, handle: String(r.info.outline_handle), layer: OVHD_STRS, piece: 0,
+              vertices: r.body.vertices, faces: r.body.faces, storey: st.name, sheet: st.sheet, stair: r.info }));
+            R.stairs.push({ storey: st.name, info: r.info, treads: r.tread_list, mark: [mk.x, mk.y] });
+          }
+        });
+        return;
+      }
       if (!sd) return;
       if (!L.STR) { st.stairGaps.push({ code: 'GAP:stair_builder_unloaded', reason: 'dxf2stair.js is not loaded' }); return; }
       var up = ST[si + 1], r = L.STR.build(st.sh.dxf && st.sh.dxf.entities, st.sh.factor, sd, st.level, up ? up.level : st.level, { sagitta: Number(settingOf(sheets, opts, 'slab.edge_arc_sagitta', 0.005)) });
@@ -724,7 +815,8 @@
       var sheet = st.sheet, sz = R.slabZ[st.name];
       st.after.filter(function (o) { return o.op_type === 'DXF_GAP'; }).forEach(function (o) { qg.push(Object.assign({ sheet: sheet }, pick(o.params))); });
       (st.ring.gaps || []).concat(sz.gaps || [], st.edge.gaps).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'slabs' }, pick(x))); });
-      (st.stairGaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'slabs' }, pick(x))); });   // §L43 a stated stair that cannot be built blocks
+      (st.stairGaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'slabs' }, pick(x))); });
+      (st.voidGaps || []).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'openings' }, pick(x))); });   // §10.24 a marked empty opening with no wall gap   // §L43 a stated stair that cannot be built blocks
       if (st.exRep && (st.exRep.excluded || st.exRep.exclude_straddle)) qg.push({ sheet: sheet, shape: 'walls', code: 'GAP:excluded_by_user', count: st.exRep.excluded, straddle: st.exRep.exclude_straddle, reason: st.exRep.excluded + ' entit(ies) wholly inside the plan\'s @EXCLUDE area(s) left out' + (st.exRep.exclude_straddle ? '; ' + st.exRep.exclude_straddle + ' only partly inside kept' : '') + ' (the user\'s choice; remove the @EXCLUDE to read them)' });   // §D58
       if (st.wallTopRep && st.wallTopRep.defaulted) qg.push({ sheet: sheet, shape: 'walls', code: 'GAP:wall_top_defaulted', count: st.wallTopRep.defaulted, setting: WALLTOP_KEY, reason: st.wallTopRep.defaulted + ' wall(s) no elevation shows run to the slab underside above (a default, amber): state a top with @WALLTOP, or turn it off with @DEFAULT=' + WALLTOP_KEY + ',none / element_defaults.json' });   // §D54
       st.bridge.gaps.concat(st.fills.gaps).forEach(function (x) { qg.push(Object.assign({ sheet: sheet, shape: 'openings' }, pick(x))); });
@@ -1052,7 +1144,8 @@
         var rot = ((f.facing - a0 + (fr ? fr.angle : 0)) % 360 + 360) % 360, rr = (f.facing - a0) * Math.PI / 180, ox = (b[0] + b[1]) / 2, oy = (b[2] + b[3]) / 2;   // the mesh origin: its bbox centre lands on the wanted centre
         var bx = f.x * K, by = f.y * K, cx = bx + Math.cos(fa) * depth / 2 - (Math.cos(rr) * ox - Math.sin(rr) * oy), cy = by + Math.sin(fa) * depth / 2 - (Math.sin(rr) * ox + Math.cos(rr) * oy), q = fpt(cx, cy);
         var P = { hash: c.hash, placement: { x: r6(q[0]), y: r6(q[1]), z: r6(typeof level[st.name] === 'number' ? level[st.name] : 0), rot: r6(rot) }, ifc_class: FXR.ifc_class || 'IfcSanitaryTerminal', storey: st.name, lod: '300',
-          provenance: { kind: 'fixture', fixture: f.kind, catalog: row.catalog, sheet: st.sheet, mark_xy: [f.x, f.y], facing: f.facing, run_id: R.run_id } };
+          provenance: { kind: 'fixture', fixture: f.kind, catalog: row.catalog, sheet: st.sheet, mark_xy: [f.x, f.y], facing: f.facing, run_id: R.run_id,
+            ifc: { ifc_class: FXR.ifc_class || 'IfcSanitaryTerminal', type_name: f.kind, PredefinedType: row.predefined || null } } };   // §L66 the §L7.4 typing: the IFC states the kind (ObjectType) + its PredefinedType
         if (typeof level[st.name] === 'number') P.storey_elev = level[st.name];
         inserts.push({ op_type: 'GEOM_INSERT', params: P, outputGuid: 'dxf-' + hashHex('fixture|' + st.name + '|' + f.kind + '|' + f.x + '|' + f.y).slice(0, 32) }); nFx++;
       });
@@ -1078,7 +1171,24 @@
       });
       if (typeof console !== 'undefined') console.log('§DXF-ROOMS storey=' + st.name + ' rings=' + got.rings + ' rooms=' + n + ' unnamed=' + got.unnamed + ' nonRect=' + got.nonRect + ' noHeight=' + noHeight + ' z=' + z0 + '..' + z1 + ' (§L52)');
     });
-    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, lines: lineReport, joins: joinReport };
+    // BIMCompiler ROOM_INJECTION_HYBRID §R1: the room evidence each plan states (printed labels / areas, drawn separators): one invisible anchor per item, like the
+    // rooms (never rendered, picked, counted or written to the IFC); Export ▸ Viewer database writes them as room_evidence. Model metres (fpt), the storey's level.
+    var evidence = [];
+    R.ST.forEach(function (st) {
+      if (!L.STR || !L.STR.evidence || !st.sh || !st.sh.dxf) return;
+      var ev = L.STR.evidence(st.sh.dxf.entities, st.sh.factor), z0 = typeof level[st.name] === 'number' ? level[st.name] : 0, n0 = evidence.length;
+      function anchor(kind, key, pts, extra) {
+        var q = pts.map(function (p) { return fpt(p[0], p[1]); });
+        evidence.push({ op_type: 'GEOM_INSERT', outputGuid: 'dxf-' + hashHex('evidence|' + st.name + '|' + kind + '|' + key + '|' + q.map(function (p) { return r6(p[0]) + ',' + r6(p[1]); }).join(';')).slice(0, 32),
+          params: { bbox: [-0.05, 0.05, -0.05, 0.05, 0, 0.1], anchorOnly: true, lod: '200', placement: { x: r6(q[0][0]), y: r6(q[0][1]), z: r6(z0), rot: 0 }, ifc_class: 'IfcVirtualElement', storey: st.name,
+            _evidence: Object.assign({ kind: kind, pts: q.map(function (p) { return [r6(p[0]), r6(p[1])]; }), sheet: st.sheet }, extra), provenance: { kind: 'room_evidence', sheet: st.sheet, run_id: R.run_id } } });
+      }
+      ev.labels.forEach(function (l) { anchor('label', l.text, [[l.x, l.y]], { text: l.text, inferred: l.inferred }); });
+      ev.areas.forEach(function (a) { anchor('area', String(a.m2), [[a.x, a.y]], { area_m2: a.m2, inferred: a.inferred }); });
+      ev.separators.forEach(function (sp) { anchor('separator', '', sp.pts, { closed: sp.closed }); });
+      if (typeof console !== 'undefined' && evidence.length > n0) console.log('§DXF-EVIDENCE storey=' + st.name + ' labels=' + ev.labels.length + ' areas=' + ev.areas.length + ' separators=' + ev.separators.length + ' (§R1, anchors ' + (evidence.length - n0) + ')');
+    });
+    return { assets: assets, inserts: inserts, cuts: cuts, groups: groups, skipped: skipped, fills: fills, rooms: rooms, evidence: evidence, lines: lineReport, joins: joinReport };
   }
 
   // §L3.2: the locally generated library subset (BIMCompiler scripts/export_library_subset.js) → the `library` convert takes.

@@ -29,6 +29,12 @@ const refuse = (m) => { throw new Refused(m); };
 // §28 a GAP: the system lacks something (not the person's mistake); marked at the source so red1 can offer `report`, never guessed from the text
 const refuseGap = (m, kind) => { const e = new Refused(m); e.gap = kind; throw e; };
 
+// the callout classes a window's New and edit fire (the ported runtime's own files): loaded once by every host that enters a record as a person does (the door; the web service for a sources-only identity)
+function loadCallouts() {
+  const E = path.join(ROOT, 'erp');
+  ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(m => { try { require(path.join(E, 'callouts', m + '.js')); } catch (e) { say('LOAD-SKIP callouts/' + m + ': ' + e.message); } });
+  fs.readdirSync(path.join(E, 'callouts')).filter(f => /^(Callout|CostAdj|InOutFreight)/.test(f)).forEach(f => { try { require(path.join(E, 'callouts', f)); } catch (e) { say('LOAD-SKIP callouts/' + f + ': ' + e.message); } });
+}
 // ── the host glue every ERP host needs once: model classes, callout runtime, SQL functions ──
 function loadEngine(O) {
   const E = path.join(ROOT, 'erp');
@@ -41,8 +47,7 @@ function loadEngine(O) {
     // A-5 (code-design lane, bim-ootb #3110): the door is the SHELL here, so it installs the ONE edge (clock, id, perf timer) the core asks; without it §LOGINCTX prints ms=? (the page installs its own, idempiere.html:686)
     let hasEdge = false; try { hasEdge = !!(A.Env && A.Env.edge && A.Env.edge()); } catch (e) { hasEdge = false; }   // Env.edge() throws when none is installed
     if (A.Env && typeof A.Env.setEdge === 'function' && !hasEdge) A.Env.setEdge({ nowMs: Date.now, uuid: () => require('crypto').randomUUID(), perfMs: () => require('perf_hooks').performance.now() });
-    ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(m => { try { require(path.join(E, 'callouts', m + '.js')); } catch (e) { say('LOAD-SKIP callouts/' + m + ': ' + e.message); } });
-    fs.readdirSync(path.join(E, 'callouts')).filter(f => /^(Callout|CostAdj|InOutFreight)/.test(f)).forEach(f => { try { require(path.join(E, 'callouts', f)); } catch (e) { say('LOAD-SKIP callouts/' + f + ': ' + e.message); } });
+    loadCallouts();
     let udf = 0; require(path.join(E, 'db_export_safe.js')).register(O.db, 'core-udf', d => A.RUNTIME.registerSqlFunctions((nm, f) => { d.create_function(nm, f); udf++; }));   // §EXPORTSAFE: re-bound after every db.export() (the snapshot below)   // the page does the same (idempiere.html :1175); sql.js takes the arity from f.length
     A.bind((s, p) => O.rows(s, p), { log: () => {} });
     O.udf = udf;
@@ -60,18 +65,23 @@ function b3(O) {
 // §0.16 the patched image (seed + the page's self-heal patch) is the same for every call until the seed or a patch file changes: it is computed once and kept under a key of their bytes.
 // ERP_SNAPSHOT=off restores the per-call patch. The op-log replay and everything after it are unchanged. Witness: common/door/tests/witness_erp_snapshot.js (W-ERP-SNAPSHOT).
 const SNAP_VERSION = 'erp-snapshot/1 split=;\\s*\\n strip=--line run=one-by-one failing=skipped';   // the apply loop's contract; change it when the loop below changes
-// bim-compiler prompts/CLI_ERP_IVR.md §37 I-c: the door runs the SAME boot index overlay as the page (idempiere.html:1237), legacy's official dictionary indexes; ERP_BREAK=noindex skips it (W-SEED-INDEX X2 falsifier)
-const INDEX_FILES = ['ad_official_indexes.js', 'ad_index_overlay.js'].map(f => path.join(ROOT, 'erp', f));
-function ensureIndexes(O) { if ((process.env.ERP_BREAK || '') === 'noindex') { say('index-overlay skipped (ERP_BREAK=noindex)'); return; } const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { require(INDEX_FILES[0]); require(INDEX_FILES[1]).ensure(O.db); } catch (e) { say('index-overlay error ' + e.message); } finally { console.log = log; } }
-function patchFiles(seed) { return [path.basename(seed) + '.sql', 'mfg.sql'].map(f => path.join(path.dirname(seed), 'patches', f)).filter(f => fs.existsSync(f)); }
-// bim-compiler prompts/CLI_ERP_IVR.md §41 H1: legacy's AD_SearchDefinition (the seed has none), the same kind of boot overlay; ERP_BREAK=nosearchdef skips it (W-RED1-PREFIX falsifier)
-const SEARCH_FILES = ['ad_search_definitions.js', 'ad_search_overlay.js'].map(f => path.join(ROOT, 'erp', f));
-function ensureSearchDefs(O) { if ((process.env.ERP_BREAK || '') === 'nosearchdef') { say('searchdef-overlay skipped (ERP_BREAK=nosearchdef)'); return; } const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { require(SEARCH_FILES[0]); require(SEARCH_FILES[1]).ensure(O.db); } catch (e) { say('searchdef-overlay error ' + e.message); } finally { console.log = log; } }
+// the door starts on the page's own database: the ONE list of patches and boot overlays (erp/boot_overlays.js, bim-compiler prompts/SQLiteIDEMPIERE.md §G16). The witnesses' switches leave one overlay out:
+//   ERP_BREAK=noindex (W-SEED-INDEX X2), ERP_BREAK=nosearchdef (W-RED1-PREFIX).
+const BO = require(path.join(ROOT, 'erp', 'boot_overlays.js')), OVERLAY_BREAK = { noindex: 'ad_index_overlay.js', nosearchdef: 'ad_search_overlay.js' };
+const overlaySkip = () => { const f = OVERLAY_BREAK[process.env.ERP_BREAK || '']; return f ? { [f]: 1 } : null; };
+async function ensureOverlays(O) { const log = console.log; console.log = (m) => say(String(m).replace(/^§/, '')); try { await BO.run(O.db, { skip: overlaySkip() }); } finally { console.log = log; } }
+// the overlay files and the row files they read: their bytes are part of the kept image's key
+function overlayFiles() {
+  const dir = path.join(ROOT, 'erp'), out = new Set(['boot_overlays.js']);
+  const add = (f) => { if (out.has(f) || !fs.existsSync(path.join(dir, f))) return; out.add(f); (fs.readFileSync(path.join(dir, f), 'utf8').match(/require\('\.\/[\w]+(?:\.js)?'\)/g) || []).forEach(m => add(m.slice(11, -2).replace(/\.js$/, '') + '.js')); };
+  BO.LIST.filter(e => !e.page && !(overlaySkip() || {})[e.file]).forEach(e => add(e.file));
+  return [...out].sort().map(f => path.join(dir, f));
+}
+function patchFiles(seed) { return [path.basename(seed) + '.sql', BO.PATCHES[1]].map(f => path.join(path.dirname(seed), 'patches', f)).filter(f => fs.existsSync(f)); }
 function snapshotKey(seed) {
   const h = require('crypto').createHash('sha256'); h.update(SNAP_VERSION); h.update(fs.readFileSync(seed));
   if ((process.env.ERP_BREAK || '') !== 'stalesnap') patchFiles(seed).forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // falsifier: a key blind to the patch
-  INDEX_FILES.forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §37 I-c: a new index list rebuilds the image once
-  if ((process.env.ERP_BREAK || '') !== 'nosearchdef') SEARCH_FILES.forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §41 H1: the same for the search definitions (nosearchdef: an image without them, never the shared one)
+  overlayFiles().forEach(f => { h.update('\n' + path.basename(f) + '\n'); h.update(fs.readFileSync(f)); });   // §37 I-c: a changed overlay rebuilds the image once; a left-out one never shares it
   return h.digest('hex').slice(0, 32);
 }
 function applyPatch(O, seed) {   // same loop as idempiere.html :1160-1169: statements one by one, a failing one never blocks (the bundled wasm cannot take the file in one run)
@@ -124,11 +134,11 @@ async function boot(a) {
     if (img) { O = await OC.open({ db: img.file }); O.file = seed; how = 'image'; staged = DP.enabled(); }
     else if (fs.existsSync(snap)) { O = await OC.open({ db: snap }); O.file = seed; how = 'hit'; staged = DP.enabled(); }
     else {
-      O = await OC.open({ db: seed }); const r = applyPatch(O, seed); how = 'miss'; ensureIndexes(O); ensureSearchDefs(O);
+      O = await OC.open({ db: seed }); const r = applyPatch(O, seed); how = 'miss'; await ensureOverlays(O);
       if (DP.enabled()) snapLater = snap; else { try { keep(snap); } catch (e) { how = 'miss-unsaved:' + e.message; } }
       say('patch statements=' + r.pOk + ' failed=' + r.pFail);
     }
-  } else { O = await OC.open({ db: seed }); const r = applyPatch(O, seed); say('patch statements=' + r.pOk + ' failed=' + r.pFail); ensureIndexes(O); ensureSearchDefs(O); }
+  } else { O = await OC.open({ db: seed }); const r = applyPatch(O, seed); say('patch statements=' + r.pOk + ' failed=' + r.pFail); await ensureOverlays(O); }
   say('snapshot=' + how + ' key=' + key + ' ms=' + (Date.now() - t0));
   // §29.6 P3a: the core plugins start HERE, on the opened image, before the op-log replays (an op may write a table a bundle makes). Their dictionary goes to this in-memory db only.
   const tp = Date.now(); await DP.startBuiltins(O, { staged });
@@ -171,7 +181,10 @@ function ensureTables(O) {
   return made;
 }
 const GRID_BREAK = process.env.ADDWIN_BREAK || '';   // W-MIS-ADD falsifier nogrid: the fields carry no grid flag (the browser's grid then shows no column)
-const AD_STAGED = ['ad_window', 'ad_table', 'ad_tab', 'ad_column', 'ad_field', 'ad_menu'], STD7 = ['ad_client_id', 'ad_org_id', 'isactive', 'created', 'createdby', 'updated', 'updatedby'];
+const AD_STAGED = ['ad_window', 'ad_table', 'ad_tab', 'ad_column', 'ad_field', 'ad_menu'];
+const AUDIT = /^(created|createdby|updated|updatedby)$/;
+// a dictionary row the door makes itself (a list reference, a workflow column and its field): whole, as the stager's own (NinjaStage.rowOf); Created / CreatedBy are the op's stamp (resolveOne)
+function dictRow(O, t, f) { const r = require(path.join(ROOT, 'erp', 'ninja_stage.js')).rowOf(O.db, t, f); Object.keys(r).forEach(k => { if (AUDIT.test(k)) delete r[k]; }); return r; }
 async function addWindow(O, a) {
   const t0 = Date.now(), NS = require(path.join(ROOT, 'erp', 'ninja_stage.js')), NC = require(path.join(ROOT, 'erp', 'ninja_csv.js')), XL = require(path.join(ROOT, 'erp', 'xlsx.mini.min.js')), PG = require(path.join(ROOT, 'erp', 'pipo_packgen.js'));
   if (typeof globalThis.crypto === 'undefined') globalThis.crypto = require('crypto').webcrypto;   // pipo_packgen.uuidV5 uses the web crypto the page has; Node before 19 does not name it globally
@@ -208,38 +221,36 @@ async function stageAtDoor(O, model, opt) {
   if (typeof globalThis.crypto === 'undefined') globalThis.crypto = require('crypto').webcrypto;
   const ids = (t) => { const m = {}; O.rows('SELECT ' + t + '_id AS id, isactive AS a FROM ' + t + ' WHERE ' + t + '_id>=' + NS.NINJA_BASE).forEach(r => { m[r.id] = r.a; }); return m; };
   const nodes = () => { const m = {}; O.rows('SELECT ad_tree_id AS t, node_id AS n FROM ad_treenodemm WHERE node_id>=' + NS.NINJA_BASE).forEach(r => { m[r.t + '/' + r.n] = 1; }); return m; };
-  const before = {}, made = {}, ups = []; AD_STAGED.forEach(t => { before[t] = ids(t); }); const nb = nodes();
+  const before = {}, made = {}, ups = []; AD_STAGED.forEach(t => { before[t] = ids(t); }); const nb = nodes(), wb = {}; O.rows('SELECT DISTINCT ad_window_id AS w FROM ad_window_access WHERE ad_window_id>=' + NS.NINJA_BASE).forEach(r => { wb[r.w] = 1; });
   const log = console.log; console.log = () => {};
   O.db.run('SAVEPOINT addwin'); let counts;
   try {
     counts = NS.stageModels(O.db, model, 0);
     AD_STAGED.forEach(t => { const now = ids(t); made[t] = Object.keys(now).filter(id => !(id in before[t])).map(id => O.rows('SELECT * FROM ' + t + ' WHERE ' + t + '_id=?', [Number(id)])[0]); Object.keys(now).forEach(id => { if (id in before[t] && before[t][id] !== now[id]) ups.push({ t, id: Number(id), old: before[t][id], neu: now[id] }); }); });
     made.ad_treenodemm = O.rows('SELECT * FROM ad_treenodemm WHERE node_id>=' + NS.NINJA_BASE).filter(r => !nb[r.ad_tree_id + '/' + r.node_id]);
+    made.ad_window_access = O.rows('SELECT * FROM ad_window_access WHERE ad_window_id>=' + NS.NINJA_BASE + ' ORDER BY ad_window_id, ad_role_id').filter(r => !wb[r.ad_window_id]);
   } finally { O.db.run('ROLLBACK TO addwin'); O.db.run('RELEASE addwin'); console.log = log; }
   // whose row is it: a column and a tab by their table, a field by its tab, a window by the table of its level-0 tab, a menu leaf by its window
   const tblName = {}, tabTbl = {}, winTbl = {}; made.ad_table.forEach(r => { tblName[r.ad_table_id] = r.tablename; });
   const nameOfTable = (id) => tblName[id] || (O.rows('SELECT tablename AS n FROM ad_table WHERE ad_table_id=?', [id])[0] || {}).n;
   made.ad_tab.forEach(r => { tabTbl[r.ad_tab_id] = nameOfTable(r.ad_table_id); if (Number(r.tablevel) === 0) winTbl[r.ad_window_id] = tabTbl[r.ad_tab_id]; });
   const tabTable = (id) => tabTbl[id] || nameOfTable((O.rows('SELECT ad_table_id AS t FROM ad_tab WHERE ad_tab_id=?', [id])[0] || {}).t);
-  // what stageModels leaves empty, each from its legacy owner (§10's table)
+  // the stager's rows are whole (rowOf, W-NINJA-ROWS); the door adds the deterministic UU, the list reference (made here, before its column) and leaves Created / CreatedBy to the op's own stamp
   const has = {}, hasCol = (t, c) => (has[t] || (has[t] = O.rows('PRAGMA table_info(' + t + ')').map(x => x.name.toLowerCase()))).indexOf(c) >= 0;
   const uu = (scope, t, key) => PG.uuidV5('ninja/' + scope + '/' + t + '/' + key), bare = ADDWIN_BREAK === 'bare', sc = (tn) => opt.scope(tn);
-  const src = {}; O.rows("SELECT lower(columnname) AS c, ismandatory, isupdateable, isallowcopy, defaultvalue FROM ad_column WHERE ad_table_id=102").forEach(r => { src[r.c] = r; });   // NewEmptyTable.java L95, L262: the standard columns are copies of AD_Reference's
   const colName = {}, colTbl = {}; made.ad_column.forEach(c => { colName[c.ad_column_id] = c.columnname; colTbl[c.ad_column_id] = nameOfTable(c.ad_table_id); });
   const dress = async (t, row, scope, key) => {
     const f = {}; Object.keys(row).forEach(k => { if (row[k] != null) f[k] = row[k]; });
+    Object.keys(f).forEach(k => { if (AUDIT.test(k) || (bare && !/(_id|name|description|seqno|tablevel|issummary|action|isactive|iskey|isparent|callout|windowtype|isreadonly)$/.test(k))) delete f[k]; });
     if (bare) return f;
-    if (hasCol(t, 'entitytype')) f.entitytype = 'U';
-    if (hasCol(t, 'ad_client_id') && f.ad_client_id == null) f.ad_client_id = 0;
-    if (hasCol(t, 'ad_org_id') && f.ad_org_id == null) f.ad_org_id = 0;
     if (hasCol(t, t + '_uu')) f[t + '_uu'] = await uu(scope, t, key);
     return f;
   };
   const ops = [], refAt = {};
   if (!bare) for (const tn of Object.keys(opt.meta)) for (const l of (opt.meta[tn].lists || [])) {   // the reference first: the column points at it (NewEmptyTable.java L196-226)
     refAt[tn + '/' + l.col] = ops.length;
-    ops.push({ op_type: 'CRUD_CREATE', table: 'ad_reference', idCol: 'ad_reference_id', fields: { name: l.col, validationtype: 'L', entitytype: 'U', isactive: 'Y', ad_client_id: 0, ad_org_id: 0, ad_reference_uu: await uu(sc(tn), 'ad_reference', l.col) } });
-    for (const it of l.items) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_ref_list', idCol: 'ad_ref_list_id', fields: { ad_reference_id: { __opRef: refAt[tn + '/' + l.col] }, value: it.value, name: it.name, entitytype: 'U', isactive: 'Y', ad_client_id: 0, ad_org_id: 0, ad_ref_list_uu: await uu(sc(tn), 'ad_ref_list', l.col + '/' + it.value) } });
+    ops.push({ op_type: 'CRUD_CREATE', table: 'ad_reference', idCol: 'ad_reference_id', fields: dictRow(O, 'ad_reference', { name: l.col, validationtype: 'L', ad_reference_uu: await uu(sc(tn), 'ad_reference', l.col) }) });
+    for (const it of l.items) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_ref_list', idCol: 'ad_ref_list_id', fields: dictRow(O, 'ad_ref_list', { ad_reference_id: { __opRef: refAt[tn + '/' + l.col] }, value: it.value, name: it.name, ad_ref_list_uu: await uu(sc(tn), 'ad_ref_list', l.col + '/' + it.value) }) });
   }
   for (const t of AD_STAGED) {
     if (t === 'ad_field' && ADDWIN_BREAK === 'nofield') continue;
@@ -247,31 +258,16 @@ async function stageAtDoor(O, model, opt) {
       const node = t === 'ad_menu' && row.issummary === 'Y';
       const table = node ? null : t === 'ad_table' ? row.tablename : t === 'ad_column' ? colTbl[row.ad_column_id] : t === 'ad_tab' ? tabTbl[row.ad_tab_id] : t === 'ad_field' ? tabTable(row.ad_tab_id) : winTbl[row.ad_window_id] || nameOfTable((O.rows('SELECT ad_table_id AS t FROM ad_table WHERE ad_window_id=? ORDER BY ad_table_id', [row.ad_window_id])[0] || {}).t);
       const key = t === 'ad_column' ? row.columnname : t === 'ad_field' ? (colName[row.ad_column_id] || (O.rows('SELECT columnname AS n FROM ad_column WHERE ad_column_id=?', [row.ad_column_id])[0] || {}).n) : node ? 'summary/' + row.name : table;
-      if (!bare && t === 'ad_field' && /^(created|createdby|updated|updatedby)$/i.test(key)) continue;   // core TabCreateFields.java L99 (and Ninja AddTable.java L546-548): no field for Created* / Updated*
       const f = await dress(t, row, node ? opt.bundleScope : sc(table), key);
       if (node && !bare && opt.nodeDescription) f.description = opt.nodeDescription;
-      if (!bare && t === 'ad_field' && (key.toLowerCase() === table.toLowerCase() + '_id' || key.toLowerCase() === table.toLowerCase() + '_uu')) { f.isdisplayed = 'N'; if (hasCol('ad_field', 'isdisplayedgrid')) f.isdisplayedgrid = 'N'; }   // TabCreateFields.java L156-158: the key and the UU are not shown
-      else if (!bare && t === 'ad_field' && GRID_BREAK !== 'nogrid' && hasCol('ad_field', 'isdisplayedgrid')) f.isdisplayedgrid = /^(ad_client_id|ad_org_id)$/i.test(key) ? 'N' : 'Y';   // legacy Ninja AddTable.java L571-586: client and organisation are not grid columns; every other field is (AD_Field.IsDisplayedGrid defaults Y)
-      if (!bare && t === 'ad_field' && GRID_BREAK !== 'nogrid' && hasCol('ad_field', 'seqnogrid') && f.seqnogrid == null) f.seqnogrid = f.seqno;   // AD_Field.SeqNoGrid defaults to the tab's max + 10 at each save: the creation order, which is the stager's SeqNo
-      if (!bare && t === 'ad_table') { f.accesslevel = '3'; f.isdeleteable = 'Y'; }   // MRO_ModelMaker.java L128-129
-      if (!bare && t === 'ad_column') {
-        const lc = row.columnname.toLowerCase(), m = ((opt.meta[table] || {}).columns || []).filter(c => c.name === row.columnname)[0] || {};
-        if (STD7.indexOf(lc) >= 0 && src[lc]) { f.ismandatory = src[lc].ismandatory; f.isupdateable = src[lc].isupdateable; f.isallowcopy = src[lc].isallowcopy; if (src[lc].defaultvalue != null) f.defaultvalue = src[lc].defaultvalue; }
-        else if (row.iskey === 'Y') { f.ismandatory = 'Y'; f.isupdateable = 'N'; f.isallowcopy = 'N'; }   // NewEmptyTable.java L87-90; MColumn.beforeSave L457, L491
-        else if (lc === table.toLowerCase() + '_uu') { const u = src.ad_reference_uu || {}; f.ismandatory = u.ismandatory || 'N'; f.isupdateable = u.isupdateable || 'Y'; f.isallowcopy = u.isallowcopy || 'N'; }
-        else {
-          f.isupdateable = 'Y'; f.isallowcopy = 'Y'; f.ismandatory = m.mandatory ? 'Y' : 'N';   // NewEmptyTable.java L244, L173; the sheet's Mandatory is the user's data
-          if (m.length) f.fieldlength = m.length; if (m.identifier) f.isidentifier = 'Y'; if (m.defaultValue != null) f.defaultvalue = m.defaultValue; if (m.help) f.help = m.help;
-          if (refAt[table + '/' + row.columnname] != null) f.ad_reference_value_id = { __opRef: refAt[table + '/' + row.columnname] };
-        }
-      }
+      if (t === 'ad_field' && GRID_BREAK === 'nogrid') { delete f.isdisplayedgrid; delete f.seqnogrid; }
+      if (!bare && t === 'ad_column' && refAt[table + '/' + row.columnname] != null) f.ad_reference_value_id = { __opRef: refAt[table + '/' + row.columnname] };
       ops.push({ op_type: 'CRUD_CREATE', table: t, idCol: t + '_id', fields: f });
     }
   }
   for (const row of made.ad_treenodemm) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_treenodemm', fields: await dress('ad_treenodemm', row, opt.bundleScope, 'node/' + row.node_id) });
   ups.forEach(u => ops.push({ op_type: 'CRUD_UPDATE', table: u.t, idCol: u.t + '_id', id: u.id, changes: { isactive: { old: u.old, new: u.neu } } }));
-  if (!bare) for (const win of made.ad_window) for (const r of O.rows("SELECT ad_role_id AS id, ad_client_id AS c FROM ad_role WHERE isactive='Y' AND ismanual='N' ORDER BY ad_role_id"))   // MWindow.afterSave L233-246, MWindowAccess L89-96
-    ops.push({ op_type: 'CRUD_CREATE', table: 'ad_window_access', fields: { ad_window_id: win.ad_window_id, ad_role_id: r.id, ad_client_id: r.c, ad_org_id: 0, isactive: 'Y', isreadwrite: 'Y', ad_window_access_uu: await uu(sc(winTbl[win.ad_window_id]), 'ad_window_access', 'role/' + r.id) } });
+  if (!bare) for (const r of made.ad_window_access) ops.push({ op_type: 'CRUD_CREATE', table: 'ad_window_access', fields: await dress('ad_window_access', r, sc(winTbl[r.ad_window_id]), 'role/' + r.ad_role_id) });
   const logFile = process.env.BIM_OBJECT_OPLOG, size0 = EXEC_BREAK === 'onegroup' && logFile && fs.existsSync(logFile) ? fs.statSync(logFile).size : 0;
   const res = persistGroup(O, ops), tables = ensureTables(O);
   if (EXEC_BREAK === 'onegroup' && logFile) fs.truncateSync(logFile, size0);   // falsifier: the model's group is applied to this process only, not kept
@@ -496,8 +492,6 @@ function ask(O, a) {
   // the processes and reports of the role's menu: the P/R leaves of the same tree erp.menu walks, as the page's menu().processes (idempiere.html:1677, :3144; CLI_ERP_IVR §60)
   const pset = new Set(); (function leaves(ns) { (ns || []).forEach((n) => { if (n.children && n.children.length) leaves(n.children); else if ((n.action === 'P' || n.action === 'R') && n.processId != null) pset.add(Number(n.processId)); }); })(roleMenu(O, roleId).tree);
   const pids = [...pset];
-  // §19.16 C4 (VOCAB_MESSAGE_CATALOG): the how-to lives in legacy's context-help tables, a boot overlay the page applies at load; the door's booted DB gets the same overlay (idempotent)
-  { const lg = console.log; console.log = () => {}; try { require(path.join(E, 'ad_ctxhelp_overlay.js')).ensure(O.db); } catch (e) { say('ctxhelp-overlay error ' + e.message); } finally { console.log = lg; } }
   const idx = HS.indexFrom({ q: (sql) => O.rows(sql), en, pack: pk, fsm, windowIds: ids, processIds: pids, client: client || 0 }), c = idx.ask(String(a.question));
   const text = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   say('ASK lang=' + L.lang + ' by=' + L.by + ' pack=' + (pk ? L.lang : 'en_US') + ' howto=' + (idx.localHowto ? L.lang : 'en_US') + ' windows=' + ids.length + ' window=' + (c.window ? c.window.id : 'none') + ' processes=' + pids.length + ' process=' + (c.process ? c.process.id : 'none') + ' action=' + (c.action ? c.action.code : 'none') + ' matched=' + JSON.stringify(c.matched));
@@ -593,8 +587,8 @@ function listValueCheck(O, A, st, f, v) {
   const valid = O.rows("SELECT value FROM ad_ref_list WHERE ad_reference_id=? AND isactive='Y' ORDER BY value", [f.vo.AD_Reference_Value_ID]).map(r => r.value);
   refuse(f.vo.ColumnName + ' Invalid value - ' + v + ' - Reference_ID=' + f.vo.AD_Reference_Value_ID + valid.map(x => ' - ' + x).join('') + '; nothing was written');
 }
-function parseGiven(a) {   // the column=value pairs of a line (--where, repeated): shared by new and update
-  const given = {}; (Array.isArray(a.where) ? a.where : (a.where ? [a.where] : [])).forEach(w => { const m = /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(w); if (!m) refuse('a column is column=value, got "' + w + '"'); if (m[1].toLowerCase() in given) refuse('column ' + m[1] + ' given twice'); given[m[1].toLowerCase()] = m[2]; });
+function parseGiven(a) {   // the column=value pairs of a line (--where, repeated): shared by new and update. a.given: the same pairs as an object (the web service)
+  const given = {}; if (a.given) { Object.keys(a.given).forEach(k => { given[k.toLowerCase()] = a.given[k] == null ? '' : String(a.given[k]); }); return given; } (Array.isArray(a.where) ? a.where : (a.where ? [a.where] : [])).forEach(w => { const m = /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(w); if (!m) refuse('a column is column=value, got "' + w + '"'); if (m[1].toLowerCase() in given) refuse('column ' + m[1] + ' given twice'); given[m[1].toLowerCase()] = m[2]; });
   return given;
 }
 // ── the session a new record is made in (bim-compiler prompts/CLI_ERP_IVR.md §31): legacy's login sets #AD_Client_ID = the role's client, #AD_Org_ID and #M_Warehouse_ID = the ones picked.
@@ -616,7 +610,42 @@ function loginOf(O, roleId) {
   const whs = O.rows("SELECT m_warehouse_id AS id FROM m_warehouse WHERE ad_org_id=? AND isactive='Y' AND isintransit='N' ORDER BY name", [org]).map(w => Number(w.id));
   return { client: Number(r.c), org, wh: whs.indexOf(STAND.wh) >= 0 ? STAND.wh : (whs[0] || 0), orgs: list.join(',') };
 }
-function createRecord(O, a) {
+// ── the record as a person sees it (§ONE-PATH step 3): an answer about one record carries `link`, the page's own deep link (idempiere.html ?window=&record=).
+// While the view is up (erp.view: erp/tools/erp_view.js serves the page over this same record of changes) the link is a full address a browser opens; else it is the relative one.
+const VIEW_DB = 'door_view.db';
+function viewState() {
+  const seed = process.env.ERP_SEED_DB || path.join(ROOT, 'erp', 'ad_seed.db'), oplog = path.resolve(OC.oplogFile({}, seed));
+  const file = path.join(process.env.ERP_SNAPSHOT_DIR || path.join(require('os').homedir(), '.cache', 'bim_erp'), 'view-' + require('crypto').createHash('sha256').update(oplog).digest('hex').slice(0, 16) + '.json');
+  let live = null; try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); process.kill(j.pid, 0); if (j.oplog === oplog) live = j; } catch (e) { live = null; }
+  return { file, oplog, live };
+}
+const LINK_BREAK = process.env.LINK_BREAK || '';   // W-ERP-LINK falsifier: wrongid (the link names the next record)
+// the record the page lands on: the record itself on its window's first tab; for a line, its document (the tab's parent link column, AD_Column.IsParent)
+function headOf(O, tab, row, K) {
+  const lvl = (O.rows('SELECT tablevel AS l FROM ad_tab WHERE ad_tab_id=?', [tab.id])[0] || {}).l;
+  if (!Number(lvl)) return row[K.key];
+  const pc = O.rows("SELECT lower(columnname) AS c FROM ad_column WHERE ad_table_id=? AND isparent='Y' AND isactive='Y'", [K.id]).filter(x => Number(row[x.c]) > 0)[0];
+  return pc ? row[pc.c] : row[K.key];
+}
+function linkOf(win, id) {
+  if (win == null || id == null) return null;
+  if (LINK_BREAK === 'wrongid') id = Number(id) + 1;
+  const rel = 'idempiere.html?window=' + win + '&record=' + id, v = viewState().live;
+  return v ? v.url + '/erp/' + rel.replace('?', '?seed=' + VIEW_DB + '&') : rel;
+}
+// erp.view: start the view (once; a second call answers the one that runs), or stop it. Changes no data.
+async function view(O, a) {
+  const st = viewState();
+  if (String(a.stop || '').toUpperCase() === 'Y') { if (st.live) { try { process.kill(st.live.pid); } catch (e) { /* gone */ } try { fs.unlinkSync(st.file); } catch (e) { /* gone */ } } say('view stop was_up=' + !!st.live); return { up: false, stopped: !!st.live, ops: [] }; }
+  if (st.live) { say('view already up url=' + st.live.url); return { up: true, started: false, url: st.live.url, page: st.live.url + '/erp/idempiere.html?seed=' + VIEW_DB, pid: st.live.pid, ops: [] }; }
+  const cp = require('child_process'), p = cp.spawn(process.execPath, [path.join(ROOT, 'erp', 'tools', 'erp_view.js'), String(a.port || 0)], { detached: true, stdio: 'ignore', env: process.env }); p.unref();
+  for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 100)); const now = viewState().live; if (now && now.pid === p.pid) { say('view started url=' + now.url + ' pid=' + now.pid); return { up: true, started: true, url: now.url, page: now.url + '/erp/idempiere.html?seed=' + VIEW_DB, pid: now.pid, ops: [] }; } }
+  refuse('the view did not start within 10 s (node erp/tools/erp_view.js says why)');
+}
+// prepareNew: the window's New for a kind, up to the row to save (the tab, the parents, the defaults, the callouts, each given value as an edit, what a person cannot type refused).
+// ONE function for every entrance (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md §ONE-PATH step 2): createRecord saves its row to the op-log, the web service saves it in its own
+// transaction for a sources-only identity. a.login {client, org, wh, role, user}: the caller's own session instead of the door's standing one.
+function prepareNew(O, a) {
   if (!a.kind) refuse('--kind is required');
   const t0 = Date.now(), K = kindRef(O, a.kind), R = roleOf(O, K, a), tab = tabFor(O, K, R, a), A = require(path.join(ROOT, 'erp', 'ad_callout.js'));
   const given = parseGiven(a);
@@ -624,8 +653,8 @@ function createRecord(O, a) {
   const log = console.log; console.log = () => {};   // the engine prints its own § lines to stdout; stdout here carries only the answer
   try {
     A.bind((sql, p) => O.rows(sql, p));
-    const S = loginOf(O, a.role), day = (a.date || today()), client = S.client, org = Number(given.ad_org_id || S.org), holder = {};
-    const ctx = A.sessionContext({ client, org, role: Number(a.role || 102), user: Number(a.user || 101), wh: S.wh, date: day, session: holder });
+    const S = a.login || loginOf(O, a.role), day = (a.date || today()), client = S.client, org = Number(given.ad_org_id || S.org), holder = {};
+    const ctx = A.sessionContext({ client, org, role: Number(S.role || a.role || 102), user: Number(S.user || a.user || 101), wh: S.wh, date: day, session: holder });
     say('new login role=' + (a.role == null ? '-' : a.role) + ' client=' + client + ' org=' + org + ' wh=' + S.wh + ' orgs=' + S.orgs);
     const W = 1; let parent = null;
     const field0 = A.openTab(tab.id, { ctx, windowNo: W, tabNo: 0 });   // the target tab, to know its columns before choosing parents
@@ -648,8 +677,14 @@ function createRecord(O, a) {
     if (unknown.length) refuse(OC.noProperty(K.name, unknown[0], st.fields.map(f => f.vo.ColumnName)) + alsoIn(O, K, tab));
     // a window that opens as Sales or Purchase takes IsSOTrx from the menu; "Order" alone does not say which
     const dry = String(a.dry || '').toUpperCase() === 'Y', needs = [];   // dry=Y (CLI_ERP_IVR §15): everything but the save; what the engine cannot fill is REPORTED instead of refused
+    // a document type given by its key says the side itself (C_DocType.IsSOTrx, the column CalloutOrder.docType reads, CalloutOrder.java:78-80)
+    if (bycol.issotrx && !('issotrx' in given)) { const dtv = given.c_doctypetarget_id || given.c_doctype_id, dt = dtv && DEC_ID.test(String(dtv).trim()) ? O.rows('SELECT issotrx AS s FROM c_doctype WHERE c_doctype_id=?', [Number(dtv)])[0] : null; if (dt && (dt.s === 'Y' || dt.s === 'N')) given.issotrx = dt.s; }
     const iso = bycol.issotrx; if (iso && /@IsSOTrx@/i.test(iso.vo.DefaultValue || '') && !('issotrx' in given)) { if (!dry) refuse('kind ' + K.name + ' is a Sales or a Purchase document: say issotrx=Y or issotrx=N'); needs.push({ name: 'IsSOTrx', why: 'Sales (Y) or Purchase (N): the menu entry decides in the window' }); given.issotrx = 'Y'; }
     if ('issotrx' in given) A.Env.setContext(ctx, W, 'IsSOTrx', given.issotrx);
+    // GridField.isEditable (L455) for a NEW record: what a person cannot type on the screen cannot be given here (status, totals, a ledger row); a Button (ref 28) is pressed, never typed.
+    const shut = Object.keys(given).filter(k => k !== 'issotrx' && notTypable(O, tab.id, bycol[k]));
+    if (shut.length) refuse('the system makes ' + shut.map(k => bycol[k].vo.ColumnName).join(', ') + ' of ' + K.name + ', it is not entered (read-only on its window, GridField.isEditable L455)');
+    if (String(a.draft || '').toUpperCase() === 'Y') mustBeDraft(O, K, parentRow);
     st.load({}, true); if (NEW_BREAK !== 'nocallouts') st.dataNewCallouts();
     const set = [];
     Object.keys(given).forEach(k => {   // each given column is an edit, in the order given: its callouts fire as on screen
@@ -665,6 +700,13 @@ function createRecord(O, a) {
     const fkBad = FK_BREAK === 'nofk' ? null : O.ML.validForeignKeys(O.rows, K.table, fkRow, null, client); if (fkBad) refuse('Cannot save record in ' + ((O.rows('SELECT tablename AS t FROM ad_table WHERE ad_table_id=?', [K.id])[0] || {}).t || K.table) + ': ' + fkBad + '; nothing was written');
     if (empty.length && NEW_BREAK !== 'nomandatory' && !dry) refuse('mandatory and still empty after the defaults and callouts: ' + empty.join(', ') + ' (give them as column=value)');
     const row = {}; st.fields.forEach(f => { const c = f.vo.ColumnName, v = snap[c]; if (f.isKey() || v == null || v === '') return; row[c.toLowerCase()] = (A.DisplayType.isNumeric(f.getDisplayType()) && !A.DisplayType.isID(f.getDisplayType()) && DEC_ID.test(String(v).replace('.', '')) ) ? Number(v) : v; });
+    return { K, R, tab, set, row, empty, needs, dry, client, org, day, t0 };
+  } finally { console.log = log; }
+}
+function createRecord(O, a) {
+  const P = prepareNew(O, a), { K, R, tab, set, row, empty, needs, dry, client, org, day, t0 } = P;
+  const log = console.log; console.log = () => {};
+  try {
     if (dry) { console.log = log; say('new DRY kind=' + K.name + ' given=' + set.join(',') + ' mandatory_empty=' + empty.join(',') + ' needs=' + needs.map(n => n.name).join(',') + ' defaulted=' + (Object.keys(row).length - set.length) + ' ms=' + (Date.now() - t0));
       return { dry: true, kind: K.name, table: K.table, mandatory: empty.filter(c => !needs.some(n => n.name.toLowerCase() === c.toLowerCase())), needs, given: set.filter(c => !(c.toLowerCase() === 'issotrx' && needs.length)), defaulted: Object.keys(row).length - set.length, filled: Object.keys(row).filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0), ops: [] }; }
     roleMayUpdate(R, K, row.ad_client_id == null ? client : row.ad_client_id, row.ad_org_id == null ? org : row.ad_org_id, null, 'created');   // GridTable.dataSave: canUpdate on the row's own client and organisation
@@ -673,11 +715,23 @@ function createRecord(O, a) {
     const res = persistGroup(O, tx.groupOps()), main = res.filter(o => o.table === K.table)[0] || res[res.length - 1], id = main.fields ? main.fields[K.key] : main.id;
     const saved = O.rows('SELECT * FROM ' + K.table + ' WHERE ' + K.key + '=?', [id])[0] || {};
     console.log = log; say('new kind=' + K.name + ' tab=' + tab.id + ' given=' + set.join(',') + ' fields=' + Object.keys(row).length + ' id=' + id + ' number=' + (K.numCol ? saved[K.numCol] : '') + ' ms=' + (Date.now() - t0));
-    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id, docStatus: saved.docstatus == null ? null : saved.docstatus, given: set, defaulted: Object.keys(row).length - set.length, filled: Object.keys(row).filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0), record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })), ...(R ? { role: R.info } : {}) };
+    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id, link: linkOf(tab.win, headOf(O, tab, saved, K)), docStatus: saved.docstatus == null ? null : saved.docstatus, given: set, defaulted: Object.keys(row).length - set.length, filled: Object.keys(row).filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0), record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })), ...(R ? { role: R.info } : {}) };
   } finally { console.log = log; }
 }
 // ── mis.update / mis.delete (bim-compiler prompts/CLI_ERP_IVR.md §12): the WINDOW's edit and delete, never a raw UPDATE/DELETE ──
 const MIS_BREAK = process.env.MIS_BREAK || '';   // W-MIS-CRUD falsifiers: nocallouts | noeditcheck | noprocessed
+// the two helpers of createRecord (§ONE-PATH): what a window never lets a person type, and what an AI's `erp.draft` may make
+function notTypable(O, tabId, f) {
+  if (f.vo.IsParent) return false;
+  const q = O.rows('SELECT t.isreadonly AS tro, fl.isreadonly AS fro, cl.ad_reference_id AS ref FROM ad_tab t LEFT JOIN ad_column cl ON cl.ad_column_id=? LEFT JOIN ad_field fl ON fl.ad_tab_id=t.ad_tab_id AND fl.ad_column_id=cl.ad_column_id WHERE t.ad_tab_id=?', [f.vo.AD_Column_ID, tabId])[0] || {};
+  return q.tro === 'Y' || q.fro === 'Y' || Number(q.ref) === 28;
+}
+// a draft = a document (a table with DocAction) that does not exist yet, or a line of a document still drafted or in progress. Nothing else: master data stays a held call.
+function mustBeDraft(O, K, parent) {
+  const has = (t) => O.rows("SELECT 1 AS x FROM ad_column c JOIN ad_table tb ON tb.ad_table_id=c.ad_table_id WHERE lower(tb.tablename)=lower(?) AND lower(c.columnname)='docaction'", [t]).length > 0;
+  if (parent) { if (parent.docstatus == null || /^(DR|IP|IN)$/.test(parent.docstatus)) return; refuse('the document is ' + parent.docstatus + ', not a draft; nothing was written'); }
+  if (!has(K.table)) refuse(K.name + ' is not a document or a line of one: use mis.new, which a person runs. Nothing was written');
+}
 // GridField.isEditable (iDempiere GridField.java:443-585), in its order, for a SAVED record: tab or field read-only; always-updateable; not IsUpdateable; the tab's link column; ReadOnlyLogic;
 // a Processed/Processing record; an inactive record (IsActive itself stays editable). Returns the reason a person would be refused, or null.
 function notEditable(O, tabId, f, rec) {
@@ -693,7 +747,8 @@ function notEditable(O, tabId, f, rec) {
   if (col !== 'IsActive' && rec.isactive === 'N') return 'the record is not Active (GridField.isEditable L580)';
   return null;
 }
-function updateRecord(O, a) {
+// prepareEdit: the window's edit of a saved record, up to the columns that changed (GridField.isEditable per given column, the callouts, the mandatory and foreign-key checks). ONE function, as prepareNew.
+function prepareEdit(O, a) {
   if (!a.kind) refuse('--kind is required');
   const t0 = Date.now(), K = kindRef(O, a.kind), R = roleOf(O, K, a), r = recordOf(O, K, a, R), tab = tabFor(O, K, R, a), A = require(path.join(ROOT, 'erp', 'ad_callout.js')), given = parseGiven(a);
   if (!Object.keys(given).length) refuse('nothing to change: give column=value');
@@ -701,8 +756,8 @@ function updateRecord(O, a) {
   const log = console.log; console.log = () => {};
   try {
     A.bind((sql, p) => O.rows(sql, p));
-    const day = today(), client = r.ad_client_id == null ? 11 : r.ad_client_id, org = r.ad_org_id == null ? 11 : r.ad_org_id, holder = {};
-    const ctx = A.sessionContext({ client, org, role: Number(a.role || 102), user: Number(a.user || 101), wh: 103, date: day, session: holder });
+    const L = a.login || {}, day = today(), client = r.ad_client_id == null ? 11 : r.ad_client_id, org = r.ad_org_id == null ? 11 : r.ad_org_id, holder = {};
+    const ctx = A.sessionContext({ client, org, role: Number(L.role || a.role || 102), user: Number(L.user || a.user || 101), wh: L.wh || 103, date: day, session: holder });
     const W = 1, probe = A.openTab(tab.id, { ctx, windowNo: W, tabNo: 0 });
     let parent = null;   // a line's callouts read its document: the parent record, by the tab's own link column
     probe.fields.filter(f => f.vo.IsParent).forEach(f => {
@@ -727,21 +782,33 @@ function updateRecord(O, a) {
     const empty = st.fields.filter(f => f.isMandatory() && !f.isKey() && (after[f.vo.ColumnName] == null || after[f.vo.ColumnName] === '') && Object.prototype.hasOwnProperty.call(changes, f.vo.ColumnName.toLowerCase())).map(f => f.vo.ColumnName);
     const fkBad = FK_BREAK === 'nofk' ? null : O.ML.validForeignKeys(O.rows, K.table, changes, Object.keys(changes), client); if (fkBad) refuse('Cannot save record in ' + ((O.rows('SELECT tablename AS t FROM ad_table WHERE ad_table_id=?', [K.id])[0] || {}).t || K.table) + ': ' + fkBad + '; nothing was written');   // an update checks the columns it changes (is_ValueChanged)
     if (empty.length) refuse('mandatory and left empty: ' + empty.join(', ') + '; nothing was written');
+    return { K, r, tab, set, changes, client, org, day, t0 };
+  } finally { console.log = log; }
+}
+function updateRecord(O, a) {
+  const P = prepareEdit(O, a), { K, r, tab, set, changes, client, org, day, t0 } = P;
+  const log = console.log; console.log = () => {};
+  try {
     const tx = O.trx(); Object.assign(tx.env, { client, org, date: day + ' 00:00:00', now: stamp(), user: Number(a.user || 101) });
     const live = tx.get(K.table, r[K.key]), sv = O.ML.save(tx, K.table, live, changes); if (!sv.ok) refuse('the model layer refused the save: ' + sv.error + '; nothing was written');
     const res = persistGroup(O, tx.groupOps()), saved = O.rows('SELECT * FROM ' + K.table + ' WHERE ' + K.key + '=?', [r[K.key]])[0] || {};
     console.log = log; const changed = Object.keys(changes), derived = changed.filter(c => set.map(x => x.toLowerCase()).indexOf(c) < 0);
     say('update kind=' + K.name + ' id=' + r[K.key] + ' given=' + set.join(',') + ' changed=' + changed.join(',') + ' derived=' + derived.join(',') + (res.length ? '' : ' NO-OP') + ' ms=' + (Date.now() - t0));
-    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id: r[K.key], noop: res.length === 0, given: set, changed, derived, record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })) };
+    return { ...(K.numCol ? { number: saved[K.numCol] } : {}), kind: K.name, table: K.table, id: r[K.key], link: linkOf(tab.win, headOf(O, tab, saved, K)), noop: res.length === 0, given: set, changed, derived, record: saved, ops: res.map(o => ({ op_type: o.op_type, table: o.table })) };
   } finally { console.log = log; }
+}
+// what the window answers to Delete before it tries: the tab read-only, the table not deleteable. Returns the reason, or null. ONE function (the door and the web service).
+function notDeletable(O, K, tab) {
+  const tq = O.rows('SELECT t.isreadonly AS tro, x.isdeleteable AS del FROM ad_tab t JOIN ad_table x ON x.ad_table_id=t.ad_table_id WHERE t.ad_tab_id=?', [tab.id])[0] || {};
+  if (tq.tro === 'Y') return K.name + ' is not deleted: the tab is read-only (GridTable.dataDelete L2170: AccessCannotDelete)';
+  if (tq.del === 'N') return K.name + ' is not deleted: the table is not deleteable (GridTable.dataDelete L2177: AccessNotDeleteable)';
+  return null;
 }
 function deleteRecord(O, a) {
   if (!a.kind) refuse('--kind is required');
   const t0 = Date.now(), K = kindRef(O, a.kind), R = roleOf(O, K, a), r = recordOf(O, K, a, R), tab = tabFor(O, K, R, a), id = r[K.key];
   roleMayWrite(R, K, 'deleted'); roleMayUpdate(R, K, r.ad_client_id == null ? 0 : r.ad_client_id, r.ad_org_id == null ? 0 : r.ad_org_id, null, 'deleted');   // GridTable.dataDelete L2199: canUpdate(client, org, table, 0): the role cannot update that client/org -> AccessCannotDelete (Record_ID 0: no record-access question, as legacy)
-  const tq = O.rows('SELECT t.isreadonly AS tro, x.isdeleteable AS del FROM ad_tab t JOIN ad_table x ON x.ad_table_id=t.ad_table_id WHERE t.ad_tab_id=?', [tab.id])[0] || {};
-  if (tq.tro === 'Y') refuse(K.name + ' is not deleted: the tab is read-only (GridTable.dataDelete L2170: AccessCannotDelete)');
-  if (tq.del === 'N') refuse(K.name + ' is not deleted: the table is not deleteable (GridTable.dataDelete L2177: AccessNotDeleteable)');
+  const nd = notDeletable(O, K, tab); if (nd) refuse(nd);
   const env = { db: O.dbId, client: r.ad_client_id, org: r.ad_org_id, date: today() + ' 00:00:00', now: stamp(), uuid: () => require('crypto').randomUUID() };
   const log = console.log; console.log = () => {};
   let run; try { run = O.ML.run((s, p) => O.rows(s, p), env, { table: K.table, timing: 'DELETE', id, force: MIS_BREAK === 'noprocessed' }); } finally { console.log = log; }
@@ -976,10 +1043,10 @@ async function workflowOn(O, tn, dry) {   // the one function: ninja.workflow, a
     const cur = O.rows("SELECT * FROM ad_column WHERE ad_table_id=? AND lower(columnname)=lower(?) AND isactive='Y'", [T.id, c.name])[0];
     const want = { ad_reference_id: c.ref, ad_reference_value_id: c.list ? refId[c.name] : null, defaultvalue: WF_BREAK === 'nodefault' ? null : (c.def == null ? null : c.def), fieldlength: c.len };
     if (!cur) {
-      const f = { ad_column_id: colId, ad_table_id: T.id, columnname: c.name, name: c.name, description: 'Ninja col', ad_reference_id: c.ref, fieldlength: c.len, ismandatory: 'N', iskey: 'N', isparent: 'N', isidentifier: 'N', isupdateable: 'Y', isallowcopy: 'Y', isactive: 'Y', entitytype: 'U', ad_client_id: 0, ad_org_id: 0 };
+      const f = { ad_column_id: colId, ad_table_id: T.id, columnname: c.name, name: c.name, ad_reference_id: c.ref, fieldlength: c.len };
       if (want.ad_reference_value_id != null) f.ad_reference_value_id = want.ad_reference_value_id; if (want.defaultvalue != null) f.defaultvalue = want.defaultvalue;
-      Object.keys(f).forEach(k => { if (!hasCol('ad_column', k)) delete f[k]; }); if (hasCol('ad_column', 'ad_column_uu')) f.ad_column_uu = await uu('ad_column', c.name);
-      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_column', idCol: 'ad_column_id', fields: f }); colOf[c.name] = colId++; added.push(c.name);
+      if (hasCol('ad_column', 'ad_column_uu')) f.ad_column_uu = await uu('ad_column', c.name);
+      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_column', idCol: 'ad_column_id', fields: dictRow(O, 'ad_column', f) }); colOf[c.name] = colId++; added.push(c.name);
     } else {
       colOf[c.name] = cur.ad_column_id; const ch = {};
       Object.keys(want).forEach(k => { if (k === 'fieldlength') return; const o = cur[k] == null || cur[k] === '' ? null : cur[k]; if (String(o) !== String(want[k]) && want[k] != null) ch[k] = { old: o, new: want[k] }; });   // a column staged without its list or default (mis.add_window workflow=Y before this step) is corrected, never widened
@@ -990,9 +1057,9 @@ async function workflowOn(O, tn, dry) {   // the one function: ninja.workflow, a
     let seq = Number((O.rows('SELECT max(seqno) AS m FROM ad_field WHERE ad_tab_id=?', [tab.id])[0] || {}).m || 0);
     for (const c of WF_COLS) {
       if (O.rows("SELECT 1 AS x FROM ad_field f JOIN ad_column cc ON cc.ad_column_id=f.ad_column_id WHERE f.ad_tab_id=? AND lower(cc.columnname)=lower(?) AND f.isactive='Y'", [tab.id, c.name]).length) continue;
-      seq += 10; const f = { ad_field_id: fldId++, ad_tab_id: tab.id, ad_column_id: colOf[c.name], name: c.name, seqno: seq, seqnogrid: seq, isdisplayedgrid: 'Y', isdisplayed: 'Y', isreadonly: 'N', isactive: 'Y', entitytype: 'U', ad_client_id: 0, ad_org_id: 0 };
-      Object.keys(f).forEach(k => { if (!hasCol('ad_field', k)) delete f[k]; }); if (hasCol('ad_field', 'ad_field_uu')) f.ad_field_uu = await uu('ad_field', tab.id + '/' + c.name);
-      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_field', idCol: 'ad_field_id', fields: f }); fieldsAdded.push(tab.id + ':' + c.name);
+      seq += 10; const f = { ad_field_id: fldId++, ad_tab_id: tab.id, ad_column_id: colOf[c.name], name: c.name, seqno: seq, seqnogrid: seq, columnspan: 2, iscentrallymaintained: 'N', isreadonly: /^(DocStatus|Processed|IsApproved)$/.test(c.name) ? 'Y' : 'N' };   // TabCreateFields :150-233
+      if (hasCol('ad_field', 'ad_field_uu')) f.ad_field_uu = await uu('ad_field', tab.id + '/' + c.name);
+      ops.push({ op_type: 'CRUD_CREATE', table: 'ad_field', idCol: 'ad_field_id', fields: dictRow(O, 'ad_field', f) }); fieldsAdded.push(tab.id + ':' + c.name);
     }
   }
   const notMade = ['the AD_Workflow, its nodes and the AD_Process the older Ninja makes (this dictionary has no table to hold the first two yet; the engine\'s direct path is the same Start → Prepare → Complete)'];   // the document class is the generic one (model_layer genericDocAction, bim-compiler prompts/CLI_ERP_IVR.md §34)
@@ -1316,10 +1383,10 @@ function projectStatus(O, a) {
 async function main(argv) {
   const cmd = argv[0], a = {};
   for (let i = 1; i < argv.length; i++) { const m = /^--(\w+)$/.exec(argv[i]); if (!m || i + 1 >= argv.length) { say('FAIL usage: ' + argv[i]); return 2; } if (m[1] === 'where') (a.where = a.where || []).push(argv[++i]); else a[m[1]] = argv[++i]; }
-  if (['find', 'search', 'actions', 'describe', 'ask', 'read', 'list', 'sum', 'group', 'new', 'update', 'delete', 'load', 'add_window', 'ninja_exec', 'ninja_workflow', 'ninja_rollback', 'ninja_export', 'diff', 'menu', 'process', 'lookup', 'order_state', 'project_status'].concat(Object.keys(ACT)).indexOf(cmd) < 0) { say('FAIL usage: erp_cli.js find|actions|complete|void|close|reverse|describe|read|list|sum|group --kind K (--number N | --id I) [--role R]'); return 2; }
+  if (['find', 'search', 'actions', 'describe', 'ask', 'read', 'list', 'sum', 'group', 'new', 'update', 'delete', 'load', 'add_window', 'ninja_exec', 'ninja_workflow', 'ninja_rollback', 'ninja_export', 'diff', 'menu', 'process', 'lookup', 'order_state', 'project_status', 'view'].concat(Object.keys(ACT)).indexOf(cmd) < 0) { say('FAIL usage: erp_cli.js find|actions|complete|void|close|reverse|describe|read|list|sum|group --kind K (--number N | --id I) [--role R]'); return 2; }
   try {
     const O = await boot(a); O.actor = a.user != null ? Number(a.user) : (process.env.BIM_DOOR_USER ? Number(process.env.BIM_DOOR_USER) : 101);   // the session user: stated, else red1's login (§30 L4, BIM_DOOR_USER), else 101 (the default the callout context takes)
-    const out = await (ACT[cmd] ? act(O, a, ACT[cmd]) : ({ find, search, actions, describe, ask, read, list: OC.list, sum: OC.sum, group: OC.group, new: createRecord, update: updateRecord, delete: deleteRecord, load: loadRecords, add_window: addWindow, ninja_exec: ninjaExec, ninja_workflow: ninjaWorkflow, ninja_rollback: ninjaRollback, ninja_export: ninjaExport, diff: misDiff, menu: menuOf, process: runProcess, lookup, order_state: orderState, project_status: projectStatus })[cmd](O, a));
+    const out = await (ACT[cmd] ? act(O, a, ACT[cmd]) : ({ find, search, actions, describe, ask, read, list: OC.list, sum: OC.sum, group: OC.group, new: createRecord, update: updateRecord, delete: deleteRecord, load: loadRecords, add_window: addWindow, ninja_exec: ninjaExec, ninja_workflow: ninjaWorkflow, ninja_rollback: ninjaRollback, ninja_export: ninjaExport, diff: misDiff, menu: menuOf, process: runProcess, lookup, order_state: orderState, project_status: projectStatus, view })[cmd](O, a));
     process.stdout.write(JSON.stringify(out) + '\n'); return 0;
   } catch (e) {
     if (e instanceof Refused || e instanceof OC.Refused) { say('REFUSED ' + e.message); process.stdout.write(JSON.stringify(Object.assign({ refused: true, reason: e.message }, e.gap ? { gap: true, gapKind: e.gap } : {})) + '\n'); return 3; }
@@ -1327,4 +1394,4 @@ async function main(argv) {
   }
 }
 if (require.main === module) main(process.argv.slice(2)).then(c => process.exit(c));
-module.exports = { ask, misDiff, ninjaRollback, ninjaExport, ninjaWorkflow, workflowOn, ninjaExec, stageAtDoor, runLoader, sheetGrid, addWindow, ensureTables, tabFor, main, boot, loadRecords, find, search, actions, complete, act, ACT, describe, read, persistGroup, resolveOne, docKind, kindRef, byNumber, recordOf, loadEngine, b3 };
+module.exports = { viewState, linkOf, VIEW_DB, view, prepareNew, prepareEdit, notDeletable, loadCallouts, Refused, ask, misDiff, ninjaRollback, ninjaExport, ninjaWorkflow, workflowOn, ninjaExec, stageAtDoor, runLoader, sheetGrid, addWindow, ensureTables, tabFor, main, boot, loadRecords, find, search, actions, complete, act, ACT, describe, read, persistGroup, resolveOne, docKind, kindRef, byNumber, recordOf, loadEngine, b3 };

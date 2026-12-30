@@ -69,6 +69,29 @@ function fileFacts(buf) {
     spaceCommon, lengthUnit: keep.lengthUnit, trueNorth: !!keep.ctxArgs && ca[5] !== '$' && ca[5] !== undefined };
 }
 
+// ── C10 shape signature (spec: prompts/MODELLER_EXPORT_ROUNDTRIP.md §C10). File text, both sides, the SAME function. Keeps only what the signature walks: every entity's type (id -> type),
+// the args of IfcProductDefinitionShape / IfcShapeRepresentation / IfcMappedItem / IfcRepresentationMap, and product -> Representation for the GlobalIds asked for. Scanned in 32 MB pieces like fileFacts. ──
+function shapeIndex(buf, want) {
+  const type = new Map(), args = new Map(), prodRep = new Map(), KEEP = { IFCPRODUCTDEFINITIONSHAPE: 1, IFCSHAPEREPRESENTATION: 1, IFCMAPPEDITEM: 1, IFCREPRESENTATIONMAP: 1 }, CH = 33554432;
+  for (let at = 0; at < buf.length;) {
+    let end = Math.min(at + CH, buf.length);
+    while (end < buf.length && !(buf[end - 1] === 10 && buf[end - 2] === 59)) end++;
+    for (const st of buf.toString('latin1', at, end).split(/;\s*\n/)) {
+      const m = /^\s*#(\d+)\s*=\s*([A-Z0-9_]+)\s*\(/.exec(st); if (!m) continue; const id = +m[1], t = m[2]; type.set(id, t);
+      if (KEEP[t]) { args.set(id, topArgs(st.slice(m[0].length, st.lastIndexOf(')')))); continue; }
+      const g = /^'([0-9A-Za-z_$]{22})'/.exec(st.slice(m[0].length)); if (g && want.has(g[1])) { const a = topArgs(st.slice(m[0].length, st.lastIndexOf(')'))); prodRep.set(g[1], a[6]); }
+    }
+    at = end;
+  }
+  const refs = s => (String(s || '').match(/#\d+/g) || []).map(x => +x.slice(1));
+  const items = (repId, out, depth) => { const a = args.get(repId); if (!a || depth > 8) return; refs(a[3]).forEach(it => { const t = type.get(it);
+    if (t === 'IFCMAPPEDITEM') { const rm = args.get(refs((args.get(it) || [])[0])[0]); if (rm) items(refs(rm[1])[0], out, depth + 1); } else if (t) out.add(t); }); };
+  return guid => { const r = prodRep.get(guid); if (r === undefined) return { sig: null, why: 'product not in file' }; if (!r || r === '$') return { sig: null, why: 'no Representation' };
+    const pds = args.get(refs(r)[0]); if (!pds) return { sig: null, why: 'no IfcProductDefinitionShape' };
+    const body = refs(pds[2]).find(sr => { const a = args.get(sr); return a && unq(a[1]) === 'Body'; }); if (body == null) return { sig: null, why: 'no Body' };
+    const out = new Set(); items(body, out, 0); return { sig: out.size ? [...out].sort().join('+') : null, why: out.size ? null : 'empty Body' }; };
+}
+
 (async () => {
   const SQL = await initSqlJs(), api = new WebIFC.IfcAPI(); await api.Init();
   const srv = http.createServer((q, s) => { const p = decodeURIComponent(q.url.split('?')[0]), a = path.join(ROOT, p), b = path.join(SHARED, p), f = fs.existsSync(a) && fs.statSync(a).isFile() ? a : b;
@@ -83,7 +106,7 @@ function fileFacts(buf) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-')), local = path.join(tmp, path.basename(F.file)); fs.copyFileSync(F.file, local);   // source never written
     const pg = await br.newPage(); await pg.setViewport({ width: 1280, height: 720 }); const errs = [], conLog = [];
     pg.on('pageerror', e => { errs.push(String(e).slice(0, 300)); say('§PAGEERR ' + String(e).slice(0, 300)); });
-    pg.on('console', m => { const t = m.text(); if (/§(IFC-SPATIAL|IFC-SEED|IFC-OPEN-X|DISCWALK-ALL|WALK-MAINS|IFC §M3B|IFC-WALKSET|ARC-SEED-WIRE)/.test(t) || /walkSets|BIMOOTB/.test(t)) { conLog.push(t); say('  [con] ' + t.slice(0, 600)); } });
+    pg.on('console', m => { const t = m.text(); if (/§(IFC-SPATIAL|IFC-SEED|IFC-OPEN-X|DISCWALK-ALL|WALK-MAINS|IFC §M3B|IFC-WALKSET|ARC-SEED-WIRE|SRC-SHAPE|IFC-SRC-SHAPE)/.test(t) || /walkSets|BIMOOTB/.test(t)) { conLog.push(t); say('  [con] ' + t.slice(0, 600)); } });
     const bufs = {}; await pg.exposeFunction('__rtChunk', (k, b64) => { (bufs[k] = bufs[k] || []).push(Buffer.from(b64, 'base64')); });
     await pg.goto(base + '/modeller/modeller.html', { waitUntil: 'load', timeout: 180000 });
     await pg.waitForFunction('window.__sceneReady===true && window.Bonsai && window.Bonsai.ifc && typeof window.discWalkAll==="function"', { timeout: 180000 });
@@ -106,7 +129,7 @@ function fileFacts(buf) {
       O._geomOps().forEach(o => { const P = o.parameters || {}, d = P._dw, cat = P.hash && L.get ? L.get(P.hash) : null;
         const cls = P.ifc_class || (d && d.ifc) || (cat && cat.ifc_class) || null; let c = null;
         if (o.op_type === 'GEOM_INSERT' && d && !P.anchorOnly) { try { const fo = L.foldInsert(o, null, null); if (fo && fo.positions && fo.positions.length) { let mn = [1e99, 1e99, 1e99], mx = [-1e99, -1e99, -1e99]; for (let i = 0; i < fo.positions.length; i += 3) for (let k = 0; k < 3; k++) { const v = fo.positions[i + k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; } c = [0, 1, 2].map(k => (mn[k] + mx[k]) / 2); } } catch (e) { c = null; } }
-        out.push({ id: o.id, t: o.op_type, cls, disc: d ? (d.disc || null) : null, dw: !!d, dwIfc: d ? (d.ifc || null) : null, prov: !!(d && d.provisional), anchor: !!P.anchorOnly, storey: P.storey == null ? null : P.storey, guid: o.outputGuid || null, c }); });
+        out.push({ id: o.id, t: o.op_type, par: [o.parent, P.parent].filter(x => x != null), cls, disc: d ? (d.disc || null) : null, dw: !!d, dwIfc: d ? (d.ifc || null) : null, prov: !!(d && d.provisional), anchor: !!P.anchorOnly, storey: P.storey == null ? null : P.storey, guid: o.outputGuid || null, c }); });
       return out; });
     const dbA = new SQL.Database(Buffer.concat(bufs.A));
     say(`${TAG} [${key}] A: db bytes=${nA} elements_meta=${cnt(dbA, 'elements_meta')} ops=${opsInfo.length} (inserts=${opsInfo.filter(o => o.t === 'GEOM_INSERT').length} walked=${opsInfo.filter(o => o.dw).length} anchors=${opsInfo.filter(o => o.anchor).length}) walk=${walk.state}`);
@@ -173,6 +196,7 @@ function fileFacts(buf) {
       let X = 0; Object.keys(rc).forEach(k => { const x = Math.min(bc[k] || 0, rc[k]); X += x; say(`    run class ${k}: A=${rc[k]} B=${bc[k] || 0}`); });
       vB(key, 'C5 routed runs (walked ops without a fixture class)', X, runs.length, `file: swept solids=${sw} ports=${ports} (A ports: not held in the op-log, n/a)`); }
 
+    let c10Keep = null;   // the C10 pairs + source signatures, for the edit arm at the end of this file's run
     // ── C6 position: GlobalId survival, then centres ──
     { const gB = new Set(bEl.map(e => e.guid)), gotId = aEl.filter(e => gB.has(e.guid)).length;
       vB(key, 'C6a GlobalId of A (db) elements present in B', gotId, aEl.length);
@@ -214,7 +238,37 @@ function fileFacts(buf) {
       vB(key, 'C9b bbox volume per matched element within 1%', volEq, pairs.length);
       say(`${TAG} [${key}] C9b bbox volume deviation histogram (% of A volume, ${volDev.length} pairs): ${hist(volDev, [0.1, 1, 5, 10, 50], '%')}`);
       vB(key, 'C9c material_name per matched element (A has a name)', nmEq, nmN, 'from the re-open DBs');
-      vB(key, 'C9c material_rgba per matched element (A has a colour)', rgEq, rgN, 'from the re-open DBs'); }
+      vB(key, 'C9c material_rgba per matched element (A has a colour)', rgEq, rgN, 'from the re-open DBs');
+      // ── C10 Body shape per opened element: source signature (A GlobalId, source text) vs export signature (paired B GlobalId, export text) ──
+      if (!FS) say(`${TAG} [${key}] C10 INCONCLUSIVE no source IFC (db input)`);
+      else { const bOf = {}; pairs.forEach(([ga, gb]) => bOf[ga] = gb);
+        const opByGuid = await pg.evaluate(() => Object.assign({}, window.__arcFidByGuid || {}));   // the Modeller's own guid -> fid bridge (§ARC-1); an op's outputGuid is not the element GlobalId
+        const editedIds = new Set(); opsInfo.forEach(o => { if (o.t !== 'GEOM_INSERT' && o.t !== 'GEOM_CUT') o.par.forEach(p => editedIds.add(String(p))); });
+        const globalEdits = opsInfo.filter(o => /^GEOM_(GRID_MOVE|ROOM_MOVE)$/.test(o.t)).length;
+        const sigS = shapeIndex(srcBuf, new Set(aEl.map(e => e.guid))), c10 = (sigB, mapG) => { let X = 0, N = 0, noBody = 0, edited = 0; const hS = {}, hB = {}, ex = [], why = {};
+          aEl.forEach(e => { const s0 = sigS(e.guid); if (!s0.sig) { noBody++; why[s0.why] = (why[s0.why] || 0) + 1; return; }
+            if (opByGuid[e.guid] != null && editedIds.has(String(opByGuid[e.guid]))) { edited++; return; }
+            N++; hS[s0.sig] = (hS[s0.sig] || 0) + 1; const gb = mapG(e.guid), s1 = gb ? sigB(gb) : { sig: null, why: 'unpaired' }, k = s1.sig || '(' + s1.why + ')'; hB[k] = (hB[k] || 0) + 1;
+            if (s1.sig === s0.sig) X++; else if (ex.length < 3) ex.push(`${e.guid.slice(0, 8)} ${e.cls} ${s0.sig} -> ${k}`); });
+          return { X, N, noBody, edited, hS, hB, ex, why }; };
+        const self = c10(sigS, g => g);
+        say(`${TAG}-C10-SELF [${key}] source vs source ${self.X} of ${self.N} ${self.N > 0 && self.X === self.N ? 'OK' : 'BROKEN'}  (outside N: no Body ${self.noBody} ${JSON.stringify(self.why)})`);
+        const sigE = shapeIndex(bytesB, new Set(pairs.map(p => p[1]))), r = c10(sigE, g => bOf[g]);
+        c10Keep = { sigS, sigE, bOf, opByGuid, pairs };
+        say(`${TAG}-C10-HIST [${key}] source: ${Object.entries(r.hS).sort((a, b) => b[1] - a[1]).map(x => x[0] + ':' + x[1]).join('  ')}`);
+        say(`${TAG}-C10-HIST [${key}] export: ${Object.entries(r.hB).sort((a, b) => b[1] - a[1]).map(x => x[0] + ':' + x[1]).join('  ')}`);
+        say(`${TAG} [${key}] C10 edited opened elements (reported apart, not in N): ${r.edited}; grid/room moves in the log: ${globalEdits}${globalEdits ? ' (WARNING: a global move edits elements without a parent ref; N may hold moved elements)' : ''}`);
+        vB(key, 'C10 Body shape of unedited opened elements: export = source (signature)', r.X, r.N, `first unequal: ${r.ex.join(' | ') || '(none)'}`);
+        // red control (witness-only switch window.__ifcForceTri = op id; the writer forces that one element to triangles)
+        if (r.X === 0) { say(`${TAG}-C10-CONTROL [${key}] INCONCLUSIVE (X = 0: nothing to drop)`); summary.push({ key, claim: 'C10 control', X: 0, N: 0, v: 'INCONCLUSIVE' }); }
+        else { const victim = aEl.find(e => { const s0 = sigS(e.guid); return s0.sig && s0.sig !== 'IFCTRIANGULATEDFACESET' && bOf[e.guid] && sigE(bOf[e.guid]).sig === s0.sig && opByGuid[e.guid] != null; });
+          if (!victim) { say(`${TAG}-C10-CONTROL [${key}] INCONCLUSIVE no non-triangle equal pair to force`); summary.push({ key, claim: 'C10 control', X: 0, N: 0, v: 'INCONCLUSIVE' }); }
+          else { await pg.evaluate(id => { window.__ifcForceTri = id; }, opByGuid[victim.guid]); bufs.D = [];
+            try { await exportBytes(null, 'D'); } finally { await pg.evaluate(() => { delete window.__ifcForceTri; }); }
+            const rc = c10(shapeIndex(Buffer.concat(bufs.D), new Set(pairs.map(p => p[1]))), g => bOf[g]), ok = rc.X === r.X - 1;
+            say(`${TAG}-C10-CONTROL [${key}] forced op ${opByGuid[victim.guid]} (${victim.cls}) to triangles: C10 ${r.X} -> ${rc.X} of ${rc.N} ${ok ? 'SEES IT' : 'BLIND'}`);
+            summary.push({ key, claim: 'C10 control sees one forced element', X: ok ? 1 : 0, N: 1, v: ok ? 'PASS' : 'BLIND' }); } } }
+    }
 
 
     // ── C7 frame ──
@@ -262,6 +316,21 @@ function fileFacts(buf) {
         say(`${TAG}-CONTROL [${key}] removed op ${cand.id} (${cand.cls}); class ${cand.cls}: A=${aC[cand.cls]} B(run)=${bExp[cand.cls] || 0} B(control)=${bcc[cand.cls] || 0}; main-run C1 row for it = ${main}; control C1 total ${cc.X} of ${cc.N} (main ${c1.X} of ${c1.N}); classes whose count moved: ${moved.join(',') || '(none)'}`);
         say(`${TAG}-CONTROL [${key}] ${onlyThis && cc.X === c1.X - 1 ? 'SEES IT (the removed class dropped by exactly 1, nothing else moved; C1 total ' + c1.X + ' -> ' + cc.X + ')' : (moved.length === 0 ? 'BLIND (nothing moved)' : 'INEXACT moved=' + moved.join(','))}${main === 'PASS' ? '' : '  (note: that class was already GAP in the main run, flip not shown)'}`);
         summary.push({ key, claim: 'C8 control sees one removal', X: onlyThis && cc.X === c1.X - 1 ? 1 : 0, N: 1, v: onlyThis && cc.X === c1.X - 1 ? 'PASS' : 'BLIND' }); Bc.close(); } }
+
+    // ── C10-EDIT (spec C10 BUILD SPEC 2 "Unedited"): ONE real move on a source-shaped element, then export. That element must leave as triangles AT its moved place (a source shape at
+    //    the source placement would put it back where it was); every other element keeps its source shape. Last in the run: the move must not reach any claim above.
+    if (c10Keep) { const K = c10Keep, cand = aEl.find(e => { const s0 = K.sigS(e.guid); return s0.sig && s0.sig !== 'IFCTRIANGULATEDFACESET' && K.bOf[e.guid] && K.sigE(K.bOf[e.guid]).sig === s0.sig && K.opByGuid[e.guid] != null; });
+      if (!cand) { say(`${TAG}-C10-EDIT [${key}] INCONCLUSIVE no source-shaped element to move`); summary.push({ key, claim: 'C10-EDIT', X: 0, N: 0, v: 'INCONCLUSIVE' }); }
+      else { const fid = K.opByGuid[cand.guid], DX = 0.5;
+        const ok = await pg.evaluate(async (fid, dx) => { try { await window.Bonsai.oplog.commit({ op_type: 'GEOM_MOVE', parameters: { parent: fid, dx: dx, dy: 0, dz: 0 } }, {}); return true; } catch (e) { return String(e && e.message || e); } }, fid, DX);
+        bufs.E = []; const ee = ok === true ? await exportBytes(null, 'E') : null;
+        if (!ee) { say(`${TAG}-C10-EDIT [${key}] INCONCLUSIVE the move was not committed: ${ok}`); summary.push({ key, claim: 'C10-EDIT', X: 0, N: 0, v: 'INCONCLUSIVE' }); }
+        else { const bytesE = Buffer.concat(bufs.E), sE = shapeIndex(bytesE, new Set(K.pairs.map(p => p[1]))), gE = K.bOf[cand.guid], movedSig = sE(gE).sig;
+          let others = 0, othersN = 0; aEl.forEach(e => { if (e.guid === cand.guid) return; const s0 = K.sigS(e.guid); if (!s0.sig || !K.bOf[e.guid] || K.sigE(K.bOf[e.guid]).sig !== s0.sig) return; othersN++; if (sE(K.bOf[e.guid]).sig === s0.sig) others++; });
+          let dxSeen = null; try { const BE = (await openB(bytesE)).db, ra = rows(BE, "SELECT (minX+maxX)/2 FROM element_world_bbox WHERE guid='" + gE.replace(/'/g, "''") + "'"), rb = rows(B, "SELECT (minX+maxX)/2 FROM element_world_bbox WHERE guid='" + gE.replace(/'/g, "''") + "'"); if (ra && ra[0] && rb && rb[0]) dxSeen = ra[0][0] - rb[0][0]; BE.close(); } catch (e) { dxSeen = null; }
+          const pass = movedSig === 'IFCTRIANGULATEDFACESET' && dxSeen != null && Math.abs(dxSeen - DX) < 0.002 && others === othersN;
+          say(`${TAG}-C10-EDIT [${key}] moved fid ${fid} (${cand.cls}) dx=${DX}: its export body ${movedSig} (want IFCTRIANGULATEDFACESET), centre moved ${dxSeen == null ? 'n/a' : dxSeen.toFixed(4)} m (want ${DX}); the others kept their source shape ${others} of ${othersN}  ${pass ? 'PASS' : 'FAIL'}`);
+          summary.push({ key, claim: 'C10-EDIT a moved element leaves as triangles at its moved place, the rest unchanged', X: pass ? 1 : 0, N: 1, v: pass ? 'PASS' : 'GAP' }); } } }
 
     const heap = await pg.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576)); heapMax = Math.max(heapMax, heap);
     say(`${TAG}-HEAP [${key}] page heap=${heap} MB; page errors=${errs.length}; ${(Date.now() - T0) / 1000} s elapsed`);

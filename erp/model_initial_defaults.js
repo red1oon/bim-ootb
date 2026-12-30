@@ -1,9 +1,9 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
-// ⚠ GENERATED — do not edit. bim-compiler scripts/gen_initial_defaults.js from iDempiere 13 org.adempiere.base/src/org/compiere/model (M*.java setInitialDefaults /
+// ⚠ GENERATED — do not edit. bim-compiler scripts/gen_initial_defaults.js from iDempiere 13 org.adempiere.base/src/org/{compiere/model,compiere/wf,eevolution/model} (M*.java setInitialDefaults /
 //   the ctor `if (<Key>_ID == 0)` block; constants from X_*.java). bim-compiler prompts/MIGRATE_INSTALL_TENANT.md §G1-SPEC — Witness: W-GENESIS-COMPLETE.
 // What `new MXxx(ctx, 0, trx)` sets before anything else: ModelLayer.newPO applies it UNDER a hand-registered MODEL[t].initialDefaults (the hand entry wins), and
-//   `clock` columns take the session date (the ctor's own new Timestamp). 182 tables, 896 columns, sha 7b20b2d767e0d02c.
+//   `clock` columns take the session date (the ctor's own new Timestamp). 189 tables, 962 columns, sha 6ea12f770c4eed44.
 'use strict';
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./model_layer'));
@@ -49,8 +49,13 @@
     "ad_tree": {"src":"MTree_Base.java:271","init":{"isallnodes":"Y","isdefault":"N"}},
     "ad_user": {"src":"MUser.java:372","init":{"isfullbpaccess":"Y","notificationtype":"X"}},
     "ad_user_orgaccess": {"src":"MUserOrgAccess.java:113","init":{"isreadonly":"N"}},
+    "ad_wf_node": {"src":"MWFNode.java:148","init":{"action":"Z","ad_wf_node_id":0,"ad_workflow_id":0,"cost":0,"duration":0,"entitytype":"U","iscentrallymaintained":"Y","joinelement":"X","limit":0,"splitelement":"X","waitingtime":0,"xposition":0,"yposition":0}},
+    "ad_wf_nodenext": {"src":"MWFNodeNext.java:75","init":{"ad_wf_next_id":0,"ad_wf_node_id":0,"entitytype":"U","isstduserworkflow":"N","seqno":10}},
     "ad_window": {"src":"MWindow.java:142","init":{"entitytype":"U","isbetafunctionality":"N","isdefault":"N","issotrx":"Y","windowtype":"M"}},
     "ad_window_access": {"src":"MWindowAccess.java:69","init":{"isreadwrite":"Y"}},
+    "ad_workflow": {"src":"MWorkflow.java:242","init":{"accesslevel":"1","ad_workflow_id":0,"cost":0,"duration":1,"durationunit":"D","entitytype":"U","isbetafunctionality":"N","isdefault":"N","publishstatus":"U","version":0,"waitingtime":0,"workingtime":0}},
+    "ad_workflow_access": {"src":"MWorkflowAccess.java:71","init":{"ad_role_id":0,"ad_workflow_id":0,"isreadwrite":"Y"}},
+    "ad_workflowprocessorlog": {"src":"MWorkflowProcessorLog.java:68","init":{"iserror":"N"}},
     "c_acctprocessor": {"src":"MAcctProcessor.java:87","init":{"keeplogdays":7}},
     "c_acctschema": {"src":"MAcctSchema.java:221","init":{"autoperiodcontrol":"Y","commitmenttype":"N","costinglevel":"C","costingmethod":"S","gaap":"UN","hasalias":"Y","hascombination":"N","isaccrual":"Y","isadjustcogs":"N","isdiscountcorrectstax":"N","isexplicitcostadjustment":"N","ispostservices":"N","istradediscountposted":"N","period_openfuture":2,"period_openhistory":2,"separator":"-","taxcorrectiontype":"N"}},
     "c_acctschema_element": {"src":"MAcctSchemaElement.java:258","init":{"isbalanced":"N","ismandatory":"N"}},
@@ -131,6 +136,8 @@
     "cm_chat": {"src":"MChat.java:92","init":{"confidentialtype":"A","moderationtype":"N"}},
     "cm_chatentry": {"src":"MChatEntry.java:65","init":{"chatentrytype":"N","confidentialtype":"A"}},
     "cm_chattype": {"src":"MChatType.java:103","init":{"moderationtype":"N"}},
+    "dd_order": {"src":"MDDOrder.java:156","init":{"chargeamt":0,"deliveryrule":"A","deliveryviarule":"P","docaction":"PR","docstatus":"DR","freightamt":0,"freightcostrule":"I","isapproved":"N","isdelivered":"N","isdropship":"N","isprinted":"N","isselected":"N","issotrx":"Y","posted":"N","priorityrule":"5","processed":"N","processing":"N","sendemail":"N"},"clock":["dateordered","datepromised"]},
+    "dd_orderline": {"src":"MDDOrderLine.java:125","init":{"confirmedqty":0,"freightamt":0,"isdescription":"N","line":0,"linenetamt":0,"m_attributesetinstance_id":0,"pickedqty":0,"processed":"N","qtydelivered":0,"qtyentered":0,"qtyintransit":0,"qtyordered":0,"qtyreserved":0,"targetqty":0}},
     "gl_category": {"src":"MGLCategory.java:173","init":{"categorytype":"M","isdefault":"N"}},
     "gl_distribution": {"src":"MDistribution.java:322","init":{"anyacct":"Y","anyactivity":"Y","anybpartner":"Y","anycampaign":"Y","anylocfrom":"Y","anylocto":"Y","anyorg":"Y","anyorgtrx":"Y","anyproduct":"Y","anyproject":"Y","anysalesregion":"Y","anyuser1":"Y","anyuser2":"Y","isvalid":"N","percenttotal":0}},
     "gl_distributionline": {"src":"MDistributionLine.java:70","init":{"overwriteacct":"N","overwriteactivity":"N","overwritebpartner":"N","overwritecampaign":"N","overwritelocfrom":"N","overwritelocto":"N","overwriteorg":"N","overwriteorgtrx":"N","overwriteproduct":"N","overwriteproject":"N","overwritesalesregion":"N","overwriteuser1":"N","overwriteuser2":"N","percent":0}},

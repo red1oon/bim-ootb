@@ -17,7 +17,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
 // Run: [FR_BREAK=nolines|nosql] node erp/tests/witness_friendly_purchase.js > <log>
 async function gearItems(pg) { const on = await pg.$eval('#idmp-toolbar [data-tb="process"]', e => !e.disabled).catch(() => false); if (!on) return []; await pg.click('#idmp-toolbar [data-tb="process"]'); await pg.waitForSelector('#idmp-proc-ov', { timeout: 5000 }).catch(() => {}); const r = await pg.$$eval('#idmp-proc-ov [data-tbb]', e => e.map(x => x.getAttribute('data-tbb'))); await pg.evaluate(() => { const o = document.getElementById('idmp-proc-ov'); if (o) o.remove(); }); return r; }   // 2026-10-17 §45: process shortcuts live in the gear (Process) popup
 async function run(base, browser, lens) {
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage());
   const logs = []; DBG = logs; PGX = pg; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => logs.push('PAGEERR ' + e.message)); pg.on('dialog', d => d.accept());
   await pg.goto(base + '/idempiere.html?lang=en_US', { waitUntil: 'networkidle' });
   for (const n of ['erp_cache', 'fold_plugins']) await pg.evaluate(x => new Promise(r => { const q = indexedDB.deleteDatabase(x); q.onsuccess = q.onerror = q.onblocked = () => r(); }), n);
@@ -38,13 +38,13 @@ async function run(base, browser, lens) {
   const NEWB = '#idmp-toolbar [data-tb="new"]'; await pg.waitForSelector(NEWB); await pg.waitForTimeout(800);
   await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
   await pick('c_doctypetarget_id', /^Purchase Order/); await pick('c_bpartner_id', /Seed Farm/); await pick('ad_org_id', /^HQ/);
-  await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · C_OrderLine"]'); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
+  await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
   await pick('m_product_id', /Mulch/);
   await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
-  await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · C_Order"]'); await pg.waitForTimeout(1000);
-  await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+  await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
+  await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const bars = async () => (await gearItems(pg)).filter(c => /^FO_Order_/.test(c));
-  const gearClick = async (comp) => { await hc('#idmp-toolbar [data-tb="process"]'); await hc('#idmp-proc-ov [data-tbb="' + comp + '"]'); };
+  const gearClick = async (comp) => { await hc('#idmp-toolbar [data-tb="process"]'); await hc('#idmp-proc-ov [data-tbb="' + comp + '"]'); await pg.waitForSelector('#idmp-procdlg [data-proc-run]', { timeout: 15000 }); await hc('#idmp-procdlg [data-proc-run]'); };   // ShowHelp Y: it asks first, then OK (§LF-PROCDLG)
   const po = (await tip("SELECT c_order_id AS i, docstatus AS s, issotrx AS t FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
   const R = { lens, po, bar0: await bars(), steps: {} };
   if (!lens || !po || po.s !== 'CO') return R;

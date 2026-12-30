@@ -6,6 +6,7 @@
 // ONE signed op-log now backs BOTH ERP records and BIM geometry — the same git-for-data substrate.
 (function () {
   'use strict';
+  const DictSave = window.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   const TAG = '§OPLOG';
   const _base = (typeof document !== 'undefined' && document.currentScript) ? document.currentScript.src : location.href;
   const GEOM = "op_type LIKE 'GEOM%'";
@@ -18,9 +19,14 @@
 
   const OpLog = {
     db: null, _n: 0, _cursor: 0, _signed: false,
+    // §2 V-INCR (prompts/SPEC_INCREMENTAL_FOLD.md — Witness: W-VERIFY-INCR): the last point of the chain a FULL check
+    // (or a verifyFrom that resumed from one) passed: {db, id, hash, count}. commit* resume from it instead of re-hashing
+    // every row from genesis. Dropped by _dropVerified() whenever this.db is replaced or a row is rewritten behind it.
+    _verified: null, _broken: null, _idleTimer: null, _idleMs: 2000,
 
     async _ensureDb() {
       if (this.db) return this.db;
+      this._dropVerified('_ensureDb load');
       const SQL = await window.initSqlJs({ locateFile: f => new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, _base).href });
       // PERSISTENCE: restore the saved signed op-log — localStorage first, IndexedDB fallback (§AUTOSAVE_FIX,
       // SCALE_CHECK_TERMINAL_FINDINGS_2026-07-05.md Finding 4) if a Terminal-scale save overflowed localStorage's
@@ -31,15 +37,9 @@
           this.db = new SQL.Database(restored.bytes);
           console.log(TAG + ' restored saved model bytes=' + restored.bytes.length + ' source=' + restored.source);
           if (restored.source === 'idb') console.log(TAG + ' §AUTOSAVE_FIX path=idb_fallback bytes=' + restored.bytes.length + ' reload_restore=true');
-        } catch (e) { console.warn(TAG + ' restore failed ' + e); this.db = new SQL.Database(); }
-      } else this.db = new SQL.Database();
-      window.KernelOps.ensureTable(this.db);
-      // W-SIGN: install an edge signer so every committed op carries a verifiable signature over its op_hash.
-      window.KernelOps.setSigner({
-        sign: async (h) => sha256hex(SECRET + '|' + h),
-        verify: async (h, s) => s === await sha256hex(SECRET + '|' + h)
-      });
-      this._signed = true;
+        } catch (e) { console.warn(TAG + ' restore failed ' + e); this.db = null; }
+      }
+      this._freshDb(SQL, this.db);
       // restore the group counter so new commits mint fresh gids (max existing group ordinal). §P8: scan BOTH
       // minted prefixes — a reloaded session whose max ordinal lives on a gesture-grp gid would otherwise
       // re-mint that ordinal and commitGroup's idempotency would SILENTLY return the old group instead of
@@ -47,6 +47,73 @@
       try { const r = this.db.exec("SELECT gid FROM kernel_ops WHERE gid LIKE 'geom-grp-%' OR gid LIKE 'gesture-grp-%'"); if (r.length) this._n = r[0].values.reduce((m, v) => Math.max(m, parseInt(String(v[0]).replace(/^(geom|gesture)-grp-/, '')) || 0), 0); } catch (e) { }
       console.log(TAG + ' signed DB ready (kernel_ops chain + edge signer) groups=' + this._n);
       return this.db;
+    },
+
+    // §6b D1 (prompts/SPEC_DESIGNER_PARITY.md — Witness: W-OPLOG-CLEAR): the ONE fresh-DB step — the given (restored) DB or a new empty one, its
+    // kernel_ops table, the edge signer (W-SIGN: every committed op carries a verifiable signature over its op_hash). _ensureDb and clear() both call it.
+    _freshDb(SQL, db) {
+      this._SQL = SQL;
+      this.db = db || new SQL.Database();
+      window.KernelOps.ensureTable(this.db);
+      window.KernelOps.setSigner({
+        sign: async (h) => sha256hex(SECRET + '|' + h),
+        verify: async (h, s) => s === await sha256hex(SECRET + '|' + h)
+      });
+      this._signed = true;
+      return this.db;
+    },
+
+    // ---- §2 V-INCR: the verified-point record + the idle full check ------------------------------------------------
+    // WRITERS of kernel_ops rows found by grep over modeller/ + common/ (2026-12-11), and what each does to _verified:
+    //   commitGroup INSERT (oplog.commit/commitGesture/commitSeedGroup, bom_tree_outliner, team_sync on its OWN scratch db) -> appends only, verifyFrom covers it
+    //   _setUndone UPDATE undone (undo/redo/delete/setUndone) -> `undone` is not hashed, keeps _verified
+    //   sealChain (Bonsai.exportDb, modeller.html) -> re-seals the WHOLE log: _dropVerified there
+    //   KernelOps.compact / commitOp / undoOp / redoOp -> no caller on oplog.db in modeller/ or common/ (tests only)
+    //   tamperFirstGeom -> the TEST tamper, deliberately NOT dropping (it plays "a writer behind the chain's back", W-VERIFY-INCR V2)
+    //   db replaced: _ensureDb load, setModelKey, reload, importBytes, clear -> all call _dropVerified
+    _dropVerified(why) {
+      if (this._verified) console.log(TAG + ' §KRN_CHAIN verified-point dropped (' + why + ') id=' + this._verified.id);
+      this._verified = null; this._broken = null;
+      if (this._idleTimer) { clearTimeout(this._idleTimer); this._idleTimer = null; }
+    },
+    // The post-commit check: resume from _verified when it belongs to THIS db; any failure of the shortcut (anchor, torn row)
+    // falls back to the full check so the verdict a caller sees is exactly what it saw before. A passing result re-arms _verified.
+    async _verifyAfterCommit(db) {
+      const KO = window.KernelOps, V = this._verified;
+      let v = null;
+      if (V && V.db === db && typeof KO.verifyFrom === 'function') {
+        v = await KO.verifyFrom(db, { id: V.id, hash: V.hash, count: V.count });
+        if (!v.ok) v = null;                       // anchor moved / row failed → the full check gives the real verdict
+      }
+      if (!v) v = await KO.verifyChain(db);
+      if (v.ok && this.db === db) this._verified = { db, id: v.lastId || 0, hash: v.tip, count: v.len };
+      return v;
+    },
+    _refuseIfBroken() {
+      if (this._broken) throw new Error('commit refused: the signed chain failed its idle check (brokeAt=' + this._broken.brokeAt + ' ' + this._broken.why + ') — reopen the model');
+    },
+    // debounced idle FULL check after a commit: a payload change to an OLD row made inside this tab, outside commitGroup, is
+    // not the commit's to catch (verifyFrom does not re-read old rows) — this is where it is caught.
+    _scheduleIdleVerify() {
+      if (this._idleTimer) clearTimeout(this._idleTimer);
+      const db = this.db;
+      this._idleTimer = setTimeout(() => {
+        this._idleTimer = null;
+        const run = async () => {
+          if (this.db !== db) return;
+          let v; try { v = await window.KernelOps.verifyChain(db); } catch (e) { console.warn(TAG + ' idle verify threw ' + e); return; }
+          if (this.db !== db) return;              // the model was replaced while we hashed: that verdict is about a db nobody uses
+          if (v.ok) {
+            console.log('§KRN_CHAIN idle verify OK len=' + v.len + ' tip=' + String(v.tip).slice(0, 12) + '…');
+            if (!this._verified || this._verified.db !== db || (v.lastId || 0) >= this._verified.id) this._verified = { db, id: v.lastId || 0, hash: v.tip, count: v.len };
+          } else {
+            this._broken = { brokeAt: v.brokeAt, why: v.why };
+            console.log('§KRN_CHAIN_IDLE_FAIL brokeAt=' + v.brokeAt + ' why=' + v.why + ' — later commits are refused until the model is reopened');
+            if (window.toast) window.toast('The signed history failed its integrity check (row ' + v.brokeAt + '). Editing is blocked — reopen the model.', 'error');
+          }
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { run(); }, { timeout: 5000 }); else setTimeout(run, 0);
+      }, this._idleMs);
     },
 
     // ---- PERSISTENCE: autosave the whole signed op-log to localStorage on every change; restore on boot.
@@ -185,8 +252,23 @@
         }
       });
     },
+    // §2026-10-06 FINDING (BIMCompiler prompts/MODELLER_MASTER.md; bim-ootb #4217 — Witness: W-MODELLER-PERSIST): the saved log lives in localStorage + IndexedDB,
+    // which a browser may evict (Safari ~7 days) unless asked to keep it. Ask ONCE per page, on the first autosave, through the ONE existing implementation
+    // (common/file_store.js persist(), logged §FILESTORE-PERSIST), loaded here on first use so the page open pays nothing. Never a second persist() call of our own.
+    _persistAsked: false,
+    _askPersist() {
+      if (this._persistAsked) return;
+      this._persistAsked = true;
+      const ask = () => { try { window.FileStore.persist(); } catch (e) { console.warn(TAG + ' persist not asked: ' + e); } };
+      if (window.FileStore) return ask();
+      if (typeof document === 'undefined') return;
+      const s = document.createElement('script'); s.src = new URL('../common/file_store.js?v=0610e492', _base).href;
+      s.onload = ask; s.onerror = () => console.warn(TAG + ' LOAD_FAIL file_store.js (persistent storage not asked)');
+      document.head.appendChild(s);
+    },
     _save() {
       if (!this.db) return;
+      this._askPersist();
       let bytes;
       try { bytes = this.db.export(); } catch (e) { console.error(TAG + ' autosave FAILED — could not export db ' + e); return; }
       if (this._useIdbOnly) { this._saveIdbFallback(bytes); return; }   // sticky: don't re-run the doomed setItem
@@ -201,8 +283,9 @@
 
     // Boot-time restore: ensure the db (loads saved bytes), then fold it to the scene if non-empty.
     async restore() {
+      this.lastLoad = null;   // §6.4: set by _loadFold when the saved log is folded
       await this._ensureDb();
-      if (this.length) { await this._foldUpto(); this._emit(false); }   // notify-only: bytes just came FROM storage
+      if (this.length) { await this._loadFold(undefined, 'restore'); this._emit(false); }   // notify-only: bytes just came FROM storage
       console.log(TAG + ' restore active=' + this.length);
       return this.length;
     },
@@ -218,9 +301,10 @@
       if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache();
       if (this.db) { try { this.db.close(); } catch (e) { } }
       this.db = null;                      // force _ensureDb to re-load the saved bytes from the shared store
+      this._dropVerified('reload');
       await this._ensureDb();
       this._cursor = wasAtTip ? this.length : Math.min(prevCursor, this.length);
-      await this._foldUpto(this._cursor);
+      await this._loadFold(this._cursor, 'reload');
       this._emit(false);                   // notify-only: we just re-READ the shared store another surface wrote
       console.log(TAG + ' reload active=' + this.length + ' cursor=' + this._cursor);
       return this.length;
@@ -237,6 +321,7 @@
       const SQL = await window.initSqlJs({ locateFile: f => new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, _base).href });   // cached module
       if (this.db) { try { this.db.close(); } catch (e) { } }
       this.db = new SQL.Database(u8);
+      this._dropVerified('importBytes');
       window.KernelOps.ensureTable(this.db);
       // restore the group counter — the exact _ensureDb idiom (both minted gid prefixes, §P8)
       this._n = 0;
@@ -244,7 +329,10 @@
       let v = null;
       try { v = await window.KernelOps.verifyChain(this.db); } catch (e) { console.warn(TAG + ' import verify threw ' + e); }
       this._cursor = this.length;
-      await this._foldUpto(this._cursor);
+      const lf = await this._loadFold(this._cursor, 'importBytes');
+      // §RELOAD-FOLD (SPEC_INCREMENTAL_FOLD.md §6.2 item 5): a file that names real meshes neither it nor this page carries (a .db exported
+      // before §6) draws nothing for them — say so once, never a box
+      if (lf && lf.missing && window.toast) window.toast('This file names ' + lf.missing + ' real shape(s) it does not carry: they are not drawn. Re-export it from a page with the building open.', 'error');
       this._save();                                       // the imported model persists like any authored one
       this._emit();
       console.log(TAG + ' §EXPORT-NATIVE imported ops=' + this.length + ' verify=' + !!(v && v.ok) + ' cursor=' + this._cursor);
@@ -262,11 +350,11 @@
       this._save();                                       // flush the current instance under its OLD key
       if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache();
       if (this.db) { try { this.db.close(); } catch (e) { } }
-      this.db = null; this._n = 0; this._cursor = 0;
+      this.db = null; this._n = 0; this._cursor = 0; this._dropVerified('setModelKey');
       this._KEY = key;                                    // the editable instance is now mo_<building>
       await this._ensureDb();                             // load THIS building's saved op-log (empty on first open)
       this._cursor = this.length;
-      if (this.length) await this._foldUpto(this._cursor);
+      if (this.length) await this._loadFold(this._cursor, 'setModelKey');
       this._emit(false);                   // notify-only: NEW key's bytes just loaded FROM storage (OLD key was flushed above)
       console.log(TAG + ' model key → ' + key + ' active=' + this.length + ' (reference stays pristine)');
       return this.length;
@@ -281,26 +369,99 @@
     // 3 LOAD-only sites (restore/reload/setModelKey-after-load) that just read these exact bytes FROM storage —
     // re-saving them was a pure no-op write that burned localStorage quota. Every mutation path still calls
     // bare _emit() and persists exactly as before. Witness: W-E2E-OPLOG-LOAD-NO-AUTOSAVE.
-    _emit(persist) { this._opsCache = null; try { window.dispatchEvent(new CustomEvent('bonsai:oplog')); } catch (e) { } if (persist !== false) this._save(); },
+    // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): _emit no longer drops the _geomOps() read — every write keeps it current at the write
+    // itself (_rowsAfterInsert / _rowsAfterFlip) and a write OpLog did not make is caught by the total_changes() token (_rowsGet).
+    _emit(persist) { try { window.dispatchEvent(new CustomEvent('bonsai:oplog')); } catch (e) { } if (persist !== false) this._save(); },
     // clear() empties BOTH persisted copies of this._KEY — localStorage AND the §AUTOSAVE_FIX IndexedDB fallback
     // (the _loadBytesEither precedence comment above PROMISES "clear() ... empties both keys together"; before this
     // fix only localStorage was removed, so a Terminal-scale model whose autosave had overflowed into IDB silently
     // RESURRECTED from the stale IDB entry on the next open of the same key). The IDB purge is fire-and-forget —
     // same style as _save()'s _idbPut — because no clear() call site awaits it; the synchronous localStorage
     // removal + in-memory reset semantics stay exactly as before. Witness: W-E2E-OPLOG-CLEAR-IDB.
-    clear() { if (this.db) { try { this.db.close(); } catch (e) { } } this.db = null; this._n = 0; this._cursor = 0; try { localStorage.removeItem(this._KEY); } catch (e) { } this._idbDelete(this._KEY); if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache(); this._emit(); },
+    // §6b D1: Clear leaves an EMPTY signed op-log (not none), so every reader answers 0 rows until the next commit; nothing is saved for it.
+    clear() { if (this.db) { try { this.db.close(); } catch (e) { } } this.db = null; this._rows = null; this._opsCache = null; this._n = 0; this._cursor = 0; this._dropVerified('clear'); try { localStorage.removeItem(this._KEY); } catch (e) { } this._idbDelete(this._KEY);
+      if (this._SQL) { this._freshDb(this._SQL); console.log(TAG + ' clear → empty signed DB rows=0'); }
+      if (window.Bonsai && window.Bonsai.clearKernelCache) window.Bonsai.clearKernelCache(); this._emit(); },
 
     // Read the live GEOM ops out of the signed log, mapped to fold-op shape (parent rides in parameters).
-    // §OUTLINER-STALL: memoized on db-object identity (auto-invalidates on setModelKey/reload/clear, which all
-    // swap in a NEW SQL.Database instance) + explicitly cleared in _emit() (see comment there) on every real
-    // mutation. Before this fix: a FRESH SQL scan+JSON.parse of every GEOM row, on EVERY call — the Outliner's
-    // "Components" category calls moveDeltaFor(id) ONCE PER matching row during paint, so painting N disc-walk
-    // fixtures cost O(N × total-ops). Measured (real browser, SampleCastle ELEC walk, 2648 fixtures): a single
-    // Outliner paint went 176ms → 41,576ms (236x) as cumulative Components rows grew 3,597→6,245.
+    // §OUTLINER-STALL: memoized — before, a FRESH SQL scan+JSON.parse of every GEOM row on EVERY call; the Outliner's "Components"
+    // category calls moveDeltaFor(id) ONCE PER matching row during paint, so painting N disc-walk fixtures cost O(N × total-ops).
+    // Measured (real browser, SampleCastle ELEC walk, 2648 fixtures): a single Outliner paint went 176ms → 41,576ms (236x).
+    // §COMMIT-TAIL (prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): that memo was dropped on EVERY write, and ~40 readers
+    // follow each write (fold, Outliner, grid, history threads), so the first of them re-read every row: Terminal 35,552 rows, 127–230 ms
+    // per commit, and undo / delete paid it twice more through _allGeom(). Now ONE read of every GEOM row (active AND undone, with gid) is
+    // KEPT per db and maintained at OpLog's own writes — an insert appends the rows past the last id it saw (_rowsAfterInsert), an undone
+    // flip flips the flag (_rowsAfterFlip). Any other write to the db is caught by a token, SQLite's total_changes() on this connection
+    // recorded at every sync: a write OpLog did not make moves it and the next read rebuilds (§OPS-CACHE read why=foreign-write).
+    // sql.js db.export() closes and re-opens the connection, which resets that counter, so export is watched on the db (_watchDb): it
+    // re-arms the token when the read was current, and drops the read when it was not. _geomOps() derives the active list from the kept
+    // read — a NEW array per change, so a caller holding the previous one keeps its snapshot.
+    _rows: null,
+    _tc(db) { try { return db.exec('SELECT total_changes()')[0].values[0][0]; } catch (e) { return -1; } },
+    _watchDb(db) {
+      if (!db || db.__opsWatched) return db;
+      const self = this, ex = db.export;
+      db.export = function () {
+        const C = self._rows, mine = !!(C && C.db === db), sync = mine && C.tc === self._tc(db);
+        const bytes = ex.apply(this, arguments);
+        if (mine && self._rows === C) { if (sync) C.tc = self._tc(db); else { self._rows = null; self._opsCache = null; console.log(TAG + ' §OPS-CACHE dropped (export after a write OpLog did not make)'); } }
+        return bytes;
+      };
+      db.__opsWatched = true;
+      return db;
+    },
+    _rowsRead(db, where) {
+      const r = db.exec("SELECT id, op_type, parameters, op_hash, undone, gid FROM kernel_ops WHERE " + GEOM + (where ? ' AND ' + where : '') + " ORDER BY id");
+      return !r.length ? [] : r[0].values.map(v => { const p = JSON.parse(v[2]); return { id: v[0], undone: v[4], gid: v[5], op: { id: v[0], op_type: v[1], parameters: p, parent: p.parent, op_hash: v[3] } }; });
+    },
+    _maxId(db) { const r = db.exec('SELECT MAX(id) FROM kernel_ops'); return (r.length && r[0].values[0][0]) || 0; },
+    _rowsFresh(db) { const C = this._rows; return !!(C && C.db === db && C.tc === this._tc(db)); },
+    // otherRev: moves whenever rows OTHER than the kept GEOM rows may have changed (a foreign write, a new db, an OpLog insert or flip that
+    // touched a non-GEOM row) — a reader of non-GEOM rows (the BOM tree's BOM_REPARENT rows) keys on it instead of re-querying every paint
+    _otherRev: 0,
+    otherRev() { if (!this.db) return -1; this._rowsGet(); return this._otherRev; },
+    _rowsGet() {
+      const db = this.db, C = this._rows;
+      if (C && C.db === db && C.tc === this._tc(db)) return C;
+      this._otherRev++;
+      const why = !C ? 'first' : C.db !== db ? 'new-db' : 'foreign-write';
+      const t0 = performance.now();
+      this._watchDb(db);
+      const all = this._rowsRead(db);
+      this._rows = { db, all, maxId: this._maxId(db), tc: this._tc(db) };
+      this._opsCache = null;
+      console.log(TAG + ' §OPS-CACHE read rows=' + all.length + ' why=' + why + ' ms=' + (performance.now() - t0).toFixed(1));
+      return this._rows;
+    },
+    // after commitGroup: C0 = the kept read when it was current BEFORE the write (else null). Append the rows past its last id.
+    _rowsAfterInsert(db, C0) {
+      if (!C0 || this._rows !== C0 || C0.db !== db) { this._rows = null; this._opsCache = null; return; }
+      const add = this._rowsRead(db, 'id > ' + C0.maxId);
+      if (add.length) C0.all = C0.all.concat(add);
+      if (db.exec('SELECT COUNT(*) FROM kernel_ops WHERE id > ' + C0.maxId)[0].values[0][0] !== add.length) this._otherRev++;   // a non-GEOM row came in too
+      if (C0.signed != null) C0.signed += db.exec('SELECT COUNT(*) FROM kernel_ops WHERE id > ' + C0.maxId + ' AND sig IS NOT NULL')[0].values[0][0];
+      C0.maxId = this._maxId(db); C0.tc = this._tc(db); this._opsCache = null;
+    },
+    // the signed-row count commit() reports: counted once per read, then grown by the rows each insert added
+    _signedCount(db) {
+      const C = this._rows, cur = !!(C && C.db === db && C.tc === this._tc(db));
+      if (cur && C.signed != null) return C.signed;
+      const n = db.exec("SELECT COUNT(*) FROM kernel_ops WHERE sig IS NOT NULL")[0].values[0][0];
+      if (cur) C.signed = n;
+      return n;
+    },
+    _rowsAfterFlip(db, C0, ids, val) {
+      if (!C0 || this._rows !== C0 || C0.db !== db) { this._rows = null; this._opsCache = null; return; }
+      if (typeof window !== 'undefined' && window.__opsFlipDrop) { C0.tc = this._tc(db); this._opsCache = null; return; }   // W-COMMIT-TAIL RED control only: a missed flip
+      const on = new Set(ids.map(Number)); let hit = 0;
+      C0.all.forEach(r => { if (on.has(r.id)) { r.undone = val ? 1 : 0; hit++; } });
+      if (hit !== on.size) this._otherRev++;   // an id that is not a kept GEOM row was flipped (or does not exist)
+      C0.tc = this._tc(db); this._opsCache = null;
+    },
     _geomOps() {
-      if (this._opsCache && this._opsCacheDb === this.db) return this._opsCache;
-      const r = this.db.exec("SELECT id, op_type, parameters, op_hash FROM kernel_ops WHERE undone=0 AND " + GEOM + " ORDER BY id");
-      const out = !r.length ? [] : r[0].values.map(v => { const p = JSON.parse(v[2]); return { id: v[0], op_type: v[1], parameters: p, parent: p.parent, op_hash: v[3] }; });
+      if (this._opsCache && this._opsCacheDb === this.db && this._rowsFresh(this.db)) return this._opsCache;
+      const C = this._rowsGet(), out = [];
+      for (const r of C.all) if (!r.undone) out.push(r.op);
       this._opsCache = out; this._opsCacheDb = this.db;
       return out;
     },
@@ -312,9 +473,11 @@
       if (!this.db || !entries || !entries.length) return 0;
       this.db.run('CREATE TABLE IF NOT EXISTS geom_assets (hash TEXT PRIMARY KEY, data TEXT NOT NULL)');
       const plain = (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v); let bytes = 0, n = 0;
+      const C0 = this._rowsFresh(this.db) ? this._rows : null;   // §COMMIT-TAIL: geom_assets is not kernel_ops — the kept read stays current
       this.db.run('BEGIN');
-      try { entries.forEach(e => { if (!e || !e.hash) return; const d = JSON.stringify(e, plain); this.db.run('INSERT OR IGNORE INTO geom_assets (hash, data) VALUES (?, ?)', [e.hash, d]); bytes += d.length; n++; }); this.db.run('COMMIT'); }
+      try { entries.forEach(e => { if (!e || !e.hash) return; const d = JSON.stringify(e, plain); DictSave.insertIgnore(this.db, 'geom_assets', { hash: e.hash, data: d }); bytes += d.length; n++; }); this.db.run('COMMIT'); }
       catch (err) { this.db.run('ROLLBACK'); throw err; }
+      if (C0 && this._rows === C0) C0.tc = this._tc(this.db);
       console.log(TAG + ' §GEOM-ASSETS stored meshes=' + n + ' bytes=' + bytes);
       return n;
     },
@@ -327,30 +490,85 @@
       console.log(TAG + ' §GEOM-ASSETS restored meshes=' + r[0].values.length);
     },
 
-    async _foldUpto(upto) {
+    async _foldUpto(upto, opts) {
       this._registerStoredGeometry();   // §L35
       const ops = this._geomOps();
       const n = upto == null ? ops.length : Math.max(0, Math.min(upto, ops.length));
       this._cursor = n;
-      return window.Bonsai.foldChainToScene(ops.slice(0, n));
+      return window.Bonsai.foldChainToScene(ops.slice(0, n), opts);
+    },
+
+    // §RELOAD-FOLD (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §6 — Witness: W-RELOAD-FOLD): the real meshes the log's inserts name that this page
+    // has not registered (a resident's meshes arrive with its geo db, AFTER the saved log is loaded). {named, missing, fids}.
+    _missingGeometry(ops) {
+      const L = window.Bonsai && window.Bonsai.library, named = new Set(), miss = new Set(); let fids = 0;
+      for (const o of ops) {
+        if (o.op_type !== 'GEOM_INSERT') continue;
+        const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters;
+        if (!P || !P.realGeomHash || P.anchorOnly) continue;
+        named.add(P.realGeomHash);
+        if (!(L && L.hasRealGeometry && L.hasRealGeometry(P.realGeomHash))) { miss.add(P.realGeomHash); fids++; }
+      }
+      return { named: named.size, missing: miss.size, fids };
+    },
+    // A LOAD fold (restore / reload / importBytes / setModelKey): the bytes just came from storage or a file. It never rejects its caller —
+    // the Open chain that fetches the geometry and re-folds runs AFTER it (setModelKey(...).then), so a throw here left the building undrawn.
+    // The kernel builds what it can ({load:true}: a worker failure is logged and the host path still drawn; a missing mesh stays refused).
+    async _loadFold(upto, why) {
+      this._registerStoredGeometry();   // §L35: a log that carries its meshes registers them first
+      const ops = this._geomOps(), n = upto == null ? ops.length : Math.max(0, Math.min(upto, ops.length));
+      const m = this._missingGeometry(ops.slice(0, n));
+      console.log(TAG + ' §RELOAD-FOLD why=' + why + ' key=' + this._KEY + ' ops=' + n + ' named=' + m.named + ' missing=' + m.missing + ' fids=' + m.fids +
+        (m.missing ? ' (not drawn until their geometry registers — never a box)' : ''));
+      let res;
+      try { const r = await this._foldUpto(upto, { load: true }); res = Object.assign({}, r, { missing: m.missing }); }
+      catch (e) {
+        console.error(TAG + ' §RELOAD-FOLD fold-fail why=' + why + ' key=' + this._KEY + ' ' + ((e && e.message) || e) + ' (the log is kept; the next fold retries)');
+        res = { solids: 0, triangleCount: 0, failed: String((e && e.message) || e), missing: m.missing };
+      }
+      // §6.4 (SPEC_INCREMENTAL_FOLD.md — Witness: W-DXF-RELOAD-DOUBLE O): the load never rejects, so its OUTCOME is data its caller reads
+      // (the boot restore states a model it could not rebuild, §L35) — one owner for every load path
+      const reason = res.workerFail || res.failed || null;
+      this.lastLoad = { why, ops: n, missing: m.missing, fids: m.fids, workerFail: res.workerFail || null, failed: res.failed || null, reason };
+      console.log(TAG + ' §RELOAD-FOLD outcome why=' + why + ' ok=' + !reason + (reason ? ' reason=' + reason : ''));
+      return res;
+    },
+    // §RELOAD-FOLD (§6.2 item 4, §L35 for residents): the bytes of a Native .db that carries the registered real mesh of every insert its log
+    // names (geom_assets), so the file folds in a page that never opened the building. Written into a COPY of the exported bytes: the live
+    // op-log (and so its autosave) is not grown. Returns {bytes, stored}; stored = 0 → the bytes are returned unchanged.
+    withNamedGeometry(bytes) {
+      const L = window.Bonsai && window.Bonsai.library, SQL = window.SQL;
+      if (!bytes || !L || !L.realGeometryEntry || !SQL || !SQL.Database) return { bytes, stored: 0 };
+      const db = new SQL.Database(bytes);
+      try {
+        let have = new Set();
+        try { const r = db.exec('SELECT hash FROM geom_assets'); if (r.length) have = new Set(r[0].values.map(v => v[0])); } catch (e) { }
+        const want = new Set();
+        const r = db.exec("SELECT parameters FROM kernel_ops WHERE op_type='GEOM_INSERT'");
+        if (r.length) r[0].values.forEach(v => { try { const P = JSON.parse(v[0]); if (P && P.realGeomHash && !P.anchorOnly && !have.has(P.realGeomHash)) want.add(P.realGeomHash); } catch (e) { } });
+        const entries = []; want.forEach(h => { const e = L.realGeometryEntry(h); if (e) entries.push(e); });
+        if (!entries.length) return { bytes, stored: 0 };
+        const prev = this.db; this.db = db;   // storeRealGeometry writes this.db: point it at the copy for this one call
+        let n = 0; try { n = this.storeRealGeometry(entries); } finally { this.db = prev; }
+        return { bytes: db.export(), stored: n };
+      } finally { db.close(); }
     },
 
     // Commit a feature as a SIGNED op-group into the kernel_ops chain, verify, then fold the log to scene.
     async commit(op, opts) {
       const db = await this._ensureDb();
+      this._refuseIfBroken();
       const baseTs = 1700000000000 + this._n * 1000;          // deterministic ts (no Date.now → replay-stable)
       const gid = 'geom-grp-' + (++this._n);
+      const C0 = this._rowsFresh(db) ? this._rows : null;     // §COMMIT-TAIL: the kept read, if current before this write
       const res = await window.KernelOps.commitGroup(db, [{ op_type: op.op_type, params: op.parameters }], { gid, baseTs });
       if (!res.committed) throw new Error('commitGroup rejected: ' + res.reason);
-      // §OUTLINER-STALL: invalidate the _geomOps() memo RIGHT HERE, at the actual DB write — this.db is a
-      // mutable SQL.js Database mutated IN PLACE (commitGroup's INSERT doesn't change object identity), so
-      // clearing only in _emit() is too late for the _foldUpto()/this.length calls a few lines below, which
-      // run BEFORE _emit() in this same function and would otherwise reuse a stale (possibly pre-seed empty)
-      // cached array keyed to this same db object.
-      this._opsCache = null;
+      // §OUTLINER-STALL: bring the _geomOps() read up to date RIGHT HERE, at the actual DB write — this.db is a mutable SQL.js Database
+      // mutated IN PLACE, and the _foldUpto()/this.length calls below run BEFORE _emit(). §COMMIT-TAIL: append, not re-read.
+      this._rowsAfterInsert(db, C0);
       const rowId = res.ids[res.ids.length - 1];
-      const v = await window.KernelOps.verifyChain(db);
-      const signed = db.exec("SELECT COUNT(*) FROM kernel_ops WHERE sig IS NOT NULL")[0].values[0][0];
+      const v = await this._verifyAfterCommit(db);            // §2 V-INCR: only the rows added since the last verified point
+      const signed = this._signedCount(db);                   // §COMMIT-TAIL: kept with the read, not a 35k-row COUNT per commit
       this._lastTip = v.tip;
       // OPTIMISTIC APPEND (responsiveness): a LEAF feature (extrude/sweep/poly — not a GEOM_CUT, which mutates
       // a parent in place) renders by authoring ONLY the new op and appending its mesh — O(1) — instead of
@@ -372,7 +590,7 @@
       // EXCLUDED — each references a `parent` and MUTATES that solid in place (same class as GEOM_CUT/
       // GEOM_FILLET, checked against the same file's buildSolids() parent-lookup branches for each), so they
       // must take the authoritative re-fold like GEOM_CUT/GEOM_FILLET do, not the optimistic leaf append.
-      const LEAF = op.op_type === 'GEOM_EXTRUDE' || op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_SWEEP' || op.op_type === 'GEOM_LOFT' || op.op_type === 'GEOM_REVOLVE';
+      const LEAF = op.op_type === 'GEOM_EXTRUDE' || op.op_type === 'GEOM_EXTRUDE_POLY' || op.op_type === 'GEOM_SWEEP' || op.op_type === 'GEOM_LOFT' || op.op_type === 'GEOM_REVOLVE' || op.op_type === 'GEOM_WALL' || op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF' || op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM' || op.op_type === 'GEOM_STAIR';   // §WALL: a drawn wall is a self-contained leaf (no parent); §SLAB/§ROOF likewise
       if (!LEAF) {
         r = await this._foldUpto();                              // mutates a referenced solid → authoritative re-fold
       } else {
@@ -381,6 +599,7 @@
         r = { solids: this._cursor, triangleCount: ad.triangleCount, appended: true };
       }
       this._emit();
+      this._scheduleIdleVerify();
       console.log(TAG + ' commit rowId=' + rowId + ' op=' + op.op_type +
         (op.parameters && op.parameters.parent != null ? ' parent=' + op.parameters.parent : '') +
         ' verify=' + v.ok + ' tip=' + (v.tip || '').slice(0, 12) + ' signed=' + signed + ' tris=' + r.triangleCount);
@@ -395,15 +614,18 @@
     async commitGesture(opsArray) {
       const db = await this._ensureDb();
       if (!opsArray || !opsArray.length) return { ids: [], verify: true };
+      this._refuseIfBroken();
       const baseTs = 1700000000000 + this._n * 1000;
       const gid = 'gesture-grp-' + (++this._n);
+      const C0 = this._rowsFresh(db) ? this._rows : null;     // §COMMIT-TAIL
       const res = await window.KernelOps.commitGroup(db, opsArray, { gid, baseTs });
       if (!res.committed) throw new Error('commitGroup rejected: ' + res.reason);
-      this._opsCache = null;                                   // §OUTLINER-STALL: see commit()'s identical comment
-      const v = await window.KernelOps.verifyChain(db);
+      this._rowsAfterInsert(db, C0);                           // §OUTLINER-STALL / §COMMIT-TAIL: see commit()
+      const v = await this._verifyAfterCommit(db);             // §2 V-INCR
       this._lastTip = v.tip;
       const r = await this._foldUpto();                        // a gesture mutates prior solids → authoritative re-fold
       this._emit();
+      this._scheduleIdleVerify();
       console.log(TAG + ' commitGesture gid=' + gid + ' ops=' + res.ids.length + ' verify=' + v.ok + ' tip=' + (v.tip || '').slice(0, 12));
       return { ids: res.ids, id: res.ids[res.ids.length - 1], gid, verify: v.ok, tip: v.tip, ...r };
     },
@@ -427,16 +649,19 @@
       opts = opts || {};
       const db = await this._ensureDb();
       if (!opsArray.length) return { ids: [], idempotent: false };
+      this._refuseIfBroken();
       const baseTs = 1700000000000;                           // fixed → deterministic seed-row timestamps (replay-stable)
+      const C0 = this._rowsFresh(db) ? this._rows : null;     // §COMMIT-TAIL
       const res = await window.KernelOps.commitGroup(db, opsArray, { gid, baseTs });
       if (!res.committed) throw new Error('commitSeedGroup rejected: ' + res.reason);
-      this._opsCache = null;   // §OUTLINER-STALL: see commit()'s identical comment — must precede _foldUpto() below
+      this._rowsAfterInsert(db, C0);   // §OUTLINER-STALL / §COMMIT-TAIL: see commit() — must precede _foldUpto() below
       if (!res.idempotent) this._n = Math.max(this._n, res.ids.length);   // push future geom-grp gids past the seed
       const doVerify = opts.verify !== false;
-      const v = doVerify ? await window.KernelOps.verifyChain(db) : { ok: res.committed, tip: res.tip, skipped: true };
+      const v = doVerify ? await this._verifyAfterCommit(db) : { ok: res.committed, tip: res.tip, skipped: true };   // §2 V-INCR
       this._lastTip = v.tip;
-      await this._foldUpto();                                 // redraw the chain → the seeded boxes appear, gizmo-ready
+      if (opts.fold !== false) await this._foldUpto();        // redraw the chain → the seeded boxes appear, gizmo-ready (fold: false = more of the same building follows at once)
       this._emit();                                           // persist mo_<building> + notify (autosave)
+      if (doVerify) this._scheduleIdleVerify();
       console.log(TAG + ' commitSeedGroup gid=' + gid + ' ops=' + res.ids.length + ' verify=' + (doVerify ? v.ok : 'SKIPPED(trusted commitGroup, tip=' + String(v.tip).slice(0, 12) + '…)') + ' idempotent=' + !!res.idempotent);
       return { ids: res.ids, idempotent: !!res.idempotent };
     },
@@ -454,10 +679,9 @@
     // is NOT part of the signed payload (verifyChain never reads it), so the append-only chain stays valid and
     // every "edit" is reversible — features are hidden/shown, never rewritten. Invariant kept: never leave an
     // ACTIVE child (GEOM_CUT/FILLET/…) whose referenced parent is undone (that would break the fold).
+    // §COMMIT-TAIL: from the kept read (_rowsGet), fresh records per call — undo / redo / deletePlan read them as a snapshot
     _allGeom() {
-      const r = this.db.exec("SELECT id, op_type, parameters, undone, gid FROM kernel_ops WHERE " + GEOM + " ORDER BY id");
-      if (!r.length) return [];
-      return r[0].values.map(v => { const p = JSON.parse(v[2]); return { id: v[0], op_type: v[1], parent: p.parent, undone: v[3], gid: v[4] }; });
+      return this._rowsGet().all.map(r => ({ id: r.id, op_type: r.op.op_type, parent: r.op.parent, undone: r.undone, gid: r.gid, p: r.op.parameters }));
     },
     // §P8 (RESUME_MODELLER_POLISH_BATCH.md — Witness: W-GESTURE-UNDO): ONLY a 'gesture-grp-*' gid undoes/
     // redoes as one unit — one user gesture, one Ctrl+Z. Every other gid keeps the one-row behaviour: the
@@ -466,17 +690,64 @@
     // §OUTLINER-STALL: the other real mutation primitive (delete/undo/redo all funnel through this) — invalidate
     // here too, same reason as commit()/commitSeedGroup(): this.db is mutated in place, cache must clear at the
     // write, not deferred to _emit() (which runs after the callers' own _foldUpto()).
-    _setUndone(ids, val) { if (ids.length) { this.db.run("UPDATE kernel_ops SET undone=" + (val ? 1 : 0) + " WHERE id IN (" + ids.join(',') + ")"); this._opsCache = null; } },
+    // §COMMIT-TAIL: the kept read flips the same flags (no re-read)
+    _setUndone(ids, val) {
+      if (!ids.length) return;
+      const db = this.db, C0 = this._rowsFresh(db) ? this._rows : null;
+      db.run("UPDATE kernel_ops SET undone=" + (val ? 1 : 0) + " WHERE id IN (" + ids.join(',') + ")");
+      this._rowsAfterFlip(db, C0, ids, val);
+    },
 
-    // Delete ONE feature (+ its children that reference it as parent) — soft, reversible via redo.
-    async deleteFeature(featureId) {
+    // §DELETE-HOST (prompts/SPEC_INCREMENTAL_FOLD.md §7 — Witness: W-DELETE-HOST; owner 2026-12-12 "Go with the crowd"): what deleting
+    // these features undoes, read without writing. A deleted host takes what rides it (Bonsai.relations.rideClosure — the ONE relation
+    // source, never re-derived here) and every deleted feature takes its own hole: the GEOM_CUT tied to it (P.slide.fillingFid), the cut
+    // its link row names (index().viaOf), the seeded opening element its pair names (pairs[].opening → the §ARC-1 bridge). Rows = each
+    // feature's creating row + every active row whose parent is that feature (today's rule, per feature) + each hole cut + every active
+    // row naming that cut (P.cutId: cut-move / cut-resize), so no active cut-move names an undone cut. No relation index → today's rows.
+    deletePlan(fidOrFids) {
+      const sel = [].concat(fidOrFids).filter(f => f != null);
+      const out = { selected: sel, fillings: [], holes: [], openings: [], rows: [] };
+      if (!this.db || !sel.length) return out;
+      // §COMMIT-TAIL: one pass, each row's id stringified once (Terminal: 35k active rows, the plan ran ~100 ms twice per delete)
+      const S = String, active = [], creating = new Set(), activeIds = new Set();
+      for (const o of this._allGeom()) { if (o.undone) continue; o._s = S(o.id); active.push(o); activeIds.add(o._s); if (o.parent == null) creating.add(o._s); }
+      const R = window.Bonsai && window.Bonsai.relations, idx = R && R.index ? R.index() : null, fbg = window.__arcFidByGuid || null;
+      const feats = new Set(sel.map(S));
+      sel.forEach(s => (R && R.rideClosure ? R.rideClosure(s) : []).forEach(k => { if (creating.has(S(k)) && !feats.has(S(k))) { feats.add(S(k)); out.fillings.push(k); } }));
+      const cuts = new Set(), tieOf = c => !c.p ? null : c.p.stair != null ? c.p.stair : c.p.slide ? c.p.slide.fillingFid : null, tied = active.filter(o => o.op_type === 'GEOM_CUT' && tieOf(o) != null);   // §STAIR-HOLE (SPEC_STAIRS.md §3a): a stair takes its holes
+      const isActive = id => activeIds.has(S(id));   // §COMMIT-TAIL: a set, not a scan per lookup
+      Array.from(feats).forEach(f => {
+        tied.forEach(c => { if (S(tieOf(c)) === f) cuts.add(S(c.id)); });
+        const via = idx && idx.viaOf ? idx.viaOf[f] : null;
+        if (via != null && isActive(via)) cuts.add(S(via));
+        if (idx && idx.pairs && fbg) idx.pairs.forEach(p => {
+          if (S(p.child) !== f || p.opening == null) return;
+          const of = fbg[p.opening];
+          if (of != null && creating.has(S(of)) && S(of) !== S(p.host) && !feats.has(S(of))) { feats.add(S(of)); out.openings.push(of); }
+        });
+      });
+      out.holes = active.filter(o => cuts.has(o._s)).map(o => o.id);
+      const rows = new Set(sel);
+      active.forEach(o => {
+        if (feats.has(o._s) && creating.has(o._s)) rows.add(o.id);
+        else if (o.parent != null && feats.has(S(o.parent))) rows.add(o.id);
+        else if (cuts.has(o._s) || (o.p && o.p.cutId != null && cuts.has(S(o.p.cutId)))) rows.add(o.id);
+      });
+      out.rows = sel.concat(Array.from(rows).filter(id => sel.indexOf(id) < 0).sort((a, b) => a - b));
+      return out;
+    },
+    // Delete feature(s) — soft, reversible (one history node, modeller_history.js GEOM_DELETE). §DELETE-HOST: a host takes its fillings
+    // and their holes; a door / window takes its own hole; anything else undoes exactly the rows it did before (itself + its children).
+    async deleteFeature(fidOrFids) {
       if (!this.db) return { deleted: [] };
-      const kids = this._allGeom().filter(o => o.parent === featureId && !o.undone).map(o => o.id);
-      const ids = [featureId, ...kids];
+      const plan = this.deletePlan(fidOrFids), ids = plan.rows;
       this._setUndone(ids, 1);
       await this._foldUpto(); this._emit();
-      console.log(TAG + ' delete feature=' + featureId + (kids.length ? ' +kids[' + kids + ']' : '') + ' active=' + this.length);
-      return { deleted: ids };
+      const kids = ids.filter(id => plan.selected.indexOf(id) < 0);
+      console.log(TAG + ' delete feature=' + plan.selected.join(',') + (kids.length ? ' +kids[' + kids + ']' : '') + ' active=' + this.length);
+      if (plan.fillings.length || plan.holes.length || plan.openings.length) console.log('§DELETE-HOST feature=' + plan.selected.join(',') + ' fillings=[' + plan.fillings + '] holes=[' + plan.holes +
+        '] openings=[' + plan.openings + '] rows=' + ids.length + ' (one undo step)');
+      return { deleted: ids, fillings: plan.fillings, holes: plan.holes, openings: plan.openings };
     },
     // §MHIST-ROWS (modeller_history.js): id-TARGETED flip of EXACTLY these rows, same fold+emit tail as delete/undo/redo.
     // Required because redo() is NOT the inverse of deleteFeature(): both leave `undone=1` and redo() picks the LOWEST-id
@@ -501,6 +772,7 @@
       const active = this._allGeom().filter(o => !o.undone && !(own && own.has(o.id)));
       if (!active.length) return { undone: null };
       const topRow = active[active.length - 1], top = topRow.id;
+      if (/^(arcseed|strseed|strwalk)-/.test(String(topRow.gid || ''))) return { undone: null };   // the opened building itself is not an edit: nothing left to take back
       const ids = this._isGestureGid(topRow.gid) ? active.filter(o => o.gid === topRow.gid).map(o => o.id) : [top];
       this._setUndone(ids, 1);
       await this._foldUpto(); this._emit();
@@ -538,12 +810,19 @@
     // W-BONSAI-MOVE: net translation applied to a feature by its ACTIVE GEOM_MOVE rows (parent===id). Read-only,
     // used by the Outliner so a moved insert's row shows the new grid ref (its signed GEOM_INSERT.placement is
     // never rewritten — the move is a separate signed row, a pure fold override like LOD).
+    // §COMMIT-TAIL (SPEC_INCREMENTAL_FOLD.md §8): the per-parent sums are built once per active list (the Outliner asks once per row; each
+    // ask scanned every op — Terminal: 35k ops × the Components rows, per paint). Same sums, same order of addition.
     moveDeltaFor(id) {
       const o = { dx: 0, dy: 0, dz: 0 };
       if (!this.db) return o;
-      this._geomOps().forEach(op => {
-        if (op.op_type === 'GEOM_MOVE' && op.parent === id) { const p = op.parameters; o.dx += p.dx || 0; o.dy += p.dy || 0; o.dz += p.dz || 0; }
-      });
+      const ops = this._geomOps();
+      if (!this._mvMemo || this._mvMemo.ops !== ops) {
+        const by = new Map();
+        for (const op of ops) if (op.op_type === 'GEOM_MOVE') { const p = op.parameters, a = by.get(op.parent) || by.set(op.parent, { dx: 0, dy: 0, dz: 0 }).get(op.parent); a.dx += p.dx || 0; a.dy += p.dy || 0; a.dz += p.dz || 0; }
+        this._mvMemo = { ops, by };
+      }
+      const a = this._mvMemo.by.get(id);
+      if (a) { o.dx = a.dx; o.dy = a.dy; o.dz = a.dz; }
       return o;
     },
 
@@ -552,7 +831,7 @@
       const r = this.db.exec("SELECT id FROM kernel_ops WHERE " + GEOM + " ORDER BY id LIMIT 1");
       if (!r.length) return { ok: true };
       const id = r[0].values[0][0];
-      this.db.run("UPDATE kernel_ops SET parameters = ? WHERE id = ?", [JSON.stringify({ tampered: true }), id]);
+      DictSave.update(this.db, 'kernel_ops', { parameters: JSON.stringify({ tampered: true }) }, { id: id });
       return window.KernelOps.verifyChain(this.db);
     }
   };

@@ -25,5 +25,7 @@ const lv0 = f.find(x => /FLOOR_00/.test(x.name)), moved = f.map(x => x === lv0 ?
 const o2 = I.convert(I.readSheets(moved), {});
 check('L3 CONTROL', 'a level with neither a rectangle nor a datum is no longer refused', !o2.verdict && (o2.refused || []).some(r => /is not a drawn elevation boundary/.test(r.reason)), JSON.stringify(o2.refused || 'no refusal').slice(0, 200));
 const o3 = I.convert(I.readSheets(files(dx)), {});
-check('L4 DUPLEX', 'a Duplex storey has no drawn rectangle or datum', !!o3.verdict && o3.ST.every(s => s.levelDrawn.length > 0 && s.levelDatum.length > 0), o3.ST ? o3.ST.map(s => s.level + ':rect' + s.levelDrawn.length + '/datum' + s.levelDatum.length).join(' ') : 'refused');
+// the foundation plan (FLOOR_T_FDN, round trip G5, bim-ootb #4021; nightly 2026-12-14) is a storey of FOOTINGS: it has no wall rectangle to start at its level, only the datum. Every other storey keeps both.
+const fdn = s => /FLOOR_T_FDN/.test(s.sheet || '');
+check('L4 DUPLEX', 'a Duplex storey has no drawn rectangle or datum (a foundation plan: no rectangle, the datum)', !!o3.verdict && o3.ST.filter(s => !fdn(s)).length >= 2 && o3.ST.every(s => s.levelDatum.length > 0 && (s.levelDrawn.length > 0 || fdn(s))), o3.ST ? o3.ST.map(s => s.level + (fdn(s) ? '(foundation)' : '') + ':rect' + s.levelDrawn.length + '/datum' + s.levelDatum.length).join(' ') : 'refused');
 console.log('SUMMARY fail=' + fail); process.exit(fail ? 1 : 0);

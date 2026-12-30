@@ -25,6 +25,34 @@ Every rule below is the owner's own (source in brackets). A change needs the own
 **Already built — reuse, never redo:** WO-35 #3536 the Requests toolbar on EVERY window (legacy WRequest: counts, restricted Request window, New Request prefilled as `MRequest.newRequest`) · WO-36 #3547 one home = the ERP's signed ledger · WO-15 #3531 report -> Updates / TaskStatus / Reported -> Verify · WO-25/26 missions from the Project Order · WO-28 #3532 site progress fold in the model · WO-40/44/50 clash share / Reply / open -> Request thread · dashboard goal "Total Open Service Requests" on r_request (`capex/tests/witness_goal_store.js`). Owner: *"the Request connection was established earlier after SYSNOVA, so check not to redo again"*.
 **The third lens — the welcome panel (owner, 2026-12-09: *"Request naturally appears in Idempiere calendar in its welcome panel. It has issue tracker model that is useful to fulfil the reporting layers"*):** legacy draws open Requests on the **Calendar** gadget by DateNextAction / DateStartPlan / DateCompletePlan / StartTime / EndTime, coloured by the Request Type's HeaderColor / ContentColor (`org.adempiere.ui.zk/.../dashboard/DPCalendar.java:285-296`), and counts my open Requests due today in **Activities** (`DPActivitiesModel.getRequestCount`, :59-65). So every Request Type (Site Task, Pick Task, daily record, delay) lands on the calendar in its own colour on its date = the site diary, planned vs actual (plan dates vs CloseDate), and the person's queue — no new report. **Twin gap (measured 2026-12-09):** both gadgets are "Not ported yet" on the twin's Home (`erp/overlay/home.js:202`, `§DASH-UNPORTED kind=calendar|activities`) — a divergence to close on OUR side (TWIN rule), as generic home-gadget kinds, never per window. Queued after the pick PR.
 
+## ▶▶ RESUME NL — 2026-12-12 (owner checks done inside the PERF session; read this, then the 2026-12-09 block below for the older state)
+**Landed / in this PR:** (1) **"off" = Talk off any time** (#3955 MERGED) · (2) **FREE WALK moment** (walk mode, no route: move = one
+Drive-Thru step, go = glide until stop, left/right turn on a desktop walk only, nothing else heard; W-FREE-WALK 6/0 red 3/3; 14 NL
+regressions PASS) · (3) **mic opened WITHOUT echo cancellation** (Android Chrome put Talk audio in CALL mode → "fixed level", volume keys on
+the call stream; `?aec=1` = old way; proof is a real phone only) · (4) **hold-to-talk on the dot** (no pill on screen → the dot grows to
+"Hold to talk" while the app speaks; P-HOLD-DOT). Sections: "OWNER CHECK 2026-12-12", "FREE WALK moment", "VOLUME + HOLD WHILE SPEAKING".
+**Open, in order:** (a) the owner's phone: is the voice louder / do the volume keys work with `aec=0` (if recognition gets worse from the
+app hearing itself, the half-duplex mute is the place to look, not AEC) · (b) **LTU + Talk** is a memory problem, not a voice one: free
+the Vosk model on Talk OFF (open since 12-08), then measure LTU phone heap with Talk on · (c) a synthetic-voice run for "off" (confusable
+"off"/"up" in a camera moment) · (d) the NEXT 6 construction chain + older list below, unchanged.
+**⚡ PERF NOTES — do not break these (perf lane = bim-compiler `prompts/BROWSER_SCALE_GROWTH.md` WI-8 + `prompts/MOBILE_PERF.md`):**
+- **Talk is the heaviest optional feature on a phone:** Vosk ~257 MB in the tab + 62 MB audio (P-VOSK-MEM) on top of the model; LTU phone
+  heap 1,477 MB, Hospital 692–853 MB. Talk is ON by default on a phone → any new voice feature states its heap cost (§ line with
+  `performance.memory`), and nothing new may load at boot (W-BOOT-WEIGHT ratchet: eager JS within 1 % of `scripts/boot_weight_baseline.json`;
+  long code comments count — keep them short, history goes in this file).
+- **Loading is time-budgeted now** (`viewer/streaming.js`): `A.streamTick` = steps of `STREAM_STEP` 250 until `?streamBudget` (50 ms) is
+  spent; a progressive flush runs ALONE in its frame (`§FLUSH_OWN_FRAME`); flush points pinned (500, then every 6,000). **Never put
+  stream-END work into `_flushInstanced` above the `§STREAM_END_ONCE` gate** — it is also the per-6,000 flush (that bug froze phones mid-load
+  with MEP smoothing). Voice work at "the model is ready" belongs after `§CONTRACT_CHECK` / `§STREAM_END_ONCE`.
+- **BatchedMeshes grow across flushes** (`§BATCH_APPEND`, #3939): `bm.geometry` is REPLACED when it grows (three r186 `setGeometrySize`)
+  — never cache a BatchedMesh's geometry/attributes across a stream; `_batchMeta[bm.id]` is extended, not replaced. (A follow-up keeps
+  16-bit-index meshes ≤ 65,535 vertices and shrinks the growth slack at stream end — branch `perf/wi8-d4a-shrink`.)
+- **Phone 'o' (nav-LOD + room occlusion) auto-on at > 2,000 elements is NOT shipped**: built on `perf/phone-auto-occlusion`, but the
+  headless phone run hung for 30 min after it engaged on Schependomlaan — must be explained first (perf lane). Talk's walk words do not
+  depend on it.
+- **One headless browser at a time** on this machine (other sessions share it; CPU renderer only, never beside the owner's GPU tab);
+  timing claims need the same window for A and B.
+
 ## ▶▶ RESUME NL — START HERE (state 2026-12-09 CLOSE; read the two ⚖ LOCKED blocks above FIRST)
 **DONE + LIVE:** (A) `feat/talk-hands-free` = **#3857 MERGED** (head ebe34c30, merge 079ae506), deployed, **live viewer sw v1944** verified (live `find_talk.js` carries trl-ready / talk_listening / talk_at_clash / "clash joined"; live `i18n/ms_MY.json` talk_pill = pill_talk = "Cakap"). Witnesses: P-RAIL-COVER 8/0 red 4/4 · P-AR-PANELS 12/0 red 4/4 · P-TALK-CAM 10/0 red 4/4 · P-WALK-THERE 13/13 + 5/7 mutants on the page (walkThereHeard closes the page — a harness limit; it + clearResets judged by W-WALK-THERE W1/W7) · W-VIEWER-I18N PASS 91/0 · node set 15/15 PASS post-merge.
 **DONE 1 — (B) landed as `feat/pick-talk-land`** (B's 20 commits cherry-picked onto fresh main + 2 fixes the landed tree exposed: L1 a witness setup, L2 the status line now follows a language switch — section "LANDING `feat/pick-talk` on main" at the end of this file, with its RESULT). **#3860 MERGED** (head 6427d87e, merge 3d4aaaa0; fast-checks + e2e + live-json-editor green), Pages deploy 48283404599 success, **live viewer sw v1956 / modeller sw v352** verified by grep on github.io (find_talk PICK_RE, wh_walk setQty, mission_processor prepareMovementMission, locale_loader _trlSet + refmt=, streaming _trlSet on ui_status_done + ui_active_done, ms_MY talk_menu_pick). CI also needed `internal/APP_SURFACE.md` regenerated (`node scripts/gen_app_surface.js`, W-CODEFACTS-APPDEF): do that in any PR that adds `APP.*` fields. Open from the landing: the Modeller Upgrade pill's 3 uncatalogued strings (W-MODELLER-I18N 38/19, pre-existing #3238) · the +32.1 MB phone heap at pick 3 (under budget, untraced). The old branch `feat/pick-talk` is superseded (its 20 commits are in main via #3860), not deleted.
@@ -861,3 +889,66 @@ B was cherry-picked onto fresh `origin/main` as `feat/pick-talk-land` (20 commit
 **Witnesses (each names its issue, a mutant that FAILS):** W-LOC-OVERLAY gains **L4** — the device registered NOT live (the page's state); the walk opens: 0 pushes; the first bin confirmed (the voice-check yes) -> `§HUD_DEVICE live why=bin-voice-check` once, the strip of the CURRENT step pushed at once; L3 (every later step's strip) unchanged. MUT `noLiveAtBin` (wh_walk.js scanInput without the go-live) -> L3 + L4 FAIL. **W-ANCHOR-READ** gains **A-LIVE** — through the REAL anchor_read.js + hud_cue.js goLive on a stub page: a known label -> live once (`why=label-qr`); a refused label -> still not live. MUT `liveOnAnyRead` (go-live before the consumer decides) -> A-LIVE FAILS. The real pages: the film's take (PART 10) logs `§FILM_GLASSES push` on the GardenWorld page for the strip and the `{ doc }`.
 **Second defect, same dry run (spec BEFORE code, same branch):** WHAT'S HERE's own header says it gathers "the OPEN clash run's clashes", but `clashItems()` (`viewer/whats_here.js:95-99`) reads `A._currentClashes`, which `measure.js` `_dismissClashes` (:1057-1085) never clears — it only sets `_clashRevealActive = false`. So a label read AFTER the clash list was closed still said "There are 2 clashes here … Do you want to share this clash?" (dry run 2, HHS, the stop-to-work spot): a closed list's clash offered for sharing. **Fix:** `clashItems()` returns nothing unless `A._clashRevealActive` (the run is open). **Witness:** W-HERE-OFFERS **O8** — the REAL whats_here.js over a clash row with the list dismissed -> 0 clashes in the turn; the same row with the list open -> 1 (population not empty). MUT `closedRunCounts` (the guard removed) -> O8 FAILS.
 **RESULT ✅ 2026-12-10 (logs read: `viewer/tests/witness_loc_overlay.log`, `witness_anchor_read.log`, `witness_here_offers.log`; the film's dry runs 3-5):** `§W-LOC-OVERLAY checks=4 fail=0 red=4/4 verdict=PASS` (L4: open live=false pushes=0 → `§HUD_DEVICE live why=bin-voice-check` once + the strip [A 101, A 101]; RED noLiveAtBin caught) · `§W-ANCHOR-READ checks=8 fail=0 red=5/5 verdict=PASS` (A8: known label → live once `why=label-qr`, refused → not live; RED liveOnAnyRead caught) · `§W-HERE-OFFERS checks=8 fail=0 red=6/6 verdict=PASS` (O8: dismissed → 0, open → 1; RED closedRunCounts caught). Regressions PASS: W-QR-ANCHOR-PICK 4/0 · W-PICK-TALK 11/0 · W-HUD-CUE 58/0 11/11 · W-WALK-THERE 8/0 · W-SIGNPOST-WALK 6/0 · W-SIM-READERS 5/0 · W-STOP-WORK 5/0 · W-WHATS-HERE 5/0 · W-WALK-STEPS 4/0 · W-WALK-QUIET 4/0 · W-PICK-MISSION 5/0 · W-SHARD 4/0 · `gen_manifest --check` PASS. **Real pages** (film dry runs, headless software GL, both phones offline): GardenWorld `§HUD_DEVICE live why=label-rfid` at the gate, then the glasses got strip / arrow / strip / `{"doc":"Purchase Order 800001"}` (before: 0 pushes, `§LOC_OVERLAY … pushed=false`); HHS `§HUD_DEVICE live why=label-nfc` at the NFC tap; the stop-to-work read after the list was closed now says "You are at Pipe Types:Standard. Are you stopping to work here?" (before: "There are 2 clashes here … Do you want to share this clash?") → `§STOP_WORK show disc=MEP`. **Open, stated:** when a route door sits at the clash (0.78 m), the walk-there arrival line and WHAT'S HERE's turn start in the same millisecond (dry run 2: two `§FILM_TTS start` at t=28.96) — two voice lines at once; not fixed here.
+
+## OWNER CHECK 2026-12-12 — three NL issues (asked in the perf session, not a new 'resume NL'; owner: "it can bite perf")
+Owner, verbatim: *"check also resume NL that it works badly for LTU (it is off be dafault due to heavy mem hog). Also it cannot turn
+itself off easily by any voice command. Should he 'Off' one word for ease. And during Walk, it still talks as if you are on Menu, when it
+should only accept Go, Move, within Walk commands or layers."*
+1. **"Off" — SPEC + BUILT (this PR).** Was: `nl/voice.js` `MENU_OFF = ['off','close']` = close the MENU only (the mic stays on); the mic
+   went off only on "thanks"/"thank you" or a tap. Now: `off` is an ANY-TIME word (`VOCAB.anytime`) = the same as a tap on the Talk icon
+   (`endMic('off')` → "Listening off. Tap Talk to speak again."), in every moment incl. the voice's walk and the Menu; `close` alone closes
+   the Menu. Not remembered across loads (a tap still writes the device's ON/OFF choice; a phone starts Talk again next load).
+   W-VOICE-PKG 13/0 red 17/17 (P1 idle list now holds `off`; P8 + "off" idle and "off" mid-walk after the offer is said); regressions
+   PASS: W-VOICE, W-NL-WALK 14/0, W-FIND-TALK 15/0, W-MENU-ROUND 13/0 (M12 still finds off + close in the Menu), W-NL-LAYERS 11/0,
+   W-NL-MISS 10/0, W-NL-CLASHLIST 12/0, W-TALK-CORE 7/0. Untested: a real voice saying "off" (Vosk synthetic run not re-done; the
+   confusable review — "off" vs "up" in a camera moment — is NOT done).
+2. **Walk mode listens as if on the Menu — FOUND, NOT BUILT (owner decision needed).** `viewer/find_talk.js` `momentNow()` narrows the
+   recogniser only for walk-there (the route) and camera motion; plain Walk mode (`A.walkModeActive`) is not a moment, so the Menu /
+   Find words stay live. And every camera word stops itself at once in Walk mode (`viewer/scene.js` `A.camMove`:
+   `if (A.walkModeActive) return A.camMoveStop('walk')`): today NO spoken word moves the walker. Building the Walk moment needs what
+   "go" / "move" DO in free walking (no route): owner's call.
+3. **LTU works badly with Talk on — MEASURED FACTS, NOT FIXED.** Talk costs ~257 MB in the tab + 62 MB audio service (P-VOSK-MEM,
+   `prompts/NL_VOICE.md` "Vosk memory cost"); LTU_AHouse phone-path heap 1,477 MB (bim-compiler `prompts/BROWSER_SCALE_GROWTH.md`
+   matrix). The listed fix "free the Vosk model on Talk OFF" is still open. Today's perf work also helps LTU on a phone (stream budget,
+   flush frame, phone auto-occlusion, NORM16 pending) — a measured LTU + Talk phone run is the next step, not done here.
+
+## FREE WALK moment — SPEC (2026-12-12; owner chose: "go" walks on until "stop", "move" = one step, "left"/"right" turn, "stop" halts — "Agree with 1, layered narrow vocab simplicity")
+**Issue (OWNER CHECK 2026-12-12 item 2):** in Walk mode with no route, `momentNow()` returns null → the recogniser holds the Menu / Find
+words, and `A.camMove` stops itself in walk mode → no spoken word moves the walker. What filming solved (and is live) is the WALK THERE
+moment (`wtTerms`: move / go = one Drive-Thru step on a route); free walking was never a moment (searched: no unpushed branch, no dirty
+worktree, film scripts only drive walk there).
+**Moment:** `freeWalk()` = the page says walk mode is on (`o.walkModeOn`) AND not walk-there AND not a pick walk. The closed list:
+`move`, `go`, `stop`, + `left` / `right` ONLY when the walk is not steered by the phone's orientation (`o.walkCanTurn`; on a phone the
+device orientation owns the view — `main.js` "nothing may overwrite the quaternion after this" — so turning by voice would be undone),
++ the any-time words (help / menu / shutdown / thanks / off + sound). No Menu / Find term is heard while walking; "menu" (any-time)
+is the way out.
+**Actions (page, `viewer/find_talk.js` hooks → `viewer/walk.js`'s own Drive-Thru):** `move` = one step (`walkStepCount++`,
+`A.advanceWalkStep()`, = a tap on the Drive-Thru button) · `go` = glide = the button HELD (a step every 150 ms) until `stop`, walk mode
+ends, a screen touch, or 60 s · `left` / `right` = turn 30°. While gliding `walkingNow()` = 'walking' (no silence line, P1) and "stop"
+acts at any confidence (the existing moving rule). Log: `§FREE_WALK word= action=` and `§FREE_WALK glide end why=`.
+**Witness W-FREE-WALK (node, the real facade, a stub page):** walk mode on → `momentNow()` = move/go/stop (+ left/right only with
+`walkCanTurn`), no Menu term; "move" → exactly one step; "go" → gliding, "stop" → stopped; walk mode off → moment gone (null).
+Mutants that must FAIL: `freeWalkIgnored` (no moment), `goIsStep`, `turnOnPhone`.
+
+## VOLUME + HOLD WHILE SPEAKING — SPEC (2026-12-12; owner: "increase also its NL volume or allow it to be controlled by the speaker volume. It seems fixed level. Also the hold-talk back to make it listen midway is not visible to hold as barging in won't happen while it is talking.")
+**Volume — found:** the page already speaks at the maximum it can set (`nl/voice.js` `devicePrefs` default `vi` = 4 → volume 1.0;
+"louder"/"softer" step 0.2–1.0 within that). The fixed level comes from the phone, not from us: `nl/voice_vosk.js:67` opens the mic with
+`echoCancellation: true`; on Android Chrome an echo-cancelled capture puts the audio in voice-CALL mode (the volume keys act on the call
+stream, speech plays at call level). Talk is half-duplex already (`A.muted` drops what is heard while it speaks; a hold cuts the speech
+first), so echo cancellation buys nothing. **Change:** open the mic with `echoCancellation: false` (noise suppression kept); `?aec=1`
+restores the old constraint (A/B on a real phone). Log `§NL_VOICE mic aec=0|1`. **Proof:** a real Android phone only (headless cannot
+show audio routing) — the owner's ear + `§NL_VOICE mic aec=0`; a node check pins the constraint.
+**Hold while speaking — found:** `holdToTalk` is attached only to the Talk PILL (`viewer/find_talk.js` `attachHold`); when no pill is on
+screen (walking, rail folded, audio size) the only control is the 12-px listening dot, whose tap = stop — nothing to hold, so no barge-in.
+**Change:** the same `NLVoice.holdToTalk` is attached to the dot; while the app SPEAKS and the dot is the visible control, the dot grows
+into a labelled "Hold to talk" button (`talk_hold`, already translated); a tap still = stop (the helper swallows the click after a hold).
+**Witness W-HOLD-DOT (node, page DOM stub over the real find_talk.js mount is heavy → judged in the real page by a headless probe):**
+dot has the hold handler; speaking + no pill → dot shows "Hold to talk" and is ≥ 40 px; a hold on it cuts the speech (`§NL_VOICE hold
+start cut=true`) and listens.
+**RESULT 2026-12-12 (FREE WALK + VOLUME + HOLD, one PR):** W-FREE-WALK 6/0 red 3/3 (before: walk mode heard "clash"/"share"…; after:
+move/go/stop + any-time only, left/right only on a desktop walk) · NL regressions PASS (voice_pkg, voice, nl_walk, find_talk, audio_mode,
+menu_round, nl_layers, nl_miss, nl_clashlist, talk_core, walk_quiet, walk_steps, talk_default, pick_talk, walk_there) · **P-HOLD-DOT PASS**
+H1/H2/H3 red caught — and it FOUND the real cause of "not visible to hold": while Talk speaks, its caption (`#find-talk-line`, z 211,
+top 84–90 px) sat ON TOP of the dot (`elementFromPoint` = the caption) → now the hold button is z 212 and the caption moves below it
+(`body.find-talk-hold`). A touch-hold on it: `§NL_VOICE hold start cut=true` + speech cut. Mic `echoCancellation:false` (`?aec=1` = old):
+no headless proof possible — the owner's phone decides. Also: "help" opens the Menu = the pill comes back (hold already lives there).

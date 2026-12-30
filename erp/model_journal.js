@@ -196,6 +196,18 @@
     getSummary: function (trx, jb) { return (jb.documentno == null ? '' : jb.documentno) + ': TotalDr=' + (jb.totaldr == null ? '0' : jb.totaldr) + ' TotalCR=' + (jb.totalcr == null ? '0' : jb.totalcr) + ' (#' + jBatchJournals(trx, jb).length + ')' + (jb.description ? ' - ' + jb.description : ''); }
   };
 
+  // ══ model hooks (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.1): the ONE ports of MJournal / MJournalLine beforeSave + afterSave (model_trade.js) on EVERY save, not only in the import ══
+  function g6n1Break() { return typeof process !== 'undefined' && process.env && process.env.G6N1_BREAK === '1'; }   // falsifier (bridge GLJ arm): the line hook does not run
+  ML.registerModel('gl_journal', {
+    beforeSave: function (trx, j, isNew, old) { return T._jBeforeSave(trx, ML.legacyCtx(trx), ML.rowView(j), isNew, old); },   // MJournal.beforeSave :299-381
+    afterSave: function (trx, j) { T._jUpdateBatch(trx, j); return null; },                                                      // :383-388 afterSave -> updateBatch
+    afterDelete: function (trx, j) { T._jUpdateBatch(trx, j); return null; }                                                     // :391-396
+  });
+  ML.registerModel('gl_journalline', {
+    beforeSave: function (trx, l, isNew, old) { return g6n1Break() ? null : T._jlBeforeSave(trx, ML.legacyCtx(trx), ML.rowView(l), isNew, old); },   // MJournalLine.beforeSave :299-338
+    afterSave: function (trx, l) { T._updateJournalTotal(trx, l.gl_journal_id); return null; },                                  // :341-346 afterSave -> updateJournalTotal
+    afterDelete: function (trx, l) { T._updateJournalTotal(trx, l.gl_journal_id); return null; }                                 // :349-354
+  });
   ML.registerDocAction('gl_journal', MJournal);
   ML.registerDocAction('gl_journalbatch', MJournalBatch);
   return { MJournal: MJournal, MJournalBatch: MJournalBatch };

@@ -27,6 +27,19 @@ function setupHelpers(A) {
     return result;
   };
 
+  // ── A.keepInstanceMatrix(mesh, entry, i) ──────────────────────────────────
+  // §INSTANCE_ORIGINAL: the one place an instance's own matrix is remembered for a later restore. A zero-scale live
+  // matrix means it is hidden right now: never recorded, so the saved one stays. A visible one is where the instance
+  // is now (it may have been moved since): recorded. Callers call it before they hide.
+  let _km = null;   // made on first use: THREE is loaded after this setup on some pages
+  A.keepInstanceMatrix = function(mesh, entry, index) {
+    if (!_km) _km = new THREE.Matrix4();
+    mesh.getMatrixAt(index, _km);
+    const k = _km.elements;
+    if (k[0] || k[1] || k[2] || k[4] || k[5] || k[6] || k[8] || k[9] || k[10]) (entry._origMatrix || (entry._origMatrix = new THREE.Matrix4())).copy(_km);
+    return entry._origMatrix || null;
+  };
+
   // ── A.filterInstancedMesh(mesh, filterFn) ─────────────────────────────────
   // Show/hide individual instances via zero-scale matrix (S232 pattern).
   // filterFn(meta) → true = visible, false = hidden
@@ -44,10 +57,7 @@ function setupHelpers(A) {
         if (meta[i]._origMatrix) mesh.setMatrixAt(i, meta[i]._origMatrix);
         anyVisible = true;
       } else {
-        if (!meta[i]._origMatrix) {
-          meta[i]._origMatrix = new THREE.Matrix4();
-          mesh.getMatrixAt(i, meta[i]._origMatrix);
-        }
+        A.keepInstanceMatrix(mesh, meta[i], i);
         mesh.setMatrixAt(i, _zero);
       }
     }
@@ -521,10 +531,10 @@ function setupHelpers(A) {
       '&tgt=' + tgt.x.toFixed(2) + ',' + tgt.y.toFixed(2) + ',' + tgt.z.toFixed(2);
     if (opts.guid) deepLink += '&guid=' + opts.guid;
 
-    A.db.run('INSERT INTO issue_snags (guid, ifc_x, ifc_y, ifc_z, cam_x, cam_y, cam_z, tgt_x, tgt_y, tgt_z, label, deep_link, clash_pair) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [opts.guid || null, opts.ifc_x || 0, opts.ifc_y || 0, opts.ifc_z || 0,
-       cam.x, cam.y, cam.z, tgt.x, tgt.y, tgt.z,
-       opts.label || '', deepLink, opts.clashPair || null]);
+    DictSave.insert(A.db, 'issue_snags', {
+      guid: opts.guid || null, ifc_x: opts.ifc_x || 0, ifc_y: opts.ifc_y || 0, ifc_z: opts.ifc_z || 0,
+      cam_x: cam.x, cam_y: cam.y, cam_z: cam.z, tgt_x: tgt.x, tgt_y: tgt.y, tgt_z: tgt.z,
+      label: opts.label || '', deep_link: deepLink, clash_pair: opts.clashPair || null });
 
     A._renderSnagStamps();
     A.showQRShare(deepLink, opts.label);

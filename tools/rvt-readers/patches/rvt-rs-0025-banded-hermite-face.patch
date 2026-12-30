@@ -1,0 +1,548 @@
+# ⚠ DO NOT REMOVE — patch 0025 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S (upstream ships Hermite faces off; see 0005). Not reported upstream.
+# WHAT:  src/research/native_parametric_mesh.rs: a trimmed Hermite face whose grid would pass 100,000 cells is meshed as whole cells of the surface's own knots, and a band
+#        between them and the outline, triangulated from the outline's own points (earcut, then edges flipped to Delaunay). Its knots keep it within 0.005 ft (1.5 mm) of the surface.
+#        No point is put on the outline, so a neighbour across an edge meets the points it has. Every other face is meshed as before.
+# WHY:   each point of an outline was a cut across the whole face: one great roof asked for 63.7 million triangles, passed the limit of 0005, and was not drawn at all.
+# STOPS: outline points that go in no triangle, an area that is not the outline's, triangles that do not settle: the face is refused, as before.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-ROOF-RUNAWAY.
+# TEST:  four unit tests in the patch (mod banded).
+diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
+index 14a1a192..e5d6d38d 100644
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -46,6 +46,9 @@ pub struct FaceGrid {
+     /// Whether the face's one trim loop is the rectangle `bounds`, so that the grid's
+     /// cells are the face's; then `loops` is empty.
+     pub rectangular: bool,
++    /// Whether the face is meshed by [`banded_cells`]: `u` and `v` then hold the surface's own
++    /// knots alone (bim-ootb patch 0025).
++    banded: bool,
+     repaired_hermite_perimeter: bool,
+     /// Where it is not, each trim loop as a closed polygon in the surface's
+     /// parameters (the first is the outer one, the others holes), its last point not
+@@ -220,6 +223,12 @@ fn ruled_rows(
+ 
+ /// The most steps a face's grid may have in one direction.
+ const AXIS_STEPS: f64 = 10_000.;
++/// The most cells the grid of a `HermiteSurf`'s trimmed face has while each point of its trim is
++/// a cut across the whole face. One over it is meshed by [`banded_cells`] on the surface's own
++/// knots, within [`BANDED_CHORD`] feet of it (bim-ootb patch 0025): a roof of 42 such faces asked
++/// for 63.7 million triangles where Revit's own body has 162,992.
++const BANDED_CELLS: usize = 100_000;
++const BANDED_CHORD: f64 = 0.005;
+ 
+ /// The most steps [`ruled_rows`] walks for one component, over all of its faces.
+ const ROW_STEPS: f64 = 100_000.;
+@@ -1804,9 +1813,20 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+     .into_iter()
+     .chain(hermite_v.iter().copied())
+     .collect();
++    let (mut u, mut v) = (axis(0, du, &trim_u)?, axis(1, dv, &trim_v)?);
++    let banded = !rectangular
++        && !hermite_u.is_empty()
++        && (u.len() - 1).saturating_mul(v.len() - 1) > BANDED_CELLS;
++    if banded {
++        let [own_u, own_v] = surface
++            .hermite_knots([min, max], BANDED_CHORD)?
++            .unwrap_or_default();
++        (u, v) = (axis(0, du, &own_u)?, axis(1, dv, &own_v)?);
++    }
+     Ok(FaceGrid {
+-        u: axis(0, du, &trim_u)?,
+-        v: axis(1, dv, &trim_v)?,
++        u,
++        v,
++        banded,
+         surface,
+         trim,
+         bounds: [min, max],
+@@ -1841,6 +1861,7 @@ pub(crate) fn mesh_grid(g: &ObjectGraph, fi: usize, grid: &FaceGrid) -> Result<P
+             [&grid.u, &grid.v],
+             &grid.chords,
+             &grid.plane_anchors,
++            grid.banded,
+             orient,
+             2_000_000,
+         )
+@@ -2537,6 +2558,343 @@ fn on_chords(
+     Ok(moved.then_some(placed))
+ }
+ 
++/// The region inside `loops` as whole cells of the grid where no loop comes near one, and a band
++/// between those cells and the loops, triangulated from the loops' own points and the cells'
++/// corners (bim-ootb patch 0025). No point is put on a loop: a neighbour across an edge meets the
++/// points it has. `scale` is the surface's length for a unit of `u` and of `v`.
++fn banded_cells(loops: &[Vec<[f64; 2]>], us: &[f64], vs: &[f64], scale: [f64; 2]) -> Result<TaggedCells> {
++    const NEAR: f64 = 0.25; // of a cell: how close a loop may come to a whole cell
++    let (nu, nv) = (us.len() - 1, vs.len() - 1);
++    ensure!(!loops.is_empty() && loops.iter().all(|r| r.len() >= 3), "a trim loop needs three points");
++    let at = |i: usize, j: usize| j * nu + i;
++    let mut whole = vec![true; nu * nv];
++    let low = |k: &[f64], x: f64| k.partition_point(|a| *a <= x).saturating_sub(1).min(k.len() - 2);
++    for ring in loops {
++        for i in 0..ring.len() {
++            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
++            let (i0, i1) = (low(us, a[0].min(b[0])).saturating_sub(1), (low(us, a[0].max(b[0])) + 1).min(nu - 1));
++            let (j0, j1) = (low(vs, a[1].min(b[1])).saturating_sub(1), (low(vs, a[1].max(b[1])) + 1).min(nv - 1));
++            for j in j0..=j1 {
++                for i in i0..=i1 {
++                    let (du, dv) = ((us[i + 1] - us[i]) * NEAR, (vs[j + 1] - vs[j]) * NEAR);
++                    let (lo, hi) = ([us[i] - du, vs[j] - dv], [us[i + 1] + du, vs[j + 1] + dv]);
++                    let (mut t0, mut t1, mut hit) = (0f64, 1f64, true);
++                    for k in 0..2 {
++                        let d = b[k] - a[k];
++                        if d.abs() < 1e-300 {
++                            hit &= a[k] >= lo[k] && a[k] <= hi[k];
++                        } else {
++                            let (x, y) = ((lo[k] - a[k]) / d, (hi[k] - a[k]) / d);
++                            t0 = t0.max(x.min(y));
++                            t1 = t1.min(x.max(y));
++                        }
++                    }
++                    if hit && t0 <= t1 {
++                        whole[at(i, j)] = false;
++                    }
++                }
++            }
++        }
++    }
++    let inside = |p: [f64; 2], ring: &[[f64; 2]]| {
++        let mut odd = false;
++        for i in 0..ring.len() {
++            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
++            if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
++                odd = !odd;
++            }
++        }
++        odd
++    };
++    // A row's untouched cells lie in runs between touched ones: one test serves a run.
++    for j in 0..nv {
++        let mut run: Option<bool> = None;
++        for i in 0..nu {
++            if !whole[at(i, j)] {
++                run = None;
++                continue;
++            }
++            let keep = *run.get_or_insert_with(|| {
++                let p = [(us[i] + us[i + 1]) / 2., (vs[j] + vs[j + 1]) / 2.];
++                loops.iter().filter(|r| inside(p, r)).count() % 2 == 1
++            });
++            whole[at(i, j)] = keep;
++        }
++    }
++    // No two whole cells meet at a corner alone.
++    loop {
++        let mut again = false;
++        for j in 1..nv {
++            for i in 1..nu {
++                let c = [at(i - 1, j - 1), at(i, j - 1), at(i - 1, j), at(i, j)].map(|k| whole[k]);
++                if c == [true, false, false, true] || c == [false, true, true, false] {
++                    let drop = if c[3] { at(i, j) } else { at(i - 1, j) };
++                    whole[drop] = false;
++                    again = true;
++                }
++            }
++        }
++        if !again {
++            break;
++        }
++    }
++    let mut points: Vec<[f64; 2]> = Vec::new();
++    let mut corner: std::collections::HashMap<(usize, usize), u32> = std::collections::HashMap::new();
++    let mut triangles: Vec<[u32; 3]> = Vec::new();
++    let mut rings: Vec<Vec<u32>> = Vec::new();
++    for ring in loops {
++        rings.push((0..ring.len()).map(|i| (points.len() + i) as u32).collect());
++        points.extend_from_slice(ring);
++    }
++    let mut next: BTreeMap<(usize, usize), (usize, usize)> = BTreeMap::new();
++    for j in 0..nv {
++        for i in 0..nu {
++            if !whole[at(i, j)] {
++                continue;
++            }
++            let mut id = |i: usize, j: usize| {
++                *corner.entry((i, j)).or_insert_with(|| {
++                    points.push([us[i], vs[j]]);
++                    points.len() as u32 - 1
++                })
++            };
++            let q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
++            triangles.push([q[0], q[1], q[2]]);
++            triangles.push([q[0], q[2], q[3]]);
++            let open = |i: Option<usize>, j: Option<usize>| match (i, j) {
++                (Some(i), Some(j)) if i < nu && j < nv => !whole[at(i, j)],
++                _ => true,
++            };
++            if open(Some(i), j.checked_sub(1)) { next.insert((i, j), (i + 1, j)); }
++            if open(Some(i + 1), Some(j)) { next.insert((i + 1, j), (i + 1, j + 1)); }
++            if open(Some(i), Some(j + 1)) { next.insert((i + 1, j + 1), (i, j + 1)); }
++            if open(i.checked_sub(1), Some(j)) { next.insert((i, j + 1), (i, j)); }
++        }
++    }
++    while let Some((&start, _)) = next.iter().next() {
++        let (mut ring, mut p) = (Vec::new(), start);
++        while let Some(q) = next.remove(&p) {
++            ring.push(corner[&p]);
++            p = q;
++        }
++        ensure!(p == start && ring.len() >= 4, "the whole cells' border is open");
++        rings.push(ring);
++    }
++    // The band: the even-odd region of all the rings.
++    let shapes: Vec<Vec<[f64; 2]>> = rings.iter().map(|r| r.iter().map(|&i| points[i as usize]).collect()).collect();
++    let within: Vec<Vec<usize>> = (0..rings.len())
++        .map(|r| (0..rings.len()).filter(|&q| q != r && inside(shapes[r][0], &shapes[q])).collect())
++        .collect();
++    let mut fixed: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
++    for ring in &rings {
++        for i in 0..ring.len() {
++            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
++            fixed.insert((a.min(b), a.max(b)));
++        }
++    }
++    for r in (0..rings.len()).filter(|&r| within[r].len() % 2 == 0) {
++        let holes: Vec<usize> = (0..rings.len()).filter(|&q| within[q].len() == within[r].len() + 1 && within[q].contains(&r)).collect();
++        let (mut ids, mut starts, mut all) = (bends(&points, scale, &rings[r]), Vec::new(), rings[r].clone());
++        for q in holes {
++            starts.push(ids.len() as u32);
++            ids.extend(bends(&points, scale, &rings[q]));
++            all.extend_from_slice(&rings[q]);
++        }
++        let mut out: Vec<u32> = Vec::new();
++        earcut::Earcut::new().earcut(ids.iter().map(|&i| { let p = points[i as usize]; [p[0] * scale[0], p[1] * scale[1]] }), &starts, &mut out);
++        let area = |t: [u32; 3]| {
++            let [a, b, c] = t.map(|i| points[i as usize]);
++            (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
++        };
++        let band: Vec<[u32; 3]> = out.chunks_exact(3).map(|t| [ids[t[0] as usize], ids[t[1] as usize], ids[t[2] as usize]]).map(|t| if area(t) < 0. { [t[0], t[2], t[1]] } else { t }).collect();
++        let mut mesh = Flips::new(&points, scale, band, &fixed);
++        mesh.settle_all()?;
++        // A point on a straight run of its ring was left out: it goes back on the edge that runs past
++        // it, which is one that a single triangle has and no ring does. Far apart ones first, and the
++        // triangles settled after each: all of them at once would fan out from one far corner.
++        let used: std::collections::HashSet<u32> = mesh.triangles.iter().flatten().copied().collect();
++        let mut border: std::collections::BTreeSet<(u32, u32)> = mesh.border();
++        let mut left: Vec<(u32, u32)> = all
++            .iter()
++            .filter(|i| !used.contains(i))
++            .enumerate()
++            .map(|(n, &i)| ((n as u32).reverse_bits(), i))
++            .collect();
++        left.sort_unstable();
++        let mut stuck = 0;
++        for (_, i) in left {
++            let p = points[i as usize];
++            let past = border.iter().filter_map(|&(a, b)| {
++                let (from, to) = (points[a as usize], points[b as usize]);
++                let d = [(to[0] - from[0]) * scale[0], (to[1] - from[1]) * scale[1]];
++                let e = [(p[0] - from[0]) * scale[0], (p[1] - from[1]) * scale[1]];
++                let long = d[0] * d[0] + d[1] * d[1];
++                let along = (e[0] * d[0] + e[1] * d[1]) / long;
++                let off = (e[0] * d[1] - e[1] * d[0]).abs() / long.sqrt();
++                (along > 0. && along < 1. && off <= 4. * STRAIGHT).then_some((off, a, b))
++            });
++            let Some((_, a, b)) = past.min_by(|x, y| x.0.total_cmp(&y.0).then((x.1, x.2).cmp(&(y.1, y.2)))) else {
++                stuck += 1;
++                continue;
++            };
++            mesh.split(a, b, i)?;
++            border.remove(&(a, b));
++            border.extend([(a, i), (i, b)].into_iter().filter(|&(a, b)| !fixed.contains(&(a.min(b), a.max(b)))));
++        }
++        ensure!(stuck == 0, "{stuck} outline points in no triangle of the band");
++        triangles.extend(mesh.triangles);
++    }
++    let covered: f64 = triangles.iter().map(|t| {
++        let [a, b, c] = t.map(|i| points[i as usize]);
++        ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])).abs() / 2.
++    }).sum();
++    let enclosed = enclosed_area(loops);
++    ensure!((covered - enclosed).abs() <= 1e-6 * enclosed.abs().max(1e-9), "the trim loops cross each other or themselves");
++    let tags = vec![None; points.len()];
++    Ok((points, triangles, tags))
++}
++
++/// How far, in feet, a ring's point may lie off the line between two others and be on it.
++const STRAIGHT: f64 = 1e-7;
++
++/// The points of `ring` where it bends: a point within [`STRAIGHT`] of the line past it would give
++/// a triangle with no area, which either way it turns folds over its neighbours on the surface.
++fn bends(points: &[[f64; 2]], scale: [f64; 2], ring: &[u32]) -> Vec<u32> {
++    let at = |i: usize| {
++        let p = points[ring[i % ring.len()] as usize];
++        [p[0] * scale[0], p[1] * scale[1]]
++    };
++    let on_line = |a: usize, b: usize| {
++        let (from, to) = (at(a), at(b));
++        let d = [to[0] - from[0], to[1] - from[1]];
++        let long = d[0].hypot(d[1]);
++        long > 0.
++            && (a + 1..b).all(|i| {
++                let e = [at(i)[0] - from[0], at(i)[1] - from[1]];
++                let along = (e[0] * d[0] + e[1] * d[1]) / long;
++                (e[0] * d[1] - e[1] * d[0]).abs() / long <= STRAIGHT && along > 0. && along < long
++            })
++    };
++    let n = ring.len();
++    let first = (0..n).find(|&i| !on_line(i + n - 1, i + n + 1)).unwrap_or(0);
++    let mut kept = vec![first];
++    while let Some(&last) = kept.last() {
++        let mut next = last + 1;
++        while next < first + n && on_line(last, next + 1) {
++            next += 1;
++        }
++        if next >= first + n {
++            break;
++        }
++        kept.push(next);
++    }
++    if kept.len() < 3 {
++        return ring.to_vec();
++    }
++    kept.into_iter().map(|i| ring[i % n]).collect()
++}
++
++/// Triangles, counter-clockwise in (u, v), whose edges are flipped until the two angles against
++/// each add up to no more than half a turn, in (u, v) scaled to lengths. An edge in `fixed` stays.
++struct Flips<'a> {
++    points: &'a [[f64; 2]],
++    scale: [f64; 2],
++    triangles: Vec<[u32; 3]>,
++    of: std::collections::HashMap<(u32, u32), usize>,
++    fixed: &'a std::collections::HashSet<(u32, u32)>,
++    budget: usize,
++}
++
++impl<'a> Flips<'a> {
++    fn new(
++        points: &'a [[f64; 2]],
++        scale: [f64; 2],
++        triangles: Vec<[u32; 3]>,
++        fixed: &'a std::collections::HashSet<(u32, u32)>,
++    ) -> Self {
++        let mut of = std::collections::HashMap::new();
++        for (t, tri) in triangles.iter().enumerate() {
++            for k in 0..3 {
++                of.insert((tri[k], tri[(k + 1) % 3]), t);
++            }
++        }
++        Self { points, scale, triangles, of, fixed, budget: 20_000_000 }
++    }
++
++    /// The edges that one triangle alone has and that are not fixed.
++    fn border(&self) -> std::collections::BTreeSet<(u32, u32)> {
++        let edges = self.of.keys().copied();
++        edges
++            .filter(|&(a, b)| !self.of.contains_key(&(b, a)) && !self.fixed.contains(&(a.min(b), a.max(b))))
++            .collect()
++    }
++
++    fn at(&self, i: u32) -> [f64; 2] {
++        let p = self.points[i as usize];
++        [p[0] * self.scale[0], p[1] * self.scale[1]]
++    }
++
++    fn put(&mut self, t: usize, tri: [u32; 3]) {
++        self.triangles[t] = tri;
++        for k in 0..3 {
++            self.of.insert((tri[k], tri[(k + 1) % 3]), t);
++        }
++    }
++
++    fn settle_all(&mut self) -> Result<()> {
++        let mut edges: Vec<(u32, u32)> = self.of.keys().copied().collect();
++        edges.sort_unstable();
++        self.settle(edges)
++    }
++
++    /// Put the point `i` on the edge from `a` to `b`, which one triangle alone has.
++    fn split(&mut self, a: u32, b: u32, i: u32) -> Result<()> {
++        let t = self.of.remove(&(a, b)).context("the edge a point goes on is gone")?;
++        let c = self.triangles[t].iter().copied().find(|&x| x != a && x != b);
++        let c = c.context("a triangle of two points")?;
++        self.triangles.push([i, b, c]);
++        self.put(t, [a, i, c]);
++        self.put(self.triangles.len() - 1, [i, b, c]);
++        self.settle(vec![(c, a), (b, c), (i, c)])
++    }
++
++    fn settle(&mut self, mut queue: Vec<(u32, u32)>) -> Result<()> {
++        let cross = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
++            (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
++        };
++        let angle = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
++            cross(o, a, b).atan2((a[0] - o[0]) * (b[0] - o[0]) + (a[1] - o[1]) * (b[1] - o[1]))
++        };
++        while let Some((a, b)) = queue.pop() {
++            ensure!(self.budget > 0, "the band's triangles do not settle");
++            self.budget -= 1;
++            if self.fixed.contains(&(a.min(b), a.max(b))) {
++                continue;
++            }
++            let (Some(&t), Some(&s)) = (self.of.get(&(a, b)), self.of.get(&(b, a))) else {
++                continue;
++            };
++            let other = |t: usize| self.triangles[t].iter().copied().find(|&x| x != a && x != b);
++            let (Some(c), Some(d)) = (other(t), other(s)) else {
++                continue;
++            };
++            let (pa, pb, pc, pd) = (self.at(a), self.at(b), self.at(c), self.at(d));
++            if angle(pc, pa, pb) + angle(pd, pb, pa) <= std::f64::consts::PI + 1e-9
++                || cross(pa, pd, pc) <= 0.
++                || cross(pd, pb, pc) <= 0.
++            {
++                continue;
++            }
++            self.of.remove(&(a, b));
++            self.of.remove(&(b, a));
++            self.put(t, [a, d, c]);
++            self.put(s, [d, b, c]);
++            queue.extend([(a, d), (d, b), (b, c), (c, a)]);
++        }
++        Ok(())
++    }
++}
++
+ /// The face's cells inside its trim loops (`trimmed_cells`), on the surface, with the
+ /// points on `chords` moved onto them where every triangle keeps its area
+ /// ([`on_chords`]). The triangles turn the way the grid's do for the same orientation.
+@@ -2546,6 +2904,7 @@ fn tessellate_trimmed(
+     [u_knots, v_knots]: [&[f64]; 2],
+     chords: &[[[f64; 2]; 2]],
+     plane_anchors: &BTreeMap<[i64; 2], [f64; 3]>,
++    banded: bool,
+     orient: bool,
+     max_vertices: usize,
+ ) -> Result<ParametricMesh> {
+@@ -2580,7 +2939,26 @@ fn tessellate_trimmed(
+             "shared plane anchor misses trim chord"
+         );
+     }
+-    let (points, cells, tags) = trimmed_cells_on(loops, u_knots, v_knots, &wanted)?;
++    let (points, cells, tags) = if banded {
++        let ends = |k: &[f64]| (k[0], k[k.len() - 1]);
++        let ((u0, u1), (v0, v1)) = (ends(u_knots), ends(v_knots));
++        let (u, v, hu, hv) = ((u0 + u1) / 2., (v0 + v1) / 2., (u1 - u0) / 1e3, (v1 - v0) / 1e3);
++        let at = surface.evaluate(u, v)?;
++        let rate = |p: [f64; 3], h: f64| {
++            (0..3).map(|k| (p[k] - at[k]).powi(2)).sum::<f64>().sqrt() / h
++        };
++        let scale = [
++            rate(surface.evaluate(u + hu, v)?, hu),
++            rate(surface.evaluate(u, v + hv)?, hv),
++        ];
++        ensure!(
++            scale.iter().all(|s| s.is_finite() && *s > 0.),
++            "a banded face has no length along an axis"
++        );
++        banded_cells(loops, u_knots, v_knots, scale)?
++    } else {
++        trimmed_cells_on(loops, u_knots, v_knots, &wanted)?
++    };
+     ensure!(
+         points.len() <= max_vertices && points.len() <= u32::MAX as usize,
+         "parametric mesh vertex budget exceeded"
+@@ -2660,6 +3038,100 @@ fn tessellate_trimmed(
+     })
+ }
+ 
++/// bim-ootb patch 0025.
++#[cfg(test)]
++mod banded {
++    use super::*;
++    use std::collections::HashMap;
++
++    fn knots(n: usize) -> Vec<f64> {
++        (0..=n).map(|i| i as f64 / n as f64).collect()
++    }
++    fn circle(n: usize, r: f64, turn: f64) -> Vec<[f64; 2]> {
++        (0..n)
++            .map(|i| turn * std::f64::consts::TAU * i as f64 / n as f64)
++            .map(|a| [0.5 + r * a.cos(), 0.5 + r * a.sin()])
++            .collect()
++    }
++    /// The edges that one triangle alone has.
++    fn border(triangles: &[[u32; 3]]) -> Vec<(u32, u32)> {
++        let mut seen: HashMap<(u32, u32), (usize, (u32, u32))> = HashMap::new();
++        for t in triangles {
++            for k in 0..3 {
++                let (a, b) = (t[k], t[(k + 1) % 3]);
++                seen.entry((a.min(b), a.max(b))).or_insert((0, (a, b))).0 += 1;
++            }
++        }
++        assert!(seen.values().all(|(n, _)| *n <= 2), "an edge of three triangles");
++        seen.into_values().filter(|(n, _)| *n == 1).map(|(_, e)| e).collect()
++    }
++
++    #[test]
++    fn the_border_is_the_loops_own_edges_and_the_area_is_theirs() {
++        // A plate with straight sides sampled finely (points on a straight run), and a round hole.
++        let side = |a: [f64; 2], b: [f64; 2]| {
++            (0..37).map(move |i| i as f64 / 37.).map(move |t| [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
++        };
++        let c = [[0.013, 0.02], [0.99, 0.031], [0.97, 0.98], [0.02, 0.96]];
++        let plate: Vec<_> = (0..4).flat_map(|i| side(c[i], c[(i + 1) % 4])).collect();
++        let loops = vec![plate, circle(61, 0.2, -1.)];
++        let (points, triangles, tags) = banded_cells(&loops, &knots(40), &knots(25), [30., 4.]).unwrap();
++        assert!(tags.iter().all(Option::is_none));
++        let n = loops[0].len() + loops[1].len();
++        let mut edges = border(&triangles);
++        edges.sort_unstable();
++        let mut own: Vec<(u32, u32)> = Vec::new();
++        let mut first = 0u32;
++        for ring in &loops {
++            let k = ring.len() as u32;
++            own.extend((0..k).map(|i| (first + i, first + (i + 1) % k)));
++            first += k;
++        }
++        own.sort_unstable();
++        assert_eq!(edges, own, "a point was put on a loop, or left out of it");
++        let area = |t: &[u32; 3]| {
++            let [a, b, c] = t.map(|i| points[i as usize]);
++            ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2.
++        };
++        assert!(triangles.iter().all(|t| area(t) > -1e-12), "a triangle turns the other way");
++        assert!((triangles.iter().map(area).sum::<f64>() - enclosed_area(&loops)).abs() < 1e-9);
++        assert!(triangles.len() < 2 * 40 * 25 + 4 * n, "{} triangles", triangles.len());
++    }
++
++    #[test]
++    fn a_long_straight_edge_makes_no_fan_from_one_far_corner() {
++        // 100 by 1, a point every 0.1 along the long sides: on a curved face a triangle as long as
++        // the face would cut across it.
++        let side = |v: f64| (0..1000).map(move |i| [0.0004 + 0.9992 * i as f64 / 1000., v]);
++        let mut ring: Vec<_> = side(0.1).collect();
++        ring.push([0.9996, 0.1]);
++        ring.extend(side(0.9).map(|p| [1. - p[0], p[1]]));
++        ring.push([0.0004, 0.9]);
++        let scale = [100., 1.];
++        let (points, triangles, _) = banded_cells(&[ring], &knots(200), &knots(8), scale).unwrap();
++        let far = |a: u32, b: u32| {
++            let (a, b) = (points[a as usize], points[b as usize]);
++            ((a[0] - b[0]) * scale[0]).hypot((a[1] - b[1]) * scale[1])
++        };
++        let longest = triangles.iter().map(|t| far(t[0], t[1]).max(far(t[1], t[2])).max(far(t[2], t[0])));
++        let longest = longest.fold(0., f64::max);
++        assert!(longest < 1.2, "an edge {longest:.1} long");
++    }
++
++    #[test]
++    fn a_face_narrower_than_a_cell_is_its_outline_alone() {
++        let strip = vec![[0.1, 0.501], [0.5, 0.502], [0.9, 0.501], [0.9, 0.509], [0.5, 0.511], [0.1, 0.509]];
++        let (points, triangles, _) = banded_cells(&[strip], &knots(10), &knots(10), [1., 1.]).unwrap();
++        assert_eq!((points.len(), triangles.len()), (6, 4));
++    }
++
++    #[test]
++    fn a_loop_that_crosses_itself_is_refused() {
++        let bow = vec![[0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.8]];
++        assert!(banded_cells(&[bow], &knots(20), &knots(20), [1., 1.]).is_err());
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::{

@@ -78,6 +78,10 @@ witness/
 IFC/KUL/*
 !IFC/KUL/README.md
 
+# The owner's local Revit / Navisworks files to open in the apps (private, never git/LFS; RVT/README.md).
+RVT/*
+!RVT/README.md
+
 # §PAGES-SERVES-THE-BRANCH 2026-09-04 — the two shipped agent downloads are TRACKED AGAIN, and the
 # reason is measured, not preference. GitHub Pages for this repo is build_type "legacy", source
 # {branch: main, path: /} — it publishes the TRACKED FILES ON MAIN, not the Actions artifact. So
@@ -101,9 +105,18 @@ capex/site_copy.json
 # F.21 slice 2: generated per machine (holds the absolute repo path for vscode:// links)
 devtools/hover/trace_index.json
 devtools/hover/erp_index.json
+devtools/code-facts/code_dictionary.bundle.mjs
 
 # node scripts/setup.js: the throwaway VS Code folders and cache (§F.39)
 .setup/
 
 # the owner's presenter clips (bim-compiler prompts/FILM_NARRATION.md §PRESENTER-OVERLAY): kept here for film builds, NEVER committed
 assets/presenter/
+
+# .rvt / .nwc readers source: fetched at pinned commits by tools/rvt-readers/fetch.sh (prompts/RVT_LANE.md §RVT-READERS-SOURCE), never committed
+tools/rvt-readers/src/
+
+# J6-L3 (bim-ootb #4243): the service workers are WRITTEN from <app>/sw.src.js (node scripts/gen_manifest.js --sw), never committed
+viewer/sw.js
+erp/sw.js
+modeller/sw.js

@@ -291,6 +291,8 @@
     if (A.askOnAnswer) { try { A.askOnAnswer(ans, sent); } catch (eT) { console.warn('§FIND_TALK_ERR ' + eT.message); } }   // §G18 (9)(c): a typed / tapped question is spoken while the Talk pill listens
     _vocab = null;   // a run can create data (e.g. the 4D timeline) — rebuild the vocabulary next time
     _render();
+    // §FILM-ASK-FIX F1: a new card lands under the list's fold — bring it into view. Here, not in _render: a redraw with no new answer keeps the user's scroll.
+    if (ui && ui.answers.lastElementChild) ui.answers.lastElementChild.scrollIntoView({ block: 'nearest' });
     return ans;
   }
 
@@ -446,7 +448,7 @@
         (sg.available ? '' : ' <span style="font-size:10px">— ' + _esc(sg.reason) + '</span>') + '</div>';
     }).join('') || '<div style="padding:6px 10px;font-size:11px;opacity:0.7">' + _esc(ui.hint || 'No question fits those words — try: cost MEP · schedule Level 1 · clash ARC MEP · largest room · exit · count') + '</div>';
     ui.answers.innerHTML = A.askAnswers.map(function (a, i) {
-      return '<div class="ask-card" style="margin:4px 10px;padding:6px 8px;border-left:3px solid ' + (BADGE[a.verdict] || '#999') + ';background:rgba(255,255,255,0.04);font-size:12px">' +
+      return '<div class="ask-card" style="margin:4px 10px;padding:6px 8px;border-left:3px solid ' + (BADGE[a.verdict] || '#999') + ';background:rgba(255,255,255,0.04);font-size:12px;overflow-wrap:anywhere">' +
         '<div style="opacity:0.7">' + (i + 1) + '. ' + _esc(a.question) + ' · <b style="color:' + (BADGE[a.verdict] || '#999') + '">' + a.verdict + '</b></div>' +
         '<div class="ask-summary">' + _esc(a.summary) + '</div>' +
         '<div style="opacity:0.5;font-size:10px">' + _esc((a.evidence || []).map(function (e) { return e.tag; }).filter(function (t, j, s) { return s.indexOf(t) === j; }).join(' ')) + '</div></div>';

@@ -25,7 +25,10 @@ try {
   console.log('[S220] §WORKER_SRC cdn unpkg');
 }
 console.log('[S220] §WORKER_LOADED web-ifc IIFE loaded, WebIFC=' + typeof WebIFC);
+importScripts('../common/ifc_storey_of.js');   // the owner of "on which storey": without it the import stops, it never gives a model with every storey 'Unknown'
 try { importScripts('ifc_declared_storeys.js'); } catch (eDS) { console.warn('§IFC_STOREYS_FAIL load ' + eDS.message); }   // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC)
+try { importScripts('standin_box.js'); } catch (eSB) { console.warn('§RVT_DECISIONS unavailable: standin_box.js failed to load ' + eSB.message); }   // §RVT-DECISION-LOG
+try { importScripts('../common/room_outline.js'); } catch (eRO) { console.warn('§IMPORT_SPACES room_outline.js failed to load ' + eRO.message + ' (rooms keep their box only)'); }   // §ROOM-OUTLINE
 try { importScripts('../common/georef_frame.js'); } catch (eGF) { console.warn('§GEOREF unavailable route=import: georef_frame.js failed to load ' + eGF.message); }   // §ONE-FRAME: the rebase rule + site facts, shared with the Modeller open route (required: the import refuses to run without it rather than silently skip the rebase)
 try { importScripts('../common/ifc_grid_read.js'); } catch (eGR) { console.warn('§IFC-GRID unavailable route=import: reader failed to load ' + eGR.message); }   // prompts/DISC_WALK_DRAWN_MAINS.md §4.2a
 try { importScripts('ifc_surface_names.js'); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL load ' + eSN.message); }   // §IFC_SURFACE_NAMES
@@ -61,7 +64,8 @@ const DISC_MAP = {
   IfcFlowController: 'MEP', IfcFlowMovingDevice: 'MEP', IfcFlowStorageDevice: 'MEP',
   IfcFlowTreatmentDevice: 'MEP', IfcEnergyConversionDevice: 'MEP',
   IfcDistributionElement: 'MEP', IfcDistributionFlowElement: 'MEP',
-  IfcDistributionControlElement: 'MEP',
+  IfcDistributionControlElement: 'MEP', IfcController: 'MEP', IfcSensor: 'MEP', IfcActuator: 'MEP', IfcFlowInstrument: 'MEP',
+  IfcProtectiveDeviceTrippingUnit: 'ELEC',
 };
 
 // Reverse lookup: IFCWALLSTANDARDCASE → IfcWallStandardCase (from DISC_MAP keys)
@@ -163,6 +167,10 @@ self.onmessage = async function(e) {
 
     // Phase 2: Parse IFC (10-30%)
     const data = new Uint8Array(arrayBuffer);
+    // §RVT-DEVICES-DRAWN R1: a file our .rvt reader wrote says so in its own header (FILE_NAME's originating system), or names the pset we inject there.
+    var _headTxt = new TextDecoder('latin1').decode(data.subarray(0, 4096));
+    var _psRvt = /FILE_DESCRIPTION\([^;]*RvtSavedParameters/.test(_headTxt);
+    var _rvtMade = _psRvt || /FILE_NAME\([^;]*'rvt-rs STEP writer'/.test(_headTxt);
     console.log('[S220] §PARSE_START size=' + (data.byteLength / 1024 / 1024).toFixed(1) + 'MB');
     var modelID;
     try {
@@ -304,70 +312,16 @@ self.onmessage = async function(e) {
       } catch(e) { /* skip */ }
     }
 
-    // Get containment (element → storey)
-    const elementToStorey = {};
-    const relLines = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE);
-    for (let i = 0; i < relLines.size(); i++) {
-      try {
-        const rel = ifcApi.GetLine(modelID, relLines.get(i));
-        const storeyId = rel.RelatingStructure ? rel.RelatingStructure.value : null;
-        const storeyName = storeyMap[storeyId] || 'Unknown';
-        if (rel.RelatedElements) {
-          for (let j = 0; j < rel.RelatedElements.length; j++) {
-            const elId = rel.RelatedElements[j].value;
-            elementToStorey[elId] = storeyName;
-          }
-        }
-      } catch(e) { /* skip */ }
-    }
+    // element → storey: contained, in a room, or part of an assembly (common/ifc_storey_of.js; W-IMPORT-STOREY)
+    const storeyOf = self.IfcStoreyOf.read(ifcApi, modelID, WebIFC), storeyNameOf = id => storeyMap[storeyOf.of(id).storey] || 'Unknown';
 
     // §S267: Extract IFC relationships for bom_tree (parent→child hierarchy)
     // Implementing S267_BOM_TREE_EXTRACTION.md §B — Witness: W-BOM-IFC-REL
     const bomTreeRels = [];
     const _idToGuid = {}; // expressID → guid, built later after elements collected
 
-    // IfcRelVoidsElement: wall → opening
-    try {
-      var voidRels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELVOIDSELEMENT);
-      for (let vi = 0; vi < voidRels.size(); vi++) {
-        try {
-          var vr = ifcApi.GetLine(modelID, voidRels.get(vi));
-          var parentId = vr.RelatingBuildingElement ? vr.RelatingBuildingElement.value : null;
-          var childId = vr.RelatedOpeningElement ? vr.RelatedOpeningElement.value : null;
-          if (parentId && childId) bomTreeRels.push({ parentId: parentId, childId: childId, relType: 'VOIDS' });
-        } catch(e) { /* skip */ }
-      }
-    } catch(e) { /* IFCRELVOIDSELEMENT not in schema */ }
-
-    // IfcRelFillsElement: opening → door/window
-    try {
-      var fillRels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELFILLSELEMENT);
-      for (let fi = 0; fi < fillRels.size(); fi++) {
-        try {
-          var fr = ifcApi.GetLine(modelID, fillRels.get(fi));
-          var openingId = fr.RelatingOpeningElement ? fr.RelatingOpeningElement.value : null;
-          var fillingId = fr.RelatedBuildingElement ? fr.RelatedBuildingElement.value : null;
-          if (openingId && fillingId) bomTreeRels.push({ parentId: openingId, childId: fillingId, relType: 'FILLS' });
-        } catch(e) { /* skip */ }
-      }
-    } catch(e) { /* IFCRELFILLSELEMENT not in schema */ }
-
-    // IfcRelAggregates: assembly → parts
-    try {
-      var aggRels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELAGGREGATES);
-      for (let ai = 0; ai < aggRels.size(); ai++) {
-        try {
-          var ar = ifcApi.GetLine(modelID, aggRels.get(ai));
-          var relObj = ar.RelatingObject ? ar.RelatingObject.value : null;
-          if (relObj && ar.RelatedObjects) {
-            for (let ri = 0; ri < ar.RelatedObjects.length; ri++) {
-              var relChild = ar.RelatedObjects[ri].value;
-              if (relChild) bomTreeRels.push({ parentId: relObj, childId: relChild, relType: 'AGGREGATES' });
-            }
-          }
-        } catch(e) { /* skip */ }
-      }
-    } catch(e) { /* IFCRELAGGREGATES not in schema */ }
+    // wall → opening, opening → door / window, assembly → parts: the pairs the storey owner read
+    [['VOIDS', storeyOf.voids], ['FILLS', storeyOf.fills], ['AGGREGATES', storeyOf.aggregates]].forEach(function (k) { k[1].forEach(function (p) { bomTreeRels.push({ parentId: p[0], childId: p[1], relType: k[0] }); }); });
 
     console.log('[S267] §BOM_TREE_RELS voids=' +
       bomTreeRels.filter(r => r.relType === 'VOIDS').length +
@@ -410,6 +364,9 @@ self.onmessage = async function(e) {
       // Note: IfcSpace + IfcSite excluded — render as solid boxes/terrain, obscure model
     ];
 
+    // §RVT-DEVICES-DRAWN R2: a reader-made file's control devices are collected too; any other file keeps the list above as it is.
+    if (_rvtMade) PRODUCT_TYPES.push(WebIFC.IFCSENSOR, WebIFC.IFCACTUATOR, WebIFC.IFCFLOWINSTRUMENT, WebIFC.IFCPROTECTIVEDEVICETRIPPINGUNIT);
+
     // Filter out undefined types (some IFC versions don't have all)
     const validTypes = PRODUCT_TYPES.filter(t => t !== undefined);
 
@@ -435,13 +392,15 @@ self.onmessage = async function(e) {
             guid: el.GlobalId ? el.GlobalId.value : 'GUID_' + id,
             ifcClass: ifcClass,
             name: el.Name ? el.Name.value : ifcClass + '_' + id,
-            storey: elementToStorey[id] || 'Unknown',
+            storey: storeyNameOf(id),
             discipline: classifyDisc(ifcClass, discFromFilename(filename), el.Name ? el.Name.value : ''),  // §FLOWTERM-REFINE
             material: '',
           });
         } catch(e) { /* skip unreadable */ }
       }
     }
+
+    console.log(self.IfcStoreyOf.line('import', filename, elements.map(function (e) { return storeyOf.of(e.expressID).route; })));
 
     // §S267: Resolve bomTreeRels expressIDs → GUIDs
     for (var ei = 0; ei < elements.length; ei++) {
@@ -489,8 +448,10 @@ self.onmessage = async function(e) {
 
     // §S274: Skip classes that never have renderable geometry — avoids 607 OOM-throw-catch cycles
     // on TerminalMerged.ifc (527 IfcFireSuppressionTerminal + 80 IfcAlarm = ~30s wasted).
-    var _SKIP_GEOM = { IfcFireSuppressionTerminal: 1, IfcAlarm: 1, IfcSensor: 1, IfcActuator: 1,
+    // §RVT-DEVICES-DRAWN R2: the list holds for an IFC file (the owner's decision, after the sweep); a reader-made file's devices have bodies and are drawn.
+    var _DEVICE_CLASSES = { IfcFireSuppressionTerminal: 1, IfcAlarm: 1, IfcSensor: 1, IfcActuator: 1,
       IfcController: 1, IfcFlowInstrument: 1, IfcProtectiveDeviceTrippingUnit: 1 };
+    var _SKIP_GEOM = _rvtMade ? {} : _DEVICE_CLASSES;
     var _skipCount = 0;
 
     // §IFC_SURFACE_NAMES: authored finish names (IfcSurfaceStyle per part, IfcMaterial per element) — was dropped (material_name NULL)
@@ -667,6 +628,11 @@ self.onmessage = async function(e) {
     if (_sn) { try { for (const el of elements) { var _r = IfcSurfaceNames.resolve(_sn, el.expressID); el.matName = _r.matName; el.surfParts = _r.parts; } console.log(IfcSurfaceNames.statsLine(_sn, elements)); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL resolve ' + eSN.message); } }
     if (_skipCount) console.log('[S220] §GEOM_FAST_SKIP classes=' + Object.keys(_SKIP_GEOM).join(',') + ' count=' + _skipCount + ' (no GetFlatMesh call — saves OOM cycles)');
     console.log('[S220] §GEOM_SUMMARY elements=' + elements.length + ' renderable=' + renderableElements.length + ' ghosts=' + ghosts.length + ' materials=' + matCount);
+    // §RVT-DEVICES-DRAWN R5: the import's total, judged. Found in the file against stored, by reason; a reader-made file may leave no device out.
+    var _devFound = elements.filter(function (el) { return _DEVICE_CLASSES[el.ifcClass]; }).length, _devStored = renderableElements.filter(function (el) { return _DEVICE_CLASSES[el.ifcClass]; }).length;
+    var _totVerdict = !_rvtMade ? 'NOT_JUDGED (class list in force)' : !_devFound ? 'NO-OP' : _devStored === _devFound ? 'PASS' : 'FAIL';
+    console[_totVerdict === 'FAIL' ? 'error' : 'log']('§IMPORT_TOTALS file=' + filename + ' reader_made=' + _rvtMade + ' found=' + elements.length + ' stored=' + renderableElements.length + ' left_out=' + ghosts.length +
+      ' by_class_list=' + _skipCount + ' no_shape_or_failed=' + (ghosts.length - _skipCount) + ' devices_found=' + _devFound + ' devices_stored=' + _devStored + ' verdict=' + _totVerdict);
 
     post('progress', 92, 'Building database — almost done...');
 
@@ -997,34 +963,42 @@ self.onmessage = async function(e) {
     // (still excluded from PRODUCT_TYPES above). Same frame as `transforms`, same table shape as the offline extractor.
     var spaces = [], spaceProps = [];
     (function () { try {   // own scope: this file reuses short var names across one long function
-      var _spT0 = Date.now(), _spIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSPACE), _spParent = {}, _spGuid = {}, _spBox = 0;
+      var _spT0 = Date.now(), _spIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCSPACE), _spGuid = {}, _spBox = 0, _spOl = 0, _spOlRefused = 0;
       var _idOf = function (o) { return o && o.value != null ? o.value : o; };
       var _txt = function (o) { return o && o.value != null ? String(o.value) : null; };
       if (_spIds.size() > 0) {
-        bomTreeRels.forEach(function (r) { if (r.relType === 'AGGREGATES' && storeyMap[r.parentId]) _spParent[r.childId] = storeyMap[r.parentId]; });
         for (var _si = 0; _si < _spIds.size(); _si++) {
           var _spId = _spIds.get(_si), _sp = ifcApi.GetLine(modelID, _spId), _guid = _txt(_sp.GlobalId);
           if (!_guid) continue;
           _spGuid[_spId] = _guid;
           var _row = { guid: _guid, name: _txt(_sp.Name) || _txt(_sp.LongName), longName: _txt(_sp.LongName), objectType: _txt(_sp.ObjectType),
-            predefinedType: _txt(_sp.PredefinedType), storey: _spParent[_spId] || null, cx: null, cy: null, cz: null, sx: null, sy: null, sz: null };
+            predefinedType: _txt(_sp.PredefinedType), storey: storeyMap[storeyOf.of(_spId).storey] || null, cx: null, cy: null, cz: null, sx: null, sy: null, sz: null };
           try {
             var _fm = ifcApi.GetFlatMesh(modelID, _spId), _mn = [Infinity, Infinity, Infinity], _mx = [-Infinity, -Infinity, -Infinity], _gn = _fm.geometries.size();
+            var _olP = [], _olI = [];   // §ROOM-OUTLINE: the same world vertices (minus georefOffset) + the triangles, for the footprint
             for (var _gi = 0; _gi < _gn; _gi++) {
               var _ge = _fm.geometries.get(_gi), _md = ifcApi.GetGeometry(modelID, _ge.geometryExpressID), _vs = _md.GetVertexDataSize();
               if (_vs) {
-                var _vv = ifcApi.GetVertexArray(_md.GetVertexData(), _vs), _tm = _ge.flatTransformation;
+                var _vv = ifcApi.GetVertexArray(_md.GetVertexData(), _vs), _tm = _ge.flatTransformation, _vb = _olP.length / 3;
                 for (var _vi = 0; _vi + 5 < _vv.length; _vi += 6) {
                   var _lx = _vv[_vi], _ly = _vv[_vi + 1], _lz = _vv[_vi + 2];
                   var _w = [_tm[0]*_lx + _tm[4]*_ly + _tm[8]*_lz + _tm[12], -(_tm[2]*_lx + _tm[6]*_ly + _tm[10]*_lz + _tm[14]), _tm[1]*_lx + _tm[5]*_ly + _tm[9]*_lz + _tm[13]];
                   for (var _a = 0; _a < 3; _a++) { if (_w[_a] < _mn[_a]) _mn[_a] = _w[_a]; if (_w[_a] > _mx[_a]) _mx[_a] = _w[_a]; }
+                  _olP.push(_w[0] - georefOffset[0], _w[1] - georefOffset[1], _w[2] - georefOffset[2]);
                 }
+                try { var _ix = ifcApi.GetIndexArray(_md.GetIndexData(), _md.GetIndexDataSize()); for (var _ii = 0; _ii < _ix.length; _ii++) _olI.push(_ix[_ii] + _vb); } catch (eIx) { /* no triangles: box only */ }
               }
               if (_md.delete) _md.delete();
             }
             if (_mn[0] !== Infinity) {
               _row.cx = (_mn[0] + _mx[0]) / 2 - georefOffset[0]; _row.cy = (_mn[1] + _mx[1]) / 2 - georefOffset[1]; _row.cz = (_mn[2] + _mx[2]) / 2 - georefOffset[2];
               _row.sx = _mx[0] - _mn[0]; _row.sy = _mx[1] - _mn[1]; _row.sz = _mx[2] - _mn[2]; _spBox++;
+              // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE): the footprint the file states, from these same triangles
+              if (self.RoomOutline) {
+                var _ol = self.RoomOutline.fromTriangles(_olP, _olI);
+                if (_ol && self.RoomOutline.matchesBox(_ol, _row.cx, _row.cy, _row.sx, _row.sy)) { _row.outline = JSON.stringify(_ol); _spOl++; }
+                else _spOlRefused++;
+              }
             }
           } catch (eSpMesh) { /* a space with no usable shape keeps a NULL box, as the extractor does */ }
           spaces.push(_row);
@@ -1049,7 +1023,7 @@ self.onmessage = async function(e) {
           } catch (ePr) { /* skip */ }
         }
       }
-      console.log('§IMPORT_SPACES file=' + filename + ' spaces=' + spaces.length + ' withBox=' + _spBox + ' props=' + spaceProps.length + ' ms=' + (Date.now() - _spT0) + (spaces.length ? '' : ' VACUOUS — no IfcSpace in this file'));
+      console.log('§IMPORT_SPACES file=' + filename + ' spaces=' + spaces.length + ' withBox=' + _spBox + ' outlines=' + _spOl + ' boxOnly=' + (spaces.length - _spOl) + (self.RoomOutline ? '' : ' (common/room_outline.js not loaded: no outlines)') + (_spOlRefused ? ' outlineRefused=' + _spOlRefused : '') + ' props=' + spaceProps.length + ' ms=' + (Date.now() - _spT0) + (spaces.length ? '' : ' VACUOUS — no IfcSpace in this file'));
     } catch (spErr) { console.warn('§IMPORT_SPACES_ERR ' + spErr.message); } })();
 
     // §CIVIL_PSETS (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md §S P-1 / §E.2): property labels for CIVIL
@@ -1060,7 +1034,9 @@ self.onmessage = async function(e) {
     // One pass over IfcRelDefinesByProperties; property lines cached per pset; only non-empty single values kept.
     var psets = [];
     var _psDisc = discFromFilename(filename);
-    if (_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) {
+    // §RVT-ROUNDTRIP-TOUR T-G7 (bim-compiler MODELLER_MASTER — W-RVT-REOPEN): a file converted from a .rvt names the pset RvtSavedParameters in its
+    // header (viewer/rvt_saved_params.js): then this same pass runs and keeps ONLY that pset (the reader's Mark / Comments); any other file is unchanged.
+    if ((_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) || _psRvt) {
       var _psT0 = Date.now(), _psRels = 0, _psSets = 0, _guidOfId = {}, _psCache = {};
       renderableElements.forEach(function (e) { _guidOfId[e.expressID] = e.guid; });
       try {
@@ -1077,8 +1053,11 @@ self.onmessage = async function(e) {
             if (_ps && _ps.HasProperties) {
               _psSets++;
               var _psName = (_ps.Name && _ps.Name.value) || '';
-              _ps.HasProperties.forEach(function (h) {
+              var _psSkip = _psRvt && !(_psDisc && CIVIL_DISCS.indexOf(_psDisc) >= 0) && _psName !== 'RvtSavedParameters' && _psName !== 'RvtElementRecordGeometry';   // a .rvt-converted file: those psets only
+              var _psOnly = _psRvt && _psName === 'RvtElementRecordGeometry' ? ['BodySource', 'SavedMeshRefusal'] : null;   // §RVT-REFUSE-STANDIN: the reader's own body tags, two names only
+              if (!_psSkip) _ps.HasProperties.forEach(function (h) {
                 var _pr = ifcApi.GetLine(modelID, h.value != null ? h.value : h);
+                if (_psOnly && _psOnly.indexOf((_pr && _pr.Name && _pr.Name.value) || '') < 0) return;
                 var _v = _pr && _pr.NominalValue && _pr.NominalValue.value;
                 if (_v == null) return;
                 _v = String(_v).trim();
@@ -1091,16 +1070,22 @@ self.onmessage = async function(e) {
           for (var _oi = 0; _oi < _objs.length; _oi++) for (var _vi = 0; _vi < _vals.length; _vi++) psets.push([_objs[_oi], _vals[_vi][0], _vals[_vi][1], _vals[_vi][2]]);
         }
       } catch (psErr) { console.warn('§CIVIL_PSETS_ERR ' + psErr.message); }
+      if (_psRvt) console.log('§RVT_PSETS file=' + filename + ' kept=' + psets.length + ' (pset RvtSavedParameters + RvtElementRecordGeometry BodySource/SavedMeshRefusal)');
+      if (_psRvt && self.StandinBox && self.StandinBox.decisions) { try {   // §RVT-DECISION-LOG: what the reader decided, by class, for whoever reads this console
+        var _clsOf = {}; renderableElements.forEach(function (e) { _clsOf[e.guid] = e.ifcClass; });
+        var _dc = self.StandinBox.decisions(filename, psets, function (g) { return _clsOf[g]; });
+        if (_dc) _dc.lines.forEach(function (l) { (/ FAIL /.test(l) ? console.error : console.log)(l); });
+      } catch (eDc) { console.error('§RVT_DECISIONS_ERR ' + eDc.message); } }
       console.log('§CIVIL_PSETS file=' + filename + ' disc=' + _psDisc + ' rels=' + _psRels + ' psets=' + _psSets +
         ' values=' + psets.length + ' ms=' + (Date.now() - _psT0) + (psets.length ? '' : ' VACUOUS — no non-empty property values'));
     }
 
     // §IFC_STOREYS (bim-compiler MODELLER_MASTER §G3 SPEC): the file's own storey elevations, by its own unit, in the geometry frame.
-    var _declaredStoreys = [];
+    var _declaredStoreys = [], _unitM = null;
     try {
       if (self.IfcDeclaredStoreys) {
         var _ds = self.IfcDeclaredStoreys.read(ifcApi, modelID, WebIFC, normalizeStorey, georefOffset[2]);
-        _declaredStoreys = _ds.rows;
+        _declaredStoreys = _ds.rows; _unitM = _ds.scale;
         console.log('§IFC_STOREYS file=' + filename + ' unitScale=' + _ds.scale + ' rows=' + _ds.rows.length + ' skipped=' + _ds.skipped + ' referencePlanes=' + _ds.refPlanes + (_ds.rows.length ? '' : ' VACUOUS — no storey declares an elevation'));
       }
     } catch (dsErr) { console.warn('§IFC_STOREYS_ERR ' + dsErr.message); }
@@ -1132,6 +1117,7 @@ self.onmessage = async function(e) {
         siteGuid: siteGuid,          // §SITE_IDENTITY — this file's own IfcSite GlobalId, if any
         siteLocation: siteLocation,  // §SITE_IDENTITY — that site's raw placement, scaled to metres
         georef: georef,              // §GEOREF — real lat/long/elevation + true-north rotation
+        lengthUnitM: _unitM,   // metres per length unit of this file, by its own IfcUnitAssignment (null: not stated)
         gridAxes: _gridRows,   // §IFC-GRID — ifc_grid_axis rows, this file's frame
         declaredStoreys: _declaredStoreys,   // §IFC_STOREYS — this file's IfcBuildingStorey.Elevation in metres, by its own IfcUnitAssignment
       },

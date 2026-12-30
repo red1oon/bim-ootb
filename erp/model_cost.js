@@ -13,6 +13,7 @@
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, T, BigDecimal) {
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
   var CM = { AveragePO: 'A', Fifo: 'F', AverageInvoice: 'I', Lifo: 'L', StandardCosting: 'S', UserDefined: 'U', LastInvoice: 'i', LastPOPrice: 'p' };
+  var RMA_BREAK = (typeof process !== 'undefined' && process.env && process.env.RMA_BREAK) || '';   // witness negative control only (bridge arm RMA): intrx = "is it a vendor return" is asked inside the transaction
   function day(ts) { return String(ts || '').slice(0, 10); }
   function cmp(a, b) { a = String(a); b = String(b); return a < b ? -1 : a > b ? 1 : 0; }
 
@@ -116,12 +117,19 @@
       ad_client_id: cost.row.ad_client_id, ad_org_id: cost.row.ad_org_id, oldqty: cost.currentqty, oldcostprice: cost.currentcostprice, oldcamt: cost.cumulatedamt, oldcqty: cost.cumulatedqty };
   }
   function hInfo(h) { return { currentqty: D(h.newqty), currentcostprice: D(h.newcostprice), cumulatedqty: D(h.newcqty), cumulatedamt: D(h.newcamt), _h: h }; }
-  function histRows(trx, org, productId, costTypeId, asId, method, ceId, asi, extra) {
+  //   cdIds (historyByCd): only the history rows of those cost details are read, which is all its filter keeps.
+  function histRows(trx, org, productId, costTypeId, asId, method, ceId, asi, extra, cdIds) {
     // the JOIN M_CostDetail cd (Processed) / LEFT JOIN refcd / LEFT JOIN M_CostElement ce — evaluated over the Trx view
-    return trx.find('m_costhistory', { ad_client_id: trx.env.client, ad_org_id: org, m_product_id: productId, m_costtype_id: costTypeId }).map(function (h) {
-      var cd = trx.get('m_costdetail', h.m_costdetail_id); if (!cd) return null;
-      var ref = nz(cd.ref_costdetail_id) ? trx.get('m_costdetail', cd.ref_costdetail_id) : null, ce = trx.get('m_costelement', h.m_costelement_id);
-      return { h: h, cd: cd, ref: ref, ce: ce };
+    //   One read for the cost details of all history rows (a product with a long history paid one read per row); only the join's own schema is read, as the filter below keeps no other.
+    var hw = { ad_client_id: trx.env.client, ad_org_id: org, m_product_id: productId, m_costtype_id: costTypeId }, cds = {}, ces = {}, hs, got = {};
+    if (cdIds) { hs = []; cdIds.forEach(function (id) { if (id == null || got[String(id)]) return; got[String(id)] = 1; hs = hs.concat(trx.find('m_costhistory', Object.assign({ m_costdetail_id: id }, hw))); }); }
+    else hs = trx.find('m_costhistory', hw);
+    if (hs.length) trx.find('m_costdetail', { c_acctschema_id: asId }, null, { ids: hs.map(function (h) { return h.m_costdetail_id; }) }).forEach(function (r) { cds[String(r.m_costdetail_id)] = r; });
+    return hs.map(function (h) {
+      var cd = cds[String(h.m_costdetail_id)]; if (!cd) return null;
+      var ref = nz(cd.ref_costdetail_id) ? (cds[String(cd.ref_costdetail_id)] || trx.get('m_costdetail', cd.ref_costdetail_id)) : null, ck = String(h.m_costelement_id);
+      if (!(ck in ces)) ces[ck] = trx.get('m_costelement', h.m_costelement_id);
+      return { h: h, cd: cd, ref: ref, ce: ces[ck] };
     }).filter(function (x) {
       return x && (String(x.h.m_attributesetinstance_id) === String(asi) || Number(x.h.m_attributesetinstance_id) === 0) && String(x.cd.c_acctschema_id) === String(asId)
         && (!x.ce || x.ce.costingmethod == null || x.ce.costingmethod === method) && (!(ML.idSet(ceId)) || String(x.h.m_costelement_id) === String(ceId)) && (!extra || extra(x));
@@ -132,16 +140,19 @@
     if (!cd) return null;
     var delta = isDelta(cd), list = histRows(trx, org, cd.m_product_id, costTypeId, asId, method, ceId, asi, function (x) {
       return (x.cd.processed === (delta ? 'N' : 'Y')) && (String(x.h.m_costdetail_id) === String(cd.m_costdetail_id) || String(x.h.m_costdetail_id) === String(cd.ref_costdetail_id)) && day(x.h.dateacct) === day(cd.dateacct);
-    });
-    list.sort(function (a, b) { return cmp(b.h.dateacct, a.h.dateacct) || (Number(refKey(b)) - Number(refKey(a))) || seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
+    }, [cd.m_costdetail_id, cd.ref_costdetail_id]);
+    list.sort(function (a, b) { return cmp(b.h.dateacct, a.h.dateacct) || seqCmp(refKey(b), refKey(a)) || seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
     return list.length ? hInfo(list[0].h) : null;
   }
-  function seqCmp(a, b) { var na = ML.isNewId(a) ? 1e15 + Number(String(a).slice(5)) : Number(a), nb = ML.isNewId(b) ? 1e15 + Number(String(b).slice(5)) : Number(b); return na - nb; }
+  // creation order of two keys, as legacy's ORDER BY <Table>_ID reads it (ids rise with creation). The twin has three kinds: seed rows (positive), rows committed this session (synthetic pk = -opId, so MORE
+  //   negative = later) and rows of the open transaction ('#new:i'). Numeric order put every session row BEFORE the seed: the invoice's cost detail then took the pre-receipt history (W-P2P-UI P6).
+  function seqOf(a) { if (ML.isNewId(a)) return 2e15 + Number(String(a).slice(5)); var n = Number(a); return n < 0 ? 1e15 - n : n; }
+  function seqCmp(a, b) { return seqOf(a) - seqOf(b); }
   function historyByDate(trx, org, productId, costTypeId, asId, method, ceId, asi, dateAcct) {
     if (dateAcct == null) return null;
     var base = histRows(trx, org, productId, costTypeId, asId, method, ceId, asi, function (x) { return x.cd.processed === 'Y'; });
     var le = base.filter(function (x) { return day(x.h.dateacct) <= day(dateAcct); }).sort(function (a, b) { return seqCmp(b.h.m_costhistory_id, a.h.m_costhistory_id); });
-    var first = base.slice().sort(function (a, b) { return cmp(a.h.dateacct, b.h.dateacct) || (Number(refKey(a)) - Number(refKey(b))) || seqCmp(a.h.m_costhistory_id, b.h.m_costhistory_id); });
+    var first = base.slice().sort(function (a, b) { return cmp(a.h.dateacct, b.h.dateacct) || seqCmp(refKey(a), refKey(b)) || seqCmp(a.h.m_costhistory_id, b.h.m_costhistory_id); });
     var pick = le[0] || first[0]; if (!pick) return null;                                   // UNION ALL — the first row wins
     var info = hInfo(pick.h);
     if (day(pick.h.dateacct) > day(dateAcct)) info = { currentqty: D(pick.h.oldqty), currentcostprice: D(pick.h.oldcostprice), cumulatedqty: D(pick.h.oldcqty), cumulatedamt: D(pick.h.oldcamt), _h: pick.h };   // :226-231
@@ -422,8 +433,9 @@
     if (ok) { cdSet(h, 'deltaamt', null); cdSet(h, 'deltaqty', null); cdSet(h, 'processed', 'Y'); ok = cdSave(trx, h); }
     return ok;
   }
-  function isVendorRMA(trx, r) {                                                            // :1220-1230
-    if (!Y(r.issotrx) && nz(r.m_inoutline_id)) { var l = trx.get('m_inoutline', r.m_inoutline_id), io = l ? trx.get('m_inout', l.m_inout_id) : null, d = io ? T.dt(trx, io.c_doctype_id) : null; return !!d && d.docbasetype === 'MMS'; }
+  // :1220-1230 — legacy asks with a null trxName, OUTSIDE the transaction: the line of a return saved and completed in ONE transaction is not found there, and the detail is not a vendor return
+  function isVendorRMA(trx, r) {
+    if (!Y(r.issotrx) && nz(r.m_inoutline_id) && (/intrx/.test(RMA_BREAK) || trx.committed('m_inoutline', r.m_inoutline_id))) { var l = trx.get('m_inoutline', r.m_inoutline_id), io = l ? trx.get('m_inout', l.m_inout_id) : null, d = io ? T.dt(trx, io.c_doctype_id) : null; return !!d && d.docbasetype === 'MMS'; }
     return false;
   }
   // MCostDetail.process(as, product, ce, Org_ID, M_ASI_ID) :1423-1830

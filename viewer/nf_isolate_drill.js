@@ -302,6 +302,44 @@
       return frag;
     }
 
+    // §KIND_PROPERTY (prompts/BIM_PROJECT_FINANCE_LANE.md): a type row's children = its KINDS when the data names them
+    // (FindKindProperty.pick — the ONE owner, no property name typed here), else its items as before. A kind row taps like a
+    // type row (group select, type = parent) and shows the selection bar, so the cost and › ERP act on exactly that set.
+    function _typeChildren(c, col, val, ifc, bld, scopeLabel) {
+      var K = window.FindKindProperty, g = { col: col, val: val, ifc: ifc, bld: bld || null }, t0 = Date.now(), prop = null, rows = [];
+      try { prop = K ? K.pick(A.dbQuery, g) : null; if (prop) rows = K.values(A.dbQuery, g, prop); } catch (e) { prop = null; console.log('§FIND_KIND err=' + e.message); }
+      if (!prop || rows.length < 2) {
+        console.log('§FIND_KIND none col=' + col + ' val=' + val + ' ifc=' + ifc + (K ? '' : ' module=absent') + ' ms=' + (Date.now() - t0));
+        NF._typeItemChildren(c, col, val, ifc);
+        return;
+      }
+      console.log('§FIND_KIND col=' + col + ' val=' + val + ' ifc=' + ifc + ' prop="' + prop.pset + '/' + prop.name + '" values=' + rows.length +
+        ' rows=[' + rows.map(function(r) { return r.label + ':' + r.count; }).join(',') + '] ms=' + (Date.now() - t0));
+      var typeSet = null;
+      function _typeSet() {
+        if (typeSet) return typeSet;
+        typeSet = new Set();
+        try { A.dbQuery("SELECT guid FROM elements_meta WHERE " + col + " = ? AND ifc_class = ?", [val, ifc]).forEach(function(r) { typeSet.add(r[0]); }); } catch (e) {}
+        return typeSet;
+      }
+      rows.forEach(function(r) {
+        var kset = null, label = r.label + ' @ ' + scopeLabel;
+        function _kset() { return kset || (kset = new Set(K.guids(A.dbQuery, g, prop, r.value))); }
+        var node = _treeNode(r.label, r.count, 2, {
+          children: true,
+          onTap: function() {
+            var set = _kset();
+            NF._drillSelect(set, label, 'KIND_SELECT', { isItem: false, parentSet: _typeSet() });
+            _showSelBar(label + ' \u00b7 ' + set.size + ' elements');
+            console.log('§FIND_KIND_SELECT "' + label + '" n=' + set.size);
+          },
+          onExpand: function(cc) { if (cc._loaded) return; cc._loaded = true; NF._typeItemChildren(cc, col, val, ifc, Array.from(_kset()), 3); }
+        });
+        if (node.firstChild && node.firstChild.setAttribute) node.firstChild.setAttribute('data-find-kind', r.label);
+        c.appendChild(node);
+      });
+    }
+
     // §S280: Storey mode — parent nodes instant, children lazy-load on expand
     function _buildStoreyTree(bld, filter) {
       var storeys = _storeyRows(bld);
@@ -343,7 +381,7 @@
                     children: true, // §RP-SHAPE L4: arrow expands → individual items
                     // §RP-SHAPE: tap a Type leaf → light that type's shapes, storey solid, rest 0.2
                     onTap: function() { NF._typeShapeDrill('storey', storey, ifc, NF.friendlyClass(ifc) + ' @ ' + storey); },
-                    onExpand: function(c) { if (c._loaded) return; c._loaded = true; NF._typeItemChildren(c, 'storey', storey, ifc); }
+                    onExpand: function(c) { if (c._loaded) return; c._loaded = true; _typeChildren(c, 'storey', storey, ifc, bld, storey); }
                   }));
                 });
               }
@@ -387,7 +425,7 @@
                   children: true, // §RP-SHAPE L4: arrow expands → individual items
                   // §RP-SHAPE: tap a Type leaf → light that type's shapes, discipline solid, rest 0.2
                   onTap: function() { NF._typeShapeDrill('discipline', disc, ifc, NF.friendlyClass(ifc) + ' @ ' + NF.friendlyDisc(disc)); },
-                  onExpand: function(c) { if (c._loaded) return; c._loaded = true; NF._typeItemChildren(c, 'discipline', disc, ifc); }
+                  onExpand: function(c) { if (c._loaded) return; c._loaded = true; _typeChildren(c, 'discipline', disc, ifc, bld, NF.friendlyDisc(disc)); }
                 }));
               });
             }

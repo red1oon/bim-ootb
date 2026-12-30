@@ -27,7 +27,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
   const port = server.address().port, base = 'http://localhost:' + port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3 }); await ctx.addInitScript(CURSOR);
-  const page = await ctx.newPage();
+  const page = await require('./pin_tree.js')(ctx.newPage());
   page.on('console', m => PAGELOG.push(m.text())); page.on('pageerror', e => PAGELOG.push('PAGEERR ' + e)); page.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); });
   const fact = (k, v) => say('§ERP_FILM_FACT ' + k + '=' + String(v).replace(/\s+/g, ' ').slice(0, 400));
   const lastLog = (n, re) => PAGELOG.slice(n).filter(l => re.test(l)).pop() || '';
@@ -153,12 +153,12 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     await hselect(F('c_bpartner_id', 'select'), (await optBy('c_bpartner_id', /Joe Block/)).v);
     await hselect(F('ad_org_id', 'select'), (await optBy('ad_org_id', /^HQ/)).v); await pace(700);
     await hclick('#idmp-toolbar [data-tb="save"]'); await hold(DRY ? 900 : 1800); fact('gear.header', JSON.stringify(await gearItems()));
-    await hclick('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · C_OrderLine"]'); await hold(DRY ? 700 : 1200); await hclick(NEWB); await page.waitForSelector(F('m_product_id', 'select'), { timeout: 15000 }); await pace(1200);
+    await require('./tab_nav.js').goTab(page, { table: 'C_OrderLine' }, { click: hclick }); await hold(DRY ? 700 : 1200); await hclick(NEWB); await page.waitForSelector(F('m_product_id', 'select'), { timeout: 15000 }); await pace(1200);
     await hselect(F('m_product_id', 'select'), (await optBy('m_product_id', /Mulch/)).v); await pace(600);
     await htype(F('qtyentered'), '1'); await page.locator(F('qtyentered')).first().blur().catch(() => {}); await pace(700);
     await hclick('#idmp-toolbar [data-tb="save"]'); await hold(DRY ? 900 : 1800);
-    await hclick('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · C_Order"]'); await page.waitForSelector('[data-doc-action="CO"]', { timeout: 20000 }); await pace(1200);
-    const nC = PAGELOG.length; await hclick('[data-doc-action="CO"]');
+    await require('./tab_nav.js').goTab(page, { table: 'C_Order' }, { click: hclick }); await page.waitForSelector(require('./doc_action.js').BTN, { timeout: 20000 }); await pace(1200);
+    const nC = PAGELOG.length; await require('./doc_action.js').run(page, 'CO', { click: hclick });
     for (let i = 0; i < 60; i++) { const st = await tip('SELECT docstatus AS s FROM c_order WHERE c_order_id<0 ORDER BY c_order_id DESC LIMIT 1'); if (st[0] && st[0].s === 'CO') break; await page.waitForTimeout(250); }
     await hold(DRY ? 600 : 1500);
     fact('order.complete', lastLog(nC, /§MODEL-DOCACTION table=c_order/)); fact('gear.onOrder', JSON.stringify(await gearItems()));

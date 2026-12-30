@@ -68,7 +68,7 @@
       if (floors.length > 10) floors = floors.slice(0, 10);
 
       // 4. Assign names bottom-up: Ground Floor, Level 1, Level 2...
-      var stmt = db.prepare("UPDATE elements_meta SET storey = ? WHERE guid = ?");
+      var stmt = DictSave.prepare(db, 'update', 'elements_meta', ['storey'], ['guid']);
       var assigned = 0;
       for (var i = 0; i < rows.length; i++) {
         var guid = rows[i][0];
@@ -194,10 +194,10 @@
         renames.push({ from: sorted[i], tmp: '__wiz_tmp_' + i, to: newName });
       }
     }
-    var tmpStmt = db.prepare("UPDATE elements_meta SET storey = ? WHERE storey = ?");
+    var tmpStmt = DictSave.prepare(db, 'update', 'elements_meta', ['storey'], ['storey']);
     for (var r = 0; r < renames.length; r++) tmpStmt.run([renames[r].tmp, renames[r].from]);
     tmpStmt.free();
-    var finalStmt = db.prepare("UPDATE elements_meta SET storey = ? WHERE storey = ?");
+    var finalStmt = DictSave.prepare(db, 'update', 'elements_meta', ['storey'], ['storey']);
     for (var r = 0; r < renames.length; r++) finalStmt.run([renames[r].to, renames[r].tmp]);
     finalStmt.free();
 
@@ -254,7 +254,7 @@
       db.run("UPDATE elements_meta SET storey = 'Ground Floor'");
       var r = db.exec("SELECT t.guid, t." + col + " FROM element_transforms t");
       if (!r.length) return;
-      var stmt = db.prepare("UPDATE elements_meta SET storey = ? WHERE guid = ?");
+      var stmt = DictSave.prepare(db, 'update', 'elements_meta', ['storey'], ['guid']);
       for (var i = 0; i < r[0].values.length; i++) {
         var guid = r[0].values[i][0];
         var z = r[0].values[i][1] || 0;
@@ -316,7 +316,7 @@
     if (!db) return;
     var inputs = document.querySelectorAll('.wiz-storey-name');
     var renamed = 0;
-    var stmt = db.prepare("UPDATE elements_meta SET storey = ? WHERE storey = ?");
+    var stmt = DictSave.prepare(db, 'update', 'elements_meta', ['storey'], ['storey']);
     for (var i = 0; i < inputs.length; i++) {
       var oldName = inputs[i].getAttribute('data-old');
       var newName = inputs[i].value.trim();
@@ -342,7 +342,7 @@
     if (idx < 0 || idx >= storeys.length - 1) return;
     var keepName = storeys[idx];
     var mergeName = storeys[idx + 1];
-    db.run("UPDATE elements_meta SET storey = ? WHERE storey = ?", [keepName, mergeName]);
+    DictSave.update(db, 'elements_meta', { storey: keepName }, { storey: mergeName });
     console.log('[S233] §WIZARD_STOREY_MERGE "' + mergeName + '" into "' + keepName + '"');
 
     wizState.analysis = analyseDb(db);

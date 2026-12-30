@@ -275,16 +275,50 @@
   // before the switch: every element the retired import-worker path and this one both keep has the same mesh hash, centre and bbox (9 files, 0 m), and
   // the opened DB now holds the facts (element_pset_common, element_type, spatial_structure …) a resident's does. The output lands in the table schema
   // _openBuffer already reads, so nothing below changes: same walker-init, same BOM-tab seed, same cross-edge derive as any resident/.db open.
+  // §OPEN-PROGRESS (prompts/LargeRVT.md §4k — Witness: W-OPEN-PROGRESS). From the moment a model file is handed over until it stands on the canvas, the screen says what is being done
+  // and shows it moving. Before: the model reader (a worker) said nothing until it was wholly done, and the scene was built in silence after it (owner 2026-12-30, a Revit sample:
+  // "about some 30 secs silence"). One box, the look of the Revit reader's bar (viewer/rvt_saved_params.js bar) so the two read as one; its stripe moves by `transform`, which the
+  // browser animates off the page's own thread, so it keeps moving while that thread builds the scene. openProgress(text, frac) shows; openProgress(false, why) hides.
+  var _op = null;
+  function openProgress(text, frac) {
+    if (typeof document === 'undefined') return;
+    if (text === false) {
+      if (_op && _op.on) { _op.on = false; clearInterval(_op.tick); _op.box.style.display = 'none'; console.log(TAG + ' §OPEN_PROGRESS hidden why=' + (frac || 'done') + ' shown_s=' + ((Date.now() - _op.t0) / 1000).toFixed(1) + ' updates=' + _op.n + ' counted=' + _op.cn + (_op.cn ? ' from=' + _op.c0 + ' to=' + _op.c1 + ' of=' + _op.cN : '') + ' stages=' + JSON.stringify(_op.stages)); }
+      return;
+    }
+    if (!_op) {
+      var st = document.createElement('style'); st.textContent = '@keyframes openStripe{0%{transform:translateX(-110%)}100%{transform:translateX(370%)}}'; document.head.appendChild(st);
+      var box = document.createElement('div'); box.id = 'open-progress'; box.setAttribute('role', 'progressbar');
+      box.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:9400;width:min(560px,92vw);background:#1d2228;color:#e8e8e8;border:1px solid #444;border-radius:8px;padding:10px 14px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:none;display:none';
+      var tx = document.createElement('div'); tx.className = 'open-progress-text'; tx.style.cssText = 'margin-bottom:7px';
+      var tr = document.createElement('div'); tr.style.cssText = 'height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden';
+      var fl = document.createElement('div'); fl.className = 'open-progress-fill'; fl.style.cssText = 'height:100%;background:#3b82f6;border-radius:3px;width:0;will-change:transform';
+      tr.appendChild(fl); box.appendChild(tx); box.appendChild(tr); document.body.appendChild(box);
+      _op = { box: box, text: tx, fill: fl, on: false, t0: 0, n: 0, stages: [], base: '', tick: null };
+    }
+    var paint = function () { _op.text.textContent = _op.base + ' · ' + Math.round((Date.now() - _op.t0) / 1000) + ' s'; };
+    if (!_op.on) { _op.on = true; _op.t0 = Date.now(); _op.n = 0; _op.cn = 0; _op.c0 = _op.c1 = null; _op.stages = []; _op.box.style.display = 'block'; _op.tick = setInterval(paint, 1000); }
+    { var cm = /([\d,.]+) of ([\d,.]+)/.exec(text); if (cm) { _op.cn++; if (_op.c0 == null) _op.c0 = cm[1]; _op.c1 = cm[1]; _op.cN = cm[2]; } }   // the counts shown, for the hidden line (the witness reads it: a busy page is sampled too rarely to see them all)
+    _op.base = text; _op.n++; var stage = text.replace(/[\d,.]+ of [\d,.]+/g, 'n of N'); if (_op.stages.indexOf(stage) < 0) { _op.stages.push(stage); console.log(TAG + ' §OPEN_PROGRESS stage=' + JSON.stringify(stage) + ' at_s=' + ((Date.now() - _op.t0) / 1000).toFixed(1)); }
+    { var sl = document.getElementById('stat'); if (sl) sl.textContent = text + '…'; }   // the status line says the same (it kept the Revit reader's last words through this whole stretch)
+    if (frac == null) { _op.fill.style.width = '30%'; _op.fill.style.animation = 'openStripe 1.4s linear infinite'; _op.box.removeAttribute('aria-valuenow'); }
+    else { var pc = Math.max(0, Math.min(100, Math.round(100 * frac))); _op.fill.style.animation = 'none'; _op.fill.style.transform = 'none'; _op.fill.style.width = pc + '%'; _op.box.setAttribute('aria-valuenow', String(pc)); }
+    paint();
+  }
   function openIfcFile(file) {
     window.__lastIfcFile = file;   // §L5: Export ▸ 2D drawings (DXF) / Analytical model re-read the user's own IFC with the same extractor (they need the openings + spaces)
     console.log(TAG + ' §IFC-OPEN start file=' + file.name + ' size=' + (file.size / 1048576).toFixed(1) + 'MB');
-    var name = file.name.replace(/\.ifc$/i, '');
+    var name = file.name.replace(/\.ifc$/i, ''), what = 'Model (' + (file.size / 1048576 < 10 ? (file.size / 1048576).toFixed(1) : Math.round(file.size / 1048576)) + ' MB)';
+    openProgress(what + ': starting the model reader');
     file.arrayBuffer().then(function (arrayBuffer) {
-      var worker = new Worker(new URL('ifc_open_worker.js?v=e8cd024a', location.href).href);
+      var worker = new Worker(new URL('ifc_open_worker.js?v=c60d3f5d', location.href).href);
       worker.onmessage = function (e) {
-        var msg = e.data; worker.terminate();
+        var msg = e.data;
+        if (msg && msg.type === 'progress') { openProgress(what + ': ' + msg.text, msg.total ? msg.done / msg.total : null); return; }   // §OPEN-PROGRESS: the reader's own stages
+        worker.terminate();
         (msg.logs || []).forEach(function (l) { console.log(TAG + ' ' + l); });   // the extractor's own § lines + §IFC-OPEN-X
-        if (msg.type !== 'done') { console.warn(TAG + ' §IFC-OPEN-ERROR ' + msg.message); return; }
+        if (msg.type !== 'done') { console.warn(TAG + ' §IFC-OPEN-ERROR ' + msg.message); openProgress(false, 'reader-error'); if (window.toast) window.toast('This model could not be read: ' + String(msg.message).slice(0, 160), 'error'); return; }
+        openProgress(what + ': building the model on the canvas (' + (msg.kept != null ? msg.kept + ' elements' : 'its elements') + ')');
         try {
           // §IFC-OPEN-KEY-FIX (2026-07-04, found by witness_e2e_walk_ifcopen.js's cross-building diag):
           // without this, an IFC-opened building never forks its own op-log instance (unlike a .db
@@ -317,11 +351,11 @@
           _seedPending(name);
           if (O && O.setModelKey) O.setModelKey('mo_ifc_' + name).then(openIt);
           else openIt();
-        } catch (err) { console.warn(TAG + ' §IFC-OPEN-BUILD-FAIL ' + (err && err.message)); }
+        } catch (err) { console.warn(TAG + ' §IFC-OPEN-BUILD-FAIL ' + (err && err.message)); openProgress(false, 'build-fail'); }
       };
-      worker.onerror = function (err) { console.warn(TAG + ' §IFC-OPEN-WORKER-ERROR ' + err.message); worker.terminate(); };
+      worker.onerror = function (err) { console.warn(TAG + ' §IFC-OPEN-WORKER-ERROR ' + err.message); worker.terminate(); openProgress(false, 'worker-error'); };
       worker.postMessage({ bytes: arrayBuffer, name: name }, [arrayBuffer]);
-    }).catch(function (err) { console.warn(TAG + ' §IFC-OPEN-FAIL ' + (err && err.message)); });
+    }).catch(function (err) { console.warn(TAG + ' §IFC-OPEN-FAIL ' + (err && err.message)); openProgress(false, 'open-fail'); });
   }
 
   // §IDB-RACE-FIX (2026-07-08, W-IDB-RACE): a resident with a `geoDb` field fires TWO near-simultaneous
@@ -673,7 +707,8 @@
   // so a Walk clicked early (Duplex 4.4 s, Terminal 24 s window measured) never signs its rows before the seed's.
   function _seedPending(key) {
     var done; window.__arcSeedReady = new Promise(function (r) { done = r; });
-    window.__arcSeedDone = function (why) { if (done) { console.log(TAG + ' §WALK-AFTER-SEED seed settled building=' + key + ' (' + why + ')'); done(why); done = null; } };
+    try { if (window.Bonsai && window.Bonsai.openCamMark) window.Bonsai.openCamMark(); } catch (e) { }   // §OPEN-FIT
+    window.__arcSeedDone = function (why) { openProgress(false, 'seed:' + why); if (done) { console.log(TAG + ' §WALK-AFTER-SEED seed settled building=' + key + ' (' + why + ')'); done(why); done = null; try { if (window.Bonsai && window.Bonsai.frameAllOnOpen) window.Bonsai.frameAllOnOpen(key); } catch (e) { console.warn('§OPEN-FIT failed ' + (e && e.message)); } } };
   }
   function _forkEditable(res) {
     window.__dwGeoNone = false;   // §M1-IFC-GEONONE: a resident DOES fetch a _geo.db; clear a flag left by an earlier IFC / disk open in this tab so its walk waits for the fetch
@@ -719,6 +754,17 @@
   // element's real mesh against IT instead of `bdb` (which, for Terminal, carries no geometry tables at all).
   // Absent/null (every other resident) → io.geoDb stays undefined, buildSeedOps falls back to `bdb` itself —
   // byte-identical to pre-existing behaviour.
+  // §GRID-OWN (prompts/SPEC_MOVE_GRID.md §2): the grid the file states, kept for the Grid button and Move Grid (bonsai_grid.js layOwn). common/grid_axes.js loads only for a file that has one.
+  function _readStatedGrid(db, key) {
+    var G = window.Bonsai && window.Bonsai.grid; if (!G) return; if (G.source === 'stated' || G.source === 'columns' || G.source === 'wings' || G.source === 'walls') G.define(); G.stated = null; G.statedRows = null;   // 'walls' too (§14.1): else the next building opened kept the last one's walls' lines
+    var L0 = 0; try { var q = db.exec('SELECT COUNT(*) FROM ifc_grid_axis'); L0 = q[0].values[0][0]; } catch (e) { return; } if (!L0) return;
+    var rows = db.exec('SELECT tag, storey, x0, y0, x1, y1 FROM ifc_grid_axis ORDER BY rowid')[0], full = db.exec('SELECT * FROM ifc_grid_axis ORDER BY rowid')[0];
+    G.statedRows = full.values.map(function (v) { var o = {}; full.columns.forEach(function (c, i) { o[c] = v[i]; }); return o; });   // every storey's own axes, for the export
+    var use = function () { var GA = window.GridAxes, spec = G.statedSpec(GA.lines({ exec: function () { return [rows]; } }), GA); G.stated = spec; console.log(TAG + ' §GRID-OWN ' + key + ' states ' + (spec ? spec.xs.length + ' + ' + spec.ys.length + ' lines, ' + spec.slanted.length + ' slanted' : 'no line square to the page')); };
+    if (window.GridAxes) { use(); return; }
+    var s = document.createElement('script'); s.src = '../common/grid_axes.js?v=c4d79b9f'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §GRID-OWN grid_axes.js did not load: the derived lines are used'); }; document.head.appendChild(s);
+  }
+
   function _seedArcEditable(O, key, geoBuf, geoIndex) {
     var settle = function (why) { if (window.__arcSeedDone) window.__arcSeedDone(why); };
     if (!(window.ArcEditable && window.__dwBuf && window.SQL && window.KernelOps && O && O.commitSeedGroup)) { settle('not-seedable'); return; }
@@ -729,14 +775,24 @@
         try { gdb = new window.SQL.Database(new Uint8Array(geoBuf)); }
         catch (e) { console.error(TAG + ' §GEOM-HARDFAIL geoDb open failed for ' + key + ' — falling back to meta-only (no real geometry)', e && e.message); gdb = null; }
       }
+      _readStatedGrid(bdb, key);
       _dbIdentity(key, bdb, gdb, geoBuf);   // §S2 — declare the resolved pair BEFORE seeding (log-only, never blocks)
+      // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1): a building only ever looked at (its log holds nothing but seed groups) and seeded before its structure was held is seeded afresh; one with an edit in it is kept as saved
+      var hasGroup = function (g) { try { var q = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE gid='" + String(g).replace(/'/g, "''") + "'"); return q[0].values[0][0] > 0; } catch (e) { return false; } };
+      if (O.db && hasGroup('arcseed-' + key) && !hasGroup('strseed-' + key)) {
+        var own = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE COALESCE(gid, '') NOT LIKE 'arcseed-%' AND COALESCE(gid, '') NOT LIKE 'strwalk-%'")[0].values[0][0], str = 0;
+        try { str = bdb.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0]; } catch (e) { }
+        if (str && !own) { O.clear(); console.log(TAG + ' §STR-HELD ' + key + ' seeded again: the kept log held no edit'); }
+        else if (str) { console.log(TAG + ' §STR-HELD ' + key + ' kept as saved: ' + own + ' row(s) of edits were made before the structure could be edited'); if (window.toast) window.toast('This saved model was made before its columns and beams could be edited. They stay fixed here; Clear, then Open, gives the whole building.', 'info'); }
+      }
       window.ArcEditable.seedArc(bdb, {
+        structure: true, hasGroup: hasGroup,
         // §LOD400-STALL: skip commitSeedGroup's default full verifyChain() for the ARC seed — it always seeds
         // into a FRESH mo_<building> instance (nothing pre-existing to lose coverage on), so the redundant
         // re-hash of every just-sealed row buys nothing here (see bonsai_oplog.js commitSeedGroup comment).
         // A Terminal-scale seed (35,552 ops) this alone saves ~half the wall-clock; other commitSeedGroup
         // callers (e.g. the disc-walk trunk commit in modeller.html) are untouched — still opt-in, still verify.
-        commitGroup: function (ops, gid) { return O.commitSeedGroup(ops, gid, { verify: false }); },
+        commitGroup: function (ops, gid, o) { return O.commitSeedGroup(ops, gid, Object.assign({ verify: false }, o)); },
         // §REAL-GEOM (2026-07-02, "no silent box fallback"): register the per-element real meshes ArcEditable
         // resolved from THIS SAME db (component_geometries/base_geometries) into the render layer BEFORE
         // commit/fold, so the very first fold already picks up real geometry instead of a raw-bbox proxy.
@@ -764,13 +820,15 @@
         // element row only gets its eye when its guid resolves in __arcFidByGuid at paint time (bonsai_outliner.js
         // §V1 honesty). Nothing repainted after the bridge landed → 0 leaf eyes on an opened Duplex (198 after a
         // refresh). Repaint once, now that rows can act on the scene.
-        if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
-        // §GEOMAP-WIRE: surface the audit for the Outliner (read-only; null when the bridge wasn't ready)
+        // §GEOMAP-WIRE: surface the audit for the Outliner (read-only; null when the bridge wasn't ready). §COMMIT-TAIL (bim-ootb
+        // prompts/SPEC_INCREMENTAL_FOLD.md §8): stashed BEFORE that repaint — it was stashed after, so the STR Walker tab's audit rows
+        // were missing until the next paint and the first edit after an Open rebuilt the whole tree DOM (Terminal: 2.2 MB, ~250 ms)
         if (r.geomap) {
           window.__gmSeedAudit = window.__gmSeedAudit || {};
           window.__gmSeedAudit[key] = r.geomap;
         }
-        _seedStrWalk(O, key);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
+        if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+        _seedStrWalk(O, key, r.structure);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
       // §LOD400-STALL: a seed failure here used to be console.warn-only — easy to miss (no pageerror, no UI
       // hint) and the exact way Terminal silently never loaded any geometry. console.error makes it a loud,
       // impossible-to-miss line in devtools/CI logs (still just a log line — no new UI surface, per scope).
@@ -783,13 +841,14 @@
   // (mirror of _seedArcEditable, for STR). The walk is ALREADY held by swbInit (_state.base); swbRenderOps turns it
   // into renderable ops. IDEMPOTENT by 'strwalk-<key>' → safe every open. NON-INVENT: column size = measured bbox,
   // girder length = derived bay span, girder section = measured IfcBeam median. No-op for wall-bearing (0 columns).
-  function _seedStrWalk(O, key) {
+  function _seedStrWalk(O, key, structure) {
     // §SAVE-BASELINE (MODELLER_SAVE_COMPLETEIT.md): this is the LAST step of a full Open (ARC seed → STR
     // skeleton), so it's the right moment to arm the Save gate's "before" AABB snapshot — every exit path
     // below arms it, whether or not an STR skeleton was actually rendered (wall-bearing/ARC-only buildings
     // still need a baseline). window.__saveGateInit is defined in modeller.html; guarded, so a load-order
     // change or a pure-node witness (no modeller.html loaded) never throws.
     if (!(window.swbRenderOps && O && O.commitSeedGroup)) { if (window.__saveGateInit) window.__saveGateInit(); return; }
+    if (structure && structure.held) { console.log(TAG + ' §STRWALK-RENDER-WIRE ' + key + ' skeleton not laid: the building\'s own structure is held (' + structure.held + ')'); if (window.__saveGateInit) window.__saveGateInit(); return; }
     try {
       var rr = window.swbRenderOps();
       if (!rr || !rr.ops.length) {
@@ -1105,13 +1164,13 @@
       // §GRID-SPAN-GATE: read the dragged line's position BEFORE the commit — an "Add one more" gesture inserts a line
       // into Bonsai.grid in the same commit, which shifts the gx/gy indices, so a post-commit G.xs[index] is a different line.
       var _G0 = window.Bonsai && window.Bonsai.grid, _m0 = GM._map && GM._map[gridId];
-      var _pos0 = (_G0 && _m0) ? (_m0.axis === 'x' ? _G0.xs[_m0.index] : _G0.ys[_m0.index]) : null;
+      var _pos0 = (_G0 && _m0) ? (_m0.axis === 'x' ? _G0.xs[_m0.index] : _G0.ys[_m0.index]) : null;   // a slanted line of the file (axis 'n') is no line of the walker's lattice: null, and no walk below
       var res = await orig(gridId, delta, extra);          // the modeller commits GEOM_GRID_MOVE first
       try {
         if (ready && window.swbOnGridMove) {
           var m = GM._map && GM._map[gridId];               // gridId → {axis,index}
           var G = window.Bonsai.grid;
-          if (m && G) {
+          if (m && G && m.axis !== 'n') {
             var pos = _pos0 != null ? _pos0 : (m.axis === 'x' ? G.xs[m.index] : G.ys[m.index]);   // pre-commit position (§GRID-SPAN-GATE); the walker snaps it to its own line either way
             // §STRWALK_RACE_FIX (SCALE_CHECK_TERMINAL_FINDINGS_2026-07-05.md Finding 3, TOCTOU-shaped): the
             // injected `commit` callback used to call window.Bonsai.oplog.commit() DIRECTLY, per op, inside
@@ -1177,6 +1236,9 @@
     // stale entry and get incorrectly excluded (caught by witness_e2e_gridstretch.js going from commands=1
     // to commands=0 the moment that exclusion landed).
     window.__arcGuidByFid = null; window.__arcFidByGuid = null;
+    // the building's lines go with it (SPEC_MOVE_GRID.md §14.2): the walker forgets it, and a grid laid from it returns to the app's default; a grid a person drew stays
+    if (window.swbClear) window.swbClear();
+    var G = window.Bonsai && window.Bonsai.grid; if (G) { if (G.source === 'stated' || G.source === 'columns' || G.source === 'wings' || G.source === 'walls') G.define(); G.stated = null; G.statedRows = null; }
     if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
     console.log(TAG + ' §GRID-CLEAR-LEAK onClear — ready=false, __dwBuf cleared, swXEdges cleared, arc bridge cleared');
   }
@@ -1189,7 +1251,8 @@
     },
     onClear: onClear,
     _openStrDb: openStrDb, _openIfcFile: openIfcFile, _category: category,
-    _openResident: openResident, _openBuffer: _openBuffer, _residents: RESIDENTS, _modellerBase: _modellerBase, _fetchGeoDb: _fetchGeoDb,
+    _openResident: openResident, _openBuffer: _openBuffer, _residents: RESIDENTS, _modellerBase: _modellerBase, _fetchGeoDb: _fetchGeoDb, _idbGetDb: _idbGetDb,
+    _dbUrls: function (res) { return [_modellerBase() + res.db + (res.v ? '?v=' + res.v : '')].concat(res.geoDb ? [(res.geoBase || _modellerBase()) + res.geoDb + ((res.geoV || res.v) ? '?v=' + (res.geoV || res.v) : '')] : []); },   // where a resident's two databases are kept (window.OFFLINE_DATA)
     _reinitStrWalkWithGeo: _reinitStrWalkWithGeo,   // §ROW7-TRUE-CENTRE — witness hook (W-ROW7-TRUE-CENTRE browser leg)
     _composeGhosts: composeGhostsFromAggregates     // W-E2E-VOID-ANCHOR G6 same-run control (read-only use on a copy)
   };

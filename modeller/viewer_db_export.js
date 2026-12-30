@@ -10,7 +10,10 @@
   function loadCore() {
     if (window.IfcExtractCore) return Promise.resolve(true);
     if (_core) return _core;
-    _core = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL('dxf2bim/ifc_extract_core.js?v=9a32f9bb', _base).href; s.onload = res; s.onerror = function () { _core = null; rej(new Error('load failed dxf2bim/ifc_extract_core.js')); }; document.head.appendChild(s); });
+    // §ONE-FRAME: the extractor takes the site facts (true_north_*, site_*) from common/georef_frame.js, a global it finds only when loaded BEFORE it (dxf_export_ui, reg_report_ui and the open worker all do);
+    // without it the export said "§GEOREF unavailable" and wrote 4 project_metadata rows where the Node extractor on the same IFC writes 10 (nightly 2026-12-12, W-VIEWERDB V1b).
+    var one = function (u, fail) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL(u, _base).href; s.onload = res; s.onerror = function () { _core = null; rej(new Error(fail)); }; document.head.appendChild(s); }); };
+    _core = (window.GeorefFrame ? Promise.resolve() : one('../common/georef_frame.js', 'load failed common/georef_frame.js')).then(function () { return window.IfcStoreyOf ? null : one('../common/ifc_storey_of.js', 'load failed common/ifc_storey_of.js'); }).then(function () { return window.IfcGridRead ? null : one('../common/ifc_grid_read.js', 'load failed common/ifc_grid_read.js'); }).then(function () { return one('dxf2bim/ifc_extract_core.js?v=007b1856', 'load failed dxf2bim/ifc_extract_core.js'); });
     return _core;
   }
   function nameOf() {   // the drawing set's own @SET when a DXF set was converted (a person typed it), else the open model's name
@@ -26,7 +29,7 @@
     var t0 = performance.now(), h0 = heapMB(), bdb = null, gdb = null;
     try {
       bdb = new window.SQL.Database(new Uint8Array(buf)); gdb = window.__dwGeoBuf ? new window.SQL.Database(new Uint8Array(window.__dwGeoBuf)) : null;
-      var built = A.buildSeedOps(bdb, gdb || undefined, { rest: true, building: window.__dwName });
+      var built = A.buildSeedOps(bdb, gdb || undefined, { rest: true, building: window.__dwName, except: window.__arcFidByGuid || {} });   // §STR-HELD: what the scene holds leaves from the scene
       var rows = function (sql) { try { var r = bdb.exec(sql); return r.length ? r[0].values : []; } catch (e) { return []; } };
       var nameBy = {}; rows("SELECT guid, element_name FROM elements_meta").forEach(function (v) { nameBy[v[0]] = v[1]; });
       var added = []; built.geomAssets.forEach(function (a) { if (!L.hasRealGeometry(a.hash)) added.push(a.hash); });
@@ -66,7 +69,7 @@
     var off = 0, bdb = null;
     try { if (window.__dwBuf && window.SQL) { bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
       var r = bdb.exec("SELECT key, value FROM project_metadata WHERE key IN ('georef_offset_x','georef_offset_y','georef_offset_z','unit_scale')");
-      (r.length ? r[0].values : []).forEach(function (v) { sdb.run('INSERT OR REPLACE INTO project_metadata(key, value) VALUES (?, ?)', [v[0], v[1]]); off++; }); } } catch (e) { console.warn(TAG + ' offset carry failed ' + e); } finally { try { if (bdb) bdb.close(); } catch (e2) { } }
+      (r.length ? r[0].values : []).forEach(function (v) { DictSave.replace(sdb, 'project_metadata', { key: v[0], value: v[1] }); off++; }); } } catch (e) { console.warn(TAG + ' offset carry failed ' + e); } finally { try { if (bdb) bdb.close(); } catch (e2) { } }
     console.log(TAG + ' §DRAWN-TABLES lines=' + lines.length + ' markers=' + marks.length + ' byBasis=' + JSON.stringify(byBasis) + ' offsetRows=' + off);
     return { lines: lines.length, markers: marks.length, offsetRows: off };
   }
@@ -76,13 +79,27 @@
     var rows = window.Bonsai.oplog._geomOps().filter(function (o) { return o.parameters && o.parameters.anchorOnly && o.parameters._room; });
     if (!rows.length) return 0;
     sdb.run('CREATE TABLE IF NOT EXISTS ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)');
-    var st = sdb.prepare('INSERT OR REPLACE INTO ifc_spaces VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    var st = DictSave.prepare(sdb, 'replace', 'ifc_spaces', ['guid', 'name', 'long_name', 'storey', 'object_type', 'predefined_type', 'center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z']);
     rows.forEach(function (o, i) { var P = o.parameters, b = P.bbox, c = P.placement, h = b[5] - b[4]; st.run(['dxf-room-' + o.id, String(i + 1), P._room.name, P.storey || null, null, null, c.x, c.y, c.z + h / 2, b[1] - b[0], b[3] - b[2], h]); });
     st.free();
     console.log(TAG + ' §ROOM-TABLE rooms=' + rows.length);
     return rows.length;
   }
+  // BIMCompiler ROOM_INJECTION_HYBRID §R1: the room evidence a converted drawing states (printed labels / areas, drawn separators) travels as invisible anchors
+  // and is written as room_evidence (model metres; a separator's first two points in x0..y1, all of them in pts). Written only when there is evidence.
+  function writeEvidence(sdb) {
+    var rows = window.Bonsai.oplog._geomOps().filter(function (o) { return o.parameters && o.parameters.anchorOnly && o.parameters._evidence; });
+    if (!rows.length) return 0;
+    sdb.run('CREATE TABLE IF NOT EXISTS room_evidence (id INTEGER PRIMARY KEY, storey TEXT, kind TEXT, text TEXT, area_m2 REAL, x0 REAL, y0 REAL, x1 REAL, y1 REAL, pts TEXT, inferred INTEGER, sheet TEXT)');
+    var st = DictSave.prepare(sdb, 'insert', 'room_evidence', ['storey', 'kind', 'text', 'area_m2', 'x0', 'y0', 'x1', 'y1', 'pts', 'inferred', 'sheet']), by = {};
+    rows.forEach(function (o) { var P = o.parameters, E = P._evidence, a = E.pts[0], b = E.pts[1] || E.pts[0]; by[E.kind] = (by[E.kind] || 0) + 1;
+      st.run([P.storey || null, E.kind, E.text || null, E.area_m2 == null ? null : E.area_m2, a[0], a[1], b[0], b[1], JSON.stringify(E.pts), E.inferred ? 1 : 0, E.sheet || null]); });
+    st.free();
+    console.log(TAG + ' §ROOM-EVIDENCE rows=' + rows.length + ' byKind=' + JSON.stringify(by));
+    return rows.length;
+  }
   window.Bonsai = window.Bonsai || {};
+  window.Bonsai.carryRest = carryRest;   // SPEC_SHEETS §ROUND-TRIP-CLOSING gap 7: "Redraw from the current model" (dxf_export_ui.js runCurrent) carries the same rest
   window.Bonsai.exportViewerDb = async function (opts) {
     var O = window.Bonsai.oplog;
     if (!O || !O.db || O.length === 0) { console.log(TAG + ' nothing to export (author or convert something first)'); return null; }
@@ -91,6 +108,7 @@
     try { built = await window.Bonsai.ifc.build(carry ? { carried: carry } : undefined); }
     finally { if (carry) { var rel = carry.release(); console.log(TAG + ' §M3B-CARRY released ' + rel + ' transient mesh registrations; heapMB after build=' + heapMB()); } }
     if (!built || !built.bytes || built.bytes.length < 1000) { console.log(TAG + ' FAIL the IFC build is empty bytes=' + (built && built.bytes ? built.bytes.length : 0)); return null; }
+    await window.Bonsai.ifc.lib();   // §BOOT-WEIGHT move 1: web-ifc loads on first use (bonsai_ifc.js, the one loader)
     var api = new window.WebIFC.IfcAPI(); await api.Init(function (p) { return new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, _base).href; });
     var Core = window.IfcExtractCore, sdb = new window.SQL.Database(), name = nameOf(), prefix = name.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'MODEL', exLog = [];
     await Core.extractToDb({ WebIFC: window.WebIFC, ifcApi: api, ifcData: built.bytes, db: Core.sqljsDb(sdb), Buf: Core.browserBuf, buildingName: prefix, sourceName: name + '.ifc',
@@ -98,6 +116,7 @@
     var one = function (sql) { try { var r = sdb.exec(sql); return r.length ? r[0].values[0][0] : null; } catch (e) { return null; } };
     var drawnInfo = (opts && opts.drawn === false) ? null : writeDrawn(sdb);   // opts.drawn === false = the witness's falsifier (mechanism off)
     var rooms = writeRooms(sdb);
+    var evidence = writeEvidence(sdb);
     var tables = sdb.exec("select name from sqlite_master where type='table'")[0].values.map(function (v) { return v[0]; }), counts = {};
     tables.forEach(function (t) { counts[t] = one('select count(*) from "' + t + '"'); });
     var bytes = sdb.export(), elements = one('select count(*) from elements_meta');
@@ -107,6 +126,6 @@
       catch (e) { console.warn(TAG + ' download failed ' + e); }
     }
     sdb.close();
-    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, exLog: exLog, ifcBytes: built.bytes };
+    return { bytes: bytes, elements: elements, tables: tables, counts: counts, name: name, drawn: drawnInfo, rooms: rooms, evidence: evidence, exLog: exLog, ifcBytes: built.bytes, storeySay: built.storeySay };
   };
 })();

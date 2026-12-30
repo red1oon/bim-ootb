@@ -74,12 +74,13 @@ async function runE2E(NAME, body, opts) {
     assert(n, c, x) { if (c) { pass++; console.log('  ✅ ' + n + (x ? '  ' + x : '')); } else { fail++; console.log('  ❌ ' + n + (x ? '  ' + x : '')); } },
     async shot(label) { try { await pg.screenshot({ path: path.join(SHOTS, NAME + '-' + label + '.png') }); } catch (e) {} },
     async open(key, oo) {
-      oo = oo || {};   // §GUIDE-POC additive: {panelOpen:true} = caller already clicked #b-open; {noFit:true} = leave the camera as Open left it
+      oo = oo || {}; const m0 = slog.length;   // §GUIDE-POC additive: {panelOpen:true} = caller already clicked #b-open; {noFit:true} = leave the camera as Open left it
       if (!oo.panelOpen) await pg.click('#b-open'); await sleep(200);
       if (oo.rowText) await pg.evaluate(txt => { const r = Array.from(document.querySelectorAll('#m-open-panel .mo-row')).find(x => new RegExp(txt).test(x.textContent)); if (r) r.click(); }, oo.rowText);   // §S9 additive: a chooser row WITHOUT a data-key (the 'FROM IFC' rows)
       else await pg.click('#m-open-panel .mo-row[data-key="' + key + '"]');
       await pg.waitForFunction(() => !!window.__dwBuf, { timeout: 30000 }).catch(() => {});
       await sleep(2200);
+      for (let i = 0; i < 600 && !slog.slice(m0).some(l => /§STR-HELD building=/.test(l)); i++) await sleep(100);   // §STR-HELD: the file's structure is a second seed group; a witness that counts rows starts after it (the shapes may come over the network: up to a minute)
       if (!oo.noFit) { const fit = await pg.$('#b-fit'); if (fit) { await fit.click(); await sleep(600); } }
       await pg.evaluate(() => {
         window.__e2e = {
@@ -414,9 +415,24 @@ async function runE2E(NAME, body, opts) {
     lastOp() { return pg.evaluate(() => { const ops = window.Bonsai.oplog._geomOps(); const o = ops[ops.length - 1] || null; return o ? { op_type: o.op_type, parameters: o.parameters, id: o.id } : null; }); },
     census(predSrc) { return pg.evaluate(src => { const f = eval('(' + src + ')'); const g = window.Bonsai.group(); const root = g.children.find(o => o.userData && o.userData.dwRoot); const all = g.children.concat(root ? root.children : []); let n = 0, inst = 0; for (const o of all) { if (f(o.userData || {}, o)) { n++; inst += (o.isInstancedMesh ? (o.count || 0) : 1); } } return { n, inst }; }, predSrc.toString()); },
     verifyChain() { return pg.evaluate(async () => { try { const db = await window.Bonsai.oplog._ensureDb(); const v = await window.KernelOps.verifyChain(db); return !!v.ok; } catch (e) { return 'ERR:' + e.message; } }); },
+    // foldSettled(mark, ms): wait on the CONDITION "a `§BONSAI chain` fold line arrived after slog index `mark` AND the kernel has no job
+    // in flight" — never a fixed sleep (SPEC_DAGEVU_SLIDE.md §7, 2026-12-11: a Duplex re-fold re-seeds 18 layered walls with 36 authored
+    // cuts, ~1-5 s under swiftshader, so the old fixed sleeps read the pre-edit mesh). Returns {ok, waitedMs, line}.
+    async foldSettled(mark, ms) {
+      const t0 = Date.now(), lim = ms || 180000;
+      while (Date.now() - t0 < lim) {
+        const ls = slog.slice(mark).filter(l => /^§BONSAI chain ops=/.test(l));
+        if (ls.length && await pg.evaluate(() => !!(window.Bonsai && window.Bonsai._pending && window.Bonsai._pending.size === 0))) return { ok: true, waitedMs: Date.now() - t0, line: ls[ls.length - 1] };
+        await sleep(250);
+      }
+      return { ok: false, waitedMs: Date.now() - t0, line: null };
+    },
     undoToCursor(c) { return pg.evaluate(cur => { const s = document.getElementById('hist-slider'); s.value = cur; s.dispatchEvent(new Event('input', { bubbles: true })); }, c).then(() => sleep(700)); },
   };
 
+  // §COMMIT-TAIL additive (SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): opts.preload = a page function run before any page script
+  // (puppeteer evaluateOnNewDocument), so a witness can instrument listeners the page registers at load. Absent = byte-unchanged behaviour.
+  if (opts.preload) await pg.evaluateOnNewDocument(opts.preload);
   console.log('═══ ' + NAME + ' — real-user, maths-asserted (headless swiftshader) ═══');
   // §GUIDE-POC additive: opts.url / env E2E_URL points the SAME rig at a deployed page (the live site) instead of the local server.
   await pg.goto(opts.url || process.env.E2E_URL || `http://localhost:${port}/modeller/modeller.html`, { waitUntil: 'load', timeout: 60000 });
@@ -439,6 +455,8 @@ async function runE2E(NAME, body, opts) {
   // that runs more than one must pass `opts.noExit` and own the exit itself (see smoke_arc_only.js):
   // runE2E then RESOLVES with {name, pass, fail} instead. Single-run callers are byte-unchanged.
   if (opts.noExit) return { name: NAME, pass: pass, fail: fail };
+  // the one verdict line of a single-run witness, for `code-facts run` and the change gate (JASAD Y1, Y3): without it the gate reads NO-VERDICT. No assert made = nothing judged = INCONCLUSIVE, never PASS.
+  console.log('§WITNESS_E2E ' + NAME + ' pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE'));
   process.exit(fail ? 1 : 0);
 }
 

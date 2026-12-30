@@ -84,8 +84,15 @@ function activate(context) {
     return fields;
   }
   const firstRefresh = refreshFields();
+  // G13: the generator's site list ties a name per declaration; ask it for this line (it only adds to the text gate)
+  function tiedHere(document, position) {
+    const index = getFields(), sourceRoot = findSourceRoot(context);
+    if (!index || !sourceRoot) return undefined;
+    const sites = appRefs.loadSites(index.file), rel = path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/');
+    return field => !!appRefs.siteAt(sites, rel, position.line + 1, field);
+  }
   function fieldUnderCursor(document, position) {
-    const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText());
+    const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText(), tiedHere(document, position));
     if (!hit) return null;
     const index = getFields();
     const res = index ? surface.resolve(index, hit.field) : null;
@@ -97,7 +104,7 @@ function activate(context) {
   context.subscriptions.push(vscode.languages.registerDefinitionProvider(JS, {
     provideDefinition(document, position) {
       const res = fieldUnderCursor(document, position);
-      if (!res || res.kind !== 'definition') return null;
+      if (!res || res.kind !== 'definition') return res ? null : adDefinition(document, position);   // JASAD V2: a column that points at a table
       return new vscode.Location(vscode.Uri.file(res.abs), new vscode.Position(res.line - 1, res.column));
     }
   }));
@@ -105,7 +112,7 @@ function activate(context) {
   // recorded, under any of its spellings (§F.19). Sites come with Code Facts' fresh index copy; until that exists there are none.
   context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
     provideReferences(document, position, ctx) {
-      const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText());
+      const hit = surface.fieldAt(document.lineAt(position.line).text, position.character, document.getText(), tiedHere(document, position));
       const index = hit ? getFields() : null;
       const sourceRoot = findSourceRoot(context);
       if (!hit || !index || !sourceRoot) return null;
@@ -343,7 +350,8 @@ function activate(context) {
       return null;
     }
     const rel = path.relative(sourceRoot, editor.document.uri.fsPath).split(path.sep).join('/');
-    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs() });
+    const st = await dictLoad(false), related = st && st.ok ? require(path.join(sourceRoot, 'devtools', 'code-facts', 'about.js')).related(st.Query, rel) : null;   // JASAD T0
+    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs(), dict: st, related });
     try {
       await vscode.env.clipboard.writeText(r.text);
       const doc = await vscode.workspace.openTextDocument({ content: r.text, language: 'markdown' });
@@ -430,13 +438,32 @@ function activate(context) {
     const e = lensIndex.explain(sourceRoot, rel, document.getText(), scanLogs(sourceRoot), proofCache).find(x => x.line === line && x.tag === tag);
     return e ? lensIndex.hoverLine(e) : null;
   }
+  // JASAD R7: above the file's first named function, how many witnesses PROVE this file and the day of the last recorded PASS (devtools/code-facts/run_witnesses.js
+  //   proofOf). One lens a file, as the proof is by file; none when nothing proves it, or while no dictionary is loaded.
+  function proofLens(document) {
+    const st = dictState; if (!st || !st.ok || !document.uri || !document.uri.fsPath.startsWith(st.root + path.sep)) return [];
+    try {
+      const rel = path.relative(st.root, document.uri.fsPath).split(path.sep).join('/'), RW = require(path.join(st.root, 'devtools', 'code-facts', 'run_witnesses.js')), p = RW.proofOf(st.Query, rel); if (!p.proves) return [];
+      const fn = new st.Query('CF_Function', 'CF_Module.Name=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters(rel).setSelectColumns('Name', 'Line').setOrderBy('CF_Function.Line').first(), at = fn ? fn.Line - 1 : 0;
+      return [new vscode.CodeLens(new vscode.Range(at, 0, at, 0), { title: RW.lensTitle(p), tooltip: 'From the PROVES: lines of the witnesses and their last recorded runs on this machine' + (p.names ? '; ' + p.names + ' more only name the file' : '') + '. Click: the impact of the first function.', command: 'codeFacts.impactHere', arguments: [rel, at + 1] })];
+    } catch (e) { return []; }
+  }
+  // JASAD T1: above a function tagged @answers, the fact, how many others produce it and its owner (devtools/code-facts/facts.js); Enter lists them, each a jump.
+  function answersLens(document) {
+    const st = dictState; if (!st || !st.ok || !document.uri || !document.uri.fsPath.startsWith(st.root + path.sep)) return [];
+    try {
+      const rel = path.relative(st.root, document.uri.fsPath).split(path.sep).join('/'), F = require(path.join(st.root, 'devtools', 'code-facts', 'facts.js')); if (!F.has(st.Query)) return [];
+      return F.lensFor(st.Query, rel).filter(l => l.line <= document.lineCount && document.lineAt(l.line - 1).text.includes(l.fn.split('.').pop()))   // the text moved since the dictionary was built: no lens on a wrong line
+        .map(l => new vscode.CodeLens(new vscode.Range(l.line - 1, 0, l.line - 1, 0), { title: l.title, tooltip: l.tooltip, command: 'codeFacts.askSaved', arguments: ['answers', [l.fact]] }));
+    } catch (e) { return []; }
+  }
   const lensChanged = new vscode.EventEmitter();
   context.subscriptions.push(lensChanged);
   context.subscriptions.push(vscode.languages.registerCodeLensProvider(JS, {
     onDidChangeCodeLenses: lensChanged.event,
     provideCodeLenses(document) {
-      return lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
-        { title: lensIndex.title(l), tooltip: 'From ' + l.logName + ' line ' + l.logLine + ', made at commit ' + l.commit + '. This file is unchanged since.', command: 'codeFacts.openLogLine', arguments: [l.log, l.logLine] }));
+      return proofLens(document).concat(answersLens(document)).concat(lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
+        { title: lensIndex.title(l), tooltip: 'From ' + l.logName + ' line ' + l.logLine + ', made at commit ' + l.commit + '. This file is unchanged since.', command: 'codeFacts.openLogLine', arguments: [l.log, l.logLine] })));
     }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.openLogLine', async (file, line) => {
@@ -472,9 +499,9 @@ function activate(context) {
     const site = vscode.workspace.getConfiguration('bimDevtools').get('liveSite') || undefined;
     return say((await ship.fetchBack(sourceRoot, { base: baseRef(), site })).lines);
   }
-  // ── One-click cache bump (decision F-6, #2986): a saved file the offline cache serves, edited, with its app's CACHE_VERSION
-  //    not raised, gets ONE warning on its first line. The quick fix runs the repo's own scripts/bump.js. Nothing is ever
-  //    written without that click. The rule is lib/ship.js needsBump (the Check step's rule, for one file). ──
+  // ── One-click cache bump (decision F-6, #2986; R9d, #4313): a saved file that a page or loader still names with its old `?v=` code gets ONE warning on its
+  //    first line, in the words of `gen_manifest.js --check` (lib/ship.js needsBump asks that check's own rule). The quick fix runs the repo's own
+  //    scripts/bump.js. Nothing is ever written without that click. ──
   const BUMP_CODE = 'code-facts.bump';
   const bumpDiag = vscode.languages.createDiagnosticCollection('code-facts-bump');
   context.subscriptions.push(bumpDiag);
@@ -487,11 +514,10 @@ function activate(context) {
     const at = relIn(document);
     if (!at) return null;
     let need = null;
-    try { costNow = null; need = ship.needsBump(at.sourceRoot, at.rel, baseRef(), measureNow()); } catch (e) { need = null; }
+    try { costNow = null; need = ship.needsBump(at.sourceRoot, at.rel); } catch (e) { need = null; }
     if (!need) { bumpDiag.delete(document.uri); return null; }
     const d = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1),
-      'This file is served from the ' + need.app + ' offline cache and was edited, but ' + need.sw + ' is still ' + need.version +
-      ': users with a cached copy keep the old file. Quick fix: bump the cache version.', vscode.DiagnosticSeverity.Warning);
+      need.lines.join('\n'), vscode.DiagnosticSeverity.Warning);
     d.source = 'Code Facts'; d.code = BUMP_CODE;
     bumpDiag.set(document.uri, [d]);
     return need;
@@ -594,7 +620,7 @@ function activate(context) {
         a.command = { command: 'codeFacts.bumpThisFile', title, arguments: [at.rel, write] };
         return a;
       };
-      return [act('Bump the cache version for this file (scripts/bump.js --write)', true, true), act('Show what the bump would change (dry run)', false, false)];
+      return [act('Write the new version code of this file (scripts/bump.js --write)', true, true), act('Show what the bump would change (dry run)', false, false)];
     }
   }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.shipRunLocal', shipRunLocal));
@@ -626,8 +652,383 @@ function activate(context) {
     }
   }));
 
+  // ── PART G, G7 (W-CODEFACTS-DICT): the Code Dictionary where the code is read. On a table name inside SQL: a hover (who writes it, who reads it) and
+  //    Find All References (every reading and writing place). Commands: ask a saved question, who touches this table, build the dictionary. The dictionary is the SAME
+  //    generated file the terminal asks (`code-facts dict` / `q`), read through the same Query class and the same saved questions: lib/code_dict.js. Read-only.
+  const codeDict = require('./lib/code_dict');
+  let dictState = null, dictLoading = null, dictRoot = null;
+  function dictLoad(force) {
+    const sourceRoot = findSourceRoot(context);
+    if (!sourceRoot) return Promise.resolve(null);
+    if (dictLoading && !force && dictRoot === sourceRoot) return dictLoading;
+    dictRoot = sourceRoot;
+    dictLoading = codeDict.open(sourceRoot).then(st => { if (dictState && dictState.ok && dictState.close) { try { dictState.close(); } catch (e) { /* already closed */ } } dictState = st; return st; }, e => { dictState = { ok: false, file: codeDict.dictFile(sourceRoot), why: String(e && e.message) }; return dictState; });
+    return dictLoading;
+  }
+  dictLoad(false);
+  const dictTableAt = (document, position) => (dictState && dictState.ok ? codeDict.tableAt(dictState, document.lineAt(position.line).text, position.character) : null);
+  // JASAD V2 (bim-compiler prompts/JASAD_ROADMAP.md letter V): the Application Dictionary where the SQL is written. ONE lib, devtools/code-facts/ad_editor.js:
+  //   the parser says which column / table stands under the cursor; `code-facts ad …` in a child process says what it is (the kernel cannot start inside the
+  //   add-on), kept per (table, column) until the window is reloaded. codeFacts.adDatabase = a saved tenant file instead of the app's own dictionary.
+  let adKept = null, adKeptFor = null;
+  const adLib = root => require(path.join(root, 'devtools', 'code-facts', 'ad_editor.js'));
+  const adHolds = lib => (dictState && dictState.ok ? lib.holdsOf(dictState.Query) : () => null);
+  function adProvider(root) {
+    const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, ad = String((cfg && cfg.get('adDatabase')) || process.env.CODE_FACTS_AD || '');
+    if (adKeptFor !== root + '|' + ad) { if (adKept) adKept.dispose(); adKeptFor = root + '|' + ad; adKept = adLib(root).child(root, ad || null); }
+    return adKept;
+  }
+  context.subscriptions.push({ dispose: () => { if (adKept) adKept.dispose(); } });   // no child outlives the window
+  /** The SQL place under the cursor, or null (not SQL, no file of this folder, or a folder without the lib). No child process is started here. */
+  function adSpot(document, position) {
+    const root = findSourceRoot(context);
+    if (!root || !document.getText || !document.uri || !String(document.uri.fsPath || '').startsWith(root + path.sep) || !fs.existsSync(path.join(root, 'devtools', 'code-facts', 'ad_editor.js'))) return null;
+    const text = document.getText(), L = text.split('\n'); let off = 0; for (let i = 0; i < position.line; i++) off += L[i].length + 1; off += position.character;
+    const lib = adLib(root), sp = lib.spot(text, off, adHolds(lib), 'at');
+    return sp ? { root, lib, sp } : null;
+  }
+  function adDefinition(document, position) {
+    const at = adSpot(document, position); if (!at || at.sp.kind !== 'column') return null;
+    return adProvider(at.root).column(at.sp.table, at.sp.column).then(a => { const to = a.rows && a.rows.find(r => r.Kind === 'points at'); if (a.error) vscode.window.showInformationMessage('Code Facts: ' + a.error);
+      return to ? new vscode.Location(vscode.Uri.parse('code-facts-ad:/' + to.Name), new vscode.Position(0, 0)) : null; });
+  }
+  if (vscode.workspace.registerTextDocumentContentProvider) context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('code-facts-ad', {
+    provideTextDocumentContent(uri) { const root = findSourceRoot(context), table = String(uri.path).replace(/^\//, ''); return root ? adProvider(root).table(table).then(a => adLib(root).columnsText(table, a)) : ''; } }));
+  context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
+    provideHover(document, position) {
+      const t = dictTableAt(document, position), code = t ? codeDict.hover(dictState, t, link) : null, plain = () => (code ? new vscode.Hover(new vscode.MarkdownString(code)) : null);
+      const at = adSpot(document, position);   // JASAD V2: a column says what the dictionary says of it; a table's hover gains the windows that show it
+      if (!at) return plain();
+      const md = at.lib.hover(at.sp, adProvider(at.root), (f, line) => link(path.join(at.root, f), line), adHolds(at.lib), !!code);   // never waits for a kernel start
+      return md == null ? plain() : new vscode.Hover(new vscode.MarkdownString(code && at.sp.kind === 'table' ? code + '\n\n' + md : md));
+    }
+  }));
+  context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
+    provideReferences(document, position) { const t = dictTableAt(document, position); if (!t) return null;
+      return codeDict.references(dictState, t.Name).map(x => new vscode.Location(vscode.Uri.file(x.abs), new vscode.Position(x.line - 1, x.column))); }
+  }));
+  // JASAD I1: completions from the dictionary (devtools/code-facts/complete.js, the SAME lib as `code-facts complete`): tables / columns in SQL, the shared
+  //   object's fields, § tags, a module's members. Only where the tokenizer says the cursor stands in such a place; nothing in a comment or a plain string.
+  //   codeFacts.assist = off turns it off. completeAt(document, position) -> the lib's result (the witness calls it).
+  const completeAt = (document, position) => { if (!dictState || !dictState.ok) return { rows: [], why: 'no dictionary' };
+    const file = path.relative(dictState.root, document.uri.fsPath).split(path.sep).join('/'); if (file.startsWith('..')) return { rows: [], why: 'not in this folder' };
+    const text = document.getText(), L = text.split('\n'); let off = 0; for (let i = 0; i < position.line; i++) off += L[i].length + 1; off += position.character;
+    return require(path.join(dictState.root, 'devtools', 'code-facts', 'complete.js')).complete({ root: dictState.root, file, text, offset: off, Q: dictState.Query }); };
+  if (vscode.languages.registerCompletionItemProvider) context.subscriptions.push(vscode.languages.registerCompletionItemProvider(JS, {
+    provideCompletionItems(document, position) {
+      const mode = vscode.workspace.getConfiguration ? String(vscode.workspace.getConfiguration('codeFacts').get('assist') || 'on') : 'on'; if (mode === 'off') return [];
+      const r = completeAt(document, position), KIND = { table: 'Struct', column: 'Field', field: 'Property', tag: 'Constant', member: 'Method', value: 'EnumMember' };
+      const items = rows => rows.map((x, i) => { const it = vscode.CompletionItem ? new vscode.CompletionItem(x.Label, vscode.CompletionItemKind ? vscode.CompletionItemKind[KIND[x.Kind]] : undefined) : { label: x.Label };
+        it.detail = x.Detail + (/^AD_/.test(x.From) ? ' · Application Dictionary' : ' · Code Dictionary'); it.insertText = x.Insert; if (x.Kind === 'value') it.filterText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
+      if (!r.ad) return items(r.rows);
+      const root = dictState.root, lib = adLib(root);   // JASAD V2: a column / list value: asked of the Application Dictionary (a child process), an answer later
+      return lib.complete(r.ad, adProvider(root), lib.physicalOf(dictState.Query)(r.ad.table)).then(a => items(a.rows));
+    }
+  }, '.', ' ', '§', "'"));
+  // JASAD I2: warnings as you type, refreshed on SAVE (not on every key): the rules CI will apply, before the push. ONE lib, devtools/code-facts/advise.js,
+  //   run as the terminal's own verb (`code-facts advise <file> --json`) in a child process, so a save never waits on the extractor. One collection,
+  //   code-facts-advise; its quick fixes: put this file on the table's line in <app>/questions.json (the lib's fix), a nearest table / column name,
+  //   or Code Facts: New field. codeFacts.assist = off: nothing; hints-off: no Hint rows; codeFacts.adviseRules turns on a rule that is off by default.
+  const adviseDiag = vscode.languages.createDiagnosticCollection('code-facts-advise'), adviseRows = new Map();
+  context.subscriptions.push(adviseDiag);
+  const SEV = { Warning: 'Warning', Information: 'Information', Hint: 'Hint' };
+  function adviseNow(document) {
+    const sourceRoot = findSourceRoot(context);
+    if (!sourceRoot || !document || !document.uri || document.uri.scheme === 'untitled' || !/\.m?js$/.test(document.uri.fsPath || '') || !document.uri.fsPath.startsWith(sourceRoot + path.sep)) return Promise.resolve(null);
+    const rel = path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/'), cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null;
+    const mode = String((cfg && cfg.get('assist')) || 'on'), extra = (cfg && cfg.get('adviseRules')) || [];
+    if (mode === 'off' || !/^(?:viewer|modeller|erp|common)\//.test(rel)) { adviseDiag.delete(document.uri); adviseRows.delete(document.uri.fsPath); return Promise.resolve(null); }
+    const args = [path.join(sourceRoot, 'devtools', 'code-facts', 'code-facts.js'), 'advise', rel, '--json', '--root', sourceRoot].concat(Array.isArray(extra) && extra.length ? ['--rules', extra.join(',')] : []);
+    return new Promise(res => { const ch = cp.spawn(process.execPath, args, { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let buf = '', err = '';
+      ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { err += d; });
+      ch.on('error', e => { out.appendLine('§CODEFACTS_ADVISE ' + rel + ' could not start node: ' + e.message); res(null); });
+      ch.on('close', code => { let j = null; try { j = JSON.parse(buf); } catch (e) { /* not JSON */ }
+        if (!j) { out.appendLine('§CODEFACTS_ADVISE ' + rel + ' gave no rows (exit ' + code + '): ' + String(err).split('\n')[0]); res(null); return; }   // a save handler never throws
+        const rows = j.rows.filter(r => mode !== 'hints-off' || r.Severity !== 'Hint'); adviseRows.set(document.uri.fsPath, rows);
+        if (!rows.length) adviseDiag.delete(document.uri);
+        else adviseDiag.set(document.uri, rows.map(r => { const d = new vscode.Diagnostic(new vscode.Range(r.Line - 1, r.Col - 1, r.Line - 1, Math.max(r.Col, (r.EndCol || r.Col + 1) - 1)), r.Message + (r.Fix ? ' · Fix: ' + r.Fix : ''), vscode.DiagnosticSeverity[SEV[r.Severity]]);
+          d.source = 'Code Facts'; d.code = 'code-facts.advise.' + r.Rule; return d; }));
+        out.appendLine('§CODEFACTS_ADVISE file=' + rel + ' rows=' + rows.length + ' why=' + JSON.stringify(j.why || '')); res(rows); }); });
+  }
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(doc => { adviseNow(doc); }));
+  async function adviseFix(rel, table) {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) return null;
+    const r = require(path.join(sourceRoot, 'devtools', 'code-facts', 'advise.js')).fix({ root: sourceRoot, file: rel, table, write: true });
+    out.appendLine('§CODEFACTS_ADVISE_FIX file=' + r.file + ' table=' + table + ' added=' + r.added); vscode.window.showInformationMessage('Code Facts: ' + rel + ' is now on "writes ' + table + '" in ' + r.file + ' (commit it; say in the PR why the new writer is needed)');
+    return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFix', adviseFix));
+  // JASAD O4 (bim-compiler prompts/JASAD_ROADMAP.md letter O; bim-ootb #4272): "What did my change break?", as a Java editor lists compile errors. ONE lib,
+  //   devtools/code-facts/fields.js (fields) and broken_tables.js (R5, #4313: the SQL a table change broke), run as the terminal's own verb (`code-facts broken --tables --json`) in a child process; each row lands in the Problems list
+  //   at its line (collection code-facts-broken: Error for app code, Warning for a test). A second command marks, in the open file, the fields that are
+  //   set and read by no app code (collection code-facts-unread, Hints). Both are asked for by hand: a run reads the whole tree (about 15 s).
+  const brokenDiag = vscode.languages.createDiagnosticCollection('code-facts-broken'), unreadDiag = vscode.languages.createDiagnosticCollection('code-facts-unread');
+  context.subscriptions.push(brokenDiag, unreadDiag);
+  const runVerb = (sourceRoot, args) => new Promise(res => { const ch = cp.spawn(process.execPath, [path.join(sourceRoot, 'devtools', 'code-facts', 'code-facts.js')].concat(args, ['--json', '--root', sourceRoot]), { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) });
+    let buf = '', err = ''; ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { err += d; }); ch.on('error', e => res({ err: e.message }));
+    ch.on('close', () => { try { res({ j: JSON.parse(buf) }); } catch (e) { res({ err: String(err || buf).trim().split('\n').pop() || 'no answer' }); } }); });
+  const lineOf = (n, message, sev, code) => { const d = new vscode.Diagnostic(new vscode.Range(n - 1, 0, n - 1, 999), message, vscode.DiagnosticSeverity[sev]); d.source = 'Code Facts'; d.code = code; return d; };
+  async function whatBroke() {
+    const sourceRoot = findSourceRoot(context);
+    if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, base = String((cfg && cfg.get('brokenBase')) || 'HEAD');
+    const r = await runVerb(sourceRoot, ['broken', '--tables', '--base', base]);
+    if (!r.j) { out.appendLine('§CODEFACTS_BROKEN gave no rows: ' + r.err); vscode.window.showInformationMessage('Code Facts: the check did not run: ' + r.err); return null; }
+    brokenDiag.clear();
+    const by = new Map(); for (const x of r.j.rows) (by.get(x.File) || by.set(x.File, []).get(x.File)).push(x);
+    for (const [f, xs] of by) brokenDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), xs.map(x => lineOf(x.Line, x.Message, x.Where === 'app' ? 'Error' : 'Warning', 'code-facts.broken.' + x.Kind)));
+    out.appendLine(r.j.line);
+    const st = r.j.stats, t = r.j.tables, ts = t.stats; out.appendLine(t.line); t.hidden.forEach(h => out.appendLine('  not judged: ' + h.Table + ' (' + h.File + ':' + h.Line + '), ' + h.HeldBy + ' holds a table of that name'));
+    const said = [st.verdict === 'CLEAN' ? '' : st.read_sites + ' line(s) read a field nothing sets now (' + st.app + ' in app code, ' + st.tests + ' in tests)',
+      ts.sites ? ts.sites + ' SQL statement(s) SQLite refuses now' : ts.verdict === 'INCONCLUSIVE' ? 'your table change could not be judged (see the Code Facts output)' : ''].filter(Boolean);
+    vscode.window.showInformationMessage('Code Facts: ' + (said.length ? said.join(' · ') + (r.j.rows.length ? ': see the Problems list' : '') : 'nothing broken: no line reads a field your change left without a setter, and SQLite still accepts every statement it accepted'));
+    return r.j;
+  }
+  async function unreadHere() {
+    const sourceRoot = findSourceRoot(context), ed = vscode.window.activeTextEditor, file = ed && ed.document && ed.document.uri && ed.document.uri.fsPath;
+    if (!sourceRoot || !file || !file.startsWith(sourceRoot + path.sep)) { vscode.window.showInformationMessage('Code Facts: open a file of the bim-ootb folder first'); return null; }
+    const rel = path.relative(sourceRoot, file).split(path.sep).join('/'), r = await runVerb(sourceRoot, ['unread', rel]);
+    if (!r.j) { out.appendLine('§CODEFACTS_UNREAD ' + rel + ' gave no rows: ' + r.err); return null; }
+    const mine = r.j.rows.filter(x => x.File === rel && !x.Kept);   // O5: a field kept with `// KEEP: <why>` is not a hint
+    if (mine.length) unreadDiag.set(ed.document.uri, mine.map(x => lineOf(x.Line, 'APP.' + x.Field + ' is set here; no app code reads it' + (x.TestReads ? ' (read by ' + x.TestFiles + ')' : ''), 'Hint', 'code-facts.unread'))); else unreadDiag.delete(ed.document.uri);
+    out.appendLine('§CODEFACTS_UNREAD file=' + rel + ' set_never_read=' + mine.length);
+    vscode.window.showInformationMessage('Code Facts: ' + (mine.length ? mine.length + ' field(s) of this file are set and read by no app code: see the Problems list' : 'every field this file sets is read somewhere'));
+    return mine;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whatBroke', whatBroke));
+  // JASAD R3: Code Facts: Review my branch = the terminal's `code-facts review` (ONE lib, devtools/code-facts/review.js); its rows in the Problems list, a row with no file in the output
+  const reviewDiag = vscode.languages.createDiagnosticCollection('code-facts-review'); context.subscriptions.push(reviewDiag);
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.review', async () => {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    vscode.window.showInformationMessage('Code Facts: reading your branch and the commit it left origin/main at (a few minutes)');
+    const r = await runVerb(sourceRoot, ['review']);
+    if (!r.j) { out.appendLine('§CODEFACTS_REVIEW gave no rows: ' + r.err); vscode.window.showInformationMessage('Code Facts: the review did not run: ' + r.err); return null; }
+    reviewDiag.clear(); const by = new Map(); for (const x of r.j.rows) if (x.File) (by.get(x.File) || by.set(x.File, []).get(x.File)).push(x); else out.appendLine('  ' + x.Message);
+    for (const [f, xs] of by) reviewDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), xs.map(x => lineOf(Math.max(1, x.Line), x.Message, x.Severity, 'code-facts.review.' + x.Kind)));
+    out.appendLine(r.j.line); vscode.window.showInformationMessage('Code Facts: ' + (r.j.rows.length ? r.j.rows.length + ' row(s), ' + r.j.stats.to_do + ' to do: see the Problems list' : 'nothing to say about this branch'));
+    return r.j;
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.unreadHere', unreadHere));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFile', () => { const ed = vscode.window.activeTextEditor; return ed && ed.document ? adviseNow(ed.document) : null; }));
+  context.subscriptions.push(vscode.languages.registerCodeActionsProvider(JS, {
+    provideCodeActions(document, range, ctx) {
+      const acts = [], sourceRoot = findSourceRoot(context), rel = sourceRoot ? path.relative(sourceRoot, document.uri.fsPath).split(path.sep).join('/') : '';
+      // the row is found again by rule and place: VS Code hands the code-action provider COPIES of the diagnostics (an own property does not survive)
+      const mine = adviseRows.get(document.uri.fsPath) || [], rowOf = d => mine.find(r => 'code-facts.advise.' + r.Rule === String(d.code) && r.Line - 1 === d.range.start.line && r.Col - 1 === d.range.start.character);
+      for (const d of ((ctx && ctx.diagnostics) || []).filter(x => String(x.code || '').startsWith('code-facts.advise.') && rowOf(x))) {
+        const r = rowOf(d), act = (title, preferred) => { const a = new vscode.CodeAction(title, vscode.CodeActionKind.QuickFix); a.diagnostics = [d]; a.isPreferred = !!preferred; acts.push(a); return a; };
+        if (r.Rule === 'undeclared-writer') act('Put ' + rel + ' on "writes ' + r.Table + '" in ' + rel.split('/')[0] + '/questions.json', true).command = { command: 'codeFacts.adviseFix', title: 'add the writer', arguments: [rel, r.Table] };
+        else if ((r.Rule === 'unknown-table' || r.Rule === 'unknown-column') && vscode.WorkspaceEdit) for (const n of r.Nearest || []) { const a = act('Change to ' + n), e = new vscode.WorkspaceEdit(); e.replace(document.uri, d.range, n); a.edit = e; }
+        else if (r.Rule === 'new-field') act('Declare the owner of ' + r.Name + ' (Code Facts: New field)').command = { command: 'codeFacts.newThing', title: 'new field', arguments: ['field', { file: rel, name: r.Name }] };
+      }
+      return acts;
+    }
+  }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }));
+  // JASAD I3: Code Facts: Insert a read / write of a table… (the terminal's `code-facts pattern`, the SAME lib devtools/code-facts/pattern.js): pick the table,
+  //   Read or Write, a ranked shape; it inserts TEXT at the cursor (a comment naming the example, the statement on the handle with ? parameters). It
+  //   never writes a file. insertPattern(table?, mode?, rank?) -> { ok, rows, text }
+  async function insertPattern(table, mode, rank) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const PT = require(path.join(st.root, 'devtools', 'code-facts', 'pattern.js')), ed = vscode.window.activeTextEditor;
+    const file = ed && ed.document && ed.document.uri && ed.document.uri.fsPath ? path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/') : '';
+    if (!/^(?:viewer|modeller|erp|common)\//.test(file)) { vscode.window.showWarningMessage('Code Facts: open a file of viewer / modeller / erp / common first (the pattern is copied from that app)'); return { ok: false, why: 'not an app file' }; }
+    if (!table) { const app = file.split('/')[0], ts = new st.Query('CF_Table', 'Apps LIKE ? AND Kind NOT IN (?, ?)').setParameters('%' + app + '%', 'run-time name', 'none').setSelectColumns('Name', 'Readers', 'Writers').setOrderBy('Readers + Writers DESC, Name').list();
+      const p = await vscode.window.showQuickPick(ts.map(t => ({ label: t.Name, description: t.Writers + ' writers, ' + t.Readers + ' readers' })), { title: 'Code Facts: insert a read / write of a table', placeHolder: 'the tables of ' + app }); if (!p) return { ok: false, why: 'cancelled' }; table = p.label; }
+    if (!mode) { const p = await vscode.window.showQuickPick([{ label: 'Read', m: 'R' }, { label: 'Write', m: 'W' }], { title: 'Code Facts: ' + table }); if (!p) return { ok: false, why: 'cancelled' }; mode = p.m; }
+    const r = PT.pattern({ file, table, mode, Q: st.Query });
+    if (!r.rows.length) { vscode.window.showInformationMessage('Code Facts: ' + r.why); return { ok: true, rows: [], why: r.why }; }
+    let row = rank != null ? r.rows.find(x => x.Rank === rank) : null;
+    if (!row) { const p = await vscode.window.showQuickPick(r.rows.map(x => ({ label: x.Rank + '. ' + x.SqlText, description: 'used ' + x.Uses + ' · ' + (x.Handle || 'no handle') + ' · ' + x.ExampleFile + ':' + x.ExampleLine, x })), { title: 'Code Facts: how ' + r.app + ' ' + (mode === 'W' ? 'writes ' : 'reads ') + table + ' (most used first)', matchOnDescription: true }); if (!p) return { ok: false, why: 'cancelled' }; row = p.x; }
+    const at = ed.selection.active, indent = (/^\s*/.exec(ed.document.lineAt(at.line).text) || [''])[0], text = PT.insertText(row, Object.assign({ shapes: r.rows.length, indent }, r));
+    await ed.edit(b => b.insert(at, text));
+    out.appendLine('§CODEFACTS_PATTERN ' + PT.line(r) + ' inserted=rank ' + row.Rank + (mode === 'W' ? ' (a write: Code Facts shows undeclared-writer on save until the file is on its table\'s line)' : ''));
+    return { ok: true, rows: r.rows, text };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.insertPattern', insertPattern));
+  // rows that name a file and a line become a pick list (Enter opens the place); anything else is printed in the Code Facts output
+  async function dictShow(title, rows, value) {
+    if (!rows) { out.appendLine(title + ' = ' + value); out.show(true); return; }
+    out.appendLine(title + ': ' + rows.length + ' row(s)');
+    if (!rows.length || rows[0].File == null || rows[0].Line == null) { rows.forEach(r => out.appendLine('  ' + Object.keys(r).map(k => k + '=' + r[k]).join('  '))); out.show(true); return; }
+    const items = rows.map(r => r.Step != null   // an outline row: the step is what is read, its line and what it calls / touches stand beside it
+      ? { label: r.Step, description: [':' + r.Line, r.Calls, r.Touches].filter(Boolean).join(' · '), row: r }
+      : { label: r.File + ':' + r.Line, description: Object.keys(r).filter(k => k !== 'File' && k !== 'Line').map(k => String(r[k])).join(' · '), row: r });
+    const pick = await vscode.window.showQuickPick(items, { title: title + ' · ' + rows.length + ' place(s)', placeHolder: 'Enter opens the place', matchOnDescription: true });
+    if (pick) { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(dictState.root, pick.row.File))); const ed = await vscode.window.showTextDocument(doc);
+      if (ed && vscode.Selection) { const p = new vscode.Position(pick.row.Line - 1, 0); ed.selection = new vscode.Selection(p, p); if (ed.revealRange) ed.revealRange(new vscode.Range(p, p), vscode.TextEditorRevealType ? vscode.TextEditorRevealType.InCenter : undefined); } }
+  }
+  const dictReady = async () => { const st = await dictLoad(false); if (!st) return null; if (!st.ok) { vscode.window.showWarningMessage('Code Facts: ' + codeDict.missingText(st)); return null; } return st; };
+  const wordUnderCursor = () => { const ed = vscode.window.activeTextEditor; if (!ed || !ed.document) return ''; const t = dictTableAt(ed.document, ed.selection.active); return t ? t.Name : ''; };
+  // askSaved(name?, args?, show?) -> { ok, rows | value } ; with no name it asks (a pick list of the saved questions, then one box per argument)
+  async function askSaved(name, args, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const S = require(path.join(st.root, 'devtools', 'code-facts', 'saved.js')); let list; try { list = S.list(); } catch (e) { vscode.window.showWarningMessage('Code Facts: ' + e.message); return { ok: false, why: e.message }; }
+    if (!name) { const p = await vscode.window.showQuickPick(list.map(q => ({ label: '@' + q.name, description: q.what, q })), { title: 'Code Facts: ask a saved question', placeHolder: 'the same list as: code-facts q @' }); if (!p) return { ok: false, why: 'cancelled' }; name = p.q.name; }
+    const q = list.find(x => x.name === name); if (!q) return { ok: false, why: 'no saved question "@' + name + '"' };
+    args = (args || []).slice();
+    for (let i = args.length; i < S.arity(q); i++) { const v = await vscode.window.showInputBox({ title: '@' + q.name + ': ' + q.what, prompt: 'argument ' + (i + 1) + ' (e.g. ' + String(q.example || '').split(/\s+/)[i + 1] + ')', value: i === 0 ? wordUnderCursor() : '' }); if (v == null) return { ok: false, why: 'cancelled' }; args.push(v); }
+    st.legacy = legacyRoot(); const r = codeDict.ask(st, name, args);
+    if (!r.ok) { vscode.window.showWarningMessage('Code Facts: ' + r.why); return r; }
+    if (r.say) out.appendLine('@' + name + ': ' + r.say);
+    if (show !== false) await dictShow('@' + name + (args.length ? ' ' + args.join(' ') : ''), r.rows, r.value);
+    return r;
+  }
+  async function whoTouchesTable(table, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    table = table || wordUnderCursor() || await vscode.window.showInputBox({ title: 'Code Facts: who touches this table', prompt: 'a table name (e.g. element_transforms)' });
+    if (!table) return { ok: false, why: 'cancelled' };
+    if (!st.tables.has(String(table).toLowerCase())) { vscode.window.showWarningMessage('Code Facts: "' + table + '" is not a table of the Code Dictionary'); return { ok: false, why: 'not a table' }; }
+    const rows = codeDict.access(st, table); if (show !== false) await dictShow('who touches ' + table, rows); return { ok: true, rows };
+  }
+  // the build is the terminal's own (scripts/gen_code_dict.js), as a child process; then the add-on reads the new file
+  function dictBuild() {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) return Promise.resolve({ ok: false });
+    out.appendLine('Code Dictionary: building (node scripts/gen_code_dict.js) …'); out.show(true);
+    return new Promise(res => { const ch = cp.spawn(process.execPath, [path.join(sourceRoot, 'scripts', 'gen_code_dict.js')], { cwd: sourceRoot, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }); let buf = '';
+      ch.stdout.on('data', d => { buf += d; }); ch.stderr.on('data', d => { buf += d; });
+      ch.on('close', code => { buf.split('\n').filter(l => /^§CODE_DICT( app=|_OUT)/.test(l)).forEach(l => out.appendLine('  ' + l.slice(0, 300))); dictLoad(true).then(st => { out.appendLine('Code Dictionary: ' + (code === 0 && st && st.ok ? 'built · ' + st.tables.size + ' tables' : 'NOT built (exit ' + code + ')')); res({ ok: code === 0 && !!(st && st.ok), tables: st && st.ok ? st.tables.size : 0 }); }); });
+      ch.on('error', e => { out.appendLine('Code Dictionary: could not start node: ' + e.message); res({ ok: false }); }); });
+  }
+  // G9b: the outline of the function the cursor is in (the terminal's `q @outline`, with nothing to type). outlineHere(file?, line?, show?) -> { ok, fn, rows }
+  async function outlineHere(file, line, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows (top-level code has no outline; a file outside viewer / modeller / erp / common is not in it)'); return { ok: false, why: 'no function' }; }
+    const rows = codeDict.outline(st, file, fn);
+    if (!rows.length) { vscode.window.showInformationMessage('Code Facts: ' + fn.Name + ' has no step to list (arithmetic only, or an empty body)'); return { ok: true, fn, rows }; }
+    if (show !== false) await dictShow('outline of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);
+    return { ok: true, fn, rows };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.outlineHere', outlineHere));
+  // G10: who calls the function the cursor is in (the terminal's `q @callers`, narrowed to this very function). callersHere(file?, line?, show?) -> { ok, fn, rows }
+  async function callersHere(file, line, show) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows'); return { ok: false, why: 'no function' }; }
+    const rows = codeDict.callers(st, file, fn);
+    if (!rows.length) { vscode.window.showInformationMessage('Code Facts: no call to ' + fn.Name + ' that the text proves (it may be handed over as a value, called as a method of an object, or wired to an event)'); return { ok: true, fn, rows }; }
+    if (show !== false) await dictShow('who calls ' + fn.Name + ' (' + file + ':' + fn.Line + ')', rows);
+    return { ok: true, fn, rows };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.callersHere', callersHere));
+  // JASAD A2: the impact of the function the cursor is in (the terminal's `code-facts impact <file> <function>`, from the SAME lib devtools/code-facts/impact.js).
+  //   impactHere(file?, line?, show?, all?) -> { ok, fn, rows, quiet }
+  async function impactHere(file, line, show, all) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null) { if (!ed || !ed.document) return { ok: false, why: 'no open file' }; file = path.relative(st.root, ed.document.uri.fsPath).split(path.sep).join('/'); line = ed.selection.active.line + 1; }
+    const fn = codeDict.functionAt(st, file, line);
+    if (!fn) { vscode.window.showWarningMessage('Code Facts: line ' + line + ' of ' + file + ' is in no named function the Code Dictionary knows'); return { ok: false, why: 'no function' }; }
+    const r = require(path.join(st.root, 'devtools', 'code-facts', 'impact.js')).impact(st.Query, { file, fn: fn.Name, line: fn.Line, all: !!all });
+    if (!r.ok) { vscode.window.showWarningMessage('Code Facts: ' + r.why); return r; }
+    if (r.quiet) vscode.window.showInformationMessage('Code Facts: ' + r.quiet);
+    if (show !== false) await dictShow('impact of ' + fn.Name + ' (' + file + ':' + fn.Line + ')', r.rows.map(x => Object.assign({}, x, x.Kind === 'proved by' ? { File: x.Name, Line: 1, Name: x.File } : { File: x.File || file, Line: x.Line || (x.File ? 1 : fn.Line) })));   // Enter opens the place: a witness opens at its first line
+    return { ok: true, fn, rows: r.rows, quiet: r.quiet };
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.impactHere', impactHere));
+  // JASAD R7 (bim-ootb #4319): Code Facts: Run the witnesses of my change = the terminal's `code-facts impact --changed --run` in a child process; each verdict lands in the
+  //   Problems list on the file its witness proves (collection code-facts-witness: FAIL an Error, PASS a note, anything else a Warning). It gates nothing.
+  const witDiag = vscode.languages.createDiagnosticCollection('code-facts-witness');
+  context.subscriptions.push(witDiag);
+  async function runMyWitnesses() {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    out.appendLine('§CODEFACTS_WITNESS_RUN started (fast-tier witnesses only, one at a time)');
+    const r = await runVerb(sourceRoot, ['impact', '--changed', '--run', '--base', baseRef()]);
+    if (!r.j || !r.j.run) { const why = r.err || 'no answer'; out.appendLine('§CODEFACTS_WITNESS_RUN gave no rows: ' + why); vscode.window.showWarningMessage('Code Facts: ' + why); return null; }
+    witDiag.clear(); const x = r.j.run, by = new Map();
+    for (const w of x.ran) { (by.get(w.Target) || by.set(w.Target, []).get(w.Target)).push(lineOf(w.TargetLine, w.Verdict + ': ' + w.Witness + ' · ' + w.Said, w.Verdict === 'PASS' ? 'Information' : w.Verdict === 'FAIL' || w.Verdict === 'TIMEOUT' ? 'Error' : 'Warning', 'code-facts.witness.' + w.Verdict)); out.appendLine('  ' + w.Verdict + ' ' + w.Witness + ' ' + w.Seconds + ' s · ' + w.Said); }
+    for (const [f, ds] of by) witDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), ds);
+    x.listed.forEach(w => out.appendLine('  not run: ' + w.Witness + ' · ' + w.NotRun)); out.appendLine(x.line); lensChanged.fire();
+    vscode.window.showInformationMessage('Code Facts: ' + (x.stats.ran ? x.stats.ran + ' witness(es) run: ' + x.stats.pass + ' PASS, ' + x.stats.fail + ' FAIL, ' + (x.stats.inconclusive + x.stats.no_verdict) + ' without a clear verdict' : 'no witness of this change is in the fast tier') + '; ' + (x.stats.listed + x.stats.more) + ' not run (the reasons are in the Code Facts output)');
+    return r.j;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.runMyWitnesses', runMyWitnesses));
+  // JASAD E1: Code Facts: New … (the terminal's `code-facts new`, the SAME lib devtools/code-facts/new.js). newThing(kind?, cols?, write?) -> the lib's result.
+  //   With no kind it asks: a pick list of the kinds, one box per column (the open file pre-filled), then "Write it" or "Dry run".
+  async function newThing(kind, cols, write) {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) return { refused: 'no bim-ootb folder' };
+    const NW = require(path.join(sourceRoot, 'devtools', 'code-facts', 'new.js')), ed = vscode.window.activeTextEditor;
+    const here = ed && ed.document && ed.document.uri && ed.document.uri.fsPath ? path.relative(sourceRoot, ed.document.uri.fsPath).split(path.sep).join('/') : '';
+    const ASK = { writer: ['file', 'table', 'function'], field: ['file', 'name', 'holds'], witness: ['for'], question: ['name', 'query', 'what'] };
+    if (!kind) { const p = await vscode.window.showQuickPick(NW.KINDS.map(k => ({ label: k, description: ASK[k].map(c => '--' + c).join(' ') })), { title: 'Code Facts: New …', placeHolder: 'what to start' }); if (!p) return { refused: 'cancelled' }; kind = p.label; }
+    cols = Object.assign({}, cols || {});
+    for (const c of ASK[kind] || []) if (cols[c] == null) { const v = await vscode.window.showInputBox({ title: 'Code Facts: new ' + kind, prompt: '--' + c, value: (c === 'file' || c === 'for') ? here : '' }); if (v == null) return { refused: 'cancelled' }; cols[c] = v; }
+    if (write == null) { const p = await vscode.window.showQuickPick([{ label: 'Write it', w: true }, { label: 'Dry run (show what it would write)', w: false }], { title: 'Code Facts: new ' + kind }); if (!p) return { refused: 'cancelled' }; write = p.w; }
+    const r = NW.make(Object.assign({ root: sourceRoot, kind, write: !!write }, cols));
+    if (r.refused) vscode.window.showWarningMessage('Code Facts: new ' + kind + ': ' + r.refused);
+    r.edits.forEach(e => out.appendLine((r.write ? 'wrote ' : 'would write ') + e.file + ':\n' + (e.show || '')));
+    if (r.printed) out.appendLine(r.printed);
+    if (r.witness && !r.refused) out.appendLine('then run: ' + r.witness);
+    out.appendLine(r.line); out.show(true);
+    return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.newThing', newThing));
+  // ── PART G, G12 S1 (W-CODEFACTS-PANEL): the touch panel. For the function the cursor is in: its @touches rows, its outline, and which shapes of a light model those rows light.
+  //    Table-first; it shows what the code WOULD touch (nothing is run). lib/touch_panel.js builds the one object; the webview only draws it. It follows the cursor once opened.
+  const touchPanelLib = require('./lib/touch_panel');
+  let touchView = null, touchTimer = null, touchLast = null;
+  const relOf = (st, doc) => path.relative(st.root, doc.uri.fsPath).split(path.sep).join('/');
+  // touchAt(file, line) -> the panel's object for that place (no window needed: the witness and the panel share it)
+  async function touchAt(file, line) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary', file, line };
+    let model; try { model = touchPanelLib.load(st.root); } catch (e) { return { ok: false, why: 'no light model', file, line, message: 'devtools/code-facts/light_model*.json could not be read: ' + e.message }; }
+    return touchPanelLib.build(st, model, file, line);
+  }
+  async function touchPost(file, line) { const o = await touchAt(file, line); touchLast = o; if (touchView) touchView.webview.postMessage({ touch: o }); return o; }
+  async function touchPanel(file, line) {
+    const st = await dictReady(); if (!st) return { ok: false, why: 'no dictionary' };
+    const ed = vscode.window.activeTextEditor;
+    if (file == null && ed && ed.document) { file = relOf(st, ed.document); line = ed.selection.active.line + 1; }
+    if (!touchView) {
+      let model; try { model = touchPanelLib.load(st.root); } catch (e) { vscode.window.showWarningMessage('Code Facts: the light model could not be read: ' + e.message); return { ok: false, why: 'no light model' }; }
+      touchView = vscode.window.createWebviewPanel('codeFactsTouch', 'Code Facts: what it touches', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, { enableScripts: true, localResourceRoots: [] });
+      touchView.webview.html = touchPanelLib.html(model, require('crypto').randomBytes(16).toString('hex'));
+      touchView.onDidDispose(() => { touchView = null; });
+      touchView.webview.onDidReceiveMessage(async m => {
+        if (m && m.ready && touchLast) touchView.webview.postMessage({ touch: touchLast });
+        if (m && m.open && m.open.file) { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(dictState.root, m.open.file))); const e2 = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preserveFocus: false });
+          if (e2 && vscode.Selection) { const p = new vscode.Position(Math.max(0, m.open.line - 1), 0); e2.selection = new vscode.Selection(p, p); if (e2.revealRange) e2.revealRange(new vscode.Range(p, p), vscode.TextEditorRevealType ? vscode.TextEditorRevealType.InCenter : undefined); } } });
+    }
+    if (file == null) return { ok: true, opened: true };
+    return touchPost(file, line);
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.touchPanel', touchPanel));
+  if (vscode.window.onDidChangeTextEditorSelection) context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection(ev => {
+    if (!touchView || !dictState || !dictState.ok || !ev || !ev.textEditor || !ev.textEditor.document || !ev.textEditor.document.uri || !ev.textEditor.document.uri.fsPath) return;
+    const file = relOf(dictState, ev.textEditor.document), line = (ev.selections && ev.selections[0] ? ev.selections[0].active.line : ev.textEditor.selection.active.line) + 1;
+    if (file.startsWith('..')) return;
+    clearTimeout(touchTimer); touchTimer = setTimeout(() => { touchPost(file, line).catch(() => {}); }, 150);   // the cursor moves often: one answer after it rests
+  }));
+  // JASAD R6: a comment's legacy citation (`MInvoice.java:1234`) is a link into the checkout the setting bimDevtools.legacyRoot names; without it there is no link and the hover says so.
+  //   All logic: lib/port_links.js (the reader is the dictionary's own, scripts/lib/ports.js). Code Facts: Find the port of a Java class… = the terminal's `q @ports-of`.
+  const portLinks = require('./lib/port_links');
+  function legacyRoot() { return String(vscode.workspace.getConfiguration('bimDevtools').get('legacyRoot') || ''); }
+  if (vscode.languages.registerDocumentLinkProvider) context.subscriptions.push(vscode.languages.registerDocumentLinkProvider(JS, {
+    provideDocumentLinks(document) { const root = findSourceRoot(context); if (!root) return [];
+      return portLinks.links(root, document.getText(), legacyRoot()).map(x => { const l = new vscode.DocumentLink(new vscode.Range(x.line - 1, x.col, x.line - 1, x.endCol), vscode.Uri.file(x.abs).with({ fragment: 'L' + x.javaLine })); l.tooltip = x.tip; return l; }); }
+  }));
+  context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
+    provideHover(document, position) { if (!/\.java:\d/.test(document.lineAt(position.line).text)) return null;
+      const root = findSourceRoot(context), t = root && portLinks.hover(root, document.getText(), position.line + 1, position.character, legacyRoot()); return t ? new vscode.Hover(new vscode.MarkdownString(t)) : null; }
+  }));
+  // findPort(name?, show?) -> { ok, rows, say }
+  async function findPort(name, show) {
+    name = name || await vscode.window.showInputBox({ title: 'Code Facts: find the port of a Java class', prompt: 'a Java class, or Class.method (e.g. MInvoice.completeIt)' }); if (!name) return { ok: false, why: 'cancelled' };
+    const r = await askSaved('ports-of', [name], show); if (r.ok && r.say && show !== false) vscode.window.showInformationMessage('Code Facts: ' + r.say); return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.findPort', findPort));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.about', (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word)));   // JASAD T0: "What do we already have about…"
+
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
+    about: (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word), adStats: () => (adKept ? adKept.stats : null), completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, findPort, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },

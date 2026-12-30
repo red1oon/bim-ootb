@@ -99,8 +99,8 @@ async function login(page) {
   ok('opened a real window with records via the menu', !!opened, opened ? JSON.stringify(opened) : 'none loaded');
 
   const hasBtn = await page.evaluate(() => {
-    var b = Array.prototype.slice.call(document.querySelectorAll('#idmp-toolbar button'))
-      .find(function (x) { return (x.title || '').indexOf('Record info') === 0; });
+    var b = Array.prototype.slice.call(document.querySelectorAll('#idmp-breadcrumb button'))
+      .find(function (x) { return (x.title || '').indexOf('Record Info') === 0; });
     if (b) { b.click(); return true; }
     return false;
   });

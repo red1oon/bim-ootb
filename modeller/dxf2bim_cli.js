@@ -216,7 +216,7 @@ function sqlJs() {
 }
 async function writeReport(res, dir, args) {
   const V = path.join(__dirname, '..', 'viewer'), W = webIfc(), api = new W.IfcAPI(); await api.Init();
-  const rj = f => JSON.parse(fs.readFileSync(path.join(V, 'rates', f), 'utf8')), packName = (args.pack && args.pack[0]) || 'cidb2024_my', sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  const rj = f => JSON.parse(fs.readFileSync(path.join(V, 'rates', f), 'utf8')), packName = (args.pack && args.pack[0]) || 'cidb2024_my', sw = (() => { try { return fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8'); } catch (e) { return ''; } })();   // J6-L3 (#4243): sw.js is generated (gen_manifest.js --sw); none on disk = 'sw ?' in the report
   const facts = {}; (args.fact || []).forEach(f => { const i = f.indexOf('='); if (i > 0) facts[f.slice(0, i).trim()] = f.slice(i + 1).trim(); });
   const out = await RG.fromModel({ ifcBytes: new Uint8Array(fs.readFileSync(path.join(dir, 'model.ifc'))), WebIFC: W, ifcApi: api, SQL: await sqlJs()(), Core: require('./dxf2bim/ifc_extract_core.js'),
     SR: rj('structural_rules.json'), ER: rj('egress_rules.json'), SS: require(path.join(V, 'structural_sanity.js')), ES: require(path.join(V, 'egress_sanity.js')), RRp: require(path.join(V, 'rule_report.js')),

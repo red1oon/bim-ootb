@@ -6,7 +6,11 @@
  * census (rendered == committed) + verifyChain (the chain stays valid; undone is not signed) + the real keyboard.
  * Real pg.mouse + real toolbar + real keyboard.
  *   D1 SELECT      — a real click selects a feature.
- *   D2 DELETE      — Delete pill drops the active op-count by 1 and removes the feature's mesh.
+ *   D2 DELETE      — Delete pill drops the active op-count by the rows the delete owns and removes the feature's mesh. §DELETE-HOST
+ *                    (prompts/SPEC_INCREMENTAL_FOLD.md §7, owner 2026-12-12): the click lands on a Duplex wall that hosts fillings,
+ *                    so the expected drop is counted from Bonsai.relations (NOT from deletePlan): the wall's own rows + each filling of
+ *                    rideClosure(wall) with its own rows + each cut tied to a filling (slide.fillingFid) + rows naming it (cutId).
+ *                    A wall with nothing hosted drops 1 (its single seeded row), as before.
  *   D3 CHAIN-OK    — verifyChain still passes (soft-delete doesn't touch the signed payload).
  *   D4 TIP-REDO    — §MHIST-ROWS (modeller_history.js): delete is now a real git-faithful tree node, and the
  *                    delete node IS the tip — nothing was pushed after it, so Ctrl+Y (redo) right after the
@@ -26,6 +30,13 @@ runE2E('W-E2E-DELETE', async (t) => {
   if (!sel) return;
   const fidPred = new Function('o', 'return o.featureId === ' + sel.fid);
   const before = await t.oplog(); const present = await t.census(fidPred);
+  const want = await t.pg.evaluate((f) => {
+    const B = window.Bonsai, ops = B.oplog._geomOps(), S = String, kids = B.relations && B.relations.rideClosure ? B.relations.rideClosure(f) : [];
+    const feats = new Set([f].concat(kids).map(S)), cuts = new Set(ops.filter(o => o.op_type === 'GEOM_CUT' && o.parameters.slide && feats.has(S(o.parameters.slide.fillingFid))).map(o => S(o.id)));
+    const rows = ops.filter(o => feats.has(S(o.id)) || (o.parameters.parent != null && feats.has(S(o.parameters.parent))) || cuts.has(S(o.id)) || (o.parameters.cutId != null && cuts.has(S(o.parameters.cutId))));
+    return { drop: rows.length, kids: kids.length };
+  }, sel.fid);
+  console.log('§E2E-DELETE fid=' + sel.fid + ' hosted fillings=' + want.kids + ' expected active drop=' + want.drop + ' (counted from Bonsai.relations + the log)');
   t.assert('D1b PRESENT (the feature mesh is in the scene)', present.n === 1, 'meshes fid=' + sel.fid + ' → ' + present.n);
   await t.shot('02-selected');
 
@@ -33,7 +44,7 @@ runE2E('W-E2E-DELETE', async (t) => {
   const after = await t.oplog(); const gone = await t.census(fidPred); const chain = await t.verifyChain();
   await t.shot('03-deleted');
   await t.shot('delete-gone-raw');
-  t.assert('D2 DELETE (active count −1 AND mesh removed)', after.len === before.len - 1 && gone.n === 0, 'len ' + before.len + '→' + after.len + ' meshFid' + sel.fid + '=' + gone.n);
+  t.assert('D2 DELETE (active count −' + want.drop + ' AND mesh removed)', after.len === before.len - want.drop && gone.n === 0, 'len ' + before.len + '→' + after.len + ' meshFid' + sel.fid + '=' + gone.n);
   t.assert('D3 CHAIN-OK (verifyChain — soft-delete, payload untouched)', chain === true, 'verifyChain=' + chain);
 
   const key = async (k) => { await t.pg.keyboard.down('Control'); await t.pg.keyboard.press(k); await t.pg.keyboard.up('Control'); await t.sleep(900); };
@@ -53,5 +64,5 @@ runE2E('W-E2E-DELETE', async (t) => {
   await key('y');
   const redo2 = await t.oplog(); const redo2Back = await t.census(fidPred);
   await t.shot('05-redone');
-  t.assert('D6 RE-DELETE (Ctrl+Y re-applies the delete — symmetric)', redo2.len === before.len - 1 && redo2Back.n === 0, 'len ' + undo.len + '→' + redo2.len + ' (want ' + (before.len - 1) + ') meshFid' + sel.fid + '=' + redo2Back.n);
+  t.assert('D6 RE-DELETE (Ctrl+Y re-applies the delete — symmetric)', redo2.len === before.len - want.drop && redo2Back.n === 0, 'len ' + undo.len + '→' + redo2.len + ' (want ' + (before.len - want.drop) + ') meshFid' + sel.fid + '=' + redo2Back.n);
 }, { width: 1200, height: 850, dpr: 2 });

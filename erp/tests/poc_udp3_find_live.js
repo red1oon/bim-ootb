@@ -20,7 +20,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await require('./pin_tree.js')(ctx.newPage());
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(e.message));
   const url = 'http://localhost:' + srv.address().port + '/erp/idempiere.html?lang=en_US';
   const hc = async (sel) => { const l = pg.locator(sel).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.click(); await pg.waitForTimeout(350); };

@@ -76,7 +76,7 @@ async function openFirstRecord(page) {
 async function driveRecordInfo(page) {
   const clicked = await page.evaluate(() => {
     const b = Array.from(document.querySelectorAll('#idmp-toolbar button, .idmp-pill, [title]'))
-      .find(x => (x.title || '').indexOf('Record info') === 0);
+      .find(x => (x.title || '').indexOf('Record Info') === 0);
     if (b) { b.click(); return true; }
     return false;
   });
@@ -175,7 +175,7 @@ async function driveRecordInfo(page) {
       b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); return true; }, pid);
     const createdRows = () => page.evaluate(() => Array.from(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'))
       .map(tr => Number(tr.getAttribute('data-ad-record'))).filter(v => v < 0));
-    const backToGrid = async () => { await page.evaluate(() => { const t = document.querySelector('#idmp-tabstrip .idmp-adtab.active') || document.querySelector('#idmp-tabstrip .idmp-adtab'); if (t) t.click(); });
+    const backToGrid = async () => { 
       await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(600); };
     // enter form view → New pill appears
     await page.evaluate(() => { const tr = document.querySelector('.idmp-grid tbody tr[data-ad-record]'); if (tr) tr.click(); });

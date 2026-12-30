@@ -17,13 +17,22 @@ function tagged(f) { var msgs = sh('git log --format=%B%x00 ' + BASE + '..HEAD -
 try { sh('git cat-file -e ' + BASE + '^{commit}'); } catch (e) { log('§CU-VERDICT INCONCLUSIVE base commit ' + BASE + ' not in this clone'); process.exit(3); }
 var files = sh('git diff --name-only ' + BASE + ' -- erp ":!erp/overlay" ":!erp/tests" ":!erp/patches"').split('\n').filter(Boolean);
 log('§CU core files differing from ' + BASE.slice(0, 8) + ': ' + (files.join(', ') || 'none'));
-var allowed = ['erp/idempiere.html', 'erp/sw.js'], extra = files.filter(function (f) { return allowed.indexOf(f) < 0 && !tagged(f); });
+var allowed = ['erp/idempiere.html', 'erp/sw.js', 'erp/sw.src.js'],   // J6-L3 (#4243): the worker's committed source is erp/sw.src.js
+    extra = files.filter(function (f) { return allowed.indexOf(f) < 0 && !tagged(f); });
 check('CU1 no core file other than idempiere.html / sw.js differs from the base', extra.length === 0, extra);
 var hunks = function (f) { return sh('git diff -U0 ' + BASE + ' -- ' + f).split('\n').filter(function (l) { return /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l); }); };
 var h = tagged('erp/idempiere.html') ? [] : hunks('erp/idempiere.html'), seam = h.filter(function (l) { return /^\+<script src="overlay\/boot\.js"><\/script>/.test(l); });
 var baseHasSeam = /overlay\/boot\.js/.test(sh('git show ' + BASE + ':erp/idempiere.html'));   // a bumped base already contains the seam: then NO line may differ
 check('CU2 idempiere.html differs ONLY by the one overlay seam line (' + h.length + ' changed line(s); base has seam=' + baseHasSeam + ')', baseHasSeam ? h.length === 0 : (h.length === 1 && seam.length === 1), h.slice(0, 4));
-var s = tagged('erp/sw.js') ? [] : hunks('erp/sw.js');
+// J6-L3 (bim-ootb #4243): erp/sw.js is generated (gitignored); its committed source is erp/sw.src.js. The worker is judged as the source now stands against the base's worker
+//   (the base's sw.src.js, else its sw.js), line by line: only CACHE_VERSION lines may differ.
+var swHunks = function () {
+  var baseF = (function () { try { cp.execSync('git cat-file -e ' + BASE + ':erp/sw.src.js', { cwd: REPO, stdio: 'ignore' }); return 'erp/sw.src.js'; } catch (e) { return 'erp/sw.js'; } })();
+  var a = sh('git show ' + BASE + ':' + baseF).split('\n'), b = require('fs').readFileSync(path.join(REPO, 'erp', 'sw.src.js'), 'utf8').split('\n'), out = [];
+  for (var i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) { if (a[i] != null) out.push('-' + a[i]); if (b[i] != null) out.push('+' + b[i]); }
+  return out;
+};
+var s = (tagged('erp/sw.js') && tagged('erp/sw.src.js')) ? [] : swHunks();
 check('CU3 sw.js differs ONLY by CACHE_VERSION (the existing per-deploy bump)', (s.length === 0 || s.length === 2) && s.every(function (l) { return /CACHE_VERSION/.test(l); }), s.slice(0, 4));
 // a line that only NAMES an overlay module in a comment (provenance prose) is not a reference; any code line is
 var refHits = sh('git grep -n -E "overlay/(boot|home|pills|quicksetup_ui|goal_engine|dashboard_|setup_lens|window_lens|quick_input|invoice_open)" -- erp ":!erp/overlay" ":!erp/tests" ":!erp/patches" ":!erp/sqljs" || true').split('\n').filter(Boolean);

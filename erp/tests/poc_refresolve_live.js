@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => { let p = decodeURIComponent(req.
 
   // (2) RENDER: log in, open Sales Order, open the POS Order record (doc 80000) into form. Scrape by data-ad-column.
   await page.locator('text="GardenAdmin"').first().click(); await page.waitForTimeout(1200);
-  await page.locator('text="Log In ›"').first().click().catch(async () => { await page.locator('button:has-text("Log In")').first().click(); });
+  await page.click('#idmp-login-ok');
   await page.waitForTimeout(2500);
   const top = page.locator('input[placeholder*="Search menu" i]').first();
   await top.click(); await top.fill('Sales Order'); await page.waitForTimeout(1200);
@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => { let p = decodeURIComponent(req.
   ok('Sales Order record opened in form view', formOpen);
   const vals = await page.evaluate(() => {
     const out = {};
-    document.querySelectorAll('.idmp-fld[data-ad-column]').forEach(f => { const v = f.querySelector('.val'); out[f.getAttribute('data-ad-column')] = v ? v.innerText.trim() : ''; });
+    document.querySelectorAll('#idmp-form .adf-cell[data-adf-col]').forEach(c => { const v = c.querySelector('[data-box-txt]') || c.querySelector('.cfi'); if (v) out[c.getAttribute('data-adf-col')] = String(v.tagName === 'SELECT' ? (v.selectedOptions[0] || {}).textContent || '' : v.value).trim(); });
     return out;
   });
   console.log('   form values: ' + JSON.stringify(vals));

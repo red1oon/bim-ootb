@@ -1,6 +1,8 @@
 {
  "note": "witnesses that cannot run on the build machine and why; a change here fails the runner until a person reads it. 2026-10-24: the db-argument witnesses run with Node model dbs from DXF_DB_DIR (default /tmp/db2: CLINIC2 DXARC HHSM2 JKR2 JKR3 SCASTLE) when present, so only the witnesses whose inputs are not those dbs remain: catalogue_row / material / export_roundtrip / scopes_merge / rooms (an .ifc or a Viewer db), convert / import_node (the marked sets under Projects/bim-compiler), lib_oci_node / libtypes / meta_editor (paths of another checkout)",
  "env_or_skip": [
+  "witness_dxf_accept_page:ENV",
+  "witness_dxf_airgap:ENV",
   "witness_dxf_catalogue_row:ENV",
   "witness_dxf_convert:ENV",
   "witness_dxf_export_roundtrip:ENV",
@@ -11,5 +13,11 @@
   "witness_dxf_meta_editor:ENV",
   "witness_dxf_rooms:ENV",
   "witness_dxf_scopes_merge:ENV"
+ ],
+ "skip_without_scan_lib": [
+  "witness_dxf_gable_window:SKIP",
+  "witness_dxf_roof_overhang:SKIP",
+  "witness_dxf_scan_set:SKIP",
+  "witness_dxf_void:SKIP"
  ]
 }

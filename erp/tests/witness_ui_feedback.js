@@ -39,7 +39,7 @@ function check(key, ok, label, info) { V.j++; if (!ok) V.f++; console.log('  §U
       var rd = await txt(pg), expect = { till: /Choose your name/, kitchen: /Not joined to a branch relay|Branch relay:/, admin: /First: open the main till/ }[name];
       check(name + '-ready', !!rd && expect.test(rd), name + ' after ready: an instruction (' + expect + ')', rd);
       if (name === 'till') { await pg.click('#u1 .u-user:has-text("GardenUser")'); await sleep(300); var dk = await pg.evaluate(function () { var e = document.querySelector('#ps-status'); return { text: e.innerText.trim(), docked: e.classList.contains('ps-dock'), inView: e.getBoundingClientRect().width > 0 }; }); check('till-docked-nonblank', dk.docked && dk.text.length > 5 && dk.inView, 'till after sign-in: the status stays visible as a docked chip (layout loses no height)', dk); }
-      if (name === 'kitchen') { var ke = await pg.evaluate(function () { var e = document.querySelector('#k-empty'); return { hidden: e.hidden, text: e.textContent.trim() }; }); check('kitchen-empty', !ke.hidden && /No orders yet\. Orders appear here when a till presses Send Order\./.test(ke.text), 'kitchen empty state is shown with the instruction', ke); }
+      if (name === 'kitchen') { var ke = await pg.evaluate(function () { var e = document.querySelector('#k-empty'); return { hidden: e.hidden, text: e.textContent.trim() }; }); check('kitchen-empty', !ke.hidden && /has not joined the branch team: an order sent from a till in this browser shows after you reload this page\./.test(ke.text), 'kitchen empty state on an unjoined screen says an order shows after a reload', ke); }
       if (name === 'admin') { var ae = await pg.evaluate(function () { var e = document.querySelector('#a-empty'); return { hidden: e.hidden, text: e.textContent.trim() }; }); check('admin-empty', !ae.hidden && /Nothing handed over yet/.test(ae.text), 'admin empty state is shown with what to do', ae); }
       await pg.context().close();
       // forced engine failure
@@ -55,6 +55,6 @@ function check(key, ok, label, info) { V.j++; if (!ok) V.f++; console.log('  §U
     check('no-pageerrors', perr.length === 0, 'no uncaught page errors in the normal boots', perr.slice(0, 2));
   } catch (e) { console.log('§UIF_CRASH ' + (e && e.stack || e)); V.f++; V.crash = 1; }
   try { await br.close(); } catch (e) {} relay.kill('SIGTERM');
-  console.log('§UIF_VERDICT W-UI-FEEDBACK ' + (V.crash ? 'CRASH' : V.j === 0 ? 'INCONCLUSIVE' : V.f ? 'FAIL' : 'PASS') + ' judged=' + V.j + ' failed=' + V.f + (MUT ? ' mutant=' + MUT : ''));
+  console.log('§UIF_VERDICT W-UI-FEEDBACK verdict=' + (V.crash ? 'CRASH' : V.j === 0 ? 'INCONCLUSIVE' : V.f ? 'FAIL' : 'PASS') + ' judged=' + V.j + ' failed=' + V.f + (MUT ? ' mutant=' + MUT : ''));
   process.exit(!V.crash && V.j && !V.f ? 0 : 1);
 })();

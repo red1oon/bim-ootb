@@ -10,6 +10,7 @@
 // Pure + DOM-free apart from the OPFS helpers; node-testable. `env` = {ProjFold, VoFold, ProjControl, BigDecimal, RATES, SEQUENCE_RULES, LABOR_RATES}.
 (function (global) {
   'use strict';
+  var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   var STORE_DIR = 'bim_analysis', STORE_FILE = 'bim_project_orders.db';   // the SAME file find_erp_push.js / diff.js persist and the ERP overlays
 
   function _one(db, sql, p) { var r = db.exec(sql, p || []); return (r.length && r[0].values.length) ? r[0].values[0] : null; }
@@ -168,9 +169,13 @@
     if (fallback) guids.forEach(function (g) { if (seen[g]) return; var fb = fallback(g); if (fb) add(g, fb.disc, fb.cls, fb.storey, fb.dims); });   // a DB without element_transforms: the op-log record
     var rows = [];
     Object.keys(agg).forEach(function (k) {
-      var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty;
-      if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : 'EA'; qty = a.cnt; }
-      rows.push({ disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) });
+      var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty, unpriced = false;
+      var cp = (env.civilPricing || global.civilPricing) ? (env.civilPricing || global.civilPricing)(a.disc) : null;   // §CIVIL_RATES: same rule as nf_highlight_cost.js _selectionPriced
+      if (cp) { rt = null; unit = cp.unit; rate = cp.rate; unpriced = cp.unpriced; }
+      if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : (cp ? cp.unit : 'EA'); qty = a.cnt; }
+      var row = { disc: a.disc, cls: a.cls, storey: a.storey, count: a.cnt, unit: unit, qty: qty, rate: rate, cost: Math.round(rate * qty) };
+      if (unpriced) row.unpriced = true;
+      rows.push(row);
     });
     return { elements: n, rows: rows };
   }
@@ -200,7 +205,26 @@
     return st;
   }
 
-  // the state machine red1 described. edited = the selection carries a quantity-changing edit.
+  // what the order LINES hold per class (a class can have several lines: one per 4D phase/task) — the one base for a VO and for the gap below.
+  function orderAmounts(state, env) {
+    var BD = env.BigDecimal || global.BigDecimal, o = {};
+    (state.lines || []).forEach(function (l) { o[l.cls] = (o[l.cls] || BD.ZERO).add(BD.of(String(l.amt))); });
+    return o;
+  }
+  // §S13.1 (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md): the selection against the order line, on the line's own basis (rowsAmount).
+  //   pending = the lines do NOT already hold the edited parts (B would send something); note = the order holds neither the parts as they are
+  //   now nor the unedited ones ('more'|'less' than now), i.e. its scope is not the selection.
+  function orderGap(state, db, guids, env, edits, fallback) {
+    var BD = env.BigDecimal || global.BigDecimal, ex = orderAmounts(state, env);
+    var now = rowsAmount(pricedRowsFor(db, guids, env, edits, fallback).rows, env), base = rowsAmount(pricedRowsFor(db, guids, env, null, fallback).rows, env);
+    function total(o, keys) { return keys.reduce(function (s, c) { return o[c] ? s.add(o[c]) : s; }, BD.ZERO); }
+    var keys = Object.keys(now), held = total(ex, keys), cur = total(now, keys);
+    var gen = !!state.generated && !!(state.inPO && state.inPO.length);
+    var note = gen && held.compareTo(cur) !== 0 && held.compareTo(total(base, keys)) !== 0 ? (held.compareTo(cur) > 0 ? 'more' : 'less') : null;
+    return { pending: gen && voRowsFromEdit(db, guids, env, edits, fallback, ex).length > 0, note: note, orderAmt: held.toString(), partsAmt: cur.toString() };
+  }
+
+  // the state machine red1 described. edited = the selection carries a quantity-changing edit the order does not hold yet (§S13.1).
   function decide(state, edited) {
     if (!state.generated || !state.inPO.length) return { kind: 'not-generated', actions: ['generate'] };
     if (!edited) return { kind: 'in-po', actions: [] };
@@ -227,11 +251,11 @@
     var pid = state.projectId;
     var before = { projects: countProjects(db, building) };
     var po = state.po;
-    db.run("DELETE FROM C_ProjectLine WHERE c_project_id=?", [pid]);
+    DictSave.remove(db, 'C_ProjectLine', { c_project_id: pid });
     db.run("DELETE FROM C_ProjectTask WHERE C_ProjectPhase_ID IN (SELECT C_ProjectPhase_ID FROM C_ProjectPhase WHERE C_Project_ID=?)", [pid]);
-    db.run("DELETE FROM C_ProjectPhase WHERE C_Project_ID=?", [pid]);
-    if (po) { db.run("DELETE FROM C_OrderLine WHERE C_Order_ID=?", [po.orderId]); db.run("DELETE FROM C_Order WHERE C_Order_ID=?", [po.orderId]); }
-    db.run("DELETE FROM C_Project WHERE C_Project_ID=?", [pid]);
+    DictSave.remove(db, 'C_ProjectPhase', { C_Project_ID: pid });
+    if (po) { DictSave.remove(db, 'C_OrderLine', { C_Order_ID: po.orderId }); DictSave.remove(db, 'C_Order', { C_Order_ID: po.orderId }); }
+    DictSave.remove(db, 'C_Project', { C_Project_ID: pid });
     var r = generate(db, building, rows, env, now, cur);
     var after = { projects: countProjects(db, building) };
     console.log('§S9-DELETE-REISSUE ok building=' + building + ' oldProject=' + pid + ' newProject=' + r.projectId + ' projectRows ' + before.projects + '->' + after.projects);
@@ -272,7 +296,7 @@
   function voStatusLabel(s) { return s === 'DR' ? 'Drafted' : s === 'CO' ? 'Approved' : s === 'IP' ? 'In progress' : s === 'RE' ? 'Reversed' : String(s); }
 
   var API = { BUILDING_LABELS: BUILDING_LABELS, projectKey: projectKey, openStore: openStore, persist: persist, storeStamp: storeStamp, shared: shared, persistShared: persistShared, invalidateShared: invalidateShared, sharedOpens: sharedOpens, sharedStamp: sharedStamp, lastPersist: null, pricedRowsFor: pricedRowsFor, readState: readState, decide: decide, generate: generate,
-    deleteReissue: deleteReissue, voRowsFromEdit: voRowsFromEdit, rowsAmount: rowsAmount, voStatusLabel: voStatusLabel, issueVO: issueVO, launchUrl: launchUrl, countProjects: countProjects, STORE_FILE: STORE_FILE };
+    deleteReissue: deleteReissue, orderAmounts: orderAmounts, orderGap: orderGap, voRowsFromEdit: voRowsFromEdit, rowsAmount: rowsAmount, voStatusLabel: voStatusLabel, issueVO: issueVO, launchUrl: launchUrl, countProjects: countProjects, STORE_FILE: STORE_FILE };
   if (typeof window !== 'undefined') window.ProjOrderState = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

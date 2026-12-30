@@ -81,6 +81,66 @@ function setupStreaming(A) {
     }
     return n;
   }
+  // §MEP_SMOOTH_FAST: the per-geometry smoothing as ONE pure function (pos, nor, idx: BufferAttributes; spans: [[start,count]]),
+  // so a witness can run it against the previous loop outside the browser. Returns { wrote, kept }.
+  A._mepSmoothSpans = function(pos, nor, idx, spans, cosCrease) {
+      var acc = new Map(), i, a, b, c, kept = 0;
+      // §MEP_SMOOTH_PERF — was a 3-part STRING key built per vertex: on Hospital that is ~75M string
+      // concatenations and the bulk of the 18.7 s. Now a single number. Positions are quantised to
+      // 0.1 mm exactly as before (1e4), then folded into one integer; the multipliers are the
+      // standard large primes used for spatial hashing, and the value is kept inside the safe
+      // integer range so it can key a Map without allocating.
+      // A hash CAN collide, unlike the string it replaces. The consequence is bounded and local:
+      // two genuinely separate vertices would average their normals, shading one vertex slightly
+      // wrong on one element — it cannot move geometry, cross the class gate, or affect a
+      // non-curve surface. G-MEP-2 still measures the real output either way.
+      // §MEP_SMOOTH_FAST (2026-12-11; CPU profile: this pass 3.4 s of a Hospital load, mostly BufferAttribute accessor calls):
+      // positions and index read straight from their typed arrays (a plain copy first if ever interleaved/normalised — the
+      // same values getX returned), one key per vertex computed once and reused by pass 2, no per-triangle array.
+      // Same keys, same summation order, same writes (normals still through getX/setXYZ: §NORM16-safe).
+      var pa = (pos.isInterleavedBufferAttribute || pos.normalized) ? (function () { var c2 = new Float32Array(pos.count * 3);
+        for (var q = 0; q < pos.count; q++) { c2[3 * q] = pos.getX(q); c2[3 * q + 1] = pos.getY(q); c2[3 * q + 2] = pos.getZ(q); } return c2; })() : pos.array;
+      var ia = idx.array, kOf = new Float64Array(pos.count), kHas = new Uint8Array(pos.count);
+      function key(i2) {
+        if (kHas[i2]) return kOf[i2];
+        var qx = Math.round(pa[3 * i2] * 1e4);
+        var qy = Math.round(pa[3 * i2 + 1] * 1e4);
+        var qz = Math.round(pa[3 * i2 + 2] * 1e4);
+        var kv = ((qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)) >>> 0;
+        kHas[i2] = 1; kOf[i2] = kv; return kv;
+      }
+      function accum(vk, nx, ny, nz) {
+        var e = acc.get(vk);
+        if (!e) { e = [0, 0, 0]; acc.set(vk, e); }
+        e[0] += nx; e[1] += ny; e[2] += nz;   // unnormalised = area weighted, the standard rule
+      }
+      // pass 1 — accumulate area-weighted face normals per shared POSITION
+      for (var s2 = 0; s2 < spans.length; s2++) {
+        for (i = spans[s2][0]; i + 2 < spans[s2][0] + spans[s2][1]; i += 3) {
+          a = ia[i]; b = ia[i + 1]; c = ia[i + 2];
+          var ax = pa[3 * a], ay = pa[3 * a + 1], az = pa[3 * a + 2];
+          var e1x = pa[3 * b] - ax, e1y = pa[3 * b + 1] - ay, e1z = pa[3 * b + 2] - az;
+          var e2x = pa[3 * c] - ax, e2y = pa[3 * c + 1] - ay, e2z = pa[3 * c + 2] - az;
+          var nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+          accum(key(a), nx, ny, nz); accum(key(b), nx, ny, nz); accum(key(c), nx, ny, nz);
+        }
+      }
+      // pass 2 — write back, crease-limited
+      var wrote = 0;
+      for (var s3 = 0; s3 < spans.length; s3++) {
+        for (i = spans[s3][0]; i < spans[s3][0] + spans[s3][1]; i++) {
+          var vi = ia[i];
+          var e2 = acc.get(key(vi)); if (!e2) continue;
+          var L = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]);
+          if (!(L > 1e-12)) continue;
+          var sx = e2[0] / L, sy = e2[1] / L, sz = e2[2] / L;
+          var ox = nor.getX(vi), oy = nor.getY(vi), oz = nor.getZ(vi);
+          if (sx * ox + sy * oy + sz * oz < cosCrease) { kept++; continue; }  // hard edge
+          nor.setXYZ(vi, sx, sy, sz); wrote++;
+        }
+      }
+      return { wrote: wrote, kept: kept };
+  };
   A.mepSmoothNormals = function() {
     if (!A.scene) return null;
     var t0 = performance.now(), cosCrease = Math.cos(CREASE_DEG * Math.PI / 180);
@@ -166,53 +226,7 @@ function setupStreaming(A) {
         }
       }
       if (!spans.length) return;
-      var acc = new Map(), k, i, a, b, c;
-      // §MEP_SMOOTH_PERF — was a 3-part STRING key built per vertex: on Hospital that is ~75M string
-      // concatenations and the bulk of the 18.7 s. Now a single number. Positions are quantised to
-      // 0.1 mm exactly as before (1e4), then folded into one integer; the multipliers are the
-      // standard large primes used for spatial hashing, and the value is kept inside the safe
-      // integer range so it can key a Map without allocating.
-      // A hash CAN collide, unlike the string it replaces. The consequence is bounded and local:
-      // two genuinely separate vertices would average their normals, shading one vertex slightly
-      // wrong on one element — it cannot move geometry, cross the class gate, or affect a
-      // non-curve surface. G-MEP-2 still measures the real output either way.
-      function key(i2) {
-        var qx = Math.round(pos.getX(i2) * 1e4);
-        var qy = Math.round(pos.getY(i2) * 1e4);
-        var qz = Math.round(pos.getZ(i2) * 1e4);
-        return ((qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)) >>> 0;
-      }
-      // pass 1 — accumulate area-weighted face normals per shared POSITION
-      for (var s2 = 0; s2 < spans.length; s2++) {
-        for (i = spans[s2][0]; i + 2 < spans[s2][0] + spans[s2][1]; i += 3) {
-          a = idx.getX(i); b = idx.getX(i + 1); c = idx.getX(i + 2);
-          var ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
-          var e1x = pos.getX(b) - ax, e1y = pos.getY(b) - ay, e1z = pos.getZ(b) - az;
-          var e2x = pos.getX(c) - ax, e2y = pos.getY(c) - ay, e2z = pos.getZ(c) - az;
-          var nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-          var tri = [a, b, c];
-          for (var t2 = 0; t2 < 3; t2++) {
-            k = key(tri[t2]);
-            var e = acc.get(k);
-            if (!e) { e = [0, 0, 0]; acc.set(k, e); }
-            e[0] += nx; e[1] += ny; e[2] += nz;   // unnormalised = area weighted, the standard rule
-          }
-        }
-      }
-      // pass 2 — write back, crease-limited
-      var wrote = 0;
-      for (var s3 = 0; s3 < spans.length; s3++) {
-        for (i = spans[s3][0]; i < spans[s3][0] + spans[s3][1]; i++) {
-          var vi = idx.getX(i);
-          var e2 = acc.get(key(vi)); if (!e2) continue;
-          var L = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]);
-          if (!(L > 1e-12)) continue;
-          var sx = e2[0] / L, sy = e2[1] / L, sz = e2[2] / L;
-          var ox = nor.getX(vi), oy = nor.getY(vi), oz = nor.getZ(vi);
-          if (sx * ox + sy * oy + sz * oz < cosCrease) { vertsKeptHard++; continue; }  // hard edge
-          nor.setXYZ(vi, sx, sy, sz); wrote++;
-        }
-      }
+      var _ms = A._mepSmoothSpans(pos, nor, idx, spans, cosCrease), wrote = _ms.wrote; vertsKeptHard += _ms.kept;
       if (wrote) {
         vertsSmoothed += wrote; rangesTouched += spans.length; geomsTouched++;
         nor.needsUpdate = true;
@@ -346,6 +360,9 @@ function setupStreaming(A) {
 
   A.streamBuilding = function(nearest) {
     if (A.buildingsRendered.has(nearest)) { console.log('§DS_SKIP_RENDERED bld=' + nearest); return; }
+    // §GEO_DB (WI-4 follow-up): streamTick needs A.libDb; after a drop nothing else re-opens it — a re-stream queued its
+    // elements and never drew one (W-RESTREAM-CLEAN, Clinic, 2026-12-11). Re-open, then start the stream.
+    if (A._geoDbDropped && A.ensureLibDb) { A.ensureLibDb('stream').then(function() { A.streamBuilding(nearest); }); return; }
     // §MERGE_FOLD_TOPUP (CIVIL_HIGHWAY_JELAPANG.md §MERGED_DB): a merge folded new elements into a building that
     // is ALREADY drawn (scene.js _mergeQueueTopUp). Stream only those guids — never redraw what is on screen.
     var _topUp = A._mergeTopUp && A._mergeTopUp[nearest];
@@ -470,6 +487,7 @@ function setupStreaming(A) {
           AND i.geometry_hash IS NOT NULL
           AND m.ifc_class != 'IfcOpeningElement'
       `, _bldOk ? [nearest] : []));
+      const _nAll = rows.length;   // before the two hide-on-purpose filters below
       // §DUP_SHELL (bim-compiler MODELLER_MASTER §G4 SPEC): one place, one class, one material: show one. Display only, in DB order, before the camera sort.
       if (window.DupShell) rows = window.DupShell.filterRows(rows, function (h) {
         var g = A.dbQuery('SELECT vertices FROM component_geometries WHERE geometry_hash = ?', [h]);
@@ -477,6 +495,27 @@ function setupStreaming(A) {
         if (!g.length || !g[0][0]) return null;
         var b = g[0][0]; return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
       }, nearest);
+      // §RVT_STANDIN_BOXES (bim-ootb prompts/RVT_LANE.md §RVT-FILM-V3 F6): a box standing in for a shape the source lacks (>= 10 % of the building inside it) is not drawn. Display only.
+      if (window.StandinBox) { try {
+        var _boxH = {}; [A.db, A.libDb].forEach(function (d) { if (!d) return; try { var q = d.exec('SELECT geometry_hash FROM component_geometries WHERE length(faces) <= 144'); if (q.length) q[0].values.forEach(function (v) { _boxH[v[0]] = 1; }); } catch (e) { } });
+        rows = window.StandinBox.filterRows(rows, function (h) { return !!_boxH[h]; }, nearest);
+        var _sl = window.StandinBox.byBuilding && window.StandinBox.byBuilding[nearest]; if (_sl && _sl.standins.length && A._rvtYellowStandins) A._rvtYellowStandins(nearest, _sl.standins);
+      } catch (e) { console.warn('§RVT_STANDIN_BOXES_ERR ' + (e && e.message || e)); } }
+      console.log('§TM_HIDDEN_BY_DESIGN n=' + (_nAll - rows.length) + ' bld=' + nearest);   // rows the two filters above hide on purpose: a schedule still counts them
+      // §RVT-REFUSE-STANDIN (bim-ootb prompts/RVT_LANE.md): the file holds this element's mesh but the reader could not read it and wrote a box:
+      // REFUSED, not drawn, said loudly (the IFC-era §GEOM-HARDFAIL rule). Only a .rvt-converted building has these rows; any other: no query result, no change.
+      if (window.StandinBox && window.StandinBox.refusedOf) { try {
+        var _rc = A._rvtRefusedCache = window.StandinBox.refusedOf(A.db, A.dbQuery, A._rvtRefusedCache);   // read again only when the database or its last element_psets row changed (a merge)
+        if (_rc.rf) {
+          var _rf = _rc.rf, _n0 = rows.length, _byC = {}, _byR = {};
+          rows = rows.filter(function (r) { var x = _rf.refused[r[0]]; if (!x) return true; _byC[r[11]] = (_byC[r[11]] || 0) + 1; _byR[x.reason] = (_byR[x.reason] || 0) + 1; return false; });
+          var _nr = _n0 - rows.length, _top = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 6).map(function (k) { return k + '=' + o[k]; }).join(' | '); };
+          (A._refusedStandins || (A._refusedStandins = {}))[nearest] = { n: _nr, byClass: _byC };
+          (_nr ? console.error : console.log)('§RVT_REFUSED_STANDIN bld=' + nearest + ' rows=' + _n0 + ' refused=' + _nr + ' drawn=' + rows.length + ' outside_rule=' + _rf.outside +
+            (_nr ? ' FAIL the file holds these meshes, the reader could not read them: not drawn, a fault to fix. by_class=[' + _top(_byC) + '] by_reason=[' + _top(_byR) + ']' : ' (none refused)'));
+          if (_nr && A._rvtYellowStandins) A._rvtYellowStandins();
+        }
+      } catch (e) { console.error('§RVT_REFUSED_STANDIN_ERR ' + (e && e.message || e)); } }
       if (!rows.length) {
         console.log(`[S192] §DS_EMPTY bld=${nearest} — no streamable elements`);
         return;
@@ -1522,6 +1561,45 @@ function setupStreaming(A) {
 
   // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) — shipped §-log rollup at stream-complete, over the REAL stream queue through
   // the REAL owners (element-level, not material-level). VACUOUS / NO-OP printed, never a bare 0 (PRIMAL LAW 4).
+  // §RVT-FILM-V2 F1 (bim-ootb prompts/RVT_LANE.md): `§DB_REOPEN` is the line a film / witness reads as "the saved database is back on screen".
+  // It used to fire at the FIRST building's stream end with elements = the table's row count: on a 3-building DB it said elements=9129 while
+  // 2,987 had a real mesh and the rest were placeholder boxes or not drawn at all (film take 2026-12-20). Now it fires once, only when every
+  // building of the scene has streamed, and prints what is DRAWN beside what the table holds; drawn < elements = PARTIAL, never a bare number.
+  A._dbReopenLine = function() {
+    var o = null; try { o = sessionStorage.getItem('bim_open_db_t0'); } catch (e) {}
+    if (!o) return;
+    A._reopenQueued = (A._reopenQueued || 0) + (A.streamQueue ? A.streamQueue.length : 0);   // what each building's stream was ASKED to draw (the table's rows minus the duplicates hidden on purpose, §DUP_SHELL)
+    var names = Object.keys(A.buildingCentres || {}), left = names.filter(function(n) { return !(A.buildingsRendered && A.buildingsRendered.has(n)); });
+    if (A.activeBuilding && left.indexOf(A.activeBuilding) >= 0) left.splice(left.indexOf(A.activeBuilding), 1);   // the caller adds it just below
+    var queued = (A._mergePending || []).length;
+    if (left.length && queued) { console.log('§REOPEN_WAIT buildings_left=' + left.length + ' queued=' + queued + ' (the line waits for the whole scene)'); return; }
+    try { sessionStorage.removeItem('bim_open_db_t0'); } catch (e) {}
+    var j = JSON.parse(o), rows = A.db ? A.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0] : 0;
+    var geo = 0; try { geo = A.db.exec('SELECT COUNT(*) FROM element_instances')[0].values[0][0]; } catch (e) { geo = rows; }
+    var drawn = Object.keys(A.guidMap || {}).length + Object.keys(A._mergedIndex || {}).length, boxes = (A._bboxPlaceholders || []).length;
+    var asked = A._reopenQueued; A._reopenQueued = 0;
+    var verdict = !asked ? 'INCONCLUSIVE(nothing was queued to draw)' : (left.length || boxes) ? 'PARTIAL' : drawn < asked ? 'PARTIAL' : 'COMPLETE';
+    console.log('§DB_REOPEN secs=' + ((Date.now() - j.t) / 1000).toFixed(1) + ' elements=' + rows + ' with_mesh=' + geo + ' asked=' + asked + ' not_asked=' + (geo - asked) + ' drawn=' + drawn + ' placeholder_boxes_left=' + boxes +
+      ' buildings=' + (names.length - left.length) + '/' + names.length + ' verdict=' + verdict);
+  };
+  // §RVT-FILM-V2 F2: garbage in is SAID. How many of this building's element meshes are a plain box (12 triangles or fewer)? A model whose
+  // reader wrote boxes streams, clears its placeholders and passes every count witness while the canvas is blocks. Read from blob LENGTHS only
+  // (uint32 index triples: 144 bytes = 12 triangles; agreed 1113 / 1113 with an 8-corner test on the measured file), no mesh is loaded.
+  A._boxShapeRollup = function(bld) {
+    var db = A.libDb || A.db; if (!db || !A.db || !bld) return null;
+    var has = function(d, t) { try { return !!d.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'")[0]; } catch (e) { return false; } };
+    if (!has(db, 'component_geometries') || !has(A.db, 'element_instances')) { console.log('§GEOM_BOX_SHAPES INCONCLUSIVE bld=' + bld + ' (no per-element geometry table to read)'); return null; }
+    var box = {}; var st = db.prepare('SELECT geometry_hash FROM component_geometries WHERE length(faces) <= 144');
+    while (st.step()) box[st.get()[0]] = 1; st.free();
+    var by = {}, n = 0, b = 0; st = A.db.prepare('SELECT m.ifc_class, i.geometry_hash FROM elements_meta m JOIN element_instances i ON i.guid = m.guid WHERE m.building = ?'); st.bind([bld]);
+    while (st.step()) { var r = st.get(), c = by[r[0]] || (by[r[0]] = [0, 0]); c[1]++; n++; if (box[r[1]]) { c[0]++; b++; } } st.free();
+    if (!n) { console.log('§GEOM_BOX_SHAPES VACUOUS bld=' + bld + ' rows=0 — nothing judged'); return null; }
+    var top = Object.keys(by).filter(function(k) { return by[k][0] > 0; }).sort(function(x, y) { return by[y][0] - by[x][0]; }).slice(0, 8).map(function(k) { return k + ':' + by[k][0] + '/' + by[k][1]; });
+    var pct = 100 * b / n;
+    console.log('§GEOM_BOX_SHAPES bld=' + bld + ' elements=' + n + ' box_shaped=' + b + ' pct=' + pct.toFixed(1) + ' byClass(box/all)=' + top.join(' ') + (pct >= 25 ? ' BLOCKY — a quarter or more of this model arrived as boxes (the source gave no finer shape)' : ''));
+    (A._boxShapes || (A._boxShapes = {}))[bld] = { elements: n, box: b, pct: pct, byClass: by };
+    return A._boxShapes[bld];
+  };
   A._colourTruthRollup = function() {
     var q = A.streamQueue || [], bld = A.activeBuilding || '?';
     if (!q.length) { console.log('§PLACEHOLDER_COLOUR VACUOUS bld=' + bld + ' rows=0 — nothing judged'); console.log('§PORCELAIN VACUOUS bld=' + bld + ' rows=0'); return null; }
@@ -1613,7 +1691,7 @@ function setupStreaming(A) {
     var col = (window.DISC_COLORS && window.DISC_COLORS.ROW) || '#d04fd0', made = 0, segs = 0;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i]; if (A._rowOutlines[r[0]]) continue;
-      var geo = A.meshCache && A.meshCache[r[7]];
+      var geo = A.geoFor(r[7]);   // §MC_SLOT
       if (!geo) {
         var g = A.dbQuery('SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?', [r[7]]);
         if (!g.length && A.libDb && A.libDb !== A.db) { try { var lr = A.libDb.exec('SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?', [r[7]]); g = lr.length ? lr[0].values : []; } catch (e) {} }
@@ -2470,7 +2548,7 @@ function setupStreaming(A) {
     return out;
   };
 
-  A.streamTick = function() {
+  A._streamStep = function(stepSize) {
     // §S260: Range mode uses async _rangeDb — libDb may be null, that's OK
     // _streamPaused = async geometry fetch in progress, skip this tick
     if (A._streamPaused) return;
@@ -2499,11 +2577,20 @@ function setupStreaming(A) {
           A._bboxCleared = false;
         }
         A.streaming = false;
+        try { if (A._dbReopenLine) A._dbReopenLine(); } catch (e) {}   // W-RVT-MERGE-SAVEDB-REOPEN: Open… on a .db → the WHOLE scene drawn, one line (prompts/RVT_LANE.md §RVT-FILM-V2 F1)
+        try { if (A._boxShapeRollup) A._boxShapeRollup(A.activeBuilding); } catch (e) { console.warn('§GEOM_BOX_SHAPES_ERR ' + (e && e.message || e)); }   // §RVT-FILM-V2 F2
         if (A._triSrcTally) A._triSrcTally();   // §CPE_MATERIAL_KEY rollup — shipped §-log evidence
         if (A._surfTally) A._surfTally();       // §SURFACE_RULES rollup (only when ?surf=rules)
         if (A._r10Report) A._r10Report();       // §SURFACE_R10 rollup (§SURFACE_OPENING_SINGLE_STYLE / _SPLIT / _PATHS / _SHADOW)
         if (A._mepHueRollup) A._mepHueRollup();  // §MEP_COLOR_SURVIVES_PHOTOREAL rollup — same reason
         if (A._colourTruthRollup) A._colourTruthRollup();  // §PLACEHOLDER_COLOUR (Z21) + §PORCELAIN (Z20) rollup
+        try { A._mcRelease('stream_end'); } catch (e) { console.warn('§MC_RELEASE_ERR ' + (e && e.message || e)); }  // WI-1 P2 W-MC-FREE
+        try { A._streamBudgetLog(); } catch (e) { console.warn('§STREAM_BUDGET_ERR ' + (e && e.message || e)); }  // WI-8 D2 W-STREAM-BUDGET
+        try {   // WI-8 D4a W-BATCH-APPEND
+          var _bmN = 0; A.scene.children.forEach(function(o) { if (o.isBatchedMesh) _bmN++; });
+          console.log('§BATCH_APPEND on=' + (A._batchAppendOn() ? 1 : 0) + ' appends=' + (A._batchAppends || 0) + ' slots=' + (A._batchAppendSlots || 0) +
+            ' batchedMeshes=' + _bmN + ' sceneObjects=' + A.scene.children.length);
+        } catch (e) { console.warn('§BATCH_APPEND_ERR ' + (e && e.message || e)); }
         try { A.memLedger('stream_end'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0 W-LEDGER
         // §RED_GREY_MYSTERY: DISABLED for now — the repair itself is verified correct (patches the
         // broken normal data, confirmed by direct readback) but does NOT change the rendered
@@ -2594,6 +2681,7 @@ function setupStreaming(A) {
                   });
                   console.log('[S260b] §BATCHED_BVH ms=' + (performance.now() - _bmT0).toFixed(0));
                 }
+                setTimeout(function() { try { A._geoDbDrop('bvh_done'); } catch (e) { console.warn('§GEO_DB_DROP_ERR ' + (e && e.message || e)); } }, 2000);   // WI-4 W-GEO-DROP
                 try { A.memLedger('bvh_done'); } catch (e) { console.warn('§MEM_LEDGER_ERR ' + (e && e.message || e)); }  // WI-0: BVH bytes exist only now
               }
             })();
@@ -2637,7 +2725,10 @@ function setupStreaming(A) {
 
     // ── Phase 1: collect elements, fetch geometry ──
     // §S260b: First batch smaller (500) for fast first paint, then ramp up to 2000
-    var _batchSize = A._bboxCleared ? 2000 : 500;
+    var _batchSize = A._bboxCleared ? (stepSize || 2000) : 500;
+    // §STREAM_BUDGET (BROWSER_SCALE_GROWTH WI-8 D2): never cross a flush point, so routing depends on the queue only.
+    var _nextFlush = (A._lastFlushIdx || 0) + (A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500);
+    if (_nextFlush > A.streamIdx) _batchSize = Math.min(_batchSize, _nextFlush - A.streamIdx);
     const batch = Math.min(_batchSize, A.streamQueue.length - A.streamIdx);
     const hashesNeeded = new Set();
 
@@ -2684,8 +2775,8 @@ function setupStreaming(A) {
                     var ghash = row[0], vBlob = row[1], fBlob = row[2];
                     var nBlob = A._libHasNormals ? (row[3] || null) : null;
                     if (vBlob && fBlob) {
-                      var _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null);   // §WIND_FLIP baked
-                      if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; }
+                      var _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null, A._silModeFor(ghash));   // §WIND_FLIP baked · §MC_SLOT replay
+                      if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; A._silRecord(ghash, geo); }
                     }
                   }
                 }
@@ -2738,8 +2829,8 @@ function setupStreaming(A) {
               const ghash = row[0], vBlob = row[1], fBlob = row[2];
               const nBlob = _useN ? (row[3] || null) : null;
               if (vBlob && fBlob) {
-                const _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null);   // §WIND_FLIP baked
-                if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; }
+                const _wt = A._windTableGet && A._windTableGet(), geo = A.blobToGeometry(vBlob, fBlob, nBlob, _wt ? (_wt.get(ghash) || 0) : null, A._silModeFor(ghash));   // §WIND_FLIP baked · §MC_SLOT replay
+                if (geo) { A.meshCache[ghash] = geo; (A._bvhPending || (A._bvhPending = [])).push(ghash); fetched++; A._silRecord(ghash, geo); }
               }
             }
             stmt.free();
@@ -2751,11 +2842,13 @@ function setupStreaming(A) {
       if (fetched > 0) {
         if (!A._normalsPrecomputed) A._normalsPrecomputed = 0;
         if (!A._normalsComputed) A._normalsComputed = 0;
-        const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
         // §S276: log first, every 50K, and final only — suppress intermediate spam
         var _cacheSize = Object.keys(A.meshCache).length;
-        if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1)
+        if (_cacheSize <= fetched || _cacheSize % 50000 < fetched || A.streamIdx >= A.streamQueue.length - 1) {
+          // counted only when logged (O(cache))
+          const bvhCount = window._bvhReady ? Object.values(A.meshCache).filter(g => g && g.boundsTree).length : 0;
           console.log(`[S231] §BLOB_FETCH new=${fetched} total_cached=${_cacheSize} normals_pre=${A._normalsPrecomputed} normals_cpu=${A._normalsComputed} bvh=${bvhCount}`);
+        }
       }
       if (fetched === 0 && hashesNeeded.size > 0) {
         console.warn(`[S231] §BLOB_MISS hashes=${hashesNeeded.size} — no geometry found in library`);
@@ -2791,14 +2884,10 @@ function setupStreaming(A) {
     // §S262: Progressive flush runs on ALL paths (incl. DLOD) — instanced meshes appear
     // while streaming. DLOD bbox BatchedMesh is still flushed once at end.
     if (A._lastFlushIdx === undefined) A._lastFlushIdx = 0;
-    var _flushAt = A._bboxCleared ? 5000 : 500;
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500;
     if (A.streamIdx - A._lastFlushIdx >= _flushAt && A.streamIdx < A.streamQueue.length) {
-      A._flushInstanced();
-      if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to 5000 after first flush
-      A._lastFlushIdx = A.streamIdx;
-      // §S276: log first flush + every 50K only — suppress intermediate spam
-      if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
-        console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+      // §FLUSH_OWN_FRAME (WI-8 D3)
+      if (A._sb && A._sb.budget) A._flushDue = true; else A._progressiveFlush();
     }
 
     // §S280: Streaming progress in status bar (HUD hidden)
@@ -2809,10 +2898,93 @@ function setupStreaming(A) {
     if (_sStr) _sStr.textContent = A.streamedCount.toLocaleString();
   };
 
+  // §STREAM_BUDGET (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D2, W-STREAM-BUDGET): one frame = STREAM_STEP steps until
+  // the budget is spent. ?streamBudget=0 = one 2,000 step a frame. FLUSH_EVERY 6,000 = where the old rule always flushed.
+  A.STREAM_FLUSH_EVERY = 6000;
+  A.STREAM_STEP = 250;
+  A._progressiveFlush = function() {
+    var _flushAt = A._bboxCleared ? A.STREAM_FLUSH_EVERY : 500, _f0 = performance.now();
+    A._flushInstanced();
+    A._sbLastFlushMs = performance.now() - _f0;
+    if (A._sb) A._sb.flushOwn.push(A._sbLastFlushMs);
+    if (!A._bboxCleared) A._bboxCleared = true;  // §S260c: switch to STREAM_FLUSH_EVERY after first flush
+    A._lastFlushIdx = A.streamIdx;
+    // §S276: log first flush + every 50K only — suppress intermediate spam
+    if (A.streamIdx <= _flushAt + 1 || A.streamIdx % 50000 < _flushAt)
+      console.log(`[S260] §PROGRESSIVE_FLUSH at=${A.streamIdx}/${A.streamQueue.length} drawCalls=${A.scene.children.length}`);
+  };
+  A.streamTick = function() {
+    if (!A.streaming || A._streamPaused) return A._streamStep(2000);
+    if (A.streamIdx === 0 || !A._sb) { A._sb = { t0: performance.now(), budget: A._streamBudgetMs(), work: [], batches: [], flush: [], flushOwn: [] }; A._flushDue = false;
+      A._bmByKey = {}; A._batchAppends = 0; A._batchAppendSlots = 0; }   // §BATCH_APPEND: buckets are per stream
+    var sb = A._sb, t0 = performance.now(), n0 = A.streamIdx, steps = 0;
+    A._sbLastFlushMs = 0;
+    // §FLUSH_OWN_FRAME (WI-8 D3): a due flush is this frame's only work.
+    if (A._flushDue) { A._flushDue = false; A._progressiveFlush(); sb.flush.push(performance.now() - t0); return; }
+    if (!sb.budget) A._streamStep(2000);
+    else {
+      // at least one step; another only if the last step's cost still fits
+      var s0, last = 0;
+      do { s0 = performance.now(); A._streamStep(A.STREAM_STEP); steps++; last = performance.now() - s0; }
+      while (A.streaming && !A._streamPaused && A.streamIdx < A.streamQueue.length && !A._sbLastFlushMs && !A._flushDue && performance.now() - t0 + last <= sb.budget);
+    }
+    A._streamBudgetRecord(A.streamIdx - n0, performance.now() - t0, A._sbLastFlushMs);
+  };
+
+  // §BATCH_APPEND (WI-8 D4a) — ?batchAppend=0 = one new BatchedMesh per bucket per flush, as before.
+  A._batchAppendOn = function() {
+    if (A._batchAppendQ === undefined) A._batchAppendQ = new URLSearchParams(location.search).get('batchAppend');
+    return A._batchAppendQ !== '0';
+  };
+  // three r186 _validateGeometry, checked BEFORE appending (a throw there would drop the element).
+  A._batchLayoutMatches = function(bm, items) {
+    var bg = bm.geometry; if (!bg || !bg.attributes || !bg.attributes.position) return false;
+    var names = Object.keys(bg.attributes), hasIdx = bg.index !== null;
+    for (var i = 0; i < items.length; i++) {
+      var g = items[i].geo; if (!g || (g.index !== null) !== hasIdx || Object.keys(g.attributes).length !== names.length) return false;
+      for (var k = 0; k < names.length; k++) {
+        var a = g.attributes[names[k]], b = bg.attributes[names[k]];
+        if (!a || a.itemSize !== b.itemSize || a.array.constructor !== b.array.constructor || a.normalized !== b.normalized) return false;
+      }
+    }
+    return true;
+  };
+  // ms of stream work per frame (paint excluded)
+  A._streamBudgetMs = function() {
+    var q = new URLSearchParams(location.search).get('streamBudget');
+    var v = q == null || q === '' ? 50 : Number(q);
+    return isFinite(v) && v >= 0 ? v : 50;
+  };
+  A._streamBudgetRecord = function(n, tickMs, flushMs) {
+    var sb = A._sb; if (!sb || !n) return;
+    if (flushMs) sb.flush.push(tickMs); else { sb.work.push(tickMs); sb.batches.push(n); }
+  };
+  // stream-end witness line; tickMs = frames without a flush
+  A._streamBudgetLog = function() {
+    var sb = A._sb; if (!sb) return;
+    var q = function(a, f) { if (!a.length) return 0; var s = a.slice().sort(function(x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(f * s.length))]; };
+    var sum = function(a) { return a.reduce(function(x, y) { return x + y; }, 0); };
+    console.log('§STREAM_BUDGET budgetMs=' + sb.budget + ' frames=' + (sb.work.length + sb.flush.length) + ' workFrames=' + sb.work.length +
+      ' elements=' + A.streamedCount + ' batch p50=' + q(sb.batches, 0.5) +
+      ' step=' + A.STREAM_STEP + ' tickMs p50=' + q(sb.work, 0.5).toFixed(1) + ' p90=' + q(sb.work, 0.9).toFixed(1) + ' max=' + Math.max.apply(null, sb.work.concat([0])).toFixed(1) +
+      ' flushFrameMs sum=' + sum(sb.flush).toFixed(0) + ' max=' + Math.max.apply(null, sb.flush.concat([0])).toFixed(1) + ' n=' + sb.flush.length +
+      ' flushMs max=' + Math.max.apply(null, sb.flushOwn.concat([0])).toFixed(1) +
+      ' streamMs=' + (performance.now() - sb.t0).toFixed(0) + (sb.work.length < 10 ? ' INCONCLUSIVE(<10 work frames)' : ''));
+    A._sb = null;
+  };
+
   // ── S231+S232+S260: Flush pending → BatchedMesh (desktop single) or InstancedMesh (2+) or MergedMesh (mobile) ──
   // §S260: _batchMeta[meshId] = [{guid, storey, disc, ifcClass, slotId}, ...]
   // §S260: _batchStoreyMap[storey] = [{mesh, slotId}, ...] — reverse index for filter
   if (!A._batchMeta) A._batchMeta = {};
+  // §RESTREAM_CLEAN (W-RESTREAM-CLEAN): every full scene clear removes ALL meshes, so every per-mesh registry dies with them.
+  // These four were never reset: each re-stream added a full second set, and the storey/disc maps' {mesh, slotId} entries kept
+  // every removed BatchedMesh (and its vertex buffers) reachable. ONE reset, called by every full clear.
+  A._resetMeshRegistries = function(reason) {
+    var n = Object.keys(A._batchMeta || {}).length + Object.keys(A.guidMap || {}).length;
+    A._batchMeta = {}; A._batchStoreyMap = {}; A._batchDiscMap = {}; A.guidMap = {}; A._bmByKey = {};   // §BATCH_APPEND map dies with the meshes
+    console.log('§RESTREAM_CLEAN reason=' + reason + ' droppedKeys=' + n);
+  };
   if (!A._batchStoreyMap) A._batchStoreyMap = {};
   if (!A._batchDiscMap) A._batchDiscMap = {};
   // §MERGED_GUID: _mergedMeta[meshId] = [{guid, storey, disc, ifcClass, idxStart, idxCount,
@@ -2836,6 +3008,224 @@ function setupStreaming(A) {
   // CONTRACT: every element must appear in exactly ONE of _batchMeta / _instanceMeta /
   //   _mergedMeta, AND be reachable by guid (guidMap, or _mergedIndex for merged).
   //   Violation = TM/picking/filter breakage.
+
+  // §MC_SLOT — bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-1 (W-MC-FREE). ONE owner for "the geometry of a batched
+  // slot" and "the geometry of a hash", so meshCache can later drop the source copies a BatchedMesh already holds.
+  // three r186 BatchedMesh.setGeometryAt writes the batched index as vertexStart + localIndex and keeps
+  // vertexStart/vertexCount/indexStart/indexCount per geometry: a slot's triangles are a zero-copy range of bm.geometry.
+  A.slotView = function(bm, slotId) {
+    var ii = bm && bm._instanceInfo && bm._instanceInfo[slotId]; if (!ii || ii.active === false) return null;
+    var gi = bm._geometryInfo && bm._geometryInfo[ii.geometryIndex]; if (!gi || gi.active === false) return null;
+    var g = bm.geometry;
+    return { position: g.attributes.position, normal: g.attributes.normal || null, index: g.index || null,
+      indexStart: gi.indexStart, indexCount: gi.indexCount, vertexStart: gi.vertexStart, vertexCount: gi.vertexCount,
+      geometryId: ii.geometryIndex };
+  };
+  // Local (pre-instance-matrix) box of a slot, from the batched buffers. Caller applies the instance matrix, as before.
+  A.slotBox = function(bm, slotId, target) {
+    var v = A.slotView(bm, slotId); return v ? bm.getBoundingBoxAt(v.geometryId, target || new THREE.Box3()) : null;
+  };
+  A.slotHash = function(bm, slotId) { var h = bm && bm.userData && bm.userData.slotHash; return (h && h[slotId]) || null; };
+  // Standalone BufferGeometry for a slot — only for readers that must own one (overlay mesh, re-batch, BVH ray).
+  A.slotGeometry = function(bm, slotId) {
+    var sg = bm && bm.userData && bm.userData.slotGeo; return (sg && sg[slotId]) || A.geoFor(A.slotHash(bm, slotId));
+  };
+  // Decode one geometry hash exactly as the stream does (same tables, same normals rule, same §WIND_FLIP table).
+  A._decodeHash = function(hash) {
+    var dbs = [A.libDb, A.db].filter(function(d, i, a) { return d && a.indexOf(d) === i; });
+    var useN = A._libHasNormals && !(A.isCivilModel && A.isCivilModel());
+    for (var di = 0; di < dbs.length; di++) {
+      var tables = ['component_geometries', 'base_geometries'];
+      for (var ti = 0; ti < tables.length; ti++) {
+        try {
+          var res = dbs[di].exec('SELECT vertices, faces' + (useN && dbs[di] === A.libDb ? ', normals' : '') + ' FROM ' + tables[ti] + ' WHERE geometry_hash = ?', [hash]);
+          var row = res.length && res[0].values[0];
+          if (row && row[0] && row[1]) {
+            var wt = A._windTableGet && A._windTableGet();
+            return A.blobToGeometry(row[0], row[1], row.length > 2 ? (row[2] || null) : null, wt ? (wt.get(hash) || 0) : null,
+              A._silModeFor(hash) || 'skip');   // same refine decision the stream made (never seen = never refined by it)
+          }
+        } catch (e) { /* table absent in this DB — try the next */ }
+      }
+    }
+    return null;
+  };
+  // meshCache first; else decode into a bounded transient LRU (never back into meshCache). Budget + traffic in §MC_GEOFOR.
+  A._geoLru = A._geoLru || new Map();
+  A._geoLruBytes = A._geoLruBytes || 0;
+  A._geoLruMax = A._geoLruMax || 64 * 1048576;
+  A._geoForStats = A._geoForStats || { hit: 0, lruHit: 0, decoded: 0, miss: 0, evicted: 0 };
+  function _geoBytesOf(g) {
+    var b = 0; for (var k in g.attributes) b += g.attributes[k].array.byteLength;
+    return b + (g.index ? g.index.array.byteLength : 0);
+  }
+  A.geoFor = function(hash) {
+    if (!hash) return null;
+    var st = A._geoForStats, g = A.meshCache && A.meshCache[hash];
+    if (g) { st.hit++; return g; }
+    var lru = A._geoLru, e = lru.get(hash);
+    if (e) { lru.delete(hash); lru.set(hash, e); st.lruHit++; return e; }
+    g = A._geoFromBatch(hash) || A._decodeHash(hash);   // §GEO_DB: the batch first — works with the geometry DB closed
+    if (!g) { st.miss++; console.warn('§MC_REFETCH_MISS hash=' + hash); return null; }
+    st.decoded++; g.userData._lruBytes = _geoBytesOf(g); lru.set(hash, g); A._geoLruBytes += g.userData._lruBytes;
+    while (A._geoLruBytes > A._geoLruMax && lru.size > 1) {
+      var k0 = lru.keys().next().value, old = lru.get(k0); lru.delete(k0);
+      A._geoLruBytes -= old.userData._lruBytes || 0; st.evicted++;
+      if (old.boundsTree && old.disposeBoundsTree) old.disposeBoundsTree();
+    }
+    return g;
+  };
+  // §MC_RELEASE — WI-1 P2 (W-MC-FREE). A meshCache geometry no scene mesh holds was COPIED into a BatchedMesh; keeping it
+  // doubles those bytes (Hospital 349.5 MB + its BVH 50.5 MB, WI-0 ledger). Drop it, and every slotGeo reference, so
+  // readers go through slotView (zero-copy) or geoFor (decode on demand). Runs at stream end BEFORE the deferred BVH chain,
+  // so no BVH is ever built for a geometry about to be dropped. ?mcKeep=1 keeps the old behaviour (A/B for the witness).
+  A._mcKeep = /[?&]mcKeep=1/.test(location.search);
+  A._mcRelease = function(reason) {
+    if (A._mcKeep) { console.log('§MC_RELEASE reason=' + reason + ' SKIPPED mcKeep=1'); return null; }
+    var t0 = performance.now(), sceneG = new Set(), out = { entries: 0, bytes: 0, bvhBytes: 0, kept: 0, slotRefs: 0 };
+    A.scene.traverse(function(o) { if (o.isMesh && o.geometry) sceneG.add(o.geometry); });
+    var mc = A.meshCache || {};
+    for (var h in mc) {
+      var g = mc[h];
+      if (!g || sceneG.has(g)) { out.kept++; continue; }
+      for (var k in g.attributes) out.bytes += g.attributes[k].array.byteLength;
+      if (g.index) out.bytes += g.index.array.byteLength;
+      if (g.boundsTree) {
+        var rt = g.boundsTree._roots || []; for (var i = 0; i < rt.length; i++) out.bvhBytes += rt[i] ? rt[i].byteLength : 0;
+        if (g.disposeBoundsTree) g.disposeBoundsTree();
+      }
+      delete mc[h]; out.entries++;
+    }
+    A.scene.traverse(function(o) {
+      if (!o.isBatchedMesh || !o.userData.slotGeo) return;
+      out.slotRefs += Object.keys(o.userData.slotGeo).length; delete o.userData.slotGeo;   // the hash per slot stays (slotHash)
+    });
+    console.log('§MC_RELEASE reason=' + reason + ' entries=' + out.entries + ' freedMB=' + (out.bytes / 1048576).toFixed(1) +
+      ' bvhFreedMB=' + (out.bvhBytes / 1048576).toFixed(1) + ' kept=' + out.kept + ' slotRefs=' + out.slotRefs +
+      ' silSeen=' + (A._silSeen ? A._silSeen.size : 0) + ' ms=' + Math.round(performance.now() - t0) +
+      (out.entries === 0 ? '  NO-OP — no cache-only entry (all held by a scene mesh)' : ''));
+    return out;
+  };
+  // The refine decision for a hash, made ONCE (first decode, under the stream's budget) and replayed on every later decode:
+  // the refiner's budget is global and never reset, so a re-stream or a geoFor re-decode must not re-ask it (§MC_SLOT P1 finding).
+  A._silModeFor = function(hash) {
+    if (A._silRefined && A._silRefined.has(hash)) return 'replay';
+    if (A._silSeen && A._silSeen.has(hash)) return 'skip';
+    return undefined;
+  };
+  A._silRecord = function(hash, geo) {
+    (A._silSeen || (A._silSeen = new Set())).add(hash);
+    if (geo && geo.userData.silRefined) (A._silRefined || (A._silRefined = new Set())).add(hash);
+  };
+
+  // §GEO_DB — bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-4 drop-after-stream (W-GEO-DROP). ONE owner for the
+  // geometry DB's life after load. MEASURED: closing it frees exactly its page image (Hospital −228.6 MB, sql.js keeps the
+  // file in MEMFS as a JS typed array and close() unlinks it). What still needs it is enumerated in the spec; each reader
+  // either awaits A.ensureLibDb (user actions), uses A.needGeoDb(retry) (idempotent renders), or reads a fact captured
+  // by A._geoDbDrop BEFORE closing (door real XY, geometry table names, civil earthworks).
+  A._geoDbDropped = false;
+  A._geoKeep = /[?&]geoKeep=1/.test(location.search);
+  A.ensureLibDb = function(reason) {
+    if (!A._geoDbDropped) return Promise.resolve(A.libDb || A.db);
+    if (A._geoReopen) return A._geoReopen;
+    var t0 = performance.now(), url = A._geoDbUrl;
+    A._geoReopen = (async function() {
+      var buf = await A._checkCache(url), src = 'idb';
+      if (!buf) { buf = await A.cachedFetch(url); src = 'network'; }
+      A.libDb = new A._SQL.Database(new Uint8Array(buf));
+      A._geoDbDropped = false;
+      console.log('§GEO_DB_REOPEN reason=' + (reason || '?') + ' source=' + src + ' bytes=' + buf.byteLength + ' ms=' + Math.round(performance.now() - t0));
+      return A.libDb;
+    })();
+    A._geoReopen.then(function() { A._geoReopen = null; }, function(e) { A._geoReopen = null; console.warn('§GEO_DB_REOPEN_FAIL reason=' + reason + ' ' + (e && e.message || e)); });
+    return A._geoReopen;
+  };
+  // Sync readers that can simply run again: returns the DB, or starts the re-open, schedules retry() and returns null
+  // (the caller returns without computing anything — never a partial or coarse answer).
+  A.needGeoDb = function(reason, retry) {
+    if (!A._geoDbDropped) return A.libDb || A.db;
+    console.log('§GEO_DB_WAIT reason=' + reason);
+    A.ensureLibDb(reason).then(function() { if (retry) retry(); });
+    return null;
+  };
+  // Door real XY (common/door_real_position.js) — ONE accessor for nf_tree_lens + rule_checklist (they each called
+  // resolveDoorRealXY). Cached per building + metadata generation; captured before the drop when the module is loaded.
+  A.doorRealXY = function() {
+    var c = A._doorXYCache; if (c && c.db === A.db && c.gen === A._metaGen) return c.v;
+    if (!window.DoorRealPosition || !A.db) return null;
+    if (A._geoDbDropped) { console.warn('§DOOR_XY_WHILE_DROPPED — caller did not await A.ensureLibDb; coarse fallback refused'); return null; }
+    var v = null;
+    try { v = window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); } catch (e) { console.warn('§DOOR_REAL_AABB_ERR ' + (e && e.message)); v = null; }
+    A._doorXYCache = { db: A.db, gen: A._metaGen, v: v };
+    return v;
+  };
+  // Resolves once door XY can be served: cached, or the DB is open (lazy compute as before), or after a re-open.
+  A.doorRealXYReady = function() {
+    var c = A._doorXYCache;
+    if (!A._geoDbDropped || (c && c.db === A.db && c.gen === A._metaGen)) return Promise.resolve();
+    return A.ensureLibDb('door_xy');
+  };
+  A._geoDbDrop = function(reason) {
+    if (A._geoKeep) { console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED geoKeep=1'); return null; }
+    var lib = A.libDb;
+    // _mergeActive = the phone/no-multi_draw MERGED path: its buckets hold world-space copies, so geoFor cannot copy a released
+    // geometry back out of them (_geoFromBatch reads BatchedMesh slots only) — the DB must stay open there.
+    if (!lib || lib === A.db || A._geoDbDropped || !A._geoDbUrl || A.CITY_URL || A._mergePending || A._useRangeStream || A._mergeActive ||
+        Object.keys(A.cityBuildingDbs || {}).length > 1 || A.streaming) {
+      console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED (not a single split pair at rest: split=' + !!(lib && lib !== A.db) +
+        ' url=' + !!A._geoDbUrl + ' city=' + !!A.CITY_URL + ' merged=' + !!A._mergeActive + ' streaming=' + !!A.streaming + ')');
+      return null;
+    }
+    // A re-open must be LOCAL: a geometry DB the browser could not cache (Chrome IndexedDB refuses one value > ~127 MB —
+    // §CACHE_WRITE_UNFIXABLE, Hospital 228.6 MB) would be downloaded again by the next section cut / save / door lookup.
+    if (!(A._cachedOk && A._cachedOk[A._geoDbUrl])) {
+      console.log('§GEO_DB_DROP reason=' + reason + ' SKIPPED not-cached url=' + String(A._geoDbUrl).split('/').pop() +
+        ' (a re-open would download it again; see §CACHE_WRITE_UNFIXABLE)');
+      return null;
+    }
+    var t0 = performance.now(), bytes = 0;
+    try { bytes = lib.exec('PRAGMA page_count')[0].values[0][0] * lib.exec('PRAGMA page_size')[0].values[0][0]; } catch (e) {}
+    // facts captured BEFORE closing, for sync readers that must not change their answer while it is closed
+    try { A._geoTables = (lib.exec("SELECT name FROM sqlite_master WHERE type='table'")[0] || { values: [] }).values.map(function(r) { return r[0]; }); } catch (e) { A._geoTables = null; }
+    var doorMs = -1; if (window.DoorRealPosition) { var td = performance.now(); A.doorRealXY(); doorMs = Math.round(performance.now() - td); }
+    if (A.isCivilModel && A.isCivilModel() && A.earthworksVolume) { try { A.earthworksVolume(); } catch (e) {} }
+    var hb = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) : 'n/a';
+    try { lib.close(); } catch (e) { console.warn('§GEO_DB_DROP close failed ' + e.message); return null; }
+    A.libDb = null; A._geoDbDropped = true;
+    console.log('§GEO_DB_DROP reason=' + reason + ' bytes=' + bytes + ' tables=' + (A._geoTables ? A._geoTables.length : 'n/a') +
+      ' doorXY=' + (doorMs >= 0 ? 'captured ms=' + doorMs : 'module-not-loaded (loadNavigate re-opens)') + ' heapBeforeMB=' + hb + ' ms=' + Math.round(performance.now() - t0));
+    return { bytes: bytes };
+  };
+  // geoFor fallback once the DB is closed: copy the slot range out of a BatchedMesh holding this hash (exact — W-MC-SLOT
+  // proved batch == decode for every slot). Index hash → {bm, slot} built from slotHash on first need, rebuilt if stale.
+  A._geoFromBatch = function(hash) {
+    var ix = A._batchHashIx, e = ix && ix.get(hash);
+    if (!e || !e.bm.parent || A.slotHash(e.bm, e.slot) !== hash) {
+      ix = A._batchHashIx = new Map();
+      A.scene.traverse(function(o) { var sh = o.isBatchedMesh && o.userData.slotHash; if (sh) for (var s in sh) if (!ix.has(sh[s])) ix.set(sh[s], { bm: o, slot: +s }); });
+      e = ix.get(hash);
+    }
+    var v = e && A.slotView(e.bm, e.slot); if (!v) return null;
+    var g = new THREE.BufferGeometry(), src = e.bm.geometry;
+    for (var k in src.attributes) {
+      var at = src.attributes[k], isz = at.itemSize;
+      g.setAttribute(k, new THREE.BufferAttribute(at.array.slice(v.vertexStart * isz, (v.vertexStart + v.vertexCount) * isz), isz, at.normalized));
+    }
+    if (v.index) {
+      var n = v.indexCount, out = v.vertexCount < 65536 ? new Uint16Array(n) : new Uint32Array(n), ia = v.index.array;
+      for (var i = 0; i < n; i++) out[i] = ia[v.indexStart + i] - v.vertexStart;
+      g.setIndex(new THREE.BufferAttribute(out, 1));
+    }
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  };
+
+  A._geoForReport = function(tag) {
+    var s = A._geoForStats;
+    console.log('§MC_GEOFOR ' + (tag || '') + ' hit=' + s.hit + ' lruHit=' + s.lruHit + ' decoded=' + s.decoded + ' miss=' + s.miss +
+      ' evicted=' + s.evicted + ' lruEntries=' + A._geoLru.size + ' lruMB=' + (A._geoLruBytes / 1048576).toFixed(1) + ' lruMaxMB=' + (A._geoLruMax / 1048576).toFixed(0));
+    return s;
+  };
 
   // §S280d: Shared metadata registration — used by _flushInstanced AND _flushBboxBatched.
   // Ensures both paths populate the same 4 structures (the contract surface).
@@ -3195,8 +3585,23 @@ function setupStreaming(A) {
 
         var batchCls = items.length ? (items[0].el.ifcClass || '') : '';
         const mat = A._getMaterial(rgba === '_default' ? null : rgba, batchCls, items.length ? items[0].el.matVariant : '', disc, items.length ? items[0].el.mepHint : null, items.length ? items[0].el.matName : '', undefined, A._surfRowFor(items, function(it) { return it.el; }), A._windFlipAny(items.map(function(it) { return it.geo; })));
-        var bm;
-        try {
+        var bm = null, _bmAppend = false;
+        // §BATCH_APPEND (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D4a, W-BATCH-APPEND): join the bucket's earlier
+        // BatchedMesh — only with the SAME material object and attribute layout, so no look or slot changes.
+        var _bmPrev = A._batchAppendOn() && A._bmByKey ? A._bmByKey[key] : null;
+        var _idx16 = _bmPrev && _bmPrev.geometry.index && _bmPrev.geometry.index.array instanceof Uint16Array;
+        var _needV = _bmPrev ? _bmPrev._nextVertexStart + totalVerts : 0, _needI = _bmPrev ? _bmPrev._nextIndexStart + totalIdx : 0;
+        // only while the index stays 16-bit (WI-8 D4a memory)
+        if (_bmPrev && _bmPrev.parent && _bmPrev.material === mat && _idx16 && _needV <= 65535 && A._batchLayoutMatches(_bmPrev, items)) {
+          try {
+            var _needN = _bmPrev._instanceInfo.length + items.length;
+            if (_needV > _bmPrev._maxVertexCount || _needI > _bmPrev._maxIndexCount)
+              _bmPrev.setGeometrySize(_needV, _needI);   // exact: no slack (meshes ≤ 65,535 verts, the copy is small)
+            if (_needN > _bmPrev.maxInstanceCount) _bmPrev.setInstanceCount(_needN);
+            bm = _bmPrev; _bmAppend = true;
+          } catch (e) { console.warn('§BATCH_APPEND_FAIL bucket=' + key + ' err=' + e.message + ' — new mesh instead'); bm = null; }
+        }
+        if (!bm) try {
           bm = new THREE.BatchedMesh(items.length, totalVerts, totalIdx, mat);
         } catch(e) {
           // §S260: If BatchedMesh creation fails, fall back to individual meshes
@@ -3217,11 +3622,14 @@ function setupStreaming(A) {
           continue;
         }
 
+        if (!_bmAppend) {
         bm.frustumCulled = true;  // §S260b: let Three.js skip off-screen batches
         bm.userData.isBatched = true;
         bm.userData.storey = storey === '_' ? '' : storey;
         bm.userData.disc = disc === '_' ? '' : disc;
-        const meta = [];
+        if (A._bmByKey) A._bmByKey[key] = bm;
+        }
+        const meta = _bmAppend ? (A._batchMeta[bm.id] || (A._batchMeta[bm.id] = [])) : [];
 
         for (let i = 0; i < items.length; i++) {
           const el = items[i].el;
@@ -3239,6 +3647,7 @@ function setupStreaming(A) {
           // cross-fade (BatchedMesh has no per-instance alpha on r185). Reference only — geo
           // already resident in A.meshCache; contract structures (_batchMeta etc.) untouched.
           (bm.userData.slotGeo = bm.userData.slotGeo || {})[slotId] = geo;
+          (bm.userData.slotHash = bm.userData.slotHash || {})[slotId] = el.hash;   // §MC_SLOT: hash per slot (WI-1)
 
           // Position via matrix
           const pos = A.ifc2three(el.cx, el.cy, el.cz);
@@ -3261,10 +3670,15 @@ function setupStreaming(A) {
         A._batchMeta[bm.id] = meta;
       A._metaGen = (A._metaGen | 0) + 1;   // §PERF_INCR: invalidates TM's event index
         A._metaGen = (A._metaGen | 0) + 1;   // §PERF_INCR: invalidates TM's event index
+        batchedCount += items.length;
+        if (_bmAppend) {   // §BATCH_APPEND: same mesh, more slots — bounds must cover them (frustum culling, picking)
+          bm.computeBoundingBox(); bm.computeBoundingSphere();
+          A._batchAppends = (A._batchAppends || 0) + 1; A._batchAppendSlots = (A._batchAppendSlots || 0) + items.length;
+          continue;
+        }
         bm.matrixAutoUpdate = false;  // §S260b: static scene — skip per-frame matrix recalc
         bm.updateMatrix();
         A.scene.add(bm);
-        batchedCount += items.length;
         drawCalls++;
       }
       _prevDrawCalls = batchedCount;
@@ -3496,6 +3910,10 @@ function setupStreaming(A) {
     // §TM_STREAM_RESWEEP: newly-flushed geometry defaults to visible — if Time Machine is
     // active, sweep it against the current cursor (no-op when TM isn't active).
     if (window.tmResweep) window.tmResweep();
+    // §STREAM_END_ONCE (bim-compiler prompts/BROWSER_SCALE_GROWTH.md WI-8 D1, W-STREAM-END-ONCE): this is also the
+    // progressive flush; the stream-end work below runs on the final flush only.
+    if (A.streamIdx < A.streamQueue.length) return;
+    console.log('§STREAM_END_ONCE at=' + A.streamIdx + '/' + A.streamQueue.length + ' streamed=' + A.streamedCount);
     // §BILLBOARD_ALWAYS: the model is fully streamed here, so any billboard element in the DB can
     // now be read and given its face. Idempotent and a no-op for buildings that have no billboard.
     if (A._billboardAutoBuild) A._billboardAutoBuild();
@@ -3695,7 +4113,7 @@ function setupStreaming(A) {
       // cause of the merged-vs-unmerged luma residual from an opaque one (coplanar depth ties)
       if (A._consolidateOpaqueOnly && obj.material && obj.material.transparent) { transpKept++; return; }
       var meta = A._batchMeta[obj.id], sg = obj.userData.slotGeo;
-      for (var k = 0; k < meta.length; k++) if (!sg || !sg[meta[k].slotId]) { noGeoKept++; return; }
+      for (var k = 0; k < meta.length; k++) if (!(sg && sg[meta[k].slotId]) && !A.slotHash(obj, meta[k].slotId)) { noGeoKept++; return; }   // §MC_SLOT: a hash counts
       oldBMs.push(obj);
     });
     if (oldBMs.length <= 40) {
@@ -3712,7 +4130,7 @@ function setupStreaming(A) {
       for (var mi = 0; mi < meta.length; mi++) {
         var m = meta[mi], m4 = new THREE.Matrix4(); bm.getMatrixAt(m.slotId, m4);
         var col = null; if (bm._colorsTexture && bm.getColorAt) { col = new THREE.Color(); try { bm.getColorAt(m.slotId, col); } catch (eC) { col = null; } }
-        g.items.push({ meta: m, geo: bm.userData.slotGeo[m.slotId], matrix: m4, visible: bm.getVisibleAt(m.slotId), color: col,
+        g.items.push({ meta: m, geo: A.slotGeometry(bm, m.slotId), hash: A.slotHash(bm, m.slotId), matrix: m4, visible: bm.getVisibleAt(m.slotId), color: col,
           shadow: [bm.castShadow, bm.receiveShadow], order: bm.renderOrder, layers: bm.layers.mask });
       }
     }
@@ -3743,6 +4161,7 @@ function setupStreaming(A) {
         if (!it.visible) nb.setVisibleAt(slotId, false);
         if (it.color) nb.setColorAt(slotId, it.color);   // a per-slot colour, if the batch carried any, is copied too
         (nb.userData.slotGeo = nb.userData.slotGeo || {})[slotId] = it.geo;
+        if (it.hash) (nb.userData.slotHash = nb.userData.slotHash || {})[slotId] = it.hash;   // §MC_SLOT
         var m = it.meta;
         newMeta.push(A._registerBatchSlot(nb, { guid: m.guid, storey: m.storey, disc: m.disc, ifcClass: m.ifcClass, bx: m.bx, by: m.by, bz: m.bz }, slotId));
       });
@@ -3931,6 +4350,7 @@ function setupStreaming(A) {
       }
       A.db = new SQL.Database(new Uint8Array(metaBuf));
       if (A.composeGhostsFromAggregates) A.composeGhostsFromAggregates(A.db);
+      if (window.RoomOutline) { try { window.RoomOutline.materialise(A.db); } catch (eRR) { console.warn('§ROOM_RECORD_ERR ' + eRR.message); } }   // §ROOM-OUTLINE: the file's rooms are real rooms (IMPORT_KEEPS_IFCSPACE.md)
       // §SQLJS_CLOSE: on a (hypothetical) re-entry a previous split-load's separate geo instance
       // would be orphaned by this alias — close it first. Never closes the live meta (!== A.db).
       if (A.libDb && A.libDb !== A.db && typeof A.libDb.close === 'function') { try { A.libDb.close(); } catch (e) {} }
@@ -4012,6 +4432,7 @@ function setupStreaming(A) {
         // separate prior geo instance in A.libDb. Never closes the meta DB through its alias.
         if (A.libDb && A.libDb !== A.db && typeof A.libDb.close === 'function') { try { A.libDb.close(); } catch (e) {} }
         A.libDb = new SQL.Database(new Uint8Array(geoBuf));
+        A._geoDbUrl = geoUrl; A._geoDbDropped = false;   // §GEO_DB: re-open source after a drop
         A._splitHasMeta = false;  // use sync streaming path (libDb has geometry)
         var _geoMs = (performance.now() - _geoT0).toFixed(0);
         var _geoMB = (geoBuf.byteLength / 1024 / 1024).toFixed(0);
@@ -4136,6 +4557,7 @@ function setupStreaming(A) {
       console.log('§DB_LOAD_STEP opened');
       if (A.composeGhostsFromAggregates) A.composeGhostsFromAggregates(A.db);
       console.log('§DB_LOAD_STEP ghosts composed');
+      if (window.RoomOutline) { try { window.RoomOutline.materialise(A.db); } catch (eRR) { console.warn('§ROOM_RECORD_ERR ' + eRR.message); } }   // §ROOM-OUTLINE: the file's rooms are real rooms; injected rooms never cover them (IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE)
       // §TM_SPLITMODE_PERSIST_KEY — whole-db path: A.db's content IS A.DB_URL's bytes, set
       // explicitly (not left unset) so this field is never stale from a prior split-mode load.
       A._dbPersistUrl = A.DB_URL;
@@ -4445,6 +4867,9 @@ function setupStreaming(A) {
       if (geo && geo.dispose) geo.dispose();
     }
     A.meshCache = {};
+    if (A._geoLru) { A._geoLru.clear(); A._geoLruBytes = 0; }
+    A._batchHashIx = null;   // §GEO_DB: _geoDbDropped is NOT reset here — streamBuilding re-opens a dropped DB itself
+    A._resetMeshRegistries('clearStreamed');   // §MC_SLOT transient decodes die with the scene
     A._r10GeoCache = {}; A._r10State = null; A._r10Guids = new Set(); A._r10MatCache = {};   // §SURFACE_R10 per-load state
     A.streamedCount = 0;
     A.streaming = false;
@@ -4480,6 +4905,7 @@ function setupStreaming(A) {
   A.flyTo = function(buildingName) {
     const bc = A.buildingCentres[buildingName];
     if (!bc) return;
+    if (A._geoDbDropped && A.ensureLibDb) { A.ensureLibDb('fly_to').then(function() { A.flyTo(buildingName); }); return; }   // §GEO_DB
     if (!A.libDb) {
       // Library DB still loading — reposition camera but don't stream yet
       A.status.textContent = `Loading library… click ${buildingName} again in a moment.`;

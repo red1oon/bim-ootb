@@ -12,10 +12,10 @@
   const GRID_READABLE_MAX = 40, GRID_SUPPORT_MIN = 3;   // §L1.11
   const GRID_MERGE_TOL = 0.010, GRID_MIN_WALL_LEN = 1.0, EXT_FACE_TOL = 0.010, BEAR_OVERLAP = 0.50, FACE_PT_TOL = 0.010, PT_MERGE = 0.001;
   const LEAF_MIRROR_TOL = 0.001, VERTICAL_TOL = 1e-6, SINGLE_SWING = ['SINGLE_SWING_LEFT', 'SINGLE_SWING_RIGHT'], CUT_OFFSET = 1.2;
-  const SCALE = 100, DIM_T3 = 10, DIM_T2 = 18, DIM_T1 = 26, GRID_END = 33, BUBBLE_C = 37, BUBBLE_R = 4.0;
+  let SCALE = 100; const DIM_T3 = 10, DIM_T2 = 18, DIM_T1 = 26, GRID_END = 33, BUBBLE_C = 37, BUBBLE_R = 4.0;
   const TXT_DIM = 2.5, TXT_BUBBLE = 3.5, TXT_NOTE = 2.0, TXT_TITLE = 5.0, TXT_LEVEL = 2.5, ELEV_GRID_END = 12, ELEV_BUBBLE_C = 16, ELEV_DIM_CHAIN = 10, ELEV_DIM_OVERALL = 18;
-  const BUBBLE_MIN_SPACING = 840, GRID_STAGGER = 900;   // §L1.10 mm model: lines closer than 1.05 x bubble diameter get staggered bubbles; tier t extends line + bubble outward by t x GRID_STAGGER
-  const DIM_NARROW = 4.5, LEVEL_EXT = 6, ROMAN_SKIP = ['I', 'O'];
+  let BUBBLE_MIN_SPACING = 840, GRID_STAGGER = 900;   // §L1.10 mm model (at 1:100; = 8.4 / 9 mm paper x SCALE, prompts/SPEC_SHEETS.md §3.1): lines closer than 1.05 x bubble diameter get staggered bubbles; tier t extends line + bubble outward by t x GRID_STAGGER
+  const DIM_NARROW = 4.5, DIM_GAP = 0.6, LEVEL_EXT = 6, ROMAN_SKIP = ['I', 'O'];
   const WALLS = ['IfcWall', 'IfcWallStandardCase'], OPENINGS = ['IfcDoor', 'IfcWindow'];
   const PLAN_CUT_CLASSES = WALLS.concat(OPENINGS, ['IfcColumn', 'IfcStair', 'IfcStairFlight']);
   const CURTAIN_MAX_THICK = 0.6;   // m, §L1.14: a curtain-wall band is thinner than this and at least 2 x its thickness long
@@ -25,7 +25,7 @@
     'A-DOOR': [3, 25, 'Continuous'], 'A-GLAZ': [4, 18, 'Continuous'], 'A-GLAZ-SILL': [4, 25, 'Continuous'], 'A-GRID': [1, 18, 'CENTER'],
     'A-ANNO-DIMS': [7, 18, 'Continuous'], 'A-ANNO-LEVL': [6, 18, 'Continuous'], 'A-ANNO-NOTE': [1, 18, 'Continuous'], 'A-ANNO-TTLB': [7, 25, 'Continuous'],
     'A-ROOF': [5, 35, 'Continuous'], 'A-SECT': [7, 50, 'Continuous'], 'S-SLAB': [2, 50, 'Continuous'], 'S-COLS': [2, 50, 'Continuous'], 'A-COLS': [7, 50, 'Continuous'],
-    'A-GLAZ-OVHD': [4, 18, 'DASHED'], 'A-DOOR-OVHD': [3, 18, 'DASHED'], 'A-FLOR-STRS': [7, 18, 'Continuous'],
+    'A-GLAZ-OVHD': [4, 18, 'DASHED'], 'A-DOOR-OVHD': [3, 18, 'DASHED'], 'A-FLOR-STRS': [7, 18, 'Continuous'], 'A-FLOR-STRS-OVHD': [7, 18, 'DASHED'], 'S-FNDN': [2, 18, 'DASHED'],   // §FDN_PLAN footings, below the cut (hidden)
     'A-FLOR-OTLN': [7, 25, 'Continuous']   // §D70.1 the floor (slab) outline, NCS / AIA "Floor or building outline": a visible edge below the cut, lighter than the cut walls
   };
   // §D70.1 the drafted slab edge. Window as §D70 measured (slabs >= 50 mm whose top is within -0.5 / +0.3 m of the storey); the two values are best-effort defaults (amber) that equal
@@ -67,6 +67,7 @@
     const fills = q('SELECT opening_guid o, host_guid h, filling_guid f FROM rel_fills_host');
     const hosts = {}, openingOf = {};
     fills.filter(r => r.f).sort((a, b) => (a.f < b.f ? -1 : 1)).forEach(r => { hosts[r.f] = r.h; if (r.o) openingOf[r.f] = r.o; });
+    const voidHost = {}; fills.filter(r => r.o && !r.f && r.h).forEach(r => { voidHost[r.o] = r.h; });   // SPEC_SHEETS §10.24: an empty opening's host (no filling)
     const bbox = new Set(q('SELECT guid FROM element_world_bbox').map(r => r.guid));
     const wallGuids = new Set(q("SELECT guid FROM elements_meta WHERE ifc_class IN ('IfcWall','IfcWallStandardCase')").map(r => r.guid));
     const voided = new Set(fills.filter(r => r.h && !bbox.has(r.h) && wallGuids.has(r.h)).map(r => r.h));   // §L1.7 V1
@@ -132,7 +133,7 @@
     if (dop) { dop.forEach(r => { doorOps[r.guid] = { op: r.op, source: r.source, x: r.x ? JSON.parse(r.x) : null, y: r.y ? JSON.parse(r.y) : null, z: r.z ? JSON.parse(r.z) : null, w: r.w, h: r.h }; }); log.add(`§DOOR_OPS table=door_operation db=model rows=${dop.length}`); }
     else log.add('§DOOR_OPS none (no door_operation table): every door keeps GAP:door_hinge');
     const byGuid = {}; els.forEach(e => { byGuid[e.guid] = e; }); curtains.forEach(c => { byGuid[c.guid] = c; });
-    return { rules: { l117: promote('l117'), l118: promote('l118'), l119: promote('l119'), l121: promote('l121') }, els, walls, storeys, foundation: fnd, grid_storey: gridStorey, roofs, roof_top: roofTop, hosts, opening_of: openingOf, psets, voided_hosts: voided, curtains, by_guid: byGuid, door_ops: doorOps };
+    return { rules: { l117: promote('l117'), l118: promote('l118'), l119: promote('l119'), l121: promote('l121') }, els, walls, storeys, foundation: fnd, grid_storey: gridStorey, roofs, roof_top: roofTop, hosts, opening_of: openingOf, void_host: voidHost, psets, voided_hosts: voided, curtains, by_guid: byGuid, door_ops: doorOps };
   }
 
   // ───────────────────────── geometry helpers ─────────────────────────
@@ -215,6 +216,18 @@
       if (nx && s.elev + CUT_OFFSET > nx.elev + 1e-9) { nx.absorbs = nx.absorbs || []; if (nx.absorbs.indexOf(s.name) < 0) { nx.absorbs.push(s.name); if (model._log) model._log.add(`§STOREY_ABSORBED storey='${s.name}' elev=${fx(s.elev, 4)} into='${nx.name}' elev=${fx(nx.elev, 4)}: its cut ${fx(s.elev + CUT_OFFSET, 3)} lies above the next level (D50)`); } return; }
       out.push(s); });
     return out;
+  }
+  // §FDN_PLAN (bim-ootb SPEC_SHEETS §ROUND-TRIP-CLOSING G5): the FOUNDATION storey (R2: the one storey holding IfcFooting) gets a plan of its own when it has walls. A foundation
+  // wall is usually lower than the 1.2 m cut (Duplex: 1.123 m), so this plan cuts at the storey level + HALF its lowest wall top above it when that is below 1.2 m: every wall it
+  // stands on is drawn cut. Its footings, below the cut plane, are drawn as hidden outlines (S-FNDN, DASHED) with their depth marked (@BODYZ=footing). Never on the grid storey.
+  function fdnPlan(model) {
+    const fnd = model.foundation, st = fnd !== null && fnd !== undefined ? model.storeys.find(s => s.name === fnd) : null; if (!st || fnd === model.grid_storey) return null;
+    const fw = model.walls.filter(w => w.storey === fnd && w.z1 > st.elev); if (!fw.length) return null;
+    // the cut height is a STATED METHOD, not a cited convention (SPEC_SHEETS §10.12): basis "every foundation wall reads as cut"; falsifier: a foundation wall the cut misses
+    // (walls_cut < walls, §FDN_PLAN_FALSIFIED). It is a YELLOW default on the sheet (@DEFAULT=plan.foundation_cut,<m above the level>); model.fdnCutAbove (opts.fdnCutAbove) switches it.
+    const top = Math.min(...fw.map(w => w.z1)), user = typeof model.fdnCutAbove === 'number' && model.fdnCutAbove > 0, above = user ? model.fdnCutAbove : Math.min(CUT_OFFSET, (top - st.elev) / 2), cut = st.elev + above;
+    const nCut = fw.filter(w => w.z0 < cut && cut < w.z1).length; if (!nCut) return null;
+    return Object.assign({}, st, { cut, above, by: user ? 'user' : 'method', walls_cut: nCut, walls: fw.length, foundation: true });
   }
   function ofPlan(storey, e) { return e.storey === storey.name || !!(storey.absorbs && storey.absorbs.indexOf(e.storey) >= 0); }   // §D50 the plan's own storey and the storeys it absorbs
   function roofStorey(model) {   // §L1.4 F4 + §L1.9 (a roof storey without walls takes the roof plan when the model states a roof element)
@@ -573,15 +586,40 @@
   }
 
   // ───────────────────────── drawing ─────────────────────────
-  const newDoc = () => new DXF.Doc({ layers: LAYERS, scale: SCALE, dim: { txt: TXT_DIM, asz: 1.2 } });
+  const newDoc = () => new DXF.Doc({ layers: LAYERS, scale: SCALE, dim: { txt: TXT_DIM, asz: 1.2, gap: DIM_GAP } });
   function bubble(doc, cx, cy, label, g) { doc.circle('A-GRID', [cx, cy], BUBBLE_R * SCALE, { linetype: 'Continuous', grid: g }); doc.text('A-GRID', label, [cx, cy], TXT_BUBBLE * SCALE, { align: 'MIDDLE_CENTER', grid: g }); }
-  function dim(doc, p1, p2, base, angle, log, tag, outward) {
+  function dim(doc, p1, p2, base, angle, log, tag, outward, at) {   // at: the value's place from dimRun (null = above its line); undefined = R7 alone
     const meas = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), need = (String(Math.round(meas)).length * 0.9 * TXT_DIM + 1.0) * SCALE;
     let loc = null;
-    if (meas < need) loc = angle === 0 ? [(p1[0] + p2[0]) / 2, base[1] + outward[1] * DIM_NARROW * SCALE] : [base[0] + outward[0] * DIM_NARROW * SCALE, (p1[1] + p2[1]) / 2];
+    if (at !== undefined) loc = at;
+    else if (meas < need) loc = angle === 0 ? [(p1[0] + p2[0]) / 2, base[1] + outward[1] * DIM_NARROW * SCALE] : [base[0] + outward[0] * DIM_NARROW * SCALE, (p1[1] + p2[1]) / 2];
     doc.dimension('A-ANNO-DIMS', base, p1, p2, angle, loc);
     log.add(`§DIM ${tag} p1=(${fx(p1[0], 2)},${fx(p1[1], 2)}) p2=(${fx(p2[0], 2)},${fx(p2[1], 2)}) value=${fx(meas, 2)}`);
     return meas;
+  }
+  // SPEC_SHEETS §11.1: the values of one view's dimensions are placed before any is written (jobs = [p1, p2, base, angle, tag, outward]). A value that fits stands
+  // above its line (the oracle's STD100: dimtad 1, dimgap); a narrow one (R7) starts DIM_NARROW outward and, if its box meets a value already placed (DIM_GAP clear),
+  // slides along its line to the nearest free spot (just before / after each box it meets; least shift, a tie to +). STATED METHOD; the box is R7's own estimate.
+  function dimRun(doc, jobs, log) {
+    const cl = DIM_GAP * SCALE, ht = TXT_DIM * SCALE / 2, up = (DIM_GAP + TXT_DIM / 2) * SCALE, placed = [];
+    const boxAt = (c, j) => j.ax === 0 ? [c[0] - j.hw, c[1] - ht, c[0] + j.hw, c[1] + ht] : [c[0] - ht, c[1] - j.hw, c[0] + ht, c[1] + j.hw];
+    const hits = (a, b) => b[0] < a[2] + cl - 1e-6 && a[0] < b[2] + cl - 1e-6 && b[1] < a[3] + cl - 1e-6 && a[1] < b[3] + cl - 1e-6;
+    const J = jobs.map(([p1, p2, base, angle, tag, outward]) => {
+      const meas = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), v = String(Math.round(meas)), ax = angle === 0 ? 0 : 1, j = { p1, p2, base, angle, tag, outward, v, ax, hw: v.length * 0.9 * TXT_DIM * SCALE / 2 };
+      j.narrow = meas < (v.length * 0.9 * TXT_DIM + 1.0) * SCALE;
+      if (!j.narrow) { const m = ax === 0 ? [(p1[0] + p2[0]) / 2, base[1] + up] : [base[0] - up, (p1[1] + p2[1]) / 2]; placed.push(boxAt(m, j)); j.at = null; }
+      return j;
+    });
+    J.filter(j => j.narrow).forEach(j => {
+      const c0 = j.ax === 0 ? [(j.p1[0] + j.p2[0]) / 2, j.base[1] + j.outward[1] * DIM_NARROW * SCALE] : [j.base[0] + j.outward[0] * DIM_NARROW * SCALE, (j.p1[1] + j.p2[1]) / 2];
+      const b0 = boxAt(c0, j), cr = 1 - j.ax, sh = [0];
+      placed.forEach(b => { if (b[cr] < b0[cr + 2] + cl && b0[cr] < b[cr + 2] + cl) sh.push(b[j.ax] - cl - j.hw - c0[j.ax], b[j.ax + 2] + cl + j.hw - c0[j.ax]); });
+      sh.sort((a, b) => Math.abs(a) - Math.abs(b) || b - a);
+      const at = c => j.ax === 0 ? [c0[0] + c, c0[1]] : [c0[0], c0[1] + c], s = sh.find(c => !placed.some(b => hits(boxAt(at(c), j), b)));
+      j.at = at(s); placed.push(boxAt(j.at, j));
+      if (s !== 0) log.add(`§DIM_TEXT_SLID ${j.tag} value=${j.v} along=${fx(s / SCALE, 2)}`);
+    });
+    J.forEach(j => dim(doc, j.p1, j.p2, j.base, j.angle, log, j.tag, j.outward, j.at));
   }
   function runEnds(runs, envEnds) {
     const merged = [];
@@ -608,7 +646,7 @@
   function planDims(doc, E0, grid, log, view, faceRuns, F) {
     const E = F || E0;   // D10: the drawn extents when given (the reader's envelope), else the model envelope
     const gx = grid.x.map(g => mm(g[1])), gy = grid.y.map(g => mm(g[1]));
-    const sides = { S: [E[2], -1, true], N: [E[3], 1, true], W: [E[0], -1, false], E: [E[1], 1, false] };
+    const sides = { S: [E[2], -1, true], N: [E[3], 1, true], W: [E[0], -1, false], E: [E[1], 1, false] }, jobs = [];
     for (const side of Object.keys(sides)) {
       const [fc, sg, horiz] = sides[side], strings = [];
       if (faceRuns) strings.push(['T3', DIM_T3, runEnds(faceRuns[side], horiz ? [E[0], E[1]] : [E[2], E[3]])]);
@@ -617,13 +655,22 @@
         const baseC = fc + sg * off * SCALE;
         for (let i = 0; i + 1 < pts.length; i++) {
           const a = pts[i], b = pts[i + 1];
-          if (horiz) dim(doc, [a, fc], [b, fc], [a, baseC], 0, log, `${view}/${side}/${tier}`, [0, sg]);
-          else dim(doc, [fc, a], [fc, b], [baseC, a], 90, log, `${view}/${side}/${tier}`, [sg, 0]);
+          if (horiz) jobs.push([[a, fc], [b, fc], [a, baseC], 0, `${view}/${side}/${tier}`, [0, sg]]);
+          else jobs.push([[fc, a], [fc, b], [baseC, a], 90, `${view}/${side}/${tier}`, [sg, 0]]);
         }
       }
     }
+    dimRun(doc, jobs, log);
   }
   const tag = guid => ({ guid });
+  // SPEC_SHEETS §11.2: a general note wrapped at word boundaries into lines no wider than `room` (model mm; a line's width estimated as R7 estimates a value:
+  // characters x 0.9 x TXT_NOTE); the first line where the note always stood, the next ones down at the room labels' pitch (1.4 x TXT_NOTE). STATED METHOD.
+  function noteLines(doc, s, at, room) {
+    const per = Math.max(1, Math.floor(room / (0.9 * TXT_NOTE * SCALE))), lines = [];
+    String(s).split(' ').forEach(w => { const l = lines[lines.length - 1]; if (l !== undefined && (l + ' ' + w).length <= per) lines[lines.length - 1] = l + ' ' + w; else lines.push(w); });
+    lines.forEach((l, i) => doc.text('A-ANNO-NOTE', l, [at[0], at[1] - i * 1.4 * TXT_NOTE * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' }));
+    return lines.length;   // no § line of its own: a new JS-only log family would grow W-STD2D-SET's difference list (§0); W-SHEET-GRADE §N1 prints every line's extent
+  }
 
   // §L1.14 C1: per curtain wall the union of its parts' sections at the cut plane is ONE band when thin (<= CURTAIN_MAX_THICK) and at least twice as long; else GAP:curtainwall_not_a_run.
   // Cached per cut plane (the log is written once, by the first call).
@@ -667,13 +714,13 @@
   }
   function turnNorth(n, deg) { if (!n || !n.stated || !deg) return n; const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return Object.assign({}, n, { x: c * n.x - s * n.y, y: s * n.x + c * n.y }); }
   function northMark(doc, n, E, log) {   // a north arrow at the lower right, level with the sheet title (no circle, no lone N: both read as a grid bubble / label); or the words "north not stated"
-    if (n === undefined) return; const cx = E[1] - 1500, cy = E[2] - (BUBBLE_C + 14) * SCALE + 500, R = 800;
+    if (n === undefined) return; const cx = E[1] - 15 * SCALE, cy = E[2] - (BUBBLE_C + 14) * SCALE + 5 * SCALE, R = 8 * SCALE;   // paper mm x SCALE (SPEC_SHEETS §3.1)
     if (!n.stated) { doc.text('A-ANNO-NOTE', n.why.toUpperCase(), [cx, cy], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' }); log.add('§NORTH ' + n.why); return; }
     const L = Math.hypot(n.x, n.y) || 1, ux = n.x / L, uy = n.y / L, px = -uy, py = ux, tip = [cx + ux * R * 1.1, cy + uy * R * 1.1], back = [cx - ux * R * 0.8, cy - uy * R * 0.8];
     doc.line('A-ANNO-TTLB', back, tip);   // no circle: the importer reads a circle + a text as a grid bubble, and an 'N' bubble beside a grid line gave grid_label_conflict / grid_label_order
     doc.lwpoly('A-ANNO-TTLB', [tip, [cx + ux * R * 0.35 + px * R * 0.3, cy + uy * R * 0.35 + py * R * 0.3], [cx + ux * R * 0.35 - px * R * 0.3, cy + uy * R * 0.35 - py * R * 0.3]], true);
     // no lone 'N' text either: the importer reads a one-letter text near a grid line as that grid line's label (grid_label_conflict); the caption says what the arrow is
-    doc.text('A-ANNO-NOTE', `N = TRUE NORTH (${n.source})`, [cx, cy - R - 450], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
+    doc.text('A-ANNO-NOTE', `N = TRUE NORTH (${n.source})`, [cx, cy - R - 4.5 * SCALE], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
     log.add(`§NORTH stated source=${n.source} model_north_from_true=${fx(n.angle, 4)} sheet_arrow=(${fx(ux, 5)},${fx(uy, 5)})`);
   }
   // §F7 stairs: tread outlines and the up direction, READ from the stair's own mesh (no tread count is assumed): the horizontal up-facing faces at each distinct height are the treads and landings of
@@ -706,19 +753,75 @@
     R.steps.forEach(st => st.edges.forEach(g => doc.line('A-FLOR-STRS', [g[0], g[1]], [g[2], g[3]], tag(e.guid))));
     if (R.path.length >= 2) {
       const pth = R.path; doc.lwpoly('A-FLOR-STRS', pth, false, tag(e.guid));
-      const a = pth[pth.length - 2], b = pth[pth.length - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, h = 250;
+      const a = pth[pth.length - 2], b = pth[pth.length - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, h = 2.5 * SCALE;
       doc.lwpoly('A-FLOR-STRS', [b, [b[0] - ux * 2 * h + uy * h, b[1] - uy * 2 * h - ux * h], [b[0] - ux * 2 * h - uy * h, b[1] - uy * 2 * h + ux * h]], true, tag(e.guid));
       doc.text('A-FLOR-STRS', 'UP', [pth[0][0], pth[0][1]], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER', guid: e.guid });
     }
     log.add(`§STAIR_STEPS guid=${e.guid} steps=${R.steps.length} z=${fx(R.steps[0].z, 3)}..${fx(R.steps[R.steps.length - 1].z, 3)}`); return R.steps.length;
   }
+  // §STAIR_FLIGHT (SPEC_SHEETS §10.14, G1; std2d.py writes the same line): the WHOLE flight in plan, from its own mesh: steps = up-faces grouped by height (mm); a step is
+  // SEEN when its area centroid lies in no up-face of a higher step (a riser board's top under its tread is hidden). rise = median spacing of the seen heights, risers =
+  // round(z span / rise), going = median plan distance between consecutive seen centroids. Footprint = the union of the up-face projections (outer ring); walk line = the
+  // seen centroids (collinear vertices dropped), both ends extended along the line to the footprint's edge. Returns { ring, walk, risers, rise, going, seen } (mm) or null.
+  // §STAIR_LANDING (SPEC_SHEETS §10.22, G8.3; std2d.py writes the same line): a slab no plan's §D70 window takes (a half landing between storeys) is drawn with the
+  // flight it serves: its top strictly inside the flight's z range (z0 < top < z1 - 2 mm: a slab at the flight's top is the floor it reaches) and its plan box touching
+  // the flight's (gap <= 2 mm). R11's fallback roof (the highest IfcSlab when there is no IfcRoof) is not excluded: on Clinic it IS the landings (§10.22). Footprint = the
+  // union of its face projections (outer ring), as the flight's. at = the box centre when inside the ring (the reader's @LANDING mark point), else none.
+  function stairLandings(doc, model, flights, storey, log) {
+    if (!flights.length) return;
+    const T = 0.002, inWin = e => model.storeys.some(s => s.elev !== null && s.elev !== undefined && e.z1 >= s.elev - SLAB_TOP_BELOW && e.z1 <= s.elev + SLAB_TOP_ABOVE);
+    const touch = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1) <= T && Math.max(a.y0 - b.y1, b.y0 - a.y1) <= T;
+    model.els.filter(e => e.cls === 'IfcSlab' && e.v.length && e.f.length && !inWin(e)).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+      const fl = flights.filter(f => f.z0 < e.z1 && e.z1 < f.z1 - T && touch(e, f)).sort((a, b) => (a.guid < b.guid ? -1 : 1))[0]; if (!fl) return;
+      const proj = []; for (let t = 0; t + 2 < e.f.length; t += 3) { const P = [e.f[t], e.f[t + 1], e.f[t + 2]].map(i => [mm(e.v[i * 3] + e.c[0]), mm(e.v[i * 3 + 1] + e.c[1])]);
+        if (Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[0][0])) > 1e-9) proj.push([[P[0], P[1], P[2], P[0]]]); }
+      let U = []; try { U = proj.length ? PC.union(...proj) : []; } catch (x) { U = []; }
+      const big = U.map(pg => pg[0]).sort((a, b) => Math.abs(shoelace(b)) - Math.abs(shoelace(a)))[0]; if (!big) { log.add(`§STAIR_LANDING guid=${e.guid} storey='${storey.name}' flight=${fl.guid} none (no plan footprint in its mesh)`); return; }
+      const ring = dropCollinear(big.slice(0, -1)), xs = ring.map(p => p[0]), ys = ring.map(p => p[1]), bx = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], c = [(bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2];
+      let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > c[1]) !== (b[1] > c[1]) && c[0] < (b[0] - a[0]) * (c[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; }
+      doc.lwpoly('A-FLOR-STRS-OVHD', ring, true, tag(e.guid));
+      log.add(`§STAIR_LANDING guid=${e.guid} storey='${storey.name}' flight=${fl.guid} box=(${fx(bx[0], 2)},${fx(bx[1], 2)})-(${fx(bx[2], 2)},${fx(bx[3], 2)}) at=${inside ? `(${fx(c[0], 2)},${fx(c[1], 2)})` : 'none'} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`);
+    });
+  }
+  function stairFlight(e) {
+    const V = e.v, F = e.f, byZ = new Map(), tris = [], proj = [];
+    for (let t = 0; t + 2 < F.length; t += 3) {
+      const P = [F[t], F[t + 1], F[t + 2]].map(i => [V[i * 3] + e.c[0], V[i * 3 + 1] + e.c[1], V[i * 3 + 2] + e.c[2]]);
+      const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], w = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(n[0], n[1], n[2]);
+      if (!(l > 1e-12) || Math.abs(n[2]) / l < 1e-6) continue;
+      const T = P.map(p => [mm(p[0]), mm(p[1])]); proj.push(T); if (n[2] / l < 0.99) continue;   // every face with a plan area is in the footprint; only the up-faces are steps
+      const zc = (P[0][2] + P[1][2] + P[2][2]) / 3, k = Math.round(zc * 1000); tris.push({ k, T });
+      const o = byZ.get(k) || byZ.set(k, { a: 0, x: 0, y: 0, z: 0 }).get(k), ar = Math.abs(n[2]) / 2; o.a += ar; o.x += ar * (T[0][0] + T[1][0] + T[2][0]) / 3; o.y += ar * (T[0][1] + T[1][1] + T[2][1]) / 3; o.z += ar * zc * 1000;
+    }
+    if (!tris.length) return null;
+    const inTri = (p, T) => { const d = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); const s1 = d(T[0], T[1], p), s2 = d(T[1], T[2], p), s3 = d(T[2], T[0], p); return !((s1 < 0 || s2 < 0 || s3 < 0) && (s1 > 0 || s2 > 0 || s3 > 0)); };
+    const seen = [...byZ.keys()].sort((a, b) => a - b).map(k => { const o = byZ.get(k); return { k, z: o.z / o.a, c: [o.x / o.a, o.y / o.a] }; }).filter(s => !tris.some(t => t.k > s.k && inTri(s.c, t.T)));
+    const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : null; };
+    const rise = med(seen.slice(1).map((s, i) => s.z - seen[i].z)), going = med(seen.slice(1).map((s, i) => Math.hypot(s.c[0] - seen[i].c[0], s.c[1] - seen[i].c[1])));
+    let U = []; try { U = PC.union(...proj.map(T => [[T[0], T[1], T[2], T[0]]])); } catch (x) { U = []; }
+    const big = U.map(pg => pg[0]).sort((a, b) => Math.abs(shoelace(b)) - Math.abs(shoelace(a)))[0];
+    if (!big || seen.length < 2 || !(rise > 0)) return null;
+    const ring = dropCollinear(big.slice(0, -1));
+    const walk = [seen[0].c]; seen.slice(1).forEach(s => { const q = walk[walk.length - 1]; if (Math.hypot(s.c[0] - q[0], s.c[1] - q[1]) > 1e-6) walk.push(s.c); });
+    const W = dropCollinearOpen(walk);
+    const reach = (a, b) => { const d = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(d[0], d[1]) || 1, u = [d[0] / L, d[1] / L]; let best = 0;   // the farthest footprint edge along a -> b beyond b
+      for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length], e2 = [q[0] - p[0], q[1] - p[1]], den = u[0] * e2[1] - u[1] * e2[0]; if (Math.abs(den) < 1e-12) continue;
+        const t = ((p[0] - b[0]) * e2[1] - (p[1] - b[1]) * e2[0]) / den, s = ((p[0] - b[0]) * u[1] - (p[1] - b[1]) * u[0]) / den; if (t > 1e-9 && s >= -1e-9 && s <= 1 + 1e-9) best = Math.max(best, t); }
+      return [Number((b[0] + u[0] * best).toFixed(2)), Number((b[1] + u[1] * best).toFixed(2))]; };
+    if (W.length >= 2) { W[0] = reach(W[1], W[0]); W[W.length - 1] = reach(W[W.length - 2], W[W.length - 1]); }
+    const span = mm(e.z1 - e.z0);
+    return { ring, walk: W, rise: Number(rise.toFixed(2)), going: Number(going.toFixed(2)), risers: Math.round(span / rise), seen: seen.length };
+  }
+  function shoelace(r) { let a = 0; for (let i = 0; i + 1 < r.length; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return a / 2; }
+  function dropCollinearOpen(pl) { const out = [pl[0]]; for (let i = 1; i + 1 < pl.length; i++) { const a = out[out.length - 1], b = pl[i], c = pl[i + 1], cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; if (Math.abs(cr) / L > COLLINEAR_TOL) out.push(b); } out.push(pl[pl.length - 1]); return out; }
   // §F7 scale bar (opt-in: opts.scaleBar === true): a 5 m bar in five 1 m segments (alternate segments filled), labelled 0 and 5 m, at the lower left level with the sheet title; drawn at the sheet's own
   // scale (1:SCALE, sheet units = model mm), so it is a derivation, not a value.
   function scaleBarMark(doc, E) {
-    const x0 = E[0] + 1500, y0 = E[2] - (BUBBLE_C + 14) * SCALE + 300, seg = 1000, h = 200;
+    const x0 = E[0] + 15 * SCALE, y0 = E[2] - (BUBBLE_C + 14) * SCALE + 3 * SCALE, seg = 1000, h = 2 * SCALE;   // seg = 1 m of model: the bar IS the scale
     doc.line('A-ANNO-TTLB', [x0, y0], [x0 + 5 * seg, y0]);
     for (let i = 0; i < 5; i++) { const a = x0 + i * seg, r = [[a, y0], [a + seg, y0], [a + seg, y0 + h], [a, y0 + h]]; doc.lwpoly('A-ANNO-TTLB', r, true); if (i % 2 === 0) doc.hatch('A-ANNO-TTLB', 7, r); }
-    doc.text('A-ANNO-TTLB', '0', [x0, y0 - 350], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' }); doc.text('A-ANNO-TTLB', '5 m', [x0 + 5 * seg, y0 - 350], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
+    doc.text('A-ANNO-TTLB', '0', [x0, y0 - 3.5 * SCALE], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' }); doc.text('A-ANNO-TTLB', '5 m', [x0 + 5 * seg, y0 - 3.5 * SCALE], TXT_NOTE * SCALE, { align: 'MIDDLE_CENTER' });
   }
   // one leaf: the open line from the hinge along +Y and the arc from the closed direction to +Y (the same drawing as a single swing)
   function drawLeaf(doc, d, L, layer) {
@@ -822,17 +925,23 @@
   }
   // model: the loaded model; drawn: [ring m] the contours of the columns and walls this plan draws. Returns { pieces: [[outer, ...holes]] (closed rings, m), report } or null (no slab in the window)
   function slabEdge(model, storey, drawn, log) {
-    const t0 = Date.now(), sl = slabsAt(model, storey); if (!sl.length) return null;
+    const t0 = Date.now(), sl = slabsAt(model, storey);
+    // SPEC_SHEETS §ROUND-TRIP-CLOSING G2: a slab in the storey's window thinner than SLAB_MIN_THICK is a floor finish, not drawn on the plan (the section draws its band
+    // where it cuts it): said by name, so a reader of this set knows it is off the plan by this rule and not lost
+    const roofG0 = new Set(model.roofs.map(r => r.guid));
+    model.els.filter(e => e.cls === 'IfcSlab' && !roofG0.has(e.guid) && e.v.length && e.f.length && e.z1 >= storey.elev - SLAB_TOP_BELOW && e.z1 <= storey.elev + SLAB_TOP_ABOVE && e.z1 - e.z0 < SLAB_MIN_THICK)
+      .sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => log.add(`§SLAB_FINISH storey='${storey.name}' guid=${e.guid} thick=${fx(e.z1 - e.z0, 3)} top=${fx(e.z1, 3)} (thinner than SLAB_MIN_THICK ${SLAB_MIN_THICK} m: a finish, not drawn on the plan, §D70)`));
+    if (!sl.length) return null;
     const o = Object.assign({}, SLAB_EDGE, model.slabEdge || {});
     // §D75 level groups: slabs whose tops lie closer than level_step_min are one group (finishes); each group is drawn as its own pieces carrying its top and thickness
     const byTop = sl.slice().sort((a, b) => a.z1 - b.z1 || (a.guid < b.guid ? -1 : 1)), groups = [];
     byTop.forEach(e => { const g = groups[groups.length - 1]; if (g && e.z1 - g.last < o.level_step_min - 1e-9) { g.els.push(e); g.last = e.z1; } else groups.push({ els: [e], last: e.z1 }); });
     let bad = 0;
     groups.forEach(g => {
-      g.U = [];
+      g.U = []; g.P = new Map();
       g.els.forEach(e => {   // even-odd per element: the slicer's ring orientation is arbitrary (§D70.1 correction), its parity is not
         const cs = G.elementContours(e.v, e.f, e.c, (e.z0 + e.z1) / 2); if (!cs.length) { bad++; return; }
-        try { const P = PC.xor(...cs.map(c => [[closeRing(c.points)]])); g.U = g.U.length ? PC.union(g.U, P) : P; } catch (x) { bad++; }
+        try { const P = PC.xor(...cs.map(c => [[closeRing(c.points)]])); g.P.set(e, P); g.U = g.U.length ? PC.union(g.U, P) : P; } catch (x) { bad++; }
       });
       g.area = mpArea(g.U);
       const rep0 = g.els.slice().sort((a, b) => ((b.x1 - b.x0) * (b.y1 - b.y0)) - ((a.x1 - a.x0) * (a.y1 - a.y0)) || (a.guid < b.guid ? -1 : 1))[0];   // the group's largest slab states its level
@@ -857,7 +966,13 @@
         });
         const pa = Math.abs(ringArea(p[0])) - holes.reduce((t, h) => t + Math.abs(ringArea(h)), 0);
         if (pa < o.void_min_area) { rep.pieces_dropped++; rep.dropped_m2 += pa; return; }
-        pieces.push([p[0]].concat(holes)); levels.push({ top: g.top, thick: g.thick, group: groups.indexOf(g) });
+        // G2 (§D75 per piece): a drawn piece states the top and thickness of the largest slab of its group that lies in it (by plan area, then guid, the group's own
+        // rule); a piece holding only a porch slab 13 mm above the floor says so instead of the group's floor top. Same values as before when the group's largest is in it.
+        const pb = ringBox(p[0]), own = g.els.filter(e => e.x0 < pb[2] && e.x1 > pb[0] && e.y0 < pb[3] && e.y1 > pb[1] && g.P.has(e) && (() => { try { return mpArea(PC.intersection([p], g.P.get(e))) > 1e-6; } catch (x) { return false; } })())
+          .sort((a, b) => ((b.x1 - b.x0) * (b.y1 - b.y0)) - ((a.x1 - a.x0) * (a.y1 - a.y0)) || (a.guid < b.guid ? -1 : 1))[0];
+        const lt = own ? own.z1 : g.top, lk = own ? own.z1 - own.z0 : g.thick;
+        if (own && (Math.abs(lt - g.top) > 1e-9 || Math.abs(lk - g.thick) > 1e-9)) log.add(`§SLAB_PIECE_LEVEL storey='${storey.name}' piece=${pieces.length} guid=${own.guid} top=${fx(lt, 3)} thick=${fx(lk, 3)} group_top=${fx(g.top, 3)} group_thick=${fx(g.thick, 3)} (§D75 per piece)`);
+        pieces.push([p[0]].concat(holes)); levels.push({ top: lt, thick: lk, group: groups.indexOf(g) });
       });
       prev = prev ? PC.union(prev, C) : C;
     });
@@ -869,7 +984,11 @@
 
   function writePlan(model, grid, storey, view, log) {
     log.add(`§VIEW ${view} storey='${storey.name}' elev=${fx(storey.elev, 4)}`);
-    const doc = newDoc(), cutZ = storey.elev + CUT_OFFSET;
+    const doc = newDoc(), cutZ = storey.cut !== undefined ? storey.cut : storey.elev + CUT_OFFSET;
+    if (storey.foundation) {
+      log.add(`§FDN_PLAN storey='${storey.name}' elev=${fx(storey.elev, 4)} cut_z=${fx(cutZ, 3)} by=${storey.by} walls_cut=${storey.walls_cut}/${storey.walls} (${storey.by === 'user' ? 'the cut height stated by the user' : `STATED METHOD half the lowest foundation wall top above the level, under the ${CUT_OFFSET} m cut; basis: every foundation wall reads as cut; YELLOW default`})`);
+      if (storey.walls_cut < storey.walls) log.add(`§FDN_PLAN_FALSIFIED storey='${storey.name}' walls_cut=${storey.walls_cut}/${storey.walls}: a foundation wall is not cut at ${fx(cutZ, 3)}`);
+    }
     const cut = model.els.filter(e => PLAN_CUT_CLASSES.indexOf(e.cls) >= 0 && e.v.length && e.f.length && e.z0 < cutZ && cutZ < e.z1).sort((a, b) => (a.guid < b.guid ? -1 : 1));
     const sw = model.walls.filter(w => w.z0 < cutZ && cutZ < w.z1), other = sw.filter(w => w.storey !== storey.name).map(w => w.guid + '@' + w.storey).sort();
     log.add(`§PLAN_CUT view=${view} cut_z=${fx(cutZ, 3)} walls=${sw.length} (other-storey walls=${other.length}: ${other.join(' ')})`);
@@ -931,6 +1050,26 @@
       else doc.lwpoly(c.cls === 'IfcDoor' ? 'A-DOOR' : 'A-GLAZ', pts, true, tag(c.guid));
     }
     if (model.stairSymbol !== false) cut.filter(c => c.cls === 'IfcStair' || c.cls === 'IfcStairFlight').forEach(c => stairMark(doc, c, storey.elev, cutZ, log));   // §F7: treads + up arrow from the mesh
+    { const up = model.storeys.filter(s => s.elev > storey.elev + 0.002).map(s => s.elev).sort((a, b) => a - b)[0], top = up === undefined ? Infinity : up, flights = [];   // §STAIR_FLIGHT (SPEC_SHEETS §10.14): the whole flight starting on this storey
+      model.els.filter(e => (e.cls === 'IfcStair' || e.cls === 'IfcStairFlight') && e.v.length && e.f.length && e.z0 >= storey.elev - 0.002 && e.z0 < top).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+        const f = stairFlight(e); if (!f) { log.add(`§STAIR_FLIGHT guid=${e.guid} storey='${storey.name}' none (no seen steps in its mesh)`); return; }
+        doc.lwpoly('A-FLOR-STRS-OVHD', f.ring, true, tag(e.guid)); doc.lwpoly('A-FLOR-STRS-OVHD', f.walk, false, tag(e.guid));
+        const xs = f.ring.map(p => p[0]), ys = f.ring.map(p => p[1]); let wl = 0; for (let i = 1; i < f.walk.length; i++) wl += Math.hypot(f.walk[i][0] - f.walk[i - 1][0], f.walk[i][1] - f.walk[i - 1][1]);
+        log.add(`§STAIR_FLIGHT guid=${e.guid} storey='${storey.name}' risers=${f.risers} rise_mm=${fx(f.rise, 2)} going_mm=${fx(f.going, 2)} seen=${f.seen} box=(${fx(Math.min(...xs), 2)},${fx(Math.min(...ys), 2)})-(${fx(Math.max(...xs), 2)},${fx(Math.max(...ys), 2)}) start=(${fx(f.walk[0][0], 2)},${fx(f.walk[0][1], 2)}) walk_m=${fx(wl / 1000, 3)} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`);
+        flights.push(e);
+      });
+      stairLandings(doc, model, flights, storey, log); }
+    { const wallG = new Set(model.walls.map(w => w.guid)), vh = model.void_host || {};   // §OPENING_EMPTY (SPEC_SHEETS §10.24, G8.4; std2d.py writes the same line): an opening with no filling in a wall, crossed by the cut
+      const wallPolys = []; cut.filter(c => WALLS.indexOf(c.cls) >= 0).map(c => c.guid).concat(Object.keys(curt).sort()).forEach(g => (polys[g] || []).forEach(pts => wallPolys.push([g, pts])));   // walls + curtain bands (A-WALL-CURT)
+      const drawnAt = (px, py) => {   // SPEC_SHEETS §10.34: the wall contour the plan draws through a point (even-odd), else null
+        for (const [g, pts] of wallPolys) { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } if (ins) return g; }
+        return null; };
+      model.els.filter(e => e.cls === 'IfcOpeningElement' && wallG.has(vh[e.guid]) && e.z0 < cutZ && cutZ < e.z1).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+        const cx = (mm(e.x0) + mm(e.x1)) / 2, cy = (mm(e.y0) + mm(e.y1)) / 2, through = drawnAt(cx, cy);
+        if (through !== null) { log.add(`§OPENING_EMPTY_CLOSED guid=${e.guid} storey='${storey.name}' at=(${fx(cx, 2)},${fx(cy, 2)}) wall=${through}`); return; }   // §10.34: the plan draws a wall through it (no gap): not marked
+        const hw = model.by_guid[vh[e.guid]], ax = (e.x1 - e.x0) >= (e.y1 - e.y0) ? 'x' : 'y';   // §10.34: a gap IN the host's run has a host jamb on both sides (host beyond the opening by > 2 mm at each end)
+        if (!hw || !(hw[ax + '0'] < e[ax + '0'] - 0.002 && hw[ax + '1'] > e[ax + '1'] + 0.002)) { log.add(`§OPENING_EMPTY_END guid=${e.guid} storey='${storey.name}' host=${vh[e.guid]} (the opening reaches its host's end: no host jamb on one side)`); return; }
+        log.add(`§OPENING_EMPTY guid=${e.guid} storey='${storey.name}' box=(${fx(mm(e.x0), 2)},${fx(mm(e.y0), 2)})-(${fx(mm(e.x1), 2)},${fx(mm(e.y1), 2)}) width=${fx(Math.max(e.x1 - e.x0, e.y1 - e.y0), 3)} z=${fx(e.z0, 3)}..${fx(e.z1, 3)}`); }); }
     // §D70.1 the slab edge: the floor outline with its real openings (no plank joints), from the slabs at this level; the columns and walls this plan draws fill the holes they stand in
     const se = slabEdge(model, storey, [].concat(...cut.filter(c => WALLS.indexOf(c.cls) >= 0 || c.cls === 'IfcColumn').map(c => (polys[c.guid] || []).map(pl => closeRing(pl.map(q => [q[0] / 1000, q[1] / 1000]))))), log);
     if (se) se.pieces.forEach((p, i) => { const L = se.levels[i], lv = { elevation: mm(L.top), thickness: mm(L.thick) };   // §D75 the piece's own top level and thickness (DXF groups 38 / 39)
@@ -1020,7 +1159,7 @@
     northMark(doc, model.north, E, log); if (model.scaleBar === true) scaleBarMark(doc, E);
     planRooms(doc, model, storey, E, log);   // §F7 D22
     if (se && se.pieces.length) { const o = Object.assign({}, SLAB_EDGE, model.slabEdge || {});   // §D70.1 the drafted edge states its two values on the sheet (a general note), as the yellow doors do
-      doc.text('A-ANNO-NOTE', `SLAB EDGE (A-FLOR-OTLN): JOINTS UNDER ${fx(o.joint_close * 1000, 0)} MM CLOSED, OPENINGS UNDER ${fx(o.void_min_area, 4)} M2 AND HOLES A COLUMN OR WALL FILLS NOT SHOWN (DEFAULTS, element_defaults.json)`, [E[0], E[2] - (BUBBLE_C + 32) * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' }); }
+      noteLines(doc, `SLAB EDGE (A-FLOR-OTLN): JOINTS UNDER ${fx(o.joint_close * 1000, 0)} MM CLOSED, OPENINGS UNDER ${fx(o.void_min_area, 4)} M2 AND HOLES A COLUMN OR WALL FILLS NOT SHOWN (DEFAULTS, element_defaults.json)`, [E[0], E[2] - (BUBBLE_C + 32) * SCALE], Math.max(E[1], ...grid.x.map(g => mm(g[1]))) + (BUBBLE_C + BUBBLE_R) * SCALE - E[0]); }
     if (dflt.length) {   // §F7 D18: the yellow band states itself on the sheet (the basis), and the set carries @DEFAULT=door.operation_standard (marks)
       const sd = doorStandard(model); model.doorDefaults = (model.doorDefaults || []).concat(dflt);
       doc.text('A-ANNO-NOTE', `YELLOW = DEFAULT: ${dflt.length} DOOR(S) THE MODEL GIVES NO OPERATION FOR, DRAWN FROM THIS BUILDING'S STANDARD (${sd.left} LEFT / ${sd.right} RIGHT OF ${sd.n} STATED; SINGLE LEAVES ${fx(sd.minW * 1000, 0)}-${fx(sd.maxW * 1000, 0)} MM)`, [E[0], E[2] - (BUBBLE_C + 20) * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' });
@@ -1031,6 +1170,13 @@
       doc.text('A-ANNO-NOTE', `YELLOW = UNCHECKED: ${conf.length} DOOR(S) WHOSE LEAF IN THE MODEL LIES ON THE OTHER SIDE THAN THE STATED SWING, DRAWN AS THE IFC STATES`, [E[0], E[2] - (BUBBLE_C + (dflt.length ? 26 : 20)) * SCALE], TXT_NOTE * SCALE, { align: 'BOTTOM_LEFT' });
       log.add(`§DOOR_CONFLICTS storey='${storey.name}' drawn_yellow=${conf.length} (D19)`);
     }
+    if (storey.foundation) {   // §FDN_PLAN: the footings of this storey, below the cut plane: their outline at mid-height, hidden
+      model.els.filter(e => e.cls === 'IfcFooting' && e.storey === storey.name && e.v.length && e.f.length).sort((a, b) => (a.guid < b.guid ? -1 : 1)).forEach(e => {
+        const cs = G.elementContours(e.v, e.f, e.c, (e.z0 + e.z1) / 2).filter(ct => ct.points.length >= 3);
+        cs.forEach(ct => doc.lwpoly('S-FNDN', ct.points.map(q => [mm(q[0]), mm(q[1])]), true, tag(e.guid)));
+        log.add(`§FOOTING guid=${e.guid} storey='${storey.name}' z=${fx(e.z0, 3)}..${fx(e.z1, 3)} outlines=${cs.length}`);
+      });
+    }
     doc.E = E;   // storey envelope (mm), for the scoped split (§L6)
     return doc;
   }
@@ -1040,6 +1186,7 @@
     const gEl = model.storeys.find(s => s.name === model.grid_storey).elev, ps = planStoreys(model), rs = roofStorey(model), names = new Set(ps.map(s => s.name));
     const levels = ps.map(s => [s.name.toUpperCase(), s.elev]);
     if (rs && !names.has(rs.name)) { levels.push([rs.name.toUpperCase(), rs.elev]); names.add(rs.name); }
+    const fp = fdnPlan(model); if (fp && !names.has(fp.name)) { levels.push([fp.name.toUpperCase(), fp.elev]); names.add(fp.name); }   // §FDN_PLAN: the foundation plan's @LEVEL is stated too
     if (model.roof_top !== null) levels.push(['T/ROOF', model.roof_top]);
     model.storeys.filter(s => s.elev >= gEl && !names.has(s.name)).forEach(s => log.add(`§LEVEL_UNSTATED ${tagName} storey='${s.name}' elev=${fx(s.elev, 4)}: no plan of this set states it, not drawn (D26)`));
     return levels.sort((a, b) => a[1] - b[1]);
@@ -1121,8 +1268,9 @@
     const levels = levelsStated(model, log, face);   // D26
     levelsDrawn(doc, log, face, levels, H0 - LEVEL_EXT * SCALE, H1 + LEVEL_EXT * SCALE);
     const zs = levels.map(l => mm(l[1]));
-    for (let i = 0; i + 1 < zs.length; i++) dim(doc, [H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, log, `${face}/H/chain`, [-1, 0]);
-    if (zs.length > 1) dim(doc, [H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, log, `${face}/H/overall`, [-1, 0]);
+    const hj = []; for (let i = 0; i + 1 < zs.length; i++) hj.push([[H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, `${face}/H/chain`, [-1, 0]]);
+    if (zs.length > 1) hj.push([[H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, `${face}/H/overall`, [-1, 0]]);
+    dimRun(doc, hj, log);
     const ax = (face === 'FRONT' || face === 'REAR') ? 'x' : 'y', zb = zs[0], zt = zs[zs.length - 1] + LEVEL_EXT * SCALE;
     const hs = grid[ax].map(g => mm(ax === 'x' ? hp(g[1], 0) : hp(0, g[1]))), te = tiersOf(hs);   // §L1.10
     grid[ax].forEach(([lab, p], i) => { const h = hs[i], o = te[i] * GRID_STAGGER; doc.line('A-GRID', [h, zb - ELEV_GRID_END * SCALE - o], [h, zt]); bubble(doc, h, zb - ELEV_BUBBLE_C * SCALE - o, lab); });
@@ -1227,8 +1375,9 @@
     const env = buildingEnv(model, model.grid_storey, gEl), H0 = mm(env[2]), H1 = mm(env[3]);   // C3
     levelsDrawn(doc, log, 'SECTION', levels, H0 - LEVEL_EXT * SCALE, H1 + LEVEL_EXT * SCALE);
     const zs = levels.map(l => mm(l[1]));
-    for (let i = 0; i + 1 < zs.length; i++) dim(doc, [H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, log, 'SECTION/H/chain', [-1, 0]);
-    if (zs.length > 1) dim(doc, [H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, log, 'SECTION/H/overall', [-1, 0]);
+    const hj = []; for (let i = 0; i + 1 < zs.length; i++) hj.push([[H0, zs[i]], [H0, zs[i + 1]], [H0 - ELEV_DIM_CHAIN * SCALE, zs[i]], 90, 'SECTION/H/chain', [-1, 0]]);
+    if (zs.length > 1) hj.push([[H0, zs[0]], [H0, zs[zs.length - 1]], [H0 - ELEV_DIM_OVERALL * SCALE, zs[0]], 90, 'SECTION/H/overall', [-1, 0]]);
+    dimRun(doc, hj, log);
     const zb = Math.min(...zs.concat(zlo)), zt = Math.max(...zs.concat(zhi)) + LEVEL_EXT * SCALE;
     const hy = grid.y.map(g => mm(g[1])), ts = tiersOf(hy);   // §L1.10
     grid.y.forEach(([lab, p], i) => { const h = hy[i], o = ts[i] * GRID_STAGGER; doc.line('A-GRID', [h, zb - ELEV_GRID_END * SCALE - o], [h, zt]); bubble(doc, h, zb - ELEV_BUBBLE_C * SCALE - o, lab); });
@@ -1276,10 +1425,20 @@
 
   // q(sql) -> array of row objects (Node-schema model DB). prefix names the files: <prefix>_<VIEW>_std.dxf
   // opts (optional, §L6): { scopes: [{name, rect:[x0,y0,x1,y1] mm}] } or { suggest: true, budget } -> each plan storey is written as a KEY sheet + one sheet per scope that owns elements
+  // §SPEC_SHEETS 3.1: the ISO 5455 §5.1 reduction scales (and full size); opts.scale picks one, default 100 (= the output before the option, byte for byte)
+  const ISO_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  function setScale(s) { SCALE = s; BUBBLE_MIN_SPACING = 84 * s / 10; GRID_STAGGER = 9 * s; }
   function writeStdSet(q, prefix, opts) {
     opts = opts || {};
+    const sc = opts.scale === undefined || opts.scale === null ? 100 : Number(opts.scale);
+    if (ISO_SCALES.indexOf(sc) < 0) throw new Error('§GAP:scale_not_iso scale=' + opts.scale + ' (ISO 5455 §5.1: ' + ISO_SCALES.map(v => '1:' + v).join(' ') + '); nothing written');
+    setScale(sc);
+    try { return writeStdSetAt(q, prefix, opts, sc); } finally { setScale(100); }
+  }
+  function writeStdSetAt(q, prefix, opts, sc) {
     const log = new Log(), files = {}, whole = {}, scoped = {};
     log.add(`§ENTRY std2d db=model prefix=${prefix}`);
+    if (sc !== 100) log.add(`§SCALE 1:${sc} (ISO 5455 §5.1; annotation = paper mm x ${sc})`);
     const model = loadModel(q, log); Object.defineProperty(model, '_log', { value: log, enumerable: false });   // §D50 planStoreys states an absorbed storey once
     if (opts.premodel) opts.premodel(model);
     let wing = null;
@@ -1300,7 +1459,9 @@
       log.add(`§SCOPE_SUGGEST budget=${opts.budget || SCOPES.BUDGET} scopes=${scopes.length} ` + scopes.map(s => `${s.name}[${s.rect.map(v => Number.isFinite(v) ? Math.round(v) : v).join(',')}]`).join(' '));
     }
     const put = (name, doc) => { files[name] = doc.toString(); log.add(`§WRITE ${name}`); };
-    for (const s of planStoreys(model)) {
+    if (typeof opts.fdnCutAbove === 'number') model.fdnCutAbove = opts.fdnCutAbove;   // §10.12 the user's foundation plan cut height (m above its level)
+    const fdn = fdnPlan(model), plans = planStoreys(model).concat(fdn ? [fdn] : []);
+    for (const s of plans) {
       const view = planView(s.name), doc = writePlan(model, grid, s, view, log);
       whole[view] = doc.toString();
       const sp = scopes && scopes.length > 1 ? SCOPES.split(doc, { model, grid, storey: s, view, E: doc.E, scopes }) : null;
@@ -1318,7 +1479,7 @@
     const codes = {}; log.gaps.forEach(g => { codes[g[0]] = (codes[g[0]] || 0) + 1; });
     log.add(`§SUMMARY views=${Object.keys(files).length} grid_x=${pyList(grid.x.map(g => g[0]))} grid_y=${pyList(grid.y.map(g => g[0]))} gaps=${log.gaps.length}`);
     log.add('§GAP_SUMMARY {' + Object.keys(codes).map(k => `'${k}': ${codes[k]}`).join(', ') + '}');
-    return { files, whole, scoped, scopes, wing, log: log.lines, gaps: log.gaps, grid, model, views: { plan: planStoreys(model).map(st => ({ view: planView(st.name), storey: st })), roof: rs } };
+    return { files, whole, scoped, scopes, wing, log: log.lines, gaps: log.gaps, grid, model, views: { plan: plans.map(st => ({ view: planView(st.name), storey: st })), roof: rs } };
   }
 
   // ───────────────────────── §L1.16 per-wing frame ─────────────────────────
@@ -1503,5 +1664,5 @@
     log.add(`§SUMMARY wing=${name} views=${Object.keys(files).length} grid_x=${pyList(grid.x.map(g => g[0]))} grid_y=${pyList(grid.y.map(g => g[0]))} gaps=${log.gaps.length}`);
     return { files, log: log.lines, gaps: log.gaps, grid, model, wing: { name, angle, ox, oy, framed: wl.length, unframed: fr.unframed, total: fr.total } };
   }
-  return { primaryClusters, drawableReport, ELEV_FACES, ELEV_HP: ELEV_FACES, columnAxis, writeStdSet, writeWingSet, wingAngles, dropCollinear, elementAngle, rotateModel, frameModel, wingDominant, loadModel, deriveGrid, resolveHosts, planStoreys, LAYERS, PLAN_CUT_CLASSES, SLAB_EDGE, slabEdge, slabsAt };
+  return { ISO_SCALES, primaryClusters, drawableReport, ELEV_FACES, ELEV_HP: ELEV_FACES, columnAxis, writeStdSet, writeWingSet, wingAngles, dropCollinear, elementAngle, rotateModel, frameModel, wingDominant, loadModel, deriveGrid, resolveHosts, planStoreys, fdnPlan, LAYERS, PLAN_CUT_CLASSES, SLAB_EDGE, slabEdge, slabsAt };
 });

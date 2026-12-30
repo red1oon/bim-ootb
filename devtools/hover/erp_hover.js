@@ -23,15 +23,26 @@
     var fl = m && index && index.legacy ? index.legacy[m[1]] : null, base = m ? m[1].split('/').pop().replace(/\.js$/, '') : '';
     return fl && fl.split(':')[0] === base + '.java' ? fl : null; }
   function layer(index, step, kind, name, owner, at, note) { return { step: step, kind: kind, name: name, owner: owner || null, at: at || null, legacy: legacyOf(index, at), note: note || null }; }
+  // JASAD V1 (bim-compiler prompts/JASAD_ROADMAP.md letter V): what a column's reference HOLDS, read from the dictionary at the moment of the question, never from a copy.
+  //   List / Button with a reference value -> the list's values (AD_Ref_List). Table / Search with a reference value -> AD_Ref_Table's table. Table Direct, and a Search with no
+  //   reference value -> the column's name without _ID, as legacy derives it (MLookupFactory.java:812-823 getLookup_TableDir), ONLY when the dictionary has a table of that name:
+  //   otherwise no target is named (never a guess).
+  function refOf(row, q) {
+    var id = Number(row.ad_reference_id), rv = row.ad_reference_value_id, out = {};
+    if ((id === 17 || id === 28) && rv != null) { var l = q("SELECT value, name FROM ad_ref_list WHERE ad_reference_id = ? AND isactive = 'Y' ORDER BY value", [rv]) || []; if (l.length) out.values = l.map(function (x) { return { value: x.value, name: x.name }; }); }
+    else if ((id === 18 || id === 30) && rv != null) { var t = (q('SELECT t.tablename FROM ad_ref_table r JOIN ad_table t ON t.ad_table_id = r.ad_table_id WHERE r.ad_reference_id = ?', [rv]) || [])[0]; if (t) out.target = t.tablename; }
+    else if (id === 19 || id === 30) { var m = /^(.*)_ID$/i.exec(String(row.columnname)), d = m ? (q('SELECT tablename FROM ad_table WHERE lower(tablename) = ?', [m[1].toLowerCase()]) || [])[0] : null; if (d) out.target = d.tablename; }
+    return out; }
   // ctx: { q(sql, params) -> rows with lower-case keys, callouts: AdCallout API, models: ModelLayer API, validators: AdModelVal API, processes: AdProcess API, index: erp_index.json }
   function stackFor(table, column, ctx) {
     var ix = ctx.index, out = [], t = String(table).toLowerCase();
-    var row = (ctx.q('SELECT t.tablename, c.columnname, c.ad_reference_id, r.name AS reference, c.defaultvalue, c.callout, c.ad_val_rule_id, c.ad_process_id, c.ismandatory, c.readonlylogic, c.mandatorylogic, c.entitytype ' +
+    var row = (ctx.q('SELECT t.tablename, c.columnname, c.name, c.help, c.ad_reference_value_id, c.ad_reference_id, r.name AS reference, c.defaultvalue, c.callout, c.ad_val_rule_id, c.ad_process_id, c.ismandatory, c.readonlylogic, c.mandatorylogic, c.entitytype ' +
       'FROM ad_column c JOIN ad_table t ON t.ad_table_id = c.ad_table_id LEFT JOIN ad_reference r ON r.ad_reference_id = c.ad_reference_id WHERE lower(t.tablename) = ? AND lower(c.columnname) = ?', [t, String(column).toLowerCase()]) || [])[0];
     if (!row) return { table: table, column: column, found: false, layers: [] };
     table = row.tablename;   // the dictionary's spelling (the page writes c_order, the dictionary C_Order)
     var bits = [row.reference || ('reference ' + row.ad_reference_id)]; if (row.ismandatory === 'Y') bits.push('mandatory'); if (row.defaultvalue) bits.push('default ' + row.defaultvalue);
     if (row.readonlylogic) bits.push('read-only when ' + row.readonlylogic); if (row.mandatorylogic) bits.push('mandatory when ' + row.mandatorylogic);
+    var ref = refOf(row, ctx.q); if (ref.values) bits.push('values ' + ref.values.map(function (v) { return v.value; }).join(',')); if (ref.target) bits.push('-> ' + ref.target);   // JASAD V1: what the reference holds
     out.push(layer(ix, 'field', 'dictionary', table + '.' + row.columnname, row.entitytype ? 'entity ' + row.entitytype : null, null, bits.join(' · ')));
     // ON CHANGE: AD_Column.Callout (Class.method; several, ';'-separated) in order, then the per-column callouts (IColumnCallout)
     var C = ctx.callouts, cdesc = C && C.describe ? C.describe() : { classes: {}, handlers: {} };
@@ -70,7 +81,7 @@
       Object.keys(pdd.processes || {}).forEach(function (k) { pd[k] = pdd.processes[k]; }); Object.keys(pdd.handlers || {}).forEach(function (k) { if (!pd[k]) pd[k] = pdd.handlers[k].map(function (o) { return o + ' (handler)'; }); });   // a class served by registerHandler (ad_process.js:76) is present too
       var wf = !cn ? (ctx.q('SELECT w.name FROM ad_process p JOIN ad_workflow w ON w.ad_workflow_id = p.ad_workflow_id WHERE p.ad_process_id = ?', [row.ad_process_id]) || [])[0] : null;
       var pl = layer(ix, 'button', 'process', (pr && pr.value) + (cn ? ' (' + cn + ')' : ''), cn && pd[cn] ? pd[cn].join(' > ') : null, at[0], cn && !pd[cn] ? 'UNPORTED: no process registered for ' + cn : (!cn ? (wf ? 'no Java class: runs the workflow ' + wf.name : 'no Java class and no workflow') : null)); pl.classname = cn || null; out.push(pl); }
-    return { table: table, column: row.columnname, found: true, layers: out };
+    return { table: table, column: row.columnname, found: true, name: row.name || null, help: row.help || null, reference: row.reference || null, values: ref.values || null, target: ref.target || null, layers: out };
   }
   function link(index, at) { return at && index && index.root ? 'vscode://file' + (String(index.root).charAt(0) === '/' ? '' : '/') + index.root + '/' + at : null; }
 

@@ -29,7 +29,7 @@ const verdict = (id, claim, cond, info, inconclusive) => { if (inconclusive) { f
   console.log('§WTW zip=' + path.relative(REPO, ZIP) + ' records=' + total + ' perTable=' + JSON.stringify(want) + ' projects=' + VALUES.length + ' break=' + (BREAK || 'none'));
   await new Promise(r => server.listen(0, r));
   const base = 'http://localhost:' + server.address().port + '/erp/idempiere.html?lang=en_US';
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), context = await browser.newContext({ acceptDownloads: true }), pg = await context.newPage();
+  const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), context = await browser.newContext({ acceptDownloads: true }), pg = await require('../../erp/tests/pin_tree.js')(context.newPage());
   const LOG = []; pg.on('console', m => LOG.push(m.text())); pg.on('pageerror', e => LOG.push('PAGEERR ' + e));
   const hc = async (sel) => { const l = pg.locator(sel).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.click(); await pg.waitForTimeout(350); };
   const F = (c, t) => '#idmp-inline-mount ' + (t || 'input') + '[data-col="' + c + '"]';

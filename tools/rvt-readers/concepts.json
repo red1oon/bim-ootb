@@ -1,0 +1,261 @@
+{
+ "note": "⚠ DO NOT REMOVE — the concept map of the .rvt route (SPEC: prompts/RVT_LANE.md §RVT-CONCEPT-MAP). One row per concept per stage: 1 revit, 2 reader, 3 ifc, 4 table, 5 derived, 6 judge. A table row names the table only: its writers and readers are read live from the Code Dictionary (code-facts q @writers <table>). A symbol row names a file and a symbol, never a line. Check it: python3 tools/rvt-readers/concept_map.py --check",
+ "stages": {
+  "1": "revit",
+  "2": "reader",
+  "3": "ifc",
+  "4": "table",
+  "5": "derived",
+  "6": "judge"
+ },
+ "rows": [
+  {
+   "concept": "room",
+   "stage": 1,
+   "kind": "revit_category",
+   "name": "OST_ROOMS",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/partition_element_records.rs",
+   "note": "Revit's built-in category of rooms; MEP spaces are OST_MEP_SPACES"
+  },
+  {
+   "concept": "room",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "room_outline_at",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/partition_room_boundaries.rs",
+   "note": "the room's outline from its stored solid"
+  },
+  {
+   "concept": "room",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "SPACE_OUTLINE_SOURCE_PROPERTY",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/ifc/export_content.rs",
+   "note": "property SpaceOutlineSource: which outline the body was drawn from (stored_solid … record_box, saved_mesh)"
+  },
+  {
+   "concept": "room",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "room_mesh_refusal",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/ifc/saved_meshes.rs",
+   "note": "ADMISSION: when a room's saved mesh may stand for its outline body (exact outline, or a closed mesh). §RVT-RING-JOIN lost a room through here"
+  },
+  {
+   "concept": "room",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "joined_ring_keeping",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/native_saved_mesh.rs",
+   "note": "the saved-mesh decode: a trim loop joined here decides whether a room's saved mesh decodes whole and reaches the admission above"
+  },
+  {
+   "concept": "room",
+   "stage": 3,
+   "kind": "ifc_class",
+   "name": "IFCSPACE",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/ifc/category_map.rs",
+   "note": ""
+  },
+  {
+   "concept": "room",
+   "stage": 4,
+   "kind": "table",
+   "name": "ifc_spaces",
+   "where": "",
+   "note": "one row a room: name, storey, centre, box"
+  },
+  {
+   "concept": "room",
+   "stage": 4,
+   "kind": "table",
+   "name": "rel_contained_in_space",
+   "where": "",
+   "note": "which element stands in which room"
+  },
+  {
+   "concept": "room",
+   "stage": 4,
+   "kind": "table",
+   "name": "spatial_structure",
+   "where": "",
+   "note": "the spatial tree: site, building, storey, space"
+  },
+  {
+   "concept": "room",
+   "stage": 5,
+   "kind": "table",
+   "name": "rooms_meta",
+   "where": "",
+   "note": "the Viewer's own derived rooms (room walker); the Find panel's room layer reads them"
+  },
+  {
+   "concept": "room",
+   "stage": 5,
+   "kind": "symbol",
+   "name": "_ensureRoomsCore",
+   "where": "viewer/nf_tree_lens.js",
+   "note": "builds the Find panel's rooms when the building has none"
+  },
+  {
+   "concept": "room",
+   "stage": 6,
+   "kind": "witness",
+   "name": "W-RVT-FIND-LAYERS",
+   "where": "viewer/tests/witness_rvt_find_layers.js",
+   "note": "rooms, storey floors and the other derived layers of a .rvt-opened model"
+  },
+  {
+   "concept": "room",
+   "stage": 6,
+   "kind": "witness",
+   "name": "W-RVT-MERGE-OPEN",
+   "where": "viewer/tests/witness_rvt_merge_open.js",
+   "note": "rooms kept when several .rvt are merged on canvas"
+  },
+  {
+   "concept": "room",
+   "stage": 6,
+   "kind": "tool",
+   "name": "after_patch.py",
+   "where": "tools/rvt-readers/after_patch.py",
+   "note": "the board's results table: element.our_class = IfcSpace rows, right / not right against Revit's own export"
+  },
+  {
+   "concept": "storey",
+   "stage": 1,
+   "kind": "revit_class",
+   "name": "Level",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/partition_level_records.rs",
+   "note": "a Level record: name and elevation"
+  },
+  {
+   "concept": "storey",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "find_level_records",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/partition_level_records.rs",
+   "note": "reads the Level records (our patch 0009: a Level whose last slot reads -3)"
+  },
+  {
+   "concept": "storey",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "PartitionLevel",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/partition_level_records.rs",
+   "note": ""
+  },
+  {
+   "concept": "storey",
+   "stage": 3,
+   "kind": "ifc_class",
+   "name": "IFCBUILDINGSTOREY",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/ifc/category_map.rs",
+   "note": ""
+  },
+  {
+   "concept": "storey",
+   "stage": 4,
+   "kind": "table",
+   "name": "storey_elevation",
+   "where": "",
+   "note": "one row a storey: name, elevation"
+  },
+  {
+   "concept": "storey",
+   "stage": 4,
+   "kind": "table",
+   "name": "spatial_structure",
+   "where": "",
+   "note": "the spatial tree holds each storey and what it contains"
+  },
+  {
+   "concept": "storey",
+   "stage": 5,
+   "kind": "table",
+   "name": "storey_walkable_raster",
+   "where": "",
+   "note": "derived: where one can walk on a storey"
+  },
+  {
+   "concept": "storey",
+   "stage": 6,
+   "kind": "witness",
+   "name": "W-RVT-LEVEL-SLOT",
+   "where": "viewer/tests/witness_rvt_level_slot.py",
+   "note": "a public sample's storeys 0 -> 14 (patch 0009)"
+  },
+  {
+   "concept": "storey",
+   "stage": 6,
+   "kind": "witness",
+   "name": "W-RVT-FIND-LAYERS",
+   "where": "viewer/tests/witness_rvt_find_layers.js",
+   "note": "storey floors as a Find layer"
+  },
+  {
+   "concept": "grid",
+   "stage": 1,
+   "kind": "revit_class",
+   "name": "Grid",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/native_grids.rs",
+   "note": "a grid line or arc"
+  },
+  {
+   "concept": "grid",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "NativeGrid",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/native_grids.rs",
+   "note": ""
+  },
+  {
+   "concept": "grid",
+   "stage": 2,
+   "kind": "symbol",
+   "name": "grids",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/research/native_grids.rs",
+   "note": "reads the file's grids"
+  },
+  {
+   "concept": "grid",
+   "stage": 3,
+   "kind": "ifc_class",
+   "name": "IFCGRID",
+   "where": "tools/rvt-readers/src/rvt-rs-patched/src/ifc/category_map.rs",
+   "note": "written per storey (src/ifc/grids.rs)"
+  },
+  {
+   "concept": "grid",
+   "stage": 4,
+   "kind": "table",
+   "name": "ifc_grid_axis",
+   "where": "",
+   "note": "one row a grid axis"
+  },
+  {
+   "concept": "grid",
+   "stage": 5,
+   "kind": "none",
+   "name": "",
+   "where": "",
+   "note": "no derived layer: the Viewer draws the axes it imported; the Modeller's own grid work is in bim-compiler prompts/MODELLER_MASTER.md"
+  },
+  {
+   "concept": "grid",
+   "stage": 6,
+   "kind": "witness",
+   "name": "W-RVT-LEVEL-SLOT",
+   "where": "viewer/tests/witness_rvt_level_slot.py",
+   "note": "grid axes read back on the public sample"
+  },
+  {
+   "concept": "grid",
+   "stage": 6,
+   "kind": "witness",
+   "name": "W-RVT-FIND-LAYERS",
+   "where": "viewer/tests/witness_rvt_find_layers.js",
+   "note": ""
+  }
+ ]
+}

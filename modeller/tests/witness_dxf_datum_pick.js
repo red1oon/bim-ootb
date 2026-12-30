@@ -106,9 +106,19 @@ const setOf = file => { const m = MK.readMarks(new DP().parseSync(fs.readFileSyn
       }
       const before = await marksJson(pb), nb = pb.__picks.length, hover = () => pb.evaluate(() => { const p = window.DxfSheetFrame.state.pick; return p && p.hover ? { snap: p.hover.snap, y: p.hover.y } : null; });
       await click(pb, '#dm-panel [data-act="zpick"][data-sheet="' + si + '"]'); await pb.waitForSelector('#dxf-sheet-frame canvas'); await sleep(300);
-      const vcx = await pb.evaluate(() => window.DxfSheetFrame.state.view.cx), lx = Math.min(Math.max(vcx, line.x0), line.x1);
-      let sc = await screenOf(pb, lx, line.y); await pb.mouse.move(sc.x - 20, sc.y + 3); await pb.mouse.move(sc.x, sc.y + 3, { steps: 4 }); await sleep(100);   // 3 px off the line, as a hand would be
+      const vcx = await pb.evaluate(() => window.DxfSheetFrame.state.view.cx);
+      let lx = Math.min(Math.max(vcx, line.x0), line.x1), sc = await screenOf(pb, lx, line.y);
+      // the pick view is zoomed on the datum's y; a SHORT ground line (West / East / Section: 200-300 units against the North / South 920) can stand outside the canvas horizontally (measured 2026-12-19:
+      // sc.x 838 against the canvas left 902, nightly 2026-12-12 P1 '' on 3 of 5 sheets). A person pans (drag): so does the witness, to the line's middle, then the pick is judged as before.
+      const offv = q => q.x < q.left + 30 || q.x > q.left + q.w - 30 || q.y < q.top + 30 || q.y > q.top + q.h - 30;
+      for (let pan = 0; pan < 8 && offv(sc); pan++) { lx = (line.x0 + line.x1) / 2; const sc0 = await screenOf(pb, lx, line.y), cx0 = sc.left + sc.w / 2, cy0 = sc.top + sc.h / 2;   // the Section's line is also OFF the canvas vertically (228 units above the datum); a drag moves part of the asked distance: repeat
+        await pb.mouse.move(cx0, cy0); await pb.mouse.down(); await pb.mouse.move(cx0 + (cx0 - sc0.x), cy0 + (cy0 - sc0.y), { steps: 8 }); await pb.mouse.up(); await sleep(200); sc = await screenOf(pb, lx, line.y); }
+      await pb.mouse.move(sc.x - 20, sc.y + 3); await pb.mouse.move(sc.x, sc.y + 3, { steps: 4 }); await sleep(100);   // 3 px off the line, as a hand would be
       let hv = await hover(), wheels = 0;
+      // P7's precondition (two drawn lines within 8 px) no longer arises at the pick zoom on any sheet: the nearest other line is 7.5 units away on the West and 9 on the East (21-25 px at the pick scale 2.79;
+      // nightly 2026-12-12 '0 sheets met it'). A person who zooms OUT meets it: so does the witness, by the wheel at the pointer, until the product says ambiguous; the claim below (refused, field unchanged,
+      // view open, then zoom in picks the right one) is judged as written. A sheet that never gets there is simply not counted, and P7 needs >= 1.
+      if (/^(2_ELEV_WEST|7_ELEV_EAST)\./.test(n)) { for (let zo = 0; zo < 16 && !(hv && hv.snap === 'ambiguous'); zo++) { await pb.mouse.wheel({ deltaY: 120 }); await sleep(80); sc = await screenOf(pb, lx, line.y); await pb.mouse.move(sc.x, sc.y + 3, { steps: 2 }); await sleep(60); hv = await hover(); } }
       if (hv && hv.snap === 'ambiguous') { const f0 = await pb.$eval('#dm-ap-' + si + '-Z', e => e.value), n0 = pb.__picks.length; await pb.mouse.down(); await pb.mouse.up(); await sleep(250);
         P7.push({ n, ok: f0 === await pb.$eval('#dm-ap-' + si + '-Z', e => e.value) && !!(await pb.$('#dxf-sheet-frame')) && pb.__picks.slice(n0).some(t => /refused .*ambiguous/.test(t)) }); }
       while (hv && hv.snap === 'ambiguous' && wheels < 12) { await pb.mouse.wheel({ deltaY: -120 }); wheels++; await sleep(80); sc = await screenOf(pb, lx, line.y); await pb.mouse.move(sc.x, sc.y + 3, { steps: 2 }); await sleep(60); hv = await hover(); }

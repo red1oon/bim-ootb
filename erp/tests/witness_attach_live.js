@@ -86,7 +86,7 @@ const judgeCorrupt = (shownEntries, shownError) => (shownError && shownEntries =
   const attBtn = page => page.evaluate(() => { const b = document.querySelector('#idmp-toolbar button[data-tb="attachment"]'); return b ? { disabled: b.disabled, active: b.classList.contains('active') } : null; });
   const snap = page => page.evaluate(() => window.IdmpGridTab.snapshot());
   async function waitAtt(page, ms) { for (let i = 0; i < (ms || 30000) / 250; i++) { const b = await attBtn(page); if (b && !b.disabled) return b; await sleep(250); } return await attBtn(page); }
-  const clickTab = async (page, i) => { for (let a = 0; ; a++) { try { await page.click('#idmp-tabstrip .idmp-adtab >> nth=' + i, { timeout: 8000 }); break; } catch (e) { if (a >= 1) throw e; await sleep(1500); } } await sleep(900); };
+  const clickTab = async (page, i) => { for (let a = 0; ; a++) { try { await require('./tab_nav.js').goTab(page, i); break; } catch (e) { if (a >= 1) throw e; await sleep(1500); } } await sleep(900); };
 
   // ════════ A-1 sweep ════════
   if (PART === 'all' || PART === 'sweep') {
@@ -105,7 +105,7 @@ const judgeCorrupt = (shownEntries, shownError) => (shownError && shownEntries =
         try {
           if (page.isClosed()) { try { await ctx.close(); } catch (e) { /* gone */ } ({ ctx, page } = await newPage('s' + k + 'r')); }
           await openWin(page, loginFor(w), w, null, 14000);
-          const nTabs = await page.$$eval('#idmp-tabstrip .idmp-adtab', e => e.length);
+          const nTabs = await require('./tab_nav.js').tabNames(page).then(x => x.length);
           for (const t of T) {
             try {
               if (t.idx >= nTabs) { miss(t); continue; }

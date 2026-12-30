@@ -14,7 +14,7 @@ const path = require('path');
 
 // The same gates as scripts/gen_app_surface.js R5/R6: bare `A.` / `app.` is the god object ONLY in a file that
 // binds it. Copied verbatim; the witness compares these two against the generator's source, so a drift FAILs.
-const BINDS_A = /function\s+setup\w*\s*\(\s*A\s*[,)]|\(\s*A\s*\)\s*(?:=>|\{)|\bA\s*=\s*window\.APP\b|\b(?:var|let|const)\s+A\s*=\s*APP\b|function\s*\*?\s*(?:__split_\w+|init)\s*\((?:\s*\w+\s*,)*\s*A\s*[,)]/;
+const BINDS_A = /function\s+setup\w*\s*\(\s*A\s*[,)]|\(\s*A\s*\)\s*(?:=>|\{)|\bA\s*=\s*window\.APP\b|\b(?:var|let|const)\s+A\s*=\s*APP\b|function\s*\*?\s*(?:__split_\w+|init)\s*\((?:\s*\w+\s*,)*\s*A\s*[,)]|(?<![\w.$])A\s*=\s*(?:APP|app)\s*;/;
 const BINDS_app = /function\s+\w*\s*\(\s*app\s*[,)]|\bapp\s*=\s*window\.APP\b|\bvar\s+app\s*=\s*(?:window\.)?APP\b/;
 
 const cells = row => row.split('|').slice(1, -1).map(c => c.trim());
@@ -48,7 +48,7 @@ function parseSurface(text) {
     const name = nameOf(r[0]);
     if (!name) continue;
     const site = SITE_RE.exec(r[1]);
-    const as = /\(as `(A|app)\.`\)/.exec(r[1]);
+    const as = /\(as `([\w$]+(?:\(\))?)\.`\)/.exec(r[1]);   // A / app, or (O7) another local name of the object as written: `A2`, `a`, `A()`
     fields.set(name, {
       name, phantom: !site, file: site ? site[1] : null, line: site ? Number(site[2]) : null,
       as: as ? as[1] : 'APP', writes: Number(r[2]), reads: Number(r[3]), firstRead: null
@@ -94,15 +94,19 @@ function loadSurface(root, indexFile) {
 /**
  * The APP field under the cursor, or null. The word must be the property of a member expression whose object is
  * `APP` (also `window.APP`), or `A` / `app` in a document that binds that name (R5/R6).
+ * `tied(field)` (optional, G13): true when the generator's own site list names this line for the field. The generator judges
+ * the name per declaration by the parse (its R13), so it ties files the text gate here cannot (`var A = _A();` in each
+ * function). It only ever ADDS: when it does not say yes, the text gate decides as before.
  * @returns {{field: string, start: number, end: number, spelling: string} | null}
  */
-function fieldAt(lineText, character, docText) {
+function fieldAt(lineText, character, docText, tied) {
   const re = /(?<![\w$.])(?:window\.)?(APP|A|app)\s*\.\s*([A-Za-z_$][\w$]*)/g;
   let m;
   while ((m = re.exec(lineText))) {
     const end = m.index + m[0].length;
     const start = end - m[2].length;
     if (character < start || character > end) continue;
+    if (m[1] !== 'APP' && tied && tied(m[2]) === true) return { field: m[2], start, end, spelling: m[1] };
     if (m[1] === 'A' && !BINDS_A.test(docText || '')) return null;
     if (m[1] === 'app' && !BINDS_app.test(docText || '')) return null;
     return { field: m[2], start, end, spelling: m[1] };

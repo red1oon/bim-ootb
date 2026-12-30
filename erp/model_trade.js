@@ -27,6 +27,11 @@
   function product(trx, i) { return nz(i) ? trx.get('m_product', i) : null; }
   function isItem(p) { return p && p.producttype === 'I'; }
   function isStocked(p) { return p && Y(p.isstocked) && isItem(p); }                       // MProduct.isStocked
+  // MProduct.getA_Asset_Group_ID :536-540 / isCreateAsset :546-550 — both read the product's CATEGORY (M_Product has no such column). FA_V1_BREAK=product = the old read of the product row (witness falsifier).
+  var FA_V1_BREAK = (typeof process !== 'undefined' && process.env && process.env.FA_V1_BREAK) || '';
+  function assetGroupId(trx, p) { if (!p) return 0; if (FA_V1_BREAK === 'product') return nz(p.a_asset_group_id) ? Number(p.a_asset_group_id) : 0; var pc = nz(p.m_product_category_id) ? trx.get('m_product_category', p.m_product_category_id) : null; return pc && nz(pc.a_asset_group_id) ? Number(pc.a_asset_group_id) : 0; }
+  function assetGroupIsFixed(trx, p) { var g = assetGroupId(trx, p), r = g ? trx.get('a_asset_group', g) : null; return !!(r && Y(r.isfixedasset)); }   // MAssetGroup.isFixedAsset of the category's group (MInOut.java:2017-2018)
+  function isCreateAsset(trx, p) { if (FA_V1_BREAK === 'product') return !!(p && Y(p.iscreateasset)); return assetGroupId(trx, p) !== 0; }
   function precisionOf(trx, cur) { var c = cur ? trx.get('c_currency', cur) : null; return c ? Number(c.stdprecision) : 2; }
   function tax(trx, i) { return trx.get('c_tax', i); }
   // MTax.calculateTax :340-372 — THIN ADAPTER over the ONE port BigDecimal.mtaxCalculate (bigdecimal.js); children = MTax.getChildTaxes :244-263 (parent_tax_id=?, ACTIVE only).
@@ -255,7 +260,7 @@
       .filter(function (r) { return String(r.datematerialpolicy || '').slice(0, 10) === String(dmp || '').slice(0, 10); })[0];
     var loc = trx.get('m_locator', locatorId);
     if (!s) s = trx.insert('m_storageonhand', { ad_org_id: loc ? loc.ad_org_id : trx.env.org, m_locator_id: locatorId, m_product_id: productId,
-      m_attributesetinstance_id: asi || 0, datematerialpolicy: dmp, qtyonhand: 0, m_warehouse_id: loc ? loc.m_warehouse_id : null });   // getCreate :~600
+      m_attributesetinstance_id: asi || 0, datematerialpolicy: dmp, qtyonhand: 0 });   // getCreate :~600
     var nq = D(s.qtyonhand).add(qty);
     if (nq.signum() < 0 && loc) { var wh = trx.get('m_warehouse', loc.m_warehouse_id); if (wh && Y(wh.isdisallownegativeinv)) return msg(trx, 'NegativeInventoryDisallowed product=' + productId + ' locator=' + locatorId); }
     trx.update('m_storageonhand', s, { qtyonhand: N(nq) });
@@ -482,8 +487,31 @@
       trx.update('gl_journalbatch', trx.get('gl_journalbatch', j.gl_journalbatch_id), { totaldr: Mm.N(bdr), totalcr: Mm.N(bcr) });
     }
   }
-  // MJournalLine.beforeSave :279-339 (+ fillDimensionsFromCombination :345-368)
-  function jlBeforeSave(trx, ctx, line, isNew) {
+  // MJournalLine.getOrCreateCombination :391-476 — when the line has no combination, or an accounting dimension changed: every MANDATORY schema element must be set, then MAccount.get
+  var JL_ELEM = { AC: 'Account_ID', AY: 'C_Activity_ID', BP: 'C_BPartner_ID', MC: 'C_Campaign_ID', OO: 'AD_Org_ID', OT: 'AD_OrgTrx_ID', PR: 'M_Product_ID', PJ: 'C_Project_ID', SR: 'C_SalesRegion_ID', U1: 'User1_ID', U2: 'User2_ID',
+    DP: 'C_Department_ID', CC: 'C_CostCenter_ID', EP: 'C_Employee_ID', WH: 'M_Warehouse_ID', CH: 'C_Charge_ID', AI: 'M_AttributeSetInstance_ID' };
+  var JL_CHG = ['account_id', 'c_subacct_id', 'm_product_id', 'c_bpartner_id', 'ad_orgtrx_id', 'ad_org_id', 'c_locfrom_id', 'c_locto_id', 'c_salesregion_id', 'c_project_id', 'c_campaign_id', 'c_activity_id', 'user1_id', 'user2_id'];   // :394-407
+  function jlGetOrCreateCombination(trx, line, par, isNew, old) {
+    var chg = !isNew && old && JL_CHG.some(function (c) { return nz(old[c]) !== nz(line.get(c)); });
+    if (nz(line.get('c_validcombination_id')) !== 0 && !chg) return null;
+    var miss = [];
+    S.getAcctSchemaElements(trx, par.c_acctschema_id).forEach(function (el) {                     // :413-452
+      var col = Y(el.ismandatory) ? JL_ELEM[el.elementtype] : null;
+      if (col && nz(line.get(col.toLowerCase())) === 0) miss.push('@' + col + '@');
+    });
+    if (miss.length) return 'Error: @IsMandatory@: ' + miss.join(', ');                           // :453-457
+    var v = function (c) { return nz(line.get(c)); };
+    var acct = S.MAccount_get(trx, nz(line.get('ad_client_id')), par.c_acctschema_id, { AD_Org_ID: v('ad_org_id'), Account_ID: v('account_id'), C_SubAcct_ID: v('c_subacct_id'), M_Product_ID: v('m_product_id'),   // :459-463
+      C_BPartner_ID: v('c_bpartner_id'), AD_OrgTrx_ID: v('ad_orgtrx_id'), C_LocFrom_ID: v('c_locfrom_id'), C_LocTo_ID: v('c_locto_id'), C_SalesRegion_ID: v('c_salesregion_id'), C_Project_ID: v('c_project_id'),
+      C_Campaign_ID: v('c_campaign_id'), C_Activity_ID: v('c_activity_id'), User1_ID: v('user1_id'), User2_ID: v('user2_id'), UserElement1_ID: 0, UserElement2_ID: 0 });
+    if (acct) {                                                                                   // :465-473
+      line.set('c_validcombination_id', acct.c_validcombination_id);
+      line.set('alias_validcombination_id', acct.alias != null && String(acct.alias).length > 0 ? acct.c_validcombination_id : null);
+    }
+    return null;
+  }
+  // MJournalLine.beforeSave :299-338 (+ getOrCreateCombination :391-476, fillDimensionsFromCombination :481-)
+  function jlBeforeSave(trx, ctx, line, isNew, old) {
     var par = jlParent(trx, line);
     if (isNew && par && Y(par.processed)) return 'ParentComplete';                              // :282-285
     if (nz(line.get('ad_org_id')) <= 0) line.set('ad_org_id', par.ad_org_id);                   // :289-290
@@ -491,18 +519,17 @@
       var mx = 0; trx.find('gl_journalline', { gl_journal_id: line.get('gl_journal_id') }).forEach(function (x) { mx = Math.max(mx, Number(x.line) || 0); });
       line.set('line', mx + 10);
     }
-    if (nz(line.get('c_currency_id')) === 0) line.set('c_currency_id', par.c_currency_id);      // :295-296
-    if (nz(line.get('c_conversiontype_id')) === 0) line.set('c_conversiontype_id', par.c_conversiontype_id);   // :297-298
-    if (nz(line.get('c_validcombination_id')) === 0) {                                          // :299-300 getOrCreateCombination (MAccount.get/create) — not in the bundle
-      say(trx, '§PROC-UNPORTED-DEP MJournalLine.getOrCreateCombination (MAccount.get, MAcctSchemaElement mandatory dims) — C_ValidCombination_ID=0');
-      return 'SaveError: @FillMandatory@@C_ValidCombination_ID@';
-    }
+    var prec = 2;                                                                               // m_precision :47, set only by setC_Currency_ID :151-157
+    if (nz(line.get('c_currency_id')) === 0 && nz(par.c_currency_id) !== 0) { line.set('c_currency_id', par.c_currency_id); prec = precisionOf(trx, par.c_currency_id); }   // :312-313
+    if (nz(line.get('c_conversiontype_id')) === 0) line.set('c_conversiontype_id', par.c_conversiontype_id);   // :314-315
+    var cerr = jlGetOrCreateCombination(trx, line, par, isNew, old); if (cerr) return cerr;     // :317-318
+    if (nz(line.get('c_validcombination_id')) <= 0) return 'SaveError: @FillMandatory@@C_ValidCombination_ID@';   // :319-323
     var vc = trx.get('c_validcombination', line.get('c_validcombination_id'));                  // :303 fillDimensionsFromCombination
     if (vc) {
       DIM_COLS.forEach(function (c) { line.set(c, nz(vc[c]) > 0 ? vc[c] : null); });
       if (ML().idSet(vc.ad_org_id)) line.set('ad_org_id', vc.ad_org_id);
     }
-    var prec = 2, rate = bd(line.get('currencyrate')), amt = rate.multiply(bd(line.get('amtsourcedr')));   // :304-312 (m_precision stays 2 unless setC_Currency_ID ran)
+    var rate = bd(line.get('currencyrate')), amt = rate.multiply(bd(line.get('amtsourcedr')));   // :326-335
     if (amt.scale() > prec) amt = amt.setScale(prec, HU());
     line.set('amtacctdr', amt);
     amt = rate.multiply(bd(line.get('amtsourcecr'))); if (amt.scale() > prec) amt = amt.setScale(prec, HU());
@@ -516,8 +543,8 @@
     if (pid === 0) say(trx, '§MODEL-SEVERE MJournal.setDateAcct PeriodNotFound : ' + d);
     else if (pid !== nz(j.get('c_period_id'))) j.set('c_period_id', pid);
   }
-  // MJournal.beforeSave :299-364
-  function jBeforeSave(trx, ctx, j, isNew) {
+  // MJournal.beforeSave :299-381
+  function jBeforeSave(trx, ctx, j, isNew, old) {
     var M = R().M;
     if (nz(j.get('gl_journalbatch_id')) > 0) { var par = trx.get('gl_journalbatch', j.get('gl_journalbatch_id')); if (isNew && par && Y(par.processed)) return 'ParentComplete'; }
     if (j.get('datedoc') == null) { if (j.get('dateacct') == null) j.set('datedoc', trx.env.date); else j.set('datedoc', j.get('dateacct')); }
@@ -534,7 +561,13 @@
     if (nz(j.get('gl_category_id')) === 0 && nz(j.get('c_doctype_id')) > 0) { var dt = trx.get('c_doctype', j.get('c_doctype_id')); if (dt) j.set('gl_category_id', dt.gl_category_id); }   // :343-344
     if (nz(j.get('c_acctschema_id')) === 0) { var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [j.get('ad_client_id')])[0]; if (ci) j.set('c_acctschema_id', ci.a); }   // :346-347
     if (nz(j.get('c_conversiontype_id')) === 0) j.set('c_conversiontype_id', M.MConversionType.getDefault(nz(j.get('ad_client_id'))));   // :349-350
-    // :365-371 propagate DateAcct change to lines: UPDATE GL_JournalLine … WHERE GL_Journal_ID=<new id> matches no row for a new journal
+    if (!isNew && old && nz(old.processedon) > 0) {                                             // :350-368 IDEMPIERE-63: a processed journal keeps its doc type / DateDoc when the type overwrites them on Complete
+      var pdt = nz(old.c_doctype_id) ? trx.get('c_doctype', old.c_doctype_id) : null;
+      if (nz(old.c_doctype_id) !== nz(j.get('c_doctype_id')) && pdt && Y(pdt.isoverwriteseqoncomplete)) return 'Error: CannotChangeProcessedDocType';
+      if (String(old.datedoc) !== String(j.get('datedoc')) && pdt && Y(pdt.isoverwritedateoncomplete)) return 'Error: CannotChangeProcessedDate';
+    }
+    if (!isNew && old && String(old.dateacct) !== String(j.get('dateacct')))                    // :371-378 propagate a DateAcct change to the lines (a new journal has none)
+      trx.find('gl_journalline', { gl_journal_id: j.get('gl_journal_id') }).forEach(function (l) { trx.update('gl_journalline', l, { dateacct: j.get('dateacct') }); });
     return null;
   }
   // MJournal.updateBatch :412-424 (IsActive='Y' journals)
@@ -911,7 +944,20 @@
     var ln = trx.q("SELECT name FROM ad_ref_list WHERE ad_reference_id=183 AND value=?", [dbt])[0];
     throw new Error('@PeriodClosed@ @Date@=' + tsMidnight(date) + ', @DocBaseType@=' + (ln ? ln.name : dbt));
   }
-  return Object.assign({}, PXT, PXS, { testPeriodOpen: testPeriodOpen, tsMidnight: tsMidnight, rate: rate, convert: convert, currencyBase: currencyBase, msgText: msgText, addDescription: addDescription, D: D, N: N, Y: Y, id: id, nz: nz, one: one, msg: msg, dt: dt, product: product, isItem: isItem, isStocked: isStocked,
+  // MAcctSchema.getClientAcctSchema(ctx, AD_Client_ID) MAcctSchema.java:132-186: the AD_ClientInfo.C_AcctSchema1 schema FIRST (added when it exists, unfiltered :152-154),
+  // then every ACTIVE schema of the client that has BOTH a C_AcctSchema_GL and a C_AcctSchema_Default row (:156-162), ORDER BY C_AcctSchema_ID, skipping the primary (:172-179).
+  function clientAcctSchemas(trx, client) {
+    var out = [], prim = 0;
+    try { var ci = trx.q('SELECT c_acctschema1_id AS a FROM ad_clientinfo WHERE ad_client_id=?', [client])[0]; prim = ci ? Number(ci.a || 0) : 0; } catch (e) { prim = 0; }
+    if (prim) { var p = trx.get('c_acctschema', prim); if (p) out.push(p); }
+    var has = function (t, id) { try { return trx.q('SELECT 1 AS x FROM ' + t + ' WHERE c_acctschema_id=?', [id]).length > 0; } catch (e) { return false; } };
+    trx.find('c_acctschema', { ad_client_id: client, isactive: 'Y' }, ['c_acctschema_id']).forEach(function (a) {
+      if (Number(a.c_acctschema_id) === prim) return;
+      if (has('c_acctschema_gl', a.c_acctschema_id) && has('c_acctschema_default', a.c_acctschema_id)) out.push(a);
+    });
+    return out;
+  }
+  return Object.assign({}, PXT, PXS, { clientAcctSchemas: clientAcctSchemas, testPeriodOpen: testPeriodOpen, tsMidnight: tsMidnight, rate: rate, convert: convert, currencyBase: currencyBase, msgText: msgText, addDescription: addDescription, D: D, N: N, Y: Y, id: id, nz: nz, one: one, msg: msg, dt: dt, product: product, isItem: isItem, isStocked: isStocked, isCreateAsset: isCreateAsset, assetGroupId: assetGroupId, assetGroupIsFixed: assetGroupIsFixed,
     precisionOf: precisionOf, tax: tax, calcTax: calcTax, taxGet: taxGet, periodOpen: periodOpen, nextDocNo: nextDocNo, getDocumentNoByDocType: getDocumentNoByDocType, getDocumentNoByTable: getDocumentNoByTable, getDocumentNoFromSeq: getDocumentNoFromSeq, parseVariable: parseVariable, decimalFormat: decimalFormat, storageAdd: storageAdd,
     reservationAdd: reservationAdd, invoiceOpen: invoiceOpen, paymentAvailable: paymentAvailable, bpOpenBalance: bpOpenBalance,
     creditStatus: creditStatus, toBase: toBase, setTotalOpenBalance: setTotalOpenBalance, HU: HU, Z: Z, periodOf: periodOf });

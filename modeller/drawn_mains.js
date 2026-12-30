@@ -4,7 +4,7 @@
 // Reads plan-level duct centrelines from ALREADY-PARSED DXF entities into a route record: a piece is a drawn piece and nothing else (no bridging, no z, no depth, no invented main).
 // Also reads drawn FIRE-FIGHTING EQUIPMENT as point items (prompts/DISC_WALK_DRAWN_MAINS.md §10): own role, independent of the centreline role.
 // Pure: no DOM, no fs, no parsing. Layer patterns and terminal words are data rows (modeller/drawn_mains_rules.json), passed in by the caller.
-(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.DrawnMains = factory(); })(this, function () {
+(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('../common/dict_save.js')); else root.DrawnMains = factory(root.DictSave); })(this, function (DictSave) {
   'use strict';
   const JOIN_M = 0.05, TERM_M = 1.0, OVER_M = 5, FIT_MEDIAN_MM = 50, FIT_MIN_TAGS = 5, WIDTH_EQ_M = 0.010, PAR_SIN = Math.sin(Math.PI / 180);
   const log = s => console.log(s);
@@ -240,12 +240,12 @@
     // drawn_equipment is created only when equipment exists (a mains-only database keeps exactly the two route tables)
     const eqRows = s.refused ? [] : (result.equipment || []), eqHeld = (db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='drawn_equipment'")[0] || { values: [] }).values.length > 0;
     if (eqRows.length && !eqHeld) db.run('CREATE TABLE drawn_equipment(sheet TEXT, item INTEGER, kind TEXT, block TEXT, x REAL, y REAL, ifc_class TEXT, predefined TEXT, object_type TEXT, provenance TEXT)');
-    if (eqRows.length || eqHeld) db.run('DELETE FROM drawn_equipment WHERE sheet=?', [s.sheet]);
-    eqRows.forEach(q => db.run('INSERT INTO drawn_equipment VALUES(?,?,?,?,?,?,?,?,?,?)', [q.sheet, q.item, q.kind, q.block, q.x, q.y, q.ifc_class, q.predefined, q.object_type, q.provenance]));   // equipment is its own role: a runs-INCONCLUSIVE sheet still keeps its equipment
-    db.run('DELETE FROM drawn_route WHERE sheet=?', [s.sheet]); db.run('DELETE FROM drawn_route_sheet WHERE sheet_number=?', [s.sheet]);
+    if (eqRows.length || eqHeld) DictSave.remove(db, 'drawn_equipment', { sheet: s.sheet });
+    eqRows.forEach(q => DictSave.insert(db, 'drawn_equipment', { sheet: q.sheet, item: q.item, kind: q.kind, block: q.block, x: q.x, y: q.y, ifc_class: q.ifc_class, predefined: q.predefined, object_type: q.object_type, provenance: q.provenance }));   // equipment is its own role: a runs-INCONCLUSIVE sheet still keeps its equipment
+    DictSave.remove(db, 'drawn_route', { sheet: s.sheet }); DictSave.remove(db, 'drawn_route_sheet', { sheet_number: s.sheet });
     const why = s.refused || (s.inconclusive ? 'inconclusive: ' + s.inconclusive : null), v = f => (why ? null : f);
-    db.run('INSERT INTO drawn_route_sheet VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [s.sheet, s.sheet, s.revision || '', v(s.fit_rot_deg), v(s.fit_dx), v(s.fit_dy), v(s.fit_median_mm), v(s.fit_tags), v(s.grid_guid), v(s.pieces), v(s.length_m), v(s.components), v(s.over5m), v(s.width_share), v(s.terminals), v(s.no_run), v(s.mirrored), why]);
-    if (!why) result.rows.forEach(r => db.run('INSERT INTO drawn_route VALUES(?,?,?,?,?,?,?,?,?,?)', [r.sheet, r.piece, r.x0, r.y0, r.x1, r.y1, r.component, r.system, r.width_drawn_mm, r.provenance]));
+    DictSave.insert(db, 'drawn_route_sheet', { sheet: s.sheet, sheet_number: s.sheet, revision: s.revision || '', fit_rot_deg: v(s.fit_rot_deg), fit_dx: v(s.fit_dx), fit_dy: v(s.fit_dy), fit_median_mm: v(s.fit_median_mm), fit_tags: v(s.fit_tags), grid_guid: v(s.grid_guid), pieces: v(s.pieces), length_m: v(s.length_m), components: v(s.components), over5m: v(s.over5m), width_share: v(s.width_share), terminals: v(s.terminals), no_run: v(s.no_run), mirrored: v(s.mirrored), refused: why });
+    if (!why) result.rows.forEach(r => DictSave.insert(db, 'drawn_route', { sheet: r.sheet, piece: r.piece, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, component: r.component, system: r.system, width_drawn_mm: r.width_drawn_mm, provenance: r.provenance }));
     return why ? 0 : result.rows.length;
   }
   return { read, write, rulesFrom, expand, cmpRev, plainText, insertCentre };

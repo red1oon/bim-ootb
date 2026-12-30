@@ -20,19 +20,35 @@ function git(root, args) {
   return { status: r.status, out: (r.stdout || '').replace(/\s+$/, '') };
 }
 
-/** Each app: { app, version, page }. `reader` is a deploy_cost reader (working tree or a git ref). */
+/**
+ * J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): an app whose worker is committed as <app>/sw.src.js has a GENERATED sw.js, whose CACHE_VERSION
+ * is derived from the files. Its version is asked of the repo's own writer (scripts/gen_manifest.js --sw --print [--ref]), never re-implemented here.
+ * @returns {Map<string,string>} app -> version (empty when the repo has no such script or it fails)
+ */
+const _derived = new Map();
+function derivedVersions(root, ref, nodeBin) {
+  const key = root + '|' + (ref || ''); if (_derived.has(key)) return _derived.get(key);
+  const out = new Map(), script = path.join(root, 'scripts', 'gen_manifest.js');
+  if (fs.existsSync(script)) {
+    const r = cp.spawnSync(nodeBin || process.execPath, [script, '--sw', '--print'].concat(ref ? ['--ref', ref] : []), { cwd: root, encoding: 'utf8', env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }), timeout: 120000, maxBuffer: 1 << 26 });
+    for (const l of (r.stdout || '').split('\n')) { const m = /^§MANIFEST_SW app=(\S+) .*\bversion=(v[0-9a-z]+)/.exec(l); if (m) out.set(m[1], m[2]); }
+  }
+  _derived.set(key, out); return out;
+}
+/** Each app: { app, version, page, generated }. `reader` is a deploy_cost reader (working tree or a git ref). generated = the worker is <app>/sw.src.js (J6-L3); its version is derived (null if it cannot be asked). */
 function apps(root, reader) {
   const ts = J.loadTs(root);
   if (!ts) return null;
   const out = [];
   for (const dir of reader.dirs()) {
-    const sw = reader.read(dir + '/sw.js');
+    const src = reader.read(dir + '/sw.src.js'), sw = src !== null ? src : reader.read(dir + '/sw.js');
     if (sw === null) continue;
-    const version = J.stringConst(ts, sw, 'CACHE_VERSION');
+    let version = J.stringConst(ts, sw, 'CACHE_VERSION');
     if (version === null) continue;
+    if (src !== null) version = derivedVersions(root, reader.label === 'working tree' ? null : reader.label).get(dir) || null;
     const list = J.stringArray(ts, sw, 'PRECACHE_ASSETS');
     const page = list ? list.items.find(i => i.endsWith('.html')) : null;
-    out.push({ app: dir, version, page: page ? path.posix.normalize(path.posix.join(dir, page)) : null });
+    out.push({ app: dir, version, page: page ? path.posix.normalize(path.posix.join(dir, page)) : null, generated: src !== null });
   }
   return out;
 }
@@ -43,6 +59,23 @@ function runLocalLines(root, port) {
   if (!list) return [SEC + 'SHIP_RUN verdict=INCONCLUSIVE reason="no JavaScript parser found"'];
   return list.map(a => SEC + 'SHIP_RUN app=' + a.app + ' disk_version=' + a.version + ' url=http://localhost:' + (port || 8000) + '/' + (a.page || a.app + '/'))
     .concat(['  a tab that is already open may still run an older cached version: reload it (or "Update on reload" in DevTools)']);
+}
+
+/**
+ * The syntax of ONE JavaScript file, as the page would read it: a classic script (`node --check <file>`), or, when that refuses it, an ES module
+ * (a module worker such as modeller/bonsai_kernel_worker.js: read from standard input with --input-type=module, so no file is renamed).
+ * WHY (2026-12-30): `node --check` reads a .js file as a script, so Check stopped at "syntax" for any change that held one of the app's module workers.
+ * @returns {{ok:boolean, kind:string, msg:string}}  kind = 'script' | 'module'; msg = the first lines of the error when !ok (the module's when the script's is only "this is a module")
+ */
+function syntaxOf(root, f, nodeBin, env) {
+  const bin = nodeBin || process.execPath, e = env || Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }), first = t => String(t || '').split('\n').filter(l => l.trim()).slice(0, 4).join(' | ');
+  const r = cp.spawnSync(bin, ['--check', f], { cwd: root, encoding: 'utf8', env: e, timeout: 60000 });
+  if (r.status === 0) return { ok: true, kind: 'script', msg: '' };
+  let text = null; try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch (x) { return { ok: false, kind: 'script', msg: first(r.stderr) }; }
+  const m = cp.spawnSync(bin, ['--input-type=module', '--check'], { cwd: root, encoding: 'utf8', env: e, timeout: 60000, input: text });
+  if (m.status === 0) return { ok: true, kind: 'module', msg: '' };
+  const isModule = /Cannot use import statement|Unexpected token 'export'|import\.meta/.test(String(r.stderr));
+  return { ok: false, kind: isModule ? 'module' : 'script', msg: first(isModule ? m.stderr : r.stderr) };
 }
 
 /**
@@ -62,12 +95,20 @@ function check(root, base, nodeBin) {
   const env = Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' });
   let bad = null;
   for (const f of changed) {
-    const r = cp.spawnSync(nodeBin || process.execPath, ['--check', f], { cwd: root, encoding: 'utf8', env, timeout: 60000 });
-    if (r.status !== 0) { bad = { f, msg: (r.stderr || '').split('\n').filter(l => l.trim()).slice(0, 4).join(' | ') }; break; }
+    const r = syntaxOf(root, f, nodeBin, env);   // a script, else a module worker: one rule, also CI's (scripts/ci/js_syntax.js)
+    if (!r.ok) { bad = { f, msg: r.msg }; break; }
   }
   if (bad) return fail('syntax', SEC + 'SHIP_SYNTAX files=' + changed.length + ' verdict=FAIL file=' + bad.f + ' error=' + JSON.stringify(bad.msg.slice(0, 200)));
   lines.push(SEC + 'SHIP_SYNTAX files=' + changed.length + ' verdict=PASS vs=' + ref);
-  // 2. the repo's own precache audit
+  // 2. the repo's own precache audit. J6-L3: <app>/sw.js is written at deploy from sw.src.js and is not in git, so on a fresh checkout the audit has nothing to
+  //    read; write the workers first with the repo's own writer, as CI and the deploy do (bim-compiler prompts/JASAD_ROADMAP.md O6).
+  const generated = D.fsReader(root).dirs().filter(d => fs.existsSync(path.join(root, d, 'sw.src.js'))), writer = path.join(root, 'scripts', 'gen_manifest.js');
+  if (generated.length && fs.existsSync(writer)) {
+    const w = cp.spawnSync(nodeBin || process.execPath, [writer, '--sw'], { cwd: root, encoding: 'utf8', env, timeout: 120000, maxBuffer: 1 << 26 });
+    const done = ((w.stdout || '').split('\n').find(l => l.startsWith(SEC + 'MANIFEST_SW_DONE')) || '').trim();
+    if (!/ verdict=PASS$/.test(done)) return fail('sw', SEC + 'SHIP_SW verdict=FAIL exit=' + w.status + ' ' + (done || 'the writer printed no ' + SEC + 'MANIFEST_SW_DONE line'));
+    lines.push(SEC + 'SHIP_SW verdict=PASS ' + done.slice((SEC + 'MANIFEST_SW_DONE ').length).replace(/ verdict=PASS$/, ''));
+  }
   const audit = path.join(root, 'tests', 'audit_sw_precache.js');
   if (!fs.existsSync(audit)) lines.push(SEC + 'SHIP_AUDIT verdict=SKIPPED reason="tests/audit_sw_precache.js not in this repo"');
   else {
@@ -76,12 +117,18 @@ function check(root, base, nodeBin) {
     if (r.status !== 0) return fail('audit', SEC + 'SHIP_AUDIT verdict=FAIL exit=' + r.status + ' ' + sum);
     lines.push(SEC + 'SHIP_AUDIT verdict=PASS ' + sum);
   }
-  // 3. the bump rule: a precached file changed, but that app's CACHE_VERSION did not
+  // 3. the bump rule: a file changed and a page still names it with its old code; for an app whose sw.js is committed, its CACHE_VERSION did not move
   const now = D.measure(root, D.fsReader(root)), was = D.measure(root, D.gitReader(root, ref));
   if (!now.parser) { lines.push(SEC + 'SHIP_BUMP verdict=INCONCLUSIVE reason="no JavaScript parser found"'); return { ok: false, stoppedAt: 'bump', lines }; }
-  const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref));
+  const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref)), stale = staleCodes(root);
   for (const a of vNow) {
     const before = vWas.find(x => x.app === a.app);
+    if (a.generated) {   // J6-L3: CACHE_VERSION is derived, nothing to raise; what a person can forget is a file's `?v=` code (B4-HASH)
+      const codes = (stale || []).find(x => x.app === a.app), n = codes ? codes.sites.length : 0;
+      if (n) return fail('bump', SEC + 'SHIP_BUMP app=' + a.app + ' verdict=FAIL stale_codes=' + n + ' first: ' + codes.sites[0].text);
+      const why = !codes ? 'this repo has no version-code rule (scripts/lib/manifest_source.js, <app>/modules.json)' : codes.fails[0];
+      lines.push(SEC + 'SHIP_BUMP app=' + a.app + (why ? ' verdict=INCONCLUSIVE stale_codes=not_judged reason=' + JSON.stringify(why) : ' verdict=PASS stale_codes=0') + ' cache_version=' + a.version + ' (derived from the files: nothing to raise)'); continue;
+    }
     if (!before) { lines.push(SEC + 'SHIP_BUMP app=' + a.app + ' verdict=PASS reason="new app"'); continue; }
     const files = Array.from(now.apps[a.app].precache.keys());
     const touched = files.filter(f => !was.apps[a.app].precache.has(f) || git(root, ['diff', '--quiet', ref, '--', f]).status !== 0);
@@ -96,26 +143,22 @@ function check(root, base, nodeBin) {
 }
 
 /**
- * The bump rule for ONE file (decision F-6, #2986): the file is in an app's offline cache list (the set the Check step judges), it
- * differs from the base ref (or is new), and that app's CACHE_VERSION is still the base's. Users would keep the old copy.
- * @param {object} [now] - a deploy_cost.measure() of the working tree the caller already has
- * @returns {{app: string, version: string, sw: string} | null} null = no bump needed, or it cannot be told (no parser, no base ref)
+ * The stale version codes of the tree, asked of the repo's own manifest rule (scripts/lib/manifest_source.js staleCodes: what `gen_manifest.js --check` prints as
+ * §MANIFEST_FAIL … still says ?v=…); no rule of its own here. `scriptRoot` is where the repo's scripts live when `root` is a fixture without them.
+ * @returns {{app: string, sites: {target: string, text: string}[], fails: string[]}[] | null} null = this repo has no such rule
  */
-function needsBump(root, rel, base, now) {
-  const ref = base || 'origin/main';
-  if (git(root, ['rev-parse', '--verify', '--quiet', ref + '^{commit}']).status !== 0) return null;
-  const m = now || D.measure(root, D.fsReader(root));
-  if (!m.parser) return null;
-  const served = Object.keys(m.apps).filter(a => m.apps[a].precache.has(rel));   // the same set the Check step judges
-  if (!served.length) return null;
-  const isNew = git(root, ['cat-file', '-e', ref + ':' + rel]).status !== 0;
-  if (!isNew && git(root, ['diff', '--quiet', ref, '--', rel]).status === 0) return null;
-  const vNow = apps(root, D.fsReader(root)), vWas = apps(root, D.gitReader(root, ref));
-  for (const a of served) {
-    const cur = vNow.find(x => x.app === a), before = vWas.find(x => x.app === a);
-    if (cur && before && cur.version === before.version) return { app: a, version: cur.version, sw: a + '/sw.js' };
-  }
-  return null;
+function staleCodes(root, rel, scriptRoot) {
+  const f = path.join(scriptRoot || root, 'scripts', 'lib', 'manifest_source.js');
+  const M = fs.existsSync(f) ? require(f) : null;
+  return M && M.staleCodes ? M.staleCodes(root, rel) : null;
+}
+/**
+ * The bump rule for ONE file (decision F-6, #2986; bim-compiler prompts/JASAD_ROADMAP.md R9d): a page or loader names it with a `?v=` that is not the code of its bytes.
+ * @returns {{lines: string[]} | null} the check's own lines, one per stale place; null = none, or it cannot be told
+ */
+function needsBump(root, rel, scriptRoot) {
+  const lines = (staleCodes(root, rel, scriptRoot) || []).flatMap(a => a.sites.map(x => x.text));
+  return lines.length ? { lines } : null;
 }
 
 /**
@@ -164,7 +207,7 @@ async function fetchBack(root, opts) {
   for (const a of main) {
     const r = await get(site + '/' + a.app + '/sw.js?codefacts=' + Date.now());
     const live = r.status === 200 ? J.stringConst(ts, r.text, 'CACHE_VERSION') : null;
-    const match = live === a.version;
+    const match = live !== null && live === a.version;   // J6-L3: a generated app's main version is what the repo's writer derives at the ref (null = could not be asked: not a match)
     if (!match) ok = false;
     lines.push(SEC + 'SHIP_FETCH app=' + a.app + ' http=' + r.status + ' live=' + live + ' main=' + a.version + ' match=' + (match ? 'Y' : 'N'));
   }
@@ -223,4 +266,4 @@ function deployMain(root, opts) {
     'GitHub builds main and publishes it (1 to 2 minutes). Then press 4 · Fetch back: it says whether the live site is on main.'] };
 }
 
-module.exports = { apps, runLocalLines, check, needsBump, bump, liveSite, fetchBack, httpGet, deployMain, DEPLOY_WORKFLOW };
+module.exports = { apps, runLocalLines, check, syntaxOf, staleCodes, needsBump, bump, liveSite, fetchBack, httpGet, deployMain, DEPLOY_WORKFLOW };

@@ -143,7 +143,7 @@ async function browser() {
       const H = window.__idmpFieldHelp, w = ErpI18n.applyWindow(H.windowModel(143)), tab = w.tabs[0], box = document.createElement('div'); document.body.appendChild(box);
       const form = H.readonlyForm(tab, null); box.appendChild(form);
       const byCol = {}; tab.fields.forEach((f) => { byCol[String(f.columnName).toLowerCase()] = f.id; });
-      const out = []; form.querySelectorAll('.idmp-fld[data-ad-column]').forEach((fld) => { const v = fld.querySelector('.val'); v.focus(); out.push({ id: byCol[String(fld.getAttribute('data-ad-column')).toLowerCase()], title: v.hasAttribute('title') ? v.title : null, panel: document.getElementById('idmp-help-tooltip').innerHTML }); });
+      const out = []; form.querySelectorAll('.cfrow[data-ad-column]').forEach((fld) => { const v = fld.querySelector('[data-box-txt],.cfimg') || fld.querySelector('.cfi'); if (!v || !v.offsetParent) return; v.focus(); out.push({ id: byCol[String(fld.getAttribute('data-ad-column')).toLowerCase()], title: v.hasAttribute('title') ? v.title : null, panel: document.getElementById('idmp-help-tooltip').innerHTML }); });
       box.remove(); return { tab: tab.id, out };
     }, lang);
     const enBefore = await run('en_US'), deRun = await run('de_DE'), enAfter = await run('en_US');

@@ -84,6 +84,9 @@
     return (_ddl[dk] = o);
   }
 
+  // ddlDefaultsOf(q, table) - the physical column DEFAULTs of a table, for a row written outside a Trx (the window's own New+Save): PO.saveNew omits null columns, so the DB default applies to it too.
+  function ddlDefaultsOf(q, table) { return ddlDefaults({ q: q, dbId: '' }, String(table).toLowerCase()); }
+
   // ══ Trx — the unit of work ══════════════════════════════════════════════════════════════════════════════
   function Trx(query, env) {
     if (!(this instanceof Trx)) return new Trx(query, env);
@@ -117,8 +120,18 @@
     var idc = this.idCol(table), p = this._p(table), e = p[String(id)];
     if (e) return e.deleted ? null : e.row;
     if (isNewId(id) || id == null) return null;
-    var r = this.q('SELECT * FROM ' + table + ' WHERE ' + idc + '=?', [id])[0];
-    return r || null;
+    return this._storedRow(table, idc, id);
+  };
+  Trx.prototype._storedRow = function (table, idc, id) { var r = this.q('SELECT * FROM ' + table + ' WHERE ' + idc + '=?', [id])[0]; return r || null; };   // the row as the database holds it (no overlay of this Trx)
+  // committed(table, id) — is the row visible to a reader OUTSIDE this transaction (legacy: a statement run with a null trxName, e.g. Doc_AllocationHdr.getCashAcct :796 DB.getSQLValue(null, ...))?
+  //   Not when this Trx created it, not when the host says it is not committed yet (env.uncommitted: a row made earlier in the host's open composite transaction, ws_kernel.js), else when it is stored.
+  //   (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-n.4. A row CHANGED in the transaction answers true: the outside reader sees its old values - callers that read a changed column outside are not ported.)
+  Trx.prototype.committed = function (table, id) {
+    table = table.toLowerCase();
+    if (isNewId(id) || id == null) return false;
+    var e = this._p(table)[String(id)]; if (e && e.isNew) return false;
+    if (typeof this.env.uncommitted === 'function' && this.env.uncommitted(table, id)) return false;
+    return e ? true : this._storedRow(table, this.idCol(table), id) != null;   // changed or deleted here: its stored row is still what the outside reader sees
   };
   // find(table, where{col:val}, orderBy[], opts) — base rows (host reader) overlaid with this Trx's pending writes.
   //   opts.exclude {col:val}: rows whose col is NULL or <> val (SQL `col IS NULL OR col<>?`); opts.ids [key,...]: only those keys. Both are pushed into the base SELECT (HS3: a caller that filtered
@@ -182,6 +195,9 @@
     var idc = this.idCol(table), key = String(row[idc]), p = this._p(table), e = p[key];
     if (!e) { e = p[key] = { row: Object.assign({}, row), orig: Object.assign({}, row), isNew: false, opIdx: null }; }
     var real = {};
+    // PO.set_Value -> setProcessedOn (PO.java:1108-1141): Processed turning true stamps ProcessedOn on any table that has the column (monotonic within the recorded clock).
+    if (changes.processed === 'Y' && e.row.processed !== 'Y' && ('processedon' in e.row || columnsOf(this, table).processedon) && !Number(e.row.processedon) && !('processedon' in changes) && this.env.nowMillis != null)
+      changes = Object.assign({}, changes, { processedon: this.env.nowMillis + (this._procSeq = (this._procSeq || 0) + 1) / 1000 });
     for (var c in changes) if (Object.prototype.hasOwnProperty.call(changes, c)) {
       var col = c.toLowerCase(), v = changes[c];
       if (v instanceof BigDecimal) v = N(v);
@@ -825,6 +841,89 @@
     if (!u && trx.env.user != null) u = Number(trx.env.user);
     return { resp: rid, user: u || null };
   }
+  // ── the User Choice approval walk (bim-compiler prompts/SQLiteIDEMPIERE.md §G1-SPEC; Witness: W-WF-USERCHOICE) ──────────────────────────────────────────
+  // MUser.getRoles(AD_Org_ID) :800-826 — the user's active roles of client 0/own that reach the org: all orgs, the role's org access, or (IsUseUserOrgAccess) the user's org access.
+  function wfRolesOf(trx, user, org) {
+    return trx.q("SELECT r.* FROM ad_role r WHERE r.isactive='Y' AND r.ad_client_id IN (0,?) AND EXISTS (SELECT 1 FROM ad_user_roles ur WHERE ur.ad_role_id=r.ad_role_id AND ur.isactive='Y' AND ur.ad_user_id=?)" +
+      " AND (r.isaccessallorgs='Y' OR (COALESCE(r.isuseuserorgaccess,'N')<>'Y' AND EXISTS (SELECT 1 FROM ad_role_orgaccess ro WHERE ro.ad_role_id=r.ad_role_id AND ro.isactive='Y' AND ro.ad_org_id=?))" +
+      " OR (r.isuseuserorgaccess='Y' AND EXISTS (SELECT 1 FROM ad_user_orgaccess uo WHERE uo.ad_user_id=? AND uo.isactive='Y' AND uo.ad_org_id=?))) ORDER BY r.ad_role_id", [trx.env.client, user, org, user, org]);
+  }
+  // MWFActivity.getAmtAccum :837-895 — the approval amounts of the same table's documents this user approved (an IsApproved UserChoice activity, CC) in the last `days` days, CO/CL only.
+  function wfAmtAccum(trx, table, id, doc, impl, days, user) {
+    var cols = columnsOf(trx, table), key = table + '_id', w = '';
+    if (cols.issotrx) w += " AND doc.issotrx='" + (doc.issotrx === 'Y' || doc.issotrx === true ? 'Y' : 'N') + "'";
+    if (cols.isreceipt) w += " AND doc.isreceipt='" + (doc.isreceipt === 'Y' || doc.isreceipt === true ? 'Y' : 'N') + "'";
+    if (cols.docstatus) w += " AND doc.docstatus IN ('CO','CL')";
+    var rows = trx.q('SELECT DISTINCT doc.' + key + ' AS i FROM ' + table + ' doc, ad_wf_activity a, ad_wf_node n, ad_column c WHERE a.ad_wf_node_id=n.ad_wf_node_id AND n.ad_column_id=c.ad_column_id AND a.ad_table_id=?' +
+      " AND a.record_id=doc." + key + " AND a.record_id<>? AND c.columnname='IsApproved' AND n.action='C' AND a.wfstate='CC' AND a.updatedby=? AND date(a.updated) > date(?, ?)" + w,
+      [tableIdOf(trx, table), id, user, String(trx.env.date || '').slice(0, 10), '-' + (days - 1) + ' days']);
+    return rows.reduce(function (acc, r) { var v = impl.getApprovalAmt(trx, trx.get(table, r.i)); return v == null ? acc : acc.add(D(v)); }, D(0));
+  }
+  function _mt() { try { if (typeof globalThis !== 'undefined' && globalThis.ModelTrade) return globalThis.ModelTrade; if (typeof require === 'function') return require('./model_trade'); } catch (e) { /* not loaded */ } return null; }
+  // MWFActivity.getApprovalUser :718-835 — the first user up the chain (the user's supervisor, else the org's, else the parent org's) holding a role whose approval amount covers `amount`.
+  function wfApprovalUser(trx, table, id, doc, impl, startUser, cur, amount, org, own) {
+    if (amount == null || amount.signum() === 0) return startUser;
+    var user = startUser, old = null;
+    while (user != null) {
+      if (old != null && String(user) === String(old)) { trx.say('§MODEL-WF approval loop at user ' + user); user = null; break; }
+      old = user;
+      var roles = wfRolesOf(trx, user, org);
+      for (var i = 0; i < roles.length; i++) {
+        var role = roles[i];
+        if (own && role.iscanapproveowndoc !== 'Y') continue;
+        var roleAmt = role.amtapproval == null ? null : D(role.amtapproval);
+        if (roleAmt == null || roleAmt.signum() === 0) continue;
+        if (String(cur) !== String(role.c_currency_id) && idSet(role.c_currency_id)) {
+          var MT = _mt(); roleAmt = MT ? MT.convert(trx, roleAmt, role.c_currency_id, cur, String(trx.env.date || '').slice(0, 10), null, org) : null;
+          if (roleAmt == null || roleAmt.signum() === 0) continue;
+        }
+        var approved = amount.compareTo(roleAmt) <= 0;
+        if (approved && Number(role.amtapprovalaccum) > 0 && Number(role.daysapprovalaccum) > 0) {
+          var accum = wfAmtAccum(trx, table, id, doc, impl, Number(role.daysapprovalaccum), user).add(amount);
+          approved = accum.compareTo(D(role.amtapprovalaccum)) <= 0;
+        }
+        trx.say('§MODEL-WF approval user=' + user + ' role=' + role.ad_role_id + ' roleAmt=' + roleAmt.toString() + ' amount=' + amount.toString() + ' own=' + own + ' approved=' + approved);
+        if (approved) return user;
+      }
+      var u = trx.q('SELECT supervisor_id AS s FROM ad_user WHERE ad_user_id=?', [user])[0];
+      if (u && idSet(u.s)) user = u.s;
+      else {
+        var oi = trx.q('SELECT supervisor_id AS s, parent_org_id AS p FROM ad_orginfo WHERE ad_org_id=?', [org])[0] || {};
+        if (idSet(oi.s)) user = oi.s;
+        else if (idSet(oi.p)) { var po = trx.q('SELECT supervisor_id AS s FROM ad_orginfo WHERE ad_org_id=?', [oi.p])[0] || {}; if (idSet(po.s)) user = po.s; }
+      }
+      own = false;   // :823 ownDocument is false for the next user
+    }
+    return -1;
+  }
+  // MWFActivity.performWork :1302-1382 UserChoice. Returns { done } (the node completes: auto-approved, then processIt(AP) + save), { wait, user } (the activity waits for its user), or { error, status }.
+  function wfUserChoice(trx, table, id, node, actResp, impl, actId) {
+    var col = node.ad_column_id != null ? trx.q('SELECT columnname AS c FROM ad_column WHERE ad_column_id=?', [node.ad_column_id])[0] : null;
+    if (!(col && col.c === 'IsApproved') || !impl) return { wait: true, user: null };   // MWFNode.isUserApproval :489-495; not an approval = wait for the user
+    if (typeof impl.getApprovalAmt !== 'function' || typeof impl.getDoc_User_ID !== 'function' || typeof impl.getC_Currency_ID !== 'function') {
+      trx.say('§MODEL-UNPORTED-DEP ' + table + ' DocAction class has no getDoc_User_ID/getC_Currency_ID/getApprovalAmt — the approval waits for a user (named)'); return { wait: true, user: null }; }
+    var doc = trx.get(table, id), me = trx.env.user != null ? Number(trx.env.user) : 0, r = wfRespRow(trx, actResp), auto = false, waitUser = null;
+    if (!r || wfIsInvoker(r)) {   // MWFResponsible.getCopy(0) is an invoker too
+      var start = me || Number(impl.getDoc_User_ID(trx, doc)) || 0;
+      var amt = impl.getApprovalAmt(trx, doc); amt = amt == null ? null : D(amt);
+      var next = wfApprovalUser(trx, table, id, doc, impl, start, impl.getC_Currency_ID(trx, doc), amt, doc.ad_org_id, String(start) === String(impl.getDoc_User_ID(trx, doc)));
+      if (!(Number(next) > 0)) return { error: msgText(trx, 'NoApprover'), status: 'IN' };
+      auto = String(next) === String(start); if (!auto) waitUser = Number(next);
+    } else if (r.responsibletype === 'H') { auto = Number(r.ad_user_id) === me; if (!auto && idSet(r.ad_user_id)) waitUser = Number(r.ad_user_id); }
+    else if (r.responsibletype === 'R') { auto = trx.q("SELECT 1 AS x FROM ad_user_roles WHERE ad_role_id=? AND ad_user_id=? AND isactive='Y'", [r.ad_role_id, me]).length > 0; }
+    else if (r.ismanual === 'Y' || r.responsibletype === 'M') { var ap = []; try { ap = trx.q('SELECT ad_user_id AS u FROM ad_wf_activityapprover WHERE ad_wf_activity_id=? AND isactive=?', [actId, 'Y']); } catch (e) { ap = []; } auto = ap.some(function (a) { return Number(a.u) === me; }); }
+    else if (r.responsibletype === 'O') return { error: 'Support not implemented for ' + r.name, status: null };
+    else return { error: msgText(trx, 'NotSupported') + ' ' + r.name, status: null };
+    if (auto) {
+      var before = Object.assign({}, trx.get(table, id)), res = processIt(trx, table, id, 'AP');
+      if (res && res.ok) { var now = trx.get(table, id), chg = {}; Object.keys(now).forEach(function (k) { if (!same(now[k], before[k])) chg[k] = now[k]; });
+        if (Object.keys(chg).length) { var sv = save(trx, table, before, chg); if (!sv.ok) return { wait: true, user: waitUser }; }
+        return { done: true }; }
+    }
+    return { wait: true, user: waitUser };   // :1381 return false = wait for user
+  }
+  function _ucBreak() { try { return typeof process !== 'undefined' && process.env && process.env.WF_UC_BREAK; } catch (e) { return false; } }   // W-WF-USERCHOICE falsifier: the old abort
+  function msgText(trx, v) { var r = null; try { r = trx.q('SELECT msgtext AS t FROM ad_message WHERE value=?', [v])[0]; } catch (e) { r = null; } return r ? r.t : v; }
   // MWFActivity.setResponsible (the node's responsible, the client override MWFResponsible.getClientWFResp = AD_Client_ID=session AND Override_ID=it, else the process's; user = the
   //   responsible's user, an invoker takes the process user)
   function wfNodeResp(trx, node, pr) {
@@ -837,6 +936,13 @@
   }
   // opts.wf = a workflow to start instead of the DocAction one (document-value start, docValue() below): no DocAction is saved, and the process/activity responsible + user follow
   //   MWFProcess :138-142/:487-545 and MWFActivity.setResponsible (wfStartResp/wfNodeResp). The DocAction path keeps its earlier responsible rule (named gap, CAPEX_DASHBOARD.md §11.2).
+  // the activity waits for a user (MWFActivity.run: performWork false ⇒ WFState Suspended OS; one event audit SC → OS) — UserForm/Window/Info AND a UserChoice that is not approved
+  function wfSuspend(trx, proc, act, doc, cur, tid, id) {
+    act = trx.get('ad_wf_activity', act.ad_wf_activity_id) || act;
+    trx.update('ad_wf_activity', act, { wfstate: 'OS' });
+    trx.insert('ad_wf_eventaudit', { ad_org_id: doc.ad_org_id, ad_wf_process_id: proc.ad_wf_process_id, ad_wf_node_id: cur, ad_table_id: tid, record_id: id,
+      ad_wf_responsible_id: act.ad_wf_responsible_id, ad_user_id: act.ad_user_id, eventtype: 'SC', wfstate: 'OS', textmsg: null, elapsedtimems: 0 });
+  }
   function runWorkflow(trx, table, id, action, opts) {
     table = table.toLowerCase();
     var dv = !!(opts && opts.wf), wf = dv ? opts.wf : workflowOf(trx, table), doc = trx.get(table, id), impl = docImpl(table, function (s, p) { return trx.q(s, p); });
@@ -870,13 +976,24 @@
         if (now) Object.keys(now).forEach(function (k) { if (!same(now[k], before[k]) || (now[k] == null) !== (before[k] == null)) chg[k] = now[k]; });
         if (Object.keys(chg).length) { var sv = save(trx, table, before, chg); if (!sv.ok) { res = { ok: false, status: null, msg: sv.error || 'SaveError' }; } }
         if (!res.ok) { abort = res.msg || ('DocAction ' + da + ' failed'); trx.update('ad_wf_activity', act, { wfstate: 'CA', processed: 'Y', textmsg: abort }); break; }
+      } else if (node.action === 'C' && !_ucBreak()) {   // §G1-SPEC MWFActivity.performWork :1302-1382 UserChoice
+        var actResp = act.ad_wf_responsible_id != null ? act.ad_wf_responsible_id : (wfStartResp(trx, wf, doc) || {}).resp;
+        var uc = wfUserChoice(trx, table, id, node, actResp, impl, act.ad_wf_activity_id);
+        trx.say('§MODEL-WF userchoice node=' + cur + ' resp=' + actResp + ' ' + (uc.done ? 'auto-approved' : uc.error ? 'error="' + uc.error + '"' : 'waits user=' + uc.user));
+        if (uc.error) { if (uc.status) trx.update(table, trx.get(table, id), { docstatus: uc.status }); abort = uc.error; res = { ok: false, status: uc.status || null, msg: uc.error }; trx.update('ad_wf_activity', act, { wfstate: 'CA', processed: 'Y', textmsg: abort }); break; }
+        if (uc.wait) { if (uc.user != null) trx.update('ad_wf_activity', act, { ad_user_id: uc.user }); wfSuspend(trx, proc, act, doc, cur, tid, id); suspended = cur; break; }
+      } else if (node.action === 'R' && !_ucBreak()) {   // §G1-SPEC MWFActivity.performWork :1155-1191 AppsReport: the WorkflowResult note; the PDF is not produced (named)
+        var ncols = columnsOf(trx, 'ad_note'), mid = trx.q("SELECT ad_message_id AS i FROM ad_message WHERE value='WorkflowResult'")[0];
+        if (Object.keys(ncols).length && mid) {
+          var nf = { ad_client_id: doc.ad_client_id, ad_org_id: doc.ad_org_id, ad_message_id: mid.i, ad_user_id: act.ad_user_id, ad_table_id: tid, record_id: id, textmsg: node.name, description: node.description, processed: 'N' };
+          Object.keys(nf).forEach(function (k) { if (!ncols[k]) delete nf[k]; });
+          trx.insert('ad_note', newPO(trx, 'ad_note', nf));
+        }
+        trx.say('§MODEL-UNPORTED-DEP workflow report node ' + cur + ' (AD_Process ' + node.ad_process_id + '): AD_Note ' + (mid ? 'written' : 'NOT written (ad_message WorkflowResult absent)') + ', report PDF attachment not produced (no report-to-PDF engine, named)');
       } else if (node.action === 'W' || node.action === 'X' || node.action === 'I') {
         // MWFActivity.performWork :1383-1398 — UserForm / UserWindow / UserInfo `return false` ⇒ run() sets WFState Suspended (OS): the activity waits for a user, the walk stops here.
         //   Legacy evidence (idempiere_pilot, BP 1000473): activity OS / Processed N, process OS, one event audit (node, 'SC', 'OS'). UserChoice (C) is NOT this rule (:1302-1382) — still named-unported.
-        trx.update('ad_wf_activity', act, { wfstate: 'OS' });
-        trx.insert('ad_wf_eventaudit', { ad_org_id: doc.ad_org_id, ad_wf_process_id: proc.ad_wf_process_id, ad_wf_node_id: cur, ad_table_id: tid, record_id: id,
-          ad_wf_responsible_id: act.ad_wf_responsible_id, ad_user_id: act.ad_user_id, eventtype: 'SC', wfstate: 'OS', textmsg: null, elapsedtimems: 0 });
-        suspended = cur; break;
+        wfSuspend(trx, proc, act, doc, cur, tid, id); suspended = cur; break;
       } else if (node.action !== 'Z') { abort = 'node action ' + node.action + ' not modeled (named, MWFActivity.performWork)'; break; }
       trx.update('ad_wf_activity', act, { wfstate: 'CC', processed: 'Y', textmsg: text });
       trx.insert('ad_wf_eventaudit', { ad_org_id: doc.ad_org_id, ad_wf_process_id: proc.ad_wf_process_id, ad_wf_node_id: cur, ad_table_id: tid, record_id: id,
@@ -947,9 +1064,18 @@
   //   {observe:true} subscriptions of every save/delete in the group, once. resolve(finalOpIndex, table) -> the committed key of a row created in the group (omit: placeholders stay, info.unresolved).
   function deliverObserved(res, ctx, resolve) { return MV.deliverObserved(res && res.observed !== undefined ? res.observed : res, ctx || {}, resolve); }
 
-  return { idSet: idSet, setGeneratedDefaults: setGeneratedDefaults, initialDefaultsOf: initialDefaultsOf, generatedDefaults: function () { return GEN_DEFAULTS; }, PO: PO, po: po, newRecord: newRecord, setDocNoAllocator: setDocNoAllocator, columnsOf: columnsOf, setPoster: setPoster, getPoster: function () { return _poster; }, clientAccounting: clientAccounting, MV: MV, Trx: Trx, D: D, N: N, isNewId: isNewId, keyColsOf: keyColsOf, newPO: newPO, copyValues: copyValues, saveEx: saveEx, registerModel: registerModel, unregisterModel: unregisterModel, saveReplica: saveReplica, fireReplica: fireReplica, saveReplicaEx: saveReplicaEx, removeReplica: removeReplica, deliverObserved: deliverObserved, unregisterDocAction: unregisterDocAction, removeOwner: removeOwner, describe: describe, MODEL: MODEL, fire: fire,
+  // §G6-a/b (bim-compiler prompts/SQLiteIDEMPIERE.md): what a registered beforeSave needs to call an M*.beforeSave(new) port written against a PO + Env ctx.
+  //   legacyCtx(trx): the session's context (AdCallout.sessionContext, the source model_pa.js ctxFor uses); without a session (a headless save) an EMPTY Ctx,
+  //   as a legacy server thread's Env.getCtx() without a login (every getContextAsInt reads 0). rowView(row): get/set/setID over the plain row being saved.
+  function legacyCtx(trx) {
+    var AC = (typeof module !== 'undefined' && module.exports) ? require('./ad_callout.js') : (typeof window !== 'undefined' ? window : globalThis).AdCallout, ctx = null;
+    try { ctx = AC && AC.sessionContext && trx && trx.env && trx.env.client != null ? AC.sessionContext(trx.env) : null; } catch (x) { ctx = null; }
+    return ctx || (AC && typeof AC.Ctx === 'function' ? AC.Ctx({}) : null);
+  }
+  function rowView(o) { var v = { get: function (k) { return o[k]; }, set: function (k, x) { o[k] = x; return v; }, setID: function (k, x) { if (x != null && Number(x) > 0) o[k] = x; return v; } }; return v; }
+  return { ddlDefaultsOf: ddlDefaultsOf, idSet: idSet, setGeneratedDefaults: setGeneratedDefaults, initialDefaultsOf: initialDefaultsOf, generatedDefaults: function () { return GEN_DEFAULTS; }, PO: PO, po: po, newRecord: newRecord, setDocNoAllocator: setDocNoAllocator, columnsOf: columnsOf, setPoster: setPoster, getPoster: function () { return _poster; }, clientAccounting: clientAccounting, MV: MV, Trx: Trx, D: D, N: N, isNewId: isNewId, keyColsOf: keyColsOf, newPO: newPO, copyValues: copyValues, saveEx: saveEx, registerModel: registerModel, unregisterModel: unregisterModel, saveReplica: saveReplica, fireReplica: fireReplica, saveReplicaEx: saveReplicaEx, removeReplica: removeReplica, deliverObserved: deliverObserved, unregisterDocAction: unregisterDocAction, removeOwner: removeOwner, describe: describe, MODEL: MODEL, fire: fire,
            save: save, remove: remove, fkPlan: fkPlan, validForeignKeys: validForeignKeys, registerDocAction: registerDocAction, docActionFor: docActionFor, DOCS: DOCS,
            notNullError: notNullError, notNullCols: notNullCols,   // G2 (§5.73): the DB's NOT NULL refusal, ONE implementation
            uniqueError: uniqueError,   // B0: the legacy unique-index refusal, ONE implementation (ws_adinterface.js no longer has its own)
-           eventSeq: function (trx) { return (trx && trx._events || []).map(function (e) { return e.event + '@' + e.table; }); }, processIt: processIt, runWorkflow: runWorkflow, workflowOf: workflowOf, tableIdOf: tableIdOf, run: run };
+           eventSeq: function (trx) { return (trx && trx._events || []).map(function (e) { return e.event + '@' + e.table; }); }, processIt: processIt, runWorkflow: runWorkflow, workflowOf: workflowOf, legacyCtx: legacyCtx, rowView: rowView, tableIdOf: tableIdOf, run: run };
 });

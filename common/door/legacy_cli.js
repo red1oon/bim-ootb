@@ -18,20 +18,9 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 const DB = 'idempiere_bimdoc', PGC = process.env.OPS_PG_CONTAINER || 'postgres', INST = path.join(os.homedir(), 'idempiere-bimdoc');
 const CACHE = process.env.OPS_CACHE || path.join(os.homedir(), '.cache', 'bim_ops'), LOGD = path.join(CACHE, 'legacy');
-// The scripts live in bim-compiler at master. The primary checkout ~/bim-compiler is usually on another lane's branch, so the verb keeps its OWN sparse worktree of origin/master
-// (scripts + iDempiereOOTB only) under the cache and moves it to the current origin/master on each call; OPS_COMPILER_DIR overrides (a checkout that has both). Never edits ~/bim-compiler.
-function compilerDir() {
-  if (process.env.OPS_COMPILER_DIR) return process.env.OPS_COMPILER_DIR;
-  const home = path.join(os.homedir(), 'bim-compiler'), wt = path.join(os.homedir(), '.cache', 'bim_ops_compiler_wt'), git = (a, cwd) => spawnSync('git', a, { cwd, encoding: 'utf8', timeout: 120000 });
-  if (!fs.existsSync(path.join(home, '.git'))) return home;
-  git(['fetch', '-q', 'origin', 'master'], home);
-  if (!fs.existsSync(wt)) {
-    const r = git(['worktree', 'add', '--detach', '--no-checkout', wt, 'origin/master'], home); if (r.status !== 0) return home;
-    git(['sparse-checkout', 'set', '--cone', 'scripts', 'iDempiereOOTB'], wt); git(['checkout', '-q'], wt);
-  } else git(['checkout', '-q', '--detach', 'origin/master'], wt);
-  return wt;
-}
-const COMP = compilerDir();
+// The scripts live in bim-compiler at master. The primary checkout ~/bim-compiler is usually on another lane's branch, so the verb runs them from the tree of origin/master's
+// commit (compiler_master.js, the ONE owner of that question, shared with the press — bim-compiler prompts/SQLiteIDEMPIERE.md §G6-h); OPS_COMPILER_DIR overrides. Never edits ~/bim-compiler.
+const COMP = process.env.OPS_COMPILER_DIR || require('./compiler_master').compilerTree({ log: l => console.error('§LEGACY ' + l) }) || path.join(os.homedir(), 'bim-compiler');
 const SCRIPTS = { refresh: path.join(COMP, 'scripts', 'legacy_bimdoc_refresh.sh'), witness: path.join(COMP, 'scripts', 'legacy_bimdoc_witness.sh') };
 const say = (l) => console.error('§LEGACY ' + l), out = (o) => console.log(JSON.stringify(o));
 const lit = (v) => "'" + String(v).replace(/'/g, "''") + "'";

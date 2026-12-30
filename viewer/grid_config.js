@@ -11,7 +11,8 @@
  *
  * To add a retained class: add it to the retain array.
  * To change a line weight: edit the styles entry.
- * To add a new view: add a views entry + matching VIEW_DEFS in grid_views.js.
+ * A view is a ROW of model_views (common/model_views.js); the entries here are keyed by what a row IS
+ * (plan / elevation / roof), never by a view's name. A new view is a new row, not a new entry.
  */
 var GridConfig = (function() {
   'use strict';
@@ -67,69 +68,14 @@ var GridConfig = (function() {
   // ── Default style (fallback when no class-specific style) ─────────
   var defaultStyle = { color: '#666666', weight: 0.5 };
 
-  // ── Per-View Configuration ────────────────────────────────────────
+  // ── Configuration by what a view IS (ModelViews.styleKey of its row) ──
   var views = {
-
-    // ── Floor Plans ─────────────────────────────────────────────────
-
-    floor: {
-      contourMode: 'section',
-      clip: { mode: 'horizontal', offset_m: 1.0 },
-      retain: FLOOR_RETAIN,
-      retain_mode: 'project_top',
-      styles: FLOOR_STYLES
-    },
-
-    floor1: {
-      contourMode: 'section',
-      clip: { mode: 'horizontal', offset_ratio: 0.55 },
-      retain: FLOOR_RETAIN,
-      retain_mode: 'project_top',
-      styles: FLOOR_STYLES
-    },
-
-    // ── Elevation Views ─────────────────────────────────────────────
-
-    front: {
-      contourMode: 'elevation',
-      clip: null,
-      retain: [],
-      styles: ELEVATION_STYLES,
-      levelMarkers: LEVEL_MARKERS
-    },
-
-    rear: {
-      contourMode: 'elevation',
-      clip: null,
-      retain: [],
-      styles: ELEVATION_STYLES,
-      levelMarkers: LEVEL_MARKERS
-    },
-
-    left: {
-      contourMode: 'elevation',
-      clip: null,
-      retain: [],
-      styles: ELEVATION_STYLES,
-      levelMarkers: LEVEL_MARKERS
-    },
-
-    right: {
-      contourMode: 'elevation',
-      clip: null,
-      retain: [],
-      styles: ELEVATION_STYLES,
-      levelMarkers: LEVEL_MARKERS
-    },
-
-    // ── Roof ────────────────────────────────────────────────────────
-
-    roof: {
-      contourMode: null,
-      clip: null,
-      retain: [],
-      styles: {}
-    }
+    // a plan with a cut height: the section at the cut, the classes kept whole above it
+    plan:      { contourMode: 'section',   retain: FLOOR_RETAIN, retain_mode: 'project_top', styles: FLOOR_STYLES },
+    // a view from a side: projected edges + level markers
+    elevation: { contourMode: 'elevation', retain: [], styles: ELEVATION_STYLES, levelMarkers: LEVEL_MARKERS },
+    // a plan with no cut (the roof from above): the model as it is
+    roof:      { contourMode: null,        retain: [], styles: {} }
   };
 
   // ── Helpers ───────────────────────────────────────────────────────
@@ -150,11 +96,6 @@ var GridConfig = (function() {
       var view = views[mode];
       if (!view || !view.styles) return defaultStyle;
       return view.styles[ifcClass] || defaultStyle;
-    },
-
-    clipFor: function(mode) {
-      var view = views[mode];
-      return (view && view.clip) ? view.clip : null;
     },
 
     contourModeFor: function(mode) {

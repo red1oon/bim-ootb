@@ -286,7 +286,7 @@
           var lf = buildLocation(imp); lf.ad_client_id = self.getAD_Client_ID(); lf.ad_org_id = 0;                                                 // `new MLocation (getCtx (), 0, ...)`: the context's client; its org is forced to 0 by MLocation.beforeSave :721-722
           var locRow = saveNew('c_location', lf); if (!locRow) return;                                                                                              // if (!loc.save ()) continue
           bpl = saveNew('c_bpartner_location', { ad_client_id: bp.ad_client_id, ad_org_id: bp.ad_org_id, c_bpartner_id: bp.c_bpartner_id,                              // new MBPartnerLocation (bp) MBPartnerLocation.java:107-112
-            c_location_id: nz(imp.c_location_id) > 0 ? imp.c_location_id : locRow.c_location_id });                                                                  // :589
+            c_location_id: ML().idSet(nz(imp.c_location_id)) ? imp.c_location_id : locRow.c_location_id });                                                                  // :589
           if (!bpl) return;                                                                                                                                          // if (!bpl.save ()) continue
         }
         imp.c_location_id = bpl.c_location_id; imp.c_bpartner_location_id = bpl.c_bpartner_location_id;                                                              // :594-595

@@ -10,7 +10,7 @@
 <h1>Comm layer POC (CL3)</h1>
 <p id="who">starting…</p>
 <pre id="out"></pre>
-<script src="../../erp/sqljs/sql-wasm.js"></script>
+<script src="../lib/sql-wasm.js"></script>
 <script src="../../erp/kernel_ops.js"></script>
 <script src="../../erp/crud_core.js"></script>
 <script src="../../erp/ad_access.js"></script>
@@ -47,7 +47,7 @@
   function openStore(space) { S = CommStore.open(new SQL.Database(), { SQL: SQL, space: space, self: dev, access: access, tableId: tableId, log: log }); }
   window.CommPOC = {
     init: async function (pipeBase) {
-      SQL = await initSqlJs({ locateFile: function (f) { return '../../erp/sqljs/' + f; } });
+      SQL = await initSqlJs({ locateFile: function (f) { return '../lib/' + f; } });
       adDb = new SQL.Database(new Uint8Array(await (await fetch('../../erp/ad_seed.db')).arrayBuffer()));
       dev = await CommStore.newDevice(); dev.person_uu = crypto.randomUUID();
       pipe = CommPipe.httpPipe(pipeBase, 'folder-http');

@@ -34,10 +34,9 @@ const out = fs.createWriteStream(LOGF); const L = m => { out.write(m + '\n'); if
   await until(erp, () => document.querySelectorAll('.idmp-login-user').length, 120000);
   await erp.locator('.idmp-login-user', { hasText: 'GardenAdmin' }).first().click(); await erp.waitForTimeout(800);
   await erp.locator('.idmp-login-actions button.primary').click();
-  await until(erp, () => document.querySelectorAll('.idmp-adtab').length > 0 && [...document.querySelectorAll('input')].some(e => (e.getAttribute('data-col') || e.name) === 'value' && e.value), 120000);
+  await until(erp, () => (window.IdmpGridTab ? window.IdmpGridTab.tabs().length : 0) > 0 && [...document.querySelectorAll('input')].some(e => (e.getAttribute('data-col') || e.name) === 'value' && e.value), 120000);
   for (const t of ['Project', 'Project Line', 'Phase', 'Phase Line', 'Task', 'Task Line']) {
-    const tab = erp.locator('.idmp-adtab', { hasText: new RegExp('^\\s*' + t + '\\s*$') }).first();
-    if (await tab.count()) { await tab.click(); await erp.waitForTimeout(2500); }
+    if (await require('../../erp/tests/tab_nav.js').goTab(erp, t)) await erp.waitForTimeout(2500);
     const r = await erp.evaluate(() => { const bt = document.body.innerText.replace(/\s+/g, ' ');
       const recs = (bt.match(/[^·]{0,40}· \d+ records?/g) || []).slice(0, 4), nav = (bt.match(/\b\d+ ?(?:\/|of) ?\d+\b/g) || []).slice(0, 6);
       const grid = [...document.querySelectorAll('table.idmp-grid tr[data-i]')].filter(e => e.getBoundingClientRect().width > 0).length;

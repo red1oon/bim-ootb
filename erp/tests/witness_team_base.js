@@ -112,9 +112,9 @@ var ALT_SHA = baseOracle(ALT).sha;
     await sleep(1500);
   }
   var sel = function (c) { return '#idmp-inline-mount select[data-col="' + c + '"]'; };
-  var inp = function (c) { return '#idmp-inline-mount input[data-col="' + c + '"]'; };
+  var inp = function (c) { return '#idmp-inline-mount :is(input,textarea)[data-col="' + c + '"]'; };
   async function toHeaderGrid(w) { var p = pg[w]; if (await p.locator('#idmp-find-ov').count()) { await p.click('#idmp-find-ov [data-find-ok]').catch(function () {}); await sleep(900); }   // Find dialog first, as in legacy
-    await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(900); await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500); }
+    await require('./tab_nav.js').goTab(p, 0); await sleep(900); await require('./legacy_open.js').showAllRows(p, { settle: 300 }); await sleep(500); }
   async function gridPks(w) { return pg[w].evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (tr) { return Number(tr.getAttribute('data-ad-record')); }); }); }
   async function selectRow(w, pk) { await pg[w].evaluate(function (i) { var tr = Array.prototype.filter.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (x) { return Number(x.getAttribute('data-ad-record')) === i; })[0]; if (tr) tr.click(); }, pk);
     await pg[w].waitForSelector('#idmp-inline-mount .cfrow', { timeout: 8000 }).catch(function () {}); await sleep(700); }
@@ -131,7 +131,7 @@ var ALT_SHA = baseOracle(ALT).sha;
       var v = vd[r.op_hash] || {}; return { hash: r.op_hash, mine: r.author_kid === me, type: r.op_type, table: r.target_table, uu: r.target_uu, verdict: v.verdict || null, reason: v.reason || null }; }); }); }
   async function newOrder(w, desc) {
     var p = pg[w], n0 = L[w].length;
-    await p.click('#idmp-tabstrip .idmp-adtab >> nth=0'); await sleep(700);
+    await require('./tab_nav.js').goTab(p, 0); await sleep(700);
     await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
     await p.selectOption(sel('ad_org_id'), '11').catch(function () {}); await sleep(400);
     await p.selectOption(sel('m_warehouse_id'), '103').catch(function () {}); await sleep(300);
@@ -145,12 +145,12 @@ var ALT_SHA = baseOracle(ALT).sha;
   }
   async function addLine(w) {
     var p = pg[w];
-    await p.click('#idmp-tabstrip >> text=Order Line'); await sleep(900);
+    await require('./tab_nav.js').goTab(p, 'Order Line'); await sleep(900);
     await p.click('#idmp-toolbar [data-tb="new"]'); await p.waitForSelector('#idmp-inline-mount .cfrow'); await sleep(700);
     await p.selectOption(sel('m_product_id'), '123'); await sleep(300);
     var qi = p.locator(inp('qtyentered')).first(); await qi.fill('2'); await qi.blur(); await sleep(300);
     var uom = (await p.$$eval(sel('c_uom_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return /^Each/.test(o.t); });
-    var tax = (await p.$$eval(sel('c_tax_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return /^Standard \(104\)/.test(o.t); });
+    var tax = (await p.$$eval(sel('c_tax_id') + ' option', function (o) { return o.map(function (x) { return { v: x.value, t: x.text }; }); })).find(function (o) { return o.t === "Standard"; });
     if (uom) await p.selectOption(sel('c_uom_id'), uom.v); if (tax) await p.selectOption(sel('c_tax_id'), tax.v);
     var pe = p.locator(inp('priceentered')).first(); await pe.fill('61.75'); await pe.blur();
     await p.locator(inp('priceactual')).first().fill('61.75').catch(function () {});

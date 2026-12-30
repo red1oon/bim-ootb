@@ -415,6 +415,7 @@
     if (_wordIndexOf) _wordIndexOf.set(db, ix);
     return ix;
   }
+  var _spaceTypePluralOff = false;   // the witness's RED control (dwSpaceTypePluralOff)
   function _spaceTypeByWords(db, label) {
     var words = String(label).normalize('NFC').toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w && !/^\d+$/.test(w); });
     if (!words.length) return null;
@@ -423,6 +424,9 @@
       var specific = [], generic = null;
       for (var i = words.length - k; i >= 0; i--) {
         var run = words.slice(i, i + k).join('_'), t = ix.to[run];
+        // §PLURAL (prompts/DISC_WALK_SPACE_TYPE_WORDS.md §11): a run that is not a row is tried once without ONE trailing S ("TOILETS" -> the TOILET row;
+        // never "SS", never a run of 3 letters or fewer). Only a row decides: the singular must itself be a type or an alias.
+        if (!t && !_spaceTypePluralOff && run.length > 3 && /[^S]S$/.test(run) && ix.to[run.slice(0, -1)]) { run = run.slice(0, -1); t = ix.to[run]; }
         if (!t) continue;
         if (ix.tail[run]) { if (!generic) generic = t; } else if (specific.indexOf(t) < 0) specific.push(t);
       }
@@ -602,6 +606,7 @@
   // §SCHED-SOURCE §3.9: a federated building carries the same room once per discipline model. One physical room is served once. Same box = plan corners and floor within SPACE_SAME_M;
   // a copy that can be typed is kept over one that cannot. A building whose rooms are all different keeps its list untouched, in order.
   var SPACE_SAME_M = 0.25;
+  var ROOM_ONLY_SHARE = 0.5;   // §ROOM-ONLY (DISC_WALK_SCHEDULE_SOURCE.md §7): "most rooms known" = at least half of the spaces served
   function _oneRoomPerBox(disc, all) {
     if (all.length < 2) return all;
     var keep = [], same = function (a, b) { return Math.abs(a.x0 - b.x0) <= SPACE_SAME_M && Math.abs(a.x1 - b.x1) <= SPACE_SAME_M && Math.abs(a.y0 - b.y0) <= SPACE_SAME_M && Math.abs(a.y1 - b.y1) <= SPACE_SAME_M && Math.abs(a.z0 - b.z0) <= SPACE_SAME_M; };
@@ -611,6 +616,19 @@
     });
     if (keep.length < all.length) console.log(TAG + ' §DW-SPACE-ONE-ROOM disc=' + disc + ' rows=' + all.length + ' rooms=' + keep.length + ' (the same room in several federated models is served once)');
     return keep;
+  }
+  // §L66 (prompts/DXF2BIM_MODELLER_LANE.md): a device the drawing already shows is not placed again. The pairs (device_id -> drawn IFC class + PredefinedType)
+  // are rules data (rule_device_drawn, patches/<rules>.sql); the drawn elements are the building DB's own rows (elements_meta + element_predefined_type, the
+  // extractor's §ELEMENT_PREDEFINED). -> { map: {device: {'Class|TYPE': 1}}, rows: [{g, k, x, y, z, used}] } or { none: why }
+  function _drawnCounts(disc, schedDb, bdb) {
+    var prim = _dbFor(disc), rdb = _hasTable(schedDb, 'rule_device_drawn') ? schedDb : (prim && _hasTable(prim, 'rule_device_drawn') ? prim : null);
+    if (!rdb) return { none: 'no rule_device_drawn in the rules DB' };
+    if (!_hasTable(bdb, 'element_predefined_type')) return { none: 'the building DB states no PredefinedType (no element_predefined_type)' };
+    var map = {}; _rows(rdb, 'SELECT device_id d, ifc_class c, predefined_type p FROM rule_device_drawn').forEach(function (r) { (map[r.d] = map[r.d] || {})[r.c + '|' + String(r.p).toUpperCase()] = 1; });
+    var pos = _hasTable(bdb, 'element_world_bbox') ? 'b.minZ z, (b.minX + b.maxX) / 2 x, (b.minY + b.maxY) / 2 y FROM element_predefined_type t JOIN elements_meta m ON m.guid = t.guid JOIN element_world_bbox b ON b.guid = t.guid'
+      : 't2.center_z z, t2.center_x x, t2.center_y y FROM element_predefined_type t JOIN elements_meta m ON m.guid = t.guid JOIN element_transforms t2 ON t2.guid = t.guid';
+    var rows = _rows(bdb, 'SELECT t.guid g, m.ifc_class c, t.predefined_type p, ' + pos).map(function (r) { return { g: r.g, k: r.c + '|' + String(r.p).toUpperCase(), x: r.x, y: r.y, z: r.z, used: false }; });
+    return { map: map, rows: rows };
   }
   function placeSchedule(disc, bdb, opts) {
     opts = opts || {};
@@ -628,6 +646,8 @@
     // real cross-space overlaps.
     var avoidAll = opts.avoid || [];
     var out = [], refused = {}, skipped = [], used = 0, typed = { exact: 0, alias: 0, word: 0, geometry: 0, none: 0, ambiguous: 0, typedNoSchedule: 0 }, served = [];
+    var DR = _drawnCounts(disc, schedDb, bdb), drawnN = 0;   // §L66
+    if (DR.none) console.log(TAG + ' §SCHED-DRAWN none disc=' + disc + ' (' + DR.none + ')');
     var schedYawN = 0, schedYawMeshN = 0;             // §SCHED-YAW: wall-anchored devices given a mesh-frame yaw (of which: frame measured off the mesh)
     all.forEach(function (sp) {
       var stype = _spaceTypeFor(disc, sp);
@@ -643,6 +663,12 @@
       var spaceStart = out.length;                    // §W7-COLLISION: this space's own placements
       sched.forEach(function (e) {
         var qty = _resolveQty(orderQty, e, area);
+        if (qty > 0 && DR.map && DR.map[e.device_id]) {   // §L66 the drawn ones in this room count as placed, each once
+          var want = DR.map[e.device_id], got = DR.rows.filter(function (r) { return !r.used && want[r.k] && r.x >= sp.x0 && r.x <= sp.x1 && r.y >= sp.y0 && r.y <= sp.y1 && r.z >= sp.z0 - 0.1 && r.z < sp.z1; }).slice(0, qty);
+          if (got.length) { got.forEach(function (r) { r.used = true; }); drawnN += got.length;
+            console.log(TAG + ' §SCHED-DRAWN disc=' + disc + ' device=' + e.device_id + ' space=' + sp.label + ' drawn=' + got.length + ' qty ' + qty + '->' + (qty - got.length) + ' [' + got.map(function (r) { return r.k; }).join(',') + ']');
+            qty -= got.length; }
+        }
         if (qty <= 0) return;
         if (!e.geometry_hash) {                       // LOD400 LAW: no real mesh → REFUSE
           refused[e.device_id] = (refused[e.device_id] || 0) + qty;
@@ -746,6 +772,7 @@
         }
       });
     });
+    if (DR.map) console.log(TAG + ' §SCHED-DRAWN-TOTAL disc=' + disc + ' counted=' + drawnN + ' of drawn mapped rows=' + DR.rows.filter(function (r) { return Object.keys(DR.map).some(function (d) { return DR.map[d][r.k]; }); }).length + ' (a device the drawing shows is not placed again)');
     if (schedYawN) console.log(TAG + ' §SCHED-YAW disc=' + disc + ' wallAnchored=' + schedYawN + ' meshFrameMeasured=' + schedYawMeshN +
       ' ruleDims=' + (schedYawN - schedYawMeshN) + ' (facing → mesh-frame yaw; every consumer reads placement.yaw)');
     console.log(TAG + ' §DW-SPACE-TYPE disc=' + disc + ' spaces=' + all.length + ' exact=' + typed.exact + ' alias=' + typed.alias + ' word=' + typed.word + ' geometry=' + typed.geometry +
@@ -3300,6 +3327,18 @@
       // byte-identical to before (this branch is unreachable there).
       // §SCHED-SOURCE §3.4/§3.5: a source that served nothing is today's measured walk; one that served part keeps the bands for the rest, never twice in a room.
       var srcNone = ps.fromSource && !ps.placements.length, srcPart = ps.fromSource && ps.placements.length > 0 && ps.spacesUsed < ps.spaces;
+      // §ROOM-ONLY (prompts/DISC_WALK_SCHEDULE_SOURCE.md §7, owner 2026-12-19 "normal room only MEP walking"): when the source serves at least
+      // ROOM_ONLY_SHARE of the building's spaces, the rooms are known: the schedule alone, no measured bands for the rest (they are another
+      // building's per-storey density). The unserved spaces are listed, nothing is placed in them. Below the share: rule 5 as before.
+      if (srcPart) {
+        var roShare = (typeof globalThis !== 'undefined' && typeof globalThis.__dwRoomOnlyShare === 'number') ? globalThis.__dwRoomOnlyShare : ROOM_ONLY_SHARE;   // the witness's RED sets it above 1
+        var roKnown = ps.spaces - ((ps.spaceTypes && ps.spaceTypes.none) || 0);   // spaces the walker typed (a room it knows), with or without a row for this discipline
+        if (roKnown >= roShare * ps.spaces) {
+          console.log(TAG + ' §DW-ROOM-ONLY disc=' + disc + ' known=' + roKnown + ' served=' + ps.spacesUsed + ' spaces=' + ps.spaces + ' share=' + (roKnown / ps.spaces).toFixed(2) +
+            ' unserved=' + JSON.stringify((ps.skippedSpaces || []).slice(0, 12)) + ' (no measured bands: the rooms are known)');
+          srcPart = false;
+        }
+      }
       var pm = (ps.noRules || !ps.spaces || srcNone || srcPart) ? placeMeasured(disc, bdb, opts) : null;
       if (srcPart && (pm.noRules || !pm.placements.length)) {
         console.log(TAG + ' §DW-SCHED-MIXED disc=' + disc + ' scheduled=' + ps.placements.length + ' measuredKept=0 measuredDropped=0 (' + (pm.noRules || 'no band placements') + ')');
@@ -3501,7 +3540,7 @@
     spacesOf: spacesOf, placeSchedule: placeSchedule, dwSetRoomTypeConfig: dwSetRoomTypeConfig,
     _spaceTypeFor: _spaceTypeFor, ROOM_TYPE_MEASURED_DISCS: ROOM_TYPE_MEASURED_DISCS,
     dwScheduleSource: dwScheduleSource, dwScheduleSourceFile: dwScheduleSourceFile,
-    _setSpaceTypeWordOff: function (v) { _spaceTypeWordOff = !!v; }, _spaceTypeLastHow: function () { return _spaceTypeHow; },
+    _setSpaceTypeWordOff: function (v) { _spaceTypeWordOff = !!v; }, _setSpaceTypePluralOff: function (v) { _spaceTypePluralOff = !!v; }, _spaceTypeLastHow: function () { return _spaceTypeHow; },
     _shimForDisc: _shimForDisc, _shimForFixture: _shimForFixture, _loadRuleShims: _loadRuleShims,
     _trueMidpoint: _trueMidpoint,
     realBox: realBox,

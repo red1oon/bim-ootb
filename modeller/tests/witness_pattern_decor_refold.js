@@ -32,8 +32,14 @@ const meshState = (t, fids) => t.pg.evaluate((fids) => {
 
 const refold = async (t) => {
   const o = await t.oplog();
-  await t.pg.evaluate(c => window.Bonsai.oplog.scrubTo(c), Math.max(0, o.cur - 1));
-  await t.pg.evaluate(c => window.Bonsai.oplog.scrubTo(c), o.cur);
+  // §FOLD-INCR-WORKER (SPEC_INCREMENTAL_FOLD §3.7 step 4): the scrub's last row on Duplex is a GEOM_CUT, which now re-folds incrementally and
+  // KEEPS T/C's mesh objects (nothing to re-apply → H1/D1 judged nothing: newMesh=false). This witness is about re-applying view state to
+  // REBUILT meshes, so it forces the full replay, as W-FOLD-GPU does.
+  await t.pg.evaluate(() => { window.__foldFull = true; });
+  try {
+    await t.pg.evaluate(c => window.Bonsai.oplog.scrubTo(c), Math.max(0, o.cur - 1));
+    await t.pg.evaluate(c => window.Bonsai.oplog.scrubTo(c), o.cur);
+  } finally { await t.pg.evaluate(() => { window.__foldFull = false; }); }
   await t.sleep(600);
   const o2 = await t.oplog();
   return o.cur + '→' + (o.cur - 1) + '→' + o2.cur;

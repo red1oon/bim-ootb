@@ -78,7 +78,11 @@ else {
     !/PHANTOM — read, never written/.test(ut) && new RegExp('\\.' + anUntied + '\\s*=').test(src));
 }
 check('made-up field zzNotAField__ → nothing at all', S.resolve(index, 'zzNotAField__') === null && S.formatHover(null) === null);
-const aDef = sample.find(r => r.kind === 'definition');
+// The shift-by-one red control needs a definition whose NEXT line does not mention the field: otherwise the shifted index
+// still points at a line naming it and "stale" cannot be the answer (APP._CACHE_MAX_BLOB_BYTES, scene.js:1908-1909, became
+// the first sampled definition when the field count moved to 2117 and made this control fail on a correct index).
+const _nextLineNames = (r) => (fs.readFileSync(path.join(ROOT, r.file), 'utf8').split('\n')[r.line] || '').includes('.' + r.field);
+const aDef = sample.find(r => r.kind === 'definition' && !_nextLineNames(r)) || sample.find(r => r.kind === 'definition');
 const shifted = { root: ROOT, fields: new Map([[aDef.field, Object.assign({}, index.fields.get(aDef.field), { line: aDef.line + 1 })]]) };
 const st = S.resolve(shifted, aDef.field);
 const goodHover = S.formatHover(S.resolve(index, aDef.field));
@@ -102,6 +106,16 @@ check('the bare one-letter spelling counts only in a file that binds it (R5)',
 check('the lowercase spelling counts only in a file that binds it (R6)',
   (S.fieldAt('app' + DOT + 'tm = 1;', 5, 'var ap' + 'p = window.' + G + ';') || {}).field === 'tm'
   && S.fieldAt('app' + DOT + 'tm = 1;', 5, 'const ap' + 'p = express();') === null);
+// G13: the generator ties a name per declaration (its R13); its site list only ADDS to the text gate here
+const unbound = 'function go() { var A' + ' = _A(); }';
+check('a file the text gate cannot tie: the field counts when the generator\'s site list names the line, and not otherwise (red)',
+  (S.fieldAt('  A' + DOT + 'camera = 1;', 6, unbound, f => f === 'camera') || {}).field === 'camera'
+  && S.fieldAt('  A' + DOT + 'camera = 1;', 6, unbound, () => false) === null && S.fieldAt('  A' + DOT + 'camera = 1;', 6, unbound) === null);
+const REFS = require('../lib/app_refs');
+const fake = { fields: { camera: { w: [['viewer/x.js', 3, 'A', 'EXACT', 40]], r: [['viewer/x.js', 9, 'PROBABLE', 90]] } } };
+check('siteAt: a write site gives its certainty, a read site its own, another line nothing',
+  REFS.siteAt(fake, 'viewer/x.js', 3, 'camera') === 'EXACT' && REFS.siteAt(fake, 'viewer/x.js', 9, 'camera') === 'PROBABLE'
+  && REFS.siteAt(fake, 'viewer/x.js', 4, 'camera') === null && REFS.siteAt(fake, 'viewer/x.js', 3, 'nope') === null && REFS.siteAt(null, 'viewer/x.js', 3, 'camera') === null);
 const gen = fs.readFileSync(path.join(ROOT, 'scripts', 'gen_app_surface.js'), 'utf8');
 check('the two binding gates are the generator\'s own, verbatim',
   gen.includes('const BINDS_A = ' + S.BINDS_A + ';') && gen.includes('const BINDS_app = ' + S.BINDS_app + ';'));

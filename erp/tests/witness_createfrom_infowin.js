@@ -16,7 +16,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const logs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => logs.push('PAGEERR ' + e.message)); pg.on('dialog', d => d.accept());
   let gestures = 0, counting = false; const G = (n) => { if (counting) gestures += (n || 1); };
   try {
@@ -42,10 +42,10 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     // a completed Purchase Order of 5 Mulch for Seed Farm (the same set-up as W-FRIENDLY-PURCHASE)
     await openWin(181); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_doctypetarget_id', /^Purchase Order/); await pick('c_bpartner_id', /Seed Farm/); await pick('ad_org_id', /^HQ/);
-    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · C_OrderLine"]'); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
+    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
     await pick('m_product_id', /Mulch/); await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
-    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · C_Order"]'); await pg.waitForTimeout(1000);
-    await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
+    await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const po = (await tip("SELECT c_order_id AS i, documentno AS d, docstatus AS s FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
     if (!po || po.s !== 'CO') { incon++; console.log('  INCONCLUSIVE no Purchase Order reached CO ' + JSON.stringify(po)); return; }
     const pol = await tip("SELECT c_orderline_id AS id, qtyordered AS q FROM c_orderline WHERE c_order_id=" + po.i);
@@ -59,7 +59,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const btn = '#idmp-content [data-proc-btn="CreateLinesFrom"]'; const hasBtn = await pg.waitForSelector(btn, { timeout: 8000 }).then(() => true, () => false);
     J('I0', 'the Material Receipt form carries the Create-lines-from Button (a Button column with AD_InfoWindow_ID, no AD_Process on the column)', hasBtn, JSON.stringify(rc));
     if (!hasBtn) return;
-    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin', { timeout: 8000 }).then(() => true, () => false);
+    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin .idmp-dlg', { timeout: 8000 }).then(() => true, () => false);
     J('I1', 'the Button opens Info Window 200022 "Create lines from Shipment/Receipt"', opened && /Create lines from/i.test(await pg.textContent('#idmp-infowin').catch(() => '')), '');
     if (!opened) return;
     const procBtn = '#idmp-infowin [data-infoproc]'; const dis0 = await pg.$eval(procBtn, e => e.disabled).catch(() => null);
@@ -77,11 +77,9 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const dis1 = await pg.$eval(procBtn, e => e.disabled); J('I3b', 'ticking a row ENABLES the process button', dis1 === false, 'disabled=' + dis1);
     await pg.fill('#idmp-infowin tbody tr:first-child [data-edit="Qty"]', '3'); G();
     await hc(procBtn); await pg.waitForTimeout(1500);
-    const dlg = await pg.waitForSelector('#idmp-procdlg', { timeout: 10000 }).then(() => true, () => false);
-    J('I3c', 'the process opens its parameter dialog (M_InOut_ID from the record, M_Locator_ID by its @SQL= default)', dlg, '');
-    const para = await pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-procdlg [data-para]')).map(e => e.getAttribute('data-para') + '=' + e.value));
-    console.log('§CFIW params ' + JSON.stringify(para));
-    await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500);
+    // ShowHelp S: legacy starts it silently with the defaults, no parameter dialog in between (AbstractProcessDialog.java:273-280; bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §LF-PROCDLG)
+    const self = () => logs.filter(l => /^§PROC_DIALOG proc=200141 showhelp=S starts by itself/.test(l)); for (let i = 0; i < 50 && !self().length; i++) await pg.waitForTimeout(200);
+    J('I3c', 'the process starts silently with its defaults (M_InOut_ID from the record), as ShowHelp S says: no parameter dialog', self().length === 1 && /"M_InOut_ID":"-?\d+"/.test(self()[0]) && !(await pg.$('#idmp-procdlg [data-proc-run]')), self().join(' ').slice(0, 200));
     const okb = await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false); if (okb) await hc('#idmp-procdlg [data-procdlg-ok]');
     await pg.waitForTimeout(1500); counting = false;
     const hdr = (await tip("SELECT c_order_id AS o, docstatus AS s FROM m_inout WHERE m_inout_id=" + rc.id))[0];

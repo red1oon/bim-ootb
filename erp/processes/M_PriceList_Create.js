@@ -63,7 +63,18 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       else if ('S' === base) dd = num(std);
       else if ('X' === base) dd = num(limit);
       else if ('F' === base) calc = fix;
-      else if ('P' === base) { MT.dep(trx, 'M_PriceList_Create.calculate base ProductCost :428-441 needs ProductCost.getProductCosts (costing engine) — costs treated as null'); calc = null; }
+      else if ('P' === base) {                                                       // :407-418 LIST_BASE_ProductCost (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP-PLC-COSTBASE)
+        var NODE = typeof module !== 'undefined' && module.exports, G = typeof window !== 'undefined' ? window : globalThis;
+        var MC = NODE ? require('../model_cost') : G.ModelCost, MM = NODE ? require('../model_master') : G.ModelMaster;
+        var as = MM.clientAcctSchemas(trx, this.m_plv.getAD_Client_ID())[0];      // MClientInfo.get(ctx, AD_Client_ID).getMAcctSchema1()
+        var product = trx.get('m_product', M_Product_ID);
+        // new ProductCost(ctx, M_Product_ID, 0, trx).setQty(ONE).getProductCosts(as, plv.AD_Org_ID, null, 0, false) = the 8-arg form (null, null, false), ProductCost.java:309-313
+        var costs = (product && as) ? MC.getProductCosts(trx, product, 0, as, this.m_plv.getAD_Org_ID(), null, BD.ONE, 0, false, null, null, false) : null;
+        if (costs == null || MT.bd(costs).signum() === 0) {                          // zero costs OK
+          if (product && product.isstocked === 'Y') A.RUNTIME.log('§PLC-NOCOST No Costs for ' + product.name);   // log.log(Level.WARNING, "No Costs for " + product.getName())
+        }
+        calc = costs == null ? null : MT.bd(costs);                                  // non-null → AddAmt/Discount below are NOT applied (:420-425 only when calc == null)
+      }
       else throw new Error('Unknown Base=' + base);                                  // IllegalArgumentException
       if (calc == null) {                                                            // :444-452
         if (add.signum() !== 0) dd += num(add);

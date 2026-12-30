@@ -858,7 +858,7 @@
   // (4D_BAR_MODEL.md line 693: "No witness exercises the LIVE call sites").
   //
   // ROUTED THROUGH loadJsonWithOverrides so a Settings edit (json_4d_template) applies, exactly
-  // as grid_drag.js does for json_grid_rules — one convention, not a second loader.
+  // as grid_overlay.js does for json_grid_rules — one convention, not a second loader.
   //
   // NULL IS THE SAFE FALLBACK, BY CONSTRUCTION: materializeZones ignores an absent opts.template
   // and runs the legacy zone path byte-identically, so a fetch failure degrades to today's

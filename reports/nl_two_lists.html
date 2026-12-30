@@ -91,13 +91,13 @@ code { font-family: var(--mono); font-size: 12px; }
   "Recent" reads this browser's own question log (<code>bim_nlp_use_v1</code>, shared with the viewer on this site; it never leaves the browser). The band's scale: red = no elements, then up a log scale to violet = every element of the building.
   The menu, band and voice snap are <b>prototypes</b> of <code>prompts/NLP_GUIDED_CATEGORIES.md</code> §G14; nothing here is wired into the viewer yet.
 </footer>
-<script src="../viewer/lib/sql-wasm.js"></script>
+<script src="../common/lib/sql-wasm.js"></script>
 <script src="../viewer/decoder.js"></script>
 <script>
 (async function () {
   'use strict';
   const D = window.BimDecoder, $ = id => document.getElementById(id);
-  const SQL = await initSqlJs({ locateFile: f => '../viewer/lib/' + f });
+  const SQL = await initSqlJs({ locateFile: f => '../common/lib/' + f });
   const res = await fetch('../buildings/HHS_Office_Federated_extracted.db'), total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
   for (;;) { const c = await rd.read(); if (c.done) break; parts.push(c.value); got += c.value.length;
     $('q').placeholder = 'Loading the building… ' + (total ? Math.round(100 * got / total) + '%' : (got / 1048576).toFixed(0) + ' MB'); }

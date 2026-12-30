@@ -167,8 +167,9 @@ function candidates(root, app, o) {
   const fails = [], readers = [], skipped = [];
   for (const mod of m.modules) {
     const f = mod.file;
-    if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(f) || !/\.m?js$/.test(f) || SKIP.test(f) || !fs.existsSync(path.join(root, f))) { skipped.push(f); continue; }   // B3-OUT: a tag for a file that is not on disk (index.html's viewer/bonsai_kernel.js) has nothing to read
-    const src = fs.readFileSync(path.join(root, f), 'utf8'), x = facts(src, { module: /\.mjs$/.test(f) });
+    const rf = require('./lib/manifest_source.js').moduleFile(root, f);   // J6-L3 (bim-ootb #4243): the served sw.js is read from its committed source, so the edges do not depend on whether it was generated
+    if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(f) || !/\.m?js$/.test(f) || SKIP.test(f) || !fs.existsSync(path.join(root, rf))) { skipped.push(f); continue; }   // B3-OUT: a tag for a file that is not on disk (index.html's viewer/bonsai_kernel.js) has nothing to read
+    const src = fs.readFileSync(path.join(root, rf), 'utf8'), x = facts(src, { module: /\.mjs$/.test(f) });
     if (!x) { fails.push('cannot parse ' + f); continue; }
     readers.push({ id: f, file: f, dir: P.dirname(f), x, mod });
   }

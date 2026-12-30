@@ -84,6 +84,14 @@
     if (!noRefresh) { try { await T.refreshPeople(); } catch (e) {} }
     UI.render(box, T);
   }
+  // SPEC_COORDINATION §C6 (W-PQ-BADGE): each device's locks, as the host read them from the stored grants (common/comm/team_locks.js). Display only.
+  function locksHtml(st) {
+    var L = st.locks; if (!L || !L.devices || !L.devices.length) return '';
+    return '<div id="tp-locks" style="margin-top:6px;font-size:12px"><div style="color:#555">Devices and their locks (key period ' + L.epoch + ')</div>' +
+      L.devices.map(function (d) { return '<div class="tp-lock" data-kid="' + esc(d.kid) + '" data-locks="' + (d.locks == null ? '' : d.locks) + '" style="padding:2px 0"><b style="font-family:ui-monospace,monospace">' + esc(d.code || d.kid.slice(0, 8)) + '</b>' +
+        (d.self ? ' (this device)' : '') + ' · <span class="tp-lock-badge" style="color:' + (d.locks === 2 ? '#137a3a' : d.locks === 1 ? '#8a6d00' : '#666') + '">' + esc(d.badge) + '</span>' + (d.why ? ' <span style="color:#888">(' + esc(d.why) + ')</span>' : '') + '</div>'; }).join('') +
+      (L.adminNote ? '<div id="tp-locks-admin" style="color:#8a6d00;margin-top:4px">' + esc(L.adminNote) + '</div>' : '') + '</div>';
+  }
   // §13.9 pairing inside the panel (no phone page): Start a team · invite · Join · requests + role · Approve. Host-neutral: only TeamSync's pairing calls.
   async function renderPair(w) {
     var T = host(), sec = w.querySelector('#tp-pairsec'); if (!sec) return;
@@ -93,7 +101,7 @@
     if (!st.space) html += '<div>This browser is not in a team yet.</div>' +
       (many ? '<div id="tp-planbox" style="margin-top:8px"><div style="font-weight:600">Kind of team</div>' + pc.map(function (c) { return '<label style="display:block;min-height:44px"><input type="radio" name="tp-plan" value="' + esc(c.id) + '"' + (c.selected ? ' checked' : '') + ' style="width:20px;height:20px;margin-right:8px"><b>' + esc(c.label) + '</b>' + (c.hint ? ' <span style="color:#666">— ' + esc(c.hint) + '</span>' : '') + '</label>'; }).join('') + '</div>' : '') + B('tp-found', 'Start a team') +
       '<div style="margin-top:8px">or join one:<input id="tp-inv" style="width:100%;min-height:40px" placeholder="invite (64 characters) — or open the invite link" value="' + esc(inv) + '"></div>' + B('tp-join', 'Join');
-    else if (st.enrolled) html += '<div id="tp-paired" style="color:#137a3a">✓ Paired · team devices ' + st.devices + ' · this device ' + esc(st.code) + (st.founder ? ' · founder' : '') + '</div>' +
+    else if (st.enrolled) html += '<div id="tp-paired" style="color:#137a3a">✓ Paired · team devices ' + st.devices + ' · this device ' + esc(st.code) + (st.founder ? ' · founder' : '') + '</div>' + locksHtml(st) +
       (many && st.plan ? '<div id="tp-plan" style="margin-top:6px">Kind of team: <b>' + esc((pc.filter(function (c) { return c.id === st.plan; })[0] || { label: st.plan }).label) + '</b> <span style="color:#666">· chosen when the team was started; it cannot be changed</span></div>' : '') +
       (st.founder ? '<div style="margin-top:6px">Invite link for another user or device:<input id="tp-link" readonly style="width:100%;min-height:40px" value="' + esc(T.inviteLink()) + '"></div>' + B('tp-req', 'Check join requests') + '<div id="tp-reqs"></div>' : '') + B('tp-leave', 'Leave this team');
     else html += '<div id="tp-wait">Your device code — tell it to the team founder: <b id="tp-code" style="font:600 20px ui-monospace,monospace;letter-spacing:2px">' + esc(st.code) + '</b></div><div>Waiting for approval — then press Visit.</div>' + B('tp-visit', 'Visit') + B('tp-leave', 'Leave');

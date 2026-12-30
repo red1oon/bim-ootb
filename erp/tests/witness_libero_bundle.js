@@ -4,7 +4,7 @@
 // ⚠ DO NOT REMOVE — W-LIBERO-BUNDLE (spec prompts/mfg/LIBERO_BUNDLE_SLICE1_SPEC.md). READ THE LOG after every run: verdict = §LIBERO-VERDICT; the exit code alone is not evidence.
 // THE ISSUE it proves/disproves: the Libero Manufacturing layer as a LAZY bundle (a) contributes no CODE while STARTING (only its 2Pack menu rows, so the trigger is reachable), (b) wakes on its first consumer, (c) when active makes ModelLayer.save of a pp_order write the child rows the Java
 //   writes (pp_order_bom, pp_order_bomline, pp_mrp) through Trx, (d) when stopped leaves the base byte-identical with the data kept.  Oracle: the Libero Java (cites in libero_pporder.mjs) + the 2008 seed rows WHERE they agree;
-//   every divergence between source and seed is printed as §LIBERO-SEED-DELTA and must be one of the declared three. Breaks (MUST exit 1): LIBERO_BREAK=uom|bomuse|eager|nostop|mrpfinish|mrpdelete|cycles|explodetwice
+//   every divergence between source and seed is printed as §LIBERO-SEED-DELTA and must be one of the declared three. Breaks (MUST exit 1): LIBERO_BREAK=handmenu|uom|bomuse|eager|nostop|mrpfinish|mrpdelete|cycles|explodetwice
 'use strict';
 var fs = require('fs'), path = require('path');
 if (!global.window) global.window = {};
@@ -71,6 +71,7 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   check('L0b base carries no EE01 menu rows (upstream ships them disabled) and no pp_order hooks', base.menu === 0 && !ML.MODEL.pp_order && !(MV.REGISTRY.pp_order && MV.REGISTRY.pp_order.AFTER_NEW), { menu: base.menu });
 
   // L1 install + START lazily
+  if (BREAK === 'handmenu') { var M0 = (await import(URL)).manifest; M0.dictionary[0].rows = M0.dictionary[0].rows.filter(function (r) { return [53014, 53052, 53053, 53055, 53074, 53082, 53059].indexOf(Number(r.ad_menu_id)) >= 0; }); }   // the old 7-row hand list
   mute(); await reg.installBundle(URL); var st = await reg.startBundle('org.idempiere.mfg'); if (BREAK === 'eager') await reg.need({ activateId: 'org.idempiere.mfg' }); unmute();
   var d1 = dump(), g1 = reg.get('org.idempiere.mfg');
   _log('§LIBERO-L1 after START: state=' + g1.state + ' policy=' + g1.activation + ' hash=' + d1.h + ' (baseline ' + base.h + ') hasPending(window 53009)=' + reg.hasPending({ window: 53009 }) + ' hasPending(table pp_order)=' + reg.hasPending({ table: 'pp_order' }));
@@ -78,6 +79,21 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   var act1 = {}; q("SELECT ad_menu_id AS id FROM ad_menu WHERE isactive='Y' AND ad_menu_id IN (53014,53052,53053,53055,53074,53082)").forEach(function (r) { act1[r.id] = 1; });
   _log('§LIBERO-L1b STARTING: code registries identical to baseline=' + codeSame + ' | menu rows staged at START (2Pack part)=' + dj.menu.length + ' so the lazy window trigger is reachable before any code ran');
   check('L1 started LAZY: STARTING, NO code contributed (models/validators/doc classes == baseline), the 6 menu rows staged (the trigger is reachable), pending on window 53009 and table pp_order', g1.state === 'STARTING' && codeSame && dj.menu.length === 6 && Object.keys(act1).length === 6 && reg.hasPending({ window: 53009 }) && reg.hasPending({ table: 'PP_Order' }) && (BREAK !== 'eager'), { state: g1.state, codeSame: codeSame, menu: dj.menu.length });
+
+  // L1m (FIX 2026-12-19, SLICE1 spec "the WHOLE legacy Libero menu"): legacy with Libero shows the 88 rows of Manufacturing Management (53014 + subtree, tree 10), all active (pilot,
+  //   measured). Judged from the SEED's own tree (independent of the bundle's list): every subtree row is active after START except the leaves the bundle names as skipped (their
+  //   target absent from the seed), and every active leaf reaches 53014 through active folders; the sequel's three windows open their window.
+  var sub = [53014], seen = { 53014: 1 }; for (var si = 0; si < sub.length; si++) q('SELECT node_id AS n FROM ad_treenodemm WHERE ad_tree_id=10 AND parent_id=?', [sub[si]]).forEach(function (r) { if (!seen[r.n]) { seen[r.n] = 1; sub.push(Number(r.n)); } });
+  var SKIPM = ((await import(URL)).MENU_SKIPPED || []).map(function (x) { return Number(x.ad_menu_id); });
+  var actM = {}; q("SELECT ad_menu_id AS id, issummary AS s, action AS a, ad_window_id AS w FROM ad_menu WHERE isactive='Y' AND ad_menu_id IN (" + sub.join(',') + ')').forEach(function (r) { actM[r.id] = r; });
+  var parM = {}; q('SELECT node_id AS n, parent_id AS p FROM ad_treenodemm WHERE ad_tree_id=10 AND node_id IN (' + sub.join(',') + ')').forEach(function (r) { parM[r.n] = Number(r.p); });
+  var unreach = Object.keys(actM).filter(function (id) { var c = Number(id), g = 0; while (c !== 53014 && g++ < 12) { c = parM[c]; if (!actM[c]) return true; } return c !== 53014; });
+  var missing = sub.filter(function (id) { return !actM[id] && SKIPM.indexOf(id) < 0; });
+  var skipOk = SKIPM.every(function (id) { return sub.indexOf(id) >= 0 && !actM[id]; });
+  var films = [[53018, 53004], [53020, 53005], [53032, 53007]].map(function (x) { return x[0] + '->' + (actM[x[0]] && actM[x[0]].a === 'W' && Number(actM[x[0]].w) === x[1] ? x[1] : 'absent'); });
+  _log('§LIBERO-L1m subtree=' + sub.length + ' active=' + Object.keys(actM).length + ' skipped(named)=' + SKIPM.length + ' missing=' + JSON.stringify(missing.slice(0, 12)) + ' unreachable=' + JSON.stringify(unreach) + ' films=' + films.join(','));
+  check('L1m the WHOLE legacy Libero menu is staged at START: 88 subtree rows = 78 active + 10 named skips, every active leaf reachable, Manufacturing Resource / Workflows / Product Planning Data open their windows',
+    sub.length === 88 && Object.keys(actM).length === 78 && SKIPM.length === 10 && skipOk && !missing.length && !unreach.length && films.every(function (f) { return !/absent/.test(f); }), { sub: sub.length, act: Object.keys(actM).length, missing: missing.length, unreach: unreach });
 
   // L2 DEMAND: the window opens
   mute(); var act = await reg.need({ window: 53009 }); unmute();
@@ -92,7 +108,7 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   // L3 EXPLOSION - scenario A: QtyEntered unset (single explosion); inputs = the two legacy orders
   var LEG = [{ doc: '8000', oid: 50000, bom: 50004, product: 136 }, { doc: '8001', oid: 50001, bom: 50005, product: 50007 }], SKIP = /^(pp_order_bom_id|pp_order_bomline_id|pp_order_id|pp_mrp_id|pp_order_bom_uu|pp_order_bomline_uu|pp_mrp_uu|created|createdby|updated|updatedby|pp_order_bomline_id|pp_order_workflow_id|pp_order_node_id|pp_order_nodenext_id|pp_order_next_id|pp_order_node_product_id|pp_order_node_asset_id|pp_order_node_uu|pp_order_workflow_uu)$/;
   var NULL0 = 'an unset quantity stays NULL: the X_ ctor defaults are commented out in the source and the reference Postgres has no column DEFAULT (information_schema, 2026-10-15); the 2008 seed holds 0';
-  var DELTA = { 'pp_order_bomline.qtyrequiered': 'source rounds QtyRequired to the UOM StdPrecision (MPPOrderBOMLine.setQtyRequired :330, beforeSave :163-168); the 2008 seed holds 8 dp', 'pp_order_bom.bomuse': 'source copies BOMUse from the template (MPPOrderBOM ctor :70-93); the 2008 seed holds M',
+  var DELTA = { 'pp_order_bomline.m_attributesetinstance_id': 'source copies the ASI through the Java getter (null -> 0) and setter (0 kept): MEASURED 2026-12-19 on the pilot (Libero bundle 411, BOM 50004, makedoc rolled back) -> 0 on both lines; the 2008 seed holds null', 'pp_order_bomline.qtyrequiered': 'source rounds QtyRequired to the UOM StdPrecision (MPPOrderBOMLine.setQtyRequired :330, beforeSave :163-168); the 2008 seed holds 8 dp', 'pp_order_bom.bomuse': 'source copies BOMUse from the template (MPPOrderBOM ctor :70-93); the 2008 seed holds M',
     'pp_order_bom.documentno': 'source setDocumentNo(bom.getValue()) (MPPOrderBOM ctor :89); the 2008 seed holds a sequence number', 'pp_order_bomline.qtyentered': 'source setQtyEntered(getQtyEntered()) writes 0 for an unset value (beforeSave :163), overriding the DB DEFAULT 1; the 2008 seed holds 1',
     'pp_order_bomline.qtydelivered': NULL0, 'pp_order_bomline.qtypost': NULL0, 'pp_order_bomline.qtyreject': NULL0, 'pp_order_bomline.qtyscrap': NULL0,
     'pp_order_bomline.qtyreserved': 'source reserveStock() books QtyReserved = QtyRequired - Reserved - Delivered for a STOCKED product (MPPOrderBOMLine :519-543, called from beforeSave :171-175); the 2008 seed holds 0',
@@ -142,7 +158,7 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   check('L3 explosion: both legacy orders re-created through ModelLayer.save -> bom 1 + lines 2 each; every field equals the legacy row or is one of the declared source-vs-seed deltas; population not empty', cmp > 40 && undeclared.length === 0 && created['8000'] && created['8000'].boms === 1 && created['8000'].lines === 2 && created['8001'].lines === 2 && created['8000'].wf === 1 && created['8000'].nodes === 1 && created['8000'].wfStart, { cmp: cmp, undeclared: undeclared.slice(0, 6), created: created });
   var wdn = q('SELECT documentno FROM pp_order_workflow WHERE pp_order_id=?', [created['8000'].order.pp_order_id])[0];
   check('L3d routing snapshot: 1 PP_Order_Workflow + 1 PP_Order_Node per order, workflow start node = the order node of AD_WF_Node 50092, DocumentNo assigned from the sequence (' + (wdn && wdn.documentno) + ')', created['8000'].wf === 1 && created['8000'].nodes === 1 && created['8000'].wfStart && wdn && wdn.documentno != null && wdn.documentno !== '', { wf: created['8000'].wf, nodes: created['8000'].nodes, start: created['8000'].wfStart, doc: wdn });
-  check('L3b the declared deltas are the MEASURED ones (qtyrequiered, bomuse, qtyentered seen on the lines/header) - a delta that never occurs is not a delta', ['pp_order_bomline.qtyrequiered', 'pp_order_bom.bomuse', 'pp_order_bom.documentno'].every(function (k) { return deltaSeen[k]; }), Object.keys(deltaSeen));
+  check('L3b the declared deltas are the MEASURED ones (qtyrequiered, bomuse, qtyentered seen on the lines/header) - a delta that never occurs is not a delta', ['pp_order_bomline.qtyrequiered', 'pp_order_bom.bomuse', 'pp_order_bom.documentno', 'pp_order_bomline.m_attributesetinstance_id'].every(function (k) { return deltaSeen[k]; }), Object.keys(deltaSeen));
   var kg = q("SELECT qtyrequiered FROM pp_order_bomline WHERE pp_order_id=? AND line=10", [created['8000'].order.pp_order_id])[0];
   check('L3c spot value from the Java formula: 100 x 50 / (1-1%) = 5050.50505051 -> UOM kilogram precision 2 -> 5050.51 (source), Each precision 0 line -> 100', kg && Number(kg.qtyrequiered) === 5050.51 && Number(q("SELECT qtyrequiered FROM pp_order_bomline WHERE pp_order_id=? AND line=20", [created['8000'].order.pp_order_id])[0].qtyrequiered) === 100, kg);
 
@@ -211,6 +227,14 @@ function djb(s) { var a = 5381; for (var i = 0; i < s.length; i++) a = ((a << 5)
   mute(); var rE = saveOrder({ ad_client_id: 11, ad_org_id: 50006, documentno: 'X-eff', m_product_id: 136, pp_product_bom_id: 50004, ad_workflow_id: 50017, qtyordered: 10, m_warehouse_id: 50002, c_uom_id: 100, datestartschedule: '2008-08-16 00:00:00', datepromised: '2008-08-17 00:00:00' }); unmute();
   var effOrder = q("SELECT pp_order_id FROM pp_order WHERE documentno='X-eff'")[0], effLines = effOrder ? q('SELECT line FROM pp_order_bomline WHERE pp_order_id=?', [effOrder.pp_order_id]).length : -1; db.run("UPDATE pp_product_bomline SET validto=? WHERE pp_product_bomline_id=?", [bl.validto, bl.id]);
   check('L5e a BOM line expired before the order start is skipped (isValidFromTo): 1 of 2 lines exploded', rE.ok && effLines === 1, { ok: rE.ok, effLines: effLines, err: rE.error });
+  // L3n (2026-12-19, bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §12.5 (e2)): a product BOM line saved without QtyBatch / Assay / Forecast (null) - new MPPOrderBOMLine copies them
+  //   through the Java getters, which answer Env.ZERO for a null BigDecimal (setQtyBatch(bomLine.getQtyBatch()) :87), so the order line gets 0 and PP_Order_BOMLine.QtyBatch NOT NULL holds.
+  //   MEASURED on legacy (pilot iDempiere 13 + Libero bundle 411, oracle makedoc rolled back, line 50011 nulled then restored): qtybatch "0.0", assay "0.0", forecast "0.0", the order saved.
+  var nl = q('SELECT qtybatch, assay, forecast FROM pp_product_bomline WHERE pp_product_bomline_id=50011')[0]; db.run('UPDATE pp_product_bomline SET qtybatch=NULL, assay=NULL, forecast=NULL WHERE pp_product_bomline_id=50011');
+  mute(); var rNl = saveOrder({ ad_client_id: 11, ad_org_id: 50006, documentno: 'X-nulls', m_product_id: 136, pp_product_bom_id: 50004, ad_workflow_id: 50017, qtyordered: 10, m_warehouse_id: 50002, c_uom_id: 100, datestartschedule: '2008-08-16 00:00:00', datepromised: '2008-08-17 00:00:00' }); unmute();
+  db.run('UPDATE pp_product_bomline SET qtybatch=?, assay=?, forecast=? WHERE pp_product_bomline_id=50011', [nl.qtybatch, nl.assay, nl.forecast]);
+  var nlo = q("SELECT pp_order_id FROM pp_order WHERE documentno='X-nulls'")[0], nll = nlo ? q('SELECT qtybatch, assay, forecast FROM pp_order_bomline WHERE pp_order_id=? AND m_product_id=50013', [nlo.pp_order_id])[0] : null;
+  check('L3n null QtyBatch/Assay/Forecast on the product BOM line -> the order saves and its line carries 0 (Java getter = Env.ZERO; legacy measured "0.0")', rNl.ok && !!nll && Number(nll.qtybatch) === 0 && nll.qtybatch != null && Number(nll.assay) === 0 && nll.assay != null && Number(nll.forecast) === 0 && nll.forecast != null, { ok: rNl.ok, error: rNl.error || rNl.msg, line: nll });
 
   // L6 the faithful quirk: QtyEntered set on a NEW order -> explosion runs twice (changed-branch + new-record branch)
   mute(); var rD = saveOrder({ ad_client_id: 11, ad_org_id: 50006, documentno: 'X-dbl', m_product_id: 136, pp_product_bom_id: 50004, ad_workflow_id: 50017, qtyordered: 100, qtyentered: 100, m_warehouse_id: 50002, c_uom_id: 100, datestartschedule: '2008-08-16 00:00:00', datepromised: '2008-08-17 00:00:00' }); unmute();

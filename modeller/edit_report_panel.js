@@ -24,6 +24,7 @@
     document.head.appendChild(s);
   }
   function fmtDelta(d) { return d > 0 ? '+' + d : d < 0 ? '−' + (-d) : '0'; }
+  function lineName(id) { var G = window.Bonsai && window.Bonsai.grid; return G && G.nameOf && /^g[xy]\d+$/.test(id) ? G.nameOf(id) : id; }   // the bubble's name (C1), as the status line says it
   function render(r) {
     css();
     if (!el) { el = make('div'); el.id = 'edit-report'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -32,14 +33,13 @@
     left.appendChild(make('div', 'er-title', 'WHAT THIS EDIT DID'));
     var dtxt = (c.delta >= 0 ? '+' : '−') + Math.abs(c.delta).toFixed(2) + ' m';
     if (c.kind === 'block-shift') {
-      left.appendChild(make('div', 'er-what', 'Grid ' + c.grid + ' and the ' + (c.lines - 1) + ' lines after it moved ' + dtxt));
+      left.appendChild(make('div', 'er-what', 'Grid ' + lineName(c.grid) + ' and the ' + (c.lines - 1) + ' lines after it moved ' + dtxt));
       left.appendChild(make('div', 'er-scope', c.moved + ' moved, ' + c.stretched + ' stretched, ' + c.riders + ' carried along, ' + c.left.count + ' crossing the line did not follow. One change, can undo.'));
     } else {
-      left.appendChild(make('div', 'er-what', 'Grid ' + c.grid + ' moved ' + dtxt));
+      left.appendChild(make('div', 'er-what', 'Grid ' + lineName(c.grid) + ' moved ' + dtxt));
       left.appendChild(make('div', 'er-scope', c.recomposed + ' recomposed, ' + c.riders + ' carried along. One change, can undo.'));
     }
-    var x = make('button', 'er-x', '×'); x.title = 'Close'; x.setAttribute('aria-label', 'Close report'); x.onclick = hide;
-    head.appendChild(left); head.appendChild(x); el.appendChild(head);
+    closer(head, left);
 
     var t = make('table'), hr = make('tr');
     ['Checked', 'Before', 'After', ''].forEach(function (h) { hr.appendChild(make('th', '', h)); }); t.appendChild(hr);
@@ -77,13 +77,57 @@
     var prelim = r.rows.map(function (q) { return q.id.indexOf('span') === 0 && q.state === 'JUDGED' ? q.note : ''; }).filter(Boolean)[0];
     if (prelim) el.appendChild(make('div', 'er-note', prelim));
 
-    var btn = make('button', 'er-nc', 'NOT checked: ' + r.notChecked.length + ' items ▾'), ul = make('ul');
-    r.notChecked.forEach(function (n) { ul.appendChild(make('li', '', n)); });
+    notChecked(r.notChecked);
+    el.style.display = 'block';
+  }
+  function closer(head, left) { var x = make('button', 'er-x', '×'); x.title = 'Close'; x.setAttribute('aria-label', 'Close report'); x.onclick = hide; head.appendChild(left); head.appendChild(x); el.appendChild(head); }
+  function notChecked(list) {
+    var btn = make('button', 'er-nc', 'NOT checked: ' + list.length + ' items ▾'), ul = make('ul');
+    list.forEach(function (n) { ul.appendChild(make('li', '', n)); });
     ul.style.display = 'none'; btn.setAttribute('aria-expanded', 'false');
     btn.onclick = function () { open = !open; ul.style.display = open ? 'block' : 'none'; btn.setAttribute('aria-expanded', String(open)); };
     el.appendChild(btn); el.appendChild(ul);
+  }
+  // SPEC_STAIRS.md §3b: a drawn element that was placed and flagged (EditReport.placed). The record's own words, nothing computed.
+  function placed(r) {
+    css();
+    if (!el) { el = make('div'); el.id = 'edit-report'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = ''; open = false;
+    var head = make('div', 'er-head'), left = make('div'), cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    left.appendChild(make('div', 'er-title', 'WHAT THIS EDIT DID')); left.appendChild(make('div', 'er-what', r.change.what)); left.appendChild(make('div', 'er-scope', 'One change, can undo.'));
+    closer(head, left);
+    if (r.flags.length) {
+      el.appendChild(make('div', 'er-sec', 'DOES NOT FIT (IT STANDS AS PLACED)'));
+      r.flags.forEach(function (f) { var d = make('div', 'er-new orange'); d.dataset.row = f.id; d.appendChild(make('span', '', cap(f.label))); el.appendChild(d); });
+    }
+    if (r.done.length) {
+      el.appendChild(make('div', 'er-sec', 'DONE WITH IT'));
+      r.done.forEach(function (f) { var d = make('div', 'er-new'); d.dataset.row = f.id; d.appendChild(make('span', '', f.label)); el.appendChild(d); });
+    }
+    if (r.judged) el.appendChild(make('div', 'er-note', r.judged));
+    notChecked(r.notChecked);
     el.style.display = 'block';
   }
+  // SPEC_MOVE_GRID §9: the rooms the edit closed, added when they are counted, above the list of what was not checked
+  function rooms(R) {
+    if (!el || el.style.display === 'none') return;
+    var box = make('div'), foot = el.querySelector(':scope > .er-nc'); box.dataset.row = 'rooms'; box.appendChild(make('div', 'er-sec', 'ROOMS'));
+    if (R.state !== 'JUDGED') box.appendChild(make('div', 'er-note', 'Not judged: ' + R.reason));
+    else {
+      box.appendChild(make('div', 'er-note', 'Closed rooms ' + R.before + ' → ' + R.after + (R.lost.length ? '' : ', none lost') + (R.gained.length ? ', new: ' + R.gained.length : '')));
+      R.lost.slice(0, 8).forEach(function (q) { var d = make('div', 'er-new orange'); d.appendChild(make('span', '', 'Lost: ' + q.name)); d.appendChild(make('b', '', q.area + ' m²')); box.appendChild(d); });
+      if (R.lost.length > 8) box.appendChild(make('div', 'er-note', (R.lost.length - 8) + ' more rooms lost.'));
+    }
+    el.insertBefore(box, foot);
+  }
+  // SPEC_MOVE_GRID §10.4: the services the edit left behind, with the ONE button that walks them again
+  function stale(list, again) {
+    if (!el || el.style.display === 'none') return;
+    var box = make('div'), b = make('button', 'er-nc', 'Walk them again'); box.dataset.row = 'stale'; box.appendChild(make('div', 'er-sec', 'OUT OF DATE'));
+    list.forEach(function (s) { var d = make('div', 'er-new orange'); d.appendChild(make('span', '', s.disc + ': placed before this edit')); d.appendChild(make('b', '', String(s.n))); box.appendChild(d); });
+    b.id = 'er-walk-again'; b.title = 'Places these services on the building as it stands now, in place of the ones before. One Ctrl+Z puts them back.'; b.onclick = function () { b.disabled = true; again(); };
+    box.appendChild(b); el.insertBefore(box, el.querySelector(':scope > .er-nc'));
+  }
   function hide() { if (el) el.style.display = 'none'; }
-  window.EditReportPanel = { show: render, hide: hide };
+  window.EditReportPanel = { show: render, placed: placed, rooms: rooms, stale: stale, hide: hide };
 })();

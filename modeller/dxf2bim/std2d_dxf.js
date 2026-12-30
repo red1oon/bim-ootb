@@ -41,11 +41,14 @@
     dimension(layer, base, p1, p2, angle, loc) {
       const n = ++this.dimN, meas = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
       const h = angle === 0 ? [[p1[0], base[1]], [p2[0], base[1]]] : [[base[0], p1[1]], [base[0], p2[1]]];
-      const mid = loc || [(h[0][0] + h[1][0]) / 2, (h[0][1] + h[1][1]) / 2];
+      // the value ABOVE the dimension line and aligned with it (the oracle std2d.py's STD100 dimstyle: dimtad 1, dimgap, dimtih 0 / dimtoh 0, as ezdxf renders it:
+      // centre = line midpoint + (dimgap + dimtxt / 2) x scale along the text's up vector (-sin a, cos a)); a moved (narrow) value stays where it was put, aligned too
+      const up = (this.dim.gap || 0) + this.dim.txt / 2, ar = angle * Math.PI / 180;
+      const mid = loc || [(h[0][0] + h[1][0]) / 2 - Math.sin(ar) * up * this.scale, (h[0][1] + h[1][1]) / 2 + Math.cos(ar) * up * this.scale];
       const bl = [['0', 'LINE', '8', layer, '10', num(h[0][0]), '20', num(h[0][1]), '30', '0.0', '11', num(h[1][0]), '21', num(h[1][1]), '31', '0.0'],
         ['0', 'LINE', '8', layer, '10', num(p1[0]), '20', num(p1[1]), '30', '0.0', '11', num(h[0][0]), '21', num(h[0][1]), '31', '0.0'],
         ['0', 'LINE', '8', layer, '10', num(p2[0]), '20', num(p2[1]), '30', '0.0', '11', num(h[1][0]), '21', num(h[1][1]), '31', '0.0'],
-        ['0', 'TEXT', '8', layer, '10', num(mid[0]), '20', num(mid[1]), '30', '0.0', '40', num(this.dim.txt * this.scale), '1', String(Math.round(meas)), '72', '1', '11', num(mid[0]), '21', num(mid[1]), '31', '0.0', '73', '2']];
+        ['0', 'TEXT', '8', layer, '10', num(mid[0]), '20', num(mid[1]), '30', '0.0', '40', num(this.dim.txt * this.scale), '1', String(Math.round(meas))].concat(angle ? ['50', num(angle)] : [], ['72', '1', '11', num(mid[0]), '21', num(mid[1]), '31', '0.0', '73', '2'])];
       this.blocks.push(['0', 'BLOCK', '5', this.handle(), '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockBegin', '2', '*D' + n, '70', '1', '10', '0.0', '20', '0.0', '30', '0.0', '3', '*D' + n, '1', ''].concat(...bl, ['0', 'ENDBLK', '5', this.handle(), '100', 'AcDbEntity', '8', '0', '100', 'AcDbBlockEnd']));
       this.lastGuid = null; this.meta.push({ type: 'DIMENSION', guid: null, layer, grid: null, block: this.blocks.length - 1 });
       this.ents.push(['0', 'DIMENSION', '5', this.handle(), '330', '17', '100', 'AcDbEntity', '8', layer, '100', 'AcDbDimension', '280', '0', '2', '*D' + n, '3', 'STD100',
@@ -70,7 +73,7 @@
       names.forEach(n => P('0', 'LAYER', '2', n, '70', '0', '62', String(this.layers[n][0]), '6', this.layers[n][2], '370', String(this.layers[n][1])));
       P('0', 'ENDTAB', '0', 'TABLE', '2', 'STYLE', '70', '1', '0', 'STYLE', '2', 'Standard', '70', '0', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '2.5', '3', 'txt', '4', '', '0', 'ENDTAB');
       P('0', 'TABLE', '2', 'APPID', '70', '2', '0', 'APPID', '2', 'ACAD', '70', '0', '0', 'APPID', '2', 'BIMGUID', '70', '0', '0', 'ENDTAB');
-      P('0', 'TABLE', '2', 'DIMSTYLE', '70', '1', '0', 'DIMSTYLE', '2', 'STD100', '70', '0', '40', num(this.scale), '140', num(this.dim.txt), '41', num(this.dim.asz), '0', 'ENDTAB', '0', 'ENDSEC');
+      P(...['0', 'TABLE', '2', 'DIMSTYLE', '70', '1', '0', 'DIMSTYLE', '2', 'STD100', '70', '0', '40', num(this.scale), '140', num(this.dim.txt), '41', num(this.dim.asz)].concat(this.dim.gap !== undefined ? ['147', num(this.dim.gap), '77', '1', '73', '0', '74', '0'] : [], ['0', 'ENDTAB', '0', 'ENDSEC']));
       P('0', 'SECTION', '2', 'BLOCKS'); blocks.forEach(b => P(...b)); P('0', 'ENDSEC');
       P('0', 'SECTION', '2', 'ENTITIES'); ents.forEach(e => P(...e)); P('0', 'ENDSEC', '0', 'EOF');
       return o.join('\n') + '\n';

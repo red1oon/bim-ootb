@@ -445,6 +445,13 @@ function civilLabor(disc, count) {
   return { cost: Math.round(days * lr.crew_size * lr.rate_per_day), days: days, crew: lr.crew_size, trade: lr.trade, tradeKey: cr.trade, prod: prod };
 }
 
+// civilPricing(disc) — the ONE price rule for a civil discipline (§CIVIL_RATES owner): unit = its qtyBasis, rate = its rate (0 + unpriced when the SoR rate is null).
+// null for a non-civil discipline (it prices by IFC class). Find's bar/push (nf_highlight_cost.js) and proj_order_state.js call this, as boq_charts.html does inline.
+function civilPricing(disc) {
+  var cr = (disc && disc.charAt(0) !== '_') ? CIVIL_RATES[disc] : null; if (!cr) return null;
+  return { unit: cr.qtyBasis || 'EA', rate: cr.rate != null ? cr.rate : 0, unpriced: cr.rate == null };
+}
+
 var SEQUENCE_NAME_OVERRIDES = [
   {
     id: 'glazed_curtainwall_facade',

@@ -3656,7 +3656,7 @@
       _redrawScene(); _renderRows(); _renderClock(); _renderWhole(); _syncButtons();
     };
     // §CPE_UNDO: Ctrl+Z / Ctrl+Shift+Z (and Ctrl+Y) while the editor is OPEN. Same bindings
-    // grid_drag.js already uses, and like it this listener is added on open and removed on close, so
+    // the removed grid_drag.js used, and like it this listener is added on open and removed on close, so
     // it cannot shadow any other Ctrl+Z once the editor is gone. Capture phase + preventDefault so
     // the browser's own text-undo never fights it while a number input has focus.
     h.key = function(e) {

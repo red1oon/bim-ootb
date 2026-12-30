@@ -63,7 +63,11 @@
       say(rep, '<span style="opacity:0.7;">running…</span>');
       Promise.all([xlsx(), report()]).then(function (L) {
         var X = L[0], NR = L[1];
-        return NR.run({ db: db, template: buf, from: from, to: to, base: BASE, paths: PATHS, XLSX: X, withDb: tipDb(db), pdf: false }).then(function (res) {
+        // W-NINJA-REPORT-CLIENT: the report runs for the tenant the user is logged in to (window.APP.clientId = the AD context's #AD_Client_ID), as legacy runs for
+        // Env #AD_Client_ID; without a session the engine's own clientOf(db) stays (the lowest client id: wrong in a multi-tenant db, it read another tenant's rows)
+        var sess = (window.APP && window.APP.clientId != null && window.APP.clientId !== '') ? Number(window.APP.clientId) : null;
+        console.log('§NINJA-PILL report client=' + (sess != null ? sess : 'engine-default') + ' source=' + (sess != null ? 'session' : 'db'));
+        return NR.run({ db: db, template: buf, from: from, to: to, base: BASE, paths: PATHS, XLSX: X, withDb: tipDb(db), pdf: false, clientId: sess != null ? sess : undefined }).then(function (res) {
           var f = res.facts; last = res;
           say(rep, '<div id="np-rep-sum"><b>Report ready</b> — ' + f.statements + ' queries, ' + f.runMs + ' ms, ' + f.formulas + ' formulas (' + f.formulaErrors + ' errors).</div>' + previewHtml(res.model, X));
           var xl = link('np-dl-xlsx', stem + '_report.xlsx', 'download ' + stem + '_report.xlsx');

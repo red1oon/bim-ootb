@@ -120,7 +120,7 @@
       '.erp-band{flex:0 0 auto;width:10px;height:10px;border-radius:3px;background:#c9d1d9;box-sizing:border-box}.erp-band.act{background:none;border:2px solid currentColor}.erp-band.none{background:none;border:1px dashed #8a949e}' +
       '#erp-talk-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}#erp-talk-chips:empty{display:none}#erp-talk-chips button{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--idmp-border,#c9d1d9);border-radius:999px;background:transparent;color:inherit;font-size:12px;cursor:pointer}' +
       '#idmp-tree .idmp-row.erp-talk-glow{box-shadow:inset 0 0 0 2px #1a73e8;background:rgba(26,115,232,.12);transition:background .3s}' +
-      '#idmp-menu-filter.erp-talk-lit{box-shadow:0 0 0 3px #1a73e8;transition:box-shadow .2s}#erp-talk-spk .off{display:none}#erp-talk-spk.mute .on{display:none}#erp-talk-spk.mute .off{display:inline}';
+      '#idmp-search.erp-talk-lit{box-shadow:0 0 0 3px #1a73e8;transition:box-shadow .2s}#erp-talk-spk .off{display:none}#erp-talk-spk.mute .on{display:none}#erp-talk-spk.mute .off{display:inline}';
     D.head.appendChild(st);
     var pill = D.createElement('button'); pill.type = 'button'; pill.id = 'erp-talk-pill'; pill.title = 'Talk: say a menu name, then yes / no'; pill.setAttribute('aria-label', 'Talk');
     pill.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg>' +
@@ -223,10 +223,10 @@
       return acts;
     }
     var F = facade({ leaves: leaves, titles: function () { return titles(); }, howtoAsk: howtoAsk, cardOf: function (q) { return lastAnswer(W.__idmpHowto, q); }   /* rule 1: READ the page's last answer, never ask again */, log: function (s) { console.log(s); },
-      showMenu: function () { D.body.classList.add('menu-open'); var t = $('idmp-tree'), mf = $('idmp-menu-filter');   // rule 5: visible on a wide screen too — the menu's own filter box is focused and lit for ~1.2 s (no layout change; no document scroll on a wide page)
+      showMenu: function () { var mf = $('idmp-search'), t = null;   // rule 5: visible on a wide screen too — the menu's own filter box is focused and lit for ~1.2 s (no layout change; no document scroll on a wide page)
         if (t && t.scrollIntoView && W.innerWidth <= 760) t.scrollIntoView({ block: 'nearest' });
         if (mf) { try { mf.focus({ preventScroll: true }); } catch (e) { mf.focus(); } mf.classList.add('erp-talk-lit'); setTimeout(function () { mf.classList.remove('erp-talk-lit'); }, 1200); }
-        console.log('§ERP_TALK menu focus=' + (mf ? 'idmp-menu-filter' : 'none')); },
+        console.log('§ERP_TALK menu focus=' + (mf ? 'idmp-search' : 'none')); },
       clear: function () { qbox.value = ''; var c = $('idmp-howto-card'); if (c) c.innerHTML = ''; },
       close: function () { if (vc) vc.stop('closing'); setTimeout(function () { try { W.close(); } catch (e) { /* refused */ } setTimeout(function () { if (!W.closed) W.location.replace('../nl/closed.html'); }, 400); }, 2200); } });   // 'closing': its own line ("Closing everything."), no "Tap Talk" hint (NL_VOICE D8); 2.2 s so it is heard
     W.__erpTalk = { facade: F, voice: function () { return vc; } };

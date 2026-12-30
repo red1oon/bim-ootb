@@ -36,7 +36,7 @@ var TABLE_ID = { c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_inout: 
   A.RUNTIME.registerSqlFunctions(function (n, f) { db.create_function(n, f); });
   var ML = require(path.join(ERP, 'model_layer.js'));
   ['model_trade', 'model_ctor', 'model_cost', 'model_match', 'model_order', 'model_invoice'].forEach(function (m) { require(path.join(ERP, m + '.js')); });
-  var srcB = gitShow(BASE + ':erp/model_post.js'), PB = srcB ? loadAs('__model_post_baseline.js', srcB) : null;
+  var srcB = require('./baseline_fx.js')(gitShow(BASE + ':erp/model_post.js')), PB = srcB ? loadAs('__model_post_baseline.js', srcB) : null;
   var PN = require(path.join(ERP, 'model_post.js'));
   if (MUT === 'commit') { var mpSrc = fs.readFileSync(path.join(ERP, 'model_post.js'), 'utf8'); PN = loadAs('__model_post_mut.js', mpSrc.replace('/*PREVIEW-END*/', 'if (trx.env.__commit) trx.env.__commit(trx.groupOps());')); }   // mutant: previewFacts commits its group
   if (!BASELINE) ML.setPoster(PN.post);

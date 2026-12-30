@@ -166,11 +166,118 @@ function extractColorFromRepresentation(ifcApi, modelID, repExpressID) {
 
 // ctx: { WebIFC, ifcApi (initialised), ifcData (Uint8Array), buildingName, sourceName, discOverride, db, Buf, log, progress }
 // Buf: { from(arrayBuffer) -> bytes, concat([bytes...]) -> bytes } (Node: Buffer; browser: Uint8Array shim)
+// the file's length unit -> metres, as its IfcProject's IfcUnitAssignment states it (null = not resolvable: never assumed). Moved verbatim out of extractToDb (§TYPE-DEF).
+function fileLengthScale(ifcApi, modelID, WebIFC) {
+  const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
+  const SI_PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 1e1,
+    DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12, FEMTO: 1e-15, ATTO: 1e-18 };
+  // length unit -> metres (null = not resolvable; origin then written null, never assumed)
+  const siScale = u => (u.Name && ref(u.Name) === 'METRE') ? (u.Prefix ? (SI_PREFIX[ref(u.Prefix)] || null) : 1) : null;
+  let lengthScale = null;
+  const pids = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCPROJECT);
+  if (pids.size() > 0) {
+    const pr = ifcApi.GetLine(modelID, pids.get(0));
+    const ua = pr.UnitsInContext ? ifcApi.GetLine(modelID, ref(pr.UnitsInContext)) : null;
+    for (const uh of (ua && ua.Units) || []) {
+      const u = ifcApi.GetLine(modelID, ref(uh));
+      if (!u || !u.UnitType || ref(u.UnitType) !== 'LENGTHUNIT') continue;
+      if (u.type === WebIFC.IFCSIUNIT) lengthScale = siScale(u);
+      else if (u.type === WebIFC.IFCCONVERSIONBASEDUNIT && u.ConversionFactor) {
+        const mwu = ifcApi.GetLine(modelID, ref(u.ConversionFactor));
+        const base = mwu.UnitComponent ? ifcApi.GetLine(modelID, ref(mwu.UnitComponent)) : null;
+        const bs = base && base.type === WebIFC.IFCSIUNIT ? siScale(base) : null;
+        lengthScale = (bs != null && mwu.ValueComponent) ? num(mwu.ValueComponent) * bs : null;
+      }
+      break;
+    }
+  }
+  return lengthScale;
+}
+
+// §TYPE-DEF (bim-ootb prompts/SPEC_DESIGNER_PARITY.md §5a REFINED 2026-12-13): the model's TYPES, read from the file only. Every IfcRelDefinesByType ->
+// one type per distinct RelatingType + each related object's type; every IfcMaterialLayerSet -> its layers (thickness x the file's length unit, null
+// when that unit is unresolved). A type's layer set = the one its own IfcRelAssociatesMaterial names, else the ONE set all its occurrences' usages
+// name, else none. Nothing inferred. ONE reader: extractToDb and modeller/tools/gen_type_patch.js (residents) both call it.
+// -> { defs: [{ id, type_guid, type_class, occurrence_class, name, predefined_type, layer_set_name, layerFrom }], occ: Map(objectId -> typeId), setOf: Map(objectId -> layer set name),
+//      layers: [{ layer_set_name, sequence, material_name, thickness_m, is_ventilated }], stats }
+function readTypes(ifcApi, modelID, WebIFC, scale, log) {
+  log = log || function () {};
+  const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  const clsOf = (id, l) => { try { l = l || ifcApi.GetLine(modelID, id); return (l && l.constructor && /^Ifc[A-Z]/.test(l.constructor.name)) ? l.constructor.name : properClassName(ifcApi.GetNameFromTypeCode(l.type) || ''); } catch (e) { return null; } };
+  const typeOcc = new Map(), occ = new Map();   // typeId -> Set(object ids); object id -> typeId
+  const rels = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYTYPE);
+  for (let i = 0; i < rels.size(); i++) {
+    const r = ifcApi.GetLine(modelID, rels.get(i));
+    if (!r || !r.RelatingType || !r.RelatedObjects) continue;
+    const tid = ref(r.RelatingType);
+    if (!typeOcc.has(tid)) typeOcc.set(tid, new Set());
+    for (const o of r.RelatedObjects) { const oid = ref(o); typeOcc.get(tid).add(oid); occ.set(oid, tid); }
+  }
+  // layer sets: every IfcMaterialLayerSet in the file, keyed by its name (an unnamed set by '#<expressID>', an identifier, never merged into a namesake)
+  const setName = new Map(), layers = [], seenName = new Set();
+  let unnamed = 0, dupNames = 0;
+  const sets = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCMATERIALLAYERSET);
+  for (let i = 0; i < sets.size(); i++) {
+    const sid = sets.get(i), s = ifcApi.GetLine(modelID, sid);
+    let nm = s && s.LayerSetName && s.LayerSetName.value != null && String(s.LayerSetName.value) !== '' ? String(s.LayerSetName.value) : null;
+    if (nm == null) { nm = '#' + sid; unnamed++; }
+    setName.set(sid, nm);
+    if (seenName.has(nm)) { dupNames++; continue; }   // the first set of a name keeps the key (PK layer_set_name, sequence); counted, logged
+    seenName.add(nm);
+    ((s && s.MaterialLayers) || []).forEach((lh, k) => {
+      let L = null; try { L = ifcApi.GetLine(modelID, ref(lh)); } catch (e) {}
+      if (!L) return;
+      let mat = null; try { const m = L.Material ? ifcApi.GetLine(modelID, ref(L.Material)) : null; mat = m && m.Name ? m.Name.value : null; } catch (e) {}
+      const th = L.LayerThickness != null ? Number(ref(L.LayerThickness)) : NaN;
+      const v = ref(L.IsVentilated);
+      layers.push({ layer_set_name: nm, sequence: k, material_name: mat, thickness_m: (isFinite(th) && scale != null) ? th * scale : null, is_ventilated: (v === true || v === 'T' || v === '.T.' || v === 'TRUE') ? 1 : 0 });
+    });
+  }
+  // which set each type / occurrence names (IfcRelAssociatesMaterial: a layer set, or a usage -> its ForLayerSet)
+  const setOfObj = new Map();
+  const am = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELASSOCIATESMATERIAL);
+  for (let i = 0; i < am.size(); i++) {
+    try {
+      const r = ifcApi.GetLine(modelID, am.get(i)); if (!r || !r.RelatingMaterial || !r.RelatedObjects) continue;
+      let mid = ref(r.RelatingMaterial); const m = ifcApi.GetLine(modelID, mid);
+      if (m && m.type === WebIFC.IFCMATERIALLAYERSETUSAGE && m.ForLayerSet) mid = ref(m.ForLayerSet);
+      else if (!m || m.type !== WebIFC.IFCMATERIALLAYERSET) continue;
+      if (!setName.has(mid)) continue;
+      for (const o of r.RelatedObjects) setOfObj.set(ref(o), setName.get(mid));
+    } catch (e) {}
+  }
+  const defs = [], byClass = {}, layerFrom = { type: 0, occurrences: 0, none: 0 };
+  for (const [tid, objs] of typeOcc) {
+    let t = null; try { t = ifcApi.GetLine(modelID, tid); } catch (e) {}
+    if (!t || !t.GlobalId) continue;
+    const oc = new Set(); objs.forEach(oid => { let c = null; try { c = properClassName(ifcApi.GetNameFromTypeCode(ifcApi.GetLineType(modelID, oid)) || ''); } catch (e) {} if (c) oc.add(c); });
+    let lsn = setOfObj.get(tid) || null, from = lsn ? 'type' : 'none';
+    if (!lsn) { const s = new Set(); let all = objs.size > 0; objs.forEach(oid => { const n = setOfObj.get(oid); if (n) s.add(n); else all = false; }); if (all && s.size === 1) { lsn = [...s][0]; from = 'occurrences'; } }
+    layerFrom[from]++;
+    const pdt = t.PredefinedType ? ref(t.PredefinedType) : null;
+    const d = { id: tid, type_guid: t.GlobalId.value, type_class: clsOf(tid, t), occurrence_class: [...oc].sort().join(',') || null, name: t.Name && t.Name.value != null ? String(t.Name.value) : null,
+      predefined_type: pdt != null ? String(pdt) : null, layer_set_name: lsn, layerFrom: from };
+    defs.push(d); byClass[d.type_class] = (byClass[d.type_class] || 0) + 1;
+  }
+  const stats = { types: defs.length, byClass, typed: occ.size, layerSets: seenName.size, layers: layers.length, layerFrom, unnamedSets: unnamed, dupSetNames: dupNames };
+  log(`§TYPE-DEF types=${stats.types} byClass=${JSON.stringify(byClass)} typed=${stats.typed} layerSets=${stats.layerSets} layers=${stats.layers} layerSetOf=${JSON.stringify(layerFrom)} unnamedSets=${unnamed} dupSetNames=${dupNames} scale=${scale}`);
+  const setOf = new Map(); setOfObj.forEach((nm, oid) => { if (!typeOcc.has(oid)) setOf.set(oid, nm); });   // an OCCURRENCE's own layer set (its usage -> ForLayerSet)
+  stats.occLayerSet = setOf.size;
+  return { defs, occ, setOf, layers, stats };
+}
+
+const TYPE_DEF_DDL = 'CREATE TABLE IF NOT EXISTS element_type_def (type_guid TEXT PRIMARY KEY, type_class TEXT, occurrence_class TEXT, name TEXT, predefined_type TEXT, layer_set_name TEXT, source TEXT)';
+const MATERIAL_LAYERS_DDL = 'CREATE TABLE IF NOT EXISTS material_layers (layer_set_name TEXT NOT NULL, sequence INTEGER NOT NULL, material_name TEXT, thickness_m REAL, is_ventilated INTEGER DEFAULT 0, PRIMARY KEY (layer_set_name, sequence))';
+
 async function extractToDb(ctx) {
   const WebIFC = ctx.WebIFC, Buf = ctx.Buf, log = ctx.log || function () {}, progress = ctx.progress || function () {};
   const ifcPath = ctx.sourceName;
   // §ONE-FRAME (prompts/MODELLER_ONE_FRAME.md §2): the rebase rule + site facts are common/georef_frame.js, the module the Viewer import also calls. Passed in, or the global, or (node) required.
   const GF = ctx.GeorefFrame || (typeof GeorefFrame !== 'undefined' ? GeorefFrame : null) || (typeof require === 'function' ? (() => { try { return require('../../common/georef_frame.js'); } catch (e) { return null; } })() : null);
+  // §DICT_SAVE (JASAD G2b B3b, bim-ootb #4293): the one save engine (common/dict_save.js), taken at CALL time: the Modeller page tags it at boot, the IFC-open worker imports it, node requires it.
+  const DictSave = (typeof globalThis !== 'undefined' && globalThis.DictSave) || (typeof require === 'function' ? (() => { try { return require('../../common/dict_save.js'); } catch (e) { return null; } })() : null);
+  if (!DictSave) throw new Error('ifc_extract_core: the save engine is not loaded (common/dict_save.js)');
   log(`§EXTRACT_START ifc=${ifcPath}`);
   const ifcData = ctx.ifcData;
   log(`§IFC_SIZE ${(ifcData.byteLength / 1024 / 1024).toFixed(1)}MB`);
@@ -194,6 +301,15 @@ async function extractToDb(ctx) {
     try {
       const proj = ifcApi.GetLine(modelID, projIds.get(0));
       if (proj.Name && proj.Name.value) projectName = proj.Name.value;
+      // bim-ootb prompts/SPEC_SHEETS.md §4: the title block's model facts, handed to an optional caller hook (no table changes): IfcProject Name / LongName / Phase,
+      // IfcOwnerHistory.OwningUser -> IfcPersonAndOrganization -> IfcPerson (given + family name) and IfcOrganization.Name. Empty strings are not stated (null).
+      if (typeof ctx.projectInfo === 'function') {
+        const sv = v => { const x = v && typeof v === 'object' && 'value' in v ? v.value : v; return typeof x === 'string' && x.trim() ? x.trim() : null; };
+        const line = r => { const id = r && typeof r === 'object' && 'value' in r ? r.value : r; try { return typeof id === 'number' ? ifcApi.GetLine(modelID, id) : null; } catch (e) { return null; } };
+        const oh = line(proj.OwnerHistory), pao = oh && line(oh.OwningUser), per = pao && line(pao.ThePerson), org = pao && line(pao.TheOrganization);
+        const person = per ? [sv(per.GivenName), sv(per.FamilyName)].filter(Boolean).join(' ') || null : null;
+        ctx.projectInfo({ name: sv(proj.Name), longName: sv(proj.LongName), phase: sv(proj.Phase), person, organization: org ? sv(org.Name) : null });
+      }
     } catch(e) {}
   }
 
@@ -251,56 +367,13 @@ async function extractToDb(ctx) {
   } catch (e) { log(`§BUILDING_TYPE_FAIL ${e.message}`); }
   log(`§BUILDING_TYPE ${buildingType == null ? 'not stated' : buildingType}`);
 
-  // ── Containment (element → storey) ──
-  const elementToStorey = {};
-  const relIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE);
-  for (let i = 0; i < relIds.size(); i++) {
-    try {
-      const rel = ifcApi.GetLine(modelID, relIds.get(i));
-      const storeyId = rel.RelatingStructure ? rel.RelatingStructure.value : null;
-      const storeyName = storeyMap[storeyId] || 'Unknown';
-      if (rel.RelatedElements) {
-        for (let j = 0; j < rel.RelatedElements.length; j++) {
-          elementToStorey[rel.RelatedElements[j].value] = storeyName;
-        }
-      }
-    } catch(e) {}
-  }
-
-  // ── Aggregation (storey → IfcSpace via IfcRelAggregates/Decomposes) ──
-  // §SPACE-SCOPED (2026-07-10): IfcRelContainedInSpatialStructure never relates an IfcSpace to its
-  // storey — a space DECOMPOSES a storey via IfcRelAggregates instead. Verified against Clinic's real
-  // IFC: CENTRAL WAITING (#85) is a RelatedObject of IFCRELAGGREGATES whose RelatingObject (#3954) is
-  // IFCBUILDINGSTOREY 'First Floor' — never appears in any IFCRELCONTAINEDINSPATIALSTRUCTURE at all.
-  // Without this pass every IfcSpace row falls to storey='Unknown' (measured: all 269 Clinic spaces,
-  // before this fix). Reuses the same storeyMap; never overrides an entry the containment pass above
-  // already set (spaces and physical elements don't collide on the same expressID).
-  // §S18: same IFCRELAGGREGATES pass now also resolves each storey's REAL parent IfcBuilding
-  // (storeyParentBuildingGuid) when RelatingObject is a building rather than a storey — the exact
-  // relation LTU_AHouse's extraction already captures correctly for its own 9/38/751 shape. Purely
-  // additive: the pre-existing storey->space branch below is untouched (same condition, same effect).
+  // ── element → storey: contained, in a room, part of an assembly, or an opening's host (common/ifc_storey_of.js, the one owner; W-IMPORT-STOREY) ──
+  const SO = ctx.StoreyOf || (typeof IfcStoreyOf !== 'undefined' ? IfcStoreyOf : typeof require === 'function' ? require('../../common/ifc_storey_of.js') : null);
+  if (!SO) throw new Error('common/ifc_storey_of.js is not loaded: no element can be given its storey');
+  const storeyOf = SO.read(ifcApi, modelID, WebIFC);
+  // §S18: each storey's REAL parent IfcBuilding, from the same IfcRelAggregates pairs
   const storeyParentBuildingGuid = {};
-  const aggIds = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELAGGREGATES);
-  for (let i = 0; i < aggIds.size(); i++) {
-    try {
-      const rel = ifcApi.GetLine(modelID, aggIds.get(i));
-      const parentId = rel.RelatingObject ? rel.RelatingObject.value : null;
-      if (parentId != null && parentId in buildingMap && rel.RelatedObjects) {
-        for (let j = 0; j < rel.RelatedObjects.length; j++) {
-          const relId = rel.RelatedObjects[j].value;
-          if (relId in storeyGuid) storeyParentBuildingGuid[relId] = buildingMap[parentId].guid;
-        }
-      }
-      if (!(parentId in storeyMap)) continue;
-      const storeyName = storeyMap[parentId];
-      if (rel.RelatedObjects) {
-        for (let j = 0; j < rel.RelatedObjects.length; j++) {
-          const relId = rel.RelatedObjects[j].value;
-          if (!(relId in elementToStorey)) elementToStorey[relId] = storeyName;
-        }
-      }
-    } catch(e) {}
-  }
+  for (const [parentId, relId] of storeyOf.aggregates) if (parentId in buildingMap && relId in storeyGuid) storeyParentBuildingGuid[relId] = buildingMap[parentId].guid;
 
   // ── Collect elements ──
   const PRODUCT_TYPES = [
@@ -373,17 +446,22 @@ async function extractToDb(ctx) {
           name: (ifcClass === 'IfcSpace' && el.LongName && el.LongName.value)
             ? el.LongName.value
             : (el.Name ? el.Name.value : ifcClass + '_' + id),
-          storey: elementToStorey[id] || 'Unknown',
+          storey: storeyMap[storeyOf.of(id).storey] || 'Unknown',
           discipline: ctx.discOverride || classifyDisc(ifcClass, el.Name ? el.Name.value : ''),  // §FLOWTERM-REFINE
           material: '',
           _bboxX: null, _bboxY: null, _bboxZ: null,
           // §IMPORT_SPACES part 2 (prompts/IMPORT_KEEPS_IFCSPACE.md): what `name` above merges, kept apart for the room record.
+          // §L66 (prompts/DXF2BIM_MODELLER_LANE.md): the occurrence's own PredefinedType when it states one (not NOTDEFINED / USERDEFINED) -> element_predefined_type, an extracted fact.
+          // §RVT-ROUNDTRIP-B B6.1 (bim-compiler prompts/MODELLER_MASTER.md): the occurrence's Tag (a Revit export / the .rvt reader put the ElementId there) -> element_source_id
+          _tag: (el.Tag && el.Tag.value != null && String(el.Tag.value) !== '') ? String(el.Tag.value) : null,
+          _pdt: (el.PredefinedType && el.PredefinedType.value && !/^(NOTDEFINED|USERDEFINED)$/.test(String(el.PredefinedType.value))) ? String(el.PredefinedType.value) : null,
           _room: ifcClass === 'IfcSpace' ? { name: el.Name ? el.Name.value : null, longName: el.LongName ? el.LongName.value : null, objectType: el.ObjectType ? el.ObjectType.value : null, predefinedType: el.PredefinedType ? el.PredefinedType.value : null } : null,
         });
       } catch(e) {}
     }
   }
   log(`§ELEMENTS count=${elements.length} storeys=${Object.keys(storeyMap).length}`);
+  log(SO.line('open', ctx.sourceName || buildingName, elements.map(e => storeyOf.of(e.expressID).route)));
 
   // ── Resolve real material colors from IFC (override white defaults) ──
   // Chain: IfcRelAssociatesMaterial → IfcMaterial(LayerSet|ConstituentSet) →
@@ -558,7 +636,7 @@ async function extractToDb(ctx) {
     } catch(e) {
       // skip
     }
-    if ((ei+1) % 1000 === 0) progress(`tessellating ${ei+1}/${elements.length}`);
+    if ((ei+1) % 50 === 0 || ei + 1 === elements.length) progress(`tessellating ${ei+1}/${elements.length}`);   // every 50 (was 1000: a model under 1000 elements said nothing); a caller that shows it limits its own rate
   }
   log(`\n§GEOM_EMPTY ${JSON.stringify(geomEmpty)}`);
   log(`§GEOM_DONE elements=${elements.length} geometries=${geometries.length} uniqueHashes=${new Set(geometries.map(g=>g.geomHash)).size} materials=${matCount}`);
@@ -711,31 +789,11 @@ async function extractToDb(ctx) {
   const storeyElevRows = [];   // §L1.6: { guid, name, attr, z } metres
   let gridRes = null;   // §IFC-GRID (prompts/DISC_WALK_DRAWN_MAINS.md §4.2a): the file's stated grid, read by common/ifc_grid_read.js
   const doorOpCount = { style: 0, type: 0, occurrence: 0, none: 0, noPlacement: 0 };
+  let typeScale = null;   // §TYPE-DEF: the storeys' length rule (uScale below), for layer thicknesses
   try {
     const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
     const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
-    const SI_PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 1e1,
-      DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12, FEMTO: 1e-15, ATTO: 1e-18 };
-    // length unit -> metres (null = not resolvable; origin then written null, never assumed)
-    const siScale = u => (u.Name && ref(u.Name) === 'METRE') ? (u.Prefix ? (SI_PREFIX[ref(u.Prefix)] || null) : 1) : null;
-    let lengthScale = null;
-    const pids = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCPROJECT);
-    if (pids.size() > 0) {
-      const pr = ifcApi.GetLine(modelID, pids.get(0));
-      const ua = pr.UnitsInContext ? ifcApi.GetLine(modelID, ref(pr.UnitsInContext)) : null;
-      for (const uh of (ua && ua.Units) || []) {
-        const u = ifcApi.GetLine(modelID, ref(uh));
-        if (!u || !u.UnitType || ref(u.UnitType) !== 'LENGTHUNIT') continue;
-        if (u.type === WebIFC.IFCSIUNIT) lengthScale = siScale(u);
-        else if (u.type === WebIFC.IFCCONVERSIONBASEDUNIT && u.ConversionFactor) {
-          const mwu = ifcApi.GetLine(modelID, ref(u.ConversionFactor));
-          const base = mwu.UnitComponent ? ifcApi.GetLine(modelID, ref(mwu.UnitComponent)) : null;
-          const bs = base && base.type === WebIFC.IFCSIUNIT ? siScale(base) : null;
-          lengthScale = (bs != null && mwu.ValueComponent) ? num(mwu.ValueComponent) * bs : null;
-        }
-        break;
-      }
-    }
+    const lengthScale = fileLengthScale(ifcApi, modelID, WebIFC);   // §TYPE-DEF: moved verbatim into one function (gen_type_patch.js reads the same rule)
     if (GF) georef = GF.readSite(ifcApi, modelID, WebIFC, lengthScale, log);   // §ONE-FRAME: IfcSite lat/long, TrueNorth, IfcMapConversion — read, never invented
     const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -813,6 +871,7 @@ async function extractToDb(ctx) {
     // §9 item 4 (DISC_WALK_DRAWN_INTEGRATION.md): the geometry frame is metres. A file that declares metres but whose coordinates the span heuristic had to divide by 1000 (autoScale != 1) is a millimetre file with an undeclared unit:
     // its storeys take the same factor as its geometry, so storey_elevation never holds raw millimetres. A declared unit (lengthScale != 1) is used as stated.
     const uScale = (lengthScale === 1 && autoScale !== 1) ? autoScale : lengthScale;
+    typeScale = uScale;
     if (uScale !== lengthScale) log(`§STOREY_ELEVATION_UNITS declared=${lengthScale} geometryAutoScale=${autoScale} used=${uScale} (undeclared millimetre file)`);
     for (const sid in storeyGuid) {
       if (!storeyGuid[sid]) continue;
@@ -828,6 +887,9 @@ async function extractToDb(ctx) {
     if (GR) gridRes = GR.read(ifcApi, modelID, WebIFC, { lengthScale, scaleOut: autoScale, offset: [georefOffset[0], georefOffset[1]], storeyName: sid => storeyMap[sid] });
     else log('§IFC-GRID unavailable route=open (reader not loaded)');
     log(`§DOOR_OPERATION rows=${doorOps.length} style=${doorOpCount.style} type=${doorOpCount.type} occurrence=${doorOpCount.occurrence} none=${doorOpCount.none} noPlacement=${doorOpCount.noPlacement} lengthScale=${lengthScale}`);
+    // §EXPORT-SHAPE (bim-ootb prompts/MODELLER_EXPORT_ROUNDTRIP.md "C10 BUILD SPEC"): the Modeller's open route (ifc_open_db.js) passes ctx.onModel to keep each element's SOURCE Body for export.
+    // It is handed this block's own placement() and length rule (the storeys' uScale) + the frame offset, so nothing is re-derived. No other caller passes it: their DBs are unchanged.
+    if (ctx.onModel) { try { ctx.onModel({ api: ifcApi, modelID, WebIFC, elements, placement, uScale: (lengthScale === 1 && autoScale !== 1) ? autoScale : lengthScale, georefOffset, log }); } catch (eS) { log(`§SRC-SHAPE FAIL ${eS.message}`); } }
   } catch (e) {
     log(`§DOOR_OP_FAIL ${e.message}`);
   }
@@ -836,24 +898,23 @@ async function extractToDb(ctx) {
   // §L5.6 S5: element type name of every door/window, for the door schedule + tags in the markings: the IfcRelDefinesByType type's Name
   // (IFC2X3 style or IFC4 type), else the occurrence's ObjectType attribute. Stated by the model, never inferred. Additive table `element_type`.
   const typeRows = [];
+  // §TYPE-DEF (SPEC_DESIGNER_PARITY §5a): the same relation, read ONCE by readTypes, now for every typed occurrence; doors / windows keep the
+  // type-name-else-ObjectType rule; another class gets a row only when typed. type_guid = the type's own GlobalId (element_type_def).
+  let types = null;
   try {
-    const refOf = v => (v && v.value !== undefined ? v.value : v), typeOfId = {};
-    const dbt2 = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYTYPE);
-    for (let i = 0; i < dbt2.size(); i++) {
-      const rel = ifcApi.GetLine(modelID, dbt2.get(i));
-      if (!rel.RelatingType || !rel.RelatedObjects) continue;
-      for (const o of rel.RelatedObjects) typeOfId[refOf(o)] = refOf(rel.RelatingType);
-    }
+    types = readTypes(ifcApi, modelID, WebIFC, typeScale, log);
+    const defOf = new Map(types.defs.map(d => [d.id, d]));
     for (const el of elements) {
-      if (el.ifcClass !== 'IfcDoor' && el.ifcClass !== 'IfcWindow') continue;
+      const dw = el.ifcClass === 'IfcDoor' || el.ifcClass === 'IfcWindow', tid = types.occ.get(el.expressID), d = tid != null ? defOf.get(tid) : null, ls = types.setOf.get(el.expressID) || null;
+      if (!dw && !d && !ls) continue;
       let name = null, source = null;
-      const tid = typeOfId[el.expressID];
-      if (tid != null) { const t = ifcApi.GetLine(modelID, tid); if (t && t.Name && t.Name.value) { name = t.Name.value; source = 'type'; } }
-      if (!name) { const d = ifcApi.GetLine(modelID, el.expressID); if (d && d.ObjectType && d.ObjectType.value) { name = d.ObjectType.value; source = 'occurrence'; } }
-      if (name) typeRows.push({ guid: el.guid, name, source });
+      if (d && d.name) { name = d.name; source = 'type'; }
+      if (!name && dw) { const o = ifcApi.GetLine(modelID, el.expressID); if (o && o.ObjectType && o.ObjectType.value) { name = o.ObjectType.value; source = 'occurrence'; } }
+      if (!name && !d && !ls) continue;
+      typeRows.push({ guid: el.guid, name, source: source || (d ? 'type' : 'layer_set'), type_guid: d ? d.type_guid : null, layer_set_name: ls });
     }
   } catch (e) { log(`§ELEMENT_TYPE_FAIL ${e.message}`); }
-  log(`§ELEMENT_TYPE rows=${typeRows.length}`);
+  log(`§ELEMENT_TYPE rows=${typeRows.length} typed=${typeRows.filter(r => r.type_guid).length} layerSet=${typeRows.filter(r => r.layer_set_name).length}`);
   const partRows = [];   // §L1.14 { parent, child, parentClass, childClass }: the decomposition (IfcRelAggregates) of every IfcCurtainWall: its panels (IfcPlate), mullions (IfcMember), doors
   const aggRows = [];    // P-X2 { parent, child, parentClass }: element-level IfcRelAggregates (both ends extracted elements)
   const relFills = [];   // { opening, host, filling, hostClass, fillingClass }
@@ -1031,7 +1092,7 @@ async function extractToDb(ctx) {
   db.exec(`CREATE TABLE door_operation (guid TEXT PRIMARY KEY, operation_type TEXT, source TEXT, x_axis TEXT, y_axis TEXT, z_axis TEXT, origin TEXT, overall_width REAL, overall_height REAL)`);
 
   // Insert metadata
-  const metaStmt = db.prepare('INSERT INTO project_metadata VALUES (?,?)');
+  const metaStmt = DictSave.prepare(db, 'insert', 'project_metadata', ['key', 'value']);
   metaStmt.run('project_name', projectName);
   metaStmt.run('import_date', new Date().toISOString());
   metaStmt.run('building_name', buildingName);
@@ -1040,7 +1101,7 @@ async function extractToDb(ctx) {
   if (GF) for (const [k, v] of GF.metadataRows(georefOffset, georef, autoScale)) metaStmt.run(k, v);   // §ONE-FRAME: georef_offset_* (only when shifted, as the import) + the site facts (always; '' when the file states none)
 
   // Insert elements
-  const elStmt = db.prepare('INSERT OR IGNORE INTO elements_meta VALUES (?,?,?,?,?,?,?,?)');
+  const elStmt = DictSave.prepare(db, 'insertIgnore', 'elements_meta', ['guid', 'ifc_class', 'element_name', 'storey', 'discipline', 'material_name', 'material_rgba', 'building']);
   for (const el of elements) {
     elStmt.run(el.guid, el.ifcClass, el.name, el.storey, el.discipline, elementMaterialName[el.expressID] || null, el.material || null, buildingName);
   }
@@ -1048,7 +1109,7 @@ async function extractToDb(ctx) {
   // Insert spatial structure — §S18: real IfcBuilding + IfcBuildingStorey rows with EXTRACTED
   // Elevation + real IfcRelAggregates-derived building parentage (storeyParentBuildingGuid, built
   // above; null when the source IFC genuinely has no such relationship — never a guess/fallback).
-  const ssStmt = db.prepare('INSERT OR IGNORE INTO spatial_structure (guid,type,name,parent_guid,object_type,predefined_type,elevation) VALUES (?,?,?,?,?,?,?)');
+  const ssStmt = DictSave.prepare(db, 'insertIgnore', 'spatial_structure', ['guid', 'type', 'name', 'parent_guid', 'object_type', 'predefined_type', 'elevation']);
   for (const bid in buildingMap) {
     const b = buildingMap[bid];
     if (b.guid) ssStmt.run(b.guid, 'IfcBuilding', b.name, null, null, null, null);
@@ -1058,7 +1119,7 @@ async function extractToDb(ctx) {
     if (!g) continue;
     ssStmt.run(g, 'IfcBuildingStorey', storeyMap[sid], storeyParentBuildingGuid[sid] || null, null, null, storeyElevation[sid]);
   }
-  const raStmt = db.prepare('INSERT OR IGNORE INTO rel_aggregates (parent_guid, child_guid) VALUES (?,?)');
+  const raStmt = DictSave.prepare(db, 'insertIgnore', 'rel_aggregates', ['parent_guid', 'child_guid']);
   let raSpatial = 0;
   for (const sid in storeyParentBuildingGuid) {
     const g = storeyGuid[sid];
@@ -1070,14 +1131,14 @@ async function extractToDb(ctx) {
     log(`§REL_AGGREGATES rows=${uniq + raSpatial} elementLevel=${aggRows.length} spatial=${raSpatial} parentClasses=${JSON.stringify(pc)}`); }
 
   // Insert transforms
-  const trStmt = db.prepare('INSERT OR IGNORE INTO element_transforms VALUES (?,?,?,?,?,?,?,?,?,?)');
+  const trStmt = DictSave.prepare(db, 'insertIgnore', 'element_transforms', ['guid', 'center_x', 'center_y', 'center_z', 'rotation_x', 'rotation_y', 'rotation_z', 'bbox_x', 'bbox_y', 'bbox_z']);
   for (const t of transforms) {
     trStmt.run(t.guid, t.cx, t.cy, t.cz, t.rx, t.ry, t.rz, t.bx, t.by, t.bz);
   }
 
   // Insert instances + geometry BLOBs (deduped)
-  const instStmt = db.prepare('INSERT OR IGNORE INTO element_instances VALUES (?,?)');
-  const geoStmt = db.prepare('INSERT OR IGNORE INTO component_geometries VALUES (?,?,?,?)');
+  const instStmt = DictSave.prepare(db, 'insertIgnore', 'element_instances', ['guid', 'geometry_hash']);
+  const geoStmt = DictSave.prepare(db, 'insertIgnore', 'component_geometries', ['geometry_hash', 'vertices', 'faces', 'building']);
   const seenHashes = new Set();
   for (const g of geometries) {
     instStmt.run(g.guid, g.geomHash);
@@ -1088,26 +1149,26 @@ async function extractToDb(ctx) {
   }
 
   // Insert 4D data
-  const schedStmt = db.prepare('INSERT OR IGNORE INTO schedules VALUES (?,?,?,?)');
+  const schedStmt = DictSave.prepare(db, 'insertIgnore', 'schedules', ['schedule_id', 'name', 'status', 'created_date']);
   for (const s of schedules) schedStmt.run(s.id, s.name, s.status, s.created);
 
-  const taskStmt = db.prepare('INSERT OR IGNORE INTO tasks VALUES (?,?,?,?,?,?,?)');
+  const taskStmt = DictSave.prepare(db, 'insertIgnore', 'tasks', ['task_id', 'schedule_id', 'name', 'start_date', 'finish_date', 'duration_days', 'status']);
   for (const t of tasks) taskStmt.run(t.id, schedules[0]?.id || null, t.name, t.start, t.finish, t.duration, t.status);
 
-  const seqStmt = db.prepare('INSERT OR IGNORE INTO task_sequences VALUES (?,?,?,?)');
+  const seqStmt = DictSave.prepare(db, 'insertIgnore', 'task_sequences', ['predecessor_id', 'successor_id', 'sequence_type', 'lag_days']);
   for (const s of taskSequences) seqStmt.run(s.predId, s.succId, s.type, s.lag);
 
-  const teStmt = db.prepare('INSERT OR IGNORE INTO task_elements VALUES (?,?)');
+  const teStmt = DictSave.prepare(db, 'insertIgnore', 'task_elements', ['task_id', 'guid']);
   for (const te of taskElements) teStmt.run(te.taskId, te.guid);
 
-  const doStmt = db.prepare('INSERT OR IGNORE INTO door_operation VALUES (?,?,?,?,?,?,?,?,?)');
+  const doStmt = DictSave.prepare(db, 'insertIgnore', 'door_operation', ['guid', 'operation_type', 'source', 'x_axis', 'y_axis', 'z_axis', 'origin', 'overall_width', 'overall_height']);
   for (const r of doorOps) doStmt.run(r.guid, r.op, r.source, r.x, r.y, r.z, r.o, r.w, r.h);
 
   // §L1.6 P0: new tables, written after every pre-existing table so their outputs are unchanged
   db.exec(`CREATE TABLE element_world_bbox (guid TEXT PRIMARY KEY, minX REAL, maxX REAL, minY REAL, maxY REAL, minZ REAL, maxZ REAL)`);
   db.exec(`CREATE TABLE rel_fills_host (opening_guid TEXT PRIMARY KEY, host_guid TEXT, filling_guid TEXT, host_class TEXT, filling_class TEXT, provenance TEXT DEFAULT 'ifc:recovered')`);
   db.exec(`CREATE TABLE storey_elevation (guid TEXT PRIMARY KEY, name TEXT, elevation_attr_m REAL, placement_z_m REAL)`);
-  const seStmt = db.prepare('INSERT OR IGNORE INTO storey_elevation VALUES (?,?,?,?)');
+  const seStmt = DictSave.prepare(db, 'insertIgnore', 'storey_elevation', ['guid', 'name', 'elevation_attr_m', 'placement_z_m']);
   for (const r of storeyElevRows) seStmt.run(r.guid, r.name, r.attr, r.z);
   log(`§STOREY_ELEVATION ` + storeyElevRows.map(r => `${JSON.stringify(r.name)}:attr=${r.attr == null ? null : r.attr.toFixed(4)},z=${r.z == null ? null : r.z.toFixed(4)}`).join(' '));
   if (gridRes) {   // no IfcGrid in the file = no table (an empty table would change a file that states no grid)
@@ -1124,17 +1185,41 @@ async function extractToDb(ctx) {
   const rfStmt = db.prepare("INSERT OR IGNORE INTO rel_fills_host VALUES (?,?,?,?,?,'ifc:recovered')");
   for (const r of relFills) rfStmt.run(r.opening, r.host, r.filling, r.hostClass, r.fillingClass);
   db.exec(`CREATE TABLE element_parts (parent_guid TEXT, child_guid TEXT, parent_class TEXT, child_class TEXT, PRIMARY KEY (parent_guid, child_guid))`);
-  const epStmt = db.prepare('INSERT OR IGNORE INTO element_parts VALUES (?,?,?,?)');
+  const epStmt = DictSave.prepare(db, 'insertIgnore', 'element_parts', ['parent_guid', 'child_guid', 'parent_class', 'child_class']);
   for (const r of partRows) epStmt.run(r.parent, r.child, r.parentClass, r.childClass);
-  db.exec(`CREATE TABLE element_type (guid TEXT PRIMARY KEY, type_name TEXT, source TEXT)`);
-  const etStmt = db.prepare('INSERT OR IGNORE INTO element_type VALUES (?,?,?)');
-  for (const r of typeRows) etStmt.run(r.guid, r.name, r.source);
+  db.exec(`CREATE TABLE element_type (guid TEXT PRIMARY KEY, type_name TEXT, source TEXT, type_guid TEXT, layer_set_name TEXT)`);
+  const etStmt = DictSave.prepare(db, 'insertIgnore', 'element_type', ['guid', 'type_name', 'source', 'type_guid', 'layer_set_name']);
+  for (const r of typeRows) etStmt.run(r.guid, r.name, r.source, r.type_guid, r.layer_set_name);
+  if (types && types.defs.length) {   // §TYPE-DEF: additive, only when the file states types (other DBs unchanged but for element_type.type_guid)
+    db.exec(TYPE_DEF_DDL);
+    const tdStmt = DictSave.prepare(db, 'insertIgnore', 'element_type_def', ['type_guid', 'type_class', 'occurrence_class', 'name', 'predefined_type', 'layer_set_name', 'source']);
+    for (const d of types.defs) tdStmt.run(d.type_guid, d.type_class, d.occurrence_class, d.name, d.predefined_type, d.layer_set_name, 'ifc:IfcRelDefinesByType');
+  }
+  if (types && types.layers.length) {   // §TYPE-DEF: the residents' patch schema (patches/*_ARC.db.sql), so every reader reads ONE shape
+    db.exec(MATERIAL_LAYERS_DDL);
+    const mlStmt = DictSave.prepare(db, 'insertIgnore', 'material_layers', ['layer_set_name', 'sequence', 'material_name', 'thickness_m', 'is_ventilated']);
+    for (const r of types.layers) mlStmt.run(r.layer_set_name, r.sequence, r.material_name, r.thickness_m, r.is_ventilated);
+  }
+  const pdtEls = elements.filter(e => e._pdt);   // §L66: the table viewer/shim_bonds.js + tools/ifc_predefined_type_patch.py already read; only when the file states some
+  if (pdtEls.length) {
+    db.exec(`CREATE TABLE IF NOT EXISTS element_predefined_type (guid TEXT PRIMARY KEY, predefined_type TEXT NOT NULL)`);
+    const pdStmt = DictSave.prepare(db, 'replace', 'element_predefined_type', ['guid', 'predefined_type']), byT = {};
+    for (const e of pdtEls) { pdStmt.run(e.guid, e._pdt); const k = e.ifcClass + ':' + e._pdt; byT[k] = (byT[k] || 0) + 1; }
+    log(`§ELEMENT_PREDEFINED rows=${pdtEls.length} byType=${JSON.stringify(byT)}`);
+  } else log('§ELEMENT_PREDEFINED rows=0 (no occurrence states a PredefinedType; no table)');
+  const tagEls = elements.filter(e => e._tag);   // §RVT-ROUNDTRIP-B B6.1: only when the file states some Tag (no table otherwise: other DBs are unchanged)
+  if (tagEls.length) {
+    db.exec(`CREATE TABLE IF NOT EXISTS element_source_id (guid TEXT PRIMARY KEY, tag TEXT NOT NULL)`);
+    const tgStmt = DictSave.prepare(db, 'replace', 'element_source_id', ['guid', 'tag']);
+    for (const e of tagEls) tgStmt.run(e.guid, e._tag);
+    log(`§ELEMENT_SOURCE_ID rows=${tagEls.length} of ${elements.length}`);
+  } else log(`§ELEMENT_SOURCE_ID rows=0 of ${elements.length} (no occurrence states a Tag; no table)`);
   if (dxf2bimRows.length) {   // §L26: only for files that carry the evidence set (Dxf2Bim_Evidence, or the older Pset_Dxf2Bim) (the table does not exist otherwise: other DBs are unchanged)
     db.exec(`CREATE TABLE element_dxf2bim (guid TEXT, name TEXT, value TEXT, PRIMARY KEY (guid, name))`);
-    const dxStmt = db.prepare('INSERT OR IGNORE INTO element_dxf2bim VALUES (?,?,?)'), gOf = new Map(elements.map(e => [e.expressID, e.guid]));
+    const dxStmt = DictSave.prepare(db, 'insertIgnore', 'element_dxf2bim', ['guid', 'name', 'value']), gOf = new Map(elements.map(e => [e.expressID, e.guid]));
     for (const r of dxf2bimRows) if (gOf.has(r.expressID)) dxStmt.run(gOf.get(r.expressID), r.name, r.value);
   }
-  const psStmt = db.prepare('INSERT OR IGNORE INTO element_pset_common VALUES (?,?,?,?,?)');
+  const psStmt = DictSave.prepare(db, 'insertIgnore', 'element_pset_common', ['guid', 'pset', 'name', 'value', 'source']);
   for (const r of psetRows) psStmt.run(r.guid, r.pset, r.name, r.value, r.source);
   log(`§WORLD_BBOX rows=${worldBbox.length}`);
   // §IMPORT_SPACES part 2 (prompts/IMPORT_KEEPS_IFCSPACE.md): the rooms the file states, the same record the browser import writes. Additive, after every existing
@@ -1142,17 +1227,17 @@ async function extractToDb(ctx) {
   const roomEls = elements.filter(e => e._room);
   if (roomEls.length) {
     db.exec(`CREATE TABLE ifc_spaces (guid TEXT PRIMARY KEY, name TEXT, long_name TEXT, storey TEXT, object_type TEXT, predefined_type TEXT, center_x REAL, center_y REAL, center_z REAL, size_x REAL, size_y REAL, size_z REAL)`);
-    const roomStmt = db.prepare('INSERT OR IGNORE INTO ifc_spaces (guid,name,long_name,storey,object_type,predefined_type) VALUES (?,?,?,?,?,?)');
+    const roomStmt = DictSave.prepare(db, 'insertIgnore', 'ifc_spaces', ['guid', 'name', 'long_name', 'storey', 'object_type', 'predefined_type']);
     for (const e of roomEls) roomStmt.run(e.guid, e._room.name, e._room.longName, e.storey, e._room.objectType, e._room.predefinedType);
     // The box is the room's true world bounds (§WORLD_BBOX). element_transforms carries a placement origin here, not a box centre (measured on Duplex: up to 3.1 m off).
-    const roomBox = db.prepare('UPDATE ifc_spaces SET center_x=?, center_y=?, center_z=?, size_x=?, size_y=?, size_z=? WHERE guid=?');
+    const roomBox = DictSave.prepare(db, 'update', 'ifc_spaces', ['center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z'], ['guid']);
     const roomGuid = new Set(roomEls.map(e => e.guid));
     for (const w of worldBbox) if (roomGuid.has(w.guid)) roomBox.run((w.b[0] + w.b[1]) / 2, (w.b[2] + w.b[3]) / 2, (w.b[4] + w.b[5]) / 2, w.b[1] - w.b[0], w.b[3] - w.b[2], w.b[5] - w.b[4], w.guid);
     log(`§OPEN_SPACES rows=${roomEls.length}`);
   }
   if (nativeRows.length) {   // §12b: only when the file carries such sets (other DBs are unchanged); additive, after every existing table
     db.exec(`CREATE TABLE element_pset_native (guid TEXT, pset TEXT, name TEXT, value TEXT, value_si REAL, unit TEXT, source TEXT, PRIMARY KEY (guid, pset, name))`);
-    const nvStmt = db.prepare('INSERT OR IGNORE INTO element_pset_native VALUES (?,?,?,?,?,?,?)');
+    const nvStmt = DictSave.prepare(db, 'insertIgnore', 'element_pset_native', ['guid', 'pset', 'name', 'value', 'value_si', 'unit', 'source']);
     let bytes = 0, si = 0, unk = 0; const sets = new Set(), els = new Set();
     for (const r of nativeRows) { nvStmt.run(r.guid, r.pset, r.name, r.value, r.value_si, r.unit, r.source); bytes += r.guid.length + r.pset.length + r.name.length + r.value.length + 8; sets.add(r.pset); els.add(r.guid); if (r.value_si != null) si++; else if (r.numeric) unk++; }
     log(`§PSET_NATIVE rows=${nativeRows.length} psets=${sets.size} elements=${els.size} si=${si} unitUnknown=${unk} bytes=${bytes} unitMapRows=${((ctx.nativeMaps && ctx.nativeMaps.unit_map) || []).length}`);
@@ -1191,6 +1276,10 @@ function mergeElements(main, qMain, qExtra, classes, log) {
     n.types = copy('element_type', `SELECT * FROM element_type WHERE guid IN (${guidSet})`);
     n.parts = copy('element_parts', `SELECT * FROM element_parts WHERE child_guid IN (${guidSet})`);
     n.fills = copy('rel_fills_host', `SELECT * FROM rel_fills_host WHERE opening_guid IN (${guidSet})`);
+    // §TYPE-DEF: the merged elements' types and their layer sets (absent tables in the extra DB = nothing to copy)
+    const hasX = t => qExtra(`SELECT 1 x FROM sqlite_master WHERE type='table' AND name='${t}'`).length > 0;
+    if (hasX('element_type_def')) { main.exec(TYPE_DEF_DDL); n.typeDefs = copy('element_type_def', `SELECT * FROM element_type_def WHERE type_guid IN (SELECT type_guid FROM element_type WHERE guid IN (${guidSet}))`); }
+    if (hasX('material_layers')) { main.exec(MATERIAL_LAYERS_DDL); n.layers = copy('material_layers', `SELECT * FROM material_layers WHERE layer_set_name IN (SELECT layer_set_name FROM element_type WHERE guid IN (${guidSet})${hasX('element_type_def') ? ` UNION SELECT layer_set_name FROM element_type_def WHERE type_guid IN (SELECT type_guid FROM element_type WHERE guid IN (${guidSet}))` : ''})`); }
   }
   log('§MERGE classes=' + (all ? '*' : classes.join(',')) + ' merged=' + rows.length + ' ' + JSON.stringify(n));
   return rows.length;
@@ -1204,5 +1293,5 @@ const browserBuf = {
 function sqljsDb(sqlDb) {
   return { exec: sql => { sqlDb.run(sql); }, prepare: sql => { const st = sqlDb.prepare(sql); return { run: (...a) => { st.run(a); } }; }, close: () => {} };
 }
-return { extractToDb, mergeElements, classifyDisc, DISC_MAP, browserBuf, sqljsDb };
+return { extractToDb, readTypes, fileLengthScale, TYPE_DEF_DDL, MATERIAL_LAYERS_DDL, mergeElements, classifyDisc, DISC_MAP, browserBuf, sqljsDb };
 });

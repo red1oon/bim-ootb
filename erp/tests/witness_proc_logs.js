@@ -27,7 +27,7 @@ async function runDoctor(PW, port, logs, errs) {
   await pg.goto('http://localhost:' + port + '/erp/idempiere.html?seed=ad_seed.db', { waitUntil: 'networkidle', timeout: 90000 }); await login(pg);
   await pg.evaluate(async () => { await window.PluginEngine._reg().startBundle('org.kernel.doctor'); await window.PluginEngine.persist(); });
   await pg.reload({ waitUntil: 'networkidle' }); await login(pg);
-  const open = async () => { await pg.evaluate(() => { const f = document.getElementById('idmp-menu-filter'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(300);
+  const open = async () => { await pg.evaluate(() => { const f = document.getElementById('idmp-search'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(300);
     await pg.evaluate(() => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && /SQL Doctor/.test(e.textContent)); if (r) r.click(); }); await W(1200);
     await pg.evaluate(() => { const b = [].find.call(document.querySelectorAll('.idmp-procpane button'), (x) => /^run$/i.test(x.textContent.trim())); if (b) b.click(); }); await pg.waitForSelector('.idmp-procresult', { timeout: 120000 }).catch(() => {}); await W(400); };
   await open(); return { br, pg, open };
@@ -70,6 +70,11 @@ async function runDoctor(PW, port, logs, errs) {
     R({ name: 'Old shape' }, { dispatched: true, ok: true, ad_process_id: 1, classname: 'x', message: 'done', result: { lines: [{ line: 1, name: 'a', qty: 1, price: 2, amount: 2 }], total: 2, subtotal: 2, tax: 0 } }); const o = cur(), oldHasBox = !!(o && o.querySelector('.idmp-proclogs')), oldTable = !!(o && o.querySelector('table'));
     R({ name: 'No logs' }, { dispatched: true, ok: true, ad_process_id: 1, classname: 'x', message: 'done', result: { logs: [] } }); const e = cur(), emptyBox = !!(e && e.querySelector('.idmp-proclogs'));
     R({ name: 'With logs' }, { dispatched: true, ok: true, ad_process_id: 1, classname: 'x', message: 'done', result: { logs: [{ msg: 'one', tableId: 0, recordId: 0 }] } }); const w = cur(); return { oldHasBox, oldTable, emptyBox, withBox: !!(w && w.querySelector('.idmp-proclogs .pl-row')) }; });
+  // PL9 (THE ISSUE: a summary a process writes with "<br>" between its lines - Libero's Calculate Material Plan - read "started<br>Created MO=..." on screen; legacy shows it as lines,
+  //   ProcessDialog.java:384-389). Only "<br>" becomes a break; other markup in a summary stays text.
+  const t9 = await pg.evaluate(() => { const R = window.__idmpProcLogs.renderResult; R({ name: 'Br' }, { dispatched: true, ok: true, ad_process_id: 1, classname: 'x', message: 'started<br>Created <b>MO</b>=2<BR/>finished', result: {} });
+    const m = document.querySelector('.idmp-procresult .msg'); return m ? { brs: m.querySelectorAll('br').length, bold: m.querySelectorAll('b').length, text: m.textContent } : null; });
+  check('PL9-summary-lines', 'a summary with two "<br>" shows three lines (2 line breaks), no "<br" text, and other markup stays text', !!t9 && t9.brs === 2 && t9.bold === 0 && !/<br/i.test(t9.text) && t9.text === 'startedCreated <b>MO</b>=2finished', t9);
   check('PL6-other-shapes-unchanged', 'a result with the old "lines" shape renders its table and NO log box; an empty log list adds no box; a non-empty one adds the box', t6.oldTable && !t6.oldHasBox && !t6.emptyBox && t6.withBox, t6);
   const src = fs.readFileSync(path.join(ERP, 'idempiere.html'), 'utf8'), blk = src.slice(src.indexOf('function _zoomWindowFor'), src.indexOf('window.__idmpProcLogs ='));
   check('PL5-generic-no-doctor-branch', 'the render code holds no process id, class or check name (one render for every Java process)', blk.length > 500 && !/9550001|SQLDoctor|SQL Doctor|DOC-|LINE-ORPHAN|org\.kernel/.test(blk), { len: blk.length });

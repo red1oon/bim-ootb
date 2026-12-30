@@ -75,7 +75,7 @@
         if ((vin.newLot || (autoNew && !vin.lot)) && ML.idSet(s.m_lotctl_id)) {                    // getLot(true) -> createLot :306-318
           var lc = one(r, 'SELECT * FROM m_lotctl WHERE m_lotctl_id=?', [s.m_lotctl_id]);
           if (!lc) { out.errors.push('M_LotCtl ' + s.m_lotctl_id + ' not found'); return out; }
-          var c = counter(lc); v.lot = c.name; lotCtlUpd = { key: 'm_lotctl', id: lc.m_lotctl_id, fields: { currentnext: c.next } };
+          var c = counter(lc); v.lot = c.name; lotCtlUpd = { key: 'm_lotctl', id: lc.m_lotctl_id, was: { currentnext: lc.currentnext }, fields: { currentnext: c.next } };
           lotRow = { table: 'm_lot', fields: { m_lotctl_id: lc.m_lotctl_id, m_product_id: o.productId, name: c.name, ad_org_id: 0 } };
         } else if (vin.lot != null && vin.lot !== '') {                                              // setLot(Lot, Product) :326-333: link an existing M_Lot of the product
           v.lot = String(vin.lot);
@@ -87,7 +87,7 @@
         if ((vin.newSerNo || (mode === 'create' && !vin.serno)) && ML.idSet(s.m_sernoctl_id)) {              // getSerNo(true) :354-367
           var sc = one(r, 'SELECT * FROM m_sernoctl WHERE m_sernoctl_id=?', [s.m_sernoctl_id]);
           if (!sc) { out.errors.push('M_SerNoCtl ' + s.m_sernoctl_id + ' not found'); return out; }
-          var c2 = counter(sc); v.serno = c2.name; snCtlUpd = { key: 'm_sernoctl', id: sc.m_sernoctl_id, fields: { currentnext: c2.next } };
+          var c2 = counter(sc); v.serno = c2.name; snCtlUpd = { key: 'm_sernoctl', id: sc.m_sernoctl_id, was: { currentnext: sc.currentnext }, fields: { currentnext: c2.next } };
         } else if (vin.serno != null && vin.serno !== '') v.serno = String(vin.serno);
       }
       if (s.isguaranteedate === 'Y' || mode === 'create') {

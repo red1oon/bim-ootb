@@ -19,7 +19,7 @@ const ok = (id, name, cond, detail) => { console.log((cond ? '  ✅ ' : '  ❌ '
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(e.message));
   const hc = async (sel) => { const l = pg.locator(sel).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.click(); await pg.waitForTimeout(350); };
   const seed = (sql) => pg.evaluate(s => { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; }, sql);

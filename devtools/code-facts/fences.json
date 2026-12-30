@@ -1,0 +1,7 @@
+{
+  "note": "Files a cleaning tool lists and never edits (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md RULES, 'Protected lane'; prompts/JASAD_ROADMAP.md G2b). 'match' is a regular expression over the repo-relative path. A fence is lifted by its owner, by removing the line here in a reviewed PR.",
+  "fences": [
+    { "name": "film", "match": "(^|/)(fx_[^/]*|effects[^/]*|cinema_path_editor[^/]*|maxq_[^/]*|cinema_maxq[^/]*)$", "why": "the film / camera families: no structural change unless the owner lifts SCRIPT_LENGTH_REFACTOR_SEAMS.md S59" },
+    { "name": "4d", "match": "(^|/)(schedule_gate|schedule_author|support_sweep|cpm_schedule|rates|tm_[^/]*)(\\.js)?$", "why": "the 4D schedule files: changed only by the 4D lane, under its own witnesses" }
+  ]
+}

@@ -7,7 +7,7 @@
 //        that moment carries view{search:'order', clean:false}.
 //     3. MOVE ON (clear filter + back to clean pill) → live look changes.
 //     4. Click the earlier dot → §EVT RESTORE keys=search,clean RE-FIRES and the LIVE DOM look ROUND-TRIPS:
-//        #idmp-menu-filter.value==='order' AND body loses idmp-clean — view-only, ZERO kernel mutations.
+//        #idmp-search.value==='order' AND body loses idmp-clean — view-only, ZERO kernel mutations.
 //     5. The SNIFFER recorded ERP §acts with zero wiring — dump HistoryTap._all tags (AD_UI/CRUD/KANBAN/… > the bar).
 //   §-log first — READ tests/poc_idmp_history_tap.log before any conclusion (exit code is NOT evidence).
 // Run:  node tests/poc_idmp_history_tap.js 2>&1 | tee tests/poc_idmp_history_tap.log   (cwd = bim-ootb/erp)
@@ -82,7 +82,7 @@ const server = http.createServer((req, res) => {
   //    active BEFORE the record moment fires for that moment to be STAMPED under it (menu filter is
   //    independent of the open grid; classic chrome leaves the grid clickable). ──
   await page.evaluate(() => {
-    var el = document.getElementById('idmp-menu-filter');
+    var el = document.getElementById('idmp-search');
     el.value = 'order'; el.dispatchEvent(new Event('input', { bubbles: true }));
     if (document.body.classList.contains("idmp-clean")) window.IdmpPillActions.redpill();
   });
@@ -98,13 +98,13 @@ const server = http.createServer((req, res) => {
 
   // ── MOVE ON: clear the filter + back to the clean pill (live look now != B) ──
   await page.evaluate(() => {
-    var el = document.getElementById('idmp-menu-filter');
+    var el = document.getElementById('idmp-search');
     el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true }));
     if (!document.body.classList.contains("idmp-clean")) window.IdmpPillActions.redpill();
   });
   await page.waitForTimeout(300);
   const liveBefore = await page.evaluate(() => ({
-    search: (document.getElementById('idmp-menu-filter') || {}).value,
+    search: (document.getElementById('idmp-search') || {}).value,
     clean: document.body.classList.contains('idmp-clean')
   }));
 
@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(700);
 
   const liveAfter = await page.evaluate(() => ({
-    search: (document.getElementById('idmp-menu-filter') || {}).value,
+    search: (document.getElementById('idmp-search') || {}).value,
     clean: document.body.classList.contains('idmp-clean')
   }));
   const restoreEvt = logs.slice(logLenPreRestore).find(l => /§EVT RESTORE\|.*keys=/.test(l)) || '(no RESTORE evt)';

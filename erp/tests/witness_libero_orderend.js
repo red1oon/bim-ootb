@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // ⚠ DO NOT REMOVE — W-LIBERO-ORDEREND (spec prompts/mfg/LIBERO_ORDER_END_SLICE7_SPEC.md). READ THE LOG after every run: verdict = §LEND-VERDICT; the exit code alone is not evidence.
 // THE ISSUE it proves/disproves: a manufacturing order can be VOIDED, RE-ACTIVATED and CLOSED the way MPPOrder does it: quantities, reservations, activities and descriptions follow the Java; a delivered order refuses void and re-activate by name; nothing half-written.
-//   Every number is hand-computed from the Java (comments show the arithmetic). Breaks (MUST exit 1): LEND_BREAK=novoidnode|noguard|novariance|noactivities
+//   Every number is hand-computed from the Java (comments show the arithmetic). Breaks (MUST exit 1): LEND_BREAK=novoidnode|noguard|novariance|noactivities|voidmrp
 'use strict';
 var fs = require('fs'), path = require('path');
 if (!global.window) global.window = {};
@@ -120,6 +120,7 @@ function check(n, ok, info) { judged++; if (!ok) fails++; log('  §LEND ' + n + 
 
 
   var FSM = require(path.join(ERP, 'ad_docfsm.js')), PPMOD = await import('file://' + path.join(ERP, 'plugins', 'libero_pporder.mjs'));
+  if (BREAK === 'voidmrp') PPMOD.SOURCE.voidDeletesMrp = false;
   if (BREAK === 'novoidnode') PPMOD.SOURCE.voidNodes = false; if (BREAK === 'noguard') PPMOD.SOURCE.voidGuard = false; if (BREAK === 'novariance') PPMOD.SOURCE.closeVariances = false; if (BREAK === 'noactivities') PPMOD.SOURCE.closeActivities = false;
   stdOn(true);
   function act(orderId, action, noWf) { mute(); var e = Object.assign(env(), T, { noWorkflow: !!noWf }), r = ML.run(q, e, { table: 'pp_order', timing: 'DOCACTION', id: orderId, action: action }); unmute(); if (r.ok) apply(r.ops); else if (process.env.LEND_DEBUG) log((r.log || []).filter(function (l) { return /MODEL-ERR|PROC-EXC|LIBERO-COMPLETE-REFUSED/.test(l); }).join('\n').slice(0, 1500)); return r; }
@@ -139,8 +140,12 @@ function check(n, ok, info) { judged++; if (!ok) fails++; log('  §LEND ' + n + 
   check('E1b Void: both BOM lines QtyRequired 0 and QtyReserved 0 with "** Voided QtyRequired : (7070.71)" and "(100)"', lV.length === 2 && lV.every(function (l) { return S(l.qtyrequiered) === 0 && S(l.qtyreserved) === 0; }) && /\*\* Voided QtyRequired : \(7070\.71\)/.test(String(lV[0].description)) && /\*\* Voided QtyRequired : \(100\)/.test(String(lV[1].description)), lV.map(function (l) { return [l.qtyrequiered, l.qtyreserved, l.description]; }));
   check('E1c Void: the routing activity is Voided (VO), QtyRequired 0, DurationRequired 0 and the note is "** Voided (100)" twice (voidActivities + node.voidIt both add it)', nV.docstatus === 'VO' && S(nV.qtyrequiered) === 0 && S(nV.durationrequiered) === 0 && String(nV.description) === '** Voided (100) | ** Voided (100)', nV);
   check('E1d Void gives the stock reservations back: finished product, KG and BAG reservations return to the starting values (' + fg0 + ', ' + kg0 + ', ' + bag0 + ')', close(resv(FG), fg0) && close(resv(KG), kg0) && close(resv(BAG), bag0), { fg: resv(FG), kg: resv(KG), bag: resv(BAG) });
-  var mrpS = one("SELECT qty FROM pp_mrp WHERE pp_order_id=? AND typemrp='S' AND ordertype='MOP'", [oidA]);
-  check('E1e Void: the MRP supply row follows (Ordered - Delivered = 0)', mrpS && S(mrpS.qty) === 0, mrpS);
+  // E1e/E1g = MEASURED on legacy (pilot 2026-12-19, makedoc PP_Order CO then VO; bim-compiler prompts/FILM_CIVILWORKS_ERP_LIBERO.md §14.5): a voided order keeps NO row in PP_MRP under its id -
+  //   its BOM-line demand rows are deleted and its supply row is detached (PP_Order_ID NULL), In Progress, Qty 0, description = the order's. A demand row left behind is planned again by
+  //   Calculate Material Plan (found on Civil Works: 7,575 cast piles planned for a voided order). LEND_BREAK=voidmrp (the sync instead of deleteMRP) MUST go red.
+  var mrpOwn = q('SELECT typemrp, qty, docstatus FROM pp_mrp WHERE pp_order_id=?', [oidA]), mrpS = one("SELECT qty, docstatus, description FROM pp_mrp WHERE pp_order_id IS NULL AND typemrp='S' AND ordertype='MOP' AND m_product_id=? AND description LIKE '** Voided Ordered Quantity%' ORDER BY pp_mrp_id DESC", [oV.m_product_id]);
+  check('E1e Void: the MRP supply row is detached from the order, In Progress, Qty 0 (Ordered - Delivered), "** Voided Ordered Quantity : (100)"', mrpS && S(mrpS.qty) === 0 && mrpS.docstatus === 'IP' && mrpS.description === '** Voided Ordered Quantity : (100)', mrpS);
+  check('E1g Void: no PP_MRP row is left under the voided order (the BOM-line demand rows are deleted)', mrpOwn.length === 0, mrpOwn);
   check('E1f the document-action state machine knows the arms: Void from Draft/In Progress -> VO, Re-activate -> IP, Reverse-Correct allowed', FSM.transitionFor(53027, 'VO', 'DR') === 'VO' && FSM.transitionFor(53027, 'VO', 'IP') === 'VO' && FSM.transitionFor(53027, 'RE', 'CO') === 'IP' && FSM.transitionFor(53027, 'RC', 'CO') === 'RE' && FSM.transitionFor(53027, 'RA', 'CO') === null, FSM.DOC_FAMILY[53027]);
 
   // ── E2 a DELIVERED order refuses Void and Re-activate by name, nothing changes ──────────────────────────────────────────────────────────────

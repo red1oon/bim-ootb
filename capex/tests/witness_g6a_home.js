@@ -77,7 +77,7 @@ const bd = v => { let x = String(v == null ? 0 : v); if (/e/i.test(x)) x = Numbe
   await new Promise(r => server.listen(0, r));
   const url = 'http://localhost:' + server.address().port, browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), ctx = await browser.newContext();
   let pg, logs = [], errs = [];
-  const open = async () => { pg = await ctx.newPage(); logs = []; errs = []; pg.on('console', m => { const t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); pg.on('pageerror', e => errs.push(String(e))); await pg.goto(url + '/erp/idempiere.html', { waitUntil: 'networkidle' }); await pg.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 }); };
+  const open = async () => { pg = await require('../../erp/tests/pin_tree.js')(ctx.newPage()); logs = []; errs = []; pg.on('console', m => { const t = m.text(); if (t.indexOf('§') === 0) logs.push(t); }); pg.on('pageerror', e => errs.push(String(e))); await pg.goto(url + '/erp/idempiere.html', { waitUntil: 'networkidle' }); await pg.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 }); };
   const signIn = async (c, u) => { await pg.waitForFunction(() => document.querySelector('#idmp-login-clients') && document.querySelector('#idmp-login-clients').children.length > 0, null, { timeout: 20000 });
     await pg.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('" + c + "'))"); await pg.waitForSelector('#idmp-login-step1:visible'); await pg.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('" + u + "'))"); await pg.waitForSelector('#idmp-login-step2:visible'); await pg.click('#idmp-login-ok'); };
   const hc = async sel => { const l = pg.locator(sel).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.click(); await pg.waitForTimeout(350); };
@@ -89,7 +89,7 @@ const bd = v => { let x = String(v == null ? 0 : v); if (/e/i.test(x)) x = Numbe
   const fmtInt = (v) => pg.evaluate(x => window.DashboardGadgets.fmtInt(Number(x)), v);
   try {
     // F4: the same open in a BROWSER (the fetch branch of _seedPatch, relative to /viewer/ as viewer.html is); nothing in OPFS yet, so src=seed
-    const vp = await ctx.newPage(), vl = []; vp.on('console', m => vl.push(m.text()));
+    const vp = await require('../../erp/tests/pin_tree.js')(ctx.newPage()), vl = []; vp.on('console', m => vl.push(m.text()));
     await vp.goto(url + '/viewer/__g6a_blank.html');
     for (const js of ['/common/lib/sql-wasm.js', '/erp/ad_docvalue_wf.js', '/erp/ad_docvalue_overlay.js', '/erp/ad_taxcat_overlay.js', '/viewer/proj_order_state.js']) await vp.addScriptTag({ url: js });
     const vr = await vp.evaluate(async () => { const SQL = await initSqlJs({ locateFile: f => '/common/lib/' + f }), st = await window.ProjOrderState.openStore(SQL, () => fetch('/erp/ad_seed.db').then(r => r.arrayBuffer())); return { src: st.src, ddl: st.db.exec("SELECT COUNT(*) FROM ad_ddl_default")[0].values[0][0] }; });
@@ -135,8 +135,8 @@ const bd = v => { let x = String(v == null ? 0 : v); if (/e/i.test(x)) x = Numbe
     const rowsShown = await pg.evaluate(() => window.IdmpGridTab.snapshot().rows.map(r => String(r.pk)));
     ck('T1 the stock Project window lists the fold projects', foldedIds.every(i => rowsShown.includes(String(i))), { rows: rowsShown });
     if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(800); }
-    await hc('#idmp-toolbar button[title^="First record"]');
-    for (let i = 0; i < 40; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(hhsId)) break; await hc('#idmp-toolbar button[title^="Next record"]'); }
+    await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="First record"]'); if (b && !b.disabled) b.click(); });
+    for (let i = 0; i < 40; i++) { const cur = await pg.evaluate(() => window.IdmpGridTab.snapshot().currentKey); if (String(cur) === String(hhsId)) break; await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); }
     await pg.fill('#idmp-inline-mount [data-col="description"]', MARK); await pg.locator('#idmp-inline-mount [data-col="description"]').blur().catch(() => {});
     await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1500);
     await pg.close(); await open(); await signIn('GardenWorld', 'GardenAdmin');

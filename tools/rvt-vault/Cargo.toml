@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT
+# rvt-vault — the local instrument that opens the vault (bim-compiler prompts/MODELLER_MASTER.md §RVT-VAULT-HELPER).
+# Its reader is pinned to the commit W-RVT-BRIDGE measured (rvt-rs, Apache-2.0; the commit is below).
+[package]
+name = "rvt-vault"
+version = "0.5.1"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# §RVT-BIG-TWIN: unstable-research = the same reader modules the tab's wasm build enables (savedParameters)
+rvt = { git = "https://github.com/DrunkOnJava/rvt-rs", rev = "1778255ea91bceffb3405e862195b1f26b11435e", features = ["unstable-research"] }
+# §RVT-ROUNDTRIP-TOUR T-G5 (/v1/apply): already in the lock as the reader's own dependencies (no new crate downloaded)
+serde_json = "=1.0.157"
+sha2 = "=0.11.3"
+# §RVT-ONE-APPLY (src/geom.rs frames()): the reader's own substring search, already in the lock
+memchr = "=2.8.4"
+
+# LargeRVT §4b-K (build.rs): the patch set's hash for /v1/hello; the same crate and version as above (nothing new downloaded)
+[build-dependencies]
+sha2 = "=0.11.3"
+
+# §RVT-PIN-1778255E (bim-ootb prompts/RVT_LANE_LOG.md): the pinned reader + our thirteen patches (tools/rvt-readers/patches/; what each is for:
+# ../rvt-readers/README-RVT.md "Patched reader"); drop each when upstream covers it. The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
+# (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
+[patch."https://github.com/DrunkOnJava/rvt-rs"]
+rvt = { path = "../rvt-readers/src/rvt-rs-patched" }
+
+[profile.release]
+strip = true
+
+# Not part of any outer workspace.
+[workspace]

@@ -222,7 +222,7 @@ var BORROWERS = [121, 200000], SHIPPED_ROLE = 50004, TILL_ROLE = Number(process.
     if (inForm) { await A.pg.click('#idmp-toolbar [data-tb="toggle"]'); await sleep(1200); }
     await A.pg.evaluate(function (id) { var tr = Array.prototype.filter.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (x) { return Number(x.getAttribute('data-ad-record')) === id; })[0]; if (tr) tr.click(); }, loans[vi].id); await sleep(1500);
     console.log('   §MFS_DEBUG grid rows=' + await A.pg.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]'), function (x) { return x.getAttribute('data-ad-record'); }).join(','); }));
-    await A.pg.click('#idmp-tabstrip >> text=Invoice Line'); await sleep(900); await A.pg.click('#idmp-tabstrip >> text=Payment Schedule'); await sleep(2000);
+    await require('./tab_nav.js').goTab(A.pg, 'Invoice Line'); await sleep(900); await require('./tab_nav.js').goTab(A.pg, 'Payment Schedule'); await sleep(2000);
     var formInv = await A.pg.evaluate(function () { return document.getElementById('idmp-content').innerText.replace(/\s+/g, ' ').slice(0, 120); });
     await A.pg.click('#idmp-content button[data-proc-btn="Processing"]');
     // a record-launched process with no parameters runs at once (§PROC-COMMIT); if the page shows its dialog, press OK on it

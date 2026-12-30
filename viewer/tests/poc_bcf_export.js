@@ -106,10 +106,13 @@ const EXTRACT=OUT+'.d';
  const noteMarkup = topicDirs.map(d => fs.readFileSync(path.join(EXTRACT,d,'markup.bcf'),'utf8')).find(x => x.includes('TopicType="Comment"'));
  ck('clash topic: TopicStatus="Resolved" (real severity Hard clash + real status Resolved)', !!clashMarkup && clashMarkup.includes('TopicStatus="Resolved"'));
  ck('clash topic: Priority=Critical (Hard clash → Critical)', !!clashMarkup && clashMarkup.includes('<Priority>Critical</Priority>'));
- ck('clash topic: ReferenceLinks carry the REAL element guids', !!clashMarkup && clashMarkup.includes('GUID_WALL_001') && clashMarkup.includes('GUID_DUCT_002'));
+ // the element GUIDs ride the viewpoint's <Selection> (markup.xsd: a ReferenceLink is a URL; SPEC_COORDINATION §C1 corrected this claim, it used to assert the invalid <ReferenceLinks>)
+ const vpOf = (mk) => { const d = topicDirs.find(x => fs.readFileSync(path.join(EXTRACT, x, 'markup.bcf'), 'utf8') === mk); return d ? fs.readFileSync(path.join(EXTRACT, d, 'viewpoint.bcfv'), 'utf8') : ''; };
+ const clashVp = clashMarkup ? vpOf(clashMarkup) : '', noteVp = noteMarkup ? vpOf(noteMarkup) : '';
+ ck('clash topic: the viewpoint <Selection> carries the REAL element guids', /<Selection>[\s\S]*IfcGuid="GUID_WALL_001"[\s\S]*<\/Selection>/.test(clashVp) && /IfcGuid="GUID_DUCT_002"/.test(clashVp));
  ck('clash topic: Title uses real element names', !!clashMarkup && clashMarkup.includes('Wall-01') && clashMarkup.includes('Duct-02'));
  ck('note topic: TopicStatus="Open" (no clash-status lifecycle → default Open)', !!noteMarkup && noteMarkup.includes('TopicStatus="Open"'));
- ck('note topic: ReferenceLinks carry the real single element guid', !!noteMarkup && noteMarkup.includes('GUID_DOOR_003'));
+ ck('note topic: the viewpoint <Selection> carries the real single element guid', /<Selection>[\s\S]*IfcGuid="GUID_DOOR_003"/.test(noteVp));
 
  console.log('\n  §BCF_EXPORT '+pass+'/'+(pass+fail)+(fail?' (FAIL)':' PASS'));
  if (fail) { console.log('  unzip -l:\n'+unzipList); console.log('  pageErrors:', pageErrors); }

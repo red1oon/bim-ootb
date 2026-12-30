@@ -131,7 +131,6 @@
   }
 
   const Library = {
-    _lod: {},                                   // featureId -> render-LOD override ('200'|'300')
     ready() { return ready; },                  // resolves when the BOM catalog JSON has loaded
     catalog() { return ALL().map(c => ({ hash: c.hash, name: c.name, ifc_class: c.ifc_class, category: c.category, group: c.group, bbox: c.bbox, fc: c.fc, boxOnly: c.boxOnly })); },
     get(hash) { return ALL().find(c => c.hash === hash) || null; },
@@ -338,13 +337,15 @@
       return out;
     },
 
-    setLod(featureId, lod) { this._lod[featureId] = String(lod); return this; },
-    lodFor(featureId, fallback) { return this._lod[featureId] || fallback || '200'; },
 
     // ── LAZY real-mesh store (component_library.db geometry, extracted per curated product as `gh`). The
     // geometries JSON is fetched ON DEMAND — only when a real mesh is first needed (an insert), never at boot
     // (the box-proxy catalog already loaded). The SAME wiring scales to the full 220MB db via httpvfs later.
     _geom: null, _geomP: null,
+    // §9 NO LOD-200 BOX (SPEC_PALETTE_LIBRARY.md §9): the 200 state is retired — a catalog insert draws its real mesh (foldInsert), whatever its row's
+    // `lod` says. These two stay as the read API of older callers (walk fittings, the outliner badge): every catalog insert is LOD 300 now.
+    lodFor() { return '300'; },
+    setLod() { return this; },
     hasMesh(hash) { const c = this.get(hash); return !!(c && ((c.gh && this._geom && this._geom[c.gh]) || (c.v && c.f))); },
     ensureMesh(hash) {                          // resolves once the real mesh for `hash` is available (or null)
       const c = this.get(hash);
@@ -390,6 +391,13 @@
     // §M3B-CARRY: Export > Viewer database folds the opened building's authored non-ARC bodies TRANSIENTLY (no scene mesh, no op-log row). It registers their meshes, folds them to export, then releases
     // exactly the ones it added (a hash already registered by the ARC seed stays). hasRealGeometry/releaseRealGeometry are that pair.
     hasRealGeometry(hash) { return !!(hash && this._geom && this._geom['rg:' + hash]); },
+    // §RELOAD-FOLD (SPEC_INCREMENTAL_FOLD.md §6.2 item 4): a registered real mesh as the entry registerRealGeometry takes (typed arrays; layers and
+    // the uncut flag kept), for the op-log's geom_assets (§L35) — null when not registered.
+    realGeometryEntry(hash) {
+      const g = hash && this._geom && this._geom['rg:' + hash]; if (!g) return null;
+      const v = g.v instanceof Float32Array ? g.v : new Float32Array(b64ToBuf(g.v)), f = g.f instanceof Uint32Array ? g.f : new Uint32Array(b64ToBuf(g.f));
+      return { hash, v, f, bbox: g.bbox, anchorOffset: g.anchorOffset, layers: g.layers || null, uncut: !!g.uncut };
+    },
     releaseRealGeometry(hashes) { let n = 0; (hashes || []).forEach(h => { if (this._geom && this._geom['rg:' + h]) { delete this._geom['rg:' + h]; n++; } }); return n; },
     // §SLIDE-SEED: is this registered real mesh an UNCUT host body (no baked opening — its holes are GEOM_CUT rows)?
     isUncutBody(hash) {
@@ -405,10 +413,11 @@
       return (g && g.layers) || null;
     },
 
-    meshArrays(hash) {                          // LOD-300: real extracted mesh if loaded, else box proxy (dims-only)
+    // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a component's real extracted mesh, or REFUSED — never a box
+    meshArrays(hash) {
       const c = this.get(hash); if (!c) throw new Error('no component ' + hash);
       const g = (c.gh && this._geom && this._geom[c.gh]) ? this._geom[c.gh] : (c.v && c.f ? c : null);
-      if (!g) return boxArrays(c.bbox);
+      if (!g) { this._noMesh = (this._noMesh || 0) + 1; throw new Error('§LOD400-REFUSE entry-no-real-mesh component ' + hash + ' (' + (c.name || c.id || '?') + ') has no real mesh — refused, never a box'); }
       const positions = new Float32Array(b64ToBuf(g.v)), indices = new Uint32Array(b64ToBuf(g.f));
       return { positions, indices, bbox: bboxOf(positions) };   // real mesh carries its OWN bbox for correct seating
     },
@@ -449,12 +458,32 @@
       // reopened Duplex drew all 102 walked fixtures as boxes. Refuse instead: the throw is caught per op by the fold (logged
       // 'insert fold fail', not rendered) — the existing hard-fail convention. The mesh is registered on open once the geo arrives.
       if (P.realGeomHash && !realMesh && !P.anchorOnly) throw new Error('§LOD400-REFUSE realGeomHash ' + P.realGeomHash + ' not registered — refused, never a box');
-      const lod = this.lodFor(op.id, P.lod);
       let base = realMesh
         ? { positions: realMesh.v instanceof Float32Array ? realMesh.v : new Float32Array(b64ToBuf(realMesh.v)),
             indices: realMesh.f instanceof Uint32Array ? realMesh.f : new Uint32Array(b64ToBuf(realMesh.f)),
             bbox: realMesh.bbox }
-        : (c && lod === '300') ? this.meshArrays(P.hash) : boxArrays(c ? c.bbox : rawBox);
+        : c ? this.meshArrays(P.hash) : boxArrays(rawBox);   // §9: a catalog component draws its real mesh whatever lod its row says ('200' rows of old logs included); rawBox = an ARC element's MEASURED box (no catalog hash)
+      // §FAMILY (prompts/SPEC_PARAMETRIC_FAMILY.md §0.1 — Witness: W-FAMILY-FLEX): a resolved parameters.flex = {w, h} (designer_param.js resolve)
+      // flexes the LOCAL real mesh by its stretch planes (family_flex.js, the one owner of the rule) BEFORE placement: w grows about the centre and h
+      // from the base, so the bbox centre and zmin the seat / yaw / moves below read are unchanged. Never drawn unflexed: a refusal throws (per op).
+      if (realMesh && P.flex && (P.flex.w != null || P.flex.h != null || P.flex.rule)) {
+        const FF = typeof window !== 'undefined' ? window.FamilyFlex : null;
+        if (!FF) throw new Error('§FAMILY-REFUSE family_flex.js not loaded — a flexed insert is never drawn unflexed');
+        let plan = FF.planFor(P.realGeomHash, base.positions, base.indices); const fb = (base.bbox || realMesh.bbox).slice();
+        if (P.flex.rule) { const wr = FF.withRule(plan, P.flex.rule); if (wr.error) throw new Error('§FAMILY-REFUSE ' + wr.error + ' ' + wr.why); plan = wr; }   // §2.2 a switched SPAN band / count strategy
+        for (const r of ['w', 'h']) {
+          if (P.flex[r] == null) continue;
+          const bad = FF.check(plan, r, P.flex[r]); if (bad) throw new Error('§FAMILY-REFUSE ' + bad.reason + ' ' + bad.why);
+          const ax = plan.axes[r], dd = P.flex[r] - ax.ext;
+          if (r === 'w') { fb[2 * ax.k] -= dd / 2; fb[2 * ax.k + 1] += dd / 2; } else fb[5] += dd;
+        }
+        // §1 (SPEC_PARAMETRIC_FAMILY.md §1 — Witness: W-FAMILY-COUNT): a part with RUNS of repeated pieces (balusters) comes back with its own indices —
+        // the run laid again from its first piece at the source pitch (copies, nothing invented); the bbox is the rest's, so fb stands
+        const FX = FF.flex(base.positions, plan, { w: P.flex.w, h: P.flex.h }, base.indices);
+        if (FX.counts) console.log('§FAMILY-COUNT fold fid=' + op.id + ' ' + FX.counts.map(c => c.role + ' n ' + c.n0 + '→' + c.n + ' pitch=' + c.P.toFixed(4)).join(' ') + ' verts=' + (FX.positions.length / 3));
+        if (FF.bomOf) console.log(FF.bomLine(FF.bomOf(plan, { w: P.flex.w, h: P.flex.h }), 'fid ' + op.id));   // §2.0 the part as a BOM (derived, nothing stored)
+        base = { positions: FX.positions, indices: FX.indices || base.indices, bbox: plan.axes.w && plan.axes.w.slope && P.flex.w != null ? FX.bbox : fb };   // §2.4 a slope moves the high end in z too: its bbox is the flexed mesh's
+      }
       // §REAL-GEOM RE-SEAT + §ARC-ANCHOR: P.placement.z was computed at SEED TIME assuming the box/catalog seat
       // half-height (arc_editable.js buildSeedOps deliberately does NOT know whether real geometry will actually
       // be registered by fold time — registration is browser-side/optional). Recover the measured anchor z from
@@ -523,6 +552,12 @@
           const cmd = gridCmds[g], k = cmd.axis === 'x' ? 0 : cmd.axis === 'y' ? 1 : 2;
           if (cmd.action === 'HINGE') {                                  // §14.1 a block shift: every vertex at or beyond the plane travels, every vertex before it stays. at null: all of them.
             for (let i = 0; i < positions.length; i += 3) if (cmd.at == null || cmd.n[0] * positions[i] + cmd.n[1] * positions[i + 1] >= cmd.at) { positions[i] += cmd.dx; positions[i + 1] += cmd.dy; }
+            continue;
+          }
+          if (cmd.axis === 'n') {                                        // §12 SPEC_MOVE_GRID.md (W-GRID-TURNED): the same two commands along the line's own direction n, anchored at the low edge along n
+            const nx = cmd.n[0], ny = cmd.n[1], f = cmd.action === 'TRANSLATE' || cmd.newScale == null ? 1 : cmd.newScale; let mn = Infinity, t = cmd.delta || 0;
+            if (cmd.action !== 'TRANSLATE') { for (let i = 0; i < positions.length; i += 3) mn = Math.min(mn, positions[i] * nx + positions[i + 1] * ny); t = mn * (1 - f) + (cmd.translateDelta || 0); }
+            for (let i = 0; i < positions.length; i += 3) { const by = (f - 1) * (positions[i] * nx + positions[i + 1] * ny) + t; positions[i] += by * nx; positions[i + 1] += by * ny; }
             continue;
           }
           if (cmd.action === 'TRANSLATE') {

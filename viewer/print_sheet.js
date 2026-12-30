@@ -94,10 +94,8 @@ var PrintSheet = (function() {
     };
     if (!A.db) return info;
 
-    var view = (typeof GridViews !== 'undefined') ? GridViews.activeView() : null;
-    if (view === 'floor') info.storey = 'Ground Floor';
-    else if (view === 'floor1') info.storey = 'First Floor';
-    else if (view) info.storey = view.charAt(0).toUpperCase() + view.slice(1) + ' Elevation';
+    var view = (typeof GridViews !== 'undefined') ? GridViews.activeRow() : null;   // the row the view is locked to: its own name, never a guessed one
+    if (view) info.storey = view.kind === 'elevation' ? view.name + ' Elevation' : (view.storey || view.name);
 
     // §2.5 — check SectionCut saved cuts for named view label
     if (typeof SectionCut !== 'undefined' && SectionCut.savedCuts) {

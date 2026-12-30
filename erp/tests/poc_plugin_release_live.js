@@ -63,9 +63,9 @@ var server = http.createServer(function (req, res) {
   ck(hasLink && /Plugins & Releases/.test(hasLink), 'login info panel carries a "Plugins & Releases" link');
   ck(/§PLUGIN-RELEASE open/.test(L), 'the link opens the Plugins & Releases page');
   ck(['Release', 'Bundles (OSGi console)'].every(function (g) { return view.grps.indexOf(g) >= 0; }), 'page has the two sections: Release · Bundles (OSGi console)');
-  ck(/Running:/.test(view.rel) && /v\d{3,4}/.test(view.rel), 'Release section shows the running release (sw CACHE_VERSION) — ' + view.rel.slice(0, 60));
+  ck(/Running:/.test(view.rel) && /v(\d{3,4}|[0-9a-f]{8})/.test(view.rel), 'Release section shows the running release (sw CACHE_VERSION) — ' + view.rel.slice(0, 60));
   ck(view.checkBtn || /Update available/.test(view.rel), 'Release offers Check-for-updates (or shows a held update) — gated, not auto-latest');
-  ck(/§PLUGIN-RELEASE state running=v\d{3,4}/.test(L), 'release state read from the live SW (running version logged)');
+  ck(/§PLUGIN-RELEASE state running=v(\d{3,4}|[0-9a-f]{8})/.test(L), 'release state read from the live SW (running version logged)');
   ck(view.modRows >= 10 && view.coreBadges === 1 && view.optBadges >= 5, 'the console lists the system bundle (Id 0) and our built-in modules as Active bundles — rows=' + view.modRows + ' core=' + view.coreBadges + ' opt=' + view.optBadges);
   ck(/^Bundle information: \d+ bundles in total/.test(view.plugins), 'the console shows the Felix summary sentence — ' + view.plugins.slice(0, 70));
   ck(pageErrors.length === 0, 'zero page errors' + (pageErrors.length ? ' — ' + pageErrors[0] : ''));

@@ -541,8 +541,7 @@
   function _realGeometry(r) {
     if (r.kind === 'mesh') return r.obj.geometry;
     if (r.kind === 'inst') return r.obj.geometry;
-    var sg = r.obj.userData.slotGeo; // recorded at flush (streaming.js §9 additive line)
-    return (sg && sg[r.slotId]) || null;
+    var app = A(); return app && app.slotGeometry ? app.slotGeometry(r.obj, r.slotId) : null;   // §MC_SLOT (WI-1): slotGeo, else the slot's hash
   }
   function _realMaterial(r) {
     var m = r.obj.material;

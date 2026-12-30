@@ -323,6 +323,7 @@
         } catch(e) { /* kernel_ops table may not exist yet */ }
         phase = hasElems && (genReady || opsExist);
       } catch(e) { /* phase stays false */ }
+      if (!room) console.log('§FEATURE_INPUT feature=find_room_axis_and_path missing=rooms(spatial_structure IfcSpace or rel_contained_in_space) effect=no Room axis and no room path in Find');
       console.log('[RP-T3] §LENS_PROBE room=' + room + ' roomVol=' + _roomHasVol + ' material=' + material + ' phase=' + phase + ' spaceCount=' + _needleSpaceCount + ' needleState=' + _needleState);
       console.log('[RP-T3] §PERF_PROBE _probeLenses ms=' + ((performance && performance.now) ? (performance.now() - _plT0).toFixed(1) : '?')); // §13
       _probeCacheResult = { room: room, material: material, phase: phase, spaceCount: _needleSpaceCount, needleState: _needleState };
@@ -424,7 +425,7 @@
       if (window.RoomWalker) return;
       await new Promise(function(resolve, reject) {
         var s = document.createElement('script');
-        s.src = 'lib/room_walker.js?v=ec1b5507'; // v3: §ROOM_WALKER_VERSION_STAMP stages 1+2 (ROOM_INJECTOR_NEEDLE.md)
+        s.src = 'lib/room_walker.js?v=5f0a3d7e'; // v3: §ROOM_WALKER_VERSION_STAMP stages 1+2 (ROOM_INJECTOR_NEEDLE.md)
         s.onload = function() { resolve(); };
         s.onerror = function() { reject(new Error('room_walker.js load failed')); };
         document.head.appendChild(s);
@@ -460,7 +461,26 @@
         else if (total === compiled) state = 'recompute';
         else state = 'none'; // real extraction present
       } catch (e) { state = 'zero'; /* table missing */ }
-      if (state === 'none') return { status: 'present', real: true };
+      if (state === 'none') {
+        // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE, owner 2026-12-18: REAL ROOMS WIN). The real rows here may be the file's
+        // own rooms (ifc_spaces, made real at load by RoomOutline.materialise). Then the walker still runs ONCE per opened DB, but only to FILL
+        // GAPS: materialise() drops every compiled room that covers a real room by > 0.5 m², the rest stay RM_ (drawn faint, §SYNTHETIC-HONESTY).
+        // In memory only; a DB with real rows from an offline extraction (no record) is untouched, exactly as before.
+        var gapOk = false;
+        try { gapOk = !!(window.RoomOutline && A.dbQuery("SELECT COUNT(*) FROM ifc_spaces WHERE size_x > 0")[0][0] > 0 &&
+          A.dbQuery("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace' AND guid LIKE 'RM\\_%' ESCAPE '\\'")[0][0] === 0); } catch (eG) { gapOk = false; }
+        if (!gapOk || A._gapFillDb === A.db) return { status: 'present', real: true };
+        A._gapFillDb = A.db;
+        try {
+          await _ensureRoomWalkerLoaded();
+          var _gw = window.RoomWalker.walk(A.db, { write: true });
+          var _gm = window.RoomOutline.materialise(A.db, function (m) { console.log('[NEEDLE] ' + m); });
+          console.log('[NEEDLE] §NEEDLE_GAP_FILL compiled=' + (_gw && _gw.roomsWritten) + ' droppedOverReal=' + _gm.injectedDropped + ' keptInGaps=' + _gm.injectedKept + ' real=' + _gm.real);
+          _pathGraphCache = null; _pathGraphBld = null; _corridorLabelsCache = null; _corridorLabelsBld = null;
+          NF._roomVolCache = null; NF._roomVolCacheBld = null;
+          return { status: _gm.injectedKept ? 'injected' : 'present', real: true, source: 'walker-gapfill', rooms: _gm.real + _gm.injectedKept };
+        } catch (eGF) { console.warn('[NEEDLE] §NEEDLE_GAP_FILL_ERR ' + (eGF && eGF.message)); return { status: 'present', real: true }; }
+      }
       if (state === 'recompute' && !opts.force) {
         // §PATCH-FRAME-GUARD (boot half, 2026-07-17): the loader's self-heal applies
         // patches/<dbFile>.sql on EVERY load — a wrong-building patch (see the needle-side guard
@@ -489,15 +509,16 @@
         // ROOM_INJECTOR_NEEDLE.md §Stage 4). Loading room_walker.js here to read its version
         // constant does NOT itself trigger a recompute (compileRooms is a separate call, made
         // only in the S2.2 fall-through below) — cheap, cached after first hit.
-        var versionStale = false, storedV = null;
+        var versionStale = false, countStale = false, storedV = null, _ss = null;
         var _dbFileNow = (A.DB_URL || '').slice((A.DB_URL || '').lastIndexOf('/') + 1).split('?')[0];
         if (inFrame) {
           try {
             await _ensureRoomWalkerLoaded();
-            var _rmv = A.dbQuery("SELECT version FROM rooms_meta WHERE id=1");
-            storedV = _rmv.length ? _rmv[0][0] : null;
-            versionStale = storedV !== window.RoomWalker.ROOM_WALKER_V;
-          } catch (eV) { versionStale = true; /* no rooms_meta table = compiled before this shipped */ }
+            // The stamp must describe the rows that are there (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-FLOOR-FROM-ROOMS S4): a load-time
+            // patch that replaces spatial_structure leaves the stamp, a separate table, saying what the walker once wrote. One test, the walker's own.
+            _ss = window.RoomWalker.stampState(A.db);
+            storedV = _ss.version; versionStale = _ss.versionStale; countStale = !versionStale && _ss.countStale;
+          } catch (eV) { versionStale = true; /* the walker did not load */ }
           if (versionStale) {
             // §LOG-CLARITY (2026-07-21, live confusion found via user testing): this line was
             // console.warn — invisible whenever DevTools' console filter has "Warnings" unchecked,
@@ -508,7 +529,9 @@
               ' current=' + (window.RoomWalker && window.RoomWalker.ROOM_WALKER_V) + ' — recompiling');
           }
         }
-        if (inFrame && !versionStale) return { status: 'present', real: false };
+        if (countStale) console.log('[NEEDLE] §NEEDLE_COUNT_STALE bld=' + (_dbFileNow || A.activeBuilding) + ' stamped=' + _ss.stamped + ' present=' + _ss.present +
+          ' — the rooms in the table are not the ones the stamp describes (replaced after it was written) — recompiling');
+        if (inFrame && !versionStale && !countStale) return { status: 'present', real: false };
         if (!inFrame) console.log('[NEEDLE] §NEEDLE_FRAME_STALE compiled rooms outside building extent — recompiling');
       }
       var bld = A.activeBuilding || '';
@@ -596,15 +619,10 @@
           source = applied ? 'patch+walker' : 'walker';
         }
 
-        var hasRoomGuidNow = false;
-        try {
-          var ssColsNow = A.dbQuery("PRAGMA table_info(spatial_structure)");
-          hasRoomGuidNow = ssColsNow.some(function(c) { return c[1] === 'room_guid'; });
-        } catch (eColsNow) { /* hasRoomGuidNow stays false */ }
-        var cq = A.dbQuery("SELECT COUNT(*), COUNT(DISTINCT " + (hasRoomGuidNow ? 'room_guid' : 'guid') +
-          ") FROM spatial_structure WHERE type='IfcSpace'");
+        await _ensureRoomWalkerLoaded();   // the count below is the one the stale test reads back (RoomWalker.stampState): one expression, in the walker
+        var cq = A.dbQuery("SELECT COUNT(*) FROM spatial_structure WHERE type='IfcSpace'");
         var rectsN = cq.length ? cq[0][0] : 0;
-        var roomsN = cq.length ? cq[0][1] : 0;
+        var roomsN = window.RoomWalker.presentRoomCount(A.db);
         console.log('[NEEDLE] §NEEDLE_INJECT bld=' + bld + ' source=' + source + ' rooms=' + roomsN + ' rects=' + rectsN);
 
         // §ROOM_WALKER_VERSION_STAMP stage 4 — stamp rooms_meta after ANY inject source. The
@@ -666,7 +684,7 @@
         // above) means the Fly tour's cached route was planned against the stale room set; bust it
         // in the same breath so the next Fly press re-plans against the fresh rooms instead of
         // fast-pathing straight past _ensureRoomsCore (guarded: tour.js may not be loaded).
-        if (versionStale && A._tourCacheBust) A._tourCacheBust();
+        if ((versionStale || countStale) && A._tourCacheBust) A._tourCacheBust();
         return { status: 'injected', source: source, rooms: roomsN, rects: rectsN };
       } catch (e) {
         console.warn('[NEEDLE] §NEEDLE_INJECT_ERR ' + (e && e.message));
@@ -747,7 +765,7 @@
       // center_x/y behaviour, unchanged. See common/door_real_position.js for the fallback contract.
       var doorRealXY = null;
       if (window.DoorRealPosition && A.db) {
-        try { doorRealXY = window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); }
+        try { doorRealXY = A.doorRealXY ? A.doorRealXY() : window.DoorRealPosition.resolveDoorRealXY(A.db, A.libDb || A.db); }   // §GEO_DB one accessor
         catch (e) { console.warn('[RP-PATH] §DOOR_REAL_AABB_ERR ' + (e && e.message)); doorRealXY = null; }
       }
       var g = RG.buildGraph(A.dbQuery, { log: function(m) { console.log('[RP-PATH] ' + m); }, doorRealXY: doorRealXY });
@@ -757,6 +775,7 @@
     // FLY_TOUR_CORRIDOR_GRAPH.md §S2 — the Fly tour shares THIS cache (one graph per building,
     // never two). Read-only alias; invalidation stays in ensureRooms/needle above.
     A.getRoomGraph = _roomGraphFor;
+    A._invalidateRoomGraph = function () { _pathGraphCache = null; _pathGraphBld = null; };   // G8g2: go_there.js built a storey raster after the graph was cached
 
     // §CORRIDOR-TYPE-LABEL (2026-07-14, user ask): Type-grouped room tree DISPLAY-only override —
     // a room whose centroid sits on a real, door+wall-verified hallway backbone

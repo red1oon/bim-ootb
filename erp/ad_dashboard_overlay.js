@@ -31,7 +31,10 @@
     log('§DASH_OVERLAY off=' + off + ' already=' + already + ' absent=' + absent + ' skipped=' + skipped + ' (seed Home content rows switched off by data: ' + OFF.map(function (r) { return r[0] + ' ' + r[2]; }).join(', ') + '; boot overlay, outside the team base hash)');
     return { off: off, already: already, absent: absent, skipped: skipped };
   }
-  var API = { ensure: ensure, OFF: OFF };
+  // isOff(id): the selection rule (overlay/dashboard_home.js select) asks this too, so a row switched on again in the books or by a signed change still reaches no screen: Home, side panel, Manage Gadgets.
+  //   Owner, 2026-12-24: "DOnate gadget can be removed. Just keep them off."
+  function isOff(id) { return OFF.some(function (r) { return r[0] === Number(id); }); }
+  var API = { ensure: ensure, isOff: isOff, OFF: OFF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.AdDashboardOverlay = API;
 })(typeof window !== 'undefined' ? window : globalThis);

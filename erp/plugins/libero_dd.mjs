@@ -105,8 +105,9 @@ export function create(ctx) {
     return null;
   };
   // Doc_DDOrder (org.compiere.acct, shipped by Libero; IDocFactory MFG_DocFactory): loadDocumentDetails returns STATUS_Posted ("P") as p_Error, and Doc.post returns a non-null p_Error before any fact (Doc.java:611-613):
-  //   the completion succeeds and nothing is posted (Posted stays N). Hand-computed - the pilot has no Libero, so there is no oracle for this class.
-  const docClass = { createFacts(trx, doc, as, F) { F.err = 'Doc_DDOrder.loadDocumentDetails returns STATUS_Posted as p_Error and Doc.post returns it before any fact (Doc.java:611-613): nothing posted - named'; return false; }, basis: 'dd_order' };
+  //   the completion succeeds, nothing is posted, and DocManager saves the Doc's start status: Posted = E, no AD_Note (model_post.js F.loadError). MEASURED on the pilot with Libero awake (bim-compiler
+  //   prompts/SQLiteIDEMPIERE.md §G6-n.5, bridge row DDO1): 25 of 25 completed DD_Order read Posted E.
+  const docClass = { createFacts(trx, doc, as, F) { F.loadError = 'P'; return false; }, basis: 'dd_order' };
 
   return {
     docClass, ddHook, movementComplete, isChanged, mrpDDOrderLine, mrpDDOrder, deleteMrp,

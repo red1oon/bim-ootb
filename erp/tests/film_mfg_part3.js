@@ -26,7 +26,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
   const port = server.address().port, base = 'http://localhost:' + port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3 }); await ctx.addInitScript(CURSOR);
-  let page = await ctx.newPage(); const pA = page, pB = await ctx.newPage();
+  let page = await require('./pin_tree.js')(ctx.newPage()); const pA = page, pB = await require('./pin_tree.js')(ctx.newPage());
   for (const p of [pA, pB]) { p.on('console', m => PAGELOG.push(m.text())); p.on('pageerror', e => PAGELOG.push('PAGEERR ' + e)); p.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); }); }
   const fact = (k, v) => say('§ERP_FILM_FACT ' + k + '=' + String(v).replace(/\s+/g, ' ').slice(0, 400));
   const lastLog = (n, re) => PAGELOG.slice(n).filter(l => re.test(l)).pop() || '';
@@ -159,7 +159,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
     // ═══ S3 live: the Form record, Classname = the Java class in legacy ═══
     await uncard(); await pace(2200);
     await findByName('Order Receipt');
-    fact('form.record', JSON.stringify({ name: await fieldVal('Name'), classname: await fieldVal('Classname'), id: await page.evaluate(() => { const t = document.querySelector('#idmp-recnav'); return t ? t.textContent : ''; }) }));
+    fact('form.record', JSON.stringify({ name: await fieldVal('Name'), classname: await fieldVal('Classname'), id: await page.evaluate(() => { const t = document.querySelector('#idmp-recinfo-link'); return t ? t.textContent : ''; }) }));
     await glide('#idmp-inline-mount [data-col="classname"], #idmp-inline-mount [data-col="Classname"]').catch(() => {}); await pace(3500);
     await holdFor(); prevB = null;
     await card('The Process', 'Report & Process window: a process that opens a form.'); await beat('s4', 'Report & Process: the process with a Form');
@@ -182,10 +182,10 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
 
     // ═══ S5 live: Window, Tab & Field -> Manufacturing Order -> Tab -> Toolbar Button ═══
     await uncard(); await pace(1800);
-    await hclick('#idmp-tabstrip .idmp-adtab[title$="· AD_Tab"]'); await pace(1500);
+    await require('./tab_nav.js').goTab(page, { table: 'AD_Tab' }, { click: hclick }); await pace(1500);
     await findByName('Manufacturing Order'); await pace(800);   // the Tab tab is single-row (IsSingleRow=Y): land on the header tab with Find, as an iDempiere user would
     fact('tab.record', JSON.stringify({ name: await fieldVal('Name'), table: await fieldVal('AD_Table_ID'), seq: await fieldVal('SeqNo') }));
-    await hclick('#idmp-tabstrip .idmp-adtab[title$="· AD_ToolBarButton"]'); await pace(1800);
+    await require('./tab_nav.js').goTab(page, { table: 'AD_ToolBarButton' }, { click: hclick }); await pace(1800);
     const tbbGrid = await page.$$eval('.idmp-grid tbody tr', e => e.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
     fact('toolbarButton.grid', tbbGrid.length + ' rows ' + JSON.stringify(tbbGrid).slice(0, 300));
     await pace(1500);

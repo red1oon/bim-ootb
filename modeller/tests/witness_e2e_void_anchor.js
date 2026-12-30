@@ -124,7 +124,8 @@ runE2E('W-E2E-VOID-ANCHOR', async (t) => {
   const anchorSummary = t.slog.find(l => /§ANCHOR seeded n=\d+/.test(l)) || null;
   const arcSeedLine = t.slog.find(l => l.indexOf('§ARC-SEED-WIRE SampleCastle') >= 0) || '';
   const arcElements = (arcSeedLine.match(/elements=(\d+)/) || [])[1];
-  const paintLine = t.slog.filter(l => /paint total=\d+/.test(l)).pop() || '';
+  const audited = t.slog.findIndex(l => /§GEOMAP-VALIDATE summary/.test(l));   // the recorded baseline is of the tree before the audit's own 5 rows join it (3418, then 3423, on main too)
+  const paintLine = t.slog.slice(0, audited < 0 ? undefined : audited).filter(l => /paint total=\d+/.test(l)).pop() || '';
   const paintTotal = (paintLine.match(/paint total=(\d+)/) || [])[1];
 
   console.log('  §VOIDANCHOR capture ' + JSON.stringify({

@@ -18,7 +18,10 @@
   var OP_TYPES = { 'BUILDING_OPEN': true, 'GEOM_EXTRUDE': true, 'GEOM_EXTRUDE_POLY': true,
     'GEOM_SWEEP': true, 'GEOM_CUT': true, 'GEOM_FILLET': true, 'GEOM_GRID_MOVE': true,
     'GEOM_MOVE': true, 'GEOM_ROTATE': true, 'GEOM_SCALE': true, 'GEOM_INSERT': true,
-    'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true };
+    'GEOM_OPENING': true, 'STR_WALK_EDIT': true, 'DISC_WALK': true, 'GEOM_DELETE': true, 'GEOM_CUT_MOVE': true, 'GEOM_CUT_RESIZE': true, 'MEP_REROUTE': true,
+    'GEOM_LINK': true, 'GEOM_UNLINK': true,
+    'GEOM_WALL': true, 'GEOM_SLAB': true, 'GEOM_ROOF': true, 'GEOM_COLUMN': true, 'GEOM_BEAM': true, 'GEOM_STAIR': true, 'GEOM_PARAM': true, 'GEOM_TYPE': true, 'GEOM_TYPE_OVERRIDE': true, 'GEOM_RETYPE': true,
+    'GEOM_LEVEL': true, 'GEOM_LEVEL_SET': true, 'GEOM_JOIN': true, 'GEOM_MIRROR': true };   // §3b.1 (SPEC_LEVELS_JOINS.md): a mirror is one node   // §3 (SPEC_LEVELS_JOINS.md): a Trim/Extend to corner is one node   // §LEVEL (SPEC_LEVELS_JOINS.md §1): a new level / a level edit is one node, one Ctrl+Z   // §SLAB/§ROOF (§2): a drawn floor / ceiling / roof is one node · §TYPE (SPEC_DESIGNER_PARITY.md §4): an Edit type / Change type is one node, one Ctrl+Z   // §PARAM (SPEC_DESIGNER_PARITY.md §3): a dimension changed after placing — one node, one Ctrl+Z   // §WALL (SPEC_DESIGNER_PARITY.md §1): a drawn wall chain is a user act — one node (a gesture group), one Ctrl+Z   // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): a link / unlink is a user act — its own node, one Ctrl+Z
   var PROFILES = { high: { op: OP_TYPES } };
   PROFILES.all = PROFILES.high; PROFILES.doc = PROFILES.high;   // legacy aliases HistoryBar falls back to
 
@@ -36,9 +39,23 @@
     if (opType === 'GEOM_INSERT') return 'Insert';
     if (opType === 'GEOM_OPENING') return 'Opening';
     if (opType === 'GEOM_SWEEP') return 'Sweep';
+    if (opType === 'GEOM_PARAM') return 'Edit #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §PARAM
+    if (opType === 'GEOM_TYPE_OVERRIDE') return 'Edit type #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §TYPE
+    if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
+    if (opType === 'GEOM_LEVEL') return 'New level ' + (p.name || '') + ' (z ' + p.z + ')';   // §LEVEL (a model storey's row comes with its first element: that labels the node)
+    if (opType === 'GEOM_JOIN') return (p.kind === 'T' ? 'Trim / extend #' + p.a + ' to #' : 'Corner #' + p.a + ' / #') + p.b;   // §3 Trim/Extend to corner
+    if (opType === 'GEOM_MIRROR') return 'Mirror ' + (p.members || []).length + ' element' + ((p.members || []).length === 1 ? '' : 's') + ((p.riders || []).length ? ' + ' + p.riders.length + ' hosted' : '');   // §3b.1 Mirror
+    if (opType === 'GEOM_LEVEL_SET') return 'Level #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §LEVEL
+    if (opType === 'GEOM_TYPE') return 'New type ' + (p.name || '');   // §TYPE (written after its first walls: alone only if ever committed by itself)
+    if (opType === 'GEOM_WALL') return 'Wall' + (p.axis && p.axis.arc ? ' (arc)' : '');   // §WALL (a gesture of N walls: its first row labels the node)
+    if (opType === 'GEOM_COLUMN') return 'Column'; if (opType === 'GEOM_BEAM') return 'Beam'; if (opType === 'GEOM_STAIR') return 'Stair';
+    if (opType === 'GEOM_SLAB') return ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[p.kind] || 'Slab';   // §SLAB (SPEC_DESIGNER_PARITY.md §2)
+    if (opType === 'GEOM_ROOF') return 'Roof' + (p.predefined_type ? ' (' + String(p.predefined_type).replace(/_ROOF$/, '').toLowerCase() + ')' : '');   // §ROOF
     if (opType === 'STR_WALK_EDIT') return 'STR re-walk';
     if (opType === 'MEP_REROUTE') return 'Re-route ' + (p.label || '');   // §MEP-REROUTE-SIGN (no edit node at the tip to ride)
     if (opType === 'DISC_WALK') return 'Walk ' + (p.label || '') + ' (' + (p.n || 0) + ')';   // §WALK-GESTURE
+    if (opType === 'GEOM_LINK') return 'Link #' + p.child + ' to #' + p.host;
+    if (opType === 'GEOM_UNLINK') return 'Unlink #' + p.child;
     if (opType === 'GEOM_DELETE') return 'Delete #' + p.featureId + (p.rows && p.rows.length > 1 ? ' (+' + (p.rows.length - 1) + ')' : '');
     return opType.replace(/^GEOM_/, '').replace(/_/g, ' ').toLowerCase();
   }
@@ -85,7 +102,9 @@
         cls = P.ifc_class || (lib && lib.ifc_class) || '';
         cat = _classCat(cls) || (P.ifc_class ? CAT.OTHER : CAT.INS); if (!cls) cls = 'Insert';
       }
-    } else if (row && SHAPE_OPS[row.op_type]) { cat = CAT.SHAPE; cls = row.op_type.replace(/^GEOM_/, '').toLowerCase(); }
+    } else if (row && row.op_type === 'GEOM_WALL') { cat = CAT.WALL; cls = P.ifc_class || 'IfcWall'; }   // §WALL: a drawn wall is a wall
+    else if (row && (row.op_type === 'GEOM_SLAB' || row.op_type === 'GEOM_ROOF' || row.op_type === 'GEOM_COLUMN' || row.op_type === 'GEOM_BEAM' || row.op_type === 'GEOM_STAIR')) { cls = P.ifc_class || 'IfcSlab'; cat = _classCat(cls) || CAT.SHAPE; }   // §SLAB/§ROOF: by its own class (a covering: Shapes)
+    else if (row && SHAPE_OPS[row.op_type]) { cat = CAT.SHAPE; cls = row.op_type.replace(/^GEOM_/, '').toLowerCase(); }
     else if (row) { cat = CAT.OTHER; cls = row.op_type; }
     var name = String(cls || 'element').replace(/^Ifc/, '').replace(/StandardCase$/, '');
     var info = { cat: cat || CAT.OTHER, label: name + ' #' + fid };
@@ -95,10 +114,13 @@
   function _opCat(o) {               // o = { t: op_type, p: parent, id: own row id, sp: spanSplit? }
     var t = o.t;
     if (t === 'GEOM_GRID_MOVE' || t === 'STR_WALK_EDIT') return CAT.GRID;
-    if (t === 'GEOM_OPENING' || t === 'GEOM_CUT' || t === 'GEOM_CUT_MOVE' || t === 'GEOM_CUT_RESIZE') return CAT.OPEN;
+    if (t === 'GEOM_OPENING' || t === 'GEOM_CUT' || t === 'GEOM_CUT_MOVE' || t === 'GEOM_CUT_RESIZE' || t === 'GEOM_LINK' || t === 'GEOM_UNLINK') return CAT.OPEN;
     if (t === 'DISC_WALK' || t === 'MEP_REROUTE') return CAT.MEP;
-    if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE') return _element(o.p).cat;
+    if (t === 'GEOM_MOVE' || t === 'GEOM_ROTATE' || t === 'GEOM_SCALE' || t === 'GEOM_DELETE' || t === 'GEOM_PARAM' || t === 'GEOM_RETYPE') return _element(o.p).cat;
+    if (t === 'GEOM_TYPE' || t === 'GEOM_TYPE_OVERRIDE' || t === 'GEOM_LEVEL' || t === 'GEOM_LEVEL_SET' || t === 'GEOM_JOIN' || t === 'GEOM_MIRROR') return CAT.WALL;   // §LEVEL: with the drawn elements   // §TYPE: the drawn types are wall types today (slab / roof types arrive with §2's ops)
     if (t === 'GEOM_INSERT') return o.id != null ? _element(o.id).cat : (o.sp ? CAT.GRID : CAT.INS);
+    if (t === 'GEOM_WALL') return CAT.WALL;
+    if (t === 'GEOM_SLAB' || t === 'GEOM_ROOF' || t === 'GEOM_COLUMN' || t === 'GEOM_BEAM' || t === 'GEOM_STAIR') return o.id != null ? _element(o.id).cat : CAT.GRID;   // §SLAB/§ROOF
     if (SHAPE_OPS[t]) return CAT.SHAPE;
     return CAT.OTHER;
   }
@@ -297,17 +319,21 @@
       try {
         // one node for the WHOLE gesture — label off its first op, gid carries the group for restore's
         // undo()/redo() (which already treats a gesture-grp gid as one atomic LIFO step, §P8).
-        var first = (opsArray && opsArray[0]) || {};
+        var first = (opsArray || []).find(function (o) { return o.op_type !== 'GEOM_LEVEL'; }) || (opsArray && opsArray[0]) || {};   // a storey's level row never labels the edit it came with (SPEC_LEVELS_JOINS.md §1.9)
+        if (opsArray.length && opsArray.every(function (o) { return /^STR_/.test(o.op_type); }) && r && r.ids) { attachDerived(r.ids, [], 'STR re-walk'); return r; }   // §ONE-UNDO: the walker's answer to a grid move rides that move's node
         var meta = _gestureMeta; _gestureMeta = null;      // §THREADS step 2: a scoped revert tags its own node
         _push(first.op_type || 'GEOM_MOVE', first.params, { gid: r && r.gid, opId: r && r.id, ids: (r && r.ids) || null,
           opsum: _summarize(opsArray, r && r.ids), scoped: meta && meta.scoped, revertOf: meta && meta.revertOf, label: meta && meta.label });
       } catch (e) { console.warn('§MHIST_REC_ERR', e); }
       return r;
     };
+    // §DELETE-HOST (SPEC_INCREMENTAL_FOLD.md §7): one call = one node, whatever the cascade took (a host's fillings and holes ride `rows`);
+    // featureId = the first selected id (label / thread), featureIds = all of them (a multi-select delete is one node too).
     O.deleteFeature = async function (featureId) {
       var r = await origDelete.call(this, featureId);
       try { if (r && r.deleted && r.deleted.length) {
-        _push('GEOM_DELETE', { featureId: featureId, rows: r.deleted }, { opId: featureId, rows: r.deleted });
+        var ids = [].concat(featureId), fid0 = ids[0];
+        _push('GEOM_DELETE', { featureId: fid0, featureIds: ids, rows: r.deleted }, { opId: fid0, rows: r.deleted });
         var TU = this._treeUndone = this._treeUndone || new Set(); r.deleted.forEach(function (id) { TU.add(id); });   // §UNDO-RESURRECT: the delete node owns them
       } } catch (e) { console.warn('§MHIST_REC_ERR', e); }
       return r;
@@ -342,11 +368,12 @@
       return r;
     };
     O.__mhistInWalk = function () { return !!_walkGesture; };
-    O.__mhistBeginWalk = function (label) { _walkGesture = { label: label, rows: [] }; };
+    O.__mhistBeginWalk = function (label) { _walkGesture = { label: label, rows: [], off: [] }; };
+    O.__mhistWalkOff = function (ids) { if (_walkGesture) _walkGesture.off = _walkGesture.off.concat(ids); };   // SPEC_MOVE_GRID §10.3: the rows of the walk this one replaces
     O.__mhistEndWalk = function () {
       var g = _walkGesture; _walkGesture = null;
       if (g && g.rows.length) {
-        _push('DISC_WALK', { label: g.label, n: g.rows.length }, { rows: g.rows.slice(), gid: 'walkgesture-' + g.rows[0] });
+        _push('DISC_WALK', { label: g.label, n: g.rows.length }, { rows: g.rows.slice(), offRows: g.off.slice(), gid: 'walkgesture-' + g.rows[0] });
         console.log('§WALK-GESTURE recorded "' + g.label + '" rows=' + g.rows.length + ' (one Ctrl+Z undoes it all)');
       }
     };

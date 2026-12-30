@@ -1,0 +1,120 @@
+# ⚠ DO NOT REMOVE — patch 0026 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, carrying on rvt-rs's RE-443 (a ruled face that runs to a point). Not reported upstream yet.
+# WHAT:  research/native_parametric_surface.rs: the side opposite the point may be any curve (it had to be an arc), and the face's range is the unit square to 1e-9 (it had to be exact).
+#        research/native_parametric_mesh.rs: the side at the point needs no edge where it lies at 0 or 1 to 1e-9 (the same rounding).
+#        ifc/saved_meshes.rs: a body with such a face is drawn on every category (it was duct fittings alone, the ones upstream had measured).
+# WHY:   one refused face drops the whole body: a 40 m tower for a sliver of 9 by 98 mm; bicycles, bathtubs and urinals of public samples.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-POINTED-FACE.
+# TEST:  two unit tests in the patch (mod pointed).
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index b0faeab1..f9ae0517 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -156,9 +156,6 @@ pub const BODY_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
+ /// (`ProfileRoof` for a footprint roof, RE-76) names for only some roofs.
+ pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
+ 
+-/// RE-443: only duct fittings meet the measured native-reference body bound.
+-const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
+-    "collapsed ruled profile outside the measured duct fittings";
+ /// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
+ const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
+ // bim-ootb patch 0017
+@@ -1377,11 +1374,8 @@ fn attach_impl(
+                 .insert(element.identity.element_id);
+             return Ok(());
+         }
+-        let refusal = if element.meshes.has_collapsed_ruled_profile
+-            && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
+-        {
+-            Some(COLLAPSED_RULED_CATEGORY_REFUSAL)
+-        } else if element.meshes.has_spline_profile {
++        // bim-ootb patch 0026: a pointed ruled face is drawn on every category, not duct fittings alone.
++        let refusal = if element.meshes.has_spline_profile {
+             let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+             (!closes(&vertices, &triangles)).then_some(OPEN_SPLINE_MESH_REFUSAL)
+         } else if element.meshes.wide_shared_edge {
+diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
+index e5d6d38d..22acc60e 100644
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -673,9 +673,9 @@ fn trim_is_rectangle(
+             // end of a ruled patch, collapses a horizontal UV side.
+             let v = if side == 0 { min[1] } else { max[1] };
+             let ruled_pole = matches!(&surface,
+-                ParametricSurface::RuledSurf { profile1: Curve::Point(_), .. } if v == 0.)
++                ParametricSurface::RuledSurf { profile1: Curve::Point(_), .. } if v.abs() <= 1e-9)
+                 || matches!(&surface,
+-                    ParametricSurface::RuledSurf { profile2: Curve::Point(_), .. } if v == 1.);
++                    ParametricSurface::RuledSurf { profile2: Curve::Point(_), .. } if (v - 1.).abs() <= 1e-9);
+             ensure!(
+                 axis == 0 && (matches!(surface, ParametricSurface::SurfRev { .. }) || ruled_pole),
+                 "missing rectangular trim side"
+@@ -3038,6 +3038,43 @@ fn tessellate_trimmed(
+     })
+ }
+ 
++/// bim-ootb patch 0026.
++#[cfg(test)]
++mod pointed {
++    use super::*;
++    use crate::native_parametric_surface::Curve;
++
++    /// A straight side from `[0, 0, 0]` to `[1, 0, 0]` joined to `profile2`.
++    fn face(profile2: Curve) -> ParametricSurface {
++        ParametricSurface::RuledSurf {
++            envelope: [[0., -1.0214233057176136e-13], [1., 1.000000000048541]],
++            orient: true,
++            profile1: Curve::Line { origin: [0.; 3], direction: [1., 0., 0.], range: [0., 1.] },
++            profile2,
++        }
++    }
++    /// The three edges the file has: the straight side and the two that meet in the point.
++    fn trim(top: f64) -> Vec<Vec<[f64; 2]>> {
++        vec![vec![[0., 0.], [1., 0.]], vec![[1., 0.], [1., top]], vec![[0., top], [0., 0.]]]
++    }
++
++    #[test]
++    fn the_side_at_the_point_needs_no_edge_though_its_range_is_rounded() {
++        let top = 1.000000000048541;
++        let point = face(Curve::Point([0.5, 9., 0.]));
++        let found = trim_is_rectangle(&point, &trim(top), [0., 0.], [1., top], 0., false).unwrap();
++        assert!(matches!(found, TrimOutline::Rectangular));
++    }
++
++    #[test]
++    fn a_missing_side_that_has_a_length_is_refused() {
++        let line = Curve::Line { origin: [0., 9., 0.], direction: [1., 0., 0.], range: [0., 1.] };
++        assert!(trim_is_rectangle(&face(line), &trim(1.), [0., 0.], [1., 1.], 0., false).is_err());
++        let point = face(Curve::Point([0.5, 9., 0.]));
++        assert!(trim_is_rectangle(&point, &trim(0.9), [0., 0.], [1., 0.9], 0., false).is_err());
++    }
++}
++
+ /// bim-ootb patch 0025.
+ #[cfg(test)]
+ mod banded {
+diff --git a/src/research/native_parametric_surface.rs b/src/research/native_parametric_surface.rs
+index 480e9d81..008359d1 100644
+--- a/src/research/native_parametric_surface.rs
++++ b/src/research/native_parametric_surface.rs
+@@ -586,14 +586,11 @@ impl ParametricSurface {
+                 let profile1 = profile("m_pProfileCurve1", "m_Point1")?;
+                 let profile2 = profile("m_pProfileCurve2", "m_Point2")?;
+                 if matches!(profile1, Curve::Point(_)) || matches!(profile2, Curve::Point(_)) {
+-                    ensure!(
+-                        matches!(
+-                            (&profile1, &profile2),
+-                            (Curve::Point(_), Curve::Arc { .. })
+-                                | (Curve::Arc { .. }, Curve::Point(_))
+-                        ) && envelope == [[0., 0.], [1., 1.]],
+-                        "unqualified collapsed ruled profiles"
+-                    );
++                    // bim-ootb patch 0026: the face is each point of the curve joined to one point,
++                    // whatever the curve; its range is the unit square, to rounding.
++                    let both = matches!(profile1, Curve::Point(_)) && matches!(profile2, Curve::Point(_));
++                    let unit = (0..2).all(|k| envelope[0][k].abs() <= 1e-9 && (envelope[1][k] - 1.).abs() <= 1e-9);
++                    ensure!(!both && unit, "unqualified collapsed ruled profiles");
+                 }
+                 Ok(Self::RuledSurf {
+                     envelope,

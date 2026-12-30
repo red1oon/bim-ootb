@@ -59,7 +59,6 @@ async function enterFormView(page) {
 }
 // back to the grid (re-reads the bundle + re-folds listTip → a freshly-created row appears as a synthetic-pk row).
 async function backToGrid(page) {
-  await page.evaluate(() => { const t = document.querySelector('#idmp-tabstrip .idmp-adtab.active') || document.querySelector('#idmp-tabstrip .idmp-adtab'); if (t) t.click(); });
   await page.waitForSelector('.idmp-grid tbody tr[data-ad-record]', { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(600);
 }

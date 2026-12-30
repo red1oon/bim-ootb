@@ -210,17 +210,17 @@ async function snap(page) {
   return page.evaluate(function () {
     var cellsOf = function (tr) { var o = {}; Array.prototype.forEach.call(tr.querySelectorAll('td[data-ad-col]'), function (td) { o[td.getAttribute('data-ad-col')] = td.textContent.trim(); }); return o; };
     var form = {}; Array.prototype.forEach.call(document.querySelectorAll('#idmp-inline-mount input[data-col], #idmp-inline-mount select[data-col]'), function (e) { form[e.getAttribute('data-col')] = e.value; });
-    return { tabs: Array.prototype.map.call(document.querySelectorAll('#idmp-tabstrip .idmp-adtab'), function (e) { return e.textContent.trim(); }), wins: Array.prototype.map.call(document.querySelectorAll('#idmp-wintabs .idmp-wintab .lbl'), function (e) { return e.textContent.trim(); }),
-      active: (document.querySelector('#idmp-tabstrip .idmp-adtab.active') || { textContent: '' }).textContent.trim(),
+    return { tabs: window.IdmpGridTab.tabs().map(function (t) { return t.name; }), wins: Array.prototype.map.call(document.querySelectorAll('#idmp-wintabs .idmp-wintab .lbl'), function (e) { return e.textContent.trim(); }),
+      active: ((window.IdmpGridTab.tabs().filter(function (t) { return t.active; })[0] || {}).name || ''),
       rows: Array.prototype.map.call(document.querySelectorAll('tr[data-ad-record]'), function (tr) { return { table: tr.getAttribute('data-ad-table'), id: tr.getAttribute('data-ad-record'), cells: cellsOf(tr) }; }),
-      form: form, status: document.getElementById('idmp-status-main').textContent, finds: document.querySelectorAll('#idmp-find-ov').length + document.querySelectorAll('#idmp-find-mask').length };   // finds: a Find panel on screen (W-ZOOM-REOPEN: a form under a stale panel is not 'the form is shown')
+      form: form, status: (document.getElementById('idmp-recinfo-link') || {}).textContent || '',   /* the record position is the path row's link (" 1/1", "[  1/1 ]" under a query) */ finds: document.querySelectorAll('#idmp-find-ov').length + document.querySelectorAll('#idmp-find-mask').length };   // finds: a Find panel on screen (W-ZOOM-REOPEN: a form under a stale panel is not 'the form is shown')
   });
 }
 async function grid(page) { var s = await snap(page); if (!s.rows.length) { await page.click('#idmp-toolbar [data-tb="toggle"]'); await sleep(900); s = await snap(page); } return s; }
 async function tab(page, name) {
-  var ok = await page.evaluate(function (n) { var e = Array.prototype.filter.call(document.querySelectorAll('#idmp-tabstrip .idmp-adtab'), function (x) { return x.textContent.trim() === n; })[0]; if (e) e.click(); return !!e; }, name);
+  var ok = await require('./tab_nav.js').goTab(page, name);
   if (!ok) throw new Error('no tab ' + name);
-  await page.waitForFunction(function (n) { return (document.querySelector('#idmp-tabstrip .idmp-adtab.active') || { textContent: '' }).textContent.trim() === n; }, { timeout: 20000 }, name); await sleep(1100);
+  await page.waitForFunction(function (n) { return ((window.IdmpGridTab.tabs().filter(function (t) { return t.active; })[0] || {}).name || '') === n; }, { timeout: 20000 }, name); await sleep(1100);
 }
 async function homeCount(page, label) {   // the Home screen's tile, as the user reads it
   await page.waitForFunction(function () { return !!document.querySelector('#idmp-home .ds'); }, { timeout: 60000 }); await sleep(1800);
@@ -280,7 +280,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       if (on('D2')) await guard('D2', 'window', 'the window in front', async function () {
         var s0 = await snap(p1);
         check('D2', 'landed', 'the standard window ' + WIN + ' is in front, its tabs are the dictionary\'s tabs in order (' + J(dictTabs) + '), its form shows the draft (DocumentNo, grand total 153.5, DocStatus IP), "Record 1 of 1", and NO Find panel (#idmp-find-ov / #idmp-find-mask count 0) is over the form',
-          J(s0.tabs) === J(dictTabs) && dictTabs.length > 1 && s0.form.documentno === DOCNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status) && s0.finds === 0, { tabs: s0.tabs, wins: s0.wins, form: s0.form, status: s0.status, findPanels: s0.finds });
+          J(s0.tabs) === J(dictTabs) && dictTabs.length > 1 && s0.form.documentno === DOCNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /(^|\D)1\/1(\D|$)/.test(s0.status) && s0.finds === 0, { tabs: s0.tabs, wins: s0.wins, form: s0.form, status: s0.status, findPanels: s0.finds });
         var g = await grid(p1), r0 = g.rows[0] || { cells: {} }, dbRow = (await EQT('SELECT documentno FROM c_invoice WHERE c_invoice_id=?', [Number(r0.id) || -999999]))[0];
         check('D2', 'grid', 'the grid shows exactly 1 row, its record id == the committed C_Invoice_ID (' + ID + '), the books hold the row at the id the grid shows, and the DocumentNo cell is the books\'',
           g.rows.length === 1 && r0.table === 'C_Invoice' && Number(r0.id) === Number(ID) && !!dbRow && dbRow.documentno === r0.cells.DocumentNo && r0.cells.DocumentNo === DOCNO, { rows: g.rows.map(function (r) { return [r.table, r.id, r.cells.DocumentNo]; }), id: ID });
@@ -345,14 +345,14 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
       if (p2 && on('D2')) await guard('D2', 'complete', 'the window\'s own Complete', async function () {
         var EQT2 = erpQT(p2), n0 = p2.__log.length;
         var shown = await p2.evaluate(function (w, id) { return window.IdmpHost.zoom(w, null, id); }, WIN, id2); await waitLog(p2, /^§ZOOM window=/, n0, 60000); await sleep(1500);
-        var legal = await p2.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('[data-doc-action]'), function (b) { return b.getAttribute('data-doc-action'); }); }), nC = p2.__log.length;
-        await p2.evaluate(function () { var b = document.querySelector('[data-doc-action="CO"]'); if (b) b.click(); });
+        var legal = ((await require('./doc_action.js').list(p2)) || []), nC = p2.__log.length;
+        await require('./doc_action.js').run(p2, 'CO');
         var committed = await waitLog(p2, /^§CRUD process committed key=c_invoice/, nC, 60000).catch(function () { return '(no signed commit line within 60 s)'; }); await sleep(1500);
         var wf = logOf(p2, /^§MODEL-DOCACTION table=c_invoice/, nC)[0] || '', post = logOf(p2, /^§MODEL-POST table=c_invoice/, nC)[0] || '', sC = await snap(p2);
         var tipInv = (await EQT2('SELECT docstatus, posted, processed FROM c_invoice WHERE c_invoice_id=?', [id2]))[0] || {};
         var facts = (await EQT2('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=? ORDER BY account_id, amtacctdr, amtacctcr', [id2])).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
         say('  page: ' + wf.slice(0, 220)); say('  page: ' + post);
-        check('D2', 'complete', 'the window (zoomed to the draft: ' + shown + ') offers its OWN Complete (data-doc-action CO among ' + J(legal) + '); pressing it: DocStatus CO, Posted Y, Processed Y and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS_CO.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
+        check('D2', 'complete', 'the window (zoomed to the draft: ' + shown + ') offers its OWN Complete (Document Action dialog: CO among ' + J(legal) + '); pressing it: DocStatus CO, Posted Y, Processed Y and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS_CO.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
           shown === true && legal.indexOf('CO') >= 0 && /action=CO ok=true status=CO/.test(wf) && /verifyChain=ok/.test(committed) && sC.form.docstatus === 'CO' && tipInv.docstatus === 'CO' && tipInv.posted === 'Y' && tipInv.processed === 'Y' && FACTS_CO.length === 6 && J(facts) === J(FACTS_CO), { legal: legal, wf: wf.slice(0, 160), committed: committed.slice(0, 120), form: sC.form.docstatus, tip: tipInv, facts: facts, oracle: FACTS_CO });
         if (on('D8')) {
           await closeWindow(p2); var u3 = await homeCount(p2, 'Unprocessed Documents');
@@ -471,7 +471,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
           var win = async function (table, id) { var w = (await erpQT(p4)("SELECT ad_window_id AS w FROM ad_table WHERE lower(tablename)=?", [table]))[0].w, n = p4.__log.length; var ok = await p4.evaluate(function (w0, id0) { return window.IdmpHost.zoom(w0, null, id0); }, w, id); await waitLog(p4, /^§ZOOM window=/, n, 60000).catch(function () { /* judged */ }); await sleep(1500); var sn = await snap(p4); return { ok: ok, w: w, form: sn.form, status: sn.status }; };
           var wb2 = bp ? await win('c_bpartner', bp.c_bpartner_id) : null, wp = prods[0] ? await win('m_product', prods[0].m_product_id) : null;
           check('D12', 'windows', 'the Business Partner window opens on the new partner (form: Value MD-NEWBP, Name "MD New Partner Sdn Bhd", Record 1 of 1) and the Product window on the first new product (Value MD-PRD-1, Name "MD Product One")',
-            !!wb2 && wb2.ok === true && wb2.form.value === 'MD-NEWBP' && wb2.form.name === 'MD New Partner Sdn Bhd' && /Record 1 of 1/.test(wb2.status) && !!wp && wp.ok === true && wp.form.value === 'MD-PRD-1' && wp.form.name === 'MD Product One', { bp: wb2 && [wb2.form.value, wb2.form.name, wb2.status], pr: wp && [wp.form.value, wp.form.name, wp.status] });
+            !!wb2 && wb2.ok === true && wb2.form.value === 'MD-NEWBP' && wb2.form.name === 'MD New Partner Sdn Bhd' && /(^|\D)1\/1(\D|$)/.test(wb2.status) && !!wp && wp.ok === true && wp.form.value === 'MD-PRD-1' && wp.form.name === 'MD Product One', { bp: wb2 && [wb2.form.value, wb2.form.name, wb2.status], pr: wp && [wp.form.value, wp.form.name, wp.status] });
         });
         // D13 everything known: no dialog, slice 1's result
         if (on('D13')) await guard('D13', 'known', 'a document that needs nothing new', async function () {
@@ -570,7 +570,7 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
         if (on('P2')) await guard('P2', 'window', 'the window in front', async function () {
           var s0 = await snap(pa);
           check('P2', 'landed', 'the standard window ' + WINA + ' is in front, its tabs are the dictionary\'s in order (' + J(dictTabsA) + '), its form shows the draft (DocumentNo ' + PNO + ', grand total 153.5, DocStatus IP), "Record 1 of 1"',
-            J(s0.tabs) === J(dictTabsA) && dictTabsA.length > 1 && s0.form.documentno === PNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /Record 1 of 1/.test(s0.status), { tabs: s0.tabs, form: s0.form, status: s0.status });
+            J(s0.tabs) === J(dictTabsA) && dictTabsA.length > 1 && s0.form.documentno === PNO && Number(s0.form.grandtotal) === 153.5 && s0.form.docstatus === 'IP' && /(^|\D)1\/1(\D|$)/.test(s0.status), { tabs: s0.tabs, form: s0.form, status: s0.status });
           var g = await grid(pa), r0 = g.rows[0] || { cells: {} };
           check('P2', 'grid', 'the grid shows exactly 1 row whose record id == the committed C_Invoice_ID (' + idA + ') and whose DocumentNo is ' + PNO, g.rows.length === 1 && r0.table === 'C_Invoice' && Number(r0.id) === Number(idA) && r0.cells.DocumentNo === PNO, { rows: g.rows.map(function (r) { return [r.table, r.id, r.cells.DocumentNo]; }), id: idA });
           var saves0 = logOf(pa, /^§CRUD-(PERSIST|GROUP-PERSIST)/).length;
@@ -578,13 +578,13 @@ async function closeWindow(page) { await page.evaluate(function () { var x = doc
           check('P2', 'lines', 'tab "' + dictTabsA[1] + '" shows the 2 lines WITHOUT any Save: 2 grid rows whose ids are the books\' C_InvoiceLine ids of the draft; no save happened in the page', gl.rows.length === 2 && lDb.length === 2 && J(gl.rows.map(function (r) { return Number(r.id); }).sort()) === J(lDb.map(function (r) { return Number(r.c_invoiceline_id); }).sort()) && logOf(pa, /^§CRUD-(PERSIST|GROUP-PERSIST)/).length === saves0, { rows: gl.rows.map(function (r) { return [r.table, r.id]; }), db: lDb });
           await tab(pa, dictTabsA[0]);
           var n0z = pa.__log.length; await pa.evaluate(function (w, id) { return window.IdmpHost.zoom(w, null, id); }, WINA, idA); await waitLog(pa, /^§ZOOM window=/, n0z, 60000); await sleep(1500);   // back to the form of the draft (the grid view has no document action bar)
-          var legal = await pa.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('[data-doc-action]'), function (b) { return b.getAttribute('data-doc-action'); }); }), nC = pa.__log.length;
-          await pa.evaluate(function () { var b = document.querySelector('[data-doc-action="CO"]'); if (b) b.click(); });
+          var legal = ((await require('./doc_action.js').list(pa)) || []), nC = pa.__log.length;
+          await require('./doc_action.js').run(pa, 'CO');
           var committed = await waitLog(pa, /^§CRUD process committed key=c_invoice/, nC, 60000).catch(function () { return '(no signed commit line within 60 s)'; }); await sleep(1500);
           var tipInv = (await qa('SELECT docstatus, posted, processed FROM c_invoice WHERE c_invoice_id=?', [idA]))[0] || {};
           var facts = (await qa('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=? ORDER BY account_id, amtacctdr, amtacctcr', [idA])).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
           var oc = await K.load(), cRun = oracleRun(oc, 'PCO-1', 'CO'), FACTS = oc.q('SELECT account_id AS a, amtacctdr AS d, amtacctcr AS c FROM fact_acct WHERE ad_table_id=318 AND record_id=(SELECT c_invoice_id FROM c_invoice WHERE documentno=?) ORDER BY account_id, amtacctdr, amtacctcr', ['PCO-1']).map(function (r) { return [Number(r.a), cents(r.d), cents(r.c)]; });
-          check('P2', 'complete', 'the window\'s OWN Complete (data-doc-action CO among ' + J(legal) + ') completes it: DocStatus CO, Posted Y, and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
+          check('P2', 'complete', 'the window\'s OWN Complete (Document Action dialog: CO among ' + J(legal) + ') completes it: DocStatus CO, Posted Y, and the Fact_Acct rows (account, debit, credit) are EXACTLY the ' + FACTS.length + ' the §24 oracle makes (Import Invoice with DocAction CO)',
             legal.indexOf('CO') >= 0 && cRun.ok && /verifyChain=ok/.test(committed) && tipInv.docstatus === 'CO' && tipInv.posted === 'Y' && tipInv.processed === 'Y' && FACTS.length === 6 && J(facts) === J(FACTS), { legal: legal, committed: String(committed).slice(0, 120), tip: tipInv, facts: facts, oracle: FACTS });
         });
         // P1b: the marks alone (no history inside): the ERP reads the PRINTED page - it has nothing else to read from

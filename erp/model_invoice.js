@@ -48,12 +48,18 @@
   }
 
   // ══ MInvoiceLine.beforeSave :877-960 (setLineNetAmt :556-564, setTaxAmt :534-550) + afterSave → updateHeaderTax ══════
+  function g6eBreak() { try { return typeof process !== 'undefined' && process.env && process.env.G6E_BREAK === '1'; } catch (e) { return false; } }   // §G6-e falsifier: no setTax on save
   ML.registerModel('c_invoiceline', {
     beforeSave: function (trx, l, isNew) {
       var inv = trx.get('c_invoice', l.c_invoice_id); if (!inv) return null;
       if (isNew && Y(inv.processed)) return 'parent processed';
       if (Y(inv.processed) || MO.isReversal(trx, 'c_invoice', inv.c_invoice_id)) return null;   // :880-890 "Do not make changes if parent is complete or this is for reversal"
       if (nz(l.c_charge_id) && nz(l.m_product_id)) l.m_product_id = null;
+      // §G6-e (bim-compiler prompts/SQLiteIDEMPIERE.md): :892-910 setPrice + PriceLimit, then :917-919 `if (getC_Tax_ID() == 0) setTax()` on EVERY line save — the ONE ports (ilBeforeSaveChecks, ilSetTax)
+      if (typeof PXI !== 'undefined' && PXI && typeof PXI.MInvoiceLine_beforeSaveChecks === 'function') {
+        var lctx = ML.legacyCtx(trx), lv = ML.rowView(l), perr = PXI.MInvoiceLine_beforeSaveChecks(trx, lctx, lv, inv); if (perr) return perr;
+        if (!nz(l.c_tax_id) && !g6eBreak()) PXI.MInvoiceLine_setTax(trx, lctx, lv, inv);
+      }
       if (!Number(l.line)) { var mx = 0; trx.find('c_invoiceline', { c_invoice_id: inv.c_invoice_id }).forEach(function (x) { mx = Math.max(mx, Number(x.line) || 0); }); l.line = mx + 10; }
       if (!nz(l.c_uom_id)) { var p = T.product(trx, l.m_product_id); if (p) l.c_uom_id = p.c_uom_id; }
       var prec = T.precisionOf(trx, inv.c_currency_id), bd = D(l.priceentered).multiply(D(l.qtyentered));
@@ -225,8 +231,9 @@
           if (rcv && Y(rcv.processed)) {
             var mv = rcv.movementtype.charAt(1) === '-' ? D(rl.movementqty).negate() : D(rl.movementqty), mq = cmf ? D(l.qtyinvoiced).negate() : D(l.qtyinvoiced);
             if (mv.compareTo(mq) < 0) mq = mv;
-            trx.insert('m_matchinv', ML.newPO(trx, 'm_matchinv', { ad_org_id: l.ad_org_id, c_invoiceline_id: l.c_invoiceline_id, m_inoutline_id: l.m_inoutline_id,
+            var mis = ML.save(trx, 'm_matchinv', null, ML.newPO(trx, 'm_matchinv', { ad_org_id: l.ad_org_id, c_invoiceline_id: l.c_invoiceline_id, m_inoutline_id: l.m_inoutline_id,   // MInvoice.completeIt :2095-2101 saveEx: PO.saveNew numbers it
               m_product_id: l.m_product_id, m_attributesetinstance_id: l.m_attributesetinstance_id || 0, qty: N(mq), datetrx: inv.dateinvoiced, dateacct: inv.dateacct, processed: 'Y' }));
+            if (!mis.ok) throw new Error('Could not create Invoice Matching: ' + mis.error);
           }
         }
         if (nz(l.c_orderline_id) && (so || !nz(l.m_product_id))) {                            // :2111-2124
@@ -584,7 +591,12 @@
   ML.registerModel('c_invoice', { initialDefaults: { docstatus: 'DR', docaction: 'CO', paymentrule: 'P', chargeamt: 0, totallines: 0, grandtotal: 0, issotrx: 'Y', istaxincluded: 'N', isapproved: 'N',
     isdiscountprinted: 'N', ispaid: 'N', sendemail: 'N', isprinted: 'N', istransferred: 'N', isselfservice: 'N', ispayschedulevalid: 'N', isindispute: 'N' } });
   // MInvoice.beforeSave :1190-1192 `if (getC_DocType_ID() == 0) setC_DocType_ID(0)` — stored as 0, not NULL (was masked by the AD-default stamping newPO no longer does)
-  ML.registerModel('c_invoice', { beforeSave: function (trx, inv) { if (!nz(inv.c_doctype_id)) inv.c_doctype_id = 0; return null; } });
+  // §G6-b (bim-compiler prompts/SQLiteIDEMPIERE.md): MInvoice.beforeSave(new) :1144-1209 runs on EVERY save of a new invoice (one implementation: S.MInvoice_beforeSaveNew), as legacy's PO.save does.
+  ML.registerModel('c_invoice', { beforeSave: function (trx, inv, isNew) {
+    if (isNew && typeof PXI !== 'undefined' && PXI && typeof PXI.MInvoice_beforeSaveNew === 'function') {
+      try { PXI.MInvoice_beforeSaveNew(trx, ML.rowView(inv), ML.legacyCtx(trx)); } catch (e) { return String(e && e.message || e); }
+    }
+    if (!nz(inv.c_doctype_id)) inv.c_doctype_id = 0; return null; } });
   ML.registerModel('c_invoiceline', { initialDefaults: { isdescription: 'N', isprinted: 'Y', linenetamt: 0, priceentered: 0, priceactual: 0, pricelimit: 0, pricelist: 0, m_attributesetinstance_id: 0, taxamt: 0, qtyentered: 0, qtyinvoiced: 0 } });
   // MPayment.beforeSave :670-790 — the derivations (gates on processed edits / IBAN / FX override named in the log when hit)
   ML.registerModel('c_payment', { beforeSave: function (trx, p, isNew) {
@@ -595,6 +607,9 @@
     if (nz(p.c_doctype_id)) { var d = T.dt(trx, p.c_doctype_id); if (d) p.isreceipt = Y(d.issotrx) ? 'Y' : 'N'; }
     if (p.dateacct == null) p.dateacct = p.datetrx;
     if (!Y(p.isoverunderpayment)) p.overunderamt = 0;
+    if (!Y(p.processed)) {   // MPayment.beforeSave :828-893 - no FX override -> no rate / converted amount; a tender that is not a credit card carries no card fields
+      if (!Y(p.isoverridecurrencyrate)) Object.assign(p, { currencyrate: null, convertedamt: null });
+      if (p.tendertype !== 'C') Object.assign(p, { creditcardtype: null, creditcardnumber: null, creditcardvv: null, creditcardexpmm: null, creditcardexpyy: null }); }
     if (isNew && !nz(p.c_charge_id)) { var ba = trx.get('c_bankaccount', p.c_bankaccount_id); if (ba && nz(ba.ad_org_id)) p.ad_org_id = ba.ad_org_id; }
     return null; } });
   ML.registerModel('c_payment', { initialDefaults: { docaction: 'CO', docstatus: 'DR', trxtype: 'S', r_avsaddr: 'X', r_avszip: 'X', isreceipt: 'Y', isapproved: 'N', isreconciled: 'N', isallocated: 'N',
@@ -610,11 +625,12 @@
   // invoice line in core: BEFORE_NEW/CHANGE sets A_CreateAsset/IsFixedAssetInvoice from the product; AFTER_* rolls the flag
   // onto the header. Registered as validators (the AD_ModelValidator mechanism), writing through ctx.trx.
   function faBefore(ctx, info) {
-    var l = info.record, p = nz(l.m_product_id) ? (ctx.trx ? ctx.trx.get('m_product', l.m_product_id) : null) : null, asset = !!(p && Y(p.iscreateasset));
+    var l = info.record, trx = ctx.trx, p = nz(l.m_product_id) && trx ? trx.get('m_product', l.m_product_id) : null, asset = !!(p && T.isCreateAsset(trx, p));   // :152-157 MProduct.isCreateAsset = the CATEGORY's asset group
     (info.derived = info.derived || {});
-    l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';
-    if (asset) l.a_asset_group_id = p.a_asset_group_id; else { l.a_asset_group_id = null; l.a_asset_id = null; }
-    if (asset && T.isStocked(p)) return 'AssetProductStockedException ' + p.value;
+    l.a_createasset = asset ? 'Y' : 'N'; l.isfixedassetinvoice = asset ? 'Y' : 'N';                                       // :159-169
+    if (asset) l.a_asset_group_id = T.assetGroupId(trx, p); else { l.a_asset_group_id = null; l.a_asset_id = null; }
+    // :173-190 (Expense without an asset, zero line amount, stocked asset product) never runs from the validator: modelChange passes SetGetUtil.wrap(po) (:105), MInvoiceLine is not a SetGetModel,
+    //   so wrap returns an anonymous wrapper (SetGetUtil.java:665-689) and `m instanceof MInvoiceLine` (:173) is false. Measured on the pilot: a zero-amount line of an asset product is saved.
     return null;
   }
   function faAfter(ctx, info) {
@@ -681,7 +697,7 @@
       if (nz(line.get('c_uom_id')) === 0) line.set('c_uom_id', mpp.getC_UOM_ID());
     }
     var pl = trx.get('m_pricelist', inv.m_pricelist_id), enforce = Y(inv.issotrx) && pl && Y(pl.enforcepricelimit);       // :903-905
-    if (enforce) { var role = trx.get('ad_role', Env.getAD_Role_ID(ctx)); if (role && Y(role.isoverwritepricelimit)) enforce = false; }
+    if (enforce) { var role = trx.get('ad_role', Env.getAD_Role_ID(ctx)); if (role && Y(role.overwritepricelimit)) enforce = false; }   // X_AD_Role.isOverwritePriceLimit :1189 reads column OverwritePriceLimit (§G6-e: was isoverwritepricelimit, never set)
     if (enforce && bd(line.get('pricelimit')).compareTo(Env.ZERO) !== 0 && bd(line.get('priceactual')).compareTo(bd(line.get('pricelimit'))) < 0) {   // :906-910
       say(trx, '§MODEL-SEVERE MInvoiceLine.save UnderLimitPrice PriceEntered=' + line.get('priceentered') + ', PriceLimit=' + line.get('pricelimit')); return 'UnderLimitPrice';
     }
@@ -790,6 +806,8 @@
   };
   // MInvoiceLine.setTax(): the ONE port is ilSetTax above (:499-528); the process helper form
   S.MInvoiceLine_setTax = function (trx, ctx, line, inv) { return ilSetTax(trx, ctx, line, inv); };
+  // MInvoiceLine.beforeSave :892-910 (charge / setPrice / UnderLimitPrice): the ONE port, called by the registered c_invoiceline hook and by copyLinesFrom
+  S.MInvoiceLine_beforeSaveChecks = function (trx, ctx, line, inv) { return ilBeforeSaveChecks(trx, ctx, line, inv); };
   // MInvoiceLine.beforeSave :928-934 default UOM (MUOM.getDefault_UOM_ID :90-97) — the shared line hook only derives the UOM from a product
   S.MInvoiceLine_defaultUOM = function (trx, ctx, line) {
     if (!Number(line.get('c_uom_id') || 0)) { var du = trx.q('SELECT C_UOM_ID AS u FROM C_UOM WHERE AD_Client_ID IN (0,?) ORDER BY IsDefault DESC, AD_Client_ID DESC, C_UOM_ID', [A().Env.getAD_Client_ID(ctx)])[0]; if (du && Number(du.u) > 0) line.set('c_uom_id', Number(du.u)); }

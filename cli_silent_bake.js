@@ -297,7 +297,8 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
   const commit = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim();
-  const swv = (fs.readFileSync(path.join(ROOT, 'viewer/sw.js'), 'utf8').match(/CACHE_VERSION = '([^']+)'/) || [])[1];
+  // J6-L3 (bim-ootb #4243): viewer/sw.js is generated (node scripts/gen_manifest.js --sw), not committed; with none on disk the version the generator derives is logged (and the page runs with no worker)
+  const swv = (() => { try { return (fs.readFileSync(path.join(ROOT, 'viewer/sw.js'), 'utf8').match(/CACHE_VERSION = '([^']+)'/) || [])[1]; } catch (e) { try { return require(path.join(ROOT, 'scripts', 'lib', 'manifest_source.js')).swGenerate(ROOT, 'viewer').version + '(not-written)'; } catch (e2) { return '?'; } } })();
   log(`§CLI_BAKE_ENV root=${ROOT} commit=${commit} sw=${swv} db=${DB} gpu=${GPU} out=${OUT}`);
   // The standard stamp (scripts/log_stamp.js): commit + how many tracked files were edited, and which. With it a tool can
   // prove whether a value in this log still belongs to today's code (bim-compiler CODE_ARCHITECTURE_DESIGN.md §F.15 step 1,

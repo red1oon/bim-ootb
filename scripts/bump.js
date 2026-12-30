@@ -9,8 +9,10 @@
 //        CACHE_VERSION and whether the file is precached").
 // WHAT:  B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC"; bim-ootb #3397): NO number is raised any more. Every `?v=` a list writes (page tags, a loader's
 //        `'<path>?v=CODE'` lazy-list literals, inline page literals) is the first 8 hex of the SHA-256 of the file it names, as the file stands now; a loader's own code follows its children's
-//        (children first). The press writes ALL stale codes of every app that lists a file given (so it cannot miss a page) and adds 1 to that app's CACHE_VERSION once, when the code of a
-//        site in a file of the app's own folder changed (B3-OUT rule 5: no service worker serves a file outside it); nothing changed, nothing written, nothing raised.
+//        (children first). The press writes ALL stale codes of every app that lists a file given (so it cannot miss a page); nothing changed, nothing written.
+//        J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): the press NO LONGER touches CACHE_VERSION. The committed worker is <app>/sw.src.js (its CACHE_VERSION is a slot);
+//        the served <app>/sw.js is generated (node scripts/gen_manifest.js --sw) with a version derived from the files, so it moves by itself. --write refreshes a LOCAL sw.js that is
+//        already there (gitignored, so a localhost tab gets the new file); it never creates one.
 //        A not-precached file gets a NOTE (normal for lazy modules), never an edit to PRECACHE_ASSETS. A file no modules.json lists with a coded site exits 2.
 //        `archive/gallery.html` is FROZEN (gen_manifest.js). `--check` of gen_manifest.js refuses a code that is not its file's (CI's net for a forgotten press).
 //        DRY RUN by default — prints what it would change, and one §BUMP_CODE line per target. --write applies. Touches nothing else.
@@ -21,7 +23,8 @@
 // PARITY GATE (W-BUMP-PARITY, F-16; bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md "F-16 BUILD SPEC"):
 //        with --write and a target under `applies_to` (scripts/bump_parity.json, default erp/), the legacy-parity bridge
 //        (run_all.sh) runs FIRST; every `§<TAG>_VERDICT <WORD>` is parsed; NEW = a FAIL/HARNESS-FAIL not in `known`.
-//        mode block (config; BUMP_PARITY=block|warn|off overrides one run): NEW or 0 verdicts (INCONCLUSIVE) -> nothing written, exit 3.
+//        mode block (config; BUMP_PARITY=block|warn|off overrides one run): NEW, 0 verdicts, or a selected witness that judged nothing (INCONCLUSIVE, §G6-h) -> nothing written, exit 3.
+//        §G6-h: a RELATIVE `bridge` runs inside the tree of `bridge_repo`'s origin/master commit (common/door/compiler_master.js), never the shared working tree.
 //        warn: written, line says WARN. off: not run. `--no-parity "<reason>"` writes and logs OVERRIDE (reason required).
 //        A PASS is cached per tree (HEAD + git diff) under ~/.cache/bim_bridge/bump_parity/. Dry runs and non-ERP bumps never run it.
 //        Env for tests: BUMP_PARITY_BRIDGE (script path), BUMP_PARITY_HOME (cache + log dir).
@@ -56,7 +59,7 @@ const rel = p => path.relative(ROOT, p).split(path.sep).join('/');
 
 // B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC" §4-§5; bim-ootb #3397): the press has NO arithmetic left. Every list owner (modules.json) writes
 //   every `?v=` it holds as the first 8 hex of the SHA-256 of the target file's bytes (children first: a loader's bytes hold its children's codes), and steps the app's CACHE_VERSION
-//   by one when the code of a site in a file of the app's own folder changed. The press writes ALL stale codes of the apps that list a target (so it cannot miss a page); a target
+//   by one when the code of a site in a file of the app's own folder changed [J6-L3: no more; the version is derived when sw.js is written]. The press writes ALL stale codes of the apps that list a target (so it cannot miss a page); a target
 //   no list gives a coded site to exits 2 as before. Command lines, exit codes, the parity gate and the touch gate are as before.
 const MS = require('./lib/manifest_source.js');
 const RESULTS = require(path.join(__dirname, '..', 'witness_kit', 'results.js'));   // E-2: the touch gate's runs are recorded too
@@ -100,7 +103,6 @@ for (const app of Object.keys(SRC)) {
     const k = x.kind === 'inline' ? 'inline' : x.in.endsWith('.html') ? 'page' : 'loader';
     console.log(`§BUMP ${k}=${x.in} ref=${x.as} v=${x.from == null ? '-' : x.from}->${x.to}${k === 'loader' ? ' (lazy load list)' : k === 'inline' ? ' (inline page script, B1-Q2)' : ''} (manifest ${MS.sourceFile(app)})`);
   }
-  if (S.w.cacheVersion) console.log(`§BUMP sw=${S.m.sw} CACHE_VERSION ${S.w.cacheVersion.from}->${S.w.cacheVersion.to} (for: ${[...new Set(S.w.changes.filter(c => c.inApp).map(c => c.in))].join(', ')}) (manifest ${MS.sourceFile(app)})`);
   for (const [f, t] of S.w.out) if (t !== text(f)) edits.set(f, t);
   const pre = new Set(S.m.precacheOrder.map(e => path.posix.normalize(path.posix.join(app, e.split('?')[0]))));
   for (const x of want) if (S.m.modules[x] && !pre.has(x) && x.startsWith(S.dir + '/')) console.log(`§BUMP_NOTE not_precached file=${x} sw=${S.m.sw} — normal for a lazy module; add it to precacheOrder in ${MS.sourceFile(app)} only if it must work offline`);
@@ -137,7 +139,7 @@ function treeKey() {
 
 function parityGate() {
   const cfgPath = [path.join(ROOT, 'scripts', 'bump_parity.json'), path.join(__dirname, 'bump_parity.json')].find(p => fs.existsSync(p));
-  let cfg = { mode: 'block', applies_to: ['erp/'], bridge: '~/bim-compiler/scripts/bridge/run_all.sh', known: [] };
+  let cfg = { mode: 'block', applies_to: ['erp/'], bridge: 'scripts/bridge/run_all.sh', bridge_repo: '~/bim-compiler', known: [] };
   if (cfgPath) { try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); }
     catch (e) { console.log(`§BUMP_ERR bump_parity.json unreadable (${e.message}) written=0`); process.exit(1); } }
   if (![...want].some(w => (cfg.applies_to || []).some(a => w.startsWith(a)))) return;   // not an ERP bump: never runs
@@ -148,14 +150,23 @@ function parityGate() {
   const home = process.env.BUMP_PARITY_HOME || path.join(os.homedir(), '.cache', 'bim_bridge');
   const known = new Set(cfg.known || []);
   const key = treeKey(), cacheFile = path.join(home, 'bump_parity', key + '.json');
-  const say = (verdict, o) => console.log(`§BUMP_PARITY mode=${mode} verdicts=${o.verdicts.length} new=[${o.nw.join(',')}] known=[${o.kn.join(',')}] log=${o.log} cached=${o.cached ? 'Y' : 'N'} tree=${ROOT} scoped=${o.scope || scope} verdict=${verdict}${o.why ? ' why=' + o.why : ''}`);
+  const say = (verdict, o) => console.log(`§BUMP_PARITY mode=${mode} verdicts=${o.verdicts.length} new=[${o.nw.join(',')}] known=[${o.kn.join(',')}] silent=[${(o.noverdict || []).join(',')}] log=${o.log} cached=${o.cached ? 'Y' : 'N'} tree=${ROOT} scoped=${o.scope || scope} verdict=${verdict}${o.why ? ' why=' + o.why : ''}`);
   try {
     const c = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
     if (c.key === key && c.verdict === 'PASS') { say('PASS', { verdicts: c.verdicts, nw: [], kn: c.kn, log: c.log, cached: true, scope: c.scope }); return; }
   } catch (e) { /* no cache */ }
-  const bridge = (process.env.BUMP_PARITY_BRIDGE || cfg.bridge || '').replace(/^~(?=\/|$)/, os.homedir());
-  let out = '', why = '', scope = 'none';
-  if (!bridge || !fs.existsSync(bridge)) why = `bridge_missing(${bridge}) set BUMP_PARITY_BRIDGE or bridge in bump_parity.json`;
+  const tilde = p => String(p || '').replace(/^~(?=\/|$)/, os.homedir());
+  let bridge = tilde(process.env.BUMP_PARITY_BRIDGE || cfg.bridge), out = '', why = '', scope = 'none';
+  const noverdict = [];   // §G6-h: SELECTED witnesses that judged nothing (0 verdict lines, or an error such as the 600 s timeout) - the press may not read PASS over them
+  // §G6-h (bim-compiler prompts/SQLiteIDEMPIERE.md): a RELATIVE bridge is master's, never the shared working tree's - it runs inside the tree of bridge_repo's origin/master commit
+  //   (common/door/compiler_master.js, the one owner of that question). An absolute bridge / BUMP_PARITY_BRIDGE is used as given (the witness stubs, a lane testing its own bridge).
+  if (bridge && !process.env.BUMP_PARITY_BRIDGE && !path.isAbsolute(bridge)) {
+    const repo = tilde(cfg.bridge_repo || '~/bim-compiler'), t = require('../common/door/compiler_master.js').compilerTree({ repo, log: l => console.log(l) });
+    console.log(`§BUMP_PARITY_TREE repo=${repo} dir=${t || 'NONE'} bridge=${bridge}`);
+    bridge = t ? path.join(t, bridge) : '';
+    if (!t) why = `bridge_tree_missing(${repo} has no usable origin/master, see §COMPILER_MASTER_ERR)`;
+  }
+  if (why || !bridge || !fs.existsSync(bridge)) why = why || `bridge_missing(${bridge}) set BUMP_PARITY_BRIDGE or bridge in bump_parity.json`;
   else {
     // §F.30 (#3111): the bridge judges the tree being BUMPED, not the shared ~/bim-ootb. These are the settings its witnesses read; the ones that
     // read only ~/bim-ootb are the parity lane's (bim-compiler prompts/SQLiteIDEMPIERE.md note), hence scoped=partial on the § line.
@@ -176,7 +187,9 @@ function parityGate() {
         const t0 = Date.now(), r = cp.spawnSync('node', [w + '.js'], { cwd: path.dirname(bridge), env, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 10 * 60 * 1000 });
         const o1 = `=== ${w}\n` + (r.stdout || '') + (r.stderr || '');
         out += o1;
-        console.log(`§BUMP_PARITY_RUN w=${w} secs=${Math.round((Date.now() - t0) / 1000)} verdicts=${(o1.match(/^\s*§\w+?_VERDICT\s/mg) || []).length}${r.error ? ' error=' + r.error.message : ''}`);
+        const nv = (o1.match(/^\s*§\w+?_VERDICT\s/mg) || []).length;
+        if (!nv || r.error) noverdict.push(`${w}:NO-VERDICT`);
+        console.log(`§BUMP_PARITY_RUN w=${w} secs=${Math.round((Date.now() - t0) / 1000)} verdicts=${nv}${r.error ? ' error=' + r.error.message : ''}`);
         if (r.error) why = why || `bridge_error(${w}: ${r.error.message})`;
       }
     }
@@ -184,7 +197,7 @@ function parityGate() {
   fs.mkdirSync(home, { recursive: true });
   const log = path.join(home, `bump_parity_${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}_${process.pid}.log`);
   fs.writeFileSync(log, out);
-  const WORDS = new Set(['PASS', 'PASS-with-INCONCLUSIVE', 'FAIL', 'HARNESS-FAIL', 'NOT-RUN', 'INCONCLUSIVE']);
+  const WORDS = new Set(['PASS', 'PASS-with-INCONCLUSIVE', 'HARNESS-PASS', 'HARNESS-PASS-with-INCONCLUSIVE', 'FAIL', 'HARNESS-FAIL', 'NOT-RUN', 'INCONCLUSIVE']);   // HARNESS-PASS*: M3's passing words (bim-compiler SQLiteIDEMPIERE §G6-g) - unlisted, a passing M3 was left out of the count
   const verdicts = [];   // "TAG:WORD", first recognised word after §<TAG>_VERDICT (some lines carry a witness id first)
   for (const line of out.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) {
     const m = /^\s*§(\w+?)_VERDICT\s+(.*)$/.exec(line);
@@ -193,9 +206,10 @@ function parityGate() {
   }
   const bad = verdicts.filter(v => /:(FAIL|HARNESS-FAIL)$/.test(v));
   const nw = [...new Set(bad.filter(v => !known.has(v)))], kn = [...new Set(bad.filter(v => known.has(v)))];
-  const o = { verdicts, nw, kn, log, cached: false, scope };
-  if (!verdicts.length) {
-    why = why || 'bridge printed 0 verdicts (is the legacy pilot up? docker postgres :5432 idempiere_pilot + pilot :8088; see ' + log + ')';
+  const o = { verdicts, nw, kn, log, cached: false, scope, noverdict };
+  if (!verdicts.length || noverdict.length) {   // WITNESS LAW 4: a selected witness that judged nothing makes the whole verdict INCONCLUSIVE, never PASS (§G6-h)
+    why = why || (verdicts.length ? `selected witness judged nothing: ${noverdict.join(',')} (timed out or printed no §…_VERDICT; see ${log})`
+      : 'bridge printed 0 verdicts (is the legacy pilot up? docker postgres :5432 idempiere_pilot + pilot :8088; see ' + log + ')');
     o.why = why;
     if (mode === 'block') { say('INCONCLUSIVE', o); console.log('§BUMP_BLOCKED nothing written (exit 3). Fix the cause, or: --no-parity "<reason>", or BUMP_PARITY=warn'); process.exit(3); }
     say('WARN', o); return;
@@ -287,5 +301,12 @@ if (WRITE || CHECK) touchGate();
 if (CHECK) { console.log(`§BUMP_CHECK verdict=PASS key=${treeKey().slice(0, 12)} targets=${want.size} (nothing written; --write on the same tree reuses this result)`); process.exit(0); }
 
 if (WRITE) for (const [f, t] of edits) fs.writeFileSync(path.join(ROOT, f), t);
-console.log(`§BUMP_DONE targets=${want.size} pages=${[...edits.keys()].filter(f => f.endsWith('.html')).length} loaders=${[...edits.keys()].filter(f => f.endsWith('.js') && !/(^|\/)sw\.js$/.test(f)).length} sw=${Object.values(SRC).filter(S => S.w.cacheVersion).length} mode=${WRITE ? 'write' : 'dry-run'} written=${WRITE ? edits.size : 0}`);
+// J6-L3: a local served worker that is already there is rewritten from the tree as it now stands (a localhost tab then fetches the changed files); one that is not there is not created
+let swLocal = 0;
+if (WRITE && edits.size) for (const app of Object.keys(SRC)) {
+  const p = path.join(ROOT, MS.swServed(app)); if (!fs.existsSync(p)) continue;
+  const g = MS.swGenerate(ROOT, app); if (g.fails.length) { g.fails.forEach(f => console.log('§BUMP_NOTE sw_not_written ' + f)); continue; }
+  if (fs.readFileSync(p, 'utf8') !== g.text) { fs.writeFileSync(p, g.text); swLocal++; console.log(`§BUMP sw=${MS.swServed(app)} local CACHE_VERSION ${g.version} (derived, J6-L3; the file is gitignored)`); }
+}
+console.log(`§BUMP_DONE targets=${want.size} pages=${[...edits.keys()].filter(f => f.endsWith('.html')).length} loaders=${[...edits.keys()].filter(f => f.endsWith('.js') && !/(^|\/)sw(\.src)?\.js$/.test(f)).length} sw=0 sw_local=${swLocal} mode=${WRITE ? 'write' : 'dry-run'} written=${WRITE ? edits.size : 0}`);
 if (!WRITE) console.log('dry run — nothing written. Add --write to apply, then run: node tests/audit_sw_precache.js');

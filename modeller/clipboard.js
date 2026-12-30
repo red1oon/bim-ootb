@@ -10,8 +10,28 @@
   'use strict';
   var TAG = '§CLIPBOARD';
   // per-parent ops the copy carries (re-pointed); any OTHER op type naming a copied element refuses the copy (never a guess at what it means)
-  var PER_PARENT = { GEOM_MOVE: 1, GEOM_ROTATE: 1, GEOM_SCALE: 1, GEOM_CUT: 1, GEOM_CUT_MOVE: 1, GEOM_CUT_RESIZE: 1, GEOM_FILLET: 1 };
+  var PER_PARENT = { GEOM_MOVE: 1, GEOM_ROTATE: 1, GEOM_SCALE: 1, GEOM_CUT: 1, GEOM_CUT_MOVE: 1, GEOM_CUT_RESIZE: 1, GEOM_FILLET: 1, GEOM_PARAM: 1, GEOM_RETYPE: 1 };   // §PARAM (SPEC_DESIGNER_PARITY.md §3): an edited element's GEOM_PARAM rows travel with it
   var DROP = ['bayCopy', 'spanSplit', '_gsg', 'copyOf'];   // grid-line tags of the source: a copy never re-inserts its source's grid line
+  // the CREATING rows a copy carries (§9c, SPEC_DESIGNER_PARITY.md — Witness: W-WALL-COPY): a placed component (GEOM_INSERT, at its placement) and a drawn
+  // wall (GEOM_WALL, along its axis). Each is shifted rigidly; everything else about it (type, height, joins) is the source's.
+  var CREATING = { GEOM_INSERT: 1, GEOM_WALL: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1 };
+  // a drawn wall's row, shifted: its axis (line points or arc centre) by the plan shift, its base by the height shift; the mitre directions are shift-free
+  function shiftWall(p, s) {
+    var a = p.axis || {};
+    if (a.line) a.line = a.line.map(function (q) { return [+((q[0] + s[0]).toFixed(9)), +((q[1] + s[1]).toFixed(9))]; });
+    if (a.arc) a.arc = Object.assign({}, a.arc, { cx: +((a.arc.cx + s[0]).toFixed(9)), cy: +((a.arc.cy + s[1]).toFixed(9)) });
+    p.axis = a;
+    if (s[2]) p.base = Object.assign({}, p.base || {}, { z: +(((p.base && +p.base.z) || 0) + s[2]).toFixed(9) });
+    return p;
+  }
+
+  // §2d: a drawn column (its point) or beam (its two ends), shifted the same way
+  function shiftMember(p, s) {
+    var q = function (a) { return [+((a[0] + s[0]).toFixed(9)), +((a[1] + s[1]).toFixed(9))]; };
+    if (p.at) p.at = q(p.at); if (p.line) p.line = p.line.map(q);
+    if (s[2]) p.base = Object.assign({}, p.base || {}, { z: +(((p.base && +p.base.z) || 0) + s[2]).toFixed(9) });
+    return p;
+  }
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function P_(op) { return typeof op.parameters === 'string' ? JSON.parse(op.parameters) : (op.parameters || op.params || {}); }
@@ -22,20 +42,50 @@
   // opts: { nonce, tag(params, srcFid) -> extra params, at }
   function build(srcFids, shift, ops, firstId, cascade, opts) {
     opts = opts || {}; shift = shift || [0, 0, 0];
+    // §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2): the holes a split moved belong to its new piece — read the log as the fold does
+    if (typeof window !== 'undefined' && window.Bonsai && window.Bonsai.splitReorder) ops = window.Bonsai.splitReorder(ops);
     var out = { ok: false, why: null, ops: [], items: [], riders: [], cuts: 0, edges: [] }, at = opts.at || 0, nonce = opts.nonce || 'c';
-    var ins = {}; ops.forEach(function (o) { if (o.op_type === 'GEOM_INSERT') ins[o.id] = o; });
+    var ins = {}; ops.forEach(function (o) { if (CREATING[o.op_type]) ins[o.id] = o; });
     var set = {}, order = [];
     (srcFids || []).forEach(function (f) { var o = ins[f]; if (o && !P_(o).anchorOnly && !set[f]) { set[f] = 1; order.push(f); } });
     if (!order.length) { out.why = 'nothing to copy (no live element among ' + JSON.stringify((srcFids || []).slice(0, 5)) + ')'; return out; }
     var C = cascade && cascade.ridersFor && cascade.guidByFid && cascade.fidByGuid && Array.isArray(cascade.fills) ? cascade : null;
     if (C) C.ridersFor(order.slice(), C.guidByFid, C.fidByGuid, C.fills, new Set(order)).forEach(function (f) { if (ins[f] && !set[f] && !P_(ins[f]).anchorOnly) { set[f] = 1; order.push(f); out.riders.push(f); } });
+    // a copy stands where its source stands NOW: a level edit written after a source row moved what that row placed (level_geom.js moveAt), and the copy's row
+    // comes after the edit, so the lift goes into its own coordinates (its fillings and its cuts likewise, each from its own row on). Witness: W-COLUMN-BEAM B5
+    var LG = typeof window !== 'undefined' ? window.LevelGeom : null, LT = LG && LG.hasLevelRows(ops) ? LG.timeline(ops) : null, atRow = {}, hostOf = {};
+    if (LT) { ops.forEach(function (o, i) { atRow[o.id] = i; });
+      if (C) { if (Array.isArray(C.pairs)) C.pairs.forEach(function (p) { hostOf[p.child] = p.host; }); else C.fills.forEach(function (e) { var h = C.fidByGuid[e.host_guid], f = C.fidByGuid[e.filling_guid]; if (h != null && f != null) hostOf[f] = h; }); } }
+    function lifted(el, row) {
+      var dz = 0; if (LT) LT.moveAt.forEach(function (m, id) { if (atRow[id] > atRow[row] && m.bound.some(function (b) { return String(b) === String(el) || String(b) === String(hostOf[el]); })) dz += m.dz; });
+      return dz ? [shift[0], shift[1], shift[2] + dz] : shift;
+    }
     // pass 1: which source ops the copy carries, in op order (the fold is order-sensitive on the worker), and the id each will get
     var plan = [], refuse = null;
+    // §LINK-ROWS (SPEC_INCREMENTAL_FOLD.md §5.3): the source's GEOM_LINK/GEOM_UNLINK rows are relations, not edits — never carried; with
+    // opts.links, each copied (host, filling) pair (cascade.pairs: the relation index incl. link rows, else the fills edges) gets ONE new
+    // GEOM_LINK right after the later of its two inserts, i.e. BEFORE any copied move — so a copied ride:'derived' host move carries the copy.
+    var pairs = [];
+    if (opts.links && C) {
+      if (Array.isArray(C.pairs)) pairs = C.pairs.map(function (p) { return { host: p.host, child: p.child }; });
+      else C.fills.forEach(function (e) { var h = C.fidByGuid[e.host_guid], f = C.fidByGuid[e.filling_guid]; if (h != null && f != null) pairs.push({ host: h, child: f }); });
+      pairs = pairs.filter(function (q) { return set[q.host] && set[q.child]; });
+    }
+    var inserted = {}, linked = {};
     ops.forEach(function (o) {
       if (refuse) return;
       var p = P_(o);
-      if (o.op_type === 'GEOM_INSERT') { if (set[o.id]) plan.push({ src: o, kind: 'insert', el: o.id }); return; }
+      if (o.op_type === 'GEOM_LINK' || o.op_type === 'GEOM_UNLINK') return;
+      if (CREATING[o.op_type]) {
+        if (set[o.id]) {
+          plan.push({ src: o, kind: 'insert', el: o.id }); inserted[o.id] = 1;
+          pairs.forEach(function (q) { if (!linked[q.child] && inserted[q.host] && inserted[q.child]) { linked[q.child] = 1; plan.push({ kind: 'link', host: q.host, child: q.child }); } });
+        }
+        return;
+      }
       if (o.op_type === 'GEOM_ROOM_MOVE') { (p.members || []).forEach(function (m) { if (m && set[m.featureId]) plan.push({ src: o, kind: 'room', el: m.featureId }); }); return; }
+      // §3b.1 MIRROR: a mirrored drawn element is not carried (the copy would be the unmirrored row) — refused, named (copy first, then mirror the copy)
+      if (o.op_type === 'GEOM_MIRROR') { var mm = (p.members || []).concat((p.riders || []).map(function (r) { return r && r.fid; })).filter(function (f) { return set[f]; }); if (mm.length) refuse = 'element #' + mm[0] + ' was mirrored (op #' + o.id + '): the copy does not carry a mirror — copy first, then mirror the copy'; return; }
       if (o.op_type === 'GEOM_GRID_MOVE') { var cm = (p.commands || []).filter(function (c) { return c && set[c.featureId]; }); if (cm.length) plan.push({ src: o, kind: 'grid', cmds: cm }); return; }
       if (p.parent != null && set[p.parent]) { if (!PER_PARENT[o.op_type]) { refuse = 'element #' + p.parent + ' carries a ' + o.op_type + ' (op #' + o.id + ') the copy does not know how to carry'; return; } plan.push({ src: o, kind: 'parent', el: p.parent }); }
     });
@@ -45,13 +95,28 @@
     var gOf = function (f) { return C && C.guidByFid[f] != null ? C.guidByFid[f] : null; }, guidOf = {};
     // pass 2: the ops
     plan.forEach(function (x, i) {
+      if (x.kind === 'link') {   // §LINK-ROWS: the copied pair's relation, as a signed row (via = the copy of the cut tied to the filling)
+        var vc = ops.filter(function (o) { return o.op_type === 'GEOM_CUT' && String(P_(o).parent) === String(x.host) && P_(o).slide && String(P_(o).slide.fillingFid) === String(x.child); })[0];
+        var lp = { parent: copyOf[x.child], child: copyOf[x.child], host: copyOf[x.host], kind: 'fills-opening', provenance: 'copy-of-link' };
+        if (vc && newId[vc.id] != null) lp.via = newId[vc.id];
+        out.ops.push({ op_type: 'GEOM_LINK', params: lp }); out.links = (out.links || 0) + 1;
+        return;
+      }
       var p = clone(P_(x.src));
       if (x.kind === 'insert') {
+        var to = lifted(x.el, x.src.id);
         DROP.forEach(function (k) { delete p[k]; });
-        p.placement = Object.assign({}, p.placement); ['x', 'y', 'z'].forEach(function (a, k) { p.placement[a] = +(((p.placement[a] || 0) + shift[k]).toFixed(6)); });
+        if (x.src.op_type === 'GEOM_WALL') {
+          // §3b.2 SPLIT (prompts/SPEC_LEVELS_JOINS.md §3b.2): a copy is a wall of its own (never a second split of the source), at the source's effective length
+          delete p.split; var DPw = typeof window !== 'undefined' ? window.DesignerParam : null, Ew = DPw && DPw.index(ops).splitOf && DPw.index(ops).splitOf.has(String(x.src.id)) ? DPw.effectiveOf(x.src, ops) : null;
+          if (Ew) { p.axis = clone(Ew.params.axis); p.join = Ew.params.join ? clone(Ew.params.join) : p.join; }
+          shiftWall(p, to);
+        }
+        else if (x.src.op_type === 'GEOM_COLUMN' || x.src.op_type === 'GEOM_BEAM') shiftMember(p, to);
+        else { p.placement = Object.assign({}, p.placement); ['x', 'y', 'z'].forEach(function (a, k) { p.placement[a] = +(((p.placement[a] || 0) + to[k]).toFixed(6)); }); }
         p.provenance = 'derived:user-edit'; p.copyOf = x.el; if (opts.tag) Object.assign(p, opts.tag(p, x.el) || {});
         var g = (gOf(x.el) || ('fid' + x.el)) + '~' + nonce + '.' + i; guidOf[copyOf[x.el]] = g;
-        out.ops.push({ op_type: 'GEOM_INSERT', params: p, outputGuid: g });
+        out.ops.push({ op_type: x.src.op_type, params: p, outputGuid: g });
         out.items.push({ from: x.el, cls: p.ifc_class || null, to: copyOf[x.el] });
       } else if (x.kind === 'room') {
         out.ops.push({ op_type: 'GEOM_MOVE', params: { parent: copyOf[x.el], dx: p.dx || 0, dy: p.dy || 0, dz: p.dz || 0, induced: 'copy-of-room-move' } });
@@ -61,7 +126,7 @@
         p.parent = copyOf[x.el];
         if (p.cutId != null) { if (newId[p.cutId] == null) { refuse = 'op #' + x.src.id + ' ' + x.src.op_type + ' names cut #' + p.cutId + ', which is not copied'; return; } p.cutId = newId[p.cutId]; }
         if (x.src.op_type === 'GEOM_CUT') {
-          if (p.void && p.void.c1 && p.void.c2) p.void = { c1: add3(p.void.c1, shift), c2: add3(p.void.c2, shift) };
+          var cs = lifted(x.el, x.src.id); if (p.void && p.void.c1 && p.void.c2) p.void = Object.assign({}, p.void, { c1: add3(p.void.c1, cs), c2: add3(p.void.c2, cs) });   // §9c: keep the void's own fields (through:'host' — W-WALL-COPY W3 found a copied hole turned into a fixed box)
           if (p.slide && p.slide.fillingFid != null) p.slide = Object.assign({}, p.slide, { fillingFid: copyOf[p.slide.fillingFid] != null ? copyOf[p.slide.fillingFid] : null });
           out.cuts++;
         }
@@ -82,5 +147,5 @@
     return out;
   }
 
-  return { build: build, TAG: TAG, PER_PARENT: PER_PARENT };
+  return { build: build, TAG: TAG, PER_PARENT: PER_PARENT, CREATING: CREATING, shiftWall: shiftWall };
 });

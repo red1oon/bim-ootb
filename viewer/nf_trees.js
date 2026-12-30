@@ -395,7 +395,7 @@
       hdr.style.cssText = 'font-size:10px;color:#4fc3f7;padding:4px 2px 2px';
       hdr.textContent = nDoor + (nDoor === 1 ? ' door' : ' doors') +
         (nStair ? ' · ' + nStair + (nStair === 1 ? ' stair' : ' stairs') : '') +
-        ' · ' + res.distance.toFixed(1) + 'm';
+        ' · ' + res.lengthM.toFixed(1) + 'm';
       box.appendChild(hdr);
       var stopNo = 0, lastCorridorKey = null;
       res.path.forEach(function(guid) {
@@ -803,7 +803,11 @@
         // bug). OutlinePass is desktop-only → mobile falls back to a faint yellow fill.
         var _before = NF._shapeOverlays.length;
         var _clip = opts.clipPlanes || null;
-        var solid = NF._buildShapeMeshes(focusSet, null, 1.0, null, _clip);          // focus solid, real material (clipped for rooms)
+        // §SELECT_WHOLE (W-RVT-FILM-READY F2): a group row turns solid what it counts; the 4000 cap stays on phones and on everything else.
+        var _solidT0 = performance.now();
+        var solid = NF._buildShapeMeshes(focusSet, null, 1.0, null, _clip, !isItem && !window._isMobile);          // focus solid, real material (clipped for rooms)
+        console.log('§SELECT_COST elements=' + solid + ' selected=' + focusN + ' ms=' + (performance.now() - _solidT0).toFixed(0) +
+          ' heap_mb=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a'));
         var hl = 0;
         // §ROOM_HIGHLIGHT: caller already drew its own primary highlight (the purple room cuboid) and
         // only wants the ancestor-dim/zoom-to-fit side effects from this focusSet — skip the per-element
@@ -909,19 +913,21 @@
     // §RP-SHAPE L4: storey/disc → type → INDIVIDUAL ITEM. Lazy children for a Type leaf.
     // Tap an item → light just that item's real shape (cyan), keep the WHOLE TYPE solid, rest 0.2.
     // (The user's literal "Level1 > Fixture > item" spec.) Mirrors Phase → task → element.
-    function _typeItemChildren(container, col, val, ifc) {
+    // §KIND_PROPERTY: `only` (optional) = the guids of one KIND row under the type (its items, the kind = parent); `level` its depth (default 2)
+    function _typeItemChildren(container, col, val, ifc, only, level) {
       var guids = [];
-      try {
+      if (only) guids = only.slice();
+      else try {
         A.dbQuery("SELECT guid FROM elements_meta WHERE " + col + " = ? AND ifc_class = ?", [val, ifc])
           .forEach(function(r) { guids.push(r[0]); });
       } catch (e) { console.warn('[RP-TB] §TYPE_ITEMS_ERR', e.message); }
-      var typeSet = new Set(guids);   // whole type = the item's PARENT (solid)
+      var typeSet = new Set(guids);   // whole type (or kind) = the item's PARENT (solid)
       // grandparent = the whole storey/disc → rendered 0.2; building beyond = hidden.
       var storeySet = new Set();
       try { A.dbQuery("SELECT guid FROM elements_meta WHERE " + col + " = ?", [val]).forEach(function(r) { storeySet.add(r[0]); }); } catch (e) {}
       var capped = guids.length > _PHASE_ELEM_CAP;
       guids.slice(0, _PHASE_ELEM_CAP).forEach(function(g) {
-        container.appendChild(NF._treeNode(_elLabel(g), '', 2, {
+        container.appendChild(NF._treeNode(_elLabel(g), '', level || 2, {
           // §DEPTH item: item solid+shine · type=parent solid · storey=grandparent 0.2 · building hidden
           onTap: function() { _drillSelect(new Set([g]), _elLabel(g), 'ITEM_SELECT', { isItem: true, parentSet: typeSet, grandSet: storeySet }); }
         }));

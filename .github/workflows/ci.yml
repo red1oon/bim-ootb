@@ -1,5 +1,9 @@
 name: CI
-on: push
+on:
+  push:
+  # The scheduled Main watch starts this on main when the head has no run of it (a merge by the CI bot, i.e. by GITHUB_TOKEN, starts none):
+  # scripts/ci/main_heal.sh, bim-ootb #4222. A dispatch at main behaves as a push to main: every `if:` / ref use below is "ref == main".
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -18,8 +22,18 @@ jobs:
       - name: Install lint deps
         run: npm ci
 
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): <app>/sw.js is not in git; it is written from <app>/sw.src.js exactly as the deploy job writes it,
+      # before any test below reads it. The §MANIFEST_SW_DONE line must say verdict=PASS (exit 0 alone is not a pass).
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+
+      # One file at a time, a script or an ES-module worker (scripts/ci/js_syntax.js). The step was `find … -exec node --check {} +`: node --check reads only the
+      # FIRST file it is given, so a syntax error in any other file of a batch passed (measured 2026-12-30; W-JS-SYNTAX, scripts/tests/witness_js_syntax.js).
       - name: JS syntax check
-        run: find viewer modeller -name '*.js' ! -path '*/lib/*' -exec node --check {} +
+        run: node scripts/ci/js_syntax.js viewer modeller
 
       - name: Undefined-reference gate (no-undef)
         run: npx eslint viewer modeller
@@ -69,7 +83,7 @@ jobs:
       - name: Code Facts witnesses (node only)
         run: |
           set -u; failed=""; mkdir -p logs
-          for w in isolation lens appdef core_pure; do
+          for w in isolation lens appdef core_pure walkthrough; do
             f=devtools/vscode/code-facts/tests/witness_codefacts_$w.js; log=logs/ci_codefacts_$w.log
             rc=0; node "$f" < /dev/null > "$log" 2>&1 || rc=$?
             v=$(grep -E 'verdict=[A-Z]+' "$log" | tail -1 || true)
@@ -77,7 +91,7 @@ jobs:
             if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then failed="$failed $w"; tail -20 "$log"; fi
           done
           if [ -n "$failed" ]; then echo "§CODEFACTS_CI verdict=FAIL failed=${failed# }"; exit 1; fi
-          echo "§CODEFACTS_CI checked=4 verdict=PASS"
+          echo "§CODEFACTS_CI checked=5 verdict=PASS"
 
       # W-CORE-PURE (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part A, A3; #3180): no core file (ERP processes, callouts,
       # models, posting, the 4D schedule maths) calls a clock, random numbers or the network itself; it asks the installed edge.
@@ -90,6 +104,64 @@ jobs:
           v=$(grep -E '^§CORE_PURE files=' logs/ci_core_pure.log | tail -1 || true)
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
+
+      # W-TABLE-CONTRACT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G3 + owner decision G-4, 2026-12-19; JASAD_ROADMAP.md B2): <app>/questions.json lists,
+      # per SQLite table, the files of that app allowed to write it (extracted from the code, then frozen). A file that starts writing a table it
+      # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in <app>/questions.json
+      # (or run: node scripts/gen_code_dict.js --app <app> --declare, which adds and never removes) and say in the PR why the new writer is needed.
+      # Viewer, modeller and ERP (B2), and common/, the shared files (R1). Needs no building database. Exit 0 alone is not a pass: each app's line must print verdict=PASS.
+      - name: Table writers are declared, viewer + modeller + erp + common (W-TABLE-CONTRACT)
+        run: |
+          set -u; mkdir -p logs; failed=""
+          for app in viewer modeller erp common; do
+            rc=0; t0=$(date +%s)
+            node scripts/tests/witness_table_contract.js --app "$app" < /dev/null > "logs/ci_table_contract_$app.log" 2>&1 || rc=$?
+            grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' "logs/ci_table_contract_$app.log" || true
+            v=$(grep -E "^§TABLE_CONTRACT app=$app" "logs/ci_table_contract_$app.log" | tail -1 || true)
+            echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+            if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+              failed="$failed $app"
+              echo "::error::A $app file writes a table it is not declared for. Add the line printed above to $app/questions.json (JASAD Technical Guide 5)."; tail -5 "logs/ci_table_contract_$app.log"
+            fi
+          done
+          if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
+          echo "§TABLE_CONTRACT_CI apps=4 verdict=PASS"
+
+      # W-DICT-SAVE (bim-compiler prompts/JASAD_ROADMAP.md G2a, G2b and "B2b"; bim-ootb #4278): every call of the one save engine (common/dict_save.js) has a row in
+      # common/tests/dict_save_sites.json and is proved: a save MOVED from hand-written SQL against its old statement (same rows, same pairing, read EXACT by the
+      # dictionary), a save WRITTEN NEW by its run on the table's own schema. THE FIX IS ONE COMMAND, printed on the FAIL line:
+      #   a save written new:            node scripts/dict_save_freeze.js --new <file>:<line>
+      #   a moved save changed on purpose: the same with --changed          a save deleted: node scripts/dict_save_freeze.js --drop <file>
+      # Its own step, not the fast tier: it builds the dictionary (about 30 s; the tier's limit is 10 s). Exit 0 alone is not a pass: the line must say verdict=PASS.
+      - name: Saves through the dictionary save are proved (W-DICT-SAVE)
+        run: |
+          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
+          node common/tests/witness_dict_save.js --log logs/ci_dict_save.log < /dev/null > logs/ci_dict_save_run.log 2>&1 || rc=$?
+          grep -E '^  FAIL ' logs/ci_dict_save.log || true
+          v=$(grep -E '^§DICT_SAVE_W ' logs/ci_dict_save.log | tail -1 || true)
+          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            echo "::error::A save through DictSave has no row, or is not proved. Run the command on the FAIL line above (JASAD Developer Guide 5)."; tail -5 logs/ci_dict_save_run.log
+            exit 1
+          fi
+
+      # W-RATCHET-GATE (bim-compiler prompts/JASAD_ROADMAP.md C2, owner 2026-12-20: "I am worried they may drift apart"): the numbers that say how much
+      # of the code the Code Dictionary can READ (phantom / untied uses of the shared object, files that do not parse, SQL whose table is built at
+      # run time, database handle names, ambiguous calls, functions with an outline, undeclared writers) may not get worse. A red prints the new rows
+      # (File | Line | Function | What) and the two ways out: write it in a shape the dictionary reads, or accept it with its reason:
+      #   node devtools/code-facts/code-facts.js ratchet --accept <name> --why "<reason>"   (the reason becomes a line of devtools/code-facts/ratchets.json)
+      # Exit 0 alone is not a pass: the §RATCHET_GATE line must say verdict=PASS.
+      - name: The dictionary reads no less (W-RATCHET-GATE)
+        run: |
+          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
+          git fetch --no-tags --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || true
+          node devtools/code-facts/code-facts.js ratchet --gate --base origin/main < /dev/null > logs/ci_ratchet_gate.log 2>&1 || rc=$?
+          v=$(grep -E '^§RATCHET_GATE ' logs/ci_ratchet_gate.log | tail -1 || true)
+          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            cat logs/ci_ratchet_gate.log | tail -60
+            echo "::error::The code dictionary reads less after this change: see the rows above, and the two ways out under them."; exit 1
+          fi
 
       # W-MANIFEST-ROUNDTRIP (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, B0; #3195): one manifest per app (viewer, erp, modeller)
       # is built from the pages, lazy lists and service workers, and every one of those files must regenerate from it byte-identical.
@@ -189,11 +261,22 @@ jobs:
         run: mkdir -p "$HOME/bim-compiler" && cd "$HOME/bim-compiler" && npm init -y >/dev/null && npm i puppeteer@22.15.0 >/dev/null 2>&1 && ls node_modules/puppeteer/package.json
       - name: Live JSON editing reaches pricing and the 4D template (W-JSON-4D5D-LIVE)
         run: |
-          set -u; mkdir -p logs; rc=0
-          node viewer/tests/witness_json_4d5d_live.js < /dev/null > logs/ci_json_live.log 2>&1 || rc=$?
-          grep -aE '§PASS|§FAIL|§LIVE_GL|§LIVE_WAIT|§W-JSON' logs/ci_json_live.log || tail -30 logs/ci_json_live.log
-          v=$(grep -aE '^§W-JSON-4D5D-LIVE ' logs/ci_json_live.log | tail -1 || true)
-          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q ' PASS '; then exit 1; fi
+          # One run of the witness; its verdict line must say PASS (exit 0 alone is not a pass).
+          # On a FAIL the WHOLE log is printed: the witness's own diagnosis of a timed-out wait (the page errors, the failed
+          # requests, the page's last console lines) is indented text that a grep for the § lines alone threw away.
+          # The 'ready' wait has timed out on this runner on changes that touch no viewer file and passed on a re-run
+          # (2026-12-20, three times). So a FAIL is tried ONCE more, and said aloud: a pass on the second try is a
+          # warning on the run, with the first try's full log above it, never a silent green.
+          set -u; mkdir -p logs
+          try() { rc=0; node viewer/tests/witness_json_4d5d_live.js < /dev/null > "logs/ci_json_live.$1.log" 2>&1 || rc=$?
+            v=$(grep -aE '^§W-JSON-4D5D-LIVE ' "logs/ci_json_live.$1.log" | tail -1 || true)
+            if [ "$rc" -eq 0 ] && printf '%s' "$v" | grep -q ' PASS '; then
+              grep -aE '§PASS|§FAIL|§LIVE_GL|§LIVE_WAIT|§W-JSON' "logs/ci_json_live.$1.log"; return 0; fi
+            echo "---- try $1 FAILED (rc=$rc): the whole log ----"; cat "logs/ci_json_live.$1.log"; return 1; }
+          if try 1; then exit 0; fi
+          echo "§LIVE_RETRY first_try=FAIL trying_once_more"
+          if try 2; then echo "::warning title=W-JSON-4D5D-LIVE passed only on the second try::The first try's full log is in this step, above the line §LIVE_RETRY."; echo "§LIVE_RETRY second_try=PASS verdict=FLAKY"; exit 0; fi
+          echo "§LIVE_RETRY second_try=FAIL verdict=FAIL"; exit 1
 
   e2e-tests:
     # pinned: ubuntu-latest is rolling to 26.04, where `playwright install chromium` fails
@@ -229,6 +312,15 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         working-directory: tests
         run: ./setup-test-data.sh
+
+      # J6-L3: the pages register <app>/sw.js, which is written, not committed (as in the deploy job and fast-checks)
+      - name: Write the service workers (sw.js) from sw.src.js
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          set -eu
+          npm ci
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
 
       - name: DB integrity audit
         if: steps.scope.outputs.docs_only != 'true'

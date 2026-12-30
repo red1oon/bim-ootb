@@ -19,7 +19,7 @@ function nodeShell() {
     uuid: function () { return crypto.randomUUID(); }, nowMs: function () { return Date.now(); }, perfMs: function () { return nodeRequire('perf_hooks').performance.now(); },
     sqljs: function () { return nodeRequire(process.env.SQLJS || (os.homedir() + '/bim-ootb/tests/node_modules/sql.js'))(); },
     seed: function () { return fs.readFileSync(path.join(__dirname, 'ad_seed.db')); },
-    patch: function () { const pf = path.join(__dirname, 'patches/ad_seed.db.sql'); return fs.existsSync(pf) ? fs.readFileSync(pf, 'utf8') : null; },
+    patch: function () { return nodeRequire('./boot_overlays.js').PATCHES.map(function (f) { return path.join(__dirname, 'patches', f); }).filter(function (f) { return fs.existsSync(f); }).map(function (f) { return fs.readFileSync(f, 'utf8'); }); },   // the page's two patch files
     extra: function (files) { return (files || []).map(function (f) { return fs.readFileSync(f, 'utf8'); }); }
   };
 }
@@ -30,17 +30,10 @@ function load(extraSql) {
   return Promise.resolve(H.sqljs()).then(function (SQL) { return Promise.all([H.seed(), H.patch(), H.extra(extraSql)]).then(function (io) {
     const db = new SQL.Database(io[0]);
     const run = (txt) => txt.split(/;\s*\n/).forEach(function (st) { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (st) try { db.run(st); } catch (e) { /* the page's per-statement tolerance */ } });
-    if (io[1] != null) run(io[1]);
+    [].concat(io[1] == null ? [] : io[1]).forEach(function (t) { require('./seed_patch.js').apply(db, t); });   // the page's own applier
     io[2].forEach(run);
-    require('./ad_rule.js').ensure(db);   // §10.8: the AD_Rule / AD_Table_ScriptValidator physical tables (boot overlay, not in the hashed patches)
-    require('./ad_import_tables.js').ensure(db);   // §13.2 B1: the I_Order physical table (boot overlay, not in the hashed patches)
-    require('./ad_index_overlay.js').ensure(db);
-    require('./ad_docvalue_overlay.js').ensure(db);
-    require('./ad_site_task_overlay.js').ensure(db);   // W-SITE-TASK-ENSURE: Request Type "Site Task" + its Status Category (boot overlay, not in the hashed patches)
-    require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes on the physical tables (boot overlay, not in the hashed patches)
-    require('./ad_tables_overlay.js').ensure(db);   // W-AD-TABLES (UX_PARITY §NOTABLE-DDL): the dictionary's tables with no physical table, created EMPTY (boot overlay, after the hand-DDL overlays)
-    require('./ad_views_overlay.js').ensure(db);   // W-VIEWS-OVERLAY (UX_PARITY §NOTABLE-VIEWS): the legacy views the base patch lacks (RV_UnPosted), generated; after the tables
-    return build(db);
+    // the ONE list of boot overlays, the page's own (boot_overlays.js, §G16)
+    return require('./boot_overlays.js').run(db, { skip: H.skipOverlays }).then(function () { return build(db); });
   }); });
 }
 function build(db) {
@@ -50,9 +43,10 @@ function build(db) {
   if (!A.Env.hasEdge()) A.Env.setEdge({ nowMs: () => H.nowMs(), uuid: () => H.uuid(), perfMs: () => H.perfMs() });
   ['support', 'support_stock', 'views', 'currency', 'uom', 'pricing', 'tax', 'sqlfn'].forEach(function (m) { require('./callouts/' + m + '.js'); });
   require('./db_export_safe.js').registerCoreUdfs(db, A);   // §EXPORTSAFE: re-bound after every db.export()
+  A.bind(function (sql, params) { return q(sql, params); });   // §CP-WSKERNEL-PRICING (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md): the pricing runtime reads this kernel's DB, as the page binds it (crud_overlay.js:444); unbound, MOrder.explodeBOM -> setPrice crashed headless - W-WSK-PRICING
   const ML = require('./model_layer.js');
   H.processes();   // node: every port in processes/; a browser page: the ones its shell loaded
-  ['model_trade', 'model_ctor', 'model_cost', 'model_match', 'model_order', 'model_invoice', 'model_post', 'model_master', 'model_bankstatement', 'model_requisition', 'model_banktransfer', 'model_depositbatch', 'model_inoutconfirm', 'model_project'].forEach(function (m) { require('./' + m + '.js'); });
+  ['model_trade', 'model_ctor', 'model_cost', 'model_match', 'model_order', 'model_invoice', 'model_post', 'model_master', 'model_bankstatement', 'model_cash', 'model_requisition', 'model_banktransfer', 'model_depositbatch', 'model_inoutconfirm', 'model_project'].forEach(function (m) { require('./' + m + '.js'); });
   require('./model_initial_defaults.js');   // the generated setInitialDefaults table (§G1-SPEC) - the page loads it after model_layer.js too
   function q(sql, params) {
     const st = db.prepare(sql), out = [];
@@ -88,6 +82,7 @@ function build(db) {
   function env(s) {   // the session of the WS login, like Env.getCtx() for the request
     clock += 1000; const st = A.Env.stamp(clock);   // the LOCAL day + stamp (A.Env, the login context's one clock): legacy's WS session #Date is SimpleDateFormat of currentTimeMillis in the JVM's zone (CompiereService.java:281-283). Was the UTC day (#2996).
     return { client: s.clientId, org: s.orgId, user: s.userId, role: s.roleId, date: st.day + ' 00:00:00', now: st.now, nowMillis: clock, session: sessionTok.get(s) || (sessionTok.set(s, {}), sessionTok.get(s)), ctx: { m_warehouse_id: s.warehouseId },   // Env.getContextAsInt(ctx, "#M_Warehouse_ID") of the WS login (MOrder.beforeSave :1206-1215)
+      uncommitted: function (t, id) { return !!comp && comp.undo.some(function (x) { return x.kind === 'delete' && x.table === String(t).toLowerCase() && String(x.id) === String(id); }); },   // a row CREATED in the open composite transaction: a reader outside it does not see it (Trx.committed, model_layer.js)
       uuid: function () { uu++; return H.uuid(); } };
   }
   const journal = [], hooks = { onJournal: null }, ctxMeta = { v: null };   // ctxMeta.v: extra journal meta for the call in flight (e.g. approvedBy)   // the kernel's own ordered op history: every entry names the caller's actor and chains the hash of the one before (ERP_WS_API.md S5)
@@ -182,6 +177,7 @@ function rowsOf(db, sql, params) {
 }
 // guardEntry: may this entry be applied to a database that is not the seed it was made on? Reads the ops only (no table is named): a created key must be free; an updated row
 //   must exist and hold the `old` value the op recorded (a value the entry itself set earlier counts). Throws with the table, the key and both values.
+//   One old NULL is not a difference: legacy declares the column NOT NULL and the cell holds exactly what the start-up step gives it (ad_seed_equal_overlay.js written; W-GUARD-NOTNULL) - the entry was recorded before that step.
 function guardEntry(db, colsOf, e) {
   const set = {}, made = {}, same = function (a, b) { if (a == null || a === '') return b == null || b === ''; if (b == null || b === '') return false; return (typeof a === 'number' || typeof b === 'number') ? Number(a) === Number(b) : String(a) === String(b); };
   e.payload.ops.forEach(function (o) {
@@ -197,7 +193,7 @@ function guardEntry(db, colsOf, e) {
       if (!row) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' is not in these books');
       Object.keys(o.changes || {}).forEach(function (k) {
         const c = o.changes[k], key = t + '|' + o.id + '|' + k; if (!c || cs.indexOf(k) < 0) return;
-        if (Object.prototype.hasOwnProperty.call(c, 'old') && !(c.old && typeof c.old === 'object')) { const now = Object.prototype.hasOwnProperty.call(set, key) ? set[key] : row[k]; if (!same(now, c.old)) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' ' + k + ' is ' + now + ' in these books, the ledger started from ' + c.old); }
+        if (Object.prototype.hasOwnProperty.call(c, 'old') && !(c.old && typeof c.old === 'object')) { const now = Object.prototype.hasOwnProperty.call(set, key) ? set[key] : row[k]; if (!same(now, c.old) && !(c.old === null && same(now, require('./ad_seed_equal_overlay.js').written(db, t, kc, o.id, k)))) throw new Error('entry ' + e.seq + ': ' + t + ' ' + o.id + ' ' + k + ' is ' + now + ' in these books, the ledger started from ' + c.old); }
         set[key] = c.new;
       });
     }

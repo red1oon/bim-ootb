@@ -1,0 +1,298 @@
+{
+ "what": "Kept by hand: what the Modeller has for each command (prompts/SPEC_REVIT_LENS.md §3). A tool that is built or grows sets its row in the same pull request.",
+ "judged": "2026-12-30",
+ "rows": {
+  "architecture/select/modify": {
+   "state": "partly",
+   "does": "Leaves the running tool; a click then selects. No filters for what may be selected.",
+   "ours": {
+    "leave": true
+   },
+   "witness": "modeller/tests/witness_revit_lens.js"
+  },
+  "architecture/build/wall/wall-architectural": {
+   "state": "have",
+   "does": "Draw walls by line, polyline, rectangle or arc, with a type or a typed thickness and height, up to a level.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall"
+   },
+   "witness": "modeller/tests/witness_wall_draw.js"
+  },
+  "architecture/build/wall/wall-structural": {
+   "state": "partly",
+   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall"
+   },
+   "witness": "modeller/tests/witness_wall_draw.js"
+  },
+  "architecture/build/wall/wall-sweep": {
+   "state": "none",
+   "does": "Not built: no moulding along a wall."
+  },
+  "architecture/build/wall/wall-reveal": {
+   "state": "none",
+   "does": "Not built: no groove along a wall."
+  },
+  "architecture/build/door": {
+   "state": "partly",
+   "does": "From the Palette: a door of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole. It cannot be turned to open the other way yet.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette.js"
+  },
+  "architecture/build/window": {
+   "state": "partly",
+   "does": "From the Palette: a window of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette.js"
+  },
+  "architecture/build/component/place-a-component": {
+   "state": "partly",
+   "does": "From the Palette: furniture of the library that comes with the Modeller, or of a model you have opened, set on a floor. Not on a wall or a ceiling.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette_furniture.js"
+  },
+  "architecture/build/component/model-in-place": {
+   "state": "partly",
+   "does": "Sketch an outline and pull it up into a solid. No blend, revolve or category.",
+   "ours": {
+    "button": "b-sketch"
+   },
+   "witness": "modeller/tests/witness_e2e_sketch.js"
+  },
+  "architecture/build/column/structural-column": {
+   "state": "have",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "ours": {
+    "button": "b-column",
+    "tool": "column"
+   },
+   "witness": "modeller/tests/witness_column_page.js"
+  },
+  "architecture/build/column/column-architectural": {
+   "state": "partly",
+   "does": "The same column; it does not take on the finish of the wall it touches.",
+   "ours": {
+    "button": "b-column",
+    "tool": "column"
+   },
+   "witness": "modeller/tests/witness_column_page.js"
+  },
+  "architecture/build/roof/roof-by-footprint": {
+   "state": "partly",
+   "does": "An outline, rectangle or picked walls, each edge a slope or a gable, with overhang. One pitch for all the slopes.",
+   "ours": {
+    "button": "b-roof",
+    "tool": "roof"
+   },
+   "witness": "modeller/tests/witness_classed_ops.js"
+  },
+  "architecture/build/roof/roof-by-extrusion": {
+   "state": "none",
+   "does": "Not built: no roof pulled along a drawn profile."
+  },
+  "architecture/build/roof/roof-soffit": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/build/roof/roof-fascia": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/build/roof/roof-gutter": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/build/ceiling": {
+   "state": "partly",
+   "does": "By outline, rectangle or picked walls, at a typed height. It does not find a room's walls from one click inside it.",
+   "ours": {
+    "button": "b-slab",
+    "tool": "slab",
+    "kind": "ceiling"
+   },
+   "witness": "modeller/tests/witness_classed_ops.js"
+  },
+  "architecture/build/floor/floor-architectural": {
+   "state": "have",
+   "does": "By outline, rectangle or picked walls, with a type or a typed thickness, its top at the level.",
+   "ours": {
+    "button": "b-slab",
+    "tool": "slab",
+    "kind": "floor"
+   },
+   "witness": "modeller/tests/witness_classed_ops.js"
+  },
+  "architecture/build/floor/floor-structural": {
+   "state": "partly",
+   "does": "Draws the same floor; it is not marked as structural and has no span direction.",
+   "ours": {
+    "button": "b-slab",
+    "tool": "slab",
+    "kind": "floor"
+   },
+   "witness": "modeller/tests/witness_classed_ops.js"
+  },
+  "architecture/build/floor/floor-slab-edge": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/build/curtain-system": {
+   "state": "none",
+   "does": "Not built: curtain walls come after stairs."
+  },
+  "architecture/build/curtain-grid": {
+   "state": "none",
+   "does": "Not built: curtain walls come after stairs."
+  },
+  "architecture/build/mullion": {
+   "state": "none",
+   "does": "Not built: curtain walls come after stairs."
+  },
+  "architecture/circulation/railing/sketch-path": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/circulation/railing/place-on-stair-ramp": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/circulation/ramp": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/circulation/stair": {
+   "state": "partly",
+   "does": "One straight flight between two levels, its steps counted for you, the floor above opened. No landing, turn or railing yet.",
+   "ours": {
+    "button": "b-stair",
+    "tool": "stair"
+   },
+   "witness": "modeller/tests/witness_stair_page.js"
+  },
+  "architecture/model/model-text": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/model/model-line": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/model/model-group/place-model-group": {
+   "state": "none",
+   "does": "Not built: Insert places ready-made sets of parts from the library, not a group of your own."
+  },
+  "architecture/model/model-group/create-group": {
+   "state": "none",
+   "does": "Not built: what you select cannot be made into a group."
+  },
+  "architecture/model/model-group/load-as-group-into-open-projects": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/room-and-area/room": {
+   "state": "partly",
+   "does": "By outline, rectangle or picked walls, with its area. It does not find the walls from one click inside them.",
+   "ours": {
+    "button": "b-slab",
+    "tool": "slab",
+    "kind": "room"
+   },
+   "witness": "modeller/tests/witness_room_area.js"
+  },
+  "architecture/room-and-area/room-separator": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/room-and-area/tag-room/tag-room": {
+   "state": "none",
+   "does": "Not built: a room shows no tag in the model."
+  },
+  "architecture/room-and-area/area/area-plan": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/room-and-area/area/area": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/room-and-area/area-boundary": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/room-and-area/tag-area/tag-area": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/opening/by-face": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/opening/shaft": {
+   "state": "none",
+   "does": "Not built: a stair opens the floor above it, nothing cuts all floors at once."
+  },
+  "architecture/opening/wall": {
+   "state": "partly",
+   "does": "Cuts an opening in the middle of the selected wall; you do not draw its size.",
+   "ours": {
+    "button": "b-cut",
+    "needs": "Select a wall first."
+   },
+   "witness": "modeller/tests/witness_e2e_cut.js"
+  },
+  "architecture/opening/vertical": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/opening/dormer": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/datum/level": {
+   "state": "partly",
+   "does": "A level by its typed name and height, in the Level field of the drawing tools. It is not drawn in a section.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall",
+    "level": true
+   },
+   "witness": "modeller/tests/witness_levels.js"
+  },
+  "architecture/datum/grid": {
+   "state": "partly",
+   "does": "Shows the building's own grid lines, to snap to. A new line cannot be drawn.",
+   "ours": {
+    "button": "b-grid"
+   },
+   "witness": "modeller/tests/witness_e2e_sketch_tangent.js"
+  },
+  "architecture/work-plane/set": {
+   "state": "none",
+   "does": "Not built: the chosen level is always the work plane."
+  },
+  "architecture/work-plane/show": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/work-plane/ref-plane": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "architecture/work-plane/viewer": {
+   "state": "none",
+   "does": "Not built."
+  }
+ }
+}

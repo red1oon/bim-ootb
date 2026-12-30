@@ -3,7 +3,7 @@
  * # ⚠ DO NOT REMOVE — W-EDIT-REPORT-SHAPES (bim-compiler prompts/NEURO_SYMBOLIC_ORDER_CONTRACT.md §20.2.10). READ THE §-LOG after every run
  * (`node modeller/tests/witness_edit_shapes.js > build/edit_shapes.log 2>&1`, then read it; the exit code is not evidence).
  * ISSUE: the edit report's overlap row counts bounding boxes, so a pair whose shapes never touch stopped an edit. Each claim names what it proves or disproves:
- *   N1  a box-only pair still stops an edit, or a pair is dropped from the count (gy10 +1.49: 25 box pairs, the stop must read the clash + not-judged share)
+ *   N1  a box-only pair still stops an edit, or a pair is dropped from the count (gy10 +1.49: 23 box pairs; 25 before the file's own frame stood in for the stand-ins, the stop must read the clash + not-judged share)
  *   N2  a witness that cannot tell a working narrow phase from a broken one (stub CLEAR-for-all must flip N1; a throwing stub must keep every pair as a stop)
  *   N3  boxes mistaken for shapes (an L-profile and a block in its notch)
  *   N4  a forked narrow phase (clash_narrow.js unchanged, no second intersectsGeometry in modeller/)
@@ -101,8 +101,8 @@ const sumTally = (t) => t.clash + t.touching + t['box only, shapes clear'] + t['
       else {
         const box = row.box_count, t = sh.tally, hasBoxOnly = t['box only, shapes clear'] > 0;
         L('§W-EDIT-SHAPES N1 data box_count=' + box + ' tally=' + JSON.stringify(t) + ' row.count(stop)=' + row.count + ' verdict.stop=' + r1.verdict.stop + ' reasons=' + JSON.stringify(r1.verdict.reasons));
-        const n1 = (sumTally(t) === box) && (box === 25) && (row.count === t.clash + t['not judged']) && (row.count < box) && hasBoxOnly && r1.verdict.stop === true;
-        claim('N1', 'gy10 +1.49 HospitalGarage: 25 box pairs = ' + sumTally(t) + ' judged; the stop reads ' + row.count + ' (clash ' + t.clash + ' + not judged ' + t['not judged'] + '), not 25; box-only ' + t['box only, shapes clear'] + ' no longer count', hasBoxOnly ? n1 : null, hasBoxOnly ? 'sum=' + sumTally(t) + ' box=' + box : 'no box-only pair: nothing proves the stop dropped one');
+        const n1 = (sumTally(t) === box) && (box === 23) && (row.count === t.clash + t['not judged']) && (row.count < box) && hasBoxOnly && r1.verdict.stop === true;
+        claim('N1', 'gy10 +1.49 HospitalGarage: 23 box pairs = ' + sumTally(t) + ' judged; the stop reads ' + row.count + ' (clash ' + t.clash + ' + not judged ' + t['not judged'] + '), not 23; box-only ' + t['box only, shapes clear'] + ' no longer count', hasBoxOnly ? n1 : null, hasBoxOnly ? 'sum=' + sumTally(t) + ' box=' + box : 'no box-only pair: nothing proves the stop dropped one');
         // the fields §20.2.9 item 4 asks for, on every pair
         const p0 = sh.pairs[0], fieldsOk = sh.pairs.every(p => p.a && p.b && 'name' in p.a && 'cls' in p.a && 'disc' in p.a && 'storey' in p.a && typeof p.depth_mm === 'number' && p.tol_mm === 20 && p.verdict && (p.status === 'new' || p.status === 'deeper'));
         const named = sh.pairs.filter(p => p.a.name && p.b.name && p.a.cls && p.a.storey).length;
@@ -164,7 +164,7 @@ const sumTally = (t) => t.clash + t.touching + t['box only, shapes clear'] + t['
     if (r5.refused) claim('N5a', 'BVH blocked: edit reported', null, r5.refused);
     else {
       const row5 = clashRow(r5.rep), sh5 = r5.rep.shapes;
-      claim('N5a', 'BVH file blocked: the edit still reports, the row keeps the 25-pair box count, the report states "shape check unavailable", the box stop applies', sh5.state === 'FALLBACK' && row5.count === 25 && /shape check unavailable/.test(row5.shape_note) && r5.verdict.stop === true && /box stop apply/.test(r5.verdict.reasons.join(' ') + row5.shape_note) && s5.slog.some(l => /§EDIT_SHAPES LOAD_FAIL/.test(l)), 'state=' + sh5.state + ' count=' + row5.count + ' note=' + row5.shape_note + ' reasons=' + JSON.stringify(r5.verdict.reasons));
+      claim('N5a', 'BVH file blocked: the edit still reports, the row keeps the 23-pair box count, the report states "shape check unavailable", the box stop applies', sh5.state === 'FALLBACK' && row5.count === 23 && /shape check unavailable/.test(row5.shape_note) && r5.verdict.stop === true && /box stop apply/.test(r5.verdict.reasons.join(' ') + row5.shape_note) && s5.slog.some(l => /§EDIT_SHAPES LOAD_FAIL/.test(l)), 'state=' + sh5.state + ' count=' + row5.count + ' note=' + row5.shape_note + ' reasons=' + JSON.stringify(r5.verdict.reasons));
     }
     await s5.pg.close();
     // ---- N9: offline. Non-localhost refused and counted; the OCI geometry URL is answered from the local cache file ----
@@ -173,7 +173,7 @@ const sumTally = (t) => t.clash + t.touching + t['box only, shapes clear'] + t['
     const leaks = s9.blocked.filter(u => !/^BLOCKED-LOCAL/.test(u)), cdn = s9.seen.filter(u => /jsdelivr|unpkg|cdnjs|esm\.sh/.test(u));
     L('§W-EDIT-SHAPES N9 data non-localhost refused=' + leaks.length + ' ' + JSON.stringify(leaks.slice(0, 5)) + ' cdnRequests=' + cdn.length);
     if (r9.refused) claim('N9', 'offline run produced a report', null, r9.refused);
-    else claim('N9', 'OFFLINE: no request reached a CDN, the shape check still ran, tally equals the online run', cdn.length === 0 && r9.rep.shapes.state === 'JUDGED' && r9.rep.shapes.judged === 25 && clashRow(r9.rep).count === 5 && r9.rep.shapes.tally.clash === 5, 'cdn=' + cdn.length + ' refused=' + leaks.length + ' state=' + r9.rep.shapes.state + ' tally=' + JSON.stringify(r9.rep.shapes.tally));
+    else claim('N9', 'OFFLINE: no request reached a CDN, the shape check still ran, tally equals the online run', cdn.length === 0 && r9.rep.shapes.state === 'JUDGED' && r9.rep.shapes.judged === 23 && clashRow(r9.rep).count === 5 && r9.rep.shapes.tally.clash === 5, 'cdn=' + cdn.length + ' refused=' + leaks.length + ' state=' + r9.rep.shapes.state + ' tally=' + JSON.stringify(r9.rep.shapes.tally));
     await s9.pg.close();
     const s9f = await openFresh({ offline: true, blockLocal: ['three-mesh-bvh.module.js'] });
     const r9f = await doShift(s9f, 'gy10', 1.49);

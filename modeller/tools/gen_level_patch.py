@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# ⚠ DO NOT REMOVE — gen_level_patch.py: the residents' STOREYS as levels, a self-heal patch section (bim-ootb prompts/SPEC_LEVELS_JOINS.md §1.5).
+# Read the §LEVEL-PATCH lines after every run; an exit code is not evidence.
+# Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
+# SPDX-License-Identifier: MIT
+# Reads a resident's SOURCE IFC with IfcOpenShell (the reader that produced the residents' *_ARC.db, so the same frame) and writes ONE generated
+# section `-- §LEVELS BEGIN … END` into modeller/patches/<db>.sql (replaced in place on a re-run; the rest of the file kept byte-for-byte):
+#   storey_elevation (guid, name, elevation_attr_m, placement_z_m) — the browser extractor's own table (dxf2bim/ifc_extract_core.js §STOREY_ELEVATION):
+#   GlobalId, Name, Elevation × the file's length unit, and the storey's ObjectPlacement z in the world frame (metres).
+# FRAME PROOF (refuse, never shift): the resident's own walls / slabs / columns are placed by IfcOpenShell (world coordinates) and their bbox-centre
+# z compared with the resident's element_transforms.center_z for the same GlobalIds. The median |dz| must be ≤ 1e-6 m over ≥ 10 elements, else
+# NOTHING is written for that resident (its db is in another frame). Applied on every open by str_walker_outliner.js _applyPendingPatch. Idempotent.
+# Usage: ~/.venvs/dxf2bim-dev/bin/python -I modeller/tools/gen_level_patch.py <resident key | all> [--resident-dir <dir with *_ARC.db>]
+import os, sys, sqlite3, statistics, datetime
+import ifcopenshell, ifcopenshell.geom, ifcopenshell.util.placement as UP, ifcopenshell.util.unit as UU
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+M = os.path.join(ROOT, 'modeller')
+H = os.path.expanduser('~'); U = os.path.join(H, 'bim-compiler', 'internal')
+# the residents' source IFCs: the same map as modeller/tools/gen_type_patch.js RESIDENTS (project_metadata.source_file)
+RESIDENTS = {
+    'SampleHouse': (os.path.join(ROOT, 'IFC', 'SampleHouse_ARC.ifc'), 'SampleHouse_ARC.db'),
+    'Duplex': (os.path.join(ROOT, 'IFC', 'Duplex_ARC.ifc'), 'Duplex_ARC.db'),
+    'HHS': (os.path.join(U, 'UNMERGED', 'opensourceBIM_HHS_Office_architect.ifc'), 'HHS_ARC.db'),
+    'Clinic': (os.path.join(U, 'UNMERGED', 'Clinic_Architectural_IFC2x3.ifc'), 'Clinic_ARC.db'),
+    'HospitalGarage': (os.path.join(H, 'Projects', 'bim-compiler', 'DAGCompiler', 'lib', 'input', 'IFC', 'HospitalGarage_IFC4.ifc'), 'Garage_ARC.db'),
+    'SampleCastle': (os.path.join(U, 'sources', 'Ifc2x3_SampleCastle.ifc'), 'SampleCastle_ARC.db'),
+    'Hospital': (os.path.join(U, 'UNMERGED', 'Hospital_IFC4_ARC.ifc'), 'Hospital_ARC.db'),
+    'Terminal': (os.path.join(H, 'Downloads', 'TerminalMerged.ifc'), 'Terminal_ARC.db'),
+}
+BEGIN, END = '-- §LEVELS BEGIN', '-- §LEVELS END'
+def q(v):
+    if v is None: return 'NULL'
+    if isinstance(v, (int, float)): return repr(round(float(v), 9))
+    return "'" + str(v).replace("'", "''") + "'"
+
+def frame_proof(f, dbpath):
+    c = sqlite3.connect(dbpath)
+    rows = c.execute("SELECT m.guid, t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.ifc_class IN "
+                     "('IfcWall','IfcWallStandardCase','IfcSlab','IfcColumn') ORDER BY m.guid LIMIT 40").fetchall()
+    c.close()
+    s = ifcopenshell.geom.settings(); s.set('use-world-coords', True)
+    d = []
+    for g, z in rows:
+        try: e = f.by_guid(g); sh = ifcopenshell.geom.create_shape(s, e)
+        except Exception: continue
+        zs = sh.geometry.verts[2::3]
+        if zs: d.append(abs((min(zs) + max(zs)) / 2 - z))
+        if len(d) >= 24: break
+    return (statistics.median(d) if d else None), len(d)
+
+def section(key, resident_dir):
+    ifc, db = RESIDENTS[key]
+    if not os.path.exists(ifc): return None, 'source IFC not found: ' + ifc
+    dbpath = os.path.join(resident_dir, db)
+    if not os.path.exists(dbpath): return None, 'resident db not found: ' + dbpath
+    f = ifcopenshell.open(ifc); scale = UU.calculate_unit_scale(f)
+    med, n = frame_proof(f, dbpath)
+    print('§LEVEL-PATCH frame resident=%s sample=%d median|dz|=%s (resident element_transforms.center_z vs IfcOpenShell world bbox centre)' % (key, n, med), flush=True)
+    if med is None or n < 10 or med > 1e-6: return None, 'frame not proven (sample %d, median |dz| %s): nothing written' % (n, med)
+    rows = []
+    for st in f.by_type('IfcBuildingStorey'):
+        z = UP.get_local_placement(st.ObjectPlacement)[2][3] * scale if st.ObjectPlacement else None
+        el = st.Elevation * scale if st.Elevation is not None else None
+        rows.append((st.GlobalId, st.Name, el, z))
+    rows.sort(key=lambda r: (r[3] is None, r[3] if r[3] is not None else 0))
+    for r in rows: print('§LEVEL-PATCH storey resident=%s name=%r elevation_attr_m=%s placement_z_m=%s' % (key, r[1], r[2], r[3]), flush=True)
+    out = [BEGIN,
+           '-- %s — the source model\'s STOREYS as levels (bim-ootb prompts/SPEC_LEVELS_JOINS.md §1.5). Generated by modeller/tools/gen_level_patch.py — regenerate, do not hand-edit.' % db,
+           '-- Source: %s   Generated: %s   length unit -> m: %s   frame proof: %d elements, median |dz| %.3g m' % (os.path.basename(ifc), datetime.date.today().isoformat(), scale, n, med),
+           '-- storey_elevation = the browser extractor\'s own table (dxf2bim/ifc_extract_core.js): GlobalId, Name, Elevation x unit, ObjectPlacement z (world, metres). Idempotent.',
+           'CREATE TABLE IF NOT EXISTS storey_elevation (guid TEXT PRIMARY KEY, name TEXT, elevation_attr_m REAL, placement_z_m REAL);']
+    for g, nm, el, z in rows: out.append('INSERT OR IGNORE INTO storey_elevation (guid,name,elevation_attr_m,placement_z_m) VALUES (%s,%s,%s,%s);' % (q(g), q(nm), q(el), q(z)))
+    out.append(END)
+    return '\n'.join(out) + '\n', len(rows)
+
+def write(key, text):
+    p = os.path.join(M, 'patches', RESIDENTS[key][1] + '.sql')
+    old = open(p, encoding='utf-8').read() if os.path.exists(p) else ''
+    if BEGIN in old and END in old:
+        a = old.index(BEGIN); b = old.index(END) + len(END)
+        if b < len(old) and old[b] == '\n': b += 1
+        new = old[:a] + text + old[b:]
+    else:
+        new = old + ('' if not old or old.endswith('\n') else '\n') + text
+    open(p, 'w', encoding='utf-8').write(new)
+    return p
+
+def main():
+    args = sys.argv[1:]
+    if not args: print(__doc__ or 'usage: gen_level_patch.py <resident|all> [--resident-dir DIR]'); sys.exit(2)
+    rd = M
+    if '--resident-dir' in args: i = args.index('--resident-dir'); rd = args[i + 1]; del args[i:i + 2]
+    keys = list(RESIDENTS) if args[0] == 'all' else [args[0]]
+    bad = 0
+    for k in keys:
+        try: text, n = section(k, rd)
+        except Exception as e: text, n = None, 'error: %s' % e
+        if text is None: print('§LEVEL-PATCH REFUSED resident=%s reason=%s' % (k, n), flush=True); bad += 1; continue
+        p = write(k, text)
+        print('§LEVEL-PATCH written resident=%s storeys=%d file=%s' % (k, n, os.path.relpath(p, ROOT)), flush=True)
+    sys.exit(1 if bad and len(keys) == 1 else 0)
+
+if __name__ == '__main__':
+    main()

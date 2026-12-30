@@ -71,7 +71,7 @@ console.log('\n=== 3. Service Worker ===');
 
 var swSrc = fs.readFileSync(path.join(VIEWER, 'sw.js'), 'utf8');
 
-ok('3.1', 'CACHE_VERSION defined', /CACHE_VERSION\s*=\s*'v\d+'/.test(swSrc));
+ok('3.1', 'CACHE_VERSION defined (J6-L3: derived, v + 8 hex)', /CACHE_VERSION\s*=\s*'v[0-9a-f]{8}'/.test(swSrc));
 ok('3.2', 'GET_PRECACHE message handler', swSrc.includes("type === 'GET_PRECACHE'"));
 ok('3.3', 'SKIP_WAITING message handler', swSrc.includes("type === 'SKIP_WAITING'"));
 ok('3.4', 'GET_PRECACHE returns assets+libs+version',

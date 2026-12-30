@@ -42,7 +42,7 @@
       _mgTries++;
       var A = window.APP || window.A;
       if (!A) { if (_mgTries > 200) clearInterval(_mgPoll); return; }
-      var ready = A.meshCache && Object.keys(A.meshCache).length > 20;
+      var ready = (A.meshCache && Object.keys(A.meshCache).length > 20) || !!(A.buildingsRendered && A.buildingsRendered.size);   // §MC_SLOT: cache size is not readiness once duplicates are released
       if (!ready) { if (_mgTries > 200) clearInterval(_mgPoll); return; }
       if (typeof window._mergeGhost !== 'function') { if (A.loadNavigate) A.loadNavigate(); return; }
       // §FLY-NO-AUTO-GHOST (2026-07-16, live report "bboxes turning on after some secs"): the Fly

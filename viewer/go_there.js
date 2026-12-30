@@ -123,11 +123,15 @@
     });
     return best ? { guid: best.guid, m: round05(bd) } : null;
   }
+  // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md): the ONE point-in-room (common/room_outline.js) — a room's real footprint when the
+  // room graph gave it one (room.outline), its rects otherwise (the old answer). Inline rect fallback when the module is absent.
+  function _RO() { return (typeof module !== 'undefined' && module.exports) ? require('../common/room_outline.js') : (root && root.RoomOutline); }
   function holds(room, x, y) {
+    var RO = _RO(); if (RO) return RO.roomContains(room, x, y);
     for (var i = 0; i < (room.rects || []).length; i++) { var r = room.rects[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true; }
     return false;
   }
-  function area(room) { return (room.rects || []).reduce(function (s, r) { return s + (r.x1 - r.x0) * (r.y1 - r.y0); }, 0); }
+  function area(room) { var RO = _RO(); if (RO) return RO.roomArea(room); return (room.rects || []).reduce(function (s, r) { return s + (r.x1 - r.x0) * (r.y1 - r.y0); }, 0); }
   function distToBox(p, b) {
     var dx = Math.max(b.x0 - p.x, 0, p.x - b.x1), dy = Math.max(b.y0 - p.y, 0, p.y - b.y1), dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -355,10 +359,34 @@
     function _q(sql, args) { try { return A.dbQuery(sql, args || []) || []; } catch (e) { return []; } }
 
     // the model, from the open building. Everything the pure function asks for is read here, once per call.
+    // G8g2 (bim-compiler MODELLER_MASTER §RVT-TOUR FIXES): a building opened from an IFC / .rvt has no storey_walkable_raster (an offline build), so the room graph found no door
+    // to the outside (exits=0) and "walk there" had no entrance. Built here ONCE per building by the SAME builder the offline script uses (common/storey_raster_build.js), only when the
+    // table is absent / empty AND the building keeps its rooms in ifc_spaces; in memory only (A.db), never written to the file. Cost logged per the PERF BUDGET: ms, heap, vertices read.
+    function _heapMB() { try { return Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) { return -1; } }
+    function _ensureRaster() {
+      try {
+        if (A._rasterDb === A.db) return;   // once per opened db
+        A._rasterDb = A.db;
+        var have = _q("SELECT name FROM sqlite_master WHERE name='storey_walkable_raster'").length ? _q('SELECT COUNT(*) FROM storey_walkable_raster')[0][0] : 0;
+        if (have > 0 || !_q('SELECT 1 FROM ifc_spaces LIMIT 1').length) return;
+        var RG = window.RoomGraph, SB = window.StoreyRasterBuild, RealG = window.RealGeometry;
+        if (!RG || !SB || !RealG) { console.log('§GO_THERE_RASTER skipped: modules not loaded'); return; }
+        var t0 = performance.now(), h0 = _heapMB(), none = function () {};
+        var graph = RG.buildGraph(A.dbQuery, { log: none });
+        var gi = RealG.buildGeometryIndex(A.db, A.libDb || A.db), verts = 0;
+        Object.keys(gi.resolved || {}).forEach(function (h) { var g = gi.resolved[h]; if (g && g.positions) verts += g.positions.length / 3; });
+        var built = SB.buildAll(A.dbQuery, gi, graph, none), bytes = 0;
+        A.db.run('CREATE TABLE IF NOT EXISTS storey_walkable_raster (storey TEXT PRIMARY KEY, res REAL, x0 REAL, y0 REAL, cols INTEGER, rows INTEGER, bits BLOB)');
+        built.forEach(function (e) { A.db.run(SB.rasterToSql(e.raster)); bytes += e.raster.bits.length; });
+        if (A._invalidateRoomGraph) A._invalidateRoomGraph();
+        console.log('§GO_THERE_RASTER built storeys=' + built.length + ' bytes=' + bytes + ' verts_read=' + Math.round(verts) + ' ms=' + Math.round(performance.now() - t0) + ' heapMB_before=' + h0 + ' heapMB_after=' + _heapMB());
+      } catch (e) { console.log('§GO_THERE_RASTER_ERR ' + (e && e.message)); }
+    }
     async function _roomsReady() {
       var note = '';
       try {
         await A.loadNavigate();
+        _ensureRaster();
         if (A.ensureRooms) { var er = await A.ensureRooms({}); note = 'ensureRooms=' + (er && er.status) + (er && er.rooms != null ? ' rooms=' + er.rooms : ''); }
       } catch (e) { note = 'rooms unavailable: ' + (e && e.message); }
       var g = null; try { g = A.getRoomGraph ? A.getRoomGraph() : null; } catch (e2) { g = null; }
@@ -371,6 +399,7 @@
       // each room's own height range, from the model's IfcSpace rows (centre_z -/+ size_z/2; a multi-rect room: the union)
       var zr = {}, zrows = _q("SELECT COALESCE(room_guid, guid), center_z, size_z FROM spatial_structure WHERE type = 'IfcSpace' AND size_z IS NOT NULL AND center_z IS NOT NULL");
       if (!zrows.length) zrows = _q("SELECT guid, center_z, size_z FROM spatial_structure WHERE type = 'IfcSpace' AND size_z IS NOT NULL AND center_z IS NOT NULL");
+      if (!zrows.length) zrows = _q("SELECT guid, center_z, size_z FROM ifc_spaces WHERE size_z IS NOT NULL AND center_z IS NOT NULL");   // G8g: an IFC- / .rvt-opened building keeps its rooms in ifc_spaces
       zrows.forEach(function (r) { var a = r[1] - r[2] / 2, b = r[1] + r[2] / 2, o = zr[r[0]]; zr[r[0]] = o ? [Math.min(o[0], a), Math.max(o[1], b)] : [a, b]; });
       rooms = rooms.map(function (n) { var z = zr[n.guid]; return z ? Object.assign({}, n, { z0: z[0], z1: z[1] }) : n; });
       var doorCache = {};
@@ -394,6 +423,7 @@
       function roomName(rg) {
         if (/^RM_/.test(rg)) return null;   // a compiled room: the compiler's numbering, not a model name
         var r = _q('SELECT name, object_type FROM spatial_structure WHERE guid = ?', [rg])[0];
+        if (!r) r = _q('SELECT name, object_type FROM ifc_spaces WHERE guid = ?', [rg])[0];   // G8g
         if (!r) { var n = nodes[rg]; return n && n.name && n.name !== rg && !/^≈/.test(n.name) ? { number: n.name, kind: null } : null; }
         var kind = _s(r[1]); if (/^COMPILED$/i.test(kind)) return null;
         return { number: _s(r[0]) || null, kind: kind || null };
@@ -615,7 +645,8 @@
     //   The scan FIXES the point (the walk camera at the scanned element, eye height on its storey: NL rule 6), nothing is posted; the voice says where (QR SIGNPOST rule 5).
     function _known(id) {
       var r = A.dbQuery("SELECT m.element_name, m.storey, t.center_x, t.center_y, t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid = m.guid WHERE m.guid = ?", [id]);
-      if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, (SELECT p.name FROM spatial_structure p WHERE p.guid = s.parent_guid), s.center_x, s.center_y, s.center_z FROM spatial_structure s WHERE s.guid = ? AND s.type = 'IfcSpace'", [id]); } catch (e) { r = null; }   // Item 4a: a ROOM (HHS keeps its rooms in spatial_structure, not elements_meta)
+      if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, (SELECT p.name FROM spatial_structure p WHERE p.guid = s.parent_guid), s.center_x, s.center_y, s.center_z FROM spatial_structure s WHERE s.guid = ? AND s.type = 'IfcSpace'", [id]); } catch (e) { r = null; }
+        if (!r || !r.length) { try { r = A.dbQuery("SELECT s.name, s.storey, s.center_x, s.center_y, s.center_z FROM ifc_spaces s WHERE s.guid = ?", [id]); } catch (e2) { r = null; } }   // G8g: the IFC-opened building's rooms   // Item 4a: a ROOM (HHS keeps its rooms in spatial_structure, not elements_meta)
         if (r && r.length) r[0][0] = fill(_msg('ui_gothere_room'), { name: _cleanRoom(r[0][0]) || id }); }
       if (!r || !r.length || !_num(r[0][2]) || !_num(r[0][3])) return null;
       return { name: _s(r[0][0]).replace(/\s*\[.*\]\s*$/, '').replace(/:\d+$/, ''), storey: r[0][1], x: r[0][2], y: r[0][3], z: _num(r[0][4]) ? r[0][4] : 0 };

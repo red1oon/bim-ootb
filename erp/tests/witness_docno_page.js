@@ -43,6 +43,7 @@ var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
     await pg.waitForSelector('#idmp-login-users .idmp-login-user', { timeout: 15000 });
     if (!await clickNm('#idmp-login-users .idmp-login-user', user)) throw new Error('login: no user "' + user + '"'); await pg.waitForSelector('#idmp-login-step2:visible');
     if (role != null) { try { await pg.selectOption('#idmp-login-role', String(role)); } catch (e) {} }
+    if (process.env.DOCNO_PAGE_MUT !== 'org') await require('./signin_org.js').chooseOwnOrg(pg, client);
     await pg.evaluate(function () { document.getElementById('idmp-login-ok').click(); });
     await pg.waitForFunction(function () { return document.querySelector('#idmp-tree') && document.querySelector('#idmp-tree').children.length > 0 && document.getElementById('idmp-login').style.display === 'none'; }, null, { timeout: 60000 }); await sleep(1500);
   }

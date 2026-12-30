@@ -4,6 +4,74 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.5](https://github.com/red1oon/bim-ootb/compare/v1.99.4...v1.99.5) (2026-12-27)
+
+
+### 🐛 Fixes
+
+* **viewer:** the 4D box view is made again after a save, so the Time Machine opens after Find has priced a model (W-ELEMENT-BOX-AFTER-SAVE) ([#4368](https://github.com/red1oon/bim-ootb/issues/4368)) ([6e9dcbe](https://github.com/red1oon/bim-ootb/commit/6e9dcbebaa7b440c186a5cc1977c5eaebc3ba21a))
+
+## [1.99.4](https://github.com/red1oon/bim-ootb/compare/v1.99.3...v1.99.4) (2026-12-21)
+
+
+### 📝 Documentation
+
+* **code-facts:** the JASAD rule, how code is written here (people and AI sessions) ([#4213](https://github.com/red1oon/bim-ootb/issues/4213)) ([b4cfc19](https://github.com/red1oon/bim-ootb/commit/b4cfc195b531d66ccb9cf1da77cc3acb0b4b0aec))
+
+## [1.99.3](https://github.com/red1oon/bim-ootb/compare/v1.99.2...v1.99.3) (2026-12-18)
+
+
+### 🐛 Fixes
+
+* **find→erp:** civil disciplines price by CIVIL_RATES, not the building proxy rate (W-CIVIL-FIND-ERP 9 FAIL → PASS) ([#4068](https://github.com/red1oon/bim-ootb/issues/4068)) ([a1b440f](https://github.com/red1oon/bim-ootb/commit/a1b440fa1bcf7da7b8f089181eda852bf20b55e3))
+
+## [1.99.2](https://github.com/red1oon/bim-ootb/compare/v1.99.1...v1.99.2) (2026-12-14)
+
+
+### 🐛 Fixes
+
+* a room is not a clash partner - the Save gate no longer judges a door in a room's own wall against the room (SPEC_DESIGNER_PARITY §9e.a, W-ROOM-SAVE main 2/3 -&gt; 5/0) ([#3998](https://github.com/red1oon/bim-ootb/issues/3998)) ([6ace1e5](https://github.com/red1oon/bim-ootb/commit/6ace1e54af88d8cd53657334d344c23bd7c30b06))
+* an insert shows its real mesh or is refused - the LOD-200 box is retired (SPEC_PALETTE_LIBRARY §9) ([#4004](https://github.com/red1oon/bim-ootb/issues/4004)) ([bea946c](https://github.com/red1oon/bim-ootb/commit/bea946c459011b63d79baee27d6f65b2591c1fc1))
+* one owner of the bottom-left stack - the cost ledger and the delta pin sit above the typed dimension row (SPEC_DESIGNER_PARITY §9e.b, W-LEDGER-CLEAR main 3/5 -&gt; 8/0) ([#3999](https://github.com/red1oon/bim-ootb/issues/3999)) ([20d312b](https://github.com/red1oon/bim-ootb/commit/20d312ba8e5dd8eb7b8b5373008b2f95eb373eef))
+* S on a drawn wall gives the drawn-element refusal and its reason - one refusal, two gestures (SPEC_DESIGNER_PARITY §9e.c, W-SCALE-DRAWN-KEY main 2/1 -&gt; 3/0) ([#4000](https://github.com/red1oon/bim-ootb/issues/4000)) ([34c0419](https://github.com/red1oon/bim-ootb/commit/34c0419638cec46eb4c9a071756b532ae6c6db1a))
+* the schedule panel clears the toolbar's top row and right rail (W-SCHEDULE-EDIT E7 main 7/2 -&gt; 9/0) ([#3993](https://github.com/red1oon/bim-ootb/issues/3993)) ([5b0995b](https://github.com/red1oon/bim-ootb/commit/5b0995b5e8cfd9972beb0439134b119ae6f41704))
+* the schedule panel sits below the toolbar and has its own close (SPEC_DESIGNER_PARITY §9d FIX, W-SCHEDULE-EDIT E7) ([#3991](https://github.com/red1oon/bim-ootb/issues/3991)) ([d3de9ac](https://github.com/red1oon/bim-ootb/commit/d3de9ac50e53123915cb12753a20fa151c511037))
+
+## [1.99.1](https://github.com/red1oon/bim-ootb/compare/v1.99.0...v1.99.1) (2026-12-12)
+
+
+### ⚡ Performance
+
+* §BATCH_APPEND — Hospital draws 5,174 -&gt; 3,570, same look (W-BATCH-APPEND PASS) ([#3939](https://github.com/red1oon/bim-ootb/issues/3939)) ([f829bd0](https://github.com/red1oon/bim-ootb/commit/f829bd0718f56db855ed160705354ab4f7c1938a))
+* §BATCH_APPEND memory fix — 16-bit index only, exact growth (W-BATCH-APPEND PASS incl. memory) ([#3958](https://github.com/red1oon/bim-ootb/issues/3958)) ([094b02a](https://github.com/red1oon/bim-ootb/commit/094b02a6692491bf20f0b2e541e6dd146de0ac9b))
+
+## [1.99.0](https://github.com/red1oon/bim-ootb/compare/v1.98.6...v1.99.0) (2026-12-11)
+
+
+### ✨ Features
+
+* **dxf2bim:** room evidence for the room walker - A-AREA-IDEN labels/areas + A-AREA-LINE separators -&gt; room_evidence (BIMCompiler ROOM_INJECTION_HYBRID §R1, DXF2BIM §L67) ([#3932](https://github.com/red1oon/bim-ootb/issues/3932)) ([8ba2d4c](https://github.com/red1oon/bim-ootb/commit/8ba2d4caf19d9fbf0b998474d7cca601f50ebfc4))
+* **walker:** a drawn sanitary fixture states its IFC PredefinedType and the walk counts it as placed (DXF2BIM §L66, W-L66 4/0) ([#3915](https://github.com/red1oon/bim-ootb/issues/3915)) ([868cb69](https://github.com/red1oon/bim-ootb/commit/868cb696e84a78eb1effce5791957eb14bd6606d))
+
+
+### 🐛 Fixes
+
+* re-stream after a geometry-DB drop drew nothing; re-stream double-registered every element (W-RESTREAM-CLEAN + W-GEO-DROP PASS) ([#3923](https://github.com/red1oon/bim-ootb/issues/3923)) ([22ed416](https://github.com/red1oon/bim-ootb/commit/22ed41674ab1a0cda2ec0b93cdc925542e2d3636))
+
+
+### ⚡ Performance
+
+* §DUP_SHELL_FAST — pre-box freeze LTU 17.7 s → 2.8 s, same answers (W-DUP-SHELL-FAST PASS) ([#3930](https://github.com/red1oon/bim-ootb/issues/3930)) ([ec981f8](https://github.com/red1oon/bim-ootb/commit/ec981f884282d7be97d58c763b91209c58b0237b))
+* §FLUSH_OWN_FRAME — a progressive flush gets a frame of its own (W-STREAM-BUDGET PASS) ([#3938](https://github.com/red1oon/bim-ootb/issues/3938)) ([3a2e284](https://github.com/red1oon/bim-ootb/commit/3a2e284f895c6345f64bf4fe8fe05f38833a29de))
+* §GEO_DB — close the geometry DB after load when it is cached locally (WI-4, W-GEO-DROP PASS, Clinic −115.5 MB) ([#3917](https://github.com/red1oon/bim-ootb/issues/3917)) ([a638779](https://github.com/red1oon/bim-ootb/commit/a63877958eecd51f32f64457758442eaecf84b21))
+* §GEO_DB_DROP skips the merged (phone / no-multi_draw) path ([#3921](https://github.com/red1oon/bim-ootb/issues/3921)) ([8a5c61e](https://github.com/red1oon/bim-ootb/commit/8a5c61e69915f191e766ce1131c2b2943e38e612))
+* §MC_RELEASE — drop meshCache copies a BatchedMesh already holds, Hospital −422 MB (WI-1 P2, W-MC-FREE PASS) ([#3912](https://github.com/red1oon/bim-ootb/issues/3912)) ([102f4dd](https://github.com/red1oon/bim-ootb/commit/102f4dda343084521a542a9a0160a00374a0d32b))
+* §MC_SLOT — one owner for slot/hash geometry, readers moved off meshCache (WI-1 P1, W-MC-SLOT PASS) ([#3909](https://github.com/red1oon/bim-ootb/issues/3909)) ([adeed0d](https://github.com/red1oon/bim-ootb/commit/adeed0d850b82efd43b5299ea3fdb8604bd3662b))
+* §MEM_LEDGER — heap split by owner, every vertex count on a named basis (WI-0, W-LEDGER PASS) ([#3907](https://github.com/red1oon/bim-ootb/issues/3907)) ([c61a846](https://github.com/red1oon/bim-ootb/commit/c61a846650a3ba545538705679228722dc1eda7c))
+* §SIL_FAST + §MEP_SMOOTH_FAST — streaming regression since Aug 30, Hospital 14.0 → 6.4 s, same output ([#3931](https://github.com/red1oon/bim-ootb/issues/3931)) ([7e285da](https://github.com/red1oon/bim-ootb/commit/7e285dab5d311136ca6bb28407969731583ed9a9))
+* §STREAM_BUDGET — a streaming frame does 50 ms of work, not 2,000 elements (W-STREAM-BUDGET PASS) ([#3937](https://github.com/red1oon/bim-ootb/issues/3937)) ([2accea4](https://github.com/red1oon/bim-ootb/commit/2accea447faa9c3f922e43d4c176c211a533ee42))
+* §STREAM_END_ONCE — stream-end work ran on every progressive flush (W-STREAM-END-ONCE PASS) ([#3934](https://github.com/red1oon/bim-ootb/issues/3934)) ([9237f03](https://github.com/red1oon/bim-ootb/commit/9237f030db7f79a0f014db82d4cdff135f331fd8))
+
 ## [1.98.6](https://github.com/red1oon/bim-ootb/compare/v1.98.5...v1.98.6) (2026-12-08)
 
 

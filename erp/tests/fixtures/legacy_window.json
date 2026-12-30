@@ -1,0 +1,1944 @@
+{
+ "capturedAt": "2026-12-24T01:45:59.923Z",
+ "viewport": [
+  1440,
+  900
+ ],
+ "window": "Business Partner",
+ "states": {
+  "find": null,
+  "open": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1028,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1068,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 1/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1108,
+      127,
+      31,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "next": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": false,
+     "box": [
+      1028,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": false,
+     "box": [
+      1068,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 2/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1108,
+      127,
+      31,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "last": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": false,
+     "box": [
+      1021,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": false,
+     "box": [
+      1061,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 20/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1101,
+      127,
+      38,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": true,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": true,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "first": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1028,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1068,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 1/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1108,
+      127,
+      31,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "changed": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1021,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1061,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": "*1/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1101,
+      127,
+      38,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "ignored": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1028,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1068,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 1/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1108,
+      127,
+      31,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "new": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": false,
+     "box": [
+      1014,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": false,
+     "box": [
+      1054,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": "+*2/21",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1094,
+      127,
+      45,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "newIgnored": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1028,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1068,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 1/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1108,
+      127,
+      31,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "child": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": true,
+     "bold": false,
+     "menu": false
+    },
+    {
+     "t": "Contact (User)",
+     "link": false,
+     "bold": true,
+     "menu": true
+    }
+   ],
+   "seps": 1,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1021,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1061,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": "+*1/1",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1101,
+      127,
+      38,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": true,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": true,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  },
+  "parent": {
+   "box": [
+    208,
+    120,
+    1024,
+    32
+   ],
+   "toolbarBox": [
+    208,
+    84,
+    1024,
+    36
+   ],
+   "paths": [
+    {
+     "t": "Business Partner",
+     "link": false,
+     "bold": true,
+     "menu": false
+    }
+   ],
+   "seps": 0,
+   "nav": [
+    {
+     "link": false,
+     "text": "",
+     "tip": "First record    Alt+Home",
+     "dis": true,
+     "box": [
+      1028,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Previous record    Alt+Left",
+     "dis": true,
+     "box": [
+      1068,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": true,
+     "text": " 1/20",
+     "tip": "Record Info ",
+     "dis": false,
+     "box": [
+      1108,
+      127,
+      31,
+      18
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Next record    Alt+Right",
+     "dis": false,
+     "box": [
+      1141,
+      126,
+      38,
+      20
+     ]
+    },
+    {
+     "link": false,
+     "text": "",
+     "tip": "Last record    Alt+End",
+     "dis": false,
+     "box": [
+      1181,
+      126,
+      38,
+      20
+     ]
+    }
+   ]
+  }
+ },
+ "records": [
+  {
+   "title": "Record Info  1/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: GardenAdmin - Oct 21, 2026, 4:45:40 PM MYT\n\n C_BPartner\n C_BPartner_ID=1000472\n C_BPartner_UU=01a15da3-393d-72e4-bfa6-1f498adab00d",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>GardenAdmin</strong>  Created Business Partner<div>&nbsp;</div><div>Oct 21, 2026, 4:45:40 PM MYT</div>"
+   ],
+   "link": " 1/20"
+  },
+  {
+   "title": "Record Info  2/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: GardenAdmin - Oct 21, 2026, 4:45:40 PM MYT\n\n C_BPartner\n C_BPartner_ID=1000473\n C_BPartner_UU=01a15da3-39b2-7d91-9cb9-34dcf4730e7e",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>GardenAdmin</strong>  Created Business Partner<div>&nbsp;</div><div>Oct 21, 2026, 4:45:40 PM MYT</div>"
+   ],
+   "link": " 2/20"
+  },
+  {
+   "title": "Record Info  3/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Mar 2, 2022, 10:17:17 PM MYT\n\n C_BPartner\n C_BPartner_ID=200000\n C_BPartner_UU=605450c7-24a7-4da9-990d-a8e5e7dd57eb",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Mar 2, 2022, 10:17:17 PM MYT</div>"
+   ],
+   "link": " 3/20"
+  },
+  {
+   "title": "Record Info  4/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 22, 2008, 1:47:27 PM MYT\n Updated By: SuperUser - Mar 2, 2022, 10:05:19 PM MYT\n\n C_BPartner\n C_BPartner_ID=50003\n C_BPartner_UU=26abfd12-5aa2-4668-b0c7-76d680ccfb10",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 22, 2008, 1:47:27 PM MYT</div>"
+   ],
+   "link": " 4/20"
+  },
+  {
+   "title": "Record Info  5/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 22, 2008, 1:45:58 PM MYT\n Updated By: SuperUser - Sep 22, 2008, 1:46:30 PM MYT\n\n C_BPartner\n C_BPartner_ID=50002\n C_BPartner_UU=e1b92d09-ca76-4326-aa45-449e0c4509a3",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 22, 2008, 1:45:58 PM MYT</div>"
+   ],
+   "link": " 5/20"
+  },
+  {
+   "title": "Record Info  6/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 22, 2008, 1:44:45 PM MYT\n Updated By: SuperUser - Sep 22, 2008, 1:45:37 PM MYT\n\n C_BPartner\n C_BPartner_ID=50001\n C_BPartner_UU=6e967db4-e6a9-488f-ae76-f811fb86186e",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 22, 2008, 1:44:45 PM MYT</div>"
+   ],
+   "link": " 6/20"
+  },
+  {
+   "title": "Record Info  7/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Apr 11, 2001, 9:11:36 PM MYT\n Updated By: GardenAdmin - Nov 16, 2026, 6:24:57 AM MYT\n\n C_BPartner\n C_BPartner_ID=117\n C_BPartner_UU=037972d8-b74c-462d-b407-4a9b60e66ca8",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [
+    [
+     "Credit Status",
+     "Credit Watch",
+     "Credit OK",
+     "GardenAdmin",
+     "Nov 8, 2026, 1:31:32 PM MYT",
+     "SOCreditStatus"
+    ]
+   ],
+   "nrows": 1,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>GardenAdmin</strong>  Updated <i>Credit Status (Credit OK &gt; Credit Watch)</i><div>&nbsp;</div><div>Nov 8, 2026, 1:31:32 PM MYT</div>",
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Apr 11, 2001, 9:11:36 PM MYT</div>"
+   ],
+   "link": " 7/20"
+  },
+  {
+   "title": "Record Info  8/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: System (deprecated) - Mar 27, 2001, 3:44:25 PM MYT\n Updated By: SuperUser - Dec 19, 2005, 3:46:31 PM MYT\n\n C_BPartner\n C_BPartner_ID=113\n C_BPartner_UU=6544d69b-9e95-4725-a7d5-ca948b60dfbd",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>System (deprecated)</strong>  Created Business Partner<div>&nbsp;</div><div>Mar 27, 2001, 3:44:25 PM MYT</div>"
+   ],
+   "link": " 8/20"
+  },
+  {
+   "title": "Record Info  9/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Apr 24, 2001, 7:58:02 PM MYT\n Updated By: SuperUser - Dec 11, 2003, 1:53:57 PM MYT\n\n C_BPartner\n C_BPartner_ID=119\n C_BPartner_UU=61a84a1b-37a0-4dda-80a2-3ee218522b32",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Apr 24, 2001, 7:58:02 PM MYT</div>"
+   ],
+   "link": " 9/20"
+  },
+  {
+   "title": "Record Info  10/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Apr 11, 2001, 9:13:32 PM MYT\n Updated By: GardenAdmin - Oct 17, 2026, 8:04:06 AM MYT\n\n C_BPartner\n C_BPartner_ID=118\n C_BPartner_UU=bead5eef-774d-45f5-9634-0210b4122340",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [
+    [
+     "Credit Status",
+     "Credit Watch",
+     "Credit OK",
+     "GardenAdmin",
+     "Oct 9, 2026, 2:34:26 PM MYT",
+     "SOCreditStatus"
+    ]
+   ],
+   "nrows": 1,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>GardenAdmin</strong>  Updated <i>Credit Status (Credit OK &gt; Credit Watch)</i><div>&nbsp;</div><div>Oct 9, 2026, 2:34:26 PM MYT</div>",
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Apr 11, 2001, 9:13:32 PM MYT</div>"
+   ],
+   "link": " 10/20"
+  },
+  {
+   "title": "Record Info  11/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Jan 13, 2003, 10:14:03 AM MYT\n Updated By: System (deprecated) - Jan 13, 2003, 10:14:16 AM MYT\n\n C_BPartner\n C_BPartner_ID=121\n C_BPartner_UU=39e85feb-94a2-4e41-ae45-e7d49d7be077",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Jan 13, 2003, 10:14:03 AM MYT</div>"
+   ],
+   "link": " 11/20"
+  },
+  {
+   "title": "Record Info  12/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - May 21, 2001, 9:35:30 PM MYT\n Updated By: GardenAdmin - Dec 24, 2026, 2:05:04 AM MYT\n\n C_BPartner\n C_BPartner_ID=120\n C_BPartner_UU=f6efd81a-abe6-4bca-86fe-810d4355d572",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>May 21, 2001, 9:35:30 PM MYT</div>"
+   ],
+   "link": " 12/20"
+  },
+  {
+   "title": "Record Info  13/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: System (deprecated) - Mar 27, 2001, 3:44:24 PM MYT\n Updated By: GardenAdmin - Dec 24, 2026, 12:51:22 AM MYT\n\n C_BPartner\n C_BPartner_ID=112\n C_BPartner_UU=dc4962ad-066f-4ebf-88ac-545d12c9f1f0",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>System (deprecated)</strong>  Created Business Partner<div>&nbsp;</div><div>Mar 27, 2001, 3:44:24 PM MYT</div>"
+   ],
+   "link": " 13/20"
+  },
+  {
+   "title": "Record Info  14/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 24, 2008, 2:44:04 PM MYT\n Updated By: SuperUser - Sep 24, 2008, 2:47:27 PM MYT\n\n C_BPartner\n C_BPartner_ID=50004\n C_BPartner_UU=04dcc5f6-a2e1-48ef-8b8d-c0d758f09a53",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 24, 2008, 2:44:04 PM MYT</div>"
+   ],
+   "link": " 14/20"
+  },
+  {
+   "title": "Record Info  15/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 24, 2008, 2:45:47 PM MYT\n Updated By: SuperUser - Sep 24, 2008, 2:46:49 PM MYT\n\n C_BPartner\n C_BPartner_ID=50005\n C_BPartner_UU=0fa7650c-14f9-4cce-a805-09b5ecaed8a9",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 24, 2008, 2:45:47 PM MYT</div>"
+   ],
+   "link": " 15/20"
+  },
+  {
+   "title": "Record Info  16/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 24, 2008, 2:48:33 PM MYT\n Updated By: SuperUser - Sep 24, 2008, 2:49:06 PM MYT\n\n C_BPartner\n C_BPartner_ID=50007\n C_BPartner_UU=f72a6009-2a33-4567-932b-5abe03d8439c",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 24, 2008, 2:48:33 PM MYT</div>"
+   ],
+   "link": " 16/20"
+  },
+  {
+   "title": "Record Info  17/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 24, 2008, 2:49:39 PM MYT\n Updated By: SuperUser - Sep 24, 2008, 2:50:10 PM MYT\n\n C_BPartner\n C_BPartner_ID=50008\n C_BPartner_UU=5cb83312-5b90-4dfd-8b74-386d5cf7d2e0",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 24, 2008, 2:49:39 PM MYT</div>"
+   ],
+   "link": " 17/20"
+  },
+  {
+   "title": "Record Info  18/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 24, 2008, 2:50:35 PM MYT\n Updated By: SuperUser - Sep 24, 2008, 2:51:12 PM MYT\n\n C_BPartner\n C_BPartner_ID=50009\n C_BPartner_UU=7186ab77-a7ba-416a-8284-d8c5253488cc",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 24, 2008, 2:50:35 PM MYT</div>"
+   ],
+   "link": " 18/20"
+  },
+  {
+   "title": "Record Info  19/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Apr 11, 2001, 8:44:34 PM MYT\n Updated By: System (deprecated) - Mar 19, 2003, 5:23:28 PM MYT\n\n C_BPartner\n C_BPartner_ID=114\n C_BPartner_UU=5c557ed6-c443-4b99-ae77-546ccd46bc1f",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Apr 11, 2001, 8:44:34 PM MYT</div>"
+   ],
+   "link": " 19/20"
+  },
+  {
+   "title": "Record Info  20/20 - Business Partner",
+   "box": [
+    320,
+    150,
+    800,
+    600
+   ],
+   "pre": " Created By: SuperUser - Sep 22, 2008, 1:43:15 PM MYT\n Updated By: SuperUser - Mar 2, 2022, 10:07:09 PM MYT\n\n C_BPartner\n C_BPartner_ID=50000\n C_BPartner_UU=9944d7a8-76bd-4d57-8ceb-2c0327e58bda",
+   "tabs": [
+    {
+     "t": "Change Log",
+     "sel": true
+    },
+    {
+     "t": "Time Line",
+     "sel": false
+    }
+   ],
+   "heads": [
+    "Name",
+    "New Value",
+    "Old Value",
+    "Updated By",
+    "Updated",
+    "Column"
+   ],
+   "rows": [],
+   "nrows": 0,
+   "foot": [
+    {
+     "text": "Permalink",
+     "tip": "Click to copy a permanent link to this record"
+    },
+    {
+     "text": "Copy SELECT",
+     "tip": "Click to copy a SELECT SQL query pointing to this record"
+    },
+    {
+     "text": "",
+     "tip": "OK"
+    }
+   ],
+   "icons": [
+    "Maximize",
+    "Close"
+   ],
+   "cards": [
+    "\n<strong>SuperUser</strong>  Created Business Partner<div>&nbsp;</div><div>Sep 22, 2008, 1:43:15 PM MYT</div>"
+   ],
+   "link": " 20/20"
+  }
+ ],
+ "findParts": {
+  "adwindow-toolbar": null,
+  "adwindow-breadcrumb": null,
+  "adwindow-status": null,
+  "find-window": [
+   208,
+   84,
+   1024,
+   490
+  ],
+  "adwindow-form": null,
+  "adwindow-gridview": null,
+  "toolbarLive": null
+ },
+ "links": []
+}

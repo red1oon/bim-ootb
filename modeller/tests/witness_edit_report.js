@@ -13,7 +13,7 @@
  *   R7  the report changes the model: exactly one op, the chain still verifies
  *   R8  the panel prints something else: DOM against the JSON, the banned words, overlap with the toolbar
  *   R9  a real drag: the same report from the real mouse path
- *   R10 the case this feature exists for: SampleHouse gx1 +1 m drives walls through wall 22
+ *   R10 the case this feature exists for: on SampleHouse a line pulled 1 m drives walls into the walls they touch (gx0 of its own lines, 8; re-pinned 2026-12-27 from the default gx1, 2)
  *   R12 no proposer declined because the count rose without saying what the limit is (§13.4): the row names the limit and the bay, against a recount
  * Falsifier: EDIT_REPORT_BREAK=1 (the after-tally reuses the before) must turn this RED.
  */
@@ -161,7 +161,7 @@ const relKeys = (t, moved, boxes) => t.pg.evaluate((mv) => { const r = window.__
     const setup = await pg.evaluate((J) => { const G = window.Bonsai.grid; const cx = (G.xs[0] + G.xs[G.xs.length - 1]) / 2, cy = (G.ys[0] + G.ys[G.ys.length - 1]) / 2; window.__e2e.overhead(cx, cy, G.z + 215); return { z: G.z, xm: (G.xs[6] + G.xs[7]) / 2, y0: G.ys[J] }; }, 8);
     await t.sleep(500);
     const P = (x, y) => pg.evaluate((a, b, c) => window.__e2e.proj(a, b, c), x, y, setup.z);
-    const down = await P(setup.xm, setup.y0);
+    let down = await P(setup.xm, setup.y0); for (let i = 0; i < 40; i++) { await pg.evaluate((s) => { const G = window.Bonsai.grid; window.__e2e.overhead((G.xs[0] + G.xs[G.xs.length - 1]) / 2, (G.ys[0] + G.ys[G.ys.length - 1]) / 2, s.z + 215); }, setup); await t.sleep(300); const q = await P(setup.xm, setup.y0), still = Math.abs(q[0] - down[0]) + Math.abs(q[1] - down[1]) < 0.5; down = q; if (still && i > 1) break; }   // aim once the view stands still (software drawing)
     const reports = () => t.slog.filter(l => /§EDIT_REPORT \{/.test(l)).length, n0 = reports(), o0 = await t.oplog();
     await pg.mouse.move(down[0], down[1]); await t.sleep(80); await pg.mouse.down(); await t.sleep(120); await pg.mouse.up(); await t.sleep(800);
     const o1 = await t.oplog();
@@ -211,12 +211,14 @@ const relKeys = (t, moved, boxes) => t.pg.evaluate((mv) => { const r = window.__
 
   await run('W-EDIT-REPORT-SAMPLEHOUSE', async (t) => {
     await t.open('SampleHouse'); await t.sleep(1500);
+    for (let i = 0; i < 60 && !t.slog.some(l => /§STRWALK-OL §GEO-SERVED/.test(l)); i++) await t.sleep(500);
+    await t.sleep(5000); await t.clickSel('#b-gridmove'); await t.sleep(600);   // a person's Move Grid: the walls' own lines (SPEC_MOVE_GRID.md §14.1). On the default lines the one rule moves nothing here (§14.2): no wall stands on them
     await t.pg.evaluate(() => { window.__editReportKeepBoxes = true; });
-    const r = await stretch(t, 'gx1', 1);
+    const r = await stretch(t, 'gx0', 1);
     L('samplehouse ' + JSON.stringify(r));
     const bx = await t.pg.evaluate(() => window.__editReportBoxes), rk = new Set(await relKeys(t, bx.moved));
     const pb = bruteOver(bx.before, bx.moved, rk, SG.CLASH_TOL), pa = bruteOver(bx.after, bx.moved, rk, SG.CLASH_TOL);
-    t.assert('R10a the walls driven through wall 22 are in the report', nrow(r, 'abuts-clash').count === 2, 'abuts-clash=' + nrow(r, 'abuts-clash').count);
+    t.assert('R10a the walls driven into the walls they touch are in the report (gx0 by 1 m on the building\'s own line: 8; it was 2 on the default gx1)', nrow(r, 'abuts-clash').count === 8, 'abuts-clash=' + nrow(r, 'abuts-clash').count);
     t.assert('R10b overlap row = brute-force recount on this building too', row(r, 'overlap').before === pb.length && row(r, 'overlap').after === pa.length, pb.length + '->' + pa.length);
     t.assert('R10c a grid with no walked girders: spans "not judged", never zero', row(r, 'span_red').state === 'NOT_JUDGED' && row(r, 'span_orange').before === null, row(r, 'span_red').note);
     const txt = await t.pg.evaluate(() => document.getElementById('edit-report').textContent);

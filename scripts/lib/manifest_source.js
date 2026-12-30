@@ -23,11 +23,15 @@ const MOD_KEYS = ['load', 'lazyGroup', 'precache', 'deps', 'uses', 'notDeps', 'o
 // WO-1 (bim-compiler prompts/MOBILE_PERF.md "WO-1"): two OPTIONAL module fields, both or neither: `"phone": false` = a phone must not load this file; `"phoneGroup"` = which desktop-only
 //   feature group it belongs to (scripts/phone_census.js reads them; no page, loader or sw.js list changes because of them in WO-1).
 const PHONE_GROUPS = ['film', 'still', 'filmsound', 'import', 'export', 'fourd', 'grid2d', 'civil', 'rules', 'section', 'hq'];
-const MOD_KEYS_OUT = MOD_KEYS.concat(['phone', 'phoneGroup']);
+// §AD-ALIGN J1 (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md): `layer` = what the file IS, the ONE declaration a checker reads (scripts/lib/engine_literals.js: the
+//   engine files). OPTIONAL (a row without it is counted, never refused), on a module row or a page's inline row. No page, loader or sw.js list changes because of it.
+const LAYERS = ['engine', 'model', 'callout', 'process', 'overlay', 'plugin', 'dev'];
+const MOD_KEYS_OUT = MOD_KEYS.concat(['phone', 'phoneGroup', 'layer']);
 // B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC" §2): NO `v` at module or site level. The `?v=` code of a file is computed when the
 //   lists are written (the first 8 hex of the SHA-256 of the file's bytes) and the pages hold it; `pin` (the service-worker register lines) keeps the literal the file has.
 const SITE_KEYS = ['kind', 'as', 'onerror', 'q', 'pin', 'keep'];   // B3-OUT-Q1: `keep` = the tag's other attributes, verbatim
 const INLINE_KEYS = ['deps', 'uses', 'notDeps'];
+const INLINE_KEYS_OUT = INLINE_KEYS.concat(['layer']);
 const FORCING = new Set(['load', 'load-guarded', 'import']);
 const BEGIN_TAGS = /<!-- §MANIFEST:BEGIN (\S+) tags\b[^\n]*-->/, END_TAGS = /<!-- §MANIFEST:END (\S+) tags -->/;
 const BEGIN_TAGS_G = new RegExp(BEGIN_TAGS.source, 'g'), END_TAGS_G = new RegExp(END_TAGS.source, 'g');
@@ -43,10 +47,10 @@ const SCHEMA = { type: 'object', additionalProperties: false,
       load: { enum: ['boot', 'lazy'] }, lazyGroup: { type: ['string', 'null'] }, precache: { type: 'boolean' },
       deps: { type: 'array', items: { type: 'string' } }, uses: { type: 'array', items: { type: 'string' } }, notDeps: { type: 'array', items: { type: 'string' } },
       owner: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 2 }] },
-      phone: { const: false }, phoneGroup: { enum: PHONE_GROUPS } },
+      phone: { const: false }, phoneGroup: { enum: PHONE_GROUPS }, layer: { enum: LAYERS } },
       dependencies: { phone: ['phoneGroup'], phoneGroup: ['phone'] } } },
     inline: { type: 'object', additionalProperties: { type: 'object', additionalProperties: false, required: INLINE_KEYS, properties: {
-      deps: { type: 'array', items: { type: 'string' } }, uses: { type: 'array', items: { type: 'string' } }, notDeps: { type: 'array', items: { type: 'string' } } } } },
+      deps: { type: 'array', items: { type: 'string' } }, uses: { type: 'array', items: { type: 'string' } }, notDeps: { type: 'array', items: { type: 'string' } }, layer: { enum: LAYERS } } } },
     order: { type: 'object', additionalProperties: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['kind', 'as'], properties: {
       kind: { enum: ['tag', 'asset', 'inline', 'lazy', 'desk', 'hint'] }, as: { type: 'string', minLength: 1 }, onerror: { type: 'string' }, q: { enum: ['"', '`'] }, pin: { const: true }, keep: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2 } } } } },
     precacheOrder: { type: 'array', minItems: 1, items: { type: 'string' } } } };
@@ -68,7 +72,7 @@ function serialize(m) {
     L.push(' }' + (last ? '' : ','));
   };
   block('modules', m.modules, MOD_KEYS_OUT);
-  block('inline', m.inline, INLINE_KEYS);
+  block('inline', m.inline, INLINE_KEYS_OUT);
   const fs_ = sortKeys(m.order); L.push(' "order": {');
   fs_.forEach((f, i) => { L.push(`  ${JSON.stringify(f)}: [`); m.order[f].forEach((s, j) => L.push(`   ${JSON.stringify(pick(s, SITE_KEYS))}${j < m.order[f].length - 1 ? ',' : ''}`)); L.push('  ]' + (i < fs_.length - 1 ? ',' : '')); });
   L.push(' },');
@@ -169,8 +173,12 @@ function align(src, have, want, insertable, lines, file, entry) {
  * B4-HASH (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, "B4-HASH BUILD SPEC" §1-§4): every site whose target is a file in the repo gets that file's code,
  *   the first 8 hex of the SHA-256 of its bytes. A loader's bytes hold its children's codes, so codes are computed children first (a cycle is refused, naming it).
  *   Not coded, kept exactly as the file has it: a pinned site (the service-worker register line), another site's address, a file that is not on disk, and a file's reference to itself.
- *   With `raise`, the app's CACHE_VERSION goes up by one when the code of a site in a file of the app's own folder changed (B3-OUT rule 5: no service worker serves a
- *   file outside it; the cache is keyed WITHOUT the query, so the new version is what makes a user's browser fetch the file again); nothing changed, nothing raised.
+ *   [Before J6-L3: with `raise`, the app's CACHE_VERSION went up by one when the code of a site in a file of the app's own folder changed (B3-OUT rule 5: no service worker
+ *   serves a file outside it). J6-L3: no raise; swGenerate() derives the version.]
+ *   B3-OUT rule 5, EXTENDED for common/lib/ (J6-L2b, bim-ootb #4250): a worker may precache and serve the ONE shared copy of a library under common/lib/ (the ERP's
+ *   '../common/lib/sql-wasm.{js,wasm}', the viewer's and modeller's web-ifc / planegcs / sql-wasm), so a user of two apps downloads it once, not once per app folder.
+ *   It is safe because the version of every worker is derived from the files it names, common/lib/ ones included (swOutsideNames): a changed shared library moves the
+ *   version of each app whose worker lists it, which is what the rule protected. Any other file outside the app folder stays the app's own business (rule 5 as before).
  * @param {string} root @param {string} app
  * @param {{manifest?:object, texts?:Map<string,string>, raise?:boolean}} [o] - an in-memory manifest / file texts to use instead of the disk
  * @returns {{out:Map<string,string>, lines:string[], fails:string[], changes:object[], coded:Map<string,number>, kept:object, cacheVersion:{from:string,to:string}|null}}
@@ -232,7 +240,8 @@ function write(root, app, o) {
   for (const f of plan.keys()) render(f, []);
   if (fails.length) return res;
   for (const [f, t] of rendered) out.set(f, t);
-  if (o.raise && changes.some(c => c.inApp)) { const n = +m.cacheVersion.slice(1); res.cacheVersion = { from: m.cacheVersion, to: 'v' + (n + 1) }; m.cacheVersion = res.cacheVersion.to; }
+  // J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): CACHE_VERSION is never stepped here any more. m.sw is the committed SOURCE of the worker (<app>/sw.src.js),
+  //   whose CACHE_VERSION literal is the slot SW_SLOT; the served <app>/sw.js is written by swGenerate() below with a version derived from the files. `raise` is accepted and ignored.
   // the service worker
   let src = read(m.sw), sf = G.swFrame(m.sw, src);
   if (!sf.sw.parsed || !sf.sw.cacheVersion) { fails.push(m.sw + ': cannot read PRECACHE_ASSETS / CACHE_VERSION'); return res; }
@@ -246,6 +255,109 @@ function write(root, app, o) {
   for (const sl of sf.slots) { text += src.slice(pos, sl.start) + (sl.sw === 'cv' ? "'" + m.cacheVersion + "'" : "'" + m.precacheOrder[sl.i] + "'"); pos = sl.end; }
   out.set(m.sw, text + src.slice(pos));
   out.set(sourceFile(app), serialize(m));
+  return res;
+}
+
+// ---- J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3; bim-ootb #4243): <app>/sw.js is WRITTEN, never committed -------------------------------------------------
+// Before: half of all commits touched a sw.js, because every change to a cached file stepped CACHE_VERSION by hand, and parallel branches collided on that line.
+// Now the committed file is <app>/sw.src.js (modules.json `sw`), whose CACHE_VERSION literal is SW_SLOT; swGenerate() writes <app>/sw.js from it, the deploy job,
+// CI and scripts/dev.js run it (node scripts/gen_manifest.js --sw), and sw.js is gitignored. CACHE_VERSION = 'v' + the first 8 hex of the SHA-256 of a list of
+// "<file> <code>" lines, one per file the worker can serve from its cache, so it changes exactly when one of them does and nobody raises it by hand:
+//   - every file of the app's folder (git ls-files), except tests/ and test/ folders, *.md, *.db (a .db never passes the worker) and sw.js itself;
+//   - every file OUTSIDE the folder that a string literal of the worker names ('../modeller/lib/pdfjs/pdf.min.js' in erp's LOCAL_LIBS), read with the parser;
+//   - the worker's own source.
+// This is wider than "the precache list with its codes" (the spec's words) on purpose: a worker also caches files at run time (cache-first for lib/, .json, .wasm),
+// which a hand raise covered before; with no hand raise left, every such file must move the version itself.
+const SW_SLOT = 'v0';                            // the CACHE_VERSION literal of a sw.src.js: a slot, never a version a user sees
+const swServed = app => app + '/sw.js';          // the file the browser registers and fetches
+const SW_KEY_SKIP = /(^|\/)tests?\/|\.md$|\.db$/;
+/** The tree as files: the working tree (git ls-files + the bytes on disk). */
+function fsIo(root) {
+  return { list: prefix => require('./tracked_files.js').trackedFiles(root, prefix),
+    read: f => { try { return fs.readFileSync(path.join(root, f)); } catch (e) { return null; } } };
+}
+/** The tree as files at a commit, read from git without a checkout (one `git cat-file --batch` for all files). */
+function gitIo(root, ref) {
+  const cp = require('child_process'), sha = cp.execFileSync('git', ['-C', root, 'rev-parse', '--verify', ref + '^{commit}'], { encoding: 'utf8' }).trim(), cache = new Map();
+  const io = { sha,
+    list: prefix => cp.execFileSync('git', ['-C', root, 'ls-tree', '-r', '--name-only', sha, '--', prefix || '.'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean),
+    prefetch: files => {
+      const want = [...new Set(files)].filter(f => !cache.has(f)); if (!want.length) return;
+      const out = cp.spawnSync('git', ['-C', root, 'cat-file', '--batch'], { input: want.map(f => sha + ':' + f).join('\n') + '\n', maxBuffer: 1 << 30 }).stdout;
+      let pos = 0;
+      for (const f of want) {
+        const nl = out.indexOf(10, pos), head = out.slice(pos, nl).toString('utf8'); pos = nl + 1;
+        if (/ missing$/.test(head)) { cache.set(f, null); continue; }
+        const size = +head.split(' ')[2]; cache.set(f, out.slice(pos, pos + size)); pos += size + 1;
+      }
+    },
+    read: f => { if (!cache.has(f)) io.prefetch([f]); return cache.get(f); } };
+  return io;
+}
+/** A module file's bytes for the readers (owner, deps candidates): the served sw.js is read from its committed source, so a check gives the same answer with or without a generated sw.js. */
+function moduleFile(root, f) {
+  const m = /^([^/]+)\/sw\.js$/.exec(f);
+  return m && fs.existsSync(path.join(root, m[1], 'sw.src.js')) ? m[1] + '/sw.src.js' : f;
+}
+/** The string literals of a worker that name a file outside its folder, resolved (parser; comments are not read). */
+function swOutsideNames(app, src) {
+  const R = require('./page_refs.js'), ast = R.parseJs(src), out = new Set();
+  const walk = n => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Literal' && typeof n.value === 'string' && n.value.startsWith('../')) {
+      const t = P.normalize(P.join(app, n.value.split(/[?#]/)[0]));
+      if (!t.startsWith(app + '/') && !t.startsWith('..')) out.add(t);
+    }
+    for (const k of Object.keys(n)) if (k !== 'range' && k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
+  };
+  if (ast) walk(ast);
+  return [...out].sort();
+}
+/**
+ * Write one app's service worker: <app>/sw.src.js with its precache slots filled from modules.json precacheOrder and CACHE_VERSION derived (see above).
+ * Nothing is written to disk here.
+ * @param {string} root @param {string} app
+ * @param {{read:(f:string)=>Buffer|null, list:(prefix:string)=>string[], prefetch?:(files:string[])=>void}} [io] - fsIo(root) (default) or gitIo(root, ref)
+ * @returns {{file:string, src:string, text:string, version:string, keys:string[], outside:string[], fails:string[]}}
+ *   keys = the "<file> <code>" lines the version is the hash of (sorted); outside = the files outside the folder among them.
+ */
+// §OFFLINE_SET (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md §GUARANTEE G1): what a person who chose offline must hold, taken from the tree (no hand list):
+//   every file the app can serve under its folder and common/, plus the modules.json targets outside them. Not: tests, docs, databases, a building's patches (data), workers, dictionaries.
+const OFFLINE_SLOT = 'const OFFLINE_SET = [];';
+const OFFLINE_EXT = /\.(m?js|css|json|wasm|html|png|jpe?g|svg|hdr|gz|tsv|csv|xml|xlsx|txt|ttf|webmanifest|bin|sql)$/i;
+const OFFLINE_SKIP = /(^|\/)tests?\/|witness|(^|\/)buildings\/patches\/|(^|\/)sw(\.src)?\.js$|(^|\/)(modules|questions)\.json$/;
+function offlineFiles(app, m, io) {
+  const all = new Set(io.list(app + '/').concat(io.list('common/'), Object.keys(m.modules)));
+  return [...all].filter(f => !/^(https?:)?\/\//.test(f) && OFFLINE_EXT.test(f) && !OFFLINE_SKIP.test(f)).sort();
+}
+function swGenerate(root, app, io) {
+  io = io || fsIo(root);
+  const res = { file: swServed(app), src: null, text: null, version: null, keys: [], outside: [], fails: [] };
+  const mb = io.read(sourceFile(app)); if (!mb) { res.fails.push(sourceFile(app) + ': not found'); return res; }
+  let m; try { m = JSON.parse(mb.toString('utf8')); } catch (e) { res.fails.push(sourceFile(app) + ': not JSON'); return res; }
+  res.src = m.sw;
+  if (m.sw === swServed(app)) { res.fails.push(`${sourceFile(app)}: "sw" names ${m.sw}, the served file; it must name the committed source ${app}/sw.src.js (J6-L3)`); return res; }
+  const sb = io.read(m.sw); if (!sb) { res.fails.push(m.sw + ': not found'); return res; }
+  const src = sb.toString('utf8'), sf = GM().swFrame(m.sw, src);
+  if (!sf.sw.parsed || !sf.sw.cacheVersion) { res.fails.push(m.sw + ': cannot read PRECACHE_ASSETS / CACHE_VERSION'); return res; }
+  if (sf.sw.cacheVersion.value !== SW_SLOT) { res.fails.push(`${m.sw}: CACHE_VERSION must be the slot '${SW_SLOT}' (the version is derived when sw.js is written; never typed)`); return res; }
+  if (sf.pre.length !== m.precacheOrder.length) { res.fails.push(`${m.sw}: ${sf.pre.length} PRECACHE_ASSETS entries for ${m.precacheOrder.length} in precacheOrder; run: node scripts/gen_manifest.js --write ${app}`); return res; }
+  const own = io.list(app + '/').filter(f => !SW_KEY_SKIP.test(f) && f !== swServed(app) && f !== m.sw);
+  const outside = swOutsideNames(app, src);
+  if (io.prefetch) io.prefetch(own.concat(outside));
+  const line = f => { const b = io.read(f); return b ? f + ' ' + hash8(b) : null; };
+  const offline = src.includes(OFFLINE_SLOT) ? offlineFiles(app, m, io).map(f => { const b = io.read(f); return b ? [P.relative(app, f), hash8(b)] : null; }).filter(Boolean) : null;
+  res.offline = offline;
+  const extra = offline ? offline.map(e => 'offline ' + e[0] + ' ' + e[1]) : [];
+  const keys = own.map(line).filter(Boolean).concat(outside.map(line).filter(Boolean), [m.sw + ' ' + hash8(sb)], extra).sort();
+  res.outside = outside.filter(f => io.read(f) != null);
+  res.keys = keys;
+  res.version = 'v' + crypto.createHash('sha256').update(keys.join('\n')).digest('hex').slice(0, 8);
+  let text = '', pos = 0;
+  for (const sl of sf.slots) { text += src.slice(pos, sl.start) + (sl.sw === 'cv' ? "'" + res.version + "'" : "'" + m.precacheOrder[sl.i] + "'"); pos = sl.end; }
+  res.text = text + src.slice(pos);
+  if (offline) res.text = res.text.replace(OFFLINE_SLOT, () => 'const OFFLINE_SET = ' + JSON.stringify(offline) + ';');
   return res;
 }
 
@@ -287,11 +399,42 @@ const recOf = (m, from) => m.modules[from] || m.inline[from] || null;
 
 /** --write's refresh of the extracted fields: owner, and the call-time / import edges into `uses`. */
 function refresh(root, app, m, lines) {
-  const files = Object.keys(m.modules).filter(f => /\.m?js$/.test(f) && fs.existsSync(path.join(root, f)));
-  for (const f of Object.keys(m.modules)) m.modules[f].owner = files.includes(f) ? ownerOf(fs.readFileSync(path.join(root, f), 'utf8')) : '';
+  const files = Object.keys(m.modules).filter(f => /\.m?js$/.test(f) && fs.existsSync(path.join(root, moduleFile(root, f))));   // J6-L3: sw.js is read from its source
+  for (const f of Object.keys(m.modules)) m.modules[f].owner = files.includes(f) ? ownerOf(fs.readFileSync(path.join(root, moduleFile(root, f)), 'utf8')) : '';
   const rv = review(root, app, m); let added = 0;
   for (const e of rv.unrecordedUses) { const rec = recOf(m, e.from) || (m.inline[e.from] = { deps: [], uses: [], notDeps: [] }); rec.uses = [...new Set([...rec.uses, e.to])].sort(); added++; }
   lines.push(`§MANIFEST_REFRESH app=${app} owner_gap=${Object.values(m.modules).filter(x => x.owner === '').length} uses_added=${added} unreviewed_forcing=${rv.unreviewed.length}`);
+}
+
+/**
+ * B4-HASH: the forgotten presses in ONE owned file: each site whose `?v=` is not the code of the file it names now. cur = the file on disk, t = what write() gives.
+ * @returns {null|{sites:{target:string,in:string,line:number,text:string}[], fixed:string}} null = the two do not hold the same sites (a hand edit: the caller judges it); text = the check's own line; fixed = cur with only the codes put right
+ */
+function staleSites(m, f, cur, t) {
+  const G = GM(), have = G.readSites(f, cur), want = G.readSites(f, t), sites = [];
+  if (!have || !want || have.length !== want.length || !have.every((s, i) => s.kind === want[i].kind && s.as === want[i].as)) return null;
+  let fixed = '', pos = 0;
+  have.forEach((s, i) => {
+    const bad = s.v !== want[i].v, line = bad ? cur.slice(0, s.start).split('\n').length : 0, target = bad ? targetOf(m, f, s.as) : '';
+    if (bad) sites.push({ target, in: f, line, text: `${target} changed but ${f}:${line} still says ${s.v == null ? 'no ?v=' : '?v=' + s.v}; run: node scripts/bump.js ${target} --write` });
+    fixed += cur.slice(pos, s.start) + (bad ? t.slice(want[i].start, want[i].end) : cur.slice(s.start, s.end)); pos = s.end;
+  });
+  return { sites, fixed: fixed + cur.slice(pos) };
+}
+/**
+ * The stale codes of the tree, as --check words them (JASAD R9d: the add-on's warning and its Check step ask this; no second rule there).
+ * @param {string} root @param {string} [file] only the sites that name this file (an app whose list does not hold it is not read)
+ * @returns {{app:string, sites:object[], fails:string[]}[]} one entry per app read; fails = why an app could not be judged
+ */
+function staleCodes(root, file) {
+  const out = [];
+  for (const app of GM().APPS.filter(a => hasSource(root, a))) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, sourceFile(app)), 'utf8')); if (file && !(m.modules || {})[file]) continue;
+    const w = write(root, app, { manifest: m }), sites = [];
+    for (const [f, t] of w.out) { if (f === m.sw || f === sourceFile(app)) continue; const cur = fs.readFileSync(path.join(root, f), 'utf8'), st = t === cur ? null : staleSites(m, f, cur, t); if (st) sites.push(...st.sites.filter(x => !file || x.target === file)); }
+    out.push({ app, sites, fails: w.fails });
+  }
+  return out;
 }
 
 /**
@@ -316,13 +459,8 @@ function check(root, app, o) {
     if (t === cur) { identical++; continue; }
     if (f === sourceFile(app)) continue;   // reported above as not canonical
     // B4-HASH §6: a site whose code is not what its file's bytes now give is a forgotten press: name the file, the page:line and the command (CI's net)
-    const have = f === m.sw ? null : G.readSites(f, cur), want = f === m.sw ? null : G.readSites(f, t);
-    if (have && want && have.length === want.length && have.every((s, i) => s.kind === want[i].kind && s.as === want[i].as)) {
-      const diff = have.map((s, i) => [s, want[i]]).filter(([s, n]) => s.v !== n.v);
-      let fixed = '', pos = 0; have.forEach((s, i) => { fixed += cur.slice(pos, s.start) + (s.v !== want[i].v ? t.slice(want[i].start, want[i].end) : cur.slice(s.start, s.end)); pos = s.end; }); fixed += cur.slice(pos);
-      for (const [s] of diff) { const tg = targetOf(m, f, s.as); stale++; fails.push(`${tg} changed but ${f}:${cur.slice(0, s.start).split('\n').length} still says ${s.v == null ? 'no ?v=' : '?v=' + s.v}; run: node scripts/bump.js ${tg} --write`); }
-      if (diff.length && fixed === t) continue;
-    }
+    const st = f === m.sw ? null : staleSites(m, f, cur, t);
+    if (st) { stale += st.sites.length; st.sites.forEach(x => fails.push(x.text)); if (st.sites.length && st.fixed === t) continue; }
     let i = 0; while (i < t.length && t[i] === cur[i]) i++;
     fails.push(`${f}:${cur.slice(0, i).split('\n').length} differs from what modules.json writes (a hand edit of a generated site?); edit ${sourceFile(app)}, then run: node scripts/gen_manifest.js --write ${app}`);
   }
@@ -378,7 +516,7 @@ function check(root, app, o) {
     hand.forEach(x => lines.push('§DEPS_HAND ' + x)); info.hand = hand.length;
     const files = Object.keys(m.modules), wit = witnessesOf(root, app, files); let ownerBad = 0;
     for (const f of files) {
-      const want = /\.m?js$/.test(f) && fs.existsSync(path.join(root, f)) ? ownerOf(read(f)) : '';
+      const want = /\.m?js$/.test(f) && fs.existsSync(path.join(root, moduleFile(root, f))) ? ownerOf(read(moduleFile(root, f))) : '';   // J6-L3: sw.js is read from its source
       if (JSON.stringify(want) !== JSON.stringify(m.modules[f].owner)) { ownerBad++; lines.push(`§MANIFEST_C15_MISS module=${f} field=owner manifest=${JSON.stringify(m.modules[f].owner)} extractor=${JSON.stringify(want)}`); }
     }
     info.ownerBad = ownerBad;
@@ -536,4 +674,4 @@ function adopt(root, app, files, o) {
   return { m, fails, lines, texts };
 }
 
-module.exports = { adopt, SCHEMA, PHONE_GROUPS, sourceFile, hasSource, serialize, expand, targetOf, hash8, EXTERNAL, align, write, check, order, init, refresh, review, ownerOf, witnessesOf, FORCING, BEGIN_TAGS, END_TAGS, BEGIN_PRE, END_PRE };
+module.exports = { SW_SLOT, swServed, swGenerate, swOutsideNames, fsIo, gitIo, moduleFile, adopt, SCHEMA, PHONE_GROUPS, sourceFile, hasSource, serialize, expand, targetOf, hash8, EXTERNAL, align, write, check, staleSites, staleCodes, order, init, refresh, review, ownerOf, witnessesOf, FORCING, BEGIN_TAGS, END_TAGS, BEGIN_PRE, END_PRE };

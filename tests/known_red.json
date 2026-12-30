@@ -1,0 +1,8 @@
+{"note": "Witnesses known to be red on main. `code-facts impact --changed --gate` lists each of them every time and does not block on them. A row needs a reason and goes when the witness is green: the count may only fall (W-IMPACT-GATE checks it against `max`).",
+ "max": 4,
+ "rows": [
+  {"witness": "modeller/tests/witness_e2e_layers_residents.js", "since": "2026-12-26", "reason": "ends with 'duplicate column name: type_guid'; the same on the commit before bim-ootb #4387; cause not looked into"},
+  {"witness": "modeller/tests/witness_gridmove_smart_scope.js", "since": "2026-12-27", "reason": "S2 expects at most 30 commands for one drag on the opened Duplex and gets 42; the same on main before SPEC_MOVE_GRID 14.2 (run on main's bonsai_gridmove.js and modeller.html the same day). Not looked into: whether the 42 all end on the line since the file's structure is held."},
+  {"witness": "erp/tests/witness_lf_formfields.js", "since": "2026-12-27", "reason": "ends 'locator.click: Timeout 30000ms exceeded', pass=8 fail=1 inconclusive=1; the same on ac071b807, the commit before bim-ootb #4405; cause not looked into"},
+  {"witness": "devtools/code-facts/tests/witness_ratchet.js", "since": "2026-12-25", "reason": "its row 'none is WORSE on this tree' fails on four REPORTED ratchets that app files of other lanes moved: f2_boot_bytes_erp 6,304,373 -> 6,825,254, f2_boot_bytes_modeller 2,136,747 -> 2,219,793, sustain_longest_own_file_lines 4,921 -> 4,937 (viewer/streaming.js), sustain_cochanged_pairs 16 -> 18; the same four on main (3ad2590cc, measured 2026-12-30); every other row of the witness passes (planted, red 5/5). It goes green when each lane lowers its number or accepts it with a reason (code-facts ratchet --accept <name> --why)"}
+ ]}

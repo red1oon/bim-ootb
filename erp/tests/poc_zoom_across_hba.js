@@ -61,9 +61,9 @@ function parseQS(url) { const q = {}; const idx = url.indexOf('?'); if (idx < 0)
   // ── 4. s_resourceunavailable — a leave blackout row (window 236 → tab 1 "Unavailability" → record 990000) ──
   await page.goto(`http://localhost:${port}/erp/idempiere.html?login=GardenAdmin&window=236&record=990109`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await waitGate();
-  await page.evaluate(() => { const tabs = document.querySelectorAll('.idmp-adtab'); if (tabs[1]) tabs[1].dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await require('./tab_nav.js').goTab(page, 1);
   await sleep(400);
-  const uaTabName = await page.evaluate(() => { const t = document.querySelector('.idmp-adtab.active'); return t ? t.textContent : null; });
+  const uaTabName = await page.evaluate(() => { const t = window.IdmpGridTab.tabs().filter(x => x.active)[0]; return t ? t.name : null; });
   W(uaTabName === 'Unavailability', '§s_resourceunavailable switched to the Unavailability child tab (got ' + uaTabName + ')');
   await page.evaluate(() => { const row = document.querySelector('tr[data-ad-record="990000"] td'); if (row) row.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await sleep(300);

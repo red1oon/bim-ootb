@@ -31,7 +31,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage());
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('http://localhost:' + srv.address().port + '/erp/idempiere.html?lang=en_US', { waitUntil: 'networkidle' });
   await pg.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 });
@@ -67,7 +67,7 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   if (bsIdx < 0) { console.log('§NC2B-UI VERDICT INCONCLUSIVE no Balance Sheet record'); process.exit(2); }
   await pg.locator('.idmp-grid tbody tr').nth(bsIdx).dblclick(); await pg.waitForTimeout(900);
   if (!(await pg.locator('#idmp-inline-mount [data-col]').count())) { await hc('#idmp-toolbar [data-tb="toggle"]'); await pg.waitForTimeout(900); }
-  for (let k = 0; k < 4 && !/Balance Sheet/.test(await pg.inputValue(F('name')).catch(() => '')); k++) { await hc('#idmp-toolbar [title^="Next record"]'); await pg.waitForTimeout(700); }
+  for (let k = 0; k < 4 && !/Balance Sheet/.test(await pg.inputValue(F('name')).catch(() => '')); k++) { await pg.evaluate(() => { const b = document.querySelector('#idmp-breadcrumb [title^="Next record"]'); if (b && !b.disabled) b.click(); }); await pg.waitForTimeout(700); }
   const curName = await pg.inputValue(F('name')).catch(() => '?'); console.log('§NC2B-UI current record name=' + curName);
   const btns = await pg.$$eval('[data-proc-btn]', e => e.map(x => x.textContent.trim()));
   console.log('§NC2B-UI buttons=' + JSON.stringify(btns));
@@ -85,7 +85,8 @@ function model(start, f) {   // MYear.createStdPeriods :228-281 — month add cl
   // R1 default period
   const d = await runReport(null);
   console.log('§NC2B-UI default: C_Period_ID control=' + d.periodCtl + ' msg=' + (d.st && d.st.msg));
-  ok('R1', 'no period chosen -> TODAY\'s period ' + L.today.name + ' (legacy default == today: ' + L.defaultIsToday + ')', !!d.st && L.defaultIsToday && new RegExp('Period ' + L.today.name + '\\b').test(d.st.msg), d.st ? d.st.msg : 'no statement');
+  const today = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][new Date().getMonth()] + '-' + String(new Date().getFullYear()).slice(2);   // legacy was recorded in L.today: its rule is today's period, whatever the month
+  ok('R1', 'no period chosen -> TODAY\'s period ' + today + ' (legacy default == today: ' + L.defaultIsToday + ')', !!d.st && L.defaultIsToday && new RegExp('Period ' + today + '\\b').test(d.st.msg), d.st ? d.st.msg : 'no statement');
   ok('R1b', 'C_Period_ID parameter is a picker (SELECT)', d.periodCtl === 'SELECT');
   // R2 Jan-03 cells vs legacy T_Report
   const j = await runReport('Jan-03');

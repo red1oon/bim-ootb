@@ -32,23 +32,25 @@
     // colorOpacity (optional, color path): render the highlight colour SEE-THROUGH at this opacity
     // (transparent, depthWrite off) instead of flat opaque — the "usual mesh highlight" look so the
     // item's real material reads through it. null → opaque (legacy).
-    function _buildShapeMeshes(set, color, solidOpacity, colorOpacity, clipPlanes) {
+    function _buildShapeMeshes(set, color, solidOpacity, colorOpacity, clipPlanes, whole) {   // whole: a group selection, every element it counts (§SELECT_WHOLE)
       if (!A.scene || typeof THREE === 'undefined' || !A.ifc2three || !A.meshCache || !set || !set.size) return 0;
       // §PERF: a room/item is a handful of guids — fetch ONLY those (instant) instead of marshalling the
       // whole 122k join through sql.js (the multi-second freeze on the first sub-panel click). Big groups
       // (a storey) still use the cached full join. Threshold keeps the IN-list SQL small.
       var rows = (set.size <= 1500) ? NF._instRowsForSet(set) : NF._getInstanceRows();
       if (!rows.length) return 0;
-      var groups = {}, total = 0, missing = 0;
-      for (var i = 0; i < rows.length && total < NF._HL_CAP; i++) {
+      var groups = {}, total = 0, missing = 0, leftOut = 0, SB = window.StandinBox;
+      for (var i = 0; i < rows.length && (whole || total < NF._HL_CAP); i++) {
         var r = rows[i];
         if (r[2] == null || !set.has(r[0])) continue;
+        if (SB && SB.leftOut && SB.leftOut(r[0], A._rvtRefusedCache)) { leftOut++; continue; }   // a box the stream refused is not a shape to light up (§RVT-REFUSE-FIND)
         var hash = r[1];
-        if (!hash || !A.meshCache[hash]) { missing++; continue; }
+        if (!hash || !A.geoFor(hash)) { missing++; continue; }   // §MC_SLOT
         var key = color != null ? hash : (hash + '|' + (r[8] || '_'));
         if (!groups[key]) groups[key] = { hash: hash, rgba: r[8], ifc: r[9], els: [] };
         groups[key].els.push(r); total++;
       }
+      if (leftOut) console.log('[RP-C] §FIND_LEFT_OUT n=' + leftOut + ' of=' + set.size + ' — the stream refused these boxes, the highlight does not draw them');
       // colorOpacity set → see-through highlight that SHINES THROUGH occluders (depthTest off) so the
       // small final item stays visible even zoomed-out / behind other geometry.
       var cyan = color != null ? new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide,
@@ -58,7 +60,7 @@
       var made = 0, m4 = new THREE.Matrix4(), eu = new THREE.Euler(),
           q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
       for (var k in groups) {
-        var g = groups[k], geo = A.meshCache[g.hash];
+        var g = groups[k], geo = A.geoFor(g.hash);
         var mat;
         if (cyan) mat = cyan;
         else {
@@ -198,9 +200,28 @@
     // §RP-SHELL (option 3): a room's drawable OUTLINE is its IfcSpace volume (center+size), not a
     // mesh. Draw it as a translucent shine-through box so the Room axis shows the room MAP and a
     // selected room reads as a bright shell with its contents dimmer inside.
-    function _drawRoomShell(center, size, opacity, color) {
+    // §ROOM-OUTLINE (prompts/IMPORT_KEEPS_IFCSPACE.md §ROOM-OUTLINE, 2026-12-18; Witness W-ROOM-OUTLINE R3): a room the file states with a
+    // real footprint is drawn as that footprint extruded z0..z1 (common/room_outline.js threeGeometry, the ONE builder the witness
+    // measures), not as its bounding box — the box covered corridors / neighbours ("overly"). Geometry centred on `center` so the
+    // existing position / pulse-scale code is unchanged. No outline = the box, exactly as before.
+    var _outlineMap = null, _outlineMapDb = null;
+    function _outlineFor(guid) {
+      var RO = window.RoomOutline;
+      if (!RO || !guid) return null;
+      if (_outlineMapDb !== A.db) { _outlineMapDb = A.db; _outlineMap = RO.outlinesOf(A.dbQuery); }
+      return _outlineMap[guid] || null;
+    }
+    function _roomGeometry(center, size, outline) {
+      var RO = window.RoomOutline;
+      if (outline && RO && A.ifc2three) {
+        var g = RO.threeGeometry(THREE, outline, A.ifc2three);
+        if (g) { g.translate(-center.x, -center.y, -center.z); g.userData = { roomOutline: true }; return g; }
+      }
+      return new THREE.BoxGeometry(size.x, size.y, size.z);
+    }
+    function _drawRoomShell(center, size, opacity, color, outline) {
       if (!A.scene || typeof THREE === 'undefined') return null;
-      var geo = new THREE.BoxGeometry(size.x, size.y, size.z);
+      var geo = _roomGeometry(center, size, outline);
       var mat = new THREE.MeshBasicMaterial({ color: color || 0x4fc3f7, transparent: true,
         opacity: opacity, depthWrite: false, side: THREE.DoubleSide });
       var mesh = new THREE.Mesh(geo, mat);
@@ -262,9 +283,11 @@
       if (!A.scene || typeof THREE === 'undefined') return;
       _clearRoomCuboid();
       var myPulse = ++_pulseId;
+      var _ol = _outlineFor(roomGuid);   // §ROOM-OUTLINE: the selected room's real footprint, when the file states one
+      console.log('[RP-TA] §ROOM_MARK guid=' + roomGuid + ' shape=' + (_ol ? 'outline' : 'box') + ' boxArea=' + (size.x * size.z).toFixed(2) + (_ol && window.RoomOutline ? ' outlineArea=' + window.RoomOutline.area(_ol).toFixed(2) : ''));
       var cc = _categoryColor(category); // §ROOM_LENS_TAXONOMY: selected room reads as a BRIGHTER
       // version of its own category color (purple/blue/dark), not a 4th unrelated fixed hue.
-      var boxGeo = new THREE.BoxGeometry(size.x, size.y, size.z);
+      var boxGeo = _roomGeometry(center, size, _ol);
       var FILL_GLOW_RATIO = 0.9; // §FILL-SHINE-THROUGH: dim layer = 90% of the crisp layer's opacity
       var glowMat = new THREE.MeshBasicMaterial({ color: cc.fill, transparent: true, opacity: 0.5 * FILL_GLOW_RATIO,
         depthWrite: false, depthTest: false, side: THREE.DoubleSide });
@@ -501,9 +524,10 @@
           else if (RH && RH.classifyKitchen && RH.classifyKitchen(g.label)) category = 'kitchen';
           else if (RH && RH.classifyBedroom && RH.classifyBedroom(g.label)) category = 'bedroom';
           else if (utilityShellGuids[lg]) category = 'utilities';
+          var _gOl = g.rects.length === 1 ? _outlineFor(g.guid) : null;   // §ROOM-OUTLINE
           g.rects.forEach(function(rc) {
             var c = A.ifc2three(rc.cx, rc.cy, rc.cz);
-            out.push({ guid: g.guid, name: g.name, category: category,
+            out.push({ guid: g.guid, name: g.name, category: category, outline: _gOl,
               center: new THREE.Vector3(c.x, c.y, c.z),
               size: new THREE.Vector3(Math.max(rc.sx || 0.3, 0.3), Math.max(rc.sz || 0.3, 0.3), Math.max(rc.sy || 0.3, 0.3)) });
           });
@@ -587,7 +611,7 @@
       // Draw one shell per sub-rect (their union IS the room's real footprint) but count ROOMS by
       // distinct guid — same "N rects = ONE logical room" convention W-ROOM-FILL/W-HBA-MULTIRECT
       // already proved for hba_lens.js's outline drawing.
-      var rooms = {}, catCounts = {}, synCount = 0;
+      var rooms = {}, catCounts = {}, synCount = 0, outlineShells = 0;
       vols.forEach(function(v) {
         var fillColor = _categoryColor(v.category).fill;
         // §SYNTHETIC-HONESTY (WalkerDoctrine §14: a computed/approximate room must never be
@@ -595,7 +619,8 @@
         // FAINTER than a real extracted IfcSpace, so the wash itself signals data provenance.
         var syn = /^RM_/.test(v.guid || '') || /^\s*≈/.test(v.name || '');
         if (syn) synCount++;
-        var mesh = _drawRoomShell(v.center, v.size, syn ? 0.06 : 0.12, fillColor);
+        var mesh = _drawRoomShell(v.center, v.size, syn ? 0.06 : 0.12, fillColor, v.outline);
+        if (v.outline) outlineShells++;
         if (mesh) NF._roomBoxes.push({ guid: v.guid, name: v.name, mesh: mesh, center: v.center, size: v.size, category: v.category, synthetic: syn });
         rooms[v.guid] = true;
         catCounts[v.category] = (catCounts[v.category] || 0) + 1;
@@ -606,7 +631,7 @@
         ' utilities=' + (catCounts.utilities || 0) + ' | synthetic=' + synCount + ' real=' + (vols.length - synCount));
       if (A.markDirty) A.markDirty();
       console.log('[RP-TA] §ROOM_LENS mode=shell rooms=' + Object.keys(rooms).length +
-        ' shells=' + NF._roomBoxes.length + ' (all rooms shine-through; building ghost=0.12)');
+        ' shells=' + NF._roomBoxes.length + ' outlineShells=' + outlineShells + ' (all rooms shine-through; building ghost=0.12)');
       console.log('[RP-TA] §PERF_PROBE _roomLensOn total_ms=' + ((performance && performance.now) ? (performance.now() - _rlT0).toFixed(1) : '?')); // §13
     }
 

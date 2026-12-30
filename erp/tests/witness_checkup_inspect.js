@@ -30,7 +30,7 @@ const serve = (mut) => new Promise((r) => { const s = http.createServer((req, re
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); res.end(b); }); }); s.listen(0, () => r(s)); });
 async function newRow(pg) { await pg.click('#idmp-toolbar [data-tb="new"]'); await pg.waitForSelector('#idmp-inline-mount .cfrow', { timeout: 15000 }); await pg.waitForTimeout(1200); }
 async function lineForm(pg) {
-  await pg.click('#idmp-tabstrip >> text=Order Line', { timeout: 10000 }); await pg.waitForTimeout(1500); await newRow(pg);
+  await require('./tab_nav.js').goTab(pg, 'Order Line'); await pg.waitForTimeout(1500); await newRow(pg);
   await pg.selectOption('#idmp-inline-mount [data-col="m_product_id"]', String(PRODUCT)); await pg.waitForTimeout(1500);
   const q = await pg.$('#idmp-inline-mount [data-col="qtyentered"]'); if (q) { await q.fill('1'); await q.evaluate((e) => e.dispatchEvent(new Event('change', { bubbles: true }))); }
   await pg.waitForTimeout(800);
@@ -38,7 +38,7 @@ async function lineForm(pg) {
 async function save(pg) { await pg.click('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(3000); return pg.evaluate(() => { const s = document.getElementById('idmp-status-main'); return { text: s ? s.textContent : null, err: s ? s.getAttribute('data-error') : null }; }); }
 const resultRows = (pg) => pg.evaluate(() => [].map.call(document.querySelectorAll('.idmp-procresult .pl-row'), (r) => ({ t: r.textContent, follow: [].map.call(r.querySelectorAll('a.pl-follow'), (a) => a.textContent) })));
 async function runDoctor(pg) {
-  await pg.evaluate(() => { const f = document.getElementById('idmp-menu-filter'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(800);
+  await pg.evaluate(() => { const f = document.getElementById('idmp-search'); f.value = 'SQL Doctor'; f.dispatchEvent(new Event('input', { bubbles: true })); }); await W(800);
   await pg.evaluate(() => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && /^\W*SQL Doctor$/.test(e.textContent.trim())); if (r) r.click(); }); await W(1500);
   await pg.evaluate(() => { const b = [].find.call(document.querySelectorAll('.idmp-procpane button'), (x) => /^run$/i.test(x.textContent.trim())); if (b) b.click(); });
   await pg.waitForSelector('.idmp-procresult .pl-row', { timeout: 120000 }).catch(() => {}); await W(1500);

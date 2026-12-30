@@ -1,0 +1,146 @@
+{
+ "source": "buildings/Duplex_extracted.db",
+ "elements": 1193,
+ "classes": [
+  {
+   "ifc_class": "IfcBeam",
+   "count": 8,
+   "discipline": "STR",
+   "sample_guid": "2OrWItJ6zAwBNp0OUxK$8W",
+   "sample_name": "M_W-Wide Flange:W410X60:W410X60:208949"
+  },
+  {
+   "ifc_class": "IfcCovering",
+   "count": 13,
+   "discipline": "ARC",
+   "sample_guid": "3bXiCStxP6Fgxdej$yc503",
+   "sample_name": "Compound Ceiling:Gypsum Board:187462"
+  },
+  {
+   "ifc_class": "IfcDoor",
+   "count": 14,
+   "discipline": "ARC",
+   "sample_guid": "1aj$VJZFn2TxepZUBcKp$i",
+   "sample_name": "M_Single-Flush:0762 x 2032mm:0762 x 2032mm:203720"
+  },
+  {
+   "ifc_class": "IfcFlowController",
+   "count": 14,
+   "discipline": "MEP",
+   "sample_guid": "09MuOLFfP2PBERh1jIFpIW",
+   "sample_name": "M_Ball Valve - 50-150 mm:50 mm:50 mm:578607"
+  },
+  {
+   "ifc_class": "IfcFlowFitting",
+   "count": 358,
+   "discipline": "MEP",
+   "sample_guid": "00BuoG3xf1n8QElM_9VYaq",
+   "sample_name": "M_Elbow - Generic:Elbow - Generic:Elbow - Generic:582978"
+  },
+  {
+   "ifc_class": "IfcFlowSegment",
+   "count": 427,
+   "discipline": "MEP",
+   "sample_guid": "0$LNoCntTAthq5oMj33Z8K",
+   "sample_name": "Pipe Types:Waste:582956"
+  },
+  {
+   "ifc_class": "IfcFlowTerminal",
+   "count": 105,
+   "discipline": "ELEC",
+   "sample_guid": "02A38ateT5NgmAdzUlg9_5",
+   "sample_name": "M_Water Closet - Flush Tank:Private - 6.1 Lpf:Private - 6.1 Lpf:582915"
+  },
+  {
+   "ifc_class": "IfcFooting",
+   "count": 7,
+   "discipline": "STR",
+   "sample_guid": "0kF45Qs8L9PAM9kmb1lT2B",
+   "sample_name": "Wall Foundation:Bearing Footing - 900 x 300:186632"
+  },
+  {
+   "ifc_class": "IfcFurnishingElement",
+   "count": 61,
+   "discipline": "ARC",
+   "sample_guid": "0iEHWY1$XA8eQeeULq4ien",
+   "sample_name": "M_Upper Cabinet-Double Door-Wall:1000mm:1000mm:192610"
+  },
+  {
+   "ifc_class": "IfcMember",
+   "count": 4,
+   "discipline": "STR",
+   "sample_guid": "01KzA4SPn5IOODwLEb5RNY",
+   "sample_name": "Stair:Residential - 200mm Max Riser 250mm Tread:198878:1"
+  },
+  {
+   "ifc_class": "IfcOpeningElement",
+   "count": 50,
+   "discipline": "ARC",
+   "sample_guid": "0c3kWfbRLERxKStRVifSpJ",
+   "sample_name": "Basic Roof:Live Roof over Wood Joist Flat Roof:184483:3"
+  },
+  {
+   "ifc_class": "IfcRailing",
+   "count": 4,
+   "discipline": "ARC",
+   "sample_guid": "0wkEuT1wr1kOyafLY4v_PH",
+   "sample_name": "Railing:1100mm Guard Rail:151166"
+  },
+  {
+   "ifc_class": "IfcRoof",
+   "count": 1,
+   "discipline": "ARC",
+   "sample_guid": "0jf0rYHfX3RAB3bSIRjmxl",
+   "sample_name": "Basic Roof:Live Roof over Wood Joist Flat Roof:184483"
+  },
+  {
+   "ifc_class": "IfcSlab",
+   "count": 21,
+   "discipline": "ARC",
+   "sample_guid": "1CZILmCaHETO8tf3SgGEWh",
+   "sample_name": "Floor:150mm Exterior Slab on Grade:216507"
+  },
+  {
+   "ifc_class": "IfcSpace",
+   "count": 21,
+   "discipline": "ARC",
+   "sample_guid": "0BTBFw6f90Nfh9rP1dlXr$",
+   "sample_name": "Kitchen"
+  },
+  {
+   "ifc_class": "IfcStair",
+   "count": 2,
+   "discipline": "ARC",
+   "sample_guid": "0wkEuT1wr1kOyafLY4v_O1",
+   "sample_name": "Stair:Residential - 200mm Max Riser 250mm Tread:151086"
+  },
+  {
+   "ifc_class": "IfcStairFlight",
+   "count": 2,
+   "discipline": "ARC",
+   "sample_guid": "1oKjKg9PD3fP1iIwXLh3lK",
+   "sample_name": "Stair:Residential - 200mm Max Riser 250mm Tread:151086:1"
+  },
+  {
+   "ifc_class": "IfcWall",
+   "count": 1,
+   "discipline": "ARC",
+   "sample_guid": "2O2Fr$t4X7Zf8NOew3FKau",
+   "sample_name": "Basic Wall:Party Wall - CMU Residential Unit Dimising Wall:143239"
+  },
+  {
+   "ifc_class": "IfcWallStandardCase",
+   "count": 56,
+   "discipline": "ARC",
+   "sample_guid": "0dxE1Sy6nDqfpDb5vIMN_Z",
+   "sample_name": "Basic Wall:Interior - Furring (152 mm Stud):194166"
+  },
+  {
+   "ifc_class": "IfcWindow",
+   "count": 24,
+   "discipline": "ARC",
+   "sample_guid": "1Eo2$BaHX42AEkDvQQDocD",
+   "sample_name": "M_Skylight:1180 x 1170mm:1180 x 1170mm:185337"
+  }
+ ]
+}

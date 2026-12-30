@@ -59,12 +59,16 @@ var RAW = { products: EXP.sets['product.product'].length, accounts: EXP.sets['ac
     await pg.waitForSelector('#idmp-login-users .idmp-login-user', { timeout: 15000 });
     if (!await clickNm('#idmp-login-users .idmp-login-user', user)) throw new Error('login: no user "' + user + '"'); await pg.waitForSelector('#idmp-login-step2:visible');
     if (role != null) { try { await pg.selectOption('#idmp-login-role', String(role)); } catch (e) {} }
+    await require('./signin_org.js').chooseOwnOrg(pg, client);
     await pg.evaluate(function () { document.getElementById('idmp-login-ok').click(); });
     await pg.waitForFunction(function () { return document.querySelector('#idmp-tree') && document.querySelector('#idmp-tree').children.length > 0 && document.getElementById('idmp-login').style.display === 'none'; }, null, { timeout: 60000 }); await sleep(1500);
   }
-  function dupScan(pg) { return pg.evaluate(function () { var out = []; var ts = window.__idmpDb.exec("SELECT name FROM sqlite_master WHERE type='table'")[0].values.map(function (v) { return v[0]; });
+  // a repeated record = two rows with one key. The key is the dictionary's: the IsKey column, or for a table without one its IsParent columns (AD_ChangeLog: session + column + id, legacy's own
+  //   primary key, migration/iD11 202406131736_IDEMPIERE-6169.sql: one save of several columns shares its AD_ChangeLog_ID, PO.java:3095-3309)
+  function dupScan(pg) { return pg.evaluate(function () { var keys = {}, par = {}, out = [], q0 = window.__idmpDb.exec("SELECT lower(t.tablename), lower(c.columnname), c.iskey, c.isparent FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE c.isactive='Y' AND (c.iskey='Y' OR c.isparent='Y')");
+    (q0.length ? q0[0].values : []).forEach(function (v) { var m = v[2] === 'Y' ? keys : par, l = m[v[0]] = m[v[0]] || []; if (l.indexOf(v[1]) < 0) l.push(v[1]); }); var ts = window.__idmpDb.exec("SELECT name FROM sqlite_master WHERE type='table'")[0].values.map(function (v) { return v[0]; });
     ts.forEach(function (t) { try { var cols = window.__idmpDb.exec('PRAGMA table_info(' + t + ')')[0].values.map(function (v) { return v[1]; }), pk = t + '_id'; if (cols.indexOf(pk) < 0) return;
-      var r = window.__idmpDb.exec('SELECT count(*), count(DISTINCT ' + pk + ') FROM ' + t)[0].values[0]; if (r[0] !== r[1]) out.push(t + ':' + r[0] + '/' + r[1]); } catch (e) {} }); return out; }); }
+      var kc = keys[t.toLowerCase()] || par[t.toLowerCase()] || [pk]; if (kc.indexOf(pk) < 0) kc = [pk]; var r = window.__idmpDb.exec('SELECT (SELECT count(*) FROM ' + t + '), (SELECT count(*) FROM (SELECT DISTINCT ' + kc.join(',') + ' FROM ' + t + '))')[0].values[0]; if (r[0] !== r[1]) out.push(t + ':' + r[0] + '/' + r[1]); } catch (e) {} }); return out; }); }
   async function sw(pg, client, user, role) { await pg.evaluate(function () { document.getElementById('idmp-switch-btn').click(); }); await pg.waitForSelector('#idmp-login-clients .idmp-login-user', { timeout: 20000 }); await sleep(1200); await login(pg, client, user, role); await sleep(2500); }
   // read the tenant's rows back: ModelLayer.run over the tip (bundle + this session's committed op groups), the same read OFL uses
   function Q(pg, sql, p) { return pg.evaluate(function (a) { return new Promise(function (res) { window.__crud.modelRun({ table: 'c_bpartner', timing: 'PROCESS', fn: function (trx) { try { res(trx.q(a[0], a[1] || [])); } catch (e) { res({ err: String(e.message) }); } return { ok: true }; } }, function () {}); }); }, [sql, p || []]); }

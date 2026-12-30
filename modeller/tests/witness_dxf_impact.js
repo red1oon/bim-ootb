@@ -32,10 +32,15 @@ lines.filter(l => /§IMPACT_RANK/.test(l)).forEach(l => console.log('  ' + l));
 const total = extra => { const r = C.run(args(extra), () => {}); return { t: r.bill.totals.amount, n: r.out.gate.R.els.length }; }, b = total([]);
 // I1
 const top2 = I.active.slice(0, 2).map(r => r.key), d = k => { const r = I.rows.find(x => x.key === k); return r.top; };
-const s = total(['--choice', 'synth.slab.thickness=' + d('synth.slab.thickness').option]), p = total(['--choice', 'section.spacing=' + d('section.spacing').option]);
-ok('I1 RANK top two = ' + top2.join(', ') + '; their deltas = an independent run with that one choice (' + d('synth.slab.thickness').dBill.toFixed(2) + ' / ' + d('section.spacing').dBill.toFixed(2) + ' BDT)',
-  top2[0] === 'synth.slab.thickness' && top2[1] === 'section.spacing' && Math.abs((s.t - b.t) - d('synth.slab.thickness').dBill) < 1e-6 && Math.abs((p.t - b.t) - d('section.spacing').dBill) < 1e-6 && (p.n - b.n) === d('section.spacing').dBodies,
-  'independent ' + (s.t - b.t).toFixed(2) + ' / ' + (p.t - b.t).toFixed(2) + ' bodies ' + (p.n - b.n));
+// §D116.1 / nightly 2026-12-12: the registry gained the building TYPES (§D118: presets that replace base values), so `building.type` is a ranked setting whose best option moves the bill by exactly what the
+// preset's own values move (here the same -262,674.57 as section.spacing's). The claim is the INVARIANT, not two hard-coded names: whatever the top two active rows are, each row's delta = an independent
+// run with that one choice; the big one is the slab thickness; section.spacing stays active and its delta is its independent run's too (the ranking comes from measuring, never from a hand list).
+const indep = k => { const r = d(k); const t = total(['--choice', k + '=' + r.option]); return { dBill: t.t - b.t, dBodies: t.n - b.n, row: r }; };
+const ind2 = top2.map(indep), sp = indep('section.spacing'), activeKeys = I.active.map(r => r.key);
+ok('I1 RANK top two = ' + top2.join(', ') + '; each delta = an independent run with that one choice (' + top2.map((k, i) => d(k).dBill.toFixed(2) + ' vs ' + ind2[i].dBill.toFixed(2)).join(' / ') + ' BDT); section.spacing ' + d('section.spacing').dBill.toFixed(2) + ' vs ' + sp.dBill.toFixed(2),
+  top2.length === 2 && top2[0] === 'synth.slab.thickness' && ind2.every(x => Math.abs(x.dBill - x.row.dBill) < 1e-6 && x.dBill !== 0) && Math.abs(Math.abs(d(top2[0]).dBill) - Math.abs(d(top2[1]).dBill)) > 0 &&
+  activeKeys.includes('section.spacing') && Math.abs(sp.dBill - d('section.spacing').dBill) < 1e-6 && sp.dBodies === d('section.spacing').dBodies,
+  'independent ' + ind2.map(x => x.dBill.toFixed(2)).join(' / ') + ' ; section.spacing ' + sp.dBill.toFixed(2) + ' bodies ' + sp.dBodies);
 // I2
 const inert = I.inert.map(r => r.key).sort();
 ok('I2 INERT ' + inert.length + ' settings move nothing (' + inert.join(', ') + '): every try 0 on bill, weight, bodies; every active row moves at least one',

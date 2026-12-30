@@ -27,37 +27,41 @@ const adv = (r, c) => ((r.verdict || {}).advisory || []).filter(x => x.code === 
 const blk = r => JSON.stringify(((r.verdict || {}).blocking || []).reduce((o, x) => { o[x.code] = (o[x.code] || 0) + 1; return o; }, {}));
 const r6 = v => Math.round(v * 1e6) / 1e6, hd = r => adv(r, 'GAP:heights_defaulted').map(x => x.detail.setting).sort();
 const show = o => o ? o.params.kind + ' sill=' + o.params.sill + ' h=' + o.params.height + ' src=' + o.params.height_source + (o.params.kind_evidence ? ' ev=' + JSON.stringify(o.params.kind_evidence) : '') : 'missing';
-const KX = km ? Number(km[1]) : NaN, KY = km ? Number(km[2]) : NaN;
 
 // E0 not vacuous: the evidence the switches would override exists
-const A = run(), d70 = byH(A, 70), w69 = byH(A, 69);
-ok('E0 not vacuous: door 70 = 2.275 schedule, window 69 = sill 1.312 / height 1.01 elevation, the inferred marking present', !!km && d70.length === 1 && r6(d70[0].params.height) === 2.275 && d70[0].params.height_source === 'schedule' &&
-  w69.length === 1 && r6(w69[0].params.sill) === 1.312 && r6(w69[0].params.height) === 1.01 && w69[0].params.from_elevation === true, '70: ' + show(d70[0]) + ' | 69: ' + show(w69[0]));
+// the two openings are found by the EVIDENCE they carry, not by a fixed handle: regenerating the sample (bim-ootb #3916) renumbered the garage door 70 -> 72 (nightly 2026-12-12, same class as #3963)
+const A = run();
+const KX = km ? Number(km[1]) : NaN, KY = km ? Number(km[2]) : NaN;   // the @KIND=door,inferred marking sits at the garage door
+const dist = o => { const h = o.params.hinge || [1e9, 1e9]; return Math.hypot(h[0] * 1000 - KX, h[1] * 1000 - KY); };
+const gd = after(A).filter(o => o.params.kind === 'door' && r6(o.params.height) === 2.275 && o.params.height_source === 'schedule').sort((a, b) => dist(a) - dist(b))[0], gw = after(A).find(o => o.params.kind === 'window' && r6(o.params.sill) === 1.312 && o.params.from_elevation === true);
+const HD = gd ? String(gd.params.handle) : '?', HW = gw ? String(gw.params.handle) : '?', d70 = byH(A, HD), w69 = byH(A, HW);
+ok('E0 not vacuous: the garage door = 2.275 schedule, the garage window = sill 1.312 / height 1.01 elevation, the inferred marking present', !!km && d70.length === 1 && r6(d70[0].params.height) === 2.275 && d70[0].params.height_source === 'schedule' &&
+  w69.length === 1 && r6(w69[0].params.sill) === 1.312 && r6(w69[0].params.height) === 1.01 && w69[0].params.from_elevation === true, 'door ' + HD + ': ' + show(d70[0]) + ' | window ' + HW + ': ' + show(w69[0]));
 const base = blk(A);
 
 // E1 door -> window keeps the door's extent
-const B = run(t => addAt(t, '@KIND=window', KX, KY)), w70 = byH(B, 70)[0], rowB = adv(B, 'GAP:kind_evidence');
-const itB = rowB[0] && (rowB[0].detail.items || []).find(i => String(i.handle) === '70');
+const B = run(t => addAt(t, '@KIND=window', KX, KY)), w70 = byH(B, HD)[0], rowB = adv(B, 'GAP:kind_evidence');
+const itB = rowB[0] && (rowB[0].detail.items || []).find(i => String(i.handle) === HD);
 ok('E1 @KIND=window at door 70: window sill 0 / height 2.275 kind_evidence (from door, schedule); one kind_evidence row naming it; heights_defaulted rows = the unswitched sample\'s (the §L56 sill-only window.height row only: no row for this opening); blocking as unswitched',
   !!w70 && w70.params.kind === 'window' && r6(w70.params.sill) === 0 && r6(w70.params.height) === 2.275 && w70.params.height_source === 'kind_evidence' && w70.params.kind_evidence && w70.params.kind_evidence.from === 'door' && w70.params.kind_evidence.source === 'schedule' &&
   rowB.length === 1 && !!itB && JSON.stringify(hd(B)) === JSON.stringify(hd(A)) && blk(B) === base,
   show(w70) + ' rows=' + rowB.length + ' item=' + JSON.stringify(itB) + ' hd=' + hd(B) + ' (unswitched ' + hd(A) + ') blocking=' + blk(B) + ' (base ' + base + ')');
-const BF = run(t => addAt(t, '@KIND=window', KX, KY), { DXF_NO_KIND_EVIDENCE: '1' }), w70f = byH(BF, 70)[0];
+const BF = run(t => addAt(t, '@KIND=window', KX, KY), { DXF_NO_KIND_EVIDENCE: '1' }), w70f = byH(BF, HD)[0];
 ok('E1-F DXF_NO_KIND_EVIDENCE=1: the §L59 defaults (0.9 / 1.2 default, both heights_defaulted rows), no kind_evidence row',
   !!w70f && r6(w70f.params.sill) === 0.9 && r6(w70f.params.height) === 1.2 && w70f.params.height_source === 'default' && hd(BF).includes('window.sill') && hd(BF).includes('window.height') && !adv(BF, 'GAP:kind_evidence').length,
   show(w70f) + ' hd=' + hd(BF) + ' rows=' + adv(BF, 'GAP:kind_evidence').length);
 
 // E2 window -> door keeps the window's head
 const Wb = w69[0] ? w69[0].params.bbox : [0, 0, 0, 0], cx = r6((Wb[0] + Wb[2]) / 2 * 1000), cy = r6((Wb[1] + Wb[3]) / 2 * 1000);
-const C = run(t => addAt(t, '@KIND=door', cx, cy)), d69 = byH(C, 69)[0], itC = (adv(C, 'GAP:kind_evidence')[0] || { detail: {} }).detail.items || [];
+const C = run(t => addAt(t, '@KIND=door', cx, cy)), d69 = byH(C, HW)[0], itC = (adv(C, 'GAP:kind_evidence')[0] || { detail: {} }).detail.items || [];
 ok('E2 @KIND=door at window 69: a door of height 2.322 (= 1.312 + 1.01) kind_evidence (from window, elevation); the row lists it; heights_defaulted rows = the unswitched sample\'s (no door.height)',
   !!d69 && d69.params.kind === 'door' && r6(d69.params.height) === 2.322 && d69.params.height_source === 'kind_evidence' && d69.params.kind_evidence && d69.params.kind_evidence.from === 'window' && d69.params.kind_evidence.source === 'elevation' &&
-  itC.some(i => String(i.handle) === '69') && JSON.stringify(hd(C)) === JSON.stringify(hd(A)), show(d69) + ' items=' + JSON.stringify(itC) + ' hd=' + hd(C));
-const CF = run(t => addAt(t, '@KIND=door', cx, cy), { DXF_NO_KIND_EVIDENCE: '1' }), d69f = byH(CF, 69)[0];
+  itC.some(i => String(i.handle) === HW) && JSON.stringify(hd(C)) === JSON.stringify(hd(A)), show(d69) + ' items=' + JSON.stringify(itC) + ' hd=' + hd(C));
+const CF = run(t => addAt(t, '@KIND=door', cx, cy), { DXF_NO_KIND_EVIDENCE: '1' }), d69f = byH(CF, HW)[0];
 ok('E2-F DXF_NO_KIND_EVIDENCE=1: door.height 2.1 default', !!d69f && r6(d69f.params.height) === 2.1 && d69f.params.height_source === 'default', show(d69f));
 
 // E3 no evidence -> defaults: the garage door's schedule entry removed, then switched to a window
-const D = run(t => addAt(t.replace(SCHED_RE, '\n'), '@KIND=window', KX, KY)), w70d = byH(D, 70)[0];
+const D = run(t => addAt(t.replace(SCHED_RE, '\n'), '@KIND=window', KX, KY)), w70d = byH(D, HD)[0];
 ok('E3 the door\'s @SCHEDULE entry removed (no measured extent) + @KIND=window: 0.9 / 1.2 default, no kind_evidence row', SCHED_RE.test(T0['plan_eg.dxf']) && !!w70d && r6(w70d.params.sill) === 0.9 && r6(w70d.params.height) === 1.2 && w70d.params.height_source === 'default' && !adv(D, 'GAP:kind_evidence').length,
   show(w70d) + ' rows=' + adv(D, 'GAP:kind_evidence').length);
 

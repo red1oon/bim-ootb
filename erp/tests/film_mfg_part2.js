@@ -27,7 +27,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
   const port = server.address().port, base = 'http://localhost:' + port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 4 / 3 }); await ctx.addInitScript(CURSOR);
-  const page = await ctx.newPage();
+  const page = await require('./pin_tree.js')(ctx.newPage());
   page.on('console', m => PAGELOG.push(m.text())); page.on('pageerror', e => PAGELOG.push('PAGEERR ' + e)); page.on('dialog', async d => { PAGELOG.push('DIALOG ' + d.message()); await d.accept(); });
   const fact = (k, v) => say('§ERP_FILM_FACT ' + k + '=' + String(v).replace(/\s+/g, ' ').slice(0, 400));
   const lastLog = (n, re) => PAGELOG.slice(n).filter(l => re.test(l)).pop() || '';
@@ -175,7 +175,7 @@ const CURSOR = `(() => { const go = () => { if (document.getElementById('__fc'))
 
     // ═══ Q4 Save, then Complete (the legacy toolbar and DocAction - §40: no lens bar) ═══
     await beat('q4', 'Save, then Complete');
-    const nSC = PAGELOG.length; await hclick('#idmp-toolbar [data-tb="save"]'); await page.waitForSelector('[data-doc-action="CO"]', { timeout: 20000 }); await pace(1200); await hclick('[data-doc-action="CO"]');
+    const nSC = PAGELOG.length; await hclick('#idmp-toolbar [data-tb="save"]'); await page.waitForSelector(require('./doc_action.js').BTN, { timeout: 20000 }); await pace(1200); await require('./doc_action.js').run(page, 'CO', { click: hclick });
     let o = null; for (let i = 0; i < 60; i++) { o = (await tip('SELECT pp_order_id AS id, documentno, qtyordered, docstatus FROM pp_order WHERE pp_order_id<0 ORDER BY pp_order_id ASC LIMIT 1'))[0]; if (o && o.docstatus === 'CO') break; await page.waitForTimeout(200); }
     await hold(DRY ? 600 : 1500);
     fact('order.complete', JSON.stringify(o) + ' | ' + (PAGELOG.slice(nSC).filter(l => /§MODEL-DOCACTION table=pp_order/.test(l)).pop() || ''));

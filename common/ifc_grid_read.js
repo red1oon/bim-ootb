@@ -5,7 +5,8 @@
 // Two callers, one reader: modeller/dxf2bim/ifc_extract_core.js (route=open) and viewer/import_worker.js (route=import).
 // Each caller passes its OWN frame (opts.lengthScale, opts.scaleOut, opts.offset), so a row sits in that route's element_transforms frame.
 // Axis curves are in the IfcGrid's ObjectPlacement; the whole IfcLocalPlacement chain (location + Axis/RefDirection, recursively) is applied.
-// Curves read: IfcPolyline (first and last point) and IfcTrimmedCurve over IfcLine. Anything else is skipped and counted.
+// Curves read: IfcPolyline (first and last point), IfcTrimmedCurve over IfcLine, and IfcIndexedPolyCurve made of straight runs only (first and last point of its walk;
+//   bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D "M2D-GRID-1": the curve a .rvt-opened model's grid axes arrive as). Anything else, and any indexed curve with an arc, is skipped and counted.
 (function (root) {
   'use strict';
   function ref(v) { return (v && typeof v === 'object' && 'value' in v) ? v.value : v; }
@@ -60,6 +61,20 @@
         var pts = c.Points || [];
         if (pts.length < 2) return null;
         return [pointOf(pts[0]), pointOf(pts[pts.length - 1])];
+      }
+      if (c.type === T.IFCINDEXEDPOLYCURVE) {   // Points = IfcCartesianPointList2D / 3D (CoordList, 1-based indices); Segments absent = one run through every point
+        var pl = line(c.Points), cl = pl && pl.CoordList, segs = c.Segments;
+        if (!cl || cl.length < 2) return null;
+        var first = 1, last = cl.length;
+        if (segs && segs.length) {
+          for (var si = 0; si < segs.length; si++) {   // an arc's two ends are not the ends of a straight axis: not read (counted by the caller)
+            var sg = segs[si], nm = sg && sg.constructor ? String(sg.constructor.name) : '';
+            if (!sg || !sg.value || sg.value.length < 2 || /arc/i.test(nm)) return null;
+          }
+          first = Number(segs[0].value[0]); var lv = segs[segs.length - 1].value; last = Number(lv[lv.length - 1]);
+        }
+        if (!(first >= 1 && last >= 1 && first <= cl.length && last <= cl.length) || first === last) return null;
+        return [pad3(cl[first - 1]), pad3(cl[last - 1])];
       }
       if (c.type === T.IFCTRIMMEDCURVE) {
         var b = line(c.BasisCurve);

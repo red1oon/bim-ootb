@@ -20,6 +20,9 @@
  *   §GRID_BBOX      — building envelope from DB
  *   §GRID_LINE      — each grid line created
  *   §GRID_ZOOM      — zoom-to-grid action
+ *   §GRID_SHOWN     — bubbles, figures and marks shown / hidden by the density rule when a view is entered
+ *   §PLAN_CAPTION   — the caption of the view in place
+ *   §PLAN_OUTLINE_DRAWN — the outlines of what lies below a plan's cut are in the scene (vertices added)
  *   §GRID_INIT      — setup/failure
  */
 function setupGridOverlay(APP) {
@@ -35,10 +38,14 @@ function setupGridOverlay(APP) {
   var selectedLabel = null;    // currently highlighted grid label
   var lineMeshes = {};         // label -> { line, v0, v1 }
   var bubbleScale = 1.0;       // computed from building size
+  var outlineRun = 0;          // the outline job in hand; a new view or leaving 2D drops the one before
+  var shownCount = null;       // what the density rule last showed and hid
   var envCache = null;         // cached building envelope
   var zoomAnim = null;         // current zoom animation ID (for cancellation)
   var savedSections = [];      // rows from saved_sections table
   var currentPanelGrids = null; // last grids passed to buildPanel (ground or scissors)
+  var viewStoreys = [];         // the storey list the listed plans were computed from (loadViewRows)
+  var floorsAskedDb = null;     // the opened model the room routine was last asked for floors (askFloorsFromRooms: once per model)
 
   // View state is managed by GridViews (grid_views.js)
 
@@ -49,69 +56,80 @@ function setupGridOverlay(APP) {
   var PANEL_ID = 'grid-overlay-panel';
   var BUBBLE_MAX_SCREEN_FRAC = 0.035; // max 3.5% of smaller screen dimension
 
-  // ── Storey-aware cut height ────────────────────────────────────────
+  // ── The view rows (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D, SPEC M2D-LOCK-ROW) ──
+  // The panel lists rows of model_views (common/model_views.js); a view's camera, cut and drawing rules are read from its row.
+  var viewRows = [];           // the rows the panel lists
 
-  /** Use detectStoreys() to find actual storey floor elevations instead of fixed offsets.
-   *  floor → lowest storey + 1.2m, floor1 → second storey + 1.2m
-   *  +1.2m clears typical slab thickness (0.15–0.3m) and cuts through walls cleanly */
-  function computeStoreyAwareCutZ(mode) {
-    if (!A.db || typeof SectionCut === 'undefined' || !SectionCut.detectStoreys) return null;
-    var storeys = SectionCut.detectStoreys(A.db);
-    if (!storeys.length) return null;
-    var CUT_ABOVE = 1.2; // metres above storey floor — clears slabs
-    // Filter out storeys with very few elements (e.g. "Ground Floor" with 1 element)
-    var significant = storeys.filter(function(s) { return s.elementCount >= 5; });
-    if (!significant.length) significant = storeys;
-
-    // §GRID_STOREY door-aware ranking — Bug #1 fix.
-    // Sub-grade element clusters (foundations, piles) pass elementCount≥5 but have no doors.
-    // Habitable storeys always have doors. Rank by door count (desc) then by floorZ (asc).
-    var storeyDoorCounts = {};
-    try {
-      var dr = A.db.exec(
-        "SELECT m.storey, COUNT(*) FROM elements_meta m " +
-        "WHERE m.ifc_class IN ('IfcDoor','IfcDoorStandardCase') " +
-        "AND m.storey IS NOT NULL GROUP BY m.storey"
-      );
-      if (dr.length && dr[0].values.length) {
-        for (var di = 0; di < dr[0].values.length; di++) {
-          storeyDoorCounts[dr[0].values[di][0]] = Number(dr[0].values[di][1]);
-        }
-      }
-    } catch (e) { /* no door metadata — fall back to floorZ order */ }
-
-    var hasDoorData = Object.keys(storeyDoorCounts).length > 0;
-    if (hasDoorData) {
-      significant = significant.slice().sort(function(a, b) {
-        var da = storeyDoorCounts[a.name] || 0;
-        var db2 = storeyDoorCounts[b.name] || 0;
-        if (da !== db2) return db2 - da; // more doors first
-        return a.floorZ - b.floorZ;      // then lower floor first
-      });
-      log('§GRID_STOREY door-aware sort storeyDoors=' + JSON.stringify(storeyDoorCounts));
-    }
-
-    if (mode === 'floor') {
-      var cutZ = significant[0].floorZ + CUT_ABOVE;
-      log('§GRID_STOREY GF cutZ=' + cutZ.toFixed(2) + ' storey="' + significant[0].name +
-          '" floorZ=' + significant[0].floorZ.toFixed(2) +
-          ' doors=' + (storeyDoorCounts[significant[0].name] || 0) +
-          ' (n=' + significant[0].elementCount + ')');
-      return cutZ;
-    } else if (mode === 'floor1' && significant.length > 1) {
-      var cutZ = significant[1].floorZ + CUT_ABOVE;
-      log('§GRID_STOREY L1 cutZ=' + cutZ.toFixed(2) + ' storey="' + significant[1].name +
-          '" floorZ=' + significant[1].floorZ.toFixed(2) +
-          ' doors=' + (storeyDoorCounts[significant[1].name] || 0) +
-          ' (n=' + significant[1].elementCount + ')');
-      return cutZ;
-    }
+  function rowById(id) {
+    for (var i = 0; i < viewRows.length; i++) if (viewRows[i].view_id === id) return viewRows[i];
     return null;
+  }
+
+  /** The Viewer's save of the rows every model gets: this source's rows are replaced, the others stay. Through the dictionary save,
+   *  each column named beside its value, so the writers contract (viewer/questions.json) names this file as a writer of model_views. */
+  function saveComputedRows(rows) {
+    // The table's shape is common/model_views.js's (its DDL); restated here as the app's own CREATE so the Code Dictionary knows the columns of this file's saves
+    // (as viewer/import_db_builder.js restates ifc_grid_axis). W-MODEL-VIEWS V5 fails if the two ever differ.
+    A.db.run('CREATE TABLE IF NOT EXISTS model_views (view_id TEXT PRIMARY KEY, name TEXT, kind TEXT, source TEXT, scale REAL, ox REAL, oy REAL, oz REAL, rx REAL, ry REAL, rz REAL, ux REAL, uy REAL, uz REAL, lx REAL, ly REAL, lz REAL, cut_z REAL, depth REAL, crop TEXT, camera TEXT, storey TEXT, source_ref TEXT, source_sha TEXT, read_at TEXT, confidence TEXT)');
+    DictSave.remove(A.db, 'model_views', { source: 'computed' });
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      DictSave.insert(A.db, 'model_views', { view_id: r.view_id, name: r.name, kind: r.kind, source: r.source, scale: r.scale, ox: r.ox, oy: r.oy, oz: r.oz, rx: r.rx, ry: r.ry, rz: r.rz, ux: r.ux, uy: r.uy, uz: r.uz, lx: r.lx, ly: r.ly, lz: r.lz, cut_z: r.cut_z, depth: r.depth, crop: r.crop, camera: r.camera, storey: r.storey, source_ref: r.source_ref, source_sha: r.source_sha, read_at: r.read_at, confidence: r.confidence });
+    }
+    log('§M2D_PANEL saved source=computed rows=' + rows.length);
+  }
+
+  /** What the opened file states about itself that a view row needs: its length unit (metres), when the import kept it. */
+  function viewOpts() {
+    try { var r = A.db.exec("SELECT value FROM project_metadata WHERE key = 'length_unit_m'"); return { unitM: r.length && r[0].values.length ? Number(r[0].values[0][0]) : null }; } catch (e) { return { unitM: null }; }
+  }
+
+  /** Write the rows every model gets (source=computed), read the table back, keep what may be listed.
+   *  Rows read from a file (source=rvt) are HELD: their frame is not proven against the model. */
+  function loadViewRows(env) {
+    viewRows = [];
+    if (typeof ModelViews === 'undefined' || !A.db) { log('§M2D_PANEL rows=0 listed=0 held=0 — ' + (A.db ? 'model_views.js not loaded' : 'no database') + ': the panel has no view to offer'); return; }
+    var storeys = (typeof SectionCut !== 'undefined' && SectionCut.detectStoreys) ? SectionCut.detectStoreys(A.db) : [];
+    viewStoreys = storeys;
+    var all = [];
+    try {
+      saveComputedRows(ModelViews.computeRows(env, storeys, viewOpts()));
+      all = ModelViews.readRows(A.db);
+    } catch (e) { log('§M2D_PANEL table error: ' + e.message + ' — the computed rows are listed from memory'); all = ModelViews.computeRows(env, storeys, viewOpts()); }
+    viewRows = all.filter(function(r) { return r.source !== 'rvt' && ModelViews.styleKey(r); });
+    var by = {};
+    viewRows.forEach(function(r) { var k = ModelViews.styleKey(r); by[k] = (by[k] || 0) + 1; });
+    log('§M2D_PANEL rows=' + all.length + ' listed=' + viewRows.length + ' held=' + (all.length - viewRows.length) +
+        ' by=' + JSON.stringify(by) + (all.length > viewRows.length ? ' (held: read from a file, frame not proven, or a kind with no drawing rule yet)' : ''));
+  }
+
+  /** SPEC M2D-FLOOR-FROM-ROOMS S3 (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D) — Witness: W-MODEL-VIEWS V10 / V11.
+   *  When no storey of the model has a stated or a compiled floor, every plan cuts from the storey's lowest element, which a stray element drags down.
+   *  The Find panel's room routine (A.ensureRooms, the one shared core) writes a floor per storey it walks: ask it once per opened model, then relist the plans. */
+  function askFloorsFromRooms() {
+    var n = viewStoreys.length, known = viewStoreys.filter(function(s) { return s.floorSource !== 'lowest'; }).length;
+    if (!n) { log('§M2D_FLOORS ask=no:the model has no storey'); return; }
+    if (known) { log('§M2D_FLOORS ask=no:' + known + ' of ' + n + ' storeys already have a stated or compiled floor'); return; }
+    if (floorsAskedDb === A.db) { log('§M2D_FLOORS ask=no:already asked for this model'); return; }
+    if (!A.loadNavigate) { log('§M2D_FLOORS ask=no:the Find panel loader is absent'); return; }
+    var db = A.db, t0 = Date.now();
+    floorsAskedDb = db;
+    A.loadNavigate().then(function() { return A.ensureRooms ? A.ensureRooms({}) : { status: 'absent' }; }).then(function(res) {
+      res = res || {};
+      var head = '§M2D_FLOORS ask=yes status=' + res.status + ' source=' + (res.source || '-');
+      if (A.db !== db || !active) { log(head + ' dropped: the model or the mode changed while the rooms were compiled'); return; }
+      var st = SectionCut.detectStoreys(A.db), c = st.filter(function(s) { return s.floorSource === 'compiled'; }).length;
+      if (c) { loadViewRows(envCache); buildPanel(currentPanelGrids || gridData); }
+      log(head + ' compiled=' + c + ' of ' + st.length + ' ms=' + (Date.now() - t0) + ' relisted=' + (c ? 'Y' : 'N') +
+          (c ? '' : ' (the routine wrote no storey row that says it is a floor: the plans stay on the lowest element)'));
+    }).catch(function(e) { log('§M2D_FLOORS ask=yes error: ' + (e && e.message)); });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────
 
   function log(msg) { console.log('[GridOverlay] ' + msg); }
+  /** A name read from a model, safe inside markup (a storey's name is the file's text) */
+  function escAttr(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   /** Theme-aware colors — flips with sunglasses */
   function isLight() { return !!A.lightTheme; }
@@ -150,43 +168,6 @@ function setupGridOverlay(APP) {
     }
   }
 
-  /**
-   * Implementing 2D_027 §10.2 — Witness: W-2D27-FLOORZ
-   * Detect floor level from IfcSlab top, fallback to lowest wall, fallback to zMin.
-   * Returns IFC Z of the floor surface (NOT including foundations/piles).
-   */
-  function _getFloorCutZ(db, envZMin) {
-    if (!db) return envZMin;
-    // Try lowest IfcSlab top surface (= floor level)
-    try {
-      var r = db.exec(
-        "SELECT MIN(t.center_z + t.bbox_z * 0.5) " +
-        "FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid " +
-        "WHERE m.ifc_class = 'IfcSlab'"
-      );
-      if (r.length && r[0].values[0][0] != null) {
-        var slabTop = Number(r[0].values[0][0]);
-        log('§GRID_FLOORCUTZ source=slab top=' + slabTop.toFixed(3));
-        return slabTop;
-      }
-    } catch (e) {}
-    // Fallback: lowest wall center_z (walls never extend below floor)
-    try {
-      var r2 = db.exec(
-        "SELECT MIN(t.center_z - t.bbox_z * 0.5) " +
-        "FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid " +
-        "WHERE m.ifc_class IN ('IfcWall','IfcWallStandardCase')"
-      );
-      if (r2.length && r2[0].values[0][0] != null) {
-        var wallBottom = Number(r2[0].values[0][0]);
-        log('§GRID_FLOORCUTZ source=wall bottom=' + wallBottom.toFixed(3));
-        return wallBottom;
-      }
-    } catch (e) {}
-    log('§GRID_FLOORCUTZ source=fallback zMin=' + envZMin.toFixed(3));
-    return envZMin;
-  }
-
   /** Create a circle sprite (billboard) for grid bubble */
   function createBubble(label, position, highlighted) {
     var canvas = document.createElement('canvas');
@@ -200,7 +181,7 @@ function setupGridOverlay(APP) {
     ctx.strokeStyle = highlighted ? '#ff6600' : bubbleStroke();
     ctx.stroke();
     ctx.fillStyle = highlighted ? '#ff6600' : bubbleText();
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold ' + (String(label).length > 3 ? Math.floor(78 / String(label).length) : 26) + 'px sans-serif';   // a long stated label still fits its circle
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 32, 33);
@@ -210,7 +191,7 @@ function setupGridOverlay(APP) {
     var sprite = new THREE.Sprite(mat);
     sprite.position.copy(position);
     sprite.scale.set(bubbleScale, bubbleScale, 1);
-    sprite.renderOrder = 1000;
+    sprite.renderOrder = 1105;   // over every line of the drawing: a label is not struck through
     sprite.userData.gridLabel = label;
     return sprite;
   }
@@ -222,19 +203,16 @@ function setupGridOverlay(APP) {
   function clampBubbleScales() {
     if (!active || !gridGroup) return;
     var cam = A.camera;
-    var visW, visH;
+    var visH;
     if (cam.isOrthographicCamera) {
-      visW = (cam.right - cam.left) / (cam.zoom || 1);
       visH = (cam.top - cam.bottom) / (cam.zoom || 1);
     } else {
       var dist = cam.position.distanceTo(A.controls.target);
       var vFov = cam.fov * Math.PI / 180;
       visH = 2 * dist * Math.tan(vFov / 2);
-      visW = visH * cam.aspect;
     }
     // Implementing 2D_027 §11.2 — Witness: W-2D27-BUBBLESCALE
     // Constant screen-space: scale inversely with zoom so bubbles stay same pixel size.
-    var visDim = Math.min(visW, visH);
     var s;
     if (cam.isOrthographicCamera) {
       // visH shrinks as zoom increases → s shrinks → constant screen size
@@ -257,47 +235,40 @@ function setupGridOverlay(APP) {
       }
     });
 
-    // Screen-space density filter: project bubble midpoints to screen,
-    // hide labels whose projected positions overlap across ALL axes.
-    // This makes Z-axis grids disappear when the side face rotates edge-on.
+    // One density rule for bubbles, figures and marks: a thing is hidden only when it would lie over something already shown (SPEC M2D-ROSETTA F2).
+    // Everything is measured on the screen; `placed` holds the boxes already taken, in buckets so that thousands of marks stay cheap.
+    var pxPerUnit = window.innerHeight / visH, halfW = window.innerWidth / 2, halfH = window.innerHeight / 2;
+    var placed = Object.create(null), CELL = 64, proj = new THREE.Vector3();
+    var place = function(obj, wUnits, hUnits, dx) {   // dx: pixels the picture stands to the right of its point
+      proj.copy(obj.position).project(cam);
+      var x = proj.x * halfW + (dx || 0), y = proj.y * halfH, w = wUnits * pxPerUnit / 2, h = hUnits * pxPerUnit / 2, cells = [], cx, cy;
+      for (cx = Math.floor((x - w) / CELL); cx <= Math.floor((x + w) / CELL); cx++) for (cy = Math.floor((y - h) / CELL); cy <= Math.floor((y + h) / CELL); cy++) {
+        var k = cx + ',' + cy, list = placed[k] || (placed[k] = []);
+        for (var i = 0; i < list.length; i++) if (Math.abs(list[i][0] - x) < list[i][2] + w && Math.abs(list[i][1] - y) < list[i][3] + h) return false;
+        cells.push(list);
+      }
+      cells.forEach(function(l) { l.push([x, y, w, h]); });
+      return true;
+    };
+    // On a plan: the axes GridAxes.ofStorey gives its storey; no storey level line (seen end on it is a point); the lines lie over the model, not under its slabs.
+    var vRow = GridViews.activeRow(), fromAbove = !!vRow && vRow.kind === 'plan', onPlan = null;
+    if (fromAbove && gridData && gridData.stated) { onPlan = Object.create(null); GridAxes.ofStorey(gridData.stated, vRow.storey).forEach(function(l) { onPlan[l.key] = 1; }); }
+    // On an elevation the level lines carry the storeys' names and heights (GridContours.renderLevelMarkers): the short codes are not drawn beside them
+    var lg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null, named = !!vRow && vRow.kind === 'elevation' && !!lg && lg.children.some(function(o) { return o.userData.isLevelName; });
     var hiddenLabels = {};
-    var screenPts = []; // { label, sx, sy } — screen coords of each label's midpoint
-    var cam = A.camera;
-    var halfW = window.innerWidth / 2;
-    var halfH = window.innerHeight / 2;
     for (var lbl in bubblesByLabel) {
-      var sprites = bubblesByLabel[lbl];
-      if (!sprites.length) continue;
-      // Use midpoint of the grid line for projection
       var entry = lineMeshes[lbl];
       if (!entry) continue;
-      var mid = new THREE.Vector3().addVectors(entry.v0, entry.v1).multiplyScalar(0.5);
-      var projected = mid.clone().project(cam);
-      screenPts.push({
-        label: lbl,
-        sx: (projected.x * halfW) + halfW,
-        sy: -(projected.y * halfH) + halfH
-      });
+      var off = (named && entry.line.userData.gridAxis === 'Z') || fromAbove && (entry.line.userData.gridAxis === 'Z' || (onPlan && entry.line.userData.stated && !onPlan[lbl]));
+      var any = false;
+      bubblesByLabel[lbl].forEach(function(sp) { sp.userData.fits = !off && place(sp, s * 0.875, s * 0.875); if (sp.userData.fits) any = true; });   // the circle fills 56 of the picture's 64 pixels
+      if (!any) hiddenLabels[lbl] = true;
     }
-    // Sort by screen X then Y for proximity check
-    screenPts.sort(function(a, b) { return a.sx - b.sx || a.sy - b.sy; });
-    // Min screen-pixel gap between bubbles (based on bubble screen size)
-    var bubbleScreenPx = (s / visDim) * Math.min(window.innerWidth, window.innerHeight);
-    var minScreenGap = bubbleScreenPx * 2.0;
-    // Greedy: show first, hide if too close to last shown
-    if (screenPts.length > 1) {
-      var lastShown = screenPts[0];
-      for (var pi = 1; pi < screenPts.length; pi++) {
-        var dx = screenPts[pi].sx - lastShown.sx;
-        var dy = screenPts[pi].sy - lastShown.sy;
-        var screenDist = Math.sqrt(dx * dx + dy * dy);
-        if (screenDist < minScreenGap) {
-          hiddenLabels[screenPts[pi].label] = true;
-        } else {
-          lastShown = screenPts[pi];
-        }
-      }
-    }
+    gridGroup.traverse(function(o) {
+      if (o.userData.dimFrom) { o.userData.offPlan = !!onPlan && !(onPlan[o.userData.dimFrom] && onPlan[o.userData.dimTo]); if (!o.isSprite) o.visible = !o.userData.offPlan; }
+      if (o.isLine && o.material) o.material.depthTest = !fromAbove;
+      if ((fromAbove || named) && o.userData.gridAxis === 'Z') o.visible = false;   // two storeys may share a short label: every level line goes, not only the one under its key
+    });
 
     // Face-direction check: compute camera direction relative to building centre
     // Back-facing grids → x-ray (opacity 0.15), edge-on → faded (0.4)
@@ -334,17 +305,15 @@ function setupGridOverlay(APP) {
       }
 
       for (var si = 0; si < spr.length; si++) {
-        spr[si].visible = vis;
+        spr[si].visible = vis && spr[si].userData.fits !== false;
         if (vis) {
-          spr[si].material.opacity = opacity;
-          spr[si].material.transparent = (opacity < 1.0);
+          spr[si].material.opacity = opacity;   // the picture stays transparent: its corners are clear
         }
       }
       if (entry2 && entry2.line) {
         entry2.line.visible = vis;
         if (vis) {
           entry2.line.material.opacity = opacity;
-          entry2.line.material.transparent = (opacity < 1.0);
         }
       }
     }
@@ -354,29 +323,24 @@ function setupGridOverlay(APP) {
 
     // Clamp dim chain labels + density filter
     if (typeof DimChains !== 'undefined' && DimChains.clampScales) {
-      DimChains.clampScales(gridGroup, bubbleScale, s, visW);
+      DimChains.clampScales(gridGroup, s, place);
     }
-  }
-
-  /** Sort labels by grid position, hide those too close to last visible */
-  function filterAxisLabels(labels, minGap, hiddenLabels) {
-    if (labels.length < 2) return;
-    // Sort by IFC position
-    labels.sort(function(a, b) {
-      var pa = lineMeshes[a] ? lineMeshes[a].line.userData.gridPos : 0;
-      var pb = lineMeshes[b] ? lineMeshes[b].line.userData.gridPos : 0;
-      return pa - pb;
+    // Marks: 11 pixels high at any zoom
+    var cg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null, mH = 11 / pxPerUnit, mShown = 0, mAll = 0;
+    // What the 2D view draws keeps its own colour: the scene's fog and tone mapping grey white ink to the colour of the shaded model (SPEC M2D-ROSETTA F7)
+    var ink = function(o) { var m = o.material; if (m && (m.fog || m.toneMapped)) { m.fog = false; m.toneMapped = false; m.transparent = true; m.needsUpdate = true; if (m.map && m.map.isCanvasTexture) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.needsUpdate = true; } } };
+    gridGroup.traverse(ink);
+    if (cg) cg.traverse(ink);
+    if (cg) cg.children.forEach(function(o) {
+      if (o.userData.isOutline === 'hidden') { o.material.dashSize = 6 / pxPerUnit; o.material.gapSize = 2.8 / pxPerUnit; }
+      if (!o.userData.isMark) return;
+      var mW = mH * o.userData.markRatio, right = o.userData.isLevelName ? 8 : null;   // a level's name begins where its line ends
+      o.scale.set(mW, mH, 1);
+      if (right != null) o.center.set(-right / (mW * pxPerUnit), 0.5);
+      o.visible = place(o, mW, mH * 0.8, right != null ? right + mW * pxPerUnit / 2 : 0);
+      mAll++; if (o.visible) mShown++;
     });
-    // Always show first and last
-    var lastShownPos = lineMeshes[labels[0]] ? lineMeshes[labels[0]].line.userData.gridPos : 0;
-    for (var i = 1; i < labels.length - 1; i++) {
-      var pos = lineMeshes[labels[i]] ? lineMeshes[labels[i]].line.userData.gridPos : 0;
-      if (Math.abs(pos - lastShownPos) < minGap) {
-        hiddenLabels[labels[i]] = true;
-      } else {
-        lastShownPos = pos;
-      }
-    }
+    shownCount = { axes: Object.keys(bubblesByLabel).length, axesHidden: Object.keys(hiddenLabels).length, marks: mAll, marksShown: mShown };
   }
 
   /** Dim/undim panel rows to match bubble visibility */
@@ -406,6 +370,7 @@ function setupGridOverlay(APP) {
     }
     gridGroup = new THREE.Group();
     gridGroup.name = 'gridOverlay';
+    gridGroup.renderOrder = 1100;   // one order with the contour group (grid_contours.js), so the plan's veil lies under the grid lines, bubbles and figures
     lineMeshes = {};
 
     // Building dimensions in IFC coords
@@ -426,8 +391,19 @@ function setupGridOverlay(APP) {
     // Ground floor Y in Three.js (IFC Z=zMin → Three Y)
     var groundY = (env.zMin - A.modelOffset.z) - 0.05;
 
+    // A grid the file states: each axis as it is stated, skew ones included, from its own end to its own end
+    var stated = grids.stated || null, movedTo = Object.create(null);
+    if (stated) {
+      (grids.xLines || []).concat(grids.yLines || []).forEach(function(l) { movedTo[l.label] = l.position; });   // a line the user dragged in an earlier session
+      stated.forEach(function(l) {
+        var ax = GridAxes.axisOf(l), k = ax === 'X' ? 0 : 1, pos = ax ? (l.a[k] + l.b[k]) / 2 : null, sh = ax ? movedTo[l.key] - pos : 0, dx = ax === 'X' ? sh : 0, dy = ax === 'Y' ? sh : 0;
+        var e0 = A.ifc2three(l.a[0] + dx, l.a[1] + dy, env.zMin), e1 = A.ifc2three(l.b[0] + dx, l.b[1] + dy, env.zMin);
+        addGridLine(l.key, ax || 'S', ax ? pos + sh : null, new THREE.Vector3(e0.x, groundY, e0.z), new THREE.Vector3(e1.x, groundY, e1.z), l.label);
+      });
+    }
+
     // X-axis grids: constant IFC X, run along IFC Y direction
-    var xLines = grids.xLines || [];
+    var xLines = stated ? [] : grids.xLines || [];
     for (var i = 0; i < xLines.length; i++) {
       var xPos = xLines[i].position;
       var p0 = A.ifc2three(xPos, env.yMin - overshootX, env.zMin);
@@ -438,7 +414,7 @@ function setupGridOverlay(APP) {
     }
 
     // Y-axis grids: constant IFC Y, run along IFC X direction
-    var yLines = grids.yLines || [];
+    var yLines = stated ? [] : grids.yLines || [];
     for (var j = 0; j < yLines.length; j++) {
       var yPos = yLines[j].position;
       var q0 = A.ifc2three(env.xMin - overshootY, yPos, env.zMin);
@@ -508,20 +484,20 @@ function setupGridOverlay(APP) {
     log('§GRID_Z storeys=' + zLabels.length + ' labels=' + zLabels.map(function(z) { return z.label; }).join(','));
   }
 
-  function addGridLine(label, axis, ifcPos, v0, v1) {
+  /** @param {string} label the line's key @param {string} axis 'X' / 'Y' / 'Z', or 'S' for a skew one @param {string} [statedText] the author's own label (two lines may share one) */
+  function addGridLine(label, axis, ifcPos, v0, v1, statedText) {
     var geom = new THREE.BufferGeometry().setFromPoints([v0, v1]);
     var mat = new THREE.LineBasicMaterial({ color: lineColor() });
     var line = new THREE.Line(geom, mat);
     line.renderOrder = 999;
-    line.userData = { gridLabel: label, gridAxis: axis, gridPos: ifcPos };
+    line.userData = { gridLabel: label, gridAxis: axis, gridPos: ifcPos, stated: statedText !== undefined };
     gridGroup.add(line);
     lineMeshes[label] = { line: line, v0: v0.clone(), v1: v1.clone() };
 
     // Bubbles at both ends
-    gridGroup.add(createBubble(label, v0, false));
-    gridGroup.add(createBubble(label, v1, false));
+    [v0, v1].forEach(function(v) { var b = createBubble(statedText === undefined ? label : statedText, v, false); b.userData.gridLabel = label; b.userData.gridText = statedText; gridGroup.add(b); });
 
-    log('§GRID_LINE axis=' + axis + ' ifc=' + ifcPos.toFixed(3) + ' label=' + label +
+    log('§GRID_LINE axis=' + axis + ' ifc=' + (ifcPos == null ? 'skew' : ifcPos.toFixed(3)) + ' label=' + label +
         ' three=[(' + v0.x.toFixed(1) + ',' + v0.z.toFixed(1) + ')→(' + v1.x.toFixed(1) + ',' + v1.z.toFixed(1) + ')]');
   }
 
@@ -536,6 +512,55 @@ function setupGridOverlay(APP) {
   var VIEW_BTN_LATEST  = 'background:#4a3010;color:#fc6;border:1px solid #8a6a2a;' + VIEW_BTN_BASE;  // orange — saved this session
   var latestSavedId = null; // track the most recently saved section ID this session
 
+  /** G15 (SPEC M2D-ROSETTA part 2): fit the drawing into the part of the window the panel, the top bar and the caption leave free. */
+  function frameView() {
+    var W = window.innerWidth, H = window.innerHeight, PAD = 16, items = [], row = GridViews.activeRow();
+    if (!row || !gridGroup || !A.camera.isOrthographicCamera) return;
+    // the largest free rectangle for this drawing: each thing in the way is passed on one of its four sides
+    var free = [{ l: 0, t: 0, r: W, b: H }], block = function(el) {
+      if (!el || el.style.display === 'none') return;
+      var q = el.getBoundingClientRect(); if (!(q.width > 0 && q.height > 0) || q.right <= 0 || q.bottom <= 0 || q.left >= W || q.top >= H) return;
+      var next = [];
+      free.forEach(function(f) {
+        if (q.left >= f.r || q.right <= f.l || q.top >= f.b || q.bottom <= f.t) { next.push(f); return; }
+        [{ l: q.right, t: f.t, r: f.r, b: f.b }, { l: f.l, t: f.t, r: q.left, b: f.b }, { l: f.l, t: q.bottom, r: f.r, b: f.b }, { l: f.l, t: f.t, r: f.r, b: q.top }].forEach(function(n) { if (n.r - n.l > 4 * PAD && n.b - n.t > 4 * PAD) next.push(n); });
+      });
+      if (next.length) free = next;
+    };
+    ['hud', 'grid-view-caption', PANEL_ID].forEach(function(id) { block(document.getElementById(id)); });
+    // what must be seen: points in the scene, each with the pixels that hang round it
+    var add = function(p, w, h, right) { items.push({ p: p, w: w || 0, h: h || 0, right: right }); }, pt = function(x, y, z) { var t = A.ifc2three(x, y, z); return new THREE.Vector3(t.x, t.y, t.z); }, bub = H * 0.03 * 0.4375 + 2;
+    [envCache.xMin, envCache.xMax].forEach(function(x) { [envCache.yMin, envCache.yMax].forEach(function(y) { [envCache.zMin, envCache.zMax].forEach(function(z) { add(pt(x, y, z)); }); }); });
+    var plan = row.kind === 'plan', on = null;
+    if (plan && gridData && gridData.stated) { on = Object.create(null); GridAxes.ofStorey(gridData.stated, row.storey).forEach(function(l) { on[l.key] = 1; }); }
+    for (var k in lineMeshes) { var e = lineMeshes[k], ud = e.line.userData; if (ud.gridAxis === 'Z' || (plan && on && ud.stated && !on[k])) continue; add(e.v0, bub, bub); add(e.v1, bub, bub); }
+    gridGroup.children.forEach(function(o) { if (o.isSprite && o.userData.isDimChain && !o.userData.offPlan) add(o.position, H * 0.03 * (o.userData.textFrac || 1), H * 0.03 * 0.15); });
+    var cg = typeof GridContours !== 'undefined' ? GridContours.activeGroup() : null;
+    if (cg) cg.children.forEach(function(o) {
+      if (o.userData.isLevelName) { add(o.position, 0, 6, 8 + 11 * o.userData.markRatio); return; }
+      if (o.isSprite || o.userData.isVeil || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); var b = o.geometry.boundingBox;
+      add(new THREE.Vector3(b.min.x, b.min.y, b.min.z).add(o.position)); add(new THREE.Vector3(b.max.x, b.max.y, b.max.z).add(o.position)); if (plan) { add(new THREE.Vector3(b.min.x, b.min.y, b.max.z).add(o.position)); add(new THREE.Vector3(b.max.x, b.max.y, b.min.z).add(o.position)); }
+    });
+    var got = GridViews.frame(A, items, free, PAD);
+    clampBubbleScales();
+    if (got) log('§PLAN_FRAME view=' + row.view_id + ' items=' + items.length + ' free=' + Math.round(got.free.l) + ',' + Math.round(got.free.t) + ',' + Math.round(got.free.r) + ',' + Math.round(got.free.b) + ' zoom=' + got.zoom.toFixed(3));
+  }
+
+  /** The caption of the view in place: its name, its storey's level, the cut, and the base scale when the file's length unit is known (all from its row). */
+  function showCaption(row, cutZ) {
+    var el = document.getElementById('grid-view-caption');
+    if (!row) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'grid-view-caption'; document.body.appendChild(el); }
+    el.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:20;pointer-events:none;text-align:center;font:12px sans-serif;padding:4px 12px;border-radius:4px;background:' + panelBg() + ';color:' + panelText();
+    var m = function(z) { return (z < 0 ? '\u2212' : '+') + Math.abs(z).toFixed(3) + ' m'; }, st = viewStoreys.filter(function(x) { return row.storey != null && x.name === row.storey; })[0], bits = [];
+    if (st && st.floorSource !== 'lowest') bits.push('level ' + m(st.floorZ));
+    if (row.kind === 'plan' && cutZ != null) bits.push('cut ' + m(cutZ));
+    if (row.scale) bits.push('1:' + Math.round(1 / row.scale));
+    el.innerHTML = '<b style="font-size:14px">' + escAttr(row.kind === 'plan' && row.storey != null ? row.name + ' \u2014 Plan' : row.name) + '</b>' + (bits.length ? '<br>' + bits.join(' \u00b7 ') : '');
+    log('§PLAN_CAPTION view=' + row.view_id + ' parts=' + (1 + bits.length) + ' level=' + (st ? st.floorSource : '-') + ' scale=' + (row.scale || 'not stated'));
+  }
+
   /** Update active state on all view buttons */
   function updateViewButtons() {
     var av = GridViews.activeView();
@@ -546,71 +571,87 @@ function setupGridOverlay(APP) {
     }
   }
 
-  /** Handle view button click — orchestrates engines → renderer */
+  /** Handle a click on a view's button: lock to its row, draw its contours */
   function onViewBtnClick(e) {
-    var mode = e.currentTarget.getAttribute('data-view');
-    if (!mode) return;
+    var id = e.currentTarget.getAttribute('data-view');
+    if (!id) return;
+    outlineRun++;
 
     // Clear previous contours + door arcs/window openings/labels
     if (typeof GridContours !== 'undefined') GridContours.clear(A);
     if (typeof DoorArcs !== 'undefined' && DoorArcs.clearSceneObjects) DoorArcs.clearSceneObjects(A);
 
-    if (mode === 'unlock') {
+    if (id === 'unlock') {
       GridViews.unlockView(A);
+      showCaption(null);
+      clampBubbleScales();
     } else {
-      // Floor plans (GF, L1): keep scissors alive — slider controls cut height.
-      // Elevation views (front, rear, left, right, roof): turn scissors off.
-      var isFloor = (mode === 'floor' || mode === 'floor1');
-      if (!isFloor && A.sectionOn && A.toggleSection) {
-        log('§GRID_STOREY scissors off — elevation view mode=' + mode);
+      var row = rowById(id);
+      if (!row) { log('§M2D_PANEL no row for the button "' + id + '" — nothing done'); return; }
+      // A plan with a cut keeps the scissors alive (its slider moves the cut); any other view turns it off.
+      var isPlan = ModelViews.styleKey(row) === 'plan';
+      if (!isPlan && A.sectionOn && A.toggleSection) {
+        log('§GRID_STOREY scissors off — view=' + id);
         A.toggleSection();
       }
-      // If scissors is ON, use its current cut height for the floor plan.
-      // Otherwise use storey-aware detection.
-      var cutZ;
-      if (isFloor && A.sectionOn && A.sectionPlane) {
+      // The scissors' height, while it is on, replaces the row's own cut.
+      var cutZ = row.cut_z;
+      if (isPlan && A.sectionOn && A.sectionPlane) {
         cutZ = A.sectionPlane.constant + (A.modelOffset ? A.modelOffset.z : 0);
-        log('§GRID_STOREY using scissors cutZ=' + cutZ.toFixed(2) + ' for mode=' + mode);
-      } else {
-        cutZ = computeStoreyAwareCutZ(mode);
+        log('§GRID_STOREY using scissors cutZ=' + cutZ.toFixed(2) + ' for view=' + id);
       }
-      GridViews.lockView(A, mode, envCache, cutZ);
-      renderContoursForView(mode, cutZ);
+      GridViews.lockView(A, row, envCache, cutZ);
+      renderContoursForView(ModelViews.styleKey(row), ModelViews.faceOf(row), cutZ, id);
       clampBubbleScales();
+      showCaption(row, cutZ);
+      frameView();
+      if (shownCount) log('§GRID_SHOWN view=' + id + ' axes=' + (shownCount.axes - shownCount.axesHidden) + '/' + shownCount.axes + ' marks=' + shownCount.marksShown + '/' + shownCount.marks);
     }
     updateViewButtons();
   }
 
+  /** What lies below the cut of a plan, in slices so the page stays alive: common/plan_outline.js decides seen and hidden, GridContours draws. */
+  function startOutline(row, cutZ) {
+    if (typeof PlanOutline === 'undefined' || !A.db) return;
+    var run = ++outlineRun, geo = A.libDb || A.db, range = ModelViews.planRange(viewStoreys, row.storey), C = PlanOutline.CLASSES;
+    var above = ModelViews.storeysAbove(viewStoreys, row.storey), rows = A.dbQuery('SELECT m.guid, m.ifc_class, m.storey, t.center_x, t.center_y, t.center_z, i.geometry_hash FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid JOIN element_instances i ON m.guid = i.guid WHERE m.ifc_class IN (' + C.map(function() { return '?'; }).join(',') + ') ' +
+      'AND t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?', C.concat([cutZ, range.lowZ == null ? -1e9 : range.lowZ - 0.05])).filter(function(r) { return !(above[r[2]] && /^Ifc(Beam|Member)/.test(r[1])); });
+    var job = PlanOutline.start({ cutZ: cutZ, lowZ: range.lowZ, storey: row.storey, onGrade: range.onGrade, deep: range.deep, elements: rows.map(function(r) {
+      return { guid: r[0], cls: r[1], storey: r[2], cx: r[3], cy: r[4], cz: r[5], geom: function() { return SectionCut.geometryOf(A.db, geo, r[6]); } };
+    }) });
+    var go = function() {
+      if (run !== outlineRun || !active) { log('§PLAN_OUTLINE dropped view=' + row.view_id + ' (the view changed)'); return; }
+      if (!job.step(40)) { setTimeout(go, 0); return; }
+      var verts = GridContours.renderOutline(A, job.result(), cutZ);
+      if (GridViews.framed(A)) frameView(); else clampBubbleScales();   // the reader has not moved the view: fit it again with the outlines in
+      log('§PLAN_OUTLINE_DRAWN view=' + row.view_id + ' verts_added=' + verts + ' bytes=' + verts * 12);
+    };
+    setTimeout(go, 0);
+  }
+
   /** Orchestrate: read contourMode from config, call engine, pass to renderer.
-   *  cutZOverride = storey-aware cut height (from computeStoreyAwareCutZ). */
-  function renderContoursForView(mode, cutZOverride) {
+   *  @param {string} key   what the view is (ModelViews.styleKey: 'plan' / 'elevation' / 'roof')
+   *  @param {?string} face the side it looks at (ModelViews.faceOf), for an elevation
+   *  @param {?number} cutZ the cut height of a plan, IFC Z
+   *  @param {string} mode  the view's id, for the log */
+  function renderContoursForView(key, face, cutZ, mode) {
     if (typeof GridConfig === 'undefined') return;
-    var contourMode = GridConfig.contourModeFor(mode);
+    var contourMode = GridConfig.contourModeFor(key);
     if (!contourMode) return; // null = no contours (e.g. roof)
+    if ((contourMode === 'section' || contourMode === 'elevation') && A.needGeoDb &&
+        !A.needGeoDb('grid_' + contourMode, function() { renderContoursForView(key, face, cutZ, mode); })) return;   // §GEO_DB
 
     if (contourMode === 'section' && typeof SectionCut !== 'undefined' && typeof GridContours !== 'undefined') {
       // Floor plan: section cut → contours + door arcs
-      var cutZ;
-      if (cutZOverride != null) {
-        cutZ = cutZOverride;
-      } else {
-        var clipCfg = GridConfig.clipFor(mode);
-        var bldH = envCache.zMax - envCache.zMin;
-        if (clipCfg && clipCfg.offset_ratio) {
-          // Ratio-based: relative to full building height (floor1, upper storeys)
-          cutZ = envCache.zMin + bldH * clipCfg.offset_ratio;
-        } else {
-          // Implementing 2D_027 §10.2 — Witness: W-2D27-FLOORZ
-          // Use floor slab top as reference — not raw zMin (which includes foundations)
-          var floorZ = _getFloorCutZ(A.db, envCache.zMin);
-          cutZ = floorZ + ((clipCfg && clipCfg.offset_m) || 1.0);
-          log('§GRID_CUTZ_RESOLVED cutZ=' + cutZ.toFixed(3) + ' floorZ=' + floorZ.toFixed(3) + ' mode=' + mode);
-        }
-      }
+      if (cutZ == null) { log('§GRID_VIEW contours=none view=' + mode + ' — a plan with no cut height'); return; }
 
       // Implementing 2D_028 §2.3 — Witness: W-2D28
       var rules = window._gridRules || {};
       var results = SectionCut.sectionCut(A.db, A.libDb, cutZ, null, { rules: rules });
+      // G14 (SPEC M2D-ROSETTA part 2): a beam or member that hangs down from a storey well above is on its own storey's plan, not on this one
+      var cutRow = rowById(mode), above = cutRow ? ModelViews.storeysAbove(viewStoreys, cutRow.storey) : {}, nAll = results.length;
+      results = results.filter(function(r) { return !(above[r.storey] && /^Ifc(Beam|Member)/.test(r.ifcClass)); });
+      if (results.length < nAll) log('§PLAN_ABOVE view=' + mode + ' beams and members of a storey above left out=' + (nAll - results.length));
       GridContours.renderContours(A, results, mode, cutZ);
 
       // Door arcs + window openings
@@ -693,20 +734,42 @@ function setupGridOverlay(APP) {
         }
       }
 
+      // Type marks of the columns, beams, slabs and footings the plan shows: cut by it, or of its own storey and below the cut (SPEC M2D-ROSETTA F5)
+      var pRow = rowById(mode), MC = GridContours.MARK_CLASSES;
+      if (pRow) {
+        var mr = A.dbQuery('SELECT m.guid, m.ifc_class, m.element_name, t.center_x, t.center_y, m.storey FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.ifc_class IN (' + MC.map(function() { return '?'; }).join(',') + ') ' +
+          'AND ((t.center_z - t.bbox_z / 2.0 < ? AND t.center_z + t.bbox_z / 2.0 > ?) OR (m.storey = ? AND t.center_z + t.bbox_z / 2.0 <= ?)) ' +
+          "AND NOT (m.ifc_class IN ('IfcBeam','IfcBeamStandardCase','IfcMember','IfcMemberStandardCase') AND t.bbox_x * t.bbox_x + t.bbox_y * t.bbox_y < 1.0) " +   // F8: under 1 m on plan (10 mm at 1:100) no tag fits it
+          'ORDER BY MAX(t.bbox_x, t.bbox_y) DESC', MC.concat([cutZ, cutZ, pRow.storey, cutZ]));
+        GridContours.renderMarks(A, mr.filter(function(r) { return !(above[r[5]] && /^Ifc(Beam|Member)/.test(r[1])); }).map(function(r) { return { guid: r[0], ifcClass: r[1], elementName: r[2], x: r[3], y: r[4] }; }), cutZ);
+        clampBubbleScales();
+        startOutline(pRow, cutZ);
+      }
+
       log('§GRID_VIEW contours=section mode=' + mode + ' cutZ=' + cutZ.toFixed(2));
 
     } else if (contourMode === 'elevation' && typeof Elevation !== 'undefined' && typeof GridContours !== 'undefined') {
-      // Elevation: projected edges + level markers
-      var face = mode; // front/rear/left/right map directly to Elevation face names
+      // Elevation: projected edges + level markers. viewer/elevation.js draws the four sides of the model's own axes.
+      if (face !== 'front' && face !== 'rear' && face !== 'left' && face !== 'right') {
+        log('§GRID_VIEW contours=none view=' + mode + ' — its look is not on a side of the model\'s axes (face=' + face + ')');
+        return;
+      }
       var edgeData = Elevation.generateElevation(A.db, A.libDb, face);
-      GridContours.renderEdges(A, edgeData, mode, envCache);
+      GridContours.renderEdges(A, edgeData, face, envCache);
 
       // Level markers
       if (typeof SectionCut !== 'undefined') {
-        var storeys = SectionCut.detectStoreys(A.db);
-        GridContours.renderLevelMarkers(A, storeys, mode, envCache);
+        // every level the file states has its line, also one that holds no element of its own
+        var storeys = SectionCut.detectStoreys(A.db), have = Object.create(null);
+        storeys.forEach(function(s) { have[s.name] = 1; });
+        if (storeys.some(function(s) { return s.floorSource === 'stated'; })) {
+          try { var se = A.db.exec('SELECT name, COALESCE(placement_z_m, elevation_attr_m) FROM storey_elevation'); if (se.length) se[0].values.forEach(function(r) { if (r[0] != null && r[1] != null && !have[r[0]]) { have[r[0]] = 1; storeys.push({ name: r[0], floorZ: Number(r[1]), floorSource: 'stated' }); } }); } catch (e) { /* no such table: the storeys of the elements are all there is */ }
+          storeys = storeys.filter(function(s) { return s.floorSource === 'stated'; });   // a file that states its levels: no line for a name it gives no level
+        }
+        GridContours.renderLevelMarkers(A, storeys, face, envCache);
       }
-      log('§GRID_VIEW contours=elevation mode=' + mode + ' edges=' + edgeData.length);
+      clampBubbleScales();   // the level names take their size
+      log('§GRID_VIEW contours=elevation mode=' + mode + ' face=' + face + ' edges=' + edgeData.length);
     }
   }
 
@@ -715,6 +778,7 @@ function setupGridOverlay(APP) {
   function buildDimChains(grids, env) {
     if (typeof DimChains !== 'undefined') {
       DimChains.build(A, gridGroup, grids, env, { bubbleScale: bubbleScale });
+      clampBubbleScales();   // new figures take their size, their place, their storey and their ink
     }
   }
 
@@ -745,7 +809,7 @@ function setupGridOverlay(APP) {
   // Implementing 2D_031 §P1 — Witness: W-CARD-VIEW
   /** Capture current view state as JSON for card persistence */
   function captureViewState() {
-    var mode = GridViews.activeView() || 'floor';
+    var mode = GridViews.activeView() || 'c:roof';   // the row's view_id (cards saved before the rows hold a preset's name)
     var hidden = Object.keys(GridViews.HIDE_IN_FLOOR || {});
     var cam = GridViews.getCameraState(A);
     // Look up storey name from DB using current cut height
@@ -793,16 +857,15 @@ function setupGridOverlay(APP) {
     if (lsRows) {
       savedSections = lsRows;
       try {
-        A.db.run('DELETE FROM saved_sections');
+        DictSave.clear(A.db, 'saved_sections');
         for (var k = 0; k < lsRows.length; k++) {
           var s = lsRows[k];
-          A.db.run(
-            'INSERT OR REPLACE INTO saved_sections (id,name,cut_value,plane_normal,detected_grids,timestamp,view_state) VALUES(?,?,?,?,?,?,?)',
-            [s.id, s.name, s.cut_value, s.plane_normal,
-             (s.dwells && s.dwells.length) ? JSON.stringify(s.dwells) : null,
-             s.timestamp || '',
-             s.view_state ? JSON.stringify(s.view_state) : null]
-          );
+          DictSave.replace(A.db, 'saved_sections', {
+            id: s.id, name: s.name, cut_value: s.cut_value, plane_normal: s.plane_normal,
+            detected_grids: (s.dwells && s.dwells.length) ? JSON.stringify(s.dwells) : null,
+            timestamp: s.timestamp || '',
+            view_state: s.view_state ? JSON.stringify(s.view_state) : null
+          });
         }
       } catch (e) { log('§SAVE_SECTION reconcile error: ' + e.message); }
       log('§SAVE_SECTION loaded=' + savedSections.length + ' src=localStorage');
@@ -843,10 +906,8 @@ function setupGridOverlay(APP) {
     var vs = viewStateOverride || captureViewState();
     var vsJson = JSON.stringify(vs);
     try {
-      A.db.run(
-        'INSERT INTO saved_sections (name,cut_value,plane_normal,detected_grids,timestamp,view_state) VALUES(?,?,?,?,?,?)',
-        [name, cutVal, normal, dwellJson, ts, vsJson]
-      );
+      DictSave.insert(A.db, 'saved_sections',
+        { name: name, cut_value: cutVal, plane_normal: normal, detected_grids: dwellJson, timestamp: ts, view_state: vsJson });
       // Get the ID of what we just inserted
       try {
         var lastId = A.db.exec('SELECT last_insert_rowid()');
@@ -870,7 +931,7 @@ function setupGridOverlay(APP) {
   function deleteSavedSection(id) {
     if (!A.db) return;
     try {
-      A.db.run('DELETE FROM saved_sections WHERE id=?', [id]);
+      DictSave.remove(A.db, 'saved_sections', { id: id });
       // Clear localStorage backup so zombie re-import doesn't bring it back
       try { localStorage.removeItem(lsKey()); } catch (e) { /* no-op */ }
       loadSavedSections();
@@ -935,15 +996,18 @@ function setupGridOverlay(APP) {
     var cutVal = sec.cut_value;
     var vs = sec.view_state || null;
     var cardMode = (vs && vs.mode) ? vs.mode : 'floor';
+    // The card's camera is a row's: the view it was saved on, by id; a card saved before the rows names a side ('front') or a plan ('floor', 'floor1': from above).
+    var cardRow = rowById(cardMode) || rowById('c:' + cardMode) || rowById('c:roof');
     var ifcZ = cutVal + (A.modelOffset ? A.modelOffset.z : 0);
 
+    showCaption(null);             // the card's own name stands in the status line
     if (A.sectionOn && A.toggleSection) A.toggleSection();
     if (A.status) A.status.textContent = 'Card: ' + sec.name;
     log('§CARD_RESTORE id=' + sec.id + ' name=' + sec.name +
         ' cutVal=' + cutVal.toFixed(2) + ' mode=' + cardMode);
 
     // 1. Camera — ortho top-down, no clip (card handles visibility itself)
-    if (envCache) GridViews.lockView(A, cardMode, envCache, ifcZ, null, true);
+    if (envCache) GridViews.lockView(A, cardRow, envCache, ifcZ, null, true);
 
     // 2. Query DB — one SQL gets all GUIDs for this storey.
     //    If view_state has no storey (legacy card), detect it from cutZ to avoid
@@ -970,7 +1034,7 @@ function setupGridOverlay(APP) {
     for (var hi = 0; hi < hideClasses.length; hi++) hideSet[hideClasses[hi]] = 1;
     var fadeSet = { 'IfcSlab': 1, 'IfcPlate': 1 };
     var retainSet = (typeof GridConfig !== 'undefined')
-      ? GridConfig.retainSet(cardMode)
+      ? GridConfig.retainSet('plan')
       : { 'IfcFurnishingElement': 1, 'IfcFurniture': 1 };
 
     var cutY = ifcZ - A.modelOffset.z;
@@ -1072,7 +1136,7 @@ function setupGridOverlay(APP) {
 
     // 4. Contours (clear disposes all: fills, strokes, arcs, stairs, windows, labels)
     if (typeof GridContours !== 'undefined') GridContours.clear(A);
-    try { renderContoursForView('floor', ifcZ); } catch (e) {
+    try { renderContoursForView('plan', null, ifcZ, 'card:' + sec.id); } catch (e) {
       log('§CARD_RESTORE contour error: ' + e.message);
     }
 
@@ -1135,7 +1199,7 @@ function setupGridOverlay(APP) {
     var significant = storeys.filter(function(s) { return s.elementCount >= 5; });
     if (!significant.length) return;
 
-    // Door-count ranking — same as computeStoreyAwareCutZ.
+    // Door-count ranking (the cards' own copy; it goes when the cards fold into the view rows: MODELLER_MASTER §MODELLER-2D, M2D-CARDS).
     // Habitable storeys have doors. Foundation/basement usually has zero.
     var storeyDoorCounts = {};
     try {
@@ -1173,10 +1237,8 @@ function setupGridOverlay(APP) {
     var ts = new Date().toISOString().slice(0, 10);
     var gfCutVal = gfZ - (A.modelOffset ? A.modelOffset.z : 0);
     try {
-      A.db.run(
-        'INSERT INTO saved_sections (name,cut_value,plane_normal,timestamp,view_state) VALUES(?,?,?,?,?)',
-        ['GF', gfCutVal, '[0,-1,0]', ts, JSON.stringify(gfState)]
-      );
+      DictSave.insert(A.db, 'saved_sections',
+        { name: 'GF', cut_value: gfCutVal, plane_normal: '[0,-1,0]', timestamp: ts, view_state: JSON.stringify(gfState) });
     } catch (e) { log('§VIEW_CARD auto GF error: ' + e.message); }
 
     // L1 card — only if building has >1 significant storey
@@ -1190,10 +1252,8 @@ function setupGridOverlay(APP) {
       };
       var l1CutVal = l1Z - (A.modelOffset ? A.modelOffset.z : 0);
       try {
-        A.db.run(
-          'INSERT INTO saved_sections (name,cut_value,plane_normal,timestamp,view_state) VALUES(?,?,?,?,?)',
-          ['L1', l1CutVal, '[0,-1,0]', ts, JSON.stringify(l1State)]
-        );
+        DictSave.insert(A.db, 'saved_sections',
+          { name: 'L1', cut_value: l1CutVal, plane_normal: '[0,-1,0]', timestamp: ts, view_state: JSON.stringify(l1State) });
       } catch (e) { log('§VIEW_CARD auto L1 error: ' + e.message); }
     }
 
@@ -1263,23 +1323,24 @@ function setupGridOverlay(APP) {
     var body = document.getElementById('grid-panel-body');
     if (!body) return;
 
-    // View preset buttons at the top of the panel
-    var viewHtml = '<div style="display:flex;gap:3px;margin:4px 0 6px;flex-wrap:wrap">';
-    var views = [
-      { key: 'floor', label: 'GF' },
-      { key: 'floor1', label: 'L1' },
-      { key: 'front', label: 'Front' },
-      { key: 'rear', label: 'Back' },
-      { key: 'left', label: 'Left' },
-      { key: 'right', label: 'Right' },
-      { key: 'roof', label: 'Roof' },
-      { key: 'unlock', label: '\uD83D\uDD13' }
+    // The views, one button per listed row of model_views, grouped as a project browser groups them
+    var av = GridViews.activeView();
+    var btnOf = function(r) {
+      var nm = String(r.name == null ? r.view_id : r.name), shown = nm.length > 14 ? nm.slice(0, 12) + '\u2026' : nm;
+      return '<button class="grid-view-btn" data-view="' + escAttr(r.view_id) + '" title="' + escAttr(nm) + '" style="' + (r.view_id === av ? VIEW_BTN_ACTIVE : VIEW_BTN_DEFAULT) + '">' + escAttr(shown) + '</button>';
+    };
+    var groups = [
+      { title: 'Plans', rows: viewRows.filter(function(r) { return r.kind === 'plan'; }).sort(function(a, b) {   // lowest cut first, the roof (no cut) last
+          return (a.cut_z == null ? Infinity : a.cut_z) - (b.cut_z == null ? Infinity : b.cut_z); }) },
+      { title: 'Elevations', rows: viewRows.filter(function(r) { return r.kind === 'elevation'; }) }
     ];
-    for (var vi = 0; vi < views.length; vi++) {
-      var vStyle = (views[vi].key === GridViews.activeView()) ? VIEW_BTN_ACTIVE : VIEW_BTN_DEFAULT;
-      viewHtml += '<button class="grid-view-btn" data-view="' + views[vi].key + '" style="' + vStyle + '">' + views[vi].label + '</button>';
+    var viewHtml = '';
+    for (var gi = 0; gi < groups.length; gi++) {
+      if (!groups[gi].rows.length) continue;
+      viewHtml += '<div class="grid-view-group" style="color:' + panelSubText() + ';font-size:10px;margin:4px 0 2px;border-bottom:1px solid ' + panelDivider() + '">' + groups[gi].title + '</div>' +
+        '<div style="display:flex;gap:3px;margin:2px 0 4px;flex-wrap:wrap">' + groups[gi].rows.map(btnOf).join('') + '</div>';
     }
-    viewHtml += '</div>';
+    viewHtml += '<div style="display:flex;gap:3px;margin:2px 0 6px"><button class="grid-view-btn" data-view="unlock" style="' + VIEW_BTN_DEFAULT + '">\uD83D\uDD13</button></div>';
 
     // Saved Cuts removed — scissors is for grid detection only.
 
@@ -1304,7 +1365,16 @@ function setupGridOverlay(APP) {
 
     var html = viewHtml;
 
-    var xLines = grids.xLines || [];
+    // A stated grid: one block per family of parallel lines, wing by wing (its chains), each pair with its true distance
+    (grids.chains || []).forEach(function(f) {
+      html += '<div style="color:' + panelSubText() + ';font-size:10px;margin:4px 0 2px;border-bottom:1px solid ' + panelDivider() + '">Grid ' + escAttr(f.lines[0].label + '\u2013' + f.lines[f.lines.length - 1].label) + '</div>' +
+        f.pairs.map(function(p) {
+          return '<div class="grid-row" data-label="' + escAttr(p.from.key) + '" data-label-end="' + escAttr(p.to.key) + '" style="padding:3px 4px;cursor:pointer;border-radius:3px;font-size:12px;display:flex;justify-content:space-between"><span>' +
+            escAttr(p.from.label + '\u2013' + p.to.label) + '</span><span style="color:' + panelDimText() + '">' + (p.dist * 1000).toFixed(0) + ' mm</span></div>';
+        }).join('');
+    });
+
+    var xLines = grids.chains ? [] : grids.xLines || [];
     if (xLines.length > 1) {
       html += '<div style="color:' + panelSubText() + ';font-size:10px;margin:4px 0 2px;border-bottom:1px solid ' + panelDivider() + '">X-Axis (1,2,3…)</div>';
       for (var i = 0; i < xLines.length - 1; i++) {
@@ -1318,7 +1388,7 @@ function setupGridOverlay(APP) {
         xLines[0].label + '–' + xLines[xLines.length - 1].label + ' total</span><span>' + (totalX * 1000).toFixed(0) + ' mm</span></div>';
     }
 
-    var yLines = grids.yLines || [];
+    var yLines = grids.chains ? [] : grids.yLines || [];
     if (yLines.length > 1) {
       html += '<div style="color:' + panelSubText() + ';font-size:10px;margin:8px 0 2px;border-bottom:1px solid ' + panelDivider() + '">Y-Axis (A,B,C…)</div>';
       for (var j = 0; j < yLines.length - 1; j++) {
@@ -1390,8 +1460,8 @@ function setupGridOverlay(APP) {
       saveSBtn.addEventListener('pointerup', function(e) {
         e.stopPropagation();
         // In 2D mode scissors is OFF, so use storey-aware cutZ instead of sectionPlane
-        var mode = GridViews.activeView();
-        var cutZ = computeStoreyAwareCutZ(mode);
+        var aRow = GridViews.activeRow(), mode = aRow ? aRow.name : null;
+        var cutZ = aRow ? aRow.cut_z : null;
         var cutVal;
         if (cutZ != null) {
           cutVal = cutZ - (A.modelOffset ? A.modelOffset.z : 0);
@@ -1510,11 +1580,12 @@ function setupGridOverlay(APP) {
           if (obj.material.map) obj.material.map.dispose();
           obj.material.dispose();
           var isHL = !!highlightSet[obj.userData.gridLabel];
-          var fresh = createBubble(obj.userData.gridLabel, obj.position, isHL);
+          var fresh = createBubble(obj.userData.gridText === undefined ? obj.userData.gridLabel : obj.userData.gridText, obj.position, isHL);
           obj.material = fresh.material;
         }
       });
     }
+    clampBubbleScales();
 
     A.markDirty();
     log('§GRID_ZOOM highlight=' + label + (labelEnd ? '+' + labelEnd : '') + ' slab=' + !!labelEnd);
@@ -1573,7 +1644,7 @@ function setupGridOverlay(APP) {
   // GONE. There is now ONE undo path: the universal timeline (universal_history.js,
   // #universal-hist-btns) which spans the whole signed kernel_ops log AND all panels, opened via
   // the pill or Ctrl+Z. GRID_MOVE replay flows through it (KernelOps.undoOp/redoOp +
-  // GridDrag.applyReplayedMove). Hard no-ops kept so existing call sites stay valid
+  // A.replayGridMove). Hard no-ops kept so existing call sites stay valid
   // (showUndoRedo() at grid-activate, hideUndoRedo() at grid-exit).
   function showUndoRedo() { /* retired — the universal timeline owns undo/redo */ }
   function hideUndoRedo() { var d = document.getElementById('undo-redo-btns'); if (d) d.remove(); }
@@ -1583,10 +1654,12 @@ function setupGridOverlay(APP) {
   A.toggleGridOverlay = function() {
     if (active) {
       active = false;
+      outlineRun++;
       if (zoomAnim) { cancelAnimationFrame(zoomAnim); zoomAnim = null; }
       if (typeof GridContours !== 'undefined') GridContours.clear(A);
       GridViews.clearFloorClip(A);
       if (GridViews.activeView()) GridViews.unlockView(A);
+      showCaption(null);
       // S250 §6: Dispose all canvas textures (bubbles + dim labels) to free GPU memory
       if (gridGroup) {
         var texCount = 0;
@@ -1651,9 +1724,11 @@ function setupGridOverlay(APP) {
 
     // Implementing 2D_028 §5.1 — Witness: W-2D28
     // Pass loaded rules to opportunity-vote algorithm
-    var rules = window._gridRules || {};
-    gridData = GridDims.detectGrids(A.db, null, rules);
-    log('§GRID_DETECT xLines=' + (gridData.xLines || []).length + ' yLines=' + (gridData.yLines || []).length);
+    // SPEC M2D-ROSETTA F1 (bim-compiler prompts/MODELLER_MASTER.md §MODELLER-2D) — Witness: W-2D-ROSETTA. The grid the file states; inferred from the elements only when it states none.
+    var rules = window._gridRules || {}, stated = typeof GridAxes !== 'undefined' ? GridAxes.lines(A.db) : [];
+    if (stated.length) { var chains = GridAxes.chains(stated); gridData = GridAxes.xy(stated, chains); gridData.stated = stated; gridData.chains = chains; }
+    else gridData = GridDims.detectGrids(A.db, null, rules);
+    log('§GRID_DETECT source=' + (stated.length ? 'stated lines=' + stated.length : 'inferred') + ' xLines=' + (gridData.xLines || []).length + ' yLines=' + (gridData.yLines || []).length);
 
     // Implementing 2D_029 §2.4 — Witness: W-2D29
     // Session boundary + compact + replay saved ops
@@ -1679,8 +1754,7 @@ function setupGridOverlay(APP) {
             for (var ci = 0; ci < p.cascade.length; ci++) {
               var cm = p.cascade[ci];
               try {
-                A.db.run('UPDATE element_transforms SET center_x = ?, center_y = ? WHERE guid = ?',
-                         [cm.newX, cm.newY, cm.guid]);
+                DictSave.update(A.db, 'element_transforms', { center_x: cm.newX, center_y: cm.newY }, { guid: cm.guid });
               } catch (e) { /* element may not exist after re-extract */ }
             }
             log('§KERNEL_REPLAY_CASCADE op=' + op.id + ' elements=' + p.cascade.length);
@@ -1694,7 +1768,7 @@ function setupGridOverlay(APP) {
       log('§KERNEL_OP skip — KernelOps=' + (!!window.KernelOps) + ' db=' + (!!A.db));
     }
 
-    if ((!gridData.xLines || !gridData.xLines.length) && (!gridData.yLines || !gridData.yLines.length)) {
+    if (!stated.length && (!gridData.xLines || !gridData.xLines.length) && (!gridData.yLines || !gridData.yLines.length)) {
       A.status.textContent = 'No grid lines detected (need ≥2 columns)';
       active = false;
       return;
@@ -1705,13 +1779,15 @@ function setupGridOverlay(APP) {
     // Get building envelope from DB — not from scene (scene has 50km ground plane)
     envCache = getBuildingEnvelopeIFC();
     buildGridScene(gridData, envCache);
+    loadViewRows(envCache);        // the rows the panel lists (model_views)
     loadSavedSections();           // fill savedSections[] before buildPanel renders them
     autoCreateCards();             // P3: auto GF + L1 cards on first entry
     buildPanel(gridData);
     buildDimChains(gridData, envCache);
     showUndoRedo();
+    askFloorsFromRooms();          // no stated or compiled floor on any storey: the room routine is asked, the plans relisted when it answers
 
-    A.status.textContent = 'Grid mode — ' + ((gridData.xLines || []).length + (gridData.yLines || []).length) + ' grid lines';
+    A.status.textContent = 'Grid mode — ' + (stated.length || (gridData.xLines || []).length + (gridData.yLines || []).length) + ' grid lines';
   };
 
   window.toggleGridOverlay = A.toggleGridOverlay;
@@ -1729,8 +1805,7 @@ function setupGridOverlay(APP) {
 
   /** Public: is a 2D floor view currently active? */
   A.isIn2DView = function() {
-    var v = GridViews.activeView();
-    return v === 'floor' || v === 'floor1';
+    return GridViews.isCutPlan();
   };
 
   // React to theme changes (sunglasses toggle) — update line/bubble/panel colors
@@ -1750,7 +1825,7 @@ function setupGridOverlay(APP) {
         if (obj.material.map) obj.material.map.dispose();
         obj.material.dispose();
         var isHL = (obj.userData.gridLabel === selectedLabel);
-        var fresh = createBubble(obj.userData.gridLabel, obj.position, isHL);
+        var fresh = createBubble(obj.userData.gridText === undefined ? obj.userData.gridLabel : obj.userData.gridText, obj.position, isHL);
         obj.material = fresh.material;
       }
     });
@@ -1765,78 +1840,9 @@ function setupGridOverlay(APP) {
       removeDimChains();
       buildDimChains(gridData, envCache);
     }
+    clampBubbleScales();   // the new bubbles and figures take their size, their place and their ink
     A.markDirty();
   };
-
-  // ── §3 3D Grid Planes ────────────────────────────────────────────
-  // Implementing 2D_029 §3.1–§3.2 — Witness: W-2D29
-  var gridPlanes3DGroup = null;
-
-  function createGridPlane3D(axis, ifcPos, env, rules) {
-    var p3d = (rules && rules.plane_3d) || {};
-    var opacity = p3d.plane_opacity || 0.12;
-    var colorX  = p3d.plane_color_x || '#ff4444';
-    var colorY  = p3d.plane_color_y || '#4444ff';
-    var color = axis === 'X' ? colorX : colorY;
-
-    var height = env.zMax - env.zMin;
-    var width  = axis === 'X' ? (env.yMax - env.yMin) : (env.xMax - env.xMin);
-
-    var geo = new THREE.PlaneGeometry(width, height);
-    var mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color),
-      transparent: true,
-      opacity: opacity,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    var mesh = new THREE.Mesh(geo, mat);
-
-    var midZ = (env.zMin + env.zMax) / 2;
-    if (axis === 'X') {
-      var p = A.ifc2three(ifcPos, (env.yMin + env.yMax) / 2, midZ);
-      mesh.position.set(p.x, p.y, p.z);
-      mesh.rotation.y = Math.PI / 2;
-    } else {
-      var p = A.ifc2three((env.xMin + env.xMax) / 2, ifcPos, midZ);
-      mesh.position.set(p.x, p.y, p.z);
-    }
-
-    mesh.userData = { gridAxis: axis, gridPos: ifcPos, isGridPlane: true };
-    mesh.renderOrder = -1;
-    return mesh;
-  }
-
-  function renderGridPlanesIn3D(grids, env, rules) {
-    removeGridPlanes3D();
-    var group = new THREE.Group();
-    group.name = 'gridPlanes3D';
-    var count = 0;
-    grids.xLines.forEach(function (line) {
-      group.add(createGridPlane3D('X', line.position, env, rules));
-      count++;
-    });
-    grids.yLines.forEach(function (line) {
-      group.add(createGridPlane3D('Y', line.position, env, rules));
-      count++;
-    });
-    A.scene.add(group);
-    gridPlanes3DGroup = group;
-    A.markDirty();
-    log('§GRID_3D_PLANES count=' + count + ' mode=adjust');
-    return group;
-  }
-
-  function removeGridPlanes3D() {
-    if (gridPlanes3DGroup) {
-      gridPlanes3DGroup.traverse(function (c) {
-        if (c.geometry) c.geometry.dispose();
-        if (c.material) c.material.dispose();
-      });
-      A.scene.remove(gridPlanes3DGroup);
-      gridPlanes3DGroup = null;
-    }
-  }
 
   // ── §6 Storey Band Visibility Filter ────────────────────────────
   // Implementing 2D_029 §6.1 — Witness: W-2D29
@@ -1890,8 +1896,8 @@ function setupGridOverlay(APP) {
     log('§GRID_3D_BAND_VIS cleared');
   }
 
-  // ── State accessor for GridDrag ──────────────────────────────────
-  // Exposes closure variables as a live-read object so grid_drag.js
+  // ── State accessor for GridScissors ──────────────────────────────
+  // Exposes closure variables as a live-read object so grid_scissors.js
   // can access scene state without coupling to internals.
   A._gridOverlayState = {
     get active()      { return active; },
@@ -1907,17 +1913,120 @@ function setupGridOverlay(APP) {
     buildDimChains:   function(grids, env) { buildDimChains(grids, env); },
     LINE_OVERSHOOT_MIN:   LINE_OVERSHOOT_MIN,
     LINE_OVERSHOOT_RATIO: LINE_OVERSHOOT_RATIO,
-    renderGridPlanesIn3D:      renderGridPlanesIn3D,
-    removeGridPlanes3D:        removeGridPlanes3D,
     applyStoreyBandVisibility: applyStoreyBandVisibility,
     clearStoreyBandVisibility: clearStoreyBandVisibility
   };
 
-  // Wire GridDrag if available
-  if (typeof GridDrag !== 'undefined' && GridDrag.init) {
-    GridDrag.init(A, A._gridOverlayState);
-    log('§GRID_INIT GridDrag wired');
+  // ── A grid move saved by an earlier version (SPEC_MOVE_GRID §11, W-GRID-SAVED-MOVES) ──
+  // Nothing here makes such a move any more; the timeline still steps one back and forth.
+
+  /** Move what draws the cascaded elements (visual sync with DB): a slot of a batch, an instance, or an object of its own (a mesh, and the plan's footprint of it).
+   *  An instance hidden by zero scale keeps its true matrix in _origMatrix (helpers.js, dlod.js, ghostglass.js): that one moves too.
+   *  direction: +1 = apply (forward), -1 = revert (undo) */
+  function moveSceneMeshes(moves, direction) {
+    if (!A.scene) return;
+    // Build guid→delta map in IFC coords
+    var deltas = {};
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i];
+      deltas[m.guid] = {
+        dx: (m.newX - m.oldX) * direction,
+        dy: (m.newY - m.oldY) * direction
+      };
+    }
+    // ifc2three: dx_ifc → dx_three, dy_ifc → -dz_three
+    var drawn = {}, m4 = new THREE.Matrix4();
+    var moveSlots = function(obj, meta, slotOf) {
+      var hit = false;
+      meta.forEach(function(e, i) {
+        var d = deltas[e.guid];
+        if (!d) return;
+        if (e._origMatrix) { e._origMatrix.elements[12] += d.dx; e._origMatrix.elements[14] -= d.dy; }
+        obj.getMatrixAt(slotOf(e, i), m4);
+        m4.elements[12] += d.dx; m4.elements[14] -= d.dy;
+        obj.setMatrixAt(slotOf(e, i), m4);
+        drawn[e.guid] = hit = true;
+      });
+      if (hit) { obj.boundingBox = null; obj.boundingSphere = null; if (obj.instanceMatrix) obj.instanceMatrix.needsUpdate = true; }   // culling and picking measure it again
+    };
+    A.scene.traverse(function(obj) {
+      if (obj.isBatchedMesh) { moveSlots(obj, (A._batchMeta && A._batchMeta[obj.id]) || [], function(e) { return e.slotId; }); return; }
+      if (obj.isInstancedMesh) { moveSlots(obj, (A._instanceMeta && A._instanceMeta[obj.id]) || [], function(e, i) { return i; }); return; }
+      var d = (obj.isMesh || obj.isLine) && obj.userData && deltas[obj.userData.guid];
+      if (!d) return;
+      obj.position.x += d.dx;
+      obj.position.z -= d.dy;
+      if (!obj.matrixAutoUpdate) obj.updateMatrix();
+      drawn[obj.userData.guid] = true;
+    });
+    log('§GRID_REPLAY_SCENE drawn_moved=' + Object.keys(drawn).length + ' elements=' + Object.keys(deltas).length +
+        ' direction=' + (direction > 0 ? 'forward' : 'revert'));
   }
+
+  /** Shift a grid line + its bubbles by an IFC delta along its axis */
+  function shiftLine(label, axis, delta) {
+    var entry = lineMeshes[label];
+    if (!entry) return;
+
+    var dx = 0, dz = 0;
+    if (axis === 'X') { dx = delta; } else { dz = -delta; }
+
+    // Update line geometry
+    var posAttr = entry.line.geometry.getAttribute('position');
+    var arr = posAttr.array;
+    arr[0] += dx; arr[2] += dz;
+    arr[3] += dx; arr[5] += dz;
+    posAttr.needsUpdate = true;
+
+    entry.v0.x += dx; entry.v0.z += dz;
+    entry.v1.x += dx; entry.v1.z += dz;
+    entry.line.userData.gridPos += delta;
+
+    // Shift bubbles
+    if (gridGroup) {
+      gridGroup.traverse(function(obj) {
+        if (obj.isSprite && obj.userData.gridLabel === label) {
+          obj.position.x += dx;
+          obj.position.z += dz;
+        }
+      });
+    }
+  }
+
+  /** One step of the timeline over a saved GRID_MOVE: the elements first (plans open or not), then the line and its figures when the plans are open.
+   *  cascade: [{guid, oldX, oldY, newX, newY}] from the op; direction: +1 = redo, -1 = undo. */
+  A.replayGridMove = function(axis, label, targetPos, cascade, direction) {
+    cascade = cascade || [];
+    cascade.forEach(function(cm) {
+      try {
+        DictSave.update(A.db, 'element_transforms', { center_x: direction > 0 ? cm.newX : cm.oldX, center_y: direction > 0 ? cm.newY : cm.oldY }, { guid: cm.guid });
+      } catch (e) { log('§REPLAY_PERSIST_ERR guid=' + cm.guid + ' ' + e.message); }
+    });
+    if (cascade.length) moveSceneMeshes(cascade, direction);
+    var lines = active && gridData && (axis === 'X' ? gridData.xLines : axis === 'Y' ? gridData.yLines : null);
+    var line = lines && lines.find(function(l) { return l.label === label; });
+    if (line) {
+      var delta = targetPos - line.position;
+      shiftLine(label, axis, delta);
+      if (line.rawPosition !== undefined) line.rawPosition += delta;   // the figures of an inferred grid are read from it
+      line.position = targetPos;
+      buildPanel(gridData);
+      if (gridGroup && envCache) { removeDimChains(); buildDimChains(gridData, envCache); }
+      if (window.CostPanel) CostPanel.refresh(A, gridData);
+    }
+    A.markDirty();
+    log('§GRID_REPLAY label=' + label + ' axis=' + axis + ' direction=' + direction + ' elements=' + cascade.length + ' line=' + (line ? targetPos.toFixed(3) : 'plans closed or no such line'));
+  };
+
+  // The grid rules, shared with the line finder and the scissors; Settings edits (json_grid_rules) apply.
+  var rulesUrl = 'grid_rules.json?v=0966a8b4';
+  (typeof window.loadJsonWithOverrides === 'function' ? window.loadJsonWithOverrides(rulesUrl, 'json_grid_rules') : fetch(rulesUrl).then(function(resp) {
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  })).then(function(json) {
+    window._gridRules = json;
+    log('§GRID_RULES loaded — shared to window._gridRules');
+  }).catch(function(e) { log('§GRID_RULES WARN: could not load grid_rules.json — ' + e.message); });
 
   // Clamp bubble sizes on every camera change (zoom/pan in ortho views)
   A.controls.addEventListener('change', clampBubbleScales);

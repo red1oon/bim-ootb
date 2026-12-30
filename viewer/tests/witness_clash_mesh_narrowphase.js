@@ -126,6 +126,27 @@ function pageProbe() {
       let d = 0; for (let k = 0; k < 16; k++) d = Math.max(d, Math.abs(_sm.elements[k] - M.elements[k]));
       out.parity.sampled++; if (d > out.parity.maxDiff) out.parity.maxDiff = d;
     }
+    // G8c (bim-compiler MODELLER_MASTER §RVT-TOUR AUDIT): the oracle read A.meshCache only, but the module under test pins and RELEASES its geometry (heap), so on a big building the cache held 2 entries and the
+    // oracle judged 0 of 2,936 pairs (every I1 / I3 pass vacuous). The oracle now takes the cached geometry when it is there, else builds its OWN geometry + BVH for that hash straight from
+    // component_geometries (memoised here, never put into A.meshCache): independent of the module's staging, which is the point of an oracle.
+    const _own = {};
+    function geoOf(hash) {
+      const c = A.meshCache[hash]; if (c && c.boundsTree) return c;
+      if (hash in _own) return _own[hash];
+      let g = null;
+      try {
+        const q = "SELECT vertices, faces FROM component_geometries WHERE geometry_hash = ?";
+        let r = A.dbQuery(q, [hash]); if ((!r || !r.length) && A.libDb && A.libDb !== A.db) { const e = A.libDb.exec(q.replace('?', "'" + String(hash).replace(/'/g, "''") + "'")); r = e.length ? e[0].values : []; }
+        if (r && r.length && r[0][0] && r[0][1]) {
+          const vb = r[0][0], fb = r[0][1];
+          // the viewer's own blob decoder (axis change + winding), the same call streaming.js makes for A.meshCache: the stored blob is NOT in scene axes
+          const wt = A._windTableGet && A._windTableGet();
+          g = A.blobToGeometry(vb, fb, null, wt ? (wt.get(hash) || 0) : null, A._silModeFor ? A._silModeFor(hash) : undefined);
+          if (g) g.computeBoundsTree();
+        }
+      } catch (e) { g = null; }
+      _own[hash] = g; return g;
+    }
     for (const rule of active) {
       const src = rule.source.discipline, tgt = rule.target.discipline, label = src + '|' + tgt;
       rules._activeTolerance = A._clashTolerance ? A._clashTolerance(rule) : (rule.tolerance_m || 0.025);
@@ -144,7 +165,7 @@ function pageProbe() {
       let oClear = 0, oHit = 0, oUnknown = 0, oTouch = 0; const tO = performance.now();
       rows.forEach(function (c) {
         const ta = xf[c[0]], tb = xf[c[1]];
-        const gA = ta && ta.hash ? A.meshCache[ta.hash] : null, gB = tb && tb.hash ? A.meshCache[tb.hash] : null;
+        const gA = ta && ta.hash ? geoOf(ta.hash) : null, gB = tb && tb.hash ? geoOf(tb.hash) : null;
         let known = false, hit = false, how = 'unknown';
         if (gA && gB) { const MA = wm(ta), MB = wm(tb); parity(c[0], MA); parity(c[1], MB); const o = oracle(gA, MA, gB, MB); if (o !== null) { known = true; hit = o.hit; how = o.how; } }
         if (!known) oUnknown++; else if (hit) oHit++; else { oClear++; if (how === 'touch') oTouch++; }

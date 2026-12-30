@@ -14,6 +14,7 @@ const MODELLER = process.env.WALK_TREE ? path.join(process.env.WALK_TREE, 'model
  */
 async function loadStack(SQL) {
   global.window = global;                                    // disc_walker's ROOT is `window`: routePattern finds the engine there, as on the page
+  global.DictSave = require('../../common/dict_save.js');    // the page's tag: routewalker.js saves through it
   global.RealPlacementResolver = require(path.join(MODELLER, 'real_placement_resolver.js'));
   vm.runInThisContext(fs.readFileSync(path.join(MODELLER, 'routewalker.js'), 'utf8'), { filename: 'routewalker.js' });
   global._rwFetchCached = async function (url) {             // node has no IndexedDB; the file the page would fetch

@@ -47,6 +47,10 @@ try {
   r = PM.build(repo, 'app');
   const cli = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_proof_map.js'), 'app', '--root', repo, '--quiet'], { encoding: 'utf8', env: process.env });
   check('red_bad_path', r.summary.bad_paths === 1 && r.bad[0].file === 'app/no_such.js' && cli.status === 1 && /§PROOF_MAP_BAD witness=app\/tests\/witness_bad\.js names=app\/no_such\.js/.test(cli.stdout), `bad_paths=${r.summary.bad_paths} cli_exit=${cli.status}`);
+  // #4319: a comma inside the sentence: the reader names the line and says why; a path that is simply wrong does not get that reason
+  fs.writeFileSync(path.join(repo, 'app', 'tests', 'witness_comma.js'), '#!/usr/bin/env node\n// a header line\n// PROVES: app/a.js [says one thing, and another]\n'); g('add', '.'); g('commit', '-qm', 'four');
+  const cm = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'gen_proof_map.js'), 'app', '--root', repo, '--quiet'], { encoding: 'utf8', env: process.env }).stdout.split('\n').filter(l => /^§PROOF_MAP_BAD/.test(l));
+  check('comma_named', cm.length === 2 && cm.some(l => /witness_comma\.js names=and \(no such file: a comma inside the sentence split it off.*\) at=app\/tests\/witness_comma\.js:3$/.test(l)) && cm.some(l => /witness_bad\.js names=app\/no_such\.js \(no such file\) at=app\/tests\/witness_bad\.js:1$/.test(l)), cm.join(' | '));
   // the real modeller
   const real = PM.build(ROOT, 'modeller'), mj = JSON.parse(fs.readFileSync(path.join(ROOT, 'modeller', 'modules.json'), 'utf8'));
   const want = Object.keys(mj.modules).filter(f => /\.m?js$/.test(f) && !/(^|\/)lib\//.test(f)).length;

@@ -312,7 +312,36 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   ['setInt', 'setString', 'setBigDecimal', 'setTimestamp', 'setObject', 'setBoolean'].forEach(function (m) {
     PStmt.prototype[m] = function (i, v) { this.params[i - 1] = v; };
   });
-  PStmt.prototype.executeQuery = function () { return new RS(this.db.query(this.sql, this.params)); };
+  // java.sql.ResultSet.getXxx(int) = the n-th column of the SELECT list, whatever its label; getXxx(String) = the FIRST column with that label. A row here is an object keyed by column
+  //   name, so a list that repeats a name (Tax.getProduct :498-507: five C_Location_ID) would collapse into one key and every later position would read another column.
+  //   positionalSql gives each repeated output name of the top-level list its own key (Name, "Name:1", "Name:2" … in list order) — one key per column, in SELECT order.
+  //   A list with * or without a repeat is returned unchanged. (bim-compiler prompts/SQLiteIDEMPIERE.md §G6-k.1 — Witness: W-RS-POSITIONAL)
+  function positionalSql(sql) {
+    if (typeof sql !== 'string' || (typeof process !== 'undefined' && process.env && process.env.RS_POS_BREAK === '1')) return sql;
+    var m = /^\s*SELECT\s+(?:DISTINCT\s+)?/i.exec(sql); if (!m) return sql;
+    var start = m[0].length, depth = 0, quote = null, items = [], from = -1, last = start, i, c;
+    for (i = start; i < sql.length; i++) {
+      c = sql.charAt(i);
+      if (quote) { if (c === quote) quote = null; continue; }
+      if (c === "'" || c === '"') { quote = c; continue; }
+      if (c === '(') depth++; else if (c === ')') depth--;
+      else if (c === ',' && depth === 0) { items.push([last, i]); last = i + 1; }
+      else if (depth === 0 && (c === 'F' || c === 'f') && /^FROM\b/i.test(sql.slice(i, i + 5)) && /\s/.test(sql.charAt(i - 1))) { from = i; break; }
+    }
+    if (from < 0) return sql;
+    items.push([last, from]);
+    var seen = {}, out = '', changed = false;
+    for (i = 0; i < items.length; i++) {
+      var text = sql.slice(items[i][0], items[i][1]), as = /\bAS\s+"?([A-Za-z_]\w*)"?\s*$/i.exec(text), bare = as ? null : /^\s*(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*$/.exec(text);
+      if (/^\s*(?:[A-Za-z_]\w*\.)?\*\s*$/.test(text)) return sql;                    // a star: the list is not known here
+      var name = as ? as[1] : (bare ? bare[1] : null), key = name == null ? null : name.toLowerCase();
+      if (key != null && seen[key] != null && bare) { text = text.replace(/\s*$/, '') + ' AS "' + name + ':' + (seen[key]++) + '" '; changed = true; }
+      else if (key != null && seen[key] == null) seen[key] = 1;
+      out += (i ? ',' : '') + text;
+    }
+    return changed ? sql.slice(0, start) + out + sql.slice(from) : sql;
+  }
+  PStmt.prototype.executeQuery = function () { return new RS(this.db.query(positionalSql(this.sql), this.params)); };
   PStmt.prototype.close = function () {};
   // ── convertSql: the dictionary's Oracle/PG-isms, rewritten for SQLite. Mechanism = legacy Convert_PostgreSQL.java:100-175 + ConvertMap_PostgreSQL.java:71 (SYSDATE),
   //    :76 (getDate()), :100 (\sFROM\s+DUAL\b removed); FETCH FIRST / EXTRACT / date +- n are PG-native in legacy, so SQLite needs the rewrite (bim-compiler prompts/ERP_DEPTH_FILM.md §FN-CENSUS 3c;
@@ -562,6 +591,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   GridField.prototype.getGridTab = function () { return this.m_gridTab; };
   GridField.prototype.getValidation = function () { return this.vo.validation || ''; };
   GridField.prototype.isMandatory = function () { return !!this.vo.IsMandatory; };
+  GridField.prototype.getVFormat = function () { return this.vo.VFormat || null; };   // GridField.java:1853
   // setValue :2102-2120 (m_valueNoFire is true by default → old value = previous value)
   GridField.prototype.setValue = function (newValue, inserting) {
     this.m_oldValue = this.m_value;
@@ -671,7 +701,15 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (dflt && v != null && !self.validateValueNoDirect(f)) { f.m_value = null; f.updateContext(); }
       if (dflt && f.m_value != null) defs[cn] = stored(f.m_value);
     });
+    this.loadDependentInfo();
     return this;
+  };
+  // loadDependentInfo — GridTab.java:2090-2160, the last step of setCurrentRow (:2694): what the row sets beside its own columns, asked of the table's registered rule (ad_tab_context.js)
+  function _TC() { try { return (typeof module !== 'undefined' && module.exports) ? require('./ad_tab_context.js') : global.AdTabContext; } catch (e) { return null; } }
+  GridTab.prototype.loadDependentInfo = function () {
+    var T = _TC(), self = this, r = T && T.load(this.tableName, function (c) { return stored(self.getValue(c)); }, function (sql, params) { return RUNTIME.DB.query(sql, params); }); if (!r) return;
+    Object.keys(r.context || {}).forEach(function (n) { Env.setContext(self.ctx, self.windowNo, n, r.context[n]); });
+    Object.keys(r.vformat || {}).forEach(function (c) { var f = self.getField(c); if (f && !f.vo.columnVFormat) f.vo.VFormat = r.vformat[c]; });   // only where the column has none of its own (:2146-2151)
   };
   // ── GridField.getDefault (M/GridField.java:627-1110), priority DEFAULT_PRIORITY_ORDER "123457" (:98):
   //   1 special case · 2 @SQL= · 3 DefaultValue expression · 4 user preference · 5 system preference · 7 data type.
@@ -941,7 +979,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       'COALESCE(f.AD_Val_Rule_ID, c.AD_Val_Rule_ID) AS vr, c.Callout AS co, c.IsKey AS k, c.IsParent AS p, ' +
       "CASE WHEN f.IsAlwaysUpdateable='Y' OR c.IsAlwaysUpdateable='Y' THEN 'Y' ELSE 'N' END AS au, c.AD_Column_ID AS cid, " +
       'f.DisplayLogic AS dl, COALESCE(f.ReadOnlyLogic, c.ReadOnlyLogic) AS rl, COALESCE(f.MandatoryLogic, c.MandatoryLogic) AS ml, ' +
-      'COALESCE(f.IsMandatory, c.IsMandatory) AS mand, c.IsEncrypted AS enc, f.IsDisplayed AS disp, f.SeqNo AS seq, COALESCE(f.DefaultValue, c.DefaultValue) AS dv ' +
+      'COALESCE(f.IsMandatory, c.IsMandatory) AS mand, c.IsEncrypted AS enc, c.VFormat AS vf, f.IsDisplayed AS disp, f.SeqNo AS seq, COALESCE(f.DefaultValue, c.DefaultValue) AS dv ' +
       "FROM AD_Field f JOIN AD_Column c ON c.AD_Column_ID=f.AD_Column_ID WHERE f.AD_Tab_ID=? AND f.IsActive='Y' AND c.IsActive='Y' " +
       'ORDER BY f.IsDisplayed DESC, f.SeqNo, f.AD_Field_ID', [AD_Tab_ID]);   // AD_Field_ID breaks SeqNo ties (hidden fields share SeqNo): the order no longer depends on which index the planner picks (bim-compiler prompts/CLI_ERP_IVR.md §37 X3)
     var vrCache = {};
@@ -949,7 +987,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var dt = Number(r.dt), vo = { ColumnName: r.cn, displayType: dt, AD_Reference_Value_ID: r.rv == null ? null : Number(r.rv),
         Callout: r.co || '', IsKey: r.k === 'Y', IsParent: r.p === 'Y', IsAlwaysUpdateable: r.au === 'Y', AD_Column_ID: Number(r.cid),
         DisplayLogic: r.dl || '', ReadOnlyLogic: r.rl || '', MandatoryLogic: r.ml || '', IsMandatory: r.mand === 'Y', IsEncrypted: r.enc === 'Y',
-        IsDisplayed: r.disp === 'Y', DefaultValue: r.dv == null ? null : String(r.dv), validation: '' };
+        columnVFormat: r.vf || null, VFormat: r.vf || null, IsDisplayed: r.disp === 'Y', DefaultValue: r.dv == null ? null : String(r.dv), validation: '' };
       if (r.vr != null) {
         if (!(r.vr in vrCache)) { var v = RUNTIME.DB.query('SELECT code FROM ad_val_rule WHERE ad_val_rule_id=?', [r.vr])[0]; vrCache[r.vr] = v ? (v.code || '') : ''; }
         vo.validation = vrCache[r.vr];
@@ -986,11 +1024,13 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     Env.setContext(ctx, '#AD_Language', o.language || 'en_US');
     // #AD_User_Name — legacy RolePanel.java:857 (AbstractService.java:140 for WebServices); #AD_User_Value — the station key of LOCAL NUMBERING (TEAMWORK §48.11b G4; legacy gets it from the pilot's login validator)
     var lu = null; try { lu = DB.query('SELECT Name AS n, Value AS v FROM AD_User WHERE AD_User_ID=?', [o.user])[0]; } catch (e) { lu = null; }
+    if (lu) Env.setContext(ctx, Env.SALESREP_ID, o.user);   // the signed-in user is the default sales rep: RolePanel.java:858, AdempiereWebUI.java:729, AbstractService.java:141 (read by MOrder / MInvoice.beforeSave)
     if (lu) { Env.setContext(ctx, '#AD_User_Name', lu.n == null ? '' : lu.n); Env.setContext(ctx, '#AD_User_Value', lu.v == null ? '' : lu.v); }
     if (o.wh != null) Env.setContext(ctx, Env.M_WAREHOUSE_ID, o.wh); else Env.setContext(ctx, Env.M_WAREHOUSE_ID, '');
     Env.setContext(ctx, Env.DATE, o.date ? Timestamp.of(o.date) : new Timestamp(RUNTIME.now()));
     Env.setContext(ctx, '#Printer', '');
     Env.setContext(ctx, '#YYYY', 'Y');
+    Env.setContext(ctx, '#UIClient', 'zk'); Env.setContext(ctx, '#DBType', 'PostgreSQL');   // AdempiereWebUI.loginCompleted :362-364 (the web client; DB.getDatabase().getName()): display logic reads both
     Env.setContext(ctx, '#StdPrecision', 2);
     var as = DB.query('SELECT a.C_AcctSchema_ID AS a, a.C_Currency_ID AS c, a.HasAlias AS h FROM C_AcctSchema a, AD_ClientInfo c WHERE a.C_AcctSchema_ID=c.C_AcctSchema1_ID AND c.AD_Client_ID=?', [o.client])[0];
     var asId = 0;
@@ -1076,7 +1116,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
 
   var API = { BigDecimal: BD, RoundingMode: RM, Timestamp: Timestamp, TimeUtil: TimeUtil, DisplayType: DT, Env: Env, Ctx: Ctx,
     Msg: Msg, typed: typed, stored: stored, toBD: toBD, isEmpty: isEmpty, AdempiereException: AdempiereException,
-    CalloutEngine: CalloutEngine, GridTab: GridTab, GridField: GridField, RUNTIME: RUNTIME, convertSql: convertSql, bind: bind, openTab: openTab,
+    CalloutEngine: CalloutEngine, GridTab: GridTab, GridField: GridField, RUNTIME: RUNTIME, convertSql: convertSql, positionalSql: positionalSql, bind: bind, openTab: openTab,
     fieldsFor: fieldsFor, loginContext: loginContext, sessionContext: sessionContext, resetSession: resetSession, defineCallout: defineCallout, defineColumnCallout: defineColumnCallout,
     findColumnCallouts: findColumnCallouts, COLUMN_CALLOUTS: COLUMN_CALLOUTS, getCallout: getCallout, hasCallout: hasCallout, CLASSES: CLASSES,
     coverageScan: coverageScan, registerHandler: registerHandler, unregisterHandler: unregisterHandler, removeOwner: removeOwner, describe: describe, hasHandler: hasHandler, REGISTRY: LEGACY,

@@ -77,9 +77,13 @@
   function compareDb(tester, reference) {
     if (!tester) return { verdict: 'NOT GIVEN' };
     var d = multisetDiff(reference.rows, tester.rows), names = Object.keys(Object.assign({}, tester.tables, reference.tables)).sort();
-    var tables = names.filter(function (k) { return tester.tables[k] !== reference.tables[k]; }).map(function (k) { return { table: k, reference: reference.tables[k], yours: tester.tables[k] }; });
+    // §91 (bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): judged = every table the REFERENCE holds (one the tester lacks still FAILS); a table only a newer Viewer export holds is LISTED, not failed
+    //   (measured 2026-12-12: element_predefined_type, DXF2BIM §L66, failed every tester against the 2026-11-24 pack). UAT_NEWER_BREAK=1 restores the old count (W-UAT-COMPARE-OPTIONAL O6 must FAIL).
+    var NEWER_BREAK = typeof process !== 'undefined' && process.env && process.env.UAT_NEWER_BREAK === '1';
+    var newer = names.filter(function (k) { return reference.tables[k] === undefined && !NEWER_BREAK; }).map(function (k) { return { table: k, yours: tester.tables[k] }; });
+    var tables = names.filter(function (k) { return (reference.tables[k] !== undefined || NEWER_BREAK) && tester.tables[k] !== reference.tables[k]; }).map(function (k) { return { table: k, reference: reference.tables[k], yours: tester.tables[k] }; });
     var ok = d.onlyA.length === 0 && d.onlyB.length === 0 && tables.length === 0 && tester.rows.length > 0;
-    return { verdict: ok ? 'PASS' : 'FAIL', elements: tester.rows.length, reference: reference.rows.length, onlyReference: d.onlyA, onlyYours: d.onlyB, tables: tables };
+    return { verdict: ok ? 'PASS' : 'FAIL', elements: tester.rows.length, reference: reference.rows.length, onlyReference: d.onlyA, onlyYours: d.onlyB, tables: tables, newer: newer };
   }
   // ── B2.9 / B3.1 lines read off the Viewer ── numbers compared without their digit grouping (96,839 = 96.839 = 96 839), words as given;
   //    cents (one cost basis, CAPEX_DASHBOARD.md §COST-ONE-BASIS): a decimal mark ',' before 1-2 digits reads as '.' (355,097.98 = 355.097,98)

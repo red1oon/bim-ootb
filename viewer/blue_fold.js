@@ -17,6 +17,7 @@
 // Reuses erp/kernel_ops.js W-BLUE-FUTURE (branch_id ∉ _canonical → accept needs no rebase). EXTRACT-only.
 (function (global) {
   'use strict';
+  var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   function KO() { return (typeof window !== 'undefined' && window.KernelOps) || global.KernelOps || null; }
   function _scalar(db, sql, p) { var r = db.exec(sql, p || []); return (r.length && r[0].values.length) ? r[0].values[0][0] : null; }
   function _hasCol(db, t, c) {
@@ -49,8 +50,8 @@
       (ords.length ? ords[0].values : []).forEach(function (v) {
         var oid = v[0];
         var nl = Number(_scalar(db, "SELECT COUNT(*) FROM C_OrderLine WHERE C_Order_ID=?", [oid]) || 0);
-        db.run("DELETE FROM C_OrderLine WHERE C_Order_ID=?", [oid]);
-        db.run("DELETE FROM C_Order WHERE C_Order_ID=?", [oid]);
+        DictSave.remove(db, 'C_OrderLine', { C_Order_ID: oid });
+        DictSave.remove(db, 'C_Order', { C_Order_ID: oid });
         removed.orders++; removed.orderLines += nl;
       });
     }
@@ -58,9 +59,9 @@
       var pjs = db.exec("SELECT C_Project_ID FROM C_Project WHERE branch_id=" + bq);
       (pjs.length ? pjs[0].values : []).forEach(function (v) {
         var pid = v[0];
-        db.run("DELETE FROM C_ProjectLine WHERE c_project_id=?", [pid]);
-        db.run("DELETE FROM C_ProjectPhase WHERE C_Project_ID=?", [pid]);
-        db.run("DELETE FROM C_Project WHERE C_Project_ID=?", [pid]);
+        DictSave.remove(db, 'C_ProjectLine', { c_project_id: pid });
+        DictSave.remove(db, 'C_ProjectPhase', { C_Project_ID: pid });
+        DictSave.remove(db, 'C_Project', { C_Project_ID: pid });
         removed.projects++;
       });
     }

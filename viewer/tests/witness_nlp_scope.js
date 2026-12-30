@@ -123,6 +123,18 @@ const NOUNS = { door: "LOWER(ifc_class) LIKE '%door%'", window: "LOWER(ifc_class
   ok('M2-src', m2src !== SRC, 'mutant M2 built (scope applied but not stated)');
   { const R = run('Terminal', load(m2src)); const a = R.ans('how many ' + R.best('discipline = ?', [R.disc]).n + 's', { disciplines: [R.disc] }, load(m2src));
     ok('M2', a.d.desc.indexOf('· in ' + R.disc) < 0, 'RED CONTROL: scope not stated → desc lacks it → S10 detects it'); }
+  // S17 (§91, bim-ootb prompts/PDF2BIM_VECTOR_PROBE.md): a question's own words are never its scope. The Find panel's chip writes "total cost" into Find's name box;
+  //   since G12 that name became the scope and the UAT guide's B3.1 path answered "No results" (bisected to #3663). nlp.js _scopeFor is the rule; judged on its source.
+  { const NL = fs.readFileSync(path.join(ROOT, 'viewer/nlp.js'), 'utf8'), m = /const _scopeFor = (\(sc, q\) => \{[^\n]*\});/.exec(NL);
+    const S17 = src => { const mm = /const _scopeFor = (\(sc, q\) => \{[^\n]*\});/.exec(src); if (!mm) return 'no _scopeFor'; const f = vm.runInNewContext(mm[1], {});
+      const c = [[f({ disciplines: [], storeys: [], type: '', name: 'total cost' }, 'total cost'), null], [f({ disciplines: [], storeys: [], type: '', name: ' Total Cost ' }, 'total cost'), null],
+        [JSON.stringify(f({ disciplines: ['ARC'], storeys: [], type: '', name: 'total cost' }, 'total cost')), JSON.stringify({ disciplines: ['ARC'], storeys: [], type: '', name: '' })],
+        [JSON.stringify(f({ disciplines: [], storeys: [], type: '', name: 'door' }, 'total cost')), JSON.stringify({ disciplines: [], storeys: [], type: '', name: 'door' })]];
+      const bad = c.map((x, i) => x[0] === x[1] ? null : i).filter(i => i !== null); return bad.length ? 'case ' + bad.join(',') + ' wrong' : ''; };
+    const r = m ? S17(NL) : 'no _scopeFor in nlp.js';
+    ok('S17', r === '' && /scope: _scopeNow\(text\), last:/.test(NL) && /scope: _scopeNow\(text\), usage:/.test(NL), "the question's own words are never its scope: Find's name box = the question -> no name scope; other facets kept; a real name filter kept; both decode sites pass the question" + (r ? ' — ' + r : ''));
+    const mut = NL.replace(/const _scopeFor = \(sc, q\) => \{[^\n]*\};/, 'const _scopeFor = (sc, q) => { return sc; };');
+    ok('M3', mut !== NL && S17(mut) !== '', 'RED CONTROL: the #3663 behaviour (the name box always a scope) -> S17 detects it (' + S17(mut) + ')'); }
   console.log(`\n${fail ? 'FAIL' : 'ALL PASS'} — ${pass} pass, ${fail} fail`);
   process.exit(fail ? 1 : 0);
 })();

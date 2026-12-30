@@ -6,6 +6,7 @@
 (function () {
   'use strict';
 
+  var DictSave = window.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
   var TABLE_SQL =
     'CREATE TABLE IF NOT EXISTS kernel_ops (' +
     '  id INTEGER PRIMARY KEY,' +       // local total-order — W-CHAIN seals/verifies in id order
@@ -76,13 +77,7 @@
     // Forward-reconciled from the app's erp/ copy on the §INTEG-COLLAPSE (2026-06-08); the substrate's
     // byte-stable period-close replay depends on it. See prompts/ERP_SUBSTRATE_INTEGRATION.md §ARCHIVE.
     var stamp = (ts != null) ? ts : Date.now();
-    db.run(
-      'INSERT INTO kernel_ops (op_uuid, timestamp, op_type, parameters, input_guids, output_guid) ' +
-      'VALUES (?, ?, ?, ?, ?, ?)',
-      [uuid, stamp, opType, JSON.stringify(params),
-       inputGuids ? JSON.stringify(inputGuids) : null,
-       outputGuid || null]
-    );
+    DictSave.insert(db, 'kernel_ops', { op_uuid: uuid, timestamp: stamp, op_type: opType, parameters: JSON.stringify(params), input_guids: inputGuids ? JSON.stringify(inputGuids) : null, output_guid: outputGuid || null });
     var r = db.exec('SELECT last_insert_rowid()');
     var opId = r[0].values[0][0];
     console.log('§KERNEL_OP committed id=' + opId + ' uuid=' + (uuid ? uuid.slice(0, 8) : 'null') +
@@ -96,7 +91,7 @@
   // The at-rest copy is hash-chain SEALED first (W-CHAIN) so a persisted log is tamper-evident.
   // Sealing happens HERE (the persistence seam, business-time) — never on the hot commit path,
   // so the 0ms UI is untouched. See docs/DistributedERP.md §0 (the two-domain split).
-  var _persistTimer = null;
+  var _persistTimer = null, _persistNoTargetLogged = false;
   function _persistToIdb(db) {
     // §KRN_PERSIST_GUARD: the IDB write is keyed by APP.DB_URL, so ONLY the building db
     // (APP.db) may be persisted under it. A lens committing on its own in-memory op db
@@ -105,6 +100,14 @@
     // so a foreign-db commit can't cancel a pending legit persist either.
     if (window.APP && APP.db && db !== APP.db) {
       console.log('§KRN_PERSIST_SKIP foreign db (not APP.db) — building cache preserved');
+      return;
+    }
+    // §COMMIT-TAIL (bim-ootb prompts/SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): no persist target (no APP.DB_URL — the
+    // Modeller, whose op-log persists through bonsai_oplog.js _save) → nothing to seal or write. Before, the timer still re-sealed the
+    // WHOLE log 2 s after every commit (Terminal: 35,552 rows rewritten, 95–193 ms, on a db that was then never written) and its
+    // UPDATEs made the next op-log read start over. The guard inside the timer (if (!dbUrl) return) stays for a target removed meanwhile.
+    if (!(window.APP && APP.DB_URL)) {
+      if (!_persistNoTargetLogged) { _persistNoTargetLogged = true; console.log('§KRN_PERSIST_SKIP no persist target (no APP.DB_URL) — at-rest seal skipped'); }
       return;
     }
     clearTimeout(_persistTimer);
@@ -199,7 +202,7 @@
       var sig = rows[i][6];
       var h = await _sha256(prev + '|' + _canonical(op));
       if (_signer && !sig) { try { sig = await _signer.sign(h); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      DictSave.update(db, 'kernel_ops', { prev_hash: prev, op_hash: h, sig: sig || null }, { id: op.id });
       prev = h; sealed++;
     }
     console.log('§KRN_CHAIN sealed=' + sealed + ' tip=' + prev.slice(0, 12) + '…' + (_signer ? ' signed' : ''));
@@ -241,7 +244,7 @@
       if (storedHash != null && storedPrev === prev) { h = storedHash; reused++; }
       else { h = await _sha256(prev + '|' + _canonical(op)); }
       if (_signer && !sig) { try { sig = await _signer.sign(h); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      DictSave.update(db, 'kernel_ops', { prev_hash: prev, op_hash: h, sig: sig || null }, { id: op.id });
       prev = h; sealed++;
     }
     console.log('§KRN_SEAL_FROM fromId=' + tip.id + ' sealed=' + sealed + ' reused=' + reused + ' tip=' + prev.slice(0, 12) + '…' + (_signer ? ' signed' : ''));
@@ -384,12 +387,7 @@
       db.run('BEGIN');
       for (var j = 0; j < staged.length; j++) {
         var s = staged[j];
-        db.run(
-          'INSERT INTO kernel_ops (id, op_uuid, timestamp, op_type, parameters, input_guids, output_guid, prev_hash, op_hash, sig, gid) ' +
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [s.id, s.op_uuid, s.timestamp, s.op_type, s.parameters, s.input_guids, s.output_guid,
-           s.prev_hash, s.op_hash, s.sig, gid]
-        );
+        DictSave.insert(db, 'kernel_ops', { id: s.id, op_uuid: s.op_uuid, timestamp: s.timestamp, op_type: s.op_type, parameters: s.parameters, input_guids: s.input_guids, output_guid: s.output_guid, prev_hash: s.prev_hash, op_hash: s.op_hash, sig: s.sig, gid: gid });
         ids.push(s.id);
       }
       db.run('COMMIT');
@@ -409,6 +407,23 @@
     _persistToIdb(db);
     return { gid: gid, ids: ids, op_hashes: opHashes, tip: sealRes.tip,
              sealed: sealRes.sealed, committed: true, group_hash: groupHash };
+  }
+
+  // _failVerdict — the verdict for a failing row, shared by verifyChain and verifyFrom (one rule, not two copies).
+  // Implementing ENGINE_FULL_ERP_ISSUES.md §I-K — Witness: W-OPGROUP
+  // Group-torn rule (mirrors poc_showstopper groupIntact): if a failing op belongs to a gid, the
+  // WHOLE group is broken — report brokeAt = the FIRST op of that gid, why='group torn'. A
+  // group-aware fold MUST skip every op of a torn gid (never apply a surviving sibling — that is
+  // the half-state naiveFold UNBALANCES). For an op with no gid, keep the per-op verdict.
+  function _failVerdict(db, op, gid, fail) {
+    if (gid != null) {
+      var gFirst = db.exec('SELECT MIN(id) FROM kernel_ops WHERE gid = ' + JSON.stringify(gid));
+      var brokeAt = (gFirst.length && gFirst[0].values.length) ? gFirst[0].values[0][0] : op.id;
+      console.log('§KRN_CHAIN group-torn gid=' + gid + ' failAt id=' + op.id + ' why=' + fail + ' brokeAt(group)=' + brokeAt);
+      return { ok: false, brokeAt: brokeAt, why: 'group torn', gid: gid, opFail: fail, failAt: op.id };
+    }
+    console.log('§KRN_CHAIN verify ' + fail + ' at id=' + op.id);
+    return { ok: false, brokeAt: op.id, why: fail };
   }
 
   // verifyChain — walk the ordered log, recompute each op_hash, check the prev_hash link, and (if a
@@ -431,21 +446,7 @@
         if (h !== storedHash) { fail = 'payload altered'; }
         else if (_signer && !(await _signer.verify(storedHash, sig))) { fail = 'signature'; }
       }
-      if (fail) {
-        // Implementing ENGINE_FULL_ERP_ISSUES.md §I-K — Witness: W-OPGROUP
-        // Group-torn rule (mirrors poc_showstopper groupIntact): if a failing op belongs to a gid, the
-        // WHOLE group is broken — report brokeAt = the FIRST op of that gid, why='group torn'. A
-        // group-aware fold MUST skip every op of a torn gid (never apply a surviving sibling — that is
-        // the half-state naiveFold UNBALANCES). For an op with no gid, keep the per-op verdict.
-        if (gid != null) {
-          var gFirst = db.exec('SELECT MIN(id) FROM kernel_ops WHERE gid = ' + JSON.stringify(gid));
-          var brokeAt = (gFirst.length && gFirst[0].values.length) ? gFirst[0].values[0][0] : op.id;
-          console.log('§KRN_CHAIN group-torn gid=' + gid + ' failAt id=' + op.id + ' why=' + fail + ' brokeAt(group)=' + brokeAt);
-          return { ok: false, brokeAt: brokeAt, why: 'group torn', gid: gid, opFail: fail, failAt: op.id };
-        }
-        console.log('§KRN_CHAIN verify ' + fail + ' at id=' + op.id);
-        return { ok: false, brokeAt: op.id, why: fail };
-      }
+      if (fail) return _failVerdict(db, op, gid, fail);
       prev = storedHash;
       // §LOD400-STALL: same defensive yield as commitGroup's staging loop — a full-log verify is normally tiny
       // (single-op commit() calls it every time), but if some future caller ever verifies a large log, this
@@ -456,7 +457,61 @@
       }
     }
     console.log('§KRN_CHAIN verify OK len=' + rows.length + ' tip=' + prev.slice(0, 12) + '…');
-    return { ok: true, len: rows.length, tip: prev };
+    return { ok: true, len: rows.length, tip: prev, lastId: rows[rows.length - 1][0] };   // lastId: additive, the anchor verifyFrom resumes from
+  }
+
+  // Implementing prompts/SPEC_INCREMENTAL_FOLD.md §2 (V-INCR) — Witness: W-VERIFY-INCR
+  // verifyFrom — check only the rows added after a previously verified point. ADDITIVE: verifyChain is unchanged.
+  // trusted = { id, hash, count } from a PASSING full verify (verifyChain's {lastId, tip, len}) or a previous verifyFrom.
+  // (a) ANCHOR, cheap: the row id=trusted.id still carries op_hash=trusted.hash and COUNT(id<=trusted.id) is still
+  //     trusted.count (a row deleted or replaced behind the anchor fails here, not silently);
+  // (b) every row id>trusted.id is hash-checked, chained from trusted.hash, with verifyChain's group-torn rule
+  //     (_failVerdict) and signature check.
+  // Rows at or before the anchor are NOT re-read: a payload change to one of them is caught by the next full check
+  // (idle verify / open / export), not here — the stated scope of the spec.
+  // Returns verifyChain's shape + {from, rows}; an anchor failure is {ok:false, why:'anchor', from}.
+  async function verifyFrom(db, trusted) {
+    ensureTable(db);
+    if (!trusted || !(Number(trusted.id) >= 0) || trusted.hash == null) throw new Error('verifyFrom: trusted {id,hash,count} required');
+    var from = Number(trusted.id), prev = trusted.hash, count = Number(trusted.count);
+    if (from > 0) {
+      var a = db.exec('SELECT op_hash FROM kernel_ops WHERE id = ' + from);
+      var n = db.exec('SELECT COUNT(*) FROM kernel_ops WHERE id <= ' + from);
+      var gotHash = (a.length && a[0].values.length) ? a[0].values[0][0] : null;
+      var gotCount = n.length ? Number(n[0].values[0][0]) : 0;
+      if (gotHash !== prev || gotCount !== count) {
+        console.log('§KRN_CHAIN verifyFrom fromId=' + from + ' rows=0 ok=false why=anchor (hash ' + (gotHash === prev ? 'same' : 'differs') + ' count ' + gotCount + ' vs ' + count + ')');
+        return { ok: false, why: 'anchor', brokeAt: from, from: from, rows: 0 };
+      }
+    }
+    var r = db.exec('SELECT id,timestamp,op_type,parameters,input_guids,output_guid,prev_hash,op_hash,sig,gid FROM kernel_ops WHERE id > ' + from + ' ORDER BY id');
+    var rows = r.length ? r[0].values : [];
+    for (var i = 0; i < rows.length; i++) {
+      var op = { id: rows[i][0], timestamp: rows[i][1], op_type: rows[i][2],
+                 parameters: rows[i][3], input_guids: rows[i][4], output_guid: rows[i][5] };
+      var storedPrev = rows[i][6], storedHash = rows[i][7], sig = rows[i][8], gid = rows[i][9];
+      var fail = null;
+      if (storedHash == null) { fail = 'unsealed'; }
+      else if (storedPrev !== prev) { fail = 'prev_hash link'; }
+      else {
+        var h = await _sha256(prev + '|' + _canonical(op));
+        if (h !== storedHash) { fail = 'payload altered'; }
+        else if (_signer && !(await _signer.verify(storedHash, sig))) { fail = 'signature'; }
+      }
+      if (fail) {
+        var v = _failVerdict(db, op, gid, fail);
+        console.log('§KRN_CHAIN verifyFrom fromId=' + from + ' rows=' + (i + 1) + ' ok=false');
+        v.from = from; v.rows = i + 1; return v;
+      }
+      prev = storedHash;
+      if ((i + 1) % YIELD_EVERY === 0 && i + 1 < rows.length) {
+        _reportProgress('verifying ' + (i + 1) + '/' + rows.length + ' new elements…');
+        await _yieldFrame();
+      }
+    }
+    var lastId = rows.length ? rows[rows.length - 1][0] : from;
+    console.log('§KRN_CHAIN verifyFrom fromId=' + from + ' rows=' + rows.length + ' ok=true');
+    return { ok: true, len: count + rows.length, tip: prev, lastId: lastId, from: from, rows: rows.length };
   }
 
   /**
@@ -553,7 +608,7 @@
           }
         }
         for (var di = 0; di < deleteIds.length; di++) {
-          db.run('DELETE FROM kernel_ops WHERE id = ?', [deleteIds[di]]);
+          DictSave.remove(db, 'kernel_ops', { id: deleteIds[di] });
         }
         collapsed = deleteIds.length;
       }
@@ -602,6 +657,7 @@
     sealFrom:     sealFrom,      // §I-K (W-OPGROUP): incremental seal-from-tip (the I-D flattening)
     commitGroup:  commitGroup,   // §I-K (W-OPGROUP): N ops, ONE group hash, all-or-none, sealed once (async)
     verifyChain:  verifyChain,   // W-CHAIN/W-SIGN: prove tamper-evidence (async)
+    verifyFrom:   verifyFrom,    // §2 V-INCR (W-VERIFY-INCR): verify only the rows after a trusted {id,hash,count} (async)
     setSigner:    setSigner,     // W-SIGN: install an edge signer (opt-in)
     assertRateAsInput: assertRateAsInput  // §I-J (W-RATE-INPUT): currency-determinism guard (pure, rate-as-op-input)
   };

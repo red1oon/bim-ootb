@@ -376,6 +376,7 @@ function setupClashNarrow(A) {
   function fetchMissing(hashes, ctx) {
     var need = hashes.filter(function (h) { return h && !A.meshCache[h] && !ctx.transient[h]; });
     if (!need.length) return Promise.resolve(0);
+    if (A._geoDbDropped && A.ensureLibDb) return A.ensureLibDb('clash').then(function() { return fetchMissing(hashes, ctx); });   // §GEO_DB
     var rdb = A._rangeDb, ldb = A.libDb;
     if (!rdb && !ldb) return Promise.resolve(0);
     var cols = A._libHasNormals ? 'geometry_hash, vertices, faces, normals' : 'geometry_hash, vertices, faces';
@@ -384,7 +385,8 @@ function setupClashNarrow(A) {
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i], gh = r[0], v = r[1], f = r[2], n = A._libHasNormals ? (r[3] || null) : null;
         if (v && f && !ctx.transient[gh] && !A.meshCache[gh]) {
-          var g = A.blobToGeometry(v, f, n);
+          var _wt = A._windTableGet && A._windTableGet();   // §MC_SLOT: decode exactly as the stream did (wind flip, replayed refine decision)
+          var g = A.blobToGeometry(v, f, n, _wt ? (_wt.get(gh) || 0) : null, A._silModeFor ? (A._silModeFor(gh) || 'skip') : undefined);
           if (g) { ctx.transient[gh] = g; built++; }
         }
       }

@@ -17,7 +17,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/erp';
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const pg = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const pg = await require('./pin_tree.js')((await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage());
   const logs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => logs.push('PAGEERR ' + e.message)); pg.on('dialog', d => d.accept());
   let gestures = 0, counting = false; const G = (n) => { if (counting) gestures += (n || 1); };
   try {
@@ -43,10 +43,10 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     // a completed Purchase Order of 5 Mulch for Seed Farm (the same set-up as W-FRIENDLY-PURCHASE)
     await openWin(181); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_doctypetarget_id', /^Purchase Order/); await pick('c_bpartner_id', /Seed Farm/); await pick('ad_org_id', /^HQ/);
-    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 1 · C_OrderLine"]'); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
+    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(1800); await require('./tab_nav.js').goTab(pg, { table: 'C_OrderLine' }); await pg.waitForTimeout(1200); await hc(NEWB); await pg.waitForTimeout(900);
     await pick('m_product_id', /Mulch/); await pg.fill(F('qtyentered'), '5'); await pg.locator(F('qtyentered')).first().blur().catch(() => {}); await pg.waitForTimeout(600);
-    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await hc('#idmp-tabstrip .idmp-adtab[title="TabLevel 0 · C_Order"]'); await pg.waitForTimeout(1000);
-    await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
+    await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const po = (await tip("SELECT c_order_id AS i, documentno AS d, docstatus AS s FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
     if (!po || po.s !== 'CO') { incon++; console.log('  INCONCLUSIVE no Purchase Order reached CO ' + JSON.stringify(po)); return; }
     const pol = await tip("SELECT c_orderline_id AS id, qtyordered AS q FROM c_orderline WHERE c_order_id=" + po.i);
@@ -54,12 +54,12 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await openWin(184); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_bpartner_id', /Seed Farm/); await pick('ad_org_id', /^HQ/); await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000);
     const rc = (await tip("SELECT m_inout_id AS id FROM m_inout WHERE m_inout_id < 0 ORDER BY m_inout_id DESC LIMIT 1"))[0];
-    await hc('#idmp-content [data-proc-btn="CreateLinesFrom"]'); await pg.waitForSelector('#idmp-infowin');
+    await hc('#idmp-content [data-proc-btn="CreateLinesFrom"]'); await pg.waitForSelector('#idmp-infowin .idmp-dlg');
     const ordOpt = await pg.$$eval('#idmp-infowin select[data-col="C_Order_ID"] option', x => x.map(y => y.value)); if (ordOpt.indexOf(String(po.i)) < 0) throw new Error('order not offered to the receipt');
     await pg.selectOption('#idmp-infowin select[data-col="C_Order_ID"]', String(po.i)); await hc('#idmp-infowin [data-act="refresh"]'); await pg.waitForTimeout(800);
-    await pg.check('#idmp-infowin input[data-pick="0"]'); await hc('#idmp-infowin [data-infoproc]'); await pg.waitForSelector('#idmp-procdlg'); await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500);
+    await pg.check('#idmp-infowin input[data-pick="0"]'); await hc('#idmp-infowin [data-infoproc]'); 
     if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]');
-    await pg.waitForTimeout(1200); await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await pg.waitForTimeout(1200); await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const rch = (await tip("SELECT docstatus AS s FROM m_inout WHERE m_inout_id=" + rc.id))[0], rl = await tip("SELECT m_inoutline_id AS id, movementqty AS q, c_orderline_id AS ol FROM m_inoutline WHERE m_inout_id=" + rc.id);
     console.log('§CFINV receipt ' + JSON.stringify({ rc, rch, rl }));
     if (!rch || rch.s !== 'CO' || rl.length !== 1) { incon++; console.log('  INCONCLUSIVE the receipt did not reach CO with one line'); return; }
@@ -73,7 +73,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const btn = '#idmp-content [data-proc-btn="CreateLinesFrom"]'; const hasBtn = await pg.waitForSelector(btn, { timeout: 8000 }).then(() => true, () => false);
     J('V0', 'the AP Invoice form carries the Create-lines-from Button (column CreateLinesFrom, AD_InfoWindow_ID 200024)', hasBtn && !!inv, JSON.stringify(inv));
     if (!hasBtn || !inv) return;
-    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin', { timeout: 8000 }).then(() => true, () => false);
+    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin .idmp-dlg', { timeout: 8000 }).then(() => true, () => false);
     J('V1', 'the Button opens Info Window 200024 "Create lines from Invoice"', opened && /Create lines from Invoice/i.test(await pg.textContent('#idmp-infowin').catch(() => '')), '');
     if (!opened) return;
     const ioOpt = await pg.$$eval('#idmp-infowin select[data-col="M_InOut_ID"] option', x => x.map(y => y.value));
@@ -87,13 +87,13 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await pg.check('#idmp-infowin input[data-pick="0"]'); G();
     await pg.fill('#idmp-infowin tbody tr:first-child [data-edit="Qty"]', '4'); G();
     await hc('#idmp-infowin [data-infoproc]'); await pg.waitForTimeout(1500);
-    const dlg = await pg.waitForSelector('#idmp-procdlg', { timeout: 10000 }).then(() => true, () => false);
-    if (dlg) { await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500); if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]'); }
+    if (await pg.$('#idmp-procdlg [data-proc-run]')) throw new Error('a parameter dialog came up: ShowHelp S starts silently (§LF-PROCDLG)');
+    { if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]'); }
     await pg.waitForTimeout(1500); counting = false;
     const hdr = (await tip("SELECT c_order_id AS o, docstatus AS s FROM c_invoice WHERE c_invoice_id=" + inv.id))[0];
     const lines = await tip("SELECT c_invoiceline_id AS id, qtyinvoiced AS q, m_inoutline_id AS iol, c_orderline_id AS ol, priceactual AS pa FROM c_invoiceline WHERE c_invoice_id=" + inv.id);
     J('V3', 'the picked row with Qty EDITED 5 -> 4 became ONE invoice line of 4 carrying the receipt line + order line; the header took the order (setShipment)', lines.length === 1 && Number(lines[0].q) === 4 && Number(lines[0].iol) === Number(rl[0].id) && Number(lines[0].ol) === Number(rl[0].ol) && Number(hdr.o) === Number(po.i), JSON.stringify({ hdr, lines }));
-    await hc('[data-doc-action="CO"]'); await pg.waitForTimeout(4500);
+    await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const ih = (await tip("SELECT docstatus AS s FROM c_invoice WHERE c_invoice_id=" + inv.id))[0];
     const mi = lines.length ? await tip("SELECT qty AS q, m_inoutline_id AS iol FROM m_matchinv WHERE c_invoiceline_id=" + lines[0].id) : [];
     J('V4', 'completing the invoice books ONE M_MatchInv of qty 4 on that receipt line', ih && ih.s === 'CO' && mi.length === 1 && Number(mi[0].q) === 4 && Number(mi[0].iol) === Number(rl[0].id), JSON.stringify({ ih, mi }));
@@ -104,7 +104,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const before = await gear(); await pg.evaluate(() => { const o = document.getElementById('idmp-proc-ov'); if (o) o.remove(); });
     await pg.evaluate(() => window.__idmpDb.run("UPDATE ad_column SET istoolbarbutton='B' WHERE ad_column_id=215282"));
     const after = await gear(); let iwOpen = false;
-    if (after) { await pg.click('#idmp-proc-ov [data-tbb="CreateLinesFrom"]'); iwOpen = await pg.waitForSelector('#idmp-infowin', { timeout: 8000 }).then(() => true, () => false); }
+    if (after) { await pg.click('#idmp-proc-ov [data-tbb="CreateLinesFrom"]'); iwOpen = await pg.waitForSelector('#idmp-infowin .idmp-dlg', { timeout: 8000 }).then(() => true, () => false); }
     J('V6', 'gear popup: the info-window Button is absent while flagged N, listed once flagged B, and its click opens Info Window 200024', before === false && after === true && iwOpen, JSON.stringify({ before, after, iwOpen }));
     J('V5', 'no page errors', !logs.some(l => /^PAGEERR/.test(l)), logs.filter(l => /^PAGEERR/.test(l)).slice(0, 2).join(' | '));
   } catch (e) { fails++; console.log('  ❌ HARNESS ' + (e && e.stack || e)); console.log('§CFINV tail ' + JSON.stringify(logs.filter(l => /INFOWIN/.test(l)).slice(-3).map(l => l.replace(/^(§INFOWIN open.*?) ctx=.*/, '$1').slice(0, 2400)))); }

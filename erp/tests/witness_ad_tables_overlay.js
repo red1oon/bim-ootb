@@ -81,7 +81,7 @@ const norm = (a) => { a = String(a || '').toUpperCase(); return a === 'TEXT' ? '
       viewsN = views.filter((v) => !v.exists).length; say('§ADT-TB5 menu_windows=' + wins.length + ' first_tab_table_not_in_raw_seed=' + lacked.length + ' of_which_views=' + views.length + ' of_which_views_with_no_SQLite_view=' + views.filter((v) => !v.exists).length + ' (' + views.slice(0, 4).map((v) => v.name).join(', ') + ') non_view=' + seedLacked.length);
       let opened = 0, grid = 0, msg = 0, home = 0, findFirst = 0; const bad = [];
       for (const x of seedLacked) {
-        await pg.evaluate((n) => { const f = document.getElementById('idmp-menu-filter'); f.value = n; f.dispatchEvent(new Event('input', { bubbles: true })); }, x.name); await new Promise((r) => setTimeout(r, 120));
+        await pg.evaluate((n) => { const f = document.getElementById('idmp-search'); f.value = n; f.dispatchEvent(new Event('input', { bubbles: true })); }, x.name); await new Promise((r) => setTimeout(r, 120));
         const c = await pg.evaluate((n) => { const r = [].find.call(document.querySelectorAll('#idmp-tree .idmp-row.leaf'), (e) => e.offsetParent && e.querySelector('.nm') && e.querySelector('.nm').textContent === n); if (r) { r.click(); return true; } return false; }, x.name);
         if (!c) { if (bad.length < 4) bad.push(x.name + ' (no menu leaf)'); continue; }
         await new Promise((r) => setTimeout(r, 550));

@@ -71,8 +71,13 @@ const key = m => m.t + ' @' + m.x + ',' + m.y;
       const b = ['acceptall', 'acceptsr', 'acceptinf'].map(a => document.querySelector('#dm-yellows [data-act="' + a + '"]')).find(Boolean); if (!b) return 'no accept button'; b.click(); return b.innerText.trim(); });
     await idle(pg); say('§UATB0 step ' + tag + ' round ' + i + ' pressed "' + which + '": yellow ' + n0 + ' -> ' + (await head(pg)).yellow); } };
   const stat = pg => pg.evaluate(() => { const e = document.querySelector('#dxf-status,.dxf-status,#ip-status'); return e ? e.innerText : ''; });
-  const convert = async pg => { await pg.evaluate(() => { const c = document.getElementById('dxf-complete'); if (c && !c.checked) c.click(); }); await pg.waitForFunction(() => { const b = document.getElementById('dxf-convert'); return b && !b.disabled; }, { timeout: 60000 }); await sleep(3000); await pg.evaluate(() => document.getElementById('dxf-convert').click());
-    for (let i = 0; i < 240; i++) { const m = (await stat(pg)).match(/Converted: (\d+) elements[^\n]*/); if (m) return { n: Number(m[1]), line: m[0] }; await sleep(500); } return { n: null, line: await stat(pg) }; };
+  const convert = async pg => { await pg.evaluate(() => { const c = document.getElementById('dxf-complete'); if (c && !c.checked) c.click(); }); await pg.waitForFunction(() => { const b = document.getElementById('dxf-convert'); return b && !b.disabled; }, { timeout: 60000 }); await sleep(3000);
+    await pg.evaluate(() => document.getElementById('dxf-convert').click());
+    // §91 (PDF2BIM_VECTOR_PROBE.md): 1 run in 12 never reached "Converted" (the status stayed on the pre-Convert "Structure set: … will be built" line, which every passing run shows too);
+    //   cause not yet known, so a run that has not converted after 30 / 60 / 90 s logs the button and the status (§UATB0 CONVERT_TRACE) for the next occurrence to name it
+    for (let i = 0; i < 240; i++) { const m = (await stat(pg)).match(/Converted: (\d+) elements[^\n]*/); if (m) return { n: Number(m[1]), line: m[0] };
+      if (i && i % 60 === 0) say('§UATB0 CONVERT_TRACE ' + (i / 2) + ' s: ' + JSON.stringify(await pg.evaluate(() => { const b = document.getElementById('dxf-convert'), c = document.getElementById('dxf-complete'); return { convert_disabled: b ? b.disabled : null, complete: c ? c.checked : null, busy: !!document.querySelector('.dxf-busy,[aria-busy="true"]') }; })) + ' status=' + String(await stat(pg)).slice(0, 120));
+      await sleep(500); } return { n: null, line: await stat(pg) }; };
 
   // ---- run 1: the tester's B0 on the raw nine ----
   let br = await LAUNCH(); let pg = await load(br, NAMES.map(n => SHD + n + '.dxf'), NOPRE); if (NOPRE) say('§UATB0 BREAK=prefill: DXF_NO_PREFILL set in the page (RP and R2 must FAIL)');

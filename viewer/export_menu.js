@@ -27,8 +27,9 @@ function setupExportMenu(A) {
     if (!A.db) return { ok: false, why: 'no_building' };
     if (!window.LodIfc || !window.LodReader || !A.exportIfcShared) return { ok: false, why: 'writer_not_loaded' };
     try {
-      var has = function (db, t) { return db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0; };
-      var geo = (A.libDb && A.libDb !== A.db) ? A.libDb : A.db;
+      var has = function (db, t) { if (!db && A._geoTables) return A._geoTables.indexOf(t) >= 0;   // §GEO_DB: captured at drop
+        return db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'").length > 0; };
+      var geo = (A.libDb && A.libDb !== A.db) ? A.libDb : (A._geoDbDropped ? null : A.db);
       if (!has(A.db, 'elements_meta') || !has(A.db, 'element_instances') || !has(A.db, 'element_transforms') || !(has(geo, 'component_geometries') || has(geo, 'base_geometries'))) return { ok: false, why: 'no_geometry_tables' };
     } catch (e) { return { ok: false, why: 'unreadable' }; }
     return { ok: true };

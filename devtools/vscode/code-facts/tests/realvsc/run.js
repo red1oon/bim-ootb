@@ -102,7 +102,7 @@ fs.writeFileSync(PROBE_LOG, require(path.join(ROOT, 'scripts', 'log_stamp.js')).
 const tagFileClean = cp.spawnSync('git', ['diff', '--quiet', 'HEAD', '--', path.relative(ROOT, tagAt.file)], { cwd: ROOT }).status === 0;
 // F-6: a file the viewer's offline cache serves and that equals HEAD here (the def step's own file); it is edited and restored
 const bumpRel = path.relative(ROOT, def.file).split(path.sep).join('/');
-const bumpClean = cp.spawnSync('git', ['diff', '--quiet', 'HEAD', '--', bumpRel], { cwd: ROOT }).status === 0 && require('../../lib/ship').needsBump(ROOT, bumpRel, 'origin/main') === null;
+const bumpClean = cp.spawnSync('git', ['diff', '--quiet', 'HEAD', '--', bumpRel], { cwd: ROOT }).status === 0 && require('../../lib/ship').needsBump(ROOT, bumpRel) === null;
 const plan = { probe, extras: { lensFile: tagAt.file, bumpFile: bumpClean ? def.file : null, bumpRel }, steps: [
   { label: 'def', file: def.file, line: def.line, col: def.col, tries: 4 },
   { label: 'phantom', file: ph.file, line: ph.line, col: ph.col, tries: 1 },
@@ -187,11 +187,9 @@ else lensOk = check('CodeLens from VS Code\'s own provider call: line ' + (lens 
 let bumpOk = true;
 if (!bumpClean) console.log('  NOTE  ' + bumpRel + ' is not clean against HEAD and origin/main here: the bump warning is not judged');
 else {
-  const dry = x.bumpDry || [];
-  bumpOk = check('one-click bump: no warning before the edit (' + x.bumpBefore + '); after an edit and save, 1 warning naming the app and its sw.js; 2 quick fixes (' + (x.bumpActions || []).map(a => a.write ? 'write' : 'dry').join(', ') + '); the dry run names CACHE_VERSION and writes nothing; warning gone once the edit is taken back (' + x.bumpRestored + ')',
-    x.bumpBefore === 0 && x.bumpAfter === 1 && /offline cache and was edited, but \S+\/sw\.js is still v\d+/.test(x.bumpMessage || '') &&
-    (x.bumpActions || []).length === 2 && x.bumpActions[0].write === true && x.bumpActions[1].write === false &&
-    dry.some(l => /BUMP sw=\S+ CACHE_VERSION v\d+->v\d+/.test(l)) && /mode=dry exit=0 verdict=PASS/.test(dry[dry.length - 1] || '') && x.bumpRestored === 0 &&
+  // R9d (bim-compiler prompts/JASAD_ROADMAP.md; bim-ootb #4313): an edited file that a page names with its old `?v=` code gets ONE warning, in the words of gen_manifest.js --check
+  bumpOk = check('one-click bump (R9d): no warning before the edit (' + x.bumpBefore + '), one after an edit and save (' + x.bumpAfter + ': ' + x.bumpMessage.split('\n')[0] + '), none after the restore (' + x.bumpRestored + '); nothing written',
+    x.bumpBefore === 0 && x.bumpAfter === 1 && x.bumpMessage.startsWith(bumpRel + ' changed but ') && x.bumpRestored === 0 &&
     cp.spawnSync('git', ['status', '--porcelain', '--', '*/sw.js', '*.html'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() === '');
 }
 

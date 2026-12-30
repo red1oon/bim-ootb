@@ -488,7 +488,7 @@
     hopsUp.forEach(function (h) {
       var r = byGuid[h.guid];
       if (!r) { h._cloneMissing = 'no-instance-row'; return; }
-      var geo = A.meshCache && A.meshCache[r[1]];
+      var geo = A.geoFor ? A.geoFor(r[1]) : (A.meshCache && A.meshCache[r[1]]);   // §MC_SLOT
       if (!geo) { h._cloneMissing = 'no-cached-geometry'; return; }
       var src = LPS._sourceInstance(h.guid);
       if (!src) { h._cloneMissing = 'no-source-instance'; return; }

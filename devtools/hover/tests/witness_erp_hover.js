@@ -81,7 +81,7 @@ async function page(S, IX) {
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.db': 'application/octet-stream', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const srv = http.createServer((q, r) => { const fp = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.stat(fp, (e, st) => { if (e || st.isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' }); fs.createReadStream(fp).pipe(r); }); });
   await new Promise(z => srv.listen(0, z));
-  const br = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), cx = await br.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' }), pg = await cx.newPage(), LOG = [];
+  const br = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] }), cx = await br.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' }), pg = await require('../../../erp/tests/pin_tree.js')(cx.newPage()), LOG = [];
   pg.on('console', m => LOG.push(m.text())); pg.on('pageerror', e => LOG.push('PAGEERR ' + e));
   try {
     await pg.goto('http://localhost:' + srv.address().port + '/erp/idempiere.html?lang=en_US', { waitUntil: 'networkidle', timeout: 180000 });

@@ -81,6 +81,15 @@
         var rc = recenter(raw);
         out.hosts[v[0]] = { hash: v[1], positions: rc.positions, faces: faces, bbox: rc.bbox, anchorOffset: rc.anchorOffset };
       });
+      // §SLIDE-SEED-LAYERS (SPEC_DAGEVU_SLIDE.md §7, generator rule M6): a multi-layer host's uncut blob is its envelope sliced
+      // into the SAME slabs as its shipped layered mesh; slide_host_layers is their (face_start, face_count) index, keyed like
+      // component_geometry_layers. Absent ⇒ no ranges (SampleHouse: plain hosts) — the guard in buildSeedOps decides.
+      if (_hasTable(db, 'slide_host_layers')) {
+        var byHash = {};
+        Object.keys(out.hosts).forEach(function (g) { byHash[out.hosts[g].hash] = out.hosts[g]; });
+        var lr = db.exec('SELECT geometry_hash, face_start, face_count FROM slide_host_layers WHERE face_count > 0 ORDER BY geometry_hash, layer_seq');
+        if (lr.length) lr[0].values.forEach(function (v) { var h = byHash[v[0]]; if (h) (h.layers || (h.layers = [])).push({ start: v[1], count: v[2] }); });
+      }
       var o = db.exec('SELECT opening_guid, host_guid, filling_guid, x0, y0, z0, x1, y1, z1 FROM slide_openings');
       if (o.length) o[0].values.forEach(function (v) { out.openings.push({ opening: v[0], host: v[1], filling: v[2], c1: [v[3], v[4], v[5]], c2: [v[6], v[7], v[8]] }); });
     } catch (e) { _log(TAG + ' §SLIDE-SEED tables unreadable — ' + (e && e.message)); return { hosts: {}, openings: [] }; }
@@ -254,6 +263,18 @@
   //   with the building key). AUDIT-FIRST: this NEVER touches op params/order/count — witness W-GEOMAP-WIRE W1
   //   proves ops byte-identical with/without it. Results land in the returned `geomap` block + §GEOMAP-VALIDATE
   //   logs only. Absent (every pre-existing caller + pure-node witnesses) ⇒ zero new code paths run.
+  // §RVT-REFUSE-STANDIN (bim-ootb prompts/RVT_LANE.md): the elements of a .rvt-opened model whose reader body is a box standing in for a
+  // saved mesh the file HOLDS but the reader could not read. The rule is ONE (viewer/standin_box.js StandinBox.refusedFromPsets, loaded by
+  // both apps); this reads the rows from element_pset_native. No table / no rows (any IFC-only building) -> null: zero new code paths.
+  function _readerRefusedMap(db) {
+    var rows;
+    try { var q = db.exec("SELECT guid, name, value FROM element_pset_native WHERE pset = 'RvtElementRecordGeometry' AND name IN ('BodySource','SavedMeshRefusal')"); rows = q.length ? q[0].values : []; }
+    catch (e) { return null; }
+    if (!rows.length) return null;
+    var SB = (typeof window !== 'undefined' && window.StandinBox) || (typeof globalThis !== 'undefined' && globalThis.StandinBox);
+    if (!SB || !SB.refusedFromPsets) { console.error(TAG + ' §RVT-REFUSE-STANDIN gate=missing (viewer/standin_box.js not loaded) rows=' + rows.length + ' — reader boxes cannot be judged'); return null; }
+    return SB.refusedFromPsets(rows);
+  }
   function buildSeedOps(db, geoDb, opts) {
     opts = opts || {};
     var gm = opts.classify && typeof opts.classify.validate === 'function' ? opts.classify : null;
@@ -274,7 +295,10 @@
     if (hasGenSrc) where = '(' + where + " OR COALESCE(t.transform_source, '') LIKE 'generated:%')";
     var seedWhere = where;
     var hostSql = hasParts ? "SELECT p.parent_guid FROM element_parts p JOIN elements_meta c ON c.guid = p.child_guid WHERE p.parent_guid IS NOT NULL" : null;   // parents with >= 1 child present
-    var rest = !!opts.rest; if (rest) where = 'NOT (' + seedWhere + ')'; else if (hostSql) where = seedWhere + ' AND m.guid NOT IN (' + hostSql + ')';
+    // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1 — Witness: W-STRUCTURE-HELD): opts.structure = the file's own structure (STR rows the seed above leaves out), seeded as a second group
+    var rest = !!opts.rest || !!opts.structure;
+    if (opts.structure) where = "m.discipline='STR' AND NOT (" + seedWhere + ')' + (hostSql ? ' AND m.guid NOT IN (' + hostSql + ')' : '');
+    else if (rest) where = 'NOT (' + seedWhere + ')'; else if (hostSql) where = seedWhere + ' AND m.guid NOT IN (' + hostSql + ')';
     var hasId = _hasIdColumn(db);
     if (!hasId) _log(TAG + ' §ARC-SEED-SCHEMA elements_meta has no id column — ORDER BY guid fallback (stable, guid-keyed bridge unaffected)');
     // §ANCHOR: select the is_anchor flag when the column exists (else a constant 0 — identical SQL shape,
@@ -292,9 +316,11 @@
     // (a meta-only seed renders honest raw boxes and already logs that degradation loudly upstream).
     var layerGate = geomIdx.table ? _layerGate(db, geoDb || db) : { armed: false, multiLayer: {}, layeredHashes: {}, nMulti: 0, nHashes: 0 };
     var layerRefused = 0;
+    var readerRef = geomIdx.table ? _readerRefusedMap(db) : null, readerRefused = 0, readerByClass = {};   // §RVT-REFUSE-STANDIN
     var anchorOps = [];   // §ANCHOR — collected SEPARATELY, appended AFTER the normal ops (see below)
-    var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0;   // §SLIDE-SEED (ARC walls only)
+    var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0, slideLayerRefused = 0;   // §SLIDE-SEED (ARC walls only)
     if (r.length) r[0].values.forEach(function (v) {
+      if (opts.except && opts.except[v[0]] != null) return;   // held already (carryRest)
       var guid = v[0], cls = v[1], cx = v[2], cy = v[3], cz = v[4], bx = v[5], by = v[6], bz = v[7], rx = v[8] || 0, ry = v[9] || 0, rz = v[10] || 0, rgba = v[11], isAnchor = v[12] === 1;
       // §ANCHOR branch — BEFORE every count/audit/hardfail below (the user's binding condition: anchors are
       // excluded from EVERY count, pick, and audit). A void-consumed host has NO element_instances row by
@@ -343,6 +369,12 @@
           hardfail++;
           console.error(TAG + ' §GEOM-HARDFAIL guid=' + guid + ' class=' + cls + ' no real geometry — skipped, not rendered');
           skipped.push({ guid: guid, ifc_class: cls, reason: 'no-real-geometry' }); return;
+        }
+        // §RVT-REFUSE-STANDIN: the reader drew a box where the .rvt holds a mesh it could not read — refuse, mirror §GEOM-HARDFAIL.
+        if (readerRef && readerRef.refused[guid]) {
+          readerRefused++; hardfail++; readerByClass[cls] = (readerByClass[cls] || 0) + 1;
+          console.error(TAG + ' §RVT-REFUSE-STANDIN guid=' + guid + ' class=' + cls + " reason='" + readerRef.refused[guid].reason + "' — the file holds this mesh, the reader wrote a box: skipped, not rendered");
+          skipped.push({ guid: guid, ifc_class: cls, reason: 'reader-refused-mesh' }); return;
         }
         // §LAYER-GATE refusal (Modeller half of §LOD400-ENVELOPE-GATE): the source authored this
         // element as N material layers, but its resolved mesh carries NO per-layer slab index —
@@ -413,6 +445,15 @@
         // shipped baked mesh — only when the baked mesh resolved too (the element is real either way); its authored
         // openings become GEOM_CUT rows in seedArc, so the door can slide and the hole rides (§CUT-MOVE).
         var sh = real && slide.hosts[guid];
+        // §SLIDE-SEED-LAYER-REFUSE (SPEC_DAGEVU_SLIDE.md §7): the layer gate above judged the BAKED hash. An authored
+        // multi-layer host whose uncut entry carries no slab index would fold an envelope (§LOD400-ENVELOPE) — keep its baked
+        // layered mesh instead; its fillings keep today's honest slide refusal (its openings get no GEOM_CUT rows below).
+        if (sh && layerGate.armed && layerGate.multiLayer[guid] && !(sh.layers && sh.layers.length)) {
+          slideLayerRefused++;
+          console.error(TAG + ' §SLIDE-SEED-LAYER-REFUSE guid=' + guid + ' layers=' + layerGate.multiLayer[guid].n +
+            ' — the uncut body carries no slide_host_layers slabs; seeding the baked layered mesh, slide stays refused (§LOD400-ENVELOPE)');
+          sh = null;
+        }
         if (sh) { rHash = sh.hash; real = sh; params.slideHost = true; slideSeeded[guid] = true; slideHostN++; }
         if (real) {
           params.realGeomHash = rHash;
@@ -423,7 +464,7 @@
           // §LAYER-SOLID-SEED: carry this hash's real per-layer face ranges (if any) alongside the mesh —
           // bonsai_library.js registerRealGeometry stores it; bonsai_kernel.js._insertCutLayerSeed reads it
           // at cut-seed time. null for every hash without authored layers (unchanged behaviour).
-          if (!geomSeen[rHash]) { geomSeen[rHash] = true; geomAssets.push({ hash: rHash, ifc_class: cls, bbox: real.bbox, v: real.positions, f: real.faces, anchorOffset: real.anchorOffset, layers: layerGate.layerRanges[rHash] || null, uncut: !!sh }); }
+          if (!geomSeen[rHash]) { geomSeen[rHash] = true; geomAssets.push({ hash: rHash, ifc_class: cls, bbox: real.bbox, v: real.positions, f: real.faces, anchorOffset: real.anchorOffset, layers: (sh ? sh.layers : layerGate.layerRanges[rHash]) || null, uncut: !!sh }); }
         }
       }
       if (rx || ry) {
@@ -487,12 +528,16 @@
     if (layerGate.armed) _log(TAG + ' §LAYER-GATE armed multiLayer=' + layerGate.nMulti +
       ' layeredHashes=' + layerGate.nHashes + ' refused=' + layerRefused +
       ' (authored multi-layer elements must resolve per-layer slabs — §LOD400-ENVELOPE)');
+    // §RVT-REFUSE-STANDIN honesty line — printed whenever the model carries the reader's body tags (a .rvt-opened model)
+    if (readerRef) (readerRefused ? console.error : _log)(TAG + ' §RVT-REFUSE-STANDIN building=' + (opts.building || '?') + ' refused=' + readerRefused + ' outside_rule=' + readerRef.outside +
+      (readerRefused ? ' FAIL the file holds these meshes, the reader could not read them: nothing seeded as a box. by_class=' + JSON.stringify(readerByClass) : ' (none refused)'));
     var aggParts = rest ? null : _aggregatePartsDrawn(db, ops, skipped, opts.building);   // §AGG-PARTS-DRAWN (M-2, measure only)
     return { ops: ops, skipped: skipped, aggParts: aggParts, discipline: hasDisc ? 'ARC' : 'fallback', matched: matched, unmatched: unmatched, tilted: tilted, colorN: colorN,
       geomAssets: geomAssets, realResolved: realResolved, hardfail: hardfail, noSubstrate: noSubstrate, geomTable: geomIdx.table, geomap: gmAudit,
       partsView: partsView, anchorN: anchorOps.length, layerGate: layerGate.armed ? { multiLayer: layerGate.nMulti, layeredHashes: layerGate.nHashes } : null,
-      layerRefused: layerRefused,
-      slide: { hosts: slideHostN, hostGuids: slideSeeded, openings: slide.openings, tableHosts: Object.keys(slide.hosts).length } };   // §SLIDE-SEED
+      layerRefused: layerRefused, readerRefused: readerRefused,
+      slide: { hosts: slideHostN, hostGuids: slideSeeded, openings: slide.openings, tableHosts: Object.keys(slide.hosts).length, layerRefused: slideLayerRefused,
+        layeredHosts: Object.keys(slideSeeded).filter(function (g) { return !!(slide.hosts[g].layers && slide.hosts[g].layers.length); }).length } };   // §SLIDE-SEED
   }
 
   // buildBridge(ops, ids) — ops[i] committed as kernel_ops row ids[i] (== its featureId). Build both directions
@@ -542,7 +587,8 @@
     }
     var gid = 'arcseed-' + name;
     var groupOps = built.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; });
-    var res = await io.commitGroup(groupOps, gid);
+    var S = _structureOf(buildingDb, io, name, built), later = S.ops ? { fold: false } : undefined;   // §STR-HELD: read first and drawn with the architecture, so nobody can take hold of half a building
+    var res = await io.commitGroup(groupOps, gid, later);
     var ids = (res && res.ids) || [];
     var bridge = buildBridge(built.ops, ids);
     // §SLIDE-SEED (§SLIDE-REAL-WALLS Phase B): one GEOM_CUT per authored opening whose host seeded as an UNCUT body — its
@@ -556,12 +602,14 @@
         cutOps.push({ op_type: 'GEOM_CUT', params: { parent: hf, void: { c1: o.c1, c2: o.c2 }, slide: { opening: o.opening, filling: o.filling, fillingFid: ff == null ? null : ff }, provenance: 'ifc:opening-box' }, outputGuid: o.opening });
       });
       if (cutOps.length) {
-        try { var cr = await io.commitGroup(cutOps, 'arcseed-cuts-' + name); cutIds = (cr && cr.ids) || []; }
+        try { var cr = await io.commitGroup(cutOps, 'arcseed-cuts-' + name, later); cutIds = (cr && cr.ids) || []; }
         catch (e) { _log(TAG + ' §SLIDE-SEED cut commit failed — ' + (e && e.message)); }
       }
       _log(TAG + ' §SLIDE-SEED building=' + name + ' uncutHosts=' + built.slide.hosts + '/' + built.slide.tableHosts + ' openings=' + built.slide.openings.length +
-        ' cuts=' + cutIds.length + ' (uncut body + one GEOM_CUT per authored opening; the hole rides the door via §CUT-MOVE)');
+        ' cuts=' + cutIds.length + ' layeredHosts=' + built.slide.layeredHosts + ' layerRefused=' + built.slide.layerRefused +
+        ' (uncut body + one GEOM_CUT per authored opening; the hole rides the door via §CUT-MOVE)');
     }
+    var held = await _seedStructure(S, io, name, bridge);
     if (io.fold) { try { await io.fold(); } catch (e) { _log(TAG + ' fold after seed failed ' + (e && e.message)); } }
     built.skipped.forEach(function (s) { _log(TAG + ' §ARC-SEED skip guid=' + s.guid + ' class=' + s.ifc_class + ' reason=' + s.reason); });
     // §ANCHOR: every seed/element count below is over the NORMAL ops only — anchors are excluded from
@@ -590,9 +638,34 @@
       ' (geomTable=' + (built.geomTable || 'none') + ' realResolved=' + built.realResolved + '/' + normalN + ')');
     if (built.noSubstrate) console.error(TAG + ' §GEOM-HARDFAIL building=' + name + ' NO geometry substrate — ' + built.noSubstrate +
       ' element(s) refused, NOTHING seeded as a box (§GEO-SERVED-DEGRADED / §WALK-LOD400-ONLY: LOD400 or fail hard)');
-    return { committed: committedNormal, skipped: built.skipped.length, ids: ids, bridge: bridge, ops: built.ops, slideCutIds: cutIds, slideCutOps: cutOps, slide: built.slide,
+    return { structure: held, committed: committedNormal, skipped: built.skipped.length, ids: ids, bridge: bridge, ops: built.ops, slideCutIds: cutIds, slideCutOps: cutOps, slide: built.slide,
       matched: built.matched, unmatched: built.unmatched, tilted: built.tilted, realResolved: built.realResolved, hardfail: built.hardfail,
       geomap: built.geomap, anchorN: anchorN, layerGate: built.layerGate, layerRefused: built.layerRefused, noSubstrate: built.noSubstrate };
+  }
+
+  // §STR-HELD: the file's own columns, beams, footings and members, editable like the architecture (owner 2026-12-26). Their own group AFTER the ARC rows, so every ARC fid is what it was. A log
+  // saved before this keeps the rows it was saved with (fresh = the ARC group was written just now, or this group is in the log already).
+  function _structureOf(db, io, name, arc) {
+    var gid = 'strseed-' + name, out = { gid: gid, n: 0, reason: null, ops: null };
+    if (!io.structure || arc.discipline !== 'ARC') { out.reason = io.structure ? 'no-discipline' : 'not-asked'; return out; }
+    out.n = db.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0];
+    if (!out.n) out.reason = 'none-in-file';
+    else if (io.hasGroup && io.hasGroup('arcseed-' + name) && !io.hasGroup(gid)) out.reason = 'saved-before';
+    if (out.reason) return out;
+    var B = buildSeedOps(db, io.geoDb, { structure: true, building: name, geoIndex: io.geoIndex });
+    out.ops = B.ops.length ? B.ops : null; out.refused = B.skipped.length; out.byClass = {}; B.ops.forEach(function (o) { out.byClass[o.params.ifc_class] = (out.byClass[o.params.ifc_class] || 0) + 1; });
+    if (io.registerGeometry && B.geomAssets.length) io.registerGeometry(B.geomAssets);
+    return out;
+  }
+  async function _seedStructure(S, io, name, bridge) {
+    var out = { held: 0, reason: S.reason, refused: S.refused, byClass: S.byClass };
+    if (S.ops) {
+      var r = await io.commitGroup(S.ops.map(function (o) { return { op_type: o.op_type, params: o.params, outputGuid: o.outputGuid }; }), S.gid);
+      for (var i = 0; i < r.ids.length && i < S.ops.length; i++) { bridge.fidByGuid[S.ops[i].outputGuid] = r.ids[i]; bridge.guidByFid[r.ids[i]] = S.ops[i].outputGuid; }
+      out.held = r.ids.length; out.ids = r.ids;
+    }
+    _log(TAG + ' §STR-HELD building=' + name + ' rows=' + S.n + ' held=' + out.held + (out.reason ? ' reason=' + out.reason : ' refused=' + out.refused + ' byClass=' + JSON.stringify(out.byClass)));
+    return out;
   }
 
   function _log(m) { if (typeof console !== 'undefined') console.log(m); }

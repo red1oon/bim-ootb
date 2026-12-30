@@ -55,7 +55,11 @@ const fpOf = (fid) => t.pg.evaluate((fid) => { const m = window.Bonsai.group().c
   // — 09-26 serial runs: cut C4 red on main / green on the branch, cut_layers L6 the reverse, sketch K5b red only under load.
   // C4 is retired as a verdict: C6 already proves the void numerically (the element's own mesh changed, undo restores it).
   console.log('  §E2E-CUT C4-PIX info (retired verdict, see C6) pix ' + pix0 + '→' + pix1);
+  const markUndo = t.slog.length;
   await t.undoToCursor(before.cur);
+  // wait on the fold, not a clock (2026-12-11, SPEC_DAGEVU_SLIDE.md §7): since the Duplex slide seed every re-fold re-seeds 18 layered
+  // walls carrying 36 authored cuts, so the harness's 700 ms read the CUT mesh after the undo (C6 red while the undo landed later).
+  { const fsU = await t.foldSettled(markUndo); console.log('  §E2E-CUT undo fold settled=' + fsU.ok + ' waitedMs=' + fsU.waitedMs); }
   const undo = await t.oplog();
   const geo2 = await fpOf(sel.fid);   // §C6-GEOMETRY: the element's own mesh, read straight after the undo
   // C6 re-select, MEASURED PRECISION (2026-07-30, §SEL-TINT-REFOLD fix session): the old comment here blamed

@@ -46,6 +46,23 @@
     return (rows || []).filter(function (r) { return eq(r.ad_user_id, user) && eq(r.ad_client_id, client) && String(r.isactive || 'Y') === 'Y'; })
       .sort(function (x, y) { var a = String(x.updated), b = String(y.updated); return a < b ? 1 : a > b ? -1 : 0; });
   }
+  // Env.parseVariable :2070-2123 over a TitleLogic: @Col@ = get(Col), @Col<Sub>@ = the Sub column of the record Col points at; an empty token is dropped. strict (Env.parseContext, ignoreUnparsable=false :1598-1656): one empty token -> ''.
+  function parse(logic, get, resolve, strict) {
+    var hole = false, out = String(logic).replace(/@([A-Za-z0-9_#$]+)(?:<([A-Za-z0-9_]+)>)?@/g, function (w, col, sub) {
+      var v = get(col); if (!blank(v) && sub && resolve) v = resolve(col.replace(/_ID$/i, ''), col, v, sub);
+      if (blank(v)) { hole = true; return ''; } return String(v); });
+    return strict && hole ? '' : out;
+  }
+  // The window tab's title: AbstractADWindowContent.dataStatusChanged :1914-1960, AEnv.getDialogHeader :764-795, WindowContainer.setTabTitle :624-638. o = { name, logic, changed, get(col) = the window context's value,
+  //   resolve, max (ZK_DESKTOP_TAB_MAX_TITLE_LENGTH) } -> { text, tip }. No record value: the window's name alone.
+  function tabTitle(o) {
+    var star = o.changed ? '*' : '', h = star + o.name + ': ';
+    if (!blank(o.logic)) h += parse(o.logic, o.get, o.resolve, String(o.logic).indexOf('<') < 0);
+    else ['DocumentNo', 'Value', 'Name'].forEach(function (c) { var v = o.get(c); if (!blank(v)) h += v + '  '; });
+    h = h.trim().replace(/:$/, '');
+    var max = Number(o.max) > 0 ? Number(o.max) : 30;
+    return { tip: h, text: h.length <= max ? h : h.substring(0, max - 3) + '...' };
+  }
   // getLabel :354-413. po = the record's row (lower-case keys) or null (not loadable -> null = delete the recent row);
   //   resolve(table, keyCol, id, col) = the value of `col` on the record `id` of `table` (for TitleLogic @Col<Sub>@ - Env.parseVariable).
   function label(windowName, titleLogic, po, resolve) {
@@ -53,11 +70,7 @@
     var g = function (c) { for (var k in po) if (po.hasOwnProperty(k) && k.toLowerCase() === String(c).toLowerCase()) return po[k]; return undefined; };
     var ident = '';
     if (!blank(titleLogic)) {
-      var t = String(titleLogic).replace(/@([A-Za-z0-9_]+)(?:<([A-Za-z0-9_]+)>)?@/g, function (w, col, sub) {
-        var v = g(col); if (v == null) return '';
-        if (sub && resolve) { var rv = resolve(col.replace(/_ID$/i, ''), col, v, sub); return rv == null ? '' : String(rv); }
-        return String(v);
-      });
+      var t = parse(titleLogic, g, resolve);
       if (!blank(t)) ident = ' ' + t;
     }
     if (!ident) {
@@ -66,7 +79,7 @@
     }
     return windowName + ': ' + ident.substring(1);
   }
-  var API = { find: find, addModified: addModified, touchUpdated: touchUpdated, listFor: listFor, label: label };
+  var API = { find: find, addModified: addModified, touchUpdated: touchUpdated, listFor: listFor, label: label, parse: parse, tabTitle: tabTitle };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (typeof window !== 'undefined') window.AdRecent = API;
   else if (global) global.AdRecent = API;

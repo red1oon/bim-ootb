@@ -93,7 +93,9 @@ dbs.forEach(db => {
     if (Math.abs(A - drawn) > 0.005 * drawn) bad2.push(st.name + ':area ' + A.toFixed(2) + '!=' + drawn.toFixed(2));
     if (fromEdge.some(e => !Mesh.watertight(e))) bad2.push(st.name + ':not_watertight ' + fromEdge.filter(e => !Mesh.watertight(e)).length);
     if (fromEdge.some(e => e.prov === 'derived')) bad2.push(st.name + ':amber');
-    if (sl.length !== fromEdge.length) bad2.push(st.name + ':other_slabs ' + (sl.length - fromEdge.length));
+    // a stair's half-landing is its own slab body on A-FLOR-STRS-OVHD (round trip G8.3, SPEC_SHEETS §10.22, bim-ootb #4028; nightly 2026-12-14: JKR3 Level 1 'other_slabs 34'): it is not the drawn edge and not a stand-in for it. Any OTHER slab layer still fails.
+    const other = sl.filter(e => e.layer !== 'A-FLOR-OTLN' && e.layer !== 'A-FLOR-STRS-OVHD');
+    if (other.length) bad2.push(st.name + ':other_slabs ' + other.length);
     if (g) bad2.push(st.name + ':slab_outline_gap');
   });
   check('E2[' + name + ']', 'the reader builds the drawn edge: top area = drawn to 0.5 %, watertight, read (not amber), no GAP:slab_outline_*', !bad2.length && rep.length > 0, `${rep.join(' ')} convert_ms=${tc} ${bad2.slice(0, 6).join(' ')}`);

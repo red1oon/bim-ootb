@@ -123,7 +123,7 @@ const server = http.createServer((req, res) => {
   // honest op-log answer for a pristine seed record). The fold is in window.__crud.recordInfo (proven by recinfo_live).
   const riClicked = await page.evaluate(() => {
     const b = Array.from(document.querySelectorAll('#idmp-toolbar button, .idmp-pill, [title]'))
-      .find(x => (x.title || '').indexOf('Record info') === 0);
+      .find(x => (x.title || '').indexOf('Record Info') === 0);
     if (b) { b.click(); return true; }
     return false;
   });

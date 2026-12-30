@@ -29,6 +29,7 @@ function applyPatch(db) { PATCH.split(/;\s*\n/).forEach(function (st) { st = st.
   ['model_trade', 'model_ctor', 'model_cost', 'model_match', 'model_order', 'model_invoice'].forEach(function (m) { require(path.join(ERP, m + '.js')); });
   // the pinned baseline model_post, loaded as a module in ERP/ (so ./model_layer resolves to the SAME singleton); the candidate is required AFTER so its setPoster wins unless GA_BASELINE
   var src; try { src = cp.execFileSync('git', ['show', BASE + ':erp/model_post.js'], { cwd: ERP, maxBuffer: 1 << 26 }).toString(); } catch (e) { src = null; }
+  src = require('./baseline_fx.js')(src);
   var PB = null; if (src) { var m = new Module(path.join(ERP, '__model_post_baseline.js'), module); m.filename = path.join(ERP, '__model_post_baseline.js'); m.paths = Module._nodeModulePaths(ERP); m._compile(src, m.filename); PB = m.exports; }
   var PN = require(path.join(ERP, 'model_post.js'));
   var P = BASELINE ? PB : PN; if (BASELINE && PB) ML.setPoster(PB.post);
@@ -40,7 +41,11 @@ function applyPatch(db) { PATCH.split(/;\s*\n/).forEach(function (st) { st = st.
   function postWith(poster, table, id, opts) {                                  // one rolled-back Trx: result + the signed group + every log line
     var trx = new ML.Trx(q, env()), lines = [], doc = trx.get(table, id), res, exc = null; trx.say = function (l) { lines.push(String(l)); };
     try { res = poster(trx, table, doc, opts || { repost: true }); } catch (e) { exc = String(e).slice(0, 200); }
-    return { res: res, exc: exc, ops: JSON.stringify(normASI(trx.groupOps())), log: lines, trx: trx };
+    return { res: res, exc: exc, ops: JSON.stringify(normPLP(normASI(trx.groupOps()))), log: lines, trx: trx };
+  }
+  // G5a (bim-compiler prompts/SQLiteIDEMPIERE.md §G5a RESULT): a Purchase Order posting now sets M_Product_PO.PriceLastPO (Doc_Order.updateProductPO :454-484, judged by witness_orderpost.js);
+  //   the baseline poster had no such code. That one update is taken out before comparing; everything else an order posts is still compared.
+  function normPLP(ops) { return ops.filter(function (o) { return !(o && o.table === 'm_product_po' && o.op_type === 'CRUD_UPDATE' && o.changes && Object.keys(o.changes).join() === 'pricelastpo'); });
   }
   function normASI(ops) { ops = JSON.parse(JSON.stringify(ops)); ops.forEach(function (o) { if (o && o.table === 'fact_acct' && o.fields && (o.fields.m_attributesetinstance_id == null || Number(o.fields.m_attributesetinstance_id) === 0)) delete o.fields.m_attributesetinstance_id; }); return ops; }   // IU5 (CAPEX_DASHBOARD.md §INTERNAL-UAT IU5): post() now writes Fact_Acct ASI 0 where the baseline wrote NULL (legacy FactLine.setDocumentInfo :497-500); the baseline identity is judged modulo exactly that rule
   var poster = ML.getPoster();

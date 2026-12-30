@@ -167,31 +167,6 @@
     };
   }
 
-  // foldTrialBalance — fold the posted journal into a Trial Balance (R2). PURE: group fact_acct rows by
-  // account, sum Dr/Cr, join account meta (value/name/type from c_elementvalue). The proof is that ΣDr==ΣCr
-  // to the cent — a structural property of double-entry, re-derived here, never asserted. accounts = {id:{value,name,accounttype}}.
-  function foldTrialBalance(factRows, accounts) {
-    accounts = accounts || {};
-    var by = {};
-    (factRows || []).forEach(function (r) {
-      var a = r.account_id; if (!by[a]) by[a] = { account_id: a, dr: BD.ZERO, cr: BD.ZERO };
-      by[a].dr = by[a].dr.add(bd(r.amtacctdr)); by[a].cr = by[a].cr.add(bd(r.amtacctcr));   // EXACT
-    });
-    var totDrB = BD.ZERO, totCrB = BD.ZERO;
-    var lines = Object.keys(by).map(function (a) {
-      var b = by[a], m = accounts[a] || {};
-      totDrB = totDrB.add(b.dr); totCrB = totCrB.add(b.cr);
-      return { account_id: +a, value: m.value != null ? m.value : ('#' + a), name: m.name != null ? m.name : null,
-               type: m.accounttype != null ? m.accounttype : null,
-               dr: money2(b.dr), cr: money2(b.cr), balance: money2(b.dr.subtract(b.cr)) };  // balance: signed → HALF_UP exact
-    }).sort(function (x, y) { return String(x.value).localeCompare(String(y.value)); });
-    // balanced is EXACT (isZero), never a float compare — a 3rd-decimal credit can no longer mask an imbalance.
-    var diffB = totDrB.subtract(totCrB);
-    var diffC = Number(diffB.multiply(bd('100')).setScale(0, BD.RoundingMode.HALF_UP).toString());
-    return { lines: lines, totalDr: money2(totDrB), totalCr: money2(totCrB), balanced: diffB.isZero(),
-             maxDiffCents: diffC, rows: (factRows || []).length, foldsFrom: 'fact_acct' };
-  }
-
   // foldPnL — fold the P&L from the same journal: revenue accounts (type R, natural credit) and expense
   // accounts (type E, natural debit). netIncome = revenue − expense. Asset/Liability/Equity (A/L/O) excluded.
   function foldPnL(factRows, accounts) {
@@ -221,7 +196,7 @@
   // Implementing ReportingFold.md §4b — Witness: W-PA-REPORT (scripts/poc_pa_report.js → build/erp/poc_pa_report.log)
   //
   //   A financial statement = a (lines × columns) matrix of signed journal sums, driven ENTIRELY by standard
-  //   iDempiere PA_* metadata — no hardcoded statement. Generalises foldTrialBalance/foldPnL into one verb:
+  //   iDempiere PA_* metadata — no hardcoded statement. Generalises foldPnL into one verb:
   //   a new statement is a pa_report ROW, not new code.
   //
   // PURE: host injects every row; no DB/clock/DOM; integer-cents via BigDecimal; runs under sql.js unchanged.
@@ -598,7 +573,7 @@
   // ════════════════════════════════════════════════════════════════════════
   // REPORT ON A TAB — legacy's btnReport (AbstractADWindowContent.onReport; Print falls through to it when the tab has no document process, :3366-3372): the tab's rows printed
   //   through the table's AD_PrintFormat, by the ONE foldPrint (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "Item 3c"). Witness: viewer/tests/witness_qr_print.js (W-QR-PRINT).
-  // tabFormats(tableName, q) -> the table's active formats, IsDefault first then lowest id (legacy's chooser for >1 is not ported: the first is used). q(sql, params) -> rows of objects.
+  // tabFormats(tableName, q) -> the table's active formats, IsDefault first then lowest id (the popup of ad_printformat.js lists what the tab may use). q(sql, params) -> rows of objects.
   // foldTab(tableName, rows, q, qrImg) -> { format, manifest, html, qr, barcodes } | null (no format). The items' columnname comes from AD_Column (the twin's items carry AD_Column_ID only).
   // printFormatHtml(m, qrImg) -> html. A form format (IsForm) = ONE block per row (a label); otherwise one table. A printed field with BarcodeType 'QRC' = a QR of the field's value
   //   (an ID column = its number, as legacy's PrintDataElement.getValueDisplay :234-236) with data-qr = the value; the value as text under it only when IsPrintBarcodeText.
@@ -612,12 +587,13 @@
       .map(function (f) { f.tablename = tableName; return f; })
       .sort(function (a, b) { return ((b.isdefault === 'Y') - (a.isdefault === 'Y')) || (Number(a.ad_printformat_id) - Number(b.ad_printformat_id)); });
   }
-  function printFormatHtml(m, qrImg, form) {
+  function printFormatHtml(m, qrImg, form, show) {   // show(field, value) -> the text of a cell as the screen shows it (absent: the value itself)
     var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
     var fs = m.fields.filter(function (f) { return f.type === 'F' && f.column; }), qr = 0, bars = 0;
+    var al = function (f, head) { return !show ? '' : ' style="text-align:' + (f.align === 'T' ? 'right' : head ? 'center' : 'left') + '"'; };   // the item's own alignment (a format's report on a tab)
     function cell(f, v) {
       if (v == null || v === '') return '';
-      var sv = String(v);
+      var sv = String(show && !f.barcode ? show(f, v) : v);
       if (f.barcode === 'QRC') { var img = qrImg ? qrImg(sv) : null; if (!img) return e(sv); qr++;
         return '<img alt="QR" data-qr="' + e(sv) + '" data-item="' + e(f.name) + '" src="' + e(img) + '" style="width:120px;height:120px;image-rendering:pixelated">' + (f.barcodeText ? '<div>' + e(sv) + '</div>' : ''); }
       if (f.barcode) { bars++; return '<span data-barcode="' + e(f.barcode) + '" data-item="' + e(f.name) + '">' + e(sv) + '</span>'; }
@@ -628,22 +604,25 @@
       return '<div class=rplabel style="display:inline-block;vertical-align:top;margin:6px;padding:10px;border:1px solid currentColor;border-radius:6px;min-width:150px;text-align:center;break-inside:avoid">' +
         fs.map(function (f) { var c = cell(f, r.cells[f.column]); return c ? '<div data-col="' + e(f.column) + '">' + (f.barcode ? '' : '<b>' + e(f.printName) + '</b> ') + c + '</div>' : ''; }).join('') + '</div>';
     }).join('');
-    else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      m.rows.map(function (r) { return '<tr>' + fs.map(function (f) { return '<td data-col="' + e(f.column) + '">' + cell(f, r.cells[f.column]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th' + al(f, true) + '>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      m.rows.map(function (r) { return '<tr>' + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + cell(f, r.cells[f.column]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function () { return m.rows.map(function (r) { return fs.map(function (f) { var v = r.cells[f.column]; return v == null || v === '' ? '' : String(show ? show(f, v) : v); }); }); };   // the same cells as text (a delimited file)
     m.qr = qr; m.barcodes = bars;
     return h;
   }
-  function foldTab(tableName, rows, q, qrImg) {
-    var fmts = tabFormats(tableName, q); if (!fmts.length) return null;
-    var f = fmts[0], formatsById = {}, itemsByFormat = {};
+  // opts = { formatId (the format chosen in the popup; absent = the first), show({ columnName, referenceId, referenceValueId }, value) -> a cell's text }
+  function foldTab(tableName, rows, q, qrImg, opts) {
+    opts = opts || {}; var fmts = tabFormats(tableName, q); if (!fmts.length) return null;
+    var f = opts.formatId == null ? fmts[0] : fmts.filter(function (x) { return Number(x.ad_printformat_id) === Number(opts.formatId); })[0], refs = {}; if (!f) return null; var formatsById = {}, itemsByFormat = {};
     formatsById[f.ad_printformat_id] = f;
-    itemsByFormat[f.ad_printformat_id] = _lcRows(q("SELECT i.*, c.columnname AS columnname FROM ad_printformatitem i LEFT JOIN ad_column c ON c.ad_column_id = i.ad_column_id WHERE i.ad_printformat_id = ? AND i.isactive = 'Y'", [f.ad_printformat_id]));
+    itemsByFormat[f.ad_printformat_id] = _lcRows(q("SELECT i.*, c.columnname AS columnname, c.ad_reference_id AS ref, c.ad_reference_value_id AS refval FROM ad_printformatitem i LEFT JOIN ad_column c ON c.ad_column_id = i.ad_column_id WHERE i.ad_printformat_id = ? AND i.isactive = 'Y'", [f.ad_printformat_id]));
+    itemsByFormat[f.ad_printformat_id].forEach(function (i) { if (i.columnname) refs[String(i.columnname).toLowerCase()] = { columnName: i.columnname, referenceId: i.ref, referenceValueId: i.refval }; });
     var low = _lcRows(rows);
     var m = foldPrint(f, formatsById, itemsByFormat, function () { return low; }, null);
-    var html = printFormatHtml(m, qrImg, f.isform === 'Y');
+    var html = printFormatHtml(m, qrImg, f.isform === 'Y', opts.show && function (x, v) { return opts.show(refs[x.column] || { columnName: x.column }, v); });
     return { format: f, formats: fmts.length, manifest: m, html: html, qr: m.qr, barcodes: m.barcodes };
   }
-  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldTrialBalance: foldTrialBalance, foldPnL: foldPnL,
+  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldPnL: foldPnL,
                foldStatement: foldStatement, foldPrint: foldPrint, resolveScope: resolveScope,
                amtExpr: amtExpr, signedBalance: signedBalance, round2: round2 };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CORE; return; }
@@ -756,7 +735,7 @@
 
   function bundleHasStatements(db) { return hasTable(db, 'pa_report') && hasTable(db, 'fact_acct') && hasTable(db, 'ad_treenode'); }
   function hasTable(db, t) {
-    try { var r = db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + t + "'"); return !!(r.length && r[0].values.length); }
+    try { var r = db.exec("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND lower(name)=lower('" + t + "')"); return !!(r.length && r[0].values.length); }   // §G4: the seed keeps AD_Menu / AD_TreeNodeMM in CamelCase — a case-sensitive name test hid the whole menu (always the fallback picker)
     catch (e) { return false; }
   }
   // EV chart + leaf-expansion over the account tree (== MReportTree.getWhereClause: SUMMARY node -> non-summary leaves).
@@ -1044,35 +1023,6 @@
     panel.innerHTML = h; panel.className = 'open'; wirePicker();
   }
 
-  // TRIAL BALANCE — the action='R' menu leaf (502) backed by the ALREADY-PROVEN foldTrialBalance (§REPORT-FIN:
-  // ΣDr=ΣCr to the cent, re-derived from fact_acct). Statement of Accounts (350) has no oracle-anchored fold
-  // yet — it stays dimmed in the menu (named-deferred, never faked).
-  function trialBalance() {
-    if (typeof withBundle !== 'function') { console.warn('§TB no bundle'); return; }
-    withBundle(function (db) {
-      try {
-        if (!hasTable(db, 'fact_acct')) { renderUnsupported(db, 'fact_acct'); return; }
-        var accounts = {};
-        rowsOf(db.exec('SELECT c_elementvalue_id AS id, value AS value, name AS name, accounttype AS accounttype FROM c_elementvalue' + wherePred(db, 'c_elementvalue'))).forEach(function (r) { accounts[r.id] = r; });   // aliased: the bundle's c_elementvalue has CamelCase columns, an unaliased SELECT returned Value/Name so every TB row showed '#<id>' with no account name
-        var factRows = rowsOf(db.exec('SELECT account_id, amtacctdr, amtacctcr FROM fact_acct' + wherePred(db, 'fact_acct')));
-        console.log('§REPSCOPE tb client=' + (sessionClient() == null ? 'none(unscoped)' : sessionClient()) + ' facts=' + factRows.length + ' accounts=' + Object.keys(accounts).length);
-        var tb = CORE.foldTrialBalance(factRows, accounts);
-        var h = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>▤</span> Trial Balance</div>' +
-          pickerHtml(db, null) +
-          '<table class=rptbl><thead><tr><th>Account</th><th></th><th class=rpr>Dr</th><th class=rpr>Cr</th></tr></thead><tbody>';
-        tb.lines.forEach(function (l) {
-          h += '<tr><td>' + esc(l.value) + '</td><td>' + esc(l.name || '') + '</td><td class=rpr>' + esc(l.dr) + '</td><td class=rpr>' + esc(l.cr) + '</td></tr>';
-        });
-        h += '</tbody></table><div class=rptot>' +
-          '<div class=rpgrand><span>Σ Dr / Σ Cr</span><span>' + esc(tb.totalDr) + ' / ' + esc(tb.totalCr) + '</span></div>' +
-          '<div><span>balanced</span><span>' + (tb.balanced ? 'YES (to the cent)' : 'NO — diff ' + tb.maxDiffCents + 'c') + '</span></div></div>' +
-          '<div class=rpfoot>every figure is a re-sum of the bundled fact_acct (§REPORT-FIN ΣDr=ΣCr); nothing hand-authored</div>';
-        panel.innerHTML = h; panel.className = 'open'; wirePicker();
-        console.log('§TB accounts=' + tb.lines.length + ' totalDr=' + tb.totalDr + ' totalCr=' + tb.totalCr + ' balanced=' + tb.balanced);
-      } catch (er) { console.warn('§TB fold error', er && er.message); }
-    });
-  }
-
   // ════════════════════════════════════════════════════════════════════════
   // iDempiere AD_Menu launcher — follow iDempiere's menu to reach the reports.
   // Path (AD_Tree 10 "Menu"): Performance Analysis and Accounting (278) → Financial Reporting (280) →
@@ -1083,13 +1033,12 @@
   var MENU_TREE = 10, MENU_REPORTING_NODE = 280, MENU_PAA_NODE = 278;   // Financial Reporting / its parent
   function menuModel(db) {
     if (!hasTable(db, 'ad_menu') || !hasTable(db, 'ad_treenodemm')) return null;
-    var menu = {}; rowsOf(db.exec('SELECT ad_menu_id, name, action, issummary, isactive FROM ad_menu')).forEach(function (m) { menu[m.ad_menu_id] = m; });
-    var kids = {}; rowsOf(db.exec('SELECT node_id, parent_id, seqno FROM ad_treenodemm WHERE ad_tree_id=' + MENU_TREE)).forEach(function (n) { (kids[n.parent_id] = kids[n.parent_id] || []).push(n); });
+    var menu = {}; rowsOf(db.exec('SELECT ad_menu_id AS ad_menu_id, name AS name, action AS action, issummary AS issummary, isactive AS isactive, ad_window_id AS ad_window_id, ad_process_id AS ad_process_id, ad_form_id AS ad_form_id FROM ad_menu')).forEach(function (m) { menu[m.ad_menu_id] = m; });
+    var kids = {}; rowsOf(db.exec('SELECT node_id AS node_id, parent_id AS parent_id, seqno AS seqno FROM ad_treenodemm WHERE ad_tree_id=' + MENU_TREE))   /* aliased: the seed's AD_TreeNodeMM / AD_Menu keep CamelCase columns */.forEach(function (n) { (kids[n.parent_id] = kids[n.parent_id] || []).push(n); });
     Object.keys(kids).forEach(function (p) { kids[p].sort(function (a, b) { return (a.seqno || 0) - (b.seqno || 0); }); });
-    var tbl = {}; if (hasTable(db, 'ad_menu_table')) rowsOf(db.exec('SELECT ad_menu_id, tablename FROM ad_menu_table')).forEach(function (r) { tbl[r.ad_menu_id] = r.tablename; });
-    return { menu: menu, kids: kids, tbl: tbl };
+    return { menu: menu, kids: kids };
   }
-  // openMenu — render the iDempiere Financial Reporting branch; the PA_Report-backed node lists the report records.
+  // openMenu — render the iDempiere Financial Reporting branch; every leaf opens through the page's one menu dispatch.
   function openMenu() {
     if (typeof withBundle !== 'function') { console.warn('§REPORT no bundle'); return; }
     withBundle(function (db) {
@@ -1105,24 +1054,24 @@
           '<div class=rpcrumb>' + esc(crumb) + '</div><div class=rpmenu>';
         (mm.kids[MENU_REPORTING_NODE] || []).forEach(function (n) {
           var m = mm.menu[n.node_id]; if (!m || m.isactive === 'N') return;
-          var actionable = mm.tbl[n.node_id] === 'PA_Report';                 // the Financial Report window opens PA_Report
-          // action='R' leaves backed by a PROVEN fold become actionable: Trial Balance -> foldTrialBalance
-          // (§REPORT-FIN). Statement of Accounts stays dimmed — no oracle-anchored fold yet (named-deferred).
-          var tbLeaf = (m.action === 'R' && /^trial balance$/i.test(String(m.name)));
-          var on = actionable || tbLeaf;
-          h += '<div class="rpmi' + (on ? ' on' : ' off') + '"' + (tbLeaf ? ' data-leaf="tb"' : '') +
-            (on ? (tbLeaf ? ' style="cursor:pointer"' : '') : ' title="iDempiere menu item — this build folds: Financial Report (PA_Report) + Trial Balance"') + '>' +
+          // §G4 (bim-compiler prompts/SQLiteIDEMPIERE.md §G4-SPEC): every other leaf opens through the page's ONE menu dispatch (_menuOpen) exactly as the
+          //   main menu does — AD_Menu 502 Trial Balance = action R -> AD_Process 310. No per-report branch, no second fold here.
+          var leaf = m.issummary !== 'Y' && !!(m.ad_window_id || m.ad_process_id || m.ad_form_id);
+          var on = leaf && typeof global.__idmpMenuOpen === 'function';
+          h += '<div class="rpmi' + (on ? ' on' : ' off') + '"' + (leaf ? ' data-menu-leaf="' + n.node_id + '"' : '') +
+            (on ? (leaf ? ' style="cursor:pointer"' : '') : ' title="iDempiere menu item — opens from the iDempiere page menu"') + '>' +
             '<span class=rpmact>' + esc(m.action || '') + '</span>' + esc(m.name) + '</div>';
-          if (actionable) {
-            statementList(db).forEach(function (r) { reachable++; h += '<div class=rpmrep data-report="' + r.id + '">' + esc(r.name) + '</div>'; });
-          }
-          if (tbLeaf) reachable++;
+          if (leaf && on) reachable++;
         });
-        h += '</div><div class=rpfoot>iDempiere AD_Menu (tree 10): ' + esc(crumb) + ' → Financial Report → PA_Report; selecting a report runs the fold (= "Create Report").</div>';
+        h += '</div><div class=rpfoot>iDempiere AD_Menu (tree 10): ' + esc(crumb) + '</div>';
         panel.innerHTML = h; panel.className = 'open';
         panel.querySelector('.rpx').addEventListener('click', close);
-        panel.querySelectorAll('.rpmrep').forEach(function (el) { el.addEventListener('click', function () { statement(el.getAttribute('data-report') | 0); }); });
-        panel.querySelectorAll('[data-leaf="tb"]').forEach(function (el) { el.addEventListener('click', trialBalance); });
+        panel.querySelectorAll('[data-menu-leaf]').forEach(function (el) { el.addEventListener('click', function () {
+          var m = mm.menu[el.getAttribute('data-menu-leaf')]; if (!m || typeof global.__idmpMenuOpen !== 'function') return;
+          var opened = global.__idmpMenuOpen({ action: m.action, name: m.name, windowId: m.ad_window_id, processId: m.ad_process_id, formId: m.ad_form_id });
+          console.log('§MENU leaf=' + m.ad_menu_id + ' action=' + m.action + ' process=' + (m.ad_process_id || '-') + ' opened=' + opened + ' (the page menu dispatch)');
+          if (opened) close();
+        }); });
         console.log('§MENU opened "' + crumb + '" reports-reachable=' + reachable + ' (data-driven from ad_menu/ad_treenodemm)');
       } catch (er) { console.warn('§MENU error', er && er.message); }
     });
@@ -1152,7 +1101,7 @@
       '#reportPanel{position:fixed;z-index:76;right:14px;top:64px;width:min(380px,94vw);max-height:78vh;overflow:auto;' +
         'background:#120d16;border:1px solid #4a2f44;border-radius:12px;padding:14px 16px;color:#ecdcea;' +
         'font:13px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.65);display:none}' +
-      '#reportPanel.open{display:block}' +
+      '#reportPanel.open{display:block}#reportPanel.wide{width:min(1200px,94vw)}' +
       '#reportPanel .rpx{position:absolute;right:11px;top:9px;color:#a07f99;cursor:pointer}' +
       '#reportPanel .rph{font-weight:600;font-size:15.5px;margin:0 22px 10px 0;color:#fbeaf7}' +
       '#reportPanel .rpglyph{color:#9fdfe8}' +
@@ -1183,9 +1132,7 @@
       '#reportPanel .rpmi{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:7px;font-size:12.5px}' +
       '#reportPanel .rpmi.on{color:#fbeaf7;font-weight:600}' +
       '#reportPanel .rpmi.off{color:#7a6076}' +
-      '#reportPanel .rpmact{font:10px/1 ui-monospace,monospace;color:#8a6f86;border:1px solid #3a2b38;border-radius:4px;padding:2px 4px;min-width:13px;text-align:center}' +
-      '#reportPanel .rpmrep{margin-left:26px;padding:5px 8px;border-radius:7px;font-size:12.5px;color:#c4a8c0;cursor:pointer;border:1px solid transparent}' +
-      '#reportPanel .rpmrep:hover{background:#3a2440;border-color:#9fdfe8;color:#bff0dd}';
+      '#reportPanel .rpmact{font:10px/1 ui-monospace,monospace;color:#8a6f86;border:1px solid #3a2b38;border-radius:4px;padding:2px 4px;min-width:13px;text-align:center}';
     document.head.appendChild(css);
   }
 
@@ -1205,19 +1152,18 @@
     return out;
   }
   // Item 3c: the Report button's host — the panel shows the folded tab; the panel's own ⎙ prints it (window.print). READ THE LOG: §REPORT_TAB table= format= rows= qr= barcodes=
-  function printTab(tableName, rows, q) {
-    var r = foldTab(tableName, rows, q, qrImg);
-    if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat; legacy creates a default format — not ported)'); return false; }
-    var h = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> ' + esc(r.format.name) +
-      ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + r.html +
-      '<div class=rpfoot>folded via AD_PrintFormat "' + esc(r.format.name) + '" over the tab\'s ' + rows.length + ' rows' + (r.formats > 1 ? ' (' + r.formats + ' formats; the chooser is not ported, the default is used)' : '') + '</div>';
-    panel.innerHTML = h; panel.className = 'open'; wirePicker();
+  //   The title is legacy's ("Report: <format>", ReportCtl.preview -> the report's tab). opts: see foldTab. -> what was shown ({ format, manifest, html }) | null
+  function printTab(tableName, rows, q, opts) {
+    var r = foldTab(tableName, rows, q, qrImg, opts);
+    if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat)'); return null; }
+    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + r.html;
+    panel.className = 'open wide'; wirePicker();
     var pb = panel.querySelector('#rp-tab-print'); if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) {} });
     if (r.barcodes) console.log('§REPORT_BARCODE table=' + tableName + ' n=' + r.barcodes + ' not drawn (a 1-D barcode type: no encoder in the twin, written as text)');
     console.log('§REPORT_TAB table=' + tableName + ' format=' + r.format.ad_printformat_id + ' "' + r.format.name + '" form=' + r.format.isform + ' rows=' + rows.length + ' qr=' + r.qr + ' barcodes=' + r.barcodes);
-    return true;
+    return r;
   }
-  global.__report = { show: show, statement: statement,fold: foldFor,  menu: openMenu, print: printDoc, printRecord: printRecord, printTab: printTab, tabFormats: tabFormats, trialBalance: trialBalance,
+  global.__report = { show: show, statement: statement,fold: foldFor,  menu: openMenu, print: printDoc, printRecord: printRecord, printTab: printTab, tabFormats: tabFormats, foldTab: function (t, rows, q, o) { return foldTab(t, rows, q, qrImg, o); },
                       core: CORE, panel: function () { return panel; }, close: close };
   console.log('§REPORT layer mounted (read face — ▤ Report)');
 })(typeof window !== 'undefined' ? window : this);

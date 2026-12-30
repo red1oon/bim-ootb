@@ -155,6 +155,10 @@ async function initViewer() {
   // navigate.js lazy-loaded on demand (78KB saved on first paint)
   APP._navigateLoaded = false;
   APP.loadNavigate = function() {
+    var _lnRaw = APP._loadNavigateRaw();   // §GEO_DB (WI-4): callers get RoomGraph AND door real XY servable
+    return _lnRaw.then(function() { return APP.doorRealXYReady ? APP.doorRealXYReady() : undefined; });
+  };
+  APP._loadNavigateRaw = function() {
     if (APP._navigatePromise) return APP._navigatePromise;
     APP._navigatePromise = new Promise(function(resolve, reject) {
       if (typeof setupNavigate === 'function') {
@@ -205,13 +209,16 @@ async function initViewer() {
         // rooms are tagged too (the door-exempt display default missed them); exclude CORRIDOR_ROOM nodes.
         // v8 (ROOM_GRAPH_REAL_AABB.md §4 item 3, 2026-09-18): buildGraph() gains an OPTIONAL
         // opts.doorRealXY — no behaviour change unless a caller passes one (see below).
-        '../common/room_graph.js?v=6d9b636d',
+        '../common/room_graph.js?v=95c711e1',
         // ROOM_GRAPH_REAL_AABB.md §4 item 3 — real_geometry.js is the SAME module cross_edges.js
         // (modeller) already uses; the Viewer never loaded it before this. Pure DB read, no THREE/DOM
         // dep (see its own header) — safe alongside room_graph.js's lazy-load discipline. Must load
         // BEFORE door_real_position.js (soft dependency, but load order avoids the first-call lazy-
         // require race that file's own header explains).
         '../modeller/real_geometry.js?v=d0fc48a7',
+        // G8g2 (bim-compiler MODELLER_MASTER §RVT-TOUR FIXES): the per-storey walkable raster BUILDER (the one the offline script also uses); go_there.js runs it once for a
+        // building opened from an IFC / .rvt, which has no storey_walkable_raster, so "walk there" finds an entrance door. After storey_raster.js + real_geometry.js.
+        '../common/storey_raster_build.js?v=a2b1ee73',
         // door_real_position.js resolves a door's real world-AABB centre (yaw-only), feeding
         // room_graph.js's new opts.doorRealXY above — kept OUT of room_graph.js itself so that file
         // stays DB/file I/O-free (dual-mode node+browser, see its own header).
@@ -231,24 +238,25 @@ async function initViewer() {
         // ERP-push block, extracted from navigate_find.js. Must load BEFORE navigate_find.js — its
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
-        'find_erp_push.js?v=9e8580f7',
+        'find_erp_push.js?v=7535fa0f',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
-        'find_ask.js?v=ab39000a',
+        'find_ask.js?v=22988f97',
         '../common/talk/talk_core.js?v=8abce25e',
-        'find_talk.js?v=991b7aaf',
+        'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
-        'nf_tree_lens.js?v=adc7e21d',
+        'nf_tree_lens.js?v=3843eda5',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=06f2939e',
-        'nf_room.js?v=321daf12',
-        'nf_trees.js?v=353e9f5e',
-        'nf_isolate_drill.js?v=ae0f3411',
+        'nf_highlight_cost.js?v=e248cebc',
+        'nf_room.js?v=3f602c75',
+        'nf_trees.js?v=178ba335',
+        'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
+        'nf_isolate_drill.js?v=988eeaf0',
         'nf_panel_search.js?v=0b0918c5',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
-        'navigate_find.js?v=77fb578f',
+        'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
         'navigate_engine.js?v=ff097d48',
@@ -284,11 +292,14 @@ async function initViewer() {
   }
   var _navProxy = function(searchTerm) {
     console.log('[S275] §FIND_PROXY loading navigate modules…');
-    if (APP.status) APP.status.textContent = _trlD('ui_loading_find', null, 'Loading Find…');
+    var loading = _trlD('ui_loading_find', null, 'Loading Find…'), before = APP.status ? APP.status.textContent : '';
+    if (APP.status) APP.status.textContent = loading;
     APP.loadNavigate().then(function() {
       // After load, APP.openFindPanel is the real function (set by setupNavigate)
       if (APP.openFindPanel !== _navProxy) APP.openFindPanel(searchTerm);
       else console.warn('[S275] §FIND_PROXY_FAIL openFindPanel still proxy after load');
+      // §FILM-ASK-FIX F2: the loading message goes once Find is up — the line says again what it said before, unless something newer has been written.
+      if (APP.status && APP.status.textContent === loading) APP.status.textContent = before === loading ? '' : before;
     }).catch(function(e) {
       console.warn('[S275] §FIND_PROXY_ERR', e);
       if (APP.status) APP.status.textContent = _trlD('ui_find_load_failed', null, 'Find failed to load');
@@ -370,6 +381,12 @@ async function initViewer() {
   window.toggleIssues = APP.toggleIssues;
   window.exportIssuesExcel = APP.exportIssuesExcel;
   window.exportIssuesBcf = APP.exportBcf;
+  window.importIssuesBcf = function (input) {   // prompts/BCF_IMPORT.md: the Issues toolbar's file input -> the lazy BCF import (never at boot)
+    var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+    if (input) input.value = '';   // the same file can be picked again
+    if (!files.length) return Promise.resolve(null);
+    return APP.lazy('bcfimport').then(function () { return APP.importBcfFiles(files); }).catch(function (e) { console.warn('§BCF_IMPORT_ERR ' + e.message); if (APP.status) APP.status.textContent = 'BCF import failed: ' + e.message; });
+  };
   window.sendToHq = APP.sendToHq;   // MOBILE_PERF §P5 F3 steps 1-2 (issues.js)
   window.clearAllIssues = APP.clearAllIssues;
   window._issueBackToList = APP._issueBackToList;
@@ -1110,6 +1127,19 @@ async function initViewer() {
   }
   APP.init().then(async function() {
     _openFromStoreParam();
+    // SPEC_COORDINATION.md §C2: a model with a stored clash run of ANOTHER version is re-run and classified on open; one IndexedDB count when it has none, nothing loads
+    (function _clashVersionCheck() {
+      if (!window.indexedDB || !APP.db) return;
+      var model; try { model = (APP.dbQuery("SELECT value FROM project_metadata WHERE key = 'building_name'")[0] || [])[0] || APP.activeBuilding; } catch (e) { model = APP.activeBuilding; }
+      if (!model) return;
+      var rq = indexedDB.open('bim_ootb_clash_runs', 1);
+      rq.onupgradeneeded = function () { rq.transaction.abort(); };   // no store yet = no run stored on this device: nothing to compare
+      rq.onsuccess = function () {
+        var db = rq.result, c = db.transaction('runs').objectStore('runs').index('model').count(model);
+        c.onsuccess = function () { db.close(); if (!c.result) return; console.log('§CLASH-DIFF stored runs for model=' + model + ' n=' + c.result + ': re-run when the model has streamed');
+          var n = 0, t = setInterval(function () { if (APP.streaming === false || ++n > 300) { clearInterval(t); APP.lazy('clashver').then(function () { return APP.clashVersionOnOpen(); }).catch(function (e) { console.warn('§CLASH-DIFF fail ' + (e && e.message)); }); } }, 1000); };
+      };
+    })();
     // S223: Load diff DB if ?diffdb= param present (variation comparison)
     const diffDbUrl = new URLSearchParams(location.search).get('diffdb');
     console.log('[S223] §DIFF_PARAM diffdb=' + (diffDbUrl || 'none') + ' db_ready=' + !!APP.db + ' computeDiff=' + (typeof APP.computeDiff));
@@ -1513,7 +1543,7 @@ async function initViewer() {
   // Order across rows is the caller's job (APP.lazy('a').then(() => APP.lazy('b'))). One promise per name; a failed load can be retried.
   // Next moves ADD ROWS here, never a second loader.
   var _LAZY = {
-    cpe: { src: ['cinema_path_editor.js?v=84efc4be'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
+    cpe: { src: ['cinema_path_editor.js?v=b57a2cb7'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
     // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): `tasks` = the shared mission loader (any walk); the site mission's own arrival rule + task card (`sitetasks`) load only for a site
     // mission (viewer/task_mission.js loadMission), never for a pick mission
     tasks: { src: ['route_line.js?v=451335d6', 'task_mission.js?v=1e1e1c04'],
@@ -1521,23 +1551,23 @@ async function initViewer() {
     sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
     // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
     // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.
-    warehouse: { src: ['wh_route.js?v=2fea4f02', 'wh_walk.js?v=54655a0a'],
+    warehouse: { src: ['wh_route.js?v=2fea4f02', 'wh_walk.js?v=49217672'],
       init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; if (APP._pickOnScan) window.WHWalk.onScan = APP._pickOnScan; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=0986eb94', '../erp/ledger_core.js?v=b7e05be4', '../erp/ad_access.js?v=03a25a69', '../erp/idmp_session.js?v=809754b7', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=4460bbf6', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=e3bae27c', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=1f037c8e', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_access.js?v=f43f4372', '../erp/idmp_session.js?v=90279b7e', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=4460bbf6', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=e3bae27c', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION"): the ERP's own model layer (Inventory Move save + Complete = erp/model_movement.js) for HQ's pick draft / report apply; desktop only (phoneGroup hq),
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
     // Loaded after `missionproc` the first time a pick mission is prepared or a pick report is applied, never at boot
     // CONSTRUCTION CHAIN (NLP_GUIDED_CATEGORIES.md): + MProject / MProjectLine / MProjectIssue (erp/model_project.js, erp/model_projectissue.js) - the project from a storey's takeoff, the receipt, the pick as Issue to Project
-    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=67e60f8c', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=f281ccb9', '../erp/model_initial_defaults.js?v=a37abb38', '../erp/ad_callout.js?v=029d6d90', '../erp/model_trade.js?v=6ff95ea1', '../erp/model_asi.js?v=b7cc9c4c', '../erp/model_order.js?v=6f217cde', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=de6f988e', '../erp/model_post.js?v=a8f7c4a7'],
+    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=33a4f0d0', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=f2958e4d', '../erp/model_initial_defaults.js?v=6b32d6e4', '../erp/ad_callout.js?v=8f567b2f', '../erp/model_trade.js?v=cfaa753d', '../erp/model_asi.js?v=273cf1ae', '../erp/model_order.js?v=7a81ad86', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=aaea2d8d', '../erp/model_post.js?v=ebc32457'],
       ready: function() { return !!(window.ModelLayer && window.ModelMovement && window.ModelPost && window.DocPoster); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],
       init: function() { window.setupMissionInbox(APP); }, ready: function() { return !!APP.listMissions; } },
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
-    gothere: { src: ['go_there.js?v=4c288a36'],
+    gothere: { src: ['go_there.js?v=b89d1155'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=f87029f9'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
@@ -1555,6 +1585,11 @@ async function initViewer() {
     reply: { src: ['clash_reply.js?v=07dbae5b', 'clash_open_request.js?v=3ceba238', '../erp/ad_attachment.js?v=cd62a79b'],
       init: function() { window.setupClashReply(APP); window.setupClashOpenRequest(APP); }, ready: function() { return !!APP.openClashReply && !!APP.clashOpenRequest && !!window.AdAttachment; } }
   };
+  // prompts/BCF_IMPORT.md: BCF IMPORT into the Issue Log - the zip reader (erp/ad_attachment.js, shared with `reply`), the one XML reader (pdf/invoice_xml.js), the BCF reader, the glue; loaded when a file is picked or an imported issue is clicked
+  _LAZY.bcfimport = { src: ['../erp/ad_attachment.js?v=cd62a79b', '../pdf/invoice_xml.js?v=59ef5e59', '../common/bcf_read.js?v=7d7b2dd6', 'bcf_import.js?v=9c9ef894'],
+    init: function() { window.setupBcfImport(APP); }, ready: function() { return !!(APP.importBcfBytes && window.BcfRead && window.InvoiceXml && window.AdAttachment); } };
+  // prompts/SPEC_COORDINATION.md §C2: the clash matrix re-run on a new version of a model (NEW / RESOLVED / STILL OPEN); loaded by the open of a model with a stored run of another version, or by "Re-run clashes"
+  _LAZY.clashver = { src: ['clash_versions.js?v=04424ff3'], init: function() { window.setupClashVersions(APP); }, ready: function() { return !!APP.clashVersionRerun; } };
   _LAZY.nlcontrols = { src: ['panel_controls_port.js?v=b416ea3e'], ready: function() { return !!window.NlControls; } };   // G17 (B)
   var _lazyP = {};
   APP.lazy = function(name) {

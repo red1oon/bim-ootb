@@ -12,7 +12,7 @@
   'use strict';
   var TAG = '§REG_REPORT_UI', FACTS_KEY = 'dagevu_reg_facts';
   // the owners, in load order (RoomGraph needs its four helpers before it, hallway_backbone after it: viewer/main.js's own order)
-  var SCRIPTS = ['reg_report.js', 'load_summary.js', '../common/georef_frame.js', 'dxf2bim/ifc_extract_core.js', '../common/storey_raster.js', '../common/storey_footprint.js', '../common/room_habitability.js',
+  var SCRIPTS = ['reg_report.js', 'load_summary.js', '../common/georef_frame.js', '../common/ifc_storey_of.js', 'dxf2bim/ifc_extract_core.js', '../common/storey_raster.js', '../common/storey_footprint.js', '../common/room_habitability.js',
     '../common/room_graph.js', '../common/hallway_backbone.js', '../common/room_coverage.js', '../viewer/structural_sanity.js', '../viewer/egress_sanity.js', '../viewer/rule_report.js'];
   // the globals assemble() reads, each from the script that defines it (Dxf2Ifc, Dxf2Bill, WebIFC, SQL come with the page / the importer)
   var GLOBALS = ['RegReport', 'LoadSummary', 'IfcExtractCore', 'StoreyRaster', 'StoreyFootprint', 'RoomHabitability', 'RoomGraph', 'HallwayBackbone', 'RoomCoverage', 'StructuralSanity', 'EgressSanity', 'RuleReport'];
@@ -47,7 +47,7 @@
   var _loaded = null, panel = null, _last = null;   // _last: the page's last built report (W-REG-REPORT-UI U7 reads it; nothing else does)
   function loadScripts() {
     if (_loaded) return _loaded;
-    var list = SCRIPTS.slice(); if (!window.LOCALE_RATE_MAP) list.push('../viewer/rates.js?v=edfb8f13');   // the locale -> pack map lives in rates.js (its one owner)
+    var list = SCRIPTS.slice(); if (!window.LOCALE_RATE_MAP) list.push('../viewer/rates.js?v=97d0c79f');   // the locale -> pack map lives in rates.js (its one owner)
     _loaded = list.reduce(function (p, src) {
       return p.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL(src, _base).href; s.onload = res; s.onerror = function () { rej(new Error('load failed ' + src)); }; document.head.appendChild(s); }); });
     }, Promise.resolve()).then(function () { var miss = GLOBALS.filter(function (k) { return !window[k]; }); if (miss.length) throw new Error('missing after load: ' + miss.join(',')); console.log(TAG + ' modules loaded n=' + list.length); })
@@ -102,14 +102,14 @@
 
   // §D105: the owners the Regulatory Report loads, ready to use (web-ifc initialised, sql.js, the extractor core, the IFC writer, LoadSummary): Export ▸ Analytical model reads an IFC with them
   async function engine() {
-    await loadScripts();
+    await loadScripts(); await window.Bonsai.ifc.lib();   // §BOOT-WEIGHT move 1: web-ifc loads on first use (bonsai_ifc.js, the one loader)
     var api = new window.WebIFC.IfcAPI(); await api.Init(function (p) { return new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, _base).href; });
     var SQL = window.SQL || await window.initSqlJs({ locateFile: function (f) { return new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, _base).href; } });
     return { WebIFC: window.WebIFC, ifcApi: api, SQL: SQL, Core: window.IfcExtractCore, Dxf2Ifc: window.Dxf2Ifc, LoadSummary: window.LoadSummary };
   }
 
   async function build(o) {
-    await loadScripts();
+    await loadScripts(); await window.Bonsai.ifc.lib();   // §BOOT-WEIGHT move 1: web-ifc loads on first use (bonsai_ifc.js, the one loader)
     var U = window.DxfImportUI.state, api = new window.WebIFC.IfcAPI(); await api.Init(function (p) { return new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, _base).href; });
     var SQL = window.SQL || await window.initSqlJs({ locateFile: function (f) { return new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, _base).href; } });
     var rs = await Promise.all([json('../viewer/rates/structural_rules.json'), json('../viewer/rates/egress_rules.json'), json('../viewer/rates/' + o.packName + '.json').catch(function () { return null; }),

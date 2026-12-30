@@ -70,7 +70,7 @@ function roundTrip(SQL, ov, legacy) {
       [i, b.c.x, b.c.y, b.c.z, b.d.x, b.d.y, b.d.z, b.len,
        ov._total, ov.diveSec, ov.spinSec, ov.outSec, ov.riseSec, b.hold || 0]));
   } else {
-    const wsb = { A, db, console: { log() {}, warn() {} } };
+    const wsb = { A, db, DictSave: require('../../common/dict_save.js'), console: { log() {}, warn() {} } };
     vm.createContext(wsb);
     vm.runInContext(writeSrc + '\n_writeCinemaPathTable(db);', wsb);
   }

@@ -560,7 +560,6 @@ function setupWalk(A) {
     var steps = A.walkStepCount || 0, yaw = _walkYaw(), dy = _trace.lastYaw == null ? 0 : Math.abs(((yaw - _trace.lastYaw + 540) % 360) - 180);
     if (steps - _trace.lastStep >= 5 || dy >= 30) _walkTraceMark(dy >= 30 ? 'turn' : 'step');
   }
-  A._walkTrace = _trace;   // read by W-FIELD-OPS
 
   A.advanceWalkStep = function() {
     var dir = _walkDir;

@@ -54,13 +54,13 @@
     if (r.length) r[0].values.forEach(function (v) { live[v[0]] = 1; var P; try { P = JSON.parse(v[1]); } catch (e) { return; } if (P.parts_of) P.parts_of.forEach(function (h) { parts.push([h, v[0], P.ifc_class]); }); });
     db.run('CREATE TABLE IF NOT EXISTS element_parts (parent_guid TEXT, child_guid TEXT, parent_class TEXT, child_class TEXT, PRIMARY KEY (parent_guid, child_guid))');
     db.run('CREATE TABLE IF NOT EXISTS upgrade_changes (seq INTEGER PRIMARY KEY, change TEXT, guid TEXT, ifc_class TEXT, host_guid TEXT, rule TEXT, detail TEXT)');
-    db.run("DELETE FROM element_parts WHERE child_guid LIKE 'GEN-%'"); db.run('DELETE FROM upgrade_changes');
+    db.run("DELETE FROM element_parts WHERE child_guid LIKE 'GEN-%'"); DictSave.clear(db, 'upgrade_changes');
     var meta = state.metaLast || {}, seq = 0;
-    parts.forEach(function (p) { db.run('INSERT OR REPLACE INTO element_parts VALUES (?,?,?,?)', [p[0], p[1], meta[p[0]] ? meta[p[0]].cls : null, p[2]]); });
+    parts.forEach(function (p) { DictSave.replace(db, 'element_parts', { parent_guid: p[0], child_guid: p[1], parent_class: meta[p[0]] ? meta[p[0]].cls : null, child_class: p[2] }); });
     state.runs.forEach(function (run) {
       var hadAdded = run.changes.some(function (c) { return c.kind === 'ADDED'; }), anyLive = run.changes.some(function (c) { return c.kind === 'ADDED' && live[c.guid]; });
       if (hadAdded && !anyLive) return;   // the whole run was undone: its refused / not-built rows go with it (Redo brings them back)
-      run.changes.forEach(function (c) { if (c.kind === 'ADDED' && !live[c.guid]) return; db.run('INSERT INTO upgrade_changes VALUES (?,?,?,?,?,?,?)', [++seq, c.kind, c.guid, c.cls, c.host, c.rule, c.detail]); });
+      run.changes.forEach(function (c) { if (c.kind === 'ADDED' && !live[c.guid]) return; DictSave.insert(db, 'upgrade_changes', { seq: ++seq, change: c.kind, guid: c.guid, ifc_class: c.cls, host_guid: c.host, rule: c.rule, detail: c.detail }); });
     });
     log('§LODUP_TABLES element_parts=' + parts.length + ' upgrade_changes=' + seq + ' live_generated=' + Object.keys(live).length);
   }

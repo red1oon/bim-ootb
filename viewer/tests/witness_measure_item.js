@@ -75,11 +75,18 @@ async function probe(perBld) {
     tried++;
     const t = A.dbQuery("SELECT center_x, center_y, center_z FROM element_transforms WHERE guid=?", [guid])[0];
     const c = A.ifc2three(t[0], t[1], t[2]), d = Math.max(o.L, o.H, 1) * 2.5;
-    A.camera.position.set(c.x + d * 0.3, c.y + d, c.z + d * 0.3); A.camera.lookAt(c.x, c.y, c.z);
-    if (A.controls && A.controls.target) { A.controls.target.set(c.x, c.y, c.z); A.controls.update(); }
-    A.camera.updateMatrixWorld(true); A.camera.updateProjectionMatrix();
+    // G8e (bim-compiler MODELLER_MASTER §RVT-TOUR AUDIT): the aim used to be ONE direction (from above), so in a 15-storey stack every element had a slab over it (399 of 400 unreachable).
+    // The same pointer test is now tried from above first (as before), then from the four sides at the element's own height; the first aim whose centre pixel hits the element is used.
     const cx = W / 2, cy = H / 2;
-    if (A.hoverGuidAt(cx, cy) !== guid) { unreachable++; continue; }
+    const aims = [[0.3, 1, 0.3], [1, 0.15, 0], [-1, 0.15, 0], [0, 0.15, 1], [0, 0.15, -1]];
+    let aimed = -1;
+    for (let ai = 0; ai < aims.length && aimed < 0; ai++) {
+      A.camera.position.set(c.x + d * aims[ai][0], c.y + d * aims[ai][1], c.z + d * aims[ai][2]); A.camera.lookAt(c.x, c.y, c.z);
+      if (A.controls && A.controls.target) { A.controls.target.set(c.x, c.y, c.z); A.controls.update(); }
+      A.camera.updateMatrixWorld(true); A.camera.updateProjectionMatrix();
+      if (A.hoverGuidAt(cx, cy) === guid) aimed = ai;
+    }
+    if (aimed < 0) { unreachable++; continue; }
     A.clearMeasures(false);
     // the batch-level answer the OLD code gave (area of whatever object the ray hit)
     const rc = new T.Raycaster(); rc.setFromCamera({ x: 0, y: 0 }, A.camera);

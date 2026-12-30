@@ -176,6 +176,12 @@
       if (r[3]) t.storeys[r[3]] = (t.storeys[r[3]] || 0) + 1;
     });
 
+    // ---- the plan's own quantity + cost per task, when the programme brought them (§PLAN_COST) -----
+    var crows = execRows(db, 'SELECT c.task_id, c.qty, c.uom, c.cost, c.currency FROM task_cost c JOIN tasks t ON t.task_id = c.task_id WHERE t.schedule_id=?', [sched.id]) || [];
+    var planN = 0, planTotal = 0;
+    crows.forEach(function (r) { var t = byId[r[0]]; if (!t) return; t.plan = { qty: r[1], uom: r[2], cost: r[3], currency: r[4] }; planN++; planTotal += r[3] || 0; });
+    if (planN && !opts.quiet) console.log('§4D_PLAN_COST schedule=' + sched.id + ' tasks=' + planN + ' total=' + planTotal.toFixed(2));
+
     // ---- real dependency edges -----------------------------------------------------------------
     var srows = execRows(db,
       'SELECT s.predecessor_id, s.successor_id, s.sequence_type, s.lag_days FROM task_sequences s ' +
@@ -246,7 +252,9 @@
         var a = equipAlloc[c];
         if (a && equipRates[a.equipment]) equip[equipRates[a.equipment].desc] = 1;
       });
-      var qty = t.guids.length;
+      var qty = t.guids.length, uom = 'EA';
+      // §PLAN_COST: a task that came with its own quantity and cost (task_cost, the ERP plan) and has NO model element shows those; an element-backed task is unchanged.
+      if (!qty && t.plan && t.plan.qty != null) { qty = t.plan.qty; uom = t.plan.uom || uom; }
       var dur = fd - sd;
       out.push({
         taskId: t.taskId, scheduleId: sched.id,
@@ -255,7 +263,8 @@
         phase: idn.phase,
         discipline: Object.keys(t.disciplines).join('/') || 'GEN',
         storey: idn.storey,
-        qty: qty, uom: 'EA',
+        qty: qty, uom: uom,
+        planCost: t.plan ? t.plan.cost : null, planCurrency: t.plan ? t.plan.currency : null,
         productivity: (qty > 0 && dur > 0) ? Math.round(qty / dur) : 0,
         duration: dur,
         crews: 1,                                  // the model records no crew split (see B3)

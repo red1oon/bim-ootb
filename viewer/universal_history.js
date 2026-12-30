@@ -242,7 +242,9 @@
       function (want) { var A = _A(); if (A && !!A.xrayOn !== !!want && A.toggleXray) A.toggleXray(); });
     T.field('cam',
       function () { var A = _A(); if (!(A && A.camera && A.controls)) return null; var p = A.camera.position, t = A.controls.target; return { p: [p.x, p.y, p.z], t: [t.x, t.y, t.z] }; },
-      function (c) { var A = _A(); if (A && A.camera && A.controls && c && c.p) { A.camera.position.set(c.p[0], c.p[1], c.p[2]); if (c.t) A.controls.target.set(c.t[0], c.t[1], c.t[2]); A.controls.update(); if (A.markDirty) A.markDirty(); } });
+      function (c) { var A = _A(); if (A && A.camera && A.controls && c && c.p) { A.camera.position.set(c.p[0], c.p[1], c.p[2]); if (c.t) A.controls.target.set(c.t[0], c.t[1], c.t[2]);
+        if (typeof c.f === 'number' && c.f > 1 && c.f < 179 && A.camera.isPerspectiveCamera) { A.camera.fov = c.f; A.camera.updateProjectionMatrix(); }   // optional fov (a BCF viewpoint's FieldOfView, prompts/BCF_IMPORT.md); read() never writes it, so a history dot keeps today's fov
+        A.controls.update(); if (A.markDirty) A.markDirty(); } });
     // §SECTION — full cut state is {on, axis, cut} where cut = sectionPlane.constant (the slider position).
     // write() drives the REAL setters: toggle on/off, set axis, then land the exact cut.  (demo's branch B)
     T.field('section',
@@ -336,11 +338,11 @@
     if (e.type === 'GRID_MOVE') {
       var p = e.replay || {};
       if (forward) {
-        KernelOps.redoOp(A.db);
-        if (typeof GridDrag !== 'undefined' && GridDrag.applyReplayedMove) GridDrag.applyReplayedMove(p.axis, p.label, p.to, p.cascade, +1);
+        KernelOps.redoOp(A.db, e.opId);
+        if (A.replayGridMove) A.replayGridMove(p.axis, p.label, p.to, p.cascade, +1);
       } else {
-        KernelOps.undoOp(A.db);
-        if (typeof GridDrag !== 'undefined' && GridDrag.applyReplayedMove) GridDrag.applyReplayedMove(p.axis, p.label, p.from, p.cascade, -1);
+        KernelOps.undoOp(A.db, e.opId);
+        if (A.replayGridMove) A.replayGridMove(p.axis, p.label, p.from, p.cascade, -1);
       }
     } else if (e.type === 'ELEMENT_PLACE') {
       if (forward) KernelOps.redoOp(A.db); else KernelOps.undoOp(A.db);

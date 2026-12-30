@@ -720,7 +720,7 @@
     for (var i = 0; i < 600 && !(global.__crud && global.__idmpDb && global.KernelOps && global.CrudCore && global.initSqlJs && global.AdAccess && global.CommStore && document.getElementById('idmp-status')); i++) await new Promise(function (r) { setTimeout(r, 100); });
     if (!(global.__crud && global.CommStore && global.__idmpDb)) { log('🔴 §TEAM_BOOT prerequisites missing'); _resolveReady(false); return; }
     if (global.TeamVersions) await global.TeamVersions.ready;      // §16.33: signed upcaster sets are verified and loaded BEFORE the first fold
-    SQL = await global.initSqlJs({ locateFile: function (f) { return 'sqljs/' + f; } });
+    SQL = await global.initSqlJs({ locateFile: function (f) { return '../common/lib/' + f; } });   // J6-L2b (bim-ootb #4250): the ONE shared copy, byte-identical to erp/sqljs/ (kept in the repo, so old links still answer)
     dev = await kvGet('device'); cfg = (await kvGet('cfg')) || {};
     // CL8 (encryption): an older device object gets its ECDH key from the comm layer's own helper, and the SAME object is written back so the
     // phone page and this page keep ONE identity. Absent helper (pre-CL8 comm layer) = no-op.
@@ -815,9 +815,12 @@
     await S.enroll(rq.kid, rq.jwk, pu, rq.dh_jwk, rq.kem_pk);
     log('§TEAM_PAIR approved ' + codeOf(rq.kid) + ' as role ' + roleId); await visit(); await render();
   }
+  // SPEC_COORDINATION §C6 (W-PQ-BADGE): the locks badge of each device, DISPLAY ONLY — read from the roster the store already folded (common/comm/team_locks.js); nothing is generated or sent
+  function locksOf(st, L) { var TL = global.TeamLocks; if (!TL || !L || !L.roster) return; var r = TL.locksOf(L.roster, { selfKid: dev && dev.kid }); r.devices.forEach(function (d) { d.code = codeOf(d.kid); d.self = !!(dev && d.kid === dev.kid); }); st.locks = r;
+    var line = '§PQ_BADGE epoch=' + r.epoch + ' ' + r.devices.map(function (d) { return d.code + '=' + (d.locks == null ? 'none' : d.locks) + (d.grantBits ? '@' + d.grantBits : ''); }).join(' ') + (r.adminNote ? ' adminNote=1' : ''); if (line !== locksOf.last) { locksOf.last = line; log(line); } }
   async function pairState() {
     await ready; var st = { device: dev ? dev.kid : null, code: dev ? codeOf(dev.kid) : null, space: cfg && cfg.space || null, founder: !!(cfg && cfg.founder), enrolled: false, devices: 0 };
-    if (S) { var L = await S.order(); st.devices = Object.keys(L.roster.devices).length; st.enrolled = !!L.roster.devices[dev.kid]; st.plan = L.roster.ok ? L.roster.plan : null; } return st;
+    if (S) { var L = await S.order(); st.devices = Object.keys(L.roster.devices).length; st.enrolled = !!L.roster.devices[dev.kid]; st.plan = L.roster.ok ? L.roster.plan : null; locksOf(st, L); } return st;
   }
 
   // ── §46.5 Stage 4 (STAGE4_SPEC): the Team panel's Releases screens - data and actions. Read-only views over the store, plus Publish = the Stage 3 pub/ area. GENERIC: names no window or table. ──

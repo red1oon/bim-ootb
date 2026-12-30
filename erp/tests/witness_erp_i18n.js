@@ -4,7 +4,7 @@
 // THE ISSUES this proves or disproves, per locale (en_US fr_FR es_ES de_DE ar zh_CN ja_JP ms_MY th_TH):
 //   I1 login card: does picking a language on #idmp-login-lang re-render the login card BEFORE login, every label ==
 //      the catalogue/pack oracle, <html dir> correct, within the switch budget?
-//   I2 session: does the header #idmp-lang switch re-label the menu, the open windows' tabs, form labels, grid
+//   I2 session: does the language switch (the role page's picker; the header has none, as legacy, §LF-SHELL) re-label the menu, the open windows' tabs, form labels, grid
 //      headers and toolbar IN PLACE — each label == an oracle computed here, independently, from i18n/<lang>.json +
 //      ad_seed.db (iDempiere's SynchronizeTerminology rule re-implemented in this file, not imported) — while the
 //      session, the open windows, the active window and the current record survive?
@@ -113,7 +113,7 @@ async function fontsOf(cdp, page, selector) {
 }
 async function switchVia(page, sel, lang) {
   const n0 = PAGELOG.length, e0 = ERRS.length, t0 = Date.now();
-  await page.selectOption(sel, lang);
+  if (await page.isVisible(sel)) await page.selectOption(sel, lang); else await page.evaluate(([s, l]) => { const e = document.querySelector(s); e.value = l; e.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, lang]);   // signed in: the picker is the role page's (Change Role); the header has none, as legacy
   const line = await waitI18n(page, n0, lang);
   await page.waitForTimeout(60);
   const m = line && /ms=(\d+)/.exec(line);
@@ -147,7 +147,7 @@ async function switchVia(page, sel, lang) {
       dir: document.documentElement.dir || 'ltr', lang: document.documentElement.lang,
       keyed: [...document.querySelectorAll('#idmp-login [data-i18n], #idmp-login [data-i18n-html]')].map(n => ({ k: n.getAttribute('data-i18n') || n.getAttribute('data-i18n-html'), html: n.hasAttribute('data-i18n-html'), t: n.hasAttribute('data-i18n-html') ? n.innerHTML : n.textContent, vis: !!(n.offsetParent || n.getClientRects().length) })),
       tags: [...document.querySelectorAll('#idmp-login-clients .tag')].map(n => n.textContent),
-      headerSel: document.getElementById('idmp-lang').value, loginSel: document.getElementById('idmp-login-lang').value }));
+      loginSel: document.getElementById('idmp-login-lang').value }));
     let tr = 0, tot = 0; const mism = [];
     snap.keyed.forEach(k => {
       const o = chromeOracle(lang, k.k); tot++;
@@ -160,10 +160,10 @@ async function switchVia(page, sel, lang) {
     snap.tags.forEach(t => { tot++; const ok = new RegExp('^\\d+ (' + [u1, uN].map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ') · \\d+$').test(norm(t)) || norm(t) === dr || norm(t) === dp;
       if (!ok) mism.push('tag=' + JSON.stringify(t)); else if (lang !== 'en_US') tr++; });
     const fonts = lang === 'en_US' ? [] : await fontsOf(cdp, page, '.idmp-login-title');
-    ROWS[lang].login = { translated: tr, total: tot, mismatches: mism.length, dir: snap.dir, ms: sw.ms, wallMs: sw.wallMs, pickersAgree: snap.headerSel === lang && snap.loginSel === lang };
+    ROWS[lang].login = { translated: tr, total: tot, mismatches: mism.length, dir: snap.dir, ms: sw.ms, wallMs: sw.wallMs, pickersAgree: snap.loginSel === lang };
     ROWS[lang].ms.push(sw.ms); ROWS[lang].errs += sw.errs.length; if (fonts.length) ROWS[lang].fonts.push('login:' + fonts.join('|'));
     say('§W-ERP-I18N login lang=' + lang + ' strings=' + tr + '/' + tot + ' mismatches=' + mism.length + ' dir=' + snap.dir + ' ms=' + sw.ms + ' wallMs=' + sw.wallMs +
-      ' pickers=' + snap.loginSel + '/' + snap.headerSel + ' errs=' + sw.errs.length + (fonts.length ? ' fonts=' + fonts.join('|') : '') + (mism.length ? ' FIRST=' + mism.slice(0, 3).join(' ; ') : ''));
+      ' pickers=' + snap.loginSel + ' errs=' + sw.errs.length + (fonts.length ? ' fonts=' + fonts.join('|') : '') + (mism.length ? ' FIRST=' + mism.slice(0, 3).join(' ; ') : ''));
     say('    ' + (sw.line || '§I18N line MISSING'));
   }
 
@@ -185,7 +185,7 @@ async function switchVia(page, sel, lang) {
     await page.click('#idmp-login-ok');
     await page.waitForFunction(() => document.querySelectorAll('#idmp-tree .idmp-row').length > 0, null, { timeout: 20000 });
     await page.waitForTimeout(300);
-    const after = await page.evaluate(() => ({ lang: window.ErpI18n.lang, dir: document.documentElement.dir, sel: document.getElementById('idmp-lang').value,
+    const after = await page.evaluate(() => ({ lang: window.ErpI18n.lang, dir: document.documentElement.dir, sel: document.getElementById('idmp-login-lang').value,
       menu: [...document.querySelectorAll('#idmp-tree .idmp-row')].map(r => [r.dataset.menuId, r.querySelector('.nm').textContent]) }));
     const mm = after.menu.filter(([id, t]) => norm(t) !== norm(menuOracle('de_DE', id) || q('SELECT Name FROM AD_Menu WHERE AD_Menu_ID=' + Number(id))[0][0]));
     const trd = after.menu.filter(([id]) => menuOracle('de_DE', id)).length;
@@ -207,26 +207,25 @@ async function switchVia(page, sel, lang) {
   await clickTb('▶'); await page.waitForTimeout(250); await clickTb('▶'); await page.waitForTimeout(250);
   await page.evaluate(() => { const b = document.querySelector('#idmp-toolbar [data-tb="toggle"]'); if (b) b.click(); });
   await page.waitForTimeout(900);
-  const state = () => page.evaluate(() => ({ nav: (document.getElementById('idmp-recnav') || {}).textContent || '', wins: document.querySelectorAll('.idmp-wintab').length,
+  const state = () => page.evaluate(() => ({ nav: (document.getElementById('idmp-recinfo-link') || {}).textContent || '', wins: document.querySelectorAll('.idmp-wintab').length,
     active: (document.querySelector('.idmp-wintab.active .lbl') || {}).textContent || '', form: !!document.querySelector('#idmp-form'), rec: (document.querySelector('#idmp-form') || { getAttribute: () => null }).getAttribute('data-ad-record') }));
   const st0 = await state();
   say('§W-ERP-I18N session-setup opened=' + okOpen + ' wins=' + st0.wins + ' active=' + JSON.stringify(st0.active) + ' nav=' + JSON.stringify(st0.nav) + ' form=' + st0.form + ' record=' + st0.rec);
   const recNo = (s) => { const m = /(\d+)\D+(\d+)\s*$/.exec(s || ''); return m ? m[1] + '/' + m[2] : null; };
-  const formBase = {};   // the English form labels (curated crud specs carry their own English, e.g. "Price List (ID)")
+  const formBase = {};   // the English form labels (the dictionary's own)
   const SEQ = LOCALES.concat(['en_US']);   // ends back in English: the round trip must restore the baseline exactly
   for (let si = 0; si < SEQ.length; si++) {
     const lang = SEQ[si], second = si > 0 && lang === 'en_US';
-    const sw = await switchVia(page, '#idmp-lang', lang);
+    const sw = await switchVia(page, '#idmp-login-lang', lang);
     const snap = await page.evaluate(() => ({
       dir: document.documentElement.dir || 'ltr',
       menu: [...document.querySelectorAll('#idmp-tree .idmp-row')].map(r => [r.dataset.menuId, r.querySelector('.nm').textContent]),
-      tabs: [...document.querySelectorAll('#idmp-tabstrip .idmp-adtab')].map(e => e.textContent),
+      tabs: window.IdmpGridTab.tabs().map(t => t.name),
       wintabs: [...document.querySelectorAll('.idmp-wintab .lbl')].map(e => e.textContent),
       form: [...document.querySelectorAll('#idmp-form .cfrow')].map(r => [r.getAttribute('data-row'), (r.querySelector('.cfl') || {}).firstChild ? r.querySelector('.cfl').firstChild.nodeValue : '']),
-      formRO: [...document.querySelectorAll('#idmp-form .idmp-fld')].map(r => [String(r.getAttribute('data-ad-column') || '').toLowerCase(), (r.querySelector('label') || {}).textContent || '']),
       tbNew: (document.querySelector('#idmp-toolbar [data-tb="new"]') || {}).textContent || '',
       tbToggle: (document.querySelector('#idmp-toolbar [data-tb="toggle"]') || {}).textContent || '',
-      nav: (document.getElementById('idmp-recnav') || {}).textContent || '' }));
+      nav: (document.getElementById('idmp-recinfo-link') || {}).textContent || '' }));
     const st = await state();
     const enMenu = (id) => (q('SELECT Name FROM AD_Menu WHERE AD_Menu_ID=' + Number(id))[0] || [''])[0];
     const C = { menu: [0, 0, 0], tab: [0, 0, 0], field: [0, 0, 0], grid: [0, 0, 0], chrome: [0, 0, 0], window: [0, 0, 0] };   // translated, total, mismatches
@@ -234,7 +233,7 @@ async function switchVia(page, sel, lang) {
     const judge = (kind, got, oracle, en, label) => { C[kind][1]++; if (oracle) C[kind][0]++; const exp = oracle || en; if (norm(got) !== norm(exp)) { C[kind][2]++; if (mis.length < 6) mis.push(kind + ':' + label + '=' + JSON.stringify(norm(got)) + '≠' + JSON.stringify(norm(exp))); } };
     snap.menu.forEach(([id, t]) => judge('menu', t, menuOracle(lang, id), enMenu(id), 'm' + id));
     snap.tabs.forEach((t, i) => soTabs[i] && judge('tab', t, tabOracle(lang, soTabs[i].id), soTabs[i].en, 't' + soTabs[i].id));
-    const formRows = snap.form.length ? snap.form : snap.formRO;
+    const formRows = snap.form;
     formRows.forEach(([col, t]) => { const c = String(col).toLowerCase(), f = soForm[c]; if (!f) return;
       if (lang === 'en_US' && !second) formBase[c] = String(t).trim();
       judge('field', String(t).trim(), fieldOracle(lang, f.id), formBase[c] != null ? formBase[c] : f.en, 'f' + f.id); });

@@ -1,0 +1,140 @@
+<!-- Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com> · SPDX-License-Identifier: MIT -->
+# ⚠ DO NOT REMOVE — SPEC_REVIT_LENS: a Revit-shaped view of the Modeller, as the parity instrument of the authoring lane
+
+```
+SCOPE: a "Revit lens" in the Modeller (bim-ootb modeller/*): Revit's parts, tabs, panels and command NAMES in Revit's order, drawn in our own
+style; what the Modeller does not have is shown grey. The lens is drawn FROM one table, and that table is the parity count "X of N".
+LANE: the Modeller's (index: bim-compiler prompts/MODELLER_MASTER.md). NOT the rvt lane: file read / write parity is theirs and does not move this.
+Read the log after every run (Log Mandate). First slice (the Architecture tab) specified in §4a, 2026-12-30: its state is §6. Part of "resume Modeller" (owner 2026-12-30: one keyword): read §0 then §6.
+```
+
+## §0 The owner's words (2026-12-30), and what was settled that day
+- *"Should we have a 'Revit' UI lens that mimics exactly Revit UI? In that way we can grey out what we do not have and it acts as a parity process similar to how we doing for ERP."* (seeing a BIM engineer's picture of his Revit screen beside our Modeller)
+- *"Yes on the Revit parity UI lane, spec it up and we can use https://help.autodesk.com/view/RVT/2024/ENU/?guid=GUID-7793667D-5657-4382-9BEC-F7CB6AC8F53E . Just use standard icons similar to how others ie FreeCAD, Bonsai uses in industry"*
+- On which lane: *"Yes it is better separation of concern, that UI lens is not affected by the RVT I/O file parity."* So: the lens and its table are the MODELLER's; the rvt lane feeds one column (§3).
+- **Advice given and not objected to (the session's, not his words):** not a pixel-exact copy. The ERP twin copies iDempiere exactly because iDempiere is open source; Revit is Autodesk's product, its icons and artwork are theirs, and an exact copy of its look invites a claim and would weaken the footing of the `.rvt` interoperability work. The same benefit comes from the same STRUCTURE and WORDS (a command's name and its place are how a tool is found, not artwork), in our own drawing style. This is a risk noted by a non-lawyer: have it checked before the lens is shown publicly as "Revit-like".
+
+## §1 The principle
+**A person who knows Revit finds each thing where their hands expect it, sees at once what is not there yet, and the project counts its distance to Revit by the same screen.**
+1. **The lens is a switch, not a replacement.** The Modeller's own interface stays the default. The lens is chosen (a setting, and `?lens=revit`), as a language is chosen.
+2. **One table, and the screen is drawn from it.** Nothing in the lens is laid out by hand: tabs, panels and commands are rows. A command with no row cannot appear; a row with no tool behind it is grey. So the lens cannot say more than the table, and the table cannot be flattered by the screen.
+3. **Grey is honest, and says why.** A grey command is shown, not hidden, with one line on hover: not built / partly (what works) / not planned (why). No "coming soon".
+4. **The count is the parity number:** "X of N Revit commands", N from Autodesk's own list (§2), never a hand-picked list. The ERP lane's rule, applied here: a claim is "X of N", not "walls work".
+5. **Lit means proven.** A row is lit only when it names the witness that proves the command does what Revit's command of that name does, to the degree the row states.
+
+## §2 Where N comes from (extract, never invent)
+| level | source (Revit 2024 help, public) | state |
+|---|---|---|
+| The parts of the screen | "Parts of the User Interface" (the owner's link; content URL `https://help.autodesk.com/cloudhelp/2024/ENU/Revit-GetStarted/files/GUID-7793667D-5657-4382-9BEC-F7CB6AC8F53E.htm`). It names 12 parts, in this order: Revit Home · File tab · Quick Access toolbar · InfoCenter · Options Bar · Type Selector · Properties palette · Project Browser · Status bar · View Control Bar · Drawing area · Ribbon; and of the ribbon: tabs, a contextual tab ("tools relevant to the selected object or current action"), tools, panels | READ 2026-12-30 |
+| The ribbon's behaviour | "Ribbon" (`…/Revit-GetStarted/files/GUID-1CA04013-04CE-4F55-9B0C-68FD7E7FF80B.htm`): expanded panels (an arrow by the panel title, a pin to keep it open), a dialog launcher on some panels, contextual tabs that close when the tool is left or the selection cleared. The page lists NO tab names (they are in a picture) | READ 2026-12-30 |
+| The commands | "Keyboard Shortcuts" (`…/Revit-Customize/files/GUID-39D549F2-75EE-4C06-8B6A-3DADE1FBEF59.htm`) links two files of the DEFAULT shortcuts: a PDF (`https://www.autodesk.com/revit-keyboard-shortcut-list-pdf-2024-enu`) and a spreadsheet (`https://www.autodesk.com/revit-keyboard-shortcut-list-xls-2024-enu`). Its page "Export Keyboard Shortcuts" says Revit's own export "contains a list of all Revit tools or commands" and opens in a spreadsheet program | NOT READ: the first step of the lane (§6.1). Whether the spreadsheet gives each command's tab and panel is not known until it is read |
+| Tab and panel of each command, if the spreadsheet lacks them | the export a Revit user makes (Keyboard Shortcuts dialog ▸ Export), or the help's per-tool pages | only if needed; a file from a user's machine is checked for private names before it enters the repo |
+
+**§2a What was read, 2026-12-30 (this replaces the "NOT READ" row above).**
+- The two default-shortcut files answer 403 to a program (www.autodesk.com refuses automated requests). Not worked around. They stay a cross-check for a person who downloads them in a browser; `shortcut` is empty until then.
+- **The help itself states each command's place, in one fixed form:** "Architecture tab ▸ Build panel ▸ Wall drop-down ▸ (Wall: Architectural)", the parts joined by one marked arrow. 3,962 pages of the 2024 user help were read (the contents file `https://help.autodesk.com/view/RVT/2024/ENU/data/toctree.json`; the books on What's New, API, Dynamo, installation, troubleshooting and release notes left out). So tab, panel, drop-down and name are Autodesk's own words.
+- **The order, and the whole face of the Architecture tab, are in the picture of "Parts of the User Interface"** (the owner's own link; image `Revit-GetStarted/images/GUID-453F6BD3-DC8C-4142-9996-F7BCEB6CEB46.png`): 14 tabs left to right, and the panels and buttons of Architecture. It holds what the text never names with a path (Vertical, Viewer).
+- **Only names and places are kept** in the repo, with the id of the page that states each; no page text and no picture (their licence is not ours to pass on). The pages stay in a cache outside the repo.
+- **What N is:** the commands the help or that picture places on one of the main tabs. A command Revit has and the help never places is missing from N, so N is a floor, not a certified whole. Contextual tabs ("Modify | …") and the family editor's are counted apart, not in N, until a slice takes them.
+
+The table is one release's (2024). A later release is a new column, not a new table.
+
+## §3 The table (`modeller/revit_lens.json`, built by a script from the source files of §2 plus one hand-kept column)
+One row a command: `{ id (Autodesk's command id if the source gives one, else a slug of its path), tab, panel, name, shortcut, order, state, does, witness, since, rvt }`.
+- `state`: `have` · `partly` · `none` · `not-planned` · `unjudged` (its tab has not been compared with the Modeller yet: never shown as "not there", and said beside the count). Hand-kept, the ONLY hand-kept column with `does` (one line: what ours does, or what is missing), `witness` and `since` (the pull request).
+- `rvt`: filled by the rvt lane's table, not by this lane: can the command's RESULT be written back into a `.rvt` (`modeller/rvt_write_capability.json`, W_RVT_CAPABILITY). The lens shows it as a small mark on a lit command. A command is lit by `state` alone: file parity does not grey a tool, and a tool does not light a file claim.
+- The 12 parts of §2 are rows of the same table (`tab: "(part)"`), so "X of 12 parts" is counted the same way.
+- **Our tool for a Revit command** is the column `ours`: `{ button, tool, kind, level, leave, needs }` (our button's id; the drawing tool and slab kind it must end up in; `level` = its New level fields; `leave` = back to selecting; `needs` = what must be selected first, in words). One of ours may serve several Revit rows, and a Revit row may be served by none.
+- A drop-down ("Wall ▾") is a container, not a command: it is not counted, its entries are.
+- **Files:** `modeller/tools/revit_lens/help_2024.json` (extracted, never edited by hand) · `face_2024.json` (order and faces, read off the picture; aliases where text and picture name one command two ways) · `state.json` (the hand-kept columns) → `modeller/revit_lens.json`.
+
+## §4 The screen
+- **Ribbon:** tabs in the table's order; panels with their titles; commands as a button with our icon and Revit's name; a contextual tab appears for the selected element or running tool, from rows whose `tab` is contextual. An expanded panel and a dialog launcher are drawn only where rows need them.
+- **The other parts** (Properties palette, Project Browser, Type Selector, Options Bar, Status bar, View Control Bar, Quick Access toolbar): each is first MAPPED to what the Modeller already shows in that role, then moved or renamed by the lens; a part with nothing behind it is a grey frame with its name. Candidates seen in the code on 2026-12-30, to be verified, not claims: the Properties panel (`modeller/props_panel.js`), the Outliner at the left, the status line (`#stat`), the type and level fields of the drawing tools, the history bar, the Open menu.
+- **Properties palette words:** the parameter names a Revit user reads (Location Line, Base Constraint, Top Constraint, Unconnected Height …) are DATA of the opened file where the model came from a `.rvt`, and rows of the table for elements drawn here.
+- **Icons:** a standard, permissively licensed set, as the owner said ("standard icons similar to how others … uses in industry"). Take a set whose licence lets the work stay MIT (for example Lucide (ISC), Tabler (MIT), Material Symbols (Apache-2.0)); do not copy FreeCAD's or Bonsai's own icon FILES (copyleft: ideas only, per the project's rule on copyleft work), and never Autodesk's. The choice of set is the lane's to make and to state in one line.
+- **No Autodesk artwork, logo or product name in the interface.** The switch may be labelled by what it is ("Revit-style layout").
+- **Weight:** the lens loads nothing at page start; its table and code load when it is switched on. Bytes added are logged in a `§` line.
+
+## §4c The ribbon is a WHOLE face: NEXT SLICE (owner 2026-12-30, evening; nothing of it built)
+> *"i thought that when Ribbon is ON, our pill tray be OFF. It is like a UI lens toggle, that governs also the Outliner."* · *"And we put a red pill icon (actual red/blue pill which we have earlier days) at some convenient corner to toggle back"*
+**One grouping, two faces: DECIDED** (owner, same evening: *"We can also layer our pill tray someone following theirs. But if there is a middle ground as there are other popular usage such as FreeCAD etc"*; to the six groups, the order and "before the films": *"Yes, then resume in new session"*).
+Each tool gets its group ONCE, in one table both faces read. Pill OFF: six round buttons, each fanning out its tools (the open group stays open while one works; shortcuts unchanged). Pill ON: the same tools under Revit's names and tabs.
+| group | our tools |
+|---|---|
+| File | Home, Open, Save, Export |
+| Build | Wall, Slab, Roof, Column, Beam, Stair, Palette, Insert |
+| Change | Move, Delete, Copy into wall, Cut, Fillet, Grid move |
+| View | Fit, 3D, Section, Schedule, X-ray, 2D drawings |
+| Fill (ours) | Walk, Route, Upgrade, Rules |
+| Share | Team, Connect, World History |
+
+To place while building (not in the table shown to him): Sketch, Extrude, Constraint, drag a fixture, Grid on / off, Clear, Language, Sound, Guide, Help. The witness counts from `#bar`: a button with no group fails it.
+**Order (his):** (1) the grouping for both faces, the pill as the switch · (2) the Outliner as Project Browser, real names in place of codes · (3) the pilot film. **Before the films, because they show our own tray:** regrouped afterwards, they would be shot again.
+
+**This replaces §4a's "what stands at the top today starts below the ribbon": ON = a Revit user's screen, OFF = ours. Counted the same day: the tray has 36 buttons, the ribbon reaches 6 of them,** so the tray cannot simply be hidden.
+1. **Tray off.** A quick-access row (Home, Open, Save, Undo, Redo, 3D view, Section); every other button of ours that no ribbon row reaches yet stands on ONE tab of our own, filled from `#bar` itself, so a tool added later cannot go missing. The ribbon already presses our buttons, so they are only hidden.
+2. **Left side.** The Outliner becomes the Project Browser (Views, Levels, Schedules, Sheets, Families: only what exists), Properties stands with it. A part is listed by its name, not by its GlobalId prefix (`3bXiCStxP6…`): that helps our own face too.
+3. **Tools move to their Revit tabs, one tab at a time;** our own tab shrinks. MOST of our tools have a Revit command, layered differently: Move, Copy, Delete → Modify · Beam, rebar → Structure · Section, 3D View, Schedule → View · Team → Collaborate (Worksets, Synchronize with Central, Editing Requests) ·
+   history → Collaborate (Show History, Restore Backup) · clash check → Collaborate (Interference Check) · Insert → Insert (Load Family). Read from `help_2024.json`. Not found among the 415, so ours until judged: walking a whole discipline from the architecture, the live link to the Viewer and the ERP, the history that spans pages.
+   (Revit's contextual tabs are not in the 415: its duct and pipe layout tool is there, so compare Walk with it before calling it ours alone.)
+4. **Not in this slice:** several views side by side, editing inside Properties: new features, not layout.
+**The switch is the red and blue pill** (`viewer/redpill.png`, the old one; redrawn as SVG, the picture is 40 px wide), one place for both ways: the bottom right corner, where `#m-dots` is now. It takes the place of the square "Ribbon" button. The ERP and the Viewer use the same pill for "Zoom Across" and two pages for the way
+home: here it says "Switch layout" on hover. **Witness (to be written, red first):** ON: no button of the tray is visible and EVERY one of them can still be reached (counted from `#bar`, not from a list); the pill is visible and one click brings our face back exactly; OFF: as today.
+
+## §4a The first slice's screen (Architecture), specified 2026-12-30
+- **Switch:** one new round button in our toolbar, "Ribbon layout" (a plain name: no product name, §8.1 stays open), also `?lens=revit`; remembered on the machine. `modeller/revit_lens.js` and the table load at the first switch-on, not before.
+- **The ribbon** lies across the top: the row of tabs, then the panels of the open tab, buttons in the picture's order and sizes, the panel's title under it. Icons: Lucide (ISC), the set the Modeller's buttons already use.
+- **Three looks:** lit (have) · lit with an amber mark (partly) · grey (none). Hover says the name and the one line `does`. A click on grey puts that line in the status bar and does nothing else. A drop-down opens its entries under it.
+- **A lit button presses OUR button** and sets its kind; no second way into a tool. If our button is off (nothing selected), the ribbon's is off too and says what is needed.
+- **The other tabs** are shown in order, grey, not openable: "not compared yet: N commands". They open when judged.
+- **The count** at the right of the tabs: "Architecture: H done, P partly, of N".
+- **What stands at the top of the screen today** (Outliner, tool rail, side panels) starts below the ribbon while the lens is on, and returns when it is off.
+
+## §4b Revit's 12 parts of the screen, and what the Modeller shows in each role today (read in the code 2026-12-30; a map, not yet rows of the table)
+| part (Autodesk's order) | in the Modeller | where | state |
+|---|---|---|---|
+| Revit Home | the start page with the buildings, the Home button | `#b-home` in `modeller.html` | partly: another page |
+| File tab | Open, Save, Export, each a round button | `#b-open`, `#b-save`, `#b-export` | partly: three buttons, no menu |
+| Quick Access toolbar | the tool rail at the right edge; not the user's to change | `#bar`, `#m-dots` | partly |
+| InfoCenter | the Help panel with its search | `common/help/help_panel.js` | partly |
+| Options Bar | the typed fields of the running tool (thickness, height, level, top), at the bottom left | `#dim-row`, `designer_wall.js` `_mkUi` | have: another place on the screen |
+| Type Selector | the type list among those fields, and "change type" on a selected element | `#dim-wall-type`, `#dim-retype` | partly |
+| Properties palette | the Properties panel of a selected element; read only, dimensions are typed in the fields | `modeller/props_panel.js` | partly |
+| Project Browser | the Outliner: elements by level and room. No views, sheets or families in it | `modeller/bonsai_outliner.js` | partly |
+| Status bar | the status line | `#stat` | have |
+| View Control Bar | Section, X-ray and Iso / Top, as round buttons; no scale, detail level or display style | `#b-section`, `#b-xray`, `#b-view` | partly |
+| Drawing area | the canvas | `#c` | have |
+| Ribbon | this lens | `modeller/revit_lens.js` | partly: one tab of 14 |
+
+Next slice of the screen: move the first two that only need another place (Options Bar under the ribbon, Properties at the left), then make these 12 rows of the table.
+
+## §5 Witness (written before the code)
+**W-REVIT-LENS**, ISSUE: "a Revit user cannot find our tools, and nobody can say how far the Modeller is from Revit". Judged on the page, over the whole table, never one happy tab:
+- L1 the screen equals the table: every row is on the screen under its tab and panel, in order; nothing on the screen has no row (counts both ways).
+- L2 every lit command RUNS: clicking it arms the tool `ours` names (X of the lit rows), and each lit row's `witness` file exists and names that tool.
+- L3 every grey command says why on hover, and clicking it changes nothing in the model (op-log length unchanged).
+- L4 the count printed on the screen ("X of N") equals the table's own count.
+- L5 the lens off: no lens file is fetched, nothing of the interface has moved, and switching on then off puts every control back where it was. The one thing added is the switch.
+- L6 the lens on: no control of the Modeller lies under the ribbon (the point at the middle of each visible one belongs to it). L6b: Help and Schedule, opened, stand clear of the ribbon and of our buttons (both were wrong in the first build: Help covered the first commands, Schedule took the top row of buttons for the right-hand rail).
+- VACUOUS, not PASS, when the table is empty or N is 0.
+
+## §6 Order of work, and its state (2026-12-30)
+1. ✅ **The list of commands** (§2a): 415 on the 14 main tabs, 50 of them on Architecture.
+2. ✅ **The table builder** `modeller/tools/build_revit_lens.js` (`--fetch`, `--extract`, build, `--check`).
+3. ✅ **The 12 parts mapped** (§4b).
+4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 14 / 0 (`LENS_BREAK=1`: 3 fail).
+   How strict: `have` only where our tool does the command's main act with no named lack (Wall: Architectural, Structural Column, Floor: Architectural). Everything with a lack is `partly` and names it.
+5. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+   **Not done in this slice:** the ribbon's words and the button's title are English only; `shortcut` is empty (§2a); on a screen narrower than the ribbon its panels scroll sideways.
+6. Each new Modeller tool, in any lane, sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
+
+## §7 Not in this lane
+- Reading or writing `.rvt` (the rvt lane; `prompts/RVT_LANE.md`). The lens does not wait for it and is not judged by it.
+- How a model LOOKS beside Revit's (roofs, windows, colours of an opened file): the rvt lane's, `prompts/RVT_LANE_LOG.md`. Display styles of the canvas (for example black outlines as Revit draws them) are a row of the View Control Bar part here.
+- Revit's dialogs, family editor and add-in API as such: rows, grey, until a lane takes one.
+
+## §8 Open, to ask the owner ONE at a time (not asked yet)
+1. The name shown: built as "Ribbon layout", no product name anywhere on the page. Whether it may be named after Revit on the public site waits for the legal check of §0.
+2. After Architecture, which tab next (the session's advice: Modify, where Move, Copy, Rotate, Align, Trim and Split are).
+3. Whether a grey command may link to the guide of our nearest tool.

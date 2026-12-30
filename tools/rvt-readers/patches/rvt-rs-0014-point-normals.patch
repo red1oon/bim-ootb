@@ -1,0 +1,80 @@
+# ⚠ DO NOT REMOVE — patch 0014 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, on top of upstream's own reading of one normal a point (#2611), which this patch now uses. Applies after 0005 (same file, other lines).
+# WHAT:  research/native_saved_mesh.rs, the GPolyMesh branch: upstream lets only FacetedTopology0 bind one normal to each POINT. A later class
+#        (FacetedTopology12, 44, 45) with as many normals as points passes the same stop and takes upstream's path. Upstream's check stands (every
+#        facet has a corner whose normal is on its winding side); a later class may have at most one facet in a hundred turned over.
+# WHY:   it was refused with "unsupported normal binding 0 of FacetedTopology##" and drawn as a box: 27 elements at this pin, 19 models. On a
+#        signage model 6 of 5,192 facets are turned over; a mesh read with the wrong layout is turned over on about half.
+# MEASURED (at ba1790f9f) against Revit's own export: Snowdon Towers Sample Facades 998941 and 998942, from a stand-in box to right (surface 0.8132 of
+#        0.8132 m2, volume 0.0102 of 0.0102 m3); a private signage model, 24 elements from a box to right on their own bar.
+# TEST:  viewer/tests/witness_rvt_point_normals.py (W-RVT-POINT-NORMALS), on the public sample; upstream bans new unit tests (CONTRIBUTING.md).
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index eaf59c6..8cb9541 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -171,6 +171,31 @@ fn point_normals_follow_winding(
+                 .any(|at| dot(winding, normals[*at as usize]) >= 0.0)
+         })
+ }
++/// bim-ootb patch 0014: [`point_normals_follow_winding`] for a mesh of a later class
++/// (`FacetedTopology12`, `44`, `45`): at most one facet in a hundred may be turned over.
++/// On a contributor's signage mesh 6 of 5,192 facets are; a mesh read with the wrong
++/// layout is turned over on about half. `FacetedTopology0` keeps the whole rule.
++fn point_normals_mostly_follow_winding(
++    points: &[[f64; 3]],
++    facets: &[[u32; 3]],
++    normals: &[[f64; 3]],
++) -> bool {
++    use crate::vector_math::{cross, dot, sub};
++    if points.len() != normals.len() || facets.is_empty() {
++        return false;
++    }
++    let against = facets
++        .iter()
++        .filter(|facet| {
++            let [a, b, c] = facet.map(|at| points[at as usize]);
++            let winding = cross(sub(b, a), sub(c, a));
++            !facet
++                .iter()
++                .any(|at| dot(winding, normals[*at as usize]) >= 0.0)
++        })
++        .count();
++    against * 100 <= facets.len()
++}
+ fn close(a: [f64; 2], b: [f64; 2]) -> bool {
+     (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-7
+ }
+@@ -4771,8 +4796,16 @@ pub(crate) fn graphics_impl<'a>(
+                     .collect::<Result<Vec<_>>>()?;
+                 let binding = f["m_normalsFlag"].as_u64();
+                 let one_a_facet = binding == Some(2);
++                // bim-ootb patch 0014: a mesh of a later class that binds one normal to each point
++                // (0, as many normals as points) passes this stop; the check below still judges it.
++                let later_class_one_a_point = binding == Some(0)
++                    && topology_class != "FacetedTopology0"
++                    && !normals.is_empty()
++                    && normals.len() == vertices.len();
+                 ensure!(
+-                    one_a_facet || (topology_class == "FacetedTopology0" && binding == Some(0)),
++                    one_a_facet
++                        || later_class_one_a_point
++                        || (topology_class == "FacetedTopology0" && binding == Some(0)),
+                     "unsupported normal binding {} of {topology_class}",
+                     binding.map_or_else(|| "unread".to_string(), |flag| flag.to_string())
+                 );
+@@ -4799,8 +4832,14 @@ pub(crate) fn graphics_impl<'a>(
+                         "stored normals of {topology_class} do not follow the winding"
+                     );
+                 } else if one_a_point {
++                    // bim-ootb patch 0014: a later class may have one facet in a hundred
++                    // turned over; `FacetedTopology0` keeps upstream's whole rule.
+                     ensure!(
+-                        point_normals_follow_winding(&vertices, &triangles, &normals),
++                        point_normals_follow_winding(&vertices, &triangles, &normals)
++                            || (later_class_one_a_point
++                                && point_normals_mostly_follow_winding(
++                                    &vertices, &triangles, &normals
++                                )),
+                         "stored normals do not follow the winding"
+                     );
+                 } else {

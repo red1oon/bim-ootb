@@ -9,7 +9,7 @@
 //   INCONCLUSIVE (exit 2) if load never completes or nothing selectable. NEVER PASS when nothing was judged.
 //   READ tests/witness_civil_find_erp_push.log before any conclusion (exit code is NOT evidence).
 // Needs viewer/buildings/CivilWorks.db (symlink to the user's file; read-only).  DB=buildings/X.db BLD=name override.
-// Run:  cd <wt>/viewer && node tests/witness_civil_find_erp_push.js
+// Run:  cd <wt>/viewer && node tests/witness_civil_find_erp_push.js     (LEG=kind: the §KIND_PROPERTY leg only — Geotechnical › kinds › piles › ERP)
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -73,6 +73,61 @@ function finish(browser) {
   const rows = await page.evaluate(() => Array.from(document.querySelectorAll('[data-find-parent]')).map(r => ({
     v: r.getAttribute('data-find-parent'), n: parseInt((r.lastChild.textContent.match(/\((\d+)\)/) || [0, 0])[1], 10) })));
   S('   §FIND_CATEGORIES ' + JSON.stringify(rows));
+  // ── LEG=kind — §KIND_PROPERTY (prompts/BIM_PROJECT_FINANCE_LANE.md): Geotechnical › its one type row › the KIND rows from the data;
+  //    tap PILE EMBANKMENT → the bar names it with its count, › ERP → one Project Order line, qty == the kind's DB count. Fresh browser = no prior order.
+  if (process.env.LEG === 'kind') {
+    const G = 'GEOTECH', K = 'PILE EMBANKMENT';
+    if (!rows.some(r => r.v === G)) { inconclusive = 'no ' + G + ' row in the Find tree'; return finish(browser); }
+    const ref = await page.evaluate(([G, K]) => {
+      const q = window.APP.dbQuery, F = window.FindKindProperty;
+      if (!F) return { err: 'FindKindProperty not loaded' };
+      const types = q('SELECT ifc_class, COUNT(*) FROM elements_meta WHERE discipline=? GROUP BY ifc_class', [G]);
+      const g = { col: 'discipline', val: G, ifc: types[0] && types[0][0] }, p = F.pick(q, g);
+      return { types, prop: p && (p.pset + '/' + p.name), kindN: p ? F.guids(q, g, p, K).length : 0, civil: window.CIVIL_RATES && window.CIVIL_RATES[G] ? window.CIVIL_RATES[G].rate : undefined };
+    }, [G, K]);
+    S('   §KIND_REF ' + JSON.stringify(ref));
+    if (ref.err || !ref.kindN) { inconclusive = ref.err || 'no ' + K + ' kind in this model'; return finish(browser); }
+    // expand the discipline (arrow), then its type row (arrow): the arrow is a neutral action, it never selects
+    await page.evaluate(G => { const r = document.querySelector('[data-find-parent="' + G + '"]'); r.children[0].dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, G);
+    await page.waitForTimeout(1500);
+    await page.evaluate(G => { const r = document.querySelector('[data-find-parent="' + G + '"]'), c = r.nextSibling, t = c && c.firstChild;
+      if (t) t.children[0].dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, G);
+    for (let i = 0; i < 30 && !seen(/§FIND_KIND (col=|none)/); i++) await page.waitForTimeout(1000);
+    S('   ' + (log.find(l => /§FIND_KIND (col=|none)/.test(l)) || '§FIND_KIND (no line)').trim());
+    const kinds = await page.evaluate(() => Array.from(document.querySelectorAll('[data-find-kind]')).map(r => ({ v: r.getAttribute('data-find-kind'), n: parseInt((r.lastChild.textContent.match(/\((\d+)\)/) || [0, 0])[1], 10) })));
+    S('   §KIND_ROWS ' + JSON.stringify(kinds));
+    const kr = kinds.find(k => k.v === K);
+    verdict(kinds.length >= 2, 'the type row lists its kinds (not one proxy row)', kinds.length + ' kind rows');
+    verdict(!!kr && kr.n === ref.kindN, 'row "' + K + '" shows the DB count', kr ? kr.n + ' vs ' + ref.kindN : 'missing');
+    await page.evaluate(K => { const r = document.querySelector('[data-find-kind="' + K + '"]'); r.children[1].dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, K);
+    for (let i = 0; i < 30 && !seen(/§FIND_COST scope="KIND_SELECT/); i++) await page.waitForTimeout(1000);
+    await page.waitForTimeout(1500);
+    const selTxt = await page.evaluate(() => { const e = document.getElementById('find-selected-text'), b = document.getElementById('find-selected'); return { t: e ? e.textContent : '', vis: !!b && getComputedStyle(b).display !== 'none' }; });
+    S('   §KIND_BAR text="' + selTxt.t + '" visible=' + selTxt.vis + ' ' + ((log.find(l => /§FIND_COST scope="KIND_SELECT/.test(l)) || '').trim()));
+    verdict(selTxt.vis && selTxt.t.indexOf(K + ' @ ') === 0 && selTxt.t.indexOf(ref.kindN + ' elements') > 0, 'selection bar names the kind with its count', selTxt.t);
+    verdict(seen(new RegExp('§FIND_COST scope="KIND_SELECT:' + K + ' @ [^"]*" elements=' + ref.kindN + ' ')), 'the bar cost is priced on exactly the kind (' + ref.kindN + ' elements)');
+    await page.evaluate(() => { const b = document.getElementById('find-erp-btn'); if (b) b.click(); });
+    for (let i = 0; i < 400 && !seen(/§PROJ_PUSH_LINK|§PROJ_PUSH_DEFER|§PROJ_PUSH_DBERR|§PROJ_PUSH_ERR/); i++) await page.waitForTimeout(1000);
+    await page.waitForTimeout(1500);
+    S(log.filter(l => /§PROJ_PUSH/.test(l)).map(l => '   ' + l.trim()).join('\n'));
+    const m = (log.find(l => /§PROJ_PUSH_LINK project=(\d+)/.test(l)) || '').match(/§PROJ_PUSH_LINK project=(\d+)/);
+    verdict(!!m, '› ERP created a Project Order', m ? 'project=' + m[1] : 'no §PROJ_PUSH_LINK');
+    if (m) {
+      const out = await page.evaluate(async (pid) => {
+        try {
+          const st = await window.ProjOrderState.openStore(window.APP._SQL, () => window.APP.cachedFetch('../erp/ad_seed.db'));
+          const r = st.db.exec('SELECT l.line, COALESCE(p.name,\'\'), l.description, l.plannedqty, l.plannedprice, l.plannedamt FROM c_projectline l LEFT JOIN m_product p ON p.m_product_id=l.m_product_id WHERE l.c_project_id=? ORDER BY l.line', [pid]);
+          return { lines: r.length ? r[0].values : [] };
+        } catch (e) { return { err: String(e) }; }
+      }, +m[1]);
+      (out.lines || []).forEach(l => S('   §PROJ_ORDER_LINE line=' + l[0] + ' name="' + l[1] + '" desc="' + l[2] + '" qty=' + l[3] + ' price=' + l[4] + ' amt=' + l[5]));
+      const q = (out.lines || []).reduce((a, l) => a + (+l[3]), 0);
+      verdict(!out.err && out.lines.length >= 1 && q === ref.kindN, 'pushed lines carry exactly the kind: sum qty == ' + ref.kindN, out.err || ('lines=' + out.lines.length + ' qty=' + q));
+      if (ref.civil === null) verdict(out.lines.every(l => +l[4] === 0 && /rate not set/.test(l[2])), 'GEOTECH has no civil rate: price 0 + "rate not set" (never a building rate)');
+    }
+    verdict(errs.length === 0, '0 pageerrors', errs.slice(0, 3).join(' | '));
+    return finish(browser);
+  }
   // ── negative leg FIRST (nothing selected yet): reject status + cue
   await page.evaluate(() => { const b = document.getElementById('find-erp-btn'); if (b) b.click(); });
   await page.waitForTimeout(800);

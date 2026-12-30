@@ -123,7 +123,7 @@
           var perp = function (p) { return Math.abs((p[0] - a[0]) * -u[1] + (p[1] - a[1]) * u[0]); };
           var J = perp(Pe) < perp(Ps) - EPS ? Pe : Ps;
           var sH = (H[0] - a[0]) * u[0] + (H[1] - a[1]) * u[1], sJ = (J[0] - a[0]) * u[0] + (J[1] - a[1]) * u[1];
-          s0 = r6(Math.min(sH, sJ)); s1 = r6(Math.max(sH, sJ)); z0 = level; z1 = level + q.height;
+          s0 = r6(Math.min(sH, sJ)); s1 = r6(Math.max(sH, sJ)); z0 = level + (typeof q.sill === 'number' ? q.sill : 0); z1 = z0 + q.height;   // SPEC_SHEETS §10.36: a door on a sill
         } else {
           var sc = (q.centre[0] - a[0]) * u[0] + (q.centre[1] - a[1]) * u[1], d = q.angle_deg * Math.PI / 180 - wallAng;
           var half = q.width / 2 * Math.abs(Math.cos(d)) + q.depth / 2 * Math.abs(Math.sin(d));

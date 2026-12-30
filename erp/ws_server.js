@@ -6,22 +6,6 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const Policy = require('./ws_policy.js'), WS = require('./ws_adinterface.js'), Kernel = require('./ws_kernel.js'), JsonBinding = require('./ws_json.js');
-async function openDb(extraSql) {
-  const initSqlJs = require(process.env.SQLJS || (os.homedir() + '/bim-ootb/tests/node_modules/sql.js'));
-  const SQL = await initSqlJs(); const db = new SQL.Database(fs.readFileSync(path.join(__dirname, 'ad_seed.db')));
-  const run = (txt) => txt.split(/;\s*\n/).forEach(st => { st = st.replace(/^\s*--[^\n]*\n?/gm, '').trim(); if (st) try { db.run(st); } catch (e) { /* the page's per-statement tolerance */ } });
-  const pf = path.join(__dirname, 'patches/ad_seed.db.sql'); if (fs.existsSync(pf)) run(fs.readFileSync(pf, 'utf8'));
-  (extraSql || []).forEach(f => run(fs.readFileSync(f, 'utf8')));
-  require('./ad_rule.js').ensure(db);   // §10.8: the AD_Rule / AD_Table_ScriptValidator physical tables (boot overlay, not in the hashed patches)
-  require('./ad_import_tables.js').ensure(db);   // §13.2 B1: the I_Order physical table (boot overlay, not in the hashed patches)
-  require('./ad_index_overlay.js').ensure(db);
-  require('./ad_ctxhelp_overlay.js').ensure(db);   // W-CTXHELP-OVERLAY: legacy's context help tables (boot overlay, not in the hashed patches)
-  require('./ad_docvalue_overlay.js').ensure(db);
-  require('./ad_site_task_overlay.js').ensure(db);   // W-SITE-TASK-ENSURE: Request Type "Site Task" + its Status Category (boot overlay, not in the hashed patches)
-  require('./ad_taxcat_overlay.js').ensure(db);   // W-TAXCAT-OVERLAY: products without the legacy-mandatory tax category (boot overlay, not in the hashed patches)   // W-DOCVALUE-WF: document-value workflow rows (boot overlay, not in the hashed patches)   // HS3: legacy's official dictionary indexes (boot overlay, not in the hashed patches)
-  const q = (sql, params) => { const st = db.prepare(sql), rows = []; try { if (params && params.length) st.bind(params.map(v => v === undefined ? null : v)); const cols = st.getColumnNames(); while (st.step()) { const v = st.get(), o = {}; cols.forEach((c, i) => { o[String(c).toLowerCase()] = v[i]; }); rows.push(o); } } finally { st.free(); } return rows; };
-  return { db, q };
-}
 let server_scan = null;
 async function start(port, extraSql, opts) {
   opts = opts || {};
@@ -57,6 +41,17 @@ async function start(port, extraSql, opts) {
       if (asJson) { try { body = JsonBinding.toXml(body); } catch (e) { res.writeHead(400); res.end('{"Error":"Bad JSON request"}'); return; } }
       let out, status = 200; try { out = ad.handle(m[1], body, { onBehalf: onBehalf }); savePending(); if (out && typeof out === 'object') { status = out.status; out = out.body; } } catch (e) { out = '<?xml version="1.0" encoding="UTF-8"?><_0:WindowTabData xmlns:_0="http://idempiere.org/ADInterface/1_0"><_0:Error>' + String(e.message).replace(/</g, '&lt;') + '</_0:Error></_0:WindowTabData>'; }
       kernel.ctxMeta.v = null;
+      const fault = (/<_0:Error>([^<]*)/.exec(out) || [])[1] || null, pick = (re) => (re.exec(body) || [])[1] || null;
+      // §14 O3: every call, reads and refusals too (never a password): <journal>.calls.jsonl
+      if (opts.journal) { try { fs.appendFileSync(opts.journal + '.calls.jsonl', JSON.stringify({ at: new Date().toISOString(), user: pick(/<(?:\w+:)?user>([^<]*)</), method: m[1], serviceType: pick(/<(?:\w+:)?serviceType>([^<]*)</), status: status, error: fault }) + '\n'); } catch (e) { console.log('§WS calls log failed ' + e.message); } }
+      // §14 O2: the caller's expectation against the stored record; a header, so the body stays legacy's
+      if (req.headers['x-expect'] && !fault && status === 200 && !/IsError="true"/.test(out)) {
+        try {
+          const id = (/RecordID="(\d+)"/.exec(out) || [])[1], checked = ad.expectCheck(pick(/<(?:\w+:)?[Tt]ableName>([^<]*)</), Number(id), JSON.parse(req.headers['x-expect']));
+          if (checked) { res.setHeader('x-expect-result', JSON.stringify(checked)); const off = checked.filter(c => c.checked && !c.match);
+            if (off.length) console.log('§WS-ALERT expect-mismatch ' + pick(/<(?:\w+:)?user>([^<]*)</) + ' - ' + JSON.stringify(off)); }
+        } catch (e) { console.log('§WS x-expect ignored: ' + e.message); }
+      }
       console.log('§WS ' + m[1] + ' bytes=' + out.length + ' err=' + (/<_0:Error>/.test(out) ? (/<_0:Error>([^<]*)/.exec(out) || [])[1] : '-'));
       // a fault: legacy answers HTTP 500 with the Jetty HTML page, or an EMPTY body when the client asked for application/xml (the fault cannot be serialised as XML) - observed on the pilot
       if (asJson && status === 200) { out = JsonBinding.toJson(out, ad.typeOf, tableHint); console.log('§WS json ' + m[1] + ' bytes=' + out.length); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(out); return; }
@@ -68,7 +63,7 @@ async function start(port, extraSql, opts) {
   // LOOPBACK ONLY unless --bind says otherwise: the service has no TLS (docs/ERP_AI_ADVISORY.md)
   server.kernel = kernel; server.policy = policy; server.on('close', () => { if (server_scan) clearInterval(server_scan); }); return server;
 }
-module.exports = { start, openDb };
+module.exports = { start };
 if (require.main === module) {
   // --validators <module.js>: a module exporting [{ type, validate, login }] (IWSValidator)
   const a = process.argv.slice(2), o = { config: null, agentsDir: null, journal: null }, sql = []; let port = 8089;

@@ -71,16 +71,33 @@
         var key = cx + ',' + cy; (cell[key] || (cell[key] = [])).push(k);
       }
     }
-    var seen = {}, cands = [];
+    // Candidate search (§DUP_SHELL_FAST, 2026-12-11): the same candidates as the old all-pairs-per-cell loop, found without it.
+    // Measured on LTU (122,210 rows): that loop visited 26.6 M pairs, each with a string key in one `seen` map, for 2,925
+    // candidates — 18.4 s on the main thread before the first box. Now: (1) only same-class pairs (a candidate is one class);
+    // (2) within a class, sorted by x min, stop once boxes cannot overlap in x; (3) no `seen` map — a pair is judged only in its
+    // OWNER cell, the lowest cell both boxes share (boxes that overlap at all always share it). Same set; order is fixed by the
+    // sort below. Witness: viewer/tests/witness_dup_shell_fast.js (old vs new find() byte-identical on real DBs).
+    var cands = [];
     Object.keys(cell).forEach(function (key) {
-      var L = cell[key];
-      for (var x = 0; x < L.length; x++) for (var y = x + 1; y < L.length; y++) {
-        var a = L[x] < L[y] ? L[x] : L[y], c = L[x] < L[y] ? L[y] : L[x], pk = a + '_' + c;
-        if (seen[pk] || B[a].r[11] !== B[c].r[11]) continue;   // different class: never one element
-        seen[pk] = 1;
-        var iou = _iou(B[a].b, B[c].b);
-        if (iou > IOU) cands.push({ a: a, c: c, aabb: iou });
-      }
+      var L = cell[key], byCls = {}, comma = key.indexOf(','), kx = +key.slice(0, comma), ky = +key.slice(comma + 1);
+      for (var x = 0; x < L.length; x++) { var cl = B[L[x]].r[11]; (byCls[cl] || (byCls[cl] = [])).push(L[x]); }
+      Object.keys(byCls).forEach(function (cl) {
+        var G = byCls[cl];
+        if (G.length < 2) return;
+        G.sort(function (p, q) { return B[p].b[0] - B[q].b[0]; });
+        for (var i = 0; i < G.length; i++) {
+          var bi = B[G[i]].b;
+          for (var j = i + 1; j < G.length; j++) {
+            var bj = B[G[j]].b;
+            if (bj[0] >= bi[1]) break;                       // sorted by x min: no later box overlaps bi in x
+            var ox = Math.floor(Math.max(bi[0], bj[0]) / CELL), oy = Math.floor(Math.max(bi[2], bj[2]) / CELL);
+            if (ox !== kx || oy !== ky) continue;            // not this pair's owner cell: judged there, once
+            var a = G[i] < G[j] ? G[i] : G[j], c = G[i] < G[j] ? G[j] : G[i];
+            var iou = _iou(B[a].b, B[c].b);
+            if (iou > IOU) cands.push({ a: a, c: c, aabb: iou });
+          }
+        }
+      });
     });
     var mesh = {}, meshesRead = 0;
     function worldOf(e) {
@@ -114,7 +131,17 @@
     var out = find(rows, vertsOf), n = Object.keys(out.hidden).length, by = {};
     out.pairs.forEach(function (p) { by[p.verdict] = (by[p.verdict] || 0) + 1; });
     console.log('§DUP_SHELL building=' + (label || '?') + ' candidates=' + out.candidates + ' hidden=' + n + ' verdicts=' + JSON.stringify(by) + ' of=' + rows.length + ' ms=' + out.ms + ' meshesRead=' + out.meshesRead + (rows.length ? '' : ' VACUOUS'));
-    out.pairs.forEach(function (p) { console.log('§DUP_SHELL_PAIR kept=' + p.kept + ' hidden=' + p.hidden + ' cls=' + p.cls + ' aabb=' + p.aabb + ' iou=' + (p.iou == null ? 'n/a' : p.iou) + ' verdict=' + p.verdict); });
+    // One line per pair cost thousands of console lines on LTU before the first mesh drew (owner's live log, 2026-12-11).
+    // Printed: every pair that HIDES something (verdict hidden|chain — the evidence; viewer/tests/probe_tags.js reads exactly
+    // these). The rest changed nothing: they are counted in the §DUP_SHELL verdicts above, kept whole in DupShell.lastPairs,
+    // and printed only with ?dupLog=1.
+    API.lastPairs = out.pairs;
+    var all = typeof location !== 'undefined' && /[?&]dupLog=1/.test(location.search), quiet = 0;
+    out.pairs.forEach(function (p) {
+      if (!all && p.verdict !== 'hidden' && p.verdict !== 'chain') { quiet++; return; }
+      console.log('§DUP_SHELL_PAIR kept=' + p.kept + ' hidden=' + p.hidden + ' cls=' + p.cls + ' aabb=' + p.aabb + ' iou=' + (p.iou == null ? 'n/a' : p.iou) + ' verdict=' + p.verdict);
+    });
+    if (quiet) console.log('§DUP_SHELL_PAIRS_QUIET n=' + quiet + ' (no element hidden by these; full list: DupShell.lastPairs or ?dupLog=1)');
     return n ? rows.filter(function (r) { return !out.hidden[r[0]]; }) : rows;
   }
 

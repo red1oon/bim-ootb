@@ -32,14 +32,14 @@
       if (Number(r.to_c_bankaccount_id) === Number(r.from_c_bankaccount_id)) return getMsg(trx, 'FromToBankAccountMustDifferent', [str(r, isNew)]);                  // :93-96
       var fromBA = trx.get('c_bankaccount', r.from_c_bankaccount_id);
       if (fromBA && nz(fromBA.ad_org_id) && Number(fromBA.ad_org_id) !== Number(r.from_ad_org_id || 0)) return getMsg(trx, 'FromOrgNotMatchBankAccount', [str(r, isNew)]);   // :98-102
-      if (!nz(r.from_c_currency_id) && fromBA && Number(fromBA.c_currency_id) > 0) r.from_c_currency_id = fromBA.c_currency_id;                                // :104-108
+      if (!nz(r.from_c_currency_id) && fromBA && ML.idSet(fromBA.c_currency_id)) r.from_c_currency_id = fromBA.c_currency_id;                                // :104-108
       var toBA = trx.get('c_bankaccount', r.to_c_bankaccount_id);
-      if (!nz(r.to_ad_org_id) && toBA && Number(toBA.ad_org_id) > 0) r.to_ad_org_id = toBA.ad_org_id;                                                          // :112-116
-      if (!nz(r.to_c_currency_id) && toBA && Number(toBA.c_currency_id) > 0) r.to_c_currency_id = toBA.c_currency_id;                                          // :117-121
-      if (!nz(r.from_c_bpartner_id)) { var fb = bpOfOrgBank(trx, r.from_c_bankaccount_id); if (fb > 0) r.from_c_bpartner_id = fb; }                            // :123-130
+      if (!nz(r.to_ad_org_id) && toBA && ML.idSet(toBA.ad_org_id)) r.to_ad_org_id = toBA.ad_org_id;                                                          // :112-116
+      if (!nz(r.to_c_currency_id) && toBA && ML.idSet(toBA.c_currency_id)) r.to_c_currency_id = toBA.c_currency_id;                                          // :117-121
+      if (!nz(r.from_c_bpartner_id)) { var fb = bpOfOrgBank(trx, r.from_c_bankaccount_id); if (ML.idSet(fb)) r.from_c_bpartner_id = fb; }                            // :123-130
       if (!nz(r.to_c_bpartner_id)) {                                                                                                                           // :132-142
         var tb = bpOfOrgBank(trx, r.to_c_bankaccount_id);
-        if (tb > 0) r.to_c_bpartner_id = tb; else if (Number(r.from_ad_org_id || 0) === Number(r.to_ad_org_id || 0) && nz(r.from_c_bpartner_id)) r.to_c_bpartner_id = r.from_c_bpartner_id;
+        if (ML.idSet(tb)) r.to_c_bpartner_id = tb; else if (Number(r.from_ad_org_id || 0) === Number(r.to_ad_org_id || 0) && nz(r.from_c_bpartner_id)) r.to_c_bpartner_id = r.from_c_bpartner_id;
       }
       if (D(r.rate == null ? 0 : r.rate).signum() === 0) {                                                                                                     // :144-152
         if (D(r.from_amt == null ? 0 : r.from_amt).signum() !== 0) r.rate = N(D(r.to_amt == null ? 0 : r.to_amt).divide(D(r.from_amt), 12, 'HALF_UP'));

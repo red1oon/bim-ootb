@@ -60,7 +60,8 @@ module.exports = [
     // bonsai_kernel_worker.js is a MODULE Web Worker (ESM `import` of the occt kernel),
     // unlike the rest of viewer/ which are global-scope <script> files. Parse it as a module
     // so its import statements aren't a syntax error under the no-undef gate.
-    files: ['modeller/bonsai_kernel_worker.js'],
+    // viewer/rvt_worker.js: the same kind, a module Worker importing the vendored .rvt reader (bim-compiler MODELLER_MASTER §RVT-OPEN-VIEWER).
+    files: ['modeller/bonsai_kernel_worker.js', 'viewer/rvt_worker.js'],
     languageOptions: {
       sourceType: 'module',
     },

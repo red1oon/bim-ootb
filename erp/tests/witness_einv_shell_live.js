@@ -98,7 +98,7 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   const disp = (await db("SELECT name FROM ad_field WHERE ad_tab_id=" + TAB + " AND isdisplayedgrid='Y' AND isactive='Y' ORDER BY seqnogrid, seqno")).map((r) => r.name);
   const grid = await pg.evaluate(() => { const t = Array.prototype.filter.call(document.querySelectorAll('#idmp-content table'), (x) => /e-Invoice No/.test(x.innerText))[0]; if (!t) return null;
     return { head: Array.prototype.map.call(t.querySelectorAll('thead th'), (h) => h.innerText.trim()).filter(Boolean), rows: t.querySelectorAll('tbody tr').length,
-      tabs: Array.prototype.map.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim()) }; });
+      tabs: (window.IdmpGridTab.tabs().map((t) => t.name)) }; });
   const covered = grid ? disp.filter((n) => grid.head.some((h) => h === n || h.indexOf(n) === 0)) : [];
   console.log('§EINVL-GRID head=' + J(grid && grid.head) + ' displayed=' + disp.length + ' covered=' + covered.length);
   verdict('L2', !!grid && disp.length > 5 && covered.length === disp.length, 'the generic grid shows the window: headers cover ' + covered.length + ' of ' + disp.length + ' grid AD_Field names (IsDisplayedGrid Y)', J({ missing: disp.filter((n) => covered.indexOf(n) < 0), head: grid && grid.head }));
@@ -154,14 +154,14 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   await pg3.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('GardenAdmin'))"); await pg3.waitForSelector('#idmp-login-step2:visible'); await pg3.selectOption('#idmp-login-role', '102');
   await pg3.evaluate(() => { const o = document.getElementById('idmp-login-org'); if (o) { o.value = '11'; o.dispatchEvent(new Event('change')); } }); await pg3.click('#idmp-login-ok');
   await pg3.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 60000 }).catch(() => {}); await sleep(3000);
-  const strip = () => pg3.evaluate(() => Array.prototype.map.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim()));
+  const strip = () => pg3.evaluate(() => (window.IdmpGridTab.tabs().map((t) => t.name)));
   const tabs5 = await strip();
   const snapH = await pg3.evaluate(() => window.IdmpGridTab.snapshot());
-  await pg3.evaluate(() => { const t = Array.prototype.filter.call(document.querySelector('#idmp-tabstrip').children, (c) => c.innerText.trim() === 'Invoice Line')[0]; if (t) t.click(); }); await sleep(2000);
+  await require('./tab_nav.js').goTab(pg3, 'Invoice Line'); await sleep(2000);
   const snapL = await pg3.evaluate(() => window.IdmpGridTab.snapshot());
   console.log('§EINVL-L5-DIAG zoom=' + J(logs3.filter((l) => /§ZOOM|§UDP-4/.test(l)).slice(-4)));
   console.log('§EINVL-L5-DIAG header=' + J(snapH).slice(0, 500) + ' line=' + J(snapL).slice(0, 500));
-  const clicked = await pg3.evaluate(() => { const t = Array.prototype.filter.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim() === 'e-Invoice')[0]; if (!t) return false; t.click(); return true; });
+  const clicked = await require('./tab_nav.js').goTab(pg3, 'e-Invoice');
   await sleep(2500);
   const onTab = await pg3.evaluate(() => { const t = Array.prototype.filter.call(document.querySelectorAll('#idmp-content table'), (x) => /e-Invoice No/.test(x.innerText))[0];
     const rows = t ? Array.prototype.map.call(t.querySelectorAll('tbody tr'), (r) => r.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean) : null;
@@ -186,7 +186,7 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
     await p.evaluate(() => { const o = document.getElementById('idmp-login-org'); if (o) { o.value = '11'; o.dispatchEvent(new Event('change')); } }); await p.click('#idmp-login-ok');
     await p.waitForSelector('#idmp-toolbar [data-tb="new"]', { timeout: 60000 }).catch(() => {}); await sleep(3000); return { p, lg, er };
   }
-  const tabTo = (p, name) => p.evaluate((n) => { const t = Array.prototype.filter.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim() === n)[0]; if (t) t.click(); return !!t; }, name);
+  const tabTo = (p, name) => require('./tab_nav.js').goTab(p, name);
   const formText = async (p) => { let t = await p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText);
     if (!/LHDN/.test(t)) { await p.click('#idmp-toolbar [data-tb="toggle"]').catch(() => {}); await sleep(1500); t = await p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText); } return t; };
   const o6 = await openAt('window=110&record=11'); const onInfo = await tabTo(o6.p, 'Organization Info'); await sleep(2500); const orgText = await formText(o6.p);
@@ -263,7 +263,7 @@ const BUNDLE = 'org.kernel.einvoice-my', LEAF = 9547001, TAB = 9547001;
   verdict('L9', row9.issotrx === 'N' && row9.sellertin === 'C99000000888' && row9.status === 'VA' && row9.documentno === 'SUP-L9' && row9.record_id != null, 'the register row: SUP-L9, received (N), seller TIN C99000000888, Valid, linked to the drafted purchase invoice ' + row9.record_id, J(row9));
   // the purchase invoice window opened on the draft offers the e-Invoice tab and shows it (switched to without Save)
   const o9 = row9.record_id != null ? await openAt('window=183&record=' + row9.record_id) : null; let tab9 = null;
-  if (o9) { const tabsNow = await o9.p.evaluate(() => Array.prototype.map.call((document.querySelector('#idmp-tabstrip') || { children: [] }).children, (c) => c.innerText.trim())); const hit = await tabTo(o9.p, 'e-Invoice'); await sleep(2500);
+  if (o9) { const tabsNow = await o9.p.evaluate(() => (window.IdmpGridTab.tabs().map((t) => t.name))); const hit = await tabTo(o9.p, 'e-Invoice'); await sleep(2500);
     tab9 = { tabs: tabsNow, hit, text: (await o9.p.evaluate(() => (document.querySelector('#idmp-content') || { innerText: '' }).innerText.replace(/\s+/g, ' '))).slice(0, 500) }; }
   console.log('§EINVL-L9-TAB ' + J(tab9));
   verdict('L9', !!tab9 && tab9.hit && /SUP-L9/.test(tab9.text), 'the purchase invoice window opened on the draft offers the e-Invoice tab, which shows SUP-L9', J(tab9));

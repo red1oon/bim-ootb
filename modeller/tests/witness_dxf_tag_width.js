@@ -19,7 +19,7 @@ const DxfParser = require(path.join(M, 'lib/dxf-parser.js')), I = require(path.j
 const Database = require(path.join(process.env.HOME, 'bim-compiler/node_modules/better-sqlite3'));
 const hashHex = s => crypto.createHash('sha256').update(s).digest('hex');
 let fail = 0; const say = s => console.log(s), check = (id, issue, ok, d) => { if (!ok) fail++; say((ok ? 'PASS ' : 'FAIL ') + id + ' | ' + issue + ' | ' + d); };
-const dbs = process.argv.slice(2); if (!dbs.length) { say('MISSING input: a Node model .db (e.g. /tmp/db2/HHSM2.db)'); process.exit(2); }
+let vacuous = 0, judgedSets = 0; const dbs = process.argv.slice(2); if (!dbs.length) { say('MISSING input: a Node model .db (e.g. /tmp/db2/HHSM2.db)'); process.exit(2); }
 const swing = d => [d.hinge].concat([d.swing_start_deg, d.swing_end_deg].map(a => [d.hinge[0] + d.width * Math.cos(a * Math.PI / 180), d.hinge[1] + d.width * Math.sin(a * Math.PI / 180)]));
 const inDoor = (d, x, y, tol) => { const p = swing(d), sx = p.map(q => q[0]), sy = p.map(q => q[1]);
   if (x >= Math.min(...sx) - tol && x <= Math.max(...sx) + tol && y >= Math.min(...sy) - tol && y <= Math.max(...sy) + tol) return true;
@@ -46,7 +46,10 @@ dbs.forEach(db => {
   A.forEach(({ pp, r }) => { keyed += Object.keys(pp.keyOf).length; r.groups.forEach(g => g.doors.forEach(h => { prop++; if (pp.keyOf[h] === undefined) { unjudged++; return; } if (pp.keyOf[h] !== g.mark) wrong.push(pp.sh.name + ':' + h + ' ' + g.mark + '!=' + pp.keyOf[h]); }));
     left += r.left.length; r.left.forEach(l => { if (r.groups.some(g => g.doors.indexOf(l.handle) >= 0)) leftTagged++; }); });
   const leftW = {}; A.forEach(({ r }) => r.left.forEach(l => { leftW[l.width] = (leftW[l.width] || 0) + 1; }));
-  check('W1[' + name + ']', 'each door matching one row by width is proposed that row, = the model\'s own tag where the model tags it', prop > unjudged && !wrong.length, `rows=${rows.length} plan_doors=${A.reduce((n, x) => n + x.pp.D.doors.length, 0)} model_tagged=${keyed} proposed=${prop} judged=${prop - unjudged} unjudged(no model tag)=${unjudged} wrong=${wrong.length} refused(rows share a width)=${A.reduce((n, x) => n + x.r.refused.length, 0)} groups=${JSON.stringify(A.flatMap(x => x.r.groups.map(g => g.mark + ':' + g.doors.length)))} ${wrong.slice(0, 3).join(' ')}`);
+  // §NIGHTLY 2026-12-14 (bim-ootb #4036, SPEC_SHEETS §10.36): HHSM2's door types now carry their own sill and frame ("76 x 2.26 [760x2260 S150 F-125.5]" and "... [S100 F-75.5]"), so the two commonest widths have two rows each and the rule REFUSES them
+  // (W3's own falsifier, by design); the 17 doors still proposed carry no model tag. A set that judges nothing says nothing: VACUOUS, never a FAIL and never a PASS; the run is INCONCLUSIVE when NO set judged (exit 2).
+  if (prop - unjudged === 0 && !wrong.length) { vacuous++; say('§VACUOUS W1[' + name + '] proposed=' + prop + ' but none carries a model tag to be judged against (rows sharing a width refuse: ' + A.reduce((n, x) => n + x.r.refused.length, 0) + ' doors); this set judges nothing here'); } else { judgedSets++;
+  check('W1[' + name + ']', 'each door matching one row by width is proposed that row, = the model\'s own tag where the model tags it', prop > unjudged && !wrong.length, `rows=${rows.length} plan_doors=${A.reduce((n, x) => n + x.pp.D.doors.length, 0)} model_tagged=${keyed} proposed=${prop} judged=${prop - unjudged} unjudged(no model tag)=${unjudged} wrong=${wrong.length} refused(rows share a width)=${A.reduce((n, x) => n + x.r.refused.length, 0)} groups=${JSON.stringify(A.flatMap(x => x.r.groups.map(g => g.mark + ':' + g.doors.length)))} ${wrong.slice(0, 3).join(' ')}`); }
   check('W2[' + name + ']', 'a door matching no row by width is left, with its width, never proposed', leftTagged === 0, `left=${left} widths=${JSON.stringify(leftW)}`);
   const top = rows.map(r => ({ r, n: A.reduce((n, x) => n + x.r.groups.filter(g => g.mark === r.mark).reduce((k, g) => k + g.doors.length, 0), 0) })).sort((a, b) => b.n - a.n)[0];
   const F = run(rows.concat([{ mark: 'TWIN-OF-' + top.r.mark, w: top.r.w }])), fr = F.reduce((n, x) => n + x.r.refused.filter(z => z.marks.indexOf('TWIN-OF-' + top.r.mark) >= 0).length, 0), fp = F.reduce((n, x) => n + x.r.groups.filter(g => Number(g.w) === Number(top.r.w)).reduce((k, g) => k + g.doors.length, 0), 0);
@@ -85,4 +88,4 @@ dbs.forEach(db => {
     check('W5[page ' + path.basename(dbs[0], '.db') + ']', 'one PR-TAG-WIDTH row per schedule mark; one click per row tags its doors; every plan ends with the model\'s tag count', rows.length > 0 && clicks === rows.length && ng === nw && !errs.length,
       `rows=${JSON.stringify(rows)} clicks=${clicks} tags=${ng} model=${nw} logs=${tlog.length} page_errors=${errs.length}`);
   } finally { await br.close(); srv.close(); }
-})().then(() => { say('SUMMARY fail=' + fail); process.exit(fail ? 1 : 0); }).catch(e => { say('FATAL ' + e.message); process.exit(1); });
+})().then(() => { say('SUMMARY fail=' + fail + ' judgedSets=' + judgedSets + ' vacuousSets=' + vacuous); if (!fail && !judgedSets) { say('§VACUOUS W1: no set judged a proposal against a model tag (INCONCLUSIVE)'); process.exit(2); } process.exit(fail ? 1 : 0); }).catch(e => { say('FATAL ' + e.message); process.exit(1); });

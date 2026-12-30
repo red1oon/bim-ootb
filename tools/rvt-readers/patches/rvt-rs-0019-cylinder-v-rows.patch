@@ -1,0 +1,43 @@
+# ⚠ DO NOT REMOVE — patch 0019 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005, 0014 and 0017 (same file, other lines).
+# WHAT:  research/native_saved_mesh.rs, two places that must stay equal: `cylinder_face_with_shared_edges` (the grid of a cylinder face whose
+#        outline runs round its UV box) and `refined_plane_edge` (the flat face beside it, which takes the cylinder's rows for their shared
+#        edge). The rows ALONG the axis were one a foot (`CylinderTessellationProfile::max_v_edge`) plus the outline's own points; they are
+#        now the outline's own points only. The steps ROUND the axis, the strip path and the band path are not touched.
+# WHY:   a cylinder is straight along its axis: a row there adds triangles and no shape. A round cable tray run of 31.8 m held 13,532
+#        triangles where Revit's own body has 108.
+# MEASURED (at ba1790f9f, 19 models): 7,392 bodies take 4.45 million fewer triangles, each the same surface within the rounding of the file's
+#        coordinates (0.0014 mm).
+# TEST:  viewer/tests/witness_rvt_cyl_v_rows.py (W-RVT-CYL-V-ROWS), on a public sample; upstream bans new unit tests (CONTRIBUTING.md).
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index fbacf4f..1829499 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -1125,10 +1125,12 @@ fn refined_plane_edge(
+                 .asin())
+         .min(std::f64::consts::FRAC_PI_2);
+         let us = tessellation_axis(min[0], max[0], step, mesh.trim_uv.iter().map(|p| p[0]))?;
++        // bim-ootb patch 0019: the cylinder's rows along its axis are its outline's
++        // own points (see `cylinder_face_with_shared_edges`); the two must stay equal.
+         let vs = tessellation_axis(
+             min[1],
+             max[1],
+-            profile.max_v_edge,
++            max[1] - min[1],
+             mesh.trim_uv.iter().map(|p| p[1]),
+         )?;
+         let eval = Box::new(move |uv: [f64; 2]| {
+@@ -3966,10 +3968,12 @@ fn cylinder_face_with_shared_edges(
+         trim_uv.iter().map(|p| p[0]),
+     )
+     .context("cylinder tessellation grid too large")?;
++    // bim-ootb patch 0019: a cylinder is straight along its axis, so a row there adds
++    // triangles and no shape: the rows are the outline's own points, not one a foot.
+     let v_values = tessellation_axis(
+         trim_min[1],
+         trim_max[1],
+-        profile.max_v_edge,
++        trim_max[1] - trim_min[1],
+         trim_uv.iter().map(|p| p[1]),
+     )
+     .context("cylinder tessellation grid too large")?;

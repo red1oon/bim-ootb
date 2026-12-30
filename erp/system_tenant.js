@@ -75,5 +75,6 @@
     return n;
   }
 
-  global.SystemTenant = { ensure: ensure };
+  var API = { ensure: ensure };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else global.SystemTenant = API;
 })(typeof window !== 'undefined' ? window : this);
