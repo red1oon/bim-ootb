@@ -86,8 +86,9 @@ as shown in early rvt film"*.
   one; the mesh distance only where it states none; no figure and no body = INCONCLUSIVE.
 - The school: 67 rooms read from the `.rvt`; the walk fills only the rooms that hold none of a kind (decision 15).
   It has no Revit export, so its rooms are not judged by a second source: say so, do not claim a figure.
-- Open: 16 of Jebel Architecture's 62 rooms differ from Revit's figure. Mesh and record agree with each other;
-  Revit 2026 recomputed the rooms when it opened the 2025 file. Counted apart as "stored room differs", candidate.
+- Open: 16 of Jebel Architecture's 62 rooms differ from Revit's figure. Mesh and record agree with each other.
+  "Revit 2026 recomputed them on opening the 2025 file" is WITHDRAWN: Revit 2025's own export gives the same cell for
+  all 97 spaces (§RVT-REF-BOARD (a)). Counted apart as "stored room differs"; cause open.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-30)
@@ -117,7 +118,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 2. Move the pin, step 3 (§RVT-PIN-1778255E): cut the seven changes as patch files, wasm, witnesses. Makes the bench live.
 3. Beams: the 38 lost by the pin move (upstream's 0006 with its two checks); the 300 off on a held-out sample (live too).
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
-5. The seven private models against their Revit-2025 referee (§RVT-REF-BOARD (a)).
+5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
 **B. What Revit shows and its export leaves out**
 7. The imported CAD drawing (a site's roads): drawn from its symbol's saved graphics (§RVT-IMPORT-SYMBOL).

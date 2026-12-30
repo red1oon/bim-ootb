@@ -1471,3 +1471,18 @@ changes, so every user is asked once more: by design (a changed text re-asks).
 Witness: W-RVT-AFFIRM as it stands, its three breaks each exit 1, plus one new check that can fail: the box shows the
 four lines as four list items and the statement, read from the DOM, equal to the module's text. Then every witness
 that names the file, and `code-facts check --ci`.
+
+### §RVT-REF-BOARD (a) RESULT: the seven private models against Revit 2025's own export
+7 of 7 referees dumped and boarded (`§BOARD_HARD verdict=PASS` each), the SAME `u7` outputs on both sides.
+Log: private `runs/back_on_ubuntu/refboard.log`, `ref25_tally.log`.
+| | against Revit 2026's export | against Revit 2025's export |
+|---|---|---|
+| elements | 14,265 | 14,260 |
+| right | 13,638 | 13,647 |
+Five models give the same count to the element (AG, EL, LC, HV, PL). Architecture +7 (3 roofs, 2 members, 1 plate,
+1 wall leave `hidden` or `off`), Structure +2 (walls); nothing moves the other way. The 5 elements only the 2026 export
+holds are 4 curtain-wall members and 1 panel on Architecture: the parts Revit 2026 made on opening the 2025 file, as
+read on 2026-12-23. The grid-line difference is not an element of the board.
+**So the release of the referee is not a cause of the gap** (9 of 14,265). And a candidate is withdrawn by it: the
+16 rooms of Architecture that differ from Revit's figure were put down to "Revit 2026 recomputed the rooms"; the 2025
+export gives the same cell and the same volume cell for all 97 spaces, so the upgrade did not make that difference.
