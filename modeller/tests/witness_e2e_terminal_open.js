@@ -50,6 +50,7 @@
  *   T7 WALL-CLOCK — logs the ACTUAL measured open time with generous headroom (not an invented tight bound).
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -54,7 +54,7 @@
       const bar = document.getElementById('bar'), W = window.innerWidth; let topRow = 0, railLeft = W;
       if (bar) for (const b of bar.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(b).display === 'none') continue;
         if (r.right < W - 40) topRow = Math.max(topRow, r.bottom); else railLeft = Math.min(railLeft, r.left); }
-      const top = Math.round(Math.max(64, topRow + 8)), right = Math.round(W - railLeft + 8);
+      const top = Math.round(Math.max(64, topRow + 8, (+document.body.dataset.top || 0) + 8)), right = Math.round(W - railLeft + 8);
       this.el.style.top = top + 'px'; this.el.style.right = right + 'px'; this.el.style.maxHeight = 'calc(100vh - ' + (top + 90) + 'px)';
       console.log(TAG + ' placed top=' + top + ' right=' + right + ' (top row bottom ' + Math.round(topRow) + ', right rail left ' + Math.round(railLeft) + ')');
     },

@@ -54,7 +54,7 @@
       const bar = document.getElementById('bar'), row = document.getElementById('dim-row'), after = document.getElementById('b-wall');
       const css = 'pointer-events:auto;width:58px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none';
       const inp = (id, ph, title) => { const e = document.createElement('input'); e.id = id; e.type = 'number'; e.step = '0.05'; e.placeholder = ph; e.title = title; e.style.cssText = css; e.style.display = 'none'; row.appendChild(e); return e; };
-      const btn = (id, title, onclick) => { const b = document.createElement('button'); b.id = id; b.title = title;
+      const btn = (id, title, onclick) => { const b = document.createElement('button'); b.id = id; b.title = title; b.dataset.group = 'build'; b.dataset.ctx = '1';
         b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/></svg><span></span>';
         b.style.display = 'none'; b.onclick = onclick; return b; };
       const mode = btn('b-wallmode', 'Shape: Line, Polyline, Rectangle or Arc for a wall; Outline, Rectangle or Pick walls for a slab or roof (click to change)', () => this.cycleMode());

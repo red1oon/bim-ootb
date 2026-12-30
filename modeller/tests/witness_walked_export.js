@@ -17,6 +17,7 @@
 //   X11 P-X IFC open (Duplex-IFC row): same rule - the opened DB's own non-ARC bodies (page-side SQL on __dwBuf) are exported, ARC unchanged
 //   X10 (M3B_HEAVY=1 only, Hospital_ARC 7,471 STR rows): opening adds no scene mesh / op-log row, carried rows = DB truth, heap + vertex cost on the § line
 // Local material: the CLI-marked shed set (SHED_MARKED_DIR). Absent -> INCONCLUSIVE. M3_MAIN_IFC=<file> serves that file as modeller/bonsai_ifc.js (run the witness against main's writer = the baseline FAIL).
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), NM = path.join(process.env.HOME, 'bim-compiler', 'node_modules');

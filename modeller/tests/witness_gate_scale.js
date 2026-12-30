@@ -11,6 +11,7 @@
  *   S4 NOT-VACUOUS     — the Terminal 100-moved case has ≥1 RED and ≥1 ORANGE (else INCONCLUSIVE, not PASS).
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..');

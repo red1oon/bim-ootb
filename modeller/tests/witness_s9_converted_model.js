@@ -10,6 +10,7 @@
 // Local material: the CLI-marked Shed set (SHED_MARKED_DIR); absent -> INCONCLUSIVE, nothing judged. Throw-away headless profile, software GL.
 // Usage: SHED_MARKED_DIR=<dir of the 9 marked sheets> node modeller/tests/witness_s9_converted_model.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), MARKED = process.env.SHED_MARKED_DIR || path.join(os.homedir(), 'Videos/dxf2bim_film_work/why/cli/marked'), BREAK = process.env.S9_CONV_BREAK === '1', log = console.log;

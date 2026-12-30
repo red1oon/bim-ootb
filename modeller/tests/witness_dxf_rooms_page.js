@@ -5,6 +5,7 @@
 // F (falsifier) the untouched sheets: none of the test rings; only the sample's own (since #3916) inferred rooms.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_rooms_page.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), SAMPLE = path.join(ROOT, 'samples', 'german_house_scan');

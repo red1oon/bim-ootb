@@ -362,12 +362,16 @@
     var b = document.createElement('div'); b.id = 'team-people'; b.style.cssText = 'position:fixed;top:64px;left:8px;z-index:42;width:min(360px,92vw);max-height:60vh;overflow:auto;box-sizing:border-box;padding:12px;border-radius:12px;background:#fff;color:#1d1d1f;font:14px/1.45 system-ui,sans-serif;display:none';
     peopleBox = b; document.body.appendChild(b);
   }
-  // the People popover hangs under the Team icon (§15.15.1); a "Team settings" link reaches the panel (start / join / avatar / setup)
+  // the People popover stands at the Team icon (§15.15.1); a "Team settings" link reaches the panel (start / join / avatar / setup)
   async function togglePeople() {
     ensurePeopleUi(); var b = peopleBox; if (!b) return;
     if (b.style.display !== 'none') { b.style.display = 'none'; return; }
-    var ic = $('b-teams'), r = ic ? ic.getBoundingClientRect() : { left: 8, bottom: 56, width: 0 }, w = Math.min(360, global.innerWidth * 0.92);
-    b.style.top = Math.round(r.bottom + 8) + 'px'; b.style.left = Math.max(8, Math.min(global.innerWidth - w - 8, Math.round(r.left + r.width / 2 - w / 2))) + 'px'; b.style.display = 'block';
+    var ic = $('b-teams'); if (ic && !ic.getClientRects().length) ic = document.querySelector('#rl [data-press="b-teams"]');   // folded, or on the ribbon
+    var r = ic ? ic.getBoundingClientRect() : { left: 8, bottom: 56, width: 0 }, w = Math.min(360, global.innerWidth * 0.92);
+    // beside the icon where there is room; else under it, or above it when it stands low: always whole on the screen
+    var H = global.innerHeight, side = r.left - w - 16 >= 0, low = r.bottom > H / 2, edge = side ? (low ? H - r.bottom : r.top) : (low ? H - r.top + 8 : r.bottom + 8);
+    b.style.top = low ? 'auto' : Math.round(Math.max(8, edge)) + 'px'; b.style.bottom = low ? Math.round(Math.max(8, edge)) + 'px' : 'auto'; b.style.maxHeight = Math.round(Math.min(0.6 * H, H - Math.max(8, edge) - 8)) + 'px';
+    b.style.left = Math.round(side ? r.left - w - 8 : Math.max(8, Math.min(global.innerWidth - w - 8, r.left + r.width / 2 - w / 2))) + 'px'; b.style.display = 'block';
     try { await refreshPeople(); } catch (e) {} if (!pview) b.innerHTML = '<div style="color:#666">Press Visit first — people appear after your first Visit.</div>';
     if (!b.querySelector('#tp-settings')) b.insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><a id="tp-settings" href="#" style="line-height:44px">Team settings (avatar, setup)</a></div>');
     var a = b.querySelector('#tp-settings'); if (a) a.onclick = function (e) { e.preventDefault(); b.style.display = 'none'; if (global.TeamPanel) global.TeamPanel.open(); };

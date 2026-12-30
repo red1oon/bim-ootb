@@ -13,6 +13,7 @@
 //   RED        the same .db cut to half its bytes must NOT reach ready
 // usage: RVT_FILE=<file.rvt> OUTDIR=<dir> [VAULT_BIN= RVTIO_NONET=] [HB_HEAP_MB=8192] node modeller/tests/witness_rvt_savedb_reopen_ui.js > log 2>&1
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process'), net = require('net');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), RVT = process.env.RVT_FILE || '', H = process.env.HOME, OUT = process.env.OUTDIR || path.join(H, '.cache/rvt_bridge/runs/savedb_reopen');

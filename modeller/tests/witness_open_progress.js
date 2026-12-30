@@ -16,6 +16,7 @@
  * RED control: ROOT = a checkout of main before the change (no indicator: O1 fails). USE: node modeller/tests/witness_open_progress.js [ROOT]
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..')), T = '§OPEN-PROGRESS-W ';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.db': 'application/octet-stream', '.ifc': 'application/x-step', '.data': 'application/octet-stream' };

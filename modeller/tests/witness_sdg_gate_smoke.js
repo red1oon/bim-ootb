@@ -5,6 +5,7 @@
  * SECONDARY to the node value witness W-SDG-GATE.
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 var http = require('http'), fs = require('fs'), path = require('path');
 var { chromium } = require('playwright');
 var ROOT = path.join(__dirname, '..', '..');

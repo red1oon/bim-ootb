@@ -11,6 +11,7 @@
  * Serves viewer/ + the repo modeller/ residents (the live ../modeller/<db> playground).
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 var http = require('http'), fs = require('fs'), path = require('path');
 var { chromium } = require(path.join(process.env.HOME, 'bim-ootb', 'tests', 'node_modules', 'playwright'));   // absolute — no NODE_PATH dependency (same pattern as witness_dw_pixelprobe's puppeteer)
 

@@ -16,6 +16,7 @@
  * Usage: NODE_PATH=<dir with better-sqlite3> [BASE=<a modeller dir before D59>] [BROWSER=1] node modeller/tests/witness_dxf_wall_line.js /tmp/db2/DXARC.db
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http'), crypto = require('crypto'), M = path.join(__dirname, '..'), hashHex = s => crypto.createHash('sha256').update(s).digest('hex');
 const Database = require(path.join(process.env.HOME, 'bim-compiler/node_modules/better-sqlite3'));
 let fail = 0, judged = 0; const say = s => console.log(s), check = (id, issue, ok, d) => { judged++; if (!ok) fail++; say((ok ? 'PASS ' : 'FAIL ') + id + ' | ' + issue + ' | ' + d); };

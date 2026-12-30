@@ -116,7 +116,7 @@ function contrastProbe(bgHex, alphaOverride) {   // the same maths as viewer/tes
     const m5 = await pg.evaluate(keyRows => {
       const SC = { 'b-fit': 'F', 'b-insert': 'R', 'b-del': 'Del', 'b-move': 'M', 'b-open': 'O', 'b-export': 'E', 'b-2d': 'D' };   // modeller.html SHORTCUTS
       const rows = [...document.querySelectorAll('#cmd-palette .cmd-row')].map(r => ({ t: r.textContent.replace(/\s+/g, ' ').trim(), k: (r.querySelector('kbd') || {}).textContent || '' }));
-      const tools = [...document.querySelectorAll('#bar button')].filter(b => b.querySelector('.ic') && b.style.display !== 'none' && b.id !== 'm-help')
+      const tools = [...document.querySelectorAll('#bar button')].filter(b => b.querySelector('.ic') && b.style.display !== 'none' && b.id !== 'm-help' && !b.dataset.head)
         .map(b => { const s = b.querySelector('span'); return { id: b.id, name: s ? s.textContent.trim() : (b.title || b.id), key: SC[b.id] || '' }; });
       const miss = tools.filter(x => !rows.some(r => r.t.indexOf(x.name) === 0 && r.k === x.key)).map(x => x.id + '"' + x.name + '"' + x.key);
       const kmiss = keyRows.filter(([n, k]) => !rows.some(r => r.t.indexOf(n) === 0 && r.k === k)).map(([n, k]) => n + ' ' + k);

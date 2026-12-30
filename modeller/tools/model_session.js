@@ -14,6 +14,7 @@
 //   node model_session.js close [discard=Y]             stop the session; it saves first when the model changed and a file is known, and refuses when it changed and no file is known
 // stdout: JSON only. Exit 0 ok · 3 refused (a rule said no) · 1 failed. The port binds 127.0.0.1 only and every request carries the token.
 'use strict';
+require('./tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), crypto = require('crypto'), os = require('os'), { Buffer } = require('buffer');
 const BRK = process.env.MODELSES_BREAK || '';   // W-MODEL-SESSION falsifiers: notype | stale | nounder · W-MODEL-SAVE: nofile | closedrops
 const STATE = path.resolve(process.cwd(), '.model_session.json'), ROOT = path.join(__dirname, '..', '..');

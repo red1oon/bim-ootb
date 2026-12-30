@@ -19,6 +19,7 @@
  * Input: the CLI-marked shed set (SHED_MARKED, default ~/Videos/dxf2bim_film_work/why/cli/marked); missing -> MISSING input (exit 2). P2 models: IFC_MODELS (colon-separated paths) else the built-in list; a missing file is reported SKIPPED.
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os');
 const M = path.join(__dirname, '..'), C = require(path.join(M, 'dxf2bim_cli.js')), AN = require(path.join(M, 'dxf2analytical.js')), LS = require(path.join(M, 'load_summary.js'));
 const MK = process.env.SHED_MARKED || path.join(os.homedir(), 'Videos', 'dxf2bim_film_work', 'why', 'cli', 'marked');

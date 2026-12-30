@@ -17,6 +17,7 @@
  * Every verdict line prints INCONCLUSIVE when nothing was judged.
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const path = require('path'), http = require('http'), fs = require('fs'), { execSync } = require('child_process');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), sleep = (ms) => new Promise(r => setTimeout(r, ms));

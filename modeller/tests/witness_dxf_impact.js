@@ -19,6 +19,7 @@
  * Input: the CLI-marked shed set (SHED_MARKED, default ~/Videos/dxf2bim_film_work/why/cli/marked); missing -> §SKIP.
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os');
 const MOD = f => require(path.join(__dirname, '..', f));
 const M = path.join(__dirname, '..'), C = require(path.join(M, 'dxf2bim_cli.js'));

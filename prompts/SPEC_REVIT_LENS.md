@@ -56,7 +56,7 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - **No Autodesk artwork, logo or product name in the interface.** The switch may be labelled by what it is ("Revit-style layout").
 - **Weight:** the lens loads nothing at page start; its table and code load when it is switched on. Bytes added are logged in a `§` line.
 
-## §4c The ribbon is a WHOLE face: NEXT SLICE (owner 2026-12-30, evening; nothing of it built)
+## §4c The ribbon is a WHOLE face (owner 2026-12-30, evening; point 1 and the switch are specified in §4d, points 2 and 3 are not)
 > *"i thought that when Ribbon is ON, our pill tray be OFF. It is like a UI lens toggle, that governs also the Outliner."* · *"And we put a red pill icon (actual red/blue pill which we have earlier days) at some convenient corner to toggle back"*
 **One grouping, two faces: DECIDED** (owner, same evening: *"We can also layer our pill tray someone following theirs. But if there is a middle ground as there are other popular usage such as FreeCAD etc"*; to the six groups, the order and "before the films": *"Yes, then resume in new session"*).
 Each tool gets its group ONCE, in one table both faces read. Pill OFF: six round buttons, each fanning out its tools (the open group stays open while one works; shortcuts unchanged). Pill ON: the same tools under Revit's names and tabs.
@@ -82,21 +82,42 @@ To place while building (not in the table shown to him): Sketch, Extrude, Constr
 **The switch is the red and blue pill** (`viewer/redpill.png`, the old one; redrawn as SVG, the picture is 40 px wide), one place for both ways: the bottom right corner, where `#m-dots` is now. It takes the place of the square "Ribbon" button. The ERP and the Viewer use the same pill for "Zoom Across" and two pages for the way
 home: here it says "Switch layout" on hover. **Witness (to be written, red first):** ON: no button of the tray is visible and EVERY one of them can still be reached (counted from `#bar`, not from a list); the pill is visible and one click brings our face back exactly; OFF: as today.
 
+## §4d The six groups and the pill, as built (specified before the code, 2026-12-30)
+**The group stands on the button, once:** `data-group="file|build|change|view|fill|share"` on each button of `#bar` in `modeller.html`. Both faces read that; there is no second list. A button that shows only while a tool runs also carries `data-ctx`.
+| placed while building (not in the table shown to the owner) | group |
+|---|---|
+| Sketch, Extrude, Constraint, the shape and slab-kind buttons of the drawing tools, LOD | Build |
+| drag a fixture, Clear, Apply (fillet) | Change |
+| Grid on / off | View |
+| Sweep run | Fill |
+| Language, Sound, Guide (the settings and the book, as a File menu holds them) | File |
+| Help | stands alone (`data-group="help"`), always in sight |
+
+**Pill OFF, `modeller/tool_rail.js`** (takes the rail out of `modeller.html`): six round heads down the right edge, File at the top, Help and the pill under them. A click on a head opens its tools directly below it, in the same column; one group is open at a time, a second click closes it, the choice is kept on the machine; the first time File is open (Open is what an empty page needs).
+A running tool's own button (`data-ctx`) opens its group when it appears, so it is never out of sight. A folded tool is hidden by a class, never by `style.display`: that still means "not available now" to the rest of the page. Shortcuts and Help press a folded tool as before.
+**The switch, `#m-pill`:** the red and blue pill, drawn as SVG, bottom right, in the place of `#m-dots`, which goes with the square "Ribbon" button. The rail no longer closes as a whole: folded it is seven buttons.
+**Pill ON:** `#bar` is hidden whole. (a) The quick row before the tabs: Home, Open, Save, Undo, Redo, view, Section. (b) One tab of our own, `DAGeVu`, after Autodesk's: every button of `#bar` that neither the quick row nor a lit row of an openable tab presses, in panels by group; filled from `#bar` at each drawing. (c) The panel "Running tool", first on whatever tab is open, while a `data-ctx` button is shown.
+These buttons mirror ours (name, icon, on, off) and press ours. They are no rows of the table and are not in "X of N".
+**Witness W-TOOL-GROUPS** (`modeller/tests/witness_tool_groups.js`), ISSUE: "the tools are 36 unnamed circles, and with the ribbon on they are there twice". Counted from `#bar`:
+G1 every button has a group that exists · G2 the closed face: only the heads, Help and the pill are in sight; each head, clicked, shows exactly its own tools, each answering at its own middle, and folds the others · G3 a tool started from elsewhere shows its own buttons · G4 pill ON: no button of the tray in sight, and EVERY one of them that is available can be pressed on the ribbon (its real click handler is reached, X of N) ·
+G5 a running tool's buttons are on the ribbon · G6 one click on the pill brings our face back exactly · G7 the pill is clear of everything in both faces. VACUOUS (INCONCLUSIVE) when `#bar` is empty. Red control `GROUPS_BREAK=1`: a button with no group is added.
+**Tests that click a tool** go through `modeller/tests/tool_click.js`: as a person does, it opens the tool's group first, by a real click on its head.
+
 ## §4a The first slice's screen (Architecture), specified 2026-12-30
-- **Switch:** one new round button in our toolbar, "Ribbon layout" (a plain name: no product name, §8.1 stays open), also `?lens=revit`; remembered on the machine. `modeller/revit_lens.js` and the table load at the first switch-on, not before.
+- **Switch:** the red and blue pill (§4d), also `?lens=revit`; remembered on the machine. `modeller/revit_lens.js` and the table load at the first switch-on, not before.
 - **The ribbon** lies across the top: the row of tabs, then the panels of the open tab, buttons in the picture's order and sizes, the panel's title under it. Icons: Lucide (ISC), the set the Modeller's buttons already use.
 - **Three looks:** lit (have) · lit with an amber mark (partly) · grey (none). Hover says the name and the one line `does`. A click on grey puts that line in the status bar and does nothing else. A drop-down opens its entries under it.
 - **A lit button presses OUR button** and sets its kind; no second way into a tool. If our button is off (nothing selected), the ribbon's is off too and says what is needed.
 - **The other tabs** are shown in order, grey, not openable: "not compared yet: N commands". They open when judged.
 - **The count** at the right of the tabs: "Architecture: H done, P partly, of N".
-- **What stands at the top of the screen today** (Outliner, tool rail, side panels) starts below the ribbon while the lens is on, and returns when it is off.
+- **What stands at the top of the screen today** (Outliner, side panels; the tool tray is hidden, §4d) starts below the ribbon while the lens is on, and returns when it is off.
 
 ## §4b Revit's 12 parts of the screen, and what the Modeller shows in each role today (read in the code 2026-12-30; a map, not yet rows of the table)
 | part (Autodesk's order) | in the Modeller | where | state |
 |---|---|---|---|
 | Revit Home | the start page with the buildings, the Home button | `#b-home` in `modeller.html` | partly: another page |
 | File tab | Open, Save, Export, each a round button | `#b-open`, `#b-save`, `#b-export` | partly: three buttons, no menu |
-| Quick Access toolbar | the tool rail at the right edge; not the user's to change | `#bar`, `#m-dots` | partly |
+| Quick Access toolbar | with the ribbon on: the quick row before its tabs; not the user's to change | `revit_lens.js` `QUICK` | partly |
 | InfoCenter | the Help panel with its search | `common/help/help_panel.js` | partly |
 | Options Bar | the typed fields of the running tool (thickness, height, level, top), at the bottom left | `#dim-row`, `designer_wall.js` `_mkUi` | have: another place on the screen |
 | Type Selector | the type list among those fields, and "change type" on a selected element | `#dim-wall-type`, `#dim-retype` | partly |
@@ -125,9 +146,10 @@ Next slice of the screen: move the first two that only need another place (Optio
 3. ✅ **The 12 parts mapped** (§4b).
 4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 14 / 0 (`LENS_BREAK=1`: 3 fail).
    How strict: `have` only where our tool does the command's main act with no named lack (Wall: Architectural, Structural Column, Floor: Architectural). Everything with a lack is `partly` and names it.
-5. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+5. ✅ **The whole face** (§4d, 2026-12-30): six groups, the pill as the switch, the tray gone while the ribbon is on. W-TOOL-GROUPS 14 / 0 (`GROUPS_BREAK=1`: red), W-REVIT-LENS 14 / 0. Of the 37 tools in sight with no tool running: 5 in the quick row, 9 on Architecture, 23 on our own tab (`DAGeVu`): that 23 is what point 3 of §4c brings down.
+6. ▶ **Next:** the Outliner as Project Browser (§4c, 2); then the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
    **Not done in this slice:** the ribbon's words and the button's title are English only; `shortcut` is empty (§2a); on a screen narrower than the ribbon its panels scroll sideways.
-6. Each new Modeller tool, in any lane, sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
+7. Each new Modeller tool, in any lane, gets its group (`data-group` on its button, `data-ctx` if it shows only while a tool runs) and sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
 
 ## §7 Not in this lane
 - Reading or writing `.rvt` (the rvt lane; `prompts/RVT_LANE.md`). The lens does not wait for it and is not judged by it.
@@ -135,6 +157,6 @@ Next slice of the screen: move the first two that only need another place (Optio
 - Revit's dialogs, family editor and add-in API as such: rows, grey, until a lane takes one.
 
 ## §8 Open, to ask the owner ONE at a time (not asked yet)
-1. The name shown: built as "Ribbon layout", no product name anywhere on the page. Whether it may be named after Revit on the public site waits for the legal check of §0.
+1. The name shown: built as "Switch layout" on the pill, no product name anywhere on the page. Whether it may be named after Revit on the public site waits for the legal check of §0.
 2. After Architecture, which tab next (the session's advice: Modify, where Move, Copy, Rotate, Align, Trim and Split are).
 3. Whether a grey command may link to the guide of our nearest tool.
