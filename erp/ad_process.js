@@ -385,13 +385,15 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
 
   // ── Read the AD rows for a process: header + ordered params (the ProcessInfo source). ─────────────────
   function readProcess(db, ad_process_id) {
-    var p = db.prepare('SELECT ad_process_id,value,name,classname,isreport,procedurename,jasperreport,ad_reportview_id FROM ad_process WHERE ad_process_id=?').get(ad_process_id);
+    var p = db.prepare('SELECT * FROM ad_process WHERE ad_process_id=?').get(ad_process_id);
     if (!p) throw new Error('no ad_process row for ' + ad_process_id);
-    var paras = db.prepare('SELECT name,columnname,ismandatory,ad_reference_id,isrange,defaultvalue,seqno,ad_val_rule_id,ad_reference_value_id,description,help,entitytype FROM ad_process_para WHERE ad_process_id=? ORDER BY seqno').all(ad_process_id);
+    var paras = db.prepare('SELECT * FROM ad_process_para WHERE ad_process_id=? ORDER BY seqno').all(ad_process_id);
+    paras = paras.filter(function (r) { return String(r.isactive == null ? 'Y' : r.isactive).toUpperCase() !== 'N'; });   // ProcessParameterPanel.java:273 p.IsActive='Y'
     return {
       AD_Process_ID: p.ad_process_id, value: p.value, name: p.name,
       classname: p.classname || '', isReport: p.isreport === 'Y',
       jasperReport: p.jasperreport, ad_reportview_id: p.ad_reportview_id,
+      showHelp: p.showhelp || '', description: p.description || '', help: p.help || '',
       paras: paras.map(function (r) {
         return {
           name: r.name, columnName: r.columnname, mandatory: r.ismandatory === 'Y',
@@ -404,6 +406,10 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       })
     };
   }
+
+  // startsByItself — AbstractProcessDialog.init :254-280 (the menu's ProcessDialog and a window button's ProcessModalDialog alike): ShowHelp S runs silently with the defaults, N runs when it has no
+  // parameters, anything else asks first.
+  function startsByItself(proc) { return proc.showHelp === 'S' || (proc.showHelp === 'N' && !proc.paras.length); }
 
   // resolveClassname — ProcessUtil:157-162 semantics: a non-blank classname is used as-is; a BLANK classname
   // on a report proc falls back to a synthesized report key (the JASPER_STARTER analogue) so the receipt
@@ -1374,7 +1380,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     genShipmentLines: genShipmentLines, SHIPMENT_SPEC: SHIPMENT_SPEC,
     registerInvoiceGenerate: registerInvoiceGenerate, invoiceGenGate: invoiceGenGate,
     genInvoiceLines: genInvoiceLines, INVOICE_SPEC: INVOICE_SPEC,
-    readProcess: readProcess, resolveClassname: resolveClassname,
+    readProcess: readProcess, startsByItself: startsByItself, resolveClassname: resolveClassname,
     pinstanceList: pinstanceList, paramsToParas: paramsToParas, parasToParams: parasToParams, lastRunLabel: lastRunLabel,   // §UDP-2
     validateParams: validateParams, dispatch: dispatch,
     pickUsedProcesses: pickUsedProcesses,

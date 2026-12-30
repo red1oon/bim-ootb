@@ -57,7 +57,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await hc('#idmp-content [data-proc-btn="CreateLinesFrom"]'); await pg.waitForSelector('#idmp-infowin .idmp-dlg');
     const ordOpt = await pg.$$eval('#idmp-infowin select[data-col="C_Order_ID"] option', x => x.map(y => y.value)); if (ordOpt.indexOf(String(po.i)) < 0) throw new Error('order not offered to the receipt');
     await pg.selectOption('#idmp-infowin select[data-col="C_Order_ID"]', String(po.i)); await hc('#idmp-infowin [data-act="refresh"]'); await pg.waitForTimeout(800);
-    await pg.check('#idmp-infowin input[data-pick="0"]'); await hc('#idmp-infowin [data-infoproc]'); await pg.waitForSelector('#idmp-procdlg'); await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500);
+    await pg.check('#idmp-infowin input[data-pick="0"]'); await hc('#idmp-infowin [data-infoproc]'); 
     if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]');
     await pg.waitForTimeout(1200); await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
     const rch = (await tip("SELECT docstatus AS s FROM m_inout WHERE m_inout_id=" + rc.id))[0], rl = await tip("SELECT m_inoutline_id AS id, movementqty AS q, c_orderline_id AS ol FROM m_inoutline WHERE m_inout_id=" + rc.id);
@@ -87,8 +87,8 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await pg.check('#idmp-infowin input[data-pick="0"]'); G();
     await pg.fill('#idmp-infowin tbody tr:first-child [data-edit="Qty"]', '4'); G();
     await hc('#idmp-infowin [data-infoproc]'); await pg.waitForTimeout(1500);
-    const dlg = await pg.waitForSelector('#idmp-procdlg', { timeout: 10000 }).then(() => true, () => false);
-    if (dlg) { await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500); if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]'); }
+    if (await pg.$('#idmp-procdlg [data-proc-run]')) throw new Error('a parameter dialog came up: ShowHelp S starts silently (§LF-PROCDLG)');
+    { if (await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false)) await hc('#idmp-procdlg [data-procdlg-ok]'); }
     await pg.waitForTimeout(1500); counting = false;
     const hdr = (await tip("SELECT c_order_id AS o, docstatus AS s FROM c_invoice WHERE c_invoice_id=" + inv.id))[0];
     const lines = await tip("SELECT c_invoiceline_id AS id, qtyinvoiced AS q, m_inoutline_id AS iol, c_orderline_id AS ol, priceactual AS pa FROM c_invoiceline WHERE c_invoice_id=" + inv.id);
