@@ -215,7 +215,7 @@ async function initViewer() {
         // dep (see its own header) — safe alongside room_graph.js's lazy-load discipline. Must load
         // BEFORE door_real_position.js (soft dependency, but load order avoids the first-call lazy-
         // require race that file's own header explains).
-        '../modeller/real_geometry.js?v=d0fc48a7',
+        '../modeller/real_geometry.js?v=3221444f',
         // G8g2 (bim-compiler MODELLER_MASTER §RVT-TOUR FIXES): the per-storey walkable raster BUILDER (the one the offline script also uses); go_there.js runs it once for a
         // building opened from an IFC / .rvt, which has no storey_walkable_raster, so "walk there" finds an entrance door. After storey_raster.js + real_geometry.js.
         '../common/storey_raster_build.js?v=a2b1ee73',

@@ -321,6 +321,7 @@
     var slide = (geomIdx.table && !rest) ? _slideTables(db) : { hosts: {}, openings: [] }, slideSeeded = {}, slideHostN = 0, slideLayerRefused = 0;   // §SLIDE-SEED (ARC walls only)
     if (r.length) r[0].values.forEach(function (v) {
       if (opts.except && opts.except[v[0]] != null) return;   // held already (carryRest)
+      if (opts.only && opts.only[v[0]] == null) return;       // §RVT-SERVICE-HELD: these rows alone, by every rule below (FileServices.hold: one part of the file taken hold of)
       var guid = v[0], cls = v[1], cx = v[2], cy = v[3], cz = v[4], bx = v[5], by = v[6], bz = v[7], rx = v[8] || 0, ry = v[9] || 0, rz = v[10] || 0, rgba = v[11], isAnchor = v[12] === 1;
       // §ANCHOR branch — BEFORE every count/audit/hardfail below (the user's binding condition: anchors are
       // excluded from EVERY count, pick, and audit). A void-consumed host has NO element_instances row by

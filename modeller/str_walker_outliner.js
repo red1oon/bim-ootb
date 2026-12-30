@@ -787,7 +787,7 @@
   function _showFileServices(db, gdb, key) {
     var go = function () { try { window.FileServices.show(db, gdb, key, window.__arcFidByGuid || {}); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh(); } catch (e) { console.error(TAG + ' §FILE-SERVICES FAIL ' + (e && e.message) + ' building=' + key); } };
     if (window.FileServices) { go(); return Promise.resolve(); }
-    return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=84b40931'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
+    return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=f9f6f444'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
   }
   function _seedArcEditable(O, key, geoBuf, geoIndex, how) {
     var settle = function (why) { if (window.__arcSeedDone) window.__arcSeedDone(why); };
@@ -805,7 +805,7 @@
       // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1): a building only ever looked at (its log holds nothing but seed groups) and seeded before its structure was held is seeded afresh; one with an edit in it is kept as saved
       var hasGroup = function (g) { try { var q = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE gid='" + String(g).replace(/'/g, "''") + "'"); return q[0].values[0][0] > 0; } catch (e) { return false; } };
       if (O.db && hasGroup('arcseed-' + key) && !hasGroup('strseed-' + key)) {
-        var own = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE COALESCE(gid, '') NOT LIKE 'arcseed-%' AND COALESCE(gid, '') NOT LIKE 'strwalk-%'")[0].values[0][0], str = 0;
+        var own = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE COALESCE(gid, '') NOT LIKE 'arcseed-%' AND COALESCE(gid, '') NOT LIKE 'strwalk-%' AND COALESCE(gid, '') NOT LIKE 'heldseed-%'")[0].values[0][0], str = 0;
         try { str = bdb.exec("SELECT COUNT(*) FROM elements_meta WHERE discipline='STR'")[0].values[0][0]; } catch (e) { }
         if (str && !own) { O.clear(); console.log(TAG + ' §STR-HELD ' + key + ' seeded again: the kept log held no edit'); }
         else if (str) { console.log(TAG + ' §STR-HELD ' + key + ' kept as saved: ' + own + ' row(s) of edits were made before the structure could be edited'); if (window.toast) window.toast('This saved model was made before its columns and beams could be edited. They stay fixed here; Clear, then Open, gives the whole building.', 'info'); }
