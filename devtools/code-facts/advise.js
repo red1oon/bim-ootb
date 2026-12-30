@@ -13,11 +13,12 @@
 //   rulesOf(o) judges facts already extracted (a one-file run, or the whole tree's build: how the witness counts the tree). ONE lib: the terminal verb
 //   `code-facts advise` and the VS Code add-on's diagnostic collection `code-facts-advise` both call it. Read-only except fix(..., { write: true }).
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const TOOL = path.join(__dirname, '..', '..');
 const G = () => require(path.join(TOOL, 'scripts', 'gen_code_dict.js'));
 let _espree = null; const espree = () => _espree || (_espree = require(require(path.join(TOOL, 'witness_kit', 'paths.js')).nodeModule('espree')));
 const appOf = file => String(file).split('/')[0];
+const last = name => String(name).split('.').pop();
 const isProd = f => !/test|witness|probe|spike|poc/i.test(f);   // gen_app_surface.js R11's own rule: a test harness that fakes the object is not a writer
 
 // The rules. `on` = shown by default. A rule that fires on more than 3 % of the tree's files is too loud and is off by default (the spec's V2):
@@ -28,7 +29,8 @@ const RULES = [
   { name: 'unknown-column', severity: 'Information', on: true, ci: '' },
   { name: 'run-time-sql', severity: 'Hint', on: true, ci: 'the C2 ratchet code_dict_dynamic' },
   { name: 'new-field', severity: 'Hint', on: true, ci: '' },
-  { name: 'untied', severity: 'Hint', on: true, ci: 'the C2 ratchet app_surface_untied' }
+  { name: 'untied', severity: 'Hint', on: true, ci: 'the C2 ratchet app_surface_untied' },
+  { name: 'ask-first', severity: 'Hint', on: false, ci: '' }   // JASAD T0 (about.js askFirst). OFF: measured 2026-12-25 on the last 30 commits of main: 16 of 154 changed files (10.4 %)
 ];
 const RULE = Object.fromEntries(RULES.map(r => [r.name, r]));
 /** The rule names in force: the default ones, plus `extra` (names, or 'all'). */
@@ -129,6 +131,9 @@ function rulesOf(o) {
       for (const u of f.untied || []) { if (uf.has(u.field) || first.has(u.field) || kind(u.field) !== 'read, no writer found') continue; uf.add(u.field);   // R11: a phantom (read through the object, set nowhere) with this untied write
         add('untied', placeOf(text, u.pos, u.line, u.field), 'a write of ' + u.field + ' through a local ' + (u.as || 'name') + ' that the field index cannot tie to the shared object: the field reads as set nowhere (G13 untied; the C2 ratchet app_surface_untied counts it)', '', { Name: u.field }); } }
   }
+  // ask-first: a function new against the base whose name many other files already use (about.js: ONE lib with `code-facts about`)
+  if (on.has('ask-first') && o.newFns && o.newFns.length && Q) { const AB = require(path.join(__dirname, 'about.js'));
+    for (const a of AB.askFirst(Q, file, o.newFns)) add('ask-first', placeOf(text, null, a.fn.line, last(a.fn.name)), AB.askText(a), 'code-facts about ' + a.pair, { Name: a.fn.name }); }
   rows.sort((x, y) => x.Line - y.Line || x.Col - y.Col || (x.Rule < y.Rule ? -1 : 1));
   return rows;
 }
@@ -163,15 +168,24 @@ async function fileFacts(o) {
   } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* temp */ } }
 }
 
+/** The file as the base commit has it (merge-base with origin/main, else HEAD); null when the base has no such file. */
+function textAtBase(root, file) {
+  const git = a => cp.execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+  let base = 'HEAD'; try { base = git(['merge-base', 'HEAD', 'origin/main']).trim(); } catch (e) { /* no origin/main: against HEAD */ }
+  try { return git(['show', base + ':' + file]); } catch (e) { return null; }
+}
+
 /**
- * @param {{root:string, file:string, text:string, Q:Function, questions?:object, refs?:string[], rules?:string[]}} o  Q = a Query bound to the Code Dictionary
+ * @param {{root:string, file:string, text:string, Q:Function, questions?:object, refs?:string[], rules?:string[], baseText?:string|null}} o  Q = a Query bound to the Code Dictionary
  */
 async function advise(o) {
   const t0 = Date.now(), out = { rows: [], why: '', stats: {} };
   if (!o.Q) { out.why = 'no Code Dictionary: nothing is judged (run: code-facts dict)'; return out; }
   const facts = await fileFacts(o); if (!facts.ok) { out.why = facts.why; return out; }
   if ((facts.parseErrors || []).length) { out.why = 'the file does not parse: ' + facts.parseErrors[0]; return out; }
-  out.rows = rulesOf(Object.assign({}, o, { facts })); out.facts = facts;
+  let newFns = null;
+  if ((o.rules || rulesOn()).includes('ask-first')) newFns = require(path.join(__dirname, 'about.js')).newFunctions(o.text, o.baseText !== undefined ? o.baseText : textAtBase(o.root, o.file));
+  out.rows = rulesOf(Object.assign({}, o, { facts, newFns })); out.facts = facts;
   const by = s => out.rows.filter(r => r.Severity === s).length;
   out.stats = { rows: out.rows.length, warning: by('Warning'), information: by('Information'), hint: by('Hint'), rules_on: (o.rules || rulesOn()).length, ms: Date.now() - t0 };
   if (!out.rows.length) out.why = 'nothing to say: every rule in force is clean on this file';

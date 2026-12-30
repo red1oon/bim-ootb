@@ -104,7 +104,7 @@ function activate(context) {
   context.subscriptions.push(vscode.languages.registerDefinitionProvider(JS, {
     provideDefinition(document, position) {
       const res = fieldUnderCursor(document, position);
-      if (!res || res.kind !== 'definition') return null;
+      if (!res || res.kind !== 'definition') return res ? null : adDefinition(document, position);   // JASAD V2: a column that points at a table
       return new vscode.Location(vscode.Uri.file(res.abs), new vscode.Position(res.line - 1, res.column));
     }
   }));
@@ -350,7 +350,8 @@ function activate(context) {
       return null;
     }
     const rel = path.relative(sourceRoot, editor.document.uri.fsPath).split(path.sep).join('/');
-    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs() });
+    const st = await dictLoad(false), related = st && st.ok ? require(path.join(sourceRoot, 'devtools', 'code-facts', 'about.js')).related(st.Query, rel) : null;   // JASAD T0
+    const r = fileContext.build(sourceRoot, rel, { fields: getFields(), tagIndex: getTags(), costNow: measureNow(), extraLogDirs: extraLogDirs(), dict: st, related });
     try {
       await vscode.env.clipboard.writeText(r.text);
       const doc = await vscode.workspace.openTextDocument({ content: r.text, language: 'markdown' });
@@ -447,12 +448,21 @@ function activate(context) {
       return [new vscode.CodeLens(new vscode.Range(at, 0, at, 0), { title: RW.lensTitle(p), tooltip: 'From the PROVES: lines of the witnesses and their last recorded runs on this machine' + (p.names ? '; ' + p.names + ' more only name the file' : '') + '. Click: the impact of the first function.', command: 'codeFacts.impactHere', arguments: [rel, at + 1] })];
     } catch (e) { return []; }
   }
+  // JASAD T1: above a function tagged @answers, the fact, how many others produce it and its owner (devtools/code-facts/facts.js); Enter lists them, each a jump.
+  function answersLens(document) {
+    const st = dictState; if (!st || !st.ok || !document.uri || !document.uri.fsPath.startsWith(st.root + path.sep)) return [];
+    try {
+      const rel = path.relative(st.root, document.uri.fsPath).split(path.sep).join('/'), F = require(path.join(st.root, 'devtools', 'code-facts', 'facts.js')); if (!F.has(st.Query)) return [];
+      return F.lensFor(st.Query, rel).filter(l => l.line <= document.lineCount && document.lineAt(l.line - 1).text.includes(l.fn.split('.').pop()))   // the text moved since the dictionary was built: no lens on a wrong line
+        .map(l => new vscode.CodeLens(new vscode.Range(l.line - 1, 0, l.line - 1, 0), { title: l.title, tooltip: l.tooltip, command: 'codeFacts.askSaved', arguments: ['answers', [l.fact]] }));
+    } catch (e) { return []; }
+  }
   const lensChanged = new vscode.EventEmitter();
   context.subscriptions.push(lensChanged);
   context.subscriptions.push(vscode.languages.registerCodeLensProvider(JS, {
     onDidChangeCodeLenses: lensChanged.event,
     provideCodeLenses(document) {
-      return proofLens(document).concat(lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
+      return proofLens(document).concat(answersLens(document)).concat(lenses(document).shown.map(l => new vscode.CodeLens(new vscode.Range(l.line, 0, l.line, 0),
         { title: lensIndex.title(l), tooltip: 'From ' + l.logName + ' line ' + l.logLine + ', made at commit ' + l.commit + '. This file is unchanged since.', command: 'codeFacts.openLogLine', arguments: [l.log, l.logLine] })));
     }
   }));
@@ -652,13 +662,46 @@ function activate(context) {
     if (!sourceRoot) return Promise.resolve(null);
     if (dictLoading && !force && dictRoot === sourceRoot) return dictLoading;
     dictRoot = sourceRoot;
-    dictLoading = codeDict.open(sourceRoot).then(st => { if (dictState && dictState.ok && dictState.close) { try { dictState.close(); } catch (e) { /* already closed */ } } dictState = st; return st; }, e => { dictState = { ok: false, file: codeDict.dictFile(), why: String(e && e.message) }; return dictState; });
+    dictLoading = codeDict.open(sourceRoot).then(st => { if (dictState && dictState.ok && dictState.close) { try { dictState.close(); } catch (e) { /* already closed */ } } dictState = st; return st; }, e => { dictState = { ok: false, file: codeDict.dictFile(sourceRoot), why: String(e && e.message) }; return dictState; });
     return dictLoading;
   }
   dictLoad(false);
   const dictTableAt = (document, position) => (dictState && dictState.ok ? codeDict.tableAt(dictState, document.lineAt(position.line).text, position.character) : null);
+  // JASAD V2 (bim-compiler prompts/JASAD_ROADMAP.md letter V): the Application Dictionary where the SQL is written. ONE lib, devtools/code-facts/ad_editor.js:
+  //   the parser says which column / table stands under the cursor; `code-facts ad …` in a child process says what it is (the kernel cannot start inside the
+  //   add-on), kept per (table, column) until the window is reloaded. codeFacts.adDatabase = a saved tenant file instead of the app's own dictionary.
+  let adKept = null, adKeptFor = null;
+  const adLib = root => require(path.join(root, 'devtools', 'code-facts', 'ad_editor.js'));
+  const adHolds = lib => (dictState && dictState.ok ? lib.holdsOf(dictState.Query) : () => null);
+  function adProvider(root) {
+    const cfg = vscode.workspace.getConfiguration ? vscode.workspace.getConfiguration('codeFacts') : null, ad = String((cfg && cfg.get('adDatabase')) || process.env.CODE_FACTS_AD || '');
+    if (adKeptFor !== root + '|' + ad) { if (adKept) adKept.dispose(); adKeptFor = root + '|' + ad; adKept = adLib(root).child(root, ad || null); }
+    return adKept;
+  }
+  context.subscriptions.push({ dispose: () => { if (adKept) adKept.dispose(); } });   // no child outlives the window
+  /** The SQL place under the cursor, or null (not SQL, no file of this folder, or a folder without the lib). No child process is started here. */
+  function adSpot(document, position) {
+    const root = findSourceRoot(context);
+    if (!root || !document.getText || !document.uri || !String(document.uri.fsPath || '').startsWith(root + path.sep) || !fs.existsSync(path.join(root, 'devtools', 'code-facts', 'ad_editor.js'))) return null;
+    const text = document.getText(), L = text.split('\n'); let off = 0; for (let i = 0; i < position.line; i++) off += L[i].length + 1; off += position.character;
+    const lib = adLib(root), sp = lib.spot(text, off, adHolds(lib), 'at');
+    return sp ? { root, lib, sp } : null;
+  }
+  function adDefinition(document, position) {
+    const at = adSpot(document, position); if (!at || at.sp.kind !== 'column') return null;
+    return adProvider(at.root).column(at.sp.table, at.sp.column).then(a => { const to = a.rows && a.rows.find(r => r.Kind === 'points at'); if (a.error) vscode.window.showInformationMessage('Code Facts: ' + a.error);
+      return to ? new vscode.Location(vscode.Uri.parse('code-facts-ad:/' + to.Name), new vscode.Position(0, 0)) : null; });
+  }
+  if (vscode.workspace.registerTextDocumentContentProvider) context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('code-facts-ad', {
+    provideTextDocumentContent(uri) { const root = findSourceRoot(context), table = String(uri.path).replace(/^\//, ''); return root ? adProvider(root).table(table).then(a => adLib(root).columnsText(table, a)) : ''; } }));
   context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
-    provideHover(document, position) { const t = dictTableAt(document, position); return t ? new vscode.Hover(new vscode.MarkdownString(codeDict.hover(dictState, t, link))) : null; }
+    provideHover(document, position) {
+      const t = dictTableAt(document, position), code = t ? codeDict.hover(dictState, t, link) : null, plain = () => (code ? new vscode.Hover(new vscode.MarkdownString(code)) : null);
+      const at = adSpot(document, position);   // JASAD V2: a column says what the dictionary says of it; a table's hover gains the windows that show it
+      if (!at) return plain();
+      const md = at.lib.hover(at.sp, adProvider(at.root), (f, line) => link(path.join(at.root, f), line), adHolds(at.lib), !!code);   // never waits for a kernel start
+      return md == null ? plain() : new vscode.Hover(new vscode.MarkdownString(code && at.sp.kind === 'table' ? code + '\n\n' + md : md));
+    }
   }));
   context.subscriptions.push(vscode.languages.registerReferenceProvider(JS, {
     provideReferences(document, position) { const t = dictTableAt(document, position); if (!t) return null;
@@ -674,11 +717,14 @@ function activate(context) {
   if (vscode.languages.registerCompletionItemProvider) context.subscriptions.push(vscode.languages.registerCompletionItemProvider(JS, {
     provideCompletionItems(document, position) {
       const mode = vscode.workspace.getConfiguration ? String(vscode.workspace.getConfiguration('codeFacts').get('assist') || 'on') : 'on'; if (mode === 'off') return [];
-      const r = completeAt(document, position), KIND = { table: 'Struct', column: 'Field', field: 'Property', tag: 'Constant', member: 'Method' };
-      return r.rows.map((x, i) => { const it = vscode.CompletionItem ? new vscode.CompletionItem(x.Label, vscode.CompletionItemKind ? vscode.CompletionItemKind[KIND[x.Kind]] : undefined) : { label: x.Label };
-        it.detail = x.Detail + ' · Code Dictionary'; it.insertText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
+      const r = completeAt(document, position), KIND = { table: 'Struct', column: 'Field', field: 'Property', tag: 'Constant', member: 'Method', value: 'EnumMember' };
+      const items = rows => rows.map((x, i) => { const it = vscode.CompletionItem ? new vscode.CompletionItem(x.Label, vscode.CompletionItemKind ? vscode.CompletionItemKind[KIND[x.Kind]] : undefined) : { label: x.Label };
+        it.detail = x.Detail + (/^AD_/.test(x.From) ? ' · Application Dictionary' : ' · Code Dictionary'); it.insertText = x.Insert; if (x.Kind === 'value') it.filterText = x.Insert; it.sortText = String(i).padStart(5, '0'); return it; });
+      if (!r.ad) return items(r.rows);
+      const root = dictState.root, lib = adLib(root);   // JASAD V2: a column / list value: asked of the Application Dictionary (a child process), an answer later
+      return lib.complete(r.ad, adProvider(root), lib.physicalOf(dictState.Query)(r.ad.table)).then(a => items(a.rows));
     }
-  }, '.', ' ', '§'));
+  }, '.', ' ', '§', "'"));
   // JASAD I2: warnings as you type, refreshed on SAVE (not on every key): the rules CI will apply, before the push. ONE lib, devtools/code-facts/advise.js,
   //   run as the terminal's own verb (`code-facts advise <file> --json`) in a child process, so a save never waits on the extractor. One collection,
   //   code-facts-advise; its quick fixes: put this file on the table's line in <app>/questions.json (the lib's fix), a nearest table / column name,
@@ -750,6 +796,18 @@ function activate(context) {
     return mine;
   }
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whatBroke', whatBroke));
+  // JASAD R3: Code Facts: Review my branch = the terminal's `code-facts review` (ONE lib, devtools/code-facts/review.js); its rows in the Problems list, a row with no file in the output
+  const reviewDiag = vscode.languages.createDiagnosticCollection('code-facts-review'); context.subscriptions.push(reviewDiag);
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.review', async () => {
+    const sourceRoot = findSourceRoot(context); if (!sourceRoot) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; }
+    vscode.window.showInformationMessage('Code Facts: reading your branch and the commit it left origin/main at (a few minutes)');
+    const r = await runVerb(sourceRoot, ['review']);
+    if (!r.j) { out.appendLine('§CODEFACTS_REVIEW gave no rows: ' + r.err); vscode.window.showInformationMessage('Code Facts: the review did not run: ' + r.err); return null; }
+    reviewDiag.clear(); const by = new Map(); for (const x of r.j.rows) if (x.File) (by.get(x.File) || by.set(x.File, []).get(x.File)).push(x); else out.appendLine('  ' + x.Message);
+    for (const [f, xs] of by) reviewDiag.set(vscode.Uri.file(path.join(sourceRoot, f)), xs.map(x => lineOf(Math.max(1, x.Line), x.Message, x.Severity, 'code-facts.review.' + x.Kind)));
+    out.appendLine(r.j.line); vscode.window.showInformationMessage('Code Facts: ' + (r.j.rows.length ? r.j.rows.length + ' row(s), ' + r.j.stats.to_do + ' to do: see the Problems list' : 'nothing to say about this branch'));
+    return r.j;
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.unreadHere', unreadHere));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.adviseFile', () => { const ed = vscode.window.activeTextEditor; return ed && ed.document ? adviseNow(ed.document) : null; }));
   context.subscriptions.push(vscode.languages.registerCodeActionsProvider(JS, {
@@ -809,8 +867,9 @@ function activate(context) {
     const q = list.find(x => x.name === name); if (!q) return { ok: false, why: 'no saved question "@' + name + '"' };
     args = (args || []).slice();
     for (let i = args.length; i < S.arity(q); i++) { const v = await vscode.window.showInputBox({ title: '@' + q.name + ': ' + q.what, prompt: 'argument ' + (i + 1) + ' (e.g. ' + String(q.example || '').split(/\s+/)[i + 1] + ')', value: i === 0 ? wordUnderCursor() : '' }); if (v == null) return { ok: false, why: 'cancelled' }; args.push(v); }
-    const r = codeDict.ask(st, name, args);
+    st.legacy = legacyRoot(); const r = codeDict.ask(st, name, args);
     if (!r.ok) { vscode.window.showWarningMessage('Code Facts: ' + r.why); return r; }
+    if (r.say) out.appendLine('@' + name + ': ' + r.say);
     if (show !== false) await dictShow('@' + name + (args.length ? ' ' + args.join(' ') : ''), r.rows, r.value);
     return r;
   }
@@ -944,13 +1003,32 @@ function activate(context) {
     if (file.startsWith('..')) return;
     clearTimeout(touchTimer); touchTimer = setTimeout(() => { touchPost(file, line).catch(() => {}); }, 150);   // the cursor moves often: one answer after it rests
   }));
+  // JASAD R6: a comment's legacy citation (`MInvoice.java:1234`) is a link into the checkout the setting bimDevtools.legacyRoot names; without it there is no link and the hover says so.
+  //   All logic: lib/port_links.js (the reader is the dictionary's own, scripts/lib/ports.js). Code Facts: Find the port of a Java class… = the terminal's `q @ports-of`.
+  const portLinks = require('./lib/port_links');
+  function legacyRoot() { return String(vscode.workspace.getConfiguration('bimDevtools').get('legacyRoot') || ''); }
+  if (vscode.languages.registerDocumentLinkProvider) context.subscriptions.push(vscode.languages.registerDocumentLinkProvider(JS, {
+    provideDocumentLinks(document) { const root = findSourceRoot(context); if (!root) return [];
+      return portLinks.links(root, document.getText(), legacyRoot()).map(x => { const l = new vscode.DocumentLink(new vscode.Range(x.line - 1, x.col, x.line - 1, x.endCol), vscode.Uri.file(x.abs).with({ fragment: 'L' + x.javaLine })); l.tooltip = x.tip; return l; }); }
+  }));
+  context.subscriptions.push(vscode.languages.registerHoverProvider(JS, {
+    provideHover(document, position) { if (!/\.java:\d/.test(document.lineAt(position.line).text)) return null;
+      const root = findSourceRoot(context), t = root && portLinks.hover(root, document.getText(), position.line + 1, position.character, legacyRoot()); return t ? new vscode.Hover(new vscode.MarkdownString(t)) : null; }
+  }));
+  // findPort(name?, show?) -> { ok, rows, say }
+  async function findPort(name, show) {
+    name = name || await vscode.window.showInputBox({ title: 'Code Facts: find the port of a Java class', prompt: 'a Java class, or Class.method (e.g. MInvoice.completeIt)' }); if (!name) return { ok: false, why: 'cancelled' };
+    const r = await askSaved('ports-of', [name], show); if (r.ok && r.say && show !== false) vscode.window.showInformationMessage('Code Facts: ' + r.say); return r;
+  }
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.findPort', findPort));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.askSaved', askSaved));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.whoTouchesTable', whoTouchesTable));
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.dictBuild', dictBuild));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.about', (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word)));   // JASAD T0: "What do we already have about…"
 
   // For the node witness: when the first fresh copy is ready, and which index file the providers read now.
   return {
-    completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
+    about: (word) => require('./lib/about_pick').run(vscode, dictLoad, out, word), adStats: () => (adKept ? adKept.stats : null), completeAt, adviseNow, adviseFix, insertPattern, adviseDiag: () => adviseDiag, askSaved, findPort, whoTouchesTable, outlineHere, callersHere, impactHere, newThing, touchAt, touchPanel, dictBuild, whenDict: () => dictLoad(false), reloadDict: () => dictLoad(true),
     costIfDeployed, heapImpact, heapStatusText, statusText, lenses, shipRunLocal, shipCheck, shipFetchBack, shipDeploy, steps: () => STEPS,
     whenFresh: () => firstRefresh,
     indexFile: () => { const f = getFields(); return f ? f.file : null; },
