@@ -13,6 +13,7 @@
  *   L2  a drawn wall selected: #dim-param is the element at its own centre, and so is the ledger
  *   L3  (1920 × 1080) an OPENED element nudged and selected: the Δ pin (#s8-delta-pin) shows too; the pin, the ledger and every shown field of #dim-row
  *       overlap nowhere and each is the element at its own centre
+ *   L4  neither line lies over the left panel; both move to the edge when it is folded; a card (Keep it on this computer) stands over both
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_ledger_clear.js > log 2>&1
  */
 'use strict';
@@ -99,5 +100,10 @@ runE2E('W-LEDGER-CLEAR', async (t) => {
     console.log('§LC 1920×1080 L3 moved #' + pk.fid + ' ' + (lm || '(no move line)').slice(0, 80) + ' shown=' + JSON.stringify(S.map(a => [a.id, a.rect, a.hit])) + ' overlaps=' + JSON.stringify(ov) + ' stack=' + JSON.stringify(t.slog.filter(l => /^§STACK-BOTTOM /.test(l)).slice(-3)));
     if (!pin || !led) inc(t, 'L3', 'the Δ pin or the ledger is not shown after editing an opened element: ' + JSON.stringify({ pin: !!pin, ledger: !!led }));
     else t.assert('L3 1920×1080 an opened element edited + selected: the Δ pin, the ledger and the ' + (S.length - 2) + ' shown field(s) overlap nowhere, each the element at its own centre', ov.length === 0 && S.every(a => a.clear), 'overlaps=' + JSON.stringify(ov) + ' covered=' + JSON.stringify(S.filter(a => !a.clear).map(a => a.id + '→' + a.hit)));
+    // L4: neither line lies over the left panel, both follow it when it is folded, and a card stands over both
+    const box = () => pg.evaluate(() => { const q = id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }; return { panel: q('bonsai-outliner'), pin: q('s8-delta-pin'), led: q('s10-ledger') }; }), open = await box();
+    await pg.evaluate(() => document.body.classList.add('ol-collapsed')); await sleep(400); const fold = await box(); await pg.evaluate(() => document.body.classList.remove('ol-collapsed')); await sleep(400);
+    await pg.setViewport({ width: 1280, height: 560, deviceScaleFactor: 1 }); await sleep(500); const card = await pg.evaluate(async () => { (await window.Bonsai.firstStep()).keepCard(); await new Promise(r => setTimeout(r, 300)); return [...document.querySelectorAll('#keep-card [data-go]')].map(b => { const r = b.getBoundingClientRect(), n = []; for (const x of [.1, .5, .9]) for (const y of [.15, .5, .85]) { const h = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!b.contains(h)) n.push(h && (h.id || h.tagName)); } return n; }); });
+    t.assert('L4 the two lines stand beside the left panel, follow it when it is folded, and never over a card', open.pin[0] >= open.panel[1] && open.led[0] >= open.panel[1] && fold.pin[0] < 20 && fold.led[0] < 20 && card.length === 3 && card.every(c => !c.length), JSON.stringify({ open, fold, over_the_card: card }));
   }
 }, { protocolTimeout: 300000 });
