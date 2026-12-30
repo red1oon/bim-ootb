@@ -17,10 +17,13 @@ const tool = (args, file) => run(file || TOOL, args);
 const rows = out => out.split('\n').filter(l => /^\d\d \| /.test(l)).map(l => { const p = l.split(' | '); return { nn: p[0], name: p[1], what: p[2], rest: p.slice(3).join(' | ') }; });
 
 // ---- independent reading of ci.yml (python yaml; and a plain text count) ----------------------------------------------------
-const py = cp.spawnSync('python3', ['-c', 'import sys,yaml,json\nd=yaml.safe_load(open(sys.argv[1]))\nprint(json.dumps([s.get("name") or s.get("uses") or str(s.get("run","")).split("\\n")[0][:60] for s in d["jobs"]["fast-checks"]["steps"]]))', CI], { encoding: 'utf8' });
+const py = cp.spawnSync('python3', ['-c', 'import sys,yaml,json\nd=yaml.safe_load(open(sys.argv[1]))\nJ=d["jobs"];G=J["fast-checks"];a=[s for n in G.get("needs",[]) for s in J[n]["steps"]]+G["steps"];u=[s for i,s in enumerate(a) if s not in a[:i]]\nprint(json.dumps([s.get("name") or s.get("uses") or str(s.get("run","")).split("\\n")[0][:60] for s in u]))', CI], { encoding: 'utf8' });
 let ymlNames = null; try { ymlNames = JSON.parse(py.stdout); } catch (e) { /* python or its yaml module missing */ }
-const text = fs.readFileSync(CI, 'utf8').split('\n'); const j0 = text.findIndex(l => /^  fast-checks:/.test(l)); let j1 = text.findIndex((l, i) => i > j0 && /^  (#|[A-Za-z0-9_-]+:)/.test(l)); if (j1 < 0) j1 = text.length;
-const textCount = text.slice(j0, j1).filter(l => /^      - /.test(l)).length;
+// text count: the `      - ` lines of the gate job and of each job it `needs:`, less the four setup steps each job after the first repeats
+const text = fs.readFileSync(CI, 'utf8').split('\n');
+const jobLines = n => { const a = text.findIndex(l => l === '  ' + n + ':'); let b = text.findIndex((l, i) => i > a && /^  (#|[A-Za-z0-9_-]+:)/.test(l)); if (b < 0) b = text.length; return text.slice(a, b); };
+const needs = (/^    needs: \[(.*)\]$/m.exec(jobLines('fast-checks').join('\n')) || [, ''])[1].split(',').map(x => x.trim()).filter(Boolean);
+const textCount = needs.concat('fast-checks').reduce((t, n) => t + jobLines(n).filter(l => /^      - /.test(l)).length, 0) - 4 * Math.max(0, needs.length - 1);
 if (!ymlNames) { say('§CI_LOCAL_W steps_in_yml=? verdict=INCONCLUSIVE reason="python3 with the yaml module is the independent reader and it is not available"'); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(2); }
 
 // ---- (a) the listed steps equal ci.yml's ------------------------------------------------------------------------------------
@@ -30,8 +33,8 @@ const sameNames = listed.length === ymlNames.length && listed.every((r, i) => r.
 say(`  steps in ci.yml: python ${ymlNames.length}, text count ${textCount}; listed by the tool: ${listed.length}; same number+order+names: ${sameNames}`);
 if (ymlNames.length !== textCount) bad(`the two independent readings of ci.yml disagree (python ${ymlNames.length}, text ${textCount})`);
 if (!sameNames) bad('the listed steps differ from ci.yml: ' + JSON.stringify(listed.map(r => r.name)));
-// the rule's result today, written by hand apart from the rule: the four steps that install software / are runner actions
-const handSkips = ['actions/checkout@v4', 'actions/setup-node@v4', 'Install lint deps', 'PDF read-back tools for the tier (poppler-utils, ghostscript)'];
+// the rule's result today, written by hand apart from the rule: the steps that install software, are runner actions or read other jobs' results
+const handSkips = ['actions/checkout@v4', 'actions/setup-node@v4', 'Install lint deps', 'PDF read-back tools for the tier (poppler-utils, ghostscript)', 'Every split job passed'];
 const skippedNow = listed.filter(r => r.what === 'WOULD SKIP').map(r => r.name), skippedByRule = skippedNow.length;
 say('  skipped by rule today: ' + JSON.stringify(skippedNow));
 if (JSON.stringify(skippedNow) !== JSON.stringify(handSkips)) bad('the steps skipped by rule differ from the hand list: ' + JSON.stringify(skippedNow));
