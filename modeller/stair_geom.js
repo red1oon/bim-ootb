@@ -8,6 +8,7 @@
 //                          the base], the profile on the flight's left edge), vec (across the width), z0, zTop (the solid's top), top (the floor it reaches), footprint (plan,
 //                          CCW), along, across, area, volume}
 //   checkStair(P)          → {reason, why} | null. Refusals: no-rise, no-direction, value-out-of-range
+//   hole(P, moves)         decision 3: the opening it needs in the floor above, wherever the stair has been moved to
 //   fit(S, parts)          decision 6: the walls the flight passes through, its foot off its floor, no floor to arrive on (reports only)
 //   defaultsOf(ref)        the table's values for a stair with no type: {max_riser, going, width, waist} (element_defaults.json `defaults`)
 // A flight has n risers and n − 1 treads: the last riser steps onto the upper floor. The underside is the line through the steps' inner corners lowered by
@@ -54,9 +55,28 @@
     return { n: n, riser: r, going: g, run: run, width: w, profile: prof, rings: [prof.map(function (p) { return [ax + ux * p[0], ay + uy * p[0], p[1]]; })], vec: [-lx * w, -ly * w, 0],
       z0: z0, zTop: z0 + zr, top: z0 + H, footprint: [at(0, -1), at(run, -1), at(run, 1), at(0, 1)], along: [ux, uy], across: [lx, ly], area: A, volume: A * w };
   }
+  // ── hole(P, moves): the opening the flight needs in the floor above (SPEC_STAIRS.md §3a — Witness: W-STAIR-HOLE): its plan, run x width, carried through the
+  //   stair's own motions in order → {c1: [x, y], c2: [x, y], yaw?} (a box, turned `yaw` about its own plan centre; no yaw on a quarter turn) | null: no longer a rectangle
+  //   moves = {dx, dy} | {turn: radians, about the plan's own box centre, the worker's rule} | {mirror: {p, u}} | {stretch: {n, f, t}} (along n, from the low edge)
+  function hole(P0, moves) {
+    var Q = stair(P0).footprint.map(function (p) { return [p[0], p[1]]; });
+    var each = function (fn) { Q = Q.map(fn); }, span = function (k) { var a = Q.map(function (p) { return p[k]; }); return (Math.min.apply(null, a) + Math.max.apply(null, a)) / 2; };
+    (moves || []).forEach(function (m) {
+      if (m.turn != null) { var c = Math.cos(m.turn), s = Math.sin(m.turn), cx = span(0), cy = span(1); each(function (p) { var x = p[0] - cx, y = p[1] - cy; return [cx + c * x - s * y, cy + s * x + c * y]; }); }
+      else if (m.mirror) { var q = m.mirror.p, l = Math.hypot(m.mirror.u[0], m.mirror.u[1]), ux = m.mirror.u[0] / l, uy = m.mirror.u[1] / l; each(function (p) { var x = p[0] - q[0], y = p[1] - q[1], d = 2 * (x * ux + y * uy); return [q[0] + d * ux - x, q[1] + d * uy - y]; }); }
+      else if (m.stretch) { var n = m.stretch.n, f = m.stretch.f, lo = Math.min.apply(null, Q.map(function (p) { return p[0] * n[0] + p[1] * n[1]; })); each(function (p) { var a = (f - 1) * (p[0] * n[0] + p[1] * n[1] - lo) + m.stretch.t; return [p[0] + a * n[0], p[1] + a * n[1]]; }); }
+      else each(function (p) { return [p[0] + m.dx, p[1] + m.dy]; });
+    });
+    var ex = Q[1][0] - Q[0][0], ey = Q[1][1] - Q[0][1], wx = Q[3][0] - Q[0][0], wy = Q[3][1] - Q[0][1], L = Math.hypot(ex, ey), W = Math.hypot(wx, wy);
+    if (!(L > 1e-9 && W > 1e-9) || Math.abs(ex * wx + ey * wy) > 1e-6 * L * W) return null;
+    var yaw = Math.atan2(ey, ex), quarter = Math.round(yaw / (Math.PI / 2)), square = Math.abs(yaw - quarter * Math.PI / 2) < 1e-7, mx = (Q[0][0] + Q[2][0]) / 2, my = (Q[0][1] + Q[2][1]) / 2;
+    var hx = (square && quarter % 2 ? W : L) / 2, hy = (square && quarter % 2 ? L : W) / 2, out = { c1: [mx - hx, my - hy], c2: [mx + hx, my + hy] };
+    if (!square) out.yaw = yaw;
+    return out;
+  }
   // ── fit(S, parts): decision 6 of SPEC_STAIRS.md, "placed and flagged". A PURE check: it changes nothing and stops nothing. ──
   //   S = stair(P) · parts = [{fid, kind: 'wall' | 'floor', pos (flat world x, y, z), idx (triangle indices, or null: every three points)}]
-  //   → {through: [fid of each wall the flight passes through], footOff, topOff, covered (a floor of the level above lies over the flight), walls, floorsBelow, floorsAbove}
+  //   → {through: [fid of each wall the flight passes through], footOff, topOff, covered (a floor of the level above lies over the flight), over: [{fid, z}] (each such floor), walls, floorsBelow, floorsAbove}
   //   through: a wall that shares height with the flight and whose plan overlaps the flight's plan drawn IN by SKIN (standing against a wall is not through it).
   //   footOff: a corner of the flight's plan has no floor under it · topOff: the place stepped onto (half a tread past the top) has no floor.
   //   A floor counts for a level when its top is within FLOOR_UNDER below that level and FLOOR_OVER above it.
@@ -83,7 +103,7 @@
     var u = S.along, l = S.across, mid = [(S.footprint[0][0] + S.footprint[3][0]) / 2, (S.footprint[0][1] + S.footprint[3][1]) / 2], h = S.width / 2;
     var pt = function (s, side) { return [mid[0] + u[0] * s + l[0] * side, mid[1] + u[1] * s + l[1] * side]; };
     var inner = [pt(SKIN, -h + SKIN), pt(S.run - SKIN, -h + SKIN), pt(S.run - SKIN, h - SKIN), pt(SKIN, h - SKIN)], land = S.run + S.going / 2;
-    var out = { through: [], footOff: false, topOff: false, covered: false, walls: 0, floorsBelow: 0, floorsAbove: 0 }, below = [], above = [];
+    var out = { through: [], footOff: false, topOff: false, covered: false, over: [], walls: 0, floorsBelow: 0, floorsAbove: 0 }, below = [], above = [];
     (parts || []).forEach(function (p) {
       var z = zOf(p);
       if (p.kind === 'wall') { out.walls++; if (z[0] < S.zTop - Z_SHARE && z[1] > S.z0 + Z_SHARE && tris(p, function (a, b, c) { return overlap(inner, [a, b, c]); })) out.through.push(p.fid); }
@@ -93,8 +113,9 @@
     out.floorsBelow = below.length; out.floorsAbove = above.length;
     out.footOff = !inner.every(function (q) { return over(below, q); });
     out.topOff = ![pt(land, -h + SKIN), pt(land, h - SKIN)].every(function (q) { return over(above, q); });
-    out.covered = inner.some(function (q) { return over(above, q); });   // decision 3 is not built: a floor above the flight has no opening cut for it
+    out.over = above.filter(function (p) { return tris(p, function (a, b, c) { return overlap(inner, [a, b, c]); }); }).map(function (p) { return { fid: p.fid, z: zOf(p) }; });   // decision 3: these need the opening
+    out.covered = out.over.length > 0;
     return out;
   }
-  return { fit: fit, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
+  return { fit: fit, hole: hole, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
 });

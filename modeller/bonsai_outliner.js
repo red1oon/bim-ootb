@@ -81,7 +81,7 @@
         { key: 'stairs', label: 'Stairs', match: op => op.op_type === 'GEOM_STAIR',   // SPEC_STAIRS.md: its count as the levels stand now
           node: op => { const E = window.DesignerParam ? window.DesignerParam.effective(op.id) : null, P = E ? E.params : op.parameters, S = window.StairGeom ? window.StairGeom.stair(P) : null; return { id: op.id, label: 'Stair', sub: S ? S.n + ' risers of ' + (S.riser * 1000).toFixed(0) + ' mm, ' + (+P.width).toFixed(2) + ' m wide' : '' }; } },
         { key: 'openings', label: 'Openings', match: op => op.op_type === 'GEOM_CUT',
-          node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ Wall ' + op.parent }) }
+          node: op => ({ id: op.parent, label: 'Opening', sub: '⮡ ' + (op.parameters && op.parameters.stair != null ? 'Floor ' : 'Wall ') + op.parent }) }
       ];
     },
     addCategory(cat) { this._categories.push(cat); this.refresh(); return this; },   // seam for Room/Phase/ERP

@@ -86,6 +86,7 @@
       const top = document.createElement('select'); top.id = 'dim-wall-top'; top.title = 'Wall top: its height h, or up to a level (the height follows that level)';
       top.style.cssText = css.replace('width:58px', 'width:112px'); top.style.display = 'none'; row.appendChild(top);
       lv.addEventListener('mousedown', () => this._fillLevels());
+      window.addEventListener('bonsai:oplog', () => this._dropGone());
       lv.addEventListener('change', () => { this._paintLevel(); const a = this._activeLevel(); console.log(TAG + ' level active=' + (lv.value || 'none') + ' z=' + (a ? a.z : 0) + (a && a.name ? ' name=' + JSON.stringify(a.name) : '')); this._preview(); });
       top.addEventListener('change', () => { console.log(TAG + ' top=' + (top.value || 'height')); this._paintType(); });
       const newLevel = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); this.newLevel(lname.value, lz.value); };
@@ -277,6 +278,14 @@
       const model = this._model().list.filter(m => !used.has(m.guid));
       return { rows, model, ops };
     },
+    // an undo can take away the level or the type the lists still name (each comes with the first element drawn with it): the lists are filled again, and a storey
+    // of the opened model stays chosen under its own name (SPEC_STAIRS.md §3a — Witness: W-STAIR-PAGE P5: draw, undo, draw again was refused)
+    _dropGone() {
+      const u = this._ui; if (!this.active || !u || !u.lv) return; const gone = (v) => v && v !== 'new' && !this._levelDesc(v), DP = window.DesignerParam;
+      const lv = gone(u.lv.value) || gone(u.top.value), ty = DP && u.ty.value && !isNaN(+u.ty.value) && !DP.typeEffective(u.ty.value); if (!lv && !ty) return;
+      if (lv) this._fillLevels(); if (ty) this._fillTypes();
+      console.log(TAG + ' lists filled again (the log changed): level=' + (u.lv.value || 'none') + ' type=' + (u.ty.value || 'none'));
+    },
     _fillLevels() {
       const u = this._ui; if (!u || !u.lv) return;
       const C = this._levelChoices(), cur = u.lv.value, curTop = u.top.value, f = (z) => (+z).toFixed(3) + ' m', esc = (x) => String(x).replace(/[<&"]/g, '');
@@ -286,7 +295,7 @@
       u.top.innerHTML = '<option value="">top: height h</option>' + C.rows.map(L => '<option value="' + L.key + '">up to ' + esc(L.name) + '</option>').concat(C.model.map(m => '<option value="m:' + esc(m.guid) + '">up to ' + esc(m.name) + '</option>')).join('');
       const keep = (sel, v) => { if (Array.from(sel.options).some(o => o.value === v)) { sel.value = v; return; }
         // a model storey written since (its row now stands for it): select the row
-        const g = /^m:/.test(v) ? v.slice(2) : null, R = g ? C.rows.find(L => L.source && L.source.guid === g) : null; sel.value = R ? R.key : ''; };
+        const g = /^m:/.test(v) ? v.slice(2) : null, R = g ? C.rows.find(L => L.source && L.source.guid === g) : null, G = (this._lvGuid || {})[v]; sel.value = R ? R.key : G && C.model.some(m => m.guid === G) ? 'm:' + G : ''; };   // G: its row was undone, the storey itself is still there
       keep(u.lv, cur); keep(u.top, curTop);
       this._paintLevel();
     },
@@ -340,6 +349,7 @@
     _levelWritten(lk, r) {
       if (!lk.at.length) return;
       const ids = r.ids || [], got = ids.slice(ids.length - lk.at.length);
+      this._lvGuid = this._lvGuid || {}; lk.at.forEach((a, i) => { this._lvGuid[String(got[i])] = a.d.guid; });
       lk.at.forEach((a, i) => console.log('§LEVEL new key=' + got[i] + ' name=' + JSON.stringify(a.d.name) + ' z=' + a.d.z + ' elevation=' + a.d.elevation + ' source=model guid=' + a.d.guid + ' (written with its first element, one gesture)' + (got[i] !== a.key ? ' §LEVEL-ID-MISMATCH expected=' + a.key : '')));
     },
     _levelRefuse(reason, why) {
@@ -622,12 +632,20 @@
       const R = this._stairPlan(a, b, o); if (R.reason) return this._refuse(R.reason, R.why);
       const S = R.S;
       o.stairSay = 'at=' + R.P.at.map(q => q.toFixed(4)) + ' dir=' + R.P.dir.map(q => q.toFixed(6)) + ' rise=' + R.P.height.toFixed(4) + ' risers=' + S.n + ' riser=' + S.riser.toFixed(6) + ' treads=' + (S.n - 1) + ' going=' + S.going + ' run=' + S.run.toFixed(4) + ' width=' + S.width + ' waist=' + R.P.waist + ' volume=' + S.volume.toFixed(6) + ' from-table=[' + R.P.defaults + '] top=level ' + JSON.stringify(R.top.name);
+      // decision 3 (SPEC_STAIRS.md §3a — Witness: W-STAIR-HOLE): the opening in every floor above that lies over the flight, in the stair's own gesture
+      const F0 = this._stairFit(null, S, true), over = F0 ? F0.over : [], cuts = over.filter(q => q.cuttable), H = cuts.length ? window.StairGeom.hole(R.P, []) : null;
+      if (H) o.after = (sid) => cuts.map(q => ({ op_type: 'GEOM_CUT', params: { parent: q.fid, stair: sid, void: Object.assign({}, H, { c1: H.c1.concat(q.z[0]), c2: H.c2.concat(q.z[1]), through: 'host', k: 2 }), provenance: 'stair-opening' } }));
       const r = await this._commitDrawn('GEOM_STAIR', R.row, 'line', o);
-      if (r && r.ok) r.fit = this._stairFit(r.ids[0], S);
+      if (r && r.ok) {
+        r.holes = cuts.map(q => q.fid);
+        if (over.length) console.log('§STAIR-HOLE stair=' + r.ids[0] + ' floors-over-it=' + over.length + ' cut=[' + r.holes + '] not-cut=[' + over.filter(q => !q.cuttable).map(q => q.fid) + ']' + (H ? ' plan=[' + H.c1.concat(H.c2).map(q => q.toFixed(4)) + '] yaw=' + (H.yaw || 0).toFixed(6) : ''));
+        r.fit = this._stairFit(r.ids[0], S);
+        if (r.holes.length && !r.fit.said.length) this._say('placed a stair #' + r.ids[0] + ', the opening for it cut in floor #' + r.holes.join(', #') + ' (Ctrl+Z undoes both)');
+      }
       return r;
     },
     // decision 6: placed and flagged. The walls and floors as they stand on screen (their meshes), judged by stair_geom.js fit(); it says, and stops nothing
-    _stairFit(fid, S) {
+    _stairFit(fid, S, quiet) {   // quiet = before the commit: what lies over it, nothing said
       const B = window.Bonsai, O = B && B.oplog, g = B && B.group ? B.group() : null; if (!g || !O) return null;
       const t0 = performance.now(), ops = O._geomOps().slice(0, O.cursor), drawn = new Map(ops.map(o => [o.id, o])), cls = B.itemdrag ? B.itemdrag._buildInsertMaps().classByFid : {}, v = new this.ctx.THREE.Vector3(), parts = [];
       for (const m of g.children) {
@@ -638,11 +656,11 @@
         for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
         parts.push({ fid: f, kind, pos, idx: m.geometry.index ? m.geometry.index.array : null });
       }
-      const F = window.StairGeom.fit(S, parts), said = [];
+      const F = window.StairGeom.fit(S, parts), said = [], fo = {}; F.over.forEach(q => { fo[q.fid] = drawn.get(q.fid); q.cuttable = !!(fo[q.fid] && B.canCut(fo[q.fid])); }); if (quiet) return F;
       if (F.through.length) said.push('it passes through wall' + (F.through.length > 1 ? 's' : '') + ' #' + F.through.join(', #'));
       if (F.footOff) said.push(F.floorsBelow ? 'part of it stands off the floor of its level' : 'there is no floor under it on its level');
       if (F.topOff) said.push(F.floorsAbove ? 'its top arrives where the level above has no floor' : 'the level above has no floor to arrive on');
-      if (F.covered) said.push('the floor above lies over it: the opening for it is not cut by the program yet');
+      if (F.covered) said.push('floor ' + F.over.map(q => { const P = fo[q.fid] && fo[q.fid].parameters; return (P && P.name ? '"' + P.name + '" ' : '') + '#' + q.fid; }).join(', ') + ' above lies over it' + (F.over.some(q => !q.cuttable) ? ' and cannot be cut here (it is not a plain box)' : ': no opening is cut in it'));
       console.log('§STAIR-FIT fid=' + fid + ' through-wall=[' + F.through + '] foot-off-floor=' + F.footOff + ' top-off-floor=' + F.topOff + ' floor-above-over-it=' + F.covered + ' judged walls=' + F.walls + ' floors-below=' + F.floorsBelow + ' floors-above=' + F.floorsAbove + ' ms=' + Math.round(performance.now() - t0) + (said.length ? ' FLAGGED (the stair stands as placed)' : ' fits'));
       if (said.length) { const msg = 'stair #' + fid + ' is placed, but ' + said.join('; '); this._say(msg + ' (Ctrl+Z undoes it)'); if (window.toast) window.toast('⚠ ' + msg, 'warn'); }
       F.said = said; return F;
@@ -762,9 +780,11 @@
       const lk = this._levelKeys(o, nx), ops = [{ op_type: opType, params: this._leveled(this._typed([P], o, key), lk)[0] }];
       if (o.newType) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: typeAt }, o.newType) });
       lk.rows.forEach(R => ops.push(R));
+      const sid = o.after ? await this._nextId(0) : null, tail = o.after ? o.after(sid) : []; tail.forEach(R => ops.push(R));   // §STAIR-HOLE: last, so the keys above stand
       const r = await O.commitGesture(ops);
+      if (tail.length && r.ids[0] !== sid) console.error('§STAIR-HOLE ID-MISMATCH expected=' + sid + ' got=' + r.ids[0]);
       if (o.newType) this._typeWritten(o, r.ids[1], typeAt, 1);
-      this._levelWritten(lk, r); this._fillLevels();
+      this._levelWritten(lk, tail.length ? { ids: r.ids.slice(0, r.ids.length - tail.length) } : r); this._fillLevels();
       const ms = performance.now() - t0;
       const what = opType === 'GEOM_STAIR' ? o.stairSay : opType === 'GEOM_COLUMN' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' at=' + P.at.map(q => q.toFixed(4)) + ' rot=' + P.rot + ' h=' + P.height + (lk.top != null ? ' top=level ' + lk.top : '') : opType === 'GEOM_BEAM' ? 'section=' + P.section.name + ' ' + (+P.section.b).toFixed(4) + 'x' + (+P.section.d).toFixed(4) + ' line=' + P.line.map(q => q.map(c => c.toFixed(4)).join(',')).join(' to ') + ' top=' + (P.base.z + P.offset).toFixed(4) : opType === 'GEOM_ROOF' ? 'roof ' + P.predefined_type + ' pitch=' + P.pitchDeg + ' gable=[' + P.gable + '] overhang=' + P.overhang : KLABEL[P.kind].toLowerCase() + (P.kind === 'room' ? ' area=' + Math.abs(this.RG.area(P.boundary.points)).toFixed(6) + ' height=' + P.thickness : '');
       console.log(this.TAG + ' commit rows=1 ms=' + Math.round(ms) + ' gid=' + r.gid + ' ids=' + (r.ids || []).slice(0, 1).join(',') + ' mode=' + how + ' ' + what + ' class=' + P.ifc_class + ' ' + P.predefined_type +
