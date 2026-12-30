@@ -122,6 +122,14 @@ L2 every entry has its provenance and is usable; the left-out list with reasons 
 gesture, and the wall's loss of volume = the opening x its thickness, a door's foot on the floor · L5 a Hospital door into a wall at 90 degrees · L6 its own copy hides the shipped one; undo, save, reopen without the library · L7 the IFC file names the type.
 The click, and offline after one opening: `witness_palette.js` PART=library (page).
 
+### §2a RESULT 2026-12-30: BUILT
+- **The file:** 102 entries, 1.79 MB: 21 doors, 8 windows, 32 pieces of furniture, 14 wall, 9 slab, 5 covering and 1 roof build-ups, 10 column and 2 beam sections. From Duplex 42, SampleHouse 14, Hospital 46; Terminal: `no-types-in-model`. Left out 47, each with its reason in the file: 26 `entry-no-opening`
+  (glass-wall doors, window bands, a roof window), 11 `layers-absent`, 4 `section-not-closed`, 6 `made-for-one-project`.
+- **W-HOST-HOLE** 9 / 0; `HOLE_BREAK=1` (read in the page's directions) reads 0 of Hospital's 571. It found its own reader's fault first: a solid wall with no hole read as a hole of the wall's whole size.
+- **W-PALETTE-LIBRARY** 7 / 0; main 0 / 1 (L3: an empty Palette). **`witness_palette.js` PART=library** (page): the button, the headings, a row, a click on a wall; then a new browser with the network cut.
+- **"Add this model's types" gains by the same reader:** Hospital 29 door and window types can be placed (0 before), Clinic 12 (0 before); SampleCastle none (its walls have no holes there). W-PALETTE-SCALE 16 / 0: Hospital 0.6 s, Clinic 0.18 s on a quiet machine (limit 1 s).
+- **Not built:** Terminal's type section · turning a placed door to open the other way · Insert's catalogue still lists its own doors and windows, placed loose with no hole.
+
 ## §3 L2 — bring your own from free libraries (the user's account, the user's browser)
 
 **User-visible.** Palette ▸ **Add types from a file…** (new row beside "Add this model's types"): the user picks an `.ifc` they downloaded from NBS,

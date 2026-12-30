@@ -9,6 +9,7 @@
  *   node modeller/tools/harvest_library.js --check    harvest again and compare with the shipped file: §PALETTE-HARVEST ... verdict=PASS | FAIL
  */
 'use strict';
+/* global Buffer */
 const cp = require('child_process'), crypto = require('crypto'), fs = require('fs'), path = require('path');
 const MOD = path.join(__dirname, '..'), OUT = path.join(MOD, 'library', 'palette_library.json'), T = '§PALETTE-HARVEST ';
 // admitted by the owner (SPEC §2.1, §2a). Terminal is admitted too but states no types: it is asked, and says so.
@@ -36,29 +37,29 @@ async function one(key) {
   return { merged: good.merged, mirrored: good.mirrored, entries: good.entries.concat(all.filter(e => e.greyed)).map(e => { const c = Object.assign({}, e); delete c.added; delete c.origin; if (c.mesh) c.mesh = Object.assign({}, c.mesh, { v: b64(c.mesh.v), f: b64(c.mesh.f) }); return c; }) };
 }
 // the points of an entry's mesh: a door's turned so that its wall runs across x, its box centred on 0; a loose part's about the middle of its points (it stands at any angle)
-function points(e) {
+function shapePoints(e) {
   const v = e.mesh.v, R = e.record, h = R.hostBox, a = (((R.params.placement || {}).rot || 0) + (h && h[1] - h[0] > h[3] - h[2] ? 90 : 0)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), o = [], b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], m = [0, 0, 0];
   for (let i = 0; i < v.length; i += 3) { const p = [c * v[i] - s * v[i + 1], s * v[i] + c * v[i + 1], v[i + 2]]; o.push(p); p.forEach((x, k) => { m[k] += x; b[2 * k] = Math.min(b[2 * k], x); b[2 * k + 1] = Math.max(b[2 * k + 1], x); }); }
   const mid = k => e.free && k < 2 ? m[k] / o.length : (b[2 * k] + b[2 * k + 1]) / 2;
   return { area: (b[1] - b[0]) * (b[3] - b[2]), p: o.map(q => q.map((x, k) => x - mid(k))) };
 }
 // the turns to try: a door the same way or from behind; a loose part every angle that brings one of B's points onto A's outermost one
-function turnsOf(e, A, B) {
+function turnsOf(e, P0, Q0) {
   const T = a => { const c = Math.cos(a), s = Math.sin(a); return p => [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }; if (!e.free) return [T(0), T(Math.PI)];
-  const r = p => Math.hypot(p[0], p[1]), top = A.reduce((m, p) => r(p) > r(m) ? p : m), seen = {};
-  B.forEach(p => { if (Math.abs(r(p) - r(top)) < 3e-3 && Math.abs(p[2] - top[2]) < 3e-3) { const a = Math.atan2(top[1], top[0]) - Math.atan2(p[1], p[0]); seen[Math.round(a * 1e3)] = a; } }); return Object.values(seen).map(T);
+  const r = p => Math.hypot(p[0], p[1]), top = P0.reduce((m, p) => r(p) > r(m) ? p : m), seen = {};
+  Q0.forEach(p => { if (Math.abs(r(p) - r(top)) < 3e-3 && Math.abs(p[2] - top[2]) < 3e-3) { const a = Math.atan2(top[1], top[0]) - Math.atan2(p[1], p[0]); seen[Math.round(a * 1e3)] = a; } }); return Object.values(seen).map(T);
 }
 // every point of A has a point of B within 3 mm, B seen through f, and the other way round
-function same(A, B, f) {
+function sameShape(P0, Q0, f) {
   const near = (P, Q) => { const g = new Set(), C = 3e-3, id = (x, y, z) => x + ',' + y + ',' + z; Q.forEach(q => g.add(id(...q.map(v => Math.round(v / C))))); return P.every(p => { const c = p.map(v => Math.round(v / C)); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (g.has(id(c[0] + i, c[1] + j, c[2] + k))) return true; return false; }); };
-  const T = B.map(f); return near(A, T) && near(T, A);
+  const T = Q0.map(f); return near(P0, T) && near(T, P0);
 }
 // one entry per shape: a file writes a type for each way a door faces. The same part turned round is one entry (the commonest stays, the counts are summed); its mirror image is kept as the other hand.
 function oneShapeEach(entries) {
   const out = [], flip = p => [-p[0], p[1], p[2]]; let merged = 0, mirrored = 0;
   entries.slice().sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1)).forEach(e => {
     if (!e.mesh) { out.push(e); return; }
-    const P = points(e), twins = out.filter(o => o.mesh && o.cls === e.cls && o.name === e.name && o.family === e.family && o._p.p.length === P.p.length), like = (o, B) => turnsOf(e, o._p.p, B).some(f => same(o._p.p, B, f)), hit = twins.find(o => like(o, P.p));
+    const P = shapePoints(e), twins = out.filter(o => o.mesh && o.cls === e.cls && o.name === e.name && o.family === e.family && o._p.p.length === P.p.length), like = (o, B) => turnsOf(e, o._p.p, B).some(f => sameShape(o._p.p, B, f)), hit = twins.find(o => like(o, P.p));
     if (hit) {   // the loose part that stands squarest is the one kept: it lands square
       merged++; const n = hit.n + e.n; if (e.free && P.area < hit._p.area - 1e-4) { if (hit.hand) e.hand = hit.hand; e._p = P; e.n = n; out[out.indexOf(hit)] = e; } else hit.n = n; return;
     }

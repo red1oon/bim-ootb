@@ -28,12 +28,12 @@
   function turned(p, yaw, ox, oy) { var c = Math.cos(yaw), s = Math.sin(yaw), o = new Float64Array(p.length), i; for (i = 0; i < p.length; i += 3) { var x = p[i] - ox, y = p[i + 1] - oy; o[i] = c * x + s * y; o[i + 1] = c * y - s * x; o[i + 2] = p[i + 2]; } return o; }
   function boxOf(p) { var b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity], i, k; for (i = 0; i < p.length; i += 3) for (k = 0; k < 3; k++) { if (p[i + k] < b[2 * k]) b[2 * k] = p[i + k]; if (p[i + k] > b[2 * k + 1]) b[2 * k + 1] = p[i + k]; } return b; }
   // where the plane x = at meets the mesh: line pieces [y, z, y, z]
-  function slice(p, ix, at) {
+  function meshSlice(p, ix, at) {
     var out = [], i, e; for (i = 0; i < ix.length; i += 3) { var q = []; for (e = 0; e < 3; e++) { var a = 3 * ix[i + e], b = 3 * ix[i + (e + 1) % 3], da = p[a] - at, db = p[b] - at; if ((da < 0) === (db < 0)) continue; var s = da / (da - db); q.push(p[a + 1] + s * (p[b + 1] - p[a + 1]), p[a + 2] + s * (p[b + 2] - p[a + 2])); } if (q.length === 4) out.push(q); }
     return out;
   }
   // from (y, z) straight out both ways along axis k (0 = y, 1 = z): the nearest crossing below and above, or an infinity
-  function ray(S, y, z, k) {
+  function rayOut(S, y, z, k) {
     var c = k ? y : z, o = k ? z : y, lo = -Infinity, hi = Infinity; S.forEach(function (q) { var a = k ? q[0] : q[1], b = k ? q[2] : q[3]; if ((a < c) === (b < c)) return; var u = (c - a) / (b - a), v = k ? q[1] + u * (q[3] - q[1]) : q[0] + u * (q[2] - q[0]); if (v < o) { if (v > lo) lo = v; } else if (v < hi) hi = v; }); return [lo, hi];
   }
   // is (y, z) in the wall's solid here? an odd number of crossings on the way out
@@ -47,11 +47,11 @@
     var t = hb[1] - hb[0], fy = fb[3] - fb[2], fz = fb[5] - fb[4], ym = (fb[2] + fb[3]) / 2, zm = (fb[4] + fb[5]) / 2, filled = 0, L = [], R = [], B = [], U = [];
     if (t >= hb[3] - hb[2] || fb[0] > hb[1] || fb[1] < hb[0]) return no('wall-not-straight', 'its wall is not one straight wall around it');
     [0.27, 0.51, 0.74].forEach(function (a) {
-      var S = slice(W, wall.i, hb[0] + a * t); if (solidAt(S, ym, zm + 0.013 * fz)) filled++;
-      [-0.21, 0.013, 0.23].forEach(function (d) { var h = ray(S, ym, zm + d * fz, 0), v = ray(S, ym + d * fy, zm, 1); L.push(h[0]); R.push(h[1]); B.push(Math.max(v[0], hb[4])); U.push(v[1]); });
+      var S = meshSlice(W, wall.i, hb[0] + a * t); if (solidAt(S, ym, zm + 0.013 * fz)) filled++;
+      [-0.21, 0.013, 0.23].forEach(function (d) { var h = rayOut(S, ym, zm + d * fz, 0), v = rayOut(S, ym + d * fy, zm, 1); L.push(h[0]); R.push(h[1]); B.push(Math.max(v[0], hb[4])); U.push(v[1]); });
     });
     if (filled) return no('no-hole', 'its wall is solid where it stands');
-    var bad = null, one = function (A) { var lo = Math.min.apply(null, A), hi = Math.max.apply(null, A); if (!isFinite(lo) || !isFinite(hi)) bad = bad || 'no-hole'; else if (hi - lo > AGREE) bad = bad === 'no-hole' ? bad : 'hole-not-a-rectangle'; return (lo + hi) / 2; };
+    var bad = null, one = function (list) { var lo = Math.min.apply(null, list), hi = Math.max.apply(null, list); if (!isFinite(lo) || !isFinite(hi)) bad = bad || 'no-hole'; else if (hi - lo > AGREE) bad = bad === 'no-hole' ? bad : 'hole-not-a-rectangle'; return (lo + hi) / 2; };
     var l = one(L), r = one(R), b = one(B), u = one(U);
     if (bad) return no(bad, bad === 'no-hole' ? 'its wall has no hole around it' : 'the hole around it is not one rectangle through the wall');
     if (l < fb[2] - OVER || r > fb[3] + OVER || b < fb[4] - OVER || u > fb[5] + OVER) return no('hole-larger-than-part', 'the hole around it is ' + (r - l).toFixed(3) + ' x ' + (u - b).toFixed(3) + ' m, larger than the part (' + fy.toFixed(3) + ' x ' + fz.toFixed(3) + ' m)');

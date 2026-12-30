@@ -1261,14 +1261,14 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=b32a1c11'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=3a9a06d4'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=e505896e'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=3a9a06d4'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 // §HOST_HOLE (SPEC_PALETTE_LIBRARY.md §2a A): the opening read from the hole in a wall's own mesh, loaded when a model's types are added
 let _holeP = null;
 window.Bonsai.holeLib = function () {
   if (window.HostHole) return Promise.resolve(window.HostHole);
-  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=a6180599'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
+  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=5a30d02e'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
   return _holeP;
 };
 // §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).

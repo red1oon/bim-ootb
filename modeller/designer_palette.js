@@ -361,17 +361,17 @@
     if (!_ui) return;
     var L = cached(), S = library(), h = '';
     if (!L.length && !S.length) h = '<div class="pal-empty" style="opacity:.75;padding:6px 2px">Empty. Open a model, then add its types.</div>';
-    function rows(A) { return A.map(function (e) {
+    function palRows(list) { return list.map(function (e) {
       var on = placing && placing.key === e.key;
       return '<div class="pal-row" data-key="' + e.key + '" data-cls="' + e.cls + '" title="' + String(e.greyed ? e.why : e.name).replace(/"/g, '&quot;') + '" style="padding:4px 6px;border-radius:5px;cursor:pointer;' + (e.greyed ? 'opacity:.45;' : '') + (on ? 'background:#2d5a8a;' : '') + (e.yellow ? 'color:#e6c84f;' : '') + '">' +
         '<div>' + String((e.family ? e.family + ': ' : '') + e.name + (e.hand ? ' (other hand)' : '')).replace(/[<&]/g, '') + '</div><div style="font-size:11px;opacity:.7">' + describe(e).replace(/[<&]/g, '') + (e.greyed ? ' · ' + e.greyed : '') + '</div></div>';
     }).join(''); }
     // one list, its kinds under headings that open and close (doors and windows open at first; what the user opened stays open over a repaint)
-    function section(title, part, A) {
-      if (!A.length) return ''; var by = {}; A.forEach(function (e) { (by[e.cls] = by[e.cls] || []).push(e); });
-      return '<div class="pal-part" style="margin:10px 0 2px;font-weight:700">' + title + '</div>' + ORDER.filter(function (c) { return by[c]; }).map(function (c) { var id = part + ':' + c; return '<details data-id="' + id + '"' + (id in _open ? (_open[id] ? ' open' : '') : part === 'mine' || COMP[c] ? ' open' : '') + '><summary class="pal-h" style="margin:6px 0 3px;font-weight:600;opacity:.85;cursor:pointer">' + (LABEL[c] || c) + ' (' + by[c].length + ')</summary>' + rows(by[c]) + '</details>'; }).join('');
+    function palSection(title, part, list) {
+      if (!list.length) return ''; var by = {}; list.forEach(function (e) { (by[e.cls] = by[e.cls] || []).push(e); });
+      return '<div class="pal-part" style="margin:10px 0 2px;font-weight:700">' + title + '</div>' + ORDER.filter(function (c) { return by[c]; }).map(function (c) { var id = part + ':' + c; return '<details data-id="' + id + '"' + (id in _open ? (_open[id] ? ' open' : '') : part === 'mine' || COMP[c] ? ' open' : '') + '><summary class="pal-h" style="margin:6px 0 3px;font-weight:600;opacity:.85;cursor:pointer">' + (LABEL[c] || c) + ' (' + by[c].length + ')</summary>' + palRows(by[c]) + '</details>'; }).join('');
     }
-    h += section('Your types', 'mine', L) + section('Library', 'lib', S);
+    h += palSection('Your types', 'mine', L) + palSection('Library', 'lib', S);
     if (S.length && _libInfo) h += '<div class="pal-notice" style="font-size:11px;opacity:.65;margin-top:8px">' + _libInfo.notice.replace(/[<&]/g, '') + '</div>';
     _ui.list.innerHTML = h;
   }

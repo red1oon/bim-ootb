@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PROVES: modeller/designer_palette.js the shipped library: loaded, listed and placed, modeller/tools/harvest_library.js the harvest
+// PROVES: modeller/designer_palette.js the shipped library is listed and placed, modeller/tools/harvest_library.js the harvest
 /**
  * # ⚠ DO NOT REMOVE — W-PALETTE-LIBRARY (prompts/SPEC_PALETTE_LIBRARY.md §2, §2a). Read the log after every run.
  * ISSUE: "why isn't our library organised to give doors when we go so many embedded models to draw from??" (owner 2026-12-30): a new page had an empty Palette, though the shipped models state 115 door types.
