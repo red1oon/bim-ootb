@@ -64,6 +64,7 @@ function whereOf(o, r, dir, out, SQL) {
   const base = o.base || 'origin/main'; let lines = new Map(); try { lines = require(path.join(__dirname, 'impact.js')).changedLines(o.root, base); } catch (e) { return [{ File: '', Line: null, Function: '', What: 'git diff against ' + base + ' failed: the new rows cannot be named' }]; }
   const onChanged = (f, l) => (lines.get(f) || []).some(([a, b]) => a <= l && l <= b), text = out ? out.text : '';
   const W = r.where, rows = [];
+  if (W === 'verdicts') for (const l of text.split('\n')) { const m = /^§WITNESS_NO_VERDICT (\S+)/.exec(l); if (m && lines.has(m[1])) rows.push({ File: m[1], Line: null, Function: '', What: 'prints no verdict line: end with `§<NAME> pass= fail= verdict=PASS|FAIL|INCONCLUSIVE` (or use witness_kit/contract.js)' }); }
   if (W === 'parse_errors') for (const l of text.split('\n')) { const m = /^§CODE_DICT_PARSE_ERROR (\S+): (.*)/.exec(l); if (m && lines.has(m[1])) rows.push({ File: m[1], Line: null, Function: '', What: 'does not parse: ' + m[2] }); }
   if (W === 'undeclared') for (const l of text.split('\n')) { const m = /UNDECLARED writer: (\S+) writes (\S+)/.exec(l); if (m) rows.push({ File: m[1], Line: null, Function: '', What: 'writes ' + m[2] + ', not on its line in questions.json' }); }
   if (W === 'phantom' || W === 'untied') { let idx = null; try { idx = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'app_surface_index.js')).parseSurface(fs.readFileSync(path.join(dir, 'APP_SURFACE.md'), 'utf8')); } catch (e) { /* no index */ }
