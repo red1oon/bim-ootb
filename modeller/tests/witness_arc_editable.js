@@ -207,6 +207,6 @@ initSqlJs({ wasmBinary: wasmBinary }).then(async function (SQL) {
   chk('A10 rotated element: seed placement.rot == rotation_z (radians) × 180/π (radians-as-degrees bug would fail this)',
     rotOk === rotN && rotN > 0, rotOk + '/' + rotN);
 
-  console.log('W-ARC-EDITABLE: ' + pass + ' PASS / ' + fail + ' FAIL');
+  console.log('§W-ARC-EDITABLE ' + pass + ' PASS / ' + fail + ' FAIL verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE'));   // the verdict word: the one runner read its pass as NO-VERDICT
   process.exit(fail ? 1 : 0);
 }).catch(function (e) { console.error('WITNESS ERROR', e && e.stack || e); process.exit(1); });
