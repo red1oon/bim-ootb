@@ -1,0 +1,172 @@
+# ⚠ DO NOT REMOVE — patch 0028 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, on rvt-rs's rule that a body with a B-spline face is drawn only where its mesh closes (RE-311, #2565; the rule came from our report #2547). Not reported upstream yet.
+# WHAT:  ifc/mesh_volume.rs `balances`: the areas of a mesh, each along its normal, cancel out to 1e-3 of their sum, as those of any closed surface do however its seams are cut.
+#        ifc/saved_meshes.rs: such a body is refused only where it neither closes nor balances and the file names no open rim. research/native_saved_mesh.rs: an open rim = an edge that names fewer than two faces.
+# WHY:   two faces that cut the curve between them at different points leave no gap, but no edge of one is an edge of the other: right bodies were kept as boxes.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-BALANCED-SPLINE.
+# TEST:  two unit tests in the patch (mod balance).
+diff --git a/src/ifc/mesh_volume.rs b/src/ifc/mesh_volume.rs
+index 300eb39..650c70f 100644
+--- a/src/ifc/mesh_volume.rs
++++ b/src/ifc/mesh_volume.rs
+@@ -56,6 +56,34 @@ pub(super) fn closes(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> bool
+     closed_mesh(vertices, triangles).is_some()
+ }
+ 
++/// How much of a surface's area its faces may leave unanswered and it be whole still. Over
++/// the seams of faces that cut a shared curve at different points 2e-4 at most was measured.
++const UNBALANCED: f64 = 1e-3;
++
++/// Whether the areas of `triangles`, each along its normal, cancel out, as those of any
++/// closed surface do however its seams are cut (bim-ootb patch 0028). A face that's missing,
++/// turned over or out of place leaves its own area over.
++pub(super) fn balances(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> bool {
++    let (mut sum, mut area) = ([0.0_f64; 3], 0.0_f64);
++    for BrepTriangle(a, b, c) in triangles {
++        let [Some(a), Some(b), Some(c)] = [a, b, c].map(|&i| vertices.get(i as usize)) else {
++            return false;
++        };
++        let u: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
++        let v: [f64; 3] = std::array::from_fn(|k| c[k] - a[k]);
++        let n = [
++            u[1] * v[2] - u[2] * v[1],
++            u[2] * v[0] - u[0] * v[2],
++            u[0] * v[1] - u[1] * v[0],
++        ];
++        for k in 0..3 {
++            sum[k] += n[k];
++        }
++        area += n[0].hypot(n[1]).hypot(n[2]);
++    }
++    area > 0. && sum[0].hypot(sum[1]).hypot(sum[2]) <= UNBALANCED * area
++}
++
+ /// The volume, cubic feet, of the solids `triangles` make of `vertices`, which
+ /// may touch: an edge that several of them have is used as often one way as the
+ /// other. It's the sum of theirs, as Revit's `NetVolume` is (RE-603).
+@@ -1871,3 +1899,52 @@ mod tests {
+         assert_eq!(beam_quantities(&vertices, &triangles), None);
+     }
+ }
++
++/// bim-ootb patch 0028.
++#[cfg(test)]
++mod balance {
++    use super::*;
++
++    /// A unit cube, each face two triangles of its own, its top cut again at `cut` along one side.
++    fn cube(cut: f64) -> (Vec<[f64; 3]>, Vec<BrepTriangle>) {
++        let quads = [
++            [[0., 0., 0.], [0., 1., 0.], [1., 1., 0.], [1., 0., 0.]],
++            [[0., 0., 0.], [1., 0., 0.], [1., 0., 1.], [0., 0., 1.]],
++            [[1., 0., 0.], [1., 1., 0.], [1., 1., 1.], [1., 0., 1.]],
++            [[1., 1., 0.], [0., 1., 0.], [0., 1., 1.], [1., 1., 1.]],
++            [[0., 1., 0.], [0., 0., 0.], [0., 0., 1.], [0., 1., 1.]],
++        ];
++        let (mut v, mut t) = (Vec::new(), Vec::new());
++        for q in quads {
++            let n = v.len() as u32;
++            v.extend(q);
++            t.extend([BrepTriangle(n, n + 1, n + 2), BrepTriangle(n, n + 2, n + 3)]);
++        }
++        let n = v.len() as u32;
++        v.extend([[0., 0., 1.], [cut, 0., 1.], [1., 0., 1.], [1., 1., 1.], [0., 1., 1.]]);
++        t.extend([
++            BrepTriangle(n, n + 1, n + 4),
++            BrepTriangle(n + 1, n + 3, n + 4),
++            BrepTriangle(n + 1, n + 2, n + 3),
++        ]);
++        (v, t)
++    }
++
++    #[test]
++    fn a_seam_cut_at_other_points_balances_though_it_doesnt_close() {
++        let (v, t) = cube(0.3);
++        assert!(!closes(&v, &t));
++        assert!(balances(&v, &t));
++    }
++
++    #[test]
++    fn a_face_that_is_gone_or_turned_over_does_not() {
++        let (v, mut t) = cube(0.3);
++        let BrepTriangle(a, b, c) = t[0];
++        t[0] = BrepTriangle(a, c, b);
++        assert!(!balances(&v, &t));
++        t.remove(0);
++        assert!(!balances(&v, &t));
++        assert!(!balances(&v, &[]));
++    }
++}
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index f9ae051..a97ee8f 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -1377,7 +1377,12 @@ fn attach_impl(
+         // bim-ootb patch 0026: a pointed ruled face is drawn on every category, not duct fittings alone.
+         let refusal = if element.meshes.has_spline_profile {
+             let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+-            (!closes(&vertices, &triangles)).then_some(OPEN_SPLINE_MESH_REFUSAL)
++            // bim-ootb patch 0028: two faces may cut the curve between them at different points,
++            // which is no gap, and a body the file saves open can't close.
++            let whole = element.meshes.has_open_rim
++                || closes(&vertices, &triangles)
++                || super::mesh_volume::balances(&vertices, &triangles);
++            (!whole).then_some(OPEN_SPLINE_MESH_REFUSAL)
+         } else if element.meshes.wide_shared_edge {
+             // bim-ootb patch 0017
+             let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 1d7468d..25d86fb 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -4602,6 +4602,10 @@ pub struct GraphicsMeshes {
+     /// only where its mesh closes.
+     #[serde(default, skip_serializing_if = "is_false")]
+     pub has_spline_profile: bool,
++    /// bim-ootb patch 0028: a graph of a mesh with such a face holds an edge that names fewer
++    /// than two faces, the rim of a body the file itself saves open.
++    #[serde(default, skip_serializing_if = "is_false")]
++    pub has_open_rim: bool,
+     /// bim-ootb patch 0005: decoding this mesh took a step the default reader
+     /// does not take (a Hermite face, a loosely joined trim loop, a strip left
+     /// out, an area check passed only at the wider limit). Body admission still
+@@ -4635,6 +4639,16 @@ pub struct GraphicsMeshes {
+     #[serde(skip)]
+     pub placed: Vec<(Option<Placed>, usize)>,
+ }
++/// Whether an edge of the graph names fewer than two faces (bim-ootb patch 0028).
++fn has_open_rim(g: &ObjectGraph, index: &PointerIndex<'_>) -> bool {
++    let edges = g.objects.iter().enumerate();
++    edges.filter(|(_, o)| o.class_name == "Edge").any(|(i, edge)| {
++        edge.fields["m_pFace"].as_array().is_some_and(|faces| {
++            let named = |f| matches!(index.resolve(i, f), Ok(Some(_)));
++            faces.iter().filter(|f| named(f)).count() < 2
++        })
++    })
++}
+ fn is_zero(count: &usize) -> bool {
+     *count == 0
+ }
+@@ -4744,6 +4758,7 @@ pub(crate) fn graphics_impl<'a>(
+         ..Default::default()
+     };
+     let mut pointer_indices = BTreeMap::new();
++    let mut open_rims = BTreeMap::<Option<u64>, bool>::new();
+     // Each owner graph's empty-trim evidence, from one walk of it: the walk
+     // for each unbounded face cost faces × objects (#1833).
+     let mut empty_trims = BTreeMap::new();
+@@ -4831,7 +4846,13 @@ pub(crate) fn graphics_impl<'a>(
+                                 {
+                                     out.has_collapsed_ruled_profile = true;
+                                 }
+-                                out.has_spline_profile |= has_spline_profile(g, index, si);
++                                let spline = has_spline_profile(g, index, si);
++                                if spline && !out.has_open_rim {
++                                    out.has_open_rim = *open_rims
++                                        .entry(selected.source_owner_id)
++                                        .or_insert_with(|| has_open_rim(g, index));
++                                }
++                                out.has_spline_profile |= spline;
+                             }
+                             let mut whole = primitive(whole);
+                             whole.regions = regions.into_iter().map(primitive).collect();

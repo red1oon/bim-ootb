@@ -3,7 +3,7 @@
 # Its reader is pinned to the commit W-RVT-BRIDGE measured (rvt-rs, Apache-2.0; the commit is below).
 [package]
 name = "rvt-vault"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -21,7 +21,7 @@ memchr = "=2.8.4"
 [build-dependencies]
 sha2 = "=0.11.3"
 
-# §RVT-PIN-1778255E (bim-ootb prompts/RVT_LANE_LOG.md): the pinned reader + our thirteen patches (tools/rvt-readers/patches/; what each is for:
+# §RVT-PIN-1778255E (bim-ootb prompts/RVT_LANE_LOG.md): the pinned reader + our seventeen patches (tools/rvt-readers/patches/; what each is for:
 # ../rvt-readers/README-RVT.md "Patched reader"); drop each when upstream covers it. The directory is made by `bash ../rvt-readers/patch_rvt_rs.sh`
 # (the pin from git, the patches applied); run it BEFORE cargo. Without it cargo stops here, loudly: an unpatched build must never pass silently.
 [patch."https://github.com/DrunkOnJava/rvt-rs"]

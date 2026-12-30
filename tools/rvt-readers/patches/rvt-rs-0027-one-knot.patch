@@ -1,0 +1,156 @@
+# ⚠ DO NOT REMOVE — patch 0027 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, inside rvt-rs's trimmed-face cells (#1706) and its planar faces. Not reported upstream yet.
+# WHAT:  research/native_parametric_mesh.rs: two knots of a trimmed face within 2e-9 are one, on both axes, and a trim point or a cut that near a knot lies on it (they were one only under 1e-12, while a point is ON a knot within 1e-9);
+#        a Hermite face's trim joins at Revit's vertex tolerance as every other face's does, where its recovery is on (patch 0005).
+#        research/native_saved_mesh.rs: a sample of a flat face's outline that no triangle kept, within Revit's vertex tolerance of one that is, is there already (it had to be within 1e-7 ft).
+# WHY:   corners a millionth of a millimetre apart made strips narrower than the tolerance: "trim segments cross inside a strip", "a trim loop is open or crosses itself", "noncollapsed degenerate parametric triangle".
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-ONE-KNOT.
+# TEST:  two unit tests in the patch (two_knots_a_rounding_apart_are_one, a_cut_a_hair_off_a_corner_leaves_no_needle).
+diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
+index 22acc60..98f1d3c 100644
+--- a/src/research/native_parametric_mesh.rs
++++ b/src/research/native_parametric_mesh.rs
+@@ -1445,9 +1445,10 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+                     .map(|(at, keep_q, _)| (at, keep_q))
+                     .collect();
+                 if keep.is_empty() {
+-                    // Keep HermiteSurf inside its measured opt-in repair scope (<= 1e-5 ft).
++                    // A Hermite face joins at Revit's vertex tolerance as every other face does,
++                    // where its recovery is on (bim-ootb patch 0027).
+                     ensure!(
+-                        !matches!(&surface, ParametricSurface::HermiteSurf { .. })
++                        (research_trim || !matches!(&surface, ParametricSurface::HermiteSurf { .. }))
+                             && joins_whole(&surface, &segments, SAME_VERTEX_FEET)?,
+                         "disconnected parametric trim in model coordinates"
+                     );
+@@ -2256,6 +2257,34 @@ fn point_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+     (p[0] - (a[0] + t * dx)).hypot(p[1] - (a[1] + t * dy))
+ }
+ 
++/// How close two knots may be before they are one: twice the tolerance a point is held to a
++/// knot with, so that the middle of every strip is clear of both its sides and no segment
++/// that only touches a side is taken to cross the strip (bim-ootb patch 0027).
++const ONE_KNOT: f64 = 2. * KNOT_TOLERANCE;
++
++/// `knots` with every one within [`ONE_KNOT`] of the kept one before it left out.
++fn one_knot_each(knots: &[f64]) -> Vec<f64> {
++    let mut kept: Vec<f64> = Vec::with_capacity(knots.len());
++    for &k in knots {
++        if kept.last().is_none_or(|last| k - last > ONE_KNOT) {
++            kept.push(k);
++        }
++    }
++    kept
++}
++
++/// The knot `x` stands for: the nearest within [`ONE_KNOT`], else `x` itself.
++fn onto_knot(knots: &[f64], x: f64) -> f64 {
++    let i = knots.partition_point(|k| *k <= x);
++    [i.checked_sub(1), Some(i)]
++        .into_iter()
++        .flatten()
++        .filter_map(|j| knots.get(j).copied())
++        .filter(|k| (k - x).abs() <= ONE_KNOT)
++        .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))
++        .unwrap_or(x)
++}
++
+ /// [`trimmed_cells_on`] with no spans asked about: the cells alone.
+ #[cfg(test)]
+ fn trimmed_cells(loops: &[Vec<[f64; 2]>], u_knots: &[f64], v_knots: &[f64]) -> Result<Cells> {
+@@ -2303,6 +2332,23 @@ fn trimmed_cells_on(
+         increasing(u_knots) && increasing(v_knots),
+         "knots must be finite and strictly increasing"
+     );
++    // Two knots a rounding apart leave a strip no wider than the tolerance the segments are
++    // held to, and a cut that near a corner leaves a needle: they are one knot here, and
++    // what lies that near a knot lies on it (bim-ootb patch 0027).
++    let (u_knots, v_knots) = (&one_knot_each(u_knots)[..], &one_knot_each(v_knots)[..]);
++    ensure!(
++        u_knots.len() >= 2 && v_knots.len() >= 2,
++        "a trim narrower than the knot tolerance"
++    );
++    let loops: Vec<Vec<[f64; 2]>> = loops
++        .iter()
++        .map(|ring| {
++            ring.iter()
++                .map(|p| [onto_knot(u_knots, p[0]), onto_knot(v_knots, p[1])])
++                .collect()
++        })
++        .collect();
++    let loops = &loops[..];
+     let mut segments = Vec::new();
+     // The spans along a strip's edge, by their `u` to the knot tolerance: their `v`
+     // range and which span.
+@@ -2405,9 +2451,10 @@ fn trimmed_cells_on(
+             "a trim loop is open or crosses itself"
+         );
+         let mut previous_top = (f64::NEG_INFINITY, f64::NEG_INFINITY);
++        let at = |s: &Segment, u: f64| onto_knot(v_knots, s.at(u));
+         for pair in active.chunks_exact(2) {
+-            let (low_left, low_right) = (pair[0].at(left), pair[0].at(right));
+-            let (high_left, high_right) = (pair[1].at(left), pair[1].at(right));
++            let (low_left, low_right) = (at(pair[0], left), at(pair[0], right));
++            let (high_left, high_right) = (at(pair[1], left), at(pair[1], right));
+             ensure!(
+                 high_left >= low_left - KNOT_TOLERANCE
+                     && high_right >= low_right - KNOT_TOLERANCE
+@@ -3376,6 +3423,42 @@ mod tests {
+         }
+     }
+ 
++    /// bim-ootb patch 0027. Two shapes of the files: a step of the trim whose two `u` are
++    /// 1.17e-9 apart, just past the knot tolerance, walked either way round; and an outline
++    /// with two corners 4e-12 apart, which three segments then met where two are due.
++    #[test]
++    fn two_knots_a_rounding_apart_are_one() {
++        let area = |ring: &[[f64; 2]], u: &[f64]| -> f64 {
++            let (points, triangles) = trimmed_cells(&[ring.to_vec()], u, &[0., 0.4, 1.]).unwrap();
++            triangles.iter().map(|t| triangle_area(&points, t)).sum()
++        };
++        let step = 1.1745760899695102e-9;
++        let mut ring = vec![[0., 0.], [0.5, 0.], [1., 0.], [1., 1.], [step, 1.]];
++        for _ in 0..2 {
++            assert!((area(&ring, &[0., step, 0.5, 1.]) - 1.).abs() < 1e-8);
++            ring.reverse();
++        }
++        let near = 0.5 + 4.2e-12;
++        let ring = [[0., 0.], [0.5, 0.], [near, 0.], [1., 0.], [1., 1.], [0., 1.]];
++        assert!((area(&ring, &[0., 0.5, near, 1.]) - 1.).abs() < 1e-8);
++    }
++
++    /// bim-ootb patch 0027. The lower side runs from a hair above a cut to well below it: cut
++    /// there, a corner was a triangle with no height.
++    #[test]
++    fn a_cut_a_hair_off_a_corner_leaves_no_needle() {
++        let ring = vec![[0., 3.66e-13], [1., -6.7e-7], [1., 1.], [0., 1.]];
++        let (points, triangles) = trimmed_cells(&[ring], &[0., 1.], &[-6.7e-7, -1.7e-10, 0.5, 1.]).unwrap();
++        for t in &triangles {
++            let [a, b, c] = t.map(|i| points[i as usize]);
++            let long = [(a, b), (b, c), (c, a)]
++                .map(|(p, q)| (p[0] - q[0]).hypot(p[1] - q[1]))
++                .into_iter()
++                .fold(0., f64::max);
++            assert!(2. * triangle_area(&points, t) / long > 1e-9, "a needle: {a:?} {b:?} {c:?}");
++        }
++    }
++
+     #[test]
+     fn a_hole_is_left_out_whichever_way_it_turns() {
+         let outer = vec![[0., 0.], [3., 0.], [3., 3.], [0., 3.]];
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 55a8bfb..1d7468d 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -294,7 +294,10 @@ fn retain_boundary_points_within(
+         // A ring that repeats its first point as its last (a conduit's end
+         // cap, its two samples 1e-12 ft apart) leaves the copy out of every
+         // triangle: the point is there already, through its twin.
+-        if split.is_none() && (0..points.len()).any(|j| j != pi && used[j] && close(points[j], p)) {
++        // So does a sample within Revit's own vertex tolerance of a kept point: to Revit the
++        // two are one vertex (bim-ootb patch 0027).
++        let twin = |q: [f64; 2]| (q[0] - p[0]).hypot(q[1] - p[1]) < SAME_VERTEX_FEET;
++        if split.is_none() && (0..points.len()).any(|j| j != pi && used[j] && twin(points[j])) {
+             used[pi] = true;
+             continue;
+         }

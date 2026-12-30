@@ -94,10 +94,10 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-30)
-- **Product (2026-12-30):** rvt-rs at upstream `1778255e` + thirteen patches (0005, 0006, 0009, 0012, 0014, 0017, 0019, 0021 to 0026;
-  list and build: `tools/rvt-readers/README-RVT.md`). Wasm `969e484d43221977`. The tab decides as the native reader.
-- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,181 right (before 50,168, lost 0).
-- **By the picture (§RVT-PICTURE), one private building in Revit's own frames:** 92.8 % of its pixels right (40.2 before): rank a refused
+- **Product (2026-12-30):** rvt-rs at upstream `1778255e` + thirteen patches (to 0026), live, wasm `969e484d43221977`. Four more (0027 to 0030)
+  wait on branch `feat/rvt-swipe-gaps`, not merged. List and build: `tools/rvt-readers/README-RVT.md`.
+- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,181 right live; 50,239 with the four that wait, lost 0.
+- **By the picture (§RVT-PICTURE), one private building in Revit's own frames:** 92.8 % of its pixels right (before 0027 to 0030): rank a refused
   element by the pixels it shows, not by how many share its reason.
 - **Held out:** 8 Revit-2023 samples: 31,716 of 32,899 right (96.4 %; before 31,712, lost 0).
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
@@ -118,8 +118,8 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
-3. **First (owner, 2026-12-30): what the Jebel swipe film needs** (log, last section): the two shapes left, the site's roads (item 7), edge lines, a notice
-   that the instrument is old. Then its release, then the film. After it: the 273 walls off (§RVT-GAPLIST), 84 beams.
+3. **First: the CLOSE block at the end of the log** (branch `feat/rvt-swipe-gaps`): finish and merge it, release 0.5.2, then the
+   Jebel film in the Modeller. After it: 287 parts with no colour (§RVT-DEFAULT-GREY), the 273 walls off (§RVT-GAPLIST), 84 beams.
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
@@ -213,6 +213,7 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
+| §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · §RVT-DEFAULT-GREY · §RVT-EDGE-LINES · §RVT-OLD-INSTRUMENT | 0027 · 0028 · 0029, a site's roads · 0030 · edges · notice |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT (built: 0022) | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 | §RVT-VAULT-0.5 | the instrument released; why 0.4.0 never was; it refuses a write on a Revit release not proven |
 

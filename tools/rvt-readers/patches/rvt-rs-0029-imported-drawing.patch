@@ -1,0 +1,1190 @@
+# ⚠ DO NOT REMOVE — patch 0029 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, on rvt-rs's own walk of saved graphics and its FootPrint of site lines (#2424). Not reported upstream yet.
+# WHAT:  ifc/site_drawings.rs (new): a CAD drawing imported into the model (ImportInstance with no owner view, not in a secondary design option) is one IfcGeographicElement: its sheets as the body, its lines as the FootPrint, each in its layer's colour.
+#        research/native_graphics_traversal.rs `drawing`: the walk through evenly scaled blocks by their saved matrix, and the curves; research/native_saved_mesh.rs `graphics_of`: for a drawing alone, a sheet that doesn't decode is left out alone and counted.
+#        ifc/site_footprints.rs: a style's colour read for a layer of any category. ifc/export_pipeline.rs: found while the partitions are held, added after everything that looks at a body.
+#        research/native_hatch.rs (new): a sheet with pattern data is drawn by its strokes, clipped to it; one without is a solid fill. ifc/step_writer.rs: strokes of two points share their point lists.
+# WHY:   a site's roads, bays and planting are one such drawing; Revit shows it, its IFC export leaves it out.
+# SCOPE: a model without one is written as before, byte for byte but the time stamp. What isn't drawn is counted on the element (RvtImportedDrawing).
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-IMPORT-DRAW.
+# TEST:  four unit tests in the patch (native_hatch).
+diff --git a/src/ifc/export_pipeline.rs b/src/ifc/export_pipeline.rs
+index e1e3fa5..454d7a7 100644
+--- a/src/ifc/export_pipeline.rs
++++ b/src/ifc/export_pipeline.rs
+@@ -888,6 +888,15 @@ fn run_export_steps(
+     } else {
+         Ok(None)
+     };
++    // bim-ootb patch 0028: the imported drawings are found here for the same reason. One that
++    // can't be read leaves the file as it is without them.
++    let drawings = if options.kind == ExportKind::Document
++        && !matches!(options.saved_meshes, SavedMeshChoice::Off)
++    {
++        super::site_drawings::find(rf).unwrap_or_default()
++    } else {
++        BTreeSet::new()
++    };
+     let railings = match &multistory {
+         Ok(Some(read)) => read.railings(&model),
+         _ => BTreeMap::new(),
+@@ -1254,6 +1263,17 @@ fn run_export_steps(
+ 
+     // RE-589: every element's materials are known, so its body's parts can be held to them.
+     super::body_styles::settle(&mut model);
++    // bim-ootb patch 0028: after everything that looks at an element's body.
++    match super::site_drawings::attach(rf, &mut model, &drawings, control) {
++        Ok(0) => {}
++        Ok(_) => recount_exported(&mut diagnostics, &model),
++        Err(error) => {
++            control.check()?;
++            diagnostics
++                .warnings
++                .push(format!("imported drawings not read: {error:#}"));
++        }
++    }
+ 
+     // #1360: the model is final, so the bodies the saved graphics and the
+     // family extrusions replaced name their own sources.
+diff --git a/src/ifc/mod.rs b/src/ifc/mod.rs
+index dadca47..7db0f76 100644
+--- a/src/ifc/mod.rs
++++ b/src/ifc/mod.rs
+@@ -129,6 +129,7 @@ pub mod share;
+ mod shared_corners;
+ pub mod sheet;
+ pub mod site_footprints;
++mod site_drawings;
+ mod site_ground;
+ pub mod standard_property_sets;
+ pub mod step_writer;
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index a97ee8f..dda45a5 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -274,7 +274,7 @@ fn without_rendered_content(
+         recovery,
+         crate::native_saved_scene::BatchPass {
+             rendered_assets: true,
+-            site_marking_ids: None,
++            ..Default::default()
+         },
+         |element| {
+             let meshes = &element.meshes;
+@@ -1972,8 +1972,8 @@ fn attach_impl(
+         control,
+         recovery,
+         crate::native_saved_scene::BatchPass {
+-            rendered_assets: false,
+             site_marking_ids: Some(&site_marking_ids),
++            ..Default::default()
+         },
+         |element| place(element, false),
+     )?;
+@@ -1996,6 +1996,7 @@ fn attach_impl(
+             crate::native_saved_scene::BatchPass {
+                 rendered_assets: true,
+                 site_marking_ids: Some(&site_marking_ids),
++                ..Default::default()
+             },
+             |element| {
+                 let id = element.identity.element_id;
+diff --git a/src/ifc/site_drawings.rs b/src/ifc/site_drawings.rs
+new file mode 100644
+index 0000000..129c194
+--- /dev/null
++++ b/src/ifc/site_drawings.rs
+@@ -0,0 +1,248 @@
++//! The drawings imported into the model (bim-ootb patch 0028).
++//!
++//! A site's roads, bays and planting are often one CAD drawing placed in the model, an
++//! `ImportInstance` of a `MasterImportSymbol`. Revit shows it in its 3D views; its IFC export
++//! leaves it out. It is written here as one `IfcGeographicElement`: its filled sheets as the
++//! body, its lines as the `FootPrint` a site family's lines have ([`super::site_footprints`]),
++//! each in the colour of the drawing's own layer style. A drawing that belongs to a view is that
++//! view's and is not written, nor one in a design option that isn't the primary one.
++//!
++//! What isn't drawn is counted on the element: the faces that don't decode, the curves of a
++//! kind that isn't read, and those that leave the drawing's plane, which a `FootPrint` can't
++//! hold.
++
++use super::entities::{
++    CurveSegment, IfcEntity, Property, PropertySet, PropertyValue, SiteFootprint,
++    SiteFootprintCurve, SolidShape,
++};
++use super::{IfcModel, MaterialInfo, PartRun};
++use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
++use crate::native_json::{identifier_i64, identifier_u64};
++use crate::native_saved_scene::{BatchPass, SavedElement, extract_in_batches_with_recovery};
++use crate::RevitFile;
++use crate::control::WalkerControl;
++use std::collections::{BTreeMap, BTreeSet};
++
++const CLASS: &str = "ImportInstance";
++/// How far from the drawing's plane (feet) a curve may lie and be on it: 3 mm.
++const ON_PLANE: f64 = 0.01;
++/// The colour of a curve or sheet whose style says none: a drawing's black.
++const NO_COLOUR: [u8; 3] = [0; 3];
++
++/// The drawings the model itself holds, by ElementId. One read of the file's records, made while
++/// the handle holds the partitions' inflated copies, as the stairs that repeat are read (#1977).
++pub(super) fn find(rf: &mut RevitFile) -> anyhow::Result<BTreeSet<u64>> {
++    let options = Options {
++        selected_classes: BTreeSet::from([CLASS.to_string()]),
++        graph_fields: Some(|_| Some(&["m_id", "m_ownerDBViewId", "m_designOptionId"])),
++        releases: NATIVE_RELEASES,
++        index_records: false,
++        ..Options::default()
++    };
++    let mut found = BTreeMap::new();
++    extract_graphs(rf, &options, |record| {
++        if record.class_name.as_deref() != Some(CLASS) {
++            return Ok(());
++        }
++        let root = record.graph.as_ref().and_then(|g| g.objects.first());
++        let Some(root) = root.filter(|o| o.class_name == CLASS) else {
++            return Ok(());
++        };
++        let view = root.fields.get("m_ownerDBViewId").and_then(identifier_i64);
++        let option = root.fields.get("m_designOptionId").and_then(identifier_u64);
++        if view == Some(-1) {
++            found.insert(record.identity.element_id, option);
++        }
++        Ok(())
++    })?;
++    if found.is_empty() {
++        return Ok(BTreeSet::new());
++    }
++    let options = rf.memoised_design_options();
++    Ok(found
++        .into_iter()
++        .filter(|(_, option)| {
++            !option
++                .and_then(|option| u32::try_from(option).ok())
++                .is_some_and(|option| options.is_non_primary(option))
++        })
++        .map(|(id, _)| id)
++        .collect())
++}
++
++/// Adds each of `drawings` that draws something to the model. Returns how many.
++pub(super) fn attach(
++    rf: &mut RevitFile,
++    model: &mut IfcModel,
++    drawings: &BTreeSet<u64>,
++    control: &WalkerControl,
++) -> anyhow::Result<usize> {
++    if drawings.is_empty() {
++        return Ok(0);
++    }
++    let options = Options {
++        selected_ids: drawings.clone(),
++        releases: NATIVE_RELEASES,
++        max_graph_values: 8_000_000,
++        max_graph_objects: 2_000_000,
++        ..Options::default()
++    };
++    let mut read = Vec::new();
++    extract_in_batches_with_recovery(
++        rf,
++        &options,
++        3,
++        &control.without_progress(),
++        None,
++        BatchPass {
++            drawings: true,
++            ..BatchPass::default()
++        },
++        |element| {
++            read.push(element);
++            Ok(())
++        },
++    )?;
++    read.sort_by_key(|element| element.identity.element_id);
++    let styles: BTreeSet<u64> = read
++        .iter()
++        .filter_map(|element| element.drawing.as_ref())
++        .flat_map(|drawing| {
++            let curves = drawing.curves.iter().chain(&drawing.hatches);
++            let curves = curves.map(|curve| Some(curve.style));
++            curves.chain(drawing.mesh_styles.iter().copied())
++        })
++        .filter_map(|style| u64::try_from(style?).ok())
++        .collect();
++    let colours = super::site_footprints::style_colours(rf, &styles, None).unwrap_or_default();
++    let mut written = 0;
++    for element in &read {
++        written += usize::from(write(model, element, &colours));
++    }
++    Ok(written)
++}
++
++/// The height most of the points lie at, to a hundredth of a foot.
++fn plane<'a>(points: impl Iterator<Item = &'a [f64; 3]>) -> Option<f64> {
++    let mut at: BTreeMap<i64, (usize, f64)> = BTreeMap::new();
++    for point in points {
++        let held = at.entry((point[2] / ON_PLANE).round() as i64).or_insert((0, point[2]));
++        held.0 += 1;
++    }
++    at.into_values().max_by_key(|(count, _)| *count).map(|(_, z)| z)
++}
++
++fn write(
++    model: &mut IfcModel,
++    element: &SavedElement,
++    colours: &BTreeMap<i64, Option<[u8; 3]>>,
++) -> bool {
++    let Some(drawing) = &element.drawing else {
++        return false;
++    };
++    let colour = |style: i64| colours.get(&style).copied().flatten().unwrap_or(NO_COLOUR);
++    let sheets = &element.meshes.primitives;
++    let Some(z) = plane(drawing.curves.iter().flat_map(|c| &c.points))
++        .or_else(|| plane(sheets.iter().flat_map(|p| &p.vertices)))
++    else {
++        return false;
++    };
++    let mut by_colour: BTreeMap<[u8; 3], Vec<SiteFootprintCurve>> = BTreeMap::new();
++    let mut off_plane = 0;
++    for (i, curve) in drawing.curves.iter().chain(&drawing.hatches).enumerate() {
++        if curve.points.iter().any(|p| (p[2] - z).abs() > ON_PLANE) {
++            off_plane += usize::from(i < drawing.curves.len());
++            continue;
++        }
++        let points: Vec<(f64, f64)> = curve.points.iter().map(|p| (p[0], p[1])).collect();
++        let segments = (1..points.len()).map(|i| CurveSegment::Line([i - 1, i])).collect();
++        by_colour
++            .entry(colour(curve.style))
++            .or_default()
++            .push(SiteFootprintCurve { points, segments });
++    }
++    let drawn = drawing.curves.len() - off_plane;
++    if sheets.is_empty() && by_colour.is_empty() {
++        return false;
++    }
++    let index = model.entities.len();
++    let (vertices_feet, triangles) = super::saved_meshes::local_mesh(sheets, [0., 0., z], None);
++    // A colour a run of sheets, each a material of the model named after it.
++    let mut runs: Vec<PartRun> = Vec::new();
++    let mut materials: BTreeMap<[u8; 3], usize> = BTreeMap::new();
++    for (sheet, style) in sheets.iter().zip(&drawing.mesh_styles) {
++        let rgb @ [r, g, b] = style.map_or(NO_COLOUR, colour);
++        let material = *materials.entry(rgb).or_insert_with(|| {
++            model.materials.push(MaterialInfo {
++                name: format!("Drawing #{r:02X}{g:02X}{b:02X}"),
++                color_packed: Some(u32::from_le_bytes([r, g, b, 0])),
++                transparency: None,
++            });
++            model.materials.len() - 1
++        });
++        match runs.last_mut().filter(|run| run.material_index == Some(material)) {
++            Some(run) => run.triangles += sheet.triangles.len(),
++            None => runs.push(PartRun {
++                triangles: sheet.triangles.len(),
++                material_index: Some(material),
++            }),
++        }
++    }
++    let id = element.identity.element_id;
++    let text = |name: &str, value: &str| Property {
++        name: name.into(),
++        value: PropertyValue::Text(value.into()),
++    };
++    let count = |name: &str, value: usize| Property {
++        name: name.into(),
++        value: PropertyValue::Integer(value as i64),
++    };
++    let solid_shape = (!triangles.is_empty()).then(|| SolidShape::TriangulatedFaceSet {
++        vertices_feet,
++        triangles,
++    });
++    if solid_shape.is_some() {
++        model.part_materials.insert(index, runs);
++    }
++    model.entities.push(IfcEntity::BuildingElement {
++        ifc_type: "IFCGEOGRAPHICELEMENT".into(),
++        name: format!("Imported drawing:{id}"),
++        type_guid: Some(id.to_string()),
++        predefined_type: Some("USERDEFINED".into()),
++        storey_index: None,
++        material_index: None,
++        property_set: Some(PropertySet {
++            name: "RvtImportedDrawing".into(),
++            properties: vec![
++                text("RevitClass", CLASS),
++                text("BodySource", "saved_graphics_drawing"),
++                count("Sheets", sheets.len()),
++                count("SheetsHatched", element.meshes.hatches.len()),
++                count("HatchStrokes", drawing.hatches.len()),
++                count("SheetsNotRead", element.meshes.refused_faces),
++                count("Curves", drawn),
++                count("CurvesNotRead", drawing.curves_not_read),
++                count("CurvesOffThePlane", off_plane),
++                count("BranchesNotRead", element.meshes.diagnostics.len()),
++            ],
++        }),
++        location_feet: Some([0., 0., z]),
++        rotation_radians: None,
++        extrusion: None,
++        host_element_index: None,
++        material_layer_set_index: None,
++        material_profile_set_index: None,
++        solid_shape,
++        representation_map_index: None,
++    });
++    if !by_colour.is_empty() {
++        model.site_footprints.insert(
++            index,
++            by_colour
++                .into_iter()
++                .map(|(rgb, curves)| SiteFootprint { rgb, curves })
++                .collect(),
++        );
++    }
++    true
++}
+diff --git a/src/ifc/site_footprints.rs b/src/ifc/site_footprints.rs
+index 92187b8..c925b75 100644
+--- a/src/ifc/site_footprints.rs
++++ b/src/ifc/site_footprints.rs
+@@ -29,7 +29,7 @@ pub(crate) fn attach(rf: &mut crate::RevitFile, model: &mut IfcModel, lines: Sit
+         .flatten()
+         .filter_map(|(style, _)| u64::try_from(*style).ok())
+         .collect();
+-    let Some(colours) = style_colours(rf, &ids) else {
++    let Some(colours) = style_colours(rf, &ids, Some(per::OST_SITE)) else {
+         return;
+     };
+     for (index, paths) in lines {
+@@ -62,10 +62,12 @@ pub(crate) fn attach(rf: &mut crate::RevitFile, model: &mut IfcModel, lines: Sit
+ }
+ 
+ /// The colour of each style id named by a site line leaf. A style whose
+-/// colour is ambiguous (a repeated id, or none read) maps to `None`.
+-fn style_colours(
++/// colour is ambiguous (a repeated id, or none read) maps to `None`. `category`: the one the
++/// style must be of; an imported drawing's layers are categories of its own (bim-ootb patch 0028).
++pub(super) fn style_colours(
+     rf: &mut crate::RevitFile,
+     ids: &BTreeSet<u64>,
++    category: Option<i64>,
+ ) -> Option<BTreeMap<i64, Option<[u8; 3]>>> {
+     use crate::native_document as doc;
+     use crate::native_metadata::identifier;
+@@ -86,7 +88,7 @@ fn style_colours(
+         };
+         if root.class_name != "GStyleElem"
+             || identifier(&root.fields["m_id"]).ok() != Some(id)
+-            || identifier(&root.fields["m_categoryId"]).ok() != Some(per::OST_SITE)
++            || category.is_some_and(|c| identifier(&root.fields["m_categoryId"]).ok() != Some(c))
+             || root.fields["m_gstyleType"].as_i64() != Some(1)
+         {
+             return Ok(());
+diff --git a/src/ifc/step_writer.rs b/src/ifc/step_writer.rs
+index 4923495..8d4284c 100644
+--- a/src/ifc/step_writer.rs
++++ b/src/ifc/step_writer.rs
+@@ -518,6 +518,9 @@ pub struct TypeObjects {
+     pub rooms: Vec<TypeObject>,
+ }
+ 
++/// How many strokes of a drawing share one point list (bim-ootb patch 0029).
++const STROKES_A_LIST: usize = 2_000;
++
+ impl TypeObjects {
+     /// Every type object, the groups and then the rooms'.
+     pub fn all(&self) -> impl Iterator<Item = &TypeObject> {
+@@ -1701,9 +1704,26 @@ impl StepWriter<'_> {
+         let mut sets = Vec::with_capacity(footprints.len());
+         for footprint in footprints {
+             let mut items = Vec::with_capacity(footprint.curves.len());
+-            for curve in &footprint.curves {
++            // bim-ootb patch 0029: the single strokes, of which a hatch has very many, share
++            // their point lists.
++            let (strokes, others): (Vec<_>, Vec<_>) =
++                footprint.curves.iter().partition(|curve| curve.points.len() == 2);
++            for curve in others {
+                 items.push(self.emit_indexed_poly_curve(&curve.points, &curve.segments));
+             }
++            for shared in strokes.chunks(STROKES_A_LIST) {
++                let mut coords = String::new();
++                for (x, y) in shared.iter().flat_map(|curve| &curve.points) {
++                    let comma = if coords.is_empty() { "" } else { "," };
++                    let _ = write!(coords, "{comma}({:.6},{:.6})", x * 0.3048, y * 0.3048);
++                }
++                let list = self.id();
++                self.emit_entity(list, format!("IFCCARTESIANPOINTLIST2D(({coords}))"));
++                for i in 0..shared.len() {
++                    let ends = super::entities::CurveSegment::Line([2 * i, 2 * i + 1]);
++                    items.push(self.emit_segments(list, &[ends]));
++                }
++            }
+             if items.is_empty() {
+                 continue;
+             }
+diff --git a/src/research/native_graphics_traversal.rs b/src/research/native_graphics_traversal.rs
+index 03f449a..7554fb6 100644
+--- a/src/research/native_graphics_traversal.rs
++++ b/src/research/native_graphics_traversal.rs
+@@ -95,6 +95,53 @@ pub fn site_markings<'a>(
+     }
+     read
+ }
++/// One curve of an imported drawing in the model's axes, feet: a line's two ends, a
++/// polyline's points, or an arc or a spline as points on it (bim-ootb patch 0028).
++#[derive(Debug, Clone, PartialEq)]
++pub(crate) struct DrawingCurve {
++    /// The `GStyleElem` its leaf names, whose colour it is drawn in.
++    pub style: i64,
++    pub points: Vec<[f64; 3]>,
++}
++/// What an imported drawing's saved graphics hold: its surfaces, and its visible curves
++/// (bim-ootb patch 0028).
++pub(crate) struct Drawing {
++    pub selection: GraphicsSelection,
++    pub curves: Vec<DrawingCurve>,
++    /// Visible curves of a kind or a shape that isn't read.
++    pub curves_not_read: usize,
++}
++/// Walk an imported drawing. Its blocks are placed with a scale, which their saved matrix
++/// holds: one that scales evenly and doesn't mirror is walked by it, any other is refused.
++pub(crate) fn drawing<'a>(
++    graph: &'a ObjectGraph,
++    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
++    pre2023: bool,
++) -> Drawing {
++    let mut walk = Walker::new(graph, resolver, 3);
++    walk.pre2023 = pre2023;
++    walk.drawing = Some((Vec::new(), 0));
++    let (curves, curves_not_read, selection) = walk.run_drawing();
++    Drawing {
++        selection,
++        curves,
++        curves_not_read,
++    }
++}
++/// Whether a block's matrix scales evenly and doesn't mirror.
++fn scales_evenly(m: &GraphicsTransform) -> bool {
++    let length = |c: usize| (0..3).map(|r| m[r][c] * m[r][c]).sum::<f64>().sqrt();
++    let dot = |a: usize, b: usize| (0..3).map(|r| m[r][a] * m[r][b]).sum::<f64>();
++    let scale = length(0);
++    let near = |x: f64| x.abs() <= 1e-6 * scale * scale;
++    let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
++        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
++        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
++    det > 0.
++        && near(length(1) * scale - scale * scale)
++        && near(length(2) * scale - scale * scale)
++        && [(0, 1), (0, 2), (1, 2)].iter().all(|&(a, b)| near(dot(a, b)))
++}
+ /// Select reachable Geometry/GPolyMesh carriers from object zero. Pointer edges
+ /// are validated against their serialized source offset and token; token-only
+ /// lookup is insufficient for deferred anonymous objects and backreferences.
+@@ -316,6 +363,9 @@ struct Walker<'a, 'r> {
+     any_scale: bool,
+     /// Whether the curves are read too, for [`site_markings`].
+     site_lines: bool,
++    /// The curves of an imported drawing and how many aren't read, for [`drawing`]
++    /// (bim-ootb patch 0028).
++    drawing: Option<(Vec<DrawingCurve>, usize)>,
+ }
+ impl<'a, 'r> Walker<'a, 'r> {
+     fn new(
+@@ -344,9 +394,32 @@ impl<'a, 'r> Walker<'a, 'r> {
+             rendered_assets: false,
+             any_scale: false,
+             site_lines: false,
++            drawing: None,
+         }
+     }
+-    fn run(mut self) -> GraphicsSelection {
++    fn run(self) -> GraphicsSelection {
++        self.run_drawing().2
++    }
++    fn run_drawing(mut self) -> (Vec<DrawingCurve>, usize, GraphicsSelection) {
++        self.walk();
++        let (curves, not_read) = self.drawing.take().unwrap_or_default();
++        (curves, not_read, self.result)
++    }
++    /// Adds a visible curve of an imported drawing, as points on it.
++    fn record_drawing_curve(&mut self, index: usize, matrix: GraphicsTransform) {
++        if self.drawing.is_none() || self.graph.objects[index].class_name == "GPoint" {
++            return;
++        }
++        let read = drawing_curve(self.graph, index, matrix);
++        let Some((curves, not_read)) = self.drawing.as_mut() else {
++            return;
++        };
++        match read {
++            Some(curve) => curves.push(curve),
++            None => *not_read += 1,
++        }
++    }
++    fn walk(&mut self) {
+         if !(1..=3).contains(&self.detail_level) {
+             self.fail(0, "detail level must be1,2,or3");
+         } else if self.graph.objects.is_empty() {
+@@ -354,7 +427,6 @@ impl<'a, 'r> Walker<'a, 'r> {
+         } else {
+             self.visit(0, IDENTITY, &mut Vec::new());
+         }
+-        self.result
+     }
+ }
+ impl Walker<'_, '_> {
+@@ -505,7 +577,9 @@ impl Walker<'_, '_> {
+                     // A site element's model lines are exactly such a
+                     // branch: when they are read, walk it instead of
+                     // discarding it (#2424).
+-                    if !self.site_lines && children.iter().all(|&i| self.only_curves(i, &mut walk))
++                    if !self.site_lines
++                        && self.drawing.is_none()
++                        && children.iter().all(|&i| self.only_curves(i, &mut walk))
+                     {
+                         self.result.excluded_non_surface_branches += 1;
+                         return Ok(());
+@@ -619,6 +693,7 @@ impl Walker<'_, '_> {
+                         && has_scale == Some(true)
+                         && self.unscaled_legacy_instance(index, obj))
+                     && !(has_scale == Some(true) && self.unscaled_instance(index, obj))
++                    && self.drawing.is_none()
+                 {
+                     return Err("scaled instance mode is not qualified".into());
+                 }
+@@ -636,6 +711,9 @@ impl Walker<'_, '_> {
+                     return Err("unsupported instance-info class".into());
+                 }
+                 let transform = read_transform(&self.graph.objects[info].fields["m_Trf"])?;
++                if self.drawing.is_some() && !scales_evenly(&transform) {
++                    return Err("a block of a drawing is mirrored or scaled unevenly".into());
++                }
+                 let outer = self.placed;
+                 let first = outer.or(Some(Placed {
+                     symbol: crate::native_metadata::identifier(
+@@ -702,6 +780,7 @@ impl Walker<'_, '_> {
+                 ) {
+                     self.record_site_curve(index, matrix);
+                 }
++                self.record_drawing_curve(index, matrix);
+                 self.result.excluded_non_surface_branches += 1
+             }
+             "GText" => self.result.excluded_non_surface_branches += 1,
+@@ -1030,6 +1109,94 @@ fn graphics_visibility(flags: u64) -> u8 {
+ fn apply(m: GraphicsTransform, p: [f64; 3]) -> [f64; 3] {
+     std::array::from_fn(|r| m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3])
+ }
++/// How far a drawing's arc or spline may leave its points (feet).
++const DRAWING_CHORD: f64 = 0.005;
++/// The most points one curve of a drawing may take.
++const DRAWING_CURVE_POINTS: usize = 2_000;
++/// The curve at `index`, placed by `matrix`; `None` where its kind or its values aren't read.
++fn drawing_curve(
++    graph: &ObjectGraph,
++    index: usize,
++    matrix: GraphicsTransform,
++) -> Option<DrawingCurve> {
++    use crate::native_parametric_surface::Curve;
++    let object = &graph.objects[index];
++    let style = crate::native_metadata::identifier(&object.fields["m_GInfo"]["m_categoryId"]).ok()?;
++    let points = if object.class_name == "GPolyLine" {
++        let coords = object.fields["m_coord"].as_array()?;
++        if coords.len() > DRAWING_CURVE_POINTS * 100 {
++            return None;
++        }
++        coords.iter().map(json_triple).collect::<Option<Vec<_>>>()?
++    } else {
++        let curve = whole_circle(object).or_else(|| Curve::read(graph, index).ok())?;
++        let [from, to] = curve.range();
++        let scale = (0..3).map(|r| matrix[r][0].powi(2)).sum::<f64>().sqrt();
++        let steps = match &curve {
++            Curve::Point(_) => return None,
++            Curve::Line { .. } => 1,
++            Curve::Arc { radius, .. } => arc_steps(radius * scale, to - from),
++            Curve::Ellipse { x_len, y_len, .. } => arc_steps(x_len.max(*y_len) * scale, to - from),
++            Curve::Hermite { .. } | Curve::Nurbs { .. } => {
++                curve.spline_steps(from, to, DRAWING_CHORD / scale.max(1e-9))
++            }
++        };
++        if steps == 0 || steps > DRAWING_CURVE_POINTS {
++            return None;
++        }
++        (0..=steps)
++            .map(|i| curve.eval(from + (to - from) * i as f64 / steps as f64))
++            .collect()
++    };
++    let points: Vec<[f64; 3]> = points.into_iter().map(|p| apply(matrix, p)).collect();
++    (points.len() >= 2 && points.iter().flatten().all(|v| v.is_finite()))
++        .then_some(DrawingCurve { style, points })
++}
++/// A `GArc` or `GEllipse` whose two ends are one parameter, which is the whole of it. As a
++/// face's profile such a range is refused ([`Curve::read`]).
++///
++/// [`Curve::read`]: crate::native_parametric_surface::Curve::read
++fn whole_circle(
++    object: &crate::native_parameters::GraphObject,
++) -> Option<crate::native_parametric_surface::Curve> {
++    use crate::native_parametric_surface::Curve;
++    let f = &object.fields;
++    let [from, to] = json_pair(&f["m_endParams"])?;
++    if (to - from).abs() > 1e-9 {
++        return None;
++    }
++    let range = [from, from + std::f64::consts::TAU];
++    let (center, x, y) = (
++        json_triple(&f["m_center"])?,
++        json_triple(&f["m_xVec"])?,
++        json_triple(&f["m_yVec"])?,
++    );
++    let length = |name: &str| f[name].as_f64().filter(|l| l.is_finite() && *l > 0.);
++    match object.class_name.as_str() {
++        "GArc" => Some(Curve::Arc {
++            center,
++            x,
++            y,
++            radius: length("m_radius")?,
++            range,
++        }),
++        "GEllipse" => Some(Curve::Ellipse {
++            center,
++            x,
++            y,
++            x_len: length("m_xLen")?,
++            y_len: length("m_yLen")?,
++            range,
++        }),
++        _ => None,
++    }
++}
++/// The equal steps of a circle's arc of `turn` radians that keep its chords within
++/// [`DRAWING_CHORD`], none longer than a twelfth of the circle.
++fn arc_steps(radius: f64, turn: f64) -> usize {
++    let step = 2. * (1. - (DRAWING_CHORD / radius.max(DRAWING_CHORD)).min(1.)).acos();
++    (turn.abs() / step.clamp(1e-3, std::f64::consts::FRAC_PI_6)).ceil().max(1.) as usize
++}
+ fn json_triple(v: &Fv) -> Option<[f64; 3]> {
+     let a = v.as_array().filter(|a| a.len() == 3)?;
+     Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
+diff --git a/src/research/native_hatch.rs b/src/research/native_hatch.rs
+new file mode 100644
+index 0000000..98b76cf
+--- /dev/null
++++ b/src/research/native_hatch.rs
+@@ -0,0 +1,195 @@
++//! The strokes of a hatched sheet (bim-ootb patch 0029).
++//!
++//! A filled region of an imported drawing is a face with a `GFilling`. One without pattern data
++//! is a solid fill. One with `FillPatternData` is drawn by that pattern's lines alone, each
++//! `FillGrid` a family of parallel lines in the sheet's own plane, as a CAD pattern file states
++//! them: the angle, a point the first line passes through, the step to the next one along and
++//! across the line (`m_deltas`), and the lengths drawn and skipped in turn (`m_segs`; none is an
++//! unbroken line).
++
++use crate::graph_value::Fv;
++
++/// The most strokes one sheet may take: a pattern far finer than its sheet isn't drawn.
++const STROKES: usize = 100_000;
++
++pub(crate) type Stroke = [[f64; 2]; 2];
++
++/// One family of a pattern's lines, in the plane of its sheet.
++pub(crate) struct Grid {
++    pub angle: f64,
++    pub origin: [f64; 2],
++    pub deltas: [f64; 2],
++    pub segments: Vec<f64>,
++}
++
++impl Grid {
++    pub(crate) fn read(fields: &Fv) -> Option<Self> {
++        let list = |v: &Fv| -> Option<Vec<f64>> {
++            let values = v.as_array()?.iter().map(|x| x.as_f64().filter(|x| x.is_finite()));
++            values.collect()
++        };
++        let pair = |v: &Fv| <[f64; 2]>::try_from(list(v)?).ok();
++        Some(Self {
++            angle: fields["m_angle"].as_f64().filter(|a| a.is_finite())?,
++            origin: pair(&fields["m_origin"])?,
++            deltas: pair(&fields["m_deltas"])?,
++            segments: list(&fields["m_segs"])?,
++        })
++    }
++}
++
++/// The strokes of `grids` inside the triangles of a sheet; `None` where a grid can't be laid out
++/// or they're too many.
++pub(crate) fn strokes(grids: &[Grid], sheet: &[[[f64; 2]; 3]]) -> Option<Vec<Stroke>> {
++    let mut out = Vec::new();
++    for grid in grids {
++        let (sin, cos) = grid.angle.sin_cos();
++        let [along, across] = grid.deltas;
++        let drawn: f64 = grid.segments.iter().sum();
++        let broken = !grid.segments.is_empty();
++        if across.abs() < 1e-6
++            || !grid.segments.len().is_multiple_of(2)
++            || grid.segments.iter().any(|s| *s < 0.)
++            || (broken && drawn < 1e-6)
++        {
++            return None;
++        }
++        // The sheet in the lines' own frame: x along them, y across, the first line at y = 0.
++        let turned = |p: [f64; 2]| {
++            let (x, y) = (p[0] - grid.origin[0], p[1] - grid.origin[1]);
++            [x * cos + y * sin, y * cos - x * sin]
++        };
++        // Where each line is inside each triangle it crosses, by the line's number.
++        let mut inside: std::collections::BTreeMap<i64, Vec<[f64; 2]>> = Default::default();
++        let mut crossings = 0usize;
++        for triangle in sheet {
++            let t = triangle.map(turned);
++            let rows = t.map(|p| p[1] / across);
++            let low = rows.iter().copied().fold(f64::INFINITY, f64::min).ceil();
++            let high = rows.iter().copied().fold(f64::NEG_INFINITY, f64::max).floor();
++            if !(low.is_finite() && high.is_finite()) || high < low {
++                continue;
++            }
++            crossings = crossings.saturating_add((high - low) as usize + 1);
++            if crossings > STROKES * 10 {
++                return None;
++            }
++            for n in low as i64..=high as i64 {
++                let y = n as f64 * across;
++                let (mut from, mut to) = (f64::INFINITY, f64::NEG_INFINITY);
++                for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
++                    if (a[1] <= y) != (b[1] <= y) {
++                        let x = a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]);
++                        from = from.min(x);
++                        to = to.max(x);
++                    }
++                }
++                if to > from {
++                    inside.entry(n).or_default().push([from, to]);
++                }
++            }
++        }
++        for (n, mut spans) in inside {
++            spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
++            let mut joined: Vec<[f64; 2]> = Vec::new();
++            for span in spans {
++                match joined.last_mut().filter(|last| span[0] <= last[1] + 1e-6) {
++                    Some(last) => last[1] = last[1].max(span[1]),
++                    None => joined.push(span),
++                }
++            }
++            let y = n as f64 * across;
++            let start = n as f64 * along;
++            let mut stroke = |from: f64, to: f64| {
++                let back = |x: f64| {
++                    [
++                        grid.origin[0] + x * cos - y * sin,
++                        grid.origin[1] + x * sin + y * cos,
++                    ]
++                };
++                if to > from {
++                    out.push([back(from), back(to)]);
++                }
++            };
++            for [from, to] in joined {
++                if !broken {
++                    stroke(from, to);
++                    continue;
++                }
++                let mut at = start + ((from - start) / drawn).floor() * drawn;
++                if (to - at) / drawn * grid.segments.len() as f64 > STROKES as f64 {
++                    return None;
++                }
++                while at < to {
++                    for pair in grid.segments.chunks_exact(2) {
++                        stroke(at.max(from), (at + pair[0]).min(to));
++                        at += pair[0] + pair[1];
++                    }
++                }
++            }
++            if out.len() > STROKES {
++                return None;
++            }
++        }
++    }
++    Some(out)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// A square of 10 by 10 as two triangles.
++    const SQUARE: [[[f64; 2]; 3]; 2] = [
++        [[0., 0.], [10., 0.], [10., 10.]],
++        [[0., 0.], [10., 10.], [0., 10.]],
++    ];
++    fn grid(angle: f64, deltas: [f64; 2], segments: &[f64]) -> Grid {
++        Grid {
++            angle,
++            origin: [0., 0.5],
++            deltas,
++            segments: segments.to_vec(),
++        }
++    }
++    fn length(strokes: &[Stroke]) -> f64 {
++        strokes.iter().map(|[a, b]| (b[0] - a[0]).hypot(b[1] - a[1])).sum()
++    }
++
++    #[test]
++    fn unbroken_lines_cross_the_sheet_once_whatever_triangles_it_has() {
++        let found = strokes(&[grid(0., [0., 1.], &[])], &SQUARE).unwrap();
++        assert_eq!(found.len(), 10);
++        assert!((length(&found) - 100.).abs() < 1e-9);
++        assert!(found.iter().all(|[a, b]| a[1] == b[1] && a[0] == 0. && b[0] == 10.));
++    }
++
++    #[test]
++    fn a_broken_line_steps_along_as_the_pattern_says() {
++        // Drawn 1, skipped 1; each next line starts half a unit further.
++        let found = strokes(&[grid(0., [0.5, 1.], &[1., 1.])], &SQUARE).unwrap();
++        let row = |y: f64| -> Vec<f64> {
++            let on = found.iter().filter(|s| (s[0][1] - y).abs() < 1e-9);
++            on.map(|s| s[0][0]).collect()
++        };
++        assert_eq!(row(0.5), [0., 2., 4., 6., 8.]);
++        assert_eq!(row(1.5), [0.5, 2.5, 4.5, 6.5, 8.5]);
++        assert!((length(&found) - 50.).abs() < 1e-9);
++    }
++
++    #[test]
++    fn a_turned_pattern_covers_as_much() {
++        let found = strokes(&[grid(0.7, [0.3, 0.1], &[0.2, 0.6])], &SQUARE).unwrap();
++        // Length on an area: the share drawn over the distance between the lines.
++        assert!((length(&found) / 100. - 0.25 / 0.1).abs() < 0.03);
++        let inside = |p: [f64; 2]| p.iter().all(|x| (-1e-9..=10. + 1e-9).contains(x));
++        assert!(found.iter().flatten().all(|p| inside(*p)));
++    }
++
++    #[test]
++    fn a_pattern_that_cant_be_laid_out_is_refused() {
++        assert!(strokes(&[grid(0., [1., 0.], &[])], &SQUARE).is_none());
++        assert!(strokes(&[grid(0., [0., 1.], &[1.])], &SQUARE).is_none());
++        assert!(strokes(&[grid(0., [0., 1e-5], &[])], &SQUARE).is_none());
++    }
++}
+diff --git a/src/research/native_parametric_surface.rs b/src/research/native_parametric_surface.rs
+index 008359d..f61c637 100644
+--- a/src/research/native_parametric_surface.rs
++++ b/src/research/native_parametric_surface.rs
+@@ -218,7 +218,7 @@ impl Curve {
+             range,
+         }
+     }
+-    fn read(g: &ObjectGraph, i: usize) -> Result<Self> {
++    pub(crate) fn read(g: &ObjectGraph, i: usize) -> Result<Self> {
+         let o = g.objects.get(i).context("profile object")?;
+         match o.class_name.as_str() {
+             "GLine" => {
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 25d86fb..e6ce8d3 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -4616,6 +4616,12 @@ pub struct GraphicsMeshes {
+     /// at the wide limit (`SHARED_EDGE_WIDE`). The mesh is kept only where it closes.
+     #[serde(default, skip_serializing_if = "is_false")]
+     pub wide_shared_edge: bool,
++    /// bim-ootb patch 0028: the faces of an imported drawing that don't decode, left out alone.
++    #[serde(default, skip_serializing_if = "is_zero")]
++    pub refused_faces: usize,
++    /// bim-ootb patch 0029: the strokes of its hatched sheets, which are drawn in place of them.
++    #[serde(skip)]
++    pub(crate) hatches: Vec<Hatch>,
+     pub primitives: Vec<Primitive>,
+     pub diagnostics: Vec<String>,
+     pub unbounded_faces: usize,
+@@ -4639,6 +4645,67 @@ pub struct GraphicsMeshes {
+     #[serde(skip)]
+     pub placed: Vec<(Option<Placed>, usize)>,
+ }
++/// A hatched sheet's strokes, placed (bim-ootb patch 0029).
++#[derive(Debug, Clone)]
++pub(crate) struct Hatch {
++    pub source_owner_id: Option<u64>,
++    pub object_index: usize,
++    pub strokes: Vec<[[f64; 3]; 2]>,
++}
++/// The strokes of the face `fi` of an imported drawing in its graph's own axes, where it's a
++/// sheet with a hatch pattern; `None` where it has no pattern and is a solid fill. A pattern
++/// that isn't read is an error, as a solid sheet in its place would hide what lies under it.
++fn hatch_strokes(
++    g: &ObjectGraph,
++    index: &PointerIndex<'_>,
++    fi: usize,
++    sheet: &FaceMesh,
++) -> Result<Option<Vec<[[f64; 3]; 2]>>> {
++    use crate::research::native_hatch::{Grid, strokes};
++    let face = &g.objects[fi];
++    let Some(filling) = index.resolve(fi, &face.fields["m_pGFilling"])? else {
++        return Ok(None);
++    };
++    let filling_fields = &g.objects[filling].fields;
++    let Some(pattern) = index.resolve(filling, &filling_fields["m_data"])? else {
++        return Ok(None);
++    };
++    let placer = &filling_fields["m_placer"];
++    ensure!(
++        placer["m_isMirrored"].as_bool() == Some(false)
++            && placer["m_scale"].as_f64() == Some(1.)
++            && point::<2>(&placer["m_origin"])? == [0.; 2]
++            && point::<2>(&placer["m_dir"])? == [1., 0.],
++        "a hatch pattern placed another way"
++    );
++    let si = index
++        .resolve(fi, &face.fields["m_pSurf"])?
++        .context("hatched face's surface")?;
++    let plane = &g.objects[si];
++    ensure!(plane.class_name == "Plane", "a hatch on a curved face");
++    let origin = point::<3>(&plane.fields["m_origin"])?;
++    let x = point::<3>(&plane.fields["m_xVec"])?;
++    let y = point::<3>(&plane.fields["m_yVec"])?;
++    unit_normal(x, y)?;
++    let grids = g.objects[pattern].fields["m_fillGrids"]
++        .as_array()
++        .context("hatch grids")?
++        .iter()
++        .map(|p| {
++            let i = index.resolve(pattern, p)?.context("null hatch grid")?;
++            Grid::read(&g.objects[i].fields).context("hatch grid")
++        })
++        .collect::<Result<Vec<_>>>()?;
++    let flat = |i: u32| {
++        let p = sheet.vertices[i as usize];
++        let d: [f64; 3] = std::array::from_fn(|k| p[k] - origin[k]);
++        [x, y].map(|axis| (0..3).map(|k| d[k] * axis[k]).sum::<f64>())
++    };
++    let triangles: Vec<_> = sheet.triangles.iter().map(|t| t.map(flat)).collect();
++    let found = strokes(&grids, &triangles).context("a hatch pattern that can't be laid out")?;
++    let back = |p: [f64; 2]| std::array::from_fn(|k| origin[k] + p[0] * x[k] + p[1] * y[k]);
++    Ok(Some(found.into_iter().map(|s| s.map(back)).collect()))
++}
+ /// Whether an edge of the graph names fewer than two faces (bim-ootb patch 0028).
+ fn has_open_rim(g: &ObjectGraph, index: &PointerIndex<'_>) -> bool {
+     let edges = g.objects.iter().enumerate();
+@@ -4744,6 +4811,18 @@ pub(crate) fn graphics_impl<'a>(
+         rendered_assets,
+         pre2023,
+     );
++    graphics_of(g, resolver, selection, false)
++}
++
++/// The meshes of what a walk selected. `each_face`: a face that doesn't decode is left out
++/// alone and counted, where else its whole solid is (an imported drawing's sheets, bim-ootb
++/// patch 0028).
++pub(crate) fn graphics_of<'a>(
++    g: &'a ObjectGraph,
++    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
++    selection: crate::native_graphics_traversal::GraphicsSelection,
++    each_face: bool,
++) -> GraphicsMeshes {
+     let mut out = GraphicsMeshes {
+         diagnostics: selection
+             .diagnostics
+@@ -4834,7 +4913,37 @@ pub(crate) fn graphics_impl<'a>(
+                             break;
+                         }
+                     }
+-                    match mesh? {
++                    let mesh = match mesh {
++                        Err(_) if each_face => {
++                            out.refused_faces += 1;
++                            continue;
++                        }
++                        mesh => mesh?,
++                    };
++                    if let (true, Some((sheet, _))) = (each_face, &mesh) {
++                        match hatch_strokes(g, index, fi, sheet) {
++                            Ok(None) => {}
++                            Ok(Some(strokes)) => {
++                                let m = selected.world_transform;
++                                let placed = |p: [f64; 3]| {
++                                    std::array::from_fn(|i| {
++                                        m[i][3] + (0..3).map(|j| m[i][j] * p[j]).sum::<f64>()
++                                    })
++                                };
++                                out.hatches.push(Hatch {
++                                    source_owner_id: selected.source_owner_id,
++                                    object_index: oi,
++                                    strokes: strokes.into_iter().map(|s| s.map(placed)).collect(),
++                                });
++                                continue;
++                            }
++                            Err(_) => {
++                                out.refused_faces += 1;
++                                continue;
++                            }
++                        }
++                    }
++                    match mesh {
+                         Some((whole, regions)) => {
+                             let face = &g.objects[fi];
+                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
+diff --git a/src/research/native_saved_scene.rs b/src/research/native_saved_scene.rs
+index 92c4974..dee4c49 100644
+--- a/src/research/native_saved_scene.rs
++++ b/src/research/native_saved_scene.rs
+@@ -124,6 +124,40 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
+ const SAVED_RENDERED_ASSET_FIELDS: &[&str] = &["m_eAssetType", "m_oAsset", "m_pEdges", "m_sName"];
+ /// The style of a site family's model lines (#2424), added on that route alone.
+ const SITE_LINE_FIELDS: &[&str] = &["m_categoryId"];
++/// The points of a polyline, for an imported drawing's alone (bim-ootb patch 0028).
++const DRAWING_FIELDS: &[&str] = &[
++    "m_angle",
++    "m_categoryId",
++    "m_coord",
++    "m_data",
++    "m_deltas",
++    "m_fillGrids",
++    "m_isMirrored",
++    "m_placer",
++    "m_scale",
++    "m_segs",
++];
++
++fn drawing_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
++    static FIELDS: std::sync::OnceLock<Vec<&str>> = std::sync::OnceLock::new();
++    Some(FIELDS.get_or_init(|| {
++        SAVED_GRAPHICS_FIELDS
++            .iter()
++            .chain(DRAWING_FIELDS)
++            .copied()
++            .collect()
++    }))
++}
++/// What an imported drawing holds beside its meshes (bim-ootb patch 0028).
++#[derive(Debug, Clone, Default)]
++pub(crate) struct DrawingRead {
++    pub curves: Vec<crate::native_graphics_traversal::DrawingCurve>,
++    pub curves_not_read: usize,
++    /// The strokes of its hatched sheets.
++    pub hatches: Vec<crate::native_graphics_traversal::DrawingCurve>,
++    /// The `GStyleElem` each of the meshes' primitives is drawn by, in their order.
++    pub mesh_styles: Vec<Option<i64>>,
++}
+ 
+ fn saved_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
+     Some(SAVED_GRAPHICS_FIELDS)
+@@ -172,6 +206,9 @@ pub struct SavedElement {
+     /// otherwise.
+     #[serde(skip_serializing_if = "Vec::is_empty")]
+     pub site_markings: Vec<crate::native_graphics_traversal::SiteMarking>,
++    /// An imported drawing's curves and styles, where the pass reads drawings.
++    #[serde(skip)]
++    pub(crate) drawing: Option<DrawingRead>,
+ }
+ #[derive(Debug, Serialize)]
+ pub struct SavedScene {
+@@ -238,6 +275,8 @@ pub(crate) struct BatchPass<'a> {
+     /// The owners whose curve-only branches are sampled for site model
+     /// lines. None on every other read.
+     pub site_marking_ids: Option<&'a BTreeSet<u64>>,
++    /// Whether the owners are imported drawings (bim-ootb patch 0028).
++    pub drawings: bool,
+ }
+ /// What meshing an owner takes besides its records.
+ struct MeshRun<'a> {
+@@ -254,6 +293,8 @@ struct MeshRun<'a> {
+     /// The owners whose curve-only branches are to be sampled for site
+     /// model lines (#2424). None on every other read.
+     site_marking_ids: Option<&'a BTreeSet<u64>>,
++    /// Whether the owners are imported drawings (bim-ootb patch 0028).
++    drawings: bool,
+     recovery: Option<SavedMeshRecovery>,
+     control: &'a WalkerControl,
+     /// Owners meshed so far, counted under a lock so the reports stay in
+@@ -275,8 +316,44 @@ fn mesh_elements(
+         let resolver = |id: u64| records.graph(id);
+         // Apply the request on the thread doing the meshing. The scope ends
+         // here, before `build` calls the progress callback.
++        let mut drawing = None;
+         let mut meshes =
+             native_saved_mesh::recovery::with_recovery(run.recovery, || match &r.graph {
++                Some(g) if run.drawings => {
++                    let read =
++                        crate::native_graphics_traversal::drawing(g, &resolver, run.pre2023);
++                    let meshes = native_saved_mesh::graphics_of(g, &resolver, read.selection, true);
++                    let style = |owner: Option<u64>, object: usize| {
++                        let owner = owner.map_or(Some(g), &resolver)?;
++                        let info = &owner.objects.get(object)?.fields["m_GInfo"];
++                        crate::native_metadata::identifier(&info["m_categoryId"]).ok()
++                    };
++                    let mesh_styles = meshes
++                        .primitives
++                        .iter()
++                        .map(|p| style(p.source_owner_id, p.object_index))
++                        .collect();
++                    let hatches = meshes
++                        .hatches
++                        .iter()
++                        .flat_map(|h| {
++                            let style = style(h.source_owner_id, h.object_index).unwrap_or(-1);
++                            h.strokes.iter().map(move |s| {
++                                crate::native_graphics_traversal::DrawingCurve {
++                                    style,
++                                    points: s.to_vec(),
++                                }
++                            })
++                        })
++                        .collect();
++                    drawing = Some(DrawingRead {
++                        curves: read.curves,
++                        curves_not_read: read.curves_not_read,
++                        hatches,
++                        mesh_styles,
++                    });
++                    meshes
++                }
+                 Some(g) => native_saved_mesh::graphics_impl(
+                     g,
+                     &resolver,
+@@ -351,6 +428,7 @@ fn mesh_elements(
+             status: saved_element_status(&meshes).into(),
+             meshes,
+             site_markings,
++            drawing,
+         })
+     };
+     let build = |id: u64| -> Result<SavedElement> {
+@@ -589,6 +667,7 @@ fn extract_impl(
+         rendered_assets: false,
+         pre2023: file.layout_release()? < 2023,
+         site_marking_ids: None,
++        drawings: false,
+         recovery: None,
+         control,
+         done: &done,
+@@ -843,7 +922,11 @@ pub(crate) fn extract_in_batches_with_recovery(
+     opts.channels = BTreeSet::from([103]);
+     opts.record_extras = true;
+     let site_lines = pass.site_marking_ids.is_some_and(|ids| !ids.is_empty());
+-    opts.graph_fields = Some(graphics_fields(pass.rendered_assets, site_lines));
++    opts.graph_fields = Some(if pass.drawings {
++        drawing_graphics_fields
++    } else {
++        graphics_fields(pass.rendered_assets, site_lines)
++    });
+     // The pass walks the partitions once for each batch it reads. It inflates
+     // them as it walks and the handle keeps no copy of them, which at this
+     // stage was 36% to 43% of the largest files' peak resident memory (#1694).
+@@ -937,6 +1020,7 @@ pub(crate) fn extract_in_batches_with_recovery(
+         rendered_assets: pass.rendered_assets,
+         pre2023: file.layout_release()? < 2023,
+         site_marking_ids: pass.site_marking_ids,
++        drawings: pass.drawings,
+         recovery,
+         control,
+         done: &done,
+diff --git a/src/research.rs b/src/research.rs
+index 14ee6a1..283248e 100644
+--- a/src/research.rs
++++ b/src/research.rs
+@@ -162,6 +162,7 @@ pub mod native_glazed_roofs;
+ pub mod native_graphics_traversal;
+ pub mod native_grids;
+ pub mod native_ground;
++pub(crate) mod native_hatch;
+ pub mod native_hosts;
+ pub mod native_index;
+ pub mod native_instance_materials;

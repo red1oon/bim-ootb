@@ -2107,3 +2107,23 @@ the small change with its difference = the MODELLER, on the architecture file al
 building database if the Modeller holds it (to be measured first).
 **And its kind, verbatim:** *"That session is focussing on step by step guide filming, so ours here is more grand show of the Jebel model, on those previous difficult to convert Revit shapes"*. So: no step-by-step. The Jebel model in the Modeller, the ribbon seen but not taught,
 and the stars are the shapes that came over as a box or not at all: the great roof, its edge, the tower, the upper floor's enclosure, the cables on the roof, the site's roads. Each: before, then now, then close, with one measured figure.
+
+### ▶ CLOSE 2026-12-30 (fourth session of the day): read this, then `RVT_LANE.md` §5 and §6
+**Owner, verbatim:** *"Can we resume new session to tackle those final bits, then film?"* Branch `feat/rvt-swipe-gaps`, pushed as a backup, **no pull request**: the browser reader (wasm) in it is still the old one, so W-RVT-BLOCKS F2a would refuse it.
+| piece | state |
+|---|---|
+| patches 0027 to 0030 (enclosure, roof edge, solar cables, site drawing, default grey) | gate `k2` (0027 to 0029, solid hatches) 27 of 27 models, 58 newly right since rows `v6`, lost 0, colour lost 0 |
+| gate `k3`, the binary to ship (hatches as strokes, 0030) | 24 of 27 read at this writing, won 0, lost 0; the rest running: read `runs/oneknot/gate_k3.out`, then `python3 runs/oneknot/tally3.py` |
+| the browser reader | building: `runs/oneknot/wasm.log` must end in `§RVT_WASM`; if not, `bash tools/rvt-readers/build_wasm.sh`. It rewrites `rvt_bg.wasm.sha256` and `reader_build.json` (0.5.2); commit both |
+| import and Viewer: site lines, edge pass (`?edges=1`), old-instrument notice | built; W-IFC-CURVES, W-SITE-LINES, W-MODEL-EDGES PASS; W-RVT-OLD-INSTRUMENT OI5 FAILS until the wasm is rebuilt, as it should |
+| the canvas on Revit's camera | outline 99.9 to 100 %, black lines 89 to 94 % (three frames, before the hatches and the grey). With them: NOT shown yet, the one try timed out on a busy machine: `runs/page/after_gate.out` |
+| each discipline in the MODELLER, ribbon on | trial written and queued, NOT run at this writing: `bash runs/page/modeller.sh`, read `runs/page/modeller.out` |
+**Next, in this order:**
+1. Read `k3`, the wasm log, the canvas and the Modeller trial. `git merge origin/main` (the Modeller moved: #4458), `node scripts/bump.js --changed --write`, `gen_manifest --check`, CI's fast steps, every witness that names a changed file.
+2. W-RVT-TAB-NATIVE on S08, S10, S12 with the new wasm; the page's memory on them. One pull request, merge, then the instrument 0.5.2 for three systems, the same day.
+3. One try at the two boxes left on the great roof: the roof cables ("Hermite surface outside the coordinated repair scope; noncollapsed degenerate parametric triangle") and the tower's speaker ("edge refinement left its span"). Not quick = frame round them.
+4. The Modeller's own open route (`ifc_open_worker.js`) does not read the site's lines yet: only its solid patches would show there. `common/ifc_curve_read.js` is ready for it; the drawing side (`viewer/site_lines.js`) is the Viewer's.
+5. The film (§RVT-FILM-INSIDE-OUT, his three messages): the MODELLER, a grand show of the Jebel model and its hard shapes, ribbon seen and not taught. Spec first; he sees it before anyone. Last card thanks the two BIM engineers.
+**The cast, against Revit's own body:** great roof 74 m, 989,967 triangles, 51 mm at most · roof edge 76 m, 5.7 mm · tower 40 m, 6.9 mm · upper floor's enclosure 45 m, 5.8 mm · solar cables 43 m, 14.9 mm · the site's 13,439 lines and 611 hatched patches.
+**On this machine (private):** `runs/oneknot/` (gate, tallies, unit tests), `runs/roofrun/` (study probe: one element in 2 s, its build in 3 s), `runs/drawing/` (`d3_A.ifc` = the building with everything), `runs/picture/` (`canvas.py`, `ink2.py`, `edges.py`),
+`runs/page/`; trees `src/rvt-rs-0027` to `-0030`, study tree `src/rvt-rs-pic`. Rows `k1`, `k2`, `k3`. Upstream: nothing sent; 0027 and 0028 are candidates.
