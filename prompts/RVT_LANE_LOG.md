@@ -2024,3 +2024,24 @@ segments sort the wrong way. Across, a cut a hair off a corner leaves a triangle
 | no answer, or no record | says nothing, logs `state=unknown` |
 **Witness W-RVT-OLD-INSTRUMENT** (Node, the shipped file against a real local HTTP server): OI1 to OI4 = the four rows, the text and link read from the element made; OI5 the record equals the patches folder and is not ahead of `Cargo.toml`;
 OI6 shown once a page for one version. RED: the code before it shows nothing on row 2.
+
+## §RVT-IMPORT-DRAW — SPEC 2026-12-30, before the code; it amends §RVT-IMPORT-SYMBOL's (the site drawing: roads, bays, planting)
+**What the earlier spec would have missed:** Revit's own frame of the site is mostly LINES (kerbs, bays, planting, hatch), with a few filled patches. The earlier spec draws faces and sets the curves aside, so the picture would stay
+nearly as empty. The record holds 13,444 curves, Revit's own count (the builder's figure).
+- **Reader (layer 2):** a model-wide import instance (no owner view, a graphics box, not in a secondary design option) becomes ONE element. Its faces as spec'd before, a refused face left out alone and counted; its curves beside them as
+  IFC curves, each on the drawing's own line colour. Evenly scaled blocks by their saved matrix; uneven or mirrored stay refused.
+- **Import (layer 3), for any IFC file:** whether curves reach the building DB at all is not known yet: measure first. No "came from a .rvt" branch: an IFC file with the same curves must draw the same.
+- **ID1** curves written = curves read, and read = Revit's count. **ID2** exactly one drawing on each of the four private models that hold one, none on the others. **ID3** §RVT-PICTURE's PC2: the ink no one draws, before and after, frame by
+  frame. **ID4** an IFC-only building identical before and after. RED: the scale stripped must miss Revit's box.
+
+## §RVT-EDGE-LINES — MEASURE and SPEC 2026-12-30, before the code (a display style: the model's edges drawn black, as Revit shows them)
+**Measure (private `runs/picture/edges.py`, eight frames, Revit's own bodies in our rasteriser against the black pixels of Revit's picture, 552,933 of them inside the building):**
+| cue, one pixel wide | Revit's lines it has | of ours, Revit's | |
+|---|---|---|---|
+| another element beside it | 85.8 % | 99.0 % | |
+| the depth's second difference over 0.05 m (0.72 of a pixel's width) | **91.6 %** | **98.6 %** | taken |
+| element, slope and depth together | 93.8 % | 98.5 % | needs a second drawing of the scene by element |
+| control: the last one moved by 9 pixels | 72.8 % | 72.5 % | the ribbed roof is dense in lines, so a control stands high |
+- **One screen pass over the depth alone** (`common/model_edges.js`): the scene's depth once more, then a black pixel where it bends by more than 0.72 of a pixel's width. No vertex is added, nothing is drawn or loaded while it is off. Off by default.
+- For a perspective camera the second difference is taken of 1/depth, which is straight across a plane; so a floor seen at a slant gives no line.
+- **ED1** a box drawn here: its nine visible edges found, and no pixel inside a face. **ED2** a slanted plane alone: rim only. **ED3** off: the picture is the same to the byte. RED: the threshold at 0 blackens the faces.

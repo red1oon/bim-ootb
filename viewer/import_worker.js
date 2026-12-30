@@ -31,6 +31,7 @@ try { importScripts('standin_box.js'); } catch (eSB) { console.warn('§RVT_DECIS
 try { importScripts('../common/room_outline.js'); } catch (eRO) { console.warn('§IMPORT_SPACES room_outline.js failed to load ' + eRO.message + ' (rooms keep their box only)'); }   // §ROOM-OUTLINE
 try { importScripts('../common/georef_frame.js'); } catch (eGF) { console.warn('§GEOREF unavailable route=import: georef_frame.js failed to load ' + eGF.message); }   // §ONE-FRAME: the rebase rule + site facts, shared with the Modeller open route (required: the import refuses to run without it rather than silently skip the rebase)
 try { importScripts('../common/ifc_grid_read.js'); } catch (eGR) { console.warn('§IFC-GRID unavailable route=import: reader failed to load ' + eGR.message); }   // prompts/DISC_WALK_DRAWN_MAINS.md §4.2a
+try { importScripts('../common/ifc_curve_read.js'); } catch (eCR) { console.warn('§IFC-CURVES unavailable route=import: reader failed to load ' + eCR.message); }   // §RVT-IMPORT-DRAW; after ifc_grid_read.js, whose placement reader it uses
 try { importScripts('ifc_surface_names.js'); } catch (eSN) { console.warn('§IFC_SURFACE_NAMES_FAIL load ' + eSN.message); }   // §IFC_SURFACE_NAMES
 
 // Discipline classification (same as Python pipeline)
@@ -1101,6 +1102,16 @@ self.onmessage = async function(e) {
       } else console.log('§IFC-GRID unavailable route=import (reader not loaded)');
     } catch (grErr) { console.warn('§IFC-GRID_ERR ' + grErr.message); }
 
+    // §IFC-CURVES (prompts/RVT_LANE_LOG.md §RVT-IMPORT-DRAW): a site drawing's lines, in the same frame
+    var _curveRows = [];
+    try {
+      if (self.IfcCurveRead) {
+        var _cr = self.IfcCurveRead.read(ifcApi, modelID, WebIFC, { lengthScale: self.IfcDeclaredStoreys ? self.IfcDeclaredStoreys.lengthUnitScale(ifcApi, modelID, WebIFC) : null, offset: georefOffset });
+        _curveRows = _cr.rows;
+        console.log(self.IfcCurveRead.line('import', _cr) + ' file=' + filename);
+      } else console.log('§IFC-CURVES unavailable route=import (reader not loaded)');
+    } catch (crErr) { console.warn('§IFC-CURVES_ERR ' + crErr.message); }
+
     const result = {
       type: 'done',
       meta: {
@@ -1118,6 +1129,7 @@ self.onmessage = async function(e) {
         siteLocation: siteLocation,  // §SITE_IDENTITY — that site's raw placement, scaled to metres
         georef: georef,              // §GEOREF — real lat/long/elevation + true-north rotation
         lengthUnitM: _unitM,   // metres per length unit of this file, by its own IfcUnitAssignment (null: not stated)
+        elementCurves: _curveRows,   // §IFC-CURVES — element_curves rows, this file's frame
         gridAxes: _gridRows,   // §IFC-GRID — ifc_grid_axis rows, this file's frame
         declaredStoreys: _declaredStoreys,   // §IFC_STOREYS — this file's IfcBuildingStorey.Elevation in metres, by its own IfcUnitAssignment
       },
