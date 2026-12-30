@@ -275,16 +275,50 @@
   // before the switch: every element the retired import-worker path and this one both keep has the same mesh hash, centre and bbox (9 files, 0 m), and
   // the opened DB now holds the facts (element_pset_common, element_type, spatial_structure …) a resident's does. The output lands in the table schema
   // _openBuffer already reads, so nothing below changes: same walker-init, same BOM-tab seed, same cross-edge derive as any resident/.db open.
+  // §OPEN-PROGRESS (prompts/LargeRVT.md §4k — Witness: W-OPEN-PROGRESS). From the moment a model file is handed over until it stands on the canvas, the screen says what is being done
+  // and shows it moving. Before: the model reader (a worker) said nothing until it was wholly done, and the scene was built in silence after it (owner 2026-12-30, a Revit sample:
+  // "about some 30 secs silence"). One box, the look of the Revit reader's bar (viewer/rvt_saved_params.js bar) so the two read as one; its stripe moves by `transform`, which the
+  // browser animates off the page's own thread, so it keeps moving while that thread builds the scene. openProgress(text, frac) shows; openProgress(false, why) hides.
+  var _op = null;
+  function openProgress(text, frac) {
+    if (typeof document === 'undefined') return;
+    if (text === false) {
+      if (_op && _op.on) { _op.on = false; clearInterval(_op.tick); _op.box.style.display = 'none'; console.log(TAG + ' §OPEN_PROGRESS hidden why=' + (frac || 'done') + ' shown_s=' + ((Date.now() - _op.t0) / 1000).toFixed(1) + ' updates=' + _op.n + ' counted=' + _op.cn + (_op.cn ? ' from=' + _op.c0 + ' to=' + _op.c1 + ' of=' + _op.cN : '') + ' stages=' + JSON.stringify(_op.stages)); }
+      return;
+    }
+    if (!_op) {
+      var st = document.createElement('style'); st.textContent = '@keyframes openStripe{0%{transform:translateX(-110%)}100%{transform:translateX(370%)}}'; document.head.appendChild(st);
+      var box = document.createElement('div'); box.id = 'open-progress'; box.setAttribute('role', 'progressbar');
+      box.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:9400;width:min(560px,92vw);background:#1d2228;color:#e8e8e8;border:1px solid #444;border-radius:8px;padding:10px 14px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);pointer-events:none;display:none';
+      var tx = document.createElement('div'); tx.className = 'open-progress-text'; tx.style.cssText = 'margin-bottom:7px';
+      var tr = document.createElement('div'); tr.style.cssText = 'height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden';
+      var fl = document.createElement('div'); fl.className = 'open-progress-fill'; fl.style.cssText = 'height:100%;background:#3b82f6;border-radius:3px;width:0;will-change:transform';
+      tr.appendChild(fl); box.appendChild(tx); box.appendChild(tr); document.body.appendChild(box);
+      _op = { box: box, text: tx, fill: fl, on: false, t0: 0, n: 0, stages: [], base: '', tick: null };
+    }
+    var paint = function () { _op.text.textContent = _op.base + ' · ' + Math.round((Date.now() - _op.t0) / 1000) + ' s'; };
+    if (!_op.on) { _op.on = true; _op.t0 = Date.now(); _op.n = 0; _op.cn = 0; _op.c0 = _op.c1 = null; _op.stages = []; _op.box.style.display = 'block'; _op.tick = setInterval(paint, 1000); }
+    { var cm = /([\d,.]+) of ([\d,.]+)/.exec(text); if (cm) { _op.cn++; if (_op.c0 == null) _op.c0 = cm[1]; _op.c1 = cm[1]; _op.cN = cm[2]; } }   // the counts shown, for the hidden line (the witness reads it: a busy page is sampled too rarely to see them all)
+    _op.base = text; _op.n++; var stage = text.replace(/[\d,.]+ of [\d,.]+/g, 'n of N'); if (_op.stages.indexOf(stage) < 0) { _op.stages.push(stage); console.log(TAG + ' §OPEN_PROGRESS stage=' + JSON.stringify(stage) + ' at_s=' + ((Date.now() - _op.t0) / 1000).toFixed(1)); }
+    { var sl = document.getElementById('stat'); if (sl) sl.textContent = text + '…'; }   // the status line says the same (it kept the Revit reader's last words through this whole stretch)
+    if (frac == null) { _op.fill.style.width = '30%'; _op.fill.style.animation = 'openStripe 1.4s linear infinite'; _op.box.removeAttribute('aria-valuenow'); }
+    else { var pc = Math.max(0, Math.min(100, Math.round(100 * frac))); _op.fill.style.animation = 'none'; _op.fill.style.transform = 'none'; _op.fill.style.width = pc + '%'; _op.box.setAttribute('aria-valuenow', String(pc)); }
+    paint();
+  }
   function openIfcFile(file) {
     window.__lastIfcFile = file;   // §L5: Export ▸ 2D drawings (DXF) / Analytical model re-read the user's own IFC with the same extractor (they need the openings + spaces)
     console.log(TAG + ' §IFC-OPEN start file=' + file.name + ' size=' + (file.size / 1048576).toFixed(1) + 'MB');
-    var name = file.name.replace(/\.ifc$/i, '');
+    var name = file.name.replace(/\.ifc$/i, ''), what = 'Model (' + (file.size / 1048576 < 10 ? (file.size / 1048576).toFixed(1) : Math.round(file.size / 1048576)) + ' MB)';
+    openProgress(what + ': starting the model reader');
     file.arrayBuffer().then(function (arrayBuffer) {
-      var worker = new Worker(new URL('ifc_open_worker.js?v=d8a739a5', location.href).href);
+      var worker = new Worker(new URL('ifc_open_worker.js?v=c60d3f5d', location.href).href);
       worker.onmessage = function (e) {
-        var msg = e.data; worker.terminate();
+        var msg = e.data;
+        if (msg && msg.type === 'progress') { openProgress(what + ': ' + msg.text, msg.total ? msg.done / msg.total : null); return; }   // §OPEN-PROGRESS: the reader's own stages
+        worker.terminate();
         (msg.logs || []).forEach(function (l) { console.log(TAG + ' ' + l); });   // the extractor's own § lines + §IFC-OPEN-X
-        if (msg.type !== 'done') { console.warn(TAG + ' §IFC-OPEN-ERROR ' + msg.message); return; }
+        if (msg.type !== 'done') { console.warn(TAG + ' §IFC-OPEN-ERROR ' + msg.message); openProgress(false, 'reader-error'); if (window.toast) window.toast('This model could not be read: ' + String(msg.message).slice(0, 160), 'error'); return; }
+        openProgress(what + ': building the model on the canvas (' + (msg.kept != null ? msg.kept + ' elements' : 'its elements') + ')');
         try {
           // §IFC-OPEN-KEY-FIX (2026-07-04, found by witness_e2e_walk_ifcopen.js's cross-building diag):
           // without this, an IFC-opened building never forks its own op-log instance (unlike a .db
@@ -317,11 +351,11 @@
           _seedPending(name);
           if (O && O.setModelKey) O.setModelKey('mo_ifc_' + name).then(openIt);
           else openIt();
-        } catch (err) { console.warn(TAG + ' §IFC-OPEN-BUILD-FAIL ' + (err && err.message)); }
+        } catch (err) { console.warn(TAG + ' §IFC-OPEN-BUILD-FAIL ' + (err && err.message)); openProgress(false, 'build-fail'); }
       };
-      worker.onerror = function (err) { console.warn(TAG + ' §IFC-OPEN-WORKER-ERROR ' + err.message); worker.terminate(); };
+      worker.onerror = function (err) { console.warn(TAG + ' §IFC-OPEN-WORKER-ERROR ' + err.message); worker.terminate(); openProgress(false, 'worker-error'); };
       worker.postMessage({ bytes: arrayBuffer, name: name }, [arrayBuffer]);
-    }).catch(function (err) { console.warn(TAG + ' §IFC-OPEN-FAIL ' + (err && err.message)); });
+    }).catch(function (err) { console.warn(TAG + ' §IFC-OPEN-FAIL ' + (err && err.message)); openProgress(false, 'open-fail'); });
   }
 
   // §IDB-RACE-FIX (2026-07-08, W-IDB-RACE): a resident with a `geoDb` field fires TWO near-simultaneous
@@ -674,7 +708,7 @@
   function _seedPending(key) {
     var done; window.__arcSeedReady = new Promise(function (r) { done = r; });
     try { if (window.Bonsai && window.Bonsai.openCamMark) window.Bonsai.openCamMark(); } catch (e) { }   // §OPEN-FIT
-    window.__arcSeedDone = function (why) { if (done) { console.log(TAG + ' §WALK-AFTER-SEED seed settled building=' + key + ' (' + why + ')'); done(why); done = null; try { if (window.Bonsai && window.Bonsai.frameAllOnOpen) window.Bonsai.frameAllOnOpen(key); } catch (e) { console.warn('§OPEN-FIT failed ' + (e && e.message)); } } };
+    window.__arcSeedDone = function (why) { openProgress(false, 'seed:' + why); if (done) { console.log(TAG + ' §WALK-AFTER-SEED seed settled building=' + key + ' (' + why + ')'); done(why); done = null; try { if (window.Bonsai && window.Bonsai.frameAllOnOpen) window.Bonsai.frameAllOnOpen(key); } catch (e) { console.warn('§OPEN-FIT failed ' + (e && e.message)); } } };
   }
   function _forkEditable(res) {
     window.__dwGeoNone = false;   // §M1-IFC-GEONONE: a resident DOES fetch a _geo.db; clear a flag left by an earlier IFC / disk open in this tab so its walk waits for the fetch

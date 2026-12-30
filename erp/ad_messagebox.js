@@ -24,7 +24,7 @@
   // open(kind, text, title, cb) — cb(true) on OK, cb(false) on Cancel, Esc or the X
   function open(kind, text, title, cb) {
     css(); var K = KIND[kind], A = g.AdDialog, zk = kind === 'zk', c = el('mc'), i = el('mi'), t = el('mt'), okText = A.msg('OK', 'OK');
-    var d = A.open({ id: 'idmp-delete-ov', cls: 'msgbox ' + kind, title: title || g.document.title, width: zk ? 360 : g.innerWidth, cancel: false, onClose: function (why) { console.log('§MSGBOX close kind=' + kind + ' by=' + why); if (cb) cb(why === 'ok'); } });
+    var d = A.open({ id: 'idmp-delete-ov', cls: 'msgbox ' + kind, title: title == null ? g.document.title : title, width: zk ? 360 : g.innerWidth, cancel: false, onClose: function (why) { console.log('§MSGBOX close kind=' + kind + ' by=' + why); if (cb) cb(why === 'ok'); } });
     d.win.setAttribute('role', 'alertdialog'); d.win.setAttribute('data-kind', kind); d.win.querySelector('.hd .ti').setAttribute('data-del-title', '1');
     i.setAttribute('data-ico', K.ico); if (K.path) i.innerHTML = DISC(K.color, K.path); t.setAttribute('data-del-msg', '1'); t.textContent = String(text == null ? '' : text).replace(/<br\s*\/?>/gi, '\n');
     c.appendChild(i); c.appendChild(t); d.body.appendChild(c);

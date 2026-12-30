@@ -176,7 +176,7 @@ async function browser() {
           if (r && ow != null && Number(r.w) !== ow) o.otherWin++;
           if (!r) return; o.rows++;
           var d = r.d == null ? '' : String(r.d), want = d.length ? d : null;
-          var ed = row.querySelector('input[data-col],select[data-col],textarea[data-col]'), lb = row.querySelector('.cfl');
+          var ed = row.querySelector('[data-box-txt]') || row.querySelector('input[data-col],select[data-col],textarea[data-col]'), lb = row.querySelector('.cfl');   // a lookup with a button: the box a person sees and focuses, not the value held behind it
           var te = ed && ed.hasAttribute('title') ? ed.title : null, tl = lb && lb.hasAttribute('title') ? lb.title : null;
           [te, tl].forEach(function (x) { if (x != null) { o.tips++; if (dev.test(x)) o.dev++; } });
           if (te === want) o.okE++; else if (o.bad.length < 3) o.bad.push(t + '.' + col + ' got=' + JSON.stringify(te) + ' want=' + JSON.stringify(want));

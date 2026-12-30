@@ -265,11 +265,11 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const ADDR = { address1: 'Jalan Ampang 1', city: 'Kuala Lumpur', postal: '50450' };
     const MY = Number(await one(page, "SELECT C_Country_ID FROM C_Country WHERE CountryCode='MY'"));
     await page.click('#idmp-inline-mount [data-loc-edit="c_location_id"]'); await page.waitForTimeout(500);
-    for (const k of Object.keys(ADDR)) await page.fill('#idmp-inline-mount [data-loc="' + k + '"]', ADDR[k]);
-    await page.selectOption('#idmp-inline-mount [data-loc="c_country_id"]', String(MY));
+    await page.selectOption('.location-dialog [data-loc="c_country_id"]', String(MY)); await page.waitForTimeout(300);   // legacy's address dialog: the country first, it lays the rows out
+    for (const k of Object.keys(ADDR)) await page.fill('.location-dialog [data-loc="' + k + '"]', ADDR[k]);
     let n0 = PAGELOG.length;
-    await page.click('#idmp-inline-mount [data-loc-ok="c_location_id"]'); await page.waitForTimeout(1500);
-    const locLine = last(n0, /§LOC-EDITOR created/);
+    await page.click('.location-dialog [data-dlg="ok"]'); await page.waitForTimeout(1500);
+    const locLine = last(n0, /§FDLG location created/);
     const locId = Number((/id=(-?\d+)/.exec(locLine) || [])[1]);
     const locRow = locId ? await tipRow('c_location', locId) : null;
     const locOk = !!locRow && locRow.address1 === ADDR.address1 && locRow.city === ADDR.city && locRow.postal === ADDR.postal && Number(locRow.c_country_id) === MY;

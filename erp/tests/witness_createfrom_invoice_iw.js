@@ -54,7 +54,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     await openWin(184); await hc(NEWB); await pg.waitForSelector('#idmp-inline-mount .cfrow'); await pg.waitForTimeout(600);
     await pick('c_bpartner_id', /Seed Farm/); await pick('ad_org_id', /^HQ/); await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000);
     const rc = (await tip("SELECT m_inout_id AS id FROM m_inout WHERE m_inout_id < 0 ORDER BY m_inout_id DESC LIMIT 1"))[0];
-    await hc('#idmp-content [data-proc-btn="CreateLinesFrom"]'); await pg.waitForSelector('#idmp-infowin');
+    await hc('#idmp-content [data-proc-btn="CreateLinesFrom"]'); await pg.waitForSelector('#idmp-infowin .idmp-dlg');
     const ordOpt = await pg.$$eval('#idmp-infowin select[data-col="C_Order_ID"] option', x => x.map(y => y.value)); if (ordOpt.indexOf(String(po.i)) < 0) throw new Error('order not offered to the receipt');
     await pg.selectOption('#idmp-infowin select[data-col="C_Order_ID"]', String(po.i)); await hc('#idmp-infowin [data-act="refresh"]'); await pg.waitForTimeout(800);
     await pg.check('#idmp-infowin input[data-pick="0"]'); await hc('#idmp-infowin [data-infoproc]'); await pg.waitForSelector('#idmp-procdlg'); await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500);
@@ -73,7 +73,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const btn = '#idmp-content [data-proc-btn="CreateLinesFrom"]'; const hasBtn = await pg.waitForSelector(btn, { timeout: 8000 }).then(() => true, () => false);
     J('V0', 'the AP Invoice form carries the Create-lines-from Button (column CreateLinesFrom, AD_InfoWindow_ID 200024)', hasBtn && !!inv, JSON.stringify(inv));
     if (!hasBtn || !inv) return;
-    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin', { timeout: 8000 }).then(() => true, () => false);
+    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin .idmp-dlg', { timeout: 8000 }).then(() => true, () => false);
     J('V1', 'the Button opens Info Window 200024 "Create lines from Invoice"', opened && /Create lines from Invoice/i.test(await pg.textContent('#idmp-infowin').catch(() => '')), '');
     if (!opened) return;
     const ioOpt = await pg.$$eval('#idmp-infowin select[data-col="M_InOut_ID"] option', x => x.map(y => y.value));
@@ -104,7 +104,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const before = await gear(); await pg.evaluate(() => { const o = document.getElementById('idmp-proc-ov'); if (o) o.remove(); });
     await pg.evaluate(() => window.__idmpDb.run("UPDATE ad_column SET istoolbarbutton='B' WHERE ad_column_id=215282"));
     const after = await gear(); let iwOpen = false;
-    if (after) { await pg.click('#idmp-proc-ov [data-tbb="CreateLinesFrom"]'); iwOpen = await pg.waitForSelector('#idmp-infowin', { timeout: 8000 }).then(() => true, () => false); }
+    if (after) { await pg.click('#idmp-proc-ov [data-tbb="CreateLinesFrom"]'); iwOpen = await pg.waitForSelector('#idmp-infowin .idmp-dlg', { timeout: 8000 }).then(() => true, () => false); }
     J('V6', 'gear popup: the info-window Button is absent while flagged N, listed once flagged B, and its click opens Info Window 200024', before === false && after === true && iwOpen, JSON.stringify({ before, after, iwOpen }));
     J('V5', 'no page errors', !logs.some(l => /^PAGEERR/.test(l)), logs.filter(l => /^PAGEERR/.test(l)).slice(0, 2).join(' | '));
   } catch (e) { fails++; console.log('  ❌ HARNESS ' + (e && e.stack || e)); console.log('§CFINV tail ' + JSON.stringify(logs.filter(l => /INFOWIN/.test(l)).slice(-3).map(l => l.replace(/^(§INFOWIN open.*?) ctx=.*/, '$1').slice(0, 2400)))); }

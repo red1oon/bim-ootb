@@ -286,7 +286,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=4cc9886e" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=2e8345ad" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
@@ -329,7 +329,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=e714bdbf" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=a2840291" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -404,9 +404,45 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- Modeller's OWN service worker (its own app folder now — trilogy viewer/·erp/·modeller/; mirrors erp/sw.js). -->
 <script>
 if ('serviceWorker' in navigator) {
+  // §MODELLER of bim-compiler prompts/GLASSBOWL_SWUPDATE.md (Witness: W-MODELLER-SW-UPDATE), a port of the Viewer's three parts (viewer.html §SWUPDATE_TOAST, §SW_UPDATE_CHECK,
+  // §BUILD_VERSION). The worker takes a new version by itself (skipWaiting, clients.claim), but this page said nothing: an open tab kept its old code, and the first load after a
+  // release ran the new page with the old stored scripts. Now the page SAYS so, and a tap reloads. It never reloads by itself: a drawing may be under the hand.
+  var _swReg = null, _swLastCheck = 0, _swHadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js?v=1')
-    .then(function (r) { console.log('§SW_REG scope=' + r.scope); })
+    .then(function (r) { _swReg = r; console.log('§SW_REG scope=' + r.scope); })
     .catch(function (e) { console.warn('§SW_REG_FAIL', e); });
+  // the browser looks for a new sw.js only on a navigation; a tab that is resumed never navigates. So: when it is seen again, when the network returns, every 30 minutes; once a minute at most
+  function _swCheck(why) {
+    if (!_swReg || Date.now() - _swLastCheck < 60000) return;
+    _swLastCheck = Date.now();
+    _swReg.update().then(function () { console.log('§SW_UPDATE_CHECK why=' + why + ' waiting=' + !!_swReg.waiting + ' installing=' + !!_swReg.installing); })
+      .catch(function (e) { console.log('§SW_UPDATE_CHECK_FAIL why=' + why + ' ' + (e && e.message || e)); });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') _swCheck('visible'); });
+  window.addEventListener('online', function () { _swCheck('online'); });
+  setInterval(function () { if (document.visibilityState === 'visible') _swCheck('timer'); }, 1800000);
+  // which version this load runs under, in one line
+  if (navigator.serviceWorker.controller) {
+    var _bvCh = new MessageChannel();
+    _bvCh.port1.onmessage = function (ev) { console.log('§BUILD_VERSION ' + (ev.data && ev.data.version || '?') + ' (sw-controlled)'); };
+    navigator.serviceWorker.controller.postMessage({ type: 'GET_PRECACHE' }, [_bvCh.port2]);
+  } else console.log('§BUILD_VERSION (no active controller yet: a first visit)');
+  // a controller that REPLACES the one this page loaded under is a new version. A page that loaded under none (a first visit, or after the site's data was cleared) is only being
+  // taken over for the first time: no toast for that
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (window.__swReloaded || document.getElementById('swUpdateToast')) return;
+    if (!_swHadController) { console.log('§SWUPDATE_TOAST skip reason=first-claim (the page had no controller at load: the first install, not a new version)'); return; }
+    console.log('§SWUPDATE_TOAST controllerchange: a new version is active, the toast is shown (hadController=true)');
+    var t = document.createElement('div'), label = document.createElement('span'), close = document.createElement('span');
+    t.id = 'swUpdateToast'; t.setAttribute('role', 'status');
+    t.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1b1d23;color:#e2e6ee;border:1px solid #3b82f6;padding:10px 16px;border-radius:8px;font:13px system-ui,sans-serif;z-index:99999;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4);display:flex;align-items:center;gap:10px;';
+    label.textContent = 'Update ready — tap to refresh';
+    close.textContent = '✕'; close.title = 'Later'; close.style.cssText = 'opacity:.6;padding:0 2px;';
+    close.addEventListener('click', function (e) { e.stopPropagation(); t.remove(); console.log('§SWUPDATE_TOAST closed: the old code runs until the next reload'); });
+    t.appendChild(label); t.appendChild(close);
+    t.addEventListener('click', function () { window.__swReloaded = true; console.log('§SWUPDATE_TOAST tapped: reloading'); location.reload(); });
+    document.body.appendChild(t);
+  });
 }
 </script>
 
@@ -7195,7 +7231,7 @@ window.__ensureDiscWalker = async function () {
     });
     h += '<div style="border-top:1px solid #23262e;margin:7px 2px 6px"></div>';
     h += '<div class="mo-row" data-key="__local" style="display:flex;align-items:center;gap:9px;padding:7px 8px;' +
-      'border-radius:8px;cursor:pointer"><span style="width:20px;text-align:center">📁</span><span>Open local .db / .ifc…</span></div>';
+      'border-radius:8px;cursor:pointer"><span style="width:20px;text-align:center">📁</span><span>Open local .db / .ifc' + (_rvtOn ? ' / .rvt' : '') + '…</span></div>';   // the row names every kind the picker takes (owner 2026-12-30: .rvt was accepted and not named)
     // §DXF-IMPORT (DXF2BIM lane L3): a set of 2D sheets (plans, elevations, roof plan), roles from their DXF2BIM-MARK markings.
     if (window.DxfImportUI) h += '<div class="mo-row" data-key="__dxf" style="display:flex;align-items:center;gap:9px;padding:7px 8px;' +
       'border-radius:8px;cursor:pointer"><span style="width:20px;display:inline-flex;justify-content:center">' + window.DxfImportUI.ICON.layers + '</span><span>Open 2D drawings (.dxf)…</span></div>' +

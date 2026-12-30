@@ -673,7 +673,7 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=33a4f0d0"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="boot_overlays.js?v=54ceef19"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_lookup_rows.js?v=1b5dbb60"></script><script src="ad_lookup_overlay.js?v=b06d7891"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7b0bad0f"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="boot_overlays.js?v=b7a959e3"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
@@ -692,7 +692,7 @@
 <script src="ad_display.js?v=479fb569"></script>
 <script src="ad_breadcrumb.js?v=dab68c66"></script>
 <script src="ad_detailpane.js?v=73c9a9a0"></script>
-<script src="ad_data.js?v=35abf0ec"></script>
+<script src="ad_data.js?v=8b37ec65"></script>
 <!-- W-ACCESS-HARDEN (ERP_PROJECT_REVIEW.md §2.1): the MRole-faithful gate engine, twin of
      build/erp/ad_access.js. Loaded BEFORE idmp_session.js, which now delegates its access
      decisions to window.AdAccess instead of computing them independently. -->
@@ -739,7 +739,7 @@
      header tabs carry an AD_Val_Rule_ID. -->
 <script src="ad_valrule.js?v=331e69a7"></script>
 <script src="ad_gridtab.js?v=037178b0"></script>
-<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=e19ebbfe"></script><script src="ad_messagebox.js?v=b645122f"></script><script src="ad_infowin.js?v=cc4c5757"></script><script src="create_from.js?v=757c913d"></script><script src="ad_statusline.js?v=ab4123a5"></script>
+<script src="db_export_safe.js?v=0ed2183f"></script><script src="ad_dialog.js?v=756885df"></script><script src="ad_messagebox.js?v=a5e8103b"></script><script src="ad_infowin.js?v=816c98d5"></script><script src="ad_field_dialogs.js?v=bde86643"></script><script src="create_from.js?v=757c913d"></script><script src="ad_statusline.js?v=ab4123a5"></script>
 <script src="../common/comm/semver_strict.js?v=639fe21b"></script>
 <script src="plugin_registry.js?v=c3643dad"></script>
 <!-- NINJA_MODE_PILL.md — the Plugin Engine "Create" (PackOut) face: Excel model sheet → AD model → live install.
@@ -811,7 +811,7 @@
 <script src="model_rma.js?v=d633de83"></script>
 <script src="model_project.js?v=e3457624"></script>
 <script src="model_projectissue.js?v=7d97ffc0"></script>
-<script src="model_asi.js?v=b7cc9c4c"></script>
+<script src="model_asi.js?v=273cf1ae"></script>
 <script src="model_dd.js?v=19df9785"></script>
 <script src="model_movement.js?v=6e669378"></script>
 <script src="model_inventory.js?v=7226b04c"></script>
@@ -828,7 +828,7 @@
 <!-- §CP-SCRIPTS (bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §CP) — the callout runtime + verbatim callout/process ports.
      Generated by bim-compiler scripts/pilot/cp_sync_tags.py; after bigdecimal.js + model_layer.js. -->
 <script src="ad_tab_context.js?v=91fb33f7"></script>
-<script src="ad_callout.js?v=38347194"></script>
+<script src="ad_callout.js?v=8f567b2f"></script>
 <script>/* A-5 (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part A, A2-EDGE): the EDGE installs the one clock + id source ONCE; core modules (rule_fold.js, processes/PackIn.js) ask
    AdCallout.Env.edge() and never call Date / crypto themselves. uuid: crypto.randomUUID where the page is a secure context, else an RFC 4122 v4 id from getRandomValues (unique either way). */
 (function () {
@@ -973,7 +973,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=1f037c8e"></script>
 <script src="ledger_core.js?v=46e1ca86"></script>
-<script src="crud_overlay.js?v=861a3ac2"></script>
+<script src="crud_overlay.js?v=e3293850"></script>
 <script src="ledger_ui.js?v=8ee42881"></script>
 <!-- TEAMWORK_FRAMEWORK.md §13.1 (W1, W-TEAM-SO): the local comm layer + erp/team_sync.js — written ONLY when the page is opened with ?team=1
      (otherwise no script tag, no DOM, no global: the page is byte-for-byte what it was). Parser-blocking so TeamSync exists before the first commit. -->
@@ -3387,7 +3387,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return st;
   }
   function _sortPanel(tab) {
-    var S = _tabMod('AdSortTab', 'ad_sorttab.js?v=72942c31'), box = el('div', 'idmp-sorthost'), all = _own('sortTabs'), i = _activeTabIdx; if (!S) return box;
+    var S = _tabMod('AdSortTab', 'ad_sorttab.js?v=10d61bb9'), box = el('div', 'idmp-sorthost'), all = _own('sortTabs'), i = _activeTabIdx; if (!S) return box;
     var st = all[i]; if (!st || st.stale) st = all[i] = _sortRead(tab, S);
     S.draw(box, st, { available: _findMsg('Available', 'Available Choices'), off: st.off, icon: function (n) { return _glyph(n); }, changed: _bind(function () { st.undone = false; _dirtyTurned(); }) }); return box;
   }
@@ -4408,7 +4408,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var showPosted = _showPostedAffordance();
     // GridView :1453 — a cell is visible only when the field's display logic holds for THAT row, in the login context (Login.java :520-531
     //   #ShowAcct / #ShowAdvanced / #AD_*); the header stays. Uncertain or unparsable logic -> shown (GridField parity, as the form does).
-    var App0 = window.APP || {}, gctx = { '#ShowAcct': _acctRole() ? 'Y' : 'N', '#ShowAdvanced': App0.showAdvanced ? 'Y' : 'N', '#AD_Client_ID': App0.clientId, '#AD_Org_ID': App0.orgId, '#AD_User_ID': App0.actor, '#AD_Role_ID': App0.roleId }, dep = _dependentCtx(tab); Object.keys(dep).forEach(function (n) { gctx[n] = dep[n]; });
+    var App0 = window.APP || {}, gctx = Object.assign(window.__crud && window.__crud.loginKeys ? window.__crud.loginKeys() : {}, { '#ShowAcct': _acctRole() ? 'Y' : 'N', '#ShowAdvanced': App0.showAdvanced ? 'Y' : 'N', '#AD_Client_ID': App0.clientId, '#AD_Org_ID': App0.orgId, '#AD_User_ID': App0.actor, '#AD_Role_ID': App0.roleId }), dep = _dependentCtx(tab); Object.keys(dep).forEach(function (n) { gctx[n] = dep[n]; });
     var ctxRow = function (rec) { return window.AdTabContext ? AdTabContext.row(rec, dep, function (n) { return (tab.fields || []).some(function (f) { return String(f.columnName).toLowerCase() === n.toLowerCase(); }); }) : rec; };
     var cellShown = function (f, rec) { if (!f.displayLogic || !window.AdEvaluator) return true; try { return window.AdEvaluator.evaluate(f.displayLogic, ctxRow(rec), gctx) !== false; } catch (e) { return true; } };
     cols.forEach(function (f) { var th = el('th', null, f.name); th.setAttribute('data-ad-col', f.columnName); if (f.customWidth) { th.style.width = f.customWidth; th.style.minWidth = f.customWidth; th.style.maxWidth = f.customWidth; } htr.appendChild(th); });
@@ -5671,7 +5671,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       _procExtra = { AD_InfoWindow_ID: iwId, AD_PInstance_ID: pin };
       close(); _runButtonProcess(Number(pr.id), pr.name, rec);
     } });
-    if (iw) iw.refresh();
+    if (iw) console.log('§INFOWIN waits for the query (InfoWindow :395-400)');
   }
   function _runButtonProcess(processId, name, rec) {
     var pr = _sqlRows('SELECT ad_form_id, name FROM ad_process WHERE ad_process_id=' + Number(processId))[0] || {};
@@ -6716,6 +6716,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     return false;
   }
   window.IdmpHost = {
+    boxTitle: function (noWin) { return (noWin ? '' : _winTitle()) || _appTitle(); },   // the title of a dialog's message box (Dialog.getDialogTitle :87)
     homeCount: function (n) { if (n === _homeN) return; _homeN = n; var t = document.querySelector('#idmp-wintabs .idmp-hometab'); if (t) { t.title = _homeTitle(); t.querySelector('.lbl').textContent = _homeTitle(); } console.log('§HOME-TAB title="' + _homeTitle() + '"'); },
     // trace(on): enter/leave the record's flow view (a soft view hint — idempiere has no separate flow pane).
     trace: function (on) { document.body.classList.toggle('idmp-tracing', !!on); },

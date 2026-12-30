@@ -365,7 +365,7 @@
   //   getLookup_TableDir :812-916, getLookup_Table :378-644, getDisplayColumn :942-1024, the embedded lookups :668-802, :1083-1133) as one SQL expression, built from the dictionary. The columns with IsIdentifier
   //   by SeqNo, a NULL part '-1', joined by AD_SysConfig IDENTIFIER_SEPARATOR; a Table reference shows its AD_Display column ("Value_" before it when IsValueDisplayed), or the identifiers when that column is
   //   the key; a lookup inside a lookup is resolved the same way; a date part MM/dd/yyyy; an inactive row "~name~" (MLookup :92-94, :583). The key is never part of the text.
-  //   NAMED limit: SQLite keeps no numeric scale, so an amount part prints the stored number (27) where legacy prints its stored scale (27.0).
+  //   A number part is CAST(x AS text) in legacy, i.e. PostgreSQL's numeric with the scale it was written with ("27.0"); SQLite keeps no scale, so _scaled gives it back (§LF-FORMFIELDS open, G13).
   var _lkCache = {}, _colsCache = {};
   // MQuery.getZoomColumnName :387-413: the key column of a TableDir / Search column that is not called after its table
   var ZOOM = { SalesRep_ID: 'AD_User_ID', C_DocTypeTarget_ID: 'C_DocType_ID', Bill_BPartner_ID: 'C_BPartner_ID', Bill_Location_ID: 'C_BPartner_Location_ID', BillTo_ID: 'C_BPartner_Location_ID', Account_ID: 'C_ElementValue_ID', C_LocFrom_ID: 'C_Location_ID',
@@ -400,11 +400,24 @@
   function _embed(db, table, key, exprOf, outer, x) { var a = 'L' + (++x.n), y = exprOf(a); return y == null ? 'NULL' : '(SELECT ' + y + ' FROM ' + table + ' ' + a + ' WHERE ' + a + '.[' + key + ']=' + outer + ')'; }
   function _refExpr(db, r, alias, x) {
     if (x.tables.indexOf(String(r.t).toLowerCase()) < 0) x.tables.push(String(r.t).toLowerCase());
-    return (r.vd === 'Y' && _hasCol(db, r.t, 'Value') ? 'COALESCE(' + alias + ".[Value],'-1')||" + _q(x.sep) + '||' : '') + (r.showId ? _tableExpr(db, r.t, alias, x) : 'COALESCE(' + _partExpr(db, { c: r.d, r: r.dr, v: null }, alias, x) + ",'-1')");
+    return (r.vd === 'Y' && _hasCol(db, r.t, 'Value') ? 'COALESCE(' + alias + ".[Value],'-1')||" + _q(x.sep) + '||' : '') + (r.showId ? _tableExpr(db, r.t, alias, x) : 'COALESCE(' + _partExpr(db, { t: r.t, c: r.d, r: r.dr, v: null }, alias, x) + ",'-1')");
   }
+  // _scaled — a stock row's number is stored without idle zeros, a row made since carries the scale of the BigDecimal that wrote it: LineNetAmt = price x quantity (the scales add up, at most the currency's two:
+  //   MInvoiceLine / MOrderLine.setLineNetAmt), GrandTotal = the sum of the lines and the taxes (the largest scale; a zero tax is written "0.0"). A row made here has a key below zero.
+  var DEC = function (e) { return "length(rtrim(substr(printf('%.6f'," + e + "),instr(printf('%.6f'," + e + "),'.')+1),'0'))"; };
+  function _scaled(db, table, key, name, alias) {
+    var col = alias + '.[' + name + ']', n = String(name).toLowerCase(), has = function (t, c) { return _hasCol(db, t, c); }, line = function (t, a) { var q = has(t, 'QtyInvoiced') ? 'QtyInvoiced' : has(t, 'QtyOrdered') ? 'QtyOrdered' : null; return q && has(t, 'PriceActual') ? 'min(2,' + DEC(a + '.[PriceActual]') + '+' + DEC(a + '.[' + q + ']') + ')' : null; }, s = null, l;
+    if (!has(table, key)) return col;
+    if (n === 'linenetamt') s = line(table, alias);
+    else if (n === 'grandtotal' && has(table + 'Line', 'LineNetAmt') && has(table + 'Tax', 'TaxAmt') && (l = line(table + 'Line', 'sl'))) s = 'max(COALESCE((SELECT max(' + l + ') FROM ' + table + 'Line sl WHERE sl.[' + key + ']=' + alias + '.[' + key + ']),0),COALESCE((SELECT max(CASE WHEN st.[TaxAmt]=0 THEN 1 ELSE 2 END) FROM ' + table + 'Tax st WHERE st.[' + key + ']=' + alias + '.[' + key + ']),0))';
+    return s ? 'CASE WHEN ' + alias + '.[' + key + ']<0 AND ' + col + " IS NOT NULL THEN printf('%.*f'," + s + ',' + col + ') ELSE ' + col + ' END' : col;
+  }
+  function _dbDate() { var A = root().AdDisplay, L = A ? A.locale() : null, P = { day: '%d', month: '%m', year: '%Y' }; return L ? P[L.order[0]] + L.seps[0] + P[L.order[1]] + L.seps[1] + P[L.order[2]] : '%m/%d/%Y'; }
+  function root() { return typeof window !== 'undefined' ? window : globalThis; }
   function _partExpr(db, c, alias, x) {
     var col = alias + '.[' + c.c + ']', ref = Number(c.r), out = null, d0 = x.depth; if (d0 > 3) return col;
-    if (ref === 15 || ref === 16 || ref === 24) return "strftime('%m/%d/%Y'," + col + ')';
+    if ((ref === 12 || ref === 22 || ref === 29 || ref === 37) && c.t) return _scaled(db, c.t, c.t + '_ID', c.c, alias);
+    if (ref === 15 || ref === 16 || ref === 24) return 'strftime(' + _q(_dbDate()) + ',' + col + ')';   // Language.getDBdatePattern of the user's language
     x.depth++;
     if (ref === 17 && c.v) out = '(SELECT name FROM ad_ref_list WHERE ad_reference_id=' + Number(c.v) + ' AND value=' + col + ')';
     else if ((ref === 18 || ref === 30) && c.v) { var r = _refRow(db, c.v); if (r && _hasCol(db, r.t, r.k)) out = _embed(db, r.t, r.k, function (a) { return _refExpr(db, r, a, x); }, col, x); }
@@ -416,7 +429,7 @@
   var OWN = { 31: ['M_Locator', 'Value'], 25: ['C_ValidCombination', 'Combination'], 35: ['M_AttributeSetInstance', 'Description'], 33: ['S_ResourceAssignment', 'Name'] };
   function lookupInfo(db, column, refId, valId) {
     var ref = Number(refId); if (ref !== 18 && ref !== 19 && ref !== 30 && !OWN[ref]) return null;
-    var key = ref + '/' + (valId == null ? '' : valId) + '/' + String(column).toLowerCase(); if (_lkCache[key]) return _lkCache[key];
+    var key = ref + '/' + (valId == null ? '' : valId) + '/' + String(column).toLowerCase() + '/' + _dbDate(); if (_lkCache[key]) return _lkCache[key];
     try {
       var x = { n: 0, depth: 0, sep: _separator(db), tables: [] }, info = null, r;
       if (OWN[ref]) info = { table: OWN[ref][0], key: OWN[ref][0] + '_ID', expr: 'L0.[' + OWN[ref][1] + ']', tables: [OWN[ref][0].toLowerCase()] };
@@ -589,6 +602,7 @@
     getFieldCompleteness: getFieldCompleteness,
     identifier:         identifier,
     lookupInfo:         lookupInfo,
+    separator:          _separator,
     lookupTexts:        lookupTexts,
     zoomColumn:         zoomColumn
   };

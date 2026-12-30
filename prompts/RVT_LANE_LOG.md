@@ -1633,3 +1633,36 @@ is the only second copy of two old stick folders. 37 GB of remakeable outputs we
 `~/restore_partition_logs/rvt_runs_pruned_2026-12-30.tsv`); 186 alias links of old trial scripts now dangle.
 Held for the owner's word, unchanged: everything to upstream (the label correction, the design-option finding, the
 22-box change, and now the beam list entry and the import drawing).
+
+### After the close, 2026-12-30: two things from the Modeller session, for the next rvt session
+1. **The reader's progress bar stands still inside a stage** (found by the Modeller session, measured on the public
+   Snowdon Structural in the tab, sampled every 250 ms, three runs): in `reading saved meshes` the text AND its seconds
+   do not change for 4.3 to 5.0 s (e.g. "918 of 1311 · 12 s" from 12.3 s to 17.0 s). The seconds are written only when
+   the worker reports. File: `viewer/rvt_saved_params.js`. Fix asked: the page ticks the seconds once a second by
+   itself. Small; spec and a witness that samples the bar's text over a stage first. Not done.
+2. **A BIM engineer's model, in Revit and in our Modeller, two pictures the owner received:** Revit shows sloped roofs
+   and louvred windows; ours shows flat slabs where the roofs are and most window panels missing. On the public samples
+   roofs and windows come out (20 of 20 roofs from the saved shape and 68 of 68 windows right on the largest
+   architectural one), so the file hits a case our sets do not hold: cause NOT known. Asked for: the counts of
+   `BodySource` and `SavedMeshRefusal` by class from the opened model (the reader writes them on every element), the
+   file's Revit release, or the `.rvt` itself into the private folder, to be boarded. Colours and edges are the
+   Modeller's (the reader's IFC carries surface colours).
+Also theirs, for information: an open indicator after the reader's bar (LargeRVT.md §4k); the shared import core now
+reports progress every 50 elements (no rvt witness counts on the old rate: they count `§RVT_PROGRESS` lines); several
+`.rvt` picked at once is being specified beside LargeRVT.md §4i (one at a time, each element keeps its source file).
+
+## 2026-12-30 (late): from the Modeller session, for the next rvt session — the comparison pictures, and the owner's direction on them
+**Owner, verbatim:** *"Can we work on those gaps thru present rvt models?"* and *"those earlier comparison analysis is for that rvt lane"*. So this lane takes the appearance gaps, and starts from the models it already holds, without waiting for the engineer's file.
+**The three pictures** (private, never in a repo): `~/Pictures/Screenshots/modeller_vs_revit_2026-12-30/` (1 = our Modeller, 2 = his Revit, the same model; 3 = his Revit screen with a wall's profile being edited).
+**What was seen (one look each) and what was measured:**
+| | seen | measured / known | whose |
+|---|---|---|---|
+| Roofs | Revit: sloped roofs over every wing. Ours: the wings stand open; flat slabs where the roofs are | not measured on this file (we do not hold it). The reader keeps a roof's resolved outline as a flat body when it refuses the saved shape (this lane's answer the same day) | reader |
+| Roof colour | Revit: dark grey roofs, one light blue. Ours: the flat slabs are bright green, one light blue | the light-blue roof is light blue in both, so colours do pass; the green is not a colour of the Modeller's class palette (`arc_editable.js PALETTE` holds no green), so it is the colour the reader wrote for that material. Which of the material's colours Revit showed in that view is not known | reader, to check |
+| Windows | Revit: many louvred windows. Ours: openings, few panels | not measured | reader |
+| Walls under the roofs | picture 3 shows a wall whose profile is edited to follow the roof (its sketch runs up the slope; the wall's properties show the attach boxes). Ours draws those walls with level tops | not measured: a candidate case for the samples (walls with an edited profile, walls attached to a roof) | reader |
+| Colours in general | ours looks one grey | MEASURED on Snowdon Towers Sample Structural, opened in the Modeller's tab: `§COLOR-PARITY real=216 palette=0`: every seeded element took its colour from the file (`elements_meta.material_rgba`), none from the class fallback. So the Modeller's open keeps the reader's colours; a grey wall there is a wall the file says is that grey. Doors drawn tan in picture 1 match the class fallback for a door with no colour | Modeller keeps them; nothing to mend there |
+| Black outlines | Revit draws them, ours does not | a display style of the canvas | Modeller (a row of the Revit lens, `prompts/SPEC_REVIT_LENS.md`) |
+**To work the gaps through the present models (the owner's question; a plan, nothing run):** over every sample this lane holds, count by IFC class the reader's own decision on each element (`RvtElementRecordGeometry`: `BodySource`, `SavedMeshRefusal`), and list the roofs that fell back to their outline, the windows with no panel, and the walls with an edited profile or an attached top. That list is the gap list, with a denominator, and the engineer's file is then one more row when it comes. The Snowdon set alone has roofs "right 12, hidden 8 of 20" by this lane's rows.
+**Also from the Modeller session that day:** the Revit lens is the MODELLER lane's (owner: *"better separation of concern, that UI lens is not affected by the RVT I/O file parity"*); this lane's part in it is one column, whether a command's result can be written back (`modeller/rvt_write_capability.json`). Several `.rvt` picked at once: not specified and not built by the Modeller session after all; it is still open, the facts are in the entry above.
+
