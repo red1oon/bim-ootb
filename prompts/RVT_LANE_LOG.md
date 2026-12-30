@@ -1231,3 +1231,38 @@ Controls that can fail, run on real pairs before any count changes: (a) roles sw
 (c) our body scaled until our own facet middles pass the bar must be refused.
 PASS of the rule = the three controls refuse, and nothing outside `real_hidden` moves. The main count is then stated both
 ways (with and without the line), never merged silently.
+
+### §RVT-REF-BOARD (b) RESULT: the 8 Revit-2023 samples, a held-out set (rows `u7`, reader `rvt-ifc-h6`; counts only)
+Our reader on the 2023 ORIGINAL as installed; the referee Revit 2026's IFC of its own re-saved copy. 8 of 8 read (exit 0),
+8 of 8 `§BOARD_HARD verdict=PASS`. Log: private `runs/back_on_ubuntu/refboard.log`, `r23_tally.log`.
+| model | elements | right | % | boxes | refused |
+|---|---|---|---|---|---|
+| R23_01 | 5,364 | 5,225 | 97.4 | 0 | 12 |
+| R23_04 | 5,694 | 5,538 | 97.3 | 0 | 0 |
+| R23_05 | 478 | 412 | 86.2 | 6 | 6 |
+| R23_06 | 6,978 | 6,702 | 96.0 | 4 | 5 |
+| R23_07 | 6,992 | 6,716 | 96.1 | 4 | 5 |
+| R23_08 | 933 | 600 | 64.3 | 0 | 0 |
+| R23_09 | 817 | 661 | 80.9 | 0 | 14 |
+| R23_10 | 5,643 | 5,487 | 97.2 | 0 | 0 |
+| all 8 | 32,899 | 31,341 | 95.3 | 14 | 42 |
+Not right, the largest cells: beams off 344 (300 on R23_08 alone: the beam change that upstream took in with two more
+checks, the same class as the 38 lost on the 19), spaces off 310, coverings hidden 260, proxies off 117, members within
+but another class 102 (R23_09), walls hidden 84.
+Limits, stated: three pairs of these samples are near-copies of one building (R23_01 / 04 / 10; R23_06 / 07), so the 8 are
+about 5 distinct models; and the referee is Revit 2026's view of a 2023 save. No patch was shaped on them.
+First run named R23_01 "source missing": my lookup did not strip the byte-order mark of the names file. Fixed, re-run.
+
+### §RVT-DETAIL-COUNT (resume item 5, first measure): what Revit shows of the architecture model that we do not draw
+Owner 2026-12-30, on Revit's own film turn: "it has more objects such as supporting roads on canvas, which we should
+also be able to." Measure: Revit's facts table of that model (560,468 rows; 11,025 elements with a solid or mesh that
+are not view-specific) against the ids the LIVE reader writes and the ids Revit's own IFC (2025) writes.
+Script and logs: private `runs/back_on_ubuntu/detail_count.py`, `detail_A.log`, `detail_A_all.log`.
+- **The site and its roads are ONE imported CAD drawing** (class `ImportInstance`, a model element): 1,707 solids,
+  2 meshes, 13,444 curves, 4,168 faces. In ours: 0. In Revit's own IFC: 0. The file holds no topography, toposolid or
+  building pad; its 8 Revit links carry no geometry here.
+- So the gap is not on the board at all (the referee leaves it out too). To draw it the reader must read an import
+  instance's geometry from the `.rvt`: not looked at yet in rvt-rs. Next: read whether upstream decodes that class.
+- The rest of "not in ours" are parts written as their whole by both (stair and railing sub-parts: 270) and rooms
+  not in either file (51 of 113): not a loss of drawing. 8,598 mullions with geometry are in neither file and are
+  not in the primary design option.
