@@ -58,6 +58,20 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 
 ## §4c The ribbon is a WHOLE face: NEXT SLICE (owner 2026-12-30, evening; nothing of it built)
 > *"i thought that when Ribbon is ON, our pill tray be OFF. It is like a UI lens toggle, that governs also the Outliner."* · *"And we put a red pill icon (actual red/blue pill which we have earlier days) at some convenient corner to toggle back"*
+**One grouping, two faces: DECIDED** (owner, same evening: *"We can also layer our pill tray someone following theirs. But if there is a middle ground as there are other popular usage such as FreeCAD etc"*; to the six groups, the order and "before the films": *"Yes, then resume in new session"*).
+Each tool gets its group ONCE, in one table both faces read. Pill OFF: six round buttons, each fanning out its tools (the open group stays open while one works; shortcuts unchanged). Pill ON: the same tools under Revit's names and tabs.
+| group | our tools |
+|---|---|
+| File | Home, Open, Save, Export |
+| Build | Wall, Slab, Roof, Column, Beam, Stair, Palette, Insert |
+| Change | Move, Delete, Copy into wall, Cut, Fillet, Grid move |
+| View | Fit, 3D, Section, Schedule, X-ray, 2D drawings |
+| Fill (ours) | Walk, Route, Upgrade, Rules |
+| Share | Team, Connect, World History |
+
+To place while building (not in the table shown to him): Sketch, Extrude, Constraint, drag a fixture, Grid on / off, Clear, Language, Sound, Guide, Help. The witness counts from `#bar`: a button with no group fails it.
+**Order (his):** (1) the grouping for both faces, the pill as the switch · (2) the Outliner as Project Browser, real names in place of codes · (3) the pilot film. **Before the films, because they show our own tray:** regrouped afterwards, they would be shot again.
+
 **This replaces §4a's "what stands at the top today starts below the ribbon": ON = a Revit user's screen, OFF = ours. Counted the same day: the tray has 36 buttons, the ribbon reaches 6 of them,** so the tray cannot simply be hidden.
 1. **Tray off.** A quick-access row (Home, Open, Save, Undo, Redo, 3D view, Section); every other button of ours that no ribbon row reaches yet stands on ONE tab of our own, filled from `#bar` itself, so a tool added later cannot go missing. The ribbon already presses our buttons, so they are only hidden.
 2. **Left side.** The Outliner becomes the Project Browser (Views, Levels, Schedules, Sheets, Families: only what exists), Properties stands with it. A part is listed by its name, not by its GlobalId prefix (`3bXiCStxP6…`): that helps our own face too.
