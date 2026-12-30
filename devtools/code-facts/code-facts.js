@@ -121,7 +121,7 @@ function printTable(list, cols) {
 async function runVerb(files) {
   const fs = require('fs'), GT = require(path.join(__dirname, 'gate.js'));
   if (!files.length) { process.stderr.write('code-facts run needs one witness file or more\n'); return 1; }
-  let tree = ''; const dict = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  let tree = ''; const dict = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
   if (fs.existsSync(dict)) { try { const P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dict)), IM = require(path.join(__dirname, 'impact.js')), base = (() => { const i = argv.indexOf('--base'); return i >= 0 ? argv[i + 1] : 'origin/main'; })();
     const r = IM.changed(require(path.join(__dirname, 'query.js')).on(db), { root: S.ROOT, base }); db.close(); if (r.ok) tree = GT.tree(S.ROOT, r.functions.map(f => f.file)); else process.stderr.write('code-facts run: the run is recorded without the state of the changed files (' + r.why + ')\n'); } catch (e) { process.stderr.write('code-facts run: no tree (' + e.message + ')\n'); } }
   else process.stderr.write('code-facts run: no Code Dictionary, so the run is recorded without the state of the changed files (the gate will call it STALE). Run: node devtools/code-facts/code-facts.js dict\n');

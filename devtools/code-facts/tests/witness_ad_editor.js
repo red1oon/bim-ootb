@@ -25,7 +25,7 @@ const low = s => String(s).toLowerCase(), same = (a, b) => JSON.stringify(a) ===
 (async () => {
   const D = await R.open({ root: ROOT, ad: process.env.CODE_FACTS_AD }); if (!D.ok) inconclusive(D.why);
   delete process.env.CODE_FACTS_AD;
-  const dictFile = require(path.join(EXT, 'lib', 'code_dict.js')).dictFile(); if (!fs.existsSync(dictFile)) inconclusive('no Code Dictionary at ' + dictFile);
+  const dictFile = require(path.join(EXT, 'lib', 'code_dict.js')).dictFile(ROOT); if (!fs.existsSync(dictFile)) inconclusive('no Code Dictionary at ' + dictFile);
   const SQL = await require(process.env.SQLJS)(), dd = new SQL.Database(fs.readFileSync(dictFile)), Q = Query.on(dd), q = D.q;
 
   // ── the independent side: hand SQL ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
