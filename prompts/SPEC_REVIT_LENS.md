@@ -56,6 +56,18 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - **No Autodesk artwork, logo or product name in the interface.** The switch may be labelled by what it is ("Revit-style layout").
 - **Weight:** the lens loads nothing at page start; its table and code load when it is switched on. Bytes added are logged in a `§` line.
 
+## §4c The ribbon is a WHOLE face: NEXT SLICE (owner 2026-12-30, evening; nothing of it built)
+> *"i thought that when Ribbon is ON, our pill tray be OFF. It is like a UI lens toggle, that governs also the Outliner."* · *"And we put a red pill icon (actual red/blue pill which we have earlier days) at some convenient corner to toggle back"*
+**This replaces §4a's "what stands at the top today starts below the ribbon": ON = a Revit user's screen, OFF = ours. Counted the same day: the tray has 36 buttons, the ribbon reaches 6 of them,** so the tray cannot simply be hidden.
+1. **Tray off.** A quick-access row (Home, Open, Save, Undo, Redo, 3D view, Section); every other button of ours that no ribbon row reaches yet stands on ONE tab of our own, filled from `#bar` itself, so a tool added later cannot go missing. The ribbon already presses our buttons, so they are only hidden.
+2. **Left side.** The Outliner becomes the Project Browser (Views, Levels, Schedules, Sheets, Families: only what exists), Properties stands with it. A part is listed by its name, not by its GlobalId prefix (`3bXiCStxP6…`): that helps our own face too.
+3. **Tools move to their Revit tabs, one tab at a time;** our own tab shrinks. MOST of our tools have a Revit command, layered differently: Move, Copy, Delete → Modify · Beam, rebar → Structure · Section, 3D View, Schedule → View · Team → Collaborate (Worksets, Synchronize with Central, Editing Requests) ·
+   history → Collaborate (Show History, Restore Backup) · clash check → Collaborate (Interference Check) · Insert → Insert (Load Family). Read from `help_2024.json`. Not found among the 415, so ours until judged: walking a whole discipline from the architecture, the live link to the Viewer and the ERP, the history that spans pages.
+   (Revit's contextual tabs are not in the 415: its duct and pipe layout tool is there, so compare Walk with it before calling it ours alone.)
+4. **Not in this slice:** several views side by side, editing inside Properties: new features, not layout.
+**The switch is the red and blue pill** (`viewer/redpill.png`, the old one; redrawn as SVG, the picture is 40 px wide), one place for both ways: the bottom right corner, where `#m-dots` is now. It takes the place of the square "Ribbon" button. The ERP and the Viewer use the same pill for "Zoom Across" and two pages for the way
+home: here it says "Switch layout" on hover. **Witness (to be written, red first):** ON: no button of the tray is visible and EVERY one of them can still be reached (counted from `#bar`, not from a list); the pill is visible and one click brings our face back exactly; OFF: as today.
+
 ## §4a The first slice's screen (Architecture), specified 2026-12-30
 - **Switch:** one new round button in our toolbar, "Ribbon layout" (a plain name: no product name, §8.1 stays open), also `?lens=revit`; remembered on the machine. `modeller/revit_lens.js` and the table load at the first switch-on, not before.
 - **The ribbon** lies across the top: the row of tabs, then the panels of the open tab, buttons in the picture's order and sizes, the panel's title under it. Icons: Lucide (ISC), the set the Modeller's buttons already use.
