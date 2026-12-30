@@ -1318,3 +1318,46 @@ median 0.6 % of the stated solid, 2 to 4 solids an element: a light's source vol
 (0.90 to 1.09: layer joins), supports 45, railings 43, data devices 18, slabs 9. So rule RI must not fail an element
 where ours and Revit's export agree with each other and only the stated solid differs: that is the facts' scope, to be
 read per category (which solids of an element Revit draws), before RI is written.
+
+### §RVT-TAKEOVER-MAP (owner 2026-12-30): what a Revit file holds, tool by tool, and what we carry over
+Owner: "The excitement is to declare our project equally fit to take over rvt files and continue working. Map out
+also the other Revit toolings that we may not covered yet."
+**Measured, not listed from memory:** a census of Revit's own facts tables for the 19 referee models: 1,146,253 rows in
+153 Revit classes, joined by ElementId to the live reader's board rows. Script and tables: private
+`runs/back_on_ubuntu/census.py`, `census.tsv` (by class), `census_cat.tsv` (by category). `§CENSUS` line in its output.
+**The model itself:** 73,299 elements hold drawn geometry in Revit. Ours carries 54,593 of them; Revit's own IFC export
+carries 53,765. (Carried = the element is in the file; right = the board: 50,099 of the 56,088 both files name.)
+Of the 18,706 we do not carry, Revit's export does not carry them either, but for 30 (18 mass floors, 8 toposolids,
+2 fascias, 1 flex pipe, 1 ceiling group of 9 short): 8,602 mullions and 29 panels outside the primary design option,
+3,719 energy-analysis surfaces and spaces, 1,430 parts, 647 analytical panels, 3,442 family instances not exported
+(nested or not drawn), 270 rail and stair sub-parts drawn as their whole.
+| Revit tooling | what the 19 files hold (rows) | ours today | state |
+|---|---|---|---|
+| Walls, floors, roofs, ceilings, stairs, railings, curtain walls, columns, beams, placed families | 73,299 with geometry | read: 89.3 % right against Revit's export; edited in the Modeller; move, retype, delete, set a value written into a copy | HAVE |
+| Pipes, ducts, conduit, cable tray, insulation, fittings | 13,078 runs, all carried but 116 ducts | bodies read | HAVE |
+| MEP systems, circuits, zones, panel schedules, wires | 1,969 systems; 638 wires; 282 panel-schedule rows | not read as systems (bodies only) | NOT YET |
+| Rooms, spaces | 696 rooms (418 placed), 414 spaces | rooms read from the file, equal to Revit's stated volume on the public samples | HAVE |
+| Areas, area schemes, colour fills | 244 areas, 50 schemes, 299 fill schemes | not read | NOT YET |
+| Levels, grids | 308 levels, 305 grids | read (storeys, axes) | HAVE |
+| Reference planes, base points, project location | 2,752 planes, 101 points and locations | internal origin only | PART |
+| Site: toposolid, property lines | 10 toposolids, 7 property lines | 2 of 10 toposolids | PART |
+| Imported CAD drawings | 971 (4 in the model, 967 laid under views) | not read; the shape is in the file (§RVT-IMPORT-SYMBOL) | NOT YET |
+| Linked Revit models | 71 link placements | files opened together are merged; a link's own placement is not read | PART |
+| Design options, phases | 24 options, 39 phases | not applied on saves of 2024 and later (872 extra elements on one sample) | NOT YET |
+| Groups, arrays, assemblies, parts | 4,968 groups, 61 arrays, 11 assemblies, 1,430 parts | members read as plain elements; the grouping is not | NOT YET |
+| Model lines, arcs, splines | 34,851 | not read | NOT YET |
+| Materials, parameters | 162,223 material rows; 2,916 parameter definitions | materials and saved parameter values read (overlay `RvtSavedParameters`) | PART |
+| Annotation and detailing, kept per view | 783,852 rows, 68.4 % of everything: detail lines 326,301, dimensions about 180,000, detail arcs 140,421, text notes 29,029, tags 18,863, filled regions 14,035 | not read; our drawings are made again from the model (plans with grid, dimensions, marks) | NOT YET |
+| Views, sheets, schedules, revisions | 10,375: plans 1,707, sections 1,653, drafting 753, sheets 723, schedules 1,199 | not read; our own views and a 4-view sheet | NOT YET |
+| Reinforcement, connections, beam systems | 615 | not read | NOT YET |
+| Analytical model, loads, energy model | 5,963 | not read | NOT YET |
+| Massing | 18 mass floors, 16 face walls | face walls read; mass floors not | PART |
+Not in these files, so not measured, but part of Revit's tool list: point clouds, fabrication parts, steel and precast
+detailing, Dynamo scripts and add-ins, rendering, cloud worksharing (rule 4: local standalone files only), the family
+editor's formulas, visibility switches and nesting (`.rfa` files are not opened). Named here so nobody takes silence for
+cover.
+**Reading for the declaration:** for the MODEL, the claim holds by Revit's own measure: we carry more of what Revit
+holds than Revit's own IFC export does, 89 % of it right against that export, and work continues (edit, save back into
+a copy). For the DRAWING SET it does not hold yet: the annotation and views a firm made in Revit, two thirds of the
+file's rows, do not come over; ours are drawn again from the model. The order that follows from weight: views and
+annotation; design options and phases; the site (imports, links, toposolid); MEP systems; groups; reinforcement.
