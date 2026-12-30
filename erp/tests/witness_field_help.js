@@ -138,7 +138,8 @@ async function browser() {
         exp.forEach(function (r) {
           var inp = pane.querySelector('[data-proc-param="' + r.cn + '"]'); if (!inp) return; out.rendered++;
           var d = r.d == null ? '' : String(r.d), want = d.length ? d : null, t = inp.hasAttribute('title') ? inp.title : null;
-          var lb = inp.parentNode && inp.parentNode.querySelector('label'), tl = lb && lb.hasAttribute('title') ? lb.title : null;
+          var to = pane.querySelector('[data-proc-param-to="' + r.cn + '"]'); if (to && (to.hasAttribute('title') ? to.title : null) !== want) { t = 'the second editor: ' + to.title; }   // a range has two editors, both with the tooltip
+          var lb = inp.closest('.fld') && inp.closest('.fld').querySelector('label'), tl = lb && lb.hasAttribute('title') ? lb.title : null;
           [t, tl].forEach(function (x) { if (x != null) { out.tips++; if (dev.test(x)) out.dev++; } });
           if (t === want) out.ok++; else if (out.bad.length < 3) out.bad.push(pid + '/' + r.cn + ' got=' + JSON.stringify(t) + ' want=' + JSON.stringify(want));
           if (tl === want) out.okLabel++;
