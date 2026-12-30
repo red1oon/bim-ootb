@@ -169,6 +169,34 @@ fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str,
     Err(format!("writer_refused: {}", if last.is_empty() { "rvtmove gave no answer".to_string() } else { last }))
 }
 
+// R17 (bim-ootb prompts/RVT_LANE_LOG.md §RVT-VAULT-0.5): the instrument itself refuses an edit kind on a Revit release it was never proven on, read
+// from the file's own bytes. The record layouts differ by release, so such a write could be wrong with no warning. The page asks the same table; this
+// is for a change file that did not come through it. None = proven; Some(reason) = refused.
+const CAPABILITY: &str = include_str!("../../../modeller/rvt_write_capability.json");
+pub static PROVE_RELEASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn release_refusal(kind: &str, release: Option<u32>) -> Option<String> {
+    let op = match kind { "set_param" => "GEOM_PARAM", "move" => "GEOM_MOVE", "retype" => "GEOM_RETYPE", "delete" => "GEOM_DELETE", "insert" => "GEOM_INSERT", _ => return None };
+    let Some(release) = release else { return Some("release_unread: the file's Revit release could not be read, so this write cannot be known to fit it".into()) };
+    let t: Value = match serde_json::from_str(CAPABILITY) { Ok(t) => t, Err(e) => return Some(format!("capability_table: {e}")) };
+    let ladder: Vec<&str> = t["status_ladder"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
+    let rank = |s: &str| ladder.iter().position(|x| *x == s);
+    let Some(need) = rank(t["min_status_to_apply"].as_str().unwrap_or("")) else { return Some("capability_table: no min_status_to_apply".into()) };
+    let proven: std::collections::BTreeSet<&str> = t["cells"].as_array().into_iter().flatten().filter(|c| c["op_kind"] == op && c["status"].as_str().and_then(rank).is_some_and(|r| r >= need))
+        .filter_map(|c| c["revit_release"].as_str()).collect();
+    if proven.contains(release.to_string().as_str()) { return None; }
+    Some(format!("release_not_proven: {kind} was proven on Revit {} files, this file is Revit {release}", proven.into_iter().collect::<Vec<_>>().join(" / ")))
+}
+#[cfg(test)]
+mod release_gate {
+    use super::release_refusal;
+    #[test]
+    fn a_kind_is_written_only_on_a_release_it_was_proven_on() {
+        for (kind, release) in [("set_param", 2024), ("set_param", 2025), ("move", 2024), ("retype", 2024), ("delete", 2024), ("insert", 2025)] { assert_eq!(release_refusal(kind, Some(release)), None, "{kind} {release}"); }
+        for (kind, release) in [("move", 2023), ("move", 2026), ("delete", 2019), ("retype", 2027), ("set_param", 2021)] { assert!(release_refusal(kind, Some(release)).unwrap().starts_with("release_not_proven"), "{kind} {release}"); }
+        assert!(release_refusal("move", None).unwrap().starts_with("release_unread"));
+    }
+}
+
 // apply(body, nonet, rvtmove) -> (http status, result json, edited bytes)
 pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: Option<&str>) -> (&'static str, Value, Vec<u8>) {
     let t0 = Instant::now();
@@ -208,7 +236,13 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
     let mut edits: Vec<(usize, Value)> = Vec::new();
     let mut geo: Vec<usize> = Vec::new();
     let mut ins: Vec<usize> = Vec::new();   // §RVT-CREATE-INSERT
+    let release = rvt::metadata::read_metadata_from(std::io::Cursor::new(rvt)).ok().map(|m| m.revit_version);
+    println!("§VAULT_RELEASE revit={}", release.map(|r| r.to_string()).unwrap_or("-".into()));
     for (i, o) in ops.iter().enumerate() {
+        if let Some(why) = release_refusal(o["kind"].as_str().unwrap_or(""), release) {
+            if !PROVE_RELEASE.load(std::sync::atomic::Ordering::Relaxed) { res[i]["reason"] = json!(why); continue; }
+            println!("§VAULT_PROVE_RELEASE i={i} {why}");
+        }
         let (eid, pid, txt) = (o["target"]["element_id"].as_i64(), o["param"]["id"].as_i64(), o["value"]["text"].as_str());
         match o["kind"].as_str() {
             Some("set_param") if eid.is_some() && pid.is_some() && txt.is_some() => edits.push((i, json!({"elementId": eid, "parameterId": pid, "value": txt}))),

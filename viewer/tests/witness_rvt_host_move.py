@@ -13,7 +13,7 @@
 #   RED-a the judge on "the wall moved, its openings left behind" must read FAIL; RED-b the instrument before the change must refuse (hosts_others)
 # HM_PLAIN=1: walls that hold nothing. One wall per group (type, what it hosts, direction): the owner's rule for this lane; HM_ALL=1 takes every hosting wall.
 # It starts no reader itself. usage (three capped commands, the paths by env):  witness_rvt_host_move.py plan  -> HM_WORK/delta.json
-#   then  rvt-vault --apply-file delta.json src.rvt out.rvt result.json …,  rvt-elements out.rvt > out.json,  rvt-dump of source, out and Revit's moved file
+#   then  rvt-vault --prove-release --apply-file delta.json src.rvt out.rvt result.json …,  rvt-elements out.rvt > out.json,  rvt-dump of source, out and Revit's moved file
 #   (HM_DUMP_ORIG, HM_DUMP_OUT, HM_DUMP_REVIT) ;  then  witness_rvt_host_move.py judge
 import collections, glob, hashlib, json, os, re, struct, sys, zlib
 import numpy as np

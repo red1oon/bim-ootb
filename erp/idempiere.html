@@ -348,6 +348,7 @@
   .idmp-procpane { max-width:680px; margin:18px auto; background:var(--idmp-panel);
     border:1px solid var(--idmp-border); border-radius:8px; padding:16px 20px; font-size:13px; }
   .idmp-procpane h3 { margin:0 0 4px; font-size:15px; }
+  .idmp-procform .procmsg { margin-bottom:12px; } .idmp-procform .procmsg p { margin:0 0 8px; }
   .idmp-procpane .sub { color:#777; font-size:11.5px; margin-bottom:12px; }
   .idmp-procform .fld { display:grid; grid-template-columns:180px 1fr; gap:8px; align-items:center; margin:5px 0; }
   .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; }
@@ -685,7 +686,7 @@
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
-<script src="ad_process.js?v=fb970a29"></script>
+<script src="ad_process.js?v=74810cdf"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=594e4134"></script><script src="desktop_user.js?v=8774437d"></script>
 <script src="ad_toolbar.js?v=1b8b95a4"></script>
@@ -5750,8 +5751,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (proc.classname === 'org.compiere.process.ProjectGenOrder') { renderProjectPicker(proc); return; }
     // InOutGenerate and InvoiceGenerate: verbatim ports (erp/processes/) run from the GENERIC parameter form below - no per-process picker (AD-LAYER LAW; ERP_FRIENDLY_OPS_LENS.md §33).
     // InvoiceGenerate: the verbatim port (erp/processes/InvoiceGenerate.js) runs from the GENERIC parameter form below - no per-process picker (AD-LAYER LAW; ERP_FRIENDLY_OPS_LENS.md §33).
-    if (proc.paras.length) renderProcParamForm(proc);
-    else runProcess(proc, {}, _procRecord ? _procRecord.recordId : undefined);
+    if (!window.AdProcess.startsByItself(proc)) { renderProcParamForm(proc); return; }
+    var dv = {}; proc.paras.forEach(function (pp) { var d = _resolveDefault(pp.defaultValue); if (d !== '' && d != null) dv[pp.columnName] = d; });
+    console.log('§PROC_DIALOG proc=' + proc.AD_Process_ID + ' showhelp=' + proc.showHelp + ' starts by itself params=' + JSON.stringify(dv));
+    runProcess(proc, dv, _procRecord ? _procRecord.recordId : undefined);
   }
   function renderProjectPicker(proc) {
     var pane = el('div', 'idmp-procpane idmp-procform');
@@ -5964,7 +5967,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var name = document.createElement('input'); name.type = 'text'; name.setAttribute('list', dlId); name.setAttribute('data-proc-saved', '1');
     name.placeholder = msgOf('SavedParameter', 'Saved Parameters');
     var bSave = el('button', null, _T('proc.save', 'Save')), bDel = el('button', null, _T('proc.delete', 'Delete'));
-    bSave.setAttribute('data-proc-saved-save', '1'); bDel.setAttribute('data-proc-saved-delete', '1'); bSave.type = bDel.type = 'button';
+    bSave.setAttribute('data-proc-saved-save', '1'); bDel.setAttribute('data-proc-saved-delete', '1'); bSave.type = bDel.type = 'button'; bSave.title = _findMsg('Save', 'Save Changes'); bDel.title = _findMsg('Delete', 'Delete Record');
     row.appendChild(el('label', null, name.placeholder)); row.appendChild(name); row.appendChild(dl); row.appendChild(bSave); row.appendChild(bDel);
     pane.appendChild(row);
     var list = [], paras = [];
@@ -6041,11 +6044,21 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     else { op.op_type = 'CRUD_DELETE'; op.id = o.id; op.tombstone = true; op.reversible = true; }
     return op;
   }
+  // the dictionary's own HTML (AD_Process.Description / Help, a ZK Html on legacy): only the tags of a text pass, and of the attributes only a colour; everything else is read as its text, scripts and styles not at all
+  function _procHtml(html) {
+    var ok = /^(P|B|STRONG|I|EM|U|BR|HR|UL|OL|LI|SPAN|FONT|DIV|H[1-6]|TABLE|TBODY|THEAD|TR|TD|TH)$/, out = document.createDocumentFragment();
+    (function copy(from, to) { Array.from(from.childNodes).forEach(function (n) {
+      if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.nodeValue)); return; } if (n.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|NOSCRIPT)$/i.test(n.tagName)) return;
+      var at = to; if (ok.test(n.tagName)) { at = to.appendChild(document.createElement(n.tagName)); var c = (n.style && n.style.color) || (n.tagName === 'FONT' && n.getAttribute('color')); if (c) at.style.color = c; } copy(n, at);
+    }); })(new DOMParser().parseFromString(String(html), 'text/html').body, out);
+    return out;
+  }
   function renderProcParamForm(proc) {
     var pane = el('div', 'idmp-procpane idmp-procform');
     pane.appendChild(el('h3', null, proc.name));
-    pane.appendChild(el('div', 'sub', (proc.isReport ? 'Report' : 'Process') + ' · AD_Process ' + proc.AD_Process_ID +
-      ' · ' + proc.paras.length + ' parameters folded from ad_process_para'));
+    var note = el('div', 'procmsg'), what = el('p'), help; what.appendChild(el('b')); what.firstChild.appendChild(_procHtml(proc.description || _findMsg('StartProcess?', 'Start Process?'))); note.appendChild(what);   // AbstractProcessDialog.java:226-238
+    if (proc.help) { help = el('div', 'prochelp'); help.appendChild(_procHtml(proc.help)); note.appendChild(help); } pane.appendChild(note);
+    console.log('§PROC_DIALOG proc=' + proc.AD_Process_ID + ' showhelp=' + (proc.showHelp || '-') + ' asks first paras=' + proc.paras.length);
     // §B-1 path: a para carrying DisplayLogic renders only when the PROVEN evaluator says so (uncertain → SHOW).
     var dlMap = {};
     _sqlRows('SELECT columnname, displaylogic FROM ad_process_para WHERE ad_process_id=' + Number(proc.AD_Process_ID))
@@ -6111,11 +6124,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       dynamicDisplay(false);
     });
     dynamicDisplay(true);
-    var saved = _procSavedRow(proc, pane);
+    var saved = proc.paras.length ? _procSavedRow(proc, pane) : { recordRun: function (cb) { cb(); } };   // bottomLayout :473 the row only with parameters
     var err = el('div', 'err');
     var actions = el('div', 'actions');
-    var run = el('button', 'run', 'Run'); run.setAttribute('data-proc-run', '1');
-    var cancel = el('button', null, 'Cancel');
+    var run = el('button', 'run', _findMsg('OK', 'OK')); run.setAttribute('data-proc-run', '1');
+    var cancel = el('button', null, _findMsg('Cancel', 'Cancel')); cancel.setAttribute('data-proc-cancel', '1');
     run.addEventListener('click', function () {
       var params = {};
       proc.paras.forEach(function (pp) {
