@@ -77,11 +77,9 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const dis1 = await pg.$eval(procBtn, e => e.disabled); J('I3b', 'ticking a row ENABLES the process button', dis1 === false, 'disabled=' + dis1);
     await pg.fill('#idmp-infowin tbody tr:first-child [data-edit="Qty"]', '3'); G();
     await hc(procBtn); await pg.waitForTimeout(1500);
-    const dlg = await pg.waitForSelector('#idmp-procdlg', { timeout: 10000 }).then(() => true, () => false);
-    J('I3c', 'the process opens its parameter dialog (M_InOut_ID from the record, M_Locator_ID by its @SQL= default)', dlg, '');
-    const para = await pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-procdlg [data-para]')).map(e => e.getAttribute('data-para') + '=' + e.value));
-    console.log('§CFIW params ' + JSON.stringify(para));
-    await hc('#idmp-procdlg [data-proc-run]'); await pg.waitForTimeout(3500);
+    // ShowHelp S: legacy starts it silently with the defaults, no parameter dialog in between (AbstractProcessDialog.java:273-280; bim-compiler prompts/ERP_IDEMPIERE_UX_PARITY.md §LF-PROCDLG)
+    const self = () => logs.filter(l => /^§PROC_DIALOG proc=200141 showhelp=S starts by itself/.test(l)); for (let i = 0; i < 50 && !self().length; i++) await pg.waitForTimeout(200);
+    J('I3c', 'the process starts silently with its defaults (M_InOut_ID from the record), as ShowHelp S says: no parameter dialog', self().length === 1 && /"M_InOut_ID":"-?\d+"/.test(self()[0]) && !(await pg.$('#idmp-procdlg [data-proc-run]')), self().join(' ').slice(0, 200));
     const okb = await pg.waitForSelector('#idmp-procdlg [data-procdlg-ok]', { timeout: 15000 }).then(() => true, () => false); if (okb) await hc('#idmp-procdlg [data-procdlg-ok]');
     await pg.waitForTimeout(1500); counting = false;
     const hdr = (await tip("SELECT c_order_id AS o, docstatus AS s FROM m_inout WHERE m_inout_id=" + rc.id))[0];

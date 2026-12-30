@@ -44,7 +44,7 @@ async function run(base, browser, lens) {
   await hc('#idmp-toolbar [data-tb="save"]'); await pg.waitForTimeout(2000); await require('./tab_nav.js').goTab(pg, { table: 'C_Order' }); await pg.waitForTimeout(1000);
   await require('./doc_action.js').run(pg, 'CO', { click: hc }); await pg.waitForTimeout(4500);
   const bars = async () => (await gearItems(pg)).filter(c => /^FO_Order_/.test(c));
-  const gearClick = async (comp) => { await hc('#idmp-toolbar [data-tb="process"]'); await hc('#idmp-proc-ov [data-tbb="' + comp + '"]'); };
+  const gearClick = async (comp) => { await hc('#idmp-toolbar [data-tb="process"]'); await hc('#idmp-proc-ov [data-tbb="' + comp + '"]'); await pg.waitForSelector('#idmp-procdlg [data-proc-run]', { timeout: 15000 }); await hc('#idmp-procdlg [data-proc-run]'); };   // ShowHelp Y: it asks first, then OK (§LF-PROCDLG)
   const po = (await tip("SELECT c_order_id AS i, docstatus AS s, issotrx AS t FROM c_order WHERE c_order_id < 0 ORDER BY c_order_id DESC LIMIT 1"))[0];
   const R = { lens, po, bar0: await bars(), steps: {} };
   if (!lens || !po || po.s !== 'CO') return R;
