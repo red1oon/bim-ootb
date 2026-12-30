@@ -13,7 +13,8 @@ Viewer ever asks for, and only for large Revit files.
   to the page, which saves it as `<name>.edited.rvt`). Mark / Comments are written by RvtIO; a move, a change of type (to a
   type the file already has) and a delete are planned by the instrument (with the same reader) and written by `rvtio/rvtmove`
   through RvtIO's public writer. Each edit comes back as written or refused, with the reason. A workshared or cloud-flagged
-  model is never written for move / type / delete. One thing can be added: a walked fixture, written as a copy of an existing
+  model is never written for move / type / delete. Nor is a file from a Revit release
+  that kind of edit was not proven on (the table is `modeller/rvt_write_capability.json`): the answer names the releases it was. One thing can be added: a walked fixture, written as a copy of an existing
   fixture of the same family in your file (`rvtclone`, built from `rvtclone/`; `--rvtclone <path>`, or `RvtIO.RootProbe` beside
   RvtIO.Cli). A family your file does not hold is never invented (Revit creates the family; this adds an instance of it).
 - It never opens a file by itself and keeps nothing after it answers. Save back alone writes, into a private temporary

@@ -1890,6 +1890,20 @@ solid, is Revit's saved shape in the file, whole and right? (spec first). 3 The 
 Before the push: CI's fast steps, and the light witnesses that name a changed file (stand-in boxes, refusal, merge, storeys, capability table 12 / 0). `witness_no_ai_inside` C1 is red on `main`'s own files (`common/comm/comm_phone.html`, `common/pdfwriter/pdfkit.standalone.js`: not this lane's). Held for his word: everything to upstream (0021, 0022 and 0023 are candidates).
 **On this machine (private):** `runs/pin1778_s3/`, `runs/w6/`, `runs/decisions/`, `runs/picture/`, each with its logs and scripts.
 
+## §RVT-VAULT-0.5 — 2026-12-30: the local instrument released (owner: *"Release, yes, always release early, update often"*)
+**Why it was behind:** the last public one is 0.2.0-rc.2 of 2026-12-16. The tag 0.4.0 (2026-12-21) failed on two of three systems at "the pinned reader plus our patches", and nobody read that log.
+- **macOS:** `tools/rvt-readers/fetch.sh` used `declare -A`; macOS ships bash 3.2, which has none. Now plain functions.
+- **Windows:** git rewrote the line endings at checkout, so the patches could not apply. The workflow now sets `core.autocrlf=false` before the checkout. Both causes are read from the code, not from that run's log (gone); the test is the
+  release candidate's own run: three systems green.
+- **R17, the owner's condition of 2026-12-20 for a full release:** the instrument asked nothing about the Revit release before a write. Now `release_refusal` (`tools/rvt-vault/src/apply.rs`) reads the release from the file's own bytes and
+  refuses a kind on a release that `modeller/rvt_write_capability.json` has no proof for (`release_not_proven`; unread = refused). The same table the page asks, built in.
+**Claims:** V1 the unit test: 6 proven pairs pass, 5 unproven and an unread release are refused. V2 the 14 moves of §RVT-MOVE-ORIGIN still give the same bytes (sha `87b94e25452933f8`); their file is a Revit 2026 one and the
+table has a move proven on 2024 only, so the witness says `--prove-release` (command line only, never the page's door); without it all 14 are refused by name. V3 RED: a Revit 2023 file, move: refused by
+name, nothing written. V4 the archive from the release page, unpacked: says 0.5.0, the patch hash is that of `main`'s patches, converts a public sample to the same IFC as the native reader.
+**Steps:** tag `rvt-vault-v0.5.0-rc.1` from the branch (the workflow's own test), then merge, tag `rvt-vault-v0.5.0` on `main`, V4 on its Linux archive, and only then the pre-release mark comes off (never "latest": that is the site's).
+From here a reader change that is live gets a release the same day (a patch number up), without a question.
+**Found by the check:** the table does not list what this lane has proven on 2026 files (moves, W6), so the page and the instrument refuse them there. Next: the row, with its evidence, by the table's own rule.
+
 ### §RVT-PICTURE — RESULT 2026-12-30, first measure (Revit 2025's frames of the private architecture model, 8 of 360; private `runs/picture/`)
 - **PC0 PASS, 8 of 8.** The film's camera was 55 pixels off, so it was fitted again on Revit's OWN bodies (never on ours), on eight other frames. On the eight measured ones the outlines of Revit's IFC bodies
   lie 0.38 to 0.58 px from the picture's edges, 88 to 97 % within one pixel; moved by 3 px the distance is 0.64 to 1.58, worse in every direction.

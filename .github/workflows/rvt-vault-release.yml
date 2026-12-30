@@ -25,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
     steps:
+      - name: Line endings as committed (Windows rewrote them, and the reader patches then did not apply - v0.4.0)
+        run: git config --global core.autocrlf false && git config --global core.eol lf
       - uses: actions/checkout@v4
         with: { lfs: false }
       - uses: actions/checkout@v4
@@ -84,8 +86,11 @@ jobs:
           ls -la
       - uses: actions/upload-artifact@v4
         with: { name: 'rvt-vault-${{ matrix.plat }}', path: 'out/rvt-vault-*.${{ matrix.arc }}', if-no-files-found: error }
+  # A platform whose runner never came (2026-12-30: no macOS machine in 15 minutes) does not hold the others back: what was built is
+  # published, the notes say what is missing, and a re-run of the failed job adds its archive to the same release.
   release:
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -94,8 +99,17 @@ jobs:
       - name: SHA-256 + pre-release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cd dist && sha256sum rvt-vault-* > SHA256SUMS && cat SHA256SUMS
-          { echo "Local instrument for opening and saving back Revit .rvt files (bim-compiler MODELLER_MASTER §RVT-ROUNDTRIP-TOUR T-G1)."
-            echo "PRE-RELEASE: the owner promotes it. RvtIO is bundled self-contained in rvtio/ (pinned $RVTIO_SHA); licences in LICENSES/."
+          cd dist && ls rvt-vault-*-linux-x64.tar.gz rvt-vault-*-windows-x64.zip   # either one missing = no release
+          sha256sum rvt-vault-* > SHA256SUMS && cat SHA256SUMS
+          MISSING=""; for p in linux-x64 windows-x64 macos-arm64; do ls rvt-vault-*-"$p".* > /dev/null 2>&1 || MISSING="$MISSING $p"; done
+          echo "§RVT_RELEASE tag=$GITHUB_REF_NAME archives=$(ls rvt-vault-* | wc -l) missing=[${MISSING# }]"
+          { echo "Local instrument for opening large Revit .rvt files and saving edits back into a copy (tools/rvt-vault/README.md)."
+            echo "RvtIO is bundled self-contained in rvtio/ (pinned $RVTIO_SHA); licences in LICENSES/."
+            [ -z "$MISSING" ] || echo "Not built yet:$MISSING. It is added here when its build has run."
             echo; echo '```'; cat SHA256SUMS; echo '```'; } > notes.md
-          gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --prerelease --latest=false --title "rvt-vault ${GITHUB_REF_NAME#rvt-vault-v} (pre-release)" --notes-file notes.md rvt-vault-* SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --clobber rvt-vault-* SHA256SUMS
+            gh release edit "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --prerelease --latest=false --title "rvt-vault ${GITHUB_REF_NAME#rvt-vault-v}" --notes-file notes.md rvt-vault-* SHA256SUMS
+          fi
