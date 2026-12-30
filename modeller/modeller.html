@@ -641,8 +641,9 @@ const VIEWS = [{ name: 'Iso', dir: new THREE.Vector3(1, -1, 1.3), up: new THREE.
 let _viewIdx = 0;
 function _authoredBox() {
   const g = window.Bonsai.group && window.Bonsai.group();
-  if (!g || !g.children.length) return null;
-  const box = new THREE.Box3().setFromObject(g);
+  const own = window.FileServices && window.FileServices.box();   // §RVT-FILE-SERVICES: the file's own services are in the view too
+  if (!g || !g.children.length) return own || null;
+  const box = new THREE.Box3().setFromObject(g); if (own) box.union(own);
   return box.isEmpty() ? null : box;
 }
 function frameBox(box, dir) {
@@ -1854,12 +1855,13 @@ window.Bonsai.setFeatureVisible = (fid, vis) => {
   return true;
 };
 window.Bonsai.setDiscVisible = (disc, vis) => {
-  const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return 0;
-  const root = g.children.find(o => o.userData && o.userData.dwRoot); if (!root) return 0;
+  const own = window.FileServices ? window.FileServices.setDisc(disc, vis) : 0;   // §RVT-FILE-SERVICES
+  const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return own;
+  const root = g.children.find(o => o.userData && o.userData.dwRoot); if (!root) return own;
   let n = 0;
   root.children.forEach(o => { if (o.userData && (o.userData.dwDisc === disc || o.userData.dwAsm === disc)) { o.visible = !!vis; n++; } });
   if (window.A && A.requestRender) A.requestRender();
-  return n;
+  return n + own;
 };
 // ── §I5 PER-INSTANCE HIDE (Implementing prompts/SPEC_INSTANCE_HIDE.md §I5a-§I5e — Witness: W-E2E-INSTHIDE;
 // FABLE5_WRAPUP_2026-07-03 Item 5, the leg §V1 deferred per §DECISIONS-2). Hide ONE instance inside a walked
@@ -1994,6 +1996,7 @@ window.Bonsai.frameInstanceRow = (rowId) => {
   return true;
 };
 window.Bonsai.setAllVisible = () => {                     // reset before deterministically re-applying every hidden subtree
+  if (window.FileServices) window.FileServices.showAll();
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return;
   g.children.forEach(o => {
     // §ANCHOR: the reset leg must NEVER reveal an invisible ride anchor — its .visible=false is its
@@ -5611,6 +5614,8 @@ function _dwRoot() {
   if (!root) { root = new THREE.Group(); root.userData.dwRoot = true; g.add(root); }
   return root;
 }
+// §RVT-FILE-SERVICES: a walked discipline stands in the scene, so the file's own of that name steps back; it comes back when the walk goes
+function _fileServicesYield() { if (window.FileServices) window.FileServices.yieldTo(Object.keys(window.__dwWalks).filter(k => (window.__dwWalks[k] || []).length)); }
 function _clearDiscWalk(disc) {
   var root = _dwRoot(); if (!root) return;
   root.children.slice().forEach(function (o) { if (o.userData && (o.userData.dwDisc === disc || o.userData.dwAsm === disc || o.userData.dwDrawn === disc)) root.remove(o); });
@@ -5618,6 +5623,7 @@ function _clearDiscWalk(disc) {
   if (window.__dwDrawn) delete window.__dwDrawn[disc];
   if (window.__dwAssembly) delete window.__dwAssembly[disc];
   window.__dwInstVer++;   // §I5: bucket set changed → invalidate the record→(im,i) ref map
+  _fileServicesYield();
 }
 // §GRID-CLEAR-LEAK ROUND 2 (RESUME_SESSION_2026-07-04_GATE_BACKPROP.md §OPEN item 4): `#b-clear` empties
 // the THREE group (which already drops dwRoot + its meshes from the SCENE — nothing visually resurrects),
@@ -5782,6 +5788,7 @@ function _renderDiscWalk(disc, placements) {
   var root = _dwRoot(); if (!root) return;
   _clearDiscWalk(disc);
   window.__dwWalks[disc] = placements;
+  _fileServicesYield();
   var base = DW_COLOR[disc] || 0xc0c0c0;
   var matN = new THREE.MeshStandardMaterial({ color: base, emissive: base, emissiveIntensity: 0.35 });
   var matG = new THREE.MeshStandardMaterial({ color: 0xe0a23a, emissive: 0xe0a23a, emissiveIntensity: 0.5 });   // gated (yielded) = ORANGE

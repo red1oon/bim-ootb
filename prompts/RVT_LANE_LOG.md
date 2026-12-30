@@ -2137,30 +2137,44 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **Result, same day: PASS, all four and the red.** Not done: a Viewer database or IFC exported FROM the Modeller does not carry the lines yet (with the grid table's loss, roadmap D 14).
 
 ## §RVT-FILM-HARD-SHAPES — PLAN 2026-12-30, for the owner to read before anything is built (his four messages: §RVT-FILM-INSIDE-OUT)
-**One idea:** the shapes a converter leaves as a box, or leaves out, standing in the Modeller as they stand in Revit. A grand show, no lesson. Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
-| beat | on screen | the one figure |
+**Owner, 2026-12-30, after the first form of this plan, verbatim:** *"can we do those left out before the film to get a clean slate?"* and *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."*
+**One idea:** it works like Revit and it shows what Revit shows. The ribbon and the parity LEAD; the Jebel model's hard shapes are the proof. This replaces "the ribbon seen and not taught". Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
+| beat | on screen | the figure, read from the take or the gate |
 |---|---|---|
-| 1 open | the architecture file opened in the Modeller, the ribbon layout on, not spoken of | the file's own size and time, read from the take |
-| 2 the great roof | before: a grey box; now; close along its edge | 74 m, 989,967 triangles, 51 mm off Revit's body at most |
-| 3 the roof's edge | the same three steps | 76 m, 5.7 mm |
-| 4 the tower | one face of 9 mm held back 40 m | 40 m, 6.9 mm |
-| 5 the upper floor's enclosure | before and now | 45 m, 5.8 mm |
+| 1 the switch | the Modeller as it is; one press on the ribbon pill: our tools step aside, the ribbon stands on top | the count the page itself shows |
+| 2 the ribbon | the tabs in Revit's order, the Architecture tab, a tool pressed from it and working on the model; a grey command says why | 14 tabs; Architecture compared: the page's own done / partly / of 50 |
+| 3 the whole building | Jebel opened under the ribbon: architecture, structure, and its pipes, ducts and electrical | parts drawn, of parts in the file |
+| 4 the great roof | before: a grey box; now; close along its edge | 74 m, 989,967 triangles, 51 mm off Revit's body at most |
+| 5 its edge, the tower, the enclosure | each: before, now, close | 5.7 mm · 6.9 mm · 5.8 mm |
 | 6 the solar cables | close, on the roof | 43 m, 14.9 mm |
 | 7 the site | empty ground, then kerbs, bays and planting | 13,439 lines, 611 hatched patches |
-| 8 the structure | its own file, one close look | read from the take |
-| 9 a small change | one part changed, the difference in material and labour | read from the take |
-| 10 Revit beside ours | the swipe, on Revit's own frames, captioned as Revit's | the outline agrees on 100 % of the building's pixels, three frames |
-| 11 what is not there yet | HAVE / PART / NOT YET: two small boxes on the roof, some walls, the drawing set | counts from §5 of the lane file |
+| 8 a change from the ribbon | one part changed, the difference in material and labour | read from the take |
+| 9 Revit beside ours | the swipe on Revit's own frames, captioned as Revit's | the outline agrees on 100 % of the building's pixels; the black lines, the site's ink |
+| 10 the parity board | elements right against Revit's own export, 19 models | the gate's own total, on the day |
+| 11 HAVE / PART / NOT YET | the ribbon's other tabs, the drawing set, whatever the gate still holds back | counts, not words |
 | 12 thanks | the two BIM engineers, and rvt-rs by name | |
-- **Pipes, ducts and electrical are left out:** the Modeller holds architecture and structure (owner 2026-12-26, "MEP unchanged"). Measured: a file of services alone opens there, its parts are listed, and nothing is drawn. They were in the last film, in the Viewer.
-- **Measure before building:** beat 9 on this building (`edit_delta_ui.js`, never run on it); the black-line pass is the Viewer's (`common/model_edges.js`), so beat 10 is the Viewer's canvas unless the Modeller gets it.
-- **Before it leaves this machine:** outside views only, the reference caption, no file names; he decides.
+- **A boast is a measured line:** every figure from the take or the gate, and beat 11 stays. The ribbon has ONE tab compared so far: said on screen as the page says it, never "the whole ribbon".
+- **Limits of the ribbon's own spec** (`prompts/SPEC_REVIT_LENS.md` §0, §8.1): no Autodesk artwork, logo or product name in the page; naming the layout after Revit in public waits for the legal check. In the film the word Revit is on our captions, as in the earlier films.
+- **The Modeller course** stays a plain how-to (the owner, through that session): the parity is argued here, not there.
+- **Measure before building:** beat 8 on this building (`edit_delta_ui.js`, never run on it); the black-line pass is the Viewer's (`common/model_edges.js`), so beat 9 is the Viewer's canvas unless the Modeller gets it.
+- **Before it leaves this machine:** outside views only, the reference caption, no file names; he sees it first and decides.
 
 ### ▶ CLOSE 2026-12-30 (fifth session of the day): read this, then `RVT_LANE.md` §5 and §6
 - **The red CI, three causes.** (1) The three pushes: `internal/APP_SURFACE.md` is a line-number index and `viewer/` had moved under it: `node scripts/gen_app_surface.js`. (2) Hidden behind it, since CI stops at the first red step: the new table
   `element_curves` was in no `questions.json`, and its save was counted as a new hand-written one. (3) The three `rvt-vault` tags: GitHub had no Mac runner free for 15 minutes; run again, all green. **So before a push of this lane: `gen_app_surface`, `gen_code_dict --app <app> --declare` for a new table, `code-facts ratchet --gate`.**
 - **A wrong diagnosis of the session before, corrected:** the canvas trial did not "time out on a busy machine". An IFC over 100 MB gets the large-file dialog, and the trial never answered it, so it photographed the default building. Answered, it passes.
 - **Canvas with hatches and grey, three frames:** outline 100 %; black lines 94.5 %, ours that are Revit's 78.0 % (frame 180, our shaded side is darker: 61.5 %); site ink 95.8 % covered, 93.2 % of ours on it.
-- **In the Modeller (each file opened alone):** architecture 1,589 parts and 153,381 site strokes; structure 4,022 parts; the three service files draw nothing, by the rule above.
+- **In the Modeller (each file opened alone):** architecture 1,589 parts and 153,381 site strokes; structure 4,022 parts; the three service files drew nothing: §RVT-FILE-SERVICES.
 - **The two boxes left on the great roof: one look, no patch.** Cables: three faults at once (an incomplete trim perimeter, a needle triangle, a Hermite face outside the repair). Loudspeaker: an edge refinement that lands on the other branch.
 - **Next:** the film, once he has read the plan above. Side tree `/tmp/wt-rvt-sitelines` was for the Modeller part only.
+
+## §RVT-FILE-SERVICES — SPEC 2026-12-30, before the code (the file's own pipes, ducts and electrical, seen in the Modeller)
+**Owner, verbatim, on the film plan's left-outs:** *"can we do those left out before the film to get a clean slate?"* So the plan's line "pipes, ducts and electrical are left out" falls. His rule of 2026-12-26 for EDITING stands ("MEP unchanged"): they are seen, not edited.
+**Issue, measured:** three files of this building opened alone in the Modeller (3,182, 1,581 and 2,571 parts) list every part and draw nothing; and a small file with no wall and no column draws nothing either, whatever it holds, because the seeding waits for the walker to have something to walk.
+- **What is drawn** = what the opened file holds and the scene does not: every row the seed and the structure group leave out, by the seed's own rule and refusals (`ArcEditable.buildSeedOps {rest:true}`, the one owner), folded by the renderer's own `Library.foldInsert`. A refused shape stays refused: no box.
+- **How:** `modeller/file_services.js`, merged meshes by discipline, colour and place (at most 65,536 vertices each), in a group beside the authored one. Not in the edit log, not picked, nothing added to an export (it carries them from the file already). Their cost is logged (vertices, heap).
+- **Seen or hidden:** the eye in the Outliner, on a part or any group above it. A discipline the walker then walks hides the file's own of that name, so the two never stand in each other.
+- **When:** a raw file opened by the user (an IFC, or a Revit file through its reader). The app's own sample buildings are unchanged: there the walk is the point.
+- **A file with no wall and no column** now seeds what it has (its furniture, its generic parts) like any other.
+- **Witness W-FILE-SERVICES** (`modeller/tests/witness_file_services.js`, the real page): FS1 a file with one wall and three pipes of two colours, one turned: each pipe's box in the scene where the file states it; FS2 none of them in the log, none picked; FS3 the eye hides one pipe, its triangles only, and shows it again;
+  FS4 the pipes alone: drawn and framed; FS5 Clear and the next building leave none; FS6 a walked discipline hides the file's own. RED: the page without the module draws the wall and no pipe.
