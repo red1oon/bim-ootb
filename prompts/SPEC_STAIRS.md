@@ -47,7 +47,7 @@ Owner 2026-12-27, one detail at a time, then: "decide for me, as your logic is a
 | The Stair tool: two clicks, the true outline under the hand, the type field, the table's values named on the row (`defaults`) | BUILT · S4 S5 · W-STAIR-PAGE P1 to P4 |
 | An IfcStairType written with its first stair; the next stair typed the same uses it | BUILT · S4 S10 |
 | Export: IfcStair (no body) holding one IfcStairFlight (the solid; risers, treads, riser height, tread length stated) | BUILT · S10 |
-| Decision 6, placed and flagged: through a wall, foot off its floor, no floor to arrive on. Said in the status line, a toast and `§STAIR-FIT`; judged on the meshes on screen | BUILT · S11. NOT in the "What this edit did" panel (that panel is the grid move's); a wall is named by its number, not yet by its name |
+| Decision 6, placed and flagged: through a wall, foot off its floor, no floor to arrive on. Said in the status line, a toast and `§STAIR-FIT`; judged on the meshes on screen | BUILT · S11. In the "What this edit did" panel, a wall and a floor by name: §3b |
 | Decision 3, the hole in the slab above (§3a) | BUILT 2026-12-30 · W-STAIR-HOLE H1 to H10 · W-STAIR-PAGE P5 P6. Where the floor cannot be cut (an opened file's floor that is not a plain box) the stair stands and the floor is named |
 | "Edit type": riser limit and tread on the type, every stair of it follows; the same typed on one stair | BUILT · S12 (the first run of S12 was red: the type edit was refused, the stair's own list of editable values lacked them) |
 | Mirror of a stair; copy and paste of a stair; rails, landings, turns; stair types read from an opened file; the ModellerGuide's words | NOT in this step |
@@ -67,6 +67,24 @@ The fit check's four distances are decided here, not measured: a wall counts whe
 - **Not in this step:** a floor drawn, or a stair moved under another floor, AFTER the stair was placed gets no hole by itself; copy and paste of a stair.
 - **Found on the way, mended (every drawing tool):** the first element drawn on a storey, or with a new type, writes that level / type row; Ctrl+Z took the row and the two lists still named it, so the next click was refused (`no-rise`, `no-target`). The lists are filled again when the log loses what they name (`designer_wall.js _dropGone`); a storey of the opened model stays chosen.
 - **Witness: W-STAIR-HOLE** `modeller/tests/witness_stair_hole.js`. ISSUE: a stair led up to a closed floor.
+
+## §3b The flags in the report panel, an element by its name (step c) — spec, 2026-12-30
+**Rule: a placed stair that has something to say opens the "What this edit did" panel, and names a wall or a floor as the person knows it.** The status line and the toast pass; the panel stays until the model changes.
+- **When:** after a stair is placed with at least one flag of decision 6, or with an opening cut for it. A stair that fits and cuts nothing opens no panel.
+- **What it shows:** the stair in one line (risers, riser, run, the two levels) · DOES NOT FIT: one row per flag · DONE WITH IT: one row per floor opened · what was judged (how many walls and floors) · NOT checked, as a list, always: without it the record is refused, as the grid move's is (a short list of flags must not read as an all-clear).
+- **NOT checked** is what `fit()` does not read (it reads walls and floors only): `stair_geom.js NOT_CHECKED`, beside `fit()`.
+- **The name of an element** (`designer_wall.js _elName`, used for walls and floors alike, in the status line, the toast and the panel): its name in the opened file (`elements_meta.element_name`, read by the report's own cached reader, `edit_shapes.js metaOf`), else its own name, else the name of its type, then always `#number`. No name anywhere: the number alone. Nothing is guessed.
+- **Owners:** the flags as rows = `stair_geom.js flags(F, name)` (the words moved there from the tool, unchanged) · the record = `edit_report.js placed()` (pure, holds no stair word, so the next drawn thing that is placed and flagged uses it) · the panel = `edit_report_panel.js placed()` · the page's glue = `window.__placedReport` beside the grid move's `_erEmit`, log `§PLACED_REPORT`.
+- **Stale:** undo, redo or any later edit hides it, by the grid report's own rule (`_erLast` and the one `bonsai:oplog` listener).
+- **Cost:** no geometry. The name reader opens the building's data once per new name asked and keeps it; `edit_shapes.js` (147 lines) loads with the Stair tool's first click, its shape modules do not.
+- **Witness: W-STAIR-REPORT** `modeller/tests/witness_stair_report.js` (node) and W-STAIR-PAGE P7 to P10 (the Duplex's own wall and floors, by the file's names). ISSUE: a stair placed through a wall said so in a line that passes, and named the wall by a number nobody knows.
+
+## §4b Results of the report panel (2026-12-30, branch `feat/stair-report-panel`, on the Ubuntu machine)
+- **W-STAIR-REPORT** 10 / 0; RED control `MODELLER_SRC=<main>/modeller`: 0 / 1 (R0). A wall of a named type is said `"Brick 200" #8`, a wall with no name `#9`; a stair that fits and cuts nothing hands no record.
+- **W-STAIR-PAGE** 11 / 0 on the Duplex: the panel lists the three floors opened by the file's names (`"Floor:Residential - Wood Joist with Subflooring:144800" #48`, #118, #121); a stair across wall #110 is placed and the panel says `It passes through wall "Basic Wall:Exterior - Brick on Block:138157" #110` (57 walls judged); each Ctrl+Z hides the panel (`§EDIT_REPORT stale`).
+- **Unchanged and green:** W-STAIR 28 / 0, W-STAIR-HOLE 23 / 0, W-EDIT-REPORT, W-BEAM 54 / 0, W-COLUMN 24 / 0, W-BEAM-PAGE, W-COLUMN-PAGE. The change gate: `§IMPACT_GATE changed_files=6 need=9 pass=9 known_red=0 missing=0 stale=0 not_pass=0 verdict=PASS`.
+- **Lines:** the app files 98 in, 24 out (the page and the worker source included). The tool's four hand-built flag sentences moved to `stair_geom.js flags()`; the panel's close button and NOT-checked foot are one function each, used by both reports.
+- **#4441 (the hole) is live:** the site's `stair_geom.js` has the hash of main's (62d866473a1dba48), checked 2026-12-30.
 
 ## §4a Results of the hole (2026-12-30, branch `feat/stair-slab-hole`, on the Windows machine's WSL)
 - **W-STAIR-HOLE** 23 / 0; RED control `MODELLER_SRC=<main>/modeller`: 0 / 20. Floor volume 28.170000 against 28.170000 at 0, 90 and 30 degrees; after a type edit, a move, a turn of 40 degrees, a move of the floor, a level raised to 3.6; saved and reopened; 5 openings in the file.

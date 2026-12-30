@@ -9,6 +9,7 @@
 //                          CCW), along, across, area, volume}
 //   checkStair(P)          → {reason, why} | null. Refusals: no-rise, no-direction, value-out-of-range
 //   hole(P, moves)         decision 3: the opening it needs in the floor above, wherever the stair has been moved to
+//   flags(F, name)         fit()'s findings as rows of words (§3b); NOT_CHECKED = what fit() does not read
 //   fit(S, parts)          decision 6: the walls the flight passes through, its foot off its floor, no floor to arrive on (reports only)
 //   defaultsOf(ref)        the table's values for a stair with no type: {max_riser, going, width, waist} (element_defaults.json `defaults`)
 // A flight has n risers and n − 1 treads: the last riser steps onto the upper floor. The underside is the line through the steps' inner corners lowered by
@@ -117,5 +118,16 @@
     out.covered = out.over.length > 0;
     return out;
   }
-  return { fit: fit, hole: hole, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
+  // SPEC_STAIRS.md §3b — Witness: W-STAIR-REPORT. What fit() does not read (it reads walls and floors only): the report carries it, so a short list of flags is not read as an all-clear.
+  var NOT_CHECKED = ['Headroom over the flight', 'Columns, beams, furniture and services the flight may pass through', 'Another stair in the same place', 'Rails'];
+  // flags(F, name): what fit() found, as rows {id, label, fids?}. name(fid) = the element in words (the tool's _elName); without it, its number.
+  function flags(F, name) {
+    var nm = name || function (f) { return '#' + f; }, out = [];
+    if (F.through.length) out.push({ id: 'through-wall', fids: F.through.slice(), label: 'it passes through wall' + (F.through.length > 1 ? 's ' : ' ') + F.through.map(nm).join(', ') });
+    if (F.footOff) out.push({ id: 'foot-off-floor', label: F.floorsBelow ? 'part of it stands off the floor of its level' : 'there is no floor under it on its level' });
+    if (F.topOff) out.push({ id: 'top-off-floor', label: F.floorsAbove ? 'its top arrives where the level above has no floor' : 'the level above has no floor to arrive on' });
+    if (F.covered) out.push({ id: 'floor-over-it', fids: F.over.map(function (q) { return q.fid; }), label: 'floor ' + F.over.map(function (q) { return nm(q.fid); }).join(', ') + ' above lies over it' + (F.over.some(function (q) { return !q.cuttable; }) ? ' and cannot be cut here (it is not a plain box)' : ': no opening is cut in it') });
+    return out;
+  }
+  return { fit: fit, flags: flags, NOT_CHECKED: NOT_CHECKED, hole: hole, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
 });

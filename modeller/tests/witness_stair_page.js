@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // PROVES: modeller/designer_wall.js the Stair tool by clicks
 // PROVES: modeller/stair_geom.js a stair between two storeys of an opened building
+// PROVES: modeller/edit_report_panel.js a placed stair's flags and openings in the panel
+// PROVES: modeller/edit_shapes.js an element's name as the opened file gives it
 /**
  * # ⚠ DO NOT REMOVE — W-STAIR-PAGE (prompts/SPEC_STAIRS.md; the maths: witness_stair.js). Read the log after every run.
  * ISSUE: a stair tool proven through its functions may still be unreachable, or miss the clicks, the storeys of an opened building or the outline under the hand, in the real page.
  * Headless page, real button, fields and clicks, on the Duplex as opened. P1 the Stair button turns the tool on · P2 a storey chosen, a type typed, the first click, the hand moved: the
  * outline under the hand has the size the stair will have · P3 the second click: one stair from that storey to the next one above, its steps counted from the typed limit · P4 Ctrl+Z takes it back ·
+ * P7 to P10 (SPEC_STAIRS.md §3b) the "What this edit did" panel: the floors opened and a wall passed through, by the file's own names; Ctrl+Z hides it ·
  * P5 (SPEC_STAIRS.md §3a) drawn again after that undo with nothing chosen anew, a stair clicked under the building's own upper floor: that floor is open over the flight and nowhere else · P6 one Ctrl+Z closes it.
  */
 'use strict';
@@ -52,6 +55,27 @@ runE2E('W-STAIR-PAGE', async (t) => {
   const n5 = await pg.evaluate(() => window.__c.n()); await press(fx, fy, q.z); m = t.slog.length; await press(fx, fy + 1.5, q.z); const l5 = await line(/^§STAIR-HOLE stair=|^§STAIR-REFUSE /, m, 120000); if (l5 && /^§STAIR-HOLE/.test(l5)) await t.foldSettled(m, 60000);
   const r5 = await pg.evaluate(k => window.__c.rows(k), n5), s5 = r5.find(r => r.t === 'GEOM_STAIR'), c5 = r5.filter(r => r.t === 'GEOM_CUT'), pr = s5 ? await pg.evaluate((f, P, r) => window.__c.probe(f, P, r), up.f, s5.p, run) : null;
   t.assert('P5 clicked under the upper floor: that floor is open over the flight, solid 1 cm beside it', s5 && c5.some(c => c.p.parent === up.f && c.p.stair === s5.id) && pr && pr.i.every(c => c === 0) && pr.o.every(c => c > 0), (l5 || '(no line)').slice(0, 220) + ' floor=#' + up.f + ' inside=' + (pr && pr.i) + ' outside=' + (pr && pr.o));
+  // P7 (SPEC_STAIRS.md §3b) the panel: what was done, each floor by the file's own name (read here from the building's data, not from the page's reader)
+  await pg.evaluate(() => { window.__c.names = (fs) => { const g = window.__arcGuidByFid || {}, db = new window.SQL.Database(new Uint8Array(window.__dwBuf)); try { return fs.map(f => { const r = g[f] ? db.exec("SELECT element_name FROM elements_meta WHERE guid='" + String(g[f]).replace(/'/g, "''") + "'") : []; return r.length && r[0].values.length ? r[0].values[0][0] : null; }); } finally { db.close(); } };
+    window.__c.panel = () => { const e = document.getElementById('edit-report'); if (!e || e.style.display === 'none') return null; const rows = k => [...e.querySelectorAll('[data-row="' + k + '"]')].map(d => d.textContent); return { what: (e.querySelector('.er-what') || {}).textContent, done: rows('opening'), wall: rows('through-wall'), nc: (e.querySelector('.er-nc') || {}).textContent, li: e.querySelectorAll('ul li').length }; }; });
+  const l7 = await line(/^§PLACED_REPORT \{/, m, 30000); await sleep(200); const pn = await pg.evaluate(() => window.__c.panel()), nm5 = await pg.evaluate(fs => window.__c.names(fs), c5.map(c => c.p.parent)), want5 = c5.map((c, i) => 'Opening cut in floor ' + (nm5[i] ? '"' + nm5[i] + '" ' : '') + '#' + c.p.parent);
+  t.assert('P7 the panel says what was done: each floor opened, by the name the file gives it', !!l7 && pn && s5 && c5.length > 0 && nm5.some(Boolean) && want5.every(x => pn.done.includes(x)) && pn.done.length === c5.length && new RegExp('^Stair #' + s5.id + ' placed: ' + N + ' risers').test(pn.what) && /^NOT checked: \d+ items/.test(pn.nc) && pn.li >= 1, 'panel=' + JSON.stringify(pn) + ' want=' + JSON.stringify(want5) + ' line=' + (l7 || '(no §PLACED_REPORT line)').slice(0, 160));
   await pg.keyboard.down('Control'); await pg.keyboard.press('z'); await pg.keyboard.up('Control'); await sleep(1500); const n6 = await pg.evaluate(() => window.Bonsai.oplog.cursor), p6 = s5 ? await pg.evaluate((f, P, r) => window.__c.probe(f, P, r), up.f, s5.p, run) : null;
   t.assert('P6 one Ctrl+Z takes the stair and closes the floor', s5 && n6 === n5 && p6 && p6.i.every(c => c > 0) && await pg.evaluate(f => !window.__c.box(f), s5.id), 'cursor=' + n6 + ' before=' + n5 + ' inside=' + (p6 && p6.i));
+  // P8 the report belongs to one state of the model: that Ctrl+Z hid it
+  const p8 = await pg.evaluate(() => window.__c.panel());
+  t.assert('P8 the Ctrl+Z that took the stair hid its report', !!pn && p8 === null, 'shown before=' + !!pn + ' after=' + JSON.stringify(p8));
+  // P9 a stair clicked across one of the building's own walls: placed, and the panel names that wall as the file does
+  const wl = await pg.evaluate(z => { const C = window.Bonsai.itemdrag._buildInsertMaps().classByFid; return Object.keys(C).filter(f => /^IfcWall/.test(C[f])).map(f => ({ f: +f, b: window.__c.box(+f) })).filter(q => q.b && q.b[4] < z + 0.3 && q.b[5] > z + 1.5 && Math.max(q.b[1] - q.b[0], q.b[3] - q.b[2]) > 2.5 && Math.min(q.b[1] - q.b[0], q.b[3] - q.b[2]) < 0.5)
+    .sort((p, q) => Math.max(q.b[1] - q.b[0], q.b[3] - q.b[2]) - Math.max(p.b[1] - p.b[0], p.b[3] - p.b[2]))[0] || null; }, q.z);
+  if (!wl) { t.assert('P9 the Duplex has a straight wall on that storey', false, 'none'); return; }
+  const alongX = (wl.b[1] - wl.b[0]) > (wl.b[3] - wl.b[2]), wc = [(wl.b[0] + wl.b[1]) / 2, (wl.b[2] + wl.b[3]) / 2], a9 = alongX ? [wc[0], wc[1] - 1] : [wc[0] - 1, wc[1]], b9 = alongX ? [wc[0], wc[1] + 0.5] : [wc[0] + 0.5, wc[1]];
+  await pg.evaluate((x, y, z) => window.__c.plan(x, y, z, 16), wc[0], wc[1], q.z); await sleep(300);
+  const n9 = await pg.evaluate(() => window.__c.n()); await press(a9[0], a9[1], q.z); m = t.slog.length; await press(b9[0], b9[1], q.z);
+  const f9 = await line(/^§STAIR-FIT fid=|^§STAIR-REFUSE /, m, 120000), l9 = f9 && /^§STAIR-FIT/.test(f9) ? await line(/^§PLACED_REPORT \{/, m, 30000) : null; if (l9) await t.foldSettled(m, 60000); await sleep(200);
+  const rep9 = l9 ? JSON.parse(l9.slice('§PLACED_REPORT '.length)) : null, p9 = await pg.evaluate(() => window.__c.panel()), nm9 = (await pg.evaluate(fs => window.__c.names(fs), [wl.f]))[0], thr9 = rep9 && rep9.flags.find(x => x.id === 'through-wall');
+  t.assert('P9 a stair across the building\'s own wall is placed, and the panel names the wall as the file does', !!nm9 && thr9 && thr9.fids.includes(wl.f) && p9 && p9.wall.length === 1 && p9.wall[0].includes('"' + nm9 + '" #' + wl.f) && /^It passes through wall/.test(p9.wall[0]) && (await pg.evaluate(k => window.__c.rows(k), n9)).some(r => r.t === 'GEOM_STAIR'),
+    'wall=#' + wl.f + ' its name in the file=' + JSON.stringify(nm9) + ' panel row=' + JSON.stringify(p9 && p9.wall) + ' fit=' + (f9 || '(no line)').slice(0, 200));
+  m = t.slog.length; await pg.keyboard.down('Control'); await pg.keyboard.press('z'); await pg.keyboard.up('Control'); await sleep(1500); const st = await line(/^§EDIT_REPORT stale/, m, 5000), p10 = await pg.evaluate(() => window.__c.panel()), n10 = await pg.evaluate(() => window.Bonsai.oplog.cursor);
+  t.assert('P10 one Ctrl+Z takes that stair and its report', !!p9 && p10 === null && !!st && n10 === n9, 'cursor=' + n10 + ' before=' + n9 + ' panel=' + JSON.stringify(p10) + ' ' + (st || '(no stale line)'));
 }, { protocolTimeout: 600000 });

@@ -123,5 +123,12 @@
     }
     return { stop: why.length > 0, reasons: why, not_judged: nj };
   }
-  return { compose: compose, gateVerdict: gateVerdict, MAX_PAIRS: MAX_PAIRS, MAX_BAYS: MAX_BAYS };
+  // SPEC_STAIRS.md §3b — Witness: W-STAIR-REPORT. The record of a drawn element that was PLACED AND FLAGGED (a stair today). Every word is handed in by the element's owner:
+  // input { kind, fid, what, flags:[{id,label,fids?}], done:[{id,label,fid?}], judged, notChecked:[...] }. The same refusal as compose(): no NOT-checked list, no report.
+  function placed(input) {
+    if (!input || !Array.isArray(input.notChecked) || !input.notChecked.length) throw new Error('refused: no NOT-checked list');
+    var rows = function (L) { return (L || []).map(function (q) { var r = { id: q.id, label: q.label }; if (q.fids) r.fids = q.fids.slice(); if (q.fid != null) r.fid = q.fid; return r; }); };
+    return { tag: 'PLACED_REPORT', version: 1, change: { kind: 'placed', element: input.kind, fid: input.fid, what: input.what }, flags: rows(input.flags), done: rows(input.done), judged: input.judged || null, notChecked: input.notChecked.slice() };
+  }
+  return { compose: compose, placed: placed, gateVerdict: gateVerdict, MAX_PAIRS: MAX_PAIRS, MAX_BAYS: MAX_BAYS };
 });
