@@ -1931,3 +1931,8 @@ colours AND the first is Revit's: all on the private architecture model (57 roof
 - **0024:** `part_style_materials` keeps the first of a name, as `layers` does. One line. For upstream too, when the owner says.
 - **MT1** the 92 have Revit's colour. **MT2** on the 27 no element that has Revit's colour now loses it (measured beforehand: on 0 elements would the first differ from the last where the last is right). **MT3** shapes, storeys and
   counts equal: the change may touch style lines only. **RED:** the reader before it, 92 differ. A public file that shows it: none of the 20; the witness therefore carries a small list of its own (a unit test: one name twice).
+
+### §RVT-MATERIAL-TWICE — RESULT 2026-12-30 (patch 0024): PASS
+- **MT1 / MT2, 27 models, 49,360 elements judged on colour:** 98 won, 0 lost: the 92 predicted, and 6 of plumbing (another material of theirs had the wrong twin's colour).
+- **MT3:** 0 of 88,987 shape cells of the board change. In the files only the export's time stamp differs, and on four models a body's triangles are grouped by the right colour where they were by the wrong one.
+- RED: the reader before it (rows `v1`), 92 wrong. The patch's own unit test names one name twice.

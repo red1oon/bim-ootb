@@ -1,0 +1,66 @@
+# ⚠ DO NOT REMOVE — patch 0024 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Not reported upstream yet.
+# WHAT:  src/ifc/saved_meshes.rs: a face's material is looked up by name; where a name is there more than once the FIRST is taken (it was the last).
+# WHY:   the list holds the model's own materials, then those of its loaded families. "Default Roof", grey in the model, is green in the families, so floors and
+#        roofs came out bright green and glass panes pure blue. `body_styles.rs layers` already takes the first.
+# MEASURED against Revit's own IFC on 27 models: prompts/RVT_LANE_LOG.md §RVT-MATERIAL-TWICE.
+# TEST:  a unit test in the patch (`a_familys_material_does_not_take_the_models_own_name`).
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index 68cc54e2..b0faeab1 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -647,19 +647,47 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
+         };
+         names
+     };
+-    let by_name: BTreeMap<&str, usize> = model
+-        .materials
+-        .iter()
+-        .enumerate()
+-        .filter(|(_, m)| m.color_packed.is_some())
+-        .map(|(index, m)| (m.name.as_str(), index))
+-        .collect();
++    let by_name = first_of_each_name(&model.materials);
+     names
+         .iter()
+         .filter_map(|(id, name)| Some((i64::from(*id), *by_name.get(name.as_str())?)))
+         .collect()
+ }
+ 
++/// The first coloured material of each name. The model's own materials come before those of its
++/// loaded families, whose "Default Roof" or "Glass" can have another colour (bim-ootb patch
++/// 0024); [`super::body_styles::layers`] takes the first too.
++fn first_of_each_name(materials: &[super::MaterialInfo]) -> BTreeMap<&str, usize> {
++    let mut first = BTreeMap::new();
++    for (index, material) in materials.iter().enumerate() {
++        if material.color_packed.is_some() {
++            first.entry(material.name.as_str()).or_insert(index);
++        }
++    }
++    first
++}
++
++#[cfg(test)]
++mod material_names {
++    #[test]
++    fn a_familys_material_does_not_take_the_models_own_name() {
++        let of = |name: &str, color_packed| crate::ifc::MaterialInfo {
++            name: name.into(),
++            color_packed,
++            transparency: None,
++        };
++        let materials = [
++            of("Glass", None),
++            of("Default Roof", Some(0xC0C0C0)),
++            of("Glass", Some(0xE0E3DA)),
++            of("Default Roof", Some(0x007F00)),
++        ];
++        let first = super::first_of_each_name(&materials);
++        assert_eq!(first.get("Default Roof"), Some(&1));
++        assert_eq!(first.get("Glass"), Some(&2), "one without a colour is passed over");
++    }
++}
++
+ /// The runs of a body's triangles part by part, as [`local_mesh`] lays out its
+ /// [`parts`], each part's run naming the material its face's render style names
+ /// (RE-555, RE-589). Parts beside each other of one material are one run. `None` where no part
