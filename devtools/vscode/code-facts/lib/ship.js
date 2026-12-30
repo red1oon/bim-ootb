@@ -62,6 +62,23 @@ function runLocalLines(root, port) {
 }
 
 /**
+ * The syntax of ONE JavaScript file, as the page would read it: a classic script (`node --check <file>`), or, when that refuses it, an ES module
+ * (a module worker such as modeller/bonsai_kernel_worker.js: read from standard input with --input-type=module, so no file is renamed).
+ * WHY (2026-12-30): `node --check` reads a .js file as a script, so Check stopped at "syntax" for any change that held one of the app's module workers.
+ * @returns {{ok:boolean, kind:string, msg:string}}  kind = 'script' | 'module'; msg = the first lines of the error when !ok (the module's when the script's is only "this is a module")
+ */
+function syntaxOf(root, f, nodeBin, env) {
+  const bin = nodeBin || process.execPath, e = env || Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }), first = t => String(t || '').split('\n').filter(l => l.trim()).slice(0, 4).join(' | ');
+  const r = cp.spawnSync(bin, ['--check', f], { cwd: root, encoding: 'utf8', env: e, timeout: 60000 });
+  if (r.status === 0) return { ok: true, kind: 'script', msg: '' };
+  let text = null; try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch (x) { return { ok: false, kind: 'script', msg: first(r.stderr) }; }
+  const m = cp.spawnSync(bin, ['--input-type=module', '--check'], { cwd: root, encoding: 'utf8', env: e, timeout: 60000, input: text });
+  if (m.status === 0) return { ok: true, kind: 'module', msg: '' };
+  const isModule = /Cannot use import statement|Unexpected token 'export'|import\.meta/.test(String(r.stderr));
+  return { ok: false, kind: isModule ? 'module' : 'script', msg: first(isModule ? m.stderr : r.stderr) };
+}
+
+/**
  * Check: three steps, stop at the first failure.
  * @returns {{ok: boolean, stoppedAt: string|null, lines: string[]}}
  */
@@ -78,8 +95,8 @@ function check(root, base, nodeBin) {
   const env = Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' });
   let bad = null;
   for (const f of changed) {
-    const r = cp.spawnSync(nodeBin || process.execPath, ['--check', f], { cwd: root, encoding: 'utf8', env, timeout: 60000 });
-    if (r.status !== 0) { bad = { f, msg: (r.stderr || '').split('\n').filter(l => l.trim()).slice(0, 4).join(' | ') }; break; }
+    const r = syntaxOf(root, f, nodeBin, env);   // a script, else a module worker: one rule, also CI's (scripts/ci/js_syntax.js)
+    if (!r.ok) { bad = { f, msg: r.msg }; break; }
   }
   if (bad) return fail('syntax', SEC + 'SHIP_SYNTAX files=' + changed.length + ' verdict=FAIL file=' + bad.f + ' error=' + JSON.stringify(bad.msg.slice(0, 200)));
   lines.push(SEC + 'SHIP_SYNTAX files=' + changed.length + ' verdict=PASS vs=' + ref);
@@ -249,4 +266,4 @@ function deployMain(root, opts) {
     'GitHub builds main and publishes it (1 to 2 minutes). Then press 4 · Fetch back: it says whether the live site is on main.'] };
 }
 
-module.exports = { apps, runLocalLines, check, staleCodes, needsBump, bump, liveSite, fetchBack, httpGet, deployMain, DEPLOY_WORKFLOW };
+module.exports = { apps, runLocalLines, check, syntaxOf, staleCodes, needsBump, bump, liveSite, fetchBack, httpGet, deployMain, DEPLOY_WORKFLOW };

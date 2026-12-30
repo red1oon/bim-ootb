@@ -6,7 +6,7 @@
 // ISSUE THIS PROVES OR DISPROVES: "a broken or un-bumped change ships, or a merge is called live when the site is not on it".
 // POPULATION: a fixture repo made here (one app with a service worker, a page, a script, a version.json) and a FAKE live site
 //   (a function that answers like the web server would), plus this real repo's Check.
-// CASES (§F.2's own): (a) a planted syntax error stops at Check, later steps are not run; (b) a precached file changed without a
+// CASES (§F.2's own): (a) a planted syntax error stops at Check, later steps are not run; (a2) a module worker is read as a module, and a faulty one still stops; (b) a precached file changed without a
 //   bump stops at Check; (c) the live site on an older CACHE_VERSION → Fetch back FAIL; (d) a live version.json whose sha is not
 //   main's → FAIL. RED CONTROL: a clean fixture, and a changed-and-bumped one, pass every step; a matching live site passes.
 // No parser or no git → INCONCLUSIVE. The real network is used ONLY with --live (one read of the project's public site).
@@ -48,6 +48,20 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   const ca = S.check(TMP, 'HEAD'); show(ca);
   const aOk = check('(a) a planted syntax error stops at the syntax step; the audit and bump steps are not run',
     !ca.ok && ca.stoppedAt === 'syntax' && !ca.lines.some(l => /SHIP_AUDIT|SHIP_BUMP/.test(l)) && ca.lines.some(l => /file=app\/a\.js/.test(l)));
+
+  // (a2) a MODULE worker (import / export in a .js file) is read as a module, not refused; one with a real fault still stops, with the module's own message.
+  //   ISSUE (2026-12-30): `node --check` reads a .js file as a script, so Check stopped at "syntax" on any change that held modeller/bonsai_kernel_worker.js.
+  w('app/a.js', 'var a = 1;\n'); w('app/worker.js', 'import { x } from "./y.js";\nexport const b = x + 1;\n');
+  const cm = S.check(TMP, 'HEAD'), s1 = S.syntaxOf(TMP, 'app/worker.js'); show(cm);
+  w('app/worker.js', 'import { x } from "./y.js";\nexport const b = ;\n');
+  const cmb = S.check(TMP, 'HEAD'), s2 = S.syntaxOf(TMP, 'app/worker.js'); show(cmb);
+  const modOk = check('(a2) a module worker passes the syntax step (kind=' + s1.kind + '); the same file with a fault stops there, and the message is the module\'s own (' + s2.msg.slice(0, 60) + ')',
+    cm.stoppedAt !== 'syntax' && cm.lines.some(l => /SHIP_SYNTAX files=1 verdict=PASS/.test(l)) && s1.ok && s1.kind === 'module' && !cmb.ok && cmb.stoppedAt === 'syntax' && !s2.ok && s2.kind === 'module' && !/Cannot use import statement/.test(s2.msg));
+  // red: the check as it was (one `node --check <file>`) refuses the GOOD module
+  w('app/worker.js', 'import { x } from "./y.js";\nexport const b = x + 1;\n');
+  const old = require('child_process').spawnSync(process.execPath, ['--check', 'app/worker.js'], { cwd: TMP, encoding: 'utf8' });
+  const modRed = check('red: the old step (node --check <file>) refuses that good module (exit ' + old.status + ')', old.status !== 0);
+  fs.unlinkSync(path.join(TMP, 'app', 'worker.js'));
 
   // (b) a valid change to a precached file, no bump
   w('app/a.js', 'var a = 2;\n');
@@ -149,7 +163,7 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
     check('real site answered for every app (whether it matches main depends on the deploy, so it is reported, not judged)', fb.lines.filter(l => / http=200 /.test(l)).length >= 3);
   }
   const yn = x => (x ? 'Y' : 'N');
-  summary({ syntax_stops: yn(aOk), bump_stops: yn(bOk), old_live_fails: yn(cOk), wrong_sha_fails: yn(dOk), red_clean: yn(cleanOk), red_bumped: yn(bumpedOk), one_file_needs: yn(needOk), one_file_red: yn(needRedOk), dry_writes_nothing: yn(dryOk), applied: yn(appliedOk), red_live_match: yn(goodOk), no_stamp_inconclusive: yn(noStampOk),
+  summary({ syntax_stops: yn(aOk), module_worker_read: yn(modOk), module_red: yn(modRed), bump_stops: yn(bOk), old_live_fails: yn(cOk), wrong_sha_fails: yn(dOk), red_clean: yn(cleanOk), red_bumped: yn(bumpedOk), one_file_needs: yn(needOk), one_file_red: yn(needRedOk), dry_writes_nothing: yn(dryOk), applied: yn(appliedOk), red_live_match: yn(goodOk), no_stamp_inconclusive: yn(noStampOk),
     sw_written: yn(swWritten), sw_red: yn(swRed), real_run: yn(realRun), real_check: yn(realCheck), real_live: live }, fail === 0 ? 'PASS' : 'FAIL');
   if (fail) process.exitCode = 1;
 })().catch(e => { console.log('  FAIL witness crashed: ' + (e && e.stack)); summary({ crashed: 'Y' }, 'FAIL'); process.exitCode = 1; });

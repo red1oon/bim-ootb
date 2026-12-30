@@ -30,8 +30,10 @@ jobs:
           node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
           grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
 
+      # One file at a time, a script or an ES-module worker (scripts/ci/js_syntax.js). The step was `find … -exec node --check {} +`: node --check reads only the
+      # FIRST file it is given, so a syntax error in any other file of a batch passed (measured 2026-12-30; W-JS-SYNTAX, scripts/tests/witness_js_syntax.js).
       - name: JS syntax check
-        run: find viewer modeller -name '*.js' ! -path '*/lib/*' -exec node --check {} +
+        run: node scripts/ci/js_syntax.js viewer modeller
 
       - name: Undefined-reference gate (no-undef)
         run: npx eslint viewer modeller
