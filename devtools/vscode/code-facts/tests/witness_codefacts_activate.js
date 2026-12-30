@@ -3,6 +3,7 @@
 //
 // # ⚠ DO NOT REMOVE — WITNESS §CODEFACTS_ACTIVATE (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.4 "Glue check",
 // issue #2920). Read the log after every run: exit code is not evidence.
+// PROVES: devtools/vscode/code-facts/extension.js activate
 // ISSUE THIS PROVES OR DISPROVES: "the pure modules are right but the extension never wires them into VS Code" —
 //   activate() must register exactly 2 definition providers and 5 hover providers for `javascript` (F-19 added one of each, §F.28), and those
 //   providers, called the way VS Code calls them on a document, must give the answers the pure modules give.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // # ⚠ DO NOT REMOVE — WITNESS W-SHIP-PANEL, first version (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.12c, issue #2947).
+// PROVES: devtools/vscode/code-facts/lib/ship.js check syntaxOf fetchBack
 // Read the log after every run: exit code is not evidence.
 // ISSUE THIS PROVES OR DISPROVES: "a broken or un-bumped change ships, or a merge is called live when the site is not on it".
 // POPULATION: a fixture repo made here (one app with a service worker, a page, a script, a version.json) and a FAKE live site
@@ -56,11 +57,12 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
   w('app/worker.js', 'import { x } from "./y.js";\nexport const b = ;\n');
   const cmb = S.check(TMP, 'HEAD'), s2 = S.syntaxOf(TMP, 'app/worker.js'); show(cmb);
   const modOk = check('(a2) a module worker passes the syntax step (kind=' + s1.kind + '); the same file with a fault stops there, and the message is the module\'s own (' + s2.msg.slice(0, 60) + ')',
-    cm.stoppedAt !== 'syntax' && cm.lines.some(l => /SHIP_SYNTAX files=1 verdict=PASS/.test(l)) && s1.ok && s1.kind === 'module' && !cmb.ok && cmb.stoppedAt === 'syntax' && !s2.ok && s2.kind === 'module' && !/Cannot use import statement/.test(s2.msg));
+    cm.stoppedAt !== 'syntax' && cm.lines.some(l => /SHIP_SYNTAX files=1 verdict=PASS/.test(l)) && s1.ok && !cmb.ok && cmb.stoppedAt === 'syntax' && !s2.ok && /Unexpected token/.test(s2.msg) && !/Cannot use import statement/.test(s2.msg));
   // red: the check as it was (one `node --check <file>`) refuses the GOOD module
   w('app/worker.js', 'import { x } from "./y.js";\nexport const b = x + 1;\n');
   const old = require('child_process').spawnSync(process.execPath, ['--check', 'app/worker.js'], { cwd: TMP, encoding: 'utf8' });
-  const modRed = check('red: the old step (node --check <file>) refuses that good module (exit ' + old.status + ')', old.status !== 0);
+  // a node that detects module syntax in a .js file by itself (20.19, 22) accepts it: there the fault never showed, and the red control has nothing to show
+  const modRed = old.status !== 0 ? check('red: the old step (node --check <file>) refuses that good module (exit ' + old.status + ')', true) : (console.log('  NOTE red not shown on ' + process.version + ': this node reads a module in a .js file itself, so the old step passed here too'), 'NA');
   fs.unlinkSync(path.join(TMP, 'app', 'worker.js'));
 
   // (b) a valid change to a precached file, no bump
@@ -163,7 +165,7 @@ if (!J.loadTs(ROOT)) { summary({ parser: 'N' }, 'INCONCLUSIVE'); process.exit(0)
     check('real site answered for every app (whether it matches main depends on the deploy, so it is reported, not judged)', fb.lines.filter(l => / http=200 /.test(l)).length >= 3);
   }
   const yn = x => (x ? 'Y' : 'N');
-  summary({ syntax_stops: yn(aOk), module_worker_read: yn(modOk), module_red: yn(modRed), bump_stops: yn(bOk), old_live_fails: yn(cOk), wrong_sha_fails: yn(dOk), red_clean: yn(cleanOk), red_bumped: yn(bumpedOk), one_file_needs: yn(needOk), one_file_red: yn(needRedOk), dry_writes_nothing: yn(dryOk), applied: yn(appliedOk), red_live_match: yn(goodOk), no_stamp_inconclusive: yn(noStampOk),
+  summary({ syntax_stops: yn(aOk), module_worker_read: yn(modOk), module_red: modRed === 'NA' ? 'NA' : yn(modRed), bump_stops: yn(bOk), old_live_fails: yn(cOk), wrong_sha_fails: yn(dOk), red_clean: yn(cleanOk), red_bumped: yn(bumpedOk), one_file_needs: yn(needOk), one_file_red: yn(needRedOk), dry_writes_nothing: yn(dryOk), applied: yn(appliedOk), red_live_match: yn(goodOk), no_stamp_inconclusive: yn(noStampOk),
     sw_written: yn(swWritten), sw_red: yn(swRed), real_run: yn(realRun), real_check: yn(realCheck), real_live: live }, fail === 0 ? 'PASS' : 'FAIL');
   if (fail) process.exitCode = 1;
 })().catch(e => { console.log('  FAIL witness crashed: ' + (e && e.stack)); summary({ crashed: 'Y' }, 'FAIL'); process.exitCode = 1; });

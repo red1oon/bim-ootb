@@ -3,6 +3,7 @@
 //
 // # ⚠ DO NOT REMOVE — WITNESS W-CODEFACTS-CLI (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md §F.36; owner F-25).
 // Read the log after every run: exit code is not evidence. Verdict line: §CODEFACTS_CLI … verdict=PASS|FAIL|INCONCLUSIVE.
+// PROVES: devtools/code-facts/code-facts.js the verbs and their help, devtools/mcp/code-facts/server.js the same answers
 // ISSUE THIS PROVES OR DISPROVES: "the code-facts terminal command can answer differently from the code-facts server (two implementations of one fact),
 //   miss a tool in its help, or reach the browser / the network".
 // INDEPENDENT SIDE: the facts server SPAWNED and asked over stdio JSON-RPC (initialize, tools/list, tools/call) — the protocol path an AI client

@@ -25,13 +25,15 @@ w('app/c_module.js', 'import { x } from "./y.js";\nexport const c = x + 1;\n');
 w('app/d_module_bad.js', 'import { x } from "./y.js";\nexport const d = ;\n');
 w('app/lib/vendored_bad.js', 'var v = ;\n');
 w('app/tool.js', '#!/usr/bin/env node\nif (process.argv.length < 3) return;\nconsole.log(1);\n');
+// this node's own reading of a module in a .js file: older ones refuse it as a script, newer ones (20.19, 22) detect the module syntax and accept it. Both are judged below.
+const nodeReadsModules = cp.spawnSync(process.execPath, ['--check', 'app/c_module.js'], { cwd: tmp, encoding: 'utf8' }).status === 0;
 const p = run(['--root', tmp, 'app']), pl = lineOf(p), failed = (p.stdout.match(/^§JS_SYNTAX_FAIL file=(\S+)/gm) || []).map(l => l.split('file=')[1]).sort();
 say('  ' + pl); failed.forEach(f => say('    failed: ' + f));
 const planted = [
   pass(p.status === 1 && /verdict=FAIL/.test(pl), 'P1 the planted folder is refused (exit ' + p.status + ')'),
   pass(JSON.stringify(failed) === JSON.stringify(['app/b_bad.js', 'app/d_module_bad.js']), 'P2 exactly the two faulty files are named: the script and the module (' + failed.join(', ') + ')'),
-  pass(num(pl, 'files') === 5 && num(pl, 'modules') === 1, 'P3 five files judged (the one under lib/ is not), one good module counted'),
-  pass(/read_as=module/.test(p.stdout.split('\n').find(l => /d_module_bad/.test(l)) || ''), 'P4 the faulty module is reported as a module, with its own message'),
+  pass(num(pl, 'files') === 5 && num(pl, 'scripts') + num(pl, 'modules') === 3 && num(pl, 'modules') === (nodeReadsModules ? 0 : 1), 'P3 five files judged (the one under lib/ is not), three of them good; the good module is ' + (nodeReadsModules ? 'read by this node itself (' + process.version + ' detects module syntax)' : 'read as a module, by the rule (' + process.version + ' alone refuses it)')),
+  pass((l => /Unexpected token/.test(l) && !/Cannot use import statement/.test(l))(p.stdout.split('\n').find(l => /d_module_bad/.test(l)) || ''), 'P4 the faulty module is reported with its REAL fault, not with "this is a module"'),
   pass(!failed.includes('app/tool.js'), 'P5 a node script with a top-level return is not refused (the page\'s parser alone would refuse it: the whole rule is asked)')
 ];
 const e = run(['--root', tmp, 'no_such_folder']); pass(e.status === 1 && /verdict=INCONCLUSIVE/.test(lineOf(e)), 'P6 no file under the folder: INCONCLUSIVE, never PASS');
