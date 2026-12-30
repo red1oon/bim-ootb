@@ -33,12 +33,15 @@ const newStats = () => ({ no_line: 0, other_form: 0, more_lines: 0 });
  * @param {{name:string,line:number,a:number,b:number}[]} functions  the named functions, as scripts/gen_code_dict.js lists them
  * @returns {{rows:{line:number,col:number,endCol:number,path:string,cls:string,from:number,to:number,fn:string,fnLine:number,tie:string}[], stats:object}}
  */
-function read(src, comments, functions) {
-  const stats = newStats(), rows = [], lineAt = src.split('\n'), list = comments || [];
+/** The TIE rules above, for one parsed file (also used by scripts/lib/code_says.js, JASAD T0b: ONE implementation of "this comment stands above that function").
+ *  -> { own(c), blockEnd(i), above(i), beside(c) } over `list` = the parser's comment list. */
+function ties(src, list, functions) {
+  const lineAt = src.split('\n');
   const own = c => !lineAt[c.loc.start.line - 1].slice(0, c.loc.start.column).trim();   // nothing but blanks before it on its line
+  const blockEnd = i => { let k = i; while (list[k + 1] && own(list[k + 1]) && list[k + 1].loc.start.line === list[k].loc.end.line + 1) k++; return k; };   // the last comment of the block list[i] is in
   const above = i => {   // the function the block of comments that holds list[i] stands directly above, or null
     if (!own(list[i])) return null;
-    let k = i; while (list[k + 1] && own(list[k + 1]) && list[k + 1].loc.start.line === list[k].loc.end.line + 1) k++;
+    const k = blockEnd(i);
     const end = list[k].loc.end, sameLine = lineAt[end.line - 1].slice(end.column).trim() !== '', L = sameLine ? end.line : end.line + 1;
     let best = null;
     for (const f of functions || []) if (f.line === L && f.a >= list[k].range[1] && (!best || f.a < best.a)) best = f;
@@ -46,6 +49,10 @@ function read(src, comments, functions) {
   };
   const beside = c => { const L = c.loc.start.line, from = c.range[0] - c.loc.start.column; if (own(c)) return null;   // `function f() { … }   // X.java:12`
     return (functions || []).filter(f => f.line === L && f.a >= from && f.b <= c.range[0] && !/[({,;?]/.test(src.slice(from, f.a)) && !/[^\s;,)}\]]/.test(src.slice(f.b, c.range[0]))).sort((x, y) => x.a - y.a)[0] || null; };
+  return { own, blockEnd, above, beside };
+}
+function read(src, comments, functions) {
+  const stats = newStats(), rows = [], list = comments || [], { above, beside } = ties(src, list, functions);
   list.forEach((c, i) => {
     if (c.value.indexOf('.java') < 0) return;
     const hits = inComment(c.value, stats); if (!hits.length) return;
@@ -81,4 +88,4 @@ function line(res) {
   const p = res.ports || [], s = res.portStats || newStats(), tie = t => p.filter(x => x.tie === t).length;
   return `§CODE_DICT_PORT app=${res.app} citations=${p.length} files=${new Set(p.map(x => x.file)).size} classes=${new Set(p.map(x => x.cls)).size} tied=${p.length - tie('')} (above=${tie('above')} beside=${tie('beside')} in=${tie('in')}) no_function=${tie('')} not_a_row=${s.no_line + s.other_form} (no_line=${s.no_line} other_form=${s.other_form}) more_lines=${s.more_lines}`;
 }
-module.exports = { CITE, inComment, read, ofText, table, COLS, newStats, addStats, line };
+module.exports = { CITE, inComment, ties, read, ofText, table, COLS, newStats, addStats, line };

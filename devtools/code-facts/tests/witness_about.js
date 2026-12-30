@@ -2,13 +2,19 @@
 // SPDX-License-Identifier: MIT
 //
 // # ⚠ DO NOT REMOVE — WITNESS W-ABOUT (bim-compiler prompts/JASAD_ROADMAP.md T0). Read the log after every run: exit code is not evidence.
-// Verdict line: §ABOUT_W words= rows= same_as_hand_sql= writers_of_named_tables= ranked= tipoffs= noise_pct= planted= red= verdict=PASS|FAIL|INCONCLUSIVE.
+// Verdict line: §ABOUT_W words= rows= same_as_hand_sql= writers_of_named_tables= ranked= tipoffs= noise_pct= planted= red= says_same= says_real= says_planted= says_red= verdict=PASS|FAIL|INCONCLUSIVE.
 // ISSUE THIS PROVES OR DISPROVES: "a session asks the code for a NAME, misses the routine that writes the same data under another name, and writes it again".
 //   A1 for five word pairs `about`'s rows equal hand SQL on the CF_ tables; A2 the real case: `about storey floor` shows _ensureRoomsCore (a writer of a
 //   table the words never name) and §STOREY_DATUM_FLOOR in its first twenty rows; A3 `ask-first` fires on a planted storeyFloorFromSlab and not on a
 //   unique name, an old name or a test file; A4 the facts group is first when the dictionary has CF_Answer and absent without error when it has not;
 //   A5 an empty dictionary is INCONCLUSIVE; A6 the noise of `ask-first` over the last 30 commits of main, which decides whether it is on by default.
-// PROVES: devtools/code-facts/about.js T0, devtools/code-facts/advise.js ask-first, devtools/code-facts/code-facts.js about, devtools/vscode/code-facts/lib/about_pick.js run, devtools/vscode/code-facts/lib/file_context.js related
+// T0b (the kind `says`): ISSUE "`about floor hole` answers nothing while a function named stairHoles cuts that hole: the words are in its comment, not its name".
+//   S1 for five phrases the `says` rows equal a hand read of the FILES (the parser's comments and function places, this file's own rule and word test);
+//   S2 the real case (bim-ootb #4441, a stair cuts its opening in the floor above): `about floor hole` names modeller/bonsai_kernel.js (stairHoles), which no name search finds;
+//   S3 a function found by its name is not listed again as `says` (`about stair hole` shows stairHoles once, as a function);
+//   S4 planted: a string, a licence line, a comment in the middle of a function and a comment over a blank line give no row; a header, a block above a
+//   function and a comment beside a one-line function give one each; S5 RED: the same dictionary with CF_Says emptied answers `floor hole` with no `says` row.
+// PROVES: devtools/code-facts/about.js T0 T0b, scripts/lib/code_says.js read, devtools/code-facts/advise.js ask-first, devtools/code-facts/code-facts.js about, devtools/vscode/code-facts/lib/about_pick.js run, devtools/vscode/code-facts/lib/file_context.js related
 // Independent side: hand SQL (db.exec) with its own name splitter (a character loop), written apart from about.js.
 // RED CONTROL: a search of function names only (no writers of the tables found) does not find _ensureRoomsCore.
 // Command: node devtools/code-facts/tests/witness_about.js [--dict <a dictionary of THIS tree>]   (without --dict it builds its own, minutes)
@@ -18,6 +24,7 @@ const ROOT = path.resolve(__dirname, '..', '..', '..'), paths = require(path.joi
 const AB = require(path.join(__dirname, '..', 'about.js')), AD = require(path.join(__dirname, '..', 'advise.js')), CLI = path.join(__dirname, '..', 'code-facts.js');
 const say = l => process.stdout.write(l + '\n');
 const PAIRS = [['storey', 'floor'], ['storey', 'elevation'], ['cost', 'rate'], ['bom', 'line'], ['kernel', 'op']];
+const SAID = [['slab', 'hole'], ['stair', 'hole'], ['grid', 'wing'], ['pitched', 'roof'], ['lost', 'room']];   // T0b: phrases a person types; the first has no name that holds both words
 
 // ── the hand side ──
 function split(s) {
@@ -51,13 +58,64 @@ function hand(db, words) {
   hitFns.forEach(f => k.add('function|' + f.Name + '|' + f.File));
   // T1's facts, by this file's own SQL: a fact whose name holds every word, one row per producer (a dictionary without the table has none)
   if (all("SELECT name FROM sqlite_master WHERE name = 'CF_Answer'").length) all('SELECT Fact, File FROM CF_Answer').forEach(a => { if (every(split(a.Fact))) k.add('fact|' + a.Fact + '|' + a.File); });
-  const files = new Set([...k].map(x => x.split('|')[2]).filter(Boolean));
+  // T0b what the code says, read from the FILES by this file's own rule (handSaid below), less the functions a row above already names
+  if (all("SELECT name FROM sqlite_master WHERE name = 'CF_Says'").length) {
+    const named = new Set([...k].filter(x => /^(function|writes)\|/.test(x)).map(x => x.split('|')[2] + '|' + x.split('|')[1]));
+    hitTags.forEach(t => named.add(t.File + '|' + t.FunctionName));
+    if (all("SELECT name FROM sqlite_master WHERE name = 'CF_Answer'").length) all('SELECT Fact, File, FunctionName FROM CF_Answer').forEach(a => { if (every(split(a.Fact))) named.add(a.File + '|' + a.FunctionName); });
+    const WS = words.map(w => [w, w + 's', w + 'es']), everyS = ps => WS.every(f => f.some(x => ps.has(x)));
+    for (const x of handSaid(fns, all("SELECT File FROM CF_Module WHERE File LIKE '%js'").map(m => m.File))) if (everyS(x.P) && !(x.fnLine && x.names.some(n => named.has(x.file + '|' + n)))) k.add('says|' + x.file + '|' + (x.fnLine || x.line));
+  }
+  const files = new Set([...k].map(x => x.startsWith('says|') ? x.split('|')[1] : x.split('|')[2]).filter(Boolean));
   found.forEach(t => { const r = all("SELECT Source FROM CF_Table WHERE Name = '" + String(t.Name).replace(/'/g, "''") + "'")[0], m = /^code:(.*):\d+$/.exec((r && r.Source) || ''); if (m) files.add(m[1]); });
   all('SELECT WitnessFile, File FROM CF_WitnessProof').forEach(p => { if (files.has(p.File) || every(split(p.WitnessFile.split('/').pop()))) k.add('witness|' + p.WitnessFile.split('/').pop() + '|' + p.WitnessFile); });
   return k;
 }
+// T0b, the hand side: every header and every comment that stands above (or beside) a named function, read from the files with the parser's comment list and this file's own rule.
+//   -> [{file, line, fnLine, names, P}] (P = the words of the text; fnLine 0 = a header). Read once.
+let SAIDROWS = null;
+function handSaid(fns, files) {
+  if (SAIDROWS) return SAIDROWS;
+  const espree = require(paths.nodeModule('espree')), out = [], byFile = new Map();
+  for (const f of files || []) byFile.set(f, new Map());   // a file with no named function still has a header
+  for (const f of fns) { if (!byFile.has(f.File)) byFile.set(f.File, new Map()); const m = byFile.get(f.File); if (!m.has(f.Line)) m.set(f.Line, []); m.get(f.Line).push(f.Name); }
+  for (const [file, atLine] of byFile) {
+    let src; try { src = fs.readFileSync(path.join(ROOT, file), 'utf8'); } catch (e) { continue; }
+    let ast = null; for (const sourceType of ['script', 'module']) { try { ast = espree.parse(src, { ecmaVersion: 'latest', sourceType, loc: true, range: true, comment: true }); break; } catch (e) { /* the other kind */ } }
+    if (!ast) continue;
+    const lines = src.split('\n'), starts = [];   // every function node: where it starts and ends
+    (function walk(n) { if (!n || typeof n.type !== 'string') return; if (/Function/.test(n.type) && n.type !== 'FunctionTypeAnnotation') starts.push({ line: n.loc.start.line, a: n.range[0], b: n.range[1], end: n.loc.end.line });
+      for (const key of Object.keys(n)) { if (key === 'loc' || key === 'range') continue; const v = n[key]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); } })(ast);
+    const C = ast.comments, alone = c => lines[c.loc.start.line - 1].slice(0, c.loc.start.column).trim() === '', lic = c => /Copyright|SPDX-License-Identifier/.test(c.value);
+    const words = cs => new Set(split(cs.map(c => c.value).join(' ')));
+    // the header
+    let h = 0; while (C[h] && alone(C[h]) && (lic(C[h]) || C[h].value.trim() === '')) h++;
+    if (C[h] && alone(C[h]) && C[h].loc.start.line <= 8) { const b = [C[h]]; let j = h; while (C[j + 1] && alone(C[j + 1]) && C[j + 1].loc.start.line === C[j].loc.end.line + 1 && C[j + 1].loc.end.line - C[h].loc.start.line < 6) b.push(C[++j]);
+      if (b.some(c => c.value.trim())) out.push({ file, line: C[h].loc.start.line, fnLine: 0, names: [], P: words(b) }); }
+    // a block above a function; a comment beside a one-line function
+    const taken = new Set();
+    for (let i = 0; i < C.length; i++) {
+      let block, fn = null;
+      if (alone(C[i])) {
+        let j = i; while (C[j + 1] && alone(C[j + 1]) && C[j + 1].loc.start.line === C[j].loc.end.line + 1) j++;
+        block = C.slice(i, j + 1); const e = C[j], rest = lines[e.loc.end.line - 1].slice(e.loc.end.column).trim(), L = rest ? e.loc.end.line : e.loc.end.line + 1; i = j;
+        if (!atLine.has(L)) continue;
+        const cand = starts.filter(s => s.line === L && s.a >= e.range[1]).sort((x, y) => x.a - y.a);
+        fn = cand.find(s => true) || null; if (fn && /[({,;?]/.test(src.slice(e.range[1], fn.a))) fn = null;
+      } else {
+        const c = C[i], L = c.loc.start.line, from = c.range[0] - c.loc.start.column; block = [c];
+        if (!atLine.has(L)) continue;
+        fn = starts.filter(s => s.line === L && s.end === L && s.a >= from && s.b <= c.range[0] && !/[({,;?]/.test(src.slice(from, s.a)) && !/[^\s;,)}\]]/.test(src.slice(s.b, c.range[0]))).sort((x, y) => x.a - y.a)[0] || null;
+      }
+      if (!fn || taken.has(fn.a)) continue;
+      const kept = block.filter(c => !lic(c)); if (!kept.some(c => c.value.trim())) continue;
+      taken.add(fn.a); out.push({ file, line: block[0].loc.start.line, fnLine: fn.line, names: atLine.get(fn.line), P: words(kept) });
+    }
+  }
+  return (SAIDROWS = out);
+}
 // a row of about() as the hand side's key (a table's File is where the code creates it, when it does: not part of the key)
-const keyOf = r => r.Kind + '|' + r.Name + '|' + (r.Kind === 'table' || r.Kind === 'column' ? '' : r.File) + (r.Kind === 'tag' ? '|' + r.Why.replace(/^printed by /, '') : '');
+const keyOf = r => r.Kind === 'says' ? 'says|' + r.File + '|' + r.Line : r.Kind + '|' + r.Name + '|' + (r.Kind === 'table' || r.Kind === 'column' ? '' : r.File) + (r.Kind === 'tag' ? '|' + r.Why.replace(/^printed by /, '') : '');
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cfaboutw-'));
@@ -78,6 +136,39 @@ const keyOf = r => r.Kind + '|' + r.Name + '|' + (r.Kind === 'table' || r.Kind =
       (ok ? '' : ' first_diff=' + JSON.stringify(only.slice(0, 3).concat(miss.slice(0, 3)))));
     if (!r.rows.length) inconclusive.push('about ' + w.join(' ') + ' judged no row');
   }
+
+  // S1 to S5 (T0b): what the code says
+  const hasSays = db.exec("SELECT count(*) FROM sqlite_master WHERE name='CF_Says'")[0].values[0][0] ? db.exec('SELECT count(*) FROM CF_Says')[0].values[0][0] : 0;
+  let saysSame = 0, saysRows = 0;
+  for (const w of SAID) {
+    const r = AB.search({ words: w, Q }), mine = new Set(r.rows.map(keyOf)), h = hand(db, w), ms = [...mine].filter(x => x.startsWith('says|')), hs = [...h].filter(x => x.startsWith('says|')); saysRows += ms.length;
+    const only = [...mine].filter(x => !h.has(x)), miss = [...h].filter(x => !mine.has(x)), ok = ms.length > 0 && !only.length && !miss.length; if (ok) saysSame++;
+    say(`  ${ok ? 'PASS' : 'FAIL'} S1 about ${w.join(' ')}: rows=${r.rows.length} says=${ms.length} hand_says=${hs.length} only_about=${only.length} only_hand=${miss.length}` + (ok ? '' : ' first_diff=' + JSON.stringify(only.slice(0, 3).concat(miss.slice(0, 3)))));
+  }
+  if (!hasSays) inconclusive.push('this dictionary has no CF_Says row: the says kind was not judged');
+  const sh = AB.search({ words: ['floor', 'hole'], Q }), shSays = sh.rows.filter(r => r.Kind === 'says'), byNameOnly = sh.rows.filter(r => r.Kind === 'function' || r.Kind === 'tag' || r.Kind === 'table').length;
+  const saysReal = shSays.some(r => r.File === 'modeller/bonsai_kernel.js') ? 1 : 0;
+  say(`  ${saysReal ? 'PASS' : 'FAIL'} S2 about floor hole: ${byNameOnly} row(s) by a name, ${shSays.length} by what the code says; modeller/bonsai_kernel.js among them: ${saysReal ? shSays.find(r => r.File === 'modeller/bonsai_kernel.js').Name + ' · ' + shSays.find(r => r.File === 'modeller/bonsai_kernel.js').Why.slice(0, 90) : 'no'}`);
+  const st2 = AB.search({ words: ['stair', 'hole'], Q }), asFn = st2.rows.filter(r => r.Kind === 'function' && r.Name === 'stairHoles'), again = st2.rows.filter(r => r.Kind === 'says' && r.Name === 'stairHoles');
+  const once = asFn.length === 1 && again.length === 0;
+  say(`  ${once ? 'PASS' : 'FAIL'} S3 about stair hole: stairHoles as a function row ${asFn.length}, again as a says row ${again.length}`);
+  // S4 planted, through the reader itself (scripts/lib/code_says.js) with the generator's own function naming
+  const SAYS = require(path.join(ROOT, 'scripts', 'lib', 'code_says.js')), GEN = require(path.join(ROOT, 'scripts', 'gen_code_dict.js')), esp = require(paths.nodeModule('espree'));
+  const plantedSrc = ['// Copyright (c) someone', '// SPDX-License-Identifier: MIT', '// planted.js — cuts the opening a stair needs (aardvark).', '//   second header line', "'use strict';",
+    'var s = "// a quokka in a string is no comment";', '/** Cuts the hole (bandicoot).', ' *  @param {number} a */', 'function cut(a) {', '  // in the middle of a function: the zebra', '  return a;', '}',
+    '// stands above an assignment (capybara)', 'A.go = function (x) { return x; };', 'function one() { return 1; }   // beside a one-line function: giraffe', 'var t = 1;   // beside a variable: the okapi',
+    '// a block with a blank line under it: the tapir', '', 'function far() {}', ''].join('\n');
+  const past = esp.parse(plantedSrc, { ecmaVersion: 'latest', sourceType: 'script', loc: true, range: true, comment: true }), pf = [];
+  (function walk(n, p) { if (!n || typeof n.type !== 'string') return; if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(n.type)) { const name = GEN.fnName(n, p); if (name) pf.push({ name, line: n.loc.start.line, a: n.range[0], b: n.range[1] }); }
+    for (const key of Object.keys(n)) { if (key === 'loc' || key === 'range') continue; const v = n[key]; if (Array.isArray(v)) v.forEach(c => walk(c, n)); else if (v && typeof v.type === 'string') walk(v, n); } })(past, null);
+  const pr = SAYS.read(plantedSrc, past.comments, pf), has = (w, kind, fn) => pr.some(r => r.text.includes(w) && r.kind === kind && r.fn === fn), none = w => !pr.some(r => r.text.includes(w));
+  const PS = [['a header is one row, two lines', has('aardvark', 'file', '') && pr.find(r => r.kind === 'file').text.includes('second header line')], ['a doc block above a function', has('bandicoot', 'function', 'cut')],
+    ['a line comment above an assignment of a function', has('capybara', 'function', 'A.go')], ['a comment beside a one-line function', has('giraffe', 'function', 'one')],
+    ['a string, a licence line, a comment inside a function, beside a variable and over a blank line: no row', none('quokka') && none('Copyright') && none('zebra') && none('okapi') && none('tapir') && pr.length === 4]];
+  let saysPlanted = 0; for (const [what, ok] of PS) { if (ok) saysPlanted++; say(`  ${ok ? 'PASS' : 'FAIL'} S4 planted: ${what}`); }
+  // S5 red: the same dictionary with CF_Says emptied
+  let saysRed = 0; if (hasSays) { const e2 = new SQL.Database(fs.readFileSync(dict)); e2.run('DELETE FROM CF_Says'); const r0 = AB.search({ words: ['floor', 'hole'], Q: require(path.join(__dirname, '..', 'query.js')).on(e2) }).rows.filter(r => r.Kind === 'says').length; e2.close();
+    saysRed = r0 === 0 && shSays.length > 0 ? 1 : 0; say(`  ${saysRed ? 'PASS' : 'FAIL'} S5 red: with CF_Says emptied, about floor hole gives ${r0} says row(s); with it ${shSays.length}`); }
 
   // A2 the real case, and the red control
   const real = AB.search({ words: ['storey', 'floor'], Q }), first = AB.cut(real.rows).shown.slice(0, 20);
@@ -142,9 +233,9 @@ const keyOf = r => r.Kind + '|' + r.Name + '|' + (r.Kind === 'table' || r.Kind =
 
   db.close(); st.close(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (x) { /* temp */ }
   const tipoffs = (caught === P.length ? 1 : 0) + (ctxOk ? 1 : 0), ranked = realOk && ordered === PAIRS.length;
-  const ok = same === PAIRS.length && ranked && termOk && editorOk && factsOk && emptyOk && tipoffs === 2 && red === 1 && noiseOk && unnamed > 0;
+  const ok = same === PAIRS.length && ranked && termOk && editorOk && factsOk && emptyOk && tipoffs === 2 && red === 1 && noiseOk && unnamed > 0 && saysSame === SAID.length && saysReal === 1 && once && saysPlanted === PS.length && saysRed === 1;
   const verdict = inconclusive.length ? 'INCONCLUSIVE' : ok ? 'PASS' : 'FAIL';
   inconclusive.forEach(x => say('  §ABOUT_W_INCONCLUSIVE ' + x));
-  say(`§ABOUT_W words=${PAIRS.map(p => p.join('+')).join(',')} rows=${total} same_as_hand_sql=${same}/${PAIRS.length} writers_of_named_tables=${unnamed} ranked=${ranked ? 'Y' : 'N'} tipoffs=${tipoffs}/2 noise_pct=${pct == null ? '-' : pct.toFixed(1)} planted=${caught}/${P.length} red=${red}/1 verdict=${verdict}`);
+  say(`§ABOUT_W words=${PAIRS.map(p => p.join('+')).join(',')} rows=${total} same_as_hand_sql=${same}/${PAIRS.length} writers_of_named_tables=${unnamed} ranked=${ranked ? 'Y' : 'N'} tipoffs=${tipoffs}/2 noise_pct=${pct == null ? '-' : pct.toFixed(1)} planted=${caught}/${P.length} red=${red}/1 says_same=${saysSame}/${SAID.length} says_rows=${saysRows} says_real=${saysReal}/1 once=${once ? 'Y' : 'N'} says_planted=${saysPlanted}/${PS.length} says_red=${saysRed}/1 verdict=${verdict}`);
   process.exit(verdict === 'PASS' ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

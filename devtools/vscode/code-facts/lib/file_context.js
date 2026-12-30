@@ -128,6 +128,10 @@ function build(root, rel, deps) {
   }
   L.push('');
 
+  // JASAD U1: the concepts this file belongs to (devtools/code-facts/concepts.js: a concept row names it, or it writes one of a concept's tables). Said only when there is one.
+  try { const CN = require(path.join(root, 'devtools', 'code-facts', 'concepts.js')); facts.concepts = deps.dict && deps.dict.ok && CN.has(deps.dict.Query) ? CN.contextLines(deps.dict.Query, rel) : null; } catch (e) { facts.concepts = null; }
+  if (facts.concepts && facts.concepts.length) { L.push('## CONCEPTS: the chains this file is part of', ''); facts.concepts.forEach(x => L.push(x)); L.push(''); }
+
   L.push('## Not in this block', '');
   L.push('Who owns this file, which witnesses prove it, and which project rules apply: those indexes do not exist yet (design parts D and E).');
   // JASAD T0: the last section: the five nearest names of OTHER files (devtools/code-facts/about.js related(), given by the caller)

@@ -146,10 +146,12 @@ follows these lines as it follows any project rule; a person follows them for th
 
 **1. Look before you change.**
 ```
-node devtools/code-facts/code-facts.js about <noun> [<noun>]       # what we already have: tables, EVERY function that writes them (whatever its name), § tags, witnesses
+node devtools/code-facts/code-facts.js about <noun> [<noun>]       # what we already have: tables, EVERY function that writes them (whatever its name), § tags, what a file's header or the comment above a function SAYS (rows `says`), witnesses
 node devtools/code-facts/code-facts.js context <file>              # what the indexes say about the file
 node devtools/code-facts/code-facts.js impact <file> <function>    # what you must re-check if you change it
+node devtools/code-facts/code-facts.js q @concepts-of <file>       # the concepts (a room, a storey, a grid) whose chain this file is part of; q @concept room = the whole chain, from the source's category to the witnesses
 ```
+A lane keeps a concept's chain as rows of a tracked `concepts.json` (`{stages, rows: [{concept, stage, kind, name, where, note}]}`); the dictionary reads every such file (`CF_Concept`), and `impact --changed` names the concepts of your change.
 
 **2. Check before you push.** Run `code-facts check --ci`: it runs CI's own fast checks (the steps of the `fast-checks` job, read from `.github/workflows/ci.yml` itself, so
 the list cannot drift; the browser job cannot be run locally). A few minutes under `nice`; each step's output is in `logs/ci_local/`; `--list` shows the steps and what it skips, `--only <name>` / `--from <nn>` narrow it.
@@ -199,8 +201,8 @@ statements in use). Without a rule for it in the dictionary, added in the same p
 shapes, most used first; `--insert 1` prints one to paste, and the add-on's *Code Facts: Insert a read / write of a table…* puts it at the cursor) · `code-facts ratchet --gate`, on main and in CI (the dictionary must not read less after your change; a worse number is accepted only with
 `--accept <name> --why "<reason>"`).
 
-**5. Ask before you write, and paste the answer.** A pull request that changes app code (the apps and `common/`) carries what these say about it. Until a `code-facts review` verb exists,
-paste the lines of `broken`, `contract` and `advise` of each changed file.
+**5. Ask before you write, and paste the answer.** A pull request that changes app code (the apps and `common/`) carries what these say about it: paste the rows of
+`code-facts review --md` (the review of your branch as rows: it holds what `broken`, `contract` and `advise` say of each changed file) and the `§IMPACT_GATE` line.
 *Why: a run of merged changes passed every gate, and what it missed was in no gate's sight: nobody had been shown that.*
 
 **6. A file the tools cannot read is said, not worked around.** If `advise` answers "not a file of …", or a statement is `UNKNOWN` or `DYNAMIC`, the pull request says so in one line and names the

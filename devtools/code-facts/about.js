@@ -5,15 +5,16 @@
 // ISSUE: "what do we already have about <word>?" had no answer: a text search for a name stops at the names that say the word, and the function that
 //   writes the data under another name (rows of a general table) is missed, then re-invented.
 // WHAT:  a search of the Code Dictionary (the CF_ tables, through Query), not of the text. about({ words, app, Q | dict }) -> rows
-//   Kind | Name | File | Line | Why | Uses, in the order fact, table, column, writes, tag, function, witness. A word matches a PIECE of a name
+//   Kind | Name | File | Line | Why | Uses, in the order fact, table, column, writes, tag, function, says, witness. A word matches a PIECE of a name
 //   (storey_elevation, detectStoreys, §STOREY_DATUM_FLOOR all hold "storey"); singular / plural only as the dictionary itself writes them.
-//   `writes` = every function that writes a found table, whatever its own name. related() is the five-row form `context` ends with; askFirst()
+//   `writes` = every function that writes a found table, whatever its own name. `says` (T0b) = a file whose header, or a function whose comment directly above it, holds every word
+//   (CF_Says, scripts/lib/code_says.js): what the code says it does, for the code whose NAME does not hold the words; a place a row above already names is not listed twice. related() is the five-row form `context` ends with; askFirst()
 //   is advise's `ask-first` rule. ONE lib: the verb `code-facts about`, the add-on's command, `context` and `advise` call it. Read-only.
 'use strict';
 const fs = require('fs'), path = require('path');
 const COLS = ['Kind', 'Name', 'File', 'Line', 'Why', 'Uses'];
-const KINDS = ['fact', 'table', 'column', 'writes', 'tag', 'function', 'witness'];
-const CAP = { fact: 10, table: 6, column: 6, writes: 12, tag: 8, function: 12, witness: 5 };   // rows of a group shown without --all
+const KINDS = ['fact', 'table', 'column', 'writes', 'tag', 'function', 'says', 'witness'];
+const CAP = { fact: 10, table: 6, column: 6, writes: 12, tag: 8, function: 12, says: 8, witness: 5 };   // rows of a group shown without --all
 
 /** The pieces of a name, lower case: split on what is not a letter or digit and at camel-case steps. */
 function pieces(name) {
@@ -49,7 +50,10 @@ function load(Q) {
   const byTable = new Map(); for (const a of access) { if (!byTable.has(a.TableName)) byTable.set(a.TableName, []); byTable.get(a.TableName).push(a); }
   const vocab = new Set(); [functions, tags].forEach(l => l.forEach(x => x.P.forEach(p => vocab.add(p))));
   tables.forEach(t => { t.NP.forEach(p => vocab.add(p)); t.cols.forEach(c => c.P.forEach(p => vocab.add(p))); });
-  const D = { tables, byTable, functions, tags, vocab };
+  // T0b: what the code says (a dictionary built before T0b has no such table: then there is no `says` group)
+  let says = []; try { says = all('CF_Says', ['File', 'Line', 'FunctionName', 'FunctionLine', 'Kind', 'Text']); } catch (e) { says = []; }
+  const saidVocab = new Set(vocab); says.forEach(x => { x.P = new Set(pieces(x.Text)); x.P.forEach(p => saidVocab.add(p)); });
+  const D = { tables, byTable, functions, tags, vocab, says, saidVocab };
   CACHE.set(Q, D); return D;
 }
 /** The quoted values the statements on a table name ('IfcBuildingStorey', 'STC\_%'), as pieces. */
@@ -122,6 +126,18 @@ function search(o) {
     rows.push(...fns.map(f => row('function', f.Name, f.File, f.Line, 'its name', calls.get(f.File + '|' + f.Name) || 0)).sort((a, b) => b.Uses - a.Uses || (a.File < b.File ? -1 : a.File > b.File ? 1 : a.Line - b.Line)));
   }
 
+  // T0b what the code SAYS: a header or a comment above a function that holds every word, where no row above names that function already. Headers first; then the words early in the text first.
+  if (D.says.length) {
+    const WS = words.map(w => formsOf(w, D.saidVocab)), named = new Set(rows.filter(r => r.Kind === 'function' || r.Kind === 'writes').map(r => r.File + '|' + r.Name));
+    rows.filter(r => r.Kind === 'fact' || r.Kind === 'tag').forEach(r => named.add(r.File + '|' + (r.Kind === 'fact' ? r.Uses : r.Why.replace(/^printed by /, ''))));
+    const early = x => { const P = new Set(pieces(x.Text.slice(0, 80))); return WS.filter(f => holds(P, f)).length; };
+    const snip = x => { const low = x.Text.toLowerCase(); let at = -1; for (const f of WS) for (const w of f) { const i = low.search(new RegExp('(?:^|[^a-z0-9])' + w.replace(/[^a-z0-9]/g, ''))); if (i >= 0 && (at < 0 || i < at)) at = i; }
+      const from = at > 40 ? x.Text.lastIndexOf(' ', at - 30) + 1 : 0; return (from ? '…' : '') + x.Text.slice(from); };
+    rows.push(...D.says.filter(x => holdsAll(x.P, WS) && inApp(app, x.File) && !(x.Kind === 'function' && named.has(x.File + '|' + x.FunctionName)))
+      .sort((a, b) => (a.Kind === 'function') - (b.Kind === 'function') || early(b) - early(a) || (a.File < b.File ? -1 : a.File > b.File ? 1 : a.Line - b.Line))
+      .map(x => row('says', x.Kind === 'file' ? path.basename(x.File) : x.FunctionName, x.File, x.Kind === 'file' ? x.Line : x.FunctionLine, (x.Kind === 'file' ? 'its header: ' : 'its comment: ') + snip(x), '')));
+  }
+
   // the witnesses that name the files of the rows above (or whose own name holds the words)
   const files = new Set(rows.map(r => r.File).filter(Boolean)), wit = new Map();
   for (const p of new o.Q('CF_WitnessProof').setSelectColumns('WitnessFile', 'File', 'Strength').list()) {
@@ -134,7 +150,7 @@ function search(o) {
   rows.push(...[...wit.values()].sort((a, b) => b.own - a.own || b.proves.size - a.proves.size || n(b) - n(a) || (a.file < b.file ? -1 : 1))
     .map(e => row('witness', path.basename(e.file), e.file, '', e.proves.size ? 'proves ' + [...e.proves][0] : n(e) ? 'names ' + [...e.names][0] : 'its name', n(e))));
   out.rows = rows;
-  if (!rows.length) out.why = 'nothing in the dictionary is named by ' + words.join(' + ');
+  if (!rows.length) out.why = 'nothing in the dictionary is named by ' + words.join(' + ') + (D.says.length ? ', and no header or comment above a function says it' : '');
   return out;
 }
 
