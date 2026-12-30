@@ -160,6 +160,8 @@ superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the l
 - `systemd-run -E` of an UNSET variable sets it empty: test a switch by its value, not by its presence.
 - Agents: Sonnet by default, two builders at most, only on the owner's word. One push at the close, after
   `node devtools/code-facts/code-facts.js check --ci` passes locally. RvtIO only through `rvtio_nonet.sh`.
+- Disk (2026-12-30): once a run's result is written in this file or the log, its bulky outputs go (dumps, output IFCs,
+  build targets); scores, logs, scripts, notes, patches, reader binaries, referee files and inputs stay. List before deleting.
 - The referee: Revit 2026.1's own exports of 19 models (7 Jebel, 12 public Autodesk samples), Reference View
   and Design Transfer View, `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; scripts `runs/board_twin/`.
 
