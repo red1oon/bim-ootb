@@ -2135,3 +2135,32 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **No "came from a .rvt" branch:** an IFC file with the same curves draws the same.
 - **Witness W-SITE-LINES-OPEN** (`modeller/tests/witness_site_lines_open.js`): SO1 every end by hand sum and colour; SO2 the same file 500 km away keeps the lines beside a body; SO3 a file without them: every table equal; SO4 the real page, open, next building, Clear. RED: the route without the reader.
 - **Result, same day: PASS, all four and the red.** Not done: a Viewer database or IFC exported FROM the Modeller does not carry the lines yet (with the grid table's loss, roadmap D 14).
+
+## §RVT-FILM-HARD-SHAPES — PLAN 2026-12-30, for the owner to read before anything is built (his four messages: §RVT-FILM-INSIDE-OUT)
+**One idea:** the shapes a converter leaves as a box, or leaves out, standing in the Modeller as they stand in Revit. A grand show, no lesson. Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
+| beat | on screen | the one figure |
+|---|---|---|
+| 1 open | the architecture file opened in the Modeller, the ribbon layout on, not spoken of | the file's own size and time, read from the take |
+| 2 the great roof | before: a grey box; now; close along its edge | 74 m, 989,967 triangles, 51 mm off Revit's body at most |
+| 3 the roof's edge | the same three steps | 76 m, 5.7 mm |
+| 4 the tower | one face of 9 mm held back 40 m | 40 m, 6.9 mm |
+| 5 the upper floor's enclosure | before and now | 45 m, 5.8 mm |
+| 6 the solar cables | close, on the roof | 43 m, 14.9 mm |
+| 7 the site | empty ground, then kerbs, bays and planting | 13,439 lines, 611 hatched patches |
+| 8 the structure | its own file, one close look | read from the take |
+| 9 a small change | one part changed, the difference in material and labour | read from the take |
+| 10 Revit beside ours | the swipe, on Revit's own frames, captioned as Revit's | the outline agrees on 100 % of the building's pixels, three frames |
+| 11 what is not there yet | HAVE / PART / NOT YET: two small boxes on the roof, some walls, the drawing set | counts from §5 of the lane file |
+| 12 thanks | the two BIM engineers, and rvt-rs by name | |
+- **Pipes, ducts and electrical are left out:** the Modeller holds architecture and structure (owner 2026-12-26, "MEP unchanged"). Measured: a file of services alone opens there, its parts are listed, and nothing is drawn. They were in the last film, in the Viewer.
+- **Measure before building:** beat 9 on this building (`edit_delta_ui.js`, never run on it); the black-line pass is the Viewer's (`common/model_edges.js`), so beat 10 is the Viewer's canvas unless the Modeller gets it.
+- **Before it leaves this machine:** outside views only, the reference caption, no file names; he decides.
+
+### ▶ CLOSE 2026-12-30 (fifth session of the day): read this, then `RVT_LANE.md` §5 and §6
+- **The red CI, three causes.** (1) The three pushes: `internal/APP_SURFACE.md` is a line-number index and `viewer/` had moved under it: `node scripts/gen_app_surface.js`. (2) Hidden behind it, since CI stops at the first red step: the new table
+  `element_curves` was in no `questions.json`, and its save was counted as a new hand-written one. (3) The three `rvt-vault` tags: GitHub had no Mac runner free for 15 minutes; run again, all green. **So before a push of this lane: `gen_app_surface`, `gen_code_dict --app <app> --declare` for a new table, `code-facts ratchet --gate`.**
+- **A wrong diagnosis of the session before, corrected:** the canvas trial did not "time out on a busy machine". An IFC over 100 MB gets the large-file dialog, and the trial never answered it, so it photographed the default building. Answered, it passes.
+- **Canvas with hatches and grey, three frames:** outline 100 %; black lines 94.5 %, ours that are Revit's 78.0 % (frame 180, our shaded side is darker: 61.5 %); site ink 95.8 % covered, 93.2 % of ours on it.
+- **In the Modeller (each file opened alone):** architecture 1,589 parts and 153,381 site strokes; structure 4,022 parts; the three service files draw nothing, by the rule above.
+- **The two boxes left on the great roof: one look, no patch.** Cables: three faults at once (an incomplete trim perimeter, a needle triangle, a Hermite face outside the repair). Loudspeaker: an edge refinement that lands on the other branch.
+- **Next:** the film, once he has read the plan above. Side tree `/tmp/wt-rvt-sitelines` was for the Modeller part only.
