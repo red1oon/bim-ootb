@@ -3,7 +3,7 @@
 //
 // # ⚠ DO NOT REMOVE — WITNESS W-IMPACT-GATE (bim-compiler prompts/JASAD_ROADMAP.md letter Y, Y1 + Y3). Read the log after every run: exit code is not evidence.
 // Verdict line: §IMPACT_GATE_W pass= fail= verdict=PASS|FAIL.
-// PROVES: devtools/code-facts/gate.js Y1 the gate and Y3 the runner, witness_kit/results.js a record states its tree
+// PROVES: devtools/code-facts/gate.js Y1 the gate and Y3 the runner, witness_kit/results.js a record states its tree, tests/run_nightly_heavy.js the night's runner
 // ISSUE THIS PROVES OR DISPROVES: a change merged with its witnesses listed and none run (bim-ootb #4387: 45 listed, 0 run, "INCONCLUSIVE", merged, a published guide broken);
 //   and a witness started without the repo's module path was read as a broken module.
 // POPULATION: a temp folder with three "app" files and planted witnesses, a temp record store. The gate is given the rows impact.js changed() would give.
@@ -44,6 +44,31 @@ const wit = (name, body) => { put('app/tests/witness_' + name + '.js', "require(
   // K2: a witness the runner starts in its gate mode must not remove a folder of the checkout. The guide's witness did (bim-ootb #4393): its clean-up of the download folder ran on modeller/tools.
   { const src = fs.readFileSync(path.join(ROOT, 'modeller', 'tests', 'witness_proposer_guide.js'), 'utf8'), rm = src.split('\n').filter(l => /fs\.rmSync\(dir\b/.test(l)), tools = fs.readdirSync(path.join(ROOT, 'modeller', 'tools')).length;
     chk('K2 the guide\'s witness removes only the folder it made for the download, never this checkout\'s (in --local its folder is modeller/tools)', rm.length === 1 && /^\s*if \(!LOCAL\) fs\.rmSync\(dir\b/.test(rm[0]) && tools > 20, 'clean-up lines=' + rm.length + ' guarded=' + (rm.length === 1 && /if \(!LOCAL\)/.test(rm[0])) + ' files in modeller/tools=' + tools); }
+  // N: CI-NEXT item 1 (bim-ootb #4467). A witness left to the night is listed, never blocks by being unrun, and still blocks when it was run here and did not pass.
+  { const slow = wit('slow', "console.log('§ZZ n=1 verdict=FAIL'); process.exitCode = 1;"), rowsN = [{ Witness: slow, Strength: 'PROVES' }], list = () => put('tests/nightly_heavy.json', JSON.stringify({ witnesses: [{ file: slow, seconds: 200 }] }));
+    g = GT.gate({ root: repo, rows: rowsN, functions: fns });
+    chk('N1 RED with no list, an unrun slow witness blocks (MISSING)', g.stats.verdict === 'BLOCKED' && g.stats.missing === 1 && g.stats.nightly === 0, st(g) + ' | ' + GT.line(g.stats));
+    list(); g = GT.gate({ root: repo, rows: rowsN.concat({ Witness: ok, Strength: 'PROVES' }), functions: fns }); const before = st(g);
+    const g1 = GT.gate({ root: repo, rows: rowsN, functions: fns });
+    chk('N2 listed and unrun: NIGHTLY, not blocking and not a PASS; beside it an unlisted stale witness still blocks', g1.stats.verdict === 'NOT-JUDGED' && g1.stats.nightly === 1 && g1.rows[0].Command === '' && g.stats.verdict === 'BLOCKED' && g.stats.stale === 1 && /nightly=1 /.test(GT.line(g.stats)), before + ' | ' + GT.line(g1.stats));
+    await GT.run({ root: repo, witnesses: [slow], tree: GT.tree(repo, fns.map(f => f.file)) }); g = GT.gate({ root: repo, rows: rowsN, functions: fns });
+    chk('N3 RED a listed witness that was run on this tree and failed blocks', g.stats.verdict === 'BLOCKED' && g.stats.not_pass === 1 && g.stats.nightly === 0, st(g) + ' | ' + GT.line(g.stats));
+    put('app/a.js', 'function f() { return 12; }\n'); g = GT.gate({ root: repo, rows: rowsN, functions: fns });
+    chk('N4 after a further edit that run is of another tree: NIGHTLY again', g.stats.verdict === 'NOT-JUDGED' && g.stats.nightly === 1, st(g));
+    // the night's runner, on a planted list: a PASS, a FAIL and one that judged nothing, records in its own folder
+    const own = path.join(tmp, 'night'), planted = path.join(tmp, 'heavy.json'), rel = f => path.relative(ROOT, path.join(repo, f)).split(path.sep).join('/'), quiet = wit('quiet', 'process.exitCode = 0;');
+    fs.writeFileSync(planted, JSON.stringify({ witnesses: [ok, bad, quiet].map(f => ({ file: rel(f), cwd: rel('app'), seconds: 1 })) }));
+    const x = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tests', 'run_nightly_heavy.js'), '--list', planted], { encoding: 'utf8', env: Object.assign({}, process.env, { BIM_WITNESS_CACHE: own }) }), out = x.stdout.split('\n');
+    const has = re => out.some(l => re.test(l));
+    chk('N5 the night runner: one line per witness (PASS, FAIL, SKIP for no verdict), its summary FAIL, exit 1', has(/^PASS  witness_ok /) && has(/^FAIL  witness_bad /) && has(/^SKIP  witness_quiet .*NO-VERDICT/) && has(/^§NIGHTLY_HEAVY listed=3 pass=1 fail=1 not_judged=1 .*verdict=FAIL$/) && x.status === 1 && fs.readdirSync(own).some(f => /witness_ok\.js\.json$/.test(f)), 'exit=' + x.status + ' | ' + out.filter(Boolean).join(' / ').slice(0, 500)); }
+  // the repo's own list: every row a file on disk that states a verdict, none already run by the Modeller suite, one name each (the nightly tells them apart by name)
+  { const H = JSON.parse(fs.readFileSync(path.join(ROOT, GT.NIGHTLY), 'utf8')), W = H.witnesses, names = W.map(w => path.basename(w.file));
+    const suite = /^witness_(dxf_.*|ifc_valid|ifc_open_one|viewer_db_export|walked_export|format|standards_pack|ids|reg_report|reg_report_ui|info_dxf2bim)\.js$/;
+    // a witness may print its verdict through a helper it requires (e2e_harness, _kit, witness_kit/contract): the text of those is read too
+    const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
+    const text = f => { const s = read(f), helpers = [...s.matchAll(/require\(['"](\.{1,2}\/[^'"]+)['"]\)/g)].map(m => path.resolve(path.dirname(f), m[1])); return [s].concat(helpers.map(h => read(h) || read(h + '.js'))).join('\n'); };
+    const off = W.filter(w => { const s = read(path.join(ROOT, w.file)) && text(path.join(ROOT, w.file)); if (!s) return true; return !/verdict=|_VERDICT/.test(s) || !(w.seconds > H.over_s) || suite.test(path.basename(w.file)) || !fs.existsSync(path.join(ROOT, w.cwd)); });
+    chk('N6 the repo\'s list: each row on disk, with a verdict of its own, over ' + H.over_s + ' s, not of the Modeller suite, no name twice', W.length > 0 && !off.length && new Set(names).size === names.length, 'rows=' + W.length + ' seconds=' + W.reduce((a, w) => a + w.seconds, 0) + ' off=' + off.map(w => w.file).join(',')); }
   const K = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'known_red.json'), 'utf8')), noReason = K.rows.filter(x => !x.reason || !x.since || !fs.existsSync(path.join(ROOT, x.witness)));
   chk('K1 the repo\'s known reds: each with a reason, a date and a file on disk; no more than the count allowed', K.rows.length <= K.max && !noReason.length, 'rows=' + K.rows.length + ' max=' + K.max + ' without reason / date / file=' + noReason.length);
 })().catch(e => { fail++; console.log('§IMPACT_GATE_W FAIL ERROR | ' + String(e.stack).slice(0, 600)); }).then(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the janitor takes it */ } console.log('§IMPACT_GATE_W pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE')); process.exit(fail ? 1 : 0); });
