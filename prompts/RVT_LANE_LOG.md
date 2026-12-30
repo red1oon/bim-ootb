@@ -1486,3 +1486,44 @@ read on 2026-12-23. The grid-line difference is not an element of the board.
 **So the release of the referee is not a cause of the gap** (9 of 14,265). And a candidate is withdrawn by it: the
 16 rooms of Architecture that differ from Revit's figure were put down to "Revit 2026 recomputed the rooms"; the 2025
 export gives the same cell and the same volume cell for all 97 spaces, so the upgrade did not make that difference.
+
+### §RVT-IMPORT-SYMBOL RESULT (measure by a builder, read back by the lead from its logs) and SPEC (not built)
+Run folder: private `runs/import_symbol/` (`NOTE.txt`; `run2.log` holds the main lines). No product change, no git
+change; the study tree's diff is the same before and after. Control (a door and an alarm device our reader draws):
+decoded with the board's own triangle counts (12 and 504): PASS, so the procedure can see a drawn family.
+**Answer: the existing saved-graphics path DOES decode the site drawing's record.** The symbol's closure is 633 graphics
+records (7.3 MB), none missing, none refused at the record level.
+| | reader as it stands | scaled blocks walked by their saved matrix (trial, in the probe only) | Revit's facts |
+|---|---|---|---|
+| solids with faces | 1,646 | 1,707 | 1,707 |
+| faces reached | 4,107 | 4,168 | 4,168 |
+| faces that decode | 4,087 | 4,148 | |
+| meshes | 2 | 2 | 2 |
+All 4,168 faces are planes; Revit states volume 0 for the solids: flat sheets, not closed bodies. Curves: the builder
+counts 13,444 as Revit does (not re-read by the lead); the reader leaves curves out by design.
+**Why it is not drawn today, three stops in this order (file:line in the study tree at `ba1790f9`):**
+0. Never admitted: elements come from a scan by built-in category (`src/research/partition_element_records.rs:535`,
+   79 categories); Revit gives an imported drawing a category of its own, outside that range; the walker's class list
+   has `FamilyInstance`, no `ImportInstance`. The skip list in `family_revolutions.rs` is not the cause.
+1. "scaled instance mode is not qualified" (`native_graphics_traversal.rs:623`): 102 evenly scaled nested blocks refused;
+   cost 61 solids, 61 faces. Control: with the scale stripped the box misses (0.66 ft in z, 728 ft in y on the curves).
+2. Bad outlines, the one that matters: 20 faces refused (11 "boundary sample was discarded by triangulation",
+   `native_saved_mesh.rs:283`, the outline crosses itself on 10; 9 "triangulated area mismatch"). One bad face drops its
+   whole solid, and the two solids hit hold 122 and 1,078 faces: 1,200 faces go though 1,180 decode alone. The builder
+   puts the drawable area at 32,655 ft2 as it stands and 213,830 of Revit's 220,238 ft2 if a bad face did not drop its solid.
+**How common (index only):** `ImportInstance` records on the seven private models: 970; 965 belong to a view, 5 to the
+model: Revit's four (one each on four models) and one empty import Revit does not list. The public S08 holds none.
+Two of the four are mostly curves (286 solids, 13,565 curves): faces alone will show little there.
+**SPEC, in the reader only (layer 2; no import or Viewer branch):**
+(a) Admit a model-wide import instance by class (not by category): owner view none, its own graphics box not empty, the
+primary-design-option rule as for others; placement, symbol and level are already in its own records. Its own class
+and Find layer (a geographic element is the builder's suggestion, not measured).
+(b) For import owners only, walk an evenly scaled, unmirrored nested block by its saved matrix; uneven or mirrored
+stays refused; family instances keep today's refusal.
+(c) For import owners only, a refused face is left out alone and COUNTED ("n of m faces refused" on its own line, as
+rule 12); its solid keeps the rest. (d) Never a box: if nothing decodes, the element is written with no body.
+Controls that can fail: faces 4,168 = 4,148 drawn + 20 stated; the box with the scale stripped must miss; exactly one
+drawing admitted on each of the four models and none on the other three; a family instance with a scaled part still
+refuses; every other element's row on the 19 boards unchanged; an IFC-only building identical before and after.
+Open: whether the drawn faces are the roads or other fills; how faces get their colour (one render style, no
+material); the curves (most of two models' drawings) are a separate decision; the reader itself was not run with this.

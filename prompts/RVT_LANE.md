@@ -121,7 +121,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
 **B. What Revit shows and its export leaves out**
-7. The imported CAD drawing (a site's roads): drawn from its symbol's saved graphics (§RVT-IMPORT-SYMBOL).
+7. The imported CAD drawing (a site's roads): measured, it decodes; SPEC written, three stops named (§RVT-IMPORT-SYMBOL).
 8. Design options and phases on saves of 2024 and later (872 extra elements on one sample; upstream's code).
 9. Toposolid (2 of 10), mass floors, a linked model's own placement. Board rules: notes and lines set aside, labels.
 **C. The drawing set** (owner: "the 2D is done on IFC. If cross learn and use that be good")
@@ -209,7 +209,7 @@ drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B); the concept m
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
 | §RVT-UBUNTU-REBASE · §RVT-REF-BOARD (b) | back on Ubuntu: 19 of 19 equal Windows (50,130) · 8 held-out samples 95.3 % right |
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
-| §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · its shape is in the file |
+| §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
