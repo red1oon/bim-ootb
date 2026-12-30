@@ -11,7 +11,7 @@
   "revit_refused"
  ],
  "engine_pins": {
-  "rvtio": "14db78c",
+  "rvtio": "6494e15",
   "rvt-rs": "v0.31.0@1778255"
  },
  "registry_sources": [
@@ -123,20 +123,146 @@
   },
   {
    "op_kind": "GEOM_PARAM",
-   "element_class": "IfcDoor",
-   "param": "ALL_MODEL_MARK|ALL_MODEL_INSTANCE_COMMENTS",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "ALL_MODEL_MARK",
+   "revit_release": "2024",
    "engine": "rvtio",
-   "status": "engine_refuses",
+   "status": "two_reader_proven",
    "evidence": [
     {
-     "witness": "fair sweep: 0 accepted on this class in the measured files (group membership / more than one project record / class not verified)",
-     "verdict": "REFUSED",
-     "ref": "prompts/MODELLER_MASTER.md §RVT-WRITE-NUMERIC",
-     "date": "2026-12-16"
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2024, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
     }
    ],
-   "note": "RvtIO refused every measured try on this class, with its own reasons: not written.",
-   "since": "2026-12-16"
+   "note": "Wall Mark: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2024 files. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2024",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2024, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "Wall Comments: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2024 files. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcDoor|IfcWindow",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2024",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2024, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "Door and window Comments: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2024 files. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "ALL_MODEL_MARK",
+   "revit_release": "2026",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2026, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "Wall Mark: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2026 files. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWall|IfcWallStandardCase",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2026",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2026, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "Wall Comments: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2026 files. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcDoor|IfcWindow",
+   "param": "ALL_MODEL_INSTANCE_COMMENTS",
+   "revit_release": "2026",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2026, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "Door and window Comments: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2026 files. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcWindow",
+   "param": "ALL_MODEL_MARK",
+   "revit_release": "2026",
+   "engine": "rvtio",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "the sweep of 2026-12-31 (RvtIO 0.11.0, public files saved by Revit 2026, an even sample of 5 a class a file, one edit a file): 5 of 5 written, read back by rvt-rs with the value asked for, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "Window Mark: written by RvtIO 0.11.0 and re-read by rvt-rs on Revit 2026 files.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_PARAM",
+   "element_class": "IfcDoor",
+   "param": "ALL_MODEL_MARK",
+   "engine": "rvtio",
+   "status": "untested",
+   "evidence": [
+    {
+     "witness": "RvtIO 0.11.0 reads the Mark of 434 of 434 doors as Revit showed them (read-out of 2026-12-21); one door's Mark written, that one Mark changed of 45,375 read; format gate PASS",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "RvtIO 0.11.0 writes a door's Mark where Revit reads it; our reader does not show that Mark yet, so the page would hide the number it replaces: listed, not written, until the reader shows it.",
+   "since": "2026-12-31"
   },
   {
    "op_kind": "GEOM_PARAM",

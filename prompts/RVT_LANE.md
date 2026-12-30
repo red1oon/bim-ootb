@@ -146,7 +146,7 @@ judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands 
 the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
 **F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
 The gap in one list: §RVT-SAVE-BACK-GAP. The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
-files of ours it opens. Prepared here to the last step; he says when. W6 is READY; W8 in part (§RVT-W8-PIPE-DUCT). Next: a run with its fittings, W11's pin, W7.
+files of ours it opens. Prepared here to the last step; he says when. W6 is READY; W8 in part (§RVT-W8-PIPE-DUCT); W1 closed (§RVT-RVTIO-0110). Next: show a door's Mark; a run with its fittings.
 **Waiting on the owner (none blocks A):** the held upstream texts, one at a time (first: design options, after 0006 and 0009 are in). Closed 2026-12-30: the reader keeps
 the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post for a small slip that leaves numbers and conclusion true.
 **Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
@@ -209,7 +209,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT | what goes back, what does not · tasks for Revit days · a wall moves with its openings · a pipe or duct moves |
+| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -RVTIO-0110 | what goes back · tasks for Revit days · walls, pipes, ducts move · the pin |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |

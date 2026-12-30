@@ -1704,7 +1704,7 @@ the difference and need no further turn. J = a file we wrote, which Revit opens 
 passed both readers and the format gate here. An item not ready the day he goes stays home: no work is done at that desk that could be done here.
 | # | item | to do here first | what only Revit can say |
 |---|---|---|---|
-| W1 | O: door Mark. Revit shows one on 434 of 434 doors of a file, our reader finds 0, and ours written was kept but not shown | the search in the kept Revit pairs | the same file after ONE door's Mark is typed in Revit |
+| W1 | CLOSED 2026-12-31 without Revit (§RVT-RVTIO-0110). Was: O: door Mark. Revit shows one on 434 of 434 doors of a file, our reader finds 0, and ours written was kept but not shown | the search in the kept Revit pairs | the same file after ONE door's Mark is typed in Revit |
 | W2 | O: wall stretched, wall base and top offset and height set (the writer accepts 0 of 110 height edits) | locate the fields as far as the kept pairs allow | one save an act |
 | W3 | O: a joined corner edited, a grid line moved, a level's height set | pick the public file: it must hold a grid | one save an act |
 | W4 | O: an element rotated 90 degrees; one moved to another level | as W2 | one save an act |
@@ -2153,7 +2153,7 @@ Source: `modeller/rvt_write_capability.json` (the one table that decides); its j
 2. **Beams, floors, roofs, fittings:** no kind of edit is written. A straight pipe's or duct's MOVE goes back since 2026-12-31, alone, on files of Revit 2025 and 2026 (§RVT-W8-PIPE-DUCT); its stretch, turn and delete do not.
 3. **Move, change of type and delete on any other class** (W8), and all of them on files saved by Revit 2025 and 2026 (W9): the proofs are on 2024, but for the two rows of 2025 above.
 4. **New things drawn here** (wall, floor, roof, column, beam, stair, opening): not written. By decision 10 Revit creates; the way out is IFC.
-5. **A door's Mark** (written, and Revit goes on showing the old one: the place it reads is not found, W1), a level, a grid line, a join (W3).
+5. **A door's Mark** (its place is found and RvtIO 0.11.0 writes it, §RVT-RVTIO-0110; closed on our page until our reader shows the old one), a level, a grid line, a join (W3).
 6. Workshared and cloud files are refused, by decisions 4 and 7.
 **What can be done here without Revit, in order:** W11 (move RvtIO's pin past #453, run the number witness again), W7, W8 for pipes and ducts first (they are what the film shows), W9. What only Revit can give: the O items W1 to W5 (§RVT-WRITE-QUEUE).
 **In the film and on every card:** never "saves back to Revit" without its limit. True and short: *"Some edits go back into the .rvt today: marks, comments, a moved wall or column. The rest is next."* **Credit RvtIO** (IOExtend, MIT), the writer, beside rvt-rs, the reader.
@@ -2360,3 +2360,19 @@ height and offsets of a verified straight basic wall, a level's elevation and a 
 - **Controls:** the value already there; an element that does not exist (must be refused by both).
 **Step 2, the pin (only if nothing is lost):** each accepted cell of the old build is accepted by the new; the moves of columns, walls with openings, pipes and ducts give the same bytes through `rvtmove` built on it, or a file our witnesses pass; no socket opened. Then the pin moves in every place that names it, and the table gains only the cells proven.
 **Not decided by it:** what Revit shows. A cell lifted here is `two_reader_proven`.
+
+### §RVT-RVTIO-0110 — RESULT 2026-12-31: nothing lost, six kinds of text edit gained, the door's Mark found (W1 closed, W11's pin moved)
+**The sweep (public files; an even sample of 5 a class a file, one edit a file; written / asked, old pin -> 0.11.0):**
+| edit | save of 2024 | saves of 2026 (two files) |
+|---|---|---|
+| Mark: door · window · wall | 0 -> 5 · 5 -> 5 · 0 -> 5 of 5 | 10 -> 10 · 10 -> 10 · 10 -> 10 of 10 |
+| Comments: door · window · wall | 0 -> 5 · 5 -> 5 · 0 -> 5 of 5 | 10 -> 10 · 10 -> 10 · 10 -> 10 of 10 |
+| wall height, base offset, top offset | 0 -> 0 of 5 each | 0 -> 0 of 10 each |
+- Each written file read back by rvt-rs: the value asked for (all but the door's Mark, below), every other element as before. An element that does not exist is refused by both. No level was judged: our reader's list holds none, so `LEVEL_ELEV` was not tried.
+- What refused on 2024 was "more than one project record", our own report of 2026-12-21 (RvtIO #452, answered by #453).
+- **The door's Mark, W1:** Revit keeps it as the door's number (`FamInstDoor.m_doorNumber`), not in the parameter store where the old build wrote it. The proof that it is the place Revit reads: RvtIO 0.11.0's reading against Revit's own read-out of the school, 2026-12-21: **434 of 434 doors the same** (433 different values), 802 of 802 windows, 397 of 397 plumbing fixtures.
+  One door's Mark written there: that one Mark changed of 45,375 read; format gate PASS on the 2024 sample's. So W1 needs no act of Revit any more.
+- **It stays closed on our page, on purpose:** rvt-rs does not read `m_doorNumber`, so the panel would show an empty Mark and a person would write over a real door number unseen. Next: the reader shows it (a patch, or upstream), then the cell opens.
+- **W2 stands:** a wall's height and offsets are refused still, by name: a level holds the top, or dependent geometry is not verified.
+**Step 2, the pin:** our movers built on it give the same bytes as before (14 door, window and column moves `87b94e25452933f8`; nine walls with their openings `b9f1ec5d37aa5351`), no socket opened. The 29 walked copies that Revit took on 2026-12-21, made again by the copier on both: 29 of 29, the same file.
+The pin is `6494e15` in the release workflow, `fetch.sh`, the two READMEs, the copier's header and the table. **Seven cells added** (`two_reader_proven`, 2024 and 2026); 2025 gains none: not measured.
