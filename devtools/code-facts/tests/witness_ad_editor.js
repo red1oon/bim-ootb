@@ -27,6 +27,9 @@ const low = s => String(s).toLowerCase(), same = (a, b) => JSON.stringify(a) ===
   delete process.env.CODE_FACTS_AD;
   const dictFile = require(path.join(EXT, 'lib', 'code_dict.js')).dictFile(ROOT); if (!fs.existsSync(dictFile)) inconclusive('no Code Dictionary at ' + dictFile);
   const SQL = await require(process.env.SQLJS)(), dd = new SQL.Database(fs.readFileSync(dictFile)), Q = Query.on(dd), q = D.q;
+  // The instrument first: completion REFUSES a dictionary older than the tree (by design: complete.js staleFor), so a commit made after the build turns every completion row below
+  //   into nothing. That is no fault of the code under test: say it and judge nothing (this read FAIL in two sessions, 2026-12-25 and 2026-12-30, on a dictionary one commit old).
+  { const st = require(path.join(CF, 'complete.js')).staleFor(Q, ROOT, 'erp/ad_parser.js'); if (st) inconclusive('completion answers nothing on this dictionary: ' + st + ' (node devtools/code-facts/code-facts.js dict, then this witness)'); }
 
   // ── the independent side: hand SQL ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const col = (t, c) => q('SELECT t.tablename AS t, c.columnname AS c, c.name, c.help, c.ismandatory AS man, c.defaultvalue AS def, c.ad_reference_id AS ref, c.ad_reference_value_id AS rv, r.name AS reference ' +
