@@ -174,26 +174,36 @@ fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str,
 // is for a change file that did not come through it. None = proven; Some(reason) = refused.
 const CAPABILITY: &str = include_str!("../../../modeller/rvt_write_capability.json");
 pub static PROVE_RELEASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub fn release_refusal(kind: &str, release: Option<u32>) -> Option<String> {
+// §RVT-W8-PIPE-DUCT: a pipe's and a duct's records have a layout of their own, so a proof on them says nothing of a wall or a column, and theirs nothing of a pipe.
+const RUN_CLASSES: [&str; 2] = ["IfcPipeSegment", "IfcDuctSegment"];
+pub fn release_refusal(kind: &str, class: &str, release: Option<u32>) -> Option<String> {
     let op = match kind { "set_param" => "GEOM_PARAM", "move" => "GEOM_MOVE", "retype" => "GEOM_RETYPE", "delete" => "GEOM_DELETE", "insert" => "GEOM_INSERT", _ => return None };
     let Some(release) = release else { return Some("release_unread: the file's Revit release could not be read, so this write cannot be known to fit it".into()) };
     let t: Value = match serde_json::from_str(CAPABILITY) { Ok(t) => t, Err(e) => return Some(format!("capability_table: {e}")) };
     let ladder: Vec<&str> = t["status_ladder"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
     let rank = |s: &str| ladder.iter().position(|x| *x == s);
     let Some(need) = rank(t["min_status_to_apply"].as_str().unwrap_or("")) else { return Some("capability_table: no min_status_to_apply".into()) };
-    let proven: std::collections::BTreeSet<&str> = t["cells"].as_array().into_iter().flatten().filter(|c| c["op_kind"] == op && c["status"].as_str().and_then(rank).is_some_and(|r| r >= need))
-        .filter_map(|c| c["revit_release"].as_str()).collect();
+    let mine = |c: &Value| { let of: Vec<&str> = c["element_class"].as_str().unwrap_or("").split('|').collect(); if RUN_CLASSES.contains(&class) { of.contains(&class) } else { !of.iter().any(|x| RUN_CLASSES.contains(x)) } };
+    let proven: std::collections::BTreeSet<&str> = t["cells"].as_array().into_iter().flatten().filter(|c| c["op_kind"] == op && c["status"].as_str().and_then(rank).is_some_and(|r| r >= need) && mine(c))
+        .filter_map(|c| c["revit_release"].as_str()).flat_map(|r| r.split('|')).collect();
     if proven.contains(release.to_string().as_str()) { return None; }
-    Some(format!("release_not_proven: {kind} was proven on Revit {} files, this file is Revit {release}", proven.into_iter().collect::<Vec<_>>().join(" / ")))
+    let what = if RUN_CLASSES.contains(&class) { format!("{kind} of an {class}") } else { kind.to_string() };
+    if proven.is_empty() { return Some(format!("release_not_proven: {what} was proven on no Revit release")); }
+    Some(format!("release_not_proven: {what} was proven on Revit {} files, this file is Revit {release}", proven.into_iter().collect::<Vec<_>>().join(" / ")))
 }
 #[cfg(test)]
 mod release_gate {
     use super::release_refusal;
     #[test]
     fn a_kind_is_written_only_on_a_release_it_was_proven_on() {
-        for (kind, release) in [("set_param", 2024), ("set_param", 2025), ("move", 2024), ("retype", 2024), ("delete", 2024), ("insert", 2025)] { assert_eq!(release_refusal(kind, Some(release)), None, "{kind} {release}"); }
-        for (kind, release) in [("move", 2023), ("move", 2026), ("delete", 2019), ("retype", 2027), ("set_param", 2021)] { assert!(release_refusal(kind, Some(release)).unwrap().starts_with("release_not_proven"), "{kind} {release}"); }
-        assert!(release_refusal("move", None).unwrap().starts_with("release_unread"));
+        for (kind, release) in [("set_param", 2024), ("set_param", 2025), ("move", 2024), ("retype", 2024), ("delete", 2024), ("insert", 2025)] { assert_eq!(release_refusal(kind, "IfcColumn", Some(release)), None, "{kind} {release}"); }
+        for (kind, release) in [("move", 2023), ("move", 2026), ("delete", 2019), ("retype", 2027), ("set_param", 2021)] { assert!(release_refusal(kind, "IfcColumn", Some(release)).unwrap().starts_with("release_not_proven"), "{kind} {release}"); }
+        assert!(release_refusal("move", "IfcColumn", None).unwrap().starts_with("release_unread"));
+        // §RVT-W8-PIPE-DUCT: a pipe on the releases it was measured on, not on a wall's; a wall not on a pipe's; no other kind of edit of a pipe
+        for c in ["IfcPipeSegment", "IfcDuctSegment"] {
+            for r in [2025, 2026] { assert_eq!(release_refusal("move", c, Some(r)), None, "{c} {r}"); assert!(release_refusal("move", "IfcWall", Some(r)).is_some(), "a wall on a pipe's proof, {r}"); }
+            for (kind, r) in [("move", 2024), ("delete", 2025), ("retype", 2024)] { assert!(release_refusal(kind, c, Some(r)).unwrap().starts_with("release_not_proven"), "{kind} {c} {r}"); }
+        }
     }
 }
 
@@ -239,7 +249,7 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
     let release = rvt::metadata::read_metadata_from(std::io::Cursor::new(rvt)).ok().map(|m| m.revit_version);
     println!("§VAULT_RELEASE revit={}", release.map(|r| r.to_string()).unwrap_or("-".into()));
     for (i, o) in ops.iter().enumerate() {
-        if let Some(why) = release_refusal(o["kind"].as_str().unwrap_or(""), release) {
+        if let Some(why) = release_refusal(o["kind"].as_str().unwrap_or(""), o["target"]["class"].as_str().unwrap_or(""), release) {
             if !PROVE_RELEASE.load(std::sync::atomic::Ordering::Relaxed) { res[i]["reason"] = json!(why); continue; }
             println!("§VAULT_PROVE_RELEASE i={i} {why}");
         }

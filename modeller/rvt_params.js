@@ -222,7 +222,8 @@
   function whatOf(o, r) {   // one readable line per op, the same for every kind
     var id = r.element_id;
     if (r.kind === 'set_param') return (o.param ? o.param.name.replace(/^ALL_MODEL_(INSTANCE_)?/, '').toLowerCase() : 'parameter') + ' of element ' + id + ' = "' + (r.value == null ? '' : r.value) + '"';
-    if (r.kind === 'move') { var v = o.value || {}; return 'move of element ' + id + ' by (' + [v.dx, v.dy, v.dz].map(function (x) { return (+x || 0).toFixed(3); }).join(', ') + ') m' + (r.detail && r.detail.moved_with && r.detail.moved_with.length ? ', with what it holds: ' + r.detail.moved_with.length : ''); }   // §RVT-W6-WALL-WITH-OPENINGS
+    if (r.kind === 'move') { var v = o.value || {}; return 'move of element ' + id + ' by (' + [v.dx, v.dy, v.dz].map(function (x) { return (+x || 0).toFixed(3); }).join(', ') + ') m' + (r.detail && r.detail.moved_with && r.detail.moved_with.length ? ', with what it holds: ' + r.detail.moved_with.length : '') +   // §RVT-W6-WALL-WITH-OPENINGS
+      (r.detail && r.detail.joined_to && r.detail.joined_to.length ? ' (the ' + r.detail.joined_to.length + ' it is joined to stay where they were: close the joints in Revit)' : ''); }   // §RVT-W8-PIPE-DUCT
     if (r.kind === 'retype') return 'type of element ' + id + ' → ' + ((o.value && o.value.name) || r.value);
     if (r.kind === 'delete') return 'delete element ' + id;
     if (r.kind === 'insert') return 'new ' + (((o.provenance || {}).device) || ((o.target || {}).class) || 'element') + (r.detail && r.detail.new_element_id ? ' = element ' + r.detail.new_element_id + ' (a copy of element ' + r.detail.template + ')' : ' (a copy of an element like ' + id + ')');   // §RVT-CREATE-INSERT

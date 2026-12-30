@@ -2150,7 +2150,7 @@ Source: `modeller/rvt_write_capability.json` (the one table that decides); its j
 | add, as a copy of a like fixture the file has | plumbing fixture | 2025 | our copier, RvtIO's writer | took 29 of 29 in place; 5 warnings, the copied Marks |
 **The gap, in the order it hurts a user who edits here and wants the `.rvt` back:**
 1. **Length, height, turn, offsets** (stretch, scale, rotate, a wall's height and base): not written. RvtIO accepted 0 of 110 height edits. A column moved UP: its box moves, its offsets do not (W7).
-2. **Pipes, ducts, beams, floors, roofs:** no kind of edit is written. So a pipe or duct taken hold of in the Modeller (§RVT-FILM-HARD-SHAPES, check 4) can be moved, priced and undone here, and its move will NOT reach the `.rvt` until it is measured (W8).
+2. **Beams, floors, roofs, fittings:** no kind of edit is written. A straight pipe's or duct's MOVE goes back since 2026-12-31, alone, on files of Revit 2025 and 2026 (§RVT-W8-PIPE-DUCT); its stretch, turn and delete do not.
 3. **Move, change of type and delete on any other class** (W8), and all of them on files saved by Revit 2025 and 2026 (W9): the proofs are on 2024, but for the two rows of 2025 above.
 4. **New things drawn here** (wall, floor, roof, column, beam, stair, opening): not written. By decision 10 Revit creates; the way out is IFC.
 5. **A door's Mark** (written, and Revit goes on showing the old one: the place it reads is not found, W1), a level, a grid line, a join (W3).
@@ -2300,3 +2300,52 @@ Against Revit's OWN figures on those: 31 become equal to Revit and 1 stops being
 - **Learned, each cost a run:** the take's name check passed over a panel full of names, because the panel prints a name in its parts and the Revit id apart: it now splits names and refuses any `#digits` text (a check that passes while the thing it guards is on screen is scope-blind). `#ol-collapse` no longer folds the left panel since #4465: the take sets the folded class and asserts the panel's right edge at 0.
   A `//` comment inside a one-line statement cuts the rest of the line off: twice today, once mine (`file_services.js`, caught by its witness), once the ribbon's (caught by no witness until G8). A recorded glide takes about three times its planned seconds (each camera step waits for a drawn frame): the cut speeds it, the plan must not count on the take's clock.
 - **Before a push of this lane, as run today (`logs/close.sh` in the tree):** merge `origin/main`, `bump.js --changed --write`, `gen_app_surface`, `code-facts dict`, the proving witnesses through `jobq` two at a time with `NODE_PATH` holding puppeteer (`~/bim-compiler/node_modules`: a `/tmp` tree has none and the Proposer Guide witness then fails 0 of 8), the gate, `check --ci` (25 of 25, 22 minutes on a busy machine). Touch NO file between the dictionary and the gate: a run recorded on a changed tree reads STALE. Main moved three times during one such run: merge again and run again only what the gate then lists.
+
+## §RVT-W8-PIPE-DUCT — SPEC 2026-12-31, step 1 a measure, written before it (queue item W8, pipes and ducts first; §RVT-SAVE-BACK-GAP item 2)
+**Issue:** a pipe or duct can be taken hold of, moved, priced and undone in the Modeller (§RVT-SERVICE-HELD), and its move is not written into the `.rvt`: no one has measured whether the planner's rule (`plan_one`: box corners, the points on them, the instance origin) finds every place where a pipe's position is stored.
+**No Revit pair exists for it:** the public file that Revit moved holds walls, columns, doors, rooms and floors, no pipe and no duct.
+**Step 1, the measure without Revit (no product change): twin parts.** Two straight pipes of one type, one size and one length, lying the same way in the same file, differ in place only. Their records of equal size are laid side by side: an 8-byte number that differs by exactly the
+vector between their boxes is a position, as Revit itself stored it. Against it, what the planner's rule would shift. Public Autodesk samples (plumbing, HVAC), saves of 2025 and 2026.
+- read: per class (Pipe, Duct): parts, twin pairs, records paired, positions by the twins, of them caught by our rule, missed, and shifted by us alone; each miss named by its offset and record size.
+- Only an axis on which the pair's distance is over 0.01 ft and unlike the other two axes' is judged. A pair with no such axis, or no record of equal size, is counted apart.
+- Controls that can fail: the same count at the distance + 1 ft (must find about none); columns of the same files, the class Revit has already taken one of, by the same method.
+- **What it decides:** missed = 0 and ours alone = 0: the rule holds, step 2 = one move each through the writer, reopened by both readers, the format gate. Else each place is named before any code.
+**Known before the run, not hidden:** a pipe's ends are joined to fittings. Moved alone it leaves them; Revit moves or stretches the neighbours. Whether Revit takes the lone move, warns, or breaks the join only Revit can say (W8, J).
+
+### §RVT-W8-PIPE-DUCT — RESULT of step 1, 2026-12-31: the planner's rule does not hold for a pipe or duct; a rule on the part's OWN line does (public samples; private `runs/w8/twins5.py`)
+True twins = one type, one size, one level and the same start-to-end vector. The saves of 2025 and of 2026 give the same picture.
+| twins, save of 2025 | pairs | positions by the twins | planner's rule: missed / alone | own-line rule: missed / alone |
+|---|---|---|---|---|
+| ducts (HVAC sample) | 113 | 1,763 | 230 / 151 | 0 / 2 |
+| pipes (plumbing sample) | 397 | 7,449 | 482 / 684 | 6 / 0 |
+| ducts (plumbing sample) | 8 | 204 | 2 / 16 | 0 / 0 |
+Control (the vector + 1 ft, pipes): 644 numbers fit by chance, none of them where the own-line rule looks. The 6 are directions (0, 0, -2) in a pair that stands 2 ft apart: no position. The 2 are taps that stand elsewhere on the twin duct.
+**Not judged:** records of unequal size (63 of 794 for pipes, 20 of 226 for ducts); about half of the chain records (box and connections), whose sizes differ: there the reader's own box is the place. Most parts have no true twin (794 of 3,051 pipes and 226 of 1,053 ducts stand in a judged pair): step 2 judges by reopening.
+**Four faults of the planner, each named by the measure:**
+1. **It finds no record at all:** a pipe's box stands about 950 to 1,480 bytes into its chain record, not at the fixed place of a wall or column, so the instrument would answer `records_not_found`. The reader states where the box is.
+2. **A slanted pipe's ends** are not on the box's corners or centre, so they are missed: the pipe would be torn from its own ends. The reader states both ends.
+3. **The line's zero:** a saved line is `t0, t1, origin`, and the origin can stand off the part. It moves too.
+4. **`radius, not-a-number, 0` was taken for an origin** (the family-instance rule applied to a system part) and would be written over. And the two heights above the level were not moved with a vertical move.
+
+### §RVT-W8-PIPE-DUCT — SPEC of step 2, 2026-12-31, before the code
+- **`geom.rs`, one branch for `Pipe` and `Duct`** (columns, walls and fixtures keep their code and their bytes): the box where the reader found it, inside a framed record of the part's own; the points = every triple inside the own box (slack 1 % of the size: a round duct's box is of its facets), the own ends, the origin of a line whose
+  two parameters are the own length apart and lead to an own end; z also the own two heights above the level, side by side. In the chain record the box alone.
+- **Refused, by name:** `near_origin` (the box reaches numbers of the part's own size round the project's zero: a direction or a length could pass for a point; 101 of 3,051 pipes, 3 of 1,053 ducts), `ends_not_read`, and `own_ends_not_found` when the records do not hold them.
+- **Moved alone:** the fittings at its ends stay. The answer names them (`joined_to`), and so must the page. Not decided here: moving the run with it.
+- **The table stays shut** (`rvt_write_capability.json`) until step 3 passes; then status `two_reader_proven`, releases 2025 and 2026, never 2024 (not measured).
+- **Witness W-RVT-PIPE-MOVE** (public samples, 2025 and 2026; one part a group: class, shape, lie (x, y, upright, slanted), taps or none): PM1 each asked for is written; PM2 reopened by our reader: box, both ends, the heights above the level by the vector, every other field as before; PM3 a byte differs only inside the records asked for; PM4 RvtIO reopens the file;
+  PM5 moved back by the opposite vector, the numbers are those of the source; RED-a the own line left out: PM2 must fail on a slanted pipe; RED-b the instrument before the change refuses each; REG the earlier moves of columns, walls, doors and windows give the same file, byte for byte.
+
+### §RVT-W8-PIPE-DUCT — RESULT of step 2, 2026-12-31: a straight pipe's or duct's move goes back into the `.rvt`. W-RVT-PIPE-MOVE PASS, W-RVT-PIPE-SAVEBACK PASS (public samples; Revit has not opened a file of it)
+| public sample | save | asked | written | refused by name | verdict |
+|---|---|---|---|---|---|
+| HVAC | 2025 / 2026 | 15 / 15 | 14 / 14 | 1 / 1 `near_origin` | PASS / PASS |
+| plumbing (three shares) | 2025 / 2026 | 13 / 13 | 13 / 13 | 0 / 0 | PASS / PASS |
+- One part a kind (round and rectangular; along X, Y, slanted, upright, sloped; with and without taps), moved by (1.25, -0.75, 0.5) ft. Read back: place, both ends and the heights above the level by the vector, every other field the same, 0 other elements changed, 0 bytes outside the records asked for;
+  moved back, the numbers are the source's. The instrument before the change refuses every one (`records_not_found`).
+- **Through the page (W-RVT-PIPE-SAVEBACK, the HVAC sample of 2025):** a duct held, moved and saved back: its ends in the downloaded file are off the vector by 3e-15 ft, the other 2,682 elements read as before. RED: without the table's rows nothing is written.
+- **A flexible duct reaches the page as the same IFC class** (31 of the sample's 1,084): refused by name, `flexible_not_measured`. Found by counting the classes, before any run.
+- **The instrument's release gate asks the class now for these two:** a wall is not written on a pipe's proof (2025, 2026), nor a pipe on a wall's (2024). Other classes answer as before.
+- **The reader names a pipe's two ends by the order it meets connection points in,** a neighbour's included, so after a lone move start and end can change names (1 of 4 in one share). The witness judges a pipe's ends as a pair, as the reader itself does, and counts the turned ones.
+- **Format gate:** PASS on both HVAC files and on plumbing 2026. On plumbing 2025 its layer G3 says FAIL, and says the same, count for count, on Autodesk's untouched file: one sub-check has nothing to judge there (0 of 0) and should print INCONCLUSIVE. The gate's own fault, open.
+- **Limits, stated:** the part moves alone; its fittings stay and the page says so ("close the joints in Revit"). What Revit does with the open joints only Revit can say (W8, J). A stretch, a turn and a delete of a pipe or duct are still not written; fittings, terminals and equipment are not measured.

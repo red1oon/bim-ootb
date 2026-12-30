@@ -439,9 +439,55 @@
   },
   {
    "op_kind": "GEOM_MOVE",
+   "element_class": "IfcPipeSegment|IfcDuctSegment",
+   "revit_release": "2025",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-PIPE-MOVE (viewer/tests/witness_rvt_pipe_move.py: public plumbing and HVAC samples saved by Revit 2025, one straight pipe or duct of each kind moved by (1.25, -0.75, 0.5) ft; its box, both ends and heights above the level read back moved, every other field and every other element as before, no byte outside its records, and moved back to the source's numbers)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-PIPE-DUCT",
+     "date": "2026-12-31"
+    },
+    {
+     "witness": "W-RVT-PIPE-SAVEBACK (modeller/tests/witness_rvt_pipe_saveback_ui.js: a duct held, moved and saved back through the page on the public HVAC sample saved by Revit 2025; the downloaded file reopened)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-PIPE-DUCT",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
+   "element_class": "IfcPipeSegment|IfcDuctSegment",
+   "revit_release": "2026",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-PIPE-MOVE (viewer/tests/witness_rvt_pipe_move.py: public plumbing and HVAC samples saved by Revit 2026, one straight pipe or duct of each kind moved by (1.25, -0.75, 0.5) ft; its box, both ends and heights above the level read back moved, every other field and every other element as before, no byte outside its records, and moved back to the source's numbers)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-PIPE-DUCT",
+     "date": "2026-12-31"
+    },
+    {
+     "witness": "W-RVT-FORMAT-GATE on the written HVAC and plumbing files saved by Revit 2026 (pages, header, chain, RvtIO save-as --check, re-save parity, both readers)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-PIPE-DUCT",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_MOVE",
    "engine": "rvt-vault",
    "status": "untested",
-   "note": "The instrument's move is proven on columns and on walls that host nothing; other classes are not measured: listed, not written.",
+   "note": "The instrument's move is proven on columns, on walls with the doors and windows they hold, and on straight pipes and ducts; other classes are not measured: listed, not written.",
    "since": "2026-12-18"
   },
   {
