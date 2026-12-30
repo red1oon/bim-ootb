@@ -1211,3 +1211,23 @@ Result wanted, per model: elements, right, boxes, refused, and the not-right by 
 Controls that can fail: a model whose frame fit fails prints no board (INCONCLUSIVE, never 0 right); the board's own
 `§BOARD_HARD verdict`; for (a), a model whose 2025 and 2026 referees hold the same elements and bodies must give the
 same right count (stated per model, with the count of referee bodies that differ).
+
+### §RVT-FINER-THAN-REVIT SPEC (resume item 2, first rule; written before the measure)
+Owner 2026-12-30: "when u say Revit is coarser then it shold be included as ours are finer". Today the board's own-bar
+cell `real_hidden` (every corner within the bar both ways, a facet's middle past it) counts as not right, whichever
+side has the coarse facet. On a curved body cut coarsely, the middle of the COARSE side's facet lies off the fine
+side's surface; the fine side's facet middles stay on the coarse body. So the measure already says which side is coarse.
+**Rule FR (a candidate until its controls pass):** a `real_hidden` element with the same class is right, marked
+`finer_than_revit` and counted on its own line, when all four hold:
+1. our facet middles are within the bar of Revit's body (`Co` <= bar);
+2. only Revit's facet middles are past the bar of ours (`Cr` > bar);
+3. ours has more triangles than Revit's body (`to` > `tr`);
+4. both bodies are closed and sound on both sides (no open edge, no flipped or negative part), and ours is not the smaller volume.
+Step 1 is a MEASURE only (kept rows `u7`, no board change): per model and class, how many `real_hidden` pass, and which
+condition stops the rest. The mirror case is printed beside it (Revit finer than ours: `Cr` <= bar < `Co`): that is our
+coarseness and stays not right.
+Controls that can fail, run on real pairs before any count changes: (a) roles swapped on a passing pair must be refused
+(the rule must not pass a coarse body of OURS); (b) our body moved by more than its bar must be refused (corners leave);
+(c) our body scaled until our own facet middles pass the bar must be refused.
+PASS of the rule = the three controls refuse, and nothing outside `real_hidden` moves. The main count is then stated both
+ways (with and without the line), never merged silently.
