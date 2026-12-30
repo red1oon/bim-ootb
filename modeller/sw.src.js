@@ -232,6 +232,7 @@ const PRECACHE_ASSETS = [
   'designer_param.js',
   '../viewer/bom_engine/bom_strategies.js',
   'family_flex.js',
+  'file_services.js',   // §RVT-FILE-SERVICES the opened file's own services, seen beside the model
   'family_ladder.js',
   'family_conventions.json',
   'host_hole.js',
