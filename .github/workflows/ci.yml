@@ -10,7 +10,9 @@ permissions:
   pull-requests: write
 
 jobs:
-  fast-checks:
+  # PARALLEL SPLIT: the three slowest checks run in their own jobs beside `checks`. `fast-checks` (a required check on main, and
+  # read by auto-publish-release) is the gate over all four. A new check goes in one of the jobs it needs.
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -105,28 +107,6 @@ jobs:
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
 
-      # W-TABLE-CONTRACT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G3 + owner decision G-4, 2026-12-19; JASAD_ROADMAP.md B2): <app>/questions.json lists,
-      # per SQLite table, the files of that app allowed to write it (extracted from the code, then frozen). A file that starts writing a table it
-      # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in <app>/questions.json
-      # (or run: node scripts/gen_code_dict.js --app <app> --declare, which adds and never removes) and say in the PR why the new writer is needed.
-      # Viewer, modeller and ERP (B2), and common/, the shared files (R1). Needs no building database. Exit 0 alone is not a pass: each app's line must print verdict=PASS.
-      - name: Table writers are declared, viewer + modeller + erp + common (W-TABLE-CONTRACT)
-        run: |
-          set -u; mkdir -p logs; failed=""
-          for app in viewer modeller erp common; do
-            rc=0; t0=$(date +%s)
-            node scripts/tests/witness_table_contract.js --app "$app" < /dev/null > "logs/ci_table_contract_$app.log" 2>&1 || rc=$?
-            grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' "logs/ci_table_contract_$app.log" || true
-            v=$(grep -E "^§TABLE_CONTRACT app=$app" "logs/ci_table_contract_$app.log" | tail -1 || true)
-            echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
-            if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
-              failed="$failed $app"
-              echo "::error::A $app file writes a table it is not declared for. Add the line printed above to $app/questions.json (JASAD Technical Guide 5)."; tail -5 "logs/ci_table_contract_$app.log"
-            fi
-          done
-          if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
-          echo "§TABLE_CONTRACT_CI apps=4 verdict=PASS"
-
       # W-DICT-SAVE (bim-compiler prompts/JASAD_ROADMAP.md G2a, G2b and "B2b"; bim-ootb #4278): every call of the one save engine (common/dict_save.js) has a row in
       # common/tests/dict_save_sites.json and is proved: a save MOVED from hand-written SQL against its old statement (same rows, same pairing, read EXACT by the
       # dictionary), a save WRITTEN NEW by its run on the table's own schema. THE FIX IS ONE COMMAND, printed on the FAIL line:
@@ -145,24 +125,6 @@ jobs:
             exit 1
           fi
 
-      # W-RATCHET-GATE (bim-compiler prompts/JASAD_ROADMAP.md C2, owner 2026-12-20: "I am worried they may drift apart"): the numbers that say how much
-      # of the code the Code Dictionary can READ (phantom / untied uses of the shared object, files that do not parse, SQL whose table is built at
-      # run time, database handle names, ambiguous calls, functions with an outline, undeclared writers) may not get worse. A red prints the new rows
-      # (File | Line | Function | What) and the two ways out: write it in a shape the dictionary reads, or accept it with its reason:
-      #   node devtools/code-facts/code-facts.js ratchet --accept <name> --why "<reason>"   (the reason becomes a line of devtools/code-facts/ratchets.json)
-      # Exit 0 alone is not a pass: the §RATCHET_GATE line must say verdict=PASS.
-      - name: The dictionary reads no less (W-RATCHET-GATE)
-        run: |
-          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
-          git fetch --no-tags --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || true
-          node devtools/code-facts/code-facts.js ratchet --gate --base origin/main < /dev/null > logs/ci_ratchet_gate.log 2>&1 || rc=$?
-          v=$(grep -E '^§RATCHET_GATE ' logs/ci_ratchet_gate.log | tail -1 || true)
-          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
-          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
-            cat logs/ci_ratchet_gate.log | tail -60
-            echo "::error::The code dictionary reads less after this change: see the rows above, and the two ways out under them."; exit 1
-          fi
-
       # W-MANIFEST-ROUNDTRIP (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, B0; #3195): one manifest per app (viewer, erp, modeller)
       # is built from the pages, lazy lists and service workers, and every one of those files must regenerate from it byte-identical.
       # A hand edit in a spelling the generator cannot write (a script tag with an extra attribute, a non-literal precache entry) fails here,
@@ -172,14 +134,6 @@ jobs:
       # W-BOOT-WEIGHT (bim-compiler prompts/MOBILE_PERF.md §P3 SPEC 4): viewer boot JS may not grow > 1% unnoticed (was 1.51 -> 10.24 MB in six months)
       - name: Viewer boot weight ratchet (W-BOOT-WEIGHT)
         run: node scripts/boot_weight.js --check
-      - name: Module lists rebuild from one manifest per app (W-MANIFEST-ROUNDTRIP)
-        run: |
-          set -u; mkdir -p logs; rc=0
-          node scripts/tests/witness_manifest_roundtrip.js --skip-c7 --skip-c9 < /dev/null > logs/ci_manifest_roundtrip.log 2>&1 || rc=$?
-          grep -E '§MANIFEST_(FAIL|NONCANONICAL|CLAIM|RED|INCONCLUSIVE|C[0-9]+_MISS)|§DEPS_(UNREVIEWED|REVIEW_STALE|HAND)|FAIL ' logs/ci_manifest_roundtrip.log || true
-          v=$(grep -E '^§MANIFEST_ROUNDTRIP ' logs/ci_manifest_roundtrip.log | tail -1 || true)
-          echo "$v"
-          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
 
       # W-DEPS-CAND (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md Part B, B1 §3; #3244): the dependency-candidate tool classifies
       # every read (load / call, guarded or not) the same way RUNNING the fixture scripts in both orders does, and every file:line it
@@ -245,6 +199,128 @@ jobs:
           echo "$v"
           if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
 
+  ratchet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install lint deps
+        run: npm ci
+
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): <app>/sw.js is not in git; it is written from <app>/sw.src.js exactly as the deploy job writes it,
+      # before any test below reads it. The §MANIFEST_SW_DONE line must say verdict=PASS (exit 0 alone is not a pass).
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+
+      # W-RATCHET-GATE (bim-compiler prompts/JASAD_ROADMAP.md C2, owner 2026-12-20: "I am worried they may drift apart"): the numbers that say how much
+      # of the code the Code Dictionary can READ (phantom / untied uses of the shared object, files that do not parse, SQL whose table is built at
+      # run time, database handle names, ambiguous calls, functions with an outline, undeclared writers) may not get worse. A red prints the new rows
+      # (File | Line | Function | What) and the two ways out: write it in a shape the dictionary reads, or accept it with its reason:
+      #   node devtools/code-facts/code-facts.js ratchet --accept <name> --why "<reason>"   (the reason becomes a line of devtools/code-facts/ratchets.json)
+      # Exit 0 alone is not a pass: the §RATCHET_GATE line must say verdict=PASS.
+      - name: The dictionary reads no less (W-RATCHET-GATE)
+        run: |
+          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
+          git fetch --no-tags --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || true
+          node devtools/code-facts/code-facts.js ratchet --gate --base origin/main < /dev/null > logs/ci_ratchet_gate.log 2>&1 || rc=$?
+          v=$(grep -E '^§RATCHET_GATE ' logs/ci_ratchet_gate.log | tail -1 || true)
+          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            cat logs/ci_ratchet_gate.log | tail -60
+            echo "::error::The code dictionary reads less after this change: see the rows above, and the two ways out under them."; exit 1
+          fi
+
+  table-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install lint deps
+        run: npm ci
+
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): <app>/sw.js is not in git; it is written from <app>/sw.src.js exactly as the deploy job writes it,
+      # before any test below reads it. The §MANIFEST_SW_DONE line must say verdict=PASS (exit 0 alone is not a pass).
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+
+      # W-TABLE-CONTRACT (bim-compiler prompts/CODE_ARCHITECTURE_DESIGN.md PART G, G3 + owner decision G-4, 2026-12-19; JASAD_ROADMAP.md B2): <app>/questions.json lists,
+      # per SQLite table, the files of that app allowed to write it (extracted from the code, then frozen). A file that starts writing a table it
+      # is not listed for, or a new table with no line, fails here. THE FIX IS ONE LINE: add the file to that table's "owners" in <app>/questions.json
+      # (or run: node scripts/gen_code_dict.js --app <app> --declare, which adds and never removes) and say in the PR why the new writer is needed.
+      # Viewer, modeller and ERP (B2), and common/, the shared files (R1). Needs no building database. Exit 0 alone is not a pass: each app's line must print verdict=PASS.
+      - name: Table writers are declared, viewer + modeller + erp + common (W-TABLE-CONTRACT)
+        run: |
+          set -u; mkdir -p logs; failed=""
+          for app in viewer modeller erp common; do
+            rc=0; t0=$(date +%s)
+            node scripts/tests/witness_table_contract.js --app "$app" < /dev/null > "logs/ci_table_contract_$app.log" 2>&1 || rc=$?
+            grep -E 'UNDECLARED writer|NEW TABLE|  FAIL ' "logs/ci_table_contract_$app.log" || true
+            v=$(grep -E "^§TABLE_CONTRACT app=$app" "logs/ci_table_contract_$app.log" | tail -1 || true)
+            echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+            if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+              failed="$failed $app"
+              echo "::error::A $app file writes a table it is not declared for. Add the line printed above to $app/questions.json (JASAD Technical Guide 5)."; tail -5 "logs/ci_table_contract_$app.log"
+            fi
+          done
+          if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
+          echo "§TABLE_CONTRACT_CI apps=4 verdict=PASS"
+
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install lint deps
+        run: npm ci
+
+      # J6-L3 (bim-compiler prompts/JASAD_ROADMAP.md §J6-L3, bim-ootb #4243): <app>/sw.js is not in git; it is written from <app>/sw.src.js exactly as the deploy job writes it,
+      # before any test below reads it. The §MANIFEST_SW_DONE line must say verdict=PASS (exit 0 alone is not a pass).
+      - name: Write the service workers (sw.js) from sw.src.js
+        run: |
+          set -eu
+          node scripts/gen_manifest.js --sw < /dev/null | tee /tmp/sw_gen.log
+          grep -q '^§MANIFEST_SW_DONE apps=3 .*verdict=PASS' /tmp/sw_gen.log
+
+      - name: Module lists rebuild from one manifest per app (W-MANIFEST-ROUNDTRIP)
+        run: |
+          set -u; mkdir -p logs; rc=0
+          node scripts/tests/witness_manifest_roundtrip.js --skip-c7 --skip-c9 < /dev/null > logs/ci_manifest_roundtrip.log 2>&1 || rc=$?
+          grep -E '§MANIFEST_(FAIL|NONCANONICAL|CLAIM|RED|INCONCLUSIVE|C[0-9]+_MISS)|§DEPS_(UNREVIEWED|REVIEW_STALE|HAND)|FAIL ' logs/ci_manifest_roundtrip.log || true
+          v=$(grep -E '^§MANIFEST_ROUNDTRIP ' logs/ci_manifest_roundtrip.log | tail -1 || true)
+          echo "$v"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then exit 1; fi
+
+  fast-checks:
+    runs-on: ubuntu-latest
+    needs: [checks, ratchet, table-contract, manifest]
+    # always(): a SKIPPED required check counts as passed, so this job must run when a needed job failed.
+    if: always()
+    steps:
+      - name: Every split job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "§FAST_CHECKS_GATE results=$RESULTS"
+          [ "$RESULTS" = "success success success success" ]
+
   # W-JSON-4D5D-LIVE (bim-compiler prompts/4D_MODEL_INTEGRITY.md §Q.24.3, §Q.25.3): a real headless browser drives the LIVE Viewer's
   # Settings > Edit Project JSON (5D rate pack + 4D template): edit, save, reload, the Viewer prices / schedules with the edit, Reset
   # restores. Runs ONLY on the GitHub runner, never on a developer's machine (a headless GPU run beside a live tab has crashed it).
@@ -282,7 +358,7 @@ jobs:
     # pinned: ubuntu-latest is rolling to 26.04, where `playwright install chromium` fails
     # ("Playwright does not support chromium on ubuntu26.04-x64", bim-ootb #3220 run 44147388376)
     runs-on: ubuntu-24.04
-    needs: fast-checks
+    # no `needs`: runs beside fast-checks. Its auto-merge step uses --auto, which waits for both required checks.
     steps:
       - uses: actions/checkout@v4
 

@@ -46,6 +46,10 @@ let doc;
 try { doc = Y.load(fs.readFileSync(WORKFLOW, 'utf8')); } catch (e) { out('§CI_LOCAL steps=0 ran=0 verdict=INCONCLUSIVE reason="cannot read ' + WORKFLOW + ': ' + String(e.message).split('\n')[0] + '"'); process.exit(2); }
 const job = doc && doc.jobs && doc.jobs[JOB];
 if (!job || !Array.isArray(job.steps)) { out('§CI_LOCAL steps=0 ran=0 verdict=INCONCLUSIVE reason="no job ' + JOB + ' with steps in ' + WORKFLOW + '"'); process.exit(2); }
+// a gate job (`needs:` a list) stands for the jobs it needs: their steps first, a step they share once, then its own
+const seenStep = new Set();
+const jobSteps = [].concat(job.needs || []).flatMap(n => (doc.jobs[n] && doc.jobs[n].steps) || []).concat(job.steps)
+  .filter(s => { const k = JSON.stringify(s); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
 
 // ---- the local ref, for `if:` conditions ----------------------------------------------------------------------------------
 function localRef() {
@@ -69,6 +73,7 @@ const FORBIDDEN = [[/\bapt-get\b/, 'apt-get'], [/\bsudo\b/, 'sudo'], [/\bnpm\s+(
 function skipReason(step) {
   if (step.uses) return 'uses: ' + step.uses + ' (a runner action)';
   if (step.run == null) return 'no run: script';
+  if (/\$\{\{\s*[^}]*\bneeds\./.test(JSON.stringify(step.env || {}) + step.run)) return 'reads needs.* (the result of other CI jobs)';
   if (step.shell && !/^bash\b/.test(String(step.shell))) return 'shell: ' + step.shell + ' (only bash runs here)';
   const code = String(step.run).split('\n').filter(l => !/^\s*#/.test(l)).join('\n');   // a comment that names npm ci is not a command
   const hit = FORBIDDEN.filter(([re]) => re.test(code)).map(f => f[1]);
@@ -82,7 +87,7 @@ function skipReason(step) {
 }
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 48) || 'step';
 const stepName = s => s.name ? String(s.name) : (s.uses ? String(s.uses) : String(s.run || '').split('\n')[0].slice(0, 60));
-const steps = job.steps.map((s, i) => ({ nn: String(i + 1).padStart(2, '0'), n: i + 1, name: stepName(s), raw: s, skip: skipReason(s) }));
+const steps = jobSteps.map((s, i) => ({ nn: String(i + 1).padStart(2, '0'), n: i + 1, name: stepName(s), raw: s, skip: skipReason(s) }));
 
 // ---- --list: print, run nothing, write nothing ----------------------------------------------------------------------------
 const only = opt('--only'), from = opt('--from') != null ? +opt('--from') : null;
