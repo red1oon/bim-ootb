@@ -137,7 +137,7 @@ function judgeText(app, src, text, version) {
   const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), dep = rd('.github/workflows/deploy-pages.yml'), ci = rd('.github/workflows/ci.yml'), gi = rd('.gitignore').split('\n');
   const at = (t, s) => t.indexOf(s), GENL = 'node scripts/gen_manifest.js --sw';
   const dOk = at(dep, GENL) > 0 && at(dep, GENL) < at(dep, 'node erp/tools/build_agent_zips.js') && at(dep, GENL) < at(dep, `grep -oE "CACHE_VERSION = '[^']+'" erp/sw.js`) && at(dep, GENL) < at(dep, 'node scripts/minify_pages.js');
-  const fast = ci.slice(0, at(ci, '  live-json-editor:')), e2e = ci.slice(at(ci, '  e2e-tests:'));
+  const fast = ci.slice(0, at(ci, '  e2e-tests:')), e2e = ci.slice(at(ci, '  e2e-tests:'));
   const cOk = at(fast, GENL) > 0 && at(fast, GENL) < at(fast, 'node tests/audit_sw_precache.js') && at(e2e, GENL) > 0 && at(e2e, GENL) < at(e2e, 'npx playwright test');
   const devOk = /'gen_manifest\.js'\), '--sw'\]/.test(rd('scripts/dev.js')), giOk = GEN.every(a => gi.includes(a + '/sw.js'));
   claim('G4', dOk && cOk && devOk && giOk, `deploy_writes_before_zips_stamp_and_minify=${dOk ? 'Y' : 'N'} ci_fast_before_first_reader=${at(fast, GENL) > 0 && at(fast, GENL) < at(fast, 'node tests/audit_sw_precache.js') ? 'Y' : 'N'} ci_e2e_before_playwright=${at(e2e, GENL) > 0 && at(e2e, GENL) < at(e2e, 'npx playwright test') ? 'Y' : 'N'} dev_js=${devOk ? 'Y' : 'N'} gitignore=${giOk ? 'Y' : 'N'}`);
