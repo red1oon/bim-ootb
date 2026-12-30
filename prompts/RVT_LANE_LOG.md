@@ -1527,3 +1527,36 @@ drawing admitted on each of the four models and none on the other three; a famil
 refuses; every other element's row on the 19 boards unchanged; an IFC-only building identical before and after.
 Open: whether the drawn faces are the roads or other fills; how faces get their colour (one render style, no
 material); the curves (most of two models' drawings) are a separate decision; the reader itself was not run with this.
+
+### §RVT-BEAM-COLUMN-CUT (roadmap A3): the 300 beams off on a held-out sample: cause NAMED, measure only, SPEC (not built)
+By a builder; the lead read back its logs (`§S1_*`, `§S4_*`, `§S6` in private `runs/beams_r23/`), the board rows, and the
+reader's code at the lines below. Public sample R23_08 (Revit 2023, structural), live and bench readers identical.
+**Cause.** On Revit 2015 to 2023 files the reader trims a beam's record box back to the column its record names
+(upstream's rule, body source `partition_element_record_column_cut`). That source name is not in the list of
+stand-ins the saved-graphics pass may replace (`src/ifc/saved_meshes.rs:391-415`, `is_replaceable_box`: four names, not
+this one). So Revit's own saved shape of the beam is never looked at, and no refusal is written.
+| beams and members on R23_08 | off | hidden | right |
+|---|---|---|---|
+| count | 300 | 33 | 64 |
+| of them, body = the column-trimmed box | 300 | 33 | 0 |
+The box is wrong twice: its top is 300 or 400 mm too high on 321 of 333 (Revit stops the beam under the floor), and its
+ends stop at the column's box face where Revit copes the beam round a 450 mm column (about 120 mm). Ours / Revit's
+volume: median 1.64. No Revit parameter separates the groups by the 95 % / 5 % rule: the separator is our own body choice.
+**Control that could fail (the beam's own saved mesh put in place of our body, judged by the board's own measure
+and bar):** off beams 288 of 300 within (96.0 %; 9 have no mesh: "shared edge surface samples disagree"; 3 become
+hidden); hidden beams 33 of 33 within; the 64 right ones gain nothing (58 already use that mesh). 21 of the meshes
+are open-edged: unproven by rule 12, not split between the 288 and the 3. A box-only correction cannot do it (top
+only: 0 leave `off`). RED, a neighbour's mesh in the beam's place: 250 of 291 refused (41 repeat bays pass).
+**Reach:** 376 such bodies on five of the eight held-out samples (R23_08 333, R23_09 31, R23_01 / 04 / 10 four each),
+none right; none on the 19 referee models. On the four other samples the same correction brings 43 of 43 within.
+Projection, not a board run: R23_08 597 -> about 916 of 933; the held-out eight 31,337 -> about 31,699 of 32,899.
+**SPEC.** A column-trimmed record box is a stand-in like any other record box: its source name joins the replaceable
+ones; where the saved mesh decodes whole the beam is drawn from it, where it does not the trimmed box stays and the
+refusal is written on it. The trim rule itself stays as the fallback.
+Controls that can fail: R23_08 at least 288 off and 33 hidden become within, the 9 keep their box and now carry a
+refusal; R23_09 / 01 / 04 / 10: 31 / 4 / 4 / 4 within; nothing right today is lost on the 8 or the 19 (the 19 hold
+no such beam: their output must be identical); RED, the list entry removed, falls back to 0; open-edged bodies on
+their own line; storey binding (`src/ifc/mod.rs:3992` reads this source name), quantities and Find layers compared
+before and after; a refused beam's trimmed box is then counted as a box (about 9 more: a truer label).
+Open: the other 84 off beams (S05 3, S08 16, S12 51, R23_09 14) have another cause; why the 9 refuse; upstream's own
+proof model for the trim is not on this machine. The fix looks like an upstream one too: held (rule 13).

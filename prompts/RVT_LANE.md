@@ -116,7 +116,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. Move the pin, step 3 (§RVT-PIN-1778255E): cut the seven changes as patch files, wasm, witnesses. Makes the bench live.
-3. Beams: the 38 lost by the pin move (upstream's 0006 with its two checks); the 300 off on a held-out sample (live too).
+3. Beams: the 38 lost by the pin move (upstream's 0006); a column-trimmed box never replaced, 376 held-out beams, SPEC (§RVT-BEAM-COLUMN-CUT).
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
@@ -144,9 +144,8 @@ stretch (H-X1); RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the 
 
 **Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
 drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B); the concept map as a Code Dictionary table (JASAD lane).
-**Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`,
-`feat/rvt-hermite-shapes`, `rvt/extruded-parity`, `feat/rvt-import-weld`, `fix/modeller-viewerdb-export-keeps-model`;
-`feat/rvt-pin-caf4e529` + `rvt/pin-caf-w1..w4` are superseded by the pin `ba1790f9f`.
+**Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
+`rvt/extruded-parity`, `feat/rvt-import-weld`, `fix/modeller-viewerdb-export-keeps-model`; the `pin-caf` ones are superseded.
 
 ## 7. This machine: rules that each cost a session
 - A reader run on a file over 500 MB: `flock ~/.cache/rvt_bridge/bigfile.lock systemd-run --user --scope -q
@@ -211,6 +210,7 @@ drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B); the concept m
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
+| §RVT-BEAM-COLUMN-CUT | 300 beams off on a held-out sample: a trimmed box the saved-shape pass never replaces; 96 % come right in the control |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
