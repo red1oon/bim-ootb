@@ -116,19 +116,54 @@
   }
   function tx(mode, fn) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(ST, mode), s = t.objectStore(ST), out = fn(s); t.oncomplete = function () { d.close(); res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { d.close(); rej(t.error); }; }); }); }
   function readAll() { return tx('readonly', function (s) { return s.getAll(); }); }
-  function ready() {
+  function ready() { return Promise.all([readyStore(), loadShipped()]).then(function (r) { return r[0]; }); }
+  function readyStore() {
     if (_cache) return Promise.resolve(_cache);
     if (!_readyP) _readyP = readAll().then(function (a) { _cache = (a || []).sort(sortE); console.log(TAG + ' store entries=' + _cache.length + ' (IndexedDB ' + DBN + '/' + ST + ')'); return _cache; }, function (e) { _readyP = null; console.warn(TAG + ' store unreadable: ' + (e && e.message || e)); _cache = []; return _cache; });
     return _readyP;
   }
   function sortE(a, b) { return (ORDER.indexOf(a.cls) - ORDER.indexOf(b.cls)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
+  // ── the shipped library (SPEC_PALETTE_LIBRARY.md §2a B, C — Witness: W-PALETTE-LIBRARY): read beside the user's store, never copied into it ──
+  var _lib = [], _libInfo = null, _libP = null;
+  function typedOf64(s, T) { var b = atob(s), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+  function loadShipped() {
+    if (_libP) return _libP;
+    var t0 = performance.now();
+    _libP = fetch(API.libSrc).then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(function (J) {
+      J.entries.forEach(function (e) { e.origin = 'library'; if (e.mesh) { e.mesh.v = typedOf64(e.mesh.v, Float32Array); e.mesh.f = typedOf64(e.mesh.f, Uint32Array); } });
+      _lib = J.entries.sort(sortE); _libInfo = { notice: J.notice, sources: J.sources, left: J.left };
+      console.log(TAG + '-LIBRARY entries=' + _lib.length + ' doors=' + shippedEntries('IfcDoorType').length + ' windows=' + shippedEntries('IfcWindowType').length + ' from=' + J.sources.map(function (s) { return s.model; }).join(',') + ' ms=' + Math.round(performance.now() - t0));
+    }).catch(function (e) { _libP = null; console.warn(TAG + '-LIBRARY not loaded: ' + (e && e.message || e) + ' (your own types only; tried again at the next opening)'); });
+    return _libP;
+  }
+  // the shipped entries the user has not added himself (his own copy of the same key hides the shipped one)
+  function shippedEntries(cls) { return _lib.filter(function (e) { return (!cls || e.cls === cls) && !(_cache || []).some(function (m) { return m.key === e.key; }); }); }
   function cached(cls) { return (_cache || []).filter(function (e) { return !cls || e.cls === cls; }); }
-  function get(key) { return (_cache || []).find(function (e) { return e.key === key; }) || null; }
+  function get(key) { return (_cache || []).find(function (e) { return e.key === key; }) || _lib.find(function (e) { return e.key === key; }) || null; }
 
+  // the doors / windows of a type read as SOURCE records from the hole in their wall's own mesh (host_hole.js), in the wall's own frame; upright parts only. host = {part guid: wall guid}
+  function holeRecords(guids, fbg, host, ID) {
+    var H = window.HostHole, out = [], no = {}, meshAt = function (f) { var m = window.Bonsai.meshFor(f), g = m && m.geometry, p = g && g.attributes.position.array; if (!p) return null; var i = g.index ? g.index.array : null; if (!i) { i = new Uint32Array(p.length / 3); for (var k = 0; k < i.length; k++) i[k] = k; } return { p: p, i: i }; };
+    guids.forEach(function (g) {
+      var f = fbg[g], w = host[g] != null ? fbg[host[g]] : null, bad = function (k, why) { no[k] = why; }; if (f == null) return;
+      if (w == null) return bad('no-wall', 'the model names no wall that holds it');
+      var P = ID._insertParams(f), pl = P.placement; if (!pl || !P.realGeomHash) return bad('source-no-real-mesh', 'it has no real mesh');
+      if (pl.rotX || pl.rotY) return bad('source-tilted', 'each of its parts here is tilted');
+      var a = meshAt(w), b = meshAt(f), r = a && b ? H.read(a, b) : { ok: false, reason: 'no-mesh', why: 'its wall is not drawn' }; if (!r.ok) return bad(r.reason, r.why);
+      var c = Math.cos(r.yaw), s = Math.sin(r.yaw), x = pl.x - r.origin[0], y = pl.y - r.origin[1];
+      out.push({ params: Object.assign({}, P, { placement: { x: c * x + s * y, y: c * y - s * x, z: pl.z, rot: (Math.round(((pl.rot || 0) - r.yaw * 180 / Math.PI) * 1e6) / 1e6 + 720) % 360 } }), fillingBox: r.fillingBox, hostBox: r.hostBox, openingBox: r.openingBox, cls: P.ifc_class, guid: g });
+    });
+    return { records: out, refused: no };
+  }
   // the door / window entries, from the scene (the planner's own source checks) — browser only
   function componentEntries(db, model) {
     var out = [], skipped = {}, skip = function (k) { skipped[k] = (skipped[k] || 0) + 1; };
     var ID = window.Bonsai && window.Bonsai.itemdrag, L = window.Bonsai && window.Bonsai.library, fbg = window.__arcFidByGuid || {};
+    var host = {}, nameOf = {}; if (has(db, 'rel_fills_host')) q(db, 'SELECT filling_guid, host_guid FROM rel_fills_host').forEach(function (v) { host[v[0]] = v[1]; });
+    q(db, "SELECT guid, element_name FROM elements_meta WHERE ifc_class IN ('IfcDoor', 'IfcWindow')").forEach(function (v) { nameOf[v[0]] = v[1]; });
+    // each part's own floor level, where the model states it: a wall often starts below the floor or runs through several, so the height a part keeps is the one above its FLOOR (§2a E)
+    var level = {}; if (has(db, 'storey_elevation')) q(db, 'SELECT m.guid, s.placement_z_m FROM elements_meta m JOIN storey_elevation s ON s.name = m.storey WHERE s.placement_z_m IS NOT NULL').forEach(function (v) { level[v[0]] = +v[1]; });
+    var overFloor = function (R, g) { var z = level[g], b = R.hostBox; if (z != null && z >= b[4] - 1e-3 && z < b[5] && z <= Math.min(R.openingBox.c1[2], R.openingBox.c2[2]) + 1e-3) { R.hostBox = b.slice(); R.hostBox[4] = z; } return R; };
     var read = null, noPlanner = { ok: false, refusal: { kind: 'no-planner' } };   // one planner context for every occurrence (SPEC_PALETTE_LIBRARY.md §1 L0a)
     componentTypes(db).forEach(function (t) {
       var fids = t.guids.map(function (g) { return fbg[g]; }).filter(function (f) { return f != null; });
@@ -139,9 +174,16 @@
         var r = read(f);
         if (!r.ok) { if (!firstRefusal) firstRefusal = r.refusal; return; }
         var d = dimsOf(r.record.openingBox);
-        if (!rec) { rec = r.record; base = d; sameBox++; } else if (Math.abs(d[0] - base[0]) <= 1e-3 && Math.abs(d[1] - base[1]) <= 1e-3) sameBox++; else otherBox++;
+        if (!rec) { rec = overFloor(Object.assign({}, r.record), t.guids.filter(function (g) { return fbg[g] === f; })[0]); base = d; sameBox++; } else if (Math.abs(d[0] - base[0]) <= 1e-3 && Math.abs(d[1] - base[1]) <= 1e-3) sameBox++; else otherBox++;
       });
       var e = { cls: t.cls, kind: 'component', name: t.name, n: t.guids.length, source: { model: model, type_guid: t.type_guid, type_class: t.type_class, type_name: t.name } };
+      var en = String(nameOf[t.guids[0]] || ''), cut = en.indexOf(':' + t.name); if (cut > 0 && en.slice(0, cut) !== t.name) e.family = en.slice(0, cut);
+      if (!rec && window.HostHole) {   // no opening box stated: the hole in the wall it stands in (SPEC_PALETTE_LIBRARY.md §2a A); the commonest size of the type
+        var K = holeRecords(t.guids, fbg, host, ID), size = function (r) { return dimsOf(r.openingBox).map(function (v) { return v.toFixed(3); }).join('x'); }, by = {}, top = null;
+        K.records.forEach(function (r) { var k = size(r); by[k] = (by[k] || 0) + 1; if (!top || by[k] > by[top]) top = k; });
+        if (top) { rec = K.records.filter(function (r) { return size(r) === top; })[0]; overFloor(rec, rec.guid); delete rec.guid; sameBox = by[top]; otherBox = K.records.length - by[top]; e.opening = { method: 'host-hole' }; }
+        else { var kr = Object.keys(K.refused)[0]; if (kr) firstRefusal = { kind: kr + ': ' + K.refused[kr] }; }
+      }
       var anyHash = null; fids.some(function (f) { var P = ID && ID._insertParams ? ID._insertParams(f) : {}; if (P && P.realGeomHash) { anyHash = P.realGeomHash; return true; } return false; });
       var hash = rec ? rec.params.realGeomHash : anyHash, mesh = hash && L && L.realGeometryEntry ? L.realGeometryEntry(hash) : null;
       if (!mesh) { e.greyed = 'entry-no-real-mesh'; e.why = 'no occurrence of it has a registered real mesh (LOD400 or refuse)'; e.key = keyOf([t.cls, t.name, null]); out.push(e); return; }
@@ -201,14 +243,15 @@
   async function addModelTypes() {
     var t0 = performance.now(), OB = window.OpenBuildingDb, db = OB ? await OB.get() : null, model = window.__dwName || null;
     if (!db) { console.log(TAG + '-REFUSE reason=no-model (no opened building: open a model first)'); return { ok: false, reason: 'no-model', why: 'open a model first: its types are read from its own database' }; }
+    if (window.Bonsai.holeLib) await window.Bonsai.holeLib();
     var tp = [performance.now()], mark = function () { tp.push(performance.now()); };
     var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries, freeEntries(db, model)); mark(); if (window.Bonsai.wallGeom) await window.Bonsai.wallGeom(); all = all.concat(sectionEntries(db, model).entries); mark();
     if (!all.length) { console.log(TAG + '-REFUSE reason=no-types-in-model model=' + model + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) + ' (nothing added)'); return { ok: false, reason: 'no-types-in-model', why: 'this model states no type, no layer set and no door / window type' }; }
-    await ready();
+    await readyStore();
     var had = {}; (_cache || []).forEach(function (e) { had[e.key] = 1; });
     var now = new Date().toISOString(); all.forEach(function (e) { e.added = now; });
     await tx('readwrite', function (s) { all.forEach(function (e) { s.put(e); }); return null; });
-    _cache = null; _readyP = null; await ready(); mark();
+    _cache = null; _readyP = null; await readyStore(); mark();
     console.log(TAG + '-ADD-PHASE model=' + model + ' open=' + Math.round(tp[0] - t0) + ' drawnEntries=' + Math.round(tp[1] - tp[0]) + ' componentEntries=' + Math.round(tp[2] - tp[1]) + ' freeEntries=' + Math.round(tp[3] - tp[2]) + ' sections=' + Math.round(tp[4] - tp[3]) + ' store=' + Math.round(tp[5] - tp[4]) + ' (ms)');
     var byClass = {}, greyed = {}, fresh = 0, verts = 0;
     all.forEach(function (e) { byClass[e.cls] = (byClass[e.cls] || 0) + 1; if (e.greyed) greyed[e.greyed] = (greyed[e.greyed] || 0) + 1; if (!had[e.key]) fresh++; if (e.mesh) verts += e.mesh.v.length / 3; });
@@ -231,7 +274,7 @@
       else return { ok: false, reason: 'no-thickness', why: e.name + ' states no layers: type a thickness first' };
       if (e.params.height > 0) P.height = e.params.height; else if (+typed.height > 0) P.height = +typed.height;
     } else { P.realGeomHash = e.params.realGeomHash; P.ifc_class = e.params.ifc_class; if (e.params.bbox) P.bbox = e.params.bbox; if (e.params.opening) P.opening = e.params.opening; }
-    var src = Object.assign({}, e.source || {}, { palette: e.key });
+    var src = Object.assign({}, e.source || {}, { palette: e.key, opening: e.opening ? e.opening.method : null });
     Object.keys(src).forEach(function (k) { if (src[k] == null) delete src[k]; });
     return { ok: true, row: { cls: e.cls, kind: e.kind, name: e.name, params: P, source: src } };
   }
@@ -311,18 +354,25 @@
   function describe(e) {
     if (e.kind === 'section') return (e.params.section ? fmt(e.params.section.b) + ' × ' + fmt(e.params.section.d) + ' m' + (e.params.section.rings.length > 1 ? ' hollow' : '') + ' · ' + e.agree + ' of ' + e.n + ' agree' + (e.yellow ? ': check it, or type one' : '') : e.n + ' pieces') + ' · in ' + (e.source && e.source.model || '?');
     if (e.kind === 'drawn') return (e.params.layers ? fmt(e.params.thickness) + ' m · ' + e.params.layers.length + ' layer' + (e.params.layers.length > 1 ? 's' : '') : 'no layers') + (e.params.height ? ' · h ' + fmt(e.params.height) + ' (from ' + e.heightFrom + ')' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?');
-    return (e.params && e.params.opening ? fmt(e.params.opening[0]) + ' × ' + fmt(e.params.opening[1]) + ' m' : '') + (e.mesh ? ' · mesh ' + (e.mesh.v.length / 3) + ' v' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?') + (e.openingOther ? ' · ' + e.openingOther + ' with another opening' : '');
+    return (e.params && e.params.opening ? fmt(e.params.opening[0]) + ' × ' + fmt(e.params.opening[1]) + ' m' + (e.record && e.record.hostBox ? ' · from a ' + fmt(Math.min(e.record.hostBox[1] - e.record.hostBox[0], e.record.hostBox[3] - e.record.hostBox[2])) + ' m wall' : '') : '') + (e.mesh ? ' · mesh ' + (e.mesh.v.length / 3) + ' v' : '') + ' · ' + e.n + ' in ' + (e.source && e.source.model || '?') + (e.openingOther ? ' · ' + e.openingOther + ' with another opening' : '');
   }
+  var _open = {};
   function paint() {
     if (!_ui) return;
-    var L = cached(), h = '', cur = null;
-    if (!L.length) h = '<div class="pal-empty" style="opacity:.75;padding:6px 2px">Empty. Open a model, then add its types.</div>';
-    L.forEach(function (e) {
-      if (e.cls !== cur) { cur = e.cls; h += '<div class="pal-h" style="margin:8px 0 3px;font-weight:600;opacity:.85">' + (LABEL[cur] || cur) + '</div>'; }
+    var L = cached(), S = shippedEntries(), h = '';
+    if (!L.length && !S.length) h = '<div class="pal-empty" style="opacity:.75;padding:6px 2px">Empty. Open a model, then add its types.</div>';
+    function palRows(list) { return list.map(function (e) {
       var on = placing && placing.key === e.key;
-      h += '<div class="pal-row" data-key="' + e.key + '" data-cls="' + e.cls + '" title="' + String(e.greyed ? e.why : e.name).replace(/"/g, '&quot;') + '" style="padding:4px 6px;border-radius:5px;cursor:pointer;' + (e.greyed ? 'opacity:.45;' : '') + (on ? 'background:#2d5a8a;' : '') + (e.yellow ? 'color:#e6c84f;' : '') + '">' +
-        '<div>' + String(e.name).replace(/[<&]/g, '') + '</div><div style="font-size:11px;opacity:.7">' + describe(e).replace(/[<&]/g, '') + (e.greyed ? ' · ' + e.greyed : '') + '</div></div>';
-    });
+      return '<div class="pal-row" data-key="' + e.key + '" data-cls="' + e.cls + '" title="' + String(e.greyed ? e.why : e.name).replace(/"/g, '&quot;') + '" style="padding:4px 6px;border-radius:5px;cursor:pointer;' + (e.greyed ? 'opacity:.45;' : '') + (on ? 'background:#2d5a8a;' : '') + (e.yellow ? 'color:#e6c84f;' : '') + '">' +
+        '<div>' + String((e.family ? e.family + ': ' : '') + e.name + (e.hand ? ' (other hand)' : '')).replace(/[<&]/g, '') + '</div><div style="font-size:11px;opacity:.7">' + describe(e).replace(/[<&]/g, '') + (e.greyed ? ' · ' + e.greyed : '') + '</div></div>';
+    }).join(''); }
+    // one list, its kinds under headings that open and close (doors and windows open at first; what the user opened stays open over a repaint)
+    function palSection(title, part, list) {
+      if (!list.length) return ''; var by = {}; list.forEach(function (e) { (by[e.cls] = by[e.cls] || []).push(e); });
+      return '<div class="pal-part" style="margin:10px 0 2px;font-weight:700">' + title + '</div>' + ORDER.filter(function (c) { return by[c]; }).map(function (c) { var id = part + ':' + c; return '<details data-id="' + id + '"' + (id in _open ? (_open[id] ? ' open' : '') : part === 'mine' || COMP[c] ? ' open' : '') + '><summary class="pal-h" style="margin:6px 0 3px;font-weight:600;opacity:.85;cursor:pointer">' + (LABEL[c] || c) + ' (' + by[c].length + ')</summary>' + palRows(by[c]) + '</details>'; }).join('');
+    }
+    h += palSection('Your types', 'mine', L) + palSection('Library', 'lib', S);
+    if (S.length && _libInfo) h += '<div class="pal-notice" style="font-size:11px;opacity:.65;margin-top:8px">' + _libInfo.notice.replace(/[<&]/g, '') + '</div>';
     _ui.list.innerHTML = h;
   }
   // ── §4a L3a "Find on…" (prompts/SPEC_PALETTE_LIBRARY.md §4a — Witness: W-PALETTE-LINKOUT): the providers' OWN pages, opened in a new tab by the user;
@@ -366,6 +416,7 @@
     _ui.find.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('.pal-find-go'); if (!b) return; findOn(b.getAttribute('data-p'), p.querySelector('#pal-find-kind').value, p.querySelector('#pal-find-size').value); });
     window.addEventListener('online', findPaint); window.addEventListener('offline', findPaint); findPaint();
     _ui.add.onclick = async function () { var r = await addModelTypes(); if (_ctx && _ctx.setStat) _ctx.setStat(r.ok ? 'Palette: ' + r.entries + ' type(s) from ' + (window.__dwName || 'this model') + ' (' + r.fresh + ' new)' : 'Palette: ' + r.why); };
+    _ui.list.addEventListener('toggle', function (ev) { var d = ev.target; if (d.getAttribute && d.getAttribute('data-id')) _open[d.getAttribute('data-id')] = d.open; }, true);
     _ui.list.addEventListener('click', function (ev) {
       var row = ev.target.closest && ev.target.closest('.pal-row'); if (!row) return; var e = get(row.getAttribute('data-key')); if (!e) return;
       console.log(TAG + ' pick entry=' + e.key + ' cls=' + e.cls + ' "' + e.name + '"' + (e.greyed ? ' greyed=' + e.greyed : ''));
@@ -393,14 +444,16 @@
     _ui.panel.style.display = vis ? '' : 'none';
     if (_ctx && _ctx.btn) _ctx.btn.classList.toggle('on', vis);
     if (!vis) stopPlacing(true);
-    return ready().then(function () { paint(); console.log(TAG + ' panel ' + (vis ? 'open' : 'closed') + ' entries=' + cached().length); return vis; });
+    return ready().then(function () { paint(); console.log(TAG + ' panel ' + (vis ? 'open' : 'closed') + ' entries=' + cached().length + ' library=' + shippedEntries().length); return vis; });
   }
 
   var API = {
-    TAG: TAG, keyOf: keyOf, layersOf: layersOf, commonHeight: commonHeight, drawnEntries: drawnEntries, componentTypes: componentTypes, typeRow: typeRow, occToDrawn: occToDrawn, TYPE_TO: TYPE_TO,
-    ready: ready, cached: cached, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
+    TAG: TAG, libSrc: 'library/palette_library.json',   // the page sets it with its version code
+    keyOf: keyOf, layersOf: layersOf, commonHeight: commonHeight, drawnEntries: drawnEntries, componentTypes: componentTypes, typeRow: typeRow, occToDrawn: occToDrawn, TYPE_TO: TYPE_TO,
+    ready: ready, cached: cached, library: shippedEntries, get libraryInfo() { return _libInfo; }, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
     placeAt: placeAt, placeFreeAt: placeFreeAt, _setCtx: function (c) { _ctx = Object.assign(_ctx || {}, c); }, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle, FIND: FIND, findQuery: findQuery, findOn: findOn,
     get placing() { return placing; }, get open() { return !!(_ui && _ui.panel.style.display !== 'none'); },
+    _reset: function () { _cache = null; _readyP = null; },   // the store is read again at the next ready() (a witness)
     _clearStore: function () { return tx('readwrite', function (s) { s.clear(); return null; }).then(function () { _cache = null; _readyP = null; return ready(); }); }
   };
   if (typeof window !== 'undefined' && window.Bonsai) console.log(TAG + ' designer_palette.js loaded on first use');
