@@ -2102,3 +2102,6 @@ nearly as empty. The record holds 13,444 curves, Revit's own count (the builder'
 **Order proposed:** pipes, ducts, electrical, structure, architecture, each with one close look; then one small change and its difference; the swipe beside it. The gaps and the release still come first (his order of 2026-12-30).
 **Owner's answer, the same evening, verbatim:** *"Whatever is cheap, easy then flaunt it"*. So nothing large is built for the film: the Modeller opening several files is NOT done for it. Inside to outside = the VIEWER, which merges the files today;
 the small change with its difference = the MODELLER, on the architecture file alone; the swipe = the frames in hand.
+**Corrected by the owner a message later, verbatim:** *"Since we already have the last film in Viewer this time focus on the Modeller with more details. Also the Ribbon UI toggle is done by Modeller session so show that."* This replaces the lines above on where:
+**the film is the MODELLER's**, with the ribbon layout switched on in it (`revit_lens.js`, #4451: the ribbon button, or `?lens=revit`), and close detail of each discipline from the inside out. Still nothing large built: each discipline's file opened in turn, or one saved
+building database if the Modeller holds it (to be measured first).
