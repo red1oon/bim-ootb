@@ -193,6 +193,7 @@
      click (pointer-events inherited none, only #bar button got it back). Given its own fixed anchor, reusing
      the SAME "clear the Outliner" convention already used by #hist/#stat (left:252px, 12px when collapsed). -->
 <div id="dim-row" style="position:fixed;bottom:62px;left:252px;z-index:15;display:flex;gap:8px;pointer-events:none">
+  <div id="dim-size" style="display:none;pointer-events:auto;gap:6px;align-items:center;background:#13151a;border:1px solid #4fc3f7;border-radius:5px;padding:1px 7px;color:#9aa3b2;font-size:11px;white-space:nowrap"></div>
   <input id="dim-move" type="number" step="0.1" min="0.05" value="1" title="Move/nudge step (m) — arrow keys move the selection by this (Shift ×10, Alt ÷10)" style="display:none;pointer-events:auto;width:50px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <input id="dim-rot" type="number" step="1" placeholder="°" title="Rotate by typed degrees — Enter commits one signed GEOM_ROTATE (drag-only before §P6)" style="display:none;pointer-events:auto;width:50px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
   <input id="dim-scale" placeholder="x1.5" title="Scale by typed axis+factor (x1.5, y2, z0.5) — Enter commits one signed GEOM_SCALE (single component only, like the cube handles)" style="display:none;pointer-events:auto;width:54px;box-sizing:border-box;background:#13151a;border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px;font-size:11px;outline:none">
@@ -240,7 +241,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=fc86e333" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=cae026a0" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -1291,15 +1292,18 @@ window.Bonsai.holeLib = function () {
   return _holeP;
 };
 // §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).
+/** The IFC class of a part, opened, placed or drawn. */
+const _DRAWN_CLASS = { GEOM_WALL: 'IfcWall', GEOM_SLAB: 'IfcSlab', GEOM_ROOF: 'IfcRoof', GEOM_COLUMN: 'IfcColumn', GEOM_BEAM: 'IfcBeam', GEOM_STAIR: 'IfcStair' };
+function _classOf(fid) { const o = window.Bonsai.oplog._geomOps().find(x => x.id === fid), P = o && o.parameters; return !o ? null : _DRAWN_CLASS[o.op_type] || (P && P.ifc_class) || (_connectSelPayload(fid) || {}).ifcClass || null; }
 const bPill = document.getElementById('m-pill');   // the red and blue pill, both ways
 let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
   const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _ribP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
-  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=e4cef3eb')]).then(() => window.RevitLens);
+  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=7adc4c3c')]).then(() => window.RevitLens);
   return _ribP;
 };
-bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=b3f3329e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=75b892fa' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -1629,7 +1633,32 @@ function _paramField() {
 // instance that follows it changes, one Ctrl+Z); #dim-retype moves the selection to another type of the model (N GEOM_RETYPE rows, one gesture). Both read
 // designer_param.js (Bonsai.types, the types' own index), already loaded by the drawn element's selection or the Wall tool — never at page open.
 const dimType = document.getElementById('dim-type'), dimRetype = document.getElementById('dim-retype');
+// §SIZE_BOXES (prompts/SPEC_REVIT_LENS.md §4f.3 — Witness: W-MODIFY-TAB): the sizes of the ONE selected part stand in boxes with their values in them, in metres.
+// The list and the change are DesignerParam's (rows, commitTyped): one signed row, its refusals, one Ctrl+Z. Nothing is computed here but the unit.
+const _LONG = /^Ifc(Wall|Beam|Footing|Member|Railing)/, _FLAT = /^Ifc(Slab|Covering|Roof)/, _SIZE_NAME = { height: 'Height', depth: 'Height', thickness: 'Thickness', width: 'Width' };
+function _sizeName(path, cls) { return path === 'w' ? (_LONG.test(cls || '') || _FLAT.test(cls || '') ? 'Length' : 'Width') : path === 'h' ? (_FLAT.test(cls || '') ? 'Thickness' : 'Height') : _SIZE_NAME[path] || null; }
+/** "4.2", "4.2 m", "4200 mm", "420 cm" → metres; NaN when it is no size. */
+function _metres(t) { const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(mm|cm|m)?\s*$/i.exec(t || ''); return m ? +(parseFloat(m[1].replace(',', '.')) * ({ mm: .001, cm: .01 }[(m[2] || 'm').toLowerCase()] || 1)).toFixed(6) : NaN; }
+function _sizeBoxes() {
+  const box = document.getElementById('dim-size'), DP = window.DesignerParam; if (!box) return;
+  const fid = selectedIds.size <= 1 ? selectedId : null, cls = fid != null ? _classOf(fid) : null, L = DP && fid != null && window.Bonsai.oplog.db ? (DP.rows(fid) || []).map(r => ({ path: r.path, name: _sizeName(r.path, cls), value: +r.value })).filter(r => r.name && isFinite(r.value)) : [];
+  const key = fid + '|' + L.map(r => r.path).join(), txt = v => String(+v.toFixed(3)); box.style.display = L.length ? 'flex' : 'none'; if (!L.length) { box.dataset.key = ''; box.textContent = ''; return; }
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.textContent = '';
+    L.forEach(r => { const l = document.createElement('label'), i = document.createElement('input'); l.append(r.name + ' ', i, ' m'); i.dataset.path = r.path; i.setAttribute('aria-label', r.name + ' in metres'); i.title = r.name + ' of the selected element: type a size (4.2, 4.2 m or 4200 mm), then Enter. Undo takes it back';
+      i.style.cssText = 'width:52px;box-sizing:border-box;background:#0e1014;border:1px solid #2c303a;border-radius:4px;color:#e6e9f0;padding:4px;font-size:11px;outline:none';
+      i.addEventListener('focus', () => setTimeout(() => i.select()));   // a click marks the value, so what is typed replaces it
+      i.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); i.value = i.dataset.now; i.blur(); return; } if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
+        const v = _metres(i.value), at = selectedId; if (!(v > 0)) { setStat(r.name + ': type a size in metres, as 4.2'); return; } if (txt(v) === i.dataset.now) return;
+        DesignerParam.commitTyped(at, r.path + '=' + v, { setStat, toast, syncHistory }).then(q => { console.log('§SIZE_BOXES fid=' + at + ' ' + r.path + '=' + v + ' ok=' + !!(q && q.ok) + (q && q.reason ? ' reason=' + q.reason : '')); if (!(q && q.ok)) i.value = i.dataset.now; _propsPanel(); _sizeBoxes(); }).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§SIZE_BOXES fail ' + (err && err.message || err)); }); });
+      box.append(l); });
+    console.log('§SIZE_BOXES fid=' + fid + ' cls=' + cls + ' ' + L.map(r => r.name + '=' + txt(r.value)).join(' '));
+  }
+  L.forEach(r => { const i = box.querySelector('[data-path="' + r.path + '"]'), v = txt(r.value); if (i.dataset.now !== v) { i.dataset.now = v; i.value = v; } });
+}
+window.addEventListener('bonsai:oplog', () => _sizeBoxes());   // an undo, a drag or a typed change elsewhere shows here
 function _typeFields() {
+  _sizeBoxes();
   const dimType = document.getElementById('dim-type'), dimRetype = document.getElementById('dim-retype');   // read here: _paramField may run before the consts below exist
   if (!dimType || !dimRetype) return;
   const DP = window.DesignerParam, ids = Array.from(selectedIds), ops = DP && window.Bonsai.oplog.db ? DP.liveOps() : null;
@@ -3810,10 +3839,10 @@ function enterMove() {
   if (dimRot) dimRot.style.display = (_numIds.length >= 1 && _numIds.every(id => isInsert(id) || isSolid(id))) ? '' : 'none';
   if (dimScale) dimScale.style.display = (_numIds.length === 1 && isInsert(_numIds[0])) ? '' : 'none';
   buildMoveGizmo();
-  setStat('move: drag an axis handle (X/Y/Z) or the hub (XY plane); snaps to grid + nearby geometry (G toggles), arrow-nudge ' + moveStep().toFixed(2) + 'm — Esc to exit');
+  setStat('move: click a start point, then an end point; or drag a handle (G: hold to nearby edges, on or off), or arrow keys by ' + moveStep().toFixed(2) + 'm — Esc to exit');
 }
 function exitMove() {
-  moving = false; _moveDrag = null; bMove.innerHTML = MV_MOVE; bMove.classList.remove('on'); controls.enabled = true; applyModeCursor();
+  moving = false; _moveDrag = null; _move2 = null; bMove.innerHTML = MV_MOVE; bMove.classList.remove('on'); controls.enabled = true; applyModeCursor();
   armedSub = null; window.__rsArm = null;                       // §V8: leaving Move always clears the T/S arm
   dimLabelHide();                                               // §V7
   if (dimMove) dimMove.style.display = 'none';
@@ -3886,14 +3915,39 @@ function _zWorldPerPixel(c0) {                                 // perspective: w
   return h / hpx;
 }
 function zScreenDelta(downPx, curPx, c0) { return (downPx - curPx) * _zWorldPerPixel(c0); }   // screen↑ (smaller Y) ⇒ +Z
+// §MOVE_CLICKS (prompts/SPEC_REVIT_LENS.md §4f.4 — Witness: W-MODIFY-TAB M5): with Move on, a click beside the handles is the start point, the next the end point;
+// or, after the start, a direction by the hand and a typed distance, Enter. The way is level, from click to click, to the centimetre (the handles, not this, hold to nearby edges); Shift keeps to one axis.
+let _move2 = null;   // { p0, c0, dx, dy, typed }
+function _moveClick(e, ndc) {
+  if (!_move2) { const h = pickAt(e.clientX, e.clientY), c0 = selCentre(); if (!c0) return; const at = h ? h.point.clone() : moveDragPoint('xy', ndc, c0); if (!at) return;
+    _move2 = { p0: at, c0, dx: 0, dy: 0, typed: '' }; setStat('move: now click the end point, or point the way and type the distance, then Enter'); console.log('§MOVE_CLICKS start=' + at.x.toFixed(3) + ',' + at.y.toFixed(3)); return; }
+  _moveTo(e, ndc); _moveDone(_move2.dx, _move2.dy, 'click');
+}
+function _moveTo(e, ndc) {
+  const m = _move2, p = moveDragPoint('xy', ndc, new THREE.Vector3(m.c0.x, m.c0.y, m.p0.z)); if (!p) return; let dx = p.x - m.p0.x, dy = p.y - m.p0.y;
+  if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+  m.dx = Math.round(dx * 100) / 100; m.dy = Math.round(dy * 100) / 100; moveGhostShow(m.dx, m.dy, 0); if (!m.typed) dimLabelShow(Math.hypot(m.dx, m.dy).toFixed(2) + ' m', new THREE.Vector3(m.c0.x + m.dx, m.c0.y + m.dy, m.c0.z));
+}
+async function _moveDone(dx, dy, how) {
+  dimLabelHide(); clearSnapMarker(); clearMoveGhost(); if (Math.hypot(dx, dy) < 0.005) { setStat('move: the end point is the start point; click the end point'); return; }
+  _move2 = null; console.log('§MOVE_CLICKS commit by=' + how + ' dx=' + dx.toFixed(4) + ' dy=' + dy.toFixed(4)); await commitMove(+dx.toFixed(4), +dy.toFixed(4), 0); exitMove();   // one move, and the tool is done
+}
+canvas.addEventListener('pointermove', (e) => { if (!moving || !_move2 || _moveDrag) return; const r = canvas.getBoundingClientRect(); _moveTo(e, new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)); });
+window.addEventListener('keydown', (e) => {   // before the page's own keys: a digit is the distance
+  if (!moving || !_move2 || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return; const m = _move2;
+  if (/^[0-9.,mc]$/.test(e.key) && (m.typed || /[0-9.,]/.test(e.key))) m.typed += e.key; else if (e.key === 'Backspace' && m.typed) m.typed = m.typed.slice(0, -1); else if (e.key !== 'Enter' || !m.typed) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (e.key !== 'Enter') { dimLabelShow((m.typed || '0') + (/m/.test(m.typed) ? '' : ' m'), new THREE.Vector3(m.c0.x + m.dx, m.c0.y + m.dy, m.c0.z)); setStat('move: ' + m.typed + ', Enter'); return; }
+  const v = _metres(m.typed), L = Math.hypot(m.dx, m.dy); m.typed = ''; if (!(v > 0)) { setStat('move: type a distance in metres, as 1.25'); return; } if (L < 0.005) { setStat('move: point the way with the hand first, then type the distance'); return; }
+  _moveDone(m.dx / L * v, m.dy / L * v, 'typed');
+}, true);
 canvas.addEventListener('pointerdown', (e) => {
-  if (!moving || e.button !== 0 || e.shiftKey || !moveGizmo) return;
+  if (!moving || e.button !== 0 || (e.shiftKey && !_move2) || !moveGizmo) return;
   const r = canvas.getBoundingClientRect();
   const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   moveGizmo.updateMatrixWorld(true);                           // ensure handle world-matrices are fresh before raycast (no frame may have rendered yet)
   const hit = raycaster.intersectObjects(moveGizmo.children, true)[0];
-  if (!hit) return;                                            // missed the gizmo → leave selection intact, no drag
+  if (_move2 || !hit) { _moveClick(e, ndc); return; }          // not on a handle, or the second click of the two: Move by two clicks
   const axis = hit.object.userData.moveAxis || 'xy';
   const c0 = selCentre(); if (!c0) return;
   if (axis === 'rotZ') {                                        // H3 yaw drag: track the pointer's ANGLE about the centre on the ground plane
