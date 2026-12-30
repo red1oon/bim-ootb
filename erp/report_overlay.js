@@ -625,7 +625,7 @@
     }).join('');
     else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th' + al(f, true) + '>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return (l.fn ? '<tr class=rpfn data-fn="' + l.fn + '">' : '<tr>') + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + (l.fn ? e(l.cells[f.column]) : cell(f, l.row[f.column])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
-    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function (raw) { return (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return fs.map(function (f) { if (l.fn) return l.cells[f.column] || ''; var v = l.row[f.column]; if (v == null || v === '') return ''; var t = String(show ? show(f, v) : v); return raw && typeof v === 'number' && Number(t.replace(/,/g, '')) === Number(v) ? v : t; }); }); };   // the same cells as text (a delimited file); raw: an amount stays a number (a sheet)
+    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function (raw) { return (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return fs.map(function (f) { if (l.fn) { var c = l.cells[f.column] || '', n = Number(c.replace(/,/g, '')); return raw && c && !isNaN(n) ? n : c; } var v = l.row[f.column]; if (v == null || v === '') return ''; var t = String(show ? show(f, v) : v); return raw && typeof v === 'number' && Number(t.replace(/,/g, '')) === Number(v) ? v : t; }); }); };   // the same cells as text (a delimited file); raw: an amount stays a number (a sheet)
     m.qr = qr; m.barcodes = bars;
     return h;
   }

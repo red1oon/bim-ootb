@@ -351,7 +351,7 @@
   .idmp-procform .procmsg { margin-bottom:12px; } .idmp-procform .procmsg p { margin:0 0 8px; }
   .idmp-procpane .sub { color:#777; font-size:11.5px; margin-bottom:12px; }
   .idmp-procform .fld { display:grid; grid-template-columns:180px 1fr; gap:8px; align-items:center; margin:5px 0; }
-  .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; } .idmp-procform label.procchk { text-align:left; } .idmp-procform .procrange { display:flex; gap:6px; align-items:center; } .idmp-procform .procrange > :not(i) { flex:1; min-width:0; } .idmp-procform .procrep { display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:12px; margin:10px 0; }
+  .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; } .idmp-procform label.procchk { text-align:left; } .idmp-procform input[type=checkbox] { justify-self:start; } .idmp-procform .procrange { display:flex; gap:6px; align-items:center; } .idmp-procform .procrange > :not(i) { flex:1; min-width:0; } .idmp-procform .procrep { display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:12px; margin:10px 0; }
   .idmp-procform .fld.mand label::after { content:' *'; color:#c0392b; }
   .idmp-procform input, .idmp-procform select { font-size:12.5px; padding:4px 7px;
     border:1px solid var(--idmp-border); border-radius:5px; background:#fff; color:var(--idmp-text); }
@@ -752,7 +752,7 @@
 <script src="ninja_create.js?v=18f8159d"></script>
 <script src="ninja_starter.js?v=4edaa207"></script>
 <script src="ninja_export.js?v=424a3260"></script>
-<script src="pg_view_sql.js?v=77d48af1"></script>  <!-- ONE Postgres->SQLite view translator (core views + plugin packs), ERP_FRIENDLY_OPS_LENS.md §24 -->
+<script src="pg_view_sql.js?v=4d122b73"></script>  <!-- ONE Postgres->SQLite view translator (core views + plugin packs), ERP_FRIENDLY_OPS_LENS.md §24 -->
 <script src="pipo_packin.js?v=1c155a53"></script>
 <script src="pipo_packout.js?v=1c6b7b7b"></script>  <!-- Pack Out to a real 2Pack (ERP_FRIENDLY_OPS_LENS.md §25) -->  <!-- Pack In of a bundle's 2Packs (bim-compiler ERP_FRIENDLY_OPS_LENS.md §20.A/§22) -->
 <script src="plugin_overlay.js?v=f254c5f6"></script>
@@ -787,7 +787,7 @@
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
 <!-- report folds for the AD_Process registered handlers (foldReceipt) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=6eb7157b"></script>
+<script src="report_overlay.js?v=03d76f5c"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -2313,7 +2313,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§ATT tabs window=' + _activeWin + ' eligible=' + n + ' of ' + ts.length);
   }
   // §LF-TOOLBARFEAT the modules behind Report and Label / Tag, each loaded on first use (the toolbar is drawn again when one has come); their host seams. No table is named here.
-  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=f3221057', AdReport: 'ad_report.js?v=b017df90', AdReportViews: 'ad_report_views.js?v=94d32f37', XLSX: 'xlsx.mini.min.js?v=3120abba' }, _tbWait = {};
+  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=f3221057', AdReport: 'ad_report.js?v=b017df90', AdReportViews: 'ad_report_views.js?v=d1acddbb', XLSX: 'xlsx.mini.min.js?v=3120abba' }, _tbWait = {};
   function _tbLoad(name) { if (window[name]) return Promise.resolve(window[name]); return _tbWait[name] || (_tbWait[name] = new Promise(function (res) { var s = document.createElement('script'); s.src = _tbMods[name]; s.onload = function () { res(window[name]); }; s.onerror = function () { delete _tbWait[name]; res(null); }; document.head.appendChild(s); })); }
   function _tbMod(name) { if (!window[name] && !_tbWait[name]) _tbLoad(name).then(function (m) { if (m) renderToolbar(); }); return window[name] || null; }
   function _labelHost() { var h = _attHost(), c = Number((window.APP || {}).clientId) || 0, v = _sysConfig('LABEL_AUTOMATIC_COLOR', c); h.msg = _msgL; h.clientId = c; h.autoColor = !v || v.v !== 'N'; return h; }
@@ -2332,16 +2332,27 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }); }, 'report');
   }
   function _reportQ(sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); }   // the viewer's reader over the tip
+  // _reportText() -> show(field, value): PrintDataElement.getValueDisplay :227-256 over what DataEngine joined: a lookup by its text (none found, or a list without a reference: blank; an inactive record without the window's ~ marks), a partner's location as
+  //   its address, yes / no in words, everything else as the screen shows it
+  function _reportText() {
+    var yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No'), LOOKUP = { 17: 1, 18: 1, 19: 1, 21: 1, 25: 1, 30: 1, 31: 1, 35: 1 }, at = {};
+    return function (f, v) {
+      var ref = Number(f.referenceId), c = String(f.columnName || ''); if (ref === 20) return v === 'Y' || v === true ? yes : no; if (ref === 13) return String(v);
+      if (/^(C_BPartner_Location_ID|Bill_Location_ID)$/i.test(c)) { if (!(v in at)) { var l = _sqlRows('SELECT c_location_id AS l FROM c_bpartner_location WHERE c_bpartner_location_id=' + Number(v))[0]; at[v] = l && l.l ? ADD.resolveFK(db, 'C_Location_ID', l.l, { refId: 21, valId: null, tip: _tipDb }) : null; } if (at[v]) return at[v]; }
+      if (!LOOKUP[ref]) return fmt(f, v); if (ref === 17 && f.referenceValueId == null) return '';
+      var t = ADD.resolveFK(db, c, v, { refId: f.referenceId, valId: f.referenceValueId, tip: _tipDb }); return t == null ? '' : String(t).replace(/^~(.*)~$/, '$1');
+    };
+  }
   function _reportRun(PF, tab, o) {   // ReportAction.validate :302-456: the tab's query or the current row, through the chosen format, into the one viewer (report_overlay.js printTab) or a file
     var q = _reportQ;
     if (!o.currentRow && _curQ && _curQ.tabIdx === _activeTabIdx && _curQ.noQuery) {   // legacy answers a database error here (measured: PSQLException at WHERE ()): same outcome, plain words
       console.log('§REPORT_REFUSED table=' + tab.tableName + ' reason=no-query');
       _askDelete(null, _msgL('Error', 'Error') + ': this tab runs no query, so there is no report. Use ' + _msgL('Find', 'Lookup Record').replace('&', '') + ' first, or tick ' + _msgL('CurrentRowOnly', 'Current Row Only') + '.', _winTitle()); return;
     }
-    var yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No'), rows = o.currentRow ? [_records[_recIdx]] : _reportRows.length ? _reportRows : _records;
+    var text = _reportText(), rows = o.currentRow ? [_records[_recIdx]] : _reportRows.length ? _reportRows : _records;
     // a lookup into the report's OWN table: legacy's embedded SELECT names that table without an alias (MLookupFactory.getLookup_TableEmbed), so it reads "the row that is its own parent" whatever the row: measured, Tax Rate's Parent Tax is blank
     var own = {}, self = function (f) { var k = f.columnName; if (!(k in own)) { own[k] = null; var i = null; try { i = ADD.lookupInfo(db, k, f.referenceId, f.referenceValueId); } catch (e) {} if (i && [18, 19, 30].indexOf(Number(f.referenceId)) >= 0 && String(i.table).toLowerCase() === String(tab.tableName).toLowerCase()) { var r = _sqlRows('SELECT ' + i.expr + ' AS x FROM ' + i.table + ' L0 WHERE L0.' + k + '=L0.' + i.key); own[k] = r.length === 1 && r[0].x != null ? String(r[0].x) : ''; } } return own[k]; };
-    var opts = { formatId: o.formatId, show: function (f, v) { var ref = Number(f.referenceId); if (ref === 20) return v === 'Y' || v === true ? yes : no; if (ref === 13) return String(v); var s = self(f); return s != null ? s : fmt(f, v); } };   // PrintDataElement.getValueDisplay :227-256
+    var opts = { formatId: o.formatId, show: function (f, v) { var s = self(f); return s != null ? s : text(f, v); } };
     if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, opts); return; }
     var d = { csv: ',', ssv: ';', txt: '\t' }[o.ext], r = d || o.ext === 'html' ? window.__report.foldTab(tab.tableName, rows, q, opts) : null;
     if (!r) { console.log('§REPORT_EXPORT refused ext=' + o.ext + ' (no writer for this file type)'); _askDelete(null, _msgL('FileInvalidExtension', 'Invalid file extension'), _winTitle()); return; }
@@ -6089,9 +6100,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var plb = el('label', null, pp.name); fld.appendChild(plb);
       var inp;
       if (pp.type === 'yesno') {
-        inp = document.createElement('select');
-        ['', 'Y', 'N'].forEach(function (v) { var o = el('option', null, v || '—'); o.value = v; inp.appendChild(o); });
-        inp.value = defaults[pp.columnName] === 'Y' || defaults[pp.columnName] === 'N' ? defaults[pp.columnName] : '';
+        inp = document.createElement('input'); inp.type = 'checkbox';   // WYesNoEditor: a box, so its value is always Y or N (unticked = No, never "not asked")
+        Object.defineProperty(inp, 'value', { get: function () { return this.checked ? 'Y' : 'N'; }, set: function (v) { this.checked = v === 'Y' || v === true; } });
+        inp.value = defaults[pp.columnName];
       } else if (Number(pp.ad_reference_id) === 18 && pp.ad_reference_value_id != null) {
         // Table reference (WTableDirEditor over MLookupFactory.getLookup_Table): the AD_Ref_Table's key column of its table, identifiers shown, its OrderByClause kept.
         var rt = _sqlRows("SELECT k.columnname AS kc, o.orderbyclause AS ob, lower(t.tablename) AS tn FROM ad_ref_table o JOIN ad_table t ON t.ad_table_id=o.ad_table_id JOIN ad_column k ON k.ad_column_id=o.ad_key WHERE o.ad_reference_id=" + Number(pp.ad_reference_value_id))[0];
@@ -6182,11 +6193,11 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   function _reportProcess(proc, params, given, opt, quiet) {
     opt = opt || {}; var App = window.APP || {}, H = _attHost(), P = _procOptHost(proc), fail = function (e) { console.log('§REPORT_RUN proc=' + proc.AD_Process_ID + ' failed ' + ((e && e.stack) || e)); return { dispatched: true, ok: false, message: String((e && e.message) || e), ad_process_id: proc.AD_Process_ID, name: proc.name }; };
     return Promise.all([_tbLoad('AdPrintFormat'), _tbLoad('AdReportViews'), _tbLoad('AdReport')]).then(function (M) {
-      var role = window.IdmpSession && App.roleId != null ? IdmpSession.roleContextFor(window.__idmpDb, App.roleId) : null, yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No');
+      var role = window.IdmpSession && App.roleId != null ? IdmpSession.roleContextFor(window.__idmpDb, App.roleId) : null;
       Object.assign(H, { msg: _msgL, clientId: Number(App.clientId) || 0, collate: P.collate, config: P.config, access: function (t) { return role ? role.accessWhere(t, false) : '1=3'; },
         stamp: function () { return _procNowTs().replace(/\D/g, '').slice(0, 14); }, ensureView: function (n) { return _tableExists(n) || M[1].ensure(window.__idmpDb, n); },
         strict: function (sql) { var err = null, r = window.__crud.withModelTrx(function (q) { try { return q(sql); } catch (e) { err = e; return []; } }, { sql: sql }); if (err || !r) throw err || new Error('no reader'); return r; },   // a report that cannot be read says so, never "no rows"
-        show: function (f, v) { return Number(f.referenceId) === 20 ? (v === 'Y' || v === true ? yes : no) : Number(f.referenceId) === 13 ? String(v) : fmt(f, v); },
+        show: _reportText(),
         commitIds: function (ops) { return new Promise(function (res) { window.__crud.applyOpGroup(ops, function (cr) { res(cr && cr.committed && cr.ids && cr.ids.length ? cr.ids : null); }); }); } });
       return M[2].run(H, proc, window.AdProcess.paramsToParas(proc, params, opt.info), { formatId: opt.ad_printformat_id, given: given }).then(function (r) {
         if (!r.ok) return fail(r.message);
