@@ -587,6 +587,25 @@
       .map(function (f) { f.tablename = tableName; return f; })
       .sort(function (a, b) { return ((b.isdefault === 'Y') - (a.isdefault === 'Y')) || (Number(a.ad_printformat_id) - Number(b.ad_printformat_id)); });
   }
+  // functionLines(items, rows, show, symbols, summary) -> [{ row } | { fn, cells: { <column>: text } }]: DataEngine.loadPrintData :1005-1330 with PrintDataGroup: a row per function of a group when the group changes (the
+  //   innermost first; an outer change closes the inner ones too), the total's rows at the end with the function in the first column; `summary` leaves the data rows out. show(item, value) = a cell's text.
+  var FN = [['issummarized', ' \u03A3', 'sum'], ['isaveraged', ' \u03BC', 'mean'], ['iscounted', ' \u2116', 'count'], ['ismincalc', ' \u2193', 'min'], ['ismaxcalc', ' \u2191', 'max']];
+  function functionLines(items, rows, show, summary) {
+    var cols = items.filter(function (i) { return i.columnname; }).slice().sort(function (a, b) { return ((b.isprinted === 'Y') - (a.isprinted === 'Y')) || (Number(a.seqno) - Number(b.seqno)); }), key = function (i) { return String(i.columnname).toLowerCase(); };
+    var fnCols = cols.filter(function (i) { return FN.some(function (f) { return i[f[0]] === 'Y'; }); }), groups = cols.filter(function (i) { return i.isgroupby === 'Y'; }), fns = FN.filter(function (f) { return fnCols.some(function (i) { return i[f[0]] === 'Y'; }); }), out = [];
+    if (!fnCols.length) return summary ? [] : rows.map(function (r) { return { row: r }; });
+    var fresh = function () { return fnCols.map(function () { return { n: 0, sum: BD.ZERO, min: null, max: null }; }); }, acc = groups.map(fresh), all = fresh(), cur = null;
+    var add = function (a, r) { fnCols.forEach(function (i, k) { var v = r[key(i)]; if (v == null || v === '') return; var x = a[k], b = v === 'Y' ? BD.of('1') : isFinite(Number(v)) ? bd(v) : BD.ZERO; x.n++; x.sum = x.sum.add(b); if (x.min == null || b.compareTo(x.min) < 0) x.min = b; if (x.max == null || b.compareTo(x.max) > 0) x.max = b; }); };
+    var value = function (x, f) { return f === 'sum' ? x.sum : f === 'count' ? BD.of(String(x.n)) : f === 'min' ? x.min : f === 'max' ? x.max : x.n ? x.sum.divide(BD.of(String(x.n)), 4, BD.RoundingMode.HALF_UP) : BD.ZERO; };
+    var lines = function (a, own, label) { fns.forEach(function (f) { var c = {}; fnCols.forEach(function (i, k) { if (i[f[0]] !== 'Y') return; var v = value(a[k], f[2]); c[key(i)] = v == null ? '' : f[2] === 'count' ? v.toString() : show(f[2] === 'mean' ? { columnname: i.columnname, ref: 22 } : i, Number(v.toString())); });
+      c[own] = label == null ? (f[1].trim() + (c[own] ? ' ' + c[own] : '')) : label + f[1]; out.push({ fn: f[2], cells: c }); }); };
+    var close = function (from) { for (var g = groups.length - 1; g >= from; g--) { var v = cur[key(groups[g])]; lines(acc[g], key(groups[g]), v == null || v === '' ? '' : show(groups[g], v)); acc[g] = fresh(); } };
+    rows.forEach(function (r) {
+      if (cur) for (var g = 0; g < groups.length; g++) if (String(cur[key(groups[g])]) !== String(r[key(groups[g])])) { close(g); break; }
+      cur = r; if (!summary) out.push({ row: r }); acc.forEach(function (a) { add(a, r); }); add(all, r);
+    });
+    if (cur) close(0); lines(all, key(cols[0]), null); return out;
+  }
   function printFormatHtml(m, qrImg, form, show) {   // show(field, value) -> the text of a cell as the screen shows it (absent: the value itself)
     var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
     var fs = m.fields.filter(function (f) { return f.type === 'F' && f.column; }), qr = 0, bars = 0;
@@ -605,12 +624,12 @@
         fs.map(function (f) { var c = cell(f, r.cells[f.column]); return c ? '<div data-col="' + e(f.column) + '">' + (f.barcode ? '' : '<b>' + e(f.printName) + '</b> ') + c + '</div>' : ''; }).join('') + '</div>';
     }).join('');
     else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th' + al(f, true) + '>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      m.rows.map(function (r) { return '<tr>' + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + cell(f, r.cells[f.column]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
-    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function () { return m.rows.map(function (r) { return fs.map(function (f) { var v = r.cells[f.column]; return v == null || v === '' ? '' : String(show ? show(f, v) : v); }); }); };   // the same cells as text (a delimited file)
+      (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return (l.fn ? '<tr class=rpfn data-fn="' + l.fn + '">' : '<tr>') + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + (l.fn ? e(l.cells[f.column]) : cell(f, l.row[f.column])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function (raw) { return (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return fs.map(function (f) { if (l.fn) { var c = l.cells[f.column] || '', n = Number(c.replace(/,/g, '')); return raw && c && !isNaN(n) ? n : c; } var v = l.row[f.column]; if (v == null || v === '') return ''; var t = String(show ? show(f, v) : v); return raw && typeof v === 'number' && Number(t.replace(/,/g, '')) === Number(v) ? v : t; }); }); };   // the same cells as text (a delimited file); raw: an amount stays a number (a sheet)
     m.qr = qr; m.barcodes = bars;
     return h;
   }
-  // opts = { formatId (the format chosen in the popup; absent = the first), show({ columnName, referenceId, referenceValueId }, value) -> a cell's text }
+  // opts = { formatId (the format chosen in the popup; absent = the first), sorted (the rows come in the format's order), summary (function rows only), show({ columnName, referenceId, referenceValueId }, value) -> a cell's text }
   function foldTab(tableName, rows, q, qrImg, opts) {
     opts = opts || {}; var fmts = tabFormats(tableName, q); if (!fmts.length) return null;
     var f = opts.formatId == null ? fmts[0] : fmts.filter(function (x) { return Number(x.ad_printformat_id) === Number(opts.formatId); })[0], refs = {}; if (!f) return null; var formatsById = {}, itemsByFormat = {};
@@ -618,11 +637,13 @@
     itemsByFormat[f.ad_printformat_id] = _lcRows(q("SELECT i.*, c.columnname AS columnname, c.ad_reference_id AS ref, c.ad_reference_value_id AS refval FROM ad_printformatitem i LEFT JOIN ad_column c ON c.ad_column_id = i.ad_column_id WHERE i.ad_printformat_id = ? AND i.isactive = 'Y'", [f.ad_printformat_id]));
     itemsByFormat[f.ad_printformat_id].forEach(function (i) { if (i.columnname) refs[String(i.columnname).toLowerCase()] = { columnName: i.columnname, referenceId: i.ref, referenceValueId: i.refval }; });
     var low = _lcRows(rows);
-    var m = foldPrint(f, formatsById, itemsByFormat, function () { return low; }, null);
+    if (opts.sorted) itemsByFormat[f.ad_printformat_id].forEach(function (i) { i.isorderby = 'N'; });
+    var m = foldPrint(f, formatsById, itemsByFormat, function () { return low; }, null), fnShow = function (i, v) { return opts.show ? opts.show({ columnName: i.columnname, referenceId: i.ref, referenceValueId: i.refval }, v) : String(v); };
+    if (f.isform !== 'Y') m.lines = functionLines(itemsByFormat[f.ad_printformat_id], m.rows.map(function (r) { return r.cells; }), fnShow, !!opts.summary);
     var html = printFormatHtml(m, qrImg, f.isform === 'Y', opts.show && function (x, v) { return opts.show(refs[x.column] || { columnName: x.column }, v); });
     return { format: f, formats: fmts.length, manifest: m, html: html, qr: m.qr, barcodes: m.barcodes };
   }
-  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldPnL: foldPnL,
+  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, functionLines: functionLines, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldPnL: foldPnL,
                foldStatement: foldStatement, foldPrint: foldPrint, resolveScope: resolveScope,
                amtExpr: amtExpr, signedBalance: signedBalance, round2: round2 };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CORE; return; }
@@ -1102,6 +1123,7 @@
         'background:#120d16;border:1px solid #4a2f44;border-radius:12px;padding:14px 16px;color:#ecdcea;' +
         'font:13px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.65);display:none}' +
       '#reportPanel.open{display:block}#reportPanel.wide{width:min(1200px,94vw)}' +
+      '#reportPanel .rpfn td{font-weight:600;border-top:1px solid currentColor}#reportPanel .rpparams{font-size:12px;opacity:.85;margin-bottom:8px}' +
       '#reportPanel .rpx{position:absolute;right:11px;top:9px;color:#a07f99;cursor:pointer}' +
       '#reportPanel .rph{font-weight:600;font-size:15.5px;margin:0 22px 10px 0;color:#fbeaf7}' +
       '#reportPanel .rpglyph{color:#9fdfe8}' +
@@ -1156,7 +1178,7 @@
   function printTab(tableName, rows, q, opts) {
     var r = foldTab(tableName, rows, q, qrImg, opts);
     if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat)'); return null; }
-    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + r.html;
+    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + (opts && opts.said && opts.said.length ? '<div class=rpparams>' + opts.said.map(function (x) { return '<span data-para="' + esc(x.name) + '">' + esc(x.name) + ' = ' + esc(x.text) + '</span>'; }).join(' &middot; ') + '</div>' : '') + r.html;
     panel.className = 'open wide'; wirePicker();
     var pb = panel.querySelector('#rp-tab-print'); if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) {} });
     if (r.barcodes) console.log('§REPORT_BARCODE table=' + tableName + ' n=' + r.barcodes + ' not drawn (a 1-D barcode type: no encoder in the twin, written as text)');

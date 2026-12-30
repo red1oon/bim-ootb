@@ -3,7 +3,7 @@
 // pg_view_sql.js - ONE translator of a legacy Postgres VIEW definition into SQLite (bim-compiler prompts/ERP_FRIENDLY_OPS_LENS.md §24).
 //   Used by the core view generator (patches/build_views_patch.py calls it through node) and by Pack In for a plugin's CREATE VIEW statements, so core and
 //   plugin views are translated by the same rules: PG casts stripped (SQLite is dynamically typed), = ANY(ARRAY[..]) -> IN (..), <> ALL(ARRAY[..]) -> NOT IN (..),
-//   ' / ' -> ' * 1.0 / ' (PG numeric division is exact; SQLite divides two whole numbers as INTEGERS), the 'adempiere.' schema prefix dropped (one schema here).
+//   ' / ' -> ' * 1.0 / ' (PG numeric division is exact; SQLite divides two whole numbers as INTEGERS), the 'adempiere.' schema prefix dropped (one schema here), sum(..) -> round(sum(..), 10), one FULL JOIN -> two left joins.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PgViewSql = factory();
@@ -17,7 +17,23 @@
     var s = String(sql).replace(CAST, '');
     s = s.replace(new RegExp('=\\s*ANY\\s*' + ARR, 'g'), function (m, a, b) { return 'IN (' + (a || b) + ')'; });
     s = s.replace(new RegExp('<>\\s*ALL\\s*' + ARR, 'g'), function (m, a, b) { return 'NOT IN (' + (a || b) + ')'; });
-    return s.split(' / ').join(' * 1.0 / ');
+    return fullJoin(exactSums(s.split(' / ').join(' * 1.0 / ')));
+  }
+  // the SQLite of the page has no FULL JOIN: the one in a plain SELECT becomes the left join, and with it the right side's rows that found no partner. Any other shape is left alone (it then fails by name)
+  function fullJoin(s) {
+    var m = s.match(/\bFULL JOIN\b/g), re = /(\w+) (\w+)(\s+)FULL JOIN (\w+) (\w+) ON/; if (!m || m.length !== 1 || !re.test(s) || /\b(UNION|GROUP BY|ORDER BY|WHERE)\b/.test(s)) return s;
+    return s.replace('FULL JOIN', 'LEFT JOIN') + ' UNION ALL ' + s.replace(re, function (_, t, a, w, u, b) { return u + ' ' + b + w + 'LEFT JOIN ' + t + ' ' + a + ' ON'; }) + ' WHERE ' + re.exec(s)[2] + '.rowid IS NULL';
+  }
+  // PostgreSQL adds NUMERIC exactly; SQLite adds doubles, so a debit total less an equal credit total came out as 1.7e-13 and a view's "= 0" test missed it: each sum(..) is rounded to 10 decimals, past any
+  //   amount, rate or cost the dictionary stores (a sum() used as a window function or with FILTER is left as it is)
+  function exactSums(s) {
+    var out = '', re = /\bsum\(/gi, at = 0, m;
+    while ((m = re.exec(s))) {
+      var i = m.index + m[0].length, d = 1; while (i < s.length && d) { if (s[i] === '(') d++; else if (s[i] === ')') d--; i++; }
+      if (d || /^\s*(OVER|FILTER)\b/i.test(s.slice(i))) continue;
+      out += s.slice(at, m.index) + 'round(' + s.slice(m.index, i) + ', 10)'; at = i; re.lastIndex = i;
+    }
+    return out + s.slice(at);
   }
   function unschema(s) { return String(s).replace(/\badempiere\./gi, ''); }
   // statements(text): a legacy SQLStatement that defines views ("DROP VIEW ..; CREATE OR REPLACE VIEW .. AS ..; ALTER TABLE .. OWNER TO ..") split into
