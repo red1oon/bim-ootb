@@ -669,8 +669,16 @@ window.Bonsai.frameSelection = fitView;
 window.Bonsai.frameBox = (min, max) => { const box = new THREE.Box3(new THREE.Vector3(min[0], min[1], min[2]), new THREE.Vector3(max[0], max[1], max[2])); if (box.isEmpty()) { console.log('§FRAME-BOX refused (empty box)'); return false; }
   frameBox(box, VIEWS[_viewIdx].dir); const s = box.getSize(new THREE.Vector3()); console.log('§FRAME-BOX size=' + s.x.toFixed(1) + 'x' + s.y.toFixed(1) + 'x' + s.z.toFixed(1) + ' camera_dist=' + camera.position.distanceTo(controls.target).toFixed(1)); return true; };
 let _openCam = null;
-window.Bonsai.openCamMark = () => { _openCam = camera.position.clone(); };
+// The seed's end can come many seconds after the parts are drawn (openings are cut meanwhile): the camera frames them at their FIRST paint too, then marks again, so the end re-frames only a view nobody touched (SPEC_FIRST_STEP.md §2).
+let _openEarly = null;
+window.Bonsai.openCamMark = () => {
+  _openCam = camera.position.clone(); if (_openEarly) window.removeEventListener('bonsai:oplog', _openEarly);
+  _openEarly = () => { const box = _authoredBox(); if (!box) return; window.removeEventListener('bonsai:oplog', _openEarly); _openEarly = null; if (!_openCam || camera.position.distanceTo(_openCam) > 1e-6) return;
+    frameBox(box, VIEWS[_viewIdx].dir); _openCam = camera.position.clone(); console.log('§OPEN-FIT early (first paint) camera_dist=' + camera.position.distanceTo(controls.target).toFixed(1)); };
+  window.addEventListener('bonsai:oplog', _openEarly);
+};
 window.Bonsai.frameAllOnOpen = (key) => {
+  if (_openEarly) { window.removeEventListener('bonsai:oplog', _openEarly); _openEarly = null; }
   const box = _authoredBox(), moved = !!(_openCam && camera.position.distanceTo(_openCam) > 1e-6); _openCam = null;
   if (!box) { console.log('§OPEN-FIT INCONCLUSIVE building=' + key + ' (nothing drawn to frame)'); return false; }
   if (moved) { console.log('§OPEN-FIT skipped building=' + key + ' (the camera was moved during the open: left where the user put it)'); return false; }
@@ -7421,7 +7429,7 @@ setStat('ready — supported=' + (window.Bonsai ? window.Bonsai.isSupported() : 
 window.__sceneReady = true;
 // §FIRST_STEP (prompts/SPEC_FIRST_STEP.md — Witness: W-FIRST-STEP): first_step.js is loaded by ?start=, by the person's first own change (once on a device), or from Help
 let _firstP = null;
-window.Bonsai.firstStep = () => { if (window.FirstStep) return Promise.resolve(window.FirstStep); if (!_firstP) _firstP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'first_step.js?v=65ab8ee1'; s.onload = () => res(window.FirstStep); s.onerror = () => { _firstP = null; rej(new Error('first_step.js did not load')); }; document.head.appendChild(s); }); return _firstP; };
+window.Bonsai.firstStep = () => { if (window.FirstStep) return Promise.resolve(window.FirstStep); if (!_firstP) _firstP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'first_step.js?v=da01edf4'; s.onload = () => res(window.FirstStep); s.onerror = () => { _firstP = null; rej(new Error('first_step.js did not load')); }; document.head.appendChild(s); }); return _firstP; };
 (async () => {
   const O = window.Bonsai.oplog, t0 = Date.now(); while (!window.__restoreDone && Date.now() - t0 < 60000) await new Promise(r => setTimeout(r, 30));
   if (qs.get('start') === 'duplex') window.Bonsai.firstStep().then(F => F.start()).catch(e => setStat(e.message));

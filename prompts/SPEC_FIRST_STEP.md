@@ -21,7 +21,8 @@ Owner, 2026-12-30: *"extra friendly during the very first step which most newbie
 Opening one's own file is not remembered as a choice (the page cannot open a file by itself): the card is there again next time.
 
 ## §2 The card (`modeller/first_step.js`, loaded only when it is needed)
-Title "A real house, ready to change". Three buttons, each with one line under it: **Change this house** · **Open my own file** (IFC, Revit `.rvt`, saved drawing `.db`) · **Start from an empty page**. It is on the screen while the house is still loading. It goes at the first choice; "Open my own file" goes only
+Title "A real house, ready to change". Three buttons, each with one line under it: **Change this house** · **Open my own file** (IFC, Revit `.rvt`, saved drawing `.db`) · **Start from an empty page**. It is on the screen while the house is still loading. It stands beside the house, not over it (at the foot of a phone's screen). **The house is framed at its first paint**, for every Open: before, the camera
+stood inside the roof until the last opening was cut (12 s later on a busy machine), and a part count could not tell. It goes at the first choice; "Open my own file" goes only
 once a file is picked (a cancelled picker leaves it). Nothing is deleted by any choice: the house's changes and the plain page's drawing are two logs. Help (`?`) has a row that brings it back.
 
 ## §3 Keep it on this computer
@@ -31,6 +32,6 @@ The worker is given the slot `OFFLINE_SET` and the hooks the Viewer's has; `OFFL
 "First own change" = a row of the person's own (`gesture-grp-`, `geom-grp-`) added to the log being worked on; a seed, a restore and a change of building are not.
 
 ## §4 Witness W-FIRST-STEP — a new browser, this script's own server
-F1 the short address, no click: the house stands (its meshes counted), the card has three buttons, seconds and MB logged (RED on main: 404) · F2 "Change this house": the card goes; a wall is drawn; the quiet line appears; the short address again: the house with the change, no card ·
+F1 the short address, no click: the house stands (its meshes counted), the card has three buttons, seconds and MB logged (RED on main: 404); the whole house is in view and not behind the card (its box projected on the screen); the card fits a phone · F2 "Change this house": the card goes; a wall is drawn; the quiet line appears; the short address again: the house with the change, no card ·
 F3 a new browser, "Start from an empty page": 0 parts; a wall is drawn; the short address again: that wall, no card, no house · F4 a new browser, "Open my own file": cancelled, the card stays; an IFC picked, it stands and the card is gone · F5 someone with an own drawing and no choice: their drawing, no card ·
 F6 "Keep it for use without the network": the check says every file; the server down and the browser restarted, the short address opens the house with the change · F7 Help brings the card back.
