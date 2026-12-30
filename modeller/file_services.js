@@ -36,7 +36,7 @@
         var part = [], nv = 0, ni = 0;
         while (i < G.parts.length && (!part.length || nv + G.parts[i].P.length / 3 <= CHUNK)) { part.push(G.parts[i]); nv += G.parts[i].P.length / 3; ni += G.parts[i].I.length; i++; }
         var pos = new Float32Array(nv * 3), idx = new Uint32Array(ni), v = 0, x = 0, geo = new T.BufferGeometry(), mat = new T.MeshStandardMaterial({ color: G.color, metalness: 0.1, roughness: 0.85, side: T.DoubleSide, transparent: G.opacity < 1, opacity: G.opacity }), m = new T.Mesh(geo, mat);
-        part.forEach(function (p) { var own = new Uint32Array(p.I.length); pos.set(p.P, v * 3); for (var j = 0; j < p.I.length; j++) own[j] = p.I[j] + v; idx.set(own, x); S.by[p.guid] = { mesh: m, at: x, ix: own, on: true, disc: G.disc }; v += p.P.length / 3; x += p.I.length; });
+        part.forEach(function (p) { var own = new Uint32Array(p.I.length), c = [p.P[0], p.P[1], p.P[2]]; pos.set(p.P, v * 3); for (var j = 0; j < p.I.length; j++) own[j] = p.I[j] + v; idx.set(own, x); S.by[p.guid] = { c: c, mesh: m, at: x, ix: own, on: true, disc: G.disc }; v += p.P.length / 3; x += p.I.length; });
         geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setIndex(new T.BufferAttribute(idx, 1)); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
         m.name = 'file_services:' + G.disc; m.userData = { fileDisc: G.disc }; m.raycast = function () {}; m.matrixAutoUpdate = false; root.add(m);
       }
@@ -57,6 +57,15 @@
   function showAll() { if (S.root) S.root.children.forEach(function (m) { m.visible = !m.userData.byWalk; }); Object.keys(S.by).forEach(function (g) { if (!S.by[g].on) setVisible(g, true); }); }
   // a discipline the walker has walked stands in the scene: the file's own of that name steps back
   function yieldTo(walked) { if (!S.root) return; var hid = {}; S.root.children.forEach(function (m) { var w = walked.indexOf(m.userData.fileDisc) >= 0; if (m.userData.byWalk !== w) { m.userData.byWalk = w; m.visible = !w; } if (w) hid[m.userData.fileDisc] = 1; }); var k = Object.keys(hid).sort().join(); if (k !== S.said) { S.said = k; if (k) console.log(TAG + ' hidden for the walked: ' + k); render(); } }
-  function box() { return S.root && S.n ? new window.THREE.Box3().setFromObject(S.root) : null; }
+  // for the first view: all of it, but for a part standing far off the rest (a detector left 750 m up in a real model): it is drawn, and does not decide the view
+  function box() {
+    if (!S.root || !S.n) return null;
+    var T = window.THREE, B = new T.Box3().setFromObject(S.root), L = Object.keys(S.by).map(function (g) { return S.by[g].c; }), cut = Math.floor(L.length / 100); if (!cut) return B;
+    var q = [0, 1, 2].map(function (k) { var v = L.map(function (c) { return c[k]; }).sort(function (a, b) { return a - b; }); return [v[cut], v[v.length - 1 - cut]]; }), far = 0;
+    var room = Math.max.apply(null, q.map(function (r) { return r[1] - r[0]; })) + 50, lo = B.min.toArray(), hi = B.max.toArray();   // as far again as the bulk is wide, and 50 m
+    [0, 1, 2].forEach(function (k) { if (lo[k] < q[k][0] - room) { lo[k] = q[k][0]; far++; } if (hi[k] > q[k][1] + room) { hi[k] = q[k][1]; far++; } });
+    if (far && S.farSaid !== far) { S.farSaid = far; console.log(TAG + ' the view leaves out a part far off the rest (' + far + ' side(s)); it is drawn'); }
+    return new T.Box3(new T.Vector3().fromArray(lo), new T.Vector3().fromArray(hi));
+  }
   window.FileServices = { show: show, clear: clear, has: function (g) { return !!S.by[g]; }, setVisible: setVisible, setDisc: setDisc, showAll: showAll, yieldTo: yieldTo, box: box, state: function () { return S; } };
 })(window);

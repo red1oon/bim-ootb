@@ -2170,6 +2170,30 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **The two boxes left on the great roof: one look, no patch.** Cables: three faults at once (an incomplete trim perimeter, a needle triangle, a Hermite face outside the repair). Loudspeaker: an edge refinement that lands on the other branch.
 - **Next:** the film, once he has read the plan above. Side tree `/tmp/wt-rvt-sitelines` was for the Modeller part only.
 
+## §RVT-HOLDER-COLOUR — MEASURE and SPEC 2026-12-30 (patch 0031: 285 parts of the private architecture model had a colour in Revit and none in ours)
+**The rule is exact on that model:** a part with no material of its own is in the CATEGORY material of what holds it. 218 mullions and panes of glazed roofs are "Default Roof", 17 doors of curtain walls "Default Wall", 23 parts of stairs "Default Stairs". No exception among them.
+- **Control over the 27 models:** one public sample has 23 panes in curtain WALLS that Revit gives no colour; such a pane is left alone. So: parts of a roof, parts of a stair, doors of a curtain wall; and only where the category's graphics styles name ONE material.
+- **Result on that model (rows `w0`):** 1,477 -> 1,721 elements with a colour to judge, all 244 new ones Revit's own, none changed; without a colour 285 -> 41. Shapes: lost 0.
+
+## §RVT-EDGE-OTHER-WAY — SPEC and RESULT 2026-12-30 (patch 0032: the tower's loudspeaker)
+An edge between a plane and a curved face is refined by holding one of the face's two parameters and solving the other; where the search lands on the other branch the edge was refused ("edge refinement left its span"). Now the same point is looked for along
+the other parameter, under every check that judged the first. It runs only where the reader refused, so nothing drawn before can change. **The loudspeaker is drawn and right by the board's own bar.**
+
+## §RVT-REVIT-ITSELF-WALLS — MEASURE 2026-12-30: the 357 walls and beams "off", against the volume AND surface Revit states for its own solid (rule 18; private `runs/slate/truth.py`)
+| | beams (84) | walls (273) |
+|---|---|---|
+| OURS equals Revit, its export does not | **46** | 37 |
+| Revit's export equals Revit, ours does not | 3 | 15 |
+| both equal | 1 | 1 |
+| neither, ours nearer / export nearer | 12 / 22 | 104 / 116 |
+- **None of the 84 beams is in the private building; more than half are not ours to fix.** The 46 are one public sample's steel: Revit's export draws them otherwise than Revit's own model.
+- By volume alone the first row reads 46 and 84. The surface took 47 walls back: never judge by one of the two. A wall of several layers has its inner faces in Revit's surface, so "neither" is not a verdict there.
+
+## §RVT-PLAIN-WALL — MEASURE and SPEC 2026-12-30 (patch 0033: a plain wall from the shape Revit saved)
+**Trial, every wall from its saved shape, four public samples:** 54 newly right, 468 lost. Nearly all the loss is walls drawn by their layers: the saved shape has no inner faces. Walls drawn from a centreline, an arc or a trimmed box: 23 newly right, 3 lost.
+Against Revit's OWN figures on those: 31 become equal to Revit and 1 stops being. The 3 "lost" are walls of several layers.
+- **0033:** a wall of ONE layer whose body was made from its centreline, its arc or its trimmed box is drawn from its saved shape, where that decoded whole. **PW1** the 27 models, lost 0; **PW2** the private building's plain walls (17 of its 26 off) named by what they become.
+
 ## §RVT-FILE-SERVICES — SPEC 2026-12-30, before the code (the file's own pipes, ducts and electrical, seen in the Modeller)
 **Owner, verbatim, on the film plan's left-outs:** *"can we do those left out before the film to get a clean slate?"* So the plan's line "pipes, ducts and electrical are left out" falls. His rule of 2026-12-26 for EDITING stands ("MEP unchanged"): they are seen, not edited.
 **Issue, measured:** three files of this building opened alone in the Modeller (3,182, 1,581 and 2,571 parts) list every part and draw nothing; and a small file with no wall and no column draws nothing either, whatever it holds, because the seeding waits for the walker to have something to walk.
@@ -2180,3 +2204,14 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **A file with no wall and no column** now seeds what it has (its furniture, its generic parts) like any other.
 - **Witness W-FILE-SERVICES** (`modeller/tests/witness_file_services.js`, the real page): FS1 a file with one wall and three pipes of two colours, one turned: each pipe's box in the scene where the file states it; FS2 none of them in the log, none picked; FS3 the eye hides one pipe, its triangles only, and shows it again;
   FS4 the pipes alone: drawn and framed; FS5 Clear and the next building leave none; FS6 a walked discipline hides the file's own. RED: the page without the module draws the wall and no pipe.
+
+### §RVT-FILE-SERVICES — RESULT 2026-12-30: W-FILE-SERVICES PASS; the private building's four service files, each opened in the page
+| file | parts drawn | refused (no box) | vertices |
+|---|---|---|---|
+| plumbing | 2,992 of 2,992 | 0 | 5.1 million |
+| air | 2,311 of 2,311 | 0 | 1.4 million |
+| electrical | 1,175 of 1,198 | 23, shapes the reader could not read | 3.6 million |
+| low current | 96 of 96 | 0 | 0.1 million |
+- The generic parts of each (80, 222, 383, 122 in the files) are seeded as elements beside them. Cost: about 0.17 GB a million vertices, so plumbing alone is near 0.9 GB: one file at a time on a small machine.
+- **A fault found by the real file, not by the test's own:** one smoke detector stands 750 m up in the designer's model (Revit has it there too). The open route's guess "wider than 500 m = millimetres" shrank the whole electrical model a thousandfold. Now the bulk decides:
+  the outermost 1 % on each side has no say (FS7; a file in undeclared millimetres is still read as such), and the first view leaves such a part out, though it is drawn. The Viewer dropped that guess on 2026-10-04. **Still open there:** a road longer than 500 m, all of it real, is shrunk in the Modeller.

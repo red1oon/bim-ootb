@@ -646,13 +646,11 @@ async function extractToDb(ctx) {
   if (transforms.length > 0) {
     // Auto-scale heuristic: if element SPREAD > 500m, assume mm → /1000
     // (Don't use absolute coords — buildings can be at large grid offsets in metres)
-    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
-    for (const t of transforms) {
-      if(t.cx<minX)minX=t.cx;if(t.cx>maxX)maxX=t.cx;
-      if(t.cy<minY)minY=t.cy;if(t.cy>maxY)maxY=t.cy;
-      if(t.cz<minZ)minZ=t.cz;if(t.cz>maxZ)maxZ=t.cz;
-    }
-    const spread = Math.max(maxX-minX, maxY-minY, maxZ-minZ);
+    // The bulk of the elements decides, not the farthest one (§RVT-FILE-SERVICES, W-FILE-SERVICES FS7): one smoke detector left 750 m up in a real model of 1,581 parts shrank the whole
+    // building a thousandfold. The outermost 1 % on each side has no say; under 100 elements every one counts, as before.
+    const spreadOf = k => { const v = transforms.map(t => t[k]).sort((a, b) => a - b), cut = Math.floor(v.length / 100); return [v[v.length - 1 - cut] - v[cut], v[v.length - 1] - v[0]]; };
+    const axes = ['cx', 'cy', 'cz'].map(spreadOf), spread = Math.max(...axes.map(a => a[0])), whole = Math.max(...axes.map(a => a[1]));
+    if (whole > 500 && spread <= 500) log(`§UNITS stray elements: the whole spreads ${whole.toFixed(1)}, all but the outermost 1 % ${spread.toFixed(1)}: read as metres, as the bulk says`);
     if (spread > 500) {
       autoScale = 0.001;
       for (const t of transforms) {

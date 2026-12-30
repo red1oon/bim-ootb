@@ -5,7 +5,8 @@
 // ISSUE IT EXPOSES: a file of pipes opened in the Modeller listed every part and drew nothing; a file with walls drew the walls and left its services out.
 //   FS1 a wall and three pipes, one turned, two colours: each pipe's box in the scene where the file states it   FS2 none in the edit log, none picked by a ray through it
 //   FS3 the Outliner's eye hides one pipe, its triangles only, and shows it again   FS4 the pipes alone: drawn, the view framed on them and the one generic part together (11.5 x 8.6 x 3.2 m), that part seeded
-//   FS5 the next building without services and Clear leave none   FS6 a walked discipline hides the file's own of that name, and gives it back   RED without the module: the wall is there, no pipe
+//   FS5 the next building without services and Clear leave none   FS6 a walked discipline hides the file's own of that name, and gives it back
+//   FS7 one stray part 750 m up does not shrink the building; a file in undeclared millimetres is still read as such   RED without the module: the wall is there, no pipe
 // usage: [PLAYWRIGHT=dir] node modeller/tests/witness_file_services.js      no browser = INCONCLUSIVE
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), ROOT = path.resolve(__dirname, '..', '..'), H = process.env.HOME || '';
@@ -15,7 +16,7 @@ const fails = [], claim = (n, ok) => { if (!ok) fails.push(n); return ok ? 'PASS
 // boxes: [class, guid, x, y, z, length along its own x, width, height, turned 90 degrees, colour]
 const PIPES = [['IFCPIPESEGMENT', 1, 0, 0, 3, 6, 0.2, 0.2, false, '0.,0.501961,0.'], ['IFCPIPESEGMENT', 2, 4, 2, 3, 3, 0.2, 0.2, true, '0.,0.501961,0.'], ['IFCDUCTSEGMENT', 3, 1, 5, 2, 4, 0.5, 0.4, false, '0.2,0.4,0.8']];
 const WALL = [['IFCWALL', 8, 0, 9, 0, 5, 0.2, 3, false, '0.8,0.8,0.8']], PROXY = [['IFCBUILDINGELEMENTPROXY', 9, 8, 8, 0, 1, 1, 1, false, '0.5,0.5,0.5']];
-const gid = n => '00000000000000000001' + String(n).padStart(2, '0');
+const gid = n => '0000000000000000001' + String(n).padStart(3, '0');
 const f = v => Number.isInteger(v) ? v + '.' : String(v);
 const ifc = list => { let n = 100; const L = [], ids = [];
   for (const [cls, g, x, y, z, l, w, h, turn, rgb] of list) { const i = n; n += 20; ids.push('#' + (i + 9));
@@ -72,6 +73,10 @@ const near = (a, b, t) => a && a.length === b.length && a.every((v, i) => Math.a
     console.log(`§W_FILE_SERVICES_FS4 drawn=${Object.keys(y.out).length} seeded=${y.seeded} ${fit.slice(0, 120)} → ${claim('FS4', Object.keys(y.out).length === 3 && y.seeded === 1 && /§OPEN-FIT building=alone size=11\.5x8\.6x3\.2 /.test(fit))}`);
     await A.open('walls', ifc(WALL)); const z = await A.state(); await A.open('both2', ifc(WALL.concat(PIPES))); const z2 = await A.state(); await A.p.evaluate(() => document.getElementById('b-clear').onclick()); await new Promise(r => setTimeout(r, 400)); const z3 = await A.state();
     console.log(`§W_FILE_SERVICES_FS5 a building without: parts=${Object.keys(z.out).length} groups=${z.groups} ; again: ${Object.keys(z2.out).length} in ${z2.groups} ; after Clear: ${Object.keys(z3.out).length} in ${z3.groups} → ${claim('FS5', !Object.keys(z.out).length && z.groups === 0 && Object.keys(z2.out).length === 3 && z2.groups === 1 && !Object.keys(z3.out).length && z3.groups === 0)}`);
+    // FS7: 150 pipes in a 60 m row and one 750 m up; and the same row written in millimetres by a file that says metres
+    const row = k => Array.from({ length: 150 }, (_, i) => ['IFCPIPESEGMENT', 100 + i, 0.4 * i * k, 0, 3 * k, 0.3 * k, 0.1 * k, 0.1 * k, false, '0.,0.501961,0.']), size = async (n, l) => { await A.open(n, ifc(l)); const q = (await A.state()).out[gid(110)]; return q && [q.box[3] - q.box[0], q.box[4] - q.box[1], q.box[5] - q.box[2]].map(v => +v.toFixed(3)); };
+    const nL = A.L.length, stray = await size('stray', row(1).concat([['IFCPIPESEGMENT', 99, 5, 0, 750, 0.3, 0.1, 0.1, false, '0.,0.501961,0.']])), view = (A.L.slice(nL).find(l => /§OPEN-FIT building=stray/.test(l)) || '').match(/size=([\d.]+)x([\d.]+)x([\d.]+)/), mm = await size('mm', row(1000));
+    console.log(`§W_FILE_SERVICES_FS7 one part 750 m up: a pipe of the row measures ${stray} ; the first view is ${view && view[3]} m high ; the row in undeclared millimetres: ${mm} → ${claim('FS7', view && +view[3] < 5 && +view[1] > 55 && near(stray, [0.3, 0.1, 0.1], 2e-3) && near(mm, [0.3, 0.1, 0.1], 2e-3))}`);
     const errs = A.L.filter(l => /PAGEERROR|§FILE-SERVICES FAIL/.test(l)); if (errs.length) { fails.push('ERRORS'); console.log('§W_FILE_SERVICES page errors: ' + errs.slice(0, 3).join(' | ').slice(0, 400)); }
     const R = await page(true); await R.open('both', ifc(WALL.concat(PIPES))); const q = await R.state();
     console.log(`§W_FILE_SERVICES_RED without the module: walls=${q.seeded} pipes=${Object.keys(q.out).length} → ${claim('RED', q.seeded === 1 && !Object.keys(q.out).length)}`);
