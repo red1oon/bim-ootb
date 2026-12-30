@@ -476,11 +476,13 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var sv = v == null ? '' : String(v);
     // a value the current list lacks gets its option (the editor's getDirect re-append); _coLookupReset then refreshes the list and
     //   clears it only if the REFRESHED list still excludes it — guarding here instead blanked valid dependent values (Bill_Location_ID)
-    if (el.tagName === 'SELECT' && sv !== '' && !Array.prototype.some.call(el.options, function (o) { return o.value === sv; })) {
-      var o = document.createElement('option'); o.value = sv; o.textContent = _fkText(_co.e, col, sv); el.appendChild(o);
-    }
-    _setVal(el, sv);
+    _setListed(el, _co.e, col, sv);
     _co.set.push(col);
+  }
+  function _setListed(el, e, col, v) {
+    var sv = v == null ? '' : String(v);
+    if (el.tagName === 'SELECT' && sv !== '' && !Array.prototype.some.call(el.options, function (o) { return o.value === sv; })) { var o = document.createElement('option'); o.value = sv; o.textContent = _fkText(e, col, sv); el.appendChild(o); }
+    _setVal(el, sv);
   }
   function _coOnError(msg, col) {
     var s = fhost && (fhost.querySelector('.cfe[data-col="' + col + '"]') || fhost.querySelector('.cfe'));
@@ -534,8 +536,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   //   DisplayType ID is exempt (`gridField.getDisplayType() != DisplayType.ID`); our fk fields are lookups, never ID.
   // every editable fk lookup on the form except the one the user just picked (its value came FROM the list)
   function _coLookupCols(e, except) { return (e.fields || []).filter(function (f) { return f.type === 'fk' && !f.readonly && String(f.col).toLowerCase() !== String(except || '').toLowerCase(); }).map(function (f) { return f.col; }); }
-  function _coLookupReset(e, cols) {
-    if (!_co || !cols.length) return;
+  function _coLookupReset(e, cols, always) {   // always: the lists are read again though no value is judged
+    if (!_co || !(always || cols.length)) return;
     populateRefs(e, _co.orig, { valRuleOnly: true });          // lookup.refresh() with the context the cascade just set
     // a Search field (WSearchEditor) shows its value whatever the list holds (getDirect) — the refresh above must not blank it
     (e.fields || []).forEach(function (f) {
@@ -566,7 +568,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       tab.setValue(col, v);
       console.log('§CALLOUT-CHANGE table=' + e.key + ' col=' + col + ' value=' + v + ' trace=[' + tab.trace.join(',') + '] set=[' + _co.set.join(',') + '] extra=' + JSON.stringify(_co.extra) + (tab.msgs.length ? ' msgs=' + JSON.stringify(tab.msgs) : ''));
     });
-    _coLookupReset(e, _coLookupCols(e, col));
+    // only what the change SET is judged against its refreshed list: a lookup whose rule names the changed column (processDependencies :2922, updateDependentField :2874) or one a callout wrote. Any other keeps its stored value,
+    //   in the list or not (WTableDirEditor.refreshList :542 re-appends it)
+    var wrote = _co.set.map(function (c) { return String(c).toLowerCase(); }); _coLookupReset(e, _coLookupCols(e, col).filter(function (c) { return wrote.indexOf(String(c).toLowerCase()) >= 0; }), true);
     if (_co.set.length && typeof applyAdLogic === 'function') try { applyAdLogic(e); } catch (er) {}
   }
   // the save takes the GridTab's whole row: callout-set columns with no form field (GridTable.dataSave writes every column)
@@ -1670,8 +1674,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       return;
     }
     (_formCtx.e.fields || []).forEach(function (f) {
-      var el = fhost.querySelector('[data-col="' + f.col + '"]'); if (el) _setVal(el, _inlineBaseline[f.col]);
+      var el = fhost.querySelector('[data-col="' + f.col + '"]'); if (el) _setListed(el, _formCtx.e, f.col, _inlineBaseline[f.col]);
     });
+    if (_co && _co.form === _formCtx) { _coOpen(v, _formCtx.e, _inlineBaseline, _co.orig, _inlineOpts); populateRefs(_formCtx.e, _co ? _co.orig : null, { valRuleOnly: true }); }   // GridTab.dataIgnore: the row is read again, what a callout had set goes with the edit
     try { applyAdLogic(_formCtx.e); } catch (e) {}
     var st = _draftStore(); if (st) draftClear(st, _formCtx.e.key, _formCtx.id); _clearDraftPip(_formCtx.e.key, _formCtx.id);   // unsaved → strand no private draft
     _refreshInlineDirty();
