@@ -1188,3 +1188,26 @@ Next, none needs Revit, in this order:
 5. The count behind "Revit shows more detail", and the film.
 Held for the owner's word (rule 2026-12-29, "triple sure"): anything to upstream. Ready when he says: the label
 correction on #2547 with both models' rows; the design-option finding (new issue, refer #319); the 22-box change.
+
+### §RVT-UBUNTU-REBASE SPEC (2026-12-30, back on Ubuntu; written before the run)
+Why: the rows of the seven-change reader (`u7`, reader `rvt-ifc-h6`) were made inside WSL and did not travel; only the
+reader, its diff and the tally log did. Every later board on this machine needs them here.
+Run: the carried `rvt-ifc-h6` (hash equal to the one in `h6_try.log`) reads the 19 models, one capped run each; the board
+on each against the Revit 2026 referee (rows `u7`); the tally against the kept `y0` rows of this machine.
+PASS = each model's right count equals the Windows tally (`boardh6_lost.log`), sum 50,130 of 56,088, lost 38 (all beams)
+against `y0`. A model that differs is named with its count: the machine is then not a twin of the Windows side, and
+nothing is boarded on it until the cause is read. INCONCLUSIVE = a model not read or not boarded.
+
+### §RVT-REF-BOARD SPEC (resume item 1; written before the run)
+Two referees not yet used, both in hand, no Revit needed:
+(a) Revit 2025.4's own IFC of the seven private models (the release that saved them). Today's referee is Revit 2026's
+export of the same files. Board the SAME `u7` outputs against the 2025 Reference View (labels `A5` ... `PL5`).
+Result wanted, per model: right against 2026, right against 2025, and the elements that change side, by class and by
+board cell. Also the referee's own difference: elements in one export and not the other, by class (the grid lines are
+known). No count of the main board changes by this; it says which referee a "not right" belongs to.
+(b) The 8 Revit-2023 public samples: our reader on the 2023 ORIGINAL as installed, the referee Revit 2026's IFC of its
+2026 re-save (labels `R23_nn` as in the facts tables). New rows, a held-out set: no patch was shaped on them.
+Result wanted, per model: elements, right, boxes, refused, and the not-right by class.
+Controls that can fail: a model whose frame fit fails prints no board (INCONCLUSIVE, never 0 right); the board's own
+`§BOARD_HARD verdict`; for (a), a model whose 2025 and 2026 referees hold the same elements and bodies must give the
+same right count (stated per model, with the count of referee bodies that differ).
