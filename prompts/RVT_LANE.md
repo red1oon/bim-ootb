@@ -108,7 +108,7 @@ as shown in early rvt film"*.
   apply path, into a copy; the writer is RvtIO. Every result line says `revit=not_opened` unless a visit's verdict is cited.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
-- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.2 tagged 2026-12-31, the live reader; its build NOT yet seen green (log, last section).
+- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.2, 2026-12-31, the live reader: three archives out, the Linux one answers `0.5.2`, patches `7e648b4c7f90f17c`, as the page states.
   A live reader change gets a release the same day.
 - **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). **Nothing new is sent for now: ours matures first
   (owner 2026-12-30: "We delay to let mature").** Candidates when he says so: 0033, 0027, 0028, 0031; the older held texts after them.
