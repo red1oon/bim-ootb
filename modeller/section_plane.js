@@ -36,6 +36,8 @@
       if (mode === 'plan') { const f = this.floorZ(); console.log(TAG + ' floor z=' + f.z.toFixed(2) + ' (' + f.n + ' elements stand there, of ' + f.bins + ' base levels) + ' + PLAN_OFFSET + ' m'); return f.z + PLAN_OFFSET; }
       return mode === 'x' ? (b.min.x + b.max.x) / 2 : (b.min.y + b.max.y) / 2;
     },
+    /** Where a plan cut of a level at height z stands. */
+    planAt(z) { return z + PLAN_OFFSET; },
     // set(mode, value?) — value null = the default for that mode
     set(mode, value) {
       const C = this.ctx, THREE = C.THREE, R = C.renderer;

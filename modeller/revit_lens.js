@@ -110,7 +110,7 @@
   function size() { var h = on ? bar.offsetHeight : 0; document.documentElement.style.setProperty('--rl-h', h + 'px'); document.body.dataset.top = h; }   // the page's own tool rail reads body[data-top]
   function show(v) {
     on = !!v; document.body.classList.toggle('ribbon-on', on); bar.style.display = on ? '' : 'none'; closeMenu(); size(); window.dispatchEvent(new Event('resize')); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { }
-    if (ctx.btn) ctx.btn.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) paint(); console.log(TAG + ' ' + (on ? 'on' : 'off') + ' height=' + (on ? bar.offsetHeight : 0)); return on;
+    if (ctx.btn) ctx.btn.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) paint(); window.ProjectBrowser.show(on, ctx.setStat); console.log(TAG + ' ' + (on ? 'on' : 'off') + ' height=' + (on ? bar.offsetHeight : 0)); return on;
   }
   window.RevitLens = {
     get on() { return on; }, get table() { return table; }, run: run,
@@ -120,7 +120,7 @@
       if (!table) { var r = await fetch(ctx.src); if (!r.ok) throw new Error('its table did not load (' + r.status + ')'); var t = await r.text(); table = JSON.parse(t); console.log(TAG + ' table bytes=' + t.length + ' rows=' + table.rows.length + ' tabs=' + table.tabs.length);
         var s = el('style'); s.textContent = CSS; document.head.appendChild(s); bar = el('div'); bar.id = 'rl'; bar.style.display = 'none'; document.body.appendChild(bar);
         document.addEventListener('pointerdown', function (e) { if (menu && !menu.contains(e.target) && !(e.target.closest && e.target.closest('[data-drop]'))) closeMenu(); }, true); window.addEventListener('resize', function () { if (on) size(); });
-        obs = new MutationObserver(function () { if (on) paint(); }); obs.observe($('bar'), watch);
+        obs = new MutationObserver(function () { if (on) { paint(); window.ProjectBrowser.seen(); } }); obs.observe($('bar'), watch);
         bar.style.display = ''; draw(table.tabs.find(function (q) { return q.judged; }).name); }
       return show(!on);
     }
