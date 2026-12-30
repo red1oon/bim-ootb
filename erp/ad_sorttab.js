@@ -27,7 +27,7 @@
     var id = d.idents.map(function (x) { return "COALESCE(" + x + ",'')"; }).join(" || '" + String(o.sep == null ? '_' : o.sep).replace(/'/g, "''") + "' || ") || 'NULL';
     var s = 'SELECT t.' + d.key + ' AS k, ' + id + ' AS n, t.' + d.order + ' AS s, t.ad_client_id AS c, t.ad_org_id AS o, ' + (d.yesNo ? 't.' + d.yesNo : 'NULL') + ' AS y FROM ' + d.table + ' t WHERE ' + (d.parent ? 't.' + d.parent + '=' + (Number(o.parentId) || 0) : '1=1');
     var rv = Number(o.reportViewId) || 0;
-    if (d.table === 'AD_PrintFormatItem' && rv > 0) s += ' AND (t.ad_column_id IN (SELECT ad_column_id FROM ad_reportview_column WHERE ad_reportview_id=' + rv + " AND isactive='Y') OR (SELECT count(*) FROM ad_reportview_column WHERE ad_reportview_id=" + rv + " AND isactive='Y')=0)";
+    if (d.table === 'AD_PrintFormatItem' && rv > 0) s += ' AND (t.ad_column_id IN (SELECT ad_column_id FROM ad_reportview_column WHERE ad_reportview_id=' + rv + " AND isactive='Y') OR (SELECT count(*) FROM ad_reportview_column WHERE ad_reportview_id=" + rv + " AND isactive='Y')=0)";   // LEGACY: ADSortTab.java:434
     return s + ' AND t.ad_client_id IN (0,' + (Number(o.clientId) || 0) + ')';
   }
   // load — the two lists (:461-520): the yes rows by number (no number last), then name; the others by name; one yes row the role may not change makes the whole tab read-only

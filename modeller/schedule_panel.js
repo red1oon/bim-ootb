@@ -49,11 +49,11 @@
       this.refresh(); return { ok: true };
     },
     // never over the toolbar: the Modeller's buttons are a row along the top and a rail down the right edge; the panel sits below the row and to the
-    // left of the rail (W-DESIGNER-CHAIN PART=4 found the table over the rail's Schedule and Section buttons: the click meant to close it selected a row)
+    // left of the rail (the row wraps, and starts below the ribbon when that is on) (W-DESIGNER-CHAIN PART=4 found the table over the rail's Schedule and Section buttons: the click meant to close it selected a row)
     _place() {
       const bar = document.getElementById('bar'), W = window.innerWidth; let topRow = 0, railLeft = W;
       if (bar) for (const b of bar.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(b).display === 'none') continue;
-        if (r.top < 40) topRow = Math.max(topRow, r.bottom); else if (r.left > W * 0.6) railLeft = Math.min(railLeft, r.left); }
+        if (r.right < W - 40) topRow = Math.max(topRow, r.bottom); else railLeft = Math.min(railLeft, r.left); }
       const top = Math.round(Math.max(64, topRow + 8)), right = Math.round(W - railLeft + 8);
       this.el.style.top = top + 'px'; this.el.style.right = right + 'px'; this.el.style.maxHeight = 'calc(100vh - ' + (top + 90) + 'px)';
       console.log(TAG + ' placed top=' + top + ' right=' + right + ' (top row bottom ' + Math.round(topRow) + ', right rail left ' + Math.round(railLeft) + ')');

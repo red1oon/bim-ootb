@@ -5,7 +5,7 @@
 SCOPE: a "Revit lens" in the Modeller (bim-ootb modeller/*): Revit's parts, tabs, panels and command NAMES in Revit's order, drawn in our own
 style; what the Modeller does not have is shown grey. The lens is drawn FROM one table, and that table is the parity count "X of N".
 LANE: the Modeller's (index: bim-compiler prompts/MODELLER_MASTER.md). NOT the rvt lane: file read / write parity is theirs and does not move this.
-Read the log after every run (Log Mandate). Spec only: NOTHING is built yet. Part of "resume Modeller" (owner 2026-12-30: one keyword): read §0 then §6.
+Read the log after every run (Log Mandate). First slice (the Architecture tab) specified in §4a, 2026-12-30: its state is §6. Part of "resume Modeller" (owner 2026-12-30: one keyword): read §0 then §6.
 ```
 
 ## §0 The owner's words (2026-12-30), and what was settled that day
@@ -30,14 +30,23 @@ Read the log after every run (Log Mandate). Spec only: NOTHING is built yet. Par
 | The commands | "Keyboard Shortcuts" (`…/Revit-Customize/files/GUID-39D549F2-75EE-4C06-8B6A-3DADE1FBEF59.htm`) links two files of the DEFAULT shortcuts: a PDF (`https://www.autodesk.com/revit-keyboard-shortcut-list-pdf-2024-enu`) and a spreadsheet (`https://www.autodesk.com/revit-keyboard-shortcut-list-xls-2024-enu`). Its page "Export Keyboard Shortcuts" says Revit's own export "contains a list of all Revit tools or commands" and opens in a spreadsheet program | NOT READ: the first step of the lane (§6.1). Whether the spreadsheet gives each command's tab and panel is not known until it is read |
 | Tab and panel of each command, if the spreadsheet lacks them | the export a Revit user makes (Keyboard Shortcuts dialog ▸ Export), or the help's per-tool pages | only if needed; a file from a user's machine is checked for private names before it enters the repo |
 
+**§2a What was read, 2026-12-30 (this replaces the "NOT READ" row above).**
+- The two default-shortcut files answer 403 to a program (www.autodesk.com refuses automated requests). Not worked around. They stay a cross-check for a person who downloads them in a browser; `shortcut` is empty until then.
+- **The help itself states each command's place, in one fixed form:** "Architecture tab ▸ Build panel ▸ Wall drop-down ▸ (Wall: Architectural)", the parts joined by one marked arrow. 3,962 pages of the 2024 user help were read (the contents file `https://help.autodesk.com/view/RVT/2024/ENU/data/toctree.json`; the books on What's New, API, Dynamo, installation, troubleshooting and release notes left out). So tab, panel, drop-down and name are Autodesk's own words.
+- **The order, and the whole face of the Architecture tab, are in the picture of "Parts of the User Interface"** (the owner's own link; image `Revit-GetStarted/images/GUID-453F6BD3-DC8C-4142-9996-F7BCEB6CEB46.png`): 14 tabs left to right, and the panels and buttons of Architecture. It holds what the text never names with a path (Vertical, Viewer).
+- **Only names and places are kept** in the repo, with the id of the page that states each; no page text and no picture (their licence is not ours to pass on). The pages stay in a cache outside the repo.
+- **What N is:** the commands the help or that picture places on one of the main tabs. A command Revit has and the help never places is missing from N, so N is a floor, not a certified whole. Contextual tabs ("Modify | …") and the family editor's are counted apart, not in N, until a slice takes them.
+
 The table is one release's (2024). A later release is a new column, not a new table.
 
 ## §3 The table (`modeller/revit_lens.json`, built by a script from the source files of §2 plus one hand-kept column)
 One row a command: `{ id (Autodesk's command id if the source gives one, else a slug of its path), tab, panel, name, shortcut, order, state, does, witness, since, rvt }`.
-- `state`: `have` · `partly` · `none` · `not-planned`. Hand-kept, the ONLY hand-kept column with `does` (one line: what ours does, or what is missing), `witness` and `since` (the pull request).
+- `state`: `have` · `partly` · `none` · `not-planned` · `unjudged` (its tab has not been compared with the Modeller yet: never shown as "not there", and said beside the count). Hand-kept, the ONLY hand-kept column with `does` (one line: what ours does, or what is missing), `witness` and `since` (the pull request).
 - `rvt`: filled by the rvt lane's table, not by this lane: can the command's RESULT be written back into a `.rvt` (`modeller/rvt_write_capability.json`, W_RVT_CAPABILITY). The lens shows it as a small mark on a lit command. A command is lit by `state` alone: file parity does not grey a tool, and a tool does not light a file claim.
 - The 12 parts of §2 are rows of the same table (`tab: "(part)"`), so "X of 12 parts" is counted the same way.
-- **Our tool for a Revit command** is named by its button id / verb in a column `ours`; one of ours may serve several Revit rows, and a Revit row may be served by none.
+- **Our tool for a Revit command** is the column `ours`: `{ button, tool, kind, level, leave, needs }` (our button's id; the drawing tool and slab kind it must end up in; `level` = its New level fields; `leave` = back to selecting; `needs` = what must be selected first, in words). One of ours may serve several Revit rows, and a Revit row may be served by none.
+- A drop-down ("Wall ▾") is a container, not a command: it is not counted, its entries are.
+- **Files:** `modeller/tools/revit_lens/help_2024.json` (extracted, never edited by hand) · `face_2024.json` (order and faces, read off the picture; aliases where text and picture name one command two ways) · `state.json` (the hand-kept columns) → `modeller/revit_lens.json`.
 
 ## §4 The screen
 - **Ribbon:** tabs in the table's order; panels with their titles; commands as a button with our icon and Revit's name; a contextual tab appears for the selected element or running tool, from rows whose `tab` is contextual. An expanded panel and a dialog launcher are drawn only where rows need them.
@@ -47,22 +56,52 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - **No Autodesk artwork, logo or product name in the interface.** The switch may be labelled by what it is ("Revit-style layout").
 - **Weight:** the lens loads nothing at page start; its table and code load when it is switched on. Bytes added are logged in a `§` line.
 
+## §4a The first slice's screen (Architecture), specified 2026-12-30
+- **Switch:** one new round button in our toolbar, "Ribbon layout" (a plain name: no product name, §8.1 stays open), also `?lens=revit`; remembered on the machine. `modeller/revit_lens.js` and the table load at the first switch-on, not before.
+- **The ribbon** lies across the top: the row of tabs, then the panels of the open tab, buttons in the picture's order and sizes, the panel's title under it. Icons: Lucide (ISC), the set the Modeller's buttons already use.
+- **Three looks:** lit (have) · lit with an amber mark (partly) · grey (none). Hover says the name and the one line `does`. A click on grey puts that line in the status bar and does nothing else. A drop-down opens its entries under it.
+- **A lit button presses OUR button** and sets its kind; no second way into a tool. If our button is off (nothing selected), the ribbon's is off too and says what is needed.
+- **The other tabs** are shown in order, grey, not openable: "not compared yet: N commands". They open when judged.
+- **The count** at the right of the tabs: "Architecture: H done, P partly, of N".
+- **What stands at the top of the screen today** (Outliner, tool rail, side panels) starts below the ribbon while the lens is on, and returns when it is off.
+
+## §4b Revit's 12 parts of the screen, and what the Modeller shows in each role today (read in the code 2026-12-30; a map, not yet rows of the table)
+| part (Autodesk's order) | in the Modeller | where | state |
+|---|---|---|---|
+| Revit Home | the start page with the buildings, the Home button | `#b-home` in `modeller.html` | partly: another page |
+| File tab | Open, Save, Export, each a round button | `#b-open`, `#b-save`, `#b-export` | partly: three buttons, no menu |
+| Quick Access toolbar | the tool rail at the right edge; not the user's to change | `#bar`, `#m-dots` | partly |
+| InfoCenter | the Help panel with its search | `common/help/help_panel.js` | partly |
+| Options Bar | the typed fields of the running tool (thickness, height, level, top), at the bottom left | `#dim-row`, `designer_wall.js` `_mkUi` | have: another place on the screen |
+| Type Selector | the type list among those fields, and "change type" on a selected element | `#dim-wall-type`, `#dim-retype` | partly |
+| Properties palette | the Properties panel of a selected element; read only, dimensions are typed in the fields | `modeller/props_panel.js` | partly |
+| Project Browser | the Outliner: elements by level and room. No views, sheets or families in it | `modeller/bonsai_outliner.js` | partly |
+| Status bar | the status line | `#stat` | have |
+| View Control Bar | Section, X-ray and Iso / Top, as round buttons; no scale, detail level or display style | `#b-section`, `#b-xray`, `#b-view` | partly |
+| Drawing area | the canvas | `#c` | have |
+| Ribbon | this lens | `modeller/revit_lens.js` | partly: one tab of 14 |
+
+Next slice of the screen: move the first two that only need another place (Options Bar under the ribbon, Properties at the left), then make these 12 rows of the table.
+
 ## §5 Witness (written before the code)
 **W-REVIT-LENS**, ISSUE: "a Revit user cannot find our tools, and nobody can say how far the Modeller is from Revit". Judged on the page, over the whole table, never one happy tab:
 - L1 the screen equals the table: every row is on the screen under its tab and panel, in order; nothing on the screen has no row (counts both ways).
 - L2 every lit command RUNS: clicking it arms the tool `ours` names (X of the lit rows), and each lit row's `witness` file exists and names that tool.
 - L3 every grey command says why on hover, and clicking it changes nothing in the model (op-log length unchanged).
 - L4 the count printed on the screen ("X of N") equals the table's own count.
-- L5 the lens off: the Modeller's own interface is byte-for-byte what it was (start-up files and their sizes unchanged).
+- L5 the lens off: no lens file is fetched, nothing of the interface has moved, and switching on then off puts every control back where it was. The one thing added is the switch.
+- L6 the lens on: no control of the Modeller lies under the ribbon (the point at the middle of each visible one belongs to it). L6b: Help and Schedule, opened, stand clear of the ribbon and of our buttons (both were wrong in the first build: Help covered the first commands, Schedule took the top row of buttons for the right-hand rail).
 - VACUOUS, not PASS, when the table is empty or N is 0.
 
-## §6 Order of work
-1. **Read the two default-shortcut files (§2)** and report: how many commands, which columns, whether tab and panel are given. That decides the table's `id` and whether a user's export is needed. No code before this.
-2. **The table builder** (`modeller/tools/build_revit_lens.js`): source files in, `revit_lens.json` out, the hand-kept column kept across rebuilds; `§REVIT_LENS_TABLE commands=N tabs=… have=… partly=… none=…`.
-3. **Map the 12 parts** to what the Modeller shows today (a table in this file, each row with the file and line that shows it).
-4. **First slice of the screen:** the ribbon, ONE tab (Architecture: the tab the authoring order of MODELLER_MASTER §STRATEGY-AUTHOR already works through: walls, doors, windows, roofs, floors, stairs, columns, curtain walls), with W-REVIT-LENS red first. Fill `state` only for that tab's rows.
-5. The other tabs' rows as `none` until judged; then tab by tab, in the order the owner gives.
-6. Each new Modeller tool, in any lane, sets its row in the same pull request (the rule that keeps the count true).
+## §6 Order of work, and its state (2026-12-30)
+1. ✅ **The list of commands** (§2a): 415 on the 14 main tabs, 50 of them on Architecture.
+2. ✅ **The table builder** `modeller/tools/build_revit_lens.js` (`--fetch`, `--extract`, build, `--check`).
+3. ✅ **The 12 parts mapped** (§4b).
+4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 14 / 0 (`LENS_BREAK=1`: 3 fail).
+   How strict: `have` only where our tool does the command's main act with no named lack (Wall: Architectural, Structural Column, Floor: Architectural). Everything with a lack is `partly` and names it.
+5. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+   **Not done in this slice:** the ribbon's words and the button's title are English only; `shortcut` is empty (§2a); on a screen narrower than the ribbon its panels scroll sideways.
+6. Each new Modeller tool, in any lane, sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
 
 ## §7 Not in this lane
 - Reading or writing `.rvt` (the rvt lane; `prompts/RVT_LANE.md`). The lens does not wait for it and is not judged by it.
@@ -70,6 +109,6 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - Revit's dialogs, family editor and add-in API as such: rows, grey, until a lane takes one.
 
 ## §8 Open, to ask the owner ONE at a time (not asked yet)
-1. The label of the switch, and whether the lens may be named after Revit on the public site before the legal check of §0.
-2. After Architecture, which tab next.
+1. The name shown: built as "Ribbon layout", no product name anywhere on the page. Whether it may be named after Revit on the public site waits for the legal check of §0.
+2. After Architecture, which tab next (the session's advice: Modify, where Move, Copy, Rotate, Align, Trim and Split are).
 3. Whether a grey command may link to the guide of our nearest tool.

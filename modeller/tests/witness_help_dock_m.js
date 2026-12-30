@@ -132,7 +132,7 @@ function contrastProbe(bgHex, alphaOverride) {   // the same maths as viewer/tes
     const g1 = await guideIn(), rowNames = await pg.evaluate(() => [...document.querySelectorAll('#cmd-palette .cmd-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
     ck('M6d', g1.length === 0 && SRC_TITLES.length > 0 && SRC_TITLES.every(t => rowNames.indexOf(t) >= 0), 'folded: ' + g1.length + ' guide paragraphs in the page, ' + SRC_TITLES.filter(t => rowNames.indexOf(t) >= 0).length + ' of ' + SRC_TITLES.length + ' section titles as rows');
     const search = async w => { await pg.evaluate(w => { const i = document.getElementById('cmd-search'); i.value = w; i.dispatchEvent(new Event('input')); }, w); await new Promise(r => setTimeout(r, 300));
-      return pg.evaluate(() => [...document.querySelectorAll('#cmd-palette .cmd-row')].map(r => r.textContent.replace(/\s+/g, ' ').trim())); };
+      return pg.evaluate(() => [...document.querySelectorAll('#cmd-palette .cmd-row:not([data-book])')].map(r => r.textContent.replace(/\s+/g, ' ').trim())); };   // the guide's own rows (data-book) are W-HELP-BOOK's
     const hit = await search('turns green'), none = await search('zqxwv');
     // §19.4 (VOCAB_MESSAGE_CATALOG.md): the search is the shared query core (ranked, any-term), not a whole-phrase substring. "turns green" is a phrase only the 3D Grid paragraph has, but the Teams paragraph
     // holds the word "turns" ("click turns it on"), so the list is [3D Grid, Teams]: 3D Grid FIRST (both words), the weaker hit after. OLD expectation: exactly ["3D Grid"]. NEW: 3D Grid first, the nonsense word still finds 0.
