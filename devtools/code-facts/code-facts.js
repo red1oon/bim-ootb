@@ -30,7 +30,7 @@ const VERBS = [
   ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
 const EXTRA = [
-  ['about', 'what do we already have about a word (ask before writing): about <word> [<word>]: rows of the Code Dictionary whose names hold it: facts, tables and columns, every function that writes those tables whatever its own name, § tags, functions, witnesses (--all, --limit N, --app, --json)', 'code-facts about storey floor'],
+  ['about', 'what do we already have about a word (ask before writing): about <word> [<word>]: rows of the Code Dictionary whose names hold it: facts, tables and columns, every function that writes those tables whatever its own name, § tags, functions, then `says`: a file whose header, or a function whose comment directly above it, holds every word (what the code says it does, where no name holds the words), witnesses (--all, --limit N, --app, --json)', 'code-facts about storey floor'],
   ['run', 'start a witness the one way (JASAD Y3): any kind, a browser one too, one at a time, with the repo\'s own module folders on NODE_PATH; its own § verdict line is the verdict (a missing module is NOT-STARTED, never a FAIL), and the run is recorded with the state of the changed files, which is what `impact --changed --gate` reads', 'code-facts run modeller/tests/witness_grid_wings.js'],
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
@@ -139,12 +139,14 @@ async function impactVerb(args) {
     if (argv.includes('--changed')) {
       const r = IM.changed(Q, { root: S.ROOT, base: opt('--base') || 'origin/main', all: argv.includes('--all') });
       if (!r.ok) { process.stderr.write('code-facts impact --changed: ' + r.why + '\n'); return 1; }
+      let concepts = ''; try { concepts = require(path.join(__dirname, 'concepts.js')).changedLine(Q, [...IM.changedLines(S.ROOT, r.base).keys()]); } catch (e) { /* no concept table, or no diff: said by nothing */ }   // JASAD U1
+      if (concepts) concepts += '\n';
       if (argv.includes('--gate')) {   // JASAD Y1: it runs nothing; every PROVES witness of the change must have a recorded PASS on this state of the changed files
         const GT = require(path.join(__dirname, 'gate.js')), g = GT.gate({ root: S.ROOT, rows: r.rows, functions: r.functions, base: r.base });
         if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats) }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
         if (g.rows.length) printTable(g.rows, ['Witness', 'State', 'Said']);
         const todo = g.rows.filter(x => x.Command); if (todo.length) process.stdout.write('run, then ask again:\n  node devtools/code-facts/code-facts.js run ' + todo.map(x => x.Witness).join(' ') + '\n');
-        process.stdout.write(IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
+        process.stdout.write(concepts + IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
       }
       const RW = require(path.join(__dirname, 'run_witnesses.js')), json = argv.includes('--json'), all = argv.includes('--all'), COLS = ['Witness', 'Strength', 'Because', 'LastVerdict', 'NotRun'];   // R7: ranked and cut; --run runs the fast-tier ones
       const run = argv.includes('--run') ? await RW.run({ root: S.ROOT, rows: r.rows, all, onStart: json ? null : (w, i, n) => process.stdout.write('running ' + i + '/' + n + ' ' + w.Witness + '\n') }) : null;
@@ -158,7 +160,7 @@ async function impactVerb(args) {
         else printTable(all ? k.shown.concat(k.tail) : k.shown, COLS);
         if (!all && k.tail.length) process.stdout.write(RW.tailLine(k.tail.length) + '\n');
       }
-      process.stdout.write(IM.changedLine(r.stats) + '\n' + (run ? RW.line(run.stats) + '\n' : '')); return code;
+      process.stdout.write(concepts + IM.changedLine(r.stats) + '\n' + (run ? RW.line(run.stats) + '\n' : '')); return code;
     }
     if (args.length < 2) { process.stderr.write('code-facts impact needs <file> <function> (or --changed)\n' + help('impact')); return 1; }
     const r = IM.impact(Q, { file: args[0], fn: args[1], line: opt('--line'), all: argv.includes('--all') });
