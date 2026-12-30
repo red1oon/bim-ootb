@@ -31,7 +31,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 5 | Reverse engineering only as interoperability: clean-room readers, licensed files, no Autodesk code or SDK | decision 6 |
 | 6 | Proof without Revit; feedback from Revit changes ONE data table, never code | decisions 8, 9 |
 | 7 | Revit CREATES, we maintain and interoperate. Creation only into a COPY, for the walk | decisions 10, 14, 15 |
-| 8 | NO Revit visit is ever proposed. Find the local route; exhaust what the visits brought | decision 11; 2026-12-23 |
+| 8 | NO Revit visit is ever proposed. Find the local route. WRITE items only are kept ready for his own return (§6 F) | decision 11; 2026-12-30 |
 | 9 | Revit-only data travels with the model as an overlay ("Data-First"), outside the IFC tables | decisions 12, 13 |
 | 10 | Goal: *"the final bijective to gain parity with no fallback blocks"* | 2026-12-23 |
 | 11 | *"Any fail will not allow a push nor film."* A hard fail forces the solution | 2026-12-21 |
@@ -139,8 +139,11 @@ judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands 
     `fix/modeller-viewerdb-export-keeps-model`); then the overlay's first slice (W-RVT-OVERLAY-TRAVEL).
 15. MEP systems and circuits; groups, assemblies, parts; areas; reinforcement; the analytical and energy models.
 **E. Carried** (status as archived: test before quoting): re-take the Find layers measure on the five service models;
-the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; hosting wall moved with its doors (H-X2), wall
-stretch (H-X1); RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
+the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
+
+**F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
+The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
+files of ours it opens. Prepared here to the last step; he says when. First here: W11's pin, W7, W6 (its oracle is in hand, unused).
 
 **Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
 drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
@@ -167,10 +170,8 @@ drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
 - The referee: Revit 2026.1's own exports of 19 models (7 Jebel, 12 public Autodesk samples), Reference View
   and Design Transfer View, `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; scripts `runs/board_twin/`.
 
-## 9. The Windows stay (2026-12-28 to 30) is over; the lane is on Ubuntu
-- What only Revit could give is at `/data/rvt_windows_side_2026-12-29/` (README first; private): referee IFCs from Revit 2026
-  and 2025, facts tables (44 models), sample originals, the reader diffs. Unpacked parts: `/data/rvt_windows_unpacked/`.
-- **Parity = rules 10 and 18:** no stand-in box, and every element not right has a named cause that is not the reader's.
+## 9. What only Revit could give
+At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/data/rvt_windows_unpacked/`. **Parity = rules 10 and 18.**
 
 ## 8. Where each thing lives
 **One owner a topic (do not copy between them):**
@@ -210,6 +211,7 @@ drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
+| §RVT-WRITE-QUEUE | the write-only tasks for the next days at Revit; which files hold the shapes still refused |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**

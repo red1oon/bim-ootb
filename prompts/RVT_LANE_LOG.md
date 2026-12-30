@@ -1650,3 +1650,81 @@ Held for the owner's word, unchanged: everything to upstream (the label correcti
 Also theirs, for information: an open indicator after the reader's bar (LargeRVT.md §4k); the shared import core now
 reports progress every 50 elements (no rvt witness counts on the old rate: they count `§RVT_PROGRESS` lines); several
 `.rvt` picked at once is being specified beside LargeRVT.md §4i (one at a time, each element keeps its source file).
+
+## §RVT-PIN-1778255E STEP 3 — SPEC 2026-12-30, written before the build (roadmap A2 with A3: the pin moves with no beam lost)
+**Issue:** the bench (seven changes on `1778255e`) is 69 elements better than live and 38 beams worse. Rule 11 lets no
+loss ship. Upstream is still at `1778255e`; its own version of 0006 has not landed, so ours is re-cut, for our build only.
+Read in the head's code first (`ifc/mesh_beam_ends.rs`, `ifc/saved_meshes.rs`): the 38 stop at two reasons upstream gives,
+27 "open mesh does not cover the beam" (a round section seen against the rectangle covers less of it than the rule
+asks) and 11 "sloped beam with a curved face cut at a slant" (each release saves other points along such a cut).
+Neither says the rectangle is right: a plain rectangle's prism has no curved face at all.
+- **0006 re-cut:** as before, a beam drawn as a PLAIN rectangle whose whole saved mesh has a face that is not a plane is
+  drawn from that mesh, asked before upstream's two reasons; a beam with a section of its own keeps upstream's path.
+  Upstream wants two more checks before it takes the idea in (closed; cut square): that stays upstream's version. Ours
+  draws an open mesh and rule 12 counts it (unproven, its own line). DROP when upstream's lands.
+- **0022, the column-trimmed box** (§RVT-BEAM-COLUMN-CUT, SPEC there): its body source joins `is_replaceable_box`.
+**Run:** reader `rvt-ifc-s3` = the seven changes + these two; the 19 models and the 8 held-out samples, rows `v1`; judged
+against `y0` (live) and `u7` (bench) of the same machine. Private `runs/pin1778_s3/`.
+**Rules (each can fail):**
+- S1 the 19: lost against live = 0. Any lost is named by model and class, and the pin does not move.
+- S2 the 19: lost against the bench = 0, won = the 38 beams and no other class (a win elsewhere is read, not cheered).
+- S3 the 8 held out: lost 0 against live and bench; of the 376 column-trimmed bodies, counted by what they are now:
+  expected at least 321 right on R23_08 and 43 of 43 on the other four; a refused one keeps its box and says why.
+- S4 attribution: on the 19 no body has the trimmed source, so 0022 must move nothing there (count of the source = 0).
+- S5 storeys, grid axes and element counts equal the bench's on all 27; a beam that changes storey is counted.
+- S6 27 of 27 read, every exit 0, every board verdict PASS; the reader's own library tests: 0 failed.
+**Then, only if S1 to S6 hold:** the stack as patch files 0005, 0006, 0009, 0012, 0014, 0017, 0019, 0021 (regions with an
+opening), 0022; applied in order they must give the measured tree, byte for byte; pin in `fetch.sh`, `patch_rvt_rs.sh`,
+the instrument's manifest and lock; the wasm; every witness that names a changed file.
+
+## §RVT-WRITE-QUEUE — 2026-12-30: the write-only tasks, kept ready for the owner's next days at Revit
+Owner, 2026-12-30, verbatim: *"Since we have limited (18 days) trial period to use Revit 2026 over there, onwards is just free online
+reader, we can plan for RvtIO write only tasks as a distinct lane section so that when are to return there again, we can resolve those."*
+**Reading:** the owner foresees a return, for WRITING only. Rule 8 stands for everything else: reading and shapes are judged here, from
+the referee files and Revit's facts tables already in hand, and this lane still proposes no visit: it keeps the queue READY, he says when.
+After the trial a free online reader can only show that a file opens; it cannot save, export or run an add-in.
+**Two kinds of item.** O = an act Revit does itself, once, on a scratch copy of a public file, saved before and after: we learn the bytes from
+the difference and need no further turn. J = a file we wrote, which Revit opens and an add-in reads back. O comes first: one O serves many J.
+**Ready means:** the scratch file and the expected values are on disk, one add-in job runs the whole list unattended, and every J has already
+passed both readers and the format gate here. An item not ready the day he goes stays home: no work is done at that desk that could be done here.
+| # | item | to do here first | what only Revit can say |
+|---|---|---|---|
+| W1 | O: door Mark. Revit shows one on 434 of 434 doors of a file, our reader finds 0, and ours written was kept but not shown | the search in the kept Revit pairs | the same file after ONE door's Mark is typed in Revit |
+| W2 | O: wall stretched, wall base and top offset and height set (the writer accepts 0 of 110 height edits) | locate the fields as far as the kept pairs allow | one save an act |
+| W3 | O: a joined corner edited, a grid line moved, a level's height set | pick the public file: it must hold a grid | one save an act |
+| W4 | O: an element rotated 90 degrees; one moved to another level | as W2 | one save an act |
+| W5 | O: Revit's own copy, and own delete, of a fixture and of a hosted door | the list of records rewritten in one save, from kept files | what Revit adds, renumbers and prunes |
+| W6 | J: a wall moved WITH its doors and windows (H-X2) | build; judge against `moved_big`, Revit's own move | opens, no warning, openings follow |
+| W7 | J: a column moved up (X and Y pass; Z was in the box, not in Base / Top Offset) | write the offsets by the parameter path | the offsets and the location read back |
+| W8 | J: move, change type, delete on classes past column, plain wall, door | one class at a time through both readers | opens, value read back |
+| W9 | J: the same four edits on files saved by Revit 2025 and 2026 (proven on 2024; copies placed right on 2025) | re-measure the layouts | the same |
+| W10 | J: walked items: 29 of 29 stood where planned; 5 warnings, the copies kept their template's Mark | clear or renumber the Mark; hosted templates | no new warning |
+| W11 | J: wall and window Comments (Revit showed 3 of 3 on 2026-12-21, by a build our pin does not have) | move the RvtIO pin past #453, re-run | re-opened once with the new pin |
+Order here: W11's pin, W7, W6 (each needs no O), then the O jobs' script. Each result is a row of `modeller/rvt_write_capability.json` (decision 9).
+Not in the queue: creating walls, floors or roofs (decision 10: Revit creates); any cloud or workshared model (decisions 4, 7).
+**Which files hold the shapes still not drawn (measured the same day, bench rows of 27 models, `shape_reach2.log`):** elements not right with the
+saved shape refused: Jebel 108, the 12 public samples 188, the 8 older public ones 42. Of Jebel's 108, 72 have a first reason that a public
+file shows too (8 of its 17 reasons); 10 reasons (119 elements) are on public files only. Architecture's six large refused bodies (Revit's volume 4,667 / 509 /
+215 / 132 / 43 / 30 m3) stop at six different reasons, five of them also on public files; the largest is "Hermite surface outside the coordinated
+repair scope", on Jebel only. Limits: the FIRST reason only (a body may fail again after it); some public samples are near-copies.
+
+### §RVT-WRITE-QUEUE: what the four stays brought for WRITING, and why the rest was not captured (owner asked, 2026-12-30)
+Read from the stays' own notes on disk (`WINDOWS_NOTE3.txt`, the visit README, the 2026-12-21 result), not from memory.
+| stay | brought for writing | not captured |
+|---|---|---|
+| 12-17 | our Mark, column move, wall move, change of door type, delete: opened with no refusal; Revit's own move of the whole model; its own move and delete of one column, through the add-in; one slab drag | rotate, base offset, a delete by hand, a Mark typed by hand, a save with no edit after opening, a stretch, a corner, a grid, a level |
+| 12-21 | Comments shown 3 of 3; Mark 2 of 3; 29 of 29 copies in place; columns right in plan | the door's Mark; a column's height |
+| 12-22 | exports of 19 models (reading) | nothing for writing was asked |
+| 12-28 to 30 | exports, facts tables (reading) | nothing for writing was asked |
+**Why, in four causes:**
+1. The acts were done by hand at the desk and the time ran out: C2, C5 to C9 and parts D, E are marked "NOT done (owner time)". They were dropped
+   when the add-in proved it could run with no clicks, but it was given only a move and a delete, never the other acts. OUR fault in planning.
+2. The visit tested files we could already write. The kinds whose bytes we had not found (stretch, corner, grid, level, 90 degrees, insert) were listed
+   "none", and Revit was not asked to do one of each so that we could find them. OUR fault: the most useful question was not asked.
+3. The test file was one small public sample saved by Revit 2024. It holds no grid, so a grid move could not be captured in it at all.
+4. A no answer raised a new question after the desk was left: the door's Mark (where Revit keeps it) and the column's height (its offsets).
+**Captured and still not used (no Revit needed):** Revit's wall-with-doors move inside the whole-model move (W6); its own delete of a column, so W5
+asks only for a hosted door and a fixture; the slab drag; 14 read-outs of the add-in. This is work owed here before any return.
+**A warning for the O jobs (measured 2026-12-17, resume history of that week):** a move made through the add-in and one made by hand did not save the same
+bytes: the add-in's left older copies of the body as they were. So each O act is saved both ways where the add-in can do it, and a no-edit save
+is taken first in the same sitting, as the zero to compare with.
