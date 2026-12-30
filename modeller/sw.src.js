@@ -76,6 +76,9 @@ const LIB_PREFIX = CACHE_PREFIX + 'lib-';
 const PRECACHE_ASSETS = [
   // §MANIFEST:BEGIN precache (entries here are written by scripts/gen_manifest.js from modeller/modules.json; comments are yours)
   'modeller.html',
+  'index.html',
+  '../common/sw_backfill.js',
+  'first_step.js',
   'rules_editor.js',                 // prompts/MODELLER_RULES_EDITOR.md (lazy, first click of #b-rules)
   '../common/drag.js',               // §14.5 THE drag helper (shared with the Viewer)
   '../common/help/help_panel.js',    // §14.5 THE help panel (shared with the Viewer); ? and Guide open it
@@ -264,6 +267,11 @@ const PRECACHE_ASSETS = [
   // §MANIFEST:END precache
 ];
 
+// §GUARANTEE (bim-compiler prompts/OFFLINE_HUB_SW_SCOPE_GAP.md; SPEC_FIRST_STEP.md §3): the whole set a chosen offline device holds; the list is written here by gen_manifest --sw.
+const OFFLINE_SET = [];
+const CDN_ASSETS = [];   // the Modeller loads nothing from another site
+importScripts('../common/sw_backfill.js');
+
 self.addEventListener('install', (event) => {
   const _installSet = [...PRECACHE_ASSETS, ...LOCAL_LIBS];
   console.log('§MODELLER-SW install set=' + _installSet.length);
@@ -275,8 +283,8 @@ self.addEventListener('install', (event) => {
         )
       )
     ).then(() => cacheLibrary().catch(err => console.warn('§MODELLER-SW library not stored: ' + err.message + ' (online still works; the next install tries again)')))
+     .then(() => self.OfflineSet.onInstall(_installSet)).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 // §L34 the whole library, once per sha. A complete copy is kept across deploys; a new sha replaces it only when complete.
@@ -339,7 +347,7 @@ function networkFirst(request) {
       if (resp && resp.status === 200) { const clone = resp.clone(); caches.open(CACHE_NAME).then(c => c.put(cacheUrl, clone)); }
       return resp;
     })
-    .catch(() => caches.match(cacheUrl).then(r => {
+    .catch(() => caches.match(cacheUrl.endsWith('/modeller/') ? cacheUrl + 'index.html' : cacheUrl).then(r => {
       if (r) return r;
       if (cacheUrl.endsWith('.js')) return new Response('', { status: 503 });
       return new Response('<h1>Offline</h1><p>Open a resident you viewed before.</p>',
