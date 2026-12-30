@@ -72,7 +72,7 @@
   /** Our buttons as they are now: name, hover, on, off. A tool shown or taken away since the last drawing redraws our own tab. */
   function mirror() {
     running(); if (open === OURS && rest().map(function (p) { return p.tools.map(function (b) { return b.id; }); }).join() !== bar.dataset.own) return draw(OURS);
-    bar.querySelectorAll('[data-press]').forEach(function (m) { var b = $(m.dataset.press); if (!b) return; var s = b.querySelector('span');
+    bar.querySelectorAll('[data-press]').forEach(function (m) { var b = $(m.dataset.press); if (!b) return; var s = b.querySelector('span'), sign = m.querySelector('i'); if (sign && sign.textContent !== b.textContent.trim()) sign.textContent = b.textContent.trim();   // the flag follows the language
       m.lastChild.textContent = s && s.textContent.trim() || b.getAttribute('aria-label') || (b.title || b.id).split(/[:—]/)[0].trim(); m.title = b.title; m.disabled = b.disabled; m.classList.toggle('off', b.disabled); m.classList.toggle('lit', b.classList.contains('on')); });
   }
 
