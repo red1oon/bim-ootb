@@ -45,11 +45,43 @@
     return r.standins.length ? rows.filter(function (row) { return !drop[row[0]]; }) : rows;
   }
   // §RVT-REFUSE-STANDIN (prompts/RVT_LANE.md): the ONE rule both apps use. The reader wrote a box (one of BOX_SOURCES) where the .rvt HOLDS a
-  // saved mesh it could not read (SavedMeshRefusal "partial: <reason>"): that box is a fallback presented as the element, so it is REFUSED
-  // (not drawn, said loudly), the IFC-era §GEOM-HARDFAIL rule. no_saved_mesh / not_a_candidate / no refusal = outside this rule (counted).
-  var BOX_SOURCES = ['partition_element_record_bbox', 'partition_family_instance_turned_box', 'partition_beam_box_along_axis'];
+  // saved mesh it could not read: that box is a fallback presented as the element, so it is REFUSED (not drawn, said loudly), the IFC-era
+  // §GEOM-HARDFAIL rule. The reason is judged by what it SAYS (§RVT-DECISION-LOG): every refusal names a shape the file holds, but for those that say the
+  // file holds none (no_saved_…, no_triangles) or that nobody looked (not_a_candidate, not_offered). Those, and no refusal, = outside this rule (counted).
+  var BOX_SOURCES = ['partition_element_record_bbox', 'partition_family_instance_turned_box', 'partition_family_instance_oriented_box', 'partition_beam_box_along_axis',
+    'partition_element_record_column_cut'];
+  var NOT_HELD = /^(no_saved_|no_triangles|not_a_candidate|not_offered)/;
   function readerRefused(bodySource, refusal) {
-    return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0 && /^partial\b/.test(String(refusal || ''));
+    var f = String(refusal || '');
+    return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0 && !!f && !NOT_HELD.test(f);
+  }
+  // §RVT-DECISION-LOG (prompts/RVT_LANE_LOG.md; Witness: W-RVT-DECISION-LOG): what the reader decided for each class, in the console, so a file nobody else
+  // holds tells its own story. psets = rows [guid, pset, name, value]; classOf(guid) -> IFC class. Returns { lines, bad, classes }; null = not a .rvt model.
+  function decisions(file, psets, classOf) {
+    var by = {}, C = {}, T = { n: 0, shape: 0, own: 0, refused: 0, none: 0, not: 0 }, whole = [], failed = null, lines = [];
+    psets.forEach(function (r) { if (r[1] === 'RvtElementRecordGeometry') (by[r[0]] || (by[r[0]] = {}))[r[2]] = r[3]; });
+    var gs = Object.keys(by); if (!gs.length) return null;
+    var top = function (o, n) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, n).map(function (k) { return k + '=' + o[k]; }).join(' | ') || '-'; };
+    gs.forEach(function (g) {
+      var s = String(by[g].BodySource || 'none'), f = String(by[g].SavedMeshRefusal || ''), k = classOf(g) || '?', c = C[k] || (C[k] = { n: 0, shape: 0, own: 0, refused: 0, none: 0, not: 0, src: {}, why: {} });
+      var parts = /whole_drawn_by_its_parts/.test(f);   // a roof or stair drawn as its parts: no body of its own is right
+      var cell = s === 'saved_graphics_mesh' ? 'shape' : readerRefused(s, f) ? 'refused' : /^not_offered/.test(f) ? 'not' : isReaderBox(s) && !parts ? 'none' : 'own';
+      c.n++; c[cell]++; T.n++; T[cell]++;
+      if (cell !== 'shape') c.src[s] = (c.src[s] || 0) + 1;
+      if (f && !parts) { var w = f.replace(/\d{2,}/g, '#').slice(0, 90); c.why[w] = (c.why[w] || 0) + 1; }
+      if (/^not_offered/.test(f)) failed = f;
+    });
+    Object.keys(C).sort(function (a, b) { return C[b].n - C[a].n; }).forEach(function (k) {
+      var c = C[k], lost = c.refused + c.not;
+      if (lost && lost === c.n) whole.push(k);
+      if (lost || c.none || Object.keys(c.why).length) lines.push('§RVT_DECISIONS file=' + file + ' class=' + k + ' elements=' + c.n + ' saved_shape=' + c.shape + ' own_solid=' + c.own + ' refused=' + c.refused +
+        ' box_no_shape_in_file=' + c.none + ' not_looked_at=' + c.not + ' other_sources=[' + top(c.src, 4) + '] reasons=[' + top(c.why, 3) + ']');
+    });
+    var bad = !!failed || whole.length > 0;
+    lines.push('§RVT_DECISIONS_VERDICT file=' + file + ' elements=' + T.n + ' saved_shape=' + T.shape + ' own_solid=' + T.own + ' refused=' + T.refused + ' box_no_shape_in_file=' + T.none +
+      ' not_looked_at=' + T.not + ' whole_classes_lost=[' + whole.join(',') + '] ' + (failed ? 'FAIL the reader looked at no saved shape of this file (' + failed + '): roofs are flat and family instances are boxes'
+        : whole.length ? 'FAIL every element of these classes lost its shape' : T.refused ? 'WARN refused elements are not drawn' : 'OK'));
+    return { lines: lines, bad: bad, classes: C, total: T };
   }
   function isReaderBox(bodySource) { return BOX_SOURCES.indexOf(String(bodySource || '')) >= 0; }
   // rows of [guid, name, value] (pset RvtElementRecordGeometry) -> { refused: {guid: {reason}}, outside: n }
@@ -79,6 +111,6 @@
     return Object.keys(by).some(function (k) { return by[k].standins.some(function (s) { return s.guid === guid; }); });
   }
   root.StandinBox = { find: find, filterRows: filterRows, SHARE: SHARE, MIN_INSIDE: MIN_INSIDE,
-    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets, refusedOf: refusedOf, leftOut: leftOut };
+    BOX_SOURCES: BOX_SOURCES, readerRefused: readerRefused, decisions: decisions, isReaderBox: isReaderBox, refusedFromPsets: refusedFromPsets, refusedOf: refusedOf, leftOut: leftOut };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.StandinBox;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1814,7 +1814,50 @@ Asked by the owner (entry above: *"Can we work on those gaps thru present rvt mo
 | roofs | 129 / 168 | 30 / 44 | 16 / 20 | 56 of the 57 are the saved shape with every corner within the bar, a facet's middle past it; ONE is off (drawn from its slope). None is a box or a flat outline |
 | windows | 2 / 2 | 322 / 324 | 84 / 84 | one as the roofs; one only in ours. None without its panel |
 | walls | 377 / 413 | 1,940 / 2,677 | 666 / 772 | 273 off, 477 as the roofs, 113 only in ours, 16 boxes |
-**Reading: the engineer's two faults (flat slabs for roofs, window panels missing) occur on NONE of the 27 models.** They cannot be worked on here: neither the private
-set nor the public one holds the case. His file, or its reader decisions by class (counts of `BodySource` and `SavedMeshRefusal`) and its Revit release, is the way in.
+**The engineer's two faults (flat slabs for roofs, window panels missing) are on none of the 27 as READ NATIVELY.** (I first wrote that his file "is the way in".
+WITHDRAWN the same hour, owner, verbatim: *"We shouldn't keep asking for external source which weakens our process thinking, when we got all the code to work on. Stick to our
+WITNESS logging principle."* The branches that make those faults are in code we hold: force them, compare with them, and make them say so in the log.)
 **The walls are the gap these models do hold.** Of the 273 off, 152 are drawn from the centreline and layer joins and 58 from the saved shape. Next measure (spec first): how many of
 the 273 have an edited profile or a top attached to a roof or floor, from Revit's facts tables; his third picture shows such a wall.
+
+## §RVT-DECISION-LOG — SPEC 2026-12-30, before the runs (the engineer's two faults, worked from our own code and logs)
+**Read in the code first:** a refused window is SKIPPED by the Modeller (`modeller/arc_editable.js` `_readerRefusedMap`, the rule of §RVT-REFUSE-STANDIN), so its opening stays with no
+panel; a roof whose saved shape is refused keeps the outline of its sketch as a level block, and that body is OUTSIDE the refusal rule, so it is drawn as a flat slab. Both are his
+pictures. **And no log line says it by class:** the reader writes a reason on every element, the page prints one total. That is the gap in the witness log.
+- **E1, forced:** the reader with `--no-saved-meshes` on public samples that hold roofs and windows. Read per class: body source, refusal, and whether the body is level.
+  It must reproduce both faults (else the reading above is wrong and is withdrawn).
+- **E2, the tab's own reader against the native one:** he opened his file in the page; our scores are native, with `--large-model`. The vendored wasm in Node, with the page's own two calls,
+  on every public sample; per element `BodySource` and `SavedMeshRefusal` against native. Any element drawn natively and not in the tab is a fault we can work on today.
+- **Then the log line:** `§RVT_DECISIONS`, one line a class at import: elements, drawn from the saved shape, from another source (named), refused, the first three reasons; and a verdict that
+  says when a whole class fell back. Its RED is E1's file. After it, any file anyone opens tells its own story in the console.
+
+### §RVT-DECISION-LOG — RESULTS so far, 2026-12-30 (E1, E2, the rule and the log line; the tab's limit is a trial, below)
+- **E1 reproduces both faults from a file we hold** (public S11, saved shapes off): 68 of 68 windows and 20 of 20 roofs lose their shape, the roofs left as level blocks. Corrected on the way:
+  such a roof is drawn flat not because it is outside the rule by class, but because its reason is `not_offered` (nobody looked), not a refusal. One failure of the reader's whole
+  saved-shape pass (`not_offered: pass_failed`) puts every roof and window of a file in that state, and the page said nothing.
+- **Our refusal rule let 32 boxes pass as real on the 27 models** (W-RVT-DECISION-LOG RED-a): it knew three of the reader's boxes (not the one turned to a panel's angle, nor the column-trimmed
+  beam) and only reasons that begin "partial". Rule now by what a reason says: every refusal names a shape the file holds, but for no_saved_…, no_triangles, not_a_candidate, not_offered.
+- **`§RVT_DECISIONS`** (one line a class with anything to say) and **`§RVT_DECISIONS_VERDICT`** at import (`viewer/standin_box.js decisions`, called by `import_worker.js`): elements, saved shape, own
+  solid, refused, box with no shape in the file, not looked at, sources, reasons; FAIL when a class lost every shape or nobody looked.
+- **E2, the tab's reader is NOT the native one on three of the public models:** the Site sample's terrain (S07), 14 light fixtures (S09), one reason (S10). Cause stated by the reader itself: "native field
+  value budget exceeded". One saved graph may hold 1,000,000 values in a 32-bit build, 8,000,000 natively. **Every score of this lane is native: the page a user sees is lower.**
+**SPEC, trial 0023 (before the build):** the 32-bit limit raised to the native 8,000,000. Read: the decisions of the tab against native on the models that differ and on the largest ones the
+tab opens; and the wasm memory at the end of each read (it never shrinks, so it is the peak) against the shipped build. PASS = no decision differs, and no model's peak rises over 3.2 GB of the 4;
+a model that ran before and dies now = FAIL. If the peak is too high, the smallest limit that covers the models, from the same runs.
+
+### §RVT-DECISION-LOG — RESULT 2026-12-30: the tab draws what the native reader draws (patch 0023); the log line is in the page
+- **0023, PASS.** The product wasm (`6afdb2e691d95503`) against native, W-RVT-TAB-NATIVE: S05, S07, S09, S12 and the private structure model (160 MB): 0 elements decided differently, 13,734 judged; peak
+  wasm memory 2,497 MB at most, the same as before to 1 MB; read times as before (S07 12.1 s, now 11.1). RED: the wasm before it FAILS on S07 (the terrain). Six models in the trial build: the same.
+- **W-RVT-DECISION-LOG PASS** on DL1 to DL4 and both REDs. DL4 is the real page opening a public file (parity 12,357 = 12,357 entities): its console carries `§RVT_DECISIONS` by class and the verdict.
+- **From here a score is stated with its reader.** The 27 models are scored natively; the tab equals it on the 17 public ones read (S01 to S12, five of the eight older) but for what 0023 mends, and on one private one.
+
+### §RVT-GAPLIST — the 273 walls that are off, by WHAT is off (Revit's body against ours, both kept; `runs/pin1778_s3/walls.py`)
+| n | what differs | drawn from | medians |
+|---|---|---|---|
+| 142 | the plan: ends or thickness | layer joins 55, saved shape 40, centreline 29, trimmed box 17, arc 1 | 102 mm; volume 0.99 |
+| 73 | nothing outside: openings or layers inside | layer joins 53, saved shape 16, trimmed box 4 | volume 1.00 |
+| 41 | the top | layer joins 40, centreline 1 | 79 mm; volume 0.97 |
+| 14 | Revit's top or side slopes, ours does not | trimmed box 5, layer joins 4, others 5 | volume 1.55 |
+| 3 | the base | centreline 3 | 20 mm |
+**Reading:** the wall that follows a roof is 14 of 273; the wall's END at a join is the gap (142, half of all). 215 of the 273 are drawn from a solid of our own reader's making, not from the shape Revit saved.
+Next (spec first): for those 215, does the file hold a whole saved shape, and is it right by the board's own measure? The reader keeps a wall's own solid by rule; the beams showed today what such a rule can cost.

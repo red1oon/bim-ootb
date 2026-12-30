@@ -3,7 +3,8 @@
 #   0005 upstream's own saved-mesh recovery turned on, with a railing stop; 0006 a beam's curved saved shape; 0009 a Level whose last slot reads -3;
 #   0012 a ruled face's edge that names one face; 0014 a later faceted mesh with one normal a point; 0017 a shared edge that agrees at 0.3 mm, kept
 #   where the mesh closes; 0019 a cylinder face with no rows along its axis but its outline's own points; 0021 a face with an opening whose area is
-#   split; 0022 a beam's box cut back at its column gives way to the beam's saved shape.
+#   split; 0022 a beam's box cut back at its column gives way to the beam's saved shape;
+#   0023 the browser build's limit on one saved shape is the native one.
 # (0001 GFlipControl is upstream since ac16c88a, rvt-rs #2379; 0002 the graph-value limit and 0003 unscaled instances + GText since c696cd4d, rvt-rs #2410:
 # none is carried any more. prompts/RVT_LANE.md §RVT-PIN-AC16C88, §RVT-PIN-C696CD4. 0004, 0007, 0008 (and 0010, 0011, never on main) since ba1790f9: upstream's own work covers them; 0013, 0015, 0016, 0018 since 1778255e, the same. README-RVT.md "Dropped, with thanks".)
 # Every build that compiles rvt-rs uses THIS directory: the local instrument (tools/rvt-vault/Cargo.toml [patch]) and the tab's wasm

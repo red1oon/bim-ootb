@@ -43,7 +43,7 @@ channel and telemetry switched off, in a private temporary folder; the instrumen
 connects nowhere. (Developers building from source: `--rvtio <path to RvtIO.Cli>`, or the lane's traced wrapper
 `--rvtio-nonet <rvtio_nonet.sh>`; `--rvtmove <path>` for the move / type / delete writer built from `rvtmove/`.) Without RvtIO, Save back answers `no_rvtio` and writes nothing.
 
-**The reader inside** is rvt-rs 0.31.0 at upstream commit `1778255` (95 commits after the v0.31.0 tag), plus nine small patches of ours; what each is for and what it was measured on is one table, `tools/rvt-readers/README-RVT.md` "Patched reader". Apache-2.0, a clean-room Revit reader by its own authors
+**The reader inside** is rvt-rs 0.31.0 at upstream commit `1778255` (95 commits after the v0.31.0 tag), plus ten small patches of ours; what each is for and what it was measured on is one table, `tools/rvt-readers/README-RVT.md` "Patched reader". Apache-2.0, a clean-room Revit reader by its own authors
 (https://github.com/DrunkOnJava/rvt-rs). What it reads well and what it does not was measured against Revit's own IFC
 export: bim-compiler `prompts/MODELLER_MASTER.md` §RVT-BRIDGE RESULT. The Viewer shows that as a yellow line after
 opening.

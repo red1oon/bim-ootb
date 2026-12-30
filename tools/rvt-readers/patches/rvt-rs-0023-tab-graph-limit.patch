@@ -1,0 +1,29 @@
+# ⚠ DO NOT REMOVE — patch 0023 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. It lifts a limit upstream set for a 32-bit build out of care for a tab's 4 GiB (#2373). Not reported upstream yet.
+# WHAT:  src/research/native_saved_scene.rs: one saved graph may hold 8,000,000 field values in the browser's build too, as natively (it was 1,000,000).
+# WHY:   the tab dropped shapes the native reader draws, with "native field value budget exceeded": of 17 public models read by both, a site's terrain and
+#        14 light fixtures, and one more reason. With the native reader given the tab's limit, the same terrain goes: the limit is the cause.
+# MEASURED (the wasm in Node with the page's own two calls; six models up to 167 MB, the largest the tab opens): no element's decision differs from the native
+#        reader's any more; peak wasm memory the same to 1 MB on each, 2,497 MB of 4,096 at most. A graph's values are freed when its mesh is made.
+# TEST:  viewer/tests/witness_rvt_decision_log.js (W-RVT-DECISION-LOG), viewer/tests/witness_rvt_tab_native.js (W-RVT-TAB-NATIVE).
+diff --git a/src/research/native_saved_scene.rs b/src/research/native_saved_scene.rs
+index 92c4974f..3e1eb2f8 100644
+--- a/src/research/native_saved_scene.rs
++++ b/src/research/native_saved_scene.rs
+@@ -520,13 +520,9 @@ const SOLID_FIELDS: &[&str] = &[
+     "m_targets",
+     "m_value",
+ ];
+-/// The most field values one graph may hold (#2373): fewer in a 32-bit build, such as the
+-/// browser's, whose memory ends at 4 GiB.
+-pub(crate) const GRAPH_VALUES: usize = if cfg!(target_pointer_width = "32") {
+-    1_000_000
+-} else {
+-    8_000_000
+-};
++/// The most field values one graph may hold (#2373).
++/// bim-ootb patch 0023: the same in a 32-bit build, such as the browser's.
++pub(crate) const GRAPH_VALUES: usize = 8_000_000;
+ /// The graphics of `elements`, by ElementId, and those of the symbols that draw them. With
+ /// `whole` everything meshing reads, otherwise [`SOLID_FIELDS`] alone.
+ pub(crate) fn graphics_of(

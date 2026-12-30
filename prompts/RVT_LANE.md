@@ -42,6 +42,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 16 | Our work and its exchanges stay open; credits name every project and person whose work was used | 2026-12-26 |
 | 17 | The Viewer's Find panel has rooms and other derived layers: measure them after any reader change | 2026-12-24 |
 | 18 | *"parity is with Revit itself"*: where Revit's IFC export leaves out or cuts coarser, we go past it; its facts judge | 2026-12-30 |
+| 19 | A fault seen on a file we do not hold: never ask for the file. Find the branch in our code, force it, make it log | 2026-12-30 |
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
@@ -210,7 +211,7 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
 | §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
-| §RVT-GAPLIST | roofs, windows, walls on 27 models: the engineer's two faults are on none of them; walls are the gap |
+| §RVT-GAPLIST | roofs, windows, walls on 27 models; the engineer's faults are fallbacks in our code: §RVT-DECISION-LOG |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
