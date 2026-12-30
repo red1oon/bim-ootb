@@ -382,11 +382,28 @@ function arrayDeltas(P, count) {
   return out;
 }
 
+// §OUTWARD-NORMALS (prompts/SPEC_STAIRS.md §3d — Witness: W-STAIR S13). The kernel's triangles wind outward (the volume they enclose by winding is the solid's own), but its normals
+// point inward on most faces of a swept solid (a wall, column, beam or slab: 10 of 12 triangles; a stair: 91 of 120), so a face lit from its own side was drawn dark: a stair's treads,
+// seen from above. Each vertex's normal is turned to the side its triangles face (the sum of their area vectors). Positions and triangles are not touched. Returns how many were turned.
+function outwardNormals(positions, normals, indices) {
+  const nv = positions.length / 3, sum = new Float64Array(nv * 3), N = indices ? indices.length : nv;
+  for (let k = 0; k + 2 < N; k += 3) {
+    const a = indices ? indices[k] : k, b = indices ? indices[k + 1] : k + 1, c = indices ? indices[k + 2] : k + 2;
+    const ux = positions[3 * b] - positions[3 * a], uy = positions[3 * b + 1] - positions[3 * a + 1], uz = positions[3 * b + 2] - positions[3 * a + 2];
+    const vx = positions[3 * c] - positions[3 * a], vy = positions[3 * c + 1] - positions[3 * a + 1], vz = positions[3 * c + 2] - positions[3 * a + 2];
+    const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
+    for (const i of [a, b, c]) { sum[3 * i] += gx; sum[3 * i + 1] += gy; sum[3 * i + 2] += gz; }
+  }
+  let turned = 0;
+  for (let i = 0; i < nv; i++) if (sum[3 * i] * normals[3 * i] + sum[3 * i + 1] * normals[3 * i + 1] + sum[3 * i + 2] * normals[3 * i + 2] < 0) { normals[3 * i] = -normals[3 * i]; normals[3 * i + 1] = -normals[3 * i + 1]; normals[3 * i + 2] = -normals[3 * i + 2]; turned++; }
+  return turned;
+}
 function meshOf(kernel, shape, featureId) {
   const m = kernel.tessellate(shape);
   const positions = Float32Array.from(m.positions);
   const normals = (m.normals && m.normals.length) ? Float32Array.from(m.normals) : null;
   const indices = (m.indices && m.indices.length) ? Uint32Array.from(m.indices) : null;
+  if (normals && normals.length === positions.length) _stats.normTurned = (_stats.normTurned || 0) + outwardNormals(positions, normals, indices);
   return { featureId, triangleCount: m.triangleCount, positions, normals, indices };
 }
 
