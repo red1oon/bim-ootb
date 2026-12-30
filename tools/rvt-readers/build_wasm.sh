@@ -13,4 +13,7 @@ T=$(mktemp -d); wasm-bindgen --target web --out-name rvt --out-dir "$T" "$D/targ
 mkdir -p "$OUT"; cp "$T/rvt.js" "$T/rvt_bg.wasm" "$OUT/"
 PSET=$(cat "$HERE"/patches/rvt-rs-*.patch | sha256sum | cut -c1-16)   # the patch set this wasm was built from (W-RVT-BLOCKS F2a checks it)
 [ "$OUT" = "$ROOT/viewer/lib/rvt-0.29.0" ] && echo "$(sha256sum "$OUT/rvt_bg.wasm" | cut -d" " -f1)  rvt_bg.wasm patches=$PSET" > "$HERE/patches/rvt_bg.wasm.sha256"
+# §RVT-OLD-INSTRUMENT: what the page compares a running instrument with (its hash, and the first release that holds this reader = the version in Cargo.toml now)
+VER=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/tools/rvt-vault/Cargo.toml" | head -1)
+echo "{ \"patches\": \"$PSET\", \"instrument\": \"$VER\" }" > "$OUT/reader_build.json"
 echo "§RVT_WASM out=$OUT patches=$PSET wasm_bytes=$(stat -c %s "$OUT/rvt_bg.wasm") wasm_sha256=$(sha256sum "$OUT/rvt_bg.wasm" | cut -c1-16) js_sha256=$(sha256sum "$OUT/rvt.js" | cut -c1-16)"

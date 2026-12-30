@@ -2001,3 +2001,253 @@ the swipe comparison parity between them."* So: gaps first, then the instrument'
 its own. The film says so in one line, as the last one did.
 **Limits of the swipe:** Revit's frames in hand are of the ARCHITECTURE model only (360, parallel projection, one degree a frame, camera fitted: `runs/picture/cam.json`); the other six models have Revit's export, no picture. No Revit visit is proposed.
 **Before it is shown outside:** the building is a private project's. Outside views only and the reference caption, as in the last film; the owner sees it first and decides. Last card thanks the two BIM engineers.
+
+## §RVT-ONE-KNOT — SPEC 2026-12-30, written after the measure and before the board (patch 0027: the upper floor's enclosure, the roof's edge piece)
+**Measured (study probe, each element alone; private `runs/roofrun/trim.py`, `use_encl_*`, `use_edge_*`):** the refusals "trim segments cross inside a strip", "a trim loop is open or crosses itself" and "noncollapsed degenerate
+parametric triangle" of these two are ONE fault. A face's cut lines are made one only where they are under 1e-12 apart, while a point counts as ON a line within 1e-9. The files hold corners 4e-12 to 1.2e-9 apart (under a
+millionth of a millimetre). Between two such lines is a strip narrower than the tolerance: a segment that only touches it counts as crossing it (3 where 2 are due), and at 1.2e-9 the strip's MIDDLE is still "at" one side, so two
+segments sort the wrong way. Across, a cut a hair off a corner leaves a triangle with no area.
+- **0027:** two cut lines within twice the tolerance (2e-9) are one, along both axes, and what lies that near a line lies on it. Twice, so that the middle of every strip is clear of both sides. No other limit moves; the area check after it stays.
+- **With it, §RVT-BOX-SAMPLE's one-vertex rule** (a left-out outline point within Revit's own vertex tolerance of a kept one is there already): it won nothing alone on 2026-12-29 and the enclosure needs it before it gets as far as this.
+- **OK1** both elements within Revit's body, volume AND surface. **OK2** the 27 models, lost 0, colour lost 0. **OK3** the unit tests: a strip of 1.17e-9, a corner 1.7e-10 off a cut; RED: a loop that truly crosses itself stays refused.
+
+### §RVT-ONE-KNOT — RESULT 2026-12-30 (patch 0027): PASS
+- **The gate, 27 models, 88,987 elements, rows `k1` against `v6`: 34 newly right by their own bar (S06 24, S11 4, the private structure model 4, S10 1, the enclosure 1), lost 0.** Colour not re-run yet: it goes with the next gate.
+- **OK1, the enclosure:** surface 2,478.28 of Revit's 2,478.22 m2, volume 507.1 of 508.9, nowhere more than 5.8 mm off. **The roof's edge piece decodes whole, then stops at another rule:** §RVT-BALANCED-SPLINE.
+- A Hermite face joined only within 0.003 mm where every other face joins at Revit's 0.16 mm: the enclosure's last stop, the same rule for it now.
+- **OK3:** both unit tests fail on the reader before and pass now. The first cut of one passed on BOTH, so it showed nothing; it was written again from the files' own two shapes.
+- **Three slips of the session, for the next one:** (1) one build folder for two source trees: cargo takes the second for fresh and runs the FIRST's tests; one folder a tree. (2) A read that takes the big-file lock before the machine's lock
+  stands against a gate that takes them the other way: the machine's lock first, always. (3) A gate of small models side by side in one capped job: 18 in 4 minutes, all 27 in 13 (20 before).
+
+## §RVT-BALANCED-SPLINE — MEASURE and SPEC 2026-12-30, before the gate (patch 0028: the roof's edge piece, and 26 more of this building)
+**Issue:** upstream draws a body with a B-spline face only where its mesh closes edge by edge (our own idea, #2547). On the private architecture model that holds back 27 bodies. **All 27 are right:** by the board's measure against Revit's body none is
+more than 14.9 mm off and every surface agrees to 0.5 %. They do not close because two faces cut the curve between them at different points; nothing is missing.
+- **The test that forgives a seam and not a gap:** the areas of a closed surface, each along its normal, cancel out. 26 of the 27 leave 1.8e-4 of their area over at most; limit 1e-3. Control: one face taken out of each in turn is noticed unless it is under 0.13 % of the area.
+- **The roof's edge is open in Revit itself** (0.356 left over, in Revit's own body and in ours alike), so no such test can pass it. The file says so: it holds edges that name one face only. Such a body is not asked to close.
+  Said plainly: that leaves it the reader's other checks alone (each face's area, each shared edge's agreement, no face refused).
+- **0028:** refused only when it neither closes nor balances AND the file names no open rim. PASS = the 27 models, lost 0. Unit tests: a cube with a seam cut at another point balances; with a face gone or turned over it does not.
+
+### §RVT-BALANCED-SPLINE — RESULT 2026-12-30 (patch 0028): PASS
+- **The gate, 27 models, rows `k2` against `k1`: 24 newly right by their own bar (this building 21, the ground-floor model 3), 8 more within 50 mm but over their own 1.8 mm bar (tiny parts, 1.9 mm off), lost 0. Colour: 49,381 judged, lost 0.**
+- The roof's edge piece: volume 215.84 of 214.78 m3, surface 329.63 of 329.58 m2, nowhere more than 5.7 mm off. With it both shapes §RVT-POINTED-FACE left are drawn.
+
+## §RVT-DEFAULT-GREY — MEASURE and SPEC 2026-12-30 (patch 0030: the great roof and the tower were teal in the Viewer)
+**Seen first on the canvas, then measured:** no colour check could show it, since neither our file nor Revit's export states a colour for them; the Viewer paints a generic body with no colour in a flag colour (teal).
+- Revit's own pictures, eight frames, against the parts beside them whose colour is stated, at the same slope: the four such bodies are 0.49, 0.51, 0.53 and 0.57 of white. **Revit's plain default grey, 0x7F7F7F.**
+- **0030:** an `IfcBuildingElementProxy` body with no colour, or its parts that have none, is in that grey, under a name that says so ("No material: Revit's default grey"). Other classes keep the viewer's own finish, a better guess than grey.
+- **Found on the way, NOT done (roadmap A):** 287 parts of this building have a colour in Revit's export and none in ours: 153 mullions, 65 panels, 21 stair parts and 17 doors in their category's material, 13 with a family's own. `col.py` had counted them all along as "absent", unread.
+
+## §RVT-OLD-INSTRUMENT — SPEC 2026-12-30, before the code (the page says when the local instrument is older than its own reader)
+**Issue:** above 100 MB a file is read by the local instrument. One released before a reader change goes on drawing the old shapes, and nothing tells its user: the page asks `/v1/hello` for the version and only logs it.
+**Order needs a version:** the patch hash says "different", never "older". So the page carries one small record beside its reader, `viewer/lib/rvt-0.29.0/reader_build.json`: `patches` (the hash `build_wasm.sh` already computes) and
+`instrument` (the first release that holds this reader, from `tools/rvt-vault/Cargo.toml` when the wasm is built).
+**Rule**, one place for both apps (`rvt_saved_params.js`, where the shared open asks the instrument who it is):
+| hello | the page |
+|---|---|
+| same `patches` | says nothing |
+| other or no `patches`, version lower than `instrument` | one line: this instrument (version) is older than this page's reader, some shapes may be missing; a link to the releases; a close button. The file still opens |
+| other `patches`, version equal or higher | says nothing, logs `state=not_older` |
+| no answer, or no record | says nothing, logs `state=unknown` |
+**Witness W-RVT-OLD-INSTRUMENT** (Node, the shipped file against a real local HTTP server): OI1 to OI4 = the four rows, the text and link read from the element made; OI5 the record equals the patches folder and is not ahead of `Cargo.toml`;
+OI6 shown once a page for one version. RED: the code before it shows nothing on row 2.
+
+## §RVT-IMPORT-DRAW — SPEC 2026-12-30, before the code; it amends §RVT-IMPORT-SYMBOL's (the site drawing: roads, bays, planting)
+**What the earlier spec would have missed:** Revit's own frame of the site is mostly LINES (kerbs, bays, planting, hatch), with a few filled patches. The earlier spec draws faces and sets the curves aside, so the picture would stay
+nearly as empty. The record holds 13,444 curves, Revit's own count (the builder's figure).
+- **Reader (layer 2):** a model-wide import instance (no owner view, a graphics box, not in a secondary design option) becomes ONE element. Its faces as spec'd before, a refused face left out alone and counted; its curves beside them as
+  IFC curves, each on the drawing's own line colour. Evenly scaled blocks by their saved matrix; uneven or mirrored stay refused.
+- **Import (layer 3), for any IFC file:** whether curves reach the building DB at all is not known yet: measure first. No "came from a .rvt" branch: an IFC file with the same curves must draw the same.
+- **ID1** curves written = curves read, and read = Revit's count. **ID2** exactly one drawing on each of the four private models that hold one, none on the others. **ID3** §RVT-PICTURE's PC2: the ink no one draws, before and after, frame by
+  frame. **ID4** an IFC-only building identical before and after. RED: the scale stripped must miss Revit's box.
+
+### §RVT-IMPORT-DRAW — RESULT 2026-12-30 (patch 0029, `common/ifc_curve_read.js`, `viewer/site_lines.js`): the drawing is read whole, 95 % of its ink
+- **ID1:** one drawing, 4,150 sheets (20 not read, counted), curves 13,172 drawn + 268 not read + 4 off the plane = 13,444, Revit's own count. The import reads all 13,172, in four greys (W-IFC-CURVES CV5).
+- **ID3, Revit's own picture, eight frames, the ink outside the building (1,128,339 px):** covered **95.0 %** (0 before), and 95.7 % of ours lies on it. The lines alone 70.8 % / 93.7 %. Control moved by 11 pixels: 80.8 % / 85.5 % (the site is dense in ink).
+- **ID2:** exactly one on each of the four private models that hold one, none on the other 23 (gate `k2`).
+- **Three faults found by running the whole way, not by the parts' own tests:** (1) `import.js` builds the meta of several files anew and dropped the lines before the database (now W-IFC-CURVES CV6 follows a row through). (2) 268 arcs whose two ends
+  are equal are whole circles; the profile reader refuses such a range: now read, 0 left. (3) **Hatched patches were painted solid black, and the ink measure called that covered.** A fill with pattern data is a hatch; the file holds the
+  pattern in a CAD file's own terms (one is AR-CONC, number for number at 0.8333), so its strokes are laid out and clipped to the sheet (`native_hatch.rs`, four unit tests): 611 sheets, 139,942 strokes.
+- **With the hatches: 95.7 % of Revit's ink covered, 96.4 % of ours on it, and 1.32 million pixels where the solid sheets made 1.91 (Revit's own 1.13).** Lesson: a cover measure needs the amount of ink beside it.
+- Each stroke with its own point list made the file 49 % larger and the import 9 s longer; 2,000 now share one.
+
+## §RVT-EDGE-LINES — MEASURE and SPEC 2026-12-30, before the code (a display style: the model's edges drawn black, as Revit shows them)
+**Measure (private `runs/picture/edges.py`, eight frames, Revit's own bodies in our rasteriser against the black pixels of Revit's picture, 552,933 of them inside the building):**
+| cue, one pixel wide | Revit's lines it has | of ours, Revit's | |
+|---|---|---|---|
+| another element beside it | 85.8 % | 99.0 % | |
+| the depth's second difference over 0.05 m (0.72 of a pixel's width) | **91.6 %** | **98.6 %** | taken |
+| element, slope and depth together | 93.8 % | 98.5 % | needs a second drawing of the scene by element |
+| control: the last one moved by 9 pixels | 72.8 % | 72.5 % | the ribbed roof is dense in lines, so a control stands high |
+- **One screen pass over the depth alone** (`common/model_edges.js`): the scene's depth once more, then a black pixel where it bends by more than 0.72 of a pixel's width. No vertex is added, nothing is drawn or loaded while it is off. Off by default.
+- For a perspective camera the second difference is taken of 1/depth, which is straight across a plane; so a floor seen at a slant gives no line.
+- **ED1** a box drawn here: its nine visible edges found, and no pixel inside a face. **ED2** a slanted plane alone: rim only. **ED3** off: the picture is the same to the byte. RED: the threshold at 0 blackens the faces.
+
+### §RVT-EDGE-LINES — RESULT 2026-12-30: W-MODEL-EDGES PASS; the Viewer's own canvas on Revit's camera (private `runs/page/`, `runs/picture/canvas.py`)
+| frame | the building's outline agrees | Revit's black lines we have: without / with the pass |
+|---|---|---|
+| 0 | 99.96 % | 23.5 % / 89.3 % |
+| 45 | 99.90 % | 3.3 % / 92.4 % |
+| 180 | 100.00 % | 58.0 % / 93.6 % (our shaded side is darker than Revit's there: the page's light, for the film's view) |
+
+## §RVT-FILM-INSIDE-OUT — the owner's idea for the film, 2026-12-30 (recorded; nothing built)
+**Owner, verbatim:** *"Are other disciplines also displayed? Then our clean load into Modeller can show each from innermost zooming each time to detail before structure then ARC ? And some show of minor adjustment which will give a diff calculation ?"*
+**What stands today, read in the code and the gate, not assumed:**
+| part of the idea | state |
+|---|---|
+| all seven files read | yes, right by their own bar (gate `k2`): structure 4,000 of 4,029, plumbing 3,181 of 3,240, air 2,561 of 2,747, electrical 1,521 of 1,595, low current 189 of 243, ground 113 of 122, architecture 1,968 of 2,293 |
+| several files in one scene | the VIEWER merges (three of these files, 2026-12-19); the MODELLER opening several `.rvt` as one model is not built |
+| show and hide a discipline | the Modeller has it (`setDiscVisible`); not run on this building |
+| a change and its difference | the Modeller shows an edited part's change in material cost and labour time (`edit_delta_ui.js`); not run on this building |
+| the swipe against Revit | architecture only: Revit's own frames in hand are of that file alone |
+**Order proposed:** pipes, ducts, electrical, structure, architecture, each with one close look; then one small change and its difference; the swipe beside it. The gaps and the release still come first (his order of 2026-12-30).
+**Owner's answer, the same evening, verbatim:** *"Whatever is cheap, easy then flaunt it"*. So nothing large is built for the film: the Modeller opening several files is NOT done for it. Inside to outside = the VIEWER, which merges the files today;
+the small change with its difference = the MODELLER, on the architecture file alone; the swipe = the frames in hand.
+**Corrected by the owner a message later, verbatim:** *"Since we already have the last film in Viewer this time focus on the Modeller with more details. Also the Ribbon UI toggle is done by Modeller session so show that."* This replaces the lines above on where:
+**the film is the MODELLER's**, with the ribbon layout switched on in it (`revit_lens.js`, #4451: the ribbon button, or `?lens=revit`), and close detail of each discipline from the inside out. Still nothing large built: each discipline's file opened in turn, or one saved
+building database if the Modeller holds it (to be measured first).
+**And its kind, verbatim:** *"That session is focussing on step by step guide filming, so ours here is more grand show of the Jebel model, on those previous difficult to convert Revit shapes"*. So: no step-by-step. The Jebel model in the Modeller, the ribbon seen but not taught,
+and the stars are the shapes that came over as a box or not at all: the great roof, its edge, the tower, the upper floor's enclosure, the cables on the roof, the site's roads. Each: before, then now, then close, with one measured figure.
+
+### ▶ CLOSE 2026-12-30 (fourth session of the day): read this, then `RVT_LANE.md` §5 and §6
+**Owner, verbatim:** *"Can we resume new session to tackle those final bits, then film?"* Branch `feat/rvt-swipe-gaps`, pushed as a backup, **no pull request yet**: steps 1 and 2 below come first.
+| piece | state |
+|---|---|
+| patches 0027 to 0030 (enclosure, roof edge, solar cables, site drawing, default grey) | gate `k2` (0027 to 0029, solid hatches) 27 of 27 models, 58 newly right since rows `v6`, lost 0, colour lost 0 |
+| gate `k3`, the binary to ship (hatches as strokes, 0030) | **PASS: 27 of 27 models, 88,991 elements, lost 0 against `k2`** (838 s). Colour on `k3` not run: `cd runs/colour; python3 col.py k3` |
+| the browser reader | BUILT and committed: wasm `b90da788ae7517cf`, 17 patches `ed7903ccfa167862`, record 0.5.2. Not yet run on a file: W-RVT-TAB-NATIVE is step 2 |
+| import and Viewer: site lines, edge pass (`?edges=1`), old-instrument notice | built; W-IFC-CURVES, W-SITE-LINES, W-MODEL-EDGES PASS, W-RVT-OLD-INSTRUMENT PASS |
+| the canvas on Revit's camera | outline 99.9 to 100 %, black lines 89 to 94 % (three frames, before the hatches and the grey). With them: NOT shown yet, the one try timed out on a busy machine: `runs/page/after_gate.out` |
+| each discipline in the MODELLER, ribbon on | trial written and queued, NOT run at this writing: `bash runs/page/modeller.sh`, read `runs/page/modeller.out` |
+**Next, in this order:**
+1. Read the canvas and the Modeller trial. `git merge origin/main` (the Modeller moved: #4458), `node scripts/bump.js --changed --write`, `gen_manifest --check`, CI's fast steps, every witness that names a changed file.
+2. W-RVT-TAB-NATIVE on S08, S10, S12 with the new wasm; the page's memory on them. One pull request, merge, then the instrument 0.5.2 for three systems, the same day.
+3. One try at the two boxes left on the great roof: the roof cables ("Hermite surface outside the coordinated repair scope; noncollapsed degenerate parametric triangle") and the tower's speaker ("edge refinement left its span"). Not quick = frame round them.
+4. The Modeller's own open route (`ifc_open_worker.js`) does not read the site's lines yet: only its solid patches would show there. `common/ifc_curve_read.js` is ready for it; the drawing side (`viewer/site_lines.js`) is the Viewer's.
+5. The film (§RVT-FILM-INSIDE-OUT, his three messages): the MODELLER, a grand show of the Jebel model and its hard shapes, ribbon seen and not taught. Spec first; he sees it before anyone. Last card thanks the two BIM engineers.
+**The cast, against Revit's own body:** great roof 74 m, 989,967 triangles, 51 mm at most · roof edge 76 m, 5.7 mm · tower 40 m, 6.9 mm · upper floor's enclosure 45 m, 5.8 mm · solar cables 43 m, 14.9 mm · the site's 13,439 lines and 611 hatched patches.
+**On this machine (private):** `runs/oneknot/` (gate, tallies, unit tests), `runs/roofrun/` (study probe: one element in 2 s, its build in 3 s), `runs/drawing/` (`d3_A.ifc` = the building with everything), `runs/picture/` (`canvas.py`, `ink2.py`, `edges.py`),
+`runs/page/`; trees `src/rvt-rs-0027` to `-0030`, study tree `src/rvt-rs-pic`. Rows `k1`, `k2`, `k3`. Upstream: nothing sent; 0027 and 0028 are candidates.
+
+## §RVT-SITE-LINES-MODELLER — SPEC 2026-12-30 (the site drawing's lines in the Modeller's own open route; step 4 of the CLOSE above)
+**Issue:** the Modeller opens a file by its own route (`ifc_open_worker.js`, the shared extractor), which read no site lines: the site's 13,439 kerbs, bays and planting strokes were missing there, and the film is the Modeller's.
+- **Read:** the ONE reader, `common/ifc_curve_read.js`, called by `ifc_extract_core.js` beside the grid reader, in the frame of the element centres (unit, span factor and map offset the same). Rows to `element_curves`; no such lines = no table. A fault in the lines never stops an open.
+- **Draw:** the ONE drawer, `viewer/site_lines.js`, loaded only for a model that has the table. A picture beside the model: not picked, not in the edit log, gone with Clear and with the next building. `Bonsai.siteLinesShow(on)` hides or shows them.
+- **No "came from a .rvt" branch:** an IFC file with the same curves draws the same.
+- **Witness W-SITE-LINES-OPEN** (`modeller/tests/witness_site_lines_open.js`): SO1 every end by hand sum and colour; SO2 the same file 500 km away keeps the lines beside a body; SO3 a file without them: every table equal; SO4 the real page, open, next building, Clear. RED: the route without the reader.
+- **Result, same day: PASS, all four and the red.** Not done: a Viewer database or IFC exported FROM the Modeller does not carry the lines yet (with the grid table's loss, roadmap D 14).
+
+## §RVT-SAVE-BACK-GAP — CONSOLIDATED 2026-12-31 from the logs and the table, no new test (what goes back into a `.rvt`, and what does not)
+**Owner, verbatim:** *"Are we also able to save back to rvt? Credit also RvtIO. But our last check it cannot save fully. Check the logs, need not test further but consolidate in the rvt prompt on that as gap to do also."*
+**Answer: in part.** The Modeller has 45 kinds of edit; 5 of them can be written back, each only for the classes and the Revit releases below. Everything else is listed for the user as not written; nothing is dropped in silence. The write goes into a COPY.
+Source: `modeller/rvt_write_capability.json` (the one table that decides); its judges: rvt-rs and RvtIO both reopen the file.
+| goes back today | class | proven on a file of | who writes it | what Revit itself has said |
+|---|---|---|---|---|
+| Mark | window | 2024 | RvtIO | opened and saved again; the value read back |
+| Comments | window, wall | 2025 | RvtIO | shown, 3 of 3, but by a later RvtIO than our pin (W11) |
+| move | column; wall with its doors and windows | 2024 | our planner, RvtIO's writer | took a column's (in plan) and a plain wall's; the wall WITH openings not opened yet |
+| change of type, to a type the file has | door | 2024 | the same | took one |
+| delete | column | 2024 | the same | took one |
+| add, as a copy of a like fixture the file has | plumbing fixture | 2025 | our copier, RvtIO's writer | took 29 of 29 in place; 5 warnings, the copied Marks |
+**The gap, in the order it hurts a user who edits here and wants the `.rvt` back:**
+1. **Length, height, turn, offsets** (stretch, scale, rotate, a wall's height and base): not written. RvtIO accepted 0 of 110 height edits. A column moved UP: its box moves, its offsets do not (W7).
+2. **Pipes, ducts, beams, floors, roofs:** no kind of edit is written. So a pipe or duct taken hold of in the Modeller (§RVT-FILM-HARD-SHAPES, check 4) can be moved, priced and undone here, and its move will NOT reach the `.rvt` until it is measured (W8).
+3. **Move, change of type and delete on any other class** (W8), and all of them on files saved by Revit 2025 and 2026 (W9): the proofs are on 2024, but for the two rows of 2025 above.
+4. **New things drawn here** (wall, floor, roof, column, beam, stair, opening): not written. By decision 10 Revit creates; the way out is IFC.
+5. **A door's Mark** (written, and Revit goes on showing the old one: the place it reads is not found, W1), a level, a grid line, a join (W3).
+6. Workshared and cloud files are refused, by decisions 4 and 7.
+**What can be done here without Revit, in order:** W11 (move RvtIO's pin past #453, run the number witness again), W7, W8 for pipes and ducts first (they are what the film shows), W9. What only Revit can give: the O items W1 to W5 (§RVT-WRITE-QUEUE).
+**In the film and on every card:** never "saves back to Revit" without its limit. True and short: *"Some edits go back into the .rvt today: marks, comments, a moved wall or column. The rest is next."* **Credit RvtIO** (IOExtend, MIT), the writer, beside rvt-rs, the reader.
+
+## §RVT-FILM-HARD-SHAPES — THE FILM BRIEF, 2026-12-31 (it is part of "resume rvt", the owner 2026-12-31; for a fresh session; it replaces the plans of 2026-12-30)
+**The owner, in his order, verbatim:** *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."* · *"u need not go thru the Ribbon features .. just in the course of showing off the parts"* ·
+*"But maintain the Revit parity upbeat by talking abit of the zero learning curve"* · *"You got old UI.. toggle should replace menu either not both"* · *"And you should get the ground roads etc.. pause to check"* ·
+*"Your film should highlight the ribbon menu been used to eliminate learning curve and focus on further modelling potential to each discipline part, edit, showing costs, then undo."* ·
+*"Film need not be too exhaustive, a quick show of competency as a Revit alternative, without teaching as Modeller session does that"*.
+**One idea:** open Jebel, and work on it as in Revit. Short: about 75 to 90 seconds. No lesson, no list of features.
+| beat | on screen | said, upbeat |
+|---|---|---|
+| 1 | the ribbon ALONE on top (no round tools), Jebel whole, ON ITS GROUND: roads, bays, planting | "If you know Revit, you already know where everything is." |
+| 2 | the hard shapes, one glide: the great roof, its edge, the tower, the cables on the roof | one figure for all: 50,272 of 56,092 parts right against Revit's own export |
+| 3 to 6 | one part a discipline: structure, architecture, pipe, duct. Each the same short rhythm: take it, change it from the ribbon, the cost shows, undo | "Same place, same habit. Zero learning curve." |
+| 7 | ours beside Revit's own picture, the swipe | the outline agrees on 100 % of the building's pixels (three frames) |
+| 8 | one card: what is not there yet; then the thanks: the two BIM engineers, rvt-rs, RvtIO | |
+**Credits (owner, 2026-12-31):** *"our project need not credit internally but the usual upstream and 2 BIM guys"*. So: rvt-rs (the reader), RvtIO (the writer; the owner, 2026-12-31: *"Credit also RvtIO"*), and Adithya S (India) and Syafiee MR (Malaysia). No lane, session or tool of ours is named.
+**Check BEFORE any take (each has failed once, or was never run):**
+1. **The new bar:** the app from `origin/main` at `3fcf3ee6c` (#4460) or later, where the ribbon replaces the tools. The copy in `film_jebel/oo` was made again after that; make it once more from what is live on the day. The left panel stays folded, unless the Modeller lane's "Project Browser" is in by then (ask it).
+2. **The ground is in the ARCHITECTURE file only.** A picture of the structure file has none; that is what the owner saw. Its line in the log: `§SITE-LINES-OPEN Architecture lines=153381`. Look at the first frame of beat 1 before going on.
+   57 % of its strokes are stored black and were lost on the Modeller's dark canvas; they are shown light there since 2026-12-31 (`site_lines.js`, SL6). For the swipe on white paper paint them from `userData.rgb` again.
+3. **Edit, cost, undo on a wall and on a column or beam** (`edit_delta_ui.js`: a move, a stretch or a turn of an opened part shows its difference in material and hours; an opening cut or a new wall does not). Never run on this building.
+4. **BUILD FIRST: a pipe and a duct taken hold of, one at a time (the owner decided, 2026-12-31).** Asked: *"May a click take hold of a pipe or duct so it can be moved, priced and undone too?"* His answer, verbatim: *"Yes that is the idea."*
+   This changes his rule of 2026-12-26 ("MEP unchanged") for a part a person clicks; the rest stay as they are, seen beside the model. Spec to write before the code, W-SERVICE-HELD. What is known for it:
+   - `file_services.js` holds each part's own triangles by guid (`state().by`), but its meshes refuse the pick (`raycast` is empty). The click must find the PART inside a merged mesh (its index range), zero it there (`setVisible`), and put it in the edit log as one seeded element,
+     by the seed's own op (`ArcEditable.buildSeedOps {rest:true}` gives it) in a group of its own, so that undo, the cost line and the export treat it as any held part. Nothing else of the file enters the log.
+   - The bridge `__arcFidByGuid` must learn it, else the cost line (`edit_delta_ui.js compute`) says nothing; the rates must hold its class (a pipe, a duct): check, and say so on screen where they do not.
+   - The export carries the file's services from the file already (`viewer_db_export.js carryRest`, `except: __arcFidByGuid`): a held one must leave from the scene, once.
+   - Undo of the edit gives the part back where it was. A part nobody edited must not be saved as an edit. Tell the Modeller lane before touching `modeller.html`'s pick.
+**Looked at on 2026-12-31 00:22 (`recon/now_*.jpg`):** the app at `9aa75d31e`, the ribbon alone (0 of its 49 tools on screen, `ui.js`), the pill at the corner, Jebel on its roads: checks 1 and 2 hold on that copy. Beat 1 = the path `site` from its start.
+**Prepared:** work folder `~/.cache/rvt_bridge/runs/film_jebel` (private; `NOTE.txt`): `rvt/` the seven outputs of the shipped reader and `before_` of the morning of 30 December; `paths.js` the camera of every shot, one place; `look.js` stills of the paths; `gpu.sh` one job at a time on the card.
+Builder to copy: bim-compiler branch `film/jebel-under-the-ribbon`, tree `/tmp/wt-bc-film-jebel` (from `scripts/film_revit_gap_map`; `take_common.js` is the recorder). Opening the architecture file takes 1 to 3 minutes; the waits are cut and the last card says so.
+**The cast, by today's gate:** great roof 74 m, 989,967 triangles, 51 mm at most · its edge 76 m, 5.7 mm · tower 40 m, 6.9 mm · enclosure 45 m, 5.8 mm · solar cables 43 m, 14.9 mm · the site's 13,439 lines and 611 hatched patches.
+**Limits:** every figure from the take or the gate; one ribbon tab is compared so far, so no line says "the whole ribbon"; no Autodesk artwork or logo in the page (`SPEC_REVIT_LENS.md` §0, §8.1); outside views only, the reference caption, no file names on screen; he sees it first and decides.
+
+### ▶ CLOSE 2026-12-30 (fifth session of the day): read this, then `RVT_LANE.md` §5 and §6
+- **The red CI, three causes.** (1) The three pushes: `internal/APP_SURFACE.md` is a line-number index and `viewer/` had moved under it: `node scripts/gen_app_surface.js`. (2) Hidden behind it, since CI stops at the first red step: the new table
+  `element_curves` was in no `questions.json`, and its save was counted as a new hand-written one. (3) The three `rvt-vault` tags: GitHub had no Mac runner free for 15 minutes; run again, all green. **So before a push of this lane: `gen_app_surface`, `gen_code_dict --app <app> --declare` for a new table, `code-facts ratchet --gate`.**
+- **A wrong diagnosis of the session before, corrected:** the canvas trial did not "time out on a busy machine". An IFC over 100 MB gets the large-file dialog, and the trial never answered it, so it photographed the default building. Answered, it passes.
+- **Canvas with hatches and grey, three frames:** outline 100 %; black lines 94.5 %, ours that are Revit's 78.0 % (frame 180, our shaded side is darker: 61.5 %); site ink 95.8 % covered, 93.2 % of ours on it.
+- **In the Modeller (each file opened alone):** architecture 1,589 parts and 153,381 site strokes; structure 4,022 parts; the three service files drew nothing: §RVT-FILE-SERVICES.
+- **The two boxes left on the great roof: one look, no patch.** Cables: three faults at once (an incomplete trim perimeter, a needle triangle, a Hermite face outside the repair). Loudspeaker: an edge refinement that lands on the other branch.
+- **Before a push, found by running CI's steps here first:** four slips of this lane (an undeclared name for the lint, an owner line blanked by a list written in a partial tree, a comma in a `PROVES:` line, the index). Never run `gen_manifest --write` in a sparse tree.
+- **Red tests that are red on main too** (compared one by one, same verdict): the list is in the pull request.
+- **Next:** §RVT-FILM-HARD-SHAPES, in a fresh session.
+
+## §RVT-HOLDER-COLOUR — MEASURE and SPEC 2026-12-30 (patch 0031: 285 parts of the private architecture model had a colour in Revit and none in ours)
+**The rule is exact on that model:** a part with no material of its own is in the CATEGORY material of what holds it. 218 mullions and panes of glazed roofs are "Default Roof", 17 doors of curtain walls "Default Wall", 23 parts of stairs "Default Stairs". No exception among them.
+- **Control over the 27 models:** one public sample has 23 panes in curtain WALLS that Revit gives no colour; such a pane is left alone. So: parts of a roof, parts of a stair, doors of a curtain wall; and only where the category's graphics styles name ONE material.
+- **Result on that model (rows `w0`):** 1,477 -> 1,721 elements with a colour to judge, all 244 new ones Revit's own, none changed; without a colour 285 -> 41. Shapes: lost 0.
+
+## §RVT-EDGE-OTHER-WAY — SPEC and RESULT 2026-12-30 (patch 0032: the tower's loudspeaker)
+An edge between a plane and a curved face is refined by holding one of the face's two parameters and solving the other; where the search lands on the other branch the edge was refused ("edge refinement left its span"). Now the same point is looked for along
+the other parameter, under every check that judged the first. It runs only where the reader refused, so nothing drawn before can change. **The loudspeaker is drawn and right by the board's own bar.**
+
+## §RVT-REVIT-ITSELF-WALLS — MEASURE 2026-12-30: the 357 walls and beams "off", against the volume AND surface Revit states for its own solid (rule 18; private `runs/slate/truth.py`)
+| | beams (84) | walls (273) |
+|---|---|---|
+| OURS equals Revit, its export does not | **46** | 37 |
+| Revit's export equals Revit, ours does not | 3 | 15 |
+| both equal | 1 | 1 |
+| neither, ours nearer / export nearer | 12 / 22 | 104 / 116 |
+- **None of the 84 beams is in the private building; more than half are not ours to fix.** The 46 are one public sample's steel: Revit's export draws them otherwise than Revit's own model.
+- By volume alone the first row reads 46 and 84. The surface took 47 walls back: never judge by one of the two. A wall of several layers has its inner faces in Revit's surface, so "neither" is not a verdict there.
+
+## §RVT-PLAIN-WALL — MEASURE and SPEC 2026-12-30 (patch 0033: a plain wall from the shape Revit saved)
+**Trial, every wall from its saved shape, four public samples:** 54 newly right, 468 lost. Nearly all the loss is walls drawn by their layers: the saved shape has no inner faces. Walls drawn from a centreline, an arc or a trimmed box: 23 newly right, 3 lost.
+Against Revit's OWN figures on those: 31 become equal to Revit and 1 stops being. The 3 "lost" are walls of several layers.
+- **0033:** a wall of ONE layer whose body was made from its centreline, its arc or its trimmed box is drawn from its saved shape, where that decoded whole. **PW1** the 27 models, lost 0; **PW2** the private building's plain walls (19 of its 26 off) named by what they become.
+
+### §RVT-PLAIN-WALL, §RVT-HOLDER-COLOUR, §RVT-EDGE-OTHER-WAY — RESULT 2026-12-30: PASS (the reader with 0031 to 0033 on all 27 models, rows `k4` against `k3`)
+- **33 newly right, lost 0**: the private building 14 (structure 12, architecture 2), public S11 7, S12 9, S02 2, S07 1. Own bar, 19 models: 50,239 -> **50,272** of 56,092; held out 31,716 of 32,899, unchanged.
+- **PW2:** of the building's 26 walls off, 13 are right now, 13 stay. Colours over the 27: 47,673 right of 49,664 judged. The reader's own unit tests on the changed files: 109 passed.
+- **The tab equals the native reader** (wasm `fcc3f2db12bbe105`; S08, S10, S12): 14,804 elements, none decided differently; memory 991, 1,302 and 2,497 MB of the 3,200 allowed.
+
+## §RVT-FILE-SERVICES — SPEC 2026-12-30, before the code (the file's own pipes, ducts and electrical, seen in the Modeller)
+**Owner, verbatim, on the film plan's left-outs:** *"can we do those left out before the film to get a clean slate?"* So the plan's line "pipes, ducts and electrical are left out" falls. His rule of 2026-12-26 for EDITING stands ("MEP unchanged"): they are seen, not edited.
+**Issue, measured:** three files of this building opened alone in the Modeller (3,182, 1,581 and 2,571 parts) list every part and draw nothing; and a small file with no wall and no column draws nothing either, whatever it holds, because the seeding waits for the walker to have something to walk.
+- **What is drawn** = what the opened file holds and the scene does not: every row the seed and the structure group leave out, by the seed's own rule and refusals (`ArcEditable.buildSeedOps {rest:true}`, the one owner), folded by the renderer's own `Library.foldInsert`. A refused shape stays refused: no box.
+- **How:** `modeller/file_services.js`, merged meshes by discipline, colour and place (at most 65,536 vertices each), in a group beside the authored one. Not in the edit log, not picked, nothing added to an export (it carries them from the file already). Their cost is logged (vertices, heap).
+- **Seen or hidden:** the eye in the Outliner, on a part or any group above it. A discipline the walker then walks hides the file's own of that name, so the two never stand in each other.
+- **When:** a raw file opened by the user (an IFC, or a Revit file through its reader). The app's own sample buildings are unchanged: there the walk is the point.
+- **A file with no wall and no column** now seeds what it has (its furniture, its generic parts) like any other.
+- **Witness W-FILE-SERVICES** (`modeller/tests/witness_file_services.js`, the real page): FS1 a file with one wall and three pipes of two colours, one turned: each pipe's box in the scene where the file states it; FS2 none of them in the log, none picked; FS3 the eye hides one pipe, its triangles only, and shows it again;
+  FS4 the pipes alone: drawn and framed; FS5 Clear and the next building leave none; FS6 a walked discipline hides the file's own. RED: the page without the module draws the wall and no pipe.
+
+### §RVT-FILE-SERVICES — RESULT 2026-12-30: W-FILE-SERVICES PASS; the private building's four service files, each opened in the page
+| file | parts drawn | refused (no box) | vertices |
+|---|---|---|---|
+| plumbing | 2,992 of 2,992 | 0 | 5.1 million |
+| air | 2,311 of 2,311 | 0 | 1.4 million |
+| electrical | 1,175 of 1,198 | 23, shapes the reader could not read | 3.6 million |
+| low current | 96 of 96 | 0 | 0.1 million |
+- The generic parts of each (80, 222, 383, 122 in the files) are seeded as elements beside them. Cost: about 0.17 GB a million vertices, so plumbing alone is near 0.9 GB: one file at a time on a small machine.
+- **A fault found by the real file, not by the test's own:** one smoke detector stands 750 m up in the designer's model (Revit has it there too). The open route's guess "wider than 500 m = millimetres" shrank the whole electrical model a thousandfold. Now the bulk decides:
+  the outermost 1 % on each side has no say (FS7; a file in undeclared millimetres is still read as such), and the first view leaves such a part out, though it is drawn. The Viewer dropped that guess on 2026-10-04. **Still open there:** a road longer than 500 m, all of it real, is shrunk in the Modeller.

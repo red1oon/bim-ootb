@@ -200,6 +200,7 @@
   "LightLaw": "readonly",
   "ProvTotals": "readonly",
   "GeorefFrame": "readonly",
+  "IfcCurveRead": "readonly",
   "IfcGridRead": "readonly",
   "IfcStoreyOf": "readonly",
   "setDrawnOnlyView": "readonly",

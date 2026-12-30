@@ -2707,6 +2707,12 @@ function setupStreaming(A) {
         else A.status.textContent = (typeof _TRL!=='undefined'&&_TRL.ui_status_done||'DONE — {name} {n} elements ({g} instanced groups). {b} building(s) rendered.').replace('{name}',A.activeBuilding).replace('{n}',doneRep.n).replace('{g}',iCount).replace('{b}',doneRep.b);
         // §S276: Pre-compile WebGPU pipelines after all materials in scene
         if (A._onStreamDone) A._onStreamDone();
+        // §RVT-IMPORT-DRAW: a site drawing's lines, only for a model that has them
+        var _hasCurves = false; try { _hasCurves = !!(A.db && A.db.exec("SELECT 1 FROM sqlite_master WHERE name='element_curves'").length); } catch (eEC) { _hasCurves = false; }
+        if (_hasCurves) {
+          if (window.SiteLines) window.SiteLines.install(A, THREE);
+          else { var _sl = document.createElement('script'); _sl.src = 'site_lines.js?v=f9e1b240'; _sl.onload = function () { window.SiteLines.install(A, THREE); }; _sl.onerror = function () { console.warn('§SITE_LINES_FAIL load'); }; document.head.appendChild(_sl); }
+        }
         // §HSF-7: record "building opened" ONCE per building (the first time its geometry finishes)
         // so a fresh session's timeline is non-empty even before any tap. Read-only milestone.
         if (window.KernelOps && A.db && A.activeBuilding) {

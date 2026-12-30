@@ -287,7 +287,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=2e8345ad" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=912ab23b" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
@@ -297,7 +297,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
 <script src="bonsai_gridmove.js?v=f5ff1875" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
-<script src="bonsai_outliner.js?v=3f44e7e5" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
+<script src="bonsai_outliner.js?v=fc8d64e2" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
 <script src="bom_tree.js?v=1a2e7fb0" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree.js')"></script>
 <script src="bom_tree_outliner.js?v=1469245d" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
@@ -330,7 +330,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=de555f14" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=11e52f27" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -640,8 +640,9 @@ const VIEWS = [{ name: 'Iso', dir: new THREE.Vector3(1, -1, 1.3), up: new THREE.
 let _viewIdx = 0;
 function _authoredBox() {
   const g = window.Bonsai.group && window.Bonsai.group();
-  if (!g || !g.children.length) return null;
-  const box = new THREE.Box3().setFromObject(g);
+  const own = window.FileServices && window.FileServices.box();   // §RVT-FILE-SERVICES: the file's own services are in the view too
+  if (!g || !g.children.length) return own || null;
+  const box = new THREE.Box3().setFromObject(g); if (own) box.union(own);
   return box.isEmpty() ? null : box;
 }
 function frameBox(box, dir) {
@@ -1566,7 +1567,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=11af51bd'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=0ea52f0b'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
@@ -1853,12 +1854,13 @@ window.Bonsai.setFeatureVisible = (fid, vis) => {
   return true;
 };
 window.Bonsai.setDiscVisible = (disc, vis) => {
-  const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return 0;
-  const root = g.children.find(o => o.userData && o.userData.dwRoot); if (!root) return 0;
+  const own = window.FileServices ? window.FileServices.setDisc(disc, vis) : 0;   // §RVT-FILE-SERVICES
+  const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return own;
+  const root = g.children.find(o => o.userData && o.userData.dwRoot); if (!root) return own;
   let n = 0;
   root.children.forEach(o => { if (o.userData && (o.userData.dwDisc === disc || o.userData.dwAsm === disc)) { o.visible = !!vis; n++; } });
   if (window.A && A.requestRender) A.requestRender();
-  return n;
+  return n + own;
 };
 // ── §I5 PER-INSTANCE HIDE (Implementing prompts/SPEC_INSTANCE_HIDE.md §I5a-§I5e — Witness: W-E2E-INSTHIDE;
 // FABLE5_WRAPUP_2026-07-03 Item 5, the leg §V1 deferred per §DECISIONS-2). Hide ONE instance inside a walked
@@ -1993,6 +1995,7 @@ window.Bonsai.frameInstanceRow = (rowId) => {
   return true;
 };
 window.Bonsai.setAllVisible = () => {                     // reset before deterministically re-applying every hidden subtree
+  if (window.FileServices) window.FileServices.showAll();
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return;
   g.children.forEach(o => {
     // §ANCHOR: the reset leg must NEVER reveal an invisible ride anchor — its .visible=false is its
@@ -5610,6 +5613,8 @@ function _dwRoot() {
   if (!root) { root = new THREE.Group(); root.userData.dwRoot = true; g.add(root); }
   return root;
 }
+// §RVT-FILE-SERVICES: a walked discipline stands in the scene, so the file's own of that name steps back; it comes back when the walk goes
+function _fileServicesYield() { if (window.FileServices) window.FileServices.yieldTo(Object.keys(window.__dwWalks).filter(k => (window.__dwWalks[k] || []).length)); }
 function _clearDiscWalk(disc) {
   var root = _dwRoot(); if (!root) return;
   root.children.slice().forEach(function (o) { if (o.userData && (o.userData.dwDisc === disc || o.userData.dwAsm === disc || o.userData.dwDrawn === disc)) root.remove(o); });
@@ -5617,6 +5622,7 @@ function _clearDiscWalk(disc) {
   if (window.__dwDrawn) delete window.__dwDrawn[disc];
   if (window.__dwAssembly) delete window.__dwAssembly[disc];
   window.__dwInstVer++;   // §I5: bucket set changed → invalidate the record→(im,i) ref map
+  _fileServicesYield();
 }
 // §GRID-CLEAR-LEAK ROUND 2 (RESUME_SESSION_2026-07-04_GATE_BACKPROP.md §OPEN item 4): `#b-clear` empties
 // the THREE group (which already drops dwRoot + its meshes from the SCENE — nothing visually resurrects),
@@ -5781,6 +5787,7 @@ function _renderDiscWalk(disc, placements) {
   var root = _dwRoot(); if (!root) return;
   _clearDiscWalk(disc);
   window.__dwWalks[disc] = placements;
+  _fileServicesYield();
   var base = DW_COLOR[disc] || 0xc0c0c0;
   var matN = new THREE.MeshStandardMaterial({ color: base, emissive: base, emissiveIntensity: 0.35 });
   var matG = new THREE.MeshStandardMaterial({ color: 0xe0a23a, emissive: 0xe0a23a, emissiveIntensity: 0.5 });   // gated (yielded) = ORANGE

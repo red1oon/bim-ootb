@@ -164,7 +164,7 @@
   }
 
   var DDL = 'CREATE TABLE ifc_grid_axis (grid_guid TEXT, grid_name TEXT, storey TEXT, axis_guid TEXT, tag TEXT, x0 REAL, y0 REAL, x1 REAL, y1 REAL, axis_set TEXT)';
-  var API = { read: read, DDL: DDL, line: function (route, r) {
+  var API = { read: read, make: make, DDL: DDL, line: function (route, r) {
     return '§IFC-GRID grids=' + r.grids + ' axes=' + r.rows.length + ' tagged=' + r.tagged + ' skippedCurves=' + r.skippedCurves + ' route=' + route +
       (r.unitless ? ' unitless=1' : '') + (r.grids ? '' : ' (no IfcGrid in the file: no rows, no table)');
   } };

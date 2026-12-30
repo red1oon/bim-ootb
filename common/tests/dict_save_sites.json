@@ -128,7 +128,8 @@
   {"file":"modeller/model_now.js","line":45,"commit":"7778bda4d","fn":"apply","table":"element_transforms","verb":"remove","via":"run","cols":["guid"],"where":[]},
   {"file":"modeller/model_now.js","line":50,"commit":"1d0c13a7b","fn":"apply","table":"ifc_spaces","verb":"insert","via":"prepare","cols":["guid","name","storey","object_type","center_x","center_y","center_z","size_x","size_y","size_z"],"where":[]},
   {"file":"viewer/grid_overlay.js","line":2002,"commit":"59623713a","fn":"A.replayGridMove","table":"element_transforms","verb":"update","via":"run","cols":["center_x","center_y"],"where":["guid"]},
-  {"file":"viewer/proj_fold.js","line":437,"commit":"c2a09c9b2","fn":"foldProjectOrder","table":"c_project","verb":"update","via":"run","cols":["projectlinelevel"],"where":["c_project_id"]}
+  {"file":"viewer/proj_fold.js","line":437,"commit":"c2a09c9b2","fn":"foldProjectOrder","table":"c_project","verb":"update","via":"run","cols":["projectlinelevel"],"where":["c_project_id"]},
+  {"file":"modeller/dxf2bim/ifc_extract_core.js","line":1188,"commit":"b614a5d47","fn":"extractToDb","table":"element_curves","verb":"insert","via":"prepare","cols":["guid","rgb","lines","xyz"],"where":[]}
  ],
  "stays": [
   {"file":"viewer/find_erp_push.js","line":496,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","sql":"UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?","why":"no schema to prove against: the column BIM_ViewerURL is added at run time by erp/ad_bim_link_overlay.js, the ERP seed does not hold it"},

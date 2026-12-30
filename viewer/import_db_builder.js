@@ -164,6 +164,14 @@ function buildImportDBs(SQL, data) {
     stmtGA.free();
     console.log('§IFC-GRID_TABLE rows=' + data.meta.gridAxes.length);
   }
+  // §IFC-CURVES (common/ifc_curve_read.js DDL): a site drawing's lines, one row a colour an element. No such lines = no table.
+  if (data.meta && data.meta.elementCurves && data.meta.elementCurves.length) {
+    db.run('CREATE TABLE IF NOT EXISTS element_curves (guid TEXT, rgb TEXT, lines INTEGER, xyz BLOB)');
+    var stmtEC = db.prepare('INSERT INTO element_curves VALUES (?,?,?,?)');
+    data.meta.elementCurves.forEach(function (r) { stmtEC.run([r.guid, r.rgb, r.lines, new Uint8Array(r.xyz.buffer, r.xyz.byteOffset, r.xyz.byteLength)]); });
+    stmtEC.free();
+    console.log('§IFC-CURVES_TABLE rows=' + data.meta.elementCurves.length);
+  }
 
   // 4D_CAPTURE_AND_FALLBACK.md T1/T1b — native IFC 4D schedule (W-CAPTURE / W-VOCAB).
   // Widened DDL (§5.2): CPM dates, float, is_critical, WBS (wbs_parent+is_summary),

@@ -1,0 +1,115 @@
+# ⚠ DO NOT REMOVE — patch 0031 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, inside rvt-rs's own reading of a category's material (RE-91, RE-206; credit DrunkOnJava/rvt-rs and its contributors). Not reported upstream yet.
+# WHAT:  ifc/default_shade.rs: a part with no colour of its own takes the material of the CATEGORY of what holds it: parts of a roof, parts of a stair, the doors of a curtain wall. A pane of a curtain wall is left alone.
+# WHY:   285 parts of a private architecture model had a colour in Revit's export and none in ours: mullions and panes of glazed roofs, stair parts, curtain doors.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-HOLDER-COLOUR (244 more parts with a colour, all Revit's own; none changed).
+diff --git a/src/ifc/default_shade.rs b/src/ifc/default_shade.rs
+index 3f894e8..462fd4d 100644
+--- a/src/ifc/default_shade.rs
++++ b/src/ifc/default_shade.rs
+@@ -10,6 +10,9 @@
+ 
+ use super::entities::{IfcEntity, SolidShape};
+ use super::{IfcModel, MaterialInfo, PartRun};
++use crate::partition_element_records::{OST_ROOFS, OST_STAIRS, OST_WALLS};
++use crate::reader::RevitFile;
++use std::collections::BTreeMap;
+ 
+ const NAME: &str = "No material: Revit's default grey";
+ /// `0x00BBGGRR`.
+@@ -68,3 +71,80 @@ pub(super) fn attach(model: &mut IfcModel) -> usize {
+     }
+     found.len()
+ }
++
++/// Gives each part of a roof, a stair or a curtain wall that has no colour the material of the
++/// category of what holds it, as Revit does (bim-ootb patch 0031). Returns how many.
++///
++/// Measured on the 27 models in hand against Revit's own export: 218 members and panes of glazed
++/// roofs are in "Default Roof", 17 doors of curtain walls in "Default Wall", 23 parts of stairs in
++/// "Default Stairs". A pane of a curtain WALL is left alone: on one public sample Revit gives 23 of
++/// them no colour. Only a category whose graphics styles name one material gives one.
++pub(super) fn from_holders(rf: &mut RevitFile, model: &mut IfcModel) -> usize {
++    let styled = super::body_styles::of(model);
++    let kind = |index: usize| match model.entities.get(index) {
++        Some(IfcEntity::BuildingElement { ifc_type, .. }) => ifc_type.as_str(),
++        _ => "",
++    };
++    let mut wanted: BTreeMap<i64, Vec<(usize, usize)>> = BTreeMap::new();
++    for entity in &model.entities {
++        let IfcEntity::Aggregate { whole, parts } = entity else {
++            continue;
++        };
++        let holder = kind(*whole);
++        for &part in parts {
++            let category = match (holder, kind(part)) {
++                ("IFCROOF", "IFCMEMBER" | "IFCPLATE" | "IFCDOOR" | "IFCWINDOW") => OST_ROOFS,
++                ("IFCCURTAINWALL", "IFCDOOR") => OST_WALLS,
++                ("IFCSTAIR", "IFCSTAIRFLIGHT" | "IFCSLAB" | "IFCMEMBER") => OST_STAIRS,
++                _ => continue,
++            };
++            if styled.contains_key(&part) {
++                continue;
++            }
++            if let Some(IfcEntity::BuildingElement {
++                solid_shape: Some(SolidShape::TriangulatedFaceSet { triangles, .. }),
++                ..
++            }) = model.entities.get(part)
++            {
++                wanted.entry(category).or_default().push((part, triangles.len()));
++            }
++        }
++    }
++    let mut given = 0;
++    for (category, parts) in wanted {
++        let Some(material) = category_shade(rf, model, category) else {
++            continue;
++        };
++        for (part, triangles) in parts {
++            let runs = model.part_materials.entry(part).or_insert_with(|| {
++                vec![PartRun {
++                    triangles,
++                    material_index: None,
++                }]
++            });
++            for run in runs.iter_mut().filter(|run| run.material_index.is_none()) {
++                run.material_index = Some(material);
++            }
++            given += 1;
++        }
++    }
++    given
++}
++
++/// The one material `category`'s graphics styles name, as an index into the model's own list,
++/// where that entry has a colour.
++fn category_shade(rf: &mut RevitFile, model: &IfcModel, category: i64) -> Option<usize> {
++    let id = crate::partition_materials::native_category_material(rf, category).ok()??;
++    let version = rf.basic_file_info().ok()?.version;
++    let records = crate::elem_table::parse_records(rf).ok()?;
++    let declared = crate::elem_table::declared_ids(&records);
++    let name = if version <= 2023 {
++        crate::partition_materials::scan_materials_32(rf, version, &declared).1.remove(&id)
++    } else {
++        crate::partition_materials::scan_material_names(rf, version, &declared).ok()?.remove(&id)
++    }?;
++    model
++        .materials
++        .iter()
++        .position(|material| material.name == name && material.color_packed.is_some())
++}
+diff --git a/src/ifc/export_pipeline.rs b/src/ifc/export_pipeline.rs
+index 5313424..1d2e3cc 100644
+--- a/src/ifc/export_pipeline.rs
++++ b/src/ifc/export_pipeline.rs
+@@ -1263,6 +1263,10 @@ fn run_export_steps(
+ 
+     // RE-589: every element's materials are known, so its body's parts can be held to them.
+     super::body_styles::settle(&mut model);
++    // bim-ootb patch 0031: a part of a roof, a stair or a curtain wall with no colour is in its holder's.
++    if super::default_shade::from_holders(rf, &mut model) > 0 {
++        recount_exported(&mut diagnostics, &model);
++    }
+     // bim-ootb patch 0030: a generic body with no colour is in Revit's default grey.
+     if super::default_shade::attach(&mut model) > 0 {
+         recount_exported(&mut diagnostics, &model);

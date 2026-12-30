@@ -1,0 +1,55 @@
+# ⚠ DO NOT REMOVE — patch 0033 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, inside rvt-rs's use of a wall's saved shape (RE-520, RE-593). Not reported upstream yet.
+# WHAT:  ifc/saved_meshes.rs: a wall of ONE layer whose body was made from its centreline, its arc or the trimmed box of its record is drawn from the shape Revit saved for it, where that decoded whole. Walls drawn by their layers are as before.
+# WHY:   the ends of such walls were off where they meet others. Against the volume and surface Revit itself states, the saved shape is the right one.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-PLAIN-WALL.
+diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
+index dda45a5..baf1fb7 100644
+--- a/src/ifc/saved_meshes.rs
++++ b/src/ifc/saved_meshes.rs
+@@ -1503,6 +1503,17 @@ fn attach_impl(
+                     }
+                     as_one_layer
+                 };
++                // bim-ootb patch 0033: a wall of one layer that is drawn from its centreline, its arc
++                // or its trimmed box, not from its layers, is drawn from the shape Revit saved for it.
++                let read = if one_layer
++                    && !primitives.is_empty()
++                    && plainly_drawn(&model.entities[*index])
++                {
++                    wall_arcs.retain(|(at, _)| at != index);
++                    Some(WallMesh::Other)
++                } else {
++                    read
++                };
+                 match read {
+                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
+                     // A view-resolved instance leaves the wall's own solid
+@@ -4271,6 +4282,27 @@ fn embed_hosts(
+         .collect())
+ }
+ 
++/// Whether the body of `wall` was made from its centreline, its arc or the trimmed box of its
++/// record (bim-ootb patch 0033). On four public samples, against the volume and the surface Revit
++/// itself states for its walls, the saved shape is Revit's on 31 where such a body is not, and is
++/// not on one where such a body is. A wall drawn by its layers is left as it is: there the saved
++/// shape has no inner faces, and 465 right ones would be lost for 31.
++fn plainly_drawn(wall: &IfcEntity) -> bool {
++    let IfcEntity::BuildingElement {
++        property_set: Some(set),
++        ..
++    } = wall
++    else {
++        return false;
++    };
++    set.properties.iter().any(|property| {
++        property.name == "BodySource"
++            && matches!(&property.value, PropertyValue::Text(source)
++                if matches!(source.as_str(), "partition_wall_centreline"
++                    | "partition_wall_arc" | "partition_element_record_join_trimmed"))
++    })
++}
++
+ /// Draw the wall at `index`, one that embeds a curtain wall, from its saved
+ /// `meshes` where they start [`EMBED_RAISE_MIN_FEET`] above its base and end
+ /// as far below its top: Revit has cut its end stubs away and raised its base

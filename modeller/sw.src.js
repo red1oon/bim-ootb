@@ -105,6 +105,7 @@ const PRECACHE_ASSETS = [
   'patches/terminal_rules.db.sql',   // §12 (DISC_WALK_BAND_NO_HOST.md): borrowed-band source floors, self-heal rules patch
   '../common/georef_frame.js',   // §ONE-FRAME the one rebase rule + site facts (open worker, dxf export; shared with the Viewer import)
   '../common/ifc_grid_read.js',   // §4.2a the one IFC grid reader (open worker + Viewer import)   // P-X a raw .ifc opened: the shared extractor in a worker
+  '../common/ifc_curve_read.js',   // §IFC-CURVES a site drawing's lines, read by the open worker
   '../common/grid_axes.js',   // §GRID-OWN: the file's stated grid
   '../common/ifc_storey_of.js',
   'ifc_open_db.js',   // P-X the residents' rule over the extractor's DB (the one owner of IFC -> building DB)
@@ -128,6 +129,7 @@ const PRECACHE_ASSETS = [
   'cross_edges.js',
   'arc_editable.js',
   '../viewer/standin_box.js',
+  '../viewer/site_lines.js',   // §RVT-SITE-LINES-MODELLER draws them
   'sdg_cascade.js',
   'sdg_gate.js',
   'proj_order_ui.js',   // §S9 ERP Project Order panel (lazy-loads the Viewer-side ERP owners on first click)
@@ -231,6 +233,7 @@ const PRECACHE_ASSETS = [
   'designer_param.js',
   '../viewer/bom_engine/bom_strategies.js',
   'family_flex.js',
+  'file_services.js',   // §RVT-FILE-SERVICES the opened file's own services, seen beside the model
   'family_ladder.js',
   'family_conventions.json',
   'host_hole.js',

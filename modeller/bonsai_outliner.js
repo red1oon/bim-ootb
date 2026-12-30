@@ -469,6 +469,7 @@
           if (n.kind === 'element') h = (fidByGuid[n.id] != null && !(ancG && ancG.has(n.id))) || !isNaN(+n.id);
           if (n.dwp) h = true;   // §I5 (W-E2E-INSTHIDE): a walked-instance row acts via setPlacementVisible
           if (n.disc) h = true;
+          if (!h && n.kind === 'element' && window.FileServices && window.FileServices.has(n.id)) h = true;   // §RVT-FILE-SERVICES: a part of the file seen beside the model
           (n.children || []).forEach(c => { if (mark(c)) h = true; });
           n._hidable = h; return h;
         };
@@ -715,6 +716,7 @@
         if (n.kind === 'element' && !(window.__arcAnchorGuids && window.__arcAnchorGuids.has(n.id))) {   // §ANCHOR: never in an eye-hide walk (already invisible, must not count as `applied`)
           const fid = fidByGuid[n.id] != null ? fidByGuid[n.id] : (isNaN(+n.id) ? null : +n.id);
           if (fid != null && B.setFeatureVisible && B.setFeatureVisible(fid, false)) applied++;
+          else if (window.FileServices && window.FileServices.setVisible(n.id, false)) applied++;
         }
         // §I5 (SPEC_INSTANCE_HIDE.md §I5d — Witness: W-E2E-INSTHIDE): a walked-instance node hides its
         // exact (im, instanceId) twins inside the InstancedMesh bucket(s) + the folded authored _dw twin

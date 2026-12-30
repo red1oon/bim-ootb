@@ -11,6 +11,7 @@ var IMPORT_TABLE_MERGE = {
   element_instances:    { how: 'carry', key: 'guid' },
   element_surfaces:     { how: 'carry', key: 'guid,part' },
   element_psets:        { how: 'carry', key: '', guidRows: true },
+  element_curves:       { how: 'carry', key: '', guidRows: true },
   element_pset_common:  { how: 'carry', key: 'guid,pset,name' },
   ifc_spaces:           { how: 'carry', key: 'guid' },
   storey_elevation:     { how: 'carry', key: 'guid' },

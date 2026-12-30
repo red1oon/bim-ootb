@@ -646,13 +646,11 @@ async function extractToDb(ctx) {
   if (transforms.length > 0) {
     // Auto-scale heuristic: if element SPREAD > 500m, assume mm → /1000
     // (Don't use absolute coords — buildings can be at large grid offsets in metres)
-    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
-    for (const t of transforms) {
-      if(t.cx<minX)minX=t.cx;if(t.cx>maxX)maxX=t.cx;
-      if(t.cy<minY)minY=t.cy;if(t.cy>maxY)maxY=t.cy;
-      if(t.cz<minZ)minZ=t.cz;if(t.cz>maxZ)maxZ=t.cz;
-    }
-    const spread = Math.max(maxX-minX, maxY-minY, maxZ-minZ);
+    // The bulk of the elements decides, not the farthest one (§RVT-FILE-SERVICES, W-FILE-SERVICES FS7): one smoke detector left 750 m up in a real model of 1,581 parts shrank the whole
+    // building a thousandfold. The outermost 1 % on each side has no say; under 100 elements every one counts, as before.
+    const spreadOf = k => { const v = transforms.map(t => t[k]).sort((a, b) => a - b), cut = Math.floor(v.length / 100); return [v[v.length - 1 - cut] - v[cut], v[v.length - 1] - v[0]]; };
+    const axes = ['cx', 'cy', 'cz'].map(spreadOf), spread = Math.max(...axes.map(a => a[0])), whole = Math.max(...axes.map(a => a[1]));
+    if (whole > 500 && spread <= 500) log(`§UNITS stray elements: the whole spreads ${whole.toFixed(1)}, all but the outermost 1 % ${spread.toFixed(1)}: read as metres, as the bulk says`);
     if (spread > 500) {
       autoScale = 0.001;
       for (const t of transforms) {
@@ -787,6 +785,7 @@ async function extractToDb(ctx) {
   // world (IFC Z-up = DB frame). Origin in metres via IfcProject.UnitsInContext. New table only.
   const doorOps = [];
   const storeyElevRows = [];   // §L1.6: { guid, name, attr, z } metres
+  let curveRes = null;   // §IFC-CURVES (prompts/RVT_LANE_LOG.md §RVT-SITE-LINES-MODELLER): a site drawing's lines, read by common/ifc_curve_read.js
   let gridRes = null;   // §IFC-GRID (prompts/DISC_WALK_DRAWN_MAINS.md §4.2a): the file's stated grid, read by common/ifc_grid_read.js
   const doorOpCount = { style: 0, type: 0, occurrence: 0, none: 0, noPlacement: 0 };
   let typeScale = null;   // §TYPE-DEF: the storeys' length rule (uScale below), for layer thicknesses
@@ -886,6 +885,9 @@ async function extractToDb(ctx) {
     const GR = ctx.GridRead || (typeof IfcGridRead !== 'undefined' ? IfcGridRead : null);
     if (GR) gridRes = GR.read(ifcApi, modelID, WebIFC, { lengthScale, scaleOut: autoScale, offset: [georefOffset[0], georefOffset[1]], storeyName: sid => storeyMap[sid] });
     else log('§IFC-GRID unavailable route=open (reader not loaded)');
+    // §IFC-CURVES: the same frame as the element_transforms centres (all three axes), like the grid above; a fault in the lines never stops the open
+    const CR = ctx.CurveRead || (typeof IfcCurveRead !== 'undefined' ? IfcCurveRead : null);
+    if (CR) { try { curveRes = CR.read(ifcApi, modelID, WebIFC, { lengthScale: lengthScale == null ? null : lengthScale * autoScale, offset: georefOffset }); log(CR.line('open', curveRes)); } catch (eC) { log(`§IFC-CURVES FAIL ${eC.message}`); } }
     log(`§DOOR_OPERATION rows=${doorOps.length} style=${doorOpCount.style} type=${doorOpCount.type} occurrence=${doorOpCount.occurrence} none=${doorOpCount.none} noPlacement=${doorOpCount.noPlacement} lengthScale=${lengthScale}`);
     // §EXPORT-SHAPE (bim-ootb prompts/MODELLER_EXPORT_ROUNDTRIP.md "C10 BUILD SPEC"): the Modeller's open route (ifc_open_db.js) passes ctx.onModel to keep each element's SOURCE Body for export.
     // It is handed this block's own placement() and length rule (the storeys' uScale) + the frame offset, so nothing is re-derived. No other caller passes it: their DBs are unchanged.
@@ -1178,6 +1180,11 @@ async function extractToDb(ctx) {
       const gaStmt = db.prepare('INSERT INTO ifc_grid_axis VALUES (?,?,?,?,?,?,?,?,?,?)');
       for (const r of gridRes.rows) gaStmt.run(r.grid_guid, r.grid_name, r.storey, r.axis_guid, r.tag, r.x0, r.y0, r.x1, r.y1, r.axis_set);
     }
+  }
+  if (curveRes && curveRes.rows.length) {   // no such lines in the file = no table
+    db.exec((ctx.CurveRead || IfcCurveRead).DDL);
+    const ecStmt = DictSave.prepare(db, 'insert', 'element_curves', ['guid', 'rgb', 'lines', 'xyz']);
+    for (const r of curveRes.rows) ecStmt.run(r.guid, r.rgb, r.lines, Buf.from(r.xyz.buffer));
   }
   db.exec(`CREATE TABLE element_pset_common (guid TEXT, pset TEXT, name TEXT, value TEXT, source TEXT, PRIMARY KEY (guid, pset, name))`);
   const wbStmt = db.prepare('INSERT OR IGNORE INTO element_world_bbox VALUES (?,?,?,?,?,?,?)');

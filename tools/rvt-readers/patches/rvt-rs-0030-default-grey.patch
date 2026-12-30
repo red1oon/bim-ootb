@@ -1,0 +1,108 @@
+# ⚠ DO NOT REMOVE — patch 0030 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, a display choice: not one for upstream as it stands.
+# WHAT:  ifc/default_shade.rs (new): an IfcBuildingElementProxy body that no material colours, or its parts that have none, is in Revit's default grey, under a name that says so.
+# WHY:   Revit's export states no colour for such a body and viewers flag it: a great roof and a tower came out teal.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-DEFAULT-GREY (Revit's own pictures: 0.49 to 0.57 of white).
+diff --git a/src/ifc/default_shade.rs b/src/ifc/default_shade.rs
+new file mode 100644
+index 0000000..3f894e8
+--- /dev/null
++++ b/src/ifc/default_shade.rs
+@@ -0,0 +1,70 @@
++//! The shade of a generic body that no material colours (bim-ootb patch 0030).
++//!
++//! Revit draws a part with no material in one plain grey, and its IFC export writes such a part
++//! with no style at all. A viewer then paints it as it likes. For a class it knows (a door, a
++//! pipe) that is as good a guess as any; an `IfcBuildingElementProxy` has none, and viewers flag
++//! it in a loud colour. Its body is given Revit's grey here, under a name that says what it is.
++//!
++//! Measured on a private building's four such bodies in Revit's own pictures, against the parts
++//! beside them whose colour is stated: 0.49 to 0.57 of full white, 0.52 in the middle.
++
++use super::entities::{IfcEntity, SolidShape};
++use super::{IfcModel, MaterialInfo, PartRun};
++
++const NAME: &str = "No material: Revit's default grey";
++/// `0x00BBGGRR`.
++const GREY: u32 = 0x7F_7F_7F;
++
++/// Gives every generic body that has no colour, or a part of one that has none, the grey.
++/// Returns how many.
++pub(super) fn attach(model: &mut IfcModel) -> usize {
++    let styled = super::body_styles::of(model);
++    let mut found = Vec::new();
++    for (index, entity) in model.entities.iter().enumerate() {
++        let IfcEntity::BuildingElement {
++            ifc_type,
++            solid_shape: Some(SolidShape::TriangulatedFaceSet { triangles, .. }),
++            ..
++        } = entity
++        else {
++            continue;
++        };
++        if ifc_type != "IFCBUILDINGELEMENTPROXY" {
++            continue;
++        }
++        let bare = match styled.get(&index) {
++            None => true,
++            Some(super::body_styles::BodyStyle::One(_)) => false,
++            Some(super::body_styles::BodyStyle::Parts(parts)) => {
++                parts.iter().any(|(_, material)| material.is_none())
++            }
++        };
++        if bare {
++            found.push((index, triangles.len()));
++        }
++    }
++    if found.is_empty() {
++        return 0;
++    }
++    let grey = model.materials.len();
++    model.materials.push(MaterialInfo {
++        name: NAME.into(),
++        color_packed: Some(GREY),
++        transparency: None,
++    });
++    let coloured: Vec<bool> = model.materials.iter().map(|m| m.color_packed.is_some()).collect();
++    for (index, triangles) in &found {
++        let runs = model.part_materials.entry(*index).or_insert_with(|| {
++            vec![PartRun {
++                triangles: *triangles,
++                material_index: None,
++            }]
++        });
++        for run in runs {
++            if !run.material_index.is_some_and(|m| coloured.get(m) == Some(&true)) {
++                run.material_index = Some(grey);
++            }
++        }
++    }
++    found.len()
++}
+diff --git a/src/ifc/export_pipeline.rs b/src/ifc/export_pipeline.rs
+index 454d7a7..5313424 100644
+--- a/src/ifc/export_pipeline.rs
++++ b/src/ifc/export_pipeline.rs
+@@ -1263,6 +1263,10 @@ fn run_export_steps(
+ 
+     // RE-589: every element's materials are known, so its body's parts can be held to them.
+     super::body_styles::settle(&mut model);
++    // bim-ootb patch 0030: a generic body with no colour is in Revit's default grey.
++    if super::default_shade::attach(&mut model) > 0 {
++        recount_exported(&mut diagnostics, &model);
++    }
+     // bim-ootb patch 0028: after everything that looks at an element's body.
+     match super::site_drawings::attach(rf, &mut model, &drawings, control) {
+         Ok(0) => {}
+diff --git a/src/ifc/mod.rs b/src/ifc/mod.rs
+index 7db0f76..b3cc2b6 100644
+--- a/src/ifc/mod.rs
++++ b/src/ifc/mod.rs
+@@ -129,6 +129,7 @@ pub mod share;
+ mod shared_corners;
+ pub mod sheet;
+ pub mod site_footprints;
++mod default_shade;
+ mod site_drawings;
+ mod site_ground;
+ pub mod standard_property_sets;

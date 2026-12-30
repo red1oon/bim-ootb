@@ -951,6 +951,18 @@ async function initViewer() {
   // Fix: after streaming adds all materials, call compileAsync() to pre-warm pipelines
   // asynchronously, then allow render. During streaming bbox phase, rendering is fine
   // (only 8 simple MeshBasicMaterial pipelines).
+  // §RVT-EDGE-LINES: the model's edges as black lines, a display style, off by default. ?edges=1 or A.modelEdges(true); the hook is absent while it is off.
+  APP.modelEdges = function(on) {
+    if (!on) { if (APP._edgesPass) APP._edgesPass.dispose(); APP._edgesPass = APP._edgesRender = null; _needsRender = true; return Promise.resolve(false); }
+    var start = function() {
+      if (APP._isWebGPU) { console.log('§MODEL_EDGES refused reason=webgpu'); return false; }
+      if (!APP._edgesPass) APP._edgesPass = window.ModelEdges.make(THREE, APP.renderer);
+      APP._edgesRender = function() { APP._edgesPass.render(APP.scene, APP.camera); }; _needsRender = true; return true;
+    };
+    if (window.ModelEdges) return Promise.resolve(start());
+    return new Promise(function(ok) { var sc = document.createElement('script'); sc.src = '../common/model_edges.js?v=51017390'; sc.onload = function() { ok(start()); }; sc.onerror = function() { console.warn('§MODEL_EDGES_FAIL load'); ok(false); }; document.head.appendChild(sc); });
+  };
+  if (/[?&]edges=1/.test(location.search)) APP.modelEdges(true);
   var _pipelinesCompiling = false;
   APP._onStreamDone = function() {
     if (!APP._isWebGPU || !APP.renderer.compileAsync) return;
@@ -1076,6 +1088,7 @@ async function initViewer() {
         // cinema path editor's B panel is toggled on (cinema_path_editor.js). undefined/absent the
         // rest of the time, so this is a single property check when off — never touched by the
         // MaxQ bake, which does not run through this loop and never sets the hook.
+        if (APP._edgesRender) APP._edgesRender();
         if (APP._cpeViewfinderRender) APP._cpeViewfinderRender();
         _needsRender = false;
       }
@@ -1091,6 +1104,7 @@ async function initViewer() {
         else if (APP._composer && APP._composerEnabled) APP._composer.render();
         else APP.renderer.render(APP.scene, APP.camera);
         // §CPE_VIEWFINDER — see the mobile branch above for the full comment.
+        if (APP._edgesRender) APP._edgesRender();
         if (APP._cpeViewfinderRender) APP._cpeViewfinderRender();
         _needsRender = false;
         if (_idleLogged) {
