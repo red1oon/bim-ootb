@@ -18,6 +18,7 @@
   {"question":"writes drawn_terminal","owners":["modeller/tools/mains_to_db.js"]},
   {"question":"writes drawn_walk_line","owners":["modeller/viewer_db_export.js"]},
   {"question":"writes drawn_walk_marker","owners":["modeller/viewer_db_export.js"]},
+  {"question":"writes element_curves","owners":["modeller/dxf2bim/ifc_extract_core.js"]},
   {"question":"writes element_dxf2bim","owners":["modeller/dxf2bim/ifc_extract_core.js"]},
   {"question":"writes element_instances","owners":["modeller/dxf2bim/ifc_extract_core.js","modeller/model_now.js"]},
   {"question":"writes element_parts","owners":["modeller/dxf2bim/ifc_extract_core.js","modeller/lod/lod_ui.js"]},
