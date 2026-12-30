@@ -39,8 +39,7 @@
       left.appendChild(make('div', 'er-what', 'Grid ' + lineName(c.grid) + ' moved ' + dtxt));
       left.appendChild(make('div', 'er-scope', c.recomposed + ' recomposed, ' + c.riders + ' carried along. One change, can undo.'));
     }
-    var x = make('button', 'er-x', '×'); x.title = 'Close'; x.setAttribute('aria-label', 'Close report'); x.onclick = hide;
-    head.appendChild(left); head.appendChild(x); el.appendChild(head);
+    closer(head, left);
 
     var t = make('table'), hr = make('tr');
     ['Checked', 'Before', 'After', ''].forEach(function (h) { hr.appendChild(make('th', '', h)); }); t.appendChild(hr);
@@ -78,11 +77,35 @@
     var prelim = r.rows.map(function (q) { return q.id.indexOf('span') === 0 && q.state === 'JUDGED' ? q.note : ''; }).filter(Boolean)[0];
     if (prelim) el.appendChild(make('div', 'er-note', prelim));
 
-    var btn = make('button', 'er-nc', 'NOT checked: ' + r.notChecked.length + ' items ▾'), ul = make('ul');
-    r.notChecked.forEach(function (n) { ul.appendChild(make('li', '', n)); });
+    notChecked(r.notChecked);
+    el.style.display = 'block';
+  }
+  function closer(head, left) { var x = make('button', 'er-x', '×'); x.title = 'Close'; x.setAttribute('aria-label', 'Close report'); x.onclick = hide; head.appendChild(left); head.appendChild(x); el.appendChild(head); }
+  function notChecked(list) {
+    var btn = make('button', 'er-nc', 'NOT checked: ' + list.length + ' items ▾'), ul = make('ul');
+    list.forEach(function (n) { ul.appendChild(make('li', '', n)); });
     ul.style.display = 'none'; btn.setAttribute('aria-expanded', 'false');
     btn.onclick = function () { open = !open; ul.style.display = open ? 'block' : 'none'; btn.setAttribute('aria-expanded', String(open)); };
     el.appendChild(btn); el.appendChild(ul);
+  }
+  // SPEC_STAIRS.md §3b: a drawn element that was placed and flagged (EditReport.placed). The record's own words, nothing computed.
+  function placed(r) {
+    css();
+    if (!el) { el = make('div'); el.id = 'edit-report'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = ''; open = false;
+    var head = make('div', 'er-head'), left = make('div'), cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    left.appendChild(make('div', 'er-title', 'WHAT THIS EDIT DID')); left.appendChild(make('div', 'er-what', r.change.what)); left.appendChild(make('div', 'er-scope', 'One change, can undo.'));
+    closer(head, left);
+    if (r.flags.length) {
+      el.appendChild(make('div', 'er-sec', 'DOES NOT FIT (IT STANDS AS PLACED)'));
+      r.flags.forEach(function (f) { var d = make('div', 'er-new orange'); d.dataset.row = f.id; d.appendChild(make('span', '', cap(f.label))); el.appendChild(d); });
+    }
+    if (r.done.length) {
+      el.appendChild(make('div', 'er-sec', 'DONE WITH IT'));
+      r.done.forEach(function (f) { var d = make('div', 'er-new'); d.dataset.row = f.id; d.appendChild(make('span', '', f.label)); el.appendChild(d); });
+    }
+    if (r.judged) el.appendChild(make('div', 'er-note', r.judged));
+    notChecked(r.notChecked);
     el.style.display = 'block';
   }
   // SPEC_MOVE_GRID §9: the rooms the edit closed, added when they are counted, above the list of what was not checked
@@ -106,5 +129,5 @@
     box.appendChild(b); el.insertBefore(box, el.querySelector(':scope > .er-nc'));
   }
   function hide() { if (el) el.style.display = 'none'; }
-  window.EditReportPanel = { show: render, rooms: rooms, stale: stale, hide: hide };
+  window.EditReportPanel = { show: render, placed: placed, rooms: rooms, stale: stale, hide: hide };
 })();

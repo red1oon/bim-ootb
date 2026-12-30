@@ -9,6 +9,7 @@
 //                          CCW), along, across, area, volume}
 //   checkStair(P)          → {reason, why} | null. Refusals: no-rise, no-direction, value-out-of-range
 //   hole(P, moves)         decision 3: the opening it needs in the floor above, wherever the stair has been moved to
+//   flags(F, name)         fit()'s findings as rows of words (§3b); NOT_CHECKED = what fit() does not read
 //   fit(S, parts)          decision 6: the walls the flight passes through, its foot off its floor, no floor to arrive on (reports only)
 //   defaultsOf(ref)        the table's values for a stair with no type: {max_riser, going, width, waist} (element_defaults.json `defaults`)
 // A flight has n risers and n − 1 treads: the last riser steps onto the upper floor. The underside is the line through the steps' inner corners lowered by
@@ -75,8 +76,8 @@
     return out;
   }
   // ── fit(S, parts): decision 6 of SPEC_STAIRS.md, "placed and flagged". A PURE check: it changes nothing and stops nothing. ──
-  //   S = stair(P) · parts = [{fid, kind: 'wall' | 'floor', pos (flat world x, y, z), idx (triangle indices, or null: every three points)}]
-  //   → {through: [fid of each wall the flight passes through], footOff, topOff, covered (a floor of the level above lies over the flight), over: [{fid, z}] (each such floor), walls, floorsBelow, floorsAbove}
+  //   S = stair(P) · parts = [{fid, kind: 'wall' | 'floor' | 'ceiling', pos (flat world x, y, z), idx (triangle indices, or null: every three points)}]
+  //   → {through: [fid of each wall the flight passes through], footOff, topOff, covered (a floor of the level above, or a ceiling between the levels, lies over the flight), over: [{fid, z, word}] (each such floor or ceiling), walls, floorsBelow, floorsAbove, ceilings}
   //   through: a wall that shares height with the flight and whose plan overlaps the flight's plan drawn IN by SKIN (standing against a wall is not through it).
   //   footOff: a corner of the flight's plan has no floor under it · topOff: the place stepped onto (half a tread past the top) has no floor.
   //   A floor counts for a level when its top is within FLOOR_UNDER below that level and FLOOR_OVER above it.
@@ -103,19 +104,37 @@
     var u = S.along, l = S.across, mid = [(S.footprint[0][0] + S.footprint[3][0]) / 2, (S.footprint[0][1] + S.footprint[3][1]) / 2], h = S.width / 2;
     var pt = function (s, side) { return [mid[0] + u[0] * s + l[0] * side, mid[1] + u[1] * s + l[1] * side]; };
     var inner = [pt(SKIN, -h + SKIN), pt(S.run - SKIN, -h + SKIN), pt(S.run - SKIN, h - SKIN), pt(SKIN, h - SKIN)], land = S.run + S.going / 2;
-    var out = { through: [], footOff: false, topOff: false, covered: false, over: [], walls: 0, floorsBelow: 0, floorsAbove: 0 }, below = [], above = [];
+    var out = { through: [], footOff: false, topOff: false, covered: false, over: [], walls: 0, floorsBelow: 0, floorsAbove: 0, ceilings: 0 }, below = [], above = [], ceil = [];
     (parts || []).forEach(function (p) {
       var z = zOf(p);
       if (p.kind === 'wall') { out.walls++; if (z[0] < S.zTop - Z_SHARE && z[1] > S.z0 + Z_SHARE && tris(p, function (a, b, c) { return overlap(inner, [a, b, c]); })) out.through.push(p.fid); }
       else if (p.kind === 'floor') { if (z[1] >= S.z0 - FLOOR_UNDER && z[1] <= S.z0 + FLOOR_OVER) below.push(p); if (z[1] >= S.top - FLOOR_UNDER && z[1] <= S.top + FLOOR_OVER) above.push(p); }
+      else if (p.kind === 'ceiling') { if (z[0] > S.z0 + FLOOR_OVER && z[1] <= S.top + FLOOR_OVER) ceil.push(p); }   // §3c: between the two levels; never a floor to stand or arrive on
     });
     var over = function (F, q) { return F.some(function (p) { return tris(p, function (a, b, c) { return inTri(q, a, b, c); }); }); };
     out.floorsBelow = below.length; out.floorsAbove = above.length;
     out.footOff = !inner.every(function (q) { return over(below, q); });
     out.topOff = ![pt(land, -h + SKIN), pt(land, h - SKIN)].every(function (q) { return over(above, q); });
-    out.over = above.filter(function (p) { return tris(p, function (a, b, c) { return overlap(inner, [a, b, c]); }); }).map(function (p) { return { fid: p.fid, z: zOf(p) }; });   // decision 3: these need the opening
+    var lies = function (p) { return tris(p, function (a, b, c) { return overlap(inner, [a, b, c]); }); };
+    out.ceilings = ceil.length;
+    out.over = above.filter(lies).map(function (p) { return { fid: p.fid, z: zOf(p), word: 'floor' }; })   // decision 3: these need the opening
+      .concat(ceil.filter(lies).map(function (p) { var z = zOf(p); return { fid: p.fid, z: z, word: z[1] < S.top - FLOOR_OVER ? 'ceiling' : 'floor finish' }; }));   // §3c
     out.covered = out.over.length > 0;
     return out;
   }
-  return { fit: fit, hole: hole, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
+  // SPEC_STAIRS.md §3b — Witness: W-STAIR-REPORT. What fit() does not read (it reads walls and floors only): the report carries it, so a short list of flags is not read as an all-clear.
+  var NOT_CHECKED = ['Headroom over the flight', 'Columns, beams, furniture and services the flight may pass through', 'Another stair in the same place', 'Rails'];
+  // flags(F, name): what fit() found, as rows {id, label, fids?}. name(fid) = the element in words (the tool's _elName); without it, its number.
+  function flags(F, name) {
+    var nm = name || function (f) { return '#' + f; }, out = [];
+    if (F.through.length) out.push({ id: 'through-wall', fids: F.through.slice(), label: 'it passes through wall' + (F.through.length > 1 ? 's ' : ' ') + F.through.map(nm).join(', ') });
+    if (F.footOff) out.push({ id: 'foot-off-floor', label: F.floorsBelow ? 'part of it stands off the floor of its level' : 'there is no floor under it on its level' });
+    if (F.topOff) out.push({ id: 'top-off-floor', label: F.floorsAbove ? 'its top arrives where the level above has no floor' : 'the level above has no floor to arrive on' });
+    ['floor', 'ceiling', 'floor finish'].forEach(function (w) {   // §3c: a ceiling is said as a ceiling
+      var L = F.over.filter(function (q) { return (q.word || 'floor') === w; }); if (!L.length) return;
+      out.push({ id: w.replace(' ', '-') + '-over-it', fids: L.map(function (q) { return q.fid; }), label: w + ' ' + L.map(function (q) { return nm(q.fid); }).join(', ') + ' above lies over it' + (L.some(function (q) { return !q.cuttable; }) ? ' and cannot be cut here (it is not a plain box)' : ': no opening is cut in it') });
+    });
+    return out;
+  }
+  return { fit: fit, flags: flags, NOT_CHECKED: NOT_CHECKED, hole: hole, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
 });

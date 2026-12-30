@@ -3,6 +3,7 @@
 // PROVES: modeller/designer_wall.js the Stair tool
 // PROVES: modeller/level_geom.js a stair's rise follows its levels
 // PROVES: modeller/designer_param.js a stair's width and its type
+// PROVES: modeller/bonsai_kernel_worker.js a drawn solid's normals are on the side its faces face
 /**
  * # ⚠ DO NOT REMOVE — W-STAIR (prompts/SPEC_STAIRS.md). Read the log after every run.
  * ISSUE: a storey could not be reached: the Modeller had no stair. A stair is one straight flight between two levels; its steps are counted from the type's highest riser.
@@ -111,5 +112,18 @@ async function main() {
   chk('S12 riser=0.2 typed on the stair with no type: that stair alone, 18 risers become 15', i1.ok && I1.n === 15 && close(tv2, I1.area * TAB.width, 1e-5) && close(await vol(got[1]), a2), 'volume=' + tv2.toFixed(6) + ' want=' + (I1.area * TAB.width).toFixed(6) + ' ' + (i1.reason || ''));
   await O.undo(); const a3 = await vol(got[1]);
   chk('S12 one Ctrl+Z takes the tread back', close(a3, T1.area * 0.914, 1e-5), 'volume=' + a3.toFixed(6) + ' want=' + (T1.area * 0.914).toFixed(6));
+
+  // S13 (SPEC_STAIRS.md §3d) the treads are lit from above. A drawn stair's steps were dark seen from above: the kernel's normals pointed into the solid on most faces. Judged on the mesh
+  // the page draws: every triangle's normal is on the side the triangle faces (its winding), and the winding is the outward one (the volume it encloses, signed, is the solid's own). The
+  // same for a wall, a floor: the rule is the mesh's, not the stair's. On main: stair 91 of 120 triangles against, a wall 10 of 12.
+  const faces = async (f) => { const m = B.meshFor(f), p = m.geometry.attributes.position, nr = m.geometry.attributes.normal, ix = m.geometry.index, N = ix ? ix.count : p.count, V = k => { const i = ix ? ix.getX(k) : k; return [p.getX(i), p.getY(i), p.getZ(i), nr.getX(i), nr.getY(i), nr.getZ(i)]; }; let agree = 0, against = 0, sv = 0, upLit = 0, up = 0;
+    for (let k = 0; k < N; k += 3) { const a = V(k), b = V(k + 1), c = V(k + 2), g = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+      if (g[0] * (a[3] + b[3] + c[3]) + g[1] * (a[4] + b[4] + c[4]) + g[2] * (a[5] + b[5] + c[5]) > 0) agree++; else against++;
+      if (Math.abs(a[2] - b[2]) < 1e-9 && Math.abs(a[2] - c[2]) < 1e-9 && g[2] > 0) { up++; if (a[5] > 0.5 && b[5] > 0.5 && c[5] > 0.5) upLit++; }
+      sv += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+    return { n: N / 3, agree, against, up, upLit, sv, solid: await vol(f) }; };
+  const fs13 = await faces(got[1]), fw13 = await faces(wl[0]), ff13 = await faces(fl[0]), okF = q => q.against === 0 && q.agree === q.n && q.n > 0 && close(q.sv, q.solid, 1e-4);
+  chk('S13 a stair\'s treads face up and are lit as facing up: every upward flat triangle carries an upward normal', fs13.up >= 28 && fs13.upLit === fs13.up, 'upward flat triangles=' + fs13.up + ' with an upward normal=' + fs13.upLit);
+  chk('S13 on a stair, a wall and a floor every triangle\'s normal is on the side it faces, and that side is the outward one', okF(fs13) && okF(fw13) && okF(ff13), [['stair', fs13], ['wall', fw13], ['floor', ff13]].map(q => q[0] + ': ' + q[1].agree + ' of ' + q[1].n + ' agree, ' + q[1].against + ' against, volume by winding ' + q[1].sv.toFixed(6) + ' solid ' + (q[1].solid == null ? q[1].solid : q[1].solid.toFixed(6))).join(' · '));
 }
 main().catch(e => { console.log(T + 'FAIL ERROR | ' + String(e && e.stack || e).slice(0, 900).replace(/\n/g, ' ')); fail++; }).then(() => { console.log(T + 'RESULT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE')); process.exit(fail ? 1 : 0); });

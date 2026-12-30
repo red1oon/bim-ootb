@@ -82,6 +82,9 @@
     return { fid: fid, name: m && m.name != null ? m.name : null, cls: m && m.cls != null ? m.cls : null, disc: m && m.disc != null ? m.disc : null, storey: m && m.storey != null ? m.storey : null };
   }
 
+  // the same record for fids of the open building (SPEC_STAIRS.md §3b: a wall or a floor by the file's own name). An element the file does not hold: name null.
+  function metaOf(fids) { var gbf = window.__arcGuidByFid || {}, ms = metaFor(fids.map(function (f) { return gbf[f]; })); return fids.map(function (f, i) { return elem(f, gbf[f], ms[i]); }); }
+
   // judge({pairs:[{a,b,depth}], before:[{a,b,depth}]|null, after:[{a,b,depth}]|null, tolMm}) -> the shapes record the report carries.
   // pairs = the gate's "clash" rows (new or deeper). before/after = every box pair over the tolerance on the moved elements, used only for new/deeper/resolved.
   // The record holds NO timing and no heap, so the report stays byte-identical run to run (W-EDIT-CLI C2/C3); cost goes to the §EDIT_SHAPES line.
@@ -93,8 +96,8 @@
     var hasBefore = !!inp.before, gbf = window.__arcGuidByFid || {};
     var pairs = (inp.pairs || []).map(function (p) { return { a: Math.min(p.a, p.b), b: Math.max(p.a, p.b), depth: p.depth }; }).sort(function (x, y) { return x.a - y.a || x.b - y.b; });
     var fids = []; pairs.forEach(function (p) { fids.push(p.a, p.b); });
-    var uniq = fids.filter(function (f, i) { return fids.indexOf(f) === i; }), metas = metaFor(uniq.map(function (f) { return gbf[f]; })), metaByFid = {};
-    uniq.forEach(function (f, i) { metaByFid[f] = elem(f, gbf[f], metas[i]); });
+    var uniq = fids.filter(function (f, i) { return fids.indexOf(f) === i; }), metaByFid = {};
+    metaOf(uniq).forEach(function (e) { metaByFid[e.fid] = e; });
     var tg = performance.now(); if (window.__editShapesMeasure && window.gc) window.gc(); var gcMs = performance.now() - tg, heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
     var built = [], geoSeen = new Set(), verts = 0, tally = { clash: 0, touching: 0, 'box only, shapes clear': 0, 'not judged': 0 }, out = [];
     pairs.forEach(function (p, i) {
@@ -143,5 +146,5 @@
     return rec;
   }
 
-  window.EditShapes = { load: load, judge: judge, word: word, MAX_JUDGE: MAX_JUDGE, loadError: null };
+  window.EditShapes = { load: load, judge: judge, metaOf: metaOf, word: word, MAX_JUDGE: MAX_JUDGE, loadError: null };
 })();
