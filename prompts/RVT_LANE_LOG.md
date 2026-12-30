@@ -1903,3 +1903,86 @@ name, nothing written. V4 the archive from the release page, unpacked: says 0.5.
 **Steps:** tag `rvt-vault-v0.5.0-rc.1` from the branch (the workflow's own test), then merge, tag `rvt-vault-v0.5.0` on `main`, V4 on its Linux archive, and only then the pre-release mark comes off (never "latest": that is the site's).
 From here a reader change that is live gets a release the same day (a patch number up), without a question.
 **Found by the check:** the table does not list what this lane has proven on 2026 files (moves, W6), so the page and the instrument refuse them there. Next: the row, with its evidence, by the table's own rule.
+
+### §RVT-PICTURE — RESULT 2026-12-30, first measure (Revit 2025's frames of the private architecture model, 8 of 360; private `runs/picture/`)
+- **PC0 PASS, 8 of 8.** The film's camera was 55 pixels off, so it was fitted again on Revit's OWN bodies (never on ours), on eight other frames. On the eight measured ones the outlines of Revit's IFC bodies
+  lie 0.38 to 0.58 px from the picture's edges, 88 to 97 % within one pixel; moved by 3 px the distance is 0.64 to 1.58, worse in every direction.
+- **PC1, ours as the page draws it** (the page's own two rules, `standin_box.js` run in Node: 45 refused elements not drawn). Of 2.22 million pixels where Revit's export shows a building element, ours shows
+  the same element at the same depth on **40.2 %**. 59.8 % is missing, all of it refused elements; a shape that differs: 0.01 %; ours in front of Revit's: 0.00 %.
+| what is missing | pixels, 8 pictures | why the reader refuses it |
+|---|---|---|
+| the great roof (one element) | 996,230 seen (45 % of the building) | "Hermite surface outside the coordinated repair scope": OUR stop, patch 0005: over 1,000,000 triangles |
+| the tower | 130,846 | unqualified collapsed ruled profiles |
+| the enclosure of the upper floor | 124,645 | boundary sample was discarded by triangulation (§RVT-DISCARDED-SAMPLE) |
+| the roof's edge piece | 72,604 | a trim loop is open or crosses itself; two more |
+| cables, solar cables, a loudspeaker | 5,558 | four reasons |
+- **Reading: the board counts elements, a person sees pixels.** By the board this model is one of the better ones; four of its 2,108 elements are most of what is seen. From here refused elements are ranked by the pixels
+  Revit shows of them, not by how many share a reason. 37 of the 45 refused elements show in none of the eight pictures.
+- **RED PASS:** the largest element ours does draw (a roof) taken out: 59,422 of its 59,474 pixels are reported missing, and it takes the place in the list its size gives it.
+- **PC2:** 4 to 12 % of each picture has ink that no export holds and we do not draw: the imported drawing of the site (§RVT-IMPORT-SYMBOL).
+- **PC3, colour:** of 342 elements seen large enough, 311 have a colour in both files and 234 have the same. The picture is grey on 240 of the 311 where ours is grey too, and grey on 70 where OURS IS COLOURED:
+  52 floors and 4 roofs bright green, 14 glass panes pure blue. Revit's own export has them grey. This is the green of the engineer's screenshot (entry of 2026-12-30 (late)), on a file we hold: §RVT-MATERIAL-TWICE.
+
+## §RVT-ROOF-RUNAWAY — SPEC 2026-12-30, step 1 a measure (the great roof, stopped by our own limit of 1,000,000 triangles)
+**Issue:** patch 0005 lets a Hermite shape through whole unless its mesh passes 1,000,000 triangles, "a stopgap constant". That stopgap holds back the most visible element we have. Revit's own body has 162,992.
+**Measure (study tree, from the record index, this element alone):** for each Hermite face: the knots the surface asks for along u and v, the trim points added to them, cells, triangles made.
+- RR1 which input makes the count: the curvature (`hermite_knots`: the finest patch of a strip sets its whole strip), or the trim points (every one is a cut across the whole face in u)?
+- RR2 with the limit lifted: does the element decode whole, how many triangles, and is it right by the board against Revit's body? A shape that is wrong when let through ends this line.
+- Then, and only then, a rule for the grid; its witness must hold on all 27 models, lost 0. INCONCLUSIVE if the element stops earlier for another reason.
+
+### §RVT-ROOF-RUNAWAY — RESULT of step 1, 2026-12-30 (private `runs/roofrun/`, study reader, this element alone from the record index: 46 s, 4 GB)
+- **RR2, first half:** with the limit lifted the element decodes WHOLE, no reason left: 42 pieces, **63,690,045 triangles** (Revit 162,992). Not judged against Revit's body yet: a whole-model read with it makes 65.9 million and was stopped.
+- **RR1: both inputs, multiplied.** One large face: its surface asks for 249 x 703 cuts (0.15 mm kept on a roof tens of metres long); its outline has 1,921 points, and every one is made a cut across the WHOLE face: 801 x 1,876.
+**SPEC, step 2, a trial (study tree, behind a switch):** a Hermite face cut by its outline takes only the surface's own knots as its grid; each cell of that grid is cut by the outline alone, so an outline point makes
+triangles where it lies and nowhere else. The outline keeps every point it has, so the neighbour across an edge still meets it. Then, apart, the surface's bar for this kind of face, from the same runs: 0.15 mm and wider.
+- PASS = the element whole under 1,000,000 triangles, right by the board against Revit's body, its outline points all kept (counted); then the 27 models, lost 0. FAIL = any crack between two pieces that were joined before.
+
+## §RVT-MATERIAL-TWICE — SPEC 2026-12-30, written before the patch (0024: bright green floors, blue glass)
+**Read in the code:** `ifc/saved_meshes.rs part_style_materials` finds the colour of a face's material BY NAME in the list of all materials, and where a name is there twice it keeps the LAST. The list holds the
+project's materials first, then those of each loaded family: "Default Roof" is there 14 times, grey once (the project's) and green in the families. `ifc/body_styles.rs layers` does the same search and keeps the FIRST.
+**Measured on all 27 models against Revit's own export (private `runs/colour/`, `col.py`, the colour that covers most of an element):** 49,360 judged, 95.86 % the same. Of 2,043 that differ, 92 have a name with several
+colours AND the first is Revit's: all on the private architecture model (57 roofs and floors, 35 glass panes). The other 1,951 are another material of the same element, a different question (which of several covers most).
+- **0024:** `part_style_materials` keeps the first of a name, as `layers` does. One line. For upstream too, when the owner says.
+- **MT1** the 92 have Revit's colour. **MT2** on the 27 no element that has Revit's colour now loses it (measured beforehand: on 0 elements would the first differ from the last where the last is right). **MT3** shapes, storeys and
+  counts equal: the change may touch style lines only. **RED:** the reader before it, 92 differ. A public file that shows it: none of the 20; the witness therefore carries a small list of its own (a unit test: one name twice).
+
+### §RVT-MATERIAL-TWICE — RESULT 2026-12-30 (patch 0024): PASS
+- **MT1 / MT2, 27 models, 49,360 elements judged on colour:** 98 won, 0 lost: the 92 predicted, and 6 of plumbing (another material of theirs had the wrong twin's colour).
+- **MT3:** 0 of 88,987 shape cells of the board change. In the files only the export's time stamp differs, and on four models a body's triangles are grouped by the right colour where they were by the wrong one.
+- RED: the reader before it (rows `v1`), 92 wrong. The patch's own unit test names one name twice.
+
+### §RVT-ROOF-RUNAWAY — RESULT of step 2, 2026-12-30 (patch 0025): the great roof is drawn; the other 26 models are running
+- **The cut:** whole cells of the surface's own knots, and a band to the outline triangulated from the outline's own points. At the old bar 6.49 million triangles for 63.7; at 1.5 mm **989,967**. Only a face whose old grid passes
+  100,000 cells takes it.
+- **Against Revit's body:** volume 4,663.3 of 4,666.6, surface 2,756.1 m2 of 2,754.0; every one of Revit's corner points within 1.1 mm of ours. Ours holds 519,787 points, 505 of them more than 30 mm off Revit's flat triangles and 2 more than
+  50 (51.3 at most), mid-curve near one eave. So: **right by the 50 mm rule; by its own bar "hidden", over by 1.3 mm at two points.** Not claimed: that Revit's export is the coarser one there (it would explain it).
+- **One body changes on this model** (2,292 judged): box off -> within.
+- **Two faults of my own cut, found by its unit test and by the surface figure, not by the volume** (which agreed to 0.03 % while the surface was 17 % and 47 % too large): points almost on a line gave hair-thin triangles of either sign;
+  and a work limit that ended the flips quietly left long fans across the curve. Now such points go in one at a time, the flips finish or the face is refused. Lesson: judge a mesh by its surface too, never by volume alone.
+- **The picture (§RVT-PICTURE) again:** the same element at the same depth on **86.9 %** of the building's pixels (40.2 before). Left: the tower 127,527 px, the upper floor's enclosure 118,044, the roof's edge piece 45,264.
+
+## §RVT-POINTED-FACE — SPEC 2026-12-30, before the build (patch 0026: the tower, and 26 more)
+**Measured (study probe, the tower alone):** of its whole saved shape ONE face is refused, 9 mm by 98 mm, near the top: a ruled face that runs to a point. The reader takes such a face only where the other side is an ARC and its range is exactly
+0 to 1 ("unqualified collapsed ruled profiles"). Here the other side is a straight run stored as a spline, and the range reads -1.0e-13 to 1 + 4.9e-11: rounding. So 9 mm hold back 40 m. On the 27 models 27 elements stand on this reason
+alone (private 2; public S08 12, S12 7, R23_05 4, S10 2), and 4 more on its second half, "outside the measured duct fittings" (upstream measured duct fittings and drew nothing else).
+**Why it is sound:** the face is every point of the curve joined to one point by a straight line. Nothing in that asks for an arc; the reader's own evaluation and normal are written for any curve.
+- **0026:** the other side may be any curve that is no point; the range is 0 to 1 within 1e-9; the category gate falls. All later stops stay (the trim must be the face's rectangle, no triangle without area, the area).
+- **PF1** the tower within Revit's body. **PF2** the 31: each named by what it becomes; a body drawn and NOT right is counted, and if the four outside ducts are wrong the gate stays for their class. **PF3** the 27 models, lost 0.
+
+### §RVT-POINTED-FACE — RESULT 2026-12-30 (patch 0026)
+- **PF1:** the tower, in both private models that hold it: volume 132.148 of 132.277 and 132.916 of 133.046, surface 839.43 of 839.32, no sampled point past 8 mm. It met the same rounding once more one step later (its side at the point lies at
+  1.00000000005 where the trim check wanted exactly 1), so the same 1e-9 is there too.
+- **PF2, public:** S12 seven of seven (bicycles), S10 two of two (bathtubs), and the four the category gate held (urinals): **all right, none drawn wrong**, so the gate is gone. A road of S08 and a turf roof of S11 besides, off or hidden before. S08's 12 and R23_05's 4
+  stay refused, as before: their range is another one than 0 to 1. Not looked at.
+- **The picture:** 92.8 % of the building's pixels (40.2 at the start of the day, 86.9 with the roof). Left: the upper floor's enclosure (118,044 px) and the roof's edge piece (45,264).
+**Next, the two that are left, measured so far:** the enclosure's outline does not cross itself; 10 of its 3,296 points have a twin 0.00006 mm away and `close()` stops at 0.00003 mm, so "boundary sample was discarded". With the twin forgiven to
+0.0003 mm it goes on to "trim segments cross inside a strip", which the edge piece names too. 41 elements on the 27 models stand on the discarded sample alone (LC 19 and S08 3 have real crossings, §RVT-DISCARDED-SAMPLE).
+
+### ▶ CLOSE 2026-12-30 (third session of the day): read this, then `RVT_LANE.md` §5 and §6
+**THE GATE, the reader with 0024, 0025 and 0026 on all 27 models (rows `v6` against `v1`): PASS.** 88,987 elements, 18 newly right, **lost 0**; own bar 50,168 -> **50,181** of 56,088 and, held out, 31,712 -> **31,716** of 32,899; colour 98 won,
+lost 0 of 49,360. The tab against the native reader: S08, S10, S12, 14,804 elements, none decided differently, memory as before. The page opens S08 with 195,216 = 195,216 entities.
+- **Done:** §RVT-PICTURE measured (PC0 to PC3); three patches; the instrument 0.5.0 published for three systems, 0.5.1 follows with these patches.
+- **Next, in this order:** 1 the two shapes left in the picture (end of §RVT-POINTED-FACE). 2 the same picture measure on a second building's frames, if we hold any. 3 the table row for moves on Revit 2026 files (§RVT-VAULT-0.5). 4 the 273 walls.
+- **Owner's words of this session:** *"we already agreed not to overthink on small typos as we may still be in error later. Note it so. Release, yes, always release early, update often. The rest admin work u can handle"*.
+- **Upstream:** nothing sent; the text on the mislabelled table is dropped. First in the queue: design options, after he has put 0006 and 0009 in.
+- **On this machine (private):** `runs/picture/`, `runs/roofrun/`, `runs/colour/`, rows `v6`; source trees `src/rvt-rs-0024` to `-0026`, study tree `src/rvt-rs-pic`.
