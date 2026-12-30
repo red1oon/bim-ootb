@@ -816,6 +816,18 @@ function judgeWriters(res, declared, app) {
   for (const [t, own] of declared) for (const f of own) if (!(writers.get(t) || []).includes(f)) stale.push(t + ' <- ' + f);
   return { pairs, newTables, stale, dynamic, tables: writers.size, facts: CA.judge(res, app) };   // T1: the second question kind, "answers <fact>"
 }
+/** The writers contract of a build, app by app, as lines (JASAD CI-NEXT item 5): the ratchet reads the number from the build it already makes, and
+ *  `code-facts review` from the rows it already holds. W-TABLE-CONTRACT stays the gate with its red controls. An app with no questions.json: no line. */
+function contractLines(root, access, apps) {
+  const out = [];
+  for (const app of apps || APPS) {
+    const q = readQuestions(root, app); if (!q.exists) continue;
+    const j = judgeWriters({ access }, declaredWriters(q.doc), app), bad = j.pairs.filter(p => !p.declared);
+    for (const p of bad) out.push('  UNDECLARED writer: ' + p.file + ' writes ' + p.table + '.');
+    out.push('§CODE_DICT_CONTRACT app=' + app + ' writers=' + j.pairs.length + ' undeclared=' + bad.length + ' new_tables=' + j.newTables.length);
+  }
+  return out;
+}
 /** The ONE way <app>/questions.json is written (one question per line, sorted): --declare and `code-facts new writer` (JASAD E1). */
 function questionsText(doc, app) {
   doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
@@ -844,7 +856,7 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size} hand_row_saves=${res.access.filter(isHandRowSave).length}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape); hand_row_saves: JASAD G2b, viewer + modeller
 }
 
-module.exports = { START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, manifests, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { contractLines, START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, manifests, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
@@ -862,6 +874,7 @@ if (require.main === module) (async () => {
   if (own) { CD.record(out, root); for (const g of CD.sweep(root)) console.log(`§CODE_DICT_HOME_SWEEP removed=${g.dir} tree=${g.root} (gone)`); }
   console.log(statLine(res)); console.log(stateLine(res)); console.log(outlineLine(res)); console.log(callsLine(res)); console.log(dataLine(res)); console.log(PORTS.line(res)); console.log(witnessLine(res));
   if (res.engine) console.log(EngineLit.line(res.engine));
+  for (const l of contractLines(res.root, res.access, res.apps || [res.app])) console.log(l);
   console.log(SAYS.line(res)); for (const l of CONCEPTS.lines(res.concepts)) console.log(l);
   console.log(CA.line(res, res.app)); for (const b of res.badAnswers || []) console.log(`§CODE_DICT_ANSWERS_BAD ${b.file}:${b.line} ${b.why}`);
   if (res.unproven) console.log(UN.unprovenLine(res.app, res.unproven));

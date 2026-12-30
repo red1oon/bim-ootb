@@ -247,7 +247,7 @@
 <script src="../common/dict_save.js?v=aebb7e3f" onerror="console.warn('§OPLOG LOAD_FAIL dict_save.js: saves through it are not stored')"></script>
 <script src="kernel_ops.js?v=38ed2612" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=a26890f4" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=f0172efd" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -306,9 +306,9 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="cross_edges.js?v=b30abf04" onerror="console.warn('§XEDGE LOAD_FAIL cross_edges.js')"></script>
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
-<script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
+<script src="real_geometry.js?v=3221444f" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
 <script src="../viewer/standin_box.js?v=f127ba03" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
-<script src="arc_editable.js?v=741e292c" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
+<script src="arc_editable.js?v=5bb85695" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=69171377" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
 <script src="clipboard.js?v=153ab97c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
@@ -331,7 +331,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=56c7d9e7" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=562bacfe" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -2251,9 +2251,17 @@ window.addEventListener('pointerup', (e) => {             // on WINDOW so an OFF
   console.log('§MARQUEE rect-hits=[' + hits.join(',') + '] total=' + selectedIds.size);
   setStat('marquee: +' + hits.length + ' → ' + selectedIds.size + ' selected');
 });
+let _ownDown = null;   // §RVT-SERVICE-HELD: the file's part under a bare press
+window.addEventListener('pointerup', (e) => {
+  const d = _ownDown; _ownDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !window.FileServices) return;
+  window.FileServices.hold(d.guid).then(fid => { if (fid == null) return; clearInstPick(); window.Bonsai.select(fid); setStat('selected feature #' + fid + ' · taken from the file: move it, price it, undo it'); });
+});
 canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pick → replace-select
   if (!inSelectCtx() || e.button !== 0 || e.shiftKey) return;
   const hit = pickAt(e.clientX, e.clientY);
+  // §RVT-SERVICE-HELD: a part of the opened file nearer than anything the scene holds is taken hold of, then selected like any part (pickAt has just set the ray)
+  const SPc = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null, own = window.FileServices && window.FileServices.hitBy(raycaster, hit ? hit.distance : null, SPc ? p => SPc.kept(p) : null);
+  if (own) { _ownDown = { guid: own.guid, x: e.clientX, y: e.clientY }; return; }   // held on the release, and only if the pointer stayed: a drag that starts on a pipe is the orbit, never a hold
   if (hit && hit.object.isInstancedMesh) { pickInstance(hit.object, hit.instanceId); return; }   // §Q2: walked fixture → identify
   if (hit) { clearInstPick(); highlight(hit.object); const fs = window.__familySet; setStat('selected feature #' + selectedId + (fs && fs.sel === selectedId ? ' · type "' + fs.name + '": ' + fs.members.length + ' other member' + (fs.members.length === 1 ? '' : 's') + ' highlighted' : '')); }   // §FAMILY-SET
 });
