@@ -178,8 +178,8 @@
       var af = Object.assign({}, a0.fields); if (lot >= 0) af.m_lot_id = { __opRef: lot }; else if (I.m_lot_id && I.m_lot_id.value) af.m_lot_id = Number(I.m_lot_id.value);
       if (id) ops.push(change('m_attributesetinstance', id, cur, { lot: af.lot, serno: af.serno, guaranteedate: af.guaranteedate, description: pl.description, m_lot_id: af.m_lot_id })); else { ops.push(mk('m_attributesetinstance', af)); at = ops.length - 1; }
       pl.rows.forEach(function (rw) {
-        if (rw.table === 'm_attributeinstance') { var was = id ? cur._inst[rw.fields.m_attribute_id] : null; if (was && was.m_attributeinstance_id) ops.push(change('m_attributeinstance', was.m_attributeinstance_id, was, rw.fields)); else ops.push(mk('m_attributeinstance', Object.assign({ m_attributesetinstance_id: id || { __opRef: at } }, rw.fields))); }
-        else if (rw.update) { var c = q(rw.update.key === 'm_lotctl' ? 'SELECT currentnext FROM m_lotctl WHERE m_lotctl_id=?' : 'SELECT currentnext FROM m_sernoctl WHERE m_sernoctl_id=?', [rw.update.id])[0]; ops.push(change(rw.update.key, rw.update.id, c || {}, { currentnext: rw.update.fields.currentnext })); }
+        if (rw.fields && rw.fields.m_attribute_id) { var was = id ? cur._inst[rw.fields.m_attribute_id] : null; if (was && was.m_attributeinstance_id) ops.push(change('m_attributeinstance', was.m_attributeinstance_id, was, rw.fields)); else ops.push(mk('m_attributeinstance', Object.assign({ m_attributesetinstance_id: id || { __opRef: at } }, rw.fields))); }
+        else if (rw.update) ops.push(change(rw.update.key, rw.update.id, rw.update.was, rw.update.fields));
       });
       commit(ops, function (good, ids) { if (!good) return; var nid = id || ids[at]; log('attribute ' + (id ? 'updated' : 'created') + ' id=' + nid + ' set=' + fm.setId + ' desc="' + pl.description + '"'); d.close('ok'); o.onOk(nid, pl.description); }); return false;
     }

@@ -269,7 +269,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     for (const k of Object.keys(ADDR)) await page.fill('.location-dialog [data-loc="' + k + '"]', ADDR[k]);
     let n0 = PAGELOG.length;
     await page.click('.location-dialog [data-dlg="ok"]'); await page.waitForTimeout(1500);
-    const locLine = last(n0, /§LOC-EDITOR created/);
+    const locLine = last(n0, /§FDLG location created/);
     const locId = Number((/id=(-?\d+)/.exec(locLine) || [])[1]);
     const locRow = locId ? await tipRow('c_location', locId) : null;
     const locOk = !!locRow && locRow.address1 === ADDR.address1 && locRow.city === ADDR.city && locRow.postal === ADDR.postal && Number(locRow.c_country_id) === MY;
