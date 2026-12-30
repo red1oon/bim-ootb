@@ -31,7 +31,7 @@ async function one(key) {
   const P = await require('../tests/node_page.js').page({ also: ['host_hole.js', 'designer_palette.js'] }), w = window, op = await P.openResident(key);
   if (!op) return { why: 'served geometry not found' };
   const geo = fs.readFileSync(await P.geoFile(key));
-  globalThis.indexedDB = memoryIdb(); w.OpenBuildingDb = { get: async () => op.db }; w.__dwGeoBuf = geo;
+  globalThis.indexedDB = memoryIdb(); w.OpenBuildingDb.get = async () => op.db; w.__dwGeoBuf = geo;
   const r = await w.DesignerPalette.addModelTypes(); if (!r.ok) return { why: r.reason };
   const all = w.DesignerPalette.cached(), good = oneShapeEach(all.filter(e => !e.greyed));
   return { merged: good.merged, mirrored: good.mirrored, entries: good.entries.concat(all.filter(e => e.greyed)).map(e => { const c = Object.assign({}, e); delete c.added; delete c.origin; if (c.mesh) c.mesh = Object.assign({}, c.mesh, { v: b64(c.mesh.v), f: b64(c.mesh.f) }); return c; }) };
