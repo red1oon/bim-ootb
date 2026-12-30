@@ -1889,3 +1889,45 @@ solid, is Revit's saved shape in the file, whole and right? (spec first). 3 The 
 **Not done, said plainly:** the instrument's release (his call); the browser figure of the 27 models is measured on 18 (17 public, one private); nothing here has been opened in Revit.
 Before the push: CI's fast steps, and the light witnesses that name a changed file (stand-in boxes, refusal, merge, storeys, capability table 12 / 0). `witness_no_ai_inside` C1 is red on `main`'s own files (`common/comm/comm_phone.html`, `common/pdfwriter/pdfkit.standalone.js`: not this lane's). Held for his word: everything to upstream (0021, 0022 and 0023 are candidates).
 **On this machine (private):** `runs/pin1778_s3/`, `runs/w6/`, `runs/decisions/`, `runs/picture/`, each with its logs and scripts.
+
+### §RVT-PICTURE — RESULT 2026-12-30, first measure (Revit 2025's frames of the private architecture model, 8 of 360; private `runs/picture/`)
+- **PC0 PASS, 8 of 8.** The film's camera was 55 pixels off, so it was fitted again on Revit's OWN bodies (never on ours), on eight other frames. On the eight measured ones the outlines of Revit's IFC bodies
+  lie 0.38 to 0.58 px from the picture's edges, 88 to 97 % within one pixel; moved by 3 px the distance is 0.64 to 1.58, worse in every direction.
+- **PC1, ours as the page draws it** (the page's own two rules, `standin_box.js` run in Node: 45 refused elements not drawn). Of 2.22 million pixels where Revit's export shows a building element, ours shows
+  the same element at the same depth on **40.2 %**. 59.8 % is missing, all of it refused elements; a shape that differs: 0.01 %; ours in front of Revit's: 0.00 %.
+| what is missing | pixels, 8 pictures | why the reader refuses it |
+|---|---|---|
+| the great roof (one element) | 996,230 seen (45 % of the building) | "Hermite surface outside the coordinated repair scope": OUR stop, patch 0005: over 1,000,000 triangles |
+| the tower | 130,846 | unqualified collapsed ruled profiles |
+| the enclosure of the upper floor | 124,645 | boundary sample was discarded by triangulation (§RVT-DISCARDED-SAMPLE) |
+| the roof's edge piece | 72,604 | a trim loop is open or crosses itself; two more |
+| cables, solar cables, a loudspeaker | 5,558 | four reasons |
+- **Reading: the board counts elements, a person sees pixels.** By the board this model is one of the better ones; four of its 2,108 elements are most of what is seen. From here refused elements are ranked by the pixels
+  Revit shows of them, not by how many share a reason. 37 of the 45 refused elements show in none of the eight pictures.
+- **RED PASS:** the largest element ours does draw (a roof) taken out: 59,422 of its 59,474 pixels are reported missing, and it takes the place in the list its size gives it.
+- **PC2:** 4 to 12 % of each picture has ink that no export holds and we do not draw: the imported drawing of the site (§RVT-IMPORT-SYMBOL).
+- **PC3, colour:** of 342 elements seen large enough, 311 have a colour in both files and 234 have the same. The picture is grey on 240 of the 311 where ours is grey too, and grey on 70 where OURS IS COLOURED:
+  52 floors and 4 roofs bright green, 14 glass panes pure blue. Revit's own export has them grey. This is the green of the engineer's screenshot (entry of 2026-12-30 (late)), on a file we hold: §RVT-MATERIAL-TWICE.
+
+## §RVT-ROOF-RUNAWAY — SPEC 2026-12-30, step 1 a measure (the great roof, stopped by our own limit of 1,000,000 triangles)
+**Issue:** patch 0005 lets a Hermite shape through whole unless its mesh passes 1,000,000 triangles, "a stopgap constant". That stopgap holds back the most visible element we have. Revit's own body has 162,992.
+**Measure (study tree, from the record index, this element alone):** for each Hermite face: the knots the surface asks for along u and v, the trim points added to them, cells, triangles made.
+- RR1 which input makes the count: the curvature (`hermite_knots`: the finest patch of a strip sets its whole strip), or the trim points (every one is a cut across the whole face in u)?
+- RR2 with the limit lifted: does the element decode whole, how many triangles, and is it right by the board against Revit's body? A shape that is wrong when let through ends this line.
+- Then, and only then, a rule for the grid; its witness must hold on all 27 models, lost 0. INCONCLUSIVE if the element stops earlier for another reason.
+
+### §RVT-ROOF-RUNAWAY — RESULT of step 1, 2026-12-30 (private `runs/roofrun/`, study reader, this element alone from the record index: 46 s, 4 GB)
+- **RR2, first half:** with the limit lifted the element decodes WHOLE, no reason left: 42 pieces, **63,690,045 triangles** (Revit 162,992). Not judged against Revit's body yet: a whole-model read with it makes 65.9 million and was stopped.
+- **RR1: both inputs, multiplied.** One large face: its surface asks for 249 x 703 cuts (0.15 mm kept on a roof tens of metres long); its outline has 1,921 points, and every one is made a cut across the WHOLE face: 801 x 1,876.
+**SPEC, step 2, a trial (study tree, behind a switch):** a Hermite face cut by its outline takes only the surface's own knots as its grid; each cell of that grid is cut by the outline alone, so an outline point makes
+triangles where it lies and nowhere else. The outline keeps every point it has, so the neighbour across an edge still meets it. Then, apart, the surface's bar for this kind of face, from the same runs: 0.15 mm and wider.
+- PASS = the element whole under 1,000,000 triangles, right by the board against Revit's body, its outline points all kept (counted); then the 27 models, lost 0. FAIL = any crack between two pieces that were joined before.
+
+## §RVT-MATERIAL-TWICE — SPEC 2026-12-30, written before the patch (0024: bright green floors, blue glass)
+**Read in the code:** `ifc/saved_meshes.rs part_style_materials` finds the colour of a face's material BY NAME in the list of all materials, and where a name is there twice it keeps the LAST. The list holds the
+project's materials first, then those of each loaded family: "Default Roof" is there 14 times, grey once (the project's) and green in the families. `ifc/body_styles.rs layers` does the same search and keeps the FIRST.
+**Measured on all 27 models against Revit's own export (private `runs/colour/`, `col.py`, the colour that covers most of an element):** 49,360 judged, 95.86 % the same. Of 2,043 that differ, 92 have a name with several
+colours AND the first is Revit's: all on the private architecture model (57 roofs and floors, 35 glass panes). The other 1,951 are another material of the same element, a different question (which of several covers most).
+- **0024:** `part_style_materials` keeps the first of a name, as `layers` does. One line. For upstream too, when the owner says.
+- **MT1** the 92 have Revit's colour. **MT2** on the 27 no element that has Revit's colour now loses it (measured beforehand: on 0 elements would the first differ from the last where the last is right). **MT3** shapes, storeys and
+  counts equal: the change may touch style lines only. **RED:** the reader before it, 92 differ. A public file that shows it: none of the 20; the witness therefore carries a small list of its own (a unit test: one name twice).
