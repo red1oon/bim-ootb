@@ -1,0 +1,58 @@
+# ⚠ DO NOT REMOVE — patch 0009 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. It builds on the maintainer's Level name-block reader (RE-24, RE-51, RE-107) and leaves upstream's storey rules,
+#        including two storeys at one elevation (RE-592, cab16840), as they are.
+# WHAT:  research/partition_level_records.rs: a Level's name block is read when the last of its seven 8-byte slots holds -3, as well
+#        as unset. The first six must still be unset; no other value passes. The run search asks for the six slots, the decoder
+#        judges the seventh.
+# WHY:   measured on an Autodesk sample (architecture, Revit 2026): 14 Level elements, 12 blocks read, the other 2 hold -3 there.
+#        A Level without a block leaves the file with no storeys, so it read 0 storeys; Revit's export of it has 14.
+# MEASURED at e7d741a94 on that sample, upstream's plain build -> with our three patches: storeys 0 -> 14, grid axes 0 -> 219;
+#        elements right against Revit's own export 4,383 -> 4,402: 21 won, 2 lost. The 2 are stair supports: once the storeys are read,
+#        upstream's own rule that repeats a stair on every storey it stands on (RE-642) draws 43 stair parts as 5 bodies where they were 1,
+#        and Revit's export holds one body under those two ids. This patch uncovers that; it does not draw it.
+# SCOPE: -3 is seen on ONE file; what it means is not known. On 2023 and older (32-bit slots) the -3 is 8 bytes against a
+#        4-byte last slot and never matches: nothing changes there.
+# TEST:  none added: upstream bans new unit tests (CONTRIBUTING.md, counts frozen) and no corpus file is known to show -3.
+diff --git a/src/research/partition_level_records.rs b/src/research/partition_level_records.rs
+index a051a6b..0573ff9 100644
+--- a/src/research/partition_level_records.rs
++++ b/src/research/partition_level_records.rs
+@@ -547,6 +547,12 @@ pub fn decode_name_block_at_with(
+ /// owner is a `u32` (RE-107): half of [`OWNER_SENTINEL_RUN_LEN`].
+ pub const OWNER_SENTINEL_RUN_LEN_2023: usize = 28;
+ 
++/// The value the seventh and last 8-byte slot before a Level's name holds on
++/// some Levels, where the others leave it unset: -3. Seen on 2 of the 14
++/// Levels of one Autodesk sample (architecture, Revit 2026), both storeys of
++/// Revit's export. What it means is not claimed.
++const LAST_SLOT_MINUS_THREE: [u8; 8] = (-3i64).to_le_bytes();
++
+ /// A name block whose owner is `id_len` bytes wide and whose sentinel run
+ /// is `run_len` bytes: `u64` and 56 on 2024 and 2025, `u32` and 28 on 2023
+ /// (RE-107). Three zero bytes and the name's `u32` length follow the run.
+@@ -561,7 +567,11 @@ fn decode_name_block(
+     let value = run_start.checked_add(run_len + 3 + LENGTH_PREFIX_OFFSET_BEFORE_NAME)?;
+     let owner_at = run_start.checked_sub(id_len)?;
+     let run = buf.get(run_start..run_start + run_len)?;
+-    if !run.iter().all(|byte| *byte == 0xff) {
++    // Every slot unset, or the last of 8-byte slots -3.
++    let (slots, last) = run.split_at(run_len - id_len);
++    if !slots.iter().all(|byte| *byte == 0xff)
++        || !(last.iter().all(|byte| *byte == 0xff) || last == LAST_SLOT_MINUS_THREE)
++    {
+         return None;
+     }
+     // The run must end here: a longer run means this is not the slot. The
+@@ -652,9 +662,10 @@ fn find_name_blocks_sized(
+     id_len: usize,
+     run_len: usize,
+ ) -> Vec<NameElevationBlock> {
+-    // Each run of `0xff` at least `run_len` long, decoded at the run's
++    // Each run of `0xff` at least as long as all slots but the last
++    // ([`LAST_SLOT_MINUS_THREE`] breaks the run there), decoded at the run's
+     // first byte.
+-    crate::cores::runs_each(buf, 0xff, run_len, |start| {
++    crate::cores::runs_each(buf, 0xff, run_len - id_len, |start| {
+         decode_name_block(buf, start, declared_ids, marker, id_len, run_len)
+     })
+ }

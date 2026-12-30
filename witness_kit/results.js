@@ -21,8 +21,8 @@ function headOf(dir) { if (!heads.has(dir)) { try { heads.set(dir, cp.execFileSy
 function record(root, file, r) {
   try {
     const rel = path.relative(root, path.resolve(root, file)).split(path.sep).join('/');
-    const v = verdictOf(r.out, r.exit);
-    const rec = { file: rel, cwd: r.cwd != null ? String(r.cwd).split(path.sep).join('/') : '', verdict: v.verdict, from_exit: v.from_exit, line: v.line, exit: r.exit, seconds: Math.round((r.seconds || 0) * 10) / 10, head: headOf(root), at: new Date().toISOString() };
+    const v = r.verdict ? { verdict: r.verdict, from_exit: false, line: String(r.line || '').slice(0, 300) } : verdictOf(r.out, r.exit);   // a runner that judged the run itself says so (JASAD Y3)
+    const rec = { file: rel, cwd: r.cwd != null ? String(r.cwd).split(path.sep).join('/') : '', verdict: v.verdict, from_exit: v.from_exit, line: v.line, exit: r.exit, seconds: Math.round((r.seconds || 0) * 10) / 10, head: headOf(root), tree: r.tree || '', at: new Date().toISOString() };   // tree: the state of the changed files it ran on (devtools/code-facts/gate.js), '' when the runner did not say
     fs.mkdirSync(DIR(), { recursive: true }); fs.writeFileSync(path.join(DIR(), keyOf(rel)), JSON.stringify(rec) + '\n');
     return rec;
   } catch (e) { return null; }

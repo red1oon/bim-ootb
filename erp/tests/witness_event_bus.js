@@ -373,7 +373,7 @@ function b3(dbh) {
     });
     say('§BUS-COMPAT installers=' + installed.length + ' tablesWithHooks=' + Object.keys(tables).length + ' cells=' + cells.length + ' hooks=' + hooksN + ' outcomes=' + J(classes) + ' identical=' + (cells.length - diffs.length) + ' of ' + cells.length);
     check('COMPAT', 'population', 'hooks exist to judge (not vacuous): >=10 tables, >=20 hooks', Object.keys(tables).length >= 10 && hooksN >= 20, { tables: Object.keys(tables).length, hooks: hooksN });
-    check('COMPAT', 'inventory', 'no registration was dropped by the adapter: >= the pre-bus main inventory (14 tables, 18 cells, 71 hooks, measured on the unmodified module)', Object.keys(tables).length >= 14 && cells.length >= 18 && hooksN >= 71, { tables: Object.keys(tables).length, cells: cells.length, hooks: hooksN });
+    check('COMPAT', 'inventory', 'no registration was dropped by the adapter: >= the main inventory (14 tables, 18 cells; 73 hooks less the 8 of MRMA / MInOut.beforeSave that moved into their model classes, model_rma.js / model_order.js = 65)', Object.keys(tables).length >= 14 && cells.length >= 18 && hooksN >= 65, { tables: Object.keys(tables).length, cells: cells.length, hooks: hooksN });
     check('COMPAT', 'identical', 'result object AND info.derived identical to the original loop in ALL ' + cells.length + ' cells', diffs.length === 0 && cells.length > 0, diffs.slice(0, 3));
     check('COMPAT', 'varied', 'the comparison is not trivially all-ok: at least one cell blocked and one wrote derived values', classes.blocked >= 1 && classes.derived >= 1, classes);
     check('COMPAT', 'topics', 'every timing carrying a hook today maps to a topic (otherwise unreachable by the bus)', noTopic.length === 0, noTopic);

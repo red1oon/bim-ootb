@@ -18,7 +18,7 @@
 //   R5 bare `A.x` counts ONLY in a file that binds A to APP (setupX(A) / = window.APP)
 //   R5b `var A = APP;` inside `function setupX(APP)` is a binding too (viewer/grid_overlay.js; #2961: its writes showed as PHANTOM)
 //   R5d a file that binds LATE: `var A = null;` at the top and `A = APP;` (or `A = app;`) inside its init is bound too
-//       (viewer/grid_drag.js, grid_scissors.js, wh_walk.js, cpe_freeze_perf.js: their sites were in no index).
+//       (grid_scissors.js, wh_walk.js, cpe_freeze_perf.js: their sites were in no index).
 //   R5c the parts of a split file bind it as a later parameter: `function* __split_x(NF, A, …)`, and navigate_*.js as
 //       `function init(A, nav)`. Both are bindings (#2974: 138 of 281 "phantoms" had a writer in such a file).
 //   R11 a phantom that DOES have a same-named write through a local `A.`/`app.` the gate could not tie to the object is

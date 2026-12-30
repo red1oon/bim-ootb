@@ -18,7 +18,7 @@
 //       (Until §RVT-PIN-10A3C6AE: "building elements identical" and, for the samples, "entity + BodySource histograms identical". Upstream now
 //       exports categories the base pin did not, so those counts differ by design: lost = 0 is the claim, what is added is counted here and
 //       judged one by one against Revit's own export by W-RVT-PIN-MOVE PM2. RED inside the probe: one id taken out must read lost = 1.)
-//   F5  the instrument carries the same three patches: its IFC of the school has the same BodySource histogram as the NEW rvt-ifc
+//   F5  the instrument carries the same patches: its IFC of the school has the same BodySource histogram as the NEW rvt-ifc
 //   F2  the tab's wasm: (a) the vendored rvt_bg.wasm matches the recorded hash (rebuilt from the same patched tree); (b) the page's open path
 //       is a browser leg: INCONCLUSIVE here unless F2B=1 (the owner's Chrome must be free: no headless browser while he works)
 // Private inputs by ENV path, never committed; counts only in the log; INCONCLUSIVE (exit 2) without the core inputs.

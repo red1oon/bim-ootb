@@ -14,6 +14,20 @@
 const fs = require('fs');
 const path = require('path');
 
+// ── Invariant 3: MODELLER NEEDED-IS-LISTED ──────────────────────────────────────────────────
+// Issue: six Modeller boot scripts (BCF export, history, cut) were in no offline list, so W-PALETTE Q3c failed on whichever of them the browser had not
+// happened to keep. Every boot script of modeller/modules.json is stored at install: in precacheOrder, or in the worker's LOCAL_LIBS.
+{
+  const M = path.resolve(__dirname, '..', 'modeller'), man = JSON.parse(fs.readFileSync(path.join(M, 'modules.json'), 'utf8'));
+  const libs = /const LOCAL_LIBS = \[([\s\S]*?)\n\];/.exec(fs.readFileSync(path.join(M, 'sw.src.js'), 'utf8'));
+  const boot = Object.keys(man.modules).filter(k => man.modules[k].load === 'boot' && !k.includes('#'));
+  if (!libs || !boot.length) { console.log('§SW_AUDIT_MODELLER INCONCLUSIVE libs=' + !!libs + ' boot=' + boot.length); process.exit(1); }
+  const stored = new Set(man.precacheOrder.concat((libs[1].match(/^\s*'[^']+'/gm) || []).map(x => x.trim().slice(1, -1))).map(e => path.posix.normalize('modeller/' + e.split('?')[0])));
+  const gone = boot.filter(k => !stored.has(k));
+  console.log('§SW_AUDIT_MODELLER boot=' + boot.length + ' not_offline=' + gone.length + ' verdict=' + (gone.length ? 'FAIL ' + gone.join(', ') : 'PASS'));
+  if (gone.length) process.exit(1);
+}
+
 const swPath = path.resolve(__dirname, '..', 'viewer', 'sw.js');
 const viewerDir = path.resolve(__dirname, '..', 'viewer');
 const swSrc = fs.readFileSync(swPath, 'utf8');

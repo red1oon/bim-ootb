@@ -868,31 +868,31 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <!-- BigDecimal — exact decimal arithmetic for ALL money/qty math (== java.math.BigDecimal, proven; feedback_numbers_via_bigdecimal). MUST load before any money-math consumer. -->
 <script src="bigdecimal.js?v=5a328efd"></script>
 <!-- production signed kernel (W-CHAIN/W-SIGN) — one source, copied from bim-ootb/viewer/kernel_ops.js. GP3: Process ▶ commits real signed SET_STATUS ops to a sidecar log. -->
-<script src="kernel_ops.js?v=6a76a8eb"></script>
+<script src="kernel_ops.js?v=6b55d63b"></script>
 <!-- edge signer (W-SIGN) — turns the signed checkpoint un-FORGEABLE; loadOrMint custody, reused by period-close. -->
 <script src="erp_signer.js?v=2e0ea5d3"></script>
 <!-- AD logic-expression evaluator (W-LOGIC-EVAL / W-AD-LOGIC-LIVE) — window.AdEvaluator; crud_overlay.applyAdLogic reads it so form fields show/hide/enable/require off the AD's Display/ReadOnly/Mandatory logic. MUST load before crud_overlay. -->
 <script src="ad_evaluator.js?v=8929f41d"></script>
 <!-- model-validator beforeSave hooks (W-*-SAVE, faithful M*.beforeSave ports) — window.AdModelVal; crud_overlay.saveForm fires BEFORE_SAVE: reject blocks, derived fills (§AD-MODELVAL-LIVE, UI_UNPARK B-3). MUST load before crud_overlay. -->
-<script src="ad_modelval.js?v=9b46adb1"></script>
+<script src="ad_modelval.js?v=33a4f0d0"></script>
 <!-- T1 (SO_FULL_CRUD_GAP.md, W-SO-COMPLETE-UI): the PROVEN engine (UMD of bim-compiler scripts/erp_engine.js — window.ERPEngine, same file idempiere.html loads). crud_overlay.completeFanout extracts the completeIt consequence set (ship+invoice creates) from it. MUST load before crud_overlay. -->
 <script src="erp_engine.js?v=d0e42b82"></script>
 <!-- CRUD ring-of-fire + Process/DocAction overlay — peer behavior layer, keyed to bubbles. GP3: Process ▶ = REAL signed write (sidecar log, read-the-tip). T1: Complete a c_order = the WHOLE document process committed as ONE group. T2: renderDataTab unions CRUD_CREATE rows + hides DELETE tombstones (CORE.listTip). -->
 <!-- T7 (W-T7-INC): memoized tip-folds — load BEFORE crud_overlay so readTip/tipValues delegate. -->
 <script src="tip_fold.js?v=f020abc1"></script>
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
-<script src="crud_core.js?v=d2dffba0"></script>
-<script src="ledger_core.js?v=e5a62841"></script>
-<script src="crud_overlay.js?v=b1dc799c"></script>
+<script src="crud_core.js?v=1f037c8e"></script>
+<script src="ledger_core.js?v=46e1ca86"></script>
+<script src="crud_overlay.js?v=861a3ac2"></script>
 <!-- Period-close in-app (§INTEG-WIRE) — fold the live sidecar op-log → ONE signed checkpoint = balance b/f; bootstrap from it on load. -->
 <script src="erp_period_close.js?v=ddc91c3c"></script>
 <script src="erp_pq_seal.js?v=b8468a7b"></script>
 <script src="period_close_ui.js?v=6388d886"></script>
 <!-- Disposable-host persistence (§INTEG-WIRE-B) — back the books up to a SIGNED snapshot the user owns; restore on a fresh device (replay → recompute tip == signed tip). -->
 <script src="erp_replica_client.js?v=097cd582"></script>
-<script src="erp_persist_ui.js?v=91aa4034"></script>
+<script src="erp_persist_ui.js?v=0f34f40e"></script>
 <!-- Report (read face of the op-log) — peer overlay; the ring's ▤ verb folds a Receipt from the bundle. PURE READ. (CRUD_P_R_REPORT.md R1) -->
-<script src="report_overlay.js?v=70323350"></script>
+<script src="report_overlay.js?v=c158d6a6"></script>
 <!-- §INTEG-WIRE — mount the period-close control into the info panel (the op-log's natural home: compact → checkpoint). -->
 <script>(function(){function m(){if(!(window.PeriodClose&&window.__crud&&window.ErpPeriodClose)){return setTimeout(m,300);}var p=document.getElementById('panel');if(p&&!p.querySelector('.pclose-ctl')){try{window.PeriodClose.renderInto(p,{});console.log('§INTEG-WIRE control mounted in #panel');}catch(e){console.warn('§INTEG-WIRE mount',e&&e.message);}}}if(document.readyState!=='loading')m();else document.addEventListener('DOMContentLoaded',m);})();</script>
 <!-- §INTEG-WIRE-B — mount the backup/restore control into the info panel (beside period-close; both act on the op-log). -->

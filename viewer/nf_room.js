@@ -32,23 +32,25 @@
     // colorOpacity (optional, color path): render the highlight colour SEE-THROUGH at this opacity
     // (transparent, depthWrite off) instead of flat opaque — the "usual mesh highlight" look so the
     // item's real material reads through it. null → opaque (legacy).
-    function _buildShapeMeshes(set, color, solidOpacity, colorOpacity, clipPlanes) {
+    function _buildShapeMeshes(set, color, solidOpacity, colorOpacity, clipPlanes, whole) {   // whole: a group selection, every element it counts (§SELECT_WHOLE)
       if (!A.scene || typeof THREE === 'undefined' || !A.ifc2three || !A.meshCache || !set || !set.size) return 0;
       // §PERF: a room/item is a handful of guids — fetch ONLY those (instant) instead of marshalling the
       // whole 122k join through sql.js (the multi-second freeze on the first sub-panel click). Big groups
       // (a storey) still use the cached full join. Threshold keeps the IN-list SQL small.
       var rows = (set.size <= 1500) ? NF._instRowsForSet(set) : NF._getInstanceRows();
       if (!rows.length) return 0;
-      var groups = {}, total = 0, missing = 0;
-      for (var i = 0; i < rows.length && total < NF._HL_CAP; i++) {
+      var groups = {}, total = 0, missing = 0, leftOut = 0, SB = window.StandinBox;
+      for (var i = 0; i < rows.length && (whole || total < NF._HL_CAP); i++) {
         var r = rows[i];
         if (r[2] == null || !set.has(r[0])) continue;
+        if (SB && SB.leftOut && SB.leftOut(r[0], A._rvtRefusedCache)) { leftOut++; continue; }   // a box the stream refused is not a shape to light up (§RVT-REFUSE-FIND)
         var hash = r[1];
         if (!hash || !A.geoFor(hash)) { missing++; continue; }   // §MC_SLOT
         var key = color != null ? hash : (hash + '|' + (r[8] || '_'));
         if (!groups[key]) groups[key] = { hash: hash, rgba: r[8], ifc: r[9], els: [] };
         groups[key].els.push(r); total++;
       }
+      if (leftOut) console.log('[RP-C] §FIND_LEFT_OUT n=' + leftOut + ' of=' + set.size + ' — the stream refused these boxes, the highlight does not draw them');
       // colorOpacity set → see-through highlight that SHINES THROUGH occluders (depthTest off) so the
       // small final item stays visible even zoomed-out / behind other geometry.
       var cyan = color != null ? new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide,

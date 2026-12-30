@@ -25,7 +25,7 @@ const LEVEL = lv => lv === 'S  ' ? ['4', '7', '6'] : lv === ' C ' ? ['7', '6', '
 function admitted(q, kind, role) {
   const al = "('" + LEVEL(role.userlevel).join("','") + "')", c = Number(role.ad_client_id), org = ['S  ', ' C ', ' CO'].indexOf(role.userlevel) < 0;
   const sql = {
-    window: "SELECT DISTINCT w.ad_window_id AS a FROM ad_window w JOIN ad_tab t ON t.ad_window_id=w.ad_window_id JOIN ad_table tt ON tt.ad_table_id=t.ad_table_id WHERE w.isactive='Y' AND t.seqno=(SELECT min(seqno) FROM ad_tab x WHERE x.ad_window_id=w.ad_window_id) AND tt.accesslevel IN " + al + (org ? " AND w.name NOT LIKE '%(all)%'" : ''),
+    window: "SELECT DISTINCT w.ad_window_id AS a FROM ad_window w JOIN ad_tab t ON t.ad_window_id=w.ad_window_id JOIN ad_table tt ON tt.ad_table_id=t.ad_table_id WHERE w.isactive='Y' AND t.seqno=(SELECT min(seqno) FROM ad_tab x WHERE x.ad_window_id=w.ad_window_id) AND tt.accesslevel IN " + al + (org ? " AND w.name NOT GLOB '*(all)*'" : ''),
     process: "SELECT ad_process_id AS a FROM ad_process WHERE isactive='Y' AND accesslevel IN " + al,
     form: "SELECT ad_form_id AS a FROM ad_form WHERE isactive='Y' AND accesslevel IN " + al,
     workflow: "SELECT ad_workflow_id AS a FROM ad_workflow WHERE isactive='Y' AND ad_client_id IN (0," + c + ') AND accesslevel IN ' + al,

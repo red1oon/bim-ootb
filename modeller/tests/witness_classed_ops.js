@@ -16,7 +16,7 @@
  *   C3  hip maths on a × b at pitch θ (computed HERE from a, b, θ, t): ridge length = a − b, ridge z = base + tan θ · b/2, volume = a·b·t/cos θ
  *       (≤1e-6 rel, B-rep); gable (two opposite edges gable, overhang o): ridge = a + 2o, ridge z = base + tan θ · b/2, volume = (a+2o)(b+2o)·t/cos θ.
  *       Ridge numbers off the drawn mesh (Float32 → ≤1e-5 m)
- *   C4  refusals from real gestures, 0 rows each: roof-footprint-not-convex (an L outline), zero-area, boundary-self-intersecting,
+ *   C4  refusals from real gestures, 0 rows each: roof-corner-on-line (an L outline is a roof since §2c: W-ROOF-SKELETON), zero-area, boundary-self-intersecting,
  *       boundary-open, no-thickness, no-offset, roof-pitch-out-of-range, roof-all-gable, pick-walls-not-closed
  *   C5  one gesture = one undo: Ctrl+Z removes the last roof (1 row, mesh gone), Ctrl+Y restores it per-fid identical.
  *       (Fold parity for draw slab / roof / undo / redo / delete is in witness_fold_incr_parity.js, kind 'slab'.)
@@ -24,6 +24,7 @@
  *       same chain = its outer face line ((a+t)(b+t)); the walls' rows and meshes unchanged
  *   C7  pick walls on TYPED walls (spec §2/§4 SEAM): a layered type (t 0.25) + an Edit type layer1=0.15 → the face lines follow the effective
  *       t 0.30. RED (main 16a8e20e): both refused, zero-area NaN.
+ *   C8  (§2c) an L outline drawn by clicks is one roof; o=0.5 typed on it moves its outline (the maths: W-ROOF-SKELETON)
  *   cost: one §SLAB / §ROOF commit rows= ms= line per gesture (§CO-COST).
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_classed_ops.js > log 2>&1
  */
@@ -295,7 +296,7 @@ runE2E('W-CLASSED-OPS', async (t) => {
     };
     await pg.evaluate(() => window.__wd.plan(4, -8, 24));
     await toolOn('roof'); await setMode('polygon'); await typeIn('#dim-roof-pitch', '30');
-    await refuse('roof-footprint-not-convex', null, [[0, -6], [4, -6], [4, -4], [2, -4], [2, -2], [0, -2], [0, -6]]);
+    await refuse('roof-corner-on-line', null, [[0, -6], [2, -6], [4, -6], [4, -2], [0, -2], [0, -6]]);
     await toolOn('roof'); await setMode('rect');
     await refuse('roof-pitch-out-of-range', () => typeIn('#dim-roof-pitch', '80'), [[0, -6], [4, -3]]);
     await typeIn('#dim-roof-pitch', '30');
@@ -319,6 +320,19 @@ runE2E('W-CLASSED-OPS', async (t) => {
     await toolOn('slab'); await setKind('floor'); await setMode('pick');
     await refuse('pick-walls-not-closed', null, [[3, -14, 3]]);
     await toolOff();
+    // ═════ C8 (§2c): an L outline by clicks is ONE roof (a click on an edge beside the inward corner marks no gable), and o=0.5 typed on it moves its outline ═════
+    await toolOn('roof'); await setMode('polygon'); await typeIn('#dim-roof-t', '0.2'); await typeIn('#dim-roof-pitch', '30'); await typeIn('#dim-roof-oh', ''); await typeIn('#dim-roof-z', '0');
+    await pg.evaluate(() => window.__wd.plan(23, -8, 24));
+    const Lp = [[20, -12], [27, -12], [27, -9], [24, -9], [24, -5], [20, -5]], gL = await gesture([...Lp, Lp[0], [25.5, -9]], 'Enter'), rL = gL.rows.find(r => r.op_type === 'GEOM_ROOF');
+    if (!rL) t.assert('C8 an L outline is one roof', false, gL.line || '(no line)');
+    else {
+      await toolOff(); const D8 = 0.2 / Math.cos(Math.PI / 6), v8 = (await pg.evaluate(f => window.__wd.vols([f]), rL.id))[rL.id], A8 = Math.abs(RG.area(rL.p.footprint.points)), n8 = await pg.evaluate(() => window.__wd.len()), m8 = t.slog.length;
+      t.assert('C8 an L outline by clicks = one GEOM_ROOF row, no gable, volume = area x D', gL.rows.length === 1 && rL.p.gable.length === 0 && t.slog.some(l => /REFUSE reason=roof-gable-at-reflex/.test(l)) && rel(v8, A8 * D8) <= VREL, 'rows=' + gL.rows.length + ' gable=' + rL.p.gable + ' v=' + v8 + ' want=' + A8 * D8);
+      await pg.evaluate(f => window.Bonsai.select(f), rL.id); await sleep(300); await pg.click('#dim-param', { clickCount: 3 }); await pg.keyboard.type('o=0.5'); await pg.keyboard.press('Enter');
+      const l8 = await waitLine(/^§PARAM commit |^§PARAM-REFUSE |^§OFFSET/, m8, 30000); await settle(m8);
+      const w8 = Math.abs(RG.area(RG.offsetRing(RG.ccw(rL.p.footprint.points), 0.5))) * D8, v9 = (await pg.evaluate(f => window.__wd.vols([f]), rL.id))[rL.id], n9 = await pg.evaluate(() => window.__wd.len());
+      t.assert('C8 o=0.5 + Enter on it = one row, the outline moved out on every side', /^§PARAM commit /.test(l8 || '') && n9 === n8 + 1 && rel(v9, w8) <= VREL, (l8 || '(no line)').slice(0, 160) + ' v=' + v9 + ' want=' + w8);
+    }
   }
   console.log('§CO-COST ' + costs.map(l => l.replace(/^§(SLAB|ROOF|WALL) commit /, '$1 ')).join(' || '));
   t.slog.filter(l => /^§SLAB|^§ROOF|§SLAB-EXPORT/.test(l)).forEach(l => console.log('  app: ' + l.slice(0, 300)));

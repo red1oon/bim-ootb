@@ -491,7 +491,8 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // _coOpen — bind the open form to a GridTab. cc (host opts.calloutCtx()) = {AD_Tab_ID, tabNo, isSOTrx, parents:[{AD_Tab_ID, tabNo, row}]}
   function _coOpen(verb, e, vals, orig, opts) {
     _coOpen0(verb, e, vals, orig, opts);
-    if (_co && verb === 'create') _coLookupReset(e, _coLookupCols(e, null));   // ZK editors get the New row's values the same way
+    if (_co) _co.form = _formCtx;
+    if (_co && verb === 'create') { _coLookupReset(e, _coLookupCols(e, null)); applyAdLogic(e); }   // ZK editors get the New row's values the same way, then the logic reads them (ADTabpanel.dynamicDisplay after dataNew)
   }
   function _coOpen0(verb, e, vals, orig, opts) {
     _co = null;
@@ -718,7 +719,12 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // same-record @Col@ references resolve. visible=false→hide the row · readonly=true→disable · required=true→mark.
   // _logicCtx — what a field's logic reads behind the row (Env.getContext): the window's context, then the login's '$' keys ($Element_XX, $C_Currency_ID: Login.loadPreferences), #ShowAcct (the role's, :526) and #ShowAdvanced. Read once per sign-in.
   var _lgKey = null, _lgCtx = {};
-  function _logicCtx() { var app = global.APP || {}, out = _loginKeys(), k; if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k]; return out; }
+  function _logicCtx() {
+    var app = global.APP || {}, out = _loginKeys(), k; if (app._winCtx) for (k in app._winCtx) out[k] = app._winCtx[k];
+    // what the form's own GridTab set beside its columns (loadDependentInfo, then a callout: CalloutOrder.java:114) is the window's value now
+    if (_co && _co.form === _formCtx && global.AdTabContext) global.AdTabContext.names().forEach(function (n) { var v = _co.tab.ctx.getProperty(_co.tab.windowNo + '|' + n); if (v != null || n.toLowerCase() in out) out[n.toLowerCase()] = v; });
+    return out;
+  }
   function _loginKeys() {   // the login's part alone: the grid's cells and the info windows read it too
     var app = global.APP || {}, key = [app.clientId, app.orgId, app.roleId, app.actor].join('|'), out = {}, k;
     if (_lgKey !== key && app.clientId != null) _coDb(function (A) { var c = _coLoginCtx(A), m = {}; c.keys().forEach(function (n) { if (n.charAt(0) === '$' || n === '#UIClient' || n === '#DBType') m[n] = c.getProperty(n); }); try { var ra = A.RUNTIME.DB.query('SELECT isshowacct AS s FROM ad_role WHERE ad_role_id=?', [Number(app.roleId) || 0])[0]; if (ra && ra.s === 'Y') m['#ShowAcct'] = 'Y'; } catch (er) {} _lgCtx = m; _lgKey = key; });
@@ -733,6 +739,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     // GridField.get_ValueAsString -> Env.getContext(WindowNo, TabNo, name): the row, then the window, i.e. the shallower tabs' current rows. Row values win (ad_evaluator resolveVar reads the record first).
     //   Only the row was passed, so a field's DisplayLogic on a parent column (Task Line @IsCommitment@) never saw it (W-DELETE-PO C14).
     var ctx = _logicCtx(), link = _formCtx && _formCtx.inline && _inlineOpts && _inlineOpts.linkColumn ? String(_inlineOpts.linkColumn() || '').toLowerCase() : '';
+    if (global.AdTabContext) rec = global.AdTabContext.row(rec, ctx, function (n) { return (e.fields || []).some(function (f) { return String(f.col).toLowerCase() === n.toLowerCase(); }); });
     (e.fields || []).forEach(function (f) {
       var hasLogic = [f.displaylogic, f.readonlylogic, f.mandatorylogic].some(function (s) { return s != null && String(s).trim() !== ''; });
       if (hasLogic) withLogic++;
@@ -1460,6 +1467,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
                   '] derived=[' + reqCols.filter(function (c) { return derivedCols.indexOf(c) >= 0; }).join(',') + '] missing=[' + missing.join(',') + ']');
       if (!res.ok) {
         res.errors.forEach(function (er) { var s = fhost.querySelector('.cfe[data-col="' + er.col + '"]'); if (s) s.textContent = er.why; });
+        if (missing.length && global.AdCallout && AdCallout.Msg) _statusLineError(String(AdCallout.Msg.getMsg(null, 'FillMandatory')) + (e.fields || []).filter(function (f) { return missing.indexOf(f.col) >= 0; }).map(function (f) { return f.label || f.col; }).join(', '));   // GridTable.dataSave :1647, getMandatory :1973
         console.log('§CRUD validate key=' + e.key + ' verb=' + verb + ' REJECT errors=' + JSON.stringify(res.errors));
         _settleSave({ ok: false, reason: 'validate', error: res.errors.map(function (er) { return er.col + ':' + er.why; }).join(', ') });
         return;

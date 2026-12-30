@@ -13,6 +13,7 @@
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, T, BigDecimal) {
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
   var CM = { AveragePO: 'A', Fifo: 'F', AverageInvoice: 'I', Lifo: 'L', StandardCosting: 'S', UserDefined: 'U', LastInvoice: 'i', LastPOPrice: 'p' };
+  var RMA_BREAK = (typeof process !== 'undefined' && process.env && process.env.RMA_BREAK) || '';   // witness negative control only (bridge arm RMA): intrx = "is it a vendor return" is asked inside the transaction
   function day(ts) { return String(ts || '').slice(0, 10); }
   function cmp(a, b) { a = String(a); b = String(b); return a < b ? -1 : a > b ? 1 : 0; }
 
@@ -432,8 +433,9 @@
     if (ok) { cdSet(h, 'deltaamt', null); cdSet(h, 'deltaqty', null); cdSet(h, 'processed', 'Y'); ok = cdSave(trx, h); }
     return ok;
   }
-  function isVendorRMA(trx, r) {                                                            // :1220-1230
-    if (!Y(r.issotrx) && nz(r.m_inoutline_id)) { var l = trx.get('m_inoutline', r.m_inoutline_id), io = l ? trx.get('m_inout', l.m_inout_id) : null, d = io ? T.dt(trx, io.c_doctype_id) : null; return !!d && d.docbasetype === 'MMS'; }
+  // :1220-1230 — legacy asks with a null trxName, OUTSIDE the transaction: the line of a return saved and completed in ONE transaction is not found there, and the detail is not a vendor return
+  function isVendorRMA(trx, r) {
+    if (!Y(r.issotrx) && nz(r.m_inoutline_id) && (/intrx/.test(RMA_BREAK) || trx.committed('m_inoutline', r.m_inoutline_id))) { var l = trx.get('m_inoutline', r.m_inoutline_id), io = l ? trx.get('m_inout', l.m_inout_id) : null, d = io ? T.dt(trx, io.c_doctype_id) : null; return !!d && d.docbasetype === 'MMS'; }
     return false;
   }
   // MCostDetail.process(as, product, ce, Org_ID, M_ASI_ID) :1423-1830

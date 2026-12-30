@@ -146,7 +146,7 @@ const done = async (r) => { if (r.b2) await kill(r.b2); fs.rmSync(r.dir, { recur
     await typeDesc(b.page, 'deliberate-leave'); await sleep(1500);
     await b.page.evaluate(() => { const x = document.querySelector('#idmp-wintabs .idmp-wintab.active .x'); if (x) x.click(); });
     await sleep(500);
-    const gated = await b.page.evaluate(() => { const ov = document.getElementById('idmp-dirty-ov'); if (!ov) return false; const bt = Array.from(ov.querySelectorAll('button')).find(x => /without saving/i.test(x.textContent)); if (bt) bt.click(); return !!bt; });
+    const gated = await b.page.evaluate(() => { const ov = document.getElementById('idmp-delete-ov'); if (!ov) return false; const bt = ov.querySelector('[data-del-ok]'); if (bt) bt.click(); return !!bt; });
     await sleep(800); await closeGraceful(b);
     const b2 = await launch(dir); await openRecord(b2.page, BASE()); await sleep(2500);
     const s0 = await formState(b2.page), resumeLines = b2.logs.filter(l => /§RESUME applied=1/.test(l));

@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// PROVES: modeller/modeller.html a service walked again stands on the moved building
+/**
+ * # ⚠ DO NOT REMOVE — W-GRID-STALE-PAGE (prompts/SPEC_MOVE_GRID.md §10; the parts: witness_grid_stale.js). Read the log after every run.
+ * ISSUE: a service walked again after a grid move came back at its old places, beside the walk before it. Real page, real Duplex, the app's own grid move, the panel's own button. DISC=ELEC | PLB.
+ */
+'use strict'; const { runE2E } = require('./e2e_harness'), DISC = process.env.DISC || 'ELEC';
+runE2E('W-GRID-STALE-PAGE-' + DISC, async (t) => { const pg = t.pg, J = JSON.stringify; await t.open('Duplex'); await t.sleep(1200);
+  const fix = () => pg.evaluate(d => window.Bonsai.oplog._geomOps().filter(o => o.op_type === 'GEOM_INSERT' && o.parameters._dw && o.parameters._dw.disc === d).map(o => { const p = o.parameters.placement; return [o.parameters._dw.device, +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)]; }), DISC), stale = () => pg.evaluate(() => window.dwStale().map(s => s.disc));
+  await pg.evaluate(d => { window.discWalk(d, { building: window.__dwName }); }, DISC); await pg.waitForFunction(d => window.__dwLastDoneDisc === d, { timeout: 60000 }, DISC); await t.sleep(600); const A = await fix(), s0 = await stale();
+  t.assert('P1 walked, nothing out of date; the first walk read the file as opened', A.length > 5 && !s0.length && !t.slog.some(l => /§MODEL-NOW held/.test(l)), 'fixtures=' + A.length);
+  // the building's own lines: Duplex states none and has no column frame, so one is laid at its last cross wall
+  const L = await pg.evaluate(() => { const G = window.Bonsai.grid; G.source = 'stated'; G.xs = [0.25, 4.2, 8.59]; G.ys = [-17.9, 0.3]; G.xlabels = ['P', 'Q', 'R']; G.ylabels = ['7', '8']; G.xreach = null; G.yreach = null; return G.xs; }); let m = t.slog.length;
+  await pg.evaluate(() => window.__gridStretch('gx2', 0.6)); await pg.waitForFunction(() => document.querySelector('#er-walk-again'), { timeout: 20000 }).catch(() => 0); const s1 = await stale(), txt = await pg.evaluate(() => { const e = document.querySelector('#edit-report [data-row=stale]'); return e && e.textContent; }), sub = await pg.evaluate(d => { let r = null; const f = n => { if (n.id === 'dw-' + d) r = n.sub; (n.children || []).forEach(f); }; window.Bonsai.outliner._categories.filter(c => c.key === 'bomtree')[0].tree().forEach(f); return r; }, DISC);
+  t.assert('P2 a line moved: the service is marked, in the report with one button and on its row; nothing walked unasked', J(s1) === J([DISC]) && /OUT OF DATE/.test(txt || '') && /OUT OF DATE/.test(sub || '') && J(await fix()) === J(A), J([s1, txt, sub]));
+  m = t.slog.length; await pg.click('#er-walk-again'); for (let i = 0; i < 200 && !t.slog.slice(m).some(l => /§DW-STALE walked again/.test(l)); i++) await t.sleep(150); await t.sleep(500); const B = await fix(), key = a => J(a), inA = new Set(A.map(key)), went = B.filter(b => !inA.has(key(b))), s2 = await stale(), now = t.slog.slice(m).find(l => /§MODEL-NOW held/.test(l)) || '';
+  t.assert('P3 the button: the walk stands on the moved building, in place of the one before, the mark is gone', B.length > 0 && B.length < A.length * 1.5 && went.length > 0 && went.length < B.length && !s2.length && /"moved":[1-9]/.test(now), 'before=' + A.length + ' after=' + B.length + ' at new places=' + went.length + ' ' + now.slice(0, 200) + ' ' + (t.slog.slice(m).find(l => /§DW-REPLACE/.test(l)) || '') + ' e.g. ' + J(went.slice(0, 2)));
+  await pg.keyboard.down('Control'); await pg.keyboard.press('z'); await pg.keyboard.up('Control'); await t.sleep(2500); const C = await fix(), s3 = await stale(); t.assert('P4 one Ctrl+Z: the walk before is back as it was, marked again', J(C.map(key).sort()) === J(A.map(key).sort()) && J(s3) === J([DISC]), 'fixtures=' + C.length + ' stale=' + J(s3));
+  await pg.keyboard.down('Control'); await pg.keyboard.press('y'); await pg.keyboard.up('Control'); await t.sleep(2500); const D = await fix(); t.assert('P5 Ctrl+Y: the new walk again', J(D.map(key).sort()) === J(B.map(key).sort()), 'fixtures=' + D.length);
+}, { protocolTimeout: 200000 });

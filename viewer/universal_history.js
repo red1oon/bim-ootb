@@ -338,11 +338,11 @@
     if (e.type === 'GRID_MOVE') {
       var p = e.replay || {};
       if (forward) {
-        KernelOps.redoOp(A.db);
-        if (typeof GridDrag !== 'undefined' && GridDrag.applyReplayedMove) GridDrag.applyReplayedMove(p.axis, p.label, p.to, p.cascade, +1);
+        KernelOps.redoOp(A.db, e.opId);
+        if (A.replayGridMove) A.replayGridMove(p.axis, p.label, p.to, p.cascade, +1);
       } else {
-        KernelOps.undoOp(A.db);
-        if (typeof GridDrag !== 'undefined' && GridDrag.applyReplayedMove) GridDrag.applyReplayedMove(p.axis, p.label, p.from, p.cascade, -1);
+        KernelOps.undoOp(A.db, e.opId);
+        if (A.replayGridMove) A.replayGridMove(p.axis, p.label, p.from, p.cascade, -1);
       }
     } else if (e.type === 'ELEMENT_PLACE') {
       if (forward) KernelOps.redoOp(A.db); else KernelOps.undoOp(A.db);

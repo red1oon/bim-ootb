@@ -565,15 +565,17 @@
   // MRole.afterSave (new role) :480-505 + updateAccessRecords :529-640: assign the role to SuperUser (100), then INSERT the window / process / form / workflow / document-action / info-window
   // access rows the role's User Level allows (the six SELECTs of the Java, evaluated on the twin's dictionary; each access row is a CRUD op in the role's own op group).
   // AD_Workflow is not in the slim seed (named). Pilot counts for ' CO' (331 / 383 / 41 / 40 / 840 / 15) equal the same predicates evaluated on the pilot (nc9_legacy.js predicateEqualsMeasured).
+  // The SuperUser row's org is the context's (new MUserRoles -> PO.setStandardDefaults PO.java:1973-2001); the pilot's Initial Client Setup left the new org there.
   function roleAfterNew(trx, r) {
     if (r.ismasterrole === 'Y') return;
-    var u = { ad_org_id: 0, ad_user_id: 100, ad_role_id: r.ad_role_id, ad_client_id: r.ad_client_id, isactive: 'Y' }; if (trx.env.uuid) u.ad_user_roles_uu = trx.env.uuid(); trx.insert('ad_user_roles', u);
+    var u = { ad_org_id: Number(trx.env.org) || 0, ad_user_id: 100, ad_role_id: r.ad_role_id, ad_client_id: r.ad_client_id, isactive: 'Y' }; if (trx.env.uuid) u.ad_user_roles_uu = trx.env.uuid(); trx.insert('ad_user_roles', u);
     updateAccessRecords(trx, r, false);
   }
   // MRole.updateAccessRecords(reset) :529-640 — shared by a new role (afterSave, reset=false) and the Role Access Update process (processes/RoleAccessUpdate.js, §HARDEN-SPEC H8):
   //   a manual role gets nothing ("-", :531-532); reset deletes the role's access rows first (deleteAccessRecords :682-698); then the INSERT … WHERE NOT EXISTS of the six SELECTs.
   //   Returns the Java's message "@AD_Window_ID@ #n -  @AD_Process_ID@ #n -  @AD_Form_ID@ #n -  @AD_Workflow_ID@ #n -  @DocAction@ #n -  @AD_InfoWindow_ID@ #n" (untranslated).
   var ACCESS_TABLES = ['ad_window_access', 'ad_process_access', 'ad_form_access', 'ad_workflow_access', 'ad_document_action_access', 'ad_infowindow_access'];
+  //   GLOB, not LIKE: Postgres LIKE is case-sensitive, SQLite's is not ("Unprocessed Documents (All)" stays open to an Organization role on the pilot).
   function updateAccessRecords(trx, r, reset) {
     if (r.ismanual === 'Y') return '-';
     function ins(t, f) { if (trx.env.uuid) f[t + '_uu'] = trx.env.uuid(); f.ad_client_id = r.ad_client_id; f.isactive = 'Y'; trx.insert(t, f); }
@@ -581,7 +583,7 @@
     var del = {};
     if (reset) ACCESS_TABLES.forEach(function (t) { if (!tab0(t)) return; var rows = trx.find(t, { ad_role_id: r.ad_role_id }); rows.forEach(function (x) { trx.del(t, x); }); del[t] = rows.length; });
     var lv = r.userlevel, al = lv === 'S  ' ? "('4','7','6')" : lv === ' C ' ? "('7','6','3','2')" : lv === ' CO' ? "('7','6','3','2','1')" : "('3','1','7')";
-    var alw = (lv !== 'S  ' && lv !== ' C ' && lv !== ' CO') ? al + " AND w.name NOT LIKE '%(all)%'" : al, n = {};
+    var alw = (lv !== 'S  ' && lv !== ' C ' && lv !== ' CO') ? al + " AND w.name NOT GLOB '*(all)*'" : al, n = {};
     function tab(t) { try { return trx.q('SELECT 1 AS x FROM ' + t + ' LIMIT 1') && true; } catch (e) { return false; } }
     // after a reset the role's rows of that table are deleted IN THIS Trx (pending, the read still sees them): nothing of the role exists there any more
     function has(t, rid) { if (del[t] !== undefined) return false; return trx.q('SELECT 1 AS x FROM ' + t + ' WHERE ad_role_id=? AND ' + rid.col + '=?', [r.ad_role_id, rid.id]).length > 0; }
@@ -797,5 +799,5 @@
   }
   var installed = install(MASTER);
 
-  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, paymentTermValidate: paymentTermValidate, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
+  return { MASTER: MASTER, install: install, installed: installed, updateAccessRecords: updateAccessRecords, roleAfterNew: roleAfterNew, paymentTermValidate: paymentTermValidate, insertAccounting: insertAccounting, insertTree: insertTree, mcostCreate: mcostCreate, clientAcctSchemas: clientAcctSchemas };
 });

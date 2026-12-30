@@ -9,7 +9,7 @@
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), PG = (process.env.LK_PG || 'docker exec postgres psql -U adempiere -d idempiere').split(' ');
 const pg = q => JSON.parse(execFileSync(PG[0], PG.slice(1).concat(['-At', '-c', "SELECT coalesce(json_agg(zz),'[]') FROM (" + q + ') zz']), { maxBuffer: 4e8 }).toString());
 // reference tables a shipped row points into (C_PaymentProcessor and AD_Scheduler are left out: logins, and jobs legacy's own server runs; of IMP_Processor the connection's columns; the seed's own R_RequestProcessor has no Frequency)
-const ROWS = ['ad_language', 'ad_printfont', 'ad_printtableformat', 'ad_schedule', 'ad_style', 'ad_replicationstrategy', 'pa_sla_criteria', 'imp_processor', 'r_requestprocessor', 'ws_webservice', 'ws_webservicemethod', 'c_city', 'a_asset_spread', 'ad_desktop', 'ad_workbench'];
+const ROWS = ['ad_language', 'ad_printtableformat', 'ad_schedule', 'ad_style', 'ad_replicationstrategy', 'pa_sla_criteria', 'imp_processor', 'r_requestprocessor', 'ws_webservice', 'ws_webservicemethod', 'c_city', 'a_asset_spread', 'ad_desktop', 'ad_workbench'];
 const TABLES = ['a_asset_spread', 'ad_desktop', 'ad_workbench', 'cm_accessprofile', 'cm_ad_cat', 'cm_newschannel', 'cm_templatetable', 'k_categoryvalue', 'k_entry', 'm_edi'], NUM = /^(numeric|integer|bigint|smallint|double precision|real)$/;
 const colsOf = t => pg("SELECT column_name AS c, data_type AS d FROM information_schema.columns WHERE table_schema='adempiere' AND table_name='" + t + "' ORDER BY ordinal_position").map(x => [x.c, NUM.test(x.d) ? 'NUMERIC' : x.d === 'bytea' ? 'BLOB' : 'TEXT', x.d]);
 const out = { tables: {}, rows: {} }; TABLES.forEach(t => { out.tables[t] = colsOf(t).map(c => c.slice(0, 2)); });

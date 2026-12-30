@@ -290,7 +290,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (!b) { log('§INFOWIN parse-FAILED unresolved context variable (Env.parseContextForSql returned "") ctx=' + JSON.stringify(c)); state.lastSql = ''; none(); return; }
       state.lastSql = b.sql; state.built = b; state.page = 0; state.asked = J(vals()); state.sel = null;
       try { state.count = Number(tipQ('SELECT COUNT(*) AS n FROM (' + b.sql + ')', b.params)[0].n) || 0; } catch (e) { log('§INFOWIN query-ERROR ' + String(e.message || e).slice(0, 160) + ' sql=' + b.sql.slice(0, 200)); state.count = 0; state.built = null; }
-      var max = Number(def.iw.maxqueryrecords) || 0; if (max && state.count > max) { DL.tell(msg('InfoFindOverMax', '') + '\n' + state.count + ' > ' + max, def.iw.name); state.count = 0; }   // testCount :2965-2975
+      var max = Number(def.iw.maxqueryrecords) || 0; if (max && state.count > max) { g.AdMessageBox.error(g.AdMessageBox.compose(msg('InfoFindOverMax', ''), state.count + ' > ' + max), look ? g.IdmpHost.boxTitle() : ''); state.count = 0; }   // testCount :2965-2975
       says(); load();
       log('§INFOWIN refresh table=' + tableName + ' rows=' + state.count + ' ctx=' + JSON.stringify({ M_Warehouse_ID: c.M_Warehouse_ID }) + ' sql=' + b.sql.replace(/\s+/g, ' ').slice(0, 1400) + ' params=' + JSON.stringify(b.params));
       if (state.rows.length) log('§INFOWIN row0 ' + JSON.stringify(disp.reduce(function (o, d, i) { o[d.columnname] = state.rows[0]['c' + i]; return o; }, { key: state.rows[0].k })));

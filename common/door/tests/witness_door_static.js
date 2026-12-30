@@ -67,8 +67,11 @@ const spawned = () => (fs.existsSync(count) ? fs.readFileSync(count, 'utf8').tri
   const noW = entries.filter(e => !fs.existsSync(path.join(ROOT, e.witness.split('#')[0])));
   k.chk('FRESH every entry\'s witness file exists', !noW.length, 'bad=' + noW.map(e => e.verb + '->' + e.witness).join(','));
   k.chk('FRESH harm and actors are from the vocabulary', entries.every(e => D.HARM.indexOf(e.harm) >= 0 && e.actors.every(a => a === 'human' || a === 'ai')));
-  const tools = door.mcpTools(), sha = crypto.createHash('sha256').update(JSON.stringify(tools)).digest('hex');
-  k.chk('FRESH tools/list built from verbs.json = the published bytes (pre-D1, plus viewer_clashes rows= §22.6)', sha === LEGACY_SHA && tools.length === 4, 'sha=' + sha.slice(0, 12) + ' tools=' + tools.map(t => t.name).join(','));
+  const tools = door.mcpTools();
+  // §ONE-PATH (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md): the ERP verbs joined the one connector. The four PUBLISHED BIM tools keep their bytes; the additions are erp_* only.
+  const bim = tools.filter(t => !/^erp_/.test(t.name)), erp = tools.filter(t => /^erp_/.test(t.name)), bimSha = crypto.createHash('sha256').update(JSON.stringify(bim)).digest('hex');
+  k.chk('FRESH the published BIM tools built from verbs.json = the published bytes (pre-D1, plus viewer_clashes rows= §22.6)', bimSha === LEGACY_SHA && bim.length === 4, 'sha=' + bimSha.slice(0, 12) + ' tools=' + bim.map(t => t.name).join(','));
+  k.chk('FRESH every added tool is an ERP verb the vocabulary names (mcp_name)', erp.length > 0 && erp.every(t => entries.some(e => e.mcp_name === t.name && e.calls && e.calls.cli === 'erp_cli')), 'erp=' + erp.map(t => t.name).join(','));
   // ask the live connector
   const { spawn } = require('child_process'); const srv = path.join(ROOT, 'modeller', 'tools', 'bim_mcp.js');
   const live = await new Promise((res) => { const p = spawn(process.execPath, [srv], { stdio: ['pipe', 'pipe', 'ignore'], env: Object.assign({}, process.env, { BIM_DOOR_JOURNAL: journal }) }); let b = ''; p.stdout.on('data', d => { b += d; if (b.indexOf('\n') >= 0) { p.kill(); try { res(JSON.parse(b.split('\n')[0]).result.tools); } catch (e) { res(null); } } }); p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\n'); setTimeout(() => { p.kill(); res(null); }, 20000); });

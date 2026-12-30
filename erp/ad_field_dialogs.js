@@ -8,6 +8,9 @@
   'use strict';
   function DL() { return g.AdDialog; } function D() { return g.AdDisplay; }
   function log(s) { console.log('§FDLG ' + s); }
+  // err(message, detail, noWindow) — Dialog.error (:128): the message, the detail under it; its title is the window's, the application's where legacy passes window 0 (WLocationDialog)
+  function head(noWin) { return g.IdmpHost.boxTitle(noWin); }
+  function err(message, detail, noWin) { g.AdMessageBox.error(g.AdMessageBox.compose(message, detail), head(noWin)); }
   function q(sql, p) { return g.AdInfoWindow.query(sql, p || []); }   // base + this session's rows, legacy's SQL converted
   function el(t, cls, txt) { var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function opts(sel, list, v) { sel.innerHTML = ''; list.forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; sel.appendChild(x); }); sel.value = v == null ? '' : String(v); if (sel.selectedIndex < 0 && sel.options.length) sel.selectedIndex = 0; return sel; }
@@ -22,8 +25,8 @@
   function mk(table, f) { var C = g.__crud.core, ks = Object.keys(f).filter(function (k) { return f[k] != null && f[k] !== ''; }), v = {}; ks.forEach(function (k) { v[k] = f[k]; });
     var op = C.buildOp('create', { key: table, fields: ks.map(function (k) { return { col: k, type: /_id$/.test(k) || /^(valuenumber|currentnext)$/.test(k) ? 'number' : 'string' }; }) }, v, null, { orgId: f.ad_org_id != null ? f.ad_org_id : 0 }); ks.forEach(function (k) { if (typeof f[k] === 'object') op.fields[k] = f[k]; }); return op; }
   function change(table, id, old, now) { var c = {}; Object.keys(now).forEach(function (k) { var a = old[k] == null ? null : old[k], b = now[k] == null || now[k] === '' ? null : now[k]; if (String(a == null ? '' : a) !== String(b == null ? '' : b)) c[k] = { old: a, new: b }; }); return Object.keys(c).length ? { op_type: 'CRUD_UPDATE', key: table, table: table, verb: 'update', id: id, changes: c } : null; }
-  function commit(ops, cb) { ops = ops.filter(Boolean); if (!ops.length) { cb(true, []); return; } g.__crud.applyOpGroup(ops, function (r) { var ok = !!(r && r.committed); log('commit ops=' + ops.length + ' ok=' + ok + (ok ? ' gid=' + r.gid + ' verifyChain=' + (r.verifyOk ? 'ok' : 'FAIL') : ' reason=' + (r && r.reason))); if (!ok) DL().tell(DL().msg('SaveError', 'Could not save changes') + (r && r.reason ? ': ' + r.reason : '')); cb(ok, ok ? (r.ids || []).map(function (i) { return -Number(i); }) : []); }); }   // crud_core.listTip: a created row's key is -opId
-  function fillMandatory(names) { DL().tell(DL().msg('FillMandatory', 'Fill mandatory fields: ') + ' ' + names.join(' - ')); }
+  function commit(ops, cb) { ops = ops.filter(Boolean); if (!ops.length) { cb(true, []); return; } g.__crud.applyOpGroup(ops, function (r) { var ok = !!(r && r.committed); log('commit ops=' + ops.length + ' ok=' + ok + (ok ? ' gid=' + r.gid + ' verifyChain=' + (r.verifyOk ? 'ok' : 'FAIL') : ' reason=' + (r && r.reason))); if (!ok) err(DL().msg('SaveError', 'Could not save changes'), r && r.reason); cb(ok, ok ? (r.ids || []).map(function (i) { return -Number(i); }) : []); }); }   // crud_core.listTip: a created row's key is -opId
+  function fillMandatory(names) { err(DL().msg('FillMandatory', 'Fill mandatory fields: '), names.join(' - ')); }
 
   // ── WLocatorDialog (260 x 350, a popup without a title): the warehouse's locators, or a new one
   function locator(o) {
@@ -31,7 +34,7 @@
     var wOnly = wh;   // getOnly_Warehouse_ID: the window's warehouse; MLocatorLookup.run :384-415
     var list = q('SELECT l.m_locator_id AS k, l.value AS n FROM m_locator l JOIN m_warehouse w ON w.m_warehouse_id=l.m_warehouse_id WHERE l.isactive=\'Y\' AND w.isactive=\'Y\' AND l.' + c + (wOnly ? ' AND l.m_warehouse_id=' + wOnly : '') +
       (o.productOnly && pid ? " AND (l.isdefault='Y' OR EXISTS (SELECT 1 FROM m_product p WHERE p.m_locator_id=l.m_locator_id AND p.m_product_id=" + pid + ') OR EXISTS (SELECT 1 FROM m_storage s WHERE s.m_locator_id=l.m_locator_id AND s.m_product_id=' + pid + '))' : '') + ' ORDER BY ' + (wOnly ? '' : 'w.name,') + 'l.value');
-    if (!list.length) { DL().tell(m('DRP-001', 'No Warehouse')); return null; }
+    if (!list.length) { err(m('DRP-001', 'No Warehouse')); return null; }
     var d = DL().open({ id: 'idmp-locator', cls: 'locator-dialog', anchor: o.anchor, width: 260, height: 350, onOk: ok, onClose: function (w) { if (w !== 'ok' && o.onCancel) o.onCancel(); } }), gr = grid(d); gr.classList.add('left');
     var L = row(gr, t('M_Locator_ID'), select('locator', (o.mandatory ? [] : [['', '']]).concat(list.map(function (x) { return [x.k, x.n]; })), o.value)), nl = el('label'), nw = el('input'); nw.type = 'checkbox'; nw.setAttribute('data-fd', 'new'); nl.style.textAlign = 'left'; nl.appendChild(nw); nl.appendChild(document.createTextNode(' ' + m('CreateNew', 'Create New Record'))); gr.appendChild(el('span')); gr.appendChild(nl);
     var W1 = row(gr, t('M_Warehouse_ID'), select('m_warehouse_id', q('SELECT m_warehouse_id AS k, name AS n FROM m_warehouse WHERE ' + c + (wOnly ? ' AND m_warehouse_id=' + wOnly : '') + ' ORDER BY 2').map(function (x) { return [x.k, x.n]; }))), W2 = row(gr, t('M_Warehouse_ID'), text('warehouse', '', true));
@@ -78,14 +81,14 @@
     var base = null; if (Number(o.value)) { ask('c_validcombination_id=?', [Number(o.value)]); base = cur; load(cur); } else { rows = []; draw(); }
     // action_Save: the mandatory elements, an equal combination (its alias updated), else a new one with the texts of MAccount.setValueDescription
     function save(done) {
-      var miss = el0.filter(function (x) { return x.m === 'Y' && val(ELEM[x.t]) === ''; }).map(function (x) { return x.n; }); if (!miss.length) ['AD_Org_ID', 'Account_ID'].forEach(function (k) { if (val(k) === '') miss.push(DL().element(k)); }); if (miss.length) { DL().tell(m('FillMandatory', 'Fill mandatory fields: ') + ' ' + miss.join(', ')); return; }
+      var miss = el0.filter(function (x) { return x.m === 'Y' && val(ELEM[x.t]) === ''; }).map(function (x) { return x.n; }); if (!miss.length) ['AD_Org_ID', 'Account_ID'].forEach(function (k) { if (val(k) === '') miss.push(DL().element(k)); }); if (miss.length) { err(m('FillMandatory', 'Fill mandatory fields: '), miss.join(', ')); return; }
       var w = [], p = [as]; el0.forEach(function (x) { var k = ELEM[x.t], v = val(k); if (v === '') w.push(k + ' IS NULL'); else { w.push(k + '=?'); p.push(Number(v)); } }); var ex = q('SELECT * FROM c_validcombination WHERE c_acctschema_id=? AND ' + w.join(' AND ') + ' AND AD_Client_ID=' + (Number(o.clientId) || 0), p)[0], al = val('Alias'), end = function () { find(false); if (cur) load(cur); base = cur; done(cur); };
       if (ex) { commit([P.Alias ? change('c_validcombination', ex.c_validcombination_id, { alias: ex.alias }, { alias: al }) : null], end); return; }
       var f = { ad_org_id: 0, c_acctschema_id: as, isactive: 'Y', isfullyqualified: 'Y', alias: al }; el0.forEach(function (x) { var v = val(ELEM[x.t]); if (v !== '') f[ELEM[x.t].toLowerCase()] = Number(v); }); var T = texts(f, el0, o); f.combination = T[0]; f.description = T[1]; commit([mk('c_validcombination', f)], function (good) { if (good) end(); });
     }
     function ok() {
       var dirty = el0.some(function (x) { var k = ELEM[x.t]; return String(base && base[k.toLowerCase()] != null ? base[k.toLowerCase()] : '') !== String(val(k)); }), fin = function () { if (!cur) return; taken = { k: cur.c_validcombination_id, n: cur.combination }; d.close('ok'); };
-      if (dirty) DL().ask(m('CreateNewAccountCombination?', ''), '', function (y) { if (y) save(function (r) { if (r) fin(); }); }); else { if (cur) fin(); else d.close('cancel'); } return false;
+      if (dirty) g.AdMessageBox.ask(m('CreateNewAccountCombination?', ''), head(), function (y) { if (y) save(function (r) { if (r) fin(); }); }); else { if (cur) fin(); else d.close('cancel'); } return false;
     }
     log('account schema=' + as + ' elements=' + el0.map(function (x) { return x.t; }).join(',') + ' value=' + (o.value || '')); return d;
   }
@@ -130,7 +133,7 @@
       if (ctl.c_region_id) ctl.c_region_id.onchange = function () { take(); V.city = ''; draw(); ctl.c_region_id.focus(); };
     }
     function ok() {
-      take(); var ORD = ['address1', 'address2', 'address3', 'address4', 'address5', 'comments', 'city', 'c_region_id', 'postal', 'postal_add'], names = seq.slice().sort(function (a, b) { return ORD.indexOf(a.f) - ORD.indexOf(b.f); }).filter(function (s) { return s.must && String(V[s.f]).trim() === ''; }).map(function (s) { return DL().translate(LOCL[s.f] || { city: 'C_City_ID', c_region_id: 'C_Region_ID', postal: 'Postal', postal_add: 'PostalAdd' }[s.f]); }); if (names.length) { DL().tell(m('FillMandatory') + ' ' + names.join(', ')); return false; }   // validate_OK: its own order, commas
+      take(); var ORD = ['address1', 'address2', 'address3', 'address4', 'address5', 'comments', 'city', 'c_region_id', 'postal', 'postal_add'], names = seq.slice().sort(function (a, b) { return ORD.indexOf(a.f) - ORD.indexOf(b.f); }).filter(function (s) { return s.must && String(V[s.f]).trim() === ''; }).map(function (s) { return DL().translate(LOCL[s.f] || { city: 'C_City_ID', c_region_id: 'C_Region_ID', postal: 'Postal', postal_add: 'PostalAdd' }[s.f]); }); if (names.length) { err(m('FillMandatory'), names.join(', '), true); return false; }   // validate_OK: its own order, commas
       if (C.hasregion !== 'Y') V.c_region_id = '';                                                                                    // MLocation.beforeSave :724-729
       var now = {}; Object.keys(V).forEach(function (k) { now[k] = V[k] === '' ? null : /_id$/.test(k) ? Number(V[k]) : String(V[k]); }); var ch = isNew ? mk('c_location', Object.assign({ ad_org_id: 0, isactive: 'Y' }, now)) : change('c_location', id, L, now), moved = isNew || String(L.city || '') !== String(now.city || '');
       commit([ch], function (good, ids) { if (!good) return; var nid = isNew ? ids[0] : id; log((isNew ? 'location created id=' : 'location updated id=') + nid + ' fields=' + JSON.stringify(now)); o.onOk(nid, null, { cityChanged: moved }); d.close('ok'); }); return false;
@@ -141,9 +144,9 @@
   // ── WPAttributeDialog (500 wide): the instance's Lot, Serial No, Guarantee Date and attributes; a product's own attributes in the Product window
   function attribute(o) {
     var MA = g.ModelAsi, m = DL().msg, t = DL().translate, r = { q: q }, id = Number(o.value) || 0, pw = !!o.productWindow, pid = o.productId; if (!pid && !pw) { o.onOk('', ''); return null; }
-    var fm = MA.form(r, pid, pw); if (!fm.ok) { DL().tell(m('PAttributeNoAttributeSet')); return null; }
-    var S = q('SELECT * FROM m_attributeset WHERE m_attributeset_id=?', [fm.setId])[0]; if (!pw && S.isinstanceattribute !== 'Y') { DL().tell(m('PAttributeNoInstanceAttribute')); return null; }
-    if (!fm.lot && !fm.serno && !fm.guaranteedate && !fm.attributes.length) { DL().tell(m('PAttributeNoInfo')); return null; }
+    var fm = MA.form(r, pid, pw); if (!fm.ok) { err(m('PAttributeNoAttributeSet')); return null; }
+    var S = q('SELECT * FROM m_attributeset WHERE m_attributeset_id=?', [fm.setId])[0]; if (!pw && S.isinstanceattribute !== 'Y') { err(m('PAttributeNoInstanceAttribute')); return null; }
+    if (!fm.lot && !fm.serno && !fm.guaranteedate && !fm.attributes.length) { err(m('PAttributeNoInfo')); return null; }
     var d = DL().open({ id: 'idmp-asi', cls: 'pattribute-dialog', title: t('M_AttributeSetInstance_ID'), width: 500, max: true, closable: false, onOk: ok, onClose: function (w) { if (w !== 'ok' && o.onCancel) o.onCancel(); } });
     var nb = grid(d, '29% minmax(0,1fr)'), gr = grid(d), ck = el('input'), cl = el('label'), I = {}, newLot = false, newSer = false, cur = {}; nb.style.padding = '17px 15px'; nb.style.rowGap = '13px'; gr.style.padding = '15px 15px 27px'; gr.style.rowGap = '9px'; ck.type = 'checkbox'; ck.setAttribute('data-fd', 'newedit'); cl.style.textAlign = 'left'; cl.appendChild(ck); nb.appendChild(cl);
     var say = function (k, en) { cl.lastChild !== ck && cl.lastChild.remove(); cl.appendChild(document.createTextNode(' ' + m(k, en))); }, ex = null, bNew = null;
@@ -170,7 +173,7 @@
       var attrs = {}; fm.attributes.forEach(function (a) { var v = I['attr' + a.id].value; attrs[a.id] = a.type === 'N' ? D().parseNumber(v, 22) : a.type === 'D' ? D().parseDate(v) : v; });
       var gdv = I.guaranteedate ? D().parseDate(I.guaranteedate.value) : '', vals = { lot: newLot ? '' : I.lot ? I.lot.value : '', serno: newSer ? '' : I.serno ? I.serno.value : '', guaranteedate: gdv, newLot: newLot, newSerNo: newSer, attrs: attrs };
       if (id && !ck.checked) { o.onOk(id, cur.description || ''); return true; }                                                    // nothing was opened for change: the instance as it stands
-      var pl = MA.plan(r, { productId: pid, mode: 'dialog', productWindow: pw, today: today, values: vals, org: (g.APP && g.APP.orgId) != null ? g.APP.orgId : 0 }); if (!pl.ok) { DL().tell(pl.mandatory && pl.mandatory.length ? m('FillMandatory') + ' - ' + pl.mandatory.join(' - ') : pl.errors.join('; ')); return false; }
+      var pl = MA.plan(r, { productId: pid, mode: 'dialog', productWindow: pw, today: today, values: vals, org: (g.APP && g.APP.orgId) != null ? g.APP.orgId : 0 }); if (!pl.ok) { if (pl.mandatory && pl.mandatory.length) err(m('FillMandatory'), ' - ' + pl.mandatory.join(' - ')); else err(pl.errors.join('; ')); return false; }
       var ops = [], a0 = pl.rows[0], lot = -1, at = -1; if (a0.lotRef) { ops.push(mk('m_lot', pl.rows[1].fields)); lot = 0; }
       var af = Object.assign({}, a0.fields); if (lot >= 0) af.m_lot_id = { __opRef: lot }; else if (I.m_lot_id && I.m_lot_id.value) af.m_lot_id = Number(I.m_lot_id.value);
       if (id) ops.push(change('m_attributesetinstance', id, cur, { lot: af.lot, serno: af.serno, guaranteedate: af.guaranteedate, description: pl.description, m_lot_id: af.m_lot_id })); else { ops.push(mk('m_attributesetinstance', af)); at = ops.length - 1; }
@@ -208,9 +211,9 @@
     top.appendChild(DL().button({ key: 'upload', label: 'Upload', on: function () { f.click(); } })); top.appendChild(f); top.appendChild(DL().button({ key: 'capture', label: 'Capture', on: capture })); top.appendChild(nm); d.body.appendChild(top); d.body.appendChild(im); d.body.appendChild(vid);
     d.tool({ key: 'Reset', title: m('Reset', 'Reset'), ico: 'undo2', on: function () { pic = null; url = null; nm.value = ''; draw(); } });
     function draw() { var s = pic || (url && /^(https?:|\/|data:)/.test(url) ? url : null); im.style.visibility = s ? '' : 'hidden'; if (s) im.src = s; } draw();
-    f.onchange = function () { var x = f.files[0]; if (!x) return; if (!IMGT.test(x.type)) { DL().tell(m('UploadImageTypeNotAllowed')); return; } var rd = new FileReader(); rd.onload = function () { pic = rd.result; url = x.name; nm.value = x.name; draw(); log('image read name="' + x.name + '" type=' + x.type + ' bytes=' + x.size); }; rd.readAsDataURL(x); };
+    f.onchange = function () { var x = f.files[0]; if (!x) return; if (!IMGT.test(x.type)) { err(m('UploadImageTypeNotAllowed')); return; } var rd = new FileReader(); rd.onload = function () { pic = rd.result; url = x.name; nm.value = x.name; draw(); log('image read name="' + x.name + '" type=' + x.type + ' bytes=' + x.size); }; rd.readAsDataURL(x); };
     function stop() { if (stream) stream.getTracks().forEach(function (k) { k.stop(); }); stream = null; vid.style.display = 'none'; im.style.display = ''; }
-    function capture() { if (stream) { var c = el('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0); pic = c.toDataURL('image/png'); nm.value = 'CapturedImage'; stop(); draw(); return; } var md = g.navigator.mediaDevices; if (!md || !md.getUserMedia) return; md.getUserMedia({ video: true }).then(function (s) { stream = s; vid.srcObject = s; vid.style.display = ''; im.style.display = 'none'; }).catch(function (e) { DL().tell(String(e.message || e)); }); }
+    function capture() { if (stream) { var c = el('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight; c.getContext('2d').drawImage(vid, 0, 0); pic = c.toDataURL('image/png'); nm.value = 'CapturedImage'; stop(); draw(); return; } var md = g.navigator.mediaDevices; if (!md || !md.getUserMedia) return; md.getUserMedia({ video: true }).then(function (s) { stream = s; vid.srcObject = s; vid.style.display = ''; im.style.display = 'none'; }).catch(function (e) { err(String(e.message || e)); }); }
     function ok() {   // onSave: a picture is saved with its name; an emptied one keeps the row with the name "-"
       var has = !!pic || (!!url && !!R.imageurl && url === R.imageurl), b64 = pic ? pic.replace(/^data:[^,]*,/, '') : null, now = { name: has ? nm.value || R.name || '-' : '-', imageurl: url || null, binarydata: b64 }; if (!has && !id) { o.onOk('', null); return true; }
       var was = Object.assign({}, R, { binarydata: R.binarydata == null ? null : String(dataUrl(R.binarydata)).replace(/^data:[^,]*,/, '') }), op = id ? change('ad_image', id, was, now) : mk('ad_image', Object.assign({ ad_org_id: 0, isactive: 'Y', entitytype: 'U' }, now));

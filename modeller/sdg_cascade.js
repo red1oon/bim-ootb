@@ -53,6 +53,10 @@
       var d3 = [0, 0, 0], cmds = byFid[hfid];
       for (var k = 0; k < cmds.length; k++) {
         var cmd = cmds[k], a = AX[cmd.axis];
+        if (cmd.axis === 'n') {                                     // SPEC_MOVE_GRID.md §12: along the line's own direction; cmd.low = the host's low edge along it
+          var by = cmd.action === 'TRANSLATE' ? cmd.delta || 0 : ((cmd.newScale != null ? cmd.newScale : 1) - 1) * (c3[0] * cmd.n[0] + c3[1] * cmd.n[1] - cmd.low) + (cmd.translateDelta || 0);
+          for (var q = 0; q < 2; q++) { c3[q] += by * cmd.n[q]; d3[q] += by * cmd.n[q]; } continue;
+        }
         if (a == null) continue;                                    // axis-less command (ROOF_LIFT) → no plan-axis ride
         if (cmd.action === 'TRANSLATE') {
           var d = cmd.delta || 0; c3[a] += d; m3[a] += d; d3[a] += d;

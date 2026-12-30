@@ -1,0 +1,39 @@
+# ⚠ DO NOT REMOVE — patch 0013 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005 and 0012 (same file, other lines).
+# WHAT:  research/native_saved_mesh.rs `refined_plane_edge`: a saved sample of a curved face's shared edge may lie off the neighbour plane by a tenth
+#        of the reader's own chord bar (EDGE_SAGITTA / 10 = 2.5e-5 ft = 0.0076 mm). It was 1e-7 ft (0.00003 mm), and the whole body was dropped
+#        with "shared curved edge leaves adjacent plane". The next check, that the projected samples equal the plane's own saved ones, is untouched.
+# WHY:   measured on 19 models, 26 elements name this stop. The 15 that draw whole once it is lifted lie 0.00004 to 0.0023 mm off the plane:
+#        rounding in the file. The 11 others (up to 0.126 mm) are stopped by this limit or by another check, with it lifted altogether too.
+# MEASURED against Revit's own export of each model (hardened board; all 19 models read, no other body moves):
+#        BIM_Projekt_Golden_Nugget-Gebaeudetechnik: 3 sanitary fixtures 1963137 1963141 1965161, from a stand-in box to right (surface 2.0117 of 2.0066 m2).
+#        BIM_Projekt_Golden_Nugget-Architektur_und_Ingenieurbau: 9 of the same fixture (1137150 1330143 1338456 1350597 1357982 1362598 1364277 1371257 1376516).
+#        Snowdon Towers Sample Architectural: railing 2153179 had no body, now has one (surface 4.497 of 4.482 m2; over its own 1.3 mm bar: NOT claimed right).
+#        A private model: 2 roofs, each 19.338 of 19.338 m2 and 0.30851 of 0.30851 m3.
+# SCOPE: an element refused for more than this keeps its other reasons; three change only the reason they state.
+# TEST:  viewer/tests/witness_rvt_plane_edge_limit.py (W-RVT-PLANE-EDGE-LIMIT), on the public samples; upstream bans new unit tests (CONTRIBUTING.md).
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -293,6 +293,9 @@
+ const EDGE_POINTS_EXCEEDED: &str = "edge refinement point budget exceeded";
+ /// How close to the plane (feet) a point solved onto it must lie.
+ const EDGE_ON_PLANE: f64 = 1e-9;
++/// How far off the adjacent plane (feet) a saved sample of a curved face's shared edge
++/// may lie: a tenth of [`EDGE_SAGITTA`].
++const SHARED_EDGE_OFF_PLANE: f64 = EDGE_SAGITTA / 10.;
+ 
+ /// The parameter an edge's samples run along, `0` for `u` and `1` for `v`, where
+ /// the other is constant to 1e-7 along all of them; None where they change both.
+@@ -1136,8 +1139,11 @@
+     };
+     let project = |uv: [f64; 2]| -> Result<[f64; 2]> {
+         let (p, residual) = project_model(evaluate(uv)?);
++        // A sample of the curved face that lies off the plane by less than a tenth of
++        // the bar its own chords are held to is the same point to the mesh. The samples
++        // must still agree with the plane's own (`close`, below).
+         ensure!(
+-            residual <= 1e-14,
++            residual <= SHARED_EDGE_OFF_PLANE * SHARED_EDGE_OFF_PLANE,
+             "shared curved edge leaves adjacent plane"
+         );
+         Ok(p)

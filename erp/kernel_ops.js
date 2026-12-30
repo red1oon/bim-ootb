@@ -65,6 +65,11 @@ function makeKernelOps() {
     }
   }
 
+  // freeBound / _runBound (W-LEDGER-MEMORY): the ERP page's sql.js build (erp/lib/sql-wasm-fts5.js) never calls its own Statement.freemem(), so a text bound to a `?` stays allocated in wasm for the page's
+  //   life, even after the database is closed; the ledger binds its whole history again at each hydrate. These two are where a ledger statement gives its bound texts back (after the step: the bind does not copy).
+  function freeBound(st) { if (st && typeof st.freemem === 'function') st.freemem(); }
+  function _runBound(st) { try { st.step(); } finally { freeBound(st); st.free(); } }
+
   /**
    * Commit an operation to the kernel_ops log.
    * @param {Object} db       sql.js database
@@ -95,13 +100,13 @@ function makeKernelOps() {
     // byte-stable period-close replay depends on it. See prompts/ERP_SUBSTRATE_INTEGRATION.md §ARCHIVE.
     var stamp = (ts != null) ? ts : Date.now();
     var vParams = _stampSigv(_stamp(opType, params));      // D2 schema version + T2 `_sigv:2` (both signed facts)
-    db.run(
+    _runBound(db.prepare(
       'INSERT INTO kernel_ops (op_uuid, timestamp, op_type, parameters, input_guids, output_guid) ' +
       'VALUES (?, ?, ?, ?, ?, ?)',
       [uuid, stamp, opType, JSON.stringify(vParams),
        inputGuids ? JSON.stringify(inputGuids) : null,
        outputGuid || null]
-    );
+    ));
     var r = db.exec('SELECT last_insert_rowid()');
     var opId = r[0].values[0][0];
     console.log('§KERNEL_OP committed id=' + opId + ' uuid=' + (uuid ? uuid.slice(0, 8) : 'null') +
@@ -128,8 +133,15 @@ function makeKernelOps() {
   // the stored log to a tip my (stale) copy never saw → overwriting would silently DROP its ops; refuse.
   // Fail-OPEN on any query error (never worse than today's blind overwrite; only the confirmed-foreign
   // case blocks). Pure read; exported for W-CROSS-TAB-PERSIST.
+  // The log's own past counts as its past: a re-seal (sealChain) or a prune (compact) in THIS page changes or drops hashes the stored copy may still end on. Without this one undo after a prune made every
+  // later save of the tab refused as "a newer log" (bim-ootb prompts/SPEC_MOVE_GRID.md §11, W-KERNEL-OWN-PAST). A tip another tab wrote is in neither place and is still refused.
+  var _ownPast = {};
+  function _rememberHashes(db) {
+    var r = db.exec('SELECT op_hash FROM kernel_ops WHERE op_hash IS NOT NULL');
+    if (r.length) r[0].values.forEach(function (v) { _ownPast[v[0]] = 1; });
+  }
   function _storedTipIsAncestor(db, storedTip) {
-    if (storedTip == null || storedTip === GENESIS) return true;
+    if (storedTip == null || storedTip === GENESIS || _ownPast[storedTip]) return true;
     try {
       var r = db.exec('SELECT 1 FROM kernel_ops WHERE op_hash = ' + JSON.stringify(String(storedTip)) + ' LIMIT 1');
       return !!(r.length && r[0].values.length);
@@ -367,6 +379,7 @@ function makeKernelOps() {
   // compaction keeps the chain correct over the current log. Signs ops lacking a sig if a signer is set.
   async function sealChain(db) {
     ensureTable(db);
+    _rememberHashes(db);
     var r = db.exec('SELECT id,timestamp,op_type,parameters,input_guids,output_guid,sig,op_uuid,user_tag FROM kernel_ops ORDER BY id');
     if (!r.length) return { sealed: 0, tip: GENESIS };
     var rows = r[0].values, prev = GENESIS, sealed = 0;
@@ -377,7 +390,7 @@ function makeKernelOps() {
       var sig = rows[i][6];
       var h = await _sha256(prev + '|' + _canonical(op));
       if (_signer && !sig) { try { sig = await _signer.sign(await _sigBase(op, h)); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      _runBound(db.prepare('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]));
       prev = h; sealed++;
     }
     console.log('§KRN_CHAIN sealed=' + sealed + ' tip=' + prev.slice(0, 12) + '…' + (_signer ? ' signed' : ''));
@@ -422,7 +435,7 @@ function makeKernelOps() {
       var sig = full ? null : rows[i][6];   // full re-seal never trusts a stale existing sig either
       var h = await _sha256(prev + '|' + _canonical(op));
       if (_signer && !sig) { try { sig = await _signer.sign(await _sigBase(op, h)); } catch (e) { sig = null; } }
-      db.run('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]);
+      _runBound(db.prepare('UPDATE kernel_ops SET prev_hash=?, op_hash=?, sig=? WHERE id=?', [prev, h, sig || null, op.id]));
       prev = h; sealed++;
     }
     console.log('§KRN_SEAL_FROM mode=' + (full ? 'full' : 'incremental') + ' fromId=' + (full ? 1 : tip.id) +
@@ -470,8 +483,8 @@ function makeKernelOps() {
     var ph = OPS_ROW_COLS.map(function () { return '?'; }).join(',');
     for (var i = 0; i < rows.length; i++) {
       var o = rows[i];
-      db.run('INSERT OR REPLACE INTO kernel_ops (' + OPS_ROW_COLS.join(',') + ') VALUES (' + ph + ')',
-             OPS_ROW_COLS.map(function (c) { return o[c] !== undefined ? o[c] : null; }));
+      _runBound(db.prepare('INSERT OR REPLACE INTO kernel_ops (' + OPS_ROW_COLS.join(',') + ') VALUES (' + ph + ')',
+             OPS_ROW_COLS.map(function (c) { return o[c] !== undefined ? o[c] : null; })));
     }
   }
   // appendOpsRecords(idbDb, storeName, rows) -> Promise<Array<autoKey>> — add() each row into storeName
@@ -501,17 +514,22 @@ function makeKernelOps() {
   // readAllOpsRecords(idbDb, storeName) -> Promise<Array<row>> — cursor-scan the WHOLE store in key
   // order (autoIncrement key order = append order = the canonical total order this fix's hydration
   // replays in, F2).
-  function readAllOpsRecords(idbDb, storeName) {
+  function readAllOpsRecords(idbDb, storeName) { return readOpsRecordsAfter(idbDb, storeName, null).then(function (r) { return r.rows; }); }
+  // readOpsRecordsAfter(idbDb, storeName, after) -> Promise<{ rows, key, held }> — the records behind key `after` (null = the whole store), the last key of the store as read, and whether `after` is still
+  //   there: a store that was cleared and written anew has lost it (its keys go on counting), so what was read before no longer holds.
+  function readOpsRecordsAfter(idbDb, storeName, after) {
     return new Promise(function (resolve, reject) {
       try {
-        var out = [];
+        var out = [], key = after, held = after == null;
         var tx = idbDb.transaction(storeName, 'readonly');
-        var req = tx.objectStore(storeName).openCursor();
+        var req = tx.objectStore(storeName).openCursor(after == null ? null : IDBKeyRange.lowerBound(after));
         req.onsuccess = function (e) {
           var cur = e.target.result;
-          if (cur) { out.push(cur.value); cur.continue(); } else { resolve(out); }
+          if (!cur) { resolve({ rows: out, key: key, held: held }); return; }
+          if (after != null && cur.key === after) held = true; else { out.push(cur.value); key = cur.key; }
+          cur.continue();
         };
-        req.onerror = function () { reject(req.error || new Error('readAllOpsRecords cursor error')); };
+        req.onerror = function () { reject(req.error || new Error('readOpsRecordsAfter cursor error')); };
       } catch (e) { reject(e); }
     });
   }
@@ -652,12 +670,12 @@ function makeKernelOps() {
       db.run('BEGIN');
       for (var j = 0; j < staged.length; j++) {
         var s = staged[j];
-        db.run(
+        _runBound(db.prepare(
           'INSERT INTO kernel_ops (id, op_uuid, timestamp, op_type, parameters, input_guids, output_guid, prev_hash, op_hash, sig, gid, branch_id) ' +
           'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [s.id, s.op_uuid, s.timestamp, s.op_type, s.parameters, s.input_guids, s.output_guid,
            s.prev_hash, s.op_hash, s.sig, gid, branchId]
-        );
+        ));
         ids.push(s.id);
       }
       db.run('COMMIT');
@@ -808,16 +826,19 @@ function makeKernelOps() {
    * Undo: mark the most recent non-undone op as undone.
    * @returns {Object|null} the undone op's parameters, or null
    */
-  function undoOp(db) {
+  // opId (optional): that very row, not the newest one, and the result is saved (bim-ootb prompts/SPEC_MOVE_GRID.md §11: rows written since, SESSION_START among them, took the flag instead).
+  function undoOp(db, opId) {
     ensureTable(db);
     var r = db.exec(
       'SELECT id, op_type, parameters FROM kernel_ops ' +
-      "WHERE undone = 0 AND op_type NOT IN ('UNDO','REDO') ORDER BY id DESC LIMIT 1"   // a ledger marker is not a gesture (CLI_ERP_IVR §61 rule 4)
+      "WHERE undone = 0 AND op_type NOT IN ('UNDO','REDO') AND (?1 IS NULL OR id = ?1) ORDER BY id DESC LIMIT 1",   // a ledger marker is not a gesture (CLI_ERP_IVR §61 rule 4)
+      [opId == null ? null : opId]
     );
     if (!r.length || !r[0].values.length) return null;
     var row = r[0].values[0];
     db.run('UPDATE kernel_ops SET undone = 1 WHERE id = ?', [row[0]]);
     console.log('§KERNEL_OP undo id=' + row[0] + ' type=' + row[1]);
+    if (opId != null) _persistToIdb(db);
     return { id: row[0], op_type: row[1], parameters: JSON.parse(row[2]) };
   }
 
@@ -825,16 +846,18 @@ function makeKernelOps() {
    * Redo: clear undone flag on the earliest undone op.
    * @returns {Object|null} the redone op's parameters, or null
    */
-  function redoOp(db) {
+  function redoOp(db, opId) {
     ensureTable(db);
     var r = db.exec(
       'SELECT id, op_type, parameters FROM kernel_ops ' +
-      "WHERE undone = 1 AND op_type NOT IN ('UNDO','REDO') ORDER BY id ASC LIMIT 1"   // undone=1 only: an untrusted ledger row is undone=2 and never redone (§61 rule 3)
+      "WHERE undone = 1 AND op_type NOT IN ('UNDO','REDO') AND (?1 IS NULL OR id = ?1) ORDER BY id ASC LIMIT 1",
+      [opId == null ? null : opId]   // undone=1 only: an untrusted ledger row is undone=2 and never redone (§61 rule 3)
     );
     if (!r.length || !r[0].values.length) return null;
     var row = r[0].values[0];
     db.run('UPDATE kernel_ops SET undone = 0 WHERE id = ?', [row[0]]);
     console.log('§KERNEL_OP redo id=' + row[0] + ' type=' + row[1]);
+    if (opId != null) _persistToIdb(db);
     return { id: row[0], op_type: row[1], parameters: JSON.parse(row[2]) };
   }
 
@@ -895,6 +918,7 @@ function makeKernelOps() {
    */
   function compact(db) {
     ensureTable(db);
+    _rememberHashes(db);
     var collapsed = 0, pruned = 0;
 
     // 1. Prune undone ops
@@ -981,7 +1005,7 @@ function makeKernelOps() {
   function discardBranch(db, branchId) {
     ensureTable(db);
     var before = branchOps(db, branchId).length;
-    db.run('UPDATE kernel_ops SET undone = 1 WHERE branch_id = ? AND undone = 0', [String(branchId)]);
+    _runBound(db.prepare('UPDATE kernel_ops SET undone = 1 WHERE branch_id = ? AND undone = 0', [String(branchId)]));
     console.log('§BLUE-DISCARD branch=' + branchId + ' folded=' + before + ' (official tip untouched)');
     _persistToIdb(db);
     return { discarded: before };
@@ -995,8 +1019,8 @@ function makeKernelOps() {
     ensureTable(db);
     var ops = branchOps(db, branchId);
     var toAccept = ops.filter(function (o) { return o.id <= uptoId; });
-    db.run('UPDATE kernel_ops SET branch_id = NULL WHERE branch_id = ? AND id <= ? AND undone = 0',
-           [String(branchId), uptoId]);
+    _runBound(db.prepare('UPDATE kernel_ops SET branch_id = NULL WHERE branch_id = ? AND id <= ? AND undone = 0',
+           [String(branchId), uptoId]));
     var remaining = branchOps(db, branchId).length;
     var chain = await verifyChain(db);   // chain must STILL verify — accept did not touch any hashed field
     console.log('§BLUE-ACCEPT branch=' + branchId + ' uptoId=' + uptoId + ' accepted=' + toAccept.length +
@@ -1033,10 +1057,12 @@ function makeKernelOps() {
     _canonicalV2: _canonicalV2,           // T2: content-addressed signable payload (no id/prev — merge-safe)
     _contentHash: _contentHash,           // T2: sha256('cs2|' + _canonicalV2) — what a v2 sig attests (async)
     _isV2: _isV2,                         // T2: is this row content-signed? (reads the SIGNED _sigv marker)
+    freeBound:         freeBound,         // W-LEDGER-MEMORY: give a statement's bound texts back to wasm
     rowsByIds:         rowsByIds,         // F1/F10 (W-OPLOG-APPEND): snapshot specific rows as plain objects
     allRowsPlain:       allRowsPlain,     // F10 (W-OPLOG-MIGRATE): snapshot the whole table (legacy-blob explode)
     replayRowsInto:     replayRowsInto,   // F2 (W-OPLOG-APPEND): INSERT OR REPLACE rows verbatim, in order
     appendOpsRecords:   appendOpsRecords, // F1: add() rows into an IDB store, resolves assigned autoKeys
+    readOpsRecordsAfter: readOpsRecordsAfter, // W-LEDGER-MEMORY M4: only the records behind a key
     readAllOpsRecords:  readAllOpsRecords // F2: cursor-scan a whole IDB store in key order
   };
 

@@ -34,6 +34,7 @@
         // An oblique yaw is named unsupported, never guessed.
         (P.commands || []).forEach(function (cmd) {
           if (cmd.featureId == null) return; var d = get(cmd.featureId), k = cmd.axis === 'x' ? 0 : cmd.axis === 'y' ? 1 : 2; d.ops++;
+          if (cmd.axis === 'n') { if (cmd.action === 'TRANSLATE') { d.dx += (cmd.delta || 0) * cmd.n[0]; d.dy += (cmd.delta || 0) * cmd.n[1]; } else if (d.unsupported.indexOf('GEOM_GRID_MOVE(oblique)') < 0) d.unsupported.push('GEOM_GRID_MOVE(oblique)'); return; }   // SPEC_MOVE_GRID.md §12
           if (cmd.action === 'TRANSLATE') { d['d' + 'xyz'[k]] += cmd.delta || 0; return; }
           var y = cmd.yawRad || 0, sn = Math.abs(Math.sin(y)), cs = Math.abs(Math.cos(y)), lk = k === 2 || sn < 1e-6 ? k : (cs < 1e-6 ? 1 - k : -1);
           if (lk < 0) { if (d.unsupported.indexOf('GEOM_GRID_MOVE(oblique)') < 0) d.unsupported.push('GEOM_GRID_MOVE(oblique)'); return; }

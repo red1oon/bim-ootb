@@ -2012,12 +2012,18 @@
     return out;
   }
 
+  function _lineLength(pts) {
+    var len = 0;
+    for (var i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y, pts[i].z - pts[i - 1].z);
+    return len;
+  }
+
   // Dijkstra shortest path over the FULL occupant graph. SAME SIGNATURE / SAME RESULT SHAPE as
   // before ({path, doors, distance}) — every existing consumer (viewer/navigate_find.js) needs
   // zero edits: `path` entries still resolve via `graph.nodesByGuid[g]` to a real {cx,cy,cz,name}
   // (rooms as before; circ hops now surface as a real door/stair waypoint instead, see _publicHop).
   function shortestPath(graph, fromGuid, toGuid) {
-    if (fromGuid === toGuid) return { path: [fromGuid], doors: [], distance: 0 };
+    if (fromGuid === toGuid) return { path: [fromGuid], doors: [], distance: 0, lengthM: 0 };
     var adj = _buildAdjacency(graph);
     var core = _dijkstraCore(graph, adj, fromGuid, toGuid);
     if (!core) return null;
@@ -2043,8 +2049,11 @@
     path = _dedupeAnchors(graph, path);
     path = _legalizePath(graph, path);
     // §RASTER-ASTAR: additive floor-hugging geometry (see _buildPolyline). path/doors/distance are
-    // unchanged — polyline is the ONLY new field, consumed by navigate_find.js for the drawn line.
-    return { path: path, doors: doors, distance: core.dist[toGuid], polyline: _buildPolyline(graph, path) };
+    // unchanged — polyline is consumed by navigate_find.js for the drawn line.
+    // §DRAWN-LENGTH: `distance` is the routing COST (utility penalty; an E2/E8 edge weighs the door-to-corridor leg only,
+    // not the walk from the room to its door) — it ranks routes and is not a length. `lengthM` is the length of the line drawn.
+    var polyline = _buildPolyline(graph, path);
+    return { path: path, doors: doors, distance: core.dist[toGuid], lengthM: _lineLength(polyline), polyline: polyline };
   }
 
   // §ESCAPE-ROUTES-ALL (ESCAPE_ROUTE_REVEAL.md §12.1, 2026-09-20) — EVERY reachable exit from a

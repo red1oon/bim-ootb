@@ -71,7 +71,7 @@ jobs:
           | component | version | source | licence |
           |---|---|---|---|
           | rvt-vault (the local instrument) | $V | https://github.com/${{ github.repository }}/tree/$GITHUB_SHA/tools/rvt-vault | MIT (LICENSES/bim-ootb-MIT.txt) |
-          | rvt-rs (the reader, compiled in) | 0.29.0 @ 10a3c6a | https://github.com/DrunkOnJava/rvt-rs | Apache-2.0 (LICENSES/rvt-rs-LICENSE.txt, NOTICE) |
+          | rvt-rs (the reader, compiled in) | 0.31.0 @ ba1790f | https://github.com/DrunkOnJava/rvt-rs | Apache-2.0 (LICENSES/rvt-rs-LICENSE.txt, NOTICE) |
           | RvtIO.Cli (the writer, rvtio/, self-contained .NET 8) | $RVTIO_SHA | https://github.com/$RVTIO_REPO | MIT (LICENSES/RvtIO-LICENSE.txt) |
           | rvtmove (rvtio/rvtmove: calls RvtIO's public RvtWriter.Rewrite for move / retype / delete) | $V | https://github.com/${{ github.repository }}/tree/$GITHUB_SHA/tools/rvt-vault/rvtmove | MIT (LICENSES/bim-ootb-MIT.txt) |
           | RvtIO's components (OpenMcdf MPL-2.0, SharpZipLib, BouncyCastle, IOScene, NwcIO) and the .NET runtime | see file | see file | LICENSES/RvtIO-THIRD-PARTY-NOTICES.md |

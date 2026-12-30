@@ -1531,7 +1531,8 @@
           for (var _mk in storeyMergeMap) if (storeyMergeMap[_mk] !== _mk) _mergedN++;
           console.log('§S18_STOREY_MERGE source=spatial_structure names=' + Object.keys(storeyMergeMap).length + ' merged=' + _mergedN);
         }
-      } catch (e) { console.log('§S18_STOREY_MERGE_FAIL ' + e.message + ' — no elevation data, bands unmerged'); }
+      } catch (e) { console.log('§S18_STOREY_MERGE_FAIL ' + e.message + ' — no elevation data, bands unmerged');
+        if (/no such table/.test(e.message)) console.log('§FEATURE_INPUT feature=time_machine_storey_bands missing=spatial_structure effect=two names of one floor stay two bands in the timeline'); }
     }
     // §TEMPLATE_INSTANTIATE — when a template is supplied, the TASK GRID comes from it and the
     // solve is no longer what defines the phases (see instantiateTemplate's header). The legacy

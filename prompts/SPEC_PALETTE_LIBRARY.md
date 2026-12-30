@@ -55,6 +55,16 @@ git (library content ships as generated text + the self-heal loader, or via OCI)
 Step 0 = measure where the 58 s goes (a `§PALETTE-ADD-PHASE` line per phase: drawnEntries / componentTypes / commonHeight / mesh copy / store write),
 then fix the slow phase only. Witness **W-PALETTE-SCALE**: Add on Hospital, Clinic, SampleCastle, Terminal — entries and ms per building, RED on main
 (Hospital > 10 s), green ≤ 1 s each; the entries unchanged (same keys before and after the fix).
+*Step 0 measured 2026-12-25 (node, real page modules, Hospital: 6,929 rows, 57 door / window types, 571 occurrences):* drawnEntries 36 ms, componentTypes
+38 ms, `sourceRecordAt` **101 ms per occurrence** (every mesh's bounding box 75 ms + every insert row parsed 23 ms, thrown away and built again 571 times)
+= 57.8 s, the whole cost. *Fix:* `itemdrag.sourceReader()` builds the planner's context ONCE and answers per occurrence; `sourceRecordAt(f)` is that reader
+asked once (one implementation). The context is a snapshot: a reader lives inside one synchronous Add and is never kept. `§PALETTE-ADD-PHASE` logs each phase.
+*Witness* `modeller/tests/witness_palette_scale.js` (node; the store's IndexedDB is stood in, so its disk time is NOT measured): per building
+P1 Add ≤ 1 s · P2 every occurrence's record from the shared context = the record from a context built for it alone (Hospital: every 20th) ·
+P3 the context is built once per Add, whatever the occurrence count · P4 the phase line is there. Red control: `MODELLER_SRC=<main>/modeller`.
+**L0a RESULT 2026-12-25: DONE.** Hospital 59,067 → 216 ms (79 entries), SampleCastle 7,736 → 95 (132), Clinic 2,903 → 37 (29), Duplex 81 → 21 (27); the stored
+entries are byte-identical before and after (same sha per building). Real page, headless, real IndexedDB: Hospital 246 ms
+(drawnEntries 42, componentEntries 187, store 12). Terminal is not timed: Add refuses it, it states no types (§0 point 4).
 **L0b The work plane follows the level.** Walls stand on z = 0 (`designer_wall.js` `_ground`, Plane z = 0); Hospital's Level 1 is ~165 m up. Owner
 already listed it as an order item. Needed before the library is used on Hospital-class models. Witness: W-WALL-SNAP on Hospital with the drawn wall's
 base = the snapped wall's base (≤1e-3 m).
@@ -178,6 +188,23 @@ one-type export; SQL Σ layers; vertex count); a deliberately broken fixture ent
 | P6 | MEP types feeding the walkers (the user's own terminals, fittings and sizes; rules stay per building class, Walker Doctrine) | sanitary 13, appliance 1, pipe segment 1 (resident ARC); a user's MEP file via §3 | disc_walker seats the palette mesh where it refuses today ("no real mesh") | M–L | W-DISC-WALK arm |
 | P7 | curtain walls, railings, stairs (parametric) | curtain wall 7 (Hospital), railing 4 | a new parametric tool each | L | new |
 Plates / members / proxies (thousands of rows) are NOT palette kinds: they are parts of assemblies; listed, not placeable.
+
+### §6b P4 — FURNITURE AND FIXTURES FROM THE PALETTE (spec 2026-12-25, before the build; MODELLER_MASTER sweep row 28)
+**Issue:** a model's furniture types are in its database, but the Palette does not list them, so a chair cannot be placed by type: only doors and windows can.
+**Measured 2026-12-25 (node, the opened scene):** furniture types / occurrences: Duplex 25 / 61, Clinic 71 / 118, Hospital 12 / 201, SampleHouse 9 / 14; **every occurrence is in the scene with its real mesh**; 3, 29, 0 and 3 of
+them are tilted. Sanitary (Clinic 13 / 101) and appliance types (1 / 1) are NOT in the ARC scene: no mesh to place. Columns (Hospital 349 types for 349 columns, one type per length) are not in it either: see P5.
+**What it does.** The Palette lists "Furniture types" (and "Fixture types" where a mesh exists). Pick one, click a level surface (a floor, a table top) or empty ground: it stands there, its underside on the point clicked
+(empty ground = the active level). R turns it 90 degrees before the click. Esc stops.
+- **Entry:** the first occurrence (by guid) that is upright and has a registered real mesh gives the mesh, colour and occurrence class. None in the scene: greyed `type-not-in-scene`; only tilted ones: greyed `entry-tilted`. Never a box.
+- **Name:** a type is often named by its size alone (`800 mm`); when its parts' own names state the family before it (`M_Tall Cabinet:800 mm:157200`) the entry is `M_Tall Cabinet:800 mm`.
+- **Rows, one gesture, one Ctrl+Z:** `GEOM_INSERT {typeRef}` + the `GEOM_TYPE` row on first use; a second one of the type is one row. The mesh goes into the log's own store, so a reload draws it with the source closed.
+- **Refused:** `not-a-level-surface` (a click on a wall face or a slope: wall-hung parts are a later step, said).
+- **Export:** `IfcFurnitureType` with its placed parts related to it, each with the class its source had.
+**Witness W-PALETTE-FURNITURE** (`modeller/tests/witness_palette_furniture.js`, node): U1 entries = the types SQL counts, greyed by reason, on Duplex, Clinic, Hospital, SampleHouse · U2 placed on a floor: underside on the point
+(1e-6), mesh = the source's (vertex count, sorted box) · U3 second one, one row · U4 turned 90 degrees · U5 undo, save, reopen on an EMPTY model · U6 the refusal, 0 rows · U7 the IFC file. Red on main: no furniture entry.
+**Out of scope:** wall-hung and ceiling parts, snapping to a wall, an array of chairs.
+**RESULT 2026-12-25: BUILT.** W-PALETTE-FURNITURE `pass=24 fail=0 inconclusive=0 verdict=PASS` on the four models. Usable entries: Clinic 51, Hospital 12, Duplex 21, SampleHouse 9; greyed: Clinic 1 tilted, 7 not in the scene.
+The writer has always written IfcFurniture as IfcFurnishingElement (`bonsai_ifc.js` class map); unchanged here.
 
 ### §6a P1 — SLAB, COVERING AND ROOF TYPES INTO THEIR TOOLS (spec 2026-12-22, before the build; MODELLER_MASTER sweep row 24)
 **Measured on main `f904b89cd`:** the Palette lists slab, covering and roof types; a click on one says "drawing a slab type with a type is not built yet"

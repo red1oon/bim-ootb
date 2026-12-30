@@ -23,8 +23,8 @@
  *
  *   U1 DRAG-COMMITS    — real toolbar+drag commits EXACTLY ONE GEOM_GRID_MOVE on gx1 with
  *                        |delta−1.0|<0.05, and grid.xs[1] == 2+delta EXACTLY.
- *   U2 WALLS-RECOMPOSE — both walls stretched x-only: far edges at 2.1+delta / 2+delta, near edges
- *                        (1.9 / 0) and y/z extents untouched.
+ *   U2 WALLS-RECOMPOSE — the wall standing on the line (1.9 to 2.1) moves whole, its 0.2 m kept; the wall that ends on
+ *                        it (0 to 2) gets longer, its other end still. (Until 2026-12-26 the first was stretched to 1.2 m thick: SPEC_MOVE_GRID.md §3.)
  *   U3 GRIDMOVE-LOG    — the real `§GRIDMOVE commit grid=gx1 delta=…` line fired.
  *   U4 SCRUB-BACK-EXACT— the real #hist-slider scrubbed to before the grid move: grid.xs[1] == 2
  *                        EXACTLY and both walls component-wise IDENTICAL to pre-drag (position AND
@@ -96,9 +96,9 @@ runE2E('W-E2E-DM-GRIDUNDO', async (t) => {
   }
   console.log('§DM-GRIDUNDO recompose wsBB=' + JSON.stringify(wsAfter) + ' weBB=' + JSON.stringify(weAfter));
   const near = (a, b, tol) => Math.abs(a - b) < (tol == null ? 1e-3 : tol);
-  t.assert('U2 WALLS-RECOMPOSE (both walls stretch x-only: far edges ride the gridline by exactly delta, near edges/y/z fixed)',
+  t.assert('U2 WALLS-RECOMPOSE (the wall on the line moves whole by delta; the wall ending on it stretches to it, its near end and y/z fixed)',
     !!wsAfter && !!weAfter &&
-    near(wsAfter[0], 1.9) && near(wsAfter[1], 2.1 + delta) && near(wsAfter[2], 0) && near(wsAfter[3], 3) && near(wsAfter[5], 3) &&
+    near(wsAfter[0], 1.9 + delta) && near(wsAfter[1], 2.1 + delta) && near(wsAfter[2], 0) && near(wsAfter[3], 3) && near(wsAfter[5], 3) &&
     near(weAfter[0], 0) && near(weAfter[1], 2 + delta) && near(weAfter[2], 0) && near(weAfter[3], 0.2) && near(weAfter[5], 3),
     'ws=' + JSON.stringify(wsAfter) + ' we=' + JSON.stringify(weAfter) + ' delta=' + delta);
   const gmLog = t.slog.find(l => /^§GRIDMOVE commit grid=gx1 /.test(l));

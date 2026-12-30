@@ -66,9 +66,9 @@ const namesIn = l => l.replace(/^.*?PROVES:/, '').split(/[\s,]+/).filter(Boolean
   const po = pick ? ask('proofs-of', [pick.File]) : null, handPo = pick ? one('SELECT COUNT(*) FROM CF_WitnessProof WHERE File=?', [pick.File]) : -1;
   const firstNames = po ? po.findIndex(r => r.Strength === 'NAMES') : -1, provesFirst = !!po && firstNames > 0 && po.slice(firstNames).every(r => r.Strength === 'NAMES');
   const wp = rows[0] ? ask('proves', [rows[0].witness]) : null, handWp = rows[0] ? one('SELECT COUNT(*) FROM CF_WitnessProof WHERE WitnessFile=?', [rows[0].witness]) : -1;
-  const gd = ask('proofs-of', ['viewer/grid_drag.js']), handGd = one("SELECT COUNT(*) FROM CF_WitnessProof WHERE File='viewer/grid_drag.js'");
+  const gd = ask('proofs-of', ['viewer/grid_overlay.js']), handGd = one("SELECT COUNT(*) FROM CF_WitnessProof WHERE File='viewer/grid_overlay.js'");
   const sq = !!po && po.length === handPo && provesFirst && !!wp && wp.length === handWp && handWp > 0 && Array.isArray(gd) && gd.length === handGd;
-  say(`  ${sq ? 'PASS' : 'FAIL'} saved questions: @proofs-of ${pick ? pick.File : '-'} gives ${po ? po.length : '-'} rows (hand SQL ${handPo}), PROVES first=${provesFirst} · @proves ${rows[0] ? rows[0].witness : '-'} gives ${wp ? wp.length : '-'} (hand SQL ${handWp}) · @proofs-of viewer/grid_drag.js answers ${gd ? gd.length : '-'} rows (hand SQL ${handGd})`);
+  say(`  ${sq ? 'PASS' : 'FAIL'} saved questions: @proofs-of ${pick ? pick.File : '-'} gives ${po ? po.length : '-'} rows (hand SQL ${handPo}), PROVES first=${provesFirst} · @proves ${rows[0] ? rows[0].witness : '-'} gives ${wp ? wp.length : '-'} (hand SQL ${handWp}) · @proofs-of viewer/grid_overlay.js answers ${gd ? gd.length : '-'} rows (hand SQL ${handGd})`);
   db.close();
 
   // W3 / W4 planted tree: rows known one by one

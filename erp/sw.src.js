@@ -83,6 +83,7 @@ const CDN_ASSETS = [
 // ERP files resident in erp/. ad_seed.db is NOT here — .db skips the SW (fetched directly).
 const PRECACHE_ASSETS = [
   // §MANIFEST:BEGIN precache (entries here are written by scripts/gen_manifest.js from erp/modules.json; comments are yours)
+  '../common/sw_backfill.js',
   'erp.html',
   'idempiere.html',
   'ad_charts.js',
@@ -96,7 +97,7 @@ const PRECACHE_ASSETS = [
   'ad_official_indexes.js',   // HS3: legacy's official dictionary indexes (generated list)
   'ad_ddl_notnull.js',   // CAPEX_DASHBOARD §5.73 G2: legacy's NOT NULL columns (generated list), read by model_layer.js notNullError
   'ad_index_overlay.js',
-  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_fact_date_overlay.js', 'ad_notnull_rows.js', 'ad_seed_equal_overlay.js', 'ad_tables_overlay.js', 'ad_lookup_rows.js', 'ad_lookup_overlay.js', 'ad_views_overlay.js', 'ad_role_access_overlay.js', 'boot_overlays.js', 'ad_site_task_overlay.js', 'ad_mfg_routing_overlay.js', 'ad_dashboard_overlay.js', 'ad_shell_rows.js', 'ad_shell_overlay.js', 'ad_search_definitions.js', 'ad_search_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
+  'ad_ctxhelp_rows.js', 'ctx_help.js', 'ad_ctxhelp_app_rows.js', 'ad_ctxhelp_overlay.js', 'ad_docvalue_wf.js', 'ad_docvalue_overlay.js', 'ad_taxcat_overlay.js', 'ad_fact_date_overlay.js', 'ad_notnull_rows.js', 'ad_seed_equal_overlay.js', 'ad_tables_overlay.js', 'ad_lookup_rows.js', 'ad_lookup_overlay.js', 'ad_printfont_overlay.js', 'ad_views_overlay.js', 'ad_role_access_overlay.js', 'boot_overlays.js', 'ad_site_task_overlay.js', 'ad_mfg_routing_overlay.js', 'ad_dashboard_overlay.js', 'ad_shell_rows.js', 'ad_shell_overlay.js', 'ad_search_definitions.js', 'ad_search_overlay.js', 'ad_bim_link_rows.js', 'ad_bim_link_overlay.js', 'ad_hba_seed_overlay.js',   // W-DOCVALUE-WF: document-value workflow rows, boot overlay outside the team base hash   // HS3: ... created as a boot overlay (window.AdIndexOverlay), outside the team base hash
   'seed_patch.js',   // F1: the one applier of patches/ad_seed.db.sql, heals duplicate rows
   // SHEET_FRONT_DOOR §10 (W-DOOR-ERP): the sheet door's hand-over + the journal verifier it loads; idempiere.html fetches them only when a hand-over is kept
   'ad_import_tables.js',   // TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER
@@ -124,6 +125,7 @@ const PRECACHE_ASSETS = [
   '../common/door/assist_core.js', // the ONE suggester AssistCore.nearest, loaded by the page for §19.5
   'ad_form_generic.js', // generic AD_Form engine (window.AdFormGeneric): a bundle describes a form, ONE renderer draws it
   'ad_lens.js',         // opt-in operations lens registry (window.AdLens): a bundle contributes record actions, ONE lens bar (bim-compiler ERP_FRIENDLY_OPS_LENS.md §15)
+  'ad_printformat.js', 'ad_labels.js', // §LF-TOOLBARFEAT the toolbar's Report formats (window.AdPrintFormat) and Label / Tag (window.AdLabels), loaded on first use, W-LF-TOOLBARFEAT
   'ad_attachment.js', // §ATT window Attachment (window.AdAttachment), loaded on first use, W-ATTACH
   '../common/file_store.js', // §ATT phase 2: the shared browser file store (window.FileStore), loaded on first use by ad_attachment.js
   'ad_toolbar.js',    // §TB-ICONS window toolbar layout (window.AdToolbar)
@@ -168,7 +170,7 @@ const PRECACHE_ASSETS = [
   'theme/default/images/WorkFlow24.png',
   'theme/default/images/ZoomAcross24.png',
   'theme/default/images/Account16.png', 'theme/default/images/BPartner16.png', 'theme/default/images/Calculator16.png', 'theme/default/images/Calendar16.png', 'theme/default/images/Location16.png', 'theme/default/images/Locator16.png', 'theme/default/images/Online16.png', 'theme/default/images/PAttribute16.png', 'theme/default/images/PickOpen16.png', 'theme/default/images/Product16.png',   // §LF-FORMFIELDS the field editors' own buttons, default theme verbatim
-  'ad_recent.js', 'ad_form_layout.js', 'ad_userdef.js', 'desktop_frame.js', 'desktop_user.js', 'ad_display.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
+  'ad_recent.js', 'ad_form_layout.js', 'ad_userdef.js', 'desktop_frame.js', 'desktop_user.js', 'ad_display.js', 'ad_breadcrumb.js', 'ad_detailpane.js', 'ad_theme_icons.js', 'ad_sorttab.js', 'ad_treetab.js', 'ad_helpwindow.js', 'theme/default/images/EditRecord16.png',     // §UDP-6 AD_RecentItem engine (window.AdRecent), W-UDP6-ENGINE / W-UDP6-LIVE
   'pg_view_sql.js',   // the Postgres->SQLite view translator (window.PgViewSql): core views + plugin packs (§24, W-PLUGIN-SQLFN)
   'pipo_packin.js',   // Pack In of a bundle's 2Packs (window.PipoPackIn), bim-compiler ERP_FRIENDLY_OPS_LENS.md §22, W-PLUGIN-PACKS
   'pipo_packout.js',  // Pack Out to a real 2Pack (window.PipoPackOut), §25, W-PACKOUT
@@ -187,7 +189,7 @@ const PRECACHE_ASSETS = [
   // module on every install that could never run. Dormant-by-design, per TRILOGY_STALE_CODE_AUDIT.md —
   // so the FILE stays; only the unconditional download goes. Whoever turns the bridge on has to add a
   // script tag anyway, and puts this line back in the same PR.
-  'db_export_safe.js', 'ad_dialog.js', 'ad_infowin.js', 'ad_field_dialogs.js',   // Info Window engine (Info Product) — ERP_DEPTH_FILM.md §7
+  'db_export_safe.js', 'ad_dialog.js', 'ad_messagebox.js', 'ad_infowin.js', 'ad_field_dialogs.js', 'create_from.js', 'create_from_statement.js',   // Info Window engine (Info Product) — ERP_DEPTH_FILM.md §7
   'ad_gridtab.js',   // §GT — GridTab layer: one AD-driven tab contract (link/WhereClause/current row) for every window (W-GRIDTAB-LIVE)
   'ad_valrule.js',   // §P3 — AD_Val_Rule interpreter feeding the live FK pickers (W-PARITY-VALRULE)
   'seed_key.js',      // SEAM F10 — the ONE ERP seed IDB key owner (window.ERP_SEED_KEY)
@@ -233,6 +235,7 @@ const PRECACHE_ASSETS = [
   'doc_peek.js',
   'doc_poster.js',     // POSTING_PREVIEW_PANEL.md — per-doc GL derivation (UMD, window.DocPoster), == fact_acct(318)
   'erp_preview.js',    // Posting-Preview seam (window.ERPPreview) — sql.js facade + gate + reuse AcctsPosted renderer
+  'ad_tab_context.js',
   'ad_callout.js',
   'processes/AcctSchemaCopyAcct.js',
   'processes/PackOut.js',   // Pack Out process (org.adempiere.pipo.PackOut), §25
@@ -506,6 +509,12 @@ const PRECACHE_ASSETS = [
   // §MANIFEST:END precache
 ];
 
+// §GUARANTEE (OFFLINE_HUB_SW_SCOPE_GAP.md): the whole set a chosen offline device holds; the list is written here by gen_manifest --sw.
+const OFFLINE_SET = [];
+
+// §FIRST-VISIT (OFFLINE_HUB_SW_SCOPE_GAP.md): keep what the page loaded before this worker controlled it (message KEEP_LOADED).
+importScripts('../common/sw_backfill.js');
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache =>
@@ -514,7 +523,7 @@ self.addEventListener('install', (event) => {
           cache.add(url).catch(err => console.warn('§SW_PRECACHE_SKIP', url, err.message))
         )
       )
-    )
+    ).then(() => self.OfflineSet.onInstall([...PRECACHE_ASSETS, ...LOCAL_LIBS]))   // §GUARANTEE: a chosen device takes a version only whole
   );
   // SYSTEM_ADMIN_LANE §6 — GATED RELEASES (no auto-adopt-latest). We DON'T skipWaiting() here: a new deploy
   // installs but STAYS in `waiting` until the System admin clicks Apply in the Release page (→ SKIP_WAITING

@@ -49,8 +49,5 @@
     console.log('§AD_DIALOG open id=' + o.id + ' mode=' + (pop ? 'popup' : 'highlighted') + ' title="' + (o.title || '') + '"');
     return { el: root, win: w, body: bd, foot: ft, tool: tool, action: action, ok: okB, close: close, place: place };
   }
-  // tell(text, title) — Dialog.error / Dialog.warn: the text and OK; ask(text, title, cb) — Dialog.ask
-  function tell(text, title, cb) { var d = open({ id: 'idmp-dlg-msg', cls: 'message', title: title || '', width: 400, onOk: function () {}, cancel: false, onClose: function () { if (cb) cb(); } }), p = document.createElement('div'); p.style.cssText = 'padding:15px;white-space:pre-line'; p.setAttribute('data-dlg-text', '1'); p.textContent = String(text).replace(/<br\s*\/?>/gi, '\n'); d.body.appendChild(p); d.place(); d.ok.focus(); return d; }
-  function ask(text, title, cb) { var d = open({ id: 'idmp-dlg-msg', cls: 'message', title: title || '', width: 400, onOk: function () {}, onClose: function (w) { cb(w === 'ok'); } }), p = document.createElement('div'); p.style.cssText = 'padding:15px;white-space:pre-line'; p.setAttribute('data-dlg-text', '1'); p.textContent = String(text); d.body.appendChild(p); d.place(); d.ok.focus(); return d; }
-  g.AdDialog = { open: open, button: button, tell: tell, ask: ask, msg: msg, element: element, translate: translate, ico: ico };
+  g.AdDialog = { open: open, button: button, msg: msg, element: element, translate: translate, ico: ico };
 })(typeof window !== 'undefined' ? window : globalThis);
